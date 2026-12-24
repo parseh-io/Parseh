@@ -2788,3 +2788,22 @@ class PersianGlued(Base):
                          [("ب", "به"), ("پایش", "پایش")])
         self.assertEqual([w["word"] for w in glossunits._words_of("fa", "هزارو یک")], ["هزار", "و", "یک"])
         self.assertEqual([w["word"] for w in glossunits._words_of("fa", "بردار")], ["بردار"])
+
+
+class TurkishForms(Base):
+    """tr-en group D: a case ending is no verb's wish (taşına: taş), an aorist closing its clause no noun (derdi:
+    demek), a negative aorist the dictionary has as an adjective before a noun is the adjective (utanmaz yalancı)."""
+
+    def test_the_listed_form_before_the_longest_stem(self):
+        _add("tr", [(840, "taş", "noun", "stone", ["taşına"], "dative possessed-single possessive third-person"),
+                    (841, "taşınmak", "verb", "to move", ["taşına"], "optative singular third-person"),
+                    (842, "demek", "verb", "to say", ["derdi"], "aorist past singular third-person"),
+                    (843, "dert", "noun", "trouble", ["derdi"], "accusative definite"),
+                    (844, "utanmaz", "adj", "shameless", []),
+                    (845, "utanmak", "verb", "to be ashamed", ["utanmaz"], "aorist negative singular third-person"),
+                    (846, "yalancı", "noun", "liar", [])])
+        glossunits._LOOKED.clear()
+        glossunits._ENTRIES.clear()
+        self.assertEqual([u["lemma"] for u in glossunits.units("tr", "taşına koydum")][:1], ["taş"])
+        self.assertEqual([u["lemma"] for u in glossunits.units("tr", "hadi derdi.")][-1:], ["demek"])
+        self.assertEqual([u["lemma"] for u in glossunits.units("tr", "Utanmaz yalancı!")], ["utanmaz", "yalancı"])

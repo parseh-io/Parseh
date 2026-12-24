@@ -2474,7 +2474,14 @@ def _tr_longest(w, hits, L):
     first = cost(hits[0])
     if first is None:
         return None
-    scored = [(cost(h), k, h) for k, h in enumerate(hits[:MAX_HITS])]
+    n0 = hits[0].get("note") or ""
+    if (hits[0].get("pos") or "") == "verb" and w.get("_stop") and re.search(r"aorist|past|present|future", n0) and \
+            re.search(r"person", n0):
+        return None             # a finite verb the dictionary lists the word as, closing its clause (derdi: demek)
+    scored = [(cost(h), k, h) for k, h in enumerate(hits[:MAX_HITS])
+              # (never a verb's wish or order over a noun's case the dictionary lists first: taşına is taş-ı-na)
+              if k == 0 or not ((h.get("pos") or "") == "verb" and (hits[0].get("pos") or "") == "noun" and
+                                (h.get("note") or "").startswith(("optative", "imperative")) and n0)]
     scored = [x for x in scored if x[0] is not None]
     if not scored:
         return None
@@ -2847,6 +2854,17 @@ def _choose_lemma(code, w, words, R, L, gram, register):
             w["lemmas"] = [ask["headword"]] + [x for x in w.get("lemmas") or [] if x != ask["headword"]]
             return
     if L.code == "tr" and hits:
+        adj = next((h for h in hits if (h.get("pos") or "") in ("adj", "noun") and
+                    _tr_lower(lookup._fold(h.get("headword") or "", L)) == _tr_lower(w["fold"])), None)
+        nxt = words[w["i"] + 1] if w["i"] + 1 < len(words) else None
+        if adj is not None and any((h.get("pos") or "") == "verb" and "aorist negative" in (h.get("note") or "")
+                                   for h in hits) and nxt is not None and not w["_stop"] and \
+                ((nxt.get("_hits") or [{}])[0].get("pos") or "") in ("noun", "adj"):
+            # A NEGATIVE AORIST THE DICTIONARY HAS AS AN ADJECTIVE, before a noun (utanmaz yalancı: shameless), is
+            # the adjective; at its clause's end it is the verb (o utanmaz: he is not ashamed)
+            if adj is not hits[0]:
+                _front(w, adj, L)
+            return
         longer = _tr_longest(w, hits, L)
         if longer is not None:
             # THE DICTIONARY'S LONGER WORD the rest of the word is endings of (oyun-dan, no oy-u-ndan; çiftlik-te-ki,
