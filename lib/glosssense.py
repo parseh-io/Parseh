@@ -119,6 +119,44 @@ def head(sense):
     return (rest or ws)[-1]
 
 
+SENSE_DOUBT = True          # never contradicted where the lemma is in doubt: the look-up's first lemma for the word
+#                             is another (derdi: demek, the analyzer's dert), or the look-up finds none (فضحك)
+SENSE_DOUBT_WEAK = False    # ... or the unit is marked weak (unsure): measured both ways
+
+
+def _first_lemma(code, surface):
+    """The look-up's first lemma for a surface form (its dictionary's form table, first row), "" where it finds the
+    word as a headword itself, None where it finds nothing."""
+    try:
+        import lookup
+        c = lookup._conn(code)
+        if c is None:
+            return None
+        w = surface.casefold()
+        if c.execute("SELECT 1 FROM entry WHERE headword = ? LIMIT 1", (surface,)).fetchone():
+            return ""
+        row = c.execute("SELECT e.headword FROM form f JOIN entry e ON e.id = f.entry_id WHERE f.form = ? LIMIT 1",
+                        (w,)).fetchone()
+        return row[0] if row else None
+    except Exception:                   # noqa: BLE001  no dictionary: no doubt raised
+        return ""
+
+
+def in_doubt(code, w):
+    """Is the unit's lemma in doubt, so that no span may be refused over it?"""
+    if not SENSE_DOUBT or not code:
+        return False
+    if SENSE_DOUBT_WEAK and w.get("weak"):
+        return True
+    surface = w.get("w") or w.get("surface") or ""
+    if not surface:
+        return False
+    first = _first_lemma(code, surface)
+    if first is None:
+        return True
+    return bool(first) and first.casefold() != (w.get("lemma") or "").casefold()
+
+
 def content_unit(w):
     """A unit the check reads: a noun, verb, adjective or adverb with a sense; never a grammar word or a name."""
     if (w.get("unit") or {}).get("kind") in ("grammar", "name") or w.get("marker") not in (None, "") or \
@@ -165,7 +203,7 @@ def inflect(base, like):
     return b
 
 
-def check(gloss, words, mine, span_words, links, action=None, synonyms=None):
+def check(gloss, words, mine, span_words, links, action=None, synonyms=None, code=None):
     """The span's verdict for chunk `mine`: ("keep",), ("replace", k, text) for the span's word k, or
     ("refuse", reason).  Off (SENSE_CHECK), and for a gloss other than English: always ("keep",)."""
     if not SENSE_CHECK or gloss != "en":
@@ -173,6 +211,8 @@ def check(gloss, words, mine, span_words, links, action=None, synonyms=None):
     action = action or SENSE_ACTION
     for i in mine:
         w = words[i]
+        if in_doubt(code, w):
+            continue                    # tr 90 derdi: the analyzer's dert, the look-up's demek
         ks = sorted(k for k, who in links.items() if i in who)
         v = verdict(gloss, w, [span_words[k] for k in ks], synonyms)
         if v != "contradicted":

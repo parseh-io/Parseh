@@ -84,6 +84,16 @@ class Check(unittest.TestCase):
         with mock.patch.object(GS, "_en_heads", lambda x: set()):
             self.assertEqual(self.run_on(w, ["angrily."], {0: {0}}), ("keep",))
 
+    def test_a_lemma_in_doubt_is_never_contradicted(self):
+        # tr 90 «derdi.» "he would say.": the analyzer's dert (trouble), the look-up's first lemma demek
+        w = {0: U("dert", "NOUN", "trouble", ["pain", "sorrow"], w="derdi")}
+        first = {"derdi": "demek", "sofada": "sofa"}
+        with mock.patch.object(GS, "_first_lemma", lambda code, s: first.get(s.casefold())), \
+                mock.patch.object(GS, "_en_heads", lambda x: set()):
+            self.assertEqual(self.run_on(w, ["he", "would", "say."], {2: {0}}, code="tr"), ("keep",))
+            sofa = {0: U("sofa", "NOUN", "hall", ["hallway", "den"], w="Sofada")}
+            self.assertEqual(self.run_on(sofa, self.SPAN, {2: {0}}, action="F", code="tr")[0], "refuse")
+
     def test_another_gloss_language_keeps(self):
         with mock.patch.object(GS, "SENSE_CHECK", True):
             self.assertEqual(GS.check("it", self.SOFA, [0], ["divano"], {0: {0}}), ("keep",))
