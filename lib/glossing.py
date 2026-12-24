@@ -991,12 +991,6 @@ def _written_keeps(gloss, written, composed, units, translation):
     return None
 
 
-WRITE_GUARDS = {"negation": True, "other": True, "units": False, "shorter": False, "names": True, "vulgar": True}
-# step 4c, measured on step 4's readers (the written glosses each would refuse): the negation 3 wrong of 3, another
-# chunk's word 1.5 wrong of 2; a unit not said refused 26 right and 25 usable against 29 wrong, much shorter 3 good of
-# 3: those two are off
-EXPLETIVE_NEG = re.compile(r"(?i)\b(?:finch[éè]|prima che|a meno che) non\b|\bnon vedo l['’]ora\b")
-# a negation the source writes that negates nothing (finché non sono andato "until I went"): no negation to keep
 WRITE_GUARD_RECORD = False  # measuring only: what the guards would refuse is recorded (WRITE_GUARDED), never refused
 WRITE_GUARDED = []          # [(chunk, written, why)]: read by the drives
 
@@ -1154,58 +1148,6 @@ def _known(gloss, word):
                                            (word.casefold(),)).fetchone() is not None
     except Exception:                   # noqa: BLE001
         return False
-
-
-def _written_guards(gloss, written, composed, units, others, agree, chunk="", translation=None):
-    """Step 4c: why a written gloss is not this chunk's, or None.  `units`: the chunk's units ({"kind", "meanings"}),
-    `others`: the folded translation words the division gives to other chunks and to none of this one, `agree(unit,
-    word)`: glossagree's kinds by which word agrees with that unit's meanings, or None.  The span's own guards: the
-    chunk's negation kept, every content unit said (a word that is a form of one of its meanings, or agrees with one
-    by `same` or two kinds), not much shorter than the composed gloss; and no content word that is another chunk's
-    and no unit's of this one."""
-    stop = _stop(gloss)
-    ws = [x.casefold() for x in re.findall(r"[^\W\d_]+(?:['’][^\W\d_]+)?", str(written))]
-    content = [x for x in ws if x not in stop]
-
-    def small(u):                       # a unit whose meanings are only small words ("all", "these"): said word for word
-        return [m for t in u.get("meanings") or () for m in re.findall(r"[^\W\d_]+(?:['’][^\W\d_]+)?", t.casefold())
-                if m != "to"]
-
-    def says(u, x):
-        if any(_same(gloss, m, x) or _same(gloss, x, m) for t in u.get("meanings") or () for m in _content(gloss, t)):
-            return True
-        if not any(_content(gloss, t) for t in u.get("meanings") or ()) and x in small(u):
-            return True
-        if agree is not None:
-            k = set(agree(u, x) or ())
-            return "same" in k or len(k) >= 2
-        return False
-    if WRITE_GUARDS.get("vulgar"):
-        x = _unmeant_vulgar(gloss, written, units)
-        if x:
-            return "a vulgar word no unit means: %s" % x
-    if WRITE_GUARDS.get("names") and translation is not None:
-        x = _misspelt_name(written, translation, composed, gloss)
-        if x:
-            return "a name not as the translation writes it: %s" % x
-    if WRITE_GUARDS.get("negation") and composed and NEGATION.search(composed) and \
-            not NEGATION.search(str(written)) and not EXPLETIVE_NEG.search(chunk or ""):
-        return "a negation dropped"
-    if WRITE_GUARDS.get("units"):
-        for u in units or ():
-            if u.get("kind") == "grammar" or not small(u):
-                continue                # a grammar word, a name: said by the form, not by a word
-            if not any(says(u, x) for x in ws):
-                return "a unit not said: %s" % (u.get("meanings") or [""])[0]
-    if WRITE_GUARDS.get("shorter"):
-        if composed and len(ws) * 2 < len(composed.split()):
-            return "much shorter"
-    if WRITE_GUARDS.get("other"):
-        for x in content:
-            if any(_same(gloss, x, o) or _same(gloss, o, x) for o in others or ()) and \
-                    not any(says(u, x) for u in units or ()):
-                return "another chunk's word: %s" % x
-    return None
 
 
 def _smooth_allowed(code, words, mine):
@@ -1714,7 +1656,6 @@ def _participle_verb(code, gloss, variety, w, ctx):
             w[k] = v[k]
 
 
-EDGE_WORDS = True
 TWO_TRANSLATORS = True     # a second translator's translation as a span's witness (docs/glossing.md): measured
 # the small words of the learner's language an ending's key carries (the endings' own names say the rest)
 CARRY_KEYS = {"en": {"to": {"to", "into", "onto", "toward", "towards"}, "in": {"in", "at", "on", "inside", "into"},
@@ -2460,24 +2401,16 @@ SAME_SCRIPT_SPELLING = True    # a word standing as itself in a gloss of the sou
 NAME_NO_DROP = True     # 1. a unit nothing is chosen for stands in its own sound in a composed gloss, never left out
 NAME_STRICT = True      # 3. a name is one by a sign; a word with meanings is the translation's name only with its
 #                         consonants agreeing (مشنگ is no Ming)
-VERB_FITS = False         # (7) a span contradicting the chunk's verb's endings is not taken: composed instead
-PERSON_AGREES = True      # Design 1, switch 2 (tr 130 "I never left" for -k, de 118.5): VERB_FITS's refusal of a span
-#                           whose subject the verb's endings deny, alone: the next span or a part gloss stands, never
-#                           VERB_FITS's composed retry without the borrowed words (it lost fa 25)
-SPAN_END = True          # (7) a span ends on the chunk's own words, not on the next clause's first (in, and, that)
 COMPOSED_CLEAN = True    # (8) no label of ours inside a composed gloss ("(obj.)"); a compound noun keeps its plural
 JOINED_TOLD = True       # (6) 119: the pieces of a join no dictionary lists are marked `joined` for the writer
 POS_OVER_BARE = True     # (d) 95: a sense with no part of speech loses to one with the parse's
 VOC_LINE_SOUND = True    # (d) 95: a vocabulary line with no head sound takes the chunk's line's sound of the word
 NEG_SENSE = True         # rule 4 (24): a negative meaning wants a negated sentence, a negated sentence its negative one
-WHOLE_MEANING = True     # rule 3 (29): a meaning of several words matches whole; the chunk's modal inside the span
-WHOLE_MOSTLY = True      # ... and refuses only a span mostly made of that meaning's piece (de 23.2, 117.1, 120.0)
 REPEAT_NEAR = True       # rule 2 (58): a translation word said again is claimed where the chunk's piece stands
 PROPN_CASELESS = True    # (N) hi-en सामान "luggage", लहू "blood": PROPN alone names no dictionary word where no capital
 NOUNS_CAPITALISED = {"de", "lb"}     # languages that capitalise every noun: a capital or PROPN alone names nothing
 _AUX_EN = {"have", "has", "had", "having", "will", "would", "shall", "should", "do", "does", "did", "'ll", "'d",
            "'ve"}
-COMPLETE_OWN_MEANINGS = True    # A2 adds no pronoun whose other meaning the span already says (they / she)
 CLOSED_NO_PLURAL = True  # a pronoun, article or relative of English takes no plural ending (yous, whos)
 CLOSED_EN = {"i", "you", "he", "she", "it", "we", "they", "he/she", "me", "him", "her", "us", "them", "who", "whom",
              "whose", "which", "that", "this", "these", "those", "what", "my", "your", "his", "its", "our", "their",
@@ -2790,175 +2723,12 @@ def _sound_agrees(said, word):
     return all(ch in it for ch in a)
 
 
-IDIOM_KINDS = ("idiom", "compound-verb", "split-verb", "phrase", "proverb")
-
-
-BORROW = True           # (b) a word the translation says, in the translation's words
-BORROW_ORDER = True     # the borrowed words in the translation's order
-JOIN_PARTS = True       # (a) neighbouring borrowed words joined into one part of the translation
-
-
-def _compose_parts(code, gloss, mine, words, order, said, translation, tspans, tw, claimed_all):
-    """The chunk's phrase in parts: each word as said, a word the translation says in the translation's words (b),
-    neighbouring ones joined (a), nothing said twice -> (parts, changed): changed, a borrowed part changed words."""
-    parts, lent = [], []
-    borrowed = {}
-    said_before = dict(said)
-    if translation and BORROW:      # a word the translation says takes the translation's own words for it
-        for i in order:
-            if not said.get(i) or words[i].get("shaped"):
-                continue                # said by the learner's rules (the table of Slytherin; the stone of the
-                                        # trough, its owner inside it): never taken apart by a borrowing
-            got_b = _borrow(gloss, words, i, translation, tspans, tw, claimed_all, said.get(i) or "")
-            if got_b:
-                said[i], borrowed[i] = got_b[0], got_b[1]
-                sub = next((x for x in SUB_WORDS.get(gloss, ()) if (said_before.get(i) or "").startswith(x + " ")),
-                           None)
-                if sub and not said[i].casefold().startswith(sub):
-                    said[i] = sub + " " + said[i]       # uyurken: "while" + the translation's "was sleeping"
-    seq = [i for i in glossorder.order(code, gloss, order, words, said, borrowed=set(borrowed)) if said.get(i)]
-    import glossphrase
-    if borrowed and BORROW_ORDER and (len(borrowed) == len(seq) or
-                                      languages.get_or_default(code).code.split(".")[0] not in glossphrase.VERB_FINAL):
-        # the borrowed words in the translation's order, in the slots they hold; a verb-final chunk with words
-        # still composed keeps its composed order (never "a week my mother before")
-        slots = [n for n, i in enumerate(seq) if i in borrowed]
-        for n, i in zip(slots, sorted((i for i in seq if i in borrowed), key=lambda i: borrowed[i][0])):
-            seq[n] = i
-    idx = []
-    for n, i in enumerate(seq):
-        prev = seq[n - 1] if n else None
-        if JOIN_PARTS and prev in borrowed and i in borrowed and parts and \
-                _joinable(gloss, borrowed[prev], borrowed[i], translation, tspans, tw, claimed_all, set(mine)):
-            joined_text = translation[tspans[borrowed[prev][0]][0]:tspans[borrowed[i][1]][1]]
-            sub = next((x for x in SUB_WORDS.get(gloss, ()) if (parts[-1] + " " + said[i]).casefold().startswith(x + " ")
-                        or said[i].casefold().startswith(x + " ")), None)
-            if sub and not joined_text.casefold().startswith(sub):
-                joined_text = sub + " " + joined_text           # açarken: "while" + "opening the door"
-            parts[-1] = joined_text
-            borrowed[i] = (borrowed[prev][0], borrowed[i][1])
-            lent[-1] = True
-            continue
-        parts.append(said[i])
-        lent.append(i in borrowed)
-        idx.append(i)
-    if len(idx) == len(parts) and len(parts) > 1:   # the subordinator before its converb's subject, where the
-        sub = next((x for x in SUB_WORDS.get(gloss, ()) if parts[-1].startswith(x + " ")), None)   # chunk is that
-        if sub and all(not _verbish(words[i]) and (_is_subject(words[i]) or words[i]["unit"]["kind"] == "name")
-                       for i in idx[:-1]):                                      # clause: while Dadaruh was asleep
-            parts[0] = sub + " " + parts[0]
-            parts[-1] = parts[-1][len(sub) + 1:]
-    if borrowed:                    # a word a borrowed part already says is not said again beside it
-        words_of = [re.findall(r"\w+", x.casefold()) for x in parts]
-        keep = []
-        for n, x in enumerate(parts):
-            mine_w = words_of[n]
-            if mine_w and any(m != n and lent[m] and len(words_of[m]) > len(mine_w) and
-                              all(t in words_of[m] for t in mine_w) for m in range(len(parts))):
-                continue                # (never a borrowed "his aunt" beside a composed "his husband of … aunt")
-            content = [t for t in mine_w if t not in _stop(gloss) and len(t) >= 3]
-            if not lent[n] and content and all(any(u.startswith(t) or t.startswith(u) and len(u) >= 3
-                                                   for m in range(len(parts)) if lent[m] for u in words_of[m])
-                                               for t in content):
-                continue                # "he has eaten" beside a borrowed "worm-eaten teeth" (کرم‌خورده, split
-                                        # by the units): what the translation's words say once
-            dets = DETERMINERS.get(gloss, set())
-            if not lent[n] and len(mine_w) == 1 and mine_w[0] in dets and n + 1 < len(parts) and lent[n + 1] and \
-                    words_of[n + 1][:1] and words_of[n + 1][0] in dets:
-                continue                # "this" beside a borrowed "these shiny": the translation's own article
-            keep.append(x)
-        parts = keep
-    changed = any(said_before.get(i, "").casefold() != said.get(i, "").casefold() for i in borrowed)
-    return parts, changed
-
-
-def _claimed_all(gloss, words, translation, tspans, tw):
-    """{translation word index: {word indexes that claim it}} for the whole sentence."""
-    tcase = [translation[a:b] for a, b in tspans]
-    claimed = {}
-    for i, w in enumerate(words):
-        if w["unit"]["kind"] == "grammar" or w.get("marker") is not None or w.get("absorbed") is not None:
-            continue
-        for k in _claims(gloss, w, tw, tcase):
-            claimed.setdefault(k, set()).add(i)
-    return claimed
-
-
-def _borrow(gloss, words, i, translation, tspans, tw, claimed, said):
-    """The translation's own words for word i (its tense, number, article: "walked away", "the letters"), where the
-    word claims them alone, they stand together, and the lexicon's sense is what they say -> (text, (lo, hi)) or
-    None.  The auxiliaries and the article just before go with them; a pronoun only where the word says its
-    subject."""
-    w = words[i]
-    if w["unit"]["kind"] == "grammar" or w.get("marker") is not None or w.get("absorbed") is not None or \
-            not w["equivalent"]:
-        return None
-    ks = sorted(k for k, who in claimed.items() if i in who)
-    if not ks or ks[-1] - ks[0] > 2 or any(claimed[k] != {i} for k in ks):
-        return None
-    if any(k not in ks and claimed.get(k) for k in range(ks[0], ks[-1] + 1)):
-        return None
-    lo, hi = ks[0], ks[-1]
-
-    def joined(k):
-        return not translation[tspans[k][1]:tspans[k + 1][0]].strip()
-    verb = _verbish(w)
-    pron = {"i", "you", "he", "she", "it", "we", "they", "io", "tu", "lui", "lei", "noi", "voi", "loro"}
-    says_subject = said.split()[:1] and said.split()[0] in ("I", "you", "he/she", "we", "they", "io", "tu", "lui/lei",
-                                                           "noi", "voi", "loro")
-    leads = VERB_LEADS.get(gloss, set()) if verb else LEADS.get(gloss, set())
-    while lo > 0 and lo - 1 not in claimed and joined(lo - 1) and tw[lo - 1] in leads and hi - lo < 5 and \
-            (tw[lo - 1] not in pron or says_subject):
-        lo -= 1
-    text = translation[tspans[lo][0]:tspans[hi][1]]
-    if all(t.casefold() in pron or t.casefold() in leads for t in re.findall(r"\w+", text)):
-        return None                     # "they" for خارج شدند: the verb would be lost, only its person said
-    small = _stop(gloss) | PREPOSITIONS.get(gloss, set()) | leads | SMALL_WORDS.get(gloss, set())
-    if all(t.casefold() in small for t in re.findall(r"\w+", text)) and \
-            any(t.casefold() not in small for t in re.findall(r"\w+", said or "")):
-        return None                     # "like" for saat gibi (like clockwork), "to" for tımar etmek: the
-                                        # translation's small words never stand for a word that has a meaning
-    if not _keeps_said(said, text):
-        return None                     # the translation's words drop what the endings said (his, was, not)
-    if re.search(r"['’]s$", text) and not re.search(r"['’]s\b|\bof\b", said or ""):
-        return None                     # "The doctor's" (doctor is): a genitive the word's endings do not say
-    if lo == 0 and text.split()[0].casefold() in _stop(gloss) and text.split()[0] != "I":
-        text = text[:1].lower() + text[1:]      # the sentence's capital, not the word's
-    return text, (lo, hi)
-
-
-# The grammar words a composed phrase says that borrowed words must say too: a person's possessive (his and her
-# are one: the Persian -aš is either), a tense's auxiliary, a negation.
-KEEP = {"en": {"my": "my", "your": "your", "his": "3", "her": "3", "its": "3", "his/her": "3", "our": "our",
-               "their": "their", "not": "not", "no": "not", "n't": "not", "was": "past", "were": "past",
-               "had": "had", "will": "will", "would": "would", "could": "could", "i": "I", "we": "we",
-               "they": "they", "he/she": "3s", "he": "3s", "she": "3s"},
-        "it": {"mio": "mio", "mia": "mio", "tuo": "tuo", "tua": "tuo", "suo": "3", "sua": "3", "nostro": "nostro",
-               "loro": "loro", "non": "non"}}
-
-
-def _keeps_said(said, text):
-    want = {KEEP["en"].get(x) or KEEP["it"].get(x) for x in said.casefold().replace("n't", " not").split()} - {None}
-    have = {KEEP["en"].get(x) or KEEP["it"].get(x) for x in text.casefold().replace("n't", " not").split()} - {None}
-    return want <= have
-
-
-def _joinable(gloss, a, b, translation, tspans, tw, claimed, mine):
-    """Two borrowed parts of one chunk that the translation says together, with only grammar words of this chunk
-    or nothing between them."""
-    if b[0] <= a[1]:
-        return False
-    stop = _stop(gloss)
-    for k in range(a[1] + 1, b[0]):
-        who = claimed.get(k)
-        if who and not who <= mine or not who and tw[k] not in stop:
-            return False
-    return not re.search(r"[.,;:!?]", translation[tspans[a[1]][1]:tspans[b[0]][0]]) and b[0] - a[1] <= 3
 
 
 # THE SPAN RULES live in lib/glossspan.py (a pure move, 2026-12-24): run here, in this namespace, where they stood,
 # so every name of theirs is glossing's own (glossing.SAME_CLAUSE, glossing._span_accept).  Regions moved: the span
-# grown and completed (EDGE_GROW ... _complete_span), _claims, and SECOND ... _span_accept.
+# grown and completed (EDGE_GROW ... _complete_span), _claims, and SECOND ... _span_accept; the second move: the
+# writer's guards, the span switches' defaults, the part gloss (_compose_parts ...), the division (_divide ...).
 def _run_span_rules():
     path = os.path.join(os.path.dirname(os.path.abspath(__file__)), "glossspan.py")
     with open(path, encoding="utf-8") as f:
@@ -2984,38 +2754,7 @@ ALIGNERS = {"attribute": False, "copier": False}
 ALIGN_STRONG = 0.5
 ATTRIBUTE_SECONDS = []    # the seconds each glossscore.attribute question took (measured beside the page's)
 ALIGNER_SECONDS = []      # the seconds each glossmodel.divide question took (measured beside the page's)      # a plug-in's strength from which a word counts as the chunk's
-DIVIDE_MODE = "window"  # "window": the division settles whose claims are whose, each chunk's span then found as
-                        # before (its leads, edge words, the grammar word's pull); "piece": the division's piece itself
 DIVIDE_MAX = 10         # chunks in one sentence the search takes; more and the chunk-by-chunk span stands
-
-
-def _sentence_claims(gloss, words, chunk_of, translation, tspans, tw, second_of):
-    """{translation word index: {word indexes}} for the whole sentence: what the lexicon's equivalents and the
-    sentence model's links say (`_claims`), and, where a chunk's unit has none, the word its links give that the chunk
-    translated alone says too (`_learn_claims`, the second witness)."""
-    stop = _stop(gloss)
-    tcase = [translation[a:b] for a, b in tspans]
-    claimed = {}
-    for i, w in enumerate(words):
-        if w["unit"]["kind"] == "grammar" or w.get("marker") is not None:
-            continue
-        for k in _claims(gloss, w, tw, tcase):
-            claimed.setdefault(k, set()).add(i)
-    if LEARN and second_of is not None:
-        for j in sorted(set(chunk_of.values())):
-            mine = [i for i, c in chunk_of.items() if c == j]
-            _learn_claims(gloss, words, mine, claimed, tw, tcase, stop, second_of(j))
-    if CONFIRM:
-        _agreed_claims(gloss, words, claimed, translation, tw)
-    first = {k: set(v) for k, v in claimed.items()}
-    for k, who in first.items():        # the same word said again elsewhere ("came … came"): the division chooses
-        if tw[k] in stop:
-            continue
-        for k2 in range(len(tw)):
-            if k2 != k and k2 not in first and _same(gloss, tw[k], tw[k2]):
-                claimed.setdefault(k2, set()).update(who)
-                claimed.setdefault("again", set()).add(k2)
-    return claimed
 
 
 AGREED = {}             # {(translation, word index): [glossagree's kinds]}: the claims glossagree made, for the evidence
@@ -3043,33 +2782,6 @@ def _agreed_claims(gloss, words, claimed, translation, tw):
             if "same" in kinds or len(kinds) >= 2:
                 claimed.setdefault(k, set()).add(i)
                 AGREED[(translation, k)] = kinds
-
-
-def _settled(claimed, plan, chunk_of, tw=None):
-    """The claims as the division settled them: a word inside a chunk's piece claimed only by that chunk's units; a
-    word left over that was a word said again claimed by nobody."""
-    again = claimed.get("again", set())
-    out = {}
-    owner = {k: j for j, (a, b) in plan.items() for k in range(a, b + 1)}
-    def elsewhere(k, who):              # a word said again (video … video, 58): a unit whose same word stands in its
-        if not (REPEAT_NEAR and tw is not None):    # own chunk's piece leaves the one outside it
-            return set(who)
-        return {i for i in who if not any(k2 != k and k2 != "again" and i in w2 and tw[k2] == tw[k] and
-                                          owner.get(k2) == chunk_of.get(i) for k2, w2 in claimed.items())}
-
-    for k, who in claimed.items():
-        if k == "again":
-            continue
-        if k in owner:
-            mine = {i for i in who if chunk_of.get(i) == owner[k]}
-            keep = mine or elsewhere(k, who)
-        elif k not in again:
-            keep = elsewhere(k, who)
-        else:
-            continue
-        if keep:
-            out[k] = keep
-    return out
 
 
 def _copier_strength(got, translation, tspans, n):
@@ -3259,102 +2971,6 @@ def _pool(code, gloss, sentence, translation, use, chunks=None):
                 continue
             out.append({"text": m["text"], "by": m.get("by") or "", "how": m.get("how") or ""})
     return out
-
-
-def _divide(gloss, words, chunks_mine, translation, tspans, tw, claimed, aligned=None):
-    """The translation cut into pieces, each piece one chunk's or left over, every word in exactly one: the division
-    the claims support best for the sentence as a whole (a search over divisions; the pieces in any order against the
-    chunks) -> {chunk: (lo, hi)}.  A piece holds no word another chunk alone claims and at least one of its own; a
-    small word nothing claims goes where it belongs (a lead before its word, a verb's pronoun or auxiliary before
-    the verb, a word the chunk's endings carry), else it is left over."""
-    n, T = len(chunks_mine), len(tw)
-    if not T or not n or n > DIVIDE_MAX:
-        return {}
-    stop = _stop(gloss)
-    leads, vleads = LEADS.get(gloss, ()), VERB_LEADS.get(gloss, ())
-    sets = [set(m) for m in chunks_mine]
-    carries = [_carries(gloss, words, m) for m in chunks_mine]
-    has_verb = [any(_verbish(words[i]) for i in m) for m in chunks_mine]
-    contents = [{i for i in m if words[i]["unit"]["kind"] != "grammar" and words[i].get("absorbed") is None
-                 and words[i].get("marker") is None} for m in chunks_mine]
-
-    def joined(k):
-        return not translation[tspans[k][1]:tspans[k + 1][0]].strip()
-
-    plug = {}                           # {k: {chunk: strength}} from the plug-in aligners, their strongest chunk
-    for al in (aligned or {}).values():
-        for k, row in enumerate(al["strength"]):
-            top = max(range(len(row)), key=lambda x: row[x]) if row else None
-            if top is not None and row[top] >= ALIGN_STRONG and top not in (al.get("unexpressed") or ()):
-                plug.setdefault(k, {})
-                plug[k][top] = max(plug[k].get(top, 0.0), row[top])
-
-    def seg(j, a, b):                   # the piece a..b (inclusive) as chunk j's, scored; None where it cannot be
-        own = [k for k in range(a, b + 1) if claimed.get(k, set()) & sets[j] or j in plug.get(k, {})]
-        if not own:
-            return None
-        if any(claimed.get(k) and not claimed[k] & sets[j] for k in range(a, b + 1)):
-            return None                 # a word another chunk alone claims
-        first, last = own[0], own[-1]
-        sc = 0.0
-        for k in range(a, b + 1):
-            who = claimed.get(k)
-            pk = plug.get(k, {})
-            sc += 2.0 * pk.get(j, 0.0) - 2.0 * max([v for c, v in pk.items() if c != j] or [0.0])
-            if who:
-                sc += (3.0 if who <= sets[j] else 1.5) - (0.5 if k in again else 0.0)
-            elif pk:
-                continue                # a word only a plug-in aligner places: its strength said it
-            elif first < k < last:
-                sc += 0.1 if tw[k] in stop else -1.0
-            elif tw[k] not in stop:
-                return None             # a content word nothing claims at the piece's edge: left over instead
-            elif k < first and all(joined(x) for x in range(k, first)) and (
-                    tw[k] in leads or (has_verb[j] and tw[k] in vleads) or tw[k] in carries[j]):
-                sc += 0.5
-            elif k > last and all(joined(x) for x in range(last, k)) and tw[k] in carries[j]:
-                sc += 0.5
-            else:
-                return None             # a small word that does not belong to this piece
-        covered = {i for k in own for i in claimed.get(k, set()) & sets[j]}
-        if contents[j] and contents[j] <= covered:
-            sc += 4.0                   # the piece says every content unit of its chunk: it can be taken whole
-        # where the claims leave a choice, the piece nearer its chunk's own place in the sentence (orders change,
-        # but seldom from one end of a sentence to the other)
-        sc -= 1.0 * abs((a + b) / 2.0 / max(1, T - 1) - (j + 0.5) / n)
-        return sc
-
-    again = claimed.pop("again", set())     # the claims of a word said again: one of them is left over
-
-    def left(k):                        # word k left over
-        who = claimed.get(k)
-        return (-0.5 if k in again else -3.0) if who else 0.0
-    from functools import lru_cache
-    import sys as _sys
-    _sys.setrecursionlimit(max(_sys.getrecursionlimit(), 4 * T + 100))
-    scores = {}
-    for j in range(n):
-        for a in range(T):
-            for b in range(a, min(T, a + 24)):
-                v = seg(j, a, b)
-                if v is not None:
-                    scores.setdefault(a, []).append((b, j, v))
-
-    @lru_cache(maxsize=None)
-    def best(pos, used):
-        if pos >= T:
-            return 0.0, ()
-        sc, rest = best(pos + 1, used)
-        top = (sc + left(pos), rest)
-        for b, j, v in scores.get(pos, ()):
-            if used >> j & 1:
-                continue
-            sc, rest = best(b + 1, used | 1 << j)
-            if sc + v > top[0]:
-                top = (sc + v, ((j, pos, b),) + rest)
-        return top
-    _sc, plan = best(0, 0)
-    return {j: (a, b) for j, a, b in plan}
 
 
 def _on_written(analysis, to_text, text):
