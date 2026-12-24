@@ -877,6 +877,16 @@ class OnTheInstalledDictionary(unittest.TestCase):
                                                     "versuche ich, dich zu verführen."})
         self.assertNotIn("nicht", r["chunks"][0]["en"])
 
+    def test_a_hindi_auxiliary_says_the_note_units_give_it(self):
+        # hi-en 50 «दोनों तैरने लगे।»: units' auxiliary -ने लगना carries the note "begin"; the vote over लगना's own
+        # senses said "to seem" ("swim seemed both")
+        r = G.read_sentence("hi", "en", "दोनों तैरने लगे।", None, levels=["dictionary", "analyzer"])
+        w = next((w for w in r["words"] if w["unit"].get("note")), None)
+        if w is None:
+            self.skipTest("units give no auxiliary with a note here")
+        self.assertNotIn("seem", r["chunks"][0]["en"])
+        self.assertIn("began", r["chunks"][0]["en"])
+
     def test_a_span_keeps_the_chunks_negation(self):
         # Design 1 switch 4, en-tr 50: «artık genç» for "no longer young" reversed the meaning; the translation's
         # «değildi» right after the span is taken into it

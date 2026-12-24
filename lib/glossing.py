@@ -569,6 +569,18 @@ def _choose(code, gloss, variety, u, ctx):
     table = mark                        # glossphrase's closed list: one fixed word (دیگر other, بعد after)
     if mark is None and u["kind"] == "grammar":
         mark = MARKERS.get(base_code, {}).get(u["lemma"])
+    if AUX_NOTE and mark is None and u["kind"] == "grammar" and gloss == "en" and (u.get("note") or "").strip():
+        note = u["note"].strip()        # units' auxiliary (hi -ने लगना "begin"): its note is its meaning, never
+        w = _word(u, None, [], "grammar", endings, upos)      # the vote over its verb's senses ("to seem")
+        w["aux_note"] = note
+        if note.startswith("-"):
+            w["marker"] = ""            # रहा "-ing": the main verb's form says it
+        elif note.split()[0] in AUX_NOTE_SAID:
+            w["marker"] = note          # सकना "can", चुकना "already": said as they are
+        else:
+            w["equivalent"] = "to " + note      # "begin", "keep on", "have to": a verb its endings conjugate
+            w["how"] = "the auxiliary's note (units)"
+        return w, endings
     named = _grammar_name(base_code, gloss, u, endings)
     if named:                           # units names it by what it does (的 of, 's; は (topic)): never a sense
         mark = named
@@ -737,6 +749,7 @@ def _written(code, gloss, sentence, chunk, translation, words, mine, composed, o
         if lead:
             units = _lead_units(gloss, units, lead)
         t0 = time.time()
+        MODEL_ASKED["write"] += 1
         got = glossmodel.compose(code, gloss, sentence, translation, chunk, units, composed)
         WRITE_SECONDS.append(time.time() - t0)
     except Exception:                   # noqa: BLE001  a model that fails: the composed gloss stands
@@ -797,6 +810,7 @@ def _flagged_written(code, gloss, sentence, chunk, spans, j, translation, tspans
         lead = [x for x in m if set(re.findall(r"\w+", x.casefold())) & said][:1]
         u["meanings"] = lead + [x for x in m if x not in lead]
     t0 = time.time()
+    MODEL_ASKED["write flagged"] += 1
     try:
         w = glossmodel.write(code, gloss, sentence, run or translation, chunk, units)
     except Exception:                   # noqa: BLE001
@@ -2593,6 +2607,8 @@ PARSE_DECIDES = True     # (2) German er/ihn "it", der "who": a pronoun's or art
 GRAMMAR_TO_WRITER = False  # (129's arm) an unconfirmed grammar word: nothing said, the writer offered its senses
 GRAMMAR_FALLBACK = True  # rule 1 (89, 129, 87): a grammar word of glossphrase's closed list with senses is chosen like
 #                          any word where a witness chooses (دیگر "no longer", بعد "then"); the list's word otherwise
+AUX_NOTE = True             # units' auxiliary with a `note` (Hindi's closed set): the note is its meaning
+AUX_NOTE_SAID = {"can", "could", "already", "must", "may", "might", "should", "will", "would"}
 EN_AGREE_SEAM = True        # English as the text: glossphrase.agree after the verb groups (entext's agreement.md)
 PERIPHRASTIC_FINAL = True   # English auxiliaries of several words (glossphrase.periphrastic): the table word is
 #                             final, never the vote's, never read word by word (en-tr 9, 138 kalkış; en-de 143)
