@@ -270,8 +270,11 @@ class JudgeRedRows(unittest.TestCase):
                 "words": words if words is not None else [{"k": k, "strength": strength, "runner_up": None}
                                                           for k in range(lo, hi + 1)] if lo is not None else []}
 
+    ON = {k: True for k in ("JUDGE_EDGES", "JUDGE_SUBJECT", "JUDGE_ARTICLE", "JUDGE_CHOOSE", "JUDGE_NEIGHBOUR_EDGES")}
+
     def judge(self, code, chunk, words, shares, trs):
-        return G.judge(code, "en", chunk, words, shares, trs)
+        with mock.patch.multiple(G, **self.ON):     # the rules are off by default until each passes alone
+            return G.judge(code, "en", chunk, words, shares, trs)
 
     def test_it_29_the_subject_the_verb_says_joins_from_the_edge(self):
         # «fosse stato la colpa»: the share "were the fault" lacks "it", the unowned word before it; the verb's

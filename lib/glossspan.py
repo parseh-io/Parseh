@@ -1004,13 +1004,38 @@ def _span_accept(gloss, words, mine, j, lo, hi, claimed, translation, tspans, tw
 # --- gloss.  One mechanism for every language; what differs is data (the gloss language's subjects, determiners).
 # --- The dictionary votes, it never vetoes: a share word no unit explains stays unless a neighbour's unit claims it
 # --- and the division holds it weakly for this chunk.
-JUDGE_EDGES = True      # (12b) an edge word comes in where it answers a unit the share leaves unanswered; an edge
+# --- Every rule OFF until it passes ALONE (coordinator, 2026-12-24): read on the development 150 of it tr fr de es,
+# --- 62 changes, two blind readers: (d) JUDGE_CHOOSE 53 changes, wrong 16->6 / 15->6, falling in every pair, but 10
+# --- worse for both readers; (a) edge in 1, (b) edge out 1 (with d), (c) subject 5, article 2: wrong 0->0 (flat).
+# --- With every switch off judge() is lane A's proposal as given (the stronger share), two stretches as two pieces.
+JUDGE_EDGES = False      # (12b) an edge word comes in where it answers a unit the share leaves unanswered; an edge
 #                         word answering none of the chunk's units and held more strongly by its runner-up goes out
-JUDGE_SUBJECT = True    # the subject the chunk's verb's person says, standing just before the share (it 29, 67)
-JUDGE_ARTICLE = True    # the gloss language's determiner just before the share, for the chunk's own article (it 136)
-JUDGE_CHOOSE = True     # between the translators' shares: the one answering more of the chunk's units
+JUDGE_SUBJECT = False    # the subject the chunk's verb's person says, standing just before the share (it 29, 67)
+JUDGE_ARTICLE = False    # the gloss language's determiner just before the share, for the chunk's own article (it 136)
+JUDGE_CHOOSE = False     # between the translators' shares: the one answering more of the chunk's units
 JUDGE_PARTICLES = {"en": {"out", "up", "down", "off", "on", "in", "away", "back", "over", "around", "through",
                            "about", "along"}}   # a verb's particle may close a share (pull out); no other small word
+JUDGE_SENSE = False     # (A) a sure unit (one sense, read exact or by the parse) the share leaves unsaid, where one
+#                         content word of the share is explained by nothing: that word becomes the dictionary's
+#                         meaning (tr 139 "spoon" -> "currycomb"); never from an own dictionary's definition words.
+#                         Measured (development 150 of it tr fr de es, 2026-12-24, my reading against the readers'
+#                         copies): fires 23, right about 6 (currycomb, breath, hatefully, hall, disgust): the
+#                         dictionary lacks the share's synonym (shore: bank, pleased: way, servants: employed): OFF
+JUDGE_SENSE_SOURCES = ("bilingual", "en")
+JUDGE_PERSON = False    # (H) the share's subject pronoun against the verb's parsed person: the pronoun the verb says
+#                         (tr "diye sordum" "he asked" -> "I asked"), its auxiliary agreeing (JUDGE_AGREE).
+#                         Measured as above: fires once, wrong (de 46.2 "we move" -> "they move"): OFF
+JUDGE_PRONOUN = {"en": {("1", "sing"): "I", ("1", "plur"): "we", ("2", "sing"): "you", ("2", "plur"): "you",
+                        ("3", "plur"): "they"}}
+JUDGE_AGREE = {"en": {("is", "I"): "am", ("is", "we"): "are", ("is", "you"): "are", ("is", "they"): "are",
+                      ("am", "we"): "are", ("am", "you"): "are", ("am", "they"): "are",
+                      ("are", "I"): "am", ("was", "we"): "were", ("was", "you"): "were", ("was", "they"): "were",
+                      ("were", "I"): "was", ("has", "I"): "have", ("has", "we"): "have", ("has", "you"): "have",
+                      ("has", "they"): "have", ("does", "I"): "do", ("does", "we"): "do", ("does", "you"): "do",
+                      ("does", "they"): "do", ("doesn't", "I"): "don't", ("doesn't", "we"): "don't",
+                      ("doesn't", "you"): "don't", ("doesn't", "they"): "don't", ("isn't", "we"): "aren't",
+                      ("isn't", "you"): "aren't", ("isn't", "they"): "aren't", ("wasn't", "we"): "weren't",
+                      ("wasn't", "you"): "weren't", ("wasn't", "they"): "weren't"}}
 JUDGE_AUX = {"en": {"could", "would", "can", "will", "shall", "should", "may", "might", "must", "do", "does", "did",
                     "was", "were", "is", "are", "am", "has", "have", "had", "used"}}
 JUDGE_ARTICLES = {"en": {"the", "a", "an", "my", "your", "his", "her", "its", "our", "their"}}
@@ -1057,7 +1082,7 @@ def _share_places(sh):
     return out
 
 
-JUDGE_NEIGHBOUR_EDGES = True    # lane A's division seldom leaves a word to nobody: a word just outside the share that
+JUDGE_NEIGHBOUR_EDGES = False    # lane A's division seldom leaves a word to nobody: a word just outside the share that
 #                                 a neighbour holds may come in too, only by the rules below (a unit names it, the
 #                                 verb's subject, the article's determiner)
 
@@ -1173,13 +1198,63 @@ def judge(code, gloss, chunk, words, shares, translations):
                     lo in ans[i] for i, w in enumerate(words) if w.get("upos") in ("NOUN", "PROPN", "ADJ")):
                 have.add(lo - 1)
                 repairs.append({"fact": "article", "at": lo - 1, "word": tcase[lo - 1]})
+        swap = {}                   # word place -> the word said instead
+        if JUDGE_SENSE:
+            sure = [i for i, w in enumerate(words) if w.get("upos") in ("NOUN", "ADJ", "ADV") and not ans[i] & have
+                    and w.get("senses_one") and w.get("certainty") in ("exact", "parse")]
+            loose = [k for k in have if tw[k] not in _stop(gloss) and not any(k in a for a in ans.values())
+                     and re.match(r"[^\W\d_]", tw[k])]
+            if len(sure) == 1 and len(loose) == 1:
+                w = words[sure[0]]
+                mean = next((x["text"] for x in w.get("senses_any") or () if x.get("source") in JUDGE_SENSE_SOURCES
+                             and not x.get("filtered")), None)
+                mean = clean(mean) if mean else None
+                if mean and len(mean.split()) <= 2:
+                    if (dict((str(a).casefold(), str(b).casefold()) for a, b in (w.get("feats") or {}).items())
+                            .get("number", "")[:4] == "plur") and gloss == "en":
+                        mean = _form(gloss, mean, "noun", {"plural"}) or mean + "s"
+                    k = loose[0]
+                    swap[k] = mean
+                    repairs.append({"fact": "sense", "at": k, "word": "%s -> %s" % (tcase[k], mean)})
+        if JUDGE_PERSON and gloss in JUDGE_PRONOUN:
+            for i, w in enumerate(words):
+                person, number = _jfeats(w)
+                if not person or w.get("upos") not in ("VERB", "AUX") or w.get("certainty") not in ("exact", "parse") \
+                        or not (ans[i] & have):
+                    continue
+                v = min(ans[i] & have)
+                k = next((q for q in sorted(have) if q < v and tw[q] in JUDGE_SUBJECTS[gloss]), None)
+                if k is None or not all(q in have for q in range(k, v)):
+                    break
+                said = JUDGE_SUBJECTS[gloss][tw[k]]
+                if said[0] == person and (said[1] is None or number is None or said[1] == number):
+                    break
+                want = JUDGE_PRONOUN[gloss].get((person, number))
+                if not want:
+                    break
+                swap[k] = want if k > min(have) or not tcase[k][:1].isupper() or want == "I" else want[:1].upper() + want[1:]
+                if k + 1 in have:
+                    agree = JUDGE_AGREE.get(gloss, {}).get((tw[k + 1], want))
+                    if agree:
+                        swap[k + 1] = agree
+                repairs.append({"fact": "person", "at": k, "word": "%s -> %s" % (tcase[k], want)})
+                break
         ks, runs = sorted(have), []
         for k in ks:                # a share in two stretches is said as two pieces, never with the words between
             if runs and k == runs[-1][1] + 1:
                 runs[-1][1] = k
             else:
                 runs.append([k, k])
-        line = " ".join(t["text"][t["spans"][a][0]:t["spans"][b][1]] for a, b in runs)
+        def piece(a, b):
+            if not any(a <= k <= b for k in swap):
+                return t["text"][t["spans"][a][0]:t["spans"][b][1]]
+            out, at = [], t["spans"][a][0]
+            for k in range(a, b + 1):
+                x, y = t["spans"][k]
+                out.append(t["text"][at:x] + (swap.get(k, t["text"][x:y])))
+                at = y
+            return "".join(out)
+        line = " ".join(piece(a, b) for a, b in runs)
         content = [i for i, w in enumerate(words) if w.get("upos") not in ("PUNCT", "DET", "AUX", "ADP", "CCONJ",
                                                                           "SCONJ", "PART")]
         said = sum(1 for i in content if ans[i] & have)
