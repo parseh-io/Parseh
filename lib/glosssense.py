@@ -125,8 +125,8 @@ SENSE_DOUBT_WEAK = False    # ... or the unit is marked weak (unsure): measured 
 
 
 def _first_lemma(code, surface):
-    """The look-up's first lemma for a surface form (its dictionary's form table, first row), "" where it finds the
-    word as a headword itself, None where it finds nothing."""
+    """The look-up's first lemma for a surface form: the form itself where it is a headword (banca), else the form
+    table's first row (derdi: demek); None where it finds nothing; "" where there is no dictionary."""
     try:
         import lookup
         c = lookup._conn(code)
@@ -134,7 +134,7 @@ def _first_lemma(code, surface):
             return None
         w = surface.casefold()
         if c.execute("SELECT 1 FROM entry WHERE headword = ? LIMIT 1", (surface,)).fetchone():
-            return ""
+            return surface
         row = c.execute("SELECT e.headword FROM form f JOIN entry e ON e.id = f.entry_id WHERE f.form = ? LIMIT 1",
                         (w,)).fetchone()
         return row[0] if row else None

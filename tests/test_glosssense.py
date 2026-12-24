@@ -94,6 +94,23 @@ class Check(unittest.TestCase):
             sofa = {0: U("sofa", "NOUN", "hall", ["hallway", "den"], w="Sofada")}
             self.assertEqual(self.run_on(sofa, self.SPAN, {2: {0}}, action="F", code="tr")[0], "refuse")
 
+    def test_the_lookups_first_lemma(self):
+        # it 75 «banca»: a headword itself, so its first lemma is banca (the analyzer's bancare is in doubt);
+        # tr derdi: the form table's first row, demek; a word the dictionary does not know: None
+        import sqlite3
+        import lookup
+        c = sqlite3.connect(":memory:")
+        c.executescript("CREATE TABLE entry (id INTEGER PRIMARY KEY, headword TEXT);"
+                        "CREATE TABLE form (entry_id INTEGER, form TEXT, note TEXT);"
+                        "INSERT INTO entry VALUES (1, 'banca'), (2, 'demek'), (3, 'dert');"
+                        "INSERT INTO form VALUES (2, 'derdi', 'aorist'), (3, 'derdi', 'accusative');")
+        with mock.patch.object(lookup, "_conn", lambda code: c):
+            self.assertEqual(GS._first_lemma("it", "banca"), "banca")
+            self.assertEqual(GS._first_lemma("tr", "derdi"), "demek")
+            self.assertIsNone(GS._first_lemma("ar", "فضحك"))
+            self.assertTrue(GS.in_doubt("it", U("bancare", "VERB", "to lay", w="banca")))
+            self.assertFalse(GS.in_doubt("tr", U("demek", "VERB", "to say", w="derdi")))
+
     def test_another_gloss_language_keeps(self):
         with mock.patch.object(GS, "SENSE_CHECK", True):
             self.assertEqual(GS.check("it", self.SOFA, [0], ["divano"], {0: {0}}), ("keep",))
