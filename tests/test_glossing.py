@@ -1044,6 +1044,47 @@ class OnTheInstalledDictionary(unittest.TestCase):
                 self.assertIsInstance(ev["no_span"]["why"], dict)
                 self.assertIn("second", ev["no_span"])
 
+    def test_the_joint_division_gives_each_chunk_its_share_and_keeps_a_doubt_record(self):
+        # the seam page (TODOs/a0.8.7-lanes/SEAM-joint-division.md): with JOINT on, lane A's division is asked once
+        # for the sentence; a chunk's share stands (no judge yet), an unexpressed chunk falls to the written or the
+        # composed gloss; each chunk keeps the doubt record; JOINT off asks nothing and records nothing
+        import sys, types
+        from unittest import mock
+        s = "Most of the remaining women were quarrelling."
+        tr = "بيشتر زن هاي باقيمانده با هم دعوا ميکردن"
+        asked = []
+
+        def distribute(code, gloss, sentence, chunks, translations, votes=None, **k):
+            asked.append((sentence, chunks, sorted(translations)))
+            return {"per": {}, "proposals": [
+                {"provider": "nllb", "text": "بيشتر زن هاي باقيمانده", "stretches": [[0, 22]], "strength": 0.8,
+                 "agreed": False, "unexpressed": False},
+                {"provider": None, "text": "", "stretches": [], "strength": 0.0, "agreed": False,
+                 "unexpressed": True}]}
+        fake = types.ModuleType("glossdistribute")
+        fake.distribute = distribute
+        read = lambda: G.read_sentence("en", "fa", s, [[0, 27], [27, len(s)]],
+                                       levels=["dictionary", "analyzer", "translator"], context={"translation": tr})
+        with mock.patch.dict(sys.modules, {"glossdistribute": fake}):
+            off = read()
+            self.assertEqual(asked, [], "JOINT off asks nothing")
+            self.assertTrue(all("doubt" not in c["evidence"]["en"] for c in off["chunks"]))
+            with mock.patch.object(G, "JOINT", True):
+                on = read()
+        self.assertEqual(len(asked), 1, "once per sentence")
+        a, b = on["chunks"]
+        self.assertEqual(a["en"].rstrip("."), "بيشتر زن هاي باقيمانده")
+        self.assertEqual(a["evidence"]["en"]["from"], "span")
+        self.assertEqual(a["evidence"]["en"]["doubt"]["spoke"], "share")
+        self.assertEqual(a["evidence"]["en"]["doubt"]["joint"], "whole")
+        self.assertIn(b["evidence"]["en"]["doubt"]["spoke"], ("written", "composed"))
+        self.assertTrue(b["evidence"]["en"]["doubt"]["share"]["unexpressed"])
+        fake.distribute = lambda *x, **k: 1 / 0          # a failure falls back to the old path, and says so
+        with mock.patch.dict(sys.modules, {"glossdistribute": fake}), mock.patch.object(G, "JOINT", True):
+            failed = read()
+        self.assertEqual([c["en"] for c in failed["chunks"]], [c["en"] for c in off["chunks"]])
+        self.assertEqual(failed["chunks"][0]["evidence"]["en"]["doubt"], {"joint": "fell back: ZeroDivisionError"})
+
     def test_a_books_own_names_list_reaches_every_sentence(self):
         # units 7add2d18 (glossunits.book_names): सोना is Sona through the whole story, never "gold"; the list is
         # made once for the book from its sentences and their translations, and given to every units(names=)
