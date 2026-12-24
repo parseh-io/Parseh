@@ -346,7 +346,7 @@ class AppServed(unittest.TestCase):
 
     ASKS = [("GET", "/", None), ("GET", "/lib/parseh.js", None), ("GET", "/studio/static/app.css", None),
             ("GET", "/__prefs", None),
-            ("POST", "/__prefs", {"by": "test", "settings": {"theme": "sepia"}})]
+            ("POST", "/__prefs", {"by": "test", "settings": {"parseh_theme": {"v": "dark", "at": 1}}})]
 
     def test_no_key_no_answer(self):
         for key in (None, "", KEY[:-1], KEY + "0", "x" * len(KEY)):
@@ -356,9 +356,13 @@ class AppServed(unittest.TestCase):
                 self.assertEqual(data.count(b"\n"), 1, "one line")
                 self.assertTrue(data.startswith(b"Forbidden"), data)
                 self.assertEqual(r.getheader("Content-Type"), "text/plain; charset=utf-8")
-        # nothing was read: the reading place is as it was
+        # nothing was written: the refused POST's dark is not in the reading place.  (Not the word "sepia", as before:
+        # the server's start writes parseh_theme = sepia itself, "Initial app palette", some 5 s after it boots
+        # (serve.shelf_housekeeping, synclog.wait_for_page), and a run slow enough found it; and the POST it sent,
+        # {"theme": "sepia"}, was not a setting the store takes, so it could never have written anything.)
         prefs = self.srv.tmp / "config" / "prefs.json"
-        self.assertNotIn("sepia", prefs.read_text(encoding="utf-8") if prefs.exists() else "")
+        doc = json.loads(prefs.read_text(encoding="utf-8")) if prefs.exists() else {}
+        self.assertNotEqual(doc.get("settings", {}).get("parseh_theme", {}).get("v"), "dark", doc)
 
     def test_the_key_opens_and_every_answer_says_app(self):
         for method, path, body in self.ASKS:
