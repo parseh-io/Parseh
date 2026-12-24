@@ -32,6 +32,10 @@ KANA = [("يكن", "active jussive masculine singular third-person", "yakun"),
 AR = [("لم", "lamma", "verb", "to gather", []),
       ("لم", "lam", "particle", "not", []),
       ("رصد", "raṣada", "verb", "to watch", RASAD),
+      ("هدد", "haddada", "verb", "to threaten", [("هدد", "active past perfective third-person masculine singular",
+                                                    "haddada"),
+                                                   ("هدد", "passive past perfective third-person masculine singular",
+                                                    "huddida")]),
       ("قال", "qāla", "verb", "to say", [("قلت", V + "first-person masculine singular", "qultu"),
                                          ("قلت", V + "masculine second-person singular", "qulta")]),
       ("قال", "qāla", "verb", "to take a midday nap", [("قلت", V + "first-person masculine singular", "qiltu"),
@@ -212,6 +216,16 @@ class Verbs(Tmp):
         self.assertEqual(self.line("قلت بحدة", choice=ch, english=en)["translit"].split()[0], "qultu")
         self.assertEqual(self.line("قلت بحدة", choice=ch)["translit"].split()[0], "qilta",
                          "no cue but the dictionary's first form: the analyzer's stands")
+
+    def test_the_text_s_own_vowels_overrule_the_analyzer(self):
+        # a0.8.7 (diag-b's S-ar-text-vowels; held out on Tatoeba's marked words): هُدّد written with its damma is the
+        # passive; the analyzer's active haddada, snapped to the dictionary, is a sound the page contradicts
+        ch = {0: {"sound": "haddada", "how": wordsound.HOW_ANALYZER, "alts": [{"sound": "huddida", "pos": "verb"}]}}
+        self.assertEqual(self.line("هُدّد", choice=ch)["translit"], "huddida")
+        self.assertEqual(self.line("هدد", choice=ch)["translit"], "haddada", "no mark written: the analyzer's")
+        ch = {0: {"sound": "huddid", "full": "huddida", "how": wordsound.HOW_ANALYZER}}
+        self.assertEqual(self.line("هُدّد", choice=ch)["translit"], "huddid",
+                         "the analyzer's own where the dictionary has nothing the marks allow")
 
     def test_the_analyzer_s_jussive_nothing_asks_for(self):
         said = self.line("هل تكون", choice={3: {"sound": "takūna", "how": wordsound.HOW_ANALYZER}})

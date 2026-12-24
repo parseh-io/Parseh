@@ -2593,6 +2593,19 @@ def word_choice(code, text, i, w, readings=None, choice=None, studied=None, pars
                 # commonest readings decided, never the dictionary's first form alone (measured on Tatoeba's marked
                 # words: the first form broke 5 and mended 2; the others mended 7 and broke 3)
                 near = next((c for c in cands if c["sound"] == ar["cue"][0]), None) or near
+            if near and wordarabic.RULE_AR_TEXT_VOWELS and wordarabic.agrees(
+                    w.get("word") or "", near["sound"], near.get("pos") or "") is False:
+                # the page's own vowels say otherwise (عُمّد ʿummida, never the dictionary's ʿammada): the analyzer's
+                # own sound where they allow it (the dictionary may hold no passive), else the nearest they allow
+                own = [x for x in (stored.get("full"), stored["sound"]) if x and wordarabic.agrees(
+                    w.get("word") or "", x, stored.get("pos") or "")]
+                ok = [c for c in cands if wordarabic.agrees(w.get("word") or "", c["sound"], c.get("pos") or "")
+                      is not False]
+                if own:
+                    near = None                  # its sound where that fits the marks, else its full form
+                    stored = dict(stored, sound=stored["sound"] if stored["sound"] in own else own[0])
+                elif ok:
+                    near = wordarabic.nearest(stored.get("full") or stored["sound"], ok) or ok[0]
             if near:
                 cue = ar["cue"] and next((c for c in cands if c["sound"] == ar["cue"][0]), None)
                 mood = (near.get("feats") or {}).get("mood") or ""
@@ -2602,6 +2615,13 @@ def word_choice(code, text, i, w, readings=None, choice=None, studied=None, pars
                 stored = dict(stored, sound=near["sound"], pos=near.get("pos") or stored.get("pos") or "")
         elif not stored.get("sound") and ar["cue"]:
             stored = {"sound": ar["cue"][0], "how": ar["cue"][1], "pos": ar["cue"][2], "_cue": True}
+        if wordarabic.RULE_AR_TEXT_VOWELS and stored.get("sound") and not ar["sure"] and wordarabic.agrees(
+                w.get("word") or "", stored["sound"], stored.get("pos") or "") is False:
+            # no dictionary sound fits the page's marks either: the analyzer's own other reading that does
+            alt = next((a for a in stored.get("alts") or () if wordarabic.agrees(
+                w.get("word") or "", a.get("sound") or "", a.get("pos") or "")), None)
+            if alt:
+                stored = dict(stored, sound=alt["sound"], pos=alt.get("pos") or stored.get("pos") or "")
     analyzer_said = ""
     if RULE_TRANSLIT_PACK_READINGS and readings and readings.get(at):
         analyzer_said = readings[at]                             # the analyzer's reading of a word left unread
