@@ -634,6 +634,18 @@ def _looked_up(code, word, register):
             _LOOKED[key] = got
         return got
 
+    if V.code == "fa" and FA_MARKS.search(word or ""):
+        # A PERSIAN WORD WITH ITS VOWELS WRITTEN (a book's reading help: بَر, زَنِ, بالایِ, کُلّی) is the word without
+        # them: the dictionary keeps the marks on a verb's inflected forms only, so as written بَر met بردن's stem
+        # «بَر» and never the preposition, and a final zir (the ezafe) was read as the spoken copula
+        bare = FA_MARKS.sub("", word)
+        got = _looked_up(code, bare, register)
+        if got.get("hits"):
+            got = dict(got, word=word)
+            with _LOOKED_LOCK:
+                _LOOKED[key] = got
+            return got
+
     whole = None
     if not languages.get_or_default(code).spaced and re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9'’\-]*", word or ""):
         whole = [{"word": word}]        # a Latin word in an unspaced sentence is looked up whole (Tim: no T)
@@ -912,9 +924,9 @@ def _words_of(code, sentence, names=None):
         spans = cut
     for i, (w, at, n) in enumerate(spans):        # (a sentence of any length, whole: the cost is linear, ~1.3 s a
                                                   # thousand Persian words on the dictionary alone)
-        f = lookup._fold(w, L)
-        if eli:
-            f = f.replace("’", "'")     # (a curly apostrophe is the closed lists' and the dictionary's straight one)
+        # (a curly apostrophe, as books are typeset, is the closed lists' and the dictionary's straight one: don’t,
+        # the man’s, c’era)
+        f = lookup._fold(w, L).replace("’", "'")
         out.append({"i": i, "at": at, "len": n, "word": w, "fold": f})
         if at in as_word and f == "ب":
             out[-1].update(fold=as_word[at], _as=as_word[at])
@@ -1004,6 +1016,7 @@ def _fa_light_glued(code, w, L):
     return []
 
 
+FA_MARKS = re.compile("[\u064b-\u0652\u0670]")     # the vowel marks, tanwin, tashdid and sukun a Persian book writes
 FA_GLUED_PREPS = ("به", "در", "بر", "از", "ب")
 FA_NUMBERS = set("""یک دو سه چهار پنج شش هفت هشت نه ده یازده دوازده سیزده چهارده پانزده شانزده هفده هجده نوزده بیست سی
 چهل پنجاه شصت هفتاد هشتاد نود صد دویست سیصد چهارصد پانصد ششصد هفتصد هشتصد نهصد هزار میلیون میلیارد""".split())      # (ب: به as older books write it onto its noun, بپایش)
@@ -1238,7 +1251,7 @@ def _fa_spellings(code, word, look, res, whole=False):
 def _lemmas(code, w, register):
     L0 = languages.get_or_default(code)
     got = _looked_up(code, w.get("_as") or w["word"], register)
-    if "’" in w["word"] and recipe(code).get("elisions"):
+    if "’" in w["word"]:
         # (a curly apostrophe looked up as the dictionary writes it, where that finds the word whole: c’era, c'era)
         straight = _looked_up(code, w["word"].replace("’", "'"), register)
         if straight.get("hits") and "taken off" not in (straight.get("via") or "taken off") or not got.get("hits"):
@@ -1261,13 +1274,20 @@ def _lemmas(code, w, register):
         if live:
             hits = live
             lemmas = [h["headword"] for h in hits[:MAX_HITS] if h.get("headword")]
+    if code == "fa" and len(hits) > 1 and any(re.search(r"\bdialectal\b", h.get("note") or "") for h in hits):
+        # nor a dialect's spelling of another word beside a reading of the word itself (کلی: Kabuli's کلید, never
+        # before کلی «wholly»)
+        live = [h for h in hits if not re.search(r"\bdialectal\b", h.get("note") or "")]
+        if live:
+            hits = live
+            lemmas = [h["headword"] for h in hits[:MAX_HITS] if h.get("headword")]
     if code == "fa" and hits and len(w["fold"]) >= 3:
         stem = ""
         if w["fold"].endswith("ی") and all("alternative" in (h.get("note") or "") and
                                            lookup._fold(h.get("headword") or "", L0) != w["fold"] for h in hits):
-            stem = w["word"][:-1]           # بالای: بالا and its ezafe, no پالاد's alternative spelling
+            stem = FA_MARKS.sub("", w["word"])[:-1]     # بالای, بالایِ: بالا and its ezafe, no پالاد's alternative spelling
         elif w["fold"].endswith("ش") and "own dictionary" in (got.get("via") or ""):
-            stem = w["word"][:-1]           # چپش: چپ and his, before a page of the language's own dictionary
+            stem = FA_MARKS.sub("", w["word"])[:-1]     # چپش: چپ and his, before a page of the language's own dictionary
         if stem:
             sg = _looked_up(code, stem, register)
             own = [h for h in sg.get("hits") or () if lookup._fold(h.get("headword") or "", L0) == lookup._fold(stem, L0)]
@@ -1382,7 +1402,7 @@ def _form_runs(code, words, L):
         for first in range(0, n - size + 1):
             if any(words[k].get("_stop") for k in range(first, first + size - 1)):
                 continue        # never across a stop or a comma
-            run = [words[k]["word"] for k in range(first, first + size)]
+            run = [words[k]["word"].replace("’", "'") for k in range(first, first + size)]
             if tuple(lookup._fold(lookup._bare(x, L), L) for x in run) in refused or \
                     _literal_pronoun(R, words, first, first + size - 1):
                 continue        # what the entries refuse (de la, something to) is no form of one either
@@ -1390,7 +1410,10 @@ def _form_runs(code, words, L):
             forms += [f for f in (lookup._unmarked(x, L) for x in list(forms)) if f not in forms]
             hit = None
             for form in forms:
-                hits = lookup._hits_for(c, form)
+                hits = [h for h in lookup._hits_for(c, form)
+                        # (never an entry's ellipsis of its own words: «the house» of «the house down»)
+                        if not (re.search(r"\b(ellipsis|abbreviation)\b", h.get("note") or "") and
+                                lookup._fold(h.get("headword") or "", L).startswith(lookup._fold(form, L) + " "))]
                 if hits:
                     hit = (hits[0], hits)
                     break
@@ -2747,7 +2770,10 @@ def _choose_lemma(code, w, words, R, L, gram, register):
                 return 1000
             extra = [r for r in (h.get("note") or "").split(", ")[1:]
                      if not re.search(r"alternative|colloquial|dialectal|error-unrecognized|spelling", r)]
-            return len(extra)
+            # (an object pronoun's own table names its case: ti is tu's «accusative, dative», never si's second
+            # person)
+            case = 0.5 if re.search(r"\b(accusative|dative|objective|clitic)\b", h.get("note") or "") else 0
+            return len(extra) + case
         best = max(prons, key=own)
         if best is not hits[0]:
             _front(w, best, L)
@@ -2852,6 +2878,52 @@ def _choose_lemma(code, w, words, R, L, gram, register):
         if ask is not None:
             _front(w, ask, L)   # in a question the asking word (Quina és..? quin, which), never fivesome
             w["lemmas"] = [ask["headword"]] + [x for x in w.get("lemmas") or [] if x != ask["headword"]]
+            return
+    if L.code == "it" and w["fold"] in ("lo", "la", "li", "le", "gli", "l'") and w["i"] + 1 < len(words) and \
+            not w["_stop"]:
+        art = next((h for h in hits if (h.get("pos") or "") == "article"), None)
+        pro = next((h for h in hits if (h.get("pos") or "") == "pron"), None)
+        if art is not None and w["fold"] == "gli" and art.get("headword") != "il":
+            # (gli is il's: the dictionary files its article under la, «masculine plural»)
+            c = lookup._conn(code)
+            row = c.execute("SELECT id FROM entry WHERE headword = 'il' AND pos = 'article' LIMIT 1").fetchone() \
+                if c else None
+            if row:
+                art = dict(art, headword="il", entry=row[0], note="masculine")
+                w["_hits"] = [h if h is not next(x for x in hits if (x.get("pos") or "") == "article") else art
+                              for h in hits]
+                hits = w["_hits"]
+        nh = words[w["i"] + 1].get("_hits") or []
+        npos = (nh[0].get("pos") or "") if nh else ""
+        parsed = (w.get("upos") or "") in ("DET", "PRON")
+        before_verb = npos == "verb" or (words[w["i"] + 1].get("grammar") or "") == "AUX"
+        if art is not None and pro is not None and parsed:
+            # (the parse's tag tells them, gli studenti DET; but no article stands before a verb: come gli stava,
+            # which UDPipe tags DET, is «to him»)
+            pick = pro if w["upos"] == "PRON" or before_verb else art
+            if pick is not hits[0]:
+                _front(w, pick, L)
+            return
+        if art is not None and pro is not None and not parsed:
+            # THE ARTICLE OR THE OBJECT PRONOUN BY THE WORD AFTER IT, where no parse tells them (lo vedevo: him; gli
+            # studenti: the): before a verb the pronoun, before a noun, an adjective or a number the article
+            pick = pro if npos == "verb" or (words[w["i"] + 1].get("grammar") or "") == "AUX" else \
+                art if npos in ("noun", "adj", "num", "name", "propn") else None
+            if pick is not None:
+                if pick is not hits[0]:
+                    _front(w, pick, L)
+                return
+    if L.code == "en" and len(hits) > 1 and (hits[0].get("pos") or "") == "adj" and w["i"] > 0 and \
+            lookup._fold(hits[0].get("headword") or "", L) == w["fold"]:
+        past = next((h for h in hits[1:] if (h.get("pos") or "") == "verb" and
+                     re.search(r"\bpast\b", h.get("note") or "")), None)
+        prev = words[w["i"] - 1]
+        if past is not None and not prev.get("_stop") and not w.get("_stop") and w["i"] + 1 < len(words) and (
+                (prev.get("pos") or "") in ("noun", "pron", "name", "propn") or prev.get("_name") or
+                (prev.get("grammar") or "") == "PRON"):
+            # A PAST AFTER ITS SUBJECT (the old man opened the door): the verb, never the adjective spelled as it
+            # (the opened door, was opened stay the adjective)
+            _front(w, past, L)
             return
     if L.code == "tr" and hits:
         adj = next((h for h in hits if (h.get("pos") or "") in ("adj", "noun") and

@@ -1658,6 +1658,13 @@ def _fr_imperative(L, w, hits, word):
     return "1pl imper." if word.endswith("ons") else "2pl imper." if word.endswith("ez") else "2sg imper."
 
 
+def _simple_past(L, form, table):
+    """English's simple past is «past» (docs/lang/en.md), never Italian's passato remoto «p.r.»."""
+    if L.code == "en" and form:
+        return re.sub(r"\bp\.r\.", table.get("past", "past"), form)
+    return form
+
+
 def _italian(L, w, table):
     out = _italian_word(L, w, table)
     if L.code == "de" and lookup._fold(out.get("base") or ((w.get("lemmas") or [""])[0]) or "", L) == "werden":
@@ -1745,6 +1752,7 @@ def _italian_word(L, w, table):
             form = _it_form_feats(f)
             if L.code == "en" and form in ("gerund", "pres. part."):
                 form = ""       # English -ing: the participle, unnamed like the others
+            form = _simple_past(L, form, table)
             # the citation forms the \vb prints need no naming: the infinitive, the 1sg present, the participle
             if form and form != "1sg pres.":
                 out["form"] = form
@@ -1767,6 +1775,7 @@ def _italian_word(L, w, table):
             form = _it_form_note(note)
             if L.code == "en" and form in ("gerund", "pres. part."):
                 form = ""
+            form = _simple_past(L, form, table)
             if form and form != "1sg pres.":
                 out["form"] = form
                 out["source"] = "dictionary"
