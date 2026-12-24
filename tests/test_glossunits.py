@@ -2836,3 +2836,36 @@ class EnglishAsTheText(Base):
         self.assertEqual(glossendings._simple_past(L, "3sg p.r.", glossendings.NAMES["en"]), "3sg past")
         self.assertEqual(glossendings._simple_past(languages.get_or_default("it"), "3sg p.r.",
                                                    glossendings.NAMES["en"]), "3sg p.r.")
+
+
+class ItalianObjectClitics(Base):
+    """Each object clitic its own table (ti is tu's, never si's), and the article or the pronoun by the word after it
+    (it-en 86 «lo avrebbe fatto», 87 «come gli stava»: no article before a verb)."""
+
+    def test_ti_is_tus(self):
+        _add("it", [(860, "si", "pron", "oneself", ["ti"], "second-person, singular"),
+                    (861, "tu", "pron", "you", ["ti"], "accusative, dative")])
+        glossunits._LOOKED.clear()
+        self.assertEqual(glossunits.units("it", "ti")[0]["lemma"], "tu")
+
+    def test_no_article_before_a_verb(self):
+        _add("it", [(862, "gli", "pron", "to him", []), (863, "la", "article", "the", ["gli"], "masculine plural"),
+                    (864, "stare", "verb", "to stay", ["stava"], "third-person imperfect singular"),
+                    (865, "occhio", "noun", "eye", ["occhi"], "plural")])
+        glossunits._LOOKED.clear()
+        glossunits._ENTRIES.clear()
+        pos = lambda s: [(w["word"], w["_hits"][0]["pos"]) for w in glossunits.read("fa" if 0 else "it", s,
+                                                                                    analysis=False, _keep=True)["words"]]
+        self.assertEqual(pos("gli stava")[0], ("gli", "pron"))
+        self.assertEqual(pos("gli occhi")[0], ("gli", "article"))
+
+
+class CurlyApostrophe(Base):
+    """A curly apostrophe, as books are typeset, reads as the straight one in every language (don’t, the man’s)."""
+
+    def test_english_contractions(self):
+        _add("en", [(870, "don't", "verb", "do not", []), (871, "man", "noun", "man", ["man's"], "possessive")])
+        glossunits._LOOKED.clear()
+        for a, b in (("don't", "don\u2019t"), ("man's", "man\u2019s")):
+            self.assertEqual([u["lemma"] for u in glossunits.units("en", a)],
+                             [u["lemma"].replace("\u2019", "'") for u in glossunits.units("en", b)])
