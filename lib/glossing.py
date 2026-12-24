@@ -488,6 +488,98 @@ def _joint_chunk(code, gloss, sentence, j, s, e, words, mine, joint, en, en_from
     return composed_en, composed_from, doubt
 
 
+DOUBT_V = 1             # the stored doubt's contract version (TODOs/a0.8.7-lanes/SEAM-joint-division.md)
+
+
+def doubt_stored(doubt, words_kept):
+    """THE STORED FORM OF THE DOUBT RECORD (the contract, dv 1): what a book's glossing.json keeps of a chunk's memory
+    doubt.  `words_kept`: the sentence's word indexes the record keeps, in its order (evidence["words"]); certainty
+    is keyed by the index into them.  None where there is no doubt (JOINT off: nothing is said, never "sure")."""
+    if not doubt:
+        return None
+    out = {"dv": DOUBT_V}
+    j = doubt.get("joint") or ""
+    if j == "whole":
+        out["joint"] = "whole"
+    elif j.startswith("fell back"):
+        out["joint"], out["fell"] = "fell back", j[len("fell back"):].lstrip(": ").strip() or "no division"
+    if doubt.get("spoke"):
+        out["spoke"] = doubt["spoke"]
+    prop = doubt.get("share")
+    if isinstance(prop, dict) and out.get("joint") == "whole":
+        pd = prop.get("doubt") or {}
+        sh = {"by": prop.get("provider"), "strength": round(float(prop.get("strength") or 0.0), 4)}
+        if isinstance(pd.get("margin"), (int, float)):
+            sh["margin"] = round(float(pd["margin"]), 4)
+        sh["stretches"] = len(prop.get("stretches") or ())
+        sh["unexpressed"] = bool(prop.get("unexpressed"))
+        if pd.get("translators"):
+            sh["translators"] = pd["translators"]
+        if isinstance(pd.get("sources"), dict):
+            sh["sources"] = {k: v for k, v in pd["sources"].items() if isinstance(v, (int, float))}
+        out["share"] = sh
+    jd = doubt.get("judgement")
+    if isinstance(jd, dict) and jd:
+        out["judge"] = {k: jd[k] for k in ("outcome", "silent", "repairs", "why") if k in jd}
+        if "unnamed" in jd:
+            out["judge"]["unnamed"] = [{k: u.get(k) for k in ("lemma", "upos", "certainty")}
+                                       for u in jd.get("unnamed") or ()]
+    if doubt.get("spoke") == "own" and isinstance(doubt.get("own"), dict):
+        out["own"] = {k: doubt["own"][k] for k in ("way", "by", "strength") if k in doubt["own"]}
+    if doubt.get("links"):
+        out["links"] = [dict(x) for x in doubt["links"]]
+    cert = doubt.get("certainty") or {}
+    if cert:
+        place = {int(i): n for n, i in enumerate(words_kept or ())}
+        out["certainty"] = {str(place[int(i)]): c for i, c in cert.items() if int(i) in place and c}
+    return out
+
+
+def _links_of(rows, j):
+    """glossunits.unit_links' rows that touch chunk j, as the stored doubt keeps them: [{"lemma", "kind", "with":
+    the other chunks it is said with, "head": the chunk of its head}]."""
+    out = []
+    for r in rows or ():
+        cs = list(r.get("chunks") or ())
+        if j in cs:
+            out.append({"lemma": r.get("lemma"), "kind": r.get("kind"), "with": [c for c in cs if c != j],
+                        "head": (r.get("head") or {}).get("chunk")})
+    return out
+
+
+def evidence_stored(ev):
+    """A chunk's evidence as glossing.json keeps it: its memory doubt in its stored form (doubt_stored), everything
+    else as it is.  The evidence given is not changed."""
+    en = (ev or {}).get("en")
+    if not isinstance(en, dict) or "doubt" not in en:
+        return ev
+    d = doubt_stored(en["doubt"], ev.get("words") or ())
+    en2 = {k: v for k, v in en.items() if k != "doubt"}
+    if d is not None:
+        en2["doubt"] = d
+    return dict(ev, en=en2)
+
+
+def review_pending(chunk, again=False):
+    """Whether a review pass reads this stored chunk: it has a doubt and was not reviewed (or `again`)."""
+    en = ((chunk or {}).get("evidence") or {}).get("en") or {}
+    if "reviewed" in en and not again:
+        return False
+    return "doubt" in en or (again and "reviewed" in en)
+
+
+def reviewed(chunk, by, outcome):
+    """The stored chunk with its review mark (the contract's evidence.en.reviewed): "kept" leaves the doubt beside
+    it, "changed" is a write and drops it.  A new record; the one given is not changed."""
+    if outcome not in ("kept", "changed"):
+        raise ValueError("outcome is kept or changed")
+    ev = dict((chunk or {}).get("evidence") or {})
+    en = {k: v for k, v in (ev.get("en") or {}).items() if not (outcome == "changed" and k == "doubt")}
+    en["reviewed"] = {"by": by, "outcome": outcome, "dv": DOUBT_V}
+    ev["en"] = en
+    return dict(chunk or {}, evidence=ev)
+
+
 SENSES_ANY = True       # the span lane's seam: every candidate of every installed source on the word, uncapped
 SPAN_WORD = True        # the span lane's seam: the vocabulary line says w["span_word"] where the span set it
 
@@ -3666,6 +3758,12 @@ def _read_bare(code, gloss, sentence, chunks, variety, context, levels, earlier,
     if JOINT and translation:           # the seam page's order (lane A, span's judge, own, writer, composed)
         joint = _joint_divide(code, gloss, sentence, spans, words, translation, tspans, tw, two,
                               claimed_all if isinstance(claimed_all, dict) else {})
+        if joint.get("joint") == "whole" and hasattr(glossunits, "unit_links"):
+            try:                        # the units the cut parted, for the doubt record's "links" (the contract)
+                joint["links"] = glossunits.unit_links(code, sentence, [list(x) for x in spans], analysis=analysis,
+                                                       variety=variety, names=names or None)
+            except Exception:           # noqa: BLE001  the links are a reason to show, never a step of the line
+                joint["links"] = []
     flag_memo = {}                      # attribute's answer for this sentence, asked once (FLAGGED_WRITE)
     flag_memo2 = {}                     # the same on the second translation (FLAGGED_SECOND)
     for j, (s, e) in enumerate(spans):
@@ -3909,6 +4007,7 @@ def _read_bare(code, gloss, sentence, chunks, variety, context, levels, earlier,
                 en, en_from, doubt = _joint_chunk(code, gloss, sentence, j, s, e, words, mine, joint, en, en_from,
                                                   composed_en, composed_from, write=_write_now if lazy else None)
                 doubt["joint"] = "whole"
+                doubt["links"] = _links_of(joint.get("links"), j)
             else:
                 doubt = {"joint": joint["joint"]}
         if formed_aside and any(i in formed_aside for i in mine):

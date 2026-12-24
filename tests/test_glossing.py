@@ -14,6 +14,7 @@ import re
 import sqlite3
 import sys
 import tempfile
+import json
 import unittest
 from unittest import mock
 
@@ -1101,6 +1102,32 @@ class OnTheInstalledDictionary(unittest.TestCase):
             failed = read()
         self.assertEqual([c["en"] for c in failed["chunks"]], [c["en"] for c in off["chunks"]])
         self.assertEqual(failed["chunks"][0]["evidence"]["en"]["doubt"], {"joint": "fell back: ZeroDivisionError"})
+        # what glossing.json keeps (the contract, dv 1): the share, the chunk the share left to the old path, the
+        # chunk the division did not make (fell back), and none at all with JOINT off
+        sa, sb = (G.evidence_stored(c["evidence"])["en"]["doubt"] for c in on["chunks"])
+        self.assertEqual((sa["dv"], sa["joint"], sa["spoke"], sa["share"]["by"]), (1, "whole", "share", "nllb"))
+        self.assertIn(sb["spoke"], ("written", "composed"))
+        self.assertTrue(sb["share"]["unexpressed"])
+        self.assertEqual(G.evidence_stored(failed["chunks"][0]["evidence"])["en"]["doubt"],
+                         {"dv": 1, "joint": "fell back", "fell": "ZeroDivisionError"})
+        self.assertTrue(all("doubt" not in G.evidence_stored(c["evidence"])["en"] for c in off["chunks"]))
+        for c in on["chunks"] + failed["chunks"]:
+            json.dumps(G.evidence_stored(c["evidence"]))
+
+    def test_a_unit_the_cut_parted_is_in_both_chunks_doubt(self):
+        # the doubt's "links": glossunits.unit_links' rows, filled at the read under JOINT (rief ... an: one verb)
+        import analyzer
+        if not analyzer.available("de", syntax=True):
+            self.skipTest("no German parse here")
+        from unittest import mock
+        s = "Er rief mich gestern Abend an."
+        with mock.patch.object(G, "JOINT", True):
+            r = G.read_sentence("de", "en", s, [[0, 13], [13, len(s)]], levels=["dictionary", "analyzer", "translator"])
+        got = [G.evidence_stored(c["evidence"])["en"].get("doubt") for c in r["chunks"]]
+        if any(d is None or d.get("joint") != "whole" for d in got):
+            self.skipTest("no division here (no translator)")
+        self.assertEqual([[x["with"] for x in d.get("links") or () if x["lemma"].startswith("rufen")] for d in got],
+                         [[[1]], [[0]]])
 
     def test_a_grammar_words_vocabulary_line_follows_the_never_gloss_list(self):
         # coordinator 12-24: with the grammar lane's tables on, the rule "a grammar word has no vocabulary line" dropped
@@ -2418,6 +2445,81 @@ class OnTheInstalledDictionary(unittest.TestCase):
         piece = [w for w in r["words"] if w["evidence"].get("piece_of")]
         self.assertEqual([w["evidence"]["piece_of"] for w in piece], ["گردن زدن"])
         self.assertTrue(second["voc"])
+
+class DoubtStored(unittest.TestCase):
+    """THE STORED FORM OF THE DOUBT RECORD (TODOs/a0.8.7-lanes/SEAM-joint-division.md): what a book's glossing.json
+    keeps of the memory doubt, by the accepted contract (dv 1)."""
+
+    SHARE = {"share": {"provider": "nllb", "text": "the door", "stretches": [[0, 8]], "strength": 0.81234,
+                       "agreed": True, "unexpressed": False,
+                       "doubt": {"margin": 0.4, "sources": {"falls": 1.0, "links": 0.5}, "translators": "agree",
+                                 "per": {"nllb": {}, "quickmt": {}}}},
+             "by": "nllb", "certainty": {3: "exact", 5: "parse"},
+             "judgement": {"outcome": "stand", "by": "nllb", "share": "the door", "strength": 0.8, "silent": False,
+                           "unnamed": [{"lemma": "در", "upos": "NOUN", "certainty": "exact",
+                                        "meanings": [{"text": "door", "source": "bilingual"}]}],
+                           "repairs": [], "why": ["names every unit"], "blamed": []},
+             "spoke": "share", "joint": "whole"}
+
+    def test_a_share_keeps_only_the_contracts_keys(self):
+        d = G.doubt_stored(self.SHARE, [3, 5])
+        self.assertEqual(d["dv"], 1)
+        self.assertEqual((d["spoke"], d["joint"]), ("share", "whole"))
+        self.assertNotIn("fell", d)
+        self.assertEqual(d["share"], {"by": "nllb", "strength": 0.8123, "margin": 0.4, "stretches": 1,
+                                      "unexpressed": False, "translators": "agree",
+                                      "sources": {"falls": 1.0, "links": 0.5}})
+        self.assertEqual(d["judge"], {"outcome": "stand", "silent": False, "repairs": [], "why": ["names every unit"],
+                                      "unnamed": [{"lemma": "در", "upos": "NOUN", "certainty": "exact"}]})
+        self.assertEqual(d["certainty"], {"0": "exact", "1": "parse"})     # the record's own words, not the sentence's
+        self.assertNotIn("own", d)
+        flat = json.dumps(d, ensure_ascii=False)
+        for gone in ("the door", "meanings", "per", "blamed", "text"):
+            self.assertNotIn('"%s"' % gone, flat)
+
+    def test_a_chunk_that_fell_back_and_one_the_division_did_not_make(self):
+        d = G.doubt_stored({"joint": "fell back: no division"}, [])
+        self.assertEqual(d, {"dv": 1, "joint": "fell back", "fell": "no division"})
+        d = G.doubt_stored(dict(self.SHARE, spoke="composed", judgement=None), [3])
+        self.assertEqual(d["spoke"], "composed")
+        self.assertNotIn("judge", d)
+        self.assertEqual(d["certainty"], {"0": "exact"})
+        self.assertIsNone(G.doubt_stored(None, [1]))       # JOINT off: no doubt at all, never "sure"
+        own = dict(self.SHARE, spoke="own", judgement=None,
+                   own={"way": "aligned", "by": "quickmt", "strength": 0.6, "agree": 2, "why": [], "candidates": [1]})
+        self.assertEqual(G.doubt_stored(own, [])["own"], {"way": "aligned", "by": "quickmt", "strength": 0.6})
+
+    def test_the_evidence_stored_carries_the_doubt_and_the_links(self):
+        rows = [{"lemma": "توضیح دادن", "kind": "verb", "certainty": "exact", "chunks": [0, 1],
+                 "head": {"chunk": 1, "span": [9, 13], "word": 5}, "others": [{"chunk": 0}], "source": "units"},
+                {"lemma": "x", "kind": "bound", "chunks": [2, 3], "head": {"chunk": 3}, "others": [{"chunk": 2}]}]
+        self.assertEqual(G._links_of(rows, 1), [{"lemma": "توضیح دادن", "kind": "verb", "with": [0], "head": 1}])
+        self.assertEqual(G._links_of(rows, 4), [])
+        mem = dict(self.SHARE, links=G._links_of(rows, 1))
+        ev = {"v": 1, "words": [3, 5], "en": {"from": "span", "agree": 2, "doubt": mem}}
+        st = G.evidence_stored(ev)
+        self.assertEqual(st["en"]["doubt"]["links"], [{"lemma": "توضیح دادن", "kind": "verb", "with": [0], "head": 1}])
+        self.assertEqual(st["en"]["doubt"]["share"]["by"], "nllb")
+        self.assertEqual(st["en"]["doubt"]["certainty"], {"0": "exact", "1": "parse"})
+        self.assertIs(ev["en"]["doubt"], mem)                         # the memory form is left as it was
+        self.assertEqual((st["v"], st["words"], st["en"]["from"]), (1, [3, 5], "span"))
+        self.assertEqual(G.evidence_stored({"en": {"from": "composed"}}), {"en": {"from": "composed"}})
+        json.dumps(st)                                                # stored as JSON: no int keys, no sets
+
+    def test_a_reviewed_chunk_is_skipped_by_a_second_pass(self):
+        rec = {"fa": "x", "evidence": {"en": {"from": "span", "doubt": {"dv": 1, "spoke": "share"}}}}
+        self.assertTrue(G.review_pending(rec))
+        kept = G.reviewed(rec, "a reader", "kept")
+        self.assertEqual(kept["evidence"]["en"]["reviewed"], {"by": "a reader", "outcome": "kept", "dv": 1})
+        self.assertIn("doubt", kept["evidence"]["en"])               # kept: the doubt stays beside the mark
+        self.assertFalse(G.review_pending(kept))
+        self.assertTrue(G.review_pending(kept, again=True))
+        changed = G.reviewed(rec, "a reader", "changed")
+        self.assertNotIn("doubt", changed["evidence"]["en"])          # changed: a write, its doubt dropped
+        self.assertFalse(G.review_pending(changed))
+        self.assertIn("doubt", rec["evidence"]["en"])                # the record given is not touched
+        self.assertFalse(G.review_pending({"fa": "x", "evidence": {"en": {"from": "composed"}}}))   # nothing to read
+
 
 class WritersForms(unittest.TestCase):
     """Every form name the units give is read by the writer (glossphrase), and said in English and Italian."""
