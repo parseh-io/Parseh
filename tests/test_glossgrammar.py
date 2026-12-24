@@ -55,7 +55,7 @@ class Files(unittest.TestCase):
                         self.assertTrue(rd.get("note"), "%s %s: unsaid without the note the line shows" % (path, r["word"]))
 
     def test_every_condition_is_one_the_loader_knows(self):
-        known = {"none_of", "lemma", "verb_lemma_ends", "subj_upos", "after_punct", "next_cap", "ante_person", "upos", "native", "tag", "next_tag", "prev_tag", "proclitic", "next_pre", "next_ends", "head_upos", "prev_upos", "next_upos", "rel", "head_rel", "feats", "verb_feats",
+        known = {"none_of", "phrase_prev", "fin_pre", "lemma", "verb_lemma_ends", "subj_upos", "after_punct", "next_cap", "ante_person", "upos", "native", "tag", "next_tag", "prev_tag", "proclitic", "next_pre", "next_ends", "head_upos", "prev_upos", "next_upos", "rel", "head_rel", "feats", "verb_feats",
                  "next_feats", "prev_feats", "head_feats", "subj", "gov", "head_lemma", "verb_lemma", "prev", "next",
                  "subj_lemma", "reflexive", "passive", "first", "cap", "question", "under_prep", "imperative",
                  "phrase_next", "not", "fin", "fin_ends", "later", "not_later", "prev_any", "head2_lemma", "subj_word", "ante_upos"}
@@ -614,3 +614,37 @@ class Vocabulary(unittest.TestCase):
     def test_into_another_language_the_dictionary_glosses(self):
         self.assertEqual(G.vocabulary("de", "fr", "niemand", "niemand", ctx={})["gloss"], None)
         self.assertIsNone(G.vocabulary("de", "fr", "und", "und", ctx={}))
+
+
+class TracedMends(unittest.TestCase):
+    """The three classes traced on the third fresh sample (seamrun4/TRACES.md), mended."""
+
+    def setUp(self):
+        G.WHOLE = False
+        self.addCleanup(setattr, G, "WHOLE", True)
+
+    def test_the_comparative_anywhere_before_stops_at_a_verbs_clause_in_every_language(self):
+        for code, more, que in (("ca", "més", "que"), ("fr", "plus", "que"), ("es", "más", "que")):
+            with self.subTest(code=code):
+                ctx = {"upos": "SCONJ", "before": [more, "cura", "amb", "coses"], "prev": "coses", "prev_upos": "NOUN"}
+                self.assertEqual(G.grammar(code, "en", que, que, "SCONJ", dict(ctx, head_upos="NOUN")), "than")
+                self.assertNotEqual(G.grammar(code, "en", que, que, "SCONJ", dict(ctx, head_upos="VERB")), "than")
+
+    def test_a_fixed_phrase_is_no_comparison(self):
+        self.assertEqual(G.grammar("it", "en", "di", "di", "ADP", {"prev": "più", "before": ["è", "più"]}), "than")
+        self.assertNotEqual(G.grammar("it", "en", "di", "di", "ADP", {"prev": "meno", "before": ["fare", "a", "meno"]}), "than")
+        self.assertNotEqual(G.grammar("ca", "en", "que", "que", "SCONJ", {"prev": "menys", "before": ["a", "menys"]}), "than")
+
+    def test_persian_negation_is_read_from_the_written_verb(self):
+        neg = {"Polarity": "Neg"}
+        self.assertEqual(G.grammar("fa", "en", "چیزی", "چیزی", "PRON",
+                                   {"verb_feats": neg, "verbs_written": ["نمی\u200cتوانی", "ببینی"], "rel": "obj"}), "anything")
+        self.assertNotEqual(G.grammar("fa", "en", "چیزی", "چیزی", "PRON",
+                                      {"verb_feats": neg, "verbs_written": ["می\u200cتوانی", "ببینی"], "rel": "obj"}), "anything")
+
+    def test_a_none_reading_keeps_glossphrases_mark_unless_it_names_another_word(self):
+        import glossphrase
+        ctx = {"verb_lemma": "piacere", "upos": "ADP"}
+        self.assertEqual(G.grammar("it", "en", "A", "autostrada", "ADP", ctx), glossphrase.grammar("it", "en", "A", "autostrada"))
+        self.assertIsNotNone(G.grammar("it", "en", "A", "autostrada", "ADP", ctx))
+        self.assertIsNone(G.grammar("hi", "en", "की", "करना", "VERB", {"upos": "VERB"}))   # the verb करना: the dictionary's

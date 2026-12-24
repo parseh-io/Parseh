@@ -72,6 +72,8 @@ WHEN (keys of a reading's `when`; a list means any of them):
     next_ends           the next word ends with one of these (Japanese に before 叱られた: "by")
     next_pre            the next word starts with one of these (Japanese に before 行きました, 来る: "to")
     phrase_next         the words that follow, joined by one space, start with this (um so, ما لك)
+    fin_pre             a verb of the clause as written (the verb, its auxiliaries, the verb it depends on) begins with this (fa ن, نمی: negation read from the written verb)
+    phrase_prev         the words right before, joined by one space, end with this (a meno: «fare a meno di» is no comparison)
 
 Without ctx (no parse) only the readings without `when` hold: what the closed list said before, byte-equal for fa,
 tr, hi and it on glossphrase.GRAMMAR's keys (tests/test_glossgrammar.py)."""
@@ -225,6 +227,9 @@ def context(analysis, span, sentence=None, lemma=None):
         aux = [x for x in kids if (x.relation or "").startswith(("aux", "cop"))]
         fin = min(aux + [vw], key=lambda x: (x.start if x.start is not None else 10 ** 9))
         ctx["fin"] = fold(fin.surface or "")
+        hv = words.get(vw.head)
+        ctx["verbs_written"] = [fold(x.surface or "") for x in aux + [vw]] + (
+            [fold(hv[0].surface or "")] if hv and hv[0].upos in ("VERB", "AUX") else [])   # نمی‌توانی ببینی: the verb above
         first_word = next((x for x, tt in order if any(c.isalnum() for c in (tt.surface or ""))
                            and tt.sentence == t.sentence), None)
         ctx["imperative"] = dict(lead.feats or {}).get("Mood") == "Imp" or (
@@ -371,6 +376,11 @@ def _holds(when, ctx, tab):
             vs = v if isinstance(v, list) else [v]
             if not fin or not any(fin.endswith(fold(x)) for x in vs):
                 return False
+        elif k == "fin_pre":                # a verb of the clause AS WRITTEN (the verb, its auxiliaries, the verb above) begins so (fa ن / نمی: the negation the
+            #                                 parse's Polarity=Neg alone does not prove: ببینی, شوید are marked Neg)
+            vs = [fold(x) for x in (v if isinstance(v, list) else [v])]
+            if not any(w.startswith(x) for w in (ctx.get("verbs_written") or [ctx.get("fin") or ""]) for x in vs):
+                return False
         elif k == "fin":
             if ctx.get("fin") not in [fold(x) for x in (v if isinstance(v, list) else [v])]:
                 return False
@@ -384,6 +394,11 @@ def _holds(when, ctx, tab):
         elif k == "next_pre":
             nx = ctx.get("next") or ""
             if not any(nx.startswith(fold(x)) for x in (v if isinstance(v, list) else [v])):
+                return False
+        elif k == "phrase_prev":            # the words right before, joined by one space, end with this (a meno: a meno di)
+            vs = v if isinstance(v, list) else [v]
+            before = " ".join(ctx.get("before") or ())
+            if not any(before == fold(x) or before.endswith(" " + fold(x)) for x in vs):
                 return False
         elif k == "phrase_next":
             vs = v if isinstance(v, list) else [v]
@@ -484,12 +499,21 @@ def reading(code, word, lemma=None, upos=None, ctx=None):
     "label", "note", "voc", "claims" (this frame's: see _frame_claims), "row_claims" (the row's, over all its frames), "row",
     "class", "negates", "frame"}, or None where no row holds it.  The surface's rows first,
     then the lemma's; within a row its readings in order, the first whose `when` holds."""
+    return _read(code, word, lemma, upos, ctx)[0]
+
+
+def _read(code, word, lemma=None, upos=None, ctx=None):
+    """The reading the table gives the word in its use -> {"say": English or "", "en": [...], "unsaid": bool,
+    "label", "note", "voc", "claims" (this frame's: see _frame_claims), "row_claims" (the row's, over all its frames), "row",
+    "class", "negates", "frame"}, or None where no row holds it.  The surface's rows first,
+    then the lemma's; within a row its readings in order, the first whose `when` holds."""
     tab = table(code)
     if not tab["rows"] or (tab["data"].get("off") and not WHOLE):
-        return None                     # "off": the table is not used yet (Japanese: its particles' unsaid frames are not written)
+        return None, "off"              # "off": the table is not used yet (Japanese: its particles' unsaid frames are not written)
     sure = tab["data"].get("sure") and not WHOLE
     if sure and _governed(tab, word, ctx):
-        return None                     # the preposition a verb governs (confiar en, apprendre à, حصل على): the verb's own entry says it
+        return None, "governed"         # the preposition a verb governs (confiar en, apprendre à, حصل على): the verb's own entry says it
+    why = "no frame"
     for row in _rows_for(code, word, lemma, upos or (ctx or {}).get("upos"), ):
         say = row.get("say") or ()
         for k, rd in enumerate(say):
@@ -498,6 +522,7 @@ def reading(code, word, lemma=None, upos=None, ctx=None):
             if not _holds(rd.get("when"), ctx, tab):
                 continue
             if rd.get("none"):
+                why = "other word" if rd.get("other") else "none"   # hi की the verb करना: the dictionary's word
                 break                   # the row says the word is not this table's here (meinen the verb)
             en = list(rd.get("en") or [])
             unsaid = bool(rd.get("unsaid"))
@@ -505,11 +530,11 @@ def reading(code, word, lemma=None, upos=None, ctx=None):
             neg = rd.get("negates")
             if neg is None and row.get("class") == "negation":
                 neg = True
-            return {"say": say, "en": en, "unsaid": unsaid, "label": rd.get("label"), "note": rd.get("note") or "",
+            return ({"say": say, "en": en, "unsaid": unsaid, "label": rd.get("label"), "note": rd.get("note") or "",
                     "voc": _voc(row, rd, word, ctx), "claims": _frame_claims(row, rd, en, unsaid),
                     "row_claims": list(row.get("claims") or en), "row": row["word"],
-                    "class": row.get("class") or "", "negates": neg, "frame": rd.get("frame") or ""}
-    return None
+                    "class": row.get("class") or "", "negates": neg, "frame": rd.get("frame") or ""}, "")
+    return None, why
 
 
 def negates(code, word, lemma=None, upos=None, ctx=None):
@@ -524,11 +549,18 @@ def negates(code, word, lemma=None, upos=None, ctx=None):
 
 def grammar(code, gloss, word, lemma, upos=None, ctx=None):
     """What glossphrase.grammar answers for a text language glossed in English, from the tables: '' says nothing,
-    None where no row holds it.  Another gloss language (and English as the text, the entext lane's) -> None."""
+    None where no row holds it; where a row's `none` reading holds (the word is not the table's here), glossphrase's own
+    mark, as the engine had it before the tables.  Another gloss language (and English as the text, the entext lane's) -> None."""
     base = (code or "").split(".")[0]
     if base == "en" or gloss != "en":
         return None
-    r = reading(base, word, lemma, upos, ctx)
+    r, why = _read(base, word, lemma, upos, ctx)
+    if r is None and why == "none" and not WHOLE:
+        try:                            # the row says the word is not the table's here: glossphrase's mark, never the
+            import glossphrase          # parse's lemma looked up (it «A» lemmatised autostrada: "motorway")
+            return glossphrase.grammar(base, gloss, word, lemma, upos=upos)
+        except ImportError:
+            return None
     return None if r is None else r["say"]
 
 
