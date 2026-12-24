@@ -634,7 +634,7 @@ def synonyms(definition, lang):
     # "synonym of X" -- X a word or two, else nothing (a pointer with words of its own is a definition)
     to = _pointed(d, lang)
     if to is not None:
-        return to
+        return [x for x in to if not _a_name(x, lang)]
     if _SEE.match(d):
         return []
     d = _strip_notes(d)
@@ -670,12 +670,48 @@ def synonyms(definition, lang):
             return []
     # a one-word definition written with the sentence's capital is that word (Difteri: difteri); German writes its
     # nouns so, and a script with no case has none
-    if len(pieces) == 1 and lang != "de" and not cjk and " " not in pieces[0]:
+    # and so is a list's first piece (Keskin, acı: keskin), the others being written in lower case
+    if pieces and lang != "de" and not cjk and " " not in pieces[0] and all(x[:1] == x[:1].lower() for x in pieces[1:]):
         w = pieces[0]
         if w[:1].isupper() and w[1:] == w[1:].lower():
             low = ({"I": "ı", "İ": "i"}.get(w[0], w[0].lower()) if lang in ("tr", "az") else w[0].lower()) + w[1:]
-            pieces.append(low)
-    return list(dict.fromkeys(pieces))[:8]
+            pieces.insert(1, low)
+    return [x for x in dict.fromkeys(pieces) if not _a_name(x, lang)][:8]
+
+
+# A NAME IS NO SYNONYM (a0.8.7, diag-b's S-pivot-name-stays: विश्वमोहन «विष्णु ।» came out "Vishnu" for a character).
+# A piece whose first bilingual entry -- the one the lexicon follows -- is a name, or whose own entries are all a
+# proper noun or an epithet, names a person, a god or a place: it gives the head no equivalent, and the head keeps
+# its sound. Every language, by the dictionaries' own parts of speech.
+_NAME_POS = frozenset(("name", "propn", "proper noun", "proper-noun", "prop", "np"))
+_NAMES = {}
+
+
+def _a_name(word, lang):
+    k = (lang, word)
+    if k not in _NAMES:
+        _NAMES[k] = _is_name(word, lang)
+    return _NAMES[k]
+
+
+def _is_name(word, lang):
+    try:
+        import lookup
+        c = lookup._conn(lang)
+        if c is not None:
+            r = c.execute("SELECT pos FROM entry WHERE headword = ? ORDER BY id LIMIT 1", (word,)).fetchone()
+            if r is None:
+                ids = [h["entry"] for h in lookup.headwords(lang, word)][:1]
+                r = c.execute("SELECT pos FROM entry WHERE id = ?", (ids[0],)).fetchone() if ids else None
+            if r is not None:
+                return (r[0] or "").strip().lower() in _NAME_POS
+        import owndict
+        es = owndict.entries(lang, word, via_forms=False) if owndict.available(lang) else []
+        return bool(es) and all((e.get("pos") or "").lower() in _NAME_POS or
+                                bool(e.get("senses")) and all(re.search(r"epithet|proper|name", ",".join(sn.get("labels") or ()), re.I)
+                                    for sn in e.get("senses") or ()) for e in es)
+    except Exception:            # no dictionary installed: a piece stays a piece
+        return False
 
 
 # "X kelimesinin eş anlamlısı", "sinonimo di X": each language's "synonym of", the target captured

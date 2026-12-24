@@ -143,6 +143,9 @@ class Synonyms(unittest.TestCase):
         self.assertEqual(S("Difteri", "tr"), ["Difteri", "difteri"])        # the sentence's capital, and the word
         self.assertEqual(S("Irmak", "tr"), ["Irmak", "ırmak"])              # Turkish's dotless i
         self.assertEqual(S("Hund", "de"), ["Hund"])                         # a German noun keeps its capital
+        self.assertEqual(S("Keskin, acı", "tr"), ["Keskin", "keskin", "acı"])   # a list's first piece too
+        self.assertEqual(S("Blanco, diana", "es"), ["Blanco", "blanco", "diana"])
+        self.assertEqual(S("Hund, Köter", "de"), ["Hund", "Köter"])
         self.assertEqual(S("bkz. difteri", "tr"), ["difteri"])
         self.assertEqual(S("oda kelimesinin eş anlamlısı", "tr"), ["oda"])
         self.assertEqual(S("Sinonimo di casa.", "it"), ["casa"])
@@ -155,6 +158,28 @@ class Synonyms(unittest.TestCase):
         self.assertEqual(S("siehe auch", "de"), [])
         self.assertEqual(S("نک‌ اجرا.", "fa"), ["اجرا"])               # the joiner after نک is no part of it
         self.assertEqual(S("Çoğunlukla çocuklarda görülen bulaşıcı hastalık", "tr"), [])
+
+
+    def test_a_name_is_no_synonym(self):
+        """विश्वमोहन «विष्णु ।» (diag-b, S-pivot-name-stays): the one word names a god, and the bilingual dictionary's
+        entry for it is a NAME, so it gives the head no equivalent ("Vishnu" for a character): the head keeps its
+        sound. A word with an ordinary entry is still followed (साधु)."""
+        import getdict
+        with tempfile.TemporaryDirectory(prefix="parseh-gl-name-") as d, patch.object(lookup, "DICT_DIR", d):
+            src = os.path.join(d, "hi.jsonl")
+            with open(src, "w", encoding="utf-8") as f:
+                for r in ({"word": "विष्णु", "pos": "name", "senses": [{"glosses": ["Vishnu (a Hindu god)"]}]},
+                          {"word": "साधु", "pos": "noun", "senses": [{"glosses": ["a sadhu; monk"]}]},
+                          {"word": "शिव", "pos": "name", "senses": [{"glosses": ["Shiva"]}]},
+                          {"word": "शिव", "pos": "adj", "senses": [{"glosses": ["auspicious"]}]}):
+                    f.write(json.dumps(dict(r, lang_code="hi"), ensure_ascii=False) + "\n")
+            getdict.convert(src, "hi", lookup.path_for("hi"), say=lambda *a: None)
+            glossline._NAMES.clear()
+            self.assertEqual(glossline.synonyms("विष्णु ।", "hi"), [])
+            self.assertEqual(glossline.synonyms("दे॰ 'विष्णु' ।", "hi"), [])
+            self.assertEqual(glossline.synonyms("साधु ।", "hi"), ["साधु"])
+            self.assertEqual(glossline.synonyms("शिव । साधु ।", "hi"), ["साधु"])   # its first entry is the name
+            glossline._NAMES.clear()
 
 
 
