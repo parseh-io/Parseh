@@ -698,7 +698,8 @@ class EnglishAgreement(unittest.TestCase):
         import sqlite3, glossphrase
         db = sqlite3.connect(":memory:", check_same_thread=False)
         db.execute("CREATE TABLE entry (id INTEGER PRIMARY KEY, headword TEXT, pos TEXT, sense TEXT, sense_tags TEXT)")
-        db.executemany("INSERT INTO entry (headword, pos, sense, sense_tags) VALUES (?, ?, '', ?)", rows)
+        db.executemany("INSERT INTO entry (headword, pos, sense_tags, sense) VALUES (?, ?, ?, ?)",
+                       [tuple(r) + ("",) * (4 - len(r)) for r in rows])
         p = mock.patch.object(glossphrase, "_gloss_conn", lambda g: db if g == gloss else None)
         p.start(); self.addCleanup(p.stop)
 
@@ -712,11 +713,84 @@ class EnglishAgreement(unittest.TestCase):
             self.assertEqual(self._agree("es", rows, {"the": ("el",), "request": "solicitud"}), ["la", "solicitud"])
         self.assertEqual(G._noun_gender("es", "solicitud", "request", "")[1], "dictionary")
         # no entry: the translation's article, then the lexicon's tables, then the masculine
-        self.assertEqual(G._noun_gender("es", "mesa", "table", "en la mesa"), ("f", "translation"))
+        self.assertEqual(G._noun_gender("es", "mesa", "table", "en la mesa")[:2], ("f", "translation"))
         with mock.patch("glosslexicon.gender", return_value="f"):
-            self.assertEqual(G._noun_gender("es", "mesa", "table", ""), ("f", "tables"))
+            self.assertEqual(G._noun_gender("es", "mesa", "table", "")[:2], ("f", "tables"))
         with mock.patch("glosslexicon.gender", return_value=None):
-            self.assertEqual(G._noun_gender("es", "mesa", "table", ""), (None, None))
+            self.assertEqual(G._noun_gender("es", "mesa", "table", "")[:2], (None, None))
+
+    def test_with_its_switch_off_the_gender_and_the_number_are_as_before(self):
+        # EN_G2_EVIDENCE (entext 53921ebc) is off until its rereads on the head are in: one count over every entry's
+        # lines (Gang: 8 masculine lines against 1 feminine, so m whatever the translation says), the parse's noun's
+        # number (Rolls Plur)
+        import glossphrase as G
+        self.assertFalse(G.EN_G2_EVIDENCE)
+        self._gloss_dict("de", [("Gang", "noun", "masculine,strong\n" * 7 + "masculine,strong", "hallway, corridor"),
+                                ("Gang", "noun", "feminine", "gang (group of criminals)")])
+        self.assertEqual(G._noun_gender("de", "Gang", "gang", "und die Gang mit ihren Haken"), ("m", "dictionary", {}))
+        rows = [_PW(1, "his", "he", "PRON", 2, "nmod:poss"), _PW(2, "Rolls", "roll", "NOUN", 0, "root", {"Number": "Plur"}),
+                _PW(3, "-", "-", "PUNCT", 2, "punct"), _PW(4, "Royce", "Royce", "PROPN", 2, "appos", {"Number": "Sing"})]
+        self._gloss_dict("fr", [("Rolls-Royce", "name", "feminine")])
+        words = _words(rows, {"his": ("son",), "Rolls": "Rolls-Royce", "-": "", "Royce": ""})
+        G.agree("fr", words, _Analysis(rows))
+        self.assertEqual(words[0]["agreed"]["number"], "pl")
+
+    def test_a_noun_of_several_entries_takes_the_gender_of_the_entry_the_evidence_picks(self):
+        import glossphrase
+        p = mock.patch.object(glossphrase, "EN_G2_EVIDENCE", True)   # its switch, off by default
+        p.start(); self.addCleanup(p.stop)
+        # fresh 60, de «und der Gang» (the translation: «die Gang»): de.db holds Gang m. (motion, hallway, 8 senses) and
+        # Gang f. (gang, criminals); a line majority took the corridor.  The coordinator, 12-24: by evidence -- one
+        # gender in the dictionary stands (a disagreeing article goes to the doubt record); several entries of
+        # different genders: the translation's article says which entry is meant, then the entry whose meaning
+        # holds the English word; the gender follows the entry chosen, with its meaning
+        import glossphrase as G
+        self._gloss_dict("de", [("Gang", "noun", "masculine,strong\n" * 7 + "masculine,strong",
+                                 "motion, movement\ngait\ncourse (of events)\nhallway, corridor"),
+                                ("Gang", "noun", "feminine", "gang (group of criminals)"),
+                                ("Tisch", "noun", "masculine", "table")])
+        got = G._noun_gender("de", "Gang", "gang", "und die Gang mit ihren Haken")
+        self.assertEqual(got[:2], ("f", "translation"))
+        self.assertIn("gang", got[2]["entry"])
+        got = G._noun_gender("de", "Gang", "gang", "")                 # no article: the entry the meaning names
+        self.assertEqual(got[:2], ("f", "meaning"))
+        got = G._noun_gender("de", "Gang", "corridor", "")
+        self.assertEqual(got[:2], ("m", "meaning"))
+        rows = [_PW(1, "and", "and", "CCONJ", 3, "cc"), _PW(2, "the", "the", "DET", 3, "det"),
+                _PW(3, "gang", "gang", "NOUN", 0, "root", {"Number": "Sing"})]
+        self.assertEqual(self._agree("de", rows, {"and": ("und",), "the": ("der",), "gang": "Gang"},
+                                     "und die Gang mit ihren Haken"), ["und", "die", "Gang"])
+        # one gender: the dictionary stands, the translation's other article in the doubt record
+        got = G._noun_gender("de", "Tisch", "table", "an die Tisch")
+        self.assertEqual(got[:2], ("m", "dictionary"))
+        self.assertEqual(got[2]["doubt"], {"translation": "f"})
+        words = _words(rows, {"and": ("und",), "the": ("der",), "gang": "Tisch"})
+        G.agree("de", words, _Analysis(rows), translation="und die Tisch")
+        self.assertEqual(words[1]["marker"], "der")
+        self.assertEqual(words[1]["agreed"]["doubt"], {"translation": "f"})
+
+    def test_a_possessive_s_number_is_its_noun_s_whole_name(self):
+        import glossphrase
+        p = mock.patch.object(glossphrase, "EN_G2_EVIDENCE", True)   # its switch, off by default
+        p.start(); self.addCleanup(p.stop)
+        # fresh 60 «On weekends his Rolls-Royce» -> fr «ses», de «seine», es «sus»: the parse cuts Rolls-Royce into
+        # «Rolls» (Plur, the head) - «Royce»; the name is one word of the gloss, its number its last word's
+        rows = [_PW(1, "On", "on", "ADP", 2, "case"), _PW(2, "weekends", "weekend", "NOUN", 7, "nmod", {"Number": "Plur"}),
+                _PW(3, "his", "he", "PRON", 4, "nmod:poss"), _PW(4, "Rolls", "roll", "NOUN", 7, "nsubj", {"Number": "Plur"}),
+                _PW(5, "-", "-", "PUNCT", 4, "punct"), _PW(6, "Royce", "Royce", "PROPN", 4, "appos", {"Number": "Sing"}),
+                _PW(7, "became", "become", "VERB", 0, "root", {"Tense": "Past", "VerbForm": "Fin"})]
+        import glossphrase as G
+        self._gloss_dict("fr", [("Rolls-Royce", "name", "feminine")])
+        for one_unit in (True, False):
+            words = _words(rows, {"On": ("sur",), "weekends": "week-end", "his": ("son",), "Rolls": "Rolls-Royce",
+                                  "-": "", "Royce": "", "became": "devenir"})
+            if one_unit:                    # the gloss's one word for the name
+                words[3]["_ud"] = [[4, 5, 6], []]
+                words[3]["unit"]["words"] = ["Rolls-Royce"]
+                del words[4:6]
+            G.agree("fr", words, _Analysis(rows))
+            self.assertEqual(words[2]["marker"], "sa", one_unit)
+            self.assertEqual(words[2]["agreed"]["number"], "sg", one_unit)
 
     def test_a_name_s_article_by_the_dictionary_word_in_the_translation(self):
         # census en-fr «in the War» -> «dans le»: the name says nothing; war's word in the translation is «la guerre»

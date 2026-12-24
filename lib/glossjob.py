@@ -358,6 +358,11 @@ def _owner(surface, key):
     return str(key).split(":", 1)[0] if surface == "book" else str(key)
 
 
+def glossing_mod():
+    import glossing
+    return glossing
+
+
 def note_landing(surface, where, written, by, level=None, glossed=None, rules=None):
     """The record after a landing: `written` [(key, j)], `by` "parseh" | "llm", `glossed` the seam's answer for
     Parseh's (the evidence and words of each chunk).  Called with the book's or video's lock held."""
@@ -390,6 +395,9 @@ def note_landing(surface, where, written, by, level=None, glossed=None, rules=No
             c = next((x for x in u.get("chunks") or () if x.get("j") == j), None)
         if by == "parseh" and c is not None and c.get("evidence"):
             ev = c["evidence"]
+            stored = getattr(glossing_mod(), "evidence_stored", None)
+            if callable(stored):        # the doubt record in its stored form (the contract, dv 1), never the memory's
+                ev = stored(ev)
             words = u.get("words") or []
             mine = [words[i] for i in (ev.get("words") or []) if isinstance(i, int) and 0 <= i < len(words)]
             chunks[addr] = {"fa": c.get("fa", ""), "evidence": ev,
