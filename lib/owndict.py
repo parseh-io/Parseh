@@ -245,6 +245,8 @@ CREATE INDEX sense_entry ON sense (entry_id, n);
 CREATE INDEX example_sense ON example (sense_id, n);
 CREATE INDEX related_entry ON related (entry_id);
 CREATE INDEX related_folded ON related (folded);
+CREATE INDEX related_sense ON related (sense_id);
+CREATE INDEX pron_entry ON pron (entry_id, n);
 CREATE INDEX part_folded ON part (folded);
 CREATE INDEX form_folded ON form (folded);
 CREATE INDEX redirect_folded ON redirect (folded);
@@ -925,27 +927,54 @@ def _entry(c, row, code, x):
         rows = c.execute("SELECT id, n, gloss, labels, gov FROM sense WHERE entry_id = ? ORDER BY n", (eid,)).fetchall()
     except sqlite3.OperationalError:            # a file of rules 1 has no `gov`: its row says Get it again
         rows = c.execute("SELECT id, n, gloss, labels, '' FROM sense WHERE entry_id = ? ORDER BY n", (eid,)).fetchall()
+    # A SENSE'S RELATED WORDS BY ITS ENTRY, IN ONE QUERY (a0.8.7, eval-c's profile: 549 of one chunk's 618 seconds).
+    # Files built before the related_sense index have none on sense_id, so "WHERE sense_id = ?" scanned the whole
+    # table (752,867 rows in French) for every sense of every word.  Every file has related_entry, and a sense's
+    # rows carry its entry's id (0 exceptions in every built file), so one query per entry serves the senses and the
+    # entry alike, in the same order, on an old file as on a new one; nothing is written into an installed file.
+    rel_of = {}
+    for sid_, r, w in c.execute("SELECT sense_id, rel, word FROM related WHERE entry_id = ?", (eid,)):
+        rel_of.setdefault(sid_, []).append((r, w))
     for sid, n, gloss, sl, gov in rows:
         gloss = unpoint(gloss)          # a file built before a0.8.7's turn 7 still holds Chinese's 仅按字面意思 senses
         if not gloss:
             continue
         cited = [{"text": t, "ref": r, "trans": tr} for t, r, tr in c.execute(
             "SELECT text, ref, trans FROM example WHERE sense_id = ? ORDER BY n", (sid,))]
-        rel = c.execute("SELECT rel, word FROM related WHERE sense_id = ?", (sid,)).fetchall()
+        rel = rel_of.get(sid, [])
         senses.append({"n": n, "definition": gloss, "labels": tags(json.loads(sl)), "gov": gov,
                        "examples": [y["text"] for y in cited], "cited": cited,
                        "synonyms": [w for r, w in rel if r == "syn"], "antonyms": [w for r, w in rel if r == "ant"]})
-    related = [(r, w) for r, w in c.execute(
-        "SELECT rel, word FROM related WHERE entry_id = ? AND sense_id IS NULL", (eid,))]
-    try:
-        prons = [p for (p,) in c.execute("SELECT pron FROM pron WHERE entry_id = ? ORDER BY n", (eid,))]
-    except sqlite3.OperationalError:            # a file built before the table: its one reading
-        prons = []
+    related = rel_of.get(None, [])
+    prons = _prons(c, eid)
     prons = prons or ([sound] if sound else [])
     return {"id": _id(code, x, eid), "source": "%s.%s" % (code, x["key"]), "source_name": x.get("name") or x["key"],
             "headword": word, "pron": sound, "prons": prons, "hint": hint, "pos": pos, "kind": kind,
             "under": _under(c, code, x, eid, folded, kind), "labels": tags(json.loads(labels)), "page": page,
             "senses": senses, "related": related}
+
+
+_PRONS = {}
+
+
+def _prons(c, eid):
+    """An entry's readings.  A file built before pron_entry has no index on pron: its table (11,449 rows in Chinese,
+    the one edition that has it) is read once per connection instead of scanned per entry."""
+    got = _PRONS.get(id(c))
+    if got is None or got[0] is not c:
+        try:
+            indexed = any(r[1] == "pron_entry" for r in c.execute("PRAGMA index_list(pron)"))
+            table = None
+            if not indexed:
+                table = {}
+                for e, p in c.execute("SELECT entry_id, pron FROM pron ORDER BY entry_id, n"):
+                    table.setdefault(e, []).append(p)
+        except sqlite3.OperationalError:        # a file built before the table: its one reading
+            indexed, table = False, {}
+        got = _PRONS[id(c)] = (c, indexed, table)
+    if got[1]:
+        return [p for (p,) in c.execute("SELECT pron FROM pron WHERE entry_id = ? ORDER BY n", (eid,))]
+    return list(got[2].get(eid, ()))
 
 
 def _open(code):
