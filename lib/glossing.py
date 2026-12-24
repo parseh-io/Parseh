@@ -753,6 +753,18 @@ _CLOSED = {"the", "a", "an", "of", "to", "in", "on", "at", "for", "with", "from"
            "might", "must", "not", "and", "or", "but"} | set().union(*_PRON)
 
 
+def _own_said(words, mine):
+    """The English words the chunk's own units may say: their equivalents, their other meanings and a grammar word's
+    marker (که "that") -> {folded word}."""
+    out = set()
+    for i in mine:
+        w = words[i]
+        for x in [w.get("equivalent") or "", w.get("marker") or ""] + [a.get("equivalent") or "" for a in
+                                                                        w.get("alts") or ()]:
+            out |= {y.casefold() for y in re.findall(r"[^\W\d_]+", x)}
+    return out
+
+
 def _span_end_trim(en, own):
     """(7) A span ending on a word that starts the next clause (in, and, that: SPAN_END_WORDS) none of the chunk's
     own words says -> the span without it ("a meaningful song in" -> "a meaningful song"), or None if unchanged."""
@@ -3156,7 +3168,9 @@ def _span_accept(gloss, words, mine, j, lo, hi, claimed, translation, tspans, tw
         WHY_NO_SPAN["a meaning in part, or the chunk's modal outside"] += 1
         return None
     if SPAN_END and gloss == "en":      # (7) 126 "a meaningful song in": the span ends on the chunk's own words, never
-        while hi > lo and tw[hi] in SPAN_END_WORDS and not (claimed.get(hi, set()) & set(mine)):  # on a word that
+        said_here = _own_said(words, mine)      # 57 «معتقد بود که»: که's "that" is the chunk's own
+        while hi > lo and tw[hi] in SPAN_END_WORDS and not (claimed.get(hi, set()) & set(mine)) and \
+                tw[hi] not in said_here:                                                # on a word that
             hi -= 1                                                                     # opens the next clause
     if VERB_FITS and gloss == "en" and not _verb_fits(gloss, words, mine, tw[lo:hi + 1]):
         WHY_NO_SPAN["the span contradicts the verb's endings"] += 1
@@ -4308,8 +4322,7 @@ def _read_bare(code, gloss, sentence, chunks, variety, context, levels, earlier,
             en = _complete_span(gloss, en, [{"unit": words[i]["unit"], "phrase": said.get(i) or ""}
                                             for i in sorted(mine, key=lambda i: words[i]["span"][0])])
         if SPAN_END and en_from == "span" and en:      # (7) 27, 126: the grown span keeps no next clause's first word
-            en = _span_end_trim(en, [said.get(i) or "" for i in mine] +
-                                [words[i].get("equivalent") or "" for i in mine]) or en
+            en = _span_end_trim(en, [said.get(i) or "" for i in mine] + sorted(_own_said(words, mine))) or en
         if gloss == "en" and translation and en_from not in ("span", "words"):
             en = _third_person(en, translation, any("his" in [e.get("key") for e in words[i]["endings"]]
                                                     for i in mine))
