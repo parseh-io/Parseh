@@ -167,5 +167,33 @@ class NegationPlaced(unittest.TestCase):
             self.assertEqual(said("fa", words, parts), on)
 
 
+class ParticipleAfter(unittest.TestCase):
+    """(c) A participle said as a clause after its noun with "that", only where a part may be reworded."""
+
+    # tr 67 «görünmeyen derenin hazin şırıltısını» "the sad murmur of the unseen stream"
+    TR67 = ({7: W("görünmek", "VERB", "acl", "to seem", "suffix-chain", ["not", "who"], ("s0.w8", "s0.w9")),
+             8: W("dere", "NOUN", "nmod:poss", "stream", "suffix-chain", ["of"], ("s0.w9", "s0.w11")),
+             9: W("hazin", "NOUN", "nmod:poss", "sad", ud=("s0.w10", "s0.w11")),
+             10: W("şırıltı", "NOUN", "obj", "", "suffix-chain", ["object"], ("s0.w11", "s0.w12"))},
+            {7: "not seem", 8: "stream", 9: "the sad", 10: ""})
+
+    def run_(self, parts, borrowed):
+        words = self.TR67[0]
+        p = dict(parts)
+        seq = GO.order("tr", "en", sorted(words), words, p, borrowed=borrowed)
+        return " ".join(p[i] for i in seq if p.get(i))
+
+    def test_tr67(self):
+        parts = self.TR67[1]
+        with mock.patch.object(GO, "PARTICIPLE_AFTER", True):
+            self.assertEqual(self.run_(parts, set()), "stream that does not seem the sad")
+            self.assertEqual(self.run_(parts, {7}), "not seem stream the sad")      # the translation's own: kept
+            self.assertEqual(said("tr", self.TR67[0], dict(parts)), "not seem stream the sad")   # no leave
+        with mock.patch.object(GO, "PARTICIPLE_AFTER", True), mock.patch.object(GO, "POSSESSOR_AFTER", True):
+            self.assertEqual(self.run_(parts, set()), "the sad of stream that does not seem")
+        with mock.patch.object(GO, "PARTICIPLE_AFTER", False):
+            self.assertEqual(self.run_(parts, set()), "not seem stream the sad")
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -238,13 +238,34 @@ def _heads(w):
     return set(x for x in (ud[1] if len(ud) > 1 else []) if x)
 
 
-def _possessor_after(seq, words, parts):
+POSSESSIVE_EN = {"my", "your", "his", "her", "its", "our", "their", "his/her"}
+
+
+def _head_next(i, out, words, parts):
+    """The genitive's head said after it with nothing but nominal words between, itself a noun's part (not "of …",
+    not a preposition's)."""
+    k = out.index(i)
+    for j in out[k + 1:]:
+        q = parts.get(j)
+        if q and (not _nominal(words[j]) or re_words(q)[:1] and re_words(q)[0] in PREP_EN):
+            return False
+        if _own_id(words[j]) & _heads(words[i]):
+            return True
+    return False
+
+
+def _possessor_after(seq, words, parts, editable=None):
     """(b) Each group said "of …" (the genitive's own "of currycomb", or a separate "of" with the words it takes, as
     _postpositions gives राम का: "of Ram") moved after the word it possesses: its head by the parse where the head is
     in the chunk and said as no verb, else the run of nominal words that follows it."""
     out = list(seq)
     for i in list(seq):
         p = (parts.get(i) or "").strip().casefold()
+        if p and not (p.startswith("of ") or p == "of") and i in (editable or ()) and \
+                any(e.get("key") == "of" for e in words[i]["endings"]) and _nominal(words[i]) and \
+                not re_words(p)[0] in POSSESSIVE_EN and "'s" not in p and _head_next(i, out, words, parts):
+            parts[i] = "of " + parts[i]         # derenin "stream": its genitive said, where the part may be reworded
+            p = parts[i].casefold()
         if not (p.startswith("of ") or p == "of"):
             continue
         k = out.index(i)
@@ -352,6 +373,40 @@ def _no_doubled_neg(seq, words, parts):
     return [i for i in seq if i not in drop]
 
 
+PARTICIPLE_AFTER = False    # (c) a participle said as a clause ("had broken", "not seem") before its noun: after the
+#                             noun with "that" (tr 41 "the currycomb that had broken"); a one-word one (crying) stays
+
+PARTICIPLE_FIRST = {"tr", "hi", "ja", "ko"}
+PARTICIPLE_KEYS = {"who", "which is", "which", "reported"}     # görünmeyen, sevdiğimiz, kırılmış kaşağı
+
+
+def _participle_after(seq, words, parts, editable):
+    """(c) Each participle the parse hangs on a noun after it in the chunk (acl), said in more than one word, moved
+    after that noun and the words between them, its part opened by "that" (a "not …" by "that does not …").  Only a
+    part that is not the translation's own is reworded; without leave to reword (the seam gives no borrowed words)
+    nothing moves: "the currycomb had broken" would read as the sentence's own verb."""
+    out = list(seq)
+    for i in list(seq):
+        w = words[i]
+        p = parts.get(i) or ""
+        if not p or (w.get("deprel") or "").split(":")[0] != "acl" or i not in (editable or ()) or \
+                not (any(e.get("key") in PARTICIPLE_KEYS for e in w["endings"]) or
+                     (w.get("feats") or {}).get("VerbForm") == "Part") or \
+                len(re_words(p)) < 2 or re_words(p)[0] in ("that", "which", "who", "while", "by"):
+            continue
+        hs = _heads(w)
+        k = out.index(i)
+        head = next((j for j in out[k + 1:] if _own_id(words[j]) & hs), None)
+        if head is None or not _nominal(words[head]) or _prep_part(parts.get(head)):
+            continue
+        last = out.index(head)
+        if any(parts.get(j) and not _nominal(words[j]) for j in out[k + 1:last]):
+            continue                    # a verb between: not this noun's
+        parts[i] = "that " + ("does " + p if re_words(p)[0] == "not" else p)
+        out = out[:k] + out[k + 1:last + 1] + [i] + out[last + 1:]
+    return out
+
+
 def order(code, gloss, order, words, parts, borrowed=None):
     """The seam's first call: the chunk's words in the order the gloss says them (see the module's docstring).
     `borrowed` (the words whose part is the translation's own words), where the caller gives it, lets a rule change
@@ -372,7 +427,9 @@ def order(code, gloss, order, words, parts, borrowed=None):
     if moved:
         out = _no_doubled_prep(moved, out, parts)
     if POSSESSOR_AFTER and bc in GEN_FIRST and gloss == "en":
-        out = _possessor_after(out, words, parts)
+        out = _possessor_after(out, words, parts, editable)
+    if PARTICIPLE_AFTER and bc in PARTICIPLE_FIRST and gloss == "en" and editable:
+        out = _participle_after(out, words, parts, editable)
     return out
 
 
