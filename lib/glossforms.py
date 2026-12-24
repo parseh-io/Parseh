@@ -2646,10 +2646,11 @@ _EN_POSSESSOR = {"my": (1, "sg"), "your": (2, "sg"), "his": (3, "sg"), "her": (3
 _LEMMA_LIKE = re.compile(r"^[^\d\s.,;:!?«»\"“”()\[\]]+( [^\d\s.,;:!?«»\"“”()\[\]]+){0,2}$")
 
 
-# Where apply's forms go (core, 12-24): "formed_marker", so w["marker"] stays as agree left it and the span rules,
-# the claims and the share see the words unformed; the engine gives the formed markers to a composed or part line
-# and to the existential.  "marker" = the old behaviour (apply's forms on every line, the span rules included).
-MARKER_KEY = "formed_marker"
+# Where apply's forms go.  "marker" (the default): on the words, as before; core's seam (870c7c12, FORMS_ASIDE) keeps
+# each word as agree left it, sets apply's changes aside and lays them back on a chunk once its line has its source.
+# "formed_marker": apply itself keeps them apart (w["marker"] as agree left it), for an engine that reads that key;
+# never with FORMS_ASIDE, whose restore would then find nothing changed.
+MARKER_KEY = "marker"
 
 
 def apply(gloss, words, analysis, chunks=None, translation=None):
