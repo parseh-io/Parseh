@@ -262,8 +262,6 @@ class Spaced(unittest.TestCase):
                 self.forget()
 
 
-if __name__ == '__main__':
-    unittest.main()
 
 
 class ElidedPieces(unittest.TestCase):
@@ -386,3 +384,7 @@ class SeamsFromTheParse(unittest.TestCase):
     def test_a_postposition_closes_on_its_word(self):
         got = self.cut('उसने कहा—आपको आने में देर हुई, इसलिए मैं आया हूँ।', 'hi')
         self.assertFalse(any(c.startswith('में') for c in got), got)
+
+
+if __name__ == '__main__':
+    unittest.main()
