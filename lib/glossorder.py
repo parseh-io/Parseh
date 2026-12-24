@@ -240,39 +240,6 @@ def _nominal(w):
     return not ((w["equivalent"] or "").startswith("to ") or f.get("tense") or f.get("person"))
 
 
-def _postpositions_parsed(code, gloss, order, words, parts):
-    """(a) _postpositions, its take-back bound by the parse: a grammar word that follows its noun takes back only the
-    noun and the words the parse hangs on it (पत्नी पर "on his wife", not "on one bitter vision his wife"); a chunk
-    without parse ids, as _postpositions."""
-    if not any(words[i].get("_ud") for i in order):
-        return _postpositions(code, gloss, order, words, parts)
-    out = list(order)
-    for i in list(order):
-        w = words[i]
-        if not parts.get(i) or w.get("marker") in (None, "") or w["upos"] not in ("ADP", "") or \
-                w["unit"].get("kind") != "grammar":
-            continue
-        k = out.index(i)
-        if k == 0:
-            continue
-        noun = out[k - 1]
-        start = k - 1
-        while start > 0:
-            x = out[start - 1]
-            xw = words[x]
-            if not parts.get(x):
-                if _heads(xw) & _own_id(words[noun]):
-                    start -= 1
-                    continue
-                break
-            if _verbish(xw) or xw.get("marker") is not None or xw["upos"] in ("ADP", "VERB", "AUX", "SCONJ", "CCONJ") \
-                    or not (_heads(xw) & (_own_id(words[noun]) | set().union(*(_own_id(words[y]) for y in out[start:k])))):
-                break
-            start -= 1
-        out = out[:start] + [i] + out[start:k] + out[k + 1:]
-    return out
-
-
 def _case_words_first(code, gloss, order, words, parts):
     """(a) In a language whose case words follow their noun, a word the gloss says as an English preposition (üstüne
     "onto") that stands right after a nominal word is said before that word and the nominal words said before it
@@ -441,7 +408,10 @@ def _negation_placed(code, gloss, order, words, parts, editable=None):
                 _say(parts, lead[0], new)
                 _carry_mark(out, n, mark, words, parts, editable)
                 continue                # (the run as it stands, the negation said inside its part)
-        if aux is None and not lead and _may_reword(verb, words, editable) and len(re_words(parts[verb])) == 1:
+        eq = (words[verb]["equivalent"] or "").casefold()
+        bare = eq.startswith("to ") and parts[verb].strip().casefold().rstrip(".,;:!?…\"”»'’") == eq[3:].strip()
+        if aux is None and not lead and bare and _may_reword(verb, words, editable):
+            #                             (only the bare verb its own entry gives: never "did not met")
             f = words[verb].get("feats")
             if f is None:
                 import glossphrase
@@ -635,11 +605,9 @@ def order(code, gloss, order, words, parts, borrowed=None):
     the wording of a part that is not borrowed (was able -> was not able); without it no part's text is changed."""
     editable = None if borrowed is None or gloss not in REWORD else {i for i in order if i not in borrowed}
     bc = languages.get_or_default(code).code.split(".")[0]
-    import glossphrase
-    if LEFTOVERS_BY_HEAD and bc in glossphrase.POSTPOSITIONAL and gloss == "en":
-        first = _postpositions_parsed(code, gloss, order, words, parts)
-    else:
-        first = _postpositions(code, gloss, order, words, parts)
+    first = _postpositions(code, gloss, order, words, parts)
+    #   (a parse-bound take-back, पत्नी पर taking back only what the parse hangs on पत्नी, was tried on the hi-en 150
+    #    and taken out: the parse leaves adjectives unhung, "Today | from | three days", "a harsh | in | voice")
     moved = set()
     if LEFTOVERS_BY_HEAD and bc in CASE_AFTER and gloss == "en":
         again = _case_words_first(code, gloss, first, words, parts)
