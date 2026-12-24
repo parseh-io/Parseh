@@ -1074,6 +1074,46 @@ contraction split makes count among its words: 'm gonna, 'd rather, 's going to,
 word stays a unit of its own, inside its gap («isn't going to»). Without a bare infinitive after it, the matching
 stays as it was: «I am used to it», «has to do with», «going to the station».
 
+**The names of endings in Persian and Turkish.** `glossendings.NAMES` named an ending in English or Italian only; a
+Persian or Turkish learner now reads its name in their own language, from `lib/lang/fa.names.json` and
+`lib/lang/tr.names.json` (loaded at import; any `lib/lang/<code>.names.json` is read the same way). Every name is a word
+of English Wiktionary's translation tables for the key's English term (`dict/en.db`) or of the language's own
+Wiktionary as installed, chosen by a reader among those and checked against the dictionary's own definition; a suffix
+stays a suffix (-den, ـمان). A key with no fitting word keeps its English name, and `glossendings.ENGLISH_KEPT[code]`
+lists them: Persian names 101 of 127 keys, Turkish 113.
+
+**An entry's «one's» and «oneself».** English entries write «one's», «someone's» for any possessive and «oneself»
+for any reflexive. A placeholder took any word but a determiner, so «one's» never matched «their» (a determiner) and
+«oneself» matched anything («talk to him» read as talk to oneself). The recipe's `slots` now say what such a
+placeholder stands for: a possessive (my, your, his, her, its, our, their) or a reflexive (myself … themselves). A
+possessive slot ends no entry («her» in «get her a present» is the next noun's, no «get one's»). On 2,000 Tatoeba
+sentences: 21 entries now join (make up one's mind, raise one's hand, out of one's mind, to someone's face), 25 wrong
+«oneself» joins are gone (talk to oneself 11, come to oneself 4); a reader found 17 of 20 better, 1 worse (found
+himself a seat), 2 doubtful.
+
+**A light verb's noun with its own modifier.** The parse's light verb (rule 3) is no compound when a modifier of the
+noun (amod, advmod, an adjective or adverb) stands between noun and verb: «دست بالا می کنیم» is a phrase of three no
+dictionary has, never دست کردن (126 uses in dict's tally of the collections). A complement between stays the
+compound's («تسلیم وی کنم», surrender to him). On 1,500 example sentences of fa.db: no change.
+
+**Hindi: spellings, auxiliaries, dashes and names** (the hi-en read's rows M, K, D, L, N).
+- *The nuqta both ways.* A word written without the nuqta finds the dictionary's spelling with it (फैशन: फ़ैशन,
+  शौकीन: शौक़ीन) and the other way (lookup.py `_folded_variants`, `_nuqta_spellings`); an entry that only points at
+  the nuqta's spelling ("nuqtaless form of लायक़") gives way to it, before an obsolete homograph (लायक "bringing").
+  A headword differing only by the nuqta is the word itself, so no name for it (दिमाग).
+- *A hyphen.* A hyphenated word the dictionary lacks is tried joined (जान-बूझकर: जानबूझकर); where neither is there
+  and both pieces are, it is two words (हाथ-पैर, सोच-समझकर, «पूछा-कैसे», a dialogue dash typed as a hyphen); an em or
+  en dash always parts two words (कहा—मेरा). A typed candra + anusvara is read as the candrabindu (लगूॅंगा).
+- *The auxiliaries' closed set* (`HI_AUXILIARIES`): after a verb of the right shape, -ने लगना "begin", -ने देना "let",
+  -ता रहना "keep on", रहा after a stem "-ing", सकना "can", चुकना "already", -ना पड़ना "have to" are a grammar unit
+  keyed so, with that `note`; the verb before takes the verb its shape gives (पहुँचा before रहा: पहुँचाना).
+- *By their place.* चाहे not after a verb is the conjunction "even if"; दो before तो, न, ना, कि or a stop is देना.
+- *A name the translation gives.* A word whose sound (its IAST, consonants in order) is a Latin name the caller
+  passes is that name (सोना: Sona, दुलारे: Dulaire); without it, gold and caressed.
+On 1,428 sentences of eval-a's Hindi texts: 793 changed stretches in 593 sentences (hyphen partings 351, the em dash
+276, the nuqta 110, auxiliaries 226, चाहे/दो 11, joined hyphens 14); a reader found 16 of 20 better, 2 worse, 2 the
+same, and 20 of 20 hyphen partings better.
+
 **What I would change in the contract** (lane `core` decides):
 - Kind `name` and `units(..., names=)` (turn 4, above).
 - `units(..., bounds=)`, `groups(..., names=, bounds=)` (turn 5, above).
