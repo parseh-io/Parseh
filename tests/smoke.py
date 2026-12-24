@@ -116,6 +116,11 @@ import zipfile
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.normpath(os.path.join(HERE, ".."))
 FIX = os.path.join(HERE, "fixtures")
+import sandbox as _sandbox  # noqa: E402  tests/sandbox.py
+# THE SHELVES THE PRODUCT READS (a0.8.7 P5): the checkout's in a plain run, as ever; under the runner the sandbox's,
+# where books.BOOKS_DIR and the video doors' folder are pointed -- a video parked anywhere else is "no such video"
+SHELF = str(_sandbox.place("books"))
+VIDEOS = str(_sandbox.place("youtube/videos"))
 LIB = os.path.join(ROOT, "lib")
 YT = os.path.join(ROOT, "youtube")
 YT_LIB = os.path.join(YT, "lib")
@@ -576,9 +581,23 @@ def test_registry():
 
 
 # ------------------------------------------------------------------ books
+def fixture_shelf():
+    """Where the fixture editions are built: tests/fixtures/books/ in a plain run, as ever; under the runner
+    (PARSEH_SANDBOX) a copy of them in the sandbox, readers left out, so that nothing here builds into the checkout
+    (a0.8.7 P5: the guard caught the twelve readers this wrote into tests/fixtures/)."""
+    sb = os.environ.get("PARSEH_SANDBOX")
+    if not sb:
+        return os.path.join(FIX, "books")
+    dest = os.path.join(sb, "fixture-books")
+    if not os.path.isdir(dest):
+        shutil.copytree(os.path.join(FIX, "books"), dest, ignore=shutil.ignore_patterns(
+            "reader", "*.pdf", "*.aux", "*.log", "*.toc", "*.out", ".build-key", ".reader-key"))
+    return dest
+
+
 def fixture_books():
     import books
-    return [books.Book(d) for d in sorted(glob.glob(os.path.join(FIX, "books", "*", "*")))
+    return [books.Book(d) for d in sorted(glob.glob(os.path.join(fixture_shelf(), "*", "*")))
             if os.path.isfile(os.path.join(d, "book.json"))]
 
 
@@ -1156,7 +1175,8 @@ def test_books(pdf):
     # the library page
     rc, out = run([sys.executable, os.path.join(LIB, "make_index.py")], cwd=ROOT)
     if check(rc == 0, "make_index writes books/index.html", out):
-        page = open(os.path.join(ROOT, "books", "index.html"), encoding="utf-8").read()
+        import sandbox      # tests/sandbox.py: the shelf make_index writes, the sandbox's under the runner (P5)
+        page = open(os.path.join(str(sandbox.place("books")), "index.html"), encoding="utf-8").read()
         check("parseh-langs" in page, "library page has the chip row")
         if real:
             check('data-lang="%s"' % real[0].lang.code in page and "lang-head" in page,
@@ -1204,7 +1224,7 @@ def test_videos():
     # youtube/videos/ ships empty the same way books/ does.  Every video that
     # is there is checked and round-tripped; an empty shelf leaves the door to
     # the fixtures alone.
-    vids = sorted(glob.glob(os.path.join(YT, "videos", "*", "*", "video.json")))
+    vids = sorted(glob.glob(os.path.join(VIDEOS, "*", "*", "video.json")))
     if not vids:
         skip("no video under youtube/videos/: only the fixture videos are tried")
     for v in vids:
@@ -1268,7 +1288,7 @@ def test_videos():
         src = os.path.dirname(fx)
         L = languages.get_or_default(json.load(open(fx, encoding="utf-8")).get("language"))
         vid = os.path.basename(src)
-        park = os.path.join(YT, "videos", L.folder, vid)
+        park = os.path.join(VIDEOS, L.folder, vid)
         made_folder = not os.path.isdir(os.path.dirname(park))
         try:
             shutil.copytree(src, park)
@@ -4336,7 +4356,7 @@ def test_lookup():
     park = None
     if fx:
         one = os.path.dirname(fx[0])
-        park = os.path.join(ROOT, "youtube", "videos",
+        park = os.path.join(VIDEOS,
                             os.path.basename(os.path.dirname(one)),
                             os.path.basename(one))
         if not os.path.exists(park):
@@ -6079,7 +6099,7 @@ def _removable(d):
     if not isinstance(d, str) or not d.strip():
         return False
     real = os.path.realpath(d)
-    for shelves in (os.path.join(ROOT, "books"), os.path.join(YT, "videos")):
+    for shelves in (os.path.join(ROOT, "books"), SHELF, os.path.join(YT, "videos"), VIDEOS):
         rel = os.path.relpath(real, os.path.realpath(shelves))
         parts = rel.split(os.sep)
         if rel == "." or parts[0] == "..":
@@ -6201,7 +6221,7 @@ def test_server():
         for b in shelf.all_books():
             if os.path.isdir(b.reader_dir):
                 pages.append("/books/%s/reader/" % b.rel_from_books())
-        for v in sorted(glob.glob(os.path.join(YT, "videos", "*", "*", "video.json")))[:1]:
+        for v in sorted(glob.glob(os.path.join(VIDEOS, "*", "*", "video.json")))[:1]:
             meta = json.load(open(v, encoding="utf-8"))
             vid = os.path.basename(os.path.dirname(v))
             folder = os.path.basename(os.path.dirname(os.path.dirname(v)))
@@ -6342,7 +6362,7 @@ def test_server():
         shelved = ["/books/%s/notes" % urllib.parse.quote(b.rel_from_books())
                    for b in shelf.all_books()][:1]
         shelved += ["/youtube/v/%s/notes" % os.path.basename(os.path.dirname(v))
-                    for v in sorted(glob.glob(os.path.join(YT, "videos", "*", "*", "video.json")))][:1]
+                    for v in sorted(glob.glob(os.path.join(VIDEOS, "*", "*", "video.json")))][:1]
         for prefix in shelved:
             _post_json(port, nodeck + "/copy", dict(copy, source=prefix),
                        "copying from the notes at %s: they are found, the deck is not" % prefix,
@@ -6575,7 +6595,7 @@ def test_server():
                 meta = json.load(open(fv, encoding="utf-8"))
                 L = languages.get_or_default(meta.get("language"))
                 vid = os.path.basename(os.path.dirname(fv))
-                dst = os.path.join(YT, "videos", L.folder, vid)
+                dst = os.path.join(VIDEOS, L.folder, vid)
                 if not os.path.exists(dst):
                     shutil.copytree(os.path.dirname(fv), dst)
                     parked.append(dst)
@@ -6783,7 +6803,7 @@ def test_server():
                                 "title": "a lesson"},
                                "the route that makes a video out of a film here")
                 vid = (j or {}).get("id") or ""
-                made = os.path.join(YT, "videos", "persian", vid)
+                made = os.path.join(VIDEOS, "persian", vid)
                 if vid:
                     parked.append(made)
                 check(bool(vid) and os.path.isfile(os.path.join(made, "media.mp4")),
