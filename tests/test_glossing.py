@@ -963,6 +963,31 @@ class OnTheInstalledDictionary(unittest.TestCase):
                             context={"translation": "وارن اسمیت گفت: «جایی که به تو یاد می‌دهیم استراحت کنی.»"})
         self.assertIn("وارن اسمیت", r["chunks"][0]["en"])
 
+    def test_a_borrowed_part_keeps_the_verbs_person(self):
+        # fa-en 121 «دوست دارن» (they love): the translation's "Everybody loves them" lent "loves"; the span's
+        # person check (PERSON_AGREES) refused it as a span, but the borrowed part took it all the same
+        s = "همه اونا رو دوست دارن چون زیاد شوخی می‌کنن."
+        c = "دوست دارن"
+        a = s.index(c)
+        r = G.read_sentence("fa", "en", s, [[0, a], [a, a + len(c)], [a + len(c), len(s)]],
+                            levels=["dictionary", "analyzer", "corpus", "translator", "sentence"],
+                            context={"translation": "Everybody loves them because they joke a lot."})
+        self.assertNotIn("loves", r["chunks"][1]["en"])
+
+    def test_a_words_sound_never_stands_for_its_meaning(self):
+        # fa-en 105 «روی این گودیهای براق پرمعنی» "on this godihā these shiny meaningful": گودیها, no source
+        # explains it, stood in by its sound; en-fa: an English word with no Persian row by its IPA
+        s = "و پرتوهای زندگیم در این گودیهای براق پرمعنی آمیخته شد."
+        c = "در این گودیهای براق پرمعنی"
+        a = s.index(c)
+        r = G.read_sentence("fa", "en", s, [[0, a], [a, a + len(c)], [a + len(c), len(s)]],
+                            levels=["dictionary", "analyzer"])
+        self.assertNotIn("god", r["chunks"][1]["en"].casefold())
+        s = "He smiled generously at her."
+        r = G.read_sentence("en", "fa", s, None, levels=["dictionary", "analyzer"])
+        if any(w["lemma"] == "generously" and not w["equivalent"] for w in r["words"]):
+            self.assertNotRegex(r["chunks"][0]["en"], "[ˈðɛɪəʊɑθʃʒŋ]|generously")
+
     def test_a_closed_class_takes_no_plural_ending(self):
         # de-en 23.2 «Ihren Wegen» "yous your ways", 90.6 «deren» "for whos": the endings' plural on a pronoun
         for core in ("you", "who"):

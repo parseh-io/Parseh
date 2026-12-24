@@ -1611,6 +1611,8 @@ def _phrase(gloss, w):
         if w["unit"]["kind"] != "grammar":
             if w.get("spelt_as"):
                 return w["spelt_as"]    # (a) the translation's own spelling of the name
+            if SOUND_NEVER_MEANING and not _name_said(w):
+                return ""               # a word no source explains: never its sound as its meaning
             if w.get("said") and not w.get("as_written"):     # a name, or a word no source explains: its sound
                 return w["said"][:1].upper() + w["said"][1:]
             # a name with no sound, or a word nothing explains and nothing says: as it is written, never dropped
@@ -2189,6 +2191,10 @@ def _learner_rules(code, gloss, order, words, said):
             w["unread"] = True
             # NAME_NO_DROP: never left out; its own sound, plain, stands in its place (a name of a sign has its
             # capital by _phrase); with no sound it is left out as before
+            if SOUND_NEVER_MEANING and not w.get("spelt_as") and not (w.get("as_written") and
+                                                                      _one_script(code, gloss)):
+                said[i] = ""            # fa 105 «godihā», en-fa «ˈʤɛnərəsli»: a word's sound is no meaning; the
+                continue                # chunk stays composed (the writer is asked), else says nothing for it
             said[i] = w["spelt_as"] if w.get("spelt_as") else \
                 (text(i) if w.get("as_written") and w.get("said") else (w.get("said") or "").casefold()) \
                 if NAMES and NAME_NO_DROP else ""     # with no sound it is left out, as before
@@ -2638,6 +2644,16 @@ def _name_like(said, word, strict=False):
 
 
 NAMES = True   # names and words nothing reads (docs/glossing.md "Names"); each part alone switchable for the A/B:
+SOUND_NEVER_MEANING = True      # a word's sound never stands for its meaning in a meaning line (fa 105 «godihā»;
+                                # 19 of en-fa's 59 wrong): a name keeps its sound or spelling, any other word none
+
+
+def _name_said(w):
+    """Is the word one a name's sound or spelling may stand for: a name by units, the parse or a sign?"""
+    return w["unit"].get("kind") == "name" or w["unit"].get("sort") == "name" or \
+        (w.get("evidence") or {}).get("chose") == "name" or bool(w.get("name_sign")) or bool(w.get("spelt_as"))
+
+
 NAME_FROM_TRANSLATION = True    # (a) English into another script: a name takes the translation's own spelling of it,
                                 # matched by sound (Warren Smith: وارن اسمیت)
 
@@ -4590,7 +4606,8 @@ def _read_bare(code, gloss, sentence, chunks, variety, context, levels, earlier,
         said_own = dict(said)           # _compose_parts writes the borrowed words into said
         parts, changed = _compose_parts(code, gloss, mine, words, order, said, translation, tspans, tw,
                                         claimed_all)
-        if VERB_FITS and changed and gloss == "en" and not _verb_fits(gloss, words, mine, " ".join(parts).split()):
+        if (VERB_FITS or PERSON_AGREES) and changed and gloss == "en" and \
+                not _verb_fits(gloss, words, mine, " ".join(parts).split(), person_only=not VERB_FITS):
             global BORROW               # (7) 25 "been thrown", 121 "loves": borrowed words against the verb's endings:
             keep_b, BORROW = BORROW, False    # composed from the chunk's own words, as said before any borrowing
             try:
