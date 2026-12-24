@@ -12,6 +12,8 @@ so that its rules can grow on their own.  glossing.py calls it in two places onl
       Today it returns them unchanged.
 
 Never imports glossing (glossing imports it)."""
+import re
+
 import languages
 
 
@@ -143,9 +145,293 @@ def _is_subject(w):
     return w["evidence"]["chose"] == "name" or bool(w.get("named")) or (w.get("deprel") or "").startswith("nsubj")
 
 
-def order(code, gloss, order, words, parts):
-    """The seam's first call: the chunk's words in the order the gloss says them (see the module's docstring)."""
-    return _english_order(code, gloss, _postpositions(code, gloss, order, words, parts), words, parts)
+# ---------------------------------------------------------------------------------------------- the order lane's rules
+# Each behind its own switch, OFF until the A/B on its languages says it is better (TODOs/IMPLEMENTED-a0.8.7-order.md).
+
+LEFTOVERS_BY_HEAD = False   # (a) a case word that follows its noun said before it, never doubled beside the span's own
+#                             preposition (tr 43 "would rub against the animal onto")
+
+# The languages whose case words follow their noun (hayvanın üstüne, घर पर, 家の前に): said before it in English
+CASE_AFTER = {"tr", "hi", "ja", "ko"}
+# What the English gloss says for a case word: a preposition, alone or as a fixed group
+PREP_EN = {"on", "onto", "in", "into", "over", "under", "behind", "before", "after", "near", "beside", "inside",
+           "above", "below", "between", "among", "across", "around", "against", "through", "with", "for", "like",
+           "until", "till", "since", "toward", "towards", "without", "about", "from", "to", "at", "by", "despite",
+           "along", "beyond", "upon", "within", "of", "according to", "because of", "instead of", "in front of",
+           "next to", "as far as", "up to", "out of", "on top of", "as", "than"}
+
+
+def _prep_part(part):
+    """Is what the gloss says for a word an English preposition (or a fixed group of them)?"""
+    p = (part or "").strip().casefold().strip(".,;:!?…\"”»")
+    return p in PREP_EN
+
+
+def _ends_in_prep(part):
+    ws = re_words(part)
+    return bool(ws) and (ws[-1] in PREP_EN or " ".join(ws[-2:]) in PREP_EN or " ".join(ws[-3:]) in PREP_EN)
+
+
+def re_words(text):
+    import re
+    return re.findall(r"[\w']+", (text or "").casefold())
+
+
+def _nominal(w):
+    """A word a case word can govern: nothing in it said as a verb (its English is no "to …", it has no tense or
+    person: the parse's VERB alone is not trusted, gümüş "silver" is parsed one), not a grammar word that marks
+    something."""
+    import glossphrase
+    if w.get("absorbed") is not None or w.get("marker") not in (None, "") or w.get("aux") or \
+            w["upos"] in ("ADP", "SCONJ", "CCONJ", "AUX"):
+        return False
+    f = w.get("feats")
+    if f is None:
+        f = glossphrase.features(w["endings"])
+    return not ((w["equivalent"] or "").startswith("to ") or f.get("tense") or f.get("person"))
+
+
+def _case_words_first(code, gloss, order, words, parts):
+    """(a) In a language whose case words follow their noun, a word the gloss says as an English preposition (üstüne
+    "onto") that stands right after a nominal word is said before that word and the nominal words said before it
+    (hayvanın üstüne: "onto the animal"); never a verb's (geldikten sonra), never across a verb or another case word."""
+    out = list(order)
+    for i in list(order):
+        w = words[i]
+        if not _prep_part(parts.get(i)) or _verbish(w) or (w["unit"].get("kind") == "grammar" and
+                                                           w.get("marker") not in (None, "")):
+            continue                    # (a grammar word with its marker: _postpositions' own)
+        k = out.index(i)
+        start = k
+        while start > 0:
+            j = out[start - 1]
+            if not parts.get(j) or not _nominal(words[j]) or _prep_part(parts.get(j)):
+                break
+            start -= 1
+        if start < k and not parts[out[start]].casefold().startswith("of "):
+            out = out[:start] + [i] + out[start:k] + out[k + 1:]
+        #                                 (yalağın içinde "of trough in": its "of" is the case word's; never "in of")
+    return out
+
+
+def _no_doubled_prep(moved, seq, parts):
+    """(a) A case word moved before its noun is not said where the part just before it already ends on a preposition
+    (the translation's "would rub against" + "onto the animal": "would rub against the animal")."""
+    said = [i for i in seq if parts.get(i)]
+    drop = {i for n, i in enumerate(said) if i in moved and n and len(re_words(parts[said[n - 1]])) > 1 and
+            _ends_in_prep(parts[said[n - 1]])}  # (a lone "on" before "like": two case words, both said)
+    return [i for i in seq if i not in drop]
+
+
+POSSESSOR_AFTER = False     # (b) a possessor said with "of" stands after what it possesses (tr 94 "of currycomb the
+#                             steady" -> "the steady … of currycomb"); Persian's ezafe is never touched
+
+GEN_FIRST = {"tr", "hi", "ja", "ko"}    # the possessor before the possessed (kaşağının tıkırtısı, राम का घर, 父の家)
+
+
+def _own_id(w):
+    ud = w.get("_ud") or ([], [])
+    return set(x for x in ud[0] if x)
+
+
+def _heads(w):
+    ud = w.get("_ud") or ([], [])
+    return set(x for x in (ud[1] if len(ud) > 1 else []) if x)
+
+
+POSSESSIVE_EN = {"my", "your", "his", "her", "its", "our", "their", "his/her"}
+
+
+def _head_next(i, out, words, parts):
+    """The genitive's head said after it with nothing but nominal words between, itself a noun's part (not "of …",
+    not a preposition's)."""
+    k = out.index(i)
+    for j in out[k + 1:]:
+        q = parts.get(j)
+        if q and (not _nominal(words[j]) or re_words(q)[:1] and re_words(q)[0] in PREP_EN):
+            return False
+        if _own_id(words[j]) & _heads(words[i]):
+            return True
+    return False
+
+
+def _possessor_after(seq, words, parts, editable=None):
+    """(b) Each group said "of …" (the genitive's own "of currycomb", or a separate "of" with the words it takes, as
+    _postpositions gives राम का: "of Ram") moved after the word it possesses: its head by the parse where the head is
+    in the chunk and said as no verb, else the run of nominal words that follows it."""
+    out = list(seq)
+    for i in list(seq):
+        p = (parts.get(i) or "").strip().casefold()
+        if p and not (p.startswith("of ") or p == "of") and i in (editable or ()) and \
+                any(e.get("key") == "of" for e in words[i]["endings"]) and _nominal(words[i]) and \
+                not re_words(p)[0] in POSSESSIVE_EN and "'s" not in p and _head_next(i, out, words, parts):
+            parts[i] = "of " + parts[i]         # derenin "stream": its genitive said, where the part may be reworded
+            p = parts[i].casefold()
+        if not (p.startswith("of ") or p == "of"):
+            continue
+        k = out.index(i)
+        grp = [i]
+        if p == "of":                   # a separate "of": it takes the nominal words said after it, up to a noun
+            n = k + 1                   # (सामाजिक रूढ़ियों का "of social conventions")
+            while n < len(out) and (not parts.get(out[n]) or _nominal(words[out[n]]) and
+                                    not _prep_part(parts.get(out[n]))):
+                grp.append(out[n])
+                n += 1
+                if parts.get(out[n - 1]) and words[out[n - 1]]["upos"] in ("NOUN", "PROPN", "PRON"):
+                    break
+            if len(grp) == 1:
+                continue
+        end = k + len(grp)
+        hs = set().union(*(_heads(words[g]) for g in grp))
+        head = next((j for j in out[end:] if _own_id(words[j]) & hs), None)
+        if head is not None:
+            if not _nominal(words[head]) or _prep_part(parts.get(head)):
+                continue                # kimin yaptığı "of who" + a verb: a clause; yalağın içinde "of trough" + "in":
+                #                         the case word's own (never "in of trough"); left as they stand
+            last = out.index(head)
+        else:
+            last = end - 1
+            while last + 1 < len(out) and (not parts.get(out[last + 1]) or _nominal(words[out[last + 1]]) and
+                                           not _prep_part(parts.get(out[last + 1])) and
+                                           not (parts.get(out[last + 1]) or "").casefold().startswith("of")):
+                last += 1
+        if last < end:
+            continue
+        out = out[:k] + out[end:last + 1] + grp + out[last + 1:]
+    return out
+
+
+NEGATION_PLACED = False     # (d) a negation word said where English says it: after the verb's first auxiliary (hi 21
+#                             "last not is" -> "is not last"), never twice (घर नहीं भेजा "did not send home not")
+
+NEG_BEFORE_VERB = {"hi"}    # a separate negation before the verb (न, नहीं, मत)
+NEG_EN = {"not", "no"}
+NEVER_EN = {"never", "not", "n't", "nothing", "nobody", "none", "no"}
+AUX_EN = {"is", "am", "are", "was", "were", "be", "been", "will", "would", "can", "could", "shall", "should", "may",
+          "might", "must", "has", "have", "had", "do", "does", "did"}
+
+
+def _neg_word(w, part):
+    return (part or "").strip().casefold() in NEG_EN and not _verbish(w) and \
+        (w.get("marker") in ("not", "no") or w["upos"] in ("PART", "ADV", ""))
+
+
+def _negation_placed(code, gloss, order, words, parts, editable=None):
+    """(d) The chunk's separate negation (Hindi न / नहीं) taken out before the verbs are ordered, so the verb run stays
+    one (टिकते ही न थे: "last" + "is"), and set back where English says it: after the run's auxiliary where one is
+    said alone (is not last), else before the verb it stood before.  A negation the verb's own part already says, or
+    a "never" beside it, is not said again.  Without a verb after it (क्यों नहीं "why not") it stays."""
+    said = [i for i in order if parts.get(i)]
+    negs = [i for i in said if _neg_word(words[i], parts[i])]
+    if not negs:
+        return None
+    rest = [i for i in order if i not in negs]
+    out = _english_order(code, gloss, rest, words, parts)
+    for n in negs:
+        k = order.index(n)
+        verb = next((i for i in order[k + 1:] if parts.get(i) and _verbish(words[i])), None)
+        others = [parts[i] for i in said if i != n]
+        if any(set(re_words(p)) & NEVER_EN for p in others):
+            continue                    # said already: "did not send", "never"
+        if verb is None:
+            return None                 # no verb after it: as the chunk stands (why not)
+        # the verb run in the output that holds that verb
+        at = out.index(verb)
+        lo = at
+        while lo > 0 and (not parts.get(out[lo - 1]) or _verbish(words[out[lo - 1]])):
+            lo -= 1
+        while lo < at and not parts.get(out[lo]):
+            lo += 1                     # (a word that says nothing, ही, at the run's edge is not the run's)
+        hi_ = at
+        while hi_ + 1 < len(out) and (not parts.get(out[hi_ + 1]) or _verbish(words[out[hi_ + 1]])):
+            hi_ += 1
+        run = out[lo:hi_ + 1]
+        aux = next((i for i in run if parts.get(i) and len(re_words(parts[i])) == 1 and
+                    re_words(parts[i])[0] in AUX_EN), None)
+        lead = [i for i in ([verb] + run) if parts.get(i) and len(re_words(parts[i])) > 1 and
+                re_words(parts[i])[0] in AUX_EN]
+        if aux is None and lead and lead[0] in (editable or ()):
+            parts[lead[0]] = re.sub(r"^(\W*\w+)", r"\1 not", parts[lead[0]], count=1)   # was able: was not able
+            continue                    # (the run as it stands, the negation said inside its part)
+        if aux is None and lead:
+            return None                 # "will give" may not be reworded here: never "not will give", as it stood
+        if aux is not None:
+            run = [aux, n] + [i for i in run if i != aux]       # last is -> is not last
+        else:
+            run.insert(run.index(verb), n)                        # not live: before the verb it stood before
+        out = out[:lo] + run + out[hi_ + 1:]
+    return out
+
+
+def _no_doubled_neg(seq, words, parts):
+    """(d) A separate "not" is left out where another part already says the negation (did not send, never)."""
+    said = [i for i in seq if parts.get(i)]
+    drop = set()
+    for n in said:
+        if _neg_word(words[n], parts[n]) and any(set(re_words(parts[i])) & NEVER_EN for i in said if i != n and
+                                                 i not in drop):
+            drop.add(n)
+    return [i for i in seq if i not in drop]
+
+
+PARTICIPLE_AFTER = False    # (c) a participle said as a clause ("had broken", "not seem") before its noun: after the
+#                             noun with "that" (tr 41 "the currycomb that had broken"); a one-word one (crying) stays
+
+PARTICIPLE_FIRST = {"tr", "hi", "ja", "ko"}
+PARTICIPLE_KEYS = {"who", "which is", "which", "reported"}     # görünmeyen, sevdiğimiz, kırılmış kaşağı
+
+
+def _participle_after(seq, words, parts, editable):
+    """(c) Each participle the parse hangs on a noun after it in the chunk (acl), said in more than one word, moved
+    after that noun and the words between them, its part opened by "that" (a "not …" by "that does not …").  Only a
+    part that is not the translation's own is reworded; without leave to reword (the seam gives no borrowed words)
+    nothing moves: "the currycomb had broken" would read as the sentence's own verb."""
+    out = list(seq)
+    for i in list(seq):
+        w = words[i]
+        p = parts.get(i) or ""
+        if not p or (w.get("deprel") or "").split(":")[0] != "acl" or i not in (editable or ()) or \
+                not (any(e.get("key") in PARTICIPLE_KEYS for e in w["endings"]) or
+                     (w.get("feats") or {}).get("VerbForm") == "Part") or \
+                len(re_words(p)) < 2 or re_words(p)[0] in ("that", "which", "who", "while", "by"):
+            continue
+        hs = _heads(w)
+        k = out.index(i)
+        head = next((j for j in out[k + 1:] if _own_id(words[j]) & hs), None)
+        if head is None or not _nominal(words[head]) or _prep_part(parts.get(head)):
+            continue
+        last = out.index(head)
+        if any(parts.get(j) and not _nominal(words[j]) for j in out[k + 1:last]):
+            continue                    # a verb between: not this noun's
+        parts[i] = "that " + ("does " + p if re_words(p)[0] == "not" else p)
+        out = out[:k] + out[k + 1:last + 1] + [i] + out[last + 1:]
+    return out
+
+
+def order(code, gloss, order, words, parts, borrowed=None):
+    """The seam's first call: the chunk's words in the order the gloss says them (see the module's docstring).
+    `borrowed` (the words whose part is the translation's own words), where the caller gives it, lets a rule change
+    the wording of a part that is not borrowed (was able -> was not able); without it no part's text is changed."""
+    editable = None if borrowed is None else {i for i in order if i not in borrowed}
+    bc = languages.get_or_default(code).code.split(".")[0]
+    first = _postpositions(code, gloss, order, words, parts)
+    moved = set()
+    if LEFTOVERS_BY_HEAD and bc in CASE_AFTER and gloss == "en":
+        again = _case_words_first(code, gloss, first, words, parts)
+        moved = {i for i in again if again.index(i) < first.index(i)}
+        first = again
+    neg = _negation_placed(code, gloss, first, words, parts, editable) if NEGATION_PLACED and bc in NEG_BEFORE_VERB and \
+        gloss == "en" else None
+    out = neg if neg is not None else _english_order(code, gloss, first, words, parts)
+    if NEGATION_PLACED and neg is None and bc in NEG_BEFORE_VERB and gloss == "en":
+        out = _no_doubled_neg(out, words, parts)
+    if moved:
+        out = _no_doubled_prep(moved, out, parts)
+    if POSSESSOR_AFTER and bc in GEN_FIRST and gloss == "en":
+        out = _possessor_after(out, words, parts, editable)
+    if PARTICIPLE_AFTER and bc in PARTICIPLE_FIRST and gloss == "en" and editable:
+        out = _participle_after(out, words, parts, editable)
+    return out
 
 
 def around_span(code, gloss, pre, toks, post, units):
