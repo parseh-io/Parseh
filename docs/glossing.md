@@ -857,6 +857,49 @@ A name or a noun subject is not joined to its verb, and no clause opener is held
 preferred «Y Eva | le trajo» and «yo he de vivir» in Spanish. Read on unseen sentences, the cuts this changes were
 better 46 times, worse 6 times and the same 6 times (fr 18/0, es 5/0, de 4/0, ca 8/2, it 9/3, tr 2/1).
 
+**A unit is never cut.** With an analysis beside it, the chunker asks `units()` for the sentence. Every seam between
+the first and last piece of a multi-word unit that units are sure of is held: a compound verb (fare a meno, تصمیم
+گرفتن, karar vermek), a dictionary phrase (de que, at once), an idiom, a split verb. This is one mechanism for every
+language. What differs is data: the units each language's dictionaries and recipe find, and `unit_reach` in
+`lib/lang/<code>.chunk.json` (UNIT_REACH, 5 tokens, where it says nothing). A unit longer than the reach, or one
+with a mark of the writer's inside it, holds nothing (Er fing … an over a whole clause; that one is the gloss's to
+say on one chunk). `chunker.UNITS_HOLD` switches it off. It costs one `units()` call a sentence at the assisted cut. A unit holds only where the parse joins its pieces (a
+name of several words needs no parse): «n’a connu encore que le succès» is ne … que, not encore que «although».
+
+**Two more seams from the parse, every language.** A negation particle stays with the verb it negates, one or two
+words on (لا أكاد, non vedevano). A mark or conjunction opens a cut only before what it introduces. One that comes
+after its head is a postposition, which the parse calls a mark, and it closes on that head (Hindi आने में).
+
+These two seams, and a unit's inside, HOLD rather than join. No cut falls there, unless a chunk would run two or
+more words past the language's longest (`max`). Then the size rule may part a title from a long name, or a chain
+of held words.
+Arabic holds no unit (`"units_hold": false` in lib/lang/ar.chunk.json): its readers found the hold worse
+(رحمة الله عليه took حطم from بعضه بعضا). Only a mark that is a word of its own closes on its head; a proclitic و or
+ف is its host's.
+
+**A unit the cut parted (`unit_links`).** `glossunits.unit_links(code, sentence, spans, analysis)` gives the
+division (lane A) every place the cut has parted what belongs together. With it, the unit's translation words can
+go to its head's chunk, and the other chunk's piece is "said with" it. Each link is
+`{"lemma", "kind", "certainty", "senses_one", "entry", "source", "relation", "head": {"chunk", "span", "word"},
+"others": [{"chunk", "span", "word"}], "chunks"}`. Two sources give links:
+- `units`: a sure unit that the parse joins, read without the chunks' bounds. The head is the piece the parse makes
+  the unit's root.
+- `parse` (kind `bound`): a word that cannot be said without its head, by the parse's relation, cut from that head
+  (`BOUND_RELATIONS`: expl, compound:prt, aux, fixed, flat …; a negation; a reflexive, Reflex=Yes). Also a
+  preposition its verb governs, where the dictionary has the two together (venir de; with the reflexive, sich
+  handeln um).
+
+**A text word with marks its dictionary does not write (`text_marks`).** `lookup.headwords()`, which the lexicon
+store and units read, first looks for the spelling as written. Only if that finds nothing does it try the spelling
+without the marks its text may carry (`lookup.text_marks_off`). The marks are data, `"text_marks"` in
+lib/lang/<code>.lookup.json:
+- Arabic and Persian: the harakat, the dagger alef and the tatweel go. ar.db lists the full vowelling of half its
+  forms and the bare spelling of the rest, never a partial one, so حَسْبُه reached nothing.
+- Hindi: a nukta the dictionary does not write goes, and a bare spelling is tried with the one it writes
+  (फैशन: फ़ैशन).
+- Turkish: â, î, û are read as a, i, u (dikkât: dikkat).
+A language whose file says nothing gets nothing.
+
 **Names.** A name is a Unit of kind `name` (one word, or consecutive names as one: هری پاتر, Maria Rossi), its
 lemma the word as written without a case after the apostrophe (Dadaruh'a: Dadaruh), with no endings named on it
 (İstanbul'da keeps its own). `units(..., names=)` takes the names the caller knows (a name the book repeats).

@@ -1,4 +1,6 @@
 {
+  "_text_marks": "as Arabic: the harakat, the dagger alef and the tatweel a text may write on a word (کِتاب), tried only after the spelling as written finds nothing (lookup.text_marks_off)",
+  "text_marks": {"drop": "[\\u064b-\\u0652\\u0670\\u0640]"},
   "_comment": "How a Persian word on the page is turned into something the dictionary can be asked about. Read by lib/lookup.py; optional, like every file of this name. Persian needs no `fold` -- Wiktionary's Persian is in the Persian script, as the page is -- and the two things lookup.py does for every language already carry most of the weight here: the harakat come off with the language's own `strip` range (a reading edition writes them and a headword does not), and the ZWNJ comes off with the zero-width joiners, so `می‌خوانم` reaches خواندن without a rule.",
   "fold": "",
   "_bare_stem": "A PRESENT STEM ALONE IS NOT A WORD OF RUNNING PERSIAN, and a preposition is. در is `in` and `door`, and it is also دریدن's present stem; بر is `on`, and بردن's. A hit reached only through a row with one of these notes, for a word that is also some entry's own headword, goes after every other hit (lib/lookup.py _tier_of). The past stem is not here: کرد and بود are the third person past as well, which is exactly what the text means by them.",
