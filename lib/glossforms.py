@@ -784,6 +784,9 @@ EXPERIENCER_VERBS = {
     "fr": {"plaire", "manquer", "falloir"},
     "de": {"gefallen", "schmecken", "fehlen", "gehören", "leidtun"},
 }
+# PERSIAN COMPOUNDS WHOSE PERSON IS A CLITIC on the first piece, the verb third person singular (I remember:
+# یادم می‌آید, never یاد می‌آیم; I like it: خوشم می‌آید): finite builds them so, sure
+FA_EXPERIENCER = {"یاد آمدن", "خوش آمدن", "بد آمدن", "یاد رفتن"}
 
 # ENGLISH MODAL + PERFECT ("must have gone": an inference about the past), the gloss language's own form, as data:
 # how the perfect after the modal is made (the participle, then the auxiliary's form that follows it)
@@ -1933,6 +1936,15 @@ def finite(code, lemma, features):
             features = dict(features, tense="futpres")                # was going to tell: می‌خواهد بگوید
         elif t == "past" and a == "perf":
             features = dict(features, tense="pres")                   # they'd got: گرفته‌اند
+    if code == "fa" and _unmarked((lemma or "").strip()) in FA_EXPERIENCER and features.get("person") and \
+            not features.get("experiencer_done"):
+        r = finite(code, lemma, dict(features, person=3, number="sg", experiencer_done=True))
+        if not r or not r.sure:
+            return r
+        form = _fa_clitic(r.form, features)
+        first, rest = form.split(" ", 1) if " " in form else (form, "")
+        return Form(form, True, r.source, ((first, "stem"), (rest, "finite")) if rest else r.parts,
+                    r.why + "; the person a clitic on the first piece, the verb third person (یادم می‌آید)")
     if (lemma or "").strip().split(" ")[0].casefold() in EXPERIENCER_VERBS.get(code, ()) and \
             features.get("person") != 3:
         return _unsure("%s: the English subject is the experiencer, a pronoun before a third-person verb "
@@ -2522,6 +2534,15 @@ def _fa_clitic(form, f):
         return form
     parts[i] = parts[i] + c
     return " ".join(parts)
+
+
+def _en_verb_lemma(pw, kids):
+    """The English verb's lemma for its senses: the parse gives 'lay' to the past of lie, and often reads it
+    present (who lay beneath them: lemma lay, Tense=Pres); a 'lay' with no object, active, is lie's."""
+    lem = (pw.lemma or "").casefold()
+    if lem == "lay" and not any((k.relation or "") in ("obj", "iobj", "aux:pass", "nsubj:pass") for k in kids):
+        return "lie"
+    return pw.lemma
 
 
 def from_translation(code, english, lemma, translation, taken=()):
@@ -3159,7 +3180,8 @@ def apply_forms(gloss, words, analysis, chunks=None, translation=None):
             if f and (not eq or g in TAKE_ALWAYS) and TAKE and translation and lemma_of(w, confirm=False):
                 # unconfirmed: the translation's own verb where it is a sense of the English word (dedi for
                 # said, söylemek unwitnessed), as it stands, and its lemma for the vocabulary line; else bare
-                got = from_translation(g, pw.lemma, lemma_of(w, confirm=False), translation, taken)
+                got = from_translation(g, _en_verb_lemma(pw, kids.get(pid, ())), lemma_of(w, confirm=False),
+                                       translation, taken)
                 takes = [k.id for k in kids.get(pid, ()) if (k.relation or "") in ("aux", "aux:pass", "cop")
                          or ((k.relation or "").startswith("advmod") and (k.lemma or "").casefold() in ("not", "n't"))]
                 if got and together(j, takes):
@@ -3172,7 +3194,7 @@ def apply_forms(gloss, words, analysis, chunks=None, translation=None):
                     if g in ("fr", "es", "ca", "de"):
                         ff["narrative"] = narrative(pid)
                     exp = experiencer(g, lem, text)
-                    own = finite(g, lem, dict(ff, person=3, number="sg") if exp else ff)
+                    own = finite(g, lem, dict(ff, person=3, number="sg", experiencer_done=True) if exp else ff)
                     if own and own.sure and exp:
                         own = Form(_fa_clitic(own.form, ff), own.sure, own.source, own.parts, own.why)
                     if own and own.sure:

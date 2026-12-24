@@ -272,6 +272,13 @@ class PersianVerb(_Dicts):
         self.assertForm(G.finite("fa", "نگه داشتن", F("past", 1, "sg", modal="can", neg=True)),
                         "نمی‌توانستم نگه دارم")      # could: the past of توانستن is imperfective
 
+    def test_remember_person_on_the_first_piece(self):  # recount 035c2122 fa 111: «مَن یاد می‌آیم», I come to mind
+        self.assertForm(G.finite("fa", "یاد آمدن", F("pres", 1, "sg")), "یادم می" + Z + "آید")
+        self.assertForm(G.finite("fa", "یاد آمدن", F("pres", 3, "sg")), "یادش می" + Z + "آید")
+        self.assertForm(G.finite("fa", "یاد آمدن", F("past", 1, "sg", neg=True)), "یادم نیامد")
+        self.assertForm(G.finite("fa", "خوش آمدن", F("pres", 2, "pl")), "خوشتان می" + Z + "آید")
+        self.assertForm(G.finite("fa", "آمدن", F("pres", 1, "sg")), "می" + Z + "آیم")     # a plain verb: its own person
+
     def test_en_fa_7_he_comes_back(self):                # FORMS-TESTS en-fa 7: the preverb before می (برمی‌گردد)
         self.assertForm(G.finite("fa", "برگشتن", F("pres", 3, "sg")), "برمی‌گردد")
         self.assertForm(G.finite("fa", "برگشتن", F("pres", 3, "sg", neg=True)), "برنمی‌گردد")
@@ -748,6 +755,13 @@ class Apply(_Dicts):
         self.assertForm(G.existential("fr", {"tense": "past"}, "Il y eut un cri."), "il y eut")
         self.assertForm(G.existential("de", {"tense": "past"}), "es gab")
         self.assertEqual(G.existential("de", {"tense": "past", "neg": True}).sure, False)
+
+    def test_lay_with_no_object_is_lie(self):    # recount 035c2122 tr 108: «who lay beneath them» took yerler (yemek)
+        lay = _w(2, "lay", "VERB", "acl:relcl", 0, Tense="Pres", VerbForm="Fin", Mood="Ind")
+        self.assertEqual(G._en_verb_lemma(lay, [_w(1, "who", "PRON", "nsubj", 2), _w(3, "they", "PRON", "obl", 2)]),
+                         "lie")
+        self.assertEqual(G._en_verb_lemma(lay, [_w(1, "she", "PRON", "nsubj", 2), _w(3, "table", "NOUN", "obj", 2)]),
+                         "lay")                               # she lay the table: lay's own
 
     def test_there_was_after_agree(self):     # core 74685209: agree stands down and leaves be's marker ''
         ws = [_w(1, "there", "PRON", "expl", 2), _w(2, "be", "VERB", "root", 0, Tense="Past", VerbForm="Fin",
