@@ -128,6 +128,8 @@ CLASS = {
 }
 
 JOIN, LEAN, CUT = 0, 45, 100      # how willing the gap is to be a boundary
+HOLD = 1                          # a unit's inside, a negation and its verb: never a boundary, but the size rule
+                                  # may split there last, where a chunk would be too long (a title and a long name)
 CUT_AT = 55                       # a gap at least this willing becomes one
 FIRM = 70                         # unspaced: a seam only a last short piece crosses
 
@@ -632,9 +634,9 @@ def _sized(groups, lo, hi):
                 key = (g[k][3], -abs(len(g) - 2 * k))
                 if best is None or key > best:
                     best, where = key, k
-        if where is None or best[0] <= JOIN:
-            i += 1                           # nothing may be cut; leave it long
-            continue
+        if where is None or best[0] <= JOIN or best[0] <= HOLD and _counted(g) <= hi + 1:
+            i += 1                           # nothing may be cut; leave it long (a unit held: one word over is
+            continue                         # no reason to part it)
         out[i:i + 1] = [g[:where], g[where:]]
     return out
 
@@ -753,10 +755,14 @@ def _assist(toks, analysis):
         # a mark or conjunction opens only what comes AFTER it; one after its head is a postposition and closes on it
         # (Hindi आने में: «in coming», UD's mark after the infinitive)
         closing = rel in _DEP_OPENS and target[0] < i and hi - lo <= _DEP_REACH
-        if rel in _DEP_JOIN and hi - lo <= _DEP_REACH or clitic or subject or negation or closing:
+        if rel in _DEP_JOIN and hi - lo <= _DEP_REACH or clitic or subject:
             for seam in range(lo + 1, hi + 1):
                 seams[seam] = "join"
-        elif rel in _DEP_OPENS and seams.get(i) != "join":
+        elif negation or closing:
+            for seam in range(lo + 1, hi + 1):
+                if seams.get(seam) != "join":
+                    seams[seam] = "hold"
+        elif rel in _DEP_OPENS and seams.get(i) not in ("join", "hold"):
             seams[i] = "opens"
     # a relative pronoun right after the pronoun it is said of: ce qu’, ce que, ciò che, lo que
     for i, ws in inside.items():
@@ -778,7 +784,7 @@ UNIT_REACH = 5
 
 
 def _unit_seams(toks, text, L, R, analysis):
-    """{seam index: "join"} for the seams inside a unit of units() (above)."""
+    """{seam index: "hold"} for the seams inside a unit of units() (above)."""
     if not UNITS_HOLD or analysis is None:
         return {}
     try:
@@ -803,7 +809,7 @@ def _unit_seams(toks, text, L, R, analysis):
         if any(_mark_gap(toks[k][0]) is not None for k in range(first, last)):
             continue
         for seam in range(first + 1, last + 1):
-            out[seam] = "join"
+            out[seam] = "hold"
     return out
 
 
@@ -846,7 +852,9 @@ def _spaced(text, L, R, have_dict, analysis=None):
         nxt = guess[i + 1] if i + 1 < len(cands) else None
         cls.append(_in_context(c, cls[i - 1] if i else None, nxt, after, parts[i]))
     seams, known = _assist(toks, analysis) if analysis is not None else ({}, {})
-    seams.update(_unit_seams(toks, text, L, R, analysis))
+    for k, v in _unit_seams(toks, text, L, R, analysis).items():
+        if seams.get(k) != "join":
+            seams[k] = v
     cls = [known.get(i, c) if c == "OTHER" else c for i, c in enumerate(cls)]
     left, right, lead = list(cls), list(cls), []
     for i, (pre, post, key) in enumerate(pieces):
@@ -860,7 +868,7 @@ def _spaced(text, L, R, have_dict, analysis=None):
     for i in range(1, len(toks)):
         gap = _gap(toks, left, right, lead, i, L, R, have_dict)
         if i in seams and left[i] != "PUNCT" and _mark_gap(toks[i - 1][0]) is None:
-            gap = JOIN if seams[i] == "join" else max(gap, CUT)
+            gap = JOIN if seams[i] == "join" else HOLD if seams[i] == "hold" else max(gap, CUT)
         marked.append(toks[i] + (gap, right[i]))
     groups, cur = [], [marked[0]]
     for m in marked[1:]:

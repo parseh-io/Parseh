@@ -870,6 +870,10 @@ name of several words needs no parse): «n’a connu encore que le succès» is 
 words on (لا أكاد, non vedevano). A mark or conjunction opens a cut only before what it introduces. One that comes
 after its head is a postposition, which the parse calls a mark, and it closes on that head (Hindi आने में).
 
+These two seams, and a unit's inside, HOLD rather than join. No cut falls there, unless a chunk would run two or
+more words past the language's longest (`max`). Then the size rule may part a title from a long name, or a chain
+of held words.
+
 **Names.** A name is a Unit of kind `name` (one word, or consecutive names as one: هری پاتر, Maria Rossi), its
 lemma the word as written without a case after the apostrophe (Dadaruh'a: Dadaruh), with no endings named on it
 (İstanbul'da keeps its own). `units(..., names=)` takes the names the caller knows (a name the book repeats).
