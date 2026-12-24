@@ -682,6 +682,19 @@ because an unvowelled verb is often several (كتبت: I, you, she, past). The m
 the jussive is the past (لم يكتب: past (لم)), after أن, لن, كي the subjunctive, otherwise the present. A noun's
 plural and dual come from the note. Only a verb spelled as the word goes before a noun spelled so (يد is no ودى's
 jussive; the same for Hindi: जन्म is no जन्मना's stem). A verb's prefix on a noun is the preposition (بشكل: with).
+**The word under its clitics** is the analyzer's where the bare letters would make a content word of it (`_ar_host`):
+of the analyzer's readings (the token's own and the syntax backend's, a reading that cuts the word first) the host,
+the first word that is no proclitic, is taken where the dictionary has its letters and the word is clitics, the
+article, the host and a pronoun ending (وهل: هل, never «to be weak»; وقد; فسُرّ: سر, no فسر «to explain»; بمثل;
+وفيها), or the host is the whole word (ألمَ الذبح: ألم «pain»; اذهب: ذهب, its alef no hamza), or an auxiliary
+(تكون: كان). Of the entries of those letters, the one the analyzer's vowelled lemma sounds as in the dictionary's
+transliteration (قَدْ qad, the particle; نَعَمْ naʕam «yes», the sixth entry; مَنْ man «who», no min «from»), else
+the part of speech the host's tag puts first. The dictionary's whole function word stands (لماذا, كذلك, ولكن, ولا,
+مما, كأنها: كأن), a preposition with its pronoun is the preposition (بهم: ب), a function word after و or ف is that
+word (فلما: لمّا), the question's أ before a negation is the negation (ألم أقل «didn't I say») unless the analyzer
+reads a noun; a ي written with its shadda or tanwin is the adjective's (جُنْديٌ «soldier»), and an article takes no
+pronoun ending. With no analyzer, a proclitic before a particle of a closed list is that particle (فلا: لا). A
+word written without its hamza is looked up with it, and one with it without (الا: إلا; الامي: الأمي).
 **The varieties** have no analyzer: they are read at the dictionary level only. A word is looked up as a page in the
 variety looks it up, the variety's dictionary first and then the standard one (الجهاز in an Egyptian sentence), so
 the standard's endings hold for every standard word in them. The variety's look-up rules

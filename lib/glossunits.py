@@ -2855,6 +2855,217 @@ def _aux_before(w, words, R, L, gram):
     return False
 
 
+AR_PROCLITICS = ("و", "ف", "ب", "ل", "ك", "س")
+AR_ENCLITICS = ("", "ه", "ها", "هم", "هما", "هن", "ك", "كم", "كما", "كن", "ي", "ني", "نا")
+# the particles and function words a proclitic may stand before that are never read as a content word of the same
+# letters there (وهل: and + هل, never وهل "to be weak"; فلا: so + لا, never "valley"; وقد: قد, never "to ignite")
+AR_PARTICLES = ("لا", "هل", "قد", "لم", "لن", "ما", "من", "في", "إن", "أن", "إذا", "إذ", "لو", "لقد", "ثم", "بل",
+                "كي", "حتى", "عن", "على", "إلى", "مع", "أو", "أم", "إلا", "ليس", "هو", "هي", "هم", "هذا", "هذه", "ذلك")
+_AR_HOST_POS = {"PART": ("particle", "intj", "adv"), "AUX": ("particle", "verb"), "ADP": ("prep", "particle", "noun"),
+                "CCONJ": ("conj", "particle"), "SCONJ": ("conj", "particle"), "PRON": ("pron",),
+                "DET": ("det", "pron"), "NOUN": ("noun",), "VERB": ("verb",), "ADJ": ("adj",), "ADV": ("adv",),
+                "INTJ": ("intj", "particle")}
+_AR_FUNCTION = ("PART", "AUX", "ADP", "CCONJ", "SCONJ", "PRON", "DET", "INTJ")
+
+
+def _ar_host(code, w, L, register):
+    """THE WORD UNDER ITS ARABIC CLITICS, as the analyzer reads it, before a content word of the same bare letters
+    (ar-en group D).  Each of the analyzer's readings in turn (the token's own, then the syntax backend's words): its
+    host, the first word that is no proclitic (وهل: وَ + هَل; فيها: في + ها), is taken where a dictionary entry has
+    its letters and
+      (a) the word is proclitics and the host (وهل, فلا, وقد, بمثل, فسُرّ: سَرَّ, no فسر «to explain»), or
+      (b) the analyzer calls the host a function word (قد, نعم, من, ما, the auxiliary كان of تكون), or
+      (c) the host is the whole word (ألمَ: ألم «pain», no لم) -- a word of two letters only where the sound of the
+          analyzer's vowelled lemma names the entry (مَنْ: man «who», no min «from», no mann «favor»);
+    of the entries of those letters, the one the vowelled lemma sounds as (qad, naʕam, kāna), else the part of
+    speech the host's upos puts first.  With no analyzer, a proclitic before a word of AR_PARTICLES is that particle
+    (وهل, فلا, وقد).  -> True where it chose."""
+    raw = lookup._fold(w["word"], L)
+    seated = bool(re.search("[أإآ]", raw))     # (a seat the text writes is read as written: إنك is إن, no أن)
+    key = (lambda x: x) if seated else _ar_key
+    f = key(raw)
+    # A FUNCTION WORD THE DICTIONARY HAS WHOLE stands against a reading that splits it (لماذا, كذلك, ولكن, ولا, مما,
+    # لما, كأن: no ماذا, ذل, لكن, لا, من, ما, أن); a reading of the whole word still chooses among its entries
+    whole_function = any(_ar_key(lookup._fold(h.get("headword") or "", L)) == _ar_key(raw) and
+                         (h.get("pos") or "") in ("particle", "conj", "prep", "pron", "adv", "det", "intj")
+                         for h in w.get("_hits") or ())
+    t = w.get("_token")
+    readings = [[x for x in (list(t.words) if t is not None and getattr(t, "words", None) else []) if x.lemma],
+                list(w.get("_parse") or [])]
+    parse = [x for r in readings for x in r]
+    if not parse:
+        rest = f[1:] if f[:1] in ("و", "ف") else ""
+        if rest in AR_PARTICLES:
+            return _ar_take(code, w, rest, ("particle", "prep", "conj", "pron", "det", "adv"), L, register)
+        return False
+    # THE QUESTION'S أ BEFORE A NEGATION (ألم أقل «didn't I say», أليس): the negation, unless the analyzer reads a
+    # noun (ألمَ الذبح: ألم «pain»)
+    if raw[:1] == "أ" and raw[1:] in ("لم", "لن", "ليس") and not whole_function and \
+            not any(x.upos == "NOUN" for x in parse):
+        if _ar_take(code, w, raw[1:], ("particle", "verb", "conj"), L, register, key=key):
+            return True
+    # A PREPOSITION WITH ITS PRONOUN (بهم «with them»: ب + هم, no هم «worry»), where a reading cuts it so
+    for r in readings:
+        if len(r) > 1 and r[0].upos == "ADP" and lookup._fold(r[0].lemma or "", L) in ("ب", "ل", "ك") and \
+                all(x.upos == "PRON" for x in r[1:]):
+            if _ar_take(code, w, lookup._fold(r[0].lemma, L), ("prep", "particle"), L, register, key=key):
+                return True
+    # A FUNCTION WORD AFTER و OR ف (فلما: لمّا, no ما; ولكن is the dictionary's whole word, above)
+    rest = raw[1:] if raw[:1] in ("و", "ف") and len(raw) > 3 else ""
+    if rest and not whole_function and _ar_take(code, w, key(rest), ("conj", "particle", "adv", "prep"), L,
+                                                    register, rest, key=key):
+        return True
+    # a reading that cuts the word (أمامي: أمام + me) before one that leaves it whole (أمامي «frontal»)
+    readings.sort(key=lambda r: -len(r))
+    tried = set()
+    # each reading's HOST only, its first word that is no proclitic: the pronoun ending after it (ننعتها: هو) is
+    # never the word
+    hosts = [next((x for x in r if x.lemma and lookup._fold(x.lemma, L) not in AR_PROCLITICS + ("ال",)), None)
+             for r in readings]
+    for pw in hosts:
+        if pw is None or not pw.upos:
+            continue
+        if (pw.lemma, pw.upos) in tried:
+            continue
+        tried.add((pw.lemma, pw.upos))
+        spelled = lookup._fold(pw.lemma, L)
+        hf = key(spelled)
+        want = _AR_HOST_POS.get(pw.upos)
+        if not want or len(hf) < 2:
+            continue            # (one letter is no host: الأديب is no أ + أديب)
+        k = f.find(hf)
+        clitics = f[:k] if k > 0 else ""
+        tail = f[k + len(hf):] if k >= 0 else ""
+        # (k == 1 after a bare alef with a VERB: the imperative's alef of joining, اذهب is ذهب, no أذهب)
+        bare = clitics[:-2] if clitics.endswith("ال") else clitics      # (the article after the clitics: الأديب)
+        segmented = k >= 0 and (k > 0 or tail) and all(ch in "وفبلكس" for ch in bare) and \
+            tail in AR_ENCLITICS and not (tail and f[len(clitics):].startswith("ال")) and \
+            not (tail and clitics.endswith("ال")) and \
+            not (tail == "ي" and re.search("ي[\u064b\u064c\u064d\u0651]", w["word"]))
+        # (an article takes no possessive; a ي written with its shadda or tanwin is the adjective's: جُنْديٌ «soldier»)
+        # (حَسْبُه: حسب + ه; وفيها: و + في + ها; an article takes no possessive: الامي is no إلام + my)
+        whole = hf == f or (k == 1 and f[:1] == "ا" and pw.upos == "VERB" and not tail)
+        if not (segmented or whole or pw.upos == "AUX"):
+            continue            # (the auxiliary's verb, whatever its person: يكون, تكون are كان)
+        if whole_function and not whole:
+            continue
+        first = (w.get("_hits") or [{}])[0]
+        fh = key(lookup._fold(first.get("headword") or "", L))
+        if not whole and fh != hf and hf in fh and (first.get("pos") or "") in (
+                "particle", "conj", "prep", "pron", "adv", "det"):
+            continue            # (the dictionary's longer function word holding the host stands: كأنها is كأن, إنما)
+        if pw.upos == "PRON" and not whole:
+            continue            # (a pronoun the analyzer reads in place of the word: هي is no هو)
+        if _ar_take(code, w, hf, want, L, register, spelled, pw.lemma, need_sound=whole and len(f) < 3 and
+                    not segmented and pw.upos not in _AR_FUNCTION, key=key):
+            return True
+    return False
+
+
+_AR_SOUND = {"ب": "b", "ت": "t", "ث": "t", "ج": "j", "ح": "h", "خ": "k", "د": "d", "ذ": "d", "ر": "r", "ز": "z",
+             "س": "s", "ش": "s", "ص": "s", "ض": "d", "ط": "t", "ظ": "z", "ع": "c", "غ": "g", "ف": "f", "ق": "q",
+             "ك": "k", "ل": "l", "م": "m", "ن": "n", "ه": "h", "ء": "'", "أ": "'", "إ": "'", "ؤ": "'", "ئ": "'"}
+
+
+def _ar_sound(vowelled):
+    """A vowelled Arabic word as the dictionary's transliteration sounds it, reduced (_ar_reduced): كَانَ kana, مَنْ
+    man, سَرَّ sarra, نَعَمْ nacam.  "" where it has no vowel mark."""
+    if not re.search("[\u064e\u064f\u0650\u0651\u0652]", vowelled or ""):
+        return ""
+    out, last = [], ""
+    for i, ch in enumerate(vowelled):
+        nxt = vowelled[i + 1] if i + 1 < len(vowelled) else ""
+        if ch == "\u064e":
+            last = "a"; out.append("a")
+        elif ch == "\u0650":
+            last = "i"; out.append("i")
+        elif ch == "\u064f":
+            last = "u"; out.append("u")
+        elif ch == "\u0651":
+            cons = next((x for x in reversed(out) if x not in ("a", "i", "u")), "")
+            if cons:            # (the shadda doubles the consonant, written before or after its vowel: سَرَّ sarra)
+                k = len(out) - 1 - out[::-1].index(cons)
+                out.insert(k + 1, cons)
+        elif ch in "\u0652\u064b\u064c\u064d":
+            continue
+        elif ch == "\u0670":
+            last = "a"; out.append("a")
+        elif ch == "آ":
+            out.append("'a"); last = "a"
+        elif ch in "اى":
+            if i == 0 or last == "a":
+                continue
+            out.append("a"); last = "a"
+        elif ch == "ة":
+            if last != "a":
+                out.append("a")
+        elif ch in "وي":
+            if last == ("u" if ch == "و" else "i") and nxt not in "\u064e\u064f\u0650\u0651\u0652":
+                continue            # a long vowel
+            out.append("w" if ch == "و" else "y"); last = ""
+        elif ch in _AR_SOUND:
+            out.append(_AR_SOUND[ch]); last = ""
+    return "".join(out)
+
+
+def _ar_reduced(translit):
+    s = unicodedata.normalize("NFD", (translit or "").lower()).replace("ʔ", "'").replace("ʕ", "c")
+    return "".join(c for c in s if not unicodedata.combining(c))
+
+
+def _ar_sounds_as(vowelled, hit):
+    a = _ar_sound(vowelled).replace("'", "")       # (a hit's transliteration may leave the hamza off: alā)
+    b = re.sub(r"^al-", "", _ar_reduced(hit.get("translit") or "")).replace("'", "").replace("ʾ", "")
+    if not a or not b:
+        return False
+    return a == b or (a[:-1] == b and a[-1:] in "aiu") or (b[:-1] == a and b[-1:] in "aiu")
+
+
+def _ar_key(x):
+    """Arabic letters compared with the hamza's seat folded (ألم, الم; إلا, الا; آن, ان)."""
+    return re.sub("[أإآٱ]", "ا", x or "")
+
+
+def _ar_take(code, w, head, want, L, register, spelled=None, vowelled="", need_sound=False, key=None):
+    """The entry of `head`'s letters the vowelled lemma sounds as, else the one whose part of speech comes first in
+    `want` (قد as AUX: the particle before the verb «to cut»), among the word's hits and `head`'s own entries."""
+    key = key or _ar_key
+    hits = w.get("_hits") or []
+    c = lookup._conn(code)
+    forms = list(dict.fromkeys(x for x in (spelled, head, "أ" + head[1:] if head[:1] == "ا" else None,
+                                           "إ" + head[1:] if head[:1] == "ا" else None) if x))
+    every = list(hits) + ([h for x in forms for h in ([dict(y) for y in lookup._hits_for(c, x)] +
+                                                       lookup.heads_beyond(c, x))] if c is not None else [])
+    mine = [h for h in every if key(lookup._fold(h.get("headword") or "", L)) == head]
+    heard = next((h for h in mine if vowelled and _ar_sounds_as(vowelled, h)), None)
+    if heard is None and need_sound:
+        return False
+    if heard is not None:
+        heard.pop("_tier", None)
+        if heard not in hits:
+            w["_hits"] = [heard] + hits
+        _front(w, heard, L)
+        return True
+
+    def best(hs):
+        ok = [h for h in hs if key(lookup._fold(h.get("headword") or "", L)) == head and
+              (h.get("pos") or "") in want]
+        return min(ok, key=lambda h: want.index(h.get("pos") or "")) if ok else None
+    pick = best(hits)
+    # (every entry of the letters, past the look-up's four: نعم "yes" is the dictionary's sixth)
+    own = best(every[len(hits):])
+    if own is not None:
+        own.pop("_tier", None)
+    if own is not None and (pick is None or want.index(own.get("pos") or "") < want.index(pick.get("pos") or "")):
+        w["_hits"] = [own] + hits
+        pick = own
+    if pick is None:
+        return False
+    if pick is not w["_hits"][0] or (w.get("lemmas") or [""])[0] != pick.get("headword"):
+        _front(w, pick, L)
+    return True
+
+
 AR_JUSSIVE_BEFORE = ("لم", "لا", "لما", "إن", "ان", "ولم", "فلم", "ولا", "فلا", "لن")
 
 
@@ -2945,6 +3156,8 @@ def _choose_lemma(code, w, words, R, L, gram, register):
             w["lemmas"] = [cut] + [x for x in w.get("lemmas") or [] if x != cut]
             w["pos"] = own.get("pos") or w.get("pos")
             return
+    if L.code == "ar" and _ar_host(code, w, L, register):
+        return
     if L.code == "ar" and len(hits) > 1 and _ar_verb_reading(w, words, hits, L):
         return
     if L.code == "fa" and len(hits) > 1 and (hits[0].get("pos") or "") == "noun":

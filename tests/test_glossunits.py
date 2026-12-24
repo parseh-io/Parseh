@@ -1231,6 +1231,66 @@ class HindiReport(Base):
         self.assertIn((["दुलारे"], "दुलारे", "name"), self.got("कि दुलारे", names=["Dulaire"]))
 
 
+class ArabicHost(Base):
+    """The ar-en read's groups D and H (TODOs/a0.8.7-eval/ar-en/REPORT.md): the word under its clitics as the
+    analyzer reads it wins over a content word of the same bare letters (وهل: هل, never «to be weak»; قد the
+    particle; فسُرّ: سر; ألمَ: ألم «pain», no لم; نعم «yes», the dictionary's sixth entry); with no analyzer a
+    proclitic before a particle of the closed list is that particle; the hamza written without it is found (الا:
+    إلا)."""
+
+    def setUp(self):
+        super().setUp()
+        _add("ar", [(1101, "وهل", "verb", "to be weak", []), (1102, "هل", "particle", "is it?", []),
+                    (1103, "قد", "verb", "to cut into strips", []), (1104, "قد", "particle", "already", []),
+                    (1105, "فسر", "verb", "to explain", []), (1106, "سر", "verb", "to gladden", []),
+                    (1107, "ألم", "noun", "pain", []), (1108, "لم", "verb", "to gather", ["ألم"], "form"),
+                    (1109, "نعم", "verb", "to live in comfort", []), (1110, "نعم", "verb", "to be soft", []),
+                    (1111, "نعم", "verb", "to pulverize", []), (1112, "نعم", "noun", "cattle", []),
+                    (1113, "نعم", "adv", "yes", []), (1114, "إلا", "conj", "except", []),
+                    (1115, "فلا", "noun", "valley", []), (1116, "لا", "particle", "not", []),
+                    (1117, "لم", "particle", "did not", []), (1118, "أمامي", "adj", "frontal", []),
+                    (1119, "أمام", "prep", "in front of", []), (1120, "ذهب", "verb", "to go", []),
+                    (1121, "أذهب", "verb", "to make go", []), (1122, "كذلك", "adv", "likewise", []),
+                    (1123, "ذل", "noun", "humiliation", [])])
+
+    def lemma(self, s, rows=None):
+        a = parsed("ar", s, rows) if rows else None
+        u = glossunits.units("ar", s, analysis=a)[0]
+        head = glossunits.lookup._conn("ar").execute("SELECT sense FROM entry WHERE id = ?",
+                                                     ((u["entry"] or {}).get("id"),)).fetchone()
+        return u["lemma"], head[0] if head else None
+
+    def test_the_analyzers_host(self):
+        self.assertEqual(self.lemma("وهل", [("وهل", "هَلْ", "PART", None, "root")]), ("هل", "is it?"))
+        self.assertEqual(self.lemma("قد", [("قد", "قَدْ", "PART", None, "root")]), ("قد", "already"))
+        self.assertEqual(self.lemma("فسُرّ", [("فسُرّ", "سَرَّ", "VERB", None, "root")]), ("سر", "to gladden"))
+        self.assertEqual(self.lemma("ألمَ", [("ألمَ", "أَلَم", "NOUN", None, "root")]), ("ألم", "pain"))
+        self.assertEqual(self.lemma("نعم", [("نعم", "نَعَمْ", "PART", None, "root")]), ("نعم", "yes"))
+
+    def test_what_the_reader_found_wrong(self):
+        # the question's أ before لم, though the analyzer reads a verb; a reading that cuts the word (أمام + me) before
+        # the whole word's adjective; the imperative's alef of joining is no hamza; the dictionary's whole function
+        # word stands against a reading that splits it
+        self.assertEqual(self.lemma("ألم", [("ألم", "أَلِمَ", "VERB", None, "root")]), ("لم", "did not"))
+        import dataclasses
+        a = parsed("ar", "أمامي", [("أمامي", "أَمَامِيّ", "NOUN", None, "root")])
+        t = a.tokens[0]
+        cut = (dataclasses.replace(t.words[0], id="s0.w0", lemma="أَمَامَ", upos="ADP", end=t.start + 4),
+               dataclasses.replace(t.words[0], id="s0.w1", lemma="هُوَ", upos="PRON", start=t.start + 4))
+        a = dataclasses.replace(a, tokens=(dataclasses.replace(t, syntax=cut),))
+        u = glossunits.units("ar", "أمامي", analysis=a)[0]
+        self.assertEqual(u["lemma"], "أمام")
+        self.assertEqual(self.lemma("اذهب", [("اذهب", "ذَهَبَ", "VERB", None, "root")]), ("ذهب", "to go"))
+        self.assertEqual(self.lemma("كذلك", [("كذلك", "ذَلّ", "NOUN", None, "root")]), ("كذلك", "likewise"))
+
+    def test_with_no_analyzer_a_particle_after_its_clitic(self):
+        self.assertEqual(self.lemma("وهل"), ("هل", "is it?"))
+        self.assertEqual(self.lemma("فلا"), ("لا", "not"))
+
+    def test_the_hamza_written_without_it(self):
+        self.assertEqual(self.lemma("الا"), ("إلا", "except"))
+
+
 class LightVerbNounWithItsOwnWord(Base):
     """The parse's light verb (rule 3) is no compound when the noun's own modifier stands between it and the verb:
     «دست بالا می کنیم» is دست بالا کردن, a phrase of three words no dictionary has, never دست کردن (dict's tally,
