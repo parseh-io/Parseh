@@ -43,9 +43,10 @@ from dataclasses import dataclass
 
 FORMS = True                     # the one switch: False, and every function answers unsure
 
-BUILT = {"tr", "fa", "fr", "es", "ca", "de"}
-# Italian is not built: it.db's rows carry the stress marks of a dictionary (partìto, hà) and archaic and dialect
-# forms under the same tags; its article is offered (a rule), its verb answers unsure
+BUILT = {"tr", "fa", "fr", "es", "ca", "de", "it"}
+# Italian: it.db's rows carry the stress marks of a dictionary (partìto, vàdo, èssere); they are written as Italian
+# writes them (_it_spelling: only a stressed final vowel keeps its accent) and the archaic, dialect, poetic rows
+# are dropped (_IT_DROP)
 INVARIANT = {"zh"}               # no finite form, no case: the lemma is the form
 
 
@@ -148,6 +149,31 @@ def _entries(code, lemma, pos):
 _FORMS_CACHE = {}
 
 
+_IT_OLD = {"ò", "ài", "à", "ànno"}       # avere's old h-less spellings beside hò hài hà hànno
+_IT_MONO = {"è", "dà", "sì", "sé", "là", "lì", "né", "ché", "tè", "più", "può", "già", "ciò", "giù", "piè"}
+_IT_DROP = re.compile(r"archaic|dialect|poetic|literary|obsolete|rare|regional|apocopated|elided|Tuscany")
+
+
+def _it_spelling(form):
+    """An it.db row as Italian writes it: the dictionary's stress marks off (andàto -> andato, vàdo -> vado,
+    èssere -> essere), the accent kept only on a stressed final vowel of a word of more than one syllable (andò,
+    andrà, potè -> poté stays as written) or on the monosyllables that write it (è, dà, può, più)."""
+    out = []
+    for w in (form or "").split(" "):
+        base = unicodedata.normalize("NFD", w)
+        letters = [c for c in base if not unicodedata.combining(c)]
+        plain = unicodedata.normalize("NFC", "".join(letters))
+        nfc = unicodedata.normalize("NFC", w)
+        vowels = [i for i, c in enumerate(plain) if c in "aeiouAEIOU"]
+        if nfc in _IT_MONO or (nfc.casefold() in _IT_MONO):
+            out.append(nfc)
+        elif nfc[-1:] in "àèéìòóù" and len(vowels) > 1:
+            out.append(plain[:-1] + nfc[-1])          # andò, andrà, perché: the final accent stays
+        else:
+            out.append(plain)
+    return " ".join(out)
+
+
 def _rows(code, eid):
     _fresh(code)
     key = (code, eid)
@@ -158,6 +184,30 @@ def _rows(code, eid):
                                           (eid,)).fetchall() if c is not None else []
         except sqlite3.Error:
             _FORMS_CACHE[key] = []
+        if code == "it":
+            # two sources in it.db: plain rows with comma tags (fai: «present, second-person, singular») in the
+            # standard spelling, and the dictionary's accented table (fài, and old forms untagged: fàci).  By tag
+            # set: the plain rows, narrowed to those the table confirms where it speaks; the table's own where
+            # no plain row has that tag set
+            def ts(n):
+                return frozenset((n or "").replace(",", " ").split())
+            plain, table = {}, {}
+            for f, n in _FORMS_CACHE[key]:
+                if "'" in (f or "") or _IT_DROP.search(n or "") or (f or "") in _IT_OLD:
+                    continue                          # và', dialect and archaic rows
+                (plain if ", " in (n or "") else table).setdefault(ts(n), []).append(_it_spelling(f))
+            rows, seen = [], set()
+            for t in list(plain) + [t for t in table if t not in plain]:
+                cand = plain.get(t) or table.get(t, [])
+                if t in plain and t in table:
+                    both = [x for x in cand if x in table[t]]
+                    cand = both or cand
+                for f in cand:
+                    r = (f, " ".join(sorted(t)))
+                    if r not in seen:
+                        seen.add(r)
+                        rows.append(r)
+            _FORMS_CACHE[key] = rows
         if len(_FORMS_CACHE) > 20000:
             _FORMS_CACHE.clear()
     return _FORMS_CACHE[key]
@@ -1157,8 +1207,8 @@ _T = {"fr": {"pres": ("indicative", "present"), "impf": ("imperfect", "indicativ
              "fut": ("future", "indicative"), "cond": ("conditional",)},
       "ca": {"pres": ("present", "indicative"), "impf": ("imperfect", "indicative"), "past": ("preterite",),
              "fut": ("future", "indicative"), "cond": ("conditional",)},
-      "it": {"pres": ("present", "indicative"), "impf": ("imperfect", "indicative"), "past": ("historic", "past"),
-             "fut": ("future", "indicative"), "cond": ("conditional",)},
+      "it": {"pres": ("present",), "impf": ("imperfect", "indicative"), "past": ("historic", "past"),
+             "fut": ("future",), "cond": ("conditional",)},     # it.db's first persons lack «indicative»
       "de": {"pres": ("present",), "impf": ("preterite",), "past": ("preterite",), "fut": None, "cond": None}}
 
 
@@ -1171,6 +1221,8 @@ def _conj(code, lemma, f, tense):
         avoid = ("subjunctive", "imperative", "informal") if f["person"] != 2 else ("subjunctive", "imperative")
     else:
         avoid = ("subjunctive",) if tense in ("pres", "impf", "past") else ()
+        if code == "it" and tense == "pres":
+            avoid = ("subjunctive", "imperative", "participle")
     if code == "de":
         avoid = avoid + ("subordinate-clause", "dependent", "subjunctive-i", "subjunctive-ii")
     form, _n = _table_form(code, lemma, _person_want(f, *tags), avoid)
@@ -1183,7 +1235,7 @@ def _aux_of(code, lemma, transitive=False):
     said = []
     for eid, _h in _entries(code, lemma, "verb"):
         for form, note in _rows(code, eid):
-            if code == "de" and note == "auxiliary" and form in ("haben", "sein"):
+            if code in ("de", "it") and note == "auxiliary" and form in ("haben", "sein", "avere", "essere"):
                 said.append(form)
             if code == "fr" and "multiword-construction" in note and note.startswith("infinitive"):
                 if form.startswith("être"):
@@ -1962,7 +2014,7 @@ def past_in_translation(code, lemma, translation):
     (passé composé, pretérito perfecto: the auxiliary before the participle), or None where the translation does
     not use the verb."""
     code = (code or "").split(".")[0]
-    if code not in ("fr", "es", "ca") or not translation:
+    if code not in ("fr", "es", "ca", "it") or not translation:
         return None
     toks = [t.casefold() for t in re.findall(r"[\w'’-]+", translation)]
     toks = [t.split("'")[-1].split("’")[-1] for t in toks]
@@ -1972,7 +2024,8 @@ def past_in_translation(code, lemma, translation):
         for form, note in _rows(code, eid):
             rows.setdefault((form or "").casefold(), set()).update(_tags(note))
     aux = {"fr": ("ai", "as", "a", "avons", "avez", "ont", "suis", "es", "est", "sommes", "êtes", "sont"),
-           "es": ("he", "has", "ha", "hemos", "habéis", "han"), "ca": ("he", "has", "ha", "hem", "heu", "han")}[code]
+           "es": ("he", "has", "ha", "hemos", "habéis", "han"), "ca": ("he", "has", "ha", "hem", "heu", "han"),
+           "it": ("ho", "hai", "ha", "abbiamo", "avete", "hanno", "sono", "sei", "è", "siamo", "siete")}[code]
     va = ("vaig", "vas", "va", "vam", "vau", "van", "vàrem", "vàreu", "varen")
     for i, t in enumerate(toks):
         tags = rows.get(t)
@@ -1988,8 +2041,8 @@ def past_in_translation(code, lemma, translation):
             return "pc"
         if "imperfect" in tags and "subjunctive" not in tags:
             return "impf"
-        if code == "fr" and "historic" in tags:
-            return "ps"
+        if code in ("fr", "it") and "historic" in tags:
+            return "ps"                                 # passé simple, passato remoto
         if code in ("es", "ca") and "preterite" in tags:
             return "pret"
     return None
@@ -2100,17 +2153,25 @@ _ART = {
     "fr": "le la les l un une des du au aux mon ma mes ton ta tes son sa ses notre nos votre vos leur leurs",
     "es": "el la los las un una unos unas al del mi mis tu tus su sus nuestro nuestra nuestros nuestras",
     "ca": "el la els les l un una uns unes al als del dels pel pels meu meva meus meves seu seva seus seves",
-    "it": "il lo la i gli le l un uno una del dello della dei degli delle al allo alla ai agli alle nel nella",
+    "it": "il lo la i gli le l un uno una del dello della dei degli delle dell al allo alla ai agli alle all nel "
+          "nello nella nei negli nelle nell sul sullo sulla sui sugli sulle sull dal dallo dalla dai dagli dalle "
+          "dall col mio mia miei mie tuo tua tuoi tue suo sua suoi sue nostro nostra nostri nostre vostro vostra "
+          "vostri vostre loro",
 }
 _ART = {g: frozenset(v.split()) for g, v in _ART.items()}
 _CONTRACTED = {"de": {"im", "am", "zum", "zur", "vom", "beim", "ins", "ans", "aufs"}, "fr": {"du", "au", "aux", "des"},
                "es": {"al", "del"}, "ca": {"al", "als", "del", "dels", "pel", "pels"},
-               "it": {"del", "dello", "della", "dei", "degli", "delle", "al", "allo", "alla", "ai", "agli", "alle",
-                      "nel", "nella"}}
+               "it": {"del", "dello", "della", "dei", "degli", "delle", "dell", "al", "allo", "alla", "ai", "agli",
+                      "alle", "all", "nel", "nello", "nella", "nei", "negli", "nelle", "nell", "sul", "sullo", "sulla",
+                      "sui", "sugli", "sulle", "sull", "dal", "dallo", "dalla", "dai", "dagli", "dalle", "dall",
+                      "col"}}
 _POSS_ART = {"de": {"mein", "dein", "sein", "ihr", "unser", "euer"}, "fr": {"mon", "ma", "mes", "ton", "ta", "tes",
              "son", "sa", "ses", "notre", "nos", "votre", "vos", "leur", "leurs"},
              "es": {"mi", "mis", "tu", "tus", "su", "sus", "nuestro", "nuestra", "nuestros", "nuestras"},
-             "ca": {"meu", "meva", "meus", "meves", "seu", "seva", "seus", "seves"}}
+             "ca": {"meu", "meva", "meus", "meves", "teu", "teva", "teus", "teves", "seu", "seva", "seus", "seves",
+                    "nostre", "nostra", "nostres", "vostre", "vostra", "vostres"},
+             "it": {"mio", "mia", "miei", "mie", "tuo", "tua", "tuoi", "tue", "suo", "sua", "suoi", "sue", "nostr",
+                    "vostr", "loro"}}
 _TRANSL_PREPS = {     # the translation's prepositions that may stand before an article
     "de": set("in an auf zu von mit bei aus nach für über unter vor hinter neben zwischen durch gegen ohne um seit "
               "während wegen".split()),
@@ -2126,8 +2187,11 @@ _PREP_OF = {    # a contraction -> its preposition; a genitive article that says
            "aufs": "auf"},
     "fr": {"du": "de", "des": "de", "au": "à", "aux": "à"}, "es": {"al": "a", "del": "de"},
     "ca": {"al": "a", "als": "a", "del": "de", "dels": "de", "pel": "per", "pels": "per"},
-    "it": {"del": "di", "dello": "di", "della": "di", "dei": "di", "degli": "di", "delle": "di", "al": "a",
-           "allo": "a", "alla": "a", "ai": "a", "agli": "a", "alle": "a", "nel": "in", "nella": "in"}}
+    "it": {**{x: "di" for x in ("del", "dello", "della", "dei", "degli", "delle", "dell")},
+           **{x: "a" for x in ("al", "allo", "alla", "ai", "agli", "alle", "all")},
+           **{x: "in" for x in ("nel", "nello", "nella", "nei", "negli", "nelle", "nell")},
+           **{x: "su" for x in ("sul", "sullo", "sulla", "sui", "sugli", "sulle", "sull")},
+           **{x: "da" for x in ("dal", "dallo", "dalla", "dai", "dagli", "dalle", "dall")}, "col": "con"}}
 _DE_GENITIVE = {"des", "eines", "meines", "deines", "seines", "ihres", "unseres", "eures", "keines"}
 _INDEF = {"de": ("ein", "eine", "einem", "einen", "einer", "eines"), "fr": ("un", "une"), "es": ("un", "una", "unos", "unas"),
           "ca": ("un", "una", "uns", "unes"), "it": ("un", "uno", "una")}
@@ -2264,6 +2328,13 @@ def noun_from_translation(code, lemma, translation, taken=(), prep=False, det=No
         info["det"] = True
         info["prep"] = a in _CONTRACTED.get(code, ())
         info["poss"] = any(a.startswith(x) for x in _POSS_ART.get(code, ()))
+        if info["poss"] and code in ("it", "ca") and i >= 2 and toks[i - 2][2] in _ART[code] and \
+                not any(toks[i - 2][2].startswith(x) for x in _POSS_ART[code]):
+            i -= 1                              # il suo libro, el seu germà, nel suo: the article before it
+            a = toks[i - 1][2]
+            s0 = toks[i - 1][0]
+            info["art"] = (s0, info["art"][1])       # «il suo» together on the English possessive
+            info["prep"] = a in _CONTRACTED.get(code, ())
         before = toks[i - 2][2] if i >= 2 else ""
         said = _PREP_OF.get(code, {}).get(a) if info["prep"] else (before if before in _TRANSL_PREPS.get(code, ()) else None)
         if code == "de" and a in _DE_GENITIVE and not said:
@@ -2559,6 +2630,8 @@ _EXIST_PAST = {     # a Romance past the translation says: the form it uses, els
     "es": (("no hubo", "no hubo"), ("no había", "no había"), ("hubo", "hubo"), ("había", "había")),
     "ca": (("no hi havia", "no hi havia"), ("no hi va haver", "no hi va haver"), ("hi va haver", "hi va haver"),
            ("hi havia", "hi havia")),
+    "it": (("non c'era", "non c'era"), ("non c'erano", "non c'erano"), ("c'erano", "c'erano"), ("c'era", "c'era"),
+           ("ci fu", "ci fu"), ("ci furono", "ci furono"), ("c'è stato", "c'è stato"), ("ci sono stati", "ci sono stati")),
 }
 
 
@@ -2616,9 +2689,17 @@ def existential(code, features, translation=None):
     if tense == "past" and code in _EXIST_PAST:
         t = _unmarked(translation or "").casefold().replace("\u2019", "'")
         for said, form in _EXIST_PAST[code]:
-            if re.search(r"(^|\W)" + re.escape(said) + r"(\W|$)", t) and (form.startswith(("no ", "il n'")) == neg):
+            if re.search(r"(^|\W)" + re.escape(said) + r"(\W|$)", t) and \
+                    (form.startswith(("no ", "non ", "il n'")) == neg):
                 return Form(form, True, "rule", ((form, "verb"),))
         return _unsure("the past of there-was the translation does not say")
+    if code == "it" and tense in ("pres", "fut"):        # c'è / ci sono: Italian's agrees with its noun
+        if features.get("number") not in ("sg", "pl"):
+            return _unsure("Italian there-is agrees with the noun: its number unknown")
+        pl = features["number"] == "pl"
+        form = {"pres": ("c'è", "ci sono"), "fut": ("ci sarà", "ci saranno")}[tense][pl]
+        form = ("non " if neg else "") + form
+        return Form(form, True, "rule", ((form, "verb"),))
     form = _EXIST.get(code, {}).get((tense, neg))
     if not form:
         return _unsure("no existential for %s %s%s" % (code, tense, " not" if neg else ""))

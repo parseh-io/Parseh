@@ -927,6 +927,24 @@ class Apply(_Dicts):
             G.apply("fr", ws, a, translation="Alors l'infirmière âgée est partie.")
         self.assertEqual([w.get("marker") for w in ws], ["", None, "l'infirmière"])
 
+    def test_italian_and_catalan(self):         # it.db as Italian writes it; the article before a possessive
+        self.assertEqual(G._it_spelling("andàto"), "andato")
+        self.assertEqual(G._it_spelling("vàdo"), "vado")
+        self.assertEqual(G._it_spelling("andò"), "andò")
+        self.assertEqual(G._it_spelling("và"), "va")
+        self.assertEqual(G._it_spelling("può"), "può")
+        self.assertEqual(G._it_spelling("andrébbe"), "andrebbe")
+        N = G.noun_from_translation
+        got = N("it", "libro", "Ha preso il suo libro.", prep=None, det="poss")
+        self.assertEqual(got[0], "il suo libro")
+        self.assertEqual(got[2]["art"], (9, 15))
+        self.assertEqual(N("ca", "germà", "Volia anar amb el seu germà.", prep="amb", det="poss")[0], "el seu germà")
+        self.assertEqual(N("it", "casa", "andare nella vecchia casa", prep="in", det="the")[0], "nella vecchia casa")
+        f = {"tense": "pres", "neg": False, "number": "pl", "aspect": "simple"}
+        self.assertEqual(G.existential("it", f).form, "ci sono")
+        self.assertEqual(G.existential("it", dict(f, number="sg", neg=True)).form, "non c'è")
+        self.assertFalse(G.existential("it", dict(f, number=None)).sure)
+
     def test_check_a_share(self):          # the distributed translation's share, checked by the sure fact
         f = {"tense": "past", "aspect": "simple", "mood": "ind", "neg": False, "never": False, "modal": None,
              "voice": "act", "person": 1, "number": "sg", "gender": None, "clause": None}
