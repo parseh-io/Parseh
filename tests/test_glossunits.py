@@ -12,6 +12,7 @@ import sqlite3
 import shutil
 import sys
 import tempfile
+import json
 import unittest
 from unittest import mock
 
@@ -1361,6 +1362,134 @@ class DictsFourJoins(Base):
         s = "پخته شده"
         got = self.lemmas(s, [("پخته", "پخته", "ADJ", None, "root"), ("شده", "کرد#کن", "AUX", 0, "cop")])
         self.assertNotIn("پخته کردن", got)
+
+
+class BookNames(unittest.TestCase):
+    """The book's own names list (the Hindi read on 21a766a2): a word the dictionary has is a name for the whole book
+    where in two sentences it does what a person does and the translation writes it capitalised inside a sentence,
+    sounding as it (सोना Sona, not «gold»); a vocative or a kinship term is no evidence (भौजी, लहू stay words)."""
+
+    @classmethod
+    def setUpClass(cls):
+        import analyzer
+        if not analyzer.available("hi", syntax=True):
+            raise unittest.SkipTest("no Hindi analyzer here")
+        with open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "fixtures", "hi-book-names.json"),
+                  encoding="utf-8") as f:
+            cls.book = [tuple(x) for x in json.load(f)["sentences"]]
+        cls.names = glossunits.book_names("hi", cls.book)
+
+    def test_the_list(self):
+        self.assertEqual(sorted(self.names), ["विश्वमोहन", "सोना"])
+
+    def unit(self, start, word):
+        s = next(x for x, _ in self.book if x.lstrip("\u200b ").startswith(start))
+        return next(u for u in glossunits.units("hi", s, analysis=glossunits._analysis("hi", s, "auto"),
+                                                names=self.names) if word in " ".join(u["words"]))
+
+    def test_the_names_through_the_book(self):
+        # (the r21 rows: 105, 113, 115, 119, 141 सोना; 107, 117 (two words), 145 विश्वमोहन)
+        for start, word in (("फैजू वहीं", "सोना"), ("सोना से पति", "सोना"), ("सोना ने स्वप्न", "सोना"),
+                            ("सोना ने फिर", "सोना"), ("सोना ने भय", "सोना"), ("विश्वमोहन ने सोचा", "विश्वमोहन"),
+                            ("विश्व मोहन ने", "विश्व"), ("निभाया कर", "विश्वमोहन")):
+            with self.subTest(start=start):
+                self.assertEqual(self.unit(start, word)["kind"], "name")
+
+    def test_the_words_stay_words(self):
+        # (126 लहू «blood»; 102 भौजी, भौजाई's spelling «sister-in-law», in address: no name for the parse's PROPN)
+        self.assertEqual(self.unit("पढ़ने के नाम", "लहू")["kind"], "word")
+        self.assertEqual(self.unit("फैजू ने मुस्कुरा", "भौजी")["kind"], "word")
+
+    def test_an_abbreviation_stays_whole(self):
+        # (the unseen count's: डी० एस पी, D.S.P., keeps its पी, never पीना «drink»)
+        s = "डी० एस पी साहब आ गए।"
+        us = glossunits.units("hi", s, analysis=glossunits._analysis("hi", s, "auto"))
+        self.assertTrue(all(u["kind"] == "name" for u in us if "पी" in u["words"]))
+
+
+class ArabicTextVowels(unittest.TestCase):
+    """The vowels the text writes choose the form (diag-b ar-en S-ar-text-vowels): of the forms a spelling can be,
+    the one whose sound agrees with every written vowel; where none listed does and the verb opens on a damma, the
+    passive the text writes, in the word's endings."""
+
+    CASES = (
+        # (rafii's sentences, the chunks of diag-b's rows)
+        ('ومن طبيعة الكلام إذا أثر في النفس، أن ينتظم في مثل الحقائق الصغيرة التي تُلقَى للحفظ;',
+         'تُلقَى', 'ألقى', 'passive'),                                   # 93: tulqā, no talaqqā «to receive»
+        ('وأعلميها أننا لسنا على غارة نُغيِرُها، بل على نفوس نُغيِّرُها.', 'نُغيِرُها', 'أغار', None),   # 99: «we raid»
+        ('وأعلميها أننا لسنا على غارة نُغيِرُها، بل على نفوس نُغيِّرُها.', 'نُغيِّرُها', 'غير', None),   # «we change»
+        ('بل بقوّة الروح الدينية التي جعلها الإسلامُ مادة منفجرةَ تُشْبه الدينامِيتَ قبل أن يُعرفَ الدينامِيت!',
+         'يُعرفَ', 'عرف', 'passive'),                                    # 71: «was known», no «it knew»
+        ('وعند أبي أنهم بهذه الأخيرة سيملكون الدنيا; فلن تُقهرَ أمة عقيدتُها أن الموتَ أوسعُ الجانبين وأسعدُهما.',
+         'تُقهرَ', 'قهر', 'passive'),                                    # 89: «will not be defeated»
+        # (the count's: a lone damma the parse reads passive is the passive, never form IV; the ending's vowel alone
+        # writes no passive)
+        ('ترى منظمة هيومن رايتس ووتش أن القانون لن يُكتب له النجاح إلا إذا تجاوز العقبات.', 'يُكتب', 'كتب', 'passive'),
+        ('الولد يأكلُ التفاحة.', 'يأكلُ', 'أكل', None),
+        ('أكلتُ الخبز.', 'أكلتُ', 'أكل', None),
+        ('حُرقت الغابة كلها.', 'حُرقت', 'حرق', 'passive'),
+        ('لَا تَبِتْ عَنْ غَيْرِ وَصِيَّةٍ إنْ كُنْت مِنْ جِسْمِك فِي صِحَّةٍ', 'كُنْت', 'كان', None),   # kuntu «I was»
+        # (an opening vowel is its hamza's: unammi never agrees with the text's أَ)
+        ('ومن طبيعة الكلام أَنَمُّ على صاحبه من ملامحه.', 'أَنَمُّ', 'نم', None),
+        ('أُطلق سراح آرمون في 21 يونيو/حزيران ، لكن أُعيد اعتقاله في 19 سبتمبر/أيلول و وُضع تحت المراقبة القضائية، مع مصادرة جواز سفره .', 'أُطلق', 'أطلق', 'passive'),   # ʔuṭliqa «was launched», no طلّق «I divorce»
+    )
+
+    def setUp(self):
+        import analyzer
+        if not analyzer.available("ar", syntax=True):
+            self.skipTest("no Arabic analyzer here")
+
+    def test_each(self):
+        for s, word, lemma, voice in self.CASES:
+            with self.subTest(word=word):
+                r = glossunits.read("ar", s)
+                w = next(x for x in r["words"] if x["word"] == word)
+                self.assertEqual(w["lemmas"][0], lemma)
+                form = (w.get("endings") or {}).get("form") or ""
+                self.assertEqual("passive" in form, voice == "passive", form)
+
+    def test_unvowelled_is_untouched(self):
+        # (no vowel written: the look-up's order, and no passive)
+        w = next(x for x in glossunits.read("ar", "قبل أن يعرف الديناميت")["words"] if x["word"] == "يعرف")
+        self.assertNotIn("passive", (w.get("endings") or {}).get("form") or "")
+
+
+class ArabicVerbalNoun(unittest.TestCase):
+    """A verb's verbal noun or participle is listed as itself (diag-b ar-en S-ar-noun-pronoun): named as written,
+    filed under its verb's entry with the dictionary's relation; a verb's headword + pronoun read a noun (after كيف,
+    or with its case vowel written) is the verbal noun, its pronoun the noun's."""
+
+    CASES = (
+        ('أي عناء', 'عناء', 'عناء', 'عنى', 'verbal noun'),                       # 30: «hardship», no «to suffer»
+        ('أو هناء.', 'هناء', 'هناء', 'هنأ', 'verbal noun'),                     # 112
+        ('خاطف أيتها العذراء المسكينة!', 'خاطف', 'خاطف', 'خطف', 'participle'),    # 76: «abductor, snatching»
+        ('كيف ظنها بنا؟', 'ظنها', 'ظن', 'ظن', 'verbal noun'),                    # 97: «her opinion»
+        ('قلت: ظنُّها بفعلِ رجل كريم يأمره اثنان:', 'ظنُّها', 'ظن', 'ظن', 'verbal noun'),   # 98
+    )
+
+    def setUp(self):
+        import analyzer
+        if not analyzer.available("ar", syntax=True):
+            self.skipTest("no Arabic analyzer here")
+
+    def test_each(self):
+        for s, word, lemma, under, rel in self.CASES:
+            with self.subTest(word=word):
+                u = next(x for x in glossunits.units("ar", s, analysis=glossunits._analysis("ar", s, "auto"))
+                         if word in x["words"])
+                self.assertEqual(u["lemma"], lemma)
+                self.assertEqual((u["entry"] or {}).get("headword"), under)
+                self.assertIn(rel, u.get("note") or "")
+
+    def test_the_pronoun_is_the_nouns(self):
+        w = next(x for x in glossunits.read("ar", "كيف ظنها بنا؟")["words"] if x["word"] == "ظنها")
+        self.assertEqual([p["key"] for p in w["endings"]["pieces"]], ["her"])
+
+    def test_the_verb_stays_a_verb(self):
+        # (قال إنه ظنها صادقة: «he thought her truthful», the verb and its object)
+        w = next(x for x in glossunits.read("ar", "قال إنه ظنها صادقة.")["words"] if x["word"] == "ظنها")
+        self.assertEqual(w["pos"], "verb")
+        self.assertEqual([p["key"] for p in w["endings"]["pieces"]], ["her-obj"])
 
 
 class ArabicWholeForm(unittest.TestCase):
