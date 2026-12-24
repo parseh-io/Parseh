@@ -1668,6 +1668,87 @@ class NamesAsThemselves(unittest.TestCase):
         self.assertFalse(glossmodel.write_check("de", "en", "the Haus", None, u)[0], "a German noun is no name")
 
 
+class NeighboursWords(unittest.TestCase):
+    """WRITE_NEIGHBOUR (off; "refuse" | "repair"): a word of meaning of a written gloss whose only source is the
+    translation is allowed only where that translation word is linked to a word of this chunk, never where it is
+    linked to a neighbour chunk's only (en-fr «eat before you» -> "manger avant de partir", the commonest "further"
+    fault of every job not earned); a word no link speaks for counts by the chunk's own units, as before."""
+
+    TR = "Tu dois manger avant de partir."
+    # the translation's words: Tu 0-2, dois 3-7, manger 8-14, avant 15-20, de 21-23, partir 24-30
+    LINKS = {"here": [[8, 14], [15, 20]], "elsewhere": [[0, 2], [3, 7], [24, 30]]}
+    U = [{"text": "eat", "meanings": ["manger"]}, {"text": "before", "meanings": ["avant"]},
+         {"text": "you", "meanings": ["tu", "vous"], "kind": "grammar"}]
+
+    def tearDown(self):
+        glossmodel.WRITE_NEIGHBOUR = None
+
+    def test_the_neighbour_s_word_is_found(self):
+        self.assertEqual(glossmodel.neighbour_words("en", "fr", "manger avant de partir", self.TR, self.U, self.LINKS),
+                         ["partir"])
+        self.assertEqual(glossmodel.neighbour_words("en", "fr", "manger avant", self.TR, self.U, self.LINKS), [])
+        no_link = {"here": [[8, 14]], "elsewhere": []}
+        self.assertEqual(glossmodel.neighbour_words("en", "fr", "manger avant de partir", self.TR, self.U, no_link), [],
+                         "a word no link speaks for counts by the units")
+
+    def test_off_it_is_the_check_as_before(self):
+        glossmodel.WRITE_NEIGHBOUR = None
+        got = glossmodel.write_judged("en", "fr", "manger avant de partir", self.TR, self.U, self.LINKS)
+        self.assertEqual(got[:2], ("manger avant de partir", True))
+
+    def test_refuse(self):
+        glossmodel.WRITE_NEIGHBOUR = "refuse"
+        text, ok, why = glossmodel.write_judged("en", "fr", "manger avant de partir", self.TR, self.U, self.LINKS)
+        self.assertFalse(ok)
+        self.assertIn("partir", why)
+        self.assertTrue(glossmodel.write_judged("en", "fr", "manger avant", self.TR, self.U, self.LINKS)[1])
+        self.assertTrue(glossmodel.write_judged("en", "fr", "manger avant de partir", self.TR, self.U, None)[1],
+                        "no links given: the check as before")
+
+    def test_repair_drops_the_word(self):
+        glossmodel.WRITE_NEIGHBOUR = "repair"
+        text, ok, why = glossmodel.write_judged("en", "fr", "manger avant de partir", self.TR, self.U, self.LINKS)
+        self.assertTrue(ok, why)
+        self.assertEqual(text, "manger avant de")
+        u = [{"text": "x", "meanings": ["y"]}]
+        text, ok, why = glossmodel.write_judged("en", "fr", "partir", self.TR, u, self.LINKS)
+        self.assertFalse(ok, "nothing of meaning left")
+
+    def test_the_door_and_the_earning_take_the_links(self):
+        glossmodel.WRITE_NEIGHBOUR = "refuse"
+
+        class W(object):
+            def write(self, *a):
+                return "manger avant de partir"
+        with mock.patch.object(glossmodel, "_writer", return_value=W()), \
+                mock.patch.object(glossmodel, "earned_jobs", return_value=["write"]), \
+                mock.patch.object(glossmodel, "write_question", return_value="write"), \
+                mock.patch.object(glossmodel, "_kept_key", return_value=None):
+            self.assertIsNone(glossmodel.write("en", "fr", "You must eat before you leave.", self.TR, "eat before you",
+                                               self.U, links=self.LINKS))
+            self.assertEqual(glossmodel.write("en", "fr", "You must eat before you leave.", self.TR, "eat before you",
+                                              self.U), "manger avant de partir", "no links: as before")
+
+    def test_the_earning_s_questions_carry_the_links_to_the_translator_s_translation(self):
+        import sqlite3
+        c = sqlite3.connect(":memory:")
+        c.execute("CREATE TABLE pair (id INTEGER PRIMARY KEY, src TEXT, dst TEXT)")
+        for i in range(30):
+            c.execute("INSERT INTO pair (src, dst) VALUES (?, ?)",
+                      ("You must eat before you leave %d" % i, "Tu dois manger avant de partir"))
+
+        class Scorer(object):
+            def links(self, items):
+                return [[(k, k, 0.9) for k in range(min(len(x["a_spans"]), len(x["b_spans"])))] for x in items]
+        with mock.patch.object(glossmodelearn, "_corpus", return_value=(c, ("src", "dst"))), \
+                mock.patch.object(glossmodelearn, "_equivalents", return_value=["x"]):
+            got = glossmodelearn.write_items("en", "fr", 3, Scorer(), translator=lambda s: "Tu dois manger avant de partir.")
+        self.assertTrue(got)
+        for q in got:
+            self.assertEqual(set(q["links"]), {"here", "elsewhere"})
+            self.assertTrue(q["links"]["here"])
+
+
 class SaysItsUnits(unittest.TestCase):
     """WRITE_SAYS (off; "refuse" | "repair"): a written gloss with fewer words of meaning than the chunk has content
     units (a unit with a meaning, not a grammar word, not an auxiliary) dropped a unit (diag-b hi-en 14, 77, 81, 114,
