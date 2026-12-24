@@ -1102,6 +1102,28 @@ class OnTheInstalledDictionary(unittest.TestCase):
         self.assertEqual([c["en"] for c in failed["chunks"]], [c["en"] for c in off["chunks"]])
         self.assertEqual(failed["chunks"][0]["evidence"]["en"]["doubt"], {"joint": "fell back: ZeroDivisionError"})
 
+    def test_a_joint_line_ending_in_its_own_mark_gets_the_chunks_mark_once(self):
+        # 8f9bf1f9 driven en-tr: glossown's «ve gözlerine inanamadı.» came out «… inanamadı..»: the chunk loop adds
+        # the chunk's own end mark, so a share, a judged or an own line keeps none of its own
+        import sys, types
+        from unittest import mock
+        s = "Most of the remaining women were quarrelling."
+        tr = "بيشتر زن هاي باقيمانده با هم دعوا ميکردن."
+        fake = types.ModuleType("glossdistribute")
+        fake.distribute = lambda *x, **k: {"per": {}, "proposals": [
+            {"provider": "nllb", "text": "بيشتر زن هاي باقيمانده با هم دعوا ميکردن.", "stretches": [[0, 41]],
+             "strength": 0.8, "agreed": False, "unexpressed": False}]}
+        own = types.ModuleType("glossown")
+        own.own = lambda *x, **k: {"line": "دعوا ميکردن!", "way": "mark", "by": "nllb"}
+        read = lambda: G.read_sentence("en", "fa", s, [[0, len(s)]], levels=["dictionary", "analyzer", "translator"],
+                                       context={"translation": tr})["chunks"][0]["en"]
+        with mock.patch.dict(sys.modules, {"glossdistribute": fake, "glossown": own}), \
+                mock.patch.object(G, "JOINT", True), mock.patch.object(G, "JUDGE", False):
+            self.assertEqual(read(), "بيشتر زن هاي باقيمانده با هم دعوا ميکردن.")
+            fake.distribute = lambda *x, **k: {"per": {}, "proposals": [
+                {"provider": None, "text": "", "stretches": [], "strength": 0.0, "agreed": False, "unexpressed": True}]}
+            self.assertEqual(read(), "دعوا ميکردن.")
+
     def test_the_span_lanes_judge_speaks_only_under_its_own_switch(self):
         # judge() (span e9bd4a97, placed by the coordinator 2026-12-24) is asked under JOINT while JUDGE is on (the
         # default); JUDGE = False never asks it, and the raw share stands

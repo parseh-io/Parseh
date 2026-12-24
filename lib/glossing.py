@@ -413,6 +413,11 @@ def _joint_divide(code, gloss, sentence, spans, words, translation, tspans, tw, 
     return dict(got, joint="whole", translations=translations)
 
 
+def _no_end_mark(line):
+    """A joint line without its own end mark: the chunk loop gives it the chunk's (one mark, never «..»)."""
+    return re.sub(r"\s*[.!?:;,،؟؛…»”\"]+$", "", line or "").strip() or None
+
+
 def _joint_chunk(code, gloss, sentence, j, s, e, words, mine, joint, en, en_from, composed_en, composed_from):
     """One chunk under JOINT, in the seam page's order: 1 the share judged (or standing, JOINT_RAW_SHARE, while no
     judge exists), 2 glossown.own, 3 the written gloss the chunk already has, 4 the composed one. -> (en, en_from,
@@ -435,6 +440,7 @@ def _joint_chunk(code, gloss, sentence, j, s, e, words, mine, joint, en, en_from
             line = got.get("line")
         elif JOINT_RAW_SHARE:
             line = prop.get("text") or None
+        line = _no_end_mark(line)
         if line:
             doubt["spoke"] = "share"
             return line, "span", doubt
@@ -451,7 +457,7 @@ def _joint_chunk(code, gloss, sentence, j, s, e, words, mine, joint, en, en_from
             got = {"why": ["own failed: %s" % type(x).__name__]}
         if got.get("line"):
             doubt["spoke"], doubt["own"] = "own", {k: v for k, v in got.items() if k != "line"}
-            return got["line"], "own", doubt
+            return _no_end_mark(got["line"]) or got["line"], "own", doubt
     if en_from == "written" and en:     # the writer as today (write_share once it is built and earned)
         doubt["spoke"] = "written"
         return en, "written", doubt
