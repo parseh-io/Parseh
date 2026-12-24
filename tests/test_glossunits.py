@@ -2957,3 +2957,36 @@ class EnglishCommonCapitals(Base):
         self.assertEqual((us[0]["kind"], us[0]["lemma"]), ("word", "say"))
         us = glossunits.units("en", "the German language")
         self.assertNotEqual(us[1]["kind"], "name")
+
+
+class FunctionWords(Base):
+    """The closed classes of fr, es, ca, de, hi, ar, ja, zh in lib/lang/<code>.chunk.json (counted from the analyzer's
+    tags, struck by hand): an auxiliary, an article, a possessive, a preposition is grammar, not a word to learn
+    (models' «va anar a casa seva», «ist zu seinem Haus gegangen»); and an idiom a French ça or il y, a Spanish
+    clitic opens is still a unit (il y a, lo que), as before the lists."""
+
+    def test_every_language_has_its_closed_classes(self):
+        for code in ("fr", "es", "ca", "de", "hi", "ar", "ja", "zh"):
+            g = glossunits.grammar_words(code)
+            classes = {v["class"] for v in g.values()}
+            self.assertTrue({"PRON", "ADP", "CONJ"} <= classes, (code, classes))
+
+    def test_models_sentences(self):
+        for code, s, meant in (("ca", "va anar a casa seva", {"anar", "casa"}),
+                               ("de", "ist zu seinem Haus gegangen", {"haus", "gegangen"}),
+                               ("fr", "il a vu sa mère", {"vu", "mère"}),
+                               ("es", "ha ido a su casa", {"ido", "casa"})):
+            g = glossunits.grammar_words(code)
+            self.assertEqual({w.lower() for w in s.split() if w.lower() not in g}, meant, code)
+
+    def test_idioms_of_grammar_words_stay_units(self):
+        for code in ("fr", "es"):
+            make_dict(lookup.path_for(code), [])
+        _add("fr", [(920, "il y a", "phrase", "there is", []), (921, "chat", "noun", "cat", []),
+                    (922, "un", "article", "a", [])])
+        _add("es", [(930, "lo que", "pron", "what", []), (931, "dices", "verb", "you say", [])])
+        glossunits._LOOKED.clear()
+        us = glossunits.units("fr", "Il y a un chat")
+        self.assertEqual(us[0]["words"], ["Il", "y", "a"])
+        us = glossunits.units("es", "lo que dices")
+        self.assertEqual(us[0]["words"], ["lo", "que"])

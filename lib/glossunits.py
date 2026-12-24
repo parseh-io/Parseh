@@ -146,6 +146,7 @@ RECIPES = {
                gap=1, gap_parse=3, gap_other=(0, 1), parse_fixed=True, verb_group=True, plural_beats=True,
                auxiliaries=("avoir", "être"), verb_first_same=True,
                subjects=("je", "j'", "tu", "il", "elle", "on", "nous", "vous", "ils", "elles"), verb_after=("ne",),
+               idiom_openers=("ça", "cela", "ce", "c'", "il y"),
                aux_forms={"être": ("suis", "es", "est", "sommes", "êtes", "sont", "était", "étaient", "fut", "soit"),
                           "avoir": ("ai", "as", "a", "avons", "avez", "ont", "avait", "avaient")},
                contractions={"au": "à", "aux": "à", "du": "de", "des": "de"}, adverb_gaps=True,
@@ -260,7 +261,9 @@ def _never_gloss_block(code):
 
 def grammar_words(code):
     """THE GRAMMAR WORDS, from the closed lists the language's files already hold: lib/lang/<key>.chunk.json's
-    `function_words` (their class: ADP, CONJ, PRON, AUX, ...) and docs/lang/<code>.md's never-gloss list.
+    `function_words` (their class: ADP, CONJ, PRON, AUX, ...), its `grammar_words` (the same, for the units only: a
+    language whose chunker is not tuned to its closed classes, which the cut reads as `function_words` alone) and
+    docs/lang/<code>.md's never-gloss list.
     -> {folded word: {"class": the chunk file's class or "", "never_gloss": bool}}."""
     L = languages.get_or_default(code)
     with _GRAMMAR_LOCK:
@@ -273,7 +276,7 @@ def grammar_words(code):
             data = json.load(f)
     except (OSError, ValueError):
         data = {}
-    for cls, words in (data.get("function_words") or {}).items():
+    for cls, words in [kv for key in ("function_words", "grammar_words") for kv in (data.get(key) or {}).items()]:
         if cls.startswith("_") or not isinstance(words, list):
             continue
         for w in words:
@@ -1390,8 +1393,14 @@ def _kind(pos):
 def _literal_pronoun(R, words, first, last):
     """An idiom a pronoun opens (you see, you know what), in the languages that read grammar words literally
     (`literal_grammar`), is the sentence's own words where an auxiliary comes before it (did you see, do you know
-    what) or where it does not stand apart, ending the sentence or followed by a comma (you know the answer)."""
-    if not R.get("literal_grammar") or (words[first].get("grammar") or "") != "PRON":
+    what) or where it does not stand apart, ending the sentence or followed by a comma (you know the answer).
+    Only in a language whose recipe names its `subjects` (English, French): a Spanish, Catalan, German clitic or
+    pronoun opens its idioms as any word does (lo que, me gusta, es war einmal); nor where the recipe's
+    `idiom_openers` open the run (French ça va, il y a)."""
+    if not R.get("literal_grammar") or not R.get("subjects") or (words[first].get("grammar") or "") != "PRON":
+        return False
+    two = " ".join(words[k]["fold"] for k in range(first, min(first + 2, last + 1)))
+    if any(words[first]["fold"] == o or two == o for o in R.get("idiom_openers") or ()):
         return False
     if first > 0 and (words[first - 1].get("grammar") or "") == "AUX" and not words[first - 1].get("_stop"):
         return True

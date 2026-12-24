@@ -848,6 +848,18 @@ clauses as character ranges `[(start, end)]` that cover it in order, each a stre
 - A stretch with no verb, or of one or two words, joins its neighbour: the next in a verb-final language, else the
   one before. One clause answers `[(0, len(text))]`, and so does a language with no dictionary.
 
+**The closed classes of eight languages.** fr, es, ca, de, hi, ar, ja and zh had no list of grammar words, so an
+auxiliary, an article or a possessive was counted as a word to learn («va anar a casa seva», «ist zu seinem Haus
+gegangen»). Each language's lib/lang/<code>.chunk.json now holds `grammar_words`, classed AUX, NEG, DET, ADP, CONJ,
+PRON and PART. They were counted from the analyzer's tags: UDPipe, SudachiPy for ja, jieba for zh. The text was the
+dictionary's example sentences plus the prose on this computer. A word is kept when its tokens carry the class at
+least 70% of the time and it occurs four times or more; then a reader struck what is no function word.
+`grammar_words()` reads this key besides `function_words`. The chunker does not: on 20 changed cuts a reader
+preferred the old ones 10 to 6, the new ones leaving articles and prepositions at a chunk's end. Taking the lists
+into the cut is a later change of its own. `_literal_pronoun` (an idiom a pronoun opens is the sentence's words) now
+asks only in a language whose recipe names its `subjects` (en, fr), and never where the recipe's `idiom_openers`
+open the run (fr ça, il y). So lo que, me gusta, es war einmal, il y a and ça va stay units.
+
 **What I would change in the contract** (lane `core` decides):
 - Kind `name` and `units(..., names=)` (turn 4, above).
 - `units(..., bounds=)`, `groups(..., names=, bounds=)` (turn 5, above).
