@@ -8,18 +8,12 @@
 //   CHROME_BIN=... PARSEH_PYTHON=python3 deno run --allow-all tests/app_cloud_compound.mjs
 //   SHOTS=<dir> saves a picture of each cloud; FORMS=phone,tablet runs those forms alone
 import { startDevice, ROOT, PY, FORMS as ALL } from './lib/applaunch.mjs';
+import { assert, eq, sleep, failed, done } from './lib/check.mjs';
 
 Deno.chdir(ROOT);
 const td = new TextDecoder();
-const sleep = ms => new Promise(r => setTimeout(r, ms));
 const SHOTS = Deno.env.get('SHOTS') || '';
-let passed = 0;
-const failures = [], errors = [];
-const assert = (v, m) => { if (!v) throw Error('FAIL: ' + m); passed++; console.log('  ok', m); };
-const eq = (a, b, m) => {
-  if (JSON.stringify(a) !== JSON.stringify(b)) throw Error(`FAIL: ${m}\n     got  ${JSON.stringify(a)}\n     want ${JSON.stringify(b)}`);
-  passed++; console.log('  ok', m);
-};
+const errors = [];
 async function run(args) {
   const o = await new Deno.Command(PY, {args, cwd: ROOT, stdout: 'piped', stderr: 'piped'}).output();
   return {code: o.code, out: td.decode(o.stdout), err: td.decode(o.stderr)};
@@ -118,8 +112,7 @@ for (const form of forms) {
         if (SHOTS) { await Deno.mkdir(SHOTS, {recursive: true}); await page.screenshot({path: `${SHOTS}/app-cloud-${form}-${theme}-${sc.what}.png`}); }
       } catch (e) {
         const said = String(e && e.message || e).split('\n').slice(0, 3).join(' | ');
-        failures.push(name + ' -- ' + said);
-        console.log('  !! ' + said);
+        failed(name + ' -- ' + said);
       }
     }
   } finally { await dev.close(); }
@@ -128,8 +121,6 @@ console.log('\n== nothing went wrong');
 try {
   eq(errors, [], 'no page threw');
   eq((await run(['-c', OWN])).out, configBefore, 'the checkout\'s config/ is as it was');
-} catch (e) { failures.push(String(e.message || e).split('\n').slice(0, 3).join(' | ')); }
+} catch (e) { failed(String(e.message || e).split('\n').slice(0, 3).join(' | ')); }
 await Deno.remove(TMP, {recursive: true}).catch(() => {});
-console.log('\n' + passed + ' checks passed');
-if (failures.length) console.log('\nFAILED:\n  ' + failures.join('\n  '));
-Deno.exit(failures.length ? 1 : 0);
+done();

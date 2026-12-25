@@ -21,14 +21,11 @@
    The bound is generous (a door answers in a fifth of a second here) and far below the hold (two minutes). */
 import { startDevice } from './lib/applaunch.mjs';
 import { fadedContrast } from './lib/faded_contrast.mjs';
+import { check, failed, done } from './lib/check.mjs';
 
 const BOUND_MS = 5000;
-const tally = {passed: 0, failed: 0};
-function check(words, ok, detail = '') {
-  if (ok) tally.passed++; else tally.failed++;
-  console.log((ok ? '  ok   ' : '  FAIL ') + words + (!ok && detail ? ' -- ' + String(detail).slice(0, 500) : ''));
-  return !!ok;
-}
+// the words first, as this suite has always written them; the toolbox's soft check records each (red at done())
+const see = (words, ok, detail) => check(!!ok, words, detail === undefined || detail === '' ? undefined : String(detail).slice(0, 500));
 const PY = Deno.env.get('PARSEH_PYTHON') || 'python3';
 async function py(args) {
   const out = await new Deno.Command(PY, {args, stdout: 'piped', stderr: 'piped'}).output();
@@ -80,7 +77,7 @@ try {
     const tapped = Date.now();
     await door.click({noWaitAfter: true});
     const shown = await page.waitForFunction(D.shown, null, {timeout: BOUND_MS, polling: 50}).then(() => Date.now() - tapped, () => null);
-    check(D.name + ' tapped while the studio starts: its list within ' + BOUND_MS + ' ms of the tap', shown !== null,
+    see(D.name + ' tapped while the studio starts: its list within ' + BOUND_MS + ' ms of the tap', shown !== null,
           'not in ' + BOUND_MS + ' ms; the page says: ' + (await page.evaluate(text).catch(() => '')).replace(/\s+/g, ' ').slice(0, 200) +
           (errors.length ? '; its errors: ' + errors.join(' | ') : ''));
     if (shown !== null) console.log('       (' + shown + ' ms)');
@@ -88,13 +85,13 @@ try {
       decks.page = page;
       const marks = await page.evaluate(() => { const c = document.getElementById('deck-cards');
         return c ? {lastKnown: c.hasAttribute('data-last-known'), inert: c.inert, n: c.children.length} : null; });
-      check('the decks drawn are the last launch\'s: faded and inert until this launch\'s answer',
+      see('the decks drawn are the last launch\'s: faded and inert until this launch\'s answer',
             marks && marks.lastKnown && marks.inert && marks.n >= 3, JSON.stringify(marks));
-      check('and the studio\'s start-up was still held when they showed', await exists(HOLD));
+      see('and the studio\'s start-up was still held when they showed', await exists(HOLD));
       // the faded cards still READ (U4's rule, tests/lib/faded_contrast.mjs): every text run 4.5 : 1 where it is the ink
       for (const theme of ['light', 'dark', 'sepia']) {
         const low = await page.evaluate(fadedContrast, theme);
-        check(`the faded decks read in ${theme} (${low.n} runs, lowest ${low.min} : 1)`,
+        see(`the faded decks read in ${theme} (${low.n} runs, lowest ${low.min} : 1)`,
               low.n > 0 && !low.bad.length, JSON.stringify(low.bad.slice(0, 4)));
       }
     } else await page.close();
@@ -106,15 +103,14 @@ try {
     const live = await decks.page.waitForFunction(() => { const c = document.getElementById('deck-cards');
       return c && !c.hasAttribute('data-last-known') && !c.inert && c.children.length >= 3 &&
              /Owner deck 0/.test(c.innerText); }, null, {timeout: 120000, polling: 100}).then(() => true, () => false);
-    check('the studio loaded: the decks page draws this launch\'s cards in their place, live again', live);
+    see('the studio loaded: the decks page draws this launch\'s cards in their place, live again', live);
   }
 } catch (e) {
-  tally.failed++;
-  console.log('  FAIL the suite stopped: ' + (e.stack || e));
+  console.log(e.stack || e);
+  failed('the suite stopped: ' + String(e && e.message || e).split('\n')[0]);
 } finally {
   await Deno.remove(HOLD).catch(() => {});
   if (ctx) await ctx.close().catch(() => {});
   await dev.close();
 }
-console.log('app_doors: ' + tally.passed + ' passed, ' + tally.failed + ' failed');
-Deno.exit(tally.failed ? 1 : 0);
+done();

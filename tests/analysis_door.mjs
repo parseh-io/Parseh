@@ -13,63 +13,14 @@
 // analyzers into that folder, with sections r only, and leaves them there.
 //   CHROME_BIN=... PARSEH_PYTHON=python3 deno run --allow-all tests/analysis_door.mjs
 import {chromium} from 'npm:playwright-core@1.52.0';
+import { assert, eq, has, until, sleep, done, failed } from './lib/check.mjs';
+import { startServer } from './lib/server.mjs';
 
 const root = await Deno.realPath(new URL('..', import.meta.url));
-const python = Deno.env.get('PARSEH_PYTHON') || 'python3';
 const REAL = Deno.env.get('REAL') || '';
-let passed = 0;
-const assert = (v, m) => { if (!v) throw Error('FAIL: ' + m); passed++; console.log('  ok', m); };
-const eq = (a, b, m) => assert(a === b, `${m} (got ${JSON.stringify(a)}, want ${JSON.stringify(b)})`);
-const has = (t, p, m) => assert(t.includes(p), `${m} (wanted ${JSON.stringify(p)})`);
-const sleep = ms => new Promise(r => setTimeout(r, ms));
-async function until(fn, what, ms = 20000) {
-  const end = Date.now() + ms;
-  for (;;) {
-    let v;
-    try { v = await fn(); } catch (_) { v = false; }
-    if (v) return v;
-    if (Date.now() > end) throw Error('FAIL: timed out: ' + what);
-    await sleep(60);
-  }
-}
 
-async function startHarness(args) {
-  const proc = new Deno.Command(python, {args: [root + '/tests/analysis_harness.py', ...args], cwd: root,
-    stdin: 'piped', stdout: 'piped', stderr: 'piped'}).spawn();
-  const log = [];
-  (async () => {
-    const r = proc.stderr.pipeThrough(new TextDecoderStream()).getReader();
-    for (;;) { const {value, done} = await r.read(); if (done) break; log.push(value); }
-  })();
-  const lines = [], waiting = [];
-  let buf = '';
-  const reader = proc.stdout.pipeThrough(new TextDecoderStream()).getReader();
-  (async () => {
-    for (;;) {
-      const {value, done} = await reader.read();
-      if (done) break;
-      buf += value;
-      let at;
-      while ((at = buf.indexOf('\n')) >= 0) {
-        const line = buf.slice(0, at); buf = buf.slice(at + 1);
-        if (waiting.length) waiting.shift()(line); else lines.push(line);
-      }
-    }
-  })();
-  const next = () => new Promise(res => { if (lines.length) res(lines.shift()); else waiting.push(res); });
-  const ready = await Promise.race([next(), sleep(60000).then(() => 'TIMEOUT')]);
-  if (!ready.startsWith('READY ')) throw Error('harness did not start: ' + ready + '\n' + log.join(''));
-  const writer = proc.stdin.getWriter();
-  const enc = new TextEncoder();
-  const send = async cmd => {
-    await writer.write(enc.encode(JSON.stringify(cmd) + '\n'));
-    const got = await next();
-    if (!got.startsWith('OK')) throw Error('harness: ' + got);
-    return got.length > 3 ? JSON.parse(got.slice(3)) : null;
-  };
-  return {proc, info: JSON.parse(ready.slice(6)), send, log,
-          stop: async () => { try { proc.kill('SIGTERM'); } catch (_) {} await proc.status; }};
-}
+// the harness says READY {json} and answers its commands on stdin (tests/analysis_harness.py)
+const startHarness = args => startServer({harness: 'tests/analysis_harness.py', args, ready: 'READY'});
 
 const browser = await chromium.launch({executablePath: Deno.env.get('CHROME_BIN'), args: ['--no-sandbox']});
 
@@ -227,7 +178,7 @@ async function fake(phone) {
     await page.click('#an-get');
     await page.waitForSelector('#an-stop');
     await page.focus('#an-text');
-    await sleep(1800);
+    await sleep(1800);   // analysispage.py polls every 1.5 s while a fetch runs: one poll has redrawn the rows by then
     eq(await page.evaluate(() => document.activeElement.id), 'an-text', 'a poll leaves the keyboard in the box');
     has(await page.$eval('#an-text', e => e.value), 'xy', 'and what was typed');
     await h.send({cmd: 'release'});
@@ -319,8 +270,7 @@ async function real(folder) {
       await page.fill('#an-text', sentence);
       await page.click('#an-try');
       await page.waitForFunction(w => document.querySelector('#an-out').innerText.includes(w), want, {timeout: 120000});
-      passed++;
-      console.log('  ok Try it', code, 'said', want);
+      has(await page.$eval('#an-out', e => e.innerText), want, `Try it ${code} said ${want}`);
     }
     const left = await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth);
     assert(left, 'phone width: no sideways scroll with the results on the page');
@@ -334,10 +284,10 @@ async function real(folder) {
 try {
   if (REAL) await real(REAL);
   else { await fake(false); await fake(true); }
-  console.log(`analysis_door: ${passed} checks passed`);
 } catch (e) {
   console.error(e);
-  Deno.exitCode = 1;
+  failed('the suite ran to its end: ' + String(e && e.message || e).split('\n')[0]);
 } finally {
   await browser.close();
 }
+done();

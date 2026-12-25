@@ -10,15 +10,13 @@
 // With REAL=<folder holding runtime/ and models/>, the real analyzers; else a stand-in that logs each question.
 //   CHROME_BIN=... PARSEH_PYTHON=python3 deno run --allow-all tests/analysis_drive.mjs
 import {chromium} from 'npm:playwright-core@1.52.0';
+import { assert, eq, until, sleep, done, failed } from './lib/check.mjs';
+import { startServer } from './lib/server.mjs';
 
 const root = await Deno.realPath(new URL('..', import.meta.url));
 const PY = Deno.env.get('PARSEH_PYTHON') || 'python3';
 const REAL = Deno.env.get('REAL') || '';
 const TMP = await Deno.makeTempDir({prefix: 'parseh-analysis-drive-'});
-let passed = 0;
-const assert = (v, m) => { if (!v) throw Error('FAIL: ' + m); passed++; console.log('  ok', m); };
-const eq = (a, b, m) => { const x = JSON.stringify(a), y = JSON.stringify(b); assert(x === y, `${m} (got ${x}, want ${y})`); };
-const sleep = ms => new Promise(r => setTimeout(r, ms));
 const td = new TextDecoder();
 async function py(code, ...args) {
   const r = await new Deno.Command(PY, {args: ['-c', code, ...args], cwd: root, stdout: 'piped', stderr: 'piped'}).output();
@@ -132,21 +130,13 @@ sys.path[:0] = ['tests', 'lib']
 import mobile_harness
 mobile_harness.built_reader(Path(sys.argv[1]))
 `;
-const log = [];
 let hub = null, browser = null;
 try {
   const mini = (await py(BUILD, TMP)).trim().split('\n').pop();
-  const listener = Deno.listen({port: 0}); const port = listener.addr.port; listener.close();
-  hub = new Deno.Command(PY, {args: ['-c', SERVE, TMP, String(port), REAL, Deno.env.get('DICT') || ''], cwd: root, stdout: 'null', stderr: 'piped'}).spawn();
-  (async () => { const r = hub.stderr.pipeThrough(new TextDecoderStream()).getReader();
-                 for (;;) { const {value, done} = await r.read(); if (done) break; log.push(value); } })();
-  const B = `http://127.0.0.1:${port}`;
-  const end = Date.now() + 60000;
-  for (;;) {
-    try { const r = await fetch(B + '/clips/api/status'); await r.body?.cancel(); if (r.ok) break; } catch (_) { /* not yet */ }
-    if (Date.now() > end) throw Error('the hub did not start:\n' + log.join(''));
-    await sleep(250);
-  }
+  await Deno.writeTextFile(TMP + '/serve_analysis_drive.py', SERVE);
+  hub = await startServer({harness: TMP + '/serve_analysis_drive.py', args: [TMP, '{port}', REAL, Deno.env.get('DICT') || ''],
+                           ready: '/clips/api/status'});
+  const B = hub.base;
   const choose = c => fetch(B + '/settings/api/analysis/use', {method: 'POST', headers: {'Content-Type': 'application/json', Origin: B},
     body: JSON.stringify({choices: c})}).then(r => r.json()).then(r => { if (!r.ok) throw Error(JSON.stringify(r)); });
   const asked = async () => (await Deno.readTextFile(TMP + '/asked.log').catch(() => '')).split('\n').filter(Boolean);
@@ -200,7 +190,7 @@ try {
   await py(RELINK, `${TMP}/root/books/italian/con`);
   await page.goto(`${B}/books/italian/con/reader/`);
   await page.waitForSelector('.pass.p2 .row');
-  await sleep(500);
+  await sleep(500);   // a thing that must NOT happen: the reader, open half a second, has not cut the chunks again
   eq(JSON.parse(await py(CHUNKS, `${TMP}/root/books/italian/con/ch1.tex`)), after, 'opening the book leaves its chunks');
   if (!REAL) eq((await asked()).length, n1, 'and asks the analyzer nothing about cutting');
   await choose({chunking: 'off'});
@@ -271,8 +261,8 @@ try {
   await page.keyboard.press('Control+V');
   await page.click('#rgfill');
   await page.waitForFunction(() => /\d/.test(document.querySelector('#rgsay, #rgsum')?.textContent || ''), null, {timeout: 30000});
-  await sleep(800);
-  const tex = await Deno.readTextFile(`${mini}/ch1.tex`);
+  const tex = await until(async () => { const t = await Deno.readTextFile(`${mini}/ch1.tex`); return t.includes('GLOSSED') && t; },
+                         'the gloss written into ch1.tex', {ms: 10000});
   assert(tex.includes('GLOSSED'), 'the gloss went in');
   assert(!tex.includes('evil') && !tex.includes('analysis'), 'and nothing of the analysis did');
 
@@ -318,10 +308,8 @@ try {
   await page.click('#chpen');
   await page.waitForFunction(() => chOpen);
   await page.evaluate(() => { if (!sideOn) sideShow(true); });
-  await page.waitForSelector('#chside .dposhere', {timeout: 60000});
-  assert(true, 'the editor\'s sources say the part of speech');
-  await page.waitForSelector('#chside .sfits .dfits', {timeout: 30000});
-  assert(true, 'and which entry fits, where a gloss is written from');
+  assert(await page.waitForSelector('#chside .dposhere', {timeout: 60000}), 'the editor\'s sources say the part of speech');
+  assert(await page.waitForSelector('#chside .sfits .dfits', {timeout: 30000}), 'and which entry fits, where a gloss is written from');
   if (SHOTS) await page.locator('#chside').screenshot({path: SHOTS + '/editor.png'});
   await page.click('#chcancel');
   await choose({lookup: 'off'});
@@ -329,17 +317,16 @@ try {
   console.log('e) the skill');
   await page.setViewportSize({width: 1280, height: 900});
   await page.goto(B + '/settings/skills/');
-  await page.waitForFunction(() => /parseh-gloss/.test(document.body.innerText));
-  assert(true, 'the skills page offers parseh-gloss');
+  assert(await page.waitForFunction(() => /parseh-gloss/.test(document.body.innerText)), 'the skills page offers parseh-gloss');
   assert(await py(`import sys; sys.path[:0] = ['lib', 'youtube/lib']; import skills; print('references/analysis-evidence.md' in skills.build('parseh-gloss').files)`).then(t => t.includes('True')),
          'and what it would download has the reference');
   eq(errors.join(' | '), '', 'no script error');
-  console.log(`analysis_drive: ${passed} checks passed`);
 } catch (e) {
-  console.error(e, log.slice(-5).join('').slice(-1500));
-  Deno.exitCode = 1;
+  console.error(e, hub ? hub.log().slice(-1500) : '');
+  failed('the suite ran to its end: ' + String(e && e.message || e).split('\n')[0]);
 } finally {
   if (browser) await browser.close();
-  if (hub) { try { hub.kill('SIGTERM'); } catch (_) { /* gone */ } await hub.status; }
+  if (hub) await hub.stop().catch(e => failed(String(e.message || e)));
   if (!Deno.env.get('PARSEH_KEEP')) await Deno.remove(TMP, {recursive: true});
 }
+done();

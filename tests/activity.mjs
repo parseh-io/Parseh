@@ -1,5 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 import { chromium } from 'npm:playwright-core@1.52.0';
+import { check, done, sleep } from './lib/check.mjs';
+import { startServer } from './lib/server.mjs';
 // Run: CHROME_BIN=/path/to/chrome PARSEH_PYTHON=/path/to/python3 deno run --allow-all tests/activity.mjs
 //      ACTIVITY_SHOTS=<dir> also saves what each page looks like while the work runs
 //
@@ -48,16 +50,6 @@ const SHOTS = Deno.env.get('ACTIVITY_SHOTS') || '';
 const SLOW = 6;
 const TMP = await Deno.makeTempDir({prefix: 'parseh-activity-'});
 const td = new TextDecoder();
-let passed = 0;
-const failed = [];
-const check = (v, m) => { if (v) { passed++; console.log('  ok', m); } else { failed.push(m); console.log('  FAIL', m); } };
-const sleep = ms => new Promise(r => setTimeout(r, ms));
-function freePort() {
-  const l = Deno.listen({hostname: '127.0.0.1', port: 0});
-  const p = l.addr.port;
-  l.close();
-  return p;
-}
 
 // the toolbox: the fixture book with its reader, the library page, a
 // bundle of the book to bring back, and the stores the hub writes into
@@ -190,7 +182,8 @@ function shownIn(sel) {
 const shown = (page, sel) => page.evaluate(shownIn, sel);
 const PILL = '#parseh-activity .pa-pill';
 const PANEL = '#parseh-working';
-async function until(page, fn, arg, ms, what) {
+// a page's own condition, waited for: false on a timeout, said, and the check that holds it is red with its words
+async function waitIn(page, fn, arg, ms, what) {
   try { await page.waitForFunction(fn, arg, {timeout: ms, polling: 100}); return true; }
   catch (_) { console.log('  (timed out waiting: ' + what + ')'); return false; }
 }
@@ -207,21 +200,13 @@ async function rectOf(page, sel) {
 }
 
 let hub = null, browser = null;
-const log = [];
+
 try {
   const b = await new Deno.Command(PY, {args: ['-c', BUILD, TMP], cwd: root, stdout: 'piped', stderr: 'piped'}).output();
   if (b.code) throw Error('the toolbox could not be built:\n' + td.decode(b.stderr) + td.decode(b.stdout));
-  const port = freePort();
-  hub = new Deno.Command(PY, {args: ['-c', SERVE, TMP, String(port), String(SLOW)], cwd: root,
-                              stdout: 'piped', stderr: 'piped'}).spawn();
-  for (const s of [hub.stdout, hub.stderr])
-    (async () => { for await (const c of s.pipeThrough(new TextDecoderStream())) log.push(c); })();
-  const B = `http://127.0.0.1:${port}`;
-  for (const t = Date.now();;) {
-    try { const r = await fetch(B + '/__activity'); await r.body?.cancel(); if (r.ok) break; } catch (_) {}
-    if (Date.now() - t > 60000) throw Error('the hub did not start:\n' + log.join(''));
-    await sleep(250);
-  }
+  await Deno.writeTextFile(TMP + '/serve_activity.py', SERVE);
+  hub = await startServer({harness: TMP + '/serve_activity.py', args: [TMP, '{port}', String(SLOW)], ready: '/__activity'});
+  const B = hub.base;
   browser = await chromium.launch({executablePath: Deno.env.get('CHROME_BIN'), headless: true});
   // a note on the book, to open over its reader in d)
   const made = await fetch(B + '/books/english/mini-en/notes/api/docs', {method: 'POST',
@@ -250,9 +235,9 @@ try {
     let s = await shown(lib, PILL);
     check(s.ok && /Working: Uploading mini-en-book\.zip/.test(s.text) && Date.now() - t0 < 1500,
           'the books page shows the upload at once, on the screen: ' + JSON.stringify(s));
-    check(await until(lib, says, [PILL, 'mini-en-book\\.zip.*\\(\\d'], 4000, 'the server\'s label'),
+    check(await waitIn(lib, says, [PILL, 'mini-en-book\\.zip.*\\(\\d'], 4000, 'the server\'s label'),
           'and then the server\'s words for it, with the size');
-    check(await until(hubp, says, [PANEL, 'Uploading .*mini-en-book\\.zip'], 3000, 'the hub panel'),
+    check(await waitIn(hubp, says, [PANEL, 'Uploading .*mini-en-book\\.zip'], 3000, 'the hub panel'),
           'the hub, in another tab, lists it in its panel within a moment');
     s = await shown(hubp, PANEL);
     check(s.ok, 'the hub\'s panel is on the screen, under the brand: ' + JSON.stringify(s.rect));
@@ -264,7 +249,7 @@ try {
     // panel was there in two runs of ten, and not in four seconds on a loaded computer.  So the tab is the one in front
     // (it is what somebody who is looking at the panel has), and the pill is waited for
     await hubp.bringToFront();
-    const quiet = await until(hubp, () => document.getElementById('parseh-activity').classList.contains('pa-quiet'),
+    const quiet = await waitIn(hubp, () => document.getElementById('parseh-activity').classList.contains('pa-quiet'),
                               null, 10000, 'the hub\'s pill steps aside');
     check(quiet, 'the hub\'s pill steps aside while the panel is in sight');
     // ... and out of the keyboard's way: Tab from the page's last control
@@ -281,13 +266,13 @@ try {
     check(!(tabbed.inPill && tabbed.quiet), 'and is no stop on Tab while it is shrunk: ' + JSON.stringify(tabbed));
     await lib.bringToFront();
     await hubp.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
-    check(await until(hubp, () => !document.getElementById('parseh-activity').classList.contains('pa-quiet'),
+    check(await waitIn(hubp, () => !document.getElementById('parseh-activity').classList.contains('pa-quiet'),
                       null, 2000, 'the pill back'), 'and comes back once the panel is scrolled away');
     s = await shown(hubp, PILL);
     check(s.ok && /Uploading/.test(s.text), 'the hub\'s pill is on the screen then: ' + JSON.stringify(s.rect));
     if (SHOTS) await hubp.screenshot({path: `${SHOTS}/hub-${w}.png`});
     await hubp.evaluate(() => window.scrollTo(0, 0));
-    check(await until(studio, says, [PILL, 'Uploading'], 7000, 'the studio pill'),
+    check(await waitIn(studio, says, [PILL, 'Uploading'], 7000, 'the studio pill'),
           'the studio\'s library, which does not load parseh.js, shows it too');
     s = await shown(studio, PILL);
     const accent = await studio.evaluate(() => getComputedStyle(document.body).getPropertyValue('--accent').trim());
@@ -298,7 +283,7 @@ try {
     // the reader is a page built once and kept on disk: it gets the list
     // through the parseh.js it links, with no rebuild
     const reader = await open('/books/english/mini-en/reader/');
-    check(await until(reader, says, [PILL, 'Uploading'], 4000, 'the reader pill'),
+    check(await waitIn(reader, says, [PILL, 'Uploading'], 4000, 'the reader pill'),
           'the book reader, opened meanwhile, shows it too');
     s = await shown(reader, PILL);
     const head = await rectOf(reader, 'header');
@@ -315,11 +300,11 @@ try {
       s = await shown(lib, PILL);
       check(barGone && s.ok, 'on a phone the bar goes away on scrolling and the pill stays: ' + barGone + ' ' + JSON.stringify(s.rect));
     }
-    check(await until(lib, () => /already|replace|is in/.test(document.getElementById('takemsg').textContent),
+    check(await waitIn(lib, () => /already|replace|is in/.test(document.getElementById('takemsg').textContent),
                       null, (SLOW + 6) * 1000, 'the answer'), 'the upload is answered');
     for (const [p, name] of [[lib, 'books page'], [hubp, 'hub'], [studio, 'studio'], [reader, 'reader']]) {
-      check(await until(p, gone, PILL, 6000, name + ' pill gone') &&
-            await until(p, gone, PANEL, 1000, name + ' panel gone'),
+      check(await waitIn(p, gone, PILL, 6000, name + ' pill gone') &&
+            await waitIn(p, gone, PANEL, 1000, name + ' panel gone'),
             'and the ' + name + ' is clear again once it is over');
     }
 
@@ -353,7 +338,7 @@ try {
     check(/[?&]job=[a-z0-9]{12}$/.test(at.during), 'the click carried a token: ' + at.during);
 
     // c) the stop button while it runs: the question names the work
-    check(await until(hubp, says, [PANEL, 'Packing .*The Clock and the Wind'], 3000, 'hub label'),
+    check(await waitIn(hubp, says, [PANEL, 'Packing .*The Clock and the Wind'], 3000, 'hub label'),
           'the hub lists the download while it is packed');
     await hubp.bringToFront();
     const asked = new Promise(r => hubp.once('dialog', d => { r(d.message()); d.dismiss(); }));
@@ -390,8 +375,8 @@ try {
           packing.length + ' of ' + diary.length + ' looks');
     check(await reader.evaluate(was => document.querySelector('header a.dl').getAttribute('href') === was, at.was),
           'and the link itself is as it was');
-    check(await until(reader, gone, PILL, 6000, 'reader pill gone'), 'and then nothing');
-    check(await until(hubp, gone, PANEL, 6000, 'hub panel gone'), 'and the hub is clear');
+    check(await waitIn(reader, gone, PILL, 6000, 'reader pill gone'), 'and then nothing');
+    check(await waitIn(hubp, gone, PANEL, 6000, 'hub panel gone'), 'and the hub is clear');
 
     // d) a note over the reader, and a recording uploaded from inside it
     await reader.bringToFront();
@@ -408,7 +393,7 @@ try {
     await cdp.send('Network.emulateNetworkConditions', {offline: false, latency: 20,
       downloadThroughput: -1, uploadThroughput: 1e6});
     await frame.setInputFiles('#audio-upload', TMP + '/big.wav');
-    check(await until(reader, says, [PILL, 'Uploading'], 3000, 'the note upload'),
+    check(await waitIn(reader, says, [PILL, 'Uploading'], 3000, 'the note upload'),
           'an upload from inside a note is on the reader\'s pill');
     s = await shown(reader, PILL);
     const back = await reader.evaluate(() => !document.getElementById('ntback').hidden);
@@ -417,7 +402,7 @@ try {
     if (SHOTS) await reader.screenshot({path: `${SHOTS}/note-${w}.png`});
     await cdp.send('Network.emulateNetworkConditions', {offline: false, latency: 0,
       downloadThroughput: -1, uploadThroughput: -1});
-    check(await until(reader, gone, PILL, 15000, 'note upload over'), 'and gone once it is in');
+    check(await waitIn(reader, gone, PILL, 15000, 'note upload over'), 'and gone once it is in');
     await reader.evaluate(() => ntShut());
 
     // e) the reader's two build buttons: the pill names the book from the
@@ -435,27 +420,26 @@ try {
         return look('#parseh-activity .pa-pill');
       }, [btn, shownIn.toString()]);
       check(first.ok && first.text === named, `the reader's ${btn} names the book at the click: ` + JSON.stringify(first.text));
-      check(await until(reader, says, [PILL, '^Done: ' + want], 12000, btn + ' done'), 'and says "Done" when it is built');
+      check(await waitIn(reader, says, [PILL, '^Done: ' + want], 12000, btn + ' done'), 'and says "Done" when it is built');
       const diary = [first.text, ...await reader.evaluate(() => { clearInterval(window.__diaryTimer); return window.__diary; })];
       const working = diary.filter(t => /^Working:/.test(t));
       check(working.length >= 10 && working.every(t => t === named) && !diary.some(t => /of the (PDF|reader)\b/.test(t)),
             'and says nothing else while it builds, never "of the PDF" or "of the reader": ' +
             JSON.stringify([...new Set(diary)]));
-      check(await until(reader, gone, PILL, 6000, btn + ' pill gone'), 'and then nothing');
+      check(await waitIn(reader, gone, PILL, 6000, btn + ' pill gone'), 'and then nothing');
     }
 
     check(!errors.length, 'no script errors: ' + errors.join(' | '));
     await ctx.close();
   }
-  check(!/Traceback/.test(log.join('')), 'no traceback in the hub\'s log');
-  if (failed.length) throw Error('FAIL: ' + failed.length + ' check(s):\n  ' + failed.join('\n  '));
-  console.log(`\nactivity: ${passed} checks passed`);
+  check(!/Traceback/.test(hub.log()), 'no traceback in the hub\'s log');
 } catch (e) {
   console.log(e.stack || e);
-  console.log('hub log tail:\n' + log.join('').slice(-3000));
-  Deno.exitCode = 1;
+  if (hub) console.log('hub log tail:\n' + hub.log().slice(-3000));
+  check(false, 'the suite ran to its end: ' + String(e && e.message || e).split('\n')[0]);
 } finally {
   if (browser) await browser.close();
-  if (hub) { try { hub.kill('SIGTERM'); await hub.status; } catch (_) {} }
+  if (hub) await hub.stop().catch(e => check(false, String(e.message || e)));
   await Deno.remove(TMP, {recursive: true}).catch(() => {});
 }
+done();

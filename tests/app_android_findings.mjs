@@ -2,14 +2,12 @@
 /* Android's published-release findings, exercised on the launcher's keyed server and touch page.
    Delay two real responses to reproduce the ordering of the system picker and the WebView resume. */
 import {startDevice, ROOT} from './lib/applaunch.mjs';
+import { check, done, counts } from './lib/check.mjs';
 
 const dev = await startDevice({tree: 'seeded', headless: true});
 const p = dev.page;
-const results = [];
-function check(label, ok, observed) {
-  console.log((ok ? 'ok ' : 'FAIL ') + label, observed);
-  results.push(ok);
-}
+// the label first, as this suite has always written it; the toolbox's soft check records it (red at done())
+const see = (label, ok, observed) => check(!!ok, label, observed);
 async function holdResponse(pattern, method) {
   const ready = Promise.withResolvers(), resume = Promise.withResolvers();
   await p.route(pattern, async route => {
@@ -47,7 +45,7 @@ async function picker() {
   upload.release();
   await p.locator('#files .dk-btn').first().waitFor({timeout: 2500}).catch(() => {});
   const after = await p.locator('#files').innerText();
-  check('a picked Markdown file survives the draft read and can supply its header', row.includes('lesson.md') &&
+  see('a picked Markdown file survives the draft read and can supply its header', row.includes('lesson.md') &&
         after.includes('Its header') && !errors.length, {after, errors});
   await p.unrouteAll({behavior: 'wait'});
 }
@@ -101,7 +99,7 @@ async function killedUpload() {
         ready = await p.locator('#r-title').innerText().catch(() => '');
       }
     }
-    check('a Markdown file whose upload was killed says so and is chosen again, then added', /did not finish; choose it again/.test(row) &&
+    see('a Markdown file whose upload was killed says so and is chosen again, then added', /did not finish; choose it again/.test(row) &&
           can && /added/.test(after) && /1 document added/.test(ready) && !errors.length, {row, after, ready, errors});
   } finally {
     hang.resolve();
@@ -131,7 +129,7 @@ async function archivePicker(kind, path) {
     upload.release();
     await p.locator('#s-what.dk-current').waitFor();
     const title = await p.locator('#w-title').innerText();
-    check(kind + ' archive survives the older draft and reaches its preview', chosen.includes(path.split('/').pop()) &&
+    see(kind + ' archive survives the older draft and reaches its preview', chosen.includes(path.split('/').pop()) &&
           !!title.trim(), {chosen, title});
   } finally {
     draft.release();
@@ -182,7 +180,7 @@ async function videoPickers() {
   await p.locator('#film-send .af-sendline').getByText('is in').waitFor({timeout: 15000}).catch(() => {});
   const film = {picked: await p.locator('#film-picked').innerText(), line: await p.locator('#film-send .af-sendline').innerText(),
                 kept: await p.evaluate(async () => (await (await fetch('/__drafts/add%3Avideo')).json()).draft?.value?.data?.film?.name)};
-  check('a picked film survives the older draft and is copied in', film.picked.includes('clip.wav') && /is in/.test(film.line) &&
+  see('a picked film survives the older draft and is copied in', film.picked.includes('clip.wav') && /is in/.test(film.line) &&
         film.kept === 'clip.wav', film);
   await p.locator('#s-lang.dk-current').waitFor({timeout: 5000});
   await p.locator('#flow [data-dk=next]').tap();
@@ -204,7 +202,7 @@ async function videoPickers() {
               film: await p.locator('#film-picked').innerText()};
   await p.evaluate(() => new Promise(r => setTimeout(r, 1200)));      // its save
   tr.kept = await p.evaluate(async () => ((await (await fetch('/__drafts/add%3Avideo')).json()).draft?.value?.fields?.['v-tr'] || '').slice(0, 80));
-  check('a picked subtitle file survives the older draft and fills the transcript', tr.field.includes(firstLine) &&
+  see('a picked subtitle file survives the older draft and fills the transcript', tr.field.includes(firstLine) &&
         tr.kept.includes(firstLine) && tr.step === 's-tr' && tr.film.includes('clip.wav'), tr);
 }
 async function killedFilm() {
@@ -263,7 +261,7 @@ async function killedFilm() {
     const kept = await p.evaluate(async () => (await (await fetch('/__drafts/add%3Avideo')).json()).draft?.value?.data?.film);
     const whole = kept && kept.path ? (await Deno.stat(kept.path).catch(() => ({size: -1}))).size : -1;
     state = {said, have, again, puts: [...puts], kept, whole, size: wav.length};
-    check('a film whose send was killed says so, and chosen again goes on from its last piece, whole',
+    see('a film whose send was killed says so, and chosen again goes on from its last piece, whole',
           /did not finish/.test(said) && have.have === 4 << 20 && !have.done && again.up === first.up && again.have === 4 << 20 &&
           puts.length > 0 && puts[0] === 4 << 20 && !puts.includes(0) && whole === wav.length, state);
   } finally {
@@ -295,7 +293,7 @@ async function otherPickers() {
     await p.locator('#done').waitFor();
     const copy = await Deno.readFile(dev.tree + '/root/books/french/mini-fr/audio/conte.wav');
     const source = await Deno.readFile(files['conte.wav']);
-    check('recording survives the older receipt and attaches the chosen audio', verdict.includes('Long enough') &&
+    see('recording survives the older receipt and attaches the chosen audio', verdict.includes('Long enough') &&
           source.length === copy.length && source.every((b, i) => b === copy[i]), {verdict, bytes: copy.length});
   } finally {
     receipt.release();
@@ -311,7 +309,7 @@ async function inbox() {
     const row = result.body.files.find(r => r.name === name + '.parseh-later.json');
     const ok = name === 'bad' ? row?.error === 'not a Review later file' :
                row?.source?.name === 'Example Reader' && row[name === 'first' ? 'added' : 'ignored'] === 5;
-    check(name + ' share receipt after opening Review later', ok, result.body);
+    see(name + ' share receipt after opening Review later', ok, result.body);
   }
 }
 async function news(kind, path, ago = 120) {
@@ -364,14 +362,14 @@ async function news(kind, path, ago = 120) {
   await p.waitForTimeout(ago ? 2000 : 500);
   const pill = await p.evaluate(() => window.__pillSaid);
   const label = kind + (ago ? '' : ' (ending while open)');
-  check(label + ' job result visible and linked before acknowledgment', shown.some(t => t.includes(thing)) &&
+  see(label + ' job result visible and linked before acknowledgment', shown.some(t => t.includes(thing)) &&
         href.includes(link) && linkedAtAck && !unread.length, {shown, href, linkedAtAck, unread});
   // The pill's "Done" is a moment's news for an end seen while the page is open (lib/activity.js, sayDone); the
   // notice is the result itself, the same on every page (docs/app-ui.md, "As built (a0.7.2)" item 5).
-  if (kind !== 'editor') check(label + ': the Activity pill says the end only when it happened while the page was open',
+  if (kind !== 'editor') see(label + ': the Activity pill says the end only when it happened while the page was open',
                                pill === !ago, {pill, ago});
   if (kind === 'editor') {
-    check('editor kept its draft, selection and focus', new URL(p.url()).pathname === path &&
+    see('editor kept its draft, selection and focus', new URL(p.url()).pathname === path &&
           await p.locator('#src').evaluate(e => e.value === 'A draft I am still writing' && e === document.activeElement),
           await p.locator('#src').inputValue());
   }
@@ -395,7 +393,7 @@ async function limitedBuild() {
   const refusal = p.getByText(/portrait.heic:/).first();
   await refusal.waitFor({state: 'visible'});
   const words = await refusal.innerText();
-  check('HEIC refusal gives an action available on this device', /Save the picture as a JPEG/.test(words) &&
+  see('HEIC refusal gives an action available on this device', /Save the picture as a JPEG/.test(words) &&
         !words.includes('Settings'), words);
   await dev.open('/books/chinese/mini-zh/reader/');
   await p.locator('#am-edit').tap();
@@ -403,7 +401,7 @@ async function limitedBuild() {
   await p.locator('.dk-pencil:visible').tap();
   await p.locator('.ws-whynot:visible').tap();
   const why = await p.locator('.ws-why:visible').innerText();
-  check('Chinese reader explains manual word division in this app', why.includes('Chinese') &&
+  see('Chinese reader explains manual word division in this app', why.includes('Chinese') &&
         why.includes('by hand') && !why.includes('Settings'), why);
 }
 try {
@@ -421,6 +419,6 @@ try {
 } finally {
   await dev.close();
   // the count, as the other suites say it (a0.7.5)
-  console.log('app_android_findings: ' + results.filter(Boolean).length + ' passed, ' + results.filter(ok => !ok).length + ' failed');
+  console.log('app_android_findings: ' + JSON.stringify(counts()));
 }
-if (results.some(ok => !ok)) Deno.exit(1);
+done();

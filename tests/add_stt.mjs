@@ -1,5 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 import { chromium } from 'npm:playwright-core@1.52.0';
+import { assert, eq, until, sleep, done, failed } from './lib/check.mjs';
+import { startServer } from './lib/server.mjs';
 // Run: CHROME_BIN=/path/to/chrome PARSEH_PYTHON=/path/to/python3 deno run --allow-all tests/add_stt.mjs
 //      ADD_STT_ONLY=a,c   runs only those sections
 //      ADD_STT_SHOTS=<dir>  keeps a screenshot of the block in every state, language,
@@ -49,20 +51,6 @@ const SHOTS = Deno.env.get('ADD_STT_SHOTS') || '';
 const ONLY = (Deno.env.get('ADD_STT_ONLY') || '').split(',').filter(Boolean);
 const TMP = await Deno.makeTempDir({prefix: 'parseh-add-stt-'});
 const td = new TextDecoder();
-let passed = 0;
-const assert = (v, m) => { if (!v) throw Error('FAIL: ' + m); passed++; console.log('  ok', m); };
-const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
-const eq = (got, want, m) => assert(same(got, want), m + (same(got, want) ? '' : ': got ' + JSON.stringify(got) + ' want ' + JSON.stringify(want)));
-const sleep = ms => new Promise(r => setTimeout(r, ms));
-async function until(fn, what, ms = 20000) {
-  const t = Date.now();
-  for (;;) {
-    const v = await fn();
-    if (v) return v;
-    if (Date.now() - t > ms) throw Error('FAIL: timed out: ' + what);
-    await sleep(60);
-  }
-}
 async function run(cmd, args) {
   const o = await new Deno.Command(cmd, {args, cwd: root, stdout: 'piped', stderr: 'piped'}).output();
   return {code: o.code, out: td.decode(o.stdout), err: td.decode(o.stderr)};
@@ -74,12 +62,6 @@ async function names(dir, re = /./) {
   return out.sort();
 }
 const readJson = async p => JSON.parse(await Deno.readTextFile(p));
-function freePort() {
-  const l = Deno.listen({hostname: '127.0.0.1', port: 0});
-  const p = l.addr.port;
-  l.close();
-  return p;
-}
 
 /* ---------------------------------------------------------------- the tree and the hub */
 const TREE = TMP + '/tree', FAKE = TMP + '/fake', ROOT = TREE + '/root', VIDEOS = ROOT + '/youtube/videos';
@@ -153,19 +135,9 @@ ytpages.oembed_why = lambda vid: ({"title": "A video", "channel": "A channel"}, 
 sys.argv = ['serve.py', '--http', '--local', port]
 serve.main()
 `;
-const port = freePort(), log = [];
-const hub = new Deno.Command(PY, {args: ['-c', BOOT, TREE, String(port)], cwd: root, stdout: 'piped', stderr: 'piped'}).spawn();
-for (const s of [hub.stdout, hub.stderr])
-  (async () => { for await (const chunk of s.pipeThrough(new TextDecoderStream())) log.push(chunk); })();
-const BASE = `http://127.0.0.1:${port}`;
-{
-  const t = Date.now();
-  for (;;) {
-    try { const r = await fetch(BASE + '/lookup/api/speech', {method: 'POST', body: '{}'}); if (r.ok) break; } catch (_) {}
-    if (Date.now() - t > 60000) throw Error('the hub did not start:\n' + log.join(''));
-    await sleep(250);
-  }
-}
+await Deno.writeTextFile(TMP + '/boot_add_stt.py', BOOT);
+const hub = await startServer({harness: TMP + '/boot_add_stt.py', args: [TREE, '{port}'], ready: '/lookup/'});
+const BASE = hub.base, port = hub.port;
 const api = async (path, body) => {
   const r = await fetch(BASE + path, {method: 'POST', headers: {'content-type': 'application/json'}, body: JSON.stringify(body || {})});
   return {status: r.status, j: await r.json()};
@@ -230,7 +202,7 @@ const shown = (page, sel) => page.evaluate(sel => {
 const text = (page, sel) => page.evaluate(sel => (document.querySelector(sel) || {}).textContent || '', sel);
 const value = (page, sel) => page.inputValue(sel);
 const phase = page => page.evaluate(() => document.getElementById('stt').getAttribute('data-state'));
-const inPhase = (page, ph, what, ms = 20000) => until(async () => (await phase(page)) === ph, what || `the block is ${ph}`, ms);
+const inPhase = (page, ph, what, ms = 20000) => until(async () => (await phase(page)) === ph, what || `the block is ${ph}`, {ms});
 async function reviewAndUse(page) {
   const before = await value(page, '#transcript');
   await inPhase(page, 'review', 'post-ASR transcript workspace', 60000);
@@ -534,13 +506,13 @@ await section('c2', 'while a film is transcribed: what is held, and Cancel', asy
   await page.click('.path[data-src="yt"]', {force: true});
   eq(await toast(), HELD, 'the other source card answers: ' + HELD);
   eq([await shown(page, '#src-film'), await shown(page, '#src-yt')], [true, false], 'and the source did not change');
-  await sleep(1600);
+  await sleep(1600);   // addstt.js says SAY_LOCKED at most once in 1.5 s: the next answer must be a new toast
   await page.selectOption('#lang', 'ar', {force: true});
   eq([await value(page, '#lang'), await toast()], ['fa', HELD], 'the language is put back, and says why');
-  await sleep(1600);
+  await sleep(1600);   // addstt.js's 1.5 s between two SAY_LOCKED toasts
   await page.selectOption('#stt_model', 'large-v3', {force: true});
   eq([await value(page, '#stt_model'), await toast()], ['large-v3-turbo', HELD], 'so is the model');
-  await sleep(1600);
+  await sleep(1600);   // addstt.js's 1.5 s between two SAY_LOCKED toasts
   await page.click('#path', {force: true});
   await page.keyboard.type('zzz');
   eq([await value(page, '#path'), await toast()], [f, HELD], 'and the film\'s path cannot be typed into');
@@ -581,7 +553,7 @@ await section('c3', 'never over a person\'s words unasked; the prompt made stale
   await page.fill('#transcript', PANEL_MINE);
   // a prompt for an LLM, prepared from the transcript
   await page.click('#prepare');
-  await until(async () => /captions/.test(await text(page, '#pinfo')), 'the prompt is prepared', 20000);
+  await until(async () => /captions/.test(await text(page, '#pinfo')), 'the prompt is prepared', {ms: 20000});
   assert(await shown(page, '#pshow') && await shown(page, '#pinfo'), 'it is prepared and shown');
   // asked, and "no": nothing starts, nothing changes
   page.answer = false;
@@ -618,7 +590,7 @@ await section('c3', 'never over a person\'s words unasked; the prompt made stale
   await page.selectOption('#stt_proc', 'cpu');
   assert(await shown(page, '#stt_tied'), 'changing the processor keeps the box tied');
   // an LLM prompt is stale the moment the box, the video or the word list changes by typing
-  const prepare = async () => { await page.click('#prepare'); await until(async () => /captions/.test(await text(page, '#pinfo')), 'prepared', 20000); };
+  const prepare = async () => { await page.click('#prepare'); await until(async () => /captions/.test(await text(page, '#pinfo')), 'prepared', {ms: 20000}); };
   await prepare();
   await page.click('#transcript'); await page.keyboard.press('End'); await page.keyboard.type(' ');
   eq([await shown(page, '#pshow'), await shown(page, '#pinfo')], [false, false], 'typing in the transcript makes a prepared prompt stale');
@@ -768,7 +740,7 @@ await section('d', 'failures are sentences, and nothing is left stuck', async ()
   await page.fill('#transcript', '');
   await page.route('**/transcribe/status', r => r.abort());
   await page.click('#stt_go');
-  await until(async () => /has not answered for a moment/.test(await text(page, '#stt_note')), 'silence is said', 30000);
+  await until(async () => /has not answered for a moment/.test(await text(page, '#stt_note')), 'silence is said', {ms: 30000});
   eq(await phase(page), 'working', 'and is not a verdict: it goes on waiting');
   await page.unroute('**/transcribe/status');
   await reviewAndUse(page);
@@ -837,7 +809,8 @@ await section('d2', 'a reload finds a running job again; nothing is left stuck',
   await page.reload();
   await page.waitForSelector('#transcript', {state: 'visible'});
   await blockReady(page);
-  await sleep(600);
+  await until(async () => (await phase(page)) === 'idle' && !(await page.$eval('#path', e => e.readOnly)),
+              'the job the computer forgot let go', {ms: 10000});
   eq([await phase(page), await page.$eval('#path', e => e.readOnly)], ['idle', false], 'a job the computer no longer knows is let go');
   await context.close();
 });
@@ -1123,7 +1096,7 @@ await section('f', 'every language, two widths, three themes, left to right and 
     // and at work, with the video held in its frame of words
     await chooseFilm(page, {lang: 'ja', seconds: 4});
     await page.click('#stt_go');
-    await until(async () => /Loading|Transcribing/.test(await say(page)), `${label}: at work`, 30000);
+    await until(async () => /Loading|Transcribing/.test(await say(page)), `${label}: at work`, {ms: 30000});
     await shot(page, `f-working-${width}-${theme}-${dir}`);
     eq(await fits(page), [], `${label}: the block at work fits`);
     assert(await shown(page, '#stt_bar') && await shown(page, '#stt_cancel'), `${label}: a bar and Cancel`);
@@ -1139,16 +1112,16 @@ await section('f', 'every language, two widths, three themes, left to right and 
 assert(errors.length === 0, 'no page error and no failed request: ' + JSON.stringify(errors));
 // the worker's own traceback goes to the hub's log (never to a page), and the only ones
 // here are the card that was MADE to fail (section d)
-const tracebacks = log.join('').split('Traceback (most recent call last)').slice(1);
+const tracebacks = hub.log().split('Traceback (most recent call last)').slice(1);
 assert(tracebacks.every(t => /RuntimeError: boom/.test(t)), `no traceback in the hub's log but the card made to fail (${tracebacks.length})`);
-console.log(`\nadd_stt: ${passed} checks passed`);
 } catch (e) {
   console.log(e.stack || e);
   console.log('section:', current, ' page errors:', JSON.stringify(errors));
-  console.log('hub log tail:\n' + log.join('').slice(-3000));
-  Deno.exitCode = 1;
+  console.log('hub log tail:\n' + hub.log().slice(-3000));
+  failed('the suite ran to its end: ' + String(e && e.message || e).split('\n')[0]);
 } finally {
   await browser.close();
-  try { hub.kill('SIGTERM'); await hub.status; } catch (_) {}
+  await hub.stop().catch(e => failed(String(e.message || e)));
   await Deno.remove(TMP, {recursive: true}).catch(() => {});
 }
+done();

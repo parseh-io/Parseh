@@ -53,7 +53,7 @@ try {
   if (!paired.body.ok) throw Error('pairing: ' + JSON.stringify(paired.body));
   const before = Date.now() / 1000;
   await dev.devicePost('/settings/api/devices/sync-now', {});
-  for (let t = Date.now(); Date.now() - t < 1800000; await sleep(1000)) {
+  for (let t = Date.now(); Date.now() - t < 1800000; await sleep(1000)) {   // the sync's state asked once a second, up to 30 min
     const st = (await dev.devicePost('/settings/api/devices/overview')).body.status;
     const ps = Object.values((st && st.partners) || {});
     if (ps.length && ps.every(p => p.state !== 'running' && (p.last_ok || 0) >= before)) break;
@@ -65,7 +65,7 @@ try {
     const p = await dev.page.context().newPage();
     await p.goto(dev.base + (T.go || {'/books/': '/m/books/', '/youtube/': '/m/videos/'}[T.door] || T.door), {timeout: 120000});
     await p.waitForFunction(T.shown, null, {timeout: 120000, polling: 100});
-    await sleep(1000);
+    await sleep(1000);   // a measurement's set-up: the page left open a second to keep what it last knew, as on his device
     await p.close();
   }
   await dev.page.context().close();
