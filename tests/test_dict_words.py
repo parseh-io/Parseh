@@ -157,6 +157,10 @@ class Translations(Case):
         self.assertEqual(c.execute("SELECT word FROM translation WHERE lang='fa' AND folded='سگ'").fetchall(),
                          [("سگ",)])
         self.assertEqual(dict(c.execute("SELECT key, value FROM meta"))["translations"], "6")
+        # the page a person reads, which a credit links to -- never the data file (meta "url", hundreds of MB)
+        meta = dict(c.execute("SELECT key, value FROM meta"))
+        self.assertEqual(meta["home"], "https://kaikki.org/dictionary/English/")
+        self.assertTrue(meta["url"].endswith(".jsonl"))
         c.close()
 
     def test_an_older_dictionary_has_none(self):
