@@ -83,6 +83,10 @@ except ImportError:                                           # pragma: no cover
     synctouch = None
 
 WORDS_DIR = os.path.join(ROOT, "words")
+# THE SHAPE OF words/ (lib/version.py, parseh-words; a0.8.7): pair.json, schedule/, sets/, sentences/, undo/,
+# blocked.json and here.json as this module writes them.  The files carry no number of their own; this one says the
+# shape a Parseh writes, so an update that changes it copies words/ first and one going back is warned.
+WORDS_FORMAT = 1
 
 DEFAULTS = {"direction": "production", "new_per_day": 20, "reviews_per_day": 200,
             "build_sentence": False, "full_sentence": True, "typed": True, "pictures": True,

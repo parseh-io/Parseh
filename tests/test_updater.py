@@ -201,7 +201,9 @@ class Rules(unittest.TestCase):
                     "mt/fa-en/model.bin", "youtube/videos/en/v/video.json", updater.MANIFEST,
                     "stt/models/large-v3/model.bin", "stt/runtime/1-cp312/ctranslate2/_ext.so",
                     "stt/tmp/job.pcm", "arasaac/pictograms/6964.png", "arasaac/manifest.json",
-                    "serve.log", ".serve.pid", ""):
+                    "serve.log", ".serve.pid", "",
+                    # the Words door's learning state (a0.8.7): a manifest naming it is refused
+                    "words/fa-en/schedule/%D8%A8.json", "words/fa-en/pair.json", "words/x"):
             self.assertTrue(updater.guard(rel), rel)
         for rel in ("lib/a.py", "books/.gitkeep", "config/.gitkeep", "clips/README.md",
                     "exercises/README.md", "html-guide/site/index.html", "serve.bat"):
@@ -776,6 +778,61 @@ class Helper(Case):
         self.assertIn("Put back", self.page_now_with_copies())
         with self.assertRaises(updater.Refused):
             updater.put_back_content(self.root, "no-such-job")
+
+    # THE WORDS DOOR'S LEARNING STATE (a0.8.7, the coordinator, 12-25): words/ joined PERSONAL and CONTENT
+    WORDS = {"words/fa-en/pair.json": b'{"settings": {"new_per_day": 120}}',
+             "words/fa-en/schedule/%D8%A8%D9%84.json": b'{"key": "\xd8\xa8\xd9\x84", "state": {"reps": 3}}',
+             "words/fa-en/sets/c5497066.json": b'{"id": "c5497066", "name": "Useful"}',
+             "words/fa-en/sentences/s1.json": b'{"fa": "x"}',
+             "words/fa-en/undo/20261216T015104-62ce23de.json": b'{"kind": "forget", "files": {}}',
+             "words/fa-en/blocked.json": b'{"refs": {}}',
+             "words/fa-en/here.json": b'{"reset_at": null}'}
+
+    def put_words(self):
+        for rel, data in self.WORDS.items():
+            p = Path(self.root, rel)
+            p.parent.mkdir(parents=True, exist_ok=True)
+            p.write_bytes(data)
+
+    def words_intact(self):
+        for rel, data in self.WORDS.items():
+            self.assertEqual(Path(self.root, rel).read_bytes(), data, rel)
+
+    def test_an_a086_shaped_install_keeps_its_words_exactly(self):
+        # an install as a0.8.6 left it: a manifest with no words/ file and the person's words/ beside it; the update
+        # names no words/ file either, so nothing under words/ is written, deleted or moved
+        install(self.root, A, "a0.3.2")
+        put_mine(self.root)
+        self.put_words()
+        before = {rel: os.stat(Path(self.root, rel)).st_mtime_ns for rel in self.WORDS}
+        job, r = self.update_to(B, "a0.3.3")
+        self.assertTrue(r["ok"], r)
+        self.words_intact()
+        self.assertEqual({rel: os.stat(Path(self.root, rel)).st_mtime_ns for rel in self.WORDS}, before)
+        self.assertEqual([p for p in (r.get("foreign") or []) + (r.get("deleted") or []) if p.startswith("words/")], [])
+
+    def test_an_old_manifest_naming_a_words_file_does_not_delete_it(self):
+        # a manifest that once named words/x (none ever did) cannot make the next update delete the person's file
+        files = dict(A, **{"words/fa-en/pair.json": (b"{}", 0o644)})
+        install(self.root, files, "a0.3.2")
+        Path(self.root, "words/fa-en/pair.json").write_bytes(self.WORDS["words/fa-en/pair.json"])
+        _job, r = self.update_to(B, "a0.3.3")
+        self.assertTrue(r["ok"], r)
+        self.assertEqual(Path(self.root, "words/fa-en/pair.json").read_bytes(), self.WORDS["words/fa-en/pair.json"])
+
+    def test_a_raised_format_copies_the_words_and_puts_them_back(self):
+        install(self.root, A, "a0.3.2")
+        put_mine(self.root)
+        self.put_words()
+        job, r = self.update_to(B, "a0.3.3", formats=dict(FORMATS, **{"parseh-words": 2}))
+        self.assertTrue(r["ok"], r)
+        content = Path(self.root, updater.WORK, "jobs", job["id"], "content")
+        for rel, data in self.WORDS.items():          # every file, the undo copies included
+            self.assertEqual((content / rel).read_bytes(), data, rel)
+        sched = Path(self.root, "words/fa-en/schedule/%D8%A8%D9%84.json")
+        sched.write_bytes(b'{"migrated": "badly"}')
+        updater.put_back_content(self.root, job["id"])
+        self.words_intact()
 
     def test_an_update_that_changes_no_format_copies_nothing(self):
         install(self.root, A, "a0.3.2")
