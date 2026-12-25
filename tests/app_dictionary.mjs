@@ -35,6 +35,10 @@ const text = p => p.evaluate(() => document.body.innerText.replace(/\s+/g, ' '))
 Deno.env.set('PARSEH_TRANSLATORS', FIX + '/fixedline.py');          // the computer's (the partner takes this env)
 const RUN = Deno.env.get('DD_RUN') || `${Deno.env.get('HOME')}/.cache/parseh-tests-tmp/applauncher/run-dict-${crypto.randomUUID().slice(0, 8)}`;
 await py(['tests/dictdoor_harness.py', 'fixture', RUN + '/device/dict']);
+// THE COMPUTER HAS NO DICTIONARY OF ITS OWN, whatever this checkout's dict/ holds (core's tree links twenty): its
+// tree's own empty dict/ (tests/cardkit_harness.py reads a tree's dict/ where it has one), so it can gloss no pair and
+// says so, and its door says no Italian dictionary is here, on any computer
+await Deno.mkdir(RUN + '/partner/dict', {recursive: true});
 const dev = await startDevice({tree: 'empty', partner: true, form: 'phone', run: RUN, keep: !!Deno.env.get('KEEP_RUN'),
   env: {PARSEH_TRANSLATORS: FIX + '/pageline.py'}});       // a page-run translator, none of it installed: none here
 async function shoot(page, name) {

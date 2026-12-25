@@ -306,7 +306,10 @@ Wherever the door names an own dictionary (its block on a search, the source lin
 line, the same word in another dictionary) it gives the source's `credit.by` from lib/languages.json in its own
 wording, never shortened (`by`). A licence may ask for it: the Ministry of Education's Revised Mandarin Chinese
 Dictionary (zh.moe, CC BY-ND 3.0 TW) asks for its sentence with the version. The door shows such an entry as stored,
-in traditional characters, with nothing converted to simplified and nothing cut.
+in traditional characters, with nothing converted to simplified and nothing cut. A simplified query finds it by
+another spelling of the same letters (`variant`, core's `letters.variants`, the step `resolve.find` takes first):
+书 finds 書, and the page says "script: the traditional spelling". The door asks `owndict.entries` with
+`quoted=True`: it shows each entry whole with its credit, which a `"derive": false` source allows.
 
 ## Arabic: found through its analyzer
 

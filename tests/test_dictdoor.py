@@ -47,11 +47,21 @@ class DictionaryDoor(unittest.TestCase):
         self.assertEqual(self.heads(dictdoor.search("it", "case")), [("casa", "form")])
 
     def test_the_endings_find_what_no_form_row_lists(self):
-        # no form row for کتاب‌ها: the readers' own rules take -hā off, with nothing but the dictionary here
-        r = dictdoor.search("fa", "کتاب‌ها")
+        # no form row for کتاب‌ها: the readers' own rules take -hā off, with nothing but the dictionary here -- and no
+        # analyzer, whatever this computer has installed (core's tree has one, which reads it first)
+        with mock.patch.object(dictdoor, "_has_analyzer", lambda c: False):
+            r = dictdoor.search("fa", "کتاب‌ها")
         self.assertEqual(self.heads(r), [("کتاب", "lemma")])
         self.assertIn("endings", r["tried"])
         self.assertTrue(r["entries"][0]["how"])
+
+    def test_with_an_analyzer_its_lemma_comes_before_the_endings(self):
+        # the other condition, made here: an analyzer that reads کتاب‌ها as کتاب finds it, and the endings are not needed
+        with mock.patch.object(dictdoor, "_has_analyzer", lambda c: True), \
+                mock.patch.object(dictdoor, "_analyzer_lemmas", lambda c, w: ["کتاب"] if w == "کتاب‌ها" else []):
+            r = dictdoor.search("fa", "کتاب‌ها")
+        self.assertEqual([e["headword"] for e in r["entries"]], ["کتاب"])
+        self.assertIn("analyzer", r["tried"])
 
     def test_nothing_found_says_why(self):
         r = dictdoor.search("it", "andavo")
@@ -91,6 +101,29 @@ class DictionaryDoor(unittest.TestCase):
         e = dictdoor.entry("fa", r["entries"][0]["id"])
         self.assertEqual(e["source"]["by"], by)
         self.assertTrue(all(g.get("by") is not None for g in e.get("elsewhere") or ()))
+
+    def test_a_dictionary_never_derived_from_is_still_shown_whole(self):
+        # "derive": false (zh.moe, CC BY-ND 3.0 TW): owndict.entries leaves such a source out unless the caller says
+        # quoted=True; the door shows each entry whole with its credit, so it says so -- its search and the same word
+        # in another dictionary find it as before (the dict lane's 149730d9, core's and the coordinator's ruling)
+        import owndict
+        real = owndict._all
+        with mock.patch.object(owndict, "_all", lambda code: [dict(x, derive=False) for x in real(code)]):
+            self.assertEqual(owndict.entries("fa", "دست"), [], "the stand-in did not mark the source never derived from")
+            r = dictdoor.search("fa", "دست")
+            self.assertEqual(self.heads(r), [("دست", "")])
+            self.assertEqual(self.heads(dictdoor.search("fa", "رفتم")), [("رفتن", "form")])
+            e = dictdoor.entry("fa", r["entries"][0]["id"])
+            self.assertEqual(e["headword"], "دست")
+
+    def test_another_spelling_of_the_same_letters_finds_the_entry(self):
+        # letters.variants (core's, as resolve.find uses it): a simplified 书 finds the traditional 書 as stored, the
+        # way said; here a made-up variant of دست stands in for it
+        with mock.patch.object(dictdoor, "_variants", lambda c, w: [("دست", "a made-up spelling")] if w == "دصت" else []):
+            r = dictdoor.search("fa", "دصت")
+        self.assertEqual([e["headword"] for e in r["entries"]], ["دست"])
+        self.assertIn("variant", r["tried"])
+        self.assertIn("a made-up spelling", " ".join(str(e["how"]) for e in r["entries"]))
 
     def test_prefix_suggestions(self):
         r = dictdoor.search("fa", "رف")

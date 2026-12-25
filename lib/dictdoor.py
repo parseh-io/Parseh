@@ -204,6 +204,16 @@ def _ending_routes(code, word):
     return []
 
 
+def _variants(code, word):
+    """The other spellings of the same letters, each with its why (core's letters.variants, as resolve.find reads
+    them): a simplified 书 is the traditional 書 the Ministry's dictionary stores.  [] where letters says none."""
+    try:
+        import letters
+        return [(v, why) for v, why in letters.variants(code, word) if v != word]
+    except Exception:                   # noqa: BLE001  no lib/letters.py, or nothing for this language
+        return []
+
+
 def _has_rules(code):
     with contextlib.suppress(Exception):
         import lookup
@@ -299,7 +309,8 @@ def search(code, q):
                 if r not in out_:
                     out_.append(r)
         return out_
-    ways = (("forms", True, form_rows),
+    ways = (("variant", True, lambda: _variants(code, q)),
+            ("forms", True, form_rows),
             ("analyzer", _has_analyzer(code), lambda: [(w, "the analyzer reads it as %s" % w)
                                                        for w in _analyzer_lemmas(code, q)]),
             ("bilingual", _has_bilingual(code), lambda: [(w, "the dictionary's look-up reads it as %s" % w)
@@ -318,7 +329,7 @@ def search(code, q):
 
     def entries_of(form):
         if form not in found:
-            found[form] = od.entries(code, form, usual_first=False)
+            found[form] = od.entries(code, form, usual_first=False, quoted=True)   # shown whole, credited
         return found[form]
 
     as_written = entries_of(q)
@@ -491,7 +502,7 @@ def elsewhere(code, headword, eid, ss=None):
     other pages), in the registry's order: [{"source", "name", "licence", "entries": [brief]}] -- each dictionary in
     its own right, none merged; each entry opened on its own page, where its Translate and Gloss are its own."""
     od = _owndict()
-    hits = [x for x in od.entries(code, headword, usual_first=False) if x.get("via") == "" and x["id"] != eid]
+    hits = [x for x in od.entries(code, headword, usual_first=False, quoted=True) if x.get("via") == "" and x["id"] != eid]
     out = []
     for src in (ss if ss is not None else sources(code)):
         if not src["installed"]:
