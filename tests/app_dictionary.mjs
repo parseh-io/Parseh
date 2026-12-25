@@ -128,7 +128,7 @@ try {
   check(/49 MB will be downloaded/.test(sh) && /free/i.test(sh),
         'its Get says the size and the room on the device before anything is downloaded');
   // the sheet as it is (dev.shots would load the page again in each form, closing the folds and the sheet)
-  if (SHOTS) await page.screenshot({path: SHOTS + '/settings-get--light--phone.png', fullPage: false});
+  if (SHOTS) await page.screenshot({path: SHOTS + '/settings-get--phone.png', fullPage: false});
   await page.getByRole('button', {name: 'Cancel'}).click();
   check(true, 'cancelled: nothing downloaded');
 
