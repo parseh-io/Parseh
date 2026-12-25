@@ -1,0 +1,121 @@
+{
+ "fa": {
+  "door_alone": {
+   "established_wrong": 3,
+   "new_wrong": 4,
+   "new_right": 47,
+   "differ": 20,
+   "better": 19,
+   "same": 1,
+   "worse": 0,
+   "passes": false,
+   "missing": 0,
+   "established_present_not_first": 2,
+   "new_present_not_first": 1
+  },
+  "row": "off",
+  "word": "off"
+ },
+ "fr": {
+  "door_alone": {
+   "established_wrong": 1,
+   "new_wrong": 1,
+   "new_right": 53,
+   "differ": 12,
+   "better": 3,
+   "same": 3,
+   "worse": 6,
+   "passes": false,
+   "missing": 0,
+   "established_present_not_first": 2,
+   "new_present_not_first": 0
+  },
+  "row": "off",
+  "word": "off"
+ },
+ "es": {
+  "door_alone": {
+   "established_wrong": 0,
+   "new_wrong": 1,
+   "new_right": 52,
+   "differ": 8,
+   "better": 0,
+   "same": 6,
+   "worse": 2,
+   "passes": false,
+   "missing": 0,
+   "established_present_not_first": 3,
+   "new_present_not_first": 3
+  },
+  "row": "off",
+  "word": "off"
+ },
+ "de": {
+  "door_alone": {
+   "established_wrong": 0,
+   "new_wrong": 0,
+   "new_right": 53,
+   "differ": 8,
+   "better": 4,
+   "same": 4,
+   "worse": 0,
+   "passes": true,
+   "missing": 0,
+   "established_present_not_first": 5,
+   "new_present_not_first": 1
+  },
+  "row": "on",
+  "word": "the default, with open causes"
+ },
+ "it": {
+  "door_alone": {
+   "established_wrong": 0,
+   "new_wrong": 0,
+   "new_right": 56,
+   "differ": 9,
+   "better": 2,
+   "same": 6,
+   "worse": 1,
+   "passes": true,
+   "missing": 0,
+   "established_present_not_first": 3,
+   "new_present_not_first": 1
+  },
+  "row": "on",
+  "word": "the default, with open causes"
+ },
+ "tr": {
+  "door_alone": {
+   "established_wrong": 0,
+   "new_wrong": 0,
+   "new_right": 55,
+   "differ": 25,
+   "better": 22,
+   "same": 2,
+   "worse": 1,
+   "passes": true,
+   "missing": 0,
+   "established_present_not_first": 1,
+   "new_present_not_first": 1
+  },
+  "row": "on",
+  "word": "complete"
+ },
+ "ca": {
+  "door_alone": {
+   "established_wrong": 0,
+   "new_wrong": 0,
+   "new_right": 51,
+   "differ": 8,
+   "better": 2,
+   "same": 3,
+   "worse": 3,
+   "passes": false,
+   "missing": 0,
+   "established_present_not_first": 2,
+   "new_present_not_first": 1
+  },
+  "row": "off",
+  "word": "off"
+ }
+}

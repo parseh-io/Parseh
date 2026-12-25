@@ -98,3 +98,34 @@ Per path: reader 32 (fr 7, de 2, it 4, fa 9, es 3, tr 1, ca 6); door 61 (fr 12, 
 The reader's path is measured by the page's own answer (`glossing.read_sentence`). Seed 1231 already shows that
 it does not move with the lookup (0 of 420 differ), so it passes rule (c) trivially. Its absolute count is the
 glossing's, not the lookup's. The door's path decides every row, as it did.
+
+## a0.8.8, first item: the glossing's own (the coordinator's ruling of 12-25, not in a0.8.7)
+
+They reach the measured glossing (the 180 and eighteen measured rows), so they are not mended in a0.8.7. They
+belong to the glossing's lemma, part of speech and vote (lib/glossing.py, lib/glossunits.py), not the lookup.
+
+The engine's lemma or part of speech in the sentence (9):
+- fr *revenue* (Je suis revenue à moi): lemma revenue, VERB; the verb is revenir.
+- fr *passée* (est passée de 97 morts): lemma passé, VERB; the verb is passer.
+- fr *tous* (tous les cinq ans): lemma tous, ADJ; the lemma is tout.
+- de *verwandt* (miteinander verwandt sein): lemma verwenden; the word is the adjective verwandt.
+- it *giusto* (con giusto il 51,3%): NOUN; an adverb, "just".
+- it *fatti* (verifica dei fatti): lemma fare; the noun fatto.
+- fa *خوبیه* (آدم خوبیه): lemma خوبی; the colloquial خوب + ی + ه (است).
+- fa *باز* (باز نمی‌شناخت): ADJ; the adverb "again".
+- ca *bon* (bon aspecte): lemma bon; the adjective bo.
+
+A name given a common word's entry by the engine (5):
+- fr *CC* (une licence CC) → cc.
+- de *Twitter* (auf Twitter) → twittern.
+- fa *بارو* (رود بارو) → بارو, the rampart.
+- tr *Anna* (Anna Williams) → an.
+- ca *Roja* (la mar Roja) → roja.
+
+## M5, not built (the coordinator's ruling of 12-25)
+
+The door is reached by typing, and from a text only by a word of an entry's EXAMPLE sentence or a related word in the
+door itself (lib/dictdoor.js .dd-w and rel(): /dictionary/<code>/?q=<the bare form>, nothing else passed). The reader,
+the player, the Vocabulary list, the Words door and the extension never open the door's entries for a word of a text.
+For the release that links a text's word to the door: the page sends the sentence's hash, the server takes that
+sentence's analysis and asks resolve.in_sentence (6200ae82) to order the entries; about 60 lines.
