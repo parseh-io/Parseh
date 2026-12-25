@@ -17,8 +17,10 @@ Two things read it (the owner, 2026-12-25, questions 2 and 5):
 - THE DEFAULT WAY (`way`): Parseh itself where what is installed for the pair reaches a row marked `default`, the LLM
   elsewhere. A person's own choice on a glossing sheet always stands (the pages keep it in localStorage).
 
-A row is REACHED when every part it names is installed for the pair (more installed is fine), and, where it says
-"line": "joint", only where the joint division applies for the pair on this install (glossing.line_for). Rows are filled at
+A row is REACHED when every part it names is installed for the pair (more installed is fine), where it says
+"line": "joint", only where the joint division applies for the pair on this install (glossing.line_for), and only
+where each side of the pair that declares an own dictionary has one installed (`own_missing`: every row was measured
+with them). Rows are filled at
 integration from the final measures, and which ones count as the default is put to the owner then: until then the
 file has no rows and nothing changes for anyone.  Tests point FILE at a fixture."""
 import json
@@ -42,6 +44,31 @@ def _on_its_line(code, gloss, r):
         return bool(glossing.line_for(code, gloss)["joint"])
     except Exception:                   # noqa: BLE001  no answer: the row is not reached
         return False
+
+
+def own_missing(code, gloss):
+    """The languages of the pair (the text's, the learner's) that declare an own dictionary (lib/languages.json, a
+    source of a format other than "bilingual") and have none installed: every row was measured with them (the
+    evaluation lanes' heads), and they move the gloss line, so a row is not reached without them."""
+    try:
+        import owndict
+    except ImportError:                 # noqa: BLE001
+        return []
+    out = []
+    for c in dict.fromkeys(x.split("-")[0] for x in (code, gloss)):
+        try:
+            declared = [x for x in owndict._all(c) if x.get("format") != "bilingual"]
+            here = [x for x in owndict.installed_sources(c) if x.get("format") != "bilingual"]
+        except Exception:               # noqa: BLE001  a language the registry does not know: nothing declared
+            declared, here = [], []
+        if declared and not here:
+            out.append(c)
+    return out
+
+
+def _measured_here(code, gloss, r):
+    """The row's line applies here, and the own dictionaries it was measured with are installed."""
+    return _on_its_line(code, gloss, r) and not ("dictionary" in r["parts"] and own_missing(code, gloss))
 
 
 def _clean(r):
@@ -95,7 +122,7 @@ def reached(code, gloss, installed, variety=None):
     """The measure that speaks for what is installed: of the rows every part of which is installed, the one with the
     most parts -> the row, or None (nothing measured that this install reaches)."""
     have = set(installed or ())
-    got = [r for r in of_pair(code, gloss, variety) if set(r["parts"]) <= have and _on_its_line(code, gloss, r)]
+    got = [r for r in of_pair(code, gloss, variety) if set(r["parts"]) <= have and _measured_here(code, gloss, r)]
     return got[-1] if got else None
 
 
@@ -103,7 +130,7 @@ def way(code, gloss, installed, variety=None):
     """The default way of glossing for the pair: "own" (Parseh itself) where what is installed reaches a row marked
     default, "llm" elsewhere."""
     have = set(installed or ())
-    return "own" if any(r["default"] and set(r["parts"]) <= have and _on_its_line(code, gloss, r)
+    return "own" if any(r["default"] and set(r["parts"]) <= have and _measured_here(code, gloss, r)
                         for r in of_pair(code, gloss, variety)) else "llm"
 
 
