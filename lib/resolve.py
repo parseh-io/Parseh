@@ -926,6 +926,16 @@ def find(code, form, *, sources=None, variety=None, analyze=True, forms_too=Fals
                 best[key] = got
             continue
         got = _written(code, key, kind, x, c, form, [])
+        if kind == "own" and form[:1].isupper() and not form.endswith(".") and \
+                not any(cd["headword"] == form for cd in got):
+            # M27: a word typed with its capital that no entry writes so (Ud, which the fold gives as ud, the oud),
+            # whose spelling with a full stop is an abbreviation's entry (Ud., usted): that abbreviation first
+            ab = [dict(cd, how=[_step("as-written", "with its full stop")] + cd["how"][1:])
+                  for cd in _written(code, key, kind, x, c, form + ".", [])
+                  if cd["headword"] == form + "." and (_pos_of(kind, c, cd, None) or "").lower() in _ABBREV]
+            if ab:
+                ids = {cd["id"] for cd in ab}
+                got = ab + [cd for cd in got if cd["id"] not in ids]
         if got and kind == "own" and engine is not None and rules(code).get("form_before_spelling") \
                 and not _engine_heads(engine, form) and all(
                 (cd["how"] or [{}])[-1].get("step") == "spelling"
@@ -1138,6 +1148,8 @@ def shown_order(code, form, entries):
         # an abbreviation's (Italian ha, the hectare's symbol, after avere); one whose first sense the language's data
         # names a letter's name (rules' "letter_name": Spanish ve, the letter, after ir and ver)
         pos = (e.get("pos") or "").lower()
+        if (e.get("headword") or "") == form + ".":
+            return False            # M27: the abbreviation the word typed without its full stop is (Ud: Ud.)
         if pos in _LETTER and len(e.get("headword") or "") == 1 or pos in _ABBREV:
             return True
         s0 = (e.get("senses") or [{}])[0] or {}

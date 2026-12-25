@@ -1535,3 +1535,38 @@ class AVerbLemmaThatMeetsNoVerb(Own):
              mock.patch.object(resolve, "_engine_form_heads", return_value=[]):
             got = list(dict.fromkeys(c["headword"] for c in resolve.find("tr", "tanıtmakla", sources=["tr.wiktionary"])))
         self.assertEqual(got[:2], ["tanıtmak", "tanımak"])
+
+
+class AnAbbreviationTypedWithoutItsFullStop(Own):
+    """M27 (round three; the read of seed 1233: Ud, usted's abbreviation, answered by ud, the oud): a word typed with
+    its capital that no entry writes so, whose spelling with a full stop is an abbreviation's entry (Ud.), shows that
+    abbreviation first; a word an entry writes exactly as typed (Japan) adds none."""
+
+    def setUp(self):
+        super().setUp()
+        import analyzer
+        p = mock.patch.object(analyzer, "available", return_value=False)
+        p.start()
+        self.addCleanup(p.stop)
+        resolve._LEMMAS.clear()
+        w = owndict.Writer(owndict.path_for("es.wiktionary"), "es")
+        for word, pos in (("ud", "noun"), ("Ud.", "abbrev"), ("Sr.", "abbrev"), ("Sol", "propn"), ("Sol.", "abbrev"),
+                          ("de", "adp"), ("de.", "abbrev")):
+            w.add({"word": word, "pos": pos, "senses": [sense("Sentido.")]})
+        w.close({"name": "Spanish Wiktionary", "rules": "3", "language": "es"})
+
+    def heads(self, form):
+        with mock.patch.object(resolve, "_engine", return_value=[]):
+            return [c["headword"] for c in resolve.find("es", form, sources=["es.wiktionary"])]
+
+    def test_the_abbreviation_first(self):
+        self.assertEqual(self.heads("Ud")[:2], ["Ud.", "ud"])
+        self.assertEqual(self.heads("Sr"), ["Sr."])
+
+    def test_at_the_door_too(self):
+        with mock.patch.object(resolve, "_engine", return_value=[]), resolve.reader("es", True):
+            self.assertEqual([e["headword"] for e in owndict.entries("es", "Ud", quoted=True)][:1], ["Ud."])
+
+    def test_none_where_an_entry_writes_the_word_so(self):
+        self.assertNotIn("Sol.", self.heads("Sol"))
+        self.assertNotIn("de.", self.heads("de"))
