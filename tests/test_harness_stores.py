@@ -59,6 +59,9 @@ HARNESSES = {
     # tests/glosscount_page.mjs); it serves through cardkit_harness.serve_it, and points the lexicon, the counts and
     # the tasks at its tree
     "glossjob_harness.py": "cardkit_harness.py",
+    # a0.8.7: the Dictionary door (tests/app_dictionary.mjs, tests/app_owncopy.mjs fixtures); it serves through
+    # cardkit_harness.serve_it in its own temporary tree, the door's dict/ and dictionary/ stores in it
+    "dictdoor_harness.py": "cardkit_harness.py",
     "backups_harness.py": "redirects",
     "cardkit_harness.py": "redirects",
     # a0.8.0: the Words door's pages (tests/words_door.mjs); it also points the corpus, words, dict and arasaac stores at its tree
