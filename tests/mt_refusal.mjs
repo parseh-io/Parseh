@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 import { chromium } from 'npm:playwright-core@1.52.0';
-import { assert, done, eq, failed, sleep, until } from './lib/check.mjs';
+import { assert, done, eq, failed as failedTell, sleep, until } from './lib/check.mjs';
 import { startServer } from './lib/server.mjs';
 import { gearSwitch } from './lib/gear_driver.mjs';
 // Run: CHROME_BIN=/path/to/chrome PARSEH_PYTHON=/path/to/python3 deno run --allow-all tests/mt_refusal.mjs
@@ -502,5 +502,5 @@ try {
   if (configAfter !== configBefore && !failure) failure = Error('FAIL: the checkout\'s config/ changed');
   await Deno.remove(TMP, {recursive: true}).catch(() => {});
 }
-if (failure) { failed(String(failure.message || failure)); console.log(log.join('').slice(-3000)); }
+if (failure) { failedTell(String(failure.message || failure)); console.log(log.join('').slice(-3000)); }
 done();
