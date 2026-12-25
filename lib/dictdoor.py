@@ -1,0 +1,735 @@
+#!/usr/bin/env python3
+# SPDX-License-Identifier: GPL-3.0-or-later
+"""THE DICTIONARY DOOR (a0.8.7, docs/dictionary.md): the dictionaries written IN the language being read, searched
+and opened -- lib/owndict.py's files, dict/<code>.own.<key>.db, and for English its own dictionary dict/en.db.
+
+The door reads them and nothing else; it never changes what a file holds.  An entry's page adds three things, each
+its own button: the translation of its definitions and examples (the page's seam, lib/mt.js; on a device without a
+translator for the pair, a paired computer's through the jobs of lib/syncjobs.py), Parseh's own gloss of them
+(lib/glossing.py, on a computer; sent from a device), and the review of that gloss by an LLM (REVIEW_SKILL, off: the
+skill is not built in a0.8.7).
+
+KEPT.  A translation and a gloss, once made, are kept by entry and by a hash of the sentence: one JSON file an entry
+under STORE/<code>/, {"id", "headword", "translation": {"<to>": {hash: {...}}}, "gloss": {"<to>": {hash: {...}}}}.
+A revisit draws them at once and costs nothing.  (The pages lane's Texts shelf keeps a pasted text's glosses by
+sentence hash too: the two are to be one store, docs/dictionary.md "Glossing"; until then this is the door's own.)
+
+FINDING A WORD, in this order (docs/dictionary.md "Finding a word"): the word itself (as written, folded, through a
+redirect, through the form table: owndict.entries); where that finds nothing, the lemmas an analyzer gives where one
+is installed, then the lemmas the bilingual dictionary's look-up gives where it is installed, then the language's own
+endings taken off (lib/lang/<code>.lookup.json, the readers' rules: no file but the dictionary needed, so it works on
+a device with only the own-language file); then the longer entries the word belongs to (owndict.units); then the
+headwords that begin with what was typed.  Where nothing is found the answer says which ways were tried and what
+would find more (`missing`), so a page never says "nothing found" without saying why.
+
+The doors, under /dictionary/api/:
+    GET  langs                         -> {"langs": [{code, name, native, dir, sources: [...], installed}], "to"}
+    GET  search  ?lang&q               -> {"entries", "units", "starting", "sources", "tried", "missing"}
+    GET  entry   ?lang&id&to           -> the Entry + "units", "sentences", "kept", "source"
+    POST keep    {lang, id, to, kind: "translation", items: [{hash, text, by}]}
+    POST gloss   {lang, id, to, keys?} -> {"gloss": {hash: {...}}, "left": n}       (a computer only)
+    GET  where   ?lang&to              -> the paired computers and whether each can (as the Words door's)
+    POST send    {lang, id, to, kind: "translate", computer, keys?} -> {"jobs": [{hash, job}]}
+    GET  follow  ?jobs=<id,...>&lang&id&to -> {"jobs": [{job, hash, state, say, reason}], "kept"}
+    POST cancel  {jobs}
+"""
+import contextlib
+import hashlib
+import html
+import json
+import os
+import re
+import sys
+import threading
+import time
+import unicodedata
+
+HERE = os.path.dirname(os.path.realpath(__file__))
+ROOT = os.path.dirname(HERE)
+sys.path.insert(0, HERE)
+import languages                                               # noqa: E402
+
+BASE = "/dictionary"
+STORE = None            # where the kept translations and glosses are: <the server's root>/dictionary, unless set
+_AT = {"root": ROOT}    # the server's root, as serve.py hands it on each request (a harness moves serve.ROOT)
+GLOSS_MAX = 40          # sentences glossed (or sent) a press; the page offers the rest after
+STARTING_MAX = 20       # suggestions: headwords that begin with what was typed
+UNITS_MAX = 60          # the longer entries a word belongs to, on the search's page
+REVIEW_SKILL = False    # THE LLM'S REVIEW: drawn only once the review skill of a0.8.7 exists (not built)
+_LOCK = threading.RLock()
+
+
+class DoorError(Exception):
+    def __init__(self, msg, status=400):
+        Exception.__init__(self, msg)
+        self.status = status
+
+
+def esc(s):
+    return html.escape(str(s if s is not None else ""), quote=True)
+
+
+# ---------------------------------------------------------------- the languages and their sources
+
+def _owndict():
+    import owndict
+    return owndict
+
+
+def base_code(code):
+    """A variety ("ar-eg", ar.egy) reads its base language's dictionaries."""
+    L = languages.get(code)
+    if L is None:
+        raise DoorError("No such language: %s" % code, 404)
+    return L.code.split("-")[0]
+
+
+def sources(code):
+    """The language's own dictionaries as the door names them: [{"id", "name", "what", "licence", "url",
+    "installed", "entries", "download", "size", "older"}], in the order declared."""
+    od = _owndict()
+    out = []
+    for x in od.sources(code):
+        a = od.about(x["id"]) if x.get("format") != "bilingual" else {}
+        inst = od.installed(x["id"]) and (x.get("format") != "bilingual" or bool(od._conn(od.path_for(x["id"]))))
+        size = a.get("size") or 0
+        if not size and inst:
+            with contextlib.suppress(OSError):
+                size = os.path.getsize(od.path_for(x["id"]))
+        out.append({"id": x["id"], "name": x.get("name") or x["key"], "what": x.get("what") or "",
+                    "licence": x.get("licence") or "", "url": x.get("url") or "", "format": x.get("format") or "",
+                    "installed": bool(inst), "entries": int(x.get("entries") or 0),
+                    "download": int(x.get("size") or 0), "size": int(size), "older": bool(a.get("older")),
+                    "bilingual": x.get("format") == "bilingual"})
+    return out
+
+
+def langs(glossed=None):
+    """Every language of the registry: those with a dictionary here first, each with its sources."""
+    rows = []
+    for L in languages.LANGS.values():
+        if "-" in L.code:
+            continue
+        ss = sources(L.code)
+        rows.append({"code": L.code, "name": L.name, "native": L.native, "dir": L.dir, "sources": ss,
+                     "installed": any(s["installed"] for s in ss), "to": default_to(L.code, glossed)})
+    rows.sort(key=lambda r: not r["installed"])
+    return rows
+
+
+def default_to(code, glossed=None):
+    """The language an entry of `code` is translated and glossed into, unless the page says: what that language's
+    books and videos are glossed in, else English (else, for English itself, Persian's or Italian's gloss)."""
+    g = (glossed or {}).get(code)
+    if g and g != code:
+        return g
+    if code != "en":
+        return "en"
+    for c in ("it", "fa"):
+        if c in languages.LANGS:
+            return c
+    return next(c for c in languages.LANGS if c != "en")
+
+
+# ---------------------------------------------------------------- finding a word
+
+def _hash(text):
+    return hashlib.sha256(unicodedata.normalize("NFC", (text or "").strip()).encode("utf-8")).hexdigest()[:16]
+
+
+def _brief(e):
+    first = ""
+    for s in e.get("senses") or ():
+        if s.get("definition"):
+            first = s["definition"]
+            break
+    return {"id": e["id"], "headword": e.get("headword") or "", "pos": e.get("pos") or "", "kind": e.get("kind") or "",
+            "via": e.get("via") or "", "of": e.get("of") or "", "tags": e.get("tags") or [],
+            "how": e.get("how") or "", "source": e.get("source") or "", "pron": e.get("pron") or "",
+            "first": first[:300], "senses": len(e.get("senses") or ())}
+
+
+def _analyzer_lemmas(code, word):
+    """The lemmas an installed analyzer gives the word ([] where none is installed, or it says nothing)."""
+    with contextlib.suppress(Exception):
+        import analyzer
+        if not analyzer.available(code):
+            return []
+        r = analyzer.analyze(code, word)
+        if not r.ok:
+            return []
+        out = []
+        for t in r.tokens:
+            for lem in t.lemmas():
+                if lem and lem != word and lem not in out:
+                    out.append(lem)
+        return out
+    return []
+
+
+def _dictionary_lemmas(code, word):
+    """The lemmas the bilingual dictionary's look-up reaches (its affix rules and form table, no model): [] where
+    the dictionary is not installed."""
+    with contextlib.suppress(Exception):
+        import lookup
+        if not lookup.available(code):
+            return []
+        r = lookup.look_up(code, word)
+        out = []
+        for w in (r or {}).get("words") or ():
+            for h in w.get("hits") or ():
+                lem = h.get("headword") or h.get("lemma") or ""
+                if lem and lem != word and lem not in out:
+                    out.append(lem)
+        return out
+    return []
+
+
+def _ending_routes(code, word):
+    """[(form, how)]: the word with the language's endings and prefixes taken off, by the readers' own rules
+    (lib/lang/<code>.lookup.json) -- the device's own means, needing nothing but the dictionary itself."""
+    with contextlib.suppress(Exception):
+        import lookup
+        L = languages.get_or_default(code)
+        if not (lookup.rules(L).get("affixes")):
+            return []
+        depths = []
+        rs = lookup._routes(word, L, depths)
+        return [(r.form, r.how, d) for r, d in zip(rs, depths) if r.kind == "affix" and r.form != word]
+    return []
+
+
+def _has_rules(code):
+    with contextlib.suppress(Exception):
+        import lookup
+        return bool(lookup.rules(languages.get_or_default(code)).get("affixes"))
+    return False
+
+
+def _has_analyzer(code):
+    with contextlib.suppress(Exception):
+        import analyzer
+        return bool(analyzer.available(code))
+    return False
+
+
+def _has_bilingual(code):
+    with contextlib.suppress(Exception):
+        import lookup
+        return bool(lookup.available(code))
+    return False
+
+
+def starting(code, text, limit=STARTING_MAX):
+    """Headwords that begin with `text`, folded, shortest first (owndict.starting once the dict lane has it)."""
+    od = _owndict()
+    if hasattr(od, "starting"):
+        return list(od.starting(code, text, limit=limit))
+    f = od.fold(text, code)
+    if not f:
+        return []
+    out, seen = [], set()
+    for x, c in od._open(code):                 # TEMPORARY, until owndict.starting: the entry_folded index, a range
+        if x.get("format") == "bilingual":
+            rows = c.execute("SELECT id, headword, pos FROM entry WHERE headword >= ? AND headword < ? "
+                             "ORDER BY length(headword), headword LIMIT ?", (text, text + "\uffff", limit * 3))
+            got = [(i, w, p, od._bi_kind(w, p)) for i, w, p in rows]
+        else:
+            got = c.execute("SELECT id, word, pos, kind FROM entry WHERE folded >= ? AND folded < ? "
+                            "ORDER BY length(folded), folded LIMIT ?", (f, f + "\uffff", limit * 3)).fetchall()
+        for i, w, p, k in got:
+            if w in seen:
+                continue
+            seen.add(w)
+            out.append({"id": od._id(code, x, i), "headword": w, "pos": p or "", "kind": k or "",
+                        "source": "%s.%s" % (code, x["key"])})
+    out.sort(key=lambda r: (len(r["headword"]), r["headword"]))
+    return out[:limit]
+
+
+def _one_each(us):
+    """The longer entries once by headword (the Persian file has دست خوش as four pages' entries): the first."""
+    seen, out = set(), []
+    for u in us:
+        if u["headword"] not in seen:
+            seen.add(u["headword"])
+            out.append(u)
+    return out
+
+
+def search(code, q):
+    """What the door finds for `q` in the language's own dictionaries (docs/dictionary.md "Finding a word")."""
+    od = _owndict()
+    code = base_code(code)
+    q = unicodedata.normalize("NFC", (q or "").strip())[:120]
+    ss = sources(code)
+    out = {"ok": True, "lang": code, "q": q, "entries": [], "units": [], "starting": [], "sources": ss,
+           "tried": [], "missing": []}
+    if not q:
+        return out
+    if not any(s["installed"] for s in ss):
+        out["missing"].append({"what": "dictionary", "why": "No dictionary in %s is here yet."
+                               % languages.get_or_default(code).name})
+        return out
+    seen = set()
+
+    def add(es, via=None, how=""):
+        for e in es:
+            if e["id"] in seen:
+                continue
+            seen.add(e["id"])
+            b = _brief(e)
+            if via:
+                b["via"], b["how"] = via, how or b["how"]
+            out["entries"].append(b)
+
+    add(od.entries(code, q, usual_first=False))
+    out["tried"].append("as written")
+    if not out["entries"]:
+        ways = (("analyzer", _has_analyzer(code), lambda: [(w, "the analyzer reads it as %s" % w)
+                                                           for w in _analyzer_lemmas(code, q)]),
+                ("bilingual", _has_bilingual(code), lambda: [(w, "the dictionary's look-up reads it as %s" % w)
+                                                             for w in _dictionary_lemmas(code, q)]),
+                ("endings", _has_rules(code), lambda: _ending_routes(code, q)))
+        for name, have, get in ways:
+            if not have:
+                continue
+            out["tried"].append(name)
+            found_at = None
+            for got in get():
+                form, how, depth = got if len(got) == 3 else got + (0,)
+                if found_at is not None and depth > found_at:
+                    break               # the fewest endings taken off that find anything, as the readers' look-up
+                n = len(out["entries"])
+                add(od.entries(code, form, usual_first=False), via="lemma", how=how)
+                if len(out["entries"]) > n and found_at is None:
+                    found_at = depth
+            if out["entries"]:
+                break
+    us = od.units(code, q)
+    if not us and out["entries"]:
+        us = od.units(code, out["entries"][0]["headword"])
+    us = _one_each(us)
+    out["units"] = [{"id": u["id"], "headword": u["headword"], "kind": u["kind"], "pos": u.get("pos") or "",
+                     "source": u["source"]} for u in us[:UNITS_MAX]]
+    out["units_more"] = max(0, len(us) - UNITS_MAX)
+    out["starting"] = [s for s in starting(code, q) if s["id"] not in seen and s["headword"] != q]
+    if not out["entries"]:
+        out["nowhere"] = forms_nowhere(code, q)
+        out["missing"] = missing(code)
+    return out
+
+
+def forms_nowhere(code, q):
+    """The lemmas a form row names for `q` that the file has no entry for: [{"lemma", "source"}].  The form is
+    known, its entry is not (Italian case -> casa, 12-25): the page says so instead of "nothing found".  TEMPORARY
+    reading of owndict's open files, until owndict answers it."""
+    od = _owndict()
+    f, out = od.fold(q, code), []
+    for x, c in od._open(code):
+        if x.get("format") == "bilingual":
+            continue
+        with contextlib.suppress(Exception):
+            for (lemma,) in c.execute("SELECT DISTINCT lemma FROM form WHERE folded = ? LIMIT 5", (f,)):
+                out.append({"lemma": lemma, "source": "%s.%s" % (code, x["key"])})
+    return out
+
+
+def missing(code):
+    """What would find more where nothing was found: [{"what", "why"}], each in words for the page."""
+    name = languages.get_or_default(code).name
+    out = []
+    if not _has_analyzer(code):
+        out.append({"what": "analyzer", "why": "A linguistic analyzer for %s would read an inflected form as its "
+                    "dictionary word (Settings → Linguistic analysis, on a computer)." % name})
+    if not _has_bilingual(code):
+        out.append({"what": "bilingual", "why": "The %s dictionary of Reading help knows more inflected forms "
+                    "(Settings → Reading help)." % name})
+    if not _has_rules(code):
+        out.append({"what": "endings", "why": "Parseh has no rules for the endings of %s words: only a word "
+                    "written as the dictionary writes it, or a form it lists, is found." % name})
+    return out
+
+
+# ---------------------------------------------------------------- an entry
+
+def _sentences(e):
+    """Every text of the entry that can be translated or glossed, in the page's order."""
+    out = []
+    for s in e.get("senses") or ():
+        if s.get("definition"):
+            out.append({"key": "s%d" % s["n"], "text": s["definition"]})
+        for m, x in enumerate(s.get("cited") or ()):
+            if x.get("text"):
+                out.append({"key": "s%d.e%d" % (s["n"], m), "text": x["text"]})
+    for x in out:
+        x["hash"] = _hash(x["text"])
+    return out
+
+
+def entry(code, eid, to=""):
+    od = _owndict()
+    code = base_code(code)
+    e = od.entry(code, eid)            # the senses in the page's order: the entry as the dictionary has it
+    if e is None:
+        raise DoorError("No such entry here: %s" % eid, 404)
+    e = dict(e)
+    e["ok"] = True
+    e["lang"] = code
+    e["to"] = to or default_to(code)
+    e["units"] = [{"id": u["id"], "headword": u["headword"], "kind": u["kind"], "source": u["source"]}
+                  for u in _one_each(od.units(code, e["headword"])) if u["id"] != eid][:UNITS_MAX]
+    e["sentences"] = _sentences(e)
+    e["source"] = next((s for s in sources(code) if s["id"] == e.get("source")), {"id": e.get("source")})
+    k = _read(code, eid)
+    e["kept"] = {"translation": (k.get("translation") or {}).get(e["to"], {}),
+                 "gloss": (k.get("gloss") or {}).get(e["to"], {})}
+    e["review"] = review_state(e) if REVIEW_SKILL else None
+    return e
+
+
+# ---------------------------------------------------------------- what is kept
+
+def _file(code, eid):
+    safe = re.sub(r"[^A-Za-z0-9._-]", "-", eid)
+    return os.path.join(STORE or os.path.join(_AT["root"], "dictionary"), code, safe + ".json")
+
+
+def _read(code, eid):
+    try:
+        with open(_file(code, eid), encoding="utf-8") as f:
+            d = json.load(f)
+        return d if isinstance(d, dict) else {}
+    except (OSError, ValueError):
+        return {}
+
+
+def _write(code, eid, d):
+    p = _file(code, eid)
+    os.makedirs(os.path.dirname(p), exist_ok=True)
+    tmp = p + ".tmp"
+    with open(tmp, "w", encoding="utf-8") as f:
+        json.dump(d, f, ensure_ascii=False, indent=1, sort_keys=True)
+    os.replace(tmp, p)
+
+
+def keep(code, eid, to, kind, items):
+    """Keep translations or glosses of an entry's sentences: {hash: value}, merged into what is kept."""
+    if kind not in ("translation", "gloss"):
+        raise DoorError("Keep a translation or a gloss.")
+    code = base_code(code)
+    e = _owndict().entry(code, eid)
+    if e is None:
+        raise DoorError("No such entry here: %s" % eid, 404)
+    hashes = {x["hash"] for x in _sentences(e)}
+    with _LOCK:
+        d = _read(code, eid)
+        d.update(id=eid, headword=e["headword"], lang=code)
+        box = d.setdefault(kind, {}).setdefault(to, {})
+        n = 0
+        for h, v in (items or {}).items():
+            if h in hashes and isinstance(v, dict):
+                box[h] = dict(v, at=int(time.time()))
+                n += 1
+        _write(code, eid, d)
+    return n
+
+
+# ---------------------------------------------------------------- glossing (a computer)
+
+def on_device():
+    with contextlib.suppress(Exception):
+        import appmode
+        return bool(appmode.on())
+    return False
+
+
+def gloss_sentence(code, to, text):
+    """One sentence by Parseh's engine -> {"chunks": [{"fa", "tr", "kana", "en", "voc", "evidence"}]}: a chunk a
+    word or a unit of the sentence, as read_sentence chose them (no division is asked of anybody)."""
+    import glossing
+    r = glossing.read_sentence(code, to, text)
+    spans = []
+    for w in r.get("words") or ():
+        pieces = (w.get("unit") or {}).get("pieces") or [w.get("span")]
+        a, b = min(p[0] for p in pieces), max(p[1] for p in pieces)
+        if spans and a < spans[-1][1]:
+            spans[-1][1] = max(spans[-1][1], b)
+        else:
+            spans.append([a, b])
+    if not spans:
+        return {"chunks": [{"fa": text}]}
+    # each chunk runs to the next one's start, so the marks and spaces between them stay with the word before
+    cuts = [[s[0], spans[i + 1][0] if i + 1 < len(spans) else len(text)] for i, s in enumerate(spans)]
+    cuts[0][0] = 0
+    r2 = glossing.read_sentence(code, to, text, [[a, len(text[:b].rstrip())] for a, b in cuts])
+    out = []
+    for (a, b), g in zip(cuts, r2.get("chunks") or ()):
+        c = {"fa": text[a:b].strip()}
+        for k in ("tr", "kana", "en", "voc"):
+            if g.get(k):
+                c[k] = g[k]
+        if g.get("evidence"):
+            c["evidence"] = glossing.evidence_stored(g["evidence"])
+        out.append(c)
+    return {"chunks": out}
+
+
+def gloss(code, eid, to, keys=None):
+    if on_device():
+        raise DoorError("Parseh glosses nothing on this device: send it to a paired computer.", 409)
+    code = base_code(code)
+    e = _owndict().entry(code, eid)
+    if e is None:
+        raise DoorError("No such entry here: %s" % eid, 404)
+    have = (_read(code, eid).get("gloss") or {}).get(to, {})
+    todo = [s for s in _sentences(e) if s["hash"] not in have and (not keys or s["key"] in keys)]
+    done = {}
+    for s in todo[:GLOSS_MAX]:
+        done[s["hash"]] = gloss_sentence(code, to, s["text"])
+    if done:
+        keep(code, eid, to, "gloss", done)
+    kept = (_read(code, eid).get("gloss") or {}).get(to, {})
+    return {"ok": True, "gloss": kept, "left": max(0, len(todo) - GLOSS_MAX)}
+
+
+# ---------------------------------------------------------------- the review (hidden: REVIEW_SKILL)
+
+def review_state(e):
+    """How many kept chunks of the entry's gloss a review would read (glossing.review_pending)."""
+    import glossing
+    n = 0
+    for g in (e.get("kept") or {}).get("gloss", {}).values():
+        n += sum(1 for c in g.get("chunks") or () if glossing.review_pending(c))
+    return {"pending": n}
+
+
+# ---------------------------------------------------------------- sending (a device)
+
+def where(code, to):
+    import wordsafter
+    return wordsafter.where({"code": base_code(code), "gloss": to})
+
+
+def send(code, eid, to, kind, computer, keys=None):
+    """Each sentence not yet translated becomes a `translate` job offered to `computer` (the Words door's way)."""
+    if kind != "translate":
+        raise DoorError("Only translating is sent from here yet: glossing waits for the gloss job.", 409)
+    import wordsafter
+    code = base_code(code)
+    e = _owndict().entry(code, eid)
+    if e is None:
+        raise DoorError("No such entry here: %s" % eid, 404)
+    have = (_read(code, eid).get("translation") or {}).get(to, {})
+    todo = [s for s in _sentences(e) if s["hash"] not in have and (not keys or s["key"] in keys)][:GLOSS_MAX]
+    jobs = []
+    for s in todo:
+        try:
+            got = wordsafter.ask({"code": code, "gloss": to, "text": s["text"][:2000], "to": computer})
+        except wordsafter.DoorError as x:
+            raise DoorError(str(x), x.status)
+        jobs.append({"hash": s["hash"], "job": got["job"], "name": got.get("name") or ""})
+    return {"ok": True, "jobs": jobs, "left": max(0, len([s for s in _sentences(e) if s["hash"] not in have]) - len(jobs))}
+
+
+def follow(code, eid, to, jobs):
+    """The jobs as the page follows them; a finished one's translation is kept at once."""
+    import wordsafter
+    out, got = [], {}
+    for j in jobs:
+        try:
+            v = wordsafter.follow({"id": j["job"]})
+        except wordsafter.DoorError:
+            v = {"state": "failed", "reason": "the job is gone"}
+        row = {"job": j["job"], "hash": j["hash"], "state": v.get("state"), "say": v.get("say") or "",
+               "reason": v.get("reason") or "", "name": v.get("name") or ""}
+        if v.get("state") == "done" and (v.get("result") or {}).get("text"):
+            got[j["hash"]] = {"text": v["result"]["text"], "by": v["result"].get("by") or {}}
+        out.append(row)
+    if got:
+        keep(code, eid, to, "translation", got)
+    kept = (_read(base_code(code), eid).get("translation") or {}).get(to, {})
+    return {"ok": True, "jobs": out, "kept": kept}
+
+
+def cancel(jobs):
+    import wordsafter
+    for j in jobs or ():
+        with contextlib.suppress(Exception):
+            wordsafter.cancel({"id": str(j)})
+    return {"ok": True}
+
+
+# ---------------------------------------------------------------- the pages
+
+def _shell(title, body, attrs=""):
+    import mobile
+    import lookuppage
+    return """<!doctype html>
+<html lang="en"><head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>%(title)s &mdash; Parseh</title>
+%(apphead)s
+<link rel="stylesheet" href="/lib/parseh.css">
+<link rel="stylesheet" href="/lib/langs.css">
+<link rel="stylesheet" href="/lib/mobile.css">
+<link rel="stylesheet" href="/lib/dictdoor.css">
+<script src="/lib/parseh.js"></script>
+<script>%(sizejs)s</script>
+<script src="/lib/mt.js" defer></script>
+<script src="/lib/dictdoor.js" defer></script>
+</head><body class="index dd-page" data-mobile-page%(attrs)s>
+<div class="parseh-bar" data-layout="browser">
+  <a class="home" href="/"><span class="glyph" lang="fa">&#x67E;</span><span class="word">Parseh</span></a>
+  <a class="where" href="/dictionary/">Dictionary</a>
+  <span class="sp"></span>
+  %(modes)s
+  <button type="button" data-parseh-theme title="theme">&#9680;</button>
+</div>
+<div class="parseh-bar m-bar" data-layout="mobile">
+  <a class="home" href="/"><span class="glyph" lang="fa">&#x67E;</span><span class="word">Parseh</span></a>
+  <span class="m-where">Dictionary</span>
+  <span class="sp"></span>
+  %(modes)s
+  <button type="button" data-parseh-theme title="theme">&#9680;</button>
+</div>
+<main class="dd-main">
+%(body)s
+</main>
+<script src="/lib/tasklist.js" defer></script>
+</body></html>
+""" % {"title": esc(title), "apphead": mobile.app_head(), "modes": mobile.mode_switch(), "sizejs": lookuppage.SIZE_JS,
+       "body": body, "attrs": attrs}
+
+
+def door_page():
+    return _shell("Dictionary", """<h1 class="idx">dictionary</h1>
+<p class="dd-line">Each language's words explained in that language, as its own dictionaries give them.</p>
+<div id="dd-root" data-dd-page="door"><p class="dd-dim">Loading&hellip;</p></div>
+<noscript><p class="sub">This page is drawn by a script, and this browser is not running it.</p></noscript>""")
+
+
+def search_page(code, q=""):
+    L = languages.get(code)
+    return _shell("Dictionary: %s" % L.name, """<h1 class="idx"><a class="dd-up" href="%(base)s/">Dictionary</a> &middot;
+<span lang="%(code)s" dir="%(dir)s">%(native)s</span></h1>
+<form class="dd-search" id="dd-form" role="search" action="%(base)s/%(code)s/" method="get">
+  <input type="search" name="q" id="dd-q" value="%(q)s" lang="%(code)s" dir="%(dir)s" autocomplete="off"
+   placeholder="A word in %(name)s" aria-label="A word in %(name)s">
+  <button type="submit" class="btn">Find</button>
+</form>
+<div id="dd-root" data-dd-page="search" data-code="%(code)s" data-dir="%(dir)s" data-name="%(name)s"></div>""" % {
+        "base": BASE, "code": esc(L.code), "dir": esc(L.dir), "native": esc(L.native), "name": esc(L.name),
+        "q": esc(q)})
+
+
+def entry_page(code, eid):
+    L = languages.get(code)
+    return _shell("Dictionary: %s" % L.name, """<h1 class="idx"><a class="dd-up" href="%(base)s/">Dictionary</a> &middot;
+<a class="dd-up" href="%(base)s/%(code)s/" lang="%(code)s" dir="%(dir)s">%(native)s</a></h1>
+<form class="dd-search" id="dd-form" role="search" action="%(base)s/%(code)s/" method="get">
+  <input type="search" name="q" id="dd-q" lang="%(code)s" dir="%(dir)s" autocomplete="off"
+   placeholder="A word in %(name)s" aria-label="A word in %(name)s">
+  <button type="submit" class="btn">Find</button>
+</form>
+<div id="dd-root" data-dd-page="entry" data-code="%(code)s" data-dir="%(dir)s" data-name="%(name)s"
+ data-id="%(id)s" data-review="%(review)s" data-device="%(device)s"><p class="dd-dim">Loading&hellip;</p></div>""" % {
+        "base": BASE, "code": esc(L.code), "dir": esc(L.dir), "native": esc(L.native), "name": esc(L.name),
+        "id": esc(eid), "review": "1" if REVIEW_SKILL else "", "device": "1" if on_device() else ""})
+
+
+STATIC = {"/lib/dictdoor.js": ("dictdoor.js", "application/javascript; charset=utf-8"),
+          "/lib/dictdoor.css": ("dictdoor.css", "text/css; charset=utf-8")}
+PAGE_RE = re.compile(r"^%s/([a-z]{2,3}(?:-[a-z]+)?)(/.*)?$" % BASE)
+
+
+def route(h, method, path, glossed=None, root=None):
+    """One request under /dictionary.  `glossed`: a function -> {code: gloss} (serve.py _glossed_in); `root` the
+    server's root, under which dictionary/ keeps what was made (serve.py's ROOT, a harness's tree)."""
+    glossed = glossed or (lambda: {})
+    if root:
+        _AT["root"] = root
+    try:
+        if path == BASE:
+            return h._redirect(BASE + "/")
+        if path.startswith(BASE + "/api/"):
+            return _api(h, method, path[len(BASE) + 5:], glossed)
+        if method != "GET":
+            return h._method_not_allowed()
+        if path in (BASE + "/", BASE + "/index.html"):
+            return h.send_html(door_page())
+        m = PAGE_RE.match(path)
+        if not m or m.group(1) not in languages.LANGS:
+            return h._not_found("no such page")
+        code, rest = m.group(1), m.group(2) or ""
+        if rest == "":
+            return h._redirect("%s/%s/" % (BASE, code))
+        if rest == "/":
+            return h.send_html(search_page(code, _q(h).get("q", "")))
+        em = re.fullmatch(r"/e/([^/]+)", rest)
+        if em:
+            from urllib.parse import unquote
+            return h.send_html(entry_page(code, unquote(em.group(1))))
+        return h._not_found("no such page")
+    except DoorError as e:
+        if path.startswith(BASE + "/api/"):
+            return h.send_json({"ok": False, "error": str(e)}, e.status)
+        return h._not_found(str(e))
+
+
+def _q(h):
+    from urllib.parse import parse_qs, urlsplit
+    return {k: v[0] for k, v in parse_qs(urlsplit(h.path).query).items()}
+
+
+GETS = ("langs", "search", "entry", "where", "follow")
+POSTS = ("keep", "gloss", "send", "cancel")
+
+
+def _api(h, method, what, glossed):
+    if what not in GETS + POSTS:
+        return h.send_json({"ok": False, "error": "no such door"}, 404)
+    if (method == "GET") != (what in GETS):
+        return h._method_not_allowed()
+    q = _q(h)
+    body = {}
+    if method == "POST":
+        try:
+            body = h._json_body()
+        except ValueError as e:
+            return h.send_json({"ok": False, "error": "the request is not JSON: %s" % e}, 400)
+        if not isinstance(body, dict):
+            body = {}
+    a = body if method == "POST" else q
+    lang = str(a.get("lang") or "")
+    to = str(a.get("to") or "") or (default_to(lang, glossed()) if lang in languages.LANGS else "en")
+    if what == "langs":
+        return h.send_json({"ok": True, "langs": langs(glossed()), "device": on_device()})
+    if lang not in languages.LANGS:
+        return h.send_json({"ok": False, "error": "Which language?"}, 400)
+    if to not in languages.LANGS:
+        return h.send_json({"ok": False, "error": "Into which language?"}, 400)
+    if what == "search":
+        return h.send_json(search(lang, q.get("q", "")))
+    eid = str(a.get("id") or "")
+    if what == "entry":
+        e = entry(lang, eid, to)
+        e["device"] = on_device()
+        return h.send_json(e)
+    if what == "keep":
+        items = {str(x.get("hash")): {"text": str(x.get("text") or ""), "by": x.get("by") or {}}
+                 for x in body.get("items") or () if isinstance(x, dict) and x.get("text")}
+        return h.send_json({"ok": True, "kept": keep(lang, eid, to, str(body.get("kind") or ""), items)})
+    if what == "gloss":
+        return h.send_json(gloss(lang, eid, to, body.get("keys")))
+    if what == "where":
+        return h.send_json(where(lang, to))
+    if what == "send":
+        return h.send_json(send(lang, eid, to, str(body.get("kind") or ""), str(body.get("computer") or ""),
+                                body.get("keys")))
+    if what == "follow":
+        jobs = [{"job": j.partition(":")[0], "hash": j.partition(":")[2]}
+                for j in (q.get("jobs") or "").split(",") if ":" in j]
+        return h.send_json(follow(lang, eid, to, jobs))
+    return h.send_json(cancel(body.get("jobs")))

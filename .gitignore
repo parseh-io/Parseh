@@ -307,3 +307,6 @@ config/sync/
 config/tasks/
 config/drafts.json
 config/drafts.json.part
+# the Dictionary door's translations and glosses of its entries (lib/dictdoor.py, a0.8.7): made on a button,
+# kept by every update
+/dictionary/

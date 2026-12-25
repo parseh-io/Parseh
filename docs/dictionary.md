@@ -52,7 +52,7 @@ Reading help.
 `GET /dictionary/api/search?lang=<code>&q=<text>` searches in this order and gives each hit once:
 
 1. **The word itself**: its headword as written or folded (`owndict.fold`), through a redirect, through the form
-   table (an inflected form leads to its lemma): `owndict.entries(code, q, usual_first=True)`. `via` says which:
+   table (an inflected form leads to its lemma): `owndict.entries(code, q)`, the senses in the page's order. `via` says which:
    `""`, `"redirect"`, `"form"` (with `of`, the lemma, and `tags`, the form's).
 2. **The bilingual dictionary's lemmas**, only where 1 found nothing and that dictionary is installed: the lemmas
    `lookup.look_up` gives for the word (no model), each looked up as in 1. `via: "lemma"`. Persian می‌روم reaches
@@ -74,8 +74,8 @@ The answer:
 
 ## An entry
 
-`GET /dictionary/api/entry?lang=<code>&id=<entry id>` gives the Entry of `owndict.entry(code, id,
-usual_first=True)` as it is: `headword`, `pron`, `prons`, `hint`, `pos`, `kind`, `labels`, `under` (the entry a unit
+`GET /dictionary/api/entry?lang=<code>&id=<entry id>` gives the Entry of `owndict.entry(code, id)`
+(the senses in the page's order, the entry as the dictionary has it) as it is: `headword`, `pron`, `prons`, `hint`, `pos`, `kind`, `labels`, `under` (the entry a unit
 belongs under), `senses` (each `n`, `definition`, `labels`, `gov`, `examples`, `cited` [{text, ref, trans}],
 `synonyms`, `antonyms`), `related` [[rel, word]], plus:
 
@@ -93,13 +93,12 @@ a word of a definition each lead to its own search or entry.
 
 ## Translating
 
-`POST /dictionary/api/translate {"lang", "to", "id"}` translates the entry's sentences into `to` (the reader's
-language for the pair; the page sends the pair it reads).
+The page translates the entry's sentences into `to` (the reader's language for the pair, chosen on the page and
+remembered per language) through the page's seam, `ParsehMT.reading` (lib/mt.js), which runs whichever translator is
+installed for the direction, in the page or on the server, and falls back to the next one. The page then posts what it
+got to `POST /dictionary/api/keep {"lang", "id", "to", "kind": "translation", "items": [{"hash", "text", "by"}]}`,
+and it is kept per (pair, hash). `ParsehMT.has` is asked first; where it answers nothing:
 
-- **Where a translator is here.** A translator that runs in the page (`lib/mt.js`) translates in the page, and the
-  page posts the result to `POST /dictionary/api/keep {"lang", "to", "kind": "translation", "items": [{"hash",
-  "text", "by"}]}`. A translator that runs on the server translates in `/dictionary/api/translate` itself. Either
-  way the result is kept per (pair, hash).
 - **On a device with no translator for the pair** the page offers **Send to <computer>**, and each sentence becomes
   one job of the existing kind `translate` (`lib/syncjobs.py`, the Words door's way: `wordsafter.where`, `ask`,
   `follow`, `cancel`), offered to the computer chosen.
