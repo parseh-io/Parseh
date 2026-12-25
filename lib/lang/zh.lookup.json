@@ -90,5 +90,7 @@
     "雖然": {"class": "CONJ", "en": "although", "it": "sebbene"},
     "因為": {"class": "CONJ", "en": "because", "it": "perché"},
     "沒有": {"class": "AUX", "en": "did not, have not", "it": "non (non ha)", "only_before_verb": true}
-  }
+  },
+  "_infix_joins": "A verb and its complement across 不 or 得 (说不清, 听得懂, 看不见), which the cutter parts: made one word where the dictionary has the whole and the join ends where a cutter's word ends (lookup._infix_joined).",
+  "infix_joins": ["不", "得"]
 }

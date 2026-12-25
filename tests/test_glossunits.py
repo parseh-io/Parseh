@@ -2732,6 +2732,33 @@ class SimplifiedCharacters(Base):
         self.assertEqual(u["certainty"], "guessed")
         self.assertEqual(set(u.get("candidates") or ()), {"發", "髮"})
 
+    @unittest.skipUnless(__import__("segmenter").available("zh"), "the Chinese cutter is not installed here")
+    def test_a_verb_and_its_complement_across_bu_or_de_are_one_word(self):
+        # the cutter parts 说|不|清, 听|得|懂, 看|不见; the dictionary has each whole (zh.lookup.json "infix_joins");
+        # a whole the dictionary has without 不 or 得 between is not this (一个|人 stays two), nor one that crosses
+        # a cutter's word (说不清|楚 of 说|不|清楚)
+        db = sqlite3.connect(lookup.path_for("zh"))
+        for eid, head, simp, sense in ((20, "說不清", "说不清", "cannot say clearly"), (21, "聽得懂", "听得懂", "to understand"),
+                                       (22, "看不見", "看不见", "cannot see"), (23, "一個人", "一个人", "alone"),
+                                       (24, "說", "说", "to say"), (25, "清楚", "清楚", "clear"), (26, "一個", "一个", "a"),
+                                       (27, "人", "人", "person"), (28, "聽", "听", "to listen"), (29, "懂", "懂", "to understand"),
+                                       (30, "看", "看", "to look"), (31, "不見", "不见", "not to see"), (32, "不", "不", "not"),
+                                       (33, "清", "清", "clear"), (34, "得", "得", "(able)"), (35, "去", "去", "to go")):
+            db.execute("INSERT INTO entry (id, headword, pos, sense) VALUES (?,?,?,?)", (eid, head, "verb", sense))
+            db.execute("INSERT INTO form (form, entry_id) VALUES (?,?)", (head, eid))
+            if simp != head:
+                db.execute("INSERT INTO form (form, entry_id, note) VALUES (?,?,?)", (simp, eid, "Simplified-Chinese"))
+        db.commit()
+        db.close()
+        lookup._CONNS.__dict__.clear()
+        glossunits._LOOKED.clear()
+        words = lambda s: ["".join(u["words"]) for u in glossunits.units("zh", s)]
+        self.assertIn("说不清", words("我说不清。"))
+        self.assertIn("听得懂", words("你听得懂吗？"))
+        self.assertIn("看不见", words("他看不见。"))
+        self.assertNotIn("一个人", words("我们一个人去。"))
+        self.assertIn("清楚", words("我说不清楚。"))
+
     def test_a_grammar_word_and_an_unconfirmed_pair_stay_as_they_were(self):
         db = sqlite3.connect(lookup.path_for("zh"))
         for eid, head, sense in ((8, "瞭", "to understand"), (9, "都", "all"), (10, "嘟", "toot")):

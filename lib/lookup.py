@@ -1590,6 +1590,7 @@ def _segment(c, text, L, cutter=False):
         # ブルック, 海吉拉).  Its word is kept where the dictionary knows it or longest match would leave a piece
         # nobody knows; where every piece longest match finds is a word and the cutter's word is not (a long
         # compound, an inflection the rules do not reach), those pieces are asked instead.
+        cut = _infix_joined(c, cut, L)
         out = []
         for word in cut:
             if len(out) >= MAX_PIECES:
@@ -1612,6 +1613,31 @@ def _segment(c, text, L, cutter=False):
                                               for k, p in enumerate(inner)) else [word])
         return out[:MAX_PIECES]
     return _greedy(c, text, L)
+
+
+def _infix_joined(c, cut, L):
+    """The cutter's words with a verb and its complement across an infix made one where the dictionary has the
+    whole (Chinese 说|不|清 -> 说不清, 听|得|懂 -> 听得懂, 看|不见 -> 看不见: lib/lang/<code>.lookup.json
+    "infix_joins", the infixes).  Only whole cutter words are joined (说不清|楚 of 说|不|清楚 is not), and only
+    across an infix (一个|人 stays two: a whole the dictionary has is not a reason to join by itself)."""
+    infixes = rules(L).get("infix_joins") or ()
+    if not infixes or len(cut) < 2:
+        return cut
+    out, i = [], 0
+    while i < len(cut):
+        w = cut[i]
+        nxt = cut[i + 1] if i + 1 < len(cut) else ""
+        if nxt in infixes and i + 2 < len(cut) and _known(c, w + nxt + cut[i + 2]):
+            out.append(w + nxt + cut[i + 2])
+            i += 3
+            continue
+        if len(nxt) > 1 and nxt[0] in infixes and _known(c, w + nxt):
+            out.append(w + nxt)
+            i += 2
+            continue
+        out.append(w)
+        i += 1
+    return out
 
 
 def _cutter_words(text, L):
