@@ -1083,5 +1083,9 @@ class JapaneseRomaji(unittest.TestCase):
         got = G.chunk_sounds("ja", "三度目に聴きに行った。", ["三度目に聴きに", "行った。"])["chunks"]
         self.assertEqual([c["kana"] for c in got], ["さんどめにききに", "いった。"])
         self.assertEqual([c["tr"] for c in got], ["sandome ni kiki ni", "itta."])
+        for text, kana, tr in (("最初の一発で", "さいしょのいっぱつで", "saisho no ippatsu de"),
+                               ("どこかに一箇所、", "どこかにいっかしょ、", "doko ka ni ikkasho,")):
+            one = G.chunk_sounds("ja", text)["chunks"][0]
+            self.assertEqual((one["kana"], one["tr"]), (kana, tr))
         with mock.patch.object(G, "RULE_JA_ROMAJI", False):
             self.assertEqual(G.chunk_sounds("ja", "行った。")["chunks"][0]["tr"], "")
