@@ -1,5 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 import { chromium } from 'npm:playwright-core@1.52.0';
+import { assert, sleep, done } from './lib/check.mjs';
+import { startServer } from './lib/server.mjs';
 // Run: CHROME_BIN=/path/to/chrome PARSEH_PYTHON=/path/to/python3 deno run --allow-all tests/book_cards.mjs
 //      BOOK_CARDS_SHOTS=<dir> also saves the card sheet in each destination, at
 //      desktop and at phone width
@@ -56,10 +58,7 @@ const PY = Deno.env.get('PARSEH_PYTHON') || 'python3';
 const SHOTS = Deno.env.get('BOOK_CARDS_SHOTS') || '';
 const TMP = await Deno.makeTempDir({prefix: 'parseh-book-cards-'});
 const td = new TextDecoder();
-let passed = 0;
-const assert = (v, m) => { if (!v) throw Error('FAIL: ' + m); passed++; console.log('  ok', m); };
-const near = (a, b, tol) => Math.abs(a - b) <= tol;
-const sleep = ms => new Promise(r => setTimeout(r, ms));
+const within = (a, b, tol) => Math.abs(a - b) <= tol;
 
 async function run(cmd, args) {
   const o = await new Deno.Command(cmd, {args, cwd: root, stdout: 'piped', stderr: 'piped'}).output();
@@ -87,18 +86,6 @@ async function dirs(dir) {
   const out = [];
   try { for await (const e of Deno.readDir(dir)) if (e.isDirectory) out.push(e.name); } catch (_) {}
   return out.sort();
-}
-function freePort() {
-  const l = Deno.listen({hostname: '127.0.0.1', port: 0});
-  const p = l.addr.port;
-  l.close();
-  return p;
-}
-function drain(stream, sink) {
-  (async () => {
-    const r = stream.pipeThrough(new TextDecoderStream()).getReader();
-    for (;;) { const {value, done} = await r.read(); if (done) break; sink.push(value); }
-  })();
 }
 
 /* ---------------- the toolbox ---------------- */
@@ -271,19 +258,12 @@ print(json.dumps({'types': [x['type'] for x in blocks], 'subtype': b.get('subtyp
 
 const errors = [];
 let hub = null, browser = null;
-const log = [];
 try {
   await py(BUILD, TMP);
-  const port = freePort();
-  hub = new Deno.Command(PY, {args: ['-c', SERVE, TMP, String(port)], cwd: root, stdout: 'piped', stderr: 'piped'}).spawn();
-  drain(hub.stdout, log); drain(hub.stderr, log);
-  const B = `http://127.0.0.1:${port}`;
-  const until = Date.now() + 60000;
-  for (;;) {
-    try { const r = await fetch(B + '/clips/api/status'); await r.body?.cancel(); if (r.ok) break; } catch (_) {}
-    if (Date.now() > until) throw Error('the hub did not start:\n' + log.join(''));
-    await sleep(250);
-  }
+  // the hub through the one launcher: its server script in the temporary tree, the port bound by the server
+  await Deno.writeTextFile(TMP + '/hub.py', SERVE);
+  hub = await startServer({harness: TMP + '/hub.py', args: [TMP, '{port}'], ready: '/clips/api/status'});
+  const B = hub.base;
   const TRAY = TMP + '/tray';
   browser = await chromium.launch({executablePath: Deno.env.get('CHROME_BIN'), headless: true});
   const page = await browser.newPage({viewport: {width: 1280, height: 860}});
@@ -424,23 +404,23 @@ try {
   await onScreen('.pc-cut', 'the cut editor');
   assert(await page.evaluate(() => document.getElementById('audio').paused), 'the narration stays paused under the cut editor');
   let got = await edges();
-  assert(near(got.s, want.s, 0.01) && near(got.e, want.e, 0.01),
+  assert(within(got.s, want.s, 0.01) && within(got.e, want.e, 0.01),
          `the edges are the word's share of 1.2: ${got.s}–${got.e} (worked out ${want.s.toFixed(3)}–${want.e.toFixed(3)} from ${want.a}–${want.b} of ${want.units} in [${want.t0}, ${want.t1}])`);
   // and by hand, for this sentence: "wind" is letters 20-24 of 53 in 3.9-6.2
-  assert(near(got.s, 4.65, 0.01) && near(got.e, 5.06, 0.01), `…which is 4.65–5.06 (${got.s}–${got.e})`);
+  assert(within(got.s, 4.65, 0.01) && within(got.e, 5.06, 0.01), `…which is 4.65–5.06 (${got.s}–${got.e})`);
   assert(await page.evaluate(() => new URL(document.querySelector('.pc-root .pc-play').src).pathname) === want.file
          && await page.evaluate(() => document.querySelector('.pc-cut .who').textContent) === '1.2',
          'it plays the book\'s own recording, and names the subparagraph');
   await page.click('.pc-cut [data-e="s-"]');
   await page.click('.pc-cut [data-e="e+"]');
   got = await edges();
-  assert(near(got.s, want.s - 0.1, 0.011) && near(got.e, want.e + 0.1, 0.011), `nudged: ${got.s}–${got.e}`);
+  assert(within(got.s, want.s - 0.1, 0.011) && within(got.e, want.e + 0.1, 0.011), `nudged: ${got.s}–${got.e}`);
   const trayBefore = await files(TRAY, /\.mp3$/);
   const clipA = await useClip();
   assert(clipA.src === '/clips/media/' + clipA.name && (await files(TRAY, /\.mp3$/)).length === trayBefore.length + 1
          && (await files(TRAY)).includes(clipA.name), `the clip is in the tray and on the card: ${clipA.name}`);
   const lenA = await duration(`${TRAY}/${clipA.name}`);
-  assert(near(lenA, got.e - got.s, 0.06), `the clip is as long as the edges say (${lenA.toFixed(3)} s for ${(got.e - got.s).toFixed(2)})`);
+  assert(within(lenA, got.e - got.s, 0.06), `the clip is as long as the edges say (${lenA.toFixed(3)} s for ${(got.e - got.s).toFixed(2)})`);
   await onScreen('#asndaudio', 'the clip\'s player');
   await page.evaluate(() => document.getElementById('asndaudio').play());
   await page.waitForFunction(() => { const a = document.getElementById('asndaudio'); return a.readyState >= 1 && a.currentTime > 0.1; },
@@ -469,7 +449,7 @@ try {
   assert(JSON.stringify(item.origin) === JSON.stringify({title: 'The Clock and the Wind', book: '/books/english/mini-en',
                                                           label: '1.2', url: '/books/english/mini-en/reader/#' + para}),
          'its origin: the book, the subparagraph, the page at its paragraph ' + JSON.stringify(item.origin));
-  await sleep(1300);
+  await sleep(1300);   // past the 900 ms after which an Anki save closes the sheet (closeSoon): a deck's add leaves it open
   assert(await page.evaluate(() => ankiOpen) && await shown('#anki')
          && await page.evaluate(() => document.querySelector('#adeck option:checked').textContent) === 'Book cards (1 exercise)',
          'the sheet stays open after "added", the deck picked with its count');
@@ -543,7 +523,7 @@ try {
   await (await fetch(`${B}/clips/api/${gone.name}`, {method: 'DELETE'})).body?.cancel();
   await page.locator('#adirfwd:visible').click({timeout: 1500}).catch(() => {}); await page.click('#asave');
   await page.waitForFunction(() => /added ✓/.test(document.getElementById('astat').textContent), null, {timeout: 10000});
-  await sleep(1500);
+  await sleep(1500);   // past the 900 ms after which an Anki save closes the sheet (closeSoon): this one must stay, warning
   const warned = await status();
   assert(warned.includes(`front-audio: audio/${gone.name} is not among this deck's recordings`) && !(await page.evaluate(() => document.getElementById('anki').hidden)),
          'added with the deck\'s warning, and the sheet stays to show it: ' + warned.replace(/\n/g, ' | '));
@@ -613,7 +593,7 @@ try {
   assert(early_slug === 'closed-early' && earlyMds.some(m => m.includes('\ndirection: reverse\n')) && earlyMd.includes('\ntarget: [outside]{tl}\n') && earlyMd.includes('\nfront-audio: audio/' + early.name + '\n')
          && (await files(EARLY + '/audio')).includes(early.name),
          'the card went in as it was pressed: front-audio: audio/' + early.name + ', and the recording in the deck\'s audio/');
-  await sleep(1300);
+  await sleep(1300);   // past the sheet's own 900 ms close after a save (closeSoon): the sheet opened since must stay
   assert((await files(TRAY)).includes(early.name) && await page.evaluate(() => ankiOpen),
          'the clip is still in the tray, and the sheet opened since is still open');
 
@@ -630,7 +610,7 @@ try {
   await page.click('#asnd');
   await page.waitForSelector('.pc-root .pc-cut');
   await page.waitForFunction(() => /saved ✓/.test(document.getElementById('astat').textContent), null, {timeout: 10000});
-  await sleep(1300);
+  await sleep(1300);   // past the 900 ms after which an Anki save closes the sheet (closeSoon): with the cutter open it stays
   assert(await page.evaluate(() => ankiOpen && !document.getElementById('anki').hidden && !!document.querySelector('.pc-root')),
          'saved to Anki while the cut editor is open: the sheet stays under it');
   await page.waitForFunction(() => document.querySelector('.pc-root .pc-play').readyState >= 1, null, {timeout: 10000});
@@ -657,7 +637,7 @@ try {
   await page.fill('#adecknew', 'English::Book cards');
   await openCutter('Anki');
   got = await edges();
-  assert(near(got.s, want.s, 0.01) && near(got.e, want.e, 0.01),
+  assert(within(got.s, want.s, 0.01) && within(got.e, want.e, 0.01),
          `the edges are the same as before: ${got.s}–${got.e}`);
   await page.click('.pc-cut [data-e="e+5"]');
   const clipB = await useClip();
@@ -755,11 +735,11 @@ try {
   await page.click('#atmd');
   await page.click('#apreview');
   await page.waitForFunction(() => !document.getElementById('apvrow').hidden, null, {timeout: 15000});
-  await page.waitForFunction(n => {
+  const loaded = await page.waitForFunction(n => {
     const d = document.getElementById('apvframe').contentDocument, a = d && d.querySelector('.ex-flashcard .ex-card-audio audio');
     return a && a.getAttribute('src') === '/clips/media/audio/' + n && a.readyState >= 1;
   }, clipC.name, {timeout: 15000});
-  assert(true, 'the preview draws the card as the studio does, and its recording loads');
+  assert(!!loaded, 'the preview draws the card as the studio does, and its recording loads');
   await shot('sheet-markdown-preview-desktop');
 
   // jolly: filled from the card; the clip goes where the caret was
@@ -848,7 +828,7 @@ try {
   // a clip cut and left unused goes out of the tray when the sheet closes
   await page.click('#acancel');
   await page.waitForFunction(() => document.getElementById('anki').hidden);
-  await sleep(800);
+  await sleep(800);   // time for the tray's clean-up as the sheet closes (forgetClip): these two clips must stay
   assert((await files(TRAY)).includes(clipD.name) && (await files(TRAY)).includes(clipF.name),
          'closed: the copied clip stays, and so does the one of the markdown to copy by hand');
   await altWord(4, 2);
@@ -906,7 +886,7 @@ try {
   const wantJa = await expected(6, 2, true);
   await openCutter('a word of a word line');
   got = await edges();
-  assert(near(got.s, wantJa.s, 0.01) && near(got.e, wantJa.e, 0.01),
+  assert(within(got.s, wantJa.s, 0.01) && within(got.e, wantJa.e, 0.01),
          `its edges from the line's surfaces: ${got.s}–${got.e} (${wantJa.a}–${wantJa.b} of ${wantJa.units})`);
   const trayJa = await files(TRAY);
   await page.keyboard.press('Escape');
@@ -919,7 +899,7 @@ try {
   const wantChunk = await expected(4, null, false);
   await openCutter('a whole chunk');
   got = await edges();
-  assert(near(got.s, wantChunk.s, 0.01) && near(got.e, wantChunk.e, 0.01) && wantChunk.a > 0,
+  assert(within(got.s, wantChunk.s, 0.01) && within(got.e, wantChunk.e, 0.01) && wantChunk.a > 0,
          `a chunk of a language without spaces is its whole share: ${got.s}–${got.e} (${wantChunk.a}–${wantChunk.b} of ${wantChunk.units})`);
   await page.keyboard.press('Escape');
   await page.click('#acancel');
@@ -932,14 +912,14 @@ try {
   got = await edges();
   const playsN2 = await page.evaluate(() => new URL(document.querySelector('.pc-root .pc-play').src).pathname);
   assert(wantN2.narration === 'n2' && playsN2 === '/books/japanese/mini-ja/audio/part2.mp3' && playsN2 === wantN2.file
-         && near(got.s, wantN2.s, 0.01) && near(got.e, wantN2.e, 0.01),
+         && within(got.s, wantN2.s, 0.01) && within(got.e, wantN2.e, 0.01),
          `a subparagraph of the second recording plays that file, and its edges are seconds into it: ${got.s}–${got.e}`);
   await page.click('.pc-cut .pc-save');
   await page.waitForFunction(() => /saved to the clip tray/.test(document.querySelector('.pc-stat').textContent), null, {timeout: 20000});
   const n2name = await page.evaluate(() => document.querySelector('.pc-saved .pc-name').textContent.split(' ')[0]);
   const n2rec = JSON.parse(await Deno.readTextFile(`${TRAY}/${n2name}.json`));
   assert(n2rec.source.narration === 'n2' && n2rec.source.book === '/books/japanese/mini-ja'
-         && near(n2rec.source.start, got.s, 0.001) && near(await duration(`${TRAY}/${n2name}`), got.e - got.s, 0.06),
+         && within(n2rec.source.start, got.s, 0.001) && within(await duration(`${TRAY}/${n2name}`), got.e - got.s, 0.06),
          'the clip is cut from n2, at those seconds: ' + JSON.stringify(n2rec.source));
   await page.keyboard.press('Escape');
   await page.click('#acancel');
@@ -1027,12 +1007,12 @@ try {
   }
 
   assert(!errors.length, 'the pages threw nothing and every request of the sheet was answered: ' + errors.join('; '));
-  const tb = log.join('');
+  const tb = hub.log();
   assert(!/Traceback/.test(tb), 'no traceback in the hub\'s log');
-  console.log(`\nbook_cards: ${passed} checks passed`);
 } finally {
   if (browser) await browser.close();
-  if (hub) { try { hub.kill('SIGTERM'); await hub.status; } catch (_) {} }
+  if (hub) await hub.stop();
   if (!Deno.env.get('PARSEH_KEEP')) await Deno.remove(TMP, {recursive: true}).catch(() => {});
   else console.log('kept ' + TMP);
 }
+done();

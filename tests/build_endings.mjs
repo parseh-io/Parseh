@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 import { chromium } from 'npm:playwright-core@1.52.0';
+import { assert, done } from './lib/check.mjs';
 // Run: CHROME_BIN=/path/to/chrome PARSEH_PYTHON=/path/to/python3 deno run --allow-all tests/build_endings.mjs
 //
 // A BUILD'S LAST WORDS, ON THE PAGE (TO-DO §5.8).  build.sh speaks to a
@@ -19,8 +20,6 @@ const root = await Deno.realPath(new URL('..', import.meta.url));
 Deno.chdir(root);
 const PY = Deno.env.get('PARSEH_PYTHON') || 'python3';
 const td = new TextDecoder();
-let passed = 0;
-const assert = (v, m) => { if (!v) throw Error('FAIL: ' + m); passed++; console.log('  ok', m); };
 
 // a real bookbuild job, fed build.sh's own words -> the log its status answers
 async function jobLog(lines, code) {
@@ -95,7 +94,7 @@ try {
     }
     await page.close();
   }
-  console.log(`\nbuild_endings: ${passed} checks passed`);
 } finally {
   await browser.close();
 }
+done();

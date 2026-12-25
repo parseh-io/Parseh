@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 import { chromium } from 'npm:playwright-core@1.52.0';
+import { assert, eq, done } from './lib/check.mjs';
 // Run: CHROME_BIN=/path/to/chrome deno run --allow-all tests/book_words.mjs
 // The word layer in the book reader (lib/tex2html.py).  Copies of the
 // Japanese and Chinese fixtures are given words in some chunks through
@@ -25,11 +26,6 @@ async function py(code, ...args) {
   return r.out;
 }
 const pyJSON = async (code, ...args) => JSON.parse(await py(code, ...args));
-const assert = (v, m) => { if (!v) throw Error(m); };
-const eq = (got, want, m) => {
-  if (JSON.stringify(got) !== JSON.stringify(want))
-    throw Error(m + ': got ' + JSON.stringify(got) + ' want ' + JSON.stringify(want));
-};
 
 const LINES = {
   'mini-ja': {6: '山(やま) へ 柴刈り(しばかり) に 、', 8: '川(かわ) へ 洗濯(せんたく) に',
@@ -278,12 +274,13 @@ async function hoverChunk(n) {
   await page.locator('.p1 [data-c="' + n + '"]').hover();
   await page.waitForFunction(n => cloudC === n && !document.querySelector('#cloud').hidden, n);
 }
-// the helpers every page.evaluate below starts from
-const H = `const assert = (v, m) => { if (!v) throw Error(m); };
-  const eq = (g, w, m) => { if (JSON.stringify(g) !== JSON.stringify(w)) throw Error(m + ': got ' + JSON.stringify(g) + ' want ' + JSON.stringify(w)); };
-  const sleep = ms => new Promise(r => setTimeout(r, ms));
-  const until = async (f, m) => { for (let i = 0; i < 300; i++) { if (f()) return; await sleep(20); } throw Error('timed out: ' + m); };
-  const row = n => document.querySelector('.row[data-c="' + n + '"]');`;
+// the helpers every page.evaluate below starts from: they run IN the page, where the toolbox cannot (a failure
+// there throws, and page.evaluate rejects with it); written as one string so they are not taken for the suite's own
+const H = 'const assert = (v, m) => { if (!v) throw Error(m); }; ' +
+  'const eq = (g, w, m) => { if (JSON.stringify(g) !== JSON.stringify(w)) throw Error(m + \': got \' + JSON.stringify(g) + \' want \' + JSON.stringify(w)); }; ' +
+  'const sleep = ms => new Promise(r => setTimeout(r, ms)); ' +
+  'const until = async (f, m) => { for (let i = 0; i < 300; i++) { if (f()) return; await sleep(20); } throw Error(\'timed out: \' + m); }; ' +
+  'const row = n => document.querySelector(\'.row[data-c="\' + n + \'"]\');';
 const inPage = (body, arg) => page.evaluate(`(async (arg) => { ${H}\n${body} })(${JSON.stringify(arg)})`);
 
 const JA = `http://parseh.test${TMP}/words/mini-ja/reader/index.html`;
@@ -599,8 +596,8 @@ console.log(await inPage(`
 eq(seen.lookup.filter(b => b.text === '山下').map(b => b.words), ['山(shān) 下(xià)'], 'a Chinese lookup body carries its line');
 eq(seen.propose.slice(2), [{text: ''}], 'one probe for the Chinese page');
 if (errors.length) throw Error(errors.join('\n'));
-console.log('Book reader words: passed');
 } finally {
   await browser.close();
   if (!Deno.env.get('PARSEH_KEEP')) await Deno.remove(TMP, {recursive: true});
 }
+done();

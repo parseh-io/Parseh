@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 import { chromium } from 'npm:playwright-core@1.52.0';
+import { assert, eq, done } from './lib/check.mjs';
 // Run: CHROME_BIN=/path/to/chrome deno run --allow-all tests/cloud_compound.mjs
 //      CLOUD_SHOTS=<dir> saves the pictures; CLOUD_DARK=1 draws the pages dark
 // THE COMPOUND IN THE READERS' CLOUDS (a0.8.5, TODOs/PROMPT-a0.8.5-words-compound-gloss.md, part G): the look-up a
@@ -15,10 +16,6 @@ const SHOTS = Deno.env.get('CLOUD_SHOTS') || '';
 const DARK = !!Deno.env.get('CLOUD_DARK');
 const TMP = await Deno.makeTempDir({prefix: 'parseh-cloud-compound-'});
 const td = new TextDecoder();
-let n = 0;
-const check = (v, m) => { if (!v) throw Error('FAIL: ' + m); n++; console.log('  ok ' + m); };
-const eq = (got, want, m) => check(JSON.stringify(got) === JSON.stringify(want),
-  m + (JSON.stringify(got) === JSON.stringify(want) ? '' : '\n     got  ' + JSON.stringify(got) + '\n     want ' + JSON.stringify(want)));
 
 const SETUP = String.raw`
 import json, os, shutil, subprocess, sys
@@ -95,7 +92,7 @@ try {
       await page.waitForFunction(() => cloudC === 0 && !document.querySelector('#cloud').hidden &&
                                        document.querySelector('#cloud .ddict .dhead2'));
       eq(await page.evaluate(READ), WANT, `${form}, book: the compound first, once, then each word alone`);
-      check(await page.evaluate(() => { const r = document.querySelector('#cloud').getBoundingClientRect();
+      assert(await page.evaluate(() => { const r = document.querySelector('#cloud').getBoundingClientRect();
         return r.left >= 0 && r.right <= innerWidth + 0.5; }), `${form}, book: the cloud inside the screen`);
       if (SHOTS) await page.screenshot({path: `${SHOTS}/cloud-book-${form}${DARK ? '-dark' : ''}.png`});
       await ctx.close();
@@ -142,7 +139,7 @@ try {
       await page.waitForFunction(() => !document.querySelector('#cloud').hidden &&
                                        document.querySelector('#cloud .ddict .dhead2'));
       eq(await page.evaluate(READ), WANT, `${form}, player: the compound first, once, then each word alone`);
-      check(await page.evaluate(() => { const r = document.querySelector('#cloud').getBoundingClientRect();
+      assert(await page.evaluate(() => { const r = document.querySelector('#cloud').getBoundingClientRect();
         return r.left >= 0 && r.right <= innerWidth + 0.5; }), `${form}, player: the cloud inside the screen`);
       if (SHOTS) await page.screenshot({path: `${SHOTS}/cloud-player-${form}${DARK ? '-dark' : ''}.png`});
       await ctx.close();
@@ -153,4 +150,4 @@ try {
   await browser.close();
   await Deno.remove(TMP, {recursive: true}).catch(() => {});
 }
-console.log(`cloud_compound: ${n} passed`);
+done();

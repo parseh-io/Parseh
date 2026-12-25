@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 import { chromium } from 'npm:playwright-core@1.52.0';
+import { assert, done } from './lib/check.mjs';
 // Run: CHROME_BIN=/path/to/chrome deno run --allow-all tests/chapters.mjs
 //
 // Reading a long book, and reading it on a phone.
@@ -29,8 +30,6 @@ async function py(code, ...args) {
   if (!o.success) throw Error(td.decode(o.stderr) || td.decode(o.stdout));
   return td.decode(o.stdout);
 }
-let passed = 0;
-const assert = (v, m) => { if (!v) throw Error('FAIL: ' + m); passed++; console.log('  ok', m); };
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 
 // Two more chapters made out of the first, so nothing here has to author TeX:
@@ -151,9 +150,9 @@ try {
   assert(await enabled('[data-toggle=no1]'), 'the text pass keeps its button');
   // and it WORKS: hover mode showing the hoverable text alone is the point
   await page.click('[data-toggle=no1]');
-  await page.waitForFunction(() =>
+  const p1off = await page.waitForFunction(() =>
     getComputedStyle(document.querySelector('.pass.p1')).display === 'none');
-  assert(true, 'turning pass 1 off in hover mode really hides it');
+  assert(!!p1off, 'turning pass 1 off in hover mode really hides it');
   await page.click('[data-toggle=no1]');
   await page.click('#hovermode');
   assert(await enabled('[data-toggle=no2]'), 'and the greyed buttons come back when hover mode goes');
@@ -195,8 +194,8 @@ try {
   assert(true, 'and tapping it again closes it');
 
   if (errors.length) throw Error('page errors: ' + errors.join(' | '));
-  console.log(`\nchapters: ${passed} checks passed`);
 } finally {
   await browser.close();
   await Deno.remove(TMP, {recursive: true}).catch(() => {});
 }
+done();

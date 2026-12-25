@@ -49,13 +49,12 @@
 //   SHOTS=<dir> saves every card on the page and enlarged
 import {chromium} from 'npm:playwright-core@1.52.0';
 import {Buffer} from 'node:buffer';
+import { assert, still, sleep, done } from './lib/check.mjs';
+import { startServer } from './lib/server.mjs';
 
 const root = await Deno.realPath(new URL('..', import.meta.url));
 const python = Deno.env.get('PARSEH_PYTHON') || 'python3';
 const SHOTS = Deno.env.get('SHOTS') || '';
-let passed = 0;
-const assert = (v, m) => { if (!v) throw Error('FAIL: ' + m); passed++; console.log('  ok', m); };
-const sleep = ms => new Promise(r => setTimeout(r, ms));
 
 // a 60x40 picture: small enough to be drawn at its own size on the card
 const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAADwAAAAoCAIAAAAt2Q6oAAAAO0lEQVR42u3OQQkAAAgEsItjOjMZ1RQ+hMECLNXzTqSlpaWlpaWlpaWlpaWlpaWlpaWlpaWlpaWlpS8tUIta5t7QVXgAAAAASUVORK5CYII=', 'base64');
@@ -225,21 +224,8 @@ back-secondary: |
 :::
 `;
 
-async function startHarness() {
-  const proc = new Deno.Command(python, {args: [root + '/tests/decks_harness.py', 'studio'], cwd: root,
-                                         stdout: 'piped', stderr: 'inherit'}).spawn();
-  const reader = proc.stdout.pipeThrough(new TextDecoderStream()).getReader();
-  let buf = '', info = null;
-  while (!info) {
-    const {value, done} = await reader.read();
-    if (done) throw Error('harness exited before READY:\n' + buf);
-    buf += value;
-    const m = buf.match(/READY (\{.*\})\n/);
-    if (m) info = JSON.parse(m[1]);
-  }
-  (async () => { for (;;) { const r = await reader.read(); if (r.done) break; } })();
-  return {proc, info};
-}
+// the harness through the one launcher: it binds its own port and says READY {json}
+const startHarness = () => startServer({harness: 'tests/decks_harness.py', args: ['studio'], ready: 'READY'});
 
 /* A card as it is drawn: every field, paragraph, picture and player in it,
    and every line of its text, as fractions of the card's own width measured
@@ -352,7 +338,7 @@ back-secondary: |
 [^c]: A footnote at the start of a line set on the left, whose cloud would stick out past the left edge of the window when it is centred on its mark.
 `;
 
-const {proc, info} = await startHarness();
+const hub = await startHarness(), info = hub.info;
 const B = `http://127.0.0.1:${info.port}`;
 async function send(method, path, body, type = 'application/json') {
   const r = await fetch(B + path, {method, headers: {'Content-Type': type}, body});
@@ -685,7 +671,7 @@ try {
     await enlarge(page, 1);
     const wide = (await card.boundingBox()).width;
     await page.setViewportSize({width: 480, height: 800});
-    await sleep(500);
+    await still(() => card.boundingBox(), 'the card laid out again at 480 px', {quiet: 300});
     const narrow = (await card.boundingBox()).width;
     const onPage = await card.evaluate(drawnCard);
     const at = await placement(page, onPage);
@@ -755,9 +741,8 @@ try {
   }
 
   assert(!pageErrors.length, 'no page errors' + (pageErrors.length ? ': ' + pageErrors.join('; ') : ''));
-  console.log(`card zoom passed (${passed} checks)`);
 } finally {
   await browser.close();
-  proc.kill('SIGTERM');
-  await proc.status;
+  await hub.stop();
 }
+done();
