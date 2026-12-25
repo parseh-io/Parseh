@@ -314,6 +314,7 @@
   {
    "suffix": "ترین",
    "note": "superlative, -tarin taken off",
+   "pos": ["adj", "adv"],
    "class": "comparative",
    "safe": false,
    "label": "{stem}, with -ترین taken off"
@@ -321,6 +322,7 @@
   {
    "suffix": "تر",
    "note": "comparative, -tar taken off",
+   "pos": ["adj", "adv"],
    "class": "comparative",
    "safe": false,
    "label": "{stem}, with -تر taken off"

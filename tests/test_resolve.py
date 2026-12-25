@@ -1304,3 +1304,33 @@ class AFormRowOfTheWordAsWrittenBeforeASpelling(Own):
         # آنها: the rows lead to آن‌ها, which the spelling reached, and to آن (plural): the spelling stands
         self.assertEqual(self.found("اون", {"اون": [(5, "آون", "colloquial"), (7, "آن", "plural")]},
                                     pos={5: "noun"}), [("آون", "spelling")])
+
+
+class TheComparativeOfAnAdjective(Own):
+    """M20 (the read of seed 1233 and its 2,000 forms): Persian -تر and -ترین come off an adjective or an adverb only:
+    پیتر (Peter) is no comparative of پی, a noun, nor جتر of ج, a letter; بدتر is بد's and بدترین too."""
+
+    def setUp(self):
+        super().setUp()
+        import analyzer
+        p = mock.patch.object(analyzer, "available", return_value=False)
+        p.start()
+        self.addCleanup(p.stop)
+        resolve._LEMMAS.clear()
+        w = owndict.Writer(owndict.path_for("fa.wiktionary"), "fa")
+        for word, pos in (("پی", "noun"), ("ج", "sym"), ("بد", "adj"), ("کم", "adv")):
+            w.add({"word": word, "pos": pos, "senses": [sense("معنی.")]})
+        w.close({"name": "Persian Wiktionary", "rules": "2", "language": "fa"})
+
+    def heads(self, form):
+        with mock.patch.object(resolve, "_engine", return_value=[]):
+            return [c["headword"] for c in resolve.find("fa", form, sources=["fa.wiktionary"])]
+
+    def test_no_comparative_of_a_noun_or_a_letter(self):
+        self.assertEqual(self.heads("پیتر"), [])
+        self.assertEqual(self.heads("جتر"), [])
+
+    def test_the_comparative_and_superlative_of_an_adjective_or_an_adverb(self):
+        self.assertEqual(self.heads("بدتر"), ["بد"])
+        self.assertEqual(self.heads("بدترین"), ["بد"])
+        self.assertEqual(self.heads("کمتر"), ["کم"])
