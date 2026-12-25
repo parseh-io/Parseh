@@ -444,35 +444,91 @@ def on_device():
     return False
 
 
-def gloss_sentence(code, to, text):
-    """One sentence by Parseh's engine -> {"chunks": [{"fa", "tr", "kana", "en", "voc", "evidence"}]}: a chunk a
-    word or a unit of the sentence, as read_sentence chose them (no division is asked of anybody)."""
-    import glossing
-    r = glossing.read_sentence(code, to, text)
-    spans = []
-    for w in r.get("words") or ():
-        pieces = (w.get("unit") or {}).get("pieces") or [w.get("span")]
-        a, b = min(p[0] for p in pieces), max(p[1] for p in pieces)
-        if spans and a < spans[-1][1]:
-            spans[-1][1] = max(spans[-1][1], b)
-        else:
-            spans.append([a, b])
-    if not spans:
-        return {"chunks": [{"fa": text}]}
-    # each chunk runs to the next one's start, so the marks and spaces between them stay with the word before
-    cuts = [[s[0], spans[i + 1][0] if i + 1 < len(spans) else len(text)] for i, s in enumerate(spans)]
-    cuts[0][0] = 0
-    r2 = glossing.read_sentence(code, to, text, [[a, len(text[:b].rstrip())] for a, b in cuts])
+CUT_WAY = "phrase"          # the sense groups a text added to Parseh is cut into for Parseh to gloss
+
+
+def _book_cut(code, text):
+    """A definition or an example cut exactly as a text added to Parseh is cut: into its sentences
+    (draft.sentences, a paragraph's), then each into sense groups by draft._cut_all (lib/chunker.py, with the
+    analyzer's help where somebody chose that on Settings -> Linguistic analysis) -> [(sentence, [(chunk, [start,
+    end] in the sentence), ...]), ...].  The door cuts nothing of its own."""
+    import draft
+    subs = draft.sentences(text) or [text]
     out = []
-    for (a, b), g in zip(cuts, r2.get("chunks") or ()):
-        c = {"fa": text[a:b].strip()}
-        for k in ("tr", "kana", "en", "voc"):
-            if g.get(k):
-                c[k] = g[k]
-        if g.get("evidence"):
-            c["evidence"] = glossing.evidence_stored(g["evidence"])
-        out.append(c)
-    return {"chunks": out}
+    for sub, cut in zip(subs, draft._cut_all(subs, code, CUT_WAY)):
+        spans, at = [], 0
+        for c in cut or [sub]:
+            a = sub.find(c, at)
+            if a < 0:                           # a cut always reproduces its sentence; never reached
+                spans = [(sub, [0, len(sub)])]
+                break
+            spans.append((c, [a, a + len(c)]))
+            at = a + len(c)
+        out.append((sub, spans or [(sub, [0, len(sub)])]))
+    return out
+
+
+def gloss_sentences(code, to, texts):
+    """Texts of an entry glossed as a book is glossed by Parseh (lib/glossjob.py's way): each cut by _book_cut,
+    then glossing.gloss_units on all their sentences -- translated first where a translator is installed, each read
+    on its chunks, on the engine's own line (JOINT as lib/glossing.py has it; a harness sets it by its own name) ->
+    ({text: {"chunks": [...]}}, {text: {"text", "by"}}), the second the sentences' translations the engine read,
+    joined per text, for the page to show above the chunks."""
+    import glossing
+    units, owner = [], []
+    for n, text in enumerate(texts):
+        for k, (sub, spans) in enumerate(_book_cut(code, text)):
+            units.append({"key": "dict:%d.%d" % (n, k), "address": {"at": "dictionary:%d.%d" % (n, k)},
+                          "sentence": sub,
+                          "chunks": [{"j": m, "fa": fa, "words": None, "span": span, "todo": True}
+                                     for m, (fa, span) in enumerate(spans)]})
+            owner.append(text)
+    got = glossing.gloss_units(code, to, units) if units else []
+    out = {t: {"chunks": []} for t in texts}
+    for t, r in zip(owner, got):
+        for g in r.get("chunks") or ():
+            c = {"fa": g.get("fa") or ""}
+            for k in ("tr", "kana", "en", "voc"):
+                if g.get(k):
+                    c[k] = g[k]
+            if g.get("evidence"):
+                try:
+                    c["evidence"] = glossing.evidence_stored(g["evidence"])
+                except Exception:                              # noqa: BLE001 -- already in its stored form
+                    c["evidence"] = g["evidence"]
+            out[t]["chunks"].append(c)
+    for t in texts:
+        out[t]["chunks"] = out[t]["chunks"] or [{"fa": t}]
+    lines = {}
+    try:                                       # what gloss_units read: lib/glosstranslate.py's store answers again
+        import glosstranslate
+        pid = glosstranslate.translator(code, to)
+        if pid and units:
+            said = glosstranslate.translate(code, to, [glossing._bare(code, u["sentence"])[0] for u in units])
+            per = {}
+            for t, line in zip(owner, said):
+                per.setdefault(t, []).append(line or "")
+            name = _translator_name(pid)
+            for t, ls in per.items():
+                if all(ls):
+                    lines[t] = {"text": " ".join(ls), "by": {"id": pid, "name": name}}
+    except Exception:                                          # noqa: BLE001 -- no translation: the chunks alone
+        pass
+    return out, lines
+
+
+def _translator_name(pid):
+    try:
+        import translators
+        p = translators.get(pid)
+        return (p.PROVIDER.get("name") if p is not None else None) or pid
+    except Exception:                                          # noqa: BLE001
+        return pid
+
+
+def gloss_sentence(code, to, text):
+    """One sentence, as gloss_sentences glosses it."""
+    return gloss_sentences(code, to, [text])[0][text]
 
 
 def gloss(code, eid, to, keys=None):
@@ -484,13 +540,22 @@ def gloss(code, eid, to, keys=None):
         raise DoorError("No such entry here: %s" % eid, 404)
     have = (_read(code, eid).get("gloss") or {}).get(to, {})
     todo = [s for s in _sentences(e) if s["hash"] not in have and (not keys or s["key"] in keys)]
-    done = {}
-    for s in todo[:GLOSS_MAX]:
-        done[s["hash"]] = gloss_sentence(code, to, s["text"])
+    left = len(todo) - GLOSS_MAX
+    todo = todo[:GLOSS_MAX]
+    done, lines = {}, {}
+    if todo:
+        got, said = gloss_sentences(code, to, [s["text"] for s in todo])
+        done = {s["hash"]: got[s["text"]] for s in todo if s["text"] in got}
+        # the sentence's translation above its chunks: kept in the same store as Translate's, where none is yet
+        mt = (_read(code, eid).get("translation") or {}).get(to, {})
+        lines = {s["hash"]: said[s["text"]] for s in todo if s["text"] in said and s["hash"] not in mt}
     if done:
         keep(code, eid, to, "gloss", done)
-    kept = (_read(code, eid).get("gloss") or {}).get(to, {})
-    return {"ok": True, "gloss": kept, "left": max(0, len(todo) - GLOSS_MAX)}
+    if lines:
+        keep(code, eid, to, "translation", lines)
+    d = _read(code, eid)
+    return {"ok": True, "gloss": (d.get("gloss") or {}).get(to, {}),
+            "translation": (d.get("translation") or {}).get(to, {}), "left": max(0, left)}
 
 
 # ---------------------------------------------------------------- the review (hidden: REVIEW_SKILL)
