@@ -3398,7 +3398,7 @@ def _names(code, words, R, L, gram, known=None):
         # (only where the capital says nothing: no capitals, a sentence or a quote it opens, a language that writes
         # its nouns with one: Denkst, Lavori, Venís, Himbeeren; inside a sentence a capital is the stronger witness,
         # seu Tirá, Joskins, Day's Lock: 6 of 11 demoted there were names, blind read 2026-12-25)
-        common = common and (not cased or opens or bool(nouns_capped))
+        common = common and (opens or bool(nouns_capped))
         # a name written onto another name with a hyphen is one name with it, whatever the
         # dictionary has (Hohen-Cremmen: no «hoch»)
         hyphened = cased and any(
@@ -3407,13 +3407,15 @@ def _names(code, words, R, L, gram, known=None):
             (any((pw.upos or "") == "PROPN" for pw in x.get("_parse") or ()) or
              not _looked_up(code, x["word"], None).get("hits"))
             for x in (prev, nxt))       # (the other half a name too: the parse's, or a capital no dictionary has)
-        propn = propn and (not common or (bool(named) and cased) or hyphened)
-        # (with no capitals a name entry beside the common word is no second witness: मधुर «sweet» is also Madhur)
-        # THE PARSE ALONE IS SURE only in a cased script (with no capitals it is a guess: खरीदूंगा «I will buy»,
-        # कोटि-कोटि, 4 of 7 wrong on own sentences); a sentence's first capital stays a witness there (Effi,
-        # George, Innstetten: of the parse-only names opening a sentence 20 right, 4 wrong, all Portuguese words
-        # in a Spanish book)
-        parse_sure = propn and (not L.spaced or cased)
+        # A SCRIPT WITHOUT CAPITALS keeps the parse's name as before (a word the dictionary has is no name, unless
+        # it also has the name): the parse alone gave 9 right to 7 wrong there (कलुआ, बरकतउल्ला names, मालती,
+        # गुल words both ways), under the bar; a sign beyond the parse (a title, the book's list, a recurrence) is
+        # a later item.  The property is the script's (no case), no language's
+        if cased:
+            propn = propn and (not common or bool(named) or hyphened)
+        else:
+            propn = propn and (not dict_word or bool(named))
+        parse_sure = propn
         sure = parse_sure or (titled and unknown) or cap_named or \
             bool(named and named[0] is hits[0] and ((cased and not nouns_capped) or len(named) == len(hits))) or \
             w["fold"] in known
@@ -3426,7 +3428,7 @@ def _names(code, words, R, L, gram, known=None):
         # analyzer, beside another name, the caller's names (the translation's capitals), else a guess
         why = "entry" if (cap_named or bool(named and named[0] is hits[0] and
                                             ((cased and not nouns_capped) or len(named) == len(hits)))) else \
-            "title" if titled else "propn" if propn else ""
+            "title" if titled else "propn" if propn else ""        # (propn: the parse's, as weighed above)
         inner_cap = cased and i > 0 and not prev["_stop"] and w["word"][:1].isupper() and not named \
             and not any((h.get("headword") or "")[:1].isupper() for h in hits) and not (nouns_capped and hits)
         # (where there are no capitals, only a word the dictionary has nothing for: دستش, توی beside هری are words)

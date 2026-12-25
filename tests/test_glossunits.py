@@ -4142,11 +4142,10 @@ class ParseNameNeverACommonWord(unittest.TestCase):
 
 
 class ParseNameSureOnlyWithACapital(unittest.TestCase):
-    """The parse's PROPN alone is a SURE name only in a cased script; with no capitals it is a guess (खरीदूंगा
-    «I will buy», कोटि-कोटि: 4 of 7 wrong on own sentences), and a common word the dictionary also has as a name
-    is the word, whatever the parse says (मधुर «sweet», शिक्षा, कन्या: 5 of 8 wrong).  A sentence's first capital
-    stays a witness in a cased script (Effi, George, Innstetten: of the parse-only names opening a sentence on own
-    sentences 20 right, 4 wrong, all Portuguese words in a Spanish book)."""
+    """In a cased script the capital is the witness: inside a sentence it beats a common word (Nuto), opening a
+    sentence it stays one where the word is no common word (Effi: of the parse-only names opening a sentence on own
+    sentences 20 right, 4 wrong), a heading in capitals is none.  With no capitals the parse's name stands as before
+    the mend (held back: 9 right to 7 wrong)."""
 
     def names(self, code, s):
         if not analyzer.available(code):
@@ -4171,15 +4170,12 @@ class ParseNameSureOnlyWithACapital(unittest.TestCase):
         needs_dictionaries(self, "ca")
         self.assertNotIn(("JUTGE", True), self.names("ca", "L'EGUA ÉS PRESENTADA A LA FAMÍLIA DEL JUTGE."))
 
-    def test_no_capitals_a_guess(self):
+    def test_no_capitals_the_parse_as_before(self):
+        # (held back by the coordinator, 2026-12-25: with no capitals the parse alone stays sure, 9 right to 7
+        # wrong was under the bar; कलुआ is a name the readers wanted)
         needs_dictionaries(self, "hi")
-        got = self.names("hi", "मैंने तुमसे कहा था कि बहुत—से पुराने सिक्के खरीदूंगा, तुम अबकी बार पश्चिम जाओ।")
-        self.assertNotIn(("खरीदूंगा", True), got)
-
-    def test_no_capitals_a_common_word_is_the_word(self):
-        needs_dictionaries(self, "hi")
-        s = "रामेश्वर के परिवार का स्नेह, उनके मधुर झगड़े याद आते थे।"
-        self.assertNotIn("मधुर", [w for w, _s in self.names("hi", s)])
+        got = self.names("hi", "तब भी करवट बदलकर अंगड़ाई लेते हुए कलुआ ने केवल एक जम्भाई ली।")
+        self.assertIn(("कलुआ", True), got)
 
 
 class ClassNeverTakesAnotherWordsSpelling(unittest.TestCase):
