@@ -1214,6 +1214,31 @@ def _zh_seams(tagged):
     return seams
 
 
+def _inside_entries(text, starts, L, R):
+    """The seams (k: between word k-1 and word k) that fall inside a word the dictionary holds whole and that
+    begins where one of the cutter's words begins: 走|不动 (走不动), 说|不出话来, 决|不是 (决不).  Only where the
+    language's chunk rules ask for it ("whole_entries": the longest entry tried, in characters) and a dictionary is
+    installed; never across a mark."""
+    most = int(R.get("whole_entries") or 0)
+    if most < 2 or not lookup.available(L.code):
+        return set()
+    c = lookup._conn(L.code)
+    inside = set()
+    for j, a in enumerate(starts):
+        nxt = [k for k in range(j + 1, len(starts)) if starts[k] - a < most]
+        if not nxt:
+            continue
+        for n in range(most, 1, -1):
+            w = text[a:a + n]
+            if len(w) < n or not all(ch.isalnum() for ch in w):
+                continue
+            ks = [k for k in nxt if starts[k] < a + n]
+            if ks and lookup._known(c, w):
+                inside.update(ks)
+                break
+    return inside
+
+
 def _by_words(text, L, R):
     """A sentence cut between the words lib/words.py divides it into, by the
     parts of speech its analyzer names -> [chunk]; [] where no analyzer here
@@ -1238,6 +1263,8 @@ def _by_words(text, L, R):
     for k in range(1, len(got)):
         if _held(got, k, R) or _neg_adverb(got, k, R):
             between[k - 1] = JOIN
+    for k in _inside_entries(text, starts, L, R):
+        between[k - 1] = JOIN
     seams = []
     for k in range(1, len(got)):
         seam = between[k - 1]

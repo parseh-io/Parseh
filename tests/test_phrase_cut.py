@@ -177,6 +177,31 @@ class Chinese(unittest.TestCase):
         got = words.parsed('我想要一杯茶。', 'zh')
         self.assertEqual([(w, p[0][1][0]) for w, p in got][:3], [('我', 'r'), ('想', 'v'), ('要', 'v')])
 
+    def test_a_seam_never_falls_inside_a_word_the_dictionary_holds(self):
+        # pkuseg parts 走|不动, 说|不出话来, 决|不是; the dictionary has each whole (zh.chunk.json "whole_entries"),
+        # and a word it holds that begins at one of the cutter's words is never cut by a chunk's seam
+        if not words.tagger_available('zh'):
+            self.skipTest('no pkuseg part-of-speech model for %s' % sys.executable)
+        with tempfile.TemporaryDirectory() as td:
+            c = lookup.create(str(Path(td) / 'zh.db'))
+            for head in ('走不动', '说不出话来', '决不', '休息', '老人'):
+                eid = c.execute('INSERT INTO entry (headword, translit, pos, sense) VALUES (?,?,?,?)',
+                                (head, '', 'verb', 'a sense')).lastrowid
+                c.execute('INSERT INTO form (form, entry_id, note) VALUES (?,?,?)', (head, eid, ''))
+            c.executemany('INSERT INTO meta (key, value) VALUES (?,?)',
+                          [('lang', 'zh'), ('source', 'a fixture'), ('licence', 'none')])
+            c.commit()
+            c.close()
+            Spaced.forget()
+            try:
+                with patch.object(lookup, 'DICT_DIR', td):
+                    for text, whole in (('他累得走不动了，只好在路边坐下来休息。', '走不动'),
+                                        ('她听了这个消息以后，半天说不出话来。', '说不出话来'),
+                                        ('他决不是那种轻易放弃的人。', '决不')):
+                        self.assertTrue(any(whole in ch for ch in cut(text, 'zh')), (whole, cut(text, 'zh')))
+            finally:
+                Spaced.forget()
+
     def test_device_shares_one_word_model_and_tags_only_when_requested(self):
         if not words.available('zh'):
             self.skipTest('no Chinese analyzer')
