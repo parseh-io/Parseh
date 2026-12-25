@@ -32,6 +32,7 @@ class Persian(Own):
                             ("نگه", "مخفف نگاه."), ("نگاه", "نظر انداختن."), ("دادن", "بخشیدن.")):
             w.add({"word": word, "pos": "noun", "senses": [sense(gloss)]})
         w.form("می" + ZW + "دهد", "دادن", ["present"])
+        w.form("نگاهی", "نگاه", ["indefinite"])
         w.close({"name": "Persian Wiktionary", "rules": "2", "language": "fa"})
 
     def found(self, form, **kw):
@@ -47,6 +48,73 @@ class Persian(Own):
         got = resolve.find("fa", "می" + ZW + "دهد")
         self.assertEqual([(c["headword"], c["how"][0]["step"]) for c in got], [("دادن", "form-row")])
         self.assertIn("دادن", got[0]["how"][0]["detail"])
+
+    def test_a_bilingual_form_rows_headword_may_be_only_a_form_here(self):
+        # Arabic لديه: the engine dictionary's form row names لدى, which the own dictionary holds only as a form row
+        # of another word -- the head is followed through this source's own form rows too (ar 83 forms lost, 12-25)
+        engine = mock.MagicMock()
+        with mock.patch.object(resolve, "_engine_form_heads",
+                               side_effect=lambda c, w: [(1, "نگاهی", "")] if w == "نگاهیش" else []), \
+             mock.patch.object(resolve, "_sources", side_effect=lambda code, s: [
+                 x for x in [("fa", "engine", None, engine)] + [
+                     ("fa." + x["key"], "own", x, c) for x, c in owndict._open("fa")] if s is None or x[0] in s]), \
+             mock.patch.object(resolve, "_engine_heads", return_value=[]):
+            got = resolve.find("fa", "نگاهیش", sources=["fa.wiktionary"], analyze=False)
+        self.assertEqual([(c["headword"], c["how"][-1]["step"]) for c in got], [("نگاه", "bilingual-form")])
+
+    def test_the_engine_dictionary_answers_exactly_what_look_up_finds(self):
+        # step 2: the engine's candidates are look_up's own hits, in its order, each with how look_up reached it
+        answers = {"کتاب‌ها": {"words": [{"hits": [{"entry": 7, "headword": "کتاب", "note": ""}],
+                                          "via": "without the plural ها", "kind": "affix"}]},
+                   "کتاب": {"words": [{"hits": [{"entry": 7, "headword": "کتاب", "note": ""}],
+                                       "via": "as written", "kind": "surface"}]},
+                   "میدهد": {"words": [{"hits": [{"entry": 9, "headword": "دادن", "note": "present"}],
+                                        "via": "as written", "kind": "surface"}]}}
+        with mock.patch.object(resolve, "_sources", return_value=[("fa", "engine", None, mock.MagicMock())]), \
+             mock.patch.object(resolve.lookup, "look_up", side_effect=lambda c, w, **k: answers.get(w, {"words": []})):
+            got = lambda w: [(c["id"], c["headword"], c["depth"], c["how"][0]["step"]) for c in resolve.find("fa", w)]
+            self.assertEqual(got("کتاب"), [(7, "کتاب", 0, "as-written")])
+            self.assertEqual(got("کتاب‌ها"), [(7, "کتاب", 4, "peel")])
+            self.assertEqual(got("میدهد"), [(9, "دادن", 2, "form-row")])
+            self.assertEqual(got("هیچ"), [])
+
+    def test_a_derived_head_puts_the_word_it_comes_from_first_and_says_so(self):
+        # the coordinator's ruling 4 (Turkish -mA): a head that ends as the data says and whose base (+ "add") is an
+        # entry of the same source gives that entry first, labelled, and keeps its own second; data, not a word list
+        rows = [{"ends": "ن", "add": "ی", "label": "a verbal noun of {to}"}]
+        with mock.patch.object(resolve, "derived", return_value=rows):
+            got = resolve.find("fa", "می" + ZW + "دهد", analyze=False)       # a form row of دادن
+            # دادن + ی is no entry: nothing is added
+            self.assertEqual([c["headword"] for c in got], ["دادن"])
+        os.remove(owndict.path_for("fa.wiktionary"))
+        w = owndict.Writer(owndict.path_for("fa.wiktionary"), "fa")
+        for word in ("خوردن", "خوردنی"):
+            w.add({"word": word, "pos": "noun", "senses": [sense("خوراک.")]})
+        w.form("خوردنش", "خوردن", ["possessive"])
+        w.close({"name": "Persian Wiktionary", "rules": "2", "language": "fa"})
+        resolve._LEMMAS.clear()
+        with mock.patch.object(resolve, "derived", return_value=rows):
+            got = resolve.find("fa", "خوردنش", analyze=False)
+        self.assertEqual([(c["headword"], c["how"][-1]["step"], c["how"][-1]["detail"]) for c in got],
+                         [("خوردنی", "derived", "a verbal noun of خوردنی"), ("خوردن", "form-row",
+                                                                             got[1]["how"][-1]["detail"])])
+
+    def test_a_safe_reduction_is_tried_where_another_dictionary_holds_the_word_and_says_so(self):
+        # the coordinator's ruling (12-25): another dictionary holds کتابها as written, so the guarded peel stops; a rule
+        # marked safe in the data is still tried in this source, and its candidate carries the rule's label
+        def rules(L, safe):
+            return {"affixes": [{"suffix": "ها", "note": "the plural ها taken off", "safe": safe,
+                                 "label": "{stem}, with {affix}"}]}
+        for safe, want in ((True, [("کتاب", "کتاب, with ها")]), (False, [])):
+            with mock.patch.object(resolve, "_sources", side_effect=lambda code, s: [
+                     ("fa", "engine", None, mock.MagicMock())] + [
+                     ("fa." + x["key"], "own", x, c) for x, c in owndict._open("fa")]), \
+                 mock.patch.object(resolve, "_engine", return_value=[]), \
+                 mock.patch.object(resolve, "_engine_heads", return_value=[(1, "کتابها")]), \
+                 mock.patch.object(resolve, "_engine_form_heads", return_value=[]), \
+                 mock.patch.object(resolve.lookup, "rules", side_effect=lambda L: rules(L, safe)):
+                got = resolve.find("fa", "کتابها", analyze=False)
+            self.assertEqual([(c["headword"], c.get("label")) for c in got], want)
 
     def test_a_pointer_leads_to_the_entry_it_names_and_keeps_its_own(self):
         # «جِ قانون»: the plural's own line stays, and قانون is reached from it

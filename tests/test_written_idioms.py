@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
 """An idiom's head is met in the text as the units' joiner meets every entry of several words, in every language that
 has idioms written (fa, tr, hi): through the look-up's forms and lemmas, and, in a phrase whose pieces stand as written
 (a preposition's, an adverb's), with what the language's recipe lets a written piece carry -- its pronoun clitics, and

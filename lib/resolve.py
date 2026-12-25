@@ -78,6 +78,46 @@ def pointers(code):
     return _POINTERS[base]
 
 
+_DERIVED = {}
+
+
+def derived(code):
+    """The language's derived heads, from lib/lang/<code>.lookup.json's "derived": [{"ends", "add", "label"}] -- a
+    head that ends in `ends` and whose spelling + `add` is an entry of the same source (Turkish olma -> olmak) gives
+    that entry FIRST, with the label ("a verbal noun of {to}"), and keeps its own after it (the coordinator's ruling
+    4, 12-25: where both the verbal noun and the verb exist, the verb is preferred).  A class, never a word list."""
+    base = code.split("-")[0]
+    if base not in _DERIVED:
+        p = os.path.join(HERE, "lang", "%s.lookup.json" % base)
+        rows = []
+        if os.path.exists(p):
+            with open(p, encoding="utf-8") as fh:
+                rows = [r for r in json.load(fh).get("derived") or () if r.get("ends") and "label" in r]
+        _DERIVED[base] = rows
+    return _DERIVED[base]
+
+
+def _derived(code, key, kind, x, c, cands):
+    """The entries the found heads derive from, each put before the head it derives (see derived())."""
+    rows = derived(code) if kind != "engine" else []
+    if not rows:
+        return cands
+    out, seen = [], {cd["id"] for cd in cands}
+    for cd in cands:
+        h = cd["headword"] or ""
+        for r in rows:
+            if h.endswith(r["ends"]) and len(h) > len(r["ends"]):
+                to = h + r.get("add", "")
+                for v in _written(code, key, kind, x, c, to, []):
+                    if v["id"] not in seen and v["headword"] == to:
+                        seen.add(v["id"])
+                        out.append(dict(v, depth=cd["depth"],
+                                        how=cd["how"] + [_step("derived", r["label"].replace("{to}", to))]))
+                break
+        out.append(cd)
+    return out
+
+
 # ---------------------------------------------------------------- the sources
 
 def _sources(code, sources):
@@ -154,20 +194,27 @@ def _written(code, key, kind, x, c, form, how0):
     return out
 
 
+def _own_form_rows(code, key, x, c, form, how0, seen):
+    """An own source's form rows of `form`, followed to the entries they lead to (a form of a form included)."""
+    out = []
+    for lemma, tags in c.execute("SELECT lemma, tags FROM form WHERE folded = ?", (_fold(code, form),)).fetchall():
+        for head in owndict._form_heads(c, lemma):
+            for (eid,) in c.execute("SELECT id FROM entry WHERE word = ? ORDER BY id", (head,)):
+                i = owndict._id(code, x, eid)
+                if i not in seen:
+                    seen.add(i)
+                    t = ", ".join(json.loads(tags or "[]"))
+                    out.append(_cand(key, i, head, how0 + [_step("form-row", "form of %s%s" % (
+                        head, " (%s)" % t if t else ""))], FORM))
+    return out
+
+
 def _forms(code, key, kind, x, c, form, engine, how0):
-    """Depth 2 in one source: its own form rows, then the engine dictionary's form row of `form`."""
+    """Depth 2 in one source: its own form rows, then the engine dictionary's form row of `form`, whose headword is
+    looked for here as written and, where this source holds it only as a form (Arabic لدى), through its form rows."""
     out, seen = [], set()
     if kind == "own":
-        f = _fold(code, form)
-        for lemma, tags in c.execute("SELECT lemma, tags FROM form WHERE folded = ?", (f,)).fetchall():
-            for head in owndict._form_heads(c, lemma):
-                for (eid,) in c.execute("SELECT id FROM entry WHERE word = ? ORDER BY id", (head,)):
-                    i = owndict._id(code, x, eid)
-                    if i not in seen:
-                        seen.add(i)
-                        t = ", ".join(json.loads(tags or "[]"))
-                        out.append(_cand(key, i, head, how0 + [_step("form-row", "form of %s%s" % (
-                            head, " (%s)" % t if t else ""))], FORM))
+        out = _own_form_rows(code, key, x, c, form, how0, seen)
     elif kind == "engine":
         for eid, h, note in _engine_form_heads(c, form):
             out.append(_cand(key, eid, h, how0 + [_step("form-row", "form of %s%s" % (
@@ -175,7 +222,10 @@ def _forms(code, key, kind, x, c, form, engine, how0):
     if out or engine is None or kind == "engine":
         return out
     for _eid, h, note in _engine_form_heads(engine, form):
-        for cnd in _written(code, key, kind, x, c, h, how0):
+        got = _written(code, key, kind, x, c, h, how0)
+        if not got and kind == "own":
+            got = _own_form_rows(code, key, x, c, h, how0, set())
+        for cnd in got:
             if cnd["id"] not in seen:
                 seen.add(cnd["id"])
                 cnd["how"] = how0 + [_step("bilingual-form", "form of %s%s" % (h, " (%s)" % note if note else ""))]
@@ -185,11 +235,20 @@ def _forms(code, key, kind, x, c, form, engine, how0):
 
 
 _LEMMAS = {}
+_LEMMAS_GEN = [None]
 
 
 def _lemmas(code, form):
     """The installed analyzer's lemmas of `form` (other than itself), [] where none is installed."""
     k = (code, form)
+    try:
+        import analyzer
+        gen = analyzer._generation          # bumped by analyzer.clear_cache(), as an install from Settings ends
+    except Exception:           # noqa: BLE001
+        gen = None
+    if _LEMMAS_GEN[0] != gen:
+        _LEMMAS.clear()
+        _LEMMAS_GEN[0] = gen
     if k not in _LEMMAS:
         got = []
         try:
@@ -231,6 +290,58 @@ def _pointed(code, key, kind, x, c, cands):
     return out
 
 
+def _engine(code, form, variety):
+    """The engine dictionary's candidates: lookup.look_up's own answer for the form, as it is (step 2 of the mend: the
+    engine's routes are not re-implemented here, so what the engine finds is what it found before, byte for byte),
+    each hit a Candidate whose step says how look_up reached it -- the form as written or spelled ("as-written",
+    "spelling"), a form row naming another headword ("form-row"), an affix taken off ("peel")."""
+    try:
+        w = (lookup.look_up(code, form, variety=variety).get("words") or [{}])[0]
+    except Exception:           # noqa: BLE001  no dictionary, a refused word: no candidates
+        return []
+    out = []
+    for h in w.get("hits") or ():
+        head = h.get("headword") or ""
+        if w.get("kind") == "affix":
+            depth, how = PEEL, [_step("peel", w.get("via") or "")]
+        elif head == form or w.get("via") != "as written" and _fold(code, head) == _fold(code, form):
+            depth, how = AS_WRITTEN, [_step("as-written" if head == form else "spelling", w.get("via") or "")]
+        elif w.get("via") == "as written":
+            note = h.get("note") or ""
+            depth, how = FORM, [_step("form-row", "form of %s%s" % (head, " (%s)" % note if note else ""))]
+        else:
+            depth, how = AS_WRITTEN, [_step("spelling", w.get("via") or "")]
+        out.append(_cand(code, h.get("entry"), head, how, depth))
+    return out
+
+
+def _affix_routes(form, L):
+    return [r for r in lookup._routes(form, L) if r.kind != "surface"]
+
+
+def _safe_routes(form, L):
+    """The affix routes whose every rule is marked "safe": a route's chain is rebuilt from _routes' own answer (the
+    route it was peeled from is the one whose form the same rule turns into it), so _routes itself is not changed."""
+    routes = lookup._routes(form, L)
+    safe, out = {r.form for r in routes if r.kind == "surface"}, []
+    for r in routes:
+        if r.kind == "surface" or not (r.rule or {}).get("safe"):
+            continue
+        if any(lookup._peel(p, r.rule) == r.form for p in safe):
+            safe.add(r.form)
+            out.append(r)
+    return out
+
+
+def _label(route):
+    """What a page shows for a candidate a rule found ("جميع, with ال‑"): the rule's "label", with {stem} and {affix}."""
+    rule = route.rule or {}
+    lab = rule.get("label")
+    if not lab:
+        return ""
+    return lab.replace("{stem}", route.form).replace("{affix}", rule.get("suffix") or rule.get("prefix") or "")
+
+
 # ---------------------------------------------------------------- the answer
 
 def find(code, form, *, sources=None, variety=None, analyze=True):
@@ -243,6 +354,12 @@ def find(code, form, *, sources=None, variety=None, analyze=True):
     engine = next((c for k, kind, _x, c in _sources(code, None) if kind == "engine"), None)
     best, known = {}, False
     for key, kind, x, c in srcs:
+        if kind == "engine":
+            got = _engine(code, form, variety)
+            if got:
+                known = known or min(cd["depth"] for cd in got) <= FORM
+                best[key] = got
+            continue
         got = _written(code, key, kind, x, c, form, [])
         if not got:
             for v, why in _variants(lc, form):
@@ -260,22 +377,24 @@ def find(code, form, *, sources=None, variety=None, analyze=True):
                     break
         if got:
             known = known or min(cd["depth"] for cd in got) <= FORM
-            best[key] = _pointed(code, key, kind, x, c, got)
+            best[key] = _derived(code, key, kind, x, c, _pointed(code, key, kind, x, c, got))
     if not known and engine is not None:
         known = bool(_engine_heads(engine, form) or _engine_form_heads(engine, form))
-    if not known:
-        L = languages.get_or_default(lc)
-        for key, kind, x, c in srcs:
-            if key in best:
-                continue
-            for r in lookup._routes(form, L):
-                if r.kind == "surface":
-                    continue
-                got = _written(code, key, kind, x, c, r.form, []) or _forms(code, key, kind, x, c, r.form, engine, [])
-                if got:
-                    best[key] = _pointed(code, key, kind, x, c, [
-                        dict(cd, depth=PEEL, how=cd["how"] + [_step("peel", r.how)]) for cd in got])
-                    break
+    L = languages.get_or_default(lc)
+    for key, kind, x, c in srcs:
+        if key in best or kind == "engine":
+            continue
+        # THE PEEL, the one guess.  Where no dictionary of the language holds the form (depths 0-2), every route;
+        # where one does, only a route of rules the data marks SAFE (a closed clitic or particle whose removal leaves
+        # a word: the coordinator's ruling, 12-25) -- each candidate labelled, never certain.
+        for r in (_safe_routes(form, L) if known else _affix_routes(form, L)):
+            got = _written(code, key, kind, x, c, r.form, []) or _forms(code, key, kind, x, c, r.form, engine, [])
+            if got:
+                label = _label(r)
+                best[key] = _derived(code, key, kind, x, c, _pointed(code, key, kind, x, c, [
+                    dict(cd, depth=PEEL, how=cd["how"] + [_step("peel", r.how)], **({"label": label} if label else {}))
+                    for cd in got]))
+                break
     return [cd for key, _kind, _x, _c in srcs for cd in best.get(key, ())]
 
 

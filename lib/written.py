@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
 """Written entries (a0.8.7, the trial): dictionary entries an LLM wrote ONCE, for heads no source on the computer
 gives in English, shipped as plain data.  The one exception to "a meaning comes from a source": the owner reopened
 it on condition it is measured before anything is kept (docs/glossing.md, B "Written entries").
