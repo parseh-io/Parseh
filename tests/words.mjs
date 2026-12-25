@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 import { chromium } from 'npm:playwright-core@1.52.0';
+import { done, eq, failed, has } from './lib/check.mjs';
 // Run: CHROME_BIN=/path/to/chrome deno run --allow-all tests/words.mjs
 // The word layer in the page: Parseh.readings().renderWords / wordControls
 // and Parseh.wordstrip, over lib/wordline.js.  No book is built; the two
@@ -44,43 +45,44 @@ await page.evaluate(()=>{
 });
 await page.addScriptTag({path: root+'/lib/wordline.js'});
 
-console.log(await page.evaluate(()=>{
- const assert=(v,m)=>{if(!v)throw Error(m)};
+has(await page.evaluate(()=>{
+ // in the page, where the toolbox is not: a failed check throws, and page.evaluate rejects with it
+ const need=(v,m)=>{if(!v)throw Error(m)};
  const text=document.querySelector('#text');
  const r=Parseh.readings({scope:'book:ja:words',kind:'book',selector:'.p1'});
  const fa='山へ柴刈りに、', line='山(やま) へ 柴刈り(しばかり) に 、';
- assert(r.renderWords(text,fa,line)===true,'renderWords draws a good line');
+ need(r.renderWords(text,fa,line)===true,'renderWords draws a good line');
  const wds=[...text.querySelectorAll('.wd')];
- assert(wds.length===5,'one .wd per word');
- assert(wds.map(w=>w.dataset.w).join('|')==='山(やま)|へ|柴刈り(しばかり)|に|、','data-w is the token: '+wds.map(w=>w.dataset.w));
- assert(wds.map(w=>w.dataset.k).join('')==='01234','data-k numbers the words');
- assert(text.querySelectorAll('ruby').length===2 && wds[2].querySelector('rt').textContent==='しばかり','a ruby where a word has a reading');
- assert(!wds[1].querySelector('ruby') && wds[1].textContent==='へ','a word without one is its text');
- assert(Parseh.baseText(text)===fa,'the text survives the words');
+ need(wds.length===5,'one .wd per word');
+ need(wds.map(w=>w.dataset.w).join('|')==='山(やま)|へ|柴刈り(しばかり)|に|、','data-w is the token: '+wds.map(w=>w.dataset.w));
+ need(wds.map(w=>w.dataset.k).join('')==='01234','data-k numbers the words');
+ need(text.querySelectorAll('ruby').length===2 && wds[2].querySelector('rt').textContent==='しばかり','a ruby where a word has a reading');
+ need(!wds[1].querySelector('ruby') && wds[1].textContent==='へ','a word without one is its text');
+ need(Parseh.baseText(text)===fa,'the text survives the words');
  r.renderWords(text,'私は 本を','私(わたし) は 本(ほん) を');
  const nodes=[...text.childNodes];
- assert(nodes.length===5 && nodes[2].nodeType===3 && nodes[2].data===' ','whitespace is a text node between words');
- assert(Parseh.baseText(text)==='私は 本を','whitespace kept');
+ need(nodes.length===5 && nodes[2].nodeType===3 && nodes[2].data===' ','whitespace is a text node between words');
+ need(Parseh.baseText(text)==='私は 本を','whitespace kept');
  r.renderWords(text,'(注)','((注))');
- assert(text.querySelector('.wd').dataset.w==='((注))' && text.textContent==='(注)','a literal parenthesis: key is the escaped token');
- assert(r.renderWords(text,'𠮷野家','𠮷(よし) 野家(のや)') && text.querySelectorAll('.wd')[1].dataset.k==='1'
+ need(text.querySelector('.wd').dataset.w==='((注))' && text.textContent==='(注)','a literal parenthesis: key is the escaped token');
+ need(r.renderWords(text,'𠮷野家','𠮷(よし) 野家(のや)') && text.querySelectorAll('.wd')[1].dataset.k==='1'
         && Parseh.baseText(text)==='𠮷野家','a character outside the basic plane is one character');
- assert(r.renderWords(text,'山へ','山(やま)')===false,'a line that does not rejoin the text falls back');
- assert(text.textContent==='山へ' && text.classList.contains('words-bad') && !text.querySelector('.wd'),'fallback: the plain text, marked');
- assert(r.renderWords(text,'山へ','山(やま')===false && text.textContent==='山へ','a line that does not parse falls back');
- assert(r.renderWords(text,'山へ','山(やま) へ') && !text.classList.contains('words-bad'),'a good line clears the mark');
+ need(r.renderWords(text,'山へ','山(やま)')===false,'a line that does not rejoin the text falls back');
+ need(text.textContent==='山へ' && text.classList.contains('words-bad') && !text.querySelector('.wd'),'fallback: the plain text, marked');
+ need(r.renderWords(text,'山へ','山(やま')===false && text.textContent==='山へ','a line that does not parse falls back');
+ need(r.renderWords(text,'山へ','山(やま) へ') && !text.classList.contains('words-bad'),'a good line clears the mark');
  // 山(( parses, as 山( with no reading, and has no token to be known by
- assert(r.renderWords(text,'山(','山((')===false && text.textContent==='山(' && text.classList.contains('words-bad'),'a word with no token falls back');
+ need(r.renderWords(text,'山(','山((')===false && text.textContent==='山(' && text.classList.contains('words-bad'),'a word with no token falls back');
  const W=window.ParsehWordline; delete window.ParsehWordline;
- try { assert(r.renderWords(text,'山へ','山(やま) へ')===false && text.textContent==='山へ','without lib/wordline.js the text is drawn plain'); }
+ try { need(r.renderWords(text,'山へ','山(やま) へ')===false && text.textContent==='山へ','without lib/wordline.js the text is drawn plain'); }
  finally { window.ParsehWordline=W; }
  const e=document.createElement('div');
- assert(early.renderWords(e,'本','本(ほん)') && e.querySelector('ruby.reading-known'),'the word store is read after wordline.js arrives');
+ need(early.renderWords(e,'本','本(ほん)') && e.querySelector('ruby.reading-known'),'the word store is read after wordline.js arrives');
  return 'renderWords: ruby per word, whitespace, keys, fallback: passed';
-}));
+}),': passed','renderWords in the page: ruby per word, whitespace, keys, fallback');
 
-console.log(await page.evaluate(()=>{
- const assert=(v,m)=>{if(!v)throw Error(m)};
+has(await page.evaluate(()=>{
+ const need=(v,m)=>{if(!v)throw Error(m)};
  const KW='parseh_known_word:book:ja:words', KK='parseh_known_kanji:book:ja:words';
  const text=document.querySelector('#text'), more=document.querySelector('#more'), cloud=document.querySelector('#cloud');
  const known=el=>[...el.querySelectorAll('.wd[data-w]')].filter(w=>w.querySelector('ruby.reading-known')).map(w=>w.dataset.w);
@@ -89,83 +91,83 @@ console.log(await page.evaluate(()=>{
  r.renderWords(text,'本を読む本',line);
  const row=r.wordControls(cloud,line);
  const btns=[...cloud.querySelectorAll('[data-known-word]')];
- assert(btns.map(b=>b.dataset.knownWord).join('|')==='本(ほん)|読む(よむ)','one button per distinct word with a reading');
- assert(btns[0].textContent==='本: I know this' && btns[0].getAttribute('aria-pressed')==='false','label before');
- assert(row.nextElementSibling===cloud.querySelector('.mkrow'),'inserted before .mkrow');
- assert(row.querySelector('small').textContent==='For this book. A word marked here hides its reading wherever it appears.','hint');
+ need(btns.map(b=>b.dataset.knownWord).join('|')==='本(ほん)|読む(よむ)','one button per distinct word with a reading');
+ need(btns[0].textContent==='本: I know this' && btns[0].getAttribute('aria-pressed')==='false','label before');
+ need(row.nextElementSibling===cloud.querySelector('.mkrow'),'inserted before .mkrow');
+ need(row.querySelector('small').textContent==='For this book. A word marked here hides its reading wherever it appears.','hint');
  btns[1].click();
- assert(JSON.parse(localStorage.getItem(KW)).includes('読む(よむ)'),'the word store is saved');
- assert(known(text).join('|')==='読む(よむ)','only the marked word hides');
- assert(getComputedStyle(text.querySelector('.reading-known rt')).visibility==='hidden','hidden by the stylesheet');
- assert(btns[1].textContent==='読む: show reading' && btns[1].getAttribute('aria-pressed')==='true','label after');
+ need(JSON.parse(localStorage.getItem(KW)).includes('読む(よむ)'),'the word store is saved');
+ need(known(text).join('|')==='読む(よむ)','only the marked word hides');
+ need(getComputedStyle(text.querySelector('.reading-known rt')).visibility==='hidden','hidden by the stylesheet');
+ need(btns[1].textContent==='読む: show reading' && btns[1].getAttribute('aria-pressed')==='true','label after');
  btns[0].click();
- assert(known(text).filter(w=>w==='本(ほん)').length===2,'a repeated word is one word: every appearance hides');
+ need(known(text).filter(w=>w==='本(ほん)').length===2,'a repeated word is one word: every appearance hides');
  btns[0].click(); btns[1].click();
- assert(!known(text).length && JSON.parse(localStorage.getItem(KW)).length===0,'unmarking restores');
+ need(!known(text).length && JSON.parse(localStorage.getItem(KW)).length===0,'unmarking restores');
  // the same text with another reading is another word
  r.renderWords(more,'山山','山(やま) 山(さん)');
  r.wordControls(document.querySelector('#cloud2'),'山(やま) 山(さん)');
- assert(document.querySelectorAll('#cloud2 [data-known-word]').length===2,'山(やま) and 山(さん) are two buttons');
+ need(document.querySelectorAll('#cloud2 [data-known-word]').length===2,'山(やま) and 山(さん) are two buttons');
  document.querySelector('#cloud2 [data-known-word="山(やま)"]').click();
- assert(known(more).join('|')==='山(やま)','山(さん) keeps its reading');
+ need(known(more).join('|')==='山(やま)','山(さん) keeps its reading');
  // a stray button nobody's row made is not this instance's to relabel
  const stray=document.createElement('button'); stray.dataset.knownWord='山(やま)'; stray.textContent='untouched';
  document.body.appendChild(stray); r.apply();
- assert(stray.textContent==='untouched','the button lookup stays inside its rows');
+ need(stray.textContent==='untouched','the button lookup stays inside its rows');
  // the kanji a person marked before words existed still count
  localStorage.setItem(KK,JSON.stringify(['川','見']));
  window.dispatchEvent(new StorageEvent('storage',{key:KK}));
  r.renderWords(more,'山川を見るテレビ山川','山(やま) 川(かわ) を 見る(みる) テレビ(てれび) 山川(やまかわ)');
- assert(known(more).join('|')==='山(やま)|川(かわ)|見る(みる)','kanji store OR word store; kana needs the word store; every kanji must be known: '+known(more));
+ need(known(more).join('|')==='山(やま)|川(かわ)|見る(みる)','kanji store OR word store; kana needs the word store; every kanji must be known: '+known(more));
  const r2=Parseh.readings({scope:'book:ja:words',kind:'book',selector:'.p1'});
  const legacy=r2.wordControls(document.querySelector('#cloud2'),'川(かわ)');
  const lb=legacy.querySelector('button');
- assert(lb.textContent==='川: show reading' && lb.getAttribute('aria-pressed')==='true','a kanji-known word shows as known');
+ need(lb.textContent==='川: show reading' && lb.getAttribute('aria-pressed')==='true','a kanji-known word shows as known');
  lb.click();
- assert(!JSON.parse(localStorage.getItem(KW)).includes('川(かわ)') && known(more).includes('川(かわ)'),'its button does not unmark a kanji nor write a redundant word');
+ need(!JSON.parse(localStorage.getItem(KW)).includes('川(かわ)') && known(more).includes('川(かわ)'),'its button does not unmark a kanji nor write a redundant word');
  // the storage event covers the word store
  localStorage.setItem(KW,JSON.stringify(['テレビ(てれび)']));
  window.dispatchEvent(new StorageEvent('storage',{key:KW}));
- assert(known(more).includes('テレビ(てれび)') && !known(more).includes('山(やま)'),'another tab marking a word reaches this one');
- assert(document.querySelector('#cloud2 [data-known-word="山(やま)"]').textContent==='山: I know this','its buttons follow');
+ need(known(more).includes('テレビ(てれび)') && !known(more).includes('山(やま)'),'another tab marking a word reaches this one');
+ need(document.querySelector('#cloud2 [data-known-word="山(やま)"]').textContent==='山: I know this','its buttons follow');
  // load: strings that parse as exactly one word -- not the kanji filter
  localStorage.setItem(KK,'[]');
  localStorage.setItem(KW,JSON.stringify(['本(ほん)',' 読む(よむ) ','x y','山(やま) 川(かわ)','山(やま',42,null,{}]));
  const fresh=Parseh.readings({scope:'book:ja:words',kind:'book',selector:'.p1'});
  fresh.renderWords(text,'本読む山川','本(ほん) 読む(よむ) 山(やま) 川(かわ)');
- assert(known(text).join('|')==='本(ほん)|読む(よむ)','only one-word tokens load: '+known(text));
+ need(known(text).join('|')==='本(ほん)|読む(よむ)','only one-word tokens load: '+known(text));
  const other=Parseh.readings({scope:'book:ja:other',kind:'book',selector:'.other'});
  const el=document.createElement('div'); other.renderWords(el,'本','本(ほん)');
- assert(!el.querySelector('.reading-known'),'scope isolation');
+ need(!el.querySelector('.reading-known'),'scope isolation');
  // a row built before it is placed is labelled, and followed once it is
  const loose=document.createElement('div');
  const lrow=other.wordControls(loose,'本(ほん) を');
- assert(lrow && lrow.querySelector('button').textContent==='本: I know this','a row built off the page is labelled');
+ need(lrow && lrow.querySelector('button').textContent==='本: I know this','a row built off the page is labelled');
  document.body.appendChild(loose); other.apply();
  lrow.querySelector('button').click();
- assert(lrow.querySelector('button').textContent==='本: show reading','and follows once placed');
+ need(lrow.querySelector('button').textContent==='本: show reading','and follows once placed');
  lrow.querySelector('button').click(); loose.remove();
  const off=()=>document.createElement('div');
- assert(other.wordControls(off(),'へ に')===null && other.wordControls(off(),'本(ほん')===null,'no row without a reading, nor for a line that does not parse');
- assert(other.wordControls(off(),'山(( 本(ほん)')===null,'nor for a line with a word that has no token');
+ need(other.wordControls(off(),'へ に')===null && other.wordControls(off(),'本(ほん')===null,'no row without a reading, nor for a line that does not parse');
+ need(other.wordControls(off(),'山(( 本(ほん)')===null,'nor for a line with a word that has no token');
  // the stylesheet hides a known word's reading outside .p1 and in Chinese too,
  // and leaves the plain .wd both readers already draw as it was
  localStorage.setItem('parseh_known_word:video:zh:t',JSON.stringify(['茶(chá)']));
  const zr=Parseh.readings({scope:'video:zh:t',kind:'video',selector:'.seg .fa'});
  const zel=document.createElement('div'); document.body.appendChild(zel);
  zr.renderWords(zel,'一杯茶','一(yì) 杯(bēi) 茶(chá)');
- assert(zel.querySelectorAll('ruby.reading-known').length===1 && getComputedStyle(zel.querySelector('ruby.reading-known rt')).visibility==='hidden','pinyin over a known word hides');
+ need(zel.querySelectorAll('ruby.reading-known').length===1 && getComputedStyle(zel.querySelector('ruby.reading-known rt')).visibility==='hidden','pinyin over a known word hides');
  zel.innerHTML='<span class="wd"><ruby class="reading-known">本<rt>ほん</rt></ruby></span>';
  const prt=getComputedStyle(zel.querySelector('rt'));
- assert(prt.visibility==='visible' && prt.userSelect!=='none','a .wd without data-w is styled as before');
+ need(prt.visibility==='visible' && prt.userSelect!=='none','a .wd without data-w is styled as before');
  zel.remove();
  // the old store, for a chunk without words, is as it was
  localStorage.setItem(KK,JSON.stringify(['本']));
  const old=Parseh.readings({scope:'book:ja:words',kind:'book',selector:'.p1'});
  old.render(more,'本を読む','ほんをよむ');
- assert(more.querySelectorAll('ruby.reading-known').length===1,'kanji readings for chunks without words');
+ need(more.querySelectorAll('ruby.reading-known').length===1,'kanji readings for chunks without words');
  return 'Known words: the word store, the kanji OR, a repeated word, controls and sync: passed';
-}));
+}),': passed','known words in the page: the word store, the kanji OR, a repeated word, controls and sync');
 
 // ---- the word strip ----
 await page.evaluate(L=>{
@@ -189,7 +191,7 @@ const state=()=>page.evaluate(()=>({
  focusChip:[...strip.el.querySelectorAll('.ws-chip')].indexOf(document.activeElement.closest('.ws-chip')),
  changes:changes.length, stale:strip.el.querySelector('.ws-chips').classList.contains('ws-stale')
 }));
-const eq=(got,want,msg)=>{ if(JSON.stringify(got)!==JSON.stringify(want)) throw Error(msg+': got '+JSON.stringify(got)+' want '+JSON.stringify(want)); };
+
 let s=await state();
 eq(s.surfaces,['山','へ','柴刈り','に','、'],'one chip per word, the chip text is the word');
 eq([s.readings,s.note,s.text],[['やま','','しばかり','',''],'','山(やま) へ 柴刈り(しばかり) に 、'],'readings, a clean note, the line in the box');
@@ -355,5 +357,6 @@ await page.evaluate(async()=>{
 });
 if(Deno.env.get('WORDS_SHOT'))await page.screenshot({path:Deno.env.get('WORDS_SHOT')});
 console.log('Word strip: cut, join, nudge, text box, note, divide by hand, propose: passed');
-if(errors.length)throw Error(errors.join('\n'));
-} finally { await browser.close(); }
+eq(errors,[],'no page error');
+} catch (e) { failed(String(e && e.stack || e)); } finally { await browser.close(); }
+done();

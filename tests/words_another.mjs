@@ -20,7 +20,8 @@
 //  h) right to left: كلب's earlier sentence says its language and direction
 //  i) a cram: Another sentence works, nothing is written
 //  j) nothing went wrong: no page error, the checkout's config/ as it was
-import { assert, eq, counter, hubUp, browserUp, ctxOf, shot, cur, until, sleep, fileOf } from './lib/words_f_common.mjs';
+import { hubUp, browserUp, ctxOf, shot, cur, fileOf } from './lib/words_f_common.mjs';
+import { assert, done, eq, failed, sleep, until } from './lib/check.mjs';
 
 const env = await hubUp('parseh-wanother-', 'tests/words_another_harness.py');
 const {B, TMP} = env;
@@ -77,7 +78,7 @@ try {
       env.watch(page, tag);
       if (form === 'phone320') await page.setViewportSize({width: 320, height: 640});
       await page.goto(`${B}/words/es-en/study`);
-      await until(() => cur(page), 15000, 'an exercise');
+      await until(() => cur(page), 'an exercise', {ms: 15000});
 
       console.log(`a)  ${tag}: the meaning chosen, the button`);
       let r = await cur(page);
@@ -90,7 +91,7 @@ try {
       console.log(`b)  ${tag}: another`);
       if (touch) await press(page, '[data-wd-another]', true);
       else { await page.locator('body').click({position: {x: 5, y: 5}}); await page.keyboard.press('a'); }
-      await until(async () => (await earlierTexts(page)).length === 1, 8000, 'the earlier sentence');
+      await until(async () => (await earlierTexts(page)).length === 1, 'the earlier sentence', {ms: 8000});
       r = await cur(page);
       eq([r.unit, r.form], ['perro', 5], `${tag}: the same word, the same kind`);
       shown.push((await sentenceNow(page)).trim());
@@ -108,7 +109,7 @@ try {
       console.log(`c)  ${tag}: until none is left`);
       for (const left of ['1 more', null]) {
         await press(page, '[data-wd-another]', touch);
-        await until(async () => (await earlierTexts(page)).length === shown.length, 8000, 'the earlier sentences');
+        await until(async () => (await earlierTexts(page)).length === shown.length, 'the earlier sentences', {ms: 8000});
         shown.push((await sentenceNow(page)).trim());
         if (left) eq((await b.textContent()).trim(), 'Another sentence · ' + left, `${tag}: ${left}`);
       }
@@ -129,7 +130,7 @@ try {
       await press(page, `#study-stage .ex-option:text-is("${r.answer}")`, touch);
       await press(page, '#btn-check', touch);
       await page.waitForSelector('[data-wd-earlier].wd-earlier-after');
-      await until(() => page.locator('#btn-next').isVisible(), 8000, 'Next');
+      await until(() => page.locator('#btn-next').isVisible(), 'Next', {ms: 8000});
       eq(await page.locator('#study-result').count(), 1, `${tag}: one verdict`);
       const items = page.locator('[data-wd-earlier-item]');
       eq(await items.count(), 3, `${tag}: the three earlier sentences`);
@@ -149,7 +150,7 @@ try {
       await shot(page, `another-${tag}-after`);
 
       console.log(`e)  ${tag}: one answer, every sentence counted`);
-      const s = await until(() => sched('es-en', 'perro'), 8000, 'the schedule');
+      const s = await until(() => sched('es-en', 'perro'), 'the schedule', {ms: 8000});
       eq(s.history.length, 1, `${tag}: one answer for the word`);
       const refs = [s.history[0].ref, ...(s.history[0].also || [])];
       eq([s.history[0].also.length, new Set(refs).size], [3, 4], `${tag}: the three earlier sentences as also`);
@@ -172,7 +173,7 @@ try {
     const page = await ctx.newPage();
     env.watch(page, 'gato');
     await page.goto(`${B}/words/es-en/study`);
-    await until(() => cur(page), 15000, 'an exercise');
+    await until(() => cur(page), 'an exercise', {ms: 15000});
     eq((await cur(page)).unit, 'gato', 'gato');
     const b = page.locator('[data-wd-another]');
     eq([(await b.textContent()).trim(), await b.isDisabled()], ['No other sentence', true], 'one sentence: said from the start');
@@ -181,20 +182,20 @@ try {
     await page.goto(`${B}/words/es-en/study?topic=animal&cram=all`);
     // the cram's own order: gato may come first; Skip sends it to the end of the cram's queue
     for (let i = 0; i < 4; i++) {
-      const c = await until(() => cur(page), 15000, 'a cram card');
+      const c = await until(() => cur(page), 'a cram card', {ms: 15000});
       if (c.unit === 'perro') break;
       const seq = await page.evaluate(() => ParsehWords.study.seq());
       await press(page, '#btn-skip', false);
-      await until(() => page.evaluate(k => ParsehWords.study.seq() > k && ParsehWords.study.current(), seq), 8000, 'the next cram card');
+      await until(() => page.evaluate(k => ParsehWords.study.seq() > k && ParsehWords.study.current(), seq), 'the next cram card', {ms: 8000});
     }
     eq((await cur(page)).unit, 'perro', 'perro in the cram');
     await press(page, '[data-wd-another]', false);
-    await until(async () => (await earlierTexts(page)).length === 1, 8000, 'the earlier sentence');
+    await until(async () => (await earlierTexts(page)).length === 1, 'the earlier sentence', {ms: 8000});
     const r = await cur(page);
     await press(page, `#study-stage .ex-option:text-is("${r.answer}")`, false);
     await press(page, '#btn-check', false);
     await page.waitForSelector('[data-wd-earlier].wd-earlier-after');
-    await sleep(500);
+    await sleep(500);   // the time an answer's schedule takes to be written: a cram must write none
     eq(await sched('es-en', 'perro'), null, 'a cram writes nothing');
     await ctx.close();
   }
@@ -207,9 +208,9 @@ try {
       const page = await ctx.newPage();
       env.watch(page, 'ar ' + kind);
       await page.goto(`${B}/words/ar-en/study`);
-      await until(() => cur(page), 15000, 'an exercise');
+      await until(() => cur(page), 'an exercise', {ms: 15000});
       await press(page, '[data-wd-another]', kind === 'phone');
-      await until(async () => (await earlierTexts(page)).length === 1, 8000, 'the earlier sentence');
+      await until(async () => (await earlierTexts(page)).length === 1, 'the earlier sentence', {ms: 8000});
       const d = await page.$eval('[data-wd-earlier-sentence]', x => [x.lang, x.dir, getComputedStyle(x).direction]);
       eq(d, ['ar', 'rtl', 'rtl'], `ar ${kind}: the earlier sentence says Arabic, right to left`);
       const g = await geometry(page, kind === 'phone');
@@ -228,5 +229,5 @@ try {
   try { await browser?.close(); } catch (_) {}
   await env.close();
 }
-if (failure) { console.log(String(failure.stack || failure)); console.log('\n' + env.log.slice(-30).join('')); Deno.exit(1); }
-console.log(`\nall ${counter.passed} checks passed`);
+if (failure) { failed(String(failure.stack || failure)); console.log('\n' + env.log.slice(-30).join('')); }
+done();

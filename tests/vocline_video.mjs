@@ -1,5 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 import { chromium } from 'npm:playwright-core@1.52.0';
+import { startServer } from './lib/server.mjs';
+import { assert, done, eq, counts, failed, sleep, until } from './lib/check.mjs';
 // Run: CHROME_BIN=/path/to/chrome PARSEH_PYTHON=/path/to/python3 deno run --allow-all tests/vocline_video.mjs
 //      PARSEH_KEEP=1 keeps the temporary tree, to read what was written
 //      VOCLINE_SHOTS=<dir> saves the clouds, the form and the phone's, per language
@@ -53,24 +55,8 @@ import { chromium } from 'npm:playwright-core@1.52.0';
 const root = await Deno.realPath(new URL('..', import.meta.url));
 Deno.chdir(root);
 const PY = Deno.env.get('PARSEH_PYTHON') || 'python3';
-const TMP = await Deno.makeTempDir({prefix: 'parseh-vocline-video-'});
 const SHOTS = Deno.env.get('VOCLINE_SHOTS') || '';
 const td = new TextDecoder();
-let passed = 0;
-const assert = (v, m) => { if (!v) throw Error('FAIL: ' + m); passed++; console.log('  ok', m); };
-const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
-const eq = (got, want, m) => assert(same(got, want),
-  m + (same(got, want) ? '' : ': got ' + JSON.stringify(got) + ' want ' + JSON.stringify(want)));
-const sleep = ms => new Promise(r => setTimeout(r, ms));
-async function until(fn, what, ms = 15000) {
-  const t = Date.now();
-  for (;;) {
-    const v = await fn();
-    if (v) return v;
-    if (Date.now() - t > ms) throw Error('FAIL: timed out: ' + what);
-    await sleep(60);
-  }
-}
 async function run(cmd, args) {
   const o = await new Deno.Command(cmd, {args, cwd: root, stdout: 'piped', stderr: 'piped'}).output();
   return {code: o.code, out: td.decode(o.stdout), err: td.decode(o.stderr)};
@@ -79,18 +65,6 @@ async function py(code, ...args) {
   const r = await run(PY, ['-c', code, ...args]);
   if (r.code) throw Error(r.err || r.out);
   return r.out;
-}
-function freePort() {
-  const l = Deno.listen({hostname: '127.0.0.1', port: 0});
-  const p = l.addr.port;
-  l.close();
-  return p;
-}
-function drain(stream, sink) {
-  (async () => {
-    const r = stream.pipeThrough(new TextDecoderStream()).getReader();
-    for (;;) { const {value, done} = await r.read(); if (done) break; sink.push(value); }
-  })();
 }
 
 /* ---------------- the toolbox ---------------- */
@@ -281,7 +255,8 @@ for top in ('config', 'books', 'youtube/videos', 'tests/fixtures/videos', 'tests
             out[p] = hashlib.md5(open(p, 'rb').read()).hexdigest()
 print(json.dumps({'digests': out, 'leaks': leaks}, sort_keys=True))
 `;
-const ownBefore = JSON.parse(await py(OWN, TMP));
+// before: only the digests are compared (the leaks are looked for after, in the run's own tree)
+const ownBefore = JSON.parse(await py(OWN, '/no-tree-yet/'));
 
 // THE YOUTUBE PLAYER, as the page loads it from https://www.youtube.com/iframe_api
 const FAKE_YT = `window.YT = {Player: function (el, o) {
@@ -303,25 +278,20 @@ const FAKE_YT = `window.YT = {Player: function (el, o) {
 if (window.onYouTubeIframeAPIReady) window.onYouTubeIframeAPIReady();`;
 
 const errors = [];
-let hub = null, browser = null;
-const log = [];
+let hub = null, browser = null, TMP = '';
+// the hub's script, as a file the launcher can run (it was given to python -c)
+const SERVE_PY = await Deno.makeTempFile({dir: Deno.env.get('TMPDIR') || '/tmp', prefix: 'parseh-vocline-serve-', suffix: '.py'});
+await Deno.writeTextFile(SERVE_PY, SERVE);
 try {
-  const B0 = JSON.parse((await py(BUILD, TMP, JSON.stringify(LINES), SHOTS ? 'shots' : '')).trim().split('\n').pop());
+  let B0 = null;
+  hub = await startServer({harness: SERVE_PY, args: ['{tree}', '{port}'], ready: '/clips/api/status',
+    build: async tree => { B0 = JSON.parse((await py(BUILD, tree, JSON.stringify(LINES), SHOTS ? 'shots' : '')).trim().split('\n').pop()); }});
+  TMP = hub.tree;
   for (const k of Object.keys(LINES))
     eq(B0[k].errors, [], `${k}: the copy as set up is one the checker has nothing against`);
-  const port = freePort();
-  hub = new Deno.Command(PY, {args: ['-c', SERVE, TMP, String(port)], cwd: root,
-                              stdout: 'piped', stderr: 'piped'}).spawn();
-  drain(hub.stdout, log); drain(hub.stderr, log);
-  const B = `http://127.0.0.1:${port}`;
-  {
-    const t = Date.now();
-    for (;;) {
-      try { const r = await fetch(B + '/clips/api/status'); await r.body?.cancel(); if (r.ok) break; } catch (_) {}
-      if (Date.now() - t > 60000) throw Error('the hub did not start:\n' + log.join(''));
-      await sleep(250);
-    }
-  }
+  const B = hub.base;
+  await until(async () => { const r = await fetch(B + '/clips/api/status'); await r.body?.cancel(); return r.ok; },
+              'the hub to answer /clips/api/status', {ms: 60000});
   browser = await chromium.launch({executablePath: Deno.env.get('CHROME_BIN'), headless: true});
   const newContext = async (opts = {}, mode = '') => {
     const ctx = await browser.newContext(Object.assign({viewport: {width: 1280, height: 900}, serviceWorkers: 'block'}, opts));
@@ -350,7 +320,7 @@ try {
     page.on('pageerror', e => errors.push(name + ' pageerror: ' + e.message));
     page.on('response', r => {
       const u = new URL(r.url());
-      if (u.host !== `127.0.0.1:${port}` || r.status() < 400) return;
+      if (u.host !== `127.0.0.1:${hub.port}` || r.status() < 400) return;
       if (optional(r.status(), r.request().method(), u.pathname)) allowed.add(u.pathname.replace(/\/[^/]+\/[^/]+\/waveform/, '/…/waveform'));
       else if (refusing && refusing(r.status(), r.request().method(), u.pathname)) refused.push(name + ' ' + r.status() + ' ' + u.pathname);
       else errors.push(name + ' ' + r.status() + ' ' + r.request().method() + ' ' + u.pathname);
@@ -364,7 +334,7 @@ try {
     page.on('requestfailed', r => {
       const u = new URL(r.url());
       if (without && /^\/lib\/voc(line|buttons)\.js$/.test(u.pathname)) return;   // refused on purpose, above
-      if (u.host === `127.0.0.1:${port}`)
+      if (u.host === `127.0.0.1:${hub.port}`)
         errors.push(name + ' request failed: ' + r.method() + ' ' + u.pathname + ' (' + (r.failure() || {}).errorText + ')');
     });
     // a page from before the macros: the two scripts never arrive, and the player goes on without them
@@ -482,7 +452,7 @@ try {
        `${k}: a page without the scripts shows a macro line as its source, as an older Parseh does`);
     await was.close();
   }
-  console.log(`\nvocline_video: ${passed} checks passed (so far)`);
+  console.log(`\nvocline_video: ${counts().passed} checks passed (so far)`);
   for (const p of Object.values(pages)) await p.close();
 
   /* ---------------- b) ---------------- */
@@ -759,7 +729,7 @@ try {
     page.on('pageerror', e => errors.push(key + ' reader pageerror: ' + e.message));
     page.on('response', r => {
       const u = new URL(r.url());
-      if (u.host === `127.0.0.1:${port}` && r.status() >= 400 && !optional(r.status(), r.request().method(), u.pathname))
+      if (u.host === `127.0.0.1:${hub.port}` && r.status() >= 400 && !optional(r.status(), r.request().method(), u.pathname))
         errors.push(key + ' reader ' + r.status() + ' ' + u.pathname);
     });
     page.on('console', m => { if (m.type() === 'error' && !/^Failed to load resource/.test(m.text())) errors.push(key + ' reader console: ' + m.text()); });
@@ -896,15 +866,17 @@ try {
   console.log('\ni) what the pages and the hub said');
   console.log('  (refused as expected: ' + [...allowed].join(', ') + ')');
   assert(!errors.length, 'no page threw, logged an error or had a request refused: ' + errors.join('; '));
-  assert(!/Traceback/.test(log.join('')), 'no traceback in the hub\'s log');
+  assert(!/Traceback/.test(hub.log()), 'no traceback in the hub\'s log');
   const ownAfter = JSON.parse(await py(OWN, TMP));
   eq(ownAfter.leaks, [], 'nothing of this run\'s tree was remembered in the owner\'s config/digests.json or wheres.json');
   eq(ownAfter.digests, ownBefore.digests, 'the owner\'s config/, books/, youtube/videos/ and the fixtures are untouched');
-  console.log(`\nvocline_video: ${passed} checks passed`);
+} catch (e) {
+  failed(String(e && e.stack || e));
 } finally {
   if (errors.length) console.log('what the pages said:\n  ' + errors.join('\n  '));
   if (browser) await browser.close();
-  if (hub) { try { hub.kill('SIGTERM'); await hub.status; } catch (_) {} }
-  if (!Deno.env.get('PARSEH_KEEP')) await Deno.remove(TMP, {recursive: true}).catch(() => {});
-  else console.log('kept ' + TMP);
+  if (hub) await hub.stop().catch(e => failed(String(e && e.message || e)));
+  await Deno.remove(SERVE_PY).catch(() => {});
+  if (Deno.env.get('PARSEH_KEEP')) console.log('kept ' + TMP);
 }
+done();

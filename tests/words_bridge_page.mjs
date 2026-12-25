@@ -17,8 +17,9 @@
 //  e) the help that is a compound, on دیروز's card: «سفارش دادم» both pieces marked, one line "سفارش دادم — to order";
 //     after the answer a tap on either piece opens the compound's entry (سفارش دادن), on a computer and on a phone
 //  f) nothing went wrong: no page error, the checkout's config/ as it was
-import { assert, eq, counter, run, PY, hubUp, browserUp, ctxOf, shot, cur, verdict, until, SCHED, fileOf, sleep }
+import { run, PY, hubUp, browserUp, ctxOf, shot, cur, verdict, SCHED, fileOf }
   from './lib/words_f_common.mjs';
+import { assert, done, eq, failed, sleep, still, until } from './lib/check.mjs';
 
 const HARNESS = 'tests/words_bridge_harness.py';
 const env = await hubUp('parseh-wbridge-', HARNESS);
@@ -66,14 +67,14 @@ try {
   {
     const page = await pairPage(desk, 'fa-it', 'fa-it stop');
     await page.locator('[data-wd-build]').click();
-    await until(async () => /Getting English's material, 1 of 4: Persian–English sentences/.test(await lineOf(page)), 10000, 'the first piece\'s line');
+    await until(async () => /Getting English's material, 1 of 4: Persian–English sentences/.test(await lineOf(page)), 'the first piece\'s line', {ms: 10000});
     assert(true, 'pressed: the build\'s line says it gets the first piece: ' + await lineOf(page));
     await shot(page, 'bridge-b-fetching');
-    await until(async () => /2 of 4: English–Italian/.test(await lineOf(page)), 15000, 'the second piece\'s line');
+    await until(async () => /2 of 4: English–Italian/.test(await lineOf(page)), 'the second piece\'s line', {ms: 15000});
     const stop = page.locator('[data-wd-build-stop]');
-    await until(() => stop.isVisible(), 5000, 'a Stop');
+    await until(() => stop.isVisible(), 'a Stop', {ms: 5000});
     await stop.click();
-    await until(async () => !(await page.locator('[data-wd-build-line]').count()), 15000, 'the build to stop');
+    await until(async () => !(await page.locator('[data-wd-build-line]').count()), 'the build to stop', {ms: 15000});
     eq([await exists(`${TMP}/corpus/fa-en.db`), await exists(`${TMP}/corpus/en-it.db`), await exists(`${TMP}/dict/en.db`)],
        [true, false, false], 'stopped during the second piece: the first is kept, the rest not fetched');
     eq(await exists(`${TMP}/corpus/fa-it.words.db`), false, 'and no pack was built');
@@ -97,7 +98,7 @@ try {
     for (const x of await page.locator('[data-wd-tasks] [data-cancel], [data-wd-tasks] [data-dismiss]').all()) await x.click().catch(() => {});
     await page.locator('[data-wd-build]').click();
     await page.waitForSelector('[data-levels] li', {timeout: 60000});
-    await until(async () => !(await page.locator('[data-wd-build-line]').count()), 15000, 'the build\'s line to go');
+    await until(async () => !(await page.locator('[data-wd-build-line]').count()), 'the build\'s line to go', {ms: 15000});
     eq(await exists(`${TMP}/corpus/en-it.db`), true, 'the English-Italian sentences came');
     eq(await exists(`${TMP}/dict/en.db`), false, 'the dictionary did not');
     const missed = await text(page, '[data-wd-build-bridge-missed="dictionary:en"]');
@@ -108,8 +109,8 @@ try {
     eq(await exists(`${TMP}/dict/it.db`), false, 'Italian\'s was not fetched');
     const status = (await page.locator('#wd-root').textContent()).replace(/\s+/g, ' ');
     eq((status.match(/without the English dictionary \(no network\)/g) || []).length, 1, 'once');
-    const check = await text(page, '[data-wd-check]');
-    eq(check, '509 of 875 meanings are words like "non" or "il".',
+    const said = await text(page, '[data-wd-check]');
+    eq(said, '509 of 875 meanings are words like "non" or "il".',
        'the pack\'s check: the numbers in plain words, its action left to the missed piece\'s line');
     // ONE WAY TO BUILD AGAIN (a0.8.5, the UI review X2): the harness's sentences predate the collections added since,
     // so the card offers "Get the sentences again…", which builds the pack again too -- and says so instead of a second
@@ -169,10 +170,10 @@ try {
       await page.close();
       page = await pairPage(desk, 'fa-it', 'fa-it all, building');
     }
-    await until(async () => (await page.locator('[data-wd-build-line]').count()) > 0, 10000, 'the build\'s line');
-    await until(async () => !(await page.locator('[data-wd-build-line]').count()), 60000, 'the build to end');
+    await until(async () => (await page.locator('[data-wd-build-line]').count()) > 0, 'the build\'s line', {ms: 10000});
+    await until(async () => !(await page.locator('[data-wd-build-line]').count()), 'the build to end', {ms: 60000});
     await page.waitForSelector('[data-levels] li', {timeout: 20000});
-    await sleep(500);
+    await still(() => page.locator('#wd-root').textContent(), 'the card redrawn after the build', {quiet: 500});
     eq([await exists(`${TMP}/dict/en.db`), await exists(`${TMP}/dict/it.db`)], [true, true], 'both dictionaries are here');
     eq([await page.locator('[data-wd-build-bridge]').count(), await page.locator('[data-wd-build-bridge-missed]').count()], [0, 0],
        'no line of English\'s material: everything is here');
@@ -215,12 +216,12 @@ try {
     const page = await ctx.newPage();
     env.watch(page, 'fa help ' + kind);
     await page.goto(`${B}/words/fa-en/study`);
-    await until(() => cur(page), 10000, 'the exercise');
+    await until(() => cur(page), 'the exercise', {ms: 10000});
     const helps = page.locator('#study-stage .wd-help');
     eq(await helps.allTextContents(), ['سفارش', 'دادم'], `${kind}: every piece is marked`);
     eq(await helps.evaluateAll(xs => xs.map(x => x.getAttribute('data-wd-compound'))), ['سفارش دادن', 'سفارش دادن'], `${kind}: each the compound's`);
     await (touch ? helps.nth(1).tap() : helps.nth(1).click());
-    await until(() => page.locator('.wd-help-says').first().isVisible(), 5000, 'the help\'s line');
+    await until(() => page.locator('.wd-help-says').first().isVisible(), 'the help\'s line', {ms: 5000});
     eq(await text(page, '.wd-help-says'), 'سفارش دادم — to order', `${kind}: one line for the compound, its meaning the sentence's`);
     eq(await helps.evaluateAll(xs => xs.map(x => x.getAttribute('aria-expanded'))), ['true', 'true'], `${kind}: both pieces open together`);
     await shot(page, `bridge-e-help-${kind}`);
@@ -238,7 +239,7 @@ try {
     for (const n of [0, 1]) {
       await page.keyboard.press('Escape');
       await (touch ? helps.nth(n).tap() : helps.nth(n).click());
-      const head = await until(() => page.locator('[data-wd-cloud] .wd-cloud-word').first().textContent().catch(() => ''), 8000, 'the cloud');
+      const head = await until(() => page.locator('[data-wd-cloud] .wd-cloud-word').first().textContent().catch(() => ''), 'the cloud', {ms: 8000});
       eq(head, 'سفارش دادن', `${kind}: after the answer a tap on ${n ? 'دادم' : 'سفارش'} opens the compound's entry`);
       eq(await helps.evaluateAll(xs => xs.map(x => x.getAttribute('aria-expanded'))), ['true', 'true'], `${kind}: its pieces marked`);
       if (touch) {
@@ -281,20 +282,20 @@ try {
       await route.fulfill({response: resp, json: j});
     });
     await page.goto(`${B}/words/fa-en/study`);
-    await until(() => cur(page), 10000, 'the exercise');
+    await until(() => cur(page), 'the exercise', {ms: 10000});
     const help = page.locator('#study-stage .wd-help');
     eq(await help.allTextContents(), ['سفارش'], 'one word marked');
     await page.locator('#study-stage .ex-option[data-correct="1"]').tap();
     await page.locator('#btn-check').tap();
     await verdict(page, /^Right/);
-    await sleep(800);
+    await sleep(800);   // the page's own smooth scroll that keeps the verdict in view (lib/words.js) has ended before this one
     await page.evaluate(() => {
       const last = document.querySelector('[data-wd-self-rate]') || document.querySelector('#study-result');
       scrollBy(0, last.getBoundingClientRect().bottom - (document.querySelector('.dk-answerbar').getBoundingClientRect().top - 12));
     });
     await help.tap();
-    await until(() => page.locator('.wd-help-says').first().isVisible(), 5000, 'the help\'s line');
-    await sleep(1200);
+    await until(() => page.locator('.wd-help-says').first().isVisible(), 'the help\'s line', {ms: 5000});
+    await sleep(1200);   // as at 1200 ms above: any smooth scroll the opened help line starts has ended before the positions are read
     const m = await page.evaluate(() => {
       const bar = document.querySelector('.dk-answerbar').getBoundingClientRect().top;
       const last = document.querySelector('[data-wd-self-rate]') || document.querySelector('#study-result');
@@ -322,5 +323,5 @@ try {
   if (failure) console.log(env.log.join('').slice(-4000));
   await env.close();
 }
-if (failure) { console.log(String(failure.stack || failure)); console.log(`words_bridge_page: ${counter.passed} passed, 1 failed`); Deno.exit(1); }
-console.log(`words_bridge_page: ${counter.passed} passed, 0 failed`);
+if (failure) failed(String(failure.stack || failure));
+done();

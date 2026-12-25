@@ -17,26 +17,13 @@ import { chromium } from 'npm:playwright-core@1.52.0';
 //     address and says Persian; the index lists its channel under Persian; refused in words: the same language, and
 //     the place taken;
 //  d) no page threw; the hub printed no traceback.
+import { startServer } from './lib/server.mjs';
+import { check as assert, done, failed, sleep, until } from './lib/check.mjs';
 const root = await Deno.realPath(new URL('..', import.meta.url));
 Deno.chdir(root);
 const PY = Deno.env.get('PARSEH_PYTHON') || 'python3';
-const TMP = await Deno.makeTempDir({prefix: 'parseh-vidlang-'});
 const td = new TextDecoder();
-let passed = 0;
-const fails = [];
-const assert = (v, m) => { if (!v) { fails.push(m); console.log('  FAIL', m); return false; } passed++; console.log('  ok', m); return true; };
-const sleep = ms => new Promise(r => setTimeout(r, ms));
-async function until(fn, ms = 20000) {
-  const t = Date.now();
-  for (;;) {
-    let v; try { v = await fn(); } catch (_) { v = null; }
-    if (v) return v;
-    if (Date.now() - t > ms) return v;
-    await sleep(100);
-  }
-}
 async function exists(p) { try { await Deno.stat(p); return true; } catch (_) { return false; } }
-function freePort() { const l = Deno.listen({hostname: '127.0.0.1', port: 0}); const p = l.addr.port; l.close(); return p; }
 
 const BUILD = String.raw`
 import json, os, sys
@@ -69,17 +56,15 @@ video('italian', 'iTlastADD01', 'it', '2026-11-29', [{'start': 0, 'text': 'Ciao 
       '0:00\nCiao a tutti\n')
 print('{}')
 `;
-const b = await new Deno.Command(PY, {args: ['-c', BUILD, TMP], cwd: root, stdout: 'piped', stderr: 'piped'}).output();
-if (!b.success) throw Error(td.decode(b.stderr));
-const VIDS = TMP + '/root/youtube/videos';
-const port = freePort();
-const hub = new Deno.Command(PY, {args: ['tests/cardkit_harness.py', 'serve', TMP, String(port)], cwd: root,
-                                  env: {PARSEH_NO_BROWSER: '1'}, stdout: 'piped', stderr: 'piped'}).spawn();
-const hubOut = [];
-for (const s of [hub.stdout, hub.stderr])
-  (async () => { const r = s.pipeThrough(new TextDecoderStream()).getReader(); for (;;) { const {value, done} = await r.read(); if (done) break; hubOut.push(value); } })();
-const BASE = `http://127.0.0.1:${port}`;
-await until(async () => (await fetch(BASE + '/youtube/')).ok, 60000);
+const srv = await startServer({harness: 'tests/cardkit_harness.py', args: ['serve', '{tree}', '{port}'], ready: '/youtube/',
+  env: {PARSEH_NO_BROWSER: '1'},
+  build: async tree => {
+    const b = await new Deno.Command(PY, {args: ['-c', BUILD, tree], cwd: root, stdout: 'piped', stderr: 'piped'}).output();
+    if (!b.success) throw Error(td.decode(b.stderr));
+  }});
+const VIDS = srv.tree + '/root/youtube/videos';
+const BASE = srv.base;
+await until(async () => (await fetch(BASE + '/youtube/')).ok, 'the hub to serve /youtube/', {ms: 60000});
 
 const browser = await chromium.launch({executablePath: Deno.env.get('CHROME_BIN'), headless: true});
 const ctx = await browser.newContext({viewport: {width: 1280, height: 860}});
@@ -112,30 +97,30 @@ try {
     await page.click('#empty');
   }
   await startEmpty('qQ7Ab3dE9fG', 'en');
-  const ask = await until(() => page.evaluate(() => { const d = document.querySelector('[data-vl=ask]'); return d && d.textContent; }));
+  const ask = await until(() => page.evaluate(() => { const d = document.querySelector('[data-vl=ask]'); return d && d.textContent; }), 'the question drawn');
   assert(/This text looks like Persian, not English — which is it\?/.test(ask || ''), 'asked: "This text looks like Persian, not English — which is it?"');
   assert((await page.$$eval('[data-vl=ask] .vl-way', b => b.map(x => x.dataset.v).join())) === 'fa,en', 'the two choices, Persian first');
   // the question takes the focus 30 ms after it is drawn (lib/vidlang.js ask()): wait for it rather than look once
-  assert(await until(() => page.evaluate(() => document.activeElement && document.activeElement.dataset.v === 'fa'), 2000),
-         'the first choice has the focus');
+  assert(await until(() => page.evaluate(() => document.activeElement && document.activeElement.dataset.v === 'fa'),
+                     'the first choice to have the focus', {ms: 2000}), 'the first choice has the focus');
   assert(!(await exists(VIDS + '/english/qQ7Ab3dE9fG')) && !(await exists(VIDS + '/persian/qQ7Ab3dE9fG')), 'nothing filed while it asks');
   await page.click('[data-vl=ask] .vl-way[data-v=fa]');
-  assert(await until(() => exists(VIDS + '/persian/qQ7Ab3dE9fG/video.json'), 30000), 'Persian chosen: filed under videos/persian/');
+  assert(await until(() => exists(VIDS + '/persian/qQ7Ab3dE9fG/video.json'), 'videos/persian/qQ7Ab3dE9fG/video.json', {ms: 30000}), 'Persian chosen: filed under videos/persian/');
   assert(JSON.parse(await Deno.readTextFile(VIDS + '/persian/qQ7Ab3dE9fG/video.json')).language === 'fa', 'its video.json says "fa"');
   assert(await page.inputValue('#lang').catch(() => 'fa') === 'fa' || /\/youtube\/v\//.test(page.url()), 'the language select followed (or the player opened)');
-  assert(await until(() => /\/youtube\/v\//.test(page.url()), 30000), 'the page went on to the player');
+  assert(await until(() => /\/youtube\/v\//.test(page.url()), 'the player\'s address', {ms: 30000}), 'the page went on to the player');
   await page.waitForLoadState('load');
   await startEmpty('rR8Bc4eF0gH', 'en');
-  await until(() => page.$('[data-vl=ask]'));
+  await until(() => page.$('[data-vl=ask]'), 'the question drawn');
   await page.click('[data-vl=ask] .vl-way[data-v=en]');
-  assert(await until(() => exists(VIDS + '/english/rR8Bc4eF0gH/video.json'), 30000), 'English chosen: filed under English all the same');
+  assert(await until(() => exists(VIDS + '/english/rR8Bc4eF0gH/video.json'), 'videos/english/rR8Bc4eF0gH/video.json', {ms: 30000}), 'English chosen: filed under English all the same');
   // the add page goes on to the player by itself once the video is filed: wait for it, or the next page.goto races it
-  assert(await until(() => /\/youtube\/v\//.test(page.url()), 30000), 'and the page went on to the player');
+  assert(await until(() => /\/youtube\/v\//.test(page.url()), 'the player\'s address', {ms: 30000}), 'and the page went on to the player');
   await page.waitForLoadState('load');
   await startEmpty('sS9Cd5fG1hI', 'en');
-  await until(() => page.$('[data-vl=ask]'));
+  await until(() => page.$('[data-vl=ask]'), 'the question drawn');
   await page.keyboard.press('Escape');
-  await sleep(800);
+  await sleep(800);   // the time an add sent anyway would take to file the video: nothing may appear meanwhile
   assert(!(await page.$('[data-vl=ask]')) && !(await exists(VIDS + '/english/sS9Cd5fG1hI')) && !(await exists(VIDS + '/persian/sS9Cd5fG1hI')),
          'Escape closes the question and nothing is added');
   assert(/looks like Persian/.test(await page.textContent('#eresult').catch(() => '')), 'and the page says why nothing was added');
@@ -143,31 +128,32 @@ try {
   console.log('c) the video info sheet: the language changed afterwards');
   const V = 'fAwrongEN01';
   await page.goto(BASE + '/youtube/v/' + V + '/');
-  await until(() => page.evaluate(() => !!window.ParsehVidLang));
+  await until(() => page.evaluate(() => !!window.ParsehVidLang), 'lib/vidlang.js loaded on the player');
   await page.click('#vidinfo');
   assert((await page.textContent('#vmlang')).trim() === 'English', 'the info sheet says its language: English');
   await page.click('#vmlangchange');
-  await until(() => page.$('[data-vl=change] #vl-to option'));
+  await until(() => page.$('[data-vl=change] #vl-to option'), 'the change sheet\'s languages');
   assert(/filed under English/.test(await page.textContent('[data-vl=change]')), 'the sheet says where it is filed now');
   assert(await page.evaluate(() => document.querySelector('.vl-go').disabled), 'Move it waits for a language');
   await page.selectOption('#vl-to', 'en');
   await sleep(300);
   assert(await page.evaluate(() => document.querySelector('.vl-go').disabled), 'the same language: nothing to move');
   await page.selectOption('#vl-to', 'de');
-  const deWhat = await until(() => page.evaluate(() => { const w = document.querySelector('.vl-what'); return /moves from/.test(w.textContent) && w.textContent; }));
+  const deWhat = await until(() => page.evaluate(() => { const w = document.querySelector('.vl-what'); return /moves from/.test(w.textContent) && w.textContent; }), 'the sheet saying what moves');
   assert(/Its text looks like Persian, not German/.test(deWhat || ''), 'German chosen: its text does not look German, said');
   await page.selectOption('#vl-to', 'fa');
-  const what = await until(() => page.evaluate(() => { const w = document.querySelector('.vl-what'); return /Persian videos/.test(w.textContent) && w.textContent; }));
+  const what = await until(() => page.evaluate(() => { const w = document.querySelector('.vl-what'); return /Persian videos/.test(w.textContent) && w.textContent; }), 'the sheet saying the move to the Persian videos');
   assert(/It moves from the English videos to the Persian videos\./.test(what || ''), 'what will happen: the move');
   assert(/transcript, timings, glosses, notes and film are kept/.test(what || ''), 'what is kept');
   assert(/variety \(x\)/.test(what || '') && /word divisions of 1 chunk/.test(what || ''), 'what goes: the variety and the word divisions');
   assert(!/looks like/.test(what || ''), 'Persian text under Persian: no warning');
   assert((await page.textContent('.vl-go')).trim() === 'Move it to Persian', 'the button says what it does');
   await page.click('.vl-go');
-  assert(await until(() => exists(VIDS + '/persian/' + V + '/video.json'), 20000), 'moved: videos/persian/' + V + '/');
+  assert(await until(() => exists(VIDS + '/persian/' + V + '/video.json'), 'videos/persian/' + V + '/video.json', {ms: 20000}), 'moved: videos/persian/' + V + '/');
   assert(!(await exists(VIDS + '/english/' + V)), 'and no longer under videos/english/');
   // the folder is renamed first and its files rewritten after: wait for the rewrite, not only for the address
-  await until(async () => { try { return JSON.parse(await Deno.readTextFile(VIDS + '/persian/' + V + '/video.json')).language === 'fa'; } catch (_) { return false; } }, 10000);
+  await until(async () => { try { return JSON.parse(await Deno.readTextFile(VIDS + '/persian/' + V + '/video.json')).language === 'fa'; } catch (_) { return false; } },
+              'the moved video.json rewritten to "fa"', {ms: 10000});
   await sleep(300);
   const meta = JSON.parse(await Deno.readTextFile(VIDS + '/persian/' + V + '/video.json'));
   assert(meta.language === 'fa' && !('variety' in meta) && meta.title === 'Video ' + V, 'video.json says "fa", no variety, the rest kept');
@@ -177,7 +163,7 @@ try {
          'the word lines gone, the glosses kept');
   assert(await exists(VIDS + '/persian/' + V + '/media.mp4'), 'the film kept');
   await page.waitForLoadState('load');
-  await until(() => page.evaluate(() => !!window.ParsehVidLang));
+  await until(() => page.evaluate(() => !!window.ParsehVidLang), 'lib/vidlang.js loaded on the player');
   assert(new URL(page.url()).pathname === '/youtube/v/' + V + '/', 'the player opened again at the same address');
   await page.click('#vidinfo');
   assert((await page.textContent('#vmlang')).trim() === 'Persian', 'and its info sheet says Persian');
@@ -199,16 +185,12 @@ try {
 
   console.log('d) clean');
   assert(!errors.length, 'no page threw: ' + errors.join(' | '));
-  assert(!/Traceback/.test(hubOut.join('')), 'the hub printed no traceback');
+  assert(!/Traceback/.test(srv.log()), 'the hub printed no traceback');
 } catch (e) {
-  fails.push(String(e && e.stack || e));
-  console.log('  FAIL', e && e.stack || e);
+  failed(String(e && e.stack || e));
 } finally {
   await browser.close();
-  try { hub.kill('SIGTERM'); } catch (_) {}
-  await hub.status;
-  if (!Deno.env.get('PARSEH_KEEP')) await Deno.remove(TMP, {recursive: true}).catch(() => {});
-  else console.log('kept: ' + TMP);
+  await srv.stop().catch(e => failed(String(e && e.message || e)));
+  if (Deno.env.get('PARSEH_KEEP')) console.log('kept: ' + srv.tree);
 }
-console.log(`\n${passed} passed, ${fails.length} failed`);
-Deno.exit(fails.length ? 1 : 0);
+done();

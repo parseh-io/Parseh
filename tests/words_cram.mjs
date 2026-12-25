@@ -1,5 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 import { chromium } from 'npm:playwright-core@1.52.0';
+import { startServer } from './lib/server.mjs';
+import { assert, done, eq, failed, sleep, until } from './lib/check.mjs';
 // Run: CHROME_BIN=/path/to/chrome PARSEH_PYTHON=/path/to/python3 deno run --allow-all tests/words_cram.mjs
 //      WORDS_SHOTS=<dir> saves the screenshots
 //
@@ -23,41 +25,20 @@ Deno.chdir(root);
 const PY = Deno.env.get('PARSEH_PYTHON') || 'python3';
 const SHOTS = Deno.env.get('WORDS_SHOTS') || '';
 const THEME = Deno.env.get('WORDS_THEME') || '';
-const TMP = await Deno.makeTempDir({prefix: 'parseh-words-cram-'});
 const td = new TextDecoder();
-let passed = 0;
-const assert = (v, m) => { if (!v) throw Error('FAIL: ' + m); passed++; console.log('  ok', m); };
-const eq = (a, b, m) => {
-  if (JSON.stringify(a) !== JSON.stringify(b)) throw Error(`FAIL: ${m}\n     got  ${JSON.stringify(a)}\n     want ${JSON.stringify(b)}`);
-  passed++;
-  console.log('  ok', m);
-};
-const sleep = ms => new Promise(r => setTimeout(r, ms));
 async function run(cmd, args) {
   const o = await new Deno.Command(cmd, {args, cwd: root, stdout: 'piped', stderr: 'piped'}).output();
   return {code: o.code, out: td.decode(o.stdout), err: td.decode(o.stderr)};
-}
-function freePort() { const l = Deno.listen({hostname: '127.0.0.1', port: 0}); const p = l.addr.port; l.close(); return p; }
-function drain(stream, sink) {
-  (async () => { const r = stream.pipeThrough(new TextDecoderStream()).getReader();
-    for (;;) { const {value, done} = await r.read(); if (done) break; sink.push(value); } })();
 }
 const OWN = 'import sys,hashlib;sys.path.insert(0,"tests");import configguard;s=configguard.snapshot();print(hashlib.sha1(repr(sorted(s.items())).encode()).hexdigest())';
 const ANDROID = 'Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/151.0.0.0 Mobile Safari/537.36';
 
 const configBefore = (await run(PY, ['-c', OWN])).out;
-const built = await run(PY, ['tests/words_list_harness.py', 'build', TMP]);
-if (built.code) throw Error('the tree could not be built:\n' + built.err + built.out);
-const log = [];
-const PORT = freePort();
-const hub = new Deno.Command(PY, {args: ['tests/words_list_harness.py', 'serve', TMP, String(PORT)], cwd: root, stdout: 'piped', stderr: 'piped'}).spawn();
-drain(hub.stdout, log); drain(hub.stderr, log);
-const B = `http://127.0.0.1:${PORT}`;
-for (const t = Date.now();;) {
-  try { const r = await fetch(B + '/__activity'); await r.body?.cancel(); if (r.ok) break; } catch (_) {}
-  if (Date.now() - t > 90000) throw Error('the hub did not start:\n' + log.join(''));
-  await sleep(250);
-}
+const hub = await startServer({harness: 'tests/words_list_harness.py', build: ['build', '{tree}'],
+  args: ['serve', '{tree}', '{port}'], ready: '/__activity', ms: 90000});
+const TMP = hub.tree;
+const B = hub.base;
+await until(async () => { const r = await fetch(B + '/__activity'); await r.body?.cancel(); return r.ok; }, 'the hub to answer /__activity', {ms: 90000});
 const KNOWN = [/\/mt\/(en-en|engine)\/meta\.json/, /Failed to load resource: the server responded with a status of 404/];
 let REFUSED = 0;
 const errors = [];
@@ -73,10 +54,6 @@ async function shot(page, name, full = false) {
   if (!SHOTS) return;
   await Deno.mkdir(SHOTS, {recursive: true});
   await page.screenshot({path: `${SHOTS}/${name}${THEME ? '-' + THEME : ''}.png`, fullPage: full});
-}
-async function until(f, ms = 10000, what = '') {
-  const t = Date.now();
-  for (;;) { const v = await f(); if (v) return v; if (Date.now() - t > ms) throw Error('FAIL: timed out waiting for ' + what); await sleep(100); }
 }
 let browser, failure;
 async function ctxOf(kind) {
@@ -101,7 +78,7 @@ const api = async (path, body) => {
   return await r.json();
 };
 const P = 'code=it&gloss=en';
-const toast = (page, re) => until(() => page.locator('.wd-toast').textContent().then(t => re.test(t)).catch(() => false), 8000, 'the line ' + re);
+const toast = (page, re) => until(() => page.locator('.wd-toast').textContent().then(t => re.test(t)).catch(() => false), 'the line ' + re, {ms: 8000});
 const cur = page => page.evaluate(() => window.ParsehWords && ParsehWords.study && ParsehWords.study.current());
 const seqOf = page => page.evaluate(() => window.ParsehWords && ParsehWords.study ? ParsehWords.study.seq() : 0);
 async function answerAny(page, how, override = false) {
@@ -119,7 +96,7 @@ async function answerAny(page, how, override = false) {
       await (how === 'tap' ? drop.tap() : drop.click());
       const pick = page.locator(`#study-stage .ex-cloud .ex-cloud-pick[data-pick="p${order[i]}"]`);
       await (how === 'tap' ? pick.tap() : pick.click());
-      await until(() => drop.locator('.ex-item').count(), 4000, 'the word in place ' + i);
+      await until(() => drop.locator('.ex-item').count(), 'the word in place ' + i, {ms: 4000});
     }
     if (await vis('#btn-check')) await press('#btn-check');
   } else {
@@ -141,7 +118,7 @@ async function answerAny(page, how, override = false) {
     }
     if (override && await vis('#btn-override:not([hidden])')) {
       await press('#btn-override');
-      await until(() => page.locator('#study-result').textContent().then(t => /Counted as right|Right/.test(t)), 8000, 'counted right');
+      await until(() => page.locator('#study-result').textContent().then(t => /Counted as right|Right/.test(t)), 'counted right', {ms: 8000});
     }
   }
   await page.locator('#btn-next').waitFor({state: 'visible', timeout: 8000});
@@ -194,7 +171,7 @@ async function cramThrough(page, how) {
       // the second time: wrong first, then "I was right" -- counted right, inside the cram only
       await answerAny(page, how, true);
     } else await answerAny(page, how);
-    await until(async () => (await seqOf(page)) !== before || !(await page.locator('#study-cram-done').isHidden()), 15000, 'the next cram exercise');
+    await until(async () => (await seqOf(page)) !== before || !(await page.locator('#study-cram-done').isHidden()), 'the next cram exercise', {ms: 15000});
   }
   return asked;
 }
@@ -271,17 +248,17 @@ async function computer() {
   const studied = (await api(`/words/api/list?${P}&stage=known&order=alpha&limit=200`)).rows.find(r => r.kind === 'studied') ||
     (await api(`/words/api/list?${P}&order=alpha&limit=400`)).rows.find(r => r.kind === 'studied' && r.stage !== 'learning');
   await page.fill('[data-wl-q]', studied.head);
-  await until(async () => (await rowsShown(page)).includes(studied.key), 8000, 'the row of ' + studied.head);
+  await until(async () => (await rowsShown(page)).includes(studied.key), 'the row of ' + studied.head, {ms: 8000});
   const r1 = page.locator(`[data-wl-row="${studied.key}"]`);
   eq(await r1.locator('[data-wl-again]').textContent(), 'Study again', 'a studied word\'s row has Study again');
   const raw = await snapshot();
   await r1.locator('[data-wl-again]').click();
-  await until(() => r1.textContent().then(t => /learning/.test(t) && /now/.test(t) && /first in your next session/.test(t)), 8000, 'the row to say it');
+  await until(() => r1.textContent().then(t => /learning/.test(t) && /now/.test(t) && /first in your next session/.test(t)), 'the row to say it', {ms: 8000});
   assert(true, 'the row says it at once: ' + (await r1.textContent()).replace(/\s+/g, ' '));
   await shot(page, 'computer-list-study-again');
   assert(JSON.stringify(await snapshot()) !== JSON.stringify(raw), 'the word\'s schedule changed');
   await page.locator('[data-wl-again-undo]').click();
-  await until(async () => JSON.stringify(await snapshot()) === JSON.stringify(raw), 8000, 'Undo to put the file back')
+  await until(async () => JSON.stringify(await snapshot()) === JSON.stringify(raw), 'Undo to put the file back', {ms: 8000})
     .catch(async e => { const now = await snapshot();
       throw Error(e.message + ': ' + [...new Set([...Object.keys(raw), ...Object.keys(now)])].filter(k => raw[k] !== now[k])
         .map(k => `${k}\n  was ${(raw[k] || '(none)').slice(0, 400)}\n  now ${(now[k] || '(none)').slice(0, 400)}`).join('\n')); });
@@ -289,7 +266,7 @@ async function computer() {
   const newRow = (await api(`/words/api/list?${P}&stage=new&order=alpha&limit=1`)).rows[0];
   if (newRow) {
     await page.fill('[data-wl-q]', newRow.head);
-    await until(async () => (await rowsShown(page)).includes(newRow.key), 8000, 'a new word\'s row');
+    await until(async () => (await rowsShown(page)).includes(newRow.key), 'a new word\'s row', {ms: 8000});
     eq(await page.locator(`[data-wl-row="${newRow.key}"] [data-wl-again]`).count(), 0, 'a new word has no Study again');
   }
   await ctx.close();
@@ -348,14 +325,14 @@ async function phone(S) {
   eq(was, 'Back to learning, and first in your next session:', 'the line says what the button does');
   const fileBefore = (await schedules())[w.file + '.json'];
   await b.tap();
-  await until(() => line.textContent().then(t => t !== was), 8000, 'the line');
+  await until(() => line.textContent().then(t => t !== was), 'the line', {ms: 8000});
   eq(await line.textContent(), 'learning · comes back: now · first in your next session', 'it says so at once');
   assert(await b.isHidden(), 'and the button is gone');
   const u = (await api(`/words/api/word?${P}&key=${encodeURIComponent(k)}`)).units;
   assert(u.some(x => x.again && (x.state === 'learning' || x.state === 'relearning')), 'the word\'s schedule: learning (or relearning), studied again');
   await shot(page, 'phone-word-study-again');
   await page.locator('[data-wl-again-undo]').tap();
-  await until(() => line.textContent().then(t => t === was), 8000, 'the line back');
+  await until(() => line.textContent().then(t => t === was), 'the line back', {ms: 8000});
   assert(await b.isVisible(), 'Undo: the line and the button back');
   eq((await schedules())[w.file + '.json'], fileBefore, 'Undo: the word\'s file byte for byte');
   await ctx.close();
@@ -367,21 +344,18 @@ try {
   await phone(S);
   console.log('i) nothing went wrong');
   eq(errors, [], 'no page error');
-  assert(!/Traceback/.test(log.join('')), 'no traceback from the hub');
+  assert(!/Traceback/.test(hub.log()), 'no traceback from the hub');
   eq((await run(PY, ['-c', OWN])).out, configBefore, 'the checkout\'s config/ as it was');
 } catch (e) {
   failure = e;
 } finally {
   try { await browser?.close(); } catch (_) {}
-  try { hub.kill('SIGTERM'); await hub.status; } catch (_) {}
-  await Deno.remove(TMP, {recursive: true}).catch(() => {});
+  await hub.stop().catch(e => failed(String(e && e.message || e)));
 }
 if (failure) {
-  console.log(failure.message);
   if (errors.length) console.log(errors.join('\n'));
-  const tb = log.join('').split('\n').filter(l => /Traceback|Error/.test(l)).slice(0, 10);
+  const tb = hub.log().split('\n').filter(l => /Traceback|Error/.test(l)).slice(0, 10);
   if (tb.length) console.log(tb.join('\n'));
-  console.log(`\n${passed} passed, then FAILED`);
-  Deno.exit(1);
+  failed(failure.message);
 }
-console.log(`\nwords_cram: ${passed} passed`);
+done();

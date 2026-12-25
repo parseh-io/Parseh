@@ -13,8 +13,9 @@
 //     "rufe … an"; after it a tap on "an" opens anrufen
 //  c) Persian, the bank cloze on «دوستت دارم …»: one gap for the compound, its words nowhere in the sentence
 //  d) nothing went wrong: no page error, the checkout's config/ as it was
-import { assert, eq, counter, run, PY, ENGINE, hubUp, browserUp, ctxOf, shot, cur, verdict, until, SCHED, fileOf }
+import { run, PY, ENGINE, hubUp, browserUp, ctxOf, shot, cur, verdict, SCHED, fileOf }
   from './lib/words_f_common.mjs';
+import { assert, done, eq, failed, has, until } from './lib/check.mjs';
 
 const env = await hubUp('parseh-wcomp-');
 const {B, TMP} = env;
@@ -51,12 +52,12 @@ async function study(ctx, pair, label) {
   const page = await ctx.newPage();
   env.watch(page, label);
   await page.goto(`${B}/words/${pair}/study`);
-  await until(() => cur(page), 10000, 'the first exercise of ' + label);
+  await until(() => cur(page), 'the first exercise of ' + label, {ms: 10000});
   return page;
 }
 const tap = (page, loc, touch) => touch ? loc.tap() : loc.click();
 const cloudHead = page => until(() => page.locator('[data-wd-cloud] .wd-cloud-word').first().textContent().catch(() => ''),
-                                8000, 'the cloud\'s entry');
+                                'the cloud\'s entry', {ms: 8000});
 
 try {
   browser = await browserUp();
@@ -81,7 +82,7 @@ try {
       .filter(t => /^(دوستت|دارم|دوست)$/.test(t))), [], `${kind}: neither is a word of its own to open`);
     await shot(page, `compound-fa-meaning-${kind}-before`);
     await tap(page, marks.nth(1), touch);
-    await until(() => page.locator('[data-wd-cloud-closed]').isVisible(), 5000, 'the closed cloud');
+    await until(() => page.locator('[data-wd-cloud-closed]').isVisible(), 'the closed cloud', {ms: 5000});
     assert(true, `${kind}: a tap on دارم before the answer says it opens after the answer`);
     await page.keyboard.press('Escape');
     await tap(page, page.locator('#study-stage .ex-option[data-correct="1"]'), touch);
@@ -118,7 +119,7 @@ try {
         if (ENGINE === 'chromium') {
           await page.evaluate(() => navigator.clipboard.writeText('(nothing)'));
           await tap(page, page.locator('#study-stage [data-wd-copy]'), touch);
-          await until(async () => (await page.evaluate(() => navigator.clipboard.readText())) !== '(nothing)', 5000, 'the copy');
+          await until(async () => (await page.evaluate(() => navigator.clipboard.readText())) !== '(nothing)', 'the copy', {ms: 5000});
           eq(await page.evaluate(() => navigator.clipboard.readText()), 'Ich ___ dich morgen früh wieder ___.',
              `${kind}: Copy the sentence gives a gap for each piece`);
         }
@@ -126,7 +127,7 @@ try {
         await fields.nth(1).fill('an');
         await tap(page, page.locator('#btn-check'), touch);
         await verdict(page, /^Right/);
-        assert(true, `${kind}: "rufe" and "an" are Right`);
+        has(await page.locator('#study-result').textContent(), /^\s*Right/, `${kind}: "rufe" and "an" are Right`);
         await tap(page, page.locator('#study-stage [data-wd-sentence] .ex-typed').nth(1), touch);
         eq(await cloudHead(page), 'anrufen', `${kind}: after the answer a tap on the gap of "an" opens anrufen`);
         await shot(page, `compound-de-cloze-${kind}-after`);
@@ -169,7 +170,6 @@ try {
 }
 if (failure) {
   console.log(env.log.join('').split('\n').slice(-30).join('\n'));
-  console.error(failure.message);
-  Deno.exit(1);
+  failed(failure.message);
 }
-console.log(`words_compound (${ENGINE}): ${counter.passed} passed`);
+done();

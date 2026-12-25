@@ -1,5 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 import { chromium } from 'npm:playwright-core@1.52.0';
+import { startServer } from './lib/server.mjs';
+import { assert, done, eq, failed, sleep, until } from './lib/check.mjs';
 // Run: CHROME_BIN=/path/to/chrome PARSEH_PYTHON=/path/to/python3 deno run --allow-all tests/vocab_list.mjs
 //      VOCAB_SHOTS=<dir> saves the screenshots; VOCAB_ONLY=a,c runs those scenes alone
 //
@@ -37,51 +39,25 @@ const root = await Deno.realPath(new URL('..', import.meta.url));
 Deno.chdir(root);
 const PY = Deno.env.get('PARSEH_PYTHON') || 'python3';
 const SHOTS = Deno.env.get('VOCAB_SHOTS') || '';
-const TMP = await Deno.makeTempDir({prefix: 'parseh-vocab-'});
 const td = new TextDecoder();
-let passed = 0;
-const assert = (v, m) => { if (!v) throw Error('FAIL: ' + m); passed++; console.log('  ok', m); };
-const eq = (a, b, m) => {
-  if (JSON.stringify(a) !== JSON.stringify(b)) throw Error(`FAIL: ${m}\n     got  ${JSON.stringify(a)}\n     want ${JSON.stringify(b)}`);
-  passed++;
-  console.log('  ok', m);
-};
-const sleep = ms => new Promise(r => setTimeout(r, ms));
 async function run(cmd, args) {
   const o = await new Deno.Command(cmd, {args, cwd: root, stdout: 'piped', stderr: 'piped'}).output();
   return {code: o.code, out: td.decode(o.stdout), err: td.decode(o.stderr)};
-}
-function freePort() {
-  const l = Deno.listen({hostname: '127.0.0.1', port: 0});
-  const p = l.addr.port;
-  l.close();
-  return p;
-}
-function drain(stream, sink) {
-  (async () => {
-    const r = stream.pipeThrough(new TextDecoderStream()).getReader();
-    for (;;) { const {value, done} = await r.read(); if (done) break; sink.push(value); }
-  })();
 }
 const OWN = 'import sys,hashlib;sys.path.insert(0,"tests");import configguard;s=configguard.snapshot();print(hashlib.sha1(repr(sorted(s.items())).encode()).hexdigest())';
 const ANDROID = 'Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/151.0.0.0 Mobile Safari/537.36';
 
 const configBefore = (await run(PY, ['-c', OWN])).out;
-const built = await run(PY, ['tests/vocab_harness.py', 'build', TMP]);
-if (built.code) throw Error('the toolbox could not be built:\n' + built.err + built.out);
-const MADE = JSON.parse(built.out.trim().split('\n').pop());
+let MADE = null;
+const hub = await startServer({harness: 'tests/vocab_harness.py', args: ['serve', '{tree}', '{port}'], ready: '/__activity', ms: 90000,
+  build: async tree => {
+    const built = await run(PY, ['tests/vocab_harness.py', 'build', tree]);
+    if (built.code) throw Error('the toolbox could not be built:\n' + built.err + built.out);
+    MADE = JSON.parse(built.out.trim().split('\n').pop());
+  }});
 const FA = MADE.multi_fa;
-
-const log = [];
-const PORT = freePort();
-const hub = new Deno.Command(PY, {args: ['tests/vocab_harness.py', 'serve', TMP, String(PORT)], cwd: root, stdout: 'piped', stderr: 'piped'}).spawn();
-drain(hub.stdout, log); drain(hub.stderr, log);
-const B = `http://127.0.0.1:${PORT}`;
-for (const t = Date.now();;) {
-  try { const r = await fetch(B + '/__activity'); await r.body?.cancel(); if (r.ok) break; } catch (_) {}
-  if (Date.now() - t > 90000) throw Error('the hub did not start:\n' + log.join(''));
-  await sleep(250);
-}
+const B = hub.base;
+await until(async () => { const r = await fetch(B + '/__activity'); await r.body?.cancel(); return r.ok; }, 'the hub to answer /__activity', {ms: 90000});
 const LANGS = JSON.parse((await run(PY, ['-c', 'import sys,json;sys.path.insert(0,"lib");import languages;print(json.dumps({c: languages.get(c).as_json() for c in languages.CODES}))'])).out);
 
 // what the pages log that is not a fault of this: the translation model's meta files and the fonts this tree has none of
@@ -97,22 +73,12 @@ async function shot(page, name) {
   await page.screenshot({path: `${SHOTS}/${name}.png`});
   console.log('  shot', `${SHOTS}/${name}.png`);
 }
-async function until(f, ms = 10000, what = '') {
-  const t = Date.now();
-  for (;;) {
-    const v = await f();
-    if (v) return v;
-    if (Date.now() - t > ms) throw Error('FAIL: timed out waiting for ' + (what || f));
-    await sleep(100);
-  }
-}
-const failures = [];
 const ONLY = (Deno.env.get('VOCAB_ONLY') || '').split(',').filter(Boolean);
 async function scene(name, fn) {
   if (ONLY.length && !ONLY.some(o => name.startsWith(o + ')'))) return;
   console.log(name);
   try { await fn(); }
-  catch (e) { const said = String(e && e.stack || e).split('\n').slice(0, 4).join(' | '); failures.push(name + ' -- ' + said); console.log('  !! ' + said); }
+  catch (e) { const said = String(e && e.stack || e).split('\n').slice(0, 4).join(' | '); failed(name + ' -- ' + said); }
 }
 
 let browser, failure;
@@ -208,10 +174,10 @@ await scene('a) a book of three chapters, on a computer', async () => {
 
   // a click goes to the first place; the next click to the next
   await page.locator('.vocab-wrap .vr-go').first().click();
-  let l = await until(async () => { const x = await lit(page); return x.c.length && x; }, 6000, 'the first place lit');
+  let l = await until(async () => { const x = await lit(page); return x.c.length && x; }, 'the first place lit', {ms: 6000});
   eq(l, {c: [0], seen: true}, 'جا: the first click lights chunk 0, on the screen');
   await page.locator('.vocab-wrap .vr-go').first().click();
-  l = await until(async () => { const x = await lit(page); return x.c[0] === 4 && x; }, 6000, 'the next place lit');
+  l = await until(async () => { const x = await lit(page); return x.c[0] === 4 && x; }, 'the next place lit', {ms: 6000});
   eq(l, {c: [4], seen: true}, 'the second click lights the next place, chunk 4');
   assert(await isOpen(page), 'and the panel stays open beside the text on a computer');
   assert(/place 2 of 10/.test(await page.locator('.vocab-wrap .lp-status').textContent()), 'the status says which place of how many');
@@ -224,21 +190,21 @@ await scene('a) a book of three chapters, on a computer', async () => {
   const tar = page.locator('.vocab-wrap .vr-go').nth(1);
   for (const want of [1, 41, 81]) {
     await tar.click();
-    l = await until(async () => { const x = await lit(page); return x.c[0] === want && x; }, 8000, 'chunk ' + want);
+    l = await until(async () => { const x = await lit(page); return x.c[0] === want && x; }, 'chunk ' + want, {ms: 8000});
     eq(l, {c: [want], seen: true}, `تر: a click lights chunk ${want}, on the screen`);
   }
   eq(await page.evaluate(() => !document.querySelector('section.chapter[data-ch="2"][data-part]')), true, 'chapter 3 was fetched to show it');
   await tar.click();
-  l = await until(async () => { const x = await lit(page); return x.c[0] === 1 && x; }, 6000, 'round again');
+  l = await until(async () => { const x = await lit(page); return x.c[0] === 1 && x; }, 'round again', {ms: 6000});
   eq(l.c, [1], 'and the fourth click goes round to the first place again');
 
   // This chapter follows the reading place, which the jump to chapter 3 moved
   await tar.click(); await tar.click();
-  await until(async () => (await lit(page)).c[0] === 81, 6000, 'back in chapter 3');
+  await until(async () => (await lit(page)).c[0] === 81, 'back in chapter 3', {ms: 6000});
   await tool(page, 'This chapter').click();
   await page.waitForFunction(() => /×10/.test(document.querySelector('.vocab-wrap .vr-n').textContent));
   await page.locator('.vocab-wrap .vr-go').first().click();
-  l = await until(async () => { const x = await lit(page); return x.c[0] === 80 && x; }, 6000, 'chapter 3\'s first');
+  l = await until(async () => { const x = await lit(page); return x.c[0] === 80 && x; }, 'chapter 3\'s first', {ms: 6000});
   eq(l.c, [80], 'This chapter is now chapter 3, where the reading place went: جا\'s first place there is chunk 80');
 
   // the three orders
@@ -263,7 +229,7 @@ await scene('a) a book of three chapters, on a computer', async () => {
   // Copy: the clipboard's own text
   await page.evaluate(() => navigator.clipboard.writeText('before'));
   await tool(page, 'Copy').click();
-  await until(async () => (await page.evaluate(() => navigator.clipboard.readText())) !== 'before', 4000, 'the clipboard');
+  await until(async () => (await page.evaluate(() => navigator.clipboard.readText())) !== 'before', 'the clipboard', {ms: 4000});
   eq(await page.evaluate(() => navigator.clipboard.readText()), 'جا\tjā\tplace\nتر\ttar\twet\nمثل\tmesl\tlike\nسال\tsāl\tyear\n',
      'Copy puts the words on the clipboard as a table: word, romanisation, meaning');
 
@@ -282,7 +248,7 @@ await scene('a) a book of three chapters, on a computer', async () => {
                         first: t ? t.querySelector('tr').innerText.replace(/\s+/g, ' ') : ''};
   }; });
   await tool(page, 'Print').click();
-  const printed = await until(() => page.evaluate(() => window.__printed), 3000, 'the print');
+  const printed = await until(() => page.evaluate(() => window.__printed), 'the print', {ms: 3000});
   eq([printed.rows, printed.on, /جا/.test(printed.first) && /place/.test(printed.first)], [4, true, true],
      'Print prints a table of the four words, the page itself put away for it');
 
@@ -399,9 +365,9 @@ await scene('c) a video', async () => {
   const at = () => page.evaluate(() => [...document.querySelectorAll('.later-flash')].map(e => [+e.closest('.seg').dataset.i, +e.dataset.j]));
   for (const want of [[0, 1], [1, 1], [3, 1], [0, 1]]) {
     await verbRow.click();
-    const got = await until(async () => { const a = await at(); return a.length && a[0][0] === want[0] && a; }, 6000, 'caption ' + want[0]);
+    const got = await until(async () => { const a = await at(); return a.length && a[0][0] === want[0] && a; }, 'caption ' + want[0], {ms: 6000});
     eq(got[0], want, `دیدن: a click lights phrase ${want[1]} of caption ${want[0]}`);
-    const t = await until(async () => { const x = await page.evaluate(() => ParsehPlayer.time()); return Math.abs(x - [0, 2, 6, 0][[0, 1, 3, 0].indexOf(want[0])]) < 0.6 ? x + 0.0001 : 0; }, 6000, 'the seek');
+    const t = await until(async () => { const x = await page.evaluate(() => ParsehPlayer.time()); return Math.abs(x - [0, 2, 6, 0][[0, 1, 3, 0].indexOf(want[0])]) < 0.6 ? x + 0.0001 : 0; }, 'the seek', {ms: 6000});
     assert(t > 0, 'and the video is at that caption\'s start');
   }
   await shot(page, 'c-video');
@@ -415,7 +381,7 @@ await scene('c) a video', async () => {
   await page.waitForFunction(() => document.getElementById('anki').hidden);
   // up to here: the video at 2.5 s holds the first two captions
   await page.evaluate(() => { ParsehPlayer.pause(); ParsehPlayer.seek(2.5); });
-  await until(async () => Math.abs(await page.evaluate(() => ParsehPlayer.time()) - 2.5) < 0.3, 6000, 'the video at 2.5 s');
+  await until(async () => Math.abs(await page.evaluate(() => ParsehPlayer.time()) - 2.5) < 0.3, 'the video at 2.5 s', {ms: 6000});
   await tool(page, 'Up to here').click();
   await page.waitForFunction(() => document.querySelectorAll('.vocab-wrap .vr').length === 3);
   eq(await words(page), ['کتاب ×1', 'دیدن ×2', 'دوست ×1'], 'Up to here, at 2.5 s: the words of the first two captions');
@@ -516,14 +482,14 @@ await scene('d) a phone', async () => {
   assert(h.height >= 44, 'a word is a finger\'s height (' + Math.round(h.height) + 'px)');
   await shot(page, 'd-sheet');
   await page.locator('.vocab-wrap .vr-go').nth(3).tap();
-  const l = await until(async () => { const x = await lit(page); return x.c.length && x; }, 6000, 'the place lit');
+  const l = await until(async () => { const x = await lit(page); return x.c.length && x; }, 'the place lit', {ms: 6000});
   eq([l.c, l.seen, await isOpen(page)], [[3], true, false], 'a tap on سال takes the sheet down and shows its place, lit');
   // the back gesture closes the sheet and leaves the page where it is
   await page.evaluate(() => ParsehVocabReader.panel.open());
   await page.waitForSelector('.vocab-wrap:not([hidden])');
   const url = page.url();
   await page.goBack();
-  await until(async () => !(await isOpen(page)), 4000, 'the sheet closed by back');
+  await until(async () => !(await isOpen(page)), 'the sheet closed by back', {ms: 4000});
   eq(page.url(), url, 'the back gesture closes the sheet and stays on the page');
   await page.setViewportSize({width: 320, height: 640});
   await page.evaluate(() => ParsehVocabReader.panel.open());
@@ -542,7 +508,7 @@ await scene('d) a phone', async () => {
   await v.waitForFunction(() => document.querySelectorAll('.vocab-wrap .vr').length === 5);
   assert(true, 'a video on a phone: the row «Vocabulary» in Watching & reading opens the sheet, five words');
   await v.locator('.vocab-wrap .vr-go').nth(2).tap();
-  const at = await until(async () => { const a = await v.evaluate(() => [...document.querySelectorAll('.later-flash')].map(e => +e.closest('.seg').dataset.i)); return a.length && a; }, 6000, 'the caption lit');
+  const at = await until(async () => { const a = await v.evaluate(() => [...document.querySelectorAll('.later-flash')].map(e => +e.closest('.seg').dataset.i)); return a.length && a; }, 'the caption lit', {ms: 6000});
   eq([at[0], await isOpen(v)], [1, false], 'a tap on دوست takes the sheet down and lights caption 1');
   await ctx.close();
 });
@@ -554,7 +520,7 @@ await scene('f) a video with no vocabulary line, and a sound', async () => {
     const ctx = await ctxOf(kind), page = await openVideo(ctx, MADE.fa_bare, 'bare-' + kind);
     await page.evaluate(() => ParsehPlayer.vocab.panel().open());
     await page.waitForSelector('.vocab-wrap:not([hidden]) .vocab-panel');
-    await until(() => page.evaluate(() => { const n = document.querySelector('.vocab-wrap .vocab-none'); return n && !n.hidden && n.textContent; }), 6000, 'the words');
+    await until(() => page.evaluate(() => { const n = document.querySelector('.vocab-wrap .vocab-none'); return n && !n.hidden && n.textContent; }), 'the words', {ms: 6000});
     const said = await page.evaluate(() => {
       const vis = e => !!e && e.getClientRects().length > 0;
       const n = document.querySelector('.vocab-wrap .vocab-none');
@@ -585,16 +551,12 @@ await scene('f) a video with no vocabulary line, and a sound', async () => {
 /* ====== e) nothing went wrong ====== */
 console.log('e) nothing went wrong');
 if (browser) await browser.close();
-try { hub.kill('SIGTERM'); } catch (_) {}
-await sleep(300);
+try { await hub.stop(); } catch (e) { failed('e) ' + String(e.message || e)); }
 try {
   eq(errors, [], 'no page threw or logged an error');
-  const said = log.join('');
+  const said = hub.log();
   assert(!/Traceback|Exception/.test(said), 'the server did not print a traceback' + (/Traceback/.test(said) ? ': ' + said.slice(said.indexOf('Traceback'), said.indexOf('Traceback') + 400) : ''));
   eq((await run(PY, ['-c', OWN])).out, configBefore, 'the checkout\'s config/ is as it was');
-} catch (e) { failures.push('e) ' + String(e.message || e).split('\n').slice(0, 3).join(' | ')); }
-console.log('\n' + passed + ' checks passed');
-if (failure) { console.log(failure.stack || failure); }
-if (failures.length) { console.log('\nFAILED SCENES:\n  ' + failures.join('\n  ')); }
-await Deno.remove(TMP, {recursive: true}).catch(() => {});
-Deno.exit(failure || failures.length ? 1 : 0);
+} catch (e) { failed('e) ' + String(e.message || e).split('\n').slice(0, 3).join(' | ')); }
+if (failure) failed(String(failure.stack || failure));
+done();

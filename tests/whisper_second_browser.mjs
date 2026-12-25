@@ -1,37 +1,38 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Real browser + temporary server + fake Whisper. No model or external service.
-import {readFile,writeFile,mkdir,mkdtemp,symlink,rm} from 'node:fs/promises';
-import {tmpdir} from 'node:os';
+import {readFile,writeFile,mkdir,symlink,rm,mkdtemp} from 'node:fs/promises';
 import {join,resolve} from 'node:path';
 import {spawn} from 'node:child_process';
-import {createServer} from 'node:net';
-import assert from 'node:assert/strict';
+import { startServer } from './lib/server.mjs';
+import { assert, done, failed, sleep, until } from './lib/check.mjs';
 const {chromium}=await import(process.env.PLAYWRIGHT_CORE || 'npm:playwright-core@1.52.0');
-const root=resolve('.'), temp=await mkdtemp(join(tmpdir(),'parseh-whisper-second-'));
-const tree=join(temp,'tree'), fake=join(temp,'fake'), install=join(tree,'root');
+const root=resolve('.');
 const python=process.env.PARSEH_PYTHON || 'python3';
-let server,browser,checks=0,logs='';
-const ok=(condition,message)=>{assert.ok(condition,message);checks++;};
-const sleep=ms=>new Promise(r=>setTimeout(r,ms));
-const socket=createServer();await new Promise(r=>socket.listen(0,'127.0.0.1',r));const port=socket.address().port;await new Promise(r=>socket.close(r));
-const base='http://127.0.0.1:'+port;
-for(const folder of ['config','library','tray','exercises','anki','nodict','nocorpus','nomt','root/youtube/videos'])await mkdir(join(tree,folder),{recursive:true});
-await mkdir(fake);await symlink(join(root,'lib'),join(install,'lib'));await symlink(join(root,'youtube/lib'),join(install,'youtube/lib'));
-await writeFile(join(fake,'state.json'),JSON.stringify({runtime:true,models:['large-v3-turbo','large-v3'],cuda:{ready:false,name:'',why:''}}));
-await writeFile(join(fake,'fake.json'),JSON.stringify({segments:[[0,4,' loro anno detto strano']],word_evidence:{anno:{score:.2},strano:{score:.2}},second_pass:[
-  {segments:[[0,4,' loro hanno detto strano']],delay:2},
-  {segments:[[0,4,' loro anno detto strana']],delay:2}
-]}));
+let server,browser;
+const ok=(condition,message)=>assert(condition,message);
 let boot=(await readFile('tests/add_stt.mjs','utf8')).match(/const BOOT = String.raw`([\s\S]*?)`;/)[1];
 boot=boot.replace('import prefs, network, offline\n', "import prefs, network, offline, lmlikelihoodconfig\nlmlikelihoodconfig.CONFIG = tmp / 'config/lm-likelihood.json'\nlmlikelihoodconfig.runtime_status = lambda config: {'available': False, 'say': 'No model runtime in this test.'}\n");
+// the server's script, as a file the launcher can run (it was given to python -c); its tree is <the launcher's>/tree,
+// beside it <the launcher's>/fake (the fake Whisper, found as tree.parent/fake) and the film
+const bootDir=await mkdtemp(join(process.env.TMPDIR || '/tmp','parseh-whisper-second-boot-')), bootFile=join(bootDir,'boot.py');
+await writeFile(bootFile,boot);
 async function phase(page,value){await page.waitForFunction(value=>document.getElementById('stt').dataset.state===value,value,{timeout:30000});}
 try {
- const film=join(temp,'film.mp4');
- const audio=spawn(python,['-c',"import sys;sys.path.insert(0,'tests');import stt_fakes;stt_fakes.write_wav(sys.argv[1],4)",film],{cwd:root});
- assert.equal(await new Promise(r=>audio.on('exit',r)),0);
- server=spawn(python,['-c',boot,tree,String(port)],{cwd:root,stdio:['ignore','pipe','pipe']});
- server.stdout.on('data',b=>logs+=b);server.stderr.on('data',b=>logs+=b);
- for(let i=0;i<120;i++){try{const r=await fetch(base+'/lookup/api/speech',{method:'POST',body:'{}'});if(r.ok)break;}catch{}if(i===119)throw Error('Temporary server did not start: '+logs);await sleep(250);}
+ server=await startServer({harness:bootFile,args:['{tree}/tree','{port}'],build:async temp=>{
+  const tree=join(temp,'tree'), fake=join(temp,'fake'), install=join(tree,'root');
+  for(const folder of ['config','library','tray','exercises','anki','nodict','nocorpus','nomt','root/youtube/videos'])await mkdir(join(tree,folder),{recursive:true});
+  await mkdir(fake);await symlink(join(root,'lib'),join(install,'lib'));await symlink(join(root,'youtube/lib'),join(install,'youtube/lib'));
+  await writeFile(join(fake,'state.json'),JSON.stringify({runtime:true,models:['large-v3-turbo','large-v3'],cuda:{ready:false,name:'',why:''}}));
+  await writeFile(join(fake,'fake.json'),JSON.stringify({segments:[[0,4,' loro anno detto strano']],word_evidence:{anno:{score:.2},strano:{score:.2}},second_pass:[
+    {segments:[[0,4,' loro hanno detto strano']],delay:2},
+    {segments:[[0,4,' loro anno detto strana']],delay:2}
+  ]}));
+  // own child: a one-shot that writes the film's sound, not a server
+  const audio=spawn(python,['-c',"import sys;sys.path.insert(0,'tests');import stt_fakes;stt_fakes.write_wav(sys.argv[1],4)",join(temp,'film.mp4')],{cwd:root});
+  if(await new Promise(r=>audio.on('exit',r))!==0)throw Error('the film could not be written');
+ }});
+ const base=server.base, film=join(server.tree,'film.mp4');
+ await until(async()=>(await fetch(base+'/lookup/api/speech',{method:'POST',body:'{}'})).ok,'the temporary server to answer /lookup/api/speech',{ms:30000,every:250});
  browser=await chromium.launch({executablePath:process.env.CHROME_BIN || '/usr/bin/google-chrome',headless:true,args:['--no-sandbox']});
  const context=await browser.newContext();await context.route(/^https?:\/\/(?!127\.0\.0\.1|localhost)/,route=>route.abort());
  const page=await context.newPage(), errors=[];page.on('pageerror',e=>errors.push(e.message));page.on('dialog',d=>d.accept());
@@ -53,7 +54,7 @@ try {
  ok(errors.length===0,'no browser script errors');
  // A second run cancels in the native crop; late responses cannot open review.
  await page.click('#stt_review_cancel');await phase(page,'idle');
- await page.click('#stt_go');await page.waitForSelector('#stt_second_pass',{state:'visible'});await page.click('#stt_cancel');await phase(page,'idle');await sleep(2500);
+ await page.click('#stt_go');await page.waitForSelector('#stt_second_pass',{state:'visible'});await page.click('#stt_cancel');await phase(page,'idle');await sleep(2500);   // the fake second pass's own 2 s delay: a late answer has come by then, and must open nothing
  ok(await page.inputValue('#transcript')==='Existing manual transcript','cancelled work never changes transcript text');
  ok(await page.locator('#stt_second_pass').isHidden(),'cancel removes second-pass progress');
  const settings=await context.newPage();await settings.goto(base+'/settings/speech/');
@@ -85,9 +86,11 @@ try {
  ok(await page.locator('[data-review-word="s0w0"]').textContent()==='Loro','stopping a later recheck preserves the pending draft');
  ok(await page.inputValue('#transcript')==='Existing manual transcript','all tools still leave the existing box untouched');
  ok(errors.length===0,'tool-based review has no script errors');
- console.log(`${checks} Whisper second-pass browser checks passed`);
+} catch(e) {
+ failed(String(e && e.stack || e));
 } finally {
  if(browser)await browser.close();
- if(server && server.exitCode===null){const done=new Promise(r=>server.once('exit',r));server.kill('SIGTERM');await done;}
- await rm(temp,{recursive:true,force:true});
+ if(server)await server.stop().catch(e=>failed(String(e && e.message || e)));
+ await rm(bootDir,{recursive:true,force:true});
 }
+done();

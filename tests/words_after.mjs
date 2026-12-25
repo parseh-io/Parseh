@@ -1,5 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 import { chromium } from 'npm:playwright-core@1.52.0';
+import { startServer } from './lib/server.mjs';
+import { assert, done, eq, failed, sleep, until } from './lib/check.mjs';
 // Run: CHROME_BIN=/path/to/chrome PARSEH_PYTHON=/path/to/python3 deno run --allow-all tests/words_after.mjs
 //      WORDS_SHOTS=<dir> saves the screenshots
 //
@@ -22,24 +24,10 @@ const root = await Deno.realPath(new URL('..', import.meta.url));
 Deno.chdir(root);
 const PY = Deno.env.get('PARSEH_PYTHON') || 'python3';
 const SHOTS = Deno.env.get('WORDS_SHOTS') || '';
-const TMP = await Deno.makeTempDir({prefix: 'parseh-wafter-'});
 const td = new TextDecoder();
-let passed = 0;
-const assert = (v, m) => { if (!v) throw Error('FAIL: ' + m); passed++; console.log('  ok', m); };
-const eq = (a, b, m) => {
-  if (JSON.stringify(a) !== JSON.stringify(b)) throw Error(`FAIL: ${m}\n     got  ${JSON.stringify(a)}\n     want ${JSON.stringify(b)}`);
-  passed++;
-  console.log('  ok', m);
-};
-const sleep = ms => new Promise(r => setTimeout(r, ms));
 async function run(cmd, args) {
   const o = await new Deno.Command(cmd, {args, cwd: root, stdout: 'piped', stderr: 'piped'}).output();
   return {code: o.code, out: td.decode(o.stdout), err: td.decode(o.stderr)};
-}
-function freePort() { const l = Deno.listen({hostname: '127.0.0.1', port: 0}); const p = l.addr.port; l.close(); return p; }
-function drain(stream, sink) {
-  (async () => { const r = stream.pipeThrough(new TextDecoderStream()).getReader();
-    for (;;) { const {value, done} = await r.read(); if (done) break; sink.push(value); } })();
 }
 const OWN = 'import sys,hashlib;sys.path.insert(0,"tests");import configguard;s=configguard.snapshot();print(hashlib.sha1(repr(sorted(s.items())).encode()).hexdigest())';
 const ANDROID = 'Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/151.0.0.0 Mobile Safari/537.36';
@@ -47,20 +35,12 @@ const FIXED = 'THE FIXED LINE OF THE MADE-UP TRANSLATOR';
 const FIXED_SAYS = "THE MADE-UP TRANSLATOR'S OWN LINE ON ITS RELIABILITY.";
 
 const configBefore = (await run(PY, ['-c', OWN])).out;
-const built = await run(PY, ['tests/words_after_harness.py', 'build', TMP]);
-if (built.code) throw Error('the tree could not be built:\n' + built.err + built.out);
-const log = [];
-const PORT = freePort();
-const env = Object.assign(Deno.env.toObject(), {PARSEH_TRANSLATORS: root + '/tests/fixtures/translators/fixedline.py'});
-const hub = new Deno.Command(PY, {args: ['tests/words_after_harness.py', 'serve', TMP, String(PORT)], cwd: root, env,
-                                  stdout: 'piped', stderr: 'piped'}).spawn();
-drain(hub.stdout, log); drain(hub.stderr, log);
-const B = `http://127.0.0.1:${PORT}`;
-for (const t = Date.now();;) {
-  try { const r = await fetch(B + '/__activity'); await r.body?.cancel(); if (r.ok) break; } catch (_) {}
-  if (Date.now() - t > 90000) throw Error('the hub did not start:\n' + log.join(''));
-  await sleep(250);
-}
+const hub = await startServer({harness: 'tests/words_after_harness.py', build: ['build', '{tree}'],
+  args: ['serve', '{tree}', '{port}'], ready: '/__activity', ms: 90000,
+  env: {PARSEH_TRANSLATORS: root + '/tests/fixtures/translators/fixedline.py'}});
+const TMP = hub.tree;
+const B = hub.base;
+await until(async () => { const r = await fetch(B + '/__activity'); await r.body?.cancel(); return r.ok; }, 'the hub to answer /__activity', {ms: 90000});
 const KNOWN = [/\/mt\/(en-en|engine)\/meta\.json/, /Failed to load resource: the server responded with a status of 404/];
 const errors = [];
 function watch(page, label) {
@@ -79,12 +59,8 @@ async function api(path, body) {
   const r = await fetch(B + path, body ? {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify(body)} : {});
   return {status: r.status, json: await r.json().catch(() => null)};
 }
-async function until(f, ms = 10000, what = '') {
-  const t = Date.now();
-  for (;;) { const v = await f(); if (v) return v; if (Date.now() - t > ms) throw Error('FAIL: timed out waiting for ' + what); await sleep(100); }
-}
 const cur = page => page.evaluate(() => window.ParsehWords && ParsehWords.study && ParsehWords.study.current());
-const verdict = (page, re) => until(() => page.locator('#study-result').textContent().then(t => re.test(t)).catch(() => false), 8000, 'the verdict ' + re);
+const verdict = (page, re) => until(() => page.locator('#study-result').textContent().then(t => re.test(t)).catch(() => false), 'the verdict ' + re, {ms: 8000});
 const old = '2026-01-10T09:00:00+00:00';
 const SCHED = {
   mature: (head, k) => ({head, trans: '', level: 1, rank: 40, introduced: old,
@@ -123,7 +99,7 @@ async function study(ctx, pair, label) {
   const page = await ctx.newPage();
   watch(page, label);
   await page.goto(`${B}/words/${pair}/study`);
-  await until(() => cur(page), 10000, 'the first exercise of ' + label);
+  await until(() => cur(page), 'the first exercise of ' + label, {ms: 10000});
   return page;
 }
 const press = (page, loc, phone) => phone ? loc.tap() : loc.click();
@@ -144,7 +120,7 @@ const cloud = page => page.locator('[data-wd-cloud]');
 async function tapWord(page, text, phone) {
   await page.keyboard.press('Escape').catch(() => {});
   await press(page, page.locator('#study-stage [data-wd-sentence] .wd-w', {hasText: text}).first(), phone);
-  await until(() => cloud(page).count(), 5000, 'the cloud of ' + text);
+  await until(() => cloud(page).count(), 'the cloud of ' + text, {ms: 5000});
 }
 
 try {
@@ -167,7 +143,7 @@ try {
       await sleep(400);
       eq(await page.locator('[data-wd-live]').count(), 0, `${label}: before the answer, no live reading's button`);
       await tapWord(page, 'dorme', isPhone);
-      await until(() => cloud(page).locator('[data-wd-entry]').count(), 5000, 'the short entry');
+      await until(() => cloud(page).locator('[data-wd-entry]').count(), 'the short entry', {ms: 5000});
       eq(await cloud(page).locator('[data-wd-dict], [data-wd-pairs]').count(), 0,
          `${label}: before the answer a tap on dorme opens the tap's short entry, not the readers'`);
       await page.keyboard.press('Escape');
@@ -175,7 +151,7 @@ try {
       /* ---- after ---- */
       await answer(page, r, how, isPhone);
       const go = page.locator('[data-wd-live-go="here"]');
-      await until(() => go.count(), 5000, 'the live reading\'s button');
+      await until(() => go.count(), 'the live reading\'s button', {ms: 5000});
       eq(await go.textContent(), 'Translate it on this computer', `${label}: after the answer, "Translate it on this computer"`);
       eq(await page.locator('[data-wd-live-go]').count(), 1, `${label}: and no other place offered (no linked computer)`);
       if (isPhone) {
@@ -184,7 +160,7 @@ try {
       }
       await press(page, go, isPhone);
       const line = page.locator('[data-wd-live-line]');
-      await until(() => line.count(), 8000, 'the line');
+      await until(() => line.count(), 'the line', {ms: 8000});
       eq(await line.locator('bdi').textContent(), FIXED, `${label}: the line is the translator's`);
       eq(await line.locator('.wd-machine-tag').textContent(), 'A machine’s reading', `${label}: tagged as a machine's reading`);
       eq(await line.locator('[data-wd-live-by]').textContent(),
@@ -194,7 +170,7 @@ try {
       /* ---- D ---- */
       await tapWord(page, 'dorme', isPhone);
       const c = cloud(page);
-      await until(() => c.locator('[data-wd-dict]').count(), 5000, 'the readers\' entries');
+      await until(() => c.locator('[data-wd-dict]').count(), 'the readers\' entries', {ms: 5000});
       eq(await c.locator('.wd-dict-head').first().textContent(), 'The dictionary — not a gloss', `${label}: the readers' heading`);
       eq(await c.locator('[data-wd-dict] .wd-cloud-word').first().textContent(), 'dormire', `${label}: dorme found under dormire`);
       eq(await c.locator('[data-wd-dict] .wd-cloud-means li').first().textContent(), 'to sleep', `${label}: its meaning`);
@@ -206,7 +182,7 @@ try {
       if (form === 5 && how === 'wrong') await shot(page, `d-${where}-cloud`);
       await page.keyboard.press('Escape');
       await press(page, page.locator('#study-stage [data-wd-sentence] [data-wd-asked-open]').first(), isPhone);
-      await until(() => cloud(page).locator('[data-wd-entry]').count(), 5000, 'the asked word\'s entry');
+      await until(() => cloud(page).locator('[data-wd-entry]').count(), 'the asked word\'s entry', {ms: 5000});
       eq([await cloud(page).locator('[data-wd-dict]').count(), await cloud(page).locator('.wd-cloud-from').textContent()],
          [0, `From the practice pack on this computer.`], `${label}: the word asked opens the pack's own entry, as before`);
       await page.keyboard.press('Escape');
@@ -218,7 +194,7 @@ try {
         page.on('request', q => { if (/\/words\/api\/block/.test(q.url())) sent = q.postData(); });
         await page.locator('#btn-origin').click();
         await page.locator('[data-bad]').click();
-        await until(() => sent, 5000, 'the bad sentence posted');
+        await until(() => sent, 'the bad sentence posted', {ms: 5000});
         assert(!sent.includes(FIXED) && sent.includes('dorme'), 'the bad sentence is posted without the live reading: ' + sent.slice(0, 160));
       }
       await page.close();
@@ -240,7 +216,7 @@ try {
     const page = await study(desk, 'fa-en', 'fa-en');
     await answer(page, r, 'wrong', false);
     const none = page.locator('[data-wd-live-none]');
-    await until(() => none.count(), 5000, 'the line saying where to get one');
+    await until(() => none.count(), 'the line saying where to get one', {ms: 5000});
     eq(await none.textContent(), 'No translator reads Persian into English on this computer: Settings → Reading help gets one.',
        'no button, and the page says where to get one');
     eq(await none.locator('a').getAttribute('href'), '/settings/reading-help/', 'with the link');
@@ -251,7 +227,7 @@ try {
     let seq = await seqOf();
     await page.locator('#btn-next').click();
     for (let k = 0; k < 6 && !next; k++) {
-      await until(async () => (await seqOf()) !== seq && await cur(page), 10000, 'the next exercise');
+      await until(async () => (await seqOf()) !== seq && await cur(page), 'the next exercise', {ms: 10000});
       seq = await seqOf();
       const x = await cur(page);
       if ([1, 2, 5].includes(x.form)) next = x;
@@ -259,7 +235,7 @@ try {
     }
     assert(next, 'a second exercise this suite can answer');
     await answer(page, next, 'wrong', false);
-    await sleep(1500);
+    await sleep(1500);   // longer than the line took to come after the first wrong answer: it must not come again
     eq(await none.count(), 0, 'the next answer: the line is not said again in the same session');
     await page.close();
   }
@@ -270,13 +246,10 @@ try {
   failure = e;
 } finally {
   if (browser) await browser.close();
-  try { hub.kill('SIGTERM'); } catch (_) {}
-  await hub.status;
-  await Deno.remove(TMP, {recursive: true}).catch(() => {});
+  await hub.stop().catch(e => failed(String(e && e.message || e)));
 }
 if (failure) {
-  console.log(log.join('').split('\n').slice(-30).join('\n'));
-  console.log(String(failure.stack || failure));
-  Deno.exit(1);
+  console.log(hub.log().split('\n').slice(-30).join('\n'));
+  failed(String(failure.stack || failure));
 }
-console.log(`${passed} passed`);
+done();
