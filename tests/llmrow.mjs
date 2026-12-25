@@ -1,5 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 import { chromium } from 'npm:playwright-core@1.52.0';
+import { assert, done, eq, failed as failedTell, sleep, until } from './lib/check.mjs';
+import { startServer } from './lib/server.mjs';
 // Run: CHROME_BIN=/path/to/chrome PARSEH_PYTHON=/path/to/python3 deno run --allow-all tests/llmrow.mjs
 //      LLMROW_SHOTS=<dir>   saves a screenshot of every surface, at 1280 and 390 px, in the light, the dark and
 //                           (where the page has it) the sepia theme
@@ -60,21 +62,6 @@ const KEEP = !!Deno.env.get('LLMROW_KEEPGOING');
 const failed = [];
 if (SHOTS) await Deno.mkdir(SHOTS, {recursive: true});
 const td = new TextDecoder();
-let passed = 0;
-const assert = (v, m) => { if (!v) throw Error('FAIL: ' + m); passed++; console.log('  ok', m); };
-const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
-const eq = (got, want, m) => assert(same(got, want),
-  m + (same(got, want) ? '' : ': got ' + JSON.stringify(got) + ' want ' + JSON.stringify(want)));
-const sleep = ms => new Promise(r => setTimeout(r, ms));
-async function until(fn, what, ms = 20000) {
-  const t = Date.now();
-  for (;;) {
-    const v = await fn();
-    if (v) return v;
-    if (Date.now() - t > ms) throw Error('FAIL: timed out: ' + what);
-    await sleep(60);
-  }
-}
 async function run(cmd, args) {
   const o = await new Deno.Command(cmd, {args, cwd: root, stdout: 'piped', stderr: 'piped'}).output();
   return {code: o.code, out: td.decode(o.stdout), err: td.decode(o.stderr)};
@@ -83,18 +70,6 @@ async function py(code, ...args) {
   const r = await run(PY, ['-c', code, ...args]);
   if (r.code) throw Error(r.err || r.out);
   return r.out;
-}
-function freePort() {
-  const l = Deno.listen({hostname: '127.0.0.1', port: 0});
-  const p = l.addr.port;
-  l.close();
-  return p;
-}
-function drain(stream, sink) {
-  (async () => {
-    const r = stream.pipeThrough(new TextDecoderStream()).getReader();
-    for (;;) { const {value, done} = await r.read(); if (done) break; sink.push(value); }
-  })();
 }
 const VERSION = (await Deno.readTextFile(root + '/VERSION')).trim();
 
@@ -216,34 +191,16 @@ const LOOKUP = {ok: true, words: [{word: 'x', hits: [{headword: 'x', translit: '
                 corpus: {source: 'Tatoeba'}};
 
 const errors = [];
-const log = [];
 let hub = null, studio = null, browser = null;
 try {
   const B0 = JSON.parse((await py(BUILD, TMP)).trim().split('\n').pop());
-  const port = freePort();
-  hub = new Deno.Command(PY, {args: ['-c', SERVE, TMP, String(port)], cwd: root, stdout: 'piped', stderr: 'piped'}).spawn();
-  drain(hub.stdout, log); drain(hub.stderr, log);
-  const B = `http://127.0.0.1:${port}`;
-  for (const t = Date.now();;) {
-    try { const r = await fetch(B + '/clips/api/status'); await r.body?.cancel(); if (r.ok) break; } catch (_) {}
-    if (Date.now() - t > 60000) throw Error('the hub did not start:\n' + log.join(''));
-    await sleep(250);
-  }
+  // the boot code is run from a file of it (python -c before), with the same arguments after it
+  await Deno.writeTextFile(TMP + '/serve_boot.py', SERVE);
+  hub = await startServer({harness: TMP + '/serve_boot.py', args: [TMP, '{port}'], ready: '/clips/api/status'});
+  const B = hub.base;
   // the studio on its own: its own process, its own library, plain http
-  studio = new Deno.Command(PY, {args: ['tests/studio_harness.py', 'studio'], cwd: root, stdout: 'piped', stderr: 'piped'}).spawn();
-  const slog = [];
-  drain(studio.stderr, slog);
-  const sreader = studio.stdout.pipeThrough(new TextDecoderStream()).getReader();
-  let sbuf = '', S0 = null;
-  while (!S0) {
-    const {value, done} = await sreader.read();
-    if (done) throw Error('the studio harness ended: ' + sbuf + slog.join(''));
-    sbuf += value;
-    const m = /READY (\{.*\})/.exec(sbuf);
-    if (m) S0 = JSON.parse(m[1]);
-  }
-  (async () => { for (;;) { const {done} = await sreader.read(); if (done) break; } })();
-  const SB = `http://127.0.0.1:${S0.port}`;
+  studio = await startServer({harness: 'tests/studio_harness.py', args: ['studio'], ready: 'READY'});
+  const SB = studio.base;
 
   browser = await chromium.launch({executablePath: Deno.env.get('CHROME_BIN'), headless: true});
   const SENTINEL = 'SENTINEL — not written by the page';
@@ -521,7 +478,7 @@ try {
        'invalidate(): nothing held and no size at once -- a stale size is worse than none');
     await until(async () => (await rowOf(page, '#slot')).chars === String('measured again, longer'.length), 'measured again after a moment');
     await page.evaluate(() => { window.__measure = false; window.row.invalidate(); });
-    await sleep(600);
+    await sleep(600);   // an absence: more than the row's MEASURE_WAIT (250 ms, lib/llmrow.js), and it must not have measured
     eq(await page.evaluate(() => [window.row.text(), window.made.length]), [null, 2], 'and not measured again where measure() says there is nothing to measure');
 
     // 6) an answer for a state that has gone is dropped
@@ -941,7 +898,7 @@ try {
     // a box changed again: another prompt, and its own size
     await page.check('#rgperfield');
     await page.uncheck('#rgregloss');
-    await sleep(700);
+    await sleep(700);   // past the row's MEASURE_WAIT (250 ms, lib/llmrow.js): it has had the time to say a size it must not
     eq((await rowOf(page, '#rgpanel')).chars, null, 'both boxes changed: everything is glossed and re-gloss is off, so nothing to ask for again');
     await page.check('#rgregloss');
     const r2 = await sized(page, '#rgpanel');
@@ -989,7 +946,7 @@ try {
     assert(/chunks?, \d+ to gloss/.test(await text(page, '#rgsum')), 'the sheet still says what was made');
     // a box changed: another prompt
     await page.uncheck('#rgregloss');
-    await sleep(700);
+    await sleep(700);   // past the row's MEASURE_WAIT (250 ms, lib/llmrow.js): it has had the time to say a size it must not
     eq((await rowOf(page, '#rgbox')).chars, null, 'a box changed: the size of the old prompt is gone, and the new one has nothing to ask for');
     await page.check('#rgregloss');
     const r2 = await sized(page, '#rgbox');
@@ -1530,15 +1487,15 @@ try {
   /* ---------------- last) ---------------- */
   console.log('\nlast) what the pages and the hub said');
   eq(errors, [], 'no page threw, logged an error or had a request refused');
-  const said = log.join('') + slog.join('');
+  const said = hub.log() + studio.log();
   assert(!/Traceback/.test(said), 'no traceback in the hub\'s or the studio\'s log');
   const after = JSON.parse(await py(OWN, TMP));
   eq(after.leaks, [], 'nothing of this run\'s tree was remembered in the owner\'s config/digests.json or wheres.json');
   eq(after.digests, ownBefore.digests, 'the owner\'s config/, books/, youtube/videos/ and the fixtures are untouched');
 } finally {
   if (browser) await browser.close();
-  for (const p of [hub, studio]) { try { p && p.kill('SIGTERM'); } catch (_) {} }
+  for (const p of [hub, studio]) if (p) await p.stop().catch(e => failedTell(String(e)));
   if (!Deno.env.get('PARSEH_KEEP')) await Deno.remove(TMP, {recursive: true}).catch(() => {});
 }
-console.log(`\nllmrow: ${passed} checks passed` + (failed.length ? `; sections that failed: ${failed.join(', ')}` : ''));
-if (failed.length) Deno.exit(1);
+if (failed.length) failedTell('sections that failed: ' + failed.join(', '));
+done();
