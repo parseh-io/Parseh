@@ -1089,3 +1089,74 @@ class JapaneseRomaji(unittest.TestCase):
             self.assertEqual((one["kana"], one["tr"]), (kana, tr))
         with mock.patch.object(G, "RULE_JA_ROMAJI", False):
             self.assertEqual(G.chunk_sounds("ja", "行った。")["chunks"][0]["tr"], "")
+
+
+class HeadFromCharacters(unittest.TestCase):
+    """a0.8.7, diag-b's Chinese report: 32,705 of zh.db's 170,140 word entries have no transliteration, so a vocabulary
+    entry for such a word had no sound.  Where no row of the word has a reading, its head is said by its characters,
+    each from its own entry: the reading the analyzer gives the word, else the character's commonest; 不 and 一 changed as the line changes them; marked composed (`how`).  Words written for
+    this test; the dictionary is made here."""
+
+    def setUp(self):
+        import sqlite3
+        self.db = sqlite3.connect(":memory:")
+        self.db.execute("CREATE TABLE entry (id INTEGER, headword TEXT, translit TEXT, pos TEXT)")
+        self.db.execute("CREATE TABLE form (form TEXT, entry_id INTEGER, note TEXT, roman TEXT)")
+        rows = [(1, "銀", "yín", "character"), (2, "行", "xíng", "character"), (3, "行", "háng", "character"),
+                (4, "行", "xíng", "character"), (5, "家", "jiā", "character"), (6, "銀行家", "", "noun"),
+                (7, "不", "bù", "character"), (8, "見", "jiàn", "character"), (9, "人", "rén", "character"),
+                (10, "不見人", "", "verb"), (11, "一", "yī", "character"), (12, "路", "lù", "character"),
+                (13, "一路人", "", "noun"), (14, "西", "xī", "character"), (15, "安", "ān", "character"),
+                (16, "西安人", "", "noun"), (17, "鑫", "", "character"), (18, "鑫行", "", "noun"),
+                (19, "銀行", "yínháng", "noun"), (20, "長", "cháng", "character"), (21, "長", "zhǎng", "character"),
+                (22, "長行", "", "noun"), (23, "銀人", "", "noun"), (24, "不銀行", "", "noun"), (25, "路人", "lùrén", "noun")]
+        self.db.executemany("INSERT INTO entry VALUES (?, ?, ?, ?)", rows)
+        self.db.executemany("INSERT INTO form VALUES (?, ?, ?, ?)", [
+            ("银", 1, "another spelling", ""), ("银行家", 6, "Simplified-Chinese", ""), ("见", 8, "another spelling", ""),
+            ("长", 20, "another spelling", "")])
+        for name, value in (("_conn", lambda code: self.db), ("entry_of", lambda code, head: None)):
+            p = mock.patch.object(lookup, name, value)
+            p.start()
+            self.addCleanup(p.stop)
+
+    def test_an_entry_without_a_sound_is_said_by_its_characters(self):
+        got = G.head_sound("zh", "銀行家", "yínhángjiā", "银行家")
+        self.assertEqual((got, getattr(got, "how", "")), ("yínhángjiā", "composed"))
+        self.assertEqual(G.head_sound("zh", "西安人", "", "西安人"), "xī'ānrén", "an apostrophe before a, o, e")
+
+    def test_the_analyzer_s_reading_else_the_commonest(self):
+        with mock.patch("words.zh_syllables", lambda s, R=None, dictionary=True: (["zhang3", "hang2"], [[]])):
+            self.assertEqual(G.head_sound("zh", "長行", "", "长行"), "zhǎngháng", "both the analyzer's")
+        with mock.patch("words.zh_syllables", lambda s, R=None, dictionary=True: (["zhang4", "heng2"], [[]])):
+            self.assertEqual(G.head_sound("zh", "長行", "", "长行"), "zhànghéng", "the analyzer's, though no entry holds it")
+        with mock.patch("words.zh_syllables", lambda s, R=None, dictionary=True: None):
+            self.assertEqual(G.head_sound("zh", "長行", "", "长行"), "chángxíng",
+                             "no analyzer: the character's first, then its commonest (xíng twice)")
+
+    def test_a_neutral_tone_the_analyzer_says_is_the_word_s(self):
+        with mock.patch("words.zh_syllables", lambda s, R=None, dictionary=True: (["yin2", "de"], [[]])):
+            self.assertEqual(G.head_sound("zh", "銀人", "", "銀人"), "yínde", "no entry of 人 holds de")
+
+    def test_bu_and_yi_change_as_the_line_changes_them(self):
+        self.assertEqual(G.head_sound("zh", "不見人", "", "不见人"), "bújiànrén")
+        self.assertEqual(G.head_sound("zh", "一路人", "", "一路人"), "yílùrén", "before 路人 lùrén, its own entry")
+        self.assertEqual(G.head_sound("zh", "不銀行", "", "不银行"), "bùyínháng", "before a piece's own second tone")
+
+    def test_a_piece_with_its_own_sounded_entry_before_its_characters(self):
+        with mock.patch("words.zh_syllables", lambda s, R=None, dictionary=True: (["yin2", "xing2", "jia1"], [[]])):
+            self.assertEqual(G.head_sound("zh", "銀行家", "", "银行家"), "yínhángjiā", "銀行 yínháng, not 行 xíng")
+
+    def test_the_lemma_s_own_characters_where_the_word_is_another(self):
+        self.assertEqual(G.head_sound("zh", "一路人", "", "不见人"), "", "不见人 is no spelling of 一路人: not its sound")
+        self.assertEqual(G.head_sound("zh", "一路人", "", ""), "yílùrén", "no text word: the lemma's own")
+
+    def test_never_a_guess_and_never_over_the_dictionary_s_own(self):
+        self.assertEqual(G.head_sound("zh", "鑫行", "", "鑫行"), "", "a character with no sound: no composed head")
+        got = G.head_sound("zh", "銀行", "yínháng", "银行")
+        self.assertEqual((got, getattr(got, "how", "")), ("yínháng", ""), "the entry's own sound, unmarked")
+        with mock.patch.object(G, "RULE_HEAD_FROM_CHARACTERS", False, create=True):
+            self.assertEqual(G.head_sound("zh", "銀行家", "", "银行家"), "")
+
+    def test_only_a_language_whose_rules_say_a_character_is_one_syllable(self):
+        self.assertEqual(G.head_sound("ja", "銀人", "", "銀人"), "", "Japanese readings do not compose per character")
+        self.assertEqual(G.head_sound("zh", "銀人", "", "銀人"), "yínrén")

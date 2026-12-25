@@ -10,6 +10,8 @@
     "不"
   ],
   "_tone_change": "docs/lang/zh.md writes the tone sentences say for these two and no other: 不 before a fourth tone is bú; 一 before a fourth tone is yí and before any other tone yì, but stays yī where it counts (第一, 一二三) or ends the phrase. Every other tone is written as the word has it, sandhi or not.",
+  "head_from_characters": true,
+  "_head_from_characters": "a0.8.7: a word entry the dictionary gives no sound (zh.db: 32,705 of 170,140 word entries, 出門人 one) is said by its characters, each from its own entry, a syllable a character: the reading the analyzer gives the word where the character's entry holds it, else the character's commonest, 一 and 不 changed as above; marked composed (lib/glosssound.py composed_head). Japanese has no such key: a kanji's reading depends on its word.",
   "_lone": "a0.8.5 (Z1): a character standing alone (or inside a word pypinyin does not hold, read a character at a time) is read by the words beside it, the first rule that matches giving its sound (TONE3, a toneless syllable neutral). prev/next: the word before/after, in its simplified twin; prev_end/next_start: its last/first character; first/last: no word before/after (punctuation is none); prev_any/next_any: a word there; not_next: not that word. @name stands for a list of `classes`. No rule: pypinyin's commonest reading. 行 has none: a lone 行 is xíng in nearly every sentence (不行, 行吗) and pypinyin's phrases already read 银行, 行业 háng. Inside a word pypinyin does not hold, only a rule of prev_end/next_start applies (the character beside it), and one marked inside (only there) with word_end (the word's last character): 解得 jiěde, 悄地 qiāode. @han: any character.",
   "classes": {
     "pron": [

@@ -32,6 +32,7 @@ what to do with a chunk that has one (the line's rule: a wrong sound is worse th
 
 Nothing here needs a model: with only a dictionary every language above is read; the analyzer and the lists add.
 """
+import collections
 import os
 import re
 import sys
@@ -2348,6 +2349,121 @@ def _lemma_reading(code, lemma):
     return got
 
 
+# a0.8.7 (diag-b's Chinese report): 32,705 of zh.db's 170,140 word entries have an empty translit (出門人 is one), so
+# a vocabulary entry for such a word had no sound.  Where NO row of the word has a reading, its head is said by its
+# characters, each from its own entry (a simplified one reached through its form row), a piece of two or more with
+# its own sounded entry first (銀行 of 銀行家): the reading the analyzer gives the word (even one the character's
+# entries lack: zh.db's 的 and 地 hold dì alone, 都 dū alone), else the character's commonest; then 不 and 一 changed as the line changes them (the language's
+# `tone_change`).  Only a language whose words rules say a character is one syllable (`head_from_characters`,
+# zh.words.json): a Japanese kanji's reading depends on its word and does not compose.  The sound is marked composed
+# (`how`), never the dictionary's own; a character with no sound in its entries gives no head at all, nor a text
+# word that is not the lemma in its own or its other spelling (給燒 reaching the dialect entry 急燒).
+RULE_HEAD_FROM_CHARACTERS = True
+
+
+class Composed(str):
+    """A head sound made from the characters' own entries: a str, with `how` "composed"."""
+    how = "composed"
+
+
+def _reading_rows(code, head):
+    """The non-empty translits of the rows `head` names: its own headword's, else an entry a form row of it reaches."""
+    import lookup                                               # noqa: E402
+    c = lookup._conn(code)
+    if c is None:
+        return []
+    own = c.execute("SELECT translit FROM entry WHERE headword = ? ORDER BY id", (head,)).fetchall()
+    got = [r[0] for r in own if r[0]]
+    try:
+        # another spelling's entry only for a head with no row of its own (门 of 門; 渠's rows, never 伊's yī)
+        got += [] if own else [r[0] for r in c.execute(
+            "SELECT e.translit FROM form f JOIN entry e ON e.id = f.entry_id WHERE f.form = ? AND e.translit != '' "
+            "AND length(e.headword) = length(?) ORDER BY e.id", (head, head))]
+    except Exception:                                           # noqa: BLE001  no form table: the headword's rows
+        pass
+    return [x.strip() for r in got for x in re.split(r"\s*,\s*", r) if x.strip()]
+
+
+def _same_character(code, w, h):
+    """Is `w` the character `h` itself or its other spelling (门 of 門: a form row of `w` reaches `h`'s entry)?"""
+    if w == h:
+        return True
+    import lookup                                               # noqa: E402
+    try:
+        return lookup._conn(code).execute(
+            "SELECT 1 FROM form f JOIN entry e ON e.id = f.entry_id WHERE f.form = ? AND e.headword = ? LIMIT 1",
+            (w, h)).fetchone() is not None
+    except Exception:                                           # noqa: BLE001  no form table: the lemma's own
+        return False
+
+
+def composed_head(code, lemma, word=None):
+    """`lemma`'s head said by its characters (above), a Composed; "" where any row of the lemma has a reading, the
+    language does not compose, or a character has no sound."""
+    import words                                                # noqa: E402
+    L = languages.get_or_default(code)
+    R = words.rules(L.code)
+    lemma = (lemma or "").strip()
+    if not (RULE_HEAD_FROM_CHARACTERS and R.get("head_from_characters") and len(lemma) > 1):
+        return ""
+    import wordline                                             # noqa: E402
+    if not all(wordline.HAN.search(ch) for ch in lemma):
+        return ""
+    try:
+        import lookup                                           # noqa: E402
+        if _reading_rows(code, lemma) or (word and word != lemma and _reading_rows(code, word)):
+            return ""
+        h = lookup.entry_of(code, lemma)
+        if h and (h.get("head_sound") or "").strip():
+            return ""
+        from pypinyin.contrib.tone_convert import to_tone, to_tone3
+        if word and not (len(word) == len(lemma) and all(_same_character(code, w, h) for w, h in zip(word, lemma))):
+            return ""                       # the text's word is another (給燒 reaching 急燒): the lemma's sound is not its
+        written = word or lemma
+        got = words.zh_syllables([written], R, dictionary=False)
+        said = list(got[0]) if got else [""] * len(lemma)
+        out, whole, at, k = [], {}, [], 0
+        while k < len(lemma):
+            # the longest piece of two characters or more with its own sounded entry first (銀行 yínháng of 銀行家:
+            # pypinyin reads a word it does not hold a character at a time, 行 xíng); never the whole lemma
+            n = next((n for n in range(len(lemma) - k - (1 if k == 0 else 0), 1, -1)
+                      if _reading_rows(code, lemma[k:k + n]) or _reading_rows(code, written[k:k + n])), 0)
+            at.append(k)
+            if n:
+                piece = (_reading_rows(code, lemma[k:k + n]) or _reading_rows(code, written[k:k + n]))[0]
+                whole[len(out)] = piece.replace(" ", "")
+                mark = next((unicodedata.normalize("NFD", c)[1:2] for c in piece
+                             if unicodedata.normalize("NFD", c)[1:2] in "\u0304\u0301\u030c\u0300"
+                             and len(unicodedata.normalize("NFD", c)) > 1), "")
+                out.append("x%d" % ("\u0304\u0301\u030c\u0300".index(mark) + 1) if mark else "x")
+                k += n
+                continue
+            ch = lemma[k]
+            own = [to_tone3(x) for x in _reading_rows(code, ch)]
+            if not own and written[k] != ch:
+                own = [to_tone3(x) for x in _reading_rows(code, written[k])]
+            if not own:
+                return ""
+            a = said[k] if k < len(said) else ""
+            if a:                       # the analyzer's, even one the entries lack: zh.db's 的 and 地 rows hold dì
+                out.append(a)           # alone, 都's dū alone (dōu, de: a blind reader, 2 of 40 wrong without it)
+            else:
+                out.append(collections.Counter(own).most_common(1)[0][0])
+            k += 1
+        changes = set(R.get("tone_change") or ())
+        chars = [written[j] for j in at]                        # a piece stands by its first character
+        for i, j in enumerate(at):
+            if i not in whole and (written[j] in changes or lemma[j] in changes):
+                out[i] = words._changed(chars, out, i) or out[i]
+        text = ""
+        for i, x in enumerate(out):
+            p = whole.get(i) or to_tone(x)
+            text += ("'" if text and p[:1] in "aoeāáǎàōóǒòēéěè" else "") + p
+        return Composed(text) if text else ""
+    except Exception:                                           # noqa: BLE001  a sound is a help, never a fault
+        return ""
+
+
 def head_sound(code, lemma, said, word=None):
     """The sound of `lemma`'s head as the line said its word (`said`, the line's piece without its ezafe: sar-am):
     the headword's reading the piece begins with (sar of sar-am, a whole piece between hyphens); where no row holds
@@ -2355,6 +2471,10 @@ def head_sound(code, lemma, said, word=None):
     if RULE_EN_SOUND_LINE and languages.get_or_default(code).code == "en":
         import ensound
         return ensound.head(lemma)                      # look after: lʊk ˈæftər (its parts: ensound.parts)
+    if RULE_HEAD_FROM_CHARACTERS and lemma:
+        got = composed_head(code, lemma, word)
+        if got:
+            return got
     if not (RULE_HEAD_AS_THE_LINE and lemma and said):
         return ""
     by_line = RULE_HEAD_BY_THE_LINE and languages.get_or_default(code).code == "fa"
