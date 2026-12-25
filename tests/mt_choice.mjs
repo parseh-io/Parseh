@@ -1,5 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 import { chromium } from 'npm:playwright-core@1.52.0';
+import { assert, done, eq, failed, sleep, until } from './lib/check.mjs';
+import { startServer } from './lib/server.mjs';
 // Run: CHROME_BIN=/path/to/chrome PARSEH_PYTHON=/path/to/python3 deno run --allow-all tests/mt_choice.mjs
 //      MT_SHOTS=<dir> saves the pictures of the computer's Reading help (a pair with one translator, with three, a
 //      pair without English) and of what the parts drive
@@ -51,26 +53,9 @@ const NAME = 'The made-up translator of the tests';
 const PNAME = 'The made-up translator that runs in the page';
 const ENAME = 'The made-up translator of every pair';
 const MOZ_NAME = 'Mozilla’s translation models';
-let passed = 0;
-const assert = (v, m) => { if (!v) throw Error('FAIL: ' + m); passed++; console.log('  ok', m); };
-const eq = (a, b, m) => {
-  if (JSON.stringify(a) !== JSON.stringify(b)) throw Error(`FAIL: ${m}\n     got  ${JSON.stringify(a)}\n     want ${JSON.stringify(b)}`);
-  passed++;
-  console.log('  ok', m);
-};
-const sleep = ms => new Promise(r => setTimeout(r, ms));
 async function run(cmd, args, env) {
   const o = await new Deno.Command(cmd, {args, cwd: root, stdout: 'piped', stderr: 'piped', env}).output();
   return {code: o.code, out: td.decode(o.stdout), err: td.decode(o.stderr)};
-}
-function freePort() { const l = Deno.listen({hostname: '127.0.0.1', port: 0}); const p = l.addr.port; l.close(); return p; }
-function drain(stream, sink) {
-  (async () => { const r = stream.pipeThrough(new TextDecoderStream()).getReader();
-    for (;;) { const {value, done} = await r.read(); if (done) break; sink.push(value); } })();
-}
-async function until(f, ms = 10000, what = '') {
-  const t = Date.now();
-  for (;;) { const v = await f(); if (v) return v; if (Date.now() - t > ms) throw Error('FAIL: timed out waiting for ' + what); await sleep(100); }
 }
 const OWN = 'import sys,hashlib;sys.path.insert(0,"tests");import configguard;s=configguard.snapshot();print(hashlib.sha1(repr(sorted(s.items())).encode()).hexdigest())';
 
@@ -178,28 +163,24 @@ const shaped = await run(PY, ['-c', SHAPE, TMP]);
 if (shaped.code) throw Error('the tree could not be shaped:\n' + shaped.err + shaped.out);
 const BOOK = shaped.out.trim().split('\n').pop();
 
-let hub = null, B = '', log = [];
+let hub = null, B = '', said = '';
+const log = {join: () => hub ? hub.log() : said};   // the hub's words, the one running or the last one
+// the boot code is run from a file of it (python -c before), with the same arguments after it
+const BOOT = TMP + '/serve_boot.py';
 async function start(env, mtDir) {
   await stop();
-  log = [];
-  const port = freePort();
-  hub = new Deno.Command(PY, {args: ['-c', SERVE, TMP, String(port), mtDir], cwd: root, stdout: 'piped', stderr: 'piped',
-                              env: Object.assign({}, Deno.env.toObject(), {PARSEH_TRANSLATORS: ''}, env)}).spawn();
-  drain(hub.stdout, log); drain(hub.stderr, log);
-  B = `http://127.0.0.1:${port}`;
-  for (const t = Date.now();;) {
-    try { const r = await fetch(B + '/__ready'); await r.body?.cancel(); if (r.ok) break; } catch (_) {}
-    if (Date.now() - t > 90000) throw Error('the hub did not start:\n' + log.join(''));
-    await sleep(250);
-  }
+  await Deno.writeTextFile(BOOT, SERVE);
+  hub = await startServer({harness: BOOT, args: [TMP, '{port}', mtDir], ready: '/__ready', ms: 90000,
+                           env: Object.assign({}, {PARSEH_TRANSLATORS: ''}, env)});
+  B = hub.base;
 }
 async function stop() {
   if (!hub) return;
-  try { hub.kill('SIGTERM'); } catch (_) {}
-  await hub.status;
+  await hub.stop();
+  said = hub.log();
   hub = null;
-  if (log.join('').includes(NETWORK_ASKED)) throw Error('FAIL: the hub tried to reach the network:\n' + log.join(''));
-  if (/Traceback/.test(log.join(''))) throw Error('FAIL: the hub printed a traceback:\n' + log.join(''));
+  if (said.includes(NETWORK_ASKED)) throw Error('FAIL: the hub tried to reach the network:\n' + said);
+  if (/Traceback/.test(said)) throw Error('FAIL: the hub printed a traceback:\n' + said);
 }
 
 const errors = [], outside = [];
@@ -236,7 +217,7 @@ async function open(ctx, path, label) {
 }
 const cur = page => page.evaluate(() => window.ParsehWords && ParsehWords.study && ParsehWords.study.current());
 const studied = async page => {
-  await until(async () => (await cur(page)) || await page.locator('#study-done').isVisible(), 10000, 'an exercise or the end');
+  await until(async () => (await cur(page)) || await page.locator('#study-done').isVisible(), 'an exercise or the end', {ms: 10000});
   return await cur(page);
 };
 
@@ -291,7 +272,7 @@ async function playerLine(ctx) {
   const p = await open(ctx, '/youtube/v/it-choice-a1b2c3/', 'player');
   await p.waitForFunction(() => window.ParsehPlayer && document.querySelectorAll('#segs .seg').length === 1, null, {timeout: 20000});
   await p.evaluate(() => ParsehMT.has('it', 'en').catch(() => null));
-  await until(async () => !(await p.locator('#dictmode').isHidden()), 10000, 'the reading help\'s switch offered');
+  await until(async () => !(await p.locator('#dictmode').isHidden()), 'the reading help\'s switch offered', {ms: 10000});
   if (!(await p.locator('#dictmode').evaluate(b => b.classList.contains('on')))) await p.locator('#dictmode').click();
   const phrase = p.locator('#segs .seg .fa [data-c], #segs .seg .fa .w, #segs .seg .fa span').first();
   await phrase.hover();
@@ -431,7 +412,7 @@ await pick(rh, 'it', 'en');
   const asked = rh.waitForRequest(q => q.url().endsWith('/mt/api/prefer'));
   await rh.locator('[data-row="model:it-en~pageline"] [data-prefer]').click();
   eq(JSON.parse((await asked).postData()), {from: 'it', to: 'en', provider: 'pageline'}, 'the page asks the computer to use it');
-  await until(async () => (byRow(await trRows(rh, 'it', 'en'))['model:it-en~pageline'] || {}).inUse, 10000, 'the row redrawn');
+  await until(async () => (byRow(await trRows(rh, 'it', 'en'))['model:it-en~pageline'] || {}).inUse, 'the row redrawn', {ms: 10000});
   const rows = byRow(await trRows(rh, 'it', 'en'));
   assert(/In use for Italian → English, as you chose\./.test(rows['model:it-en~pageline'].text), 'it says it is in use, as chosen');
   assert(rows['model:it-en~fixedline'].buttons.includes('Use this one'), 'the other one now offers "Use this one"');
@@ -442,7 +423,7 @@ const viaPage = await callers(desk, reader, PLINE, PNAME, 'pageline', 'the page-
 assert(await reader.evaluate(() => (window.__pagelineCalls || []).length > 0), 'the reader\'s line was made in the page, by its adapter');
 await rh.bringToFront();
 await rh.locator('[data-row="model:it-en~fixedline"] [data-prefer]').click();
-await until(async () => (byRow(await trRows(rh, 'it', 'en'))['model:it-en~fixedline'] || {}).inUse, 10000, 'the row redrawn');
+await until(async () => (byRow(await trRows(rh, 'it', 'en'))['model:it-en~fixedline'] || {}).inUse, 'the row redrawn', {ms: 10000});
 await reader.bringToFront();
 await callers(desk, reader, LINE, NAME, 'fixedline', 'the server-run one chosen again');
 assert(viaPage.r.by.includes('The tests\' second made-up translator'), 'the reader credited the page-run one\'s source: ' + viaPage.r.by);
@@ -453,7 +434,7 @@ await rh.bringToFront();
 await pick(rh, 'it', 'en');
 const keptBefore = await rh.locator('#rh-band .n').first().innerText();
 await rh.locator('[data-row="model:it-en~everypair"] [data-get]').click();
-await until(async () => (byRow(await trRows(rh, 'it', 'en'))['model:it-en~everypair'] || {}).state?.includes('✓ Installed'), 20000, 'the shared one got');
+await until(async () => (byRow(await trRows(rh, 'it', 'en'))['model:it-en~everypair'] || {}).state?.includes('✓ Installed'), 'the shared one got', {ms: 20000});
 eq(await Deno.stat(`${MT}/everypair/model`).then(() => true, () => false), true, 'its one file is here');
 await rh.reload();
 await rh.waitForSelector('select[data-gloss]');
@@ -472,7 +453,7 @@ await pick(rh, 'fa', 'it');
   assert(/removing it here removes it for every pair/.test(said) && /1\.4 GB/.test(said), 'the question says first that it goes for every pair: ' + said);
   await shot(rh, 'd-shared-remove-asked');
   await rh.locator('[data-row="model:fa-it~everypair"] [data-yes]').click();
-  await until(async () => (byRow(await trRows(rh, 'fa', 'it'))['model:fa-it~everypair'] || {}).buttons?.includes('Get it'), 10000, 'removed');
+  await until(async () => (byRow(await trRows(rh, 'fa', 'it'))['model:fa-it~everypair'] || {}).buttons?.includes('Get it'), 'removed', {ms: 10000});
   eq(await Deno.stat(`${MT}/everypair/model`).then(() => true, () => false), false, 'its file is gone');
   eq((await (await fetch(B + '/mt/api/which?from=it&to=de')).json()).translator, null, 'and from every pair');
 }
@@ -492,7 +473,7 @@ console.log('e) the Words pair\'s Remove takes the one in use alone');
   const sent = pair.waitForRequest(q => q.url().endsWith('/lookup/api/dropmodel'));
   await pair.locator('[data-wd-mach-drop-go]').click();
   eq(JSON.parse((await sent).postData()).provider, 'pageline', 'the removal names it');
-  await until(async () => !(await Deno.stat(`${MT}/pageline/it-en`).then(() => true, () => false)), 10000, 'its file gone');
+  await until(async () => !(await Deno.stat(`${MT}/pageline/it-en`).then(() => true, () => false)), 'its file gone', {ms: 10000});
   const w = (await (await fetch(B + '/mt/api/which?from=it&to=en')).json()).translator;
   eq(w.provider, 'fixedline', 'the other one stays, and reads');
   await pair.close();
@@ -631,7 +612,7 @@ console.log('i) the phase-2 mends (a0.8.3): what the rows, the reader and the Wo
   // the made-up one alone (the first's model removed): nothing reads after it
   await p.locator('[data-row="model:it-en~mozilla"] [data-remove]').click();
   await p.locator('[data-row="model:it-en~mozilla"] [data-yes]').click();
-  await until(async () => (byRow(await trRows(p, 'it', 'en'))['model:it-en~mozilla'] || {}).buttons?.includes('Get it'), 10000, 'Mozilla\'s removed');
+  await until(async () => (byRow(await trRows(p, 'it', 'en'))['model:it-en~mozilla'] || {}).buttons?.includes('Get it'), 'Mozilla\'s removed', {ms: 10000});
   await p.locator('[data-row="model:it-en~fixedline"] [data-remove]').click();
   said = await p.locator('[data-row="model:it-en~fixedline"] .ask .said').innerText();
   assert(/After it Italian → English has no machine’s reading/.test(said), 'the last one: the pair will have no machine\'s reading: ' + said);
@@ -685,5 +666,5 @@ eq(outside, [], 'no request left the machine');
   if (configAfter !== configBefore && !failure) failure = Error('FAIL: the checkout\'s config/ changed');
   await Deno.remove(TMP, {recursive: true}).catch(() => {});
 }
-if (failure) { console.log(failure.message || failure); console.log(log.join('').slice(-3000)); console.log(`${passed} passed, 1 failed`); Deno.exit(1); }
-console.log(`${passed} passed`);
+if (failure) { failed(String(failure.message || failure)); console.log(log.join('').slice(-3000)); }
+done();

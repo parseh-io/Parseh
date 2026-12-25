@@ -66,23 +66,14 @@
 //   MOBILE_PARTS=api (or hub) runs one part; SHOTS=<dir> saves the hub's
 //   screenshots (each width, each palette, each mode)
 import { chromium } from 'npm:playwright-core@1.52.0';
+import { assert, done, eq, failed, sleep } from './lib/check.mjs';
+import { startServer } from './lib/server.mjs';
 
 const root = await Deno.realPath(new URL('..', import.meta.url));
 Deno.chdir(root);
 const PY = Deno.env.get('PARSEH_PYTHON') || 'python3';
 const SHOTS = Deno.env.get('SHOTS') || '';
 const td = new TextDecoder();
-let passed = 0;
-const assert = (v, m) => { if (!v) throw Error('FAIL: ' + m); passed++; console.log('  ok', m); };
-const eq = (got, want, m) => assert(JSON.stringify(got) === JSON.stringify(want),
-  m + (JSON.stringify(got) === JSON.stringify(want) ? '' : ': got ' + JSON.stringify(got) + ' want ' + JSON.stringify(want)));
-const sleep = ms => new Promise(r => setTimeout(r, ms));
-function freePort() {
-  const l = Deno.listen({hostname: '127.0.0.1', port: 0});
-  const p = l.addr.port;
-  l.close();
-  return p;
-}
 async function py(code, ...args) {
   const o = await new Deno.Command(PY, {args: ['-c', code, ...args], cwd: root, stdout: 'piped', stderr: 'piped'}).output();
   if (!o.success) throw Error(td.decode(o.stderr) || td.decode(o.stdout));
@@ -339,18 +330,8 @@ async function partHub() {
   const LANGS = JSON.parse(await py(TREE, WORK));
   assert(LANGS.length >= 11, 'a note in each of the ' + LANGS.length + ' languages');
 
-  const port = freePort();
-  const log = [];
-  const hub = new Deno.Command(PY, {args: ['tests/cardkit_harness.py', 'serve', WORK, String(port)], cwd: root,
-                                    stdout: 'piped', stderr: 'piped'}).spawn();
-  for (const s of [hub.stdout, hub.stderr])
-    (async () => { for await (const c of s.pipeThrough(new TextDecoderStream())) log.push(c); })();
-  const B = `http://127.0.0.1:${port}`;
-  for (const t = Date.now();;) {
-    try { const r = await fetch(B + '/'); await r.body?.cancel(); if (r.ok) break; } catch (_) {}
-    if (Date.now() - t > 60000) throw Error('the hub did not start:\n' + log.join(''));
-    await sleep(250);
-  }
+  const hub = await startServer({harness: 'tests/cardkit_harness.py', args: ['serve', WORK, '{port}'], ready: '/'});
+  const B = hub.base;
 
   try {
     // a phone -- a touch screen, as Chromium's device emulation draws one --
@@ -786,12 +767,12 @@ async function partHub() {
       }
     }
 
-    assert(!/Traceback/.test(log.join('')), 'no traceback in the hub\'s log');
+    assert(!/Traceback/.test(hub.log()), 'no traceback in the hub\'s log');
   } catch (e) {
-    console.log('hub log tail:\n' + log.join('').slice(-2000));
+    console.log('hub log tail:\n' + hub.log().slice(-2000));
     throw e;
   } finally {
-    try { hub.kill('SIGTERM'); await hub.status; } catch (_) {}
+    await hub.stop();
     await Deno.remove(WORK, {recursive: true}).catch(() => {});
   }
 }
@@ -800,10 +781,9 @@ try {
   if (PARTS.includes('api')) await partApi();
   if (PARTS.includes('hub')) await partHub();
   assert(!errors.length, 'no page raised an error ' + JSON.stringify(errors));
-  console.log(`\nmobile_mode: ${passed} checks passed`);
 } catch (e) {
-  console.log(e.stack || e);
-  Deno.exitCode = 1;
+  failed(String(e.stack || e));
 } finally {
   await browser.close();
 }
+done();

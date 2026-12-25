@@ -1,5 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 import { chromium } from 'npm:playwright-core@1.52.0';
+import { assert, done, eq, failed, sleep, until } from './lib/check.mjs';
+import { startServer } from './lib/server.mjs';
 import { gearSwitch } from './lib/gear_driver.mjs';
 // Run: CHROME_BIN=/path/to/chrome PARSEH_PYTHON=/path/to/python3 deno run --allow-all tests/mt_refusal.mjs
 //      REFUSAL_SHOTS=<dir> saves the pictures of every place driven
@@ -54,26 +56,9 @@ const NEXT = 'Other translators for this pair: Mozilla’s translation models, w
 const KEY = 'k'.repeat(40);
 const FROM = Deno.env.get('REFUSAL_FROM') || 'a';
 const FREE = `${TMP}/free-memory`;
-let passed = 0;
-const assert = (v, m) => { if (!v) throw Error('FAIL: ' + m); passed++; console.log('  ok', m); };
-const eq = (a, b, m) => {
-  if (JSON.stringify(a) !== JSON.stringify(b)) throw Error(`FAIL: ${m}\n     got  ${JSON.stringify(a)}\n     want ${JSON.stringify(b)}`);
-  passed++;
-  console.log('  ok', m);
-};
-const sleep = ms => new Promise(r => setTimeout(r, ms));
 async function run(cmd, args, env) {
   const o = await new Deno.Command(cmd, {args, cwd: root, stdout: 'piped', stderr: 'piped', env}).output();
   return {code: o.code, out: td.decode(o.stdout), err: td.decode(o.stderr)};
-}
-function freePort() { const l = Deno.listen({hostname: '127.0.0.1', port: 0}); const p = l.addr.port; l.close(); return p; }
-function drain(stream, sink) {
-  (async () => { const r = stream.pipeThrough(new TextDecoderStream()).getReader();
-    for (;;) { const {value, done} = await r.read(); if (done) break; sink.push(value); } })();
-}
-async function until(f, ms = 10000, what = '') {
-  const t = Date.now();
-  for (;;) { const v = await f(); if (v) return v; if (Date.now() - t > ms) throw Error('FAIL: timed out waiting for ' + what); await sleep(100); }
 }
 const OWN = 'import sys,hashlib;sys.path.insert(0,"tests");import configguard;s=configguard.snapshot();print(hashlib.sha1(repr(sorted(s.items())).encode()).hexdigest())';
 
@@ -168,33 +153,24 @@ await Deno.mkdir(`${TMP}/mt`, {recursive: true});
 const setFree = bytes => Deno.writeTextFile(FREE, String(bytes));
 await setFree(1_000_000_000);
 
-let hub = null, B = '', log = [];
+let hub = null, B = '', said = '';
+const log = {join: () => hub ? hub.log() : said};   // the hub's words, the one running or the last one
+// the boot code is run from a file of it (python -c before), with the same arguments after it
+const BOOT = TMP + '/serve_boot.py';
 async function start(env) {
   await stop();
-  log = [];
-  const port = freePort();
-  hub = new Deno.Command(PY, {args: ['-c', SERVE, TMP, String(port), `${TMP}/mt`, FREE], cwd: root, stdout: 'piped',
-                              stderr: 'piped',
-                              env: Object.assign({}, Deno.env.toObject(), {PARSEH_TRANSLATORS: `${FIX}/shortline.py`}, env)}).spawn();
-  drain(hub.stdout, log); drain(hub.stderr, log);
-  B = `http://127.0.0.1:${port}`;
-  for (const t = Date.now();;) {
-    try {
-      const r = await fetch(B + '/__ready', {headers: env.PARSEH_APP ? {cookie: 'parseh_app_key=' + KEY} : {}});
-      await r.body?.cancel();
-      if (r.ok) break;
-    } catch (_) {}
-    if (Date.now() - t > 90000) throw Error('the hub did not start:\n' + log.join(''));
-    await sleep(250);
-  }
+  await Deno.writeTextFile(BOOT, SERVE);
+  hub = await startServer({harness: BOOT, args: [TMP, '{port}', `${TMP}/mt`, FREE], ready: '/__ready', ms: 90000,
+                           env: Object.assign({}, {PARSEH_TRANSLATORS: `${FIX}/shortline.py`}, env)});
+  B = hub.base;
 }
 async function stop() {
   if (!hub) return;
-  try { hub.kill('SIGTERM'); } catch (_) {}
-  await hub.status;
+  await hub.stop();
+  said = hub.log();
   hub = null;
-  if (log.join('').includes(NETWORK_ASKED)) throw Error('FAIL: the hub tried to reach the network:\n' + log.join(''));
-  if (/Traceback/.test(log.join(''))) throw Error('FAIL: the hub printed a traceback:\n' + log.join(''));
+  if (said.includes(NETWORK_ASKED)) throw Error('FAIL: the hub tried to reach the network:\n' + said);
+  if (/Traceback/.test(said)) throw Error('FAIL: the hub printed a traceback:\n' + said);
 }
 
 const errors = [], outside = [];
@@ -273,8 +249,7 @@ async function answer(page, r, phone) {
   else if (r.form === 2) await page.locator('#study-stage .ex-typed-input').fill('zzz');
   else if (r.form === 1) await press(page, page.locator('#study-stage .ex-bank .ex-item, #study-stage .ex-bank button').first(), phone);
   await press(page, page.locator('#btn-check'), phone);
-  await until(() => page.locator('#study-result').textContent().then(t => /^(Not quite|One letter off|Right)/.test(t)).catch(() => false),
-              8000, 'the verdict');
+  await until(() => page.locator('#study-result').textContent().then(t => /^(Not quite|One letter off|Right)/.test(t)).catch(() => false), 'the verdict', {ms: 8000});
 }
 async function wordsRefusal(ctx, label, phone, href, next, smaller) {
   for await (const e of Deno.readDir(`${TMP}/words`)) if (e.isDirectory)
@@ -295,7 +270,7 @@ async function wordsRefusal(ctx, label, phone, href, next, smaller) {
     if (n && n.unit === 'forno') break;
   }
   const st = await open(ctx, '/words/it-en/study?topic=noun.artifact', label);
-  await until(async () => (await cur(st)) || await st.locator('#study-done').isVisible(), 10000, 'an exercise');
+  await until(async () => (await cur(st)) || await st.locator('#study-done').isVisible(), 'an exercise', {ms: 10000});
   const r = await cur(st);
   eq(r && r.unit, 'forno', `${label}: forno, from a sentence nobody translated`);
   // offered with the sentence in a cloze, after the answer in the meaning choice (r.machine.when)
@@ -360,7 +335,7 @@ async function playerCloud(ctx, label, phone) {
     p.touch = true;
     await gearSwitch(p, 'dict', true);
   } else {
-    await until(async () => !(await p.locator('#dictmode').isHidden()), 10000, 'the reading help\'s switch offered');
+    await until(async () => !(await p.locator('#dictmode').isHidden()), 'the reading help\'s switch offered', {ms: 10000});
     if (!(await p.locator('#dictmode').evaluate(b => b.classList.contains('on')))) await p.locator('#dictmode').click();
   }
   eq(await p.locator('#dictmode').evaluate(b => b.classList.contains('on')), true, label + ': the reading help on');
@@ -450,8 +425,7 @@ try {
   /* in view: its top on the screen.  Less than one CSS px above 0 is allowed: the browser's jump to the #anchor
      scrolls by device pixels and a fractional layout, so the row's top was seen at -0.3125 px (a fifth to a third of
      a px is sub-pixel rounding, never a row scrolled past).  A whole pixel or more above the screen stays a fail */
-  await until(() => pairRows.evaluate(el => { const r = el.getBoundingClientRect(); return r.top > -1 && r.top < innerHeight; }),
-              5000, 'the pair\'s translators in view');
+  await until(() => pairRows.evaluate(el => { const r = el.getBoundingClientRect(); return r.top > -1 && r.top < innerHeight; }), 'the pair\'s translators in view', {ms: 5000});
   passed++; console.log('  ok', 'the pair\'s translators in view');
   const rows = await rh.evaluate(() => Object.fromEntries([...document.querySelectorAll('#lang-fa [data-row^="model:fa-en~"]')]
     .map(r => [r.dataset.row.split('~')[1], r.textContent.replace(/\s+/g, ' ').trim()])));
@@ -497,8 +471,7 @@ try {
   await reader.waitForURL(u => u.pathname === '/m/settings/reading/', {timeout: 15000});
   const land = reader.locator('#translators-fa-en');
   await land.waitFor({timeout: 15000});
-  await until(() => land.evaluate(el => { const r = el.getBoundingClientRect(); return r.top >= 0 && r.top < innerHeight; }),
-              5000, 'the device\'s Reading help at the pair\'s translators');
+  await until(() => land.evaluate(el => { const r = el.getBoundingClientRect(); return r.top >= 0 && r.top < innerHeight; }), 'the device\'s Reading help at the pair\'s translators', {ms: 5000});
   passed++; console.log('  ok', 'the link lands on the device\'s Reading help, at the pair\'s translators');
   const mine = await reader.locator('[data-item="model:fa-en~shortline"]').innerText();
   assert(/Needs about 2\.6 GB of memory while it works, and asks for 2\.9 GB free before it starts \(1\.0 GB of memory free now\)\./.test(mine),
@@ -529,5 +502,5 @@ try {
   if (configAfter !== configBefore && !failure) failure = Error('FAIL: the checkout\'s config/ changed');
   await Deno.remove(TMP, {recursive: true}).catch(() => {});
 }
-if (failure) { console.log(failure.message || failure); console.log(log.join('').slice(-3000)); console.log(`${passed} passed, 1 failed`); Deno.exit(1); }
-console.log(`${passed} passed`);
+if (failure) { failed(String(failure.message || failure)); console.log(log.join('').slice(-3000)); }
+done();

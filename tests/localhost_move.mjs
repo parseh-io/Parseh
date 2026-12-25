@@ -1,5 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 import { chromium } from 'npm:playwright-core@1.52.0';
+import { check, done, failed } from './lib/check.mjs';
+import { startServer } from './lib/server.mjs';
 // Run: CHROME_BIN=/path/to/chrome PARSEH_PYTHON=/path/to/python3 deno run --allow-all tests/localhost_move.mjs
 //
 // THIS COMPUTER ON PLAIN http://localhost, AND THE MOVE FROM https (a0.7.0,
@@ -24,16 +26,6 @@ Deno.chdir(root);
 const PY = Deno.env.get('PARSEH_PYTHON') || 'python3';
 const TMP = await Deno.makeTempDir({prefix: 'parseh-localhost-move-'});
 const td = new TextDecoder();
-let passed = 0;
-const failed = [];
-const check = (v, m) => { if (v) { passed++; console.log('  ok', m); } else { failed.push(m); console.log('  FAIL', m); } };
-const sleep = ms => new Promise(r => setTimeout(r, ms));
-function freePort() {
-  const l = Deno.listen({hostname: '127.0.0.1', port: 0});
-  const p = l.addr.port;
-  l.close();
-  return p;
-}
 
 const SERVE = String.raw`
 import os, sys
@@ -58,22 +50,16 @@ serve.main()
 `;
 
 let hub = null, browser = null;
-const log = [];
 try {
-  const port = freePort();
-  hub = new Deno.Command(PY, {args: ['-u', '-c', SERVE, TMP, String(port)], cwd: root,
-                              stdout: 'piped', stderr: 'piped'}).spawn();
-  for (const s of [hub.stdout, hub.stderr])
-    (async () => { for await (const c of s.pipeThrough(new TextDecoderStream())) log.push(c); })();
+  // the boot code is run from a file of it (python -c before), unbuffered so its words are in the log at once
+  await Deno.writeTextFile(TMP + '/serve_boot.py', SERVE);
+  hub = await startServer({harness: TMP + '/serve_boot.py', args: [TMP, '{port}'], ready: '/settings/api/ping',
+                           env: {PYTHONUNBUFFERED: '1'}});
+  const port = hub.port;
   const NEW = `http://localhost:${port}`, OLD = `https://localhost:${port}`;
-  for (const t = Date.now();;) {
-    try { const r = await fetch(`http://127.0.0.1:${port}/settings/api/ping`); await r.body?.cancel(); if (r.ok) break; } catch (_) {}
-    if (Date.now() - t > 60000) throw Error('the server did not start:\n' + log.join(''));
-    await sleep(250);
-  }
-  check(/http:\/\/localhost:\d+\/\s+\(this machine\)/.test(log.join('')),
+  check(/http:\/\/localhost:\d+\/\s+\(this machine\)/.test(hub.log()),
         'the server prints this computer\'s address as http://localhost');
-  check(!/each browser warns once/.test(log.join('')), 'and no longer says every browser warns');
+  check(!/each browser warns once/.test(hub.log()), 'and no longer says every browser warns');
   browser = await chromium.launch({executablePath: Deno.env.get('CHROME_BIN'), headless: true});
 
   // ---- a) and b)
@@ -151,12 +137,10 @@ try {
   await ctx2.close();
   check(errors.length === 0, 'no page error' + (errors.length ? ': ' + errors.join(' | ') : ''));
 } catch (e) {
-  failed.push(String(e && e.stack || e));
-  console.log('ERROR', e);
+  failed(String(e && e.stack || e));
 } finally {
   if (browser) await browser.close();
-  if (hub) { try { hub.kill('SIGTERM'); } catch (_) {} try { await hub.status; } catch (_) {} }
+  if (hub) await hub.stop().catch(e => failed(String(e)));
   await Deno.remove(TMP, {recursive: true}).catch(() => {});
 }
-console.log(`\n${passed} passed, ${failed.length} failed`);
-if (failed.length) { console.log(failed.map(f => '  - ' + f).join('\n')); Deno.exit(1); }
+done();

@@ -1,5 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 import { chromium } from 'npm:playwright-core@1.52.0';
+import { assert, done, eq, failed, sleep, until } from './lib/check.mjs';
+import { startServer } from './lib/server.mjs';
 // Run: CHROME_BIN=/path/to/chrome PARSEH_PYTHON=/path/to/python3 deno run --allow-all tests/mt_seam.mjs
 //      MT_SHOTS=<dir> saves the screenshots
 //      PARSEH_MT_FROM=<an install's mt/ folder> also drives a REAL model it holds (Italian into English), copied
@@ -58,26 +60,9 @@ const MOZ_CARD = 'A machine’s reading is often wrong: it is a small model’s 
 // beside its name on the ⓘ sheet: the same long line (the owner's answer W3 of 2026-12-11: one wording, the long one)
 const MOZ_CREDIT = MOZ_LINE;
 const KEY = 'k'.repeat(40);
-let passed = 0;
-const assert = (v, m) => { if (!v) throw Error('FAIL: ' + m); passed++; console.log('  ok', m); };
-const eq = (a, b, m) => {
-  if (JSON.stringify(a) !== JSON.stringify(b)) throw Error(`FAIL: ${m}\n     got  ${JSON.stringify(a)}\n     want ${JSON.stringify(b)}`);
-  passed++;
-  console.log('  ok', m);
-};
-const sleep = ms => new Promise(r => setTimeout(r, ms));
 async function run(cmd, args, env) {
   const o = await new Deno.Command(cmd, {args, cwd: root, stdout: 'piped', stderr: 'piped', env}).output();
   return {code: o.code, out: td.decode(o.stdout), err: td.decode(o.stderr)};
-}
-function freePort() { const l = Deno.listen({hostname: '127.0.0.1', port: 0}); const p = l.addr.port; l.close(); return p; }
-function drain(stream, sink) {
-  (async () => { const r = stream.pipeThrough(new TextDecoderStream()).getReader();
-    for (;;) { const {value, done} = await r.read(); if (done) break; sink.push(value); } })();
-}
-async function until(f, ms = 10000, what = '') {
-  const t = Date.now();
-  for (;;) { const v = await f(); if (v) return v; if (Date.now() - t > ms) throw Error('FAIL: timed out waiting for ' + what); await sleep(100); }
 }
 const OWN = 'import sys,hashlib;sys.path.insert(0,"tests");import configguard;s=configguard.snapshot();print(hashlib.sha1(repr(sorted(s.items())).encode()).hexdigest())';
 
@@ -187,34 +172,24 @@ const shaped = await run(PY, ['-c', SHAPE, TMP]);
 if (shaped.code) throw Error('the tree could not be shaped:\n' + shaped.err + shaped.out);
 const BOOK = shaped.out.trim().split('\n').pop();
 
-let hub = null, B = '', log = [];
+let hub = null, B = '', said = '';
+const log = {join: () => hub ? hub.log() : said};   // the hub's words, the one running or the last one
+// the boot code is run from a file of it (python -c before), with the same arguments after it
+const BOOT = TMP + '/serve_boot.py';
 async function start(env, mtDir) {
   await stop();
-  log = [];
-  const port = freePort();
-  const full = Object.assign({}, Deno.env.toObject(), env);
-  hub = new Deno.Command(PY, {args: ['-c', SERVE, TMP, String(port), mtDir], cwd: root, stdout: 'piped', stderr: 'piped',
-                              env: full}).spawn();
-  drain(hub.stdout, log); drain(hub.stderr, log);
-  B = `http://127.0.0.1:${port}`;
-  const app = !!env.PARSEH_APP;
-  for (const t = Date.now();;) {
-    try {
-      const r = await fetch(B + '/__ready', {headers: app ? {cookie: 'parseh_app_key=' + KEY} : {}});
-      await r.body?.cancel();
-      if (r.ok) break;
-    } catch (_) {}
-    if (Date.now() - t > 90000) throw Error('the hub did not start:\n' + log.join(''));
-    await sleep(250);
-  }
+  await Deno.writeTextFile(BOOT, SERVE);
+  hub = await startServer({harness: BOOT, args: [TMP, '{port}', mtDir], ready: '/__ready', ms: 90000,
+                           env: env});
+  B = hub.base;
 }
 async function stop() {
   if (!hub) return;
-  try { hub.kill('SIGTERM'); } catch (_) {}
-  await hub.status;
+  await hub.stop();
+  said = hub.log();
   hub = null;
-  if (log.join('').includes(NETWORK_ASKED)) throw Error('FAIL: the hub tried to reach the network:\n' + log.join(''));
-  if (/Traceback/.test(log.join(''))) throw Error('FAIL: the hub printed a traceback:\n' + log.join(''));
+  if (said.includes(NETWORK_ASKED)) throw Error('FAIL: the hub tried to reach the network:\n' + said);
+  if (/Traceback/.test(said)) throw Error('FAIL: the hub printed a traceback:\n' + said);
 }
 
 const errors = [], outside = [];
@@ -266,7 +241,7 @@ async function open(ctx, path, label) {
 }
 const cur = page => page.evaluate(() => window.ParsehWords && ParsehWords.study && ParsehWords.study.current());
 const studied = async page => {
-  await until(async () => (await cur(page)) || await page.locator('#study-done').isVisible(), 10000, 'an exercise or the end');
+  await until(async () => (await cur(page)) || await page.locator('#study-done').isVisible(), 'an exercise or the end', {ms: 10000});
   return await cur(page);
 };
 async function pairPage(ctx) {
@@ -340,8 +315,7 @@ async function logged(units) {
 // no file of the tree holds the reading's line.  Each store is named and seen to hold what it should, so the scan
 // cannot pass by reading nothing
 async function storedNowhere(where, mark, line, holds) {
-  await until(async () => { const now = await logged(Object.keys(mark)); return Object.keys(mark).every(u => now[u] > mark[u]); },
-              30000, where + ': the sync\'s change log recording ' + Object.keys(mark).join(', '));
+  await until(async () => { const now = await logged(Object.keys(mark)); return Object.keys(mark).every(u => now[u] > mark[u]); }, where + ': the sync\'s change log recording ' + Object.keys(mark).join(', '), {ms: 30000});
   const files = await treeFiles();
   const named = (re, what) => files.filter(([p]) => re.test(p)).map(([, t]) => t).join('\n');
   for (const [re, want, what] of holds)
@@ -570,7 +544,7 @@ async function steerTo(unit, form = null, via = null) {
   const keptBody = keptAnswer.request().postData() || '';
   eq(keptAnswer.status(), 200, '"Keep this one" wrote the exercise into a deck');
   assert(keptBody.length > 50 && !keptBody.includes(LINE) && !/machine/i.test(keptBody), '"Keep this one" sends none of the reading');
-  await until(async () => !(await st.locator('.wd-sheet').count()), 5000, 'the sheet closed');
+  await until(async () => !(await st.locator('.wd-sheet').count()), 'the sheet closed', {ms: 5000});
   // OPENED AGAIN: asked for again (a mouse's drag off, so the bank is answered through the blank's cloud)
   await st.evaluate(() => { try { localStorage.setItem('parseh_exercise_drag', '0'); } catch (e) {} });
   await st.reload();
@@ -583,7 +557,7 @@ async function steerTo(unit, form = null, via = null) {
   await st.context().setOffline(true);
   await st.locator('[data-wd-machine-go]').click();
   await st.locator('[data-wd-machine-failed]').waitFor({timeout: 20000});
-  await sleep(6000);
+  await sleep(6000);   // longer than the toast that used to say it lived: the line must still be there after it
   const off = await st.locator('[data-wd-machine-failed]').innerText();
   assert(/^The machine’s reading could not be made: .+/.test(off) && await st.locator('[data-wd-machine-failed]').isVisible(),
          'offline: the press is answered under the button, and the line stays: ' + off);
@@ -592,7 +566,7 @@ async function steerTo(unit, form = null, via = null) {
   await readMachine(st, 'asked again', LINE);
   eq(await st.locator('[data-wd-machine-failed]').count(), 0, 'once read, the line of the failure is gone with the button');
   await st.keyboard.press('Escape');
-  await until(async () => !(await st.locator('.wd-sheet').count()), 5000, 'the sheet closed');
+  await until(async () => !(await st.locator('.wd-sheet').count()), 'the sheet closed', {ms: 5000});
   // THE ANSWER, AFTER THE READING (the cloze: the reading is "now", with the sentence), by the page's own controls
   const mark = await logged(['wordprog:it-en/forno']);
   await st.locator('#study-stage .ex-blank').first().click();
@@ -644,7 +618,7 @@ desk = await ctxOf(false, false);
     }
     const seq = await st.evaluate(() => ParsehWords.study.seq());
     await st.locator('#btn-skip').click();
-    await until(async () => (await st.evaluate(() => ParsehWords.study.seq())) > seq, 5000, 'the next exercise');
+    await until(async () => (await st.evaluate(() => ParsehWords.study.seq())) > seq, 'the next exercise', {ms: 5000});
   }
   eq(looked, 3, 'three exercises from sentences people translated were looked at');
   await st.close();
@@ -667,7 +641,7 @@ desk = await ctxOf(false, false);
   await st.locator('#btn-check').click();
   await readMachine(st, 'after the meaning choice', LINE);
   await st.keyboard.press('Escape');
-  await until(async () => !(await st.locator('.wd-sheet').count()), 5000, 'the sheet closed');
+  await until(async () => !(await st.locator('.wd-sheet').count()), 'the sheet closed', {ms: 5000});
   await shot(st, 'a-after-choice');
   const mark = await logged(['wordprog:it-en/forno']);
   const answered = st.waitForResponse(q => q.url().endsWith('/words/api/answer'));
@@ -853,7 +827,7 @@ await start({}, `${TMP}/mt-d`);
      'the first translator\'s card says what a0.8.3 said, now in its own words');
   await pair.locator('[data-wd-mach-drop]').click();
   await pair.locator('[data-wd-mach-drop-go]').click();
-  await until(async () => (await pair.locator('[data-wd-mach-said]').getAttribute('data-mach').catch(() => '')) === 'none', 10000, 'removed');
+  await until(async () => (await pair.locator('[data-wd-mach-said]').getAttribute('data-mach').catch(() => '')) === 'none', 'removed', {ms: 10000});
   eq(await pair.locator('[data-wd-mach-get]').innerText(), 'Get the translation model · ' + await modelMB() + '…',
      'removed: the page offers to get it again, with its size');
   await pair.close();
@@ -885,7 +859,7 @@ await start({PARSEH_APP: 'android', PARSEH_APP_KEY: KEY}, `${TMP}/mt-d2`);
   assert(/\(\d+\s[KM]B\)/.test(await pair.locator('[data-wd-mach-said]').innerText()), 'with its size');
   await pair.locator('[data-wd-mach-drop]').click();
   await pair.locator('[data-wd-mach-drop-go]').click();
-  await until(async () => (await pair.locator('[data-wd-mach-said]').getAttribute('data-mach').catch(() => '')) === 'none', 10000, 'removed on the device');
+  await until(async () => (await pair.locator('[data-wd-mach-said]').getAttribute('data-mach').catch(() => '')) === 'none', 'removed on the device', {ms: 10000});
   const get = pair.locator('[data-wd-mach-get]');
   eq(await get.innerText(), 'Get the translation model · ' + await modelMB() + '…', 'removed: the device offers to get it again, with its size');
   await get.click();
@@ -916,7 +890,7 @@ if (REAL) {
     throw Error('the reader drew no reading: ' + await reader.locator('#cloud .dmt').innerText().catch(() => '(no .dmt)')
                 + ' | page errors: ' + JSON.stringify(errors.slice(-5)));
   });
-  await until(async () => (await out.innerText()).trim().length > 3, 60000, 'the model\'s reading');
+  await until(async () => (await out.innerText()).trim().length > 3, 'the model\'s reading', {ms: 60000});
   const said = await out.innerText();
   assert(/dog|sleep/i.test(said), 'the chunk translated by the real model: ' + said);
   assert(/Translations models · bergamot-translator/.test(await reader.locator('#cloud .dmt .dsrc').innerText()),
@@ -958,5 +932,5 @@ eq(outside, [], 'no request left the machine');
   if (configAfter !== configBefore && !failure) failure = Error('FAIL: the checkout\'s config/ changed');
   await Deno.remove(TMP, {recursive: true}).catch(() => {});
 }
-if (failure) { console.log(failure.message || failure); console.log(log.join('').slice(-3000)); console.log(`${passed} passed, 1 failed`); Deno.exit(1); }
-console.log(`${passed} passed`);
+if (failure) { failed(String(failure.message || failure)); console.log(log.join('').slice(-3000)); }
+done();
