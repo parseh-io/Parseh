@@ -1137,6 +1137,13 @@ def senses(code, gloss, text, variety=None, kind=None):
 
 _SENSE_DICT = {"bilingual": "", "en": "en"}     # "": the language's own bilingual dictionary
 
+# a bilingual dictionary's home by its meta "source", for a dictionary built before its meta said "home":
+# (the prefix its url has, the page a person reads).  Kaikki lists each language's file on the language's own page,
+# the folder its url names (https://kaikki.org/dictionary/Persian/ for .../Persian/kaikki.org-dictionary-Persian.jsonl)
+DICT_HOME_BY_SOURCE = {
+    "Wiktionary, extracted by kaikki.org (wiktextract)": ("https://kaikki.org/dictionary/", "https://kaikki.org/dictionary/"),
+}
+
 
 def dict_credit(code):
     """THE CREDIT OF A BILINGUAL DICTIONARY (dict/<code>.db, "fa", "ar.egy", "en"), in owndict.credit's shape, from the
@@ -1157,11 +1164,16 @@ def dict_credit(code):
     except sqlite3.Error:
         return None
     out = {"key": code, "name": meta.get("source") or code}
-    home = meta.get("url") or ""
-    if "." in home.rstrip("/").rsplit("/", 1)[-1] and home.count("/") > 3:
-        # the meta's url is the file it was built from (kaikki's 300-MB .jsonl): the home a credit links to is the
-        # page that file is listed on, the folder above it, so a tap opens a page and never starts the download
-        home = home.rsplit("/", 1)[0] + "/"
+    # THE HOME A CREDIT LINKS TO is a page a person reads, never the data file the dictionary was built from (the
+    # meta's url, kaikki's .jsonl of hundreds of MB: a tap would start its download): the meta's own "home" where
+    # the builder wrote one, else the table by source below for the dictionaries already built on people's
+    # computers (not rebuilt for this), else none
+    home = meta.get("home") or ""
+    if not home:
+        page = DICT_HOME_BY_SOURCE.get(meta.get("source") or "")
+        if page and (meta.get("url") or "").startswith(page[0]):
+            home = meta["url"][:len(meta["url"]) - len(meta["url"].rsplit("/", 1)[-1])]
+            home = home if home.startswith(page[1]) else page[1]
     if home:
         out["home"] = home
     if meta.get("licence"):

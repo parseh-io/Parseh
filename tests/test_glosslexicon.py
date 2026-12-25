@@ -682,6 +682,31 @@ class TheBilingualDictionaryIsNamed(unittest.TestCase):
                     "home": "https://kaikki.org/dictionary/Persian/", "licence": "CC BY-SA 4.0"})
                 self.assertIsNone(LX.dict_credit("tr"))      # no dictionary here
                 self.assertIsNone(LX.dict_credit(""))
+            # a "home" the builder wrote in the meta is taken as it is
+            c = sqlite3.connect(os.path.join(td, "fa.db"))
+            c.execute("INSERT INTO meta VALUES ('home', 'https://example.org/fa')")
+            c.commit()
+            c.close()
+            with mock.patch.object(lookup, "DICT_DIR", td):
+                self.assertEqual(LX.dict_credit("fa")["home"], "https://example.org/fa")
+            # a source the table doesn't know gets no link, never its data file
+            c = sqlite3.connect(os.path.join(td, "fa.db"))
+            c.execute("DELETE FROM meta WHERE key IN ('home', 'source')")
+            c.execute("INSERT INTO meta VALUES ('source', 'Somebody else')")
+            c.commit()
+            c.close()
+            with mock.patch.object(lookup, "DICT_DIR", td):
+                self.assertNotIn("home", LX.dict_credit("fa"))
+
+    def test_no_installed_dictionary_links_its_data_file(self):
+        import lookup
+        found = [f[:-3] for f in sorted(os.listdir(lookup.DICT_DIR)) if f.endswith(".db") and ".own." not in f
+                 and ".sounds." not in f]
+        if not found:
+            self.skipTest("needs an installed dictionary (dict/<code>.db)")
+        for code in found:
+            home = (LX.dict_credit(code) or {}).get("home", "")
+            self.assertFalse(re.search(r"\.(jsonl|json|gz|bz2|xz|zip|db|xml)$", home), (code, home))
 
 
 if __name__ == "__main__":
