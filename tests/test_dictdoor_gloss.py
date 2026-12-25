@@ -112,10 +112,18 @@ class GlossThroughTheStore(unittest.TestCase):
         g = entry["kept"]["gloss"][s["hash"]]
         self.assertFalse(g["alone"])
 
-    def test_a_device_sends_the_gloss_job(self):
+    def test_a_computer_that_cannot_gloss_the_pair_sends_the_gloss_job(self):
         def cannot(*a, **k):
             raise ValueError("Parseh cannot gloss this pair on this computer")
         with mock.patch.object(texts, "gloss_sentences", cannot):
+            got = dictdoor.gloss("fa", self.e["id"], "en", None, h=object(), body={})
+        self.assertEqual(got[0], "lend")
+        self.assertIn("cannot gloss", got[2])
+
+    def test_a_device_never_glosses_itself_it_sends_the_gloss_job(self):
+        def here(*a, **k):
+            raise AssertionError("the device ran Parseh's engine")
+        with mock.patch.object(texts, "gloss_sentences", here), mock.patch.object(dictdoor, "on_device", lambda: True):
             got = dictdoor.gloss("fa", self.e["id"], "en", None, h=object(), body={})
         kind, args, why = got
         self.assertEqual(kind, "lend")
@@ -123,7 +131,7 @@ class GlossThroughTheStore(unittest.TestCase):
         self.assertEqual(args["source"], "dictionary:" + self.e["id"])
         self.assertEqual((args["code"], args["gloss"]), ("fa", "en"))
         self.assertTrue(args["sentences"])
-        self.assertIn("cannot gloss", why)
+        self.assertIn("computer", why)
 
 
 if __name__ == "__main__":

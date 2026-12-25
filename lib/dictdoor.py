@@ -644,14 +644,20 @@ def gloss(code, eid, to, keys=None, h=None, body=None):
     todo = todo[:GLOSS_MAX]
     sentences = [x for s in todo for x in _parts(s["text"])]
     out = {"ok": True, "left": max(0, left), "task": None}
+    lend = {"surface": "sentences", "code": code, "gloss": to, "variety": None, "sentences": sentences,
+            "source": _source(eid)}
+    if sentences and on_device():
+        # a device never runs Parseh's engine, whatever it holds: the gloss job to a paired computer
+        if h is None:
+            raise DoorError("Parseh glosses on a computer: send it to a paired computer.", 409)
+        return ("lend", lend, "Parseh glosses on a computer: send these sentences to a paired computer.")
     if sentences:
         try:
             out["task"] = texts.gloss_sentences(code, to, sentences, _source(eid))
         except ValueError as x:
             if h is None:
                 raise DoorError(str(x), 409)
-            return ("lend", {"surface": "sentences", "code": code, "gloss": to, "variety": None,
-                             "sentences": sentences, "source": _source(eid)}, str(x))
+            return ("lend", lend, str(x))
     got, tr = store_gloss(code, to, e)
     out.update(gloss=got, translation=_with_mine(code, eid, to, tr))
     return out

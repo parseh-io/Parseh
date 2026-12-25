@@ -10,7 +10,7 @@
      - a search finds case as a form of casa; its entry shows the definition and the example in Italian;
      - Translate: no translator on the device, so the page offers "Send to <computer>"; the computer's line comes back
        through the jobs, under its original, said to be a machine's, and is KEPT in the device's tree;
-     - Gloss with Parseh on the device says, in words, that Parseh glosses on a computer;
+     - Gloss with Parseh on the device offers the gloss job to the computer (lib/jobs.js), and follows it in words;
      - the computer stopped (SIGSTOP): the search and the entry still read, from the device's own file, and the kept
        translation is still drawn;
      - the computer's own door (no dictionary there) says none is here and offers Reading help.
@@ -90,10 +90,20 @@ try {
   check(kept.length === 1, 'the translation is kept in the device\'s own tree: ' + kept.join(', '));
   await shoot(page, 'entry-translated');
 
+  // Gloss with Parseh on the device: the store cannot gloss here, so the pages lane's gloss job is offered
+  // (lib/jobs.js), pressed, and followed in words (docs/dictionary.md "Glossing")
   await page.locator('[data-dd-gloss]').click();
-  await page.waitForFunction(() => /Parseh glosses on a computer/.test(document.querySelector('[data-dd-said]').textContent),
-                             null, {timeout: 10000});
-  check(true, 'Gloss with Parseh on the device says, in words, that Parseh glosses on a computer');
+  const offer = page.locator('.pj-panel button.pj-go');
+  await offer.first().waitFor({timeout: 20000});
+  const offered = (await page.locator('.pj-panel').innerText()).replace(/\s+/g, ' ');
+  check(offered.includes('Send to ' + PC), 'Gloss with Parseh on the device offers the gloss job: ' + offered);
+  await shoot(page, 'entry-gloss-offered');
+  await offer.first().click();
+  await page.waitForFunction(() => /Sent to|Waiting|On |ended|Glossed on the computer/.test(document.querySelector('[data-dd-said]').textContent),
+                             null, {timeout: 30000});
+  const followed = await page.locator('[data-dd-said]').innerText();
+  check(true, 'the gloss job is sent and followed in words: ' + followed);
+  if (SHOTS) await shoot(page, 'entry-gloss-sent');
 
   dev.partnerAway();
   await page.reload();
