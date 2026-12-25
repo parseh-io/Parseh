@@ -228,7 +228,7 @@
   {"word": "ضد", "class": "preposition", "say": [{"en": ["against"], "when": {"rel": "case", "not": {"head_rel": ["obl:arg", "iobj"]}}}, {"en": ["against"]}], "claims": ["against", "anti-"]},
   {"word": "بسبب", "class": "preposition", "say": [{"en": ["because of"], "when": {"rel": "case", "not": {"head_rel": ["obl:arg", "iobj"]}}}, {"en": ["because of"]}], "claims": ["because of", "due to", "owing to"]},
   {"word": "من أجل", "class": "preposition", "say": [{"en": ["for", "in order to"], "when": {"rel": "case", "not": {"head_rel": ["obl:arg", "iobj"]}}}, {"en": ["for", "in order to"]}], "claims": ["for", "in order to", "for the sake of"]},
-  {"word": "من خلال", "class": "preposition", "say": [{"en": ["through"], "when": {"rel": "case", "not": {"head_rel": ["obl:arg", "iobj"]}}}, {"en": ["through"]}], "claims": ["through", "by", "via"]},
+  {"word": "من خلال", "class": "preposition", "say": [{"en": ["through"], "when": {"rel": "case", "not": {"head_rel": ["obl:arg", "iobj"]}}}, {"en": ["through"]}], "claims": ["through", "by", "via"], "compound": {"pos": "prep"}, "note": "a compound preposition, after K. C. Ryding, A Reference Grammar of Modern Standard Arabic (2005), ch. 16, compound and complex prepositions, from the lane's knowledge, not checked against the pages; measured on cpdraw1 by two blind readers, its own gloss right in every item (a0.8.7 grammar lane)"},
   {"word": "بعدما", "class": "subordinating", "say": [{"en": ["after"]}], "claims": ["after", "once"]},
   {"word": "لا سيما", "class": "adverb", "say": [{"en": ["especially"]}], "claims": ["especially", "particularly"]},
   {"word": "معظم", "class": "indefinite", "say": [{"en": ["most"]}], "claims": ["most", "the majority", "mostly"]},
@@ -255,6 +255,7 @@
   {"word": "عشرة", "class": "numeral", "upos": ["NUM"], "say": [{"en": ["ten"]}], "claims": ["ten"]},
   {"word": "مائة", "class": "numeral", "upos": ["NUM"], "say": [{"en": ["hundred"]}], "claims": ["hundred"]},
   {"word": "مئة", "class": "numeral", "upos": ["NUM"], "say": [{"en": ["hundred"]}], "claims": ["hundred"]},
-  {"word": "ألف", "class": "numeral", "upos": ["NUM"], "say": [{"en": ["thousand"]}], "claims": ["thousand"]}
+  {"word": "ألف", "class": "numeral", "upos": ["NUM"], "say": [{"en": ["thousand"]}], "claims": ["thousand"]},
+  {"word": "عن طريق", "class": "preposition", "compound": {"pos": "prep"}, "say": [{"en": ["by way of"]}], "claims": ["by way of"], "note": "a compound preposition, after K. C. Ryding, A Reference Grammar of Modern Standard Arabic (2005), ch. 16, compound and complex prepositions, from the lane's knowledge, not checked against the pages; measured on cpdraw1 by two blind readers, its own gloss right in every item (a0.8.7 grammar lane)"}
  ]
 }
