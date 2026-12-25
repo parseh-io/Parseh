@@ -748,8 +748,11 @@ class Writing(unittest.TestCase):
         self.assertNotIn(("en", "en"), rows)
         page = open(os.path.join(ROOT, "lib", "sentmodelpage.py"), encoding="utf-8").read()
         self.assertIn("not tested: no sentences people translated are here for this pair", page)
-        self.assertIn('href="/settings/reading-help/#sentences-\' + esc(x.source) + \'-\' + esc(x.code) + \'"', page,
-                      "the way to the door where they are fetched, landing on the pair's own row (dict's anchor)")
+        # the way to the door where they are fetched, landing on the pair's own row (dict's anchor): Settings ->
+        # Reading help on a computer, its twin /m/settings/reading/ in the app's own mode (d10f5cce)
+        self.assertIn("""<a href="' + (document.documentElement.getAttribute('data-app') ? '/m/settings/reading/' : """
+                      """'/settings/reading-help/') + '#sentences-' + esc(x.source) + '-' + esc(x.code) + '">""", page,
+                      "the way to the door where they are fetched, landing on the pair's own row, in either mode")
 
     def test_a_pair_that_writes_without_the_translation_says_so(self):
         import glossmodelwriteget
