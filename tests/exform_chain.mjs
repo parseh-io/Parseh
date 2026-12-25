@@ -20,47 +20,17 @@
 //  paste)    a chain pasted in the grid opens in the form with its steps; a step with a mistake is named
 //  phone)    rows 48 px, the arrows, ✎ and ⋯ fingers' targets, the rest under ⋯
 import {chromium} from 'npm:playwright-core@1.52.0';
+import { assert, eq, until, sleep, done } from './lib/check.mjs';
+import { startServer } from './lib/server.mjs';
 
 const root = await Deno.realPath(new URL('..', import.meta.url));
 const python = Deno.env.get('PARSEH_PYTHON') || 'python3';
 const modes = (Deno.env.get('EXFORM_CHAIN_MODES') || 'studio,parseh').split(',');
 const ART = Deno.env.get('PARSEH_TEST_ARTIFACTS') || '';
 if (ART) await Deno.mkdir(ART, {recursive: true});
-let passed = 0;
-const assert = (v, m) => { if (!v) throw Error('FAIL: ' + m); passed++; console.log('  ok', m); };
-const eq = (a, b, m) => assert(JSON.stringify(a) === JSON.stringify(b), `${m} (got ${JSON.stringify(a)}, want ${JSON.stringify(b)})`);
-const sleep = ms => new Promise(r => setTimeout(r, ms));
-async function until(fn, what, ms = 15000) {
-  const end = Date.now() + ms;
-  for (;;) {
-    let v;
-    try { v = await fn(); } catch (_) { v = false; }
-    if (v) return v;
-    if (Date.now() > end) throw Error('FAIL: timed out: ' + what);
-    await sleep(60);
-  }
-}
 
-async function startHarness(mode) {
-  const proc = new Deno.Command(python, {args: [root + '/tests/studio_harness.py', mode], cwd: root,
-                                         stdout: 'piped', stderr: 'piped'}).spawn();
-  const log = [];
-  (async () => {
-    const r = proc.stderr.pipeThrough(new TextDecoderStream()).getReader();
-    for (;;) { const {value, done} = await r.read(); if (done) break; log.push(value); }
-  })();
-  const reader = proc.stdout.pipeThrough(new TextDecoderStream()).getReader();
-  let buf = '', info = null;
-  while (!info) {
-    const {value, done} = await reader.read();
-    if (done) throw Error(`harness (${mode}) exited before READY:\n` + buf + log.join(''));
-    buf += value;
-    const m = buf.match(/READY (\{.*\})\n/);
-    if (m) info = JSON.parse(m[1]);
-  }
-  (async () => { for (;;) { const r = await reader.read(); if (r.done) break; } })();
-  return {proc, info, log};
-}
+// the harness through the one launcher: it binds its own port and says READY {json}
+const startHarness = (mode) => startServer({harness: 'tests/studio_harness.py', args: [mode], ready: 'READY'});
 
 const DOC = `---
 title: Chain form
@@ -156,7 +126,7 @@ const browser = await chromium.launch({executablePath: Deno.env.get('CHROME_BIN'
 
 async function suite(mode) {
   console.log(`\n== ${mode} ==`);
-  const {proc, info} = await startHarness(mode);
+  const proc = await startHarness(mode), info = proc.info;
   const S = info.studio;
   const url = p => `http://127.0.0.1:${info.port}${p}`;
   const ctx = await browser.newContext({viewport: {width: 1200, height: 1000}});
@@ -332,7 +302,7 @@ async function suite(mode) {
     await undo.locator('[data-x="undo"]').click();
     eq(await words(), [C, T, T, K], 'Undo puts it back where it was');
     await row(2).locator('.ex-step-delete').click();
-    await sleep(6400);
+    await sleep(6400);   // the Undo's own six seconds, and a little more: it must be gone by then
     assert(await undo.isHidden(), 'the Undo stays six seconds, and then is gone');
     eq(await words(), [C, T, K], 'the chain is as it was');
     // ticks
@@ -606,14 +576,13 @@ meaning: platform
     eq(errors, [], 'no page error, no console error');
   } finally {
     ctx.close().catch(() => {});
-    try { proc.kill('SIGTERM'); } catch (_) { /* gone */ }
-    await proc.status.catch(() => {});
+    await proc.stop();
   }
 }
 
 try {
   for (const mode of modes) await suite(mode);
-  console.log(`\n${passed} checks passed`);
 } finally {
   await browser.close();
 }
+done();

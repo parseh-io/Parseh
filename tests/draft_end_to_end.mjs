@@ -1,5 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 import { chromium } from 'npm:playwright-core@1.52.0';
+import { assert, eq, sleep, done } from './lib/check.mjs';
+import { startServer } from './lib/server.mjs';
 // Run: CHROME_BIN=/path/to/chrome PARSEH_PYTHON=/path/to/python3 deno run --allow-all tests/draft_end_to_end.mjs
 //      PARSEH_KEEP=1 keeps the temporary tree, to read what was written
 //      DRAFT_E2E_PROMPTS=<dir> keeps every prompt the pages put on the clipboard
@@ -73,12 +75,7 @@ const TMP = await Deno.makeTempDir({prefix: 'parseh-draft-e2e-'});
 const PROMPTS = Deno.env.get('DRAFT_E2E_PROMPTS') || '';
 let promptNo = 0;
 const td = new TextDecoder();
-let passed = 0;
-const assert = (v, m) => { if (!v) throw Error('FAIL: ' + m); passed++; console.log('  ok', m); };
 const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
-const eq = (got, want, m) => assert(same(got, want),
-  m + (same(got, want) ? '' : ': got ' + JSON.stringify(got) + ' want ' + JSON.stringify(want)));
-const sleep = ms => new Promise(r => setTimeout(r, ms));
 
 async function run(cmd, args) {
   const o = await new Deno.Command(cmd, {args, cwd: root, stdout: 'piped', stderr: 'piped'}).output();
@@ -88,18 +85,6 @@ async function py(code, ...args) {
   const r = await run(PY, ['-c', code, ...args]);
   if (r.code) throw Error(r.err || r.out);
   return r.out;
-}
-function freePort() {
-  const l = Deno.listen({hostname: '127.0.0.1', port: 0});
-  const p = l.addr.port;
-  l.close();
-  return p;
-}
-function drain(stream, sink) {
-  (async () => {
-    const r = stream.pipeThrough(new TextDecoderStream()).getReader();
-    for (;;) { const {value, done} = await r.read(); if (done) break; sink.push(value); }
-  })();
 }
 async function keepPrompt(name, prompt) {
   const dir = PROMPTS || TMP + '/prompts';
@@ -437,23 +422,14 @@ const VIDEO = {
 
 const errors = [];
 let hub = null, browser = null;
-const log = [];
 try {
   const B0 = JSON.parse((await py(BUILD, TMP)).trim().split('\n').pop());
   console.log(`the analyzers here: Japanese ${B0.words.ja ? 'installed' : 'NOT installed'}, Chinese ${B0.words.zh ? 'installed' : 'NOT installed'}`);
-  const port = freePort();
-  hub = new Deno.Command(PY, {args: ['-c', SERVE, TMP, String(port)], cwd: root,
-                              stdout: 'piped', stderr: 'piped'}).spawn();
-  drain(hub.stdout, log); drain(hub.stderr, log);
-  const B = `http://127.0.0.1:${port}`;
-  {
-    const t = Date.now();
-    for (;;) {
-      try { const r = await fetch(B + '/clips/api/status'); await r.body?.cancel(); if (r.ok) break; } catch (_) {}
-      if (Date.now() - t > 60000) throw Error('the hub did not start:\n' + log.join(''));
-      await sleep(250);
-    }
-  }
+  // the hub through the one launcher: its server script in the temporary tree, the port bound by the server
+  await Deno.writeTextFile(TMP + '/hub.py', SERVE);
+  hub = await startServer({harness: TMP + '/hub.py', args: [TMP, '{port}'], ready: '/clips/api/status'});
+  const port = hub.port;
+  const B = hub.base;
   browser = await chromium.launch({executablePath: Deno.env.get('CHROME_BIN'), headless: true});
   const context = await browser.newContext({viewport: {width: 1280, height: 900}});
   // the clipboard, both ways: the page writes the prompt, the test reads it;
@@ -646,7 +622,7 @@ try {
     const page = add;
     await readerReady(page);
     await stay(page);
-    assert(true, `${bk.code}: "Make the draft" wrote the book and opened its reader at ${readerUrl}`);
+    assert(page.url().startsWith(B + readerUrl), `${bk.code}: "Make the draft" wrote the book and opened its reader at ${readerUrl}`, page.url());
     const meta = JSON.parse(await Deno.readTextFile(bookDir + '/book.json'));
     eq([('draft' in meta), meta.language, meta.gloss, meta.title], [false, bk.code, 'en', bk.title],
        `${bk.code}: book.json has NO "draft" key, and says the language, the gloss language and the title`);
@@ -888,7 +864,7 @@ try {
     await page.waitForSelector('#segs .seg .fa .w');
     await page.waitForFunction(() => window.__yt && document.querySelector('#novid').hidden);
     await stay(page);
-    assert(true, `"Start it empty" wrote the video and opened its player at /youtube/v/${VIDEO.id}/`);
+    assert(page.url().startsWith(B + `/youtube/v/${VIDEO.id}/`), `"Start it empty" wrote the video and opened its player at /youtube/v/${VIDEO.id}/`, page.url());
     eq(abroad.slice(nAbroad), [],
        'the pages asked nothing of the network on the way (the player\'s own YouTube frame is this test\'s stub)');
     const vmeta = JSON.parse(await Deno.readTextFile(vdir + '/video.json'));
@@ -1114,16 +1090,16 @@ try {
   console.log('  (refused as expected: ' + [...allowed].join(', ') + ')');
   if (abroad.length) console.log('  (asked of the network, and refused by this test: ' + [...new Set(abroad)].join(', ') + ')');
   assert(!errors.length, 'no page threw, logged an error or had a request refused: ' + errors.join('; '));
-  const tb = log.join('');
+  const tb = hub.log();
   assert(!/Traceback/.test(tb), 'no traceback in the hub\'s log');
   const ownAfter = JSON.parse(await py(OWN, TMP));
   eq(ownAfter.leaks, [], 'nothing of this run\'s tree was remembered in the owner\'s config/digests.json or wheres.json');
   eq(ownAfter.digests, ownBefore.digests, 'the owner\'s config/, books/ (its library page included), youtube/videos/ and the fixtures are untouched');
-  console.log(`\ndraft_end_to_end: ${passed} checks passed`);
 } finally {
   if (errors.length) console.log('what the pages said:\n  ' + errors.join('\n  '));
   if (browser) await browser.close();
-  if (hub) { try { hub.kill('SIGTERM'); await hub.status; } catch (_) {} }
+  if (hub) await hub.stop();
   if (!Deno.env.get('PARSEH_KEEP')) await Deno.remove(TMP, {recursive: true}).catch(() => {});
   else console.log('kept ' + TMP);
 }
+done();

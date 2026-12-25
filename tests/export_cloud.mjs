@@ -18,30 +18,15 @@
 //   CHROME_BIN=... PARSEH_PYTHON=python3 deno run --allow-all tests/export_cloud.mjs
 //   SHOTS=<dir> saves the screenshot of the open cloud.
 import {chromium} from 'npm:playwright-core@1.52.0';
+import { assert, done } from './lib/check.mjs';
+import { startServer } from './lib/server.mjs';
 
 const root = await Deno.realPath(new URL('..', import.meta.url));
 const python = Deno.env.get('PARSEH_PYTHON') || 'python3';
 const SHOTS = Deno.env.get('SHOTS') || '';
-let passed = 0;
-const assert = (v, m) => { if (!v) throw Error('FAIL: ' + m); passed++; console.log('  ok', m); };
 
-const proc = new Deno.Command(python, {args: [root + '/tests/studio_harness.py', 'studio'], cwd: root,
-                                       stdout: 'piped', stderr: 'piped'}).spawn();
-const log = [];
-(async () => {
-  const r = proc.stderr.pipeThrough(new TextDecoderStream()).getReader();
-  for (;;) { const {value, done} = await r.read(); if (done) break; log.push(value); }
-})();
-const reader = proc.stdout.pipeThrough(new TextDecoderStream()).getReader();
-let buf = '', info = null;
-while (!info) {
-  const {value, done} = await reader.read();
-  if (done) throw Error('harness exited before READY:\n' + buf + log.join(''));
-  buf += value;
-  const m = buf.match(/READY (\{.*\})\n/);
-  if (m) info = JSON.parse(m[1]);
-}
-(async () => { for (;;) { const r = await reader.read(); if (r.done) break; } })();
+// tests/studio_harness.py through the one launcher: it binds its own port and says READY {json}
+const proc = await startServer({harness: 'tests/studio_harness.py', args: ['studio'], ready: 'READY'}), info = proc.info;
 
 const origin = `http://127.0.0.1:${info.port}`;
 const tmp = await Deno.makeTempDir({prefix: 'parseh-export-cloud-'});
@@ -113,7 +98,7 @@ try {
   await page.waitForSelector('.xp-unsaved', {state: 'detached', timeout: 6000});
   assert(true, 'the line goes by itself after a few seconds');
   await word.hover();
-  await page.waitForTimeout(700);
+  await page.waitForTimeout(700);   // longer than a hover takes to bring the line: it must not come back
   assert((await page.locator('.xp-unsaved').count()) === 0, 'and pointing later does not bring it back');
 
   assert(asked.length === 0, 'nothing was asked of any server: ' + JSON.stringify(asked.slice(0, 3)));
@@ -133,7 +118,7 @@ try {
   const answering = page.locator('.exercise .ex-item .fa[data-fa]').first();
   await answering.scrollIntoViewIfNeeded();
   await answering.click();
-  await page.waitForTimeout(500);
+  await page.waitForTimeout(500);   // time for the line to show, were an answer's click to bring it: it must not
   assert((await page.locator('.xp-unsaved').count()) === 0, 'nor does answering an exercise with a word of the target language');
   await page.mouse.move(2, 2);
   await page.locator('.fa[data-fa]').first().click();
@@ -167,10 +152,9 @@ try {
   assert((await phone.locator('.fapal button[data-color], .fapal input[type="color"], .fapal .none').count()) === 0,
          'the phone cloud has no colour controls either');
   assert(errors.length === 0, 'no script error: ' + errors.join(' | '));
-  console.log(`Exported cloud passed (${passed} checks)`);
 } finally {
   if (browser) await browser.close();
-  proc.kill('SIGTERM');
-  await proc.status.catch(() => {});
+  await proc.stop();
   await Deno.remove(tmp, {recursive: true}).catch(() => {});
 }
+done();

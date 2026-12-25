@@ -41,13 +41,12 @@
 //   CHROME_BIN=... PARSEH_PYTHON=python3 deno run --allow-all tests/editor_dir.mjs
 //   SHOTS=<dir> saves the editor in both directions
 import {chromium} from 'npm:playwright-core@1.52.0';
+import { assert, sleep, done } from './lib/check.mjs';
+import { startServer } from './lib/server.mjs';
 
 const root = await Deno.realPath(new URL('..', import.meta.url));
 const python = Deno.env.get('PARSEH_PYTHON') || 'python3';
 const SHOTS = Deno.env.get('SHOTS') || '';
-let passed = 0;
-const assert = (v, m) => { if (!v) throw Error('FAIL: ' + m); passed++; console.log('  ok', m); };
-const sleep = ms => new Promise(r => setTimeout(r, ms));
 const PNG_B64 = 'iVBORw0KGgoAAAANSUhEUgAAADwAAAAoCAIAAAAt2Q6oAAAAO0lEQVR42u3OQQkAAAgEsItjOjMZ1RQ+hMECLNXzTqSlpaWlpaWlpaWlpaWlpaWlpaWlpaWlpaWlpS8tUIta5t7QVXgAAAAASUVORK5CYII=';
 
 // A Persian writing to teach English: Persian prose, English runs marked
@@ -101,23 +100,10 @@ target: ja
 Si dice [こんにちは]{kana:こんにちは translit:konnichiwa} di giorno.
 `;
 
-async function startHarness() {
-  const proc = new Deno.Command(python, {args: [root + '/tests/decks_harness.py', 'studio'], cwd: root,
-                                         stdout: 'piped', stderr: 'inherit'}).spawn();
-  const reader = proc.stdout.pipeThrough(new TextDecoderStream()).getReader();
-  let buf = '', info = null;
-  while (!info) {
-    const {value, done} = await reader.read();
-    if (done) throw Error('harness exited before READY:\n' + buf);
-    buf += value;
-    const m = buf.match(/READY (\{.*\})\n/);
-    if (m) info = JSON.parse(m[1]);
-  }
-  (async () => { for (;;) { const r = await reader.read(); if (r.done) break; } })();
-  return {proc, info};
-}
+// the harness through the one launcher: it binds its own port and says READY {json}
+const startHarness = () => startServer({harness: 'tests/decks_harness.py', args: ['studio'], ready: 'READY'});
 
-const {proc, info} = await startHarness();
+const proc = await startHarness(), info = proc.info;
 const B = `http://127.0.0.1:${info.port}`;
 async function create(markdown) {
   const r = await fetch(B + '/api/docs', {method: 'POST', headers: {'Content-Type': 'application/json'},
@@ -524,9 +510,8 @@ try {
   }
 
   assert(!pageErrors.length, 'no page errors' + (pageErrors.length ? ': ' + pageErrors.join('; ') : ''));
-  console.log(`editor direction passed (${passed} checks)`);
 } finally {
   await browser.close();
-  proc.kill('SIGTERM');
-  await proc.status;
+  await proc.stop();
 }
+done();
