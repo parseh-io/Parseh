@@ -1254,13 +1254,15 @@ class NoAnalyzer(Tree):
             self.assertFalse(reads.findall(text), rel)
             self.assertNotIn("analyzer: another word", text, rel)
 
-    def test_the_builder_never_imports_the_analyzer(self):
+    def test_with_no_analyzer_installed_the_builder_never_imports_one(self):
         import ast
         import subprocess
         # driven: whole builds, in a Python of its own (this one has imported the analyzer for the stand-in),
         # of the three languages whose builds read an analyzer before: Italian with a dictionary and a sentence
         # nobody translated, Persian (its joins and contested forms) and German (the case split).  The
-        # analyzer is never loaded
+        # analyzer is never loaded.  NO ANALYZER INSTALLED, whatever this computer has (a0.8.7, the tests reworked): its
+        # folder (lib/getanalysis.py FOLDER, which the builder reads to know whether one may be there) is an empty one;
+        # since a0.8.5 a build where one is installed loads it for the readings, the choices and the roles
         self.corpus("it", "en", self.IT_ROWS + FILLER_IT + CANE, solos=self.IT_SOLOS)
         self.dictionary("it", ITALIAN_DICT + self.IT_DICT)
         self.corpus("fa", "en", FA + [("او دیروز کار را کرد.", "He did the work yesterday.")] * 3)
@@ -1275,11 +1277,18 @@ class NoAnalyzer(Tree):
             "corpus.CORPUS_DIR = wordpack.CORPUS_DIR = d['corpus']; lookup.DICT_DIR = d['dict']\n"
             "getarasaac.ARASAAC_DIR = d['arasaac']; getsyn.MT_DIR = d['mt']; books.BOOKS_DIR = d['books']\n"
             "ytpages.VIDEOS = d['videos']\n"
+            # (a stand-in for lib/getanalysis.py, which itself imports the analyzer: its FOLDER alone, empty, as the
+            # builder reads it; a build that asked it anything else would end in an error here, and fail)
+            "import types; ga = sys.modules['getanalysis'] = types.ModuleType('getanalysis')\n"
+            "ga.FOLDER = d['analysis']\n"
             "for code in ('it', 'fa', 'de'):\n"
             "    wordpack.build(code, 'en', say=lambda *_a: None)\n"
             "print(json.dumps([m for m in sys.modules if m.startswith('analy')]))\n"
         ) % (os.path.join(ROOT, "lib"), os.path.join(ROOT, "youtube", "lib"))
-        got = subprocess.run([sys.executable, "-c", script, json.dumps(self.dirs)], capture_output=True,
+        none = os.path.join(self.tmp.name, "analysis")
+        os.makedirs(none)
+        got = subprocess.run([sys.executable, "-c", script, json.dumps(dict(self.dirs, analysis=none))],
+                             capture_output=True,
                              text=True, timeout=600, cwd=self.tmp.name)
         self.assertEqual(got.returncode, 0, got.stderr[-2000:])
         for code in ("it", "fa", "de"):
