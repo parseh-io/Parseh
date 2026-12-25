@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
 """Heads from the translation tables (a0.8.7): a language's heads of two or more words that the English dictionary's
 translation tables give (en.db `translation`: به نظر رسیدن under "seem" and "look", gibi görünmek under "seem") and
 that no entry table of the language holds (its dictionary's headwords and forms, its own dictionaries' entries and

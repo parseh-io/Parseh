@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
 """The order of a word's senses and equivalents where the pair has no English: Persian -> Italian, Turkish -> Italian.
 
 Such a pair is reached through English twice.  The learner's dictionary names an English equivalent for each sense
