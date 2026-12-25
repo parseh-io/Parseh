@@ -1,0 +1,63 @@
+/* SPDX-License-Identifier: GPL-3.0-or-later
+   THE TEXTS SHELF (a0.8.7, part B; lib/texts.js).  The theme's own names only (--ink, --card, --rule, --accent,
+   --muted from lib/parseh.css), so light and dark both follow it; a language's font and direction from lib/langs.css
+   by data-lang. */
+.tx-main{max-width:52rem;margin:0 auto;padding:1rem 1rem 4rem}
+.tx-new{display:flex;flex-direction:column;gap:.6rem;margin:1rem 0 1.6rem;padding:.9rem;border:1px solid var(--rule,#ccc);
+  border-radius:.6rem;background:var(--card,#fff)}
+.tx-paste{width:100%;box-sizing:border-box;min-height:7rem;font:inherit;font-size:1.1rem;line-height:1.6;padding:.6rem;
+  border:1px solid var(--rule,#bbb);border-radius:.4rem;background:var(--bg,#fff);color:var(--ink,#222);
+  font-family:var(--tl-font,inherit)}
+.tx-row{display:flex;flex-wrap:wrap;gap:.4rem 1rem;align-items:center}
+.tx-guessed{color:var(--muted,#777);font-size:.9rem}
+.tx-main select,.tx-main button{font:inherit;padding:.35rem .7rem;border-radius:.4rem;border:1px solid var(--rule,#999);
+  background:transparent;color:inherit;min-height:2.4rem}
+.tx-main button{cursor:pointer}
+.tx-main button.tx-go{border-color:var(--accent,#a0205a);color:var(--accent,#a0205a);font-weight:600}
+.tx-main button.tx-danger{border-color:#b3261e;color:#b3261e}
+html[data-theme=dark] .tx-main button.tx-danger{border-color:#f2b8b5;color:#f2b8b5}
+.tx-main button[aria-pressed=true]{background:var(--accent,#a0205a);color:#fff;border-color:var(--accent,#a0205a)}
+.tx-new .tx-go{align-self:flex-start}
+.tx-line{min-height:1.3em;margin:.2rem 0;color:var(--muted,#666)}
+.tx-list{display:flex;flex-direction:column;gap:.5rem}
+.tx-card{display:flex;flex-direction:column;gap:.2rem;padding:.7rem .9rem;border:1px solid var(--rule,#ccc);border-radius:.5rem;
+  background:var(--card,#fff);color:var(--ink,#222);text-decoration:none}
+.tx-card:hover,.tx-card:focus{border-color:var(--accent,#a0205a)}
+.tx-card-title{font-size:1.15rem;font-family:var(--tl-font,inherit)}
+.tx-card-meta,.tx-meta{color:var(--muted,#777);font-size:.9rem}
+.tx-back{display:inline-block;margin:.2rem 0 .4rem;color:var(--accent,#a0205a)}
+.tx-title{font-family:var(--tl-font,inherit)}
+.tx-tools{display:flex;flex-wrap:wrap;gap:.4rem;align-items:center;margin:.6rem 0}
+.tx-tools > span{display:inline-flex;flex-wrap:wrap;gap:.4rem;align-items:center}
+.tx-para{margin:0 0 1.4rem}
+.tx-s{margin:0 0 1rem;padding:.5rem 0;border-bottom:1px solid var(--rule,#e3e3e3)}
+.tx-tl{margin:0 0 .4rem;color:var(--muted,#666);font-style:italic}
+.tx-plain{font-size:1.25rem;font-family:var(--tl-font,inherit);margin:0}
+.tx-note{margin:.3rem 0 0;color:var(--muted,#777);font-size:.85rem}
+.tx-fa{font-family:var(--tl-font,inherit);font-size:1.3rem;line-height:1.7}
+.tx-tr{color:var(--muted,#777);font-size:.85rem;font-style:italic}
+.tx-en{font-size:.95rem;color:var(--ink,#222)}
+/* rows: each chunk over its gloss, the chunks one after another in the sentence's direction */
+.tx-rows .tx-chunks{display:flex;flex-wrap:wrap;gap:.5rem 1.1rem}
+.tx-rows .tx-c{display:inline-flex;flex-direction:column;align-items:center;text-align:center;max-width:100%}
+/* side by side: a chunk and its gloss on one line, a column each */
+.tx-side .tx-chunks{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:.2rem 1rem}
+.tx-side .tx-c{display:contents}
+.tx-side .tx-fa{padding:.1rem 0;border-bottom:1px dotted var(--rule,#ddd)}
+.tx-side .tx-en{padding:.35rem 0;border-bottom:1px dotted var(--rule,#ddd)}
+.tx-side .tx-tr{display:none}
+/* the quiet mark: Parseh not sure of a gloss (as the reader's) */
+.tx-doubt .tx-en{text-decoration:underline dotted var(--muted,#999);text-underline-offset:.2em}
+/* a chunk is tapped for its sheet; a chunk on Review later wears the dotted line the reader's flagged chunks wear */
+.tx-c{cursor:pointer;border-radius:.3rem;-webkit-tap-highlight-color:transparent}
+.tx-c:focus-visible{outline:2px solid var(--accent,#a0205a);outline-offset:2px}
+.tx-rows .tx-c.tx-on,.tx-side .tx-c.tx-on .tx-fa{background:color-mix(in srgb,var(--accent,#a0205a) 14%,transparent)}
+.tx-c.tx-marked .tx-fa{text-decoration:underline dotted var(--accent,#a0205a);text-underline-offset:.3em}
+.tx-sheet{margin:.6rem 0 .2rem;padding:.6rem .8rem;border:1px solid var(--rule,#ccc);border-radius:.5rem;background:var(--card,#fff);
+  color:var(--ink,#222)}
+.tx-sh-h{margin:0 0 .3rem}
+.tx-sh-en{color:var(--ink,#222)}
+.tx-sh-acts{display:flex;flex-wrap:wrap;gap:.4rem}
+.tx-main a.tx-btn{display:inline-flex;align-items:center;font:inherit;padding:.35rem .7rem;border-radius:.4rem;
+  border:1px solid var(--rule,#999);color:inherit;text-decoration:none;min-height:2.4rem;box-sizing:border-box}
+@media (max-width:600px){.tx-main{padding:.6rem .7rem 4rem}.tx-fa{font-size:1.2rem}}

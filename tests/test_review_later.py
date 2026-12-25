@@ -157,7 +157,9 @@ class Source(unittest.TestCase):
         self.assertIn("target !== 'md' || laterCopied", PLAYER)
 
     def test_the_player_draws_its_marks_after_every_way_the_transcript_is_drawn(self):
-        self.assertEqual(PLAYER.count("    pnPaint();\n    laterPaint();\n  }"), 2, "render() and redrawSeg(), both ending the same way")
+        # a0.8.7: and then the quiet mark of a doubtful gloss (dzSoon, lib/glossdoubt)
+        self.assertEqual(PLAYER.count("    pnPaint();\n    laterPaint();\n    dzSoon();\n  }"), 2,
+                         "render() and redrawSeg(), both ending the same way")
         self.assertEqual(PLAYER.count("laterButton(ch) + '</div>'"), 1, "the cloud's row, once")
         self.assertIn("class=\"mklater", PLAYER)
         self.assertIn("if (t.classList.contains('mklater')) { laterToggle(cloudCtx.sg, cloudCtx.ch); return; }", PLAYER)

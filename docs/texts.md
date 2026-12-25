@@ -115,6 +115,53 @@ deletion on the other, as `wordsent` does:
 - A **word sent to the Words door** goes as it does from a book (`docs/words.md`, "From what you read"), with the
   sentence as its context.
 
+## The pages and their doors (lib/textspage.py, lib/texts.js)
+
+One page serves a computer's browser, another device's browser and the app: `/texts/` (the paste box and every
+text kept) and `/texts/<folder>/<id>/` (one text). The hub has a Texts door beside Books and Videos. The doors are
+open to every device let in, as the Words door's are:
+
+| door | what it does |
+|---|---|
+| `GET /texts/api/list` | every text, with how many of its sentences are glossed |
+| `POST /texts/api/guess` `{text}` | the language guessed (`texts.guess`), shown and changeable |
+| `POST /texts/api/new` `{text, code, variety?, gloss, title?}` | keeps the text |
+| `GET /texts/api/text?folder&id` | the text and each sentence's record, `better` where *Gloss again* could do better |
+| `POST /texts/api/change` `{folder, id, text?, title?, code?, variety?, gloss?}` | a change, the language included |
+| `POST /texts/api/delete` `{folder, id}` | deletes the text, on every device |
+| `POST /texts/api/gloss` `{folder, id, again?}` | glosses here (a task), or answers 409 with the computers that can, and with `send_to` lends the `gloss` job (202) |
+| `GET /texts/api/task?id` | the task glossing here |
+
+The page draws a sentence's translation above its chunks, and the chunks in **rows** (each over its gloss, as the
+player shows captions) or **side by side** (a column each); the choice is kept in the browser. A chunk Parseh is
+unsure of carries the quiet mark.
+
+### A chunk, and the text as a whole
+
+A chunk is tapped (or chosen with Enter) for its sheet: the chunk and its gloss, and a button for each thing that may
+be done with it.
+
+- **Review later.** A flag of the kind `text` (`lib/later.js`, `lib/later.py`; `docs/sync.md`), kept and synced as
+  every flag is. A flagged chunk wears the dotted line, and the ▶ on `/later/` opens the text on that chunk
+  (`#later=<id>`), its sheet open.
+- **Add to your words.** The Words door's *Add a word* on that chunk: `/words/<code>-<gloss>/#add=<the chunk>`.
+- **Make it a book…** (on the text's tools). *Add a book* (`/books/add/?path=new&from=text`) with the language, the
+  gloss, the title and the whole text as the first chapter, handed over once in `sessionStorage`
+  (`parseh_book_from_text`); the person makes the book there with its own buttons, and the text stays on the shelf.
+  On another device, *Add a book* is the same page and drafts the book there, as every device let in may.
+
+## What the app must do itself
+
+The pages serve the app as they serve a browser. Three things are the app's, written out in `docs/app.md`, "The
+Texts shelf in the app":
+
+- Back: `/texts/` is a top shelf, `/texts/<folder>/<id>/` goes back in history. The page takes Back first for an open
+  chunk sheet.
+- Come back from the background: `onResume` makes the page read the text again, so glosses that arrived by sync
+  meanwhile are drawn.
+- Shared into Texts: an `ACTION_SEND` `text/plain` receiver that brings Parseh to `/texts/#paste=<the text>` (at most
+  `TEXT_MAX`, 20,000 characters). The page fills the box and guesses the language. Nothing is kept until *Keep it*.
+
 ## What a device may do
 
 On another device (the app mode, and a device's browser on the mobile layer):
@@ -123,11 +170,10 @@ On another device (the app mode, and a device's browser on the mobile layer):
   later, send a word to the Words door. A text is the person's own small unit, as a sentence of their own in Words
   is: it is written on the device and synced.
 - **Not itself:** gloss. The glossing is a `gloss` job of a0.7.0 (`docs/sync.md`, "Jobs") with
-  `args = {"surface": "text", "key": <key>, "id": <id>}`, sent to a paired computer that has the pair (its
-  capabilities' `gloss`). The sentence files come back by sync, and the page draws each one as it arrives. The page
+  `args = {"surface": "text", "code", "gloss", "variety"}` and the text's unit `text:<folder>/<id>`, sent to a
+  paired computer that has the pair (its capabilities' `gloss`). The sentence files come back by sync, and the page draws each one as it arrives. The page
   says the waiting in words: *Sent: waiting for a computer*, *on <computer>: 3 of 12 sentences*.
-- **Make it a book:** also a job (`text-book`), since the book's draft is made on a computer
-  (`lib/newbook.py`). The book comes back by sync, and the text stays.
+- **Make it a book:** *Add a book*, as above: every device let in may draft a book there, so no job is needed.
 
 On a computer, the same buttons run here when the pair is installed. Otherwise, with send on, they are sent like a
 device's.
@@ -144,10 +190,17 @@ texts.chunks(sentences, code, variety=None) -> [[chunk, ...], ...]   # THE cut: 
 texts.sentence_hash(code, gloss, s) -> "a1b2…"            # 20 hex
 texts.sentence(code, gloss, s) -> record or None          # the store, by the hash
 texts.keep_sentence(code, gloss, s, record, source)       # writes it; `source` = "dictionary:<entry id>" or "text:<key>/<id>"
-texts.gloss_sentences(code, gloss, sentences, source) -> job or task id
-                                                          # those not in the store, here (Parseh's engine) or as a
-                                                          # `gloss` job with {"surface": "sentences", "code", "gloss",
-                                                          # "sentences": [...], "source"}
+texts.gloss_sentences(code, gloss, sentences, source, variety=None, again=False) -> task id or None
+                                                          # those not in the store, here (Parseh's engine); raises
+                                                          # ValueError where it cannot, and the caller sends the
+                                                          # `gloss` job {"surface": "sentences", "code", "gloss",
+                                                          # "sentences": [...], "source", "again"?}.  again=True:
+                                                          # those Parseh glossed too (never a person's), the old
+                                                          # record standing until the new one is written
+texts.here(code, gloss, variety=None) -> (levels, stamp, can)   # what this install glosses the pair with now
+texts.better(code, gloss, record, variety=None, now=None) -> ["the dictionaries changed", ...]
+                                                          # why Gloss again would do better; [] for none (a
+                                                          # person's, not glossed, or a pair it cannot gloss here)
 texts.name_sentences(code, gloss, hashes, source)        # an entry names these (refreshed when it is kept again)
 texts.unname(code, gloss, source)                        # the entry is gone: it names nothing
 texts.sources(code, gloss, hash) -> ["dictionary:…", "text:…"]   # who names it: the tidy-up keeps it while any does
@@ -160,6 +213,8 @@ texts.tidy(now=None) -> ["<code>-<gloss>/<hash>", ...]   # the daily tidy-up: wh
 - `source` is kept in a small index beside the store: `texts/sentences/<code>-<gloss>/sources.json`, holding
   `{"sources": {source: [hash, ...]}, "unnamed": {hash: since}}`. It is not synced: each install keeps its own.
   A text's sentences are counted from the texts themselves, never from the index.
+- A text holds at most `texts.TEXT_MAX` (20,000) characters: longer, `new_text` and `change_text` refuse it in
+  words that point to *Add a book*.
 - `gloss_sentences` glosses one sentence per call to the engine, so a shared record never depends on the sentences
   asked with it. It answers None where every sentence is kept already, and raises where this computer cannot gloss
   the pair: the page then sends the `gloss` job.

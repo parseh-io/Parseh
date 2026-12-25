@@ -206,7 +206,7 @@ LIMIT = 1 << 30                 # a release zip is some 15 MB; a gigabyte is a m
 # manifest is a zip's too.
 PERSONAL = ("books/", "youtube/videos/", "youtube/anki/", "markdown/library/", "exercises/",
             "clips/", "config/", "dict/", "corpus/", "mt/", "components/", "texmf/", "stt/", "analysis/", "sentmodel/", "llm-scoring/",
-            "arasaac/", "lexicon/", "glossmodel/")
+            "arasaac/", "lexicon/", "glossmodel/", "texts/")
 SCAFFOLDING = (".gitkeep", "README.md")
 NEVER = (".tls/", ".runtime/", ".git/", WORK + "/", ".claude/",
          ".tmp/", ".cache/reader-meta/")  # temporary files and derived reader metadata
@@ -223,7 +223,7 @@ NEVER_FILES = (".serve.pid", "serve.log", "serve.log.1", ".setup-done", ".git")
 # pictograms): somebody else's pictures, fetched again by a button, and an
 # older Parseh that does not know the folder simply leaves it alone.
 CONTENT = ("books/", "youtube/videos/", "youtube/anki/", "markdown/library/", "exercises/",
-           "clips/", "config/")
+           "clips/", "config/", "texts/")
 MEDIA = {".mp3", ".ogg", ".opus", ".oga", ".m4a", ".aac", ".wav", ".flac", ".weba", ".webm",
          ".wma", ".aiff", ".aif", ".amr", ".mka", ".caf",      # the other sounds a video may be (bundle.SOUND_EXTS)
          ".mp4", ".m4v", ".mkv", ".mov", ".avi", ".jpg", ".jpeg", ".png", ".gif", ".webp",

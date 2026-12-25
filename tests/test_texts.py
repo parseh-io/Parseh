@@ -201,5 +201,80 @@ class Job(Tree):
                                               {"surface": "sentences", "code": "it", "gloss": "en"}))
 
 
+class Doors(Tree):
+    """lib/textspage.py's doors, with a stand-in handler: a computer glosses here, a device lends the gloss job."""
+
+    class H:
+        def __init__(self, body=None, path="/texts/api/list"):
+            self.body, self.path, self.sent = body or {}, path, None
+
+        def _json_body(self):
+            return self.body
+
+        def send_json(self, obj, code=200):
+            self.sent = (code, obj)
+
+        def send_html(self, text, code=200):
+            self.sent = (code, text)
+
+        def _method_not_allowed(self):
+            self.sent = (405, None)
+
+        def _not_found(self, msg=""):
+            self.sent = (404, msg)
+
+    def call(self, method, what, body=None, lend=None, q=""):
+        import textspage
+        h = self.H(body, "/texts/api/%s%s" % (what, q))
+        textspage.route(h, method, "/texts/api/" + what, lend=lend)
+        return h.sent
+
+    def test_new_list_gloss_here_and_delete(self):
+        import textspage
+        code, got = self.call("POST", "new", {"text": "Sono qui. Tu dove sei?"})
+        self.assertEqual((code, got["text"]["code"], got["text"]["folder"]), (200, "it", "italian"),
+                         "no language said: the guess")
+        t = got["text"]
+        self.assertEqual(self.call("GET", "list")[1]["texts"][0]["count"], 2)
+        with mock.patch.object(textspage, "_app", lambda: False), \
+                mock.patch.object(texts, "gloss_sentences", lambda *a, **k: "tid1"):
+            self.assertEqual(self.call("POST", "gloss", {"folder": "italian", "id": t["id"]})[1]["task"], "tid1")
+        self.assertTrue(self.call("POST", "delete", {"folder": "italian", "id": t["id"]})[1]["ok"])
+        self.assertEqual(self.call("GET", "list")[1]["texts"], [])
+
+    def test_a_device_lends_the_gloss_job_for_the_text(self):
+        import textspage
+        t = texts.new_text("سلام دوست من.", "fa", "en")
+        lent = []
+
+        def lend(kind, args, why, title, unit, body):
+            lent.append((kind, args, unit))
+            return "lent"
+        with mock.patch.object(textspage, "_app", lambda: True):
+            self.call("POST", "gloss", {"folder": "persian", "id": t["id"]}, lend=lend)
+        self.assertEqual(lent, [("gloss", {"surface": "text", "code": "fa", "gloss": "en", "variety": None},
+                                 "text:persian/" + t["id"])])
+
+    def test_gloss_again_where_this_install_could_do_better(self):
+        rec = {"chunks": [{"fa": "x"}], "by": "parseh", "made": {"levels": ["dictionary"], "sources": "S1"}}
+        b = lambda r, levels, stamp, can=True: texts.better("fa", "en", r, now=(levels, stamp, can))
+        self.assertEqual(b(rec, ["dictionary", "translator"], "S1"), ["a translator, installed since it was glossed"])
+        self.assertEqual(b(rec, ["dictionary"], "S2"), ["the dictionaries changed"])
+        self.assertEqual(b(rec, ["dictionary"], "S1"), [])
+        self.assertEqual(b({"chunks": [{"fa": "x"}], "by": "parseh"}, ["dictionary"], "S1"), ["glossed by an older Parseh"])
+        self.assertEqual(b(dict(rec, by="person"), ["dictionary", "translator"], "S2"), [], "a person's: never again")
+        self.assertEqual(b(rec, ["dictionary", "translator"], "S2", can=False), [], "a pair it cannot gloss here")
+
+    def test_again_glosses_parsehs_sentences_anew_and_never_a_persons(self):
+        done = []
+        texts.keep_sentence("fa", "en", "یک.", {"chunks": [{"fa": "یک.", "en": "one"}], "by": "parseh"}, "t:a")
+        texts.keep_sentence("fa", "en", "دو.", {"chunks": [{"fa": "دو.", "en": "two!"}], "by": "person"}, "t:a")
+        with mock.patch.object(texts.tasks, "start", lambda kind, line, work, resume=None, **k: done.append(resume) or "T"), \
+                mock.patch("glossjob.installed", lambda *a, **k: {"can": True}):
+            self.assertIsNone(texts.gloss_sentences("fa", "en", ["یک.", "دو."], "t:a"), "both glossed: nothing to do")
+            self.assertEqual(texts.gloss_sentences("fa", "en", ["یک.", "دو."], "t:a", again=True), "T")
+        self.assertTrue(done[0]["again"])
+        self.assertEqual([x for x in done[0]["sentences"] if texts._wanted(texts.sentence("fa", "en", x), True)], ["یک."])
+
 if __name__ == "__main__":
     unittest.main()

@@ -1544,6 +1544,13 @@ def hub_page():
       every phrase glossed; click a line to replay it.</div>
       <div class="tags">%(nvid)s%(nchan)s</div>
     </a>
+    <!-- TEXTS (a0.8.7, part B; lib/textspage.py): something short pasted and glossed, a home beside Books and Videos -->
+    <a class="door" href="/texts/">
+      <div class="dfa" lang="fa" data-lang="fa">&#x645;&#x62A;&#x646;&#x200C;&#x647;&#x627;</div>
+      <div class="dname">Texts</div>
+      <div class="dwhat">Something short pasted &mdash; a message, a paragraph, a news item &mdash;
+      glossed chunk by chunk, shown as the player shows captions.</div>
+    </a>
     <a class="door" href="/studio/">
       <div class="dfa" lang="fa" data-lang="fa">&#x62F;&#x641;&#x62A;&#x631;</div>
       <div class="dname">Studio</div>
@@ -1655,6 +1662,13 @@ def hub_page():
           <div class="m-tags">%(nvid)s%(nchan)s</div>
         </div>
         <div class="m-dfa" lang="fa" data-lang="fa">&#x648;&#x6CC;&#x62F;&#x6CC;&#x648;&#x647;&#x627;</div>
+      </a>
+      <a class="m-door" href="/texts/">
+        <div class="m-dtext">
+          <div class="m-dname">Texts</div>
+          <div class="m-dwhat">Something short pasted, glossed chunk by chunk</div>
+        </div>
+        <div class="m-dfa" lang="fa" data-lang="fa">&#x645;&#x62A;&#x646;&#x200C;&#x647;&#x627;</div>
       </a>
       <a class="m-door" href="/studio/">
         <div class="m-dtext">
@@ -4861,6 +4875,11 @@ class Handler(SimpleHTTPRequestHandler):
         # open to every device let in, as the Words door is
         if path == "/dictionary" or path.startswith("/dictionary/"):
             return dictdoor.route(self, method, path, glossed=_glossed_in, root=ROOT)
+        # THE TEXTS SHELF (a0.8.7, part B; lib/textspage.py, docs/texts.md): open to every device let in, as the
+        # Words door is; a device's gloss goes to a computer of yours as the a0.7.0 gloss job
+        if path == "/texts" or path.startswith("/texts/"):
+            import textspage
+            return textspage.route(self, method, path, lend=self._lend)
         if path == "/words" or path.startswith("/words/"):
             if wordsentences.handles(path):     # YOUR OWN SENTENCES (a0.8.5, lib/wordsentences.py)
                 return wordsentences.route(self, method, path)

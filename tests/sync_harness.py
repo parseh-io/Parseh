@@ -82,6 +82,9 @@ def serve_tree(tmp, port):
     glosscorpus.LEXICON_DIR = str(tmp / "lexicon-counts")
     os.makedirs(glosscorpus.CORPUS_DIR, exist_ok=True)
     os.makedirs(glosscorpus.LEXICON_DIR, exist_ok=True)
+    # THE TEXTS SHELF AND ITS SENTENCE STORE (a0.8.7, lib/texts.py): the tree's own -- never the checkout's texts/
+    import texts
+    texts.STORE = str(tmp / "texts")
 
     import books
     books.BOOKS_DIR = str(tmp / "root" / "books")

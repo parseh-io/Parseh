@@ -400,6 +400,7 @@ class DataFormats(unittest.TestCase):
             "exercises/": ("parseh-exercise-deck", "parseh-schedule"),
             "clips/": ("parseh-clips",),
             "youtube/anki/": ("parseh-anki",),
+            "texts/": ("parseh-texts", "parseh-sentences"),
             "config/": ("parseh-analysis", "parseh-prefs", "parseh-network", "parseh-languages", "parseh-digests",
                         "parseh-wheres", "parseh-updates", "parseh-latex", "parseh-prompts", "parseh-llm", "parseh-lm-likelihood", "parseh-speech",
                         "parseh-backups", "parseh-drafts"),

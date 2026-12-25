@@ -1196,7 +1196,7 @@ def _run_gloss_sentences(rec, say):
             raise JobFailed("no sentences to gloss")
     t0 = time.time()
     try:
-        tid = texts.gloss_sentences(code, gloss, sentences, source, variety)
+        tid = texts.gloss_sentences(code, gloss, sentences, source, variety, again=bool(a.get("again")))
     except ValueError as e:
         raise JobFailed(str(e))
     if tid is None:
@@ -2238,6 +2238,11 @@ def _collect(rec, pid, ans):
         import syncexchange
         with contextlib.suppress(Exception):
             syncexchange.sync_from(pid, only=syncexchange.owner_of(rec["unit"]), why="a job's result")
+        if syncunits.kind_of(rec["unit"]) == "text":
+            # a text's glosses are its sentences' own units (textsent, shared by every text that has the sentence,
+            # docs/texts.md), not the text's: the whole pull brings them, the unchanged rows costing nothing
+            with contextlib.suppress(Exception):
+                syncexchange.sync_from(pid, why="a text's glosses")
     if rec["kind"] in APPLY:
         try:
             APPLY[rec["kind"]](rec, staged, ans.get("result"))

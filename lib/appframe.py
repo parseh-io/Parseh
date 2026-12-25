@@ -38,6 +38,7 @@ PAGES = [
     r'^/exercises/.*$',
     r'^/words/.*$',
     r'^/dictionary/.*$',
+    r'^/texts/.*$',
     r'^/youtube/(index\.html)?$',
     r'^/youtube/c/[^/]+/?$',
     r'^/m/videos/(?:[^/]+/)?$',
