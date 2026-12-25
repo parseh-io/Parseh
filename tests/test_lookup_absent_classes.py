@@ -13,7 +13,7 @@ forms the own dictionaries still miss, 12-25, gave one example of each; the form
 - Turkish, a name's apostrophe followed by the copula or a tense ending (Ankara'ydı, Paris'ti, İstanbul'daydı,
   Kemal'dir): the name, asking a proper noun (pos name), so Sen'dir is never the pronoun sen.
 
-And Hindi's plural -ें with nothing put back and a stem of four letters or more, made safe by a read."""
+And Hindi's plural -ें with nothing put back and a stem of five characters or more (a nuqta counts), made safe by a read."""
 import os
 import sys
 import unittest
@@ -93,14 +93,17 @@ class HindiPluralSafe(unittest.TestCase):
     stem of four letters or more read 6 of 6 right where the guard is on (the bilingual dictionary holds the form); with
     three letters, or -ा put back, 2 of 8 were verbs (जातें, दिखें) and those rows stay unsafe."""
 
-    def test_the_four_letter_plural_is_safe_and_comes_first(self):
+    def test_the_five_character_plural_is_safe_and_comes_first(self):
         rows = [r for r in lookup.rules(languages.get_or_default("hi"))["affixes"] if r.get("suffix") == "ें"]
-        self.assertEqual((rows[0].get("add") or "", rows[0].get("min_stem_length"), rows[0].get("safe")), ("", 4, True))
+        self.assertEqual((rows[0].get("add") or "", rows[0].get("min_stem_length"), rows[0].get("safe")), ("", 5, True))
         self.assertTrue(rows[0].get("label"))
         self.assertFalse([r for r in rows[1:] if r.get("safe")])
         got = routes("hi", "मंज़िलें")
         self.assertTrue([r for rs in got.values() for r in rs if (r.rule or {}).get("safe")])
-        self.assertFalse([r for rs in routes("hi", "जातें").values() for r in rs if (r.rule or {}).get("safe")])
+        for verb in ("जातें", "ज़ातें", "दिखें", "रहें"):    # a verb's -ें, and जातें by the nuqta the dictionary writes (ज़ात)
+            self.assertFalse([r for rs in routes("hi", verb).values() for r in rs if (r.rule or {}).get("safe")], verb)
+        for form in ("दराज़ें", "आवाज़ें", "फ़िल्में"):     # a stem of four letters written with its nuqta is five characters
+            self.assertTrue([r for rs in routes("hi", form).values() for r in rs if (r.rule or {}).get("safe")], form)
 
 
 if __name__ == "__main__":
