@@ -106,6 +106,7 @@ class Capture(unittest.TestCase):
         x = dictdoor.entry("fa", d["ids"][0])
         self.assertEqual(x["source"]["name"], "لغت‌نامهٔ دهخدا (online)")
         self.assertEqual(len(x["senses"]), 3)
+        self.assertEqual(x["source"]["via"], "your browser", "the entry page would say 'asked'")
 
     def test_homographs_and_other_dictionaries(self):
         c = capture([block("1", "معنی یکم ساختگی."), block("2", "معنی دوم ساختگی."),
@@ -156,7 +157,9 @@ class Capture(unittest.TestCase):
         h.path = "/dictionary/api/online?lang=fa&q=" + urllib.parse.quote(WORD)
         dictdoor._api(h, "GET", "online", lambda: set())
         status, d = h.out
-        self.assertEqual([(r["key"], r["kind"]) for r in d["rows"]], [("dehkhoda", "capture")])
+        self.assertEqual([(r["key"], r["kind"], r.get("page")) for r in d["rows"]],
+                         [("dehkhoda", "capture", "https://dehkhoda.ut.ac.ir/en/dictionary/{word}")],
+                         "the page needs the word's address to open it")
         self.assertIn("link_xpi", d)
         self.assertEqual(self.asked, [])
 

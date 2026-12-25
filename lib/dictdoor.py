@@ -440,7 +440,8 @@ def entry(code, eid, to=""):
     if e.get("online"):                # an online dictionary's entry: its source, its link and the day it was asked
         o = e["online"]
         e["source"] = {"id": sid, "name": "%s (online)" % o["name"], "licence": "", "url": o["link"],
-                       "credit": o["credit"], "online": True, "day": o["day"]}
+                       "credit": o["credit"], "online": True, "day": o["day"],
+                       "via": o.get("via") or "", "more": o.get("more") or 0, "others": o.get("others") or 0}
     else:
         e["source"] = next((s for s in ss if s["id"] == sid), {"id": sid})
     e["elsewhere"] = elsewhere(code, e["headword"], eid, ss)

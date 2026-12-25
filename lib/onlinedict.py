@@ -60,7 +60,7 @@ def _rows():
 def rows(code):
     """The language's online dictionaries, in the file's order: [{key, name, by, credit, kind, page}]."""
     base = (code or "").split("-")[0].split(".")[0]
-    return [{k: r.get(k) for k in ("key", "lang", "name", "by", "credit", "kind")} for r in _rows()
+    return [{k: r.get(k) for k in ("key", "lang", "name", "by", "credit", "kind", "page")} for r in _rows()
             if r["lang"] == base]
 
 
