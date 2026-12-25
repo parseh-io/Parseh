@@ -715,7 +715,8 @@ def _is_name(word, lang):
             if r is not None:
                 return (r[0] or "").strip().lower() in _NAME_POS
         import owndict
-        es = owndict.entries(lang, word, via_forms=False) if owndict.available(lang) else []
+        # (presence and part of speech only: nothing of a source never derived from is taken, so quoted)
+        es = owndict.entries(lang, word, via_forms=False, quoted=True) if owndict.available(lang) else []
         return bool(es) and all((e.get("pos") or "").lower() in _NAME_POS or
                                 bool(e.get("senses")) and all(re.search(r"epithet|proper|name", ",".join(sn.get("labels") or ()), re.I)
                                     for sn in e.get("senses") or ()) for e in es)

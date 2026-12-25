@@ -1220,14 +1220,28 @@ def _usual_order(es, word):
     return out
 
 
-def entries(code, word, *, via_forms=True, usual_first=False):
+def entries(code, word, *, via_forms=True, usual_first=False, quoted=False):
     """WHAT THE LANGUAGE'S OWN DICTIONARIES SAY OF `word`: [Entry] whose headword folds to `word`; where none, those
     of the page it redirects to; then, with via_forms, the lemmas `word` is a written form of.  Each carries `via`
     ("" : the word itself; "redirect"; "form", with `of` naming the lemma and `tags` the form's).  Every installed
     source, in the order declared; [] where none is here.  usual_first: each entry's senses as usual_first gives
-    them (plain senses first; archaic, rare, dialect and field-only ones after, none dropped)."""
+    them (plain senses first; archaic, rare, dialect and field-only ones after, none dropped).
+
+    A SOURCE NEVER DERIVED FROM ("derive": false on its record, whole_only: zh.moe, CC BY-ND 3.0 TW) is left out
+    unless the caller says `quoted=True`: a caller that says nothing composes (a gloss, an equivalent, a sound, an
+    agreement) and gets nothing of it (the coordinator's and core's ruling, 12-25).  quoted=True is for a caller
+    that shows the entry WHOLE with its credit (the Dictionary door) or asks only whether a word has an entry and of
+    which part of speech, which takes nothing of it (glossline's name check)."""
+    got = _entries(code, word, via_forms, usual_first)
+    if quoted:
+        return got
+    never = {"%s.%s" % (code, x["key"]) for x in _all(code) if x.get("derive") is False}
+    return [e for e in got if e.get("source") not in never] if never else got
+
+
+def _entries(code, word, via_forms, usual_first):
     if usual_first:
-        return _usual_order([_usual_first(e) for e in entries(code, word, via_forms=via_forms)], word)
+        return _usual_order([_usual_first(e) for e in _entries(code, word, via_forms, False)], word)
     import resolve
     if resolve.OWN_READER:
         return _resolved(code, word, via_forms)

@@ -8,6 +8,7 @@ import os
 import sqlite3
 import sys
 import unittest
+from unittest import mock
 import zipfile
 from xml.sax.saxutils import escape
 
@@ -112,6 +113,20 @@ class Ministry(Own):
         got = resolve.find("zh", "声", sources=["zh.moe"], analyze=False)
         self.assertEqual([(c["headword"], c["how"][-1]["step"]) for c in got], [("声", "as-written"), ("聲", "pointer")])
 
+
+    def test_a_caller_that_says_nothing_gets_nothing_of_a_source_never_derived_from(self):
+        # core's and the coordinator's ruling (12-25): "derive": false is the default's job, so a composing caller
+        # written tomorrow without the argument takes nothing of the Ministry's; a caller that quotes the entry whole
+        # and credited (the Dictionary door) or asks only whether there is one and of which part of speech says so
+        import resolve
+        for reader in (False, True):
+            with mock.patch.object(resolve, "OWN_READER", reader):
+                self.assertEqual(owndict.entries("zh", "想"), [], reader)
+                self.assertEqual(owndict.entries("zh", "想", usual_first=True), [], reader)
+                got = owndict.entries("zh", "想", quoted=True)
+                self.assertEqual([(e["source"], e["headword"]) for e in got], [("zh.moe", "想")], reader)
+                self.assertEqual([e["source"] for e in owndict.entries("zh", "想", quoted=True, usual_first=True)],
+                                 ["zh.moe"], reader)
 
 class CarriedWholeOrNotAtAll(unittest.TestCase):
     """The coordinator's ruling of 12-25 (the owner may change it: the rights are his): a Ministry entry is never cut,
