@@ -16,17 +16,12 @@
      * the suite's own proof: the comparison finds a row the app leaves out.
 
      CHROME_BIN=… PARSEH_PYTHON=… deno run --allow-all tests/app_reading_pairs.mjs      (SHOTS=<dir> for screenshots) */
-import { startDevice, Server, ROOT, PY, freePort } from './lib/applaunch.mjs';
+import { startDevice, ROOT, PY } from './lib/applaunch.mjs';
+import { check, until, sleep, done } from './lib/check.mjs';
+import { startServer } from './lib/server.mjs';
 
-const sleep = ms => new Promise(r => setTimeout(r, ms));
 const SHOTS = Deno.env.get('SHOTS') || '';
 const HOME = Deno.env.get('HOME');
-const results = [];
-function check(name, ok, detail = '') {
-  results.push({name, ok: !!ok, detail});
-  console.log((ok ? '  ok   ' : '  FAIL ') + name + (detail && !ok ? ' -- ' + String(detail).slice(0, 900) : ''));
-  return !!ok;
-}
 async function waitFor(p, fn, arg, ms = 15000) {
   try { await p.waitForFunction(fn, arg, {timeout: ms}); return true; } catch (_) { return false; }
 }
@@ -98,14 +93,11 @@ try {
   try { await Deno.remove(ctree, {recursive: true}); } catch (_) {}
   const made = await new Deno.Command(PY, {args: ['tests/app_device.py', 'build', ctree, 'copy:' + dev.tree], cwd: ROOT}).output();
   if (!made.success) throw Error('the copy failed: ' + new TextDecoder().decode(made.stderr).slice(-600));
-  const cport = freePort();
-  const cenv = {...Deno.env.toObject()};
-  for (const k of Object.keys(cenv)) if (/^(PARSEH_APP|APPDEV_)/.test(k)) delete cenv[k];
-  cenv.PKUSEG_HOME = pku;
-  const cbase = `http://127.0.0.1:${cport}`;
-  computer = new Server('the computer', ['tests/app_device.py', 'serve', ctree, String(cport)], cenv, run + '/computer.log',
-    async () => { const r = await fetch(cbase + '/__ready'); await r.body?.cancel(); return r.ok; });
-  await computer.start();
+  // the app mode off: the computer's server is started without the device's PARSEH_APP* (startDevice gives those to
+  // its own child only; this suite's environment has none)
+  computer = await startServer({harness: 'tests/app_device.py', args: ['serve', ctree, '{port}'], ready: '/__ready',
+                                env: {PKUSEG_HOME: pku}, ms: 90000});
+  const cbase = computer.base;
   const cpage = await dev.browser.newPage({viewport: {width: 1280, height: 900}});
 
   /* ---------------- the app, at a phone's width, by touch: English glossed in Italian ---------------- */
@@ -118,7 +110,7 @@ try {
     await dev.open('/m/settings/reading/');
     await waitFor(dev.page, () => document.querySelector('#as-reading [data-lang-card="en"]') &&
                                   document.querySelector('#as-reading [data-ar-pick] [data-ar-go] button'), null, 20000);
-    await sleep(500);
+    await sleep(500);   // the Reading help draws twice (the page, then the status it asks for): rows are read after the second
   };
   await openReading();
   if (!(await dev.page.evaluate(() => document.querySelector('[data-lang-card="en"]').open)))
@@ -134,9 +126,9 @@ try {
             model: !!c.querySelector('[data-item^="model:en-it"]'),
             wide: document.documentElement.scrollWidth > window.innerWidth + 1};
   });
-  check('en-it: English glossed in English offered no sentences (the picker was the way): ' + before.join(' '), true);
-  check('en-it: after "Glossed in" Italian, the English–Italian sentences are offered, with their size and a Get',
-    enit.open && enit.get && /English–Italian/.test(enit.text) && /MB/.test(enit.text) && enit.model && !enit.wide, JSON.stringify(enit));
+  check(true, 'en-it: English glossed in English offered no sentences (the picker was the way): ' + before.join(' '));
+  check(enit.open && enit.get && /English–Italian/.test(enit.text) && /MB/.test(enit.text) && enit.model && !enit.wide,
+    'en-it: after "Glossed in" Italian, the English–Italian sentences are offered, with their size and a Get', JSON.stringify(enit));
   await shot(dev.page, 'app-reading-en-it');
   dev.setFree(16e9);
   await tap(dev.page, '[data-item="corpus:en-it"] [data-get]');
@@ -151,25 +143,26 @@ try {
   const dsheet = await dev.page.evaluate(() => ({note: (document.querySelector('.dk-sheet.dk-in [data-device-note]') || {}).textContent || '',
     boxes: document.querySelectorAll('.dk-sheet.dk-in [data-coll]').length,
     tatoeba: !!document.querySelector('.dk-sheet.dk-in [data-tatoeba]')}));
-  check('E4: the computer offers en-it collections from outside Tatoeba (' + (cplan.collections || []).map(x => x.key).join(', ') + ')',
-    (cplan.collections || []).length > 0, JSON.stringify(cplan).slice(0, 300));
+  check((cplan.collections || []).length > 0,
+    'E4: the computer offers en-it collections from outside Tatoeba (' + (cplan.collections || []).map(x => x.key).join(', ') + ')', JSON.stringify(cplan).slice(0, 300));
   // the device's own plan, raw, from its server: what a Get there would fetch
   const dplan = (await dev.devicePost('/lookup/api/plan', {kind: 'corpus', key: 'en-it'})).body || {};
   console.log('  E4 raw: the device\'s plan for en-it: collections ' + JSON.stringify((dplan.collections || []).map(x => [x.key, x.ticked])) +
               ', note ' + JSON.stringify(dplan.collections_note || ''));
-  check('E4: the device\'s plan holds no collection: a Get there fetches Tatoeba\'s sentences only',
-    Array.isArray(dplan.collections) && dplan.collections.length === 0, JSON.stringify(dplan).slice(0, 400));
-  check('E4: the device\'s sheet offers none, takes Tatoeba\'s sentences and says why in one line',
-    dsheet.boxes === 0 && dsheet.tatoeba && /the other collections serve the practice packs a computer builds/.test(dsheet.note),
+  check(Array.isArray(dplan.collections) && dplan.collections.length === 0,
+    'E4: the device\'s plan holds no collection: a Get there fetches Tatoeba\'s sentences only', JSON.stringify(dplan).slice(0, 400));
+  check(dsheet.boxes === 0 && dsheet.tatoeba && /the other collections serve the practice packs a computer builds/.test(dsheet.note),
+    'E4: the device\'s sheet offers none, takes Tatoeba\'s sentences and says why in one line',
     JSON.stringify(dsheet));
   await sleep(450);
   await dev.page.evaluate(() => [...document.querySelectorAll('.dk-sheet.dk-in button')].find(b => /^Get/.test(b.textContent.trim())).setAttribute('data-t', '1'));
   await tap(dev.page, '.dk-sheet.dk-in [data-t]');
-  await sleep(600);
+  try { await until(() => asked.some(b => b && b.code === 'en' && b.gloss === 'it'), 'the server asked for en-it', {ms: 5000}); }
+  catch (_) { /* no ask in 5 s: the check below is the red, and shows what was asked */ }
   // its title keeps the names' capitals (review-settings 4): never "Get sentences people translated · english–italian"
-  check('en-it: the sheet\'s title is "Get sentences people translated · English–Italian"', /Get sentences people translated · English–Italian/.test(sheet), sheet.slice(0, 120));
-  check('en-it: the sheet says the size, and Get asks the server for {code: "en", gloss: "it"}',
-    /MB/.test(sheet) && asked.some(b => b && b.code === 'en' && b.gloss === 'it'), sheet.slice(0, 200) + ' | ' + JSON.stringify(asked));
+  check(/Get sentences people translated · English–Italian/.test(sheet), 'en-it: the sheet\'s title is "Get sentences people translated · English–Italian"', sheet.slice(0, 120));
+  check(/MB/.test(sheet) && asked.some(b => b && b.code === 'en' && b.gloss === 'it'),
+    'en-it: the sheet says the size, and Get asks the server for {code: "en", gloss: "it"}', sheet.slice(0, 200) + ' | ' + JSON.stringify(asked));
 
   // the pictograms: Italian ticked as well as English, Get asks for both
   await openReading();
@@ -177,17 +170,18 @@ try {
   await tap(dev.page, '[data-ar-lang="it"] label');
   await waitFor(dev.page, () => document.querySelector('[data-ar-tick="it"]').checked &&
                                 document.querySelector('[data-ar-go] [data-get-arasaac]'), null, 8000);
-  await sleep(600);
+  await sleep(600);   // the tick's redraw of the row over before its picture (SHOTS) and the tap on its Get
   await shot(dev.page, 'app-reading-pictograms');
   await tap(dev.page, '[data-ar-go] [data-get-arasaac]');
   await waitFor(dev.page, () => document.querySelector('.dk-sheet.dk-in [data-room]'), null, 5000);
   await sleep(450);
   await dev.page.evaluate(() => [...document.querySelectorAll('.dk-sheet.dk-in button')].find(b => /^Get/.test(b.textContent.trim())).setAttribute('data-t', '1'));
   await tap(dev.page, '.dk-sheet.dk-in [data-t]');
-  await sleep(600);
+  try { await until(() => asked.some(b => b && Array.isArray(b.locales)), 'the server asked for pictograms', {ms: 5000}); }
+  catch (_) { /* no ask in 5 s: the check below is the red, and shows what was asked */ }
   const arGet = asked.find(b => b && Array.isArray(b.locales));
-  check('pictograms: Italian ticked, Get asks for the English and the Italian words',
-    arGet && arGet.locales.includes('it') && arGet.locales.includes('en'), JSON.stringify(asked));
+  check(arGet && arGet.locales.includes('it') && arGet.locales.includes('en'),
+    'pictograms: Italian ticked, Get asks for the English and the Italian words', JSON.stringify(asked));
 
   /* ---------------- a0.8.5, the new-collections brief: his Persian sentences and an older dictionary, on a device ---------------- */
   {
@@ -213,8 +207,8 @@ c.commit(); c.close()
     // the same on the computer's copy, which the comparison below reads the browser's rows from
     const made = await new Deno.Command(PY, {args: ['-c', MAKE, dev.tree], cwd: ROOT}).output();
     const madeC = await new Deno.Command(PY, {args: ['-c', MAKE, ctree], cwd: ROOT}).output();
-    check('his Persian sentences are on the device (and the computer beside it)',
-      made.success && madeC.success, new TextDecoder().decode(made.stderr).slice(-400));
+    check(made.success && madeC.success,
+      'his Persian sentences are on the device (and the computer beside it)', new TextDecoder().decode(made.stderr).slice(-400));
     await openReading();
     await dev.page.evaluate(() => { const o = document.querySelector('[data-other]'); if (o) o.open = true;
       const c = document.querySelector('[data-lang-card="fa"]'); if (c) c.open = true; });
@@ -230,15 +224,15 @@ c.commit(); c.close()
               dict: dl ? dl.textContent.replace(/\s+/g, ' ') : 'no row',
               wide: document.documentElement.scrollWidth > window.innerWidth + 1};
     });
-    check('E1 in the app: the Persian–English row credits Tatoeba and his six, Tatoeba first',
-      JSON.stringify(fa.credits) === JSON.stringify(['tatoeba', 'covost', 'storybooks', 'globalvoices', 'commonvoice', 'UD_Persian-PerDT', 'UD_Persian-Seraji']) &&
-      /CC BY 2\.0 FR/.test(fa.text) && /CoVoST 2 · CC0/.test(fa.text), JSON.stringify(fa));
-    check('E1 in the app: the facts say the total, the parts behind a fold', /271\u2009487 sentence pairs/.test(fa.held) && /Tatoeba 23\u2009000/.test(fa.held), fa.held);
-    check('A on a device: Mizan is not offered here, so it is never called new', !fa.isNew, fa.text.slice(0, 300));
-    check('C in the app: the dictionary of older rules says so, with a primary Rebuild',
-      /Built by an older Parseh, which read Wiktionary differently: Rebuild/.test(fa.rules) && /dk-primary/.test(fa.rebuild),
+    check(JSON.stringify(fa.credits) === JSON.stringify(['tatoeba', 'covost', 'storybooks', 'globalvoices', 'commonvoice', 'UD_Persian-PerDT', 'UD_Persian-Seraji']) &&
+      /CC BY 2\.0 FR/.test(fa.text) && /CoVoST 2 · CC0/.test(fa.text),
+      'E1 in the app: the Persian–English row credits Tatoeba and his six, Tatoeba first', JSON.stringify(fa));
+    check(/271\u2009487 sentence pairs/.test(fa.held) && /Tatoeba 23\u2009000/.test(fa.held), 'E1 in the app: the facts say the total, the parts behind a fold', fa.held);
+    check(!fa.isNew, 'A on a device: Mizan is not offered here, so it is never called new', fa.text.slice(0, 300));
+    check(/Built by an older Parseh, which read Wiktionary differently: Rebuild/.test(fa.rules) && /dk-primary/.test(fa.rebuild),
+      'C in the app: the dictionary of older rules says so, with a primary Rebuild',
       JSON.stringify({rules: fa.rules, rebuild: fa.rebuild, dict: fa.dict}));
-    check('nothing wider than the screen', !fa.wide);
+    check(!fa.wide, 'nothing wider than the screen');
     // the credits' licence links take the row's ink, light and dark: never the browser's own blue (the review of the pictures)
     for (const scheme of ['light', 'dark']) {
       await dev.page.emulateMedia({colorScheme: scheme});
@@ -250,7 +244,7 @@ c.commit(); c.close()
         if (s === 'dark') document.documentElement.removeAttribute('data-theme');
         return out;
       }, scheme);
-      check('E1 in the app (' + scheme + '): the credits\' links are in the row\'s ink', ink.n > 0 && ink.links.length === 1 && ink.links[0] === ink.box, JSON.stringify(ink));
+      check(ink.n > 0 && ink.links.length === 1 && ink.links[0] === ink.box, 'E1 in the app (' + scheme + '): the credits\' links are in the row\'s ink', JSON.stringify(ink));
     }
     await dev.page.emulateMedia({colorScheme: 'light'});
     await dev.page.evaluate(() => document.querySelector('[data-lang-card="fa"] [data-item="corpus:fa-en"]').scrollIntoView({block: 'start'}));
@@ -264,14 +258,14 @@ c.commit(); c.close()
   // a row's "· 55 MB" or "· No model" stays with its word: never a "·" ending one line and its word on the next
   const split = await dev.page.evaluate(() => [...document.querySelectorAll('#as-reading [data-lang-card] .as-nw')]
     .filter(e => e.getClientRects().length > 1).map(e => e.closest('li').textContent.replace(/\s+/g, ' ').slice(0, 60)));
-  check('rows: no "·" left at the end of a line, its word on the next', split.length === 0, split.join(' | '));
+  check(split.length === 0, 'rows: no "·" left at the end of a line, its word on the next', split.join(' | '));
   // Chinese's word models have their Remove, as every row that is here; it asks first, and takes them off the device
   await dev.page.evaluate(() => { const o = document.querySelector('[data-other]'); if (o) o.open = true;
     const c = document.querySelector('[data-lang-card="zh"]'); if (c) c.open = true; });
   await sleep(300);
   const wm = '[data-lang-card="zh"] [data-item="words:zh"]';
   const hasRemove = await dev.page.evaluate(s => !!document.querySelector(s + ' [data-drop]'), wm);
-  check('Chinese: Word models, here, have a Remove', hasRemove, await dev.page.evaluate(s => (document.querySelector(s) || {}).textContent, wm));
+  check(hasRemove, 'Chinese: Word models, here, have a Remove', await dev.page.evaluate(s => (document.querySelector(s) || {}).textContent, wm));
   if (hasRemove) {
     await tap(dev.page, wm + ' [data-drop]');
     await waitFor(dev.page, () => [...document.querySelectorAll('.dk-sheet.dk-in button, .dk-dialog button, [role=dialog] button')]
@@ -283,8 +277,8 @@ c.commit(); c.close()
     await waitFor(dev.page, s => document.querySelector(s + ' [data-get]'), wm, 15000).catch(() => {});
     let gone = true;
     try { await Deno.stat(pku + '/spacy_ontonotes.zip'); gone = false; } catch (_) {}
-    check('Chinese: Remove asked first, saying what goes with them, then took the models off the device and offers Get',
-      /divided by hand/.test(asks) && gone && await dev.page.evaluate(s => !!document.querySelector(s + ' [data-get]'), wm), asks.slice(0, 160));
+    check(/divided by hand/.test(asks) && gone && await dev.page.evaluate(s => !!document.querySelector(s + ' [data-get]'), wm),
+      'Chinese: Remove asked first, saying what goes with them, then took the models off the device and offers Get', asks.slice(0, 160));
   }
 
   // review-settings 10: in dark, an unticked box takes the palette (color-scheme dark), never a bright white square
@@ -293,21 +287,21 @@ c.commit(); c.close()
   await sleep(300);
   const boxes = await dev.page.evaluate(() => [...document.querySelectorAll('#as-reading [data-ar-pick] input[type=checkbox]')]
     .filter(b => !b.checked).slice(0, 3).map(b => getComputedStyle(b).colorScheme));
-  check('dark: the unticked pictogram boxes are drawn dark (' + boxes.join(', ') + ')', boxes.length > 0 && boxes.every(c => /dark/.test(c)), boxes.join(','));
+  check(boxes.length > 0 && boxes.every(c => /dark/.test(c)), 'dark: the unticked pictogram boxes are drawn dark (' + boxes.join(', ') + ')', boxes.join(','));
   await dev.page.emulateMedia({colorScheme: 'light'});
   await dev.page.evaluate(() => document.documentElement.setAttribute('data-theme', 'light'));
   // review-settings 34: on a tablet sideways (two panes) the bar says the page's title, never "←" alone
   const vp = dev.page.viewportSize();
   await dev.page.setViewportSize({width: 1280, height: 800});
   await waitFor(dev.page, () => document.querySelector('#as-panes.dk-two'), null, 8000).catch(() => {});
-  await sleep(800);
+  await sleep(800);   // the bar's title fades in after the panes split (the kit's own transition): read once it is in
   const barTitle = await dev.page.evaluate(() => {
     const b = document.querySelector('.dk-bar'), t = b && b.querySelector('.dk-bar-title');
     return t && getComputedStyle(t).visibility !== 'hidden' && t.getBoundingClientRect().width > 0 ? t.textContent.trim() : '';
   });
-  check('tablet sideways: the bar shows a title (' + barTitle + ')', barTitle.length > 0, barTitle);
+  check(barTitle.length > 0, 'tablet sideways: the bar shows a title (' + barTitle + ')', barTitle);
   await dev.page.setViewportSize(vp);
-  await sleep(500);
+  await sleep(500);   // the panes joined again at the phone's width before the lists are read
 
   /* ---------------- the two lists, every language, every gloss ---------------- */
   const LANGS = Object.keys(JSON.parse(await Deno.readTextFile(ROOT + '/lib/languages.json'))).filter(k => !k.startsWith('_'));
@@ -353,7 +347,7 @@ c.commit(); c.close()
   await waitFor(cpage, () => document.querySelector('select[data-gloss]'), null, 20000);
   // each Open redraws the page: opened one at a time, until none is left
   await cpage.evaluate(() => { for (let b, n = 0; (b = document.querySelector('[data-open]')) && n < 50; n++) b.click(); });
-  await sleep(500);
+  await sleep(500);   // the last Open's redraw of the page over before its rows are read
   const webRows = await cpage.evaluate(async ([langs, glosses]) => {
     const out = {};
     const state = r => {
@@ -417,33 +411,31 @@ c.commit(); c.close()
   }
   const d1 = compare(appRows.rows, webRows.rows);
   const combos = Object.keys(webRows.rows).length;
-  check(`READING HELP: the app's rows and states equal the browser's for all ${LANGS.length} languages × ${appRows.glosses.length} glosses (${combos} pairs)`,
-    d1.length === 0 && combos === LANGS.length * appRows.glosses.length && LANGS.length >= 12, d1.slice(0, 12).join(' | '));
-  check('READING HELP: the app draws no row of a translator that runs on a computer only, and the browser does',
-    !Object.values(appRows.rows).some(r => Object.keys(r).some(id => COMPUTER_ONLY.test(id))) &&
-    Object.values(webRows.rows).some(r => Object.keys(r).some(id => COMPUTER_ONLY.test(id))));
-  check('READING HELP: no row the app cannot get is left without its reason in words',
-    !JSON.stringify(appRows.rows).includes('-why'), JSON.stringify(appRows.rows).match(/"[^"]+":"[a-z]+-why"/g));
+  check(d1.length === 0 && combos === LANGS.length * appRows.glosses.length && LANGS.length >= 12,
+    `READING HELP: the app's rows and states equal the browser's for all ${LANGS.length} languages × ${appRows.glosses.length} glosses (${combos} pairs)`, d1.slice(0, 12).join(' | '));
+  check(!Object.values(appRows.rows).some(r => Object.keys(r).some(id => COMPUTER_ONLY.test(id))) &&
+    Object.values(webRows.rows).some(r => Object.keys(r).some(id => COMPUTER_ONLY.test(id))),
+    'READING HELP: the app draws no row of a translator that runs on a computer only, and the browser does');
+  check(!JSON.stringify(appRows.rows).includes('-why'),
+    'READING HELP: no row the app cannot get is left without its reason in words', JSON.stringify(appRows.rows).match(/"[^"]+":"[a-z]+-why"/g));
   const en = appRows.rows['en/it'] || {};
-  check('READING HELP: en-it in the app: the sentences and the model to get', en['corpus:en-it'] === 'get' && /get|have/.test(en['model:en-it~mozilla'] || ''),
+  check(en['corpus:en-it'] === 'get' && /get|have/.test(en['model:en-it~mozilla'] || ''), 'READING HELP: en-it in the app: the sentences and the model to get',
     JSON.stringify(en));
   const d2 = compare({shared: appRows.shared}, {shared: webRows.shared});
-  check('READING HELP: the rows shared by every language are the same (English synonyms, CJKVI components)', d2.length === 0, d2.join(' | '));
+  check(d2.length === 0, 'READING HELP: the rows shared by every language are the same (English synonyms, CJKVI components)', d2.join(' | '));
   const d3 = compare({ar: appRows.ar.langs}, {ar: webAr.langs});
-  check(`ARASAAC: the app offers the same languages as the browser, each in the same state (${Object.keys(webAr.langs).length} languages)`,
-    d3.length === 0 && Object.keys(webAr.langs).length === LANGS.length, d3.join(' | '));
-  check('ARASAAC: the same sizes of picture', JSON.stringify(appRows.ar.sizes) === JSON.stringify(webAr.sizes),
+  check(d3.length === 0 && Object.keys(webAr.langs).length === LANGS.length,
+    `ARASAAC: the app offers the same languages as the browser, each in the same state (${Object.keys(webAr.langs).length} languages)`, d3.join(' | '));
+  check(JSON.stringify(appRows.ar.sizes) === JSON.stringify(webAr.sizes), 'ARASAAC: the same sizes of picture',
     JSON.stringify([appRows.ar.sizes, webAr.sizes]));
-  check('ARASAAC: a language not offered says why, in words', !Object.values(appRows.ar.langs).includes('na-why'), JSON.stringify(appRows.ar.langs));
+  check(!Object.values(appRows.ar.langs).includes('na-why'), 'ARASAAC: a language not offered says why, in words', JSON.stringify(appRows.ar.langs));
 
   // the suite's own proof: a row the app left out (as before a0.8.3, the en-it sentences) is found
   const broken = JSON.parse(JSON.stringify(appRows.rows));
   delete broken['en/it']['corpus:en-it'];
-  check('BROKEN: the comparison finds the en-it sentences left out of the app', compare(broken, webRows.rows).some(x => /en\/it corpus:en-it: app absent/.test(x)));
+  check(compare(broken, webRows.rows).some(x => /en\/it corpus:en-it: app absent/.test(x)), 'BROKEN: the comparison finds the en-it sentences left out of the app');
 } finally {
   if (computer) await computer.stop();
   await dev.close();
 }
-const failed = results.filter(r => !r.ok);
-console.log(`\n${results.length - failed.length} of ${results.length} checks passed`);
-Deno.exit(failed.length ? 1 : 0);
+done();
