@@ -320,8 +320,15 @@ laid once, never a worktree you work in, because the runners show the copy's ins
 that wrote there would write into the copy). Both runners, Python and browser, are run in the same two copies:
 
 - **bare**, a first install: the 20 dictionaries in `dict/` (the copies kept since 2026-12-22) and nothing optional;
-- **full**, the owner's computer: the dictionaries and everything installed from the kept copies — `analysis/`,
-  `stt/`, `sentmodel/`, `glossmodel/`, `corpus/`, `mt/`.
+- **full**, the owner's computer: EVERYTHING Parseh can install, from the kept copies. In `dict/`: every
+  language's bilingual dictionary, the Arabic varieties' (`ar.egy`, `ar.lev`, `ar.gulf`, `ar.mor`), Persian's sound
+  list (`fa.sounds.kaamel`) and every own dictionary (`ar.own.wiktionary`, `ar.own.wikidata`, `ca`, `de`, `es`,
+  `fa`, `fr`, `hi`, `it`, `ja`, `tr` `.own.wiktionary`, `tr.own.kenet`, `zh.own.wiktionary`, `zh.own.moe`); and
+  `analysis/`, `stt/`, `sentmodel/`, `glossmodel/`, `corpus/`, `mt/`. The list is the product's own registry's
+  (`tests/setups.py` `full_dictionaries()`, from `lib/languages.json` and `lib/owndict.py`), so a dictionary added
+  to Parseh joins it, and `--setup full` refuses a copy that lacks any of it, naming what it lacks. Check a laid copy
+  before the run with `python3 tests/run.py --setup full --list` (exit 2 and the list when it is not full). The
+  release run of 2026-12-25 was made in a "full" copy without eleven own dictionaries, and nothing said so.
 
 A copy's folders may be copied or linked in (a link file by file for `dict/`, a link for each other folder).
 `tests/parts.py` is one way to lay such a copy from the parts kept for the tests; it is not a second set-up.

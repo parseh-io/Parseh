@@ -18,7 +18,11 @@ other, it never fails there.  A test that needs a part to be ABSENT does not ski
 (test_wordpack's Tree, test_words_transliteration's Tmp), so it holds in both.
 
     bare   dictionaries (dict:<code>), and no analyzer, no sentence model, no writing model
-    full   dictionaries, the analyzer (analysis:<what>), the sentence model (sentmodel:<what>), a translator (mt:<what>)
+    full   EVERYTHING Parseh can install (full_dictionaries(), FULL_FOLDERS): every bilingual dictionary of the
+           registry with its Arabic varieties and Persian's sound list, every own dictionary (lib/owndict.py
+           fetched), and analysis/, stt/, sentmodel/, glossmodel/, corpus/, mt/ -- a copy named full that lacks one is
+           refused, with what it lacks (the release run of 12-25 was made in a "full" copy without eleven own
+           dictionaries, and nothing said so)
 """
 import glob
 import os
@@ -35,6 +39,27 @@ INSTALLED = {"analysis": "analysis", "stt": "stt", "sentmodel": "sentmodel", "gl
 
 def _full(d):
     return os.path.isdir(d) and any(n != ".gitkeep" for n in os.listdir(d))
+
+
+# what the full set-up holds besides its dictionaries: every installed folder
+FULL_FOLDERS = ("analysis", "stt", "sentmodel", "glossmodel", "corpus", "mt")
+
+
+def full_dictionaries():
+    """dict/<name>.db the full set-up holds -> [name], from the product's own registry (lib/languages.json read by
+    lib/languages.py, and lib/owndict.py): each language's bilingual dictionary, its varieties' (ar.egy ...), its
+    sound lists' (fa.sounds.kaamel) and every own dictionary it can fetch (fa.own.wiktionary, tr.own.kenet ...)."""
+    import paths                       # lib/ on the path, as for every test (tests/paths.py)
+    paths.put()
+    import languages
+    import owndict
+    out = []
+    for code, L in sorted(languages.LANGS.items()):
+        out.append(code)
+        out += ["%s.%s" % (code, v["key"]) for v in (getattr(L, "varieties", None) or [])]
+        out += ["%s.sounds.%s" % (code, x["key"]) for x in (getattr(L, "sound_lists", None) or [])]
+        out += ["%s.own.%s" % (code, x["key"]) for x in owndict.fetched(code)]
+    return out
 
 
 def probe_checkout(checkout):
@@ -99,6 +124,14 @@ def problems(name, got):
         for kind, what in (("analysis", "the analyzer"), ("sentmodel", "the sentence model"), ("mt", "a translator")):
             if not k.get(kind):
                 said.append("%s is not in it (%s:<what>): a full set-up has it" % (what, kind))
+        if "folder" in got and got.get("from") == "the copy's own installs":
+            for kind in FULL_FOLDERS:
+                if kind not in ("analysis", "sentmodel", "mt") and not k.get(kind):
+                    said.append("%s/ is empty or missing: a full set-up has it" % kind)
+            lacks = [d for d in full_dictionaries() if d not in (k.get("dict") or [])]
+            if lacks:
+                said.append("dict/ lacks %d of what Parseh can install: %s (a full set-up has every one)"
+                            % (len(lacks), ", ".join(lacks)))
     else:
         said.append("no set-up is called %r (%s)" % (name, ", ".join(sorted(SETUPS))))
     return said

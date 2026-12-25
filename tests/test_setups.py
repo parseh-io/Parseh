@@ -35,15 +35,30 @@ class ACopysOwnInstalls(unittest.TestCase):
         self.assertEqual(got["kinds"], {"dict": ["fa", "it"]})
         self.assertEqual(setups.problems("bare", got), [])
         said = setups.problems("full", got)
-        self.assertEqual(len(said), 3, said)            # the analyzer, the sentence model, a translator
+        for what in ("the analyzer", "the sentence model", "a translator", "stt/", "glossmodel/", "corpus/",
+                     "dict/ lacks"):
+            self.assertTrue(any(what in x for x in said), (what, said))
+
+    def everything(self, but=()):
+        tree(self.root, *["dict/%s.db" % d for d in setups.full_dictionaries() if d not in but])
+        tree(self.root, "analysis/runtime/bin/python", "sentmodel/labse/model.onnx", "mt/fa-en/x",
+             "glossmodel/w.gguf", "stt/models/x", "corpus/fa-en/x")
 
     def test_the_owners_computer_is_full_and_not_bare(self):
-        tree(self.root, "dict/fa.db", "analysis/runtime/bin/python", "sentmodel/labse/model.onnx", "mt/fa-en/x",
-             "glossmodel/w.gguf")
+        self.everything()
         got = self.got()
         self.assertEqual(setups.problems("full", got), [])
         said = setups.problems("bare", got)
         self.assertEqual(len(said), 3, said)            # the analyzer, the sentence model, the writing model
+
+    def test_a_full_copy_without_an_own_dictionary_is_not_full_and_says_which(self):
+        # the release run of 12-25 was made in a "full" copy that held the own dictionaries of fa, it and tr only
+        self.assertIn("tr.own.kenet", setups.full_dictionaries())
+        self.everything(but=("tr.own.kenet", "zh.own.moe"))
+        said = setups.problems("full", self.got())
+        self.assertEqual(len(said), 1, said)
+        self.assertIn("lacks 2", said[0])
+        self.assertIn("tr.own.kenet, zh.own.moe", said[0])
 
     def test_no_dictionary_is_neither(self):
         tree(self.root, "dict/.gitkeep")

@@ -215,6 +215,14 @@ def main(argv=None):
     # --script alone runs the script alone; with modules or a tier named, those run with it
     mods = _modules(a.tests_dir, a.modules) if (a.modules or tier_named or not a.scripts) else []
     mods += a.scripts
+    if a.list and a.setup:                              # a laid copy checked before a run: the set-up first
+        probed = setups.probe(checkout=a.checkout)
+        wrong = setups.problems(a.setup, probed)
+        print("[%s] setup %s: %s" % (a.setup, a.setup, setups.say(probed)), flush=True)
+        for line in wrong:
+            print("[%s] NOT %s: %s" % (a.setup, a.setup.upper(), line), flush=True)
+        if wrong:
+            return 2
     if a.list:
         for m in mods:
             t, parts, where = tiers.of_module(m, table)
