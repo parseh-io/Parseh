@@ -1,5 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 import { chromium } from 'npm:playwright-core@1.52.0';
+import { assert, eq, sleep, done } from './lib/check.mjs';
+import { startServer } from './lib/server.mjs';
 // Run: CHROME_BIN=/path/to/chrome PARSEH_PYTHON=/path/to/python3 deno run --allow-all tests/gloss_llm_book.mjs
 //      PARSEH_KEEP=1 keeps the temporary tree, to read what was written
 //      GLOSS_LLM_PROMPTS=<dir> keeps every prompt the page put on the clipboard
@@ -70,12 +72,7 @@ const TMP = await Deno.makeTempDir({prefix: 'parseh-gloss-llm-book-'});
 const PROMPTS = Deno.env.get('GLOSS_LLM_PROMPTS') || '';
 let promptNo = 0;
 const td = new TextDecoder();
-let passed = 0;
-const assert = (v, m) => { if (!v) throw Error('FAIL: ' + m); passed++; console.log('  ok', m); };
 const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
-const eq = (got, want, m) => assert(same(got, want),
-  m + (same(got, want) ? '' : ': got ' + JSON.stringify(got) + ' want ' + JSON.stringify(want)));
-const sleep = ms => new Promise(r => setTimeout(r, ms));
 
 async function run(cmd, args) {
   const o = await new Deno.Command(cmd, {args, cwd: root, stdout: 'piped', stderr: 'piped'}).output();
@@ -85,18 +82,6 @@ async function py(code, ...args) {
   const r = await run(PY, ['-c', code, ...args]);
   if (r.code) throw Error(r.err || r.out);
   return r.out;
-}
-function freePort() {
-  const l = Deno.listen({hostname: '127.0.0.1', port: 0});
-  const p = l.addr.port;
-  l.close();
-  return p;
-}
-function drain(stream, sink) {
-  (async () => {
-    const r = stream.pipeThrough(new TextDecoderStream()).getReader();
-    for (;;) { const {value, done} = await r.read(); if (done) break; sink.push(value); }
-  })();
 }
 const bytesEqual = (a, b) => a.length === b.length && a.every((x, i) => x === b[i]);
 
@@ -280,20 +265,13 @@ const ownBefore = JSON.parse(await py(OWN, TMP));
 
 const errors = [];
 let hub = null, browser = null;
-const log = [];
 try {
   const B0 = JSON.parse((await py(BUILD, TMP)).trim().split('\n').pop());
-  const port = freePort();
-  hub = new Deno.Command(PY, {args: ['-c', SERVE, TMP, String(port)], cwd: root,
-                              stdout: 'piped', stderr: 'piped'}).spawn();
-  drain(hub.stdout, log); drain(hub.stderr, log);
-  const B = `http://127.0.0.1:${port}`;
-  const until = Date.now() + 60000;
-  for (;;) {
-    try { const r = await fetch(B + '/clips/api/status'); await r.body?.cancel(); if (r.ok) break; } catch (_) {}
-    if (Date.now() > until) throw Error('the hub did not start:\n' + log.join(''));
-    await sleep(250);
-  }
+  // the hub through the one launcher: its server script in the temporary tree, the port bound by the server
+  await Deno.writeTextFile(TMP + '/hub.py', SERVE);
+  hub = await startServer({harness: TMP + '/hub.py', args: [TMP, '{port}'], ready: '/clips/api/status'});
+  const port = hub.port;
+  const B = hub.base;
   browser = await chromium.launch({executablePath: Deno.env.get('CHROME_BIN'), headless: true});
   let context = await browser.newContext({viewport: {width: 1280, height: 900}});
   // the clipboard, both ways: the page writes the prompt, the test reads it;
@@ -551,7 +529,7 @@ try {
     delete mine.todo;
     for (const f of GLOSS) if (r[f]) mine[f] = r[f];
     await paste(page, fence(answer));
-    assert(true, `${bk.code}: the answer is pasted into "the LLM's answer" with Ctrl+V`);
+    assert(await page.evaluate(() => document.querySelector('#rgans').value) === fence(answer), `${bk.code}: the answer is pasted into "the LLM's answer" with Ctrl+V`);
     let rep = await fill(page);
     assert(/filled 1 · completed 0 · replaced 0/.test(rep) && !/nothing was written/.test(rep),
            `${bk.code}: "fill from the answer" reports ${JSON.stringify(counts(rep))}`);
@@ -821,7 +799,7 @@ try {
            'and the report says what the second press will do: ' + JSON.stringify(rep.split('\n')[1]));
     assert(bytesEqual(await Deno.readFile(p1), t1) && bytesEqual(await Deno.readFile(p2), t2),
            'g) the first press wrote nothing');
-    await sleep(4400);
+    await sleep(4400);   // past the four seconds after which the page takes the arm off by itself
     eq(await button(), ['fill from the answer', false], 'g) left alone, the arm comes off after four seconds');
     rep = await fill(page);
     eq(await button(), [`replace ${N} glosses — press again`, true], 'pressed again, it asks again');
@@ -1006,15 +984,15 @@ try {
   console.log('\nh) what the pages and the hub said');
   console.log('  (refused as expected: ' + [...new Set(allowed.map(a => a.replace(/^\S+ /, '')))].join(', ') + ')');
   assert(!errors.length, 'no page threw, logged an error or had a request refused: ' + errors.join('; '));
-  const tb = log.join('');
+  const tb = hub.log();
   assert(!/Traceback/.test(tb), 'no traceback in the hub\'s log');
   const ownAfter = JSON.parse(await py(OWN, TMP));
   eq(ownAfter.leaks, [], 'nothing of this run\'s tree was remembered in the owner\'s config/digests.json or wheres.json');
   eq(ownAfter.digests, ownBefore.digests, 'the owner\'s config/, books/, youtube/videos/ and the fixtures are untouched');
-  console.log(`\ngloss_llm_book: ${passed} checks passed`);
 } finally {
   if (browser) await browser.close();
-  if (hub) { try { hub.kill('SIGTERM'); await hub.status; } catch (_) {} }
+  if (hub) await hub.stop();
   if (!Deno.env.get('PARSEH_KEEP')) await Deno.remove(TMP, {recursive: true}).catch(() => {});
   else console.log('kept ' + TMP);
 }
+done();

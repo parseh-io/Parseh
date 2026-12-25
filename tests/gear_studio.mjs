@@ -1,5 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 import {chromium} from 'npm:playwright-core@1.52.0';
+import { assert, eq, until, still, check, failed, sleep, done } from './lib/check.mjs';
+import { startServer } from './lib/server.mjs';
 // Run: CHROME_BIN=/path/to/chrome PARSEH_PYTHON=python3 deno run --allow-all tests/gear_studio.mjs
 //      GEAR_STUDIO_SHOTS=<dir>   saves screenshots: every page, wide (1280x800) and on a phone (390x844), the panel
 //                                open on each of its groups, in the light, dark and sepia themes
@@ -42,38 +44,11 @@ const SHOTS = Deno.env.get('GEAR_STUDIO_SHOTS') || '';
 const ONLY = (Deno.env.get('GEAR_STUDIO_ONLY') || '').split(',').filter(Boolean);
 const want = name => !ONLY.length || ONLY.includes(name);
 if (SHOTS) await Deno.mkdir(SHOTS, {recursive: true});
-let passed = 0;
-const assert = (v, m) => { if (!v) throw Error('FAIL: ' + m); passed++; console.log('  ok', m); };
 const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
-const eq = (got, want, m) => assert(same(got, want),
-  m + (same(got, want) ? '' : ': got ' + JSON.stringify(got) + ' want ' + JSON.stringify(want)));
-const sleep = ms => new Promise(r => setTimeout(r, ms));
-async function until(fn, what, ms = 8000) {
-  const t = Date.now();
-  for (;;) {
-    const v = await fn();
-    if (v) return v;
-    if (Date.now() - t > ms) throw Error('FAIL: timed out: ' + what);
-    await sleep(50);
-  }
-}
 
 /* ------------------------------------------------------------ the server */
-async function startHarness(mode) {
-  const proc = new Deno.Command(python, {args: [root + '/tests/decks_harness.py', mode], cwd: root,
-                                         stdout: 'piped', stderr: 'inherit'}).spawn();
-  const reader = proc.stdout.pipeThrough(new TextDecoderStream()).getReader();
-  let buf = '', info = null;
-  while (!info) {
-    const {value, done} = await reader.read();
-    if (done) throw Error(`harness (${mode}) exited before READY:\n` + buf);
-    buf += value;
-    const m = buf.match(/READY (\{.*\})\n/);
-    if (m) info = JSON.parse(m[1]);
-  }
-  (async () => { for (;;) { const r = await reader.read(); if (r.done) break; } })();
-  return {proc, info};
-}
+// the harness through the one launcher: it binds its own port and says READY {json}
+const startHarness = (mode) => startServer({harness: 'tests/decks_harness.py', args: [mode], ready: 'READY'});
 
 /* ------------------------------------------------------------- the content */
 const LESSON = `---
@@ -121,7 +96,7 @@ const ZOOM_STUB = `window.ParsehZoom = (function () {
 })();`;
 
 /* ----------------------------------------------------------- the browser */
-const {proc, info} = await startHarness('parseh');
+const proc = await startHarness('parseh'), info = proc.info;
 const B = `http://127.0.0.1:${info.port}`;
 const S = info.studio;                       // "/studio"
 const post = (path, data) => fetch(B + path, {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify(data)});
@@ -200,7 +175,7 @@ async function openGear(page, group) {
 /* the element scrolled to the middle of the strip of the page a phone's sheet leaves (under its bars, above the sheet) */
 const place = async (page, sel, y = 240) => {
   await page.evaluate(([sel, y]) => { const e = document.querySelector(sel); window.scrollTo(0, e.getBoundingClientRect().top + scrollY - y); }, [sel, y]);
-  await sleep(500);
+  await still(() => page.evaluate(sel => Math.round(document.querySelector(sel).getBoundingClientRect().top), sel), 'the element stands still after the scroll', {quiet: 300});
 };
 const closeGear = async page => { await page.evaluate(() => ParsehGear.mounted().close()); await sleep(80); };
 const groupsOf = page => page.evaluate(() => [...document.querySelectorAll('.pg-panel .pg-group')]
@@ -243,7 +218,7 @@ const failures = [];
 async function section(name, run, fn) {
   if (!run) return;
   try { await fn(); }
-  catch (e) { failures.push(name); console.log(`  FAILED section "${name}": ${String(e && e.message || e).split('\n')[0]}`); }
+  catch (e) { failures.push(name); failed(`section "${name}": ${String(e && e.message || e).split('\n')[0]}`); }
 }
 
 try {
@@ -684,8 +659,7 @@ try {
     await a.locator('.topbar [data-parseh-theme]').click();
     const sys = (await theme(a)).stored;
     assert(sys !== was && ['light', 'dark', 'sepia'].includes(sys), `◐ moved the theme on (${was} -> ${sys})`);
-    await toldBy(sys);
-    assert(true, 'the computer was told what ◐ chose: the device sent it, by lib/prefs.js, which these pages load now');
+    assert(await toldBy(sys), 'the computer was told what ◐ chose: the device sent it, by lib/prefs.js, which these pages load now');
     const two = await context(DESK, {});                                         // another browser: it knows nothing yet
     const b = await open(two, 'deck');
     await until(async () => (await theme(b)).stored === sys, 'the other browser was told');
@@ -977,7 +951,7 @@ try {
   await section('alone', want('alone'), async () => {
     console.log('alone) the studio run alone: the gear\'s two files are answered for, the page works, the theme is not said to follow a person');
     const alone = await startHarness('studio');
-    const A = `http://127.0.0.1:${alone.info.port}`;
+    const A = alone.base;
     try {
       const id = (await (await fetch(A + '/api/docs', {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({markdown: LESSON})})).json()).meta.id;
       for (const f of ['/lib/pagesettings.js', '/lib/pagesettings.css']) {
@@ -1009,8 +983,7 @@ try {
       await page.close();
       await ctx.close();
     } finally {
-      try { alone.proc.kill('SIGTERM'); } catch (_) { /* gone */ }
-      await alone.proc.status;
+      await alone.stop();
     }
   });
 
@@ -1049,12 +1022,10 @@ try {
     }
   });
 
-  if (errors.length) { failures.push('errors'); console.log('  FAILED: page errors or console errors: ' + errors.slice(0, 3).join(' | ')); }
-  else { passed++; console.log('  ok no page errors, no console errors on any page'); }
-  if (failures.length) { console.log(`\ngear studio FAILED in ${failures.join(', ')} (${passed} checks passed)`); Deno.exitCode = 1; }
-  else console.log(`\ngear studio passed (${passed} checks)`);
+  check(!errors.length, 'no page errors, no console errors on any page', errors.slice(0, 3).join(' | '));
+  if (failures.length) console.log(`\ngear studio FAILED in ${failures.join(', ')}`);
 } finally {
   await browser.close();
-  try { proc.kill('SIGTERM'); } catch (_) { /* gone */ }
-  await proc.status;
+  await proc.stop();
 }
+done();

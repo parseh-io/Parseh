@@ -1,5 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 import { chromium } from 'npm:playwright-core@1.52.0';
+import { assert, eq, until, sleep, done } from './lib/check.mjs';
+import { startServer } from './lib/server.mjs';
 // Run: CHROME_BIN=/path/to/chrome PARSEH_PYTHON=/path/to/python3 deno run --allow-all tests/gloss_llm_video.mjs
 //      PARSEH_KEEP=1 keeps the temporary tree, to read what was written
 //      GLOSS_LLM_PROMPTS=<dir> keeps every prompt the page put on the clipboard
@@ -88,21 +90,7 @@ const PROMPTS = Deno.env.get('GLOSS_LLM_PROMPTS') || '';
 const SHOTS = Deno.env.get('GLOSS_LLM_SHOTS') || '';
 let promptNo = 0;
 const td = new TextDecoder();
-let passed = 0;
-const assert = (v, m) => { if (!v) throw Error('FAIL: ' + m); passed++; console.log('  ok', m); };
 const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
-const eq = (got, want, m) => assert(same(got, want),
-  m + (same(got, want) ? '' : ': got ' + JSON.stringify(got) + ' want ' + JSON.stringify(want)));
-const sleep = ms => new Promise(r => setTimeout(r, ms));
-async function until(fn, what, ms = 15000) {
-  const t = Date.now();
-  for (;;) {
-    const v = await fn();
-    if (v) return v;
-    if (Date.now() - t > ms) throw Error('FAIL: timed out: ' + what);
-    await sleep(60);
-  }
-}
 async function run(cmd, args) {
   const o = await new Deno.Command(cmd, {args, cwd: root, stdout: 'piped', stderr: 'piped'}).output();
   return {code: o.code, out: td.decode(o.stdout), err: td.decode(o.stderr)};
@@ -111,18 +99,6 @@ async function py(code, ...args) {
   const r = await run(PY, ['-c', code, ...args]);
   if (r.code) throw Error(r.err || r.out);
   return r.out;
-}
-function freePort() {
-  const l = Deno.listen({hostname: '127.0.0.1', port: 0});
-  const p = l.addr.port;
-  l.close();
-  return p;
-}
-function drain(stream, sink) {
-  (async () => {
-    const r = stream.pipeThrough(new TextDecoderStream()).getReader();
-    for (;;) { const {value, done} = await r.read(); if (done) break; sink.push(value); }
-  })();
 }
 const bytesEqual = (a, b) => a.length === b.length && a.every((x, i) => x === b[i]);
 const GLOSS = ['kana', 'tr', 'voc', 'en'];
@@ -303,24 +279,15 @@ if (window.onYouTubeIframeAPIReady) window.onYouTubeIframeAPIReady();`;
 
 const errors = [];
 let hub = null, browser = null, current = null;
-const log = [];
 try {
   const B0 = JSON.parse((await py(BUILD, TMP)).trim().split('\n').pop());
   for (const k of Object.keys(B0))
     eq(B0[k].errors, [], `${k}: the copy as set up is one the checker has nothing against (no half-glossed chunk)`);
-  const port = freePort();
-  hub = new Deno.Command(PY, {args: ['-c', SERVE, TMP, String(port)], cwd: root,
-                              stdout: 'piped', stderr: 'piped'}).spawn();
-  drain(hub.stdout, log); drain(hub.stderr, log);
-  const B = `http://127.0.0.1:${port}`;
-  {
-    const t = Date.now();
-    for (;;) {
-      try { const r = await fetch(B + '/clips/api/status'); await r.body?.cancel(); if (r.ok) break; } catch (_) {}
-      if (Date.now() - t > 60000) throw Error('the hub did not start:\n' + log.join(''));
-      await sleep(250);
-    }
-  }
+  // the hub through the one launcher: its server script in the temporary tree, the port bound by the server
+  await Deno.writeTextFile(TMP + '/hub.py', SERVE);
+  hub = await startServer({harness: TMP + '/hub.py', args: [TMP, '{port}'], ready: '/clips/api/status'});
+  const port = hub.port;
+  const B = hub.base;
   browser = await chromium.launch({executablePath: Deno.env.get('CHROME_BIN'), headless: true});
   const context = await browser.newContext({viewport: {width: 1280, height: 900}});
   // the clipboard, both ways: the page writes the prompt, the test reads it;
@@ -845,7 +812,7 @@ try {
     delete mine.todo;
     Object.assign(mine, glossOf(orig));
     await paste(page, 'Here it is:\n\n' + fence(answer));
-    assert(true, `${key}: the answer is pasted into "the LLM's answer" with Ctrl+V`);
+    assert(await page.evaluate(() => document.querySelector('#rgans').value) === 'Here it is:\n\n' + fence(answer), `${key}: the answer is pasted into "the LLM's answer" with Ctrl+V`);
     const y0 = await markLines(page);
     let rep = await fill(page);
     eq(counts(rep), 'filled 1 · completed 0 · replaced 0', `${key}: "fill from the answer" reports filled 1`);
@@ -1036,7 +1003,7 @@ try {
       eq(await armed(), {text: R(nNow), armed: true}, `${key}: re-gloss ticked, the first press writes nothing and arms: ${JSON.stringify(R(nNow))}`);
       assert(new RegExp(`^${nNow} existing gloss(es)? will be replaced`).test(rep.tally), `${key}: the report says ${JSON.stringify(rep.tally.split('.')[0])}`);
       assert(bytesEqual(await bytesOf(key), beforeArm), `${key}: annotations.json untouched while armed`);
-      await sleep(4500);
+      await sleep(4500);   // past the four seconds after which the page takes the arm off by itself
       eq(await armed(), {text: 'fill from the answer', armed: false}, `${key}: left alone for four seconds it disarms`);
       await page.click('#rgfill');
       await page.waitForFunction(() => document.querySelector('#rgfill').classList.contains('armed'));
@@ -1266,7 +1233,7 @@ try {
   console.log('\ni) what the pages and the hub said');
   console.log('  (refused as expected: ' + [...allowed].join(', ') + ')');
   assert(!errors.length, 'no page threw, logged an error or had a request refused: ' + errors.join('; '));
-  const tb = log.join('');
+  const tb = hub.log();
   assert(!/Traceback/.test(tb), 'no traceback in the hub\'s log');
   assert(bytesEqual(await Deno.readFile(B0.it.dir + '/video.json'), itMetaBefore),
          'the Italian video.json still carries the "draft": true it was given, untouched (never read, never stripped)');
@@ -1277,14 +1244,14 @@ try {
   const ownAfter = JSON.parse(await py(OWN, TMP));
   eq(ownAfter.leaks, [], 'nothing of this run\'s tree was remembered in the owner\'s config/digests.json or wheres.json');
   eq(ownAfter.digests, ownBefore.digests, 'the owner\'s config/, books/, youtube/videos/ and the fixtures are untouched');
-  console.log(`\ngloss_llm_video: ${passed} checks passed`);
 } finally {
   // a failure part way says what the pages said up to it
   if (errors.length) console.log('what the pages said:\n  ' + errors.join('\n  '));
   if (SHOTS && current && !current.isClosed())
     await current.screenshot({path: `${SHOTS}/at-the-end.png`}).catch(() => {});
   if (browser) await browser.close();
-  if (hub) { try { hub.kill('SIGTERM'); await hub.status; } catch (_) {} }
+  if (hub) await hub.stop();
   if (!Deno.env.get('PARSEH_KEEP')) await Deno.remove(TMP, {recursive: true}).catch(() => {});
   else console.log('kept ' + TMP);
 }
+done();
