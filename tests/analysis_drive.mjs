@@ -65,6 +65,10 @@ texpackages.TREE = str(tmp / 'texmf')
 offline.DIGESTS = str(tmp / 'config' / 'digests.json')
 offline.WHERES = str(tmp / 'config' / 'wheres.json')
 analysisconfig.STORE = str(tmp / 'config' / 'analysis.json')
+# the gloss lexicon a book's page asks for (lib/glosslexicon.py, lib/glosscorpus.py): into the tree, never the
+# checkout's lexicon/
+import glosslexicon, glosscorpus
+glosslexicon.LEXICON_DIR = glosscorpus.LEXICON_DIR = str(tmp / 'lexicon')
 lookup.DICT_DIR = sys.argv[4] or str(tmp / 'dict')
 if real:
     getanalysis.FOLDER = real
