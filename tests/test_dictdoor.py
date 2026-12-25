@@ -88,6 +88,19 @@ class DictionaryDoor(unittest.TestCase):
         eid = dictdoor.search("fa", "دست")["entries"][0]["id"]
         self.assertIsNone(dictdoor.entry("fa", eid)["review"])
 
+    def test_the_entry_page_carries_what_draws_a_vocabulary_line(self):
+        # a gloss's vocabulary line is in the books' macros (\dw ...): the page draws it by lib/vocline.js and the
+        # language's registry record, never as the raw macros
+        import html as H
+        import json
+        import re
+        eid = dictdoor.search("fa", "دست")["entries"][0]["id"]
+        page = dictdoor.entry_page("fa", eid)
+        self.assertIn('<script src="/lib/vocline.js"', page)
+        rec = json.loads(H.unescape(re.search(r'data-lang="([^"]*)"', page).group(1)))
+        self.assertEqual((rec["code"], rec["dir"]), ("fa", "rtl"))
+        self.assertEqual(len(rec["vb_labels"]), 2)
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -578,6 +578,7 @@ def _shell(title, body, attrs=""):
 <script src="/lib/parseh.js"></script>
 <script>%(sizejs)s</script>
 <script src="/lib/mt.js" defer></script>
+<script src="/lib/vocline.js" defer></script>
 <script src="/lib/dictdoor.js" defer></script>
 </head><body class="index dd-page" data-mobile-page%(attrs)s>
 <div class="parseh-bar" data-layout="browser">
@@ -634,9 +635,11 @@ def entry_page(code, eid):
   <button type="submit" class="btn">Find</button>
 </form>
 <div id="dd-root" data-dd-page="entry" data-code="%(code)s" data-dir="%(dir)s" data-name="%(name)s"
- data-id="%(id)s" data-review="%(review)s" data-device="%(device)s"><p class="dd-dim">Loading&hellip;</p></div>""" % {
+ data-id="%(id)s" data-review="%(review)s" data-device="%(device)s" data-lang="%(lang)s"><p class="dd-dim">Loading&hellip;</p></div>""" % {
         "base": BASE, "code": esc(L.code), "dir": esc(L.dir), "native": esc(L.native), "name": esc(L.name),
-        "id": esc(eid), "review": "1" if REVIEW_SKILL else "", "device": "1" if on_device() else ""})
+        "id": esc(eid), "review": "1" if REVIEW_SKILL else "", "device": "1" if on_device() else "",
+        # the registry record lib/vocline.js draws a gloss's vocabulary line by (a \vb's labels, the words' direction)
+        "lang": esc(json.dumps(L.as_json(), ensure_ascii=False))})
 
 
 STATIC = {"/lib/dictdoor.js": ("dictdoor.js", "application/javascript; charset=utf-8"),
