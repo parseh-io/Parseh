@@ -164,6 +164,12 @@ The coordinator decides the switch per language, on this measure. Persian is mea
 - **The readers.** Two blind low-effort readers judge each changed meaning line and vocabulary entry.
 - **The bar.** The arm with the entries must be preferred two to one, and *wrong* may rise nowhere.
 
+What a0.8.7 measured. The switch ships off for every language:
+
+- **Persian, its own 60 development sentences.** 14 changed. The readers preferred the entries 11 to 3 and 9 to 3, with 2 alike. Their *wrong* fell from 9 to 4 for each reader, but rose in 3 sentences (rows 22, 24 and 49), so the bar is not met.
+- **Arabic, its own 60 development sentences.** 2 changed (في الغالب "mostly", إنتاج ضخم "mass production"). Both readers preferred the entries in both, and *wrong* fell from 2 to 0 for each. On the Arabic prose row, 0 meaning lines and 1 vocabulary entry changed in 1,181 chunks.
+- **The finding.** An entry acts today only where no source gave any English (trust 8). So it cannot correct the misfit it was written for, where a source gave a wrong English. This is the first thing a0.8.8 must change before the switch is measured again.
+
 ## For the Words door
 
 - **Traceable.** Every entry carries its `rank`, in the count named in the ledger, and its `batch`, the band. Through the ledger it also carries its gap count.
