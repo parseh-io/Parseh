@@ -850,6 +850,14 @@ def _parse_page(title, text, rx, whole=False):
                 # lines after it are read as they were; a page whose own word is such a name, ترجمه, or holds it,
                 # क्रियाधार on क्रियाधार (Substrate), keeps it)
                 continue
+            if hw and rx.script.search(hw) and rx.marks.search(hw) and len(_bare(title, rx)) >= 2 \
+                    and _bare(hw, rx) == _bare(title, rx)[:-1]:
+                # the title's vowelling, its last letter left out (the bold line تُ on تو, بِ on به, زَندِ on زنده: M19,
+                # the read of seed 1233): the entry is the title's, the bold line its hint
+                if cur.senses:
+                    new(title, cur.pos, cur.kind_given)
+                cur.hint = cur.hint or hw
+                continue
             if hw and rx.script.search(hw):
                 if cur.senses:
                     new(hw, cur.pos, cur.kind_given)

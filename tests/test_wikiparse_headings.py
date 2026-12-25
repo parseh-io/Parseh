@@ -242,3 +242,28 @@ class APersianSenseThatIsNoDefinition(unittest.TestCase):
     def test_kept(self):
         self.assertEqual(self.kept(["سر", "فکر، اندیشه، رأی.", "نک عاطفت.", "حریص، طما"]),
                          ["سر", "فکر، اندیشه، رأی.", "نک عاطفت.", "حریص، طما"])
+
+
+class APersianBoldLineThatVowelsTheTitle(unittest.TestCase):
+    """M19 (the read of seed 1233, typed alone: تو showed the verb, never the pronoun): the تو page writes its pronoun
+    under ===ضمیر=== with the bold line '''تُ''', the word's vowel without its last letter, as به writes '''بِ''' and
+    زنده '''زَندِ'''.  A bold line that carries marks and is the title less its last letter is the title's vowelling:
+    the entry is the title's, the bold line its hint.  A bold line of no marks (انگلیس on انگلیسی) or the whole word
+    (دست‌افشاندن under دست) stays the headword."""
+
+    PAGE = ("==فارسی==\n===ضمیر===\n'''%s'''\n#ضمیر شخصی منفصل، دوم شخص مفرد.\n"
+            "===مصدر لازم===\n#پر ریختن مرغ در فصل معینی از سال.\n[[رده:واژه‌های فارسی]]\n")
+
+    def words(self, title, bold):
+        rx = wikiparse.load_recipe("fa.ownwiki.json")
+        pg = wikiparse.parse_page(title, self.PAGE % bold, rx)
+        return [(e["word"], e["pos"]) for e in pg.entries]
+
+    def test_the_vowelled_start_is_the_title(self):
+        self.assertEqual(self.words("تو", "تُ"), [("تو", "pron"), ("تو", "verb")])
+
+    def test_a_bold_line_of_no_marks_stays(self):
+        self.assertEqual(self.words("انگلیسی", "انگلیس")[0], ("انگلیس", "pron"))
+
+    def test_the_whole_word_vowelled_stays(self):
+        self.assertEqual(self.words("تو", "تُو")[0], ("تُو", "pron"))
