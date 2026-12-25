@@ -71,7 +71,7 @@ async function answer(page) {
     await page.locator('#study-stage .ex-typed-input').first().fill(((r.answers || [])[0]) || 'x');
     await page.locator('#btn-check').click();
   }
-  await until(async () => (await cur(page))?.answered, 'the exercise answered', {ms: 8000});
+  await until(() => page.locator('#study-result').textContent().then(t => t.trim()).catch(() => ''), 'the verdict after the answer', {ms: 8000});
 }
 async function cloud(page) {
   await until(() => page.locator('[data-wd-cloud] [data-wd-entry], [data-wd-cloud] [data-wd-cloud-none], [data-wd-cloud] [data-wd-cloud-noown], [data-wd-cloud] .wd-dict')
