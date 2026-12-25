@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
 """THE LEARNER'S DICTIONARY READ BACKWARDS, for English as the text: the heads of the learner language's own
 dictionary (dict/<gloss>.db, Wiktionary through kaikki, whose senses are English) whose English gloss IS the English
 lemma -- a whole sense line or a whole item of one (split at ; and ,, "to " taken off a verb's), never a word inside

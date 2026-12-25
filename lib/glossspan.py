@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
 """THE SPAN RULES of glossing.py (docs/glossing.md "A span of the translation"): when the translation's own words are a
 chunk's gloss, how a span grows and is completed, which translation words a word claims, and the guards that accept or
 refuse a span.  Moved out of glossing.py by a pure move (2026-12-24) so that a second lane can grow them.

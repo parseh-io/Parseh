@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
 """WHICH OF A WORD'S EQUIVALENTS A TRANSLATION USES, matched by the gloss language's lemma, not by the written form.
 
 English as the text glossed in Persian (TODOs/a0.8.7-eval/en-fa, group B): the machine translation had the right

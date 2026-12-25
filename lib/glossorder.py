@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
 """The order in which a gloss says a chunk's words (docs/glossing.md "Composing a gloss"): moved out of glossing.py
 so that its rules can grow on their own.  glossing.py calls it in two places only:
 
