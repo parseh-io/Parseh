@@ -26,8 +26,8 @@
 
      CHROME_BIN=… PARSEH_PYTHON=… deno run --allow-all tests/app_opusmt.mjs     (OPUSMT_REAL=… for part B) */
 import { startDevice, ROOT } from './lib/applaunch.mjs';
+import { check, sleep, done } from './lib/check.mjs';
 
-const sleep = ms => new Promise(r => setTimeout(r, ms));
 const HOME = Deno.env.get('HOME');
 const RUN = HOME + '/.cache/parseh-tests-tmp/tr-lane4';
 const FIX = ROOT + '/tests/fixtures/translators';
@@ -36,12 +36,6 @@ const REAL_MODEL = Deno.env.get('OPUSMT_REAL_MODEL') || 'opus-mt-deu_eng_fra_por
 // OPUSMT_FROM_HF=1: part B gets the model from HUGGING FACE (no PARSEH_OPUSMT_FROM), as a person's device does;
 // OPUSMT_REAL still names a folder holding its meta.json, to compare the spec with.  Run by hand: it fetches.
 const FROM_HF = Deno.env.get('OPUSMT_FROM_HF') === '1';
-const results = [];
-function check(name, ok, detail = '') {
-  results.push({name, ok: !!ok, detail});
-  console.log((ok ? '  ok   ' : '  FAIL ') + name + (detail && !ok ? ' -- ' + String(detail).slice(0, 1200) : ''));
-  return !!ok;
-}
 async function waitFor(p, fn, arg, ms = 15000) {
   try { await p.waitForFunction(fn, arg, {timeout: ms}); return true; } catch (_) { return false; }
 }
@@ -128,8 +122,8 @@ async function getFromRow(dev, page, code, gloss, id) {
 }
 // the job of a model's get, as the device's server has it, once it has ended
 async function jobEnd(dev, key, ms = 120000) {
-  const until = Date.now() + ms;
-  while (Date.now() < until) {
+  const end = Date.now() + ms;
+  while (Date.now() < end) {
     const st = await dev.devicePost('/lookup/api/status', {});
     const j = ((st.body.jobs || {}).model || {})[key];
     if (j && !(j.running || j.waiting || j.state === 'running' || j.state === 'waiting')) return {job: j, status: st.body};
@@ -167,53 +161,53 @@ try {
   // ---- the row, before anything is got
   await reading(dev, page, 'it', 'en');
   let row = await rowOf(page, 'it', 'en', 'opusmt');
-  check('a1 Italian → English: OPUS-MT\'s row is listed where the app offers its translator', !!row, JSON.stringify(await ids(page, 'it', 'en')));
-  check('a1 its row says where it runs, the memory it needs, its licence, and offers Get',
-    row && /Runs in the Parseh app/.test(row.text) && /750 MB of memory/.test(row.text) && /Apache-2\.0|CC-BY-4\.0/.test(row.text) && row.get,
+  check(!!row, 'a1 Italian → English: OPUS-MT\'s row is listed where the app offers its translator', JSON.stringify(await ids(page, 'it', 'en')));
+  check(row && /Runs in the Parseh app/.test(row.text) && /750 MB of memory/.test(row.text) && /Apache-2\.0|CC-BY-4\.0/.test(row.text) && row.get,
+    'a1 its row says where it runs, the memory it needs, its licence, and offers Get',
     row && row.text);
   const tinyBytes = (await Promise.all(FILES.map(f => Deno.stat(SRC + '/opus-mt-roa-en/' + f)))).reduce((a, s) => a + s.size, 0);
-  check('a1 its size is said before anything is fetched (the pinned bytes)', row && /kB|KB|bytes|MB/.test(row.text), row && row.text);
+  check(row && /kB|KB|bytes|MB/.test(row.text), 'a1 its size is said before anything is fetched (the pinned bytes)', row && row.text);
 
   // ---- Get, through the sheet
   let said = await getFromRow(dev, page, 'it', 'en', 'opusmt');
-  check('a2 the sheet says the size first', /will be downloaded/.test(said), said);
+  check(/will be downloaded/.test(said), 'a2 the sheet says the size first', said);
   let end = await jobEnd(dev, 'it-en~opusmt');
-  check('a2 the get ended without an error', end.job && !end.job.error, JSON.stringify(end.job));
+  check(end.job && !end.job.error, 'a2 the get ended without an error', JSON.stringify(end.job));
   const here = mt + '/opusmt/opus-mt-roa-en';
-  check('a2 the files are in mt/opusmt/opus-mt-roa-en/, each one', (await Promise.all(FILES.map(f => exists(here + '/' + f)))).every(Boolean));
-  check('a2 nothing half-got is left beside it', !(await exists(here + '.part')));
+  check((await Promise.all(FILES.map(f => exists(here + '/' + f)))).every(Boolean), 'a2 the files are in mt/opusmt/opus-mt-roa-en/, each one');
+  check(!(await exists(here + '.part')), 'a2 nothing half-got is left beside it');
   await reading(dev, page, 'it', 'en');
   row = await rowOf(page, 'it', 'en', 'opusmt');
-  check('a2 the row: installed, in use (got last), Remove', row && row.drop && row.inUse, row && row.text);
+  check(row && row.drop && row.inUse, 'a2 the row: installed, in use (got last), Remove', row && row.text);
 
   // ---- the line, through the adapter
   const r1 = await page.evaluate(() => ParsehMT.reading('it', 'en', 'Uno. Due. Tre.').then(r => ({text: r.text, by: r.by.provider})));
-  check('a3 the line comes from the app\'s translator, named', r1.text === 'One. Two. Three.' && r1.by === 'opusmt', JSON.stringify(r1));
+  check(r1.text === 'One. Two. Three.' && r1.by === 'opusmt', 'a3 the line comes from the app\'s translator, named', JSON.stringify(r1));
   let calls = await page.evaluate(() => window.__parsehTranslatorCalls || []);
   const tr = calls.filter(c => c[0] === 'translate').pop();
-  check('a3 a text of three sentences reaches the app as three', tr && JSON.stringify(tr[2]) === '["Uno.","Due.","Tre."]', JSON.stringify(tr && tr[2]));
-  check('a3 the model is its folder relative to Parseh\'s home', tr && tr[1] === 'mt/opusmt/opus-mt-roa-en', tr && tr[1]);
+  check(tr && JSON.stringify(tr[2]) === '["Uno.","Due.","Tre."]', 'a3 a text of three sentences reaches the app as three', JSON.stringify(tr && tr[2]));
+  check(tr && tr[1] === 'mt/opusmt/opus-mt-roa-en', 'a3 the model is its folder relative to Parseh\'s home', tr && tr[1]);
   const sp = tr && tr[3] || {};
-  check('a3 the spec is read from the model\'s meta.json', sp.kind === 'marian' && sp.direction === 'it-en' &&
+  check(sp.kind === 'marian' && sp.direction === 'it-en' &&
     sp.pad_id === roa.generation.pad_token_id && sp.eos_id === roa.generation.eos_token_id &&
     sp.unk_id === roa.tokenizer.unk_token_id && sp.decoder_start_id === roa.generation.decoder_start_token_id &&
     sp.vocab_size === roa.tokenizer.vocab_size && sp.layers === roa.model.decoder_layers && sp.heads === roa.model.attention_heads &&
     sp.head_dim === roa.model.head_dim && sp.encoder === roa.model.files.encoder && sp.decoder === roa.model.files.decoder &&
     sp.decoder_form === 'merged' && JSON.stringify(sp.bar_ids) === JSON.stringify([roa.generation.pad_token_id, roa.tokenizer.unk_token_id]) &&
-    sp.target_token === '' && sp.target_token_id === null && sp.max_len === roa.generation.max_length, JSON.stringify(sp));
+    sp.target_token === '' && sp.target_token_id === null && sp.max_len === roa.generation.max_length, 'a3 the spec is read from the model\'s meta.json', JSON.stringify(sp));
   const r2 = await page.evaluate(() => ParsehMT.reading('it', 'en', ['Ciao.', '']).then(r => r.text));
-  check('a3 a list keeps its order and an empty text stays empty', JSON.stringify(r2) === '["Hello.",""]', JSON.stringify(r2));
+  check(JSON.stringify(r2) === '["Hello.",""]', 'a3 a list keeps its order and an empty text stays empty', JSON.stringify(r2));
 
   // ---- the same model for French → English: nothing to fetch, counted once
   const keptBefore = (await dev.devicePost('/lookup/api/status', {})).body.kept;
   said = await getFromRow(dev, page, 'fr', 'en', 'opusmt');
-  check('a4 French → English, the same model: the sheet says nothing is downloaded', /nothing to download/.test(said), said);
+  check(/nothing to download/.test(said), 'a4 French → English, the same model: the sheet says nothing is downloaded', said);
   end = await jobEnd(dev, 'fr-en~opusmt');
-  check('a4 the direction is got', end.job && !end.job.error, JSON.stringify(end.job));
+  check(end.job && !end.job.error, 'a4 the direction is got', JSON.stringify(end.job));
   const keptAfter = end.status && end.status.kept;
-  check('a4 what the device holds counts the model once', keptAfter === keptBefore, `${keptBefore} -> ${keptAfter}`);
+  check(keptAfter === keptBefore, 'a4 what the device holds counts the model once', `${keptBefore} -> ${keptAfter}`);
   const r3 = await page.evaluate(() => ParsehMT.reading('fr', 'en', 'Bonjour.').then(r => [r.text, r.by.provider]));
-  check('a4 French → English reads through the same model', JSON.stringify(r3) === '["Good morning.","opusmt"]', JSON.stringify(r3));
+  check(JSON.stringify(r3) === '["Good morning.","opusmt"]', 'a4 French → English reads through the same model', JSON.stringify(r3));
 
   // ---- a memory failure: the next installed translator makes the line, the failure logged
   dev.translator = {table: {}, fail: 'memory'};
@@ -222,13 +216,13 @@ try {
   await p2.goto(dev.base + '/m/settings/reading/', {timeout: 60000});
   await waitFor(p2, () => window.ParsehMT, null, 10000);
   const r4 = await p2.evaluate(() => ParsehMT.reading('it', 'en', 'Uno.').then(r => [r.text, r.by.provider], e => ['refused', e.message]));
-  check('a5 the app has no memory for it: the next installed translator makes the line',
-    r4[1] === 'fixedline' && /FIXED LINE/.test(r4[0]), JSON.stringify(r4));
+  check(r4[1] === 'fixedline' && /FIXED LINE/.test(r4[0]),
+    'a5 the app has no memory for it: the next installed translator makes the line', JSON.stringify(r4));
   const c2 = await p2.evaluate(() => window.__parsehTranslatorCalls || []);
-  check('a5 the app was asked first', c2.some(c => c[0] === 'translate'), JSON.stringify(c2));
+  check(c2.some(c => c[0] === 'translate'), 'a5 the app was asked first', JSON.stringify(c2));
   let ok = false;
   for (let i = 0; i < 20 && !ok; i++) { ok = /\[translators\] opusmt failed on it-en: .*memory/.test(await log(dev)); if (!ok) await sleep(250); }
-  check('a5 the failure is written in the device\'s log', ok, (await log(dev)).split('\n').filter(l => /translators/.test(l)).join(' | '));
+  check(ok, 'a5 the failure is written in the device\'s log', (await log(dev)).split('\n').filter(l => /translators/.test(l)).join(' | '));
   await ctx2.close();
 
   // ---- removing Italian → English keeps the files for French → English
@@ -237,15 +231,15 @@ try {
   await tap(page, '[data-lang-card="it"] [data-item="model:it-en~opusmt"] [data-drop]');
   await waitFor(page, () => document.querySelector('.dk-sheet.dk-in'), null, 8000);
   said = await sheetText(page);
-  check('a6 the removal says first that the files stay for French → English', /stay on this device for French → English/.test(said), said);
+  check(/stay on this device for French → English/.test(said), 'a6 the removal says first that the files stay for French → English', said);
   await sheetButton(page, /^Remove$/);
   await waitFor(page, () => !document.querySelector('[data-item="model:it-en~opusmt"] [data-drop]'), null, 10000);
-  check('a6 the files stay', await exists(here + '/encoder_model.int8.onnx'));
+  check(await exists(here + '/encoder_model.int8.onnx'), 'a6 the files stay');
   const r5 = await page.evaluate(() => { ParsehMT.forget('fr', 'en'); return ParsehMT.reading('fr', 'en', 'Bonjour.').then(r => [r.text, r.by.provider]); });
-  check('a6 French → English still reads', JSON.stringify(r5) === '["Good morning.","opusmt"]', JSON.stringify(r5));
+  check(JSON.stringify(r5) === '["Good morning.","opusmt"]', 'a6 French → English still reads', JSON.stringify(r5));
   await reading(dev, page, 'it', 'en');
   row = await rowOf(page, 'it', 'en', 'opusmt');
-  check('a6 Italian → English offers Get again', row && row.get && !row.drop, row && row.text);
+  check(row && row.get && !row.drop, 'a6 Italian → English offers Get again', row && row.text);
   // the last direction of the model goes, and its files with it
   await reading(dev, page, 'fr', 'en');
   await tap(page, '[data-lang-card="fr"] [data-item="model:fr-en~opusmt"] [data-drop]');
@@ -253,48 +247,48 @@ try {
   await sheetButton(page, /^Remove$/);
   let gone = false;
   for (let i = 0; i < 40 && !gone; i++) { gone = !(await exists(here)); if (!gone) await sleep(250); }
-  check('a6 removing the last direction of the model removes its files', gone);
+  check(gone, 'a6 removing the last direction of the model removes its files');
 
   // ---- a file that is not the pinned one is refused
   await Deno.writeTextFile(SRC + '/opus-mt-deu_eng_fra_por_spa-itc/NOTICE', 'NOT THE PINNED NOTICE\n');
   await getFromRow(dev, page, 'en', 'it', 'opusmt');
   end = await jobEnd(dev, 'en-it~opusmt');
-  check('a7 a file that is not the pinned one is refused, said', end.job && /not the file Parseh expects/.test(String(end.job.error || end.job.said || end.job.say || '')),
+  check(end.job && /not the file Parseh expects/.test(String(end.job.error || end.job.said || end.job.say || '')), 'a7 a file that is not the pinned one is refused, said',
     JSON.stringify(end.job));
-  check('a7 nothing is installed', !(await exists(mt + '/opusmt/opus-mt-deu_eng_fra_por_spa-itc/meta.json')));
+  check(!(await exists(mt + '/opusmt/opus-mt-deu_eng_fra_por_spa-itc/meta.json')), 'a7 nothing is installed');
   await Deno.writeTextFile(SRC + '/opus-mt-deu_eng_fra_por_spa-itc/NOTICE', itcNotice);
   // the page's own way on: the failed download's "Start again" (lib/tasklist.js), which goes on from what came
   await reading(dev, page, 'en', 'it');
   const failedSaid = await page.evaluate(() => (document.querySelector('[data-task-state] .ptask-failed') || {}).textContent || '');
-  check('a7 the Reading help says the download did not finish, and why', /did not finish: .*not the file Parseh expects/.test(failedSaid), failedSaid);
+  check(/did not finish: .*not the file Parseh expects/.test(failedSaid), 'a7 the Reading help says the download did not finish, and why', failedSaid);
   await page.evaluate(() => { const b = [...document.querySelectorAll('[data-task-do]')].find(b => /Start again/.test(b.textContent));
     if (b) b.setAttribute('data-again', '1'); });
   await tap(page, '[data-again]');
-  await sleep(500);
+  await sleep(500);   // the new get begun on the server before jobEnd reads the job: else it reads the failed one
   end = await jobEnd(dev, 'en-it~opusmt');
-  check('a7 the pinned file is then got', end.job && !end.job.error && await exists(mt + '/opusmt/opus-mt-deu_eng_fra_por_spa-itc/meta.json'), JSON.stringify(end.job));
+  check(end.job && !end.job.error && await exists(mt + '/opusmt/opus-mt-deu_eng_fra_por_spa-itc/meta.json'), 'a7 the pinned file is then got', JSON.stringify(end.job));
 
   // ---- English → Italian: a multilingual model, its target token
   const r6 = await page.evaluate(() => { ParsehMT.forget('en', 'it'); return ParsehMT.reading('en', 'it', 'Hello.').then(r => [r.text, r.by.provider]); });
-  check('a8 English → Italian reads through the app', JSON.stringify(r6) === '["Ciao.","opusmt"]', JSON.stringify(r6));
+  check(JSON.stringify(r6) === '["Ciao.","opusmt"]', 'a8 English → Italian reads through the app', JSON.stringify(r6));
   calls = await page.evaluate(() => window.__parsehTranslatorCalls || []);
   const t8 = calls.filter(c => c[0] === 'translate').pop();
-  check('a8 the spec names the target token and its id, from meta.json',
-    t8 && t8[1] === 'mt/opusmt/opus-mt-deu_eng_fra_por_spa-itc' && t8[3].target_token === '>>ita<<' &&
-    t8[3].target_token_id === itc.directions['en-it'].target_token_id && t8[3].direction === 'en-it', JSON.stringify(t8));
+  check(t8 && t8[1] === 'mt/opusmt/opus-mt-deu_eng_fra_por_spa-itc' && t8[3].target_token === '>>ita<<' &&
+    t8[3].target_token_id === itc.directions['en-it'].target_token_id && t8[3].direction === 'en-it',
+    'a8 the spec names the target token and its id, from meta.json', JSON.stringify(t8));
 
   // ---- directions it does not have: a sentence, no button
   await reading(dev, page, 'fa', 'it');
   row = await rowOf(page, 'fa', 'it', 'opusmt');
-  check('a9 Persian → Italian: no button, and why (to and from English)', row && row.na && !row.get && /to and from English/.test(row.text), row && row.text);
+  check(row && row.na && !row.get && /to and from English/.test(row.text), 'a9 Persian → Italian: no button, and why (to and from English)', row && row.text);
   await reading(dev, page, 'ja', 'en');
   row = await rowOf(page, 'ja', 'en', 'opusmt');
-  check('a9 Japanese → English: no button, and why', row && row.na && !row.get && /Japanese/.test(row.text), row && row.text);
+  check(row && row.na && !row.get && /Japanese/.test(row.text), 'a9 Japanese → English: no button, and why', row && row.text);
   await reading(dev, page, 'tr', 'en');
   row = await rowOf(page, 'tr', 'en', 'opusmt');
-  check('a9 Turkish → English, a model not in the local folder and not published: no button, said so',
-    row && row.na && /not published/.test(row.text), row && row.text);
-  check('a no page error', !errs.length, errs.join(' | '));
+  check(row && row.na && /not published/.test(row.text),
+    'a9 Turkish → English, a model not in the local folder and not published: no button, said so', row && row.text);
+  check(!errs.length, 'a no page error', errs.join(' | '));
   await ctx.close();
 
   // ---- without the app's translator
@@ -305,10 +299,10 @@ try {
   p3.on('pageerror', e => errs3.push(e.message));
   await reading(dev, p3, 'en', 'it');
   const ids3 = await ids(p3, 'en', 'it');
-  check('a10 without the app\'s translator: OPUS-MT is not listed', !ids3.includes('opusmt'), JSON.stringify(ids3));
+  check(!ids3.includes('opusmt'), 'a10 without the app\'s translator: OPUS-MT is not listed', JSON.stringify(ids3));
   const r7 = await p3.evaluate(() => ParsehMT.has('en', 'it').then(d => d ? d.provider : null));
-  check('a10 nothing offers a line it cannot make (English → Italian has only OPUS-MT here)', r7 === null, JSON.stringify(r7));
-  check('a10 no page error', !errs3.length, errs3.join(' | '));
+  check(r7 === null, 'a10 nothing offers a line it cannot make (English → Italian has only OPUS-MT here)', JSON.stringify(r7));
+  check(!errs3.length, 'a10 no page error', errs3.join(' | '));
   await ctx3.close();
 } finally {
   await dev.close();
@@ -332,31 +326,31 @@ if (REAL) {
     page.on('pageerror', e => errs.push(e.message));
     await reading(dev, page, a, b);
     const row = await rowOf(page, a, b, 'opusmt');
-    check(`b1 ${dir}: the real model's row, with Get`, row && row.get, row && row.text);
+    check(row && row.get, `b1 ${dir}: the real model's row, with Get`, row && row.text);
     const t0 = Date.now();
     const said = await getFromRow(dev, page, a, b, 'opusmt');
-    check(`b1 the sheet says its size first`, /MB will be downloaded/.test(said), said);
+    check(/MB will be downloaded/.test(said), `b1 the sheet says its size first`, said);
     const end = await jobEnd(dev, `${dir}~opusmt`, 600000);
     const secs = ((Date.now() - t0) / 1000).toFixed(1);
-    check(`b2 the real files are got and every hash holds (${secs} s)`, end.job && !end.job.error, JSON.stringify(end.job));
+    check(end.job && !end.job.error, `b2 the real files are got and every hash holds (${secs} s)`, JSON.stringify(end.job));
     const here = `${mt}/opusmt/${REAL_MODEL}`;
     const bytes = await folderBytes(here).catch(() => 0);
     // the eight files the app reads, at the sizes the converted folder has (en-zh's 2020 model is 150 MB, the others 320-385 MB)
     const FETCHED = ['encoder_model.int8.onnx', 'decoder_model_merged.int8.onnx', 'source.spm', 'target.spm', 'vocab.json', 'meta.json', 'LICENSE', 'NOTICE'];
     let pinned = 0;
     for (const f of FETCHED) pinned += (await Deno.stat(`${REAL}/${REAL_MODEL}/${f}`)).size;
-    check(`b2 the folder holds the pinned bytes (${bytes})`, bytes === pinned && bytes > 100e6, `${bytes} of ${pinned}`);
+    check(bytes === pinned && bytes > 100e6, `b2 the folder holds the pinned bytes (${bytes})`, `${bytes} of ${pinned}`);
     console.log('       from: ' + (FROM_HF ? 'Hugging Face, parseh/' + REAL_MODEL + ' at its pinned revision' : REAL));
     const r = await page.evaluate(([a, b]) => ParsehMT.reading(a, b, 'One. Two. Three.').then(r => [r.text, r.by.provider]), [a, b]);
-    check('b3 the line comes through the adapter from the app', r[1] === 'opusmt' && /One\./.test(r[0]), JSON.stringify(r));
+    check(r[1] === 'opusmt' && /One\./.test(r[0]), 'b3 the line comes through the adapter from the app', JSON.stringify(r));
     const calls = await page.evaluate(() => window.__parsehTranslatorCalls || []);
     const tr = calls.filter(c => c[0] === 'translate').pop();
     const sp = tr ? tr[3] : {};
     const want = meta.directions[dir];
-    check('b3 the spec is the real meta.json\'s', tr && tr[1] === `mt/opusmt/${REAL_MODEL}` && JSON.stringify(tr[2]) === '["One.","Two.","Three."]' &&
+    check(tr && tr[1] === `mt/opusmt/${REAL_MODEL}` && JSON.stringify(tr[2]) === '["One.","Two.","Three."]' &&
       sp.pad_id === meta.generation.pad_token_id && sp.eos_id === meta.generation.eos_token_id &&
       sp.vocab_size === meta.tokenizer.vocab_size && sp.target_token === (want.target_token || '') &&
-      sp.target_token_id === (want.target_token ? want.target_token_id : null), JSON.stringify(tr));
+      sp.target_token_id === (want.target_token ? want.target_token_id : null), 'b3 the spec is the real meta.json\'s', JSON.stringify(tr));
     console.log('       spec: ' + JSON.stringify(sp));
     await reading(dev, page, a, b);
     await tap(page, `[data-lang-card="${a}"] [data-item="model:${dir}~opusmt"] [data-drop]`);
@@ -364,14 +358,12 @@ if (REAL) {
     await sheetButton(page, /^Remove$/);
     let gone = false;
     for (let i = 0; i < 40 && !gone; i++) { gone = !(await exists(here)); if (!gone) await sleep(250); }
-    check('b4 removed from the Reading help: its folder is gone', gone);
-    check('b no page error', !errs.length, errs.join(' | '));
+    check(gone, 'b4 removed from the Reading help: its folder is gone');
+    check(!errs.length, 'b no page error', errs.join(' | '));
     await ctx.close();
   } finally {
     await dev.close();
   }
 }
 
-const failed = results.filter(r => !r.ok);
-console.log(`\n${results.length - failed.length} passed, ${failed.length} failed`);
-Deno.exit(failed.length ? 1 : 0);
+done();
