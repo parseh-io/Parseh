@@ -1076,6 +1076,20 @@ class MissingRows(unittest.TestCase):
                 ('लोग', 'लोग', 'NOUN', 'NN', {'Case': 'Nom', 'Gender': 'Masc', 'Number': 'Plur', 'Person': '3'}, None, 'root'),
                 ('थे', 'था', 'AUX', 'VM', {'Gender': 'Masc', 'Mood': 'Ind', 'Number': 'Plur', 'Tense': 'Past', 'VerbForm': 'Fin', 'Voice': 'Act'}, 's0.w3', 'cop'), ('।', '।', 'PUNCT', 'SYM', {}, 's0.w3', 'punct')]
         self.assertEqual(self._voc("hi", "वे इतने लोग थे।", rows, "इतने"), "so many")
+        # काफ़ी after के लिए / के लिये, "for": enough (the fresh draw worddraw3's live fault, «… दिनों के लिये काफ़ी खाना था»)
+        rows = [('दो', 'दो', 'NUM', 'QC', {'NumType': 'Card'}, 's0.w2', 'nummod'),
+                ('दिनों', 'दिन', 'NOUN', 'NN', {'Case': 'Acc', 'Gender': 'Masc', 'Number': 'Plur', 'Person': '3'}, 's0.w6', 'nmod'),
+                ('के', 'के', 'ADP', 'PSP', {'AdpType': 'Post'}, 's0.w2', 'case'), ('लिए', 'लिए', 'ADP', 'PSP', {'AdpType': 'Post'}, 's0.w2', 'case'),
+                ('काफ़ी', 'काफी', 'DET', 'QF', {'PronType': 'Ind'}, 's0.w6', 'det'),
+                ('पानी', 'पानी', 'NOUN', 'NN', {'Case': 'Nom', 'Gender': 'Masc', 'Number': 'Sing', 'Person': '3'}, None, 'root'),
+                ('है', 'है', 'AUX', 'VM', {'Mood': 'Ind', 'Number': 'Sing', 'Person': '3', 'Tense': 'Pres', 'VerbForm': 'Fin', 'Voice': 'Act'}, 's0.w6', 'cop'), ('।', '।', 'PUNCT', 'SYM', {}, 's0.w6', 'punct')]
+        self.assertEqual(self._voc("hi", "दो दिनों के लिए काफ़ी पानी है।", rows, "काफ़ी"), "enough")
+        rows = [('सफ़र', 'सफर', 'NOUN', 'NN', {'Case': 'Acc', 'Gender': 'Masc', 'Number': 'Sing', 'Person': '3'}, 's0.w5', 'nmod'),
+                ('के', 'के', 'ADP', 'PSP', {'AdpType': 'Post'}, 's0.w1', 'case'), ('लिये', 'लिये', 'ADP', 'PSP', {'AdpType': 'Post'}, 's0.w1', 'case'),
+                ('काफ़ी', 'काफी', 'DET', 'QF', {'PronType': 'Ind'}, 's0.w5', 'det'),
+                ('पैसे', 'पैसा', 'NOUN', 'NN', {'Case': 'Nom', 'Gender': 'Masc', 'Number': 'Plur', 'Person': '3'}, None, 'root'),
+                ('थे', 'था', 'AUX', 'VM', {'Gender': 'Masc', 'Mood': 'Ind', 'Number': 'Plur', 'Tense': 'Past', 'VerbForm': 'Fin', 'Voice': 'Act'}, 's0.w5', 'cop'), ('।', '।', 'PUNCT', 'SYM', {}, 's0.w5', 'punct')]
+        self.assertEqual(self._voc("hi", "सफ़र के लिये काफ़ी पैसे थे।", rows, "काफ़ी"), "enough")
 
     def test_persian_object_pronoun_and_such(self):
         rows = [('من', 'من', 'PRON', 'PRO', {'Number': 'Sing', 'Person': '1', 'PronType': 'Prs'}, 's0.w4', 'nsubj'),
