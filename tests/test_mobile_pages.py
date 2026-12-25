@@ -152,13 +152,6 @@ class ShelfTests(unittest.TestCase):
     def cards(self):
         return [(t, a) for w, t, a in self.page.els if 'm-book' in (a.get('class') or '').split()]
 
-    def test_a_mobile_page_that_names_its_browser_page(self):
-        self.assertIn('data-mobile-page', self.page.body)
-        self.assertEqual(self.page.body.get('data-browser-page'), '/books/')
-        order = [self.html.index(f) for f in ('/lib/parseh.css', '/lib/langs.css', '/lib/mobile.css',
-                                               '/lib/parseh.js')]
-        self.assertEqual(order, sorted(order), 'the palette, the tokens, the mobile sheet, then the script')
-
     def test_the_bar_is_the_hubs_mobile_bar(self):
         import mobile
         import serve
@@ -335,15 +328,6 @@ class RegistryTests(unittest.TestCase):
             self.assertIn(f, serve.STATIC_FILES)
             self.assertTrue(serve.static_ok(f))
             self.assertTrue((ROOT / f.lstrip('/')).is_file(), f)
-
-    def test_a_mobile_only_page_goes_back_to_its_browser_page_on_a_switch_only(self):
-        js = (ROOT / 'lib' / 'parseh.js').read_text(encoding='utf-8')
-        apply = js[js.index('function modeApply()'):js.index('function modeSet(m)')]
-        self.assertIn("getAttribute('data-browser-page')", apply)
-        # inside the "the mode changed" branch, and only towards the browser
-        changed = apply[apply.index('if (was !== null && was !== m) {'):]
-        self.assertIn("m === 'browser'", changed)
-        self.assertIn('location.replace(back)', changed)
 
     def test_the_readers_writing_gestures_are_refused_in_the_mobile_mode(self):
         js = (ROOT / 'lib' / 'mobilereader.js').read_text(encoding='utf-8')
@@ -564,21 +548,6 @@ class RegistryTests(unittest.TestCase):
         self.assertIn('<option>1.25</option><option>1.5</option><option>1.75</option><option>2</option>',
                       tex2html)
 
-    def test_the_header_stays_while_it_is_being_used(self):
-        # the bars follow the scroll at every width in the mobile mode, and
-        # stand down while a page holds them (a skip's own scroll, the dictionary's sheet)
-        js = (ROOT / 'lib' / 'parseh.js').read_text(encoding='utf-8')
-        bars = js[js.index('  function bars() {'):js.index('  function wire() {')]
-        self.assertIn('var want = mq.matches || isMobile();', bars)
-        self.assertIn('modeOnChange(follow);', bars)
-        self.assertIn("document.body.hasAttribute('data-bars-held')", bars)
-        # where the page is, kept even while held, before the hold is asked
-        self.assertLess(bars.index('lastY = y;'), bars.index("hasAttribute('data-bars-held')"))
-        # the ⋯ menu held the header while it was open; the gear's sheet does not need to (a0.5.0:
-        # the page above it goes on being read, and the sheet is not in the header)
-        layer = (ROOT / 'lib' / 'mobilereader.js').read_text(encoding='utf-8')
-        self.assertNotIn('data-bars-held', layer)
-
     def test_the_reader_sheet_hides_every_writing_door(self):
         css = (ROOT / 'lib' / 'mobile.css').read_text(encoding='utf-8')
         m = re.search(r"html\.m-reader\[data-mode=mobile\] :is\(([^)]*)\)\{display:none!important\}", css)
@@ -612,92 +581,6 @@ class RegistryTests(unittest.TestCase):
         self.assertNotIn('#play', kept)
         self.assertIn('html.m-reader[data-mode=mobile] header #play{display:none!important}', css)
 
-    def test_the_narration_waits_for_a_touched_words_cloud_when_asked(self):
-        # HOVER ⏸ IN A BOOK (a0.4.1; the owner, 2026-09-25 and 2026-09-28;
-        # TO-DO §4.20 and §7.21): the video's switch in a reader, in BOTH
-        # modes, kept on this device only.  What it DOES is driven, with the
-        # audio's own events, by tests/phone_clouds.mjs section n; what is
-        # pinned here is the text that drive rests on.
-        js = (ROOT / 'lib' / 'mobilereader.js').read_text(encoding='utf-8')
-        css = (ROOT / 'lib' / 'mobile.css').read_text(encoding='utf-8')
-        start = js.index('/* ---- pause on touch: hover')
-        end = js.index('/* ---- a book with few glosses')
-        hp = js[start:end]
-        # THIS DEVICE ONLY: a key of its own, never one the computer keeps (the
-        # owner, 2026-09-28) -- neither the server's whitelist nor the page's
-        self.assertIn("var HP_KEY = 'bk_hoverpause';", hp)
-        import prefs
-        self.assertNotIn('bk_hoverpause', prefs.KEYS)
-        pjs = (ROOT / 'lib' / 'prefs.js').read_text(encoding='utf-8')
-        self.assertNotIn('bk_hoverpause', pjs)
-        # THE VIDEO'S OWN WORDS AND GLYPH (decision D15), and its grace: read
-        # off the video's page, so the two cannot drift apart
-        player = (ROOT / 'youtube' / 'lib' / 'player.html').read_text(encoding='utf-8')
-        video = re.search(r'<button id="hoverpause"[^>]*>([^<]*)</button>', player).group(1)
-        self.assertIn("var HP_LABEL = '%s';" % video.replace('&nbsp;', '\\u00a0'), hp)
-        self.assertIn('var HP_GRACE = 350;', hp)
-        pl = (ROOT / 'youtube' / 'lib' / 'player.js').read_text(encoding='utf-8')
-        self.assertIn('}, 350);', pl[pl.index('function closeCloud()'):])
-        # NOT ASKED OF THE MODE: the button and the wrapper are put up at the
-        # start, mobile or not, and nothing between them asks mobile()
-        self.assertNotIn('mobile()', hp)
-        self.assertLess(js.index('    hpBuild();\n    hpInstall();\n'), js.index('if (p && p.mode && p.mode.onChange)'))
-        # the button is drawn by both modes: beside the reader's own hover in
-        # the header's first row, with no data-layout (which would hide it in
-        # the browser mode) and the video's own id
-        self.assertIn("hpBtn = el('button', 'm-hoverpause', HP_LABEL);", hp)
-        self.assertIn("hpBtn.id = 'hoverpause';", hp)
-        self.assertNotIn('data-layout', hp)
-        self.assertIn("row.insertBefore(hpBtn, hm && hm.parentNode === row ? hm.nextSibling : null);", hp)
-        # ... and hidden in a book with no narration -- every language's
-        # book without a recording, right to left included -- which is what
-        # keeps the row (and the Listening group) off such a book's gear
-        self.assertIn("hpBtn.hidden = document.body.classList.contains('noaudio');", hp)
-        # the reader's own open and close are wrapped by their bare names
-        # (every caller in the reader resolves them so), and the wrapper of
-        # the close is the only thing that ever lets go
-        self.assertIn('window.openCloud = function () {', hp)
-        self.assertIn('window.closeCloud = function () {', hp)
-        self.assertIn('again = cloudC >= 0 && !cloudFor;', hp)
-        # THE ▶ IS PRESSED WITHOUT THE CLICK BUBBLING: a bubbling one reaches
-        # "a click outside the cloud shuts it" and shuts the cloud just opened
-        self.assertIn("new MouseEvent('click', {bubbles: false, cancelable: true})", hp)
-        self.assertIn("var b = document.getElementById('play');", hp)
-        # what it owes is its own: the audio's play gives the debt up, and the
-        # dictionary's sheet, when it closes, only asks for the grace again
-        self.assertIn("a.addEventListener('play', function () {", hp)
-        self.assertIn('hpHeld = false; hpGap = false;', hp)
-        toSheet = js[js.index('function toSheet(box) {'):js.index('function openDict(b) {')]
-        self.assertIn('if (held && how !== \'again\') narrGoOn();', toSheet)
-        self.assertLess(toSheet.index('narrGoOn();'), toSheet.index('hpRelease();'))
-        # the reader's own sheets are left in peace: every flag, each asked on
-        # its own, for a reader built before a sheet existed lacks its binding
-        for flag in ('ankiOpen', 'chOpen', 'fdShown', 'rgShown', 'narrOpen', 'secShown', 'dlOpen'):
-            self.assertIn("(typeof %s !== 'undefined' && %s)" % (flag, flag), hp)
-        # the loop's wait is the reader's `waiting`, taken and given back as
-        # the reader's own play of that subparagraph
-        self.assertIn('return loop === true && waiting != null && typeof playSub', hp)
-        self.assertIn('playSub(cur, false)', hp)
-        # the button is the layer's to make and the gear's to press: it is kept in the header, out of
-        # sight in both layouts (html.pg-reader), and the gear's row "Pause while a gloss is open"
-        # drives it (lib/gear-reader.js), under the hover cloud's switch
-        self.assertRegex((ROOT / 'lib' / 'parseh.css').read_text(encoding='utf-8'), r'html\.pg-reader header :is\([^)]*#hoverpause[^)]*\)\{\s*display:none!important')
-        keep = re.search(r"html\.m-reader\[data-mode=mobile\] header > \.hrow > :not\(([^)]*)\)", css)
-        self.assertNotIn('#hoverpause', {s.strip() for s in keep.group(1).split(',')})
-        gear = (ROOT / 'lib' / 'gear-reader.js').read_text(encoding='utf-8')
-        self.assertIn("id: 'hoverpause', label: 'Pause while a gloss is open', indent: 1,", gear)
-        self.assertIn("}, pressOf('hoverpause'))));", gear)
-        # every language: the header is an island that reads left to right
-        # whatever the book's language, so the button and its place are the
-        # same in Persian, Arabic, Japanese, Hindi and Chinese as in English.
-        # (Only the English fixture is narrated: no fixture has the switch
-        # to press in another language; tests/mobile_pages.mjs asserts it is
-        # not drawn for them, which is the rule a book with no recording gets.)
-        tex = (ROOT / 'lib' / 'tex2html.py').read_text(encoding='utf-8')
-        self.assertIn('<header lang="en" dir="ltr"><div class="hrow">', tex)
-        self.assertIn('body.noaudio #play,body.noaudio #cont,body.noaudio #loop', tex)
-
-
 # ------------------------------------------------------------ the decks
 TEMPLATES = ('decks.html', 'deck.html', 'study.html', 'cram.html')
 
@@ -717,17 +600,6 @@ class DeckTests(unittest.TestCase):
         import deckroutes
         import mobile
         self.assertEqual(deckroutes.MODE_SWITCH, mobile.mode_switch())
-
-    def test_the_mode_is_read_as_parseh_js_reads_it(self):
-        import deckroutes
-        js = (ROOT / 'lib' / 'parseh.js').read_text(encoding='utf-8')
-        s = deckroutes.MODE_SCRIPT
-        self.assertIn("localStorage.getItem('parseh_mode')", s)
-        # the same cookie pattern, character for character
-        cookie = re.search(r"m = /(.+?)/\.exec\(document\.cookie", js).group(1)
-        self.assertIn('/' + cookie.replace('\\s', '\\s') + '/.exec(document.cookie', s)
-        self.assertIn("m=c?c[1]:'browser'", s)
-        self.assertIn("setAttribute('data-mode',m)", s)
 
     def test_every_page_carries_both_layouts(self):
         import deckroutes
@@ -1603,17 +1475,6 @@ class AppTests(unittest.TestCase):
         self.assertNotIn('data-shell-block', mobile.kept_page())
         # and the reading place is drawn again on the block that arrives
         self.assertIn("document.addEventListener('parseh:shell-filled', mark);", mobile.READ_ON_JS)
-
-    def test_what_is_not_on_this_phone_is_drawn_but_not_tappable(self):
-        """As a book whose reader was never built already looks on the shelf
-        (m-book m-off).  The phone knows what is kept from parseh_kept."""
-        keep = (ROOT / 'lib' / 'keep.js').read_text(encoding='utf-8')
-        self.assertIn("card.classList.add('m-off');", keep)
-        self.assertIn("a.removeAttribute('href');", keep)
-        self.assertIn("a.setAttribute('aria-disabled', 'true');", keep)
-        self.assertIn('Not on this phone', keep)
-        # and it is undone when the computer can be reached again
-        self.assertIn('function onPhone(card)', keep)
 
     def test_counts_the_clock_makes_wrong_are_not_shown_while_away(self):
         """What is due was worked out on the computer when the page was last

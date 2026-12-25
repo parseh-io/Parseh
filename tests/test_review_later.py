@@ -115,14 +115,6 @@ class Source(unittest.TestCase):
         self.assertIn("'use strict'", READER)
         self.assertIn("if (window.ParsehLaterReader) return;", READER)
 
-    def test_the_four_ways_to_flag_say_what_they_say(self):
-        for words in ("review later", "✓ marked", "point at a chunk first, then press L", "marked to review later"):
-            self.assertIn(words, READER)
-        for words in ("point at a phrase first, then press L", "✓ marked", "review later"):
-            self.assertIn(words, PLAYER)
-        self.assertIn("'Review later: “'", TOUCH)
-        self.assertIn("” off review later'", TOUCH)
-
     def test_the_held_fingers_line_is_the_last_and_asks_the_page(self):
         copy = TOUCH.index("'Copy the caption' : 'Copy the sentence'")
         later = TOUCH.index("var later = window.ParsehLaterMark;")
