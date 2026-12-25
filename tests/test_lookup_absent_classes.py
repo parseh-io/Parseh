@@ -13,7 +13,7 @@ forms the own dictionaries still miss, 12-25, gave one example of each; the form
 - Turkish, a name's apostrophe followed by the copula or a tense ending (Ankara'ydı, Paris'ti, İstanbul'daydı,
   Kemal'dir): the name, asking a proper noun (pos name), so Sen'dir is never the pronoun sen.
 
-And Hindi's plural -ें with nothing put back and a stem of five characters or more (a nuqta counts), made safe by a read."""
+And Hindi's plural -ें with nothing put back and a stem of four letters or more, made safe by a read."""
 import os
 import sys
 import unittest
@@ -89,19 +89,20 @@ class TurkishNameCopula(unittest.TestCase):
 
 
 class HindiPluralNotSafe(unittest.TestCase):
-    """Hindi's plural -ें with nothing put back and a stem of five characters (a nuqta is one) comes first among the -ें
-    rows and is NOT safe: read on every form it reaches in the pair text and the sentence collections (18), 1 was a verb
-    (खरीदें, let us buy -> the noun खरीद) that no part of speech tells apart; with the shipped hi.db the nuqta table
-    spells जातें ज़ातें, whose ज़ात it reached (core's red, 12-25).  No -ें row is safe."""
+    """Hindi's plural -ें with nothing put back and a stem of four letters (as the text wrote them) comes first among the
+    -ें rows and is NOT safe: read on every form it reaches in the pair text and the sentence collections (18), 1 was a
+    verb (खरीदें, let us buy -> the noun खरीद) that no part of speech tells apart (the coordinator's ruling, 12-25).
+    No -ें row is safe."""
 
     def test_the_plural_comes_first_and_no_ending_row_is_safe(self):
         rows = [r for r in lookup.rules(languages.get_or_default("hi"))["affixes"] if r.get("suffix") == "ें"]
-        self.assertEqual((rows[0].get("add") or "", rows[0].get("min_stem_length")), ("", 5))
+        self.assertEqual((rows[0].get("add") or "", rows[0].get("min_stem_length")), ("", 4))
         self.assertTrue(rows[0].get("label"))
         self.assertFalse([r for r in rows if r.get("safe")])
         for form in ("जातें", "ज़ातें", "दिखें", "खरीदें", "मंज़िलें", "दराज़ें"):
             self.assertFalse([r for rs in routes("hi", form).values() for r in rs if (r.rule or {}).get("safe")], form)
         self.assertIn("मंज़िल", routes("hi", "मंज़िलें"))      # still reached, by the unsafe row
+        self.assertIn("दराज़", routes("hi", "दराज़ें"))
 
 
 if __name__ == "__main__":
