@@ -1265,12 +1265,14 @@ class OnTheInstalledDictionary(unittest.TestCase):
         import analyzer
         if not (analyzer.available("ca", syntax=True) and analyzer.available("de", syntax=True)):
             self.skipTest("no parse here")
-        self.assertFalse(G.GLOSSGRAMMAR or G.GRAMMAR_VOC, "both off by default")
+        self.assertFalse(G.GLOSSGRAMMAR, "the tables' marks off by default")
+        self.assertTrue(G.GRAMMAR_VOC, "the vocabulary rule on by default (the coordinator, 12-25)")
         voc = lambda code, s: G.read_sentence(code, "en", s, [[0, len(s)]], levels=["dictionary", "analyzer"])[
             "chunks"][0]["voc"]
         ca, de = "Quan arribis, no diguis res.", "Niemand kam, falls er nicht rief."
-        with mock.patch.object(G, "GLOSSGRAMMAR", True):
+        with mock.patch.object(G, "GLOSSGRAMMAR", True), mock.patch.object(G, "GRAMMAR_VOC", False):
             self.assertNotIn("\\dw{quan}", voc("ca", ca))            # the tables alone: no entry, as before
+        with mock.patch.object(G, "GLOSSGRAMMAR", True):
             with mock.patch.object(G, "GRAMMAR_VOC", True):
                 v_ca, v_de = voc("ca", ca), voc("de", de)
         self.assertIn("\\dw{quan}{} when", v_ca)
@@ -1279,6 +1281,23 @@ class OnTheInstalledDictionary(unittest.TestCase):
         self.assertIn("\\dw{falls}{} in case", v_de)               # the table's gloss
         self.assertNotIn("\\dw{er}", v_de)
         self.assertNotIn("\\dw{und}", v_de)
+
+    def test_the_vocabulary_rule_speaks_for_a_function_word_only_and_keeps_its_endings(self):
+        # the grammar lane's sample at 035c2122 (coordinator 12-24): the GRAMMAR_VOC line dropped the named endings and
+        # reached content words whose unit holds a clitic (ar جريمة with ب, fa دانستن with نمی): 24 entries, the old
+        # one better.  A content word's entry is built as before; a function word's keeps what was stripped
+        ends = [{"label": "ـها", "name": "plural", "key": "pl"}]
+        content = {"unit": {"kind": "word"}, "lemma": "دانستن", "equivalent": "to know", "endings": [
+            {"label": "نمی", "name": "negative present", "key": "neg"}],
+                   "voc_rule": {"gloss": None, "base": None, "label": ""}}
+        before = dict(content); before.pop("voc_rule")
+        self.assertEqual(G._voc("fa", content, "dānestan"), G._voc("fa", before, "dānestan"))
+        self.assertIn("\\textit{-نمی} negative present", G._voc("fa", content, "dānestan"))
+        function = {"unit": {"kind": "grammar"}, "lemma": "بعضی", "equivalent": "", "endings": ends,
+                    "voc_rule": {"gloss": "some", "base": None, "label": ""}}
+        self.assertEqual(G._voc("fa", function, "ba'zi"), "\\dw{بعضی}{ba'zi} some; \\textit{-ـها} plural")
+        self.assertEqual(G._voc("fa", dict(function, voc_rule=None), "ba'zi"), "")     # on the Never gloss list
+        self.assertEqual(G._voc("fa", {k: v for k, v in function.items() if k != "voc_rule"}, "ba'zi"), "")  # off
 
     def test_a_form_of_a_headword_with_marks_is_the_same_word(self):
         # a04284d9 (core): _same unaccented the headword BEFORE reading its forms, so «açmak» was asked as "acmak"
