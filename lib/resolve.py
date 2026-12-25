@@ -415,9 +415,12 @@ def _own_form_rows(code, key, x, c, form, how0, seen):
                 i = owndict._id(code, x, eid)
                 if i not in seen:
                     seen.add(i)
-                    t = ", ".join(json.loads(tags or "[]"))
-                    out.append(_cand(key, i, head, how0 + [_step("form-row", "form of %s%s" % (
-                        head, " (%s)" % t if t else ""))], FORM))
+                    tl = json.loads(tags or "[]")
+                    t = ", ".join(tl)
+                    cd = _cand(key, i, head, how0 + [_step("form-row", "form of %s%s" % (
+                        head, " (%s)" % t if t else ""))], FORM)
+                    cd["tags"] = tl         # the door's "a form of X (ablative)", as the established lookup gives it
+                    out.append(cd)
     return out
 
 
@@ -429,8 +432,10 @@ def _forms(code, key, kind, x, c, form, engine, how0):
         out = _own_form_rows(code, key, x, c, form, how0, seen)
     elif kind == "engine":
         for eid, h, note in _engine_form_heads(c, form):
-            out.append(_cand(key, eid, h, how0 + [_step("form-row", "form of %s%s" % (
-                h, " (%s)" % note if note else ""))], FORM))
+            cd = _cand(key, eid, h, how0 + [_step("form-row", "form of %s%s" % (
+                h, " (%s)" % note if note else ""))], FORM)
+            cd["tags"] = [note] if note else []
+            out.append(cd)
     if out or engine is None or kind == "engine":
         return out
     refused = rules(code).get("form_note_refused")

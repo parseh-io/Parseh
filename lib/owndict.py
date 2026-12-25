@@ -1338,6 +1338,8 @@ def _resolved(code, word, via_forms):
         e["via"] = _VIA.get(last["step"], last["step"])
         if e["via"]:
             e["of"] = cd["headword"]
+        if e["via"] == "form":
+            e["tags"] = list(cd.get("tags") or ())      # the form row's grammar, which the door shows
         e["how"] = cd["how"]
         out.append(e)
     return out

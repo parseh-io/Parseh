@@ -11,6 +11,8 @@ where the established lookup answers it and either
   - the new one answers nothing, or
   - a headword the established lookup gives is not among the new one's (suis: suivre, the read of seed 1232).
 A part of speech of a headword that stays is counted apart ("readings"), never as lost: the door shows the headword.
+So is a form row's grammar ("notes": the door's "a form of X (ablative)") that the established lookup shows on an
+entry both give and the new one leaves out.
 
 Prints one line of counts, and writes every lost form with what it lost to --out (default work/lost/<code>.json),
 for the record's "lost" and for a reader to name each remaining loss's class.  The count was "a form left with no
@@ -38,15 +40,18 @@ def forms_of(code, path):
     return out
 
 
-def door(owndict, resolve, code, form, on):
+def door(owndict, resolve, code, form, on, notes=False):
     with resolve.reader(code, on):
-        return [(e["headword"], (e.get("pos") or "").lower()) for e in owndict.entries(code, form, quoted=True)]
+        es = owndict.entries(code, form, quoted=True)
+    if notes:
+        return {(e["id"], tuple(e.get("tags") or ())) for e in es if e.get("via") == "form"}
+    return [(e["headword"], (e.get("pos") or "").lower()) for e in es]
 
 
 def count(code, forms):
     _lookup, owndict = common.setup()
     import resolve
-    answered, readings, lost = 0, 0, []
+    answered, readings, notes, lost = 0, 0, 0, []
     for w in forms:
         old = door(owndict, resolve, code, w, False)
         if not old:
@@ -55,11 +60,15 @@ def count(code, forms):
         new = door(owndict, resolve, code, w, True)
         if [x for x in old if x not in new]:
             readings += 1
+        on = door(owndict, resolve, code, w, True, notes=True)
+        ids = {i for i, _t in on}
+        if [x for x in door(owndict, resolve, code, w, False, notes=True) if x[1] and x[0] in ids and x not in on]:
+            notes += 1
         gone = sorted({h for h, _p in old} - {h for h, _p in new})
         if not new or gone:
             lost.append({"form": w, "lost": gone, "established": old, "new": new})
     return {"code": code, "forms": len(forms), "answered": answered, "lost": len(lost),
-            "readings_lost": readings, "rows": lost}
+            "readings_lost": readings, "notes_lost": notes, "rows": lost}
 
 
 def main(argv=None):
@@ -72,8 +81,8 @@ def main(argv=None):
     out = a.out or common.work("lost", "%s.json" % a.code)
     with open(out, "w", encoding="utf-8") as f:
         json.dump(r, f, ensure_ascii=False, indent=1)
-    print("%s forms %d answered %d lost %d (a reading of a kept headword: %d) -> %s" % (
-        a.code, r["forms"], r["answered"], r["lost"], r["readings_lost"], out))
+    print("%s forms %d answered %d lost %d (a reading of a kept headword: %d; a form's grammar note: %d) -> %s" % (
+        a.code, r["forms"], r["answered"], r["lost"], r["readings_lost"], r["notes_lost"], out))
 
 
 if __name__ == "__main__":
