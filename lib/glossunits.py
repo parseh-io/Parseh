@@ -4088,12 +4088,30 @@ def _fa_noun_cue(w, words, gram):
     if prev is not None and not prev["_stop"] and (prev["fold"] in FA_NOUN_BEFORE or
                                                    (gram.get(prev["fold"]) or {}).get("class") in ("DET", "NUM")):
         return True
+    if prev is not None and not prev["_stop"] and _fa_ezafe_before(prev, w):
+        return True     # (after a noun's ezafe a modifier or a noun, never a finite verb: اثرِ چاپی)
     if nxt is None or w["_stop"]:
         return False
     if nxt["fold"] == "از" or nxt["fold"] in FA_COPULA:
         return True     # (before the copula a predicate, never a finite verb: این کتاب چاپی است)
     rel = {pw.relation for pw in w.get("_parse") or ()}
     return bool(rel & {"obj", "nsubj"}) and any((pw.upos or "") in ("VERB", "AUX") for pw in nxt.get("_parse") or ())
+
+
+FA_EZAFE_MARKS = ("\u0650", "\u0654")     # the kasra (اثرِ), the hamza of a ‑ه's ezafe (خانهٔ)
+FA_EZAFE_PARSE = False      # (the parse's ezafe too: off, measured below in IMPLEMENTED)
+
+
+def _fa_ezafe_before(prev, w):
+    """Is the word before a noun with its ezafe on it: written (a kasra, a hamza on its ‑ه), or, measuring only, the
+    parse's noun that this word modifies right after it."""
+    if (prev.get("word") or "").endswith(FA_EZAFE_MARKS):
+        return True
+    if not FA_EZAFE_PARSE:
+        return False
+    rel = {pw.relation for pw in w.get("_parse") or ()}
+    return bool(rel & {"amod", "nmod", "nmod:poss"}) and \
+        any((pw.upos or "") == "NOUN" for pw in prev.get("_parse") or ())
 
 
 def _fa_noun_under(code, w, want, register, L):

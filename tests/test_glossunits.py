@@ -4324,6 +4324,11 @@ class NounUnderAVerbForm(unittest.TestCase):
         self.assertEqual(self.read("بخشی از کتاب گم شد."), [("بخشی", "بخش", ["indefinite"])])
         self.assertEqual([x[1] for x in self.read("این کتاب چاپی است.")], ["چاپ"])
 
+    def test_after_a_written_ezafe(self):
+        # (the owner's own example: after a noun's ezafe a modifier or a noun, never a finite verb)
+        self.assertEqual([x[1] for x in self.read("این اثرِ چاپی را خواندم.")], ["چاپ"])
+        self.assertEqual([x[1] for x in self.read("نسخهٔ چاپی کتاب گم شد.")], ["چاپ"])
+
     def test_a_verb_stays(self):
         self.assertEqual([x[1] for x in self.read("تو به من پول بدهی.")], ["دادن"])
 
