@@ -39,7 +39,7 @@
       return;
     }
     done = true;
-    post({kind: 'captured', state: r.state, content: r.content, text: r.text || '', url: location.href});
+    post({kind: 'captured', state: r.state, content: r.content, found: r.found || 0, text: r.text || '', url: location.href});
     stop();
   }
   function begin(site) {

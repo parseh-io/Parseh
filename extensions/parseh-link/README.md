@@ -93,7 +93,8 @@ program with a browser check, which a person's browser passes, by itself or with
   on, so a second page in that tab is never read. A tab closed first is said as `dict-lost {why: 'closed'}`.
 - **What is handed over** goes to the Parseh tab that asked, and nowhere else: `dict-result {id, at, capture,
   text}`. `capture` is the seam's one shape (`docs/dictionary.md`, *Dehkhoda: the seam*), which the door posts
-  to `/dictionary/api/captured`: `{state: 'entry' | 'absent', source: 'dehkhoda', word, url, content}`.
+  to `/dictionary/api/captured`: `{state: 'entry' | 'absent' | 'unreadable', source: 'dehkhoda', word, url,
+  content, truncated?}`.
   - `content` is null for `absent`. For an entry it is `{summary: {shown, total} | null, blocks: [{key,
     dictionary, headword, pron, source, pos, body}]}`.
   - `key` is the entry's `data-key`. `body` is the entry's long text, or its short one where there is no long
@@ -102,8 +103,11 @@ program with a browser check, which a person's browser passes, by itself or with
   - `text` is the container's whole text, beside the capture; the door may ignore it.
   - All of it is text, from inside `.words-container` only: no link, no markup. It is rebuilt field by field
     (`sites.js` `answer()`, `cleanCapture()`) in the background and again in `parseh.js`.
-  - The capture stays under 200,000 characters of its JSON. A longer entry list loses its last blocks
-    (`summary.shown` then counts those kept); a single block too long is cut, ending with " …".
+  - The capture stays under 200,000 characters of its JSON, with whole blocks only, in order: nothing is ever
+    cut inside a block. Where blocks were left out (past that size, or past the 100 entries kept from one
+    page) the capture carries `truncated: {kept, of}`, and the door says "Parseh read the first n of m
+    entries" with the link. A first block over the limit is the one case that answers `state: 'unreadable'`,
+    with no content. The app answers the same way.
   - Only the first page of a list is read: `summary.total > summary.shown` means there is more on the site's page.
 - **It never** sends a request of its own, follows or presses anything, loads another page or word, or
   reads or keeps the site's cookies or any pass. Getting past the browser check is the person's, in that tab.

@@ -28,8 +28,9 @@
      dict-opened {id, url}        the word's page is open in a new tab
      dict-refused {id, why}       'press' (no press on the page), 'site', 'word', 'access', 'open'
      dict-waiting {id, why}       'check': the tab shows neither an entry nor "no entry" (the site's check)
-     dict-result {id, at, capture, text}   capture: {state: 'entry' | 'absent', source, word, url,
-                                  content} (sites.js answer(), docs/dictionary.md "Dehkhoda: the seam");
+     dict-result {id, at, capture, text}   capture: {state: 'entry' | 'absent' | 'unreadable', source,
+                                  word, url, content, truncated?: {kept, of}} (sites.js answer(),
+                                  docs/dictionary.md "Dehkhoda: the seam");
                                   text: the container's text, beside it (the door may ignore it)
      dict-lost {id, why}          'closed' (the tab went before a reading), 'replaced' (a newer press),
                                   'reset' (the extension started again: press again) */

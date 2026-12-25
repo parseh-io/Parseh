@@ -119,7 +119,7 @@
     return b;
   }
 
-  /* THE READING.  {state: 'entry', content, text} | {state: 'absent', content: null} | {state: 'wait'}.
+  /* THE READING.  {state: 'entry', content, found, text} | {state: 'absent', content: null} | {state: 'wait'}.
      content = {summary: {shown, total} | null, blocks: [{key, dictionary, headword, pron, source, pos, body}]}
      and text, the container's whole text: text only -- no link, no markup, nothing of the page outside the
      container (docs/dictionary.md "Dehkhoda: the seam"). */
@@ -133,7 +133,7 @@
     var blocks = [];
     for (var i = 0; i < entries.length && i < MAX_BLOCKS; i++) blocks.push(block(entries[i], r, box));
     return {state: 'entry', content: {summary: summary(box.querySelector(r.summary)), blocks: blocks},
-            text: textOf(box).slice(0, MAX_TEXT)};
+            found: entries.length, text: textOf(box).slice(0, MAX_TEXT)};
   }
 
   /* What a capture may carry on, rebuilt field by field wherever it crosses a boundary (the background, the
@@ -155,30 +155,41 @@
     return {summary: s, blocks: blocks};
   }
   function size(x) { return JSON.stringify(x).length; }
+  var ROOM = 64;          // kept free under MAX_CAPTURE for the truncated mark
   /* The capture the door posts, in the seam's one shape:
-       {state: 'entry' | 'absent', source, word, url, content: null | clean()'s shape}
-     the whole under MAX_CAPTURE characters (of its JSON): where an entry is longer, the last blocks are left
-     out (summary.shown then counts the blocks kept, so the door says "more on the site's page"), and a single
-     block too long is cut, ending with " …". Null where the word, the site or the address is not right. */
-  function answer(key, w, url, state, content) {
+       {state: 'entry' | 'absent' | 'unreadable', source, word, url, content: null | clean()'s shape,
+        truncated?: {kept, of}}
+     ONE BEHAVIOUR with the app (the coordinator, 2026-12-25): whole blocks only, in order, while the whole
+     stays under MAX_CAPTURE characters of its JSON; nothing is ever cut inside a block.  Where blocks were
+     left out -- past the size, or past the MAX_BLOCKS a page may give (`found`, the entries on the page) --
+     the capture says `truncated: {kept, of}`, and the door says "Parseh read the first n of m entries".  A
+     first block over the limit is the one case that answers 'unreadable' (no content).  The site's own
+     summary is left as the site says it.  Null where the word, the site or the address is not right. */
+  function answer(key, w, url, state, content, found) {
     var r = site(key), v = word(w);
-    if (!r || v === null || siteOf(url) !== r.key || (state !== 'entry' && state !== 'absent')) return null;
+    if (!r || v === null || siteOf(url) !== r.key) return null;
+    if (state !== 'entry' && state !== 'absent' && state !== 'unreadable') return null;
     var cap = {state: state, source: r.key, word: v, url: String(url).slice(0, 2000), content: null};
-    if (state === 'absent') return cap;
-    cap.content = clean(content) || {summary: null, blocks: []};
-    var blocks = cap.content.blocks, cut = false;
-    while (size(cap) >= MAX_CAPTURE && blocks.length > 1) { blocks.pop(); cut = true; }
-    var b0 = blocks[0];
-    while (b0 && size(cap) >= MAX_CAPTURE && b0.body.length > 2) {
-      b0.body = b0.body.slice(0, Math.max(0, b0.body.length - (size(cap) - MAX_CAPTURE) - 3)) + ' …';
+    if (state !== 'entry') return cap;
+    var c = clean(content) || {summary: null, blocks: []};
+    var of = Math.max(c.blocks.length, whole(found));
+    cap.content = {summary: c.summary, blocks: []};
+    for (var i = 0; i < c.blocks.length; i++) {
+      cap.content.blocks.push(c.blocks[i]);
+      if (size(cap) >= MAX_CAPTURE - ROOM) { cap.content.blocks.pop(); break; }
     }
-    if (cut) cap.content.summary = {shown: blocks.length, total: Math.max(blocks.length, cap.content.summary ? cap.content.summary.total : 0)};
+    var kept = cap.content.blocks.length;
+    if (!kept && c.blocks.length) return {state: 'unreadable', source: r.key, word: v, url: cap.url, content: null};
+    if (kept < of) cap.truncated = {kept: kept, of: of};
     return cap;
   }
-  // a capture that came across a boundary, rebuilt: the same checks again
+  // a capture that came across a boundary, rebuilt: the same checks again; a truncated mark is kept only
+  // where it adds up (kept is the number of blocks it carries, of is more)
   function cleanCapture(c) {
     if (!c || typeof c !== 'object') return null;
-    return answer(c.source, c.word, c.url, c.state, c.content);
+    var t = c.truncated, n = c.content && Array.isArray(c.content.blocks) ? c.content.blocks.length : -1;
+    var found = t && typeof t === 'object' && whole(t.kept) === n && t.kept === n && whole(t.of) > n ? t.of : 0;
+    return answer(c.source, c.word, c.url, c.state, c.content, found);
   }
 
   root.ParsehLinkSites = {

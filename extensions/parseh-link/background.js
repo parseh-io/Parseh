@@ -144,7 +144,7 @@
       if (!m || typeof m !== 'object' || D.get(tab.id) !== d) return;
       if (m.kind === 'waiting') { toParseh(d.pid, {kind: 'dict-waiting', id: d.id, why: 'check'}); return; }
       if (m.kind !== 'captured') return;
-      var cap = S.answer(d.site, d.word, S.sameAsked(m.url, d.url) ? String(m.url) : d.url, m.state, m.content);
+      var cap = S.answer(d.site, d.word, S.sameAsked(m.url, d.url) ? String(m.url) : d.url, m.state, m.content, m.found);
       if (!cap) return;
       // once: the tab is forgotten before anything is passed on
       D.delete(tab.id);
