@@ -726,6 +726,21 @@ a.wbtn{display:inline-block;text-decoration:none;color:var(--accent-fg)}
   // reading, it is what you write, and English is what every book in the
   // toolbox is glossed in and what a book.json with no "gloss" means
   if (!saved.gloss) val('gloss', D.default_gloss);
+  // MAKE IT A BOOK from the Texts shelf (a0.8.7, lib/texts.js): the text, its language, gloss and title, handed over
+  // once in sessionStorage and taken here as the new book's first chapter; the text stays on the shelf
+  var givenVariety = '';
+  if (/[?&]from=text(?:&|$)/.test(location.search)) {
+    var given = null;
+    try { given = JSON.parse(sessionStorage.getItem('parseh_book_from_text') || 'null'); } catch (e) {}
+    try { sessionStorage.removeItem('parseh_book_from_text'); } catch (e) {}
+    if (given && typeof given.text === 'string') {
+      if (given.lang) val('lang', given.lang);
+      givenVariety = given.variety || '';      // set once applyLang has drawn the language's varieties
+      if (given.gloss) val('gloss', given.gloss);
+      val('title', given.title || '');
+      val('chtext', given.text);
+    }
+  }
   function save() {
     var o = {};
     FIELDS.concat(SAVE_ONLY).forEach(function (k) { o[k] = val(k); });
@@ -1548,6 +1563,7 @@ a.wbtn{display:inline-block;text-decoration:none;color:var(--accent-fg)}
   // the language and the gloss are applied -- and only then is a way chosen,
   // which performs the single gated render.
   applyLang();
+  if (givenVariety) { val('variety', givenVariety); applyLang(); }
   applyGloss();
   applyInto();
   var want = (location.search.match(/[?&]path=([a-z]+)/) || [])[1] || saved.path || '';

@@ -147,8 +147,14 @@ class HubTests(unittest.TestCase):
         # (and the chunks flagged to review later, a door for studying: a phone
         # may flag, list, go to, remove, test itself and copy -- lib/later.js)
         # (and the Words door, a0.8.0: words studied from sentences -- lib/words.js)
-        self.assertEqual(self.hrefs('mobile'), ['/', '/books/', '/youtube/', '/studio/', '/exercises/', '/words/', '/later/',
-                                                '/guide/', '/m/install/', '/licences/', project.GITHUB_URL, project.WEBSITE_URL, author.SITE_URL])
+        # (a0.8.7: the main doors are serve.py HUB_ORDER, the Dictionary's where its door is here: HUB_HAS)
+        import importlib.util
+        import serve
+        doors = {"books": "/books/", "videos": "/youtube/", "texts": "/texts/", "words": "/words/",
+                 "dictionary": "/dictionary/", "studio": "/studio/", "exercises": "/exercises/", "later": "/later/"}
+        hub = [doors[k] for k in serve.HUB_ORDER
+               if not serve.HUB_HAS.get(k) or importlib.util.find_spec(serve.HUB_HAS[k]) is not None]
+        self.assertEqual(self.hrefs('mobile'), ['/'] + hub + ['/guide/', '/m/install/', '/licences/', project.GITHUB_URL, project.WEBSITE_URL, author.SITE_URL])
         els = self.page.of('mobile')
         buttons = [a.get('data-parseh-mode') or ('theme' if 'data-parseh-theme' in a else a.get('data-pick'))
                    for t, a in els if t == 'button']
@@ -163,9 +169,9 @@ class HubTests(unittest.TestCase):
             self.assertNotIn(a.get('class'), ('addr', 'foot'))
         mobile = self.html[self.html.index('class="hub-mobile"'):]
         # the reading help moved into Settings (TO-DO §11.10) and has no door
-        # here either: it is reached from a reader's own links
-        for word in ('/anki/', '/clips/', '/lookup/', '/settings/reading-help/', '/add/', 'stop',
-                     'Anki', 'dictionar'):
+        # here either: it is reached from a reader's own links (the Dictionary door of a0.8.7 looks words up and
+        # sets nothing up: it is a door for reading)
+        for word in ('/anki/', '/clips/', '/lookup/', '/settings/reading-help/', '/add/', 'stop', 'Anki'):
             self.assertNotIn(word, mobile)
 
     def test_a_mobile_door_counts_what_the_browser_door_counts(self):

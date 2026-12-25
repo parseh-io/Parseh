@@ -834,7 +834,7 @@ always there for an action used now and then takes a tenth of a phone's height (
 Decision 5 holds (1, 2, 2, 3). Two things are added:
 
 * **The column widens with the form:** 760 px on a tablet upright, 1180 px on a tablet sideways (today 880 px in
-  both: 200 px empty on each side sideways). The hub's doors go 1, 2, 2, 3 like the shelves.
+  both: 200 px empty on each side sideways). The hub's doors go two to a row in every form but the wide one, which has four (a0.8.7: serve.py `HUB_ROWS`).
 * **A language's group is a block** (question 3). A language with fewer things than there are columns takes only
   their width, and the next language starts beside it; its heading stays above its own cards. Today the seeded
   shelf on a tablet sideways (seven languages, one book each) is seven rows of one card, two thirds of each row

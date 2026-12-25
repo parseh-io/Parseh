@@ -73,6 +73,19 @@ def serve_tree(tmp, port):
         import applyhold                 # a sync's write held, for a kill in the middle of it (a0.7.5)
         applyhold.install(tmp)
 
+    # THE MEANING COUNT'S FOLDERS (a0.8.7, lib/glosscorpus.py): the tree's own, empty -- never the checkout's corpus/
+    # (the Words door's sentences, read) nor its lexicon/ (where a count writes its work folder and its file).  A
+    # drive once forced a `gloss-count` job on a partner, which then read the checkout's real collection and began
+    # writing lexicon/fa-en.corpus.db.work/ beside the dictionaries (2026-12-25)
+    import glosscorpus
+    glosscorpus.CORPUS_DIR = str(tmp / "corpus")
+    glosscorpus.LEXICON_DIR = str(tmp / "lexicon-counts")
+    os.makedirs(glosscorpus.CORPUS_DIR, exist_ok=True)
+    os.makedirs(glosscorpus.LEXICON_DIR, exist_ok=True)
+    # THE TEXTS SHELF AND ITS SENTENCE STORE (a0.8.7, lib/texts.py): the tree's own -- never the checkout's texts/
+    import texts
+    texts.STORE = str(tmp / "texts")
+
     import books
     books.BOOKS_DIR = str(tmp / "root" / "books")
     os.makedirs(books.BOOKS_DIR, exist_ok=True)
@@ -189,6 +202,28 @@ def fake_jobs(serve, fake):
     syncjobs.DEADLINE = float(fake.get("deadline", syncjobs.DEADLINE))
     syncjobs.CAPS_TTL = float(fake.get("caps_ttl", syncjobs.CAPS_TTL))
     syncjobs.TIMEOUT = float(fake.get("timeout", syncjobs.TIMEOUT))
+    if fake.get("gloss") is not None:
+        # Parseh glosses here (a0.8.7, part A): tests/glossjob_harness.py's stand-in seam, `gloss` seconds a sentence,
+        # and the reader built again after a landing with its climb to lib/ as the hub's own path
+        import glossjob_harness
+        import glossjob
+        import mobile_harness
+        from pathlib import Path as _P
+        glossjob_harness.fake_seam(float(fake["gloss"]))
+
+        def rebuild(book):
+            try:
+                mobile_harness.built_reader(_P(book))
+            except SystemExit as e:
+                return {"ok": False, "error": str(e)[-400:]}
+            return {"ok": True, "error": ""}
+        glossjob.REBUILD = rebuild
+    if fake.get("gloss_none"):
+        # no dictionary for anything here: Parseh cannot gloss on this install
+        import glossjob
+        glossjob.installed = lambda code, gloss, variety=None: {
+            "can": False, "levels": [], "have": "", "missing": "dictionaries", "pair": "?", "json": {},
+            "say": "For this pair no dictionary is installed, so Parseh cannot gloss it yet."}
     if fake.get("no_numpy"):
         # this install's Python "lacks" NumPy: estimating by the sound cannot run here
         serve.load_wavealign = lambda: (None, "estimating by the sound needs numpy, which the Python "

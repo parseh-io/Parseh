@@ -447,7 +447,7 @@ SCRIPT = r"""
         return '<dt>Glosses in ' + esc(x.name) + ', from ' + esc(x.from) + '</dt><dd data-wm-write="' + esc(x.code) +
           '" data-wm-from="' + esc(x.source) + '"' + (x.divide ? ' data-wm-divide' : '') + '>' +
           (x.untested ? 'not tested: no sentences people translated are here for this pair, so it was asked nothing ' +
-           'and the gloss is made word by word. Fetch them in <a href="/settings/reading-help/#sentences-' + esc(x.source) + '-' + esc(x.code) + '">Settings → Reading help</a>' +
+           'and the gloss is made word by word. Fetch them in <a href="' + (document.documentElement.getAttribute('data-app') ? '/m/settings/reading/' : '/settings/reading-help/') + '#sentences-' + esc(x.source) + '-' + esc(x.code) + '">Settings → Reading help</a>' +
            ', then ask it again.'
            : did.length ? did.join('; ') + '; the rest made word by word' : 'nothing: made word by word') + '</dd>'; }));
       h += '<dl class="facts">' + (rows.length ? rows.join('') : '<dt>Earned</dt><dd>nothing: no language here has a dictionary and a corpus to ask it about</dd>');

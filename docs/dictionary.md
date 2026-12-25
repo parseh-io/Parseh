@@ -1,0 +1,443 @@
+# The Dictionary door (a0.8.7)
+
+The contract of the door **Dictionary**, beside Books, Videos, the Studio, Exercises, Words and Review later. It is
+written before the code because the Android app is built against it. The code is `lib/dictdoor.py` (routes and
+answers), `lib/dictdoor.js` and `lib/dictdoor.css` (the pages).
+
+## What the door is
+
+The dictionaries written IN the language being read, opened and searched: a language's words explained in that
+language (`lib/owndict.py`, `dict/<code>.own.<key>.db`, the sources `lib/languages.json` declares under `own_dicts`).
+Not the bilingual dictionaries, with one exception: English's own dictionary is the bilingual `dict/en.db`, the
+English Wiktionary's English entries, which `owndict` reads as English's source `bilingual`.
+
+An entry is shown as the dictionary has it. Three controls, each its own button, add to it:
+
+- **Translate.** Each definition and example translated by the translators installed for the pair, under the
+  original, marked as a machine's translation with the translator's credit.
+- **Gloss with Parseh.** Each definition and example glossed by Parseh's own engine (`lib/glossing.py`), drawn as the
+  reader draws a glossed line. Nothing is glossed before the press. A gloss, once made, is kept and reused.
+- **Have an LLM review it.** The review of the gloss by the review skill of a0.8.7. That skill is not built: the
+  control is drawn only where `dictdoor.REVIEW_SKILL` is on (off in a0.8.7). It reads the stored doubt record
+  (`glossing.review_pending`, `glossing.reviewed`; the contract `TODOs/a0.8.7-lanes/SEAM-joint-division.md`).
+
+## The languages
+
+Every language of the registry has at least one declared source (English through its bilingual dictionary). Sizes
+measured on the dict lane's builds of 2026-12-22 (rules 2):
+
+| Language | Source | Download | On disk | Entries |
+|---|---|---|---|---|
+| Persian | Persian Wiktionary | 19 MB | 31 MB | 83,223 |
+| Arabic | Arabic Wiktionary | 23 MB | 36 MB | 18,375 |
+| Arabic | Wikidata's Arabic lexemes | 500 MB | 28 MB | 10,157 |
+| Italian | Italian Wiktionary | 44 MB | 82 MB | 68,486 |
+| Japanese | Japanese Wiktionary | 67 MB | 85 MB | 123,900 |
+| French | French Wiktionary | 755 MB | 466 MB | 553,043 |
+| German | German Wiktionary | 314 MB | 268 MB | 193,232 |
+| Turkish | Turkish Wiktionary | 49 MB | 61 MB | 193,879 |
+| Turkish | KeNet, the Turkish WordNet | 54 MB | 41 MB | 110,013 |
+| English | English Wiktionary (the dictionary itself) | as the dictionary | ~420 MB | 811,290 |
+| Hindi | Hindi Wiktionary | 58 MB | 85 MB | 188,320 |
+| Spanish | Spanish Wiktionary | 104 MB | 99 MB | 148,517 |
+| Chinese | Chinese Wiktionary | 230 MB | 46 MB | 78,633 |
+| Catalan | Catalan Wiktionary | 52 MB | 40 MB | 44,974 |
+
+A variety (Arabic's `ar-eg`, ...) reads its base language's dictionaries. A language with nothing installed shows
+its declared sources, each with its size and licence and a **Get** button that runs the same download as Settings →
+Reading help.
+
+## Finding a word
+
+`GET /dictionary/api/search?lang=<code>&q=<text>` searches in this order and gives each hit once:
+
+1. **The word itself**: its headword as written or folded (`owndict.fold`), through a redirect, through the form
+   table (an inflected form leads to its lemma): `owndict.entries(code, q)`, the senses in the page's order. `via` says which:
+   `""`, `"redirect"`, `"form"` (with `of`, the lemma, and `tags`, the form's).
+2. **Where 1 found nothing, the word's lemmas by the means this computer or device has**, tried in this order, each
+   only if it is installed, and each looked up as in 1 (`via: "lemma"`, with `how`, the means and the change it made):
+   - the **analyzer** of the language (`analyzer.analyze`), where one is installed;
+   - the **bilingual dictionary**'s lemmas (`lookup.look_up`, no model), where that dictionary is installed. Persian
+     می‌روم reaches رفتن this way, since the Persian Wiktionary lists few forms;
+   - the language's **own endings** (`lib/lang/<code>.lookup.json`, the affix rules of `lookup._routes`), which need
+     no other file: the means of a device that holds only the own-language dictionary. The shallowest change that
+     finds an entry wins (Japanese 食べた → 食べる, Persian کتاب‌ها → کتاب). Hindi has no such rules.
+3. **The longer entries the word belongs to**: idioms, compound verbs, proverbs (`owndict.units`).
+4. **Headwords that begin with the text**, as suggestions (at most 20).
+
+Where nothing is found the answer says why, so the page never says only "nothing found":
+
+- `nowhere`: the form rows whose lemma has no entry in this file (`{"of": "andare", "tags": "..."}`): "andavo is a
+  form of andare, which this dictionary has no entry for";
+- `missing`: the means not installed that would have been tried, each `{"what": "analyzer" | "bilingual" | "endings"
+  | "dictionary", "words": "..."}`, and the page links each to the Settings page that installs it.
+
+3. **The longer entries the word belongs to**: idioms, compound verbs, proverbs (`owndict.units`).
+4. **Headwords that begin with the text**, as suggestions (at most 20).
+
+The answer:
+
+```json
+{"ok": true, "lang": "fa", "q": "دست",
+ "entries": [{"id": "fa.wiktionary:1234", "headword": "دست", "pos": "noun", "kind": "word", "via": "",
+              "source": "fa.wiktionary", "first": "the first definition, plain text", "senses": 7}],
+ "units": [{"id": "...", "headword": "دست از پا درازتر", "kind": "idiom", "source": "fa.wiktionary"}],
+ "starting": [{"id": "...", "headword": "دستان", "kind": "word", "source": "fa.wiktionary"}],
+ "sources": [{"id": "fa.wiktionary", "name": "Persian Wiktionary", "licence": "CC BY-SA 4.0", "url": "...",
+              "installed": true, "entries": 83223, "download": 18849844, "size": 32530432}],
+ "nowhere": [], "missing": []}
+```
+
+## Every dictionary in its own right
+
+The owner, 2026-12-25: *"and that holds also for the other languages and other multiple sources of dictionaries
+within the software itself"* — every source is another dictionary, never a fallback.
+
+- **A search** shows the word in each dictionary that has it, each in a block of its own under its name and credit,
+  in the registry's order (`lib/languages.json`). None is hidden and none merged: two dictionaries' entries of one
+  headword are both listed.
+- **Each dictionary is searched for itself.** One with no exact hit is still read by form, through another
+  dictionary's own "form of" row, the analyzer, the bilingual look-up and the endings, even when another dictionary
+  has the word as written. Its longer entries and its headwords that begin with the word are its own, each row
+  naming its dictionary. (These ways are temporary: the dict lane's one resolver, "a written form → the entries it
+  may belong to", replaces them once it is named.)
+- **An entry's page** names the same word in every other dictionary that has it, and its own other pages, in a
+  block each. An entry opens on its own page, so its **Translate** and **Gloss with Parseh** are its own, kept per
+  entry and so per dictionary.
+- **Every block folds.** With one dictionary there is one block. With more, a line at the top names them all and
+  what each found, as links to the blocks. With four, there are four blocks in the registry's order, each open where
+  it found something, each folded with a tap, and a block that found nothing says so in one line.
+- The answer: `search` gives `groups: [{"source", "name", "licence", "url", "entries", "units", "starting",
+  "tried"}]`, and `entries`, `units`, `starting` are the groups' rows one after another. `entry` gives
+  `elsewhere: [{"source", "name", "licence", "entries"}]`.
+- Driven on Turkish *ev* and *evler*, in Wiktionary and KeNet: `TODOs/a0.8.7-dictdoor/shots/sources/`.
+
+## Online dictionaries
+
+The owner, 2026-12-25, verbatim: *"I have decided also how to fix the dehkhoda usage within dictdoor; instead of
+installing the dictionary (the dictdoor will use the wikitionary entries for persian mainly) for the lacking words
+that are instead present in the dehkhoda dictionary, it just connects to https://dehkhoda.ut.ac.ir/en/dictionary
+for that specific research and downloads the content for that specific word and uses it for it's translation and
+glossing, that is a fair use of their platform, of course that means it only works when connected online. This idea
+can be reused for the other languages if there is a similar situation with a very good official dictionary that we
+cannot download but that we can search online (some of them will even have APIs) this only concerns the
+dictdoor"* — and then: *"no actually give the option also when the wikitionary entry is present and the same
+always, this is not a fallback, is another supported dictionary"*.
+
+**The owner's choice of sources, 2026-12-25 ("The recommended set")**, beside Dehkhoda: Turkish, the Güncel Türkçe
+Sözlük of the Türk Dil Kurumu (sozluk.gov.tr, its `gts?ara=<word>` JSON); French, the Trésor de la langue française
+informatisé (cnrtl.fr/definition/<word>); Catalan, the DCVB (dcvb.iec.cat/results.asp?word=<word>); Arabic, the
+Doha Historical Dictionary (dohadictionary.org/dictionary/<word>: the vowelled spelling opens the entry, an
+unvowelled word gives a list of matches, shown under the dictionary's name for the person to press one). No other
+online dictionary is used. Chinese's Ministry dictionary is a download: an installed dictionary of the dict lane.
+
+**Dehkhoda is read in the person's own browser** (the owner, 2026-12-25: *"just make a thing that opens the browser
+page, the user clicks the CAPTCHA, and then the software captures the text automatically once the captcha is
+passed"*). Its site answers a program with a browser check (ArvanCloud), so Parseh's server, scripts and tests never
+ask it. The person's own browser opens the word's page; the person passes the check there if one appears (in the
+owner's Firefox none did); the Parseh link extension (Firefox) or the app reads that one page and hands its entry to
+the door. The section "Dehkhoda: the seam" below is the contract between the door, the extension and the app.
+
+- **Data, not code.** `lib/onlinedicts.json` holds a row per dictionary: key, language, the name shown, who made it,
+  the credit, how to ask (`kind`), the address asked, the link to the word's page, and what the reader looks for.
+  `lib/onlinedict.py` has one reader per kind of answer: `json` (TDK), `page` (the entry in the page, or in a JSON
+  state inside it: TLFi, DCVB), `list` (an entry, or a list of matching entries each with its own address: Doha).
+- **Another dictionary, never a fallback.** A search shows a block for each online dictionary of the language beside
+  the installed ones, always, whether or not they have the word: "Look up <word> in <name>".
+- **Asked only on the press**: one request for that word. Nothing is asked before a press, by a search, an entry
+  page, a translation or a gloss, and never in a loop, for a list, from the engine, the Words door or a build. A
+  list's match is asked only when it is pressed.
+- **Its answer is an entry of its own**, `online.<key>:<word>`, with its source, the credit, the link to the word's
+  page and the day it was asked, and its own **Translate** and **Gloss with Parseh**. When an installed dictionary
+  has the word too, both are shown, each in its own right.
+- **Kept on this install only** (`<root>/dictionary/online/`): a word fetched before is shown from there with
+  **Fetch again**. In no pack, export, copy or sync.
+- **A word the site does not have** is said so ("<name> has no entry for <word>") and remembered for a day.
+- **An answer it cannot read fails closed**: "Parseh could not read the answer", with the link to the page. Nothing
+  is guessed, and nothing that failed is kept.
+- **Offline** the block stays; a press says at once, in words, that the dictionary is online and cannot be reached
+  now (a deadline of `WAIT`, 12 s). It never spins.
+- **One switch**, "Look words up in online dictionaries", on by default (`config/online-dictionaries.json`; shown on
+  the door's home, and offered to the pages lane for Settings). Off, no block is shown and nothing leaves the install.
+- **On a device** the device asks the site itself (its own serve.py): no job is sent.
+- The routes: `GET /dictionary/api/online?lang=&q=` → `{"on", "rows": [{key, name, by, credit, kind, kept}]}`;
+  `POST /dictionary/api/ask {"lang", "key", "word", "path"?, "again"?}` → the answer (`state` entry | list | absent |
+  unreadable | offline | off); `POST /dictionary/api/online-switch {"on"}`.
+
+## Dehkhoda: the seam
+
+Fixed 2026-12-25 for the three lanes that build it: the door (this file, `lib/onlinedict.py`, `lib/dictdoor.js`),
+the extension (`extensions/parseh-link`, its README, docs/network.md) and the app (the Android repository). The site
+row says how it is read (`"kind": "capture"`): the mechanism is general, a row of that kind is read only through a
+person's browser, and only Dehkhoda has one.
+
+**The row** in `lib/onlinedicts.json`: key `dehkhoda`, language `fa`, name «لغت‌نامهٔ دهخدا», by the Dehkhoda Lexicon
+Institute (University of Tehran), kind `capture`, the word's page
+`https://dehkhoda.ut.ac.ir/en/dictionary/<the word, percent-encoded UTF-8>` (the word as the last path piece: no id,
+no query; the owner's address bar, 2026-12-25). `onlinedict.ask` refuses a `capture` row: the server never asks it.
+
+**Which way the door takes**, in this order, when the block is drawn:
+
+1. **The app** (`window.ParsehApp.onlineDictionary` exists): the button "Look up <word> in Dehkhoda" calls
+   `ParsehApp.onlineDictionary.lookUp("dehkhoda", word)`, which returns a promise of the capture below, or
+   `{"state": "closed"}` (the person closed the view) or `{"state": "unreadable"}`. The page never passes an address.
+2. **The extension**: the page sends `{to: 'parseh-link', kind: 'ask'}` as the video door does; a `hello` whose
+   `dict` is `{v: 1, sites: [...'dehkhoda'...], access: true}` means it can read Dehkhoda. The press sends, in the
+   click handler itself (the extension refuses a lookup without the page's user activation),
+   `{to: 'parseh-link', kind: 'lookup', site: 'dehkhoda', word, id}`; `id` is the door's token (at most 64
+   characters of `[A-Za-z0-9_.:-]`), `word` 1–64 characters with no control character. The extension builds the
+   address itself and opens it in a new tab linked to the Parseh tab. Its answers carry the `id`:
+   - `dict-opened {id, url}` → the block says "Dehkhoda is open in another tab: its entry is read into Parseh as
+     soon as it is there. The site may ask you to confirm you are a person; do that in the tab."
+   - `dict-waiting {id, why: 'check'}` → the same line, with "Finish the check in the Dehkhoda tab."
+   - `dict-result {id, at, capture}` → the door posts `capture` (below) to its route.
+   - `dict-lost {id, why}`: `closed` → "The Dehkhoda tab was closed before its entry was read." and the button
+     again; `reset` (the extension restarted) → the same, said so; `replaced` → nothing (a newer press wins, the
+     earlier tab is never read).
+   - `dict-refused {id, why}` (`press`, `site`, `word`, `access`, `open`) → for `open` "Firefox would not open the
+     Dehkhoda tab." and the button again; otherwise the line of point 3, or for `access` "Firefox
+     no longer lets the Parseh link extension read Dehkhoda: allow it in the extension's settings."
+   A `hello` with no `dict`, or one without `dehkhoda`, is an extension too old: the update is offered as on the
+   video page (`lib/linkext.py`'s `offer()`, carried to the page as the door's `link_xpi`).
+3. **Neither** (another browser, a device's browser, no extension, the access taken away): the control is a link
+   that opens the word's page on the site in a new tab (`target="_blank" rel="noopener noreferrer"`), with one line:
+   "Reading this entry into Parseh needs the Parseh link extension in Firefox." and a link to its guide page.
+   Nothing else: the door does not ask the site.
+
+**The capture** (one shape from the extension and the app, so the door has one reader):
+
+    {"state": "entry" | "absent" | "unreadable",
+     "source": "dehkhoda",
+     "word": "<the word asked>",
+     "url": "https://dehkhoda.ut.ac.ir/en/dictionary/<the word percent-encoded>",
+     "content": null | {
+       "summary": {"shown": n, "total": n} | null,
+       "blocks": [{"key": "<the block's data-key, or \"\">",
+                   "dictionary": "<.glossary-text>", "headword": "<.word>", "pron": "<.pronunciation>",
+                   "source": "<.source>", "pos": "<.grammatical-identity>",
+                   "body": "<.definitions .full-text, else .definitions .short-text: whitespace collapsed,
+                            UNSPLIT, the site's || kept as they stand>"}]}}
+
+- Every field is the element's text, whitespace collapsed: no markup, no links, nothing outside `.words-container`;
+  a missing field is `""`. At most 100 blocks; the whole capture under 200,000 characters.
+- `absent` is the page whose container holds `.list-view .empty` ("No results found."), with `content` null.
+  Anything else (the browser check, a page still loading, an error page) is not an answer: the capturer waits.
+- Only the page the person opened is read: never a link followed, never a second page, so `summary.total` above
+  `summary.shown` is said on the entry as "more on the site's page".
+- The extension's own fields beside it (`text`, split `senses`) are not needed; the door ignores them.
+- **Too long** (the coordinator's one behaviour, 2026-12-25): the capturer keeps whole blocks only, in order, while
+  the capture stays under 200,000 characters (and the first 100 blocks at most), and says what it left out in
+  `truncated: {"kept": n, "of": m}` at the top level, present only then (`kept` equal to the blocks handed over, `of`
+  greater). The entry then says "Parseh read the first n of m entries; open the page for the rest", with the link.
+  Where even the first block does not fit, the capture is `{"state": "unreadable", "source", "word", "url",
+  "content": null}`: the door says the entry is too long to read here, with the link, and keeps nothing.
+- The size is counted as `len(json.dumps(capture, ensure_ascii=False))` (characters, as the extension's
+  `JSON.stringify(capture).length`); a capture too long reaches the door already shortened by the capturer (the last
+  blocks left out and `truncated` set, as above).
+
+**The route**: `POST /dictionary/api/captured {"lang": "fa", "key": "dehkhoda", "capture": {...}}` → the same answer
+as `/dictionary/api/ask` (`state` entry | absent | unreadable, `entries`, `ids`, the credit, the link, the day). The
+server checks before it keeps anything: a `capture` row of that language; `capture.source` equal to the key;
+`capture.word` the word of the block; `capture.url` on `dehkhoda.ut.ac.ir`, path `/en/dictionary/<word>` whose last
+piece decodes to that word; the sizes above; every field a string. A capture that fails a check is "unreadable" and
+nothing is kept. A posted capture is never fetched again by the server; it is the page the person saw.
+
+**The reader** (`onlinedict.read_capture`) turns a capture into entries: one entry per block of the Dehkhoda
+dictionary itself (`dictionary` «لغت‌نامهٔ دهخدا», either spelling of its ة/ۀ); blocks of the site's other
+dictionaries are not read, and the entry says how many there were, with the link. The body's senses are split at
+`||`; the first sense loses the leading `[ pron ]` and `(pos)` the site repeats from the block's own fields; each
+sense keeps its sources in brackets as written. Each homograph block (its own `data-key`) is an entry of its own.
+
+**Kept** like every online answer (`<root>/dictionary/online/fa/dehkhoda/`), with `"via": "your browser"`, the
+page's address and the day; on this install only, in no pack, export, copy or sync. A kept entry shows **Read again**
+(the same press). An `absent` is remembered for a day, as for the others. The entry's id is
+`online.dehkhoda:<word>[#k]`; its Translate and Gloss with Parseh are those of any entry.
+
+**The app's part** (the Android repository builds it; nothing of it is in Parseh's pages but the call above):
+`ParsehApp.onlineDictionary.lookUp(site, word)` opens a full-screen view of the site's own page for that word only,
+with its own bar ("Dehkhoda · <word>", ✕); it follows no link the person taps and allows only the site's own
+same-host redirects (the check); it loads nothing from loopback or the app's host, opens no window, offers no
+download; its web data (cookies, storage, cache) is its own and wiped when the view opens and when it closes. As soon
+as the container holds entries or "No results found." it captures once, in the shape above, closes the view and
+resolves; the page then posts it to the route. The app's download of dictionaries needs nothing new from the app:
+the device fetches the same files through its own serve.py, as in "On a device" below.
+
+## An entry
+
+`GET /dictionary/api/entry?lang=<code>&id=<entry id>` gives the Entry of `owndict.entry(code, id)`
+(the senses in the page's order, the entry as the dictionary has it) as it is: `headword`, `pron`, `prons`, `hint`, `pos`, `kind`, `labels`, `under` (the entry a unit
+belongs under), `senses` (each `n`, `definition`, `labels`, `gov`, `examples`, `cited` [{text, ref, trans}],
+`synonyms`, `antonyms`), `related` [[rel, word]], plus:
+
+- `units`: the longer entries that hold the headword (as in search, part 3);
+- `source`: as in search's `sources`;
+- `sentences`: every text of the page that can be translated or glossed, in the page's order, each
+  `{"key": "s<sense n>" | "s<n>.e<m>", "text", "hash"}`. `hash` is the SHA-256 (hex, first 16) of the text after
+  NFC and trimming. The translations and glosses are keyed by it.
+- `kept`: what is already kept for these sentences, `{"translation": {hash: {...}}, "gloss": {hash: {...}}}`
+  (below), so that a revisit draws them at once.
+
+Pages: `/dictionary/` (your languages first, each with its installed sources and a search box), `/dictionary/<code>/`
+(the search, `?q=` filled in), `/dictionary/<code>/e/<entry id>` (an entry). A related word, a synonym, an idiom and
+a word of a definition each lead to its own search or entry.
+
+## Translating
+
+The page translates the entry's sentences into `to` (the reader's language for the pair, chosen on the page and
+remembered per language) through the page's seam, `ParsehMT.reading` (lib/mt.js), which runs whichever translator is
+installed for the direction, in the page or on the server, and falls back to the next one. The page then posts what it
+got to `POST /dictionary/api/keep {"lang", "id", "to", "kind": "translation", "items": [{"hash", "text", "by"}]}`,
+and it is kept per (pair, hash). `ParsehMT.has` is asked first; where it answers nothing:
+
+- **On a device with no translator for the pair** the page offers **Send to <computer>**, and each sentence becomes
+  one job of the existing kind `translate` (`lib/syncjobs.py`, the Words door's way: `wordsafter.where`, `ask`,
+  `follow`, `cancel`), offered to the computer chosen.
+  - Doors: `GET /dictionary/api/where?lang&to` (the paired computers and whether each can), `POST
+    /dictionary/api/send {"lang", "to", "id", "kind": "translate", "computer"}` -> `{"jobs": [{"hash", "job"}]}`,
+    `GET /dictionary/api/follow?jobs=<id,...>`, `POST /dictionary/api/cancel {"jobs"}`.
+  - What comes back is kept as a translation made here would be.
+
+A kept translation: `{"text", "by": {"name", "caution"}, "at"}`. It is shown under its original, the translator
+named, with the words "machine translation".
+
+## Each dictionary's credit, whole
+
+Wherever the door names an own dictionary (its block on a search, the source line at the foot, an entry's source
+line, the same word in another dictionary) it gives the source's `credit.by` from lib/languages.json in its own
+wording, never shortened (`by`). A licence may ask for it: the Ministry of Education's Revised Mandarin Chinese
+Dictionary (zh.moe, CC BY-ND 3.0 TW) asks for its sentence with the version. The door shows such an entry as stored,
+in traditional characters, with nothing converted to simplified and nothing cut.
+
+## Arabic: found through its analyzer
+
+Arabic's own dictionaries are reached through the analyzer. Measured by the forms lane (2026-12-25) on the dict
+lane's 2,000 Arabic running words, the Arabic Wiktionary leaves 12.9 % unfound without the analyzer and 7.1 % with
+it, and Wikidata's lexemes leave 22.7 % and 16.9 %. No further rule for Arabic's endings is added (a blind reader
+held 55 % of the broader rules' answers wrong). So on an install without the Arabic analyzer every Arabic search,
+found or not, opens with a line that says so (`notice`, `dictdoor.NEEDS_ANALYZER`), with *Linguistic analysis…*
+on a computer and the words "on a computer" on another device.
+
+## Glossing
+
+`POST /dictionary/api/gloss {"lang", "to", "id", "keys"?}` glosses the sentences not yet glossed (all of the entry's,
+or `keys`), at most `GLOSS_MAX` (40) texts a press. The page offers **Gloss the rest** after that.
+
+- **Through the sentence store** (the pages lane's `lib/texts.py`, docs/texts.md): each definition and example is
+  split into its sentences by `texts.split` and handed to `texts.gloss_sentences(code, to, sentences,
+  "dictionary:<entry id>")`. The store cuts them (`texts.chunks`, the cut a book added and glossed by Parseh gets),
+  glosses them one a call on the engine's own line, writes each sentence's translation where a translator is
+  installed, and stamps each record with what made it (`made`: levels, line, lexicon stamp). **The door cuts nothing
+  and keeps no gloss of its own.** The answer names the store's task; the page follows it at
+  `GET /dictionary/api/glossed ?lang&id&to&task` and draws what `texts.sentence` holds. A sentence glossed in a text,
+  in this entry or in another is glossed once, and the entry names its sentences so the store's tidy-up keeps them.
+- **The translation above the chunks** is the record's (the translator's name shown), unless **Translate** kept one
+  for that text in the door's own store, which comes first.
+- **What made it.** A sentence glossed when no translator was installed for the pair says so under its chunks
+  ("Glossed with the dictionary alone…", with *Install what this pair needs* → Settings → Reading help). Where this
+  install could now do better (a level installed since, the dictionaries changed, no `made` at all) the line names why
+  and offers **Gloss again**: the reasons are the store's own (`texts.better`, with `texts.here` asked once for the
+  entry), and the press hands those sentences to `texts.gloss_sentences(…, again=True)`, which glosses anew what
+  Parseh glossed (never a person's) and keeps the old record until the new one is written; a device sends it as the
+  gloss job with `again`.
+- **On a device** Parseh's engine never runs, whatever the device holds (and on a computer that cannot gloss the
+  pair the store raises): the door answers as every lendable door does
+  (`lib/jobs.js`): "Send to <computer>" makes one `gloss` job with surface `sentences` (the same sentences and
+  source). The computer glosses into its own store; the records come back by sync (`textsent` units), and the page
+  draws them as they arrive, saying meanwhile where the job is.
+
+The page draws a glossed sentence as the reader's glossed line: each chunk with its meaning under it, the sound
+where the language gives one, and the vocabulary line. A chunk whose stored doubt says Parseh was not sure carries
+the pages lane's quiet mark.
+
+## The review (hidden in a0.8.7)
+
+Where `REVIEW_SKILL` is on, an entry with kept glosses whose chunks `glossing.review_pending` names shows **Have an
+LLM review it**. It writes the request the review skill reads. Each chunk the review answers is stored through
+`glossing.reviewed(chunk, by, outcome)`. Nothing else of the review is built in a0.8.7.
+
+## On a device (app mode)
+
+The app runs Parseh's own server on the device, so the door there is the same code reading the device's own
+`dict/`.
+
+- **Getting a dictionary.** Settings → Reading help on the device lists each own-language dictionary the language
+  declares. Each shows the size to download, the size on disk once it is here, and Get, Update (where the file was
+  built by older rules or the source is newer) and Remove. They go through the same routes as the computer's Reading
+  help (`/lookup/api/plan`, `/lookup/api/getown`, `/lookup/api/dropown`, the body naming the source `{"key": "fa.wiktionary"}` as the computer's page sends it). Free space is asked
+  (`ParsehBridge.freeSpace`) before a download starts. The file is fetched from its source and built on the device;
+  nothing comes from a paired computer.
+- **Reading.** Search and the entry page read the local file only. They work with nothing else reachable.
+- **Translating** uses a translator on the device where the pair has one, otherwise the `translate` jobs above.
+- **Glossing** is always sent (the `gloss` kind above).
+- **What a device holds:** `dict/<code>.own.<key>.db` (as fetched there), and the kept translations and glosses in
+  its own store (`<root>/dictionary/<code>/`): a translation sent to a paired computer is kept on the device when
+  `follow` brings it back, so it reads again with no computer reachable. The store does not travel by sync in
+  a0.8.7.
+- **A second way to get the file: a copy from a paired computer** (below).
+
+## A copy from a paired computer
+
+The owner, asked whether another device may take a dictionary a paired computer has already built (2026-12-25):
+**"Yes, allow the copy".** It covers the own-language dictionaries of this door only, not the bilingual dictionary
+or any other download.
+
+- **Asked, never synced.** Nothing is copied unasked; a dictionary is still never a sync unit (docs/sync.md). Beside
+  Get, each own row on Settings → Reading help (the device's and the computer's) has **Get it from <computer>** for
+  each reachable paired computer that holds the file built, with its size. The size is said first and the free
+  space asked, as for Get.
+- **Over the pairing, no new transport.** Three ops on `lib/syncroutes.py`, called by `syncpeer.call`, the shape of
+  the jobs' `jobs.blob` (`lib/owncopy.py`):
+
+  ```
+  owndict.have   {}                                        -> {"ok", "files": [{"key", "file", "size", "mtime", "meta"}]}
+  owndict.digest {"key"}                                   -> {"ok", "key", "size", "sha256"}   (of the file as it is now)
+  owndict.blob   {"id": key, "inner": file, "offset", "length", "sha"} -> {"ok", "size", "chunk": sha256 of the bytes}, the bytes
+                                                         ({"ok": false, "error": "changed"} where the file is no longer that one)
+  ```
+
+  **What a giver answers.** Only a paired partner, over the pairing's mutual TLS (`lib/syncroutes.py` answers no one
+  else). Only for the own-language dictionaries the registry declares: the key is looked up in that list and the
+  path is the registry's; nothing from a request (key, file name, offset) is ever joined into a path, and anything
+  else ("../config/x", an unknown key, another file name) answers `not found`. Only where the giver **accepts jobs
+  from paired devices** (`syncjobs.switches()["accept"]`, Settings → Devices): the same switch, no new one; off,
+  `owndict.have` answers `ok: false` and the other two give nothing. `owndict.blob` carries the stated `sha`: the
+  giver gives a piece only of the file the digest was stated for (its size and time unchanged since), so a file
+  rebuilt or updated there while it is copied ends the copy, in words, and nothing mixed is kept.
+
+  `meta` is the built file's own meta table: `name`, `source`, `licence`, `url`, `revision`, `sha256` (of the dump it
+  was built from), `built`, `rules`, `language`, `format`. A giving install registers the ops at start
+  (`owncopy.register()`, beside `syncjobs.register()`).
+- **Checked before it is used.** The pieces arrive in `<sync home>/owncopy/<key>.<sha256>.part`, outside `dict/`, each
+  piece checked by its own sha256. Then the whole file is checked against the digest the giving computer stated, and
+  opened read-only: its meta must name this language and this source as this install declares them (`language`,
+  `format`, `licence` equal to the declared credit's), and its `rules` must be at least this install's `OWN_RULES`.
+  SQLite's `quick_check` must pass. The room is asked before the first piece: the rest of the `.part`, and the
+  file itself as well where `dict/` is on another disk than the sync home; too little is refused in words. Only then is it moved into `dict/` (`os.replace`, or a copy to a name the door
+  never reads and then `os.replace` where the two folders are on different disks). A file built by older rules is
+  refused in words: "<computer>'s copy was built by older rules (1; this Parseh reads 2): update it there, or get it
+  from its source". A damaged file is dropped and nothing is written to `dict/`.
+- **A cut is continued.** A connection lost mid-way keeps the `.part`: the row says how far it got, and the next
+  press continues from there (after the giving computer's digest is asked again: a file rebuilt there in between
+  starts over). French is 466 MB.
+- **The same file whichever way it came.** Remove removes it; the credit and licence shown are the source's (from
+  `lib/languages.json` and the file's meta), the same as where it was built. **Update** says why: "the source has a
+  newer one" (the declared revision or rules are newer than the file's), or "<computer> has a newer one" (its
+  copy's revision is newer, or the same revision built by newer rules).
+
+The page's routes, on every install:
+
+```
+GET  /dictionary/api/copies?lang=<code>   -> {"ok", "keys": {key: {"from": [{"id", "name", "size", "revision", "built",
+                                               "rules", "newer", "refused"}], "source_newer"}}, "copying": {...}}
+POST /dictionary/api/copy   {"key", "computer"} -> {"ok", "copying": {key: state}}   (starts, or continues a cut one)
+POST /dictionary/api/stop   {"key"}             -> {"ok"}                            (the .part is kept)
+GET  /dictionary/api/copying                    -> {"ok", "copying": {key: {"state", "computer", "name", "done",
+                                                    "size", "said", "resumed_from"}}}
+```
+
+`state` is `asking`, `copying`, `checking`, `done`, `stopped` (a cut, or Stop: continued by the next press) or
+`refused` (with `said`, the reason in words).
+
+The app lists `/dictionary/` among its pages (`lib/appframe.py` `PAGES`, `lib/appbridge.js` `PAGES`,
+`lib/parseh.js` `MOBILE_PAGES`, the app bar's routes). The Android app adds `/dictionary/` to the shelves Back
+leaves from (`MainActivity.TOP`).

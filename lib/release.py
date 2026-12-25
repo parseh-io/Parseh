@@ -208,7 +208,9 @@ RUNNABLE = ("install.sh", "serve.sh", "build.sh", "Parseh.command", "serve.py")
 # where a person's own things live: a release carries only the scaffolding
 CONTENT = ("books/", "youtube/videos/", "markdown/library/", "exercises/", "clips/",
            "youtube/anki/", "config/", "dict/", "corpus/", "mt/", "components/", "texmf/",
-           "stt/", "llm-scoring/", "arasaac/", "analysis/", "sentmodel/", "lexicon/", "glossmodel/")
+           "stt/", "llm-scoring/", "arasaac/", "analysis/", "sentmodel/", "lexicon/", "glossmodel/",
+           "texts/",     # the Texts shelf and its sentence store (a0.8.7)
+           "words/")     # the Words door's learning state (a0.8.7)
 SCAFFOLDING = (".gitkeep", "README.md")
 # never in a release, whatever .gitattributes says
 NEVER = (".tls/", "tests/", ".github/", ".runtime/", ".parseh-update/", "dist/",

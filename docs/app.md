@@ -374,6 +374,22 @@ The launcher's stand-in (`tests/app_bridge.js`) offers `translator` only when it
 from a table the test gives, so that the whole Parseh side is tested without the app; it refuses a `spec` without
 every key above, as the app would (`tests/app_opusmt.mjs`, `tests/app_translators.mjs`).
 
+## The Texts shelf in the app (a0.8.7)
+
+The Texts shelf (`docs/texts.md`) is pages the app shows as it shows the others. What only the app can do:
+
+* **Its paths, for Back.** `/texts/` is the shelf, a top shelf like `/books/`: Back there leaves the app as it does on
+  the other shelves (`MainActivity.TOP`). `/texts/<folder>/<id>/` is one text (`<folder>` a language's folder such as
+  `persian` or `arabic-egy`, `<id>` twelve hex digits): Back goes back in the WebView's history, to the shelf it was
+  opened from. A text's page takes Back first while a chunk's sheet is open (`ParsehPage.pushBack`), and closes it.
+* **Nothing new for the glossing.** A device glosses nothing itself: *Gloss it* sends the `gloss` job through
+  `lib/jobs.js` (`ParsehJobs`, and `parseh:job-sent` on `document`, which the bridge already hears). The glosses come
+  back by sync. The page reads the text again on `onResume` (`parseh:resume`), so a text glossed while the app was in
+  the background is drawn when it comes back.
+* **Everything else is the pages':** Rows or Side by side, a chunk's sheet (*Review later*, a flag of kind `text`;
+  *Add to your words*, a link into the Words door), *Make it a book…* (a link to *Add a book*), the quiet mark on a
+  doubtful gloss.
+
 ### `window.ParsehPage`: what the app may ask of the page
 
 Defined on every page by `lib/appbridge.js` (loaded by `lib/parseh.js`, and named in the head of the studio's and

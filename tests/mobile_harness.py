@@ -191,6 +191,9 @@ def serve_it(tmp, port):
     if own.is_dir() and not own.is_symlink():
         import offline
         offline.LIB = str(own)
+    # THE TEXTS SHELF AND ITS SENTENCE STORE (a0.8.7, lib/texts.py): the tree's own -- never the checkout's texts/
+    import texts
+    texts.STORE = str(tmp / "texts")
     import books
     import make_index
     here = str(tmp / "root" / "books")

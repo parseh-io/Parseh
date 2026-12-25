@@ -1,0 +1,97 @@
+/* SPDX-License-Identifier: GPL-3.0-or-later */
+/* Parseh — the Dictionary door's pages (lib/dictdoor.py, lib/dictdoor.js, a0.8.7; docs/dictionary.md).
+
+   Every colour is a token parseh.css defines for its three themes (--bg, --card, --ink, --dim, --rule, --accent),
+   the light theme's colour behind it.  One column for both layouts, as the Words door is; a row is a finger's height
+   under the mobile mode or a coarse pointer. */
+.dd-main{max-width:780px;margin:0 auto;padding:18px 16px 12vh;
+  font:15px/1.55 -apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,system-ui,sans-serif;color:var(--ink,#241e21)}
+.dd-main h1.idx a.dd-up{color:inherit}
+.dd-line{color:var(--dim,#6b5f65);margin:-4px 0 14px}
+.dd-dim{color:var(--dim,#6b5f65)}
+.dd-small{font-size:13px}
+.dd-warn{color:var(--danger,#a32a3c)}
+.dd-card{background:var(--card,#fff);border:1px solid var(--rule,#e3d9dd);border-radius:12px;padding:14px 16px;margin:0 0 12px}
+.dd-card h2{font-size:17px;margin:0 0 4px}
+.dd-row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.dd-btn{font:inherit;font-size:14px;display:inline-flex;align-items:center;justify-content:center;gap:6px;
+  padding:6px 14px;min-height:34px;border:1px solid var(--rule,#e3d9dd);border-radius:8px;background:var(--bg,#f3eff1);
+  color:var(--ink,#241e21);cursor:pointer;text-decoration:none;-webkit-tap-highlight-color:transparent}
+.dd-btn:hover{border-color:var(--accent,#be3455)}
+.dd-btn:disabled{opacity:.55;cursor:default}
+.dd-btn[aria-pressed="true"]{border-color:var(--accent,#be3455);box-shadow:inset 0 0 0 1px var(--accent,#be3455)}
+.dd-primary{background:var(--accent,#be3455);border-color:var(--accent,#be3455);color:var(--accent-fg,#fff)}
+.dd-search{display:flex;gap:8px;margin:0 0 14px}
+.dd-search input{flex:1;min-width:0;font:inherit;font-size:17px;padding:7px 10px;border:1px solid var(--rule,#e3d9dd);
+  border-radius:8px;background:var(--card,#fff);color:var(--ink,#241e21)}
+.dd-search .btn,.dd-search button{font:inherit;padding:6px 16px;border-radius:8px;border:1px solid var(--accent,#be3455);
+  background:var(--accent,#be3455);color:var(--accent-fg,#fff);cursor:pointer}
+/* the door: a language a card, its sources under it */
+.dd-lang h2 .dd-native{font-weight:600}
+.dd-lang h2 .dd-en{color:var(--dim,#6b5f65);font-weight:400;font-size:14px;margin-left:6px}
+.dd-src{margin:6px 0;font-size:14px}
+.dd-src .dd-lic{color:var(--dim,#6b5f65);font-size:12.5px}
+.dd-src .dd-size{color:var(--dim,#6b5f65);font-size:12.5px;white-space:nowrap}
+.dd-lang .dd-search{margin:10px 0 0}
+.dd-none .dd-src{opacity:.85}
+/* results */
+.dd-hits{list-style:none;margin:0 0 14px;padding:0}
+.dd-hits li{border-bottom:1px solid var(--rule,#e3d9dd);padding:8px 2px}
+.dd-hits li:last-child{border-bottom:0}
+.dd-hits a.dd-head{font-size:18px;font-weight:600;color:var(--ink,#241e21);text-decoration:none}
+.dd-hits a.dd-head:hover{color:var(--accent,#be3455)}
+.dd-hits .dd-first{display:block;color:var(--ink,#241e21);margin-top:2px}
+.dd-meta{color:var(--dim,#6b5f65);font-size:13px;margin-left:6px}
+.dd-via{display:block;color:var(--dim,#6b5f65);font-size:13px}
+.dd-chips{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0 14px}
+.dd-chip{display:inline-flex;align-items:baseline;gap:6px;padding:3px 10px;border:1px solid var(--rule,#e3d9dd);border-radius:14px;
+  color:var(--ink,#241e21);text-decoration:none;font-size:15px;background:var(--card,#fff)}
+.dd-chip:hover{border-color:var(--accent,#be3455)}
+.dd-chip .dd-kind{color:var(--dim,#6b5f65);font-size:11.5px}
+.dd-h3{font-size:14px;font-weight:600;color:var(--dim,#6b5f65);margin:14px 0 4px;text-transform:none}
+.dd-why{background:var(--boxbg,#f7f1f3);border-left:3px solid var(--accent,#be3455);padding:8px 12px;border-radius:4px;margin:0 0 12px}
+.dd-why p{margin:4px 0}
+/* an entry */
+.dd-entry-head{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 12px}
+.dd-entry-head .dd-word{font-size:28px;font-weight:600}
+.dd-entry-head .dd-pron{color:var(--dim,#6b5f65);font-size:17px}
+.dd-tools{position:sticky;top:0;z-index:2;background:var(--bg,#f3eff1);padding:8px 0;margin:0 0 8px;
+  border-bottom:1px solid var(--rule,#e3d9dd)}
+.dd-tools .dd-said{flex-basis:100%;margin:2px 0 0;font-size:13.5px;color:var(--dim,#6b5f65)}
+.dd-senses{margin:0;padding:0 0 0 1.6em}
+.dd-senses > li{margin:0 0 12px}
+.dd-labels{color:var(--dim,#6b5f65);font-size:13px;font-style:italic;margin-inline-end:6px}
+.dd-def{display:inline}
+.dd-def .dd-w,.dd-ex .dd-w{cursor:pointer;border-radius:3px}
+.dd-def .dd-w:hover,.dd-ex .dd-w:hover{background:var(--boxbg,#f7f1f3);color:var(--accent,#be3455)}
+.dd-ex{margin:4px 0 0;padding-inline-start:12px;border-inline-start:2px solid var(--rule,#e3d9dd);color:var(--ink,#241e21)}
+.dd-ex .dd-ref{color:var(--dim,#6b5f65);font-size:12.5px;margin-inline-start:6px}
+.dd-rel{font-size:14px;margin:4px 0 0}
+.dd-rel a{margin-inline-end:8px}
+/* what the three buttons add under a text */
+.dd-mt{display:block;margin:3px 0 0;color:var(--dim,#6b5f65);font-size:14px;direction:ltr;text-align:left}
+.dd-mt .dd-by{font-size:11.5px;margin-left:6px}
+.dd-gl{display:flex;flex-wrap:wrap;gap:4px 10px;margin:6px 0 2px}
+.dd-ch{display:inline-flex;flex-direction:column;align-items:center;padding:2px 4px;border-radius:4px}
+.dd-ch .dd-fa{font-size:16px}
+.dd-ch .dd-tr{color:var(--dim,#6b5f65);font-size:12px;direction:ltr}
+.dd-ch .dd-en{color:var(--accent,#be3455);font-size:13px;direction:ltr}
+/* THE QUIET MARK on a chunk Parseh was not sure of: a dotted underline in the gloss's own colour (lane pages) */
+.dd-ch.dd-doubt .dd-en{text-decoration:underline dotted;text-underline-offset:3px}
+.dd-voc{color:var(--dim,#6b5f65);font-size:12.5px;direction:ltr;text-align:left;margin:0 0 4px}
+.dd-wait{color:var(--dim,#6b5f65);font-size:13.5px}
+.dd-src-line{color:var(--dim,#6b5f65);font-size:12.5px;margin-top:18px}
+.dd-computers{margin:6px 0}
+.dd-computers label{display:block;margin:4px 0}
+@media (pointer:coarse){.dd-btn{min-height:44px}.dd-hits li{padding:10px 2px}}
+/* links and the language picker in the theme's own colours (the browser's blue could not be read in dark) */
+.dd-main a{color:var(--accent,#be3455)}
+.dd-main a.dd-chip,.dd-hits a.dd-head{color:var(--ink,#241e21)}
+.dd-tools select{font:inherit;font-size:14px;padding:3px 6px;border:1px solid var(--rule,#e3d9dd);border-radius:6px;
+  background:var(--card,#fff);color:var(--ink,#241e21)}
+
+/* every dictionary in its own right: a block each, foldable, under its own name */
+.dd-dict{border-top:1px solid var(--rule,#e3d9dd);padding:6px 0 4px;margin:6px 0}
+.dd-dict>summary{cursor:pointer;padding:6px 0;font-size:15px;list-style-position:outside}
+.dd-dict-name{font-weight:600}
+.dd-jump a{color:inherit}

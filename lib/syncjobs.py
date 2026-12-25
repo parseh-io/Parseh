@@ -302,6 +302,8 @@ def _caps_here():
         import jobsrecord
         caps["recorder"] = bool(jobsrecord.find_chrome())
     caps["translate"] = _translate_dirs()
+    caps["gloss"] = _gloss_pairs()
+    caps["gloss_count"] = _count_pairs()
     caps.update(CAPS_FORCE.get("*") or {})
     caps.update(CAPS_FORCE.get(syncid.install_id()) or {})
     caps["accepts"] = switches()["accept"]
@@ -1070,6 +1072,222 @@ APPLY = {"latex-draw": _apply_draw}   # kind -> fn(rec, staged files, result): o
 
 
 # kind -> words, what a computer needs (from its capabilities), whether this one can, the runner
+# ------------------------------------------------------------------ Parseh glosses a stretch (a0.8.7, part A)
+def _gloss_pairs():
+    """{"fa-en": [the levels installed, glossjob's names], ...}: every pair this computer can gloss (a dictionary at
+    the least), worked out from what Settings has installed.  A device in the app mode glosses nothing: {}."""
+    with contextlib.suppress(Exception):
+        import appmode
+        if appmode.on():
+            return {}
+    out = {}
+    with contextlib.suppress(Exception):
+        import glossjob
+        import languages
+        for L in languages.LANGS.values():
+            for g in languages.GLOSS_CODES:
+                if g == L.code:
+                    continue
+                with contextlib.suppress(Exception):
+                    got = glossjob.installed(L.code, g)
+                    if got.get("can"):
+                        out["%s-%s" % (L.code, g)] = list(got.get("levels") or [])
+    return out
+
+
+GLOSS_SURFACES = ("book", "video", "text", "sentences")      # a0.8.7 part B: a text, and sentences with a source
+
+
+def _gloss_pair(args):
+    return "%s-%s" % (args.get("code") or "", args.get("gloss") or "en")
+
+
+def _need_gloss(caps, args):
+    return args.get("surface") in GLOSS_SURFACES and _gloss_pair(args) in (caps.get("gloss") or {})
+
+
+def _here_gloss(args):
+    with contextlib.suppress(Exception):
+        import appmode
+        if appmode.on():
+            return False, "this device glosses nothing itself: a computer does"
+    import glossjob
+    try:
+        got = glossjob.installed(args.get("code") or "", args.get("gloss") or "en", args.get("variety") or None)
+    except (KeyError, ValueError) as e:
+        return False, str(e)
+    return bool(got.get("can")), "" if got.get("can") else got.get("say") or "Parseh cannot gloss this here"
+
+
+def gloss_levels(caps, args):
+    """The levels a computer said it has for the job's pair ([] where it has none): the send sheet names them."""
+    return list((caps.get("gloss") or {}).get(_gloss_pair(args)) or [])
+
+
+def _run_gloss(rec, say):
+    """glossjob.start on this computer's own copy of the book or the video (held at the asker's version), followed
+    until it ends, saying how far it is.  A re-gloss was asked knowingly on the asking device, so the confirmation
+    the job waits for is given here.  The glosses go back by ordinary sync (the .tex or the captions, and
+    glossing.json); a book's reader, which sync never carries, comes back as the job's files."""
+    import glossjob
+    a = rec["args"]
+    surface = a.get("surface")
+    if surface not in GLOSS_SURFACES:
+        raise JobFailed("not a book, a video, a text or sentences")
+    if surface in ("text", "sentences"):
+        return _run_gloss_sentences(rec, say)
+    where = syncunits.locate(rec["unit"]).where
+    try:
+        tid = glossjob.start(surface, where, a.get("first"), a.get("last"), a.get("mode") or "fill")
+    except Exception as e:                          # noqa: BLE001 -- glossjob.Refused, glossregion's: said
+        raise JobFailed(str(e))
+    unit = "captions" if surface == "video" else "sentences"
+    confirmed = False
+    t0 = time.time()
+    while True:
+        st = glossjob.state(surface, where) or {}
+        if st.get("id") not in (None, tid):
+            st = {}
+        state = st.get("state")
+        if st.get("total"):
+            say("Glossing — %d of %d %s" % (st.get("done") or 0, st["total"], unit))
+        else:
+            say("Starting…")
+        if state == "stopped" and st.get("offer") == "confirm":
+            if not confirmed:
+                confirmed = True
+                glossjob.act(tid, "confirm")
+        elif state in ("done", "failed", "stopped") or (not st and time.time() - t0 > 10):
+            break
+        time.sleep(1.0)
+    if state != "done":
+        raise JobFailed("Parseh could not gloss it on %s: %s" % (syncid.name(), st.get("error") or st.get("line")
+                                                                  or state or "the job is gone"))
+    glossjob.act(tid, "close")
+    out = {"result": {"landed": st.get("landed") or {}, "done": st.get("done"), "total": st.get("total"),
+                      "took": round(time.time() - t0, 1)}}
+    if surface == "book":
+        out["outputs"] = _built_files(where, "html")
+    return out
+
+
+def _run_gloss_sentences(rec, say):
+    """A text of the Texts shelf (its unit, held at the asker's version) or a list of sentences with a source (a
+    dictionary entry's: docs/texts.md), glossed into THIS computer's sentence store by texts.gloss_sentences and
+    followed until it ends.  The records go back by ordinary sync (textsent units); nothing else comes back."""
+    import tasks
+    import texts
+    a = rec["args"]
+    code, gloss, variety = a.get("code") or "", a.get("gloss") or "en", a.get("variety") or None
+    if a.get("surface") == "text":
+        u = syncunits.locate(rec["unit"])
+        folder, tid_ = rec["unit"].split(":", 1)[1].split("/", 1)
+        t = texts.read_text(folder, tid_)
+        if t is None:
+            raise JobFailed("the text is not on %s" % syncid.name())
+        code, gloss, variety = t["code"], t["gloss"], t.get("variety")
+        sentences = [x for _h, x in texts.text_sentences(t)]
+        source = "text:%s/%s" % (folder, tid_)
+        del u
+    else:
+        sentences = [x for x in (a.get("sentences") or []) if isinstance(x, str)]
+        source = a.get("source") or ""
+        if not sentences:
+            raise JobFailed("no sentences to gloss")
+    t0 = time.time()
+    try:
+        tid = texts.gloss_sentences(code, gloss, sentences, source, variety, again=bool(a.get("again")))
+    except ValueError as e:
+        raise JobFailed(str(e))
+    if tid is None:
+        return {"result": {"glossed": 0, "total": len(sentences), "took": 0.0}}
+    while True:
+        st = tasks.get(tid) or {}
+        if st.get("total"):
+            say("Glossing — %d of %d sentences" % (st.get("done") or 0, st["total"]))
+        else:
+            say("Starting…")
+        if st.get("state") in ("done", "failed", "stopped", "cancelled") or not st:
+            break
+        time.sleep(1.0)
+    if st.get("state") != "done":
+        raise JobFailed("Parseh could not gloss them on %s: %s" % (syncid.name(), st.get("error") or st.get("line")
+                                                                   or st.get("state") or "the job is gone"))
+    return {"result": {"glossed": st.get("total") or 0, "total": len(sentences), "took": round(time.time() - t0, 1)}}
+
+
+# HOW COMMON EACH MEANING IS, COUNTED ON A COMPUTER (a0.8.7, part A; lib/glosscount.py): the Reading help's row on a
+# device sends the count to a paired computer that has the pair's sentences.  The counts stay over there: they are
+# the computer's, read when it glosses -- which, from a device, is the computer's work too.  Nothing comes back but
+# the count's own line (how many words), and the row on the device draws it from the job.
+def _count_pairs():
+    """["fa-en", ...]: every pair whose meanings this computer can count (lib/glosscount.possible); none in the app."""
+    with contextlib.suppress(Exception):
+        import appmode
+        if appmode.on():
+            return []
+    # glosscount.possible's own test, by the files alone: it also counts each collection's rows, which on a
+    # computer with the Words door's collections takes most of a minute -- too slow for every capabilities answer
+    # (the job's run asks possible itself, and refuses in its words)
+    out = []
+    with contextlib.suppress(Exception):
+        import glosscorpus
+        import languages
+        has = lambda a, b: os.path.isfile(glosscorpus.corpus_path(a, b))          # noqa: E731
+        made = lambda a, b: os.path.isfile(glosscorpus.path_for(a, b))           # noqa: E731
+        for L in languages.LANGS.values():
+            for g in languages.GLOSS_CODES:
+                if g == L.code:
+                    continue
+                with contextlib.suppress(Exception):
+                    if has(L.code, g) or (L.code != "en" and g != "en" and made(L.code, "en") and made("en", g)):
+                        out.append("%s-%s" % (L.code, g))
+    return out
+
+
+def _need_count(caps, args):
+    return _gloss_pair(args) in (caps.get("gloss_count") or [])
+
+
+def _here_count(args):
+    import appmode
+    if appmode.on():
+        return False, "this device counts nothing itself: a computer does"
+    import glosscount
+    can, why = glosscount.possible(args.get("code") or "", args.get("gloss") or "en")
+    # said on the device that sent it: "this computer" is this one, named
+    return can, why.replace("on this computer", "on %s" % syncid.name())
+
+
+def _run_count(rec, say):
+    import glosscount
+    import tasks
+    a = rec["args"]
+    code, gloss = a.get("code") or "", a.get("gloss") or "en"
+    try:
+        tid = glosscount.start(code, gloss)
+    except ValueError as e:
+        raise JobFailed(str(e))
+    last = None
+    while True:
+        t = tasks.get(tid) or {}
+        st = t.get("state")
+        if st in ("done", "failed", "stopped", "paused", "cancelled") or not t:
+            break
+        line = t.get("line") or "Starting"
+        if t.get("total"):
+            line = "%s — %s of %s" % (line, format(int(t.get("done") or 0), ","), format(int(t["total"]), ","))
+        if line != last:
+            say(line)
+            last = line
+        time.sleep(1.0)
+    if st != "done":
+        raise JobFailed("The meanings could not be counted on %s: %s" % (syncid.name(), t.get("error")
+                                                                          or t.get("line") or st or "the task is gone"))
+    res = t.get("result") or {}
+    return {"result": {"words": res.get("words"), "pairs": res.get("pairs"), "line": res.get("line") or "Counted"}}
+
+
 KINDS = {
     "book-build": {"title": "Build a book", "need": _need_book, "here": _here_book, "run": _run_book},
     "estimate": {"title": "Estimate by the sound", "need": _need_estimate, "here": _here_estimate,
@@ -1082,6 +1300,9 @@ KINDS = {
     "word-align": {"title": "Exact word times", "need": _need_words, "here": _here_words, "run": _run_words},
     "doc-build": {"title": "Build a document's PDF", "need": _need_doc, "here": _here_doc, "run": _run_doc},
     "latex-draw": {"title": "Make LaTeX drawings", "need": _need_draw, "here": _here_draw, "run": _run_draw},
+    "gloss": {"title": "Gloss a stretch", "need": _need_gloss, "here": _here_gloss, "run": _run_gloss},
+    "gloss-count": {"title": "Count how common each meaning is", "need": _need_count, "here": _here_count,
+                    "run": _run_count},
     "translate": {"title": "Translate a sentence", "need": _need_translate, "here": _here_translate,
                   "run": _run_translate},
 }
@@ -1126,8 +1347,11 @@ def who_can(kind, args):
             with contextlib.suppress(Exception):
                 got = _ask_caps(p["id"])
         can = None if got is None else bool(k and got["caps"].get("accepts") and k["need"](got["caps"], args or {}))
-        out.append({"id": p["id"], "name": p.get("name") or (got or {}).get("name") or p["id"],
-                    "reachable": p.get("reachable"), "can": can})
+        row = {"id": p["id"], "name": p.get("name") or (got or {}).get("name") or p["id"],
+               "reachable": p.get("reachable"), "can": can}
+        if kind == "gloss" and got is not None:
+            row["levels"] = gloss_levels(got["caps"], args or {})
+        out.append(row)
     return out
 
 
@@ -1316,6 +1540,17 @@ def latest_for(kind, unit):
     """The newest job of this kind on this unit asked here, or None."""
     with _LOCK:
         got = [r for r in _doc()["asked"].values() if r["kind"] == kind and r.get("unit") == unit]
+    if not got:
+        return None
+    return view(max(got, key=lambda r: r["at"])["id"])
+
+
+def latest_asked(kind, **args):
+    """The newest job of this kind asked here whose args hold these values (a job with no unit: the meaning count's
+    pair), or None."""
+    with _LOCK:
+        got = [r for r in _doc()["asked"].values() if r["kind"] == kind
+               and all((r.get("args") or {}).get(k) == v for k, v in args.items())]
     if not got:
         return None
     return view(max(got, key=lambda r: r["at"])["id"])
@@ -2003,6 +2238,11 @@ def _collect(rec, pid, ans):
         import syncexchange
         with contextlib.suppress(Exception):
             syncexchange.sync_from(pid, only=syncexchange.owner_of(rec["unit"]), why="a job's result")
+        if syncunits.kind_of(rec["unit"]) == "text":
+            # a text's glosses are its sentences' own units (textsent, shared by every text that has the sentence,
+            # docs/texts.md), not the text's: the whole pull brings them, the unchanged rows costing nothing
+            with contextlib.suppress(Exception):
+                syncexchange.sync_from(pid, why="a text's glosses")
     if rec["kind"] in APPLY:
         try:
             APPLY[rec["kind"]](rec, staged, ans.get("result"))

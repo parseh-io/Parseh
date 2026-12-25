@@ -157,8 +157,36 @@ def title(uid):
                 continue
     if u.kind in ("wordprog", "wordpair", "wordblock", "wordset", "wordsetword", "wordsent"):
         return _words_title(u.kind, uid.split(":", 1)[1], u)
+    if u.kind in ("text", "textsent"):
+        return _texts_title(u.kind, uid.split(":", 1)[1], u)
     words = syncunits.KINDS.get(u.kind, ("", u.kind, ""))[1]
     return "%s: %s" % (words[:1].upper() + words[1:], uid.split(":", 1)[1] or u.kind)
+
+
+def _texts_title(kind, name, u):
+    """A text of the Texts shelf by its title, a sentence glossed by its words (a0.8.7, docs/texts.md)."""
+    stem = name.split("/", 1)[1]
+    said = ""
+    try:
+        with open(os.path.join(u.where, stem + ".json"), encoding="utf-8") as fh:
+            doc = json.load(fh)
+        said = str(doc.get("title") if kind == "text" else doc.get("s") or "")
+    except (OSError, ValueError, AttributeError):
+        pass
+    if len(said) > 60:
+        said = said[:59].rstrip() + "…"
+    if kind == "text":
+        return "Texts: «%s»" % said if said else "A text on the Texts shelf"
+    pair = name.split("/", 1)[0]
+    code, _, gloss = pair.rpartition("-")
+    try:
+        import languages
+        base, _, var = code.partition(".")
+        L = languages.get_or_default(base)
+        pair = "%s–%s" % ((var and L.variety_name_of(var)) or L.name, languages.get_or_default(gloss).name)
+    except Exception:                               # noqa: BLE001 -- a title is never worth a failure
+        pass
+    return "Texts, %s: %s" % (pair, "the sentence «%s»" % said if said else "a sentence glossed")
 
 
 def _words_title(kind, name, u=None):

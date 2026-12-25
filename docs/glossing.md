@@ -142,8 +142,13 @@ Witness names, fixed: `unit`, `grammar`, `pos`, `government`, `neighbours`, `tra
 
 Kept per book and per video in `glossing.json` beside `reading.json` (books) or `annotations.json` (videos):
 `{"v": 1, "chapters" | "captions": {<address>: {"by": "parseh" | "llm" | "hand", "rules": <int>, "level": [...]}},
-"chunks": {"<address>#<j>": {"fa": "...", "evidence": ChunkEvidence, "words": [WordChoice without voc]}}}`. A chunk
-whose `fa` no longer matches is stale and ignored. Whether sync carries the file with the book is lane I's, with
+"chunks": {"<address>#<j>": {"fa": "...", "evidence": ChunkEvidence, "words": [the word kept]}}}`. A chunk
+whose `fa` no longer matches is stale and ignored. **The word kept** is what the engine chose, in its place (a doubt's
+`certainty` is keyed by it): `lemma`, `upos`, `span`, `said`, `equivalent`, `sense` by where it is (`source`, `entry`,
+`line`; `source` and `definition` for a sense without them, never the lexicon's row id), `unit` {`kind`,
+`certainty`, `entry` with its headword} and `evidence` {`chose`, `weak`} (`glossjob.slim_word`). Everything else is
+read anew from the dictionaries and may differ after an update. A file written before is still read, and slimmed at
+its next write. Whether sync carries the file with the book is lane I's, with
 `lib/syncunits.py`.
 
 ## The compiled lexicon (C)
@@ -319,6 +324,29 @@ phrase, kept only by `same_meaning`, never on a `span` (the translation's own wo
 `glossing.SMOOTH_BY_SOURCE` "off": Persian, the job earned or not (the five-level review: smooth made Persian worse
 at every size, and smoothing only a chunk whose every unit is sure was worse too: fa-en 3 better, 8 worse, fa-it 3
 better, 5 worse on the chunks it changed).
+
+## What was measured (lib/glossquality.json)
+
+One data file ships with Parseh and says what Parseh's own glossing was measured to give: a row per language pair
+and set of parts. `lib/glossquality.py` reads it and nothing else does.
+
+```json
+{"v": 1, "rows": [{"pair": "fa-en", "variety": null, "parts": ["dictionary", "analyzer", "translator"],
+                   "set": "sentences of books", "chunks": 150, "right": 84, "usable": 44, "wrong": 22,
+                   "default": true}]}
+```
+
+- A row is **reached** when every part it names is installed for the pair. The measure said is the reached row with
+  the most parts (`glossquality.reached`, `said`): *On 150 chunks of sentences of books, with dictionaries, the word
+  analyzer and a translator: 84 right, 44 usable, 22 wrong.* A pair with no row reached is said nothing about.
+- **The default way** (`glossquality.way`) is Parseh itself where a reached row is marked `default`, the LLM
+  elsewhere. A person's own choice on a glossing sheet (`parseh.glossway` in the browser) always stands.
+- A variety has its own rows. With none, the language's rows stand for it.
+- `glossjob.installed` carries `measured` (the words), `measures` (every row of the pair) and `way` to the pages: the
+  reader's and the player's glossing sheets, and Settings → Reading help's *Glossing by Parseh*.
+- The rows are filled at integration from the final measures, and which count as the default is put to the owner
+  then. Until then the file has no rows and nothing changes. Tests read `tests/fixtures/glossquality.json`.
+- A reader takes the default once it is built again: the sheet's code is the book's own page (`lib/tex2html.py`).
 
 ## Each lane's own section
 
@@ -1977,3 +2005,28 @@ word is linked to a word of this chunk, never where it is linked to another chun
 the word is dropped. The caller gives the links (`glossmodel.write(..., links={"here": [...], "elsewhere":
 [...]})`, spans of the translation's words); the earning makes them with the sentence model. A name the chunk
 writes is a source of the check as itself ("Boston ile Tom"), but not from a language that capitalizes every noun.
+
+## Glossing by Parseh in Settings (a0.8.7)
+
+Settings → Reading help opens on **Glossing by Parseh**, one card per pair the person reads: the languages on the shelf
+(books and videos) and the Texts shelf's pairs. `lib/glossladder.py` answers a card, `GET
+/settings/api/glossing?pairs=fa-en,ar.egy-en` serves it, and `lib/glossladder.js` draws it on the computer's page
+(`lib/lookuppage.py`) and the device's (`lib/appsettings.js`).
+
+- **The ladder**, in `STEPS` order: dictionaries, word analyzer, translated sentences, translator, sentence model,
+  writing model. Each step says what it adds, its size where it is known without asking anybody
+  (`lookuppage.known_plan`), and either "installed" or an Install button that posts to the part's own door. "Its row"
+  links to the part's row: Reading help's card or anchor, Linguistic analysis, or Models.
+- **Install what this pair needs** installs the `RECOMMENDED` steps that are missing (dictionary, sentences,
+  translator, sentence model), one after another, the dictionary first. The total is said first, with "Install them"
+  and "Not now". The analyzers and a writing model are chosen on their own pages.
+- **The time a page takes** (250 words) is from glossjob's pace. The pace is measured by an estimate or a job, and is
+  now kept per computer and per set of parts in `config/glosspace.json` (`parseh-glosspace`, never synced). A pair
+  never measured with what is installed now says so instead of guessing.
+- **What was measured** (`lib/glossquality.json`, above) and the sheets' default way are said under it.
+- **On another device** nothing is installed for glossing. In app mode the card lists each paired computer that
+  glosses the pair, with the steps it has (`syncjobs.who_can`). In a device's browser it shows the computer's ladder
+  without buttons.
+- **The online dictionaries' switch** (the Dictionary door's, `lib/onlinedict.py`) is a row under the cards. It reads
+  `GET /dictionary/api/online` and writes `POST /dictionary/api/online-switch`, and is drawn only where that route
+  answers.

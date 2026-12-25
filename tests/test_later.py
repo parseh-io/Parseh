@@ -298,6 +298,22 @@ class Store(Scratch):
         self.assertEqual(got["where"], {"start": 12.5, "j": 1, "text": "The market opens early."})
         self.assertEqual(got["lang"], "")
 
+    def test_a_text_flag_keeps_its_sentence_and_chunk_and_a_bad_hash_is_nothing(self):
+        # a0.8.7: a chunk of a text of the Texts shelf (docs/texts.md), at its sentence's hash and the chunk's index
+        ref = "/texts/persian/0a1b2c3d4e5f/"
+        r = {"id": "later:text:%s:%s:2:k1" % (ref, "a" * 20), "kind": "text", "ref": ref, "lang": "fa",
+             "glossLang": "en", "title": "سلام", "at": time.time(), "by": "Android phone · Chrome",
+             "where": {"h": "a" * 20, "j": 2}, "text": "به بازار", "en": "to the market", "sentence": "به بازار رفتم."}
+        later.apply_ops([add(r)])
+        got = self.live(ref)[0]
+        self.assertEqual((got["kind"], got["where"]), ("text", {"h": "a" * 20, "j": 2}))
+        bad = dict(r, id="later:text:%s:x:0:k2" % ref, where={"h": "not a hash", "j": 0})
+        later.apply_ops([add(bad)])
+        self.assertEqual([e["where"]["h"] for e in self.live(ref) if e["id"] == bad["id"]], [""])
+        for wrong in ("/texts/persian/0a1b/", "/texts/Persian/0a1b2c3d4e5f/", "/books/persian/x/reader/"):
+            with self.assertRaises(ValueError):
+                later.clean_record(dict(r, ref=wrong, id="later:text:%s:x:0:k" % wrong))
+
     def test_counts_say_what_there_is_per_book_and_video_and_in_each_language(self):
         later.apply_ops([add(book(1, at=100.0, title="Mini")), add(book(2, at=300.0, title="Mini")),
                          add(book(1, at=200.0, ref=OTHER, lang="fa", title="Persian one")),

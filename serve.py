@@ -152,6 +152,7 @@ if __name__ == "__main__" and not appmode.on():     # an app is updated by its s
     updater.finish_first(ROOT, os.path.realpath(__file__))
 import books as booklib     # noqa: E402  where the books are
 lookup = lazymod.module("lookup")       # noqa: E402  the dictionary behind an unglossed chunk
+lookupunits = lazymod.module("lookupunits")   # noqa: E402  the panel reads units (a0.8.7)
 decomposition = lazymod.module("decomposition") # noqa: E402  local optional component trees
 corpus = lazymod.module("corpus")       # noqa: E402  and the sentences somebody translated
 translators = lazymod.module("translators") # noqa: E402  and what translates a line: the registry of translators
@@ -204,6 +205,7 @@ import metered              # noqa: E402  the mobile-data rule for work resumed 
 laterpage = lazymod.module("laterpage") # noqa: E402  /later/, the flags across every book and video
 wordspage = lazymod.module("wordspage") # noqa: E402  /words/, the Words door's pages (a0.8.0, docs/words.md)
 wordsentences = lazymod.module("wordsentences")  # noqa: E402  /words/<pair>/sentences: your own (a0.8.5)
+dictdoor = lazymod.module("dictdoor")   # noqa: E402  /dictionary/, the Dictionary door (a0.8.7, docs/dictionary.md)
 wordstore = lazymod.module("wordstore") # noqa: E402  the Words door's schedules and counts (the hub's due count)
 import network              # noqa: E402  who may reach this Parseh, and on which port (§1.1, §3.3)
 import crosssite            # noqa: E402  and that only its own pages may write to it (§3.1)
@@ -672,6 +674,8 @@ STATIC_FILES = {"/lib/words.js", "/lib/words.css",  # the Words door's pages (li
                 # Settings in the app and its hub and shelves (a0.7.1, lane 3A:
                 # lib/appsettings.py draws the page; appbridge.js loads appshelf)
                 "/lib/appsettings.css", "/lib/appsettings.js", "/lib/appshelf.css", "/lib/appshelf.js",
+                # Glossing by Parseh and the online dictionaries' switch, at the top of Reading help (a0.8.7, part C)
+                "/lib/glossladder.js",
                 # adding on the device (a0.7.1 3B, lib/appadd.py): what every add page shares
                 "/lib/addflow.js", "/lib/addflow.css",
                 # editing inside a video and a book on the device (a0.7.1 3E): parseh.js loads them in the app mode only
@@ -728,6 +732,8 @@ STATIC_FILES |= {"/lib/vidlang.js"}
 # what Parseh chose in this sentence, drawn by the vocabulary tools (lib/glosspage.js, a0.8.7)
 STATIC_FILES |= {"/lib/glosspage.js"}
 STATIC_FILES |= {"/lib/glosscount.js"}   # how common each meaning is: the Reading help's row (a0.8.7)
+STATIC_FILES |= {"/lib/dictdoor.js", "/lib/dictdoor.css"}   # the Dictionary door's pages (lib/dictdoor.py, a0.8.7)
+STATIC_FILES |= {"/lib/owncopy.js"}   # "Get it from <computer>" on the Reading help pages (lib/owncopy.py, a0.8.7)
 # a YouTube video played in a YouTube tab beside the player, linked by the Parseh link extension (a0.8.3):
 # the player's YT.Player-shaped stand-in, and the player's side of the link
 STATIC_FILES |= {"/lib/ytbridge.js", "/youtube/lib/ytlink.js"}
@@ -1499,6 +1505,177 @@ def hub_counts():
        "dicttags": dict_tags(), "nclips": clip_tags()}
 
 
+# THE HUB'S DOORS (a0.8.7, the coordinator's 12-25 order for the owner's rehearsal): WHICH doors, in WHICH order and
+# HOW MANY TO A ROW are said here and nowhere else -- the computer's hub and the mobile one (the app's too) are drawn
+# from it.  Eight doors: four to a row on a wide page, two on a narrow one and in the app's phone form, so the grid is
+# always full.  A door whose page is not on this Parseh is left out (the Dictionary until its door is merged:
+# HUB_HAS).  Each door is (the browser hub's tile, the mobile hub's tile); its %(...)s counts are filled by hub_page.
+HUB_ORDER = ("books", "videos", "texts", "words", "dictionary", "studio", "exercises", "later")
+HUB_ROWS = {"wide": 4, "narrow": 2}
+HUB_HAS = {"dictionary": "dictdoor"}       # a door drawn only where this module of lib/ is there
+HUB_DOORS = {
+    "books": ("""\
+    <a class="door" href="/books/">
+      <div class="dfa" lang="fa" data-lang="fa">&#x6A9;&#x62A;&#x627;&#x628;&#x200C;&#x647;&#x627;</div>
+      <div class="dname">Books</div>
+      <div class="dwhat">Ilya Frank reading editions: the text in small
+      chunks, each with its gloss, the audiobook playing in step.</div>
+      <div class="tags">%(nbooks)s</div>
+    </a>
+""", """\
+      <a class="m-door" href="/books/">
+        <div class="m-dtext">
+          <div class="m-dname">Books</div>
+          <div class="m-dwhat">Reading editions, the narration in step</div>
+          <div class="m-tags">%(nbooks)s</div>
+        </div>
+        <div class="m-dfa" lang="fa" data-lang="fa">&#x6A9;&#x62A;&#x627;&#x628;&#x200C;&#x647;&#x627;</div>
+      </a>
+"""),
+    "videos": ("""\
+    <a class="door" href="/youtube/">
+      <div class="dfa" lang="fa" data-lang="fa">&#x648;&#x6CC;&#x62F;&#x6CC;&#x648;&#x647;&#x627;</div>
+      <div class="dname">Videos</div>
+      <div class="dwhat">YouTube videos with the whole transcript underneath,
+      every phrase glossed; click a line to replay it.</div>
+      <div class="tags">%(nvid)s%(nchan)s</div>
+    </a>
+""", """\
+      <a class="m-door" href="/youtube/">
+        <div class="m-dtext">
+          <div class="m-dname">Videos</div>
+          <div class="m-dwhat">The transcript under the video, every line glossed</div>
+          <div class="m-tags">%(nvid)s%(nchan)s</div>
+        </div>
+        <div class="m-dfa" lang="fa" data-lang="fa">&#x648;&#x6CC;&#x62F;&#x6CC;&#x648;&#x647;&#x627;</div>
+      </a>
+"""),
+    "texts": ("""\
+    <a class="door" href="/texts/">
+      <div class="dfa" lang="fa" data-lang="fa">&#x645;&#x62A;&#x646;&#x200C;&#x647;&#x627;</div>
+      <div class="dname">Texts</div>
+      <div class="dwhat">Something short pasted &mdash; a message, a paragraph, a news item &mdash;
+      glossed chunk by chunk, shown as the player shows captions.</div>
+    </a>
+""", """\
+      <a class="m-door" href="/texts/">
+        <div class="m-dtext">
+          <div class="m-dname">Texts</div>
+          <div class="m-dwhat">Something short pasted, glossed chunk by chunk</div>
+        </div>
+        <div class="m-dfa" lang="fa" data-lang="fa">&#x645;&#x62A;&#x646;&#x200C;&#x647;&#x627;</div>
+      </a>
+"""),
+    "studio": ("""\
+    <a class="door" href="/studio/">
+      <div class="dfa" lang="fa" data-lang="fa">&#x62F;&#x641;&#x62A;&#x631;</div>
+      <div class="dname">Studio</div>
+      <div class="dwhat">Answers from an LLM, typeset: a library of notes on the
+      language, read on screen, annotated by hover, or built into a verified PDF.</div>
+      <div class="tags">%(ndocs)s</div>
+    </a>
+""", """\
+      <a class="m-door" href="/studio/">
+        <div class="m-dtext">
+          <div class="m-dname">Studio</div>
+          <div class="m-dwhat">%(studiowhat)s</div>
+          <div class="m-tags">%(ndocs)s</div>
+        </div>
+        <div class="m-dfa" lang="fa" data-lang="fa">&#x62F;&#x641;&#x62A;&#x631;</div>
+      </a>
+"""),
+    "exercises": ("""\
+    <a class="door" href="/exercises/">
+      <div class="dfa" lang="fa" data-lang="fa">&#x62A;&#x645;&#x631;&#x6CC;&#x646;&#x200C;&#x647;&#x627;</div>
+      <div class="dname">Exercises</div>
+      <div class="dwhat">Decks of studio exercises, studied like Anki cards: each
+      comes back when it is due, sooner when it was hard.</div>
+      <div class="tags">%(nxdecks)s%(nxdue)s</div>
+    </a>
+""", """\
+      <a class="m-door" href="/exercises/">
+        <div class="m-dtext">
+          <div class="m-dname">Exercises</div>
+          <div class="m-dwhat">Decks to study, each card when it is due</div>
+          <div class="m-tags">%(nxdecks)s%(nxdue)s</div>
+        </div>
+        <div class="m-dfa" lang="fa" data-lang="fa">&#x62A;&#x645;&#x631;&#x6CC;&#x646;&#x200C;&#x647;&#x627;</div>
+      </a>
+"""),
+    "words": ("""\
+    <a class="door" href="/words/">
+      <div class="dfa" lang="fa" data-lang="fa">&#x648;&#x627;&#x698;&#x647;&#x200C;&#x647;&#x627;</div>
+      <div class="dname">Words</div>
+      <div class="dwhat">Vocabulary by level and topic, from sentences people translated:
+      each word comes back when it is due.</div>
+      <div class="tags">%(nwdue)s</div>
+    </a>
+""", """\
+      <a class="m-door" href="/words/">
+        <div class="m-dtext">
+          <div class="m-dname">Words</div>
+          <div class="m-dwhat">Vocabulary by level and topic, from sentences people translated</div>
+          <div class="m-tags">%(nwdue)s</div>
+        </div>
+        <div class="m-dfa" lang="fa" data-lang="fa">&#x648;&#x627;&#x698;&#x647;&#x200C;&#x647;&#x627;</div>
+      </a>
+"""),
+    "later": ("""\
+    <a class="door" href="/later/">
+      <div class="dfa" lang="fa" data-lang="fa">&#x628;&#x639;&#x62F;&#x627;&#x64B;</div>
+      <div class="dname">Review later</div>
+      <div class="dwhat">The chunks you flagged while reading or watching, to come
+      back to: go to each one in its book or video, test yourself on them, or make
+      the cards.</div>
+      <div class="tags">%(nlater)s</div>
+    </a>
+""", """\
+      <a class="m-door" href="/later/">
+        <div class="m-dtext">
+          <div class="m-dname">Review later</div>
+          <div class="m-dwhat">The chunks you flagged, to come back to</div>
+          <div class="m-tags">%(nlater)s</div>
+        </div>
+        <div class="m-dfa" lang="fa" data-lang="fa">&#x628;&#x639;&#x62F;&#x627;&#x64B;</div>
+      </a>
+"""),
+    "dictionary": ("""\
+    <a class="door" href="/dictionary/">
+      <div class="dfa" lang="fa" data-lang="fa">&#x641;&#x631;&#x647;&#x646;&#x6AF;</div>
+      <div class="dname">Dictionary</div>
+      <div class="dwhat">Look a word up in the dictionaries here, and, when you press a button, in an
+      online one.</div>
+    </a>
+""", """\
+      <a class="m-door" href="/dictionary/">
+        <div class="m-dtext">
+          <div class="m-dname">Dictionary</div>
+          <div class="m-dwhat">Look a word up, here or online</div>
+        </div>
+        <div class="m-dfa" lang="fa" data-lang="fa">&#x641;&#x631;&#x647;&#x646;&#x6AF;</div>
+      </a>
+"""),
+}
+
+
+def hub_doors(layout):
+    """The hub's doors for one layout ("browser" | "mobile"), in HUB_ORDER, those whose page is here."""
+    import importlib.util
+    out = []
+    for key in HUB_ORDER:
+        need = HUB_HAS.get(key)
+        if need and importlib.util.find_spec(need) is None:
+            continue
+        out.append(HUB_DOORS[key][0 if layout == "browser" else 1])
+    return "\n".join(out) + "\n"
+
+
+def hub_rows_style():
+    """The row counts as CSS custom properties on the two grids (lib/parseh.css, lib/mobile.css read them)."""
+    return "--hub-wide:%d;--hub-narrow:%d" % (HUB_ROWS["wide"], HUB_ROWS["narrow"])
+
+
+
 def hub_page():
     # Slots occupy the usual tag and chip rows while the shelves answer. Both
     # layouts ask once and keep their normal chip handlers and tab order.
@@ -1568,58 +1745,8 @@ def hub_page():
   <div class="hub-browser" data-layout="browser">
   <div class="brand"><span class="fa" lang="fa" data-lang="fa">&#x67E;&#x627;&#x631;&#x633;&#x647;</span><span class="lat">%(name)s</span></div>
   %(row)s
-  <div class="doors">
-    <a class="door" href="/books/">
-      <div class="dfa" lang="fa" data-lang="fa">&#x6A9;&#x62A;&#x627;&#x628;&#x200C;&#x647;&#x627;</div>
-      <div class="dname">Books</div>
-      <div class="dwhat">Ilya Frank reading editions: the text in small
-      chunks, each with its gloss, the audiobook playing in step.</div>
-      <div class="tags">%(nbooks)s</div>
-    </a>
-    <a class="door" href="/youtube/">
-      <div class="dfa" lang="fa" data-lang="fa">&#x648;&#x6CC;&#x62F;&#x6CC;&#x648;&#x647;&#x627;</div>
-      <div class="dname">Videos</div>
-      <div class="dwhat">YouTube videos with the whole transcript underneath,
-      every phrase glossed; click a line to replay it.</div>
-      <div class="tags">%(nvid)s%(nchan)s</div>
-    </a>
-    <a class="door" href="/studio/">
-      <div class="dfa" lang="fa" data-lang="fa">&#x62F;&#x641;&#x62A;&#x631;</div>
-      <div class="dname">Studio</div>
-      <div class="dwhat">Answers from an LLM, typeset: a library of notes on the
-      language, read on screen, annotated by hover, or built into a verified PDF.</div>
-      <div class="tags">%(ndocs)s</div>
-    </a>
-    <a class="door" href="/exercises/">
-      <div class="dfa" lang="fa" data-lang="fa">&#x62A;&#x645;&#x631;&#x6CC;&#x646;&#x200C;&#x647;&#x627;</div>
-      <div class="dname">Exercises</div>
-      <div class="dwhat">Decks of studio exercises, studied like Anki cards: each
-      comes back when it is due, sooner when it was hard.</div>
-      <div class="tags">%(nxdecks)s%(nxdue)s</div>
-    </a>
-    <!-- WORDS (a0.8.0, lib/wordspage.py): the sixth door, with Exercises because it is studied the same
-         way.  SIX DOORS, THREE TO A ROW: Review later joined the grid from its own wide row, so that the
-         computer's hub has the same six doors as the mobile one, in the same order, and the grid is full at
-         every width it takes -- three, two or one to a row (four to a row left two alone under four) -->
-    <a class="door" href="/words/">
-      <div class="dfa" lang="fa" data-lang="fa">&#x648;&#x627;&#x698;&#x647;&#x200C;&#x647;&#x627;</div>
-      <div class="dname">Words</div>
-      <div class="dwhat">Vocabulary by level and topic, from sentences people translated:
-      each word comes back when it is due.</div>
-      <div class="tags">%(nwdue)s</div>
-    </a>
-    <!-- REVIEW LATER (a0.5.0): the chunks flagged while reading or watching,
-         on both layouts -- it is for studying, and a phone may flag, list,
-         go to, remove, test itself and copy (docs/mobile.md) -->
-    <a class="door" href="/later/">
-      <div class="dfa" lang="fa" data-lang="fa">&#x628;&#x639;&#x62F;&#x627;&#x64B;</div>
-      <div class="dname">Review later</div>
-      <div class="dwhat">The chunks you flagged while reading or watching, to come
-      back to: go to each one in its book or video, test yourself on them, or make
-      the cards.</div>
-      <div class="tags">%(nlater)s</div>
-    </a>
-  </div>
+  <div class="doors" style="@@HUBROWS@@">
+@@DOORS@@  </div>
   <div class="row2">
     <a class="door wide" href="/anki/sync/">
       <div class="dname">&#8646; Anki</div>
@@ -1669,56 +1796,8 @@ def hub_page():
   <div class="hub-mobile" data-layout="mobile">
     <div class="m-brand"><span class="fa" lang="fa" data-lang="fa">&#x67E;&#x627;&#x631;&#x633;&#x647;</span><span class="lat">%(name)s</span></div>
     %(mrow)s
-    <nav class="m-doors" aria-label="the toolbox">
-      <a class="m-door" href="/books/">
-        <div class="m-dtext">
-          <div class="m-dname">Books</div>
-          <div class="m-dwhat">Reading editions, the narration in step</div>
-          <div class="m-tags">%(nbooks)s</div>
-        </div>
-        <div class="m-dfa" lang="fa" data-lang="fa">&#x6A9;&#x62A;&#x627;&#x628;&#x200C;&#x647;&#x627;</div>
-      </a>
-      <a class="m-door" href="/youtube/">
-        <div class="m-dtext">
-          <div class="m-dname">Videos</div>
-          <div class="m-dwhat">The transcript under the video, every line glossed</div>
-          <div class="m-tags">%(nvid)s%(nchan)s</div>
-        </div>
-        <div class="m-dfa" lang="fa" data-lang="fa">&#x648;&#x6CC;&#x62F;&#x6CC;&#x648;&#x647;&#x627;</div>
-      </a>
-      <a class="m-door" href="/studio/">
-        <div class="m-dtext">
-          <div class="m-dname">Studio</div>
-          <div class="m-dwhat">%(studiowhat)s</div>
-          <div class="m-tags">%(ndocs)s</div>
-        </div>
-        <div class="m-dfa" lang="fa" data-lang="fa">&#x62F;&#x641;&#x62A;&#x631;</div>
-      </a>
-      <a class="m-door" href="/exercises/">
-        <div class="m-dtext">
-          <div class="m-dname">Exercises</div>
-          <div class="m-dwhat">Decks to study, each card when it is due</div>
-          <div class="m-tags">%(nxdecks)s%(nxdue)s</div>
-        </div>
-        <div class="m-dfa" lang="fa" data-lang="fa">&#x62A;&#x645;&#x631;&#x6CC;&#x646;&#x200C;&#x647;&#x627;</div>
-      </a>
-      <a class="m-door" href="/words/">
-        <div class="m-dtext">
-          <div class="m-dname">Words</div>
-          <div class="m-dwhat">Vocabulary by level and topic, from sentences people translated</div>
-          <div class="m-tags">%(nwdue)s</div>
-        </div>
-        <div class="m-dfa" lang="fa" data-lang="fa">&#x648;&#x627;&#x698;&#x647;&#x200C;&#x647;&#x627;</div>
-      </a>
-      <a class="m-door" href="/later/">
-        <div class="m-dtext">
-          <div class="m-dname">Review later</div>
-          <div class="m-dwhat">The chunks you flagged, to come back to</div>
-          <div class="m-tags">%(nlater)s</div>
-        </div>
-        <div class="m-dfa" lang="fa" data-lang="fa">&#x628;&#x639;&#x62F;&#x627;&#x64B;</div>
-      </a>
-    </nav>
+    <nav class="m-doors" aria-label="the toolbox" style="@@HUBROWS@@">
+@@MDOORS@@    </nav>
     <div class="m-more-doors">
     %(msettings)s<a class="m-door m-guide" href="/guide/">
       <div class="m-dtext">
@@ -1760,7 +1839,8 @@ def hub_page():
   </div>
 </main>
 </body></html>
-""" % {"name": NAME, "version": version.VERSION, "damaged": damaged_notice(),
+""".replace("@@DOORS@@", hub_doors("browser")).replace("@@MDOORS@@", hub_doors("mobile")).replace(
+        "@@HUBROWS@@", hub_rows_style()) % {"name": NAME, "version": version.VERSION, "damaged": damaged_notice(),
        **slots, "modes": mode_switch(), "apphead": mobile.app_head(),
        # the counts the last launch knew, drawn before the fresh ones come (lib/lastknown.py; app mode only)
        "lastknown": lastknown.tag("hub-counts"),
@@ -4741,6 +4821,12 @@ class Handler(SimpleHTTPRequestHandler):
                 return self._redirect("/later/")
             later_inbox()
             return self.send_html(laterpage.page())
+        if path == "/settings/api/glossing":
+            # GLOSSING BY PARSEH (a0.8.7, part C; lib/glossladder.py): the ladder of each pair the page asks for,
+            # (before /settings/, which would answer it 404) ?pairs=fa-en,ar.egy-en -- on a device, what its computers have for each, and nothing to install
+            if method != "GET":
+                return self._method_not_allowed()
+            return self._glossing_ladders()
         if path == "/settings" or path.startswith("/settings/"):
             return self._settings(method, path)
         if path == "/__work" and appmode.on():
@@ -4884,6 +4970,15 @@ class Handler(SimpleHTTPRequestHandler):
             return studio.deckroutes.dispatch(self, method, path[len(decks_base):])
         # THE WORDS DOOR (a0.8.0, lib/wordspage.py): open to every device let in, as the decks are; a
         # pack is built on the reading help's terms, since it is made from the sentences that page gets
+        # THE DICTIONARY DOOR (a0.8.7, lib/dictdoor.py, docs/dictionary.md): the dictionaries in the language itself,
+        # open to every device let in, as the Words door is
+        if path == "/dictionary" or path.startswith("/dictionary/"):
+            return dictdoor.route(self, method, path, glossed=_glossed_in, root=ROOT)
+        # THE TEXTS SHELF (a0.8.7, part B; lib/textspage.py, docs/texts.md): open to every device let in, as the
+        # Words door is; a device's gloss goes to a computer of yours as the a0.7.0 gloss job
+        if path == "/texts" or path.startswith("/texts/"):
+            import textspage
+            return textspage.route(self, method, path, lend=self._lend)
         if path == "/words" or path.startswith("/words/"):
             if wordsentences.handles(path):     # YOUR OWN SENTENCES (a0.8.5, lib/wordsentences.py)
                 return wordsentences.route(self, method, path)
@@ -5172,6 +5267,7 @@ class Handler(SimpleHTTPRequestHandler):
                                      or "/__struct/" in path or "/__clip/" in path
                                      or "/__lookup" in path or "/__words/" in path
                                      or "/__glossjob/" in path or path.endswith("/__choose")
+                                     or path.endswith("/__glossdoubt")
                                      or path.endswith("/__variety")):
                 return self._books_post(path)
             if method == "GET" and path.rstrip("/").endswith("/__offline"):
@@ -5747,7 +5843,10 @@ class Handler(SimpleHTTPRequestHandler):
                 # THE VARIETY THE BOOK OR THE VIDEO IS WRITTEN IN (its `variety`, Arabic's egy, lev, gulf,
                 # mor): its own dictionary and rules first (lib/lookup.py look_up)
                 if pieces is None:
-                    r = lookup.look_up(code, text, register=register, variety=variety)
+                    # EVERY WORD OF THE TEXT ITS ROW (a0.8.7, lib/lookupunits.py A): a book cut one chunk per sentence
+                    # sends the whole sentence, and the chunk's guard of CHUNK_WORDS lost a long one's last words
+                    r = lookupunits.once(lookup.look_up(code, text, register=register, variety=variety,
+                                                        whole=lookupunits.WHOLE))
                 else:
                     r = lookup.look_up(code, text, pieces=pieces, authoritative=True, variety=variety)
                     # look_up's `i` is the row's place in the PIECES, which
@@ -5780,6 +5879,12 @@ class Handler(SimpleHTTPRequestHandler):
                     try:
                         lookup.in_context(code, r, text, body["sentence"][:1000])
                     except Exception:           # the sentence's reading may cost its own lines, never the lookup
+                        traceback.print_exc()
+                    # THE UNIT THE WORD STANDS IN (a0.8.7, lib/lookupunits.py B): the sentence read once by
+                    # glossunits.units, its unit of several words added to each word's `compounds`, its lemma first
+                    try:
+                        lookupunits.apply(code, r, text, body["sentence"][:1000], variety=variety, register=register)
+                    except Exception:           # the units may cost their own lines, never the lookup
                         traceback.print_exc()
                 # THE VERB ENTRIES MAY COST THE \vb AND NEVER THE LOOKUP.
                 # verbs.attach already swallows a recipe's own failure; this
@@ -6378,6 +6483,15 @@ class Handler(SimpleHTTPRequestHandler):
         if method == "POST":
             if sub.startswith("/api/glossjob/"):
                 return self._glossjob_video(sub.rsplit("/", 1)[1])
+            if sub == "/api/glossdoubt":
+                try:
+                    vid = self._json_body().get("video")
+                except Exception:                                # noqa: BLE001
+                    vid = None
+                d = self._video_dir(vid) if isinstance(vid, str) and vid else None
+                if not d:
+                    return self.send_json({"ok": False, "error": "no such video"}, 404)
+                return self._glossdoubt("video", d)
             if sub == "/api/subtitles":
                 return ytpages.api_subtitles(self)
             if sub == "/api/transcript":
@@ -7092,6 +7206,11 @@ class Handler(SimpleHTTPRequestHandler):
             return self.send_json(self._variety_changed(book, b, body, got))
         if "/__glossjob/" in p:
             return self._glossjob_book(p.rsplit("/", 1)[1])
+        if p.endswith("__glossdoubt"):
+            book = self._book_dir()
+            if not book:
+                return self.send_json({"ok": False, "error": "no book here"}, 404)
+            return self._glossdoubt("book", book)
         if p.endswith("__choose"):
             book = self._book_dir()
             if not book:
@@ -8335,6 +8454,11 @@ class Handler(SimpleHTTPRequestHandler):
             return self.send_json({"ok": False, "error": "no such language %r" % code}, 400)
         if what == "count":
             if appmode.on():
+                if str(body.get("do") or "start") == "start" and syncjobs.switches()["send"]:
+                    # sent to a paired computer that has the pair's sentences (a0.8.7, part A): the counts stay there
+                    L, G = languages.get_or_default(code), languages.gloss_or_default(gloss)
+                    return self._lend("gloss-count", {"code": code, "gloss": gloss}, "the count runs on a computer",
+                                      "Count how common each meaning is, %s → %s" % (L.name, G.name), None, body)
                 return self.send_json({"ok": False, "device": True, "error": "the count runs on a computer"}, 409)
             do = str(body.get("do") or "start")
             try:
@@ -8349,17 +8473,99 @@ class Handler(SimpleHTTPRequestHandler):
                 return self.send_json({"ok": False, "error": str(e)}, 409)
             except KeyError as e:
                 return self.send_json({"ok": False, "error": str(e)}, 404)
-        return self.send_json({"ok": True, "count": glosscount.state(code, gloss, device=device)})
+        got = glosscount.state(code, gloss, device=device)
+        if appmode.on():
+            # a device: the computers it may send the count to, and the count it sent
+            got["sends"] = ([p["name"] for p in syncjobs.who_can("gloss-count", {"code": code, "gloss": gloss})
+                             if p.get("can")] if syncjobs.switches()["send"] else [])
+            got["sent"] = syncjobs.latest_asked("gloss-count", code=code, gloss=gloss)
+        return self.send_json({"ok": True, "count": got})
+
+    def _glossdoubt(self, surface, where):
+        """THE QUIET MARK (lib/glossdoubt.py): which chunks of this book or video Parseh was not sure of, read from its
+        glossing.json alone -- on a computer and on a device alike, where the record came by sync."""
+        import glossdoubt
+        try:
+            return self.send_json(glossdoubt.marks(surface, where))
+        except Exception as e:                                   # noqa: BLE001 -- the page draws no mark
+            sys.stderr.write("glossdoubt: %s: %s\n" % (type(e).__name__, e))
+            return self.send_json({"ok": True, "chunks": {}, "pending": 0, "error": str(e)[:200]})
 
     def _glossjob_on_device(self):
         """A device runs none of it (the brief's 2.6): it shows what a computer made."""
         return self.send_json({"ok": False, "device": True, "error": "glossing by Parseh runs on a computer: "
                                "this device shows the glosses a computer made, when they arrive by sync"}, 409)
 
+    def _glossjob_sent_say(self, args):
+        """On a device: who glosses it, in words, from what each paired computer last said of itself."""
+        who = [p for p in syncjobs.who_can("gloss", args) if p.get("can")]
+        if not who:
+            return ("This device glosses nothing itself: a computer of yours does it. No paired computer that "
+                    "accepts jobs has a dictionary for this pair yet.")
+        p = who[0]
+        lv = ", ".join(p.get("levels") or [])
+        return "This device glosses nothing itself: %s does it%s." % (p["name"], " (with %s)" % lv if lv else "")
+
+    def _glossjob_lent(self, surface, where):
+        """The newest gloss job asked here for this book or video, as the page follows it, or None."""
+        unit = syncjobs.book_unit(where) if surface == "book" else syncjobs.video_unit(where)
+        if not unit or not hasattr(syncjobs, "latest_for"):
+            return None
+        try:
+            return syncjobs.latest_for("gloss", unit)
+        except Exception:                                       # noqa: BLE001
+            return None
+
+    def _glossjob_title(self, surface, where, first, last):
+        try:
+            if surface == "book":
+                b = booklib.Book(where)
+                name = b.title_latin or b.title or os.path.basename(where)
+            else:
+                name = os.path.basename(where)
+        except Exception:                                       # noqa: BLE001
+            name = os.path.basename(where)
+        return "Gloss %s (%s %s to %s)" % (named(name), "captions" if surface == "video" else "chunks",
+                                             first, last)
+
+    def _glossing_ladders(self):
+        import glossladder
+        wanted = [s for s in ((self.query.get("pairs") or [""])[0]).split(",") if s.strip()][:40]
+        out = []
+        for s in wanted:
+            try:
+                code, gloss, variety = glossladder.parse_pair(s.strip())
+            except ValueError:
+                continue
+            if appmode.on():
+                # a device glosses nothing: each paired computer that has the pair, and its steps
+                args = {"surface": "text", "code": code, "gloss": gloss, "variety": variety}
+                comps = [p for p in syncjobs.who_can("gloss", args) if p.get("can")] \
+                    if syncjobs.switches()["send"] else []
+                out.append({"key": s.strip(), "pair": glossladder.pair_name(code, gloss, variety),
+                            "code": code, "gloss": gloss, "variety": variety, "device": True,
+                            "computers": [{"name": p["name"], "steps": [
+                                {"level": n, "adds": glossladder.ADDS[n], "installed": n in (p.get("levels") or ())}
+                                for n in glossladder.STEPS]} for p in comps]})
+                continue
+            try:
+                got = glossladder.ladder(code, gloss, variety)
+            except Exception as e:                              # noqa: BLE001 -- one pair never takes the page down
+                traceback.print_exc()
+                got = {"code": code, "gloss": gloss, "variety": variety, "error": str(e)}
+            out.append(dict(got, key=s.strip()))
+        return self.send_json({"ok": True, "device": bool(appmode.on()), "pairs": out})
+
     def _glossjob_installed(self):
         q = lambda key: (self.query.get(key) or [""])[0]
         if appmode.on():
-            return self.send_json({"ok": True, "installed": {"can": False, "device": True, "say": ""}})
+            # a device: who of its paired computers would gloss this pair (part A: the add flow's third way)
+            args = {"surface": "video", "code": q("lang") or "fa", "gloss": q("gloss") or "en",
+                    "variety": q("variety") or None}
+            sends = ([{"name": p["name"], "levels": p.get("levels") or []} for p in syncjobs.who_can("gloss", args)
+                      if p.get("can")] if q("lang") and syncjobs.switches()["send"] else [])
+            return self.send_json({"ok": True, "installed": {"can": False, "device": True, "sends": sends,
+                                                             "say": self._glossjob_sent_say(args) if sends else ""}})
         try:
             got = self._glossjob_more(glossjob.installed(q("lang") or "fa", q("gloss") or "en", q("variety") or None))
         except (KeyError, ValueError) as e:
@@ -8368,14 +8574,32 @@ class Handler(SimpleHTTPRequestHandler):
 
     def _glossjob_answer(self, surface, where, what, body, first_key, last_key):
         """state | start | act for a book or a video found already."""
+        if (what in ("start", "act") and body.get("layer") == "mobile" and not appmode.on()
+                and not glossjob.DEVICE_BROWSER_STRETCH):
+            # a device's browser: shut by the one switch (glossjob.DEVICE_BROWSER_STRETCH)
+            return self.send_json({"ok": False, "shut": True, "error": "glossing a stretch is done from the "
+                                   "computer's own browser: a device's browser here only reads"}, 403)
         if what == "state":
             code, gloss, variety = glossjob.language_of(surface, where)
             try:
                 whole = list(glossjob.whole(surface, where))
             except (OSError, ValueError, texwrite.Refused):
                 whole = None
-            return self.send_json({"ok": True, "installed": self._glossjob_more(glossjob.installed(code, gloss, variety)),
-                                   "job": glossjob.state(surface, where), "whole": whole})
+            args = {"surface": surface, "code": code, "gloss": gloss, "variety": variety}
+            if appmode.on():
+                # a device: the computers it would send to, and what each has for the pair (their capabilities)
+                inst = {"can": False, "device": True, "say": self._glossjob_sent_say(args), "more": []}
+                job = None
+            else:
+                inst = self._glossjob_more(glossjob.installed(code, gloss, variety))
+                job = glossjob.state(surface, where)
+            # sent only where some paired computer can gloss the pair, or has not said yet (lib/jobs.js offers it as
+            # "not reached yet"): a door that could only answer "nobody can" is not drawn on a device
+            sends = (bool(syncjobs.switches()["send"]) and not inst.get("can")
+                     and any(p.get("can") is not False for p in syncjobs.who_can("gloss", args)))
+            return self.send_json({"ok": True, "installed": inst, "job": job, "whole": whole,
+                                   "sends": sends, "lent": self._glossjob_lent(surface, where),
+                                   "mobile_stretch": bool(glossjob.DEVICE_BROWSER_STRETCH or appmode.on())})
         if what in ("start", "estimate"):
             first, last = body.get(first_key), body.get(last_key)
             if body.get("whole") is True:
@@ -8418,6 +8642,17 @@ class Handler(SimpleHTTPRequestHandler):
                     return self.send_json({"ok": False, "error": str(e)}, 404)
             if surface == "book" and making.is_making(where):
                 return self._making_locked()
+            code, gloss, variety = glossjob.language_of(surface, where)
+            args = {"surface": surface, "code": code, "gloss": gloss, "variety": variety,
+                    "first": first, "last": last, "mode": mode}
+            can, why = syncjobs.can_here("gloss", args)
+            if not can:
+                # a device, or a computer without what the pair needs: sent to a paired computer that has it
+                # (the a0.7.0 jobs: "Send to <computer>", the page follows the job, the glosses come back by sync)
+                if not syncjobs.switches()["send"]:
+                    return self.send_json({"ok": False, "error": why}, 409)
+                unit = syncjobs.book_unit(where) if surface == "book" else syncjobs.video_unit(where)
+                return self._lend("gloss", args, why, self._glossjob_title(surface, where, first, last), unit, body)
             try:
                 tid = glossjob.start(surface, where, first, last, mode)
             except (glossjob.Refused, glossregion.Refused) as e:
@@ -8433,7 +8668,8 @@ class Handler(SimpleHTTPRequestHandler):
         return self.send_json({"ok": False, "error": "no such door"}, 404)
 
     def _glossjob_book(self, what):
-        if appmode.on():
+        if appmode.on() and what not in ("state", "start"):
+            # a device glosses nothing itself; its state and its start are a computer's work, sent (part A)
             return self._glossjob_on_device()
         book = self._book_dir()
         if not book:
@@ -8445,7 +8681,8 @@ class Handler(SimpleHTTPRequestHandler):
         return self._glossjob_answer("book", book, what, body, "first", "last")
 
     def _glossjob_video(self, what):
-        if appmode.on():
+        if appmode.on() and what not in ("state", "start"):
+            # a device glosses nothing itself; its state and its start are a computer's work, sent (part A)
             return self._glossjob_on_device()
         try:
             body = self._json_body()
@@ -11128,6 +11365,25 @@ def _after_bind():
         threading.Thread(target=fn, name="parseh-start-" + name, daemon=True).start()
 
 
+def texts_tidy_start(store):
+    """The daily tidy-up of the sentence store, on a thread of its own: an hour after the start, then once a day."""
+    def run():
+        import texts
+        texts.STORE = store
+        texts.REMOVE = texts.remove_here
+        while True:
+            time.sleep(3600)
+            try:
+                gone = texts.tidy()
+                if gone:
+                    print("texts: the tidy-up removed %d sentence%s no text or entry named for %d days"
+                          % (len(gone), "" if len(gone) == 1 else "s", texts.UNNAMED_DAYS))
+            except Exception:                   # noqa: BLE001 -- tried again tomorrow
+                traceback.print_exc()
+            time.sleep(86400 - 3600)
+    threading.Thread(target=run, name="texts-tidy", daemon=True).start()
+
+
 def main():
     # A TEMPORARY FILE GOES IN .tmp/ HERE, never in the system's temp folder (lib/scratch.py): set before anything
     # can stage one; a test that boots this has set its own tree already, and keeps it
@@ -11216,7 +11472,10 @@ def main():
                         # --- a0.8.0 lane F: the Words door's personal state (wordstore.WORDS_DIR as it is, or its
                         # default, read without loading the door's modules before the bind)
                         "words": (sys.modules["wordstore"].WORDS_DIR if "wordstore" in sys.modules
-                                  else WORDS)}
+                                  else WORDS),
+                        # --- a0.8.7 the Texts shelf and its sentence store (texts.STORE as a harness set it)
+                        "texts": (sys.modules["texts"].STORE if "texts" in sys.modules
+                                  else os.path.join(HERE, "texts"))}
         if "decks" in sys.modules:
             # (decks.DIR as it is; while decks waits to be loaded (a0.7.5 P2) it is still its default, the folder
             # beside this file -- read without loading the decks and the renderer they bring before the bind)
@@ -11234,6 +11493,7 @@ def main():
         syncexchange.prepare()
         _SYNC_START["shelves"] = sync_shelves   # from here the exchange starts after the bind, whatever follows
         # --- end lane B
+        texts_tidy_start(sync_shelves["texts"])
         # --- lane C (the rules, lib/syncrules.py): the situations the exchange hands over
         import syncrules
         syncrules.install()
@@ -11254,6 +11514,8 @@ def main():
         # a0.7.1 4B: the recorder page a headless Chromium opens is this server's own, on localhost
         syncjobs.LOCAL_BASE = "http://127.0.0.1:%d" % (RUN["port"] or network.port())
         syncjobs.register()                     # its ops now; its loop after the bind (sync_after_bind)
+        import owncopy                          # a0.8.7: a dictionary in its own language copied on request
+        owncopy.register()                      # (docs/dictionary.md "A copy from a paired computer")
         _SYNC_START["jobs"] = True
         # "make this computer identical to <partner>" lists, then cancels, the jobs THIS computer asked
         # and that are still open (lib/syncrules.py JOBS / CANCEL_JOBS; integration of lanes C and D)

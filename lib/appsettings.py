@@ -784,6 +784,8 @@ TEMPLATE = """<!doctype html>
 </main>
 %(lastknown)s
 <script src="/lib/mt.js"></script>
+<script src="/lib/glossladder.js"></script>
 <script src="/lib/appsettings.js"></script>
+<script src="/lib/owncopy.js" defer></script>
 </body></html>
 """

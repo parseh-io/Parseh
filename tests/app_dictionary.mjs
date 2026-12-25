@@ -1,0 +1,155 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+/* THE DICTIONARY DOOR ON A DEVICE (a0.8.7, lib/dictdoor.py, docs/dictionary.md "On a device").
+
+   Two REAL installs (tests/applaunch.mjs): a DEVICE in the app mode at a phone's width, holding the fixture's own-
+   language dictionaries (tests/dictdoor_harness.py fixture: Persian and Italian) and NO translator of its own, and a
+   COMPUTER beside it over TLS, paired through the real pairing, its "accept jobs" on, its translator the tests' made-
+   up one that runs on it (fixedline, Italian -> English).
+
+     - the hub has the Dictionary door; the door lists the languages, Italian with its dictionary and its licence;
+     - a search finds case as a form of casa; its entry shows the definition and the example in Italian;
+     - Translate: no translator on the device, so the page offers "Send to <computer>"; the computer's line comes back
+       through the jobs, under its original, said to be a machine's, and is KEPT in the device's tree;
+     - Gloss with Parseh on the device offers the gloss job (lib/jobs.js), and says when no paired computer can do it;
+     - the computer stopped (SIGSTOP): the search and the entry still read, from the device's own file, and the kept
+       translation is still drawn;
+     - the computer's own door (no dictionary there) says none is here and offers Reading help.
+   Screenshots, light and dark, in every form: SHOTS=<dir>.
+
+     deno run --allow-all tests/app_dictionary.mjs */
+import { startDevice } from './applaunch.mjs';
+
+let n = 0;
+function check(value, words) { if (!value) throw Error('FAIL: ' + words); n++; console.log('ok - ' + words); }
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+async function py(args) {
+  const out = await new Deno.Command(Deno.env.get('PARSEH_PYTHON') || 'python3', {args, stdout: 'piped', stderr: 'piped'}).output();
+  if (!out.success) throw Error(new TextDecoder().decode(out.stderr));
+}
+const ROOT = await Deno.realPath(new URL('..', import.meta.url));
+const FIX = ROOT + '/tests/fixtures/translators';
+const FIXED = 'THE FIXED LINE OF THE MADE-UP TRANSLATOR';
+const SHOTS = Deno.env.get('SHOTS') || '';
+const text = p => p.evaluate(() => document.body.innerText.replace(/\s+/g, ' '));
+
+Deno.env.set('PARSEH_TRANSLATORS', FIX + '/fixedline.py');          // the computer's (the partner takes this env)
+const RUN = Deno.env.get('DD_RUN') || `${Deno.env.get('HOME')}/.cache/parseh-tests-tmp/applauncher/run-dict-${crypto.randomUUID().slice(0, 8)}`;
+await py(['tests/dictdoor_harness.py', 'fixture', RUN + '/device/dict']);
+const dev = await startDevice({tree: 'empty', partner: true, form: 'phone', run: RUN, keep: !!Deno.env.get('KEEP_RUN'),
+  env: {PARSEH_TRANSLATORS: FIX + '/pageline.py'}});       // a page-run translator, none of it installed: none here
+async function shoot(page, name) {
+  if (!SHOTS) return;
+  for (const theme of ['light', 'dark']) {
+    await dev.shots(SHOTS, name + '--' + theme, async p => {
+      await p.evaluate(t => { localStorage.setItem('parseh_theme', t); document.documentElement.setAttribute('data-theme', t); }, theme);
+      await sleep(300);
+    });
+  }
+}
+try {
+  check((await dev.pair()).body.ok, 'the device is paired with the computer, through the real pairing');
+  const PC = (await dev.partnerPost('/settings/api/devices/state')).body.this.name;
+  const page = dev.page = await dev.newPage('phone');
+
+  await page.goto(dev.base + '/', {timeout: 60000});
+  const door = page.locator('a.m-door[href="/dictionary/"]');
+  await door.waitFor({timeout: 30000});
+  check(true, 'the hub has the Dictionary door');
+  await door.click();
+  await page.waitForSelector('[data-dd-lang="it"]', {timeout: 30000});
+  const it = await page.locator('[data-dd-lang="it"]').innerText();
+  check(/Italian Wiktionary/.test(it) && /CC BY-SA 4\.0/.test(it), 'the door names Italian\'s dictionary and its licence: ' + it.replace(/\s+/g, ' '));
+  check(await page.evaluate(() => !!document.querySelector('.ab-bar, [data-devkit-bar], .dk-bar') || document.documentElement.classList.contains('ab-dictionary')),
+        'the app\'s bar is drawn on the door (html.ab-dictionary)');
+  await shoot(page, 'door');
+
+  await page.locator('[data-dd-lang="it"] input[name="q"]').fill('case');
+  await page.locator('[data-dd-lang="it"] button[type="submit"]').click();
+  await page.waitForSelector('.dd-hits a.dd-head', {timeout: 30000});
+  const hit = await page.locator('.dd-hits li').first().innerText();
+  check(/casa/.test(hit) && /case is a form of casa/.test(hit), 'case is found as a form of casa: ' + hit.replace(/\s+/g, ' '));
+  await shoot(page, 'search');
+
+  await page.locator('.dd-hits a.dd-head').first().click();
+  await page.waitForSelector('.dd-senses', {timeout: 30000});
+  const body = await text(page);
+  check(/Edificio destinato ad abitazione/.test(body) && /Torno a casa/.test(body), 'the entry shows its definition and its example in Italian');
+  check(/2 sentences/.test(body), 'the page counts what it can translate or gloss: 2 sentences');
+
+  await page.locator('[data-dd-translate]').click();
+  const send = page.locator('[data-dd-send] [data-pc]').first();
+  await send.waitFor({timeout: 30000});
+  check((await send.innerText()) === 'Send to ' + PC, 'no translator on the device: the page offers "Send to ' + PC + '"');
+  await send.click();
+  await page.waitForFunction(f => document.querySelectorAll('[data-dd-mt]').length === 2 &&
+                             [...document.querySelectorAll('[data-dd-mt]')].every(x => x.textContent.includes(f)), FIXED,
+                             {timeout: 90000, polling: 200});
+  const mt = await page.locator('[data-dd-mt]').first().innerText();
+  check(/machine translation/.test(mt), 'the computer\'s line is under its original, said to be a machine translation: ' + mt);
+  const kept = [...Deno.readDirSync(dev.tree + '/root/dictionary/it')].map(e => e.name);
+  check(kept.length === 1, 'the translation is kept in the device\'s own tree: ' + kept.join(', '));
+  await shoot(page, 'entry-translated');
+
+  // Gloss with Parseh on the device: a device never glosses itself, so the gloss job is offered (lib/jobs.js,
+  // docs/dictionary.md "Glossing").  This suite's computer has a made-up translator and no glosser for it-en, so the
+  // offer says, as it must, that no paired computer can do it; sending it is the pages lane's suites' (glossjob)
+  await page.locator('[data-dd-gloss]').click();
+  const panel = page.locator('.pj-panel');
+  await panel.first().waitFor({timeout: 20000});
+  const offered = (await panel.first().innerText()).replace(/\s+/g, ' ');
+  check(/Parseh glosses on a computer/.test(offered) && /No paired computer that can do it is known/.test(offered),
+        'Gloss with Parseh on the device offers the gloss job, and says no paired computer can gloss it-en: ' + offered);
+  await shoot(page, 'entry-gloss-offered');
+  await panel.locator('button', {hasText: 'Close'}).click();
+  await page.waitForFunction(() => /glosses on a computer/.test(document.querySelector('[data-dd-said]').textContent) &&
+                             !document.querySelector('[data-dd-gloss]').disabled, null, {timeout: 15000});
+  check(true, 'closed, the page says why and its button can be pressed again: ' +
+        (await page.locator('[data-dd-said]').innerText()));
+
+  dev.partnerAway();
+  await page.reload();
+  await page.waitForSelector('[data-dd-mt]', {timeout: 30000});
+  check((await page.locator('[data-dd-mt]').count()) === 2, 'with the computer away the entry reads from the device\'s file, its kept translation drawn');
+  await page.goto(dev.base + '/dictionary/fa/?q=' + encodeURIComponent('کتاب‌ها'), {timeout: 30000});
+  await page.waitForSelector('.dd-hits a.dd-head', {timeout: 30000});
+  const fa = await page.locator('.dd-hits li').first().innerText();
+  check(/کتاب/.test(fa) && /-hā taken off/.test(fa), 'with the computer away a Persian plural is found by its own endings: ' + fa.replace(/\s+/g, ' '));
+  dev.partnerBack();
+
+  // the device's Settings -> Reading help: each language's own dictionaries, with their sizes, Get and Remove
+  await page.goto(dev.base + '/m/settings/reading/', {timeout: 60000});
+  await page.waitForSelector('#as-reading [data-lang-card="it"]', {state: 'attached', timeout: 60000});
+  await page.waitForSelector('#as-reading [data-lang-card="tr"]', {state: 'attached', timeout: 60000});
+  // the languages past the first ones are in a fold of their own (details.as-more): it and each card opened
+  await page.evaluate(() => ['it', 'tr'].forEach(c => {
+    for (let e = document.querySelector('[data-lang-card="' + c + '"]'); e; e = e.parentElement) if (e.tagName === 'DETAILS') e.open = true;
+  }));
+  const itRow = page.locator('[data-lang-card="it"] [data-item="own:it.wiktionary"]');
+  await itRow.waitFor({timeout: 30000});
+  const itSaid = (await itRow.innerText()).replace(/\s+/g, ' ');
+  check(/In Italian · Italian Wiktionary \(CC BY-SA 4\.0\)/.test(itSaid) && /✓/.test(itSaid) && /Remove/.test(itSaid),
+        'the device\'s Reading help has Italian\'s own dictionary, here, with Remove: ' + itSaid);
+  const trRow = page.locator('[data-lang-card="tr"] [data-item="own:tr.wiktionary"]');
+  await trRow.waitFor({timeout: 30000});
+  const trSaid = (await trRow.innerText()).replace(/\s+/g, ' ');
+  check(/49 MB/.test(trSaid) && /Get/.test(trSaid), 'Turkish\'s own dictionary is offered with its size to download: ' + trSaid);
+  await trRow.locator('[data-get]').click();
+  await page.waitForFunction(() => /will be downloaded/.test(document.body.innerText), null, {timeout: 30000});
+  const sh = (await text(page));
+  check(/49 MB will be downloaded/.test(sh) && /free/i.test(sh),
+        'its Get says the size and the room on the device before anything is downloaded');
+  // the sheet as it is (dev.shots would load the page again in each form, closing the folds and the sheet)
+  if (SHOTS) await page.screenshot({path: SHOTS + '/settings-get--phone.png', fullPage: false});
+  await page.getByRole('button', {name: 'Cancel'}).click();
+  check(true, 'cancelled: nothing downloaded');
+
+  const pc = await dev.browser.newContext({ignoreHTTPSErrors: true, viewport: {width: 1280, height: 900}});
+  const cp = await pc.newPage();
+  await cp.goto('http://localhost:' + dev.partnerPort + '/dictionary/it/?q=casa', {timeout: 60000});
+  await cp.waitForSelector('.dd-why', {timeout: 30000});
+  check(/No dictionary in Italian is here yet/.test(await text(cp)), 'the computer with no dictionary says none is here and offers Reading help');
+  await pc.close();
+  console.log('# ' + n + ' checks passed');
+} finally {
+  await dev.close();
+}

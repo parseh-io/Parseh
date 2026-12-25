@@ -91,6 +91,7 @@
     <h2>Who glosses it?</h2>
     <ul class="af-ways" id="gl">
       <li><button type="button" class="af-way" data-v="chatbot"><span class="ic">&#128172;</span><div><b>A chatbot</b><span class="sub">Copy a prompt into your chatbot app, paste its answer back here.</span></div></button></li>
+      <li id="gl-parseh-li" hidden><button type="button" class="af-way" data-v="parseh"><span class="ic">&#128187;</span><div><b>Parseh, on a computer of yours</b><span class="sub" id="gl-parseh-sub">A paired computer glosses it with its dictionaries; the glosses come back here.</span></div></button></li>
       <li><button type="button" class="af-way" data-v="none"><span class="ic">&#9634;</span><div><b>Nobody yet</b><span class="sub">The captions cut into chunks, every gloss blank, to fill in the player.</span></div></button></li>
     </ul>
   </section>
@@ -134,6 +135,14 @@
       chatbot there for one stretch at a time.</p>
   </section>
 
+  <!-- PARSEH ITSELF, ON A COMPUTER (a0.8.7, part A): the video is started empty here, then the glossing is sent to a
+       paired computer that has the pair's dictionaries, as a job of a0.7.0; the glosses come back by sync -->
+  <section data-step data-title="Parseh glosses it" data-when="gl=parseh" data-next="Start it" id="s-own">
+    <h2>Parseh glosses it on a computer</h2>
+    <p class="af-lead" id="own-say">The video is started here with every gloss blank; then a computer of yours glosses
+      all of it with Parseh's own dictionaries, and the glosses come back here by themselves.</p>
+  </section>
+
   <section data-step data-title="Adding" data-outcome data-nonav id="s-adding">
     <h2 id="a-title">Adding the video</h2>
     <div class="af-say" id="a-line">Starting…</div>
@@ -170,7 +179,7 @@
                              $('#v-tr').value.trim() ? true : ($('#job-place').hidden || $('#job').classList.contains('af-off') ?
                              'Paste the transcript, or choose a .srt or .vtt' : 'Have the computer make it, or paste the transcript');
         case 's-lang': return $('#v-lang').value ? true : 'Choose the language the video teaches';
-        case 's-gl': return F.state.gl ? true : 'Choose who glosses it';
+        case 's-gl': ownWho(); return F.state.gl ? true : 'Choose who glosses it';
         case 's-prompt': return prepared ? true : 'The prompt is being made';
         case 's-ans': return $('#v-ans').value.trim() ? true : 'Paste the chatbot’s answer';
       }
@@ -192,6 +201,29 @@
   if (!F.state.back) F.state.back = 'file';
   AF.tiles($('#src'), 'src', F, function () { AF.goOn(F); });       // decision 7: the card is the answer
   AF.tiles($('#gl'), 'gl', F, function () { AF.goOn(F); });
+  // who would gloss it with Parseh: a paired computer that has the pair (its capabilities); the way is drawn only then
+  var ownAsked = '';
+  function ownWho() {
+    var q = 'lang=' + encodeURIComponent($('#v-lang').value || '') + '&gloss=' + encodeURIComponent($('#v-gloss').value || 'en');
+    if (q === ownAsked) return;
+    ownAsked = q;
+    if (!$('#v-lang').value) { $('#gl-parseh-li').hidden = true; return; }
+    fetch('/__glossjob/installed?' + q, {credentials: 'same-origin', cache: 'no-store'}).then(function (r) { return r.json(); })
+      .then(function (j) {
+        if (ownAsked !== q) return;
+        var who = ((j && j.installed) || {}).sends || [];
+        $('#gl-parseh-li').hidden = !who.length;
+        if (who.length) {
+          var w = who[0], lv = (w.levels || []).join(', ');
+          $('#gl-parseh-sub').textContent = w.name + ' glosses it' + (lv ? ' (with ' + lv + ')' : '') + '; the glosses come back here.';
+          $('#own-say').textContent = 'The video is started here with every gloss blank; then ' + w.name + ' glosses all of it ' +
+            "with Parseh's own dictionaries, and the glosses come back here by themselves. The player shows how far it is.";
+        } else if (F.state.gl === 'parseh') { F.state.gl = ''; F.save(); }
+      }, function () { ownAsked = ''; });
+  }
+  $('#v-lang').addEventListener('change', ownWho);
+  $('#v-gloss').addEventListener('change', ownWho);
+  setTimeout(ownWho, 0);
   AF.tiles($('#zip-dup'), 'dup', F);
   AF.tiles($('#back'), 'back', F, function () { drawPrompt(); checkSoon(0); });
   AF.fillLangs($('#v-lang'), 'lang'); AF.fillLangs($('#v-gloss'), 'gloss');
@@ -678,7 +710,7 @@
       onShelf(F.data.vid).then(function (yes) {
         // it was added while no page watched: the add is over, and this page becomes a fresh one (AF.finished)
         if (yes) { F.unwatched = true; F.data.result = {id: F.data.vid, recovered: true}; F.save(); F.st.next(); }
-        else back(F.state.gl === 'chatbot' ? 's-ans' : 's-empty', 'It did not finish; nothing was added. Start it again.');
+        else back(F.state.gl === 'chatbot' ? 's-ans' : F.state.gl === 'parseh' ? 's-own' : 's-empty', 'It did not finish; nothing was added. Start it again.');
       });
       return;
     }
@@ -730,7 +762,18 @@
           F.data.result = {id: id, glossed: a.glossed, blank: a.blank, captions: a.captions,
                            notes: (a.problems || []).filter(function (p) { return /^note:/.test(p); })};
           F.save();
-          F.st.next();
+          if (F.state.gl !== 'parseh') { F.st.next(); return; }
+          // the glossing sent: "Send to <computer>" (lib/jobs.js), then the Ready step says where it is
+          line.textContent = 'Sending the glossing to a computer…';
+          var ask = {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({video: id, whole: true})};
+          return (window.ParsehJobs ? ParsehJobs.fetch : fetch)('/youtube/api/glossjob/start', ask, {defer: true})
+            .then(function (r) { return r.json().catch(function () { return {ok: false, error: 'the server answered ' + r.status}; }); })
+            .then(function (k) {
+              F.data.result.job = k.ok && k.job ? {id: k.job.id, name: k.job.prefer_name || k.job.taken_by_name || ''} : null;
+              F.data.result.jobError = k.ok ? '' : (k.error || 'it was not sent');
+              F.save();
+              F.st.next();
+            });
         });
       };
       return send();
@@ -744,6 +787,9 @@
     say.textContent = r.captions != null ? (r.glossed != null ? r.glossed + ' captions glossed' : r.captions + ' captions') +
       (r.blank ? ', ' + r.blank + ' chunks left blank to gloss in the player.' : '.') :
       (r.kind === 'zip' ? 'Added from the zip.' : 'Every gloss is blank: fill them in the player.');
+    if (r.job) say.textContent = 'Every gloss is blank for now: ' + (r.job.name || 'a computer of yours') +
+      ' is glossing it, and the glosses come back here by themselves. The player shows how far it is.';
+    else if (r.jobError) say.textContent = 'It is on your shelf with every gloss blank, but the glossing was not sent: ' + r.jobError + '.';
     var href = r.href || '/youtube/v/' + encodeURIComponent(r.id || r.name || '') + '/';
     ways.insertAdjacentHTML('beforeend', '<li><a class="af-way" id="r-open" href="' + AF.esc(href) +
       '"><span class="ic">&#9654;</span><div><b>Open it in the player</b><span class="sub">' + AF.esc(F.name || '') + '</span></div></a></li>');

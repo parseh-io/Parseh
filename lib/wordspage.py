@@ -2790,7 +2790,8 @@ def _api(h, method, what, studio_base, glossed, may_get, started):
         try:
             got = glosspage.for_word(code, gloss, str(body.get("sentence") or "")[:glosspage.LONGEST],
                                      body.get("at"), str(body.get("text") or "")[:200], hidden,
-                                     str(body.get("closed") or ""), body.get("card"))
+                                     str(body.get("closed") or ""), body.get("card"),
+                                     translation=body.get("translation"))
         except Exception as e:                                   # noqa: BLE001 -- the cloud keeps the pack's answer
             sys.stderr.write("words chose: %s: %s\n" % (type(e).__name__, e))
             got = None

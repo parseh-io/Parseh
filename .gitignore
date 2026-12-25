@@ -258,6 +258,14 @@ arasaac/
 # somebody else's work, on another licence, fetched on request.
 analysis/
 
+# The Texts shelf and its sentence store (lib/texts.py, a0.8.7): the person's own texts and their glosses,
+# kept by every update and never shipped.
+/texts/
+
+# The Words door's learning state (lib/wordstore.py): each pair's schedule, sets, sentences and undo copies,
+# kept by every update and never shipped.
+/words/
+
 # The optional sentence model (lib/getsentmodel.py, a0.8.5): PyTorch, transformers and LaBSE, some three GB,
 # somebody else's work, fetched on request for the Words packs.
 sentmodel/
@@ -307,3 +315,6 @@ config/sync/
 config/tasks/
 config/drafts.json
 config/drafts.json.part
+# the Dictionary door's translations and glosses of its entries (lib/dictdoor.py, a0.8.7): made on a button,
+# kept by every update
+/dictionary/

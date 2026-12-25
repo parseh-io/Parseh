@@ -36,6 +36,7 @@ import os
 import sys
 import threading
 import time
+import traceback
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 YT_LIB = os.path.join(os.path.dirname(HERE), "youtube", "lib")
@@ -129,8 +130,15 @@ def installed(code, gloss, variety=None):
         say += _counts_line(code, gloss)
     else:
         say = "For %s no dictionary is installed, so Parseh cannot gloss it yet." % pair
+    # what was measured (lib/glossquality.json, part D): said only where a row exists; the default way from it
+    import glossquality
+    row = glossquality.reached(L.code, gloss, names, variety) if can else None
     return {"can": can, "levels": names, "have": _join(have), "missing": _join(missing), "say": say,
-            "pair": pair, "json": j}
+            "pair": pair, "json": j,
+            "measured": glossquality.said(row, _LEVEL_WORDS),
+            "measures": [dict(r, said=glossquality.said(r, _LEVEL_WORDS))
+                         for r in glossquality.of_pair(L.code, gloss, variety)],
+            "way": glossquality.way(L.code, gloss, names, variety) if can else "llm"}
 
 
 SIZE_WORDS = {"small": "small", "medium": "medium", "large": "large", "own": "a file of your own"}
@@ -233,13 +241,62 @@ def _words(units):
     return sum(len((c.get("fa") or "").split()) for u in units for c in u["chunks"] if c.get("todo"))
 
 
+# THE PACE IS KEPT (a0.8.7, part C): Settings says the time a page takes on THIS computer with what is installed, so
+# the newest measure per signature (pair and set of parts) is written to config/glosspace.json (PACE_STORE: a module
+# constant, so tests/test_harness_stores asks every harness to point it at its tree, and a unit module that glosses
+# points it too); never synced (it says this computer's speed).  The estimate still measures afresh past
+# PACE_FRESH; Settings shows the kept measure, however old, with its date.
+PACE_MAX = 200                  # signatures kept: the newest
+PACE_FORMAT = 1                 # config/glosspace.json's number (lib/version.py, parseh-glosspace)
+
+
+PACE_STORE = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "config", "glosspace.json")
+
+
+def _pace_file():
+    return PACE_STORE
+
+
+def _pace_read():
+    try:
+        with open(_pace_file(), encoding="utf-8") as f:
+            doc = json.load(f)
+        got = doc.get("paces") if isinstance(doc, dict) and doc.get("v") == PACE_FORMAT else None
+        return got if isinstance(got, dict) else {}
+    except (OSError, ValueError):
+        return {}
+
+
+def _pace_keep(sig, rec):
+    _PACE[sig] = rec
+    try:
+        got = _pace_read()
+        got[sig] = rec
+        got = dict(sorted(got.items(), key=lambda kv: -float((kv[1] or {}).get("at") or 0))[:PACE_MAX])
+        p = _pace_file()
+        os.makedirs(os.path.dirname(p), exist_ok=True)
+        with open(p + ".tmp", "w", encoding="utf-8") as f:
+            json.dump({"v": PACE_FORMAT, "paces": got}, f, sort_keys=True)
+        os.replace(p + ".tmp", p)
+    except OSError:
+        traceback.print_exc()
+
+
 def _pace_note(sig, seconds, words):
     if words > 0 and seconds > 0:
-        _PACE[sig] = {"s_per_word": seconds / words, "at": time.time()}
+        _pace_keep(sig, {"s_per_word": seconds / words, "at": time.time()})
+
+
+def pace_kept(sig):
+    """The newest measure for this signature, however old -> {"s_per_word", "at"} or None."""
+    got = _PACE.get(sig) or _pace_read().get(sig)
+    if isinstance(got, dict) and isinstance(got.get("s_per_word"), (int, float)) and got["s_per_word"] > 0:
+        return got
+    return None
 
 
 def pace(sig):
-    got = _PACE.get(sig)
+    got = pace_kept(sig)
     if got and time.time() - got["at"] < PACE_FRESH:
         return got["s_per_word"]
     return None
@@ -292,7 +349,7 @@ def estimate(surface, where, first, last, mode="fill", cancel=None):
         # the first sentence also warms the dictionaries up: with more than one, the others say the pace
         use = times[1:] if len(times) > 1 else times
         rate = sum(x for x, _ in use) / max(1, sum(w for _, w in use))
-        _PACE[sig] = {"s_per_word": rate, "at": time.time()}
+        _pace_keep(sig, {"s_per_word": rate, "at": time.time()})
         out["timed"] = len(times)
     seconds = rate * words
     # a writing model earned here writes every chunk to do: at least its own measured seconds a chunk, whether or not
@@ -325,7 +382,54 @@ def read_record(where):
     return {"v": RECORD_V}
 
 
+# A WORD AS glossing.json KEEPS IT: what the engine CHOSE, and nothing that is read anew (the coordinator and core,
+# 12-25; before it, 30bf52da's looser cut).  Kept: the lemma, part of speech, span and sound; the equivalent chosen;
+# the sense by WHERE it is (its source, and core 0553492c's entry and line; until a sense carries them, its
+# definition, the text a review matches against the dictionary) and never by the lexicon's row id, which a compile
+# renumbers and every install numbers its own way; the unit's kind, certainty and entry ({dict, id, headword}: the
+# headword stays beside the row id, which a dictionary downloaded again changes); the evidence's chose and weak.
+# Everything else (feats, how, the alternatives, the endings, the unit's details, the proofs) is read anew from the
+# dictionaries as they are that day, and after an update may differ from what the engine saw.  The chunk's evidence
+# (its doubt record whole), the line Parseh wrote and the names are not touched.  A word's place in the list is
+# kept: a doubt's certainty and written_sense are keyed by it.
+WORD_KEPT = ("lemma", "upos", "span", "said", "equivalent", "sense", "unit", "evidence")
+UNIT_KEPT = ("kind", "certainty", "entry")
+EVIDENCE_KEPT = ("chose", "weak")
+
+
+def _sense_kept(s):
+    if not isinstance(s, dict):
+        return s
+    if "entry" in s:
+        return {k: s[k] for k in ("source", "entry", "line") if k in s}
+    return {k: s[k] for k in ("source", "definition") if k in s}
+
+
+def slim_word(w):
+    """One kept word in its slim form; a slim word is given back as it is (slimming twice is once)."""
+    if not isinstance(w, dict):
+        return w
+    out = {k: v for k, v in w.items() if k in WORD_KEPT}
+    if isinstance(out.get("unit"), dict):
+        out["unit"] = {k: v for k, v in out["unit"].items() if k in UNIT_KEPT}
+    if isinstance(out.get("evidence"), dict):
+        out["evidence"] = {k: v for k, v in out["evidence"].items() if k in EVIDENCE_KEPT}
+    if "sense" in out:
+        out["sense"] = _sense_kept(out["sense"])
+    return out
+
+
+def _slim(doc):
+    """Every chunk's words slim: a record written before a0.8.7's second round is read as it is and kept slim from
+    its next write on."""
+    for c in (doc.get("chunks") or {}).values():
+        if isinstance(c, dict) and isinstance(c.get("words"), list):
+            c["words"] = [slim_word(w) for w in c["words"]]
+    return doc
+
+
 def _write_record(where, doc):
+    _slim(doc)
     p = _record_path(where)
     tmp = pathlock.tmp(p) if hasattr(pathlock, "tmp") else p + ".tmp"
     with open(tmp, "w", encoding="utf-8") as f:
@@ -401,9 +505,67 @@ def note_landing(surface, where, written, by, level=None, glossed=None, rules=No
             words = u.get("words") or []
             mine = [words[i] for i in (ev.get("words") or []) if isinstance(i, int) and 0 <= i < len(words)]
             chunks[addr] = {"fa": c.get("fa", ""), "evidence": ev,
-                            "words": [{k: v for k, v in w.items() if k != "voc"} for w in mine]}
+                            "words": [slim_word(w) for w in mine]}
+            if "doubt" in ((ev.get("en") or {}) if isinstance(ev.get("en"), dict) else {}):
+                # the line Parseh wrote, beside its doubt: the quiet mark goes once the line is not that one
+                # (edited by hand, kept from before by a per-field fill); a record without a doubt is as it was
+                chunks[addr]["en"] = c.get("en", "")
         else:
             chunks.pop(addr, None)          # written by another way now: Parseh's evidence is not its
+    # a sentence landed again: a record of it whose chunk is no longer there, or holds other text now (chunks cut
+    # again by hand), goes; the doubt goes with its chunk, never kept for a changed one (the contract's duty 2)
+    for key, u in by_key.items():
+        now = {x.get("j"): x.get("fa", "") for x in u.get("chunks") or ()}
+        for addr in [a for a in chunks if a.rsplit("#", 1)[0] == key]:
+            j = addr.rsplit("#", 1)[1]
+            if not j.isdigit() or int(j) not in now or chunks[addr].get("fa") != now[int(j)]:
+                chunks.pop(addr, None)
+    _write_record(where, doc)
+
+
+def _caption_text(sg):
+    """A caption's chunks as their text, in order: what says it is the same caption (None: no chunks)."""
+    chs = sg.get("chunks") if isinstance(sg, dict) else None
+    if not isinstance(chs, list):
+        return None
+    return tuple((c.get("fa") or "") if isinstance(c, dict) else "" for c in chs)
+
+
+def follow_captions(where, old_segments, new_segments):
+    """A video's captions written again (annwrite.write: the text moved between captions, captions joined or cut):
+    each caption's records follow it to its new number where its chunks are the same text, and every other record
+    goes (the contract's duty 3: never a record at a number that now holds another caption).  Called with the
+    video's lock held; nothing is done where the record does not exist or no caption moved."""
+    if not os.path.isfile(_record_path(where)):
+        return
+    old = [_caption_text(sg) for sg in old_segments or ()]
+    new = [_caption_text(sg) for sg in new_segments or ()]
+    if old == new:
+        return
+    places = {}
+    for i, txt in enumerate(old):
+        if txt is not None:
+            places.setdefault(txt, []).append(i)
+    moved = {}                          # new number -> old number
+    for i, txt in enumerate(new):
+        if txt is None:
+            continue
+        if i < len(old) and old[i] == txt:
+            moved[i] = i
+        elif len(places.get(txt) or ()) == 1:
+            moved[i] = places[txt][0]
+    doc = read_record(where)
+    was_c, was_o = doc.get("chunks") or {}, doc.get("captions") or {}
+    chunks, owners = {}, {}
+    for i, k in moved.items():
+        if str(k) in was_o:
+            owners[str(i)] = was_o[str(k)]
+        for a, rec in was_c.items():
+            if a.rsplit("#", 1)[0] == str(k):
+                chunks["%d#%s" % (i, a.rsplit("#", 1)[1])] = rec
+    if chunks == was_c and owners == was_o:
+        return
+    doc["chunks"], doc["captions"] = chunks, owners
     _write_record(where, doc)
 
 
@@ -517,6 +679,10 @@ def _work(t):
     if not total:
         return {"line": "Nothing here needs glossing", "empty": True}
 
+    if NAMES_KEPT and left:
+        t("Reading the names", done=done, total=total)
+        context.update(book_names_kept(surface, where, code, gloss, variety, todo, t.id))
+
     regloss = mode == "regloss"
     sig = _signature(code, gloss, variety)
     now = pace(sig)
@@ -572,6 +738,87 @@ def _work(t):
                                                                     L.get("replaced", 0))}
 
 
+# THE ONE SWITCH FOR A DEVICE'S BROWSER (the owner, 2026-12-25: "I think you can follow the recommendation, if I later
+# decide it's too strong we can always change this").  A device's browser -- the mobile layer of a page this computer
+# serves -- may have this computer gloss a stretch, Parseh's own way only; the LLM's copy-and-paste way and every
+# other writing door stay shut there (lib/mobile.css, "THE PAGE'S WRITING DOORS, SHUT").  The state tells the page
+# (mobile_stretch), the page draws the door only then (lib/mobile.css, "THE ONE EXCEPTION"), and with it False a start
+# or an act sent from the mobile layer is refused (serve.py, _glossjob_answer).  False shuts it again, everywhere.
+DEVICE_BROWSER_STRETCH = True
+
+NAMES_KEPT = True       # the book's own list of names: made once, kept in glossing.json, handed to every batch
+# THE LIST'S VERSION (core, 12-25): the names pass still takes common words for names (Turkish ve "We", ne "Now"), so
+# no list is kept for good.  A list made by another version of the pass is made again at the next gloss; only a
+# spelling the person gave by hand (its "by_hand") is kept.  Core says which version a mended pass makes: raise this.
+NAMES_V = 1
+
+
+def _names_current(kept):
+    """The kept list if this version of the pass made it, else only what the person spelt by hand."""
+    kept = kept if isinstance(kept, dict) else {}
+    hand = dict(kept.get("by_hand") or {})
+    if kept.get("v") == NAMES_V:
+        spelt = dict(kept.get("book_names") or {})
+        spelt.update(hand)
+        return {"names": list(kept.get("names") or ()), "book_names": spelt, "by_hand": hand}
+    return {"names": sorted(hand), "book_names": dict(hand), "by_hand": hand}
+
+
+_NAMES_TO_KEEP = {}     # task id -> the list to keep with that job's next landing
+
+
+def _keep_names(tid, where, doc):
+    """The job's grown list into the record being written (with the lock held)."""
+    got = _NAMES_TO_KEEP.pop(tid, None)
+    if got is not None:
+        old = _names_current(doc.get("names"))
+        spelt = dict(got["book_names"])
+        spelt.update(old.get("book_names") or {})          # a spelling kept meanwhile wins: never changed
+        doc["names"] = {"v": NAMES_V, "names": sorted(set(got["names"]) | set(old.get("names") or ())),
+                        "book_names": spelt}
+        if old["by_hand"]:
+            doc["names"]["by_hand"] = old["by_hand"]
+
+
+def book_names_kept(surface, where, code, gloss, variety, units, tid=None):
+    """THE BOOK'S OWN LIST OF NAMES (the owner, 2026-12-24: "a book should keep a own list of names and reuse it
+    across that book").  The list kept in the book's or video's glossing.json ("names": {"names": [the names in the
+    text's script], "book_names": {a name as written: its spelling}}), grown by what these units add, kept again,
+    and given back as gloss_units' context["names"] / ["book_names"], so every batch of the job, and every later job
+    on another stretch or on chapters added, is glossed with the same list.  glossing makes a list only where its
+    caller hands in none (an empty one counts as none there).  A spelling kept is never changed by a later job: the
+    same name is spelt the same way across the book.  The list grown is kept with the job's first landing (tid), so
+    a re-gloss writes nothing before it is confirmed."""
+    import glossing
+    with pathlock.held(where):
+        stored = read_record(where).get("names") or {}
+    kept = _names_current(stored)
+    names = set(kept.get("names") or ())
+    spelt = dict(kept.get("book_names") or {})
+    try:
+        _got, use = glossing._levels(code, gloss, variety, None)
+        region = set(glossing._repeated_names(code, variety, units))
+        if getattr(glossing, "BOOK_NAMES_UNITS", False):
+            region |= set(glossing._units_book_names(code, gloss, units, use, {}))
+        names |= region
+        if getattr(glossing, "NAMES", False) and getattr(glossing, "NAME_BOOK", False) and "translator" in use:
+            new = glossing.book_names(code, gloss, units, variety, None, sorted(names))
+            for n, sp in (new or {}).items():
+                spelt.setdefault(n, sp)
+    except Exception:                   # noqa: BLE001 -- no list grows: the one kept is used as it is
+        traceback.print_exc()
+    got = {"names": sorted(names), "book_names": spelt}
+    if tid is not None and (stored.get("v") != NAMES_V or got != {"names": sorted(kept.get("names") or ()),
+                                                                 "book_names": dict(kept.get("book_names") or {})}):
+        _NAMES_TO_KEEP[tid] = got       # kept with the job's first landing: nothing is written before (a re-gloss)
+    out = {}
+    if got["names"]:
+        out["names"] = got["names"]
+    if got["book_names"]:
+        out["book_names"] = got["book_names"]
+    return out
+
+
 def _whole(code, glossed):
     """WHOLE SENTENCES OR NONE: glossregion drops a chunk that would be left half glossed and lands the rest of its
     sentence; Parseh's answer is not let in so.  A sentence with any chunk to write that lacks a field every written
@@ -616,6 +863,10 @@ def _land(t, surface, where, a, mode, glossed, level, confirm):
         written = _changed(_snapshot(before), _snapshot(after))
         if written:
             note_landing(surface, where, written, "parseh", level, glossed, getattr(glossing, "RULES", 1))
+        if t.id in _NAMES_TO_KEEP and r.get("wrote"):
+            doc = read_record(where)
+            _keep_names(t.id, where, doc)
+            _write_record(where, doc)
         if r.get("wrote") and surface == "book" and REBUILD:
             rb = REBUILD(where)
             if rb and not rb.get("ok"):
