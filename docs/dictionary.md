@@ -322,7 +322,8 @@ or `keys`), at most `GLOSS_MAX` (40) texts a press. The page offers **Gloss the 
   entry), and the press hands those sentences to `texts.gloss_sentences(…, again=True)`, which glosses anew what
   Parseh glossed (never a person's) and keeps the old record until the new one is written; a device sends it as the
   gloss job with `again`.
-- **On a device** the store cannot gloss (it raises), and the door answers as every lendable door does
+- **On a device** Parseh's engine never runs, whatever the device holds (and on a computer that cannot gloss the
+  pair the store raises): the door answers as every lendable door does
   (`lib/jobs.js`): "Send to <computer>" makes one `gloss` job with surface `sentences` (the same sentences and
   source). The computer glosses into its own store; the records come back by sync (`textsent` units), and the page
   draws them as they arrive, saying meanwhile where the job is.
