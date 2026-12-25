@@ -426,7 +426,7 @@ try {
      scrolls by device pixels and a fractional layout, so the row's top was seen at -0.3125 px (a fifth to a third of
      a px is sub-pixel rounding, never a row scrolled past).  A whole pixel or more above the screen stays a fail */
   await until(() => pairRows.evaluate(el => { const r = el.getBoundingClientRect(); return r.top > -1 && r.top < innerHeight; }), 'the pair\'s translators in view', {ms: 5000});
-  passed++; console.log('  ok', 'the pair\'s translators in view');
+  assert(true, 'the pair\'s translators in view');
   const rows = await rh.evaluate(() => Object.fromEntries([...document.querySelectorAll('#lang-fa [data-row^="model:fa-en~"]')]
     .map(r => [r.dataset.row.split('~')[1], r.textContent.replace(/\s+/g, ' ').trim()])));
   assert(/needs about 650 MB of memory while it works/.test(rows.quickmt || ''), 'quickmt\'s row: its memory: ' + rows.quickmt);
@@ -472,7 +472,7 @@ try {
   const land = reader.locator('#translators-fa-en');
   await land.waitFor({timeout: 15000});
   await until(() => land.evaluate(el => { const r = el.getBoundingClientRect(); return r.top >= 0 && r.top < innerHeight; }), 'the device\'s Reading help at the pair\'s translators', {ms: 5000});
-  passed++; console.log('  ok', 'the link lands on the device\'s Reading help, at the pair\'s translators');
+  assert(true, 'the link lands on the device\'s Reading help, at the pair\'s translators');
   const mine = await reader.locator('[data-item="model:fa-en~shortline"]').innerText();
   assert(/Needs about 2\.6 GB of memory while it works, and asks for 2\.9 GB free before it starts \(1\.0 GB of memory free now\)\./.test(mine),
          'the refused one\'s row: the memory it needs, and what is free now: ' + mine);
