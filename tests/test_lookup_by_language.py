@@ -2,8 +2,9 @@
 """THE LOOKUP, LANGUAGE BY LANGUAGE (a0.8.7, docs/lookup-by-language.md): every language of lib/languages.json has a
 record (tools/lookup/state/<code>.record.json) that says what is on, the measures that WERE made (each with its set,
 date and commit, and its counts), the mends since, the causes still open with an example, and what to do next.
-A language whose row turns the new lookup on by default ("new_lookup": true) must have, in its record, a reach with
-nothing lost and a four-way read (tools/lookup/fourway.py: 60 words of prose, each answered on the reader's path and
+A language whose row turns the new lookup on by default ("new_lookup": true) must have, in its record, a count of
+what is LOST (tools/lookup/lost.py, the 2,000 forms at the door: a form left with no answer OR a headword the
+established lookup gives that the new one does not) at 0, or every loss named fair by its class, and a four-way read (tools/lookup/fourway.py: 60 words of prose, each answered on the reader's path and
 the Dictionary door's, under the established lookup and the new) that passes THE RULE OF 12-25 in each path: the new
 lookup's strict wrong does not rise against the established one's, and among the answers that differ, better >= 2x
 worse (a path where nothing differs passes).  Its word: "complete" under 3 strict wrong of 60 in both paths, else
@@ -65,9 +66,15 @@ class EveryLanguageHasARecord(unittest.TestCase):
                     self.assertEqual(m["wrong"] + m["right"] + m["unsure"], m["items"], code)
                     self.assertEqual(m["passes"], m["wrong"] * 20 < m["items"] and m["items"] >= 60, code)
                     self.assertTrue(m.get("when") and m.get("checked"), code)
-                else:
+                elif m.get("tool") == "tools/lookup/lost.py":
                     self.assertTrue(m.get("set") and m.get("dictionaries"), code)
-                    self.assertLessEqual(m["gained"] + m["lost"] + m["other"], m["changed"], code)
+                    self.assertLessEqual(m["lost"], m["answered"], code)
+                    self.assertLessEqual(m["answered"], m["forms"], code)
+                    self.assertEqual(len(m.get("fair") or ()), m["lost"] - m["unfair"], code)
+                else:                       # a reach: "lost" was never counted there (left without an answer only)
+                    self.assertTrue(m.get("set") and m.get("dictionaries"), code)
+                    self.assertNotIn("lost", m, code)
+                    self.assertLessEqual(m["gained"] + m["left_without_answer"] + m["other"], m["changed"], code)
             for m in record(code)["mends"]:
                 self.assertTrue(m.get("commit") and m.get("measured"), (code, m))
             for o in record(code)["open"]:
@@ -81,9 +88,16 @@ class EveryLanguageHasARecord(unittest.TestCase):
             ms = r["measures"]
             four = [m for m in ms if "paths" in m]
             self.assertTrue(four and four[-1]["passes"], code)          # the latest four-way read decides
-            self.assertTrue(any(m.get("lost") == 0 for m in ms if "seed" not in m), code)
+            lost = [m for m in ms if m.get("tool") == "tools/lookup/lost.py"]
+            self.assertTrue(lost and lost[-1]["unfair"] == 0, code)       # nothing lost but what is named fair
             if four[-1]["word"] != "complete":
                 self.assertTrue(r["open"], code)                         # the causes, named
+
+    def test_every_language_with_a_dictionary_has_its_loss_counted(self):
+        for code in self.rows:
+            ms = record(code)["measures"]
+            if any("changed" in m for m in ms):
+                self.assertTrue(any(m.get("tool") == "tools/lookup/lost.py" for m in ms), code)
 
     def test_a_language_that_fails_the_rule_stays_off(self):
         for code, row in self.rows.items():

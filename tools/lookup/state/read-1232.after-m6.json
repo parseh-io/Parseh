@@ -1,0 +1,849 @@
+{
+ "fa": {
+  "door_alone": {
+   "established_wrong": 3,
+   "new_wrong": 4,
+   "differ": 20,
+   "better": 19,
+   "same": 1,
+   "worse": 0,
+   "passes": false,
+   "established_present_not_first": 2,
+   "new_present_not_first": 1,
+   "items_rejudged_after_m6": 1
+  },
+  "door_sentence": {
+   "established": {
+    "wrong": 11,
+    "missed": 20,
+    "right": 19,
+    "missing": 0
+   },
+   "new": {
+    "wrong": 10,
+    "missed": 5,
+    "right": 29,
+    "missing": 0
+   },
+   "differ": 17,
+   "better": 16,
+   "same": 1,
+   "worse": 0,
+   "passes": true,
+   "pairs": [
+    [
+     53,
+     [
+      "new",
+      "new"
+     ]
+    ],
+    [
+     3,
+     [
+      "new",
+      "new"
+     ]
+    ],
+    [
+     51,
+     [
+      "new",
+      "new"
+     ]
+    ],
+    [
+     1,
+     [
+      "new",
+      "new"
+     ]
+    ],
+    [
+     28,
+     [
+      "new",
+      "same"
+     ]
+    ],
+    [
+     30,
+     [
+      "new",
+      "new"
+     ]
+    ],
+    [
+     44,
+     [
+      "new",
+      "new"
+     ]
+    ],
+    [
+     58,
+     [
+      "new",
+      "new"
+     ]
+    ],
+    [
+     18,
+     [
+      "new",
+      "new"
+     ]
+    ],
+    [
+     33,
+     [
+      "new",
+      "new"
+     ]
+    ],
+    [
+     23,
+     [
+      "new",
+      "new"
+     ]
+    ],
+    [
+     29,
+     [
+      "new",
+      "new"
+     ]
+    ],
+    [
+     56,
+     [
+      "new",
+      "new"
+     ]
+    ],
+    [
+     43,
+     [
+      "new",
+      "new"
+     ]
+    ],
+    [
+     42,
+     [
+      "new",
+      "new"
+     ]
+    ],
+    [
+     12,
+     [
+      "new",
+      "new"
+     ]
+    ],
+    [
+     40,
+     [
+      "new",
+      "new"
+     ]
+    ]
+   ]
+  },
+  "reader": {
+   "established": {
+    "wrong": 5,
+    "missed": 9,
+    "right": 35,
+    "missing": 0
+   },
+   "new": {
+    "wrong": 5,
+    "missed": 9,
+    "right": 35,
+    "missing": 0
+   },
+   "differ": 0,
+   "better": 0,
+   "same": 0,
+   "worse": 0,
+   "passes": true,
+   "pairs": []
+  },
+  "row": "off"
+ },
+ "fr": {
+  "door_alone": {
+   "established_wrong": 1,
+   "new_wrong": 1,
+   "differ": 4,
+   "better": 4,
+   "same": 0,
+   "worse": 0,
+   "passes": true,
+   "established_present_not_first": 2,
+   "new_present_not_first": 0,
+   "items_rejudged_after_m6": 10
+  },
+  "door_sentence": {
+   "established": {
+    "wrong": 7,
+    "missed": 0,
+    "right": 35,
+    "missing": 0
+   },
+   "new": {
+    "wrong": 4,
+    "missed": 0,
+    "right": 38,
+    "missing": 0
+   },
+   "differ": 4,
+   "better": 4,
+   "same": 0,
+   "worse": 0,
+   "passes": true,
+   "pairs": [
+    [
+     38,
+     [
+      "new",
+      "new"
+     ]
+    ],
+    [
+     17,
+     [
+      "new",
+      "new"
+     ]
+    ],
+    [
+     54,
+     [
+      "new",
+      "new"
+     ]
+    ],
+    [
+     48,
+     [
+      "new",
+      "new"
+     ]
+    ]
+   ]
+  },
+  "reader": {
+   "established": {
+    "wrong": 1,
+    "missed": 3,
+    "right": 33,
+    "missing": 0
+   },
+   "new": {
+    "wrong": 1,
+    "missed": 3,
+    "right": 33,
+    "missing": 0
+   },
+   "differ": 0,
+   "better": 0,
+   "same": 0,
+   "worse": 0,
+   "passes": true,
+   "pairs": []
+  },
+  "row": "on"
+ },
+ "es": {
+  "door_alone": {
+   "established_wrong": 0,
+   "new_wrong": 0,
+   "differ": 3,
+   "better": 0,
+   "same": 2,
+   "worse": 1,
+   "passes": false,
+   "established_present_not_first": 3,
+   "new_present_not_first": 4,
+   "items_rejudged_after_m6": 8
+  },
+  "door_sentence": {
+   "established": {
+    "wrong": 8,
+    "missed": 0,
+    "right": 39,
+    "missing": 0
+   },
+   "new": {
+    "wrong": 9,
+    "missed": 0,
+    "right": 37,
+    "missing": 0
+   },
+   "differ": 2,
+   "better": 0,
+   "same": 1,
+   "worse": 1,
+   "passes": false,
+   "pairs": [
+    [
+     6,
+     [
+      "old",
+      "old"
+     ]
+    ],
+    [
+     7,
+     [
+      "same",
+      "same"
+     ]
+    ]
+   ]
+  },
+  "reader": {
+   "established": {
+    "wrong": 2,
+    "missed": 1,
+    "right": 44,
+    "missing": 0
+   },
+   "new": {
+    "wrong": 2,
+    "missed": 1,
+    "right": 44,
+    "missing": 0
+   },
+   "differ": 0,
+   "better": 0,
+   "same": 0,
+   "worse": 0,
+   "passes": true,
+   "pairs": []
+  },
+  "row": "off"
+ },
+ "de": {
+  "door_alone": {
+   "established_wrong": 0,
+   "new_wrong": 0,
+   "differ": 6,
+   "better": 4,
+   "same": 2,
+   "worse": 0,
+   "passes": true,
+   "established_present_not_first": 5,
+   "new_present_not_first": 1,
+   "items_rejudged_after_m6": 4
+  },
+  "door_sentence": {
+   "established": {
+    "wrong": 7,
+    "missed": 3,
+    "right": 39,
+    "missing": 0
+   },
+   "new": {
+    "wrong": 3,
+    "missed": 3,
+    "right": 41,
+    "missing": 0
+   },
+   "differ": 6,
+   "better": 4,
+   "same": 0,
+   "worse": 2,
+   "passes": true,
+   "pairs": [
+    [
+     32,
+     [
+      "old",
+      "old"
+     ]
+    ],
+    [
+     10,
+     [
+      "new",
+      "new"
+     ]
+    ],
+    [
+     53,
+     [
+      "new",
+      "new"
+     ]
+    ],
+    [
+     9,
+     [
+      "new",
+      "new"
+     ]
+    ],
+    [
+     17,
+     [
+      "new",
+      "new"
+     ]
+    ],
+    [
+     36,
+     [
+      "old",
+      "old"
+     ]
+    ]
+   ]
+  },
+  "reader": {
+   "established": {
+    "wrong": 3,
+    "missed": 4,
+    "right": 39,
+    "missing": 0
+   },
+   "new": {
+    "wrong": 3,
+    "missed": 4,
+    "right": 39,
+    "missing": 0
+   },
+   "differ": 0,
+   "better": 0,
+   "same": 0,
+   "worse": 0,
+   "passes": true,
+   "pairs": []
+  },
+  "row": "on"
+ },
+ "it": {
+  "door_alone": {
+   "established_wrong": 0,
+   "new_wrong": 0,
+   "differ": 7,
+   "better": 4,
+   "same": 3,
+   "worse": 0,
+   "passes": true,
+   "established_present_not_first": 3,
+   "new_present_not_first": 1,
+   "items_rejudged_after_m6": 6
+  },
+  "door_sentence": {
+   "established": {
+    "wrong": 11,
+    "missed": 2,
+    "right": 26,
+    "missing": 0
+   },
+   "new": {
+    "wrong": 7,
+    "missed": 3,
+    "right": 28,
+    "missing": 0
+   },
+   "differ": 7,
+   "better": 6,
+   "same": 0,
+   "worse": 1,
+   "passes": true,
+   "pairs": [
+    [
+     28,
+     [
+      "new",
+      "new"
+     ]
+    ],
+    [
+     32,
+     [
+      "new",
+      "new"
+     ]
+    ],
+    [
+     9,
+     [
+      "old",
+      "old"
+     ]
+    ],
+    [
+     51,
+     [
+      "new",
+      "new"
+     ]
+    ],
+    [
+     23,
+     [
+      "new",
+      "new"
+     ]
+    ],
+    [
+     29,
+     [
+      "new",
+      "new"
+     ]
+    ],
+    [
+     22,
+     [
+      "new",
+      "new"
+     ]
+    ]
+   ]
+  },
+  "reader": {
+   "established": {
+    "wrong": 6,
+    "missed": 11,
+    "right": 29,
+    "missing": 0
+   },
+   "new": {
+    "wrong": 6,
+    "missed": 11,
+    "right": 29,
+    "missing": 0
+   },
+   "differ": 0,
+   "better": 0,
+   "same": 0,
+   "worse": 0,
+   "passes": true,
+   "pairs": []
+  },
+  "row": "on"
+ },
+ "tr": {
+  "door_alone": {
+   "established_wrong": 0,
+   "new_wrong": 0,
+   "differ": 24,
+   "better": 22,
+   "same": 1,
+   "worse": 1,
+   "passes": true,
+   "established_present_not_first": 1,
+   "new_present_not_first": 2,
+   "items_rejudged_after_m6": 2
+  },
+  "door_sentence": {
+   "established": {
+    "wrong": 3,
+    "missed": 21,
+    "right": 28,
+    "missing": 0
+   },
+   "new": {
+    "wrong": 3,
+    "missed": 0,
+    "right": 43,
+    "missing": 0
+   },
+   "differ": 24,
+   "better": 22,
+   "same": 1,
+   "worse": 1,
+   "passes": true,
+   "pairs": [
+    [
+     35,
+     [
+      "new",
+      "new"
+     ]
+    ],
+    [
+     29,
+     [
+      "new",
+      "new"
+     ]
+    ],
+    [
+     57,
+     [
+      "new",
+      "new"
+     ]
+    ],
+    [
+     38,
+     [
+      "new",
+      "new"
+     ]
+    ],
+    [
+     1,
+     [
+      "new",
+      "new"
+     ]
+    ],
+    [
+     11,
+     [
+      "new",
+      "new"
+     ]
+    ],
+    [
+     45,
+     [
+      "new",
+      "new"
+     ]
+    ],
+    [
+     59,
+     [
+      "new",
+      "new"
+     ]
+    ],
+    [
+     16,
+     [
+      "new",
+      "new"
+     ]
+    ],
+    [
+     17,
+     [
+      "new",
+      "new"
+     ]
+    ],
+    [
+     56,
+     [
+      "old",
+      "old"
+     ]
+    ],
+    [
+     41,
+     [
+      "new",
+      "new"
+     ]
+    ],
+    [
+     53,
+     [
+      "new",
+      "new"
+     ]
+    ],
+    [
+     5,
+     [
+      "new",
+      "new"
+     ]
+    ],
+    [
+     43,
+     [
+      "new",
+      "new"
+     ]
+    ],
+    [
+     9,
+     [
+      "new",
+      "new"
+     ]
+    ],
+    [
+     8,
+     [
+      "new",
+      "new"
+     ]
+    ],
+    [
+     40,
+     [
+      "new",
+      "new"
+     ]
+    ],
+    [
+     54,
+     [
+      "new",
+      "new"
+     ]
+    ],
+    [
+     39,
+     [
+      "new",
+      "new"
+     ]
+    ],
+    [
+     55,
+     [
+      "old",
+      "same"
+     ]
+    ],
+    [
+     52,
+     [
+      "new",
+      "new"
+     ]
+    ],
+    [
+     14,
+     [
+      "new",
+      "new"
+     ]
+    ],
+    [
+     49,
+     [
+      "new",
+      "new"
+     ]
+    ]
+   ]
+  },
+  "reader": {
+   "established": {
+    "wrong": 2,
+    "missed": 5,
+    "right": 43,
+    "missing": 0
+   },
+   "new": {
+    "wrong": 2,
+    "missed": 5,
+    "right": 43,
+    "missing": 0
+   },
+   "differ": 0,
+   "better": 0,
+   "same": 0,
+   "worse": 0,
+   "passes": true,
+   "pairs": []
+  },
+  "row": "on"
+ },
+ "ca": {
+  "door_alone": {
+   "established_wrong": 0,
+   "new_wrong": 0,
+   "differ": 5,
+   "better": 2,
+   "same": 1,
+   "worse": 2,
+   "passes": false,
+   "established_present_not_first": 2,
+   "new_present_not_first": 2,
+   "items_rejudged_after_m6": 5
+  },
+  "door_sentence": {
+   "established": {
+    "wrong": 6,
+    "missed": 3,
+    "right": 38,
+    "missing": 0
+   },
+   "new": {
+    "wrong": 7,
+    "missed": 2,
+    "right": 36,
+    "missing": 0
+   },
+   "differ": 5,
+   "better": 2,
+   "same": 1,
+   "worse": 2,
+   "passes": false,
+   "pairs": [
+    [
+     27,
+     [
+      "old",
+      "old"
+     ]
+    ],
+    [
+     49,
+     [
+      "old",
+      "old"
+     ]
+    ],
+    [
+     3,
+     [
+      "same",
+      "same"
+     ]
+    ],
+    [
+     33,
+     [
+      "new",
+      "new"
+     ]
+    ],
+    [
+     39,
+     [
+      "new",
+      "new"
+     ]
+    ]
+   ]
+  },
+  "reader": {
+   "established": {
+    "wrong": 0,
+    "missed": 1,
+    "right": 47,
+    "missing": 0
+   },
+   "new": {
+    "wrong": 0,
+    "missed": 1,
+    "right": 47,
+    "missing": 0
+   },
+   "differ": 0,
+   "better": 0,
+   "same": 0,
+   "worse": 0,
+   "passes": true,
+   "pairs": []
+  },
+  "row": "off"
+ }
+}

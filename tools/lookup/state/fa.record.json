@@ -6,7 +6,7 @@
  "rule": "on by default where a fresh four-way read (tools/lookup/fourway.py: 60 words of prose, each answered on the reader's path and on the Dictionary door's, under the established lookup and under the new, two blind readers) finds, in EACH path, the new lookup's strict wrong not above the established one's, and among the answers that differ, better at least twice worse (a path where nothing differs passes); with nothing lost against the established lookup on the 2,000 forms. Its word: complete under 3 strict wrong of 60 in both paths, else the default, with open causes (the coordinator's rule of 12-25)",
  "measures": [
   {
-   "what": "reach: forms whose own-dictionary entries the new lookup changes (via_forms)",
+   "what": "reach: forms whose own-dictionary entries the new lookup changes (via_forms); 'left_without_answer' was the record's 'lost' until 12-25: forms left with no answer only, never a headword taken from a form that still has one",
    "set": "the language's 2,000 running forms (tools/lookup/draw.py, seed 2412, from the Words door's pair database)",
    "dictionaries": "own dictionaries rebuilt (~/.cache/parseh-a087-dict/owndb-mix3), bilingual as shipped (core/dict), analyzer installed",
    "commit": "935c4be4",
@@ -15,11 +15,11 @@
    "changed": 597,
    "occurrences_pct": 17.3,
    "gained": 577,
-   "lost": 0,
-   "other": 20
+   "other": 20,
+   "left_without_answer": 0
   },
   {
-   "what": "reach, on the SHIPPED own dictionary",
+   "what": "reach, on the SHIPPED own dictionary; 'left_without_answer' was the record's 'lost' until 12-25: forms left with no answer only, never a headword taken from a form that still has one",
    "set": "the language's 2,000 running forms (tools/lookup/draw.py, seed 2412, from the Words door's pair database)",
    "dictionaries": "own and bilingual as shipped (core/dict), analyzer installed",
    "commit": "935c4be4",
@@ -28,8 +28,8 @@
    "changed": 584,
    "occurrences_pct": 13.1,
    "gained": 567,
-   "lost": 0,
-   "other": 17
+   "other": 17,
+   "left_without_answer": 0
   },
   {
    "what": "blind read of the entries the new lookup ADDS, one Opus 5.5 reader at low effort",
@@ -45,7 +45,7 @@
    "checked": "the reader's verdicts as given; not checked one by one (read 2 had reader errors both ways)"
   },
   {
-   "what": "reach after the mends of 4faf07a1 and 64324a48 (tools/lookup/diff.py, tally.py): forms whose own-dictionary entries the new lookup changes against the established one (via_forms)",
+   "what": "reach after the mends of 4faf07a1 and 64324a48 (tools/lookup/diff.py, tally.py): forms whose own-dictionary entries the new lookup changes against the established one (via_forms); 'left_without_answer' was the record's 'lost' until 12-25: forms left with no answer only, never a headword taken from a form that still has one",
    "set": "the language's 2,000 running forms (tools/lookup/draw.py, seed 2412, from the Words door's pair database)",
    "dictionaries": "own and bilingual as shipped (core/dict), analyzer installed",
    "commit": "64324a48",
@@ -54,11 +54,11 @@
    "changed": 567,
    "occurrences_pct": 12.2,
    "gained": 553,
-   "lost": 0,
-   "other": 14
+   "other": 14,
+   "left_without_answer": 0
   },
   {
-   "what": "reach after the mends, own dictionaries rebuilt",
+   "what": "reach after the mends, own dictionaries rebuilt; 'left_without_answer' was the record's 'lost' until 12-25: forms left with no answer only, never a headword taken from a form that still has one",
    "set": "the language's 2,000 running forms (tools/lookup/draw.py, seed 2412, from the Words door's pair database)",
    "dictionaries": "own dictionaries rebuilt (~/.cache/parseh-a087-dict/owndb-mix3), bilingual as shipped (core/dict), analyzer installed",
    "commit": "64324a48",
@@ -67,8 +67,8 @@
    "changed": 579,
    "occurrences_pct": 14.2,
    "gained": 564,
-   "lost": 0,
-   "other": 15
+   "other": 15,
+   "left_without_answer": 0
   },
   {
    "what": "first fresh blind read IN SENTENCES of the entries the new lookup ADDS (tools/lookup/sentences.py), two Opus 5.5 readers at low effort; wrong = strict (either reader), unsure = neither says wrong but at least one says usable",
@@ -154,6 +154,81 @@
     "sentences": 60
    },
    "checked": "the strict wrong of each path listed by word; the answers that differ listed with both readers' votes (fa/work/read/fa.1231.*)"
+  },
+  {
+   "what": "lost at the Dictionary door (tools/lookup/lost.py): a form the established lookup answers that the new one answers with nothing, or without a headword the established one gives; apart, a part of speech of a kept headword and a form row's grammar note left out",
+   "tool": "tools/lookup/lost.py",
+   "set": "the language's 2,000 running forms (the reach's)",
+   "dictionaries": "own and bilingual as shipped (core/dict), analyzer installed",
+   "commit": "885b6efa",
+   "date": "2026-12-25",
+   "forms": 2000,
+   "answered": 1201,
+   "lost": 0,
+   "unfair": 0,
+   "fair": [],
+   "readings_lost": 0,
+   "notes_lost": 0
+  },
+  {
+   "what": "four-way read (tools/lookup/fourway.py), the coordinator's method of 12-25 (second form): the READER's path is the page's own answer (glossing.read_sentence: the sense a tap shows), judged against the sentence; the DOOR's path is the word TYPED ALONE (the door is reached only by typing and by a word of an entry's own example, which passes the bare form), its first five entries in the order shown, judged without the sentence ('right' = the first entry is a common reading of the written word; 'present, not first' counted apart); beside it, 'door_sentence', the first entry judged against the sentence the word came from. Two Opus 5.5 readers at low effort, blind; wrong = strict (either reader); better or worse only where both agree, else same. The door items M6 changed were judged again by two fresh readers the same way",
+   "when": "after 88c8200f (M6) on top of 56dc42a0 (M1, M3, M4)",
+   "set": "60 sentences of prose from the Words door's pair database (core corpus fa-en.db), one word drawn at random in each, the forms of every earlier read skipped",
+   "dictionaries": "own and bilingual as shipped (core/dict), analyzer installed",
+   "seed": 1232,
+   "date": "2026-12-25",
+   "commit": "88c8200f",
+   "items": 60,
+   "paths": {
+    "reader": {
+     "established_wrong": 5,
+     "new_wrong": 5,
+     "new_right": 35,
+     "differ": 0,
+     "better": 0,
+     "same": 0,
+     "worse": 0,
+     "passes": true
+    },
+    "door": {
+     "established_wrong": 3,
+     "new_wrong": 4,
+     "differ": 20,
+     "better": 19,
+     "same": 1,
+     "worse": 0,
+     "passes": false,
+     "present_not_first": {
+      "established": 2,
+      "new": 1
+     },
+     "items_judged_again_after_m6": 1
+    }
+   },
+   "door_sentence": {
+    "established_wrong": 11,
+    "new_wrong": 10,
+    "new_right": 29,
+    "differ": 17,
+    "better": 16,
+    "same": 1,
+    "worse": 0,
+    "passes": true
+   },
+   "passes": false,
+   "word": "off",
+   "reader_reach": {
+    "page_answered": 51,
+    "own_sense_shown": 0,
+    "names_met": 0,
+    "of": 60
+   },
+   "own_whole": {
+    "asked": 0,
+    "answered": 0,
+    "sentences": 60
+   },
+   "checked": "the strict wrong of each path listed by word, the pairs with both readers' votes (fa/work/read/fa.1232.*); tools/lookup/state/read-1232.md"
   }
  ],
  "mends": [
@@ -181,36 +256,44 @@
    "what": "the analyzer's lemma as the dictionaries head a verb: UDPipe's two stems (کرد#کن) -> the infinitive (کردن), before any step looks; taken only where the form holds the past stem, or a present stem the bilingual dictionary names as that verb's (lib/lang/fa.lookup.json resolve.analyzer_lemma)",
    "commit": "(this commit)",
    "measured": "the new lookup on the 2,000 forms: 15 forms changed in Persian (نکن -> کردن, not نُک; بریم gets رفتن back; 13 found by the analyzer now instead of the peel, same entry), 0 in the ten others; reach 1,756 of 2,000 (87.8 %) as before; against the established lookup still 0 lost. NOT READ: made after Persian's two reads (no third round)"
+  },
+  {
+   "what": "M1: the door's order -- a closed-class reading's entries first, a letter's after every word's, as written before a spelling",
+   "commit": "56dc42a0",
+   "measured": "the 2,000 forms: reach unchanged in all eleven; the first entry moved fr 34, it 39, es 30, ca 26, de 16, tr 9, fa 28 (it, es, ca, de, tr counted before the last group change); nothing lost"
+  },
+  {
+   "what": "M3 (Turkish data): a capital without its apostrophe is not peeled; M4: a content word before its clitics",
+   "commit": "56dc42a0",
+   "measured": "the 2,000 forms: fa 2 forms changed (both now unanswered, as by the established lookup), the rest 0"
+  },
+  {
+   "what": "M6: a word typed alone at the door loses no reading (the analyzer's guess on the bare word orders, never removes)",
+   "commit": "88c8200f",
+   "measured": "tools/lookup/lost.py on the 2,000 forms: lost 0 in all eleven (before: fr 89, es 157, it 72, ca 42, de 45, tr 3 forms lost a headword); readings of a kept headword lost: 0; a form row's grammar note kept at 885b6efa (French: 17 forms lost one before, 0 after; all eleven 0)"
   }
  ],
  "open": [
   {
-   "cause": "a name of a person in a translated book, peeled into a common word (3 of the 13 of seed 1228)",
-   "example": "مارتین, Martin -> مار, snake; بواری, Bovary -> بوار"
+   "cause": "an entry reached only through a marks or madda fold, the dictionary holding none written as the word (data)",
+   "example": "آخر -> آخُر, اون -> آون"
   },
   {
-   "cause": "a verb's form rows lead to two verbs and the analyzer, read out of its sentence, does not choose",
-   "example": "میکنند -> کندن, to dig, beside کردن; ببری -> بریدن, to cut, beside بردن"
+   "cause": "a colloquial or imperative form whose own entry the dictionary lacks (data)",
+   "example": "برو -> برو (noun)"
   },
   {
-   "cause": "the Persian Wiktionary as built lacks the word, and a marked title or a form row of another word answers",
-   "example": "نشد -> شِد (شدن is not in it); بی -> بِه, quince"
-  },
-  {
-   "cause": "a pointer that leads to another word, or a reading the entry lacks",
-   "example": "عده‌ای -> عدت; طرف -> طرفه; نخواهد -> خواستن without its future auxiliary"
-  },
-  {
-   "cause": "a piece of a word the corpus's tokenizer split off",
-   "example": "ین (of تونین) -> بودن; برمی (of برمی‌خاست) -> برم"
+   "cause": "the glossing's lemma or sense on the page (a0.8.8's first item)",
+   "example": "نسب -> نصب, دار -> داشتن"
   }
  ],
- "next": "stays off and stops for a0.8.7 (the coordinator's order of 12-25: no further round). It fails the rule of 12-25 on the door's path: strict wrong 9 -> 14; among the 20 answers that differ 15 better, 5 worse (a pronoun ending read as its pronoun: همه‌اش -> او, سوزانش -> او; a colloquial ending: خوبیه -> خوبی; اسمت -> اسم, the wrong entry; خفه‌ی -> خِفَّة). The reader's path passes: nothing differs there. A person may still choose the new lookup in Settings.",
+ "next": "off, the lookup closed for a0.8.7; the row is the owner's to decide (the coordinator puts it to him): on the door's path, typed alone, strict wrong 3 -> 4 (the one more: پدرم -> پدِر, one reader), among the 20 answers that differ 19 better, 0 worse; beside it, judged against the sentence, wrong 11 -> 10, 16 better, 0 worse; the reader's path 5 -> 5, nothing differs. A person may choose the new lookup in Settings.",
  "seeds_used": [
   1225,
   1226,
   1227,
   1228,
-  1231
+  1231,
+  1232
  ]
 }

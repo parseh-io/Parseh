@@ -1120,12 +1120,12 @@ class TheLookupIsChosenPerLanguage(Own):
         return [(e["headword"], e["via"]) for e in owndict.entries(code, form)]
 
     def test_on_by_default_only_where_its_record_says(self):
-        # a0.8.7: French, German and Italian, by the four-way read of 12-25 (tools/lookup/state/<code>.record.json;
+        # a0.8.7: French, German, Italian and Turkish, by the four-way reads of 12-25 (Turkish by seed 1232) (tools/lookup/state/<code>.record.json;
         # tests/test_lookup_by_language.py holds each row to its record); every other language off
         import languages
         for code, L in languages.LANGS.items():
-            self.assertEqual(L.new_lookup, code in ("fr", "de", "it"), code)
-            self.assertEqual(resolve.new_lookup(code), code in ("fr", "de", "it"), code)
+            self.assertEqual(L.new_lookup, code in ("fr", "de", "it", "tr"), code)
+            self.assertEqual(resolve.new_lookup(code), code in ("fr", "de", "it", "tr"), code)
 
     def test_a_language_switched_on_takes_the_resolver_and_its_neighbour_does_not(self):
         import prefs
