@@ -1429,6 +1429,8 @@ def _second_confirms(code, gloss, sentence, spans, j, translation, tspans, tw, e
 def _written_keeps(gloss, written, composed, units, translation):
     """None where every word of meaning the written gloss says is one the composed gloss, a unit's meanings or the
     sentence's translation says too (no meaning added); else why not."""
+    if not _says_sub(gloss, composed, [written[a:b].casefold() for a, b in _tspans(written)]):
+        return "the subordinator the composed gloss opens with not said"      # Kapıyı açarken: never "opening the door"
     stop = _stop(gloss)
     said = []
     for t in [composed, translation or ""] + [m for u in units or () for m in u.get("meanings") or ()]:
@@ -2150,6 +2152,18 @@ def _carries(gloss, words, idxs):
 SMALL_WORDS = {"en": {"like", "as", "of", "to", "for", "from", "by", "at", "with", "about", "than", "a", "an", "the"},
                "it": {"come", "di", "a", "da", "per", "con", "su", "il", "la", "lo", "un", "una"}}
 SUB_WORDS = {"en": ("while", "by", "without", "when", "as soon as"), "it": ("mentre", "senza", "quando", "appena")}
+
+
+def _says_sub(gloss, composed, tokens):
+    """Do `tokens` (casefolded words) say the subordinator `composed` opens with (SUB_WORDS: while, without; a
+    CARRY_KEYS word of it counts)?  True where it opens with none.  The one test of the span rule (glossspan.py, "a
+    subordinator not in the span": Kapıyı açarken, never "you open the door") and of a writing (_written_keeps)."""
+    sub = next((x for x in SUB_WORDS.get(gloss, ()) if composed.casefold().startswith(x + " ")), None) \
+        if composed else None
+    if not sub:
+        return True
+    say = CARRY_KEYS.get(gloss, {}).get(sub, {sub}) | {sub}
+    return any(" ".join(tokens[k:k + len(x.split())]) == x for x in say for k in range(len(tokens)))
 SUBORDINATORS = ("while", "by", "without", "when", "as soon as")     # a converb's ending said before the verb
 def _negation(bc, words):
     """Ne touche pas, no és, non paga: the negation's words beside a finite verb make it negative and say nothing

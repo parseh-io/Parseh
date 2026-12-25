@@ -2682,6 +2682,29 @@ class OnTheInstalledDictionary(unittest.TestCase):
         self.assertEqual(self.chunks("tr", "Kapıyı açarken onu gördüm.", [[0, 14], [15, 26]],
                                      "While opening the door, I saw him.")[0][0], "while opening the door")
 
+    def test_a_writing_never_drops_the_subordinator_the_composed_gloss_says(self):
+        # the Python release run of 69dc18a3, full set-up with a writer that earned write for tr-en: Kapıyı açarken,
+        # composed "while opening the door", was written "opening the door" and kept, the converb's subordinator
+        # lost.  A writing is refused by the span rule's own test (a subordinator the composed gloss opens with, said
+        # by the words): the composed gloss stands.  SET-UP: the dictionaries en and tr; a fixture writer
+        # (glossmodel.compose answers a set text, "writing" among the levels in use), whatever model is installed
+        needs_dictionaries(self, "en", "tr")
+        import glossmodel
+        real = G._levels
+
+        def levels(*a):
+            got, use = real(*a)
+            return got, set(use) | {"writing"}
+
+        def chunk(written):
+            with mock.patch.object(G, "_levels", levels), mock.patch.object(G, "WRITE", True), \
+                    mock.patch.object(glossmodel, "compose", lambda *a: written):
+                return G.read_sentence("tr", "en", "Kapıyı açarken onu gördüm.", [[0, 14], [15, 26]],
+                                       levels=["dictionary", "analyzer", "writing"],
+                                       context={"translation": "While opening the door, I saw him."})["chunks"][0]
+        got = chunk("opening the door")
+        self.assertEqual((got["en"], got["evidence"]["en"]["from"]), ("while opening the door", "composed"))
+
     def test_a_turkish_pronoun_in_its_case_after_its_verb(self):
         needs_installed(self, "analysis")
         needs_dictionaries(self, "en", "tr")
