@@ -151,10 +151,10 @@
   },
   {
    "pair": "it-en",
-   "joint": false,
+   "joint": true,
    "similar": false,
-   "why": "off until its row comes",
-   "measured": "the coordinator's rows, 2026-12-25"
+   "why": "the new line measured better; similar not measured",
+   "measured": "Italian held-out (Tozzi), 150 chunks, head 371db048, two blind readers: strict 85/42/23 -> 101/31/18; the coordinator, 2026-12-25"
   }
  ]
 }
