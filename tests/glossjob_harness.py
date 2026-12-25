@@ -221,6 +221,11 @@ if __name__ == "__main__":
             sys.path[:0] = [str(Path(__file__).resolve().parents[1] / "lib")]
             import glossing
             glossing.JOINT = True
+        if opt("--quality"):
+            # what was measured (lib/glossquality.py): a fixture's rows in place of the shipped file, which has none
+            sys.path[:0] = [str(Path(__file__).resolve().parents[1] / "lib")]
+            import glossquality
+            glossquality.FILE = os.path.abspath(opt("--quality"))
         if "--lan" in a:
             # every client is another device on the network (lib/network.py LAN): what a device let in sees
             sys.path[:0] = [str(Path(__file__).resolve().parents[1] / "lib")]
