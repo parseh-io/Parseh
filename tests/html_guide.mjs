@@ -1,5 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 import { chromium } from 'npm:playwright-core@1.52.0';
+import { check as assert, done, failed, sleep, until } from './lib/check.mjs';   // soft: every failure is listed, the run goes on
+import { startServer } from './lib/server.mjs';
 import jsQR from 'npm:jsqr@1.4.0';
 // Run: CHROME_BIN=/path/to/chrome PARSEH_PYTHON=/path/to/python3 deno run --allow-all tests/html_guide.mjs
 //
@@ -42,20 +44,6 @@ const root = await Deno.realPath(new URL('..', import.meta.url));
 Deno.chdir(root);
 const PY = Deno.env.get('PARSEH_PYTHON') || 'python3';
 const td = new TextDecoder();
-let passed = 0;
-const failed = [];
-const assert = (v, m) => { if (v) { passed++; console.log('  ok', m); } else { failed.push(m); console.log('  FAIL', m); } };
-const sleep = ms => new Promise(r => setTimeout(r, ms));
-async function until(fn, what, ms = 20000) {
-  const t = Date.now();
-  for (;;) {
-    let v = null;
-    try { v = await fn(); } catch (_) { v = null; }
-    if (v) return v;
-    if (Date.now() - t > ms) throw Error('timed out: ' + what);
-    await sleep(100);
-  }
-}
 // On the front page: where the ink of the Persian word above the heading
 // ends, and where the heading's begins.  Each element's baseline is where a
 // zero-size inline-block set in it sits; the ink reaches below or above it
@@ -206,12 +194,6 @@ async function* htmlFiles(dir) {
 }
 const PAPER = {light: 'rgb(255, 255, 255)', sepia: 'rgb(248, 243, 230)', dark: 'rgb(33, 26, 29)'};
 
-function freePort() {
-  const l = Deno.listen({hostname: '127.0.0.1', port: 0});
-  const p = l.addr.port;
-  l.close();
-  return p;
-}
 async function run(args, opts = {}) {
   const o = await new Deno.Command(args[0], {args: args.slice(1), stdout: 'piped', stderr: 'piped', ...opts}).output();
   return {code: o.code, out: td.decode(o.stdout) + td.decode(o.stderr)};
@@ -473,7 +455,7 @@ try {
     await bareWord.scrollIntoViewIfNeeded();
     await page.evaluate(() => new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r))));
     await bareWord.hover();
-    await sleep(500);
+    await sleep(500);   // an absence: past the cloud's hover delay, and no cloud may open
     assert(await page.evaluate(() => { const p = document.querySelector('.fapal'); return !p || getComputedStyle(p).display === 'none'; }),
            'a word with no transliteration and no reading opens no cloud');
     await page.mouse.move(2, 2);
@@ -811,7 +793,6 @@ try {
   for (const d of ['tray', 'library', 'exercises', 'anki', 'root/youtube/videos']) await Deno.mkdir(`${TREE}/${d}`, {recursive: true});
   // the hub's own files (/lib/parseh.js, the palette) come from the tree's root
   await Deno.symlink(`${root}/lib`, `${TREE}/root/lib`);
-  const port = freePort();
   const SERVE = String.raw`
 import sys
 from pathlib import Path
@@ -859,13 +840,13 @@ guidebuild.command = lambda guide=None: [sys.executable, '-c',
 sys.argv = ['serve.py', '--http', '--local', port]
 serve.main()
 `;
-  const log = [];
-  const hub = new Deno.Command(PY, {args: ['-c', SERVE, TREE, String(port), SERVED], cwd: root, stdout: 'piped', stderr: 'piped'}).spawn();
+  // the boot code is run from a file of it (python -c before), with the same arguments after it
+  await Deno.writeTextFile(`${WORK}/serve_boot.py`, SERVE);
+  const hub = await startServer({harness: `${WORK}/serve_boot.py`, args: [TREE, '{port}', SERVED], ready: '/guide/__status'});
   children.push(hub);
-  for (const st of [hub.stdout, hub.stderr]) (async () => { for await (const c of st.pipeThrough(new TextDecoderStream())) log.push(c); })();
-  const B = `http://127.0.0.1:${port}`;
+  const B = hub.base;
   await until(async () => { const r = await fetch(B + '/guide/__status'); const j = await r.json(); return r.ok && j.parseh; },
-              'the server answers', 60000);
+              'the server answers', {ms: 60000});
   const sctx = await browser.newContext({viewport: {width: 1280, height: 800}});
   await sctx.grantPermissions(['clipboard-read', 'clipboard-write'], {origin: B});
   const sp = await sctx.newPage();
@@ -925,7 +906,7 @@ serve.main()
   });
   await sp.waitForFunction(() => document.querySelectorAll('#g-nav a').length > 3, null, {timeout: 60000});
   const hubSaid = await until(() => hubTab.evaluate(() =>
-    window.__said.some(t => /^Done: Compiling the guide/.test(t)) && window.__said), 'the hub says it is done', 10000)
+    window.__said.some(t => /^Done: Compiling the guide/.test(t)) && window.__said), 'the hub says it is done', {ms: 10000})
     .catch(() => hubTab.evaluate(() => window.__said));
   compiled = true;
   listening = false;
@@ -954,7 +935,8 @@ serve.main()
 
   await sp.goto(B + '/guide/site/showcase.html');
   // (once the server has said it is Parseh)
-  const hubShown = await until(() => sp.$eval('.g-hub', a => !a.hidden), 'the way back to Parseh', 5000).catch(() => false);
+  const hubShown = await until(() => sp.$eval('.g-hub', a => !a.hidden), 'the way back to Parseh', {ms: 5000})
+    .catch(() => false);   // a timeout is an answer here: the check below says it, red
   assert(hubShown, 'served, the way back to Parseh shows');
   {
     // the PDF manual's old address, kept in somebody's bookmarks, goes on to
@@ -970,7 +952,8 @@ serve.main()
     const ph = await browser.newContext({viewport: {width: 390, height: 844}, hasTouch: true, isMobile: true});
     const php = await ph.newPage();
     await php.goto(B + '/guide/site/showcase.html');
-    await until(() => php.$eval('.g-hub', a => !a.hidden), 'the hub button', 5000).catch(() => null);
+    await until(() => php.$eval('.g-hub', a => !a.hidden), 'the hub button', {ms: 5000})
+      .catch(() => null);   // a timeout is an answer here: the check below reads the button itself, and is red
     const bar = await php.evaluate(barFits);
     const hub = await php.$eval('.g-hub', a => !a.hidden);
     assert(hub && bar[0] && bar[1] && await php.evaluate(() => document.documentElement.scrollWidth <= innerWidth),
@@ -1040,13 +1023,14 @@ serve.main()
     const box = document.querySelector('[data-guide-compile]');
     const nav = [...document.querySelectorAll('#g-nav a')].map(a => a.textContent);
     return !box.hidden && /The last compile failed/.test(box.textContent) && nav.includes('A broken page') && [box.textContent, nav];
-  }), 'the failed compile, and the pages it wrote', 60000).catch(() => null);
+  }), 'the failed compile, and the pages it wrote', {ms: 60000})
+    .catch(() => null);   // a timeout is an answer here: the check below says it, red
   assert(afterFail && /ref: no page 'nowhere\.md'/.test(afterFail[0]),
          'a failed compile: its pages are listed, and the notice keeps what it said: ' + (afterFail ? afterFail[0].slice(0, 90) : 'no'));
   assert(serr.length === 0, 'no script error on the served pages: ' + serr.join('; '));
-  assert(!/Traceback/.test(log.join('')), 'no traceback in the server\'s log');
+  assert(!/Traceback/.test(hub.log()), 'no traceback in the server\'s log');
   await sctx.close();
-  hub.kill('SIGTERM'); await hub.status;
+  await hub.stop();
 
   // ========================================================== 3. as GitHub Pages
   console.log('as GitHub Pages publishes it');
@@ -1055,10 +1039,13 @@ serve.main()
     const r = await run([PY, `${DISK}/build.py`, '--pages', `${GH}/Parseh`]);
     assert(r.code === 0, 'build.py --pages lays out the site: ' + r.out.trim());
   }
-  const gport = freePort();
-  const statik = new Deno.Command(PY, {args: ['-m', 'http.server', String(gport), '--bind', '127.0.0.1'], cwd: GH,
-                                       stdout: 'null', stderr: 'null'}).spawn();
+  // python's static server (python -m http.server before), run from a file that starts it, over the laid-out site
+  await Deno.writeTextFile(`${WORK}/static_server.py`,
+    "import runpy, sys\nsys.argv = ['http.server'] + sys.argv[1:]\nrunpy.run_module('http.server', run_name='__main__')\n");
+  const statik = await startServer({harness: `${WORK}/static_server.py`, args: ['{port}', '--bind', '127.0.0.1', '--directory', GH],
+                                    ready: '/Parseh/'});
   children.push(statik);
+  const gport = statik.port;
   const G = `http://127.0.0.1:${gport}/Parseh/`;
   await until(async () => { const r = await fetch(G); await r.body?.cancel(); return r.ok; }, 'the static server');
   const gctx = await browser.newContext({viewport: {width: 1280, height: 800}});
@@ -1231,11 +1218,9 @@ serve.main()
     assert(missing.length === 0, `${tag}: no address the pages ask for is missing under /guide/: ` + missing.join('; '));
     await bctx.close();
   }
-  statik.kill('SIGTERM'); await statik.status;
 } finally {
   await browser.close();
-  for (const c of children) { try { c.kill('SIGTERM'); } catch (_) {} }
+  for (const c of children) await c.stop().catch(e => failed(String(e.message || e)));
   await Deno.remove(WORK, {recursive: true}).catch(() => {});
 }
-console.log(`\n${passed} passed, ${failed.length} failed`);
-if (failed.length) { for (const f of failed) console.log('FAIL', f); Deno.exit(1); }
+done();
