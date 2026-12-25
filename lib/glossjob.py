@@ -132,7 +132,7 @@ def installed(code, gloss, variety=None):
         if own or missing:
             say += " Not installed: %s." % _join([m["name"] for m in own] + missing)
         if own and any("dictionary" in r["parts"] for r in glossquality.of_pair(L.code, gloss, variety)):
-            say += " What was measured was measured with %s." % ("them" if len(own) > 1 else "it")
+            say += " What was measured was measured with %s." % _join([m["name"] for m in own])
         say += _counts_line(code, gloss)
     else:
         say = "For %s no dictionary is installed, so Parseh cannot gloss it yet." % pair

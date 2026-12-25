@@ -493,19 +493,20 @@ class OwnDictionaryMissing(unittest.TestCase):
         self.assertEqual(got["say"], "For English \u2192 French Parseh has dictionaries (bilingual) and a translator. "
                          "Not installed: the French dictionary in French, the word analyzer, translated sentences (a "
                          "corpus or a Words pack), a sentence model and a writing model. What was measured was "
-                         "measured with it.")
+                         "measured with the French dictionary in French.")
         self.assertEqual(got["own_missing"], [{"code": "fr", "name": "the French dictionary in French",
                                                "href": "/settings/reading-help/#lang-fr"}])
         self.assertFalse(got["measured"])
         self.assertEqual(got["way"], "llm")
 
-    def test_both_named_with_them(self):
+    def test_both_named_and_both_said(self):
         self.rows(["fa-fr"])
         self.missing(["fa", "fr"])
         got = glossjob.installed("fa", "fr")
         self.assertIn("Not installed: the Persian dictionary in Persian, the French dictionary in French, the word "
                       "analyzer", got["say"])
-        self.assertTrue(got["say"].endswith(" What was measured was measured with them."), got["say"])
+        self.assertTrue(got["say"].endswith(" What was measured was measured with the Persian dictionary in Persian and the "
+                                         "French dictionary in French."), got["say"])
         self.assertEqual([m["href"] for m in got["own_missing"]],
                          ["/settings/reading-help/#lang-fa", "/settings/reading-help/#lang-fr"])
 
