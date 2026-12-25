@@ -1570,3 +1570,52 @@ class AnAbbreviationTypedWithoutItsFullStop(Own):
     def test_none_where_an_entry_writes_the_word_so(self):
         self.assertNotIn("Sol.", self.heads("Sol"))
         self.assertNotIn("de.", self.heads("de"))
+
+
+class AWordOfTheBilingualThatMeansItsLemma(Own):
+    """M28 (round three, the coordinator's point 5: the door's own ways answered چیزی چیز, بعدی بعد, the lookup
+    nothing): where the bilingual dictionary holds the form as a word of its own (bilingual_word_stops: کمان, bow, is
+    no form of کم, little), the analyzer's lemma still answers when the bilingual's senses of the two share a word
+    (چیزی "something" and چیز "thing, something"; معلمی "teaching" and معلم "teacher": an English word's first four
+    letters, a word of four or more, the common ones aside)."""
+
+    def setUp(self):
+        super().setUp()
+        import analyzer
+        import sqlite3
+        p = mock.patch.object(analyzer, "available", return_value=False)
+        p.start()
+        self.addCleanup(p.stop)
+        resolve._LEMMAS.clear()
+        w = owndict.Writer(owndict.path_for("fa.wiktionary"), "fa")
+        for word, pos in (("چیز", "noun"), ("کم", "adj"), ("معلم", "noun"), ("جهان", "noun")):
+            w.add({"word": word, "pos": pos, "senses": [sense("معنی.")]})
+        w.close({"name": "Persian Wiktionary", "rules": "2", "language": "fa"})
+        self.engine = sqlite3.connect(":memory:")
+        self.engine.executescript(
+            "CREATE TABLE entry (id INTEGER PRIMARY KEY, headword TEXT, pos TEXT, sense TEXT);"
+            "CREATE TABLE form (form TEXT, entry_id INTEGER, note TEXT);"
+            "INSERT INTO entry VALUES (1, 'چیزی', 'pron', 'something'), (2, 'چیز', 'noun', 'thing\nmatter\nsomething'),"
+            " (3, 'کمان', 'noun', 'bow\narch\narc'), (4, 'کم', 'adj', 'few, little\nscarce, rare, lacking'),"
+            " (5, 'معلمی', 'noun', 'tutorship\nteaching'), (6, 'معلم', 'noun', 'teacher'),"
+            " (7, 'جهانی', 'adj', 'a male or female given name'), (8, 'جهان', 'noun', 'world\na male given name');")
+        own = [s for s in resolve._sources("fa", None) if s[1] == "own"]
+        q = mock.patch.object(resolve, "_sources", side_effect=lambda code, sources: [
+            s for s in [("fa", "engine", None, self.engine)] + own if sources is None or s[0] in sources])
+        q.start()
+        self.addCleanup(q.stop)
+        e = mock.patch.object(resolve, "_engine", return_value=[])
+        e.start()
+        self.addCleanup(e.stop)
+
+    def heads(self, form, lemmas):
+        with mock.patch.object(resolve, "_lemmas", return_value=lemmas):
+            return [c["headword"] for c in resolve.find("fa", form, analyze=True, sources=["fa.wiktionary"])]
+
+    def test_a_word_that_means_its_lemma(self):
+        self.assertEqual(self.heads("چیزی", ["چیز"])[:1], ["چیز"])
+        self.assertEqual(self.heads("معلمی", ["معلم"])[:1], ["معلم"])
+
+    def test_a_word_that_does_not(self):
+        self.assertEqual(self.heads("کمان", ["کم"]), [])
+        self.assertEqual(self.heads("جهانی", ["جهان"]), [])      # a given name is no meaning shared

@@ -711,6 +711,40 @@ def _voiced(code, key, kind, x, c, lemma):
     return out
 
 
+_COMMON_EN = {"used", "with", "that", "this", "from", "which", "word", "form", "given", "name", "male", "female",
+              "person", "thing", "something", "someone", "having", "being", "made", "make", "also", "other", "into",
+              "without", "about", "more", "most", "like", "kind", "sort", "part", "state", "quality", "relating"}
+
+
+def _meaning_stems(engine, head):
+    try:
+        rows = engine.execute("SELECT sense FROM entry WHERE headword = ?", (head,)).fetchall()
+    except sqlite3.Error:
+        return set()
+    words = re.findall(r"[a-z]{4,}", " ".join((r[0] or "") for r in rows).lower())
+    return {w[:4] for w in words if w not in _COMMON_EN}
+
+
+def _same_meaning(engine, form, lemma):
+    """M28: do the bilingual dictionary's senses of the form and of the lemma share a word (its first four letters,
+    a word of four or more, the commonest of the senses' own words aside)?  چیزی "something" and چیز "thing,
+    something" share none by that (both common), so "something" counts only where it is all the form says."""
+    a, b = _meaning_stems(engine, form), _meaning_stems(engine, lemma)
+    if not a:
+        try:
+            rows = engine.execute("SELECT sense FROM entry WHERE headword = ?", (form,)).fetchall()
+        except sqlite3.Error:
+            rows = []
+        alone = {re.sub(r"[^a-z ]", "", (r[0] or "").lower()).strip() for r in rows}
+        try:
+            lrows = engine.execute("SELECT sense FROM entry WHERE headword = ?", (lemma,)).fetchall()
+        except sqlite3.Error:
+            lrows = []
+        lw = set(re.findall(r"[a-z]{4,}", " ".join((r[0] or "") for r in lrows).lower()))
+        return bool(alone and all(t and set(t.split()) <= lw for t in alone))
+    return bool(a & b)
+
+
 def _derived_verb(code, key, kind, x, c, form, lemma, got):
     """M26, the converse: `got` (the base's entries, a verb among them) with, before them, the entries of the derived
     verb whose stem (the base's stem and a voice ending, rules' verb_voice "voice" and "derive") begins the form and
@@ -996,14 +1030,16 @@ def find(code, form, *, sources=None, variety=None, analyze=True, forms_too=Fals
             # word are its conjugation tables' auxiliaries (German haben, a "form" of 8,466 verbs) and pronouns
             ids = {cd["id"] for cd in got}
             got = got + [cd for cd in _own_form_rows(code, key, x, c, form, [], set()) if cd["id"] not in ids]
-        if not got and analyze and kind == "own" and engine is not None and rules(code).get("bilingual_word_stops") \
-                and _engine_heads(engine, form):
+        stops = not got and analyze and kind == "own" and engine is not None and \
+            rules(code).get("bilingual_word_stops") and _engine_heads(engine, form)
+        if stops:
             # the bilingual dictionary holds the form as a word of its own (کمان, bow): this source lacks that word,
-            # and the analyzer's lemma of another (کم) does not answer for it; the peel below, the form being known,
-            # tries only the rules marked safe
-            pass
-        elif not got and analyze and key not in stopped:
-            lems = _lemmas(lc, form)
+            # and the analyzer's lemma of another (کم) does not answer for it, unless the bilingual's senses of the
+            # two share a word (M28: چیزی "something", چیز "thing, something"); the peel below, the form being
+            # known, tries only the rules marked safe
+            lems = [l for l in _lemmas(lc, form) if _same_meaning(engine, form, l)]
+        if not got and analyze and key not in stopped and (not stops or lems):
+            lems = lems if stops else _lemmas(lc, form)
             for li, lemma in enumerate(lems):
                 got = [dict(cd, depth=ANALYZER, how=[_step("analyzer", "lemma %s" % lemma)] + cd["how"][1:])
                        for cd in _as_analyzed(kind, c, lemma, _upos(lc, form, lemma),
