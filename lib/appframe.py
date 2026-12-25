@@ -37,6 +37,7 @@ PAGES = [
     r'^/books/(?:[^/]+/){1,2}reader/(index\.html)?$',
     r'^/exercises/.*$',
     r'^/words/.*$',
+    r'^/dictionary/.*$',
     r'^/youtube/(index\.html)?$',
     r'^/youtube/c/[^/]+/?$',
     r'^/m/videos/(?:[^/]+/)?$',

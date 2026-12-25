@@ -1,0 +1,93 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+"""The Dictionary door's answers (a0.8.7, lib/dictdoor.py, docs/dictionary.md), on the fixture dictionaries of
+tests/dictdoor_harness.py: what a search finds and how it says it found it, what it says where it finds nothing, an
+entry's sentences, and what is kept -- in a temporary tree, never the checkout's dictionary/."""
+import os
+import shutil
+import sys
+import tempfile
+import unittest
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, os.path.join(os.path.dirname(HERE), "lib"))
+sys.path.insert(0, HERE)
+
+import dictdoor                         # noqa: E402
+import dictdoor_harness                 # noqa: E402
+import lookup                           # noqa: E402
+
+
+class DictionaryDoor(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.tmp = tempfile.mkdtemp(prefix="dd-")
+        cls.dicts = os.path.join(cls.tmp, "dict")
+        dictdoor_harness.fixture(cls.dicts)
+        cls.was = (lookup.DICT_DIR, dictdoor.STORE)
+        lookup.DICT_DIR = cls.dicts
+        dictdoor.STORE = os.path.join(cls.tmp, "kept")
+
+    @classmethod
+    def tearDownClass(cls):
+        lookup.DICT_DIR, dictdoor.STORE = cls.was
+        shutil.rmtree(cls.tmp, ignore_errors=True)
+
+    def heads(self, r):
+        return [(e["headword"], e["via"]) for e in r["entries"]]
+
+    def test_the_word_itself_and_its_units(self):
+        r = dictdoor.search("fa", "دست")
+        self.assertEqual(self.heads(r), [("دست", "")])
+        self.assertEqual([u["headword"] for u in r["units"]], ["دست از پا درازتر"])
+        self.assertEqual(r["sources"][0]["licence"], "CC BY-SA 4.0")
+
+    def test_a_form_leads_to_its_lemma(self):
+        self.assertEqual(self.heads(dictdoor.search("fa", "رفتم")), [("رفتن", "form")])
+        self.assertEqual(self.heads(dictdoor.search("it", "case")), [("casa", "form")])
+
+    def test_the_endings_find_what_no_form_row_lists(self):
+        # no form row for کتاب‌ها: the readers' own rules take -hā off, with nothing but the dictionary here
+        r = dictdoor.search("fa", "کتاب‌ها")
+        self.assertEqual(self.heads(r), [("کتاب", "lemma")])
+        self.assertIn("endings", r["tried"])
+        self.assertTrue(r["entries"][0]["how"])
+
+    def test_nothing_found_says_why(self):
+        r = dictdoor.search("it", "andavo")
+        self.assertEqual(r["entries"], [])
+        self.assertEqual(r["nowhere"], [{"lemma": "andare", "source": "it.wiktionary"}])
+        self.assertTrue(r["missing"], "nothing found, and nothing said of what would find more")
+        self.assertTrue(all(m["why"] for m in r["missing"]))
+
+    def test_a_language_with_none_installed(self):
+        r = dictdoor.search("tr", "ev")
+        self.assertEqual(r["entries"], [])
+        self.assertEqual([m["what"] for m in r["missing"]], ["dictionary"])
+        self.assertTrue(r["sources"] and not any(s["installed"] for s in r["sources"]))
+
+    def test_prefix_suggestions(self):
+        r = dictdoor.search("fa", "رف")
+        self.assertIn("رفتن", [s["headword"] for s in r["starting"]])
+
+    def test_an_entry_its_sentences_and_what_is_kept(self):
+        eid = dictdoor.search("fa", "دست")["entries"][0]["id"]
+        e = dictdoor.entry("fa", eid, "en")
+        self.assertEqual([s["n"] for s in e["senses"]], [0, 1], "the page's order")
+        self.assertEqual([s["key"] for s in e["sentences"]], ["s0", "s0.e0", "s1"])
+        h = e["sentences"][1]["hash"]
+        self.assertEqual(dictdoor.keep("fa", eid, "en", "translation", {h: {"text": "He raised his hand."},
+                                                                        "nohash": {"text": "x"}}), 1)
+        e2 = dictdoor.entry("fa", eid, "en")
+        self.assertEqual(e2["kept"]["translation"][h]["text"], "He raised his hand.")
+        self.assertEqual(dictdoor.entry("fa", eid, "it")["kept"]["translation"], {})
+        self.assertTrue(os.path.isfile(dictdoor._file("fa", eid)))
+        self.assertTrue(dictdoor._file("fa", eid).startswith(self.tmp))
+
+    def test_the_review_is_hidden(self):
+        self.assertFalse(dictdoor.REVIEW_SKILL)
+        eid = dictdoor.search("fa", "دست")["entries"][0]["id"]
+        self.assertIsNone(dictdoor.entry("fa", eid)["review"])
+
+
+if __name__ == "__main__":
+    unittest.main()
