@@ -148,6 +148,23 @@ class Persian(Own):
                 got = resolve.find("fa", "کتابها", analyze=False)
             self.assertEqual([(c["headword"], c.get("label")) for c in got], want)
 
+    def test_a_rule_listed_unsafe_and_safe_is_safe(self):
+        # M8 (round one of the owner's order, 12-25 evening): a language may list the same ending twice, once in its
+        # unsafe group and once in its safe one (Italian -mi, -lo, -vi); the routes keep the first rule that makes a
+        # form, so the safe one was never seen and trovarmi found nothing where the bilingual dictionary holds it
+        def rules(L):
+            r = {"suffix": "ها", "note": "the plural ها taken off", "label": "{stem}, with {affix}"}
+            return {"affixes": [dict(r, safe=False), dict(r, safe=True)]}
+        with mock.patch.object(resolve, "_sources", side_effect=lambda code, s: [
+                 ("fa", "engine", None, mock.MagicMock())] + [
+                 ("fa." + x["key"], "own", x, c) for x, c in owndict._open("fa")]), \
+             mock.patch.object(resolve, "_engine", return_value=[]), \
+             mock.patch.object(resolve, "_engine_heads", return_value=[(1, "کتابها")]), \
+             mock.patch.object(resolve, "_engine_form_heads", return_value=[]), \
+             mock.patch.object(resolve.lookup, "rules", side_effect=rules):
+            got = resolve.find("fa", "کتابها", analyze=False)
+        self.assertEqual([(c["headword"], c.get("label")) for c in got], [("کتاب", "کتاب, with ها")])
+
     def test_a_spelling_that_is_one_of_several_is_a_guess_and_says_so(self):
         # a variant whose why says "one of several" (a merged Chinese character) sits at the peel's depth, labelled
         with mock.patch.object(resolve, "_variants",

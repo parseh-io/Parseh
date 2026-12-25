@@ -813,12 +813,17 @@ def _safe_routes(form, L):
     route it was peeled from is the one whose form the same rule turns into it), so _routes itself is not changed."""
     routes = lookup._routes(form, L)
     safe, out = {r.form for r in routes if r.kind == "surface"}, []
+    # a language may list one ending twice, unsafe and safe (Italian -mi, -lo, -vi): _routes keeps the first rule
+    # that makes a form, so the route is safe where ANY safe rule makes it from a safe form (M8, round one)
+    marked = [a for a in (lookup.rules(L).get("affixes") or ()) if a.get("safe")]
     for r in routes:
-        if r.kind == "surface" or not (r.rule or {}).get("safe"):
+        if r.kind == "surface":
             continue
-        if any(lookup._peel(p, r.rule) == r.form for p in safe):
+        rule = next((a for a in ([r.rule] if (r.rule or {}).get("safe") else []) + marked
+                     if any(lookup._peel(p, a) == r.form for p in safe)), None)
+        if rule is not None:
             safe.add(r.form)
-            out.append(r)
+            out.append(r if rule is r.rule else r._replace(rule=rule))
     return out
 
 
