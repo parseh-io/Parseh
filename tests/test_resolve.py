@@ -188,6 +188,19 @@ class Persian(Own):
             with mock.patch.object(lookup, "_routes", side_effect=lambda f, L, route=route: [route] if f == "کتابزز" else []):
                 self.assertEqual([h for _s, h, _d, _st in self.found("کتابزز", analyze=False)], want, pos)
 
+    def test_a_peel_refused_as_written_tries_the_form_rows(self):
+        # بینداز -> انداز: a noun entry as written, refused by the verb's rule, and a form row of the verb انداختن
+        # (the forms lane, 12-25): the form rows are tried once the part of speech empties the written hits
+        import lookup
+        route = lookup.Route("کتاب", "a test ending", "suffix", {"suffix": "زز", "pos": ["verb"]}, "کتابزز")
+        verb = resolve._cand("fa.wiktionary", "fa.wiktionary:9", "دادن", [{"step": "form-row", "detail": ""}], 2)
+        with mock.patch.object(lookup, "_routes", side_effect=lambda f, L: [route] if f == "کتابزز" else []), \
+             mock.patch.object(resolve, "_forms", side_effect=lambda code, key, kind, x, c, form, engine, how0:
+                               [dict(verb)] if form == "کتاب" else []), \
+             mock.patch.object(resolve, "_pos_of", side_effect=lambda kind, c, cd, engine:
+                               "verb" if cd["headword"] == "دادن" else "noun"):
+            self.assertEqual([h for _s, h, _d, _st in self.found("کتابزز", analyze=False)], ["دادن"])
+
     def test_nothing_found_is_an_empty_answer(self):
         self.assertEqual(resolve.find("fa", "زززز"), [])
         self.assertEqual(resolve.find("fa", ""), [])

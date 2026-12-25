@@ -178,6 +178,20 @@ def _pos_of(kind, c, cd, engine):
     return pos
 
 
+def _pos_check(r, kind, c, engine):
+    """The candidates a route's rule allows by their part of speech (lookup.pos_allowed); all where it names none."""
+    if not (r.rule or {}).get("pos"):
+        return lambda cds: cds
+    return lambda cds: [cd for cd in cds if lookup.pos_allowed(r.rule, _pos_of(kind, c, cd, engine))]
+
+
+def _peeled(code, key, kind, x, c, r, got):
+    label = _label(r)
+    return _derived(code, key, kind, x, c, _pointed(code, key, kind, x, c, [
+        dict(cd, depth=PEEL, how=cd["how"] + [_step("peel", r.how)], **({"label": label} if label else {}))
+        for cd in got]))
+
+
 def _marks_only(a, b):
     """Are two spellings the same letters once their marks (combining signs: a nukta, a vowel sign, a dot) are
     set aside?"""
@@ -447,18 +461,26 @@ def find(code, form, *, sources=None, variety=None, analyze=True):
         # THE PEEL, the one guess.  Where no dictionary of the language holds the form (depths 0-2), every route;
         # where one does, only a route of rules the data marks SAFE (a closed clitic or particle whose removal leaves
         # a word: the coordinator's ruling, 12-25) -- each candidate labelled, never certain.
+        # a rule that names its parts of speech lands only on an entry of one of them, as lookup's routes do
+        # (lookup.pos_allowed): the Persian glide ی of a verb never on بی‌انگیزه, a noun.  A route whose written hits
+        # are all refused asks its form rows only once no route has landed (بینداز -> انداز, a noun here and a form
+        # row of انداختن), so that a later route's word comes first (میبایست -> بایست, not ایستادن by be-)
+        refused = []
         for r in (_safe_routes(form, L) if known else _affix_routes(form, L)):
-            got = _written(code, key, kind, x, c, r.form, []) or _forms(code, key, kind, x, c, r.form, engine, [])
-            if got and (r.rule or {}).get("pos"):
-                # a rule that names its parts of speech lands only on an entry of one of them, as lookup's routes do
-                # (lookup.pos_allowed): the Persian glide ی of a verb never on بی‌انگیزه, a noun
-                got = [cd for cd in got if lookup.pos_allowed(r.rule, _pos_of(kind, c, cd, engine))]
+            ok = _pos_check(r, kind, c, engine)
+            seen = _written(code, key, kind, x, c, r.form, [])
+            got = ok(seen) if seen else ok(_forms(code, key, kind, x, c, r.form, engine, []))
+            if seen and not got:
+                refused.append((r, ok))
             if got:
-                label = _label(r)
-                best[key] = _derived(code, key, kind, x, c, _pointed(code, key, kind, x, c, [
-                    dict(cd, depth=PEEL, how=cd["how"] + [_step("peel", r.how)], **({"label": label} if label else {}))
-                    for cd in got]))
+                best[key] = _peeled(code, key, kind, x, c, r, got)
                 break
+        else:
+            for r, ok in refused:
+                got = ok(_forms(code, key, kind, x, c, r.form, engine, []))
+                if got:
+                    best[key] = _peeled(code, key, kind, x, c, r, got)
+                    break
     return [cd for key, _kind, _x, _c in srcs for cd in best.get(key, ())]
 
 
