@@ -609,6 +609,17 @@ class EnglishParse(unittest.TestCase):
         f = G.en_features(P["1.3"], P, k)
         self.assertEqual((f["tense"], f["aspect"], f["person"], f["number"]), ("past", "prog", 3, "sg"))
 
+    def test_they_d_found_is_had(self):     # recount 035c2122 tr 123: «They'd found» built bulurlardı (would find)
+        def sent(vs, ls, d="'d"):
+            P, k = _sent(_w(1, "they", "PRON", "nsubj", 3), _w(2, "would", "AUX", "aux", 3, VerbForm="Fin"),
+                         _w(3, ls, "VERB", "root", 0, VerbForm="Inf"))
+            P["1.2"].surface, P["1.3"].surface = d, vs
+            return G.en_features(P["1.3"], P, k)
+        f = sent("found", "find")           # the parse: 'd would, found an infinitive of find
+        self.assertEqual((f["tense"], f["aspect"], f.get("mood")), ("past", "perf", "ind"))
+        self.assertEqual(sent("go", "go")["mood"], "cond")                     # they'd go: would
+        self.assertEqual(sent("found", "find", "would")["mood"], "cond")       # written would: the parse's
+
     def test_en_fa_82_he_would_refuse(self):
         P, k = _sent(_w(1, "he", "PRON", "nsubj", 3), _w(2, "would", "AUX", "aux", 3, VerbForm="Fin"),
                      _w(3, "refuse", "VERB", "root", 0, VerbForm="Inf"))

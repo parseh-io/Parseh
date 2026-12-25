@@ -371,8 +371,12 @@ def en_features(pw, P, kids, _going=False):
             continue
         if lem in ("will", "shall"):
             out["tense"] = "fut"
-        elif lem == "would" and f.get("VerbForm") == "Part" and f.get("Tense") == "Past" and not any(
-                (x.lemma or "").casefold() == "have" for x in auxes):
+        elif lem == "would" and not any((x.lemma or "").casefold() == "have" for x in auxes) and (
+                (f.get("VerbForm") == "Part" and f.get("Tense") == "Past") or (
+                (getattr(a, "surface", "") or "").casefold().replace("’", "'") == "'d" and
+                getattr(pw, "surface", None) and pw.surface.casefold() != (pw.lemma or "").casefold())):
+            # they'd found: the parse reads 'd would and found an infinitive (lemma find), but an infinitive is
+            # written as its lemma; a verb written otherwise after 'd is a participle, and 'd is had
             has_have = True                 # he'd fallen: 'd before a past participle is had, never would
             finite_tense = finite_tense or "Past"
             continue
