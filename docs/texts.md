@@ -35,6 +35,16 @@ sentence comes again: in another text, or in a dictionary entry's examples (the 
 - **A sentence's hash** is `sha256` of `code:gloss:` plus the sentence with its spaces made single and its ends
   trimmed, cut to 20 hex characters. The hash names the pair, so the same Persian sentence glossed in English and in
   Italian is two records. A variety glossed in its own way (Egyptian Arabic) uses the variety's code.
+- **What the key leaves out: a names list.** A gloss can depend on a list of names (a book's `names`, which glossing
+  reads so that "Ali" is a name and not a word). Keyed by pair and sentence alone, two texts would share one record.
+  So:
+  - **A shared record is glossed with no names list.** Every dictionary entry uses only shared records, since an
+    entry has no names list, and so does every text that has none, which is every text today.
+  - **A text with a names list of its own** keeps its own records. They sit under a key that adds the list's digest:
+    the hash is taken over `code:gloss:n=<first 12 hex of the sha256 of the sorted list>:` plus the sentence. A text
+    whose list changes asks again for the sentences whose key changed. A text keeps only names a person gave by hand
+    (`by_hand`, as a book's list does) while the names pass is being mended (core, 12-25), so it gets no list of its
+    own unless a person makes one.
 
 ## The sentence store
 
@@ -47,19 +57,46 @@ sentence comes again: in another text, or in a dictionary entry's examples (the 
     a book or a video. `chunks` may be empty.
   - `by`: `parseh`, `llm` or `person`, for the chunks.
   - `at`: when it was written.
-  - `translation`: `{text, by}`, a machine translation of the whole sentence (`by` is the translator's name), or
-    absent. A record may hold a translation and no chunks yet. A gloss written later fills `chunks` and keeps the
-    `translation`, and a translation added later keeps the chunks.
+  - `made`: what made the chunks, so that a record made by an older engine or a poorer install can be seen as such:
+    - `levels`: the levels installed for the pair when it was glossed (`dictionary`, `analyzer`, `translator`,
+      `chooser`, …; glosslevels' names);
+    - `line`: glossjob's signature for the pair (the levels and the writing model in use);
+    - `sources`: core's lexicon stamp, `glosslexicon.sources_stamp(code, gloss)`, which names the dictionaries, the
+      rules version and the packs a word was compiled from.
+  - `translation`: `{text, by}`, the whole sentence's translation (`by` is the translator's name), or absent.
+    - **The engine writes it whenever a translator is installed** for the pair, because every page shows it above
+      the chunks.
+    - The Dictionary door's *Translate* writes it too.
+    - A record may hold a translation and no chunks yet. A gloss written later fills `chunks` and keeps the
+      `translation`, and a translation added later keeps the chunks.
   - `reviewed`: the REVIEWED mark, or absent.
 - **The chunk division** is THE one door for "a text → its chunks": `texts.chunks(sentences, code, variety)`
   (`lib/texts.py`). It is the cut a book added and glossed by Parseh gets (`lib/draft.py` `_cut_all`, way `phrase`,
   sense groups): the analyzer's help where Settings → Linguistic analysis chose it, and a variety's own word lists.
   It runs on the computer when the sentence is glossed. Where that language has no word lists, the chunker gives one
-  chunk a sentence.
+  chunk a sentence. **`texts.gloss_sentences` calls it, and no caller cuts for itself:** not a page, not the
+  Dictionary door, not a job. A sentence handed in is a sentence, and the store cuts it.
+- **Gloss again.** A record is offered *Gloss again* where this install could now do better:
+  - its `made.levels` lack a level installed now (a translator added, an analyzer installed);
+  - or its `made.sources` differ from the stamp now (a dictionary rebuilt, the rules raised), since a recompiled
+    word may differ.
+  The page never shows a gloss made with no translator as if it were the engine's best. Where `made.levels` has no
+  `translator`, the sentence's row says so in a line (*glossed with the dictionary alone*), and a gloss again is
+  offered where a translator is now there. A record with no `made`, written before it existed, counts as made by an
+  older engine.
 - **Reused by its hash.** Before anything is glossed, every hash of the text is looked up in the store; only those
   not there are glossed. A sentence written by a person (`by: person`) is never written over by Parseh.
-- **Kept until no source names it.** A sentence file is removed when no text and no dictionary entry names its hash.
-  A computer does that tidy-up on its own copy, once a day. A device never removes one.
+- **Kept until no source names it: one rule on every install.**
+  - **Who counts:** each install counts the references on its own copy, from its texts (synced, so the same
+    everywhere) and from its own dictionary entries' sentence lists (the Dictionary door's files; an entry may exist
+    on one install only).
+  - **When it goes:** a sentence that, counted there, no text and no entry has named for 30 days is removed from
+    that install by its own tidy-up, once a day. The days give a text or an entry still on its way by sync time to
+    arrive.
+  - **Never by sync:** the tidy-up's removal is local and is not sent. A sentence file never leaves an install
+    because another install removed it, and the deletion of a text by sync removes only the text. A sentence a
+    dictionary entry still names stays.
+  - A device runs the same tidy-up on its copy.
 
 ## How it syncs (docs/sync.md)
 
@@ -69,7 +106,7 @@ deletion on the other, as `wordsent` does:
 | what | unit | rule |
 |---|---|---|
 | a text: `texts/<key>/<id>.json` | `text:<key>/<id>` | choice; a change beats a deletion |
-| a sentence glossed: `texts/sentences/<code>-<gloss>/<hash>.json` | `textsent:<code>-<gloss>/<hash>` | choice; a person's record beats Parseh's |
+| a sentence glossed: `texts/sentences/<code>-<gloss>/<hash>.json` | `textsent:<code>-<gloss>/<hash>` | choice for a change (the newest wins; a person's record beats Parseh's); a removal is the tidy-up's, local, and never sent |
 
 - A **Review later** flag on a text's chunk is the existing `later:<id>` unit. Its address is `text:<key>/<id>`
   with the sentence's hash and the chunk's index (`#<hash>.<j>`), so a flag stays on its sentence when the text
