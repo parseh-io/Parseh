@@ -274,3 +274,28 @@ class Varieties(Tmp):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class VocalisedAtAssembly(Tmp):
+    """a0.8.7 (tests-py's stage 3, through core): an Arabic pack built with the vocaliser stored no `reading` row and
+    counted no gap for the words only the vocaliser read, so a device without it (every phone) found them unread with
+    nothing stored.  At assembly a word read only by the vocaliser is still a gap, like one read only by its letters
+    or only by the analyzer: the vocaliser is this computer's, as the analyzer is."""
+
+    def gaps(self, how):
+        import glosssound
+        real = glosssound.words_sounds
+
+        def ws(code, text, *a, **kw):
+            got = real(code, text, *a, **kw)
+            for span, g in got.items():
+                if text[span[0]:span[1]] == "الولد":
+                    got[span] = dict(g, how=how, sound="al-waladu", gap=False)
+            return got
+        with mock.patch.object(glosssound, "words_sounds", ws):
+            return wordgen.line_gaps("ar", "في الولد", listed=wordgen.NO_LIST)[0]
+
+    def test_a_word_only_the_vocaliser_read_is_a_gap_at_assembly(self):
+        self.assertEqual(self.gaps("letters"), [(3, 8)], "read only by its letters: a gap (as before)")
+        self.assertEqual(self.gaps("vocaliser"), [(3, 8)])
+        self.assertEqual(self.gaps("dictionary"), [], "a word the dictionary reads is no gap")
