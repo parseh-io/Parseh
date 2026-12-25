@@ -10,7 +10,7 @@
 //     never "…" (a0.8.7: the Words line is the sound line of books and videos, a8417b4a, and that line reads a word
 //     no source has by its letters, glosssound RULE_LETTERS_FOR_A_GAP); the answer's gap stays its own; Hide
 //     transliterations still hides the whole line
-//  b) the pair's page of the Persian pack: how many of its sentences keep such a word, and nothing of an analyzer
+//  b) the pair's page of the Persian pack: how many of its sentences have such a word, what the line does with it, and nothing of an analyzer
 //     (it reads no Persian sound); of the Arabic pack built without the analyzer: the same, and the way to the
 //     analyzer (Settings → Linguistic analysis), which the link opens
 //  c) nothing went wrong: no page error, the checkout's config/ as it was
@@ -67,13 +67,13 @@ try {
     const fa = page.locator('[data-pack-unread]');
     await fa.waitFor({timeout: 10000});
     const faText = (await fa.textContent()).trim();
-    check(faText === '1 of the pack’s 1 sentence has a word the transliteration line cannot read: it shows … in its place.',
+    check(faText === '1 of the pack’s 1 sentence has a word no source reads: the transliteration line reads it by its letters and marks it as a guess, and shows … only where the letters cannot be read at all.',
           'Persian: the count, and nothing of an analyzer: ' + faText);
     await page.goto(`${B}/words/ar-en/`);
     const ar = page.locator('[data-pack-unread]');
     await ar.waitFor({timeout: 10000});
     const arText = (await ar.textContent()).trim();
-    check(/^1 of the pack’s 1 sentence has a word the transliteration line cannot read: it shows … in its place\. Installing the analyzer \(Settings → Linguistic analysis\) and building the pack again reads more of them\.$/.test(arText),
+    check(/^1 of the pack’s 1 sentence has a word no source reads: the transliteration line reads it by its letters and marks it as a guess, and shows … only where the letters cannot be read at all\. Installing the analyzer \(Settings → Linguistic analysis\) and building the pack again reads more of them\.$/.test(arText),
           'Arabic, built without the analyzer: the count and the way there: ' + arText);
     await ar.locator('a').click();
     await page.waitForURL(/\/settings\/analysis\/$/, {timeout: 10000});
