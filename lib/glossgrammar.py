@@ -153,6 +153,40 @@ def table(code):
 def clear():
     with _LOCK:
         _TABLES.clear()
+        _COMPOUNDS.clear()
+
+
+_COMPOUNDS = {}
+
+
+def compounds(code):
+    """The language's compound prepositions and postpositions as its table's rows give them (a row with "compound":
+    {"pos": "prep" | "postp", "ezafe": the last piece takes the ezafe before its object (fa), "governs": the case the
+    word before must take (tr Dat)}), for units, which reads them as entries of several words where no dictionary
+    has the same pieces -> [{"head", "pieces": the words as the text writes them (no placeholder: the object is not
+    part of it), "pos", "gloss": the row's entry or first English reading, "ezafe", "governs"}]; [] where there are
+    none or no table.  Cached; never raises."""
+    base = (code or "").split(".")[0]
+    with _LOCK:
+        if base in _COMPOUNDS:
+            return list(_COMPOUNDS[base])
+    out = []
+    try:
+        for r in table(base)["rows"]:
+            c = r.get("compound")
+            if not isinstance(c, dict):
+                continue
+            pieces = [p for p in r["word"].split() if p and p != "\u2026"]
+            say = [x for x in r.get("say") or () if isinstance(x, dict)]
+            first = next((x for x in say if not x.get("when")), say[0] if say else {})
+            gloss = first.get("entry") or ((first.get("en") or [None])[0])
+            out.append({"head": " ".join(pieces), "pieces": pieces, "pos": c.get("pos") or "prep", "gloss": gloss,
+                        "ezafe": bool(c.get("ezafe")), "governs": c.get("governs")})
+    except Exception:           # noqa: BLE001 -- a broken table is no table: units reads nothing from it
+        out = []
+    with _LOCK:
+        _COMPOUNDS[base] = out
+    return list(out)
 
 
 # ------------------------------------------------------------------ the parse around a word

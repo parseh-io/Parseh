@@ -710,5 +710,38 @@ class SeamSpeaksFirst(unittest.TestCase):
         self.assertEqual(G.grammar("tr", "en", "o", "o", "DET", {"upos": "DET", "next_upos": "NOUN"}), "that")
 
 
+class Compounds(unittest.TestCase):
+    """glossgrammar.compounds(code): the compound prepositions units reads as entries of several words (route agreed
+    with units, 2026-12-25): the pieces as written, no placeholder, governs and ezafe as their own fields."""
+
+    def tearDown(self):
+        G.clear()
+
+    def test_the_rows_as_units_read_them(self):
+        G.clear()
+        rows = [{"word": "به صورت", "class": "phrase", "compound": {"pos": "prep", "ezafe": True},
+                 "say": [{"en": ["in the form of"]}]},
+                {"word": "göre", "class": "postposition", "compound": {"pos": "postp", "governs": "Dat"},
+                 "say": [{"en": ["according to"], "entry": "according to (+ dative)"}]},
+                {"word": "von … an", "class": "phrase", "compound": {"pos": "prep"}, "say": [{"en": ["from … on"]}]},
+                {"word": "در", "class": "preposition", "say": [{"en": ["in"]}]}]
+        G._TABLES["xx"] = {"rows": rows, "by": {}, "reflexive_verbs": set(), "data": {}}
+        got = G.compounds("xx")
+        self.assertEqual(got[0], {"head": "به صورت", "pieces": ["به", "صورت"], "pos": "prep", "gloss": "in the form of",
+                                  "ezafe": True, "governs": None})
+        self.assertEqual(got[1]["governs"], "Dat")
+        self.assertEqual(got[1]["gloss"], "according to (+ dative)")
+        self.assertEqual(got[2]["pieces"], ["von", "an"])                  # no placeholder piece
+        self.assertEqual(len(got), 3)                                        # a row with no "compound" is none
+        got.append("x")
+        self.assertEqual(len(G.compounds("xx")), 3)                          # the cache is not handed out
+
+    def test_none_where_there_are_none_and_never_raises(self):
+        G.clear()
+        self.assertEqual(G.compounds("no-such-language"), [])
+        G._TABLES["yy"] = {"rows": None, "by": {}}
+        self.assertEqual(G.compounds("yy"), [])
+
+
 if __name__ == "__main__":
     unittest.main()
