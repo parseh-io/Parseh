@@ -323,7 +323,7 @@ def summary(now=None, wait=None):
 def _own_sources(code):
     try:
         import owndict
-        return owndict.sources(code)
+        return owndict.fetched(code)              # as Reading help's rows: a source a person can get (not en's own)
     except Exception:                                   # noqa: BLE001
         return []
 

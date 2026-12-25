@@ -503,6 +503,16 @@ class TheLookupIsChosenPerLanguage(Own):
             prefs.set_settings({"dict_lookup:ar": {"v": "established"}}, "test")
             self.assertFalse(resolve.new_lookup("ar"))
 
+    def test_another_devices_settings_say_the_same_per_language(self):
+        # the phone's Settings -> Languages (served only in the app's own mode): its levels() carries the choice
+        import appsettings
+        import prefs
+        prefs.set_settings({"dict_lookup:fa": {"v": "new"}}, "test")
+        got = {L["code"]: (L["own"], L["lookup"]) for L in appsettings.levels()["languages"]}
+        self.assertEqual(got["fa"], (True, "new"))
+        self.assertEqual(got["ar"], (True, "established"))
+        self.assertEqual(got["en"], (False, "established"))
+
     def test_only_the_two_values_are_kept(self):
         import prefs
         prefs.set_settings({"dict_lookup:fa": {"v": "maybe"}, "dict_lookup:fa:x": {"v": "new"}}, "test")
