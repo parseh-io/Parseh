@@ -6,10 +6,12 @@
 // Held:
 //   a) the table: one row, Dehkhoda's; the address of a word is built from the row and nothing else;
 //   b) only the site's own https pages are the site; the page asked is told from any other page of it;
-//   c) an entry page gives each entry's headword, sound, part of speech and senses (the long text where the
-//      page hides one behind "more"), the summary, and the main content's text -- and nothing outside it;
-//   d) "No results found." is the verdict "none"; a check page, or a page still loading, gives nothing;
-//   e) what is handed over holds no link, no markup and no cookie.
+//   c) an entry page gives each entry's key, headword, sound, part of speech and body (the long text where
+//      the page hides one behind "more", unsplit, the site's || kept), the summary, and the container's text
+//      -- and nothing outside the container;
+//   d) "No results found." is "absent"; a check page, or a page still loading, gives nothing;
+//   e) the capture the door posts is the seam's one shape (docs/dictionary.md "Dehkhoda: the seam"), rebuilt
+//      field by field, under 200,000 characters, and holds no link, no markup and no cookie.
 import {parseHTML} from 'npm:linkedom@0.18.13';
 
 const root = new URL('..', import.meta.url);
@@ -28,7 +30,7 @@ assert(S && Array.isArray(S.SITES), 'sites.js defines ParsehLinkSites.SITES');
 assert(S.SITES.length === 1 && S.SITES[0].key === 'dehkhoda', 'one row, Dehkhoda\'s: other sites are the owner\'s to allow');
 const row = S.site('dehkhoda');
 assert(row.origin === 'https://dehkhoda.ut.ac.ir' && row.match === 'https://dehkhoda.ut.ac.ir/*', 'its origin and match');
-for (const k of ['container', 'entry', 'none', 'fields', 'body', 'sep']) assert(k in row, `the row says ${k}`);
+for (const k of ['container', 'entry', 'none', 'fields', 'body', 'keyAttr']) assert(k in row, `the row says ${k}`);
 assert(S.site('wiktionary') === null && S.site('') === null && S.site(undefined) === null, 'no other site');
 assert(S.address('dehkhoda', 'کتاب') === 'https://dehkhoda.ut.ac.ir/en/dictionary/' + encodeURIComponent('کتاب'),
        'a word\'s address: the row\'s, the word percent-encoded');
@@ -55,50 +57,82 @@ assert(!S.sameAsked('https://dehkhoda.ut.ac.ir/en/dictionary/detail/' + encodeUR
 assert(!S.sameAsked('https://dehkhoda.ut.ac.ir/en', asked), 'nor the home page');
 
 console.log('c) an entry page');
+const marks = t => (t.match(/\|\|/g) || []).length;
 let r = S.capture(await page('entry'), 'dehkhoda');
 assert(r.state === 'entry', 'one entry: "entry"');
 let c = r.content;
 assert(c.blocks.length === 1, 'one block');
 let b = c.blocks[0];
+assert(JSON.stringify(Object.keys(b)) === '["key","dictionary","headword","pron","source","pos","body"]',
+       'a block in the seam\'s shape: ' + Object.keys(b));
+assert(b.key === '700001', 'its own key (data-key)');
 assert(b.headword === WORD && b.pron === '[بَ لو]' && b.pos === 'اِ', 'its headword, sound and part of speech');
 assert(b.dictionary === 'لغت‌نامۀ آزمون' && b.source === 'لغت‌نامه آزمون', 'which dictionary, and its source');
-assert(b.senses.length === 2, 'two senses, parted at "||": ' + b.senses.length);
-assert(b.senses[0].startsWith('[ بَ لو ] (اِ) میوه‌ای ساختگی'), 'sense 1 as the page writes it: ' + b.senses[0]);
-assert(b.senses[1] === 'گیاهی که آن میوه را دهد. (یادداشت آزمون).', 'sense 2: ' + b.senses[1]);
+assert(b.body.startsWith('[ بَ لو ] (اِ) میوه‌ای ساختگی') && b.body.endsWith('گیاهی که آن میوه را دهد. (یادداشت آزمون).'),
+       'the body as the page writes it: ' + b.body);
+assert(marks(b.body) === 1 && b.body.includes('. (فرهنگ ساختگی). || گیاهی'), 'unsplit, the site\'s || where it stands');
 assert(c.summary && c.summary.shown === 1 && c.summary.total === 1, 'the summary: 1 of 1');
-assert(c.text.includes('Definition of ' + WORD) && c.text.includes('میوه‌ای ساختگی'), 'the main content\'s text');
-for (const out of ['Footer', 'Courses', 'منوی دسترسی', 'Stand-in dictionary', 'Home'])
-  assert(!c.text.includes(out), 'nothing outside the main content: ' + out);
+assert(r.text.includes('میوه‌ای ساختگی') && r.text.includes('Showing 1-1 of 1'), 'the container\'s text');
+for (const out of ['Footer', 'Courses', 'منوی دسترسی', 'Stand-in dictionary', 'Home', 'Definition of'])
+  assert(!r.text.includes(out) && !JSON.stringify(c).includes(out), 'nothing outside the container: ' + out);
 
 r = S.capture(await page('several'), 'dehkhoda');
 c = r.content;
 assert(r.state === 'entry' && c.blocks.length === 3, 'three entries for one spelling: three blocks');
-assert(c.blocks.map(x => x.pron).join(' ') === '[نَ وا] [نِ وا] [نُ وّا]', 'each with its own sound');
-assert(c.blocks[1].senses.length === 3, 'the second\'s long text, hidden behind "more", is read whole');
-assert(!c.blocks[1].senses.join(' ').includes('...'), 'not its cut short text');
+assert(c.blocks.map(x => x.key).join() === '700002,700003,700004', 'each with its own key');
+assert(c.blocks.map(x => x.pron).join(' ') === '[نَ وا] [نِ وا] [نُ وّا]', 'and its own sound');
+assert(marks(c.blocks[1].body) === 2 && !c.blocks[1].body.includes('...'), 'the second\'s long text, hidden behind "more", read whole');
 assert(c.summary.shown === 3 && c.summary.total === 3, 'the summary: 3 of 3');
 
 r = S.capture(await page('long', 'گزاردن'), 'dehkhoda');
 b = r.content.blocks[0];
-assert(r.state === 'entry' && b.senses.length === 13, 'a long entry: thirteen senses: ' + b.senses.length);
-assert(b.senses[12].includes('باد آمد و برگ زرد بگذشت') && b.senses[12].endsWith('(کتاب آزمون ص 12).'), 'its verses and sources kept');
-assert(b.senses.every(s => s === s.trim() && !/\s\s/.test(s)), 'each sense with its spaces made plain');
+assert(r.state === 'entry' && marks(b.body) === 12, 'a long entry: thirteen senses, twelve marks: ' + marks(b.body));
+assert(b.body.includes('باد آمد و برگ زرد بگذشت') && b.body.endsWith('(کتاب آزمون ص 12).'), 'its verses and sources kept');
+assert(b.body === b.body.trim() && !/\s\s/.test(b.body), 'its spaces made plain');
 
 console.log('d) no entry, a check, a page still loading');
 r = S.capture(await page('none', 'قژمپل'), 'dehkhoda');
-assert(r.state === 'none' && r.content === null, '"No results found." is the verdict "none", with nothing else');
+assert(r.state === 'absent' && r.content === null, '"No results found." is "absent", with nothing else');
 r = S.capture(await page('challenge'), 'dehkhoda');
-assert(r.state === 'wait' && !('content' in r && r.content), 'a check page gives nothing: wait');
+assert(r.state === 'wait' && !r.content, 'a check page gives nothing: wait');
 for (const html of ['<html><body></body></html>',
                     '<html><body><div class="words-container"><div class="list-view"></div></div></body></html>',
                     '<html><body><p>No results found.</p></body></html>'])
   assert(S.capture(parseHTML(html).document, 'dehkhoda').state === 'wait', 'nothing to read yet: wait');
 assert(S.capture(await page('entry'), 'other').state === 'wait', 'a site not in the table: nothing read');
 
-console.log('e) nothing but text');
+console.log('e) the capture the door posts, and nothing but text');
+const u = S.address('dehkhoda', WORD);
+r = S.capture(await page('several'), 'dehkhoda');
+let cap = S.answer('dehkhoda', WORD, u, r.state, r.content);
+assert(JSON.stringify(Object.keys(cap)) === '["state","source","word","url","content"]', 'the seam\'s shape: ' + Object.keys(cap));
+assert(cap.state === 'entry' && cap.source === 'dehkhoda' && cap.word === WORD && cap.url === u, 'state, source, word, address');
+assert(JSON.stringify(cap.content) === JSON.stringify(r.content), 'and the content as read');
+assert(JSON.stringify(S.answer('dehkhoda', 'قژمپل', S.address('dehkhoda', 'قژمپل'), 'absent', null)) ===
+       JSON.stringify({state: 'absent', source: 'dehkhoda', word: 'قژمپل', url: S.address('dehkhoda', 'قژمپل'), content: null}),
+       'absent: no content');
+assert(S.answer('dehkhoda', WORD, 'https://example.com/en/dictionary/x', 'entry', r.content) === null, 'an address off the site: none');
+assert(S.answer('dehkhoda', '', u, 'entry', r.content) === null && S.answer('dehkhoda', WORD, u, 'wait', null) === null &&
+       S.answer('other', WORD, u, 'entry', r.content) === null, 'no word, no answer, no site: none');
+// rebuilt across a boundary: what is not of the shape is dropped
+const dirty = JSON.parse(JSON.stringify(cap));
+dirty.content.blocks[0].html = '<a href="x">x</a>'; dirty.content.blocks[0].body = 7; dirty.extra = 'x'; dirty.content.more = 1;
+const again = S.cleanCapture(dirty);
+assert(again.content.blocks[0].body === '' && !('html' in again.content.blocks[0]) && !('extra' in again) &&
+       !('more' in again.content), 'rebuilt field by field: anything else dropped');
+// a very long entry stays under the seam's size
+const big = {summary: {shown: 3, total: 3}, blocks: [0, 1, 2].map(k => ({key: String(k), dictionary: 'd', headword: WORD, pron: '',
+  source: '', pos: '', body: 'ب'.repeat(90000)}))};
+cap = S.answer('dehkhoda', WORD, u, 'entry', big);
+assert(JSON.stringify(cap).length < S.MAX_CAPTURE && S.MAX_CAPTURE === 200000, 'under 200,000 characters: ' + JSON.stringify(cap).length);
+assert(cap.content.blocks.length === 2 && cap.content.summary.shown === 2 && cap.content.summary.total === 3,
+       'the last blocks left out, and the summary says more is on the site\'s page');
+cap = S.answer('dehkhoda', WORD, u, 'entry', {summary: null, blocks: [{key: '1', body: 'ب'.repeat(250000)}]});
+assert(JSON.stringify(cap).length < S.MAX_CAPTURE && cap.content.blocks[0].body.endsWith(' …'), 'one block too long is cut, and says so');
 for (const name of ['entry', 'several', 'long']) {
-  const j = JSON.stringify(S.capture(await page(name), 'dehkhoda'));
-  assert(!/href|<[a-z]|\/en\/|https?:|cookie|secret/i.test(j), name + ': no link, no markup, no cookie');
+  const x = S.capture(await page(name), 'dehkhoda');
+  const j = JSON.stringify({cap: S.answer('dehkhoda', WORD, u, x.state, x.content), text: x.text});
+  assert(!/href|<[a-z]|\/en\/page|cookie|secret/i.test(j), name + ': no link, no markup, no cookie');
 }
 
 console.log(`parseh_link_sites: ${passed} passed`);

@@ -74,7 +74,8 @@ program with a browser check, which a person's browser passes, by itself or with
 
 - **The press.** The door sends `lookup {site: 'dehkhoda', word, id}` inside the handler of the person's press.
   `parseh.js` passes it on only while the page has that press (`navigator.userActivation.isActive`), else
-  `dict-refused {why: 'press'}`. `id` is the door's: up to 64 of `[A-Za-z0-9_.:-]`.
+  `dict-refused {why: 'press'}`; the other refusals are `site`, `word`, `access` and `open` (Firefox would
+  not open the tab). `id` is the door's: up to 64 of `[A-Za-z0-9_.:-]`.
 - **One page.** The background builds the one address from the table's row,
   `https://dehkhoda.ut.ac.ir/en/dictionary/` + the word percent-encoded (1 to 64 characters, no control
   character), opens it with `tabs.create` next to the Parseh tab (`openerTabId`), keeps the new tab's id and
@@ -85,23 +86,30 @@ program with a browser check, which a person's browser passes, by itself or with
   for (the same origin and path; a query or a fragment the site adds is allowed). A Dehkhoda tab the person
   opened is never read. Another page of the site in that tab is not read either; the door is told
   `dict-waiting`.
-- **Once.** On `read`, `dict.js` waits until the page is an entry page or the "No results found." page. A
+- **Once.** On `read`, `dict.js` waits until the page is an entry page or the "No results found." page
+  (`absent`). A
   browser check or a page still loading is neither, and is said as `dict-waiting {why: 'check'}`. It then reads
   the page once, hands the reading over and stops. The background forgets the tab before it passes anything
   on, so a second page in that tab is never read. A tab closed first is said as `dict-lost {why: 'closed'}`.
-- **What is handed over** goes to the Parseh tab that asked, and nowhere else:
-  `dict-result {id, site, word, url, at, verdict: 'entry' | 'none', content}`.
-  - `content` is null for `none`. For an entry it is `{summary: {shown, total} | null, text, blocks:
-    [{dictionary, headword, pron, source, pos, senses: [text…]}]}`.
-  - `text` is the main content's text. Each block is one entry, and its senses are parted at the site's `||`.
-  - All of it is text: no link, no markup. It is rebuilt field by field (`sites.js` `clean()`) in the
-    background and again in `parseh.js`.
+- **What is handed over** goes to the Parseh tab that asked, and nowhere else: `dict-result {id, at, capture,
+  text}`. `capture` is the seam's one shape (`docs/dictionary.md`, *Dehkhoda: the seam*), which the door posts
+  to `/dictionary/api/captured`: `{state: 'entry' | 'absent', source: 'dehkhoda', word, url, content}`.
+  - `content` is null for `absent`. For an entry it is `{summary: {shown, total} | null, blocks: [{key,
+    dictionary, headword, pron, source, pos, body}]}`.
+  - `key` is the entry's `data-key`. `body` is the entry's long text, or its short one where there is no long
+    one, with its spaces made plain and the site's `||` kept where they stand: the door's reader parts the
+    senses.
+  - `text` is the container's whole text, beside the capture; the door may ignore it.
+  - All of it is text, from inside `.words-container` only: no link, no markup. It is rebuilt field by field
+    (`sites.js` `answer()`, `cleanCapture()`) in the background and again in `parseh.js`.
+  - The capture stays under 200,000 characters of its JSON. A longer entry list loses its last blocks
+    (`summary.shown` then counts those kept); a single block too long is cut, ending with " …".
   - Only the first page of a list is read: `summary.total > summary.shown` means there is more on the site's page.
 - **It never** sends a request of its own, follows or presses anything, loads another page or word, or
   reads or keeps the site's cookies or any pass. Getting past the browser check is the person's, in that tab.
 - **The table.** `sites.js` holds a row per site, and only Dehkhoda has one. A row gives the key, the origin
   and match, the address with `{word}`, the main content, the container, the entry and "no entry" parts, the
-  fields of an entry, its body and the senses' mark. Another site would be a row, plus the same match in
+  fields of an entry, its body and the attribute of its key. Another site would be a row, plus the same match in
   `manifest.json`'s `host_permissions` and content script. Adding one is the owner's decision.
 - If Firefox stops the background while a lookup waits, the door is told `dict-lost {why: 'reset'}`: press
   again. A port message every 20 seconds keeps the background awake while a person deals with the check.

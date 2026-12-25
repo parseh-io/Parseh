@@ -27,6 +27,7 @@ import {launch} from './firefox_webdriver.mjs';
 const root = await Deno.realPath(new URL('..', import.meta.url));
 const EXT = `${root}/extensions/parseh-link`;
 const FIX = `${root}/tests/fixtures/dehkhoda`;
+const marks = t => (t.match(/\|\|/g) || []).length;
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 let passed = 0;
 const assert = (v, m) => { if (!v) throw new Error('FAIL: ' + m); passed++; console.log('  ok', m); };
@@ -142,13 +143,16 @@ try {
   const tab1 = await newHandle(before);
   assert(tab1, 'in a new tab');
   let res = await forId('dict-result', id);
-  assert(res.verdict === 'entry' && res.site === 'dehkhoda' && res.word === W.entry, 'read: an entry, the site, the word');
-  assert(res.url === asked(W.entry), 'with the page\'s address');
+  let cap = res.capture;
+  assert(JSON.stringify(Object.keys(cap)) === '["state","source","word","url","content"]', 'the seam\'s one shape');
+  assert(cap.state === 'entry' && cap.source === 'dehkhoda' && cap.word === W.entry, 'read: an entry, the site, the word');
+  assert(cap.url === asked(W.entry), 'with the page\'s address');
   assert(Math.abs(Date.parse(res.at) - Date.now()) < 60000, 'and the time: ' + res.at);
-  assert(res.content.blocks.length === 1 && res.content.blocks[0].headword === W.entry &&
-         res.content.blocks[0].senses.length === 2, 'one entry, its headword and its two senses');
-  assert(res.content.summary.shown === 1 && res.content.text.includes('Definition of ' + W.entry), 'its summary and text');
-  assert(!/Footer|Courses|href|https?:\/\/[^"]*\/en\/page/.test(JSON.stringify(res.content)), 'nothing outside the entry, no link');
+  assert(cap.content.blocks.length === 1 && cap.content.blocks[0].headword === W.entry && cap.content.blocks[0].key === '700001' &&
+         marks(cap.content.blocks[0].body) === 1, 'one entry, its key, its headword and its body with its one ||');
+  assert(cap.content.summary.shown === 1 && res.text.includes('Showing 1-1 of 1'), 'its summary, and the text beside it');
+  assert(!/Footer|Courses|Definition of|href|https?:\/\/[^"]*\/en\/page/.test(JSON.stringify(cap.content) + res.text),
+         'nothing outside the container, no link');
   assert(siteLog().length === 1 && siteLog()[0].path === `/en/dictionary/${W.entry}` && siteLog()[0].dest === 'document',
          'the site saw one request: the tab loading that page');
   await ff.to(tab1);
@@ -177,14 +181,14 @@ try {
 
   console.log('c) several entries, a long one, none');
   for (const [w, check] of [
-    [W.several, r => r.verdict === 'entry' && r.content.blocks.length === 3 && r.content.blocks[1].senses.length === 3],
-    [W.long, r => r.verdict === 'entry' && r.content.blocks[0].senses.length === 13 &&
-                  r.content.blocks[0].senses[12].includes('باد آمد و برگ زرد بگذشت')],
-    [W.none, r => r.verdict === 'none' && r.content === null]]) {
+    [W.several, c => c.state === 'entry' && c.content.blocks.length === 3 && marks(c.content.blocks[1].body) === 2],
+    [W.long, c => c.state === 'entry' && marks(c.content.blocks[0].body) === 12 &&
+                  c.content.blocks[0].body.includes('باد آمد و برگ زرد بگذشت')],
+    [W.none, c => c.state === 'absent' && c.content === null]]) {
     before = await ff.handles();
     id = await press(w);
     res = await forId('dict-result', id);
-    assert(check(res), `${w}: read as the page has it (${res.verdict}, ${res.content ? res.content.blocks.length + ' blocks' : 'no content'})`);
+    assert(check(res.capture), `${w}: read as the page has it (${res.capture.state}, ${res.capture.content ? res.capture.content.blocks.length + ' blocks' : 'no content'})`);
     const t = await newHandle(before);
     await ff.to(t); await ff.closeTab(); await ff.to(doorTab);
   }
@@ -202,7 +206,7 @@ try {
   await ff.click('#pass');
   await ff.to(doorTab);
   res = await forId('dict-result', id);
-  assert(res.verdict === 'entry' && res.content.blocks[0].senses.length === 13, 'past the check, the page is read');
+  assert(res.capture.state === 'entry' && marks(res.capture.content.blocks[0].body) === 12, 'past the check, the page is read');
   assert(!JSON.stringify(res).includes('secret-pass-value') && !/cookie|standin_pass/i.test(JSON.stringify(res)),
          'the reading carries no cookie and no pass');
   const passLog = siteLog().filter(l => l.path === `/en/dictionary/${W.passed}`);
@@ -220,7 +224,7 @@ try {
   const lostA = await forId('dict-lost', idA);
   assert(lostA.why === 'replaced', 'a newer press forgets the older tab: "replaced"');
   res = await forId('dict-result', idB);
-  assert(res.verdict === 'entry', 'and the newer one is read');
+  assert(res.capture.state === 'entry', 'and the newer one is read');
   const tB = await newHandle(before);
   await ff.to(tB); await ff.closeTab();
   // the forgotten tab, passed now, is not read

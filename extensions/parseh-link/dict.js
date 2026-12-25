@@ -7,7 +7,7 @@
 
    Told to read, it waits until the page is an entry page or the "no entry" page (sites.js capture(): a
    browser check, or a page still loading, is neither, and the background is told the tab waits), reads it
-   once -- the text of the main content, and each entry's parts and senses: text only, no link, no markup --
+   once -- each entry's parts and body, and the container's text: text only, no link, no markup --
    hands that to the background, and stops.  The background passes it to the Parseh tab that asked, and to
    nothing else, and forgets the tab.
 
@@ -39,7 +39,7 @@
       return;
     }
     done = true;
-    post({kind: 'captured', verdict: r.state, content: r.content, url: location.href});
+    post({kind: 'captured', state: r.state, content: r.content, text: r.text || '', url: location.href});
     stop();
   }
   function begin(site) {

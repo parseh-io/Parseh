@@ -28,8 +28,9 @@
      dict-opened {id, url}        the word's page is open in a new tab
      dict-refused {id, why}       'press' (no press on the page), 'site', 'word', 'access', 'open'
      dict-waiting {id, why}       'check': the tab shows neither an entry nor "no entry" (the site's check)
-     dict-result {id, site, word, url, at, verdict, content}   verdict 'entry' | 'none'; content is
-                                  sites.js clean()'s shape, or null for 'none'
+     dict-result {id, at, capture, text}   capture: {state: 'entry' | 'absent', source, word, url,
+                                  content} (sites.js answer(), docs/dictionary.md "Dehkhoda: the seam");
+                                  text: the container's text, beside it (the door may ignore it)
      dict-lost {id, why}          'closed' (the tab went before a reading), 'replaced' (a newer press),
                                   'reset' (the extension started again: press again) */
 (function () {
@@ -85,9 +86,8 @@
     if (m.kind === 'dict-refused') toPage({kind: m.kind, id: id, why: String(m.why || '')});
     else if (m.kind === 'dict-lost') toPage({kind: m.kind, id: id, why: m.why === 'replaced' ? 'replaced' : 'closed'});
     else if (m.kind === 'dict-result')
-      toPage({kind: m.kind, id: id, site: S.site(m.site) ? m.site : '', word: String(m.word || ''),
-              url: String(m.url || ''), at: String(m.at || ''), verdict: m.verdict === 'entry' ? 'entry' : 'none',
-              content: m.verdict === 'entry' ? S.clean(m.content) : null});
+      toPage({kind: m.kind, id: id, at: String(m.at || ''), capture: S.cleanCapture(m.capture),
+              text: typeof m.text === 'string' ? m.text.slice(0, S.MAX_CAPTURE) : ''});
   }
   function connect() {
     if (port || !busy()) return;

@@ -3,6 +3,7 @@
 Pages WRITTEN for the tests of the Parseh link extension's dictionary reading (`tests/parseh_link_sites.mjs`,
 `tests/parseh_link_dict.mjs`). They copy the STRUCTURE of the dictionary's entry pages as the owner saved four of
 them on 2026-12-25 (the containers and class names: `.words-container .list-view`, `.summary`, `.word-wrapper`
+in an element with its own `data-key`
 with `.glossary-text`, `.word`, `.pronunciation`, `.source`, `.grammatical-identity`, `.definitions .short-text`
 and `.full-text`, the senses parted by a `||` span; `.list-view .empty` "No results found."). Every word of their
 content is invented, and none of the site's own text, scripts or files is here.

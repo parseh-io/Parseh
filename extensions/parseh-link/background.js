@@ -143,14 +143,16 @@
     port.onMessage.addListener(function (m) {
       if (!m || typeof m !== 'object' || D.get(tab.id) !== d) return;
       if (m.kind === 'waiting') { toParseh(d.pid, {kind: 'dict-waiting', id: d.id, why: 'check'}); return; }
-      if (m.kind !== 'captured' || (m.verdict !== 'entry' && m.verdict !== 'none')) return;
+      if (m.kind !== 'captured') return;
+      var cap = S.answer(d.site, d.word, S.sameAsked(m.url, d.url) ? String(m.url) : d.url, m.state, m.content);
+      if (!cap) return;
       // once: the tab is forgotten before anything is passed on
       D.delete(tab.id);
       if (L.get(d.pid) === tab.id) L.delete(d.pid);
       try { port.disconnect(); } catch (e) {}
-      toParseh(d.pid, {kind: 'dict-result', id: d.id, site: d.site, word: d.word,
-                       url: S.sameAsked(m.url, d.url) ? String(m.url) : d.url, at: new Date().toISOString(),
-                       verdict: m.verdict, content: m.verdict === 'entry' ? S.clean(m.content) : null});
+      // the seam's one shape (docs/dictionary.md "Dehkhoda: the seam"), and the container's text beside it
+      toParseh(d.pid, {kind: 'dict-result', id: d.id, at: new Date().toISOString(), capture: cap,
+                       text: cap.state === 'entry' && typeof m.text === 'string' ? m.text.slice(0, S.MAX_CAPTURE) : ''});
     });
     port.onDisconnect.addListener(function () { if (d.port === port) d.port = null; });
     post(port, {kind: 'read', site: d.site});
