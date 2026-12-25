@@ -687,6 +687,7 @@ STATIC_FILES |= {"/lib/vidlang.js"}
 STATIC_FILES |= {"/lib/glosspage.js"}
 STATIC_FILES |= {"/lib/glosscount.js"}   # how common each meaning is: the Reading help's row (a0.8.7)
 STATIC_FILES |= {"/lib/dictdoor.js", "/lib/dictdoor.css"}   # the Dictionary door's pages (lib/dictdoor.py, a0.8.7)
+STATIC_FILES |= {"/lib/owncopy.js"}   # "Get it from <computer>" on the Reading help pages (lib/owncopy.py, a0.8.7)
 # a YouTube video played in a YouTube tab beside the player, linked by the Parseh link extension (a0.8.3):
 # the player's YT.Player-shaped stand-in, and the player's side of the link
 STATIC_FILES |= {"/lib/ytbridge.js", "/youtube/lib/ytlink.js"}
