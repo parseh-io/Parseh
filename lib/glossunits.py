@@ -116,6 +116,8 @@ RECIPES = {
                object_markers=("را", "رو"), auxiliaries=("بودن", "است", "هست", "نیست"), participle=("ه", "ن"),
                stem_fit=True,
                clitics=("مان", "تان", "شان", "مون", "تون", "شون", "ام", "ات", "اش", "م", "ت", "ش"),
+               # the ezafe as the writing shows it on a piece (اندازهٔ, اندازهِ; اندازه‌ی, بنای, روی: ی after these)
+               ezafe_endings=("ٔ", "ِ"), ezafe_y_after=("ه", "ا", "و"),
                titles=("پروفسور", "آقای", "آقا", "خانم", "دکتر", "استاد", "عمو", "خاله", "دایی", "عمه", "مادام",
                        "مستر", "میس", "لرد", "شاهزاده", "ملکه", "پادشاه")),
     "hi": dict(DEFAULT, gap=0, gap_parse=2, gap_other=(0, 1), verb_group=True, possessives=_HI_POSSESSIVES,
@@ -2028,6 +2030,10 @@ def _grammar_as_written(chosen, pieces, words, R, pos=""):
             continue            # d' de, l' le, qu' que
         if any(written == piece + c for c in clitics):
             continue            # the grammar word with its pronoun (أنهم: أن + هم; همش: هم + ش)
+        if any(written == piece + e for e in R.get("ezafe_endings") or ()) or (
+                written == piece + "ی" and piece.endswith(tuple(R.get("ezafe_y_after") or ()))):
+            continue            # the piece with its written ezafe (به اندازهٔ هزار کلمه: به اندازه); an indefinite
+                                # ی after a consonant is not one (به نظری is no به نظر)
         if contract_ok and piece in gram:
             tok = w.get("_token")
             parts = list(getattr(tok, "words", None) or ()) if tok is not None else []

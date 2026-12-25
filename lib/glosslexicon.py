@@ -263,7 +263,7 @@ def sources_stamp(code, gloss):
     try:
         import written
         if written.WRITTEN_ENTRIES:     # off: the stamp as it was, nothing compiled again
-            parts.append("written=" + _stamp(written.path_for(languages.get_or_default(code).code, gloss) or ""))
+            parts.append("written=" + written.stamp_part(languages.get_or_default(code).code, gloss))
     except ImportError:
         pass
     return ";".join(parts)
@@ -764,6 +764,31 @@ def _lemmas_in(lang, word):
 
 
 # ------------------------------------------------------------------ compiling one word
+def _written_sense(w, L, G, r):
+    """One row of the written-senses database as a sense (written.DATABASE): the own sense its `own_sense` names
+    where the word holds it, else a sense of origin "written", entry "<pair>:<batch>"; `when` its gov, the tag its
+    labels, the checked example its example.  Each meaning an equivalent of proof "written", ref "<proof.ref>
+    <check>[:<checker>]" (trust 8: last in its sense)."""
+    s = None
+    # distil writes the own dictionary's file name (tr.own.wiktionary:104694:0), owndict's ids its key (tr.wiktionary:104694)
+    own = (r.get("own_sense") or "").replace(".own.", ".", 1).rsplit(":", 1)
+    if len(own) == 2 and own[1].isdigit():
+        s = next((x for x in w.senses if x["origin"] == "own" and x["entry"] == own[0] and x["line"] == int(own[1])),
+                 None)
+    if s is None:
+        ex = (r.get("example") or {}).get("text") if isinstance(r.get("example"), dict) else None
+        s = w.sense("written", "%s-%s:%s" % (L.key, G, r.get("batch") or ""), r.get("line", -1),
+                    pos=r.get("pos") or "", labels=r.get("tag") or "", gov=r.get("when") or "",
+                    examples=[ex] if ex else [],
+                    kind=r.get("kind") or ("word" if " " not in r["head"].strip() else "phrase"))
+    pr = r.get("proof") if isinstance(r.get("proof"), dict) else {}
+    ref = pr.get("ref") or "written:%s-%s" % (L.key, G)
+    if pr.get("check"):
+        ref += " " + pr["check"] + (":" + pr["checker"] if pr["check"] == "mended" and pr.get("checker") else "")
+    for m in r["meanings"]:
+        w.give(s, m, "written", ref)
+
+
 class _Word(object):
     """One word's senses and equivalents while it is compiled."""
 
@@ -936,14 +961,19 @@ def _compile(code, gloss, text):
                     for item in glossline.read(ln0, _p, tg0, n=2)["equivalents"]:
                         for eq in _pivot(item, G, ln0):
                             w.give(s, eq, "definition", "syn:%s" % syn)
-    # a written entry (dict's trial): only where no source gave the word English, never beside a sourced meaning
-    if not any(s["eq"] for s in w.senses):
-        try:
-            import written
-            rows = written.entries(L.code, G, text)
-        except ImportError:
-            rows = []
+    # a written entry (dict's trial): only where no source gave the word English, never beside a sourced meaning --
+    # unless written.BESIDE_SOURCES is on (the written-senses database): then beside them, last, trust 8
+    try:
+        import written
+        beside = written.beside()
+    except ImportError:
+        written, beside = None, False
+    if written is not None and (beside or not any(s["eq"] for s in w.senses)):
+        rows = written.entries(L.code, G, text)
         for n, r in enumerate(rows):
+            if beside or "kind" in r:
+                _written_sense(w, L, G, r)
+                continue
             s = w.sense("written", r["head"], n, pos=r.get("pos") or "", labels=r.get("tag") or "",
                         kind="word" if " " not in r["head"].strip() else "phrase")
             for m in r["meanings"]:

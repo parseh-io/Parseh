@@ -1200,6 +1200,38 @@ def multiword(code):
             yield _id(code, x, eid), word, kind
 
 
+def starting(code, text, limit=20):
+    """The headwords whose folded form begins with `text` folded (the Dictionary door's search), over every installed
+    source in the order declared, shortest first (among a window of the index's first matches): [{"id", "headword", "kind", "pos", "source"}], at most `limit`.  A
+    source read as bilingual (format "bilingual") is matched on its headword as written."""
+    f = fold(text, code)
+    if not f or limit <= 0:
+        return []
+    got = []
+    # the index's order, a window of it, then by length: the shortest of the first matches (exact in a moment over a
+    # million headwords; a prefix with more matches than the window gives the shortest among its first ones)
+    window = max(limit * 10, 200)
+    for order, (x, c) in enumerate(_open(code)):
+        if x.get("format") == "bilingual":
+            w = unicodedata.normalize("NFC", text or "").strip()
+            rows = [(eid, h, _bi_kind(h, pos), pos, h) for eid, h, pos in c.execute(
+                "SELECT id, headword, pos FROM entry WHERE headword >= ? AND headword < ? "
+                "ORDER BY headword LIMIT ?", (w, w + "\uffff", window))]
+        else:
+            # the window from the index alone (id and folded), the rows only for the shortest
+            ids = c.execute("SELECT id, folded FROM entry INDEXED BY entry_folded WHERE folded >= ? AND folded < ? "
+                            "ORDER BY folded LIMIT ?", (f, f + "\uffff", window)).fetchall()
+            ids = sorted(ids, key=lambda r: (len(r[1]), r[1], r[0]))[:limit]
+            rows = [c.execute("SELECT id, word, kind, pos, folded FROM entry WHERE id = ?", (i,)).fetchone()
+                    for i, _f in ids]
+        for eid, h, kind, pos, folded in rows:
+            got.append((len(folded), order, folded, eid,
+                        {"id": _id(code, x, eid), "headword": h, "kind": kind, "pos": pos,
+                         "source": "%s.%s" % (code, x["key"])}))
+    got.sort(key=lambda t: t[:4])
+    return [t[4] for t in got[:limit]]
+
+
 def units(code, word):
     """Every entry of more than one word that holds `word` (folded), in every installed source: [{"id", "headword",
     "kind", "pos", "n" (where the word stands in it), "source"}]."""

@@ -1755,6 +1755,23 @@ class OnTheInstalledDictionary(unittest.TestCase):
             self.assertEqual(G._head_sound("fa", "مُعْتَقِد بودَن"), "mo'taqed budan")
             self.assertEqual(G._head_sound("fa", "به چیزِ"), "", "a piece with no sound: no sound for the head")
 
+    def test_a_unit_whose_piece_is_a_form_takes_the_forms_sound(self):
+        # dict, 12-25 (both blind readers): the written unit «अच्छी तरह» went out as \dw{अच्छी तरह}{} -- अच्छी is no
+        # headword, only a form of अच्छा, and its sound is the form row's roman (acchī)
+        import lookup
+        import sqlite3
+        from unittest import mock
+        c = sqlite3.connect(":memory:")
+        c.execute("CREATE TABLE entry (id INTEGER PRIMARY KEY, headword TEXT, pos TEXT, translit TEXT)")
+        c.execute("CREATE TABLE form (form TEXT, entry_id INTEGER, note TEXT, roman TEXT, ipa TEXT)")
+        c.execute("INSERT INTO entry VALUES (1, 'अच्छा', 'adj', 'acchā'), (2, 'तरह', 'noun', 'tarah')")
+        c.execute("INSERT INTO form VALUES ('अच्छी', 1, 'direct feminine singular', 'acchī', ''),"
+                  " ('बिना', 9, 'x', '', '')")
+        with mock.patch.object(lookup, "entry_of", return_value=None), mock.patch.object(lookup, "_conn", return_value=c):
+            self.assertEqual(G._head_sound("hi", "अच्छी तरह"), "acchī tarah")
+            self.assertEqual(G._head_sound("hi", "बिना तरह"), "", "a form row with no sound: no sound for the head")
+            self.assertEqual(G._head_sound("hi", "अच्छी"), "", "one word: the form's sound is not the head's")
+
     def test_no_function_of_the_module_is_defined_twice(self):
         # 339dd57b defined a second _content, which replaced the first for the whole module (fa-en 45 "each other" ->
         # "other", 55 "to grow up" -> "to grow", 96 a span refused): a name is defined once
