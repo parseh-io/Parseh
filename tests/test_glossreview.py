@@ -231,6 +231,12 @@ class Book(_Store):
         self.assertIsNone(glossreview.state("book", self.d)["folder"])
 
     def test_derive_false_entries_go_whole_and_credited_or_not_at_all(self):
+        # ITS OWN CONDITION: the language's own dictionaries alone (owndict, mocked); the bilingual lexicon gives
+        # nothing here (an installed dict/zh.db would add a "senses:" line, which is right: it is not derive:false)
+        import glosslexicon
+        p = mock.patch.object(glosslexicon, "senses", return_value=[])
+        p.start()
+        self.addCleanup(p.stop)
         import owndict
         entry_moe = {"headword": "雨", "pos": "noun", "source": "zh.moe",
                      "senses": [{"definition": "從雲層中降落的水滴。" * 12, "examples": ["下雨了"]},
