@@ -2702,6 +2702,51 @@ class TurkishTurn9(Base):
         self.assertEqual([p["key"] for p in got["pieces"]], ["verbal noun"])
 
 
+class SimplifiedCharacters(Base):
+    """A simplified character whose page is its traditional one (买: 買, 书: 書): the dictionary's own form row pairs
+    them, and letters.variants (the one place for script spellings) says it is that character's other spelling, so the
+    page is the character's entry.  Where the character stands for several (发: 發 «to send», 髮 «hair»), every
+    candidate is kept and none is certain (eval-b's zh development row: 买, 书, 说 had no entry)."""
+
+    def setUp(self):
+        super().setUp()
+        make_dict(lookup.path_for("zh"), [(1, "買", "character", "to buy", []), (2, "書", "character", "book", []),
+                                          (3, "我", "character", "I", []), (4, "了", "character", "(done)", []),
+                                          (5, "發", "character", "to send out", []), (6, "髮", "character", "hair", []),
+                                          (7, "他", "character", "he", [])])
+        db = sqlite3.connect(lookup.path_for("zh"))
+        for form, eid in (("买", 1), ("书", 2), ("发", 5), ("发", 6)):
+            db.execute("INSERT INTO form (form, entry_id, note) VALUES (?,?,?)", (form, eid, "Simplified-Chinese"))
+        db.commit()
+        db.close()
+        lookup._CONNS.__dict__.clear()
+        glossunits._LOOKED.clear()
+
+    def test_a_simplified_character_has_its_traditional_page(self):
+        got = {u["words"][0]: u for u in glossunits.units("zh", "我买了书")}
+        self.assertEqual((got["买"]["lemma"], got["买"]["certainty"] != "guessed"), ("買", True))
+        self.assertEqual(got["书"]["lemma"], "書")
+
+    def test_a_character_of_several_is_never_sure(self):
+        u = [x for x in glossunits.units("zh", "他发") if x["words"][0] == "发"][0]
+        self.assertEqual(u["certainty"], "guessed")
+        self.assertEqual(set(u.get("candidates") or ()), {"發", "髮"})
+
+    def test_a_grammar_word_and_an_unconfirmed_pair_stay_as_they_were(self):
+        db = sqlite3.connect(lookup.path_for("zh"))
+        for eid, head, sense in ((8, "瞭", "to understand"), (9, "都", "all"), (10, "嘟", "toot")):
+            db.execute("INSERT INTO entry (id, headword, pos, sense) VALUES (?,?,?,?)", (eid, head, "character", sense))
+            db.execute("INSERT INTO form (form, entry_id) VALUES (?,?)", (head, eid))
+        db.execute("INSERT INTO form (form, entry_id, note) VALUES (?,?,?)", ("都", 10, "Simplified-Chinese"))
+        db.commit()
+        db.close()
+        lookup._CONNS.__dict__.clear()
+        glossunits._LOOKED.clear()
+        got = {u["words"][0]: u for u in glossunits.units("zh", "他都买了")}
+        self.assertNotEqual(got["了"]["certainty"], "guessed")     # 了 the grammar word, never 瞭 «to understand»
+        self.assertIsNone(got["都"].get("candidates"))             # 嘟: a pair Unihan does not make
+
+
 class GrammarWordsNamed(Base):
     """Chinese and Japanese grammar words named by what they do, from the look-up's table (lib/lang/zh.lookup.json,
     ja.lookup.json `grammar`): 把 «(object)», 在 before a verb «-ing (now)», 给 a coverb only with a verb after its

@@ -1697,6 +1697,34 @@ def _fa_spellings(code, word, look, res, whole=False):
     return res
 
 
+def _script_spellings(code, word):
+    """{spelling: why}: the other script's spellings of `word` the one place for them gives (letters.variants: the
+    bilingual dictionary's pairs, then Unihan), only those that are a script spelling."""
+    try:
+        import letters
+    except ImportError:
+        return {}
+    return {v: why for v, why in letters.variants(code, word) if why.startswith(("script:", "the traditional",
+                                                                                  "the simplified"))
+            and "unconfirmed" not in why}       # 都 / 嘟: a pair the dictionary gives and Unihan does not make
+
+
+def _several_characters(code, word, hits, register):
+    """A simplified character that stands for several traditional ones (发: 發 «send», 髮 «hair»; 后: 后 «queen»,
+    後 «after»): the pages it may be, [] where it is one.  The pages its own look-up reaches, and those of its
+    traditional spellings (letters) that the dictionary has as character pages; a traditional character is never
+    asked back (後 stays 後)."""
+    heads = [h.get("headword") for h in hits if (h.get("pos") or "") == "character" and h.get("headword")]
+    for v, why in _script_spellings(code, word).items():
+        if "traditional" not in why or v in heads:
+            continue
+        got = _looked_up(code, v, register)
+        if any((h.get("headword") or "") == v and (h.get("pos") or "") == "character" for h in got.get("hits") or ()):
+            heads.append(v)
+    heads = list(dict.fromkeys(heads))
+    return heads if len(heads) > 1 else []
+
+
 def _lemmas(code, w, register):
     L0 = languages.get_or_default(code)
     got = _looked_up(code, w.get("_as") or w["word"], register)
@@ -1708,10 +1736,18 @@ def _lemmas(code, w, register):
     hits = got.get("hits") or []
     lemmas = [h["headword"] for h in hits[:MAX_HITS] if h.get("headword")]
     if any((h.get("pos") or "") == "character" for h in hits):
-        # A LETTER OF THE ALPHABET IS NO STEM: تام is no ت + ام; the letter is the word only where it stands alone
+        # A LETTER OF THE ALPHABET IS NO STEM: تام is no ت + ام; the letter is the word only where it stands alone --
+        # or where the page is the word's own other spelling, as the one place for script spellings says (letters:
+        # 买 is 買's simplified spelling, its page 買's)
+        other = _script_spellings(code, w["word"]) if not L0.spaced else {}
         hits = [h for h in hits if (h.get("pos") or "") != "character"
-                or lookup._fold(h.get("headword") or "", languages.get_or_default(code)) == w["fold"]]
+                or lookup._fold(h.get("headword") or "", languages.get_or_default(code)) == w["fold"]
+                or (h.get("headword") or "") in other]
         lemmas = [h["headword"] for h in hits[:MAX_HITS] if h.get("headword")]
+    if not L0.spaced and len(w["word"]) == 1:
+        several = _several_characters(code, w["word"], hits, register)
+        if several:
+            w["_several"] = several
     if not hits and code == "tr":
         hits = _tr_hatted_hits(code, w["word"], register)
         lemmas = [h["headword"] for h in hits[:MAX_HITS] if h.get("headword")]
@@ -5889,6 +5925,9 @@ def _grade(code, out, words, lex, L):
             grade = "form"
         u["certainty"] = grade
         u["senses_one"] = _one_sense((hit or {}).get("senses")) if hit else False
+        if w.get("_several") and u["kind"] != "grammar":      # 了 the grammar word is named by its table, never 瞭
+            # one of several characters: every candidate kept, none certain
+            u["certainty"], u["senses_one"], u["candidates"] = "guessed", False, list(w["_several"])
 
 
 # HINDI'S AUXILIARIES AFTER A VERB, a closed set: (the auxiliary's verb, the shape of the verb before it, the key,
