@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 import { chromium } from 'npm:playwright-core@1.52.0';
+import { assert, eq, until, done } from './lib/check.mjs';
 // Run: CHROME_BIN=/path/to/chrome deno run --allow-all tests/definitions.mjs
 // English explained in English, in both readers: the "definitions" switch and
 // the switch that translates them.  A copy of the English fixture book,
@@ -20,21 +21,6 @@ async function py(code, ...args) {
   const o = await new Deno.Command(PY, {args: ['-c', code, ...args], stdout: 'piped', stderr: 'piped'}).output();
   if (!o.success) throw Error(td.decode(o.stderr) || td.decode(o.stdout));
   return td.decode(o.stdout);
-}
-const assert = (v, m) => { if (!v) throw Error(m); };
-const eq = (got, want, m) => {
-  if (JSON.stringify(got) !== JSON.stringify(want))
-    throw Error(m + ': got ' + JSON.stringify(got) + ' want ' + JSON.stringify(want));
-};
-const sleep = ms => new Promise(r => setTimeout(r, ms));
-async function until(fn, what, ms = 15000) {
-  const t = Date.now();
-  for (;;) {
-    const v = await fn();
-    if (v) return v;
-    if (Date.now() - t > ms) throw Error('timed out: ' + what);
-    await sleep(50);
-  }
 }
 
 // the English book glossed in Italian, its first chunk nobody has glossed
@@ -230,12 +216,13 @@ try {
   // the sheet lies over the header -- a row's sense read in Italian under it,
   // and the buttons that put that
   r = await page.evaluate(async () => {
-    const until = async (f, m) => {
+    // in the page, where the toolbox cannot run: the page's own wait, which throws on its timeout
+    const pageUntil = async (f, m) => {
       for (let i = 0; i < 300; i++) { if (f()) return; await new Promise(res => setTimeout(res, 20)); }
       throw Error('timed out: ' + m);
     };
     openChunk(0, document.querySelector('.row[data-c="0"]')); sideShow(true);
-    await until(() => { const t = document.querySelector('#chsrcbody .sdef .dtr');
+    await pageUntil(() => { const t = document.querySelector('#chsrcbody .sdef .dtr');
                         return t && !t.classList.contains('dwaiting'); }, 'the sense in Italian');
     const sw = document.querySelector('#chsrcbody .sdefbar .sdefmt');
     const out = {sw: [sw.textContent, sw.classList.contains('on')],
@@ -267,12 +254,13 @@ try {
   await page.reload({waitUntil: 'load'});
   await page.waitForFunction(() => DICT.ready && MT.ready);
   const cmp = await page.evaluate(async () => {
-    const until = async (f, m) => {
+    // in the page, where the toolbox cannot run: the page's own wait, which throws on its timeout
+    const pageUntil = async (f, m) => {
       for (let i = 0; i < 300; i++) { if (f()) return; await new Promise(res => setTimeout(res, 20)); }
       throw Error('timed out: ' + m);
     };
     openChunk(0, document.querySelector('.row[data-c="0"]')); sideShow(true);
-    await until(() => [...document.querySelectorAll('#chsrcbody .sput button')]
+    await pageUntil(() => [...document.querySelectorAll('#chsrcbody .sput button')]
                       .some(b => b.textContent.includes('vocabulary')), 'the verb button');
     const all = [...document.querySelectorAll('#chsrcbody .sput button')];
     const one = t => all.find(e => e.textContent.includes(t));
@@ -425,8 +413,7 @@ try {
   await load();
   eq(await buttons(), [[false, false, true, 'definitions'], [false, false, true, 'in italian']],
      'both remembered for every video');
-  await until(() => page.evaluate(SENSES => MTCALLS.some(c => Array.isArray(c) && SENSES.every(s => c.includes(s))), SENSES),
-              'the look-ahead reading the definitions ahead');
+  await until(() => page.evaluate(SENSES => MTCALLS.some(c => Array.isArray(c) && SENSES.every(s => c.includes(s))), SENSES), 'the look-ahead reading the definitions ahead');
 
   // THE EDITOR'S SOURCES: the switch over the dictionary's rows, the sense in
   // Italian under its row, and the buttons that put that
@@ -487,3 +474,4 @@ assert(!errors.length, 'page errors: ' + errors.join('; '));
   await browser.close();
   await Deno.remove(TMP, {recursive: true}).catch(() => {});
 }
+done();
