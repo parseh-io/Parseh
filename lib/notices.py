@@ -224,7 +224,7 @@ def carried():
         "<code>Unihan_Variants.txt</code> (Unicode 18.0.0, the fields kSimplifiedVariant and kTraditionalVariant), "
         "in <code>lib/lang/zh.unihan.json</code>: a Chinese word no dictionary holds as written is looked for in "
         "the other script, and the dictionary decides which spelling exists; nothing is shown in a spelling the text "
-        "did not write. Changed by Parseh: the two fields only, a character&rsquo;s own code point left out, as JSON "
+        "did not write. Changed by Parseh: the two fields only, as JSON "
         "(made by <code>lib/unihantable.py</code>). From <a href=\"https://www.unicode.org/charts/unihan.html\" "
         "rel=\"noopener\" target=\"_blank\">unicode.org</a>.",
         "&copy; 1991&ndash;2026 Unicode, Inc.",

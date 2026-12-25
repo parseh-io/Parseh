@@ -188,9 +188,17 @@ def _written(code, key, kind, x, c, form, how0):
         out.append(_cand(key, owndict._id(code, x, eid), w,
                          how0 + [_step("as-written" if w == form else "spelling")], AS_WRITTEN))
     if not out:
-        for (t,) in c.execute("SELECT target FROM redirect WHERE folded = ?", (f,)).fetchall():
+        targets = list(dict.fromkeys(t for (t,) in c.execute("SELECT target FROM redirect WHERE folded = ?", (f,))))
+        # a page that sends to SEVERAL (zh.wiktionary's soft redirects: 还 -> 還, 不, 否 ...) is no redirect but a
+        # list of guesses: each labelled, at the peel's depth, never certain (694 such pages in zh, 107 in hi)
+        label = "one of several: %s" % ", ".join(targets) if len(targets) > 1 else ""
+        for t in targets:
             for eid, w in _own_rows(c, _fold(code, t)):
-                out.append(_cand(key, owndict._id(code, x, eid), w, how0 + [_step("redirect", t)], AS_WRITTEN))
+                cd = _cand(key, owndict._id(code, x, eid), w, how0 + [_step("redirect", t + (", " + label if label else ""))],
+                           PEEL if label else AS_WRITTEN)
+                if label:
+                    cd["label"] = label
+                out.append(cd)
     return out
 
 
@@ -362,11 +370,17 @@ def find(code, form, *, sources=None, variety=None, analyze=True):
             continue
         got = _written(code, key, kind, x, c, form, [])
         if not got:
+            guesses = []
             for v, why in _variants(lc, form):
-                got = [dict(cd, depth=VARIANT, how=[_step("variant", why)] + cd["how"][1:])
-                       for cd in _written(code, key, kind, x, c, v, [])]
-                if got:
+                several = "one of several" in why or "unconfirmed" in why     # a guess (letters says so)
+                hit = [dict(cd, depth=PEEL if several or cd["depth"] == PEEL else VARIANT,
+                            how=[_step("variant", why)] + cd["how"][1:],
+                            **({"label": why} if several else {})) for cd in _written(code, key, kind, x, c, v, [])]
+                if hit and not several and all(cd["depth"] == VARIANT for cd in hit):
+                    got = hit
                     break
+                guesses += hit         # a spelling that is one of several: every candidate kept, none certain
+            got = got or guesses
         if not got:
             got = _forms(code, key, kind, x, c, form, engine, [])
         if not got and analyze:

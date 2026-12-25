@@ -84,12 +84,41 @@ def variants(code, word):
                     out.append((v, r["why"]))
     prov = b.get("provider") or ()
     for name in ([prov] if isinstance(prov, str) else prov):
-        fn = {"bilingual_forms": _bilingual_forms, "unihan": _unihan}.get(name)
+        fn = {"bilingual_forms": _bilingual_pairs, "unihan": _unihan}.get(name)
         for v, why in (fn(code, base) if fn else ()):
             if v not in seen:
                 seen.add(v)
                 out.append((v, why))
     return out[:MAX_VARIANTS]
+
+
+def _bilingual_pairs(code, word):
+    """The bilingual dictionary's pairs, each checked against Unihan character by character: a pair whose every changed
+    character Unihan gives as a plain counterpart stays as the dictionary says it; one Unihan does not make (zh.db
+    pairs 球 with 毬, 停 with 仃: another word) is "unconfirmed", and a single character through a merged one "one of
+    several" -- both a guess to the resolver (the read of 12-25: 3 of 60 such landings wrong).""" 
+    t = _unihan_table()
+    out = []
+    for v, why in _bilingual_forms(code, word):
+        note = ""
+        if len(v) == len(word):
+            for a, b in zip(word, v):
+                if a == b:
+                    continue
+                to = (t["simplified"].get(a) or []) + (t["traditional"].get(a) or [])
+                if b not in to:
+                    note = ", unconfirmed: Unihan does not pair %s with %s" % (a, b)
+                    break
+                # a word of several characters is the dictionary's own choice among a merged character's words
+                # (头发 -> 頭髮, not 頭發); a single character is not (後 -> 后, the queen's 后 too)
+                if len(word) == 1 and (len(set(to)) > 1 or
+                                       len(set(t["traditional"].get(b) or ()) | set(t["simplified"].get(b) or ())) > 1):
+                    note = ", one of several: %s: %s" % (b, " ".join(dict.fromkeys(
+                        (t["traditional"].get(b) or []) + (t["simplified"].get(b) or []))))
+        else:
+            note = ", unconfirmed: not character for character"
+        out.append((v, why + note))
+    return out
 
 
 _UNIHAN = []
@@ -112,15 +141,24 @@ def _unihan(code, word):
     table gets nothing."""
     t = _unihan_table()
     out = []
-    for table, why in (("traditional", "script: the traditional spelling"),
-                       ("simplified", "script: the simplified spelling")):
+    for table, back, why in (("traditional", "simplified", "script: the traditional spelling"),
+                             ("simplified", "traditional", "script: the simplified spelling")):
         opts = [t[table].get(ch) or [ch] for ch in word]
         if all(len(o) == 1 and o[0] == ch for o, ch in zip(opts, word)):
             continue
+        # ONE OF SEVERAL (the coordinator's ruling, 12-25): a character with several counterparts (发: 發 髮), or one
+        # whose counterpart stands for several (後 -> 后, which is 後 and 后): the spelling is a guess, and says so
+        several = []
+        for ch, o in zip(word, opts):
+            if len(o) > 1:
+                several.append("%s: %s" % (ch, " ".join(o)))
+            elif o[0] != ch and len(set(t[back].get(o[0]) or ())) > 1:
+                several.append("%s: %s" % (o[0], " ".join(t[back][o[0]])))
+        w = why + (", one of several: " + "; ".join(several) if several else "")
         spellings = [""]
         for o in opts:
             spellings = [s + ch for s in spellings for ch in o][:MAX_VARIANTS]
-        out += [(v, why) for v in spellings if v != word]
+        out += [(v, w) for v in spellings if v != word]
     return out
 
 

@@ -6,7 +6,8 @@
 
 Reads the two fields kSimplifiedVariant and kTraditionalVariant of Unihan_Variants.txt (from Unihan.zip at
 https://www.unicode.org/Public/UCD/latest/ucd/) and writes, for each character, its counterparts in the other script
-in the file's order, a character's own code point left out (乾 lists itself beside 干: that is no other spelling).
+in the file's order, a character's own code point kept where the file lists it (后 is its own traditional form as
+well as 後's simplified one: that is what makes 后 one of several, and lib/letters.py reads it so).
 The file's Unicode version and date go into the table, and the Unicode licence's text is
 lib/lang/zh.unihan.UNICODE-LICENSE.txt, beside it, as the licence asks.  Run again on a newer file to update both."""
 import json
@@ -34,8 +35,8 @@ def read(path):
                 continue
             ch = chr(int(parts[0][2:], 16))
             to = [chr(int(u[2:].split("<")[0], 16)) for u in parts[2].split()]
-            to = [t for t in dict.fromkeys(to) if t != ch]
-            if to:
+            to = list(dict.fromkeys(to))
+            if to != [ch]:
                 (simp if parts[1] == "kSimplifiedVariant" else trad)[ch] = to
     return simp, trad, version, date
 
@@ -47,7 +48,8 @@ def main(argv):
     simp, trad, version, date = read(argv[0])
     data = {
         "_comment": "Each Chinese character's counterparts in the other script, from Unicode's Unihan database "
-                    "(Unihan_Variants.txt, kSimplifiedVariant and kTraditionalVariant), made by lib/unihantable.py; "
+                    "(Unihan_Variants.txt, kSimplifiedVariant and kTraditionalVariant; a character's own code point kept where "
+                    "the file lists it), made by lib/unihantable.py; "
                     "the Unicode licence is zh.unihan.UNICODE-LICENSE.txt beside it. Read by lib/letters.py's "
                     "provider \"unihan\": spellings to TRY in a dictionary, never applied to output.",
         "unicode_version": version, "date": date,

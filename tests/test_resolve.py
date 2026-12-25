@@ -116,6 +116,32 @@ class Persian(Own):
                 got = resolve.find("fa", "کتابها", analyze=False)
             self.assertEqual([(c["headword"], c.get("label")) for c in got], want)
 
+    def test_a_spelling_that_is_one_of_several_is_a_guess_and_says_so(self):
+        # a variant whose why says "one of several" (a merged Chinese character) sits at the peel's depth, labelled
+        with mock.patch.object(resolve, "_variants",
+                               return_value=[("کتاب", "script: the simplified spelling, one of several: X Y")]):
+            got = resolve.find("fa", "کتیب", analyze=False)
+        self.assertEqual([(c["headword"], c["depth"], c.get("label")) for c in got],
+                         [("کتاب", resolve.PEEL, "script: the simplified spelling, one of several: X Y")])
+
+    def test_a_page_that_sends_to_several_is_one_of_several(self):
+        # zh.wiktionary's soft redirect 还 -> 還, 不, 否 ...: not one redirect but several guesses, each labelled
+        owndict_path = owndict.path_for("fa.wiktionary")
+        os.remove(owndict_path)
+        w = owndict.Writer(owndict_path, "fa")
+        for word in ("قانون", "قاعده", "دستور"):
+            w.add({"word": word, "pos": "noun", "senses": [sense("x.")]})
+        w.redirect("نامه", "قانون")
+        w.redirect("قانونی", "قاعده")
+        w.redirect("قانونی", "دستور")
+        w.close({"name": "Persian Wiktionary", "rules": "2", "language": "fa"})
+        one = resolve.find("fa", "نامه", analyze=False)
+        self.assertEqual([(c["headword"], c["depth"], c.get("label")) for c in one], [("قانون", resolve.AS_WRITTEN, None)])
+        got = resolve.find("fa", "قانونی", analyze=False)
+        self.assertEqual(sorted((c["headword"], c["depth"]) for c in got),
+                         [("دستور", resolve.PEEL), ("قاعده", resolve.PEEL)])
+        self.assertTrue(all(c["label"].startswith("one of several:") for c in got))
+
     def test_a_pointer_leads_to_the_entry_it_names_and_keeps_its_own(self):
         # «جِ قانون»: the plural's own line stays, and قانون is reached from it
         self.assertEqual(self.found("قوانین"), [("fa.wiktionary", "قوانین", 0, ["as-written"]),

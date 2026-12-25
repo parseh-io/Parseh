@@ -134,13 +134,29 @@ class ChineseByCharacter(unittest.TestCase):
 
     def test_a_simplified_word_is_offered_its_traditional_spellings_and_back(self):
         got = letters.variants("zh", "头发")
-        self.assertIn(("頭發", "script: the traditional spelling"), got)
-        self.assertIn(("頭髮", "script: the traditional spelling"), got)       # 发 is 發 and 髮: the dictionary decides
-        self.assertIn(("头发", "script: the simplified spelling"), letters.variants("zh", "頭髮"))
+        self.assertIn("頭發", [v for v, _ in got])
+        self.assertIn("頭髮", [v for v, _ in got])                              # 发 is 發 and 髮: the dictionary decides
+        self.assertIn("头发", [v for v, _ in letters.variants("zh", "頭髮")])
 
     def test_the_word_itself_and_a_word_with_no_counterpart_give_nothing(self):
         self.assertEqual(letters.variants("zh", "人"), [])
         self.assertNotIn("头发", [v for v, _ in letters.variants("zh", "头发")])
+
+    def test_a_merged_character_says_it_is_one_of_several(self):
+        # the coordinator's ruling (12-25): 后 is both 後 and 后, 脏 both 髒 and 臟 -- such a spelling is a guess
+        why = dict(letters.variants("zh", "後"))["后"]
+        self.assertTrue(why.startswith("script: the simplified spelling, one of several:"), why)
+        self.assertIn("後", why)
+        self.assertIn("one of several", dict(letters.variants("zh", "头发"))["頭髮"])     # 发 is 發 and 髮
+        # a character that maps one to one stays a plain script spelling
+        self.assertEqual(dict(letters.variants("zh", "給"))["给"], "script: the simplified spelling")
+
+    def test_a_dictionary_pair_unihan_does_not_make_is_a_guess(self):
+        # zh.db's form rows pair 球 with 毬 and 停 with 仃 (another word); 到達 with 到达 Unihan confirms
+        rows = {"球": [("毬", "the traditional spelling of 球")], "到達": [("到达", "the simplified spelling of 到達")]}
+        with mock.patch.object(letters, "_bilingual_forms", side_effect=lambda c, w: rows.get(w, [])):
+            self.assertIn("unconfirmed", dict(letters.variants("zh", "球"))["毬"])
+            self.assertEqual(dict(letters.variants("zh", "到達"))["到达"], "the simplified spelling of 到達")
 
     def test_never_more_than_the_guard_allows(self):
         self.assertLessEqual(len(letters.variants("zh", "发干发干发干发干")), letters.MAX_VARIANTS)
