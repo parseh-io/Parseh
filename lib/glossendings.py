@@ -303,12 +303,15 @@ def _fa_two_way(L, word, head):
     past = head[:-1]
     if not (w.startswith("می") and w[2:] == past):
         return None
-    if head not in _FA_PRESENT_STEMS:
+    # (keyed by the dictionary file's stamp too, as lookup's connections are: a dictionary fetched again from
+    # Settings while the server runs is read at once; tests-py, test_caches_see_a_changed_file)
+    key = (head, lookup._stamp(lookup.path_for(L.code)))
+    if key not in _FA_PRESENT_STEMS:
         c = lookup._conn(L.code)
-        _FA_PRESENT_STEMS[head] = {r[0] for r in c.execute(
+        _FA_PRESENT_STEMS[key] = {r[0] for r in c.execute(
             "SELECT f.form FROM form f JOIN entry e ON e.id = f.entry_id WHERE e.headword = ? AND e.pos = 'verb' "
             "AND f.note LIKE '%present%stem%' AND f.note NOT LIKE '%past%'", (head,))} if c else set()
-    pres = _FA_PRESENT_STEMS[head]
+    pres = _FA_PRESENT_STEMS[key]
     if any(p + "د" == past for p in pres):
         return "3sg"
     if any(p + "ید" == past for p in pres):
