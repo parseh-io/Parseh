@@ -2310,6 +2310,19 @@ class Japanese(Base):
         self.assertEqual([u["words"] for u in got], [["本"], ["が"], ["ありません"]])
         self.assertEqual(got[-1]["lemma"], "ある")
 
+    @unittest.skipUnless(__import__("segmenter").available("ja"), "SudachiPy is not installed here")
+    def test_the_books_names_by_their_script(self):
+        # a katakana run no entry has, in two sentences: a name for the book; a loanword met once is none; a run that
+        # is a headword (ラップ) only with a title after it once
+        make_dict(lookup.path_for("ja"), [(1, "ラップ", "noun", "wrap; rap", []), (2, "犬", "noun", "dog", []),
+                                          (3, "が", "particle", "(subject)", []), (4, "は", "particle", "(topic)", [])])
+        lookup._CONNS.__dict__.clear()
+        glossunits._LOOKED.clear()
+        book = ["ペルッチは犬を見た。", "ある日ペルッチが来た。", "ソオダを飲んだ。", "ラップさんが来た。", "ラップは笑った。",
+                "ルピタは歩いた。"]
+        self.assertEqual(glossunits.book_names("ja", book, analysis=None), ["ペルッチ", "ラップ"])
+        self.assertEqual(glossunits.book_names("ja", book[:3] + book[4:], analysis=None), ["ペルッチ"])
+
     def test_longest_match_without_the_cutter(self):
         old = lookup._cutter_words
         lookup._cutter_words = lambda text, L: []

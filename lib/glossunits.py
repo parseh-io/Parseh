@@ -3092,18 +3092,29 @@ BOOK_NAME_SIGNS = {
                      "ağlamak", "koş", "koşmak", "bağır", "bağırmak", "gülümse", "gülümsemek", "yanıtla", "yanıtlamak",
                      "fısılda", "fısıldamak")},
     "ja": {"verbs": ("言う", "いう", "聞く", "尋ねる", "思う", "考える", "笑う", "泣く", "走る", "叫ぶ", "答える", "微笑む",
-                     "ささやく", "囁く")},
+                     "ささやく", "囁く"),
+           # a name's own script: a katakana run of three or more no entry has whole, in two sentences or more, is a
+           # name for the book (ジョバンニ, カムパネルラ; ラップ, a headword, needs another witness)
+           "name_run": "[\u30a1-\u30fa\u30fc]{3,}",
+           # a run that IS a headword (ラップ «wrap», «rap») is a name only with a title after it in one sentence or
+           # more (トック君); という «called» is no sign (リアリズムという: «realism» became a name)
+           "name_after": ("さん", "君", "くん", "様", "さま", "ちゃん", "氏")},
     "zh": {"verbs": ("说", "說", "问", "問", "想", "笑", "哭", "跑", "喊", "叫", "回答", "答", "微笑", "低声")},
 }
 
 
 BOOK_NAME_HEARD_ALONE = 3     # the translation's capitals alone, for a language with no BOOK_NAME_SIGNS
+BOOK_NAME_RUN = 2             # sentences a name_run must recur in (a sign's "name_run": the script names are written in)
 
 
 def _book_tokens(L, sentence, a):
     """The sentence's words: the analyzer's where it gives them (a script with no spaces), else by the spaces."""
     if a is not None and getattr(a, "tokens", None):
         return [t.surface for t in a.tokens if re.search(r"\w", t.surface or "")]
+    if not L.spaced:
+        got = lookup._cutter_words(sentence, L)     # no spaces to go by: the line's cutter's words, where installed
+        if got:
+            return [w for w in got if re.search(r"\w", w)]
     return re.findall(r"[^\s\-–—.,;:!?؟،\"“”«»()\[\]।|‘’]+", sentence)
 
 
@@ -3207,7 +3218,8 @@ def book_names(code, sentences, analysis="auto", evidence=False):
     sign = BOOK_NAME_SIGNS.get(L.code, {})
     verbs = {lookup._fold(v, L) for v in sign.get("verbs", ())}
     gram = grammar_words(code)
-    acts, heard = {}, {}
+    acts, heard, runs, seen, signed = {}, {}, {}, {}, set()
+    run = re.compile(sign["name_run"]) if sign.get("name_run") else None
     for item in sentences:
         sentence, translation = (item, None) if isinstance(item, str) else (item[0], item[1] if len(item) > 1 else None)
         if not sentence:
@@ -3217,6 +3229,25 @@ def book_names(code, sentences, analysis="auto", evidence=False):
         folds = [lookup._fold(t, L) for t in toks]
         for f in _acts(L, sign, toks, folds, a, verbs, gram):
             acts[f] = acts.get(f, 0) + 1
+        if run is not None:
+            here = {}
+            for t in toks:
+                m = run.match(t)
+                rest = t[m.end():] if m else None
+                if m and (rest == "" or rest in sign.get("name_after", ())):   # (the cutter keeps ラップさん whole)
+                    name = m.group(0)
+                    titled = bool(rest) or any(sentence[k + len(name):].startswith(x) for x in sign.get("name_after", ())
+                                               for k in [x.start() for x in re.finditer(re.escape(name), sentence)])
+                    here[lookup._fold(name, L)] = (name, here.get(lookup._fold(name, L), (name, False))[1] or titled)
+            for f, (name, titled) in here.items():
+                if f in gram:
+                    continue
+                if not lookup.known(code, name):
+                    runs[f] = runs.get(f, 0) + 1
+                else:
+                    seen[f] = seen.get(f, 0) + 1
+                    if titled:
+                        signed.add(f)
         if translation:
             caps = _mid_capitals(translation)
             readings = {}
@@ -3234,11 +3265,14 @@ def book_names(code, sentences, analysis="auto", evidence=False):
     def named(f):
         if sign and acts.get(f, 0) >= 2 and heard.get(f, 0) >= 1:
             return True
+        if runs.get(f, 0) >= BOOK_NAME_RUN or (f in signed and seen.get(f, 0) >= BOOK_NAME_RUN):
+            return True
         if heard.get(f, 0) < BOOK_NAME_HEARD_ALONE:
             return False
         hits = (_looked_up(code, f, None) or {}).get("hits") or []
         return not _common_referent(hits, f[:1].upper() + f[1:], L) and not _common_referent(hits, f, L)
-    every = {f: {"acts": acts.get(f, 0), "heard": heard.get(f, 0), "name": named(f)} for f in set(acts) | set(heard)}
+    every = {f: {"acts": acts.get(f, 0), "heard": heard.get(f, 0), "name": named(f)} | (
+        {"run": runs[f]} if f in runs else {}) for f in set(acts) | set(heard) | set(runs) | signed}
     return every if evidence else sorted(f for f, e in every.items() if e["name"])
 
 
