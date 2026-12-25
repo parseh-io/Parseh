@@ -5,12 +5,28 @@
 //   (Firefox and geckodriver: tests/firefox_webdriver.mjs says where they are looked for)
 //
 // The extension, as it is in the folder (its own manifest, matches and table: no test build), is installed
-// as a temporary add-on in a fresh profile. Firefox is made to answer the site's own name,
-// dehkhoda.ut.ac.ir, on this machine (network.dns.localDomains), and to send its port 443 to the stand-in
-// server's port (network.socket.forcePort). That server speaks https with a certificate of its own for the
-// site's name, and serves the pages of tests/fixtures/dehkhoda (the site's structure, invented content).
-// NOTHING REACHES THE REAL SITE. A stand-in Parseh page on 127.0.0.1 speaks the protocol and records what it
-// hears. Every request the stand-in site receives is logged.
+// as a temporary add-on in a fresh profile. A stand-in server speaks https for the site's own name,
+// dehkhoda.ut.ac.ir, with a certificate of its own, and serves the pages of tests/fixtures/dehkhoda (the
+// site's structure, invented content). A stand-in Parseh page on 127.0.0.1 speaks the protocol and records
+// what it hears. Every request the stand-in site receives is logged.
+//
+// NOTHING REACHES THE REAL SITE, and the drive FAILS CLOSED. In this order:
+//   1. THE LOCK. Firefox's every https and http request goes to a proxy here (network.proxy.*). It opens a
+//      tunnel only to the stand-in, only for dehkhoda.ut.ac.ir:443 and the canary's name, refuses everything
+//      else, and connects to nothing outside this machine. The site's name is also answered by this machine
+//      (network.dns.localDomains): with the lock gone, a request for it goes to 127.0.0.1:443, where nothing
+//      listens.
+//   2. CANARY 1, before anything else is loaded: https://canary.parseh.invalid/<path with this run's token>.
+//      .invalid is answered nowhere on the internet, so only the lock can bring the stand-in's page with the
+//      token. Anything else stops the drive with "FAIL CLOSED", and nothing more is loaded.
+//   3. CANARY 2: the same on the site's own name. Only then is the extension installed, and only then is an
+//      entry address ever loaded.
+//   PARSEH_DICT_DRIVE_LOCK_OFF=1 leaves the lock out, to show that the drive then stops at canary 1.
+// The certificate is NOT a lock. WebDriver's acceptInsecureCerts (tests/firefox_webdriver.mjs, shared with
+// the YouTube drive tests/parseh_link.mjs) accepts this run's self-signed certificate. It would accept the
+// real site's valid certificate all the same, so it can never keep a request from the real site; the
+// proxy and the canaries do. The YouTube drive has the same certificate setting, and only
+// network.dns.localDomains for www.youtube.com, with the stand-in's port in every address.
 // Held:
 //   a) the hello says which dictionary sites it reads (dehkhoda), and that it may;
 //   b) a lookup with no press on the page is refused, and opens nothing;
@@ -69,7 +85,7 @@ const site = Deno.serve({hostname: '127.0.0.1', port: 0, cert, key, onListen() {
   const u = new URL(req.url);
   if (u.pathname === CANARY_PATH) {
     CANARY.push(req.headers.get('host') || '');
-    return new Response(`<!doctype html><title>canary</title><p id="canary">${TOKEN}</p>`, {headers: {'content-type': 'text/html'}});
+    return new Response(`<!doctype html><title>canary</title><link rel="icon" href="data:,"><p id="canary">${TOKEN}</p>`, {headers: {'content-type': 'text/html'}});
   }
   const cookie = req.headers.get('cookie') || '';
   LOG.push({path: decodeURIComponent(u.pathname), dest: req.headers.get('sec-fetch-dest') || '', cookie});
@@ -102,10 +118,51 @@ window.__send({kind: 'ask'});
 const door = Deno.serve({hostname: '127.0.0.1', port: 0, onListen() {}}, () => new Response(DOOR, {headers: {'content-type': 'text/html'}}));
 const P = door.addr.port;
 
+// THE LOCK: every https and http request of this Firefox goes to this proxy, which connects only to the
+// stand-in, and only for the site's name and the canary's; it refuses everything else and never connects
+// anywhere outside this machine. Loopback addresses (the stand-in Parseh page, geckodriver) are never proxied.
+const PROXIED = [], REFUSED = [];
+const ALLOWED = [`${HOST}:443`, `${CANARY_HOST}:443`];
+const proxy = Deno.listen({hostname: '127.0.0.1', port: 0});
+(async () => {
+  for await (const conn of proxy) (async () => {
+    const buf = new Uint8Array(8192);
+    let head = '';
+    try {
+      while (!head.includes('\r\n\r\n')) {
+        const n = await conn.read(buf);
+        if (n === null) { conn.close(); return; }
+        head += new TextDecoder().decode(buf.subarray(0, n));
+        if (head.length > 16384) break;
+      }
+      const m = /^CONNECT (\S+) HTTP\/1\.[01]\r\n/.exec(head);
+      if (!m || !ALLOWED.includes(m[1])) {
+        REFUSED.push(head.split('\r\n')[0]);
+        await conn.write(new TextEncoder().encode('HTTP/1.1 403 Forbidden\r\nContent-Length: 0\r\n\r\n'));
+        conn.close();
+        return;
+      }
+      PROXIED.push(m[1]);
+      const up = await Deno.connect({hostname: '127.0.0.1', port: SITE_PORT});
+      await conn.write(new TextEncoder().encode('HTTP/1.1 200 Connection Established\r\n\r\n'));
+      await Promise.allSettled([conn.readable.pipeTo(up.writable), up.readable.pipeTo(conn.writable)]);
+    } catch (_) {
+      try { conn.close(); } catch (_) {}
+    }
+  })();
+})();
+const LOCK_OFF = Deno.env.get('PARSEH_DICT_DRIVE_LOCK_OFF') === '1';   // only to show that the drive then stops
 const PREFS = {
-  'network.dns.localDomains': `www.youtube.com,parseh.example,${HOST}`,
-  'network.socket.forcePort': `443=${SITE_PORT}`
+  // the site's name answered by this machine: with the lock off, a request for it goes to 127.0.0.1:443,
+  // where nothing listens
+  'network.dns.localDomains': `www.youtube.com,parseh.example,${HOST}`
 };
+if (!LOCK_OFF) Object.assign(PREFS, {
+  'network.proxy.type': 1,
+  'network.proxy.share_proxy_settings': false,
+  'network.proxy.ssl': '127.0.0.1', 'network.proxy.ssl_port': proxy.addr.port,
+  'network.proxy.http': '127.0.0.1', 'network.proxy.http_port': proxy.addr.port
+});
 const ff = await launch({work: WORK, prefs: PREFS}).catch(async e => {
   await Deno.remove(WORK, {recursive: true}).catch(() => {});
   throw e;
@@ -275,6 +332,8 @@ try {
          JSON.stringify([...new Set(LOG.map(l => l.dest))]));
   assert(LOG.every(l => l.path.startsWith('/en/dictionary/')), 'and only word pages: nothing followed, nothing else asked');
   assert(CANARY.length === 2, 'the canaries were asked twice, by the drive itself, before anything else');
+  assert(PROXIED.every(t => ALLOWED.includes(t)), 'every connection went to the stand-in, through the lock');
+  console.log('  (refused by the lock, never connected anywhere: ' + (REFUSED.length ? JSON.stringify([...new Set(REFUSED)]) : 'none') + ')');
   console.log(`parseh_link_dict: ${passed} passed`);
 } catch (e) {
   console.error(e.message);
@@ -283,6 +342,7 @@ try {
   Deno.exitCode = 1;
 } finally {
   await ff.quit();
+  try { proxy.close(); } catch (_) {}
   await site.shutdown();
   await door.shutdown();
   await Deno.remove(WORK, {recursive: true}).catch(() => {});
