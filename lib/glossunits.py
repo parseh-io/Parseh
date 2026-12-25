@@ -2106,17 +2106,34 @@ def _match_entry(eid, ent, words, keys, R, by_id, parsed, used, open_=False):
         if chosen and words[chosen[-1]].get("_stop"):
             return              # the piece before ends at a stop or a comma: nothing after it belongs
         lo = start
-        hi = len(words) if pi == 0 else min(len(words), start + most + 1)
+        extra = 0
+        if verb and pi == len(pieces) - 1:
+            while start + extra < len(words) and words[start + extra]["fold"] in prefix_apart:
+                extra += 1      # (the prefixes written apart before the verb take no room of the gap)
+        hi = len(words) if pi == 0 else min(len(words), start + most + extra + 1)
         for k in range(lo, hi):
             if k in used:
                 continue
             if fits(pieces[pi], k, pi == len(pieces) - 1 and verb):
                 g = (k - chosen[-1] - 1) if chosen else 0
+                if chosen and verb and pi == len(pieces) - 1:
+                    g -= len(_prefixes_before(k, chosen[-1]))     # (نمی written apart is the verb's, no gap)
                 walk(pi + 1, k + 1, chosen + [k], gaps + [g])
                 if len(results) > 8:
                     return
             if pi > 0 and words[k].get("_stop"):
                 break           # never across a stop or a comma
+    prefix_apart = set(R.get("prefix_apart") or ())       # (written as they fold: می, نمی)
+
+    def _prefixes_before(k, after):
+        """The prefixes written apart (می, نمی) standing right before the verb at k, after the word at `after`."""
+        got = []
+        p = k - 1
+        while p > after and words[p]["fold"] in prefix_apart and not words[p]["_stop"]:
+            got.insert(0, p)
+            p -= 1
+        return got
+
     if pieces and slots.get(pieces[-1]) is _EN_POSSESSIVES:
         return []               # a possessive slot ends no entry: «her» in «get her a present» is the next noun's
                                 # determiner, no «one's» of «get one's» (which would be «get hers»)
@@ -2138,6 +2155,9 @@ def _match_entry(eid, ent, words, keys, R, by_id, parsed, used, open_=False):
         if not _grammar_as_written(chosen, pieces, words, R, pos):
             continue            # de su is no «de suyo», de todos no «de todo», histoire du no «histoire de»
         biggest = max(gaps[1:]) if len(gaps) > 1 else 0
+        if verb and len(chosen) > 1:
+            # the prefix written apart joins its verb's unit: «تلاش می کنی» is تلاش کردن, as «تلاش می‌کنی» is
+            chosen = tuple(chosen[:-1]) + tuple(_prefixes_before(chosen[-1], chosen[-2])) + (chosen[-1],)
         linked, rels = _links(list(chosen), words, by_id) if parsed else (None, [])
         if biggest > gap and not (parsed and linked and biggest <= gap_p):
             continue
@@ -2444,6 +2464,19 @@ def _read(code, sentence, analysis="auto", register=None, gloss="en", endings=Tr
         for (chosen, biggest, linked, rels), _pieces in matched:
             if tuple(chosen) in ez_chosen:
                 continue
+            # A PARSE THAT TAKES THE PREFIX WRITTEN APART FOR A NOUN (می, نمی as nmod:poss) has not read this verb:
+            # its relations here are no witness against the compound («تلاش می کنی»: تلاش its obj)
+            misread = pos == "verb" and any(
+                words[p]["fold"] in (R.get("prefix_apart") or ()) and
+                any((pw.upos or "") in ("NOUN", "PROPN", "ADJ", "PRON") for pw in words[p].get("_parse") or ())
+                for p in chosen)
+            if misread:
+                linked, rels = None, []
+                lead = [k for k in chosen[:-1] if words[k]["fold"] not in (R.get("prefix_apart") or ())]
+                if any(lookup._fold(piece, L) not in (words[k].get("_exact") or {words[k]["fold"]})
+                       for k, piece in zip(lead, _pieces[:-1])):
+                    continue    # with no parse to say, the noun stands as written: «درمان نمی شود» is no در شدن
+                                # (در + مان), «زبان درازی می کنم» no دراز کردن
             if parsed and linked is False and biggest > 0:
                 continue
             if R.get("lvc_strict") and parsed and pos == "verb" and biggest > 0 and set(rels) & NOT_A_COMPOUND:
@@ -2460,7 +2493,7 @@ def _read(code, sentence, analysis="auto", register=None, gloss="en", endings=Tr
                                 # «all three», no count (هر دو جا بخورند: both were startled)
             if pos == "verb" and len(chosen) > 1 and words[chosen[-1]]["fold"] in (R.get("copulas") or ()):
                 continue        # a noun and the copula is no compound verb: «धर्म है» is no धर्म होना
-            if parsed and R.get("refuse_unjoined", True) and not set(rels) & set(JOINING) and not open_unjoined(
+            if parsed and not misread and R.get("refuse_unjoined", True) and not set(rels) & set(JOINING) and not open_unjoined(
                     chosen, _pieces, pos, 0 if eid in ents.open or adverbs_between(chosen) else biggest):
                 continue        # THE PARSE DOES NOT JOIN THEM: a match with a gap, or with a piece inflected
                                 # otherwise than the entry writes it, is refused («gözleri bana döndü» is no gözü
