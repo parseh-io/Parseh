@@ -1101,3 +1101,8 @@
   \vspace{5mm}%
   {\centering\color{faint}\rule{0.30\linewidth}{0.4pt}\par}%
   \vspace{7mm}\par}
+
+% WHOSE WORDS PARSEH'S GLOSSING TOOK (a0.8.7, lib/glosscredits.py): the build writes .glossing-credits beside main.tex
+% from the book's glossing.json -- one small paragraph, "Words from: ...", each name a link -- and it is printed here,
+% after the last chapter, on the page where the text ends.  A book with no record has no file, and nothing is added.
+\AtEndDocument{\IfFileExists{.glossing-credits}{\input{.glossing-credits}}{}}

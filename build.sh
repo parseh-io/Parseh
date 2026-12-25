@@ -204,7 +204,7 @@ list_rel() {                      # list_rel <dir> -- every file under it, relat
 latex_key() {
   { cat_book_tex "$1" | strip_at
     cat "$ROOT/lib/frank-preamble.tex" "$ROOT/lib/frank-frontmatter.tex" \
-        "$ROOT/lib/languages.json" "$ROOT/config/languages.json" "$1/book.json" \
+        "$ROOT/lib/languages.json" "$ROOT/config/languages.json" "$1/book.json" "$1/.glossing-credits" \
         2>/dev/null || true
     cat_lib_lang
     cat_fonts
@@ -330,6 +330,10 @@ for d in books/*/*/ books/*/; do
   if [ -f "$d/timings.json" ]; then
     ( cd "$d" && python3 "$ROOT/lib/timestamp.py" --from-sidecar >/dev/null 2>&1 ) || true
   fi
+
+  # whose dictionaries Parseh's glossing took the words from, for the PDF's last page (lib/glosscredits.py):
+  # written before the key, which holds it
+  python3 "$ROOT/lib/glosscredits.py" --tex "$d" >/dev/null 2>&1 || true
 
   key="$(latex_key "$d")"
   old=""; [ -f "$d/.build-key" ] && old="$(cat "$d/.build-key")"

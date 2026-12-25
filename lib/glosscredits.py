@@ -24,8 +24,13 @@ A source marked "derive": false (owndict.whole_only) is never derived from; a re
 ValueError says so rather than let its words travel under a line that would look like a licence."""
 import json
 import os
+import sys
 
 RECORD = "glossing.json"
+# THE PRINTED BOOK'S LINE (a0.8.7): written by the build beside main.tex, printed by lib/frank-preamble.tex after the
+# last chapter.  A dotfile with no .tex ending: sync skips it (syncunits._skip), a bundle does not carry it
+# (bundle._owned takes a book's *.tex), and nothing that reads a book's chapters takes it for one.
+TEX = ".glossing-credits"
 
 
 def _senses(node, out):
@@ -84,3 +89,58 @@ def of(surface, where):
     import glossjob
     code = glossjob.language_of(surface, where)[0]
     return of_record(rec, code)
+
+
+def tex(credits):
+    """The printed book's paragraph for these credits (LaTeX, for lib/frank-preamble.tex's \\AtEndDocument): "Words
+    from: <name, linked to its home>, by <whose> · <licence>; ...", in the document's English (left to right in a
+    right-to-left book), at footnote size in the gloss colour, ragged, on the page where the text ends."""
+    import texesc
+    parts = []
+    for c in credits:
+        name = texesc.escape(c.get("name") or c.get("key") or "")
+        if c.get("home"):
+            url = c["home"].replace("\\", "/").replace("#", "\\#").replace("%", "\\%")
+            name = "\\href{%s}{%s}" % (url, name)
+        tail = (", by " + texesc.escape(c["by"]) if c.get("by") else "") + \
+               (" · " + texesc.escape(c["licence"]) if c.get("licence") else "") + \
+               (" (" + texesc.escape(c["note"]) + ")" if c.get("note") else "")
+        parts.append(name + tail)
+    return ("% written by lib/glosscredits.py from glossing.json at each build: whose dictionaries Parseh's own\n"
+            "% glossing took this book's words from.  Not the book's: never edit it, never carry it.\n"
+            "\\par\\vspace{2\\baselineskip}\n"
+            "{\\begin{otherlanguage}{\\FrankRomanLang}\\raggedright\\footnotesize\\color{gloss}%\n"
+            "Words from: " + "; ".join(parts) + "\\par\\end{otherlanguage}}\n")
+
+
+def write_tex(book_dir):
+    """Write the book's TEX from its glossing record -> True; with no record, or one that names no dictionary, no
+    file (one left from before is removed) -> False, and the PDF is as it was before a0.8.7."""
+    p = os.path.join(book_dir, TEX)
+    try:
+        got = of("book", book_dir)
+    except ValueError:
+        got = []                    # a record naming a source never derived from: the bundle refuses it, not the PDF
+    if not got:
+        if os.path.exists(p):
+            os.remove(p)
+        return False
+    body = tex(got)
+    try:
+        with open(p, encoding="utf-8") as f:
+            if f.read() == body:
+                return True         # as it was: its time not moved, a cached PDF kept
+    except OSError:
+        pass
+    with open(p + ".tmp", "w", encoding="utf-8") as f:
+        f.write(body)
+    os.replace(p + ".tmp", p)
+    return True
+
+
+if __name__ == "__main__":                       # build.sh: python3 lib/glosscredits.py --tex <book>
+    if len(sys.argv) == 3 and sys.argv[1] == "--tex":
+        sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+        write_tex(sys.argv[2])
+    else:
+        sys.exit("usage: glosscredits.py --tex <book directory>")

@@ -333,6 +333,9 @@ def build(book_dir, html_only=False, say=print, index=True):
                 "building the reader alone")
             ok = False
         else:
+            # whose dictionaries Parseh's glossing took the words from, for the PDF's last page
+            import glosscredits
+            glosscredits.write_tex(book_dir)
             base = os.path.splitext(os.path.basename(b.main))[0]
             log = os.path.join(book_dir, base + ".log")
             pdf = os.path.join(book_dir, base + ".pdf")
