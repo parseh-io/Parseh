@@ -5,6 +5,7 @@
   "redirect": "^\\s*#\\s*(?:redirecci[óo]|redirect)\\s*\\[\\[([^\\]|#]+)",
   "lang": ["^\\{\\{-ca-\\}\\}$"],
   "pos": [
+    ["^Infix$", "affix"],
     ["^(?:Nom propi|Nom Propi|Prenom|Cognom)", "propn"],
     ["^(?:Nom|nom|Nom-?\\d)", "noun"],
     ["^(?:Verb|verb|Verbs|Verb-\\d)", "verb"],

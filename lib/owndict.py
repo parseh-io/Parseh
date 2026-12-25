@@ -45,7 +45,7 @@ WHAT A FILE HOLDS (the tables; docs/glossing.md says what the glossing reads of 
   redirect page, folded, target: a page that only sends to another (فکر کردن -> فکرکردن)
 A sense that only says "a form of X" is a form row, not a sense.
 
-THE RULES A FILE IS BUILT BY: OWN_RULES, written to meta as `rules`.  Raise it by hand when what is written changes
+THE RULES A FILE IS BUILT BY: OWN_RULES, or its format's FORMAT_RULES if higher, written to meta as `rules`.  Raise it by hand when what is written changes
 in a way a reader cannot make up for; a file of lower rules then says so on the page, with Get it again.
 """
 import gzip
@@ -67,6 +67,15 @@ import download                                                # noqa: E402
 import languages                                               # noqa: E402
 
 OWN_RULES = 2
+# A FORMAT'S OWN RULES, above OWN_RULES: an edition's dump read by lib/wikiparse.py is 3 since the parser takes the
+# definitions it dropped (the audit of 12-25: a heading that is the page's word, the editions' own headings, a
+# definition under the pronunciation, a numbered line in a pasted dictionary's section); a kaikki file is not reread
+FORMAT_RULES = {"wikimedia-dump": 3}
+
+
+def rules_for(fmt):
+    return max(OWN_RULES, FORMAT_RULES.get(fmt or "", 0))
+
 KINDS = ("word", "phrase", "idiom", "proverb", "compound-verb")
 RELS = ("syn", "ant", "idiom", "proverb", "compound-verb", "derived", "see")
 EXAMPLES_PER_SENSE = 3
@@ -1378,7 +1387,7 @@ def about(key):
     out.update({"have": True, "size": size, "entries": num("entries"), "senses": num("senses"),
                 "idioms": num("idioms") + num("proverbs"), "compounds": num("compounds"), "sounds": num("sounds"),
                 "built": meta.get("built", ""), "revision": meta.get("revision", ""),
-                "older": num("rules") < OWN_RULES,
+                "older": num("rules") < rules_for(meta.get("format")),
                 "yield": json.loads(meta["yield"]) if meta.get("yield") else None})
     return out
 
@@ -1559,7 +1568,7 @@ def build(key, say=print, progress=None, cancel=None, *, src=None, out=None, kee
         cr = x.get("credit") or {}
         w.close({"name": x.get("name") or "", "source": cr.get("by", ""), "licence": cr.get("licence", ""),
                  "url": url, "revision": rev, "sha256": sha, "built": time.strftime("%Y-%m-%d"),
-                 "rules": str(OWN_RULES), "language": code, "format": x.get("format"),
+                 "rules": str(rules_for(x.get("format"))), "language": code, "format": x.get("format"),
                  "yield": json.dumps(yld, ensure_ascii=False)})
         os.replace(part, target)
     except BaseException:

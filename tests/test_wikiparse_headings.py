@@ -1,0 +1,162 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+"""The definitions an edition holds and the parser did not take (the audit of 12-25, every page of fa, ar, hi and ca
+with the language's section and no sense): a heading that is the page's own word, a heading that names the word and
+its part of speech, the headings the editions write that the recipes did not know, a definition written under the
+pronunciation, a numbered line in a pasted dictionary's section. Each page here is shaped as the dump's are."""
+import os
+import sys
+import unittest
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, os.path.join(os.path.dirname(HERE), "lib"))
+import wikiparse                                                 # noqa: E402
+
+
+def senses(code, title, text):
+    pg = wikiparse.parse_page(title, text, wikiparse.load_recipe("%s.ownwiki.json" % code))
+    return [(e["pos"], [s["gloss"] for s in e["senses"]]) for e in pg.entries]
+
+
+class TheWordsOwnHeading(unittest.TestCase):
+    def test_a_heading_that_is_the_page_word_keeps_its_section(self):
+        # کشور: an image and the word itself as a heading between the part of speech and the definition
+        got = senses("fa", "کشور", "==فارسی==\n===[[file:Nuvola apps bookcase2.svg|40px]] اسم===\n"
+                                   "=== [[File:Flag of Iran.svg|40px]] کشور===\n"
+                                   "#(سیاسی): سرزمینی با مرزهای مشخص، پایتخت و تشکیلات [[سیاسی]] خاص.\n")
+        self.assertEqual(got, [("noun", ["سرزمینی با مرزهای مشخص، پایتخت و تشکیلات سیاسی خاص."])])
+
+    def test_the_word_with_its_vowels_as_a_heading(self):
+        got = senses("ar", "رسغ", "== {{اللغة|عربية}} ==\n=== رُسغ ===\n# عظام مفصل بين الساق والقدم.\n")
+        self.assertEqual([g for _p, g in got], [["عظام مفصل بين الساق والقدم."]])
+
+    def test_a_heading_of_the_word_and_its_part_of_speech(self):
+        self.assertEqual(senses("ar", "فقه", "== {{اللغة|عربية}} ==\n=== فِقْه (اِسْمٌ) ===\n"
+                                             "# الفَهْم الْعَميق والفطنة.\n"),
+                         [("noun", ["الفَهْم الْعَميق والفطنة."])])
+        self.assertEqual(senses("hi", "साँझ", "== हिन्दी ==\n=== साँझ; संज्ञा; स्त्रीलिंग ===\n# सूरज डूबने का वक़्त\n"),
+                         [("noun", ["सूरज डूबने का वक़्त"])])
+        self.assertEqual(senses("hi", "चमकीला", "== हिन्दी ==\n=== चमकीला (camkīlā) ; विशेषण ===\n# जिसमें चमक हो ।\n"),
+                         [("adj", ["जिसमें चमक हो ।"])])
+
+    def test_markup_in_a_heading_is_not_its_text(self):
+        self.assertEqual(senses("fa", "نعیم", "==فارسی==\n===<big>اسم</big>===\n# فراوانی نعمت و مال.\n"),
+                         [("noun", ["فراوانی نعمت و مال."])])
+
+    def test_an_example_under_the_word_as_a_heading_is_not_a_sense(self):
+        # यादृच्छिक: the word as a heading over a sentence that uses it in bold
+        got = senses("hi", "यादृच्छिक", "== हिन्दी ==\n=== विशेषण ===\n# [[क्रमरहित]], [[बेतरतीब]]\n=== यादृच्छिक ===\n"
+                                        "# मैंने '''यादृच्छिक''' किसी लेख को पढ़ने लगा।\n")
+        self.assertEqual(got, [("adj", ["क्रमरहित, बेतरतीब"])])
+
+    def test_a_line_of_marks_left_by_a_comment_is_no_sense(self):
+        # الشن: "# # <!--...-->", the definition left in a comment
+        self.assertEqual(senses("fa", "الشن", "==فارسی==\n===الشن ===\n# # <!--نامی با ریشه ی ترکی است-->\n"), [])
+
+    def test_a_section_name_in_bold_is_not_the_headword(self):
+        # کافی: '''ریشه‌شناسی''' above the definitions, a heading written in bold
+        pg = wikiparse.parse_page("کافی", "==فارسی==\n'''ریشه‌شناسی''' \nفارسی \n#بس کننده، بی نیازکننده.\n",
+                                  wikiparse.load_recipe("fa.ownwiki.json"))
+        self.assertEqual([(e["word"], [s["gloss"] for s in e["senses"]]) for e in pg.entries],
+                         [("کافی", ["بس کننده، بی نیازکننده."])])
+
+    def test_a_page_whose_word_is_a_section_name_keeps_it(self):
+        self.assertEqual(senses("fa", "ترجمه", "==فارسی==\n===اسم===\n'''ترجمه'''\n# برگرداندن گفتار از زبانی به زبان دیگر.\n"),
+                         [("noun", ["برگرداندن گفتار از زبانی به زبان دیگر."])])
+
+    def test_another_word_as_a_heading_still_ends_the_section(self):
+        self.assertEqual(senses("fa", "کشور", "==فارسی==\n===اسم===\n# سرزمین.\n===دیگری===\n# چیز دیگر.\n"),
+                         [("noun", ["سرزمین."])])
+
+
+class TheEditionsHeadings(unittest.TestCase):
+    def test_persian(self):
+        self.assertEqual(senses("fa", "پیهودن", "==فارسی==\n===کارواژه===\n# باطل کردن، لغو کردن.\n"),
+                         [("verb", ["باطل کردن، لغو کردن."])])
+        self.assertEqual(senses("fa", "ناجا", "==فارسی==\n===سرنام===\n# نیروی انتظامی جمهوری اسلامی ایران.\n")[0][0],
+                         "abbrev")
+        self.assertEqual(senses("fa", "خطرساز", "==فارسی==\n===تعریف===\n# چیزی که باعث ایجاد خطر می‌شود.\n"),
+                         [("", ["چیزی که باعث ایجاد خطر می‌شود."])])
+
+    def test_arabic(self):
+        self.assertEqual(senses("ar", "حالا", "== {{اللغة|عربية}} ==\n=== ظرف ===\n# مباشرةً، فوراً، دون تأخير\n"),
+                         [("adv", ["مباشرةً، فوراً، دون تأخير"])])
+        self.assertEqual(senses("ar", "زمن", "== {{اللغة|عربية}} ==\n=== لغويا ===\n# الزمان والوقت\n"),
+                         [("", ["الزمان والوقت"])])
+
+    def test_hindi(self):
+        self.assertEqual(senses("hi", "आज्ञायी", "== हिन्दी ==\n=== सरल अर्थ ===\n# ज्ञान रखने वाला।\n"),
+                         [("", ["ज्ञान रखने वाला।"])])
+        self.assertEqual(senses("hi", "हेलो", "== हिन्दी ==\n=== विस्मयादि बोधक ===\n# अभिवादन का शब्द\n")[0][0], "intj")
+
+    def test_catalan(self):
+        self.assertEqual(senses("ca", "-iss-", "== {{-ca-}} ==\n=== Infix ===\n"
+                                               "# Infix que afegeix un matís diminutiu.\n")[0][1],
+                         ["Infix que afegeix un matís diminutiu."])
+
+
+class UnderThePronunciation(unittest.TestCase):
+    def test_a_definition_with_no_part_of_speech_heading(self):
+        got = senses("fa", "بچه", "==فارسی==\n===آوایش===\n*/بَچ/چِه/\n'''بچه'''\n"
+                                  "#انسان یا حیوانی که هنوز بالغ نشده یا رشد نکرده است.\n#کودک، طفل، فرزند انسان.\n")
+        self.assertEqual([g for _p, g in got], [["انسان یا حیوانی که هنوز بالغ نشده یا رشد نکرده است.",
+                                                 "کودک، طفل، فرزند انسان."]])
+
+    def test_the_entry_is_the_page_word_not_a_bold_line_before_it(self):
+        pg = wikiparse.parse_page("عشق", "==فارسی==\n'''گونه‌های دیگر نوشتاری'''\n[[عاشق]]\n===آوایش===\n*/عِشق/\n"
+                                         "#شیفتگی؛ دلدادگی؛ دلبستگی و دوستی مفرط.\n", wikiparse.load_recipe("fa.ownwiki.json"))
+        self.assertEqual([(e["word"], [s["gloss"] for s in e["senses"]]) for e in pg.entries],
+                         [("عشق", ["شیفتگی؛ دلدادگی؛ دلبستگی و دوستی مفرط."])])
+
+    def test_syllables_and_a_romanisation_are_not_definitions(self):
+        for line in ("#لُ", "#خَ جِ", "#زَ مِ", "#howleki", "#ثُ رَیْ یا", "#پَس پرَنَ"):
+            self.assertEqual(senses("fa", "زخمه", "==فارسی==\n===آوایش===\n%s\n" % line), [], line)
+
+
+def prose_recipe():
+    rx = wikiparse.load_recipe("ar.ownwiki.json")       # off in the edition's recipe (the read of 12-25): on here
+    rx.prose_defs = True
+    return rx
+
+
+class ADefinitionWrittenAsProse(unittest.TestCase):
+    def test_off_for_arabic_after_the_read(self):
+        self.assertFalse(wikiparse.load_recipe("ar.ownwiki.json").prose_defs)
+
+    def test_the_first_sentence_labelled_prose(self):
+        pg = wikiparse.parse_page("كم", "== [[عربية]] ==\n'''كم''' هو اسم استفهام يستفهم به عن أي عدد: كم بلدا زرت؟ "
+                                       "و تكون خبرية بمعنى كثير.\n\n[[تصنيف:استفهام]]",
+                                  prose_recipe())
+        self.assertEqual([(e["word"], [(s["gloss"], s["labels"]) for s in e["senses"]]) for e in pg.entries],
+                         [("كم", [("كم هو اسم استفهام يستفهم به عن أي عدد: كم بلدا زرت؟", [wikiparse.PROSE])])])
+
+    def test_a_numbered_definition_wins_and_a_translation_line_is_no_prose(self):
+        rx = prose_recipe()
+        pg = wikiparse.parse_page("حقيبة", "== [[عربية]] ==\nالحقيبة هي شيء تحفظ فيه الكتب.\n# وعاء للسفر.\n", rx)
+        self.assertEqual([s["gloss"] for s in pg.entries[0]["senses"]], ["وعاء للسفر."])
+        pg = wikiparse.parse_page("طويل", "== {{اللغة|عربية}} ==\n'''صفة'''\n* طويل\n\nترجمة إنجلزية:[[long]]\n", rx)
+        self.assertEqual(pg.entries, [])
+
+    def test_the_headword_line_its_restatement_and_an_etymology_are_no_definition(self):
+        rx = prose_recipe()
+        for title, line in (("إيقاع", "إيقَاع (اسم مفرد، جمعه إيقَاعَات)"), ("حادثة", "الحادثة ."),
+                            ("أشرار", "مشتقة من الجذر ش ر ر.")):
+            pg = wikiparse.parse_page(title, "== [[عربية]] ==\n%s\n" % line, rx)
+            self.assertEqual(pg.entries, [], line)
+        pg = wikiparse.parse_page("إيقاع", "== [[عربية]] ==\nإيقَاع (اسم مفرد، جمعه إيقَاعَات)\n"
+                                          "الإيقاع هو تتابع الأصوات على نظام معين.\n", rx)
+        self.assertEqual([s["gloss"] for s in pg.entries[0]["senses"]], ["الإيقاع هو تتابع الأصوات على نظام معين."])
+
+    def test_only_an_edition_that_says_so(self):
+        pg = wikiparse.parse_page("کشور", "==فارسی==\nکشور سرزمینی با مرزهای مشخص است.\n",
+                                  wikiparse.load_recipe("fa.ownwiki.json"))
+        self.assertEqual(pg.entries, [])
+
+
+class APastedDictionarysSection(unittest.TestCase):
+    def test_a_numbered_line_in_it_is_a_sense(self):
+        got = senses("hi", "तंबोलिन", "== हिन्दी ==\n=== शब्दसागर ===\n# पान बेचनेवाली स्त्री।\n")
+        self.assertEqual([g for _p, g in got], [["पान बेचनेवाली स्त्री।"]])
+
+
+if __name__ == "__main__":
+    unittest.main()

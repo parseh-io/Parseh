@@ -91,6 +91,10 @@ class Recipe:
         self.joined_min = int(d.get("joined_light_verb_min") or 3)
         self.seps = re.compile(d.get("list_seps") or r"[,;]")
         self.etym_defs = bool(d.get("etym_definitions"))
+        # AN EDITION THAT WRITES A DEFINITION AS PROSE (ar: "كم هو اسم استفهام ..."): on a page of the language
+        # with no numbered definition, the first sentence of its first line of text is the sense, labelled PROSE
+        self.prose_defs = bool(d.get("prose_definitions"))
+        self.prose_not = re.compile(d["prose_not_a_sense"]) if d.get("prose_not_a_sense") else None
         self.pos_icon = re.compile(d["pos_icon"], re.I) if d.get("pos_icon") else None
         self.abbr = re.compile(d["abbreviation"]) if d.get("abbreviation") else None
         self.abbrs = dict(d.get("abbreviations") or {})
@@ -167,6 +171,7 @@ def plain(text):
 
 def heading_text(text):
     t = _FILE.sub("", text or "")
+    t = _TAG.sub("", t)                                  # <big>اسم</big>: the markup is not the heading's text
     t = _LINK.sub(lambda m: m.group(2), t)
     return re.sub(r"\s+", " ", t.replace("'''", "")).strip(" :=")
 
@@ -600,6 +605,57 @@ def _english(words):
     return [w.strip() for w in words if w and _ENGLISH.fullmatch(w.strip()) and len(w.split()) <= 4]
 
 
+def _bare(t, rx):
+    return _fold(rx.marks.sub("", t or "").replace("ٱ", "ا")).casefold()
+
+
+def _own_heading(text, title, rx):
+    """A heading the recipe does not know, read as the page's own word: the word alone (with or without its vowels)
+    -> ('title', ...); the word with its part of speech beside it ("فِقْه (اِسْمٌ)", "साँझ; संज्ञा; स्त्रीलिंग",
+    "تعريف و معنى - ظَبْيٌ") -> what the rest is as a heading of the recipe; else ('', ...)."""
+    w = _bare(title, rx)
+    pieces = [x.strip() for x in re.split(r"[;؛,،()\[\]\-–—:]+", text or "") if x.strip()]
+    if not w or not any(_bare(x, rx) == w for x in pieces):
+        return "", "", "", ""
+    for piece in pieces:
+        if _bare(piece, rx) != w:
+            got = rx.heading(piece)
+            if got[0] == "pos":
+                return got
+    return ("title", "", "", "") if all(_bare(x, rx) == w for x in pieces) else ("", "", "", "")
+
+
+PROSE = "prose"          # the label of a sense taken from a page's prose, not from a numbered definition line
+
+
+def _prose_sentence(part, rx, title=""):
+    """The first sentence of the first line of text in the language's part: not a heading, a list, a table, a
+    template or a file; three words in the language's script or more."""
+    for line in part:
+        x = line.strip()
+        if not x or _HEADING.match(x) or x[0] in "*#:;|{}!<" or x.startswith(("[[", "----", "__")):
+            continue
+        t = plain(x)
+        if sum(1 for w in t.split() if rx.script.search(w)) < 3:
+            continue
+        first = re.split(r"(?<=[.!?؟।])\s+", t, maxsplit=1)[0].strip()
+        # the headword line ("إيقَاع (اسم مفرد، جمعه إيقَاعَات)"), the word restated ("الحادثة .") and what the recipe
+        # says is no sense (an etymology: "مشتقة من الجذر ...") define nothing: the next line is read
+        rest = [w for w in re.sub(r"\([^()]*\)", " ", first).split()
+                if rx.script.search(w) and _bare(w, rx) not in (_bare(title, rx), _bare("ال" + title, rx))]
+        if len(rest) < 3 or (rx.prose_not is not None and rx.prose_not.search(first)):
+            continue
+        return first[:300]
+    return ""
+
+
+def _reads_as_text(body, rx):
+    """A line in the language's script of three words of two letters or more once its marks are out (ثُ رَیْ یا,
+    پَس پرَنَ, خَ جِ: the page word's syllables, not a definition)."""
+    words = [x for x in re.split(r"[\s،,.؛;:()]+", rx.marks.sub("", body)) if x]
+    return sum(1 for x in words if len(x) >= 2 and rx.script.search(x)) >= 3
+
+
 def parse_page(title, text, rx):
     """One page's wikitext -> Page.  outcome: redirect | not_language | excluded | no_definition | understood."""
     pg = Page()
@@ -674,6 +730,7 @@ def parse_page(title, text, rx):
         cur = e
         return e
 
+    seen_pos = under_title = False
     for line in part:
         s = line.strip()
         if not s:
@@ -681,6 +738,11 @@ def parse_page(title, text, rx):
         m = _HEADING.match(s)
         if m:
             what, pos, kind, lab = rx.heading(heading_text(m.group(2)))
+            if not what:
+                what, pos, kind, lab = _own_heading(heading_text(m.group(2)), title, rx)
+            under_title = what == "title"
+            if what == "title":
+                continue                         # the page's own word as a heading (کشور, رُسغ): the section goes on
             if not what and rx.pos_icon is not None and rx.pos_icon.search(m.group(2)):
                 what = "pos"
             if not what:
@@ -688,6 +750,7 @@ def parse_page(title, text, rx):
             if what == "pos":
                 new(title, pos, kind, [lab] if lab else [])
                 section = "pos"
+                seen_pos = True
             elif what == "skip":
                 section = "skip"
             else:
@@ -706,7 +769,11 @@ def parse_page(title, text, rx):
             if sub in ("syn", "ant", "derived", "see", "translations", "skip"):
                 section = sub
                 continue
-        if section == "dictline" and rx.dict_lines is not None:
+        here = section
+        if section == "dictline" and rx.dict_lines is not None and re.match(r"#(?![#:*])", s) and \
+                not rx.dict_lines.match(s):
+            here = "pos"                          # a numbered line in the pasted dictionary's section is a sense
+        elif section == "dictline" and rx.dict_lines is not None:
             if not s.startswith(("[[", "{{", "=")):
                 if rx.dict_lines.match(s):
                     records.append(s)
@@ -749,6 +816,12 @@ def parse_page(title, text, rx):
             continue
         if s.startswith("'''") and section == "pos":
             hw = plain(re.match(r"'''(.*?)'''", s).group(1)) if re.match(r"'''(.*?)'''", s) else ""
+            said = rx.heading(heading_text(hw))[0] if hw else ""
+            if said and _bare(hw, rx) not in _bare(title, rx) and _bare(title, rx) not in _bare(hw, rx):
+                # a section's name written in bold ('ریشه‌شناسی', 'گونه‌های دیگر نوشتاری'): not the headword (the
+                # lines after it are read as they were; a page whose own word is such a name, ترجمه, or holds it,
+                # क्रियाधार on क्रियाधार (Substrate), keeps it)
+                continue
             if hw and rx.script.search(hw):
                 if cur.senses:
                     new(hw, cur.pos, cur.kind_given)
@@ -767,14 +840,15 @@ def parse_page(title, text, rx):
                 new(title, cur.pos)
             cur.hint = cur.hint or h
             continue
-        if section == "sound" and rx.sound_templates and not cur.said:
+        numbered = section == "sound" and not seen_pos and re.match(r"#(?![#:*])", s)   # read below as a sense or not
+        if section == "sound" and rx.sound_templates and not cur.said and not numbered:
             for m in _INNER.finditer(s):
                 name, pos, _n = targs(m.group(1))
                 if name in rx.sound_templates and pos and rx.script.search(pos[0]):
                     cur.said = pos[0]
                     break
             continue
-        if section == "sound":
+        if section == "sound" and not numbered:
             if s.startswith(("*", "/", "[")) and not cur.said:
                 cur.said = _sound_line(s, rx)
             continue
@@ -874,8 +948,17 @@ def parse_page(title, text, rx):
             continue
         if section == "etym" and rx.etym_defs:
             section = "pos"
-        if section != "pos":
+        if section == "sound" and not seen_pos and ":" not in marker and "*" not in marker and _reads_as_text(body, rx):
+            # a definition written under the pronunciation on a page with no part of speech heading (بچه); a line
+            # of syllables (خَ جِ) or a romanisation is not one; the entry is the page word's, not a bold line's above
+            section = "pos"
+            if not cur.senses:
+                new(title, cur.pos)
+        if section != "pos" and here != "pos":
             continue
+        bold = re.search(r"'''([^']+)'''", s)
+        if under_title and bold and _bare(plain(bold.group(1)), rx) == _bare(title, rx):
+            continue                              # under the word as a heading, a sentence that uses it: an example
         if ":" in marker or "*" in marker:
             if cur.senses:
                 ex = cur.senses[-1].setdefault("examples", [])
@@ -909,6 +992,8 @@ def parse_page(title, text, rx):
                 continue
         gloss, labels = _label_of(body, rx)
         gloss = re.sub(r"(?:\s*[.。]){2,}\s*$", ".", gloss.lstrip("،,.؛;:： ")).strip()
+        if not re.search(r"[^\W\d_]", gloss):
+            continue                              # marks only ("# # <!--...-->": the definition left in a comment)
         # a sense that is its headword defines nothing (شدم: شدم); a parenthesis left open is a grammar note
         # ("(ادات احتمال.")
         if gloss and (_fold(gloss.strip(" .")) == _fold(title) or
@@ -974,6 +1059,13 @@ def parse_page(title, text, rx):
         if not out and not rx.script.search(title):
             pg.outcome = "not_language"
             return pg
+    if not out and rx.prose_defs:
+        sentence = _prose_sentence(part, rx, title)
+        if sentence:
+            e = _Entry(title, page=title).out(rx)
+            e["senses"] = [{"gloss": sentence, "labels": [PROSE], "examples": [], "gov": ""}]
+            out = [e]
+            pg.lines_read["prose"] = pg.lines_read.get("prose", 0) + 1
     pg.entries = out
     pg.outcome = "understood" if out else "no_definition"
     if not out and pg.forms:
