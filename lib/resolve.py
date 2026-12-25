@@ -154,20 +154,27 @@ def _written(code, key, kind, x, c, form, how0):
     return out
 
 
+def _own_form_rows(code, key, x, c, form, how0, seen):
+    """An own source's form rows of `form`, followed to the entries they lead to (a form of a form included)."""
+    out = []
+    for lemma, tags in c.execute("SELECT lemma, tags FROM form WHERE folded = ?", (_fold(code, form),)).fetchall():
+        for head in owndict._form_heads(c, lemma):
+            for (eid,) in c.execute("SELECT id FROM entry WHERE word = ? ORDER BY id", (head,)):
+                i = owndict._id(code, x, eid)
+                if i not in seen:
+                    seen.add(i)
+                    t = ", ".join(json.loads(tags or "[]"))
+                    out.append(_cand(key, i, head, how0 + [_step("form-row", "form of %s%s" % (
+                        head, " (%s)" % t if t else ""))], FORM))
+    return out
+
+
 def _forms(code, key, kind, x, c, form, engine, how0):
-    """Depth 2 in one source: its own form rows, then the engine dictionary's form row of `form`."""
+    """Depth 2 in one source: its own form rows, then the engine dictionary's form row of `form`, whose headword is
+    looked for here as written and, where this source holds it only as a form (Arabic لدى), through its form rows."""
     out, seen = [], set()
     if kind == "own":
-        f = _fold(code, form)
-        for lemma, tags in c.execute("SELECT lemma, tags FROM form WHERE folded = ?", (f,)).fetchall():
-            for head in owndict._form_heads(c, lemma):
-                for (eid,) in c.execute("SELECT id FROM entry WHERE word = ? ORDER BY id", (head,)):
-                    i = owndict._id(code, x, eid)
-                    if i not in seen:
-                        seen.add(i)
-                        t = ", ".join(json.loads(tags or "[]"))
-                        out.append(_cand(key, i, head, how0 + [_step("form-row", "form of %s%s" % (
-                            head, " (%s)" % t if t else ""))], FORM))
+        out = _own_form_rows(code, key, x, c, form, how0, seen)
     elif kind == "engine":
         for eid, h, note in _engine_form_heads(c, form):
             out.append(_cand(key, eid, h, how0 + [_step("form-row", "form of %s%s" % (
@@ -175,7 +182,10 @@ def _forms(code, key, kind, x, c, form, engine, how0):
     if out or engine is None or kind == "engine":
         return out
     for _eid, h, note in _engine_form_heads(engine, form):
-        for cnd in _written(code, key, kind, x, c, h, how0):
+        got = _written(code, key, kind, x, c, h, how0)
+        if not got and kind == "own":
+            got = _own_form_rows(code, key, x, c, h, how0, set())
+        for cnd in got:
             if cnd["id"] not in seen:
                 seen.add(cnd["id"])
                 cnd["how"] = how0 + [_step("bilingual-form", "form of %s%s" % (h, " (%s)" % note if note else ""))]

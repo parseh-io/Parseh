@@ -32,6 +32,7 @@ class Persian(Own):
                             ("نگه", "مخفف نگاه."), ("نگاه", "نظر انداختن."), ("دادن", "بخشیدن.")):
             w.add({"word": word, "pos": "noun", "senses": [sense(gloss)]})
         w.form("می" + ZW + "دهد", "دادن", ["present"])
+        w.form("نگاهی", "نگاه", ["indefinite"])
         w.close({"name": "Persian Wiktionary", "rules": "2", "language": "fa"})
 
     def found(self, form, **kw):
@@ -47,6 +48,19 @@ class Persian(Own):
         got = resolve.find("fa", "می" + ZW + "دهد")
         self.assertEqual([(c["headword"], c["how"][0]["step"]) for c in got], [("دادن", "form-row")])
         self.assertIn("دادن", got[0]["how"][0]["detail"])
+
+    def test_a_bilingual_form_rows_headword_may_be_only_a_form_here(self):
+        # Arabic لديه: the engine dictionary's form row names لدى, which the own dictionary holds only as a form row
+        # of another word -- the head is followed through this source's own form rows too (ar 83 forms lost, 12-25)
+        engine = mock.MagicMock()
+        with mock.patch.object(resolve, "_engine_form_heads",
+                               side_effect=lambda c, w: [(1, "نگاهی", "")] if w == "نگاهیش" else []), \
+             mock.patch.object(resolve, "_sources", side_effect=lambda code, s: [
+                 x for x in [("fa", "engine", None, engine)] + [
+                     ("fa." + x["key"], "own", x, c) for x, c in owndict._open("fa")] if s is None or x[0] in s]), \
+             mock.patch.object(resolve, "_engine_heads", return_value=[]):
+            got = resolve.find("fa", "نگاهیش", sources=["fa.wiktionary"], analyze=False)
+        self.assertEqual([(c["headword"], c["how"][-1]["step"]) for c in got], [("نگاه", "bilingual-form")])
 
     def test_a_pointer_leads_to_the_entry_it_names_and_keeps_its_own(self):
         # «جِ قانون»: the plural's own line stays, and قانون is reached from it
