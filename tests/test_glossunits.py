@@ -4109,5 +4109,28 @@ class PrefixApartInACompound(unittest.TestCase):
         self.assertEqual([(u["words"], u["lemma"]) for u in us if "داند" in u["words"]], [(["نمی", "داند"], "دانستن")])
 
 
+class NounUnderAVerbForm(unittest.TestCase):
+    """A Persian noun or adjective + ی that the form table reads as a verb form (کاری: کشتن's «you kill»), where the
+    parse says noun or adjective, is that noun with its ending: کار + the indefinite (core's کتاب page, 2026-12-25);
+    a verb the parse reads as one stays its verb (بدهی: دادن)."""
+
+    def setUp(self):
+        needs_dictionaries(self, "fa")
+        if not analyzer.available("fa", syntax=True):
+            self.skipTest("needs the Persian analyzer")
+
+    def read(self, s):
+        A = analyzer.analyze("fa", s, syntax=True)
+        return [(u["words"][0], u["lemma"], [e["key"] for e in glossendings.endings("fa", "en", u, analysis=A, sentence=s)])
+                for u in glossunits.units("fa", s, analysis=A) if u["words"][-1].endswith("ی") and u["kind"] != "grammar"]
+
+    def test_the_noun_and_its_indefinite(self):
+        self.assertEqual(self.read("او چنین کاری نکرد."), [("کاری", "کار", ["indefinite"])])
+        self.assertEqual(self.read("بخشی از کتاب گم شد."), [("بخشی", "بخش", ["indefinite"])])
+
+    def test_a_verb_stays(self):
+        self.assertEqual([x[1] for x in self.read("تو به من پول بدهی.")], ["دادن"])
+
+
 if __name__ == "__main__":
     unittest.main()

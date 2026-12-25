@@ -4013,6 +4013,40 @@ def _ar_verb_reading(w, words, hits, L):
     return False
 
 
+FA_NOUN_BEFORE = ("چنین", "چه", "هر", "یک", "این", "آن", "همان", "همین", "هیچ", "چنان", "کدام", "فلان", "عجب")
+
+
+def _fa_noun_cue(w, words, gram):
+    """Does the sentence say a word in ی is a noun, beside the parse's tag (which alone is weak, in verse above all):
+    a determiner or a quantifier before it (چنین کاری, هر آن کاری), از after it (بخشی از), or the parse's object or
+    subject of the finite verb right after it (کاری داری, پیچی زد)."""
+    i = w["i"]
+    prev = words[i - 1] if i else None
+    nxt = words[i + 1] if i + 1 < len(words) else None
+    if prev is not None and not prev["_stop"] and (prev["fold"] in FA_NOUN_BEFORE or
+                                                   (gram.get(prev["fold"]) or {}).get("class") in ("DET", "NUM")):
+        return True
+    if nxt is None or w["_stop"]:
+        return False
+    if nxt["fold"] == "از":
+        return True
+    rel = {pw.relation for pw in w.get("_parse") or ()}
+    return bool(rel & {"obj", "nsubj"}) and any((pw.upos or "") in ("VERB", "AUX") for pw in nxt.get("_parse") or ())
+
+
+def _fa_noun_under(code, w, want, register, L):
+    """The noun or adjective entry under a Persian word less its ی (the indefinite or the adjective's), of the part
+    of speech the parse wants: its hit, or None."""
+    fold = w["fold"]
+    if not fold.endswith("ی") or len(fold) < 3:
+        return None
+    for stem in (fold[:-1],):
+        for h in _looked_up(code, stem, register).get("hits") or ():
+            if (h.get("pos") or "") in want and lookup._fold(h.get("headword") or "", L) == stem:
+                return h
+    return None
+
+
 def _choose_lemma(code, w, words, R, L, gram, register):
     """WHICH OF THE LOOK-UP'S HITS IS THIS WORD HERE.  The look-up puts the entry the word IS first (lib/lookup.py
     _hits_for), which is right for the panel and wrong for a gloss where the same spelling is a form of a commoner
@@ -4372,6 +4406,17 @@ def _choose_lemma(code, w, words, R, L, gram, register):
                    and (h.get("pos") or "") in ("det", "pron", "adj")]
             by_lemma = own or by_lemma
         by_pos = [h for h in hits if (h.get("pos") or "") in want]
+        if L.code == "fa" and upos in ("NOUN", "ADJ") and hits and not by_pos and not by_lemma and \
+                all((h.get("pos") or "") == "verb" for h in hits):
+            # A NOUN OR ADJECTIVE + ی THE FORM TABLE READS AS A VERB (کاری: کشتن's «you kill»; بخشی, پیچی, چاپی):
+            # where the parse says noun or adjective, the noun or adjective under the word less its endings, the
+            # indefinite or the adjective's ی, is the word (چنین کاری: کار + ی)
+            under = _fa_noun_under(code, w, want, register, L) if _fa_noun_cue(w, words, gram) else None
+            if under is not None:
+                w["_hits"] = hits = [under] + hits
+                w["lemmas"] = [under["headword"]] + [x for x in w.get("lemmas") or () if x != under["headword"]]
+                w["pos"] = under.get("pos") or w.get("pos")
+                return
         sp = (hits[0].get("spoken") or {}) if hits else {}
         if not by_lemma and sp.get("parts") and (
                 lookup._fold(sp["parts"][0], L) == lookup._fold(hits[0].get("headword") or "", L) or
