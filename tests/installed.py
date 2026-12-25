@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
 """What a test ABOUT an installed part needs, said in its skip (the tests rework, 12-24): a bare checkout (dict/ holding
 only .gitkeep, no models, no lexicon data, a copy without .git) skips such a test naming the part; where the part is
 installed the test runs.  One place for every suite: needs_dictionaries (the units lane's dbf77790, moved here),

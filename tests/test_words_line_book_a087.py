@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
 """a0.8.7, the owner's word on the Words line ("Should the Words door's sound line use the new sound line built for books
 and videos?" -- "Yes, use it"): wordgen.sentence_reading draws each word with glosssound's sound (words_sounds), the
 pack's stored values first; the frame stays the Words line's own (a cloze's gap, the studied word, the popover)."""

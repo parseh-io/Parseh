@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
 """THE SENTENCE CUT AFTER A TITLE (lib/draft.py sentences; lane units, a0.8.7, for this one fix).
 
 en-tr group E (chunks 8, 13, 96): draft.sentences ends a sentence after «Mr.», the record's sentence is a stump

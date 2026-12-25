@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
 """Does the glossing engine see a file that changed under it?
 
 Each test reads, changes a file the way a person's action changes it, and reads again, in a process of its own.

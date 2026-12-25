@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+# SPDX-License-Identifier: GPL-3.0-or-later
 """The Anki round trip, for every language at once.
 
     python3 tests/fixtures/anki/roundtrip.py

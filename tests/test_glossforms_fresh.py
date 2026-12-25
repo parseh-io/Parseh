@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
 """glossforms reads a dictionary as it is now, not as it was when a cache was filled.
 
 A person fetches a dictionary again from Settings while the server runs, and a glossing job is a thread of that

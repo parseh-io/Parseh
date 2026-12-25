@@ -54,7 +54,7 @@ class TheTestsPath(unittest.TestCase):
         bad = []
         for p in sorted(glob.glob(os.path.join(paths.TESTS, "test_*.py"))):
             for line, text in top_level_edits(p):
-                if "GUIDE" in text:                         # html-guide/: a folder of its own, not of the list
+                if "GUIDE" in text or "html-guide" in text:  # html-guide/: a folder of its own, not of the list
                     continue
                 bad.append("%s:%d %s" % (os.path.basename(p), line, text[:100]))
         self.assertEqual(bad, [], "a test module sets the path tests/paths.py sets (%s)" % ", ".join(names))
