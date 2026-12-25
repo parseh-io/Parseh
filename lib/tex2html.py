@@ -9333,8 +9333,10 @@ async function rgOwnEstimate() {
 async function rgOwnLoad() {
   if (!/^https?:$/.test(location.protocol)) return;
   const j = await rgOwnPost('state');
-  if (!j || !j.ok) {
-    // a device, a page opened from a file, an older server: the LLM's way alone
+  // a device (the app mode) glosses nothing itself: with no paired computer that can gloss the pair it is offered
+  // nothing of Parseh's, the LLM's way alone, as before part A
+  if (!j || !j.ok || (j.installed && j.installed.device && !j.sends)) {
+    // a device none can serve, a page opened from a file, an older server: the LLM's way alone
     RGOWN.on = false;
     $('#rgwayrow').hidden = true;
     rgWay('llm', true);
@@ -9352,7 +9354,9 @@ async function rgOwnLoad() {
   rgOwnSay(j.installed || {});
   // a job sent from here and not ended yet is followed again; one that ended is not shown: the page loaded since
   if (j.lent && !RGOWN.lent && (j.lent.state === 'waiting' || j.lent.state === 'taken')) rgOwnLent(j.lent);
-  rgWay(RGOWN.chose ? RGOWN.way : ((j.installed && j.installed.way) || 'llm'), true);
+  // the way asked for by the page itself (#parseh-gloss: a book just added with "Parseh itself") stands over the
+  // measured default: rgOpen loads the state again, and its answer used to land after rgWay('own') and undo it
+  rgWay(RGOWN.chose ? RGOWN.way : (RGOWN.asked || (j.installed && j.installed.way) || 'llm'), true);
   rgOwnTake(j.job);
 }
 async function rgOwnPoll() {
@@ -9501,6 +9505,7 @@ rgOwnLoad().then(() => {
   if (location.hash !== '#parseh-gloss') return;
   history.replaceState(null, '', location.pathname + location.search);
   if (!RGOWN.on || !$('#rgn') || $('#rgn').offsetParent === null) return;
+  RGOWN.asked = 'own';
   rgOpen(true, null, false);
   rgWay('own', true);
 });
