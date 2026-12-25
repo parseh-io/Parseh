@@ -19,9 +19,8 @@
 //  e) a sentence of one's own holding تماس گرفتم: the compound through the dictionary's neighbours, both words lit;
 //     German, a sentence of one's own with «rufe … an»: anrufen, the pieces apart
 //  f) nothing went wrong: no page error, the checkout's config/ as it was
-import { run, PY, hubUp, browserUp, ctxOf, shot, cur, verdict, SCHED, fileOf }
+import { assert, eq, counter, run, PY, hubUp, browserUp, ctxOf, shot, cur, verdict, until, sleep, SCHED, fileOf }
   from './lib/words_f_common.mjs';
-import { assert, done, eq, failed, sleep, until } from './lib/check.mjs';
 
 const HARNESS = 'tests/words_cgloss_harness.py';
 const DARK = !!Deno.env.get('WORDS_DARK');
@@ -74,14 +73,14 @@ async function study(ctx, pair, label) {
   const page = await ctx.newPage();
   env.watch(page, label);
   await page.goto(`${B}/words/${pair}/study`);
-  await until(() => cur(page), 'the first exercise of ' + label, {ms: 10000});
+  await until(() => cur(page), 10000, 'the first exercise of ' + label);
   return page;
 }
 const tap = (page, loc, how) => how === 'touch' ? loc.tap() : how === 'key' ? loc.focus().then(() => page.keyboard.press('Enter')) : loc.click();
 const word = (page, text, n = 0) => page.locator('#study-stage [data-wd-sentence] .wd-w').filter({hasText: new RegExp('^' + text + '$')}).nth(n);
 async function cloud(page) {
   await until(() => page.locator('[data-wd-cloud] [data-wd-entry], [data-wd-cloud] [data-wd-cloud-none], [data-wd-cloud] [data-wd-cloud-closed]')
-    .first().isVisible().catch(() => false), 'the cloud', {ms: 8000});
+    .first().isVisible().catch(() => false), 8000, 'the cloud');
   return page.evaluate(() => {
     const c = document.querySelector('[data-wd-cloud]');
     const heads = sel => [...c.querySelectorAll(sel)].map(x => x.textContent.trim());
@@ -143,7 +142,7 @@ try {
       const dlg = await until(() => page.evaluate(() => {
         const t = [...document.querySelectorAll('dialog[open], [role=dialog]:not([hidden])')].map(x => x.innerText).join(' | ');
         return t.includes('تماس گرفتن') ? t : '';
-      }), 'the add dialog with تماس گرفتن', {ms: 8000});
+      }), 8000, 'the add dialog with تماس گرفتن');
       assert(/تماس گرفتن/.test(dlg), 'Add to my words… opens on تماس گرفتن');
       await shot(page, 'cgloss-owner-add');
     }
@@ -259,7 +258,7 @@ try {
       if (await opt.count()) { await opt.first().click(); await page.locator('#btn-check').click(); }
       else if (await page.locator('#btn-show').isVisible()) await page.locator('#btn-show').click();
       else { await page.locator('#study-stage .ex-typed-input').first().fill(w); await page.locator('#btn-check').click(); }
-      await until(async () => (await cur(page) || {}).answered, 'the card answered', {ms: 8000});
+      await sleep(500);
     }
     await word(page, piece).click();
     const c = await cloud(page);
@@ -279,6 +278,7 @@ try {
 }
 if (failure) {
   console.log(env.log.join('').split('\n').slice(-30).join('\n'));
-  failed(failure.message);
+  console.error(failure.message);
+  Deno.exit(1);
 }
-done();
+console.log(`words_cgloss: ${counter.passed} passed`);

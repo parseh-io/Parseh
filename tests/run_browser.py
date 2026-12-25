@@ -454,8 +454,9 @@ def main(argv=None):
            "host": {"cpus": os.cpu_count(), "load": load, "system": platform.system()},
            "started": datetime.datetime.now().astimezone().isoformat(timespec="seconds"), "seconds": None,
            "checkout": None, "left_out": [left_entry(t) for t in left], "items": [],
-           "alone": alone, "slots": slots,
-           "setup": {"name": a.setup, "probe": probed, "parts": []} if a.setup else {"parts": part_names}}
+           "alone": alone, "slots": slots, "parts": part_names}
+    if a.setup:                     # tests-py's schema: a "setup" is a declared one, with its name and probe
+        rec["setup"] = {"name": a.setup, "probe": probed}
     # the checkout the run was started from, compared whole: the suites run in copies, so it must not change at all
     guard = Copy.__new__(Copy)
     guard.path, guard.keep, guard.kept = root, [], None

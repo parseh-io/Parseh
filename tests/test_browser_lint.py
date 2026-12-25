@@ -168,12 +168,11 @@ class Report(unittest.TestCase):
         for f in findings:
             by_rule.setdefault(f.rule, []).append(f)
         print("\nbrowser lint on today's tests/*.mjs:", ", ".join(f"{k} {len(v)}" for k, v in sorted(by_rule.items())))
-        # the cases the audit read by hand are found (the lint is not blind)
-        where = {(f.rule, f.path, f.line) for f in findings}
-        self.assertIn(("async-wait", "tests/nastaliq_words.mjs", 262), where)
-        self.assertIn(("skip-exit-0", "tests/latex_sheet.mjs", 29), where)
+        # the cases the audit read by hand were found then (each rule's own test above keeps the lint from going
+        # blind); stage 3 moved those suites, and a moved suite has no finding left
+        for moved in ("tests/nastaliq_words.mjs", "tests/latex_sheet.mjs", "tests/video_language.mjs"):
+            self.assertEqual([str(f) for f in findings if f.path == moved], [], moved + " is moved")
         self.assertEqual([f for f in findings if f.rule == "no-checks"], [], "the shared modules are in tests/lib/")
-        self.assertIn(("discarded-until", "tests/video_language.mjs", 82), where)
         if os.environ.get("PARSEH_LINT_STRICT") == "1":
             self.assertEqual([str(f) for f in findings], [])
 
