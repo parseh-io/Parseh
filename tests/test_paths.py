@@ -28,6 +28,17 @@ def top_level_edits(path):
     return out
 
 
+# A FOLDER OF ITS OWN: a module that imports from a folder not in tests/paths.py's list keeps its own line for it,
+# and says which here.  Every other top-level edit is one tests/paths.py makes.
+OWN_FOLDERS = {
+    "test_html_guide.py": "GUIDE",              # html-guide/ (engine)
+    "test_guide_published.py": "GUIDE",         # html-guide/
+    "test_project.py": "html-guide",            # html-guide/build.py, imported in a method
+    "test_licences.py": "html-guide",
+    "test_browser_lint.py": "HERE / 'lib'",     # tests/lib/ (browserlint.py, the browser lane's), not the product's lib
+}
+
+
 class TheTestsPath(unittest.TestCase):
     def test_no_two_folders_hold_a_module_of_the_same_name(self):
         seen = {}
@@ -54,7 +65,8 @@ class TheTestsPath(unittest.TestCase):
         bad = []
         for p in sorted(glob.glob(os.path.join(paths.TESTS, "test_*.py"))):
             for line, text in top_level_edits(p):
-                if "GUIDE" in text or "html-guide" in text:  # html-guide/: a folder of its own, not of the list
+                own = OWN_FOLDERS.get(os.path.basename(p))
+                if own and own in text:                     # a folder of its own, named above
                     continue
                 bad.append("%s:%d %s" % (os.path.basename(p), line, text[:100]))
         self.assertEqual(bad, [], "a test module sets the path tests/paths.py sets (%s)" % ", ".join(names))
