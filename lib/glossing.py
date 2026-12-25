@@ -940,6 +940,20 @@ def _choose_word(code, gloss, variety, u, ctx):
         if not any(e.get("key") == "form" for e in endings):
             endings = list(endings) + [{"span": list(u["span"]), "piece": "", "name": form_aux[1], "feature": "",
                                         "key": "form"}]
+    if (u.get("entry") or {}).get("dict") == "grammar":    # a compound the grammar table joined (units' GRAMMAR_COMPOUNDS,
+        try:                                            # «به صورت»): no dictionary has it, its row says it
+            import glossgrammar
+            head = (u.get("entry") or {}).get("headword") or u["lemma"]
+            rule = glossgrammar.vocabulary(base_code, gloss, head, head, upos, ctx=glossgrammar.context(
+                analysis, u["span"], sentence, lemma=head))
+        except (ImportError, AttributeError):
+            rule = {}
+        if rule is None or (rule or {}).get("gloss"):
+            w = _word(u, None, [], "grammar", endings, upos)
+            w["equivalent"] = (rule or {}).get("gloss") or ""
+            w["how"] = "the grammar table's compound"
+            w["voc_rule"] = rule        # None: on the Never gloss list, no vocabulary entry
+            return w, endings
     if (u["lemma"] in glossphrase.AUX.get(base_code, ()) or u["lemma"] in glossphrase.MODALS.get(base_code, {})) and \
             glossphrase.aux_equivalent(base_code, gloss, u["lemma"]):
         if u["kind"] in ("grammar", "word"):        # a verb of its own: said by its endings, or taken into its group
