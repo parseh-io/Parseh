@@ -24,6 +24,7 @@
 
    THE TREE is a new folder under TMPDIR, given as "{tree}" and as PARSEH_TEST_TREE; it is removed at stop() unless
    keep (or PARSEH_KEEP) is set.
+   PARSEH_LEXICON_DIR is a lexicon/ folder in it (the personal lexicon store, docs/glossing.md), unless env names one.
 
    THE CHECKOUT is compared, whole, before the server starts and after it stops, by tests-py's tests/checkoutguard.py
    (`save <file>` / `check <file>`: every file git ignores or does not track, and the tracked ones, by their bytes).
@@ -74,7 +75,8 @@ export async function startServer({harness, args = [], build = null, ready = '/'
     else guarded = true;
   }
   const fill = a => a.replace('{tree}', tree);
-  const envAll = {...env, PARSEH_TEST_TREE: tree};
+  // the personal lexicon store (lexicon/, docs/glossing.md) in the tree, never the checkout's; a suite may name its own
+  const envAll = {PARSEH_LEXICON_DIR: tree + '/lexicon', ...env, PARSEH_TEST_TREE: tree};
   const harnessPath = harness.startsWith('/') ? harness : root + '/' + harness;
   const drop = async () => {
     await Deno.remove(work, {recursive: true}).catch(() => {});

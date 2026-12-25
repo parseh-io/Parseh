@@ -59,6 +59,11 @@ SEED_DAY = "2026-12-05"                          # the day every exercise is dra
 
 def point(tmp):
     """Every store of the door's at the tree."""
+    # the personal lexicon store (lexicon/, docs/glossing.md) at the tree too, read at import and after it
+    os.environ["PARSEH_LEXICON_DIR"] = str(Path(tmp) / "lexicon")
+    for m in ("glosslexicon", "glosscorpus"):
+        if m in sys.modules:
+            sys.modules[m].LEXICON_DIR = os.environ["PARSEH_LEXICON_DIR"]
     import corpus
     import getarasaac
     import lookup
