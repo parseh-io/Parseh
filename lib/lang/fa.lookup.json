@@ -471,6 +471,126 @@
    "label": "{stem}, with ورمی- taken off"
   },
   {
+   "suffix": "ند",
+   "begins": [
+    "بر",
+    "در",
+    "فرا",
+    "فرو",
+    "باز",
+    "وا",
+    "ور"
+   ],
+   "note": "a preverb verb's present -ند taken off: its stem, as the tables list it",
+   "label": "{stem}, with -ند taken off",
+   "pos": [
+    "verb"
+   ],
+   "terminal": true,
+   "class": "verb",
+   "safe": false
+  },
+  {
+   "suffix": "ید",
+   "begins": [
+    "بر",
+    "در",
+    "فرا",
+    "فرو",
+    "باز",
+    "وا",
+    "ور"
+   ],
+   "note": "a preverb verb's present -ید taken off: its stem, as the tables list it",
+   "label": "{stem}, with -ید taken off",
+   "pos": [
+    "verb"
+   ],
+   "terminal": true,
+   "class": "verb",
+   "safe": false
+  },
+  {
+   "suffix": "یم",
+   "begins": [
+    "بر",
+    "در",
+    "فرا",
+    "فرو",
+    "باز",
+    "وا",
+    "ور"
+   ],
+   "note": "a preverb verb's present -یم taken off: its stem, as the tables list it",
+   "label": "{stem}, with -یم taken off",
+   "pos": [
+    "verb"
+   ],
+   "terminal": true,
+   "class": "verb",
+   "safe": false
+  },
+  {
+   "suffix": "م",
+   "begins": [
+    "بر",
+    "در",
+    "فرا",
+    "فرو",
+    "باز",
+    "وا",
+    "ور"
+   ],
+   "note": "a preverb verb's present -م taken off: its stem, as the tables list it",
+   "label": "{stem}, with -م taken off",
+   "pos": [
+    "verb"
+   ],
+   "terminal": true,
+   "class": "verb",
+   "safe": false
+  },
+  {
+   "suffix": "ی",
+   "begins": [
+    "بر",
+    "در",
+    "فرا",
+    "فرو",
+    "باز",
+    "وا",
+    "ور"
+   ],
+   "note": "a preverb verb's present -ی taken off: its stem, as the tables list it",
+   "label": "{stem}, with -ی taken off",
+   "pos": [
+    "verb"
+   ],
+   "terminal": true,
+   "class": "verb",
+   "safe": false
+  },
+  {
+   "suffix": "د",
+   "begins": [
+    "بر",
+    "در",
+    "فرا",
+    "فرو",
+    "باز",
+    "وا",
+    "ور"
+   ],
+   "note": "a preverb verb's present -د taken off: its stem, as the tables list it",
+   "label": "{stem}, with -د taken off",
+   "pos": [
+    "verb"
+   ],
+   "terminal": true,
+   "class": "verb",
+   "safe": false
+  },
+  {
    "prefix": "نمی",
    "pos": [
     "verb"
@@ -2903,5 +3023,5 @@
    "sound": "na"
   }
  ],
- "_reduce": "Each affix carries class, safe and label (forms lane, 12-25): the present rules kept as they behave, none safe; added the ezafe written ٔ / ۀ / ‌ی after a vowel (safe, and it ends the peel: زنانهٔ is زنانه, never زن), the Arabic plural -ات / -جات and the adjectival -ی (labelled, not safe). The negating غیر‑ and نا‑ and the verb prefix بر‑ were read and left out (a blind reader held نامناسب -> مناسب and برخیزد -> خاستن wrong)."
+ "_reduce": "Each affix carries class, safe and label (forms lane, 12-25): the present rules kept as they behave, none safe; added the ezafe written ٔ / ۀ / ‌ی after a vowel (safe, and it ends the peel: زنانهٔ is زنانه, never زن), the Arabic plural -ات / -جات and the adjectival -ی (labelled, not safe). The negating غیر‑ and نا‑ and the verb prefix بر‑ were read and left out (a blind reader held نامناسب -> مناسب and برخیزد -> خاستن wrong). Added 12-25 from the dict lane's read of the forms still missed: a preverb verb's present, which takes no be- and whose tables list only its stem (برگردد is برگرد): labelled, not safe. The glide ی of be- and na- before a stem in a vowel (بیاموزید is آموزید) was read and left out: the fold drops the ZWNJ of the privative بی‌ and resolve does not ask a rule's pos, so بی‌انگیزه became انگیزه (a blind reader, 4 of 21 wrong)."
 }
