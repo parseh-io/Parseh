@@ -199,6 +199,7 @@ import metered              # noqa: E402  the mobile-data rule for work resumed 
 laterpage = lazymod.module("laterpage") # noqa: E402  /later/, the flags across every book and video
 wordspage = lazymod.module("wordspage") # noqa: E402  /words/, the Words door's pages (a0.8.0, docs/words.md)
 wordsentences = lazymod.module("wordsentences")  # noqa: E402  /words/<pair>/sentences: your own (a0.8.5)
+dictdoor = lazymod.module("dictdoor")   # noqa: E402  /dictionary/, the Dictionary door (a0.8.7, docs/dictionary.md)
 wordstore = lazymod.module("wordstore") # noqa: E402  the Words door's schedules and counts (the hub's due count)
 import network              # noqa: E402  who may reach this Parseh, and on which port (§1.1, §3.3)
 import crosssite            # noqa: E402  and that only its own pages may write to it (§3.1)
@@ -685,6 +686,7 @@ STATIC_FILES |= {"/lib/vidlang.js"}
 # what Parseh chose in this sentence, drawn by the vocabulary tools (lib/glosspage.js, a0.8.7)
 STATIC_FILES |= {"/lib/glosspage.js"}
 STATIC_FILES |= {"/lib/glosscount.js"}   # how common each meaning is: the Reading help's row (a0.8.7)
+STATIC_FILES |= {"/lib/dictdoor.js", "/lib/dictdoor.css"}   # the Dictionary door's pages (lib/dictdoor.py, a0.8.7)
 # a YouTube video played in a YouTube tab beside the player, linked by the Parseh link extension (a0.8.3):
 # the player's YT.Player-shaped stand-in, and the player's side of the link
 STATIC_FILES |= {"/lib/ytbridge.js", "/youtube/lib/ytlink.js"}
@@ -1565,6 +1567,15 @@ def hub_page():
       each word comes back when it is due.</div>
       <div class="tags">%(nwdue)s</div>
     </a>
+    <!-- DICTIONARY (a0.8.7, lib/dictdoor.py): the seventh door, after Words -- each language's words explained
+         in that language, an entry translated and glossed on a button -->
+    <a class="door" href="/dictionary/">
+      <div class="dfa" lang="fa" data-lang="fa">&#x648;&#x627;&#x698;&#x647;&#x200C;&#x646;&#x627;&#x645;&#x647;</div>
+      <div class="dname">Dictionary</div>
+      <div class="dwhat">Each language's words explained in that language, by its own
+      dictionaries: an entry translated, or glossed by Parseh, at a press.</div>
+      <div class="tags"></div>
+    </a>
     <!-- REVIEW LATER (a0.5.0): the chunks flagged while reading or watching,
          on both layouts -- it is for studying, and a phone may flag, list,
          go to, remove, test itself and copy (docs/mobile.md) -->
@@ -1666,6 +1677,14 @@ def hub_page():
           <div class="m-tags">%(nwdue)s</div>
         </div>
         <div class="m-dfa" lang="fa" data-lang="fa">&#x648;&#x627;&#x698;&#x647;&#x200C;&#x647;&#x627;</div>
+      </a>
+      <a class="m-door" href="/dictionary/">
+        <div class="m-dtext">
+          <div class="m-dname">Dictionary</div>
+          <div class="m-dwhat">Words explained in their own language</div>
+          <div class="m-tags"></div>
+        </div>
+        <div class="m-dfa" lang="fa" data-lang="fa">&#x648;&#x627;&#x698;&#x647;&#x200C;&#x646;&#x627;&#x645;&#x647;</div>
       </a>
       <a class="m-door" href="/later/">
         <div class="m-dtext">
@@ -4836,6 +4855,10 @@ class Handler(SimpleHTTPRequestHandler):
             return studio.deckroutes.dispatch(self, method, path[len(decks_base):])
         # THE WORDS DOOR (a0.8.0, lib/wordspage.py): open to every device let in, as the decks are; a
         # pack is built on the reading help's terms, since it is made from the sentences that page gets
+        # THE DICTIONARY DOOR (a0.8.7, lib/dictdoor.py, docs/dictionary.md): the dictionaries in the language itself,
+        # open to every device let in, as the Words door is
+        if path == "/dictionary" or path.startswith("/dictionary/"):
+            return dictdoor.route(self, method, path, glossed=_glossed_in, root=ROOT)
         if path == "/words" or path.startswith("/words/"):
             if wordsentences.handles(path):     # YOUR OWN SENTENCES (a0.8.5, lib/wordsentences.py)
                 return wordsentences.route(self, method, path)
