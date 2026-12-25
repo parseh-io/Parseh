@@ -2510,6 +2510,10 @@ def _voc(code, w, sound, meaning=None):
     import texesc
     esc = getattr(texesc, "escape", None) or (lambda s: s)
     as_before = not (w["unit"]["kind"] == "grammar" or not w["equivalent"] or w.get("grammar_word"))
+    if as_before and "voc_rule" in w and len(w["unit"].get("words") or ()) <= 1 and (
+            w["voc_rule"] is None or w["voc_rule"].get("gloss")):
+        as_before = False               # one word: its row's reading (or its Never gloss) over the dictionary's
+        #                                 equivalent (the coordinator 12-25: hi इतना "so"); a unit of pieces, as before
     if "voc_rule" in w and not as_before and not _name_said(w):   # never for a name (glossing._name_said); GRAMMAR_VOC: the grammar lane's rule, for a function word only (a
         rule = w["voc_rule"]                # content word whose unit holds a clitic -- ب جريمة, نمی دانستن -- is
         if rule is None:                    # built as before)

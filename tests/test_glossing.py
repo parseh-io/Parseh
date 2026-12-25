@@ -742,6 +742,23 @@ class OnTheInstalledDictionary(unittest.TestCase):
                                                    enumerate(S3)], translation=dict(zip(S3, T3)), region=[]).get("رون"),
                          "Ron")
 
+    def test_the_grammar_rule_speaks_over_the_dictionary_for_one_word_never_for_a_piece(self):
+        # the coordinator 12-25: the rule's reading for a ONE-word function word beats the dictionary's equivalent (hi
+        # इतना "so", de dergleichen: entries the readers called wrong); a unit of several pieces whose first piece the
+        # parse tags (ب جريمة) keeps its own meaning, and a Never gloss answer for it removes nothing
+        def w(words, lemma, eq, rule, upos="DET"):
+            return {"unit": {"kind": "word", "lemma": lemma, "words": words, "span": [0, 5]}, "lemma": lemma,
+                    "upos": upos, "equivalent": eq, "endings": [], "sound": "", "senses_any": [{"text": eq}],
+                    "voc_rule": rule, "evidence": {"chose": "none"}}
+        rule = lambda g: {"gloss": g, "base": None, "label": ""}
+        self.assertEqual(G._voc("hi", w(["इतना"], "इतना", "so much", rule("so")), "itnā"), "\\dw{इतना}{itnā} so")
+        self.assertEqual(G._voc("de", w(["dergleichen"], "dergleichen", "the like", rule("such")), ""),
+                         "\\dw{dergleichen}{} such")
+        self.assertEqual(G._voc("hi", w(["इतना"], "इतना", "so much", None), "itnā"), "")
+        clitic = w(["ب", "جريمة"], "جريمة", "crime", rule("with"), upos="ADP")
+        self.assertEqual(G._voc("ar", clitic, "jarīma"), "\\dw{جريمة}{jarīma} crime")
+        self.assertEqual(G._voc("ar", dict(clitic, voc_rule=None), "jarīma"), "\\dw{جريمة}{jarīma} crime")
+
     def test_the_grammar_rule_never_gives_a_name_an_entry(self):
         # grammar's NameNoEntry (ca «si en Tom»: en + Tom tagged a function word took "tome" under GRAMMAR_VOC): the
         # rule is never asked for a word the engine calls a name; a function word that is no name keeps it
