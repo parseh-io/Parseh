@@ -181,8 +181,19 @@ def _paras(text, code, gloss, variety):
     return [[sentence_hash(c, gloss, x) for x in para] for para in split(text)]
 
 
+TEXT_MAX = 20000                        # characters: a text is something short; a longer one is a book (Add a book)
+
+
+def _short(text):
+    if len(text or "") > TEXT_MAX:
+        raise ValueError("A text is something short: at most %s characters. Make a longer one a book (Add a book)."
+                         % format(TEXT_MAX, ","))
+    return text
+
+
 def new_text(text, code, gloss, variety=None, title=None):
     """A text kept on the shelf -> its record."""
+    _short(text)
     now = time.time()
     rec = {"v": TEXT_V, "id": secrets.token_hex(6), "code": languages.get_or_default(code).code,
            "variety": (variety or None) and (variety.strip().lower() if languages.get_or_default(code).variety_of(
@@ -212,7 +223,7 @@ def change_text(folder, tid, text=None, title=None, code=None, variety=None, glo
         if gloss is not None:
             rec["gloss"] = gloss
         if text is not None:
-            rec["text"] = text
+            rec["text"] = _short(text)
         if title is not None:
             rec["title"] = title.strip() or _title(rec["text"])
         rec["paras"] = _paras(rec["text"], rec["code"], rec["gloss"], rec.get("variety"))
@@ -416,6 +427,54 @@ def _stamp(code, gloss, variety):
         return ""
 
 
+_HERE = {}                              # (code, gloss, variety) -> (when, levels, stamp, can): asked once a minute
+
+
+def here(code, gloss, variety=None):
+    """What this install glosses the pair with now -> (levels, stamp, can): the levels Parseh would use, core's
+    lexicon stamp, and whether it can gloss the pair here at all (never on another device: it sends a job)."""
+    key = (code, gloss, variety)
+    got = _HERE.get(key)
+    if got and time.time() - got[0] < 60:
+        return got[1], got[2], got[3]
+    levels, stamp, can = [], "", False
+    try:
+        import glossing
+        import glossjob
+        L = languages.get_or_default(code).code
+        if glossjob.installed(L, gloss, variety).get("can"):
+            _g, use = glossing._levels(L, gloss, variety, None)
+            levels, stamp, can = sorted(use), _stamp(L, gloss, variety), True
+    except Exception:                   # noqa: BLE001
+        traceback.print_exc()
+    _HERE[key] = (time.time(), levels, stamp, can)
+    return levels, stamp, can
+
+
+def better(code, gloss, record, variety=None, now=None):
+    """Why this install could now gloss a stored sentence better than it was glossed (docs/texts.md "Gloss again")
+    -> the reasons in words, or [] for none: a person's gloss, a sentence not glossed yet, or a pair this install
+    cannot gloss has none.  `now` is here()'s answer, where the caller asked it once for many records."""
+    rec = record or {}
+    if not rec.get("chunks") or rec.get("by") == "person":
+        return []
+    levels, stamp, can = now if now is not None else here(code, gloss, variety)
+    if not can:
+        return []
+    made = rec.get("made")
+    if not isinstance(made, dict):
+        return ["glossed by an older Parseh"]
+    try:
+        import glossjob
+        words = glossjob._LEVEL_WORDS
+    except Exception:                   # noqa: BLE001
+        words = {}
+    out = ["%s, installed since it was glossed" % words.get(n, n) for n in levels if n not in (made.get("levels") or ())]
+    if stamp and made.get("sources") not in (None, stamp):
+        out.append("the dictionaries changed")
+    return out
+
+
 def _translation(code, gloss, s):
     """The whole sentence's translation, where a translator is installed: {text, by}, or None."""
     try:
@@ -463,7 +522,7 @@ def _work(t):
     code, gloss, variety, source = a["code"], a["gloss"], a.get("variety"), a.get("source")
     c = code_of(code, variety)
     L = languages.get_or_default(c)
-    todo = [x for x in a["sentences"] if sentence(c, gloss, x) is None or not sentence(c, gloss, x).get("chunks")]
+    todo = [x for x in a["sentences"] if _wanted(sentence(c, gloss, x), a.get("again"))]
     if source:
         name_sentences(c, gloss, [sentence_hash(c, gloss, x) for x in a["sentences"]], source)
     total = len(todo)
@@ -490,14 +549,22 @@ def _work(t):
 tasks.resumer(KIND, _work)
 
 
-def gloss_sentences(code, gloss, sentences, source, variety=None):
+def _wanted(rec, again):
+    """A sentence the task glosses: one with no chunks yet, and with `again` one Parseh glossed (never a person's)."""
+    if not (rec or {}).get("chunks"):
+        return True
+    return bool(again) and rec.get("by") != "person"
+
+
+def gloss_sentences(code, gloss, sentences, source, variety=None, again=False):
     """Gloss here, with Parseh's engine, the sentences not in the store yet -> the task's id, or None where every one
-    is kept already (they are named by `source` either way).  Raises ValueError where this computer cannot gloss the
-    pair (the page then sends a `gloss` job)."""
+    is kept already (they are named by `source` either way).  again=True glosses anew those Parseh glossed (Gloss
+    again; a person's are never touched), the old record standing until the new one is written.  Raises ValueError
+    where this computer cannot gloss the pair (the page then sends a `gloss` job)."""
     import glossjob
     c = code_of(code, variety)
     ss = [re.sub(r"\s+", " ", x).strip() for x in sentences if x and x.strip()]
-    if all((sentence(c, gloss, x) or {}).get("chunks") for x in ss):
+    if not any(_wanted(sentence(c, gloss, x), again) for x in ss):
         if source:
             name_sentences(c, gloss, [sentence_hash(c, gloss, x) for x in ss], source)
         return None
@@ -506,6 +573,7 @@ def gloss_sentences(code, gloss, sentences, source, variety=None):
         raise ValueError(got.get("say") or "Parseh cannot gloss this pair on this computer")
     L = languages.get_or_default(code)
     return tasks.start(KIND, "Starting", _work, resume={"kind": KIND, "code": L.code, "gloss": gloss,
-                                                        "variety": variety, "sentences": ss, "source": source},
+                                                        "variety": variety, "sentences": ss, "source": source,
+                                                        "again": bool(again)},
                        label="Glossing %d sentence%s with Parseh" % (len(ss), "" if len(ss) == 1 else "s"),
                        act="build", code=L.code, gloss=gloss)

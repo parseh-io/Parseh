@@ -316,6 +316,12 @@ FORMATS = {
                       "the translated sentences, as Parseh builds them (corpus/)"),
     "parseh-components": ("lib/getdecomposition.py", "PACK_FORMAT",
                           "the parts Chinese characters and kanji are built from (components/)"),
+    # the Texts shelf (a0.8.7, docs/texts.md): a text, and a sentence's gloss shared by every text and entry
+    "parseh-texts": ("lib/texts.py", "TEXT_V",
+                     "the texts you pasted on the Texts shelf (texts/<language>/)"),
+    "parseh-sentences": ("lib/texts.py", "SENTENCE_V",
+                         "the sentences Parseh or you glossed, shared by texts and dictionary entries "
+                         "(texts/sentences/)"),
     "parseh-synonyms": ("lib/getsyn.py", "FORMAT",
                         "the English synonyms that match a machine translation's words to a "
                         "chunk's (mt/synonyms.en.json)"),

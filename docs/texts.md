@@ -150,6 +150,18 @@ be done with it.
   (`parseh_book_from_text`); the person makes the book there with its own buttons, and the text stays on the shelf.
   On another device, *Add a book* is the same page and drafts the book there, as every device let in may.
 
+## What the app must do itself
+
+The pages serve the app as they serve a browser. Three things are the app's, written out in `docs/app.md`, "The
+Texts shelf in the app":
+
+- Back: `/texts/` is a top shelf, `/texts/<folder>/<id>/` goes back in history. The page takes Back first for an open
+  chunk sheet.
+- Come back from the background: `onResume` makes the page read the text again, so glosses that arrived by sync
+  meanwhile are drawn.
+- Shared into Texts: an `ACTION_SEND` `text/plain` receiver that brings Parseh to `/texts/#paste=<the text>` (at most
+  `TEXT_MAX`, 20,000 characters). The page fills the box and guesses the language. Nothing is kept until *Keep it*.
+
 ## What a device may do
 
 On another device (the app mode, and a device's browser on the mobile layer):
@@ -178,10 +190,17 @@ texts.chunks(sentences, code, variety=None) -> [[chunk, ...], ...]   # THE cut: 
 texts.sentence_hash(code, gloss, s) -> "a1b2…"            # 20 hex
 texts.sentence(code, gloss, s) -> record or None          # the store, by the hash
 texts.keep_sentence(code, gloss, s, record, source)       # writes it; `source` = "dictionary:<entry id>" or "text:<key>/<id>"
-texts.gloss_sentences(code, gloss, sentences, source) -> job or task id
-                                                          # those not in the store, here (Parseh's engine) or as a
-                                                          # `gloss` job with {"surface": "sentences", "code", "gloss",
-                                                          # "sentences": [...], "source"}
+texts.gloss_sentences(code, gloss, sentences, source, variety=None, again=False) -> task id or None
+                                                          # those not in the store, here (Parseh's engine); raises
+                                                          # ValueError where it cannot, and the caller sends the
+                                                          # `gloss` job {"surface": "sentences", "code", "gloss",
+                                                          # "sentences": [...], "source", "again"?}.  again=True:
+                                                          # those Parseh glossed too (never a person's), the old
+                                                          # record standing until the new one is written
+texts.here(code, gloss, variety=None) -> (levels, stamp, can)   # what this install glosses the pair with now
+texts.better(code, gloss, record, variety=None, now=None) -> ["the dictionaries changed", ...]
+                                                          # why Gloss again would do better; [] for none (a
+                                                          # person's, not glossed, or a pair it cannot gloss here)
 texts.name_sentences(code, gloss, hashes, source)        # an entry names these (refreshed when it is kept again)
 texts.unname(code, gloss, source)                        # the entry is gone: it names nothing
 texts.sources(code, gloss, hash) -> ["dictionary:…", "text:…"]   # who names it: the tidy-up keeps it while any does
@@ -194,6 +213,8 @@ texts.tidy(now=None) -> ["<code>-<gloss>/<hash>", ...]   # the daily tidy-up: wh
 - `source` is kept in a small index beside the store: `texts/sentences/<code>-<gloss>/sources.json`, holding
   `{"sources": {source: [hash, ...]}, "unnamed": {hash: since}}`. It is not synced: each install keeps its own.
   A text's sentences are counted from the texts themselves, never from the index.
+- A text holds at most `texts.TEXT_MAX` (20,000) characters: longer, `new_text` and `change_text` refuse it in
+  words that point to *Add a book*.
 - `gloss_sentences` glosses one sentence per call to the engine, so a shared record never depends on the sentences
   asked with it. It answers None where every sentence is kept already, and raises where this computer cannot gloss
   the pair: the page then sends the `gloss` job.

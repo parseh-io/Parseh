@@ -256,16 +256,25 @@ class Doors(Tree):
                                  "text:persian/" + t["id"])])
 
     def test_gloss_again_where_this_install_could_do_better(self):
-        import textspage
         rec = {"chunks": [{"fa": "x"}], "by": "parseh", "made": {"levels": ["dictionary"], "sources": "S1"}}
-        self.assertTrue(textspage.better(rec, ["dictionary", "translator"], "S1"), "a translator added")
-        self.assertTrue(textspage.better(rec, ["dictionary"], "S2"), "the dictionaries rebuilt")
-        self.assertFalse(textspage.better(rec, ["dictionary"], "S1"))
-        self.assertTrue(textspage.better({"chunks": [{"fa": "x"}], "by": "parseh"}, ["dictionary"], "S1"),
-                        "no made: an older engine")
-        self.assertFalse(textspage.better(dict(rec, by="person"), ["dictionary", "translator"], "S2"),
-                         "a person's gloss is never offered again")
+        b = lambda r, levels, stamp, can=True: texts.better("fa", "en", r, now=(levels, stamp, can))
+        self.assertEqual(b(rec, ["dictionary", "translator"], "S1"), ["a translator, installed since it was glossed"])
+        self.assertEqual(b(rec, ["dictionary"], "S2"), ["the dictionaries changed"])
+        self.assertEqual(b(rec, ["dictionary"], "S1"), [])
+        self.assertEqual(b({"chunks": [{"fa": "x"}], "by": "parseh"}, ["dictionary"], "S1"), ["glossed by an older Parseh"])
+        self.assertEqual(b(dict(rec, by="person"), ["dictionary", "translator"], "S2"), [], "a person's: never again")
+        self.assertEqual(b(rec, ["dictionary", "translator"], "S2", can=False), [], "a pair it cannot gloss here")
 
+    def test_again_glosses_parsehs_sentences_anew_and_never_a_persons(self):
+        done = []
+        texts.keep_sentence("fa", "en", "یک.", {"chunks": [{"fa": "یک.", "en": "one"}], "by": "parseh"}, "t:a")
+        texts.keep_sentence("fa", "en", "دو.", {"chunks": [{"fa": "دو.", "en": "two!"}], "by": "person"}, "t:a")
+        with mock.patch.object(texts.tasks, "start", lambda kind, line, work, resume=None, **k: done.append(resume) or "T"), \
+                mock.patch("glossjob.installed", lambda *a, **k: {"can": True}):
+            self.assertIsNone(texts.gloss_sentences("fa", "en", ["یک.", "دو."], "t:a"), "both glossed: nothing to do")
+            self.assertEqual(texts.gloss_sentences("fa", "en", ["یک.", "دو."], "t:a", again=True), "T")
+        self.assertTrue(done[0]["again"])
+        self.assertEqual([x for x in done[0]["sentences"] if texts._wanted(texts.sentence("fa", "en", x), True)], ["یک."])
 
 if __name__ == "__main__":
     unittest.main()

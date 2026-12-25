@@ -1196,7 +1196,7 @@ def _run_gloss_sentences(rec, say):
             raise JobFailed("no sentences to gloss")
     t0 = time.time()
     try:
-        tid = texts.gloss_sentences(code, gloss, sentences, source, variety)
+        tid = texts.gloss_sentences(code, gloss, sentences, source, variety, again=bool(a.get("again")))
     except ValueError as e:
         raise JobFailed(str(e))
     if tid is None:

@@ -54,32 +54,11 @@ def _langs():
     return out, glosses
 
 
-def better(rec, levels_now, stamp_now):
-    """Whether this install could now gloss a stored sentence better (docs/texts.md "Gloss again")."""
-    made = (rec or {}).get("made")
-    if not (rec or {}).get("chunks") or rec.get("by") == "person":
-        return False
-    if not isinstance(made, dict):
-        return True                     # written before `made` existed: an older engine
-    if set(levels_now or ()) - set(made.get("levels") or ()):
-        return True
-    return bool(stamp_now) and made.get("sources") not in (None, stamp_now)
-
-
 def _here(code, gloss, variety):
-    """(levels, stamp, can) of this install for the pair: what a Gloss again compares with."""
+    """(levels, stamp, can) of this install for the pair (texts.here); a device glosses nothing itself."""
     if _app():
         return [], "", False
-    try:
-        import glossing
-        import glossjob
-        got = glossjob.installed(code, gloss, variety)
-        if not got.get("can"):
-            return [], "", False
-        _g, use = glossing._levels(code, gloss, variety, None)
-        return sorted(use), texts._stamp(code, gloss, variety), True
-    except Exception:                   # noqa: BLE001
-        return [], "", False
+    return texts.here(code, gloss, variety)
 
 
 def text_view(folder, tid):
@@ -93,7 +72,7 @@ def text_view(folder, tid):
         row = []
         for s in para:
             rec = texts.sentence(c, t["gloss"], s)
-            b = can and better(rec, levels, stamp)
+            b = bool(texts.better(t["code"], t["gloss"], rec, t.get("variety"), now=(levels, stamp, can)))
             if rec and isinstance(rec.get("made"), dict):     # the levels in the words glossjob says them in
                 rec = dict(rec, made=dict(rec["made"], said=_level_words(rec["made"].get("levels"))))
             row.append({"h": texts.sentence_hash(c, t["gloss"], s), "s": s, "record": rec, "better": b})
@@ -204,16 +183,16 @@ def _gloss(h, body, lend):
         return h.send_json({"ok": False, "error": "no such text"}, 404)
     c = texts.code_of(t["code"], t.get("variety"))
     ss = [s for _h, s in texts.text_sentences(t)]
-    if body.get("again"):               # Gloss again: those this install could now do better are glossed afresh
-        levels, stamp, can = _here(t["code"], t["gloss"], t.get("variety"))
-        ss_again = [s for s in ss if can and better(texts.sentence(c, t["gloss"], s), levels, stamp)]
-        for s in ss_again:
-            _forget_chunks(c, t["gloss"], s)
+    again = bool(body.get("again"))
+    if again:                           # Gloss again: only those this install could now do better, glossed afresh
+        now = _here(t["code"], t["gloss"], t.get("variety"))
+        ss = [s for s in ss if texts.better(t["code"], t["gloss"], texts.sentence(c, t["gloss"], s), t.get("variety"),
+                                            now=now)]
     source = "text:%s/%s" % (folder, tid)
     why = ""
     if not _app():
         try:
-            tk = texts.gloss_sentences(t["code"], t["gloss"], ss, source, t.get("variety"))
+            tk = texts.gloss_sentences(t["code"], t["gloss"], ss, source, t.get("variety"), again=again)
             return h.send_json({"ok": True, "task": tk, "done": tk is None})
         except ValueError as e:
             why = str(e)
@@ -224,19 +203,6 @@ def _gloss(h, body, lend):
     title = "Gloss the text «%s»" % t["title"]
     return lend("gloss", {"surface": "text", "code": t["code"], "gloss": t["gloss"], "variety": t.get("variety")},
                 why, title, "text:%s/%s" % (folder, tid), body)
-
-
-def _forget_chunks(code, gloss, s):
-    """A Gloss again: the stored chunks of Parseh's go (the translation stays), so the engine writes them afresh."""
-    import time as _t
-    h = texts.sentence_hash(code, gloss, s)
-    p = os.path.join(texts._pair_dir(code, gloss), h + ".json")
-    with texts._LOCK:
-        rec = texts._read(p)
-        if rec and rec.get("by") != "person":
-            rec = {k: v for k, v in rec.items() if k not in ("chunks", "made", "by", "reviewed")}
-            rec["chunks"], rec["at"] = [], _t.time()
-            texts._write(p, rec)
 
 
 def page(folder=None, tid=None):
