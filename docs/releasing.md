@@ -324,11 +324,14 @@ that wrote there would write into the copy). Both runners, Python and browser, a
   language's bilingual dictionary, the Arabic varieties' (`ar.egy`, `ar.lev`, `ar.gulf`, `ar.mor`), Persian's sound
   list (`fa.sounds.kaamel`) and every own dictionary (`ar.own.wiktionary`, `ar.own.wikidata`, `ca`, `de`, `es`,
   `fa`, `fr`, `hi`, `it`, `ja`, `tr` `.own.wiktionary`, `tr.own.kenet`, `zh.own.wiktionary`, `zh.own.moe`); and
-  `analysis/`, `stt/`, `sentmodel/`, `glossmodel/`, `corpus/`, `mt/`. The list is the product's own registry's
+  `analysis/`, `stt/`, `sentmodel/`, `glossmodel/`, `corpus/`, `mt/`; and a writer that may write, in the product's
+  own words: the writing model's record earns `write` for some language (`glossmodel.earned_jobs`, with the model
+  file it names) and the llama.cpp runtime is there to run it (`llm-scoring/runtime`). The list is the product's own registry's
   (`tests/setups.py` `full_dictionaries()`, from `lib/languages.json` and `lib/owndict.py`), so a dictionary added
   to Parseh joins it, and `--setup full` refuses a copy that lacks any of it, naming what it lacks. Check a laid copy
   before the run with `python3 tests/run.py --setup full --list` (exit 2 and the list when it is not full). The
-  release run of 2026-12-25 was made in a "full" copy without eleven own dictionaries, and nothing said so.
+  release run of 2026-12-25 was made in a "full" copy without eleven own dictionaries, and nothing said so;
+  a copy with the writing record but no runtime made the converb red of that run green.
 
 A copy's folders may be copied or linked in (a link file by file for `dict/`, a link for each other folder).
 `tests/parts.py` is one way to lay such a copy from the parts kept for the tests; it is not a second set-up.

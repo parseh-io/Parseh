@@ -25,6 +25,12 @@ class ACopysOwnInstalls(unittest.TestCase):
         p = mock.patch.dict(os.environ, {"PARSEH_TEST_PARTS": ""})
         p.start()
         self.addCleanup(p.stop)
+        # a temporary tree has no code to ask of its writer (setups.writer runs the copy's own glossmodel): a writer
+        # that may write, unless a test says otherwise
+        self.writer = {"record": True, "model": "a model", "jobs": {"fa": ["write"]}, "runtime": True}
+        w = mock.patch.object(setups, "writer", lambda checkout: self.writer)
+        w.start()
+        self.addCleanup(w.stop)
 
     def got(self):
         return setups.probe(checkout=self.root)
@@ -59,6 +65,18 @@ class ACopysOwnInstalls(unittest.TestCase):
         self.assertEqual(len(said), 1, said)
         self.assertIn("lacks 2", said[0])
         self.assertIn("tr.own.kenet, zh.own.moe", said[0])
+
+    def test_a_full_copy_whose_writer_may_not_write_is_not_full(self):
+        # the converb red of the release run came from fin-B's writer (earned writing, its runtime there); a copy
+        # with the record but without llm-scoring/runtime wrote nothing and was green
+        self.everything()
+        self.writer = dict(self.writer, runtime=False)
+        self.assertEqual(setups.problems("full", self.got()),
+                         ["the llama.cpp runtime is not installed (llm-scoring/runtime): the writer cannot run"])
+        self.writer = dict(self.writer, runtime=True, jobs={})
+        said = setups.problems("full", self.got())
+        self.assertEqual(len(said), 1, said)
+        self.assertIn("no writer that may write", said[0])
 
     def test_no_dictionary_is_neither(self):
         tree(self.root, "dict/.gitkeep")

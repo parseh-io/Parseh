@@ -62,6 +62,39 @@ def full_dictionaries():
     return out
 
 
+# "A WRITER THAT MAY WRITE", in the product's own words, asked of the copy in the copy's own code: the writing
+# model's record earns "write" or "write_alone" for some language (glossmodel.earned_jobs, which also wants the model
+# file the record names) and the llama.cpp runtime is there to run it (glossmodelwrite.runtime_python:
+# llm-scoring/runtime).  A glossmodel/ folder alone is not it: the converb red of the release run came from fin-B's
+# writer, with earned writing, which a copy holding only the sentence model does not have.
+_WRITER_CODE = """
+import json, sys
+sys.path[:0] = ["lib", "."]
+import glossmodel, glossmodelwrite, languages
+rec = glossmodel.writing_record()
+jobs = {c: [j for j in glossmodel.earned_jobs(c, None, rec) if j in ("write", "write_alone")]
+        for c in sorted(languages.LANGS)} if rec else {}
+print(json.dumps({"record": bool(rec), "model": (rec or {}).get("name"),
+                  "jobs": {c: j for c, j in jobs.items() if j},
+                  "runtime": bool(glossmodelwrite.runtime_python())}))
+"""
+
+
+def writer(checkout):
+    """What the copy's own code says of its writing model -> {"record", "model", "jobs": {code: [job]}, "runtime"},
+    or {"error": why}."""
+    import json
+    import subprocess
+    import sys
+    env = {k: v for k, v in os.environ.items() if k not in ("PARSEH_SANDBOX", "PARSEH_SANDBOX_TRACKED", "PYTHONPATH")}
+    r = subprocess.run([sys.executable, "-c", _WRITER_CODE], cwd=str(checkout), env=env, capture_output=True,
+                       text=True, timeout=120)
+    try:
+        return json.loads(r.stdout.strip().splitlines()[-1])
+    except (IndexError, ValueError):
+        return {"error": (r.stderr.strip().splitlines() or ["no answer"])[-1]}
+
+
 def probe_checkout(checkout):
     """What a copy has installed, in the same shape as a parts folder's probe."""
     root = Path(checkout)
@@ -128,6 +161,15 @@ def problems(name, got):
             for kind in FULL_FOLDERS:
                 if kind not in ("analysis", "sentmodel", "mt") and not k.get(kind):
                     said.append("%s/ is empty or missing: a full set-up has it" % kind)
+            w = writer(got["folder"])
+            if "error" in w:
+                said.append("the writing model could not be asked: %s" % w["error"])
+            else:
+                if not w["jobs"]:
+                    said.append("no writer that may write: the writing model's record earns no write job (%s): a "
+                                "full set-up has one" % (w["model"] or "no record"))
+                if not w["runtime"]:
+                    said.append("the llama.cpp runtime is not installed (llm-scoring/runtime): the writer cannot run")
             lacks = [d for d in full_dictionaries() if d not in (k.get("dict") or [])]
             if lacks:
                 said.append("dict/ lacks %d of what Parseh can install: %s (a full set-up has every one)"
