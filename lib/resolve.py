@@ -278,7 +278,11 @@ def _forms(code, key, kind, x, c, form, engine, how0):
                 h, " (%s)" % note if note else ""))], FORM))
     if out or engine is None or kind == "engine":
         return out
-    for _eid, h, note in _engine_form_heads(engine, form):
+    for eid, h, note in _engine_form_heads(engine, form):
+        # the engine says which word the form is, part of speech and all: the own entry reached from its head (an
+        # unvowelled fold, a form row) must be that word -- never a verb for its noun (Arabic النمر is a form of the
+        # noun نمر; نَمُرُّ "we pass", of أَمَرَّ, folds the same; the read of 12-25)
+        hp = (engine.execute("SELECT pos FROM entry WHERE id = ?", (eid,)).fetchone() or ("",))[0] or ""
         got = _written(code, key, kind, x, c, h, how0)
         if not got and kind == "own":
             got = _own_form_rows(code, key, x, c, h, how0, set())
@@ -294,6 +298,9 @@ def _forms(code, key, kind, x, c, form, engine, how0):
                     spelt = "; spelled %s here: %s" % (v, why)
                     break
         for cnd in got:
+            cp = _pos_of(kind, c, cnd, None) if hp else ""
+            if hp and cp and cp != hp:
+                continue
             if cnd["id"] not in seen:
                 seen.add(cnd["id"])
                 cnd["how"] = how0 + [_step("bilingual-form", "form of %s%s%s" % (
@@ -328,8 +335,11 @@ def _lemmas(code, form):
                 # ONE token or nothing: a form the analyzer cuts into several is several words, and no piece's
                 # lemma is its own (Japanese 前妻殺し -> 前, Chinese 不可能 -> 不; the read of 12-25)
                 for t in toks if len(toks) == 1 else ():
-                    got += [c.get("lemma") for c in t.get("candidates") or ()]
+                    # the analyzer's own choice first, then its syntactic words, then the other readings: Arabic
+                    # عمره lists the verb عَمَرَ first and selects عُمْر, age (the read of 12-25: 7 of 8)
+                    got += [(t.get("selection") or {}).get("lemma")]
                     got += [w.get("lemma") for w in t.get("words") or ()]
+                    got += [c.get("lemma") for c in t.get("candidates") or ()]
         except Exception:       # noqa: BLE001  an analyzer that fails says nothing
             got = []
         _LEMMAS[k] = [l for l in dict.fromkeys(got) if l and l != form]

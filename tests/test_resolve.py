@@ -60,6 +60,7 @@ class Persian(Own):
         # Arabic لديه: the engine dictionary's form row names لدى, which the own dictionary holds only as a form row
         # of another word -- the head is followed through this source's own form rows too (ar 83 forms lost, 12-25)
         engine = mock.MagicMock()
+        engine.execute.return_value.fetchone.return_value = ("",)   # a head of no stated part of speech
         with mock.patch.object(resolve, "_engine_form_heads",
                                side_effect=lambda c, w: [(1, "نگاهی", "")] if w == "نگاهیش" else []), \
              mock.patch.object(resolve, "_sources", side_effect=lambda code, s: [
@@ -73,6 +74,7 @@ class Persian(Own):
         # Hindi मंज़िलें: the engine's form row names मंज़िल, which the own dictionary spells मंजिल (the forms lane,
         # 12-25): the head's letters variants are asked, and the answer says which spelling it took
         engine = mock.MagicMock()
+        engine.execute.return_value.fetchone.return_value = ("",)   # a head of no stated part of speech
         with mock.patch.object(resolve, "_engine_form_heads",
                                side_effect=lambda c, w: [(1, "کتیب", "")] if w == "کتیبها" else []), \
              mock.patch.object(resolve, "_variants",
@@ -173,6 +175,12 @@ class Persian(Own):
         self.assertEqual(sorted((c["headword"], c["depth"]) for c in got),
                          [("دستور", resolve.PEEL), ("قاعده", resolve.PEEL)])
         self.assertTrue(all(c["label"].startswith("one of several:") for c in got))
+        # the reader asked for the word as written (via_forms=False) still gives the pages it redirects to, labelled
+        # (the present reader gives them; zh 你们 -> 你們, 妳們 was lost, 12-25)
+        with mock.patch.object(resolve, "OWN_READER", True):
+            es = owndict.entries("fa", "قانونی", via_forms=False)
+        self.assertEqual(sorted(e["headword"] for e in es), ["دستور", "قاعده"])
+        self.assertTrue(all(e["how"][-1]["step"] == "redirect" for e in es))
 
     def test_a_pointer_leads_to_the_entry_it_names_and_keeps_its_own(self):
         # «جِ قانون»: the plural's own line stays, and قانون is reached from it
@@ -282,6 +290,46 @@ class TheAnalyzersLemmaIsOfOneToken(unittest.TestCase):
         self.assertEqual(self.lemmas([{"candidates": [{"lemma": "殺す"}, {"lemma": "殺し"}]}]), ["殺す", "殺し"])
         self.assertEqual(self.lemmas([{"candidates": [], "words": [{"lemma": "و"}, {"lemma": "كتاب"}]}]),
                          ["و", "كتاب"])
+
+    def test_the_analyzers_own_choice_comes_first(self):
+        # Arabic عمره: the candidates list عَمَرَ (a verb) first, the analyzer SELECTS عُمْر (age) -- the read of 12-25
+        # found the selection right in 7 of 8 Arabic forms whose first candidate was wrong (يَد, رَأَى, قَلْم, لَعْق ...)
+        self.assertEqual(self.lemmas([{"candidates": [{"lemma": "عَمَرَ"}, {"lemma": "عَمَّرَ"}], "words": [{"lemma": "عُمْر"}],
+                                       "selection": {"lemma": "عُمْر"}}])[:1], ["عُمْر"])
+        self.assertEqual(self.lemmas([{"candidates": [{"lemma": "بَيْد"}], "words": [{"lemma": "يَد"}]}])[:1], ["يَد"])
+
+
+class TheEnginesFormRowKeepsItsPartOfSpeech(Own):
+    """The engine's form row says which word a form is, part of speech and all: النمر is a form of نمر, a NOUN; the own
+    source reached from it through an unvowelled fold must be that word, never a verb whose form folds the same (نَمُرُّ
+    "we pass", of أَمَرَّ).  The read of 12-25: Arabic 10 of 28 wrong landings by this step (قال -> قِلْي, عالية -> عَالَ)."""
+
+    def setUp(self):
+        super().setUp()
+        import sqlite3
+        w = owndict.Writer(owndict.path_for("ar.wiktionary"), "ar")
+        w.add({"word": "أَمَرَّ", "pos": "verb", "senses": [sense("جعله يمر.")]})
+        w.add({"word": "كِتَاب", "pos": "noun", "senses": [sense("مجموعة صحف.")]})
+        w.form("نَمُرُّ", "أَمَرَّ", ["first-person", "plural"])
+        w.form("كِتَابٌ", "كِتَاب", ["nominative"])
+        w.close({"name": "Arabic Wiktionary", "rules": "3", "language": "ar"})
+        self.engine = sqlite3.connect(":memory:")
+        self.engine.executescript(
+            "CREATE TABLE entry (id INTEGER PRIMARY KEY, headword TEXT, pos TEXT);"
+            "CREATE TABLE form (form TEXT, entry_id INTEGER, note TEXT);"
+            "INSERT INTO entry VALUES (1, 'نمر', 'noun'), (2, 'كتابة', 'noun'), (3, 'كتابٌ', '');"
+            "INSERT INTO form VALUES ('النمر', 1, 'definite'), ('الكتاب', 3, 'definite');")
+        self.own = sqlite3.connect(owndict.path_for("ar.wiktionary"))
+        self.x = owndict.declared("ar.wiktionary")[1]
+
+    def heads(self, form):
+        return [c["headword"] for c in resolve._forms("ar", "ar.wiktionary", "own", self.x, self.own, form, self.engine, [])]
+
+    def test_a_verb_never_answers_for_the_engines_noun(self):
+        self.assertEqual(self.heads("النمر"), [])
+
+    def test_a_head_of_no_stated_part_of_speech_is_not_refused(self):
+        self.assertEqual(self.heads("الكتاب"), ["كِتَاب"])
 
 if __name__ == "__main__":
     unittest.main()

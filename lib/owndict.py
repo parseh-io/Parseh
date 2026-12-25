@@ -1295,12 +1295,17 @@ def _entries(code, word, via_forms, usual_first):
 _VIA = {"as-written": "", "spelling": "", "redirect": "redirect", "form-row": "form", "bilingual-form": "form"}
 
 
+_THE_WORD_ITSELF = ("as-written", "spelling", "redirect", "variant")
+
+
 def _resolved(code, word, via_forms):
     import resolve
     own = ["%s.%s" % (code, x["key"]) for x, _c in _open(code)]
     out = []
     for cd in resolve.find(code, word, sources=own, forms_too=via_forms):
-        if not via_forms and cd["depth"] > resolve.AS_WRITTEN:
+        # as written: the word itself in any of its spellings -- the form, its fold, its redirects (a page sending to
+        # several, labelled), its variants (zh 你们 -> 你們) -- never a form row, the analyzer's lemma or the peel
+        if not via_forms and cd["how"][-1]["step"] not in _THE_WORD_ITSELF:
             continue
         e = entry(code, cd["id"])
         if e is None:
