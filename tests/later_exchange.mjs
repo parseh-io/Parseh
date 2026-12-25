@@ -1,5 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 import { chromium } from 'npm:playwright-core@1.52.0';
+import { assert, check, done, eq, failed, sleep } from './lib/check.mjs';
+import { startServer } from './lib/server.mjs';
 import { startDevice, settle } from './lib/applaunch.mjs';
 // Run: CHROME_BIN=/path/to/chrome PARSEH_PYTHON=/path/to/python3 deno run --allow-all tests/later_exchange.mjs
 //      LATER_SHOTS=<dir> saves the screenshots; --forms phone,tablet narrows part b)
@@ -29,15 +31,7 @@ const argi = Deno.args.indexOf('--forms');
 const FORMS4 = (argi >= 0 ? Deno.args[argi + 1] : 'phone,phone-sideways,tablet,tablet-sideways').split(',');
 const TMP = await Deno.makeTempDir({prefix: 'parseh-later-x-'});
 const td = new TextDecoder();
-let passed = 0;
 const failures = [];
-const assert = (v, m) => { if (!v) throw Error('FAIL: ' + m); passed++; console.log('  ok', m); };
-const eq = (a, b, m) => {
-  if (JSON.stringify(a) !== JSON.stringify(b)) throw Error(`FAIL: ${m}\n     got  ${JSON.stringify(a)}\n     want ${JSON.stringify(b)}`);
-  passed++;
-  console.log('  ok', m);
-};
-const sleep = ms => new Promise(r => setTimeout(r, ms));
 const FIX = root + '/tests/fixtures/later-exchange/';
 const SAMPLE = await Deno.readFile(FIX + 'sample.parseh-later.json');
 const MIME = 'application/vnd.parseh.later+json';
@@ -49,31 +43,9 @@ async function run(cmd, args) {
   const o = await new Deno.Command(cmd, {args, cwd: root, stdout: 'piped', stderr: 'piped'}).output();
   return {code: o.code, out: td.decode(o.stdout), err: td.decode(o.stderr)};
 }
-function freePort() {
-  const l = Deno.listen({hostname: '127.0.0.1', port: 0});
-  const p = l.addr.port;
-  l.close();
-  return p;
-}
-function drain(stream, sink) {
-  (async () => {
-    const r = stream.pipeThrough(new TextDecoderStream()).getReader();
-    for (;;) { const {value, done} = await r.read(); if (done) break; sink.push(value); }
-  })();
-}
 async function hub() {
-  const port = freePort(), log = [];
-  const proc = new Deno.Command(PY, {args: ['tests/cardkit_harness.py', 'serve', TMP, String(port)],
-                                     cwd: root, stdout: 'piped', stderr: 'piped'}).spawn();
-  drain(proc.stdout, log); drain(proc.stderr, log);
-  const base = `http://127.0.0.1:${port}`;
-  const until = Date.now() + 60000;
-  for (;;) {
-    try { const r = await fetch(base + '/__activity'); await r.body?.cancel(); if (r.ok) break; } catch (_) {}
-    if (Date.now() > until) throw Error('the hub did not start:\n' + log.join(''));
-    await sleep(250);
-  }
-  return {proc, base, log};
+  const srv = await startServer({harness: 'tests/cardkit_harness.py', args: ['serve', TMP, '{port}'], ready: '/__activity'});
+  return {srv, base: srv.base, log: srv.log};
 }
 const OWN = 'import sys,hashlib;sys.path.insert(0,"tests");import configguard;s=configguard.snapshot();print(hashlib.sha1(repr(sorted(s.items())).encode()).hexdigest())';
 const errors = [];
@@ -193,7 +165,7 @@ await scene('a) /later/ on a computer: sent, drawn, read, copied, imported, drop
   await rowsAre(page, 5);
   await page.click('.ls-undo');
   await rowsAre(page, 6);
-  assert(true, 'Test myself: «I know it» takes an outside flag off, and Undo puts it back');
+  eq(await page.locator('.lp-body li.lr').count(), 6, 'Test myself: «I know it» takes an outside flag off, and Undo puts it back');
   await page.click('.lp-test');
   await page.locator('li.lr', {hasText: 'la biblioteca'}).locator('.lr-x').click();
   await rowsAre(page, 5);
@@ -348,15 +320,14 @@ await scene('d) the app mode, through the launcher, in the four forms', async ()
 } finally {
   try { if (dev) await dev.close(); } catch (_) {}
   try { if (browser) await browser.close(); } catch (_) {}
-  try { H.proc.kill('SIGTERM'); await H.proc.status; } catch (_) {}
+  await H.srv.stop().catch(e => failures.push(String(e.message || e)));
 }
 
 /* ================= e) nothing went wrong ================= */
 console.log('\ne) nothing went wrong');
-const said = H.log.join('');
+const said = H.log();
 const tb = /Traceback \(most recent call last\)/.test(said);
-if (tb) failures.push('the server wrote a traceback:\n' + said.slice(said.indexOf('Traceback'), said.indexOf('Traceback') + 1500));
-else { passed++; console.log('  ok no server traceback'); }
+check(!tb, 'no server traceback' + (tb ? ':\n' + said.slice(said.indexOf('Traceback'), said.indexOf('Traceback') + 1500) : ''));
 // provoked here: the refused imports (400) and what a device's page asked while its server was stopped on purpose;
 // a browser's console line for a failed load is paired with an `answered` line naming the address
 const provoked = e => /status of 400|answered 400: \/__later\/receive|device: console: .*ERR_CONNECTION_REFUSED/.test(e);
@@ -364,14 +335,9 @@ const provoked = e => /status of 400|answered 400: \/__later\/receive|device: co
 // report: the browser's own /favicon.ico (no Parseh page links an icon of that name, and the server has none)
 const answered404 = errors.some(e => / answered 404: /.test(e));
 const real = errors.filter(e => !provoked(e) && !(!answered404 && /Failed to load resource: the server responded with a status of 404/.test(e)));
-if (real.length) failures.push('the pages logged errors:\n  ' + real.join('\n  '));
-else { passed++; console.log('  ok no page threw or logged an error but the refusals provoked here'); }
+check(!real.length, 'no page threw or logged an error but the refusals provoked here' + (real.length ? ':\n  ' + real.join('\n  ') : ''));
 const configAfter = (await run(PY, ['-c', OWN])).out;
-if (configAfter !== configBefore) failures.push('the checkout\'s config/ changed');
-else { passed++; console.log('  ok the checkout\'s config/ as it was'); }
+check(configAfter === configBefore, 'the checkout\'s config/ as it was');
 await Deno.remove(TMP, {recursive: true}).catch(() => {});
-if (failures.length) {
-  console.log('\n' + failures.length + ' FAILED:\n  ' + failures.join('\n  '));
-  Deno.exit(1);
-}
-console.log(`\nall ${passed} checks passed`);
+for (const f of failures) failed(f);
+done();
