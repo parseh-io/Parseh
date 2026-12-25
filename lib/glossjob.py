@@ -326,7 +326,40 @@ def read_record(where):
     return {"v": RECORD_V}
 
 
+# A word as glossing.json keeps it (the coordinator's answer to the pages report's question 6, 12-25): what the next
+# look-up makes again from the dictionaries and the analyzer goes -- every sense the entry has (senses_any), the
+# other senses' votes (alts), the endings, the analyzer's token ids, the unit's details and the word's own proofs and
+# witnesses -- and what it was taken as stays: lemma, part of speech, span, sound, the sense and equivalent chosen,
+# how, the unit's kind, certainty and entry, the word's closed evidence.  The chunk's evidence (its doubt record
+# whole) and the line Parseh wrote are not touched.  About 0.3 KB a word instead of 1.4.
+WORD_DROPPED = ("senses_any", "alts", "endings", "_ud", "voc")
+UNIT_KEPT = ("certainty", "checked", "kind", "lemma", "entry", "span")
+WORD_EVIDENCE_DROPPED = ("proofs", "witnesses")
+
+
+def slim_word(w):
+    """One kept word in its slim form; a slim word is given back as it is (slimming twice is once)."""
+    if not isinstance(w, dict):
+        return w
+    out = {k: v for k, v in w.items() if k not in WORD_DROPPED}
+    if isinstance(out.get("unit"), dict):
+        out["unit"] = {k: v for k, v in out["unit"].items() if k in UNIT_KEPT}
+    if isinstance(out.get("evidence"), dict):
+        out["evidence"] = {k: v for k, v in out["evidence"].items() if k not in WORD_EVIDENCE_DROPPED}
+    return out
+
+
+def _slim(doc):
+    """Every chunk's words slim: a record written before a0.8.7's second round is read as it is and kept slim from
+    its next write on."""
+    for c in (doc.get("chunks") or {}).values():
+        if isinstance(c, dict) and isinstance(c.get("words"), list):
+            c["words"] = [slim_word(w) for w in c["words"]]
+    return doc
+
+
 def _write_record(where, doc):
+    _slim(doc)
     p = _record_path(where)
     tmp = pathlock.tmp(p) if hasattr(pathlock, "tmp") else p + ".tmp"
     with open(tmp, "w", encoding="utf-8") as f:
@@ -402,7 +435,7 @@ def note_landing(surface, where, written, by, level=None, glossed=None, rules=No
             words = u.get("words") or []
             mine = [words[i] for i in (ev.get("words") or []) if isinstance(i, int) and 0 <= i < len(words)]
             chunks[addr] = {"fa": c.get("fa", ""), "evidence": ev,
-                            "words": [{k: v for k, v in w.items() if k != "voc"} for w in mine]}
+                            "words": [slim_word(w) for w in mine]}
             if "doubt" in ((ev.get("en") or {}) if isinstance(ev.get("en"), dict) else {}):
                 # the line Parseh wrote, beside its doubt: the quiet mark goes once the line is not that one
                 # (edited by hand, kept from before by a per-field fill); a record without a doubt is as it was

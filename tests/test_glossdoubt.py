@@ -177,6 +177,83 @@ class Landing(unittest.TestCase):
         self.assertEqual(sorted(got), ["ch1:1#0", "ch1:2#0"], "the old #1 held other text, #2 is no chunk now")
 
 
+FAT = {"lemma": "جا", "upos": "NOUN", "span": [4, 8], "said": "jā", "code": "fa", "confirmed": False, "how": "dictionary",
+       "sense": {"definition": "place", "id": 2646, "labels": "", "source": "bilingual"}, "equivalent": "place",
+       "explanation": "", "label": False, "marker": "", "neg": False, "deprel": "nmod",
+       "senses_any": [{"sense": 2646, "source": "bilingual", "text": "place"}] * 12,
+       "alts": [{"equivalent": "seat", "sense": 2649, "votes": 2.6}], "endings": [{"key": "ezafe", "span": [4, 8]}],
+       "_ud": [["s0.w2"]], "feats": "Number=Sing",
+       "evidence": {"agree": 2, "chose": "votes", "margin": 0.4, "proofs": ["a long proof"], "trust": 0.8, "v": 1,
+                    "weak": False, "witnesses": ["a sentence of the corpus"]},
+       "unit": {"attested": True, "certainty": "parse", "checked": "parse", "kind": "word", "lemma": "جا",
+                "entry": {"dict": "bilingual", "headword": "جا", "id": 6694}, "pieces": [[4, 8]], "relation": "",
+                "senses_one": False, "sort": "word", "source": "dictionary", "span": [4, 8], "sure": True,
+                "words": ["جا"]}}
+
+
+class Slim(unittest.TestCase):
+    """The coordinator's answer to the report's question 6 (12-25): glossing.json keeps a word slim. What is made again
+    from the dictionaries and the analyzer at the next look-up goes (senses_any, alts, endings, the unit's details, the
+    word's own proofs); what the pages and a review read stays (the doubt record whole, the line Parseh wrote, the
+    names, and of each word what it was taken as).  A file written before is still read, and slimmed when it is next
+    written."""
+
+    def setUp(self):
+        self.d = tempfile.mkdtemp(prefix="parseh-doubt-")
+        self.addCleanup(shutil.rmtree, self.d, True)
+
+    def land(self, key, chunks, words):
+        glossed = [{"key": key, "chunks": chunks, "words": words}]
+        with mock.patch.object(glossing, "evidence_stored", lambda ev: ev):     # the doubt given is the stored one
+            glossjob.note_landing("book", self.d, [(key, c["j"]) for c in chunks], "parseh", ["dictionary"], glossed, 1)
+        return glossjob.read_record(self.d)
+
+    def ev(self, d=None):
+        e = {"v": 1, "level": ["dictionary"], "words": [1, 0], "en": {"from": "span"}}
+        if d is not None:
+            e["en"]["doubt"] = d
+        return e
+
+    def test_a_word_is_kept_slim_in_the_order_the_certainty_counts(self):
+        d = dict(doubt(silent=True), certainty={"0": "parse", "1": "exact"})
+        rec = self.land("ch1:1", [{"j": 0, "fa": "a", "en": "line", "evidence": self.ev(d)}],
+                        [dict(FAT, lemma="هیچ"), dict(FAT, voc="a voc")])
+        c = rec["chunks"]["ch1:1#0"]
+        self.assertEqual([w["lemma"] for w in c["words"]], ["جا", "هیچ"], "one word a kept index, in its order")
+        w = c["words"][0]
+        for gone in ("senses_any", "alts", "endings", "_ud", "voc"):
+            self.assertNotIn(gone, w)
+        self.assertEqual(w["unit"], {"certainty": "parse", "checked": "parse", "kind": "word", "lemma": "جا",
+                                     "entry": {"dict": "bilingual", "headword": "جا", "id": 6694}, "span": [4, 8]})
+        self.assertEqual(w["evidence"], {"agree": 2, "chose": "votes", "margin": 0.4, "trust": 0.8, "v": 1,
+                                         "weak": False})
+        for kept in ("lemma", "upos", "span", "said", "code", "confirmed", "how", "sense", "equivalent", "feats"):
+            self.assertEqual(w[kept], FAT[kept], kept)
+        self.assertEqual(c["evidence"]["en"]["doubt"], d, "the doubt record whole")
+        self.assertEqual(c["en"], "line")
+        fat = len(json.dumps([FAT, FAT], ensure_ascii=False))
+        self.assertLess(len(json.dumps(c["words"], ensure_ascii=False)), fat * 0.45, "under half the bytes")
+
+    def test_a_file_written_before_is_read_and_slimmed_when_next_written(self):
+        old = {"v": 1, "chapters": {"ch1": {"by": "parseh"}}, "names": {"ایران": "Iran"},
+               "chunks": {"ch1:9#0": {"fa": "z", "evidence": self.ev(doubt(silent=True)), "en": "old line",
+                                      "words": [dict(FAT), dict(FAT)]}}}
+        with open(os.path.join(self.d, glossjob.RECORD), "w", encoding="utf-8") as f:
+            json.dump(old, f, ensure_ascii=False)
+        self.assertEqual(glossjob.read_record(self.d)["chunks"]["ch1:9#0"]["words"][0]["senses_any"],
+                         FAT["senses_any"], "read as it is: nothing is lost by reading")
+        rec = self.land("ch1:1", [{"j": 0, "fa": "a", "en": "x", "evidence": self.ev()}], [dict(FAT), dict(FAT)])
+        old_now = rec["chunks"]["ch1:9#0"]
+        self.assertNotIn("senses_any", old_now["words"][0], "the older chunk is slimmed at the next write")
+        self.assertEqual(old_now["en"], "old line")
+        self.assertEqual(old_now["evidence"], old["chunks"]["ch1:9#0"]["evidence"])
+        self.assertEqual(rec["names"], {"ایران": "Iran"})
+        again = json.dumps(glossjob.read_record(self.d)["chunks"], sort_keys=True)
+        self.land("ch1:1", [{"j": 0, "fa": "a", "en": "x", "evidence": self.ev()}], [dict(FAT), dict(FAT)])
+        self.assertEqual(json.dumps(glossjob.read_record(self.d)["chunks"], sort_keys=True), again,
+                         "slimming twice is once")
+
+
 class Captions(unittest.TestCase):
     """Duty 3: a video's records follow its captions to their new numbers when the text moves between them, and
     every record of a caption that is not the same any more goes."""
