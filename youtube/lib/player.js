@@ -3213,7 +3213,9 @@
     hideTimer = setTimeout(closeCloud, 120);
   }
   cloud.addEventListener('mouseenter', function () { clearTimeout(hideTimer); });
-  cloud.addEventListener('mouseleave', scheduleClose);
+  // the close is the mouse's, as the open is: after a finger's tap a browser puts the mouse back where it last was
+  // and sends a mouseleave from there, which once closed the finger's cloud 120 ms after it opened (a0.8.7)
+  cloud.addEventListener('mouseleave', function () { if (hoverPointer()) scheduleClose(); });
   cloud.addEventListener('click', function (e) {
     if (!cloudCtx || !e.target.classList) return;
     // the button, not whatever inside it was hit: the save button carries
@@ -4013,7 +4015,7 @@
       if (viaRow) rowLit(w, true); else openCloud(w, ch, sg);
     });
     w.addEventListener('mouseleave', function () {
-      if (viaRow) rowLit(w, false); else scheduleClose();
+      if (viaRow) rowLit(w, false); else if (hoverPointer()) scheduleClose();   // a tap's synthetic leave: not one
     });
     w.addEventListener('click', function (e) {     // touch: tap = gloss
       if (hoverPointer()) return;                  // a mouse: replay

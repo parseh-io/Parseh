@@ -5741,7 +5741,9 @@ function scheduleClose() {
   hideTimer = setTimeout(closeCloud, 120);
 }
 cloud.addEventListener('mouseenter', () => clearTimeout(hideTimer));
-cloud.addEventListener('mouseleave', scheduleClose);
+// the close is the mouse's, as the open is: after a finger's tap a browser puts the mouse back where it last was and
+// sends a mouseout from there, which once closed the finger's cloud 120 ms after it opened (a0.8.7)
+cloud.addEventListener('mouseleave', () => { if (hoverPointer()) scheduleClose(); });
 cloud.addEventListener('click', e => {
   if (!e.target.classList || cloudC < 0) return;
   if (e.target.classList.contains('mkedit')) {
@@ -5795,7 +5797,7 @@ document.addEventListener('mouseover', e => {
   if (w) openCloud(w);
 });
 document.addEventListener('mouseout', e => {
-  if (!cloudFor) return;
+  if (!cloudFor || !hoverPointer()) return;
   const w = e.target.closest ? e.target.closest('.p1 .w') : null;
   if (w !== cloudFor) return;
   const to = e.relatedTarget;
