@@ -62,6 +62,22 @@ class Persian(Own):
             got = resolve.find("fa", "نگاهیش", sources=["fa.wiktionary"], analyze=False)
         self.assertEqual([(c["headword"], c["how"][-1]["step"]) for c in got], [("نگاه", "bilingual-form")])
 
+    def test_the_engine_dictionary_answers_exactly_what_look_up_finds(self):
+        # step 2: the engine's candidates are look_up's own hits, in its order, each with how look_up reached it
+        answers = {"کتاب‌ها": {"words": [{"hits": [{"entry": 7, "headword": "کتاب", "note": ""}],
+                                          "via": "without the plural ها", "kind": "affix"}]},
+                   "کتاب": {"words": [{"hits": [{"entry": 7, "headword": "کتاب", "note": ""}],
+                                       "via": "as written", "kind": "surface"}]},
+                   "میدهد": {"words": [{"hits": [{"entry": 9, "headword": "دادن", "note": "present"}],
+                                        "via": "as written", "kind": "surface"}]}}
+        with mock.patch.object(resolve, "_sources", return_value=[("fa", "engine", None, mock.MagicMock())]), \
+             mock.patch.object(resolve.lookup, "look_up", side_effect=lambda c, w, **k: answers.get(w, {"words": []})):
+            got = lambda w: [(c["id"], c["headword"], c["depth"], c["how"][0]["step"]) for c in resolve.find("fa", w)]
+            self.assertEqual(got("کتاب"), [(7, "کتاب", 0, "as-written")])
+            self.assertEqual(got("کتاب‌ها"), [(7, "کتاب", 4, "peel")])
+            self.assertEqual(got("میدهد"), [(9, "دادن", 2, "form-row")])
+            self.assertEqual(got("هیچ"), [])
+
     def test_a_pointer_leads_to_the_entry_it_names_and_keeps_its_own(self):
         # «جِ قانون»: the plural's own line stays, and قانون is reached from it
         self.assertEqual(self.found("قوانین"), [("fa.wiktionary", "قوانین", 0, ["as-written"]),

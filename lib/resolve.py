@@ -241,6 +241,31 @@ def _pointed(code, key, kind, x, c, cands):
     return out
 
 
+def _engine(code, form, variety):
+    """The engine dictionary's candidates: lookup.look_up's own answer for the form, as it is (step 2 of the mend: the
+    engine's routes are not re-implemented here, so what the engine finds is what it found before, byte for byte),
+    each hit a Candidate whose step says how look_up reached it -- the form as written or spelled ("as-written",
+    "spelling"), a form row naming another headword ("form-row"), an affix taken off ("peel")."""
+    try:
+        w = (lookup.look_up(code, form, variety=variety).get("words") or [{}])[0]
+    except Exception:           # noqa: BLE001  no dictionary, a refused word: no candidates
+        return []
+    out = []
+    for h in w.get("hits") or ():
+        head = h.get("headword") or ""
+        if w.get("kind") == "affix":
+            depth, how = PEEL, [_step("peel", w.get("via") or "")]
+        elif head == form or w.get("via") != "as written" and _fold(code, head) == _fold(code, form):
+            depth, how = AS_WRITTEN, [_step("as-written" if head == form else "spelling", w.get("via") or "")]
+        elif w.get("via") == "as written":
+            note = h.get("note") or ""
+            depth, how = FORM, [_step("form-row", "form of %s%s" % (head, " (%s)" % note if note else ""))]
+        else:
+            depth, how = AS_WRITTEN, [_step("spelling", w.get("via") or "")]
+        out.append(_cand(code, h.get("entry"), head, how, depth))
+    return out
+
+
 # ---------------------------------------------------------------- the answer
 
 def find(code, form, *, sources=None, variety=None, analyze=True):
@@ -253,6 +278,12 @@ def find(code, form, *, sources=None, variety=None, analyze=True):
     engine = next((c for k, kind, _x, c in _sources(code, None) if kind == "engine"), None)
     best, known = {}, False
     for key, kind, x, c in srcs:
+        if kind == "engine":
+            got = _engine(code, form, variety)
+            if got:
+                known = known or min(cd["depth"] for cd in got) <= FORM
+                best[key] = got
+            continue
         got = _written(code, key, kind, x, c, form, [])
         if not got:
             for v, why in _variants(lc, form):
@@ -276,7 +307,7 @@ def find(code, form, *, sources=None, variety=None, analyze=True):
     if not known:
         L = languages.get_or_default(lc)
         for key, kind, x, c in srcs:
-            if key in best:
+            if key in best or kind == "engine":
                 continue
             for r in lookup._routes(form, L):
                 if r.kind == "surface":
