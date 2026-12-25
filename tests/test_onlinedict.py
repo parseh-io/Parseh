@@ -24,6 +24,7 @@ import dictdoor_harness                 # noqa: E402
 import glossing                         # noqa: E402
 import lookup                           # noqa: E402
 import onlinedict                       # noqa: E402
+import texts                            # noqa: E402
 
 # ---------------------------------------------------------------- invented answers, in each site's structure
 TDK = json.dumps([{"madde": "kalem", "anlamlarListe": [
@@ -64,7 +65,8 @@ class Online(unittest.TestCase):
         self.tmp = tempfile.mkdtemp(prefix="odd-")
         self.dicts = os.path.join(self.tmp, "dict")
         dictdoor_harness.fixture(self.dicts)
-        self.was = (lookup.DICT_DIR, dictdoor.STORE, onlinedict.STORE, onlinedict.SWITCH, onlinedict.FETCH)
+        self.was = (lookup.DICT_DIR, dictdoor.STORE, onlinedict.STORE, onlinedict.SWITCH, onlinedict.FETCH, texts.STORE)
+        texts.STORE = os.path.join(self.tmp, "texts")
         lookup.DICT_DIR = self.dicts
         dictdoor.STORE = os.path.join(self.tmp, "kept")
         onlinedict.STORE = os.path.join(self.tmp, "online")
@@ -74,7 +76,7 @@ class Online(unittest.TestCase):
         onlinedict.FETCH = self.fetch
 
     def tearDown(self):
-        lookup.DICT_DIR, dictdoor.STORE, onlinedict.STORE, onlinedict.SWITCH, onlinedict.FETCH = self.was
+        lookup.DICT_DIR, dictdoor.STORE, onlinedict.STORE, onlinedict.SWITCH, onlinedict.FETCH, texts.STORE = self.was
         shutil.rmtree(self.tmp, ignore_errors=True)
 
     def fetch(self, url):
@@ -231,9 +233,12 @@ class Online(unittest.TestCase):
         hs = [s["hash"] for s in e["sentences"]]
         self.assertEqual(len(hs), 3)
         self.assertEqual(dictdoor.keep("tr", eid, "en", "translation", {hs[0]: {"text": "A long tool for writing."}}), 1)
-        with mock.patch.object(glossing, "gloss_units", lambda c, g, us, *a, **k: [
-                {"key": u["key"], "address": u["address"], "chunks": [{"j": c_["j"], "fa": c_["fa"], "en": "x"}
-                                                                      for c_ in u["chunks"]], "words": []} for u in us]):
+        def store(code, gloss, sentences, source, variety=None):     # the store's task, as it writes its records
+            for x in sentences:
+                texts.keep_sentence(texts.code_of(code), gloss, x, {"chunks": [{"fa": x, "en": "x"}], "by": "parseh",
+                                                                    "made": {"levels": ["dictionary"]}}, source)
+            return "t"
+        with mock.patch.object(texts, "gloss_sentences", store):
             got = dictdoor.gloss("tr", eid, "en")
         self.assertEqual(set(got["gloss"]), set(hs))
         self.assertEqual(len(self.asked), 1, "the entry page, Translate or Gloss asked the site")

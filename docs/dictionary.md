@@ -292,24 +292,27 @@ named, with the words "machine translation".
 ## Glossing
 
 `POST /dictionary/api/gloss {"lang", "to", "id", "keys"?}` glosses the sentences not yet glossed (all of the entry's,
-or `keys`), at most `GLOSS_MAX` (40) a press. The page offers **Gloss the rest** after that.
+or `keys`), at most `GLOSS_MAX` (40) texts a press. The page offers **Gloss the rest** after that.
 
-- **On a computer** a definition or an example is glossed exactly as a text added to Parseh and glossed by
-  Parseh is: cut into its sentences and each into sense groups by the book's own cutting (`draft.sentences`,
-  `draft._cut_all(…, "phrase")`, with the analyzer's help where Settings → Linguistic analysis chose it; the pages
-  lane's `texts.split` / `texts.chunks` once merged), then `glossing.gloss_units` on those chunks, as
-  `lib/glossjob.py` does: the sentences translated first where a translator is installed, each read on its
-  chunks. The door cuts nothing of its own and sets no line: old or joint is the engine's default (`glossing.JOINT`,
-  set at integration). The answer is per hash `{"chunks": [{"fa", "tr", "kana", "en", "voc", "evidence"}], "at"}`,
-  and the sentence's translation is kept beside it in the store of **Translate** and drawn above its chunks: what
-  a reader follows first. (Until 2026-12-25 the door cut each sentence a word or a unit a chunk itself; the owner
-  found those glosses impossible to follow, and the coordinator ordered the book's cutting.)
-- **Kept** in the same store as the Texts shelf (lane pages), by (pair, sentence hash): a sentence glossed in a text,
-  an entry or another entry is glossed once. A dictionary entry is a text there with source `dictionary:<entry id>`.
-- **On a device** Parseh glosses nothing. The page offers **Send to <computer>**: one job of the `gloss` kind (lane
-  pages) carrying the sentences as a pasted text does. The glosses come back by sync of the text into the same store,
-  and the page draws them when they arrive. While it waits it says so in words: "Waiting for <computer>", "On
-  <computer>: 3 of 9 sentences". With no computer reachable it says that, and the job waits.
+- **Through the sentence store** (the pages lane's `lib/texts.py`, docs/texts.md): each definition and example is
+  split into its sentences by `texts.split` and handed to `texts.gloss_sentences(code, to, sentences,
+  "dictionary:<entry id>")`. The store cuts them (`texts.chunks`, the cut a book added and glossed by Parseh gets),
+  glosses them one a call on the engine's own line, writes each sentence's translation where a translator is
+  installed, and stamps each record with what made it (`made`: levels, line, lexicon stamp). **The door cuts nothing
+  and keeps no gloss of its own.** The answer names the store's task; the page follows it at
+  `GET /dictionary/api/glossed ?lang&id&to&task` and draws what `texts.sentence` holds. A sentence glossed in a text,
+  in this entry or in another is glossed once, and the entry names its sentences so the store's tidy-up keeps them.
+- **The translation above the chunks** is the record's (the translator's name shown), unless **Translate** kept one
+  for that text in the door's own store, which comes first.
+- **What made it.** A sentence glossed when no translator was installed for the pair says so under its chunks
+  ("Glossed with the dictionary alone…", with *Install what this pair needs* → Settings → Reading help). Where this
+  install could now do better (a level installed since, the dictionaries changed, no `made` at all) the line names why
+  and offers **Gloss again**. Until the store gives its own "gloss again" (asked of the pages lane, 2026-12-25) the
+  press says it waits for it; the test of "better" is the door's own, marked TEMPORARY, until the store names one.
+- **On a device** the store cannot gloss (it raises), and the door answers as every lendable door does
+  (`lib/jobs.js`): "Send to <computer>" makes one `gloss` job with surface `sentences` (the same sentences and
+  source). The computer glosses into its own store; the records come back by sync (`textsent` units), and the page
+  draws them as they arrive, saying meanwhile where the job is.
 
 The page draws a glossed sentence as the reader's glossed line: each chunk with its meaning under it, the sound
 where the language gives one, and the vocabulary line. A chunk whose stored doubt says Parseh was not sure carries

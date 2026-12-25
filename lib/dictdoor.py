@@ -27,7 +27,9 @@ The doors, under /dictionary/api/:
     GET  search  ?lang&q               -> {"entries", "units", "starting", "sources", "tried", "missing"}
     GET  entry   ?lang&id&to           -> the Entry + "units", "sentences", "kept", "source"
     POST keep    {lang, id, to, kind: "translation", items: [{hash, text, by}]}
-    POST gloss   {lang, id, to, keys?} -> {"gloss": {hash: {...}}, "left": n}       (a computer only)
+    POST gloss   {lang, id, to, keys?} -> {"task", "gloss": {hash: {...}}, "translation", "left": n}; on a device
+                                          the gloss job (409 with jobs.send, then 202 with the job: lib/jobs.js)
+    GET  glossed ?lang&id&to&task      -> {"state", "line", "gloss", "translation"}: from the sentence store
     GET  where   ?lang&to              -> the paired computers and whether each can (as the Words door's)
     POST send    {lang, id, to, kind: "translate", computer, keys?} -> {"jobs": [{hash, job}]}
     GET  follow  ?jobs=<id,...>&lang&id&to -> {"jobs": [{job, hash, state, say, reason}], "kept"}
@@ -445,9 +447,8 @@ def entry(code, eid, to=""):
     else:
         e["source"] = next((s for s in ss if s["id"] == sid), {"id": sid})
     e["elsewhere"] = elsewhere(code, e["headword"], eid, ss)
-    k = _read(code, eid)
-    e["kept"] = {"translation": (k.get("translation") or {}).get(e["to"], {}),
-                 "gloss": (k.get("gloss") or {}).get(e["to"], {})}
+    gl, tr = store_gloss(code, e["to"], e)
+    e["kept"] = {"translation": _with_mine(code, eid, e["to"], tr), "gloss": gl}
     e["review"] = review_state(e) if REVIEW_SKILL else None
     return e
 
@@ -551,77 +552,72 @@ def on_device():
     return False
 
 
-CUT_WAY = "phrase"          # the sense groups a text added to Parseh is cut into for Parseh to gloss
+# ---------------------------------------------------------------- glossing: the pages lane's sentence store
+# (lib/texts.py, docs/texts.md).  The door cuts nothing and keeps no gloss of its own: each text of an entry is split
+# into sentences by texts.split, handed to texts.gloss_sentences under the source "dictionary:<entry id>" (the store
+# cuts them, by texts.chunks, glosses them one a call and stamps each record with what made it), and read back by
+# texts.sentence.
+
+def _parts(text):
+    """A text of an entry as the store's sentences."""
+    import texts
+    got = [x for para in texts.split(text) for x in para]
+    return got or [re.sub(r"\s+", " ", text or "").strip()]
 
 
-def _book_cut(code, text):
-    """A definition or an example cut exactly as a text added to Parseh is cut: into its sentences
-    (draft.sentences, a paragraph's), then each into sense groups by draft._cut_all (lib/chunker.py, with the
-    analyzer's help where somebody chose that on Settings -> Linguistic analysis) -> [(sentence, [(chunk, [start,
-    end] in the sentence), ...]), ...].  The door cuts nothing of its own."""
-    import draft
-    subs = draft.sentences(text) or [text]
+def _source(eid):
+    return "dictionary:%s" % eid
+
+
+def _better(code, to, made):
+    """What this install could now do better than the record was made with: reasons, [] for none.  TEMPORARY: the
+    pages lane's own test (asked of it, 2026-12-25) replaces this."""
+    try:
+        import glosslevels
+        import texts
+        now = set(glosslevels.installed(code, to, None).names())
+        stamp = texts._stamp(code, to, None)
+    except Exception:                                          # noqa: BLE001
+        return []
+    if not made:
+        return ["made by an older engine"]
     out = []
-    for sub, cut in zip(subs, draft._cut_all(subs, code, CUT_WAY)):
-        spans, at = [], 0
-        for c in cut or [sub]:
-            a = sub.find(c, at)
-            if a < 0:                           # a cut always reproduces its sentence; never reached
-                spans = [(sub, [0, len(sub)])]
-                break
-            spans.append((c, [a, a + len(c)]))
-            at = a + len(c)
-        out.append((sub, spans or [(sub, [0, len(sub)])]))
+    had = set(made.get("levels") or ())
+    if "translator" in now and "translator" not in had:
+        out.append("a translator is installed now")
+    for lv in sorted(now - had - {"translator"}):
+        out.append("%s installed now" % lv)
+    if stamp and made.get("sources") and made["sources"] != stamp:
+        out.append("the dictionaries changed")
     return out
 
 
-def gloss_sentences(code, to, texts):
-    """Texts of an entry glossed as a book is glossed by Parseh (lib/glossjob.py's way): each cut by _book_cut,
-    then glossing.gloss_units on all their sentences -- translated first where a translator is installed, each read
-    on its chunks, on the engine's own line (JOINT as lib/glossing.py has it; a harness sets it by its own name) ->
-    ({text: {"chunks": [...]}}, {text: {"text", "by"}}), the second the sentences' translations the engine read,
-    joined per text, for the page to show above the chunks."""
-    import glossing
-    units, owner = [], []
-    for n, text in enumerate(texts):
-        for k, (sub, spans) in enumerate(_book_cut(code, text)):
-            units.append({"key": "dict:%d.%d" % (n, k), "address": {"at": "dictionary:%d.%d" % (n, k)},
-                          "sentence": sub,
-                          "chunks": [{"j": m, "fa": fa, "words": None, "span": span, "todo": True}
-                                     for m, (fa, span) in enumerate(spans)]})
-            owner.append(text)
-    got = glossing.gloss_units(code, to, units) if units else []
-    out = {t: {"chunks": []} for t in texts}
-    for t, r in zip(owner, got):
-        for g in r.get("chunks") or ():
-            c = {"fa": g.get("fa") or ""}
-            for k in ("tr", "kana", "en", "voc"):
-                if g.get(k):
-                    c[k] = g[k]
-            if g.get("evidence"):
-                try:
-                    c["evidence"] = glossing.evidence_stored(g["evidence"])
-                except Exception:                              # noqa: BLE001 -- already in its stored form
-                    c["evidence"] = g["evidence"]
-            out[t]["chunks"].append(c)
-    for t in texts:
-        out[t]["chunks"] = out[t]["chunks"] or [{"fa": t}]
-    lines = {}
-    try:                                       # what gloss_units read: lib/glosstranslate.py's store answers again
-        import glosstranslate
-        pid = glosstranslate.translator(code, to)
-        if pid and units:
-            said = glosstranslate.translate(code, to, [glossing._bare(code, u["sentence"])[0] for u in units])
-            per = {}
-            for t, line in zip(owner, said):
-                per.setdefault(t, []).append(line or "")
-            name = _translator_name(pid)
-            for t, ls in per.items():
-                if all(ls):
-                    lines[t] = {"text": " ".join(ls), "by": {"id": pid, "name": name}}
-    except Exception:                                          # noqa: BLE001 -- no translation: the chunks alone
-        pass
-    return out, lines
+def store_gloss(code, to, e):
+    """The entry's texts as the sentence store holds them -> ({hash: {"chunks", "made", "alone", "better"}},
+    {hash: {"text", "by"}}): a text counts as glossed when every one of its sentences has chunks."""
+    import texts
+    c = texts.code_of(code)
+    gl, tr = {}, {}
+    names = {}
+    for s in _sentences(e):
+        recs = [texts.sentence(c, to, x) for x in _parts(s["text"])]
+        if recs and all(r and r.get("chunks") for r in recs):
+            made = [r.get("made") for r in recs]
+            alone = any(not m or "translator" not in (m.get("levels") or ()) for m in made)
+            better = []
+            for m in made:
+                for why in _better(code, to, m):
+                    if why not in better:
+                        better.append(why)
+            gl[s["hash"]] = {"chunks": [ch for r in recs for ch in r["chunks"]], "by": recs[0].get("by") or "parseh",
+                             "made": made[0], "alone": alone, "better": better}
+        if recs and all(r and (r.get("translation") or {}).get("text") for r in recs):
+            pid = recs[0]["translation"].get("by") or ""
+            if pid not in names:
+                names[pid] = _translator_name(pid) if pid else ""
+            tr[s["hash"]] = {"text": " ".join(r["translation"]["text"] for r in recs),
+                             "by": {"id": pid, "name": names[pid]}}
+    return gl, tr
 
 
 def _translator_name(pid):
@@ -633,36 +629,54 @@ def _translator_name(pid):
         return pid
 
 
-def gloss_sentence(code, to, text):
-    """One sentence, as gloss_sentences glosses it."""
-    return gloss_sentences(code, to, [text])[0][text]
-
-
-def gloss(code, eid, to, keys=None):
-    if on_device():
-        raise DoorError("Parseh glosses nothing on this device: send it to a paired computer.", 409)
+def gloss(code, eid, to, keys=None, h=None, body=None):
+    """Gloss with Parseh the entry's texts not glossed yet, through the sentence store: on a computer the store's
+    task (followed at GET glossed); on a device, where the store raises ValueError, the gloss job to a paired
+    computer (the pages lane's surface "sentences"), whose records come back by sync."""
+    import texts
     code = base_code(code)
     e = any_entry(code, eid)
     if e is None:
         raise DoorError("No such entry here: %s" % eid, 404)
-    have = (_read(code, eid).get("gloss") or {}).get(to, {})
+    have, _ = store_gloss(code, to, e)
     todo = [s for s in _sentences(e) if s["hash"] not in have and (not keys or s["key"] in keys)]
     left = len(todo) - GLOSS_MAX
     todo = todo[:GLOSS_MAX]
-    done, lines = {}, {}
-    if todo:
-        got, said = gloss_sentences(code, to, [s["text"] for s in todo])
-        done = {s["hash"]: got[s["text"]] for s in todo if s["text"] in got}
-        # the sentence's translation above its chunks: kept in the same store as Translate's, where none is yet
-        mt = (_read(code, eid).get("translation") or {}).get(to, {})
-        lines = {s["hash"]: said[s["text"]] for s in todo if s["text"] in said and s["hash"] not in mt}
-    if done:
-        keep(code, eid, to, "gloss", done)
-    if lines:
-        keep(code, eid, to, "translation", lines)
-    d = _read(code, eid)
-    return {"ok": True, "gloss": (d.get("gloss") or {}).get(to, {}),
-            "translation": (d.get("translation") or {}).get(to, {}), "left": max(0, left)}
+    sentences = [x for s in todo for x in _parts(s["text"])]
+    out = {"ok": True, "left": max(0, left), "task": None}
+    if sentences:
+        try:
+            out["task"] = texts.gloss_sentences(code, to, sentences, _source(eid))
+        except ValueError as x:
+            if h is None:
+                raise DoorError(str(x), 409)
+            return ("lend", {"surface": "sentences", "code": code, "gloss": to, "variety": None,
+                             "sentences": sentences, "source": _source(eid)}, str(x))
+    got, tr = store_gloss(code, to, e)
+    out.update(gloss=got, translation=_with_mine(code, eid, to, tr))
+    return out
+
+
+def glossed(code, eid, to, task=None):
+    """A gloss followed: its task's state, and what the store holds now."""
+    code = base_code(code)
+    e = any_entry(code, eid)
+    if e is None:
+        raise DoorError("No such entry here: %s" % eid, 404)
+    state, line = "done", ""
+    if task:
+        import tasks
+        t = tasks.get(task)
+        if t:
+            state, line = t.get("state") or "", t.get("line") or ""
+    got, tr = store_gloss(code, to, e)
+    return {"ok": True, "state": state, "line": line, "gloss": got, "translation": _with_mine(code, eid, to, tr)}
+
+
+def _with_mine(code, eid, to, tr):
+    """The entry's translations: those Translate kept here first, the store's where none is."""
+    mine = (_read(code, eid).get("translation") or {}).get(to, {})
+    return dict(tr, **mine)
 
 
 # ---------------------------------------------------------------- the review (hidden: REVIEW_SKILL)
@@ -860,7 +874,7 @@ def _q(h):
     return {k: v[0] for k, v in parse_qs(urlsplit(h.path).query).items()}
 
 
-GETS = ("langs", "search", "entry", "where", "follow", "copies", "copying", "online")
+GETS = ("langs", "search", "entry", "where", "follow", "copies", "copying", "online", "glossed")
 POSTS = ("keep", "gloss", "send", "cancel", "copy", "stop", "ask", "online-switch", "captured")
 
 
@@ -965,7 +979,14 @@ def _api(h, method, what, glossed):
                  for x in body.get("items") or () if isinstance(x, dict) and x.get("text")}
         return h.send_json({"ok": True, "kept": keep(lang, eid, to, str(body.get("kind") or ""), items)})
     if what == "gloss":
-        return h.send_json(gloss(lang, eid, to, body.get("keys")))
+        got = gloss(lang, eid, to, body.get("keys"), h, body)
+        if isinstance(got, tuple):                 # a device: the gloss job to a paired computer (lib/jobs.js)
+            _, args, why = got
+            return h._lend("gloss", args, why, "Gloss %d sentence%s of %s" % (
+                len(args["sentences"]), "" if len(args["sentences"]) == 1 else "s", eid), None, body)
+        return h.send_json(got)
+    if what == "glossed":
+        return h.send_json(glossed(lang, eid, to, str(q.get("task") or "") or None))
     if what == "where":
         return h.send_json(where(lang, to))
     if what == "send":

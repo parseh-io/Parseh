@@ -1,9 +1,11 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
-"""The Dictionary door glosses an entry's texts as a book is glossed by Parseh (a0.8.7, the coordinator's order of
-2026-12-25): each text cut into its sentences and sense groups by the book's own cutting (lib/draft.py: sentences,
-_cut_all, lib/chunker.py), then glossing.gloss_units on those chunks; the line is the engine's own (the door sets
-no JOINT); the sentence's translation is kept beside its gloss, in the same store as Translate's, for the page to
-show above the chunks.  The engine is replaced by a recorder: what is tested is what the door hands it."""
+"""The Dictionary door glosses through the pages lane's sentence store (a0.8.7, docs/texts.md, docs/dictionary.md
+"Glossing"): an entry's texts are split into sentences by texts.split and handed to texts.gloss_sentences under the
+source "dictionary:<entry id>"; the store cuts them (texts.chunks) and stamps each record with what made it; the door
+cuts nothing and keeps no gloss of its own, and reads back texts.sentence.  The page says what made a gloss (the
+dictionary alone, where no translator was installed) and offers Gloss again where this install could do better.  A
+device, where the store cannot gloss, sends the pages lane's gloss job (surface "sentences").  The store's task is
+replaced by a recorder that writes records as the store would."""
 import os
 import shutil
 import sys
@@ -18,75 +20,110 @@ sys.path.insert(0, HERE)
 import dictdoor                         # noqa: E402
 import dictdoor_harness                 # noqa: E402
 import draft                            # noqa: E402
-import glossing                         # noqa: E402
-import glosstranslate                   # noqa: E402
+import glosslevels                      # noqa: E402
 import lookup                           # noqa: E402
+import texts                            # noqa: E402
 
 
-class GlossLikeABook(unittest.TestCase):
-    @classmethod
-    def setUpClass(cls):
-        cls.tmp = tempfile.mkdtemp(prefix="ddg-")
-        cls.dicts = os.path.join(cls.tmp, "dict")
-        dictdoor_harness.fixture(cls.dicts)
-        cls.was = (lookup.DICT_DIR, dictdoor.STORE)
-        lookup.DICT_DIR = cls.dicts
-        dictdoor.STORE = os.path.join(cls.tmp, "kept")
+class Levels:
+    def __init__(self, names):
+        self._n = names
 
-    @classmethod
-    def tearDownClass(cls):
-        lookup.DICT_DIR, dictdoor.STORE = cls.was
-        shutil.rmtree(cls.tmp, ignore_errors=True)
+    def names(self):
+        return list(self._n)
 
-    def press(self):
-        shutil.rmtree(dictdoor.STORE, ignore_errors=True)       # each press on an entry nothing was kept for
-        seen = {"units": [], "read": 0, "joint": []}
 
-        def units(code, gloss, us, *a, **k):
-            seen["units"] += us
-            seen["joint"].append(glossing.JOINT)
-            return [{"key": u["key"], "address": u["address"],
-                     "chunks": [{"j": c["j"], "fa": c["fa"], "en": "<%s>" % c["fa"]} for c in u["chunks"]],
-                     "words": []} for u in us]
+class GlossThroughTheStore(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.mkdtemp(prefix="ddg-")
+        self.dicts = os.path.join(self.tmp, "dict")
+        dictdoor_harness.fixture(self.dicts)
+        self.was = (lookup.DICT_DIR, dictdoor.STORE, texts.STORE)
+        lookup.DICT_DIR = self.dicts
+        dictdoor.STORE = os.path.join(self.tmp, "kept")
+        texts.STORE = os.path.join(self.tmp, "texts")
+        self.e = dictdoor._owndict().entries("fa", "دست")[0]
+        self.handed = []
+        self.levels = ["dictionary"]
 
-        def read(*a, **k):
-            seen["read"] += 1
-            return {"words": [], "chunks": []}
+    def tearDown(self):
+        lookup.DICT_DIR, dictdoor.STORE, texts.STORE = self.was
+        shutil.rmtree(self.tmp, ignore_errors=True)
 
-        e = dictdoor._owndict().entries("fa", "دست")[0]
-        with mock.patch.object(glossing, "gloss_units", units), mock.patch.object(glossing, "read_sentence", read), \
-                mock.patch.object(glosstranslate, "translator", lambda c, g: "fake"), \
-                mock.patch.object(glosstranslate, "translate", lambda c, g, ss, **k: ["T:" + s for s in ss]):
-            got = dictdoor.gloss("fa", e["id"], "en")
-        return e, got, seen
+    def store(self, code, gloss, sentences, source, variety=None):
+        """What texts.gloss_sentences does, without the engine: a record per sentence, stamped."""
+        self.handed.append((code, gloss, list(sentences), source))
+        c = texts.code_of(code, variety)
+        for x in sentences:
+            rec = {"chunks": [{"fa": x, "en": "<%s>" % x}], "by": "parseh",
+                   "made": {"levels": list(self.levels), "line": "L", "sources": "S1"}}
+            if "translator" in self.levels:
+                rec["translation"] = {"text": "T:" + x, "by": "fake"}
+            texts.keep_sentence(c, gloss, x, rec, source)
+        return "task-1"
 
-    def test_the_book_cut_reaches_the_engine(self):
-        e, got, seen = self.press()
-        texts = [s["text"] for s in dictdoor._sentences(dictdoor._owndict().entry("fa", e["id"]))]
-        want = []
-        for t in texts:
-            subs = draft.sentences(t)
-            want += [[c for c in cut] for cut in draft._cut_all(subs, "fa", "phrase")]
-        self.assertEqual(len(want), 3, "the fixture's دست: two senses, one example, each one sentence")
-        self.assertEqual([[c["fa"] for c in u["chunks"]] for u in seen["units"]], want)
-        self.assertEqual(seen["read"], 0, "the door read sentences itself, one word a chunk")
-        self.assertTrue(all(c["todo"] for u in seen["units"] for c in u["chunks"]))
-        for u in seen["units"]:                 # every chunk a slice of its sentence, as the engine reads it
-            for c in u["chunks"]:
-                self.assertEqual(u["sentence"][c["span"][0]:c["span"][1]], c["fa"])
+    def press(self, now=("dictionary",), stamp="S1"):
+        with mock.patch.object(texts, "gloss_sentences", self.store), \
+                mock.patch.object(glosslevels, "installed", lambda c, g, v=None: Levels(now)), \
+                mock.patch.object(texts, "_stamp", lambda c, g, v=None: stamp), \
+                mock.patch.object(draft, "_cut_all", side_effect=AssertionError("the door cut a text itself")):
+            got = dictdoor.gloss("fa", self.e["id"], "en")
+            entry = dictdoor.entry("fa", self.e["id"], "en")
+        return got, entry
 
-    def test_the_line_is_the_engines(self):
-        _e, _got, seen = self.press()
-        self.assertEqual(set(seen["joint"]), {glossing.JOINT})
+    def test_the_door_hands_the_store_its_sentences_and_cuts_nothing(self):
+        self.assertFalse(hasattr(dictdoor, "_book_cut") or hasattr(dictdoor, "CUT_WAY"), "the door's own cutting")
+        got, entry = self.press()
+        self.assertEqual(got["task"], "task-1")
+        (code, gloss, sentences, source), = self.handed
+        self.assertEqual((code, gloss, source), ("fa", "en", "dictionary:" + self.e["id"]))
+        want = [x for s in dictdoor._sentences(self.e) for para in texts.split(s["text"]) for x in para]
+        self.assertEqual(sentences, want, "not the entry's texts split by texts.split")
+        for s in dictdoor._sentences(self.e):
+            g = entry["kept"]["gloss"][s["hash"]]
+            self.assertEqual([c["fa"] for c in g["chunks"]],
+                             [x for para in texts.split(s["text"]) for x in para], "the store's chunks not read")
+        ix = texts._index("fa", "en")
+        self.assertIn("dictionary:" + self.e["id"], ix["sources"], "the entry does not name its sentences")
 
-    def test_the_translation_is_kept_for_above_the_chunks(self):
-        e, got, _seen = self.press()
-        self.assertTrue(got["translation"], "the gloss came back without the sentences' translation")
-        some = next(iter(got["translation"].values()))
-        self.assertTrue(some["text"].startswith("T:"))
-        self.assertEqual(some["by"]["id"], "fake")
-        kept = dictdoor._read("fa", e["id"])
-        self.assertEqual(set(kept["translation"]["en"]), set(kept["gloss"]["en"]))
+    def test_made_with_the_dictionary_alone_is_said(self):
+        _, entry = self.press()
+        g = next(iter(entry["kept"]["gloss"].values()))
+        self.assertTrue(g["alone"], "a gloss made with no translator not marked")
+        self.assertEqual(g["better"], [])
+        self.assertEqual(entry["kept"]["translation"], {})
+
+    def test_gloss_again_offered_where_this_install_does_better(self):
+        self.press()
+        with mock.patch.object(glosslevels, "installed", lambda c, g, v=None: Levels(["dictionary", "translator"])), \
+                mock.patch.object(texts, "_stamp", lambda c, g, v=None: "S2"):
+            entry = dictdoor.entry("fa", self.e["id"], "en")
+        g = next(iter(entry["kept"]["gloss"].values()))
+        self.assertEqual(g["better"], ["a translator is installed now", "the dictionaries changed"])
+
+    def test_the_translation_above_its_chunks_comes_from_the_store(self):
+        self.levels = ["dictionary", "translator"]
+        with mock.patch.object(dictdoor, "_translator_name", lambda pid: "Fake translator"):
+            _, entry = self.press(now=("dictionary", "translator"))
+        s = dictdoor._sentences(self.e)[0]
+        t = entry["kept"]["translation"][s["hash"]]
+        self.assertEqual(t["by"], {"id": "fake", "name": "Fake translator"})
+        self.assertEqual(t["text"], " ".join("T:" + x for para in texts.split(s["text"]) for x in para))
+        g = entry["kept"]["gloss"][s["hash"]]
+        self.assertFalse(g["alone"])
+
+    def test_a_device_sends_the_gloss_job(self):
+        def cannot(*a, **k):
+            raise ValueError("Parseh cannot gloss this pair on this computer")
+        with mock.patch.object(texts, "gloss_sentences", cannot):
+            got = dictdoor.gloss("fa", self.e["id"], "en", None, h=object(), body={})
+        kind, args, why = got
+        self.assertEqual(kind, "lend")
+        self.assertEqual(args["surface"], "sentences")
+        self.assertEqual(args["source"], "dictionary:" + self.e["id"])
+        self.assertEqual((args["code"], args["gloss"]), ("fa", "en"))
+        self.assertTrue(args["sentences"])
+        self.assertIn("cannot gloss", why)
 
 
 if __name__ == "__main__":
