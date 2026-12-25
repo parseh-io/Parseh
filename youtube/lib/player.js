@@ -7278,12 +7278,26 @@
     ownDraw();
     ownEstimate();
   }
+  // each own dictionary not installed (lib/glossjob.py own_missing), its name in the sentence made the link to the
+  // door it is fetched at: Reading help, at its language's card
+  function ownLinks(box, own) {
+    (own || []).forEach(function (m) {
+      var t = Array.prototype.find.call(box.childNodes, function (n) { return n.nodeType === 3 && n.data.indexOf(m.name) >= 0; });
+      if (!t) return;
+      var rest = t.splitText(t.data.indexOf(m.name));
+      rest.splitText(m.name.length);
+      var a = document.createElement('a');
+      a.href = m.href; a.target = '_blank'; a.rel = 'noopener'; a.textContent = m.name;
+      box.replaceChild(a, rest);
+    });
+  }
   function ownSay(inst) {
     var box = $('#rgownsay');
     // what was measured for the pair, only where it was (lib/glossquality.json)
     box.textContent = (inst.say || '') + ' ' + (inst.measured ? 'Measured: ' + inst.measured + ' ' : '');
     // a device installs nothing for glossing: its computer does the work, so no door of Settings is named
     if (inst.device) return;
+    ownLinks(box, inst.own_missing);
     if (!inst.can && OWN.sends) box.appendChild(document.createTextNode('It can be sent to a computer of yours that has it. '));
     var more = inst.more && inst.more.length ? inst.more : [{href: '/settings/reading-help/', label: 'Reading help'}];
     box.appendChild(document.createTextNode('More is in Settings → '));

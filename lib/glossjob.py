@@ -123,22 +123,41 @@ def installed(code, gloss, variety=None):
     lname = getattr(L, "variety_name", None) if variety else None
     pair = "%s → %s" % (lname or L.name, G.name)
     can = "dictionary" in names
+    import glossquality
+    # the own dictionaries every measure was made with (glossquality.own_missing), named first among what is not
+    # installed, each with the door it is fetched at (the pages make the name that link)
+    own = _own_missing(L.code, gloss) if can else []
     if can:
         say = "For %s Parseh has %s." % (pair, _join(have))
-        if missing:
-            say += " Not installed: %s." % _join(missing)
+        if own or missing:
+            say += " Not installed: %s." % _join([m["name"] for m in own] + missing)
+        if own and any("dictionary" in r["parts"] for r in glossquality.of_pair(L.code, gloss, variety)):
+            say += " What was measured was measured with %s." % ("them" if len(own) > 1 else "it")
         say += _counts_line(code, gloss)
     else:
         say = "For %s no dictionary is installed, so Parseh cannot gloss it yet." % pair
     # what was measured (lib/glossquality.json, part D): said only where a row exists; the default way from it
-    import glossquality
     row = glossquality.reached(L.code, gloss, names, variety) if can else None
     return {"can": can, "levels": names, "have": _join(have), "missing": _join(missing), "say": say,
-            "pair": pair, "json": j,
+            "pair": pair, "json": j, "own_missing": own,
             "measured": glossquality.said(row, _LEVEL_WORDS),
             "measures": [dict(r, said=glossquality.said(r, _LEVEL_WORDS))
                          for r in glossquality.of_pair(L.code, gloss, variety)],
             "way": glossquality.way(L.code, gloss, names, variety) if can else "llm"}
+
+
+def _own_missing(code, gloss):
+    """The own dictionaries of the pair not installed (glossquality.own_missing), each by the registry's names and
+    the door it is fetched at: Reading help, at the language's card.
+    -> [{"code", "name": "the French dictionary in French", "href": "/settings/reading-help/#lang-fr"}]"""
+    import glossquality
+    import languages
+    out = []
+    for c in glossquality.own_missing(code, gloss):
+        name = languages.get_or_default(c).name
+        out.append({"code": c, "name": "the %s dictionary in %s" % (name, name),
+                    "href": "/settings/reading-help/#lang-%s" % c})
+    return out
 
 
 SIZE_WORDS = {"small": "small", "medium": "medium", "large": "large", "own": "a file of your own"}

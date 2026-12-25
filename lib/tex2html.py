@@ -9290,6 +9290,19 @@ function rgWay(w, keep) {
   rgOwnDraw();
   rgOwnEstimate();
 }
+// each own dictionary not installed (lib/glossjob.py own_missing), its name in the sentence made the link to the
+// door it is fetched at: Reading help, at its language's card
+function rgOwnLinks(box, own) {
+  for (const m of own || []) {
+    const t = Array.from(box.childNodes).find(n => n.nodeType === 3 && n.data.indexOf(m.name) >= 0);
+    if (!t) continue;
+    const rest = t.splitText(t.data.indexOf(m.name));
+    rest.splitText(m.name.length);
+    const a = document.createElement('a');
+    a.href = m.href; a.target = '_blank'; a.rel = 'noopener'; a.textContent = m.name;
+    box.replaceChild(a, rest);
+  }
+}
 // what is installed for the book's language, in the server's words, and where to get more
 function rgOwnSay(inst) {
   const box = $('#rgownsay');
@@ -9297,6 +9310,7 @@ function rgOwnSay(inst) {
   box.textContent = (inst.say || '') + ' ' + (inst.measured ? 'Measured: ' + inst.measured + ' ' : '');
   // a device installs nothing for glossing: its computer does the work, so no door of Settings is named
   if (inst.device) return;
+  rgOwnLinks(box, inst.own_missing);
   if (!inst.can && RGOWN.sends) box.appendChild(document.createTextNode('It can be sent to a computer of yours that has it. '));
   const more = inst.more && inst.more.length ? inst.more : [{href: '/settings/reading-help/', label: 'Reading help'}];
   box.appendChild(document.createTextNode('More is in Settings → '));

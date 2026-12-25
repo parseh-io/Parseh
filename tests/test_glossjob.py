@@ -445,6 +445,86 @@ class GlossJob(unittest.TestCase):
         self.assertIn("%s#0" % before[1]["key"], rec["chunks"])
 
 
+class OwnDictionaryMissing(unittest.TestCase):
+    """THE OWN DICTIONARIES A MEASURE WAS MADE WITH, NAMED WHERE THEY ARE MISSING (lib/glossquality.own_missing): a
+    row is not reached without them, so the option names each one, by the registry's names, links to the door where
+    it is fetched (Reading help, at the language's card), and, where the pair was measured with a dictionary, says
+    that what was measured was measured with it.  What is installed is stood in for: dictionaries (bilingual) and a
+    translator."""
+
+    class Got(object):
+        def names(self):
+            return ["dictionary", "translator"]
+
+        def as_json(self):
+            return {"dictionary": {"bilingual": True}}
+
+    def setUp(self):
+        import glosslevels
+        import glossquality
+        d = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, d, True)
+        self.file = os.path.join(d, "q.json")
+        self.rows([])
+        for p in (mock.patch.object(glosslevels, "installed", lambda c, g, v=None: self.Got()),
+                  mock.patch.object(glossjob, "_counts_line", lambda c, g: ""),
+                  mock.patch.object(glossquality, "FILE", self.file)):
+            p.start()
+            self.addCleanup(p.stop)
+        glossquality._CACHE.clear()
+        self.addCleanup(glossquality._CACHE.clear)
+
+    def rows(self, pairs):
+        with open(self.file, "w", encoding="utf-8") as fh:
+            json.dump({"v": 1, "rows": [{"pair": x, "parts": ["dictionary", "translator"], "set": "s", "chunks": 60,
+                                         "right": 40, "usable": 10, "wrong": 10, "default": True} for x in pairs]}, fh)
+        __import__("glossquality")._CACHE.clear()
+
+    def missing(self, codes):
+        import glossquality
+        p = mock.patch.object(glossquality, "own_missing", lambda code, gloss: list(codes))
+        p.start()
+        self.addCleanup(p.stop)
+
+    def test_the_learners_own_dictionary_is_named_and_the_measure_said_to_need_it(self):
+        self.rows(["en-fr"])
+        self.missing(["fr"])
+        got = glossjob.installed("en", "fr")
+        self.assertEqual(got["say"], "For English \u2192 French Parseh has dictionaries (bilingual) and a translator. "
+                         "Not installed: the French dictionary in French, the word analyzer, translated sentences (a "
+                         "corpus or a Words pack), a sentence model and a writing model. What was measured was "
+                         "measured with it.")
+        self.assertEqual(got["own_missing"], [{"code": "fr", "name": "the French dictionary in French",
+                                               "href": "/settings/reading-help/#lang-fr"}])
+        self.assertFalse(got["measured"])
+        self.assertEqual(got["way"], "llm")
+
+    def test_both_named_with_them(self):
+        self.rows(["fa-fr"])
+        self.missing(["fa", "fr"])
+        got = glossjob.installed("fa", "fr")
+        self.assertIn("Not installed: the Persian dictionary in Persian, the French dictionary in French, the word "
+                      "analyzer", got["say"])
+        self.assertTrue(got["say"].endswith(" What was measured was measured with them."), got["say"])
+        self.assertEqual([m["href"] for m in got["own_missing"]],
+                         ["/settings/reading-help/#lang-fa", "/settings/reading-help/#lang-fr"])
+
+    def test_never_measured_named_but_nothing_said_of_a_measure(self):
+        self.missing(["fa"])
+        got = glossjob.installed("fa", "en")
+        self.assertIn("Not installed: the Persian dictionary in Persian,", got["say"])
+        self.assertNotIn("measured", got["say"])
+
+    def test_none_missing_the_sentence_is_as_it_was(self):
+        self.rows(["en-fr"])
+        self.missing([])
+        got = glossjob.installed("en", "fr")
+        self.assertEqual(got["own_missing"], [])
+        self.assertIn("Not installed: the word analyzer,", got["say"])
+        self.assertNotIn("What was measured", got["say"])
+        self.assertEqual(got["way"], "own")
+
+
 class StoredDoubt(unittest.TestCase):
     """THE STORED FORM OF THE DOUBT RECORD (TODOs/a0.8.7-lanes/SEAM-joint-division.md): note_landing writes
     glossing.json's evidence.en.doubt in the contract's form (glossing.evidence_stored), read back from a temp tree;
