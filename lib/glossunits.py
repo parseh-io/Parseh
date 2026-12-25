@@ -361,6 +361,11 @@ class _Entries:
         # TRANSLATION-TABLE HEADS (lane `dict`, lib/tableheads.py): the language's heads of several words English
         # Wiktionary's translation tables give and no entry table holds (به نظر رسیدن), keyed ("table", head); a head
         # ending in a verb of the dictionary's is a compound verb, the rest a phrase; nothing while its switch is off
+        # THE GRAMMAR DATA'S COMPOUND PREPOSITIONS (lane `grammar`, glossgrammar.compounds), behind GRAMMAR_COMPOUNDS:
+        # a head with "…" between its pieces (von … an) is an open entry, as the dictionaries' are
+        for head, pieces, pos in (_grammar_compounds(code) if GRAMMAR_COMPOUNDS else ()):
+            self._add(("grammar", head), head if "…" in head or "..." in head else " ".join(pieces), pos, seen,
+                      split=OWN_SPLIT)
         for head in (_table_multiword(code) if table else ()):
             self._add(("table", head), head, "verb" if _ends_in_verb(code, head) else "phrase", seen,
                       split=OWN_SPLIT)
@@ -597,6 +602,25 @@ def _written_multiword(code):
         return ()
 
 
+# THE GRAMMAR LANE'S COMPOUND PREPOSITIONS (glossgrammar.compounds: به صورت, در مورد, के लिए, على الرغم من, à cause
+# de), rows of the language's own grammar data where no dictionary gives the unit: one more list of heads, keyed
+# ("grammar", head).  Off until the grammar lane's rows are measured; off, byte for byte the same.
+GRAMMAR_COMPOUNDS = False
+
+
+def _grammar_compounds(code):
+    """The grammar data's compounds for this language: [(head, pieces, pos)], nothing where glossgrammar has none,
+    lacks the function or fails."""
+    try:
+        import glossgrammar
+        fn = getattr(glossgrammar, "compounds", None)
+        rows = fn(code) if fn else ()
+        return [((r.get("head") or "").strip(), [p for p in r.get("pieces") or () if p], r.get("pos") or "prep")
+                for r in rows or () if (r.get("head") or "").strip() and len([p for p in r.get("pieces") or () if p]) >= 2]
+    except Exception:           # a broken source is no source
+        return []
+
+
 def _table_multiword(code):
     """The translation-table heads of several words for this language: [head], nothing where lib/tableheads.py is
     absent or its switch off."""
@@ -637,6 +661,7 @@ def _sources_stamp(code):
         out.append("w:%s" % written.DIR if written.WRITTEN_ENTRIES else "")
     except Exception:
         out.append("")
+    out.append("g:%d" % len(_grammar_compounds(code)) if GRAMMAR_COMPOUNDS else "")
     return tuple(out)
 
 
@@ -5298,7 +5323,7 @@ def _kept(code, sentence, analysis, variety=None, register=None, names=None, bou
     sentence = unicodedata.normalize("NFC", sentence or "")
     k = (key, sentence, id(analysis) if analysis is not None else None, register or "",
          tuple(sorted(names)) if names else (), tuple(tuple(int(x) for x in b) for b in bounds or ()), bool(guard),
-         GRAMMAR_FILE_KINDS)
+         (GRAMMAR_FILE_KINDS, GRAMMAR_COMPOUNDS))
     with _READS_LOCK:
         if k in _READS:
             _READS.move_to_end(k)
@@ -5841,7 +5866,8 @@ def _words_at(code, unit, analysis=None, sentence=None, variety=None, register=N
         with _READS_LOCK:
             found = sorted(((bool(b) or g), n) for n, ((k, s_, a_, r_, n_, b, g, kinds), r)
                            in enumerate(_READS.items())
-                           if (k, s_, a_, r_, n_, kinds) == (key, norm, aid, reg, nm, GRAMMAR_FILE_KINDS))
+                           if (k, s_, a_, r_, n_, kinds) == (key, norm, aid, reg, nm,
+                                                            (GRAMMAR_FILE_KINDS, GRAMMAR_COMPOUNDS)))
             items = list(_READS.values())
             reads = [items[n] for _bg, n in found[:1]]
         if not reads:

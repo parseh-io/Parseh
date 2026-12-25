@@ -4054,5 +4054,38 @@ class EndingsReadTheSameRead(unittest.TestCase):
         self.assertEqual(keys(names=("Tom",)), [])
 
 
+class GrammarCompounds(unittest.TestCase):
+    """The grammar lane's compound prepositions (glossgrammar.compounds) are one more list of heads behind
+    GRAMMAR_COMPOUNDS: on, «به صورت» before its object is one unit and its object stays out; off, nothing changes."""
+
+    ROWS = [{"head": "به صورت", "pieces": ["به", "صورت"], "pos": "prep", "gloss": "in the form of", "ezafe": True,
+             "governs": None}]
+    S = "او به صورت رسمی آمد."
+
+    def setUp(self):
+        needs_dictionaries(self, "fa")
+
+    def units(self, on):
+        import glossgrammar
+        with mock.patch.object(glossgrammar, "compounds", lambda code: self.ROWS if code == "fa" else [], create=True), \
+                mock.patch.object(glossunits, "GRAMMAR_COMPOUNDS", on):
+            glossunits._ENTRIES.clear()
+            try:
+                return [(u["words"], u["kind"]) for u in glossunits.units("fa", self.S, analysis=False)]
+            finally:
+                glossunits._ENTRIES.clear()
+
+    def test_on(self):
+        got = self.units(True)
+        self.assertIn((["به", "صورت"], "phrase"), got)
+        self.assertNotIn("رسمی", [w for ws, _k in got if len(ws) > 1 for w in ws])
+
+    def test_off_the_same(self):
+        glossunits._ENTRIES.clear()
+        plain = [(u["words"], u["kind"]) for u in glossunits.units("fa", self.S, analysis=False)]
+        self.assertEqual(self.units(False), plain)
+        self.assertNotIn((["به", "صورت"], "phrase"), plain)
+
+
 if __name__ == "__main__":
     unittest.main()
