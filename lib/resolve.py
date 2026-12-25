@@ -252,8 +252,8 @@ def rules(code):
                             and is not followed (_forms);
     "analyzer_chooses_form_rows"  where the form rows lead to several words, the analyzer's lemma keeps the one it
                             names (find);
-    "analyzer_lemma"        [[pattern, replacement]]: the analyzer's lemma rewritten as the dictionaries write their
-                            words, for that choice (as_written_lemmas)."""
+    "analyzer_lemma"        [{"pattern", "head", "stems_in_form"}]: the analyzer's lemma as the dictionaries head
+                            the word, before any step looks for it (as_written_lemmas)."""
     base = code.split("-")[0]
     if base not in _RESOLVE:
         p = os.path.join(HERE, "lang", "%s.lookup.json" % base)
@@ -265,18 +265,49 @@ def rules(code):
     return _RESOLVE[base]
 
 
-def as_written_lemmas(code, lemmas):
-    """The analyzer's lemmas as the language's dictionaries write their words (rules' "analyzer_lemma": UDPipe's
-    Persian verb lemma کرد#کن, past and present stems, is the infinitive کردن); a lemma no rule matches as it is."""
-    rw = [(re.compile(p), r) for p, r in rules(code).get("analyzer_lemma") or ()]
+def as_written_lemmas(code, lemmas, form=None):
+    """The analyzer's lemmas as the language's dictionaries head their words (rules' "analyzer_lemma": a list of
+    {"pattern", "head", "stems_in_form"}).  UDPipe writes a Persian verb's lemma as its two stems joined by # (کرد#کن);
+    the dictionaries head it by the infinitive, the past stem with -ن (کردن).  With "stems_in_form", a lemma none of
+    whose stems (the pattern's groups) the form holds, through the language's fold, is the analyzer's misreading out
+    of its sentence (شوند read as کرد#کن) and is dropped.  A lemma no rule matches stays as it is."""
+    rw = [(re.compile(r["pattern"]), r["head"], r.get("stems_in_form")) for r in rules(code).get("analyzer_lemma") or ()]
+    f = _fold(code, form) if form else ""
     out = []
     for l in lemmas:
-        for rx, r in rw:
-            if l and rx.search(l):
-                l = rx.sub(r, l)
-                break
-        out.append(l)
+        for rx, head, stems in rw:
+            m = rx.search(l or "")
+            if not m:
+                continue
+            h = m.expand(head)
+            if stems and form is not None and not _stems_in_form(code, m.groups(), h, f, stems):
+                l = None
+            else:
+                l = h
+            break
+        if l:
+            out.append(l)
     return list(dict.fromkeys(out))
+
+
+def _stems_in_form(code, groups, head, folded, stems):
+    """Does the form hold the lemma's stems, as the dictionary knows them?  The first group (the stem the head is
+    built from: کرد of کردن) written in the form; or another group (the present stem: کن) written in the form AND
+    named by the bilingual dictionary's form rows as that head's (a row whose note matches stems["note"]: "present
+    stem").  UDPipe's نوشید#نكش for نکشید, داشت#بذار for بذارید: neither the first stem in the form nor a present
+    stem of that head -- a misreading."""
+    first, rest = groups[0], groups[1:]
+    if first and _fold(code, first) in folded:
+        return True
+    note = (stems or {}).get("note") if isinstance(stems, dict) else None
+    engine = next((c for _k, kind, _x, c in _sources(code, None) if kind == "engine"), None)
+    if not note or engine is None:
+        return False
+    for g in rest:
+        if g and _fold(code, g) in folded and any(h == head and re.search(note, n or "")
+                                                  for _e, h, n in _engine_form_heads(engine, g)):
+            return True
+    return False
 
 
 _WRITTEN_SO = {}
@@ -467,7 +498,13 @@ def _lemmas(code, form):
                             _UPOS.setdefault((code, form, w["lemma"]), w["upos"].lower())
         except Exception:       # noqa: BLE001  an analyzer that fails says nothing
             got = []
-        _LEMMAS[k] = [l for l in dict.fromkeys(got) if l and l != form]
+        got = [l for l in dict.fromkeys(got) if l]
+        # each lemma as the dictionaries head it (rules' "analyzer_lemma"), keeping its part of speech
+        for l in got:
+            for w in as_written_lemmas(code, [l], form):
+                if w != l and (code, form, l) in _UPOS:
+                    _UPOS.setdefault((code, form, w), _UPOS[(code, form, l)])
+        _LEMMAS[k] = [l for l in as_written_lemmas(code, got, form) if l != form]
         if len(_LEMMAS) > 20000:
             _LEMMAS.clear()
             _UPOS.clear()
@@ -633,7 +670,7 @@ def find(code, form, *, sources=None, variety=None, analyze=True, forms_too=Fals
                 # the form rows lead to several words: the analyzer's lemma, as the dictionaries write their words,
                 # says which, where it names one of them (کشید: کشیدن, never کشتن); one it names among none of them
                 # is no answer (out of a sentence UDPipe reads شوند as کرد#کن)
-                lem = set(as_written_lemmas(lc, _lemmas(lc, form)))
+                lem = set(_lemmas(lc, form))
                 got = [cd for cd in got if cd["headword"] in lem] or got
         elif forms_too and kind == "own":
             # the source's OWN form rows only, as the present reader gives them: the engine's form tables beside a

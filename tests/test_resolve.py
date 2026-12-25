@@ -434,7 +434,7 @@ class TheBilingualDictionaryAndTheAnalyzerSayWhichWord(Own):
         self.addCleanup(e.stop)
 
     def heads(self, form, lemmas=None):
-        with mock.patch.object(resolve, "_lemmas", return_value=resolve.as_written_lemmas("fa", lemmas or [])):
+        with mock.patch.object(resolve, "_lemmas", return_value=resolve.as_written_lemmas("fa", lemmas or [], form)):
             return sorted(c["headword"] for c in resolve.find("fa", form, analyze=lemmas is not None,
                                                              sources=["fa.wiktionary"]))
 
@@ -454,6 +454,64 @@ class TheBilingualDictionaryAndTheAnalyzerSayWhichWord(Own):
 
     def test_a_pointer_only_from_the_entry_titled_as_the_form(self):
         self.assertEqual(self.heads("اگر"), ["آگر", "اگر"])     # the form as written: both titles, as before
+
+
+class TheAnalyzersLemmaAsTheDictionaryHeadsIt(Own):
+    """UDPipe writes a Persian verb's lemma as its two stems joined by # (کرد#کن); the dictionaries head a verb by its
+    infinitive, the past stem with -ن (کردن).  The analyzer's step derives the head from the lemma before it looks
+    (lib/lang/fa.lookup.json "analyzer_lemma"): نکن, می‌کردم, a prefixed verb (برگشتم), a light verb (کردم of صحبت
+    کردم) meet کردن, برگشتن.  A lemma none of whose stems the form holds is the analyzer's misreading out of its
+    sentence (شوند read as کرد#کن) and gives nothing; so does one whose past stem the form lacks and whose present
+    stem the bilingual dictionary does not name as that verb's (نکشید read as نوشید#نكش)."""
+
+    READ = {"نکن": "کرد#کن", "می" + ZW + "کردم": "کرد#کن", "برگشتم": "برگشت#برگرد", "کردم": "کرد#کن",
+            "شوند": "کرد#کن", "نکشید": "نوشید#نكش", "بذارید": "داشت#بذار"}
+
+    def setUp(self):
+        super().setUp()
+        import analyzer
+        resolve._LEMMAS.clear()
+        resolve._UPOS.clear()
+        self.addCleanup(resolve._LEMMAS.clear)
+        self.addCleanup(resolve._UPOS.clear)
+        for name, f in (("available", lambda code: True), ("analyze", lambda code, form: form),
+                        ("to_plain", lambda form: {"tokens": [{"selection": {"lemma": self.READ.get(form)},
+                                                               "words": [{"lemma": self.READ.get(form), "upos": "VERB"}],
+                                                               "candidates": []}]})):
+            p = mock.patch.object(analyzer, name, side_effect=f)
+            p.start()
+            self.addCleanup(p.stop)
+        w = owndict.Writer(owndict.path_for("fa.wiktionary"), "fa")
+        for word in ("کردن", "برگشتن"):
+            w.add({"word": word, "pos": "verb", "senses": [sense("معنی.")]})
+        w.close({"name": "Persian Wiktionary", "rules": "2", "language": "fa"})
+        import sqlite3
+        self.engine = sqlite3.connect(":memory:")
+        self.engine.executescript(
+            "CREATE TABLE entry (id INTEGER PRIMARY KEY, headword TEXT, pos TEXT);"
+            "CREATE TABLE form (form TEXT, entry_id INTEGER, note TEXT);"
+            "INSERT INTO entry VALUES (1, 'کردن', 'verb'), (2, 'کشیدن', 'verb');"
+            "INSERT INTO form VALUES ('کن', 1, 'present stem'), ('کش', 2, 'present stem');")
+        own = [x for x in resolve._sources("fa", None) if x[1] == "own"]
+        q = mock.patch.object(resolve, "_sources", side_effect=lambda code, sources: [
+            x for x in [("fa", "engine", None, self.engine)] + own if sources is None or x[0] in sources])
+        q.start()
+        self.addCleanup(q.stop)
+        e = mock.patch.object(resolve, "_engine", return_value=[])
+        e.start()
+        self.addCleanup(e.stop)
+
+    def heads(self, form):
+        return [(c["headword"], c["how"][0]["step"]) for c in resolve.find("fa", form, sources=["fa.wiktionary"])]
+
+    def test_the_lemma_is_derived_as_the_dictionary_heads_it(self):
+        for form in ("نکن", "می" + ZW + "کردم", "کردم"):
+            self.assertEqual(self.heads(form), [("کردن", "analyzer")], form)
+        self.assertEqual(self.heads("برگشتم"), [("برگشتن", "analyzer")])
+
+    def test_a_lemma_whose_stems_the_form_does_not_hold_gives_nothing(self):
+        for form in ("شوند", "نکشید", "بذارید"):        # nor its past stem, nor a present stem of that head
+            self.assertEqual(resolve._lemmas("fa", form), [], form)
 
 
 class ALowercaseFormPrefersLowercaseHeadwords(Own):

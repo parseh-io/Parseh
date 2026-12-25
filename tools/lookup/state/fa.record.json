@@ -129,6 +129,11 @@
    "what": "the bilingual dictionary and the analyzer say which word: no analyzer lemma where the bilingual dictionary holds the form as a word; no present-stem form row; the analyzer's lemma chooses among several form rows; a pointer only from the entry titled as the form (lib/lang/fa.lookup.json resolve)",
    "commit": "64324a48",
    "measured": "the new lookup on the 2,000 forms: 33 forms changed in Persian, 0 in the ten others (Arabic's one or two are its analyzer's run-to-run difference)"
+  },
+  {
+   "what": "the analyzer's lemma as the dictionaries head a verb: UDPipe's two stems (کرد#کن) -> the infinitive (کردن), before any step looks; taken only where the form holds the past stem, or a present stem the bilingual dictionary names as that verb's (lib/lang/fa.lookup.json resolve.analyzer_lemma)",
+   "commit": "(this commit)",
+   "measured": "the new lookup on the 2,000 forms: 15 forms changed in Persian (نکن -> کردن, not نُک; بریم gets رفتن back; 13 found by the analyzer now instead of the peel, same entry), 0 in the ten others; reach 1,756 of 2,000 (87.8 %) as before; against the established lookup still 0 lost. NOT READ: made after Persian's two reads (no third round)"
   }
  ],
  "open": [
