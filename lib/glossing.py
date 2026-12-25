@@ -4412,6 +4412,9 @@ def _repeat_is_named(code, L, x, word, gram, sentence="", heard=()):
     return not any((h.get("pos") or "") not in glossunits.NAME_POS for h in hits)
 
 
+CASED_SCRIPTS = ("latin", "cyrillic", "greek")      # the scripts that write a name with a capital
+
+
 def _repeated_names(code, variety, units, translation=None, gloss="en"):
     """The names a book or a video repeats that no dictionary has: a word units guess is a name (no entry, or a
     capital inside the sentence) in two sentences of the region at least.  Given back to units as `names=`, which
@@ -4424,6 +4427,9 @@ def _repeated_names(code, variety, units, translation=None, gloss="en"):
     if NAMES_BY_SIGN and not _has_dictionary(code):
         return []
     seen = {}
+    # the parse is asked only in a script without capitals (Arabic's لأني class: units marks a word it reads as a
+    # content word `common`); in a cased one it adds wrong names (Catalan Vatua, French Maître)
+    parse = {} if L.script in CASED_SCRIPTS else {"analysis": "auto"}
     for u in units:
         heard = ()
         if NAMES_BY_SIGN and translation:
@@ -4431,12 +4437,13 @@ def _repeated_names(code, variety, units, translation=None, gloss="en"):
             heard = sorted(_latin_names(gloss, t, code, u["sentence"])) if t else ()
         try:
             got = glossunits.units(code, u["sentence"], variety=variety, names=list(heard) or None,
-                                   bounds=[tuple(c["span"]) for c in u.get("chunks") or ()] or None) or []
+                                   bounds=[tuple(c["span"]) for c in u.get("chunks") or ()] or None, **parse) or []
         except Exception:               # noqa: BLE001  a sentence units cannot read names nothing
             continue
         for x in got:
             if x.get("kind") == "name" or x.get("sort") == "name" or (
-                    x.get("kind") == "word" and not x.get("entry") and not x.get("sure")):    # in no dictionary
+                    x.get("kind") == "word" and not x.get("entry") and not x.get("sure")
+                    and not x.get("common")):           # in no dictionary, and no common word the parse knows
                 for word in x.get("words") or ():
                     if NAMES_BY_SIGN and not _repeat_is_named(code, L, x, word, gram, u["sentence"], heard):
                         continue

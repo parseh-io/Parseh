@@ -3411,5 +3411,33 @@ class Phrase(unittest.TestCase):
                          "put", "a sentence that says its subject does not get it twice")
 
 
+class RepeatedNamesLeaveCommonWords(unittest.TestCase):
+    """The names pass (_repeated_names) leaves out a word units mark `common` (a word no look-up finds whose parse
+    reads a content word with a lemma the dictionary has: الفضائل, فضيلة), and asks the parse for it only in a script
+    without capitals: in a cased one the parse adds wrong names (Catalan Vatua, French Maître) (coordinator 12-25)."""
+
+    def names(self, code, units_out):
+        seen = []
+
+        def units(c, s, **kw):
+            seen.append(kw.get("analysis"))
+            return units_out
+
+        sentences = [{"key": "s1", "sentence": "one"}, {"key": "s2", "sentence": "two"}]
+        with mock.patch.object(G, "NAMES_BY_SIGN", False), mock.patch("glossunits.units", side_effect=units):
+            return G._repeated_names(code, None, sentences), seen
+
+    def test_a_common_word_is_no_name(self):
+        word = {"kind": "word", "words": ["الفضائل"], "entry": None}
+        self.assertEqual(self.names("ar", [word])[0], ["الفضائل"])               # unmarked: repeated, so a name
+        self.assertEqual(self.names("ar", [dict(word, common=True)])[0], [])     # common: never
+
+    def test_the_parse_is_asked_only_without_capitals(self):
+        self.assertEqual(self.names("ar", [])[1], ["auto", "auto"])
+        self.assertEqual(self.names("fa", [])[1], ["auto", "auto"])
+        self.assertEqual(self.names("ca", [])[1], [None, None])
+        self.assertEqual(self.names("fr", [])[1], [None, None])
+
+
 if __name__ == "__main__":
     unittest.main()
