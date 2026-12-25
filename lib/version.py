@@ -322,6 +322,10 @@ FORMATS = {
     "parseh-sentences": ("lib/texts.py", "SENTENCE_V",
                          "the sentences Parseh or you glossed, shared by texts and dictionary entries "
                          "(texts/sentences/)"),
+    # how long Parseh's own glossing took on this computer (a0.8.7, part C): never synced
+    "parseh-glosspace": ("lib/glossjob.py", "PACE_FORMAT",
+                         "how long glossing took on this computer, per pair and set of parts "
+                         "(config/glosspace.json)"),
     "parseh-synonyms": ("lib/getsyn.py", "FORMAT",
                         "the English synonyms that match a machine translation's words to a "
                         "chunk's (mt/synonyms.en.json)"),

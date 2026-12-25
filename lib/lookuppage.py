@@ -644,6 +644,10 @@ def page(state=None, jobs=None, queues=None):
             '<div id="rh-band" class="band"></div>\n'
             # a0.7.5 (P4.6): downloads that went on after a restart, wait for Wi-Fi, or stopped (lib/tasklist.js)
             '<div id="rh-left" data-tasks-left hidden></div>\n'
+            # a0.8.7 (part C): Glossing by Parseh, one ladder per pair read (lib/glossladder.js), and the online
+            # dictionaries' switch (the Dictionary door's; drawn only where its route answers)
+            '<div id="rh-gloss" data-gloss-ladder></div>\n'
+            '<div id="rh-online" class="gl-online-box" hidden></div>\n'
             '<div id="rh"><p class="rh-wait">Reading what is here&hellip;</p></div>\n'
             '<p class="foot pointer">Turning a video\'s sound into a transcript is not here: '
             '<a href="/settings/speech/">speech to text</a> has a page of its own.</p>\n'
@@ -663,7 +667,16 @@ def page(state=None, jobs=None, queues=None):
               '<script src="/lib/glosscount.js"></script>\n'
               # a0.8.7: "Get it from <computer>" under each own-language dictionary's row (lib/owncopy.js, lane dictdoor)
               '<script src="/lib/owncopy.js" defer></script>\n'
-              '<script>ParsehTasks.mount(document.getElementById("rh-left"), ["reading", "reading-queue"]);</script>'
+              '<script>ParsehTasks.mount(document.getElementById("rh-left"), ["reading", "reading-queue"]);</script>\n'
+              '<script src="/lib/glossladder.js"></script>\n'
+              '<script>(function () {\n'
+              '  var S = JSON.parse(document.getElementById("rh-state").textContent);\n'
+              '  var mine = S.languages.filter(function (L) { return L.books + L.videos > 0; })\n'
+              '    .sort(function (a, b) { return (b.books + b.videos) - (a.books + a.videos); });\n'
+              '  ParsehGlossLadder.mount(document.getElementById("rh-gloss"),\n'
+              '    {pairs: mine.map(function (L) { return L.code + "-" + L.gloss; })});\n'
+              '  ParsehOnlineDicts.mount(document.getElementById("rh-online"), {lang: (mine[0] || {}).code || "fa"});\n'
+              '})();</script>'
               % (json.dumps(v, ensure_ascii=False).replace("</", "<\\/"), SCRIPT))
     return settingspage.frame(
         "Reading help &mdash; %s settings" % settingspage.NAME,

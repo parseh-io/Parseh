@@ -174,32 +174,35 @@ try {
 browser = await chromium.launch({executablePath: bin, headless: true});
 
 /* ====== a) the hub ====== */
-console.log('a) the hub: six doors, the Words door and its count');
+console.log('a) the hub: its doors (serve.py HUB_ORDER), the Words door and its count');
 {
   const ctx = await ctxOf('desk');
   const page = await open(ctx, '/', 'hub');
   await page.waitForSelector('.hub-browser template[data-hub-count="nwdue"][data-filled]', {state: 'attached'});
   const doors = page.locator('.hub-browser .doors > a.door');
-  eq(await doors.evaluateAll(ds => ds.map(d => d.getAttribute('href'))),
-     ['/books/', '/youtube/', '/studio/', '/exercises/', '/words/', '/later/'], 'six main doors, Words after Exercises');
+  // a0.8.7: eight doors, the Dictionary's drawn only where its door is merged (serve.py HUB_HAS)
+  const dict = await page.evaluate(() => fetch('/dictionary/api/online?lang=fa').then(r => r.status === 200, () => false));
+  const want = ['/books/', '/youtube/', '/texts/', '/words/', ...(dict ? ['/dictionary/'] : []), '/studio/', '/exercises/', '/later/'];
+  eq(await doors.evaluateAll(ds => ds.map(d => d.getAttribute('href'))), want, 'the main doors in serve.py HUB_ORDER');
   const rows = async () => Object.values((await doors.evaluateAll(ds => ds.map(d => Math.round(d.getBoundingClientRect().top))))
     .reduce((m, t) => { m[t] = (m[t] || 0) + 1; return m; }, {}));
-  eq(await rows(), [3, 3], '1280px: three to a row, two full rows');
+  const by = n => Array.from({length: Math.ceil(want.length / n)}, (_, i) => Math.min(n, want.length - i * n));
+  eq(await rows(), by(4), '1280px: four to a row');
   await page.setViewportSize({width: 800, height: 900});
-  eq(await rows(), [2, 2, 2], '800px: two to a row, three full rows');
+  eq(await rows(), by(2), '800px: two to a row');
   await page.setViewportSize({width: 500, height: 900});
-  eq(await rows(), [1, 1, 1, 1, 1, 1], '500px: one to a row');
+  eq(await rows(), by(2), '500px: two to a row still');
   const w = page.locator('.hub-browser a.door[href="/words/"]');
   eq([await w.locator('.dname').textContent(), await w.locator('.dfa').textContent()], ['Words', 'واژه‌ها'], 'the door reads واژه‌ها / Words');
   eq(await w.locator('.tag').evaluate(t => [t.getAttribute('data-count-kind'), t.textContent]), ['due', '0 due'],
      'its count is a tag of kind "due", 0 before anything is studied');
   await ctx.close();
-  for (const [width, cols] of [[390, 1], [700, 2]]) {
+  for (const [width, cols] of [[390, 2], [700, 2]]) {
     const c = await ctxOf(width === 390 ? 'phone' : {viewport: {width, height: 900}, mobileMode: true});
     const m = await open(c, '/', 'mobile hub ' + width);
     await m.waitForSelector('.hub-mobile a.m-door[href="/words/"] .tag');
     const lefts = await m.locator('.hub-mobile .m-doors > a.m-door').evaluateAll(ds => ds.map(d => Math.round(d.getBoundingClientRect().left)));
-    eq([lefts.length, new Set(lefts).size], [6, cols], `the mobile hub at ${width}px: six doors in ${cols} column${cols > 1 ? 's' : ''}`);
+    eq([lefts.length, new Set(lefts).size], [want.length, cols], `the mobile hub at ${width}px: ${want.length} doors in ${cols} columns`);
     await c.close();
   }
 }

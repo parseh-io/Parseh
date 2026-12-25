@@ -631,6 +631,8 @@ STATIC_FILES = {"/lib/words.js", "/lib/words.css",  # the Words door's pages (li
                 # Settings in the app and its hub and shelves (a0.7.1, lane 3A:
                 # lib/appsettings.py draws the page; appbridge.js loads appshelf)
                 "/lib/appsettings.css", "/lib/appsettings.js", "/lib/appshelf.css", "/lib/appshelf.js",
+                # Glossing by Parseh and the online dictionaries' switch, at the top of Reading help (a0.8.7, part C)
+                "/lib/glossladder.js",
                 # adding on the device (a0.7.1 3B, lib/appadd.py): what every add page shares
                 "/lib/addflow.js", "/lib/addflow.css",
                 # editing inside a video and a book on the device (a0.7.1 3E): parseh.js loads them in the app mode only
@@ -1460,6 +1462,177 @@ def hub_counts():
        "dicttags": dict_tags(), "nclips": clip_tags()}
 
 
+# THE HUB'S DOORS (a0.8.7, the coordinator's 12-25 order for the owner's rehearsal): WHICH doors, in WHICH order and
+# HOW MANY TO A ROW are said here and nowhere else -- the computer's hub and the mobile one (the app's too) are drawn
+# from it.  Eight doors: four to a row on a wide page, two on a narrow one and in the app's phone form, so the grid is
+# always full.  A door whose page is not on this Parseh is left out (the Dictionary until its door is merged:
+# HUB_HAS).  Each door is (the browser hub's tile, the mobile hub's tile); its %(...)s counts are filled by hub_page.
+HUB_ORDER = ("books", "videos", "texts", "words", "dictionary", "studio", "exercises", "later")
+HUB_ROWS = {"wide": 4, "narrow": 2}
+HUB_HAS = {"dictionary": "dictdoor"}       # a door drawn only where this module of lib/ is there
+HUB_DOORS = {
+    "books": ("""\
+    <a class="door" href="/books/">
+      <div class="dfa" lang="fa" data-lang="fa">&#x6A9;&#x62A;&#x627;&#x628;&#x200C;&#x647;&#x627;</div>
+      <div class="dname">Books</div>
+      <div class="dwhat">Ilya Frank reading editions: the text in small
+      chunks, each with its gloss, the audiobook playing in step.</div>
+      <div class="tags">%(nbooks)s</div>
+    </a>
+""", """\
+      <a class="m-door" href="/books/">
+        <div class="m-dtext">
+          <div class="m-dname">Books</div>
+          <div class="m-dwhat">Reading editions, the narration in step</div>
+          <div class="m-tags">%(nbooks)s</div>
+        </div>
+        <div class="m-dfa" lang="fa" data-lang="fa">&#x6A9;&#x62A;&#x627;&#x628;&#x200C;&#x647;&#x627;</div>
+      </a>
+"""),
+    "videos": ("""\
+    <a class="door" href="/youtube/">
+      <div class="dfa" lang="fa" data-lang="fa">&#x648;&#x6CC;&#x62F;&#x6CC;&#x648;&#x647;&#x627;</div>
+      <div class="dname">Videos</div>
+      <div class="dwhat">YouTube videos with the whole transcript underneath,
+      every phrase glossed; click a line to replay it.</div>
+      <div class="tags">%(nvid)s%(nchan)s</div>
+    </a>
+""", """\
+      <a class="m-door" href="/youtube/">
+        <div class="m-dtext">
+          <div class="m-dname">Videos</div>
+          <div class="m-dwhat">The transcript under the video, every line glossed</div>
+          <div class="m-tags">%(nvid)s%(nchan)s</div>
+        </div>
+        <div class="m-dfa" lang="fa" data-lang="fa">&#x648;&#x6CC;&#x62F;&#x6CC;&#x648;&#x647;&#x627;</div>
+      </a>
+"""),
+    "texts": ("""\
+    <a class="door" href="/texts/">
+      <div class="dfa" lang="fa" data-lang="fa">&#x645;&#x62A;&#x646;&#x200C;&#x647;&#x627;</div>
+      <div class="dname">Texts</div>
+      <div class="dwhat">Something short pasted &mdash; a message, a paragraph, a news item &mdash;
+      glossed chunk by chunk, shown as the player shows captions.</div>
+    </a>
+""", """\
+      <a class="m-door" href="/texts/">
+        <div class="m-dtext">
+          <div class="m-dname">Texts</div>
+          <div class="m-dwhat">Something short pasted, glossed chunk by chunk</div>
+        </div>
+        <div class="m-dfa" lang="fa" data-lang="fa">&#x645;&#x62A;&#x646;&#x200C;&#x647;&#x627;</div>
+      </a>
+"""),
+    "studio": ("""\
+    <a class="door" href="/studio/">
+      <div class="dfa" lang="fa" data-lang="fa">&#x62F;&#x641;&#x62A;&#x631;</div>
+      <div class="dname">Studio</div>
+      <div class="dwhat">Answers from an LLM, typeset: a library of notes on the
+      language, read on screen, annotated by hover, or built into a verified PDF.</div>
+      <div class="tags">%(ndocs)s</div>
+    </a>
+""", """\
+      <a class="m-door" href="/studio/">
+        <div class="m-dtext">
+          <div class="m-dname">Studio</div>
+          <div class="m-dwhat">%(studiowhat)s</div>
+          <div class="m-tags">%(ndocs)s</div>
+        </div>
+        <div class="m-dfa" lang="fa" data-lang="fa">&#x62F;&#x641;&#x62A;&#x631;</div>
+      </a>
+"""),
+    "exercises": ("""\
+    <a class="door" href="/exercises/">
+      <div class="dfa" lang="fa" data-lang="fa">&#x62A;&#x645;&#x631;&#x6CC;&#x646;&#x200C;&#x647;&#x627;</div>
+      <div class="dname">Exercises</div>
+      <div class="dwhat">Decks of studio exercises, studied like Anki cards: each
+      comes back when it is due, sooner when it was hard.</div>
+      <div class="tags">%(nxdecks)s%(nxdue)s</div>
+    </a>
+""", """\
+      <a class="m-door" href="/exercises/">
+        <div class="m-dtext">
+          <div class="m-dname">Exercises</div>
+          <div class="m-dwhat">Decks to study, each card when it is due</div>
+          <div class="m-tags">%(nxdecks)s%(nxdue)s</div>
+        </div>
+        <div class="m-dfa" lang="fa" data-lang="fa">&#x62A;&#x645;&#x631;&#x6CC;&#x646;&#x200C;&#x647;&#x627;</div>
+      </a>
+"""),
+    "words": ("""\
+    <a class="door" href="/words/">
+      <div class="dfa" lang="fa" data-lang="fa">&#x648;&#x627;&#x698;&#x647;&#x200C;&#x647;&#x627;</div>
+      <div class="dname">Words</div>
+      <div class="dwhat">Vocabulary by level and topic, from sentences people translated:
+      each word comes back when it is due.</div>
+      <div class="tags">%(nwdue)s</div>
+    </a>
+""", """\
+      <a class="m-door" href="/words/">
+        <div class="m-dtext">
+          <div class="m-dname">Words</div>
+          <div class="m-dwhat">Vocabulary by level and topic, from sentences people translated</div>
+          <div class="m-tags">%(nwdue)s</div>
+        </div>
+        <div class="m-dfa" lang="fa" data-lang="fa">&#x648;&#x627;&#x698;&#x647;&#x200C;&#x647;&#x627;</div>
+      </a>
+"""),
+    "later": ("""\
+    <a class="door" href="/later/">
+      <div class="dfa" lang="fa" data-lang="fa">&#x628;&#x639;&#x62F;&#x627;&#x64B;</div>
+      <div class="dname">Review later</div>
+      <div class="dwhat">The chunks you flagged while reading or watching, to come
+      back to: go to each one in its book or video, test yourself on them, or make
+      the cards.</div>
+      <div class="tags">%(nlater)s</div>
+    </a>
+""", """\
+      <a class="m-door" href="/later/">
+        <div class="m-dtext">
+          <div class="m-dname">Review later</div>
+          <div class="m-dwhat">The chunks you flagged, to come back to</div>
+          <div class="m-tags">%(nlater)s</div>
+        </div>
+        <div class="m-dfa" lang="fa" data-lang="fa">&#x628;&#x639;&#x62F;&#x627;&#x64B;</div>
+      </a>
+"""),
+    "dictionary": ("""\
+    <a class="door" href="/dictionary/">
+      <div class="dfa" lang="fa" data-lang="fa">&#x641;&#x631;&#x647;&#x646;&#x6AF;</div>
+      <div class="dname">Dictionary</div>
+      <div class="dwhat">Look a word up in the dictionaries here, and, when you press a button, in an
+      online one.</div>
+    </a>
+""", """\
+      <a class="m-door" href="/dictionary/">
+        <div class="m-dtext">
+          <div class="m-dname">Dictionary</div>
+          <div class="m-dwhat">Look a word up, here or online</div>
+        </div>
+        <div class="m-dfa" lang="fa" data-lang="fa">&#x641;&#x631;&#x647;&#x646;&#x6AF;</div>
+      </a>
+"""),
+}
+
+
+def hub_doors(layout):
+    """The hub's doors for one layout ("browser" | "mobile"), in HUB_ORDER, those whose page is here."""
+    import importlib.util
+    out = []
+    for key in HUB_ORDER:
+        need = HUB_HAS.get(key)
+        if need and importlib.util.find_spec(need) is None:
+            continue
+        out.append(HUB_DOORS[key][0 if layout == "browser" else 1])
+    return "\n".join(out) + "\n"
+
+
+def hub_rows_style():
+    """The row counts as CSS custom properties on the two grids (lib/parseh.css, lib/mobile.css read them)."""
+    return "--hub-wide:%d;--hub-narrow:%d" % (HUB_ROWS["wide"], HUB_ROWS["narrow"])
+
+
+
 def hub_page():
     # Slots occupy the usual tag and chip rows while the shelves answer. Both
     # layouts ask once and keep their normal chip handlers and tab order.
@@ -1529,74 +1702,8 @@ def hub_page():
   <div class="hub-browser" data-layout="browser">
   <div class="brand"><span class="fa" lang="fa" data-lang="fa">&#x67E;&#x627;&#x631;&#x633;&#x647;</span><span class="lat">%(name)s</span></div>
   %(row)s
-  <div class="doors">
-    <a class="door" href="/books/">
-      <div class="dfa" lang="fa" data-lang="fa">&#x6A9;&#x62A;&#x627;&#x628;&#x200C;&#x647;&#x627;</div>
-      <div class="dname">Books</div>
-      <div class="dwhat">Ilya Frank reading editions: the text in small
-      chunks, each with its gloss, the audiobook playing in step.</div>
-      <div class="tags">%(nbooks)s</div>
-    </a>
-    <a class="door" href="/youtube/">
-      <div class="dfa" lang="fa" data-lang="fa">&#x648;&#x6CC;&#x62F;&#x6CC;&#x648;&#x647;&#x627;</div>
-      <div class="dname">Videos</div>
-      <div class="dwhat">YouTube videos with the whole transcript underneath,
-      every phrase glossed; click a line to replay it.</div>
-      <div class="tags">%(nvid)s%(nchan)s</div>
-    </a>
-    <!-- TEXTS (a0.8.7, part B; lib/textspage.py): something short pasted and glossed, a home beside Books and Videos -->
-    <a class="door" href="/texts/">
-      <div class="dfa" lang="fa" data-lang="fa">&#x645;&#x62A;&#x646;&#x200C;&#x647;&#x627;</div>
-      <div class="dname">Texts</div>
-      <div class="dwhat">Something short pasted &mdash; a message, a paragraph, a news item &mdash;
-      glossed chunk by chunk, shown as the player shows captions.</div>
-    </a>
-    <a class="door" href="/studio/">
-      <div class="dfa" lang="fa" data-lang="fa">&#x62F;&#x641;&#x62A;&#x631;</div>
-      <div class="dname">Studio</div>
-      <div class="dwhat">Answers from an LLM, typeset: a library of notes on the
-      language, read on screen, annotated by hover, or built into a verified PDF.</div>
-      <div class="tags">%(ndocs)s</div>
-    </a>
-    <a class="door" href="/exercises/">
-      <div class="dfa" lang="fa" data-lang="fa">&#x62A;&#x645;&#x631;&#x6CC;&#x646;&#x200C;&#x647;&#x627;</div>
-      <div class="dname">Exercises</div>
-      <div class="dwhat">Decks of studio exercises, studied like Anki cards: each
-      comes back when it is due, sooner when it was hard.</div>
-      <div class="tags">%(nxdecks)s%(nxdue)s</div>
-    </a>
-    <!-- WORDS (a0.8.0, lib/wordspage.py): the sixth door, with Exercises because it is studied the same
-         way.  SIX DOORS, THREE TO A ROW: Review later joined the grid from its own wide row, so that the
-         computer's hub has the same six doors as the mobile one, in the same order, and the grid is full at
-         every width it takes -- three, two or one to a row (four to a row left two alone under four) -->
-    <a class="door" href="/words/">
-      <div class="dfa" lang="fa" data-lang="fa">&#x648;&#x627;&#x698;&#x647;&#x200C;&#x647;&#x627;</div>
-      <div class="dname">Words</div>
-      <div class="dwhat">Vocabulary by level and topic, from sentences people translated:
-      each word comes back when it is due.</div>
-      <div class="tags">%(nwdue)s</div>
-    </a>
-    <!-- DICTIONARY (a0.8.7, lib/dictdoor.py): the seventh door, after Words -- each language's words explained
-         in that language, an entry translated and glossed on a button -->
-    <a class="door" href="/dictionary/">
-      <div class="dfa" lang="fa" data-lang="fa">&#x648;&#x627;&#x698;&#x647;&#x200C;&#x646;&#x627;&#x645;&#x647;</div>
-      <div class="dname">Dictionary</div>
-      <div class="dwhat">Each language's words explained in that language, by its own
-      dictionaries: an entry translated, or glossed by Parseh, at a press.</div>
-      <div class="tags"></div>
-    </a>
-    <!-- REVIEW LATER (a0.5.0): the chunks flagged while reading or watching,
-         on both layouts -- it is for studying, and a phone may flag, list,
-         go to, remove, test itself and copy (docs/mobile.md) -->
-    <a class="door" href="/later/">
-      <div class="dfa" lang="fa" data-lang="fa">&#x628;&#x639;&#x62F;&#x627;&#x64B;</div>
-      <div class="dname">Review later</div>
-      <div class="dwhat">The chunks you flagged while reading or watching, to come
-      back to: go to each one in its book or video, test yourself on them, or make
-      the cards.</div>
-      <div class="tags">%(nlater)s</div>
-    </a>
-  </div>
+  <div class="doors" style="@@HUBROWS@@">
+@@DOORS@@  </div>
   <div class="row2">
     <a class="door wide" href="/anki/sync/">
       <div class="dname">&#8646; Anki</div>
@@ -1646,71 +1753,8 @@ def hub_page():
   <div class="hub-mobile" data-layout="mobile">
     <div class="m-brand"><span class="fa" lang="fa" data-lang="fa">&#x67E;&#x627;&#x631;&#x633;&#x647;</span><span class="lat">%(name)s</span></div>
     %(mrow)s
-    <nav class="m-doors" aria-label="the toolbox">
-      <a class="m-door" href="/books/">
-        <div class="m-dtext">
-          <div class="m-dname">Books</div>
-          <div class="m-dwhat">Reading editions, the narration in step</div>
-          <div class="m-tags">%(nbooks)s</div>
-        </div>
-        <div class="m-dfa" lang="fa" data-lang="fa">&#x6A9;&#x62A;&#x627;&#x628;&#x200C;&#x647;&#x627;</div>
-      </a>
-      <a class="m-door" href="/youtube/">
-        <div class="m-dtext">
-          <div class="m-dname">Videos</div>
-          <div class="m-dwhat">The transcript under the video, every line glossed</div>
-          <div class="m-tags">%(nvid)s%(nchan)s</div>
-        </div>
-        <div class="m-dfa" lang="fa" data-lang="fa">&#x648;&#x6CC;&#x62F;&#x6CC;&#x648;&#x647;&#x627;</div>
-      </a>
-      <a class="m-door" href="/texts/">
-        <div class="m-dtext">
-          <div class="m-dname">Texts</div>
-          <div class="m-dwhat">Something short pasted, glossed chunk by chunk</div>
-        </div>
-        <div class="m-dfa" lang="fa" data-lang="fa">&#x645;&#x62A;&#x646;&#x200C;&#x647;&#x627;</div>
-      </a>
-      <a class="m-door" href="/studio/">
-        <div class="m-dtext">
-          <div class="m-dname">Studio</div>
-          <div class="m-dwhat">%(studiowhat)s</div>
-          <div class="m-tags">%(ndocs)s</div>
-        </div>
-        <div class="m-dfa" lang="fa" data-lang="fa">&#x62F;&#x641;&#x62A;&#x631;</div>
-      </a>
-      <a class="m-door" href="/exercises/">
-        <div class="m-dtext">
-          <div class="m-dname">Exercises</div>
-          <div class="m-dwhat">Decks to study, each card when it is due</div>
-          <div class="m-tags">%(nxdecks)s%(nxdue)s</div>
-        </div>
-        <div class="m-dfa" lang="fa" data-lang="fa">&#x62A;&#x645;&#x631;&#x6CC;&#x646;&#x200C;&#x647;&#x627;</div>
-      </a>
-      <a class="m-door" href="/words/">
-        <div class="m-dtext">
-          <div class="m-dname">Words</div>
-          <div class="m-dwhat">Vocabulary by level and topic, from sentences people translated</div>
-          <div class="m-tags">%(nwdue)s</div>
-        </div>
-        <div class="m-dfa" lang="fa" data-lang="fa">&#x648;&#x627;&#x698;&#x647;&#x200C;&#x647;&#x627;</div>
-      </a>
-      <a class="m-door" href="/dictionary/">
-        <div class="m-dtext">
-          <div class="m-dname">Dictionary</div>
-          <div class="m-dwhat">Words explained in their own language</div>
-          <div class="m-tags"></div>
-        </div>
-        <div class="m-dfa" lang="fa" data-lang="fa">&#x648;&#x627;&#x698;&#x647;&#x200C;&#x646;&#x627;&#x645;&#x647;</div>
-      </a>
-      <a class="m-door" href="/later/">
-        <div class="m-dtext">
-          <div class="m-dname">Review later</div>
-          <div class="m-dwhat">The chunks you flagged, to come back to</div>
-          <div class="m-tags">%(nlater)s</div>
-        </div>
-        <div class="m-dfa" lang="fa" data-lang="fa">&#x628;&#x639;&#x62F;&#x627;&#x64B;</div>
-      </a>
-    </nav>
+    <nav class="m-doors" aria-label="the toolbox" style="@@HUBROWS@@">
+@@MDOORS@@    </nav>
     <div class="m-more-doors">
     %(msettings)s<a class="m-door m-guide" href="/guide/">
       <div class="m-dtext">
@@ -1752,7 +1796,8 @@ def hub_page():
   </div>
 </main>
 </body></html>
-""" % {"name": NAME, "version": version.VERSION, "damaged": damaged_notice(),
+""".replace("@@DOORS@@", hub_doors("browser")).replace("@@MDOORS@@", hub_doors("mobile")).replace(
+        "@@HUBROWS@@", hub_rows_style()) % {"name": NAME, "version": version.VERSION, "damaged": damaged_notice(),
        **slots, "modes": mode_switch(), "apphead": mobile.app_head(),
        # the counts the last launch knew, drawn before the fresh ones come (lib/lastknown.py; app mode only)
        "lastknown": lastknown.tag("hub-counts"),
@@ -4778,6 +4823,12 @@ class Handler(SimpleHTTPRequestHandler):
             if method != "GET":
                 return self._method_not_allowed()
             return self.send_json({"version": version.VERSION})
+        if path == "/settings/api/glossing":
+            # GLOSSING BY PARSEH (a0.8.7, part C; lib/glossladder.py): the ladder of each pair the page asks for,
+            # ?pairs=fa-en,ar.egy-en -- on a device, what its computers have for each, and nothing to install
+            if method != "GET":
+                return self._method_not_allowed()
+            return self._glossing_ladders()
         if path == "/__glossjob/installed":
             # WHAT "PARSEH ITSELF" WILL USE for a language, in words (lib/glossjob.py installed), for a page
             # that offers it before the book or the video exists: ?lang=fa&gloss=en&variety=
@@ -8426,6 +8477,33 @@ class Handler(SimpleHTTPRequestHandler):
             name = os.path.basename(where)
         return "Gloss %s (%s %s to %s)" % (named(name), "captions" if surface == "video" else "chunks",
                                              first, last)
+
+    def _glossing_ladders(self):
+        import glossladder
+        wanted = [s for s in ((self.query.get("pairs") or [""])[0]).split(",") if s.strip()][:40]
+        out = []
+        for s in wanted:
+            try:
+                code, gloss, variety = glossladder.parse_pair(s.strip())
+            except ValueError:
+                continue
+            if appmode.on():
+                # a device glosses nothing: each paired computer that has the pair, and its steps
+                args = {"surface": "text", "code": code, "gloss": gloss, "variety": variety}
+                comps = [p for p in syncjobs.who_can("gloss", args) if p.get("can")] \
+                    if syncjobs.switches()["send"] else []
+                out.append({"key": s.strip(), "code": code, "gloss": gloss, "variety": variety, "device": True,
+                            "computers": [{"name": p["name"], "steps": [
+                                {"level": n, "adds": glossladder.ADDS[n], "installed": n in (p.get("levels") or ())}
+                                for n in glossladder.STEPS]} for p in comps]})
+                continue
+            try:
+                got = glossladder.ladder(code, gloss, variety)
+            except Exception as e:                              # noqa: BLE001 -- one pair never takes the page down
+                traceback.print_exc()
+                got = {"code": code, "gloss": gloss, "variety": variety, "error": str(e)}
+            out.append(dict(got, key=s.strip()))
+        return self.send_json({"ok": True, "device": bool(appmode.on()), "pairs": out})
 
     def _glossjob_installed(self):
         q = lambda key: (self.query.get(key) or [""])[0]

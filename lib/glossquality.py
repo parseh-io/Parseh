@@ -1,0 +1,105 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+"""WHAT PARSEH'S OWN GLOSSING WAS MEASURED TO GIVE (a0.8.7, part D; docs/glossing.md "What was measured").
+
+One data file ships with Parseh, lib/glossquality.json, read here and nowhere else:
+
+    {"v": 1, "about": "...",
+     "rows": [{"pair": "fa-en", "variety": null,
+               "parts": ["dictionary", "analyzer", "translator"],     # the set of parts the measure was made with
+               "set": "sentences of books",                           # what was measured, in words
+               "chunks": 150, "right": 84, "usable": 44, "wrong": 22,  # the count, and how many of each verdict
+               "default": true}]}                                     # this level is good enough to be the default
+
+Two things read it (the owner, 2026-12-25, questions 2 and 5):
+
+- WHAT THE PAGES SAY about quality: only where a row exists, plainly, the measure of the largest set of parts this
+  install has (`said`); nothing for a pair never measured.
+- THE DEFAULT WAY (`way`): Parseh itself where what is installed for the pair reaches a row marked `default`, the LLM
+  elsewhere. A person's own choice on a glossing sheet always stands (the pages keep it in localStorage).
+
+A row is REACHED when every part it names is installed for the pair (more installed is fine). Rows are filled at
+integration from the final measures, and which ones count as the default is put to the owner then: until then the
+file has no rows and nothing changes for anyone.  Tests point FILE at a fixture."""
+import json
+import os
+
+FILE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "glossquality.json")
+V = 1
+PARTS = ("dictionary", "analyzer", "corpus", "translator", "sentence", "writing")   # glossjob.LEVELS_ORDER
+
+_CACHE = {}                             # (FILE, mtime) -> rows
+
+
+def _clean(r):
+    """A row as it is used, or None for one that cannot be (a hand edit, a newer Parseh's field is only ignored)."""
+    if not isinstance(r, dict) or not isinstance(r.get("pair"), str) or "-" not in r["pair"]:
+        return None
+    parts = r.get("parts")
+    if not isinstance(parts, list) or not parts or any(p not in PARTS for p in parts):
+        return None
+    n = {k: r.get(k) for k in ("chunks", "right", "usable", "wrong")}
+    if any(isinstance(v, bool) or not isinstance(v, int) or v < 0 for v in n.values()) or not n["chunks"]:
+        return None
+    if n["right"] + n["usable"] + n["wrong"] > n["chunks"]:
+        return None
+    v = r.get("variety")
+    return dict(n, pair=r["pair"], variety=v if isinstance(v, str) and v else None,
+                parts=[p for p in PARTS if p in parts], set=str(r.get("set") or "").strip(),
+                default=r.get("default") is True)
+
+
+def rows():
+    """Every usable row of the file ([] with no file, a broken one, or one of another version)."""
+    try:
+        key = (FILE, os.stat(FILE).st_mtime_ns)
+    except OSError:
+        return []
+    if key not in _CACHE:
+        try:
+            with open(FILE, encoding="utf-8") as f:
+                doc = json.load(f)
+        except (OSError, ValueError):
+            doc = {}
+        got = []
+        if isinstance(doc, dict) and doc.get("v") == V:
+            got = [c for c in (_clean(r) for r in doc.get("rows") or []) if c]
+        _CACHE.clear()
+        _CACHE[key] = got
+    return list(_CACHE[key])
+
+
+def of_pair(code, gloss, variety=None):
+    """The rows measured for the pair (its variety's own, or the language's when it has none), fewest parts first."""
+    pair = "%s-%s" % (code, gloss)
+    mine = [r for r in rows() if r["pair"] == pair and r["variety"] == (variety or None)]
+    if variety and not mine:
+        mine = [r for r in rows() if r["pair"] == pair and r["variety"] is None]
+    return sorted(mine, key=lambda r: (len(r["parts"]), r["parts"]))
+
+
+def reached(code, gloss, installed, variety=None):
+    """The measure that speaks for what is installed: of the rows every part of which is installed, the one with the
+    most parts -> the row, or None (nothing measured that this install reaches)."""
+    have = set(installed or ())
+    got = [r for r in of_pair(code, gloss, variety) if set(r["parts"]) <= have]
+    return got[-1] if got else None
+
+
+def way(code, gloss, installed, variety=None):
+    """The default way of glossing for the pair: "own" (Parseh itself) where what is installed reaches a row marked
+    default, "llm" elsewhere."""
+    have = set(installed or ())
+    return "own" if any(r["default"] and set(r["parts"]) <= have for r in of_pair(code, gloss, variety)) else "llm"
+
+
+def said(row, words=None):
+    """The measure in words: "On 150 chunks of sentences of books, with dictionaries and a translator: 84 right,
+    44 usable, 22 wrong."  `words` names the parts (glossjob._LEVEL_WORDS)."""
+    if not row:
+        return ""
+    words = words or {}
+    names = [words.get(p, p) for p in row["parts"]]
+    parts = names[0] if len(names) == 1 else ", ".join(names[:-1]) + " and " + names[-1]
+    of = " of %s" % row["set"] if row["set"] else ""
+    return "On %d chunks%s, with %s: %d right, %d usable, %d wrong." % (
+        row["chunks"], of, parts, row["right"], row["usable"], row["wrong"])

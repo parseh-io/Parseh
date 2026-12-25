@@ -1,0 +1,5 @@
+{
+ "v": 1,
+ "about": "What Parseh's own glossing was measured to give, a row per language pair and set of parts (docs/glossing.md, 'What was measured'). Filled at integration from the final measures; a pair with no row is said nothing about, and keeps the LLM as its default way.",
+ "rows": []
+}

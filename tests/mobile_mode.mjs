@@ -291,16 +291,21 @@ const shot = async (page, name) => {
   await grab(page, page, {path: `${SHOTS}/${name}.png`, fullPage: !page.touch});
 };
 const settle = page => page.evaluate(() => document.fonts.ready.then(() => new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)))));
-const MOBILE_CLICKABLE = page => page.evaluate(() => ['a:/', 'button:browser', 'button:mobile', 'button:theme',
+// the main doors in serve.py HUB_ORDER (a0.8.7); the Dictionary's only where its door is merged (HUB_HAS)
+const HUB_HREFS = async page => {
+  const dict = await page.evaluate(() => fetch('/dictionary/api/online?lang=fa').then(r => r.status === 200, () => false));
+  return ['/books/', '/youtube/', '/texts/', '/words/', ...(dict ? ['/dictionary/'] : []), '/studio/', '/exercises/', '/later/'];
+};
+const MOBILE_CLICKABLE = async page => page.evaluate(hubs => ['a:/', 'button:browser', 'button:mobile', 'button:theme',
   // the ? that says what a button does, drawn wherever there is no hover to
   // rest (lib/explain.js); on a phone it is part of every bar
   ...([...document.querySelectorAll('.px-ask')].filter(e => e.getClientRects().length).length ? ['button:explain'] : []),
   ...[...document.querySelectorAll('.m-langs .chip')].map(c => 'button:' + c.getAttribute('data-pick')),
-  'a:/books/', 'a:/youtube/', 'a:/studio/', 'a:/exercises/', 'a:/words/', 'a:/later/', 'a:/guide/', 'a:/m/install/', 'a:/licences/',
+  ...hubs.map(h => 'a:' + h), 'a:/guide/', 'a:/m/install/', 'a:/licences/',
   // the foot's three links (lib/author.py), the last line of the hub, the only
   // ones that leave Parseh: Parseh's own repository, Parseh's website and the
   // author's website; tests/signature.mjs drives what they do
-  'a:https://github.com/parseh-io/Parseh', 'a:https://parseh.io/', 'a:https://imbrunoursino.net/']);
+  'a:https://github.com/parseh-io/Parseh', 'a:https://parseh.io/', 'a:https://imbrunoursino.net/'], await HUB_HREFS(page));
 
 // the temporary toolbox: the tree hub_inbox.mjs boots, plus a note in every
 // language and the book library page
@@ -400,19 +405,20 @@ async function partHub() {
                                        && document.activeElement.closest('.m-bar') !== null),
              'the focus went with the click to the Mobile button now on the screen');
       eq(s.clickable, await MOBILE_CLICKABLE(page),
-         'all there is to tap: home, the switch, the theme, the chips, six doors (Words, a0.8.0, studies words from sentences; the sixth, Review later, opens the chunks flagged to come back to), the guide, the app\'s, the licences and the author\'s two links');
+         'all there is to tap: home, the switch, the theme, the chips, the doors in serve.py HUB_ORDER, the guide, the app\'s, the licences and the author\'s two links');
       for (const no of ['button:stop', 'a:/anki/sync/', 'a:/clips/', 'a:/lookup/', 'a:/settings/reading-help/'])
         assert(!s.clickable.includes(no), 'no ' + no + ' on the mobile hub');
       assert(!(await page.evaluate(() => [...document.querySelectorAll('.addr, .foot')].some(e => e.getClientRects().length))),
              'and no server address, no foot');
       assert(s.sideways <= 0, 'the page does not scroll sideways (' + s.sideways + ')');
       const ds = await doors(page);
-      eq(ds.map(d => d.href), ['/books/', '/youtube/', '/studio/', '/exercises/', '/words/', '/later/', '/guide/', '/m/install/'],
-         'the doors, in order (Words after Exercises, Review later after it; the last installs the mobile interface as an app)');
+      eq(ds.map(d => d.href), [...await HUB_HREFS(page), '/guide/', '/m/install/'],
+         'the doors, in serve.py HUB_ORDER (the last installs the mobile interface as an app)');
       for (const d of ds) {
         assert(d.h >= 48 && d.l >= 0 && d.r <= vp.width && d.hit,
                `${d.href}: ${Math.round(d.h)}px high, inside the screen (${Math.round(d.l)}..${Math.round(d.r)}), reached by a tap`);
-        if (d.href !== '/guide/' && d.href !== '/m/install/')
+        // (Texts and the Dictionary count nothing: a door, not a shelf with a number)
+        if (!['/guide/', '/m/install/', '/texts/', '/dictionary/'].includes(d.href))
           // (Review later says «nothing marked yet» while nothing is flagged)
           assert(d.tags.length && d.counted && d.tags.every(t => /^(\d+ |nothing marked yet$)/.test(t)), `${d.href} says how many: ${d.tags.join(', ')}`);
       }

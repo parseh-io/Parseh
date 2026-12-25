@@ -1,0 +1,16 @@
+{
+ "v": 1,
+ "about": "A fixture for tests/test_glossquality.py: made-up numbers, never a measure.",
+ "rows": [
+  {"pair": "fa-en", "variety": null, "parts": ["dictionary"], "set": "sentences of books",
+   "chunks": 150, "right": 60, "usable": 50, "wrong": 40, "default": false},
+  {"pair": "fa-en", "variety": null, "parts": ["dictionary", "analyzer", "translator"], "set": "sentences of books",
+   "chunks": 150, "right": 84, "usable": 44, "wrong": 22, "default": true},
+  {"pair": "ar-en", "variety": null, "parts": ["dictionary"], "set": "news",
+   "chunks": 100, "right": 70, "usable": 20, "wrong": 10, "default": true},
+  {"pair": "ar-en", "variety": "egy", "parts": ["dictionary"], "set": "dialogue",
+   "chunks": 80, "right": 30, "usable": 20, "wrong": 30, "default": false},
+  {"pair": "it-en", "parts": ["dictionary", "a part nobody knows"], "chunks": 10, "right": 1, "usable": 1, "wrong": 1},
+  {"pair": "it-en", "parts": ["dictionary"], "chunks": 10, "right": 9, "usable": 9, "wrong": 9}
+ ]
+}

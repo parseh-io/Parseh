@@ -235,7 +235,7 @@ version.
 
 | Browser page | Mobile version |
 |---|---|
-| the hub, `/` | **done**: the same page, its mobile layout — the four doors (books, videos, the studio's notes, the exercises) with their counts, two to a row from 600px, the language chips in one row that scrolls sideways and always shows the picked one (with a mouse, in rows that wrap), the guide, and the door to installing the mobile interface as an app (not drawn inside the app) |
+| the hub, `/` | **done** (a0.8.7: the doors, their order and how many to a row are `HUB_ORDER` and `HUB_ROWS` in `serve.py`, one place for both layouts: Books, Videos, Texts, Words, Dictionary, Studio, Exercises, Review later, four to a row wide and two narrow): the same page, its mobile layout — the four doors (books, videos, the studio's notes, the exercises) with their counts, two to a row from 600px, the language chips in one row that scrolls sideways and always shows the picked one (with a mouse, in rows that wrap), the guide, and the door to installing the mobile interface as an app (not drawn inside the app) |
 | the book library, `/books/` | **done**: the shelf, `/m/books/` — below |
 | a book's reader | **done**: the same page, its mobile layer — below |
 | the videos, `/youtube/`, a channel, and the player | to come: the index, and the player with its transcript and glosses |
