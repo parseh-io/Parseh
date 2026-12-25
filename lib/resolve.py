@@ -241,6 +241,44 @@ def _marks_only(a, b):
     return a != b and base(a) == base(b)
 
 
+_RESOLVE = {}
+
+
+def rules(code):
+    """The language's rules for this module, lib/lang/<code>.lookup.json's "resolve" ({} where it says none):
+    "bilingual_word_stops"  the bilingual dictionary holding the form as a word of its own: no analyzer lemma answers
+                            for it in an own source (find);
+    "form_note_refused"     a regular expression: a bilingual form row whose note matches is no word written alone
+                            and is not followed (_forms);
+    "analyzer_chooses_form_rows"  where the form rows lead to several words, the analyzer's lemma keeps the one it
+                            names (find);
+    "analyzer_lemma"        [[pattern, replacement]]: the analyzer's lemma rewritten as the dictionaries write their
+                            words, for that choice (as_written_lemmas)."""
+    base = code.split("-")[0]
+    if base not in _RESOLVE:
+        p = os.path.join(HERE, "lang", "%s.lookup.json" % base)
+        d = {}
+        if os.path.exists(p):
+            with open(p, encoding="utf-8") as fh:
+                d = json.load(fh).get("resolve") or {}
+        _RESOLVE[base] = d
+    return _RESOLVE[base]
+
+
+def as_written_lemmas(code, lemmas):
+    """The analyzer's lemmas as the language's dictionaries write their words (rules' "analyzer_lemma": UDPipe's
+    Persian verb lemma کرد#کن, past and present stems, is the infinitive کردن); a lemma no rule matches as it is."""
+    rw = [(re.compile(p), r) for p, r in rules(code).get("analyzer_lemma") or ()]
+    out = []
+    for l in lemmas:
+        for rx, r in rw:
+            if l and rx.search(l):
+                l = rx.sub(r, l)
+                break
+        out.append(l)
+    return list(dict.fromkeys(out))
+
+
 _WRITTEN_SO = {}
 
 
@@ -348,7 +386,10 @@ def _forms(code, key, kind, x, c, form, engine, how0):
                 h, " (%s)" % note if note else ""))], FORM))
     if out or engine is None or kind == "engine":
         return out
+    refused = rules(code).get("form_note_refused")
     for eid, h, note in _engine_form_heads(engine, form):
+        if refused and re.search(refused, note or ""):
+            continue            # no word written alone (a present stem): never followed (rules' "form_note_refused")
         # the engine says which word the form is, part of speech and all: the own entry reached from its head (an
         # unvowelled fold, a form row) must be that word -- never a verb for its noun (Arabic النمر is a form of the
         # noun نمر; نَمُرُّ "we pass", of أَمَرَّ, folds the same; the read of 12-25)
@@ -472,8 +513,13 @@ def _pointed(code, key, kind, x, c, cands):
     if not rules:
         return cands
     out, seen = [], {cd["id"] for cd in cands}
+    # where the titles are bare (written_so) and one is titled as the form is, a title met only through the fold is
+    # another word, and its pointers are not followed (اگر, if: never آگر's pointer to آگور, brick)
+    exact = written_so(code) and any((cd["how"] or [{}])[0].get("step") == "as-written" for cd in cands)
     for cd in cands:
         out.append(cd)
+        if exact and (cd["how"] or [{}])[0].get("step") == "spelling":
+            continue
         eid = int(str(cd["id"]).rpartition(":")[2])
         glosses = [g.strip() for (g,) in c.execute("SELECT gloss FROM sense WHERE entry_id = ? ORDER BY n", (eid,))]
         # a rule marked `whole` is followed only from an entry that is nothing but pointers (Chinese 声: 「聲」的異體字),
@@ -582,12 +628,25 @@ def find(code, form, *, sources=None, variety=None, analyze=True, forms_too=Fals
             got = got or guesses
         if not got:
             got = _forms(code, key, kind, x, c, form, engine, [])
+            if analyze and kind == "own" and len({cd["headword"] for cd in got}) > 1 \
+                    and rules(code).get("analyzer_chooses_form_rows"):
+                # the form rows lead to several words: the analyzer's lemma, as the dictionaries write their words,
+                # says which, where it names one of them (کشید: کشیدن, never کشتن); one it names among none of them
+                # is no answer (out of a sentence UDPipe reads شوند as کرد#کن)
+                lem = set(as_written_lemmas(lc, _lemmas(lc, form)))
+                got = [cd for cd in got if cd["headword"] in lem] or got
         elif forms_too and kind == "own":
             # the source's OWN form rows only, as the present reader gives them: the engine's form tables beside a
             # word are its conjugation tables' auxiliaries (German haben, a "form" of 8,466 verbs) and pronouns
             ids = {cd["id"] for cd in got}
             got = got + [cd for cd in _own_form_rows(code, key, x, c, form, [], set()) if cd["id"] not in ids]
-        if not got and analyze:
+        if not got and analyze and kind == "own" and engine is not None and rules(code).get("bilingual_word_stops") \
+                and _engine_heads(engine, form):
+            # the bilingual dictionary holds the form as a word of its own (کمان, bow): this source lacks that word,
+            # and the analyzer's lemma of another (کم) does not answer for it; the peel below, the form being known,
+            # tries only the rules marked safe
+            pass
+        elif not got and analyze:
             for lemma in _lemmas(lc, form):
                 got = [dict(cd, depth=ANALYZER, how=[_step("analyzer", "lemma %s" % lemma)] + cd["how"][1:])
                        for cd in _as_analyzed(kind, c, lemma, _UPOS.get((lc, form, lemma)),

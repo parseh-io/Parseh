@@ -1,4 +1,16 @@
 {
+ "_resolve": "THE NEW LOOKUP'S RULES FOR PERSIAN (lib/resolve.py, rules), from the fresh read in sentences of 2026-12-25 (seed 1227). bilingual_word_stops: where the bilingual dictionary holds the form as a word of its own (کمان, bow) and the Persian Wiktionary lacks it, the analyzer's lemma of another word (کم) does not answer for it in the Wiktionary; its form rows still do. form_note_refused: a bilingual form row that is no word written alone, a verb's present stem (سرش -> سرشتن), is not followed; the past stem is also the third person's past (رفت), and its own row says so. analyzer_chooses_form_rows: where the form rows lead to several words (کشید: کشتن and کشیدن), the analyzer's lemma keeps the one it names, and a lemma that names none of them changes nothing (out of a sentence, UDPipe reads شوند as کرد#کن). analyzer_lemma: UDPipe writes a Persian verb's lemma as its past and present stems (کرد#کن); the dictionaries write the infinitive, the past stem with -ن (کردن).",
+ "resolve": {
+  "bilingual_word_stops": true,
+  "form_note_refused": "^present stem$",
+  "analyzer_chooses_form_rows": true,
+  "analyzer_lemma": [
+   [
+    "^([^#\\s]+)#[^#\\s]*$",
+    "\\1ن"
+   ]
+  ]
+ },
  "_text_marks": "as Arabic: the harakat, the dagger alef and the tatweel a text may write on a word (کِتاب), tried only after the spelling as written finds nothing (lookup.text_marks_off)",
  "text_marks": {
   "drop": "[\\u064b-\\u0652\\u0670\\u0640]"

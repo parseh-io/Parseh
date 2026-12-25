@@ -385,6 +385,77 @@ class AWordWrittenBareIsTheEntryWrittenSo(Own):
             self.assertEqual(self.heads("دلمان"), ["دل", "دُل"])
 
 
+class TheBilingualDictionaryAndTheAnalyzerSayWhichWord(Own):
+    """Persian's first fresh read in sentences (seed 1227, 2026-12-25): 8 of 60 wrong for both readers. Four of
+    them by properties the data names (lib/lang/fa.lookup.json "resolve"):
+    - the bilingual dictionary holds the form as a word of its own (کمان, bow): in an own source that lacks it, the
+      analyzer's lemma of another word (کم) does not answer; its form rows, and the bilingual one's, still do;
+    - a bilingual form row that is no word written alone (a present stem: سرش -> سرشتن) is not followed;
+    - where the form rows lead to several words, the analyzer's lemma, written as the dictionary writes its words
+      (UDPipe's کشید#کش is کشیدن), says which (کشید is کشیدن, never کشتن); a lemma that names none changes nothing;
+    - a pointer is followed only from an entry titled as the form is, where there is one (اگر, if: never آگر's
+      pointer to آگور, brick)."""
+
+    def setUp(self):
+        super().setUp()
+        import analyzer
+        import sqlite3
+        p = mock.patch.object(analyzer, "available", return_value=False)
+        p.start()
+        self.addCleanup(p.stop)
+        resolve._LEMMAS.clear()
+        w = owndict.Writer(owndict.path_for("fa.wiktionary"), "fa")
+        for word, pos, gloss in (("خواندن", "verb", "قرائت کردن."), ("کم", "adj", "اندک."), ("سرشتن", "verb", "آغشتن."),
+                                 ("توانستن", "verb", "قادر بودن."), ("رفتن", "verb", "شدن."),
+                                 ("کشتن", "verb", "بی جان کردن."), ("کشیدن", "verb", "بردن به سوی خود."),
+                                 ("کردن", "verb", "انجام دادن."), ("اگر", "conj", "حرف شرط."),
+                                 ("آگر", "noun", "نک آگور"), ("آگور", "noun", "خشت پخته.")):
+            w.add({"word": word, "pos": pos, "senses": [sense(gloss)]})
+        w.form("کمها", "کم", ["plural"])
+        w.close({"name": "Persian Wiktionary", "rules": "2", "language": "fa"})
+        self.engine = sqlite3.connect(":memory:")
+        self.engine.executescript(
+            "CREATE TABLE entry (id INTEGER PRIMARY KEY, headword TEXT, pos TEXT);"
+            "CREATE TABLE form (form TEXT, entry_id INTEGER, note TEXT);"
+            "INSERT INTO entry VALUES (1, 'خونین', 'adj'), (2, 'خواندن', 'verb'), (3, 'کمان', 'noun'),"
+            " (4, 'سرشتن', 'verb'), (5, 'توانستن', 'verb'), (6, 'رفتن', 'verb'), (7, 'کشتن', 'verb'),"
+            " (8, 'کشیدن', 'verb'), (9, 'کمها', 'noun');"
+            "INSERT INTO form VALUES ('خونین', 2, 'aorist indicative plural second-person'), ('سرش', 4, 'present stem'),"
+            " ('تونی', 5, 'error-unrecognized-form indicative'), ('رفت', 6, 'past stem'),"
+            " ('رفت', 6, 'indicative past singular third-person'), ('کشید', 7, 'aorist indicative plural second-person'),"
+            " ('کشید', 8, 'past stem'), ('کشید', 8, 'indicative past singular third-person');")
+        own = [s for s in resolve._sources("fa", None) if s[1] == "own"]
+        q = mock.patch.object(resolve, "_sources", side_effect=lambda code, sources: [
+            s for s in [("fa", "engine", None, self.engine)] + own if sources is None or s[0] in sources])
+        q.start()
+        self.addCleanup(q.stop)
+        e = mock.patch.object(resolve, "_engine", return_value=[])     # the engine's own answer is not read here
+        e.start()
+        self.addCleanup(e.stop)
+
+    def heads(self, form, lemmas=None):
+        with mock.patch.object(resolve, "_lemmas", return_value=resolve.as_written_lemmas("fa", lemmas or [])):
+            return sorted(c["headword"] for c in resolve.find("fa", form, analyze=lemmas is not None,
+                                                             sources=["fa.wiktionary"]))
+
+    def test_a_word_of_the_bilingual_dictionary_takes_no_deeper_step(self):
+        self.assertEqual(self.heads("کمان", ["کم"]), [])
+        self.assertEqual(self.heads("کمها", ["کم"]), ["کم"])    # its own form rows still answer
+        self.assertEqual(self.heads("خونین"), ["خواندن"])       # and the bilingual dictionary's: its own statement
+
+    def test_a_form_row_that_is_no_word_written_alone(self):
+        self.assertEqual(self.heads("سرش"), [])
+        self.assertEqual(self.heads("رفت"), ["رفتن"])           # its other row is a word: it answers
+
+    def test_the_analyzers_lemma_says_which_of_the_form_rows(self):
+        self.assertEqual(self.heads("کشید"), ["کشتن", "کشیدن"])
+        self.assertEqual(self.heads("کشید", ["کشید#کش"]), ["کشیدن"])
+        self.assertEqual(self.heads("کشید", ["نوشید#نكش"]), ["کشتن", "کشیدن"])   # naming none of them: no change
+
+    def test_a_pointer_only_from_the_entry_titled_as_the_form(self):
+        self.assertEqual(self.heads("اگر"), ["آگر", "اگر"])     # the form as written: both titles, as before
+
+
 class ALowercaseFormPrefersLowercaseHeadwords(Own):
     """French c'est is est, never the abbreviation EST; qu'on is on, never ON; n'as-tu is as, never the commune As (the
     read of 12-25: 21 of 21 French wrong, every one a capitalised entry reached by the fold).  A form written without
