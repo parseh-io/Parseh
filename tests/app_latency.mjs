@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // HOW FAST THE DEVICE'S SERVER ANSWERS A TAP WHILE IT WORKS (a0.7.3, the owner's "stuck for minutes").
-// The device (tests/applaunch.mjs, app mode, a device's limits) and a computer beside it holding a big shelf
+// The device (tests/lib/applaunch.mjs, app mode, a device's limits) and a computer beside it holding a big shelf
 // (tests/latency_harness.py).  During each piece of heavy work the requests a person's taps make are timed --
 // first byte and whole answer -- and a request slower than a second gets a stack of every thread of the device's
 // server (faulthandler on SIGUSR1, tests/app_device.py thread_dumps) in <run>/threads.txt.
@@ -18,7 +18,7 @@
 //     Settings' summary answers at once saying `pending`, and later with the walk's result;
 //   * no request was slow enough for a thread dump.
 // Measuring only (no checks): LAT_MEASURE=1, with LAT_SLOW, LAT_BOOKS, LAT_VIDEOS, LAT_FILM_KIB, LAT_KEEP.
-import { startDevice } from './applaunch.mjs';
+import { startDevice } from './lib/applaunch.mjs';
 
 const BOOKS = +(Deno.env.get('LAT_BOOKS') || 60), VIDEOS = +(Deno.env.get('LAT_VIDEOS') || 60);
 const FILM_KIB = +(Deno.env.get('LAT_FILM_KIB') || 256);

@@ -15,7 +15,7 @@
 //  d) afterwards, the other video switched off: none of its sentences asked, at once, the pack file untouched; on again
 //  e) at the build, Books only: a video glossed later is left out too, and Use every video brings every video back
 //  f) the card on a phone, dark; nothing went wrong, the checkout's config/ as it was
-import { assert, eq, counter, hubUp, browserUp, ctxOf, shot, cur, until, run, PY } from './words_f_common.mjs';
+import { assert, eq, counter, hubUp, browserUp, ctxOf, shot, cur, until, run, PY } from './lib/words_f_common.mjs';
 
 const env = await hubUp('parseh-wshelf-', 'tests/words_shelf_harness.py');
 const {B, TMP} = env;

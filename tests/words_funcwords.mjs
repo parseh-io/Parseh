@@ -14,7 +14,7 @@
 //  e) nothing went wrong: no page error, the checkout's config/ as it was
 // On a computer by the mouse and on a phone by a finger.
 import { assert, eq, counter, run, PY, hubUp, browserUp, ctxOf, shot, cur, until, sleep, SCHED, fileOf }
-  from './words_f_common.mjs';
+  from './lib/words_f_common.mjs';
 
 const HARNESS = 'tests/words_funcwords_harness.py';
 const DARK = !!Deno.env.get('WORDS_DARK');

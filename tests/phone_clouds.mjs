@@ -102,7 +102,7 @@
 //   CHROME_BIN=... PARSEH_PYTHON=python3 deno run --allow-all tests/phone_clouds.mjs
 //   SHOTS=<dir> also saves a screenshot of each
 import {chromium} from 'npm:playwright-core@1.52.0';
-import {GEAR, gearOpen, gearClose, gearRow, gearSwitch, gearSelect, rowDrawn} from './gear_driver.mjs';
+import {GEAR, gearOpen, gearClose, gearRow, gearSwitch, gearSelect, rowDrawn} from './lib/gear_driver.mjs';
 
 const root = await Deno.realPath(new URL('..', import.meta.url));
 const PY = Deno.env.get('PARSEH_PYTHON') || 'python3';

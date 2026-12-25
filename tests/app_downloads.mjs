@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 /* A DOWNLOAD STARTED FROM A PAGE OUTLIVES IT, STOPS, AND STARTS AGAIN FROM WHAT ARRIVED (a0.8.3 items 6 and 7).
 
-   Two REAL installs (tests/applaunch.mjs): a DEVICE in the app mode, its pages at a phone's width, and a COMPUTER
+   Two REAL installs (tests/lib/applaunch.mjs): a DEVICE in the app mode, its pages at a phone's width, and a COMPUTER
    beside it over TLS.  The computer's practice pack of Italian-English is tests/words_fixture.py's with 12 MB of
    random bytes beside it, served a chunk at a time on a slow line (tests/app_device.py, <partner>/blob-delay): a
    stand-in for a computer on the same Wi-Fi, never the internet.
@@ -18,7 +18,7 @@
    Read at a phone's width in the app mode; screenshots to ~/.cache/parseh-tests-tmp/a083-shots/C/.
 
      deno run --allow-all tests/app_downloads.mjs */
-import { startDevice } from './applaunch.mjs';
+import { startDevice } from './lib/applaunch.mjs';
 
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 let n = 0;

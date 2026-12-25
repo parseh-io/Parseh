@@ -20,10 +20,10 @@
 
    CHECKING (each prints "  ok <m>"; a failure throws "FAIL: <m>" with what was seen)
      const t = checks(name)   t.eq(got, want, m)  t.has(text, part|re, m)  t.lacks(text, part|re, m)
-                              t.assert(v, m, seen)  t.near(got, want, tol, m)  t.failed(m) (red, and go on)
+                              t.assert(v, m, seen)  t.check(v, m, seen) (soft: red at done(), and go on)  t.near(got, want, tol, m)  t.failed(m) (red, and go on)
                               t.skip(reason) -> "SKIP: <reason>", exit 77   t.done() -> exit 0 green / 1 red
      A suite that checked nothing is red, never green.  The same functions are exported bound to one default set
-     (eq, has, lacks, assert, near, failed, skip, done) for a suite that has one.
+     (eq, has, lacks, assert, check, near, failed, skip, done; and sleep) for a suite that has one.
 
    GESTURES (a person's: the real pointer, at the target's middle, once it stands still)
      await tap(page, target, what)     a finger (the context needs hasTouch)
@@ -37,7 +37,8 @@
 
 export const EXIT = Object.freeze({green: 0, red: 1, skipped: 77});
 
-const sleep = ms => new Promise(r => setTimeout(r, ms));
+/** A fixed pause.  The lint (tests/lib/browserlint.py) wants a reason beside any of 500 ms or more. */
+export const sleep = ms => new Promise(r => setTimeout(r, ms));
 
 /** A value as a failure prints it: JSON, cut at 600 characters, never throwing. */
 export function fmt(v) {
@@ -167,6 +168,13 @@ export function checks(name = '', {quiet = false} = {}) {
     if (!(typeof got === 'number' && Math.abs(got - want) <= tol)) fail(`${m}\n     got  ${fmt(got)}\n     want ${want} ± ${tol}`);
     ok(m);
   };
+  // a SOFT check: like assert, but a failure is recorded (red at done()) and the suite goes on to its next check --
+  // the old suites' check(cond, m), kept in that one form so their reports still list every failure of a run
+  t.check = (v, m, seen) => {
+    msg(m, 'check');
+    if (isThenable(v)) throw new Error(`check: ${m}: was given a Promise (await it first)`);
+    if (v) ok(m); else t.failed(m + (seen === undefined ? '' : `  (saw ${fmt(seen)})`));
+  };
   t.failed = m => { m = String(m).replace(/^FAIL: /, ''); t.failures.push(m); console.log('  FAIL', m); };
   // a check that could not be made here (a part not installed, a form not available): said, with its reason, and
   // the suite goes on; any skip ends the suite 77 (skipped in part, or whole when nothing else ran), never 0
@@ -199,6 +207,7 @@ export const has = (...a) => main.has(...a);
 export const lacks = (...a) => main.lacks(...a);
 export const assert = (...a) => main.assert(...a);
 export const near = (...a) => main.near(...a);
+export const check = (...a) => main.check(...a);
 export const failed = m => main.failed(m);
 export const skip = reason => main.skip(reason);
 export const skipped = (what, reason) => main.skipped(what, reason);

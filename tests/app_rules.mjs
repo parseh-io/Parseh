@@ -4,7 +4,7 @@
      deno run --allow-all tests/app_rules.mjs        (CHROME_BIN, PARSEH_PYTHON as for every launcher suite)
      RULES_FORMS=phone,tablet   RULES_ONLY=<regex on a page's name>   RULES_SHOTS=<dir>
 
-   Through the launcher's harness (tests/applaunch.mjs), the seeded tree, headless, by touch, in the five forms, on
+   Through the launcher's harness (tests/lib/applaunch.mjs), the seeded tree, headless, by touch, in the five forms, on
    every page the app mode draws: the hub, the four shelves, Settings, the four add flows, a deck, the exercise form,
    the editor, a note's edit, the studio's prompt page, and the reader and the player in their edit mode.  Section 3
    says how each rule is checked; this suite is that check:
@@ -21,7 +21,7 @@
           at once, in light, dark and sepia: no sideways scroll, no text cut by a hidden overflow (a line clamp of
           two lines or more, a blurb's preview, is not a cut; a word kept for a screen reader is not text on the
           screen), every tap area 48 px (the walk of 3.1).
-     the kit's namespace (the review's A1, tests/kitmark.mjs): every rule of lib/devkit.css that names a class the
+     the kit's namespace (the review's A1, tests/lib/kitmark.mjs): every rule of lib/devkit.css that names a class the
           studio also uses asks for the kit's mark (data-dkit); on every page, no element of the studio's is styled
           by a kit rule, no kit piece written by hand lacks the mark, no element the kit made is styled by the
           studio's rule for the same name.
@@ -49,8 +49,8 @@
    half (212 s alone on the owner's computer, 2026-12-06: each form 204 s, as it took alone, with every check kept).  Each form's lines are kept and printed together when it ends, in the order of the forms, so the log reads
    as it did.  RULES_PARALLEL=1 runs them one after another again. */
 import { AsyncLocalStorage } from 'node:async_hooks';
-import { startDevice, settle, FORMS } from './applaunch.mjs';
-import { cssProblems, walkScript } from './kitmark.mjs';
+import { startDevice, settle, FORMS } from './lib/applaunch.mjs';
+import { cssProblems, walkScript } from './lib/kitmark.mjs';
 
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 const env = k => Deno.env.get(k) || '';
@@ -543,7 +543,7 @@ async function barWalk(p, form) {
 /* ---------------- one page in one form ---------------- */
 const INSETS = {upright: {top: 32, bottom: 24, left: 0, right: 0}, sideways: {top: 0, bottom: 24, left: 32, right: 0}};
 const NO_INSETS = {top: 0, bottom: 0, left: 0, right: 0};
-/* what tests/applaunch.mjs's dev.insets and dev.fontScale do to dev.page, done to the form's own page (the forms run
+/* what tests/lib/applaunch.mjs's dev.insets and dev.fontScale do to dev.page, done to the form's own page (the forms run
    side by side, each on a page of its own): the safe-area insets of a notch and a gesture bar (CDP), and Android's
    font scale as a WebView's text zoom (the default font sizes) */
 async function insetsOn(p, form, on) {

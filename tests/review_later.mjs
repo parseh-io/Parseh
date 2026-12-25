@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 import { chromium } from 'npm:playwright-core@1.52.0';
-import { gearSwitch } from './gear_driver.mjs';
+import { gearSwitch } from './lib/gear_driver.mjs';
 // Run: CHROME_BIN=/path/to/chrome PARSEH_PYTHON=/path/to/python3 deno run --allow-all tests/review_later.mjs
 //      LATER_SHOTS=<dir> saves the screenshots (and prints where);  LATER_ONLY=a,c runs those scenes alone
 //

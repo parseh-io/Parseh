@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 /* THE TRANSLATORS ON THE DEVICE'S READING HELP (a0.8.3, more translators 5.5), driven through the launcher's harness
-   (tests/applaunch.mjs: the device's own server in the app mode, the bridge's stand-in tests/app_bridge.js).
+   (tests/lib/applaunch.mjs: the device's own server in the app mode, the bridge's stand-in tests/app_bridge.js).
 
    The translators are the tests' made-up ones, registered by PARSEH_TRANSLATORS alone (tests/fixtures/translators/):
    fixedline (on the server), pageline (in the page), everypair (one download for every pair, non-commercial),
@@ -17,7 +17,7 @@
        without English, in the four forms.
 
      CHROME_BIN=… PARSEH_PYTHON=… deno run --allow-all tests/app_translators.mjs      (SHOTS=<dir> for the pictures) */
-import { startDevice, ROOT, PY } from './applaunch.mjs';
+import { startDevice, ROOT, PY } from './lib/applaunch.mjs';
 
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 const SHOTS = Deno.env.get('SHOTS') || '';

@@ -3,7 +3,7 @@
    download.  The app's Settings → Reading help (lib/appsettings.js drawReading) drew one pair per language -- the one
    its shelf is glossed in, English where none -- with no picker, so English glossed in Italian (and every pair but
    one) could not be had, nor the dictionaries and sentences of Arabic's varieties, Chinese's word models or the
-   CJKVI components; its pictograms were English only.  Driven through the launcher's harness (tests/applaunch.mjs):
+   CJKVI components; its pictograms were English only.  Driven through the launcher's harness (tests/lib/applaunch.mjs):
 
      * at a phone's width, by touch: English unfolded, "Glossed in" Italian picked, the English–Italian sentences
        offered with their size, Get opens the sheet and asks the server for {code: en, gloss: it}; the pictograms'
@@ -16,7 +16,7 @@
      * the suite's own proof: the comparison finds a row the app leaves out.
 
      CHROME_BIN=… PARSEH_PYTHON=… deno run --allow-all tests/app_reading_pairs.mjs      (SHOTS=<dir> for screenshots) */
-import { startDevice, Server, ROOT, PY, freePort } from './applaunch.mjs';
+import { startDevice, Server, ROOT, PY, freePort } from './lib/applaunch.mjs';
 
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 const SHOTS = Deno.env.get('SHOTS') || '';

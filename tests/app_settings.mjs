@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 /* SETTINGS IN THE APP, THE HUB'S DOOR AND THE SHELVES' ADD (a0.7.1, lane 3A; docs/app-ui.md "The hub and the
-   shelves" and "Settings (3A)"), driven through the launcher's harness (tests/applaunch.mjs), headless, with the
+   shelves" and "Settings (3A)"), driven through the launcher's harness (tests/lib/applaunch.mjs), headless, with the
    seeded tree, the device's limits on and a computer beside it as the partner, BY TOUCH, in the five forms:
 
      * the hub draws the Settings door (first of the lower doors, the backup reminder in amber on it) and a tap on it
@@ -24,7 +24,7 @@
    list, each make a check above fail.  SHOTS=<dir> writes every section in the five forms, with an index.html.
 
      CHROME_BIN=… PARSEH_PYTHON=… deno run --allow-all tests/app_settings.mjs */
-import { startDevice, FORMS } from './applaunch.mjs';
+import { startDevice, FORMS } from './lib/applaunch.mjs';
 
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 const FIVE = ['phone', 'phone-sideways', 'tablet', 'tablet-sideways', 'split'];

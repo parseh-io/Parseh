@@ -12,15 +12,15 @@
 //      the words' face holds one of the words; what is still drawn in Nastaliq anywhere is content (a book's title in
 //      its own language), never the interface;
 //   C. on the computer, a reader with its fourth level on still asks for Nastaliq and draws that level in it;
-//   D. the app (tests/applaunch.mjs, the app mode over a copy of the same tree): its hub, settings, shelves, the same,
+//   D. the app (tests/lib/applaunch.mjs, the app mode over a copy of the same tree): its hub, settings, shelves, the same,
 //      and NO NASTALIQ AT ALL there -- a Persian reader has no fourth level (the owner, 2026-12-01): not drawn, no
 //      button, no line in the gear, even with a fourth level kept as shown; the rest as it would be without it;
 //   E. a device that changes another reader setting and syncs leaves the computer's fourth level as it is.
 //
 //   deno run --allow-all tests/nastaliq_words.mjs        (CHROME_BIN, PARSEH_PYTHON)
 import {chromium} from 'npm:playwright-core@1.52.0';
-import {startDevice, ROOT, PY} from './applaunch.mjs';
-import {gearOpen, gearClose} from './gear_driver.mjs';
+import {startDevice, ROOT, PY} from './lib/applaunch.mjs';
+import {gearOpen, gearClose} from './lib/gear_driver.mjs';
 
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 let passed = 0, failed = 0;

@@ -244,3 +244,21 @@ Deno.test('number: a measurement written for the run\'s record (PARSEH_NUMBERS),
     await Deno.remove(f);
   }
 });
+
+// ---------------------------------------------------------------- the soft check (the old suites' check(cond, m))
+
+Deno.test('check is soft: a failure is recorded, the suite goes on, and done() would be red', () => {
+  const t = C.checks('soft', {quiet: true});
+  t.check(1 === 1, 'one is one');
+  t.check(1 === 2, 'one is two', {one: 1});
+  t.check(true, 'after the failure, still checking');
+  assertEquals(t.counts(), {passed: 2, failed: 1, skipped: 0});
+  assertMatch(t.failures[0], /one is two {2}\(saw \{"one":1\}\)/);
+  assertEquals(t.code(), C.EXIT.red);
+});
+
+Deno.test('check refuses a Promise and a missing message', () => {
+  const t = C.checks('soft', {quiet: true});
+  assertThrows(() => t.check(Promise.resolve(true), 'a promise'), Error, 'was given a Promise');
+  assertThrows(() => t.check(true), Error, 'a check says what it checks');
+});

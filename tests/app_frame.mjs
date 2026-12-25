@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 /* THE APP MODE'S FRAME (a0.7.1, lane 2B; docs/app.md "The bridge", docs/mobile.md "In the app mode"), driven through
-   the launcher's harness (tests/applaunch.mjs), headless, with the seeded tree, in the four forms:
+   the launcher's harness (tests/lib/applaunch.mjs), headless, with the seeded tree, in the four forms:
 
      * the mode is fixed to mobile: a page told `parseh_mode=browser` (storage and cookie) still draws its mobile
        layout, and no Browser | Mobile switch is drawn in any bar or in the ⚙ sheet (no Interface group);
@@ -16,7 +16,7 @@
        the bridge's stand-in into the run's downloads/.
 
      CHROME_BIN=… PARSEH_PYTHON=… deno run --allow-all tests/app_frame.mjs [--forms phone,tablet] [--no-partner] */
-import { startDevice } from './applaunch.mjs';
+import { startDevice } from './lib/applaunch.mjs';
 
 const arg = (k, d) => { const i = Deno.args.indexOf(k); return i >= 0 ? Deno.args[i + 1] : d; };
 const FORMS4 = (arg('--forms', '') || 'phone,phone-sideways,tablet,tablet-sideways').split(',');

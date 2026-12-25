@@ -98,7 +98,7 @@
 //   MOBILE_PARTS=shelf,reader,touch,prefs,video,studio,export,decks,offline,checkout,background,app,update runs some of it
 //   (MOBILE_KEEP_WAY=worker: keeping the iPad's way only; see WAY below)
 import { chromium } from 'npm:playwright-core@1.52.0';
-import {gearOpen, gearClose, gearUp, gearSwitch, rowDrawn} from './gear_driver.mjs';
+import {gearOpen, gearClose, gearUp, gearSwitch, rowDrawn} from './lib/gear_driver.mjs';
 
 const root = await Deno.realPath(new URL('..', import.meta.url));
 Deno.chdir(root);

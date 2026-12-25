@@ -2,10 +2,14 @@
 """RUN THE BROWSER SUITES BY TIER, EACH IN A COPY OF THE CHECKOUT (a0.8.7 tests rework, B4).
 
     python3 tests/run_browser.py --tier gate|full|timing|installed|lint [--slots 4] [--only a,b] [--list]
-                                 [--timeout 900] [--out DIR] [--root CHECKOUT]
+                                 [--timeout 900] [--out DIR] [--root CHECKOUT] [--parts dict:fa,analysis:fa]
+
+THE TWO SET-UPS.  Bare (no --parts): the copies hold only what git and copy-ignored.txt give, no dictionary, analyzer
+or model, and a suite that needs one says SKIP.  Full (--parts): each named part of tests/parts.py's kept copies
+(PARSEH_TEST_PARTS) is copied into every copy at its own place before the first suite; the record says which.
 
 Its tests: tests/test_run_browser.py.  The tiers (TODOs/PROMPT-a0.8.7-tests-rework.md, section 4; tests/lib/tiers.json):
-  lint       tests/lib/browserlint.py over tests/*.mjs (seconds; a report until the suites are migrated)
+  lint       tests/lib/browserlint.py over tests/*.mjs (seconds); red on any finding
   gate       the suites tiers.json names "gate": one per page x form, a person's main path (about 15 minutes)
   full       every suite but the timing and installed ones (and the gate's): before a release, four at once
   timing     the suites that assert on seconds, ALONE on the computer, one after another; their numbers recorded
@@ -165,12 +169,16 @@ def slot_lock(alone, slots):
 class Copy:
     """One slot's copy of the checkout: made once, put back to pristine before each suite."""
 
-    def __init__(self, root, where, commit, keep):
+    def __init__(self, root, where, commit, keep, parts=None):
         self.root, self.path, self.commit = Path(root), Path(where), commit
         git(self.root, "worktree", "add", "-q", "--detach", str(self.path), commit)
-        self.keep = []
-        for rel in keep:
-            src = self.root / rel
+        self.keep, self.src = [], {}
+        # the installed parts of the full set-up (--parts): each unit copied from the tests' kept copies to its place
+        # in the copy, and kept like the ignored files (put back if a suite changed it, never counted as left)
+        for rel, base in (parts or {}).items():
+            self.src[rel] = Path(base)
+        for rel in list(keep) + list(self.src):
+            src = self.src.get(rel, self.root) / rel
             if src.is_dir():
                 shutil.copytree(src, self.path / rel, dirs_exist_ok=True, symlinks=True)
             elif src.exists():
@@ -198,7 +206,7 @@ class Copy:
         git(self.path, *args)
         if self._hash_keep() != self.kept:            # a suite rewrote a kept file: copy it again
             for rel in self.keep:
-                src, dst = self.root / rel, self.path / rel
+                src, dst = self.src.get(rel, self.root) / rel, self.path / rel
                 if src.is_dir():
                     shutil.rmtree(dst, ignore_errors=True)
                     shutil.copytree(src, dst, symlinks=True)
@@ -328,6 +336,8 @@ def main(argv=None):
     ap.add_argument("--timeout", type=int, default=900, help="seconds a suite may take (tiers.json 'slow' multiplies it)")
     ap.add_argument("--out", default="")
     ap.add_argument("--root", default=str(HERE.parent))
+    ap.add_argument("--parts", default="", help="the full set-up: kind:what,... copied into each copy from "
+                                                 "PARSEH_TEST_PARTS (tests/parts.py); the bare set-up has none")
     a = ap.parse_args(argv)
     root = Path(a.root).resolve()
 
@@ -336,8 +346,8 @@ def main(argv=None):
         found = lint.lint_files(sorted((root / "tests").glob("*.mjs")), root)
         for f in found:
             print(f)
-        print(f"\nlint: {len(found)} findings (a report: the suites are not migrated yet)")
-        return 0
+        print(f"\nlint: {len(found)} findings")
+        return EXIT["red"] if found else EXIT["green"]
 
     suites, left = choose(root, a.tier, [s for s in a.only.split(",") if s])
     tiers = json.loads((root / "tests" / "lib" / "tiers.json").read_text(encoding="utf-8"))
@@ -355,6 +365,19 @@ def main(argv=None):
     dirty = [l for l in git(root, "status", "--porcelain").splitlines() if l.strip()]
     keepfile = root / "tests" / "lib" / "copy-ignored.txt"
     keep = [l.strip() for l in keepfile.read_text().splitlines() if l.strip() and not l.startswith("#")] if keepfile.exists() else []
+    parts, part_names = {}, [n for n in a.parts.split(",") if n]
+    if part_names:
+        folder = Path(os.environ.get("PARSEH_TEST_PARTS") or "")
+        man = folder / "parts.json"
+        have = json.loads(man.read_text(encoding="utf-8"))["parts"] if os.environ.get("PARSEH_TEST_PARTS") and man.is_file() else {}
+        missing = [n for n in part_names if n not in have or not all((folder / r).exists() for r in have[n]["files"])]
+        if missing:
+            print(f"--parts: not filled in PARSEH_TEST_PARTS ({folder or 'not set'}): {', '.join(missing)} "
+                  "(python3 tests/parts.py fill ... --from <a Parseh tree>)")
+            return EXIT["red"]
+        for n in part_names:
+            for rel in have[n]["files"]:
+                parts[rel] = folder
     py = subprocess.run([os.environ.get("PARSEH_PYTHON", sys.executable), "--version"], capture_output=True, text=True).stdout
     deno = subprocess.run(["deno", "--version"], capture_output=True, text=True).stdout.split("\n")[0].split(" ")[1:2]
     try:
@@ -372,7 +395,7 @@ def main(argv=None):
            "host": {"cpus": os.cpu_count(), "load": load, "system": platform.system()},
            "started": datetime.datetime.now().astimezone().isoformat(timespec="seconds"), "seconds": None,
            "checkout": None, "left_out": [left_entry(t) for t in left], "items": [],
-           "alone": alone, "slots": slots}
+           "alone": alone, "slots": slots, "setup": {"parts": part_names} if part_names else {"parts": []}}
     # the checkout the run was started from, compared whole: the suites run in copies, so it must not change at all
     guard = Copy.__new__(Copy)
     guard.path, guard.keep, guard.kept = root, [], None
@@ -411,11 +434,12 @@ def main(argv=None):
                     return
                 with slot_lock(alone, a.slots if not alone else 1):
                     if copy is None:
-                        copy = Copy(root, out / f"copy{n}", commit, keep)
+                        copy = Copy(root, out / f"copy{n}", commit, keep, parts)
                         with lock:
                             copies.append(copy)
                     t = a.timeout * float(tiers.get("slow", {}).get(name, 1))
                     row = run_one(copy, name, a.tier, t, out, n)
+                    row["parts"] = list(part_names)
                 with lock:
                     rows.append(row)
                     rec["items"].append(row)

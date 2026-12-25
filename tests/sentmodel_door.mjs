@@ -9,7 +9,7 @@
 //   f) Remove asks first, then takes the folder; the page says not installed
 //   g) 1280 and 390, light and dark, the computer's layout and the phone form: no sideways scroll; SHOTS=<dir> pictures
 //   h) as another device let in: the same page, the same buttons, a finger's target on a touch screen
-//   i) the app mode (tests/applaunch.mjs): the device's own Settings say nothing of it, the computer's page is not
+//   i) the app mode (tests/lib/applaunch.mjs): the device's own Settings say nothing of it, the computer's page is not
 //      on the device, and the install route refuses
 // REAL=<folder> instead drives the REAL download of PyTorch and LaBSE into that folder: Install, Stop, Go on, Remove,
 // Install again, and leaves it there.
@@ -212,7 +212,7 @@ async function fake(phone) {
 
 async function app() {
   console.log('# the app mode');
-  const {startDevice} = await import('./applaunch.mjs');
+  const {startDevice} = await import('./lib/applaunch.mjs');
   const dev = await startDevice({form: 'phone', headless: true});
   try {
     const page = dev.page;

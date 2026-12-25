@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Measures process launch to a drawn hub and document TTFB on each real surface, with equally sized shelves.
 import {chromium} from 'npm:playwright-core@1.52.0';
-import {startDevice, freePort, PY} from './applaunch.mjs';
+import {startDevice, freePort, PY} from './lib/applaunch.mjs';
 const run = await Deno.makeTempDir();
 const seed = run + '/seed';
 const built = await new Deno.Command(PY, {args: ['tests/startup_bench.py', seed]}).output();

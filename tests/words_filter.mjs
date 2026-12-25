@@ -19,7 +19,7 @@
 //  e) a crossing that runs out says so and offers the nearest widening; pressed, the page studies it
 //  f) an old link (?topic=food&levels=1) becomes the choice, and the address loses its filter
 //  g) nothing went wrong: no page error, the checkout's config/ as it was
-import { assert, eq, counter, ENGINE, hubUp, browserUp, ctxOf, shot, cur, until } from './words_f_common.mjs';
+import { assert, eq, counter, ENGINE, hubUp, browserUp, ctxOf, shot, cur, until } from './lib/words_f_common.mjs';
 
 // the fixture's words and their levels (tests/words_f_fixture.py word_of)
 const SYL = ['ma', 'pe', 'lo', 'si', 'ru', 'ta', 'no', 've'];

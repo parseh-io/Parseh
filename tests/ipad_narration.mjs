@@ -26,7 +26,7 @@
    silence, as a computer out of reach is), reloaded, a line plays where it is; freed again; e) the warning's
    words where a seek really cannot land; f) a video's film, nothing preloaded, a line tapped. */
 import { webkit } from 'npm:playwright-core@1.52.0';
-import { gearOpen, gearClose } from './gear_driver.mjs';
+import { gearOpen, gearClose } from './lib/gear_driver.mjs';
 // WebKit absent from this computer (Playwright's browsers are fetched one by one): skipped whole and saying so,
 // before anything is built or served.  Present but failing to launch stays a red, below.
 {

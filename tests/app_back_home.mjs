@@ -5,7 +5,7 @@
 
      deno run --allow-all tests/app_back_home.mjs        (CHROME_BIN, PARSEH_PYTHON as for every launcher suite)
 
-   Through the launcher's harness (tests/applaunch.mjs), the seeded tree, headless, BY TOUCH:
+   Through the launcher's harness (tests/lib/applaunch.mjs), the seeded tree, headless, BY TOUCH:
      A. the app's back key (ParsehPage.onBack(), what the shell calls) on every app page goes to that page's PARENT
         (docs/app-ui.md "Back is up: the tree of parents"), and answers false on the hub only;
      B. the owner's case: the videos' add, then the exercises' add, then back -> the exercises, NOT the videos' add;
@@ -17,7 +17,7 @@
         answers held -- the add opened again has it;
    and last the suite's own check: with the old way out (the draft's answer awaited before leaving, served through
    page.route) case D must fail. */
-import { startDevice, settle } from './applaunch.mjs';
+import { startDevice, settle } from './lib/applaunch.mjs';
 
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 const results = [];

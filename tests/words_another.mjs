@@ -20,7 +20,7 @@
 //  h) right to left: كلب's earlier sentence says its language and direction
 //  i) a cram: Another sentence works, nothing is written
 //  j) nothing went wrong: no page error, the checkout's config/ as it was
-import { assert, eq, counter, hubUp, browserUp, ctxOf, shot, cur, until, sleep, fileOf } from './words_f_common.mjs';
+import { assert, eq, counter, hubUp, browserUp, ctxOf, shot, cur, until, sleep, fileOf } from './lib/words_f_common.mjs';
 
 const env = await hubUp('parseh-wanother-', 'tests/words_another_harness.py');
 const {B, TMP} = env;

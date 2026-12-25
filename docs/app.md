@@ -632,10 +632,10 @@ device's limits, and an `index.html` grid with what was measured of each page. `
 
 ### In the suites
 
-The suites use the same setup without the window (`tests/applaunch.mjs`):
+The suites use the same setup without the window (`tests/lib/applaunch.mjs`):
 
 ```js
-import { startDevice } from './applaunch.mjs';
+import { startDevice } from './lib/applaunch.mjs';
 const dev = await startDevice({form: 'phone', tree: 'seeded', partner: false, limits: true, headless: true});
 await dev.open('/m/books/');
 await dev.turn('phone-sideways');

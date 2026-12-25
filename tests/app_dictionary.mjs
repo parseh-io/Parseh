@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 /* THE DICTIONARY DOOR ON A DEVICE (a0.8.7, lib/dictdoor.py, docs/dictionary.md "On a device").
 
-   Two REAL installs (tests/applaunch.mjs): a DEVICE in the app mode at a phone's width, holding the fixture's own-
+   Two REAL installs (tests/lib/applaunch.mjs): a DEVICE in the app mode at a phone's width, holding the fixture's own-
    language dictionaries (tests/dictdoor_harness.py fixture: Persian and Italian) and NO translator of its own, and a
    COMPUTER beside it over TLS, paired through the real pairing, its "accept jobs" on, its translator the tests' made-
    up one that runs on it (fixedline, Italian -> English).
@@ -17,7 +17,7 @@
    Screenshots, light and dark, in every form: SHOTS=<dir>.
 
      deno run --allow-all tests/app_dictionary.mjs */
-import { startDevice } from './applaunch.mjs';
+import { startDevice } from './lib/applaunch.mjs';
 
 let n = 0;
 function check(value, words) { if (!value) throw Error('FAIL: ' + words); n++; console.log('ok - ' + words); }

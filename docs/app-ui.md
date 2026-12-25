@@ -219,7 +219,7 @@ or the other on a phone.
 
 ## 2. The four forms
 
-The brief's table, checked against the gallery and the launcher (`tests/applaunch.mjs`, `FORMS`):
+The brief's table, checked against the gallery and the launcher (`tests/lib/applaunch.mjs`, `FORMS`):
 
 | form | launcher size | typical range (CSS px) | keyboard takes | what dominates |
 |---|---|---|---|---|
@@ -272,7 +272,7 @@ interface around the book is in the interface language (open question 4).
 ## 3. The rules every surface keeps
 
 Each rule has a number or a fact a test can check, and the way it is checked through the launcher's harness
-(`tests/applaunch.mjs`: `startDevice`, `open`, `turn`, `keyboard`, `insets`, `fontScale`, `back`, `background`,
+(`tests/lib/applaunch.mjs`: `startDevice`, `open`, `turn`, `keyboard`, `insets`, `fontScale`, `back`, `background`,
 `resume`, `killBySystem`, `shots`, `calls`, `queueFiles`). Every check runs in the four forms plus split screen,
 with touch on.
 
@@ -719,7 +719,7 @@ to reach `/__drafts/` under the launch key. It shows every piece in Persian and 
 
 ### Its tests
 
-`tests/app_kit.mjs` (through `tests/applaunch.mjs`, headless, by touch, in the five forms) and
+`tests/app_kit.mjs` (through `tests/lib/applaunch.mjs`, headless, by touch, in the five forms) and
 `tests/test_drafts.py`; and `tests/app_rules.mjs`, which holds every app page (the hub, the shelves, Settings, the
 add flows, a deck, the exercise form, the editor, a note's edit, `/studio/prompt`, the reader and the player in their
 edit mode) to the checks of 3.1 (nothing only on hover), 3.7 (the edges), 3.12 (font scale 2 with zoom 200 % in
@@ -1345,7 +1345,7 @@ a video, a document and exercises. App mode only: with it off, none of these pag
 answers "not on this device") and the phone's browser on a computer stays a reader.
 
 A static prototype of every flow, on the kit, is in `.claude/a071-build/proto-3b/` (not a product path); it was
-shown in the launcher (`tests/applaunch.mjs`, seeded tree, limits on) at the addresses below through
+shown in the launcher (`tests/lib/applaunch.mjs`, seeded tree, limits on) at the addresses below through
 `page.route`, driven by touch, and photographed in the five forms: `.claude/a071-build/design-3b/index.html`.
 
 ### What every flow shares
@@ -1731,7 +1731,7 @@ leads to them. 3D's editor reuses the form drawn here.
 
 A static prototype on the kit is in `.claude/a071-build/proto-3c/` (not a product path): `deck.html` with
 `proto.js` (the deck page) and `form.js` (the picker, the form and its sheets). It was served in the launcher's
-device (`tests/applaunch.mjs`, seeded tree, limits on) at `/exercises/__proto3c/<folder>/<slug>/` through
+device (`tests/lib/applaunch.mjs`, seeded tree, limits on) at `/exercises/__proto3c/<folder>/<slug>/` through
 `page.route`, showing **the seeded deck's real exercises** (its own API) and **the server's real previews**, driven
 by touch and photographed in the five forms, with today's deck page and form on a computer and today's deck page on
 the device beside them: `.claude/a071-build/design-3c/index.html` (`shoot.mjs`, `today.mjs`, `sheet.py`).
@@ -2055,7 +2055,7 @@ All eight were put to the owner with the recommendation above; he took every rec
   the app); `keepInView` scrolls a sheet's own body; `keybar(…).add(field)`, `onFocus`, `remove()`. Two fixes found
   on the way: only the newest sheet holds the focus (two full sheets took it from each other without end), and the
   bar above the keyboard never covers a sheet's foot when no on-screen keyboard is up (a hardware keyboard).
-  `tests/applaunch.mjs` starts Chromium with `--use-fake-device-for-media-stream`.
+  `tests/lib/applaunch.mjs` starts Chromium with `--use-fake-device-for-media-stream`.
 * **The bin** (decision 8): `GET /exercises/api/trash` (the decks deleted in the last 30 days) and
   `POST /exercises/api/trash/<name>/restore` (back where it was, or beside a deck that took its place,
   `<slug>-2`), app mode only (404 off); `decks.list_trash`, `decks.restore_trash`. **4A's "What this device holds"
@@ -2117,7 +2117,7 @@ book's or a video's seam, and the exercises inside a document. App mode only: wi
 exercise form for its exercises.
 
 A static prototype on the kit is in `.claude/a071-build/proto-3d/` (not a product path): `editor.html`, `proto.js`,
-`proto.css`. It was served in the launcher's device (`tests/applaunch.mjs`, seeded tree, limits on) at
+`proto.css`. It was served in the launcher's device (`tests/lib/applaunch.mjs`, seeded tree, limits on) at
 `/studio/doc/<id>/__proto3d` through `page.route`, on **a real studio document** (`sample.md`: English prose about
 Persian, `[…]{tl}` lines, a colour run, a footnote, a `::::latex` drawing, `{math}`, an exercise; made in the
 device's tree through `POST /studio/api/docs`), its text fetched from the real editor page and its preview drawn by
@@ -2561,7 +2561,7 @@ reader are a0.7.0's, and the phone's browser on a computer stays a reader. Built
 pages of their own).
 
 A prototype (`.claude/a071-build/proto-3e/`, not a product path: `proto.js`, `proto.css`) is **laid over the real
-player and the real reader** in the launcher's device (`tests/applaunch.mjs`, seeded tree, limits on): the Persian
+player and the real reader** in the launcher's device (`tests/lib/applaunch.mjs`, seeded tree, limits on): the Persian
 fixture video (`tests/fixtures/videos/persian/fA6bK2mQ8sT`, given the seeded film `media.mp4` as its picture and a
 model's note on two phrases) and the Persian fixture book (`mini-fa`). It reads the real annotations and the reader's own
 `srcOf()`, asks the real server only what writes nothing (`/youtube/api/divide` and `__divide/chunk` with `preview`,
@@ -3967,7 +3967,7 @@ removeLabel, adds, empty}) → {el, set, items}`; `Devkit.keybar(…, {buttons: 
 `Devkit.steps` (`data-choice`, *Step n · title*, `dk-first`); `Devkit.shelfHead({title, add, tools, chips, place})`,
 `Devkit.addDoor(el, {phone, wide, name})`, `Devkit.chips`; the send sheet's `book-build` `what: html` line.
 
-**Tests added.** `tests/kitmark.mjs` (the namespace, used by app_rules and app_exercises); app_rules walks every app
+**Tests added.** `tests/lib/kitmark.mjs` (the namespace, used by app_rules and app_exercises); app_rules walks every app
 page in every form for one bar in one row, a named ←, whole h1s, the ⚙ sheet's place and its *Explain the buttons*,
 the contents as a sheet; app_exercises (study and cram card on the screen, A2–A6); app_media_edit (band, side, rows,
 the ⚙ and chunk sheets at once, computer); app_kit (side sheet, rows, band order); app_add and app_jobs (E1–E3);
@@ -4082,7 +4082,7 @@ preferences lock, so a preference changed or received in the meantime wins. **Co
 still offers *Follow the system*.
 
 **Sync time (W2, "never slower").** The launcher's seeded device was paired with its partner computer
-(`tests/applaunch.mjs`, `tree: 'seeded'`, `partner: true`), told **Sync now**, and timed from pairing until
+(`tests/lib/applaunch.mjs`, `tree: 'seeded'`, `partner: true`), told **Sync now**, and timed from pairing until
 the device was idle with its send's summary written; then five more syncs with nothing new were timed.
 Every launch ran alone under the test lock on the same Linux host, the versions alternating, on 30 November 2026.
 

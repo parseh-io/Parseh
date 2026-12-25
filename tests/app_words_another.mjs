@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 /* ANOTHER SENTENCE ON A DEVICE (a0.8.5, TODOs/PROMPT-a0.8.5-seven-study-page.md, point 7), in the app mode
-   (tests/applaunch.mjs) on a phone and a tablet, light and dark, over the device's own copy of
+   (tests/lib/applaunch.mjs) on a phone and a tablet, light and dark, over the device's own copy of
    tests/words_another_harness.py's packs (perro: four sentences), held by a finger:
 
      a) the meaning chosen in a sentence offers Another sentence, a finger's height, never under the answer bar;
@@ -11,7 +11,7 @@
 
      CHROME_BIN=... PARSEH_PYTHON=python3 deno run --allow-all tests/app_words_another.mjs
      FORMS=phone,tablet THEMES=light,dark (the default); SHOTS=<dir> saves each form's sheet */
-import { startDevice } from './applaunch.mjs';
+import { startDevice } from './lib/applaunch.mjs';
 
 let n = 0;
 const failed = [];

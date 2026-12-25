@@ -19,7 +19,7 @@
 //  stays)  the choice is the reader's, kept on this device: it is still on when the page is opened again, and off again when turned off
 //  elsewhere) the pages of exercises (a deck, studying, cramming) are not changed: no such row in their gear
 import {chromium} from 'npm:playwright-core@1.52.0';
-import {gearOpen, gearSwitch, gearClose, gearRow} from './gear_driver.mjs';
+import {gearOpen, gearSwitch, gearClose, gearRow} from './lib/gear_driver.mjs';
 
 const root = await Deno.realPath(new URL('..', import.meta.url));
 const python = Deno.env.get('PARSEH_PYTHON') || 'python3';

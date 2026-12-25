@@ -18,7 +18,7 @@
      * the notice's targets are 48 px, no sideways scroll.
    With the app mode off nothing of it runs (lib/syncpage.js starts it behind APP): devices_page.mjs, mobile_mode.mjs.
    The video and the book are app_media_edit.mjs's (E3_ONLY=changed). */
-import { startDevice, settle } from './applaunch.mjs';
+import { startDevice, settle } from './lib/applaunch.mjs';
 
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 const results = [];

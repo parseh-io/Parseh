@@ -124,7 +124,7 @@ program with a browser check, which a person's browser passes, by itself or with
   `deno run -A npm:web-ext@10.9.0 lint -s extensions/parseh-link --ignore-files sign.sh README.md`
 - `tests/parseh_link.mjs`: the extension in a real Firefox (a temporary add-on in a fresh profile, driven by
   geckodriver), against stand-in YouTube and Parseh pages and the real video door
-  (`tests/firefox_webdriver.mjs` says where Firefox and geckodriver are looked for).
+  (`tests/lib/firefox_webdriver.mjs` says where Firefox and geckodriver are looked for).
 - `tests/youtube_tab_door.mjs`: the door with the extension announced; `tests/test_parseh_link.py`: the files.
 - `tests/parseh_link_sites.mjs`: the dictionary table and its reading, without a browser, on stand-in pages
   written in the site's structure with invented content (`tests/fixtures/dehkhoda/`).

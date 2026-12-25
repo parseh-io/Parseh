@@ -27,7 +27,7 @@
 //  g) nothing went wrong: no page error, the checkout's config/ as it was (but the one refusal i) asks for)
 //
 // Every part runs, and every failed check is listed at the end (a run on the old page shows each of them).
-import { counter, hubUp, browserUp, ctxOf, shot, cur, until, SCHED, fileOf } from './words_f_common.mjs';
+import { counter, hubUp, browserUp, ctxOf, shot, cur, until, SCHED, fileOf } from './lib/words_f_common.mjs';
 
 const env = await hubUp('parseh-wfixp-', 'tests/words_fixes_page_harness.py');
 const {B, TMP} = env;

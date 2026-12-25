@@ -26,7 +26,7 @@
    app    -- the app's /m/videos/ (phone, upright and sideways): the videos open under their channels, 48-px targets,
              a fold, a search, a jump; /m/books/ finds. */
 import { chromium } from 'npm:playwright-core@1.52.0';
-import { startDevice, settle } from './applaunch.mjs';
+import { startDevice, settle } from './lib/applaunch.mjs';
 
 const root = await Deno.realPath(new URL('..', import.meta.url));
 Deno.chdir(root);

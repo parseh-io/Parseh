@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 import { chromium } from 'npm:playwright-core@1.52.0';
-import { gearSwitch } from './gear_driver.mjs';
+import { gearSwitch } from './lib/gear_driver.mjs';
 // Run: CHROME_BIN=/path/to/chrome PARSEH_PYTHON=/path/to/python3 deno run --allow-all tests/mt_refusal.mjs
 //      REFUSAL_SHOTS=<dir> saves the pictures of every place driven
 //      REFUSAL_FROM=b starts at the side column (the reader opened, a's checks passed by): to see b red on a Parseh

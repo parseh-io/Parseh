@@ -2,7 +2,7 @@
 /* A DICTIONARY IN ITS OWN LANGUAGE COPIED FROM A PAIRED COMPUTER, ON A DEVICE (a0.8.7, lib/owncopy.py and .js,
    docs/dictionary.md "A copy from a paired computer"; the owner: "Yes, allow the copy").
 
-   Two REAL installs (tests/applaunch.mjs): a DEVICE in the app mode at a phone's width with NO dictionary, and a
+   Two REAL installs (tests/lib/applaunch.mjs): a DEVICE in the app mode at a phone's width with NO dictionary, and a
    COMPUTER beside it over TLS, paired through the real pairing, holding tests/dictdoor_harness.py's fixture
    (Persian, Italian). Its pieces are given slowly and asked small, so the copy can be watched and cut.
 
@@ -15,7 +15,7 @@
    Screenshots, light and dark: SHOTS=<dir>.
 
      deno run --allow-all tests/app_owncopy.mjs */
-import { startDevice } from './applaunch.mjs';
+import { startDevice } from './lib/applaunch.mjs';
 
 let n = 0;
 function check(value, words) { if (!value) throw Error('FAIL: ' + words); n++; console.log('ok - ' + words); }

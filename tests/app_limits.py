@@ -177,7 +177,7 @@ def install(log_path=None):
 
 
 if __name__ == "__main__":
-    # python3 tests/app_limits.py shims <dir>: make <dir> a device's PATH (used by tests/applaunch.mjs)
+    # python3 tests/app_limits.py shims <dir>: make <dir> a device's PATH (used by tests/lib/applaunch.mjs)
     if len(sys.argv) == 3 and sys.argv[1] == "shims":
         print(shim_dir(sys.argv[2]))
     else:

@@ -2,7 +2,7 @@
 /* SETS OF YOUR OWN ON A DEVICE, WITH A PAIRED COMPUTER (a0.8.4, the second brief; docs/words.md "Sets of your own",
    docs/sync.md "Sets of your own").
 
-   Two REAL installs (tests/applaunch.mjs): a DEVICE in the app mode at a phone's width, and a COMPUTER beside it over
+   Two REAL installs (tests/lib/applaunch.mjs): a DEVICE in the app mode at a phone's width, and a COMPUTER beside it over
    TLS, paired through Settings -> Devices.  The practice pack is tests/words_list_harness.py's, put on both; the
    computer's words were studied BY A SCRIPT and come to the device with the first sync.
 
@@ -16,7 +16,7 @@
      4  the set DELETED ON THIS DEVICE ONLY: gone here, the computer keeps it after a sync, and every schedule stays.
 
      deno run --allow-all tests/app_words_sets.mjs */
-import { startDevice } from './applaunch.mjs';
+import { startDevice } from './lib/applaunch.mjs';
 
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 let n = 0;

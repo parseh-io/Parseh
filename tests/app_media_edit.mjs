@@ -8,7 +8,7 @@
      E3_ONLY=forms,learner,words,divide,llm,info,chapter,note,notes,delete,draft,back,look,wordline,kanbun,llmkill,float,
              changed,band,side,vocrows,computer,broken   only those parts (changed starts a partner: tests/app_device.py partner)
 
-   Through the launcher's harness (tests/applaunch.mjs): the device in a seeded tree, its limits on, headless, BY TOUCH
+   Through the launcher's harness (tests/lib/applaunch.mjs): the device in a seeded tree, its limits on, headless, BY TOUCH
    (CDP taps), the keyboard by a shrunken viewport.  The Persian fixture video (tests/fixtures/videos/persian, given
    the seeded film as its picture and a model's note on two phrases) and the seeded Persian book (mini-fa).  Every
    write is read back from the video's or the book's own files.
@@ -41,7 +41,7 @@
 
    A BOOK REBUILT BY A SAVE inside a tree outside the checkout (every harness's) loses its relative climb to lib/
    (tests/mobile_harness.py relinks only at build time): the reader's pages are relinked here as they are served. */
-import { startDevice, settle, ROOT, PY } from './applaunch.mjs';
+import { startDevice, settle, ROOT, PY } from './lib/applaunch.mjs';
 
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 const results = [];

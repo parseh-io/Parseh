@@ -2,7 +2,7 @@
 /* AFTER THE ANSWER, ON A DEVICE: ITS OWN TRANSLATOR, OR A LINKED COMPUTER'S THROUGH A JOB (a0.8.3; docs/words.md
    "After the answer", docs/sync.md "A sentence read by a linked computer").
 
-   Two REAL installs (tests/applaunch.mjs): a DEVICE in the app mode at a phone's width, holding the Italian-English
+   Two REAL installs (tests/lib/applaunch.mjs): a DEVICE in the app mode at a phone's width, holding the Italian-English
    pack, the Italian dictionary and a corpus (tests/words_after_harness.py), and a COMPUTER beside it over TLS,
    paired through the real pairing, its "accept jobs" on.  The device's own translator is the tests' made-up one that
    runs in the page (pageline); the computer's runs on it (fixedline) -- or, with WAFTER_REAL=1, NO made-up
@@ -20,7 +20,7 @@
        how long it waited and offering the device's own translator.
 
      deno run --allow-all tests/app_words_after.mjs */
-import { startDevice } from './applaunch.mjs';
+import { startDevice } from './lib/applaunch.mjs';
 
 let n = 0;
 function check(value, words) { if (!value) throw Error('FAIL: ' + words); n++; console.log('ok - ' + words); }

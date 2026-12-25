@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // THE PARSEH LINK EXTENSION (extensions/parseh-link, a0.8.3), in a real Firefox, against stand-in pages.
 //   PARSEH_PYTHON=python3 deno run --allow-all tests/parseh_link.mjs
-//   (Firefox and geckodriver: tests/firefox_webdriver.mjs says where they are looked for)
+//   (Firefox and geckodriver: tests/lib/firefox_webdriver.mjs says where they are looked for)
 //
 // The extension is installed as a temporary add-on in a fresh profile.  YouTube's page is a stand-in served
 // here under YouTube's own name (a <video> inside #movie_player, as YouTube's page has it), and so is a
@@ -18,7 +18,7 @@
 //   g) the REAL video door, served by the real hub, with the real extension: no player of YouTube's in it,
 //      linked to a YouTube tab already open on its video, a tap on a line seeks and plays that tab, the
 //      line being said follows it, the speed goes to it, and a closed tab is said.
-import {launch, youtubeCert, silentWav, ranged} from './firefox_webdriver.mjs';
+import {launch, youtubeCert, silentWav, ranged} from './lib/firefox_webdriver.mjs';
 
 const root = await Deno.realPath(new URL('..', import.meta.url));
 const EXT = `${root}/extensions/parseh-link`;

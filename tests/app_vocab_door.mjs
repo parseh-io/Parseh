@@ -14,7 +14,7 @@
 //   a2) Android's back closes the list and the page stays (a0.8.5, the seven points: on rc1 it left for the shelf);
 //   c) no Interface group anywhere in the gear (the app has none), and no page error;
 //   d) the tree is a COPY of tests/vocab_harness.py's, so config/ and the checkout's shelves are not touched.
-import { startDevice, ROOT, PY, FORMS as ALL } from './applaunch.mjs';
+import { startDevice, ROOT, PY, FORMS as ALL } from './lib/applaunch.mjs';
 
 Deno.chdir(ROOT);
 const td = new TextDecoder();

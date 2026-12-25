@@ -29,7 +29,7 @@
    ignores them, and the pages are today's mobile pages. */
 import { chromium } from 'npm:playwright-core@1.52.0';
 
-export const ROOT = await Deno.realPath(new URL('..', import.meta.url));
+export const ROOT = await Deno.realPath(new URL('../..', import.meta.url));
 export const PY = Deno.env.get('PARSEH_PYTHON') || 'python3';
 const td = new TextDecoder();
 const sleep = ms => new Promise(r => setTimeout(r, ms));

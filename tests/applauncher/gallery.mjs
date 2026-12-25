@@ -9,7 +9,7 @@
    <dir>/index.html, a grid to look at (a row per page, a column per form) with what was measured of each: the
    address it ended on, its title, a page error, a sideways scroll, a target under 48 px.  The default <dir> is
    .claude/a071-build/gallery-before/ under the checkout. */
-import { startDevice, FORMS, settle, ROOT } from '../applaunch.mjs';
+import { startDevice, FORMS, settle, ROOT } from '../lib/applaunch.mjs';
 
 const arg = (name, dflt) => { const i = Deno.args.indexOf(name); return i >= 0 ? Deno.args[i + 1] : dflt; };
 const OUT = arg('--out', ROOT + '/.claude/a071-build/gallery-before');

@@ -2418,6 +2418,6 @@ nothing; a thing made on the device is refused with its reason; format 1 reads a
 counted in the total, and the computer's newer pack changes its size by the sync alone. `tests/app_choosing.mjs` (the app mode, two real
 installs, a phone's width): the question with the figures, thirty things and nothing taken, Take and read with
 the computer stopped (SIGSTOP), *Persian · Books* and a later one, *1 new*, the list adding up, *Where it is…*
-beside *Delete…* and never the pair, the delete box. The harness (`tests/applaunch.mjs` `dev.pair`) answers
+beside *Delete…* and never the pair, the delete box. The harness (`tests/lib/applaunch.mjs` `dev.pair`) answers
 *Everything* for the suites written before, so they run unchanged.
 <!-- end a0.8.1, lane B -->

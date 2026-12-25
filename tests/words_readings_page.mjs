@@ -12,7 +12,7 @@
 //     (it reads no Persian sound); of the Arabic pack built without the analyzer: the same, and the way to the
 //     analyzer (Settings → Linguistic analysis), which the link opens
 //  c) nothing went wrong: no page error, the checkout's config/ as it was
-import { counter, hubUp, browserUp, ctxOf, shot, cur, until } from './words_f_common.mjs';
+import { counter, hubUp, browserUp, ctxOf, shot, cur, until } from './lib/words_f_common.mjs';
 
 const env = await hubUp('parseh-wread-', 'tests/words_readings_harness.py');
 const {B} = env;

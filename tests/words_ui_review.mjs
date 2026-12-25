@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 import { chromium, webkit } from 'npm:playwright-core@1.52.0';
-import { launch as firefoxLaunch } from './firefox_webdriver.mjs';
+import { launch as firefoxLaunch } from './lib/firefox_webdriver.mjs';
 // Run: CHROME_BIN=/path/to/chrome PARSEH_PYTHON=/path/to/python3 deno run --allow-all tests/words_ui_review.mjs
 //      ENGINES=chromium,firefox,webkit for the layout part (default: chromium and firefox, and webkit where
 //      PLAYWRIGHT_BROWSERS_PATH holds Playwright's WebKit -- the line says so when it does not)

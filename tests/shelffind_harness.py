@@ -13,7 +13,7 @@
         and the library page written into the tree.  Prints one line of JSON: what is where.
     python3 tests/shelffind_harness.py serve <tmp> <port>
         the REAL serve.main over the tree, the app mode off (tests/appmode_harness.py, APPTEST_ARGS="--http
-        --local"); every store in the tree.  The same tree is what tests/applaunch.mjs copies for the app mode
+        --local"); every store in the tree.  The same tree is what tests/lib/applaunch.mjs copies for the app mode
         (tree 'copy:<tmp>').
 """
 import json

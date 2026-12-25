@@ -14,8 +14,8 @@
 //  c) the analyzer's choices given to the sentence (`choose`): the word's sheet says its full form, and the page
 //     says nothing of a line drawn without it
 //  d) nothing went wrong: no page error, the checkout's config/ as it was
-import { counter, hubUp, browserUp, ctxOf, shot, cur, until, run, PY } from './words_f_common.mjs';
-import { lineControls } from './words_line_geom.mjs';
+import { counter, hubUp, browserUp, ctxOf, shot, cur, until, run, PY } from './lib/words_f_common.mjs';
+import { lineControls } from './lib/words_line_geom.mjs';
 const env = await hubUp('parseh-wal-', 'tests/words_arabic_line_harness.py');
 const {B} = env;
 const failed = [];

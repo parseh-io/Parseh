@@ -5,7 +5,7 @@
      EX_SHOTS=<dir> deno run --allow-all tests/app_exercises.mjs   also photographs the built screens in the five
                                                                    forms, with an index.html contact sheet
 
-   Through the launcher's harness (tests/applaunch.mjs): the device in a seeded tree, the device's limits on, headless,
+   Through the launcher's harness (tests/lib/applaunch.mjs): the device in a seeded tree, the device's limits on, headless,
    BY TOUCH (CDP taps, a long press, touch scrolls); the keyboard by a shrunken viewport.  What is made, moved, copied,
    deleted and put back is looked for in the deck's own files and API, never taken from the page's word:
      * the deck page in the five forms: no sideways scroll, every target >= 48 px, rows >= 72 px, + Add 56 px on a phone, in the bar on a tablet (review lane F2);
@@ -24,8 +24,8 @@
      * studying and cramming in the five forms: the card on the screen with its text, the answer shown, graded
        (the review's A1; EX_STUDY_ONLY=1 runs this part alone);
    and last the suite's own check: deliberately broken code (served through page.route) must make its checks fail. */
-import { startDevice, settle, FORMS } from './applaunch.mjs';
-import { cssProblems, walkScript } from './kitmark.mjs';
+import { startDevice, settle, FORMS } from './lib/applaunch.mjs';
+import { cssProblems, walkScript } from './lib/kitmark.mjs';
 
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 const results = [];

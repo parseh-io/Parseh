@@ -2,7 +2,7 @@
 /* A TAPPED WORD SAYS WHAT IT IS IN THIS SENTENCE, IN THE APP (a0.8.5, TODOs/PROMPT-a0.8.5-words-function-words.md D and
    C's tap).
 
-   A REAL install in the app mode (tests/applaunch.mjs), a DEVICE with no computer, NO dictionary and NO analyzer,
+   A REAL install in the app mode (tests/lib/applaunch.mjs), a DEVICE with no computer, NO dictionary and NO analyzer,
    holding the Persian-English pack the real builder made with an analyzer (tests/words_funcwords_harness.py device):
    what the cloud says of the word here comes from the pack alone.  In every form of the app, light and dark:
      - در in «من در خانه هستم.»: "in" marked as the meaning here, "door" under "Elsewhere it also means", "Here: a
@@ -11,7 +11,7 @@
      - «من خوب می دانم که دفتر اینجاست.»: می and دانم each open دانستن, both lit, said to be one form.
 
      deno run --allow-all tests/app_words_funcwords.mjs        (WORDS_SHOTS=<dir> keeps the pictures) */
-import { startDevice, FORMS } from './applaunch.mjs';
+import { startDevice, FORMS } from './lib/applaunch.mjs';
 
 let n = 0;
 function check(value, words) { if (!value) throw Error('FAIL: ' + words); n++; console.log('ok - ' + words); }

@@ -13,12 +13,12 @@
 //  c) "Written | Spoken": Spoken shows kenāret; kept per pair (pair.json) and drawn so after a reload; Written back
 //  d) the answer given: the whole line, word by word, still with its sheet
 //  e) Italian, a Latin-script pair: no line and no switch
-//  g) THE LINE'S CONTROLS (a0.8.5, the seven points, point 3; tests/words_line_geom.mjs): on a computer wide and narrow
+//  g) THE LINE'S CONTROLS (a0.8.5, the seven points, point 3; tests/lib/words_line_geom.mjs): on a computer wide and narrow
 //     and on a phone 390 and 320 px wide, light and dark, studying from the word and from the meaning, before and after
 //     the answer (d): the card's label whole, Hide transliterations and Written | Spoken one group, one height, one type
 //  f) nothing went wrong: no page error, the checkout's config/ as it was
-import { counter, hubUp, browserUp, ctxOf, shot, cur, until } from './words_f_common.mjs';
-import { lineControls } from './words_line_geom.mjs';
+import { counter, hubUp, browserUp, ctxOf, shot, cur, until } from './lib/words_f_common.mjs';
+import { lineControls } from './lib/words_line_geom.mjs';
 
 const env = await hubUp('parseh-wtl-', 'tests/words_translit_harness.py');
 const {B, TMP} = env;

@@ -7,7 +7,7 @@
 // then "each word alone".
 //   CHROME_BIN=... PARSEH_PYTHON=python3 deno run --allow-all tests/app_cloud_compound.mjs
 //   SHOTS=<dir> saves a picture of each cloud; FORMS=phone,tablet runs those forms alone
-import { startDevice, ROOT, PY, FORMS as ALL } from './applaunch.mjs';
+import { startDevice, ROOT, PY, FORMS as ALL } from './lib/applaunch.mjs';
 
 Deno.chdir(ROOT);
 const td = new TextDecoder();

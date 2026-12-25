@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 /* Android's published-release findings, exercised on the launcher's keyed server and touch page.
    Delay two real responses to reproduce the ordering of the system picker and the WebView resume. */
-import {startDevice, ROOT} from './applaunch.mjs';
+import {startDevice, ROOT} from './lib/applaunch.mjs';
 
 const dev = await startDevice({tree: 'seeded', headless: true});
 const p = dev.page;

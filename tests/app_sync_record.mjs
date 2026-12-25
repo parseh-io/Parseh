@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 /* ONE RECORD FROM A SYNC'S START TO ITS END (a0.7.5, P1; docs/app.md, docs/sync.md "The session").
-   A device (app mode) and a computer beside it (tests/applaunch.mjs), every /__work answer of both written down
-   (tests/workrecord.mjs: a snapshot every 0.2 s and the long poll, as the shell has them):
+   A device (app mode) and a computer beside it (tests/lib/applaunch.mjs), every /__work answer of both written down
+   (tests/lib/workrecord.mjs: a snapshot every 0.2 s and the long poll, as the shell has them):
 
    (a) PAIRING AND THE FIRST SYNC: the pairing alone starts the sync -- nobody presses "Sync now" -- and both
        sides are busy from it to its end with one record each, the same id on both;
@@ -10,8 +10,8 @@
        the first answer (before the server could answer anything else it says it), the sync goes on in the SAME
        record (its id kept across the kill), and the computer's record of it never lapses.
    From the first busy answer to the end: exactly one busy -> idle, at the end, on each side; one id. */
-import { startDevice } from './applaunch.mjs';
-import { recordWork, analyse, said } from './workrecord.mjs';
+import { startDevice } from './lib/applaunch.mjs';
+import { recordWork, analyse, said } from './lib/workrecord.mjs';
 
 const MiB = 1 << 20;
 Deno.env.set('SYNC_APPLY_HOLD', '1');

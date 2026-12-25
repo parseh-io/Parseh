@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // THE LAUNCH, MEASURED (a0.8.0 U5; the numbers in TODOs/a080-evaluation/app-launch.md).  Not a suite: it checks
-// nothing.  The device of tests/applaunch.mjs (the app mode, a device's limits, a phone upright, 390x844) on a
+// nothing.  The device of tests/lib/applaunch.mjs (the app mode, a device's limits, a phone upright, 390x844) on a
 // realistic tree -- the seeded shelf (books, a video, decks, documents), 80 documents more with LaTeX drawings, an
 // Italian Words pack, a paired computer and one sync done -- is started again and again: for each page a person lands
 // on (the hub, the books' shelf, the Words door, Settings, Devices) once with the WebView's storage empty ("first")
@@ -8,7 +8,7 @@
 // (tests/launch_timeline.py: every piece of the start's work with its start, end and CPU), what the page says every
 // 250 ms, and a screenshot every 250 ms, under ~/.cache/parseh-tests-tmp/a080-launch/<label>/.
 //     deno run --allow-all tests/app_launch_measure.mjs [label]        (under the browser lock, alone)
-import { startDevice } from './applaunch.mjs';
+import { startDevice } from './lib/applaunch.mjs';
 
 const LABEL = Deno.args[0] || 'before';
 const OUT = Deno.env.get('HOME') + '/.cache/parseh-tests-tmp/a080-launch/' + LABEL;

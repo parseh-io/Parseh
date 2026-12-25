@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Sample the first drawable frame, before the page's asynchronous preferences can fix its colour.
-import { startDevice, FORMS } from './applaunch.mjs';
+import { startDevice, FORMS } from './lib/applaunch.mjs';
 const dev = await startDevice({tree: 'seeded', partner: true});
 const page = dev.page;
 function check(value, message) { if (!value) throw Error(message); }

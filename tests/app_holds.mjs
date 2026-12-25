@@ -21,7 +21,7 @@
    Every screen: targets >= 48 px, no sideways scroll; back closes a sheet first.
 
      CHROME_BIN=… PARSEH_PYTHON=… flock ~/.cache/parseh-suite.lock deno run --allow-all tests/app_holds.mjs [gallery dir] */
-import { startDevice, FORMS, PY, settle } from './applaunch.mjs';
+import { startDevice, FORMS, PY, settle } from './lib/applaunch.mjs';
 
 let passed = 0;
 const fails = [];

@@ -2,7 +2,7 @@
 /* YOUR WORDS ON A DEVICE, WITH A PAIRED COMPUTER (a0.8.4; docs/words.md "Your words, forgetting a word, resetting a
    pair", docs/sync.md "A reset, a forgotten word, and bringing them back" and "On this device only").
 
-   Two REAL installs (tests/applaunch.mjs): a DEVICE in the app mode at a phone's width, and a COMPUTER beside it over
+   Two REAL installs (tests/lib/applaunch.mjs): a DEVICE in the app mode at a phone's width, and a COMPUTER beside it over
    TLS, paired through Settings -> Devices.  The practice pack is tests/words_fixture.py's (app_device.py words-pack),
    put on both; the computer's words were studied BY A SCRIPT (tests/words_list_harness.py studied: schedules in every
    stage, a placement marker), and come to the device with the first sync.
@@ -20,7 +20,7 @@
         word again, as it was.
 
      deno run --allow-all tests/app_words_list.mjs */
-import { startDevice } from './applaunch.mjs';
+import { startDevice } from './lib/applaunch.mjs';
 
 const SHOTS = Deno.env.get('SHOTS') || '';
 const sleep = ms => new Promise(r => setTimeout(r, ms));

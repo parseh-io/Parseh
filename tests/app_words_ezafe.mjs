@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 /* THE PERSIAN EZAFE ON A DEVICE (a0.8.4), DRIVEN in the app mode at a phone's width.
 
-   A REAL install (tests/applaunch.mjs) in the app mode, with no analyzer, holding a Persian-English pack made by the
+   A REAL install (tests/lib/applaunch.mjs) in the app mode, with no analyzer, holding a Persian-English pack made by the
    real builder from a fixture, with the parse's `ezafe` table, and a fixture dictionary (tests/words_ezafe_device.py;
    nothing from outside the checkout).  On its study page:
 
@@ -12,7 +12,7 @@
      deno run --allow-all tests/app_words_ezafe.mjs
      WORDS_SHOTS=<dir> saves the screenshots.  By hand, on a real pack: PARSEH_EZAFE_FROM=<a Parseh tree> and the
      PARSEH_EZAFE_* of tests/words_ezafe_device.py (never a suite's run). */
-import { startDevice } from './applaunch.mjs';
+import { startDevice } from './lib/applaunch.mjs';
 
 let n = 0;
 function check(value, words) { if (!value) throw Error('FAIL: ' + words); n++; console.log('ok - ' + words); }

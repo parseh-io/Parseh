@@ -17,7 +17,7 @@
 //     "Studying: …"), its link back to the study page
 //  g) THE TICK off: saved in the pair's settings; on again
 //  h) nothing went wrong: no page error, no failed request, the checkout's config/ as it was
-import { assert, eq, counter, hubUp, browserUp, ctxOf, until, sleep, cur, SHOTS } from './words_f_common.mjs';
+import { assert, eq, counter, hubUp, browserUp, ctxOf, until, sleep, cur, SHOTS } from './lib/words_f_common.mjs';
 
 const env = await hubUp('parseh-ownstudy-', 'tests/words_another_harness.py');
 const {B, TMP} = env;

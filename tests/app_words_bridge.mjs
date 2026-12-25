@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 /* A COMPOUND IN A SENTENCE, AND A PAIR WITHOUT ENGLISH, IN THE APP (a0.8.4, the Words alignment brief's D4-D5, A7
-   and F2; the pages' side).  A REAL install in app mode at a phone's width (tests/applaunch.mjs), holding what its
+   and F2; the pages' side).  A REAL install in app mode at a phone's width (tests/lib/applaunch.mjs), holding what its
    computer's sync brings (tests/words_bridge_harness.py device):
 
      - on دیروز's card «من دیروز آن را برای او سفارش دادم.»: both pieces of سفارش دادن marked, one line for them;
@@ -9,8 +9,8 @@
        build; the pack's check says its numbers alone (no "Build it again" on a device).
 
      deno run --allow-all tests/app_words_bridge.mjs */
-import { startDevice } from './applaunch.mjs';
-import { SCHED, fileOf } from './words_f_common.mjs';
+import { startDevice } from './lib/applaunch.mjs';
+import { SCHED, fileOf } from './lib/words_f_common.mjs';
 
 let n = 0;
 function check(value, words) { if (!value) throw Error('FAIL: ' + words); n++; console.log('ok - ' + words); }

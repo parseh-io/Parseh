@@ -3,7 +3,7 @@
 //      FORMS=phone,split  THEMES=light,dark  SHOTS=<dir> (a picture of each page and sheet, per form and theme)
 //
 // a0.8.5, THE UI REVIEW OF THE WORDS PAGES IN THE APP (TODOs/PROMPT-a0.8.5-words-ui-review.md, part 2 and section
-// H): a real device in the app mode (tests/applaunch.mjs: PARSEH_APP=android, the WebView's user agent, a notch and
+// H): a real device in the app mode (tests/lib/applaunch.mjs: PARSEH_APP=android, the WebView's user agent, a notch and
 // a gesture bar), its own words (tests/words_list_harness.py's pack, 60 words studied by a script, two sets of long
 // names, a word forgotten), turned through every form dev.shots knows -- phone, phone sideways, tablet, tablet
 // sideways, split screen -- in the app's light theme and its dark one (the app keeps its own: localStorage
@@ -18,7 +18,7 @@
 //   G1/H4  after a wrong choice the blank holds the right word; held sideways, the sentence and the verdict are both
 //       in view, and the controls beside them say their labels on one line
 //   F1  the word keeps its case in a heading
-import { startDevice, FORMS as ALL, ROOT, PY } from './applaunch.mjs';
+import { startDevice, FORMS as ALL, ROOT, PY } from './lib/applaunch.mjs';
 
 Deno.chdir(ROOT);
 const td = new TextDecoder();

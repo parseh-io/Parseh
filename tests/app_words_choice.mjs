@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 /* WHAT TO STUDY ON A DEVICE (a0.8.5, TODOs/PROMPT-a0.8.5-seven-study-page.md, point 5), in the app mode
-   (tests/applaunch.mjs) on a phone and a tablet, light and dark, over the device's own copy of
+   (tests/lib/applaunch.mjs) on a phone and a tablet, light and dark, over the device's own copy of
    tests/words_f_fixture.py's Spanish pack (levels 1-3, "food", the video "Mi vídeo"), held by a finger:
 
      a) the pair's page says what Study studies, with Change…;
@@ -12,7 +12,7 @@
 
      CHROME_BIN=... PARSEH_PYTHON=python3 deno run --allow-all tests/app_words_choice.mjs
      FORMS=phone,tablet THEMES=light,dark (the default); SHOTS=<dir> saves each form's sheet */
-import { startDevice } from './applaunch.mjs';
+import { startDevice } from './lib/applaunch.mjs';
 
 let n = 0;
 const failed = [];

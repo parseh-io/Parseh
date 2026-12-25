@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-/* THE APP LAUNCHER ITSELF, headless (tests/applaunch.mjs, docs/app.md): a device started in each form loads the hub
+/* THE APP LAUNCHER ITSELF, headless (tests/lib/applaunch.mjs, docs/app.md): a device started in each form loads the hub
    in the mobile mode, touch on, at the form's size, the bridge stand-in there before the page's scripts; the
    screenshot is taken; the form turns without a reload; the device's limits refuse a Python subprocess on a real
    path of the server (deleting a book rewrites the library page by `python3 lib/make_index.py`, serve.py
@@ -7,7 +7,7 @@
    so the check is seen to fail where the limits are missing.
 
      CHROME_BIN=… PARSEH_PYTHON=… deno run --allow-all tests/app_launcher.mjs */
-import { startDevice, FORMS, ROOT, PY } from './applaunch.mjs';
+import { startDevice, FORMS, ROOT, PY } from './lib/applaunch.mjs';
 
 let passed = 0;
 const assert = (v, m) => { if (!v) throw Error('FAIL: ' + m); passed++; console.log('  ok', m); };

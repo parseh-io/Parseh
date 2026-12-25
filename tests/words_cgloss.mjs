@@ -20,7 +20,7 @@
 //     German, a sentence of one's own with «rufe … an»: anrufen, the pieces apart
 //  f) nothing went wrong: no page error, the checkout's config/ as it was
 import { assert, eq, counter, run, PY, hubUp, browserUp, ctxOf, shot, cur, verdict, until, sleep, SCHED, fileOf }
-  from './words_f_common.mjs';
+  from './lib/words_f_common.mjs';
 
 const HARNESS = 'tests/words_cgloss_harness.py';
 const DARK = !!Deno.env.get('WORDS_DARK');

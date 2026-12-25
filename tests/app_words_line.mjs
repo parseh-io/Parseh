@@ -1,12 +1,12 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 /* THE TRANSLITERATION LINE ON A DEVICE (a0.8.5, TODOs/PROMPT-a0.8.5-seven-study-page.md, sections 0 and 3), in the app
-   mode (tests/applaunch.mjs), on a phone and a tablet, light and dark, over the device's own Persian-English pack
+   mode (tests/lib/applaunch.mjs), on a phone and a tablet, light and dark, over the device's own Persian-English pack
    (tests/words_translit_harness.py device: the owner's sentence «با این کار احساس می‌کنم کنارت هستم.», کنارت with another
    reading and a spoken form).  Each part was red on a0.8.5-rc1:
 
      a) the card's head (his screenshot, a "Choose the meaning" card on his phone): the label whole, nothing over it;
         Hide transliterations and Written | Spoken one group, one height, one type, apart, aligned
-        (tests/words_line_geom.mjs), in each direction the pair studies;
+        (tests/lib/words_line_geom.mjs), in each direction the pair studies;
      b) the transliterations hidden: Written | Spoken is not shown either; shown again, it is;
      c) ANDROID'S BACK CLOSES THE READINGS SHEET of a marked word (.wd-line-pop), and the exercise stays: on rc1 the
         back left /words/fa-en/study (the app session's pages_a085_device.py);
@@ -15,8 +15,8 @@
 
      CHROME_BIN=... PARSEH_PYTHON=python3 deno run --allow-all tests/app_words_line.mjs
      FORMS=phone,tablet THEMES=light,dark (the default); SHOTS=<dir> saves each form's card */
-import { startDevice } from './applaunch.mjs';
-import { lineControls } from './words_line_geom.mjs';
+import { startDevice } from './lib/applaunch.mjs';
+import { lineControls } from './lib/words_line_geom.mjs';
 
 let n = 0;
 const failed = [];

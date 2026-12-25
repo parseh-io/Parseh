@@ -4,7 +4,7 @@
      deno run --allow-all tests/app_kit.mjs            (CHROME_BIN, PARSEH_PYTHON as for every launcher suite)
      KIT_SHOTS=<dir> deno run --allow-all tests/app_kit.mjs   also writes the samples page in every form
 
-   Through the launcher's harness (tests/applaunch.mjs): the app mode's device, its page of samples /m/__kit/
+   Through the launcher's harness (tests/lib/applaunch.mjs): the app mode's device, its page of samples /m/__kit/
    (tests/devkit_samples.html), headless, in the five forms, BY TOUCH -- taps, long presses and scrolls are the
    touchscreen's (CDP touch events, a touch scroll gesture), never mouse clicks.  What section 3 promises, measured:
      * the form on <html data-form> right in each form, and after every turn WITHOUT a reload; the keyboard a state
@@ -25,7 +25,7 @@
    then a second pass on a tablet with a MOUSE (no touch), and last the suite's own check: a deliberately broken kit
    (served through page.route) must make two of the checks above fail.  With the app mode off nothing loads the kit
    (tests/test_drafts.py: no door, no page; tests/mobile_pages.mjs stays green). */
-import { startDevice, settle, FORMS } from './applaunch.mjs';
+import { startDevice, settle, FORMS } from './lib/applaunch.mjs';
 
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 const EXPECT = {'phone': 'narrow', 'phone-sideways': 'short', 'tablet': 'medium', 'tablet-sideways': 'wide', 'split': 'medium',

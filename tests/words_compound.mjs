@@ -14,7 +14,7 @@
 //  c) Persian, the bank cloze on «دوستت دارم …»: one gap for the compound, its words nowhere in the sentence
 //  d) nothing went wrong: no page error, the checkout's config/ as it was
 import { assert, eq, counter, run, PY, ENGINE, hubUp, browserUp, ctxOf, shot, cur, verdict, until, SCHED, fileOf }
-  from './words_f_common.mjs';
+  from './lib/words_f_common.mjs';
 
 const env = await hubUp('parseh-wcomp-');
 const {B, TMP} = env;

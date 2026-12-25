@@ -23,7 +23,7 @@
 //  e) the app mode at a phone's width: each cloud is placed on the screen, and Android's back (ParsehPage.onBack)
 //     closes it
 //  f) nothing went wrong: no page error, the checkout's config/ as it was
-import { counter, hubUp, browserUp, ctxOf, shot, cur, until, SCHED, fileOf } from './words_f_common.mjs';
+import { counter, hubUp, browserUp, ctxOf, shot, cur, until, SCHED, fileOf } from './lib/words_f_common.mjs';
 
 const failed = [];
 const check = (v, m) => { if (v) { counter.passed++; console.log('  ok', m); } else { failed.push(m); console.log('  FAIL', m); } };
@@ -286,9 +286,9 @@ async function run(env, kind, app) {
 }
 
 /* THE HUB IN THE APP MODE (PARSEH_APP): every door answers only with the launch key (the cookie the app's shell
-   sets), so the hub is waited for, and asked, with it -- tests/words_f_common.mjs hubUp's way otherwise. */
+   sets), so the hub is waited for, and asked, with it -- tests/lib/words_f_common.mjs hubUp's way otherwise. */
 async function appHubUp() {
-  const {root, PY} = await import('./words_f_common.mjs');
+  const {root, PY} = await import('./lib/words_f_common.mjs');
   const TMP = await Deno.makeTempDir({prefix: 'parseh-wpic-app-'});
   const td = new TextDecoder();
   const b = await new Deno.Command(PY, {args: ['tests/words_picture_harness.py', 'build', TMP], cwd: root, stdout: 'piped', stderr: 'piped'}).output();

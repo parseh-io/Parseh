@@ -19,7 +19,7 @@
      Names come from the files every run, so a name the kit takes later, or the studio takes later, is checked
      without this file changing. */
 
-const ROOT = new URL('../', import.meta.url);
+const ROOT = new URL('../../', import.meta.url);
 const read = p => Deno.readTextFile(new URL(p, ROOT));
 const NAME = /(?<![\w-])dk-[a-z0-9]+(?:-[a-z0-9]+)*(?![\w-])/g;
 const KIT_FILES = /^(appdeck|appedit|exform|latexlend)\./;

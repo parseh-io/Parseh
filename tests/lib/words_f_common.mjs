@@ -7,7 +7,7 @@
 //   WORDS_SHOTS=<dir> saves the screenshots
 import { chromium, webkit } from 'npm:playwright-core@1.52.0';
 
-export const root = await Deno.realPath(new URL('..', import.meta.url));
+export const root = await Deno.realPath(new URL('../..', import.meta.url));
 Deno.chdir(root);
 export const PY = Deno.env.get('PARSEH_PYTHON') || 'python3';
 export const SHOTS = Deno.env.get('WORDS_SHOTS') || '';

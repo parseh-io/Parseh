@@ -19,7 +19,7 @@
 //     "full" pictures under the line of full, its feathers under feather and nowhere else; small; the ARASAAC credit
 //     once; a word with none (بخش) draws none and no credit; light and dark
 //  e) nothing went wrong: no page error, the checkout's config/ as it was
-import { counter, hubUp, browserUp, ctxOf, shot, cur, until, SCHED, fileOf, root, PY } from './words_f_common.mjs';
+import { counter, hubUp, browserUp, ctxOf, shot, cur, until, SCHED, fileOf, root, PY } from './lib/words_f_common.mjs';
 
 const failed = [];
 const check = (v, m) => { if (v) { counter.passed++; console.log('  ok', m); } else { failed.push(m); console.log('  FAIL', m); } };

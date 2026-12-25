@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 /* THE LIST OF SOUNDS' ROW IN THE APP'S SETTINGS SHEET (a0.8.5, more Persian sounds): Settings → Reading help, Persian,
-   "Sounds of words the dictionary lacks · KaamelDict" -- driven through the launcher's harness (tests/applaunch.mjs)
+   "Sounds of words the dictionary lacks · KaamelDict" -- driven through the launcher's harness (tests/lib/applaunch.mjs)
    on a phone and a tablet, by touch, light and dark, in each of its states:
 
      * to get: the size the pinned file has (lib/soundlist.py's plan), a Get; Get opens the sheet and asks the server
@@ -12,7 +12,7 @@
 
      CHROME_BIN=… PARSEH_PYTHON=… SOUND_LIST_DB=<a built fa.sounds.kaamel.db> deno run --allow-all tests/app_sound_row.mjs
      (SHOTS=<dir> for the pictures) */
-import { startDevice, Server, ROOT, PY, freePort } from './applaunch.mjs';
+import { startDevice, Server, ROOT, PY, freePort } from './lib/applaunch.mjs';
 
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 const SHOTS = Deno.env.get('SHOTS') || '';

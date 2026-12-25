@@ -4,7 +4,7 @@
 
      deno run --allow-all tests/app_restart.mjs        (CHROME_BIN, PARSEH_PYTHON as for every launcher suite)
 
-   ON A DEVICE (the app mode, tests/applaunch.mjs, paired with a real computer):
+   ON A DEVICE (the app mode, tests/lib/applaunch.mjs, paired with a real computer):
      R  two dictionaries being fetched, the server killed, the shell's report "metered": each row says "Waiting for
         Wi-Fi — N MB left" with Go on over mobile data and Cancel; /__work/pending needs an unmetered network;
         Cancel takes one away and its bytes stop; Go on over mobile data lets the other go -- "Resumed after Parseh
@@ -23,7 +23,7 @@
         Network's Resume large downloads on mobile data turned on and off and kept; the word analyzers' install
         stopped by a kill on Settings → Linguistic analysis (a computer's page: a device installs none): the plain
         sentence, Start again (a stand-in that installs nothing: APPTEST_FAKE_ANALYSIS), and Cancel on another */
-import { startDevice, freePort, ROOT, PY } from './applaunch.mjs';
+import { startDevice, freePort, ROOT, PY } from './lib/applaunch.mjs';
 import { chromium } from 'npm:playwright-core@1.52.0';
 
 const sleep = ms => new Promise(r => setTimeout(r, ms));

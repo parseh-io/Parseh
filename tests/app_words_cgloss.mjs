@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 /* A WORD TAPPED IN A SENTENCE OPENS ITS COMPOUND, IN THE APP (a0.8.5, TODOs/PROMPT-a0.8.5-words-compound-gloss.md).
 
-   A REAL install in the app mode (tests/applaunch.mjs), a DEVICE with no computer and NO dictionary, holding the
+   A REAL install in the app mode (tests/lib/applaunch.mjs), a DEVICE with no computer and NO dictionary, holding the
    Persian-English pack the real builder made of the owner's sentence (tests/words_cgloss_harness.py device).  In
    every form of the app (phone and tablet, upright, sideways, split, the owner's two tablet widths), light and dark:
      - on «من سه ساعت پیش با شما تماس گرفتم.» a tap on تماس and on گرفتم opens تماس گرفتن first, both words lit, the
@@ -10,7 +10,7 @@
      - a sentence where the pack has no row for the compound: the word alone, and no error.
 
      deno run --allow-all tests/app_words_cgloss.mjs        (WORDS_SHOTS=<dir> keeps the pictures) */
-import { startDevice, FORMS } from './applaunch.mjs';
+import { startDevice, FORMS } from './lib/applaunch.mjs';
 
 let n = 0;
 function check(value, words) { if (!value) throw Error('FAIL: ' + words); n++; console.log('ok - ' + words); }

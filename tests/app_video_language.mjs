@@ -15,7 +15,7 @@
      * the hashes agree on both sides at the end.
 
      CHROME_BIN=… PARSEH_PYTHON=… flock ~/.cache/parseh-suite.lock deno run --allow-all tests/app_video_language.mjs */
-import { startDevice, PY, settle } from './applaunch.mjs';
+import { startDevice, PY, settle } from './lib/applaunch.mjs';
 
 let passed = 0;
 const fails = [];

@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 import { chromium } from 'npm:playwright-core@1.52.0';
-import { startDevice, settle } from './applaunch.mjs';
+import { startDevice, settle } from './lib/applaunch.mjs';
 // Run: CHROME_BIN=/path/to/chrome PARSEH_PYTHON=/path/to/python3 deno run --allow-all tests/later_exchange.mjs
 //      LATER_SHOTS=<dir> saves the screenshots; --forms phone,tablet narrows part b)
 //
@@ -16,7 +16,7 @@ import { startDevice, settle } from './applaunch.mjs';
 //     refused, in its words), and a file dropped on the list.  Import… is there on an empty list.
 //  b) THE PHONE'S LAYOUT of the same page, by touch: the group, the rows, Import….
 //  c) A READER'S SIDEBAR showing everything: the sender's group, no ▶, never located.
-//  d) THROUGH THE LAUNCHER (tests/applaunch.mjs), the app mode on a device, in the four forms by
+//  d) THROUGH THE LAUNCHER (tests/lib/applaunch.mjs), the app mode on a device, in the four forms by
 //     touch: Share into Parseh (the inbox and the poke, the toast's words), a refused share said
 //     on Review later with Dismiss, a custom-scheme link drawn, javascript: never, Import… through
 //     ParsehBridge.pickFile, a share while the server is stopped taken at its next start.

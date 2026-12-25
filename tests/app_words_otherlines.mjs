@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 /* THE LINE IN HINDI, CHINESE AND JAPANESE ON A DEVICE (a0.8.5, the seven points, TODOs/PROMPT-a0.8.5-seven-line-hi-zh-ja.md,
-   the page part), in the app mode (tests/applaunch.mjs), on a phone and a tablet, light and dark, over the device's own
+   the page part), in the app mode (tests/lib/applaunch.mjs), on a phone and a tablet, light and dark, over the device's own
    packs (tests/words_otherlines_harness.py device):
 
      a) each language's line word by word: Hindi kampyūṭar a guess in the line's italic, Chinese péngyou, zhèr,
@@ -11,8 +11,8 @@
 
      CHROME_BIN=... PARSEH_PYTHON=python3 deno run --allow-all tests/app_words_otherlines.mjs
      FORMS=phone,tablet THEMES=light,dark (the default); SHOTS=<dir> saves each form's card */
-import { startDevice } from './applaunch.mjs';
-import { lineControls } from './words_line_geom.mjs';
+import { startDevice } from './lib/applaunch.mjs';
+import { lineControls } from './lib/words_line_geom.mjs';
 
 let n = 0;
 const failed = [];

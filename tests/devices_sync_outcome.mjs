@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 /* HOW THE LAST SYNC ENDED, ON THE ROW (a0.8.3; lib/devicespage.py ended(), lib/appsettings.js "Your computers",
-   lib/syncexchange.py _ended).  Three real installs: a device (app mode, tests/applaunch.mjs) and its computer A,
+   lib/syncexchange.py _ended).  Three real installs: a device (app mode, tests/lib/applaunch.mjs) and its computer A,
    and a second computer B paired with A.  Driven in Chromium, the rows read from the pages after each sync:
 
    (a) on A's Settings -> Devices, B's row after a good sync: "synced today hh:mm · all received";
@@ -19,7 +19,7 @@
    Run: CHROME_BIN=… PARSEH_PYTHON=… deno run --allow-all tests/devices_sync_outcome.mjs
    SHOTS=<dir> keeps a screenshot of each row's state. */
 import { chromium } from 'npm:playwright-core@1.52.0';
-import { startDevice, freePort, PY, ROOT } from './applaunch.mjs';
+import { startDevice, freePort, PY, ROOT } from './lib/applaunch.mjs';
 
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 const td = new TextDecoder();

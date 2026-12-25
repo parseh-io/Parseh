@@ -19,8 +19,9 @@ sys.path.insert(0, str(HERE / "lib"))
 import browserlint  # noqa: E402
 
 
-def rules_of(text, name="tests/fixture.mjs"):
-    return [(f.rule, f.line) for f in browserlint.lint_text(name, text)]
+def rules_of(text, name="tests/fixture.mjs", toolbox=False):
+    """The findings in a fixture; no-toolbox left out unless asked for (each fixture is a few lines of one rule)."""
+    return [(f.rule, f.line) for f in browserlint.lint_text(name, text) if toolbox or f.rule != "no-toolbox"]
 
 
 class EachRule(unittest.TestCase):
@@ -112,6 +113,44 @@ class EachRule(unittest.TestCase):
                   "const srv = await startServer({harness: 'tests/outline_harness.py', args: ['{port}']});\n",
                   1)
 
+    def test_a_suite_on_the_toolbox(self):
+        old = "import { chromium } from 'npm:playwright-core@1.52.0';\nawait run();\n"
+        new = "import { until, done } from './lib/check.mjs';\nawait run();\n"
+        self.assertIn(("no-toolbox", 1), rules_of(old, toolbox=True))
+        self.assertNotIn("no-toolbox", [r for r, _ in rules_of(new, toolbox=True)])
+        self.assertEqual(rules_of(old, "tests/lib/module.mjs", toolbox=True), [], "a module of tests/lib/ is not a suite")
+
+    def test_a_suite_writes_no_helper_of_its_own(self):
+        self.pair("own-helper",
+                  "import { done } from './lib/check.mjs';\nconst eq = (a, b, m) => { if (a !== b) throw Error(m); };\nawait run();\n",
+                  "import { eq, done } from './lib/check.mjs';\nawait run();\n", 2)
+        self.pair("own-helper",
+                  "import { done } from './lib/check.mjs';\nasync function until(fn, ms) { for (;;) if (await fn()) return; }\nawait run();\n",
+                  "import { until, done } from './lib/check.mjs';\nawait run();\n", 2)
+
+    def test_a_server_through_the_launcher(self):
+        self.pair("own-server",
+                  "import { done } from './lib/check.mjs';\nconst p = new Deno.Command(PY, {args: ['tests/x_harness.py', port]}).spawn();\n",
+                  "import { done } from './lib/check.mjs';\nconst srv = await startServer({harness: 'tests/x_harness.py', args: ['{port}']});\n", 2)
+        self.pair("own-server",
+                  "import { done } from './lib/check.mjs';\nconst port = freePort();\n",
+                  "import { done } from './lib/check.mjs';\n// own child: ffmpeg writing the clip, no server\nconst p = new Deno.Command('ffmpeg', {args}).spawn();\n", 2)
+
+    def test_the_tiers_name_suites_once(self):
+        import json, tempfile
+        with tempfile.TemporaryDirectory() as d:
+            (Path(d) / "tests" / "lib").mkdir(parents=True)
+            for n in ("a", "b", "c"):
+                (Path(d) / "tests" / f"{n}.mjs").write_text("")
+            (Path(d) / "tests" / "lib" / "tiers.json").write_text(json.dumps(
+                {"gate": ["a", "b"], "timing": ["b", "c"], "installed": ["c", "gone"]}))
+            got = sorted(f.text for f in browserlint.lint_tiers(d, set()))
+            self.assertEqual(got, ["c is in two tiers: timing and installed",
+                                   "gate: b is a timing suite, not one of the full tier's",
+                                   "installed: gone is not a suite of tests/"])
+            (Path(d) / "tests" / "lib" / "tiers.json").write_text(json.dumps({"gate": ["a"], "timing": ["b"], "installed": ["c"]}))
+            self.assertEqual(browserlint.lint_tiers(d, set()), [])
+
 
 class Report(unittest.TestCase):
     """Today's suites, as a list.  Red only under PARSEH_LINT_STRICT=1."""
@@ -127,8 +166,7 @@ class Report(unittest.TestCase):
         where = {(f.rule, f.path, f.line) for f in findings}
         self.assertIn(("async-wait", "tests/nastaliq_words.mjs", 262), where)
         self.assertIn(("skip-exit-0", "tests/latex_sheet.mjs", 29), where)
-        self.assertIn(("no-checks", "tests/gear_driver.mjs", 1), where)
-        self.assertIn(("no-checks", "tests/words_f_common.mjs", 1), where)
+        self.assertEqual([f for f in findings if f.rule == "no-checks"], [], "the shared modules are in tests/lib/")
         self.assertIn(("discarded-until", "tests/video_language.mjs", 82), where)
         if os.environ.get("PARSEH_LINT_STRICT") == "1":
             self.assertEqual([str(f) for f in findings], [])

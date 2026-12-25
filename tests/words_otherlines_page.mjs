@@ -12,8 +12,8 @@
 //  b) the sheets: the Hindi guess says "A guess: read by its letters"; Chinese 的's says its other readings
 //  c) a kana word in the guess's look (no Japanese word is a guess today): its face slanted, kept for the reader
 //  d) nothing went wrong: no page error, the checkout's config/ as it was
-import { counter, hubUp, browserUp, ctxOf, shot, cur, until } from './words_f_common.mjs';
-import { lineControls } from './words_line_geom.mjs';
+import { counter, hubUp, browserUp, ctxOf, shot, cur, until } from './lib/words_f_common.mjs';
+import { lineControls } from './lib/words_line_geom.mjs';
 const env = await hubUp('parseh-wol-', 'tests/words_otherlines_harness.py');
 const {B} = env;
 const failed = [];

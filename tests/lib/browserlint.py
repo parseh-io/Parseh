@@ -15,13 +15,24 @@ The rules (TODOs/tests-audit/AUDIT-browser.md, section 3):
   discarded-until  `await until(…)` thrown away where that until returns on timeout instead of throwing (W4)
   long-sleep       a fixed sleep or waitForTimeout of 500 ms or more with no reason written beside it (W8)
   port-range       a port taken at random from a range (W11): tests/lib/server.mjs binds one the system chooses
+  no-toolbox       a suite that does not import the one toolbox, tests/lib/check.mjs (B5)
+  own-helper       a suite that writes its own until / eq / assert / check / has / freePort: the toolbox's are the
+                   ones that cannot fail silently (B5)
+  own-server       a suite that starts a child process itself (`.spawn()`) instead of through tests/lib/server.mjs or
+                   tests/lib/applaunch.mjs; a child that is not a server says so beside it: `// own child: <why>`
+  tiers            tests/lib/tiers.json names a suite that is not one, or puts one suite in two tiers (timing,
+                   installed; the gate is chosen among the full tier's suites)
 """
 import re
 import sys
 from dataclasses import dataclass
 from pathlib import Path
 
-RULES = ("async-wait", "skip-exit-0", "check-true", "no-checks", "discarded-until", "long-sleep", "port-range")
+RULES = ("async-wait", "skip-exit-0", "check-true", "no-checks", "discarded-until", "long-sleep", "port-range",
+         "no-toolbox", "own-helper", "own-server", "tiers")
+OWN_HELPER = re.compile(r"^\s*(?:(?:async\s+)?function\s+(until|eq|assert|check|has|lacks|near|freePort)\s*\(|"
+                        r"(?:const|let|var)\s+(until|eq|assert|check|has|lacks|near|freePort)\s*=)")
+TOOLBOX = re.compile(r"""(?:from|import\()\s*['"]\./lib/check\.mjs['"]""")
 
 
 @dataclass(frozen=True)
@@ -127,6 +138,8 @@ def lint_text(name, text, resolve=None):
     add = lambda rule, i: out.append(Finding(rule, name, i + 1, raw[i].strip()[:160]))
     is_comment_line = lambda s: s.strip().startswith(("//", "/*", "*"))
 
+    top = Path(name).parent.name == "tests" and name.endswith(".mjs")
+    suite = top and "Not a suite" not in "\n".join(raw[:14])
     defs = until_defs(text)
     imp = imported_until(text, name, resolve)            # None: no imported until, or one we cannot read
     until_ok = lambda i: until_at(defs, i, imp)
@@ -160,10 +173,18 @@ def lint_text(name, text, resolve=None):
                     add("long-sleep", i)
         if re.search(r"\b\d{4}\s*\+\s*Math\.floor\(\s*Math\.random\(", line):
             add("port-range", i)
+        if suite:
+            if OWN_HELPER.match(line):
+                add("own-helper", i)
+            if re.search(r"\.spawn\(\s*\)|\bfreePort\(", line) and not (
+                    "own child:" in raw[i] or any("own child:" in raw[j] for j in range(max(0, i - 6), i))):
+                add("own-server", i)
 
-    top = Path(name).parent.name == "tests" and name.endswith(".mjs")
-    if top and "Not a suite" not in "\n".join(raw[:14]) and not any(TOP_LEVEL.match(l) for l in code):
+    runs = any(TOP_LEVEL.match(l) for l in code)
+    if suite and not runs:
         out.append(Finding("no-checks", name, 1, "runs nothing when run: a shared module (tests/lib/) or a 'Not a suite' line"))
+    if suite and runs and not TOOLBOX.search(text):
+        out.append(Finding("no-toolbox", name, 1, "does not import tests/lib/check.mjs"))
     return out
 
 
@@ -194,7 +215,31 @@ def lint_files(files, root):
                 and "Not a suite" not in "\n".join(texts[f.resolve()].split("\n")[:14])):
             got.append(Finding("no-checks", rel, 1, "imported by other suites: a shared module, its place is tests/lib/"))
         found += got
+    found += lint_tiers(root, {Path(f).stem for f in files if Path(f).parent.name == "tests"})
     return found
+
+
+def lint_tiers(root, linted):
+    """tests/lib/tiers.json against the suites: every name it gives is a suite of tests/, and no suite is in two of
+    the tiers that leave the full one (timing, installed); the gate is chosen among the full tier's suites."""
+    p = Path(root) / "tests" / "lib" / "tiers.json"
+    if not p.exists():
+        return []
+    import json
+    t = json.loads(p.read_text(encoding="utf-8"))
+    rel = "tests/lib/tiers.json"
+    have = {f.stem for f in (Path(root) / "tests").glob("*.mjs")}
+    out = []
+    for tier in ("gate", "timing", "installed", "slow"):
+        for n in t.get(tier, []):
+            if n not in have:
+                out.append(Finding("tiers", rel, 1, f"{tier}: {n} is not a suite of tests/"))
+    timing, installed = set(t.get("timing", [])), set(t.get("installed", []))
+    for n in sorted(timing & installed):
+        out.append(Finding("tiers", rel, 1, f"{n} is in two tiers: timing and installed"))
+    for n in sorted(set(t.get("gate", [])) & (timing | installed)):
+        out.append(Finding("tiers", rel, 1, f"gate: {n} is a {'timing' if n in timing else 'installed'} suite, not one of the full tier's"))
+    return out
 
 
 def main(argv):

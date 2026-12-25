@@ -12,8 +12,8 @@
 //  c) the word's page says it on the schedule's rows: feeling noun, sense verb
 //  d) the pair page: the share of words the line cannot read, beside the sentences (4.6 %, 46 of 1,000)
 //  e) nothing went wrong: no page error, the checkout's config/ as it was
-import { counter, hubUp, browserUp, ctxOf, shot, cur, until, fileOf } from './words_f_common.mjs';
-import { lineControls } from './words_line_geom.mjs';
+import { counter, hubUp, browserUp, ctxOf, shot, cur, until, fileOf } from './lib/words_f_common.mjs';
+import { lineControls } from './lib/words_line_geom.mjs';
 const env = await hubUp('parseh-wgu-', 'tests/words_guess_harness.py');
 const {B} = env;
 const failed = [];

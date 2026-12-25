@@ -5,7 +5,7 @@
      ADD_SHOTS=<dir> deno run --allow-all tests/app_add.mjs   also photographs every step (phone upright) and the
                                                               key screens in the other four forms, with an index.html
 
-   Through the launcher's harness (tests/applaunch.mjs): the device in a seeded tree of its own, the device's limits
+   Through the launcher's harness (tests/lib/applaunch.mjs): the device in a seeded tree of its own, the device's limits
    on, headless, BY TOUCH (taps through CDP, never clicks).  Every flow is DRIVEN end to end with real files
    (tests/app_add_fixtures.py makes them) chosen through ParsehBridge.pickFile (the launcher's queue), and what was
    added is looked for where it lands -- on the shelf, by its own address -- never taken from the page's word:
@@ -24,7 +24,7 @@
      * in the five forms at the key screens: no sideways scroll, every tap target >= 48 px, Next on the screen;
    and last the suite's own check: a deliberately broken kit (a step never skipped by the way chosen, served through
    page.route) must make the flow's check fail. */
-import { startDevice, settle, FORMS, PY } from './applaunch.mjs';
+import { startDevice, settle, FORMS, PY } from './lib/applaunch.mjs';
 
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 const td = new TextDecoder();

@@ -1,18 +1,18 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 /* THE ARABIC LINE ON A DEVICE (a0.8.5, the seven points, TODOs/PROMPT-a0.8.5-seven-line-arabic.md, the page part), in
-   the app mode (tests/applaunch.mjs), on a phone and a tablet, light and dark, over the device's own Arabic-English
+   the app mode (tests/lib/applaunch.mjs), on a phone and a tablet, light and dark, over the device's own Arabic-English
    pack built without the analyzer (tests/words_arabic_line_harness.py device: «كتبت رسالة طويلة إلى كريمو في المساء.»):
 
      a) the sentence right to left, its line left to right; the verb and the name drawn as guesses;
      b) the page says once, under the line and inside the card, that Arabic is written without its short vowels;
-        the card's head whole (tests/words_line_geom.mjs); nothing wider than the screen;
+        the card's head whole (tests/lib/words_line_geom.mjs); nothing wider than the screen;
      c) a tap on the verb opens its sheet (A guess, its other persons); Android's back closes it, the exercise stays;
      d) no page threw.
 
      CHROME_BIN=... PARSEH_PYTHON=python3 deno run --allow-all tests/app_words_arabic_line.mjs
      FORMS=phone,tablet THEMES=light,dark (the default); SHOTS=<dir> saves each form's card */
-import { startDevice } from './applaunch.mjs';
-import { lineControls } from './words_line_geom.mjs';
+import { startDevice } from './lib/applaunch.mjs';
+import { lineControls } from './lib/words_line_geom.mjs';
 
 let n = 0;
 const failed = [];

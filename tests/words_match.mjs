@@ -15,7 +15,7 @@
 //      marked; each other row's word one press away (tests/words_dicts_fixture.py writes the entries into the pack)
 //  e) nothing went wrong: no page error, the checkout's config/ as it was
 import { assert, eq, counter, ENGINE, hubUp, browserUp, ctxOf, shot, cur, until, verdict, SCHED, fileOf }
-  from './words_f_common.mjs';
+  from './lib/words_f_common.mjs';
 
 const env = await hubUp('parseh-wmatch-');
 const {B, TMP} = env;

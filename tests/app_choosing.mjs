@@ -15,7 +15,7 @@
    Screenshots of every new screen (Chromium, a phone's width).
 
      CHROME_BIN=… PARSEH_PYTHON=… deno run --allow-all tests/app_choosing.mjs [gallery dir] */
-import { startDevice, PY } from './applaunch.mjs';
+import { startDevice, PY } from './lib/applaunch.mjs';
 
 let passed = 0;
 const fails = [];

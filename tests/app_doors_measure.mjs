@@ -2,7 +2,7 @@
 // A TAP AT LAUNCH, MEASURED (a0.8.0 U5, the owner: "at launch I could not even open the books door, everything was
 // unresponsive").  Not a suite: it checks nothing; the numbers are in TODOs/a080-evaluation/app-launch.md.
 //
-// The device of tests/applaunch.mjs (the app mode and its key cookie, a device's limits, a phone upright) with a shelf
+// The device of tests/lib/applaunch.mjs (the app mode and its key cookie, a device's limits, a phone upright) with a shelf
 // the size of the owner's (tests/app_device.py owner-shelf: 6 books with 820 MB of narration, 27 videos, 172 documents,
 // 3 decks of 3440 exercises), paired with a computer and synced once.  Then, at each speed (this computer's, and 1/N
 // of it: DOORS_SLOW, default 10), for each thing a person taps first, the device is started again and, as soon as it
@@ -11,7 +11,7 @@
 // request waits behind the launch's work, and every thread's stack is written down 2, 5 and 10 s after the bind
 // (tests/app_device.py thread_dumps).  Out: ~/.cache/parseh-tests-tmp/a080-launch/doors-<label>/.
 //     deno run --allow-all tests/app_doors_measure.mjs [label]       (alone: suite-run.sh --alone)
-import { startDevice } from './applaunch.mjs';
+import { startDevice } from './lib/applaunch.mjs';
 
 const LABEL = Deno.args[0] || 'before';
 const OUT = Deno.env.get('HOME') + '/.cache/parseh-tests-tmp/a080-launch/doors-' + LABEL;

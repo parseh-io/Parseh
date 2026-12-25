@@ -2,7 +2,7 @@
 /* CRAM… AND STUDY AGAIN ON A DEVICE, OFFLINE (a0.8.5; TODOs/PROMPT-a0.8.5-words-bump-and-cram.md, docs/words.md "Study
    again and Cram").
 
-   A REAL install in the app mode (tests/applaunch.mjs) at a phone's width, with the Italian pack and words studied by
+   A REAL install in the app mode (tests/lib/applaunch.mjs) at a phone's width, with the Italian pack and words studied by
    a script (tests/words_list_harness.py), paired with a computer that is then STOPPED (SIGSTOP: it answers nothing)
    and the device's network gone:
 
@@ -14,7 +14,7 @@
         screen.
 
      deno run --allow-all tests/app_words_cram.mjs */
-import { startDevice } from './applaunch.mjs';
+import { startDevice } from './lib/applaunch.mjs';
 
 const SHOTS = Deno.env.get('SHOTS') || '';
 const sleep = ms => new Promise(r => setTimeout(r, ms));

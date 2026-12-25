@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 /* THE APP'S BOOKS SHELF LEFT OPEN WHILE SYNC TAKES A BOOK AWAY (a0.8.5; docs/sync.md "The delete box"), on the
-   launcher's device PAIRED WITH A REAL COMPUTER (tests/applaunch.mjs), at a phone's width, by touch.
+   launcher's device PAIRED WITH A REAL COMPUTER (tests/lib/applaunch.mjs), at a phone's width, by touch.
 
      * the device's seeded books reach the computer; the computer deletes one (its own door), the deletion reaches the
        device, and the device's /m/books/, left open, is shown again (the app resumed): the card is gone;
@@ -9,7 +9,7 @@
      * the shelf afterwards in every form of the app, light and dark (screenshots when a gallery is given).
 
      CHROME_BIN=… PARSEH_PYTHON=… deno run --allow-all tests/app_shelf_after_sync.mjs [gallery dir] */
-import { startDevice } from './applaunch.mjs';
+import { startDevice } from './lib/applaunch.mjs';
 
 let passed = 0;
 const fails = [], notes = [];

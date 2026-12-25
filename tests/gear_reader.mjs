@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 import {chromium} from 'npm:playwright-core@1.52.0';
-import {gearOpen, gearClose, gearUp, gearRow, gearReach} from './gear_driver.mjs';
+import {gearOpen, gearClose, gearUp, gearRow, gearReach} from './lib/gear_driver.mjs';
 // Run: CHROME_BIN=/path/to/chrome deno run --allow-all tests/gear_reader.mjs
 //      GEAR_READER_SHOTS=<dir>   saves the screenshots this suite looks at (the header, the gear on every group,
 //                                wide and on a phone, in the three themes, a right-to-left book, an old reader)

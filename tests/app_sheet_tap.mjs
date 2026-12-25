@@ -6,7 +6,7 @@
      SHEET_TAP_OLD=1   the same with a0.7.4's kit (the slide not ended by a finger): the figures before
 
    The Android session lost a tap on an exercise tile while the deck editor's add sheet slid in (tablet, 1 run of 2).
-   Measured here on the deck page, through the launcher's harness (tests/applaunch.mjs), on the tablet and the phone:
+   Measured here on the deck page, through the launcher's harness (tests/lib/applaunch.mjs), on the tablet and the phone:
    the add sheet is opened and, 0-250 ms into its slide, the vocabulary card's tile (.exa-tile[data-type=
    "flashcard:vocab"]) is tapped, N times per way, and what the tap did is counted -- the vocabulary card's form
    opened, another one, the sheet closed (a tap on the scrim), or nothing:
@@ -18,7 +18,7 @@
    A finger down during the slide ends it (Devkit.sheet): the checks are that every rest touch, click and Playwright
    tap opens the vocabulary card's form; live touches are counted (a finger cannot follow a 200 ms slide).  Last the
    suite's own check: without the end of the slide on a finger down, rest touches on the phone must be lost. */
-import { startDevice, settle } from './applaunch.mjs';
+import { startDevice, settle } from './lib/applaunch.mjs';
 
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 const results = [];

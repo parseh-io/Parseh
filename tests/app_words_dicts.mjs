@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 /* "IN THE DICTIONARY" IN THE APP (a0.8.5, TODOs/PROMPT-a0.8.5-words-meanings.md H; docs/words.md "The dictionary's
-   entries on the pages"): a DEVICE in the app mode (tests/applaunch.mjs), its computer away, holding the Italian
+   entries on the pages"): a DEVICE in the app mode (tests/lib/applaunch.mjs), its computer away, holding the Italian
    fixture pack with the dictionary's entries as the builder writes them (tests/words_dicts_fixture.py), in every form
    -- phone upright and sideways, tablet upright and sideways, split screen -- light and dark:
 
@@ -11,7 +11,7 @@
      - all of it from the pack on the device: no computer, no page error.
 
      deno run --allow-all tests/app_words_dicts.mjs        FORMS=phone,split  THEMES=light,dark  SHOTS=<dir> */
-import { startDevice, FORMS as ALL } from './applaunch.mjs';
+import { startDevice, FORMS as ALL } from './lib/applaunch.mjs';
 
 let n = 0;
 const errors = [];

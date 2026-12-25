@@ -2,7 +2,7 @@
 /* PACKS ASSEMBLED ON A COMPUTER, SENT WITH THE SYNC; WORDS' PROGRESS BOTH WAYS (a0.8.0, the brief after the second
    evaluation, workstream 6; docs/words.md "The pack on a device", docs/sync.md "Practice packs ride the pull").
 
-   Two REAL installs (tests/applaunch.mjs): a DEVICE in the app mode, its pages at a phone's width, and a COMPUTER
+   Two REAL installs (tests/lib/applaunch.mjs): a DEVICE in the app mode, its pages at a phone's width, and a COMPUTER
    beside it over TLS, paired through Settings -> Devices.  The computer's practice pack of Italian-English is
    tests/words_fixture.py's (no pack is built from the real corpora); "the computer builds it again" is a newer
    fixture pack put in place with one rename, as its build does.
@@ -24,7 +24,7 @@
         computer; the pair's settings changed on both: the newer holds on both, nothing asked, one line.
 
      deno run --allow-all tests/app_words_pack.mjs */
-import { startDevice } from './applaunch.mjs';
+import { startDevice } from './lib/applaunch.mjs';
 
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 let n = 0;

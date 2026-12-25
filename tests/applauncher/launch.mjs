@@ -2,7 +2,7 @@
 /* THE APP LAUNCHER (docs/app.md, "How to run the launcher"): one command starts a device -- Parseh's server in the app
    mode, in a tree of its own, under a device's limits -- and a Chromium window emulating the device, with a panel
    beside it that does what Android does to a page.  Internal: under tests/, which no release carries, and reachable
-   from no Parseh page.  The machinery is tests/applaunch.mjs, which the suites use headless.
+   from no Parseh page.  The machinery is tests/lib/applaunch.mjs, which the suites use headless.
 
      deno run --allow-all tests/applauncher/launch.mjs [options]
 
@@ -18,7 +18,7 @@
      --headless      no window (a quick look: the panel's address is printed)
 
    Ctrl-C (or closing the device's window) stops everything; the run's folder is removed unless --keep. */
-import { startDevice, FORMS, PY, ROOT, freePort } from '../applaunch.mjs';
+import { startDevice, FORMS, PY, ROOT, freePort } from '../lib/applaunch.mjs';
 
 const A = Deno.args;
 const has = n => A.includes(n);

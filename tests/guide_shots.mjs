@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 import {chromium} from 'npm:playwright-core@1.52.0';
-import {gearOpen, gearClose, gearRow} from './gear_driver.mjs';
+import {gearOpen, gearClose, gearRow} from './lib/gear_driver.mjs';
 // THE GUIDE'S PICTURES, retaken from the real pages (a0.5.0).
 //
 // Run (from the checkout, with the toolchain of tests/ on the path):

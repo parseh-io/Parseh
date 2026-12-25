@@ -5,7 +5,7 @@
      deno run --allow-all tests/app_exform_fix.mjs        (CHROME_BIN, PARSEH_PYTHON as for every launcher suite)
      FX_ONLY=step,photo,targets,latex,rules,broken            runs only those parts
 
-   Through the launcher's harness (tests/applaunch.mjs): the device in a seeded tree, no computer paired, its limits on,
+   Through the launcher's harness (tests/lib/applaunch.mjs): the device in a seeded tree, no computer paired, its limits on,
    headless, BY TOUCH:
      step     a follow-up's step being edited when the app is killed comes back AS IT WAS, its last changes in it (it
               came back as the chain's draft, without them);
@@ -14,7 +14,7 @@
      targets  the rendered exercise's own buttons in the form's preview and the deck's pane are 48 px (they were ~20);
      latex    no computer paired: the LaTeX field says so in words, and the preview's frame has no button (4B's rule);
    and last the suite's own check: a form whose step keeps no draft of its own (served through page.route) must fail. */
-import { startDevice, settle } from './applaunch.mjs';
+import { startDevice, settle } from './lib/applaunch.mjs';
 
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 const results = [];

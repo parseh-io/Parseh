@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 import { chromium } from 'npm:playwright-core@1.52.0';
-import { gearOpen } from './gear_driver.mjs';
+import { gearOpen } from './lib/gear_driver.mjs';
 // Run: CHROME_BIN=/path/to/chrome deno run --allow-all tests/guide_links.mjs
 // A LINK TO THE GUIDE FROM EVERY DOOR (TO-DO §15.10, lib/guidelink.js).  The
 // REAL hub (serve.main, booted by tests/mobile_harness.py over a temporary

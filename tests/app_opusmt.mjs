@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 /* OPUS-MT'S LARGE MODELS, THE APP'S OWN TRANSLATOR (a0.8.3, more translators 5.6 (b)), on the device: Parseh's side,
-   driven through the launcher's harness (tests/applaunch.mjs: the device's own server in the app mode) and the bridge's
+   driven through the launcher's harness (tests/lib/applaunch.mjs: the device's own server in the app mode) and the bridge's
    stand-in (tests/app_bridge.js: window.ParsehApp.translator answers from the test's table; the translating itself is
    the app's, built in ../Parseh-android).
 
@@ -25,7 +25,7 @@
    the network -- unless OPUSMT_FROM_HF=1, which gets it from Hugging Face as a person's device does (by hand).
 
      CHROME_BIN=… PARSEH_PYTHON=… deno run --allow-all tests/app_opusmt.mjs     (OPUSMT_REAL=… for part B) */
-import { startDevice, ROOT } from './applaunch.mjs';
+import { startDevice, ROOT } from './lib/applaunch.mjs';
 
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 const HOME = Deno.env.get('HOME');

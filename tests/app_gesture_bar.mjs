@@ -3,7 +3,7 @@
    env(safe-area-inset-bottom) is 0: the app gives the gesture bar's height only as --app-inset-bottom
    (lib/appbridge.js, ParsehPage.setInsets), 24 px on a Pixel 7.  Every element pinned to the foot of the screen takes
    the bottom inset as max(env(safe-area-inset-bottom,0px),var(--app-inset-bottom,0px)), as lib/mobile.css does.
-   Driven on the launcher's device (tests/applaunch.mjs), a Pixel 7 upright (412x915) and sideways (915x412), the
+   Driven on the launcher's device (tests/lib/applaunch.mjs), a Pixel 7 upright (412x915) and sideways (915x412), the
    inset given as the app gives it; each element opened the way a page opens it, its last control measured: it ends
    at or above innerHeight - 24.
 
@@ -15,7 +15,7 @@
      6. the LaTeX drawing dialog (markdown/app/static/app.css), from the editor's row: Cancel and Insert
 
    CHROME_BIN=... PARSEH_PYTHON=python3 deno run --allow-all tests/app_gesture_bar.mjs */
-import {startDevice, FORMS} from './applaunch.mjs';
+import {startDevice, FORMS} from './lib/applaunch.mjs';
 
 // the Android lane's emulator for a0.8.4 rc1, a Pixel 7 upright and sideways: added in this process only,
 // so the suites that walk every form in FORMS (app_kit and others) keep the forms they have expectations for

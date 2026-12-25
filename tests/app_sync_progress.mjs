@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-import { startDevice } from './applaunch.mjs';
-import { recordWork, analyse, said } from './workrecord.mjs';
+import { startDevice } from './lib/applaunch.mjs';
+import { recordWork, analyse, said } from './lib/workrecord.mjs';
 const MiB = 1 << 20;
 Deno.env.set('TEST_SYNC_PAUSE', '1');
 const dev = await startDevice({tree: 'empty', partner: true, keep: !!Deno.env.get('KEEP_RUN')});

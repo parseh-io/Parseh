@@ -13,7 +13,7 @@
 //  c) the Words list: مهر's Sound column says mehr with the mark; the word's page "In the dictionary": mehr, the mark
 //  d) a computer (1280, light and dark), a narrow window (700) and a phone (390), the cloud inside the screen
 //  e) nothing went wrong: no page error, the checkout's config/ as it was
-import { counter, hubUp, browserUp, ctxOf, shot, cur, until } from './words_f_common.mjs';
+import { counter, hubUp, browserUp, ctxOf, shot, cur, until } from './lib/words_f_common.mjs';
 
 const env = await hubUp('parseh-wsnd-', 'tests/words_sounds_harness.py');
 const {B} = env;

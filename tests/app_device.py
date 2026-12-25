@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: GPL-3.0-or-later
-"""The app launcher's two installs (tests/applaunch.mjs, docs/app.md): a DEVICE
+"""The app launcher's two installs (tests/lib/applaunch.mjs, docs/app.md): a DEVICE
 -- Parseh as the Android app will start it -- and a COMPUTER beside it to pair
 with.  Internal: under tests/, which no release carries, and reachable from no
 Parseh page.  Every store points into the tree (tests/mobile_harness.py ->

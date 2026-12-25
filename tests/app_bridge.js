@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 /* THE LAUNCHER'S STAND-IN FOR THE APP'S BRIDGE, window.ParsehApp (docs/app.md, "The bridge").  Internal: under
-   tests/, which no release carries.  tests/applaunch.mjs injects it into every page before the page's own scripts
+   tests/, which no release carries.  tests/lib/applaunch.mjs injects it into every page before the page's own scripts
    (context.addInitScript), after a line that sets window.__parsehLauncherConfig = {deviceId, version, headless}.
    The bridge is defined in docs/app.md ("The bridge", lane 2B); this file follows it and is the only file that has
    to.  Pages never call ParsehApp directly: lib/appbridge.js (window.ParsehBridge) does, with a fallback for each
@@ -180,7 +180,7 @@
   if (cfg.translator) APP.translator = translatorOf(cfg.translator);
   window.ParsehApp = Object.freeze(APP);
 
-  /* WHAT ANDROID DOES TO A PAGE THAT THE PANEL STANDS IN FOR (tests/applaunch.mjs drives these): the app sent to the
+  /* WHAT ANDROID DOES TO A PAGE THAT THE PANEL STANDS IN FOR (tests/lib/applaunch.mjs drives these): the app sent to the
      background and back -- document.visibilityState and visibilitychange as a WebView paused and resumed shows them,
      then ParsehPage.onResume() -- and the safe-area insets, where the browser cannot be told them. */
   var hidden = false;

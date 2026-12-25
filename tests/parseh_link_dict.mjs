@@ -2,7 +2,7 @@
 // THE PARSEH LINK EXTENSION'S DICTIONARY TAB (extensions/parseh-link, a0.8.7), in a real Firefox, against
 // stand-in pages.
 //   deno run --cached-only --allow-all tests/parseh_link_dict.mjs
-//   (Firefox and geckodriver: tests/firefox_webdriver.mjs says where they are looked for)
+//   (Firefox and geckodriver: tests/lib/firefox_webdriver.mjs says where they are looked for)
 //
 // The extension, as it is in the folder (its own manifest, matches and table: no test build), is installed
 // as a temporary add-on in a fresh profile. A stand-in server speaks https for the site's own name,
@@ -22,7 +22,7 @@
 //   3. CANARY 2: the same on the site's own name. Only then is the extension installed, and only then is an
 //      entry address ever loaded.
 //   PARSEH_DICT_DRIVE_LOCK_OFF=1 leaves the lock out, to show that the drive then stops at canary 1.
-// The certificate is NOT a lock. WebDriver's acceptInsecureCerts (tests/firefox_webdriver.mjs, shared with
+// The certificate is NOT a lock. WebDriver's acceptInsecureCerts (tests/lib/firefox_webdriver.mjs, shared with
 // the YouTube drive tests/parseh_link.mjs) accepts this run's self-signed certificate. It would accept the
 // real site's valid certificate all the same, so it can never keep a request from the real site; the
 // proxy and the canaries do. The YouTube drive has the same certificate setting, and only
@@ -38,7 +38,7 @@
 //      is a Dehkhoda tab the person opened; a newer press forgets the older tab ("replaced"); a closed tab
 //      is said ("closed");
 //   f) nothing is written to the dictionary's page; every request the site saw was a tab loading a page.
-import {launch} from './firefox_webdriver.mjs';
+import {launch} from './lib/firefox_webdriver.mjs';
 
 const root = await Deno.realPath(new URL('..', import.meta.url));
 const EXT = `${root}/extensions/parseh-link`;

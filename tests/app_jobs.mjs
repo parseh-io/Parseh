@@ -4,7 +4,7 @@
      deno run --allow-all tests/app_jobs.mjs              (CHROME_BIN, PARSEH_PYTHON as for every launcher suite)
      JOBS_PART=A|B|N|C   one part only (N: a computer with no speech to text, review lane G);   JOBS_SHOTS=<dir>  photographs the screens, with an index.html
 
-   Through the launcher's harness (tests/applaunch.mjs): the device in a seeded tree, its limits on, headless, BY
+   Through the launcher's harness (tests/lib/applaunch.mjs): the device in a seeded tree, its limits on, headless, BY
    TOUCH, PAIRED WITH A REAL PARTNER INSTALL (a computer, over TLS) -- the real job protocol both ways (1D: a device
    that only calls; it follows by jobs.state and brings results home by pulling).  Whisper on the partner is
    tests/addstt_fakes.py's (the real job and worker, the faster-whisper stand-in); its YouTube is a tone this server
@@ -22,7 +22,7 @@
         shelf's chip); a film's transcript, the film sent in pieces.
    Last, the suite's own check: a broken kit (the review choice never remembered, served through page.route) must
    make its check fail. */
-import { startDevice, settle, FORMS, PY } from './applaunch.mjs';
+import { startDevice, settle, FORMS, PY } from './lib/applaunch.mjs';
 import { chromium } from 'npm:playwright-core@1.52.0';
 
 const sleep = ms => new Promise(r => setTimeout(r, ms));

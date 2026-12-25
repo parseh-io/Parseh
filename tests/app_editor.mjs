@@ -6,7 +6,7 @@
                                                                 (and each layout), with an index.html contact sheet
      ED_ONLY=forms,trip,draft,back,note,fixb,review,broken   runs only those parts
 
-   Through the launcher's harness (tests/applaunch.mjs): the device in a seeded tree, the device's limits on, headless,
+   Through the launcher's harness (tests/lib/applaunch.mjs): the device in a seeded tree, the device's limits on, headless,
    BY TOUCH (CDP taps, touch scrolls); the keyboard by a shrunken viewport.  A real studio document
    (tests/app_editor_sample.md) is made in the device's tree; what is saved is read from the document's own file:
      * the five forms: no sideways scroll, every target >= 48 px; the default layout (one at a time, side by side on a
@@ -24,7 +24,7 @@
      * a note in a book's seam: + makes it, the editor opens as a page of its own, typed, saved, ← back to the
        reader at the same seam;
    and last the suite's own check: deliberately broken code (served through page.route) must make its checks fail. */
-import { startDevice, settle } from './applaunch.mjs';
+import { startDevice, settle } from './lib/applaunch.mjs';
 
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 const results = [];

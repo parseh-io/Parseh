@@ -2,7 +2,7 @@
 /* THE PACK CARRIES THE COMPUTER'S MACHINE READINGS (a0.8.3, the owner's decision of 2026-12-12; lib/wordmachine.py,
    docs/words.md "A machine's reading of a source 5 sentence").
 
-   Two REAL installs (tests/applaunch.mjs): a COMPUTER with a translator that runs on it (the tests' made-up
+   Two REAL installs (tests/lib/applaunch.mjs): a COMPUTER with a translator that runs on it (the tests' made-up
    tests/fixtures/translators/fixedline.py, registered by its environment alone), and a DEVICE in the app mode at a
    phone's width with NO translator at all, paired through Settings -> Devices.  The computer's Italian-English pack is
    tests/words_fixture.py's, with its three sentences nobody translated.
@@ -21,7 +21,7 @@
       computer when the pack was assembled and is kept in the pack.
 
      deno run --allow-all tests/words_machine_pack.mjs        (CHROME_BIN, PARSEH_PYTHON) */
-import { startDevice } from './applaunch.mjs';
+import { startDevice } from './lib/applaunch.mjs';
 
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 let n = 0;

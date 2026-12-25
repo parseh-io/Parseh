@@ -28,7 +28,7 @@
      * "send to a chatbot…"/"download the prompt file": the file saved, its closing section; "or copy it in parts"
        with a preset; an answer file DROPPED on the box and one CHOSEN, added; the coverage line; with captions
        missing, "add it with 20 captions left to gloss in the player" adds it. */
-import { startDevice, settle, PY, ROOT } from './applaunch.mjs';
+import { startDevice, settle, PY, ROOT } from './lib/applaunch.mjs';
 import { chromium } from 'npm:playwright-core@1.52.0';
 
 const sleep = ms => new Promise(r => setTimeout(r, ms));

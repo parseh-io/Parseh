@@ -5,7 +5,7 @@
 
      deno run --allow-all tests/app_launch.mjs        (CHROME_BIN, PARSEH_PYTHON as for every launcher suite)
 
-   The device (tests/applaunch.mjs: the app mode, a device's limits, a phone upright) with the seeded shelf, an Italian
+   The device (tests/lib/applaunch.mjs: the app mode, a device's limits, a phone upright) with the seeded shelf, an Italian
    Words pack, 40 studio documents with LaTeX drawings, paired with a computer and synced once.  The answers the pages
    ask for at load are HELD (tests/app_device.py, <tree>/hold-answers) as on a device whose start is busy, so whatever
    a page shows meanwhile it had without them.
@@ -21,8 +21,8 @@
         and the hub's sync meter, the syncs over, is gone or says what moved, never a line of zeros
 
    The checks are about order and states, never a tight number of milliseconds. */
-import { startDevice } from './applaunch.mjs';
-import { fadedContrast } from './faded_contrast.mjs';
+import { startDevice } from './lib/applaunch.mjs';
+import { fadedContrast } from './lib/faded_contrast.mjs';
 
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 const tally = {passed: 0, failed: 0};
@@ -79,7 +79,7 @@ const PAGES = [
     return me && p ? me.textContent + ' | ' + p.textContent : null;
   }},
 ];
-// the contrast of what is drawn faded, in a theme: tests/faded_contrast.mjs (shared with tests/app_doors.mjs)
+// the contrast of what is drawn faded, in a theme: tests/lib/faded_contrast.mjs (shared with tests/app_doors.mjs)
 // whether the content is drawn from the last launch: the element holding it, or one around it, says so
 const marked = () => !!document.querySelector('[data-last-known]');
 

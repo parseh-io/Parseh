@@ -18,7 +18,7 @@
 
      CHROME_BIN=… PARSEH_PYTHON=… deno run --allow-all tests/app_takebar.mjs [gallery dir]
      TB_FORMS=phone,tablet-768,tablet-1133  TB_DOORS=books,videos,studio,decks,words,holds   (default: all) */
-import { startDevice, PY } from './applaunch.mjs';
+import { startDevice, PY } from './lib/applaunch.mjs';
 
 let passed = 0;
 const fails = [];

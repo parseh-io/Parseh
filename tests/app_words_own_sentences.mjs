@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 /* YOUR OWN SENTENCES IN THE APP (a0.8.5, the seven points: 6; docs/words.md "Your own sentences").
 
-   A REAL install in the app mode (tests/applaunch.mjs), on a PHONE and on a TABLET, light and dark, with the Italian
+   A REAL install in the app mode (tests/lib/applaunch.mjs), on a PHONE and on a TABLET, light and dark, with the Italian
    practice pack of tests/words_list_harness.py on it:
 
      1  Add a sentence: the two sides typed, Show the words; cane and pane proposed ticked; a word tapped opens its
@@ -11,7 +11,7 @@
      4  every control a finger's height, nothing wider than the screen, in both themes.
 
      deno run --allow-all tests/app_words_own_sentences.mjs        (WORDS_SHOTS=<dir> keeps the pictures) */
-import { startDevice } from './applaunch.mjs';
+import { startDevice } from './lib/applaunch.mjs';
 
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 let n = 0;

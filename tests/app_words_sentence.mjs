@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 /* A WORD OF THE SENTENCE, TAPPED ON A DEVICE WHOSE COMPUTER IS AWAY (a0.8.1, lane D, workstream 5).
 
-   Two REAL installs (tests/applaunch.mjs): a DEVICE in the app mode at a phone's width, holding the Italian-English
+   Two REAL installs (tests/lib/applaunch.mjs): a DEVICE in the app mode at a phone's width, holding the Italian-English
    practice pack its computer's sync brings and the Italian dictionary of the reading help, and a COMPUTER beside it,
    paired.  The computer is then STOPPED (SIGSTOP: silence, as an unreachable computer is, not a refused
    connection), and on the device's study page:
@@ -13,7 +13,7 @@
        English keeps the door's way, and the device asks Italian-English from the translation, the computer silent.
 
      deno run --allow-all tests/app_words_sentence.mjs */
-import { startDevice } from './applaunch.mjs';
+import { startDevice } from './lib/applaunch.mjs';
 
 let n = 0;
 function check(value, words) { if (!value) throw Error('FAIL: ' + words); n++; console.log('ok - ' + words); }

@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 /* YouTube alone is recorded. Both real forms, API, parser and final video use the launcher trees. */
-import {startDevice, FORMS} from './applaunch.mjs';
+import {startDevice, FORMS} from './lib/applaunch.mjs';
 
 const vid = 'tua3DdacgOo';
 const trackBox = '#youtube-subtitles';

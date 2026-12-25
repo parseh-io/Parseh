@@ -18,7 +18,7 @@
 //     after the answer a tap on either piece opens the compound's entry (سفارش دادن), on a computer and on a phone
 //  f) nothing went wrong: no page error, the checkout's config/ as it was
 import { assert, eq, counter, run, PY, hubUp, browserUp, ctxOf, shot, cur, verdict, until, SCHED, fileOf, sleep }
-  from './words_f_common.mjs';
+  from './lib/words_f_common.mjs';
 
 const HARNESS = 'tests/words_bridge_harness.py';
 const env = await hubUp('parseh-wbridge-', HARNESS);
