@@ -36,6 +36,7 @@
              "vocab_name": "Frank YouTube Persian", "opposites_name": "Frank Persian Opposites"},
     "duration_units": ["ثانیه", "دقیقه", "ساعت"],
     "chapter_words": ["فصل"],
+    "new_lookup": false,
     "analysis": {"morphology": "udpipe", "syntax": "udpipe"},
     "_own_dicts": "THE DICTIONARY IN ITS OWN LANGUAGE (a0.8.7, lib/owndict.py): the language's words explained in the language, the inventory of senses, idioms and compound verbs the glossing chooses from; fetched on Settings > Reading help, kept as dict/<code>.own.<key>.db. More than one source per language may be declared. `format` kaikki-native (a ready extract of the edition, not pinned: kaikki rebuilds it weekly) or wikimedia-dump (the edition's dump, pinned by `revision`, `size`, `sha256`, read by lib/wikiparse.py with `recipe`); `example` is [a headword, one of its senses] as the row shows it; `credit` is the licences page's entry.",
     "own_dicts": [
@@ -113,6 +114,7 @@
     "duration_units": ["ثانية", "ثوان", "ثوانٍ", "دقيقة", "دقائق", "ساعة", "ساعات"],
     "chapter_words": ["الفصل", "فصل"],
     "compounds": "parts",
+    "new_lookup": false,
     "analysis": {"morphology": "farahidi", "syntax": "udpipe"},
     "own_dicts": [
       {"key": "wiktionary", "name": "Arabic Wiktionary",
@@ -184,6 +186,7 @@
              "vocab_name": "Frank Italian", "opposites_name": "Frank Italian Opposites"},
     "duration_units": ["secondo", "secondi", "minuto", "minuti", "ora", "ore"],
     "chapter_words": ["capitolo"],
+    "new_lookup": false,
     "analysis": {"morphology": "udpipe", "syntax": "udpipe"},
     "_own_dicts": "THE DICTIONARY IN ITS OWN LANGUAGE (a0.8.7, lib/owndict.py): the language's words explained in the language, the inventory of senses, idioms and compound verbs the glossing chooses from; fetched on Settings > Reading help, kept as dict/<code>.own.<key>.db. More than one source per language may be declared. `format` kaikki-native (a ready extract of the edition, not pinned: kaikki rebuilds it weekly) or wikimedia-dump (the edition's dump, pinned by `revision`, `size`, `sha256`, read by lib/wikiparse.py with `recipe`); `example` is [a headword, one of its senses] as the row shows it; `credit` is the licences page's entry.",
     "own_dicts": [
@@ -240,6 +243,7 @@
     "duration_units": ["秒", "分", "時間"],
     "chapter_words": ["章", "第"],
     "compounds": "parts",
+    "new_lookup": false,
     "analysis": {"morphology": "native", "syntax": null},
     "own_dicts": [
       {"key": "wiktionary", "name": "Japanese Wiktionary",
@@ -338,6 +342,7 @@
     "chapter_words": [
       "chapitre"
     ],
+    "new_lookup": false,
     "analysis": {"morphology": "udpipe", "syntax": "udpipe"},
     "own_dicts": [
       {"key": "wiktionary", "name": "French Wiktionary",
@@ -438,6 +443,7 @@
     ],
     "compounds": "parts",
     "noun_capitals": true,
+    "new_lookup": false,
     "analysis": {"morphology": "udpipe", "syntax": "udpipe"},
     "own_dicts": [
       {"key": "wiktionary", "name": "German Wiktionary",
@@ -533,6 +539,7 @@
     "chapter_words": [
       "bölüm"
     ],
+    "new_lookup": false,
     "analysis": {"morphology": "starlang", "syntax": "udpipe"},
     "_own_dicts": "THE DICTIONARY IN ITS OWN LANGUAGE (a0.8.7, lib/owndict.py): the language's words explained in the language, the inventory of senses, idioms and compound verbs the glossing chooses from; fetched on Settings > Reading help, kept as dict/<code>.own.<key>.db. More than one source per language may be declared. `format` kaikki-native (a ready extract of the edition, not pinned: kaikki rebuilds it weekly) or wikimedia-dump (the edition's dump, pinned by `revision`, `size`, `sha256`, read by lib/wikiparse.py with `recipe`); `example` is [a headword, one of its senses] as the row shows it; `credit` is the licences page's entry.",
     "own_dicts": [
@@ -644,6 +651,7 @@
     "chapter_words": [
       "chapter"
     ],
+    "new_lookup": false,
     "analysis": {"morphology": "udpipe", "syntax": "udpipe"},
     "examples": {
       "dict": ["bank", "", "noun", ["an institution that keeps money", "the land along a river"]],
@@ -737,6 +745,7 @@
       "पाठ",
       "भाग"
     ],
+    "new_lookup": false,
     "analysis": {"morphology": "udpipe", "syntax": "udpipe"},
     "own_dicts": [
       {"key": "wiktionary", "name": "Hindi Wiktionary",
@@ -829,6 +838,7 @@
     },
     "duration_units": ["segundo", "segundos", "minuto", "minutos", "hora", "horas"],
     "chapter_words": ["capítulo"],
+    "new_lookup": false,
     "analysis": {"morphology": "udpipe", "syntax": "udpipe"},
     "own_dicts": [
       {"key": "wiktionary", "name": "Spanish Wiktionary",
@@ -940,6 +950,7 @@
     "duration_units": ["秒", "秒", "分钟", "分钟", "小时", "小时"],
     "chapter_words": ["第", "章", "回"],
     "compounds": "parts",
+    "new_lookup": false,
     "analysis": {"morphology": "native", "syntax": null},
     "own_dicts": [
       {"key": "wiktionary", "name": "Chinese Wiktionary",
@@ -1052,6 +1063,7 @@
       "capítol"
     ],
     "like": "es",
+    "new_lookup": false,
     "analysis": {
       "morphology": "udpipe",
       "syntax": "udpipe"

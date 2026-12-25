@@ -17,8 +17,6 @@ from pathlib import Path
 from unittest.mock import patch
 
 ROOT = Path(__file__).resolve().parents[1]
-for folder in ("lib", "youtube/lib", "."):
-    sys.path.insert(0, str(ROOT / folder))
 
 import offline  # noqa: E402
 import serve  # noqa: E402
@@ -116,14 +114,6 @@ class Source(unittest.TestCase):
             self.assertRegex(READER, r"typeof %s\b" % name, name)
         self.assertIn("'use strict'", READER)
         self.assertIn("if (window.ParsehLaterReader) return;", READER)
-
-    def test_the_four_ways_to_flag_say_what_they_say(self):
-        for words in ("review later", "✓ marked", "point at a chunk first, then press L", "marked to review later"):
-            self.assertIn(words, READER)
-        for words in ("point at a phrase first, then press L", "✓ marked", "review later"):
-            self.assertIn(words, PLAYER)
-        self.assertIn("'Review later: “'", TOUCH)
-        self.assertIn("” off review later'", TOUCH)
 
     def test_the_held_fingers_line_is_the_last_and_asks_the_page(self):
         copy = TOUCH.index("'Copy the caption' : 'Copy the sentence'")

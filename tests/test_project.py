@@ -20,8 +20,7 @@ import unittest
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-for p in ("markdown/exlex", "markdown/app", "lib", "youtube/lib", "html-guide", "."):
-    sys.path.insert(0, str(ROOT / p))
+sys.path.insert(0, str(ROOT / "html-guide"))    # html-guide/build.py: a folder of its own, not one of tests/paths.py's
 import project                                                 # noqa: E402
 
 BINARY = (".png", ".gif", ".jpg", ".jpeg", ".ico", ".woff", ".woff2", ".ttf", ".otf", ".pdf", ".zip", ".mp3",

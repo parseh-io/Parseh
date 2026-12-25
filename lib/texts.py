@@ -456,7 +456,7 @@ def better(code, gloss, record, variety=None, now=None):
     -> the reasons in words, or [] for none: a person's gloss, a sentence not glossed yet, or a pair this install
     cannot gloss has none.  `now` is here()'s answer, where the caller asked it once for many records."""
     rec = record or {}
-    if not rec.get("chunks") or rec.get("by") == "person":
+    if not rec.get("chunks") or rec.get("by") == "person" or _reviewed_any(rec):
         return []
     levels, stamp, can = now if now is not None else here(code, gloss, variety)
     if not can:
@@ -553,7 +553,13 @@ def _wanted(rec, again):
     """A sentence the task glosses: one with no chunks yet, and with `again` one Parseh glossed (never a person's)."""
     if not (rec or {}).get("chunks"):
         return True
-    return bool(again) and rec.get("by") != "person"
+    return bool(again) and rec.get("by") != "person" and not _reviewed_any(rec)
+
+
+def _reviewed_any(rec):
+    """A sentence with a chunk an AI assistant reviewed (lib/glossreview.py): Gloss again leaves it whole, as a
+    person's."""
+    return any(isinstance(c, dict) and isinstance(c.get("reviewed"), dict) for c in (rec or {}).get("chunks") or ())
 
 
 def gloss_sentences(code, gloss, sentences, source, variety=None, again=False):

@@ -13,8 +13,6 @@ import unittest
 from unittest import mock
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-sys.path.insert(0, HERE)
-sys.path.insert(0, os.path.join(os.path.dirname(HERE), "lib"))
 import lookup                                       # noqa: E402
 from test_wordpack import make_dict                 # noqa: E402
 

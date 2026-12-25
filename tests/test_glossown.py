@@ -18,8 +18,6 @@ from pathlib import Path
 from unittest import mock
 
 REPO = Path(__file__).resolve().parents[1]
-sys.path.insert(0, str(REPO / "lib"))
-sys.path.insert(0, str(REPO / "tests"))
 import test_ct2translators as T                                 # noqa: E402
 import ct2translate                                             # noqa: E402
 import glosslexicon                                             # noqa: E402

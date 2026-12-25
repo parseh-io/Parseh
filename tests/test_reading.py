@@ -35,8 +35,6 @@ import zipfile
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-sys.path.insert(0, str(ROOT / "lib"))
-sys.path.insert(0, str(ROOT))
 import reading                                                  # noqa: E402
 import texwrite                                                 # noqa: E402
 import verify_book                                              # noqa: E402

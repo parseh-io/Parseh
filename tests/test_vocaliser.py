@@ -17,7 +17,6 @@ import unicodedata
 from unittest import mock
 
 ROOT = os.path.dirname(os.path.dirname(os.path.realpath(__file__)))
-sys.path.insert(0, os.path.join(ROOT, "lib"))
 import analysispins as pins                                    # noqa: E402
 import analyzer                                                # noqa: E402
 import getanalysis                                             # noqa: E402

@@ -40,7 +40,6 @@ import time
 import unittest
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-sys.path.insert(0, HERE)
 from test_sync_pairing import Install  # noqa: E402
 
 WAIT = 150         # seconds for a change to travel: a 5 s debounce, a pull, a nudge

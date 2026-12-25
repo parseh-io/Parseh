@@ -31,10 +31,7 @@ import unittest
 ROOT = os.path.dirname(os.path.dirname(os.path.realpath(__file__)))
 LIB = os.path.join(ROOT, "lib")
 FIX = os.path.join(ROOT, "tests", "fixtures")
-sys.path.insert(0, os.path.dirname(os.path.realpath(__file__)))
 import sandbox                                      # noqa: E402  (where a data place is: P5)
-if LIB not in sys.path:
-    sys.path.insert(0, LIB)
 import languages                                              # noqa: E402
 import lookup                                                 # noqa: E402
 import wordline                                               # noqa: E402

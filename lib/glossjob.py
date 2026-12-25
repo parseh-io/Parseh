@@ -855,6 +855,8 @@ def _land(t, surface, where, a, mode, glossed, level, confirm):
         return {}
     with pathlock.held(where):
         before = glossland.region(surface, where, a["first"], a["last"], mode)
+        import glossreview              # a chunk an AI assistant reviewed is kept as it stands (lib/glossreview.py)
+        glossed = glossreview.held(surface, where, glossed, before)
         r = glossland.land(surface, where, a["first"], a["last"], glossing.landable(glossed), mode=mode,
                            confirm=confirm)
         if r.get("confirm_needed"):

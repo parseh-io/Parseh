@@ -23,8 +23,6 @@ import unittest
 from pathlib import Path
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-sys.path.insert(0, os.path.join(ROOT, "lib"))
-sys.path.insert(0, ROOT)          # serve.py is at the root, beside build.sh
 
 import structure  # noqa: E402
 import texparse as T  # noqa: E402

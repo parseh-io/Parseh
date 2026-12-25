@@ -27,7 +27,6 @@ import sys
 import time
 import unittest
 
-sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from syncfake import World, logged_at      # noqa: E402
 import clips                    # noqa: E402
 import decks                    # noqa: E402

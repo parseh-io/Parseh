@@ -210,7 +210,8 @@ CONTENT = ("books/", "youtube/videos/", "markdown/library/", "exercises/", "clip
            "youtube/anki/", "config/", "dict/", "corpus/", "mt/", "components/", "texmf/",
            "stt/", "llm-scoring/", "arasaac/", "analysis/", "sentmodel/", "lexicon/", "glossmodel/",
            "texts/",     # the Texts shelf and its sentence store (a0.8.7)
-           "words/")     # the Words door's learning state (a0.8.7)
+           "words/",     # the Words door's learning state (a0.8.7)
+           "review/")    # the folders handed to an AI assistant for a review (lib/glossreview.py, a0.8.7)
 SCAFFOLDING = (".gitkeep", "README.md")
 # never in a release, whatever .gitattributes says
 NEVER = (".tls/", "tests/", ".github/", ".runtime/", ".parseh-update/", "dist/",

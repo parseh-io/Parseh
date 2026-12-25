@@ -9,8 +9,6 @@ import unittest
 from unittest import mock
 
 ROOT = Path(__file__).resolve().parents[1]
-for rel in ('tests', 'lib', 'youtube/lib'):
-    sys.path.insert(0, str(ROOT / rel))
 import asrcorrection
 import asrdictionary
 import asrpending

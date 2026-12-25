@@ -28,7 +28,6 @@ import unittest
 from unittest.mock import patch
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-sys.path.insert(0, HERE)
 import test_outside_corpus as OC                                 # noqa: E402
 from test_outside_gone import Built                              # noqa: E402
 from test_wordpack import FILLER_IT, make_dict                   # noqa: E402

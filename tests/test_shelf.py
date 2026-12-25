@@ -40,8 +40,6 @@ from unittest import mock
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 REPO = os.path.dirname(HERE)
-for folder in ("lib", "youtube/lib"):
-    sys.path.insert(0, os.path.join(REPO, folder))
 
 import bundle                                      # noqa: E402
 import shelf                                       # noqa: E402

@@ -28,8 +28,6 @@ from unittest import mock
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(HERE)
-sys.path.insert(0, HERE)
-sys.path.insert(0, ROOT)
 import test_words_bridge as TB                                 # noqa: E402
 from test_outside_pack import GV_CREDIT, GV_FORNO, TATOEBA_FORNO, add_outside   # noqa: E402
 from test_wordpack import FILLER_IT, Tree                      # noqa: E402

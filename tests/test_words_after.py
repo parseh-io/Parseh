@@ -17,7 +17,6 @@ import sys
 import unittest
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-sys.path.insert(0, HERE)
 from test_sync_jobs import Jobs                 # noqa: E402  (two installs, the fake transport)
 import syncjobs as J                            # noqa: E402
 

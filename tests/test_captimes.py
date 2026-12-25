@@ -44,8 +44,6 @@ import zipfile
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 REPO = os.path.dirname(HERE)
-for folder in ("youtube/lib", "lib", "markdown/app"):
-    sys.path.insert(0, os.path.join(REPO, folder))
 
 import bundle                                      # noqa: E402
 import captimes                                    # noqa: E402

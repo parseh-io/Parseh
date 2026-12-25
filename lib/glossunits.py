@@ -3405,7 +3405,10 @@ def _names(code, words, R, L, gram, known=None):
         via = w.get("_via") or ""
         # whole: as written, or with only its vowel marks taken off (گُفت is گفت, a form of گفتن)
         whole = bool(same) or (bool(hits) and (via in ("", "as written") or via.startswith("without the marks")
-                                                or "zir on the last letter" in via))
+                                                or "zir on the last letter" in via)) or \
+            w["fold"].lower() in (R.get("with_pronoun") or {})
+        # (a comitative pronoun the recipe names whole, onunla: o + with, is whole however the look-up reached it:
+        # tr's reduction rules take -nunla off, and the capital opening the sentence made it a guessed name)
         named = [h for h in hits if (h.get("pos") or "") in NAME_POS]
         # the grammar word plus an ending (هری: هر + ی), not another spelling of it (رو, spoken را)
         # (a word with a joiner or a written ezafe is a grammar word with its ezafe, never a name: همه‌یِ)

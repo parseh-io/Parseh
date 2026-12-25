@@ -10,7 +10,6 @@ import os
 import sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-sys.path.insert(0, HERE)
 from test_wordpack import Tree                    # noqa: E402
 import wordpack                                   # noqa: E402
 import wordstore                                  # noqa: E402

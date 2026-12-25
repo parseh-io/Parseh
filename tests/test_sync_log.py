@@ -20,7 +20,6 @@ import sys
 import time
 import unittest
 
-sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from synctree import SyncTree   # noqa: E402
 import pathlock                 # noqa: E402
 import prefs                    # noqa: E402

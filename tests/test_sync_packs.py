@@ -33,7 +33,6 @@ import tempfile
 import time
 import unittest
 
-sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from syncfake import World                     # noqa: E402
 import words_fixture as F                      # noqa: E402
 import corpus                                  # noqa: E402

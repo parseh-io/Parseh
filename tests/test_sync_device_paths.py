@@ -23,9 +23,6 @@ from pathlib import Path
 from unittest import mock
 
 ROOT = Path(__file__).resolve().parents[1]
-for p in ("markdown/exlex", "markdown/app", "lib", "youtube/lib", "."):
-    if str(ROOT / p) not in sys.path:
-        sys.path.insert(0, str(ROOT / p))
 import appmode                                                 # noqa: E402
 
 APP_ENV = {"PARSEH_APP": "android", "PARSEH_APP_KEY": "k" * 40, "PARSEH_APP_DEVICE": "dev-1"}

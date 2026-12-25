@@ -29,7 +29,6 @@ import unittest
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 LIB = os.path.join(os.path.dirname(HERE), "lib")
-sys.path.insert(0, LIB)
 import books            # noqa: E402
 import bundle           # noqa: E402
 import inject_parstart  # noqa: E402

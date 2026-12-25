@@ -17,8 +17,6 @@ import unittest
 from unittest import mock
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-sys.path.insert(0, HERE)
-sys.path.insert(0, os.path.join(os.path.dirname(HERE), "lib"))
 import analyzer                                     # noqa: E402
 import glossendings                                 # noqa: E402
 import glossunits                                   # noqa: E402
@@ -26,7 +24,7 @@ import lookup                                       # noqa: E402
 from test_wordpack import make_dict                 # noqa: E402
 
 
-from installed import needs_dictionaries      # noqa: E402  one helper for every suite (tests/installed.py)
+from installed import needs_analyzer, needs_dictionaries      # noqa: E402  one helper for every suite (tests/installed.py)
 
 
 FA = [(1, "فکر", "noun", "thought", []),
@@ -4094,6 +4092,9 @@ class FormsNoDictionaryLists(unittest.TestCase):
         self.assertEqual((u["lemma"], u.get("parts")), ("Tageszeit", None))
 
     def test_the_passive_reaches_the_unit(self):
+        # the passive is the parse's (the analyzer's syntax): a test of the full set-up (tests/setups.py)
+        needs_analyzer(self, "ar", syntax=True)
+        needs_analyzer(self, "de", syntax=True)
         self.assertEqual(self.one("ar", "ومن ذلك اسْتُطِيرَ قلبها.", "اسْتُطِيرَ").get("voice"), "passive")
         self.assertIsNone(self.one("ar", "كَتَبَ الرجل رسالة.", "كَتَبَ").get("voice"))
         self.assertEqual(self.one("de", "Das Haus wurde im Jahr 1900 gebaut.", "gebaut").get("voice"), "passive")

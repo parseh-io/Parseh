@@ -8,7 +8,6 @@ import sys
 import unittest
 from unittest import mock
 
-sys.path[:0] = [str(Path(__file__).resolve().parents[1]/p) for p in ('lib', 'youtube/lib', 'tests')]
 import asrcorrection
 import asrdictionary
 import sttjobs

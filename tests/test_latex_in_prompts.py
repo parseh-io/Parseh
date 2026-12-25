@@ -20,8 +20,6 @@ import unittest
 import unittest.mock
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-for _p in ("lib", "markdown/app", "markdown/exlex", "markdown", "youtube/lib"):
-    sys.path.insert(0, os.path.join(ROOT, _p))
 import languages        # noqa: E402
 import latexthemes      # noqa: E402
 import mdparser         # noqa: E402

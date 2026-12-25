@@ -17,8 +17,6 @@ from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parent
-sys.path.insert(0, str(ROOT / "lib"))
-sys.path.insert(0, str(HERE))
 import languages                                               # noqa: E402
 import sandbox                                                 # noqa: E402
 

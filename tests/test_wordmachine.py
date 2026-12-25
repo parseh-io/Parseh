@@ -29,8 +29,6 @@ import unittest
 from pathlib import Path
 
 REPO = Path(__file__).resolve().parents[1]
-for folder in ("markdown/exlex", "markdown/app", "lib", "tests"):
-    sys.path.insert(0, str(REPO / folder))
 import words_fixture as F                                       # noqa: E402
 
 FIXTURES = REPO / "tests" / "fixtures" / "translators"

@@ -16,8 +16,6 @@ import threading
 import unittest
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-sys.path.insert(0, os.path.join(HERE, "..", "lib"))
-sys.path.insert(0, HERE)
 import corpus                                                  # noqa: E402
 import download                                                # noqa: E402
 import getfreq                                                 # noqa: E402

@@ -24,8 +24,7 @@ from pathlib import Path
 from unittest.mock import patch
 
 ROOT = Path(__file__).resolve().parents[1]
-for p in ("markdown/exlex", "markdown/app", "lib", "youtube/lib", "html-guide", "."):
-    sys.path.insert(0, str(ROOT / p))
+sys.path.insert(0, str(ROOT / "html-guide"))    # html-guide/build.py: a folder of its own, not one of tests/paths.py's
 FONTS = ROOT / "lib" / "fonts"
 SPDX = "SPDX-License-Identifier: GPL-3.0-or-later"
 

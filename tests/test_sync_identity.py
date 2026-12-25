@@ -27,8 +27,6 @@ import time
 import unittest
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-if HERE not in sys.path:
-    sys.path.insert(0, HERE)
 
 from synctree import SyncTree                   # noqa: E402
 import prefs                                    # noqa: E402

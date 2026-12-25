@@ -32,7 +32,6 @@ import unittest
 
 HERE = os.path.dirname(os.path.realpath(__file__))
 ROOT = os.path.dirname(HERE)
-sys.path.insert(0, HERE)
 import stt_fakes                                              # noqa: E402
 
 WORKER = os.path.join(ROOT, "lib", "sttworker.py")

@@ -16,8 +16,6 @@ import zipfile
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-for folder in ("markdown/exlex", "markdown/app", "youtube/lib", "lib", "tests", "."):
-    sys.path.insert(0, str(ROOT / folder))
 
 import activity  # noqa: E402
 import appadd    # noqa: E402

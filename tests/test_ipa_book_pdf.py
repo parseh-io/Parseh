@@ -21,7 +21,6 @@ import unittest
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-sys.path[:0] = [str(ROOT / "lib")]
 import texwrite                                                     # noqa: E402
 
 FIXTURE = ROOT / "tests" / "fixtures" / "books" / "persian" / "mini-fa"

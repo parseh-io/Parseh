@@ -20,8 +20,6 @@ import unittest
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-sys.path.insert(0, str(ROOT / "lib"))
-sys.path.insert(0, str(ROOT / "youtube" / "lib"))
 import annwrite as A            # noqa: E402
 import check_annotations as CA  # noqa: E402
 import chunkdiv                 # noqa: E402

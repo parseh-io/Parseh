@@ -28,8 +28,6 @@ import time
 import unittest
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-sys.path.insert(0, HERE)
-sys.path.insert(0, os.path.join(os.path.dirname(HERE), "lib"))
 from test_sync_pairing import Install  # noqa: E402
 import dictdoor_harness  # noqa: E402
 

@@ -9242,6 +9242,9 @@ $('#rgcancel').onclick = () => rgOpen(false);
 $('#rgclose').onclick = () => rgOpen(false);
 $('#rgback').onclick = () => rgOpen(false);
 $('#rgfill').onclick = () => rgFill();
+// THE REVIEW BY AN AI ASSISTANT (lib/glossreview.js, lib/glossreview.py): the doubtful passages to a folder, and back
+$('#rgreview').onclick = () => window.ParsehReview && ParsehReview.open({url: w => '__review/' + w, body: {},
+                                                                        after: () => location.reload()});
 $('#rgregloss').addEventListener('change', rgState);
 $('#rgperfield').addEventListener('change', rgState);
 $('#rgans').addEventListener('input', rgDisarm);
@@ -11376,6 +11379,8 @@ def chunk_editor(dir_attrs):
         asks before it replaces anything. Every chunk written can be corrected in its own
         sheet afterwards.</div>
     </div></div>
+  <div class="arow" id="rgrevrow"><span class="alab">review</span>
+    <div class="actl"><button type="button" id="rgreview" title="prepare a folder of the passages Parseh was unsure of, for an AI assistant of yours to correct">Have an AI assistant review the doubtful passages&hellip;</button></div></div>
   <div class="arow" id="rgreprow" hidden><span class="alab">result</span>
     <div class="actl"><div id="rgreport" role="status" aria-live="polite"></div></div></div>
   <div class="arow afoot"><span class="alab"></span>
@@ -11471,6 +11476,7 @@ def page(body, times, subs, audio_rel, meta, tocpanel, src, narr=(), paras=(),
 <script src="__LIB__/parseh.js"></script>
 <script src="__LIB__/llm.js"></script>
 <script src="__LIB__/llmrow.js"></script>
+<script src="__LIB__/glossreview.js"></script>
 <script src="__LIB__/mt.js"></script>
 <link rel="stylesheet" href="__LIB__/decomposition.css">
 <script src="__LIB__/decomposition.js"></script>

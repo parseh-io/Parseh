@@ -3,7 +3,7 @@
 """THE RUNNER of the unit tests (a0.8.7, the tests reworked, P2).
 
     python3 tests/run.py [MODULE ...] [--tier gate|full|installed|timing|lint|release] [--jobs N] [--copies N]
-                         [--timeout S] [--record FILE] [--python EXE] [--list]
+                         [--timeout S] [--record FILE] [--python EXE] [--setup bare|full] [--list]
 
 Each module in a process of its own (tests/runone.py), several at once with --jobs, each in its own sandbox
 (tests/sandbox.py) with its own temporary folder and its own timeout; at the timeout the module's whole process group
@@ -14,6 +14,10 @@ the run red and is named (one at a time, each module is watched on its own).  Th
 skip with its reason, the modules and tests a tier left out.  --copies N runs N copies of each module at once, each
 in its own sandbox, to find what copies do to each other.
 
+--setup bare|full declares the run's set-up: the copy's own installs, or a parts folder where PARSEH_TEST_PARTS names
+one (tests/setups.py).  The runner reads it first and refuses a declaration it does not match (exit 2, nothing run),
+shows it in every module's sandbox, the record holds the set-up and what it found, and every line printed begins
+with the set-up's name.  The final run is made in two throwaway copies, one of each.
 Exit 0 green (everything ran), 1 red (a module red, killed, broken, or the checkout changed), 77 any check skipped.
 The runner takes no lock: what runs beside what is suite-run.sh's business.
 """
@@ -38,6 +42,7 @@ sys.path.insert(0, str(HERE))
 import checkoutguard  # noqa: E402
 import parts as testparts  # noqa: E402
 import sandbox  # noqa: E402
+import setups  # noqa: E402
 import testrecord  # noqa: E402
 import tiers  # noqa: E402
 
@@ -102,6 +107,8 @@ def _one(job, a, rundir, logs, pycache):
     path, mtier, parts, copy = job
     tag = "%s-%d" % (path.stem, copy)
     sb = sandbox.make(Path(tempfile.mkdtemp(prefix="sb-%s-" % tag, dir=str(rundir))), pycache=pycache)
+    if a.setup:
+        setups.show(sb.root, checkout=a.checkout)                             # the declared set-up, whole, in every module's sandbox
     result = rundir / ("%s.result.json" % tag)
     log = logs / ("%s.log" % tag)
     env = sb.env(os.environ)
@@ -162,6 +169,8 @@ def main(argv=None):
     ap.add_argument("--script", action="append", default=[],
                     help="a script of checks to run as itself, in a sandbox, read by its lines (tests/smoke.py)")
     ap.add_argument("--list", action="store_true", help="say each module's tier and where it came from, run nothing")
+    ap.add_argument("--setup", choices=sorted(setups.SETUPS),
+                    help="the set-up (the copy's installs, or PARSEH_TEST_PARTS), declared, checked and shown to every module")
     a = ap.parse_args(argv)
     table = _table(a.table)
     a.scripts = [Path(x).resolve() for x in a.script]
@@ -173,6 +182,16 @@ def main(argv=None):
             print("%s\t%s\t%s%s" % (t, where, m.name, ("\t" + " ".join(parts)) if parts else ""))
         return 0
     takes = tiers.runs(a.tier)
+    tag = "[%s] " % a.setup if a.setup else ""
+    probed = None
+    if a.setup:
+        probed = setups.probe(checkout=a.checkout)
+        wrong = setups.problems(a.setup, probed)
+        print("%ssetup %s: %s" % (tag, a.setup, setups.say(probed)), flush=True)
+        if wrong:
+            for line in wrong:
+                print("%sNOT %s: %s" % (tag, a.setup.upper(), line), flush=True)
+            return 2
     stamp = datetime.datetime.now().strftime("%Y%m%d-%H%M%S")
     base = Path(os.environ.get("TMPDIR") or tempfile.gettempdir())
     record = Path(a.record) if a.record else base / ("parseh-test-record-%s.json" % stamp)
@@ -185,6 +204,8 @@ def main(argv=None):
     said = subprocess.run([a.python, "-c", "import sys; print('%d.%d.%d' % sys.version_info[:3])"],
                           capture_output=True, text=True, timeout=120).stdout.strip()
     rec["python"] = said or rec["python"]
+    if a.setup:
+        rec["setup"] = {"name": a.setup, "probe": probed}
     jobs = []
     for m in mods:
         t, parts, _ = tiers.of_module(m, table)
@@ -204,12 +225,12 @@ def main(argv=None):
             r["checkout"] = checkoutguard.changes(snap, checkoutguard.snapshot(Path(a.checkout)))
         with lock:
             done.append(r)
-            print("%-7s %7.1f s  %s%s" % (r["status"], r["seconds"], r["path"].name,
+            print("%s%-7s %7.1f s  %s%s" % (tag, r["status"], r["seconds"], r["path"].name,
                                           ("  copy %d" % r["copy"]) if a.copies > 1 else ""), flush=True)
             for line in r.get("checkout") or []:
-                print("        left in the checkout: %s" % line, flush=True)
+                print("%s        left in the checkout: %s" % (tag, line), flush=True)
             if r["status"] in testrecord.RED:
-                print("        log: %s" % r["log"], flush=True)
+                print("%s        log: %s" % (tag, r["log"]), flush=True)
         return r
 
     try:
@@ -240,19 +261,19 @@ def main(argv=None):
                             "changed": changed})
     testrecord.write(rec, record)
     for line in changed:
-        print("CHECKOUT CHANGED  %s" % line)
+        print("%sCHECKOUT CHANGED  %s" % (tag, line))
     for left in rec["left_out"]:
-        print("left out (%s): %s" % (left["tier"], left["name"]))
+        print("%sleft out (%s): %s" % (tag, left["tier"], left["name"]))
     code = testrecord.exit_code(rec)
     for line in testrecord.summary(rec):
-        print(line)
+        print(tag + line)
         if line.startswith(("skipped in part:", "skipped whole:")):
             want = "partial" if line.startswith("skipped in part") else "skip"
             for i in rec["items"]:
                 if i["status"] == want:
                     for sk in i["skips"]:
-                        print("    %s%s: %s" % (i["name"], (" " + sk["test"]) if sk["test"] else "", sk["reason"]))
-    print("%s  in %.0f s  record %s" % ({0: "GREEN", 1: "RED", 77: "SKIPPED"}[code], rec["seconds"], record))
+                        print("%s    %s%s: %s" % (tag, i["name"], (" " + sk["test"]) if sk["test"] else "", sk["reason"]))
+    print("%s%s  in %.0f s  record %s" % (tag, {0: "GREEN", 1: "RED", 77: "SKIPPED"}[code], rec["seconds"], record))
     return code
 
 

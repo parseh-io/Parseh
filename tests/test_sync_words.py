@@ -29,7 +29,6 @@ import time
 import unittest
 from datetime import timedelta
 
-sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from synctree import SyncTree                  # noqa: E402
 from syncfake import World, logged_at         # noqa: E402
 import test_wordstore as TW                    # noqa: E402

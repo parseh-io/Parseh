@@ -23,7 +23,6 @@ import unittest
 from unittest import mock
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-sys.path.insert(0, HERE)
 from test_ct2translators import Tree             # noqa: E402  (mt/ and the stand-in runtime in a temporary tree)
 import ct2translate                              # noqa: E402
 import getnllb                                   # noqa: E402

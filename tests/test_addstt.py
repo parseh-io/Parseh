@@ -40,9 +40,6 @@ import unittest
 from unittest.mock import patch
 
 ROOT = os.path.dirname(os.path.dirname(os.path.realpath(__file__)))
-for _p in ("lib", "youtube/lib", "tests"):
-    if os.path.join(ROOT, _p) not in sys.path:
-        sys.path.insert(0, os.path.join(ROOT, _p))
 import addstt_fakes                                           # noqa: E402
 import stt_fakes                                              # noqa: E402
 import speechconfig                                          # noqa: E402

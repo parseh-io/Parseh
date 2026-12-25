@@ -26,7 +26,6 @@ from unittest import mock
 
 ROOT = os.path.dirname(os.path.dirname(os.path.realpath(__file__)))
 LIB = os.path.join(ROOT, "lib")
-sys.path.insert(0, LIB)
 import languages                                               # noqa: E402
 import newlang                                                 # noqa: E402
 import wordline as W                                           # noqa: E402

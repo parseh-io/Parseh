@@ -489,7 +489,12 @@ def _joint_chunk(code, gloss, sentence, j, s, e, words, mine, joint, en, en_from
     shares = {pid: d["chunks"][j] for pid, d in (joint.get("per") or {}).items()
               if j < len(d.get("chunks") or ())}
     doubt = {"share": prop, "by": prop.get("provider"),
-             "certainty": {i: words[i]["unit"].get("certainty") for i in mine if words[i]["unit"].get("certainty")}}
+             "certainty": {i: words[i]["unit"].get("certainty") for i in mine if words[i]["unit"].get("certainty")},
+             # for the review by an AI assistant (doubt_stored keeps them): every translator's share, the translations
+             "cands": {pid: {"text": d.get("text") or "", "strength": d.get("strength") or 0.0}
+                       for pid, d in shares.items() if isinstance(d, dict)}}
+    if j == 0:                          # the sentence's translations ONCE, on its first chunk (the coordinator, 12-25)
+        doubt["tl"] = dict(joint.get("translations") or {})
     ws = _written_sense(words, mine)
     if ws is not None:
         doubt["written_sense"] = ws
@@ -587,7 +592,17 @@ def doubt_stored(doubt, words_kept):
             sh["chooser"] = {"asked": bool(ch.get("asked")),
                              "agreed": None if ch.get("agreed") is None else bool(ch.get("agreed")),
                              "pick": prov(ch.get("pick")), "strength_pick": prov(ch.get("strength_pick"))}
+        # THE REVIEW'S EVIDENCE (lib/glossreview.py, a0.8.7): each translator's share of this chunk and the
+        # sentence's translations, so the folder for an AI assistant has them without running a model again
+        if isinstance(doubt.get("cands"), dict) and doubt["cands"]:
+            sh["cands"] = {str(p): {"text": str((c or {}).get("text") or ""),
+                                    "strength": round(float((c or {}).get("strength") or 0.0), 4)}
+                           for p, c in doubt["cands"].items() if isinstance(c, dict)}
         out["share"] = sh
+        tl = {str(p): str(t) for p, t in (doubt.get("tl") or {}).items() if isinstance(t, str) and t} \
+            if isinstance(doubt.get("tl"), dict) else {}
+        if tl:
+            out["tl"] = tl
     jd = doubt.get("judgement")
     if isinstance(jd, dict) and jd:
         out["judge"] = {k: jd[k] for k in ("outcome", "silent", "repairs", "why") if k in jd}
@@ -2338,6 +2353,12 @@ def _learner_rules(code, gloss, order, words, said):
                 said[i] = REFLEXIVE[gloss][key]
                 continue
         obj = OBJECT_FORM.get(gloss, {})
+        # A PRONOUN ITS OWN PREPOSITION GOVERNS, said as one word (benimle «with I», bizimle «with we": the ending's
+        # name before the equivalent): the object form, as for a preposition of its own word below (with me, with us)
+        m = re.fullmatch(r"(.*\b(\w+) )(\S+)", said[i] or "") if obj else None
+        if m and m.group(3) in obj and m.group(2) in PARTICLES.get(gloss, set()) | PREPOSITIONS.get(gloss, set()):
+            said[i] = m.group(1) + obj[m.group(3)]
+            continue
         if said[i] in obj and (w["upos"] in ("PRON", "") or w["unit"]["kind"] == "grammar"):
             prev = words[seq[n - 1]] if n else None
             nxt = words[seq[n + 1]] if n + 1 < len(seq) else None

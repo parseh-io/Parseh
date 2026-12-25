@@ -11,7 +11,6 @@ import sys
 import unittest
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-sys.path.insert(0, os.path.join(os.path.dirname(HERE), "lib"))
 import wordsense as ws     # noqa: E402
 
 BACKGROUND_EN = (["The weather is nice today.", "My brother works in a big city.",

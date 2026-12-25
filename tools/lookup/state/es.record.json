@@ -1,0 +1,53 @@
+{
+ "code": "es",
+ "language": "Spanish",
+ "default": "off",
+ "choice": "a person may choose the new lookup for this language in Settings (Reading help on a computer, Languages on another device)",
+ "rule": "on by default only once a fresh blind read of 60 (a new seed) finds under 1 in 20 wrong, with nothing lost against the established lookup",
+ "measures": [
+  {
+   "what": "reach: forms whose own-dictionary entries the new lookup changes (via_forms)",
+   "set": "the language's 2,000 running forms (tools/lookup/draw.py, seed 2412, from the Words door's pair database)",
+   "dictionaries": "own dictionaries rebuilt (~/.cache/parseh-a087-dict/owndb-mix3), bilingual as shipped (core/dict), analyzer installed",
+   "commit": "935c4be4",
+   "date": "2026-12-25",
+   "forms": 2000,
+   "changed": 61,
+   "occurrences_pct": 0.8,
+   "gained": 61,
+   "lost": 0,
+   "other": 0
+  },
+  {
+   "what": "blind read of the entries the new lookup ADDS, one Opus 5.5 reader at low effort",
+   "when": "before the mends of 2026-12-25",
+   "seed": 1226,
+   "date": "2026-12-25",
+   "commit": "935c4be4",
+   "items": 60,
+   "wrong": 4,
+   "right": 56,
+   "unsure": 0,
+   "passes": false,
+   "checked": "the reader's verdicts as given; not checked one by one (read 2 had reader errors both ways)"
+  }
+ ],
+ "mends": [
+  {
+   "what": "a form written without capitals prefers its lowercase twin (c'est -> est, never EST); in BOTH lookups",
+   "commit": "dd0c18b8 (integration 6e399f38)",
+   "measured": "the established lookup on the 2,000 forms: 127 forms changed (10.7% of occurrences), 129 capitalised twins dropped"
+  }
+ ],
+ "open": [
+  {
+   "cause": "a variant of accent lands on another word's entry",
+   "example": "fria -> fría, a beer noun, where it is frío"
+  },
+  {
+   "cause": "a form row of a homograph",
+   "example": "mis -> mi, the musical note, not the possessive"
+  }
+ ],
+ "next": "mend the open causes in this record, one commit each, red first; run tools/lookup/diff.py and tally.py (nothing lost); then a fresh read of 60 (tools/lookup/sample.py, a new seed); under 1 in 20 wrong: set new_lookup true in lib/languages.json and record the read here"
+}

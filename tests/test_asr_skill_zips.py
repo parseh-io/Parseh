@@ -17,7 +17,6 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 HERE = ROOT / "lib" / "asrskill"
-sys.path[:0] = [str(ROOT / "lib"), str(ROOT / "youtube/lib")]
 import importlib.util  # noqa: E402
 _spec = importlib.util.spec_from_file_location("asrskill_build", HERE / "build.py")
 build = importlib.util.module_from_spec(_spec)

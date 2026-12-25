@@ -36,9 +36,6 @@ import zipfile
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-for folder in (ROOT / "youtube" / "lib", ROOT / "lib"):
-    if str(folder) not in sys.path:
-        sys.path.insert(0, str(folder))
 
 import anki_export as ax  # noqa: E402
 import anki_store         # noqa: E402

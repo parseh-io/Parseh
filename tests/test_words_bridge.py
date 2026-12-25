@@ -26,13 +26,14 @@ import unittest
 from unittest import mock
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-sys.path.insert(0, HERE)
-sys.path.insert(0, os.path.dirname(HERE))
 from test_wordpack import Tree, make_corpus, make_dict         # noqa: E402
 import corpus                                                  # noqa: E402
 import lookup                                                  # noqa: E402
 import wordpack                                                # noqa: E402
 import wordsense                                               # noqa: E402
+
+PARSEH_TIER = "full"   # PROVISIONAL (the coordinator, 2026-12-25): past the gate's minutes, at the runner's 900 s
+                       # under load ~30 while every test passed; the quiet run's time confirms or returns it
 
 # (Persian, English, Italian) of the nouns, and the verbs of the templates: (Persian, Persian negated, English,
 # English negated, Italian, Italian negated)

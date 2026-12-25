@@ -18,8 +18,6 @@ import unittest
 from unittest import mock
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-sys.path.insert(0, os.path.join(ROOT, "lib"))
-sys.path.insert(0, os.path.join(ROOT, "tests"))
 import analysisconfig      # noqa: E402
 import analysispins        # noqa: E402
 import analyzer as A       # noqa: E402

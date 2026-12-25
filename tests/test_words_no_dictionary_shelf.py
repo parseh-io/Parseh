@@ -22,8 +22,6 @@ import unittest
 from unittest import mock
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-sys.path.insert(0, HERE)
-sys.path.insert(0, os.path.join(os.path.dirname(HERE), "lib"))
 from test_wordpack import FA, Tree                    # noqa: E402
 import analyzer                                       # noqa: E402
 import wordpack                                       # noqa: E402
@@ -91,6 +89,26 @@ RULED = {
            [(1, "Le ragazze sono arrivate e le finestre sono aperte.", "The girls arrived and the windows are open.",
              True),
             (2, "I libri comprati ieri sono sul tavolo.", "The books bought yesterday are on the table.", True)]),
+    "hi": ([("मैं हर दिन स्कूल जाता हूँ।", "I go to school every day."),
+            ("उसकी किताब मेज़ पर है।", "His book is on the table."),
+            ("हमारा घर बहुत बड़ा है।", "Our house is very big."),
+            ("वे शहर में काम करते हैं।", "They work in the city."),
+            ("मेरी माँ रोज़ खाना बनाती है।", "My mother cooks every day."),
+            ("बच्चे बगीचे में खेल रहे थे।", "The children were playing in the garden.")] * 3,
+           [(1, "मेरी किताब और उसका घर बड़े हैं।", "My book and his house are big.", True),
+            (2, "बच्चे स्कूल में खेल रहे हैं।", "The children are playing at school.", True)]),
+    # (six words or more: the builder keeps sentences of `lengths` min 6, and a Turkish word carries what English
+    # says in three)
+    "tr": ([("Ben her gün sabah erkenden okula gidiyorum.", "I go to school early every morning."),
+            ("Onun kitabı şimdi masanın üstünde duruyor ama.", "His book is now lying on the table."),
+            ("Bizim evimiz bu sokakta çok büyük bir ev.", "Our house is a very big house on this street."),
+            ("Onlar her gün şehirde birlikte çalışıyorlar ve yoruluyorlar.", "They work together in the city every day."),
+            ("Annem her akşam yemekten sonra kitap okur.", "My mother reads a book every evening after dinner."),
+            ("Küçük çocuklar dün bahçede uzun süre oynuyorlardı.", "The little children played in the garden for long.")] * 3,
+           [(1, "Benim kitabım ve onların evleri gerçekten çok büyük.", "My book and their houses are really very big.",
+             True),
+            (2, "Çocuklar bugün okulda arkadaşlarıyla birlikte oynuyorlar.", "The children are playing with friends at "
+             "school today.", True)]),
     "ja": ([("私は毎日学校に行きました。", "I went to school every day."),
             ("彼は本を読みませんでした。", "He did not read the book."),
             ("明日海に行きましょう。", "Let's go to the sea tomorrow."),
@@ -123,7 +141,10 @@ class EveryLanguageWithRules(Tree):
         self.addCleanup(p.stop)
 
     def test_every_language_with_rules_is_built_here(self):
-        self.assertEqual(ruled_languages(), set(RULED) | {"fa"})
+        # every language that has rules is built here (a language may be built here before it has any: tr and hi
+        # gained affixes in a0.8.7's forms rules, a branch without them builds them all the same)
+        missing = ruled_languages() - (set(RULED) | {"fa"})
+        self.assertEqual(missing, set(), "a language with join or peel rules has no build here")
 
     def built(self, code):
         rows, chunk = RULED[code]
@@ -142,8 +163,14 @@ class EveryLanguageWithRules(Tree):
     def test_french(self):
         self.assertGreater(self.built("fr"), 0)
 
+    def test_hindi(self):
+        self.assertGreater(self.built("hi"), 0)
+
     def test_italian(self):
         self.assertGreater(self.built("it"), 0)
+
+    def test_turkish(self):
+        self.assertGreater(self.built("tr"), 0)
 
     def test_japanese(self):
         # built, and with no word: an unspaced language is cut by its dictionary's word list alone (lib/corpus.py

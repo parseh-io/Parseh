@@ -18,7 +18,6 @@ from pathlib import Path
 from unittest.mock import patch
 
 ROOT = Path(__file__).resolve().parents[1]
-sys.path.insert(0, str(ROOT / 'lib'))
 import chunker    # noqa: E402
 import draft      # noqa: E402
 import languages  # noqa: E402

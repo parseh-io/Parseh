@@ -17,7 +17,6 @@ import os
 import sys
 import unittest
 
-sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__))))
 import test_wordstore as TW                                     # noqa: E402
 import words_sentence_harness as H                              # noqa: E402
 import wordgen                                                  # noqa: E402

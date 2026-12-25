@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
 """The written database's bookkeeping holds together (docs/written-database.md), for every language that has a record:
 the data file and the ledger agree row for row; no head is considered twice; the record's sums are the ledger's; the
 frontier and the ledger do not overlap; the stop the record names is the one its ruler gives on its newest count;

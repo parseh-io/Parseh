@@ -27,8 +27,6 @@ from unittest import mock
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(HERE)
 FIX = os.path.join(HERE, "fixtures")
-sys.path.insert(0, HERE)
-sys.path.insert(0, os.path.join(ROOT, "lib"))
 import glossunits                                   # noqa: E402
 import lookup                                       # noqa: E402
 import lookupunits                                  # noqa: E402

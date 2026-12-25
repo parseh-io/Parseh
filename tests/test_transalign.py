@@ -9,7 +9,6 @@ import sys
 import unittest
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-sys.path.insert(0, os.path.join(os.path.dirname(HERE), "lib"))
 import wordalign  # noqa: E402
 
 # a made-up pair of languages: each target word has one gloss word (sfiga two)

@@ -1335,7 +1335,9 @@ worked examples.
 ### Easier since a0.6.1: one place, a related language, the prose by a chatbot
 
 **No file keeps its own list of the languages.** What used to be written
-per language outside the registry is now a field of the row: `analysis`
+per language outside the registry is now a field of the row: `new_lookup`
+(the new dictionary lookup, lib/resolve.py, by default for the language: false
+for all in a0.8.7, a person's choice in Settings; docs/lookup-by-language.md), `analysis`
 (which program reads its word forms and its sentences: lib/analyzer.py's
 MORPHOLOGY and SYNTAX are built from it), `examples` (what the lookup page
 shows for a dictionary, a corpus and a model, and `macros`, what each gloss

@@ -12,7 +12,6 @@ from unittest import mock
 import zipfile
 
 ROOT = Path(__file__).resolve().parents[1]
-sys.path[:0] = [str(ROOT / "lib"), str(ROOT / "youtube/lib")]
 import asrcorrection as correction
 import asrexternal
 import asrworkspace

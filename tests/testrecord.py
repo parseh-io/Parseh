@@ -118,6 +118,11 @@ def problems(rec):
     host = _need(said, "", rec, "host", dict)
     if isinstance(host, dict):
         _need(said, "host.", host, "cpus")
+    if "setup" in rec:          # a run that declared its set-up (tests/setups.py, run.py --setup)
+        st = _need(said, "", rec, "setup", dict)
+        if isinstance(st, dict):
+            _need(said, "setup.", st, "name", choices=("bare", "full"))
+            _need(said, "setup.", st, "probe", dict)
     ck = _need(said, "", rec, "checkout", dict)
     if isinstance(ck, dict):
         _need(said, "checkout.", ck, "before", str)

@@ -19,8 +19,6 @@ from pathlib import Path
 from unittest import mock
 
 ROOT = Path(__file__).resolve().parents[1]
-sys.path.insert(0, str(ROOT / 'lib'))
-sys.path.insert(0, str(ROOT))
 import bookbuild   # noqa: E402
 import books       # noqa: E402
 import make_index  # noqa: E402

@@ -19,7 +19,6 @@ import unittest
 from unittest.mock import patch
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-sys.path.insert(0, os.path.join(os.path.dirname(HERE), "lib"))
 import getdict   # noqa: E402
 import lookup    # noqa: E402
 
@@ -157,6 +156,10 @@ class Translations(Case):
         self.assertEqual(c.execute("SELECT word FROM translation WHERE lang='fa' AND folded='سگ'").fetchall(),
                          [("سگ",)])
         self.assertEqual(dict(c.execute("SELECT key, value FROM meta"))["translations"], "6")
+        # the page a person reads, which a credit links to -- never the data file (meta "url", hundreds of MB)
+        meta = dict(c.execute("SELECT key, value FROM meta"))
+        self.assertEqual(meta["home"], "https://kaikki.org/dictionary/English/")
+        self.assertTrue(meta["url"].endswith(".jsonl"))
         c.close()
 
     def test_an_older_dictionary_has_none(self):

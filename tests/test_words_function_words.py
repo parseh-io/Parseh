@@ -13,8 +13,6 @@ import unittest
 from unittest import mock
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-sys.path.insert(0, HERE)
-sys.path.insert(0, os.path.join(os.path.dirname(HERE), "lib"))
 from test_wordpack import FA, FakeAnalyzer, Tree      # noqa: E402
 import analyzer                                       # noqa: E402
 import wordgen                                        # noqa: E402

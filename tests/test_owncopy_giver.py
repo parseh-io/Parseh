@@ -20,8 +20,6 @@ import time
 import unittest
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-sys.path.insert(0, HERE)
-sys.path.insert(0, os.path.join(os.path.dirname(HERE), "lib"))
 import dictdoor_harness  # noqa: E402
 import lookup  # noqa: E402
 import lookuppage  # noqa: E402

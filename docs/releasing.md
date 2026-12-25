@@ -139,7 +139,7 @@ Parseh-mine's update from GitHub; everything under *Afterwards*.
   depends on (the app takes the new version, says so in a line, and keeps
   everything it kept) is held by `tests/mobile_pages.mjs`, whose `update`
   part runs in step 1.
-- **A few hours.** The browser suites alone take about an hour and a half.
+- **A few hours.** The full tier takes about an hour a side in each set-up, and the timing tier runs alone.
 
 ## Running suites while building
 
@@ -153,6 +153,10 @@ rewrites `books/index.html`.
 ~/.cache/parseh-tests-tmp/suite-run.sh deno run --allow-all tests/words_door.mjs
 ~/.cache/parseh-tests-tmp/suite-run.sh --alone python3 tests/repeat.py app_words_pack -n 10 --stress 2
 ```
+
+**The two runners take the locks themselves.** `tests/run.py` and `tests/run_browser.py` are never wrapped in
+`suite-run.sh`: the browser runner takes the slots itself, and under the script it waits forever for the slot the
+script already holds. The script is for one suite by hand (`suite-run.sh deno run -A tests/<suite>.mjs`).
 
 `--alone` takes the whole computer, and these always run that way:
 
@@ -195,22 +199,9 @@ run on this machine, were brought up to what it now does (`add_stt`,
 title bar of the transcription window was a `<header>`, which the video pages'
 stylesheet pins to the top of the screen.
 
-Measured on 2026-10-26 on the finished a0.5.4 tree (a0.5.4-rc1), one
-suite at a time, with `TMPDIR` on the main disk, on a computer doing nothing
-else. The loop's one red was `mobile_pages`, and it was a wrong TEST: its
-update part opened the gear on a video page and tapped *Keep on this phone*
-without entering the **Interface** theme the phone's sheet now keeps it in
-(a0.5.4's two-stage sheet); it was mended and the suite run again, alone, green.
-The unit run before it had found three more of the same kind, mended before the
-loop began (a duplicated `def` in `test_page_gear.py`, the deck summary's key set
-without `steps`, and a local variable called `api` in `bindChain` that made
-`webexport._runtime()` carry the studio's own `api()` into every exported page):
-
-| Suite | State | Result |
-|---|---|---|
-| unit — `python3 -m unittest discover -s tests -p "test_*.py"` | green | `Ran 3928 tests … OK (skipped=14)` |
-| `python3 tests/smoke.py` | green | `1902 passed, 0 failed, 21 skipped` |
-| the 86 `tests/*.mjs` | green | each of them; none is accepted as flaky |
+**The baseline is the last release's records**: the runners' records of step 1, kept with the hand-over of the
+last release, say what was green, what skipped and why, and how long each module and suite took, in each set-up.
+(Until a0.8.6 this place held a table of the old loops' counts; the tiers' records replace it.)
 
 A new red is breakage: in a worktree on the previous release's tag, run the
 same suite — if it is red there too, it is old; if not, it is yours. (A worktree
@@ -283,8 +274,8 @@ The suites are written for a computer doing little else: at a load of a hundred 
 browser has been closed*; `coredumpctl list` shows it) is not a test: on this computer it happened sixteen times between
 2026-09-10 and 2026-09-28, the weeks in which suites ran in several checkouts at once, and not since.
 
-**Taking it again.** When this table is older than the last release, or you
-do not trust it, measure it again before changing anything: on the last
+**Taking it again.** When the last release's records are missing, or you
+do not trust them, measure it again before changing anything: on the last
 release's own commit, so that nothing of the new work is in it. Put that
 commit beside the checkout, run everything there as step 1 says, and remove
 it afterwards:
@@ -297,8 +288,7 @@ git worktree add ../parseh-baseline <last release's tag>
 git worktree remove --force ../parseh-baseline
 ```
 
-Then write the new table here, with its date, and commit it with the
-release.
+Then keep its records as the baseline, with their date.
 
 ## The checklist
 
@@ -309,78 +299,120 @@ spells it (`cat VERSION`), and `<previous>` with the last published release.
 
 ### 1. The suites
 
-Run every suite on the tree you mean to release, **one at a time** — two at
-once in one checkout break each other — and compare with the baseline.
-`TMPDIR` must be set as [Before you start](#before-you-start) says.
+The release's test run is the tiers' run (a0.8.7, the tests reworked): two runners, one for each side, each writing a
+record, and each made **twice, in two set-ups**. Nothing is run by hand around them, and none of the old loops (the
+`unittest discover` line, the `for t in tests/*.mjs` loop) is used any more.
 
-**Once, not twice.** A version built on a branch of its own is run there,
-all of it as this step says, before the branch comes to `main`. If `main`
-then holds exactly the commit that was run, that run *is* this step: keep
-its results and go on to 2. If commits came after it, run again only the
-suites those commits touch, and say in the hand-over which suites were not
-run again (a narrow fix found in a rehearsal is the same: its own suites,
-a new rehearsal's name, and on to 5). Only a run that was itself whole and green counts: one with a
-red mended afterwards begins again here, as 4 says.
+**The tiers.** Every Python module is in exactly one, by `tests/tiers_table.py` or its own marker; every browser
+suite by the browser lane's table. `python3 tests/run.py --list` says each Python module's tier and where it came
+from.
 
-1. The unit tests, then the library page they rewrite put back:
+| Tier | What | When | About |
+|---|---|---|---|
+| lint | the static scan of the suites themselves | every run | seconds |
+| gate | hermetic tests, nothing installed, no clock assertion; one browser suite per page and form | before any merge | 15 minutes |
+| full | the gate, and real servers, processes, the sync pairs, every browser suite | before a release | an hour |
+| installed | a test that needs a named real part | before a release | reported |
+| timing | checks that assert on seconds | before a release, **alone on the computer** | as it takes |
 
-   ```bash
-   python3 -m unittest discover -s tests -p "test_*.py"; python3 lib/make_index.py
-   ```
+**The two set-ups: two laid copies, used by both runners.** Each is a throwaway copy of the commit being released,
+laid once, never a worktree you work in, because the runners show the copy's installed folders to every test (a test
+that wrote there would write into the copy). Both runners, Python and browser, are run in the same two copies:
 
-   They fail by themselves if they changed anything in `config/`.
+- **bare**, a first install: the 20 dictionaries in `dict/` (the copies kept since 2026-12-22) and nothing optional;
+- **full**, the owner's computer: the dictionaries and everything installed from the kept copies — `analysis/`,
+  `stt/`, `sentmodel/`, `glossmodel/`, `corpus/`, `mt/`.
 
-   Sync between computers (a0.7.0) is tried among them, each against
-   installs of its own in temporary folders: `tests/test_sync_*.py` (with
-   `tests/test_sync_end_to_end.py`, `tests/test_sync_jobs_end_to_end.py`
-   and `tests/test_sync_identity.py`, which start two or three whole
-   installs and pair them), `tests/test_devices_page.py` (also once more
-   as `DEVICES_REAL=1 python3 -m unittest tests/test_devices_page.py`,
-   with the real lanes in place of the fakes) and `tests/test_localhttp.py`.
-   Their browser suites, `tests/devices_page.mjs`, `tests/devices_sync_outcome.mjs`,
-   `tests/sync_jobs_page.mjs` and `tests/localhost_move.mjs`, run in 3.
-2. The smoke test:
+A copy's folders may be copied or linked in (a link file by file for `dict/`, a link for each other folder).
+`tests/parts.py` is one way to lay such a copy from the parts kept for the tests; it is not a second set-up.
 
-   ```bash
-   python3 tests/smoke.py
-   ```
+`--setup bare` or `--setup full` declares which one a run is in. The runner looks at the copy first and **refuses a
+copy that is not the set-up declared** (exit 2, nothing run: a bare copy with an analyzer, a full one without the
+sentence model); then every module sees that set-up, the record says it, and every line printed begins with
+`[bare]` or `[full]`. A test that needs a part skips where it is missing (`tests/installed.py`) and says which; a test
+that needs a part to be absent pins it off for itself, so it holds in both.
 
-3. Every browser suite, one after another, each log kept (about an hour
-   and a half):
+Before each command, on the same line, the environment (`<env>` is the conda environment of
+[Before you start](#before-you-start)):
 
-   ```bash
-   mkdir -p ../parseh-suites && : > ../parseh-suites/results.txt && python3 tests/configguard.py save ../parseh-suites/config.before && for t in tests/*.mjs; do n=$(basename "$t" .mjs); if head -12 "$t" | grep -q "Not a suite"; then echo "$n not a suite" | tee -a ../parseh-suites/results.txt; continue; fi; NO_COLOR=1 timeout 900 deno run --allow-all "$t" > "../parseh-suites/$n.log" 2>&1; echo "$n $?" | tee -a ../parseh-suites/results.txt; done; python3 tests/configguard.py check ../parseh-suites/config.before
-   ```
+```bash
+export PATH=<env>/bin:$PATH TMPDIR=$HOME/.cache/parseh-tests-tmp CHROME_BIN=$(ls -d ~/.cache/ms-playwright/chromium-*/chrome-linux64/chrome | tail -n 1) PARSEH_PYTHON=<env>/bin/python3 NO_COLOR=1
+```
 
-   The last line must say that `config/` is as it was. The browser suites
-   have no guard of their own, and one that writes there changes the owner's
-   own settings (a suite once left his theme dark): `check` says what moved
-   and when each file was written, and the suite that ran then is the one
-   whose log has that time (`ls -l --time-style=full-iso
-   ../parseh-suites/*.log`).
+The browsers are Chromium `chromium-1234` (Chrome for Testing 151.0.7922.34) with `npm:playwright-core@1.52.0` and
+deno 2.x. **Never run `playwright install` in any form**: it deleted the Chromium the suites use (2026-12-24); the
+browsers are restored by hand as `tests/README.md` says. Never `/usr/bin/google-chrome`. WebKit is not available on
+Ubuntu 26.04, so `ipad_narration` and `words_ipad` skip and say so.
 
-   A file whose header says "Not a suite" is skipped and listed as such: it is a step of a build or a measurement
-   that needs its own arguments (`tests/nastaliq_words_shape.mjs`, a step of the Nastaliq words' font since a0.7.3,
-   fails without them; `tests/app_launch_measure.mjs` and `tests/app_doors_measure.mjs` check nothing). A new helper
-   of that kind says so in its first lines.
-
-   (`tests/guide_shots.mjs` is among them, and saves nothing of the guide's
-   unless `GUIDE_SHOTS_WRITE=1` is set: it only takes the pictures into a
-   folder it removes, to show that each can still be taken.)
-
-   Then the red ones, each with the end of its log:
+1. **The runners' own tests** (seconds):
 
    ```bash
-   for n in $(grep -v ' 0$' ../parseh-suites/results.txt | cut -d' ' -f1); do echo "== $n"; tail -8 "../parseh-suites/$n.log"; done
+   python3 -m unittest tests.test_runner tests.test_testrecord tests.test_tiers tests.test_setups tests.test_paths tests.test_browser_lint tests.test_run_browser
    ```
 
-4. A red suite is breakage: **stop, mend it, and begin again at 1.** Run it
-   again alone first (`deno run --allow-all tests/<name>.mjs`) to learn what
-   kind: red again, it is yours or old (the baseline above says which); green,
-   it is a flaky check nobody has explained, and it is not carried into the
-   release as one — `python3 tests/repeat.py <name> -n 20`, and the other
-   ways of making it fail under *Flaky tests*, find its cause in minutes.
-5. Remove `../parseh-suites` when done.
+   ```bash
+   deno test --allow-all tests/lib/check_test.mjs tests/lib/server_test.mjs
+   ```
+
+2. **The two copies**, beside the checkout, from the commit you mean to release, and the folder the records go in:
+
+   ```bash
+   mkdir -p ../parseh-run && git worktree add --detach ../parseh-run-bare <commit> && cp -a --reflink=auto dict/*.db ../parseh-run-bare/dict/
+   ```
+
+   ```bash
+   git worktree add --detach ../parseh-run-full <commit> && cp -a --reflink=auto dict/*.db ../parseh-run-full/dict/ && for d in analysis stt sentmodel glossmodel corpus mt; do cp -a --reflink=auto "$d" ../parseh-run-full/; done
+   ```
+
+3. **Lint, then the gate**, in the bare copy (the gate is about 15 minutes; it is what a merge waits for):
+
+   ```bash
+   cd ../parseh-run-bare && python3 tests/run_browser.py --tier lint && python3 tests/run.py --setup bare --tier gate --jobs 4 --record ../parseh-run/py-gate-bare.json
+   ```
+
+4. **The full tier, in each set-up** (each about an hour for each side; the gate is in it):
+
+   ```bash
+   cd ../parseh-run-bare && python3 tests/run.py --setup bare --tier full --jobs 4 --timeout 1800 --script tests/smoke.py --record ../parseh-run/py-full-bare.json && python3 tests/run_browser.py --setup bare --tier full --slots 4 --out ../parseh-run/browser-bare
+   ```
+
+   ```bash
+   cd ../parseh-run-full && python3 tests/run.py --setup full --tier full --jobs 4 --timeout 1800 --script tests/smoke.py --record ../parseh-run/py-full-full.json && python3 tests/run_browser.py --setup full --tier full --slots 4 --out ../parseh-run/browser-full
+   ```
+
+5. **The installed tier**, in the full copy, and **the timing tier, alone on the computer**, nothing else running
+   (each side takes the lock whole):
+
+   ```bash
+   cd ../parseh-run-full && python3 tests/run.py --setup full --tier installed --record ../parseh-run/py-installed.json && python3 tests/run_browser.py --setup full --tier installed --out ../parseh-run/browser-installed && python3 tests/run.py --tier timing --record ../parseh-run/py-timing.json && python3 tests/run_browser.py --tier timing --out ../parseh-run/browser-timing
+   ```
+
+6. **Remove the two copies**, and keep `../parseh-run/` for the hand-over:
+
+   ```bash
+   git worktree remove --force ../parseh-run-bare && git worktree remove --force ../parseh-run-full
+   ```
+
+**What a run says.** Each runner ends with four lines — *green*, *skipped in part*, *skipped whole*, *red*, each
+followed by the names — and writes its record (`parseh-test-record/1`: the commit, the Python, the tier, the set-up,
+the seconds of each module or suite, every skip with its reason, the checkout before and after), checked by
+`tests/testrecord.py`. The browser runner also writes `<out>/record-browser.json`, `<out>/logs/<suite>.log` and
+`<out>/summary.txt`, and runs each suite in a pristine copy of `HEAD`: commit first, as it says, since what is not
+committed is not run. Exit codes, both sides: **0** green, **1** red (or the checkout changed), **77** skipped in part
+or whole — a skip is never green. A module that changes the checkout makes its run red and is named.
+
+**Reading the reds.** Every red is said with its cause and its owner before the release goes on: **stop, mend it,
+and begin again at 3.** The one exception is the known red the owner set aside (*The known-red baseline*, above): `tests/test_sync_one_record.py`'s *"B went idle once, at the end"*, which is reported and does not stop a
+release; any other red in that module is new breakage. A red that is green when run again alone is not flaky, accepted:
+it has a cause (*Finding the cause*, above). A module stopped at the runner's ceiling (`timeout`) says how far it got
+in its log: under load the pack-building and sync modules are slow, and the run is made on a computer doing little
+else.
+
+**Once, not twice.** A version built on a branch of its own is run there, all of it as this step says, before the
+branch comes to `main`. If `main` then holds exactly the commit that was run, that run *is* this step: keep its records
+and go on to 2. If commits came after it, run again only the modules and suites those commits reach, and say in the
+hand-over which were not run again (a narrow fix found in a rehearsal is the same: its own, a new rehearsal's name,
+and on to 5). Only a run that was itself whole and green counts: one with a red mended afterwards begins again at 3.
 
 ### 2. The version
 
@@ -903,9 +935,9 @@ releases, **Go back to <previous>**).
    say.
 5. **README.md** needs nothing: it names no version and links to the newest
    release (a test holds it so).
-6. **The baseline.** If step 1 found the reds different from the table
-   above — one mended, a new known one accepted — write the new table, with
-   its date.
+6. **The baseline.** Keep step 1's records (`../parseh-run/`) with the
+   hand-over: they are the next release's baseline. If a known red was mended
+   or a new one set aside by the owner, say so in *The known-red baseline*.
 7. **Open the next version.** Decide its number (the next `a0.x.y`; it can
    be renamed while it is unreleased), then, in one commit:
    - `VERSION` — the next version;

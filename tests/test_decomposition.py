@@ -10,8 +10,6 @@ from pathlib import Path
 from unittest.mock import patch
 
 ROOT = Path(__file__).resolve().parents[1]
-sys.path.insert(0, str(ROOT / 'lib'))
-sys.path.insert(0, str(ROOT))
 import decomposition as domain
 import decomposition_sources as sources
 import getdecomposition as installer

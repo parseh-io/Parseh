@@ -20,7 +20,6 @@ from collections import Counter
 from datetime import timedelta
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-sys.path.insert(0, HERE)
 import test_wordpack as TWP                                     # noqa: E402
 import test_wordstore as TW                                     # noqa: E402
 import words_shelf_fixture as SF                                # noqa: E402

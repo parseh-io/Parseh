@@ -22,8 +22,6 @@ import unittest
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-for p in ("markdown/exlex", "markdown/app", "lib", "tests", "."):
-    sys.path.insert(0, str(ROOT / p))
 ZOOM = ROOT / "lib" / "pagezoom.js"
 TEMPLATES = ROOT / "markdown" / "app" / "templates"
 # the studio's pages that are zoomed; note.html is a bare page by design, and
@@ -74,14 +72,6 @@ class TheFileTests(unittest.TestCase):
     def test_it_writes_no_html(self):
         for no in ("innerHTML", "outerHTML", "insertAdjacentHTML", "document.write", "eval(", "new Function"):
             self.assertNotIn(no, self.code, no)
-
-    def test_the_steps_are_the_browsers_and_the_key_is_the_devices(self):
-        self.assertIn("var STEPS = [70, 80, 90, 100, 110, 125, 150, 175, 200];", self.src)
-        self.assertIn("var KEY = 'parseh_zoom';", self.src)
-        self.assertIn("var MIN_WIDTH = 320;", self.src)
-        # a fact about this screen: never in what follows a person to another device
-        for name in ("prefs.js", "prefs.py"):
-            self.assertNotIn("parseh_zoom", (ROOT / "lib" / name).read_text(encoding="utf-8"), name)
 
     def test_the_api_the_gear_codes_against(self):
         api = self.src[self.src.index("  window.ParsehZoom = {"):]

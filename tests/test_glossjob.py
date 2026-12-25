@@ -22,12 +22,10 @@ import unittest
 from unittest import mock
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-for _p in (os.path.join(ROOT, "lib"), os.path.join(ROOT, "youtube", "lib"), os.path.join(ROOT, "tests")):
-    if _p not in sys.path:
-        sys.path.insert(0, _p)
 import glossing                   # noqa: E402
 import glossjob                   # noqa: E402
 import glossland                  # noqa: E402
+from wait import until  # noqa: E402  the shared wait (tests/wait.py)
 import tasks                      # noqa: E402
 import texwrite as X              # noqa: E402
 import test_glossregion as T      # noqa: E402
@@ -97,14 +95,9 @@ class FakeSeam(object):
         return out
 
 
-def wait_for(tid, states=("done", "stopped", "failed"), timeout=30):
-    end = time.time() + timeout
-    while time.time() < end:
-        t = tasks.get(tid)
-        if t and t.get("state") in states:
-            return t
-        time.sleep(0.02)
-    raise AssertionError("the job did not end: %r" % tasks.get(tid))
+def wait_for(tid, states=("done", "stopped", "failed")):
+    """The job's end.  These tests hold that a job ENDS, not how fast: the shared wait (tests/wait.py)."""
+    return until(lambda: (lambda t: t if t and t.get("state") in states else None)(tasks.get(tid)), "the job's end")
 
 
 class GlossJob(unittest.TestCase):
@@ -248,9 +241,7 @@ class GlossJob(unittest.TestCase):
         glossing.gloss_units = second_waits
         self.addCleanup(hold.set)
         tid = glossjob.start("book", d, first, last, "fill")
-        end = time.time() + 10
-        while time.time() < end and not (tasks.get(tid) or {}).get("ran_words"):
-            time.sleep(0.02)
+        until(lambda: (tasks.get(tid) or {}).get("ran_words"), "the first batch's words")
         v = glossjob.state("book", d)
         self.assertEqual(v["state"], "running", v)
         self.assertEqual(v["pace_from"], "this job")

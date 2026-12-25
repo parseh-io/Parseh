@@ -15,7 +15,6 @@ import sys
 import unittest
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-sys.path.insert(0, os.path.join(os.path.dirname(HERE), "lib"))
 import glossgrammar as G  # noqa: E402
 import glossphrase  # noqa: E402
 

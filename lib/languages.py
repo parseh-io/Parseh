@@ -246,6 +246,9 @@ class Lang:
         # which analyzer speaks for the language's morphology and its syntax
         # (lib/analyzer.py), by name: "udpipe", "farahidi", "starlang", "native"
         # (the word line), or nothing -- a language added without the key has none
+        # the new dictionary lookup (lib/resolve.py) by DEFAULT for this language: off unless its row says so, and a
+        # person may choose either in Settings (prefs dict_lookup:<code>; docs/lookup-by-language.md)
+        self.new_lookup = d.get("new_lookup") is True
         an = d.get("analysis") or {}
         self.analysis = {"morphology": an.get("morphology") or None, "syntax": an.get("syntax") or None}
         # one example per kind, in the language itself: what a row of the lookup

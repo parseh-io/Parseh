@@ -10,8 +10,6 @@ from types import SimpleNamespace
 import unittest
 from unittest import mock
 
-sys.path[:0] = [str(Path(__file__).resolve().parents[1] / "lib"),
-                str(Path(__file__).resolve().parents[1] / "youtube/lib")]
 import asrcorrection
 import asrdictionary
 import asralternatives

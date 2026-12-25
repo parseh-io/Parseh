@@ -17,7 +17,6 @@ import unittest
 from datetime import datetime, timedelta, timezone
 from unittest import mock
 
-sys.path.insert(0, os.path.dirname(os.path.realpath(__file__)))
 import words_fixture as F                                      # noqa: E402
 import srs                                                     # noqa: E402
 import wordgen                                                 # noqa: E402

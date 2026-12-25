@@ -33,8 +33,6 @@ import zipfile
 from unittest import mock
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-for _p in ("lib", "markdown/app", "markdown/exlex", "markdown", "youtube/lib"):
-    sys.path.insert(0, os.path.join(ROOT, _p))
 import glossregion                                                  # noqa: E402
 import languages                                                    # noqa: E402
 import promptboxes                                                  # noqa: E402
@@ -589,7 +587,7 @@ class ThePersonsOwnAreNotThisModulesToList(unittest.TestCase):
             src = f.read()
         self.assertNotIn("asrskill", src)
         self.assertNotRegex(src, r"(?i)\b(three|two|four|\d+) skills\b")
-        self.assertEqual(skills.NAMES, ("parseh-gloss", "parseh-markdown", "parseh-book"))
+        self.assertEqual(skills.NAMES, ("parseh-gloss", "parseh-markdown", "parseh-book", "parseh-review"))
         for sk in SKILLS.values():
             self.assertNotRegex(sk.files["SKILL.md"], r"(?i)\b(three|two|four|\d+) skills\b")
 

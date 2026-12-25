@@ -30,9 +30,6 @@ from pathlib import Path
 from unittest import mock
 
 ROOT = Path(__file__).resolve().parents[1]
-for p in ("markdown/exlex", "markdown/app", "lib", "youtube/lib", "."):
-    if str(ROOT / p) not in sys.path:
-        sys.path.insert(0, str(ROOT / p))
 
 MINI_EN = ROOT / "tests" / "fixtures" / "books" / "english" / "mini-en"
 VIDEO = "eN5wX7zA9bC"

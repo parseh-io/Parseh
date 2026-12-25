@@ -8,8 +8,6 @@ import unittest
 from unittest import mock
 
 HERE = os.path.dirname(os.path.realpath(__file__))
-sys.path.insert(0, HERE)
-sys.path.insert(0, os.path.join(os.path.dirname(HERE), "lib"))
 import owndict                                                  # noqa: E402
 import resolve                                                  # noqa: E402
 from test_owndict import Own                                    # noqa: E402
@@ -221,7 +219,7 @@ class Persian(Own):
         self.assertEqual(resolve.find("fa", ""), [])
 
     def test_the_present_reader_is_unchanged_while_the_switch_is_off(self):
-        self.assertFalse(resolve.OWN_READER)
+        self.assertFalse(resolve.new_lookup("fa"))
         self.assertEqual([e["headword"] for e in owndict.entries("fa", "کتاب" + ZW + "ها")], [])
         with mock.patch.object(resolve, "OWN_READER", True):
             self.assertEqual([(e["headword"], e["via"]) for e in owndict.entries("fa", "کتاب" + ZW + "ها")],
@@ -372,6 +370,152 @@ class ALowercaseFormPrefersLowercaseHeadwords(Own):
         self.assertEqual(got("est"), ["est"])
         self.assertEqual(got("paris"), ["Paris"])
         self.assertEqual(got("Est"), ["EST", "est"])
+
+
+class TheAnalyzersLemmaAsItWritesIt(Own):
+    """The analyzer's lemma is a word as the analyzer writes it, marks and part of speech: Arabic الباب read as the
+    noun بَاب lands on بَاب, never on the verb بَابَ that folds the same; a lemma written with its marks meets the entry
+    that writes them where there is one (وَجَّهَ, not وَجْه or وَجُهَ); a lemma read as a verb never lands on a noun and a
+    noun never on a verb, where both say which (the read of 12-25: Arabic 24 of 35 wrong by the analyzer's step)."""
+
+    def setUp(self):
+        super().setUp()
+        w = owndict.Writer(owndict.path_for("ar.wiktionary"), "ar")
+        for word, pos in (("بَاب", "noun"), ("بَابَ", "verb"), ("خَطَرَ", "verb"), ("خَطِر", "adj"),
+                          ("وَجْه", "noun"), ("وَجُهَ", "verb"), ("وَجَّهَ", "verb"), ("كُلّ", "")):
+            w.add({"word": word, "pos": pos, "senses": [sense("معنى.")]})
+        w.close({"name": "Arabic Wiktionary", "rules": "3", "language": "ar"})
+        resolve._LEMMAS.clear()
+        resolve._UPOS.clear()
+
+    def heads(self, form, lemma, upos):
+        import analyzer
+        resolve._LEMMAS.clear()
+        resolve._UPOS.clear()
+        tok = {"selection": {"lemma": lemma}, "words": [dict({"lemma": lemma}, **({"upos": upos} if upos else {}))],
+               "candidates": []}
+        with mock.patch.object(analyzer, "available", return_value=True), \
+             mock.patch.object(analyzer, "analyze", return_value=None), \
+             mock.patch.object(analyzer, "to_plain", return_value={"tokens": [tok]}), \
+             mock.patch.object(resolve, "_engine_form_heads", return_value=[]):
+            return sorted(c["headword"] for c in resolve.find("ar", form, sources=["ar.wiktionary"]))
+
+    def test_the_lemmas_marks_first(self):
+        self.assertEqual(self.heads("الباب", "بَاب", "NOUN"), ["بَاب"])
+        self.assertEqual(self.heads("وجهها", "وَجَّهَ", "VERB"), ["وَجَّهَ"])
+
+    def test_the_lemmas_part_of_speech(self):
+        # خَطَر, the noun, is not written here: its fold meets the verb خَطَرَ and the adjective خَطِر, and the noun's
+        # reading keeps the one that is no verb
+        self.assertEqual(self.heads("الأخطار", "خَطَر", "NOUN"), ["خَطِر"])
+        # an entry of no stated part of speech is never refused; a lemma of none refuses nothing
+        self.assertEqual(self.heads("كلهم", "كُلّ", "DET"), ["كُلّ"])
+        self.assertEqual(self.heads("الأخطار", "خَطَر", ""), ["خَطَرَ", "خَطِر"])
+
+
+class AContentWordBeforeItsClitics(Own):
+    """Italian insegnarvi is insegnare with the clitic vi, never vi; Catalan etiquetar-hi is etiquetar, never hi (the
+    read of 12-25).  Where the analyzer reads one token as several syntactic words and one of them is a content word
+    (a verb, a noun, an adjective, an adverb, a name), the function words beside it are not the form's lemma; and
+    among the entries the lemma meets, those of the analyzer's own part of speech come first (datemi: the verb dare,
+    not the noun; glielo: the pronoun gli, not the article)."""
+
+    def setUp(self):
+        super().setUp()
+        w = owndict.Writer(owndict.path_for("it.wiktionary"), "it")
+        for word, pos in (("vi", "adv"), ("vi", "pron"), ("gli", "det"), ("gli", "pron"), ("dare", "noun"),
+                          ("dare", "verb"), ("mi", "pron")):
+            w.add({"word": word, "pos": pos, "senses": [sense("Senso.")]})
+        w.close({"name": "Italian Wiktionary", "rules": "3", "language": "it"})
+
+    def found(self, form, words):
+        import analyzer
+        resolve._LEMMAS.clear()
+        resolve._UPOS.clear()
+        tok = {"selection": None, "candidates": [], "words": [{"lemma": l, "upos": u} for l, u in words]}
+        with mock.patch.object(analyzer, "available", return_value=True), \
+             mock.patch.object(analyzer, "analyze", return_value=None), \
+             mock.patch.object(analyzer, "to_plain", return_value={"tokens": [tok]}), \
+             mock.patch.object(resolve, "_engine_form_heads", return_value=[]):
+            return [(c["headword"], resolve._pos_of("own", owndict._open("it")[0][1], c, None))
+                    for c in resolve.find("it", form, sources=["it.wiktionary"])
+                    if c["how"][0]["step"] == "analyzer"]
+
+    def test_the_clitic_is_not_the_forms_lemma(self):
+        self.assertEqual(self.found("insegnarvi", [("insegnarre", "VERB"), ("vi", "PRON")]), [])
+
+    def test_the_analyzers_part_of_speech_first(self):
+        self.assertEqual(self.found("datemi", [("dare", "VERB"), ("mi", "PRON")]), [("dare", "verb")])
+        self.assertEqual(self.found("glielo", [("gli", "PRON"), ("lo", "PRON")]), [("gli", "pron")])
+
+
+class TheLookupIsChosenPerLanguage(Own):
+    """The new lookup is a person's choice, per language (the owner's ruling of 12-25): Settings stores
+    dict_lookup:<code> = "established" | "new" (lib/prefs.py); with none chosen, the language's registry row's
+    "new_lookup" decides (off for every language in a0.8.7).  A language switched on takes the resolver; its
+    neighbour does not."""
+
+    def setUp(self):
+        super().setUp()
+        import tempfile
+        import prefs
+        import analyzer
+        p = mock.patch.object(analyzer, "available", return_value=False)
+        p.start()
+        self.addCleanup(p.stop)
+        d = tempfile.mkdtemp()
+        self.addCleanup(__import__("shutil").rmtree, d, True)
+        p = mock.patch.object(prefs, "STORE", os.path.join(d, "prefs.json"))
+        p.start()
+        self.addCleanup(p.stop)
+        for code, word in (("fa", "کتاب"), ("ar", "كِتَاب")):
+            w = owndict.Writer(owndict.path_for("%s.wiktionary" % code), code)
+            w.add({"word": word, "pos": "noun", "senses": [sense("نوشته.")]})
+            w.close({"name": "Wiktionary", "rules": "3", "language": code})
+
+    def heads(self, code, form):
+        return [(e["headword"], e["via"]) for e in owndict.entries(code, form)]
+
+    def test_every_language_is_off_by_default(self):
+        import languages
+        for code, L in languages.LANGS.items():
+            self.assertFalse(L.new_lookup, code)
+            self.assertFalse(resolve.new_lookup(code), code)
+
+    def test_a_language_switched_on_takes_the_resolver_and_its_neighbour_does_not(self):
+        import prefs
+        self.assertEqual(self.heads("fa", "کتاب" + ZW + "ها"), [])
+        prefs.set_settings({"dict_lookup:fa": {"v": "new"}}, "test")
+        self.assertTrue(resolve.new_lookup("fa"))
+        self.assertEqual(self.heads("fa", "کتاب" + ZW + "ها"), [("کتاب", "peel")])
+        self.assertFalse(resolve.new_lookup("ar"))
+        self.assertEqual(self.heads("ar", "الكتاب"), [])          # the established reader: no peel of ال‑
+        prefs.set_settings({"dict_lookup:fa": {"v": "established"}}, "test")
+        self.assertEqual(self.heads("fa", "کتاب" + ZW + "ها"), [])
+
+    def test_the_registry_row_is_the_default_and_a_choice_overrules_it(self):
+        import languages
+        import prefs
+        with mock.patch.object(languages.LANGS["ar"], "new_lookup", True):
+            self.assertTrue(resolve.new_lookup("ar"))
+            prefs.set_settings({"dict_lookup:ar": {"v": "established"}}, "test")
+            self.assertFalse(resolve.new_lookup("ar"))
+
+    def test_another_devices_settings_say_the_same_per_language(self):
+        # the phone's Settings -> Languages (served only in the app's own mode): its levels() carries the choice
+        import appsettings
+        import prefs
+        prefs.set_settings({"dict_lookup:fa": {"v": "new"}}, "test")
+        got = {L["code"]: (L["own"], L["lookup"]) for L in appsettings.levels()["languages"]}
+        self.assertEqual(got["fa"], (True, "new"))
+        self.assertEqual(got["ar"], (True, "established"))
+        self.assertEqual(got["en"], (False, "established"))
+
+    def test_only_the_two_values_are_kept(self):
+        import prefs
+        prefs.set_settings({"dict_lookup:fa": {"v": "maybe"}, "dict_lookup:fa:x": {"v": "new"}}, "test")
+        self.assertEqual(prefs.lookup_choice("fa"), "")
+        self.assertNotIn("dict_lookup:fa:x", prefs.settings())
 
 
 if __name__ == "__main__":

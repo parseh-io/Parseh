@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
 """a0.8.7, the readings step's cost (the coordinator: "no more than a tenth over what it cost before the wiring"): the
 Words line read as a book's (a8417b4a) looked the sentence up twice and its words again in every sentence, and asked
 the analyzer twice.  wordgen.looked keeps the look-ups (RULE_LOOKUP_MEMO), glosssound the words' hyphens
@@ -17,7 +18,6 @@ import unittest
 from unittest import mock
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-sys.path.insert(0, os.path.join(os.path.dirname(HERE), "lib"))
 
 import glosssound                                                # noqa: E402
 import lookup                                                    # noqa: E402

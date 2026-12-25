@@ -23,10 +23,6 @@ import unittest
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(HERE)
-sys.path.insert(0, HERE)
-for p in (os.path.join(ROOT, "lib"), os.path.join(ROOT, "youtube", "lib")):
-    if p not in sys.path:
-        sys.path.insert(0, p)
 from syncfake import World      # noqa: E402
 import later                    # noqa: E402
 import scriptguess              # noqa: E402

@@ -13,9 +13,6 @@ import unittest
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-for _p in ("lib", "tests"):
-    sys.path.insert(0, str(ROOT / _p))
-sys.path.insert(1, str(ROOT))
 import glosscorpus      # noqa: E402
 import glosscount       # noqa: E402
 import tasks            # noqa: E402

@@ -14,13 +14,15 @@ import sys
 import unittest
 from datetime import datetime, timedelta, timezone
 
-sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from syncfake import World                     # noqa: E402
 import syncexchange as X                       # noqa: E402
 import syncrules as R                          # noqa: E402
 import syncunits                               # noqa: E402
 import wordlist                                # noqa: E402
 import wordstore                               # noqa: E402
+
+PARSEH_TIER = "full"   # PROVISIONAL (the coordinator, 2026-12-25): past the gate's minutes, at the runner's 900 s
+                       # under load ~30 while every test passed; the quiet run's time confirms or returns it
 
 TZ = timezone(timedelta(hours=1))
 T0 = datetime(2026, 12, 13, 10, 0, tzinfo=TZ)

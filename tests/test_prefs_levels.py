@@ -35,7 +35,6 @@ from unittest import mock
 
 ROOT = os.path.dirname(os.path.dirname(os.path.realpath(__file__)))
 LIB = os.path.join(ROOT, "lib")
-sys.path.insert(0, LIB)
 import languages                                               # noqa: E402
 import prefs                                                   # noqa: E402
 
@@ -287,7 +286,7 @@ class Agreement(unittest.TestCase):
         """changed(), the storage listener, sweep() and apply() all ask
         follows() / ours(), so a level's name is heard everywhere a key is --
         the old tests of the list by itself are gone from them."""
-        self.assertIn("function follows(key) { return KEYS.indexOf(key) >= 0 || LEVEL.test(key); }",
+        self.assertIn("function follows(key) { return KEYS.indexOf(key) >= 0 || LEVEL.test(key) || LOOKUP.test(key); }",
                       self.JS)
         changed = self.JS[self.JS.index("function changed("):self.JS.index("/* ---- a reader's place")]
         self.assertIn("if (follows(key)) {", changed)

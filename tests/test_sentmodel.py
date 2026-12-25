@@ -20,8 +20,6 @@ import unittest
 from unittest import mock
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-sys.path.insert(0, os.path.join(ROOT, "lib"))
-sys.path.insert(0, os.path.join(ROOT, "tests"))
 import download          # noqa: E402
 import getsentmodel      # noqa: E402
 import languages         # noqa: E402

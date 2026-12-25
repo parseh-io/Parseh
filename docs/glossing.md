@@ -2030,3 +2030,54 @@ Settings → Reading help opens on **Glossing by Parseh**, one card per pair the
 - **The online dictionaries' switch** (the Dictionary door's, `lib/onlinedict.py`) is a row under the cards. It reads
   `GET /dictionary/api/online` and writes `POST /dictionary/api/online-switch`, and is drawn only where that route
   answers.
+
+## The review by an AI assistant (a0.8.7)
+
+The owner's answer to the gap between the new line and a large LLM: an outside agent reads ONLY the passages Parseh
+was unsure of, in a folder Parseh prepares, and corrects the wrong ones. Parseh never launches it. One mechanism for
+a book, a video and a short text (`lib/glossreview.py`, the page script `lib/glossreview.js`, the skill
+`parseh-review` in `lib/skills.py`).
+
+- **The selection** reads the stored doubt (dv 1) and nothing else. The reasons are glossdoubt's four (the check
+  refused, the translation's words name none of the chunk's, unexpressed, the weakest fifth) and four the review
+  alone reads: the two translators disagree (`share.translators == "disagree"`, the chooser's `agreed: false`, or two
+  different `share.cands`), a unit cut across chunks (`links`), the line from the dictionary alone (`spoke: own`), a
+  meaning from the written entries (`written_sense`). Ranked by `WEIGHT` and then the weakest share. A chunk
+  `reviewed` (kept or changed), edited since, or without its line is never offered. The budget is a share of the
+  glossed chunks (default a tenth) or a count, at most the doubtful ones and `COUNT_MOST`.
+- **The stored doubt keeps the review's evidence** (additive, dv stays 1): `share.cands` {translator: {text,
+  strength}}, each translator's share of the chunk, on a chunk with a doubt only, and `tl` {translator: the
+  sentence's translation}, once per sentence, on its first chunk (the real Persian run: +9.8 % on the stored
+  glossing; Arabic +5.6 %). A record
+  written before says `"shares": "not recorded"` in the folder. A text's sentence uses its own `translation`.
+- **The folder**, `review/<surface>-<name>-<hash>/folder/` (`glossreview.STORE`, a harness points it at its tree):
+  `REVIEW.md` (the request header `Parseh request · parseh-review · …`, the pair, the names list with the spellings
+  kept), `chunks.jsonl` (per chunk: `id`, `fa`, `s` the sentence with the chunk in ⟦⟧, `now`, `before`/`after` the
+  neighbours, `why`, `tl`, `shares`, `took`, `dict` the dictionary lines, `quoted`, `units`), `answers.jsonl`
+  (empty) and `skill/SKILL.md`. The page shows the request line (`… · folder: <path>`) with its own *Copy the
+  request*, beside *Open the folder*; *Remove this review folder* deletes it. `review/` is kept by an update, never
+  synced, exported or shipped. What Parseh asked is kept beside it in `state.json`, outside the folder, with every
+  change made.
+- **A dictionary marked `"derive": false`** (owndict.whole_only) goes into `quoted` whole, with its credit, or not
+  at all; nothing of it is cut into a `dict` line.
+- **The answer**: one JSON object a line, `{"id", "fa", "en"?, "tr"?, "voc"?, "kana"?, "class", "why"}` or `{"id",
+  "keep": true}`. Held to what was asked: the id, the chunk's words, its gloss as it was when the folder was made (an
+  edit meanwhile wins), each field one line of at most 400 characters, a meaning never emptied.
+- **The way back** is the parseh-gloss answer's door: `glossregion.book_apply` / `video_apply` on the chunk's one
+  sentence or caption, a re-gloss confirmed, every other chunk given as it stands, so only the fields the answer
+  changed land, through texwrite's or annwrite's checks; then `glossjob.record_llm` as for any LLM answer. A text's
+  sentence record is written with `by: llm` after check_annotations' check. Every chunk answered gets
+  `glossing.reviewed(…, "an AI assistant", "changed" | "kept")` (a text: its chunk's `reviewed`).
+- **The reviewed mark holds**: `glossjob._land` gives a reviewed chunk back its fields as they stand
+  (`glossreview.held`), so a re-gloss by the engine never overwrites it; a person's own edit or explicit re-gloss
+  wins, because the record then no longer belongs to the chunk (`glossdoubt.belongs`) and the mark is gone; *Gloss again* on a text leaves a sentence
+  with a reviewed chunk whole (`texts._wanted`, `texts.better`).
+- **Take back**: a change is written back as it was and its record restored (its doubt is marked again), refused
+  when the gloss was edited since.
+- **The doors**: `<reader>/__review/<what>`, `/youtube/api/review/<what>` `{video}`, `/texts/api/review/<what>`
+  `{folder, id}`, with `what` = `state` (`share` or `count`: how many passages and about how many tokens), `prepare`,
+  `open`, `take`, `remove`, `back` `{n}`. An app on a device, or another device's browser, is answered `device: true` with the
+  sentence that it is done on the computer.
+- **Tokens**: the skill and REVIEW.md once, then each line, from UTF-8 bytes at `BYTES_PER_TOKEN`; what the real
+  run measured is in `TODOs/IMPLEMENTED-a0.8.7-review.md`.
+- **Not in a0.8.7**: the surprise of a local model over the glosses as a second signal, any launch of an agent.

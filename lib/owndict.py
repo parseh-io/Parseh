@@ -1274,7 +1274,7 @@ def _entries(code, word, via_forms, usual_first):
     if usual_first:
         return _usual_order([_usual_first(e) for e in _entries(code, word, via_forms, False)], word)
     import resolve
-    if resolve.OWN_READER:
+    if resolve.new_lookup(code):
         return _resolved(code, word, via_forms)
     out = []
     f = fold(word, code)
@@ -1303,7 +1303,7 @@ def _entries(code, word, via_forms, usual_first):
     return out
 
 
-# THE READER THROUGH THE ONE RESOLVER (resolve.OWN_READER, off): each own source's candidates, as Entries with
+# THE READER THROUGH THE ONE RESOLVER (resolve.new_lookup(code): a person's choice per language, off by default): each own source's candidates, as Entries with
 # `via` naming the step ("" as written or by the fold, "redirect", "form", and the resolver's own: "variant",
 # "analyzer", "peel", "pointer") and `of` the word the step went through; `how` the resolver's whole account.
 _VIA = {"as-written": "", "spelling": "", "redirect": "redirect", "form-row": "form", "bilingual-form": "form"}

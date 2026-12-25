@@ -25,8 +25,6 @@ import unittest
 from pathlib import Path
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-sys.path.insert(0, HERE)
-sys.path.insert(0, os.path.join(os.path.dirname(HERE), "lib"))
 from test_sync_pairing import Install  # noqa: E402
 from test_sync_end_to_end import ask  # noqa: E402
 from test_sync_jobs_end_to_end import until, switches  # noqa: E402

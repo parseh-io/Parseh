@@ -31,8 +31,6 @@ from pathlib import Path
 from unittest import mock
 
 ROOT = Path(__file__).resolve().parents[1]
-for folder in ("markdown/exlex", "markdown/app", "youtube/lib", "lib", "."):
-    sys.path.insert(0, str(ROOT / folder))
 import bundle  # noqa: E402
 
 FIXTURES = ROOT / "tests" / "fixtures" / "books"

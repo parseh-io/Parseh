@@ -16,7 +16,6 @@ import sys
 import unittest
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-sys.path.insert(0, HERE)
 import test_wordpack as TWP                                     # noqa: E402
 import test_wordstore as TW                                     # noqa: E402
 import words_f_fixture as FF                                    # noqa: E402

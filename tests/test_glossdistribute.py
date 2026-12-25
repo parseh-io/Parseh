@@ -21,7 +21,6 @@ from pathlib import Path
 from unittest import mock
 
 REPO = Path(__file__).resolve().parents[1]
-sys.path.insert(0, str(REPO / "lib"))
 import glossdistribute as G                                     # noqa: E402
 import glossscore                                               # noqa: E402
 import glosstranslate                                           # noqa: E402

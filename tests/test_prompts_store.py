@@ -44,9 +44,6 @@ from pathlib import Path
 from unittest import mock
 
 ROOT = Path(__file__).resolve().parents[1]
-for _p in ("tests", "markdown/exlex", "markdown/app", "lib", "youtube/lib", "."):
-    if str(ROOT / _p) not in sys.path:
-        sys.path.insert(0, str(ROOT / _p))
 import check_annotations as CA                                  # noqa: E402
 import glossregion as GR                                        # noqa: E402
 import languages                                                # noqa: E402

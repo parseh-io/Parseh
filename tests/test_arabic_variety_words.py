@@ -22,7 +22,6 @@ import unittest
 from unittest import mock
 
 ROOT = os.path.dirname(os.path.dirname(os.path.realpath(__file__)))
-sys.path.insert(0, os.path.join(ROOT, "lib"))
 import chunker        # noqa: E402
 import draft          # noqa: E402
 import languages      # noqa: E402

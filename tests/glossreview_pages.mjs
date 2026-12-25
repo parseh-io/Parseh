@@ -1,0 +1,193 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+import { chromium } from 'npm:playwright-core@1.52.0';
+// Run: CHROME_BIN=/path/to/chrome PARSEH_PYTHON=/path/to/python3 deno run --allow-all tests/glossreview_pages.mjs
+//
+// THE REVIEW BY AN AI ASSISTANT ON THE PAGES (a0.8.7; lib/glossreview.py, lib/glossreview.js, docs/glossing.md
+// "The review by an AI assistant").  SET-UP: no dictionary, analyzer or model (tests/glossjob_harness.py over a
+// temporary tree, every store in it); the Persian fixture book and video with glossing.json doubt records written
+// in the stored form, and a synthetic Italian text on the Texts shelf with one doubtful chunk.  Every action is the
+// page's own: "Have an AI assistant review the doubtful passages…" says how many passages and about how many
+// tokens; "Prepare the folder" writes it and shows its path; a SCRIPTED AGENT (this file) reads chunks.jsonl and
+// writes answers.jsonl (one correction, one "keep"); "Take the answers in" lists the change; the page shows the new
+// gloss; "Take back" restores the old one.  Then the same in the player and on a text.  Light, 1280.  (Another
+// device told it is done on a computer: tests/test_glossreview.py, Doors.)
+const root = await Deno.realPath(new URL('..', import.meta.url));
+Deno.chdir(root);
+const PY = Deno.env.get('PARSEH_PYTHON') || 'python3';
+const td = new TextDecoder();
+let passed = 0;
+const assert = (v, m) => { if (!v) throw Error('FAIL: ' + m); passed++; console.log('  ok', m); };
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+async function run(cmd, args) {
+  const o = await new Deno.Command(cmd, {args, cwd: root, stdout: 'piped', stderr: 'piped'}).output();
+  return {code: o.code, out: td.decode(o.stdout), err: td.decode(o.stderr)};
+}
+function freePort() { const l = Deno.listen({hostname: '127.0.0.1', port: 0}); const p = l.addr.port; l.close(); return p; }
+
+const TMP = await Deno.makeTempDir({prefix: 'parseh-review-pages-'});
+const b = await run(PY, ['tests/glossjob_harness.py', 'build', TMP]);
+if (b.code) throw Error(b.err);
+const made = JSON.parse(b.out.trim().split('\n').pop());
+// the doubt records: three doubtful chunks of the book, two of the video (test_glossdoubt's stored form)
+const rec = await run(PY, ['-c', String.raw`
+import json, os, sys
+sys.path[:0] = ['lib', 'youtube/lib', 'tests']
+import glossjob, glossland
+import test_glossdoubt as D
+for surface, where, n in (("book", sys.argv[1], 3), ("video", sys.argv[2], 2)):
+    first, last = glossjob.whole(surface, where)
+    _c, units = glossland._units(surface, where, first, last)
+    chs = [(u, c) for u in units for c in u["chunks"] if c["fa"].strip() and c["vals"]["en"].strip()][:n]
+    doc = {"v": 1, "chunks": {"%s#%s" % (u["key"], c["j"]): D.record(c, D.doubt(silent=True)) for u, c in chs}}
+    with open(os.path.join(where, glossjob.RECORD), "w", encoding="utf-8") as f:
+        json.dump(doc, f, ensure_ascii=False)
+print("ok")
+`, made.book_dir, made.video_dir]);
+if (rec.code) throw Error(rec.err);
+const port = freePort();
+const BASE = `http://127.0.0.1:${port}`;
+const proc = new Deno.Command(PY, {args: ['tests/glossjob_harness.py', 'serve', TMP, String(port)], cwd: root,
+                                   stdout: 'piped', stderr: 'piped'}).spawn();
+const sink = [];
+(async () => { for await (const c of proc.stderr.pipeThrough(new TextDecoderStream())) sink.push(c); })();
+(async () => { for await (const c of proc.stdout.pipeThrough(new TextDecoderStream())) sink.push(c); })();
+for (let i = 0; i < 150; i++) {
+  try { const r = await fetch(BASE + '/__version'); await r.body?.cancel(); if (r.ok) break; } catch (_e) { /* not yet */ }
+  await sleep(200);
+}
+// a text kept on the shelf through its own door; its glossed sentences written into the tree's store
+const nt = await (await fetch(BASE + '/texts/api/new', {method: 'POST', headers: {'Content-Type': 'application/json'},
+  body: JSON.stringify({text: 'Il gatto dorme. Il cane abbaia.', code: 'it', gloss: 'en', title: 'Gatto'})})).json();
+assert(nt.ok, 'a text is kept on the shelf');
+const st = await run(PY, ['-c', String.raw`
+import sys
+sys.path[:0] = ['lib', 'tests']
+import texts
+import test_glossdoubt as D
+texts.STORE = sys.argv[1]
+texts.keep_sentence("it", "en", "Il gatto dorme.", {"chunks": [{"fa": "Il gatto", "en": "the cat"},
+    {"fa": "dorme.", "en": "is asleep", "doubt": D.doubt(silent=True)}], "by": "parseh",
+    "translation": {"text": "The cat sleeps.", "by": "opus"}}, None)
+texts.keep_sentence("it", "en", "Il cane abbaia.", {"chunks": [{"fa": "Il cane", "en": "the dog"},
+    {"fa": "abbaia.", "en": "barks"}], "by": "parseh"}, None)
+print("ok")
+`, TMP + '/texts']);
+if (st.code) throw Error(st.err);
+
+const errors = [];
+const browser = await chromium.launch({executablePath: Deno.env.get('CHROME_BIN') || undefined});
+async function newPage() {
+  const ctx = await browser.newContext({viewport: {width: 1280, height: 900}, colorScheme: 'light'});
+  await ctx.grantPermissions(['clipboard-read', 'clipboard-write'], {origin: BASE});
+  const page = await ctx.newPage();
+  await page.addLocatorHandler(page.locator('.pf-bar .pf-stay'), async l => { await l.click(); });
+  page.on('pageerror', e => errors.push('pageerror: ' + e.message));
+  page.on('console', m => { if (m.type() === 'error' && !/Failed to load resource/.test(m.text())) errors.push('console: ' + m.text()); });
+  page.on('dialog', d => d.accept());
+  return page;
+}
+// THE SCRIPTED AGENT: given only the folder, it corrects the first passage and finds the second right
+async function agent(folder) {
+  const lines = (await Deno.readTextFile(folder + '/chunks.jsonl')).trim().split('\n').map(l => JSON.parse(l));
+  const skill = await Deno.readTextFile(folder + '/skill/SKILL.md');
+  const md = await Deno.readTextFile(folder + '/REVIEW.md');
+  assert(/answers\.jsonl/.test(skill) && md.startsWith('Parseh request · parseh-review'),
+         'the folder holds the skill and REVIEW.md');
+  const out = [{id: lines[0].id, fa: lines[0].fa, en: 'REVIEWED ' + lines[0].id, class: 'choice', why: 'the other share fits'}];
+  if (lines[1]) out.push({id: lines[1].id, keep: true});
+  await Deno.writeTextFile(folder + '/answers.jsonl', out.map(x => JSON.stringify(x)).join('\n') + '\n');
+  return lines;
+}
+async function review(page, open, what) {
+  await open();
+  await page.waitForSelector('.pr-box');
+  await page.waitForFunction(() => /Parseh was unsure of/.test(document.querySelector('.pr-box').textContent));
+  assert(await page.locator('.pr-box').count() === 1, what + ': one dialog (' + await page.locator('.pr-box').count() + ')');
+  await page.waitForFunction(() => /That is/.test(document.querySelector('.pr-box').textContent));
+  const est = await page.textContent('.pr-box p.pr-dim[role=status]');
+  assert(/That is \d+ passages?, about [\d,]+ tokens/.test(est), what + ': the page says how many passages and tokens: ' + est);
+  await page.click('.pr-box button:has-text("Prepare the folder")');
+  await page.waitForSelector('.pr-box .pr-path');
+  const folder = (await page.textContent('.pr-box .pr-path')).trim();
+  assert(folder.startsWith(TMP + '/review/'), what + ': the folder is in the tree\'s own store: ' + folder);
+  const req = (await page.textContent('.pr-box .pr-request')).trim();
+  assert(req.startsWith('Parseh request · parseh-review · ') && req.endsWith('folder: ' + folder),
+         what + ': the request line, with the folder in it: ' + req);
+  await page.click('.pr-box button:has-text("Copy the request")');
+  assert((await page.evaluate(() => navigator.clipboard.readText())) === req, what + ': Copy the request copies that line');
+  const lines = await agent(folder);
+  await page.click('.pr-box button:has-text("Take the answers in")');
+  await page.waitForFunction(() => /Taken in:/.test(document.querySelector('.pr-box').textContent));
+  const box = await page.textContent('.pr-box');
+  assert(/Taken in: 1 changed, (1|0) found right, 0 not taken in/.test(box), what + ': taken in, said in a line: ' +
+         (box.match(/Taken in:[^.]*/) || [''])[0]);
+  assert(box.includes('REVIEWED ' + lines[0].id), what + ': the change is listed');
+  return lines;
+}
+async function takeBack(page, what) {
+  await page.click('.pr-box button:has-text("Take back")');
+  await page.waitForFunction(() => !document.querySelector('.pr-box li button') || document.querySelector('.pr-box li .pr-said'),
+                             null, {timeout: 15000});
+  const said = await page.locator('.pr-box li .pr-said').count() ? await page.textContent('.pr-box li .pr-said') : '';
+  assert(!said, what + ': taken back without a fault' + (said ? ': ' + said : ''));
+  assert(true, what + ': Take back pressed, the list is empty');
+}
+try {
+  console.log('a) the reader');
+  let page = await newPage();
+  await page.goto(BASE + made.book + '/reader/');
+  await page.waitForSelector('#rgn');
+  let lines = await review(page, async () => { await page.click('#rgn'); await page.click('#rgreview'); }, 'book');
+  await page.click('.pr-box button:has-text("Close")');
+  await page.waitForLoadState('load');
+  await page.waitForSelector('#rgn');
+  await page.waitForFunction(t => document.body.textContent.includes(t), 'REVIEWED ' + lines[0].id, {timeout: 30000});
+  assert(true, 'book: the reader, reloaded, shows the corrected gloss');
+  await page.click('#rgn'); await page.click('#rgreview');
+  await page.waitForSelector('.pr-box li');
+  await takeBack(page, 'book');
+  const tex = await Deno.readTextFile(made.book_dir + '/ch1.tex');
+  assert(!tex.includes('REVIEWED'), 'book: the chapter file holds the old gloss again');
+
+  console.log('b) the player');
+  page = await newPage();
+  await page.context().route(/^https?:\/\/(?!127\.0\.0\.1[:/])/, route => route.abort());
+  await page.goto(BASE + '/youtube/v/' + made.video + '/');
+  await page.waitForSelector('#segs .seg');
+  lines = await review(page, async () => {
+    await page.click('#rgn');
+    await page.evaluate(() => document.querySelector('#rgreview').click());
+  }, 'video');
+  const ann = await Deno.readTextFile(made.video_dir + '/annotations.json');
+  assert(ann.includes('REVIEWED ' + lines[0].id), 'video: annotations.json holds the correction');
+  await takeBack(page, 'video');
+  assert(!(await Deno.readTextFile(made.video_dir + '/annotations.json')).includes('REVIEWED'), 'video: taken back in the file');
+
+  console.log('c) a text');
+  page = await newPage();
+  await page.goto(BASE + '/texts/' + nt.text.folder + '/' + nt.text.id + '/');
+  await page.waitForSelector('button:has-text("Have an AI assistant review")');
+  lines = await review(page, async () => { await page.click('button:has-text("Have an AI assistant review")'); }, 'text');
+  await page.click('.pr-box button:has-text("Close")');
+  await page.waitForFunction(t => document.body.textContent.includes(t), 'REVIEWED ' + lines[0].id, {timeout: 15000});
+  assert(true, 'text: the page shows the corrected gloss');
+  await page.click('button:has-text("Have an AI assistant review")');
+  await page.waitForSelector('.pr-box li');
+  await takeBack(page, 'text');
+  const tfolder = (await page.textContent('.pr-box .pr-path')).trim();
+  await page.click('.pr-box button:has-text("Remove this review folder")');
+  await page.waitForFunction(() => !document.querySelector('.pr-box .pr-request'));
+  assert(!(await Deno.stat(tfolder).then(() => true, () => false)), 'text: Remove this review folder removes it');
+
+  const bad = errors.filter(e => !/favicon|__offline|sw\.js/.test(e));
+  assert(!bad.length, 'no page threw or logged an error' + (bad.length ? ': ' + bad.join(' | ') : ''));
+  console.log(`\n${passed} checks passed`);
+} catch (e) {
+  console.log(sink.join('').slice(-3000));
+  throw e;
+} finally {
+  await browser.close();
+  try { proc.kill('SIGTERM'); } catch (_e) { /* gone */ }
+  await proc.status;
+  if (!Deno.env.get('PARSEH_KEEP')) await Deno.remove(TMP, {recursive: true}).catch(() => {});
+}

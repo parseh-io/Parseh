@@ -20,11 +20,10 @@ from unittest.mock import patch
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(HERE)
-sys.path.insert(0, os.path.join(ROOT, "lib"))
-sys.path.insert(0, os.path.join(ROOT, "youtube", "lib"))
 import books         # noqa: E402
 import corpus        # noqa: E402
 import download      # noqa: E402
+import getanalysis   # noqa: E402
 import getarasaac    # noqa: E402
 import getsyn        # noqa: E402
 import getsentmodel  # noqa: E402
@@ -151,7 +150,8 @@ OLD_SORTER = patch.multiple(wordsense, RULE_SORT_HIGHLIGHT=False, RULE_SORT_DICT
 class Tree(unittest.TestCase):
     """A temporary Parseh tree every module is pointed at, with NO ANALYZER AND NO SENTENCE MODEL in it, whatever the
     computer running the tests has installed: the analyzer's backends are none (analyzer.reset(()), put back after the
-    test) and the sentence model's folder (lib/getsentmodel.py FOLDER) is the tree's own, empty.  A test that wants
+    test), the analyzers' folder (lib/getanalysis.py FOLDER, through which the Arabic vocaliser is reached) and the
+    sentence model's folder (lib/getsentmodel.py FOLDER) are the tree's own, empty.  A test that wants
     either brings its own stand-in (FakeAnalyzer, wordpack.build's sentence_model).  Without this, on a computer with
     the analyzer installed every build of this module took the analyzer's path, and with the sentence model installed
     the second of two builds kept the first's links and scores (NoAnalyzer's meta: "links": 44, "links_kept": 0
@@ -174,7 +174,11 @@ class Tree(unittest.TestCase):
                         # the build reads the pair's choice of books and videos (a0.8.3): this tree's, never the checkout's
                         patch.object(wordstore, "WORDS_DIR", self.dirs["words"]),
                         # no sentence model, whatever is installed beside the checkout: an absent folder
-                        patch.object(getsentmodel, "FOLDER", os.path.join(t, "sentmodel"))]
+                        patch.object(getsentmodel, "FOLDER", os.path.join(t, "sentmodel")),
+                        # the analyzers' folder too: the Arabic vocaliser (lib/glosssound.py _vocalise) is reached
+                        # through it, not through analyzer's backends, and where it is installed it read every word
+                        # of test_an_arabic_pack_differs_only_by_the_analyzer_s_readings' "without" build
+                        patch.object(getanalysis, "FOLDER", os.path.join(t, "analysis"))]
         for p in self.patches:
             p.start()
         self.analyzer_before = (dict(analyzer._BACKENDS), analyzer._defaults_loaded)

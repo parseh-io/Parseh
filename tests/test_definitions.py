@@ -18,9 +18,6 @@ from unittest import mock
 
 ROOT = os.path.dirname(os.path.dirname(os.path.realpath(__file__)))
 LIB = os.path.join(ROOT, "lib")
-for _p in (LIB, ROOT):
-    if _p not in sys.path:
-        sys.path.insert(0, _p)
 import lookup  # noqa: E402
 
 # Wiktionary's `run`, cut down: six senses and their tags, one of them obsolete

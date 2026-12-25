@@ -133,6 +133,9 @@ def serve(tmp, port, fake=None, data=None, dict_only=False, lexicon=None, senten
     # THE TEXTS SHELF AND ITS SENTENCE STORE (a0.8.7, lib/texts.py): the tree's own -- never the checkout's texts/
     import texts
     texts.STORE = str(tmp / "texts")
+    # THE REVIEW BY AN AI ASSISTANT (lib/glossreview.py): its folders and its record, the tree's own
+    import glossreview
+    glossreview.STORE = str(tmp / "review")
     import getanalysis
     import getsentmodel
     for d in ("dict", "corpus", "analysis", "sentmodel", "root/mt"):

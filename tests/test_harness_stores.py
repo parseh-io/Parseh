@@ -130,17 +130,27 @@ def _constants(tree):
             if isinstance(node, ast.Assign) and len(node.targets) == 1 and isinstance(node.targets[0], ast.Name)]
 
 
+# STORES OUTSIDE config/ THAT A SERVED PAGE WRITES (a0.8.7): the glossing doors' counts and scores (lexicon/, the
+# corpus databases of lib/glosscorpus.py) and the texts door's texts (texts/).  A LIST, unlike the stores above: a
+# rule that finds "a data folder of the checkout" finds twenty more that a harness reads and never writes (the
+# shelves, the dictionaries).  Each is asked of every harness like a store of config/, and the list is held to the
+# product by TheStoresAreFound (a rename fails it).  Every other place of the checkout is the sandbox's: under the
+# runner tests/sandbox.py points it, and test_sandbox's InAChild says which one a module left.
+OUTSIDE_CONFIG = {("glosscorpus", "CORPUS_DIR"), ("glosscorpus", "LEXICON_DIR"), ("glosslexicon", "LEXICON_DIR"),
+                  ("texts", "STORE")}
+
+
 def stores_of(lib=LIB):
     """Every file the product keeps in config/ whose path is a constant of its
     module -> {(module, NAME)}: what a harness can point elsewhere by assigning
-    it."""
+    it; and OUTSIDE_CONFIG's, those of them this lib has."""
     trees = {}
     for path in sorted(Path(lib).glob("*.py")):
         try:
             trees[path.stem] = ast.parse(path.read_text(encoding="utf-8"))
         except (OSError, SyntaxError, ValueError):
             pass
-    found = set()
+    found = {(m, n) for m, n in OUTSIDE_CONFIG if m in trees and n in dict(_constants(trees[m]))}
     for module, tree in trees.items():
         for name, value in _constants(tree):
             strings = [n.value for n in ast.walk(value) if isinstance(n, ast.Constant) and isinstance(n.value, str)]
@@ -242,6 +252,13 @@ class TheStoresAreFound(unittest.TestCase):
                      ("offline", "WHERES"), ("latexthemes", "STORE"), ("speechconfig", "CONFIG"),
                      ("languages", "PERSONAL"), ("newlang", "PERSONAL"), ("drafts", "STORE")]:
             self.assertIn(pair, found, "%s.%s is a store the product keeps under config/ and the search did not find it" % pair)
+
+
+    def test_the_ones_kept_outside_config_are_constants_of_the_product(self):
+        found = stores_of()
+        for pair in sorted(OUTSIDE_CONFIG):
+            self.assertIn(pair, found, "%s.%s is no longer a module-level constant of lib/: say in OUTSIDE_CONFIG what "
+                                       "it is now" % pair)
 
 
 class TheHarnesses(unittest.TestCase):

@@ -24,9 +24,6 @@ import unittest
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 YT_LIB = os.path.join(ROOT, "youtube", "lib")
-for _p in (os.path.join(ROOT, "lib"), YT_LIB):
-    if _p not in sys.path:
-        sys.path.insert(0, _p)
 import annwrite as A             # noqa: E402
 import bundle                    # noqa: E402
 import check_annotations as CA   # noqa: E402

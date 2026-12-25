@@ -23,8 +23,6 @@ from pathlib import Path
 from unittest import mock
 
 ROOT = Path(__file__).resolve().parents[1]
-for folder in ("lib",):
-    sys.path.insert(0, str(ROOT / folder))
 import bundle  # noqa: E402
 import glosslexicon  # noqa: E402
 

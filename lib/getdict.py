@@ -231,6 +231,13 @@ def url_for(L):
     return urls_for(L)[0]
 
 
+def home_for(L):
+    """The page a person reads for this dictionary, which a credit links to (glosslexicon.dict_credit reads it from
+    the meta's "home"): kaikki's page of the language, the folder of url_for's extract -- never the extract itself,
+    hundreds of MB that a tap would start downloading."""
+    return url_for(L).rsplit("/", 1)[0] + "/"
+
+
 def urls_for(L):
     """Every extract this dictionary is made of: one for a language, one or
     more for a variety (Levantine is kaikki's South and North Levantine
@@ -1735,7 +1742,7 @@ def _convert(c, path, code, limit, say, progress, cancel):
     c.executemany("INSERT INTO meta (key, value) VALUES (?,?)", [
         ("lang", L.code), ("language", L.name),
         ("variety", L.variety_name if L.variety else ""),
-        ("source", SOURCE), ("licence", LICENCE), ("url", url_for(L)),
+        ("source", SOURCE), ("licence", LICENCE), ("url", url_for(L)), ("home", home_for(L)),
         ("built", time.strftime("%Y-%m-%d")), ("rules", str(rules_for(L.code))),
         ("entries", str(n)), ("forms", str(made)), ("examples", str(examples)),
         ("translations", str(translations)), ("spelling_rows", str(spelled)),
