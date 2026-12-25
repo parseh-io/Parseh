@@ -244,6 +244,9 @@ FORMATS = {
                           "a backup of everything -- every shelf, the settings, the cards and the clips -- as one zip"),
     "parseh-backups": ("lib/backupdays.py", "STORE_FORMAT",
                        "the day of each shelf's last backup (config/backups.json)"),
+    # the long work that outlives the server: one record a task (a0.7.5, lib/tasks.py; numbered in a0.8.7)
+    "parseh-tasks": ("lib/tasks.py", "STORE_FORMAT",
+                     "long work that outlives the server, a record a task; never synced (config/tasks/)"),
     "parseh-drafts": ("lib/drafts.py", "STORE_FORMAT",
                       "what is being typed in the app, kept as it is typed; never synced (config/drafts.json)"),
     "parseh-network": ("lib/network.py", "STORE_FORMAT",
@@ -389,8 +392,8 @@ def formats(root=ROOT):
 # A ROW ADDED FOR A STORE THAT WAS ALREADY THERE (a0.8.7, the coordinator's rule, 12-25): its first number is the
 # shape every version before the row already wrote, so a version whose manifest lacks the row holds THAT number --
 # going up makes no needless copy, going back is not "lowered".  words/ was written unnumbered from a0.8.0 to a0.8.6
-# exactly as WORDS_FORMAT = 1 says; a row added for a store that is new (texts/) is not here.
-UNNUMBERED_BEFORE = {"parseh-words": 1}
+# exactly as WORDS_FORMAT = 1 says, and config/tasks/ from a0.7.5 to a0.8.6 as tasks.STORE_FORMAT = 1 does; a row added for a store that is new (texts/) is not here.
+UNNUMBERED_BEFORE = {"parseh-words": 1, "parseh-tasks": 1}
 
 # WHERE A STORE LIVES, for a row whose store a version may not know at all: a store that holds nothing on this
 # install cannot be read wrong by a version that does not know it, so it is not "lowered" there.  A path ending in

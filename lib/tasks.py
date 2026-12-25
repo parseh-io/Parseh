@@ -63,6 +63,7 @@ import background
 import drafts
 
 KEEP_DAYS = 7
+STORE_FORMAT = 1                # a record per task, <id>.json, as the docstring says (lib/version.py "parseh-tasks")
 STORE = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "config", "tasks")   # the folder
 _DEFAULT_STORE = STORE
 ROOT = None                  # a function -> the toolbox's root, where a relative `expect` is (serve.py sets it)

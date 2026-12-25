@@ -317,6 +317,7 @@ class DataFormats(unittest.TestCase):
         import wholebackup
         import glossjob
         import onlinedict
+        import tasks
         import texts
         import wordstore
         got = version.formats()
@@ -349,6 +350,7 @@ class DataFormats(unittest.TestCase):
                 "parseh-annot": making.ANNOT_FORMAT,
                 "parseh-config": configbackup.FORMAT, "parseh-everything": wholebackup.FORMAT,
                 "parseh-backups": backupdays.STORE_FORMAT, "parseh-drafts": drafts.STORE_FORMAT,
+                "parseh-tasks": tasks.STORE_FORMAT,
                 # a0.8.7: Parseh's own glossing (its record in a book or a video, and its pace), Texts, Words
                 "parseh-glossing": glossjob.RECORD_V, "parseh-glosspace": glossjob.PACE_FORMAT,
                 "parseh-online-dictionaries": onlinedict.SWITCH_FORMAT,
@@ -414,7 +416,8 @@ class DataFormats(unittest.TestCase):
             "words/": ("parseh-words",),
             "config/": ("parseh-analysis", "parseh-prefs", "parseh-network", "parseh-languages", "parseh-digests",
                         "parseh-wheres", "parseh-updates", "parseh-latex", "parseh-prompts", "parseh-llm", "parseh-lm-likelihood", "parseh-speech",
-                        "parseh-backups", "parseh-drafts", "parseh-glosspace", "parseh-online-dictionaries"),
+                        "parseh-backups", "parseh-drafts", "parseh-glosspace", "parseh-online-dictionaries",
+                        "parseh-tasks"),
             "texmf/": ("parseh-texmf",),
             "dict/": ("parseh-dictionary",),
             "corpus/": ("parseh-corpus",),
