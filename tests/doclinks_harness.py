@@ -50,6 +50,8 @@ offline.WHERES = str(tmp / "config" / "wheres.json")
 import analysisconfig                                          # noqa: E402
 import prefs    # and the owner's preferences (lib/prefs.py): a document loads
 prefs.STORE = str(tmp / "config" / "prefs.json")   # lib/prefs.js since a0.5.0
+import glossjob                                     # noqa: E402
+glossjob.PACE_STORE = str(tmp / "config" / "glosspace.json")    # how long glossing took (a0.8.7)
 import drafts  # the app mode's drafts kept on the server (lib/drafts.py, a0.7.1)
 drafts.STORE = str(tmp / "config" / "drafts.json")
 analysisconfig.STORE = str(tmp / "config" / "analysis.json")   # lib/prefs.js since a0.5.0

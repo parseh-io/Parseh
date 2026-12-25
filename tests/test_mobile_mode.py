@@ -149,6 +149,7 @@ class HubTests(unittest.TestCase):
         # (and the Words door, a0.8.0: words studied from sentences -- lib/words.js)
         # (a0.8.7: the main doors are serve.py HUB_ORDER, the Dictionary's where its door is here: HUB_HAS)
         import importlib.util
+        import serve
         doors = {"books": "/books/", "videos": "/youtube/", "texts": "/texts/", "words": "/words/",
                  "dictionary": "/dictionary/", "studio": "/studio/", "exercises": "/exercises/", "later": "/later/"}
         hub = [doors[k] for k in serve.HUB_ORDER

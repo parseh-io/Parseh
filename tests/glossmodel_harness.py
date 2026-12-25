@@ -56,6 +56,8 @@ KEEP = Path(sys.argv[1]).resolve()
 tmp = Path(tempfile.mkdtemp(prefix="parseh-glossmodel-door-"))
 network.STORE = str(tmp / "config" / "network.json")
 prefs.STORE = str(tmp / "config" / "prefs.json")
+import glossjob                                     # noqa: E402
+glossjob.PACE_STORE = str(tmp / "config" / "glosspace.json")    # how long glossing took (a0.8.7)
 import drafts  # noqa: E402
 drafts.STORE = str(tmp / "config" / "drafts.json")
 offline.DIGESTS = str(tmp / "config" / "digests.json")

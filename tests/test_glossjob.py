@@ -31,6 +31,17 @@ import glossland                  # noqa: E402
 import tasks                      # noqa: E402
 import texwrite as X              # noqa: E402
 import test_glossregion as T      # noqa: E402
+# how long glossing took is kept in config/glosspace.json (a0.8.7): this module glosses, so its own temporary file
+glossjob.PACE_STORE = os.path.join(tempfile.mkdtemp(prefix="parseh-pace-"), "glosspace.json")
+
+
+def _no_pace():
+    """No measure of the pace, in memory or kept (it is kept in PACE_STORE since a0.8.7)."""
+    glossjob._PACE.clear()
+    try:
+        os.unlink(glossjob.PACE_STORE)
+    except FileNotFoundError:
+        pass
 
 FA = os.path.join(T.FIX, "books", "persian", "mini-fa")
 FA_VIDEO = os.path.join(T.FIX, "videos", "persian", "fA6bK2mQ8sT")
@@ -194,7 +205,7 @@ class GlossJob(unittest.TestCase):
     def test_the_estimate_times_its_first_sentences_and_writes_nothing(self):
         d = self.book()
         first, last = self.blank_all(d)
-        glossjob._PACE.clear()
+        _no_pace()
         real = self.seam
 
         def slow(code, gloss, us, **kw):
@@ -222,7 +233,7 @@ class GlossJob(unittest.TestCase):
     def test_a_running_job_says_its_time_left_from_its_own_pace(self):
         d = self.book()
         first, last = self.blank_all(d)
-        glossjob._PACE.clear()
+        _no_pace()
         real, hold = self.seam, threading.Event()
 
         def second_waits(code, gloss, us, **kw):
@@ -278,7 +289,7 @@ class GlossJob(unittest.TestCase):
     def test_the_estimate_counts_the_writing_models_seconds(self):
         d = self.book()
         first, last = self.blank_all(d)
-        glossjob._PACE.clear()
+        _no_pace()
         base = glossjob.estimate("book", d, first, last, "fill")
         chunks = sum(1 for u in glossland_region(d, first, last) for c in u["chunks"] if c.get("todo"))
         with mock.patch.object(glossjob, "write_cost", lambda c, g: 30.0):

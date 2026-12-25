@@ -29,6 +29,8 @@ import glossjob                   # noqa: E402
 import glossland                  # noqa: E402
 import tasks                      # noqa: E402
 import test_glossregion as T      # noqa: E402
+# how long glossing took is kept in config/glosspace.json (a0.8.7): this module glosses, so its own temporary file
+glossjob.PACE_STORE = os.path.join(tempfile.mkdtemp(prefix="parseh-pace-"), "glosspace.json")
 
 FA = os.path.join(T.FIX, "books", "persian", "mini-fa")
 FA_VIDEO = os.path.join(T.FIX, "videos", "persian", "fA6bK2mQ8sT")

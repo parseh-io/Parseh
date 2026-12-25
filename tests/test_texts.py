@@ -16,6 +16,9 @@ sys.path[:0] = [os.path.join(HERE, "..", "lib")]
 import draft    # noqa: E402
 import tasks    # noqa: E402
 import texts    # noqa: E402
+import glossjob  # noqa: E402
+# how long glossing took is kept in config/glosspace.json (a0.8.7): this module glosses, so its own temporary file
+glossjob.PACE_STORE = os.path.join(tempfile.mkdtemp(prefix="parseh-pace-"), "glosspace.json")
 
 
 class Cut(unittest.TestCase):

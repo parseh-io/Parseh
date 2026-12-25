@@ -16,7 +16,6 @@ sys.path.insert(0, str(ROOT / "lib"))
 
 import glossjob      # noqa: E402
 import glossladder   # noqa: E402
-import prefs         # noqa: E402
 
 
 def _installed(levels, can=True):
@@ -36,7 +35,7 @@ class Ladder(unittest.TestCase):
         self.sent.start()
         self.addCleanup(self.sent.stop)
         tmp = tempfile.mkdtemp()
-        self.store = mock.patch.object(prefs, "STORE", os.path.join(tmp, "config", "prefs.json"))
+        self.store = mock.patch.object(glossjob, "PACE_STORE", os.path.join(tmp, "config", "glosspace.json"))
         self.store.start()
         self.addCleanup(self.store.stop)
         glossjob._PACE.clear()
@@ -71,7 +70,7 @@ class Ladder(unittest.TestCase):
     def test_the_pace_is_kept_on_this_computer_and_said_per_page(self):
         sig = "fa|en||dictionary||::"
         glossjob._pace_note(sig, 10.0, 100)
-        p = os.path.join(os.path.dirname(prefs.STORE), "glosspace.json")
+        p = glossjob.PACE_STORE
         doc = json.load(open(p, encoding="utf-8"))
         self.assertEqual(doc["v"], glossjob.PACE_FORMAT)
         self.assertAlmostEqual(doc["paces"][sig]["s_per_word"], 0.1)
