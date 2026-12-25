@@ -144,7 +144,7 @@ The app runs Parseh's own server on the device, so the door there is the same co
 - **Getting a dictionary.** Settings → Reading help on the device lists each own-language dictionary the language
   declares. Each shows the size to download, the size on disk once it is here, and Get, Update (where the file was
   built by older rules or the source is newer) and Remove. They go through the same routes as the computer's Reading
-  help (`/lookup/api/plan`, `/lookup/api/get`, `/lookup/api/drop` with the kind `own`). Free space is asked
+  help (`/lookup/api/plan`, `/lookup/api/getown`, `/lookup/api/dropown`, the body naming the source `{"code": "fa.wiktionary"}` as the computer's page sends it). Free space is asked
   (`ParsehBridge.freeSpace`) before a download starts. The file is fetched from its source and built on the device;
   nothing comes from a paired computer.
 - **Reading.** Search and the entry page read the local file only. They work with nothing else reachable.
