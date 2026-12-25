@@ -1,0 +1,103 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+"""a0.8.7, the lookup mend: lib/letters.json, read by lib/letters.py only.  The cases are the misses the 2,000-form
+measure found per language (12-25) and the rows core and the forms lane sent."""
+import os
+import sys
+import unittest
+from unittest import mock
+
+HERE = os.path.dirname(os.path.realpath(__file__))
+sys.path.insert(0, os.path.join(os.path.dirname(HERE), "lib"))
+import letters                                                  # noqa: E402
+
+
+def spellings(code, word):
+    return [v for v, _why in letters.variants(code, word)]
+
+
+class Fold(unittest.TestCase):
+    def test_persian_arabic_letters_become_persian_ones_and_nothing_else(self):
+        self.assertEqual(letters.fold("fa", "يكديگر"), "یکدیگر")
+        self.assertEqual(letters.fold("fa", "معنايي"), "معنایی")
+        self.assertEqual(letters.fold("fa", "كتـاب"), "کتاب")            # the tatweel dropped
+        # a correct Persian spelling is never changed by the fold: it is also applied to the meaning line
+        for w in ("مؤثر", "روشنائی", "خانهٔ", "معمولاً"):
+            self.assertEqual(letters.fold("fa", w), w)
+
+    def test_the_fold_is_idempotent_and_touches_no_case(self):
+        for code, w in (("fa", "يكي"), ("ar", "مـكتبة"), ("tr", "İstanbul"), ("de", "Straße")):
+            self.assertEqual(letters.fold(code, letters.fold(code, w)), letters.fold(code, w))
+        self.assertEqual(letters.fold("tr", "İstanbul"), "İstanbul")
+
+    def test_arabic_keeps_its_own_ya_and_kaf(self):
+        self.assertEqual(letters.fold("ar", "كتابي"), "كتابي")
+        self.assertEqual(letters.fold("ar", "مـكتبة"), "مكتبة")
+
+    def test_a_language_with_no_block_and_a_variety(self):
+        self.assertEqual(letters.fold("en", "colour"), "colour")
+        self.assertEqual(letters.variants("en", "colour"), [])
+        self.assertEqual(letters.fold("ar-eg", "مـكتب"), "مكتب")          # the variety falls back to Arabic
+        self.assertEqual(letters.variants("xx", "word"), [])
+
+
+class Variants(unittest.TestCase):
+    def test_persian_hamza_seats_and_the_ee_spellings(self):
+        self.assertIn("مؤثر", spellings("fa", "موثر"))
+        self.assertIn("روشنایی", spellings("fa", "روشنائی"))
+        self.assertIn("خانه", spellings("fa", "خانهٔ"))
+        # one place at a time: a word with two و gets each tried alone, never both at once
+        self.assertNotIn("مؤمؤ", spellings("fa", "مومو"))
+        self.assertIn("مؤمو", spellings("fa", "مومو"))
+
+    def test_arabic_hamza_alef_and_ta_marbuta_at_the_end_only(self):
+        self.assertIn("احمد", spellings("ar", "أحمد"))
+        self.assertIn("أحمد", spellings("ar", "احمد"))
+        self.assertIn("مدرسه", spellings("ar", "مدرسة"))
+        self.assertIn("مدرسة", spellings("ar", "مدرسه"))
+        self.assertNotIn("مدرسةا", spellings("ar", "مدرسها"))           # ه inside a word is not ta marbuta
+        self.assertIn("على", spellings("ar", "علي"))
+
+    def test_hindi_nukta_nasals_and_the_class_nasal_before_its_stop(self):
+        self.assertIn("खयाल", spellings("hi", "ख़याल"))
+        self.assertIn("नजर", spellings("hi", "नज़र"))
+        self.assertIn("वहाँ", spellings("hi", "वहां"))
+        self.assertIn("वहां", spellings("hi", "वहाँ"))
+        self.assertIn("लंबा", spellings("hi", "लम्बा"))
+        self.assertIn("लम्बा", spellings("hi", "लंबा"))
+        self.assertIn("हिन्दी", spellings("hi", "हिंदी"))
+        # the anusvara before a dental is न्, never म्
+        self.assertNotIn("हिम्दी", spellings("hi", "हिंदी"))
+
+    def test_turkish_circumflex_and_german_umlaut_spellings(self):
+        self.assertIn("ziyade", spellings("tr", "ziyâde"))
+        self.assertIn("kâr", spellings("tr", "kar"))
+        self.assertIn("Strasse", spellings("de", "Straße"))
+        self.assertIn("schön", spellings("de", "schoen"))
+
+    def test_every_variant_says_why_and_the_word_itself_is_never_one(self):
+        for code, w in (("fa", "موثر"), ("hi", "वहां"), ("de", "Straße")):
+            got = letters.variants(code, w)
+            self.assertTrue(got)
+            self.assertTrue(all(why for _v, why in got))
+            self.assertNotIn(letters.fold(code, w), [v for v, _ in got])
+
+
+class Chinese(unittest.TestCase):
+    """zh answers from the installed bilingual dictionary's form rows (no new source)."""
+
+    def test_traditional_and_simplified_from_the_dictionary_both_ways(self):
+        rows = {("说法", "trad"): [("說法", "Simplified-Chinese")], ("說法", "simp"): [("说法", "Simplified-Chinese")]}
+
+        class C:
+            def execute(self, q, args):
+                w = args[0]
+                return rows.get((w, "trad" if "x.form = ?" in q else "simp"), [])
+        with mock.patch.dict(letters._PAIRS, clear=True), \
+             mock.patch("lookup.available", return_value=True), mock.patch("lookup._conn", return_value=C()):
+            self.assertEqual(letters.variants("zh", "说法"), [("說法", "the traditional spelling of 说法")])
+            self.assertEqual(letters.variants("zh", "說法"), [("说法", "the simplified spelling of 說法")])
+        self.assertEqual(letters.fold("zh", "说法"), "说法")
+
+
+if __name__ == "__main__":
+    unittest.main()
