@@ -7329,7 +7329,9 @@
   }
   function ownLoad() {
     return ownAsk('state').then(function (j) {
-      if (!j || !j.ok) {
+      // a device (the app mode) glosses nothing itself: with no paired computer that can gloss the pair it is
+      // offered nothing of Parseh's, the LLM's way alone, as before part A
+      if (!j || !j.ok || (j.installed && j.installed.device && !j.sends)) {
         OWN.on = false;
         $('#rgwayrow').hidden = true;
         ownWay('llm', true);

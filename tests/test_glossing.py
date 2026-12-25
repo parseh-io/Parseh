@@ -3511,6 +3511,14 @@ class TheLinePerPairIsData(unittest.TestCase):
             rows = {r["pair"]: r for r in json.load(f)["rows"]}
         self.assertEqual((rows["es-en"]["joint"], rows["es-en"]["similar"]), (True, False))
 
+    def test_the_light_rule_for_english_as_text(self):
+        with open(G.PAIRS_FILE, encoding="utf-8") as f:
+            rows = {r["pair"]: r for r in json.load(f)["rows"]}
+        self.assertTrue(rows["en-tr"]["similar"])
+        for pair in ("en-fa", "en-es", "en-ar"):
+            self.assertFalse(rows[pair]["similar"], pair)
+            self.assertIn("LaBSE margin 0.02", rows[pair]["measured"], "measured, so nobody measures it again by mistake")
+
     def test_a_row_measured_with_one_translator_takes_it_alone(self):
         # en-ca was measured with NLLB alone (no second translator has Catalan): its row says "translators": 1
         self.assertEqual(self.line("en", "ca", two=False), {"joint": True, "similar": False})

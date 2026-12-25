@@ -220,6 +220,21 @@ if __name__ == "__main__":
             sys.path[:0] = [str(Path(__file__).resolve().parents[1] / "lib")]
             import appmode
             appmode.reload()
+        if "--partner" in a:
+            # the paired computers a device would send to, as the test says them: config/fake-partner.json in the
+            # tree, read at every ask -- [] (none known), or [{"name", "can": true | false | null}] -- so one server
+            # is driven through every case (syncjobs.who_can; the transport is never reached)
+            sys.path[:0] = [str(Path(__file__).resolve().parents[1] / "lib")]
+            import syncjobs
+            fake = Path(a[1]) / "config" / "fake-partner.json"
+
+            def who_can(kind, args, _fake=fake):
+                try:
+                    rows = json.loads(_fake.read_text())
+                except (OSError, ValueError):
+                    rows = []
+                return [dict({"id": "p%d" % i, "reachable": True}, **r) for i, r in enumerate(rows)]
+            syncjobs.who_can = who_can
         if "--joint" in a:
             sys.path[:0] = [str(Path(__file__).resolve().parents[1] / "lib")]
             import glossing

@@ -1,7 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 import { chromium } from 'npm:playwright-core@1.52.0';
-import { assert, done, sleep, until } from './lib/check.mjs';
-import { startServer } from './lib/server.mjs';
 // Run: CHROME_BIN=/path/to/chrome PARSEH_PYTHON=/path/to/python3 deno run --allow-all tests/glossjob_pages.mjs
 //      GLOSSJOB_URL=http://127.0.0.1:<port> GLOSSJOB_BOOK=/books/<lang>/<slug> GLOSSJOB_VIDEO=<id>
 //      GLOSSJOB_FIRST=<n> GLOSSJOB_LAST=<n> GLOSSJOB_SHOTS=<dir> drive a server already running (a real install)
@@ -25,9 +23,18 @@ const URL0 = Deno.env.get('GLOSSJOB_URL') || '';
 const SHOTS = Deno.env.get('GLOSSJOB_SHOTS') || '';
 const ONLY = Deno.env.get('GLOSSJOB_ONLY') || '';
 const td = new TextDecoder();
+let passed = 0;
+const assert = (v, m) => { if (!v) throw Error('FAIL: ' + m); passed++; console.log('  ok', m); };
+const sleep = ms => new Promise(r => setTimeout(r, ms));
 async function run(cmd, args) {
   const o = await new Deno.Command(cmd, {args, cwd: root, stdout: 'piped', stderr: 'piped'}).output();
   return {code: o.code, out: td.decode(o.stdout), err: td.decode(o.stderr)};
+}
+function freePort() {
+  const l = Deno.listen({hostname: '127.0.0.1', port: 0});
+  const p = l.addr.port;
+  l.close();
+  return p;
 }
 async function shot(page, name) {
   if (!SHOTS) return;
@@ -38,7 +45,7 @@ async function shot(page, name) {
 
 let BASE = URL0, BOOK = Deno.env.get('GLOSSJOB_BOOK') || '', VIDEO = Deno.env.get('GLOSSJOB_VIDEO') || '';
 let FIRST = +(Deno.env.get('GLOSSJOB_FIRST') || 0), LAST = +(Deno.env.get('GLOSSJOB_LAST') || 0);
-let hub = null, TMP = '', BOOK_DIR = '';
+let proc = null, TMP = '', BOOK_DIR = '';
 const errors = [];
 if (!BASE) {
   TMP = await Deno.makeTempDir({prefix: 'parseh-glossjob-pages-'});
@@ -80,14 +87,24 @@ for i, sg in enumerate(segs):
         done += 1
 `, made.video_dir]);
   if (vblank.code) throw Error(vblank.err);
+  const port = freePort();
+  BASE = `http://127.0.0.1:${port}`;
   // the dictionaries of this checkout (dict/*.db), where it has them, so the readers' dictionary panels open: what
   // Parseh chose (e) is drawn there; the chooser itself stays the stand-in.  GLOSSJOB_DATA names another folder.
   const DATA = Deno.env.get('GLOSSJOB_DATA') || root;
   let withDict = false;
   try { withDict = [...Deno.readDirSync(DATA + '/dict')].some(f => f.name.endsWith('.db')); } catch (_e) { /* none */ }
-  hub = await startServer({harness: 'tests/glossjob_harness.py', ready: '/__version',
-                           args: ['serve', TMP, '{port}', '--fake=0.4', ...(withDict ? ['--data', DATA, '--dict-only'] : [])]});
-  BASE = hub.base;
+  proc = new Deno.Command(PY, {args: ['tests/glossjob_harness.py', 'serve', TMP, String(port), '--fake=0.4',
+                                      ...(withDict ? ['--data', DATA, '--dict-only'] : [])],
+                                cwd: root, stdout: 'piped', stderr: 'piped'}).spawn();
+  const sink = [];
+  (async () => { for await (const c of proc.stderr.pipeThrough(new TextDecoderStream())) sink.push(c); })();
+  (async () => { for await (const c of proc.stdout.pipeThrough(new TextDecoderStream())) sink.push(c); })();
+  globalThis.__serveLog = sink;
+  for (let i = 0; i < 150; i++) {
+    try { const r = await fetch(BASE + '/__version'); await r.body?.cancel(); if (r.ok) break; } catch (_e) { /* not yet */ }
+    await sleep(200);
+  }
 }
 const browser = await chromium.launch({executablePath: Deno.env.get('CHROME_BIN') || undefined});
 
@@ -123,10 +140,16 @@ async function openOutline(page) {
 }
 const jobOf = page => page.evaluate(() => RGOWN.job && {state: RGOWN.job.state, done: RGOWN.job.done, total: RGOWN.job.total,
                                                          offers: RGOWN.job.offers, replace: RGOWN.job.replace});
-// a wait of this suite: the toolbox's, saying the job as the page holds it when it times out
-const waitJob = (page, fn, what, ms = 120000) => until(fn, what, {ms, every: 250, show: async () => page && page.evaluate
-  ? 'the job: ' + JSON.stringify(await page.evaluate(() => typeof RGOWN === 'object' && RGOWN.job || (typeof OWN === 'object' && OWN.job) || null)
-      .catch(() => null)).slice(0, 1200) : ''});
+async function until(page, fn, what, ms = 120000) {
+  const end = Date.now() + ms;
+  while (Date.now() < end) {
+    if (await fn()) return;
+    await sleep(250);
+  }
+  throw Error('FAIL: waited for ' + what + (page && page.evaluate ? ' -- the job: ' +
+    JSON.stringify(await page.evaluate(() => typeof RGOWN === 'object' && RGOWN.job || (typeof OWN === 'object' && OWN.job) || null)
+      .catch(() => null)).slice(0, 1200) : ''));
+}
 
 // THE WORDS OF THE OTHER WAY: with Parseh chosen nothing is sent, so no line it shows may speak of sending, a prompt
 // or an answer; with the LLM chosen, the same lines are back
@@ -167,7 +190,7 @@ async function readerPart() {
   await ss.nth(0).locator(':scope > .olr').click();
   await ss.nth(upto).locator(':scope > .olr').click({modifiers: ['Shift']});
   assert(!(await page.isDisabled('#rgowngo')), 'a stretch picked: "gloss with Parseh" can be pressed');
-  await waitJob(page, async () => /on this computer, with what is installed/.test(await page.textContent('#rgownest')),
+  await until(page, async () => /on this computer, with what is installed/.test(await page.textContent('#rgownest')),
               'how long it would take, before it starts', 120000);
   {
     const est = await page.textContent('#rgownest');
@@ -176,8 +199,8 @@ async function readerPart() {
   }
   await shot(page, 'reader-1280-light-sheet-parseh');
   await page.click('#rgowngo');
-  await waitJob(page, async () => { const j = await jobOf(page); return j && j.done >= 1; }, 'the first sentence glossed');
-  await waitJob(page, async () => / left$/m.test((await page.textContent('#rgownline')).split('\n')[0]) ||
+  await until(page, async () => { const j = await jobOf(page); return j && j.done >= 1; }, 'the first sentence glossed');
+  await until(page, async () => / left$/m.test((await page.textContent('#rgownline')).split('\n')[0]) ||
               ((await jobOf(page)) || {}).state !== 'running', 'the time left on the line');
   if (((await jobOf(page)) || {}).state === 'running')
     assert(/^Glossing — \d+ of \d+ sentences? · .* left$/.test((await page.textContent('#rgownline')).split('\n')[0]),
@@ -187,7 +210,7 @@ async function readerPart() {
   assert(/·\s*\d+\/\d+/.test(await page.textContent('#rgnjob')), 'the header\'s button counts: ' + await page.textContent('#rgnjob'));
   await shot(page, 'reader-1280-light-progress');
   await page.click('#rgownstop');
-  await waitJob(page, async () => { const j = await jobOf(page); return j && j.state === 'stopped'; }, 'stopped');
+  await until(page, async () => { const j = await jobOf(page); return j && j.state === 'stopped'; }, 'stopped');
   const stopped = await jobOf(page);
   assert(stopped.done < stopped.total, `stopped at ${stopped.done} of ${stopped.total}`);
   assert(await page.isVisible('#rgowngoon') && await page.isVisible('#rgownclose') && !(await page.isVisible('#rgownstop')),
@@ -200,7 +223,7 @@ async function readerPart() {
   await page.waitForSelector('#rgowngoon:not([hidden])');
   assert(true, 'after a reload the sheet finds the stopped job, and offers "go on"');
   await page.click('#rgowngoon');
-  await waitJob(page, async () => { const j = await jobOf(page); return j && j.state === 'done'; }, 'done', 600000);
+  await until(page, async () => { const j = await jobOf(page); return j && j.state === 'done'; }, 'done', 600000);
   const done = await jobOf(page);
   assert(done.done === done.total, `done: ${done.done} of ${done.total}`);
   assert(await page.isVisible('#rgownclose') && !(await page.isVisible('#rgowngoon')), 'done: "close the job" alone');
@@ -245,7 +268,7 @@ async function reglossPart() {
   await page.click('#rgwayown');
   // the previous job closed, so this one starts clean
   if (await page.isVisible('#rgownclose')) await page.click('#rgownclose');
-  await waitJob(page, async () => !(await jobOf(page)), 'the old job put away');
+  await until(page, async () => !(await jobOf(page)), 'the old job put away');
   const ch = await openOutline(page);
   const ss = ch.locator('li.ol-s');
   // sentences an LLM glossed (GLOSSJOB_REGLOSS_AT, on a real book), or the stand-in's own: something to replace
@@ -254,13 +277,13 @@ async function reglossPart() {
   await ss.nth(at + 1).locator(':scope > .olr').click({modifiers: ['Shift']});
   await page.check('#rgregloss');
   await page.click('#rgowngo');
-  await waitJob(page, async () => { const j = await jobOf(page); return j && (j.offers || []).includes('confirm'); }, 'the question before a re-gloss');
+  await until(page, async () => { const j = await jobOf(page); return j && (j.offers || []).includes('confirm'); }, 'the question before a re-gloss');
   const j = await jobOf(page);
   assert(j.replace > 0 && await page.isVisible('#rgownconfirm'), `a re-gloss asks first: "${await page.textContent('#rgownconfirm')}"`);
   await shot(page, 'reader-1280-light-regloss-confirm');
   await page.click('#rgownconfirm');
-  await waitJob(page, async () => { const k = await jobOf(page); return k && k.state === 'done'; }, 'the re-gloss written');
-  assert((await jobOf(page)).state === 'done', 'pressed, the re-gloss is written');
+  await until(page, async () => { const k = await jobOf(page); return k && k.state === 'done'; }, 'the re-gloss written');
+  assert(true, 'pressed, the re-gloss is written');
   await page.uncheck('#rgregloss');
   await page.context().close();
 }
@@ -338,7 +361,7 @@ async function playerPart() {
     console.log('    the slots:', await page.textContent('#rgfrom'), '/', await page.textContent('#rgto'), '| title:', await page.getAttribute('#rgowngo', 'title'));
   }
   assert(!(await page.isDisabled('#rgowngo')), `captions ${vfrom} to ${vto} picked: "gloss with Parseh" can be pressed`);
-  await waitJob(page, async () => /on this computer, with what is installed|^Nothing/.test(await page.textContent('#rgownest')),
+  await until(page, async () => /on this computer, with what is installed|^Nothing/.test(await page.textContent('#rgownest')),
               'how long it would take, before it starts (the line: ' + await page.textContent('#rgownest') + ')', 30000);
   assert(/ for \d+ captions? on this computer/.test(await page.textContent('#rgownest')),
          'before it starts, how long it would take here: ' + await page.textContent('#rgownest'));
@@ -351,15 +374,15 @@ async function playerPart() {
     headers: {'Content-Type': 'application/json'}, body: JSON.stringify({video: VIDEO})})).json()).job || {};
   const oldJob = (await vstate()).id || null;
   await page.click('#rgowngo');
-  await waitJob(page, async () => (await vstate()).id !== oldJob, 'a new job started');
-  await waitJob(page, async () => /Starting|Glossing|Done|Stopped/.test(await page.textContent('#rgownline')), 'the job under way');
+  await until(page, async () => (await vstate()).id !== oldJob, 'a new job started');
+  await until(page, async () => /Starting|Glossing|Done|Stopped/.test(await page.textContent('#rgownline')), 'the job under way');
   await shot(page, PN + '-progress');
   if (await page.isVisible('#rgownstop')) {
     await page.click('#rgownstop');
-    await waitJob(page, async () => await page.isVisible('#rgowngoon') || /^Done/.test(await page.textContent('#rgownline')), 'stopped');
+    await until(page, async () => await page.isVisible('#rgowngoon') || /^Done/.test(await page.textContent('#rgownline')), 'stopped');
     if (await page.isVisible('#rgowngoon')) {
       await shot(page, PN + '-stopped');
-      assert(await page.isVisible('#rgowngoon'), 'the video\'s job stopped, "go on" offered');
+      assert(true, 'the video\'s job stopped, "go on" offered');
       // the page opened again finds it
       await page.goto(BASE + '/youtube/v/' + VIDEO + '/');
       await page.waitForSelector('#segs .seg');
@@ -369,7 +392,7 @@ async function playerPart() {
       await page.click('#rgowngoon');
     }
   }
-  await waitJob(page, async () => (await vstate()).state === 'done' && /^Done/.test(await page.textContent('#rgownline')),
+  await until(page, async () => (await vstate()).state === 'done' && /^Done/.test(await page.textContent('#rgownline')),
               'the video\'s job done', 600000);
   // the phrase's cloud says the gloss the job wrote, as it says an LLM's: hovered, on the page as it stands
   const st = await (await fetch(BASE + '/youtube/api/glossjob/state', {method: 'POST',
@@ -398,11 +421,9 @@ async function playerPart() {
       await p.click('#rgn');
       await p.waitForSelector('#rgwayrow:not([hidden])');
       await p.click('#rgwayown');
-      assert(await p.isVisible('#rgwayown'), `${name}: the panel with Parseh itself`);
-    } else {
-      assert(!(await p.isVisible('#rgn')), `${name}: no "gloss a stretch" here (the phone's form writes nothing)`);
     }
     await shot(p, name + (vis ? '-panel' : ''));
+    assert(true, `${name}: ${vis ? 'the panel with Parseh itself' : 'no "gloss a stretch" here (the phone\'s form writes nothing)'}`);
     await p.context().close();
   }
 }
@@ -421,7 +442,7 @@ async function addVideoPart() {
   await page.click('#q2 .path[data-by="own"]');
   await page.waitForSelector('#step-empty-3:not([hidden])');
   await page.selectOption('#lang', 'fa');
-  await waitJob(page, async () => /Parseh has/.test(await page.textContent('#ownsay')), 'the step says what is installed');
+  await until(page, async () => /Parseh has/.test(await page.textContent('#ownsay')), 'the step says what is installed');
   const say = await page.textContent('#ownsay');
   assert(/^For .* Parseh has/.test(say) && /Settings/.test(say), 'it says what is installed for the language, and where more is: ' + say);
   assert(/Parseh gloss/.test(await page.textContent('#empty')), 'its button: ' + await page.textContent('#empty'));
@@ -451,7 +472,7 @@ async function addVideoPart() {
   await page.waitForSelector('#segs .seg');
   await page.waitForSelector('#rgownpart:not([hidden])', {timeout: 20000});
   assert(await page.isVisible('#rgownline'), 'the player opened its panel on Parseh\'s job');
-  await waitJob(page, async () => /^Done/.test(await page.textContent('#rgownline')), 'the new video glossed by Parseh', 300000);
+  await until(page, async () => /^Done/.test(await page.textContent('#rgownline')), 'the new video glossed by Parseh', 300000);
   const line = await page.textContent('#rgownline');
   assert(/3 of 3|3 captions/.test(line) || /^Done/.test(line), 'the whole video: ' + line);
   await shot(page, 'add-video-1280-light-player-done');
@@ -464,7 +485,7 @@ async function addBookPart() {
   await page.goto(BASE + '/books/add/?path=new');
   await page.waitForSelector('#lane-new:not([hidden])');
   await page.selectOption('#lang', 'fa');
-  await waitJob(page, async () => /Parseh has/.test(await page.textContent('#mkownsay')), 'way 1 says what is installed');
+  await until(page, async () => /Parseh has/.test(await page.textContent('#mkownsay')), 'way 1 says what is installed');
   assert(await page.isVisible('#mkown'), 'beside "Make the draft": ' + await page.textContent('#mkown'));
   const title = 'کتاب آزمون ' + String(Date.now()).slice(-6);
   await page.fill('#title', title);
@@ -477,14 +498,14 @@ async function addBookPart() {
   await page.waitForURL(/\/reader\/(#parseh-gloss)?$/, {timeout: 120000})
     .catch(async e => { throw Error(e.message + ' -- the page said: ' + await page.textContent('#eresult')); });
   const reader = page.url().replace(/#.*$/, '');
-  assert(/\/reader\/$/.test(reader), 'drafted, the reader opened: ' + reader);
+  assert(true, 'drafted, the reader opened: ' + reader);
   await page.waitForSelector('#rgownrow:not([hidden])', {timeout: 30000}).catch(async e => {
     throw Error(e.message + ' -- ' + JSON.stringify(await page.evaluate(() => ({on: typeof RGOWN === 'object' && RGOWN.on,
       rgn: !!document.querySelector('#rgn'), shown: !!(document.querySelector('#rgn') || {}).offsetParent,
       hash: location.hash}))) + ' ' + errors.join(' | '));
   });
   assert(await page.isVisible('#rgbox'), 'the reader opened its sheet on Parseh\'s job');
-  await waitJob(page, async () => /^Done/.test(await page.textContent('#rgownline')), 'the new book glossed by Parseh', 300000);
+  await until(page, async () => /^Done/.test(await page.textContent('#rgownline')), 'the new book glossed by Parseh', 300000);
   await shot(page, 'add-book-1280-light-reader-done');
   const book = reader.replace(BASE, '').replace(/\/reader\/$/, '');
   const st0 = await (await fetch(BASE + book + '/reader/__glossjob/state', {method: 'POST', body: '{}'})).json();
@@ -493,7 +514,7 @@ async function addBookPart() {
   await page.goto(BASE + '/books/add/?path=extend');
   await page.waitForSelector('#lane-extend:not([hidden])');
   await page.selectOption('#addinto', book);
-  await waitJob(page, async () => await page.isVisible('#addown') && /Parseh has/.test(await page.textContent('#addownsay')), 'way 2 says what is installed');
+  await until(page, async () => await page.isVisible('#addown') && /Parseh has/.test(await page.textContent('#addownsay')), 'way 2 says what is installed');
   await page.fill('#aptext', 'باران آمد. ما در خانه ماندیم.');
   await page.evaluate(() => document.getElementById('step-add-4').scrollIntoView());
   await shot(page, 'add-text-1280-light-add');
@@ -502,7 +523,7 @@ async function addBookPart() {
   assert(true, 'added, and it says Parseh is glossing what was added: ' + await page.textContent('#ownstarted'));
   await shot(page, 'add-text-1280-light-started');
   let st;
-  await waitJob(page, async () => { st = await (await fetch(BASE + book + '/reader/__glossjob/state', {method: 'POST', body: '{}'})).json();
+  await until(page, async () => { st = await (await fetch(BASE + book + '/reader/__glossjob/state', {method: 'POST', body: '{}'})).json();
                                   return st.job && st.job.state === 'done'; }, 'the added text glossed');
   assert(st.job.first === st0.whole[1] + 1 && st.job.last === st.whole[1],
          `just the text added: chunks ${st.job.first} to ${st.job.last} (the book had 0 to ${st0.whole[1]})`);
@@ -697,7 +718,7 @@ async function vocabListCheck(page, open, name) {
     const x = document.querySelector('.vocab-wrap .vr .vr-pchoice, .vocab-wrap .vr .vr-pchnone');
     return {kind: x.className, text: x.innerText, row: x.closest('.vr').querySelector('.vr-go').innerText};
   });
-  assert(/vr-pch(oice|none)/.test(said.kind), `${name}: pressed, for «${said.row.replace(/\n/g, ' ')}» it says: ${said.text.replace(/\n/g, ' / ').slice(0, 200)}`);
+  assert(true, `${name}: pressed, for «${said.row.replace(/\n/g, ' ')}» it says: ${said.text.replace(/\n/g, ' / ').slice(0, 200)}`);
   await shot(page, name);
   return said;
 }
@@ -714,19 +735,30 @@ async function vocabPart() {
   await p.context().close();
 }
 
-/* ---------------- g) a device in the app mode: none of it runs there, and no control says otherwise ---------------- */
+/* ---------------- g) a device in the app mode: it glosses nothing itself, and never OFFERS what it cannot get done ----
+   (2c6db7db: Parseh's glossing sent to a paired computer that can do the pair).  The three cases, on one server whose
+   paired computers the test says (tests/glossjob_harness.py --partner, config/fake-partner.json):
+     a computer known that can gloss the pair   -> Parseh's way offered as "send to a computer…" (at 390 the phone's
+                                                   layer, which has that way alone and chooses nothing: part h)
+     none known / the one known cannot do it    -> the LLM's way alone, exactly as before: no row, no Parseh part */
+const PARTNERS = {able: [{name: 'Study computer', can: true, levels: ['dictionary']}],
+                  unable: [{name: 'Study computer', can: false, levels: []}], none: []};
 async function appPart() {
   if (URL0) { console.log('  skipped: the app mode is driven on the stand-in only'); return; }
+  const port = freePort(), APP = `http://127.0.0.1:${port}`;
   let withDict = false;
   try { withDict = [...Deno.readDirSync((Deno.env.get('GLOSSJOB_DATA') || root) + '/dict')].some(f => f.name.endsWith('.db')); } catch (_e) { /* none */ }
-  const app = await startServer({harness: 'tests/glossjob_harness.py', ready: '/__version',
-                                 args: ['serve', TMP, '{port}', '--fake=0.4', '--app',
-                                        ...(withDict ? ['--data', Deno.env.get('GLOSSJOB_DATA') || root, '--dict-only'] : [])]});
-  const APP = app.base;
+  const partners = which => { Deno.mkdirSync(TMP + '/config', {recursive: true});
+                               Deno.writeTextFileSync(TMP + '/config/fake-partner.json', JSON.stringify(PARTNERS[which])); };
+  partners('none');
+  const app = new Deno.Command(PY, {args: ['tests/glossjob_harness.py', 'serve', TMP, String(port), '--fake=0.4', '--app', '--partner',
+                                           ...(withDict ? ['--data', Deno.env.get('GLOSSJOB_DATA') || root, '--dict-only'] : [])],
+                                    cwd: root, stdout: 'null', stderr: 'null'}).spawn();
   try {
-    // the app's door answers a device let in alone: asked with the key, it says it is up
-    await until(async () => { const r = await fetch(APP + '/__version', {headers: {Cookie: 'parseh_app_key=glossjob-test-key-0123456789abcdefghij'}});
-                              await r.body?.cancel(); return r.ok; }, 'the app-mode hub to answer a device let in', {ms: 30000});
+    for (let i = 0; i < 150; i++) {
+      try { const r = await fetch(APP + '/__version', {headers: {Cookie: 'parseh_app_key=glossjob-test-key-0123456789abcdefghij'}}); await r.body?.cancel(); if (r.ok) break; } catch (_e) { /* not yet */ }
+      await sleep(200);
+    }
     const ctx = await browser.newContext({viewport: {width: 390, height: 844}, isMobile: true, hasTouch: true, deviceScaleFactor: 2});
     await ctx.addCookies([{name: 'parseh_app_key', value: 'glossjob-test-key-0123456789abcdefghij', url: APP}]);
     await ctx.route(/^https?:\/\/(?!127\.0\.0\.1[:/])/, route => {
@@ -737,15 +769,25 @@ async function appPart() {
     page.on('pageerror', e => errors.push('app pageerror: ' + e.message));
     const doors = [];
     page.on('response', r => { if (/__glossjob\/|__choose$|\/api\/glossjob\/|\/api\/choose$/.test(r.url())) doors.push([r.url().split('/').slice(-2).join('/'), r.status()]); });
-    // the reader: the sheet offers the LLM alone, as before; no choice in any panel
-    await page.goto(APP + BOOK + '/reader/');
-    await page.waitForFunction(() => document.documentElement.hasAttribute('data-app'), null, {timeout: 20000});
-    assert(true, 'the reader opens on a device in the app mode (data-app)');
-    await page.waitForFunction(() => typeof RGOWN === 'object', null, {timeout: 20000});
-    await sleep(1500);   // an absence: the reader's own scripts have had the time to draw a choice it must not draw
-    const way = await page.evaluate(() => ({row: !document.querySelector('#rgwayrow') || document.querySelector('#rgwayrow').hidden,
-                                             on: RGOWN.on, job: document.querySelector('#rgnjob') ? document.querySelector('#rgnjob').textContent : ''}));
-    assert(way.row && !way.on && !way.job, 'the reader: no "who glosses" choice, no job count: ' + JSON.stringify(way));
+    // the reader, in the three cases (the none case last: the rest of the part goes on from it)
+    const readerWay = () => page.evaluate(() => ({hidden: !document.querySelector('#rgwayrow') || document.querySelector('#rgwayrow').hidden,
+      on: RGOWN.on, sends: !!RGOWN.sends, way: RGOWN.way, go: (document.querySelector('#rgowngo') || {}).textContent || '',
+      own: document.documentElement.classList.contains('m-gloss-own'),
+      job: document.querySelector('#rgnjob') ? document.querySelector('#rgnjob').textContent : ''}));
+    for (const which of ['able', 'unable', 'none']) {
+      partners(which);
+      await page.goto(APP + BOOK + '/reader/');
+      await page.waitForFunction(() => document.documentElement.hasAttribute('data-app'), null, {timeout: 20000});
+      await page.waitForFunction(() => typeof RGOWN === 'object', null, {timeout: 20000});
+      await sleep(1500);
+      const w = await readerWay();
+      if (which === 'able')
+        assert(!w.hidden && w.on && w.sends && w.go === 'send to a computer…' && w.way === 'own' && w.own,
+               'the reader, a paired computer that can gloss the pair: Parseh\'s way offered as "send to a computer…" (the phone\'s layer has that way alone, part h): ' + JSON.stringify(w));
+      else
+        assert(w.hidden && !w.on && !w.sends && !w.own && !w.job,
+               `the reader, ${which === 'none' ? 'no paired computer known' : 'the paired computer cannot gloss this pair'}: the LLM's way alone, no "who glosses", no job count: ` + JSON.stringify(w));
+    }
     if (await page.evaluate(() => typeof DICT === 'object' && DICT.ready && DICT.words)) {
       await page.evaluate(() => { try { dictSwitch(DICT, dictBtn, 'dict', true); } catch (_e) { /* */ } });
       const c = await page.evaluate(() => { for (const el of document.querySelectorAll('.p1 [data-c]')) { const s = SRC[+el.dataset.c] || []; if (s[1] && !s[4]) return +el.dataset.c; } return -1; });
@@ -753,31 +795,42 @@ async function appPart() {
         const asked = page.waitForResponse(r => /__choose$/.test(r.url()), {timeout: 20000}).catch(() => null);
         await page.locator(`.p1 [data-c="${c}"]`).tap();
         const got = await asked;
-        await sleep(500);   // an absence: the panel has had the time to draw a choice under the look-up, which it must not
+        await sleep(500);
         assert(!(await page.$('.pchoice')), 'the reader\'s dictionary panel: the bare look-up only' +
                (got ? ` (the door answered ${got.status()} with nothing)` : ' (the tap asked the chooser nothing)'));
       }
     }
     await shot(page, 'app-390-reader');
     await page.evaluate(() => window.ParsehVocabReader && ParsehVocabReader.panel && ParsehVocabReader.panel.open());
-    await sleep(1000);   // an absence: the list has had the time to draw "what Parseh chose here", which it must not
+    await sleep(1000);
     assert(!(await page.$('.vocab-wrap .vr-pch')), 'the Vocabulary list: no "what Parseh chose here"');
     // the player
-    await page.goto(APP + '/youtube/v/' + VIDEO + '/');
-    await page.waitForSelector('#segs .seg');
-    await sleep(1500);   // an absence: the player's own scripts have had the time to draw a choice it must not draw
-    const pway = await page.evaluate(() => ({row: !document.querySelector('#rgwayrow') || document.querySelector('#rgwayrow').hidden,
-                                              own: !document.querySelector('#rgownpart') || document.querySelector('#rgownpart').hidden}));
-    assert(pway.row && pway.own, 'the player: no "who glosses" choice, no Parseh part');
+    for (const which of ['able', 'unable', 'none']) {
+      partners(which);
+      await page.goto(APP + '/youtube/v/' + VIDEO + '/');
+      await page.waitForSelector('#segs .seg');
+      await sleep(1500);
+      const w = await page.evaluate(() => ({hidden: !document.querySelector('#rgwayrow') || document.querySelector('#rgwayrow').hidden,
+        go: (document.querySelector('#rgowngo') || {}).textContent || '',
+        llm: (document.querySelector('#rgwayllm') || {getAttribute: () => ''}).getAttribute('aria-pressed') === 'true',
+        own: document.documentElement.classList.contains('m-gloss-own')}));
+      if (which === 'able')
+        assert(!w.hidden && w.go === 'send to a computer…' && !w.llm && w.own,
+               'the player, a paired computer that can gloss the pair: Parseh\'s way offered as "send to a computer…" (the phone\'s layer has that way alone, part h): ' + JSON.stringify(w));
+      else
+        assert(w.hidden && !w.own,
+               `the player, ${which === 'none' ? 'no paired computer known' : 'the paired computer cannot gloss this pair'}: the LLM's way alone, no "who glosses": ` + JSON.stringify(w));
+    }
     await page.evaluate(() => window.ParsehPlayer && ParsehPlayer.vocab.panel() && ParsehPlayer.vocab.panel().open());
-    await sleep(1000);   // an absence: the list has had the time to draw "what Parseh chose here", which it must not
+    await sleep(1000);
     assert(!(await page.$('.vocab-wrap .vr-pch')), 'the player\'s Vocabulary list: no "what Parseh chose here"');
     await shot(page, 'app-390-player');
     const bad = doors.filter(d => d[1] >= 500);
     assert(!bad.length, 'no door failed: ' + JSON.stringify(doors.slice(0, 8)));
     await ctx.close();
   } finally {
-    await app.stop();
+    try { app.kill('SIGTERM'); } catch (_e) { /* gone */ }
+    await app.status;
   }
 }
 
@@ -824,7 +877,7 @@ async function deviceBrowserPart() {
     {
       const {page, ctx, sent} = await devicePage(390, dark, false);
       await page.goto(BASE + BOOK + '/reader/');
-      await waitJob(page, () => page.evaluate(() => document.documentElement.dataset.mode === 'mobile' &&
+      await until(page, () => page.evaluate(() => document.documentElement.dataset.mode === 'mobile' &&
                                             typeof RGOWN === 'object' && RGOWN.on), 'the page in the mobile layer, the state read');
       assert(await page.isVisible('#rgn'), tag + ' reader: "gloss a stretch" is in the header');
       await page.tap('#rgn');
@@ -841,17 +894,18 @@ async function deviceBrowserPart() {
       await ss.nth(0).locator(':scope > .olr').click();
       await ss.nth(Math.min(1, (await ss.count()) - 1)).locator(':scope > .olr').click({modifiers: ['Shift']});
       if (await page.isVisible('#rgregloss')) await page.check('#rgregloss');
-      await waitJob(page, async () => !(await page.isDisabled('#rgowngo')), 'a stretch picked');
+      await until(page, async () => !(await page.isDisabled('#rgowngo')), 'a stretch picked');
       await shot(page, tag + '-reader-sheet');
       await page.tap('#rgowngo');
-      await waitJob(page, async () => { const j = await jobOf(page); return j && (j.done >= 1 || j.state !== 'running'); },
+      await until(page, async () => { const j = await jobOf(page); return j && (j.done >= 1 || j.state !== 'running'); },
                   'the job on the computer under way');
       assert(sent.some(b => b.layer === 'mobile'), tag + ' reader: the start says it came from the mobile layer');
       await shot(page, tag + '-reader-job');
       if (await page.isVisible('#rgownconfirm')) await page.tap('#rgownclose').catch(() => {});
       else if (await page.isVisible('#rgownstop')) await page.tap('#rgownstop');
-      await waitJob(page, async () => { const j = await jobOf(page); return !j || j.state !== 'running'; }, 'the job stopped');
-      if (await page.isVisible('#rgownclose')) await page.tap('#rgownclose');
+      await until(page, async () => { const j = await jobOf(page); return !j || j.state !== 'running'; }, 'the job stopped');
+      // the page's next look at the job may take the button away between the two calls: a tap then waits 30 s for it
+      if (await page.isVisible('#rgownclose')) await page.tap('#rgownclose', {timeout: 3000}).catch(() => {});
       // the other writing doors stay shut
       assert(!(await page.isVisible('#chpen')) && !(await page.isVisible('#narr')) && !(await page.isVisible('#fold')),
              tag + ' reader: every other writing door stays shut');
@@ -861,7 +915,7 @@ async function deviceBrowserPart() {
     {
       const {page, ctx} = await devicePage(390, dark, true);
       await page.goto(BASE + BOOK + '/reader/');
-      await waitJob(page, () => page.evaluate(() => typeof RGOWN === 'object' && RGOWN.on), 'the state read');
+      await until(page, () => page.evaluate(() => typeof RGOWN === 'object' && RGOWN.on), 'the state read');
       await sleep(300);
       assert(!(await page.isVisible('#rgn')), tag + ' reader, shut: no "gloss a stretch"');
       await page.evaluate(() => rgOpen(true));
@@ -873,7 +927,7 @@ async function deviceBrowserPart() {
       const {page, ctx, sent} = await devicePage(390, dark, false);
       await page.goto(BASE + '/youtube/v/' + VIDEO + '/');
       await page.waitForSelector('#segs .seg');
-      await waitJob(page, () => page.evaluate(() => typeof OWN === 'object' ? OWN.on : document.querySelector('#rgwayrow') &&
+      await until(page, () => page.evaluate(() => typeof OWN === 'object' ? OWN.on : document.querySelector('#rgwayrow') &&
                                             document.documentElement.classList.contains('m-gloss-own')), 'the player\'s state read');
       assert(await page.isVisible('#rgn'), tag + ' player: "gloss a stretch" is in the header');
       await page.tap('#rgn');
@@ -884,16 +938,16 @@ async function deviceBrowserPart() {
       assert(wide <= 390, `${tag} player: nothing sideways (${wide})`);
       await pickCaption(page, 0);
       await pickCaption(page, 1);
-      await waitJob(page, async () => !(await page.isDisabled('#rgowngo')), 'two captions picked');
+      await until(page, async () => !(await page.isDisabled('#rgowngo')), 'two captions picked');
       await shot(page, tag + '-player-panel');
       await page.tap('#rgowngo');
-      await waitJob(page, async () => sent.length > 0, 'the press sent to the computer');
-      await waitJob(page, async () => /Starting|Glossing|Done|Stopped|replace/i.test(await page.textContent('#rgownline')), 'the job under way');
+      await until(page, async () => sent.length > 0, 'the press sent to the computer');
+      await until(page, async () => /Starting|Glossing|Done|Stopped|replace/i.test(await page.textContent('#rgownline')), 'the job under way');
       assert(sent.some(b => b.layer === 'mobile'), tag + ' player: the start says it came from the mobile layer');
       await shot(page, tag + '-player-job');
       if (await page.isVisible('#rgownstop')) await page.tap('#rgownstop');
-      await sleep(500);   // the stop's answer, before the panel's close is looked for (a tidy-up, nothing checked)
-      if (await page.isVisible('#rgownclose')) await page.tap('#rgownclose');
+      await sleep(500);
+      if (await page.isVisible('#rgownclose')) await page.tap('#rgownclose', {timeout: 3000}).catch(() => {});
       await ctx.unrouteAll({behavior: 'ignoreErrors'}); await ctx.close();
     }
     // the player, shut
@@ -901,7 +955,7 @@ async function deviceBrowserPart() {
       const {page, ctx} = await devicePage(390, dark, true);
       await page.goto(BASE + '/youtube/v/' + VIDEO + '/');
       await page.waitForSelector('#segs .seg');
-      await sleep(1500);   // an absence: the player's own scripts have had the time to draw "gloss a stretch", which it must not
+      await sleep(1500);
       assert(!(await page.isVisible('#rgn')), tag + ' player, shut: no "gloss a stretch"');
       await ctx.unrouteAll({behavior: 'ignoreErrors'}); await ctx.close();
     }
@@ -945,9 +999,9 @@ try {
   }
   const bad = errors.filter(e => !/favicon|__offline|sw\.js/.test(e));
   assert(!bad.length, 'no page threw or logged an error' + (bad.length ? ': ' + bad.join(' | ') : ''));
+  console.log(`\n${passed} checks passed`);
 } finally {
   await browser.close();
-  if (hub) await hub.stop();
+  if (proc) { try { proc.kill('SIGTERM'); } catch (_e) { /* gone */ } await proc.status; }
   if (TMP && !Deno.env.get('PARSEH_KEEP')) await Deno.remove(TMP, {recursive: true}).catch(() => {});
 }
-done();

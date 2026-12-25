@@ -63,14 +63,14 @@
    "joint": true,
    "similar": false,
    "why": "needs both translators for this pair; the new line measured better; similar off until eval-c's row",
-   "measured": "the coordinator's rows, 2026-12-25"
+   "measured": "the coordinator's rows, 2026-12-25; the light rule (similar): eval-c fresh sentences, 391 chunks, LaBSE margin 0.02, changed lines read blind by two readers, better / same / worse 15 / 19 / 15, strict wrong 5 -> 10 -> similar off"
   },
   {
    "pair": "en-ca",
    "joint": true,
    "similar": false,
    "why": "the new line measured better with NLLB alone (no second translator has Catalan)",
-   "measured": "eval-c, development 150, one translator: strict wrong 27 -> 11; the coordinator, 2026-12-25",
+   "measured": "eval-c, development 150, one translator: strict wrong 27 -> 11; the coordinator, 2026-12-25; the light rule not measured: similar off",
    "translators": 1
   },
   {
@@ -78,42 +78,42 @@
    "joint": true,
    "similar": false,
    "why": "needs both translators for this pair; the new line measured better; similar off until eval-c's row",
-   "measured": "the coordinator's rows, 2026-12-25"
+   "measured": "the coordinator's rows, 2026-12-25; the light rule (similar): eval-c fresh sentences, 391 chunks, LaBSE margin 0.02, changed lines read blind by two readers, better / same / worse 26 / 27 / 24, strict wrong 10 -> 11 -> similar off"
   },
   {
    "pair": "en-tr",
    "joint": true,
-   "similar": false,
+   "similar": true,
    "why": "needs both translators for this pair; the new line measured better; similar off until eval-c's row",
-   "measured": "the coordinator's rows, 2026-12-25"
+   "measured": "the coordinator's rows, 2026-12-25; the light rule (similar): eval-c fresh sentences, 391 chunks, LaBSE margin 0.02, changed lines read blind by two readers, better / same / worse 25 / 31 / 12, strict wrong 16 -> 8 -> similar on"
   },
   {
    "pair": "en-hi",
    "joint": true,
    "similar": false,
    "why": "needs both translators for this pair; the new line measured better; similar off until eval-c's row",
-   "measured": "the coordinator's rows, 2026-12-25"
+   "measured": "the coordinator's rows, 2026-12-25; the light rule not measured: similar off"
   },
   {
    "pair": "en-fa",
    "joint": true,
    "similar": false,
    "why": "needs both translators for this pair; the new line measured better; similar off until eval-c's row",
-   "measured": "the coordinator's rows, 2026-12-25"
+   "measured": "the coordinator's rows, 2026-12-25; the light rule (similar): eval-c fresh sentences, 391 chunks, LaBSE margin 0.02, changed lines read blind by two readers, better / same / worse 26 / 35 / 18, strict wrong 22 -> 19 (1.4 to 1: under the bar) -> similar off"
   },
   {
    "pair": "en-de",
    "joint": true,
    "similar": false,
    "why": "needs both translators for this pair; the new line measured better; similar off until eval-c's row",
-   "measured": "the coordinator's rows, 2026-12-25"
+   "measured": "the coordinator's rows, 2026-12-25; the light rule not measured: similar off"
   },
   {
    "pair": "en-fr",
    "joint": true,
    "similar": false,
    "why": "needs both translators for this pair; the new line measured better; similar off until eval-c's row",
-   "measured": "the coordinator's rows, 2026-12-25"
+   "measured": "the coordinator's rows, 2026-12-25; the light rule not measured: similar off"
   },
   {
    "pair": "ca-en",
