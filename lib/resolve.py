@@ -315,6 +315,33 @@ def _engine(code, form, variety):
     return out
 
 
+def _affix_routes(form, L):
+    return [r for r in lookup._routes(form, L) if r.kind != "surface"]
+
+
+def _safe_routes(form, L):
+    """The affix routes whose every rule is marked "safe": a route's chain is rebuilt from _routes' own answer (the
+    route it was peeled from is the one whose form the same rule turns into it), so _routes itself is not changed."""
+    routes = lookup._routes(form, L)
+    safe, out = {r.form for r in routes if r.kind == "surface"}, []
+    for r in routes:
+        if r.kind == "surface" or not (r.rule or {}).get("safe"):
+            continue
+        if any(lookup._peel(p, r.rule) == r.form for p in safe):
+            safe.add(r.form)
+            out.append(r)
+    return out
+
+
+def _label(route):
+    """What a page shows for a candidate a rule found ("جميع, with ال‑"): the rule's "label", with {stem} and {affix}."""
+    rule = route.rule or {}
+    lab = rule.get("label")
+    if not lab:
+        return ""
+    return lab.replace("{stem}", route.form).replace("{affix}", rule.get("suffix") or rule.get("prefix") or "")
+
+
 # ---------------------------------------------------------------- the answer
 
 def find(code, form, *, sources=None, variety=None, analyze=True):
@@ -353,19 +380,21 @@ def find(code, form, *, sources=None, variety=None, analyze=True):
             best[key] = _derived(code, key, kind, x, c, _pointed(code, key, kind, x, c, got))
     if not known and engine is not None:
         known = bool(_engine_heads(engine, form) or _engine_form_heads(engine, form))
-    if not known:
-        L = languages.get_or_default(lc)
-        for key, kind, x, c in srcs:
-            if key in best or kind == "engine":
-                continue
-            for r in lookup._routes(form, L):
-                if r.kind == "surface":
-                    continue
-                got = _written(code, key, kind, x, c, r.form, []) or _forms(code, key, kind, x, c, r.form, engine, [])
-                if got:
-                    best[key] = _derived(code, key, kind, x, c, _pointed(code, key, kind, x, c, [
-                        dict(cd, depth=PEEL, how=cd["how"] + [_step("peel", r.how)]) for cd in got]))
-                    break
+    L = languages.get_or_default(lc)
+    for key, kind, x, c in srcs:
+        if key in best or kind == "engine":
+            continue
+        # THE PEEL, the one guess.  Where no dictionary of the language holds the form (depths 0-2), every route;
+        # where one does, only a route of rules the data marks SAFE (a closed clitic or particle whose removal leaves
+        # a word: the coordinator's ruling, 12-25) -- each candidate labelled, never certain.
+        for r in (_safe_routes(form, L) if known else _affix_routes(form, L)):
+            got = _written(code, key, kind, x, c, r.form, []) or _forms(code, key, kind, x, c, r.form, engine, [])
+            if got:
+                label = _label(r)
+                best[key] = _derived(code, key, kind, x, c, _pointed(code, key, kind, x, c, [
+                    dict(cd, depth=PEEL, how=cd["how"] + [_step("peel", r.how)], **({"label": label} if label else {}))
+                    for cd in got]))
+                break
     return [cd for key, _kind, _x, _c in srcs for cd in best.get(key, ())]
 
 

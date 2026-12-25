@@ -99,6 +99,23 @@ class Persian(Own):
                          [("خوردنی", "derived", "a verbal noun of خوردنی"), ("خوردن", "form-row",
                                                                              got[1]["how"][-1]["detail"])])
 
+    def test_a_safe_reduction_is_tried_where_another_dictionary_holds_the_word_and_says_so(self):
+        # the coordinator's ruling (12-25): another dictionary holds کتابها as written, so the guarded peel stops; a rule
+        # marked safe in the data is still tried in this source, and its candidate carries the rule's label
+        def rules(L, safe):
+            return {"affixes": [{"suffix": "ها", "note": "the plural ها taken off", "safe": safe,
+                                 "label": "{stem}, with {affix}"}]}
+        for safe, want in ((True, [("کتاب", "کتاب, with ها")]), (False, [])):
+            with mock.patch.object(resolve, "_sources", side_effect=lambda code, s: [
+                     ("fa", "engine", None, mock.MagicMock())] + [
+                     ("fa." + x["key"], "own", x, c) for x, c in owndict._open("fa")]), \
+                 mock.patch.object(resolve, "_engine", return_value=[]), \
+                 mock.patch.object(resolve, "_engine_heads", return_value=[(1, "کتابها")]), \
+                 mock.patch.object(resolve, "_engine_form_heads", return_value=[]), \
+                 mock.patch.object(resolve.lookup, "rules", side_effect=lambda L: rules(L, safe)):
+                got = resolve.find("fa", "کتابها", analyze=False)
+            self.assertEqual([(c["headword"], c.get("label")) for c in got], want)
+
     def test_a_pointer_leads_to_the_entry_it_names_and_keeps_its_own(self):
         # «جِ قانون»: the plural's own line stays, and قانون is reached from it
         self.assertEqual(self.found("قوانین"), [("fa.wiktionary", "قوانین", 0, ["as-written"]),
