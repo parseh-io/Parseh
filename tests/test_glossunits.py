@@ -294,10 +294,9 @@ class Base(unittest.TestCase):
                   mock.patch.object(glossunits, "pack_compounds", lambda code: set())):    # no pack
             p.start()
             self.addCleanup(p.stop)
-        for cache in (glossunits._ENTRIES, glossunits._LOOKED, glossunits._STRESSED, glossunits._LEMMA_INDEX,
-                      glossunits._PACKS, getattr(glossunits, "_READS", {}), glossunits._COMPOUND_OF):
-            cache.clear()
-        lookup._CONNS.__dict__.clear()
+        self.clear_caches()
+        self.addCleanup(self.clear_caches)     # (cleanups run last first: after the fixture's folder is gone and
+        # DICT_DIR is back, no read of the fixture stays behind for a test on the installed dictionaries)
         make_dict(lookup.path_for("fa"), FA)
         make_dict(lookup.path_for("it"), IT)
         make_dict(lookup.path_for("tr"), TR)
@@ -338,6 +337,15 @@ class Base(unittest.TestCase):
             db.execute("UPDATE form SET note = ? WHERE form = ?", (note, form))
         db.commit()
         db.close()
+
+    @staticmethod
+    def clear_caches():
+        """Every cache that holds a read of a dictionary: emptied before the fixture is made and again after it is
+        gone (PrefixApartInACompound, run after Contract, found _ENTRIES built from the fixture's eight rows)."""
+        for cache in (glossunits._ENTRIES, glossunits._LOOKED, glossunits._STRESSED, glossunits._LEMMA_INDEX,
+                      glossunits._PACKS, getattr(glossunits, "_READS", {}), glossunits._COMPOUND_OF):
+            cache.clear()
+        lookup._CONNS.__dict__.clear()
 
     def read(self, code, text):
         got = glossunits.read(code, text, analysis=False)
