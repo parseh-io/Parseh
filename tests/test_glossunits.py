@@ -2297,6 +2297,16 @@ class Japanese(Base):
                          [("ジョルジョ", "name"), ("カルロッタ", "name")])
 
     @unittest.skipUnless(__import__("segmenter").available("ja"), "SudachiPy is not installed here")
+    def test_a_figure_opens_no_name(self):
+        # the cutter tags 二十歩 «twenty steps» a surname: a word that opens on a figure stays its figure's word
+        make_dict(lookup.path_for("ja"), [(1, "二十", "num", "twenty", []), (2, "庭", "noun", "garden", []),
+                                          (3, "に", "particle", "to", [])])
+        lookup._CONNS.__dict__.clear()
+        glossunits._LOOKED.clear()
+        got = glossunits.units("ja", "庭に二十歩")
+        self.assertEqual([(u["lemma"], u["kind"]) for u in got if u["words"][0] == "二十歩"], [("二十", "word")])
+
+    @unittest.skipUnless(__import__("segmenter").available("ja"), "SudachiPy is not installed here")
     def test_a_cutters_word_is_kept_where_its_lemma_is_known(self):
         # ありません has no form row; its pieces by longest match are each a word (ありま «Arima», a name; せん «battle»)
         # but the cutter's lemma ある is known: the cutter's word, never a name made of its piece

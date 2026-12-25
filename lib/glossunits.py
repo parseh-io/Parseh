@@ -3350,9 +3350,11 @@ def _names(code, words, R, L, gram, known=None):
         same = [h for h in hits if lookup._fold(h.get("headword") or "", L).replace(lookup.NUQTA, "") ==
                 w["fold"].replace(lookup.NUQTA, "")]       # (दिमाग is दिमाग़, the same word: no name for the nuqta)
         if not L.spaced and hits and not same and (
-                (lookup.cut_name(w["word"]) and not lookup.known(code, w["word"]))
+                (lookup.cut_name(w["word"]) and not lookup.known(code, w["word"]) and
+                 not all((h.get("pos") or "") == "num" for h in hits))
                 or (lookup.cut_lemma(w["word"]) and all((h.get("pos") or "") in NAME_POS for h in hits))):
-            # the cutter's word found only by a piece of it: a name the cutter tags that no entry has whole
+            # the cutter's word found only by a piece of it: a name the cutter tags that no entry has whole, its piece
+            # no figure (二十歩 «twenty steps», which SudachiPy tags a surname, stays 二十)
             # (ジョバンニ: no ジョ; カムパネルラ: no カム, カメラ), or a word
             # the cutter lemmatises whose only hits are a piece's names (ありません: no ありま, 有馬) -- the piece
             # is no lemma of it
