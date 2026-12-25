@@ -32,6 +32,7 @@ class Persian(Own):
                             ("نگه", "مخفف نگاه."), ("نگاه", "نظر انداختن."), ("دادن", "بخشیدن.")):
             w.add({"word": word, "pos": "noun", "senses": [sense(gloss)]})
         w.form("می" + ZW + "دهد", "دادن", ["present"])
+        w.form("نگاهی", "نگاه", ["indefinite"])
         w.close({"name": "Persian Wiktionary", "rules": "2", "language": "fa"})
 
     def found(self, form, **kw):
@@ -48,6 +49,124 @@ class Persian(Own):
         self.assertEqual([(c["headword"], c["how"][0]["step"]) for c in got], [("دادن", "form-row")])
         self.assertIn("دادن", got[0]["how"][0]["detail"])
 
+    def test_a_bilingual_form_rows_headword_may_be_only_a_form_here(self):
+        # Arabic لديه: the engine dictionary's form row names لدى, which the own dictionary holds only as a form row
+        # of another word -- the head is followed through this source's own form rows too (ar 83 forms lost, 12-25)
+        engine = mock.MagicMock()
+        with mock.patch.object(resolve, "_engine_form_heads",
+                               side_effect=lambda c, w: [(1, "نگاهی", "")] if w == "نگاهیش" else []), \
+             mock.patch.object(resolve, "_sources", side_effect=lambda code, s: [
+                 x for x in [("fa", "engine", None, engine)] + [
+                     ("fa." + x["key"], "own", x, c) for x, c in owndict._open("fa")] if s is None or x[0] in s]), \
+             mock.patch.object(resolve, "_engine_heads", return_value=[]):
+            got = resolve.find("fa", "نگاهیش", sources=["fa.wiktionary"], analyze=False)
+        self.assertEqual([(c["headword"], c["how"][-1]["step"]) for c in got], [("نگاه", "bilingual-form")])
+
+    def test_a_bilingual_form_rows_headword_is_looked_for_in_its_spellings(self):
+        # Hindi मंज़िलें: the engine's form row names मंज़िल, which the own dictionary spells मंजिल (the forms lane,
+        # 12-25): the head's letters variants are asked, and the answer says which spelling it took
+        engine = mock.MagicMock()
+        with mock.patch.object(resolve, "_engine_form_heads",
+                               side_effect=lambda c, w: [(1, "کتیب", "")] if w == "کتیبها" else []), \
+             mock.patch.object(resolve, "_variants",
+                               side_effect=lambda code, w: [("کتاب", "a test spelling")] if w == "کتیب" else []), \
+             mock.patch.object(resolve, "_sources", side_effect=lambda code, s: [
+                 x for x in [("fa", "engine", None, engine)] + [
+                     ("fa." + x["key"], "own", x, c) for x, c in owndict._open("fa")] if s is None or x[0] in s]), \
+             mock.patch.object(resolve, "_marks_only", return_value=True), \
+             mock.patch.object(resolve, "_engine_heads", return_value=[]):
+            got = resolve.find("fa", "کتیبها", sources=["fa.wiktionary"], analyze=False)
+        self.assertEqual([(c["headword"], c["how"][-1]["step"], c["depth"]) for c in got],
+                         [("کتاب", "bilingual-form", resolve.FORM)])
+        self.assertIn("a test spelling", got[0]["how"][-1]["detail"])
+
+    def test_only_a_spelling_that_differs_in_its_marks(self):
+        # Hindi मंज़िल -> मंजिल (the nukta) is the same letters; Arabic سيد -> سئد (ئ for ي) or Chinese 路 -> 𰉣 is not
+        self.assertTrue(resolve._marks_only("मंज़िल", "मंजिल"))
+        self.assertTrue(resolve._marks_only("इंतज़ार", "इंतजार"))
+        self.assertFalse(resolve._marks_only("سيد", "سئد"))
+        self.assertFalse(resolve._marks_only("路", "𰉣"))
+
+    def test_the_engine_dictionary_answers_exactly_what_look_up_finds(self):
+        # step 2: the engine's candidates are look_up's own hits, in its order, each with how look_up reached it
+        answers = {"کتاب‌ها": {"words": [{"hits": [{"entry": 7, "headword": "کتاب", "note": ""}],
+                                          "via": "without the plural ها", "kind": "affix"}]},
+                   "کتاب": {"words": [{"hits": [{"entry": 7, "headword": "کتاب", "note": ""}],
+                                       "via": "as written", "kind": "surface"}]},
+                   "میدهد": {"words": [{"hits": [{"entry": 9, "headword": "دادن", "note": "present"}],
+                                        "via": "as written", "kind": "surface"}]}}
+        with mock.patch.object(resolve, "_sources", return_value=[("fa", "engine", None, mock.MagicMock())]), \
+             mock.patch.object(resolve.lookup, "look_up", side_effect=lambda c, w, **k: answers.get(w, {"words": []})):
+            got = lambda w: [(c["id"], c["headword"], c["depth"], c["how"][0]["step"]) for c in resolve.find("fa", w)]
+            self.assertEqual(got("کتاب"), [(7, "کتاب", 0, "as-written")])
+            self.assertEqual(got("کتاب‌ها"), [(7, "کتاب", 4, "peel")])
+            self.assertEqual(got("میدهد"), [(9, "دادن", 2, "form-row")])
+            self.assertEqual(got("هیچ"), [])
+
+    def test_a_derived_head_puts_the_word_it_comes_from_first_and_says_so(self):
+        # the coordinator's ruling 4 (Turkish -mA): a head that ends as the data says and whose base (+ "add") is an
+        # entry of the same source gives that entry first, labelled, and keeps its own second; data, not a word list
+        rows = [{"ends": "ن", "add": "ی", "label": "a verbal noun of {to}"}]
+        with mock.patch.object(resolve, "derived", return_value=rows):
+            got = resolve.find("fa", "می" + ZW + "دهد", analyze=False)       # a form row of دادن
+            # دادن + ی is no entry: nothing is added
+            self.assertEqual([c["headword"] for c in got], ["دادن"])
+        os.remove(owndict.path_for("fa.wiktionary"))
+        w = owndict.Writer(owndict.path_for("fa.wiktionary"), "fa")
+        for word in ("خوردن", "خوردنی"):
+            w.add({"word": word, "pos": "noun", "senses": [sense("خوراک.")]})
+        w.form("خوردنش", "خوردن", ["possessive"])
+        w.close({"name": "Persian Wiktionary", "rules": "2", "language": "fa"})
+        resolve._LEMMAS.clear()
+        with mock.patch.object(resolve, "derived", return_value=rows):
+            got = resolve.find("fa", "خوردنش", analyze=False)
+        self.assertEqual([(c["headword"], c["how"][-1]["step"], c["how"][-1]["detail"]) for c in got],
+                         [("خوردنی", "derived", "a verbal noun of خوردنی"), ("خوردن", "form-row",
+                                                                             got[1]["how"][-1]["detail"])])
+
+    def test_a_safe_reduction_is_tried_where_another_dictionary_holds_the_word_and_says_so(self):
+        # the coordinator's ruling (12-25): another dictionary holds کتابها as written, so the guarded peel stops; a rule
+        # marked safe in the data is still tried in this source, and its candidate carries the rule's label
+        def rules(L, safe):
+            return {"affixes": [{"suffix": "ها", "note": "the plural ها taken off", "safe": safe,
+                                 "label": "{stem}, with {affix}"}]}
+        for safe, want in ((True, [("کتاب", "کتاب, with ها")]), (False, [])):
+            with mock.patch.object(resolve, "_sources", side_effect=lambda code, s: [
+                     ("fa", "engine", None, mock.MagicMock())] + [
+                     ("fa." + x["key"], "own", x, c) for x, c in owndict._open("fa")]), \
+                 mock.patch.object(resolve, "_engine", return_value=[]), \
+                 mock.patch.object(resolve, "_engine_heads", return_value=[(1, "کتابها")]), \
+                 mock.patch.object(resolve, "_engine_form_heads", return_value=[]), \
+                 mock.patch.object(resolve.lookup, "rules", side_effect=lambda L: rules(L, safe)):
+                got = resolve.find("fa", "کتابها", analyze=False)
+            self.assertEqual([(c["headword"], c.get("label")) for c in got], want)
+
+    def test_a_spelling_that_is_one_of_several_is_a_guess_and_says_so(self):
+        # a variant whose why says "one of several" (a merged Chinese character) sits at the peel's depth, labelled
+        with mock.patch.object(resolve, "_variants",
+                               return_value=[("کتاب", "script: the simplified spelling, one of several: X Y")]):
+            got = resolve.find("fa", "کتیب", analyze=False)
+        self.assertEqual([(c["headword"], c["depth"], c.get("label")) for c in got],
+                         [("کتاب", resolve.PEEL, "script: the simplified spelling, one of several: X Y")])
+
+    def test_a_page_that_sends_to_several_is_one_of_several(self):
+        # zh.wiktionary's soft redirect 还 -> 還, 不, 否 ...: not one redirect but several guesses, each labelled
+        owndict_path = owndict.path_for("fa.wiktionary")
+        os.remove(owndict_path)
+        w = owndict.Writer(owndict_path, "fa")
+        for word in ("قانون", "قاعده", "دستور"):
+            w.add({"word": word, "pos": "noun", "senses": [sense("x.")]})
+        w.redirect("نامه", "قانون")
+        w.redirect("قانونی", "قاعده")
+        w.redirect("قانونی", "دستور")
+        w.close({"name": "Persian Wiktionary", "rules": "2", "language": "fa"})
+        one = resolve.find("fa", "نامه", analyze=False)
+        self.assertEqual([(c["headword"], c["depth"], c.get("label")) for c in one], [("قانون", resolve.AS_WRITTEN, None)])
+        got = resolve.find("fa", "قانونی", analyze=False)
+        self.assertEqual(sorted((c["headword"], c["depth"]) for c in got),
+                         [("دستور", resolve.PEEL), ("قاعده", resolve.PEEL)])
+        self.assertTrue(all(c["label"].startswith("one of several:") for c in got))
+
     def test_a_pointer_leads_to_the_entry_it_names_and_keeps_its_own(self):
         # «جِ قانون»: the plural's own line stays, and قانون is reached from it
         self.assertEqual(self.found("قوانین"), [("fa.wiktionary", "قوانین", 0, ["as-written"]),
@@ -59,6 +178,28 @@ class Persian(Own):
         self.assertEqual([(h, s[-1]) for _src, h, _d, s in got], [("کتاب", "peel")])
         # آسان is a word as written: it is not explained away as آس with an ending
         self.assertEqual([h for _src, h, _d, _s in self.found("آسان")], ["آسان"])
+
+    def test_the_peel_asks_a_rules_part_of_speech_as_lookup_does(self):
+        # the forms lane's glide row for بیاموزید (pos verb) also took بی‌انگیزه -> انگیزه, a noun (12-25): a rule
+        # that names its parts of speech lands only on an entry of one of them
+        import lookup
+        for pos, want in ((["verb"], []), (["noun"], ["کتاب"]), ([], ["کتاب"])):
+            route = lookup.Route("کتاب", "a test ending", "suffix", {"suffix": "زز", "pos": pos}, "کتابزز")
+            with mock.patch.object(lookup, "_routes", side_effect=lambda f, L, route=route: [route] if f == "کتابزز" else []):
+                self.assertEqual([h for _s, h, _d, _st in self.found("کتابزز", analyze=False)], want, pos)
+
+    def test_a_peel_refused_as_written_tries_the_form_rows(self):
+        # بینداز -> انداز: a noun entry as written, refused by the verb's rule, and a form row of the verb انداختن
+        # (the forms lane, 12-25): the form rows are tried once the part of speech empties the written hits
+        import lookup
+        route = lookup.Route("کتاب", "a test ending", "suffix", {"suffix": "زز", "pos": ["verb"]}, "کتابزز")
+        verb = resolve._cand("fa.wiktionary", "fa.wiktionary:9", "دادن", [{"step": "form-row", "detail": ""}], 2)
+        with mock.patch.object(lookup, "_routes", side_effect=lambda f, L: [route] if f == "کتابزز" else []), \
+             mock.patch.object(resolve, "_forms", side_effect=lambda code, key, kind, x, c, form, engine, how0:
+                               [dict(verb)] if form == "کتاب" else []), \
+             mock.patch.object(resolve, "_pos_of", side_effect=lambda kind, c, cd, engine:
+                               "verb" if cd["headword"] == "دادن" else "noun"):
+            self.assertEqual([h for _s, h, _d, _st in self.found("کتابزز", analyze=False)], ["دادن"])
 
     def test_nothing_found_is_an_empty_answer(self):
         self.assertEqual(resolve.find("fa", "زززز"), [])

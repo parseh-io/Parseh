@@ -682,8 +682,12 @@ _NUQTA = {}
 
 def _nuqta_spellings(L):
     """{a spelling without its nuqta: the dictionary's spellings with it} for the language's dictionary, made once
-    (Hindi: 72,623 form rows and 2,792 headwords carry one)."""
-    got = _NUQTA.get(L.key)
+    (Hindi: 72,623 form rows and 2,792 headwords carry one), and again when the file changes (fetched again from
+    Settings while the server runs: its path and stamp are kept beside the table)."""
+    path = path_for(L.code)
+    seen = (path, _stamp(path))         # a dictionary fetched again while the server runs is read again
+    have = _NUQTA.get(L.key)
+    got = have[1] if have and have[0] == seen else None
     if got is None:
         got = collections.defaultdict(list)
         c = _conn(L.code)
@@ -693,7 +697,8 @@ def _nuqta_spellings(L):
                 k = w.replace(NUQTA, "")
                 if w not in got[k]:
                     got[k].append(w)
-        got = _NUQTA[L.key] = dict(got)
+        got = dict(got)
+        _NUQTA[L.key] = (seen, got)
     return got
 
 
@@ -816,15 +821,22 @@ def _routes(word, L, depths=None):
     seen = {f for f, _w, _k in base}
     # each frontier entry carries how it got here: the folding that produced
     # its spelling, and the affixes taken off since, in order
-    frontier = [(f, w, [], 0) for f, w, _k in base]
+    frontier = [(f, w, [], 0, None) for f, w, _k in base]
     # a variety's rules may ask for one step more (ar.mor: ما + ك… + ش), never more than three
     for _step in range(min(3, int(rules(L).get("max_peel") or MAX_PEEL))):
         if not affixes or len(out) >= MAX_ROUTES:
             break
         nxt = []
-        for form, why, path, prefixed in frontier:
+        for form, why, path, prefixed, slot in frontier:
             for rule in affixes:
                 if rule.get("surface_only") and path:
+                    continue
+                # FROM THE OUTSIDE IN.  A rule may carry a "slot", its place counted from the word's end
+                # (lib/lang/<code>.lookup.json: Turkish's copula 1, case 2, possessive 3, plural 4, the verb 5);
+                # after one, a route takes only rules of a higher slot.  Unordered, takuya came apart as -ya and
+                # then -u, a case inside a case, and the stem «tak» is a word.  A rule with no slot is taken in
+                # any order, as before.
+                if slot is not None and rule.get("slot") is not None and rule["slot"] <= slot:
                     continue
                 # ONE PREFIX PER WORD.  A word has one prefix slot in every
                 # language here -- Persian's نمی is already ne+mi as a single
@@ -842,7 +854,8 @@ def _routes(word, L, depths=None):
                 took = path + [rule.get("note") or ""]
                 if not rule.get("terminal"):
                     nxt.append((stem, why, took,
-                                prefixed + (1 if rule.get("prefix") else 0)))
+                                prefixed + (1 if rule.get("prefix") else 0),
+                                rule["slot"] if rule.get("slot") is not None else slot))
                 # `affix` marks a route the LANGUAGE accounts for -- an
                 # ending it knows how to take off -- as against one that
                 # merely found the string.  _resolve uses the difference, and
@@ -2240,8 +2253,14 @@ def _route_hits(c, form, rule, geminate=False):
     """
     rule = rule or {}
     hits = _hits_for(c, form, rule.get("prefer") or (), geminate)
-    pos = rule.get("pos") or ()
-    return [h for h in hits if not pos or h.get("pos") in pos]
+    return [h for h in hits if pos_allowed(rule, h.get("pos"))]
+
+
+def pos_allowed(rule, pos):
+    """Does an affix rule allow an entry of this part of speech?  A rule that names none allows every one.  The one
+    check: lookup's routes here, lib/resolve.py's peel through every dictionary of the language."""
+    want = (rule or {}).get("pos") or ()
+    return not want or pos in want
 
 
 def _resolve(c, raw, alts, L, from_model, initial=False):
@@ -2754,8 +2773,12 @@ def text_marks_off(code, word):
 
 
 def _marked_spellings(L, drop):
-    """{a spelling with `drop`'s marks out: the dictionary's spellings with them}, made once per language."""
-    got = _TEXT_MARKED.get(L.key)
+    """{a spelling with `drop`'s marks out: the dictionary's spellings with them}, made once per language and made
+    again when its dictionary file changes (its path and stamp are kept beside the table)."""
+    path = path_for(L.code)
+    seen = (path, _stamp(path), drop)   # a dictionary fetched again while the server runs is read again
+    have = _TEXT_MARKED.get(L.key)
+    got = have[1] if have and have[0] == seen else None
     if got is None:
         got = collections.defaultdict(list)
         c = _conn(L.code)
@@ -2766,7 +2789,8 @@ def _marked_spellings(L, drop):
                     k = rx.sub("", w)
                     if w not in got[k]:
                         got[k].append(w)
-        got = _TEXT_MARKED[L.key] = dict(got)
+        got = dict(got)
+        _TEXT_MARKED[L.key] = (seen, got)
     return got
 
 

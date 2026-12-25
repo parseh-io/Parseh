@@ -1,106 +1,959 @@
 {
-  "_passive_parse": "the parser's passive is not trusted: it calls था, थे, है aux:pass on active progressives (1 right of 12 on unseen text, two readers: TODOs/a0.8.7-units/forms-unseen)",
-  "passive_parse": false,
-  "_text_marks": "the nukta both ways (lookup.text_marks_off, only after the spelling as written finds nothing): one the dictionary does not write comes off, and a bare spelling is tried with the nukta the dictionary writes (a text's फैशन is the dictionary's फ़ैशन; 72,623 form rows carry one)",
-  "text_marks": {"drop": "\\u093c", "restore": true},
-  "_comment": "Hindi's optional lookup rules (lib/lookup.py rules).  Only the table of affix sounds (a0.8.5, TODOs/PROMPT-a0.8.5-words-transliteration.md D): Hindi's dictionary is in Devanagari already and needs no fold; nothing here changes what the lookup finds.",
-  "_affix_sounds": "The sound of a word the dictionary does not hold, from one it does: the endings of the adjectives and possessives in -ā (तुम्हारे, हमारी from तुम्हारा, हमारा), of the perfective गया (गए, गई), the plural endings -eṁ, -oṁ, -iyoṁ, -iyāṁ, and the anusvara written where the dictionary writes the candrabindu (वहां for वहाँ: the stem's own sound, unchanged).  Measured on 2,000 Tatoeba sentences: 363 of the line's 1,035 gaps were these; the rest are names (टॉम Tom alone 227).  A rule's `drop` is taken off the stem's sound and its `sound` put on; `after_vowel` null: the rule does not say a stem that ends in a vowel.  a0.8.5 (the seven points, the other languages, A2 and A4): the endings in the line's own notation, ṁ for a nasal vowel as the dictionary's sounds are written (garīboṁ, never garībõ beside pairoṁ), and `syncope` drops the stem's last schwa before the ending where a vowel, one consonant, a and one consonant end it (बहनें bahneṁ, सड़कों saṛkoṁ; lib/translit.py hi_syncope).",
-  "affix_sounds": [
-    {
-      "suffix": "े",
-      "add": "ा",
-      "drop": "ā",
-      "sound": "e",
-      "after_vowel": "e"
-    },
-    {
-      "suffix": "ी",
-      "add": "ा",
-      "drop": "ā",
-      "sound": "ī",
-      "after_vowel": "ī"
-    },
-    {
-      "suffix": "ीं",
-      "add": "ा",
-      "drop": "ā",
-      "sound": "īṁ",
-      "after_vowel": "īṁ"
-    },
-    {
-      "suffix": "ए",
-      "add": "या",
-      "drop": "yā",
-      "sound": "e",
-      "after_vowel": "e"
-    },
-    {
-      "suffix": "ई",
-      "add": "या",
-      "drop": "yā",
-      "sound": "ī",
-      "after_vowel": "ī"
-    },
-    {
-      "suffix": "ईं",
-      "add": "या",
-      "drop": "yā",
-      "sound": "īṁ",
-      "after_vowel": "īṁ"
-    },
-    {
-      "suffix": "ें",
-      "add": "",
-      "sound": "eṁ",
-      "after_vowel": null,
-      "syncope": true
-    },
-    {
-      "suffix": "ों",
-      "add": "",
-      "sound": "oṁ",
-      "after_vowel": null,
-      "syncope": true
-    },
-    {
-      "suffix": "ियों",
-      "add": "ी",
-      "drop": "ī",
-      "sound": "iyoṁ",
-      "after_vowel": "iyoṁ"
-    },
-    {
-      "suffix": "ियाँ",
-      "add": "ी",
-      "drop": "ī",
-      "sound": "iyāṁ",
-      "after_vowel": "iyāṁ"
-    },
-    {
-      "suffix": "ियां",
-      "add": "ी",
-      "drop": "ī",
-      "sound": "iyāṁ",
-      "after_vowel": "iyāṁ"
-    },
-    {
-      "suffix": "ां",
-      "add": "ाँ",
-      "sound": "",
-      "after_vowel": ""
-    },
-    {
-      "suffix": "ूं",
-      "add": "ूँ",
-      "sound": "",
-      "after_vowel": ""
-    }
-  ],
-  "_line": "a0.8.5 (the seven points, the other languages, A3): the Words door's line SAID, where a word is said otherwise than written (lib/wordgen.py hi_spoken): `spoken`, a short checked list of whole words; beside it two rules, ज्ञ said gy (vijñān > vigyān) and the ah of a first syllable said eh before a consonant or a last schwa (pahlā > pehlā, śahar > śehar). The written line is untouched.",
-  "line": {
-    "spoken": {
-      "वह": "vo",
-      "यह": "ye"
-    }
+ "_passive_parse": "the parser's passive is not trusted: it calls था, थे, है aux:pass on active progressives (1 right of 12 on unseen text, two readers: TODOs/a0.8.7-units/forms-unseen)",
+ "passive_parse": false,
+ "_text_marks": "the nukta both ways (lookup.text_marks_off, only after the spelling as written finds nothing): one the dictionary does not write comes off, and a bare spelling is tried with the nukta the dictionary writes (a text's फैशन is the dictionary's फ़ैशन; 72,623 form rows carry one)",
+ "text_marks": {
+  "drop": "\\u093c",
+  "restore": true
+ },
+ "_comment": "Hindi's optional lookup rules (lib/lookup.py rules).  Only the table of affix sounds (a0.8.5, TODOs/PROMPT-a0.8.5-words-transliteration.md D): Hindi's dictionary is in Devanagari already and needs no fold; nothing here changes what the lookup finds.",
+ "_affix_sounds": "The sound of a word the dictionary does not hold, from one it does: the endings of the adjectives and possessives in -ā (तुम्हारे, हमारी from तुम्हारा, हमारा), of the perfective गया (गए, गई), the plural endings -eṁ, -oṁ, -iyoṁ, -iyāṁ, and the anusvara written where the dictionary writes the candrabindu (वहां for वहाँ: the stem's own sound, unchanged).  Measured on 2,000 Tatoeba sentences: 363 of the line's 1,035 gaps were these; the rest are names (टॉम Tom alone 227).  A rule's `drop` is taken off the stem's sound and its `sound` put on; `after_vowel` null: the rule does not say a stem that ends in a vowel.  a0.8.5 (the seven points, the other languages, A2 and A4): the endings in the line's own notation, ṁ for a nasal vowel as the dictionary's sounds are written (garīboṁ, never garībõ beside pairoṁ), and `syncope` drops the stem's last schwa before the ending where a vowel, one consonant, a and one consonant end it (बहनें bahneṁ, सड़कों saṛkoṁ; lib/translit.py hi_syncope).",
+ "affix_sounds": [
+  {
+   "suffix": "े",
+   "add": "ा",
+   "drop": "ā",
+   "sound": "e",
+   "after_vowel": "e"
+  },
+  {
+   "suffix": "ी",
+   "add": "ा",
+   "drop": "ā",
+   "sound": "ī",
+   "after_vowel": "ī"
+  },
+  {
+   "suffix": "ीं",
+   "add": "ा",
+   "drop": "ā",
+   "sound": "īṁ",
+   "after_vowel": "īṁ"
+  },
+  {
+   "suffix": "ए",
+   "add": "या",
+   "drop": "yā",
+   "sound": "e",
+   "after_vowel": "e"
+  },
+  {
+   "suffix": "ई",
+   "add": "या",
+   "drop": "yā",
+   "sound": "ī",
+   "after_vowel": "ī"
+  },
+  {
+   "suffix": "ईं",
+   "add": "या",
+   "drop": "yā",
+   "sound": "īṁ",
+   "after_vowel": "īṁ"
+  },
+  {
+   "suffix": "ें",
+   "add": "",
+   "sound": "eṁ",
+   "after_vowel": null,
+   "syncope": true
+  },
+  {
+   "suffix": "ों",
+   "add": "",
+   "sound": "oṁ",
+   "after_vowel": null,
+   "syncope": true
+  },
+  {
+   "suffix": "ियों",
+   "add": "ी",
+   "drop": "ī",
+   "sound": "iyoṁ",
+   "after_vowel": "iyoṁ"
+  },
+  {
+   "suffix": "ियाँ",
+   "add": "ी",
+   "drop": "ī",
+   "sound": "iyāṁ",
+   "after_vowel": "iyāṁ"
+  },
+  {
+   "suffix": "ियां",
+   "add": "ी",
+   "drop": "ī",
+   "sound": "iyāṁ",
+   "after_vowel": "iyāṁ"
+  },
+  {
+   "suffix": "ां",
+   "add": "ाँ",
+   "sound": "",
+   "after_vowel": ""
+  },
+  {
+   "suffix": "ूं",
+   "add": "ूँ",
+   "sound": "",
+   "after_vowel": ""
   }
+ ],
+ "_line": "a0.8.5 (the seven points, the other languages, A3): the Words door's line SAID, where a word is said otherwise than written (lib/wordgen.py hi_spoken): `spoken`, a short checked list of whole words; beside it two rules, ज्ञ said gy (vijñān > vigyān) and the ah of a first syllable said eh before a consonant or a last schwa (pahlā > pehlā, śahar > śehar). The written line is untouched.",
+ "line": {
+  "spoken": {
+   "वह": "vo",
+   "यह": "ye"
+  }
+ },
+ "_reduce": "Each affix carries class, safe and label (forms lane, 12-25): the oblique, the feminine of a genitive (only after क, ार, ेर), the plurals (-एं only after a vowel ā, ū, u, o, au), the future, subjunctive and polite imperative back to the infinitive (an ending written as a vowel letter only after a stem's vowel), the verb endings to -nā (-nī never after ā: बलकानी is no verb). The spelling pairs (the nukta, chandrabindu and anusvara, the class nasals) are not here: they are rows of lib/letters.json, the dict lane's. Added 12-25: the plural -ें, nothing put back, a stem of four letters or more, SAFE (tried where the bilingual dictionary holds the form: मंज़िलें -> मंजिल), by a blind read of every form of the pair text it then reaches (6 of 6 right; the rows of three letters or with -ा put back read 2 of 8 wrong: जातें, दिखें, verbs, and stay unsafe).",
+ "affixes": [
+  {
+   "suffix": "ियां",
+   "add": "ी",
+   "note": "the plural -iyā̃ taken off, the -ी put back",
+   "class": "plural",
+   "safe": false,
+   "label": "{stem}, with -ियां taken off",
+   "min_stem_length": 3
+  },
+  {
+   "suffix": "ियाँ",
+   "add": "ी",
+   "note": "the plural -iyā̃ taken off, the -ी put back",
+   "class": "plural",
+   "safe": false,
+   "label": "{stem}, with -ियाँ taken off",
+   "min_stem_length": 3
+  },
+  {
+   "suffix": "ियों",
+   "add": "ी",
+   "note": "the plural -iyoṁ taken off, the -ी put back",
+   "class": "plural",
+   "safe": false,
+   "label": "{stem}, with -ियों taken off",
+   "min_stem_length": 3
+  },
+  {
+   "suffix": "ीयों",
+   "add": "ी",
+   "note": "the plural -iyoṁ taken off, the -ी put back",
+   "class": "plural",
+   "safe": false,
+   "label": "{stem}, with -ीयों taken off",
+   "min_stem_length": 3
+  },
+  {
+   "suffix": "ूंगा",
+   "add": "ना",
+   "note": "the future or subjunctive -ूंगा taken off, the infinitive -nā put on",
+   "class": "verb",
+   "safe": false,
+   "label": "{stem}, with -ूंगा taken off",
+   "min_stem_length": 2
+  },
+  {
+   "suffix": "ूंगी",
+   "add": "ना",
+   "note": "the future or subjunctive -ूंगी taken off, the infinitive -nā put on",
+   "class": "verb",
+   "safe": false,
+   "label": "{stem}, with -ूंगी taken off",
+   "min_stem_length": 2
+  },
+  {
+   "suffix": "ूँगा",
+   "add": "ना",
+   "note": "the future or subjunctive -ूँगा taken off, the infinitive -nā put on",
+   "class": "verb",
+   "safe": false,
+   "label": "{stem}, with -ूँगा taken off",
+   "min_stem_length": 2
+  },
+  {
+   "suffix": "ूँगी",
+   "add": "ना",
+   "note": "the future or subjunctive -ूँगी taken off, the infinitive -nā put on",
+   "class": "verb",
+   "safe": false,
+   "label": "{stem}, with -ूँगी taken off",
+   "min_stem_length": 2
+  },
+  {
+   "suffix": "ेंगे",
+   "add": "ना",
+   "note": "the future or subjunctive -ेंगे taken off, the infinitive -nā put on",
+   "class": "verb",
+   "safe": false,
+   "label": "{stem}, with -ेंगे taken off",
+   "min_stem_length": 2
+  },
+  {
+   "suffix": "ेंगी",
+   "add": "ना",
+   "note": "the future or subjunctive -ेंगी taken off, the infinitive -nā put on",
+   "class": "verb",
+   "safe": false,
+   "label": "{stem}, with -ेंगी taken off",
+   "min_stem_length": 2
+  },
+  {
+   "suffix": "ऊंगा",
+   "add": "ना",
+   "note": "the future or subjunctive -ऊंगा taken off, the infinitive -nā put on",
+   "class": "verb",
+   "safe": false,
+   "label": "{stem}, with -ऊंगा taken off",
+   "min_stem_length": 2,
+   "after": [
+    "ा",
+    "ी",
+    "ू",
+    "ो",
+    "े"
+   ]
+  },
+  {
+   "suffix": "ऊंगी",
+   "add": "ना",
+   "note": "the future or subjunctive -ऊंगी taken off, the infinitive -nā put on",
+   "class": "verb",
+   "safe": false,
+   "label": "{stem}, with -ऊंगी taken off",
+   "min_stem_length": 2,
+   "after": [
+    "ा",
+    "ी",
+    "ू",
+    "ो",
+    "े"
+   ]
+  },
+  {
+   "suffix": "ऊँगा",
+   "add": "ना",
+   "note": "the future or subjunctive -ऊँगा taken off, the infinitive -nā put on",
+   "class": "verb",
+   "safe": false,
+   "label": "{stem}, with -ऊँगा taken off",
+   "min_stem_length": 2,
+   "after": [
+    "ा",
+    "ी",
+    "ू",
+    "ो",
+    "े"
+   ]
+  },
+  {
+   "suffix": "ऊँगी",
+   "add": "ना",
+   "note": "the future or subjunctive -ऊँगी taken off, the infinitive -nā put on",
+   "class": "verb",
+   "safe": false,
+   "label": "{stem}, with -ऊँगी taken off",
+   "min_stem_length": 2,
+   "after": [
+    "ा",
+    "ी",
+    "ू",
+    "ो",
+    "े"
+   ]
+  },
+  {
+   "suffix": "एंगे",
+   "add": "ना",
+   "note": "the future or subjunctive -एंगे taken off, the infinitive -nā put on",
+   "class": "verb",
+   "safe": false,
+   "label": "{stem}, with -एंगे taken off",
+   "min_stem_length": 2,
+   "after": [
+    "ा",
+    "ी",
+    "ू",
+    "ो",
+    "े"
+   ]
+  },
+  {
+   "suffix": "एँगे",
+   "add": "ना",
+   "note": "the future or subjunctive -एँगे taken off, the infinitive -nā put on",
+   "class": "verb",
+   "safe": false,
+   "label": "{stem}, with -एँगे taken off",
+   "min_stem_length": 2,
+   "after": [
+    "ा",
+    "ी",
+    "ू",
+    "ो",
+    "े"
+   ]
+  },
+  {
+   "suffix": "इएगा",
+   "add": "ना",
+   "note": "the polite imperative -इएगा taken off, the infinitive -nā put on",
+   "class": "verb",
+   "safe": false,
+   "label": "{stem}, with -इएगा taken off",
+   "min_stem_length": 1,
+   "after": [
+    "ा",
+    "ो",
+    "ू",
+    "आ",
+    "ओ",
+    "ऊ"
+   ]
+  },
+  {
+   "suffix": "ईएगा",
+   "add": "ना",
+   "note": "the polite imperative -ईएगा taken off, the infinitive -nā put on",
+   "class": "verb",
+   "safe": false,
+   "label": "{stem}, with -ईएगा taken off",
+   "min_stem_length": 1,
+   "after": [
+    "ा",
+    "ो",
+    "ू",
+    "आ",
+    "ओ",
+    "ऊ"
+   ]
+  },
+  {
+   "suffix": "ेगा",
+   "add": "ना",
+   "note": "the future or subjunctive -ेगा taken off, the infinitive -nā put on",
+   "class": "verb",
+   "safe": false,
+   "label": "{stem}, with -ेगा taken off",
+   "min_stem_length": 2
+  },
+  {
+   "suffix": "ेगी",
+   "add": "ना",
+   "note": "the future or subjunctive -ेगी taken off, the infinitive -nā put on",
+   "class": "verb",
+   "safe": false,
+   "label": "{stem}, with -ेगी taken off",
+   "min_stem_length": 2
+  },
+  {
+   "suffix": "ोगे",
+   "add": "ना",
+   "note": "the future or subjunctive -ोगे taken off, the infinitive -nā put on",
+   "class": "verb",
+   "safe": false,
+   "label": "{stem}, with -ोगे taken off",
+   "min_stem_length": 2
+  },
+  {
+   "suffix": "ोगी",
+   "add": "ना",
+   "note": "the future or subjunctive -ोगी taken off, the infinitive -nā put on",
+   "class": "verb",
+   "safe": false,
+   "label": "{stem}, with -ोगी taken off",
+   "min_stem_length": 2
+  },
+  {
+   "suffix": "एगा",
+   "add": "ना",
+   "note": "the future or subjunctive -एगा taken off, the infinitive -nā put on",
+   "class": "verb",
+   "safe": false,
+   "label": "{stem}, with -एगा taken off",
+   "min_stem_length": 2,
+   "after": [
+    "ा",
+    "ी",
+    "ू",
+    "ो",
+    "े"
+   ]
+  },
+  {
+   "suffix": "एगी",
+   "add": "ना",
+   "note": "the future or subjunctive -एगी taken off, the infinitive -nā put on",
+   "class": "verb",
+   "safe": false,
+   "label": "{stem}, with -एगी taken off",
+   "min_stem_length": 2,
+   "after": [
+    "ा",
+    "ी",
+    "ू",
+    "ो",
+    "े"
+   ]
+  },
+  {
+   "suffix": "ओगे",
+   "add": "ना",
+   "note": "the future or subjunctive -ओगे taken off, the infinitive -nā put on",
+   "class": "verb",
+   "safe": false,
+   "label": "{stem}, with -ओगे taken off",
+   "min_stem_length": 2,
+   "after": [
+    "ा",
+    "ी",
+    "ू",
+    "ो",
+    "े"
+   ]
+  },
+  {
+   "suffix": "ओगी",
+   "add": "ना",
+   "note": "the future or subjunctive -ओगी taken off, the infinitive -nā put on",
+   "class": "verb",
+   "safe": false,
+   "label": "{stem}, with -ओगी taken off",
+   "min_stem_length": 2,
+   "after": [
+    "ा",
+    "ी",
+    "ू",
+    "ो",
+    "े"
+   ]
+  },
+  {
+   "suffix": "इये",
+   "add": "ना",
+   "note": "the polite imperative -इये taken off, the infinitive -nā put on",
+   "class": "verb",
+   "safe": false,
+   "label": "{stem}, with -इये taken off",
+   "min_stem_length": 1,
+   "after": [
+    "ा",
+    "ो",
+    "ू",
+    "आ",
+    "ओ",
+    "ऊ"
+   ]
+  },
+  {
+   "suffix": "ईये",
+   "add": "ना",
+   "note": "the polite imperative -ईये taken off, the infinitive -nā put on",
+   "class": "verb",
+   "safe": false,
+   "label": "{stem}, with -ईये taken off",
+   "min_stem_length": 1,
+   "after": [
+    "ा",
+    "ो",
+    "ू",
+    "आ",
+    "ओ",
+    "ऊ"
+   ]
+  },
+  {
+   "suffix": "यीं",
+   "add": "ना",
+   "note": "the verb ending -यीं taken off, the infinitive -nā put on",
+   "class": "verb",
+   "safe": false,
+   "label": "{stem}, with -यीं taken off",
+   "min_stem_length": 2
+  },
+  {
+   "suffix": "तीं",
+   "add": "ना",
+   "note": "the verb ending -तीं taken off, the infinitive -nā put on",
+   "class": "verb",
+   "safe": false,
+   "label": "{stem}, with -तीं taken off",
+   "min_stem_length": 2
+  },
+  {
+   "suffix": "ाया",
+   "add": "ना",
+   "note": "the verb ending -ाया taken off, the infinitive -nā put on",
+   "class": "verb",
+   "safe": false,
+   "label": "{stem}, with -ाया taken off",
+   "min_stem_length": 2
+  },
+  {
+   "suffix": "ायी",
+   "add": "ना",
+   "note": "the verb ending -ायी taken off, the infinitive -nā put on",
+   "class": "verb",
+   "safe": false,
+   "label": "{stem}, with -ायी taken off",
+   "min_stem_length": 2
+  },
+  {
+   "suffix": "ाये",
+   "add": "ना",
+   "note": "the verb ending -ाये taken off, the infinitive -nā put on",
+   "class": "verb",
+   "safe": false,
+   "label": "{stem}, with -ाये taken off",
+   "min_stem_length": 2
+  },
+  {
+   "suffix": "ों",
+   "add": "",
+   "note": "the plural -oṁ taken off",
+   "class": "plural",
+   "safe": false,
+   "label": "{stem}, with -ों taken off",
+   "min_stem_length": 3
+  },
+  {
+   "suffix": "ओं",
+   "add": "",
+   "note": "the plural -oṁ taken off",
+   "class": "plural",
+   "safe": false,
+   "label": "{stem}, with -ओं taken off",
+   "min_stem_length": 3
+  },
+  {
+   "suffix": "ें",
+   "add": "",
+   "min_stem_length": 4,
+   "note": "the plural -eṁ taken off, a stem of four letters or more",
+   "class": "plural",
+   "safe": true,
+   "label": "{stem}, with -ें taken off"
+  },
+  {
+   "suffix": "ें",
+   "add": "",
+   "note": "the plural -eṁ taken off",
+   "class": "plural",
+   "safe": false,
+   "label": "{stem}, with -ें taken off",
+   "min_stem_length": 3
+  },
+  {
+   "suffix": "एं",
+   "add": "",
+   "note": "the plural -eṁ taken off",
+   "class": "plural",
+   "safe": false,
+   "label": "{stem}, with -एं taken off",
+   "min_stem_length": 3,
+   "after": [
+    "ा",
+    "ू",
+    "ु",
+    "ो",
+    "ौ"
+   ]
+  },
+  {
+   "suffix": "एँ",
+   "add": "",
+   "note": "the plural -eṁ taken off",
+   "class": "plural",
+   "safe": false,
+   "label": "{stem}, with -एँ taken off",
+   "min_stem_length": 3,
+   "after": [
+    "ा",
+    "ू",
+    "ु",
+    "ो",
+    "ौ"
+   ]
+  },
+  {
+   "suffix": "ों",
+   "add": "ा",
+   "note": "the plural -oṁ taken off, the -ा put back",
+   "class": "plural",
+   "safe": false,
+   "label": "{stem}, with -ों taken off",
+   "min_stem_length": 3
+  },
+  {
+   "suffix": "ें",
+   "add": "ा",
+   "note": "the plural -eṁ taken off, the -ा put back",
+   "class": "plural",
+   "safe": false,
+   "label": "{stem}, with -ें taken off",
+   "min_stem_length": 3
+  },
+  {
+   "suffix": "ें",
+   "add": "ी",
+   "note": "the plural -eṁ taken off, the -ी put back",
+   "class": "plural",
+   "safe": false,
+   "label": "{stem}, with -ें taken off",
+   "min_stem_length": 3
+  },
+  {
+   "suffix": "ूं",
+   "add": "ना",
+   "note": "the future or subjunctive -ूं taken off, the infinitive -nā put on",
+   "class": "verb",
+   "safe": false,
+   "label": "{stem}, with -ूं taken off",
+   "min_stem_length": 2
+  },
+  {
+   "suffix": "ूँ",
+   "add": "ना",
+   "note": "the future or subjunctive -ूँ taken off, the infinitive -nā put on",
+   "class": "verb",
+   "safe": false,
+   "label": "{stem}, with -ूँ taken off",
+   "min_stem_length": 2
+  },
+  {
+   "suffix": "ऊं",
+   "add": "ना",
+   "note": "the future or subjunctive -ऊं taken off, the infinitive -nā put on",
+   "class": "verb",
+   "safe": false,
+   "label": "{stem}, with -ऊं taken off",
+   "min_stem_length": 2,
+   "after": [
+    "ा",
+    "ी",
+    "ू",
+    "ो",
+    "े"
+   ]
+  },
+  {
+   "suffix": "ऊँ",
+   "add": "ना",
+   "note": "the future or subjunctive -ऊँ taken off, the infinitive -nā put on",
+   "class": "verb",
+   "safe": false,
+   "label": "{stem}, with -ऊँ taken off",
+   "min_stem_length": 2,
+   "after": [
+    "ा",
+    "ी",
+    "ू",
+    "ो",
+    "े"
+   ]
+  },
+  {
+   "suffix": "ें",
+   "add": "ना",
+   "note": "the future or subjunctive -ें taken off, the infinitive -nā put on",
+   "class": "verb",
+   "safe": false,
+   "label": "{stem}, with -ें taken off",
+   "min_stem_length": 2
+  },
+  {
+   "suffix": "एं",
+   "add": "ना",
+   "note": "the future or subjunctive -एं taken off, the infinitive -nā put on",
+   "class": "verb",
+   "safe": false,
+   "label": "{stem}, with -एं taken off",
+   "min_stem_length": 2,
+   "after": [
+    "ा",
+    "ी",
+    "ू",
+    "ो",
+    "े"
+   ]
+  },
+  {
+   "suffix": "एँ",
+   "add": "ना",
+   "note": "the future or subjunctive -एँ taken off, the infinitive -nā put on",
+   "class": "verb",
+   "safe": false,
+   "label": "{stem}, with -एँ taken off",
+   "min_stem_length": 2,
+   "after": [
+    "ा",
+    "ी",
+    "ू",
+    "ो",
+    "े"
+   ]
+  },
+  {
+   "suffix": "इए",
+   "add": "ना",
+   "note": "the polite imperative -इए taken off, the infinitive -nā put on",
+   "class": "verb",
+   "safe": false,
+   "label": "{stem}, with -इए taken off",
+   "min_stem_length": 1,
+   "after": [
+    "ा",
+    "ो",
+    "ू",
+    "आ",
+    "ओ",
+    "ऊ"
+   ]
+  },
+  {
+   "suffix": "ईए",
+   "add": "ना",
+   "note": "the polite imperative -ईए taken off, the infinitive -nā put on",
+   "class": "verb",
+   "safe": false,
+   "label": "{stem}, with -ईए taken off",
+   "min_stem_length": 1,
+   "after": [
+    "ा",
+    "ो",
+    "ू",
+    "आ",
+    "ओ",
+    "ऊ"
+   ]
+  },
+  {
+   "suffix": "या",
+   "add": "ना",
+   "note": "the verb ending -या taken off, the infinitive -nā put on",
+   "class": "verb",
+   "safe": false,
+   "label": "{stem}, with -या taken off",
+   "min_stem_length": 2
+  },
+  {
+   "suffix": "यी",
+   "add": "ना",
+   "note": "the verb ending -यी taken off, the infinitive -nā put on",
+   "class": "verb",
+   "safe": false,
+   "label": "{stem}, with -यी taken off",
+   "min_stem_length": 2
+  },
+  {
+   "suffix": "ये",
+   "add": "ना",
+   "note": "the verb ending -ये taken off, the infinitive -nā put on",
+   "class": "verb",
+   "safe": false,
+   "label": "{stem}, with -ये taken off",
+   "min_stem_length": 2
+  },
+  {
+   "suffix": "ीं",
+   "add": "ना",
+   "note": "the verb ending -ीं taken off, the infinitive -nā put on",
+   "class": "verb",
+   "safe": false,
+   "label": "{stem}, with -ीं taken off",
+   "min_stem_length": 2
+  },
+  {
+   "suffix": "ने",
+   "add": "ना",
+   "note": "the verb ending -ने taken off, the infinitive -nā put on",
+   "class": "verb",
+   "safe": false,
+   "label": "{stem}, with -ने taken off",
+   "min_stem_length": 3
+  },
+  {
+   "suffix": "नी",
+   "add": "ना",
+   "note": "the verb ending -नी taken off, the infinitive -nā put on",
+   "class": "verb",
+   "safe": false,
+   "label": "{stem}, with -नी taken off",
+   "min_stem_length": 3,
+   "after": [
+    "क",
+    "ख",
+    "ग",
+    "घ",
+    "ङ",
+    "च",
+    "छ",
+    "ज",
+    "झ",
+    "ञ",
+    "ट",
+    "ठ",
+    "ड",
+    "ढ",
+    "ण",
+    "त",
+    "थ",
+    "द",
+    "ध",
+    "न",
+    "ऩ",
+    "प",
+    "फ",
+    "ब",
+    "भ",
+    "म",
+    "य",
+    "र",
+    "ऱ",
+    "ल",
+    "ळ",
+    "ऴ",
+    "व",
+    "श",
+    "ष",
+    "स",
+    "ह",
+    "़",
+    "ी",
+    "ू",
+    "ो",
+    "े",
+    "ि",
+    "ु"
+   ]
+  },
+  {
+   "suffix": "ता",
+   "add": "ना",
+   "note": "the verb ending -ता taken off, the infinitive -nā put on",
+   "class": "verb",
+   "safe": false,
+   "label": "{stem}, with -ता taken off",
+   "min_stem_length": 2
+  },
+  {
+   "suffix": "ती",
+   "add": "ना",
+   "note": "the verb ending -ती taken off, the infinitive -nā put on",
+   "class": "verb",
+   "safe": false,
+   "label": "{stem}, with -ती taken off",
+   "min_stem_length": 2
+  },
+  {
+   "suffix": "ते",
+   "add": "ना",
+   "note": "the verb ending -ते taken off, the infinitive -nā put on",
+   "class": "verb",
+   "safe": false,
+   "label": "{stem}, with -ते taken off",
+   "min_stem_length": 2
+  },
+  {
+   "suffix": "कर",
+   "add": "ना",
+   "note": "the verb ending -कर taken off, the infinitive -nā put on",
+   "class": "verb",
+   "safe": false,
+   "label": "{stem}, with -कर taken off",
+   "min_stem_length": 3
+  },
+  {
+   "suffix": "े",
+   "add": "ा",
+   "note": "the oblique -e back to the direct -ā",
+   "class": "oblique",
+   "safe": false,
+   "label": "{stem}, with -े taken off",
+   "min_stem_length": 2
+  },
+  {
+   "suffix": "ी",
+   "add": "ा",
+   "note": "the feminine -ī of a genitive or possessive back to -ā (की, री: इसकी, तुम्हारी)",
+   "class": "gender",
+   "safe": false,
+   "label": "{stem}, with -ी taken off",
+   "min_stem_length": 2,
+   "after": [
+    "क",
+    "ार",
+    "ेर"
+   ]
+  },
+  {
+   "suffix": "ए",
+   "add": "ना",
+   "note": "the future or subjunctive -ए taken off, the infinitive -nā put on",
+   "class": "verb",
+   "safe": false,
+   "label": "{stem}, with -ए taken off",
+   "min_stem_length": 2,
+   "after": [
+    "ा",
+    "ी",
+    "ू",
+    "ो",
+    "े"
+   ]
+  },
+  {
+   "suffix": "ो",
+   "add": "ना",
+   "note": "the future or subjunctive -ो taken off, the infinitive -nā put on",
+   "class": "verb",
+   "safe": false,
+   "label": "{stem}, with -ो taken off",
+   "min_stem_length": 2
+  },
+  {
+   "suffix": "ओ",
+   "add": "ना",
+   "note": "the future or subjunctive -ओ taken off, the infinitive -nā put on",
+   "class": "verb",
+   "safe": false,
+   "label": "{stem}, with -ओ taken off",
+   "min_stem_length": 2,
+   "after": [
+    "ा",
+    "ी",
+    "ू",
+    "ो",
+    "े"
+   ]
+  },
+  {
+   "suffix": "ा",
+   "add": "ना",
+   "note": "the verb ending -ा taken off, the infinitive -nā put on",
+   "class": "verb",
+   "safe": false,
+   "label": "{stem}, with -ा taken off",
+   "min_stem_length": 2
+  },
+  {
+   "suffix": "ी",
+   "add": "ना",
+   "note": "the verb ending -ी taken off, the infinitive -nā put on",
+   "class": "verb",
+   "safe": false,
+   "label": "{stem}, with -ी taken off",
+   "min_stem_length": 2
+  },
+  {
+   "suffix": "े",
+   "add": "ना",
+   "note": "the verb ending -े taken off, the infinitive -nā put on",
+   "class": "verb",
+   "safe": false,
+   "label": "{stem}, with -े taken off",
+   "min_stem_length": 2
+  }
+ ],
+ "max_peel": 2
 }

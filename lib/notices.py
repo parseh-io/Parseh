@@ -116,6 +116,8 @@ LICENCE_URLS = {
     "CC0": "https://creativecommons.org/publicdomain/zero/1.0/",
     "CC BY 3.0": "https://creativecommons.org/licenses/by/3.0/",
     "CC BY 4.0": "https://creativecommons.org/licenses/by/4.0/",
+    # Unicode's Unihan table (lib/lang/zh.unihan.json)
+    "Unicode-3.0": "https://www.unicode.org/license.txt",
 }
 
 
@@ -216,6 +218,18 @@ def carried():
         "&copy; Carbo Kuo (BYVoid) and the OpenCC contributors",
         "Apache License 2.0 &mdash; its text is <code>lib/lang/zh.simplified.OPENCC-LICENSE.txt</code>, beside the "
         "table: " + licence_link("its text", "Apache-2.0")))
+    out.append(work(
+        "Unicode's Unihan table of traditional and simplified Chinese characters",
+        "Each Chinese character&rsquo;s counterparts in the other script, from the Unihan database&rsquo;s "
+        "<code>Unihan_Variants.txt</code> (Unicode 18.0.0, the fields kSimplifiedVariant and kTraditionalVariant), "
+        "in <code>lib/lang/zh.unihan.json</code>: a Chinese word no dictionary holds as written is looked for in "
+        "the other script, and the dictionary decides which spelling exists; nothing is shown in a spelling the text "
+        "did not write. Changed by Parseh: the two fields only, as JSON "
+        "(made by <code>lib/unihantable.py</code>). From <a href=\"https://www.unicode.org/charts/unihan.html\" "
+        "rel=\"noopener\" target=\"_blank\">unicode.org</a>.",
+        "&copy; 1991&ndash;2026 Unicode, Inc.",
+        "Unicode License v3 &mdash; its text is <code>lib/lang/zh.unihan.UNICODE-LICENSE.txt</code>, beside the "
+        "table: " + licence_link("its text", "Unicode-3.0")))
     out.append(work(
         "The Swadesh list of basic concepts",
         "The 207 meanings of Wiktionary&rsquo;s <a href=\"https://en.wiktionary.org/wiki/Appendix:English_Swadesh_list\" "

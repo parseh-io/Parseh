@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
 """lib/tableheads.py: a language's multiword heads from the English dictionary's translation tables that no entry
 table of the language holds, OFF by default, for the joiner to make them units."""
 import os

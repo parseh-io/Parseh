@@ -1,35 +1,502 @@
 {
-  "_unlisted": "A WORD NO DICTIONARY LISTS (glossunits._unlisted, after every other reading): as Spanish: the feminine -e, -euse, -ive and the plural -s, -x on a base listed only as itself",
-  "unlisted": {"endings": [{"suffix": "euses", "base": "eur", "pos": ["adj"], "note": "the feminine plural"}, {"suffix": "euse", "base": "eur", "pos": ["adj"], "note": "the feminine"}, {"suffix": "ives", "base": "if", "pos": ["adj"], "note": "the feminine plural"}, {"suffix": "ive", "base": "if", "pos": ["adj"], "note": "the feminine"}, {"suffix": "es", "base": "", "pos": ["adj"], "note": "the feminine plural"}, {"suffix": "e", "base": "", "pos": ["adj"], "note": "the feminine"}, {"suffix": "s", "base": "", "pos": ["adj"], "note": "the plural"}, {"suffix": "x", "base": "", "pos": ["adj"], "note": "the plural"}]},
-  "_comment": "How a French word on the page is turned into something the dictionary can be asked about. Read by lib/lookup.py; optional, like every file of this name. Wiktionary's French carries the whole conjugation, so an inflected verb needs no rule here. What it does not carry is a word with an elided word written onto it -- s'approcha, C'était, l'hiver, qu'il attendait -- and three of the French fixture book's eight verbs came back with nothing at all.",
-  "fold": "",
-  "_affixes": "THE ELISIONS, both apostrophes (' and ’), longest first so that jusqu' is jusqu' and never j' followed by usqu'. What is taken off is named, and the hit keeps the word as the text wrote it (s'approcha, not approcha): lib/verbs/fr.py reads the pronoun written onto a verb from the word itself to know that the verb is pronominal.",
-  "_also_peel": "A PAGE FOR THE CONTRACTION IS NOT THE VERB. Wiktionary has n'avait and n'ai as pages of their own (pointers at ne, noted `contraction`), c'est and m'a as contractions and j'ai as a phrase -- so the word was found as written, the elision was never taken off, and avoir and être were never among the answers. Where everything the whole word found is such a page, the elided word is taken off as well and both answers are shown.",
-  "also_peel": {"pos": ["contraction", "phrase"], "note_has": ["contraction"]},
-  "affixes": [
-    {"prefix": "jusqu'", "note": "jusqu' (jusque) taken off"},
-    {"prefix": "jusqu’", "note": "jusqu’ (jusque) taken off"},
-    {"prefix": "lorsqu'", "note": "lorsqu' (lorsque) taken off"},
-    {"prefix": "lorsqu’", "note": "lorsqu’ (lorsque) taken off"},
-    {"prefix": "puisqu'", "note": "puisqu' (puisque) taken off"},
-    {"prefix": "puisqu’", "note": "puisqu’ (puisque) taken off"},
-    {"prefix": "qu'", "note": "the elided qu' (que) taken off"},
-    {"prefix": "qu’", "note": "the elided qu’ (que) taken off"},
-    {"prefix": "l'", "note": "the elided l' (le, la) taken off"},
-    {"prefix": "l’", "note": "the elided l’ (le, la) taken off"},
-    {"prefix": "d'", "note": "the elided d' (de) taken off"},
-    {"prefix": "d’", "note": "the elided d’ (de) taken off"},
-    {"prefix": "j'", "note": "the elided j' (je) taken off"},
-    {"prefix": "j’", "note": "the elided j’ (je) taken off"},
-    {"prefix": "m'", "note": "the elided m' (me) taken off"},
-    {"prefix": "m’", "note": "the elided m’ (me) taken off"},
-    {"prefix": "t'", "note": "the elided t' (te) taken off"},
-    {"prefix": "t’", "note": "the elided t’ (te) taken off"},
-    {"prefix": "s'", "note": "the elided s' (se, si) taken off"},
-    {"prefix": "s’", "note": "the elided s’ (se, si) taken off"},
-    {"prefix": "n'", "note": "the elided n' (ne) taken off"},
-    {"prefix": "n’", "note": "the elided n’ (ne) taken off"},
-    {"prefix": "c'", "note": "the elided c' (ce) taken off"},
-    {"prefix": "c’", "note": "the elided c’ (ce) taken off"}
+ "_unlisted": "A WORD NO DICTIONARY LISTS (glossunits._unlisted, after every other reading): as Spanish: the feminine -e, -euse, -ive and the plural -s, -x on a base listed only as itself",
+ "unlisted": {
+  "endings": [
+   {
+    "suffix": "euses",
+    "base": "eur",
+    "pos": [
+     "adj"
+    ],
+    "note": "the feminine plural"
+   },
+   {
+    "suffix": "euse",
+    "base": "eur",
+    "pos": [
+     "adj"
+    ],
+    "note": "the feminine"
+   },
+   {
+    "suffix": "ives",
+    "base": "if",
+    "pos": [
+     "adj"
+    ],
+    "note": "the feminine plural"
+   },
+   {
+    "suffix": "ive",
+    "base": "if",
+    "pos": [
+     "adj"
+    ],
+    "note": "the feminine"
+   },
+   {
+    "suffix": "es",
+    "base": "",
+    "pos": [
+     "adj"
+    ],
+    "note": "the feminine plural"
+   },
+   {
+    "suffix": "e",
+    "base": "",
+    "pos": [
+     "adj"
+    ],
+    "note": "the feminine"
+   },
+   {
+    "suffix": "s",
+    "base": "",
+    "pos": [
+     "adj"
+    ],
+    "note": "the plural"
+   },
+   {
+    "suffix": "x",
+    "base": "",
+    "pos": [
+     "adj"
+    ],
+    "note": "the plural"
+   }
   ]
+ },
+ "_comment": "How a French word on the page is turned into something the dictionary can be asked about. Read by lib/lookup.py; optional, like every file of this name. Wiktionary's French carries the whole conjugation, so an inflected verb needs no rule here. What it does not carry is a word with an elided word written onto it -- s'approcha, C'était, l'hiver, qu'il attendait -- and three of the French fixture book's eight verbs came back with nothing at all.",
+ "fold": "",
+ "_affixes": "THE ELISIONS, both apostrophes (' and ’), longest first so that jusqu' is jusqu' and never j' followed by usqu'. What is taken off is named, and the hit keeps the word as the text wrote it (s'approcha, not approcha): lib/verbs/fr.py reads the pronoun written onto a verb from the word itself to know that the verb is pronominal.",
+ "_also_peel": "A PAGE FOR THE CONTRACTION IS NOT THE VERB. Wiktionary has n'avait and n'ai as pages of their own (pointers at ne, noted `contraction`), c'est and m'a as contractions and j'ai as a phrase -- so the word was found as written, the elision was never taken off, and avoir and être were never among the answers. Where everything the whole word found is such a page, the elided word is taken off as well and both answers are shown.",
+ "also_peel": {
+  "pos": [
+   "contraction",
+   "phrase"
+  ],
+  "note_has": [
+   "contraction"
+  ]
+ },
+ "affixes": [
+  {
+   "prefix": "jusqu'",
+   "note": "jusqu' (jusque) taken off",
+   "class": "elision",
+   "safe": true,
+   "label": "{stem}, after jusqu'"
+  },
+  {
+   "prefix": "jusqu’",
+   "note": "jusqu’ (jusque) taken off",
+   "class": "elision",
+   "safe": true,
+   "label": "{stem}, after jusqu'"
+  },
+  {
+   "prefix": "lorsqu'",
+   "note": "lorsqu' (lorsque) taken off",
+   "class": "elision",
+   "safe": true,
+   "label": "{stem}, after lorsqu'"
+  },
+  {
+   "prefix": "lorsqu’",
+   "note": "lorsqu’ (lorsque) taken off",
+   "class": "elision",
+   "safe": true,
+   "label": "{stem}, after lorsqu'"
+  },
+  {
+   "prefix": "puisqu'",
+   "note": "puisqu' (puisque) taken off",
+   "class": "elision",
+   "safe": true,
+   "label": "{stem}, after puisqu'"
+  },
+  {
+   "prefix": "puisqu’",
+   "note": "puisqu’ (puisque) taken off",
+   "class": "elision",
+   "safe": true,
+   "label": "{stem}, after puisqu'"
+  },
+  {
+   "prefix": "qu'",
+   "note": "the elided qu' (que) taken off",
+   "class": "elision",
+   "safe": true,
+   "label": "{stem}, after qu'"
+  },
+  {
+   "prefix": "qu’",
+   "note": "the elided qu’ (que) taken off",
+   "class": "elision",
+   "safe": true,
+   "label": "{stem}, after qu'"
+  },
+  {
+   "prefix": "l'",
+   "note": "the elided l' (le, la) taken off",
+   "class": "elision",
+   "safe": true,
+   "label": "{stem}, after l'"
+  },
+  {
+   "prefix": "l’",
+   "note": "the elided l’ (le, la) taken off",
+   "class": "elision",
+   "safe": true,
+   "label": "{stem}, after l'"
+  },
+  {
+   "prefix": "d'",
+   "note": "the elided d' (de) taken off",
+   "class": "elision",
+   "safe": true,
+   "label": "{stem}, after d'"
+  },
+  {
+   "prefix": "d’",
+   "note": "the elided d’ (de) taken off",
+   "class": "elision",
+   "safe": true,
+   "label": "{stem}, after d'"
+  },
+  {
+   "prefix": "j'",
+   "note": "the elided j' (je) taken off",
+   "class": "elision",
+   "safe": true,
+   "label": "{stem}, after j'"
+  },
+  {
+   "prefix": "j’",
+   "note": "the elided j’ (je) taken off",
+   "class": "elision",
+   "safe": true,
+   "label": "{stem}, after j'"
+  },
+  {
+   "prefix": "m'",
+   "note": "the elided m' (me) taken off",
+   "class": "elision",
+   "safe": true,
+   "label": "{stem}, after m'"
+  },
+  {
+   "prefix": "m’",
+   "note": "the elided m’ (me) taken off",
+   "class": "elision",
+   "safe": true,
+   "label": "{stem}, after m'"
+  },
+  {
+   "prefix": "t'",
+   "note": "the elided t' (te) taken off",
+   "class": "elision",
+   "safe": true,
+   "label": "{stem}, after t'"
+  },
+  {
+   "prefix": "t’",
+   "note": "the elided t’ (te) taken off",
+   "class": "elision",
+   "safe": true,
+   "label": "{stem}, after t'"
+  },
+  {
+   "prefix": "s'",
+   "note": "the elided s' (se, si) taken off",
+   "class": "elision",
+   "safe": true,
+   "label": "{stem}, after s'"
+  },
+  {
+   "prefix": "s’",
+   "note": "the elided s’ (se, si) taken off",
+   "class": "elision",
+   "safe": true,
+   "label": "{stem}, after s'"
+  },
+  {
+   "prefix": "n'",
+   "note": "the elided n' (ne) taken off",
+   "class": "elision",
+   "safe": true,
+   "label": "{stem}, after n'"
+  },
+  {
+   "prefix": "n’",
+   "note": "the elided n’ (ne) taken off",
+   "class": "elision",
+   "safe": true,
+   "label": "{stem}, after n'"
+  },
+  {
+   "prefix": "c'",
+   "note": "the elided c' (ce) taken off",
+   "class": "elision",
+   "safe": true,
+   "label": "{stem}, after c'"
+  },
+  {
+   "prefix": "c’",
+   "note": "the elided c’ (ce) taken off",
+   "class": "elision",
+   "safe": true,
+   "label": "{stem}, after c'"
+  },
+  {
+   "suffix": "-t-elles",
+   "note": "the inverted pronoun -t-elles taken off",
+   "class": "clitic",
+   "safe": true,
+   "label": "{stem}, with -t-elles",
+   "slot": 1
+  },
+  {
+   "suffix": "-les-moi",
+   "note": "the pronoun -les-moi after a hyphen taken off",
+   "class": "clitic",
+   "safe": true,
+   "label": "{stem}, with -les-moi",
+   "slot": 1
+  },
+  {
+   "suffix": "-t-elle",
+   "note": "the inverted pronoun -t-elle taken off",
+   "class": "clitic",
+   "safe": true,
+   "label": "{stem}, with -t-elle",
+   "slot": 1
+  },
+  {
+   "suffix": "-le-moi",
+   "note": "the pronoun -le-moi after a hyphen taken off",
+   "class": "clitic",
+   "safe": true,
+   "label": "{stem}, with -le-moi",
+   "slot": 1
+  },
+  {
+   "suffix": "-la-moi",
+   "note": "the pronoun -la-moi after a hyphen taken off",
+   "class": "clitic",
+   "safe": true,
+   "label": "{stem}, with -la-moi",
+   "slot": 1
+  },
+  {
+   "suffix": "-le-lui",
+   "note": "the pronoun -le-lui after a hyphen taken off",
+   "class": "clitic",
+   "safe": true,
+   "label": "{stem}, with -le-lui",
+   "slot": 1
+  },
+  {
+   "suffix": "-en-moi",
+   "note": "the pronoun -en-moi after a hyphen taken off",
+   "class": "clitic",
+   "safe": true,
+   "label": "{stem}, with -en-moi",
+   "slot": 1
+  },
+  {
+   "prefix": "quoiqu'",
+   "note": "the elided quoiqu' taken off",
+   "class": "elision",
+   "safe": true,
+   "label": "{stem}, after quoiqu'"
+  },
+  {
+   "prefix": "quoiqu’",
+   "note": "the elided quoiqu' taken off",
+   "class": "elision",
+   "safe": true,
+   "label": "{stem}, after quoiqu'"
+  },
+  {
+   "suffix": "-t-ils",
+   "note": "the inverted pronoun -t-ils taken off",
+   "class": "clitic",
+   "safe": true,
+   "label": "{stem}, with -t-ils",
+   "slot": 1
+  },
+  {
+   "suffix": "-elles",
+   "note": "the pronoun -elles after a hyphen taken off",
+   "class": "clitic",
+   "safe": true,
+   "label": "{stem}, with -elles",
+   "slot": 1
+  },
+  {
+   "suffix": "-t-il",
+   "note": "the inverted pronoun -t-il taken off",
+   "class": "clitic",
+   "safe": true,
+   "label": "{stem}, with -t-il",
+   "slot": 1
+  },
+  {
+   "suffix": "-t-on",
+   "note": "the inverted pronoun -t-on taken off",
+   "class": "clitic",
+   "safe": true,
+   "label": "{stem}, with -t-on",
+   "slot": 1
+  },
+  {
+   "suffix": "-vous",
+   "note": "the pronoun -vous after a hyphen taken off",
+   "class": "clitic",
+   "safe": true,
+   "label": "{stem}, with -vous",
+   "slot": 1
+  },
+  {
+   "suffix": "-elle",
+   "note": "the pronoun -elle after a hyphen taken off",
+   "class": "clitic",
+   "safe": true,
+   "label": "{stem}, with -elle",
+   "slot": 1
+  },
+  {
+   "suffix": "-nous",
+   "note": "the pronoun -nous after a hyphen taken off",
+   "class": "clitic",
+   "safe": true,
+   "label": "{stem}, with -nous",
+   "slot": 1
+  },
+  {
+   "suffix": "-leur",
+   "note": "the pronoun -leur after a hyphen taken off",
+   "class": "clitic",
+   "safe": true,
+   "label": "{stem}, with -leur",
+   "slot": 1
+  },
+  {
+   "suffix": "-ils",
+   "note": "the pronoun -ils after a hyphen taken off",
+   "class": "clitic",
+   "safe": true,
+   "label": "{stem}, with -ils",
+   "slot": 1
+  },
+  {
+   "suffix": "-moi",
+   "note": "the pronoun -moi after a hyphen taken off",
+   "class": "clitic",
+   "safe": true,
+   "label": "{stem}, with -moi",
+   "slot": 1
+  },
+  {
+   "suffix": "-toi",
+   "note": "the pronoun -toi after a hyphen taken off",
+   "class": "clitic",
+   "safe": true,
+   "label": "{stem}, with -toi",
+   "slot": 1
+  },
+  {
+   "suffix": "-les",
+   "note": "the pronoun -les after a hyphen taken off",
+   "class": "clitic",
+   "safe": true,
+   "label": "{stem}, with -les",
+   "slot": 1
+  },
+  {
+   "suffix": "-lui",
+   "note": "the pronoun -lui after a hyphen taken off",
+   "class": "clitic",
+   "safe": true,
+   "label": "{stem}, with -lui",
+   "slot": 1
+  },
+  {
+   "suffix": "-tu",
+   "note": "the pronoun -tu after a hyphen taken off",
+   "class": "clitic",
+   "safe": true,
+   "label": "{stem}, with -tu",
+   "slot": 1
+  },
+  {
+   "suffix": "-je",
+   "note": "the pronoun -je after a hyphen taken off",
+   "class": "clitic",
+   "safe": true,
+   "label": "{stem}, with -je",
+   "slot": 1
+  },
+  {
+   "suffix": "-il",
+   "note": "the pronoun -il after a hyphen taken off",
+   "class": "clitic",
+   "safe": true,
+   "label": "{stem}, with -il",
+   "slot": 1
+  },
+  {
+   "suffix": "-on",
+   "note": "the pronoun -on after a hyphen taken off",
+   "class": "clitic",
+   "safe": true,
+   "label": "{stem}, with -on",
+   "slot": 1
+  },
+  {
+   "suffix": "-le",
+   "note": "the pronoun -le after a hyphen taken off",
+   "class": "clitic",
+   "safe": true,
+   "label": "{stem}, with -le",
+   "slot": 1
+  },
+  {
+   "suffix": "-la",
+   "note": "the pronoun -la after a hyphen taken off",
+   "class": "clitic",
+   "safe": true,
+   "label": "{stem}, with -la",
+   "slot": 1
+  },
+  {
+   "suffix": "-en",
+   "note": "the pronoun -en after a hyphen taken off",
+   "class": "clitic",
+   "safe": true,
+   "label": "{stem}, with -en",
+   "slot": 1
+  },
+  {
+   "suffix": "-ce",
+   "note": "the pronoun -ce after a hyphen taken off",
+   "class": "clitic",
+   "safe": true,
+   "label": "{stem}, with -ce",
+   "slot": 1
+  },
+  {
+   "suffix": "-y",
+   "note": "the pronoun -y after a hyphen taken off",
+   "class": "clitic",
+   "safe": true,
+   "label": "{stem}, with -y",
+   "slot": 1
+  }
+ ],
+ "_reduce": "Each affix carries class, safe (a source may reduce by it where another source holds the word), label (shown, {stem}) and, where it matters, slot (forms lane, 12-25): the present rules kept as they behave, safe only where the forms lane's read rule behaves the same; the clitic classes added.",
+ "max_peel": 2
 }

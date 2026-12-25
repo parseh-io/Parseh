@@ -1,1006 +1,3079 @@
 {
-  "_text_marks": "as Arabic: the harakat, the dagger alef and the tatweel a text may write on a word (کِتاب), tried only after the spelling as written finds nothing (lookup.text_marks_off)",
-  "text_marks": {"drop": "[\\u064b-\\u0652\\u0670\\u0640]"},
-  "_comment": "How a Persian word on the page is turned into something the dictionary can be asked about. Read by lib/lookup.py; optional, like every file of this name. Persian needs no `fold` -- Wiktionary's Persian is in the Persian script, as the page is -- and the two things lookup.py does for every language already carry most of the weight here: the harakat come off with the language's own `strip` range (a reading edition writes them and a headword does not), and the ZWNJ comes off with the zero-width joiners, so `می‌خوانم` reaches خواندن without a rule.",
-  "fold": "",
-  "_bare_stem": "A PRESENT STEM ALONE IS NOT A WORD OF RUNNING PERSIAN, and a preposition is. در is `in` and `door`, and it is also دریدن's present stem; بر is `on`, and بردن's. A hit reached only through a row with one of these notes, for a word that is also some entry's own headword, goes after every other hit (lib/lookup.py _tier_of). The past stem is not here: کرد and بود are the third person past as well, which is exactly what the text means by them.",
-  "bare_stem": ["present stem", "present, stem"],
-  "_join_next": "THE VERB PREFIX WRITTEN APART.  The joiner is what the spelling wants -- نمی‌سوزانند -- and a plain space is what a typewriter, an old printing and much of the Web give instead: the fixture book writes `نِمی سوزانَند` and `کَسی نِمی بینَد` (13 of its 299 chunks), and 1,500 Tatoeba sentences have 210 such words.  Split at the space, می was `wine` (and a preposition, a conjunction and a name), نمی was نم `moisture` with an -i taken off, and the verb was looked for without its prefix: `می کنم` offered کندن (to dig) beside کردن, `می برد` رفتن, بریدن and خواب رفتن beside بردن.  So these are looked up JOINED to the next word, as one (lib/lookup.py _joined): the reader sees both words as written, and the next is looked up alone only when the two together find no verb.  Measured: 11 of the book's 13 and 207 of the 210 are read as their verb, and every answer that goes was wrong where it stood (the four pages of می from 157 chunks, نم from 46, کندن from 26).  The two the book keeps apart are سوزاندن, which this dictionary does not have: Wiktionary names it only as a derived term of سوختن.\n`pos` IS WHAT A PREFIX OF THE VERB MAKES.  Without it, می being a prefix rule of its own, any word at all was found again behind it -- `می ناب` (pure wine) as ناب, the fixture's `با هَم می سوزانَد` as سوزان `burning`.\nNOT همی.  The literary hami- would need a prefix rule of its own to reach anything, and with one, five of the six headwords beginning همی, each hidden in turn, were explained away as something else -- همیشه (always) as شدن, همین (this very) as بودن -- while neither the fixture nor the 1,500 sentences has a single همی to gain.",
-  "join_next": {"words": ["می", "نمی"], "pos": ["verb"]},
-  "_colloquial_copula": "Spoken Persian writes the third-person copula -e as final ه: کوچیکه is کوچیک + -e. Direct dictionary forms still win. The fallback requires at least two stem letters and a nominal or adjectival dictionary entry; it runs on the surface spelling only, without other affix guesses before or after it.",
-  "_nominal_endings": "Dictionary-backed nominal chains, in the order plural/comparative, possessive, copula. They do not raise the general peeling depth. -ا is tried only inside a possessive/copula sequence, never as an unrestricted one-letter plural guess. Copula allomorphs beginning ا and contracted -ست are restricted to vowel-ending hosts. Sources: https://sites.la.utexas.edu/persian_online_resources/verbs/verb-to-be/ and https://sites.la.utexas.edu/persian_online_resources/language-specific-grammar/diglossia-readings/6/ and /9/.",
-  "_spoken_verbs": "Most spoken forms are supplied by dictionary conjugation tables. If absent, endings -ین/-ن/-ه on a می-/نمی- verb can be tried as written -ید/-ند/-د only when that complete form is in a verb entry. Joined میا-/نمیا- also tries the dictionary's میآ-/نمیآ- spelling, so میاد can reach the attested میآد. These are lookup routes, never changes to transcript text or global vowel guessing. Source: https://sites.la.utexas.edu/persian_online_resources/language-specific-grammar/diglossia-readings/8/.",
-  "nominal_endings": {
-    "plural": ["هایی", "های", "ها", "ان"],
-    "reduced_plural": ["ا"],
-    "degree": ["ترین", "تر"],
-    "possessive": ["مان", "تان", "شان", "مون", "تون", "شون", "ام", "ات", "اش", "م", "ت", "ش"],
-    "copula": [
-      {"suffix": "است"},
-      {"suffix": "ایم", "after": ["ه", "ا", "و", "ی"]},
-      {"suffix": "اید", "after": ["ه", "ا", "و", "ی"]},
-      {"suffix": "اند", "after": ["ه", "ا", "و", "ی"]},
-      {"suffix": "ام", "after": ["ه", "ا", "و", "ی"]},
-      {"suffix": "ای", "after": ["ه", "ا", "و", "ی"]},
-      {"suffix": "ییم", "after": ["ا", "و", "ی"]},
-      {"suffix": "یید", "after": ["ا", "و", "ی"]},
-      {"suffix": "ست", "after": ["ه", "ا", "و", "ی"]},
-      {"suffix": "یم"}, {"suffix": "ید"}, {"suffix": "ند"},
-      {"suffix": "ین"}, {"suffix": "ن"}, {"suffix": "ه"},
-      {"suffix": "م"}, {"suffix": "ی"}
-    ]
-  },
-  "_affixes": "What is left after the folding is the transparent morphology docs/lang/fa.md already teaches an annotator. Order is longest first, because the rules are tried in file order and -هایشان must be reached before -شان and -شان before -ش. `add` is empty for the enclitics: a Persian stem loses nothing when one of those goes.  It is not empty for the past tense, and that is the second reason this file exists -- see below.\nTHE ENCLITICS ARE WHY THIS FILE EXISTS. Wiktionary's conjugation and possessive tables are good: می‌سازم, می‌رویم, دیدند, کتابت are all listed outright, so a rule for them would never fire. What it does NOT list is a form carrying an object enclitic -- می‌سازمت, نمی‌بینمش, پولشان -- and those are what these reach. The bare -م -ت -ش are the dangerous ones, being a single letter that ends a great many words; they are last, and they can only ever fire on a word the dictionary does not already have.\nTHE PAST TENSE IS REBUILT, NOT SHAVED.  456 of Persian's 1402 verbs reach Wiktionary with no conjugation table at all, so their entire past paradigm -- every person, every number -- is absent from the form table and no amount of taking letters off a word will find it.  What does find it is putting letters back: a Persian past stem is the infinitive minus its ن, so پوسیدم is پوسید + -am and پوسید is پوسیدن minus ن.  Strip the ending, add the ن, ask again.  Measured over the 1116 past forms the dictionary omits, this moves 1% found to 100% found with nothing wrong; measured over 590 words of running Persian it loses nothing and changes nothing.\nORDER INSIDE THE SEVEN MATTERS.  The bare stem (ت->تن, د->دن) comes before -ند, because سوزاند is سوزاندن with its ن gone and not سوزان with -and added; reversed, it answers سوزان (burning) for a verb.  And these rebuild rules sit in front of the enclitics because they reconstruct a whole word rather than shave one, so the reading they propose deserves to be tried first.\nTHE JOINED PREVERB.  برمی‌گردم is bar + mi + gard + -am written as one word, and Wiktionary's tables write it `بر میگردم`, preverb apart: taking بر off leaves a verb that is not this one (گشتن, to turn, where برگشتن is to return), so the preverb and mi- come off together and are PUT BACK in front the way the table spells them (`front`).  One rule per preverb docs/lang/fa.md lists: بر در فرا فرو باز وا ور.\nWHAT THIS DELIBERATELY IS NOT.  Not the bare personal endings -ید -ند -یم without the ن: those fire on the negative past and answer نزدیم (we did not hit) with نزد, the preposition `near`.  Because every rule here rebuilds an infinitive, نزدیم still reaches زدن by the ordinary road -- ending off, then the negative na- off.\nTHE VERB'S OWN AFFIXES ASK FOR A VERB (`pos`).  The rebuilt infinitive and the prefixes na-, be-, mi- and nemi- make a verb or nothing, and without the guard they made whatever the letters left: نکرد was کرد (a Kurd), نزن زن (a woman), نداد داد (a cry), همگی the adjective همگن, نا the preposition ا.  Found by reading the forms the practice pack (lib/wordpack.py peel) groups through these rules, 2026-12-03: every such answer it gave was wrong, and a verb behind the prefix is still reached (نکرد through کردن, the past stem's infinitive put back after na- comes off).",
-  "affixes": [
-    {
-      "suffix": "ت",
-      "add": "تن",
-      "pos": ["verb"],
-      "note": "a past stem given its infinitive back"
-    },
-    {
-      "suffix": "د",
-      "add": "دن",
-      "pos": ["verb"],
-      "note": "a past stem given its infinitive back"
-    },
-    {
-      "suffix": "یم",
-      "add": "ن",
-      "pos": ["verb"],
-      "note": "the past -im taken off, the infinitive put back"
-    },
-    {
-      "suffix": "ید",
-      "add": "ن",
-      "pos": ["verb"],
-      "note": "the past -id taken off, the infinitive put back"
-    },
-    {
-      "suffix": "ند",
-      "add": "ن",
-      "pos": ["verb"],
-      "note": "the past -and taken off, the infinitive put back"
-    },
-    {
-      "suffix": "ه",
-      "min_stem_length": 2,
-      "pos": ["adj", "noun", "pron", "num"],
-      "surface_only": true,
-      "terminal": true,
-      "note": "the colloquial copula -e taken off"
-    },
-    {
-      "suffix": "م",
-      "add": "ن",
-      "pos": ["verb"],
-      "note": "the past -am taken off, the infinitive put back"
-    },
-    {
-      "suffix": "ی",
-      "add": "ن",
-      "pos": ["verb"],
-      "note": "the past -i taken off, the infinitive put back"
-    },
-    {
-      "suffix": "هایمان",
-      "note": "plural with the -emān clitic taken off"
-    },
-    {
-      "suffix": "هایتان",
-      "note": "plural with the -etān clitic taken off"
-    },
-    {
-      "suffix": "هایشان",
-      "note": "plural with the -ešān clitic taken off"
-    },
-    {
-      "suffix": "هایم",
-      "note": "plural with the -am clitic taken off"
-    },
-    {
-      "suffix": "هایت",
-      "note": "plural with the -at clitic taken off"
-    },
-    {
-      "suffix": "هایش",
-      "note": "plural with the -aš clitic taken off"
-    },
-    {
-      "suffix": "هایی",
-      "note": "indefinite plural, -hāyi taken off"
-    },
-    {
-      "suffix": "ترین",
-      "note": "superlative, -tarin taken off"
-    },
-    {
-      "suffix": "تر",
-      "note": "comparative, -tar taken off"
-    },
-    {
-      "suffix": "مان",
-      "note": "the -emān clitic taken off"
-    },
-    {
-      "suffix": "تان",
-      "note": "the -etān clitic taken off"
-    },
-    {
-      "suffix": "شان",
-      "note": "the -ešān clitic taken off"
-    },
-    {
-      "suffix": "مون",
-      "note": "the colloquial -emun clitic taken off"
-    },
-    {
-      "suffix": "تون",
-      "note": "the colloquial -etun clitic taken off"
-    },
-    {
-      "suffix": "شون",
-      "note": "the colloquial -ešun clitic taken off"
-    },
-    {
-      "suffix": "ها",
-      "note": "plural, -hā taken off"
-    },
-    {
-      "suffix": "ان",
-      "note": "plural, -ān taken off"
-    },
-    {
-      "suffix": "ام",
-      "note": "the -am clitic taken off"
-    },
-    {
-      "suffix": "ات",
-      "note": "the -at clitic taken off"
-    },
-    {
-      "suffix": "اش",
-      "note": "the -aš clitic taken off"
-    },
-    {
-      "suffix": "م",
-      "note": "the -am clitic taken off"
-    },
-    {
-      "suffix": "ت",
-      "note": "the -at clitic taken off"
-    },
-    {
-      "suffix": "ش",
-      "note": "the -aš clitic taken off"
-    },
-    {
-      "suffix": "ی",
-      "note": "a final -i taken off: the indefinite, or the ezafe glide"
-    },
-    {
-      "prefix": "برمی",
-      "front": "بر می",
-      "note": "the preverb bar- written apart from mi-, as the tables spell it"
-    },
-    {
-      "prefix": "درمی",
-      "front": "در می",
-      "note": "the preverb dar- written apart from mi-, as the tables spell it"
-    },
-    {
-      "prefix": "فرامی",
-      "front": "فرا می",
-      "note": "the preverb farā- written apart from mi-, as the tables spell it"
-    },
-    {
-      "prefix": "فرومی",
-      "front": "فرو می",
-      "note": "the preverb foru- written apart from mi-, as the tables spell it"
-    },
-    {
-      "prefix": "بازمی",
-      "front": "باز می",
-      "note": "the preverb bāz- written apart from mi-, as the tables spell it"
-    },
-    {
-      "prefix": "وامی",
-      "front": "وا می",
-      "note": "the preverb vā- written apart from mi-, as the tables spell it"
-    },
-    {
-      "prefix": "ورمی",
-      "front": "ور می",
-      "note": "the preverb var- written apart from mi-, as the tables spell it"
-    },
-    {
-      "prefix": "نمی",
-      "pos": ["verb"],
-      "note": "the negative continuous nemi- taken off"
-    },
-    {
-      "prefix": "می",
-      "pos": ["verb"],
-      "note": "the continuous mi- taken off"
-    },
-    {
-      "prefix": "ب",
-      "pos": ["verb"],
-      "note": "the subjunctive be- taken off"
-    },
-    {
-      "prefix": "ن",
-      "pos": ["verb"],
-      "note": "the negative na- taken off"
-    },
-    {
-      "suffix": "ین", "add": "ید", "begins": ["می", "نمی"],
-      "pos": ["verb"], "surface_only": true, "terminal": true,
-      "note": "the spoken verb ending -in tried as written -id"
-    },
-    {
-      "suffix": "ن", "add": "ند", "begins": ["می", "نمی"],
-      "pos": ["verb"], "surface_only": true, "terminal": true,
-      "note": "the spoken verb ending -an tried as written -and"
-    },
-    {
-      "suffix": "ه", "add": "د", "begins": ["می", "نمی"],
-      "pos": ["verb"], "surface_only": true, "terminal": true,
-      "note": "the spoken verb ending -e tried as written -ad"
-    },
-    {
-      "prefix": "میا", "front": "میآ", "pos": ["verb"],
-      "surface_only": true, "terminal": true,
-      "note": "the joined mi- plus ā spelling tried as the dictionary writes it"
-    },
-    {
-      "prefix": "نمیا", "front": "نمیآ", "pos": ["verb"],
-      "surface_only": true, "terminal": true,
-      "note": "the joined nemi- plus ā spelling tried as the dictionary writes it"
-    },
-    {
-      "prefix": "نمیا", "front": "میآ", "pos": ["verb"],
-      "surface_only": true, "terminal": true,
-      "note": "negative na- taken off and mi- plus ā tried as the dictionary writes it"
-    }
+ "_text_marks": "as Arabic: the harakat, the dagger alef and the tatweel a text may write on a word (کِتاب), tried only after the spelling as written finds nothing (lookup.text_marks_off)",
+ "text_marks": {
+  "drop": "[\\u064b-\\u0652\\u0670\\u0640]"
+ },
+ "_comment": "How a Persian word on the page is turned into something the dictionary can be asked about. Read by lib/lookup.py; optional, like every file of this name. Persian needs no `fold` -- Wiktionary's Persian is in the Persian script, as the page is -- and the two things lookup.py does for every language already carry most of the weight here: the harakat come off with the language's own `strip` range (a reading edition writes them and a headword does not), and the ZWNJ comes off with the zero-width joiners, so `می‌خوانم` reaches خواندن without a rule.",
+ "fold": "",
+ "_bare_stem": "A PRESENT STEM ALONE IS NOT A WORD OF RUNNING PERSIAN, and a preposition is. در is `in` and `door`, and it is also دریدن's present stem; بر is `on`, and بردن's. A hit reached only through a row with one of these notes, for a word that is also some entry's own headword, goes after every other hit (lib/lookup.py _tier_of). The past stem is not here: کرد and بود are the third person past as well, which is exactly what the text means by them.",
+ "bare_stem": [
+  "present stem",
+  "present, stem"
+ ],
+ "_join_next": "THE VERB PREFIX WRITTEN APART.  The joiner is what the spelling wants -- نمی‌سوزانند -- and a plain space is what a typewriter, an old printing and much of the Web give instead: the fixture book writes `نِمی سوزانَند` and `کَسی نِمی بینَد` (13 of its 299 chunks), and 1,500 Tatoeba sentences have 210 such words.  Split at the space, می was `wine` (and a preposition, a conjunction and a name), نمی was نم `moisture` with an -i taken off, and the verb was looked for without its prefix: `می کنم` offered کندن (to dig) beside کردن, `می برد` رفتن, بریدن and خواب رفتن beside بردن.  So these are looked up JOINED to the next word, as one (lib/lookup.py _joined): the reader sees both words as written, and the next is looked up alone only when the two together find no verb.  Measured: 11 of the book's 13 and 207 of the 210 are read as their verb, and every answer that goes was wrong where it stood (the four pages of می from 157 chunks, نم from 46, کندن from 26).  The two the book keeps apart are سوزاندن, which this dictionary does not have: Wiktionary names it only as a derived term of سوختن.\n`pos` IS WHAT A PREFIX OF THE VERB MAKES.  Without it, می being a prefix rule of its own, any word at all was found again behind it -- `می ناب` (pure wine) as ناب, the fixture's `با هَم می سوزانَد` as سوزان `burning`.\nNOT همی.  The literary hami- would need a prefix rule of its own to reach anything, and with one, five of the six headwords beginning همی, each hidden in turn, were explained away as something else -- همیشه (always) as شدن, همین (this very) as بودن -- while neither the fixture nor the 1,500 sentences has a single همی to gain.",
+ "join_next": {
+  "words": [
+   "می",
+   "نمی"
   ],
-  "spoken": {
-    "_comment": "THE SPOKEN PASS (lib/spoken.py; the specification is TODOs/NOTE-fa-colloquial-normaliser.md, the design TODOs/DESIGN-fa-colloquial-normaliser.md). Written Persian of speech, chat and subtitles, read back to the formal word the dictionary has. EVERYTHING HERE ONLY ADDS LOOKUP ROUTES: a word the dictionary knows keeps its answer, a rule's result counts only where it lands on a real entry (or on a table row the file names), and what the pass found is marked `spoken` on the hit, with the reason in words, so that nobody takes a guess for an entry. Layers 1 and 2 of the note's section 12 live in this section: the writing level and the whole-word tables.",
-    "tables": ["fa.spoken.words.tsv"],
-    "text": {
-      "via": "by reading it as spoken Persian: {why}",
-      "table": "spoken for {formal}",
-      "entry": "the dictionary's own page for the colloquial form of {formal}",
-      "clean": "written with {what}",
-      "clean_ezafe": "ۀ is ه with the ezafe written on it",
-      "tanwin_mark": "the tanwin ـاً on {base}, a word that does not take it in Persian",
-      "tanwin_n": "ـاً written as ن, the way it is said",
-      "lengthened": "a letter held long for emphasis",
-      "glued": "{parts} written together",
-      "joined": "{parts} written apart, one word: {formal}",
-      "swap": "{what} written for {formal}",
-      "verb_negative": "the negative of {formal}",
-      "prefix_very": "{prefix}- for `very`: {stem}",
-      "noun_verb": "a verb made from the noun {stem}",
-      "manner": "spoken ـجوری / ـطوری: {formal}",
-      "digits": "figures standing for the number in words: {formal}",
-      "hashtag": "a hashtag: its words are joined by an underscore",
-      "compound": "spoken first part of the compound verb {formal}",
-      "loan": "{formal} with a light verb",
-      "echo": "the echo word {echo}: said after a word to mean `and such`",
-      "twice": "a word said twice for emphasis or repetition",
-      "formula": "a fixed expression, said as a whole",
-      "standalone": "a colloquial word the dictionary does not have",
-      "trap": "also read as {formal}",
-      "emphatic": "-ā on the end of a verb, for emphasis: it has no formal word",
-      "vocative": "-yā: calls out to someone (O …!): it has no formal word",
-      "affection": "an affectionate ending or a title on a name (-jun, -xān): it has no formal word",
-      "hem": "the enclitic -m is هم (too, also)",
-      "hem_be": "or the copula: {base} هستم (I am)",
-      "hem_my": "or the possessive: {base}م (my)",
-      "object": "-o is the object marker را",
-      "and": "-o is و (and)",
-      "pish": "a pish on the last letter alone is the object marker -o",
-      "zir": "a zir on the last letter alone is the copula (is)",
-      "copula": "spoken -{ending} for {formal}: the copula",
-      "vending": "spoken -{ending} for -{formal}: the personal ending",
-      "clitic_spoken": "spoken -{ending} for -{formal}",
-      "clitic_bare": "-{ending} written straight on a word that ends in a vowel (the formal one has {buffer} between)",
-      "clitic_host": "-{ending} on {host}: formally it is {formal}",
-      "redundant": "-sh said again on a verb that already has its subject: it has no formal word",
-      "clitic_double": "a clitic that repeats the object already named",
-      "definite": "-e: the definite ({formal} = that one)",
-      "ezafe": "-e written for the ezafe (ـِ)",
-      "plural": "spoken -ā for the plural -hā",
-      "indefinite": "-ā-yi: the plural -hā with the indefinite or relative -i",
-      "affective": "-i: an affectionate ending: it has no formal word",
-      "manner_ki": "-ki: in the manner of …: it has no formal word",
-      "restored": "the final -e of {stem} is not written before a clitic",
-      "spaced": "{parts} written apart: one word",
-      "copula_after_clitic": "the copula written straight on a clitic ({formal}): formally it stands apart",
-      "manner_how": "چطوری can also be چطور + the copula: how are you?",
-      "psych": "a feeling or a state said with a clitic: {stem} + the one it is felt by, and {with}",
-      "plural_contracted": "-{ending} after a word that ends in -e can be the plural and the clitic said together (بچه‌ام = بچه‌هایم)",
-      "formal_reading": "the formal reading of the same letters",
-      "clitic_compound": "a clitic on the first part of a compound verb ({stem} + {ending}): it is the verb's object",
-      "verb_stem": "the spoken stem {spoken} for {formal}",
-      "verb_ending": "-{spoken} for -{formal}",
-      "verb_inf": "the spoken infinitive {spoken} for {formal}",
-      "verb_bare_imp": "an imperative without ب",
-      "verb_plain": "a verb form as speech writes it",
-      "verb": "spoken verb form: {formal} ({why})",
-      "progressive": "{aux} is only the helper of the progressive: it is not offered as `to have`",
-      "perfect": "said as it is written, the same letters are the perfect: {formal}",
-      "sound": "spoken for {formal} ({note})",
-      "verb_prefix_vowel": "ب- written بی- or بو-, the way it is said",
-      "verb_mi_short": "می- written م- in chats",
-      "run_together": "{parts} written together: every piece is a word",
-      "spaced_letters": "the letters of {word} spaced out for emphasis",
-      "modal": "said of what may, or may not, be done: {formal}"
-    },
-    "clean": {
-      "map": {"ي": "ی", "ى": "ی", "ك": "ک", "ە": "ه", "ھ": "ه", "ہ": "ه", "ۂ": "ه", "ڪ": "ک", "ٱ": "ا", "ۀ": "ه",
-        "ة": "ه"},
-      "what": {
-        "ي": "the Arabic yeh ي (Persian ی)",
-        "ى": "the Arabic alef maqsura ى (Persian ی)",
-        "ك": "the Arabic kaf ك (Persian ک)",
-        "ە": "the letter ە (Persian ه)",
-        "ھ": "the letter ھ (Persian ه)",
-        "ہ": "the letter ہ (Persian ه)",
-        "ۂ": "the letter ۂ (Persian ه)",
-        "ڪ": "the letter ڪ (Persian ک)",
-        "ٱ": "alef wasla ٱ (Persian ا)",
-        "ۀ": "ۀ (ه with the ezafe)",
-        "ة": "the Arabic ة (Persian ه)",
-        "presentation": "a presentation form (a ligature the keyboard or the page made of letters)",
-        "invisible": "an invisible character inside the word"
-      },
-      "drop": ["ـ", "­", "‎", "‏", "‪", "‫", "‬", "‭", "‮", "⁦", "⁧", "⁨", "⁩", "﻿", "​", "⁠"]
-    },
-    "noise": ["^خ{2,}$", "^ه{3,}$", "^ک{3,}$", "^(ها|هه|هی){2,}$", "^او+ف+$", "^@", "^https?:", "^www\\.", "^[:;]-?[دپ)(]$"],
-    "tanwin": {"min_stem": 2, "min_word": 4},
-    "lengthened": {"min_run": 3, "min_word": 2},
-    "swaps": [
-      {
-        "name": "initial alef",
-        "at": "initial",
-        "min_word": 2,
-        "pairs": [
-          ["ا", "آ"]
-        ],
-        "one_way": true,
-        "what": "ا at the start, for آ"
-      },
-      {
-        "name": "hamza",
-        "at": "any",
-        "min_word": 3,
-        "sets": [
-          ["أ", "إ", "ئ", "ؤ", "ء"]
-        ],
-        "pairs": [
-          ["ا", "أ"],
-          ["ا", "إ"],
-          ["ا", "ئ"],
-          ["ی", "ئ"],
-          ["و", "ؤ"]
-        ],
-        "what": "another carrier of the hamza"
-      },
-      {
-        "name": "final alef",
-        "at": "final",
-        "min_word": 3,
-        "pairs": [
-          ["ا", "ی"]
-        ],
-        "one_way": true,
-        "what": "a final ا, for the ی the word is written with"
-      },
-      {
-        "name": "two spellings",
-        "at": "any",
-        "min_word": 3,
-        "sets": [
-          ["ت", "ط"],
-          ["ز", "ذ"]
-        ],
-        "what": "the other of two accepted spellings"
-      },
-      {
-        "name": "keyboard",
-        "at": "any",
-        "min_word": 3,
-        "pairs": [
-          ["ب", "پ"],
-          ["ج", "چ"],
-          ["ز", "ژ"],
-          ["ک", "گ"]
-        ],
-        "one_way": true,
-        "what": "a letter a keyboard without Persian letters gives"
-      }
-    ],
-    "join": {
-      "first": ["بی", "هم", "نا", "پر", "کم", "خوش", "بد", "هیچ", "تا", "با"],
-      "min_rest": 2,
-      "suffix_words": [
-        "ها",
-        "های",
-        "هایی",
-        "هایم",
-        "هایت",
-        "هایش",
-        "هامان",
-        "هاتان",
-        "هاشان",
-        "هامون",
-        "هاتون",
-        "هاشون",
-        "هام",
-        "هات",
-        "هاش",
-        "ام",
-        "ای",
-        "ایم",
-        "اید",
-        "اند",
-        "تون",
-        "مون",
-        "شون"
-      ]
-    },
-    "glue": {
-      "ke": {"اون": "آن", "ان": "آن", "این": "این", "همون": "همان", "همین": "همین", "چون": "چون", "وقتی": "وقتی", "جوری": "جوری", "طوری": "طوری", "بااین": "با این", "برااین": "برای این", "درحالی": "در حالی", "هر": "هر", "کسی": "کسی", "چیزی": "چیزی", "جایی": "جایی", "زمانی": "زمانی", "مگر": "مگر", "بس": "بس"},
-      "one_early": {"یه": "یک", "ی": "یک"},
-      "one_early_min_rest": 2,
-      "one_early_pos": ["noun", "adj", "pron"],
-      "demonstrative": {"این": "این", "اون": "آن", "همین": "همین", "همون": "همان", "هر": "هر"},
-      "demonstrative_min_rest": 3,
-      "demonstrative_not": ["جا", "جور", "طور", "ور", "طرف", "قدر", "قد"],
-      "demonstrative_pos": ["noun", "pron", "det", "adv", "num", "adj"],
-      "derivation": ["بازی", "باز", "کاری"],
-      "prefix_very": ["خر"],
-      "noun_verb": {"endings": ["یدن", "یدم", "یدی", "ید", "یدیم", "یدین"]},
-      "classifier_hosts": ["چند", "چن"],
-      "prepositions": {"تا": "تا", "از": "از", "به": "به", "ب": "به", "با": "با", "در": "در", "بر": "بر", "تو": "در"},
-      "prepositions_rest_pos": ["noun", "pron", "det", "adj", "adv", "num", "intj"],
-      "prepositions_min_rest": 3,
-      "what": {"چ": "چه", "چی": "چه"},
-      "what_rest_pos": ["noun", "pron", "adj", "adv", "det", "verb"],
-      "one": {"ی": "یک"},
-      "one_min_rest": 3,
-      "object_marker": {
-        "after": ["pron", "det"],
-        "word": "را",
-        "suffix": "را",
-        "min_stem": 2
-      },
-      "number_and": {
-        "letter": "و",
-        "pos": ["num"]
-      },
-      "classifiers": ["تا", "نفر", "تایی"],
-      "classifier_formal": {"تایی": "تا"}
-    },
-    "manner": {
-      "suffixes": ["جوری", "طوری"],
-      "bases": [
-        {
-          "spoken": ["این"],
-          "formal": "این"
-        },
-        {
-          "spoken": ["اون", "آن"],
-          "formal": "آن"
-        },
-        {
-          "spoken": ["همین"],
-          "formal": "همین"
-        },
-        {
-          "spoken": ["همون"],
-          "formal": "همان"
-        },
-        {
-          "spoken": ["چ", "چه"],
-          "formal": "چه",
-          "compound": "چطور"
-        },
-        {
-          "spoken": ["یه", "ی"],
-          "formal": "یک"
-        },
-        {
-          "spoken": ["هر"],
-          "formal": "هر"
-        },
-        {
-          "spoken": ["هیچ"],
-          "formal": "هیچ"
-        },
-        {
-          "spoken": ["بد"],
-          "formal": "بد"
-        }
-      ]
-    },
-    "digits": {
-      "ordinal": ["م", "ام", "‌ام"],
-      "special": {"سه": "سوم"}
-    },
-    "echo": {"letter": "م", "min_word": 3},
-    "cv_light": ["کردن", "شدن", "دادن", "زدن", "داشتن", "گرفتن"],
-    "peel": {
-      "_comment": "LAYERS 3 TO 6 of the note's section 12 (lib/spokenpeel.py): a word taken apart from the outside in -- the endings that stand outside the clitics (emphatic -ā, the vocative, the enclitic هم, the object marker), the copula and the personal ending, the pronominal clitics, the definite -e, the plural -ā -- each rule naming the formal word it stands for and the piece it adds, until what is left is a word the dictionary has.  A path of rules counts only if every rule is one of these and the end of it is an entry or a table row; it is spoken only if one of its rules is.  Formal endings (the plural -hā, the clitics -am -at -aš after a consonant) are in it too, so that they can stand inside a spoken one, but alone they make no reading: the old affix rules of this file keep them.",
-      "max_depth": 3,
-      "min_stem": 2,
-      "nominal_pos": ["noun", "adj", "pron", "adv", "num", "det", "name", "intj"],
-      "plural_pos": ["noun", "adj", "adv", "num", "name"],
-      "hosts": {
-        "object_words": ["همین", "همان", "یکی", "همه", "کدام", "خود", "هیچ"],
-        "_comment": "The words that do not formally take a clitic, and so are spoken with one: time words and adverbs (بعدش), quantifiers (نصفش); the prepositions that take their pronoun apart (به من, از او, با من) as against those that take it on (برایم, رویش); the kinship words an affectionate -i goes on.",
-        "adverbial": [
-          "بعد",
-          "قبل",
-          "اول",
-          "آخر",
-          "راست",
-          "حقیقت",
-          "فردا",
-          "شب",
-          "دوم",
-          "سوم",
-          "اولین",
-          "آخرین",
-          "واقعیت",
-          "خلاصه",
-          "دنبال",
-          "جلو",
-          "عقب",
-          "بالا",
-          "پایین",
-          "کنار",
-          "وسط",
-          "بغل",
-          "نزدیک",
-          "پهلو",
-          "لب",
-          "سر"
-        ],
-        "quantifier": ["نصف", "بیشتر", "کمتر", "یکی", "دو", "سه", "چهار", "پنج", "همه", "باقی", "بقیه", "هیچ‌کدام", "هرکدام", "اکثر", "تمام", "نیمی"],
-        "separate_preps": ["به", "از", "با", "بر", "در"],
-        "kinship": ["مامان", "بابا", "داداش", "آبجی", "خاله", "عمو", "دایی", "عمه", "ننه", "مادر", "پدر", "جون"],
-        "possessive_pron": ["خود", "همه"],
-        "persons": [
-          "مامان",
-          "بابا",
-          "داداش",
-          "آبجی",
-          "خاله",
-          "عمو",
-          "دایی",
-          "عمه",
-          "مادر",
-          "پدر",
-          "برادر",
-          "خواهر",
-          "دوست",
-          "رفیق",
-          "معلم",
-          "دانشجو",
-          "دانش‌آموز",
-          "پسر",
-          "دختر",
-          "بچه",
-          "همکار",
-          "همسایه",
-          "استاد",
-          "دکتر",
-          "مهندس",
-          "پدربزرگ",
-          "مادربزرگ"
-        ],
-        "hem_words": [
-          "باز",
-          "هنوز",
-          "الان",
-          "فردا",
-          "اگر",
-          "حالا",
-          "امروز",
-          "دیروز",
-          "دوباره",
-          "همیشه",
-          "امشب",
-          "فعلا",
-          "اینجا",
-          "آنجا",
-          "همین",
-          "همان",
-          "اینها",
-          "آنها",
-          "من",
-          "تو",
-          "او",
-          "ما",
-          "شما",
-          "ایشان"
-        ]
-      },
-      "pronouns": {
-        "م": "من",
-        "ت": "تو",
-        "ش": "او",
-        "مون": "ما",
-        "تون": "شما",
-        "شون": "آن‌ها",
-        "مان": "ما",
-        "تان": "شما",
-        "شان": "آن‌ها",
-        "ام": "من",
-        "ات": "تو",
-        "اش": "او",
-        "هم": "من"
-      },
-      "clitics": {
-        "formal": ["مان", "تان", "شان", "م", "ت", "ش"],
-        "spoken_plural": ["مون", "تون", "شون"],
-        "spoken_buffered": ["هامون", "هاتون", "هاشون", "هام", "هات", "هاش", "هم"],
-        "formal_of": {
-          "مون": "مان",
-          "تون": "تان",
-          "شون": "شان",
-          "هامون": "مان",
-          "هاتون": "تان",
-          "هاشون": "شان",
-          "هام": "م",
-          "هات": "ت",
-          "هاش": "ش",
-          "هم": "م"
-        }
-      },
-      "copula": {
-        "_comment": "The spoken copula by the last sound of the word it stands on: after a consonant -e -in -an, after ـه -m -st -s -in -an, after ا the same, after ی -e -n.  The formal ones (خوبم خوبی خوبیم) are the old rules'.",
-        "consonant": {"ه": "3s", "ین": "2p", "ن": "3p"},
-        "he": {"م": "1s", "ست": "3s", "س": "3s", "ین": "2p", "ن": "3p"},
-        "alef": {"م": "1s", "ست": "3s", "س": "3s", "ین": "2p", "ن": "3p"},
-        "yeh": {"ه": "3s", "ن": "3p", "ین": "2p"}
-      },
-      "verb_endings": [
-        ["ه", "د"],
-        ["ین", "ید"],
-        ["ن", "ند"]
-      ],
-      "object": {
-        "suffixes": ["رو", "و"],
-        "pish": "ُ"
-      },
-      "emphatic": ["ها", "ا"],
-      "vocative": "یا",
-      "affection": ["جون", "خان"],
-      "copula_glide": ["ئه", "عه"],
-      "definite": "ه",
-      "plural": ["ا"],
-      "plural_ezafe": ["ای"],
-      "indefinite": ["ایی", "یی"],
-      "affective": ["ی"],
-      "manner_ki": ["کی"],
-      "copula_formal": {
-        "cons": ["م", "ی", "یم", "ید", "ند"],
-        "vowel": ["ام", "ای", "ایم", "اید", "اند", "یم", "ید"]
-      },
-      "plural_formal": ["هایی", "های", "ها"],
-      "comparative_formal": ["ترین", "تر"],
-      "person_tags": {"ه": "3s", "ین": "2p", "ن": "3p", "ت": "3s"},
-      "stems": {"چ": "چه"},
-      "object_markers": ["رو", "را"]
-    },
-    "verb_sounds": {"رفتن": {"present": {"رو": "ro", "ر": "r"}, "past": {"رفت": "raft"}, "be": "bo"}, "گفتن": {"present": {"گو": "gu", "گ": "g"}, "past": {"گفت": "goft"}}, "شدن": {"present": {"شو": "šo", "ش": "š"}, "past": {"شد": "šod"}}, "دادن": {"present": {"ده": "deh", "د": "d"}, "past": {"داد": "dād"}}, "آمدن": {"present": {"یا": "yā", "ا": "yā"}, "past": {"یومد": "yumad", "اومد": "umad", "ومد": "yumad"}}, "خواستن": {"present": {"خوا": "xā", "خا": "xā"}, "past": {"خواست": "xāst", "خواس": "xās"}}, "توانستن": {"present": {"تون": "tun"}, "past": {"تونست": "tunest", "تونس": "tunes"}}, "دانستن": {"present": {"دون": "dun"}, "past": {"دونست": "dunest", "دونس": "dunes"}}, "خواندن": {"present": {"خون": "xun"}, "past": {"خوند": "xund"}}, "ماندن": {"present": {"مون": "mun"}, "past": {"موند": "mund"}}, "نشستن": {"present": {"شین": "šin"}, "past": {"نشست": "nešast"}}, "گذاشتن": {"present": {"ذار": "zār", "زار": "zār"}, "past": {"ذاشت": "zāšt", "زاشت": "zāšt", "گذاشت": "gozāšt"}}, "آوردن": {"present": {"یار": "yār", "ار": "yār"}, "past": {"اورد": "ovord", "آورد": "āvord"}}, "کردن": {"present": {"کن": "kon"}, "past": {"کرد": "kard"}, "be": "bo"}, "دیدن": {"present": {"بین": "bin"}, "past": {"دید": "did"}}, "زدن": {"present": {"زن": "zan"}, "past": {"زد": "zad"}}, "خوردن": {"present": {"خور": "xor"}, "past": {"خورد": "xord"}, "be": "bo"}, "داشتن": {"present": {"دار": "dār"}, "past": {"داشت": "dāšt"}}, "بودن": {"present": {"باش": "bāš"}, "past": {"بود": "bud"}}, "خریدن": {"present": {"خر": "xar"}, "past": {"خرید": "xarid"}}, "گرفتن": {"present": {"گیر": "gir"}, "past": {"گرفت": "gereft"}}, "فهمیدن": {"present": {"فهم": "fahm", "فم": "fahm"}, "past": {"فهمید": "fahmid", "فمید": "fahmid"}}, "خوابیدن": {"present": {"خواب": "xāb", "خاب": "xāb"}, "past": {"خوابید": "xābid"}}, "بردن": {"present": {"بر": "bar"}, "past": {"برد": "bord"}}, "رسیدن": {"present": {"رس": "res"}, "past": {"رسید": "resid"}}, "شناختن": {"present": {"شناس": "šenās"}, "past": {"شناخت": "šenāxt"}}, "نوشتن": {"present": {"نویس": "nevis"}, "past": {"نوشت": "nevešt"}}, "پوشیدن": {"present": {"پوش": "puš"}, "past": {"پوشید": "pušid"}}, "پرسیدن": {"present": {"پرس": "pors"}, "past": {"پرسید": "porsid"}}, "ساختن": {"present": {"ساز": "sāz"}, "past": {"ساخت": "sāxt"}}, "کشیدن": {"present": {"کش": "keš"}, "past": {"کشید": "kešid"}}, "فروختن": {"present": {"فروش": "foruš"}, "past": {"فروخت": "foruxt"}}},
-    "psych": {
-      "_comment": "A feeling or a state said with a clitic on the word for it and a verb or an adjective after: the word + clitic, and what it is said with.  A closed list (note C8).",
-      "pairs": [
-        ["خوش", "آمدن"],
-        ["بد", "آمدن"],
-        ["خواب", "آمدن"],
-        ["دل", "خواستن"],
-        ["یاد", "رفتن"],
-        ["یاد", "آمدن"],
-        ["حال", "بد"],
-        ["حال", "خوب"],
-        ["حوصله", "سر رفتن"]
-      ]
-    },
-    "run_together": {
-      "_comment": "Two or more full words written with no space (note A3): split only where every piece is a word of the dictionary, and only where two of the pieces are function words, or three pieces include one.",
-      "min_word": 6,
-      "max_word": 24,
-      "min_piece": 2,
-      "max_pieces": 4,
-      "function_words": ["تو", "من", "او", "ما", "شما", "را", "از", "به", "با", "در", "که", "هم", "بی", "برای", "این", "آن", "اگر", "اما", "تا", "بر"]
-    },
-    "spaced_letters": {
-      "_comment": "Letters spaced out for emphasis (ن ه, ب ر و): a run of up to `max` single letters that is a word of the dictionary's own.",
-      "max": 4
-    },
-    "modals": {
-      "_comment": "The verbs of the note's C9 said as a question or a request: a second reading beside the verb, in words (a gloss, not a rule).",
-      "میشه": {"verb": "شدن", "as": ["ممکن است"]},
-      "نمیشه": {"verb": "شدن", "as": ["ممکن نیست"]}
-    },
-    "sound": {
-      "_comment": "Layer 8: the sound changes speech writes down (the note's section B), read one step back.  `find` is a regular expression (its anchors are the rule's place: ^ the start of a word, $ its end), `put` what stands there in formal Persian; the rule is applied at each place it fits, one place at a time, and the DICTIONARY says whether the result is a word (lib/spokenpeel.py).  `note` is what the reader is told; `sound` (a pattern and what to put) is how the formal word's romanisation changes when the spoken one is said, where it does.  The file's order is the note's, B1 first; a rule that is a broad guess (a letter put in, a letter said another way) costs 2 or more and is asked only of a word nothing else has read and the dictionary does not have at all, and only to land on a word's own page; the regular ones cost 1, and a reading that rests on fewer rules stands first.  Only a word the dictionary does not have is read through these (a trap row asks for the others).  The small closed families of the note (B3 the lost r, B4 the lost ع and the h inside a word, B6 metathesis and nb, B7) are NOT rules: as open rules they read نرفت as نفرت and پدرم as بدرم on the real dictionary, so their words are rows of the word table.  The rules of `stage` 9 are the note's A4, the spellings by ear: they are asked only of a stem the sound changes found nothing for.",
-      "plural_tails": [
-        "یان",
-        "ان"
-      ],
-      "rules": [
-        {
-          "id": "B1-an",
-          "find": "ون",
-          "put": "ان",
-          "sound": [
-            "ā(?=[nm])",
-            "u"
-          ],
-          "note": "ā said u before a nasal: ون for ان"
-        },
-        {
-          "id": "B1-am",
-          "find": "وم$",
-          "put": "ام",
-          "sound": [
-            "ā(?=[nm])",
-            "u"
-          ],
-          "note": "ā said u before a nasal: وم for ام"
-        },
-        {
-          "id": "B1-van",
-          "find": "ون",
-          "put": "وان",
-          "sound": [
-            "ā(?=[nm])",
-            "u"
-          ],
-          "note": "ā said u before a nasal: ون for وان"
-        },
-        {
-          "id": "B1-initial",
-          "find": "^او",
-          "put": "آ",
-          "sound": [
-            "^ā(?=[nm])",
-            "u"
-          ],
-          "note": "ā said u before a nasal: آ written او at the start"
-        },
-        {
-          "id": "B2-st",
-          "find": "س$",
-          "put": "ست",
-          "sound": [
-            "st$",
-            "s"
-          ],
-          "note": "the t of a final ـست is not said"
-        },
-        {
-          "id": "B2-sht",
-          "find": "ش$",
-          "put": "شت",
-          "sound": [
-            "št$",
-            "š"
-          ],
-          "note": "the t of a final ـشت is not said",
-          "cost": 2
-        },
-        {
-          "id": "B2-ft",
-          "find": "ف$",
-          "put": "فت",
-          "sound": [
-            "ft$",
-            "f"
-          ],
-          "note": "the t of a final ـفت is not said",
-          "cost": 2
-        },
-        {
-          "id": "B2-nd",
-          "find": "ن$",
-          "put": "ند",
-          "sound": [
-            "nd$",
-            "n"
-          ],
-          "note": "the d of a final ـند is not said",
-          "cost": 2
-        },
-        {
-          "id": "B2-zd",
-          "find": "ز$",
-          "put": "زد",
-          "sound": [
-            "zd$",
-            "z"
-          ],
-          "note": "the d of a final ـزد is not said",
-          "cost": 2
-        },
-        {
-          "id": "B2-st-mid",
-          "find": "س(?=.)",
-          "put": "ست",
-          "note": "the t of ـست is not written inside a word"
-        },
-        {
-          "id": "B4-h",
-          "find": "(?<=[ا])$",
-          "put": "ه",
-          "note": "a ه that is not said is not written",
-          "cost": 2
-        },
-        {
-          "id": "B5-i",
-          "find": "(?<=[^اآوی‌])ی(?=[^اآوی‌])",
-          "put": "",
-          "note": "an i said between two consonants",
-          "cost": 2
-        },
-        {
-          "id": "A4-vav-after-kh",
-          "stage": 9,
-          "find": "^خ",
-          "put": "خو",
-          "note": "the silent و after خ is not written",
-          "min": 2
-        },
-        {
-          "id": "A4-sets",
-          "stage": 9,
-          "sets": [
-            [
-              "ز",
-              "ذ",
-              "ض",
-              "ظ"
-            ],
-            [
-              "س",
-              "ص",
-              "ث"
-            ],
-            [
-              "ت",
-              "ط"
-            ],
-            [
-              "ه",
-              "ح"
-            ],
-            [
-              "ق",
-              "غ"
-            ],
-            [
-              "ا",
-              "ع",
-              "ء"
-            ]
-          ],
-          "cost": 3,
-          "min": 3,
-          "note": "{a} written for {b}: the same sound"
-        },
-        {
-          "id": "A4-ayn-drop",
-          "stage": 9,
-          "find": "(?<=.)ع(?=.)",
-          "put": "",
-          "cost": 3,
-          "min": 3,
-          "note": "a ع that is not said is not in the word"
-        },
-        {
-          "id": "A4-vav-drop",
-          "stage": 9,
-          "find": "(?<=[^اآوی‌])و(?=[^اآوی‌])",
-          "put": "",
-          "cost": 3,
-          "min": 4,
-          "note": "a short vowel written out as و"
-        }
-      ]
-    },
-    "verbs": "fa.spoken.verbs.tsv"
-  },
-  "_line": "THE LINE'S CLOSED TABLES (a0.8.5, the seven points A3, A6 and the colloquial تو; lib/wordgen.py line_facts, hand_sound): `ezafe_before`, the prepositions that take the ezafe before a noun, a pronoun or a name (بینِ ما, پشتِ سر, پیشِ تو), made from the grammar and from the dictionary's own romanisations (a preposition entry whose `translit` ends in -i, -e, -ye takes it too: پشت pušt-i, مثل misl-i, داخل dâxel-e) -- never before a verb or the verb prefix, punctuation or the sentence's end, nor before a word of `no_ezafe_before` (پیش از, بعد از: the function words); `time_guard` (پیش) not after a word of `time_words` or a number (دو سال پیش, ago); `light_guard` (سر, زیر) not where a verb follows the next word (سر تکان داد, زیر نشان داده: the sample's five wrong). `demonstratives`: what تو \"in\" stands before besides a noun. `pronouns`: never the first piece of a word the source split (mend_text). `names` (a0.8.5, lib/wordnames.py): the commonest names his fa-en pack left unread, sounds by hand, read before the name guess (and where the translation does not write the name: آنا has one consonant, too few for the guess). `sounds`: the hand list, the sound of a word the dictionary gives none of its own -- words written together (اینکه, بطور, درحالیکه) and common forms listed with no sound (بوده, نیستند, برایش, the broken plurals the dictionary sounds under their singular: مناطق, انواع), each checked; a value [sound, part of speech] says the part of speech too (توی, the preposition tu-ye).",
-  "line": {
-    "ezafe_before": ["آقای", "بین", "میان", "پشت", "پیش", "روی", "زیر", "کنار", "برای", "مثل", "مانند", "جلوی", "جلو", "توی", "دنبال", "نزدیک", "داخل", "وسط", "بالای", "پایین", "درباره", "بدون", "طرف", "سمت", "روبروی", "سر", "نزد", "درون", "اطراف", "حدود", "مقابل", "لای", "ضد", "همراه", "دور", "سوی", "سراغ", "قبیل", "پی", "عقب", "هنگام", "موقع", "طی", "ضمن", "حین", "علیه", "شبیه", "بجای", "پهلوی", "بغل", "ته"],
-    "no_ezafe_before": ["از", "به", "با", "بر", "تا", "که", "و", "یا", "را", "رو", "هم", "نیز", "اما", "ولی", "چون", "اگر", "چه", "چرا", "کی", "نه", "آیا", "مگر", "پس", "بعد", "قبل", "ای", "یعنی", "می", "نمی", "است", "هست", "بود", "آنکه", "اینکه", "چونکه", "چنانکه", "بلکه", "وقتیکه", "درحالیکه", "هرچند", "زیرا", "بعلاوه", "علاوه"],
-    "time_guard": ["پیش"],
-    "time_words": ["سال", "سالها", "سال‌ها", "ماه", "ماه‌ها", "ماهها", "روز", "روزها", "روز‌ها", "هفته", "هفته‌ها", "ساعت", "ساعت‌ها", "دقیقه", "ثانیه", "قرن", "قرن‌ها", "دهه", "مدت", "مدتی", "مدت‌ها", "لحظه", "لحظاتی", "شب", "وقت", "چند", "چندی", "زمان", "خیلی", "کمی", "اندکی", "دیری"],
-    "light_guard": ["سر", "زیر"],
-    "demonstratives": ["این", "آن", "اون", "همین", "همان", "همون", "یه", "یک"],
-    "pronouns": ["من", "تو", "او", "ما", "شما", "آنها", "آن‌ها", "ایشان", "این", "آن", "اون", "اینها", "این‌ها"],
-    "names": {"تام": "tām", "ادوارد": "edvārd", "آنا": "ānā", "آلیس": "ālis", "تریسی": "tresi", "جیمز": "jeymz", "کریستف": "kristof", "تونی": "toni", "الیزابت": "elizābet", "پی‌یر": "piyer", "آراگورن": "ārāgorn", "کلاید": "kelāyd", "ماریوس": "māriyus", "شیکاگو": "šikāgo", "آتوز": "ātuz", "آلن": "ālen", "ویلیام": "viliyām", "الن": "elen", "ناپلئون": "nāpel'on", "آلیوشا": "ālyošā", "اسکات": "eskāt", "مارتین": "mārtin", "تیلور": "teylor", "جولیا": "juliyā", "ماریا": "māriyā", "آندره": "āndre", "الکساندرا": "aleksāndrā", "اشلی": "ešli", "برایان": "berāyān", "جیسون": "jeyson", "دانیل": "dāniyel", "چارلی": "čārli", "ویکتوریا": "viktoriyā", "لوئیس": "luis", "اولیور": "oliver", "ولز": "velz", "رت": "ret", "اولیویه": "oliviye", "جما": "jemā", "مری": "meri", "جان": "jān", "دارتین‌یان": "dārtinyān", "آتلانتا": "ātlāntā", "آکسفورد": "āksford", "فرودو": "ferodo", "جورجیا": "jorjiyā"},
-    "sounds": {
-      "بله": "bale", "درهم": "darham", "باهاش": "bāhāš", "منه": "mane", "به‌طور": "be towr", "شایسته": "šāyeste",
-      "اینکه": "inke", "آنکه": "ānke", "بطور": "be towr", "بصورت": "be surat", "بعنوان": "be onvān", "بخاطر": "be xāter",
-      "بدنبال": "be donbāl", "درحالیکه": "dar hāli ke", "درحالی‌که": "dar hāli ke", "حالیکه": "hāli ke", "درحال": "dar hāl",
-      "هرگونه": "har gune", "همانطور": "hamān towr", "همینطور": "hamin towr", "اینطور": "in towr", "آنطور": "ān towr",
-      "اینگونه": "in gune", "هردو": "har do", "هرکدام": "har kodām", "بعدازظهر": "ba'd az zohr", "براساس": "bar asās",
-      "بعلاوه": "be'alāve", "غیرقابل": "qeyr-e qābel", "انها": "ānhā", "ان‌ها": "ānhā",
-      "بوده": "bude", "نبوده": "nabude", "بوده‌ام": "bude-am", "بوده‌ای": "bude-i", "بوده‌ایم": "bude-im",
-      "بوده‌اید": "bude-id", "بوده‌اند": "bude-and", "نبوده‌ام": "nabude-am", "نبوده‌اند": "nabude-and",
-      "نیستم": "nistam", "نیستی": "nisti", "نیستیم": "nistim", "نیستید": "nistid", "نیستند": "nistand",
-      "امیدوارم": "omidvāram", "برایم": "barāyam", "برایت": "barāyat", "برایش": "barāyaš", "برایمان": "barāyemān",
-      "برایتان": "barāyetān", "برایشان": "barāyešān", "توی": ["tu-ye", "prep"],
-      "آخرین": "āxarin", "دومین": "dovvomin", "سومین": "sevvomin", "چهارمین": "čahāromin",
-      "مناطق": "manāteq", "انواع": "anvā'", "قوانین": "qavānin", "مسابقات": "mosābeqāt", "منابع": "manābe'",
-      "افکار": "afkār", "خطوط": "xotut", "امور": "omur", "نقاط": "noqāt", "مطالعات": "motāle'āt", "تصاویر": "tasāvir",
-      "اشعار": "aš'ār", "علائم": "alā'em", "مزارع": "mazāre'", "عناصر": "anāser", "جوامع": "javāme'", "صنایع": "sanāye'",
-      "دلایل": "dalāyel", "شیاطین": "šayātin", "اوایل": "avāyel"
-    }
-  },
-  "_affix_sounds": "THE CLOSED TABLE OF AFFIX SOUNDS (lib/wordsound.py affix_sound), for the Words door's transliteration line: the affixes Persian writes on a word with the sound each adds, so that a word the dictionary reaches only by taking one off (نکرد, found as کرد) or lists with no sound of its own (می‌دهد) prints its own sound -- nakard, mi-dahad -- and never the stem's alone. Read only for sounds: `affixes` above is what the lookup peels. `sound` is said after a consonant, `after_vowel` after a vowel (none: the word stays a gap, as an enclitic after a vowel, whose spelling and sound change there); `before_vowel` the same for a prefix; `drop` the end of the stem's sound that `add` put back (the infinitive's -an in the past-tense rules: kardan > kard + am); `pos` the parts of speech of the stem; `after` and `not_after` the stem's endings a rule takes only, or never: a past ending put on an infinitive's stem reaches a stem written as an infinitive (هستند is هستن's hast + and), and a present ending never does (never هستن + ad, nor زن + and: زند is zan + ad). The hyphen of mi- and of -am after -e is the dictionary's own (mi-konam, karde-am). a0.8.5 (the seven points, A2 and A5): ‌ای after ه and یی after ا or و are the indefinite (lahze-i, sedāyi); the copula's ‌اند ‌ایم ‌اید after ه (dāde-and); an enclitic after a final ی said after its vowel (zendegiš) and, after ا or و, with its glide (galuyam, sedāyaš), never on a name or a verb; the plural -gān of a word in ه (parandegān); the harakat of a vowelled text are not in the way (lib/wordsound.py affix_ways), and a tanwin adverb is its stem's sound and -an (fowran). The ezafe is not here: a ی after a vowel (the ezafe's glide of صدای, نیروهای) and ه‌ی are read by the line (lib/wordgen.py ezafe_said: ه‌ی written is the ezafe; the glide where the parse made at the pack's assembly says so, or as a guess where another word follows, the indefinite beside it).",
-  "affix_sounds": [
-    {"suffix": "ت", "add": "تن", "pos": ["verb"], "sound": "", "after_vowel": "", "drop": "an"},
-    {"suffix": "د", "add": "دن", "pos": ["verb"], "sound": "", "after_vowel": "", "drop": "an"},
-    {"suffix": "یم", "add": "ن", "pos": ["verb"], "sound": "im", "drop": "an", "after": ["تن", "دن"]},
-    {"suffix": "ید", "add": "ن", "pos": ["verb"], "sound": "id", "drop": "an", "after": ["تن", "دن"]},
-    {"suffix": "ند", "add": "ن", "pos": ["verb"], "sound": "and", "drop": "an", "after": ["تن", "دن"]},
-    {"suffix": "م", "add": "ن", "pos": ["verb"], "sound": "am", "drop": "an", "after": ["تن", "دن"]},
-    {"suffix": "ی", "add": "ن", "pos": ["verb"], "sound": "i", "drop": "an", "after": ["تن", "دن"]},
-    {"suffix": "یم", "pos": ["verb"], "sound": "im", "not_after": ["تن", "دن"]},
-    {"suffix": "ید", "pos": ["verb"], "sound": "id", "not_after": ["تن", "دن"]},
-    {"suffix": "ند", "pos": ["verb"], "sound": "and", "not_after": ["تن", "دن"]},
-    {"suffix": "د", "pos": ["verb"], "sound": "ad", "not_after": ["تن", "دن"]},
-    {"suffix": "هایمان", "sound": "hāyemān", "after_vowel": "hāyemān"},
-    {"suffix": "هایتان", "sound": "hāyetān", "after_vowel": "hāyetān"},
-    {"suffix": "هایشان", "sound": "hāyešān", "after_vowel": "hāyešān"},
-    {"suffix": "هایم", "sound": "hāyam", "after_vowel": "hāyam"},
-    {"suffix": "هایت", "sound": "hāyat", "after_vowel": "hāyat"},
-    {"suffix": "هایش", "sound": "hāyaš", "after_vowel": "hāyaš"},
-    {"suffix": "هایی", "sound": "hāyi", "after_vowel": "hāyi"},
-    {"suffix": "ترین", "sound": "tarin", "after_vowel": "tarin"},
-    {"suffix": "تر", "sound": "tar", "after_vowel": "tar"},
-    {"suffix": "مان", "sound": "emān", "not_pos": ["intj", "conj", "particle"]},
-    {"suffix": "تان", "sound": "etān", "not_pos": ["intj", "conj", "particle"]},
-    {"suffix": "شان", "sound": "ešān", "not_pos": ["intj", "conj", "particle"]},
-    {"suffix": "ها", "sound": "hā", "after_vowel": "hā"},
-    {"suffix": "ان", "sound": "ān"},
-    {"suffix": "ام", "sound": "am", "after_vowel": "-am", "not_pos": ["intj", "conj", "particle"]},
-    {"suffix": "ات", "sound": "at", "after_vowel": "-at", "not_pos": ["intj", "conj", "particle"]},
-    {"suffix": "اش", "sound": "aš", "after_vowel": "-aš", "not_pos": ["intj", "conj", "particle"]},
-    {"suffix": "م", "sound": "am", "not_pos": ["intj", "conj", "particle"]},
-    {"suffix": "ت", "sound": "at", "not_pos": ["intj", "conj", "particle"]},
-    {"suffix": "ش", "sound": "aš", "not_pos": ["intj", "conj", "particle"]},
-    {"suffix": "ی", "sound": "i"},
-    {"suffix": "ای", "after": ["ه"], "sound": "-i", "after_vowel": "-i"},
-    {"suffix": "یی", "after": ["ا", "و"], "sound": "yi", "after_vowel": "yi"},
-    {"suffix": "اند", "after": ["ه"], "sound": "-and", "after_vowel": "-and"},
-    {"suffix": "ایم", "after": ["ه"], "sound": "-im", "after_vowel": "-im"},
-    {"suffix": "اید", "after": ["ه"], "sound": "-id", "after_vowel": "-id"},
-    {"suffix": "م", "after": ["ی"], "sound": "am", "after_vowel": "m", "not_pos": ["name", "intj", "conj", "particle"]},
-    {"suffix": "ت", "after": ["ی"], "sound": "at", "after_vowel": "t", "not_pos": ["name", "intj", "conj", "particle"]},
-    {"suffix": "ش", "after": ["ی"], "sound": "aš", "after_vowel": "š", "not_pos": ["name", "intj", "conj", "particle"]},
-    {"suffix": "مان", "after": ["ی"], "sound": "emān", "after_vowel": "mān", "not_pos": ["name", "intj", "conj", "particle"]},
-    {"suffix": "تان", "after": ["ی"], "sound": "etān", "after_vowel": "tān", "not_pos": ["name", "intj", "conj", "particle"]},
-    {"suffix": "شان", "after": ["ی"], "sound": "ešān", "after_vowel": "šān", "not_pos": ["name", "intj", "conj", "particle"]},
-    {"suffix": "یم", "after": ["ا", "و"], "sound": "yam", "after_vowel": "yam", "not_pos": ["verb", "name"]},
-    {"suffix": "یت", "after": ["ا", "و"], "sound": "yat", "after_vowel": "yat", "not_pos": ["verb", "name"]},
-    {"suffix": "یش", "after": ["ا", "و"], "sound": "yaš", "after_vowel": "yaš", "not_pos": ["verb", "name"]},
-    {"suffix": "یمان", "after": ["ا", "و"], "sound": "yemān", "after_vowel": "yemān", "not_pos": ["verb", "name"]},
-    {"suffix": "یتان", "after": ["ا", "و"], "sound": "yetān", "after_vowel": "yetān", "not_pos": ["verb", "name"]},
-    {"suffix": "یشان", "after": ["ا", "و"], "sound": "yešān", "after_vowel": "yešān", "not_pos": ["verb", "name"]},
-    {"suffix": "گان", "add": "ه", "sound": "gān", "after_vowel": "gān"},
-    {"prefix": "نمی", "pos": ["verb"], "sound": "nemi-", "before_vowel": "nemi-"},
-    {"prefix": "می", "pos": ["verb"], "sound": "mi-", "before_vowel": "mi-"},
-    {"prefix": "ب", "pos": ["verb"], "sound": "be"},
-    {"prefix": "ن", "pos": ["verb"], "sound": "na"}
+  "pos": [
+   "verb"
   ]
+ },
+ "_colloquial_copula": "Spoken Persian writes the third-person copula -e as final ه: کوچیکه is کوچیک + -e. Direct dictionary forms still win. The fallback requires at least two stem letters and a nominal or adjectival dictionary entry; it runs on the surface spelling only, without other affix guesses before or after it.",
+ "_nominal_endings": "Dictionary-backed nominal chains, in the order plural/comparative, possessive, copula. They do not raise the general peeling depth. -ا is tried only inside a possessive/copula sequence, never as an unrestricted one-letter plural guess. Copula allomorphs beginning ا and contracted -ست are restricted to vowel-ending hosts. Sources: https://sites.la.utexas.edu/persian_online_resources/verbs/verb-to-be/ and https://sites.la.utexas.edu/persian_online_resources/language-specific-grammar/diglossia-readings/6/ and /9/.",
+ "_spoken_verbs": "Most spoken forms are supplied by dictionary conjugation tables. If absent, endings -ین/-ن/-ه on a می-/نمی- verb can be tried as written -ید/-ند/-د only when that complete form is in a verb entry. Joined میا-/نمیا- also tries the dictionary's میآ-/نمیآ- spelling, so میاد can reach the attested میآد. These are lookup routes, never changes to transcript text or global vowel guessing. Source: https://sites.la.utexas.edu/persian_online_resources/language-specific-grammar/diglossia-readings/8/.",
+ "nominal_endings": {
+  "plural": [
+   "هایی",
+   "های",
+   "ها",
+   "ان"
+  ],
+  "reduced_plural": [
+   "ا"
+  ],
+  "degree": [
+   "ترین",
+   "تر"
+  ],
+  "possessive": [
+   "مان",
+   "تان",
+   "شان",
+   "مون",
+   "تون",
+   "شون",
+   "ام",
+   "ات",
+   "اش",
+   "م",
+   "ت",
+   "ش"
+  ],
+  "copula": [
+   {
+    "suffix": "است"
+   },
+   {
+    "suffix": "ایم",
+    "after": [
+     "ه",
+     "ا",
+     "و",
+     "ی"
+    ]
+   },
+   {
+    "suffix": "اید",
+    "after": [
+     "ه",
+     "ا",
+     "و",
+     "ی"
+    ]
+   },
+   {
+    "suffix": "اند",
+    "after": [
+     "ه",
+     "ا",
+     "و",
+     "ی"
+    ]
+   },
+   {
+    "suffix": "ام",
+    "after": [
+     "ه",
+     "ا",
+     "و",
+     "ی"
+    ]
+   },
+   {
+    "suffix": "ای",
+    "after": [
+     "ه",
+     "ا",
+     "و",
+     "ی"
+    ]
+   },
+   {
+    "suffix": "ییم",
+    "after": [
+     "ا",
+     "و",
+     "ی"
+    ]
+   },
+   {
+    "suffix": "یید",
+    "after": [
+     "ا",
+     "و",
+     "ی"
+    ]
+   },
+   {
+    "suffix": "ست",
+    "after": [
+     "ه",
+     "ا",
+     "و",
+     "ی"
+    ]
+   },
+   {
+    "suffix": "یم"
+   },
+   {
+    "suffix": "ید"
+   },
+   {
+    "suffix": "ند"
+   },
+   {
+    "suffix": "ین"
+   },
+   {
+    "suffix": "ن"
+   },
+   {
+    "suffix": "ه"
+   },
+   {
+    "suffix": "م"
+   },
+   {
+    "suffix": "ی"
+   }
+  ]
+ },
+ "_affixes": "What is left after the folding is the transparent morphology docs/lang/fa.md already teaches an annotator. Order is longest first, because the rules are tried in file order and -هایشان must be reached before -شان and -شان before -ش. `add` is empty for the enclitics: a Persian stem loses nothing when one of those goes.  It is not empty for the past tense, and that is the second reason this file exists -- see below.\nTHE ENCLITICS ARE WHY THIS FILE EXISTS. Wiktionary's conjugation and possessive tables are good: می‌سازم, می‌رویم, دیدند, کتابت are all listed outright, so a rule for them would never fire. What it does NOT list is a form carrying an object enclitic -- می‌سازمت, نمی‌بینمش, پولشان -- and those are what these reach. The bare -م -ت -ش are the dangerous ones, being a single letter that ends a great many words; they are last, and they can only ever fire on a word the dictionary does not already have.\nTHE PAST TENSE IS REBUILT, NOT SHAVED.  456 of Persian's 1402 verbs reach Wiktionary with no conjugation table at all, so their entire past paradigm -- every person, every number -- is absent from the form table and no amount of taking letters off a word will find it.  What does find it is putting letters back: a Persian past stem is the infinitive minus its ن, so پوسیدم is پوسید + -am and پوسید is پوسیدن minus ن.  Strip the ending, add the ن, ask again.  Measured over the 1116 past forms the dictionary omits, this moves 1% found to 100% found with nothing wrong; measured over 590 words of running Persian it loses nothing and changes nothing.\nORDER INSIDE THE SEVEN MATTERS.  The bare stem (ت->تن, د->دن) comes before -ند, because سوزاند is سوزاندن with its ن gone and not سوزان with -and added; reversed, it answers سوزان (burning) for a verb.  And these rebuild rules sit in front of the enclitics because they reconstruct a whole word rather than shave one, so the reading they propose deserves to be tried first.\nTHE JOINED PREVERB.  برمی‌گردم is bar + mi + gard + -am written as one word, and Wiktionary's tables write it `بر میگردم`, preverb apart: taking بر off leaves a verb that is not this one (گشتن, to turn, where برگشتن is to return), so the preverb and mi- come off together and are PUT BACK in front the way the table spells them (`front`).  One rule per preverb docs/lang/fa.md lists: بر در فرا فرو باز وا ور.\nWHAT THIS DELIBERATELY IS NOT.  Not the bare personal endings -ید -ند -یم without the ن: those fire on the negative past and answer نزدیم (we did not hit) with نزد, the preposition `near`.  Because every rule here rebuilds an infinitive, نزدیم still reaches زدن by the ordinary road -- ending off, then the negative na- off.\nTHE VERB'S OWN AFFIXES ASK FOR A VERB (`pos`).  The rebuilt infinitive and the prefixes na-, be-, mi- and nemi- make a verb or nothing, and without the guard they made whatever the letters left: نکرد was کرد (a Kurd), نزن زن (a woman), نداد داد (a cry), همگی the adjective همگن, نا the preposition ا.  Found by reading the forms the practice pack (lib/wordpack.py peel) groups through these rules, 2026-12-03: every such answer it gave was wrong, and a verb behind the prefix is still reached (نکرد through کردن, the past stem's infinitive put back after na- comes off).",
+ "affixes": [
+  {
+   "suffix": "ت",
+   "add": "تن",
+   "pos": [
+    "verb"
+   ],
+   "note": "a past stem given its infinitive back",
+   "class": "verb",
+   "safe": false,
+   "label": "{stem}, with -ت taken off"
+  },
+  {
+   "suffix": "د",
+   "add": "دن",
+   "pos": [
+    "verb"
+   ],
+   "note": "a past stem given its infinitive back",
+   "class": "verb",
+   "safe": false,
+   "label": "{stem}, with -د taken off"
+  },
+  {
+   "suffix": "یم",
+   "add": "ن",
+   "pos": [
+    "verb"
+   ],
+   "note": "the past -im taken off, the infinitive put back",
+   "class": "verb",
+   "safe": false,
+   "label": "{stem}, with -یم taken off"
+  },
+  {
+   "suffix": "ید",
+   "add": "ن",
+   "pos": [
+    "verb"
+   ],
+   "note": "the past -id taken off, the infinitive put back",
+   "class": "verb",
+   "safe": false,
+   "label": "{stem}, with -ید taken off"
+  },
+  {
+   "suffix": "ند",
+   "add": "ن",
+   "pos": [
+    "verb"
+   ],
+   "note": "the past -and taken off, the infinitive put back",
+   "class": "verb",
+   "safe": false,
+   "label": "{stem}, with -ند taken off"
+  },
+  {
+   "suffix": "ه",
+   "min_stem_length": 2,
+   "pos": [
+    "adj",
+    "noun",
+    "pron",
+    "num"
+   ],
+   "surface_only": true,
+   "terminal": true,
+   "note": "the colloquial copula -e taken off",
+   "class": "other",
+   "safe": false,
+   "label": "{stem}, with -ه taken off"
+  },
+  {
+   "suffix": "م",
+   "add": "ن",
+   "pos": [
+    "verb"
+   ],
+   "note": "the past -am taken off, the infinitive put back",
+   "class": "verb",
+   "safe": false,
+   "label": "{stem}, with -م taken off"
+  },
+  {
+   "suffix": "ی",
+   "add": "ن",
+   "pos": [
+    "verb"
+   ],
+   "note": "the past -i taken off, the infinitive put back",
+   "class": "verb",
+   "safe": false,
+   "label": "{stem}, with -ی taken off"
+  },
+  {
+   "suffix": "هایمان",
+   "note": "plural with the -emān clitic taken off",
+   "class": "plural",
+   "safe": false,
+   "label": "{stem}, with -هایمان taken off"
+  },
+  {
+   "suffix": "هایتان",
+   "note": "plural with the -etān clitic taken off",
+   "class": "plural",
+   "safe": false,
+   "label": "{stem}, with -هایتان taken off"
+  },
+  {
+   "suffix": "هایشان",
+   "note": "plural with the -ešān clitic taken off",
+   "class": "plural",
+   "safe": false,
+   "label": "{stem}, with -هایشان taken off"
+  },
+  {
+   "suffix": "هایم",
+   "note": "plural with the -am clitic taken off",
+   "class": "plural",
+   "safe": false,
+   "label": "{stem}, with -هایم taken off"
+  },
+  {
+   "suffix": "هایت",
+   "note": "plural with the -at clitic taken off",
+   "class": "plural",
+   "safe": false,
+   "label": "{stem}, with -هایت taken off"
+  },
+  {
+   "suffix": "هایش",
+   "note": "plural with the -aš clitic taken off",
+   "class": "plural",
+   "safe": false,
+   "label": "{stem}, with -هایش taken off"
+  },
+  {
+   "suffix": "هایی",
+   "note": "indefinite plural, -hāyi taken off",
+   "class": "plural",
+   "safe": false,
+   "label": "{stem}, with -هایی taken off"
+  },
+  {
+   "suffix": "ترین",
+   "note": "superlative, -tarin taken off",
+   "class": "comparative",
+   "safe": false,
+   "label": "{stem}, with -ترین taken off"
+  },
+  {
+   "suffix": "تر",
+   "note": "comparative, -tar taken off",
+   "class": "comparative",
+   "safe": false,
+   "label": "{stem}, with -تر taken off"
+  },
+  {
+   "suffix": "مان",
+   "note": "the -emān clitic taken off",
+   "class": "pronoun",
+   "safe": false,
+   "label": "{stem}, with -مان taken off"
+  },
+  {
+   "suffix": "تان",
+   "note": "the -etān clitic taken off",
+   "class": "pronoun",
+   "safe": false,
+   "label": "{stem}, with -تان taken off"
+  },
+  {
+   "suffix": "شان",
+   "note": "the -ešān clitic taken off",
+   "class": "pronoun",
+   "safe": false,
+   "label": "{stem}, with -شان taken off"
+  },
+  {
+   "suffix": "مون",
+   "note": "the colloquial -emun clitic taken off",
+   "class": "pronoun",
+   "safe": false,
+   "label": "{stem}, with -مون taken off"
+  },
+  {
+   "suffix": "تون",
+   "note": "the colloquial -etun clitic taken off",
+   "class": "pronoun",
+   "safe": false,
+   "label": "{stem}, with -تون taken off"
+  },
+  {
+   "suffix": "شون",
+   "note": "the colloquial -ešun clitic taken off",
+   "class": "pronoun",
+   "safe": false,
+   "label": "{stem}, with -شون taken off"
+  },
+  {
+   "suffix": "ها",
+   "note": "plural, -hā taken off",
+   "class": "plural",
+   "safe": false,
+   "label": "{stem}, with -ها taken off"
+  },
+  {
+   "suffix": "ان",
+   "note": "plural, -ān taken off",
+   "class": "plural",
+   "safe": false,
+   "label": "{stem}, with -ان taken off"
+  },
+  {
+   "suffix": "ام",
+   "note": "the -am clitic taken off",
+   "class": "pronoun",
+   "safe": false,
+   "label": "{stem}, with -ام taken off"
+  },
+  {
+   "suffix": "ات",
+   "note": "the -at clitic taken off",
+   "class": "pronoun",
+   "safe": false,
+   "label": "{stem}, with -ات taken off"
+  },
+  {
+   "suffix": "اش",
+   "note": "the -aš clitic taken off",
+   "class": "pronoun",
+   "safe": false,
+   "label": "{stem}, with -اش taken off"
+  },
+  {
+   "suffix": "م",
+   "note": "the -am clitic taken off",
+   "class": "pronoun",
+   "safe": false,
+   "label": "{stem}, with -م taken off"
+  },
+  {
+   "suffix": "ت",
+   "note": "the -at clitic taken off",
+   "class": "pronoun",
+   "safe": false,
+   "label": "{stem}, with -ت taken off"
+  },
+  {
+   "suffix": "ش",
+   "note": "the -aš clitic taken off",
+   "class": "pronoun",
+   "safe": false,
+   "label": "{stem}, with -ش taken off"
+  },
+  {
+   "suffix": "ی",
+   "note": "a final -i taken off: the indefinite, or the ezafe glide",
+   "class": "other",
+   "safe": false,
+   "label": "{stem}, with -ی taken off"
+  },
+  {
+   "prefix": "برمی",
+   "front": "بر می",
+   "note": "the preverb bar- written apart from mi-, as the tables spell it",
+   "class": "verb",
+   "safe": false,
+   "label": "{stem}, with برمی- taken off"
+  },
+  {
+   "prefix": "درمی",
+   "front": "در می",
+   "note": "the preverb dar- written apart from mi-, as the tables spell it",
+   "class": "verb",
+   "safe": false,
+   "label": "{stem}, with درمی- taken off"
+  },
+  {
+   "prefix": "فرامی",
+   "front": "فرا می",
+   "note": "the preverb farā- written apart from mi-, as the tables spell it",
+   "class": "verb",
+   "safe": false,
+   "label": "{stem}, with فرامی- taken off"
+  },
+  {
+   "prefix": "فرومی",
+   "front": "فرو می",
+   "note": "the preverb foru- written apart from mi-, as the tables spell it",
+   "class": "verb",
+   "safe": false,
+   "label": "{stem}, with فرومی- taken off"
+  },
+  {
+   "prefix": "بازمی",
+   "front": "باز می",
+   "note": "the preverb bāz- written apart from mi-, as the tables spell it",
+   "class": "verb",
+   "safe": false,
+   "label": "{stem}, with بازمی- taken off"
+  },
+  {
+   "prefix": "وامی",
+   "front": "وا می",
+   "note": "the preverb vā- written apart from mi-, as the tables spell it",
+   "class": "verb",
+   "safe": false,
+   "label": "{stem}, with وامی- taken off"
+  },
+  {
+   "prefix": "ورمی",
+   "front": "ور می",
+   "note": "the preverb var- written apart from mi-, as the tables spell it",
+   "class": "verb",
+   "safe": false,
+   "label": "{stem}, with ورمی- taken off"
+  },
+  {
+   "suffix": "ند",
+   "begins": [
+    "بر",
+    "در",
+    "فرا",
+    "فرو",
+    "باز",
+    "وا",
+    "ور"
+   ],
+   "note": "a preverb verb's present -ند taken off: its stem, as the tables list it",
+   "label": "{stem}, with -ند taken off",
+   "pos": [
+    "verb"
+   ],
+   "terminal": true,
+   "class": "verb",
+   "safe": false
+  },
+  {
+   "suffix": "ید",
+   "begins": [
+    "بر",
+    "در",
+    "فرا",
+    "فرو",
+    "باز",
+    "وا",
+    "ور"
+   ],
+   "note": "a preverb verb's present -ید taken off: its stem, as the tables list it",
+   "label": "{stem}, with -ید taken off",
+   "pos": [
+    "verb"
+   ],
+   "terminal": true,
+   "class": "verb",
+   "safe": false
+  },
+  {
+   "suffix": "یم",
+   "begins": [
+    "بر",
+    "در",
+    "فرا",
+    "فرو",
+    "باز",
+    "وا",
+    "ور"
+   ],
+   "note": "a preverb verb's present -یم taken off: its stem, as the tables list it",
+   "label": "{stem}, with -یم taken off",
+   "pos": [
+    "verb"
+   ],
+   "terminal": true,
+   "class": "verb",
+   "safe": false
+  },
+  {
+   "suffix": "م",
+   "begins": [
+    "بر",
+    "در",
+    "فرا",
+    "فرو",
+    "باز",
+    "وا",
+    "ور"
+   ],
+   "note": "a preverb verb's present -م taken off: its stem, as the tables list it",
+   "label": "{stem}, with -م taken off",
+   "pos": [
+    "verb"
+   ],
+   "terminal": true,
+   "class": "verb",
+   "safe": false
+  },
+  {
+   "suffix": "ی",
+   "begins": [
+    "بر",
+    "در",
+    "فرا",
+    "فرو",
+    "باز",
+    "وا",
+    "ور"
+   ],
+   "note": "a preverb verb's present -ی taken off: its stem, as the tables list it",
+   "label": "{stem}, with -ی taken off",
+   "pos": [
+    "verb"
+   ],
+   "terminal": true,
+   "class": "verb",
+   "safe": false
+  },
+  {
+   "suffix": "د",
+   "begins": [
+    "بر",
+    "در",
+    "فرا",
+    "فرو",
+    "باز",
+    "وا",
+    "ور"
+   ],
+   "note": "a preverb verb's present -د taken off: its stem, as the tables list it",
+   "label": "{stem}, with -د taken off",
+   "pos": [
+    "verb"
+   ],
+   "terminal": true,
+   "class": "verb",
+   "safe": false
+  },
+  {
+   "prefix": "نمی",
+   "pos": [
+    "verb"
+   ],
+   "note": "the negative continuous nemi- taken off",
+   "class": "verb",
+   "safe": false,
+   "label": "{stem}, with نمی- taken off"
+  },
+  {
+   "prefix": "می",
+   "pos": [
+    "verb"
+   ],
+   "note": "the continuous mi- taken off",
+   "class": "verb",
+   "safe": false,
+   "label": "{stem}, with می- taken off"
+  },
+  {
+   "prefix": "بیا",
+   "front": "آ",
+   "note": "the subjunctive be- before a stem in ā-: the glide ی off, the آ put back",
+   "label": "{stem}, with بی- taken off",
+   "pos": [
+    "verb"
+   ],
+   "surface_only": true,
+   "terminal": true,
+   "class": "verb",
+   "safe": false
+  },
+  {
+   "prefix": "بی",
+   "front": "ا",
+   "note": "the subjunctive be- before a stem in a vowel: the glide ی off, the ا put back",
+   "label": "{stem}, with بی- taken off",
+   "pos": [
+    "verb"
+   ],
+   "surface_only": true,
+   "terminal": true,
+   "class": "verb",
+   "safe": false
+  },
+  {
+   "prefix": "نیا",
+   "front": "آ",
+   "note": "the negative na- before a stem in ā-: the glide ی off, the آ put back",
+   "label": "{stem}, with نی- taken off",
+   "pos": [
+    "verb"
+   ],
+   "surface_only": true,
+   "terminal": true,
+   "class": "verb",
+   "safe": false
+  },
+  {
+   "prefix": "نی",
+   "front": "ا",
+   "note": "the negative na- before a stem in a vowel: the glide ی off, the ا put back",
+   "label": "{stem}, with نی- taken off",
+   "pos": [
+    "verb"
+   ],
+   "surface_only": true,
+   "terminal": true,
+   "class": "verb",
+   "safe": false
+  },
+  {
+   "prefix": "ب",
+   "pos": [
+    "verb"
+   ],
+   "note": "the subjunctive be- taken off",
+   "class": "verb",
+   "safe": false,
+   "label": "{stem}, with ب- taken off"
+  },
+  {
+   "prefix": "ن",
+   "pos": [
+    "verb"
+   ],
+   "note": "the negative na- taken off",
+   "class": "verb",
+   "safe": false,
+   "label": "{stem}, with ن- taken off"
+  },
+  {
+   "suffix": "ین",
+   "add": "ید",
+   "begins": [
+    "می",
+    "نمی"
+   ],
+   "pos": [
+    "verb"
+   ],
+   "surface_only": true,
+   "terminal": true,
+   "note": "the spoken verb ending -in tried as written -id",
+   "class": "verb",
+   "safe": false,
+   "label": "{stem}, with -ین taken off"
+  },
+  {
+   "suffix": "ن",
+   "add": "ند",
+   "begins": [
+    "می",
+    "نمی"
+   ],
+   "pos": [
+    "verb"
+   ],
+   "surface_only": true,
+   "terminal": true,
+   "note": "the spoken verb ending -an tried as written -and",
+   "class": "verb",
+   "safe": false,
+   "label": "{stem}, with -ن taken off"
+  },
+  {
+   "suffix": "ه",
+   "add": "د",
+   "begins": [
+    "می",
+    "نمی"
+   ],
+   "pos": [
+    "verb"
+   ],
+   "surface_only": true,
+   "terminal": true,
+   "note": "the spoken verb ending -e tried as written -ad",
+   "class": "verb",
+   "safe": false,
+   "label": "{stem}, with -ه taken off"
+  },
+  {
+   "prefix": "میا",
+   "front": "میآ",
+   "pos": [
+    "verb"
+   ],
+   "surface_only": true,
+   "terminal": true,
+   "note": "the joined mi- plus ā spelling tried as the dictionary writes it",
+   "class": "verb",
+   "safe": false,
+   "label": "{stem}, with میا- taken off"
+  },
+  {
+   "prefix": "نمیا",
+   "front": "نمیآ",
+   "pos": [
+    "verb"
+   ],
+   "surface_only": true,
+   "terminal": true,
+   "note": "the joined nemi- plus ā spelling tried as the dictionary writes it",
+   "class": "verb",
+   "safe": false,
+   "label": "{stem}, with نمیا- taken off"
+  },
+  {
+   "prefix": "نمیا",
+   "front": "میآ",
+   "pos": [
+    "verb"
+   ],
+   "surface_only": true,
+   "terminal": true,
+   "note": "negative na- taken off and mi- plus ā tried as the dictionary writes it",
+   "class": "verb",
+   "safe": false,
+   "label": "{stem}, with نمیا- taken off"
+  },
+  {
+   "suffix": "‌ای",
+   "add": "",
+   "note": "the ezafe or indefinite -ye after a vowel taken off",
+   "class": "ezafe",
+   "safe": true,
+   "label": "{stem}, with -ye",
+   "terminal": true
+  },
+  {
+   "suffix": "جات",
+   "add": "",
+   "note": "the Arabic plural -جات taken off",
+   "class": "plural",
+   "safe": false,
+   "label": "{stem}, plural -جات",
+   "min_stem_length": 3
+  },
+  {
+   "suffix": "جات",
+   "add": "ه",
+   "note": "the Arabic plural -جات taken off",
+   "class": "plural",
+   "safe": false,
+   "label": "{stem}, plural -جات",
+   "min_stem_length": 3
+  },
+  {
+   "suffix": "‌ی",
+   "add": "",
+   "note": "the ezafe or indefinite -ye after a vowel taken off",
+   "class": "ezafe",
+   "safe": true,
+   "label": "{stem}, with -ye",
+   "terminal": true
+  },
+  {
+   "suffix": "یی",
+   "add": "",
+   "note": "the ezafe or indefinite -ye after a vowel taken off",
+   "class": "ezafe",
+   "safe": true,
+   "label": "{stem}, with -ye",
+   "terminal": true
+  },
+  {
+   "suffix": "ات",
+   "add": "",
+   "note": "the Arabic plural -ات taken off",
+   "class": "plural",
+   "safe": false,
+   "label": "{stem}, plural -ات",
+   "min_stem_length": 3
+  },
+  {
+   "suffix": "ات",
+   "add": "ه",
+   "note": "the Arabic plural -ات taken off",
+   "class": "plural",
+   "safe": false,
+   "label": "{stem}, plural -ات",
+   "min_stem_length": 3
+  },
+  {
+   "suffix": "ٔ",
+   "add": "",
+   "note": "the ezafe written ٔ taken off",
+   "class": "ezafe",
+   "safe": true,
+   "label": "{stem}, with the ezafe",
+   "terminal": true
+  },
+  {
+   "suffix": "ۀ",
+   "add": "ه",
+   "note": "the ezafe written ۀ taken off",
+   "class": "ezafe",
+   "safe": true,
+   "label": "{stem}, with the ezafe",
+   "terminal": true
+  },
+  {
+   "suffix": "ی",
+   "add": "",
+   "note": "the adjectival -ī taken off",
+   "class": "adjectival",
+   "safe": false,
+   "label": "an adjective of {stem}",
+   "min_stem_length": 3
+  }
+ ],
+ "spoken": {
+  "_comment": "THE SPOKEN PASS (lib/spoken.py; the specification is TODOs/NOTE-fa-colloquial-normaliser.md, the design TODOs/DESIGN-fa-colloquial-normaliser.md). Written Persian of speech, chat and subtitles, read back to the formal word the dictionary has. EVERYTHING HERE ONLY ADDS LOOKUP ROUTES: a word the dictionary knows keeps its answer, a rule's result counts only where it lands on a real entry (or on a table row the file names), and what the pass found is marked `spoken` on the hit, with the reason in words, so that nobody takes a guess for an entry. Layers 1 and 2 of the note's section 12 live in this section: the writing level and the whole-word tables.",
+  "tables": [
+   "fa.spoken.words.tsv"
+  ],
+  "text": {
+   "via": "by reading it as spoken Persian: {why}",
+   "table": "spoken for {formal}",
+   "entry": "the dictionary's own page for the colloquial form of {formal}",
+   "clean": "written with {what}",
+   "clean_ezafe": "ۀ is ه with the ezafe written on it",
+   "tanwin_mark": "the tanwin ـاً on {base}, a word that does not take it in Persian",
+   "tanwin_n": "ـاً written as ن, the way it is said",
+   "lengthened": "a letter held long for emphasis",
+   "glued": "{parts} written together",
+   "joined": "{parts} written apart, one word: {formal}",
+   "swap": "{what} written for {formal}",
+   "verb_negative": "the negative of {formal}",
+   "prefix_very": "{prefix}- for `very`: {stem}",
+   "noun_verb": "a verb made from the noun {stem}",
+   "manner": "spoken ـجوری / ـطوری: {formal}",
+   "digits": "figures standing for the number in words: {formal}",
+   "hashtag": "a hashtag: its words are joined by an underscore",
+   "compound": "spoken first part of the compound verb {formal}",
+   "loan": "{formal} with a light verb",
+   "echo": "the echo word {echo}: said after a word to mean `and such`",
+   "twice": "a word said twice for emphasis or repetition",
+   "formula": "a fixed expression, said as a whole",
+   "standalone": "a colloquial word the dictionary does not have",
+   "trap": "also read as {formal}",
+   "emphatic": "-ā on the end of a verb, for emphasis: it has no formal word",
+   "vocative": "-yā: calls out to someone (O …!): it has no formal word",
+   "affection": "an affectionate ending or a title on a name (-jun, -xān): it has no formal word",
+   "hem": "the enclitic -m is هم (too, also)",
+   "hem_be": "or the copula: {base} هستم (I am)",
+   "hem_my": "or the possessive: {base}م (my)",
+   "object": "-o is the object marker را",
+   "and": "-o is و (and)",
+   "pish": "a pish on the last letter alone is the object marker -o",
+   "zir": "a zir on the last letter alone is the copula (is)",
+   "copula": "spoken -{ending} for {formal}: the copula",
+   "vending": "spoken -{ending} for -{formal}: the personal ending",
+   "clitic_spoken": "spoken -{ending} for -{formal}",
+   "clitic_bare": "-{ending} written straight on a word that ends in a vowel (the formal one has {buffer} between)",
+   "clitic_host": "-{ending} on {host}: formally it is {formal}",
+   "redundant": "-sh said again on a verb that already has its subject: it has no formal word",
+   "clitic_double": "a clitic that repeats the object already named",
+   "definite": "-e: the definite ({formal} = that one)",
+   "ezafe": "-e written for the ezafe (ـِ)",
+   "plural": "spoken -ā for the plural -hā",
+   "indefinite": "-ā-yi: the plural -hā with the indefinite or relative -i",
+   "affective": "-i: an affectionate ending: it has no formal word",
+   "manner_ki": "-ki: in the manner of …: it has no formal word",
+   "restored": "the final -e of {stem} is not written before a clitic",
+   "spaced": "{parts} written apart: one word",
+   "copula_after_clitic": "the copula written straight on a clitic ({formal}): formally it stands apart",
+   "manner_how": "چطوری can also be چطور + the copula: how are you?",
+   "psych": "a feeling or a state said with a clitic: {stem} + the one it is felt by, and {with}",
+   "plural_contracted": "-{ending} after a word that ends in -e can be the plural and the clitic said together (بچه‌ام = بچه‌هایم)",
+   "formal_reading": "the formal reading of the same letters",
+   "clitic_compound": "a clitic on the first part of a compound verb ({stem} + {ending}): it is the verb's object",
+   "verb_stem": "the spoken stem {spoken} for {formal}",
+   "verb_ending": "-{spoken} for -{formal}",
+   "verb_inf": "the spoken infinitive {spoken} for {formal}",
+   "verb_bare_imp": "an imperative without ب",
+   "verb_plain": "a verb form as speech writes it",
+   "verb": "spoken verb form: {formal} ({why})",
+   "progressive": "{aux} is only the helper of the progressive: it is not offered as `to have`",
+   "perfect": "said as it is written, the same letters are the perfect: {formal}",
+   "sound": "spoken for {formal} ({note})",
+   "verb_prefix_vowel": "ب- written بی- or بو-, the way it is said",
+   "verb_mi_short": "می- written م- in chats",
+   "run_together": "{parts} written together: every piece is a word",
+   "spaced_letters": "the letters of {word} spaced out for emphasis",
+   "modal": "said of what may, or may not, be done: {formal}"
+  },
+  "clean": {
+   "map": {
+    "ي": "ی",
+    "ى": "ی",
+    "ك": "ک",
+    "ە": "ه",
+    "ھ": "ه",
+    "ہ": "ه",
+    "ۂ": "ه",
+    "ڪ": "ک",
+    "ٱ": "ا",
+    "ۀ": "ه",
+    "ة": "ه"
+   },
+   "what": {
+    "ي": "the Arabic yeh ي (Persian ی)",
+    "ى": "the Arabic alef maqsura ى (Persian ی)",
+    "ك": "the Arabic kaf ك (Persian ک)",
+    "ە": "the letter ە (Persian ه)",
+    "ھ": "the letter ھ (Persian ه)",
+    "ہ": "the letter ہ (Persian ه)",
+    "ۂ": "the letter ۂ (Persian ه)",
+    "ڪ": "the letter ڪ (Persian ک)",
+    "ٱ": "alef wasla ٱ (Persian ا)",
+    "ۀ": "ۀ (ه with the ezafe)",
+    "ة": "the Arabic ة (Persian ه)",
+    "presentation": "a presentation form (a ligature the keyboard or the page made of letters)",
+    "invisible": "an invisible character inside the word"
+   },
+   "drop": [
+    "ـ",
+    "­",
+    "‎",
+    "‏",
+    "‪",
+    "‫",
+    "‬",
+    "‭",
+    "‮",
+    "⁦",
+    "⁧",
+    "⁨",
+    "⁩",
+    "﻿",
+    "​",
+    "⁠"
+   ]
+  },
+  "noise": [
+   "^خ{2,}$",
+   "^ه{3,}$",
+   "^ک{3,}$",
+   "^(ها|هه|هی){2,}$",
+   "^او+ف+$",
+   "^@",
+   "^https?:",
+   "^www\\.",
+   "^[:;]-?[دپ)(]$"
+  ],
+  "tanwin": {
+   "min_stem": 2,
+   "min_word": 4
+  },
+  "lengthened": {
+   "min_run": 3,
+   "min_word": 2
+  },
+  "swaps": [
+   {
+    "name": "initial alef",
+    "at": "initial",
+    "min_word": 2,
+    "pairs": [
+     [
+      "ا",
+      "آ"
+     ]
+    ],
+    "one_way": true,
+    "what": "ا at the start, for آ"
+   },
+   {
+    "name": "hamza",
+    "at": "any",
+    "min_word": 3,
+    "sets": [
+     [
+      "أ",
+      "إ",
+      "ئ",
+      "ؤ",
+      "ء"
+     ]
+    ],
+    "pairs": [
+     [
+      "ا",
+      "أ"
+     ],
+     [
+      "ا",
+      "إ"
+     ],
+     [
+      "ا",
+      "ئ"
+     ],
+     [
+      "ی",
+      "ئ"
+     ],
+     [
+      "و",
+      "ؤ"
+     ]
+    ],
+    "what": "another carrier of the hamza"
+   },
+   {
+    "name": "final alef",
+    "at": "final",
+    "min_word": 3,
+    "pairs": [
+     [
+      "ا",
+      "ی"
+     ]
+    ],
+    "one_way": true,
+    "what": "a final ا, for the ی the word is written with"
+   },
+   {
+    "name": "two spellings",
+    "at": "any",
+    "min_word": 3,
+    "sets": [
+     [
+      "ت",
+      "ط"
+     ],
+     [
+      "ز",
+      "ذ"
+     ]
+    ],
+    "what": "the other of two accepted spellings"
+   },
+   {
+    "name": "keyboard",
+    "at": "any",
+    "min_word": 3,
+    "pairs": [
+     [
+      "ب",
+      "پ"
+     ],
+     [
+      "ج",
+      "چ"
+     ],
+     [
+      "ز",
+      "ژ"
+     ],
+     [
+      "ک",
+      "گ"
+     ]
+    ],
+    "one_way": true,
+    "what": "a letter a keyboard without Persian letters gives"
+   }
+  ],
+  "join": {
+   "first": [
+    "بی",
+    "هم",
+    "نا",
+    "پر",
+    "کم",
+    "خوش",
+    "بد",
+    "هیچ",
+    "تا",
+    "با"
+   ],
+   "min_rest": 2,
+   "suffix_words": [
+    "ها",
+    "های",
+    "هایی",
+    "هایم",
+    "هایت",
+    "هایش",
+    "هامان",
+    "هاتان",
+    "هاشان",
+    "هامون",
+    "هاتون",
+    "هاشون",
+    "هام",
+    "هات",
+    "هاش",
+    "ام",
+    "ای",
+    "ایم",
+    "اید",
+    "اند",
+    "تون",
+    "مون",
+    "شون"
+   ]
+  },
+  "glue": {
+   "ke": {
+    "اون": "آن",
+    "ان": "آن",
+    "این": "این",
+    "همون": "همان",
+    "همین": "همین",
+    "چون": "چون",
+    "وقتی": "وقتی",
+    "جوری": "جوری",
+    "طوری": "طوری",
+    "بااین": "با این",
+    "برااین": "برای این",
+    "درحالی": "در حالی",
+    "هر": "هر",
+    "کسی": "کسی",
+    "چیزی": "چیزی",
+    "جایی": "جایی",
+    "زمانی": "زمانی",
+    "مگر": "مگر",
+    "بس": "بس"
+   },
+   "one_early": {
+    "یه": "یک",
+    "ی": "یک"
+   },
+   "one_early_min_rest": 2,
+   "one_early_pos": [
+    "noun",
+    "adj",
+    "pron"
+   ],
+   "demonstrative": {
+    "این": "این",
+    "اون": "آن",
+    "همین": "همین",
+    "همون": "همان",
+    "هر": "هر"
+   },
+   "demonstrative_min_rest": 3,
+   "demonstrative_not": [
+    "جا",
+    "جور",
+    "طور",
+    "ور",
+    "طرف",
+    "قدر",
+    "قد"
+   ],
+   "demonstrative_pos": [
+    "noun",
+    "pron",
+    "det",
+    "adv",
+    "num",
+    "adj"
+   ],
+   "derivation": [
+    "بازی",
+    "باز",
+    "کاری"
+   ],
+   "prefix_very": [
+    "خر"
+   ],
+   "noun_verb": {
+    "endings": [
+     "یدن",
+     "یدم",
+     "یدی",
+     "ید",
+     "یدیم",
+     "یدین"
+    ]
+   },
+   "classifier_hosts": [
+    "چند",
+    "چن"
+   ],
+   "prepositions": {
+    "تا": "تا",
+    "از": "از",
+    "به": "به",
+    "ب": "به",
+    "با": "با",
+    "در": "در",
+    "بر": "بر",
+    "تو": "در"
+   },
+   "prepositions_rest_pos": [
+    "noun",
+    "pron",
+    "det",
+    "adj",
+    "adv",
+    "num",
+    "intj"
+   ],
+   "prepositions_min_rest": 3,
+   "what": {
+    "چ": "چه",
+    "چی": "چه"
+   },
+   "what_rest_pos": [
+    "noun",
+    "pron",
+    "adj",
+    "adv",
+    "det",
+    "verb"
+   ],
+   "one": {
+    "ی": "یک"
+   },
+   "one_min_rest": 3,
+   "object_marker": {
+    "after": [
+     "pron",
+     "det"
+    ],
+    "word": "را",
+    "suffix": "را",
+    "min_stem": 2
+   },
+   "number_and": {
+    "letter": "و",
+    "pos": [
+     "num"
+    ]
+   },
+   "classifiers": [
+    "تا",
+    "نفر",
+    "تایی"
+   ],
+   "classifier_formal": {
+    "تایی": "تا"
+   }
+  },
+  "manner": {
+   "suffixes": [
+    "جوری",
+    "طوری"
+   ],
+   "bases": [
+    {
+     "spoken": [
+      "این"
+     ],
+     "formal": "این"
+    },
+    {
+     "spoken": [
+      "اون",
+      "آن"
+     ],
+     "formal": "آن"
+    },
+    {
+     "spoken": [
+      "همین"
+     ],
+     "formal": "همین"
+    },
+    {
+     "spoken": [
+      "همون"
+     ],
+     "formal": "همان"
+    },
+    {
+     "spoken": [
+      "چ",
+      "چه"
+     ],
+     "formal": "چه",
+     "compound": "چطور"
+    },
+    {
+     "spoken": [
+      "یه",
+      "ی"
+     ],
+     "formal": "یک"
+    },
+    {
+     "spoken": [
+      "هر"
+     ],
+     "formal": "هر"
+    },
+    {
+     "spoken": [
+      "هیچ"
+     ],
+     "formal": "هیچ"
+    },
+    {
+     "spoken": [
+      "بد"
+     ],
+     "formal": "بد"
+    }
+   ]
+  },
+  "digits": {
+   "ordinal": [
+    "م",
+    "ام",
+    "‌ام"
+   ],
+   "special": {
+    "سه": "سوم"
+   }
+  },
+  "echo": {
+   "letter": "م",
+   "min_word": 3
+  },
+  "cv_light": [
+   "کردن",
+   "شدن",
+   "دادن",
+   "زدن",
+   "داشتن",
+   "گرفتن"
+  ],
+  "peel": {
+   "_comment": "LAYERS 3 TO 6 of the note's section 12 (lib/spokenpeel.py): a word taken apart from the outside in -- the endings that stand outside the clitics (emphatic -ā, the vocative, the enclitic هم, the object marker), the copula and the personal ending, the pronominal clitics, the definite -e, the plural -ā -- each rule naming the formal word it stands for and the piece it adds, until what is left is a word the dictionary has.  A path of rules counts only if every rule is one of these and the end of it is an entry or a table row; it is spoken only if one of its rules is.  Formal endings (the plural -hā, the clitics -am -at -aš after a consonant) are in it too, so that they can stand inside a spoken one, but alone they make no reading: the old affix rules of this file keep them.",
+   "max_depth": 3,
+   "min_stem": 2,
+   "nominal_pos": [
+    "noun",
+    "adj",
+    "pron",
+    "adv",
+    "num",
+    "det",
+    "name",
+    "intj"
+   ],
+   "plural_pos": [
+    "noun",
+    "adj",
+    "adv",
+    "num",
+    "name"
+   ],
+   "hosts": {
+    "object_words": [
+     "همین",
+     "همان",
+     "یکی",
+     "همه",
+     "کدام",
+     "خود",
+     "هیچ"
+    ],
+    "_comment": "The words that do not formally take a clitic, and so are spoken with one: time words and adverbs (بعدش), quantifiers (نصفش); the prepositions that take their pronoun apart (به من, از او, با من) as against those that take it on (برایم, رویش); the kinship words an affectionate -i goes on.",
+    "adverbial": [
+     "بعد",
+     "قبل",
+     "اول",
+     "آخر",
+     "راست",
+     "حقیقت",
+     "فردا",
+     "شب",
+     "دوم",
+     "سوم",
+     "اولین",
+     "آخرین",
+     "واقعیت",
+     "خلاصه",
+     "دنبال",
+     "جلو",
+     "عقب",
+     "بالا",
+     "پایین",
+     "کنار",
+     "وسط",
+     "بغل",
+     "نزدیک",
+     "پهلو",
+     "لب",
+     "سر"
+    ],
+    "quantifier": [
+     "نصف",
+     "بیشتر",
+     "کمتر",
+     "یکی",
+     "دو",
+     "سه",
+     "چهار",
+     "پنج",
+     "همه",
+     "باقی",
+     "بقیه",
+     "هیچ‌کدام",
+     "هرکدام",
+     "اکثر",
+     "تمام",
+     "نیمی"
+    ],
+    "separate_preps": [
+     "به",
+     "از",
+     "با",
+     "بر",
+     "در"
+    ],
+    "kinship": [
+     "مامان",
+     "بابا",
+     "داداش",
+     "آبجی",
+     "خاله",
+     "عمو",
+     "دایی",
+     "عمه",
+     "ننه",
+     "مادر",
+     "پدر",
+     "جون"
+    ],
+    "possessive_pron": [
+     "خود",
+     "همه"
+    ],
+    "persons": [
+     "مامان",
+     "بابا",
+     "داداش",
+     "آبجی",
+     "خاله",
+     "عمو",
+     "دایی",
+     "عمه",
+     "مادر",
+     "پدر",
+     "برادر",
+     "خواهر",
+     "دوست",
+     "رفیق",
+     "معلم",
+     "دانشجو",
+     "دانش‌آموز",
+     "پسر",
+     "دختر",
+     "بچه",
+     "همکار",
+     "همسایه",
+     "استاد",
+     "دکتر",
+     "مهندس",
+     "پدربزرگ",
+     "مادربزرگ"
+    ],
+    "hem_words": [
+     "باز",
+     "هنوز",
+     "الان",
+     "فردا",
+     "اگر",
+     "حالا",
+     "امروز",
+     "دیروز",
+     "دوباره",
+     "همیشه",
+     "امشب",
+     "فعلا",
+     "اینجا",
+     "آنجا",
+     "همین",
+     "همان",
+     "اینها",
+     "آنها",
+     "من",
+     "تو",
+     "او",
+     "ما",
+     "شما",
+     "ایشان"
+    ]
+   },
+   "pronouns": {
+    "م": "من",
+    "ت": "تو",
+    "ش": "او",
+    "مون": "ما",
+    "تون": "شما",
+    "شون": "آن‌ها",
+    "مان": "ما",
+    "تان": "شما",
+    "شان": "آن‌ها",
+    "ام": "من",
+    "ات": "تو",
+    "اش": "او",
+    "هم": "من"
+   },
+   "clitics": {
+    "formal": [
+     "مان",
+     "تان",
+     "شان",
+     "م",
+     "ت",
+     "ش"
+    ],
+    "spoken_plural": [
+     "مون",
+     "تون",
+     "شون"
+    ],
+    "spoken_buffered": [
+     "هامون",
+     "هاتون",
+     "هاشون",
+     "هام",
+     "هات",
+     "هاش",
+     "هم"
+    ],
+    "formal_of": {
+     "مون": "مان",
+     "تون": "تان",
+     "شون": "شان",
+     "هامون": "مان",
+     "هاتون": "تان",
+     "هاشون": "شان",
+     "هام": "م",
+     "هات": "ت",
+     "هاش": "ش",
+     "هم": "م"
+    }
+   },
+   "copula": {
+    "_comment": "The spoken copula by the last sound of the word it stands on: after a consonant -e -in -an, after ـه -m -st -s -in -an, after ا the same, after ی -e -n.  The formal ones (خوبم خوبی خوبیم) are the old rules'.",
+    "consonant": {
+     "ه": "3s",
+     "ین": "2p",
+     "ن": "3p"
+    },
+    "he": {
+     "م": "1s",
+     "ست": "3s",
+     "س": "3s",
+     "ین": "2p",
+     "ن": "3p"
+    },
+    "alef": {
+     "م": "1s",
+     "ست": "3s",
+     "س": "3s",
+     "ین": "2p",
+     "ن": "3p"
+    },
+    "yeh": {
+     "ه": "3s",
+     "ن": "3p",
+     "ین": "2p"
+    }
+   },
+   "verb_endings": [
+    [
+     "ه",
+     "د"
+    ],
+    [
+     "ین",
+     "ید"
+    ],
+    [
+     "ن",
+     "ند"
+    ]
+   ],
+   "object": {
+    "suffixes": [
+     "رو",
+     "و"
+    ],
+    "pish": "ُ"
+   },
+   "emphatic": [
+    "ها",
+    "ا"
+   ],
+   "vocative": "یا",
+   "affection": [
+    "جون",
+    "خان"
+   ],
+   "copula_glide": [
+    "ئه",
+    "عه"
+   ],
+   "definite": "ه",
+   "plural": [
+    "ا"
+   ],
+   "plural_ezafe": [
+    "ای"
+   ],
+   "indefinite": [
+    "ایی",
+    "یی"
+   ],
+   "affective": [
+    "ی"
+   ],
+   "manner_ki": [
+    "کی"
+   ],
+   "copula_formal": {
+    "cons": [
+     "م",
+     "ی",
+     "یم",
+     "ید",
+     "ند"
+    ],
+    "vowel": [
+     "ام",
+     "ای",
+     "ایم",
+     "اید",
+     "اند",
+     "یم",
+     "ید"
+    ]
+   },
+   "plural_formal": [
+    "هایی",
+    "های",
+    "ها"
+   ],
+   "comparative_formal": [
+    "ترین",
+    "تر"
+   ],
+   "person_tags": {
+    "ه": "3s",
+    "ین": "2p",
+    "ن": "3p",
+    "ت": "3s"
+   },
+   "stems": {
+    "چ": "چه"
+   },
+   "object_markers": [
+    "رو",
+    "را"
+   ]
+  },
+  "verb_sounds": {
+   "رفتن": {
+    "present": {
+     "رو": "ro",
+     "ر": "r"
+    },
+    "past": {
+     "رفت": "raft"
+    },
+    "be": "bo"
+   },
+   "گفتن": {
+    "present": {
+     "گو": "gu",
+     "گ": "g"
+    },
+    "past": {
+     "گفت": "goft"
+    }
+   },
+   "شدن": {
+    "present": {
+     "شو": "šo",
+     "ش": "š"
+    },
+    "past": {
+     "شد": "šod"
+    }
+   },
+   "دادن": {
+    "present": {
+     "ده": "deh",
+     "د": "d"
+    },
+    "past": {
+     "داد": "dād"
+    }
+   },
+   "آمدن": {
+    "present": {
+     "یا": "yā",
+     "ا": "yā"
+    },
+    "past": {
+     "یومد": "yumad",
+     "اومد": "umad",
+     "ومد": "yumad"
+    }
+   },
+   "خواستن": {
+    "present": {
+     "خوا": "xā",
+     "خا": "xā"
+    },
+    "past": {
+     "خواست": "xāst",
+     "خواس": "xās"
+    }
+   },
+   "توانستن": {
+    "present": {
+     "تون": "tun"
+    },
+    "past": {
+     "تونست": "tunest",
+     "تونس": "tunes"
+    }
+   },
+   "دانستن": {
+    "present": {
+     "دون": "dun"
+    },
+    "past": {
+     "دونست": "dunest",
+     "دونس": "dunes"
+    }
+   },
+   "خواندن": {
+    "present": {
+     "خون": "xun"
+    },
+    "past": {
+     "خوند": "xund"
+    }
+   },
+   "ماندن": {
+    "present": {
+     "مون": "mun"
+    },
+    "past": {
+     "موند": "mund"
+    }
+   },
+   "نشستن": {
+    "present": {
+     "شین": "šin"
+    },
+    "past": {
+     "نشست": "nešast"
+    }
+   },
+   "گذاشتن": {
+    "present": {
+     "ذار": "zār",
+     "زار": "zār"
+    },
+    "past": {
+     "ذاشت": "zāšt",
+     "زاشت": "zāšt",
+     "گذاشت": "gozāšt"
+    }
+   },
+   "آوردن": {
+    "present": {
+     "یار": "yār",
+     "ار": "yār"
+    },
+    "past": {
+     "اورد": "ovord",
+     "آورد": "āvord"
+    }
+   },
+   "کردن": {
+    "present": {
+     "کن": "kon"
+    },
+    "past": {
+     "کرد": "kard"
+    },
+    "be": "bo"
+   },
+   "دیدن": {
+    "present": {
+     "بین": "bin"
+    },
+    "past": {
+     "دید": "did"
+    }
+   },
+   "زدن": {
+    "present": {
+     "زن": "zan"
+    },
+    "past": {
+     "زد": "zad"
+    }
+   },
+   "خوردن": {
+    "present": {
+     "خور": "xor"
+    },
+    "past": {
+     "خورد": "xord"
+    },
+    "be": "bo"
+   },
+   "داشتن": {
+    "present": {
+     "دار": "dār"
+    },
+    "past": {
+     "داشت": "dāšt"
+    }
+   },
+   "بودن": {
+    "present": {
+     "باش": "bāš"
+    },
+    "past": {
+     "بود": "bud"
+    }
+   },
+   "خریدن": {
+    "present": {
+     "خر": "xar"
+    },
+    "past": {
+     "خرید": "xarid"
+    }
+   },
+   "گرفتن": {
+    "present": {
+     "گیر": "gir"
+    },
+    "past": {
+     "گرفت": "gereft"
+    }
+   },
+   "فهمیدن": {
+    "present": {
+     "فهم": "fahm",
+     "فم": "fahm"
+    },
+    "past": {
+     "فهمید": "fahmid",
+     "فمید": "fahmid"
+    }
+   },
+   "خوابیدن": {
+    "present": {
+     "خواب": "xāb",
+     "خاب": "xāb"
+    },
+    "past": {
+     "خوابید": "xābid"
+    }
+   },
+   "بردن": {
+    "present": {
+     "بر": "bar"
+    },
+    "past": {
+     "برد": "bord"
+    }
+   },
+   "رسیدن": {
+    "present": {
+     "رس": "res"
+    },
+    "past": {
+     "رسید": "resid"
+    }
+   },
+   "شناختن": {
+    "present": {
+     "شناس": "šenās"
+    },
+    "past": {
+     "شناخت": "šenāxt"
+    }
+   },
+   "نوشتن": {
+    "present": {
+     "نویس": "nevis"
+    },
+    "past": {
+     "نوشت": "nevešt"
+    }
+   },
+   "پوشیدن": {
+    "present": {
+     "پوش": "puš"
+    },
+    "past": {
+     "پوشید": "pušid"
+    }
+   },
+   "پرسیدن": {
+    "present": {
+     "پرس": "pors"
+    },
+    "past": {
+     "پرسید": "porsid"
+    }
+   },
+   "ساختن": {
+    "present": {
+     "ساز": "sāz"
+    },
+    "past": {
+     "ساخت": "sāxt"
+    }
+   },
+   "کشیدن": {
+    "present": {
+     "کش": "keš"
+    },
+    "past": {
+     "کشید": "kešid"
+    }
+   },
+   "فروختن": {
+    "present": {
+     "فروش": "foruš"
+    },
+    "past": {
+     "فروخت": "foruxt"
+    }
+   }
+  },
+  "psych": {
+   "_comment": "A feeling or a state said with a clitic on the word for it and a verb or an adjective after: the word + clitic, and what it is said with.  A closed list (note C8).",
+   "pairs": [
+    [
+     "خوش",
+     "آمدن"
+    ],
+    [
+     "بد",
+     "آمدن"
+    ],
+    [
+     "خواب",
+     "آمدن"
+    ],
+    [
+     "دل",
+     "خواستن"
+    ],
+    [
+     "یاد",
+     "رفتن"
+    ],
+    [
+     "یاد",
+     "آمدن"
+    ],
+    [
+     "حال",
+     "بد"
+    ],
+    [
+     "حال",
+     "خوب"
+    ],
+    [
+     "حوصله",
+     "سر رفتن"
+    ]
+   ]
+  },
+  "run_together": {
+   "_comment": "Two or more full words written with no space (note A3): split only where every piece is a word of the dictionary, and only where two of the pieces are function words, or three pieces include one.",
+   "min_word": 6,
+   "max_word": 24,
+   "min_piece": 2,
+   "max_pieces": 4,
+   "function_words": [
+    "تو",
+    "من",
+    "او",
+    "ما",
+    "شما",
+    "را",
+    "از",
+    "به",
+    "با",
+    "در",
+    "که",
+    "هم",
+    "بی",
+    "برای",
+    "این",
+    "آن",
+    "اگر",
+    "اما",
+    "تا",
+    "بر"
+   ]
+  },
+  "spaced_letters": {
+   "_comment": "Letters spaced out for emphasis (ن ه, ب ر و): a run of up to `max` single letters that is a word of the dictionary's own.",
+   "max": 4
+  },
+  "modals": {
+   "_comment": "The verbs of the note's C9 said as a question or a request: a second reading beside the verb, in words (a gloss, not a rule).",
+   "میشه": {
+    "verb": "شدن",
+    "as": [
+     "ممکن است"
+    ]
+   },
+   "نمیشه": {
+    "verb": "شدن",
+    "as": [
+     "ممکن نیست"
+    ]
+   }
+  },
+  "sound": {
+   "_comment": "Layer 8: the sound changes speech writes down (the note's section B), read one step back.  `find` is a regular expression (its anchors are the rule's place: ^ the start of a word, $ its end), `put` what stands there in formal Persian; the rule is applied at each place it fits, one place at a time, and the DICTIONARY says whether the result is a word (lib/spokenpeel.py).  `note` is what the reader is told; `sound` (a pattern and what to put) is how the formal word's romanisation changes when the spoken one is said, where it does.  The file's order is the note's, B1 first; a rule that is a broad guess (a letter put in, a letter said another way) costs 2 or more and is asked only of a word nothing else has read and the dictionary does not have at all, and only to land on a word's own page; the regular ones cost 1, and a reading that rests on fewer rules stands first.  Only a word the dictionary does not have is read through these (a trap row asks for the others).  The small closed families of the note (B3 the lost r, B4 the lost ع and the h inside a word, B6 metathesis and nb, B7) are NOT rules: as open rules they read نرفت as نفرت and پدرم as بدرم on the real dictionary, so their words are rows of the word table.  The rules of `stage` 9 are the note's A4, the spellings by ear: they are asked only of a stem the sound changes found nothing for.",
+   "plural_tails": [
+    "یان",
+    "ان"
+   ],
+   "rules": [
+    {
+     "id": "B1-an",
+     "find": "ون",
+     "put": "ان",
+     "sound": [
+      "ā(?=[nm])",
+      "u"
+     ],
+     "note": "ā said u before a nasal: ون for ان"
+    },
+    {
+     "id": "B1-am",
+     "find": "وم$",
+     "put": "ام",
+     "sound": [
+      "ā(?=[nm])",
+      "u"
+     ],
+     "note": "ā said u before a nasal: وم for ام"
+    },
+    {
+     "id": "B1-van",
+     "find": "ون",
+     "put": "وان",
+     "sound": [
+      "ā(?=[nm])",
+      "u"
+     ],
+     "note": "ā said u before a nasal: ون for وان"
+    },
+    {
+     "id": "B1-initial",
+     "find": "^او",
+     "put": "آ",
+     "sound": [
+      "^ā(?=[nm])",
+      "u"
+     ],
+     "note": "ā said u before a nasal: آ written او at the start"
+    },
+    {
+     "id": "B2-st",
+     "find": "س$",
+     "put": "ست",
+     "sound": [
+      "st$",
+      "s"
+     ],
+     "note": "the t of a final ـست is not said"
+    },
+    {
+     "id": "B2-sht",
+     "find": "ش$",
+     "put": "شت",
+     "sound": [
+      "št$",
+      "š"
+     ],
+     "note": "the t of a final ـشت is not said",
+     "cost": 2
+    },
+    {
+     "id": "B2-ft",
+     "find": "ف$",
+     "put": "فت",
+     "sound": [
+      "ft$",
+      "f"
+     ],
+     "note": "the t of a final ـفت is not said",
+     "cost": 2
+    },
+    {
+     "id": "B2-nd",
+     "find": "ن$",
+     "put": "ند",
+     "sound": [
+      "nd$",
+      "n"
+     ],
+     "note": "the d of a final ـند is not said",
+     "cost": 2
+    },
+    {
+     "id": "B2-zd",
+     "find": "ز$",
+     "put": "زد",
+     "sound": [
+      "zd$",
+      "z"
+     ],
+     "note": "the d of a final ـزد is not said",
+     "cost": 2
+    },
+    {
+     "id": "B2-st-mid",
+     "find": "س(?=.)",
+     "put": "ست",
+     "note": "the t of ـست is not written inside a word"
+    },
+    {
+     "id": "B4-h",
+     "find": "(?<=[ا])$",
+     "put": "ه",
+     "note": "a ه that is not said is not written",
+     "cost": 2
+    },
+    {
+     "id": "B5-i",
+     "find": "(?<=[^اآوی‌])ی(?=[^اآوی‌])",
+     "put": "",
+     "note": "an i said between two consonants",
+     "cost": 2
+    },
+    {
+     "id": "A4-vav-after-kh",
+     "stage": 9,
+     "find": "^خ",
+     "put": "خو",
+     "note": "the silent و after خ is not written",
+     "min": 2
+    },
+    {
+     "id": "A4-sets",
+     "stage": 9,
+     "sets": [
+      [
+       "ز",
+       "ذ",
+       "ض",
+       "ظ"
+      ],
+      [
+       "س",
+       "ص",
+       "ث"
+      ],
+      [
+       "ت",
+       "ط"
+      ],
+      [
+       "ه",
+       "ح"
+      ],
+      [
+       "ق",
+       "غ"
+      ],
+      [
+       "ا",
+       "ع",
+       "ء"
+      ]
+     ],
+     "cost": 3,
+     "min": 3,
+     "note": "{a} written for {b}: the same sound"
+    },
+    {
+     "id": "A4-ayn-drop",
+     "stage": 9,
+     "find": "(?<=.)ع(?=.)",
+     "put": "",
+     "cost": 3,
+     "min": 3,
+     "note": "a ع that is not said is not in the word"
+    },
+    {
+     "id": "A4-vav-drop",
+     "stage": 9,
+     "find": "(?<=[^اآوی‌])و(?=[^اآوی‌])",
+     "put": "",
+     "cost": 3,
+     "min": 4,
+     "note": "a short vowel written out as و"
+    }
+   ]
+  },
+  "verbs": "fa.spoken.verbs.tsv"
+ },
+ "_line": "THE LINE'S CLOSED TABLES (a0.8.5, the seven points A3, A6 and the colloquial تو; lib/wordgen.py line_facts, hand_sound): `ezafe_before`, the prepositions that take the ezafe before a noun, a pronoun or a name (بینِ ما, پشتِ سر, پیشِ تو), made from the grammar and from the dictionary's own romanisations (a preposition entry whose `translit` ends in -i, -e, -ye takes it too: پشت pušt-i, مثل misl-i, داخل dâxel-e) -- never before a verb or the verb prefix, punctuation or the sentence's end, nor before a word of `no_ezafe_before` (پیش از, بعد از: the function words); `time_guard` (پیش) not after a word of `time_words` or a number (دو سال پیش, ago); `light_guard` (سر, زیر) not where a verb follows the next word (سر تکان داد, زیر نشان داده: the sample's five wrong). `demonstratives`: what تو \"in\" stands before besides a noun. `pronouns`: never the first piece of a word the source split (mend_text). `names` (a0.8.5, lib/wordnames.py): the commonest names his fa-en pack left unread, sounds by hand, read before the name guess (and where the translation does not write the name: آنا has one consonant, too few for the guess). `sounds`: the hand list, the sound of a word the dictionary gives none of its own -- words written together (اینکه, بطور, درحالیکه) and common forms listed with no sound (بوده, نیستند, برایش, the broken plurals the dictionary sounds under their singular: مناطق, انواع), each checked; a value [sound, part of speech] says the part of speech too (توی, the preposition tu-ye).",
+ "line": {
+  "ezafe_before": [
+   "آقای",
+   "بین",
+   "میان",
+   "پشت",
+   "پیش",
+   "روی",
+   "زیر",
+   "کنار",
+   "برای",
+   "مثل",
+   "مانند",
+   "جلوی",
+   "جلو",
+   "توی",
+   "دنبال",
+   "نزدیک",
+   "داخل",
+   "وسط",
+   "بالای",
+   "پایین",
+   "درباره",
+   "بدون",
+   "طرف",
+   "سمت",
+   "روبروی",
+   "سر",
+   "نزد",
+   "درون",
+   "اطراف",
+   "حدود",
+   "مقابل",
+   "لای",
+   "ضد",
+   "همراه",
+   "دور",
+   "سوی",
+   "سراغ",
+   "قبیل",
+   "پی",
+   "عقب",
+   "هنگام",
+   "موقع",
+   "طی",
+   "ضمن",
+   "حین",
+   "علیه",
+   "شبیه",
+   "بجای",
+   "پهلوی",
+   "بغل",
+   "ته"
+  ],
+  "no_ezafe_before": [
+   "از",
+   "به",
+   "با",
+   "بر",
+   "تا",
+   "که",
+   "و",
+   "یا",
+   "را",
+   "رو",
+   "هم",
+   "نیز",
+   "اما",
+   "ولی",
+   "چون",
+   "اگر",
+   "چه",
+   "چرا",
+   "کی",
+   "نه",
+   "آیا",
+   "مگر",
+   "پس",
+   "بعد",
+   "قبل",
+   "ای",
+   "یعنی",
+   "می",
+   "نمی",
+   "است",
+   "هست",
+   "بود",
+   "آنکه",
+   "اینکه",
+   "چونکه",
+   "چنانکه",
+   "بلکه",
+   "وقتیکه",
+   "درحالیکه",
+   "هرچند",
+   "زیرا",
+   "بعلاوه",
+   "علاوه"
+  ],
+  "time_guard": [
+   "پیش"
+  ],
+  "time_words": [
+   "سال",
+   "سالها",
+   "سال‌ها",
+   "ماه",
+   "ماه‌ها",
+   "ماهها",
+   "روز",
+   "روزها",
+   "روز‌ها",
+   "هفته",
+   "هفته‌ها",
+   "ساعت",
+   "ساعت‌ها",
+   "دقیقه",
+   "ثانیه",
+   "قرن",
+   "قرن‌ها",
+   "دهه",
+   "مدت",
+   "مدتی",
+   "مدت‌ها",
+   "لحظه",
+   "لحظاتی",
+   "شب",
+   "وقت",
+   "چند",
+   "چندی",
+   "زمان",
+   "خیلی",
+   "کمی",
+   "اندکی",
+   "دیری"
+  ],
+  "light_guard": [
+   "سر",
+   "زیر"
+  ],
+  "demonstratives": [
+   "این",
+   "آن",
+   "اون",
+   "همین",
+   "همان",
+   "همون",
+   "یه",
+   "یک"
+  ],
+  "pronouns": [
+   "من",
+   "تو",
+   "او",
+   "ما",
+   "شما",
+   "آنها",
+   "آن‌ها",
+   "ایشان",
+   "این",
+   "آن",
+   "اون",
+   "اینها",
+   "این‌ها"
+  ],
+  "names": {
+   "تام": "tām",
+   "ادوارد": "edvārd",
+   "آنا": "ānā",
+   "آلیس": "ālis",
+   "تریسی": "tresi",
+   "جیمز": "jeymz",
+   "کریستف": "kristof",
+   "تونی": "toni",
+   "الیزابت": "elizābet",
+   "پی‌یر": "piyer",
+   "آراگورن": "ārāgorn",
+   "کلاید": "kelāyd",
+   "ماریوس": "māriyus",
+   "شیکاگو": "šikāgo",
+   "آتوز": "ātuz",
+   "آلن": "ālen",
+   "ویلیام": "viliyām",
+   "الن": "elen",
+   "ناپلئون": "nāpel'on",
+   "آلیوشا": "ālyošā",
+   "اسکات": "eskāt",
+   "مارتین": "mārtin",
+   "تیلور": "teylor",
+   "جولیا": "juliyā",
+   "ماریا": "māriyā",
+   "آندره": "āndre",
+   "الکساندرا": "aleksāndrā",
+   "اشلی": "ešli",
+   "برایان": "berāyān",
+   "جیسون": "jeyson",
+   "دانیل": "dāniyel",
+   "چارلی": "čārli",
+   "ویکتوریا": "viktoriyā",
+   "لوئیس": "luis",
+   "اولیور": "oliver",
+   "ولز": "velz",
+   "رت": "ret",
+   "اولیویه": "oliviye",
+   "جما": "jemā",
+   "مری": "meri",
+   "جان": "jān",
+   "دارتین‌یان": "dārtinyān",
+   "آتلانتا": "ātlāntā",
+   "آکسفورد": "āksford",
+   "فرودو": "ferodo",
+   "جورجیا": "jorjiyā"
+  },
+  "sounds": {
+   "بله": "bale",
+   "درهم": "darham",
+   "باهاش": "bāhāš",
+   "منه": "mane",
+   "به‌طور": "be towr",
+   "شایسته": "šāyeste",
+   "اینکه": "inke",
+   "آنکه": "ānke",
+   "بطور": "be towr",
+   "بصورت": "be surat",
+   "بعنوان": "be onvān",
+   "بخاطر": "be xāter",
+   "بدنبال": "be donbāl",
+   "درحالیکه": "dar hāli ke",
+   "درحالی‌که": "dar hāli ke",
+   "حالیکه": "hāli ke",
+   "درحال": "dar hāl",
+   "هرگونه": "har gune",
+   "همانطور": "hamān towr",
+   "همینطور": "hamin towr",
+   "اینطور": "in towr",
+   "آنطور": "ān towr",
+   "اینگونه": "in gune",
+   "هردو": "har do",
+   "هرکدام": "har kodām",
+   "بعدازظهر": "ba'd az zohr",
+   "براساس": "bar asās",
+   "بعلاوه": "be'alāve",
+   "غیرقابل": "qeyr-e qābel",
+   "انها": "ānhā",
+   "ان‌ها": "ānhā",
+   "بوده": "bude",
+   "نبوده": "nabude",
+   "بوده‌ام": "bude-am",
+   "بوده‌ای": "bude-i",
+   "بوده‌ایم": "bude-im",
+   "بوده‌اید": "bude-id",
+   "بوده‌اند": "bude-and",
+   "نبوده‌ام": "nabude-am",
+   "نبوده‌اند": "nabude-and",
+   "نیستم": "nistam",
+   "نیستی": "nisti",
+   "نیستیم": "nistim",
+   "نیستید": "nistid",
+   "نیستند": "nistand",
+   "امیدوارم": "omidvāram",
+   "برایم": "barāyam",
+   "برایت": "barāyat",
+   "برایش": "barāyaš",
+   "برایمان": "barāyemān",
+   "برایتان": "barāyetān",
+   "برایشان": "barāyešān",
+   "توی": [
+    "tu-ye",
+    "prep"
+   ],
+   "آخرین": "āxarin",
+   "دومین": "dovvomin",
+   "سومین": "sevvomin",
+   "چهارمین": "čahāromin",
+   "مناطق": "manāteq",
+   "انواع": "anvā'",
+   "قوانین": "qavānin",
+   "مسابقات": "mosābeqāt",
+   "منابع": "manābe'",
+   "افکار": "afkār",
+   "خطوط": "xotut",
+   "امور": "omur",
+   "نقاط": "noqāt",
+   "مطالعات": "motāle'āt",
+   "تصاویر": "tasāvir",
+   "اشعار": "aš'ār",
+   "علائم": "alā'em",
+   "مزارع": "mazāre'",
+   "عناصر": "anāser",
+   "جوامع": "javāme'",
+   "صنایع": "sanāye'",
+   "دلایل": "dalāyel",
+   "شیاطین": "šayātin",
+   "اوایل": "avāyel"
+  }
+ },
+ "_affix_sounds": "THE CLOSED TABLE OF AFFIX SOUNDS (lib/wordsound.py affix_sound), for the Words door's transliteration line: the affixes Persian writes on a word with the sound each adds, so that a word the dictionary reaches only by taking one off (نکرد, found as کرد) or lists with no sound of its own (می‌دهد) prints its own sound -- nakard, mi-dahad -- and never the stem's alone. Read only for sounds: `affixes` above is what the lookup peels. `sound` is said after a consonant, `after_vowel` after a vowel (none: the word stays a gap, as an enclitic after a vowel, whose spelling and sound change there); `before_vowel` the same for a prefix; `drop` the end of the stem's sound that `add` put back (the infinitive's -an in the past-tense rules: kardan > kard + am); `pos` the parts of speech of the stem; `after` and `not_after` the stem's endings a rule takes only, or never: a past ending put on an infinitive's stem reaches a stem written as an infinitive (هستند is هستن's hast + and), and a present ending never does (never هستن + ad, nor زن + and: زند is zan + ad). The hyphen of mi- and of -am after -e is the dictionary's own (mi-konam, karde-am). a0.8.5 (the seven points, A2 and A5): ‌ای after ه and یی after ا or و are the indefinite (lahze-i, sedāyi); the copula's ‌اند ‌ایم ‌اید after ه (dāde-and); an enclitic after a final ی said after its vowel (zendegiš) and, after ا or و, with its glide (galuyam, sedāyaš), never on a name or a verb; the plural -gān of a word in ه (parandegān); the harakat of a vowelled text are not in the way (lib/wordsound.py affix_ways), and a tanwin adverb is its stem's sound and -an (fowran). The ezafe is not here: a ی after a vowel (the ezafe's glide of صدای, نیروهای) and ه‌ی are read by the line (lib/wordgen.py ezafe_said: ه‌ی written is the ezafe; the glide where the parse made at the pack's assembly says so, or as a guess where another word follows, the indefinite beside it).",
+ "affix_sounds": [
+  {
+   "suffix": "ت",
+   "add": "تن",
+   "pos": [
+    "verb"
+   ],
+   "sound": "",
+   "after_vowel": "",
+   "drop": "an"
+  },
+  {
+   "suffix": "د",
+   "add": "دن",
+   "pos": [
+    "verb"
+   ],
+   "sound": "",
+   "after_vowel": "",
+   "drop": "an"
+  },
+  {
+   "suffix": "یم",
+   "add": "ن",
+   "pos": [
+    "verb"
+   ],
+   "sound": "im",
+   "drop": "an",
+   "after": [
+    "تن",
+    "دن"
+   ]
+  },
+  {
+   "suffix": "ید",
+   "add": "ن",
+   "pos": [
+    "verb"
+   ],
+   "sound": "id",
+   "drop": "an",
+   "after": [
+    "تن",
+    "دن"
+   ]
+  },
+  {
+   "suffix": "ند",
+   "add": "ن",
+   "pos": [
+    "verb"
+   ],
+   "sound": "and",
+   "drop": "an",
+   "after": [
+    "تن",
+    "دن"
+   ]
+  },
+  {
+   "suffix": "م",
+   "add": "ن",
+   "pos": [
+    "verb"
+   ],
+   "sound": "am",
+   "drop": "an",
+   "after": [
+    "تن",
+    "دن"
+   ]
+  },
+  {
+   "suffix": "ی",
+   "add": "ن",
+   "pos": [
+    "verb"
+   ],
+   "sound": "i",
+   "drop": "an",
+   "after": [
+    "تن",
+    "دن"
+   ]
+  },
+  {
+   "suffix": "یم",
+   "pos": [
+    "verb"
+   ],
+   "sound": "im",
+   "not_after": [
+    "تن",
+    "دن"
+   ]
+  },
+  {
+   "suffix": "ید",
+   "pos": [
+    "verb"
+   ],
+   "sound": "id",
+   "not_after": [
+    "تن",
+    "دن"
+   ]
+  },
+  {
+   "suffix": "ند",
+   "pos": [
+    "verb"
+   ],
+   "sound": "and",
+   "not_after": [
+    "تن",
+    "دن"
+   ]
+  },
+  {
+   "suffix": "د",
+   "pos": [
+    "verb"
+   ],
+   "sound": "ad",
+   "not_after": [
+    "تن",
+    "دن"
+   ]
+  },
+  {
+   "suffix": "هایمان",
+   "sound": "hāyemān",
+   "after_vowel": "hāyemān"
+  },
+  {
+   "suffix": "هایتان",
+   "sound": "hāyetān",
+   "after_vowel": "hāyetān"
+  },
+  {
+   "suffix": "هایشان",
+   "sound": "hāyešān",
+   "after_vowel": "hāyešān"
+  },
+  {
+   "suffix": "هایم",
+   "sound": "hāyam",
+   "after_vowel": "hāyam"
+  },
+  {
+   "suffix": "هایت",
+   "sound": "hāyat",
+   "after_vowel": "hāyat"
+  },
+  {
+   "suffix": "هایش",
+   "sound": "hāyaš",
+   "after_vowel": "hāyaš"
+  },
+  {
+   "suffix": "هایی",
+   "sound": "hāyi",
+   "after_vowel": "hāyi"
+  },
+  {
+   "suffix": "ترین",
+   "sound": "tarin",
+   "after_vowel": "tarin"
+  },
+  {
+   "suffix": "تر",
+   "sound": "tar",
+   "after_vowel": "tar"
+  },
+  {
+   "suffix": "مان",
+   "sound": "emān",
+   "not_pos": [
+    "intj",
+    "conj",
+    "particle"
+   ]
+  },
+  {
+   "suffix": "تان",
+   "sound": "etān",
+   "not_pos": [
+    "intj",
+    "conj",
+    "particle"
+   ]
+  },
+  {
+   "suffix": "شان",
+   "sound": "ešān",
+   "not_pos": [
+    "intj",
+    "conj",
+    "particle"
+   ]
+  },
+  {
+   "suffix": "ها",
+   "sound": "hā",
+   "after_vowel": "hā"
+  },
+  {
+   "suffix": "ان",
+   "sound": "ān"
+  },
+  {
+   "suffix": "ام",
+   "sound": "am",
+   "after_vowel": "-am",
+   "not_pos": [
+    "intj",
+    "conj",
+    "particle"
+   ]
+  },
+  {
+   "suffix": "ات",
+   "sound": "at",
+   "after_vowel": "-at",
+   "not_pos": [
+    "intj",
+    "conj",
+    "particle"
+   ]
+  },
+  {
+   "suffix": "اش",
+   "sound": "aš",
+   "after_vowel": "-aš",
+   "not_pos": [
+    "intj",
+    "conj",
+    "particle"
+   ]
+  },
+  {
+   "suffix": "م",
+   "sound": "am",
+   "not_pos": [
+    "intj",
+    "conj",
+    "particle"
+   ]
+  },
+  {
+   "suffix": "ت",
+   "sound": "at",
+   "not_pos": [
+    "intj",
+    "conj",
+    "particle"
+   ]
+  },
+  {
+   "suffix": "ش",
+   "sound": "aš",
+   "not_pos": [
+    "intj",
+    "conj",
+    "particle"
+   ]
+  },
+  {
+   "suffix": "ی",
+   "sound": "i"
+  },
+  {
+   "suffix": "ای",
+   "after": [
+    "ه"
+   ],
+   "sound": "-i",
+   "after_vowel": "-i"
+  },
+  {
+   "suffix": "یی",
+   "after": [
+    "ا",
+    "و"
+   ],
+   "sound": "yi",
+   "after_vowel": "yi"
+  },
+  {
+   "suffix": "اند",
+   "after": [
+    "ه"
+   ],
+   "sound": "-and",
+   "after_vowel": "-and"
+  },
+  {
+   "suffix": "ایم",
+   "after": [
+    "ه"
+   ],
+   "sound": "-im",
+   "after_vowel": "-im"
+  },
+  {
+   "suffix": "اید",
+   "after": [
+    "ه"
+   ],
+   "sound": "-id",
+   "after_vowel": "-id"
+  },
+  {
+   "suffix": "م",
+   "after": [
+    "ی"
+   ],
+   "sound": "am",
+   "after_vowel": "m",
+   "not_pos": [
+    "name",
+    "intj",
+    "conj",
+    "particle"
+   ]
+  },
+  {
+   "suffix": "ت",
+   "after": [
+    "ی"
+   ],
+   "sound": "at",
+   "after_vowel": "t",
+   "not_pos": [
+    "name",
+    "intj",
+    "conj",
+    "particle"
+   ]
+  },
+  {
+   "suffix": "ش",
+   "after": [
+    "ی"
+   ],
+   "sound": "aš",
+   "after_vowel": "š",
+   "not_pos": [
+    "name",
+    "intj",
+    "conj",
+    "particle"
+   ]
+  },
+  {
+   "suffix": "مان",
+   "after": [
+    "ی"
+   ],
+   "sound": "emān",
+   "after_vowel": "mān",
+   "not_pos": [
+    "name",
+    "intj",
+    "conj",
+    "particle"
+   ]
+  },
+  {
+   "suffix": "تان",
+   "after": [
+    "ی"
+   ],
+   "sound": "etān",
+   "after_vowel": "tān",
+   "not_pos": [
+    "name",
+    "intj",
+    "conj",
+    "particle"
+   ]
+  },
+  {
+   "suffix": "شان",
+   "after": [
+    "ی"
+   ],
+   "sound": "ešān",
+   "after_vowel": "šān",
+   "not_pos": [
+    "name",
+    "intj",
+    "conj",
+    "particle"
+   ]
+  },
+  {
+   "suffix": "یم",
+   "after": [
+    "ا",
+    "و"
+   ],
+   "sound": "yam",
+   "after_vowel": "yam",
+   "not_pos": [
+    "verb",
+    "name"
+   ]
+  },
+  {
+   "suffix": "یت",
+   "after": [
+    "ا",
+    "و"
+   ],
+   "sound": "yat",
+   "after_vowel": "yat",
+   "not_pos": [
+    "verb",
+    "name"
+   ]
+  },
+  {
+   "suffix": "یش",
+   "after": [
+    "ا",
+    "و"
+   ],
+   "sound": "yaš",
+   "after_vowel": "yaš",
+   "not_pos": [
+    "verb",
+    "name"
+   ]
+  },
+  {
+   "suffix": "یمان",
+   "after": [
+    "ا",
+    "و"
+   ],
+   "sound": "yemān",
+   "after_vowel": "yemān",
+   "not_pos": [
+    "verb",
+    "name"
+   ]
+  },
+  {
+   "suffix": "یتان",
+   "after": [
+    "ا",
+    "و"
+   ],
+   "sound": "yetān",
+   "after_vowel": "yetān",
+   "not_pos": [
+    "verb",
+    "name"
+   ]
+  },
+  {
+   "suffix": "یشان",
+   "after": [
+    "ا",
+    "و"
+   ],
+   "sound": "yešān",
+   "after_vowel": "yešān",
+   "not_pos": [
+    "verb",
+    "name"
+   ]
+  },
+  {
+   "suffix": "گان",
+   "add": "ه",
+   "sound": "gān",
+   "after_vowel": "gān"
+  },
+  {
+   "prefix": "نمی",
+   "pos": [
+    "verb"
+   ],
+   "sound": "nemi-",
+   "before_vowel": "nemi-"
+  },
+  {
+   "prefix": "می",
+   "pos": [
+    "verb"
+   ],
+   "sound": "mi-",
+   "before_vowel": "mi-"
+  },
+  {
+   "prefix": "ب",
+   "pos": [
+    "verb"
+   ],
+   "sound": "be"
+  },
+  {
+   "prefix": "ن",
+   "pos": [
+    "verb"
+   ],
+   "sound": "na"
+  }
+ ],
+ "_reduce": "Each affix carries class, safe and label (forms lane, 12-25): the present rules kept as they behave, none safe; added the ezafe written ٔ / ۀ / ‌ی after a vowel (safe, and it ends the peel: زنانهٔ is زنانه, never زن), the Arabic plural -ات / -جات and the adjectival -ی (labelled, not safe). The negating غیر‑ and نا‑ and the verb prefix بر‑ were read and left out (a blind reader held نامناسب -> مناسب and برخیزد -> خاستن wrong). Added 12-25 from the dict lane's read of the forms still missed: a preverb verb's present, which takes no be- and whose tables list only its stem (برگردد is برگرد): labelled, not safe. The preverb rows ask a verb: with resolve asking it (16600fc0) برآیند is no longer برای; برادریم, whose first route to برادر is a preverb row, is no longer reached. The glide ی of be- and na- before a stem in a vowel (بیاموزید is آموزید, نیفتد افتد), a verb only, surface only: read first with resolve not asking a rule's pos (4 of 21 wrong: بی‌انگیزه became انگیزه, the fold drops the ZWNJ of the privative بی‌), read again on the same sample once it does (the dict lane's 16600fc0)."
 }

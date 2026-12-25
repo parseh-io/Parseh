@@ -1,0 +1,7 @@
+{
+  "_pointers": "A sense that only names another entry, in the Chinese dictionaries' own words (lib/resolve.py follows it and keeps the sense's own line): the Ministry's 「聲」的異體字 (a variant form of; 1,479 senses), 同「聲」 (the same as). Matched at the start of a sense, and followed only from an entry that is nothing but pointers (`whole`): 來 has 同「徠」 among its senses, an old use, and stays 來. Not 參見「X」條 (see; 1,561): on a character it names a compound one sense of it belongs to (可 -> 可汗, 上 -> 上聲), no reading of the character.",
+  "pointers": [
+    {"pattern": "^「(?P<to>[^」]+)」的異體字", "why": "a variant of", "whole": true},
+    {"pattern": "^同「(?P<to>[^」]+)」", "why": "the same as", "whole": true}
+  ]
+}

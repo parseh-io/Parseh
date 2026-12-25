@@ -240,12 +240,25 @@ class Persian(Own):
         self.assertTrue(a["have"])
         self.assertFalse(a["older"])
         self.assertEqual(a["entries"], 7)
-        with mock.patch.object(owndict, "OWN_RULES", owndict.OWN_RULES + 1):
+        with mock.patch.object(owndict, "OWN_RULES", owndict.rules_for("wikimedia-dump") + 1):
             self.assertTrue(owndict.about("fa.wiktionary")["older"])
         self.assertTrue(owndict.remove("fa.wiktionary"))
         self.assertFalse(owndict.installed("fa.wiktionary"))
         self.assertEqual(owndict.entries("fa", "دست"), [])
         self.assertFalse(owndict.available("fa"))
+
+    def _rules(self, key, n):
+        c = sqlite3.connect(owndict.path_for(key))
+        c.execute("UPDATE meta SET value = ? WHERE key = 'rules'", (str(n),))
+        c.commit()
+        c.close()
+
+    def test_a_dump_read_by_the_parser_before_the_audit_is_older(self):
+        # the parser of 12-25 takes definitions it dropped (lib/wikiparse.py): an edition's file read by the parser
+        # before it says so; a kaikki file, which the parser never read, does not
+        self.assertFalse(owndict.about("fa.wiktionary")["older"])
+        self._rules("fa.wiktionary", 2)
+        self.assertTrue(owndict.about("fa.wiktionary")["older"])
 
 
 AZMIYAN = """==فارسی==
@@ -300,6 +313,13 @@ class Turkish(Own):
         self.src = self.write("tr.jsonl.gz", gzip.compress(
             "\n".join(json.dumps(o, ensure_ascii=False) for o in KAIKKI).encode("utf-8")))
         owndict.build("tr.wiktionary", src=self.src, say=lambda *a: None)
+
+    def test_a_kaikki_file_is_not_older_for_the_parsers_rules(self):
+        c = sqlite3.connect(owndict.path_for("tr.wiktionary"))
+        c.execute("UPDATE meta SET value = '2' WHERE key = 'rules'")
+        c.commit()
+        c.close()
+        self.assertFalse(owndict.about("tr.wiktionary")["older"])
 
     def test_senses_synonyms_by_sense_and_a_form(self):
         e = owndict.entries("tr", "gözü")

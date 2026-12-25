@@ -1,0 +1,77 @@
+{
+ "_comment": "THE LETTERS OF EACH LANGUAGE, the one table every fold reads (a0.8.7, the lookup mend; read by lib/letters.py only). Per language: `same`, a one-to-one fold applied to BOTH sides and also to output, so ONLY letters never right in the language's own spelling; `drop`, characters removed before comparing; `variants`, other spellings to TRY, each with its why, never applied to output -- {from, to, why, optional both (two ways), before (a class of letters that must follow), at ('end')}, `from` may be a sequence; `provider`, a name for variants answered by code (zh: the installed bilingual dictionary's form rows pairing traditional and simplified spellings). A variety (ar-eg) falls back to its base. The marks (harakat, tanwin) stay in languages.json's strip; the zero-width joiners stay lookup's _ZW.",
+ "v": 1,
+ "classes": {
+  "_comment": "Named classes of letters for `before`: the Devanagari stops by their place, for the anusvara written as the class nasal with a virama.",
+  "deva_velar": "कखगघ",
+  "deva_palatal": "चछजझ",
+  "deva_retroflex": "टठडढ",
+  "deva_dental": "तथदध",
+  "deva_labial": "पफबभ"
+ },
+ "fa": {
+  "same": {"ي": "ی", "ى": "ی", "ك": "ک", "ە": "ه"},
+  "drop": ["ـ"],
+  "variants": [
+   {"from": "ؤ", "to": "و", "both": true, "why": "the hamza seat ؤ written as و (مؤثر, موثر)"},
+   {"from": "أ", "to": "ا", "both": true, "why": "the hamza on alef left off"},
+   {"from": "إ", "to": "ا", "both": true, "why": "the hamza under alef left off"},
+   {"from": "ئی", "to": "یی", "both": true, "why": "ئی and یی written for the same sound (روشنائی, روشنایی)"},
+   {"from": "ۀ", "to": "ه", "both": true, "why": "the ezafe hamza on ه left off"},
+   {"from": "هٔ", "to": "ه", "both": true, "why": "the ezafe hamza on ه left off"}
+  ]
+ },
+ "ar": {
+  "drop": ["ـ"],
+  "variants": [
+   {"from": "أ", "to": "ا", "both": true, "why": "the hamza on alef left off"},
+   {"from": "إ", "to": "ا", "both": true, "why": "the hamza under alef left off"},
+   {"from": "آ", "to": "ا", "both": true, "why": "the madda left off"},
+   {"from": "ٱ", "to": "ا", "both": true, "why": "the wasla left off"},
+   {"from": "ة", "to": "ه", "at": "end", "both": true, "why": "ta marbuta written as ha"},
+   {"from": "ى", "to": "ي", "at": "end", "both": true, "why": "alef maqsura and ya at the end, written for each other"},
+   {"from": "ؤ", "to": "و", "both": true, "why": "the hamza seat ؤ written as و"},
+   {"from": "ئ", "to": "ي", "both": true, "why": "the hamza seat ئ written as ي"}
+  ]
+ },
+ "hi": {
+  "variants": [
+   {"from": "़", "to": "", "why": "the nukta left off (ख़याल, खयाल)"},
+   {"from": "ँ", "to": "ं", "both": true, "why": "chandrabindu and anusvara written for each other (वहाँ, वहां)"},
+   {"from": "ं", "to": "ङ्", "before": "deva_velar", "both": true, "why": "the anusvara as the nasal of its stop"},
+   {"from": "ं", "to": "ञ्", "before": "deva_palatal", "both": true, "why": "the anusvara as the nasal of its stop"},
+   {"from": "ं", "to": "ण्", "before": "deva_retroflex", "both": true, "why": "the anusvara as the nasal of its stop"},
+   {"from": "ं", "to": "न्", "before": "deva_dental", "both": true, "why": "the anusvara as the nasal of its stop (हिंदी, हिन्दी)"},
+   {"from": "ं", "to": "म्", "before": "deva_labial", "both": true, "why": "the anusvara as the nasal of its stop (लंबा, लम्बा)"}
+  ]
+ },
+ "tr": {
+  "variants": [
+   {"from": "â", "to": "a", "both": true, "why": "the circumflex left off or added (kâğıt, kağıt)"},
+   {"from": "î", "to": "i", "both": true, "why": "the circumflex left off or added"},
+   {"from": "û", "to": "u", "both": true, "why": "the circumflex left off or added"}
+  ]
+ },
+ "de": {
+  "variants": [
+   {"from": "ß", "to": "ss", "both": true, "why": "ß written ss"},
+   {"from": "ä", "to": "ae", "both": true, "why": "the umlaut written with e"},
+   {"from": "ö", "to": "oe", "both": true, "why": "the umlaut written with e"},
+   {"from": "ü", "to": "ue", "both": true, "why": "the umlaut written with e"}
+  ]
+ },
+ "zh": {
+  "provider": ["bilingual_forms", "unihan"]
+ },
+ "es": {
+  "provider": "accents",
+  "umlaut_after": "g"
+ },
+ "it": {
+  "provider": "accents"
+ },
+ "ca": {
+  "provider": "accents",
+  "umlaut_after": "gq"
+ }
+}

@@ -687,8 +687,17 @@ _NAME_POS = frozenset(("name", "propn", "proper noun", "proper-noun", "prop", "n
 _NAMES = {}
 
 
+_NAMES_SEEN = {}
+
+
 def _a_name(word, lang):
     k = (lang, word)
+    import owndict
+    st = owndict.stamp(lang)
+    if _NAMES_SEEN.get(lang) != st:          # a dictionary of the language installed or rebuilt: ask again
+        for x in [x for x in _NAMES if x[0] == lang]:
+            del _NAMES[x]
+        _NAMES_SEEN[lang] = st
     if k not in _NAMES:
         _NAMES[k] = _is_name(word, lang)
     return _NAMES[k]

@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
 """lib/written.py: the written entries, off by default, read from a plain file, met by any spelling."""
 import json
 import os
