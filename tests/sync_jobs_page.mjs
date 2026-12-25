@@ -65,9 +65,11 @@ try {
   write(`${book}/ch1.tex`, 'Una storia.\n');
   // the server's own lib/, as the toolbox serves it from its root (tests/activity.mjs does the same)
   Deno.symlinkSync(`${root}/lib`, `${B.tree}/root/lib`);
-  // a card as the library page draws it (lib/make_index.py), on a page that loads lib/parseh.js
-  write(`${B.tree}/root/books/cards.html`, '<!doctype html><meta charset="utf-8"><title>cards</title>' +
-    '<script src="/lib/parseh.js"></script><body><div class="card">Storia ' +
+  // a card as the library page draws it (lib/make_index.py), on a page that loads lib/parseh.js -- and, as a reader
+  // does, Parseh's own stylesheet (the page's colours, light and dark) and a right-to-left page (a Persian reader):
+  // the panel is measured in both themes against them (a0.8.7: it once had dark ink on a dark page, set right to left)
+  write(`${B.tree}/root/books/cards.html`, '<!doctype html><html dir="rtl"><meta charset="utf-8"><title>cards</title>' +
+    '<link rel="stylesheet" href="/lib/parseh.css"><script src="/lib/parseh.js"></script><body><div class="card">Storia ' +
     '<button type="button" class="card-build" data-build="/books/italian/storia/__build" ' +
     'data-what="Storia">Build</button></div></body>');
 
@@ -92,6 +94,24 @@ try {
   await panel.waitFor({timeout: 20000});
   const said = await panel.innerText();
   check(/LaTeX/.test(said), 'the panel says why B cannot: ' + said.replace(/\s+/g, ' '));
+  // READABLE IN BOTH THEMES, AND LEFT TO RIGHT: its ink against its ground at least 4.5:1, its words at the start
+  for (const theme of ['light', 'dark']) {
+    await page.evaluate(t => document.documentElement.setAttribute('data-theme', t), theme);
+    const m = await panel.evaluate(el => {
+      const cs = getComputedStyle(el), rgb = s => (s.match(/[\d.]+/g) || []).slice(0, 3).map(Number);
+      const lum = c => { const [r, g, b] = c.map(v => { v /= 255; return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; });
+        return 0.2126 * r + 0.7152 * g + 0.0722 * b; };
+      const a = lum(rgb(cs.color)), b = lum(rgb(cs.backgroundColor));
+      // where its WORDS start: the last line of its sentence (a short line shows the side it is set to; a box does not)
+      const r = document.createRange(); r.selectNodeContents(el.querySelector('p'));
+      const lines = [...r.getClientRects()], last = lines[lines.length - 1];
+      return {ratio: (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05), color: cs.color, bg: cs.backgroundColor,
+              dir: cs.direction, gap: last ? last.left - el.getBoundingClientRect().left : 999};
+    });
+    check(m.ratio >= 4.5, `${theme}: the panel's ink reads on its ground (${m.ratio.toFixed(1)}:1, ${m.color} on ${m.bg})`);
+    check(m.dir === 'ltr' && m.gap < 40, `${theme}: its words left to right at the start in a right-to-left page (${m.dir}, ${Math.round(m.gap)} px in)`);
+  }
+  await page.evaluate(() => document.documentElement.removeAttribute('data-theme'));
   const send = panel.locator('button.pj-go');
   check((await send.count()) === 1 && /Send to /.test(await send.innerText()), 'one "Send to <partner>" button');
   await send.click();
