@@ -68,12 +68,30 @@ def _own_keys():
     return out
 
 
+NOT_FOUND = "not found"
+
+
 def _path_of(key):
-    import owndict
-    code, x = owndict.declared(key)
-    if not x or x.get("format") == "bilingual":
-        raise Refused("%s is not a dictionary in its own language" % key)
-    return owndict.path_for(key)
+    """The file of an own-language dictionary the registry declares, by its key ("fa.wiktionary") -> its path, or
+    None. The path is the registry's (owndict.path_for of a key found in the list): nothing from a request is ever
+    joined into a path."""
+    return dict(_own_keys()).get(str(key or ""))
+
+
+def _giving():
+    """This install gives files only where it accepts jobs from paired devices (lib/syncjobs.py switches()
+    "accept", Settings -> Devices): the same switch, no new one."""
+    import syncjobs
+    return syncjobs.switches().get("accept") is True
+
+
+NOT_GIVING = ("it gives no files to paired devices: its \"accept jobs from paired devices\" is off "
+              "(Settings -> Devices)")
+
+
+def _stamp(path):
+    st = os.stat(path)
+    return (st.st_mtime_ns, st.st_size)
 
 
 def digest(path):
@@ -95,6 +113,8 @@ def digest(path):
 
 # ---------------------------------------------------------------- the giving side
 def op_have(partner, payload, body):
+    if not _giving():
+        return {"ok": False, "error": NOT_GIVING, "files": []}, None
     files = []
     for key, path in _own_keys():
         if not os.path.isfile(path):
@@ -109,24 +129,32 @@ def op_have(partner, payload, body):
 
 
 def op_digest(partner, payload, body):
-    key = str(payload.get("key") or "")
-    try:
-        path = _path_of(key)
-    except Refused as e:
-        return {"ok": False, "error": str(e)}, None
-    if not os.path.isfile(path):
-        return {"ok": False, "error": "%s is not here" % key}, None
-    return {"ok": True, "key": key, "size": os.path.getsize(path), "sha256": digest(path)}, None
+    if not _giving():
+        return {"ok": False, "error": NOT_GIVING}, None
+    path = _path_of(payload.get("key"))
+    if not path or not os.path.isfile(path):
+        return {"ok": False, "error": NOT_FOUND}, None
+    return {"ok": True, "key": payload.get("key"), "size": os.path.getsize(path), "sha256": digest(path)}, None
 
 
 def op_blob(partner, payload, body):
-    key = str(payload.get("id") or "")
-    try:
-        path = _path_of(key)
-    except Refused as e:
-        return {"ok": False, "error": str(e)}, None
-    if payload.get("inner") != os.path.basename(path) or not os.path.isfile(path):
-        return {"ok": False, "error": "no such dictionary here"}, None
+    """A piece of the file whose digest the taker was given: the giver checks that the file is still that one
+    (its size and time as when the digest was stated), so a file rebuilt or updated meanwhile ends the copy and
+    never gives a piece of another file."""
+    if not _giving():
+        return {"ok": False, "error": NOT_GIVING}, None
+    path = _path_of(payload.get("id"))
+    if not path or payload.get("inner") != os.path.basename(path) or not os.path.isfile(path):
+        return {"ok": False, "error": NOT_FOUND}, None
+    want = str(payload.get("sha") or "")
+    with _LOCK:
+        known = _DIGESTS.get(path)
+    if want and known is None:                                # this giver restarted since it stated the digest
+        digest(path)
+        with _LOCK:
+            known = _DIGESTS.get(path)
+    if want and (known is None or known[1] != want or known[0] != _stamp(path)):
+        return {"ok": False, "error": "changed", "said": "the file changed there while it was being copied"}, None
     off = max(0, int(payload.get("offset") or 0))
     n = max(1, min(int(payload.get("length") or PIECE), PIECE_MAX))
     if SLOW:
@@ -134,6 +162,8 @@ def op_blob(partner, payload, body):
     with open(path, "rb") as fh:
         fh.seek(off)
         data = fh.read(n)
+    if want and _stamp(path) != known[0]:                     # changed while this piece was read
+        return {"ok": False, "error": "changed", "said": "the file changed there while it was being copied"}, None
     return {"ok": True, "size": os.path.getsize(path), "chunk": hashlib.sha256(data).hexdigest()}, data
 
 
@@ -309,6 +339,8 @@ def _copy(key, code, x, p, ev):
     import owndict
     name = _name(p)
     have, _ = _call(p["id"], "owndict.have", {}, WAIT)
+    if not have.get("ok"):
+        raise Refused("%s: %s" % (name, have.get("error") or "it gives no files"))
     f = next((f for f in have.get("files") or [] if f["key"] == key), None)
     if f is None:
         raise Refused("%s no longer has %s" % (name, x.get("name") or key))
@@ -332,8 +364,18 @@ def _copy(key, code, x, p, ev):
     if off > size:
         os.unlink(part)
         off = 0
-    if free is not None and free < size - off:
-        raise Refused("%s are needed and this device has %s free" % (_mb(size - off), _mb(free)))
+    # the room, before the first piece: the rest of the .part, and the file itself where dict/ is on another disk
+    # (there the file is copied beside before the move; on the same disk the .part becomes the file)
+    need = size - off
+    os.makedirs(os.path.dirname(final), exist_ok=True)
+    try:
+        if os.stat(_home()).st_dev != os.stat(os.path.dirname(final) or ".").st_dev:
+            need += size
+    except OSError:
+        need += size
+    if free is not None and free < need:
+        raise Refused("%s are needed to copy %s here and this device has %s free: make room first"
+                      % (_mb(need), x.get("name") or key, _mb(free)))
     _say(key, state="copying", size=size, done=off, resumed_from=off,
          said=("Continuing from %s, from %s…" % (_mb(off), name)) if off else "From %s…" % name)
     with open(part, "ab" if off else "wb") as out:
@@ -343,7 +385,12 @@ def _copy(key, code, x, p, ev):
                      % (_mb(off), _mb(size)))
                 return
             got, data = _call(p["id"], "owndict.blob", {"id": key, "inner": f["file"], "offset": off,
-                                                         "length": PIECE}, WAIT)
+                                                         "length": PIECE, "sha": want}, WAIT)
+            if got.get("error") == "changed":
+                out.close()
+                os.unlink(part)
+                raise Refused("The dictionary changed on %s while it was being copied (rebuilt or updated there): "
+                              "nothing was kept; Get it from %s again starts over" % (name, name))
             if not got.get("ok"):
                 raise Refused("%s said no: %s" % (name, got.get("error") or "the file was refused"))
             data = data or b""

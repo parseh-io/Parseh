@@ -57,6 +57,7 @@ class OwnCopy(unittest.TestCase):
         c.execute("UPDATE meta SET value='1' WHERE key='rules'")
         c.commit()
         c.close()
+        cls.giving(a_dict, True)                             # A gives only where it accepts jobs (Settings -> Devices)
         # small pieces, each slowed on the giver, a short wait on the taker: a cut can land mid-way
         cls.A = Install(cls.base, "A", {"OWNCOPY_SLOW": "0.25"})
         cls.B = Install(cls.base, "B", {"OWNCOPY_PIECE": "8192", "OWNCOPY_WAIT": "2"})
@@ -74,6 +75,13 @@ class OwnCopy(unittest.TestCase):
             cls.tearDownClass()
             raise
         cls.a_dict, cls.b_dict = a_dict, b_dict
+
+    @staticmethod
+    def giving(a_dict, on):
+        path = os.path.join(os.path.dirname(a_dict), "config", "sync", "jobs-switches.json")
+        os.makedirs(os.path.dirname(path), exist_ok=True)
+        with open(path, "w") as fh:
+            json.dump({"send": True, "accept": on}, fh)
 
     @classmethod
     def tearDownClass(cls):
@@ -171,6 +179,17 @@ class OwnCopy(unittest.TestCase):
         older = self.get("/dictionary/api/copies?lang=fa")["keys"]["fa.wiktionary"]
         self.assertTrue(older["from"][0]["newer"])
         self.assertTrue(older["source_newer"])
+
+    def test_6_a_computer_that_accepts_no_jobs_gives_nothing(self):
+        self.giving(self.a_dict, False)
+        try:
+            rows = self.get("/dictionary/api/copies?lang=fa")["keys"]["fa.wiktionary"]["from"]
+            self.assertEqual(rows, [])
+            st, out = self.B.post("/dictionary/api/copy", {"key": "it.wiktionary", "computer": self.a_id})
+            got = out if st != 200 else self.copying("it.wiktionary", lambda s: s.get("state") in ("done", "refused"))
+            self.assertIn("accept jobs", got.get("said") or got.get("error") or "")
+        finally:
+            self.giving(self.a_dict, True)
 
 
 if __name__ == "__main__":

@@ -46,6 +46,9 @@ async function shoot(page, name) {
 async function openFa(page) {
   await page.goto(dev.base + '/m/settings/reading/', {timeout: 60000});
   await page.waitForSelector('#as-reading [data-lang-card="fa"]', {state: 'attached', timeout: 60000});
+  // the device's Settings page is the pages lane's: until it loads lib/owncopy.js itself, the suite loads it
+  // (the script loads once whoever loads it)
+  if (!(await page.evaluate(() => !!window.ParsehOwnCopy))) await page.addScriptTag({url: '/lib/owncopy.js'});
   await page.evaluate(() => {
     for (let e = document.querySelector('[data-lang-card="fa"]'); e; e = e.parentElement) if (e.tagName === 'DETAILS') e.open = true;
   });
@@ -61,7 +64,11 @@ try {
 
   let row = await openFa(page);
   const get = row.locator('[data-oc-from]');
-  await get.waitFor({timeout: 60000});
+  await get.waitFor({timeout: 60000}).catch(async e => {      // say what the page was told, then fail
+    console.log('# copies: ' + await page.evaluate(() => fetch('/dictionary/api/copies?lang=fa').then(r => r.text())));
+    console.log('# script loaded: ' + await page.evaluate(() => !!window.ParsehOwnCopy));
+    throw e;
+  });
   const said = (await get.innerText()).replace(/\s+/g, ' ');
   check(said.startsWith('Get it from ' + PC + ' · ') && /\d+ KB$/.test(said), 'under Persian\'s own dictionary, beside Get: "' + said + '"');
   check(await row.locator('[data-get]').count() === 1, 'the Get of the source is still there');
