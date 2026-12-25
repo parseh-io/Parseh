@@ -120,7 +120,14 @@ html[data-mode=mobile] body.barhidden .parseh-bar.m-bar{transform:translateY(-10
 /* The doors: one under another, the whole width, each saying what it opens
    and how much there is behind it -- the same count as the browser hub's
    door, rewritten by the chips (Parseh.lang) for the language picked. */
-.m-doors{display:flex;flex-direction:column;gap:10px}
+/* a0.8.7: eight doors, two to a row on a phone and four where the column is wide (serve.py HUB_ROWS, written on
+   the grid as --hub-narrow and --hub-wide); a door that narrow says its Persian name above its own */
+.m-doors{display:grid;grid-template-columns:repeat(var(--hub-narrow,2),minmax(0,1fr));gap:10px}
+@media (min-width:860px){.m-doors{grid-template-columns:repeat(var(--hub-wide,4),minmax(0,1fr))}}
+.m-doors a.m-door{grid-template-columns:minmax(0,1fr);align-content:start;gap:0;min-height:0;padding:10px 12px 12px}
+.m-doors .m-door .m-dfa{order:-1;font-size:22px;line-height:1.6;text-align:start}
+.m-doors .m-door .m-dname{font-size:17px}
+.m-doors .m-door .m-dwhat{font-size:13px}
 a.m-door{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;
   gap:4px 14px;min-height:96px;padding:14px 16px;background:var(--card);
   border:1px solid var(--rule);border-radius:14px;text-decoration:none;color:inherit;
@@ -265,7 +272,7 @@ a.m-book:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
    a desktop in the mobile mode get the wider column too. */
 @media (min-width:600px){
   :root{--m-col:880px}
-  .m-doors,.m-more-doors{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}
+  .m-more-doors{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}
   .m-shelf{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));column-gap:10px}
   .m-shelf .m-lhead{grid-column:1 / -1}
 }

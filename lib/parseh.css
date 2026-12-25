@@ -346,10 +346,12 @@ footer.idx a{color:var(--dim)}
 .hub .brand .lat{font-family:'TeX Gyre Chorus','Apple Chancery',cursive;
   font-size:38px;font-weight:400;line-height:1.33;letter-spacing:.01em}
 .hub .brand+.parseh-langs{margin:-16px 0 30px}
-/* six doors, three to a row (a0.8.0, with Words): full rows at three, two and one */
-.hub .doors{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px}
-@media (max-width:900px){.hub .doors{grid-template-columns:repeat(2,minmax(0,1fr))}}
-@media (max-width:540px){.hub .doors{grid-template-columns:1fr}}
+/* eight doors (a0.8.7): how many to a row is serve.py's HUB_ROWS, written on the grid as --hub-wide and --hub-narrow
+   -- four to a row on a wide page, two on a narrow one, so every row is full */
+.hub .doors{display:grid;grid-template-columns:repeat(var(--hub-wide,4),minmax(0,1fr));gap:14px}
+@media (max-width:900px){.hub .doors{grid-template-columns:repeat(var(--hub-narrow,2),minmax(0,1fr))}}
+@media (max-width:540px){.hub .doors{gap:10px}.hub a.door{padding:14px 14px 12px;min-height:0}
+  .hub a.door .dwhat{font-size:13px}}
 a.door{display:block;text-decoration:none;color:inherit;background:var(--card);
   border:1px solid var(--rule);border-radius:14px;padding:20px 20px 16px;
   transition:border-color .12s, transform .12s;min-height:170px}

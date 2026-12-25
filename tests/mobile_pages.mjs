@@ -363,14 +363,13 @@ async function partShelf() {
     await tap(page, '.parseh-bar:not(.m-bar) [data-parseh-mode=mobile]');
     eq(await page.evaluate(() => document.documentElement.getAttribute('data-mode')), 'mobile', 'Mobile pressed on the hub');
     if (tag === 'landscape') {
-      // six doors (a0.8.0: Words after Exercises, Review later last), two to a row in three full rows; the guide
-      // and the app's door under them
+      // the doors (serve.py HUB_ORDER, a0.8.7), two to a row; the guide and the app's door under them
       await settle(page);
       await shot(page, 'hub-landscape');
       const doors = await page.evaluate(() => [...document.querySelectorAll('.m-doors a.m-door')]
         .map(d => { const r = d.getBoundingClientRect(); return [Math.round(r.top), Math.round(r.left)]; }));
-      assert(doors.length === 6 && doors[0][0] === doors[1][0] && doors[2][0] === doors[3][0] && doors[4][0] === doors[5][0] &&
-             doors[2][0] > doors[0][0] && doors[4][0] > doors[2][0] && doors[1][1] > doors[0][1] && doors[5][1] > doors[4][1],
+      assert(doors.length >= 7 && doors.every((d, i) => i % 2 ? d[0] === doors[i - 1][0] && d[1] > doors[i - 1][1]
+                                                              : !i || d[0] > doors[i - 2][0]),
              'sideways: the hub\'s doors two to a row ' + JSON.stringify(doors));
       assert(await sideways(page) <= 0, 'and the hub does not scroll sideways');
     }
