@@ -18,7 +18,9 @@ import os
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 PATH = os.path.join(HERE, "letters.json")
-MAX_VARIANTS = 40
+MAX_VARIANTS = 40           # a guard: variants() answers at most this many, the rest cut without a word (a long
+#                             word with many places a row applies to); none of the measure's 2,000 forms a language
+#                             comes near it
 _DATA = None
 
 
@@ -64,7 +66,8 @@ def _places(word, a, b, before, at):
 
 
 def variants(code, word):
-    """[(spelling, why)]: the other spellings of `word` to try, in the table's order, deduplicated."""
+    """[(spelling, why)]: the other spellings of `word` to try, in the table's order, deduplicated; at most
+    MAX_VARIANTS of them (the rest are cut, silently)."""
     b = _block(code)
     base = fold(code, word)
     classes = _data().get("classes") or {}

@@ -98,6 +98,21 @@ class Chinese(unittest.TestCase):
             self.assertEqual(letters.variants("zh", "說法"), [("说法", "the simplified spelling of 說法")])
         self.assertEqual(letters.fold("zh", "说法"), "说法")
 
+    def test_a_dictionary_fetched_again_while_the_server_runs_gives_its_own_pairs(self):
+        rows = {"x": [("說法", "Simplified-Chinese")]}
+
+        class C:
+            def execute(self, q, args):
+                return rows["x"] if "x.form = ?" in q and args[0] == "说法" else []
+        stamp = [(1, 100)]
+        with mock.patch.dict(letters._PAIRS, clear=True), \
+             mock.patch("lookup.available", return_value=True), mock.patch("lookup._conn", return_value=C()), \
+             mock.patch("lookup._stamp", side_effect=lambda p: stamp[0]):
+            self.assertEqual(spellings("zh", "说法"), ["說法"])
+            rows["x"] = [("説法", "Simplified-Chinese")]          # zh.db rebuilt: another pair, another stamp
+            stamp[0] = (2, 120)
+            self.assertEqual(spellings("zh", "说法"), ["説法"])
+
 
 if __name__ == "__main__":
     unittest.main()
