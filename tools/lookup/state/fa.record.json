@@ -3,7 +3,7 @@
  "language": "Persian",
  "default": "off",
  "choice": "a person may choose the new lookup for this language in Settings (Reading help on a computer, Languages on another device)",
- "rule": "on by default only once a fresh blind read of 60 in sentences (a new seed, two readers) finds under 3 strict wrong, with nothing lost against the established lookup",
+ "rule": "on by default where a fresh four-way read (tools/lookup/fourway.py: 60 words of prose, each answered on the reader's path and on the Dictionary door's, under the established lookup and under the new, two blind readers) finds, in EACH path, the new lookup's strict wrong not above the established one's, and among the answers that differ, better at least twice worse (a path where nothing differs passes); with nothing lost against the established lookup on the 2,000 forms. Its word: complete under 3 strict wrong of 60 in both paths, else the default, with open causes (the coordinator's rule of 12-25)",
  "measures": [
   {
    "what": "reach: forms whose own-dictionary entries the new lookup changes (via_forms)",
@@ -107,6 +107,53 @@
     42.5
    ],
    "checked": "reader 1 called 11 wrong, reader 2 12; 10 in common; the 13 diagnosed one by one (causes under open)"
+  },
+  {
+   "what": "four-way read (tools/lookup/fourway.py): 60 words of prose, each answered on the reader's path (the sentence glossed by the engine; the own entry the reader would show: the one its unit names, else among its lemma's own entries as written the first of the part of speech the sentence gives the word) and on the Dictionary door's (the word typed alone: the first entry), under the established lookup and under the new; two Opus 5.5 readers at low effort, blind: an absolute verdict on each answer, and where the two lookups differ the pair shuffled, which is better; wrong = strict (either reader says wrong); better or worse only where both readers agree, else same",
+   "when": "after 6200ae82 (the word read in its sentence where the caller has one)",
+   "set": "60 sentences of prose (Mizan and Global Voices) from the Words door's pair database (fa-en.db, shipped), one word drawn at random in each, the forms of every earlier read skipped",
+   "dictionaries": "own dictionaries as shipped (core/dict), bilingual as shipped (core/dict), analyzer installed",
+   "seed": 1231,
+   "date": "2026-12-25",
+   "commit": "6200ae82",
+   "items": 60,
+   "paths": {
+    "reader": {
+     "established_wrong": 9,
+     "new_wrong": 9,
+     "new_right": 38,
+     "new_none_but_an_entry_exists": 2,
+     "differ": 0,
+     "better": 0,
+     "same": 0,
+     "worse": 0,
+     "passes": true
+    },
+    "door": {
+     "established_wrong": 9,
+     "new_wrong": 14,
+     "new_right": 31,
+     "new_none_but_an_entry_exists": 2,
+     "differ": 20,
+     "better": 15,
+     "same": 0,
+     "worse": 5,
+     "passes": false
+    }
+   },
+   "passes": false,
+   "word": "off",
+   "reader_reach": {
+    "own_entry_in_the_reader": 56,
+    "of": 60,
+    "names_met": 0
+   },
+   "own_whole": {
+    "asked": 0,
+    "answered": 0,
+    "sentences": 60
+   },
+   "checked": "the strict wrong of each path listed by word; the answers that differ listed with both readers' votes (fa/work/read/fa.1231.*)"
   }
  ],
  "mends": [
@@ -158,11 +205,12 @@
    "example": "ین (of تونین) -> بودن; برمی (of برمی‌خاست) -> برم"
   }
  ],
- "next": "the row stays off (the coordinator's rule of 12-25: no third round). A later release: mend the open causes (a names list or the bilingual dictionary's names before the peel; the analyzer read in its sentence, not out of it; the missing headwords such as شدن, which are the dictionary build's), each red first with the 2,000 forms re-counted (nothing lost); then a fresh read in sentences with a new seed (tools/lookup/sentences.py, --skip every read so far: 1225, 1226, 1227, 1228), two readers, under 3 strict wrong of 60.",
+ "next": "stays off and stops for a0.8.7 (the coordinator's order of 12-25: no further round). It fails the rule of 12-25 on the door's path: strict wrong 9 -> 14; among the 20 answers that differ 15 better, 5 worse (a pronoun ending read as its pronoun: همه‌اش -> او, سوزانش -> او; a colloquial ending: خوبیه -> خوبی; اسمت -> اسم, the wrong entry; خفه‌ی -> خِفَّة). The reader's path passes: nothing differs there. A person may still choose the new lookup in Settings.",
  "seeds_used": [
   1225,
   1226,
   1227,
-  1228
+  1228,
+  1231
  ]
 }

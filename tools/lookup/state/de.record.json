@@ -1,9 +1,9 @@
 {
  "code": "de",
  "language": "German",
- "default": "off",
+ "default": "on",
  "choice": "a person may choose the new lookup for this language in Settings (Reading help on a computer, Languages on another device)",
- "rule": "on by default only once a fresh blind read of 60 (a new seed) finds under 1 in 20 wrong, with nothing lost against the established lookup",
+ "rule": "on by default where a fresh four-way read (tools/lookup/fourway.py: 60 words of prose, each answered on the reader's path and on the Dictionary door's, under the established lookup and under the new, two blind readers) finds, in EACH path, the new lookup's strict wrong not above the established one's, and among the answers that differ, better at least twice worse (a path where nothing differs passes); with nothing lost against the established lookup on the 2,000 forms. Its word: complete under 3 strict wrong of 60 in both paths, else the default, with open causes (the coordinator's rule of 12-25)",
  "measures": [
   {
    "what": "reach: forms whose own-dictionary entries the new lookup changes (via_forms)",
@@ -68,6 +68,53 @@
     33.0
    ],
    "checked": "reader 1 called 18 wrong, reader 2 21; 18 in common; the strict wrong diagnosed (they are development now)"
+  },
+  {
+   "what": "four-way read (tools/lookup/fourway.py): 60 words of prose, each answered on the reader's path (the sentence glossed by the engine; the own entry the reader would show: the one its unit names, else among its lemma's own entries as written the first of the part of speech the sentence gives the word) and on the Dictionary door's (the word typed alone: the first entry), under the established lookup and under the new; two Opus 5.5 readers at low effort, blind: an absolute verdict on each answer, and where the two lookups differ the pair shuffled, which is better; wrong = strict (either reader says wrong); better or worse only where both readers agree, else same",
+   "when": "after 6200ae82 (the word read in its sentence where the caller has one)",
+   "set": "60 sentences of prose (Mizan and Global Voices) from the Words door's pair database (de-en.db), one word drawn at random in each, the forms of every earlier read skipped",
+   "dictionaries": "own dictionaries rebuilt (owndb-mix3), bilingual as shipped (core/dict), analyzer installed",
+   "seed": 1231,
+   "date": "2026-12-25",
+   "commit": "6200ae82",
+   "items": 60,
+   "paths": {
+    "reader": {
+     "established_wrong": 2,
+     "new_wrong": 2,
+     "new_right": 43,
+     "new_none_but_an_entry_exists": 1,
+     "differ": 0,
+     "better": 0,
+     "same": 0,
+     "worse": 0,
+     "passes": true
+    },
+    "door": {
+     "established_wrong": 4,
+     "new_wrong": 3,
+     "new_right": 46,
+     "new_none_but_an_entry_exists": 1,
+     "differ": 1,
+     "better": 1,
+     "same": 0,
+     "worse": 0,
+     "passes": true
+    }
+   },
+   "passes": true,
+   "word": "the default, with open causes",
+   "reader_reach": {
+    "own_entry_in_the_reader": 55,
+    "of": 60,
+    "names_met": 4
+   },
+   "own_whole": {
+    "asked": 62,
+    "answered": 0,
+    "sentences": 60
+   },
+   "checked": "the strict wrong of each path listed by word; the answers that differ listed with both readers' votes (fa/work/read/de.1231.*)"
   }
  ],
  "mends": [
@@ -89,19 +136,28 @@
  ],
  "open": [
   {
-   "cause": "names: news prose is full of foreign names, which the form rows and the analyzer take to German words or other names",
-   "example": "Mariam -> Maria, Babak -> Bubatz, Lauren -> Lauer, Badr -> Bad"
+   "cause": "a name answered by a verb in the reader",
+   "example": "Twitter -> twittern"
   },
   {
-   "cause": "an abbreviation's or a clipped word's expansion through a form row",
-   "example": "LRA -> Landratsamt, Geo -> Geometrie"
+   "cause": "a participle answered by the wrong verb in the reader",
+   "example": "verwandt -> verwenden"
+  },
+  {
+   "cause": "a verb or adjective form answered by the noun it also writes, at the door",
+   "example": "glaube -> Glaube, andere -> Anderer"
+  },
+  {
+   "cause": "an article's entry taken as the wrong word",
+   "example": "dem -> dem (det)"
   }
  ],
- "next": "the row stays off (the coordinator's order of 12-25: at most two rounds a language, both read: seeds 1229 and 1230). A later release: a reading of the word IN ITS SENTENCE (the analyzer is asked out of it, and most wrongs left are names and homographs it cannot tell apart alone); then a fresh read in sentences with a new seed (tools/lookup/sentences.py, --skip every read so far), two readers, under 3 strict wrong of 60.",
+ "next": "on by default from a0.8.7 (the default, with open causes): the new lookup passes the rule of 12-25 in both paths. The open causes are the same under both lookups. A later release may mend them by mechanism, each red first and passing a blind read; a person may still choose the established lookup in Settings.",
  "seeds_used": [
   1225,
   1226,
   1229,
-  1230
+  1230,
+  1231
  ]
 }

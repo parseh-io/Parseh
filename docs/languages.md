@@ -1336,8 +1336,9 @@ worked examples.
 
 **No file keeps its own list of the languages.** What used to be written
 per language outside the registry is now a field of the row: `new_lookup`
-(the new dictionary lookup, lib/resolve.py, by default for the language: false
-for all in a0.8.7, a person's choice in Settings; docs/lookup-by-language.md), `analysis`
+(the new dictionary lookup, lib/resolve.py, by default for the language: true
+for French, German and Italian in a0.8.7, by each language's read; a person's
+choice in Settings either way; docs/lookup-by-language.md), `analysis`
 (which program reads its word forms and its sentences: lib/analyzer.py's
 MORPHOLOGY and SYNTAX are built from it), `examples` (what the lookup page
 shows for a dictionary, a corpus and a model, and `macros`, what each gloss

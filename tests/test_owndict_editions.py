@@ -612,8 +612,15 @@ class ReadThree(Own):
     def test_kaikki_editions(self):
         owndict.build("it.wiktionary", src=self.write("it.jsonl.gz", kaikki(IT_READ3)), say=lambda *a: None)
         # Italian's "terza persona ... di piacere" without its form_of: a form of piacere, not a sense of its own
-        self.assertEqual([(x["headword"], x["via"]) for x in owndict.entries("it", "piace")],
-                         [("piacere", "form"), ("piacere", "form")])
+        # (the established lookup reaches the page of piacere, its noun beside its verb; the new, Italian's default from
+        # a0.8.7, the verb whose form piace is)
+        import resolve
+        with resolve.reader("it", False):
+            self.assertEqual([(x["headword"], x["pos"], x["via"]) for x in owndict.entries("it", "piace")],
+                             [("piacere", "noun", "form"), ("piacere", "verb", "form")])
+        with resolve.reader("it", True):
+            self.assertEqual([(x["headword"], x["pos"], x["via"]) for x in owndict.entries("it", "piace")],
+                             [("piacere", "verb", "form")])
         # pronunciations: placeholders and markup out, a slash missing put back
         self.assertEqual([x["pron"] for x in owndict.entries("it", "po")], ["/pɔ/"])
         self.assertEqual([x["pron"] for x in owndict.entries("it", "sempre", via_forms=False)], ["/ˈsɛmpre/"])

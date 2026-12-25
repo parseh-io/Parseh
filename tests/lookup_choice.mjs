@@ -7,12 +7,13 @@ import { chromium } from 'npm:playwright-core@1.52.0';
 // a temporary tree), with the door's small Persian and Italian dictionaries (dictdoor_harness.py fixture), no analyzer
 // asked. Every change is the page's own.
 //  a) Settings -> Reading help: each language with dictionaries of its own has "Dictionary lookup for <language>",
-//     on "the established one" by default; English (none of its own) has no such line
+//     on its row's default (Persian "the established one"; Italian "the new one", on by default from a0.8.7 by its
+//     four-way read of 12-25, tools/lookup/state/it.record.json); English (none of its own) has no such line
 //  b) choosing "the new one" for Persian saves dict_lookup:fa = new through /__prefs, in the tree's prefs.json
 //  c) the Dictionary door follows it: Persian کتاب‌ها is answered by the new lookup (via "analyzer" where analysis/ is
 //     installed, else "peel"), where the established
-//     one answered through the door's own ending route (via "lemma"); Italian l'casa, beside it, is still answered by
-//     the door's own route (another device's Settings, served only in the app's own mode, is held by
+//     one answered through the door's own ending route (via "lemma"); Italian l'casa, beside it, is still answered as
+//     before, by the new lookup, its default (via "peel") (another device's Settings, served only in the app's own mode, is held by
 //     tests/test_resolve.py TheLookupIsChosenPerLanguage: lib/appsettings.py levels() says the same per language)
 //  d) choosing "the established one" again gives back the established answer
 //  e) no page threw; the server printed no traceback
@@ -56,8 +57,8 @@ try {
     return (j.entries || []).map(e => e.headword + ':' + (e.via || ''));
   };
   const before = {fa: await search('fa', 'کتاب‌ها'), it: await search('it', "l'casa")};
-  assert(JSON.stringify(before.fa) === JSON.stringify(['کتاب:lemma']) && JSON.stringify(before.it) === JSON.stringify(['casa:lemma']),
-         'a) by default the door answers through its own route: ' + JSON.stringify(before));
+  assert(JSON.stringify(before.fa) === JSON.stringify(['کتاب:lemma']) && JSON.stringify(before.it) === JSON.stringify(['casa:peel']),
+         'a) by default Persian is answered through the door\'s own route, Italian by the new lookup: ' + JSON.stringify(before));
 
   browser = await chromium.launch({executablePath: Deno.env.get('CHROME_BIN')});
   const ctx = await browser.newContext({viewport: {width: 1280, height: 900}, serviceWorkers: 'block'});
@@ -80,6 +81,7 @@ try {
   assert(await fa.inputValue() === 'established', 'a) Persian\'s line is on the established lookup by default');
   assert(/Dictionary lookup for Persian/.test(await page.locator('[data-lookup-line="fa"]').innerText()), 'a) the line says what it is');
   assert(await page.locator('select[data-lookup="it"]').count() === 1, 'a) Italian has its own line');
+  assert(await page.locator('select[data-lookup="it"]').inputValue() === 'new', 'a) Italian\'s line is on the new lookup by default');
   assert(await page.locator('select[data-lookup="en"]').count() === 0, 'a) English, with no dictionary of its own, has none');
   const opts = await fa.locator('option').allInnerTexts();
   assert(/still being improved/.test(opts[1] || ''), 'a) the new one says it is still being improved: ' + opts[1]);

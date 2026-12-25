@@ -2,8 +2,17 @@
 """THE LOOKUP, LANGUAGE BY LANGUAGE (a0.8.7, docs/lookup-by-language.md): every language of lib/languages.json has a
 record (tools/lookup/state/<code>.record.json) that says what is on, the measures that WERE made (each with its set,
 date and commit, and its counts), the mends since, the causes still open with an example, and what to do next.
-A language whose row turns the new lookup on by default ("new_lookup": true) must have, in its record, a read of at
-least 60 under 1 in 20 wrong and a reach with nothing lost.  Reads the files; runs nothing."""
+A language whose row turns the new lookup on by default ("new_lookup": true) must have, in its record, a reach with
+nothing lost and a four-way read (tools/lookup/fourway.py: 60 words of prose, each answered on the reader's path and
+the Dictionary door's, under the established lookup and the new) that passes THE RULE OF 12-25 in each path: the new
+lookup's strict wrong does not rise against the established one's, and among the answers that differ, better >= 2x
+worse (a path where nothing differs passes).  Its word: "complete" under 3 strict wrong of 60 in both paths, else
+"the default, with open causes", the causes in the record.  Reads the files; runs nothing."""
+
+
+def path_passes(p):
+    """The rule of 12-25 for one path of a four-way read."""
+    return p["new_wrong"] <= p["established_wrong"] and (p["differ"] == 0 or p["better"] >= 2 * p["worse"])
 import json
 import os
 import unittest
@@ -38,7 +47,20 @@ class EveryLanguageHasARecord(unittest.TestCase):
             for m in record(code)["measures"]:
                 for k in ("what", "date", "commit"):
                     self.assertTrue(m.get(k), (code, k, m))
-                if "seed" in m:
+                if "paths" in m:            # a four-way read
+                    self.assertGreaterEqual(m["items"], 60, code)
+                    for name in ("reader", "door"):
+                        p = m["paths"][name]
+                        self.assertEqual(p["better"] + p["same"] + p["worse"], p["differ"], (code, name))
+                        self.assertLessEqual(max(p["new_wrong"], p["established_wrong"], p["differ"]), m["items"])
+                        self.assertEqual(p["passes"], path_passes(p), (code, name))
+                    ok = all(m["paths"][x]["passes"] for x in ("reader", "door"))
+                    self.assertEqual(m["passes"], ok, code)
+                    complete = ok and all(m["paths"][x]["new_wrong"] < 3 for x in ("reader", "door"))
+                    self.assertEqual(m["word"], ("complete" if complete else "the default, with open causes")
+                                     if ok else "off", code)
+                    self.assertTrue(m.get("seed") and m.get("set") and m.get("checked"), code)
+                elif "seed" in m:
                     self.assertGreater(m["items"], 0, code)
                     self.assertEqual(m["wrong"] + m["right"] + m["unsure"], m["items"], code)
                     self.assertEqual(m["passes"], m["wrong"] * 20 < m["items"] and m["items"] >= 60, code)
@@ -55,9 +77,19 @@ class EveryLanguageHasARecord(unittest.TestCase):
         for code, row in self.rows.items():
             if row.get("new_lookup") is not True:
                 continue
-            ms = record(code)["measures"]
-            self.assertTrue(any(m.get("passes") for m in ms if "seed" in m), code)
+            r = record(code)
+            ms = r["measures"]
+            four = [m for m in ms if "paths" in m]
+            self.assertTrue(four and four[-1]["passes"], code)          # the latest four-way read decides
             self.assertTrue(any(m.get("lost") == 0 for m in ms if "seed" not in m), code)
+            if four[-1]["word"] != "complete":
+                self.assertTrue(r["open"], code)                         # the causes, named
+
+    def test_a_language_that_fails_the_rule_stays_off(self):
+        for code, row in self.rows.items():
+            four = [m for m in record(code)["measures"] if "paths" in m]
+            if four and not four[-1]["passes"]:
+                self.assertIsNot(row.get("new_lookup"), True, code)
 
 
 if __name__ == "__main__":
