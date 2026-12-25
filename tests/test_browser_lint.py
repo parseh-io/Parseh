@@ -5,9 +5,8 @@ Each rule refuses one way a browser suite can be green without testing anything,
 kinds the browser audit counted (TODOs/tests-audit/AUDIT-browser.md, W1-W8).  For each rule: a fixture written the
 OLD way, which the lint must name (file and line), and the same fixture MENDED, which it must pass.
 
-The last tests run the lint over today's tests/*.mjs and print its list.  They do not fail the tree (the suites are
-migrated later, family by family); PARSEH_LINT_STRICT=1 makes any finding red, which is what the tree will run once
-they are.
+The last tests run the lint over today's tests/*.mjs and print its list.  Any finding is red (stage 3, a0.8.7): a
+suite is moved onto the toolbox and the launcher, or named in tests/lib/lint-left.json with the reason it is not.
 """
 import os
 import sys
@@ -159,7 +158,7 @@ class EachRule(unittest.TestCase):
 
 
 class Report(unittest.TestCase):
-    """Today's suites, as a list.  Red only under PARSEH_LINT_STRICT=1."""
+    """Today's suites: no finding, but in the suites tests/lib/lint-left.json names."""
 
     def test_todays_suites(self):
         files = sorted((HERE).glob("*.mjs"))
@@ -173,8 +172,8 @@ class Report(unittest.TestCase):
         for moved in ("tests/nastaliq_words.mjs", "tests/latex_sheet.mjs", "tests/video_language.mjs"):
             self.assertEqual([str(f) for f in findings if f.path == moved], [], moved + " is moved")
         self.assertEqual([f for f in findings if f.rule == "no-checks"], [], "the shared modules are in tests/lib/")
-        if os.environ.get("PARSEH_LINT_STRICT") == "1":
-            self.assertEqual([str(f) for f in findings], [])
+        # strict since stage 3 (a0.8.7): every suite is moved, or named in tests/lib/lint-left.json with its reason
+        self.assertEqual([str(f) for f in findings], [])
 
 
 if __name__ == "__main__":
