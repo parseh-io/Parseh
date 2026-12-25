@@ -50,6 +50,8 @@
 //   ZOOM_PARTS=contract,units,pages,clouds,pointer,strip,fixed,app runs some of it
 //   SHOTS=<dir> also saves a screenshot of each page
 import { chromium } from 'npm:playwright-core@1.52.0';
+import { assert, done, eq, failed, sleep } from './lib/check.mjs';
+import { startServer } from './lib/server.mjs';
 
 const root = await Deno.realPath(new URL('..', import.meta.url));
 Deno.chdir(root);
@@ -57,19 +59,9 @@ const PY = Deno.env.get('PARSEH_PYTHON') || 'python3';
 const SHOTS = Deno.env.get('SHOTS') || '';
 const PARTS = (Deno.env.get('ZOOM_PARTS') || 'contract,units,pages,clouds,pointer,strip,fixed,app').split(',');
 const td = new TextDecoder();
-let passed = 0;
-const assert = (v, m) => { if (!v) throw Error('FAIL: ' + m); passed++; console.log('  ok', m); };
 const J = JSON.stringify;
-const eq = (got, want, m) => assert(J(got) === J(want), m + (J(got) === J(want) ? '' : ': got ' + J(got) + ' want ' + J(want)));
-const near = (a, b, tol) => Math.abs(a - b) <= tol;
-const sleep = ms => new Promise(r => setTimeout(r, ms));
+const within = (a, b, tol) => Math.abs(a - b) <= tol;
 const NARROW = 'this screen is too narrow for more';
-function freePort() {
-  const l = Deno.listen({hostname: '127.0.0.1', port: 0});
-  const p = l.addr.port;
-  l.close();
-  return p;
-}
 
 // ---- the toolbox, and its server (tests/mobile_harness.py: a temporary tree)
 const WORK = await Deno.makeTempDir({prefix: 'parseh-page-zoom-'});
@@ -77,18 +69,8 @@ const built = await new Deno.Command(PY, {args: ['tests/mobile_harness.py', 'bui
                                           stdout: 'piped', stderr: 'piped'}).output();
 if (!built.success) throw Error(td.decode(built.stderr) || td.decode(built.stdout));
 const MADE = JSON.parse(td.decode(built.stdout).trim().split('\n').pop());
-const port = freePort();
-const log = [];
-const hub = new Deno.Command(PY, {args: ['tests/mobile_harness.py', 'serve', WORK, String(port)], cwd: root,
-                                  stdout: 'piped', stderr: 'piped'}).spawn();
-for (const s of [hub.stdout, hub.stderr])
-  (async () => { for await (const c of s.pipeThrough(new TextDecoderStream())) log.push(c); })();
-const B = `http://127.0.0.1:${port}`;
-for (const t = Date.now();;) {
-  try { const r = await fetch(B + '/'); await r.body?.cancel(); if (r.ok) break; } catch (_) {}
-  if (Date.now() - t > 60000) throw Error('the hub did not start:\n' + log.join(''));
-  await sleep(250);
-}
+const hub = await startServer({harness: 'tests/mobile_harness.py', args: ['serve', WORK, '{port}'], ready: '/'});
+const B = hub.base;
 const browser = await chromium.launch({executablePath: Deno.env.get('CHROME_BIN'), headless: true});
 const errors = [];
 
@@ -273,20 +255,20 @@ async function partContract() {
             under2: document.elementsFromPoint(150, 225).map(x => x.id).slice(0, 1)};
   });
   // the page is scrolled 500 of ITS px, which is 750 of the glass's: the box, at 700, is at 200 of them
-  assert(near(real.x, 150, 0.5) && near(real.y, 300, 1) && near(real.width, 150, 0.5) && near(real.height, 75, 0.5),
+  assert(within(real.x, 150, 0.5) && within(real.y, 300, 1) && within(real.width, 150, 0.5) && within(real.height, 75, 0.5),
          'the browser draws the box 150 % bigger, 300 px down the glass: ' + J([real.x, real.y, real.width, real.height]));
-  assert(near(seen.rect[0], 100, 0.1) && near(seen.rect[1], 200, 0.5) && near(seen.rect[2], 100, 0.1) && near(seen.rect[3], 50, 0.1),
+  assert(within(seen.rect[0], 100, 0.1) && within(seen.rect[1], 200, 0.5) && within(seen.rect[2], 100, 0.1) && within(seen.rect[3], 50, 0.1),
          'its getBoundingClientRect() is in the page\'s px, the numbers a style takes: ' + J(seen.rect));
   assert(seen.rects === 1 && seen.item, 'getClientRects() is a list of one, with item()');
-  assert(seen.range[0] > 0 && near(seen.range[0], 100, 40), 'a Range\'s rect is in them too (' + J(seen.range) + ')');
-  assert(near(seen.inner[0], 1280 / f, 0.5) && near(seen.inner[1], 800 / f, 0.5), 'innerWidth and innerHeight: ' + J(seen.inner));
-  assert(near(seen.scroll[1], 500, 0.5) && near(seen.scroll[2], 500, 0.5) && near(seen.scroll[3], 500, 0.5) && seen.scroll[0] === 0,
+  assert(seen.range[0] > 0 && within(seen.range[0], 100, 40), 'a Range\'s rect is in them too (' + J(seen.range) + ')');
+  assert(within(seen.inner[0], 1280 / f, 0.5) && within(seen.inner[1], 800 / f, 0.5), 'innerWidth and innerHeight: ' + J(seen.inner));
+  assert(within(seen.scroll[1], 500, 0.5) && within(seen.scroll[2], 500, 0.5) && within(seen.scroll[3], 500, 0.5) && seen.scroll[0] === 0,
          'scrollTo(0, 500) in the page\'s px puts the page at 500 of them: ' + J(seen.scroll));
-  assert(near(seen.root[0], 1280 / f, 0.5) && near(seen.root[1], 800 / f, 0.5) && near(seen.root[0], seen.offset[0], 1),
+  assert(within(seen.root[0], 1280 / f, 0.5) && within(seen.root[1], 800 / f, 0.5) && within(seen.root[0], seen.offset[0], 1),
          'the root\'s clientWidth and clientHeight are the window\'s (' + J(seen.root) + '), its own width ' + seen.offset[0].toFixed(1));
-  assert(near(seen.root[2], seen.offset[1], 2), 'and its scrollHeight is its own height in them (' + seen.root[2] + ', ' + seen.offset[1] + ')');
+  assert(within(seen.root[2], seen.offset[1], 2), 'and its scrollHeight is its own height in them (' + seen.root[2] + ', ' + seen.offset[1] + ')');
   eq(seen.dpr, f, 'devicePixelRatio is 1.5: a page px is a pixel and a half');
-  assert(near(seen.vv[0], 1280 / f, 0.5) && near(seen.vv[1], 800 / f, 0.5) && seen.vv[2] === 1, 'the visual viewport: ' + J(seen.vv));
+  assert(within(seen.vv[0], 1280 / f, 0.5) && within(seen.vv[1], 800 / f, 0.5) && seen.vv[2] === 1, 'the visual viewport: ' + J(seen.vv));
   eq([seen.under, seen.under2], ['zbox', ['zbox']], 'elementFromPoint() and elementsFromPoint() take a point in the page\'s px');
   // a real click at the middle of the box, as the browser makes it
   await page.evaluate(() => {
@@ -295,8 +277,8 @@ async function partContract() {
   });
   await page.mouse.click(real.x + real.width / 2, real.y + real.height / 2);
   const click = await page.evaluate(() => __clicks[0]);
-  assert(click && click[6] === 'zbox' && near(click[0], 150, 0.6) && near(click[1], 225, 0.6) && near(click[4], 150, 0.6)
-         && near(click[5], 225, 0.6) && near(click[2], 150, 0.6) && near(click[3], 725, 0.6),
+  assert(click && click[6] === 'zbox' && within(click[0], 150, 0.6) && within(click[1], 225, 0.6) && within(click[4], 150, 0.6)
+         && within(click[5], 225, 0.6) && within(click[2], 150, 0.6) && within(click[3], 725, 0.6),
          'a real click at its middle lands on it and says where, in the page\'s px, in the window and in the page: ' + J(click));
   await closeAll(page);
   // a finger, on a phone, says it in the same px
@@ -308,7 +290,7 @@ async function partContract() {
   });
   await page.touchscreen.tap(200, 300);
   const t0 = await page.evaluate(() => __touch[0]);
-  assert(t0 && near(t0[0], 200 / 1.1, 0.6) && near(t0[1], 300 / 1.1, 0.6) && near(t0[2], 200 / 1.1, 0.6),
+  assert(t0 && within(t0[0], 200 / 1.1, 0.6) && within(t0[1], 300 / 1.1, 0.6) && within(t0[2], 200 / 1.1, 0.6),
          'a touch says where it is in the page\'s px: ' + J(t0));
   await closeAll(page);
 
@@ -324,17 +306,17 @@ async function partContract() {
   await page.evaluate(() => ParsehZoom.set(150));
   await sleep(300);
   const after = await box(page, '.sub[data-s="2"]');
-  assert(near(before.y, after.y, 40), `a step taken in the middle of a book keeps the line read where it was on the screen (${before.y.toFixed(0)} -> ${after.y.toFixed(0)})`);
+  assert(within(before.y, after.y, 40), `a step taken in the middle of a book keeps the line read where it was on the screen (${before.y.toFixed(0)} -> ${after.y.toFixed(0)})`);
   // AFTER THE PAGE HAS LAID ITSELF OUT: the reader's header wraps into more rows at 150 % and its
   // own fitHeader() moves the text down by them, from the resize event the step sends and from
   // its ResizeObserver, AFTER the line was first put back
   const held = (await line.boundingBox()).y;
-  assert(near(lineY, held, 2), `the line itself, the element under the upper third of the window, is where it was, to a pixel or two (${lineY.toFixed(1)} -> ${held.toFixed(1)})`);
+  assert(within(lineY, held, 2), `the line itself, the element under the upper third of the window, is where it was, to a pixel or two (${lineY.toFixed(1)} -> ${held.toFixed(1)})`);
   await page.evaluate(() => ParsehZoom.set(100));
   await sleep(300);
   const back = await box(page, '.sub[data-s="2"]');
-  assert(near(before.y, back.y, 40), `and so does the step back (${back.y.toFixed(0)})`);
-  assert(near(lineY, (await line.boundingBox()).y, 2), 'and the line itself, to a pixel or two');
+  assert(within(before.y, back.y, 40), `and so does the step back (${back.y.toFixed(0)})`);
+  assert(within(lineY, (await line.boundingBox()).y, 2), 'and the line itself, to a pixel or two');
   await closeAll(page);
 
   // A PAGE THAT LAYS ITSELF OUT A MOMENT AFTER THE STEP (a bar that measures itself on a timer or in
@@ -359,9 +341,9 @@ async function partContract() {
     await sleep(400);
     const y1 = (await mark.boundingBox()).y;
     if (!hand)
-      assert(near(y0, y1, 2), `the text moved down 90 px of the glass by the page itself after the step is put back (${y0.toFixed(1)} -> ${y1.toFixed(1)})`);
+      assert(within(y0, y1, 2), `the text moved down 90 px of the glass by the page itself after the step is put back (${y0.toFixed(1)} -> ${y1.toFixed(1)})`);
     else
-      assert(y05 < y0 - 10 && near(y1, y05 + 90, 3),
+      assert(y05 < y0 - 10 && within(y1, y05 + 90, 3),
              `and after a hand has scrolled (${y0.toFixed(1)} -> ${y05.toFixed(1)}) what the page does stands, and is not pulled back under it (${y1.toFixed(1)})`);
     await closeAll(page);
   }
@@ -551,27 +533,27 @@ async function partLate() {
     const m = document.getElementById('zm'); m.style.cssText = 'position:fixed;top:180px;left:0;height:20px;width:min(900px,40vw)';
   });
   const widths = () => page.evaluate(() => ['zs', 'zl', 'zx', 'zy', 'zm'].map(id => document.getElementById(id).getBoundingClientRect().width));
-  const check = async (m) => {
+  const widthsFollow = async (m) => {
     // (the sheet that loads is read when it has: wait for it to say so)
     await waitFor(page, () => Math.abs(document.getElementById('zl').getBoundingClientRect().width - innerWidth) < 0.6);
     const w = await page.evaluate(() => innerWidth), got = await widths();
     const exp = [w - 20, w, w * 0.5, w * 0.8, Math.min(900, w * 0.4)];
-    assert(got.every((g, i) => near(g, exp[i], 0.6)), `${m}: ${J(got.map(v => +v.toFixed(1)))} in a window ${w.toFixed(1)} wide in the page's px`);
+    assert(got.every((g, i) => within(g, exp[i], 0.6)), `${m}: ${J(got.map(v => +v.toFixed(1)))} in a window ${w.toFixed(1)} wide in the page's px`);
   };
-  await check('150 %: a style element, a sheet that loads, a style set by script, a style written into an element, a min()');
+  await widthsFollow('150 %: a style element, a sheet that loads, a style set by script, a style written into an element, a min()');
   await page.evaluate(() => ParsehZoom.set(200));
-  await check('a step while the page is open: every one follows (200 %)');
+  await widthsFollow('a step while the page is open: every one follows (200 %)');
   await page.evaluate(() => ParsehZoom.set(70));
-  await check('and 70 %');
+  await widthsFollow('and 70 %');
   await page.evaluate(() => ParsehZoom.reset());
   const plain = await widths();
-  assert(near(plain[0], 1260, 0.5) && near(plain[1], 1280, 0.5) && near(plain[2], 640, 0.5) && near(plain[3], 1024, 0.5),
+  assert(within(plain[0], 1260, 0.5) && within(plain[1], 1280, 0.5) && within(plain[2], 640, 0.5) && within(plain[3], 1024, 0.5),
          'the way back to 100 %: the same lengths are the window\'s own again ' + J(plain));
   eq(await page.evaluate(() => [...document.styleSheets].flatMap(s => { try { return [...s.cssRules]; } catch (e) { return []; } })
         .filter(r => /--z\b/.test(r.cssText)).length), 0,
      'and none of the sheets still says --z: they were put back');
   await page.evaluate(() => ParsehZoom.set(150));
-  await check('and a step again after it, once more');
+  await widthsFollow('and a step again after it, once more');
   await closeAll(page);
 }
 
@@ -622,7 +604,7 @@ ${decls.map((_, i) => `<div class="u${i}" style="position:absolute;left:0;top:0"
   for (const [z, w, h] of [[150, 1200, 900], [125, 1000, 750], [200, 1600, 1200], [175, 1400, 1050], [70, 560, 420], [90, 720, 540]]) {
     const at = await computed(z, w, h);
     const bad = decls.map((d, i) => [d, ref.got[i], at.got[i]])
-      .filter(([, a, b]) => a !== b && !(a.endsWith('px') && b.endsWith('px') && near(parseFloat(a), parseFloat(b), 0.06)));
+      .filter(([, a, b]) => a !== b && !(a.endsWith('px') && b.endsWith('px') && within(parseFloat(a), parseFloat(b), 0.06)));
     assert(bad.length === 0, `${decls.length} declarations at ${z} % in a ${w} px window compute as at 100 % in 800 px` +
            (bad.length ? ' -- differ: ' + J(bad.slice(0, 5)) : ''));
     eq([at.extra, at.zoomed], [ref.extra, z], `and so do a rule in a nested @media and a style attribute (${z} %)`);
@@ -648,7 +630,7 @@ async function fits(page, device, tag) {
     return {over: de.scrollWidth - innerWidth, x, glass: innerWidth * f, scale: visualViewport.scale};
   });
   assert(r.over <= 0.6 && r.x === 0, `${tag}: no sideways scroll (${r.over.toFixed(1)} over, scrolled to ${r.x})`);
-  assert(near(r.glass, device, 1.5) && near(r.scale, 1, 0.01),
+  assert(within(r.glass, device, 1.5) && within(r.scale, 1, 0.01),
          `${tag}: laid out in the glass as it is (${r.glass.toFixed(1)} px of ${device}), not widened to fit`);
 }
 async function partPages() {
@@ -803,9 +785,9 @@ async function partClouds() {
              `${m.apart ? ' the sentence' : ''}, ${m.gap.toFixed(1)} px of the page away`);
       if (z === 100) ref = m;
       else {
-        assert(near(m.dx, ref.dx, c.tol) && near(m.w, ref.w, 6),
+        assert(within(m.dx, ref.dx, c.tol) && within(m.w, ref.w, 6),
                `${c.name} at ${z} %: ${m.dx.toFixed(1)} px of the page across from it as at 100 % (${ref.dx.toFixed(1)}), as wide (${m.w.toFixed(0)} against ${ref.w.toFixed(0)})`);
-        assert(near(m.gap, ref.gap, c.tol + 0.5) || m.above !== ref.above || m.apart !== ref.apart,
+        assert(within(m.gap, ref.gap, c.tol + 0.5) || m.above !== ref.above || m.apart !== ref.apart,
                `${c.name} at ${z} %: ${m.gap.toFixed(1)} px away on its side as at 100 % (${ref.gap.toFixed(1)})`);
       }
       if (z === 150) await shot(page, 'cloud-' + slug(c.name) + '-150');
@@ -820,7 +802,7 @@ async function partClouds() {
       for (const z of zooms) {
         const page = await open(opts, 'sheet', {zoom: z, mode: 'mobile'});
         await go(page, path);
-        await sleep(500);
+        await sleep(500);   // the "you were at ..." bar comes after the page, when it comes: time for it before it is looked for
         if (await page.$('.pf-bar')) await page.locator('.pf-stay').first().tap();
         await page.waitForSelector(sel);
         const n = await page.locator(sel).count();
@@ -837,7 +819,7 @@ async function partClouds() {
           entry.style.cssText = 'font-size:14px;height:' + Math.round(innerHeight * 0.45) + 'px';
           Parseh.dictSheet({box: entry, lang: {code: 'en', dir: 'ltr'}, title: 'zoom', anchor: all[all.length - 1], pinned});
         }, [sel, what === 'a video' ? ['header', '#playerwrap'] : undefined]);
-        await sleep(900);
+        await sleep(900);   // the sheet's slide in and the page's scroll that clears the chunk, both animated, are over
         const after = await target.boundingBox();
         const sheet = await page.locator('.m-dsheet').boundingBox();
         const pinnedVideo = what === 'a video' ? await box(page, '#playerwrap') : null;
@@ -853,8 +835,8 @@ async function partClouds() {
           assert(after.y + after.height <= sheet.y - 4 && after.y >= ceil - 1,
                  `${what}, ${name} at ${z} %: the room is ${room.toFixed(0)} px and the chunk is cleared of the sheet, scrolled into it, below what is pinned (${after.y.toFixed(0)}..${(after.y + after.height).toFixed(0)} between ${ceil.toFixed(0)} and ${sheet.y.toFixed(0)})`);
         } else if (room < need - 8) {
-          assert(near(after.y, before.y, 2), `${what}, ${name} at ${z} %: there is no room (${room.toFixed(0)} px for a chunk that needs ${need.toFixed(0)}): the page is not moved, as the rule says (${before.y.toFixed(0)} -> ${after.y.toFixed(0)})`);
-        } else assert(true, `${what}, ${name} at ${z} %: ${room.toFixed(0)} px of room for ${need.toFixed(0)}: on the line, nothing asked`);
+          assert(within(after.y, before.y, 2), `${what}, ${name} at ${z} %: there is no room (${room.toFixed(0)} px for a chunk that needs ${need.toFixed(0)}): the page is not moved, as the rule says (${before.y.toFixed(0)} -> ${after.y.toFixed(0)})`);
+        } else assert(Math.abs(room - need) <= 8, `${what}, ${name} at ${z} %: ${room.toFixed(0)} px of room for ${need.toFixed(0)}: on the line, nothing asked`);
         if (z === zooms[zooms.length - 1]) await shot(page, `dictionary-sheet-${name}-${z}-${slug(what)}`);
         await closeAll(page);
       }
@@ -904,7 +886,7 @@ async function partPointer() {
         const was = await page.locator(ctrl).first().evaluate(e => e.className + '|' + e.getAttribute('aria-pressed'));
         const where = page.url();
         await page.mouse.click(tb.x + tb.width / 2, tb.y + tb.height / 2);
-        await sleep(500);
+        await sleep(500);   // the click's answer drawn (or the page left, for a link) before it is read
         // (a control that is a link has left the page, and its own click with it: the page is another)
         let hit;
         try { hit = await page.evaluate(() => __hit.slice(-1)[0]); } catch (e) { hit = page.url() !== where ? ctrl.slice(1) : null; }
@@ -956,17 +938,17 @@ async function partStrip() {
     await page.mouse.up();
     const now0 = await nums(i0), now1 = await nums(i1);
     const want = secs(labels[0]) + 0.62 * span;
-    assert(near(now0[1], want, 0.2), `at ${z} %: the edge dropped at 62 % of the strip (${labels[0]}..${labels[1]}, ${sb.width.toFixed(0)} px wide) is at ${now0[1].toFixed(2)} s, wanted ${want.toFixed(2)}`);
-    assert(near(now1[0], now0[1], 0.001) && near(now1[1], was1[1], 0.001), `at ${z} %: both numbers moved by the one act, the far end stayed`);
+    assert(within(now0[1], want, 0.2), `at ${z} %: the edge dropped at 62 % of the strip (${labels[0]}..${labels[1]}, ${sb.width.toFixed(0)} px wide) is at ${now0[1].toFixed(2)} s, wanted ${want.toFixed(2)}`);
+    assert(within(now1[0], now0[1], 0.001) && within(now1[1], was1[1], 0.001), `at ${z} %: both numbers moved by the one act, the far end stayed`);
     results.push(now0[1]);
     // and the picture of the sound is drawn in the glass's own pixels
     const wave = await page.evaluate(() => document.querySelector('.tl-wave').width);
     const wb = await box(page, '.tl-wave');
-    assert(near(wave, wb.width, 3), `at ${z} %: the picture of the sound is ${wave} px for a canvas ${wb.width.toFixed(0)} px wide on the glass`);
+    assert(within(wave, wb.width, 3), `at ${z} %: the picture of the sound is ${wave} px for a canvas ${wb.width.toFixed(0)} px wide on the glass`);
     if (z === 150) await shot(page, 'timeline-150');
     await closeAll(page);
   }
-  assert(results.every(r => near(r, results[0], 0.25)), `the same drop is the same time at every zoom: ${J(results.map(r => +r.toFixed(2)))}`);
+  assert(results.every(r => within(r, results[0], 0.25)), `the same drop is the same time at every zoom: ${J(results.map(r => +r.toFixed(2)))}`);
 }
 
 // ======== fixed ========
@@ -1013,7 +995,7 @@ async function partFixed() {
   for (const [opts, z] of [[PHONE, 110], [LAND, 200], [TABLET, 175]]) {
     const page = await open(opts, 'sheet fixed', {zoom: z, mode: 'mobile'});
     await go(page, READER);
-    await sleep(500);
+    await sleep(500);   // the "you were at ..." bar comes after the page, when it comes: time for it before it is looked for
     if (await page.$('.pf-bar')) await page.locator('.pf-stay').first().tap();
     await page.evaluate(() => {
       const all = document.querySelectorAll('main .p1 .w'), entry = document.createElement('div');
@@ -1021,7 +1003,7 @@ async function partFixed() {
       Parseh.dictSheet({box: entry, lang: {code: 'en', dir: 'ltr'}, title: 'zoom', anchor: all[all.length - 1]});
       Parseh.toast('a toast, over everything');
     });
-    await sleep(800);
+    await sleep(800);   // the sheet's slide in and the toast's, both animated, are over before their boxes are read
     await insideWindow(page, `the dictionary's sheet and a toast over a reader, ${opts.viewport.width}x${opts.viewport.height} at ${z} %`, 2);
     await shot(page, `sheet-${opts.viewport.width}-${z}`);
     await closeAll(page);
@@ -1073,9 +1055,8 @@ try {
   if (PARTS.includes('app')) await partApp();
 } finally {
   await browser.close();
-  hub.kill('SIGTERM');
-  await hub.status;
+  await hub.stop();
   await Deno.remove(WORK, {recursive: true}).catch(() => {});
 }
-if (errors.length) { console.log('\npage errors:\n  ' + errors.join('\n  ')); Deno.exit(1); }
-console.log(`\n${passed} passed`);
+if (errors.length) failed('page errors:\n  ' + errors.join('\n  '));
+done();
