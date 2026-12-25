@@ -57,6 +57,11 @@
    "what": "a content word before its clitics; the analyzer's part of speech first among homographs",
    "commit": "fefb90f5 (integration 3b3499a0)",
    "measured": "the new lookup on the 2,000 forms: 6 forms changed"
+  },
+  {
+   "what": "M17 (round one of the owner's order of 2026-12-25 evening): the door's order: a spelling of marks alone before one that changes a letter (اما: امّا before آما)",
+   "commit": "84d18e2c",
+   "measured": "the 2,000 forms: Persian 2 first entries better, Arabic 21 moved (11 clearly better, 2 or 3 worse); lost 0"
   }
  ],
  "open": [

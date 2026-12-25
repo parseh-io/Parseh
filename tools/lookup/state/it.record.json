@@ -203,6 +203,75 @@
     "sentences": 61
    },
    "checked": "the strict wrong of each path listed by word, the pairs with both readers' votes (fa/work/read/it.1232.*); tools/lookup/state/read-1232.md"
+  },
+  {
+   "what": "four-way read (tools/lookup/fourway.py), round two of the owner's order of 2026-12-25 evening, the method of seed 1232: the reader's path the page's own answer; the door's the word TYPED ALONE, first five entries in order (decides); 'door_sentence' the first entry against the sentence, beside. Two Opus 5.5 readers at low effort, blind; strict wrong = either reader; better/worse only where both agree",
+   "when": "at 6a0a8ca4 (M7 M8 M9 M10 M12)",
+   "set": "60 sentences of prose from the Words door's pair database (core corpus en-it.db (Italian the second side)), one word drawn in each, every earlier read's forms skipped",
+   "dictionaries": "own rebuilt (~/.cache/parseh-a087-dict3/owndb: Persian with M7, the others owndb-mix3, KeNet for Turkish), bilingual as core ships it, analyzer installed",
+   "seed": 1233,
+   "date": "2026-12-26",
+   "commit": "6a0a8ca4",
+   "items": 60,
+   "paths": {
+    "reader": {
+     "established_wrong": 3,
+     "new_wrong": 3,
+     "new_right": 33,
+     "differ": 0,
+     "better": 0,
+     "same": 0,
+     "worse": 0,
+     "passes": true
+    },
+    "door": {
+     "established_wrong": 0,
+     "new_wrong": 0,
+     "differ": 9,
+     "better": 7,
+     "same": 2,
+     "worse": 0,
+     "present_not_first": {
+      "established": 3,
+      "new": 1
+     },
+     "passes": true
+    }
+   },
+   "door_sentence": {
+    "established_wrong": 10,
+    "new_wrong": 6,
+    "new_right": 39,
+    "differ": 9,
+    "better": 8,
+    "same": 1,
+    "worse": 0,
+    "passes": true
+   },
+   "passes": true,
+   "word": "the default, with open causes",
+   "unanswered_sample": {
+    "what": "the forms of the 2,000 the door answers with nothing, after round one's top 60, the next 30 by frequency, judged in the same blind file",
+    "items": 22,
+    "an_entry_exists": 14,
+    "rightly_none": 8
+   },
+   "checked": "every strict wrong and present-not-first item listed by word with both readers' verdicts, every 'an entry exists' item looked up in the sources Parseh has: tools/lookup/state/read-1233.md"
+  },
+  {
+   "what": "lost at the Dictionary door (tools/lookup/lost.py): a form the established lookup answers that the new one answers with nothing, or without a headword the established one gives; apart, a part of speech of a kept headword and a form row's grammar note left out",
+   "tool": "tools/lookup/lost.py",
+   "set": "the language's 2,000 running forms (the reach's)",
+   "dictionaries": "own rebuilt (~/.cache/parseh-a087-dict3/owndb), bilingual as core ships it, analyzer installed",
+   "commit": "84d18e2c",
+   "date": "2026-12-26",
+   "forms": 2000,
+   "answered": 1740,
+   "lost": 0,
+   "unfair": 0,
+   "fair": [],
+   "readings_lost": 0,
+   "notes_lost": 0
   }
  ],
  "mends": [
@@ -245,6 +314,21 @@
    "what": "M6: a word typed alone at the door loses no reading (the analyzer's guess on the bare word orders, never removes)",
    "commit": "88c8200f",
    "measured": "tools/lookup/lost.py on the 2,000 forms: lost 0 in all eleven (before: fr 89, es 157, it 72, ca 42, de 45, tr 3 forms lost a headword); readings of a kept headword lost: 0; a form row's grammar note kept at 885b6efa (French: 17 forms lost one before, 0 after; all eleven 0)"
+  },
+  {
+   "what": "M8 (round one of the owner's order of 2026-12-25 evening): a rule listed unsafe and safe is safe: the peel's safe routes find it (trovarmi -> trovare)",
+   "commit": "a73c5867",
+   "measured": "the 2,000 forms: Italian 5 forms gained, nothing else moved; lost 0"
+  },
+  {
+   "what": "M9 (round one of the owner's order of 2026-12-25 evening): Italian: the elided word before a form of essere or avere (dov'è, com'è, cos'hai, dev'essere) as data rules",
+   "commit": "39e8dfe5",
+   "measured": "the 2,000 forms: Italian 5 moved, unanswered 77 -> 73; lost 0"
+  },
+  {
+   "what": "M12 (round one of the owner's order of 2026-12-25 evening): the door's order: an abbreviation's entry, and a letter's name (rules' letter_name: es, ca, fr, it), after every word's",
+   "commit": "6a0a8ca4",
+   "measured": "the 2,000 forms: it ha avere, sta stare, so sapere; es te, da dar, ve ir; ca ve venir; de es, bat bitten; tr mü before MÜ; none worse; lost 0"
   }
  ],
  "open": [
@@ -260,6 +344,7 @@
   1229,
   1230,
   1231,
-  1232
+  1232,
+  1233
  ]
 }

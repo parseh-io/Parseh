@@ -229,6 +229,76 @@
     "sentences": 60
    },
    "checked": "the strict wrong of each path listed by word, the pairs with both readers' votes (fa/work/read/fa.1232.*); tools/lookup/state/read-1232.md"
+  },
+  {
+   "what": "four-way read (tools/lookup/fourway.py), round two of the owner's order of 2026-12-25 evening, the method of seed 1232: the reader's path the page's own answer; the door's the word TYPED ALONE, first five entries in order (decides); 'door_sentence' the first entry against the sentence, beside. Two Opus 5.5 readers at low effort, blind; strict wrong = either reader; better/worse only where both agree; the 2 Persian door items M17 and M19 changed judged again by two fresh readers",
+   "when": "at 6a0a8ca4 (M7 M8 M9 M10 M12), the Persian items again after fb608a10 (M17, M19)",
+   "set": "60 sentences of prose from the Words door's pair database (core corpus fa-en.db), one word drawn in each, every earlier read's forms skipped",
+   "dictionaries": "own rebuilt (~/.cache/parseh-a087-dict3/owndb: Persian with M7 and M19, the others owndb-mix3, KeNet for Turkish), bilingual as core ships it, analyzer installed",
+   "seed": 1233,
+   "date": "2026-12-26",
+   "commit": "fb608a10",
+   "items": 60,
+   "paths": {
+    "reader": {
+     "established_wrong": 5,
+     "new_wrong": 5,
+     "new_right": 36,
+     "differ": 0,
+     "better": 0,
+     "same": 0,
+     "worse": 0,
+     "passes": true
+    },
+    "door": {
+     "established_wrong": 0,
+     "new_wrong": 1,
+     "differ": 19,
+     "better": 18,
+     "same": 0,
+     "worse": 1,
+     "present_not_first": {
+      "established": 2,
+      "new": 0
+     },
+     "items_judged_again_after_m17_m19": 2,
+     "passes": false
+    }
+   },
+   "door_sentence": {
+    "established_wrong": 10,
+    "new_wrong": 13,
+    "new_right": 25,
+    "differ": 17,
+    "better": 13,
+    "same": 1,
+    "worse": 3,
+    "passes": false
+   },
+   "passes": false,
+   "word": "off",
+   "unanswered_sample": {
+    "what": "the forms of the 2,000 the door answers with nothing, after round one's top 60, the next 30 by frequency, judged in the same blind file",
+    "items": 30,
+    "an_entry_exists": 27,
+    "rightly_none": 3
+   },
+   "checked": "every strict wrong and present-not-first item listed by word with both readers' verdicts, every 'an entry exists' item looked up in the sources Parseh has: tools/lookup/state/read-1233.md"
+  },
+  {
+   "what": "lost at the Dictionary door (tools/lookup/lost.py): a form the established lookup answers that the new one answers with nothing, or without a headword the established one gives; apart, a part of speech of a kept headword and a form row's grammar note left out",
+   "tool": "tools/lookup/lost.py",
+   "set": "the language's 2,000 running forms (the reach's)",
+   "dictionaries": "own rebuilt (~/.cache/parseh-a087-dict3/owndb), bilingual as core ships it, analyzer installed",
+   "commit": "5a6acd17",
+   "date": "2026-12-26",
+   "forms": 2000,
+   "answered": 1208,
+   "lost": 0,
+   "unfair": 0,
+   "fair": [],
+   "readings_lost": 0,
+   "notes_lost": 0
   }
  ],
  "mends": [
@@ -271,6 +341,31 @@
    "what": "M6: a word typed alone at the door loses no reading (the analyzer's guess on the bare word orders, never removes)",
    "commit": "88c8200f",
    "measured": "tools/lookup/lost.py on the 2,000 forms: lost 0 in all eleven (before: fr 89, es 157, it 72, ca 42, de 45, tr 3 forms lost a headword); readings of a kept headword lost: 0; a form row's grammar note kept at 885b6efa (French: 17 forms lost one before, 0 after; all eleven 0)"
+  },
+  {
+   "what": "M7 (round one of the owner's order of 2026-12-25 evening): Persian Wiktionary pages whose definitions stand outside their Persian part (Moin's lines under another language's heading, a page with no language heading) read whole; a sense that is no definition dropped (gloss_drop)",
+   "commit": "47ba8264",
+   "measured": "the 2,000 forms: unanswered 246 -> 219, 41 moved, all checked; lost 0"
+  },
+  {
+   "what": "M10 (round one of the owner's order of 2026-12-25 evening): Persian (rules' form_before_spelling): where the own source holds a form only through a spelling that changes it, the word the bilingual dictionary says the form as written is a form of first (اون -> آن before آون)",
+   "commit": "6a0a8ca4",
+   "measured": "the 2,000 forms: Persian 6 first entries moved, all better; Arabic off (its unvowelled spelling is the word as written); lost 0"
+  },
+  {
+   "what": "M17 (round one of the owner's order of 2026-12-25 evening): the door's order: a spelling of marks alone before one that changes a letter (اما: امّا before آما)",
+   "commit": "84d18e2c",
+   "measured": "the 2,000 forms: Persian 2 first entries better, Arabic 21 moved (11 clearly better, 2 or 3 worse); lost 0"
+  },
+  {
+   "what": "M19 (round one of the owner's order of 2026-12-25 evening): Persian Wiktionary: a bold line that vowels the title less its last letter is no headword (تُ on تو, بِ on به)",
+   "commit": "fb608a10",
+   "measured": "the 2,000 forms: Persian 5 first entries better (تو the pronoun, به); Catalan, Arabic, Hindi rebuilt: no entry differs; lost 0"
+  },
+  {
+   "what": "M20 (round one of the owner's order of 2026-12-25 evening): Persian -تر and -ترین off an adjective or an adverb only (جتر is no comparative of ج)",
+   "commit": "5a6acd17",
+   "measured": "the 2,000 forms: Persian 4 moved (2 better, 1 worse, 1 wrong before and after); lost 0"
   }
  ],
  "open": [
@@ -294,6 +389,7 @@
   1227,
   1228,
   1231,
-  1232
+  1232,
+  1233
  ]
 }
