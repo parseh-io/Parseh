@@ -1,5 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 import { chromium } from 'npm:playwright-core@1.52.0';
+import { check, done } from './lib/check.mjs';
+import { startServer } from './lib/server.mjs';
 // Run: CHROME_BIN=/path/to/chrome PARSEH_PYTHON=python3 deno run --allow-all tests/timings.mjs
 //
 // THE TIMELINE (lib/timeline.js): where one piece of text stops being said
@@ -51,14 +53,11 @@ import { chromium } from 'npm:playwright-core@1.52.0';
 const root = await Deno.realPath(new URL('..', import.meta.url));
 Deno.chdir(root);
 const PY = Deno.env.get('PARSEH_PYTHON') || 'python3';
-const TMP = await Deno.makeTempDir({prefix: 'parseh-timings-'});
-const PORT = 8700 + Math.floor(Math.random() * 300);
 const VIDEO = 'street-market-a1b2c3';
 const YT = 'fA6bK2mQ8sT';
 
-let passed = 0, failed = 0;
-const assert = (v, m) => { if (v) { passed++; console.log('  ok', m); } else { failed++; console.log('  FAIL', m); } };
-const eq = (a, b, m) => assert(JSON.stringify(a) === JSON.stringify(b), m + ' -- got ' + JSON.stringify(a));
+// the old suite's soft checks: a failure is recorded and the suite goes on (red at done())
+const softEq = (a, b, m) => check(JSON.stringify(a) === JSON.stringify(b), m + ' -- got ' + JSON.stringify(a));
 const secs = s => String(s).trim().split(':').reduce((a, b) => a * 60 + +b, 0);
 // #captimes is live in the markup before the captions have loaded, so one
 // press can land before the player is ready and be refused: press until the
@@ -112,24 +111,17 @@ const REAL = new Deno.Command(PY, {
   args: ['-c', 'import sys; sys.path.insert(0, "lib"); import wavealign; wavealign.estimate_pieces'],
   stdout: 'null', stderr: 'null'}).outputSync().code === 0;
 
-const build = new Deno.Command(PY, {args: ['tests/cardkit_harness.py', 'build', TMP]}).outputSync();
-if (build.code !== 0) {
-  console.log(new TextDecoder().decode(build.stderr));
-  Deno.exit(1);
-}
-// a YouTube video too: no film anywhere, so no waveform for free
-await Deno.mkdir(`${TMP}/root/youtube/videos/persian`, {recursive: true});
-await new Deno.Command('cp', {args: ['-r', `tests/fixtures/videos/persian/${YT}`,
-                                     `${TMP}/root/youtube/videos/persian/${YT}`]}).output();
-
-const hub = new Deno.Command(PY, {
-  args: ['tests/cardkit_harness.py', 'serve', TMP, String(PORT)],
-  stdout: 'piped', stderr: 'piped',
-}).spawn();
-const BASE = `http://127.0.0.1:${PORT}`;
-for (let i = 0; i < 40; i++) {
-  try { await fetch(`${BASE}/books/`); break; } catch (_) { await new Promise(r => setTimeout(r, 250)); }
-}
+const hub = await startServer({harness: 'tests/cardkit_harness.py', args: ['serve', '{tree}', '{port}'], ready: '/books/',
+  build: async tree => {
+    const build = await new Deno.Command(PY, {args: ['tests/cardkit_harness.py', 'build', tree], stderr: 'piped'}).output();
+    if (build.code !== 0) throw new Error(new TextDecoder().decode(build.stderr));
+    // a YouTube video too: no film anywhere, so no waveform for free
+    await Deno.mkdir(`${tree}/root/youtube/videos/persian`, {recursive: true});
+    await new Deno.Command('cp', {args: ['-r', `tests/fixtures/videos/persian/${YT}`,
+                                         `${tree}/root/youtube/videos/persian/${YT}`]}).output();
+  }});
+const TMP = hub.tree;
+const BASE = hub.base;
 
 const browser = await chromium.launch({executablePath: Deno.env.get('CHROME_BIN'), headless: true});
 const errors = [];
@@ -158,7 +150,7 @@ try {
     title: document.querySelector('.tl-title').textContent,
     here: document.querySelector('.tl-now .tl-say').textContent.split(' ')[0],
     after: document.getElementById('editbyear').previousElementSibling.id}));
-  assert(/^by ear — /.test(earOn.title) && earOn.here === '2.2' && earOn.after === 'editmode',
+  check(/^by ear — /.test(earOn.title) && earOn.here === '2.2' && earOn.after === 'editmode',
          'it opens the by-ear sheet on 2.2, the fourth, and not on the first: ' + JSON.stringify(earOn));
   if (Deno.env.get('TIMINGS_SHOTS')) await page.screenshot({path: Deno.env.get('TIMINGS_SHOTS') + '/byear-book-real.png'});
   await page.keyboard.press('Escape');
@@ -167,11 +159,11 @@ try {
   console.log('a) the fourth button on a narration row');
   await page.click('#narr');
   await page.waitForSelector('#nlist:not([hidden])');
-  eq(await page.evaluate(() => [...document.querySelectorAll('#nlist .nitem')[0]
+  softEq(await page.evaluate(() => [...document.querySelectorAll('#nlist .nitem')[0]
        .querySelectorAll('.nacts button')].map(b => b.textContent)),
      ['align', 'estimate times', 'by ear', 'remove'],
      'it is the fourth, after the two that do it for you and before remove');
-  assert(!await page.evaluate(() => document.querySelector('#nlist .nitem [data-x="byear"]').disabled),
+  check(!await page.evaluate(() => document.querySelector('#nlist .nitem [data-x="byear"]').disabled),
          'and it is live, because this recording is timed');
 
   console.log('   the sheet it opens: the sound, and the text either side of the boundary');
@@ -186,15 +178,15 @@ try {
     before: document.querySelector('.tl-prev .tl-say').textContent,
     after: document.querySelector('.tl-next .tl-say').textContent,
   }));
-  eq(shown.bands, ['1.1', '1.2', '2.1', '2.2'], 'one block per subparagraph, each named');
-  assert(shown.edges === 5, 'and five boundaries for four joined pieces: ' + shown.edges);
-  assert(shown.here.startsWith('1.1') && shown.here.length > 8,
+  softEq(shown.bands, ['1.1', '1.2', '2.1', '2.2'], 'one block per subparagraph, each named');
+  check(shown.edges === 5, 'and five boundaries for four joined pieces: ' + shown.edges);
+  check(shown.here.startsWith('1.1') && shown.here.length > 8,
          'the piece being timed shows its words: ' + JSON.stringify(shown.here.slice(0, 40)));
-  assert(/nothing before/.test(shown.before), 'the first has nothing before it');
-  assert(shown.after.startsWith('1.2'), 'and the one after it is named too');
+  check(/nothing before/.test(shown.before), 'the first has nothing before it');
+  check(shown.after.startsWith('1.2'), 'and the one after it is named too');
   // away from the ends it draws the neighbourhood and not the whole recording
   await page.click('[data-x="fit"]');
-  assert(await page.evaluate(() => document.querySelectorAll('.tl-band').length) < 4,
+  check(await page.evaluate(() => document.querySelectorAll('.tl-band').length) < 4,
          'fitted, it shows the boundary and its neighbours');
   await page.click('[data-x="all"]');
 
@@ -212,8 +204,8 @@ try {
     return {loud: col(at(3.3)), quiet: col(at(3.85))};
   });
   // the harness sounds a tone for 0.6 s at every whole second from 1 to 7
-  assert(wave.loud > 20, 'a tone at 3.3 s is drawn tall: ' + wave.loud + ' px');
-  assert(wave.quiet < wave.loud / 3, 'and the silence at 3.85 s is flat: '
+  check(wave.loud > 20, 'a tone at 3.3 s is drawn tall: ' + wave.loud + ' px');
+  check(wave.quiet < wave.loud / 3, 'and the silence at 3.85 s is flat: '
          + wave.quiet + ' against ' + wave.loud);
 
   console.log('a) moving a boundary moves BOTH numbers, and only them');
@@ -223,7 +215,7 @@ try {
       .map(n => n.value.split(':').reduce((a, b) => a * 60 + +b, 0)));
   };
   const was0 = await nums(0), was1 = await nums(1);
-  assert(Math.abs(was0[1] - was1[0]) < 0.001,
+  check(Math.abs(was0[1] - was1[0]) < 0.001,
          'they start as one number in two places: ' + JSON.stringify([was0[1], was1[0]]));
   const geo = await page.evaluate(() => {
     const s = document.querySelector('.tl-strip').getBoundingClientRect();
@@ -244,12 +236,12 @@ try {
   await page.mouse.up();
   const want = was0[1] + 40 / pps;
   const now0 = await nums(0), now1 = await nums(1);
-  assert(Math.abs(now0[1] - want) < 0.15,
+  check(Math.abs(now0[1] - want) < 0.15,
          `the first now ends where it was dropped: ${now0[1].toFixed(2)} (wanted ${want.toFixed(2)})`);
-  assert(Math.abs(now1[0] - now0[1]) < 0.001,
+  check(Math.abs(now1[0] - now0[1]) < 0.001,
          'and the second starts at that same number, by the same one act: '
          + JSON.stringify([now0[1], now1[0]]));
-  assert(Math.abs(now1[1] - was1[1]) < 0.001, 'while its far end stayed put: ' + now1[1]);
+  check(Math.abs(now1[1] - was1[1]) < 0.001, 'while its far end stayed put: ' + now1[1]);
 
   console.log('b) split leaves the silence to neither, and join takes it back');
   await page.click('.tl-band[data-i="0"]');
@@ -260,18 +252,18 @@ try {
     edges: document.querySelectorAll('.tl-edge').length,
     label: document.querySelector('[data-x="split"]').textContent,
   }));
-  assert(apart.gaps === 1, 'the silence said by neither is drawn: ' + apart.gaps);
-  assert(apart.edges === 6, 'and the boundary is two lines now, not one: ' + apart.edges);
-  assert(apart.label === 'join to the next', 'the button offers to join it back');
+  check(apart.gaps === 1, 'the silence said by neither is drawn: ' + apart.gaps);
+  check(apart.edges === 6, 'and the boundary is two lines now, not one: ' + apart.edges);
+  check(apart.label === 'join to the next', 'the button offers to join it back');
   const split0 = await nums(0), split1 = await nums(1);
-  assert(split0[1] < split1[0] - 0.4, 'the end really is before the next start: '
+  check(split0[1] < split1[0] - 0.4, 'the end really is before the next start: '
          + JSON.stringify([split0[1], split1[0]]));
   await page.click('.tl-band[data-i="0"]');
   await page.click('[data-x="split"]');
   const back0 = await nums(0), back1 = await nums(1);
-  assert(Math.abs(back0[1] - back1[0]) < 0.001, 'joined, they are one number again: '
+  check(Math.abs(back0[1] - back1[0]) < 0.001, 'joined, they are one number again: '
          + JSON.stringify([back0[1], back1[0]]));
-  eq(await page.evaluate(() => document.querySelectorAll('.tl-gap').length), 0,
+  softEq(await page.evaluate(() => document.querySelectorAll('.tl-gap').length), 0,
      'and the silence is gone');
 
   console.log('   zoom, which the strip has and the cut editor never had');
@@ -280,14 +272,14 @@ try {
   const z1 = await page.evaluate(() => document.querySelector('.tl-span').textContent);
   await page.click('[data-x="all"]');
   const z2 = await page.evaluate(() => document.querySelector('.tl-span').textContent);
-  assert(parseFloat(z1) < parseFloat(z0), `in shows less at once: ${z0} -> ${z1}`);
-  assert(Math.abs(parseFloat(z2) - 8) < 0.4, `and "all" is the whole 8 s recording: ${z2}`);
+  check(parseFloat(z1) < parseFloat(z0), `in shows less at once: ${z0} -> ${z1}`);
+  check(Math.abs(parseFloat(z2) - 8) < 0.4, `and "all" is the whole 8 s recording: ${z2}`);
 
   console.log('f) the keys a hand doing this presses over and over');
   const here = () => page.evaluate(() =>
     document.querySelector('.tl-now .tl-say').textContent.slice(0, 3).trim());
   await page.click('.tl-band[data-i="0"]');
-  eq(await here(), '1.1', 'it starts on the first piece');
+  softEq(await here(), '1.1', 'it starts on the first piece');
   // the comma and the full stop lead, because [ and ] sit behind AltGr on an
   // Italian or a French keyboard and these do not, anywhere
   for (const [fwd, back, what] of [[',', '.', 'the comma and the full stop'],
@@ -299,14 +291,14 @@ try {
     const on2 = await here();
     await page.keyboard.press(fwd);
     await page.keyboard.press(fwd);
-    eq([on, on2, await here()], ['1.2', '2.1', '1.1'],
+    softEq([on, on2, await here()], ['1.2', '2.1', '1.1'],
        what + ' step on and step back through the pieces');
   }
   // it stops at the ends rather than wrapping or throwing
   await page.keyboard.press(',');
-  eq(await here(), '1.1', 'stepping back from the first stays on the first');
+  softEq(await here(), '1.1', 'stepping back from the first stays on the first');
   for (let i = 0; i < 6; i++) await page.keyboard.press('.');
-  eq(await here(), '2.2', 'and stepping on past the last stays on the last');
+  softEq(await here(), '2.2', 'and stepping on past the last stays on the last');
   await page.click('.tl-band[data-i="1"]');
 
   console.log('   F brings the view back to the piece being timed');
@@ -314,14 +306,14 @@ try {
   const wide = parseFloat(await page.evaluate(() => document.querySelector('.tl-span').textContent));
   await page.keyboard.press('f');
   const fitted = parseFloat(await page.evaluate(() => document.querySelector('.tl-span').textContent));
-  assert(fitted < wide, `F fits it: ${wide} s across -> ${fitted} s across`);
+  check(fitted < wide, `F fits it: ${wide} s across -> ${fitted} s across`);
   const byBtn = await (async () => {
     await page.click('[data-x="all"]');
     await page.click('[data-x="fit"]');
     return parseFloat(await page.evaluate(() => document.querySelector('.tl-span').textContent));
   })();
-  assert(Math.abs(byBtn - fitted) < 0.01, 'and fits it to exactly what the button does: ' + byBtn);
-  assert(/\(F\)/.test(await page.evaluate(() => document.querySelector('[data-x="fit"]').title)),
+  check(Math.abs(byBtn - fitted) < 0.01, 'and fits it to exactly what the button does: ' + byBtn);
+  check(/\(F\)/.test(await page.evaluate(() => document.querySelector('[data-x="fit"]').title)),
          'the button says its key, as the cut editor\'s buttons do');
 
   console.log('   and none of them fire while a time is being typed');
@@ -330,17 +322,17 @@ try {
   await page.keyboard.press('.');
   await page.keyboard.press(',');
   await page.keyboard.press('f');
-  eq(await here(), wasHere, 'typing into a time box does not step anywhere');
-  assert(await page.evaluate(() => document.activeElement.classList.contains('tl-at')),
+  softEq(await here(), wasHere, 'typing into a time box does not step anywhere');
+  check(await page.evaluate(() => document.activeElement.classList.contains('tl-at')),
          'and the box still has the focus');
   await page.click('.tl-band[data-i="1"]');
   // Ctrl+F is the browser's, and stays the browser's
   await page.click('[data-x="all"]');
   const before = await page.evaluate(() => document.querySelector('.tl-span').textContent);
   await page.keyboard.press('Control+f');
-  eq(await page.evaluate(() => document.querySelector('.tl-span').textContent), before,
+  softEq(await page.evaluate(() => document.querySelector('.tl-span').textContent), before,
      'Ctrl+F is left to the browser and fits nothing');
-  assert(await page.evaluate(() => [...document.querySelectorAll('.tl-hint')]
+  check(await page.evaluate(() => [...document.querySelectorAll('.tl-hint')]
            .some(n => /take up the piece before and after/.test(n.textContent))),
          'and the hint says where all of this is, which is the whole of finding it');
 
@@ -377,19 +369,19 @@ try {
     const was = await at('e');
     await page.keyboard.press('s');
     const got = await settles('e', was);
-    assert(Math.abs(got - want) < 0.06,
+    check(Math.abs(got - want) < 0.06,
            `from ${from} it lands in the middle of the gap at ${want}: ${got.toFixed(2)}`);
   }
 
   console.log('   the button does the same, and says what it is for');
-  assert(/nearest stretch where the sound drops away/.test(
+  check(/nearest stretch where the sound drops away/.test(
            await page.evaluate(() => document.querySelector('[data-x="quiet"]').title)),
          'the button says what it does, and names its key');
   await put('e', '0:03.15');
   const wasB = await at('e');
   await page.click('[data-x="quiet"]');
   const gotB = await settles('e', wasB);
-  assert(Math.abs(gotB - 2.8) < 0.06, 'the button lands where the key does: ' + gotB.toFixed(2));
+  check(Math.abs(gotB - 2.8) < 0.06, 'the button lands where the key does: ' + gotB.toFixed(2));
 
   console.log('   it moves the line the arrows would move, and not the other one');
   await put('e', '0:03.90');
@@ -397,9 +389,9 @@ try {
   const endHeld = await at('e');
   await page.keyboard.press('s');
   const gotS = await settles('s', 1.3);
-  assert(Math.abs(gotS - 1.8) < 0.06,
+  check(Math.abs(gotS - 1.8) < 0.06,
          'the START was the line in hand, so the start moved: ' + gotS.toFixed(2));
-  assert(Math.abs(await at('e') - endHeld) < 0.001,
+  check(Math.abs(await at('e') - endHeld) < 0.001,
          'and the end stayed exactly where it was: ' + endHeld);
 
   console.log('   and it does not fire while a time is being typed');
@@ -413,16 +405,16 @@ try {
   const held = await modelEnd();
   await page.click(box('e'));
   await page.keyboard.press('s');
-  await page.waitForTimeout(700);
+  await page.waitForTimeout(700);   // a nothing-happens window: an s typed in a box must not fire the estimate
   // where in the text it lands is the caret's business, not ours
-  assert(/s/.test(await page.evaluate(sel => document.querySelector(sel).value, box('e'))),
+  check(/s/.test(await page.evaluate(sel => document.querySelector(sel).value, box('e'))),
          'in a box, s is a letter and goes into the box');
-  assert(Math.abs(await modelEnd() - held) < 0.001,
+  check(Math.abs(await modelEnd() - held) < 0.001,
          'and the boundary did not move from ' + held);
   // and a time that will not parse is refused, the box going back to the mark
   await page.evaluate(() => document.activeElement && document.activeElement.blur());
   await page.waitForTimeout(150);
-  assert(Math.abs(await at('e') - held) < 0.001,
+  check(Math.abs(await at('e') - held) < 0.001,
          'a time that will not parse is refused and the box goes back to the '
          + 'boundary: ' + await at('e'));
 
@@ -438,27 +430,27 @@ try {
   // line in hand is put back where the hand actually left it
   await page.click('.tl-band[data-i="1"]');
   await put('e', '0:04.00');
-  assert(await page.evaluate(() => !document.querySelector('[data-x="rest"]').disabled),
+  check(await page.evaluate(() => !document.querySelector('[data-x="rest"]').disabled),
          'the button is live while there is something after this one');
   await page.keyboard.press('e');
   await page.waitForTimeout(300);
   const got0 = await nums(0), got1 = await nums(1);
   const got2 = await nums(2), got3 = await nums(3);
-  assert(JSON.stringify(got0) === JSON.stringify(kept0),
+  check(JSON.stringify(got0) === JSON.stringify(kept0),
          'not one number of the piece before it moved: ' + JSON.stringify([kept0, got0]));
-  assert(JSON.stringify(got1) === JSON.stringify(kept1),
+  check(JSON.stringify(got1) === JSON.stringify(kept1),
          'nor of the piece the line belongs to, whose end IS the line: '
          + JSON.stringify([kept1, got1]));
-  assert(JSON.stringify(got2) !== JSON.stringify(was2)
+  check(JSON.stringify(got2) !== JSON.stringify(was2)
          || JSON.stringify(got3) !== JSON.stringify(was3),
          'and everything after it was re-timed: ' + JSON.stringify([was2, got2, was3, got3]));
-  assert(Math.abs(got2[0] - kept1[1]) < 0.001,
+  check(Math.abs(got2[0] - kept1[1]) < 0.001,
          'the first of them starts exactly at the line: ' + got2[0] + ' vs ' + kept1[1]);
-  assert(Math.abs(got3[1] - was3[1]) < 0.001,
+  check(Math.abs(got3[1] - was3[1]) < 0.001,
          'and the last end is still the end of what the recording covers: ' + got3[1]);
-  assert(Math.abs(got2[1] - got3[0]) < 0.001,
+  check(Math.abs(got2[1] - got3[0]) < 0.001,
          'the pieces it laid meet one another: ' + JSON.stringify([got2, got3]));
-  assert(got2[1] - got2[0] >= 0.39 && got3[1] - got3[0] >= 0.39,
+  check(got2[1] - got2[0] >= 0.39 && got3[1] - got3[0] >= 0.39,
          'and none is shorter than the floor: '
          + JSON.stringify([+(got2[1] - got2[0]).toFixed(2), +(got3[1] - got3[0]).toFixed(2)]));
   // the longer text gets the longer slice, which is the whole measure
@@ -473,30 +465,30 @@ try {
   await page.click('.tl-band[data-i="3"]');
   await page.click('.tl-row[data-edge="e"] [data-e="e+"]');   // the END of the last one
   await page.waitForTimeout(150);
-  assert(await page.evaluate(() => document.querySelector('[data-x="rest"]').disabled),
+  check(await page.evaluate(() => document.querySelector('[data-x="rest"]').disabled),
          'so the button is grey');
   await page.click('.tl-row[data-edge="s"] [data-e="s+"]');   // its START: there IS one after
   await page.waitForTimeout(150);
-  assert(!await page.evaluate(() => document.querySelector('[data-x="rest"]').disabled),
+  check(!await page.evaluate(() => document.querySelector('[data-x="rest"]').disabled),
          'and live again on its start, which has the last piece after it');
 
   console.log('e) it saves by the door `save times` has always used');
   const willSave = (await nums(0))[1];
   await page.click('[data-x="save"]');
   await page.waitForFunction(() => !document.querySelector('.tl-root'), null, {timeout: 25000});
-  assert(posted.length === 1, 'one POST to __save/subtimes.json: ' + posted.length);
+  check(posted.length === 1, 'one POST to __save/subtimes.json: ' + posted.length);
   const keys = posted.length ? Object.keys(posted[0]) : [];
-  assert(keys.length >= 2 && keys.every(k => /-[0-9a-f]{6,}$/.test(k)),
+  check(keys.length >= 2 && keys.every(k => /-[0-9a-f]{6,}$/.test(k)),
          'keyed by subkey, as that door has always been: ' + JSON.stringify(keys));
   const onPage = await page.evaluate(() => SUBS.map(s => [s[0], s[1]]));
-  assert(Math.abs(onPage[0][1] - willSave) < 0.02 && Math.abs(onPage[1][0] - willSave) < 0.02,
+  check(Math.abs(onPage[0][1] - willSave) < 0.02 && Math.abs(onPage[1][0] - willSave) < 0.02,
          'the page agrees without being rebuilt under it: '
          + JSON.stringify([onPage[0][1], onPage[1][0]]));
   const disk = await (await fetch(`${BASE}/books/english/mini-en/timings.json`)).json();
   const vals = Object.values(disk.subs).sort((a, b) => a.t0 - b.t0);
-  assert(Math.abs(vals[0].t1 - willSave) < 0.02 && Math.abs(vals[1].t0 - willSave) < 0.02,
+  check(Math.abs(vals[0].t1 - willSave) < 0.02 && Math.abs(vals[1].t0 - willSave) < 0.02,
          'and so does timings.json on disk: ' + JSON.stringify([vals[0].t1, vals[1].t0]));
-  eq([vals[0].src, vals[0].conf], ['manual', 1], 'written as fixed by hand');
+  softEq([vals[0].src, vals[0].conf], ['manual', 1], 'written as fixed by hand');
   await page.close();
 
 
@@ -682,65 +674,65 @@ for name in os.listdir(out):
             seen: !!t && seen(t) && seen(s) && seen(rest),
             pressed: t && [t.getAttribute('aria-pressed'), s.getAttribute('aria-pressed')]};
   });
-  eq(look.words, ['by the text', 'by the sound'], 'the two ways are there, in words');
-  assert(look.together && look.group === 'group', 'beside "estimate the rest", as one switch');
-  assert(look.seen, 'and on the screen, where a hand can press them');
-  eq(look.pressed, ['true', 'false'], 'by the text is the one in force until the other is chosen');
-  assert(await soundLive(bp), 'by the sound is live on a book whose sound the server draws');
-  assert(/picture of the sound/.test(await bp.evaluate(() =>
+  softEq(look.words, ['by the text', 'by the sound'], 'the two ways are there, in words');
+  check(look.together && look.group === 'group', 'beside "estimate the rest", as one switch');
+  check(look.seen, 'and on the screen, where a hand can press them');
+  softEq(look.pressed, ['true', 'false'], 'by the text is the one in force until the other is chosen');
+  check(await soundLive(bp), 'by the sound is live on a book whose sound the server draws');
+  check(/picture of the sound/.test(await bp.evaluate(() =>
            document.querySelector('[data-x="by-sound"]').title)),
          'and its button says what it does');
-  assert(await bp.evaluate(() => /by the text or by the sound/.test(
+  check(await bp.evaluate(() => /by the text or by the sound/.test(
            document.querySelector('.tl-hint').textContent)),
          'the hint says E goes whichever way is pressed');
 
   console.log('   the choice is kept on this device');
   await bp.click('[data-x="by-sound"]');
-  eq(await pressedOn(bp), ['false', 'true'], 'pressed, by the sound is the one in force');
+  softEq(await pressedOn(bp), ['false', 'true'], 'pressed, by the sound is the one in force');
   const restSays = await bp.evaluate(() => document.querySelector('[data-x="rest"]').title);
-  assert(/from the picture of the sound/.test(restSays) && /\(E\)/.test(restSays),
+  check(/from the picture of the sound/.test(restSays) && /\(E\)/.test(restSays),
          '"estimate the rest" says which way it goes now, and its key');
-  eq(await bp.evaluate(() => localStorage.getItem('tl_estimate_by')), 'sound', 'kept on this device');
+  softEq(await bp.evaluate(() => localStorage.getItem('tl_estimate_by')), 'sound', 'kept on this device');
   await shut();
   await byEar();
-  assert(await soundLive(bp), 'by the sound is live again on the sheet opened again');
-  eq(await pressedOn(bp), ['false', 'true'], 'and it is still the one chosen');
+  check(await soundLive(bp), 'by the sound is live again on the sheet opened again');
+  softEq(await pressedOn(bp), ['false', 'true'], 'and it is still the one chosen');
 
   console.log('   E by the sound: one question, and the answer laid after the line');
   const was = await linesOf(bp);
   await bp.click('.tl-band[data-i="1"]');          // its START is the line in hand
-  assert(await bp.evaluate(() => !!document.querySelector('.tl-row.tl-on[data-edge="s"]')),
+  check(await bp.evaluate(() => !!document.querySelector('.tl-row.tl-on[data-edge="s"]')),
          'the line in hand is the start of the second piece');
   let laid = null;
   answer = body => { laid = made(body); return {json: laid}; };
   const n0 = asked.length;
   await bp.keyboard.press('e');
-  assert(await settled(bp, 15000), 'the sheet says it is done');
+  check(await settled(bp, 15000), 'the sheet says it is done');
   const got = await linesOf(bp);
-  eq(asked.length - n0, 1, 'one request to __clip/estimate');
+  softEq(asked.length - n0, 1, 'one request to __clip/estimate');
   const q = asked[asked.length - 1] || {};
-  eq([q.narration, q.kind, (q.texts || []).length], ['n1', 'span', 3],
+  softEq([q.narration, q.kind, (q.texts || []).length], ['n1', 'span', 3],
      'asked about this recording, as a book (two numbers a piece), with the three pieces after the line');
-  assert((q.texts || []).every(t => typeof t === 'string' && t.trim().length > 3),
+  check((q.texts || []).every(t => typeof t === 'string' && t.trim().length > 3),
          'each piece sent with its words');
-  assert(Math.abs(q.start - was.t0[1]) < 0.006 && Math.abs(q.end - was.t1[3]) < 0.006,
+  check(Math.abs(q.start - was.t0[1]) < 0.006 && Math.abs(q.end - was.t1[3]) < 0.006,
          'over the stretch from the line to the last end: ' + JSON.stringify([q.start, q.end]));
-  eq([got.t0[0], got.t1[0]], [was.t0[0], was.t1[0]], 'not one number of the piece before the line moved');
-  eq(got.t0[1], was.t0[1], 'and the piece at the line keeps its start');
+  softEq([got.t0[0], got.t1[0]], [was.t0[0], was.t1[0]], 'not one number of the piece before the line moved');
+  softEq(got.t0[1], was.t0[1], 'and the piece at the line keeps its start');
   if (laid) {
     const p = laid.pieces;
-    eq([got.t1[1], got.t0[2], got.t1[2], got.t0[3], got.t1[3]],
+    softEq([got.t1[1], got.t0[2], got.t1[2], got.t0[3], got.t1[3]],
        [r2(p[0].t1), r2(p[1].t0), r2(p[1].t1), r2(p[2].t0), r2(p[2].t1)],
        'every number after it is the answer\'s, to the hundredth');
   }
-  eq(got.gaps, 1, 'the pause the answer left between two pieces is drawn, said by neither');
-  assert(got.t1[1] < got.t0[2] && got.t1[2] === got.t0[3],
+  softEq(got.gaps, 1, 'the pause the answer left between two pieces is drawn, said by neither');
+  check(got.t1[1] < got.t0[2] && got.t1[2] === got.t0[3],
          'split there, and joined where the answer joins them');
   const told = await statOf(bp);
-  eq(told, {text: '3 pieces after this estimated from the sound — 1 of the 2 boundaries sits '
+  softEq(told, {text: '3 pieces after this estimated from the sound — 1 of the 2 boundaries sits '
                   + 'in a pause it heard; nothing to the left of it moved', bad: false},
      'the status says what it did, and what it heard');
-  assert(await bp.evaluate(() => /\(\d+\)/.test(document.querySelector('[data-x="save"]').textContent)),
+  check(await bp.evaluate(() => /\(\d+\)/.test(document.querySelector('[data-x="save"]').textContent)),
          'and nothing is saved until "save the timings"');
   await shut();
 
@@ -760,20 +752,20 @@ for name in os.listdir(out):
     stop: (b => [b.disabled, b.textContent])(document.querySelector('[data-x="rest"]')),
     steps: [...document.querySelectorAll('.tl-step')].every(b => b.disabled),
     boxes: [...document.querySelectorAll('.tl-at')].every(b => b.readOnly)}));
-  eq(busy.said, 'estimating from the sound…', 'it says it is listening');
-  eq(busy.off, [true, true, true, true, true], 'the choice, quiet, split and save are grey');
-  eq(busy.stop, [false, 'stop estimating'], 'and "estimate the rest" is the way to stop it');
-  assert(busy.steps && busy.boxes, 'and so are the steps and the time boxes');
+  softEq(busy.said, 'estimating from the sound…', 'it says it is listening');
+  softEq(busy.off, [true, true, true, true, true], 'the choice, quiet, split and save are grey');
+  softEq(busy.stop, [false, 'stop estimating'], 'and "estimate the rest" is the way to stop it');
+  check(busy.steps && busy.boxes, 'and so are the steps and the time boxes');
   await bp.keyboard.press('ArrowRight');           // a nudge meanwhile moves nothing
   await bp.keyboard.press('e');                    // and E again asks nothing more
   const mid = await linesOf(bp);
-  eq([mid.t0, mid.t1], [still.t0, still.t1], 'an arrow pressed while waiting moved nothing');
-  assert(await settled(bp, 15000), 'the answer comes');
-  eq(asked.length - n1, 1, 'and it was asked for once, however often E was pressed');
+  softEq([mid.t0, mid.t1], [still.t0, still.t1], 'an arrow pressed while waiting moved nothing');
+  check(await settled(bp, 15000), 'the answer comes');
+  softEq(asked.length - n1, 1, 'and it was asked for once, however often E was pressed');
   const heldAfter = await linesOf(bp);
-  eq([heldAfter.t0[0], heldAfter.t1[0], heldAfter.t0[1]], [still.t0[0], still.t1[0], still.t0[1]],
+  softEq([heldAfter.t0[0], heldAfter.t1[0], heldAfter.t0[1]], [still.t0[0], still.t1[0], still.t0[1]],
      'laid after the line, as before');
-  assert(!await bp.evaluate(() => document.querySelector('[data-x="by-text"]').disabled),
+  check(!await bp.evaluate(() => document.querySelector('[data-x="by-text"]').disabled),
          'and the sheet is live again');
   await shut();
 
@@ -786,13 +778,13 @@ for name in os.listdir(out):
     + 'recording, is not installed on this computer';
   answer = () => ({status: 409, json: {ok: false, error: refusal}});
   await bp.keyboard.press('e');
-  assert(await settled(bp, 15000), 'the sheet says it is done');
-  eq(await statOf(bp), {text: refusal, bad: true}, 'the refusal is said in its own words, as a fault');
+  check(await settled(bp, 15000), 'the sheet says it is done');
+  softEq(await statOf(bp), {text: refusal, bad: true}, 'the refusal is said in its own words, as a fault');
   const left = await linesOf(bp);
-  eq([left.t0, left.t1, left.gaps], [firm.t0, firm.t1, firm.gaps], 'and not one number moved');
-  assert(await bp.evaluate(() => document.querySelector('[data-x="save"]').disabled),
+  softEq([left.t0, left.t1, left.gaps], [firm.t0, firm.t1, firm.gaps], 'and not one number moved');
+  check(await bp.evaluate(() => document.querySelector('[data-x="save"]').disabled),
          'so there is nothing to save');
-  assert(!await bp.evaluate(() => document.querySelector('[data-x="rest"]').disabled),
+  check(!await bp.evaluate(() => document.querySelector('[data-x="rest"]').disabled),
          'and it may be asked again');
   await shut();
 
@@ -815,33 +807,33 @@ for name in os.listdir(out):
     const b = document.querySelector('[data-x="rest"]');
     return {off: b.disabled, words: b.textContent, why: b.title};
   });
-  assert(!stopper.off && stopper.words === 'stop estimating' && /Escape/.test(stopper.why),
+  check(!stopper.off && stopper.words === 'stop estimating' && /Escape/.test(stopper.why),
          'while it waits, the button is a stop, and says Escape is one too: ' + JSON.stringify(stopper));
   await bp.keyboard.press('Escape');
-  eq(await statOf(bp), {text: 'stopped: nothing was estimated, and nothing moved', bad: false},
+  softEq(await statOf(bp), {text: 'stopped: nothing was estimated, and nothing moved', bad: false},
      'Escape gives the wait up, and says so');
-  assert(await bp.evaluate(() => !!document.querySelector('.tl-root')), 'and the sheet stays open');
-  assert(!await bp.evaluate(() => document.querySelector('[data-x="by-text"]').disabled),
+  check(await bp.evaluate(() => !!document.querySelector('.tl-root')), 'and the sheet stays open');
+  check(!await bp.evaluate(() => document.querySelector('[data-x="by-text"]').disabled),
          'live again at once');
-  eq(await bp.evaluate(() => document.querySelector('[data-x="rest"]').textContent), 'estimate the rest',
+  softEq(await bp.evaluate(() => document.querySelector('[data-x="rest"]').textContent), 'estimate the rest',
      'the button is itself again');
   await bp.waitForTimeout(1800);                   // the answer comes, to a question given up
   const keptHand = await linesOf(bp);
-  eq([keptHand.t0, keptHand.t1], [handMoved.t0, handMoved.t1],
+  softEq([keptHand.t0, keptHand.t1], [handMoved.t0, handMoved.t1],
      'nothing was laid, and the change made by hand is still there');
-  assert(await bp.evaluate(() => {
+  check(await bp.evaluate(() => {
     const b = document.querySelector('[data-x="save"]');
     return !b.disabled && /\(\d+\)/.test(b.textContent);
   }), 'still there to be saved');
   await bp.keyboard.press('e');
   await bp.waitForTimeout(250);
   await bp.click('[data-x="rest"]');
-  eq((await statOf(bp)).text, 'stopped: nothing was estimated, and nothing moved',
+  softEq((await statOf(bp)).text, 'stopped: nothing was estimated, and nothing moved',
      'and the button gives it up just the same');
-  await bp.waitForTimeout(1800);
-  eq(asked.length - n5, 2, 'each question had gone out once');
+  await bp.waitForTimeout(1800);   // the answer comes, to a question given up (as at the Escape above)
+  softEq(asked.length - n5, 2, 'each question had gone out once');
   const keptHand2 = await linesOf(bp);
-  eq([keptHand2.t0, keptHand2.t1], [handMoved.t0, handMoved.t1], 'and its late answer laid nothing either');
+  softEq([keptHand2.t0, keptHand2.t1], [handMoved.t0, handMoved.t1], 'and its late answer laid nothing either');
   await shut();
 
   console.log('   the end of a split boundary in hand: the stretch starts at that end');
@@ -863,23 +855,23 @@ for name in os.listdir(out):
     await bp.click('[data-x="split"]');
   await bp.click('.tl-row[data-edge="e"] [data-e="e-5"]');
   const endIn = await linesOf(bp);
-  assert(endIn.t1[1] < endIn.t0[2] - 0.3,
+  check(endIn.t1[1] < endIn.t0[2] - 0.3,
          'the end in hand stands well before the next start: ' + JSON.stringify(endIn));
-  assert(await bp.evaluate(() => !!document.querySelector('.tl-row.tl-on[data-edge="e"]')),
+  check(await bp.evaluate(() => !!document.querySelector('.tl-row.tl-on[data-edge="e"]')),
          'and it is the end that is the line in hand');
   answer = body => ({json: even(body)});
   const n4 = asked.length;
   await bp.keyboard.press('e');
-  assert(await settled(bp, 15000), 'the sheet says it is done');
-  eq(asked.length - n4, 1, 'one request');
+  check(await settled(bp, 15000), 'the sheet says it is done');
+  softEq(asked.length - n4, 1, 'one request');
   const qe = asked[asked.length - 1] || {};
-  assert(Math.abs(qe.start - endIn.t1[1]) < 0.006,
+  check(Math.abs(qe.start - endIn.t1[1]) < 0.006,
          'asked from the end in hand, not from the next piece\'s old start: '
          + JSON.stringify([qe.start, endIn.t1[1], endIn.t0[2]]));
-  eq((qe.texts || []).length, 2, 'about the pieces after it');
+  softEq((qe.texts || []).length, 2, 'about the pieces after it');
   const afterE = await linesOf(bp);
-  eq([afterE.t0[1], afterE.t1[1]], [endIn.t0[1], endIn.t1[1]], 'the piece in hand kept both its numbers');
-  eq(afterE.t0[2], endIn.t1[1], 'and the next starts at the line, as by the text would start it');
+  softEq([afterE.t0[1], afterE.t1[1]], [endIn.t0[1], endIn.t1[1]], 'the piece in hand kept both its numbers');
+  softEq(afterE.t0[2], endIn.t1[1], 'and the next starts at the line, as by the text would start it');
   await shut();
 
   console.log('   a sheet shut while it waits drops the late answer');
@@ -895,12 +887,12 @@ for name in os.listdir(out):
   await bp.click('[data-x="cancel"]');
   await bp.waitForFunction(() => !document.querySelector('.tl-root'));
   await bp.waitForTimeout(1800);                   // the answer has come, to nobody
-  eq(asked.length - n2, 1, 'the question had gone out');
-  assert(!await bp.evaluate(() => !!document.querySelector('.tl-root')),
+  softEq(asked.length - n2, 1, 'the question had gone out');
+  check(!await bp.evaluate(() => !!document.querySelector('.tl-root')),
          'and its answer opened nothing');
   await byEar();
   const reopened = await linesOf(bp);
-  eq([reopened.t0, reopened.t1], [unshut.t0, unshut.t1], 'and laid nothing anywhere');
+  softEq([reopened.t0, reopened.t1], [unshut.t0, unshut.t1], 'and laid nothing anywhere');
   await shut();
 
   console.log('   where it cannot go by the sound, it says why, and goes by the text');
@@ -938,30 +930,30 @@ for name in os.listdir(out):
     });
   };
   const old = await sheetFor({title: 'a reader built before this', kind: 'span', peaks: 'drawn'});
-  assert(old.off && /rebuild the reader/.test(old.why),
+  check(old.off && /rebuild the reader/.test(old.why),
          'a reader built before this: grey, and the rebuild that brings it is named -- ' + old.why);
-  eq(old.pressed, ['true', 'false'],
+  softEq(old.pressed, ['true', 'false'],
      'by the text is shown in force meanwhile, though by the sound is the one kept');
   await bp.click('.tl-band[data-i="0"]');
   await bp.click('.tl-row[data-edge="e"] [data-e="e+"]');
   await bp.click('.tl-row[data-edge="e"] [data-e="e-"]');
   await bp.keyboard.press('e');
-  assert(/estimated afresh by the text/.test((await statOf(bp)).text), 'and E goes by the text');
-  eq(await bp.evaluate(() => localStorage.getItem('tl_estimate_by')), 'sound',
+  check(/estimated afresh by the text/.test((await statOf(bp)).text), 'and E goes by the text');
+  softEq(await bp.evaluate(() => localStorage.getItem('tl_estimate_by')), 'sound',
      'without forgetting the choice kept');
   await shut();
   const bare = await sheetFor({title: 'no ffmpeg', kind: 'span', peaks: 'none', estimate: true});
-  assert(bare.off && /no picture of the sound here/.test(bare.why) && /ffmpeg/.test(bare.why),
+  check(bare.off && /no picture of the sound here/.test(bare.why) && /ffmpeg/.test(bare.why),
          'no picture to be had: grey, and says what draws one -- ' + bare.why);
   await shut();
   const undrawn = await sheetFor({title: 'not drawn yet', kind: 'point', peaks: 'later',
                               estimate: true, wave: true});
-  assert(undrawn.off && /draw the sound first/.test(undrawn.why),
+  check(undrawn.off && /draw the sound first/.test(undrawn.why),
          'a video not drawn yet: grey, and says to draw the sound first -- ' + undrawn.why);
-  eq(undrawn.pressed, ['true', 'false'], 'by the text in force until then');
+  softEq(undrawn.pressed, ['true', 'false'], 'by the text in force until then');
   await bp.click('[data-x="wave"]');
-  assert(await soundLive(bp, 5000), 'drawn, by the sound is live at once');
-  eq(await pressedOn(bp), ['false', 'true'], 'and the choice kept is back in force');
+  check(await soundLive(bp, 5000), 'drawn, by the sound is live at once');
+  softEq(await pressedOn(bp), ['false', 'true'], 'and the choice kept is back in force');
   await shut();
 
   console.log('   "all" before the first picture, on a recording longer than one picture may be');
@@ -1003,29 +995,29 @@ for name in os.listdir(out):
   });
   peaksRule = 'limit';
   await byEar();                                   // "all" the moment the blocks are there
-  assert(!await bp.evaluate(() => !!document.querySelector('.tl-strip.tl-drawn')),
+  check(!await bp.evaluate(() => !!document.querySelector('.tl-strip.tl-drawn')),
          'no picture had come when "all" was pressed');
   const liveAfterAll = await soundLive(bp);
   await bp.waitForTimeout(800);                    // and nothing still on its way takes it back
   const afterAll = await soundState();
   const allRefused = peaksAsked.findIndex(p => p.refused && p.start === 0 && p.end >= 7.9);
-  assert(allRefused >= 0, 'the picture of all of it was refused, as the server refuses more '
+  check(allRefused >= 0, 'the picture of all of it was refused, as the server refuses more '
          + 'than five minutes: ' + JSON.stringify(peaksAsked));
-  assert(afterAll.plain, 'so the strip over all of it has no picture');
-  assert(liveAfterAll && !afterAll.off,
+  check(afterAll.plain, 'so the strip over all of it has no picture');
+  check(liveAfterAll && !afterAll.off,
          'yet by the sound stays live: the sound can be drawn here, just not all at once -- '
          + JSON.stringify(afterAll));
-  assert(!/ffmpeg/.test(afterAll.why) && /picture of the sound/.test(afterAll.why),
+  check(!/ffmpeg/.test(afterAll.why) && /picture of the sound/.test(afterAll.why),
          'and its button says what it does, blaming nothing: ' + afterAll.why);
-  eq(afterAll.pressed, ['false', 'true'], 'the choice kept is the one in force');
-  eq(peaksAsked.slice(allRefused + 1).map(p => [p.refused, +(p.end - p.start).toFixed(2) <= 2]),
+  softEq(afterAll.pressed, ['false', 'true'], 'the choice kept is the one in force');
+  softEq(peaksAsked.slice(allRefused + 1).map(p => [p.refused, +(p.end - p.start).toFixed(2) <= 2]),
      [[false, true]], 'it asked once more, for a short stretch, and was drawn one');
   await bp.click('.tl-band[data-i="1"]');          // in view already: nothing more is asked
   answer = body => ({json: made(body)});
   const n6 = asked.length;
   await bp.keyboard.press('e');
-  assert(await settled(bp, 15000), 'E goes by the sound: ' + JSON.stringify(await statOf(bp)));
-  eq(asked.length - n6, 1, 'one request to __clip/estimate');
+  check(await settled(bp, 15000), 'E goes by the sound: ' + JSON.stringify(await statOf(bp)));
+  softEq(asked.length - n6, 1, 'one request to __clip/estimate');
   await shut();
 
   peaksRule = 'none';
@@ -1034,20 +1026,20 @@ for name in os.listdir(out):
   const noneWhy = await bp.waitForFunction(() =>
     /ffmpeg/.test(document.querySelector('[data-x="by-sound"]').title), null, {timeout: 15000})
     .then(() => true, () => false);
-  await bp.waitForTimeout(800);
+  await bp.waitForTimeout(800);   // the other views' pictures are asked for and refused too, before they are counted
   const noFF = await soundState();
-  assert(peaksAsked.length > 0 && peaksAsked.every(p => p.refused),
+  check(peaksAsked.length > 0 && peaksAsked.every(p => p.refused),
          'with every picture refused, as a computer without ffmpeg refuses it: ' + peaksAsked.length);
-  assert(noneWhy && noFF.off && /no picture of the sound here/.test(noFF.why) && /ffmpeg/.test(noFF.why),
+  check(noneWhy && noFF.off && /no picture of the sound here/.test(noFF.why) && /ffmpeg/.test(noFF.why),
          'by the sound is grey, and says what draws one -- ' + noFF.why);
-  eq(noFF.pressed, ['true', 'false'], 'by the text is shown in force');
+  softEq(noFF.pressed, ['true', 'false'], 'by the text is shown in force');
   await bp.click('.tl-band[data-i="1"]');
   const n7 = asked.length;
   await bp.keyboard.press('e');
   await bp.waitForTimeout(400);
-  assert(/estimated afresh by the text/.test((await statOf(bp)).text),
+  check(/estimated afresh by the text/.test((await statOf(bp)).text),
          'and E goes by the text: ' + (await statOf(bp)).text);
-  eq(asked.length - n7, 0, 'asking the server nothing');
+  softEq(asked.length - n7, 0, 'asking the server nothing');
   await shut();
   peaksRule = null;
   await bp.unroute('**/__clip/peaks');
@@ -1074,11 +1066,11 @@ for name in os.listdir(out):
             seen: r.width > 0 && r.height > 0 && r.top >= 0 && r.bottom <= innerHeight
               && r.left >= 0 && r.right <= innerWidth && hit === b};
   }) || {};
-  assert(nx.group, 'the box is in the same group as "estimate the rest" and its switch');
-  assert(nx.seen, 'and on the screen, where a hand can type in it');
-  assert(nx.empty && nx.label === 'estimate the rest',
+  check(nx.group, 'the box is in the same group as "estimate the rest" and its switch');
+  check(nx.seen, 'and on the screen, where a hand can type in it');
+  check(nx.empty && nx.label === 'estimate the rest',
          'empty, the button says "estimate the rest", as ever: ' + JSON.stringify(nx.label));
-  assert(/seconds/.test(nx.words), 'and the box says in words what it wants: ' + JSON.stringify(nx.words));
+  check(/seconds/.test(nx.words), 'and the box says in words what it wants: ' + JSON.stringify(nx.words));
   const keysBefore = await bp.evaluate(() => JSON.stringify(Object.keys(localStorage).sort()));
 
   console.log('   the button says what it will do, in the number as typed');
@@ -1088,26 +1080,26 @@ for name in os.listdir(out):
       ['0.005', 'estimate the next 0.01 seconds'],
       ['', 'estimate the rest']]) {
     await boxIn(bp, typed);
-    eq(await restLabel(bp), want, `${JSON.stringify(typed)} in the box`);
+    softEq(await restLabel(bp), want, `${JSON.stringify(typed)} in the box`);
   }
   await boxIn(bp, '30');
   const nxTitle = await bp.evaluate(() => document.querySelector('[data-x="rest"]').title);
-  assert(/in the next 30 seconds/.test(nxTitle) && /boundary closest/.test(nxTitle)
+  check(/in the next 30 seconds/.test(nxTitle) && /boundary closest/.test(nxTitle)
            && /Nothing outside that stretch/.test(nxTitle) && /\(E\)/.test(nxTitle),
          'its title says what it does, and its key: ' + nxTitle);
-  assert(await bp.evaluate(() => /in the next 30 seconds, up to the boundary closest to them/
+  check(await bp.evaluate(() => /in the next 30 seconds, up to the boundary closest to them/
            .test(document.querySelector('.tl-hint').textContent)
            && /by the text or by the sound/.test(document.querySelector('.tl-hint').textContent)),
          'and so does the hint under the strip, which still says E goes whichever way is pressed');
-  eq(await bp.evaluate(() => JSON.stringify(Object.keys(localStorage).sort())), keysBefore,
+  softEq(await bp.evaluate(() => JSON.stringify(Object.keys(localStorage).sort())), keysBefore,
      'the number is written nowhere: this device keeps nothing new');
   for (const [typed, button] of [['30', 'estimate the next 30 seconds'], ['', 'estimate the rest']]) {
     await boxIn(bp, typed);
     await bp.click('[data-x="by-text"]');
-    eq((await statOf(bp)).text, `\u201c${button}\u201d now goes by the text`,
+    softEq((await statOf(bp)).text, `\u201c${button}\u201d now goes by the text`,
        `pressing the switch names the button as it reads: ${JSON.stringify(button)}`);
     await bp.click('[data-x="by-sound"]');
-    eq((await statOf(bp)).text, `\u201c${button}\u201d now goes by the sound`, 'and the other way');
+    softEq((await statOf(bp)).text, `\u201c${button}\u201d now goes by the sound`, 'and the other way');
   }
   console.log('   what is not a number of seconds is refused in words, and nothing is estimated');
   const REFUSE_BAD = 'the box must hold seconds (90 or 1:30) or be empty; nothing was estimated';
@@ -1121,20 +1113,20 @@ for name in os.listdir(out):
                                 ['0.004', REFUSE_ZERO]]) {
     await boxIn(bp, typed);
     await boxDo(bp, 'Enter');
-    eq(await restLabel(bp), 'estimate the rest', `${JSON.stringify(typed)}: the button stays "estimate the rest"`);
-    assert(await boxOf(bp, 'aria-invalid') === 'true',
+    softEq(await restLabel(bp), 'estimate the rest', `${JSON.stringify(typed)}: the button stays "estimate the rest"`);
+    check(await boxOf(bp, 'aria-invalid') === 'true',
            `${JSON.stringify(typed)}: and the box says it is not a number`);
     await bp.keyboard.press('e');
     await bp.waitForTimeout(150);
-    eq(await statOf(bp), {text: words, bad: true}, `${JSON.stringify(typed)}: E is refused in words`);
+    softEq(await statOf(bp), {text: words, bad: true}, `${JSON.stringify(typed)}: E is refused in words`);
     const still = await linesOf(bp);
-    eq([still.t0, still.t1], [refusedFrom.t0, refusedFrom.t1], `${JSON.stringify(typed)}: and not one number moved`);
+    softEq([still.t0, still.t1], [refusedFrom.t0, refusedFrom.t1], `${JSON.stringify(typed)}: and not one number moved`);
   }
   await bp.click('[data-x="rest"]');
   await bp.waitForTimeout(150);
-  eq(asked.length - nAsk, 0, 'the button is refused the same: no question went to the server');
+  softEq(asked.length - nAsk, 0, 'the button is refused the same: no question went to the server');
   await boxIn(bp, '');
-  assert([null, 'false'].includes(await boxOf(bp, 'aria-invalid')) && !boxGone,
+  check([null, 'false'].includes(await boxOf(bp, 'aria-invalid')) && !boxGone,
          'emptied, the box is no longer called wrong');
   await shut();
 
@@ -1142,22 +1134,22 @@ for name in os.listdir(out):
   await sixSheet(bp, {kind: 'span', by: 'text'});
   await bp.click('.tl-band[data-i="1"]');
   const inHand = () => bp.evaluate(() => document.querySelector('.tl-now .tl-say').textContent.slice(0, 2));
-  eq(await inHand(), 'p1', 'the second piece is in hand');
+  softEq(await inHand(), 'p1', 'the second piece is in hand');
   await boxDo(bp, null);
   await bp.keyboard.type('1.5,');
-  eq([await inHand(), await boxOf(bp, 'value')], ['p1', '1.5,'],
+  softEq([await inHand(), await boxOf(bp, 'value')], ['p1', '1.5,'],
      'a full stop and a comma typed in the box do not take up the next piece');
   await boxIn(bp, '5');
   await bp.keyboard.press('Enter');
-  assert(!boxGone && await boxOf(bp, 'focused') === false,
+  check(!boxGone && await boxOf(bp, 'focused') === false,
          'Enter takes the number, and the keys are the sheet\'s again');
   await bp.keyboard.press('e');
   await bp.waitForTimeout(200);
-  assert(await bp.evaluate(() => /\(\d+\)/.test(document.querySelector('[data-x="save"]').textContent)),
+  check(await bp.evaluate(() => /\(\d+\)/.test(document.querySelector('[data-x="save"]').textContent)),
          'E has moved something, so there is something to save');
   await boxDo(bp, null);
   await bp.keyboard.press('Enter');
-  eq([await bp.evaluate(() => window.__saved), await bp.evaluate(() => !!document.querySelector('.tl-root'))],
+  softEq([await bp.evaluate(() => window.__saved), await bp.evaluate(() => !!document.querySelector('.tl-root'))],
      [0, true], 'and Enter in the box saves nothing and leaves nothing: it only takes the number');
   // the key held down on: Enter has just handed the focus to the sheet, where Enter saves --
   // and a repeat of it must not
@@ -1165,7 +1157,7 @@ for name in os.listdir(out):
   await bp.keyboard.down('Enter');
   await bp.keyboard.down('Enter');
   await bp.keyboard.up('Enter');
-  eq([await bp.evaluate(() => window.__saved), await bp.evaluate(() => !!document.querySelector('.tl-root'))],
+  softEq([await bp.evaluate(() => window.__saved), await bp.evaluate(() => !!document.querySelector('.tl-root'))],
      [0, true], 'a held Enter in the box saves nothing either: the repeat of it lands on the sheet, and is not a save');
   await shut();
 
@@ -1178,7 +1170,7 @@ for name in os.listdir(out):
   await bp.waitForSelector('.tl-root');
   await bp.keyboard.press('e');
   await bp.waitForTimeout(150);
-  eq(await statOf(bp), {text: 'there is nothing after this one to estimate', bad: true}, 'E on an empty sheet');
+  softEq(await statOf(bp), {text: 'there is nothing after this one to estimate', bad: true}, 'E on an empty sheet');
   await shut();
 
   console.log('   the stretch: from the line to the cut closest to it, on either side, a tie to the earlier');
@@ -1198,7 +1190,7 @@ for name in os.listdir(out):
       const r = await runStretch(bp, {kind, by: 'sound', n});
       const to = cut === 20 ? 5 : SIX.t0.indexOf(cut) - 1;
       const rq = r.asked[0] || {};
-      eq([r.asked.length, rq.start, rq.end, rq.kind, rq.texts],
+      softEq([r.asked.length, rq.start, rq.end, rq.kind, rq.texts],
          [1, 3, cut, kind, SIX.texts.slice(1, to + 1)],
          `${kind}: ${n} s from 3 asks for 3 to ${cut} (${why}), about the pieces inside it only`);
     }
@@ -1215,7 +1207,7 @@ for name in os.listdir(out):
   for (const [n, cut, count] of [[1.95, 5.2, 1], [3.25, 6.5, 2]]) {
     const r = await runStretch(bp, {kind: 'span', by: 'sound', n, set: FLT});
     const rq = r.asked[0] || {};
-    eq([rq.start, rq.end, (rq.texts || []).length], [3.9, cut, count],
+    softEq([rq.start, rq.end, (rq.texts || []).length], [3.9, cut, count],
        `a tie (3.9 + ${n} is halfway between two cuts) goes to the earlier cut, ${cut}`);
   }
 
@@ -1226,11 +1218,11 @@ for name in os.listdir(out):
     for (const kind of ['span', 'point']) {
       const r = await runStretch(bp, {kind, by: 'sound', n: 0.2, set: SLIV, keys: true});
       const rq = r.asked[0] || {};
-      eq([r.asked.length, rq.start, rq.end, rq.texts], [1, 3, 6, ['aaaaaaaa', 'bbbb']],
+      softEq([r.asked.length, rq.start, rq.end, rq.texts], [1, 3, 6, ['aaaaaaaa', 'bbbb']],
          `${kind}: 0.2 s from 3 would end at 3.3, 0.3 s on, too near to hold a piece: the next cut, 6`);
     }
     const t = await runStretch(bp, {kind: 'span', by: 'text', n: 0.2, set: SLIV, keys: true});
-    eq([t.lines.t0, t.lines.t1], [[0.5, 3, 5, 6, 12, 13], [3, 5, 6, 12, 13, 20]],
+    softEq([t.lines.t0, t.lines.t1], [[0.5, 3, 5, 6, 12, 13], [3, 5, 6, 12, 13, 20]],
        'and by the text the two pieces share 3 to 6 in proportion to their words');
   }
 
@@ -1242,7 +1234,7 @@ for name in os.listdir(out):
                    t1: [a, cut, cut + 9.9, cut + 15, cut + 16, cut + 30], dur: cut + 30};
     const r = await runStretch(bp, {kind: 'span', by: 'sound', n: 2.21, set: FLOOR, keys: true});
     const rq = r.asked[0] || {};
-    eq([rq.start, rq.end, rq.texts], [a, cut + 9.9, [SIX.texts[1], SIX.texts[2]]],
+    softEq([rq.start, rq.end, rq.texts], [a, cut + 9.9, [SIX.texts[1], SIX.texts[2]]],
        `the line at ${a}: a cut at ${cut}, 0.4 s on, is passed over for the next`);
   }
   console.log('   the END of a split boundary in hand, with a number: the stretch starts at that end');
@@ -1250,11 +1242,11 @@ for name in os.listdir(out):
     const SPLE = {texts: SIX.texts, t0: SIX.t0, t1: [3, 5, 8, 12, 13, 20], dur: 20};      // 5 | 6 pulled apart
     const r = await runStretch(bp, {kind: 'span', by: 'sound', n: 7, edge: 'e', set: SPLE, shape: 'even'});
     const rq = r.asked[0] || {};
-    eq([r.was.gaps, rq.start, rq.end, rq.texts], [1, 5, 12, ['bbbb', 'cccccccccccc']],
+    softEq([r.was.gaps, rq.start, rq.end, rq.texts], [1, 5, 12, ['bbbb', 'cccccccccccc']],
        'from the end at 5, not the next piece\'s old start at 6, to the cut at 12');
     // (the boundary at the line itself stays flagged split, with two equal numbers, as it does at
     // every estimate that starts from the end of one: nothing outside the stretch is touched)
-    eq([r.lines.t0, r.lines.t1], [[0.5, 3, 5, 8.5, 12, 13], [3, 5, 8.5, 12, 13, 20]],
+    softEq([r.lines.t0, r.lines.t1], [[0.5, 3, 5, 8.5, 12, 13], [3, 5, 8.5, 12, 13, 20]],
        'the piece in hand keeps both its numbers, and the next starts at the line, as by the text would start it');
   }
   console.log('   no room for a piece between the line and the end: refused as before, over any number');
@@ -1262,7 +1254,7 @@ for name in os.listdir(out):
     const NR = {texts: SIX.texts, t0: [0.5, 3, 6, 8, 12, 19.7], t1: [3, 6, 8, 12, 19.7, 20], dur: 20};
     for (const by of ['text', 'sound']) {
       const r = await runStretch(bp, {kind: 'span', by, n: 5, set: NR, sel: 5, keys: true});
-      eq([r.status, r.asked.length, r.lines.t0, r.lines.t1], [{text: 'there is no room between this line and the end', bad: true}, 0, NR.t0, NR.t1],
+      softEq([r.status, r.asked.length, r.lines.t0, r.lines.t1], [{text: 'there is no room between this line and the end', bad: true}, 0, NR.t0, NR.t1],
          `by the ${by}: the last piece is 0.3 s long: no room, nothing asked, nothing moved`);
     }
   }
@@ -1277,36 +1269,36 @@ for name in os.listdir(out):
         [4, SIX.t0, SIX.t1,
          'the one piece in the next 3 s (to 0:06.00) estimated afresh by the text; nothing outside that stretch moved']]) {
       const r = await runStretch(bp, {kind, by: 'text', n});
-      eq([r.lines.t0, r.lines.t1, r.lines.gaps], [t0, t1, 0], `${kind}: ${n} s -> the numbers, joined`);
-      eq(r.status, {text: said, bad: false}, `${kind}: and the status names the stretch as laid`);
+      softEq([r.lines.t0, r.lines.t1, r.lines.gaps], [t0, t1, 0], `${kind}: ${n} s -> the numbers, joined`);
+      softEq(r.status, {text: said, bad: false}, `${kind}: and the status names the stretch as laid`);
     }
   }
   {
     const rest = await runStretch(bp, {kind: 'span', by: 'text'});
     const wide = await runStretch(bp, {kind: 'span', by: 'text', n: 16});
-    eq([wide.lines.t0, wide.lines.t1], [rest.lines.t0, rest.lines.t1],
+    softEq([wide.lines.t0, wide.lines.t1], [rest.lines.t0, rest.lines.t1],
        'a number that reaches the end is exactly "estimate the rest": the same numbers');
-    eq(wide.status.text, rest.status.text.replace('; nothing to the left of it moved',
+    softEq(wide.status.text, rest.status.text.replace('; nothing to the left of it moved',
          '; nothing to the left of it moved (the closest boundary to the next 16 seconds is the end, so this is the whole rest)'),
        'and the status says so');
     const via = await runStretch(bp, {kind: 'span', by: 'text', n: 5, via: 'click'});
-    eq([via.lines.t0, via.lines.t1], [[0.5, 3, 6.33, 8, 12, 13], [3, 6.33, 8, 12, 13, 20]],
+    softEq([via.lines.t0, via.lines.t1], [[0.5, 3, 6.33, 8, 12, 13], [3, 6.33, 8, 12, 13, 20]],
        'pressing the button is the same act as E');
   }
   {
     const off = await runStretch(bp, {kind: 'span', by: 'text', n: 'abc'});
-    eq([off.lines.t0, off.lines.t1, off.status.bad], [off.was.t0, off.was.t1, true],
+    softEq([off.lines.t0, off.lines.t1, off.status.bad], [off.was.t0, off.was.t1, true],
        'by the text, a box that is not a number refuses too, and moves nothing');
   }
 
   console.log('   by the sound, over the stretch: the answer laid inside it, the cut where it was');
   for (const kind of ['span', 'point']) {
     const even5 = await runStretch(bp, {kind, by: 'sound', n: 5, shape: 'even'});
-    eq([even5.lines.t0, even5.lines.t1, even5.lines.gaps],
+    softEq([even5.lines.t0, even5.lines.t1, even5.lines.gaps],
        [[0.5, 3, 5.5, 8, 12, 13], [3, 5.5, 8, 12, 13, 20], 0], `${kind}: the answer's numbers, to the hundredth`);
-    eq(even5.after, {label: 'estimate the next 5 seconds', readOnly: false},
+    softEq(even5.after, {label: 'estimate the next 5 seconds', readOnly: false},
        `${kind}: and the sheet is live again: the button says it, and the box takes a number`);
-    eq(even5.status, {text: '2 pieces in the next 5 s (to 0:08.00) estimated from the sound — the boundary '
+    softEq(even5.status, {text: '2 pieces in the next 5 s (to 0:08.00) estimated from the sound — the boundary '
                             + 'between them sits in a pause it heard; nothing outside that stretch moved', bad: false},
        `${kind}: and the status names the stretch, and what it heard`);
     // the last 20% of the stretch left to nobody: a book's last piece ends
@@ -1314,23 +1306,23 @@ for name in os.listdir(out):
     // start; a video's caption runs on until the cut
     const tail = await runStretch(bp, {kind, by: 'sound', n: 5, shape: 'tail'});
     if (kind === 'span')
-      eq([tail.lines.t0, tail.lines.t1, tail.lines.gaps],
+      softEq([tail.lines.t0, tail.lines.t1, tail.lines.gaps],
          [[0.5, 3, 5, 8, 12, 13], [3, 5, 7, 12, 13, 20], 1],
          'span: a pause left before the cut splits the boundary there; the piece after it keeps its start');
     else
-      eq([tail.lines.t0, tail.lines.t1, tail.lines.gaps],
+      softEq([tail.lines.t0, tail.lines.t1, tail.lines.gaps],
          [[0.5, 3, 5, 8, 12, 13], [3, 5, 8, 12, 13, 20], 0],
          'point: the last caption of the stretch runs until the cut, as the rest\'s runs until the end');
     const over = await runStretch(bp, {kind, by: 'sound', n: 5, shape: 'over'});
-    eq([over.lines.t0, over.lines.t1, over.lines.gaps],
+    softEq([over.lines.t0, over.lines.t1, over.lines.gaps],
        [[0.5, 3, 5.5, 8, 12, 13], [3, 5.5, 8, 12, 13, 20], 0],
        `${kind}: an answer that ends past the cut is laid ending AT it, never beyond`);
     const whole = await runStretch(bp, {kind, by: 'sound', n: 500});
     const plain = await runStretch(bp, {kind, by: 'sound'});
-    eq([whole.lines.t0, whole.lines.t1, whole.asked], [plain.lines.t0, plain.lines.t1, plain.asked],
+    softEq([whole.lines.t0, whole.lines.t1, whole.asked], [plain.lines.t0, plain.lines.t1, plain.asked],
        `${kind}: past the end it is "estimate the rest": the same question, the same numbers`);
     const past = await runStretch(bp, {kind, by: 'sound', n: 500, shape: 'over'});
-    eq([past.lines.t0, past.lines.t1], [plain.lines.t0, plain.lines.t1],
+    softEq([past.lines.t0, past.lines.t1], [plain.lines.t0, plain.lines.t1],
        `${kind}: and an answer that ends past the end of the recording is laid ending AT it`);
   }
   console.log('   a boundary split beforehand: at the cut it is the stretch\'s to decide; beyond the cut it stays');
@@ -1338,30 +1330,30 @@ for name in os.listdir(out):
     // the boundary at the cut (7.5 | 8) and the one just beyond it (11 | 12) are both pulled apart
     const SPLT = {texts: SIX.texts, t0: SIX.t0, t1: [3, 6, 7.5, 11, 13, 20], dur: 20};
     const r = await runStretch(bp, {kind: 'span', by: 'text', n: 5, set: SPLT});
-    eq([r.was.t0, r.was.t1, r.was.gaps], [SIX.t0, [3, 6, 7.5, 11, 13, 20], 2],
+    softEq([r.was.t0, r.was.t1, r.was.gaps], [SIX.t0, [3, 6, 7.5, 11, 13, 20], 2],
        'two boundaries are split to begin with: the one at the cut and the one beyond it');
-    eq([r.lines.t0, r.lines.t1, r.lines.gaps], [[0.5, 3, 6.33, 8, 12, 13], [3, 6.33, 8, 11, 13, 20], 1],
+    softEq([r.lines.t0, r.lines.t1, r.lines.gaps], [[0.5, 3, 6.33, 8, 12, 13], [3, 6.33, 8, 11, 13, 20], 1],
        'by the text the stretch ends AT the cut, joined; the split beyond it is as it was');
     const t = await runStretch(bp, {kind: 'span', by: 'sound', n: 5, set: SPLT, shape: 'tail'});
-    eq([t.lines.t0, t.lines.t1, t.lines.gaps], [[0.5, 3, 5, 8, 12, 13], [3, 5, 7, 11, 13, 20], 2],
+    softEq([t.lines.t0, t.lines.t1, t.lines.gaps], [[0.5, 3, 5, 8, 12, 13], [3, 5, 7, 11, 13, 20], 2],
        'by the sound, a pause before the cut splits it there, and the one beyond it is as it was');
     const e = await runStretch(bp, {kind: 'span', by: 'sound', n: 5, set: SPLT, shape: 'even'});
-    eq([e.lines.t0, e.lines.t1, e.lines.gaps], [[0.5, 3, 5.5, 8, 12, 13], [3, 5.5, 8, 11, 13, 20], 1],
+    softEq([e.lines.t0, e.lines.t1, e.lines.gaps], [[0.5, 3, 5.5, 8, 12, 13], [3, 5.5, 8, 11, 13, 20], 1],
        'and an answer that ends at the cut joins it, leaving the one beyond as it was');
   }
   console.log('   the END of a boundary in hand starts the stretch, the piece in hand keeping both its numbers');
   {
     const r = await runStretch(bp, {kind: 'span', by: 'sound', n: 4, edge: 'e'});
     const rq = r.asked[0] || {};
-    eq([rq.start, rq.end, rq.texts], [6, 8, ['bbbb']], 'from the end at 6 to the cut at 8, about the one piece between');
-    eq([r.lines.t0.slice(0, 3), r.lines.t1.slice(0, 2)], [[0.5, 3, 6], [3, 6]],
+    softEq([rq.start, rq.end, rq.texts], [6, 8, ['bbbb']], 'from the end at 6 to the cut at 8, about the one piece between');
+    softEq([r.lines.t0.slice(0, 3), r.lines.t1.slice(0, 2)], [[0.5, 3, 6], [3, 6]],
        'the piece in hand keeps its start and its end, and the ones before it are as they were');
-    eq([r.lines.t0.slice(3), r.lines.t1.slice(3)], [[8, 12, 13], [12, 13, 20]], 'and from the cut on, too');
+    softEq([r.lines.t0.slice(3), r.lines.t1.slice(3)], [[8, 12, 13], [12, 13, 20]], 'and from the cut on, too');
   }
   console.log('   a reader built before this has no picture to go by, and the box still works, by the text');
   {
     const r = await runStretch(bp, {kind: 'span', by: 'sound', n: 5, estimate: false});
-    eq([r.lines.t0, r.lines.t1, r.status.text],
+    softEq([r.lines.t0, r.lines.t1, r.status.text],
        [[0.5, 3, 6.33, 8, 12, 13], [3, 6.33, 8, 12, 13, 20],
         '2 pieces in the next 5 s (to 0:08.00) estimated afresh by the text; nothing outside that stretch moved'],
        'E goes by the text over the stretch, asking nothing');
@@ -1379,25 +1371,25 @@ for name in os.listdir(out):
       said: document.querySelector('.tl-stat').textContent,
       stop: document.querySelector('[data-x="rest"]').textContent}));
     waiting.box = await boxOf(bp, 'readOnly'); waiting.val = await boxOf(bp, 'value');
-    eq(waiting.said, 'estimating the next 5 s from the sound…', 'the status says which stretch is being read');
-    eq([waiting.stop, waiting.box, waiting.val], ['stop estimating', true, '5'],
+    softEq(waiting.said, 'estimating the next 5 s from the sound…', 'the status says which stretch is being read');
+    softEq([waiting.stop, waiting.box, waiting.val], ['stop estimating', true, '5'],
        'the button is the stop, and the box is held still with what it held');
     await bp.keyboard.press('Escape');
-    eq(await statOf(bp), {text: 'stopped: nothing was estimated, and nothing moved', bad: false},
+    softEq(await statOf(bp), {text: 'stopped: nothing was estimated, and nothing moved', bad: false},
        'Escape gives the wait up');
-    eq(await restLabel(bp), 'estimate the next 5 seconds', 'and the button is itself again, with the number still in the box');
+    softEq(await restLabel(bp), 'estimate the next 5 seconds', 'and the button is itself again, with the number still in the box');
     await bp.waitForTimeout(1300);                   // the answer comes, to a question given up
     const dropped = await linesOf(bp);
-    eq([dropped.t0, dropped.t1], [held0.t0, held0.t1], 'its late answer laid nothing');
+    softEq([dropped.t0, dropped.t1], [held0.t0, held0.t1], 'its late answer laid nothing');
     await bp.keyboard.press('e');
     await bp.waitForTimeout(250);
     await bp.click('[data-x="rest"]');
-    eq((await statOf(bp)).text, 'stopped: nothing was estimated, and nothing moved', 'the button gives it up just the same');
-    await bp.waitForTimeout(1300);
-    eq(await bp.evaluate(() => window.__asked.map(x => [x.start, x.end, x.texts.length])), [[3, 8, 2], [3, 8, 2]],
+    softEq((await statOf(bp)).text, 'stopped: nothing was estimated, and nothing moved', 'the button gives it up just the same');
+    await bp.waitForTimeout(1300);   // the answer comes, to a question given up (as at the Escape above)
+    softEq(await bp.evaluate(() => window.__asked.map(x => [x.start, x.end, x.texts.length])), [[3, 8, 2], [3, 8, 2]],
        'each question had gone out once, about the stretch from 3 to 8');
     const dropped2 = await linesOf(bp);
-    eq([dropped2.t0, dropped2.t1], [held0.t0, held0.t1], 'and laid nothing either');
+    softEq([dropped2.t0, dropped2.t1], [held0.t0, held0.t1], 'and laid nothing either');
     // the timings that move under the question: a line dragged while the
     // sound is read (the drag began before E was pressed, which is the one
     // way to move them meanwhile) -- so the answer, laid over numbers it was
@@ -1412,17 +1404,17 @@ for name in os.listdir(out):
     await bp.mouse.up();
     await bp.waitForFunction(() => /so nothing was laid/.test(document.querySelector('.tl-stat').textContent),
                              null, {timeout: 6000}).catch(() => {});
-    eq(await statOf(bp), {text: 'the timings moved while the sound was being read, so nothing was laid', bad: true},
+    softEq(await statOf(bp), {text: 'the timings moved while the sound was being read, so nothing was laid', bad: true},
        'a line dragged meanwhile: the answer is refused whole');
     const meanwhile = await linesOf(bp);
-    eq([meanwhile.t0.slice(2), meanwhile.t1.slice(2)], [held0.t0.slice(2), held0.t1.slice(2)],
+    softEq([meanwhile.t0.slice(2), meanwhile.t1.slice(2)], [held0.t0.slice(2), held0.t1.slice(2)],
        'nothing was laid over the stretch');
-    assert(meanwhile.t0[1] > held0.t0[1] + 0.05, 'and the hand\'s own move is still there: ' + meanwhile.t0[1]);
-    eq(await bp.evaluate(() => window.__asked.map(x => [x.start, x.end, x.texts.length]).slice(2)), [[3, 8, 2]],
+    check(meanwhile.t0[1] > held0.t0[1] + 0.05, 'and the hand\'s own move is still there: ' + meanwhile.t0[1]);
+    softEq(await bp.evaluate(() => window.__asked.map(x => [x.start, x.end, x.texts.length]).slice(2)), [[3, 8, 2]],
        'the third question was about the same stretch');
     // the sheet is live again after a refusal: the box takes a number and the button says it
     await boxIn(bp, '7');
-    eq([await restLabel(bp), await boxOf(bp, 'readOnly')], ['estimate the next 7 seconds', false],
+    softEq([await restLabel(bp), await boxOf(bp, 'readOnly')], ['estimate the next 7 seconds', false],
        'after a refused answer the button says the number, and the box is the hand\'s');
     await shut();
     // the same, with the line dragged lying OUTSIDE the stretch: the end of a split boundary moves
@@ -1442,12 +1434,12 @@ for name in os.listdir(out):
     await bp.mouse.up();
     await bp.waitForFunction(() => /so nothing was laid/.test(document.querySelector('.tl-stat').textContent),
                              null, {timeout: 6000}).catch(() => {});
-    eq(await statOf(bp), {text: 'the timings moved while the sound was being read, so nothing was laid', bad: true},
+    softEq(await statOf(bp), {text: 'the timings moved while the sound was being read, so nothing was laid', bad: true},
        'a line before the stretch dragged meanwhile: the answer is refused whole');
     const outside = await linesOf(bp);
-    eq([outside.t0.slice(1), outside.t1.slice(1)], [before.t0.slice(1), before.t1.slice(1)],
+    softEq([outside.t0.slice(1), outside.t1.slice(1)], [before.t0.slice(1), before.t1.slice(1)],
        'and nothing was laid');
-    assert(outside.t1[0] > before.t1[0] + 0.05, 'while the piece before the line kept the hand\'s move: ' + outside.t1[0]);
+    check(outside.t1[0] > before.t1[0] + 0.05, 'while the piece before the line kept the hand\'s move: ' + outside.t1[0]);
     await shut();
   }
   await bp.evaluate(() => { try { localStorage.setItem('tl_estimate_by', 'sound'); } catch (_) {} });
@@ -1481,23 +1473,23 @@ for name in os.listdir(out):
     const r = await stretchOnce('2.5');
     const a = r.b0.t0[1], cut = r.b0.t0[3];
     // 2.5 s after the line points at a + 2.5, and the fourth piece's start is the cut nearest it
-    assert(Math.abs((a + 2.5) - cut) < Math.min(Math.abs((a + 2.5) - r.b0.t0[2]), Math.abs((a + 2.5) - r.b0.t1[3])),
+    check(Math.abs((a + 2.5) - cut) < Math.min(Math.abs((a + 2.5) - r.b0.t0[2]), Math.abs((a + 2.5) - r.b0.t1[3])),
            'the book\'s numbers are what this check counts on: ' + JSON.stringify(r.b0));
-    eq(r.label, 'estimate the next 2.5 seconds', 'the button says it');
-    assert(r.ok, 'the sheet says it is done');
+    softEq(r.label, 'estimate the next 2.5 seconds', 'the button says it');
+    check(r.ok, 'the sheet says it is done');
     const rq = r.asked[0] || {};
-    eq([r.asked.length, rq.narration, rq.kind, rq.texts], [1, 'n1', 'span', fullTexts.slice(0, 2)],
+    softEq([r.asked.length, rq.narration, rq.kind, rq.texts], [1, 'n1', 'span', fullTexts.slice(0, 2)],
        'one request, about this recording, with the two pieces inside the stretch and no more');
-    assert(Math.abs(rq.start - a) < 0.006 && Math.abs(rq.end - cut) < 0.006,
+    check(Math.abs(rq.start - a) < 0.006 && Math.abs(rq.end - cut) < 0.006,
            'from the line to the start of the fourth piece, the cut closest to the line + 2.5: '
            + JSON.stringify([rq.start, rq.end]));
     const mid = r2(a + (cut - a) * Math.pow(0.5, 1.5));
-    eq([r.got.t0[0], r.got.t1[0]], [r.b0.t0[0], r.b0.t1[0]], 'nothing to the left of the line moved');
-    eq([r.got.t0[1], r.got.t1[1], r.got.t0[2], r.got.t1[2]], [a, mid, mid, cut],
+    softEq([r.got.t0[0], r.got.t1[0]], [r.b0.t0[0], r.b0.t1[0]], 'nothing to the left of the line moved');
+    softEq([r.got.t0[1], r.got.t1[1], r.got.t0[2], r.got.t1[2]], [a, mid, mid, cut],
        'the two pieces are the answer\'s, to the hundredth, the second ending AT the cut');
-    eq([r.got.t0[3], r.got.t1[3], r.got.gaps], [r.b0.t0[3], r.b0.t1[3], 0],
+    softEq([r.got.t0[3], r.got.t1[3], r.got.gaps], [r.b0.t0[3], r.b0.t1[3], 0],
        'and the piece at the cut, and everything after it, is exactly as it was: same start, same end');
-    eq(r.said, {text: `2 pieces in the next ${tenth(cut - a)} s (to ${clock(cut)}) estimated from the sound — the boundary `
+    softEq(r.said, {text: `2 pieces in the next ${tenth(cut - a)} s (to ${clock(cut)}) estimated from the sound — the boundary `
                       + 'between them sits in a pause it heard; nothing outside that stretch moved', bad: false},
        'the status names the stretch as laid: the seconds are the real ones after rounding');
     await shut();
@@ -1506,28 +1498,28 @@ for name in os.listdir(out):
     const r = await stretchOnce('1');
     const rq = r.asked[0] || {};
     const a = r.b0.t0[1], cut = r.b0.t0[2];
-    eq([rq.texts, r.label], [fullTexts.slice(0, 1), 'estimate the next 1 second'],
+    softEq([rq.texts, r.label], [fullTexts.slice(0, 1), 'estimate the next 1 second'],
        'a number shorter than the first piece still lays one piece');
-    assert(Math.abs(rq.end - cut) < 0.006, 'up to where the next begins: ' + rq.end);
-    eq(r.said.text, `the one piece in the next ${tenth(cut - a)} s (to ${clock(cut)}) estimated from the sound; `
+    check(Math.abs(rq.end - cut) < 0.006, 'up to where the next begins: ' + rq.end);
+    softEq(r.said.text, `the one piece in the next ${tenth(cut - a)} s (to ${clock(cut)}) estimated from the sound; `
                     + 'nothing outside that stretch moved', 'and says so, in the singular');
     await shut();
   }
   {
     const r = await stretchOnce('50');
     const rq = r.asked[0] || {};
-    eq([rq.texts, Math.abs(rq.end - r.b0.t1[3]) < 0.006], [fullTexts, true],
+    softEq([rq.texts, Math.abs(rq.end - r.b0.t1[3]) < 0.006], [fullTexts, true],
        'a number past the end asks exactly what "estimate the rest" asks');
-    assert(/^3 pieces after this estimated from the sound — .*; nothing to the left of it moved \(the closest boundary to the next 50 seconds is the end, so this is the whole rest\)$/
+    check(/^3 pieces after this estimated from the sound — .*; nothing to the left of it moved \(the closest boundary to the next 50 seconds is the end, so this is the whole rest\)$/
              .test(r.said.text), 'and the status says it was the rest: ' + r.said.text);
     await shut();
   }
 
   console.log('   the number is not kept: a sheet opens on "estimate the rest"');
   await byEar();
-  eq([await restLabel(bp), await boxOf(bp, 'value')],
+  softEq([await restLabel(bp), await boxOf(bp, 'value')],
      ['estimate the rest', ''], 'reopened, the box is empty and the button says the rest');
-  eq(await bp.evaluate(() => JSON.stringify(Object.keys(localStorage).sort())), keysBefore,
+  softEq(await bp.evaluate(() => JSON.stringify(Object.keys(localStorage).sort())), keysBefore,
      'and nothing about it is on this device');
   await shut();
   answer = null;
@@ -1536,7 +1528,7 @@ for name in os.listdir(out):
     console.log('   and the real answer, from lib/wavealign.py through serve.py');
     answer = null;
     await byEar();
-    assert(await soundLive(bp), 'by the sound is live');
+    check(await soundLive(bp), 'by the sound is live');
     const real0 = await linesOf(bp);
     await bp.click('.tl-band[data-i="1"]');
     const n3 = asked.length;
@@ -1546,24 +1538,24 @@ for name in os.listdir(out):
     const ok = await settled(bp, 60000);
     const real = await resp;
     const realSaid = await statOf(bp);
-    assert(ok && real && real.ok && !realSaid.bad,
+    check(ok && real && real.ok && !realSaid.bad,
            'the hub answers: ' + JSON.stringify(realSaid) + ' ' + JSON.stringify(real).slice(0, 200));
-    eq(asked.length - n3, 1, 'one request');
+    softEq(asked.length - n3, 1, 'one request');
     const r1 = await linesOf(bp);
-    eq([r1.t0[0], r1.t1[0], r1.t0[1]], [real0.t0[0], real0.t1[0], real0.t0[1]],
+    softEq([r1.t0[0], r1.t1[0], r1.t0[1]], [real0.t0[0], real0.t1[0], real0.t0[1]],
        'nothing to the left of the line moved, and the piece at it kept its start');
     let inOrder = true;
     for (let i = 1; i < r1.t0.length; i++) {
       if (!(r1.t0[i] < r1.t1[i]) || (i + 1 < r1.t0.length && r1.t1[i] > r1.t0[i + 1])) inOrder = false;
     }
-    assert(inOrder && r1.t1[3] <= real0.t1[3] + 0.001,
+    check(inOrder && r1.t1[3] <= real0.t1[3] + 0.001,
            'the pieces it laid are in order, inside the stretch: ' + JSON.stringify(r1));
-    assert(/pieces after this estimated from the sound/.test(realSaid.text), 'and it says so: ' + realSaid.text);
+    check(/pieces after this estimated from the sound/.test(realSaid.text), 'and it says so: ' + realSaid.text);
     await shut();
 
     console.log('   and over a stretch, from lib/wavealign.py through serve.py: nothing outside it moves');
     await byEar();
-    assert(await soundLive(bp), 'by the sound is live');
+    check(await soundLive(bp), 'by the sound is live');
     const real2 = await linesOf(bp);
     await bp.click('.tl-band[data-i="1"]');
     await boxIn(bp, '2.5');
@@ -1575,22 +1567,22 @@ for name in os.listdir(out):
     const ok2 = await settled(bp, 60000);
     const rr = await resp2;
     const said2 = await statOf(bp);
-    assert(ok2 && rr && rr.ok && !said2.bad,
+    check(ok2 && rr && rr.ok && !said2.bad,
            'the hub answers: ' + JSON.stringify(said2) + ' ' + JSON.stringify(rr).slice(0, 200));
-    eq(asked.length - n8, 1, 'one request');
+    softEq(asked.length - n8, 1, 'one request');
     const q8 = asked[asked.length - 1] || {};
-    assert(Math.abs(q8.start - real2.t0[1]) < 0.006 && Math.abs(q8.end - real2.t0[3]) < 0.006
+    check(Math.abs(q8.start - real2.t0[1]) < 0.006 && Math.abs(q8.end - real2.t0[3]) < 0.006
              && (q8.texts || []).length === 2,
            'about the two pieces up to the cut at the start of the third: ' + JSON.stringify([q8.start, q8.end]));
     const r4 = await linesOf(bp);
-    eq([r4.t0[0], r4.t1[0], r4.t0[1]], [real2.t0[0], real2.t1[0], real2.t0[1]],
+    softEq([r4.t0[0], r4.t1[0], r4.t0[1]], [real2.t0[0], real2.t1[0], real2.t0[1]],
        'nothing to the left of the line moved, and the piece at it kept its start');
-    eq([r4.t0[3], r4.t1[3]], [real2.t0[3], real2.t1[3]],
+    softEq([r4.t0[3], r4.t1[3]], [real2.t0[3], real2.t1[3]],
        'and the piece at the cut, with everything after it, is exactly as it was');
-    assert(r4.t0[1] < r4.t1[1] && r4.t0[2] < r4.t1[2] && r4.t1[1] <= r4.t0[2] + 0.001
+    check(r4.t0[1] < r4.t1[1] && r4.t0[2] < r4.t1[2] && r4.t1[1] <= r4.t0[2] + 0.001
              && r4.t1[2] <= real2.t0[3] + 0.001,
            'the two pieces it laid are in order, inside the stretch: ' + JSON.stringify(r4));
-    assert(said2.text.startsWith(`2 pieces in the next ${tenth(real2.t0[3] - real2.t0[1])} s (to ${clock(real2.t0[3])}) `
+    check(said2.text.startsWith(`2 pieces in the next ${tenth(real2.t0[3] - real2.t0[1])} s (to ${clock(real2.t0[3])}) `
                                  + 'estimated from the sound') && /; nothing outside that stretch moved$/.test(said2.text),
            'and it names the stretch: ' + said2.text);
     await shut();
@@ -1614,7 +1606,7 @@ for name in os.listdir(out):
     return {text: b.textContent, off: b.disabled,
             after: b.previousElementSibling && b.previousElementSibling.id};
   });
-  assert(hdr.text === 'the timings' && hdr.after === 'vidinfo',
+  check(hdr.text === 'the timings' && hdr.after === 'vidinfo',
          'it sits in the player header beside video info: ' + JSON.stringify(hdr.text));
   await vp.waitForFunction(() => {
     const f = document.querySelector('#film');
@@ -1623,12 +1615,12 @@ for name in os.listdir(out):
   const starts0 = await labs();
   await openSheet(vp, '#captimes');
   await vp.click('[data-x="all"]');
-  assert(await vp.evaluate(() => document.querySelectorAll('.tl-band').length) === starts0.length,
+  check(await vp.evaluate(() => document.querySelectorAll('.tl-band').length) === starts0.length,
          'one block per caption');
-  assert(!await vp.evaluate(() => !!document.querySelector('[data-x="split"]')),
+  check(!await vp.evaluate(() => !!document.querySelector('[data-x="split"]')),
          'and NO split button: a caption has a start and nothing to split from');
   await vp.waitForFunction(() => document.querySelector('.tl-strip.tl-drawn'), null, {timeout: 25000});
-  assert(await vp.evaluate(() => {
+  check(await vp.evaluate(() => {
     const c = document.querySelector('.tl-wave'), g = c.getContext('2d');
     let lit = 0;
     const d = g.getImageData(0, 0, c.width, c.height).data;
@@ -1642,15 +1634,15 @@ for name in os.listdir(out):
       .map(n => n.value.split(':').reduce((a, b) => a * 60 + +b, 0)));
   };
   const v1was = await vnums(1), v0was = await vnums(0);
-  assert(Math.abs(v0was[1] - v1was[0]) < 0.001,
+  check(Math.abs(v0was[1] - v1was[0]) < 0.001,
          'the one before ends exactly where this starts, because that is what it means');
   await vp.click('.tl-band[data-i="1"]');
   await vp.click('.tl-row[data-edge="s"] [data-e="s+1"]');
   const v1now = await vnums(1), v0now = await vnums(0);
-  assert(Math.abs(v1now[0] - (v1was[0] + 1)) < 0.02, 'a step of +1 moves it: ' + v1now[0]);
-  assert(Math.abs(v0now[1] - v1now[0]) < 0.001,
+  check(Math.abs(v1now[0] - (v1was[0] + 1)) < 0.02, 'a step of +1 moves it: ' + v1now[0]);
+  check(Math.abs(v0now[1] - v1now[0]) < 0.001,
          'and the one before follows, with no second number that could disagree');
-  eq(await vp.evaluate(() => document.querySelectorAll('.tl-gap').length), 0,
+  softEq(await vp.evaluate(() => document.querySelectorAll('.tl-gap').length), 0,
      'no silence can be opened between two captions at all');
 
   console.log('f) and the same keys, because it is the same editor');
@@ -1661,7 +1653,7 @@ for name in os.listdir(out):
   await vp.keyboard.press('.');
   const v1 = await vhere();
   await vp.keyboard.press(',');
-  assert(v1 !== v0 && (await vhere()) === v0,
+  check(v1 !== v0 && (await vhere()) === v0,
          'a video steps between captions with the same two keys: '
          + JSON.stringify([v0, v1]));
   // this film is 8 s long with three captions, so "fit" and "all" are the
@@ -1677,7 +1669,7 @@ for name in os.listdir(out):
   await vp.click('[data-x="in"]');
   await vp.click('[data-x="in"]');
   await vp.click('[data-x="fit"]');
-  assert(vbyKey !== vnarrow && vbyKey === await vspan(),
+  check(vbyKey !== vnarrow && vbyKey === await vspan(),
          `and F opens the view back to exactly what fit does: ${vnarrow} -> ${vbyKey}`);
 
   console.log('e) and it saves through /youtube/api/times');
@@ -1688,12 +1680,12 @@ for name in os.listdir(out):
   await vp.click('[data-x="save"]');
   await vp.waitForFunction(() => !document.querySelector('.tl-root'), null, {timeout: 25000});
   const said = await saidP;
-  assert(said && said.ok && said.moved === 1,
+  check(said && said.ok && said.moved === 1,
          'ONE caption moved, not the one before it as well: ' + JSON.stringify(said));
   const after = await labs();
-  assert(Math.abs(after[1] - vwant) < 0.6, 'the caption list was redrawn with it: ' + after[1]);
+  check(Math.abs(after[1] - vwant) < 0.6, 'the caption list was redrawn with it: ' + after[1]);
   const ann = await (await fetch(`${BASE}/youtube/videos/english/${VIDEO}/annotations.json`)).json();
-  assert(Math.abs(ann.segments[1].start - vwant) < 0.02,
+  check(Math.abs(ann.segments[1].start - vwant) < 0.02,
          'and annotations.json on disk agrees: ' + ann.segments[1].start);
   console.log('   and the same on a video, where a piece has one number');
   // after the save, on a freshly opened sheet: this moves SEVERAL captions
@@ -1717,12 +1709,12 @@ for name in os.listdir(out):
   await vp.keyboard.press('e');
   await vp.waitForTimeout(300);
   const vnow = await vall();
-  assert(Math.abs(vnow[0][0] - vwas[0][0]) < 0.001,
+  check(Math.abs(vnow[0][0] - vwas[0][0]) < 0.001,
          'the caption before the line keeps its start: ' + JSON.stringify([vwas[0], vnow[0]]));
-  assert(Math.abs(vnow[1][0] - vnow[0][1]) < 0.001,
+  check(Math.abs(vnow[1][0] - vnow[0][1]) < 0.001,
          'and the one after starts exactly where that one ends, as a caption always does: '
          + JSON.stringify([vnow[0], vnow[1]]));
-  assert(await vp.evaluate(() => document.querySelectorAll('.tl-gap').length) === 0,
+  check(await vp.evaluate(() => document.querySelectorAll('.tl-gap').length) === 0,
          'no silence was opened: a caption has one number and there is nothing to split');
   await vp.keyboard.press('Escape');
 
@@ -1743,20 +1735,20 @@ for name in os.listdir(out):
   await vp.evaluate(t => { document.querySelector('#film').currentTime = t; }, starts1[2] + 0.3);
   await vp.waitForFunction(() => document.querySelectorAll('.seg')[2].classList.contains('on-air'));
   const at3 = await whereOpen('third');
-  assert(at3.startsWith(await labText(2)) && !at3.startsWith(await labText(0)),
+  check(at3.startsWith(await labText(2)) && !at3.startsWith(await labText(0)),
          'with the playhead in the third caption the sheet opens on the third: ' + at3.slice(0, 30));
   await vp.evaluate(t => { document.querySelector('#film').currentTime = t; }, starts1[1] + 0.3);
   await vp.waitForFunction(() => document.querySelectorAll('.seg')[1].classList.contains('on-air'));
   const at2 = await whereOpen('second');
-  assert(at2.startsWith(await labText(1)),
+  check(at2.startsWith(await labText(1)),
          'moved to the second caption it opens on the second: ' + at2.slice(0, 30));
   await vp.evaluate(() => { document.querySelector('#film').currentTime = 0; });
   await vp.waitForFunction(() => document.querySelectorAll('.seg')[0].classList.contains('on-air'));
   const at1 = await whereOpen('first');
-  assert(at1.startsWith(await labText(0)),
+  check(at1.startsWith(await labText(0)),
          'and with the playhead at the start it opens on the first, as it always did: '
          + at1.slice(0, 30));
-  assert(/it opens at the caption you are on/.test(await vp.evaluate(() => document.getElementById('captimes').title)),
+  check(/it opens at the caption you are on/.test(await vp.evaluate(() => document.getElementById('captimes').title)),
          'and the button says so');
 
   console.log('i) a film estimates by the sound too, its captions one number each');
@@ -1774,25 +1766,25 @@ for name in os.listdir(out):
   });
   await openSheet(vp, '#captimes');
   await vp.click('[data-x="all"]');
-  assert(await soundLive(vp), 'by the sound is live on a film: the server draws its sound');
+  check(await soundLive(vp), 'by the sound is live on a film: the server draws its sound');
   await vp.click('[data-x="by-sound"]');
   const fwas = await linesOf(vp);
   await vp.click('.tl-band[data-i="1"]');
   await vp.keyboard.press('e');
-  assert(await settled(vp, 15000), 'the sheet says it is done');
+  check(await settled(vp, 15000), 'the sheet says it is done');
   const fq = vasked[vasked.length - 1] || {};
-  eq([vasked.length, fq.video, fq.kind, (fq.texts || []).length, 'wave' in fq],
+  softEq([vasked.length, fq.video, fq.kind, (fq.texts || []).length, 'wave' in fq],
      [1, VIDEO, 'point', 2, false],
      'one request, about this film, as captions (one number a piece), with no picture sent: '
      + 'the server reads the film itself');
   const fgot = await linesOf(vp);
   const fS = fq.start, fE = fq.end;
-  assert(Math.abs(fS - fwas.t0[1]) < 0.006, 'asked from the line in hand: ' + fS);
-  eq([fgot.t0[0], fgot.t0[1]], [fwas.t0[0], fwas.t0[1]],
+  check(Math.abs(fS - fwas.t0[1]) < 0.006, 'asked from the line in hand: ' + fS);
+  softEq([fgot.t0[0], fgot.t0[1]], [fwas.t0[0], fwas.t0[1]],
      'the caption before the line, and the one at it, keep their starts');
-  eq(fgot.t0[2], r2(fS + (fE - fS) * 0.45), 'the next starts where the answer says');
-  eq([fgot.t1[1], fgot.gaps], [fgot.t0[2], 0], 'and the one before runs until it, with no gap');
-  eq(await statOf(vp), {text: '2 pieces after this estimated from the sound — the boundary '
+  softEq(fgot.t0[2], r2(fS + (fE - fS) * 0.45), 'the next starts where the answer says');
+  softEq([fgot.t1[1], fgot.gaps], [fgot.t0[2], 0], 'and the one before runs until it, with no gap');
+  softEq(await statOf(vp), {text: '2 pieces after this estimated from the sound — the boundary '
                               + 'between them sits in a pause it heard; nothing to the left of '
                               + 'it moved', bad: false}, 'the status says so');
   await vp.keyboard.press('Escape');
@@ -1823,25 +1815,25 @@ for name in os.listdir(out):
   };
   {
     const f = await filmSheet('1');
-    assert(f.filled, 'the box is there on the player\'s sheet too');
-    eq([f.at.t0[1], f.at.t0[2]], [3, 5], 'the captions the film has, as this test counts on them');
-    eq(f.label, 'estimate the next 1 second', 'the button says it');
+    check(f.filled, 'the box is there on the player\'s sheet too');
+    softEq([f.at.t0[1], f.at.t0[2]], [3, 5], 'the captions the film has, as this test counts on them');
+    softEq(f.label, 'estimate the next 1 second', 'the button says it');
     const fq3 = f.asked[0] || {};
-    eq([f.asked.length, fq3.video, fq3.kind, (fq3.texts || []).length, fq3.start, fq3.end],
+    softEq([f.asked.length, fq3.video, fq3.kind, (fq3.texts || []).length, fq3.start, fq3.end],
        [1, VIDEO, 'point', 1, 3, 5],
        'one request, as captions: the one caption inside the stretch, from the line to the next start');
-    eq([f.got.t0, f.got.gaps], [f.at.t0, 0], 'a shorter number than the first caption still lays one: nothing moved');
-    eq(f.said.text, 'the one piece in the next 2 s (to 0:05.00) estimated from the sound; nothing outside that stretch moved',
+    softEq([f.got.t0, f.got.gaps], [f.at.t0, 0], 'a shorter number than the first caption still lays one: nothing moved');
+    softEq(f.said.text, 'the one piece in the next 2 s (to 0:05.00) estimated from the sound; nothing outside that stretch moved',
        'and it says so');
     await vp.keyboard.press('Escape');
     const g = await filmSheet('100');
     const fq4 = g.asked[0] || {};
-    eq([(fq4.texts || []).length, fq4.start, Math.abs(fq4.end - g.at.t1[2]) < 0.006], [2, 3, true],
+    softEq([(fq4.texts || []).length, fq4.start, Math.abs(fq4.end - g.at.t1[2]) < 0.006], [2, 3, true],
        'a number past the end is the rest: both captions after the line, to the end of the film');
-    eq([g.got.t0[0], g.got.t0[1], g.got.t0[2]],
+    softEq([g.got.t0[0], g.got.t0[1], g.got.t0[2]],
        [g.at.t0[0], g.at.t0[1], r2(3 + (g.at.t1[2] - 3) * Math.pow(0.5, 1.5))],
        'the caption before the line, and the one at it, keep their starts; the next is the answer\'s');
-    assert(/^2 pieces after this estimated from the sound — .*; nothing to the left of it moved \(the closest boundary to the next 100 seconds is the end, so this is the whole rest\)$/
+    check(/^2 pieces after this estimated from the sound — .*; nothing to the left of it moved \(the closest boundary to the next 100 seconds is the end, so this is the whole rest\)$/
              .test(g.said.text), 'and the status says it was the rest: ' + g.said.text);
     await vp.keyboard.press('Escape');
   }
@@ -1892,10 +1884,10 @@ for name in os.listdir(out):
     const b = document.querySelector('[data-x="wave"]');
     return {there: !!b, hidden: b && b.hidden, off: b && b.disabled, why: b && b.title};
   });
-  assert(offer.there && !offer.hidden, 'the offer to draw the sound is there');
-  assert(!offer.off && /takes as long as the recording does/.test(offer.why),
+  check(offer.there && !offer.hidden, 'the offer to draw the sound is there');
+  check(!offer.off && /takes as long as the recording does/.test(offer.why),
          'live on a browser that can record a tab, and saying what it costs first');
-  assert(await yp.evaluate(() => !!document.querySelector('.tl-strip.tl-plain')),
+  check(await yp.evaluate(() => !!document.querySelector('.tl-strip.tl-plain')),
          'the strip says it has no waveform rather than pretending to one');
   const undrawnYT = await yp.evaluate(() => {
     const s = document.querySelector('[data-x="by-sound"]');
@@ -1903,32 +1895,32 @@ for name in os.listdir(out):
             pressed: ['by-text', 'by-sound'].map(x =>
               document.querySelector(`[data-x="${x}"]`).getAttribute('aria-pressed'))};
   });
-  assert(undrawnYT.off && /draw the sound first/.test(undrawnYT.why),
+  check(undrawnYT.off && /draw the sound first/.test(undrawnYT.why),
          'i) by the sound is grey on a video not drawn yet, and says to draw it first -- '
          + undrawnYT.why);
-  eq(undrawnYT.pressed, ['true', 'false'], 'so E goes by the text, though by the sound is the one kept');
+  softEq(undrawnYT.pressed, ['true', 'false'], 'so E goes by the text, though by the sound is the one kept');
   // a view that comes back with no picture is followed by one question for
   // a short stretch, in case the sound CAN be drawn here and only that view
   // could not: on a video never drawn that finds nothing either, and it
   // stays grey, saying the same
   await yp.click('[data-x="all"]');
-  await yp.waitForTimeout(800);
+  await yp.waitForTimeout(800);   // the one follow-up question for a short stretch goes out and comes back with nothing
   const allYT = await yp.evaluate(() => {
     const s = document.querySelector('[data-x="by-sound"]');
     return {off: s.disabled, why: s.title};
   });
-  assert(allYT.off && /draw the sound first/.test(allYT.why),
+  check(allYT.off && /draw the sound first/.test(allYT.why),
          'with "all" pressed and the question for a short stretch answered, still grey, '
          + 'and still says to draw the sound first -- ' + allYT.why);
   await yp.click('.tl-band[data-i="1"]');
   await yp.click('.tl-row[data-edge="s"] [data-e="s+1"]');
-  eq(await yp.evaluate(() => document.querySelectorAll('.tl-at')[0].value), '0:07.00',
+  softEq(await yp.evaluate(() => document.querySelectorAll('.tl-at')[0].value), '0:07.00',
      'and a caption still moves by its steps with no picture at all');
   await yp.keyboard.press('e');
   await yp.waitForTimeout(300);
-  assert(/estimated afresh by the text/.test((await statOf(yp)).text),
+  check(/estimated afresh by the text/.test((await statOf(yp)).text),
          'E goes by the text: ' + (await statOf(yp)).text);
-  eq(yasked.length, 0, 'asking the server nothing');
+  softEq(yasked.length, 0, 'asking the server nothing');
   await yp.keyboard.press('Escape');
 
   // the card kit reads navigator.userAgentData.brands and never a UA string
@@ -1939,7 +1931,7 @@ for name in os.listdir(out):
     const b = document.querySelector('[data-x="wave"]');
     return {off: b.disabled, why: b.title};
   });
-  assert(grey.off && /only Chrome and Edge/.test(grey.why),
+  check(grey.off && /only Chrome and Edge/.test(grey.why),
          'on a browser that cannot record a tab it is grey, in the card kit\'s own words');
   await yp.keyboard.press('Escape');
 
@@ -1949,20 +1941,20 @@ for name in os.listdir(out):
   const kept = await (await fetch(`${BASE}/youtube/api/waveform`, {
     method: 'POST', headers: {'Content-Type': 'application/json'},
     body: JSON.stringify({video: YT, rate: 20, peaks})})).json();
-  assert(kept.ok && kept.buckets === 800, 'it is kept: ' + JSON.stringify(kept));
+  check(kept.ok && kept.buckets === 800, 'it is kept: ' + JSON.stringify(kept));
   for (const [body, want, what] of [
       [{video: YT, rate: 9000, peaks: [1]}, 400, 'a rate nobody could have recorded'],
       [{video: 'nope', rate: 20, peaks: [1]}, 404, 'a video that is not there'],
       [{video: YT, rate: 20, peaks: []}, 400, 'a waveform with nothing in it']]) {
     const r = await fetch(`${BASE}/youtube/api/waveform`, {
       method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify(body)});
-    assert(r.status === want, what + ' is refused: ' + r.status);
+    check(r.status === want, what + ' is refused: ' + r.status);
   }
   await yp.goto(`${BASE}/youtube/v/${YT}/`);
   await openSheet(yp, '#captimes');
   await yp.click('[data-x="all"]');
   await yp.waitForFunction(() => document.querySelector('.tl-strip.tl-drawn'), null, {timeout: 20000});
-  assert(await yp.evaluate(() => {
+  check(await yp.evaluate(() => {
     const b = document.querySelector('[data-x="wave"]');
     return !b || b.hidden;
   }), 'it no longer offers to draw what is already drawn');
@@ -1977,32 +1969,32 @@ for name in os.listdir(out):
       for (let y = 0; y < h; y++) if (d[y * 4 + 3] > 0) n++; return n; };
     return {loud: col(at(11)), quiet: col(at(30))};
   });
-  assert(shape.loud > 20, 'what the recording heard at 11 s is drawn tall: ' + shape.loud);
-  assert(shape.quiet < shape.loud / 3, 'and the silence at 30 s is flat: ' + shape.quiet);
+  check(shape.loud > 20, 'what the recording heard at 11 s is drawn tall: ' + shape.loud);
+  check(shape.quiet < shape.loud / 3, 'and the silence at 30 s is flat: ' + shape.quiet);
 
   console.log('i) drawn, the same video estimates by the sound, sending what it recorded');
-  assert(await soundLive(yp), 'by the sound is live now that there is a picture');
-  eq(await pressedOn(yp), ['false', 'true'], 'and the choice kept is the one in force');
+  check(await soundLive(yp), 'by the sound is live now that there is a picture');
+  softEq(await pressedOn(yp), ['false', 'true'], 'and the choice kept is the one in force');
   const ywas = await linesOf(yp);
   await yp.click('.tl-band[data-i="1"]');
   await yp.keyboard.press('e');
-  assert(await settled(yp, 15000), 'the sheet says it is done');
+  check(await settled(yp, 15000), 'the sheet says it is done');
   const yq = yasked[yasked.length - 1] || {};
-  eq([yasked.length, yq.video, yq.kind, (yq.texts || []).length], [1, YT, 'point', 5],
+  softEq([yasked.length, yq.video, yq.kind, (yq.texts || []).length], [1, YT, 'point', 5],
      'one request, about this video, with the five captions after the line');
   const w = yq.wave || {};
   // caption 1 starts at 6 s and the stretch runs to the end of the video (40
   // s): the numbers kept are one every 50 ms, the 120th heard at 6 s
-  eq([yq.start, yq.end, w.rate, w.start, (w.peaks || []).length], [6, 40, 20, 6, 680],
+  softEq([yq.start, yq.end, w.rate, w.start, (w.peaks || []).length], [6, 40, 20, 6, 680],
      'and the picture of the stretch it recorded sent with it, at its own rate, from 6 s');
-  assert(JSON.stringify(w.peaks) === JSON.stringify(peaks.slice(120, 800)),
+  check(JSON.stringify(w.peaks) === JSON.stringify(peaks.slice(120, 800)),
          'the numbers as they were kept, untouched: the loud stretch at '
          + JSON.stringify([(w.peaks || []).indexOf(1), (w.peaks || []).lastIndexOf(1)]));
   const ygot = await linesOf(yp);
-  eq([ygot.t0[0], ygot.t0[1]], [ywas.t0[0], ywas.t0[1]],
+  softEq([ygot.t0[0], ygot.t0[1]], [ywas.t0[0], ywas.t0[1]],
      'nothing to the left of the line moved, nor the start of the caption at it');
-  eq(ygot.t0.slice(2), [12.8, 19.6, 26.4, 33.2], 'and the rest start where the answer says');
-  assert(/^5 pieces after this estimated from the sound — 2 of the 4 boundaries sit in a pause/
+  softEq(ygot.t0.slice(2), [12.8, 19.6, 26.4, 33.2], 'and the rest start where the answer says');
+  check(/^5 pieces after this estimated from the sound — 2 of the 4 boundaries sit in a pause/
            .test((await statOf(yp)).text), 'the status says so: ' + (await statOf(yp)).text);
   await yp.keyboard.press('Escape');
 
@@ -2015,40 +2007,36 @@ for name in os.listdir(out):
   });
   await openSheet(yp, '#captimes');
   await yp.click('[data-x="all"]');
-  assert(await soundLive(yp), 'by the sound is live');
+  check(await soundLive(yp), 'by the sound is live');
   const y0 = await linesOf(yp);
-  eq(y0.t0, [0, 6, 12, 18, 24, 30], 'the captions the video has, as this test counts on them');
+  softEq(y0.t0, [0, 6, 12, 18, 24, 30], 'the captions the video has, as this test counts on them');
   await yp.click('.tl-band[data-i="1"]');
-  assert(await boxIn(yp, '10'), 'the box is there');
+  check(await boxIn(yp, '10'), 'the box is there');
   await boxDo(yp, 'Enter');
-  eq(await restLabel(yp), 'estimate the next 10 seconds', 'the button says it');
+  softEq(await restLabel(yp), 'estimate the next 10 seconds', 'the button says it');
   await yp.keyboard.press('e');
-  assert(await settled(yp, 15000), 'the sheet says it is done');
+  check(await settled(yp, 15000), 'the sheet says it is done');
   const yq2 = y2[y2.length - 1] || {};
   const yw2 = yq2.wave || {};
   // the line at 6 s; the cuts are 12, 18, 24, 30 and 40; 6 + 10 = 16 is
   // nearer 18 than 12, so the stretch is the two captions between
-  eq([y2.length, yq2.video, yq2.kind, (yq2.texts || []).length, yq2.start, yq2.end],
+  softEq([y2.length, yq2.video, yq2.kind, (yq2.texts || []).length, yq2.start, yq2.end],
      [1, YT, 'point', 2, 6, 18], 'one request: the two captions inside the stretch, from 6 s to 18 s');
-  eq([yw2.rate, yw2.start, (yw2.peaks || []).length], [20, 6, 241],
+  softEq([yw2.rate, yw2.start, (yw2.peaks || []).length], [20, 6, 241],
      'and the picture sent is the stretch\'s only: one number every 50 ms, from 6 s to 18 s and the one after');
-  assert(JSON.stringify(yw2.peaks) === JSON.stringify(peaks.slice(120, 361)),
+  check(JSON.stringify(yw2.peaks) === JSON.stringify(peaks.slice(120, 361)),
          'the numbers as they were kept, untouched');
   const y1 = await linesOf(yp);
-  eq(y1.t0, [0, 6, r2(6 + 12 * Math.pow(0.5, 1.5)), 18, 24, 30],
+  softEq(y1.t0, [0, 6, r2(6 + 12 * Math.pow(0.5, 1.5)), 18, 24, 30],
      'the caption at the cut, and every one after it, start exactly where they did');
-  eq((await statOf(yp)).text, '2 pieces in the next 12 s (to 0:18.00) estimated from the sound — the boundary '
+  softEq((await statOf(yp)).text, '2 pieces in the next 12 s (to 0:18.00) estimated from the sound — the boundary '
        + 'between them sits in a pause it heard; nothing outside that stretch moved', 'the status says so');
   await yp.keyboard.press('Escape');
   await yp.close();
 
-  assert(errors.length === 0, 'no page threw anything: ' + JSON.stringify(errors));
-  console.log(`\ntimings: ${passed} checks passed`);
-  if (failed) throw Error(failed + ' failed');
+  check(errors.length === 0, 'no page threw anything: ' + JSON.stringify(errors));
 } finally {
   await browser.close();
-  try { hub.kill(); } catch (_) {}
-  await hub.status;
-  await Deno.remove(TMP, {recursive: true});
+  await hub.stop();
 }
-Deno.exit(failed ? 1 : 0);
+done();

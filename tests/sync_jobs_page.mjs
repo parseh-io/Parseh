@@ -8,31 +8,15 @@ import { chromium } from 'npm:playwright-core@1.52.0';
 // on, a book card's build button is pressed through the real lib/parseh.js: the panel says
 // why B cannot and offers "Send to A"; pressed, it follows the job to "done", the page's own
 // toast says "built", and the PDF A built is on B's disk.
+import { startServer } from './lib/server.mjs';
+import { check, done, failed as fail, sleep, until } from './lib/check.mjs';
 const root = await Deno.realPath(new URL('..', import.meta.url));
 Deno.chdir(root);
-const PY = Deno.env.get('PARSEH_PYTHON') || 'python3';
-const TMP = await Deno.makeTempDir({prefix: 'parseh-jobs-page-'});
-let passed = 0;
-const failed = [];
-const check = (v, m) => { if (v) { passed++; console.log('  ok', m); } else { failed.push(m); console.log('  FAIL', m); } };
-const sleep = ms => new Promise(r => setTimeout(r, ms));
-function freePort() {
-  const l = Deno.listen({hostname: '127.0.0.1', port: 0});
-  const p = l.addr.port;
-  l.close();
-  return p;
-}
 const FAKE = {deadline: 20, caps_ttl: 1, timeout: 4, run_seconds: 3};
-function start(name, caps) {
-  const tree = `${TMP}/${name}`, port = freePort();
-  Deno.mkdirSync(tree);
-  const log = Deno.openSync(`${TMP}/${name}.log`, {write: true, create: true});
-  const proc = new Deno.Command(PY, {args: ['tests/sync_harness.py', 'serve', tree, String(port)],
-    env: {SYNC_JOBS_FAKE: JSON.stringify({...FAKE, caps}), PARSEH_PARENT_PID: String(Deno.pid)}, stdout: log.writable ? 'piped' : 'null',
-    stderr: 'piped'}).spawn();
-  proc.stdout.pipeTo(log.writable);
-  proc.stderr.pipeTo(Deno.openSync(`${TMP}/${name}.err`, {write: true, create: true}).writable);
-  return {name, tree, port, proc};
+async function start(name, caps) {
+  const srv = await startServer({harness: 'tests/sync_harness.py', args: ['serve', '{tree}', '{port}'],
+    env: {SYNC_JOBS_FAKE: JSON.stringify({...FAKE, caps}), PARSEH_PARENT_PID: String(Deno.pid)}});
+  return {name, tree: srv.tree, port: srv.port, srv};
 }
 async function post(inst, route, body) {
   const r = await fetch(`http://127.0.0.1:${inst.port}${route}`, {method: 'POST',
@@ -40,19 +24,15 @@ async function post(inst, route, body) {
   return {status: r.status, j: await r.json()};
 }
 async function up(inst) {
-  for (let i = 0; i < 300; i++) {
-    try { const r = await post(inst, '/settings/api/devices/state'); if (r.status === 200 && r.j.this.key) return; }
-    catch (e) { /* not yet */ }
-    await sleep(300);
-  }
-  throw new Error(inst.name + ' never came up: ' + TMP);
+  await until(async () => { const r = await post(inst, '/settings/api/devices/state'); return r.status === 200 && r.j.this.key; },
+              inst.name + ' to answer with its key', {ms: 90000, every: 300});
 }
 const write = (p, t) => { Deno.mkdirSync(p.replace(/\/[^/]*$/, ''), {recursive: true}); Deno.writeTextFileSync(p, t); };
 
-const A = start('A', {latex: true, reader: true});
-const B = start('B', {latex: false, reader: true});
-let browser;
+let browser, A, B;
 try {
+  A = await start('A', {latex: true, reader: true});
+  B = await start('B', {latex: false, reader: true});
   await up(A); await up(B);
   const offer = (await post(A, '/settings/api/devices/pair-start')).j;
   const paired = await post(B, '/settings/api/devices/pair-enter',
@@ -85,10 +65,8 @@ try {
   page.on('response', r => { if (r.status() >= 400 && !(r.status() === 409 && /__build$/.test(r.url()))) errors.push(r.status() + ' ' + r.url()); });
   const res = await page.goto(`http://localhost:${B.port}/books/cards.html`);
   check(res && res.status() === 200, 'the page with the card is served: ' + (res && res.status()));
-  await page.waitForFunction(() => !!window.ParsehJobs, null, {timeout: 15000})
-    .catch(e => { throw new Error(e.message + ' -- ' + errors.join(' / ') + ' -- ' +
-      'scripts'); });
-  check(true, 'lib/jobs.js loaded beside lib/parseh.js');
+  await until(() => page.evaluate(() => !!window.ParsehJobs), 'lib/jobs.js loaded beside lib/parseh.js',
+              {ms: 15000, show: async () => errors.join(' / ')});
   await page.click('button.card-build');
   const panel = page.locator('.pj-panel');
   await panel.waitFor({timeout: 20000});
@@ -138,12 +116,9 @@ try {
         "the page's own poll of __build/status heard \"done\"");
   check(errors.length === 0, 'no error in the page: ' + errors.join(' / '));
 } catch (e) {
-  failed.push(String(e && e.stack || e));
-  console.log('  FAIL', e);
+  fail(String(e && e.stack || e));
 } finally {
   if (browser) await browser.close();
-  for (const i of [A, B]) { try { i.proc.kill('SIGTERM'); await i.proc.status; } catch (e) { /* gone */ } }
-  if (!Deno.env.get('KEEP_JOBS_PAGE')) await Deno.remove(TMP, {recursive: true}).catch(() => {});
+  for (const i of [A, B]) if (i) await i.srv.stop().catch(e => fail(String(e && e.message || e)));
 }
-console.log(`\n${passed} passed, ${failed.length} failed`);
-Deno.exit(failed.length ? 1 : 0);
+done();

@@ -36,60 +36,21 @@
 //  c)  at 1280 and 390 px in the light, sepia and dark themes: nothing outside the window, every control reachable
 //  d)  no page error, no console error, no native dialog
 import {chromium} from 'npm:playwright-core@1.52.0';
+import { assert, done, eq, failed, sleep, until } from './lib/check.mjs';
+import { startServer } from './lib/server.mjs';
 
-const root = await Deno.realPath(new URL('..', import.meta.url));
-const python = Deno.env.get('PARSEH_PYTHON') || 'python3';
 const modes = (Deno.env.get('STUDIO_PROMPT_MODES') || 'studio,parseh').split(',');
 const SHOTS = Deno.env.get('STUDIO_PROMPT_SHOTS') || '';
 const KEEP = !!Deno.env.get('STUDIO_PROMPT_KEEPGOING');
 const ONLY = (Deno.env.get('STUDIO_PROMPT_ONLY') || '').split(',').filter(Boolean);
 if (SHOTS) await Deno.mkdir(SHOTS, {recursive: true});
-let passed = 0;
-const failed = [];
-const assert = (v, m) => { if (!v) throw Error('FAIL: ' + m); passed++; console.log('  ok', m); };
-const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
-const eq = (got, want, m) => assert(same(got, want),
-  m + (same(got, want) ? '' : ': got ' + JSON.stringify(got) + ' want ' + JSON.stringify(want)));
-const sleep = ms => new Promise(r => setTimeout(r, ms));
-async function until(fn, what, ms = 10000) {
-  const end = Date.now() + ms;
-  for (;;) {
-    let v;
-    try { v = await fn(); } catch (_) { v = false; }
-    if (v) return v;
-    if (Date.now() > end) throw Error('FAIL: timed out: ' + what);
-    await sleep(40);
-  }
-}
 async function section(name, what, fn) {
   if (ONLY.length && !ONLY.includes(name)) return;
   console.log(`\n-- ${name}) ${what}`);
   try { await fn(); } catch (e) {
     if (!KEEP) throw e;
-    failed.push(name);
-    console.log('  FAILED', name, String(e.message).split('\n')[0]);
+    failed(`section ${name}: ` + String(e.message).split('\n')[0]);
   }
-}
-
-async function startHarness(mode) {
-  const proc = new Deno.Command(python, {args: [root + '/tests/studio_harness.py', mode], cwd: root,
-                                         stdout: 'piped', stderr: 'piped'}).spawn();
-  const log = [];
-  (async () => {
-    const r = proc.stderr.pipeThrough(new TextDecoderStream()).getReader();
-    for (;;) { const {value, done} = await r.read(); if (done) break; log.push(value); }
-  })();
-  const reader = proc.stdout.pipeThrough(new TextDecoderStream()).getReader();
-  let buf = '', info = null;
-  while (!info) {
-    const {value, done} = await reader.read();
-    if (done) throw Error(`harness (${mode}) exited before READY:\n` + buf + log.join(''));
-    buf += value;
-    const m = buf.match(/READY (\{.*\})\n/);
-    if (m) info = JSON.parse(m[1]);
-  }
-  (async () => { for (;;) { const r = await reader.read(); if (r.done) break; } })();
-  return {proc, info, log};
 }
 
 // "12,500", the way the page says an exact count (an oracle of its own: four lines)
@@ -99,7 +60,8 @@ const norm = s => s.replace(/\n*$/, '\n');
 async function suite(mode) {
   const full = mode === 'studio';
   console.log(`\n==== ${mode} ====`);
-  const {proc, info, log} = await startHarness(mode);
+  const srv = await startServer({harness: 'tests/studio_harness.py', args: [mode], ready: 'READY'});
+  const info = srv.info;
   const origin = `http://127.0.0.1:${info.port}`, base = info.studio;
   const url = p => origin + base + p;
   const get = async p => { const r = await fetch(url(p)); return {status: r.status, data: await r.json()}; };
@@ -448,7 +410,7 @@ async function suite(mode) {
         const ids = (u.searchParams.get('boxes') || '').split(',').filter(Boolean);
         u.searchParams.set('boxes', ids.filter(id => id !== NEW.id).join(','));
         if (!ids.length) u.searchParams.delete('boxes');
-        if (slow > 0 && ids.includes('math') && !ids.includes('latex')) { slow--; held.push('slow'); await sleep(900); }
+        if (slow > 0 && ids.includes('math') && !ids.includes('latex')) { slow--; held.push('slow'); await sleep(900); }   // the stub's slow answer: held 0.9 s so the fast one overtakes it
         const res = await route.fetch({url: u.toString()});
         const j = await res.json();
         j.boxes.push({...NEW, on: ids.includes(NEW.id)});
@@ -475,7 +437,7 @@ async function suite(mode) {
       // prompt, and it must never be drawn -- not even for the moment it takes the page to ask again and put it right
       const lenOld = norm((await promptRoute('fa', {boxes: [...lesson.boxes, 'math']})).prompt).length;
       await page.evaluate(() => { window.__lens = []; window.__t = setInterval(() => window.__lens.push(document.querySelector('#prompt-text').value.length), 4); });
-      await sleep(1300);
+      await sleep(1300);   // the sampling window: longer than the slow answer's 0.9 s, so its arrival is sampled
       const lens = await page.evaluate(() => { clearInterval(window.__t); return window.__lens; });
       assert(lens.length > 100 && !lens.includes(lenOld), `the slow answer, made for the choice before, was never drawn (${lens.length} samples of the box)`);
       s = await read(page);
@@ -767,11 +729,9 @@ async function suite(mode) {
     });
   } finally {
     await browser.close();
-    proc.kill('SIGTERM');
-    try { await proc.status; } catch (_) { /* gone */ }
+    await srv.stop();
   }
 }
 
 for (const mode of modes) await suite(mode);
-console.log(`\n${passed} ok, ${failed.length} sections failed${failed.length ? ': ' + failed.join(', ') : ''}`);
-if (failed.length) Deno.exit(1);
+done();

@@ -23,24 +23,12 @@
 //   STARTER_MEDIA_MODES=studio (or parseh) runs one; SHOTS=<dir> saves screenshots
 import {chromium} from 'npm:playwright-core@1.52.0';
 import {Buffer} from 'node:buffer';
+import { assert, done, until } from './lib/check.mjs';
+import { startServer } from './lib/server.mjs';
 
 const root = await Deno.realPath(new URL('..', import.meta.url));
-const python = Deno.env.get('PARSEH_PYTHON') || 'python3';
 const modes = (Deno.env.get('STARTER_MEDIA_MODES') || 'studio,parseh').split(',');
 const SHOTS = Deno.env.get('SHOTS') || '';
-let passed = 0;
-const assert = (v, m) => { if (!v) throw Error('FAIL: ' + m); passed++; console.log('  ok', m); };
-const sleep = ms => new Promise(r => setTimeout(r, ms));
-async function until(fn, what, ms = 20000) {      // (a wait for something to be so: how long it is given is how long a slow computer is)
-  const end = Date.now() + ms;
-  for (;;) {
-    let v;
-    try { v = await fn(); } catch (_) { v = false; }
-    if (v) return v;
-    if (Date.now() > end) throw Error('FAIL: timed out: ' + what);
-    await sleep(60);
-  }
-}
 const ASSETS = root + '/markdown/exlex/starters/assets';
 const SHIPPED = {'images/starter-apple.svg': await Deno.readFile(`${ASSETS}/images/starter-apple.svg`),
                  'images/starter-house.svg': await Deno.readFile(`${ASSETS}/images/starter-house.svg`),
@@ -75,27 +63,6 @@ prompt: What is it?
 :::
 `;
 
-async function startHarness(mode) {
-  const proc = new Deno.Command(python, {args: [root + '/tests/studio_harness.py', mode], cwd: root,
-                                         stdout: 'piped', stderr: 'piped'}).spawn();
-  const log = [];
-  (async () => {
-    const r = proc.stderr.pipeThrough(new TextDecoderStream()).getReader();
-    for (;;) { const {value, done} = await r.read(); if (done) break; log.push(value); }
-  })();
-  const reader = proc.stdout.pipeThrough(new TextDecoderStream()).getReader();
-  let buf = '', info = null;
-  while (!info) {
-    const {value, done} = await reader.read();
-    if (done) throw Error(`harness (${mode}) exited before READY:\n` + buf + log.join(''));
-    buf += value;
-    const m = buf.match(/READY (\{.*\})\n/);
-    if (m) info = JSON.parse(m[1]);
-  }
-  (async () => { for (;;) { const r = await reader.read(); if (r.done) break; } })();
-  return {proc, info, log};
-}
-
 /* Every picture and player in the sheet, as the browser has it: where it
    loads from, whether it loaded, and whether it is on the screen, seen. */
 async function media(page) {
@@ -120,7 +87,8 @@ async function media(page) {
 
 async function suite(mode) {
   console.log(`\n== ${mode} ==`);
-  const {proc, info, log} = await startHarness(mode);
+  const srv = await startServer({harness: 'tests/studio_harness.py', args: [mode], ready: 'READY'});
+  const info = srv.info;
   const origin = `http://127.0.0.1:${info.port}`, base = info.studio;
   const url = p => origin + base + p;
   const browser = await chromium.launch({executablePath: Deno.env.get('CHROME_BIN'), headless: true});
@@ -391,17 +359,16 @@ async function suite(mode) {
     // a player the page leaves mid-answer (it had what it needed, or the page
     // moved on) closes its connection under the server, which may say so with
     // a traceback: that is the browser's doing, and anything else is not
-    const raised = [...log.join('').matchAll(/Traceback[\s\S]*?\n(\w[\w.]*(?:Error|Exception)\b[^\n]*)/g)].map(m => m[1]);
+    const raised = [...srv.log().matchAll(/Traceback[\s\S]*?\n(\w[\w.]*(?:Error|Exception)\b[^\n]*)/g)].map(m => m[1]);
     const bad = raised.filter(e => !/^(BrokenPipeError|ConnectionResetError|ConnectionAbortedError)\b/.test(e));
-    const told = (log.join('').match(/Traceback/g) || []).length;
+    const told = (srv.log().match(/Traceback/g) || []).length;
     assert(!bad.length && raised.length === told,
-           'no traceback in the server log but a listener leaving ' + JSON.stringify(raised) + ' ' + log.join('').slice(-3000));
+           'no traceback in the server log but a listener leaving ' + JSON.stringify(raised) + ' ' + srv.log().slice(-3000));
   } finally {
     await browser.close();
-    try { proc.kill('SIGTERM'); } catch (_) {}
-    await proc.status;
+    await srv.stop();
   }
 }
 
 for (const mode of modes) await suite(mode);
-console.log(`\nstudio_starter_media: ${passed} checks passed`);
+done();

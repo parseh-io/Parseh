@@ -1,5 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 import { chromium } from 'npm:playwright-core@1.52.0';
+import { assert, done, eq } from './lib/check.mjs';
+import { startServer } from './lib/server.mjs';
 // Run: CHROME_BIN=/path/to/chrome PARSEH_PYTHON=/path/to/python3 deno run --allow-all tests/tex_specials.mjs
 //      PARSEH_KEEP=1 keeps the temporary tree
 //
@@ -22,12 +24,6 @@ Deno.chdir(root);
 const PY = Deno.env.get('PARSEH_PYTHON') || 'python3';
 const TMP = await Deno.makeTempDir({prefix: 'parseh-tex-specials-'});
 const td = new TextDecoder();
-let passed = 0;
-const assert = (v, m) => { if (!v) throw Error('FAIL: ' + m); passed++; console.log('  ok', m); };
-const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
-const eq = (got, want, m) => assert(same(got, want),
-  m + (same(got, want) ? '' : ': got ' + JSON.stringify(got) + ' want ' + JSON.stringify(want)));
-const sleep = ms => new Promise(r => setTimeout(r, ms));
 
 async function run(cmd, args) {
   const o = await new Deno.Command(cmd, {args, cwd: root, stdout: 'piped', stderr: 'piped'}).output();
@@ -37,18 +33,6 @@ async function py(code, ...args) {
   const r = await run(PY, ['-c', code, ...args]);
   if (r.code) throw Error(r.err || r.out);
   return r.out;
-}
-function freePort() {
-  const l = Deno.listen({hostname: '127.0.0.1', port: 0});
-  const p = l.addr.port;
-  l.close();
-  return p;
-}
-function drain(stream, sink) {
-  (async () => {
-    const r = stream.pipeThrough(new TextDecoderStream()).getReader();
-    for (;;) { const {value, done} = await r.read(); if (done) break; sink.push(value); }
-  })();
 }
 
 const BUILD = String.raw`
@@ -185,19 +169,13 @@ const MEANING = 'half & half, 100% {sure} ~ ^ _ # $ \\ done';
 
 const errors = [];
 let hub = null, browser = null;
-const log = [];
 try {
   const B0 = JSON.parse((await py(BUILD, TMP)).trim().split('\n').pop());
-  const port = freePort();
-  hub = new Deno.Command(PY, {args: ['-c', SERVE, TMP, String(port)], cwd: root,
-                              stdout: 'piped', stderr: 'piped'}).spawn();
-  drain(hub.stdout, log); drain(hub.stderr, log);
-  const B = `http://127.0.0.1:${port}`;
-  for (const t = Date.now();;) {
-    try { const r = await fetch(B + '/clips/api/status'); await r.body?.cancel(); if (r.ok) break; } catch (_) {}
-    if (Date.now() - t > 60000) throw Error('the hub did not start:\n' + log.join(''));
-    await sleep(250);
-  }
+  // the hub's script, written out so the launcher can start it as a harness (it was `python -c SERVE`)
+  await Deno.writeTextFile(TMP + '/serve_hub.py', SERVE);
+  hub = await startServer({harness: TMP + '/serve_hub.py', args: [TMP, '{port}'], ready: '/clips/api/status'});
+  const port = hub.port;
+  const B = hub.base;
   browser = await chromium.launch({executablePath: Deno.env.get('CHROME_BIN'), headless: true});
   const context = await browser.newContext({viewport: {width: 1280, height: 900}});
   await context.route(/^https?:\/\/(?!127\.0\.0\.1[:/])/, route => route.abort());
@@ -256,7 +234,7 @@ try {
       throw Error(`FAIL: ${bk.code}: "Make the draft" did not open the reader -- the page says ${JSON.stringify(said)}`);
     }
     await readerReady(page);
-    assert(true, `${bk.code}: "Make the draft" took the text with % & $ # _ { } in it and opened the reader`);
+    eq(page.url(), B + readerUrl, `${bk.code}: "Make the draft" took the text with % & $ # _ { } in it and opened the reader`);
     const tex = await Deno.readTextFile(bookDir + '/ch1.tex');
     assert(tex.includes('50\\%') && tex.includes('R\\&D'), `${bk.code}: the chapter holds 50\\% and R\\&D`);
     let recs = await chunksOf(bookDir + '/ch1.tex');
@@ -298,14 +276,14 @@ try {
   }
 
   assert(!errors.length, 'no page threw or had a request refused: ' + errors.join('; '));
-  assert(!/Traceback/.test(log.join('')), 'no traceback in the hub\'s log');
+  assert(!/Traceback/.test(hub.log()), 'no traceback in the hub\'s log');
   const ownAfter = JSON.parse(await py(OWN, TMP));
   eq(ownAfter.digests, ownBefore.digests, 'the owner\'s config/, books/ and the fixtures are untouched');
-  console.log(`\ntex_specials: ${passed} checks passed`);
 } finally {
   if (errors.length) console.log('what the pages said:\n  ' + errors.join('\n  '));
   if (browser) await browser.close();
-  if (hub) { try { hub.kill('SIGTERM'); await hub.status; } catch (_) {} }
+  if (hub) await hub.stop();
   if (!Deno.env.get('PARSEH_KEEP')) await Deno.remove(TMP, {recursive: true}).catch(() => {});
   else console.log('kept ' + TMP);
 }
+done();

@@ -18,29 +18,10 @@
 //   CHROME_BIN=... PARSEH_PYTHON=python3 deno run --allow-all tests/studio_pdf_options.mjs
 //   SHOTS=<dir> saves the screenshots (the menu open, on a desktop and a phone)
 import {chromium} from 'npm:playwright-core@1.52.0';
+import { assert, done } from './lib/check.mjs';
+import { startServer } from './lib/server.mjs';
 
-const root = await Deno.realPath(new URL('..', import.meta.url));
-const python = Deno.env.get('PARSEH_PYTHON') || 'python3';
 const SHOTS = Deno.env.get('SHOTS') || '';
-let passed = 0;
-const assert = (v, m) => { if (!v) throw Error('FAIL: ' + m); passed++; console.log('  ok', m); };
-
-async function startHarness() {
-  const proc = new Deno.Command(python, {args: [root + '/tests/decks_harness.py', 'studio'], cwd: root,
-                                         stdout: 'piped', stderr: 'inherit'}).spawn();
-  const reader = proc.stdout.pipeThrough(new TextDecoderStream()).getReader();
-  let buf = '', info = null;
-  while (!info) {
-    const {value, done} = await reader.read();
-    if (done) throw Error('harness exited before READY:\n' + buf);
-    buf += value;
-    const m = buf.match(/READY (\{.*\})\n/);
-    if (m) info = JSON.parse(m[1]);
-  }
-  (async () => { for (;;) { const r = await reader.read(); if (r.done) break; } })();
-  return {proc, info};
-}
-
 const DOC = `---
 title: Printed exercises
 lang: en
@@ -70,8 +51,8 @@ const placed = el => el.evaluate(e => {
 const onScreen = p => p.hit && p.l >= 0 && p.r <= p.w && p.t >= 0 && p.b <= p.h;
 const noSideways = page => page.evaluate(() => document.documentElement.scrollWidth <= innerWidth);
 
-const {proc, info} = await startHarness();
-const B = `http://127.0.0.1:${info.port}`;
+const srv = await startServer({harness: 'tests/decks_harness.py', args: ['studio'], ready: 'READY'});
+const B = srv.base;
 const browser = await chromium.launch({executablePath: Deno.env.get('CHROME_BIN') || undefined, headless: true});
 try {
   const made = await (await fetch(`${B}/api/docs`, {method: 'POST', headers: {'Content-Type': 'application/json'},
@@ -195,9 +176,8 @@ try {
     assert(!perr.length, `${at}: no page errors (${perr.join('; ')})`);
     await pctx.close();
   }
-  console.log(`\n${passed} passed`);
 } finally {
   await browser.close();
-  try { proc.kill('SIGTERM'); } catch (_) { /* gone */ }
-  await proc.status;
+  await srv.stop();
 }
+done();

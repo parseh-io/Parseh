@@ -41,30 +41,12 @@
 //   NARROW_PARTS=b (or a, c) runs one part; SHOTS=<dir> saves the screenshots
 //   (the editor at each width, its menu open; the reading page's bars)
 import {chromium} from 'npm:playwright-core@1.52.0';
+import { assert, done } from './lib/check.mjs';
+import { startServer } from './lib/server.mjs';
 
-const root = await Deno.realPath(new URL('..', import.meta.url));
-const python = Deno.env.get('PARSEH_PYTHON') || 'python3';
 const SHOTS = Deno.env.get('SHOTS') || '';
 const PARTS = (Deno.env.get('NARROW_PARTS') || 'a,b,c').split(',');
-let passed = 0;
-const assert = (v, m) => { if (!v) throw Error('FAIL: ' + m); passed++; console.log('  ok', m); };
 const sleep = ms => new Promise(r => setTimeout(r, ms));
-
-async function startHarness() {
-  const proc = new Deno.Command(python, {args: [root + '/tests/decks_harness.py', 'studio'], cwd: root,
-                                         stdout: 'piped', stderr: 'inherit'}).spawn();
-  const reader = proc.stdout.pipeThrough(new TextDecoderStream()).getReader();
-  let buf = '', info = null;
-  while (!info) {
-    const {value, done} = await reader.read();
-    if (done) throw Error('harness exited before READY:\n' + buf);
-    buf += value;
-    const m = buf.match(/READY (\{.*\})\n/);
-    if (m) info = JSON.parse(m[1]);
-  }
-  (async () => { for (;;) { const r = await reader.read(); if (r.done) break; } })();
-  return {proc, info};
-}
 
 /* Where an element is, and whether a tap on its middle reaches it (a
    disabled button -- Undo with nothing to undo -- lets a tap through by
@@ -206,8 +188,9 @@ async function settle(page) {
   }));
 }
 
-const {proc, info} = await startHarness();
-const B = `http://127.0.0.1:${info.port}`;
+const srv = await startServer({harness: 'tests/decks_harness.py', args: ['studio'], ready: 'READY'});
+const info = srv.info;
+const B = srv.base;
 const browser = await chromium.launch({executablePath: Deno.env.get('CHROME_BIN') || undefined, headless: true});
 try {
   // ---------------------------------------------------------------- a) the editor's bar
@@ -687,9 +670,8 @@ try {
     assert(v.top && v.meta && v.bar && v.hide && !v.show, 'and the way back brings all three');
     await deskCtx.close();
   }
-  console.log(`\n${passed} passed`);
 } finally {
   await browser.close();
-  try { proc.kill('SIGTERM'); } catch (_) { /* gone */ }
-  await proc.status;
+  await srv.stop();
 }
+done();

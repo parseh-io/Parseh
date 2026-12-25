@@ -13,20 +13,12 @@ import { chromium } from 'npm:playwright-core@1.52.0';
 //      pressed, lib/jobs.js offers "Send to <partner>", follows the job, and the page shows A's drawing;
 //   2. Build PDF: the panel says why B cannot, "Send to <partner>", the job to "done", the page's own
 //      toast "PDF built", and the PDF A built is on B's disk.
+import { startServer } from './lib/server.mjs';
+import { check, done, failed as fail, sleep, until } from './lib/check.mjs';
 const root = await Deno.realPath(new URL('..', import.meta.url));
 Deno.chdir(root);
 const PY = Deno.env.get('PARSEH_PYTHON') || 'python3';
 const TMP = await Deno.makeTempDir({prefix: 'parseh-jobs-latex-page-', dir: Deno.env.get('TMPDIR') || undefined});
-let passed = 0;
-const failed = [];
-const check = (v, m) => { if (v) { passed++; console.log('  ok', m); } else { failed.push(m); console.log('  FAIL', m); } };
-const sleep = ms => new Promise(r => setTimeout(r, ms));
-function freePort() {
-  const l = Deno.listen({hostname: '127.0.0.1', port: 0});
-  const p = l.addr.port;
-  l.close();
-  return p;
-}
 function which(name) {
   for (const d of (Deno.env.get('PATH') || '').split(':')) {
     try { if (Deno.statSync(`${d}/${name}`).isFile) return `${d}/${name}`; } catch (e) { /* not here */ }
@@ -46,15 +38,10 @@ function pathWithoutTex() {
   }).join(':');
 }
 const FAKE = JSON.stringify({deadline: 60, caps_ttl: 1, timeout: 8});
-function start(name, env) {
-  const tree = `${TMP}/${name}`, port = freePort();
-  Deno.mkdirSync(tree);
-  const log = Deno.openSync(`${TMP}/${name}.log`, {write: true, create: true});
-  const proc = new Deno.Command(PY, {args: ['tests/sync_harness.py', 'serve', tree, String(port)],
-    env: {SYNC_JOBS_FAKE: FAKE, PARSEH_PARENT_PID: String(Deno.pid), ...env}, stdout: 'piped', stderr: 'piped'}).spawn();
-  proc.stdout.pipeTo(log.writable);
-  proc.stderr.pipeTo(Deno.openSync(`${TMP}/${name}.err`, {write: true, create: true}).writable);
-  return {name, tree, port, proc};
+async function start(name, env) {
+  const srv = await startServer({harness: 'tests/sync_harness.py', args: ['serve', '{tree}', '{port}'],
+    env: {SYNC_JOBS_FAKE: FAKE, PARSEH_PARENT_PID: String(Deno.pid), ...env}});
+  return {name, tree: srv.tree, port: srv.port, srv};
 }
 async function post(inst, route, body) {
   const r = await fetch(`http://localhost:${inst.port}${route}`, {method: 'POST',
@@ -63,12 +50,8 @@ async function post(inst, route, body) {
   return {status: r.status, j: await r.json().catch(() => ({}))};
 }
 async function up(inst) {
-  for (let i = 0; i < 300; i++) {
-    try { const r = await post(inst, '/settings/api/devices/state'); if (r.status === 200 && r.j.this.key) return; }
-    catch (e) { /* not yet */ }
-    await sleep(300);
-  }
-  throw new Error(inst.name + ' never came up: ' + TMP);
+  await until(async () => { const r = await post(inst, '/settings/api/devices/state'); return r.status === 200 && r.j.this.key; },
+              inst.name + ' to answer with its key', {ms: 90000, every: 300});
 }
 const write = (p, t) => { Deno.mkdirSync(p.replace(/\/[^/]*$/, ''), {recursive: true}); Deno.writeTextFileSync(p, t); };
 function findDir(top, name) {
@@ -96,10 +79,10 @@ d.save("main.pdf")
 open("main.log", "w").write("a stand-in for xelatex\\n")
 `);
 Deno.chmodSync(`${fakebin}/xelatex`, 0o755);
-const A = start('A', {SYNC_BUILDS_FAKE: '{}', PATH: `${fakebin}:${Deno.env.get('PATH')}`});
-const B = start('B', {SYNC_BUILDS_FAKE: JSON.stringify({no_tex: true}), PATH: pathWithoutTex()});
-let browser;
+let browser, A, B;
 try {
+  A = await start('A', {SYNC_BUILDS_FAKE: '{}', PATH: `${fakebin}:${Deno.env.get('PATH')}`});
+  B = await start('B', {SYNC_BUILDS_FAKE: JSON.stringify({no_tex: true}), PATH: pathWithoutTex()});
   await up(A); await up(B);
   const offer = (await post(A, '/settings/api/devices/pair-start')).j;
   const paired = await post(B, '/settings/api/devices/pair-enter',
@@ -179,12 +162,10 @@ try {
   check(/PDF ✓/.test(badge), 'the page shows the build: ' + badge.replace(/\s+/g, ' ').slice(0, 80));
   check(errors.length === 0, 'no error in the page: ' + errors.join(' / '));
 } catch (e) {
-  failed.push(String(e && e.stack || e));
-  console.log('  FAIL', e);
+  fail(String(e && e.stack || e));
 } finally {
   if (browser) await browser.close();
-  for (const i of [A, B]) { try { i.proc.kill('SIGTERM'); await i.proc.status; } catch (e) { /* gone */ } }
+  for (const i of [A, B]) if (i) await i.srv.stop().catch(e => fail(String(e && e.message || e)));
   if (!Deno.env.get('KEEP_JOBS_PAGE')) await Deno.remove(TMP, {recursive: true}).catch(() => {});
 }
-console.log(`\n${passed} passed, ${failed.length} failed`);
-Deno.exit(failed.length ? 1 : 0);
+done();
