@@ -758,6 +758,78 @@ class TheEndingAfterANamesApostropheLeavesTheName(TheAnalyzersReadingOfTheWordAs
     test_never_after_a_pronoun_after_a_hyphen = test_without_the_analyzer_nothing_changes = None
 
 
+class TheDoorShowsTheWordAsItsClassReadsIt(TheAnalyzersReadingOfTheWordAsItselfChooses):
+    """THE ORDER THE DICTIONARY DOOR SHOWS (quoted=True, the new lookup): the same entries, nothing lost, in an order a
+    property gives (the read of seed 1231: 21 function words and auxiliaries answered by a homograph first, the right
+    entry in the list).  Where the analyzer reads the typed word as a word of a CLOSED class (ADP, CCONJ, SCONJ, DET,
+    PRON, AUX, PART), the entries of that lemma and class first (Spanish y: the conjunction before the letter; Italian
+    sono: essere, the verb, before sono, the noun).  A letter's or a symbol's entry after every word's.  An entry
+    written as the word before one reached through a spelling (Persian از before آز).  The lexicon (quoted=False, the
+    glossing's) and the established lookup keep the dictionary's order."""
+
+    READ = {"y": [("y", "CCONJ")], "sono": [("essere", "AUX")]}
+    ROWS = (("es", (("y", "sym"), ("y", "cconj"), ("y", "adv")), ()),
+            ("it", (("sono", "noun"), ("essere", "noun"), ("essere", "verb"), ("sapere", "noun"), ("sapere", "verb")),
+             (("sono", "essere"),)),
+            ("fa", (("آز", "noun"), ("از", "adp"), ("اگر", "sym"), ("آگر", "noun")), ()),
+            ("de", (("Schule", "noun"), ("schulen", "verb")), (("schule", "schulen"),)))
+
+    def door(self, code, form, on=True, quoted=True):
+        with resolve.reader(code, on):
+            return [(e["headword"], e["pos"]) for e in owndict.entries(code, form, quoted=quoted)]
+
+    def test_a_conjunction_before_the_letter(self):
+        self.assertEqual(self.door("es", "y"), [("y", "cconj"), ("y", "adv"), ("y", "sym")])
+
+    def test_an_auxiliary_by_its_verb(self):
+        self.assertEqual(self.door("it", "sono")[0], ("essere", "verb"))
+
+    def test_as_written_before_a_spelling(self):
+        self.assertEqual(self.door("fa", "از"), [("از", "adp"), ("آز", "noun")])
+
+    def test_a_capital_is_no_spelling_the_door_can_tell(self):
+        # schule typed in lower case: Schule (its capital folded) keeps its place before a form row
+        self.assertEqual(self.door("de", "schule"), [("Schule", "noun"), ("schulen", "verb")])
+
+    def test_a_word_tagged_as_a_symbol_is_no_letter(self):
+        # Persian tags حرف, its function words, sym: اگر is no letter, and keeps its place
+        self.assertEqual(self.door("fa", "اگر"), [("اگر", "sym"), ("آگر", "noun")])
+
+    def test_a_content_word_keeps_the_dictionarys_order(self):
+        self.assertEqual(self.door("it", "sapere"), [("sapere", "noun"), ("sapere", "verb")])
+
+    def test_nothing_is_lost(self):
+        for code, w in (("es", "y"), ("it", "sono"), ("fa", "از")):
+            self.assertEqual(sorted(self.door(code, w)), sorted(self.door(code, w, quoted=False)))
+
+    def test_the_lexicon_and_the_established_lookup_keep_the_order(self):
+        self.assertEqual(self.door("es", "y", quoted=False), [("y", "sym"), ("y", "cconj"), ("y", "adv")])
+        self.assertEqual(self.door("es", "y", on=False)[0], ("y", "sym"))
+
+    test_the_word_read_as_itself = test_the_word_read_as_another_lemma = None
+    test_never_after_a_pronoun_after_a_hyphen = test_without_the_analyzer_nothing_changes = None
+
+
+class ACapitalWithoutItsApostropheIsNotPeeled(TheAnalyzersReadingOfTheWordAsItselfChooses):
+    """TURKISH WRITES A NAME'S ENDING AFTER AN APOSTROPHE (İstanbul'da, Suriye'de), so a word typed with a capital and
+    no apostrophe that no dictionary holds is a name it lacks, never a common word with an ending: it is not peeled
+    (rules' "peel_capital_needs_apostrophe", Turkish; the read of seed 1231 at the door: Kabila -> kabil, Anna -> an).
+    The same word typed in lower case is peeled as before.  The ending after the apostrophe is peeled as before.
+    Where the caller gives the sentence, the sentence's reading decides, not this rule."""
+
+    READ = {}
+    ROWS = (("tr", (("kabil", "adj"),), ()),)
+
+    def test_a_capital_without_an_apostrophe(self):
+        self.assertEqual(self.pos("tr", "Kabila"), [])
+
+    def test_the_same_word_in_lower_case(self):
+        self.assertEqual(self.pos("tr", "kabila"), [("kabil", "adj")])
+
+    test_the_word_read_as_itself = test_the_word_read_as_another_lemma = None
+    test_never_after_a_pronoun_after_a_hyphen = test_without_the_analyzer_nothing_changes = None
+
+
 class TheWordReadInItsSentence(TheAnalyzersReadingOfTheWordAsItselfChooses):
     """WHERE THE CALLER HAS THE WORD'S SENTENCE (the glossing: w["_token"], the analyzer's Token over the word in the
     analysis of its sentence), the lookup reads the word as the sentence does, through the same rules
@@ -959,6 +1031,12 @@ class AContentWordBeforeItsClitics(Own):
 
     def test_the_clitic_is_not_the_forms_lemma(self):
         self.assertEqual(self.found("insegnarvi", [("insegnarre", "VERB"), ("vi", "PRON")]), [])
+
+    def test_a_piece_without_a_lemma_beside_the_clitic(self):
+        # the analyzer cuts the token into a word whose lemma it does not give and a clitic: the clitic's lemma is
+        # still not the form's (Persian همه‌اش, سوزانش: never او, the pronoun ـش writes; the read of seed 1231)
+        self.assertEqual(self.found("vista", [(None, "NOUN"), ("vi", "PRON")]), [])
+        self.assertEqual(self.found("vista", [(None, "PRON"), ("vi", "PRON")]), [])
 
     def test_the_analyzers_part_of_speech_first(self):
         self.assertEqual(self.found("datemi", [("dare", "VERB"), ("mi", "PRON")]), [("dare", "verb")])

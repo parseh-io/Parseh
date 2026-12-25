@@ -258,6 +258,8 @@ def rules(code):
                             and a word that never inflects is no analyzer lemma of another form (find);
     "analyzer_name_is_itself"  a name is its own lemma: the analyzer's lemma read as a name, or an entry that is a
                             name, answers only for the form itself (find);
+    "peel_capital_needs_apostrophe"  a word typed with a capital and no apostrophe is never peeled, where no sentence
+                            is given (find: Turkish writes a name's ending after an apostrophe, Kabila is no kabil);
     "peel_as_written"       [peel rule classes]: the word one of them leaves answers only as written, never through
                             its form rows (find: Turkish Sisi'ye, never sis by sisi);
     "analyzer_itself_after" [peel rule classes]: after one of them, the analyzer's reading of the word left AS ITSELF
@@ -542,7 +544,10 @@ def _read_tokens(code, form, toks, upos):
         # it are its clitics, never the form's lemma (Italian insegnarvi is insegnare, never vi)
         ws = [w for w in t.get("words") or () if w.get("lemma")]
         content = {w["lemma"] for w in ws if (w.get("upos") or "").lower() in _CONTENT}
-        if len(ws) > 1 and content:
+        # a piece whose lemma the analyzer does not give stands beside the clitic as its host (Persian همه‌اش,
+        # سوزانش: the host's lemma not given, the clitic ـش's او is still no lemma of the form; the read of seed 1231)
+        host = len(t.get("words") or ()) > 1 and any(not w.get("lemma") for w in t.get("words") or ())
+        if (len(ws) > 1 and content) or host:
             clitic = {w["lemma"] for w in ws if (w.get("upos") or "").lower() in _FUNCTION} - content
             got = [l for l in got if l not in clitic]
         # each lemma's part of speech, as the analyzer says it: its syntactic word's, else a reading's
@@ -906,6 +911,11 @@ def find(code, form, *, sources=None, variety=None, analyze=True, forms_too=Fals
         # (lookup.pos_allowed): the Persian glide ی of a verb never on بی‌انگیزه, a noun.  A route whose written hits
         # are all refused asks its form rows only once no route has landed (بینداز -> انداز, a noun here and a form
         # row of انداختن), so that a later route's word comes first (میبایست -> بایست, not ایستادن by be-)
+        if rules(code).get("peel_capital_needs_apostrophe") and form[:1].isupper() and \
+                not re.search(r"['\u2019]", form) and _sentence_tokens(lc, form) is None:
+            # a name's ending is written after an apostrophe (Turkish İstanbul'da): a capital with none, that no
+            # dictionary holds, is a name it lacks, never a common word with an ending (Kabila: no kabil)
+            continue
         refused = []
         for r in (_safe_routes(form, L) if known else _affix_routes(form, L)):
             ok = _pos_check(r, kind, c, engine)
@@ -942,6 +952,60 @@ def find(code, form, *, sources=None, variety=None, analyze=True, forms_too=Fals
         # a peel (Turkish Obama -> oba, Persian مارتین -> مار, German Babak -> Bubatz: the reads of 12-25).  Only
         # where the caller gives the sentence (in_sentence): the bare word is read as before
         got = [cd for cd in got if (cd["how"] or [{}])[-1].get("step") in ("as-written", "spelling", "redirect")]
+    return got
+
+
+# THE ORDER THE DICTIONARY DOOR SHOWS (a0.8.7, the read of seed 1231): the analyzer's part of speech of a CLOSED class,
+# in the entries' words (an auxiliary is its verb's entry); a letter's or a symbol's entry is no word's
+_CLOSED = {"adp": ("adp", "prep", "postp", "contraction"), "cconj": ("cconj", "sconj", "conj"),
+           "sconj": ("cconj", "sconj", "conj"), "det": ("det", "article"), "pron": ("pron",),
+           "aux": ("verb", "aux"), "part": ("part", "particle")}
+_LETTER = frozenset(("sym", "symbol", "letter", "character"))
+
+
+def shown_order(code, form, entries):
+    """THE ORDER IN WHICH THE DOOR SHOWS `entries` of the typed word `form` (owndict.entries(quoted=True) under the new
+    lookup): the same entries, nothing added or lost, ordered by three properties, in turn: (1) where the installed
+    analyzer reads the word, alone or as another lemma, as a word of a closed class (a preposition, a conjunction,
+    an article, a pronoun, an auxiliary, a particle), the entries of that lemma and class first (Spanish y, the
+    conjunction before the letter; Italian sono, essere the verb before sono the noun); (2) a letter's entry (one
+    character) after every word's; (3) an entry written as the word before one reached through a spelling that
+    changes more than its capitals (Persian از before آز), the two trading places only with each other.  Otherwise
+    the order find gave."""
+    if len(entries) < 2:
+        return entries
+    try:
+        lemmas = [form] + [l for l in _lemmas(code, form) if l != form]
+    except Exception:           # noqa: BLE001  an analyzer that breaks is not there
+        lemmas = [form]
+    closed = []
+    for l in lemmas:
+        u = (_upos(code, form, l) or "").lower()
+        if u in _CLOSED:
+            closed.append((_fold(code, l), _CLOSED[u]))
+
+    def letter(e):
+        # a letter's entry: of a letter's part of speech AND one character (Persian tags حرف, its function words, sym)
+        return (e.get("pos") or "").lower() in _LETTER and len(e.get("headword") or "") == 1
+
+    def rank(e):
+        pos = (e.get("pos") or "").lower()
+        hw = _fold(code, e.get("headword") or "")
+        return (0 if not closed or any(hw == l and pos in ps for l, ps in closed) else 1, 1 if letter(e) else 0)
+    got = [e for _i, e in sorted(enumerate(entries), key=lambda ie: (rank(ie[1]), ie[0]))]
+    # as written before a spelling, among those two alone (each keeps the other entries' places): a spelling that
+    # changes more than the capitals (Persian آز, marks; never German Schule for schule, a case the door cannot tell)
+    def spelled(e):
+        steps = [h.get("step") for h in e.get("how") or ()]
+        if "spelling" not in steps:
+            return None if "as-written" not in steps or len(steps) > 1 else 0
+        hw = e.get("headword") or ""
+        return None if hw.casefold() == form.casefold() else 1
+    for group in dict.fromkeys(rank(e) for e in got):       # within one rank only: (1) and (2) come first
+        slots = [k for k, e in enumerate(got) if rank(e) == group and spelled(e) is not None]
+        part = sorted((got[k] for k in slots), key=spelled)
+        for k, e in zip(slots, part):
+            got[k] = e
     return got
 
 

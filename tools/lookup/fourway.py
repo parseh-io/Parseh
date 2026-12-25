@@ -5,13 +5,10 @@ that DRIVES THE LOOKUP AS THE PRODUCT DOES (docs/lookup-by-language.md, "The rea
 
 Sentences of prose are drawn at random (the seed) from the Words door's pair database, as tools/lookup/sentences.py
 draws them; in each, ONE word is drawn at random among its words, and it gets FOUR answers:
-  reader/established, reader/new  the sentence glossed by the engine (its analysis of the sentence, then
-                                  glossunits.units, as the glossing does), and the own-language entry the reader
-                                  would show for that word: the entry its unit names where that is the language's
-                                  own (glossunits._own_whole), else, among its unit's lemma's own entries as
-                                  written (glosslexicon's own senses: owndict.entries(lemma, via_forms=False)), the
-                                  first of the part of speech the sentence's analysis gives the word, else the
-                                  first (a stand-in for the glossing's vote, which weighs the part of speech);
+  reader/established, reader/new  THE PAGE'S OWN ANSWER: the sentence read by glossing.read_sentence (the
+                                  engine's analysis, units and vote, gloss English), the word's chosen sense and
+                                  the equivalent it gives, wherever that sense came from (the bilingual
+                                  dictionary, the English tables, the language's own);
   door/established, door/new      the word typed alone into the Dictionary door: the first entry owndict.entries
                                   gives the bare word.
 Each under the established lookup and under the new (resolve.reader).  A form of an earlier read (--skip) is never
@@ -41,6 +38,7 @@ for o in opts:
 code, seed, N = args[0], int(args[1]), int(opts["--n"])
 lookup, owndict = common.setup(args[2] if len(args) > 2 else None)
 import analyzer  # noqa: E402
+import glossing  # noqa: E402
 import glossunits  # noqa: E402
 import resolve  # noqa: E402
 
@@ -81,26 +79,6 @@ def shown(e):
             "source": e.get("source"), "via": e.get("via") or ""}
 
 
-def _pos_fits(pos, upos):
-    p = (pos or "").lower()
-    u = resolve._POS_AS_ENGINE.get((upos or "").lower(), (upos or "").lower())
-    return bool(u) and (p == u or {p, u} <= {"verb", "aux"} or {p, u} <= {"name", "propn", "noun"} and u != "noun")
-
-
-def reader_answer(u, on, upos):
-    """The own entry the reader shows for the word of unit `u`, under the lookup `on`: the one its unit names where
-    that is the language's own, else, among its lemma's own entries as written, the first of the part of speech the
-    sentence's analysis gives the word (the glossing's vote weighs the part of speech), else the first."""
-    with resolve.reader(code, on):
-        ent = u.get("entry")
-        if isinstance(ent, (list, tuple)) and len(ent) == 2 and ent[0] == "own":
-            return shown(owndict.entry(code, ent[1])), "own-whole"
-        lemma = u.get("lemma") or ""
-        es = owndict.entries(code, lemma, via_forms=False) if lemma else []
-        fit = [e for e in es if _pos_fits(e.get("pos"), upos)]
-        return shown((fit or es or [None])[0]), "lemma"
-
-
 def door_answer(word, on):
     with resolve.reader(code, on):
         es = owndict.entries(code, word, quoted=True)
@@ -108,46 +86,58 @@ def door_answer(word, on):
 
 
 WORDISH = re.compile(r"[^\W\d_]")
-out, drawn, seen, names, reach = [], 0, set(), 0, 0
+
+
+def page_answer(r, span):
+    """What the page shows for the word at `span` of the sentence read by glossing.read_sentence: its chosen sense
+    (from the bilingual dictionary, the English tables or the language's own) and the equivalent it gives."""
+    w = next((w for w in r["words"] if w["span"][0] <= span[0] < w["span"][1]), None)
+    if not w:
+        return None
+    sn = w.get("sense") or {}
+    if not sn and not w.get("equivalent"):
+        return None
+    return {"headword": w.get("lemma") or "", "pos": (w.get("upos") or "").lower(),
+            "senses": [x for x in ((w.get("equivalent") or "") + (" — " + sn["definition"][:180] if sn.get("definition")
+                                                                   else ""),) if x],
+            "source": sn.get("source") or "", "via": ""}
+
+
+out, drawn, seen, names, reach, own_shown = [], 0, set(), 0, 0, 0
 for pid in ids:
     if len(out) >= N:
         break
     src, coll = db.execute("SELECT %s, coll FROM xpair WHERE id = ?" % side, (pid,)).fetchone()
     drawn += 1
-    try:
-        a = analyzer.analyze(code, src, syntax=True)
-        a = a if a.ok else None
-    except Exception:           # noqa: BLE001  as the glossing: an analyzer that breaks is not there
-        a = None
-    us = {}
+    rs = {}
     for on in (False, True):
         with resolve.reader(code, on):
-            us[on] = glossunits.units(code, src, a)
+            rs[on] = glossing.read_sentence(code, "en", src, None, None, None, None)
     cands = []
-    for u in us[False]:
-        text = src[u["span"][0]:u["span"][1]]
-        if len(u.get("pieces") or ()) == 1 and WORDISH.search(text) and text not in skip and text not in seen:
-            cands.append((u, text))
+    for w in rs[False]["words"]:
+        text = src[w["span"][0]:w["span"][1]]
+        if len((w.get("unit") or {}).get("pieces") or [w["span"]]) == 1 and WORDISH.search(text) \
+                and text not in skip and text not in seen:
+            cands.append((w, text))
     if not cands:
         continue
-    u0, word = rnd.choice(cands)
-    u1 = next((u for u in us[True] if u["span"] == u0["span"]), None) or \
-        next((u for u in us[True] if u["span"][0] <= u0["span"][0] < u["span"][1]), u0)
+    w0, word = rnd.choice(cands)
     seen.add(word)
-    upos = next((w.upos for t in (a.tokens if a else ()) if t.start < u0["span"][1] and t.end > u0["span"][0]
-                 for w in t.parsed() if w.upos), "")
-    r_est, how_est = reader_answer(u0, False, upos)
-    r_new, how_new = reader_answer(u1, True, upos)
-    name = (u1.get("sort") or "") == "name" or (u1.get("kind") or "") == "name"
+    r_est, r_new = page_answer(rs[False], w0["span"]), page_answer(rs[True], w0["span"])
+    unit = w0.get("unit") or {}
+    name = (unit.get("sort") or "") == "name" or (unit.get("kind") or "") == "name"
     names += name
-    reach += r_new is not None
+    reach += bool(r_new)
+    own_shown += bool(r_new and r_new["source"] == "own")
     out.append({"n": len(out) + 1, "sentence": src, "word": word, "collection": coll, "pair": pid,
-                "unit": {"lemma": u1.get("lemma"), "kind": u1.get("kind"), "sort": u1.get("sort"), "name": name,
-                         "upos": upos},
-                "reader": {"established": r_est, "new": r_new, "how": [how_est, how_new]},
+                "span": w0["span"],
+                "unit": {"lemma": w0.get("lemma"), "kind": unit.get("kind"), "sort": unit.get("sort"), "name": name,
+                         "upos": w0.get("upos")},
+                "reader": {"established": r_est, "new": r_new, "how": ["page", "page"]},
                 "door": {"established": door_answer(word, False), "new": door_answer(word, True)}})
     print(len(out), word, file=sys.stderr, flush=True)
-counts = dict(COUNT, sentences_glossed=drawn, items=len(out), reader_reach_new=reach, names=names)
+counts = dict(COUNT, sentences_glossed=drawn, items=len(out), reader_answered_new=reach, names=names,
+              reader_own_sense_shown=own_shown)
 json.dump({"code": code, "seed": seed, "collections": COLLS, "sentences_drawn": drawn, "skipped_forms": len(skip),
            "counts": counts, "items": out},
           open(common.work("read", "%s.%d.fourway.json" % (code, seed)), "w"), ensure_ascii=False, indent=0)

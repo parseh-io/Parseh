@@ -1271,7 +1271,8 @@ def entries(code, word, *, via_forms=True, usual_first=False, quoted=False, toke
     with resolve.in_sentence(code, word, token):
         got = _entries(code, word, via_forms, usual_first)
     if quoted:
-        return got
+        # the door's own order under the new lookup (resolve.shown_order): the same entries, never the lexicon's
+        return resolve.shown_order(code, word, got) if resolve.new_lookup(code) and not usual_first else got
     never = {"%s.%s" % (code, x["key"]) for x in _all(code) if x.get("derive") is False}
     return [e for e in got if e.get("source") not in never] if never else got
 
