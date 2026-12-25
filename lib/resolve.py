@@ -1088,7 +1088,69 @@ def shown_order(code, form, entries):
         part = sorted((got[k] for k in slots), key=spelled)
         for k, e in zip(slots, part):
             got[k] = e
-    return got
+    return _case_by_corpus(code, form, got)
+
+
+_CASE = {}
+
+
+def _capital_share(code, form):
+    """How the language's own sentences write `form` in the middle of a sentence: the share with a capital, of up to
+    300 sentences of an installed pair database (corpus/<key>-*.db, the language the source side, or *-<key>.db the
+    target), the first word of a sentence left out; None where none is installed or none holds the word."""
+    k = (code, form)
+    if k in _CASE:
+        return _CASE[k]
+    import corpus
+    key = languages.get_or_default(code).key
+    share = None
+    try:
+        names = sorted(os.listdir(corpus.CORPUS_DIR))
+    except OSError:
+        names = []
+    dbs = [(n, "src") for n in names if n.startswith(key + "-") and n.endswith(".db") and n.count(".") == 1] + \
+          [(n, "dst") for n in names if n.endswith("-%s.db" % key) and n.count(".") == 1]
+    for name, side in dbs:
+        try:
+            c = sqlite3.connect("file:%s?mode=ro" % os.path.join(corpus.CORPUS_DIR, name), uri=True)
+            ids = [r[0] for r in c.execute("SELECT pair_id FROM tok WHERE word = ? LIMIT 300", (form.casefold(),))]
+            cap = low = 0
+            if ids:
+                rx = re.compile(r"(?<!\w)(%s)(?!\w)" % re.escape(form), re.I)
+                for (t,) in c.execute("SELECT %s FROM pair WHERE id IN (%s)" % (side, ",".join(map(str, ids)))):
+                    for m in rx.finditer(t or ""):
+                        before = t[:m.start()].rstrip()
+                        if not before or before[-1] in ".!?:\"\u201e\u00ab\u00bb\u2013-":
+                            continue
+                        if m.group(1)[:1].isupper():
+                            cap += 1
+                        else:
+                            low += 1
+            c.close()
+        except sqlite3.Error:
+            continue
+        if cap + low:
+            share = cap / (cap + low)
+            break
+    _CASE[k] = share
+    return share
+
+
+def _case_by_corpus(code, form, got):
+    """M18 (round three): a word typed in lower case in a language whose rules say case_by_corpus (German, where a
+    noun is written with its capital): where the language's sentences write it in lower case more often than not
+    (neue, jemanden), its lower-case headwords go first, before the nouns its capital reaches (Neue, Jemand); where
+    they write it with a capital (schule), or no database is installed, the order as it was."""
+    if not rules(code).get("case_by_corpus") or len(got) < 2 or form != form.lower():
+        return got
+    low = [e for e in got if (e.get("headword") or "")[:1].islower()]
+    if not low or (got[0].get("headword") or "")[:1].islower():
+        return got
+    share = _capital_share(code, form)
+    if share is None or share >= 0.5:
+        return got
+    ids = {id(e) for e in low}
+    return low + [e for e in got if id(e) not in ids]
 
 
 def _named_in_sentence(code, form):

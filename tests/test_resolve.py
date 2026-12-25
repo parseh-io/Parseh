@@ -1404,3 +1404,64 @@ class APrefixWrittenApartIsNotPeeled(Own):
 
     def test_another_word_is(self):
         self.assertEqual(self.heads("کتابی"), ["کتاب"])
+
+
+class ALowerCaseWordByHowTheCorpusWritesIt(Own):
+    """M18 (round three, the coordinator's point 3): German typed in lower case.  neue is a form of neu, and Neue, the
+    noun, is reached through the capital; schule is Schule, and also a form of schulen.  What tells them apart is how
+    the language's own sentences write the word in the middle of a sentence: neue with a small letter (0 of 298 in
+    the Words door's German sentences), schule with a capital (301 of 301).  Where a pair database of the language
+    is installed and the language's rules say case_by_corpus, a word typed in lower case that the sentences write in
+    lower case more often than not shows its lower-case headwords first; else, and with no database, as before."""
+
+    def setUp(self):
+        super().setUp()
+        import analyzer, corpus, sqlite3, tempfile
+        p = mock.patch.object(analyzer, "available", return_value=False)
+        p.start()
+        self.addCleanup(p.stop)
+        resolve._LEMMAS.clear()
+        resolve._CASE.clear()
+        self.corpus = tempfile.mkdtemp(prefix="corpus-", dir=self.tmp)
+        q = mock.patch.object(corpus, "CORPUS_DIR", self.corpus)
+        q.start()
+        self.addCleanup(q.stop)
+        w = owndict.Writer(owndict.path_for("de.wiktionary"), "de")
+        for word, pos in (("Neue", "noun"), ("neu", "adj"), ("Schule", "noun"), ("schulen", "verb")):
+            w.add({"word": word, "pos": pos, "senses": [sense("Sinn.")]})
+        w.form("neue", "neu", ["feminine"])
+        w.form("schule", "schulen", ["imperative"])
+        w.close({"name": "German Wiktionary", "rules": "3", "language": "de"})
+
+    def install(self):
+        import sqlite3
+        db = sqlite3.connect(os.path.join(self.corpus, "de-en.db"))
+        db.execute("CREATE TABLE pair (id INTEGER PRIMARY KEY, src TEXT NOT NULL, dst TEXT NOT NULL)")
+        db.execute("CREATE TABLE tok (word TEXT NOT NULL, pair_id INTEGER NOT NULL)")
+        for i, (s, ws) in enumerate((("Das ist eine neue Idee.", ("das", "ist", "eine", "neue", "idee")),
+                                     ("Wir haben eine neue Wohnung.", ("wir", "haben", "eine", "neue", "wohnung")),
+                                     ("Ich gehe in die Schule.", ("ich", "gehe", "in", "die", "schule")),
+                                     ("Die Kinder sind in der Schule.", ("die", "kinder", "sind", "in", "der", "schule")),
+                                     ("Neue Schule!", ("neue", "schule"))), 1):
+            db.execute("INSERT INTO pair VALUES (?, ?, '')", (i, s))
+            db.executemany("INSERT INTO tok VALUES (?, ?)", [(x, i) for x in ws])
+        db.commit()
+        db.close()
+
+    def heads(self, form):
+        resolve._CASE.clear()
+        with mock.patch.object(resolve, "_engine", return_value=[]), resolve.reader("de", True):
+            return [e["headword"] for e in owndict.entries("de", form, quoted=True)][:2]
+
+    def test_no_corpus_as_before(self):
+        self.assertEqual(self.heads("neue")[0], "Neue")
+        self.assertEqual(self.heads("schule")[0], "Schule")
+
+    def test_the_corpus_says_how_the_word_is_written(self):
+        self.install()
+        self.assertEqual(self.heads("neue")[0], "neu")
+        self.assertEqual(self.heads("schule")[0], "Schule")
+
+    def test_a_word_typed_with_its_capital_is_left_as_it_is(self):
+        self.install()
+        self.assertEqual(self.heads("Neue")[0], "Neue")
