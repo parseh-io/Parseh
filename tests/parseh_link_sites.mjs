@@ -11,7 +11,9 @@
 //      -- and nothing outside the container;
 //   d) "No results found." is "absent"; a check page, or a page still loading, gives nothing;
 //   e) the capture the door posts is the seam's one shape (docs/dictionary.md "Dehkhoda: the seam"), rebuilt
-//      field by field, under 200,000 characters, and holds no link, no markup and no cookie.
+//      field by field, under 200,000 characters of whole blocks only (the ones left out said as
+//      truncated {kept, of}; a first block over the limit is "unreadable"), and holds no link, no markup and
+//      no cookie.
 import {parseHTML} from 'npm:linkedom@0.18.13';
 
 const root = new URL('..', import.meta.url);
@@ -120,15 +122,39 @@ dirty.content.blocks[0].html = '<a href="x">x</a>'; dirty.content.blocks[0].body
 const again = S.cleanCapture(dirty);
 assert(again.content.blocks[0].body === '' && !('html' in again.content.blocks[0]) && !('extra' in again) &&
        !('more' in again.content), 'rebuilt field by field: anything else dropped');
-// a very long entry stays under the seam's size
-const big = {summary: {shown: 3, total: 3}, blocks: [0, 1, 2].map(k => ({key: String(k), dictionary: 'd', headword: WORD, pron: '',
-  source: '', pos: '', body: 'ب'.repeat(90000)}))};
+// THE LIMIT: whole blocks only, in order, up to 200,000 characters; never cut inside a block
+const blk = (k, n) => ({key: String(k), dictionary: 'd', headword: WORD, pron: '', source: '', pos: '', body: 'ب'.repeat(n)});
+const big = {summary: {shown: 3, total: 3}, blocks: [blk(0, 90000), blk(1, 90000), blk(2, 90000)]};
 cap = S.answer('dehkhoda', WORD, u, 'entry', big);
 assert(JSON.stringify(cap).length < S.MAX_CAPTURE && S.MAX_CAPTURE === 200000, 'under 200,000 characters: ' + JSON.stringify(cap).length);
-assert(cap.content.blocks.length === 2 && cap.content.summary.shown === 2 && cap.content.summary.total === 3,
-       'the last blocks left out, and the summary says more is on the site\'s page');
-cap = S.answer('dehkhoda', WORD, u, 'entry', {summary: null, blocks: [{key: '1', body: 'ب'.repeat(250000)}]});
-assert(JSON.stringify(cap).length < S.MAX_CAPTURE && cap.content.blocks[0].body.endsWith(' …'), 'one block too long is cut, and says so');
+assert(cap.state === 'entry' && cap.content.blocks.length === 2 && cap.content.blocks.every(x => x.body.length === 90000),
+       'the first two blocks kept whole, the third left out');
+assert(JSON.stringify(cap.truncated) === '{"kept":2,"of":3}', 'and the capture says so: truncated ' + JSON.stringify(cap.truncated));
+assert(JSON.stringify(cap.content.summary) === '{"shown":3,"total":3}', 'the site\'s own summary left as the site says it');
+assert(!('truncated' in S.answer('dehkhoda', WORD, u, 'entry', {summary: null, blocks: [blk(0, 10)]})), 'no truncated when nothing was left out');
+cap = S.answer('dehkhoda', WORD, u, 'entry', {summary: null, blocks: [blk(0, 10), blk(1, 250000), blk(2, 10)]});
+assert(cap.content.blocks.length === 1 && JSON.stringify(cap.truncated) === '{"kept":1,"of":3}',
+       'a block too long stops the list there: what comes after is left out too, in order');
+cap = S.answer('dehkhoda', WORD, u, 'entry', {summary: null, blocks: [blk(0, 250000)]});
+assert(JSON.stringify(cap) === JSON.stringify({state: 'unreadable', source: 'dehkhoda', word: WORD, url: u, content: null}),
+       'a first block over the limit: "unreadable", nothing cut: ' + JSON.stringify(cap).slice(0, 120));
+assert(!JSON.stringify(S.answer('dehkhoda', WORD, u, 'entry', big)).includes('…'), 'nothing is ever cut with "…"');
+// across a boundary the mark stays, and cannot be made up
+const crossed = S.cleanCapture(JSON.parse(JSON.stringify(S.answer('dehkhoda', WORD, u, 'entry', big))));
+assert(JSON.stringify(crossed.truncated) === '{"kept":2,"of":3}' && crossed.content.blocks.length === 2, 'rebuilt, truncated is kept');
+const forged = S.cleanCapture({state: 'entry', source: 'dehkhoda', word: WORD, url: u, truncated: {kept: 9, of: 2},
+                               content: {summary: null, blocks: [blk(0, 10)]}});
+assert(!('truncated' in forged), 'a truncated that does not add up is dropped: ' + JSON.stringify(forged.truncated));
+assert(S.cleanCapture({state: 'unreadable', source: 'dehkhoda', word: WORD, url: u, content: {blocks: [blk(0, 1)]}}).content === null,
+       'unreadable carries no content');
+// more entries on a page than the 100 kept: said the same way
+const many = '<html><body><div class="words-container"><div class="list-view">' +
+  Array.from({length: 105}, (_, i) => `<div data-key="${i}"><div class="word-wrapper"><span class="word">${WORD}</span>` +
+  `<div class="definitions"><div class="short-text"><p>معنی ${i}</p></div></div></div></div>`).join('') + '</div></div></body></html>';
+const rm = S.capture(parseHTML(many).document, 'dehkhoda');
+cap = S.answer('dehkhoda', WORD, u, rm.state, rm.content, rm.found);
+assert(rm.found === 105 && cap.content.blocks.length === 100 && JSON.stringify(cap.truncated) === '{"kept":100,"of":105}',
+       'a page of 105 entries: the first 100, truncated {kept: 100, of: 105}');
 for (const name of ['entry', 'several', 'long']) {
   const x = S.capture(await page(name), 'dehkhoda');
   const j = JSON.stringify({cap: S.answer('dehkhoda', WORD, u, x.state, x.content), text: x.text});
