@@ -9,7 +9,8 @@ import { chromium } from 'npm:playwright-core@1.52.0';
 //  a) Settings -> Reading help: each language with dictionaries of its own has "Dictionary lookup for <language>",
 //     on "the established one" by default; English (none of its own) has no such line
 //  b) choosing "the new one" for Persian saves dict_lookup:fa = new through /__prefs, in the tree's prefs.json
-//  c) the Dictionary door follows it: Persian کتاب‌ها is answered by the new lookup (via "peel"), where the established
+//  c) the Dictionary door follows it: Persian کتاب‌ها is answered by the new lookup (via "analyzer" where analysis/ is
+//     installed, else "peel"), where the established
 //     one answered through the door's own ending route (via "lemma"); Italian l'casa, beside it, is still answered by
 //     the door's own route (another device's Settings, served only in the app's own mode, is held by
 //     tests/test_resolve.py TheLookupIsChosenPerLanguage: lib/appsettings.py levels() says the same per language)
@@ -90,7 +91,9 @@ try {
   assert((store.settings['dict_lookup:fa'] || {}).v === 'new' && !store.settings['dict_lookup:it'],
          'b) the tree\'s prefs.json holds dict_lookup:fa = new, and nothing for Italian');
   const on = {fa: await search('fa', 'کتاب‌ها'), it: await search('it', "l'casa")};
-  assert(JSON.stringify(on.fa) === JSON.stringify(['کتاب:peel']), 'c) Persian is answered by the new lookup: ' + on.fa);
+  // the new lookup's own steps: its analyzer step where an analyzer is installed (the full set-up), else its peel
+  assert(on.fa.length === 1 && /^کتاب:(analyzer|peel)$/.test(on.fa[0]) && on.fa[0] !== before.fa[0],
+         'c) Persian is answered by the new lookup (its analyzer or its peel, no longer the door\'s own route): ' + on.fa);
   assert(JSON.stringify(on.it) === JSON.stringify(before.it), 'c) Italian, beside it, is untouched: ' + on.it);
   await page.reload();
   await openCards();
