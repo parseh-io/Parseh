@@ -649,6 +649,29 @@ class TheChangelogsReader(unittest.TestCase):
 
 
 # ------------------------------------------------------------------ bundles from before
+class TheWrittenDatabase(unittest.TestCase):
+    """The written database (a0.8.7): data/written/ ships with every release, its bookkeeping in tools/written/ never."""
+
+    def test_a_release_holds_data_written_and_no_tools(self):
+        import release
+        shipped = sorted(p.relative_to(ROOT).as_posix() for p in (ROOT / "data" / "written").iterdir() if p.is_file())
+        self.assertIn("data/written/README.md", shipped)
+        self.assertTrue([p for p in shipped if p.endswith(".written.tsv")], shipped)
+        for p in shipped:
+            self.assertIn(p, release.MUST_SHIP, "a release must carry %s" % p)
+            self.assertFalse(any(p.startswith(n) for n in release.NEVER + release.CONTENT), p)
+        self.assertTrue(any("tools/written/x".startswith(n) for n in release.NEVER), "tools/ never ships")
+        needs_git(self)
+        # what git archive (the release's bundle) really holds of the two folders, as committed
+        import tarfile
+        got = subprocess.run(["git", "archive", "--format=tar", "HEAD", "--", "data/written", "tools/written"],
+                             cwd=ROOT, capture_output=True)
+        self.assertEqual(got.returncode, 0, got.stderr[-500:])
+        names = tarfile.open(fileobj=io.BytesIO(got.stdout)).getnames()
+        self.assertIn("data/written/README.md", names)
+        self.assertEqual([n for n in names if n.startswith("tools/")], [], "the bookkeeping never ships")
+
+
 class OldBundlesStillInstall(unittest.TestCase):
     """Bundles stamped "Parseh/1.0" -- every bundle written before the version
     lived in one place -- install as they did.  The two here were written by

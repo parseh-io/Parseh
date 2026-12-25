@@ -199,6 +199,10 @@ MUST_SHIP = ("LICENSE", VERSION_FILE, "environment.yml", "install.sh", "install.
              "clips/README.md", "exercises/README.md", "config/.gitkeep", "dict/.gitkeep")
 # the Android app's own YouTube player page, which the app reads from the tree and loads itself (a0.8.3)
 MUST_SHIP += ("youtube/lib/appplayer.html",)
+# the written database (a0.8.7): what an LLM wrote once, checked, per pair, read by lib/written.py; its bookkeeping
+# (tools/written/) never ships
+MUST_SHIP += ("data/written/README.md", "data/written/fa-en.written.tsv", "data/written/ar-en.written.tsv",
+              "data/written/tr-en.written.tsv", "data/written/hi-en.written.tsv", "data/written/ja-en.written.tsv")
 # what a person runs by name or by a double click: executable, when shipped
 RUNNABLE = ("install.sh", "serve.sh", "build.sh", "Parseh.command", "serve.py")
 # where a person's own things live: a release carries only the scaffolding
