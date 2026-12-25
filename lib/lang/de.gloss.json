@@ -270,6 +270,8 @@
   {"word": "zwanzig", "class": "numeral", "upos": ["NUM"], "say": [{"en": ["twenty"]}], "claims": ["twenty"]},
   {"word": "erste", "class": "numeral", "say": [{"en": ["first"]}], "claims": ["first"]},
   {"word": "zweite", "class": "numeral", "say": [{"en": ["second"]}], "claims": ["second"]},
-  {"word": "dritte", "class": "numeral", "say": [{"en": ["third"]}], "claims": ["third"]}
+  {"word": "dritte", "class": "numeral", "say": [{"en": ["third"]}], "claims": ["third"]},
+  {"word": "dergleichen", "class": "indefinite", "say": [{"when": {"prev": ["nichts"]}, "en": ["of the kind"]}, {"en": ["such", "of the kind"]}], "claims": ["such", "of the kind", "like that", "the like"]},
+  {"word": "inmitten", "class": "preposition", "say": [{"en": ["in the midst of"], "entry": "in the midst of (+ gen.)"}], "claims": ["in the midst of", "amid", "among", "in the middle of"]}
  ]
 }

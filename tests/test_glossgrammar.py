@@ -974,5 +974,77 @@ class ClassConditions(unittest.TestCase):
         self.assertIsNone(G.vocabulary("hi", "en", "सकते", "सकना", "AUX", {})["gloss"])     # the modal: the dictionary's
 
 
+class MissingRows(unittest.TestCase):
+    """The missing rows (after today's entries of the words no row read, both readers against the dictionary's): each
+    class on a sentence written here, its parse as the analyzer gave it; and the Never gloss list holding for a listed
+    word's suffixed shapes where the analyzer leaves the form as its own lemma (tr miyim, müdür "director")."""
+
+    def setUp(self):
+        self._whole = G.WHOLE
+        G.WHOLE = False
+        G.clear()
+
+    def tearDown(self):
+        G.WHOLE = self._whole
+        G.clear()
+
+    _voc = ClassConditions._voc
+
+    def test_a_listed_words_suffixed_shape_has_no_entry_whatever_its_lemma(self):
+        self.assertIsNone(G.vocabulary("tr", "en", "müdür", "müdür", "AUX", {}))        # mü + -dür, not the noun director
+        self.assertIsNone(G.vocabulary("tr", "en", "miyim", "miyim", "AUX", {}))
+        self.assertIsNone(G.vocabulary("hi", "en", "उसी", "उसी", "PRON", {}))           # उस + ही, both listed
+        self.assertIsNotNone(G.vocabulary("zh", "en", "如何", "如何", None, {}))         # zh: a form is a synonym, no suffix
+        self.assertIsNotNone(G.vocabulary("tr", "en", "dair", "dair", "ADP", {}))       # an unlisted word keeps its entry
+
+    def test_hindi_degree_and_quantity(self):
+        rows = [('यह', 'यह', 'PRON', 'PRP', {'Case': 'Nom', 'Number': 'Sing', 'Person': '3', 'PronType': 'Prs'}, 's0.w4', 'nsubj'),
+                ('इतना', 'इतना', 'DET', 'QF', {'Case': 'Nom', 'Gender': 'Masc', 'Number': 'Sing'}, 's0.w4', 'det'),
+                ('सुंदर', 'सुन्दर', 'ADJ', 'JJ', {'Case': 'Nom'}, 's0.w4', 'amod'),
+                ('घर', 'घर', 'NOUN', 'NN', {'Case': 'Nom', 'Gender': 'Masc', 'Number': 'Sing', 'Person': '3'}, None, 'root'),
+                ('है', 'है', 'AUX', 'VM', {'Mood': 'Ind', 'Tense': 'Pres', 'VerbForm': 'Fin'}, 's0.w4', 'cop'), ('।', '।', 'PUNCT', 'SYM', {}, 's0.w4', 'punct')]
+        self.assertEqual(self._voc("hi", "यह इतना सुंदर घर है।", rows, "इतना"), "so")
+        rows = [('बहुत', 'बहुत', 'ADV', 'INTF', {'AdvType': 'Deg'}, 's0.w2', 'advmod'),
+                ('सारा', 'सारा', 'DET', 'QF', {'Case': 'Nom', 'Gender': 'Masc', 'Number': 'Sing'}, 's0.w3', 'det'),
+                ('पानी', 'पानी', 'NOUN', 'NN', {'Case': 'Nom', 'Gender': 'Masc', 'Number': 'Sing', 'Person': '3'}, 's0.w4', 'obj'),
+                ('गिर', 'गिर', 'VERB', 'VM', {'Number': 'Sing', 'Voice': 'Act'}, None, 'root'),
+                ('गया', 'जा', 'AUX', 'VAUX', {'Aspect': 'Perf', 'VerbForm': 'Part'}, 's0.w4', 'aux'), ('।', '।', 'PUNCT', 'SYM', {}, 's0.w4', 'punct')]
+        self.assertEqual(self._voc("hi", "बहुत सारा पानी गिर गया।", rows, "सारा"), "a lot of")
+        rows = [('उसके', 'वह', 'PRON', 'PRP', {'Case': 'Acc,Gen', 'Poss': 'Yes', 'PronType': 'Prs'}, 's0.w4', 'nmod'),
+                ('पास', 'पास', 'ADP', 'NST', {'AdpType': 'Post'}, 's0.w1', 'case'), ('काफ़ी', 'काफी', 'DET', 'QF', {'PronType': 'Ind'}, 's0.w4', 'det'),
+                ('पैसा', 'पैसा', 'NOUN', 'NN', {'Case': 'Nom', 'Gender': 'Masc', 'Number': 'Sing', 'Person': '3'}, None, 'root'),
+                ('है', 'है', 'AUX', 'VM', {'Mood': 'Ind', 'Tense': 'Pres', 'VerbForm': 'Fin'}, 's0.w4', 'cop'), ('।', '।', 'PUNCT', 'SYM', {}, 's0.w4', 'punct')]
+        self.assertEqual(self._voc("hi", "उसके पास काफ़ी पैसा है।", rows, "काफ़ी"), "quite a lot of")
+        rows = [('कौन', 'कौन', 'PRON', 'WQ', {'PronType': 'Int'}, 's0.w5', 'nmod'),
+                ('सा', 'सा', 'PART', 'RP', {'Case': 'Nom', 'Gender': 'Masc', 'Number': 'Sing'}, 's0.w1', 'dep'),
+                ('रंग', 'रंग', 'NOUN', 'NN', {'Case': 'Nom', 'Gender': 'Masc', 'Number': 'Sing', 'Person': '3'}, 's0.w5', 'nsubj'),
+                ('तुम्हें', 'तुम्हें', 'PRON', 'PRP', {'Case': 'Acc,Dat', 'PronType': 'Prs'}, 's0.w5', 'nmod'),
+                ('पसंद', 'पसंद', 'NOUN', 'NN', {'Case': 'Nom', 'Gender': 'Fem', 'Number': 'Sing', 'Person': '3'}, None, 'root'),
+                ('है', 'है', 'AUX', 'VM', {'Mood': 'Ind', 'Tense': 'Pres', 'VerbForm': 'Fin'}, 's0.w5', 'cop'), ('?', '?', 'PUNCT', 'SYM', {}, 's0.w5', 'punct')]
+        self.assertEqual(self._voc("hi", "कौन सा रंग तुम्हें पसंद है?", rows, "सा"), "which (कौन सा: which one)")
+
+    def test_persian_object_pronoun_and_such(self):
+        rows = [('من', 'من', 'PRON', 'PRO', {'Number': 'Sing', 'Person': '1', 'PronType': 'Prs'}, 's0.w4', 'nsubj'),
+                ('وی', 'وی', 'PRON', 'PRO', {'Number': 'Sing', 'Person': '3', 'PronType': 'Prs'}, 's0.w4', 'obj'),
+                ('را', 'را', 'PART', 'CLITIC', {}, 's0.w2', 'case'),
+                ('دیدم', None, 'VERB', 'V_PA', {'Number': 'Sing', 'Person': '1', 'Tense': 'Past'}, None, 'root'), ('.', '.', 'PUNCT', 'DELM', {}, 's0.w4', 'punct')]
+        self.assertEqual(self._voc("fa", "من وی را دیدم.", rows, "وی"), "him/her")
+        rows = [('چنان', 'چنان', 'ADV', 'ADV', {}, 's0.w2', 'advmod'), ('خسته', 'خسته', 'ADJ', 'ADJ', {'Degree': 'Pos'}, None, 'root'),
+                ('بود', 'بود#باش', 'AUX', 'V_PA', {'Number': 'Sing', 'Person': '3', 'Tense': 'Past'}, 's0.w2', 'cop'),
+                ('که', 'که', 'SCONJ', 'CON', {}, 's0.w5', 'mark'),
+                ('خوابید', None, 'VERB', 'V_PA', {'Number': 'Sing', 'Person': '3', 'Tense': 'Past'}, 's0.w2', 'ccomp'), ('.', '.', 'PUNCT', 'DELM', {}, 's0.w2', 'punct')]
+        self.assertEqual(self._voc("fa", "چنان خسته بود که خوابید.", rows, "چنان"), "so")
+
+    def test_turkish_and_german_relations(self):
+        self.assertEqual(G.vocabulary("tr", "en", "ait", "ait", "ADP", {})["gloss"], "belonging to (+ dative)")
+        rows = [('Ich', 'ich', 'PRON', 'PPER', {'Case': 'Nom', 'PronType': 'Prs'}, 's0.w5', 'nsubj'),
+                ('habe', 'haben', 'AUX', 'VAFIN', {'Mood': 'Ind', 'VerbForm': 'Fin'}, 's0.w5', 'aux'),
+                ('nichts', 'nichts', 'PRON', 'CARD', {'NumType': 'Card'}, 's0.w5', 'obj'),
+                ('dergleichen', 'dergleichen', 'PRON', 'NN', {'Definite': 'Ind', 'PronType': 'Ind'}, 's0.w5', 'nsubj'),
+                ('gesagt', 'gesagen', 'VERB', 'VVPP', {'VerbForm': 'Part'}, None, 'root'), ('.', '.', 'PUNCT', '$.', {}, 's0.w5', 'punct')]
+        self.assertEqual(self._voc("de", "Ich habe nichts dergleichen gesagt.", rows, "dergleichen"), "of the kind")
+        self.assertEqual(G.vocabulary("de", "en", "inmitten", "inmitten", "ADP", {})["gloss"], "in the midst of (+ gen.)")
+
+
 if __name__ == "__main__":
     unittest.main()

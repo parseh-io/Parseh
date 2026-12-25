@@ -135,6 +135,7 @@
   {"word": "seninle", "class": "personal", "forms": [], "upos": ["PRON"], "say": [{"en": ["you"]}], "claims": ["with you", "you"], "note": "an inflected pronoun with -lA: its own entry; the ending says with"},
   {"word": "bizimle", "class": "personal", "forms": [], "upos": ["PRON"], "say": [{"en": ["us"]}], "claims": ["with us", "us"], "note": "an inflected pronoun with -lA: its own entry; the ending says with"},
   {"word": "sizinle", "class": "personal", "forms": [], "upos": ["PRON"], "say": [{"en": ["you"]}], "claims": ["with you", "you"], "note": "an inflected pronoun with -lA: its own entry; the ending says with"},
-  {"word": "onlarla", "class": "personal", "forms": [], "upos": ["PRON"], "say": [{"en": ["them"]}], "claims": ["with them", "them"], "note": "an inflected pronoun with -lA: its own entry; the ending says with"}
+  {"word": "onlarla", "class": "personal", "forms": [], "upos": ["PRON"], "say": [{"en": ["them"]}], "claims": ["with them", "them"], "note": "an inflected pronoun with -lA: its own entry; the ending says with"},
+  {"word": "ait", "class": "postposition", "say": [{"en": ["belonging to"], "entry": "belonging to (+ dative)"}], "claims": ["belonging to", "belongs to", "of", "concerning", "about"]}
  ]
 }

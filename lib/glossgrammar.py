@@ -752,6 +752,20 @@ def detached(code):
     return _DETACHED[base]
 
 
+def _listed_shape(code, word, ng):
+    """The word is one of a listed word's suffixed shapes as its row names them: a form of a row whose word is on the
+    Never gloss list, spelt as that word plus an ending (tr müdür is mü + -dür, not the noun "director"; hi उसी is उस +
+    ही).  Not in zh or ja, whose rows list synonyms as forms (如何 under 怎么) and whose words take no suffix."""
+    if code.split(".")[0] in ("zh", "ja"):
+        return False
+    f = fold(word)
+    for row in _rows_for(code, word, None, None):
+        h = fold(row["word"])
+        if h in ng and f != h and f.startswith(h) and f in {fold(x) for x in row.get("forms") or ()}:
+            return True
+    return False
+
+
 def vocabulary(code, gloss, word, lemma=None, upos=None, ctx=None):
     """THE VOCABULARY RULE (docs/book-method/fields.md; docs/lang/<code>.md "## Never gloss"): a grammar word gets no
     entry if and only if it is on its language's Never gloss list, by its surface or its lemma (j' is je, فيها is في,
@@ -766,6 +780,8 @@ def vocabulary(code, gloss, word, lemma=None, upos=None, ctx=None):
         return None                     # a listed word written in traditional characters (們 是 们)
     if fold(word) in detached(code):
         return None                     # an ending written apart (fa های): the word it belongs to names it
+    if _listed_shape(code, word, ng):
+        return None                     # a listed word's suffixed shape the analyzer left as its own lemma (tr miyim)
     out = {"gloss": None, "base": None, "label": ""}
     if gloss != "en":
         return out

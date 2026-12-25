@@ -123,6 +123,8 @@
   {"word": "فوراً", "class": "adverb", "forms": ["فورا"], "say": [{"en": ["at once"]}], "claims": ["at once", "immediately"]},
   {"word": "کاش", "class": "particle", "forms": ["ای کاش"], "say": [{"en": ["I wish", "if only"]}], "claims": ["I wish", "if only"]},
   {"word": "تازه", "class": "adverb", "say": [{"en": ["just", "only just"]}], "claims": ["just", "only just", "new", "fresh"]},
-  {"word": "پشت", "class": "preposition", "say": [{"en": ["behind"]}], "claims": ["behind", "back"]}
+  {"word": "پشت", "class": "preposition", "say": [{"en": ["behind"]}], "claims": ["behind", "back"]},
+  {"word": "وی", "class": "personal", "say": [{"when": {"next": ["را"]}, "en": ["him/her"]}, {"en": ["he/she"]}], "claims": ["he", "she", "him", "her"]},
+  {"word": "چنان", "class": "adverb", "forms": ["چنین"], "say": [{"when": {"next_upos": ["ADJ", "ADV"]}, "en": ["so"]}, {"en": ["such"]}], "claims": ["so", "such", "such a", "like that"]}
  ]
 }
