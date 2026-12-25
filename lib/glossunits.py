@@ -2211,6 +2211,7 @@ def _read(code, sentence, analysis="auto", register=None, gloss="en", endings=Tr
         end = re.search(r"[.!?…؟]", sentence[w["at"] + w["len"]:])
         w["_ask"] = bool(end) and end.group(0) in "?!؟"          # in a question or an exclamation
         w["_joined"] = w["at"] > 0 and (sentence[w["at"] - 1] == "\u200c" or not sentence[w["at"] - 1].isspace())
+        w["_char_before"] = sentence[w["at"] - 1] if w["at"] > 0 else ""
         # (written onto the word before: کرم‌خورده, or with no space at all, کندشده)
     # A CHUNK'S BOUND given by the seam: a stop no unit and no group crosses («gioco | da tavolo» is two units when
     # the chunks cut there; the cut is the chunker's to choose, and the units keep to it)
@@ -3384,7 +3385,36 @@ def _names(code, words, R, L, gram, known=None):
         # (where there are no capitals, the parse's PROPN alone never makes a name of a word the dictionary has as
         # written, its own headword or another's spelling: भौजी, भौजाई's, is «sister-in-law»; the book's list does)
         dict_word = bool(same) or (not cased and whole)
-        sure = (propn and (not dict_word or bool(named))) or (titled and unknown) or cap_named or \
+        # A PARSE'S PROPN IS A NAME'S WITNESS only where neither the word nor any lemma the look-up gives it is a
+        # common word of the dictionary: the word as written or a form of it the form table lists (Himbeeren:
+        # Himbeere's plural, which UDPipe calls PROPN), or the analyzer's lemma, a headword of the dictionary that
+        # is no name.  A word the dictionary also has as a name keeps the parse's witness (named, below)
+        opens = i == 0 or prev is None or prev["_stop"] or w.get("_char_before", "") in "—–«\"“‘'¡¿(" or \
+            prev["word"] in ("—", "–", "«", "\"", "“", "¡", "¿", "(") or \
+            (len(w["word"]) > 1 and w["word"].isupper())         # (a heading in capitals: EGUA, JUTGE)
+        common = dict_word or (whole and any((h.get("pos") or "") not in NAME_POS and _form_fits(h, w)
+                                             for h in hits)) or \
+            (propn and _parse_lemma_common(code, w, L))
+        # (only where the capital says nothing: no capitals, a sentence or a quote it opens, a language that writes
+        # its nouns with one: Denkst, Lavori, Venís, Himbeeren; inside a sentence a capital is the stronger witness,
+        # seu Tirá, Joskins, Day's Lock: 6 of 11 demoted there were names, blind read 2026-12-25)
+        common = common and (not cased or opens or bool(nouns_capped))
+        # a name written onto another name with a hyphen is one name with it, whatever the
+        # dictionary has (Hohen-Cremmen: no «hoch»)
+        hyphened = cased and any(
+            x is not None and (x is nxt and nxt.get("_char_before") == "-" or
+                               x is prev and w.get("_char_before") == "-") and x["word"][:1].isupper() and
+            (any((pw.upos or "") == "PROPN" for pw in x.get("_parse") or ()) or
+             not _looked_up(code, x["word"], None).get("hits"))
+            for x in (prev, nxt))       # (the other half a name too: the parse's, or a capital no dictionary has)
+        propn = propn and (not common or (bool(named) and cased) or hyphened)
+        # (with no capitals a name entry beside the common word is no second witness: मधुर «sweet» is also Madhur)
+        # THE PARSE ALONE IS SURE only in a cased script (with no capitals it is a guess: खरीदूंगा «I will buy»,
+        # कोटि-कोटि, 4 of 7 wrong on own sentences); a sentence's first capital stays a witness there (Effi,
+        # George, Innstetten: of the parse-only names opening a sentence 20 right, 4 wrong, all Portuguese words
+        # in a Spanish book)
+        parse_sure = propn and (not L.spaced or cased)
+        sure = parse_sure or (titled and unknown) or cap_named or \
             bool(named and named[0] is hits[0] and ((cased and not nouns_capped) or len(named) == len(hits))) or \
             w["fold"] in known
         # (with no capitals a name entry first is a witness only where the dictionary has nothing else: آمد is
@@ -3396,7 +3426,7 @@ def _names(code, words, R, L, gram, known=None):
         # analyzer, beside another name, the caller's names (the translation's capitals), else a guess
         why = "entry" if (cap_named or bool(named and named[0] is hits[0] and
                                             ((cased and not nouns_capped) or len(named) == len(hits)))) else \
-            "title" if titled else "propn" if (propn and (not dict_word or bool(named))) else ""
+            "title" if titled else "propn" if propn else ""
         inner_cap = cased and i > 0 and not prev["_stop"] and w["word"][:1].isupper() and not named \
             and not any((h.get("headword") or "")[:1].isupper() for h in hits) and not (nouns_capped and hits)
         # (where there are no capitals, only a word the dictionary has nothing for: دستش, توی beside هری are words)
@@ -3419,7 +3449,7 @@ def _names(code, words, R, L, gram, known=None):
                 len(w["word"]) > 1 and w["word"][:1].isupper() and not _parts_known(code, w, L) and \
                 _own_hit(code, w, L):
             continue            # an own dictionary has it as a common word: a word with that definition (Kuşpalazı)
-        elif not (sure or orphan or inner_cap or (cased and not nouns_capped and not hits and len(w["word"]) > 1
+        elif not (sure or orphan or inner_cap or propn or (cased and not nouns_capped and not hits and len(w["word"]) > 1
                                                     and w["word"][:1].isupper() and not _parts_known(code, w, L))
                   or (L.code == "tr" and re.fullmatch(r"[A-ZÇĞİÖŞÜ][^\s'’]*['’][a-zçğıöşü]+", w["word"]))):
             # (a capital no dictionary has at all, even opening the sentence: Tom, Taro; a guess; Turkish writes a
@@ -3437,6 +3467,30 @@ def _names(code, words, R, L, gram, known=None):
 
 
 CLOSED_POS = ("pron", "det", "postp", "prep", "conj", "particle", "article")
+
+
+CASE_OF_RELATION = {"nsubj": "nominative", "nsubj:pass": "nominative", "obj": "accusative", "iobj": "dative"}
+_NOTE_CASES = ("nominative", "accusative", "dative", "genitive", "instrumental", "locative", "ablative", "vocative")
+
+
+def _form_fits(h, w):
+    """Can the form the form table names stand where the parse puts the word: a form whose note names only cases
+    none of which the parse's relation takes is another word's (Holmes as a subject: no genitive of Holm)."""
+    cases = {c for c in _NOTE_CASES if c in (h.get("note") or "")}
+    want = {CASE_OF_RELATION.get(pw.relation or "") for pw in w.get("_parse") or ()} - {None}
+    return not cases or not want or bool(cases & want)
+
+
+def _parse_lemma_common(code, w, L):
+    """Is a lemma the analyzer gives the word a headword of the dictionary that is no name (Himbeeren: Himbeere)."""
+    lems = {pw.lemma for pw in w.get("_parse") or () if pw.lemma}
+    lems = {x for lem in lems for x in lem.split("|")} - {w["word"]}
+    for lem in lems:
+        for h in _looked_up(code, lem, None).get("hits") or ():
+            if lookup._fold(h.get("headword") or "", L) == lookup._fold(lem, L) and \
+                    (h.get("pos") or "") not in NAME_POS + ("character",):
+                return True
+    return False
 UPOS_POS = {"VERB": ("verb",), "AUX": ("verb", "aux"), "NOUN": ("noun",), "ADJ": ("adj",), "ADV": ("adv",),
             "PROPN": NAME_POS, "PRON": ("pron",), "DET": ("det", "article", "pron"), "ADP": ("prep", "postp"),
             "NUM": ("num",), "CCONJ": ("conj",), "SCONJ": ("conj",), "INTJ": ("intj",)}

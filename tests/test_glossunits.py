@@ -4115,6 +4115,145 @@ class EndingsReadTheSameRead(unittest.TestCase):
         self.assertEqual(keys(names=("Tom",)), [])
 
 
+class ParseNameNeverACommonWord(unittest.TestCase):
+    """A parse's PROPN is a name's witness only where neither the word nor any lemma the look-up gives it (the form
+    table's, the analyzer's) is a common word of the dictionary: Johannisbeeren, Stachelbeeren, Himbeeren are the
+    plurals of nouns, whatever UDPipe calls them (core's table of names' entries, 2026-12-25).  A name written onto
+    another of the parse's names with a hyphen keeps it (Hohen-Cremmen: no «hoch»)."""
+
+    def setUp(self):
+        needs_dictionaries(self, "de")
+        if not analyzer.available("de"):
+            self.skipTest("needs the German analyzer")
+
+    def test_a_plural_of_a_noun_is_no_name(self):
+        us = glossunits.units("de", "Im Garten wuchsen Johannisbeeren, Stachelbeeren und Himbeeren.", analysis="auto")
+        got = [(u["words"][0], u["kind"], u["lemma"]) for u in us if u["words"][0].endswith("beeren")]
+        self.assertEqual(got, [("Johannisbeeren", "word", "Johannisbeere"), ("Stachelbeeren", "word", "Stachelbeere"),
+                               ("Himbeeren", "word", "Himbeere")])
+
+    def test_a_name_no_dictionary_has_stays_the_parses(self):
+        us = glossunits.units("de", "Holmes sah mich an.", analysis="auto")
+        self.assertEqual([(u["kind"], u.get("name_by")) for u in us if u["words"] == ["Holmes"]], [("name", "propn")])
+
+    def test_a_hyphened_name_keeps_its_common_piece(self):
+        us = glossunits.units("de", "In Hohen-Cremmen sagten wir immer, das sei das Eitelste.", analysis="auto")
+        self.assertIn("name", [u["kind"] for u in us if "Hohen" in u["words"]])
+
+
+class ParseNameSureOnlyWithACapital(unittest.TestCase):
+    """The parse's PROPN alone is a SURE name only in a cased script; with no capitals it is a guess (खरीदूंगा
+    «I will buy», कोटि-कोटि: 4 of 7 wrong on own sentences), and a common word the dictionary also has as a name
+    is the word, whatever the parse says (मधुर «sweet», शिक्षा, कन्या: 5 of 8 wrong).  A sentence's first capital
+    stays a witness in a cased script (Effi, George, Innstetten: of the parse-only names opening a sentence on own
+    sentences 20 right, 4 wrong, all Portuguese words in a Spanish book)."""
+
+    def names(self, code, s):
+        if not analyzer.available(code):
+            self.skipTest("needs the analyzer for " + code)
+        return [(" ".join(u["words"]), u.get("sure")) for u in glossunits.units(code, s, analysis="auto")
+                if u["kind"] == "name"]
+
+    def test_inside_a_cased_sentence_sure(self):
+        needs_dictionaries(self, "es")
+        self.assertIn(("Tirafogo", True), self.names("es", "Durante largo tiempo Tirafogo quedó tendido de cara."))
+
+    def test_opening_a_cased_sentence_still_sure(self):
+        needs_dictionaries(self, "de")
+        self.assertIn(("Effi", True), self.names("de", "Effi hatte damals keine Zeit für ihn."))
+
+    def test_inside_a_cased_sentence_a_capital_beats_a_common_word(self):
+        # (nuto, «naked», is a common word; inside a sentence its capital is the witness: Nuto, 15 times in a book)
+        needs_dictionaries(self, "it")
+        self.assertIn(("Nuto", True), self.names("it", "Quella sera Nuto mi disse che era tardi."))
+
+    def test_a_heading_in_capitals_is_no_witness(self):
+        needs_dictionaries(self, "ca")
+        self.assertNotIn(("JUTGE", True), self.names("ca", "L'EGUA ÉS PRESENTADA A LA FAMÍLIA DEL JUTGE."))
+
+    def test_no_capitals_a_guess(self):
+        needs_dictionaries(self, "hi")
+        got = self.names("hi", "मैंने तुमसे कहा था कि बहुत—से पुराने सिक्के खरीदूंगा, तुम अबकी बार पश्चिम जाओ।")
+        self.assertNotIn(("खरीदूंगा", True), got)
+
+    def test_no_capitals_a_common_word_is_the_word(self):
+        needs_dictionaries(self, "hi")
+        s = "रामेश्वर के परिवार का स्नेह, उनके मधुर झगड़े याद आते थे।"
+        self.assertNotIn("मधुर", [w for w, _s in self.names("hi", s)])
+
+
+class ClassNeverTakesAnotherWordsSpelling(unittest.TestCase):
+    """A grammar word takes its class's reading first, but never another headword the dictionary reaches only as
+    an alternative spelling of it where the word's own rows are a character's, with no part of speech: 才 «only
+    then» (ADV in zh's closed list) stays 才, never 儕 chái, whose Wu adverb «all» Wiktionary also writes 才
+    (grammar lane, zh 64886.5).  Of the 1,299 closed-list words of every language, only 才 changes."""
+
+    def setUp(self):
+        needs_dictionaries(self, "zh")
+
+    def test_cai_stays_cai(self):
+        for s in ("鲟鱼的寿命有时能超过50年，长得大到少数的捕食者才会去猎。", "捕食者才会去猎。"):
+            got = [w["lemmas"][:1] for w in glossunits.read("zh", s, analysis=False, _keep=True)["words"]
+                   if w["word"] == "才"]
+            self.assertEqual(got, [["才"]], s)
+
+
+class WrittenEntryPos(unittest.TestCase):
+    """A written entry's part of speech as lib/written.py writes it, a UD tag (VERB, ADV), is the dictionary's (verb,
+    adv): a compound verb from it is a verb to the joiner (dict, hi जान बचाना)."""
+
+    def setUp(self):
+        needs_dictionaries(self, "hi")
+
+    def test_ud_tags(self):
+        rows = [("जान बचाना", "VERB"), ("अच्छी तरह", "ADV"), ("काम करना", "verb"), ("एक दम", "")]
+        with mock.patch.object(glossunits, "_written_multiword", lambda code: rows):
+            glossunits._ENTRIES.clear()
+            try:
+                e = glossunits._entries("hi").entry
+            finally:
+                glossunits._ENTRIES.clear()
+        got = {k[1]: e[k][1] for k in e if isinstance(k, tuple) and k[0] == "written"}
+        self.assertEqual({h: got.get(h) for h, _p in rows if h in got},
+                         {h: want for h, want in (("जान बचाना", "verb"), ("अच्छी तरह", "adv"), ("काम करना", "verb"),
+                                                  ("एक दम", "phrase")) if h in got})
+        self.assertIn("जान बचाना", got)
+
+
+class OwnTransliterationNoName(unittest.TestCase):
+    """A sentence in another script that writes Latin words itself (Tatoeba's own transliteration in brackets) hears
+    none of them as a name: «(Bastani …)» is the sentence's بستنی, ice cream, never the translation's name
+    Bastani (core, 2026-12-25).  A name the sentence does not write in Latin is heard as before (Tom: تام)."""
+
+    def setUp(self):
+        needs_dictionaries(self, "fa")
+
+    def test_bastani(self):
+        s = "بستنی خوراکی مورد علاقۀ من است. (Bastani xorāki ye mored e alāqe ye man ast)"
+        us = glossunits.units("fa", s, names=["Bastani"])
+        self.assertEqual([u["kind"] for u in us if u["words"] == ["بستنی"]], ["word"])
+
+    def test_tom_still_heard(self):
+        s = "پلیسها ساعتها اقامتگاه تام را گشتند، امّا نتوانستند چیزی بیابند."
+        us = glossunits.units("fa", s, names=["Tom"])
+        self.assertEqual([(u["kind"], u.get("name_by")) for u in us if u["words"] == ["تام"]], [("name", "names")])
+
+
+class CharacterTwinIsTheWord(unittest.TestCase):
+    """A Chinese character the dictionary lists only under its traditional twin (说: 說, "another spelling") is the
+    word, never "a word no dictionary has": its entry is the twin's (core, 2026-12-25: 说 让 会 with entry None)."""
+
+    def setUp(self):
+        needs_dictionaries(self, "zh")
+
+    def test_twins_have_their_entry(self):
+        us = glossunits.units("zh", "他说你会来。")
+        for word in ("说", "会"):
+            got = [u for u in us if u["words"] == [word]]
+            self.assertEqual(len(got), 1, word)
+            self.assertIsNotNone(got[0].get("entry"), word)
+
+
 class GrammarCompounds(unittest.TestCase):
     """The grammar lane's compound prepositions (glossgrammar.compounds) are one more list of heads behind
     GRAMMAR_COMPOUNDS: on, «به صورت» before its object is one unit and its object stays out; off, nothing changes."""
