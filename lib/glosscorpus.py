@@ -79,7 +79,7 @@ import wordalign                                                # noqa: E402
 import wordsense                                                # noqa: E402
 
 CORPUS_DIR = os.path.join(ROOT, "corpus")
-LEXICON_DIR = os.path.join(ROOT, "lexicon")
+LEXICON_DIR = os.environ.get("PARSEH_LEXICON_DIR") or os.path.join(ROOT, "lexicon")   # a launcher's copy points it (docs/glossing.md)
 FORMAT = 1
 # RAISE IT when what is counted changes: a file made under other rules is made again when next compiled.
 RULES = 4

@@ -156,7 +156,10 @@ its next write. Whether sync carries the file with the book is lane I's, with
 `lib/glosslexicon.py` (schema and signatures now, built by `core` after `dict`). One SQLite file per language and
 learner's language, `lexicon/<key>-<gloss>.db`, made on the computer, never synced, a word compiled the first time a
 book, a video or a pack needs it. `LEXICON_FORMAT` is raised when a reader before would read it wrong; `rules` in
-`meta` when compiling changes, so a word compiled before is compiled again when next asked.
+`meta` when compiling changes, so a word compiled before is compiled again when next asked. The folder is the
+install's own, like `dict/`: never shipped, never updated over. A launcher running Parseh from a copy (a test's server)
+points it with one variable, `PARSEH_LEXICON_DIR`, and every file of it follows: the lexicon, the translations'
+`.mt.db`, the scores' `.score.db`, the writer's `.write.db` and the counts' `.corpus.db`.
 
 ```sql
 meta   (key PRIMARY KEY, value)            -- format, rules, sources: {"<source id>": "<stamp>"}
@@ -356,7 +359,9 @@ and set of parts. `lib/glossquality.py` reads it and nothing else does.
 - The parts a row names are those the joint line reads: dictionaries, the word analyzer, a translator and a sentence
   model, whose word links shape every chunk's share. The measures ran with all six parts. The corpus and the writing
   model are not required: the corpus exists for few pairs (Italian's row was measured with none), and on the joint
-  line the writer was asked about once in 150 chunks.
+  line the writer was asked about once in 150 chunks. With the corpus the vocabulary is richer, and the line moves
+  little: Persian → English's 60 sentences at the tip, the corpus there or not, differ in 40, 38 of them in the
+  words alone and 2 in a chunk's line.
 - Tests read `tests/fixtures/glossquality.json`; `Shipped` holds the shipped rows.
 - A reader takes the default once it is built again: the sheet's code is the book's own page (`lib/tex2html.py`).
 

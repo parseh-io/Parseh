@@ -34,7 +34,7 @@ import glossline                                                # noqa: E402
 import pivotrank                                                # noqa: E402
 import languages                                                # noqa: E402
 
-LEXICON_DIR = os.path.join(ROOT, "lexicon")
+LEXICON_DIR = os.environ.get("PARSEH_LEXICON_DIR") or os.path.join(ROOT, "lexicon")   # a launcher's copy points it (docs/glossing.md)
 # RAISE IT when the shape changes so that the Parseh before would read a lexicon wrong.
 LEXICON_FORMAT = 1
 # RAISE IT when compiling changes: a word compiled under other rules is compiled again when next asked.

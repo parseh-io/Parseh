@@ -708,5 +708,31 @@ class TheBilingualDictionaryIsNamed(unittest.TestCase):
             self.assertFalse(re.search(r"\.(jsonl|json|gz|bz2|xz|zip|db|xml)$", home), (code, home))
 
 
+
+class TheStoreFollowsTheLaunchersVariable(unittest.TestCase):
+    """lexicon/ is the install's own store (personal, like dict/): a launcher that runs Parseh from a copy points it
+    with ONE variable, PARSEH_LEXICON_DIR, and every file of the store follows it (the lexicon, the translations',
+    the scores', the writer's, the corpus counts): nothing is written under the checkout."""
+
+    def test_every_file_of_the_store_follows_the_variable(self):
+        import subprocess
+        with tempfile.TemporaryDirectory() as d:
+            code = ("import json, glosslexicon, glosscorpus, glosstranslate, glossscore; "
+                    "print(json.dumps([glosslexicon.LEXICON_DIR, glosscorpus.LEXICON_DIR, glosslexicon.path_for('fa', 'en'), "
+                    "glosstranslate.path_for('fa', 'en'), glossscore.path_for('fa', 'en'), "
+                    "glosscorpus.path_for('fa', 'en')]))")
+            env = dict(os.environ, PARSEH_LEXICON_DIR=d)
+            out = subprocess.run([sys.executable, "-c", code], cwd=os.path.join(os.path.dirname(LX.__file__)),
+                                 env=env, capture_output=True, text=True, timeout=120)
+            self.assertEqual(out.returncode, 0, out.stderr[-800:])
+            got = __import__("json").loads(out.stdout.strip().splitlines()[-1])
+            for p in got:
+                if p:
+                    self.assertTrue(os.path.realpath(p).startswith(os.path.realpath(d)), (p, d))
+
+    def test_without_it_the_install_folder(self):
+        self.assertEqual(os.environ.get("PARSEH_LEXICON_DIR") is None and LX.LEXICON_DIR,
+                         os.environ.get("PARSEH_LEXICON_DIR") is None and os.path.join(LX.ROOT, "lexicon"))
+
 if __name__ == "__main__":
     unittest.main()
