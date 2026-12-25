@@ -1231,7 +1231,21 @@ answer (an estimate's times) comes back in `result`.
 | `doc-build` | `scale`, `size`, `mono` (the page's PDF options); the unit is the document | `compilers` holds `xelatex` | the studio's `build_pdf` (`studio.build_lent`, handed in as `DOC_BUILD`), under the document's lock; `build/*.pdf|.tex|.html` come back as files, `meta.json` (which says it was built) through sync, and the asker records the PDF's source (lane J) |
 | `latex-draw` | `blocks`: `[{tex, theme, inline, ck, compiler}]`, every drawing of one page this computer cannot make, ONE job | `compilers` holds a block's compiler | `latexdraw.draw` for each block whose content key the partner resolves to the same `ck`; each drawing's svg/pdf/json/tex/log come back as `<ck>/<name>` and are written by `syncbuilds.put_drawing` -- filed by their content key, as lane G files a drawing sync brought (lane J) |
 | `translate` | `from`, `to`, `text` (one sentence, at most `TRANSLATE_MAX` = 2000 characters); no unit, no file | `translate` lists `"from-to"`: a translator that runs on the server is installed for it (`translators.installed_for`, `runs == "server"`; one that runs in the page needs an open page and serves no job) | `translators.translate` for each such translator in the seam's order; the result is `{"text", "by": the translator's credit with `runs: "server"`, "from", "to"}` in `jobs.state`; no file (a0.8.3, the Words page after the answer: `docs/words.md`, *After the answer*) |
+| `gloss` | `surface`: book / video, `code`, `gloss`, `variety`, `first`, `last` (the stretch, as the sheet picked it on the asker's copy), `mode`: fill / perfield / regloss; the unit is the book or the video | `gloss` holds `"code-gloss"`: Parseh can gloss the pair there (`glossjob.installed`, a dictionary at the least); its value lists the levels installed (`dictionary`, `analyzer`, `chooser`, …), which `who_can` gives each partner's row as `levels` | `glossjob.start` on the computer's copy, polled every second and said as the sheet says it (*Glossing — 12 of 57 sentences*); a re-gloss is confirmed there (the asker pressed it); the glosses come back by sync with the unit (`glossing.json` with its doubt record, the `.tex` or `annotations.json`), and a book's reader as files (a0.8.7, part A) |
+| `gloss-count` | `code`, `gloss`; no unit | `gloss_count` lists `"code-gloss"`: the pair's sentences people translated are there (or both halves through English are counted), by the files alone | `glosscount.start`, polled and said in its own steps; the counts **stay on that computer** (`lexicon/<key>-<gloss>.corpus.db`), where its glossing reads them; the result is `{words, pairs, line}` and nothing else (a0.8.7, part A) |
 
+**Who sends a `gloss` job (a0.8.7, part A).** The reader's sheet and the player's panel, on Parseh's way, where Parseh
+cannot gloss the pair here: a device in the app mode always (it glosses nothing itself), and a computer without the
+pair's dictionary when its send switch is on.  The same press asks the door (`__glossjob/start`,
+`/youtube/api/glossjob/start`), which answers 409 with the partners that can (`ParsehJobs.fetch`, `{defer: true}`:
+*Send to <computer>*); sent, the sheet follows `/__jobs/state` in words (*Sent: waiting for a computer — it waits
+until a computer of yours can take it*, *Sent: on <computer>: Glossing — 12 of 57 sentences*, *Done on <computer>:
+the glosses are back here.*) and offers *show the new glosses*, which loads the page again.  The state answer says
+`sends` and, on a device, who glosses it (`installed.say`: *This device glosses nothing itself: <computer> does it
+(with dictionary, analyzer)*); a job sent from the page and not ended is followed again when the page opens.  The
+app's add-a-video flow has a third way, *Parseh, on a computer of yours*, drawn only where a paired computer has the
+pair: the video is started empty, then the whole of it is sent as one `gloss` job.  The meaning count's row (Reading
+help, the app's and the computer's) sends `gloss-count` the same way from a device.
 
 ### A button's job: `translate` (a0.8.3)
 
@@ -1285,7 +1299,9 @@ capabilities(partner_id=None) -> {"whisper": [models], "latex": bool, "aligners"
         "analyzers": [langs], "gpu": bool, "accepts": bool,
         "reader", "estimate", "ffmpeg", "narration", "compilers": [the TeX compilers latexdraw finds],
         "send_only": bool, "known": bool,
-        "translate": ["it-en", ...]}   # the directions a translator that runs on it reads (a0.8.3)
+        "translate": ["it-en", ...],   # the directions a translator that runs on it reads (a0.8.3)
+        "gloss": {"fa-en": ["dictionary", "analyzer"], ...},   # the pairs Parseh glosses there, with the levels (a0.8.7)
+        "gloss_count": ["fa-en", ...]}   # the pairs whose meanings it can count (a0.8.7)
         # None = this computer, worked out from what Settings has installed; a partner's = what it last said
 jobs() -> [{"id", "kind", "title", "state", "asked_by", "asked_by_name", "taken_by",
             "taken_by_name", "reason", "at", "unit", "say", "mine"}]   # newest first; mine=False: done here for another

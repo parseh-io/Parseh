@@ -7249,6 +7249,9 @@
   function ownSay(inst) {
     var box = $('#rgownsay');
     box.textContent = (inst.say || '') + ' ';
+    // a device installs nothing for glossing: its computer does the work, so no door of Settings is named
+    if (inst.device) return;
+    if (!inst.can && OWN.sends) box.appendChild(document.createTextNode('It can be sent to a computer of yours that has it. '));
     var more = inst.more && inst.more.length ? inst.more : [{href: '/settings/reading-help/', label: 'Reading help'}];
     box.appendChild(document.createTextNode('More is in Settings → '));
     more.forEach(function (m, i) {
@@ -7271,7 +7274,7 @@
     if (!el) return;
     var r = rgRange();
     var key = r ? [r[0], r[1], !!RG.regloss.checked, !!RG.perfield.checked].join(':') : '';
-    if (!OWN.on || OWN.way !== 'own' || !OWN.can || ownLive(OWN.job) || !r) {
+    if (!OWN.on || OWN.way !== 'own' || !OWN.here || ownLive(OWN.job) || !r) {
       clearTimeout(OWN.estT); OWN.estSeq = (OWN.estSeq || 0) + 1;
       el.textContent = ''; OWN.estKey = ''; return;
     }
@@ -7301,9 +7304,18 @@
       }
       OWN.on = true;
       $('#rgwayrow').hidden = false;
-      // what the computer allows a device's browser: the class lib/mobile.css's one exception reads
-      document.documentElement.classList.toggle('m-gloss-own', !!j.mobile_stretch);
-      OWN.can = !!(j.installed && j.installed.can);
+      // here, or sent to a paired computer that has what the pair needs (a device always sends: part A)
+      OWN.here = !!(j.installed && j.installed.can);
+      OWN.sends = !!j.sends;
+      OWN.can = OWN.here || OWN.sends;
+      // what the computer allows a device's browser: the class lib/mobile.css's one exception reads -- and only
+      // where Parseh can gloss the pair, here or by sending it
+      document.documentElement.classList.toggle('m-gloss-own', !!j.mobile_stretch && OWN.can);
+      // a job sent from here and not ended yet is followed again; one that ended is not shown: the page loaded since
+      if (j.lent && !OWN.lent && (j.lent.state === 'waiting' || j.lent.state === 'taken')) ownLent(j.lent);
+      if (!OWN.here && OWN.sends && $('#rgownnote'))
+        $('#rgownnote').textContent = "A computer of yours writes the glosses, by the same rules as an LLM's answer; it goes " +
+          'on if you close this panel or the page, and they come back here by themselves.';
       ownSay(j.installed || {});
       ownWay(OWN.way, true);
       ownTake(j.job);
@@ -7339,7 +7351,9 @@
     var picked = rgFrom !== null;
     $('#rgowngo').disabled = !picked || !OWN.can || live;
     $('#rgowngo').title = !OWN.can ? 'nothing is installed for this language to gloss with'
-      : live ? 'Parseh is glossing already: stop it first' : picked ? '' : 'click a caption first: the stretch starts there';
+      : live ? 'Parseh is glossing already: stop it first' : !picked ? 'click a caption first: the stretch starts there'
+      : !OWN.here ? 'sent to a computer of yours that has what this language needs' : '';
+    $('#rgowngo').textContent = OWN.here || !OWN.sends ? 'gloss with Parseh' : 'send to a computer…';
     $('#rgownstop').hidden = !live;
     $('#rgowngoon').hidden = offers.indexOf('go-on') < 0;
     var conf = offers.indexOf('confirm') >= 0;
@@ -7363,13 +7377,63 @@
           (L.kept ? ' · kept ' + L.kept : '') + (L.dropped ? ' · dropped ' + L.dropped : '');
       if (conf) line += '\nnothing has been written yet: press “' + $('#rgownconfirm').textContent + '” to write them';
     }
-    $('#rgownline').textContent = line;
-    $('#rgnjob').textContent = live && job.total ? '· ' + (job.done || 0) + '/' + job.total : '';
+    $('#rgownline').textContent = !job && OWN.lent ? ownLentLine(OWN.lent) : line;
+    var sent = OWN.lent && (OWN.lent.state === 'waiting' || OWN.lent.state === 'taken');
+    $('#rgnjob').textContent = live && job.total ? '· ' + (job.done || 0) + '/' + job.total : sent ? '· sent' : '';
+  }
+  // SENT TO ANOTHER COMPUTER (a0.8.7, part A): where Parseh cannot gloss here -- a device, or a computer without
+  // what the pair needs -- the same press asks the door, which answers with the paired computers that can
+  // (lib/jobs.js offers "Send to <computer>"); sent, the job is followed here in words, and the glosses come back
+  // by sync into the captions, which a press draws again
+  function ownLentLine(v) {
+    if (!v) return '';
+    var who = v.taken_by_name ? ' on ' + v.taken_by_name : '';
+    return v.state === 'done' ? 'Done' + who + ': the glosses are back here.'
+      : v.state === 'failed' ? 'It could not be glossed' + who + ': ' + (v.reason || v.say || '')
+      : v.state === 'cancelled' ? 'The job was taken back.'
+      : 'Sent: ' + (v.say || v.state) + (v.state === 'waiting' ? ' — it waits until a computer of yours can take it.' : '');
+  }
+  function ownLent(v) {
+    OWN.lent = v;
+    clearTimeout(OWN.lentT);
+    var line = $('#rgownline');
+    if (line) line.textContent = ownLentLine(v);
+    ownDraw();
+    var b = $('#rgownreload');
+    if (v && v.state === 'done') {
+      if (!b && line) {
+        b = document.createElement('button');
+        b.type = 'button'; b.id = 'rgownreload'; b.textContent = 'show the new glosses';
+        b.title = 'load this page again, with the glosses the other computer wrote';
+        b.onclick = function () { location.reload(); };
+        line.parentNode.insertBefore(b, line.nextSibling);
+      }
+    } else if (b) b.parentNode.removeChild(b);
+    if (v && (v.state === 'waiting' || v.state === 'taken'))
+      OWN.lentT = setTimeout(function () {
+        pAsk('/__jobs/state?id=' + encodeURIComponent(v.id), {cache: 'no-store'})
+          .then(function (r) { return r.ok ? r.json() : v; }).then(ownLent, function () { ownLent(v); });
+      }, 2000);
   }
   function ownGo() {
     var r = rgRange();
     if (!r) return;
     $('#rgowngo').disabled = true;
+    if (!OWN.here && OWN.sends && window.ParsehJobs) {
+      ownLent(null);
+      $('#rgownline').textContent = 'Asking which computer can gloss it…';
+      var body = { video: CFG.id, from: r[0], to: r[1], regloss: !!RG.regloss.checked, perfield: !!RG.perfield.checked,
+                   layer: mobileMode() ? 'mobile' : 'browser' };
+      ParsehJobs.fetch('/youtube/api/glossjob/start', { method: 'POST', headers: { 'Content-Type': 'application/json' },
+                                                        body: JSON.stringify(body) }, { defer: true })
+        .then(function (resp) { return resp.json().catch(function () { return { ok: false, error: 'the server answered ' + resp.status }; }); })
+        .then(function (k) {
+          if (k.ok && k.job) ownLent(k.job);
+          else $('#rgownline').textContent = k.error || 'it was not sent';
+          ownDraw();
+        });
+      return;
+    }
     ownAsk('start', { from: r[0], to: r[1], regloss: !!RG.regloss.checked, perfield: !!RG.perfield.checked })
       .then(function (j) {
         if (!j.ok) { $('#rgownline').textContent = j.error || 'Parseh would not start'; ownDraw(); return; }

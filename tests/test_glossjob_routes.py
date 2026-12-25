@@ -336,7 +336,8 @@ class DeviceBrowser(unittest.TestCase):
 
 
 class Device(unittest.TestCase):
-    """A device (the app mode) runs none of it: the doors say so, and the add pages are told nothing is there."""
+    """A device (the app mode) glosses nothing itself: what would run it is refused, the add pages are told nothing
+    is there, and its state and its start are a computer's work, sent (part A: test_gloss_jobs_end_to_end)."""
 
     def test_the_doors_refuse_on_a_device(self):
         import appmode
@@ -348,8 +349,8 @@ class Device(unittest.TestCase):
         was = appmode.on
         appmode.on = lambda: True
         try:
-            h._glossjob_book("start")
-            h._glossjob_video("state")
+            h._glossjob_book("act")
+            h._glossjob_video("estimate")
             h._glossjob_installed()
             h._choose("fa", "en", None, "book", {"text": "کتاب"})
             h._glossdoubt("book", tempfile.mkdtemp(prefix="parseh-dz-"))   # the mark reads what sync brought
@@ -361,6 +362,37 @@ class Device(unittest.TestCase):
         self.assertTrue(said[0][1]["device"])
         self.assertFalse(said[2][1]["installed"]["can"])
         self.assertTrue(said[2][1]["installed"]["device"])
+
+    def test_a_device_says_who_glosses_and_sends_the_start(self):
+        import appmode
+        import serve
+        import syncjobs
+        import test_glossregion as T
+        where = os.path.join(T.FIX, "books", "persian", "mini-fa")
+        said = []
+        h = object.__new__(serve.Handler)
+        h.send_json = lambda obj, status=200: said.append((status, obj))
+        h.query = {}
+        lent = []
+        h._lend = lambda kind, args, why, title, unit, body: lent.append((kind, args, why)) or h.send_json(
+            {"ok": False, "jobs": {"kind": kind, "send": []}}, 409)
+        partners = [{"id": "p1", "name": "the study computer", "reachable": True, "can": True,
+                     "levels": ["dictionary", "analyzer"]}]
+        with mock.patch.object(appmode, "on", lambda: True), \
+                mock.patch.object(syncjobs, "switches", lambda: {"send": True, "accept": False}), \
+                mock.patch.object(syncjobs, "who_can", lambda kind, args: partners), \
+                mock.patch.object(syncjobs, "latest_for", lambda kind, unit: None):
+            h._glossjob_answer("book", where, "state", {}, "first", "last")
+            h._glossjob_answer("book", where, "start", {"first": 0, "last": 1, "layer": "mobile"}, "first", "last")
+        st, j = said[0]
+        self.assertEqual(st, 200, j)
+        self.assertTrue(j["sends"] and j["mobile_stretch"], j)
+        self.assertFalse(j["installed"]["can"])
+        self.assertIn("the study computer does it (with dictionary, analyzer)", j["installed"]["say"])
+        self.assertEqual(said[1][0], 409)
+        self.assertEqual(lent[0][0], "gloss")
+        self.assertEqual({k: lent[0][1][k] for k in ("surface", "code", "first", "last", "mode")},
+                         {"surface": "book", "code": "fa", "first": 0, "last": 1, "mode": "fill"})
 
 
 if __name__ == "__main__":

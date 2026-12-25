@@ -8310,6 +8310,11 @@ class Handler(SimpleHTTPRequestHandler):
             return self.send_json({"ok": False, "error": "no such language %r" % code}, 400)
         if what == "count":
             if appmode.on():
+                if str(body.get("do") or "start") == "start" and syncjobs.switches()["send"]:
+                    # sent to a paired computer that has the pair's sentences (a0.8.7, part A): the counts stay there
+                    L, G = languages.get_or_default(code), languages.gloss_or_default(gloss)
+                    return self._lend("gloss-count", {"code": code, "gloss": gloss}, "the count runs on a computer",
+                                      "Count how common each meaning is, %s → %s" % (L.name, G.name), None, body)
                 return self.send_json({"ok": False, "device": True, "error": "the count runs on a computer"}, 409)
             do = str(body.get("do") or "start")
             try:
@@ -8324,7 +8329,13 @@ class Handler(SimpleHTTPRequestHandler):
                 return self.send_json({"ok": False, "error": str(e)}, 409)
             except KeyError as e:
                 return self.send_json({"ok": False, "error": str(e)}, 404)
-        return self.send_json({"ok": True, "count": glosscount.state(code, gloss, device=device)})
+        got = glosscount.state(code, gloss, device=device)
+        if appmode.on():
+            # a device: the computers it may send the count to, and the count it sent
+            got["sends"] = ([p["name"] for p in syncjobs.who_can("gloss-count", {"code": code, "gloss": gloss})
+                             if p.get("can")] if syncjobs.switches()["send"] else [])
+            got["sent"] = syncjobs.latest_asked("gloss-count", code=code, gloss=gloss)
+        return self.send_json({"ok": True, "count": got})
 
     def _glossdoubt(self, surface, where):
         """THE QUIET MARK (lib/glossdoubt.py): which chunks of this book or video Parseh was not sure of, read from its
@@ -8341,10 +8352,48 @@ class Handler(SimpleHTTPRequestHandler):
         return self.send_json({"ok": False, "device": True, "error": "glossing by Parseh runs on a computer: "
                                "this device shows the glosses a computer made, when they arrive by sync"}, 409)
 
+    def _glossjob_sent_say(self, args):
+        """On a device: who glosses it, in words, from what each paired computer last said of itself."""
+        who = [p for p in syncjobs.who_can("gloss", args) if p.get("can")]
+        if not who:
+            return ("This device glosses nothing itself: a computer of yours does it. No paired computer that "
+                    "accepts jobs has a dictionary for this pair yet.")
+        p = who[0]
+        lv = ", ".join(p.get("levels") or [])
+        return "This device glosses nothing itself: %s does it%s." % (p["name"], " (with %s)" % lv if lv else "")
+
+    def _glossjob_lent(self, surface, where):
+        """The newest gloss job asked here for this book or video, as the page follows it, or None."""
+        unit = syncjobs.book_unit(where) if surface == "book" else syncjobs.video_unit(where)
+        if not unit or not hasattr(syncjobs, "latest_for"):
+            return None
+        try:
+            return syncjobs.latest_for("gloss", unit)
+        except Exception:                                       # noqa: BLE001
+            return None
+
+    def _glossjob_title(self, surface, where, first, last):
+        try:
+            if surface == "book":
+                b = booklib.Book(where)
+                name = b.title_latin or b.title or os.path.basename(where)
+            else:
+                name = os.path.basename(where)
+        except Exception:                                       # noqa: BLE001
+            name = os.path.basename(where)
+        return "Gloss %s (%s %s to %s)" % (named(name), "captions" if surface == "video" else "chunks",
+                                             first, last)
+
     def _glossjob_installed(self):
         q = lambda key: (self.query.get(key) or [""])[0]
         if appmode.on():
-            return self.send_json({"ok": True, "installed": {"can": False, "device": True, "say": ""}})
+            # a device: who of its paired computers would gloss this pair (part A: the add flow's third way)
+            args = {"surface": "video", "code": q("lang") or "fa", "gloss": q("gloss") or "en",
+                    "variety": q("variety") or None}
+            sends = ([{"name": p["name"], "levels": p.get("levels") or []} for p in syncjobs.who_can("gloss", args)
+                      if p.get("can")] if q("lang") and syncjobs.switches()["send"] else [])
+            return self.send_json({"ok": True, "installed": {"can": False, "device": True, "sends": sends,
+                                                             "say": self._glossjob_sent_say(args) if sends else ""}})
         try:
             got = self._glossjob_more(glossjob.installed(q("lang") or "fa", q("gloss") or "en", q("variety") or None))
         except (KeyError, ValueError) as e:
@@ -8364,9 +8413,21 @@ class Handler(SimpleHTTPRequestHandler):
                 whole = list(glossjob.whole(surface, where))
             except (OSError, ValueError, texwrite.Refused):
                 whole = None
-            return self.send_json({"ok": True, "installed": self._glossjob_more(glossjob.installed(code, gloss, variety)),
-                                   "job": glossjob.state(surface, where), "whole": whole,
-                                   "mobile_stretch": bool(glossjob.DEVICE_BROWSER_STRETCH)})
+            args = {"surface": surface, "code": code, "gloss": gloss, "variety": variety}
+            if appmode.on():
+                # a device: the computers it would send to, and what each has for the pair (their capabilities)
+                inst = {"can": False, "device": True, "say": self._glossjob_sent_say(args), "more": []}
+                job = None
+            else:
+                inst = self._glossjob_more(glossjob.installed(code, gloss, variety))
+                job = glossjob.state(surface, where)
+            # sent only where some paired computer can gloss the pair, or has not said yet (lib/jobs.js offers it as
+            # "not reached yet"): a door that could only answer "nobody can" is not drawn on a device
+            sends = (bool(syncjobs.switches()["send"]) and not inst.get("can")
+                     and any(p.get("can") is not False for p in syncjobs.who_can("gloss", args)))
+            return self.send_json({"ok": True, "installed": inst, "job": job, "whole": whole,
+                                   "sends": sends, "lent": self._glossjob_lent(surface, where),
+                                   "mobile_stretch": bool(glossjob.DEVICE_BROWSER_STRETCH or appmode.on())})
         if what in ("start", "estimate"):
             first, last = body.get(first_key), body.get(last_key)
             if body.get("whole") is True:
@@ -8409,6 +8470,17 @@ class Handler(SimpleHTTPRequestHandler):
                     return self.send_json({"ok": False, "error": str(e)}, 404)
             if surface == "book" and making.is_making(where):
                 return self._making_locked()
+            code, gloss, variety = glossjob.language_of(surface, where)
+            args = {"surface": surface, "code": code, "gloss": gloss, "variety": variety,
+                    "first": first, "last": last, "mode": mode}
+            can, why = syncjobs.can_here("gloss", args)
+            if not can:
+                # a device, or a computer without what the pair needs: sent to a paired computer that has it
+                # (the a0.7.0 jobs: "Send to <computer>", the page follows the job, the glosses come back by sync)
+                if not syncjobs.switches()["send"]:
+                    return self.send_json({"ok": False, "error": why}, 409)
+                unit = syncjobs.book_unit(where) if surface == "book" else syncjobs.video_unit(where)
+                return self._lend("gloss", args, why, self._glossjob_title(surface, where, first, last), unit, body)
             try:
                 tid = glossjob.start(surface, where, first, last, mode)
             except (glossjob.Refused, glossregion.Refused) as e:
@@ -8424,7 +8496,8 @@ class Handler(SimpleHTTPRequestHandler):
         return self.send_json({"ok": False, "error": "no such door"}, 404)
 
     def _glossjob_book(self, what):
-        if appmode.on():
+        if appmode.on() and what not in ("state", "start"):
+            # a device glosses nothing itself; its state and its start are a computer's work, sent (part A)
             return self._glossjob_on_device()
         book = self._book_dir()
         if not book:
@@ -8436,7 +8509,8 @@ class Handler(SimpleHTTPRequestHandler):
         return self._glossjob_answer("book", book, what, body, "first", "last")
 
     def _glossjob_video(self, what):
-        if appmode.on():
+        if appmode.on() and what not in ("state", "start"):
+            # a device glosses nothing itself; its state and its start are a computer's work, sent (part A)
             return self._glossjob_on_device()
         try:
             body = self._json_body()

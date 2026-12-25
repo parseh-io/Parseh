@@ -9258,6 +9258,9 @@ function rgWay(w, keep) {
 function rgOwnSay(inst) {
   const box = $('#rgownsay');
   box.textContent = (inst.say || '') + ' ';
+  // a device installs nothing for glossing: its computer does the work, so no door of Settings is named
+  if (inst.device) return;
+  if (!inst.can && RGOWN.sends) box.appendChild(document.createTextNode('It can be sent to a computer of yours that has it. '));
   const more = inst.more && inst.more.length ? inst.more : [{href: '/settings/reading-help/', label: 'Reading help'}];
   box.appendChild(document.createTextNode('More is in Settings → '));
   more.forEach((m, i) => {
@@ -9280,7 +9283,7 @@ async function rgOwnEstimate() {
   if (!el) return;
   const seq = RGOWN.estSeq = (RGOWN.estSeq || 0) + 1;
   el.textContent = '';
-  if (!RGOWN.on || RGOWN.way !== 'own' || !RGOWN.can || rgOwnLive(RGOWN.job) || !(rgPicker && rgPicker.get())) return;
+  if (!RGOWN.on || RGOWN.way !== 'own' || !RGOWN.here || rgOwnLive(RGOWN.job) || !(rgPicker && rgPicker.get())) return;
   RGOWN.estT = setTimeout(async () => {
     const range = await rgRange();
     if (!range || seq !== RGOWN.estSeq) return;
@@ -9302,10 +9305,16 @@ async function rgOwnLoad() {
   }
   RGOWN.on = true;
   $('#rgwayrow').hidden = false;
-  // what the computer allows a device's browser: the class lib/mobile.css's one exception reads
-  document.documentElement.classList.toggle('m-gloss-own', !!j.mobile_stretch);
-  RGOWN.can = !!(j.installed && j.installed.can);
+  // here, or sent to a paired computer that has what the pair needs (a device always sends: part A)
+  RGOWN.here = !!(j.installed && j.installed.can);
+  RGOWN.sends = !!j.sends;
+  RGOWN.can = RGOWN.here || RGOWN.sends;
+  // what the computer allows a device's browser: the class lib/mobile.css's one exception reads -- and only where
+  // Parseh can gloss the pair, here or by sending it: a door that could only say "nothing is installed" is not drawn
+  document.documentElement.classList.toggle('m-gloss-own', !!j.mobile_stretch && RGOWN.can);
   rgOwnSay(j.installed || {});
+  // a job sent from here and not ended yet is followed again; one that ended is not shown: the page loaded since
+  if (j.lent && !RGOWN.lent && (j.lent.state === 'waiting' || j.lent.state === 'taken')) rgOwnLent(j.lent);
   rgWay(RGOWN.way, true);
   rgOwnTake(j.job);
 }
@@ -9339,7 +9348,9 @@ function rgOwnDraw() {
   const picked = !!(rgPicker && rgPicker.get());
   $('#rgowngo').disabled = !picked || !RGOWN.can || live;
   $('#rgowngo').title = !RGOWN.can ? 'nothing is installed for this language to gloss with'
-    : live ? 'Parseh is glossing already: stop it first' : picked ? '' : 'pick a stretch of the book first';
+    : live ? 'Parseh is glossing already: stop it first' : !picked ? 'pick a stretch of the book first'
+    : !RGOWN.here ? 'sent to a computer of yours that has what this language needs' : '';
+  $('#rgowngo').textContent = RGOWN.here || !RGOWN.sends ? 'gloss with Parseh' : 'send to a computer…';
   $('#rgownstop').hidden = !live;
   $('#rgowngoon').hidden = !offers.includes('go-on');
   const conf = offers.includes('confirm');
@@ -9364,8 +9375,9 @@ function rgOwnDraw() {
     if (job.state === 'stopped' && conf) line += '\nnothing has been written yet: press “' + $('#rgownconfirm').textContent + '” to write them';
     if (job.reader_error) line += '\nthe chunks are written, but the reader would not rebuild: ' + job.reader_error;
   }
-  $('#rgownline').textContent = line;
-  $('#rgnjob').textContent = live && job.total ? '· ' + (job.done || 0) + '/' + job.total : '';
+  $('#rgownline').textContent = !job && RGOWN.lent ? rgLentLine(RGOWN.lent) : line;
+  const sent = RGOWN.lent && (RGOWN.lent.state === 'waiting' || RGOWN.lent.state === 'taken');
+  $('#rgnjob').textContent = live && job.total ? '· ' + (job.done || 0) + '/' + job.total : sent ? '· sent' : '';
   const lists = (job && job.lists) || {};
   if (job && !live && RGOWN.way === 'own' && ['kept', 'dropped', 'notes'].some(k => (lists[k] || []).length)) {
     const box = rgSay('What did not go in as asked:', job.state === 'failed');
@@ -9374,10 +9386,58 @@ function rgOwnDraw() {
     rgList(box, lists.notes, 'notes');
   }
 }
+// SENT TO ANOTHER COMPUTER (a0.8.7, part A): where Parseh cannot gloss here -- a device, or a computer without what
+// the pair needs -- the same press asks the door, which answers with the paired computers that can
+// (lib/jobs.js offers "Send to <computer>"); sent, the job is followed here in words, and the glosses come back by
+// sync; the reader, rebuilt over there, comes with them, and a press loads it
+function rgLentLine(v) {
+  if (!v) return '';
+  const who = v.taken_by_name ? ' on ' + v.taken_by_name : '';
+  return v.state === 'done' ? 'Done' + who + ': the glosses are back here.'
+    : v.state === 'failed' ? 'It could not be glossed' + who + ': ' + (v.reason || v.say || '')
+    : v.state === 'cancelled' ? 'The job was taken back.'
+    : 'Sent: ' + (v.say || v.state) + (v.state === 'waiting' ? ' — it waits until a computer of yours can take it.' : '');
+}
+function rgOwnLent(v) {
+  RGOWN.lent = v;
+  clearTimeout(RGOWN.lentT);
+  const line = $('#rgownline');
+  if (line) line.textContent = rgLentLine(v);
+  rgOwnDraw();
+  let b = $('#rgownreload');
+  if (v && v.state === 'done') {
+    if (!b && line) {
+      b = document.createElement('button');
+      b.type = 'button'; b.id = 'rgownreload'; b.textContent = 'show the new glosses';
+      b.title = 'load this page again, with the glosses the other computer wrote';
+      b.onclick = () => location.reload();
+      line.after(b);
+    }
+  } else if (b) b.remove();
+  if (v && (v.state === 'waiting' || v.state === 'taken'))
+    RGOWN.lentT = setTimeout(async () => {
+      try {
+        const r = await fetch('/__jobs/state?id=' + encodeURIComponent(v.id), {cache: 'no-store'});
+        rgOwnLent(r.ok ? await r.json() : v);
+      } catch (e) { rgOwnLent(v); }
+    }, 2000);
+}
 async function rgOwnGo() {
   const range = await rgRange();
   if (!range) return;
   $('#rgowngo').disabled = true;
+  if (!RGOWN.here && RGOWN.sends && window.ParsehJobs) {
+    rgOwnLent(null);
+    $('#rgownline').textContent = 'Asking which computer can gloss it…';
+    const body = Object.assign(range, rgFlags(), {layer: rgDevice() ? 'mobile' : 'browser'});
+    const r = await ParsehJobs.fetch('__glossjob/start', {method: 'POST', headers: {'Content-Type': 'application/json'},
+                                                          body: JSON.stringify(body)}, {defer: true});
+    const k = await r.json().catch(() => ({ok: false, error: 'the server answered ' + r.status}));
+    if (k.ok && k.job) rgOwnLent(k.job);
+    else $('#rgownline').textContent = k.error || 'it was not sent';
+    rgOwnDraw();
+    return;
+  }
   const j = await rgOwnPost('start', Object.assign(range, rgFlags()));
   if (!j.ok) { $('#rgownline').textContent = j.error || 'Parseh would not start'; rgOwnDraw(); return; }
   rgOwnTake(j.job);
