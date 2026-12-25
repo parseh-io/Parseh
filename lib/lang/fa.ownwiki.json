@@ -58,6 +58,8 @@
   ],
   "_etym": "Under an etymology heading the edition writes its etymology with * lines; a # line there is a definition the page put under no part of speech (1,941 pages of the 2026-12-01 dump, most pasted from Moin with its part of speech abbreviated above them: (اِمف.), (ص نسب.), (ق مر.)).",
   "etym_definitions": true,
+  "_synonym_lines": "M23 (round three): a bare line of links under a part of speech with no numbered definition is the sense, by synonyms ([[گرامی]]، [[نازنین]] on عزیز); every link in the script, never a category.",
+  "synonym_lines": true,
   "_abbreviation": "Moin's abbreviation of a part of speech, a line of its own: its first word read through `abbreviations` (a part of speech, or a label where it names a register: (عا.) is colloquial).",
   "abbreviation": "^\\(\\s*([^()]{1,30}\\.)\\s*\\)\\s*$",
   "abbreviations": {"اِ": "noun", "اِمف": "adj", "اِ مف": "adj", "اِمص": "noun", "اِمصغ": "noun", "اِصت": "intj", "اِا": "noun", "ا": "noun",

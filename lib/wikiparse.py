@@ -91,6 +91,7 @@ class Recipe:
         self.joined_min = int(d.get("joined_light_verb_min") or 3)
         self.seps = re.compile(d.get("list_seps") or r"[,;]")
         self.etym_defs = bool(d.get("etym_definitions"))
+        self.synonym_lines = bool(d.get("synonym_lines"))
         # AN EDITION THAT WRITES A DEFINITION AS PROSE (ar: "كم هو اسم استفهام ..."): on a page of the language
         # with no numbered definition, the first sentence of its first line of text is the sense, labelled PROSE
         self.prose_defs = bool(d.get("prose_definitions"))
@@ -656,6 +657,9 @@ def _reads_as_text(body, rx):
     return sum(1 for x in words if len(x) >= 2 and rx.script.search(x)) >= 3
 
 
+_SYN_LINE = re.compile(r"\s*(?:\[\[[^\]]+\]\]\s*[،,؛]?\s*)+")
+
+
 def parse_page(title, text, rx):
     """One page's wikitext -> Page.  outcome: redirect | not_language | excluded | no_definition | understood.
 
@@ -749,8 +753,14 @@ def _parse_page(title, text, rx, whole=False):
     last_idiom = None
     records = []                         # the pasted dictionary's lines, a line or two per word
 
+    def settle(e):
+        if not e.senses and getattr(e, "syn_line", None) is not None:
+            e.senses.append(e.syn_line)
+            pg.lines_read["synonym_line"] = pg.lines_read.get("synonym_line", 0) + 1
+
     def new(word, pos="", kind="", labels=()):
         nonlocal cur
+        settle(cur)
         if cur.senses or cur.related:
             entries.append(cur)
         e = _Entry(word, pos, kind, list(labels) + field, page=title)
@@ -777,6 +787,7 @@ def _parse_page(title, text, rx, whole=False):
                 pg.unknown = getattr(pg, "unknown", []) + [heading_text(m.group(2))]
             if what == "pos":
                 new(title, pos, kind, [lab] if lab else [])
+                cur.under_heading = True              # M23: a line of synonyms is read only under a heading of its own
                 section = "pos"
                 seen_pos = True
             elif what == "skip":
@@ -935,6 +946,17 @@ def _parse_page(title, text, rx, whole=False):
                 pg.lines_read["compound_verbs"] = pg.lines_read.get("compound_verbs", 0) + 1
                 continue
         if not s.startswith("#"):
+            if rx.synonym_lines and section == "pos" and cur is not None and not cur.senses \
+                    and getattr(cur, "under_heading", False) \
+                    and _SYN_LINE.fullmatch(s):
+                # M23: a bare line of links under a part of speech with no numbered definition ([[گرامی]]، [[نازنین]]
+                # on عزیز): the sense, by synonyms; every link a word of the language's script, never a category
+                ws = [plain(w).strip() for w in re.findall(r"\[\[([^\]]+)\]\]", s)]
+                if ws and all(":" not in w and rx.script.search(w) and not re.search(r"[A-Za-z]", w) for w in ws):
+                    # kept aside: it is the sense only if the entry ends with no numbered definition (a link line
+                    # above one, [[عاشق]] on عشق, is no sense)
+                    if getattr(cur, "syn_line", None) is None:
+                        cur.syn_line = {"gloss": "، ".join(ws), "labels": [], "examples": [], "gov": "", "syn": ws}
             continue
         marker = re.match(r"#+[:*]*", s).group(0)
         raw, got = templates_of(s[len(marker):], rx)
@@ -1044,6 +1066,7 @@ def _parse_page(title, text, rx, whole=False):
             gm = rx.gov.search(gloss) if rx.gov is not None else None
             cur.senses.append({"gloss": gloss, "labels": labels, "examples": [],
                                "gov": gm.group(1).strip() if gm else ""})
+    settle(cur)
     if cur.senses or cur.related:
         entries.append(cur)
     for rec in records:

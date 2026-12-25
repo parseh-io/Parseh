@@ -267,3 +267,26 @@ class APersianBoldLineThatVowelsTheTitle(unittest.TestCase):
 
     def test_the_whole_word_vowelled_stays(self):
         self.assertEqual(self.words("تو", "تُو")[0], ("تُو", "pron"))
+
+
+class APersianLineOfSynonymsUnderItsPartOfSpeech(unittest.TestCase):
+    """M23 (round three, the raw pages of the no_definition class): عزیز writes under ===صفت=== the line
+    [[گرامی]]، [[نازنین]]، [[دوست‌داشتنی]] with no #, عدد under ===نام=== [[شمار]] ،[[شماره]]: a definition by
+    synonyms.  A bare line of links in the language's script under a part of speech that has no numbered definition is
+    that sense; a category link, a link in another script, or a line after a numbered definition is not."""
+
+    def senses(self, title, body):
+        rx = wikiparse.load_recipe("fa.ownwiki.json")
+        pg = wikiparse.parse_page(title, "==فارسی==\n" + body + "\n====برگردان‌ها====\n* {{انگلیسی}}: [[dear]]\n", rx)
+        return [(e["pos"], [s["gloss"] for s in e["senses"]]) for e in pg.entries]
+
+    def test_a_line_of_synonyms_is_the_sense(self):
+        self.assertEqual(self.senses("عزیز", "===صفت===\n\n[[گرامی]]، [[نازنین]]، [[دوست‌داشتنی]]\n"),
+                         [("adj", ["گرامی، نازنین، دوست‌داشتنی"])])
+        self.assertEqual(self.senses("عدد", "===نام===\n[[شمار]] ،[[شماره]]\n\n[[ماره]]\n"),
+                         [("propn", ["شمار، شماره"])])          # the recipe reads نام as a name
+
+    def test_not_a_category_another_script_or_after_a_definition(self):
+        self.assertEqual(self.senses("حبشه", "===اسم===\n[[رده:اسم‌های فارسی]]\n"), [])
+        self.assertEqual(self.senses("علامت", "===اسم===\n[[segnale]]\n"), [])
+        self.assertEqual(self.senses("کاکه", "===اسم===\n# جوانمرد.\n[[راد]]\n"), [("noun", ["جوانمرد."])])
