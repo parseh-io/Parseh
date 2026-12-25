@@ -14,49 +14,18 @@
 //   KEEP=<folder> STT=<stt folder> LLAMA=<python> DATA=<tree> SIZE=small CHROME_BIN=... PARSEH_PYTHON=python3 \
 //     deno run --allow-all tests/glossmodel_door.mjs
 import {chromium} from 'npm:playwright-core@1.52.0';
+import { assert, done, eq, has, sleep, until } from './lib/check.mjs';
+import { startServer } from './lib/server.mjs';
 
 const root = await Deno.realPath(new URL('..', import.meta.url));
-const python = Deno.env.get('PARSEH_PYTHON') || 'python3';
 const KEEP = Deno.env.get('KEEP'), STT = Deno.env.get('STT') || '', LLAMA = Deno.env.get('LLAMA') || '';
 const DATA = Deno.env.get('DATA') || '', SIZE = Deno.env.get('SIZE') || 'small', SHOTS = Deno.env.get('SHOTS') || '';
 // the install asks some 950 questions: about 50 min at a 1-minute load of 10, over an hour at 20 and more
 const EARN_MS = Number(Deno.env.get('EARN_MINUTES') || 180) * 60000;
 const STOPAT = Number(Deno.env.get('STOPAT') || 0) * 1e6, OWN = Deno.env.get('OWN') || '';
-let passed = 0;
-const assert = (v, m) => { if (!v) throw Error('FAIL: ' + m); passed++; console.log('  ok', m); };
-const eq = (a, b, m) => assert(a === b, `${m} (got ${JSON.stringify(a)}, want ${JSON.stringify(b)})`);
-const has = (t, p, m) => assert(String(t).includes(p), `${m} (wanted ${JSON.stringify(p)} in ${JSON.stringify(String(t).slice(0, 400))})`);
-const sleep = ms => new Promise(r => setTimeout(r, ms));
-async function until(fn, what, ms = 30000) {
-  const end = Date.now() + ms;
-  for (;;) {
-    let v;
-    try { v = await fn(); } catch (_) { v = false; }
-    if (v) return v;
-    if (Date.now() > end) throw Error('FAIL: timed out: ' + what);
-    await sleep(250);
-  }
-}
-
 async function startHarness(args) {
-  const proc = new Deno.Command(python, {args: [root + '/tests/glossmodel_harness.py', ...args], cwd: root,
-    stdin: 'piped', stdout: 'piped', stderr: 'piped'}).spawn();
-  const log = [];
-  (async () => {
-    const r = proc.stderr.pipeThrough(new TextDecoderStream()).getReader();
-    for (;;) { const {value, done} = await r.read(); if (done) break; log.push(value); }
-  })();
-  const reader = proc.stdout.pipeThrough(new TextDecoderStream()).getReader();
-  let buf = '';
-  for (;;) {
-    const {value, done} = await Promise.race([reader.read(), sleep(60000).then(() => ({done: true}))]);
-    if (done) throw Error('harness did not start\n' + log.join(''));
-    buf += value;
-    if (buf.includes('\n')) break;
-  }
-  const ready = buf.split('\n')[0];
-  if (!ready.startsWith('READY ')) throw Error('harness: ' + ready + '\n' + log.join(''));
-  return {info: JSON.parse(ready.slice(6)), log, stop: async () => { try { proc.kill('SIGTERM'); } catch (_) {} await proc.status; }};
+  const srv = await startServer({harness: 'tests/glossmodel_harness.py', args, ready: 'READY'});
+  return {info: srv.info, log: srv.log, stop: () => srv.stop()};
 }
 
 const browser = await chromium.launch({executablePath: Deno.env.get('CHROME_BIN'), args: ['--no-sandbox']});
@@ -96,7 +65,7 @@ async function computer() {
     if (await page.$('[data-lm-state="absent"]')) {
       has(await text(page, '#lm-get'), 'MB to fetch', 'Install names its size');
       await page.click('#lm-get');
-      await until(async () => (await text(page, '[data-lm]')).includes('Fetching'), 'the bar names what is fetched', 60000);
+      await until(async () => (await text(page, '[data-lm]')).includes('Fetching'), 'the bar names what is fetched', {ms: 60000});
       await shot(page, 'b-installing-1280-light');
     }
     await page.waitForSelector('[data-lm-state="installed"]', {timeout: 900000});
@@ -109,9 +78,9 @@ async function computer() {
         await page.click(`[data-wm-get="${SIZE}"]`);
         if (STOPAT) {
           // g: stopped part way, the server restarted, then Install goes on from what arrived
-          await until(async () => ((await writing()).job || {}).done >= STOPAT, `${STOPAT / 1e6} MB arrived`, 1800000);
+          await until(async () => ((await writing()).job || {}).done >= STOPAT, `${STOPAT / 1e6} MB arrived`, {ms: 1800000});
           await page.click('#wm-stop');
-          await until(async () => ((await writing()).job || {}).state === 'stopped', 'Stop stops the download', 60000);
+          await until(async () => ((await writing()).job || {}).state === 'stopped', 'Stop stops the download', {ms: 60000});
           await h.stop();
           h = await startHarness(args);
           url = `http://127.0.0.1:${h.info.port}`;
@@ -125,14 +94,14 @@ async function computer() {
           await shot(page, 'g-go-on-1280-light');
           await page.click(`[data-wm-get="${SIZE}"]`);
           const first = await until(async () => { const j = (await writing()).job || {}; return j.state === 'running' && j.total ? j : false; },
-                                    'the download starts again', 60000);
+                                    'the download starts again', {ms: 60000});
           assert(first.done >= kept, `it goes on from ${kept} bytes, not from 0 (first reading ${first.done})`);
         }
-        await until(async () => /Fetching|Asking/.test(await text(page, '[data-wm]')), 'the writing model is fetched, then asked', 60000);
+        await until(async () => /Fetching|Asking/.test(await text(page, '[data-wm]')), 'the writing model is fetched, then asked', {ms: 60000});
         await shot(page, 'c-earning-1280-light');
       } else {
         await page.click('#wm-again');
-        await until(async () => /Asking/.test(await text(page, '[data-wm]')), 'asked again', 60000);
+        await until(async () => /Asking/.test(await text(page, '[data-wm]')), 'asked again', {ms: 60000});
         await shot(page, 'c-asked-again-1280-light');
       }
       await page.waitForSelector('#wm-again', {timeout: EARN_MS});
@@ -147,7 +116,7 @@ async function computer() {
       await open();
       await page.fill('#wm-path', OWN);
       await page.click('#wm-own');
-      await until(async () => /Asking|Trying/.test(await text(page, '[data-wm]')), 'your own file is asked its questions', 60000);
+      await until(async () => /Asking|Trying/.test(await text(page, '[data-wm]')), 'your own file is asked its questions', {ms: 60000});
       await page.waitForSelector('[data-wm-state="installed"]', {timeout: EARN_MS});
       await page.waitForSelector('#wm-again', {timeout: EARN_MS});
       has(await text(page, '[data-wm-state="installed"]'), 'your own file', 'the page says the model in use is your own file');
@@ -201,7 +170,7 @@ async function device() {
       eq(r[0], 403, 'the route refuses a file of one\'s own from another device');
       has(r[1], 'computer', 'the refusal says where it can be done');
     } else {
-      assert(true, 'no runtime here: no field');
+      assert(!(await page.$('#wm-path')), 'no runtime here: no field');
     }
   } finally {
     await context.close();
@@ -223,7 +192,7 @@ async function remove() {
       await page.click('#wm-ask');
       has(await text(page, '[data-wm]'), 'Remove it?', 'the writing model\'s Remove asks first');
       await page.click('#wm-remove');
-      await until(async () => !(await page.$('[data-wm-state="installed"]')), 'the writing model is gone from the page');
+      await until(async () => !(await page.$('[data-wm-state="installed"]')), 'the writing model is gone from the page', {ms: 30000});
       let there = true;
       try { await Deno.stat(file); } catch (_) { there = false; }
       assert(!there, 'and its file from the disk');
@@ -247,7 +216,7 @@ try {
   await computer();
   await device();
   if (Deno.env.get('REMOVE')) await remove();
-  console.log(`PASS ${passed} checks`);
 } finally {
   await browser.close();
 }
+done();

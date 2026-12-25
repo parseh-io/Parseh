@@ -1,5 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 import { chromium } from 'npm:playwright-core@1.52.0';
+import { assert, done } from './lib/check.mjs';
+import { startServer } from './lib/server.mjs';
 // Run: CHROME_BIN=/path/to/chrome PARSEH_PYTHON=/path/to/python3 deno run --allow-all tests/own_dict_pages.mjs
 //      OWN_DICT_DIR=<dir>  the built dictionaries in their own language to show (<code>.own.<source>.db, every one
 //                          lib/languages.json declares; linked, Persian copied); without it, small Persian and Turkish
@@ -23,24 +25,10 @@ const SHOTS = Deno.env.get('OWN_SHOTS') || '';
 const FROM = Deno.env.get('OWN_DICT_DIR') || '';
 const FETCH = Deno.env.get('OWN_FETCH') === '1';
 const td = new TextDecoder();
-let passed = 0;
-const assert = (v, m) => { if (!v) throw Error('FAIL: ' + m); passed++; console.log('  ok', m); };
 async function py(code, ...args) {
   const o = await new Deno.Command(PY, {args: ['-c', code, ...args], cwd: root, stdout: 'piped', stderr: 'piped'}).output();
   if (o.code) throw Error(td.decode(o.stderr) || td.decode(o.stdout));
   return td.decode(o.stdout);
-}
-function freePort() {
-  const l = Deno.listen({hostname: '127.0.0.1', port: 0});
-  const p = l.addr.port;
-  l.close();
-  return p;
-}
-function drain(stream, sink) {
-  (async () => {
-    const r = stream.pipeThrough(new TextDecoderStream()).getReader();
-    for (;;) { const {value, done} = await r.read(); if (done) break; sink.push(value); }
-  })();
 }
 
 const BUILD = String.raw`
@@ -116,18 +104,13 @@ serve.main()
 
 const errors = [];
 let hub = null, browser = null;
-const log = [];
 try {
   const counts = JSON.parse((await py(BUILD, TMP, FROM)).trim().split('\n').pop());
   console.log('  RAW built here: ' + JSON.stringify(counts));
-  const port = freePort();
-  hub = new Deno.Command(PY, {args: ['-c', SERVE, TMP, String(port)], cwd: root, stdout: 'piped', stderr: 'piped'}).spawn();
-  drain(hub.stdout, log); drain(hub.stderr, log);
-  const B = `http://127.0.0.1:${port}`;
-  for (let i = 0; i < 200; i++) {
-    try { const r = await fetch(B + '/settings/reading-help/'); await r.body?.cancel(); if (r.ok) break; } catch (_) {}
-    await new Promise(r => setTimeout(r, 150));
-  }
+  // the boot code is run from a file of it (python -c before), with the same arguments after it
+  await Deno.writeTextFile(TMP + '/serve_boot.py', SERVE);
+  hub = await startServer({harness: TMP + '/serve_boot.py', args: [TMP, '{port}'], ready: '/settings/reading-help/'});
+  const port = hub.port, B = hub.base;
   browser = await chromium.launch({executablePath: Deno.env.get('CHROME_BIN')});
   const newContext = async (opts = {}) => {
     const ctx = await browser.newContext(Object.assign({viewport: {width: 1280, height: 900}, serviceWorkers: 'block'}, opts));
@@ -230,7 +213,7 @@ try {
       console.log('\nc) Get it, from the page: the pinned dump fetched from Wikimedia, checked and built');
       await row().getByRole('button', {name: /^Get it/}).first().click();
       const go = row().getByRole('button', {name: /^(Get it|Download|Yes)/});
-      await page.waitForTimeout(800);
+      await page.waitForTimeout(800);   // the row's second question (Download, Yes) comes after it has asked the size
       if (/Get it|Download/.test((await row().textContent()) || '') && await go.count() && !(await row().textContent()).match(/MB of/))
         await go.first().click().catch(() => {});
       await page.waitForFunction(() => {
@@ -269,10 +252,10 @@ try {
     await ctx.close();
   }
   assert(!errors.length, 'no page threw or had a request refused: ' + errors.join(' | '));
-  assert(!/Traceback/.test(log.join('')), 'the hub printed no traceback');
-  console.log(`\n${passed} passed`);
+  assert(!/Traceback/.test(hub.log()), 'the hub printed no traceback');
 } finally {
   if (browser) await browser.close().catch(() => {});
-  if (hub) { try { hub.kill('SIGTERM'); } catch (_) {} await hub.status.catch(() => {}); }
+  if (hub) await hub.stop();
   await Deno.remove(TMP, {recursive: true}).catch(() => {});
 }
+done();
