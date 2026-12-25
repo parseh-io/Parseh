@@ -672,13 +672,14 @@ class TheBilingualDictionaryIsNamed(unittest.TestCase):
             c.execute("CREATE TABLE meta (key TEXT, value TEXT)")
             c.executemany("INSERT INTO meta VALUES (?, ?)", [
                 ("source", "Wiktionary, extracted by kaikki.org (wiktextract)"), ("licence", "CC BY-SA 4.0"),
-                ("url", "https://kaikki.org/x.jsonl"), ("built", "2026-12-07")])
+                ("url", "https://kaikki.org/dictionary/Persian/kaikki.org-dictionary-Persian.jsonl"), ("built", "2026-12-07")])
             c.commit()
             c.close()
             with mock.patch.object(lookup, "DICT_DIR", td):
                 self.assertEqual(LX.dict_credit("fa"), {
                     "key": "fa", "name": "Wiktionary, extracted by kaikki.org (wiktextract)",
-                    "home": "https://kaikki.org/x.jsonl", "licence": "CC BY-SA 4.0"})
+                    # home: the page the file is listed on, never the file (a tap would start its download)
+                    "home": "https://kaikki.org/dictionary/Persian/", "licence": "CC BY-SA 4.0"})
                 self.assertIsNone(LX.dict_credit("tr"))      # no dictionary here
                 self.assertIsNone(LX.dict_credit(""))
 

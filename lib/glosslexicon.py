@@ -1157,7 +1157,15 @@ def dict_credit(code):
     except sqlite3.Error:
         return None
     out = {"key": code, "name": meta.get("source") or code}
-    out.update({k: meta[m] for k, m in (("home", "url"), ("licence", "licence")) if meta.get(m)})
+    home = meta.get("url") or ""
+    if "." in home.rstrip("/").rsplit("/", 1)[-1] and home.count("/") > 3:
+        # the meta's url is the file it was built from (kaikki's 300-MB .jsonl): the home a credit links to is the
+        # page that file is listed on, the folder above it, so a tap opens a page and never starts the download
+        home = home.rsplit("/", 1)[0] + "/"
+    if home:
+        out["home"] = home
+    if meta.get("licence"):
+        out["licence"] = meta["licence"]
     return out
 
 
