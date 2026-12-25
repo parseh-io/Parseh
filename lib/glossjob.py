@@ -326,26 +326,40 @@ def read_record(where):
     return {"v": RECORD_V}
 
 
-# A word as glossing.json keeps it (the coordinator's answer to the pages report's question 6, 12-25): what the next
-# look-up makes again from the dictionaries and the analyzer goes -- every sense the entry has (senses_any), the
-# other senses' votes (alts), the endings, the analyzer's token ids, the unit's details and the word's own proofs and
-# witnesses -- and what it was taken as stays: lemma, part of speech, span, sound, the sense and equivalent chosen,
-# how, the unit's kind, certainty and entry, the word's closed evidence.  The chunk's evidence (its doubt record
-# whole) and the line Parseh wrote are not touched.  About 0.3 KB a word instead of 1.4.
-WORD_DROPPED = ("senses_any", "alts", "endings", "_ud", "voc")
-UNIT_KEPT = ("certainty", "checked", "kind", "lemma", "entry", "span")
-WORD_EVIDENCE_DROPPED = ("proofs", "witnesses")
+# A WORD AS glossing.json KEEPS IT: what the engine CHOSE, and nothing that is read anew (the coordinator and core,
+# 12-25; before it, 30bf52da's looser cut).  Kept: the lemma, part of speech, span and sound; the equivalent chosen;
+# the sense by WHERE it is (its source, and core 0553492c's entry and line; until a sense carries them, its
+# definition, the text a review matches against the dictionary) and never by the lexicon's row id, which a compile
+# renumbers and every install numbers its own way; the unit's kind, certainty and entry ({dict, id, headword}: the
+# headword stays beside the row id, which a dictionary downloaded again changes); the evidence's chose and weak.
+# Everything else (feats, how, the alternatives, the endings, the unit's details, the proofs) is read anew from the
+# dictionaries as they are that day, and after an update may differ from what the engine saw.  The chunk's evidence
+# (its doubt record whole), the line Parseh wrote and the names are not touched.  A word's place in the list is
+# kept: a doubt's certainty and written_sense are keyed by it.
+WORD_KEPT = ("lemma", "upos", "span", "said", "equivalent", "sense", "unit", "evidence")
+UNIT_KEPT = ("kind", "certainty", "entry")
+EVIDENCE_KEPT = ("chose", "weak")
+
+
+def _sense_kept(s):
+    if not isinstance(s, dict):
+        return s
+    if "entry" in s:
+        return {k: s[k] for k in ("source", "entry", "line") if k in s}
+    return {k: s[k] for k in ("source", "definition") if k in s}
 
 
 def slim_word(w):
     """One kept word in its slim form; a slim word is given back as it is (slimming twice is once)."""
     if not isinstance(w, dict):
         return w
-    out = {k: v for k, v in w.items() if k not in WORD_DROPPED}
+    out = {k: v for k, v in w.items() if k in WORD_KEPT}
     if isinstance(out.get("unit"), dict):
         out["unit"] = {k: v for k, v in out["unit"].items() if k in UNIT_KEPT}
     if isinstance(out.get("evidence"), dict):
-        out["evidence"] = {k: v for k, v in out["evidence"].items() if k not in WORD_EVIDENCE_DROPPED}
+        out["evidence"] = {k: v for k, v in out["evidence"].items() if k in EVIDENCE_KEPT}
+    if "sense" in out:
+        out["sense"] = _sense_kept(out["sense"])
     return out
 
 

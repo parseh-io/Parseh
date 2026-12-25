@@ -223,16 +223,26 @@ class Slim(unittest.TestCase):
         w = c["words"][0]
         for gone in ("senses_any", "alts", "endings", "_ud", "voc"):
             self.assertNotIn(gone, w)
-        self.assertEqual(w["unit"], {"certainty": "parse", "checked": "parse", "kind": "word", "lemma": "جا",
-                                     "entry": {"dict": "bilingual", "headword": "جا", "id": 6694}, "span": [4, 8]})
-        self.assertEqual(w["evidence"], {"agree": 2, "chose": "votes", "margin": 0.4, "trust": 0.8, "v": 1,
-                                         "weak": False})
-        for kept in ("lemma", "upos", "span", "said", "code", "confirmed", "how", "sense", "equivalent", "feats"):
+        # the tight keep-list (the coordinator and core, 12-25): what the engine CHOSE; the rest is read anew
+        self.assertEqual(set(w), {"lemma", "upos", "span", "said", "equivalent", "sense", "unit", "evidence"})
+        self.assertEqual(w["unit"], {"certainty": "parse", "kind": "word",
+                                     "entry": {"dict": "bilingual", "headword": "جا", "id": 6694}})
+        self.assertEqual(w["evidence"], {"chose": "votes", "weak": False})
+        self.assertEqual(w["sense"], {"source": "bilingual", "definition": "place"},
+                         "no lexicon row id: it is renumbered at a compile and differs on every install")
+        for kept in ("lemma", "upos", "span", "said", "equivalent"):
             self.assertEqual(w[kept], FAT[kept], kept)
         self.assertEqual(c["evidence"]["en"]["doubt"], d, "the doubt record whole")
         self.assertEqual(c["en"], "line")
         fat = len(json.dumps([FAT, FAT], ensure_ascii=False))
-        self.assertLess(len(json.dumps(c["words"], ensure_ascii=False)), fat * 0.45, "under half the bytes")
+        self.assertLess(len(json.dumps(c["words"], ensure_ascii=False)), fat * 0.25, "under a quarter of the bytes")
+
+    def test_a_sense_with_its_place_keeps_the_place_and_not_its_text(self):
+        # core 0553492c: a chosen sense carries "entry" and "line" (where in which dictionary) beside "source"
+        w = glossjob.slim_word(dict(FAT, sense={"definition": "place", "id": 2646, "labels": "", "source":
+                                                "bilingual", "entry": "fa.wiktionary:5344", "line": 2}))
+        self.assertEqual(w["sense"], {"source": "bilingual", "entry": "fa.wiktionary:5344", "line": 2})
+        self.assertEqual(glossjob.slim_word(w), w, "slimming twice is once")
 
     def test_a_file_written_before_is_read_and_slimmed_when_next_written(self):
         old = {"v": 1, "chapters": {"ch1": {"by": "parseh"}}, "names": {"ایران": "Iran"},
