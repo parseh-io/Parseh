@@ -20,6 +20,11 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent
 RUNNER = HERE / "run_browser.py"
 SUITE_RUN = HERE / "suite-run.sh"
+# what a full set-up holds, as tests/setups.py (the file --setup loads) says; its older form named three folders
+sys.path.insert(0, str(HERE))
+import setups  # noqa: E402
+FULL_FOLDERS = getattr(setups, "FULL_FOLDERS", ("analysis", "sentmodel", "mt"))
+FULL_DICTIONARIES = setups.full_dictionaries() if hasattr(setups, "full_dictionaries") else []
 DENO = shutil.which("deno")
 GIT_ENV = dict(os.environ, GIT_AUTHOR_NAME="t", GIT_AUTHOR_EMAIL="t@t", GIT_COMMITTER_NAME="t", GIT_COMMITTER_EMAIL="t@t")
 
@@ -137,9 +142,10 @@ class Runner(unittest.TestCase):
         self.assertEqual(rec[1]["status"], "pass", Path(rec[1]["log"]).read_text())
 
     def lay(self, *folders):
-        """The checkout laid as a set-up: a dictionary in dict/ and each named installed folder with a file in it."""
+        """The checkout laid as a set-up: dict/xx.db, every dictionary tests/setups.py counts in a full set-up
+        (full_dictionaries(), where it has one) and each named installed folder with a file in it."""
         with open(self.repo / ".gitignore", "a") as f:
-            f.write("dict/*.db\nanalysis/\nsentmodel/\nmt/\n")
+            f.write("dict/*.db\n" + "".join(d + "/\n" for d in FULL_FOLDERS))
         (self.repo / "dict").mkdir(exist_ok=True)
         (self.repo / "dict" / ".gitkeep").write_text("")
         (self.repo / "tests" / "seesparts.mjs").write_text(
@@ -150,6 +156,8 @@ class Runner(unittest.TestCase):
         subprocess.run(["git", "add", "-A"], cwd=self.repo, check=True, env=GIT_ENV)
         subprocess.run(["git", "commit", "-qm", "laid"], cwd=self.repo, check=True, env=GIT_ENV)
         (self.repo / "dict" / "xx.db").write_text("the dictionary")
+        for name in FULL_DICTIONARIES:
+            (self.repo / "dict" / (name + ".db")).write_text("a dictionary")
         for d in folders:
             (self.repo / d).mkdir()
             (self.repo / d / "m").write_text("a model")
@@ -167,12 +175,12 @@ class Runner(unittest.TestCase):
         self.assertEqual(p.returncode, 2, "--parts is no second set-up beside --setup")
 
     def test_a_declared_setup_is_linked_into_every_copy_and_recorded(self):
-        self.lay("analysis", "sentmodel", "mt")
+        self.lay(*FULL_FOLDERS)
         p, rec = self.run_tier("--tier", "full", "--only", "seesparts", "--setup", "full", "--slots", "1")
         self.assertEqual(p.returncode, 0, p.stdout + p.stderr)
         self.assertEqual(rec[1]["status"], "pass", Path(rec[1]["log"]).read_text())
         self.assertEqual(rec[0]["setup"]["name"], "full")
-        self.assertEqual(rec[0]["setup"]["probe"]["kinds"]["dict"], ["xx"])
+        self.assertIn("xx", rec[0]["setup"]["probe"]["kinds"]["dict"])
         self.assertTrue(all(l.startswith("[full] ") for l in p.stdout.splitlines() if l.strip()), p.stdout)
         self.assertEqual(rec[1]["checkout"], [], "the links are the set-up's, never what a suite left")
         self.assertEqual((self.repo / "dict" / "xx.db").read_text(), "the dictionary")
