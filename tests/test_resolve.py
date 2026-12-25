@@ -1,0 +1,76 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+"""a0.8.7, the one resolver (lib/resolve.py): a written form -> the entries it may belong to, in every dictionary of
+the language, each with how it was found.  The owner's order of 12-25: inflected verbs, variant spellings and the
+like must be found by our software for every language, the Dictionary door's search included."""
+import os
+import sys
+import unittest
+from unittest import mock
+
+HERE = os.path.dirname(os.path.realpath(__file__))
+sys.path.insert(0, HERE)
+sys.path.insert(0, os.path.join(os.path.dirname(HERE), "lib"))
+import owndict                                                  # noqa: E402
+import resolve                                                  # noqa: E402
+from test_owndict import Own                                    # noqa: E402
+
+ZW = "\u200c"
+
+
+def sense(gloss):
+    return {"gloss": gloss, "labels": [], "examples": []}
+
+
+class Persian(Own):
+    """An own dictionary written row by row, as the builders write it."""
+
+    def setUp(self):
+        super().setUp()
+        w = owndict.Writer(owndict.path_for("fa.wiktionary"), "fa")
+        for word, gloss in (("کتاب", "نوشته‌ای صحافی‌شده."), ("قانون", "قاعده، دستور."),
+                            ("قوانین", "جِ قانون."), ("آسان", "بی‌دشواری."), ("آس", "درختی."),
+                            ("نگه", "مخفف نگاه."), ("نگاه", "نظر انداختن."), ("دادن", "بخشیدن.")):
+            w.add({"word": word, "pos": "noun", "senses": [sense(gloss)]})
+        w.form("می" + ZW + "دهد", "دادن", ["present"])
+        w.close({"name": "Persian Wiktionary", "rules": "2", "language": "fa"})
+
+    def found(self, form, **kw):
+        return [(c["source"], c["headword"], c["depth"], [h["step"] for h in c["how"]])
+                for c in resolve.find("fa", form, **kw)]
+
+    def test_as_written_and_by_the_languages_fold(self):
+        self.assertEqual(self.found("کتاب"), [("fa.wiktionary", "کتاب", 0, ["as-written"])])
+        # the Arabic kaf: the same word, found by the spelling, and the answer says so
+        self.assertEqual(self.found("كتاب"), [("fa.wiktionary", "کتاب", 0, ["spelling"])])
+
+    def test_a_form_row_leads_to_its_entry_and_says_whose_form_it_is(self):
+        got = resolve.find("fa", "می" + ZW + "دهد")
+        self.assertEqual([(c["headword"], c["how"][0]["step"]) for c in got], [("دادن", "form-row")])
+        self.assertIn("دادن", got[0]["how"][0]["detail"])
+
+    def test_a_pointer_leads_to_the_entry_it_names_and_keeps_its_own(self):
+        # «جِ قانون»: the plural's own line stays, and قانون is reached from it
+        self.assertEqual(self.found("قوانین"), [("fa.wiktionary", "قوانین", 0, ["as-written"]),
+                                                ("fa.wiktionary", "قانون", 0, ["as-written", "pointer"])])
+        self.assertEqual(self.found("نگه")[1][1], "نگاه")
+
+    def test_the_peel_finds_an_inflected_form_and_never_peels_a_known_word(self):
+        got = self.found("کتاب" + ZW + "ها")
+        self.assertEqual([(h, s[-1]) for _src, h, _d, s in got], [("کتاب", "peel")])
+        # آسان is a word as written: it is not explained away as آس with an ending
+        self.assertEqual([h for _src, h, _d, _s in self.found("آسان")], ["آسان"])
+
+    def test_nothing_found_is_an_empty_answer(self):
+        self.assertEqual(resolve.find("fa", "زززز"), [])
+        self.assertEqual(resolve.find("fa", ""), [])
+
+    def test_the_present_reader_is_unchanged_while_the_switch_is_off(self):
+        self.assertFalse(resolve.OWN_READER)
+        self.assertEqual([e["headword"] for e in owndict.entries("fa", "کتاب" + ZW + "ها")], [])
+        with mock.patch.object(resolve, "OWN_READER", True):
+            self.assertEqual([(e["headword"], e["via"]) for e in owndict.entries("fa", "کتاب" + ZW + "ها")],
+                             [("کتاب", "peel")])
+
+
+if __name__ == "__main__":
+    unittest.main()

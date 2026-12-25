@@ -1102,6 +1102,9 @@ def entries(code, word, *, via_forms=True, usual_first=False):
     them (plain senses first; archaic, rare, dialect and field-only ones after, none dropped)."""
     if usual_first:
         return _usual_order([_usual_first(e) for e in entries(code, word, via_forms=via_forms)], word)
+    import resolve
+    if resolve.OWN_READER:
+        return _resolved(code, word, via_forms)
     out = []
     f = fold(word, code)
     if not f:
@@ -1126,6 +1129,31 @@ def entries(code, word, *, via_forms=True, usual_first=False):
                             seen.add(e["id"])
                             got.append(dict(e, via="form", of=head, tags=json.loads(ftags)))
         out.extend(got)
+    return out
+
+
+# THE READER THROUGH THE ONE RESOLVER (resolve.OWN_READER, off): each own source's candidates, as Entries with
+# `via` naming the step ("" as written or by the fold, "redirect", "form", and the resolver's own: "variant",
+# "analyzer", "peel", "pointer") and `of` the word the step went through; `how` the resolver's whole account.
+_VIA = {"as-written": "", "spelling": "", "redirect": "redirect", "form-row": "form", "bilingual-form": "form"}
+
+
+def _resolved(code, word, via_forms):
+    import resolve
+    own = ["%s.%s" % (code, x["key"]) for x, _c in _open(code)]
+    out = []
+    for cd in resolve.find(code, word, sources=own):
+        if not via_forms and cd["depth"] > resolve.AS_WRITTEN:
+            continue
+        e = entry(code, cd["id"])
+        if e is None:
+            continue
+        last = cd["how"][-1]
+        e["via"] = _VIA.get(last["step"], last["step"])
+        if e["via"]:
+            e["of"] = cd["headword"]
+        e["how"] = cd["how"]
+        out.append(e)
     return out
 
 

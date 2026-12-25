@@ -87,5 +87,12 @@
   "light_verbs": ["کردن", "شدن", "زدن", "دادن", "گرفتن", "داشتن", "آمدن", "خوردن", "کشیدن", "نمودن", "گشتن", "ساختن", "بردن", "آوردن", "افتادن", "انداختن", "رفتن", "یافتن", "گذاشتن", "خواستن", "دیدن", "ماندن", "بستن", "فرمودن", "گردیدن", "گفتن", "نهادن", "کشتن", "شکستن", "آموختن"],
   "joined_light_verb_min": 3,
   "_list_seps": "How the words of a synonym, antonym or derived line are separated.",
-  "list_seps": "[،,؛;]|\\s-\\s"
+  "list_seps": "[،,؛;]|\\s-\\s",
+  "_pointers": "A sense that only points at another entry, which lib/resolve.py follows while keeping the pointing entry: a regular expression matched at the sense's start, its group `to` the entry named, and why in words. From the split of the database lane's gap heads (12-25): «جِ قانون» (a plural), «مخفف نگاه», «نک چرخانیدن», «مؤنث ثانوی».",
+  "pointers": [
+    {"pattern": "^(?:جِ|ج\\.)\\s*(?P<to>[^\\s.؛،;:]+)", "why": "plural of"},
+    {"pattern": "^مخففِ?\\s+(?P<to>[^\\s.؛،;:]+)", "why": "short for"},
+    {"pattern": "^(?:نک|نگا)\\.?\\s+(?P<to>[^\\s.؛،;:]+)", "why": "see"},
+    {"pattern": "^مؤنثِ?\\s+(?P<to>[^\\s.؛،;:]+)", "why": "feminine of"}
+  ]
 }
