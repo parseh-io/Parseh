@@ -150,6 +150,12 @@ class EachRule(unittest.TestCase):
                                    "installed: gone is not a suite of tests/"])
             (Path(d) / "tests" / "lib" / "tiers.json").write_text(json.dumps({"gate": ["a"], "timing": ["b"], "installed": ["c"]}))
             self.assertEqual(browserlint.lint_tiers(d, set()), [])
+            # a suite left on its old parts is not linted; a name there that is no suite is said
+            (Path(d) / "tests" / "a.mjs").write_text("const eq = (a, b) => a === b;\nawait run();\n")
+            self.assertTrue(browserlint.lint_files([Path(d) / "tests" / "a.mjs"], d))
+            (Path(d) / "tests" / "lib" / "lint-left.json").write_text(json.dumps({"_what": "x", "a": "its own server", "gone": "y"}))
+            got = [(f.rule, f.text) for f in browserlint.lint_files([Path(d) / "tests" / "a.mjs"], d)]
+            self.assertEqual(got, [("tiers", "gone is not a suite of tests/")])
 
 
 class Report(unittest.TestCase):

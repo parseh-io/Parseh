@@ -20,6 +20,9 @@ The rules (TODOs/tests-audit/AUDIT-browser.md, section 3):
                    ones that cannot fail silently (B5)
   own-server       a suite that starts a child process itself (`.spawn()`) instead of through tests/lib/server.mjs or
                    tests/lib/applaunch.mjs; a child that is not a server says so beside it: `// own child: <why>`
+  LEFT             tests/lib/lint-left.json {suite: reason}: the suites left on their old parts in a0.8.7 (they do
+                   not move mechanically; the owner's decision 1, not rebuilt in this release): not linted, said
+                   by name in the count line; a name there that is no suite is a finding of `tiers`
   tiers            tests/lib/tiers.json names a suite that is not one, or puts one suite in two tiers (timing,
                    installed; the gate is chosen among the full tier's suites)
 """
@@ -200,6 +203,8 @@ def lint_files(files, root):
 
     found = []
     texts = {}
+    left = load_left(root)
+    files = [f for f in files if not (Path(f).parent.name == "tests" and Path(f).stem in left)]
     for f in files:
         f = Path(f)
         texts[f.resolve()] = f.read_text(encoding="utf-8", errors="replace")
@@ -219,6 +224,14 @@ def lint_files(files, root):
     return found
 
 
+def load_left(root):
+    p = Path(root) / "tests" / "lib" / "lint-left.json"
+    if not p.exists():
+        return {}
+    import json
+    return {k: v for k, v in json.loads(p.read_text(encoding="utf-8")).items() if not k.startswith("_")}
+
+
 def lint_tiers(root, linted):
     """tests/lib/tiers.json against the suites: every name it gives is a suite of tests/, and no suite is in two of
     the tiers that leave the full one (timing, installed); the gate is chosen among the full tier's suites."""
@@ -230,6 +243,9 @@ def lint_tiers(root, linted):
     rel = "tests/lib/tiers.json"
     have = {f.stem for f in (Path(root) / "tests").glob("*.mjs")}
     out = []
+    for n in load_left(root):
+        if n not in have:
+            out.append(Finding("tiers", "tests/lib/lint-left.json", 1, f"{n} is not a suite of tests/"))
     for tier in ("gate", "timing", "installed", "slow"):
         for n in t.get(tier, []):
             if n not in have:
@@ -251,7 +267,9 @@ def main(argv):
     for f in found:
         print(f)
     counts = {r: sum(1 for f in found if f.rule == r) for r in RULES}
-    print(f"\n{len(files)} files, {len(found)} findings: " + ", ".join(f"{r} {n}" for r, n in counts.items()))
+    left = load_left(root)
+    print(f"\n{len(files)} files, {len(found)} findings: " + ", ".join(f"{r} {n}" for r, n in counts.items()) +
+          (f"; left on the old parts (tests/lib/lint-left.json): {len(left)}" if left else ""))
     return 1 if strict and found else 0
 
 
