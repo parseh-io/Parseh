@@ -558,6 +558,10 @@ def _narration(directory, meta):
 
 # glossing.json (lib/glossjob.py) is carried while it is smaller than this: about 5.5 KB a chunk Parseh glossed
 # (measured on a real Persian book, 2026-12-24), so a novel glossed whole would pass the text ceiling above alone.
+# WHAT IT CARRIES IS NOT ALL PARSEH'S OWN: a chosen sense keeps its own dictionary's words with it -- {"source",
+# "definition"}, or {"source", "entry", "line"} (glossjob.py, the sense kept) -- so a carried glossing.json holds the
+# own dictionaries' text (Wiktionary's, the other sources'), under those dictionaries' licences, not the book's.
+# Its "source" names each; a bundle carries no credits file of its own yet (a0.8.7: to be ruled on).
 GLOSSING = "glossing.json"
 GLOSSING_MOST = 16 << 20
 
