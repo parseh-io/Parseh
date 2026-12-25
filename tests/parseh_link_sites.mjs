@@ -15,12 +15,11 @@
 //      truncated {kept, of}; a first block over the limit is "unreadable"), and holds no link, no markup and
 //      no cookie.
 import {parseHTML} from 'npm:linkedom@0.18.13';
+import { assert, done } from './lib/check.mjs';
 
 const root = new URL('..', import.meta.url);
 await import(new URL('extensions/parseh-link/sites.js', root).href);
 const S = globalThis.ParsehLinkSites;
-let passed = 0;
-const assert = (v, m) => { if (!v) throw new Error('FAIL: ' + m); passed++; console.log('  ok', m); };
 const WORD = 'نوا';
 const page = async (name, word = WORD) => {
   const html = (await Deno.readTextFile(new URL(`tests/fixtures/dehkhoda/${name}.html`, root))).replaceAll('{{WORD}}', word);
@@ -161,4 +160,4 @@ for (const name of ['entry', 'several', 'long']) {
   assert(!/href|<[a-z]|\/en\/page|cookie|secret/i.test(j), name + ': no link, no markup, no cookie');
 }
 
-console.log(`parseh_link_sites: ${passed} passed`);
+done();

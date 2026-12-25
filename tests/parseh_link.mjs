@@ -19,12 +19,11 @@
 //      linked to a YouTube tab already open on its video, a tap on a line seeks and plays that tab, the
 //      line being said follows it, the speed goes to it, and a closed tab is said.
 import {launch, youtubeCert, silentWav, ranged} from './lib/firefox_webdriver.mjs';
+import { assert, done, sleep } from './lib/check.mjs';
+import { startServer } from './lib/server.mjs';
 
 const root = await Deno.realPath(new URL('..', import.meta.url));
 const EXT = `${root}/extensions/parseh-link`;
-const sleep = ms => new Promise(r => setTimeout(r, ms));
-let passed = 0;
-const assert = (v, m) => { if (!v) throw new Error('FAIL: ' + m); passed++; console.log('  ok', m); };
 
 const WORK = await Deno.makeTempDir({prefix: 'parseh-link-'});
 const ID = 'AbCdEfGhIjK', OTHER = 'ZyXwVuTsRqP';
@@ -69,7 +68,6 @@ let door6 = null;
 try { door6 = Deno.serve({hostname: '::1', port: P, onListen() {}}, doorHandler); } catch (_) { door6 = null; }
 
 // the real hub, for part g: one YouTube video on a temporary tree (tests/cardkit_harness.py's serve_it)
-const PY = Deno.env.get('PARSEH_PYTHON') || 'python3';
 const SHOTS = Deno.env.get('SHOTS') || '';
 let hub = null;
 async function startHub() {
@@ -94,16 +92,9 @@ segs = [{'start': 0, 'text': 'Hello there.'}, {'start': 16, 'text': 'The market 
 import cardkit_harness
 cardkit_harness.serve_it(tmp, port, False, 'tray')
 `;
-  const l = Deno.listen({hostname: '127.0.0.1', port: 0}); const port = l.addr.port; l.close();
-  const hubDir = `${WORK}/hub`;
-  await Deno.mkdir(hubDir);
-  hub = new Deno.Command(PY, {args: ['-c', SERVE, hubDir, String(port), ID], cwd: root, stdout: 'null', stderr: 'null'}).spawn();
-  for (const t = Date.now();;) {
-    try { const r = await fetch(`http://127.0.0.1:${port}/`); await r.body?.cancel(); if (r.ok) break; } catch (_) {}
-    if (Date.now() - t > 90000) throw Error('the hub did not start');
-    await sleep(250);
-  }
-  return port;
+  await Deno.writeTextFile(`${WORK}/hub.py`, SERVE);
+  hub = await startServer({harness: `${WORK}/hub.py`, args: ['{tree}', '{port}', ID], ms: 90000});
+  return hub.port;
 }
 
 const ff = await launch({work: WORK});
@@ -152,7 +143,7 @@ try {
   const s1 = await waitState(`x.st === 'playing' && x.ack >= ${seq}`, 'playing');
   assert(s1.ack === seq, 'play: the report says it plays, and acknowledges the command');
   const n0 = (await got('state')).length;
-  await sleep(1000);
+  await sleep(1000);   // the reports counted over one second of play: the fixed second is the measure
   const n1 = (await got('state')).length;
   assert(n1 - n0 >= 6 && n1 - n0 <= 14, `about ten reports a second while it plays (${n1 - n0} in 1 s)`);
   await ff.to(ytTab);
@@ -177,7 +168,7 @@ try {
                      {cmd: 'rate', r: 'fast'}, {cmd: 'mute'}, {cmd: 'stop'}])
     await send({kind: 'cmd', c: bad});
   await send({kind: 'navigate', url: 'https://example.com/'});
-  await sleep(600);
+  await sleep(600);   // the refused commands' time to act, were they obeyed: nothing may have moved by then
   await ff.to(ytTab);
   const after = await ytVideo();
   assert(after.paused && Math.abs(after.t - atPause.t) < 0.01 && after.rate === 1.5,
@@ -202,8 +193,8 @@ try {
          'every command is ignored while the ad plays');
   await ff.js(`document.getElementById('movie_player').classList.remove('ad-showing');`);
   await ff.to(doorTab);
-  await waitState(`x.ad === false && x.t !== null`, 'the end of the ad');
-  assert(true, 'the ad over, the time is reported again');
+  const sb = await waitState(`x.ad === false && x.t !== null`, 'the end of the ad');
+  assert(sb.ad === false && typeof sb.t === 'number', 'the ad over, the time is reported again');
 
   console.log('d) another video, back again, a refused play, a closed tab');
   await ff.to(ytTab);
@@ -249,11 +240,11 @@ try {
   const pe = await ff.newTab();
   await ff.to(pe);
   await ff.go(`http://parseh.example:${P}/door`);
-  await sleep(1500);
+  await sleep(1500);   // a hello comes within ~0.1 s on a loopback page: none by 1.5 s is "hears nothing"
   assert((await ff.js(`return window.__got.length;`)) === 0, 'a page that is not on a loopback address hears nothing');
   await ff.js(`window.__send({kind: 'want', video: arguments[0]}); window.__send({kind: 'cmd', c: {cmd: 'seek', t: 33, seq: 1}});
                window.__send({kind: 'cmd', c: {cmd: 'play', seq: 2}});`, ID);
-  await sleep(800);
+  await sleep(800);   // the commands' time to act, were they obeyed: nothing may have moved by then
   await ff.to(yt2);
   const untouched = await ytVideo();
   assert(untouched.paused && untouched.t < 1, 'and its commands move nothing');
@@ -300,10 +291,10 @@ try {
   assert(await ff.js(`return !document.querySelector('#vid iframe') && !window.YT;`), 'a closed tab is said, and nothing starts here by itself');
 } finally {
   await ff.quit();
-  if (hub) { try { hub.kill('SIGTERM'); } catch (_) {} try { await hub.status; } catch (_) {} }
+  if (hub) await hub.stop();
   await ytServer.shutdown();
   await door4.shutdown();
   if (door6) await door6.shutdown();
   try { await Deno.remove(WORK, {recursive: true}); } catch (_) {}
 }
-console.log(`\nparseh_link: ${passed} checks passed`);
+done();

@@ -16,44 +16,28 @@ import { chromium } from 'npm:playwright-core@1.52.0';
 //         the id and "Unknown channel"; reachable, the title and the channel are YouTube's and the player opens
 //   10.7  the player's card sheet, saved to Anki twice: "already in", "add it again", a second card -- on a
 //         computer and on a phone
+import { assert as hard, check, done, eq as eqHard, failed as fail, sleep, until as wait } from './lib/check.mjs';
+import { startServer } from './lib/server.mjs';
 const root = await Deno.realPath(new URL('..', import.meta.url));
 Deno.chdir(root);
 const PY = Deno.env.get('PARSEH_PYTHON') || 'python3';
 const TMP = await Deno.makeTempDir({prefix: 'parseh-pages-say-'});
 const td = new TextDecoder();
-let passed = 0;
 // PAGES_SAY_SOFT=1 says every check that fails and goes on, to prove each item's checks fail on the old code
-const SOFT = !!Deno.env.get('PAGES_SAY_SOFT'), failed = [];
-const assert = (v, m) => {
-  if (!v) { if (!SOFT) throw Error('FAIL: ' + m); failed.push(m); console.log('  FAIL', m); return; }
-  passed++; console.log('  ok', m);
-};
+const SOFT = !!Deno.env.get('PAGES_SAY_SOFT');
+const say = (v, m) => SOFT ? check(v, m) : hard(v, m);
 const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
-const eq = (got, want, m) => assert(same(got, want), m + (same(got, want) ? '' : ': got ' + JSON.stringify(got) + ' want ' + JSON.stringify(want)));
-const sleep = ms => new Promise(r => setTimeout(r, ms));
-async function until(fn, what, ms = 30000) {
-  const end = Date.now() + ms;
-  for (;;) {
-    let v;
-    try { v = await fn(); } catch (_) { v = false; }
-    if (v) return v;
-    if (Date.now() > end) { if (SOFT) { assert(false, 'timed out: ' + what); return false; } throw Error('FAIL: timed out: ' + what); }
-    await sleep(80);
-  }
+const sayEq = (got, want, m) => SOFT ? check(same(got, want), m, got) : eqHard(got, want, m);
+async function waitFor(fn, what, ms = 30000) {
+  if (!SOFT) return wait(fn, what, {ms, every: 80});
+  // PAGES_SAY_SOFT only: a timeout is that check's red, recorded, and the run goes on to the next
+  try { return await wait(fn, what, {ms, every: 80}); } catch (e) { fail(e.message); return false; }
 }
 async function py(code, ...args) {
   const o = await new Deno.Command(PY, {args: ['-c', code, ...args], cwd: root, stdout: 'piped', stderr: 'piped'}).output();
   if (o.code) throw Error(td.decode(o.stderr));
   return td.decode(o.stdout);
 }
-function freePort() { const l = Deno.listen({hostname: '127.0.0.1', port: 0}); const p = l.addr.port; l.close(); return p; }
-function drain(stream, sink) {
-  (async () => {
-    const r = stream.pipeThrough(new TextDecoderStream()).getReader();
-    for (;;) { const {value, done} = await r.read(); if (done) break; sink.push(value); }
-  })();
-}
-
 const BUILD = String.raw`
 import os, sys
 from pathlib import Path
@@ -172,16 +156,14 @@ const ZH = '0:01\n昨天我和朋友一起去了城里的大图书馆。\n0:06\n
 const FA = '0:01\nمن دیروز با دوستم به کتابخانه رفتم.\n0:05\nچند کتاب خریدم.\n';
 
 let hub, browser;
-const log = [];
 try {
   await py(BUILD, TMP);
   await oembed({}, 'offline');
-  const port = freePort();
-  hub = new Deno.Command(PY, {args: ['-c', SERVE, TMP, String(port)], cwd: root, stdout: 'piped', stderr: 'piped'}).spawn();
-  drain(hub.stdout, log); drain(hub.stderr, log);
-  const B = `http://127.0.0.1:${port}`;
-  await until(async () => { const r = await fetch(B + '/clips/api/status'); await r.body?.cancel(); return r.ok; },
-              'the hub starts:\n' + log.join(''), 60000);
+  await Deno.writeTextFile(TMP + '/serve_hub.py', SERVE);
+  hub = await startServer({harness: TMP + '/serve_hub.py', args: [TMP, '{port}'], ready: '/clips/api/status'});
+  const B = hub.base;
+  await waitFor(async () => { const r = await fetch(B + '/clips/api/status'); await r.body?.cancel(); return r.ok; },
+                'the hub starts', 60000);
   browser = await chromium.launch({executablePath: Deno.env.get('CHROME_BIN'), headless: true});
   const errors = [];
   async function newContext(opts) {
@@ -222,24 +204,24 @@ try {
   console.log('\n6.11 sense groups that fell back');
   const add = await open(context, null, 'add');
   await addBook(add, 'de', 'Zwei Tage', DE, 'phrase');
-  await until(async () => /\/reader\/$/.test(add.url()) || await shown(add, '#eresult .note.good'), 'the book is drafted', 60000);
-  await until(() => shown(add, '#cutnote'), 'the note of the cut', 5000);
+  await waitFor(async () => /\/reader\/$/.test(add.url()) || await shown(add, '#eresult .note.good'), 'the book is drafted', 60000);
+  await waitFor(() => shown(add, '#cutnote'), 'the note of the cut', 5000);
   const cut = await text(add, '#cutnote');
-  assert(/every sentence stayed one chunk/.test(cut) && /no German dictionary is installed/.test(cut) &&
+  say(/every sentence stayed one chunk/.test(cut) && /no German dictionary is installed/.test(cut) &&
          /Settings → Reading help/.test(cut), 'German, "sense groups": the page says every sentence stayed one chunk, why, and where: ' + cut);
-  await sleep(1500);
-  assert(new URL(add.url()).pathname === '/books/add/', 'and it stays to say so (the reader is a link away)');
-  eq(await add.evaluate(() => !!document.querySelector('#eresult a[href*="/reader/"]')), true, 'the reader\'s link is there');
+  await sleep(1500);   // a reader opening after the cut would have moved the page by then: it must still be here
+  say(new URL(add.url()).pathname === '/books/add/', 'and it stays to say so (the reader is a link away)');
+  sayEq(await add.evaluate(() => !!document.querySelector('#eresult a[href*="/reader/"]')), true, 'the reader\'s link is there');
   await Promise.all([add.waitForURL(/\/books\/english\/[^/]+\/reader\/$/, {timeout: 60000}), addBook(add, 'en', 'One Day', EN, 'phrase')]);
-  assert(true, 'English, "sense groups": cut by its own word lists, and the reader opens as ever (no note to stay for)');
+  say(true, 'English, "sense groups": cut by its own word lists, and the reader opens as ever (no note to stay for)');
 
   /* ---------------- 6.19 ---------------- */
   console.log('\n6.19 a book\'s glossing on its card');
   const lib = await open(context, '/books/', 'library');
   const tagOf = (page, rel) => page.evaluate(rel => { const t = document.querySelector('[data-book="' + rel + '"][data-glossed]'); return t ? t.textContent : null; }, rel);
   const deRel = 'german/zwei-tage';
-  const n = +(await until(async () => { const t = await tagOf(lib, deRel); return t && (/^0 of (\d+) chunks glossed$/.exec(t) || [])[1]; }, 'the German card\'s tag'));
-  assert(n >= 2, `the German book's card: "0 of ${n} chunks glossed"`);
+  const n = +(await waitFor(async () => { const t = await tagOf(lib, deRel); return t && (/^0 of (\d+) chunks glossed$/.exec(t) || [])[1]; }, 'the German card\'s tag'));
+  say(n >= 2, `the German book's card: "0 of ${n} chunks glossed"`);
   const reader = await open(context, `/books/${deRel}/reader/`, 'reader-de');
   await reader.waitForFunction(() => typeof SRC !== 'undefined' && window.Parseh && document.querySelector('.sub'), null, {timeout: 30000});
   const row = '.pass.p2 .row[data-c="0"]';
@@ -254,20 +236,20 @@ try {
   await reader.waitForFunction(() => /^saved/.test(document.querySelector('#chstat').textContent), null, {timeout: 20000});
   await lib.bringToFront();
   await lib.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
-  await until(async () => await tagOf(lib, deRel) === `1 of ${n} chunks glossed`, 'the library page come back to counts the chunk glossed in the reader');
-  assert(true, `the library page, come back to: "1 of ${n} chunks glossed"`);
+  await waitFor(async () => await tagOf(lib, deRel) === `1 of ${n} chunks glossed`, 'the library page come back to counts the chunk glossed in the reader');
+  say(true, `the library page, come back to: "1 of ${n} chunks glossed"`);
   /* Since a0.8.5 (e1611708, e792f9be) the Books page is never stale: saving the chunk rewrote the German reader, so
      the shelf's stamp moved; the page, shown again, saw /books/__glossing name another shelf and was drawn again,
      and the server wrote books/index.html before serving /books/ (serve.py books_page_fresh).  So the file on the
      disk -- what a person opening it off the disk sees -- says the new count too, and carries the shelf's new stamp. */
   const libFile = await Deno.readTextFile(TMP + '/root/books/index.html');
   const fileTag = (/<span[^>]*data-book="german\/zwei-tage"[^>]*>([^<]*)<\/span>/.exec(libFile) || [])[1];
-  eq(fileTag, `1 of ${n} chunks glossed`, 'the page file itself was written again for the shelf as it is now: its German card says the new count too');
+  sayEq(fileTag, `1 of ${n} chunks glossed`, 'the page file itself was written again for the shelf as it is now: its German card says the new count too');
   const phone = await newContext({viewport: {width: 390, height: 844}, isMobile: true, hasTouch: true});
   const shelf = await open(phone, '/m/books/', 'phone-shelf');
   await shelf.waitForSelector('[data-reader-tags] [data-glossed]');
   const ptag = await shelf.evaluate(() => [...document.querySelectorAll('.m-tags .tag')].map(t => t.textContent).filter(t => /chunks glossed/.test(t)));
-  assert(ptag.includes(`1 of ${n} chunks glossed`), 'the phone\'s shelf says it too: ' + JSON.stringify(ptag));
+  say(ptag.includes(`1 of ${n} chunks glossed`), 'the phone\'s shelf says it too: ' + JSON.stringify(ptag));
 
   /* ---------------- 6.12 (reader) ---------------- */
   console.log('\n6.12 no propose, and why');
@@ -280,11 +262,11 @@ try {
   await ja.waitForFunction(() => !document.querySelector('#chpen').hidden && penFor);
   await ja.click('#chpen');
   await ja.waitForSelector('#chwords .wordstrip');
-  await until(() => shown(ja, '#chwords .ws-whynot'), 'the reader\'s strip offers "why no propose?"');
-  eq(await shown(ja, '#chwords .ws-propose'), false, 'no "propose" in the reader');
+  await waitFor(() => shown(ja, '#chwords .ws-whynot'), 'the reader\'s strip offers "why no propose?"');
+  sayEq(await shown(ja, '#chwords .ws-propose'), false, 'no "propose" in the reader');
   await ja.evaluate(() => { const b = document.querySelector('#chwords .ws-whynot'); if (b) b.click(); });
   const jwhy = await text(ja, '#chwords .ws-why');
-  assert(/SudachiPy/.test(jwhy) && /Packages this Parseh lacks/.test(jwhy) && !/pip /.test(jwhy) && await shown(ja, '#chwords .ws-why'),
+  say(/SudachiPy/.test(jwhy) && /Packages this Parseh lacks/.test(jwhy) && !/pip /.test(jwhy) && await shown(ja, '#chwords .ws-why'),
          'pressed, it says which analyzer, which Python, and where it comes from (no command): ' + jwhy);
 
   /* ---------------- 7.6 ---------------- */
@@ -303,17 +285,17 @@ try {
   const yt = await open(context, null, 'add-video');
   await oembed({}, 'offline');
   await startEmpty(yt, 'aB1cD2eF3gH', 'fa', FA);
-  await until(() => shown(yt, '#fetchnote'), 'the note of the fetch', 60000);
+  await waitFor(() => shown(yt, '#fetchnote'), 'the note of the fetch', 60000);
   const fnote = await text(yt, '#fetchnote');
-  assert(/YouTube could not be reached/.test(fnote) && /video info/.test(fnote), 'YouTube unreachable: the page says so, and where to fill them later: ' + fnote);
-  await sleep(1200);
-  assert(/\/youtube\/add\/?$/.test(new URL(yt.url()).pathname), 'and it stays to say so');
+  say(/YouTube could not be reached/.test(fnote) && /video info/.test(fnote), 'YouTube unreachable: the page says so, and where to fill them later: ' + fnote);
+  await sleep(1200);   // the player opening after the fetch would have moved the page by then: it must still be here
+  say(/\/youtube\/add\/?$/.test(new URL(yt.url()).pathname), 'and it stays to say so');
   const off = JSON.parse(await Deno.readTextFile(TMP + '/root/youtube/videos/persian/aB1cD2eF3gH/video.json'));
-  eq([off.title, off.channel], ['aB1cD2eF3gH', 'Unknown channel'], 'the video is made, called by its id, "Unknown channel"');
+  sayEq([off.title, off.channel], ['aB1cD2eF3gH', 'Unknown channel'], 'the video is made, called by its id, "Unknown channel"');
   await oembed({title: '图书馆', channel: 'Zhongwen Channel'}, '');
   await Promise.all([yt.waitForURL(/\/youtube\/v\/zH1cD2eF3gH\/$/, {timeout: 60000}), startEmpty(yt, 'zH1cD2eF3gH', 'zh', ZH)]);
   const on = JSON.parse(await Deno.readTextFile(TMP + '/root/youtube/videos/chinese/zH1cD2eF3gH/video.json'));
-  eq([on.title, on.channel], ['图书馆', 'Zhongwen Channel'], 'YouTube reachable: the title and the channel are its own, and the player opens');
+  sayEq([on.title, on.channel], ['图书馆', 'Zhongwen Channel'], 'YouTube reachable: the title and the channel are its own, and the player opens');
 
   /* ---------------- 6.12 (player) ---------------- */
   const pl = yt;
@@ -323,11 +305,11 @@ try {
   await pl.waitForFunction(() => !document.querySelector('#cloud').hidden);
   await pl.evaluate(() => document.querySelector('#cloud .mkedit').click());
   await pl.waitForSelector('#cloud .wordstrip');
-  await until(() => shown(pl, '#cloud .ws-whynot'), 'the player\'s strip offers "why no propose?"');
-  eq(await shown(pl, '#cloud .ws-propose'), false, 'no "propose" in the player');
+  await waitFor(() => shown(pl, '#cloud .ws-whynot'), 'the player\'s strip offers "why no propose?"');
+  sayEq(await shown(pl, '#cloud .ws-propose'), false, 'no "propose" in the player');
   await pl.evaluate(() => { const b = document.querySelector('#cloud .ws-whynot'); if (b) b.click(); });
   const zwhy = await text(pl, '#cloud .ws-why');
-  assert(/spacy-pkuseg and pypinyin/.test(zwhy) && /Packages this Parseh lacks/.test(zwhy) && /Word models/.test(zwhy), 'the player says it for Chinese: ' + zwhy);
+  say(/spacy-pkuseg and pypinyin/.test(zwhy) && /Packages this Parseh lacks/.test(zwhy) && /Word models/.test(zwhy), 'the player says it for Chinese: ' + zwhy);
   await pl.keyboard.press('Escape');
 
   /* ---------------- 10.7 ---------------- */
@@ -344,25 +326,25 @@ try {
       await page.waitForFunction(() => document.querySelector('#adeck').options.length > 0);
       await sleep(300);
       if (await page.evaluate(() => document.querySelector('#adeck').value === '')) {
-        await until(() => shown(page, '#adecknew'), where + ': the new deck\'s name box');
+        await waitFor(() => shown(page, '#adecknew'), where + ': the new deck\'s name box');
         await page.fill('#adecknew', 'Mots');
       }
       await page.fill('#aen', 'a meaning');
       const had = await cardsIn();
       await page.click('#asave');
       if (k === 0 && had === 0) {
-        await until(async () => await cardsIn() === 1, where + ': the first card is saved');
-        await until(() => page.evaluate(() => document.querySelector('#anki').hidden), where + ': the sheet closes', 10000);
+        await waitFor(async () => await cardsIn() === 1, where + ': the first card is saved');
+        await waitFor(() => page.evaluate(() => document.querySelector('#anki').hidden), where + ': the sheet closes', 10000);
         continue;
       }
-      await until(async () => await text(page, '#asavelab') === 'add it again', where + ': the duplicate is asked about');
+      await waitFor(async () => await text(page, '#asavelab') === 'add it again', where + ': the duplicate is asked about');
       const said = await text(page, '#astat');
-      assert(/already in “Mots”/.test(said) && /add it again/.test(said), `${where}: "${said}"`);
-      eq(await cardsIn(), had, `${where}: and nothing was saved`);
+      say(/already in “Mots”/.test(said) && /add it again/.test(said), `${where}: "${said}"`);
+      sayEq(await cardsIn(), had, `${where}: and nothing was saved`);
       await page.click('#asave');
-      await until(async () => await cardsIn() === had + 1, where + ': "add it again" adds a second one');
-      assert(true, `${where}: "add it again" saved a second card (${had + 1} in the deck)`);
-      await until(() => page.evaluate(() => document.querySelector('#anki').hidden), where + ': the sheet closes', 10000);
+      await waitFor(async () => await cardsIn() === had + 1, where + ': "add it again" adds a second one');
+      say(true, `${where}: "add it again" saved a second card (${had + 1} in the deck)`);
+      await waitFor(() => page.evaluate(() => document.querySelector('#anki').hidden), where + ': the sheet closes', 10000);
       return;
     }
   }
@@ -373,20 +355,15 @@ try {
   await fp.waitForSelector('#segs .seg .fa .w', {timeout: 30000});
   // A PHONE THAT SAVES A CARD is one in the browser layout: the phone layout writes nothing, the card sheet
   // included (lib/mobile.css), so it has no duplicate to ask about.  Tapped, on a phone's screen.
-  eq(await fp.evaluate(() => document.documentElement.getAttribute('data-mode')), 'browser', 'a phone\'s screen, in the browser layout');
+  sayEq(await fp.evaluate(() => document.documentElement.getAttribute('data-mode')), 'browser', 'a phone\'s screen, in the browser layout');
   await saveTwice(fp, true, 'on a phone');
 
-  eq(errors, [], 'no page error');
-  console.log(`\n${passed} checks passed`);
-  if (failed.length) throw Error(failed.length + ' checks FAILED:\n  ' + failed.join('\n  '));
+  sayEq(errors, [], 'no page error');
 } catch (e) {
-  console.error(e.message || e);
-  console.error(log.join('').slice(-3000));
-  if (hub) try { hub.kill('SIGTERM'); } catch (_) {}
-  if (browser) await browser.close().catch(() => {});
-  await Deno.remove(TMP, {recursive: true}).catch(() => {});
-  Deno.exit(1);
+  fail(String(e && e.message || e));
+  if (hub) console.error(hub.log().slice(-3000));
 }
-if (hub) try { hub.kill('SIGTERM'); } catch (_) {}
 if (browser) await browser.close().catch(() => {});
+if (hub) await hub.stop().catch(e => fail(String(e && e.message || e)));
 await Deno.remove(TMP, {recursive: true}).catch(() => {});
+done();

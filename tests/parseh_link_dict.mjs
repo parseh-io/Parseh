@@ -39,19 +39,15 @@
 //      is said ("closed");
 //   f) nothing is written to the dictionary's page; every request the site saw was a tab loading a page.
 import {launch} from './lib/firefox_webdriver.mjs';
+import { assert, done, failed as fail, sleep } from './lib/check.mjs';
 
 const root = await Deno.realPath(new URL('..', import.meta.url));
 const EXT = `${root}/extensions/parseh-link`;
 const FIX = `${root}/tests/fixtures/dehkhoda`;
 const marks = t => (t.match(/\|\|/g) || []).length;
-const sleep = ms => new Promise(r => setTimeout(r, ms));
-let passed = 0;
-const assert = (v, m) => { if (!v) throw new Error('FAIL: ' + m); passed++; console.log('  ok', m); };
 
-const home = Deno.env.get('HOME');
-const base = `${home}/.cache/parseh-a087-ext`;
-await Deno.mkdir(base, {recursive: true});
-const WORK = await Deno.makeTempDir({dir: base, prefix: 'parseh-link-dict-'});
+// under TMPDIR, as tests/parseh_link.mjs (a lane's own cache is not a suite's)
+const WORK = await Deno.makeTempDir({prefix: 'parseh-link-dict-'});
 const HOST = 'dehkhoda.ut.ac.ir';
 // FAIL CLOSED: a name that exists nowhere (.invalid is never answered on the internet), and a token of this run
 const CANARY_HOST = 'canary.parseh.invalid';
@@ -194,8 +190,7 @@ async function canary(url, what) {
   try { body = await ff.js(`var c = document.getElementById('canary'); return c ? c.textContent : '';`); } catch (e) {}
   if (body !== TOKEN)
     throw new Error(`FAIL CLOSED: ${what} was not answered by the stand-in (${url}); nothing else is loaded`);
-  console.log('  ok', what + ' answered by the stand-in, with this run\'s token');
-  passed++;
+  assert(body === TOKEN, what + ' answered by the stand-in, with this run\'s token');
 }
 
 try {
@@ -218,7 +213,7 @@ try {
   await ff.js(`window.__look(arguments[0]);`, W.entry);
   const refused = await forId('dict-refused', 'q1');
   assert(refused.why === 'press', 'a lookup with no press on the page is refused: "press"');
-  await sleep(800);
+  await sleep(800);   // a refused lookup that opened a tab anyway would have opened it by then
   assert((await ff.handles()).length === before.length, 'and no tab is opened');
   assert(siteLog().length === 0, 'and the site is asked nothing');
 
@@ -251,14 +246,14 @@ try {
   // the person, in that tab, goes to another word's page (as by a link on it)
   await ff.go(asked(W.other));
   await ff.waitFor(`return document.querySelector('.word-wrapper');`, 'the other word\'s page');
-  await sleep(1500);
+  await sleep(1500);   // a reading comes within a few hundred ms of a page loaded: none by 1.5 s is "gives nothing"
   assert(await results() === 1, 'the person going to another word in the read tab gives nothing');
   before = await ff.handles();
   const own = await ff.newTab();
   await ff.to(own);
   await ff.go(asked(W.several));
   await ff.waitFor(`return document.querySelectorAll('.word-wrapper').length === 3;`, 'the person\'s own Dehkhoda tab');
-  await sleep(1500);
+  await sleep(1500);   // a reading comes within a few hundred ms of a page loaded: none by 1.5 s is "never read"
   assert(await results() === 1, 'a Dehkhoda tab the person opened is never read');
   await ff.to(own); await ff.closeTab();
   await ff.to(tab1); await ff.closeTab();
@@ -317,7 +312,7 @@ try {
   await ff.to(tA);
   assert(await ff.js(`return location.href;`) === asked(W.check), 'the forgotten tab still shows its check');
   await ff.to(tA); await ff.closeTab(); await ff.to(doorTab);
-  await sleep(500);
+  await sleep(500);   // a reading of the forgotten tab, were there one, would have come by then
   assert(!(await got('dict-result')).some(r => r.id === idA), 'the forgotten tab is never read');
   before = await ff.handles();
   const idC = await press(W.check);
@@ -334,12 +329,10 @@ try {
   assert(CANARY.length === 2, 'the canaries were asked twice, by the drive itself, before anything else');
   assert(PROXIED.every(t => ALLOWED.includes(t)), 'every connection went to the stand-in, through the lock');
   console.log('  (refused by the lock, never connected anywhere: ' + (REFUSED.length ? JSON.stringify([...new Set(REFUSED)]) : 'none') + ')');
-  console.log(`parseh_link_dict: ${passed} passed`);
 } catch (e) {
-  console.error(e.message);
+  fail(e.message);
   console.error('site log:', JSON.stringify(LOG));
   try { await ff.to((await ff.handles())[0]); console.error('door got:', JSON.stringify(await ff.js('return window.__got;'))); } catch (_) {}
-  Deno.exitCode = 1;
 } finally {
   await ff.quit();
   try { proxy.close(); } catch (_) {}
@@ -347,3 +340,4 @@ try {
   await door.shutdown();
   await Deno.remove(WORK, {recursive: true}).catch(() => {});
 }
+done();

@@ -14,23 +14,10 @@
 //   CHROME_BIN=... PARSEH_PYTHON=<a Python with Pillow> deno run --allow-all tests/picture_formats.mjs
 import {chromium} from 'npm:playwright-core@1.52.0';
 import {Buffer} from 'node:buffer';
+import { assert, done, failed as fail, skipped, until } from './lib/check.mjs';
+import { startServer } from './lib/server.mjs';
 
-const root = await Deno.realPath(new URL('..', import.meta.url));
 const python = Deno.env.get('PARSEH_PYTHON') || 'python3';
-let passed = 0, skipped = [];
-const assert = (v, m) => { if (!v) throw Error('FAIL: ' + m); passed++; console.log('  ok', m); };
-const sleep = ms => new Promise(r => setTimeout(r, ms));
-async function until(fn, what, ms = 20000) {
-  const end = Date.now() + ms;
-  for (;;) {
-    let v;
-    try { v = await fn(); } catch (_) { v = false; }
-    if (v) return v;
-    if (Date.now() > end) throw Error('FAIL: timed out: ' + what);
-    await sleep(60);
-  }
-}
-
 /* The pictures, made by Python: a WebP 40 x 20, a GIF of two frames, a HEIC
    40 x 20 whose EXIF says to turn it (shown 20 x 40), and a BMP. */
 const MADE = await (async () => {
@@ -64,34 +51,13 @@ print(json.dumps(dict({k: base64.b64encode(v).decode() for k, v in out.items()},
   return out;
 })();
 const HEIC = !!MADE.heic;
-if (!HEIC) skipped.push(`the HEIC parts: ${python} has no pillow-heif to make one with`);
+if (!HEIC) skipped('the HEIC parts', `${python} has no pillow-heif to make one with`);
 
-async function startHarness() {
-  const proc = new Deno.Command(python, {args: [root + '/tests/studio_harness.py', 'parseh'], cwd: root,
-                                         stdout: 'piped', stderr: 'piped'}).spawn();
-  const log = [];
-  (async () => {
-    const r = proc.stderr.pipeThrough(new TextDecoderStream()).getReader();
-    for (;;) { const {value, done} = await r.read(); if (done) break; log.push(value); }
-  })();
-  const reader = proc.stdout.pipeThrough(new TextDecoderStream()).getReader();
-  let buf = '', info = null;
-  while (!info) {
-    const {value, done} = await reader.read();
-    if (done) throw Error('harness exited before READY:\n' + buf + log.join(''));
-    buf += value;
-    const m = buf.match(/READY (\{.*\})\n/);
-    if (m) info = JSON.parse(m[1]);
-  }
-  (async () => { for (;;) { const r = await reader.read(); if (r.done) break; } })();
-  return {proc, info, log};
-}
-
-const {proc, info, log} = await startHarness();
+const srv = await startServer({harness: 'tests/studio_harness.py', args: ['parseh'], ready: 'READY'});
+const info = srv.info;
 const origin = `http://127.0.0.1:${info.port}`, base = info.studio;
 const url = p => origin + base + p;
 const browser = await chromium.launch({executablePath: Deno.env.get('CHROME_BIN'), headless: true});
-let failed = null;
 try {
   const page = await (await browser.newContext({viewport: {width: 1400, height: 900}})).newPage();
   const errors = [];
@@ -104,7 +70,7 @@ try {
     return data;
   };
   const source = () => page.locator('#src').inputValue();
-  const toastSays = (re, what) => until(async () => re.test(await page.locator('#toast').textContent()), what);
+  const toastSays = (re, what) => until(async () => { const t = await page.locator('#toast').textContent(); return re.test(t) && t; }, what);
   const same = (a, b) => Buffer.from(a).equals(Buffer.from(b));
   // the preview's picture of that name, loaded: its natural size
   const shown = name => until(async () => page.evaluate(n => {
@@ -136,14 +102,14 @@ try {
   await pick('Moving.gif', 'image/gif', MADE.gif);
   await until(async () => (await source()).includes('](images/moving.gif)'), 'the GIF\'s line goes in');
   assert(same(await Deno.readFile(docDir + '/images/moving.gif'), MADE.gif), 'the GIF is stored as it came, both frames');
-  await shown('moving.gif');
-  assert(true, 'the preview shows the GIF');
+  const g = await shown('moving.gif');
+  assert(g.w === 30 && g.h === 30, `the preview shows the GIF (${g.w} x ${g.h})`);
   if (HEIC) {
     // a browser often gives a HEIC no type at all: the name is enough
     await pick('IMG_0042.HEIC', '', MADE.heic);
     await until(async () => (await source()).includes('](images/img_0042.jpg)'), 'the HEIC goes in as a JPEG');
-    await toastSays(/Uploaded img_0042\.jpg/, 'the upload is told, by the JPEG\'s name');
-    assert(true, 'the upload is told by the JPEG\'s name');
+    const told = await toastSays(/Uploaded img_0042\.jpg/, 'the upload is told, by the JPEG\'s name');
+    assert(/Uploaded img_0042\.jpg/.test(told), 'the upload is told by the JPEG\'s name: ' + told);
     const jpeg = await Deno.readFile(docDir + '/images/img_0042.jpg');
     assert(jpeg[0] === 0xff && jpeg[1] === 0xd8, 'what is stored is a JPEG');
     let heicLeft = false;
@@ -162,8 +128,8 @@ try {
     assert(true, 'a HEIC dropped on the editor, with no type, goes in as a JPEG');
   }
   await pick('old.bmp', 'image/bmp', MADE.bmp);
-  await toastSays(/only PNG, JPEG, WebP, GIF, HEIC, SVG and PDF pictures can be added/, 'a BMP is refused, in words that name the formats');
-  assert(true, 'a BMP is refused, in words that name the formats');
+  const refused = await toastSays(/only PNG, JPEG, WebP, GIF, HEIC, SVG and PDF pictures can be added/, 'a BMP is refused, in words that name the formats');
+  assert(/only PNG, JPEG, WebP, GIF, HEIC, SVG and PDF/.test(refused), 'a BMP is refused, in words that name the formats: ' + refused);
 
   /* ---------------- b) a deck's exercise form ---------------- */
   console.log('b) a deck');
@@ -204,12 +170,10 @@ try {
   await page.goto(`${origin}/exercises/deck/${deck.folder}/${deck.slug}/`);
   assert(errors.length === 0, 'no page error: ' + errors.join(' | '));
 } catch (e) {
-  failed = e;
+  fail(String(e && e.message || e));
+  console.error(srv.log().slice(-3000));
 } finally {
   await browser.close();
-  proc.kill('SIGTERM');
-  await proc.status;
+  await srv.stop().catch(e => fail(String(e && e.message || e)));
 }
-if (failed) { console.error(failed.message || failed); console.error(log.join('').slice(-3000)); Deno.exit(1); }
-for (const s of skipped) console.log('  SKIPPED', s);
-console.log(`\npicture_formats: ${passed} checks passed${skipped.length ? ', ' + skipped.length + ' part(s) skipped' : ''}`);
+done();
