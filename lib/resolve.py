@@ -975,6 +975,11 @@ def find(code, form, *, sources=None, variety=None, analyze=True, forms_too=Fals
             # a name's ending is written after an apostrophe (Turkish İstanbul'da): a capital with none, that no
             # dictionary holds, is a name it lacks, never a common word with an ending (Kabila: no kabil)
             continue
+        jn = lookup._join_rule(L)
+        if jn and lookup._fold(form, L) in jn[0]:
+            # M25: a word the language writes apart from the word it belongs to (join_next: Persian نمی, the
+            # negative continuous prefix of نمی دانم), typed alone, is that prefix: never peeled (نمی is no نم + ی)
+            continue
         refused = []
         for r in (_safe_routes(form, L) if known else _affix_routes(form, L)):
             ok = _pos_check(r, kind, c, engine)

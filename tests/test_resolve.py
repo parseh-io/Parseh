@@ -1376,3 +1376,31 @@ class TheShortImperativesOfItalian(Own):
     def test_a_word_of_its_own_first(self):
         self.assertEqual(self.heads("dalle"), ["dalle"])
         self.assertEqual(self.heads("valle"), ["valle"])
+
+
+class APrefixWrittenApartIsNotPeeled(Own):
+    """M25 (round three: the peels the frequency pass listed): Persian نمی, typed alone, is the negative continuous
+    prefix written apart from its verb (نمی دانم; the language's join_next); the peel read it as نم + the indefinite
+    ی, the noun damp (220 occurrences of the 2,000 forms).  A word the language joins to the next is not peeled."""
+
+    def setUp(self):
+        super().setUp()
+        import analyzer
+        p = mock.patch.object(analyzer, "available", return_value=False)
+        p.start()
+        self.addCleanup(p.stop)
+        resolve._LEMMAS.clear()
+        w = owndict.Writer(owndict.path_for("fa.wiktionary"), "fa")
+        for word in ("نم", "کتاب"):
+            w.add({"word": word, "pos": "noun", "senses": [sense("معنی.")]})
+        w.close({"name": "Persian Wiktionary", "rules": "2", "language": "fa"})
+
+    def heads(self, form):
+        with mock.patch.object(resolve, "_engine", return_value=[]):
+            return [c["headword"] for c in resolve.find("fa", form, sources=["fa.wiktionary"])]
+
+    def test_the_prefix_alone_is_not_peeled(self):
+        self.assertEqual(self.heads("نمی"), [])
+
+    def test_another_word_is(self):
+        self.assertEqual(self.heads("کتابی"), ["کتاب"])
