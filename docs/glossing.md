@@ -1795,6 +1795,15 @@ gives the sentence back ≥ 85 %. With fewer than 20 questions nothing is earned
 question 0.3–0.4 s (small), 0.6–0.8 s (medium), 1.0–1.7 s (large), so up to 1, 2 and 4 minutes a page if every word
 with two or more meanings were asked. The chooser asks it only where nothing else decided.
 
+**The line per pair** (`lib/glosspairs.json`, a0.8.7; read in one place, `glossing.line_for`). Which line a pair is
+read by is data, a row per pair: `{"pair": "fa-en", "joint": true, "similar": true, "why": …, "measured": …}`.
+`joint` runs the joint division (the translations divided among the chunks at once), only where the pair's two
+translators are installed on this computer; else the old line, as before. `similar` holds a chunk against each
+translator's share with the sentence model (margin 0.02, `glossdistribute.SIMILAR_MARGIN`), only under `joint` and
+only where the sentence model is installed. A pair not named keeps the old line. `glossing.JOINT` and
+`glossing.SIMILAR_CHOICE` are only a test's or a tool's override (`None`: the file decides; `PARSEH_JOINT=1`,
+`PARSEH_SIMILAR_CHOICE=1` turn them on for an arm). A later release changes one row.
+
 **The chooser between the two translators' shares** (`lib/glossmodelchoose.py`, a0.8.7; `glossing.CHOOSER`, off;
 `PARSEH_CHOOSER=1` turns it on as well). Under JOINT, a chunk whose two shares differ (lowercase, spaces and stops
 set aside; neither unexpressed) is put to the measured model as "A or B?", in both orders: the sentence, the chunk,

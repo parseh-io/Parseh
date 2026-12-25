@@ -3464,5 +3464,42 @@ class ANameInTheSameScriptIsTheBooks(unittest.TestCase):
         self.assertEqual(G.book_names("fa", "en", self.units(tr), translation=tr), {"هاگرید": "Hagrid"})
 
 
+class TheLinePerPairIsData(unittest.TestCase):
+    """THE NEW LINE PER PAIR, AS DATA (lib/glosspairs.json, the coordinator 12-25): a row per pair says whether the
+    joint division runs ("joint", only where the pair's two translators are installed) and whether the chunk is held
+    against each share by the sentence model ("similar"); a pair not named keeps the old line; G.JOINT and
+    G.SIMILAR_CHOICE are only a test's or a tool's override (None: the file decides)."""
+
+    def line(self, code, gloss, two=True, **over):
+        import glosstranslate
+        with mock.patch.object(glosstranslate, "translator", return_value="nllb"), \
+                mock.patch.object(glosstranslate, "others", return_value=["quickmt"] if two else []), \
+                mock.patch.object(G, "JOINT", over.get("joint")), \
+                mock.patch.object(G, "SIMILAR_CHOICE", over.get("similar")), \
+                mock.patch.dict(os.environ, {"PARSEH_JOINT": "", "PARSEH_SIMILAR_CHOICE": ""}):
+            return G.line_for(code, gloss)
+
+    def test_the_shipped_rows(self):
+        rows = {r["pair"]: r for r in json.load(open(G.PAIRS_FILE, encoding="utf-8"))["rows"]}
+        for r in rows.values():
+            self.assertEqual(set(r), {"pair", "joint", "similar", "why", "measured"}, r)
+        self.assertEqual(self.line("fa", "en"), {"joint": True, "similar": True})
+        self.assertEqual(self.line("fr", "en"), {"joint": True, "similar": False})       # wrong rose 4 -> 5
+        self.assertEqual(self.line("en", "fa"), {"joint": True, "similar": False})       # until eval-c's row
+        self.assertEqual(self.line("ca", "en"), {"joint": False, "similar": False})      # one translator measured
+        self.assertEqual(self.line("en", "it"), {"joint": False, "similar": False})
+
+    def test_a_pair_not_named_keeps_the_old_line(self):
+        self.assertEqual(self.line("xx", "en"), {"joint": False, "similar": False})
+
+    def test_joint_needs_the_pair_s_two_translators(self):
+        self.assertEqual(self.line("fa", "en", two=False), {"joint": False, "similar": False})
+
+    def test_the_constants_override(self):
+        self.assertEqual(self.line("fa", "en", joint=False), {"joint": False, "similar": False})
+        self.assertEqual(self.line("xx", "en", joint=True, similar=True), {"joint": True, "similar": True})
+        self.assertEqual(self.line("fa", "en", similar=False), {"joint": True, "similar": False})
+
+
 if __name__ == "__main__":
     unittest.main()

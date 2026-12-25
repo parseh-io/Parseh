@@ -27,6 +27,7 @@ import collections
 import math
 import time
 import unicodedata
+import json
 import os
 import re
 import sys
@@ -385,7 +386,7 @@ def _no_span(before, words, mine, two):
             "blamed": sorted({words[i]["lemma"] for i in mine if words[i].get("span_blamed")})}
 
 
-JOINT = False           # THE JOINT DIVISION (TODOs/a0.8.7-lanes/SEAM-joint-division.md): the translations divided
+JOINT = None            # THE JOINT DIVISION (TODOs/a0.8.7-lanes/SEAM-joint-division.md): the translations divided
                         # among the sentence's chunks at once (glossdistribute.distribute), then per chunk: the share
                         # judged (glossspan's judge), the chunk's own line (glossown.own), the written gloss, the
                         # composed one last; off, nothing of it runs
@@ -408,11 +409,57 @@ CHOOSER = False          # THE CHOOSER (lib/glossmodelchoose.py, the models lane
 #                         On with no measured model here (none, or a smaller size named): nothing changes, nothing said
 
 
-SIMILAR_CHOICE = False   # THE CHUNK AGAINST EACH SHARE (lane A): under JOINT a chunk whose two shares differ is held
+SIMILAR_CHOICE = None    # THE CHUNK AGAINST EACH SHARE (lane A): under JOINT a chunk whose two shares differ is held
 #                         against each as a whole by LaBSE (glosstranslate.similar); the other share is taken where it is
 #                         nearer by more than glossdistribute.SIMILAR_MARGIN (PARSEH_SIMILAR_MARGIN for an arm).  Asked
 #                         BEFORE the chooser, which then sees the proposal as it stands.  No LaBSE: nothing changes,
 #                         nothing said.  Off by default; PARSEH_SIMILAR_CHOICE=1 turns it on as well.
+
+
+# THE LINE PER PAIR (the coordinator, 12-25): lib/glosspairs.json, a row per pair {pair, joint, similar, why,
+# measured}, read here alone.  JOINT and SIMILAR_CHOICE above are a test's or a tool's override (None: the file decides;
+# PARSEH_JOINT=1 / PARSEH_SIMILAR_CHOICE=1 turn them on for an arm).  A pair not named keeps the old line.
+PAIRS_FILE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "glosspairs.json")
+_PAIRS = {}
+
+
+def _pair_rows():
+    if not _PAIRS:
+        try:
+            with open(PAIRS_FILE, encoding="utf-8") as f:
+                _PAIRS.update({r["pair"]: r for r in json.load(f).get("rows") or () if isinstance(r, dict)})
+        except (OSError, ValueError, KeyError):
+            _PAIRS[None] = None         # no file, or a broken one: the old line everywhere
+    return _PAIRS
+
+
+def line_for(code, gloss):
+    """-> {"joint", "similar"}: which line this pair is read by.  "joint" only where the pair's row says so AND its
+    two translators are installed here (else the old line, as today); "similar" only under joint (the sentence model
+    asked: no model here, nothing changes)."""
+    row = _pair_rows().get("%s-%s" % (code, gloss)) or {}
+    if JOINT is not None:
+        joint = bool(JOINT)
+    elif os.environ.get("PARSEH_JOINT") == "1":
+        joint = True
+    else:
+        joint = False
+        if row.get("joint"):
+            import glosstranslate
+            try:
+                joint = bool(glosstranslate.translator(code, gloss) and glosstranslate.others(code, gloss))
+            except Exception:           # noqa: BLE001  no translators: the old line
+                joint = False
+    return {"joint": joint, "similar": joint and _similar_wanted(code, gloss)}
+
+
+def _similar_wanted(code, gloss):
+    """The pair's "similar" (or the override), asked inside the joint division, which runs only where joint holds."""
+    if SIMILAR_CHOICE is not None:
+        return bool(SIMILAR_CHOICE)
+    if os.environ.get("PARSEH_SIMILAR_CHOICE") == "1":
+        return True
+    return bool((_pair_rows().get("%s-%s" % (code, gloss)) or {}).get("similar"))
 
 
 def _similar(code, gloss, sentence, s, e, shares, prop, doubt):
@@ -527,7 +574,7 @@ def _joint_chunk(code, gloss, sentence, j, s, e, words, mine, joint, en, en_from
     if ws is not None:
         doubt["written_sense"] = ws
     judge = globals().get("judge")
-    if _on("SIMILAR_CHOICE") and not prop.get("unexpressed") and len(shares) == 2:
+    if _similar_wanted(code, gloss) and not prop.get("unexpressed") and len(shares) == 2:
         prop = _similar(code, gloss, sentence, s, e, shares, prop, doubt)
     if _on("CHOOSER") and not prop.get("unexpressed") and len(shares) == 2:
         shares, prop = _chooser(code, gloss, sentence, s, e, words, mine, shares, prop, doubt)
@@ -4010,7 +4057,7 @@ def _read_bare(code, gloss, sentence, chunks, variety, context, levels, earlier,
             m["settled"] = _settled(full3, m["plan"], chunk_of, m["tw"])
             pool.append(m)
     joint = None                        # JOINT: the translations divided among the chunks at once, then per chunk
-    if JOINT and translation:           # the seam page's order (lane A, span's judge, own, writer, composed)
+    if translation and line_for(code, gloss)["joint"]:      # the seam page's order (lane A, span's judge, own, writer, composed)
         joint = _joint_divide(code, gloss, sentence, spans, words, translation, tspans, tw, two,
                               claimed_all if isinstance(claimed_all, dict) else {})
         if joint.get("joint") == "whole" and hasattr(glossunits, "unit_links"):
