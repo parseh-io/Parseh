@@ -40,6 +40,11 @@ FORMS = [("شیر", 1, ""), ("جنگل", 2, ""), ("نوشیدن", 3, ""), ("نو
 
 class Chooser(unittest.TestCase):
     def setUp(self):
+        # the old line's rules (lib/glosspairs.json reads fa-en by the joint division where its two translators are
+        # installed; TheLinePerPairIsData tests that): these tests pin the old line, whatever is installed
+        p = mock.patch.object(G, "JOINT", False)
+        p.start()
+        self.addCleanup(p.stop)
         td = tempfile.TemporaryDirectory()
         self.addCleanup(td.cleanup)
         d, cor = os.path.join(td.name, "dict"), os.path.join(td.name, "corpus")
@@ -417,6 +422,11 @@ class OnTheInstalledDictionary(unittest.TestCase):
         # another suite's tests (test_glossunits) read a temporary dictionary and leave what they read in the
         # modules' caches: this class reads the installed one, so it starts from empty caches
         clear_read_caches()
+        # the old line's rules (lib/glosspairs.json reads fa-en by the joint division where its two translators are
+        # installed; TheLinePerPairIsData tests that): these tests pin the old line, whatever is installed
+        p = mock.patch.object(G, "JOINT", False)
+        p.start()
+        self.addCleanup(p.stop)
 
     def test_a_two_tense_verb_takes_the_tense_the_translation_reads(self):
         # units name نمی‌خورد, می‌رسید "he, she, present or past continuous" where no verb beside settles it; the
