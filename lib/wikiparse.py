@@ -441,7 +441,8 @@ class DictLines:
     def __init__(self, d):
         self.pos = [(re.compile(p[0]), p[1], list(p[2]) if len(p) > 2 else []) for p in d["pos"]]
         alt = "|".join("(?:%s)" % p[0] for p in d["pos"])
-        self.head = re.compile(r"^\s*(?:''')?(?P<w>[^\[\]<>=]{1,60}?)(?:''')?\s*(?:\^\s*[०-९0-9]+)?\s*[†*‡]*\s*"
+        # a line may open with its first sense number before the headword (१. गायक संज्ञा ...): not the word's
+        self.head = re.compile(r"^\s*(?:[०-९0-9]{1,2}\s*\.\s+)?(?:''')?(?P<w>[^\[\]<>=]{1,60}?)(?:''')?\s*(?:\^\s*[०-९0-9]+)?\s*[†*‡]*\s*"
                                r"(?P<pos>%s)" % alt)
         self.number = re.compile(d["sense_number"])
         self.markers = {k: re.compile(v) for k, v in d["markers"].items()}
