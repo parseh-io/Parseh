@@ -35,6 +35,7 @@ BATCH = 32                      # sentences per ask of the translator
 LABSE_LAYER = 4                 # lib/wordmodel.MODEL_LAYER: the layer whose vectors align words (measured there)
 _LOCK = threading.Lock()
 _CONNS = {}
+_LABSE = {}                     # LaBSE itself, open once per process, for similar() (whatever links() uses)
 _MODEL = {}                     # one open sentence model per process: {"m": model, "code": ...}
 _WORD = re.compile(r"[^\W_]+(?:['’][^\W_]+)?", re.UNICODE)
 
@@ -92,6 +93,8 @@ def _conn(code, gloss):
                   "PRIMARY KEY (src, provider))")
         c.execute("CREATE TABLE IF NOT EXISTS link (src TEXT NOT NULL, dst TEXT NOT NULL, model TEXT NOT NULL, "
                   "spans TEXT NOT NULL, links TEXT NOT NULL, PRIMARY KEY (src, dst, model, spans))")
+        c.execute("CREATE TABLE IF NOT EXISTS sim (src TEXT NOT NULL, dst TEXT NOT NULL, model TEXT NOT NULL, "
+                  "score REAL NOT NULL, PRIMARY KEY (src, dst, model))")
         _CONNS[path] = c
         return c
 
@@ -104,6 +107,12 @@ def close_all():
             except sqlite3.Error:
                 pass
         _CONNS.clear()
+        lb = _LABSE.pop("m", None)
+        if lb is not None:
+            try:
+                lb.close()
+            except Exception:           # noqa: BLE001
+                pass
         m = _MODEL.pop("m", None)
         if m is not None:
             try:
@@ -342,4 +351,40 @@ def links(code, gloss, pairs):
                 c.executemany("INSERT OR REPLACE INTO link (src, dst, model, spans, links) VALUES (?, ?, ?, ?, ?)",
                               rows)
                 c.commit()
+    return out
+
+
+def similar(code, gloss, pairs):
+    """LaBSE's similarity of each pair [text in code, text in gloss] as wholes -> [float], or None where LaBSE is not
+    installed here or does not know one of the languages (glossing.SIMILAR_CHOICE was measured with LaBSE, not the
+    light model).  Kept by the two texts, so a second run asks nothing."""
+    try:
+        import sentmodel
+        if not (sentmodel.status().get("installed") and sentmodel.knows(code) and sentmodel.knows(gloss)):
+            return None
+    except Exception:                   # noqa: BLE001
+        return None
+    c = _conn(code, gloss)
+    out, todo = [None] * len(pairs), []
+    for k, (a, b) in enumerate(pairs):
+        row = c.execute("SELECT score FROM sim WHERE src = ? AND dst = ? AND model = 'LaBSE'", (a, b)).fetchone()
+        if row:
+            out[k] = float(row[0])
+        else:
+            todo.append(k)
+    if todo:
+        try:
+            m = _LABSE.get("m")
+            if m is None:
+                m = _LABSE["m"] = sentmodel.open()
+            got = m.score([[pairs[k][0], pairs[k][1]] for k in todo])
+        except Exception:               # noqa: BLE001  the model is a help, never a fault
+            return None
+        rows = []
+        for k, v in zip(todo, got):
+            out[k] = float(v)
+            rows.append((pairs[k][0], pairs[k][1], "LaBSE", out[k]))
+        with _LOCK:
+            c.executemany("INSERT OR REPLACE INTO sim (src, dst, model, score) VALUES (?, ?, ?, ?)", rows)
+            c.commit()
     return out

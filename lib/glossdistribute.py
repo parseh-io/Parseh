@@ -656,3 +656,49 @@ def distribute(code, gloss, sentence, chunks, translations, votes=None, over=Non
                          other=first[a], over=over, cancel=cancel) or first[b]}
     props = propose(gloss, per, params(code, gloss, over))
     return {"per": per, "proposals": props}
+
+
+# ================================================================ the chunk against each share (SIMILAR_CHOICE)
+
+# THE MARGIN of glossing.SIMILAR_CHOICE: the other translator's share is taken where the sentence model (LaBSE) puts
+# it nearer the chunk, as a whole, by more than this.  Measured on the diagnosed development sets (en-fa 13, en-tr 9,
+# ja-en 10 choice chunks; 98 right en-fa/en-tr chunks): 0.02 mended 12 of 32 and turned 1 of 98 wrong (blind read);
+# 0.05 10 and 0; 0.10 8 and 0.  A hypothesis for the fresh measure; PARSEH_SIMILAR_MARGIN sets it for an arm.
+SIMILAR_MARGIN = 0.02
+
+
+def similar_margin():
+    v = os.environ.get("PARSEH_SIMILAR_MARGIN")
+    try:
+        return float(v) if v not in (None, "") else SIMILAR_MARGIN
+    except ValueError:
+        return SIMILAR_MARGIN
+
+
+def _plain(text):
+    return tuple(w.casefold() for w in WORD.findall(text or ""))
+
+
+def nearer(code, gloss, chunk, shares, strength_pick, sim=None):
+    """The chunk's text against each of its two said shares, as wholes -> None where there is nothing to weigh (not two
+    said shares, the same words, the strength's pick not among them, no sentence model), else {"model", "sim":
+    {provider: similarity}, "strength_pick", "took", "margin"}: "took" is the other share where its similarity is
+    higher by more than the margin, else the strength's pick."""
+    said = {p: x for p, x in (shares or {}).items() if not x.get("unexpressed") and _plain(x.get("text"))}
+    if len(said) != 2 or strength_pick not in said or len({_plain(x["text"]) for x in said.values()}) < 2:
+        return None
+    if sim is None:
+        import glosstranslate
+        sim = glosstranslate.similar
+    order = sorted(said)
+    try:
+        got = sim(code, gloss, [[chunk, said[p]["text"]] for p in order])
+    except Exception:                   # noqa: BLE001  the model is a help, never a fault
+        return None
+    if not got or len(got) != 2 or any(v is None for v in got):
+        return None
+    m = similar_margin()
+    score = {p: round(float(v), 4) for p, v in zip(order, got)}
+    other = [p for p in order if p != strength_pick][0]
+    took = other if score[other] - score[strength_pick] > m else strength_pick
+    return {"model": "LaBSE", "sim": score, "strength_pick": strength_pick, "took": took, "margin": m}

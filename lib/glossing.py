@@ -408,6 +408,34 @@ CHOOSER = False          # THE CHOOSER (lib/glossmodelchoose.py, the models lane
 #                         On with no measured model here (none, or a smaller size named): nothing changes, nothing said
 
 
+SIMILAR_CHOICE = False   # THE CHUNK AGAINST EACH SHARE (lane A): under JOINT a chunk whose two shares differ is held
+#                         against each as a whole by LaBSE (glosstranslate.similar); the other share is taken where it is
+#                         nearer by more than glossdistribute.SIMILAR_MARGIN (PARSEH_SIMILAR_MARGIN for an arm).  Asked
+#                         BEFORE the chooser, which then sees the proposal as it stands.  No LaBSE: nothing changes,
+#                         nothing said.  Off by default; PARSEH_SIMILAR_CHOICE=1 turns it on as well.
+
+
+def _similar(code, gloss, sentence, s, e, shares, prop, doubt):
+    """SIMILAR_CHOICE: -> the proposal (the other share where LaBSE puts it nearer the chunk by more than the margin).
+    doubt["similar"]: {model, sim, strength_pick, took, margin}, where it spoke."""
+    try:
+        import glossdistribute
+        got = glossdistribute.nearer(code, gloss, sentence[s:e], shares, prop.get("provider"))
+    except Exception:                   # noqa: BLE001  the strength stays
+        got = None
+    if not got:
+        return prop
+    doubt["similar"] = got
+    pick = got["took"]
+    if pick == prop.get("provider"):
+        return prop
+    sh = shares[pick]
+    prop = dict(prop, provider=pick, text=sh.get("text") or "", stretches=sh.get("stretches") or [],
+                strength=sh.get("strength"))
+    doubt["share"], doubt["by"] = prop, pick
+    return prop
+
+
 def _chooser(code, gloss, sentence, s, e, words, mine, shares, prop, doubt):
     """CHOOSER: the model's pick between the two shares -> (the shares judge() is given, the proposal).  Where the
     model's two orders agree on the other translator's share, judge() is given that share alone and the proposal is
@@ -499,8 +527,13 @@ def _joint_chunk(code, gloss, sentence, j, s, e, words, mine, joint, en, en_from
     if ws is not None:
         doubt["written_sense"] = ws
     judge = globals().get("judge")
+    if _on("SIMILAR_CHOICE") and not prop.get("unexpressed") and len(shares) == 2:
+        prop = _similar(code, gloss, sentence, s, e, shares, prop, doubt)
     if _on("CHOOSER") and not prop.get("unexpressed") and len(shares) == 2:
         shares, prop = _chooser(code, gloss, sentence, s, e, words, mine, shares, prop, doubt)
+    if len(shares) == 2 and (doubt.get("similar") or {}).get("took") == prop.get("provider") != \
+            (doubt.get("similar") or {}).get("strength_pick"):
+        shares = {prop["provider"]: shares[prop["provider"]]}     # judge() is given the share taken, as the chooser does
     if not prop.get("unexpressed"):
         line = None
         if JUDGE and callable(judge):
@@ -586,6 +619,12 @@ def doubt_stored(doubt, words_kept):
             if isinstance(pd.get(k), list):  # more times than the translations hold them, or that a translator gave
             #                                  this chunk and then judged unexpressed (OPEN words; [] where none)
                 sh[k] = [str(x) for x in pd[k]]
+        sm = doubt.get("similar")       # SIMILAR_CHOICE (lane A): {sim, strength_pick, took, margin}, where it spoke
+        if isinstance(sm, dict):
+            sh["similar"] = {"sim": {str(k): round(float(v), 4) for k, v in (sm.get("sim") or {}).items()},
+                             "strength_pick": None if sm.get("strength_pick") is None else str(sm["strength_pick"]),
+                             "took": None if sm.get("took") is None else str(sm["took"]),
+                             "margin": round(float(sm.get("margin") or 0.0), 4)}
         ch = doubt.get("chooser")       # CHOOSER (the models lane): {asked, agreed, pick, strength_pick}, where it spoke
         if isinstance(ch, dict):
             prov = lambda v: None if v is None else str(v)
