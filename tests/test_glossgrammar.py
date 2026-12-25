@@ -872,6 +872,30 @@ class CompoundUnitGloss(unittest.TestCase):
         self.assertIn("in the form of", c["en"])
 
 
+class OneWordTakesTheTable(unittest.TestCase):
+    """A function word that is ONE word takes the table's reading for its entry even where its unit has a dictionary
+    equivalent (core's guard, 2026-12-25): the new rows' measure showed hi इतना "so" and de inmitten never reaching
+    the entry, because the unit had an equivalent (as_before).  A unit of several pieces whose first piece is a
+    clitic or prefix (ar ب جريمة) keeps its dictionary entry: the rule may answer for the piece, not the unit."""
+
+    def _w(self, lemma, words, upos, equivalent, gloss):
+        u = {"kind": "word", "lemma": lemma, "words": words, "span": [0, len(" ".join(words))]}
+        return {"unit": u, "lemma": lemma, "upos": upos, "equivalent": equivalent, "endings": [], "sound": "",
+                "senses_any": [{"text": equivalent}], "voc_rule": {"gloss": gloss, "base": None, "label": ""},
+                "evidence": {"chose": "none"}}
+
+    def test_one_word_takes_the_tables_reading(self):
+        import glossing
+        got = glossing._voc("hi", self._w("इतना", ["इतना"], "DET", "so much", "so"), "")
+        self.assertTrue(got.startswith("\\dw{इतना}{") and got.endswith("} so"), got)
+
+    def test_a_unit_of_several_pieces_keeps_its_dictionary_entry(self):
+        import glossing
+        got = glossing._voc("ar", self._w("جريمة", ["ب", "جريمة"], "ADP", "crime", "with"), "")
+        self.assertIn("crime", got)
+        self.assertNotIn("with", got)
+
+
 def _parsed(code, s, rows):
     """A parse made here, in the shape of analyzer.Result, from (surface, lemma, upos, native, feats, head, rel) rows
     as the analyzer gave them for sentences written for these tests (never a draw's)."""
