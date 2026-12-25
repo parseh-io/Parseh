@@ -17,7 +17,6 @@ import tempfile
 import unittest
 from unittest import mock
 
-sys.path.insert(0, os.path.dirname(os.path.realpath(__file__)))
 import words_fixture as F                                      # noqa: E402,F401  (puts lib/ on the path)
 import lookup                                                  # noqa: E402
 import wordgen                                                 # noqa: E402

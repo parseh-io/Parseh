@@ -32,8 +32,6 @@ import unittest
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-for p in ("markdown/exlex", "markdown/app", "youtube/lib", "lib", "tests", "."):
-    sys.path.insert(0, str(ROOT / p))
 
 HTML = ROOT / "youtube" / "lib" / "player.html"
 JS = ROOT / "youtube" / "lib" / "player.js"

@@ -21,7 +21,6 @@ import tempfile
 import unittest
 
 ROOT = os.path.dirname(os.path.dirname(os.path.realpath(__file__)))
-sys.path.insert(0, os.path.join(ROOT, "lib"))
 import analyzer       # noqa: E402
 import draft          # noqa: E402
 import getdict        # noqa: E402

@@ -26,8 +26,6 @@ import unittest
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-sys.path.insert(0, str(ROOT / "lib"))
-sys.path.insert(0, str(ROOT / "youtube" / "lib"))
 import chunkdiv        # noqa: E402
 import languages       # noqa: E402
 import tex2html as X   # noqa: E402

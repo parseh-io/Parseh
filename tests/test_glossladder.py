@@ -12,7 +12,6 @@ import unittest
 from unittest import mock
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
-sys.path.insert(0, str(ROOT / "lib"))
 
 import glossjob      # noqa: E402
 import glossladder   # noqa: E402

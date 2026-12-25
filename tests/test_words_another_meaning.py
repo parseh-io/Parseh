@@ -14,7 +14,6 @@ import os
 import sys
 import unittest
 
-sys.path.insert(0, os.path.dirname(os.path.realpath(__file__)))
 import words_fixture as F                                      # noqa: E402
 from test_wordstore import Base, T0                            # noqa: E402
 import wordstore                                               # noqa: E402

@@ -32,12 +32,8 @@ from pathlib import Path
 from unittest import mock
 
 ROOT = Path(__file__).resolve().parents[1]
-for folder in ("markdown/exlex", "markdown/app", "youtube/lib", "lib", "."):
-    if str(ROOT / folder) not in sys.path:
-        sys.path.insert(0, str(ROOT / folder))
 import changelog  # noqa: E402
 import version    # noqa: E402
-sys.path.insert(0, str(ROOT / "tests"))
 from installed import needs_git  # noqa: E402
 
 V = version.VERSION

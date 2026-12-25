@@ -11,7 +11,6 @@ from pathlib import Path
 from unittest.mock import patch
 
 ROOT = Path(__file__).resolve().parents[1]
-sys.path[:0] = [str(ROOT / f) for f in ("youtube/lib", "lib", "tests")]
 import ytcaptions as yt
 import ytpages
 import ytcaptions_fixture as fixture

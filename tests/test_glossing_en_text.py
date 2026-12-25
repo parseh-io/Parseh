@@ -21,7 +21,6 @@ import unittest
 from unittest import mock
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-sys.path.insert(0, os.path.join(ROOT, "lib"))
 import glosstranslate         # noqa: E402
 
 # the words() of a0.8.6 and before, which every translation written in English must still get exactly

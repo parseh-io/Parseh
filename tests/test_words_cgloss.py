@@ -22,8 +22,6 @@ import unittest
 from unittest import mock
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-sys.path.insert(0, HERE)
-sys.path.insert(0, os.path.join(HERE, "..", "lib"))
 from test_wordpack import Tree, make_corpus, make_dict   # noqa: E402
 import words_cgloss_fixture as F                           # noqa: E402
 import corpus                                              # noqa: E402

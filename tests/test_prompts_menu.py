@@ -28,9 +28,6 @@ from pathlib import Path
 from unittest import mock
 
 ROOT = Path(__file__).resolve().parents[1]
-for _p in ("tests", "markdown/exlex", "markdown/app", "lib", "youtube/lib", "."):
-    if str(ROOT / _p) not in sys.path:
-        sys.path.insert(0, str(ROOT / _p))
 import promptboxes                                              # noqa: E402
 import promptkit as K                                           # noqa: E402
 import prompts as P                                             # noqa: E402

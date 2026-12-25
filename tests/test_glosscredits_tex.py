@@ -18,8 +18,6 @@ import unittest
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-for folder in ("lib", "youtube/lib"):
-    sys.path.insert(0, str(ROOT / folder))
 import bundle  # noqa: E402
 import glosscredits  # noqa: E402
 import owndict  # noqa: E402

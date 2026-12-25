@@ -21,9 +21,6 @@ from pathlib import Path
 from unittest import mock
 
 ROOT = Path(__file__).resolve().parents[1]
-for p in ("lib", "youtube/lib"):
-    if str(ROOT / p) not in sys.path:
-        sys.path.insert(0, str(ROOT / p))
 import analysisconfig   # noqa: E402
 import backupdays       # noqa: E402
 import configbackup     # noqa: E402

@@ -23,9 +23,6 @@ import urllib.request
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-for _p in ("youtube/lib", "lib", "tests"):
-    sys.path.insert(0, str(ROOT / _p))
-sys.path.insert(1, str(ROOT))     # serve.py, for the device's doors (it was found only when another test had put it there)
 import texwrite as X              # noqa: E402
 import annwrite                   # noqa: E402
 

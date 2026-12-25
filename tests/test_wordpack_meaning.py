@@ -15,8 +15,6 @@ import sys
 import unittest
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-sys.path.insert(0, HERE)
-sys.path.insert(0, os.path.dirname(HERE))
 from test_wordpack import FA, OLD_SORTER, Tree      # noqa: E402
 import lookup                            # noqa: E402
 import wordpack                          # noqa: E402

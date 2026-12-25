@@ -16,7 +16,6 @@ from unittest import mock
 from types import SimpleNamespace
 
 ROOT = Path(__file__).resolve().parents[1]
-sys.path[:0] = [str(ROOT / 'lib'), str(ROOT / 'youtube/lib'), str(ROOT / 'tests')]
 import asrcorrection
 from reviewerror import Cancellation
 import lmgguf

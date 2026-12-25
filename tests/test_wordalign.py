@@ -14,8 +14,6 @@ import sys
 import unittest
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-if os.path.join(ROOT, "lib") not in sys.path:
-    sys.path.insert(0, os.path.join(ROOT, "lib"))
 import words                                                    # noqa: E402
 
 HAVE_PINYIN = importlib.util.find_spec("pypinyin") is not None

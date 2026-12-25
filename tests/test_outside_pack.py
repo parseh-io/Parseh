@@ -18,7 +18,6 @@ import unittest
 from unittest.mock import patch
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-sys.path.insert(0, HERE)
 from test_wordpack import FILLER_IT, Tree   # noqa: E402
 import corpus        # noqa: E402
 import wordgen       # noqa: E402

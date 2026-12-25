@@ -27,8 +27,6 @@ import time
 import unittest
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-sys.path.insert(0, os.path.join(ROOT, "youtube", "lib"))
-sys.path.insert(0, os.path.join(ROOT, "lib"))
 
 import merge_parts                                       # noqa: E402
 

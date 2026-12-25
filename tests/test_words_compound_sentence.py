@@ -25,8 +25,6 @@ import unittest
 from unittest import mock
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-sys.path.insert(0, HERE)
-sys.path.insert(0, os.path.dirname(HERE))
 from test_wordpack import Tree                     # noqa: E402
 import words_compound_fixture as F                 # noqa: E402
 import wordpack                                    # noqa: E402

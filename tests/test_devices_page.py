@@ -25,8 +25,6 @@ import unittest
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-for p in ("markdown/exlex", "markdown/app", "lib", "youtube/lib", "tests", "."):
-    sys.path.insert(0, str(ROOT / p))
 import network          # noqa: E402
 import settingspage     # noqa: E402
 import syncrules_fake   # noqa: E402

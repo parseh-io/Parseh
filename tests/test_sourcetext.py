@@ -24,8 +24,6 @@ from pathlib import Path
 from unittest import mock
 
 ROOT = Path(__file__).resolve().parents[1]
-for p in ("lib",):
-    sys.path.insert(0, str(ROOT / p))
 import sourcetext                                                  # noqa: E402
 
 try:

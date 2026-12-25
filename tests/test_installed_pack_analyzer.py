@@ -24,9 +24,6 @@ PARSEH_PARTS = ("analysis:fa", "dict:fa")
 
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parent
-for p in (str(HERE), str(ROOT / "lib")):
-    if p not in sys.path:
-        sys.path.insert(0, p)
 import parts  # noqa: E402
 
 SPOKEN = ("خونه تون", "خانه تون درست", "این خونه تون")

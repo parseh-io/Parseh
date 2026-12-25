@@ -13,7 +13,6 @@ import unittest
 from unittest.mock import patch
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-sys.path.insert(0, HERE)
 from test_wordpack import CANE, FILLER_IT, ITALIAN_DICT, PIANO_PLAN, Tree   # noqa: E402
 from test_outside_pack import COVOST_CREDIT, GV_CREDIT, TATOEBA_FORNO, add_outside   # noqa: E402
 import wordpack      # noqa: E402

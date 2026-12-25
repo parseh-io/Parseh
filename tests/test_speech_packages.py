@@ -16,8 +16,6 @@ import warnings
 import zipfile
 
 ROOT = Path(__file__).resolve().parents[1]
-for relative in ('lib', 'youtube/lib', 'tests', '.'):
-    sys.path.insert(0, str(ROOT / relative))
 import download
 import getstt
 import speechmodels

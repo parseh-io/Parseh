@@ -20,7 +20,6 @@ import sys
 import unittest
 from datetime import datetime, timedelta, timezone
 
-sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from syncfake import World                     # noqa: E402
 import syncexchange as X                       # noqa: E402
 import synclog                                 # noqa: E402

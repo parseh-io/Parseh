@@ -31,7 +31,6 @@ import threading
 import time
 import unittest
 
-sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import syncfake                 # noqa: E402
 from syncfake import World      # noqa: E402
 import clips                    # noqa: E402

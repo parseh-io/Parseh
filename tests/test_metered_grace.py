@@ -9,8 +9,6 @@ import unittest
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-sys.path.insert(0, str(ROOT / "lib"))
-sys.path.insert(0, str(ROOT / "tests"))
 
 import metered                                                 # noqa: E402
 from test_appmode import app_on                                # noqa: E402

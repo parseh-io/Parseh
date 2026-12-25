@@ -15,9 +15,6 @@ import tempfile
 import unittest
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-for _p in (os.path.join(ROOT, "lib"), os.path.join(ROOT, "youtube", "lib"), os.path.join(ROOT, "tests")):
-    if _p not in sys.path:
-        sys.path.insert(0, _p)
 import glossland                  # noqa: E402
 import test_glossregion as T      # noqa: E402
 

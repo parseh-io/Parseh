@@ -28,7 +28,6 @@ import time
 import unittest
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-sys.path.insert(0, HERE)
 from test_sync_pairing import Install  # noqa: E402
 from test_sync_end_to_end import ask, until  # noqa: E402
 

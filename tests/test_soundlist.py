@@ -11,7 +11,6 @@ import sys
 import unittest
 from unittest import mock
 
-sys.path.insert(0, os.path.dirname(os.path.realpath(__file__)))
 import test_words_line_ezafe as T                              # noqa: E402  (its Dict sets up DICT_DIR and fa.db)
 import languages                                               # noqa: E402
 import lookup                                                  # noqa: E402

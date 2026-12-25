@@ -13,7 +13,6 @@ import sys
 import tempfile
 import unittest
 
-sys.path.insert(0, os.path.dirname(os.path.realpath(__file__)))
 import words_fixture as F                                      # noqa: E402
 import decks                                                   # noqa: E402
 import mdparser                                                # noqa: E402

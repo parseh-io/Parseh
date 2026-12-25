@@ -14,7 +14,6 @@ import unittest
 from datetime import datetime, timezone
 
 HERE = os.path.dirname(os.path.realpath(__file__))
-sys.path.insert(0, HERE)
 import test_wordstore as TW                                    # noqa: E402  (lib/ on the path, the temp tree)
 import words_pair_harness as H                                 # noqa: E402
 import syncunits                                               # noqa: E402

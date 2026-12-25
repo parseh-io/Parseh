@@ -23,9 +23,6 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 EXLEX = ROOT / "markdown" / "exlex" / "exlex.py"
-for folder in (ROOT / "markdown" / "exlex", ROOT / "markdown" / "app", ROOT / "lib"):
-    if str(folder) not in sys.path:
-        sys.path.insert(0, str(folder))
 
 TEX = bool(shutil.which("xelatex") and shutil.which("kpsewhich"))
 EXTSIZES = TEX and bool(subprocess.run(["kpsewhich", "extarticle.cls"], capture_output=True,

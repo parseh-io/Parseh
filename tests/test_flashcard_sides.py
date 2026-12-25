@@ -17,10 +17,6 @@ import unittest
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-for folder in (ROOT / "markdown" / "exlex", ROOT / "markdown" / "app",
-               ROOT / "lib", ROOT / "youtube" / "lib"):
-    if str(folder) not in sys.path:
-        sys.path.insert(0, str(folder))
 
 import decks      # noqa: E402
 import htmlgen    # noqa: E402

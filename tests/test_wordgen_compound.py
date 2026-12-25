@@ -16,8 +16,6 @@ import unittest
 from unittest import mock
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-sys.path.insert(0, HERE)
-sys.path.insert(0, os.path.dirname(HERE))
 from test_wordpack_meaning import DUST, DUST_DICT, FA, Tree, tag_lines   # noqa: E402
 import wordgen                                                         # noqa: E402
 import wordpack                                                        # noqa: E402

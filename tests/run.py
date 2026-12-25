@@ -14,10 +14,10 @@ the run red and is named (one at a time, each module is watched on its own).  Th
 skip with its reason, the modules and tests a tier left out.  --copies N runs N copies of each module at once, each
 in its own sandbox, to find what copies do to each other.
 
---setup bare|full declares the run's set-up, which under the runner is the parts folder (PARSEH_TEST_PARTS), never
-the checkout's own installs (tests/setups.py): the runner reads the folder first and refuses a declaration it does
-not match (exit 2, nothing run), shows every part of it in every module's sandbox, the record holds the set-up and
-the folder's parts, and every line printed begins with the set-up's name.  The final run is made in both.
+--setup bare|full declares the run's set-up: the copy's own installs, or a parts folder where PARSEH_TEST_PARTS names
+one (tests/setups.py).  The runner reads it first and refuses a declaration it does not match (exit 2, nothing run),
+shows it in every module's sandbox, the record holds the set-up and what it found, and every line printed begins
+with the set-up's name.  The final run is made in two throwaway copies, one of each.
 Exit 0 green (everything ran), 1 red (a module red, killed, broken, or the checkout changed), 77 any check skipped.
 The runner takes no lock: what runs beside what is suite-run.sh's business.
 """
@@ -108,7 +108,7 @@ def _one(job, a, rundir, logs, pycache):
     tag = "%s-%d" % (path.stem, copy)
     sb = sandbox.make(Path(tempfile.mkdtemp(prefix="sb-%s-" % tag, dir=str(rundir))), pycache=pycache)
     if a.setup:
-        setups.show(sb.root)                             # the declared set-up, whole, in every module's sandbox
+        setups.show(sb.root, checkout=a.checkout)                             # the declared set-up, whole, in every module's sandbox
     result = rundir / ("%s.result.json" % tag)
     log = logs / ("%s.log" % tag)
     env = sb.env(os.environ)
@@ -170,7 +170,7 @@ def main(argv=None):
                     help="a script of checks to run as itself, in a sandbox, read by its lines (tests/smoke.py)")
     ap.add_argument("--list", action="store_true", help="say each module's tier and where it came from, run nothing")
     ap.add_argument("--setup", choices=sorted(setups.SETUPS),
-                    help="the parts folder's set-up, declared, checked and shown to every module (tests/setups.py)")
+                    help="the set-up (the copy's installs, or PARSEH_TEST_PARTS), declared, checked and shown to every module")
     a = ap.parse_args(argv)
     table = _table(a.table)
     a.scripts = [Path(x).resolve() for x in a.script]
@@ -185,7 +185,7 @@ def main(argv=None):
     tag = "[%s] " % a.setup if a.setup else ""
     probed = None
     if a.setup:
-        probed = setups.probe()
+        probed = setups.probe(checkout=a.checkout)
         wrong = setups.problems(a.setup, probed)
         print("%ssetup %s: %s" % (tag, a.setup, setups.say(probed)), flush=True)
         if wrong:

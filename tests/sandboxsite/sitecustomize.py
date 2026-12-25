@@ -20,6 +20,17 @@ if os.environ.get("PARSEH_SANDBOX"):
         sys.stderr.write("tests/sandboxsite: the sandbox was not installed: %r\n" % (e,))
         raise
 
+# the tests' sys.path, in one place (tests/paths.py): every Python the runner starts, a test's own programs too
+try:
+    _pspec = importlib.util.spec_from_file_location("paths", os.path.join(os.path.dirname(_here), "paths.py"))
+    _pm = importlib.util.module_from_spec(_pspec)
+    _pspec.loader.exec_module(_pm)
+    _pm.put()
+    sys.modules.setdefault("paths", _pm)
+except Exception as e:                                    # never in silence
+    sys.stderr.write("tests/sandboxsite: the tests' paths were not set: %r\n" % (e,))
+    raise
+
 _rest = [p for p in sys.path if os.path.abspath(p or ".") != _here]
 _spec = importlib.machinery.PathFinder.find_spec("sitecustomize", _rest)
 if _spec is not None and _spec.origin and os.path.abspath(_spec.origin) != os.path.abspath(__file__):

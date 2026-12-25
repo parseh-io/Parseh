@@ -18,7 +18,6 @@ import sys
 import unittest
 from datetime import timedelta
 
-sys.path.insert(0, os.path.dirname(os.path.realpath(__file__)))
 from test_wordstore import Base, T0                            # noqa: E402
 import wordstore                                               # noqa: E402
 import wordgen                                                 # noqa: E402

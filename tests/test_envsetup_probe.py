@@ -15,7 +15,6 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 EXLEX = ROOT / "markdown" / "exlex"
-sys.path.insert(0, str(EXLEX))
 import envsetup                                                 # noqa: E402
 
 

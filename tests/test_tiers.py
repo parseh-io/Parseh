@@ -12,8 +12,6 @@ import unittest
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
-if str(HERE) not in sys.path:
-    sys.path.insert(0, str(HERE))
 import tiers  # noqa: E402
 import tiers_table  # noqa: E402
 

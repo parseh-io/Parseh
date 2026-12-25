@@ -33,8 +33,6 @@ from pathlib import Path
 from unittest.mock import patch
 
 ROOT = Path(__file__).resolve().parent.parent
-sys.path.insert(0, str(ROOT / "lib"))
-sys.path.insert(0, str(ROOT))
 
 import localhttp                                               # noqa: E402
 import network                                                 # noqa: E402

@@ -17,7 +17,6 @@ import tempfile
 import unittest
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-sys.path.insert(0, os.path.join(os.path.dirname(HERE), "lib"))
 import prefs            # noqa: E402
 import syncbuilds       # noqa: E402
 import syncexchange     # noqa: E402

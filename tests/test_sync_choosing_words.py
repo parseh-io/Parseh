@@ -16,7 +16,6 @@ import sys
 import time
 import unittest
 
-sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import test_sync_packs as P                    # noqa: E402  (its sys.path set-up comes with it)
 import appholds                                # noqa: E402
 import wordpack                                # noqa: E402

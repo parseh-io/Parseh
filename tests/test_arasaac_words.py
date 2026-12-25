@@ -16,7 +16,6 @@ import sys
 import unittest
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-sys.path.insert(0, HERE)
 from test_getarasaac import Tree, ga      # noqa: E402
 
 

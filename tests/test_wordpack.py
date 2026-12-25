@@ -20,8 +20,6 @@ from unittest.mock import patch
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(HERE)
-sys.path.insert(0, os.path.join(ROOT, "lib"))
-sys.path.insert(0, os.path.join(ROOT, "youtube", "lib"))
 import books         # noqa: E402
 import corpus        # noqa: E402
 import download      # noqa: E402

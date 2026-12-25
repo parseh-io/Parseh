@@ -11,7 +11,6 @@ import unittest
 from unittest import mock
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-sys.path[:0] = [os.path.join(HERE, "..", "lib")]
 
 import draft    # noqa: E402
 import tasks    # noqa: E402

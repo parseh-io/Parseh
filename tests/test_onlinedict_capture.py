@@ -12,8 +12,6 @@ import unittest
 import urllib.parse
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-sys.path.insert(0, os.path.join(os.path.dirname(HERE), "lib"))
-sys.path.insert(0, HERE)
 
 import dictdoor                         # noqa: E402
 import dictdoor_harness                 # noqa: E402

@@ -22,8 +22,6 @@ import unittest
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-for p in ("markdown/exlex", "markdown/app", "lib", "tests", "."):
-    sys.path.insert(0, str(ROOT / p))
 ZOOM = ROOT / "lib" / "pagezoom.js"
 TEMPLATES = ROOT / "markdown" / "app" / "templates"
 # the studio's pages that are zoomed; note.html is a bare page by design, and

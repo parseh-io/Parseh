@@ -52,7 +52,6 @@ from pathlib import Path
 from unittest.mock import patch
 
 ROOT = Path(__file__).resolve().parents[1]
-sys.path.insert(0, str(ROOT / "lib"))
 import download                                              # noqa: E402
 
 PLAN_KEYS = {"download", "measured", "disk_peak", "kept", "have"}

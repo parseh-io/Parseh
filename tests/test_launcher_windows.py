@@ -28,9 +28,6 @@ from pathlib import Path
 from unittest.mock import patch
 
 ROOT = Path(__file__).resolve().parents[1]
-for p in ("lib", "."):
-    if str(ROOT / p) not in sys.path:
-        sys.path.insert(0, str(ROOT / p))
 import launcher  # noqa: E402
 import updater   # noqa: E402
 

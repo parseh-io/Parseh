@@ -30,7 +30,6 @@ from pathlib import Path
 from unittest import mock
 
 REPO = Path(__file__).resolve().parents[1]
-sys.path.insert(0, str(REPO / "lib"))
 import getmt                                                    # noqa: E402
 import translators                                              # noqa: E402
 

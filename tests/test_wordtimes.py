@@ -7,7 +7,6 @@ import tempfile
 import unittest
 
 ROOT = os.path.dirname(os.path.dirname(os.path.realpath(__file__)))
-sys.path[:0] = [os.path.join(ROOT, "youtube", "lib"), os.path.join(ROOT, "lib")]
 import wordtimes as W  # noqa: E402
 
 

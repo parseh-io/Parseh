@@ -25,9 +25,6 @@ import unittest
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-for folder in (ROOT / "tests", ROOT / "lib"):
-    if str(folder) not in sys.path:
-        sys.path.insert(0, str(folder))
 
 import fa_colloquial_dict as fd      # noqa: E402
 import lookup                        # noqa: E402

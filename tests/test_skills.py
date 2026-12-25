@@ -33,8 +33,6 @@ import zipfile
 from unittest import mock
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-for _p in ("lib", "markdown/app", "markdown/exlex", "markdown", "youtube/lib"):
-    sys.path.insert(0, os.path.join(ROOT, _p))
 import glossregion                                                  # noqa: E402
 import languages                                                    # noqa: E402
 import promptboxes                                                  # noqa: E402

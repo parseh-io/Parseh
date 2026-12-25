@@ -34,8 +34,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 GUIDE = ROOT / "html-guide"
-sys.path.insert(0, str(GUIDE))
-sys.path.insert(0, str(ROOT / "lib"))
+sys.path.insert(0, str(GUIDE))      # html-guide/engine: a folder of its own, not one of tests/paths.py's
 import project  # noqa: E402
 from engine.site import Site  # noqa: E402
 

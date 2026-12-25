@@ -17,7 +17,6 @@ import time
 import types
 import unittest
 
-sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from syncfake import World      # noqa: E402
 import activity                 # noqa: E402
 import syncid                   # noqa: E402

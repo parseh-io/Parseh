@@ -33,8 +33,6 @@ import unittest
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 REPO = os.path.dirname(HERE)
-for folder in ("youtube/lib", "lib", "markdown/app"):
-    sys.path.insert(0, os.path.join(REPO, folder))
 
 import check_annotations as CA                     # noqa: E402
 import reflow                                      # noqa: E402

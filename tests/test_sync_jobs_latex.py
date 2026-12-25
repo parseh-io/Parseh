@@ -22,7 +22,6 @@ import os
 import sys
 import unittest
 
-sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from test_sync_jobs import Jobs  # noqa: E402
 import latexdraw                 # noqa: E402
 import latexthemes               # noqa: E402

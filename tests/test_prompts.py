@@ -41,8 +41,6 @@ import urllib.parse
 from unittest import mock
 
 ROOT = os.path.dirname(os.path.dirname(os.path.realpath(__file__)))
-for _p in ("markdown/app", "markdown/exlex", "markdown", "youtube/lib", "lib"):
-    sys.path.insert(0, os.path.join(ROOT, _p))
 import glossregion                                              # noqa: E402
 import htmlgen                                                  # noqa: E402
 import languages                                                # noqa: E402

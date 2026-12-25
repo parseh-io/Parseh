@@ -8,7 +8,6 @@ import tempfile
 import time
 import unittest
 from unittest import mock
-sys.path[:0] = [str(Path(__file__).resolve().parents[1] / p) for p in ('lib', 'youtube/lib')]
 import aboutpage
 import asrcorrection
 import asrpending

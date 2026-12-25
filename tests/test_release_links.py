@@ -43,7 +43,6 @@ from unittest import mock
 from urllib.parse import urlsplit
 
 ROOT = Path(__file__).resolve().parents[1]
-sys.path.insert(0, str(ROOT / "lib"))
 import project  # noqa: E402
 import release  # noqa: E402
 

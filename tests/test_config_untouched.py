@@ -30,8 +30,6 @@ import unittest
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
-if str(HERE) not in sys.path:                   # run as tests/test_config_untouched.py
-    sys.path.insert(0, str(HERE))
 import configguard                              # noqa: E402
 
 

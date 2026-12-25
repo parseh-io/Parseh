@@ -14,7 +14,6 @@ import tempfile
 import unittest
 from datetime import datetime, timedelta, timezone
 
-sys.path.insert(0, os.path.dirname(os.path.realpath(__file__)))
 import words_fixture as F                                      # noqa: E402
 import wordpack                                                # noqa: E402
 import wordstore                                               # noqa: E402

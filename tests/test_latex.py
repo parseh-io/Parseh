@@ -15,9 +15,6 @@ from pathlib import Path
 from unittest import mock
 
 ROOT = Path(__file__).resolve().parent.parent
-for folder in (ROOT / "lib", ROOT / "markdown" / "exlex", ROOT / "markdown" / "app"):
-    if str(folder) not in sys.path:
-        sys.path.insert(0, str(folder))
 
 import latexdraw    # noqa: E402
 import latexthemes  # noqa: E402

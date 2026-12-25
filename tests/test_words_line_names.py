@@ -14,7 +14,6 @@ import unittest
 from unittest import mock
 
 HERE = os.path.dirname(os.path.realpath(__file__))
-sys.path.insert(0, HERE)
 import test_words_line_ezafe as FAX                            # noqa: E402  (puts lib/ on the path)
 import test_words_line_arabic as ARX                           # noqa: E402
 import lookup                                                  # noqa: E402

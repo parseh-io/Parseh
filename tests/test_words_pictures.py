@@ -18,8 +18,6 @@ import unittest
 from unittest.mock import patch
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-sys.path.insert(0, HERE)
-sys.path.insert(0, os.path.join(os.path.dirname(HERE), "lib"))
 from test_wordpack import FA, Tree                    # noqa: E402
 import wordgen                                        # noqa: E402
 import wordpack                                       # noqa: E402

@@ -30,7 +30,6 @@ import time
 import types
 import unittest
 
-sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from syncfake import World, logged_at      # noqa: E402
 from test_sync_jobs import book, fake_build, fake_words, BOOK, CAN, CANNOT   # noqa: E402
 import clips                    # noqa: E402

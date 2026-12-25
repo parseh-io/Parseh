@@ -22,7 +22,6 @@ import tempfile
 import unittest
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-sys.path.insert(0, os.path.join(ROOT, "lib"))
 import texparse                                                 # noqa: E402
 import texwrite as X                                            # noqa: E402
 
