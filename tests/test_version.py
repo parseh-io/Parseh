@@ -443,7 +443,10 @@ class DataFormats(unittest.TestCase):
             "lexicon/": (),
             # the models (a0.8.7, lib/glossmodel.py): the light sentence model and a writing model, judged by their
             # pins, and writing.json (what each earned): no store of Parseh's
-            "glossmodel/": ()}
+            "glossmodel/": (),
+            # the review by an AI assistant (a0.8.7, lib/glossreview.py): the folders handed to it and each one's
+            # state.json, which reads as a fresh review where its STATE_V is not this Parseh's: no store of Parseh's
+            "review/": ()}
     # the rows that are not a store but a file made to travel: each is read
     # back by its own stamp, whatever wrote it
     TRAVEL = {"parseh-bundle", "parseh-shelf", "parseh-narration", "parseh-exercise-shelf",
