@@ -131,9 +131,12 @@ Doha Historical Dictionary (dohadictionary.org/dictionary/<word>: the vowelled s
 unvowelled word gives a list of matches, shown under the dictionary's name for the person to press one). No other
 online dictionary is used. Chinese's Ministry dictionary is a download: an installed dictionary of the dict lane.
 
-**Dehkhoda waits.** On 2026-12-25 its site answered Parseh's one request with a CAPTCHA page (ArvanCloud's "Checking
-your browser…"): a program cannot read it, and Parseh does not try to get past a CAPTCHA. It has no row until the
-owner chooses what to do (the coordinator's question of 2026-12-25).
+**Dehkhoda is read in the person's own browser** (the owner, 2026-12-25: *"just make a thing that opens the browser
+page, the user clicks the CAPTCHA, and then the software captures the text automatically once the captcha is
+passed"*). Its site answers a program with a browser check (ArvanCloud), so Parseh's server, scripts and tests never
+ask it. The person's own browser opens the word's page; the person passes the check there if one appears (in the
+owner's Firefox none did); the Parseh link extension (Firefox) or the app reads that one page and hands its entry to
+the door. The section "Dehkhoda: the seam" below is the contract between the door, the extension and the app.
 
 - **Data, not code.** `lib/onlinedicts.json` holds a row per dictionary: key, language, the name shown, who made it,
   the credit, how to ask (`kind`), the address asked, the link to the word's page, and what the reader looks for.
@@ -160,6 +163,93 @@ owner chooses what to do (the coordinator's question of 2026-12-25).
 - The routes: `GET /dictionary/api/online?lang=&q=` → `{"on", "rows": [{key, name, by, credit, kind, kept}]}`;
   `POST /dictionary/api/ask {"lang", "key", "word", "path"?, "again"?}` → the answer (`state` entry | list | absent |
   unreadable | offline | off); `POST /dictionary/api/online-switch {"on"}`.
+
+## Dehkhoda: the seam
+
+Fixed 2026-12-25 for the three lanes that build it: the door (this file, `lib/onlinedict.py`, `lib/dictdoor.js`),
+the extension (`extensions/parseh-link`, its README, docs/network.md) and the app (the Android repository). The site
+row says how it is read (`"kind": "capture"`): the mechanism is general, a row of that kind is read only through a
+person's browser, and only Dehkhoda has one.
+
+**The row** in `lib/onlinedicts.json`: key `dehkhoda`, language `fa`, name «لغت‌نامهٔ دهخدا», by the Dehkhoda Lexicon
+Institute (University of Tehran), kind `capture`, the word's page
+`https://dehkhoda.ut.ac.ir/en/dictionary/<the word, percent-encoded UTF-8>` (the word as the last path piece: no id,
+no query; the owner's address bar, 2026-12-25). `onlinedict.ask` refuses a `capture` row: the server never asks it.
+
+**Which way the door takes**, in this order, when the block is drawn:
+
+1. **The app** (`window.ParsehApp.onlineDictionary` exists): the button "Look up <word> in Dehkhoda" calls
+   `ParsehApp.onlineDictionary.lookUp("dehkhoda", word)`, which returns a promise of the capture below, or
+   `{"state": "closed"}` (the person closed the view) or `{"state": "unreadable"}`. The page never passes an address.
+2. **The extension**: the page sends `{to: 'parseh-link', kind: 'ask'}` as the video door does; a `hello` whose
+   `dict` is `{v: 1, sites: [...'dehkhoda'...], access: true}` means it can read Dehkhoda. The press sends, in the
+   click handler itself (the extension refuses a lookup without the page's user activation),
+   `{to: 'parseh-link', kind: 'lookup', site: 'dehkhoda', word, id}`; `id` is the door's token (at most 64
+   characters of `[A-Za-z0-9_.:-]`), `word` 1–64 characters with no control character. The extension builds the
+   address itself and opens it in a new tab linked to the Parseh tab. Its answers carry the `id`:
+   - `dict-opened {id, url}` → the block says "Dehkhoda is open in another tab: its entry is read into Parseh as
+     soon as it is there. The site may ask you to confirm you are a person; do that in the tab."
+   - `dict-waiting {id, why: 'check'}` → the same line, with "Finish the check in the Dehkhoda tab."
+   - `dict-result {id, at, capture}` → the door posts `capture` (below) to its route.
+   - `dict-lost {id, why}`: `closed` → "The Dehkhoda tab was closed before its entry was read." and the button
+     again; `replaced` → nothing (a newer press wins, the earlier tab is never read).
+   - `dict-refused {id, why}` (`press`, `site`, `word`, `access`) → the line of point 3, or for `access` "Firefox
+     no longer lets the Parseh link extension read Dehkhoda: allow it in the extension's settings."
+   A `hello` with no `dict`, or one without `dehkhoda`, is an extension too old: the update is offered as on the
+   video page (`lib/linkext.py`'s `offer()`, carried to the page as the door's `link_xpi`).
+3. **Neither** (another browser, a device's browser, no extension, the access taken away): the control is a link
+   that opens the word's page on the site in a new tab (`target="_blank" rel="noopener noreferrer"`), with one line:
+   "Reading this entry into Parseh needs the Parseh link extension in Firefox." and a link to its guide page.
+   Nothing else: the door does not ask the site.
+
+**The capture** (one shape from the extension and the app, so the door has one reader):
+
+    {"state": "entry" | "absent",
+     "source": "dehkhoda",
+     "word": "<the word asked>",
+     "url": "https://dehkhoda.ut.ac.ir/en/dictionary/<the word percent-encoded>",
+     "content": null | {
+       "summary": {"shown": n, "total": n} | null,
+       "blocks": [{"key": "<the block's data-key, or \"\">",
+                   "dictionary": "<.glossary-text>", "headword": "<.word>", "pron": "<.pronunciation>",
+                   "source": "<.source>", "pos": "<.grammatical-identity>",
+                   "body": "<.definitions .full-text, else .definitions .short-text: whitespace collapsed,
+                            UNSPLIT, the site's || kept as they stand>"}]}}
+
+- Every field is the element's text, whitespace collapsed: no markup, no links, nothing outside `.words-container`;
+  a missing field is `""`. At most 100 blocks; the whole capture under 200,000 characters.
+- `absent` is the page whose container holds `.list-view .empty` ("No results found."), with `content` null.
+  Anything else (the browser check, a page still loading, an error page) is not an answer: the capturer waits.
+- Only the page the person opened is read: never a link followed, never a second page, so `summary.total` above
+  `summary.shown` is said on the entry as "more on the site's page".
+- The extension's own fields beside it (`text`, split `senses`) are not needed; the door ignores them.
+
+**The route**: `POST /dictionary/api/captured {"lang": "fa", "key": "dehkhoda", "capture": {...}}` → the same answer
+as `/dictionary/api/ask` (`state` entry | absent | unreadable, `entries`, `ids`, the credit, the link, the day). The
+server checks before it keeps anything: a `capture` row of that language; `capture.source` equal to the key;
+`capture.word` the word of the block; `capture.url` on `dehkhoda.ut.ac.ir`, path `/en/dictionary/<word>` whose last
+piece decodes to that word; the sizes above; every field a string. A capture that fails a check is "unreadable" and
+nothing is kept. A posted capture is never fetched again by the server; it is the page the person saw.
+
+**The reader** (`onlinedict.read_capture`) turns a capture into entries: one entry per block of the Dehkhoda
+dictionary itself (`dictionary` «لغت‌نامهٔ دهخدا», either spelling of its ة/ۀ); blocks of the site's other
+dictionaries are not read, and the entry says how many there were, with the link. The body's senses are split at
+`||`; the first sense loses the leading `[ pron ]` and `(pos)` the site repeats from the block's own fields; each
+sense keeps its sources in brackets as written. Each homograph block (its own `data-key`) is an entry of its own.
+
+**Kept** like every online answer (`<root>/dictionary/online/fa/dehkhoda/`), with `"via": "your browser"`, the
+page's address and the day; on this install only, in no pack, export, copy or sync. A kept entry shows **Read again**
+(the same press). An `absent` is remembered for a day, as for the others. The entry's id is
+`online.dehkhoda:<word>[#k]`; its Translate and Gloss with Parseh are those of any entry.
+
+**The app's part** (the Android repository builds it; nothing of it is in Parseh's pages but the call above):
+`ParsehApp.onlineDictionary.lookUp(site, word)` opens a full-screen view of the site's own page for that word only,
+with its own bar ("Dehkhoda · <word>", ✕); it follows no link the person taps and allows only the site's own
+same-host redirects (the check); it loads nothing from loopback or the app's host, opens no window, offers no
+download; its web data (cookies, storage, cache) is its own and wiped when the view opens and when it closes. As soon
+as the container holds entries or "No results found." it captures once, in the shape above, closes the view and
+resolves; the page then posts it to the route. The app's download of dictionaries needs nothing new from the app:
+the device fetches the same files through its own serve.py, as in "On a device" below.
 
 ## An entry
 
