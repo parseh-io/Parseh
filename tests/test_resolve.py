@@ -26,6 +26,13 @@ class Persian(Own):
 
     def setUp(self):
         super().setUp()
+        # these tests read the dictionary's own steps: an analyzer installed on the computer would answer first
+        # (via 'analyzer', not 'peel'; core, 12-25), so none is asked here unless a test brings its own
+        import analyzer
+        p = mock.patch.object(analyzer, "available", return_value=False)
+        p.start()
+        self.addCleanup(p.stop)
+        resolve._LEMMAS.clear()
         w = owndict.Writer(owndict.path_for("fa.wiktionary"), "fa")
         for word, gloss in (("کتاب", "نوشته‌ای صحافی‌شده."), ("قانون", "قاعده، دستور."),
                             ("قوانین", "جِ قانون."), ("آسان", "بی‌دشواری."), ("آس", "درختی."),
