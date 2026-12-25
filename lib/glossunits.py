@@ -2276,6 +2276,16 @@ def _read(code, sentence, analysis="auto", register=None, gloss="en", endings=Tr
         w["grammar"] = g["class"] if g else ""
         if g:
             _lemma_of_class(w, g["class"])
+        if _fa_perfect_ending(L, w, words):
+            # THE PERFECT'S PERSON ENDING WRITTEN APART (گم کرده ام, بوده ای): بودن's, never آمدن's ام or the
+            # vocative ای; only where it ends its clause (ارزنده ای در, تحسین شده ای بود: the indefinite)
+            hits = w.get("_hits") or []
+            be = [h for h in hits if (h.get("headword") or "") == "بودن"] or \
+                [{"headword": "بودن", "pos": "verb", "note": "the perfect's person ending", "entry": None}]
+            w["_hits"] = be + [h for h in hits if h not in be]
+            w["lemmas"] = ["بودن"] + [x for x in w["lemmas"] if x != "بودن"]
+            w["pos"] = "verb"
+            w["_perf_ending"] = True
         w["never_gloss"] = bool(g and g["never_gloss"])
         if res is not None and w["_parse"]:
             w["upos"] = w["_parse"][0].upos or ""
@@ -4214,6 +4224,8 @@ def _choose_lemma(code, w, words, R, L, gram, register):
         word (not after an article: la porta), and a noun's own form (mani: mano; evimiz: ev) before a headword
         spelled as the form; on a spoken page a spoken reading of a grammar word before a noun (منو: من + را);
       - an auxiliary the dictionary lists only as itself takes its verb (the recipe's `aux_forms`: ha, era)."""
+    if w.get("_perf_ending"):
+        return          # (the perfect's person ending written apart is بودن's, chosen in _read: no parse moves it)
     hits = w.get("_hits") or []
     low = w["word"].lower()
     if L.code == "de" and hits:
@@ -5315,6 +5327,17 @@ def _fa_participle(w):
             # (the dictionary's own word for it: the spoken اومده of آمدن, whose stem the text does not write)
             return h.get("headword")
     return None
+
+
+def _fa_perfect_ending(L, w, words):
+    """Is the word a person ending of the perfect written apart (ام, ای, ایم, اید, اند) right after a past
+    participle, ending its clause (the sentence's end, a stop after it)."""
+    if L.code != "fa" or w["fold"].replace("\u200c", "") not in ("ام", "ای", "ایم", "اید", "اند"):
+        return False
+    i = w["i"]
+    if i == 0 or words[i - 1]["_stop"] or _fa_participle(words[i - 1]) is None:
+        return False
+    return i + 1 == len(words) or bool(w["_stop"])
 
 
 def _perfect(code, words):

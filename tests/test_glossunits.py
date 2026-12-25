@@ -4418,6 +4418,29 @@ class PrefixApartInACompound(unittest.TestCase):
         self.assertEqual([(u["words"], u["lemma"]) for u in us if "داند" in u["words"]], [(["نمی", "داند"], "دانستن")])
 
 
+class APerfectsPersonEndingApart(unittest.TestCase):
+    """The person ending of a Persian perfect written apart from its participle (گم کرده ام, بوده ای, رفته اند) is
+    بودن's, where it ends its clause: never آمدن's ام nor the vocative ای; after an adjective in ‑ه inside a clause
+    the ای is the indefinite (تحسین شده ای بود), coordinator 2026-12-25."""
+
+    def setUp(self):
+        needs_dictionaries(self, "fa")
+        if not analyzer.available("fa", syntax=True):
+            self.skipTest("needs the Persian analyzer")
+
+    def last(self, s):
+        return [(u["words"], u["lemma"]) for u in glossunits.units("fa", s, analysis="auto")][-1]
+
+    def test_the_ending_is_be(self):
+        self.assertEqual(self.last("من عینکم را گم کرده ام."), (["ام"], "بودن"))
+        self.assertEqual(self.last("تو پسر بدی بوده ای."), (["ای"], "بودن"))
+        self.assertEqual(self.last("آنها رفته اند."), (["اند"], "بودن"))
+
+    def test_inside_its_clause_not(self):
+        us = [(u["words"], u["lemma"]) for u in glossunits.units("fa", "او دوک تحسین شده ای بود.", analysis="auto")]
+        self.assertNotIn((["ای"], "بودن"), us)
+
+
 class APeelTheParseContests(unittest.TestCase):
     """A word the look-up reached only by taking an ending off, which the parse reads whole as its own lemma, is no
     piece of an entry by the peeled word: «گروه مراقبت بود» is no مراقب بودن (مراقبت, «care», is no مراقب + -at;
