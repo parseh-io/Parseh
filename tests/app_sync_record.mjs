@@ -12,12 +12,11 @@
    From the first busy answer to the end: exactly one busy -> idle, at the end, on each side; one id. */
 import { startDevice } from './lib/applaunch.mjs';
 import { recordWork, analyse, said } from './lib/workrecord.mjs';
+import { assert, until, sleep, done } from './lib/check.mjs';
 
 const MiB = 1 << 20;
 Deno.env.set('SYNC_APPLY_HOLD', '1');
 const dev = await startDevice({tree: 'empty', partner: true, keep: !!Deno.env.get('KEEP_RUN')});
-function check(value, words) { if (!value) throw Error(words); console.log('ok - ' + words); }
-const sleep = ms => new Promise(r => setTimeout(r, ms));
 async function disk(path, seconds = 150) {
   for (let i = 0; i < seconds * 5; i++) {
     try { return await Deno.readFile(path); } catch (e) { if (!(e instanceof Deno.errors.NotFound)) throw e; }
@@ -27,13 +26,11 @@ async function disk(path, seconds = 150) {
 }
 async function idleFor(rec, ms) {
   // idle in every answer of the last `ms`, and at least one answer in them
-  for (let i = 0; i < 600; i++) {
+  await until(async () => {
     const lines = (await rec.lines()).filter(x => !('error' in x));
     const now = Date.now() / 1000, recent = lines.filter(x => x.t > now - ms / 1000);
-    if (recent.length > 3 && recent.every(x => !x.busy) && lines.some(x => x.busy)) return;
-    await sleep(500);
-  }
-  throw Error('never idle for ' + ms + ' ms: ' + rec.out);
+    return recent.length > 3 && recent.every(x => !x.busy) && lines.some(x => x.busy);
+  }, 'idle for ' + ms + ' ms in ' + rec.out, {ms: 300000, every: 500});
 }
 
 let recD, recP;
@@ -64,49 +61,50 @@ try {
     if (!quiet) await sleep(200);
   }
   const early = await recD.lines();
-  check(quiet && !early.some(x => !('error' in x) && sync(x)), 'The device is idle before the pairing, and no sync showed');
+  assert(quiet && !early.some(x => !('error' in x) && sync(x)), 'The device is idle before the pairing, and no sync showed');
 
   // (a) the pairing alone starts the first sync
   await dev.open('/');
-  check((await dev.pair()).body.ok, 'Paired the two temporary installs (nobody presses Sync now)');
+  assert((await dev.pair()).body.ok, 'Paired the two temporary installs (nobody presses Sync now)');
   const pairedAt = Date.now() / 1000;
   await disk(here + 'a-short/main.tex');
   const firstBusy = (await recD.lines()).find(x => !('error' in x) && x.busy && sync(x));
-  check(firstBusy && firstBusy.t - pairedAt < 1.5,
+  assert(firstBusy && firstBusy.t - pairedAt < 1.5,
         'The device says the sync within 1.5 s of the pairing (not at the scheduler\'s next look): ' +
         (firstBusy ? (firstBusy.t - pairedAt).toFixed(2) + ' s' : 'never'));
   // (b) killed in the middle of the second book's write
   await disk(dev.tree + '/apply-held');
   const before = analyse(await recD.lines());
-  check(before.ids.length === 1, 'One record on the device before the kill: ' + JSON.stringify(before.ids));
+  assert(before.ids.length === 1, 'One record on the device before the kill: ' + JSON.stringify(before.ids));
   await dev.killBySystem();
   // the recovery said from the server's first answers after the start
   // the recorder asks every 200 ms: a page that reopens quickly can come back before its first ask of the new
   // server, so the lines are read until that answer is in (5 s at most), not once
   let firstAfter;
-  for (const until = Date.now() + 5000; !firstAfter && Date.now() < until; await sleep(200)) {
+  for (const end = Date.now() + 5000; !firstAfter && Date.now() < end; await sleep(200)) {
     const back = (await recD.lines()).filter(x => !('error' in x) && x.t > (Date.now() / 1000) - 60);
     firstAfter = back.find(x => x.t > before.busyFirst && x.work.some(w => w.phase === 'recovering'));
   }
-  check(firstAfter, 'The start\'s recovery is in /__work ("recovering")');
+  assert(firstAfter, 'The start\'s recovery is in /__work ("recovering")');
   const file2 = await disk(here + 'z-long/source.txt');
-  check(file2.length === file.length && file2.every(b => b === 98), 'The book cut in its write is whole after the start');
+  assert(file2.length === file.length && file2.every(b => b === 98), 'The book cut in its write is whole after the start');
   await idleFor(recD, 6000);
   await idleFor(recP, 6000);
   const d = analyse(await recD.stop()), p = analyse(await recP.stop());
   recD = recP = null;
   console.log(said('device', d));
   console.log(said('computer', p));
-  check(d.idleAfter.length === 1 && !d.endBusy, 'The device went idle once, at the end: ' + d.idleAfter.length);
-  check(p.idleAfter.length === 1 && !p.endBusy, 'The computer went idle once, at the end: ' + p.idleAfter.length);
-  check(d.ids.length === 1, 'The device\'s record kept one id through the pairing, the kill and the recovery: ' +
+  assert(d.idleAfter.length === 1 && !d.endBusy, 'The device went idle once, at the end: ' + d.idleAfter.length);
+  assert(p.idleAfter.length === 1 && !p.endBusy, 'The computer went idle once, at the end: ' + p.idleAfter.length);
+  assert(d.ids.length === 1, 'The device\'s record kept one id through the pairing, the kill and the recovery: ' +
         JSON.stringify(d.ids));
-  check(p.ids.length === 1 && p.ids[0] === d.ids[0], 'The computer\'s record has that same id: ' + JSON.stringify(p.ids));
-  check(d.phases.includes('recovering') && p.phases.includes('recovering'),
+  assert(p.ids.length === 1 && p.ids[0] === d.ids[0], 'The computer\'s record has that same id: ' + JSON.stringify(p.ids));
+  assert(d.phases.includes('recovering') && p.phases.includes('recovering'),
         'Both say "recovering" while the cut write is finished');
-  check(d.errors > 0, 'The device was down for a while (the kill): ' + d.errors + ' failed asks');
+  assert(d.errors > 0, 'The device was down for a while (the kill): ' + d.errors + ' failed asks');
 } finally {
   for (const r of [recD, recP]) if (r) await r.stop().catch(() => {});
   await dev.close();
 }
 console.log('Pairing, first sync and recovery after a kill: one record each side, idle once: passed');
+done();

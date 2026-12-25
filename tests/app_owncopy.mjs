@@ -16,10 +16,8 @@
 
      deno run --allow-all tests/app_owncopy.mjs */
 import { startDevice } from './lib/applaunch.mjs';
+import { assert, onPage, sleep, done } from './lib/check.mjs';
 
-let n = 0;
-function check(value, words) { if (!value) throw Error('FAIL: ' + words); n++; console.log('ok - ' + words); }
-const sleep = ms => new Promise(r => setTimeout(r, ms));
 async function py(args) {
   const out = await new Deno.Command(Deno.env.get('PARSEH_PYTHON') || 'python3', {args, stdout: 'piped', stderr: 'piped'}).output();
   if (!out.success) throw Error(new TextDecoder().decode(out.stderr));
@@ -58,7 +56,7 @@ async function openFa(page) {
   return row;
 }
 try {
-  check((await dev.pair()).body.ok, 'the device is paired with the computer, through the real pairing');
+  assert((await dev.pair()).body.ok, 'the device is paired with the computer, through the real pairing');
   const PC = (await dev.partnerPost('/settings/api/devices/state')).body.this.name;
   const page = dev.page = await dev.newPage('phone');
 
@@ -70,53 +68,53 @@ try {
     throw e;
   });
   const said = (await get.innerText()).replace(/\s+/g, ' ');
-  check(said.startsWith('Get it from ' + PC + ' · ') && /\d+ KB$/.test(said), 'under Persian\'s own dictionary, beside Get: "' + said + '"');
-  check(await row.locator('[data-get]').count() === 1, 'the Get of the source is still there');
+  assert(said.startsWith('Get it from ' + PC + ' · ') && /\d+ KB$/.test(said), 'under Persian\'s own dictionary, beside Get: "' + said + '"');
+  assert(await row.locator('[data-get]').count() === 1, 'the Get of the source is still there');
   await shoot(page, 'copy-offered');
   await get.click();
   const ask = row.locator('[data-oc-ask]');
   await ask.waitFor({timeout: 10000});
   const asked = (await ask.innerText()).replace(/\s+/g, ' ');
-  check(/\d+ KB will be copied from /.test(asked) && /This device has .* free/.test(asked),
+  assert(/\d+ KB will be copied from /.test(asked) && /This device has .* free/.test(asked),
         'it asks first, in the row, with the size and the room: ' + asked);
   await shoot(page, 'copy-asked');
   await row.locator('[data-oc-yes]').click();
-  await page.waitForFunction(() => { const s = document.querySelector('[data-owncopy="fa.wiktionary"] [data-oc-state="copying"]');
-    return s && /KB of 90 KB, from/.test(s.textContent) && s.querySelector('.oc-bar') && s.querySelector('[data-oc-stop]'); },
-    null, {timeout: 60000});
-  check(true, 'under way: how far, from whom, a bar and Stop');
+  assert(await onPage(page, () => { const s = document.querySelector('[data-owncopy="fa.wiktionary"] [data-oc-state="copying"]');
+    return !!(s && /KB of 90 KB, from/.test(s.textContent) && s.querySelector('.oc-bar') && s.querySelector('[data-oc-stop]')); },
+    null, 'the copy under way, with how far, from whom, a bar and Stop', {ms: 60000}),
+    'under way: how far, from whom, a bar and Stop');
   await shoot(page, 'copy-running');
   dev.partnerAway();
   await page.waitForSelector('[data-owncopy="fa.wiktionary"] [data-oc-state="stopped"]', {timeout: 60000});
   const cut = (await page.locator('[data-owncopy="fa.wiktionary"] [data-oc-state="stopped"]').innerText()).replace(/\s+/g, ' ');
-  check(cut.includes(PC + ' stopped answering after') && /Continue from/.test(cut), 'the computer gone mid-way: ' + cut);
+  assert(cut.includes(PC + ' stopped answering after') && /Continue from/.test(cut), 'the computer gone mid-way: ' + cut);
   let left = [];
   for await (const e of Deno.readDir(RUN + '/device/dict')) left.push(e.name);
-  check(left.length === 0, 'nothing is in the device\'s dict/ after the cut: ' + JSON.stringify(left));
+  assert(left.length === 0, 'nothing is in the device\'s dict/ after the cut: ' + JSON.stringify(left));
   await shoot(page, 'copy-cut');
   dev.partnerBack();
   await page.locator('[data-owncopy="fa.wiktionary"] [data-oc-cont]').click();
-  check(true, 'Continue pressed');
   await page.waitForEvent('load', {timeout: 120000});        // done: the page is drawn again, the file here
+  assert(true, 'Continue pressed, and the page drawn again once the copy was done');
   row = await openFa(page);
   await row.locator('[data-drop]').waitFor({timeout: 30000});
   const here = (await row.innerText()).replace(/\s+/g, ' ');
-  check(/✓/.test(here) && /Remove/.test(here) && await row.locator('[data-oc-from]').count() === 0,
+  assert(/✓/.test(here) && /Remove/.test(here) && await row.locator('[data-oc-from]').count() === 0,
         'the row says the file is here, with Remove, and offers no copy of the same file: ' + here);
   await shoot(page, 'copy-done');
-  check(await sha(RUN + '/device' + FA) === await sha(RUN + '/partner' + FA), 'the device\'s file is the computer\'s, byte for byte');
+  assert(await sha(RUN + '/device' + FA) === await sha(RUN + '/partner' + FA), 'the device\'s file is the computer\'s, byte for byte');
   dev.partnerAway();
   try {
     await page.goto(dev.base + '/dictionary/fa/?q=' + encodeURIComponent('دست'), {timeout: 30000});
     await page.waitForSelector('.dd-hits a.dd-head', {timeout: 30000});
     const hit = (await page.locator('main').innerText()).replace(/\s+/g, ' ');
-    check(/دست/.test(hit) && /Persian Wiktionary/.test(hit) && /CC BY-SA 4\.0/.test(hit),
+    assert(/دست/.test(hit) && /Persian Wiktionary/.test(hit) && /CC BY-SA 4\.0/.test(hit),
           'with the computer away the door finds دست in the copied file, credited as its source');
     await shoot(page, 'copy-search');
   } finally {
     dev.partnerBack();
   }
-  console.log('# ' + n + ' checks passed');
 } finally {
   await dev.close();
 }
+done();

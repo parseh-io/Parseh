@@ -8,11 +8,8 @@
 
      CHROME_BIN=… PARSEH_PYTHON=… deno run --allow-all tests/app_launcher.mjs */
 import { startDevice, FORMS, ROOT, PY } from './lib/applaunch.mjs';
+import { assert, eq, until, done } from './lib/check.mjs';
 
-let passed = 0;
-const assert = (v, m) => { if (!v) throw Error('FAIL: ' + m); passed++; console.log('  ok', m); };
-const eq = (got, want, m) => assert(JSON.stringify(got) === JSON.stringify(want),
-  m + (JSON.stringify(got) === JSON.stringify(want) ? '' : ': got ' + JSON.stringify(got) + ' want ' + JSON.stringify(want)));
 const appmodeIn = await Deno.stat(ROOT + '/lib/appmode.py').then(() => true, () => false);
 
 console.log('\n== a device under its limits, in every form');
@@ -57,12 +54,9 @@ try {
   // while they run (a0.7.5 P2) and the start's tidying one when it is long, and a page open meanwhile rightly says them
   // to the shell (busy, then idle) -- so the launch is waited for (tests/app_device.py writes when each is over), and
   // then a page that comes finds no work and says nothing, idle above all (faa0a1ba: idle only after work was shown)
-  for (const name of ['launch-steps-done', 'launch-tidied']) {
-    for (let i = 0; !(await Deno.stat(dev.tree + '/' + name).then(() => true, () => false)); i++) {
-      if (i > 1800) throw Error('FAIL: the launch\'s own work never ended (' + name + ')');
-      await new Promise(r => setTimeout(r, 100));
-    }
-  }
+  for (const name of ['launch-steps-done', 'launch-tidied'])
+    await until(() => Deno.stat(dev.tree + '/' + name).then(() => true, () => false),
+                'the launch\'s own work over (' + name + ')', {ms: 180000});
   const quietFrom = dev.calls.length;
   const launchSaid = dev.calls.filter(c => c.method === 'busy' || c.method === 'idle');
   if (launchSaid.length) console.log('  (the launch\'s own work, said by the forms\' pages: ' +
@@ -144,4 +138,4 @@ for (const on of [true, false]) {
   if (on) assert(/^refused: a device cannot start another Python: <string>:\d+ in caller\(\)/.test(said), 'with the limits: ' + said);
   else eq(said, '42', 'without them the same call runs');
 }
-console.log(`\n${passed} passed`);
+done();

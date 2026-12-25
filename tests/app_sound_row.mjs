@@ -12,18 +12,12 @@
 
      CHROME_BIN=… PARSEH_PYTHON=… SOUND_LIST_DB=<a built fa.sounds.kaamel.db> deno run --allow-all tests/app_sound_row.mjs
      (SHOTS=<dir> for the pictures) */
-import { startDevice, Server, ROOT, PY, freePort } from './lib/applaunch.mjs';
+import { startDevice, ROOT, PY } from './lib/applaunch.mjs';
+import { check, until, sleep, skip, done } from './lib/check.mjs';
 
-const sleep = ms => new Promise(r => setTimeout(r, ms));
 const SHOTS = Deno.env.get('SHOTS') || '';
 const REAL = Deno.env.get('SOUND_LIST_DB') || '';
 const TMPD = Deno.env.get('TMPDIR') || '/tmp';
-const results = [];
-function check(name, ok, detail = '') {
-  results.push({name, ok: !!ok});
-  console.log((ok ? '  ok   ' : '  FAIL ') + name + (detail && !ok ? ' -- ' + String(detail).slice(0, 600) : ''));
-  return !!ok;
-}
 async function waitFor(p, fn, arg, ms = 15000) {
   try { await p.waitForFunction(fn, arg, {timeout: ms}); return true; } catch (_) { return false; }
 }
@@ -61,7 +55,7 @@ const MB = t => { const m = /([\d.]+)\s*MB/.exec(t || ''); return m ? parseFloat
 
 // unset: the part is absent on this computer -- skipped whole, saying so.  Set but naming no readable file: red
 // (Deno.stat below throws).
-if (!REAL.trim()) { console.log('SKIP: SOUND_LIST_DB names no built list: the "here" state needs the real one'); Deno.exit(77); }
+if (!REAL.trim()) skip('SOUND_LIST_DB names no built list: the "here" state needs the real one');
 const realMB = (await Deno.stat(REAL)).size / 1e6;
 
 for (const form of ['phone', 'tablet']) {
@@ -98,25 +92,26 @@ for (const form of ['phone', 'tablet']) {
     await open();
     let r = await rowOf(dev.page);
     console.log('  RAW to get: ' + JSON.stringify(r));
-    check(`${form}: to get -- the row names the list, its size, a Get`, r && /Sounds of words the dictionary lacks/.test(r.text) &&
-          /KaamelDict/.test(r.text) && MB(r.text) > 5 && r.get && !r.drop, r && r.text);
-    check(`${form}: to get -- the size is the real file's (${MB(r && r.text)} MB, the built list ${realMB.toFixed(1)} MB)`,
-          r && Math.abs(MB(r.text) - realMB) / realMB < 0.6, r && r.text);
-    check(`${form}: the row inside the screen, nothing sideways`, r && r.inside && !r.wide);
+    check(r && /Sounds of words the dictionary lacks/.test(r.text) &&
+          /KaamelDict/.test(r.text) && MB(r.text) > 5 && r.get && !r.drop, `${form}: to get -- the row names the list, its size, a Get`, r && r.text);
+    check(r && Math.abs(MB(r.text) - realMB) / realMB < 0.6,
+          `${form}: to get -- the size is the real file's (${MB(r && r.text)} MB, the built list ${realMB.toFixed(1)} MB)`, r && r.text);
+    check(r && r.inside && !r.wide, `${form}: the row inside the screen, nothing sideways`);
     for (const dark of [false, true]) { await themed(dev.page, dark); await rowShot(dev.page, ROW, `app-${form}-${dark ? 'dark' : 'light'}-toget`); }
     await themed(dev.page, false);
     await tap(dev.page, ROW + ' [data-get]');
     const go = await dev.page.evaluate(() => { const b = [...document.querySelectorAll('.dk-sheet button, [role=dialog] button')]
       .find(x => /^(Get|Download|Start)/.test(x.textContent.trim()) && x.offsetParent); if (b) { b.click(); return b.textContent.trim(); } return ''; });
-    await sleep(800);
-    check(`${form}: Get asks the server for the list (${go || 'no sheet button'}): ${JSON.stringify(asked)}`,
-          asked.some(a => a && a.code === 'fa' && a.key === 'fa.kaamel'));
+    try { await until(() => asked.length, 'the server asked for the list', {ms: 5000}); }
+    catch (_) { /* no ask in 5 s: the check below is the red, and names what was asked */ }
+    check(asked.some(a => a && a.code === 'fa' && a.key === 'fa.kaamel'),
+          `${form}: Get asks the server for the list (${go || 'no sheet button'}): ${JSON.stringify(asked)}`);
     // getting
     getting = true;
     await open();
     r = await rowOf(dev.page);
     console.log('  RAW getting: ' + JSON.stringify(r));
-    check(`${form}: getting -- "getting…", no button`, r && r.busy && /getting/.test(r.text) && !r.get && !r.drop, r && r.text);
+    check(r && r.busy && /getting/.test(r.text) && !r.get && !r.drop, `${form}: getting -- "getting…", no button`, r && r.text);
     for (const dark of [false, true]) { await themed(dev.page, dark); await rowShot(dev.page, ROW, `app-${form}-${dark ? 'dark' : 'light'}-getting`); }
     await themed(dev.page, false);
     getting = false;
@@ -125,8 +120,8 @@ for (const form of ['phone', 'tablet']) {
     await open();
     r = await rowOf(dev.page);
     console.log('  RAW here: ' + JSON.stringify(r));
-    check(`${form}: here -- ✓ its size (${MB(r && r.text)} MB, the file ${realMB.toFixed(1)} MB) and a Remove`,
-          r && /✓/.test(r.text) && Math.abs(MB(r.text) - realMB) < 0.6 && r.drop && !r.get, r && r.text);
+    check(r && /✓/.test(r.text) && Math.abs(MB(r.text) - realMB) < 0.6 && r.drop && !r.get,
+          `${form}: here -- ✓ its size (${MB(r && r.text)} MB, the file ${realMB.toFixed(1)} MB) and a Remove`, r && r.text);
     for (const dark of [false, true]) { await themed(dev.page, dark); await rowShot(dev.page, ROW, `app-${form}-${dark ? 'dark' : 'light'}-here`); }
     await themed(dev.page, false);
     // Remove: asked first, then taken away
@@ -135,25 +130,23 @@ for (const form of ['phone', 'tablet']) {
     await rowShot(dev.page, ROW, `app-${form}-light-remove-asked`);
     const dlg = await dev.page.evaluate(() => { const d = [...document.querySelectorAll('.dk-sheet, [role=dialog], dialog')].reverse().find(x => x.getClientRects().length && /Remove/.test(x.textContent));
       return d ? d.textContent.replace(/\s+/g, ' ').trim() : ''; });
-    check(`${form}: Remove asks first: ${dlg.slice(0, 120)}`, /Remove/.test(dlg) && /10 MB to download again/.test(dlg));
+    check(/Remove/.test(dlg) && /10 MB to download again/.test(dlg), `${form}: Remove asks first: ${dlg.slice(0, 120)}`);
     await dev.page.evaluate(() => { const b = [...document.querySelectorAll('.dk-sheet button, [role=dialog] button, dialog button')]
       .find(x => x.textContent.trim() === 'Remove' && x.getClientRects().length && !x.closest('[data-item]')); if (b) b.click(); });
     await waitFor(dev.page, s => { const li = document.querySelector(s); return li && li.querySelector('[data-get]'); }, ROW, 10000);
     let gone = true;
     try { await Deno.stat(dict + '/fa.sounds.kaamel.db'); gone = false; } catch (_) {}
     r = await rowOf(dev.page);
-    check(`${form}: removed -- the file gone, the row to get again`, gone && r && r.get && !r.drop, r && r.text);
+    check(gone && r && r.get && !r.drop, `${form}: removed -- the file gone, the row to get again`, r && r.text);
     await rowShot(dev.page, ROW, `app-${form}-light-removed`);
     const errs = (dev.notices || []).filter(n => /error|refused/i.test(JSON.stringify(n)));
-    check(`${form}: no error said`, !errs.length, JSON.stringify(errs).slice(0, 300));
+    check(!errs.length, `${form}: no error said`, JSON.stringify(errs).slice(0, 300));
   } catch (e) {
-    check(`${form}: ${e.message}`, false);
+    check(false, `${form}: ${e.message}`);
   } finally {
     await dev.close();
     try { await Deno.remove(run, {recursive: true}); } catch (_) {}
   }
 }
 
-const bad = results.filter(r => !r.ok);
-if (bad.length) { console.log(`\n${bad.length} FAILED:\n  ` + bad.map(r => r.name).join('\n  ')); Deno.exit(1); }
-console.log(`\nall ${results.length} checks passed`);
+done();
