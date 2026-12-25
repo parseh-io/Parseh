@@ -252,7 +252,14 @@ def rules(code):
                             and is not followed (_forms);
     "analyzer_longest_stem" {"strip": the infinitive's ending}: the analyzer's lemma whose stem covers most of the
                             form's beginning first (_lemmas);
-    "analyzer_chooses"      the analyzer's reading chooses among the homographs a step reached (_analyzer_choice);
+    "analyzer_chooses"      the analyzer's reading chooses among the homographs a step reached (_analyzer_choice),
+                            and a word that never inflects is no analyzer lemma of another form (find);
+    "analyzer_name_is_itself"  a name is its own lemma: the analyzer's lemma read as a name, or an entry that is a
+                            name, answers only for the form itself (find);
+    "peel_as_written"       [peel rule classes]: the word one of them leaves answers only as written, never through
+                            its form rows (find: Turkish Sisi'ye, never sis by sisi);
+    "analyzer_itself_after" [peel rule classes]: after one of them, the analyzer's reading of the word left AS ITSELF
+                            chooses too (_analyzer_choice: l'équipe, équipe the noun, never équiper);
     "compound_tail_is_no_form"  a bilingual form row naming the form's own last part, where the dictionary holds the
                             form and its first part as words, is not followed (_forms);
     "analyzer_chooses_form_rows"  where the form rows lead to several words, the analyzer's lemma keeps the one it
@@ -581,7 +588,12 @@ def _class(pos):
     return ""
 
 
-def _analyzer_choice(code, lc, kind, c, word, cands, analyze=True):
+# the dictionaries' parts of speech of words that never inflect: one is reached through the analyzer's lemma only
+# where the lemma is the form itself (German Lane, read alone as an adjective Lan, never LAN, a network)
+_UNINFLECTED = {"abbrev", "sym", "symbol", "intj", "interj", "letter", "character"}
+
+
+def _analyzer_choice(code, lc, kind, c, word, cands, analyze=True, itself=False):
     """THE ANALYZER'S READING CHOOSES AMONG HOMOGRAPHS a step reached for `word` (a form row's head, the word left
     after an elision or a clitic, a variant's entry and its form rows), where the language's data says so (rules'
     "analyzer_chooses"):
@@ -593,6 +605,12 @@ def _analyzer_choice(code, lc, kind, c, word, cands, analyze=True):
     if not analyze or kind != "own" or not cands or not rules(code).get("analyzer_chooses"):
         return cands
     lemmas = _lemmas(lc, word)
+    # the analyzer's reading of the word AS ITSELF chooses too: French équipe, left by l'équipe, read as the noun
+    # équipe keeps that entry, and équiper, whose form it also is, gives way (the reads of seed 1229)
+    # (`itself`: after a peel rule of a class the language names, rules' "analyzer_itself_after"; never after a
+    # pronoun after a hyphen, which marks a verb the word read alone takes for a noun: téléphone-moi)
+    if itself and (lc, word, word) in _UPOS:
+        lemmas = lemmas + [word]
     if not lemmas:
         return cands
     n = lambda t: unicodedata.normalize("NFC", t or "")
@@ -776,6 +794,17 @@ def find(code, form, *, sources=None, variety=None, analyze=True, forms_too=Fals
                 got = [dict(cd, depth=ANALYZER, how=[_step("analyzer", "lemma %s" % lemma)] + cd["how"][1:])
                        for cd in _as_analyzed(kind, c, lemma, _UPOS.get((lc, form, lemma)),
                                               _written(code, key, kind, x, c, lemma, []))]
+                if got and rules(code).get("analyzer_name_is_itself") and \
+                        unicodedata.normalize("NFC", lemma).casefold() != unicodedata.normalize("NFC", form).casefold():
+                    # a NAME is its own lemma: a lemma the analyzer reads as a name answers nothing for another form,
+                    # and no name's entry answers through another lemma (Jane -> Jan, Line -> Lina, Times -> Tim:
+                    # the reads of seed 1229)
+                    name = (_UPOS.get((lc, form, lemma)) or "") in ("propn", "name")
+                    got = [] if name else [cd for cd in got if _pos_of(kind, c, cd, None) not in ("name", "propn")]
+                if got and rules(code).get("analyzer_chooses") and \
+                        unicodedata.normalize("NFC", lemma).casefold() != unicodedata.normalize("NFC", form).casefold():
+                    # a word that never inflects is no lemma of another form (_UNINFLECTED)
+                    got = [cd for cd in got if _pos_of(kind, c, cd, None) not in _UNINFLECTED]
                 if got:
                     break
         if got:
@@ -802,19 +831,24 @@ def find(code, form, *, sources=None, variety=None, analyze=True, forms_too=Fals
         for r in (_safe_routes(form, L) if known else _affix_routes(form, L)):
             ok = _pos_check(r, kind, c, engine)
             seen = _written(code, key, kind, x, c, r.form, [])
+            # a rule of a class the language names (rules' "peel_as_written": Turkish "name", the ending after a
+            # name's apostrophe) leaves a word that is itself the entry, never a form of another (Sisi'ye: no sis)
+            alone = (r.rule or {}).get("class") in (rules(code).get("peel_as_written") or ())
             # of the entries the rule allows, the one written exactly as the stem left (_written_so)
-            got = _written_so(code, kind, r.form, ok(seen)) if seen else ok(_forms(code, key, kind, x, c, r.form, engine, []))
-            if got and seen and forms_too and kind == "own":
+            got = _written_so(code, kind, r.form, ok(seen)) if seen else \
+                [] if alone else ok(_forms(code, key, kind, x, c, r.form, engine, []))
+            if got and seen and forms_too and kind == "own" and not alone:
                 # the word left keeps its source's own form rows, as the word itself does (c'est: est and être)
                 ids = {cd["id"] for cd in got}
                 got = got + [cd for cd in ok(_own_form_rows(code, key, x, c, r.form, [], set())) if cd["id"] not in ids]
             if got:
-                got = _analyzer_choice(code, lc, kind, c, r.form, got, analyze)
-            if seen and not got:
+                itself = (r.rule or {}).get("class") in (rules(code).get("analyzer_itself_after") or ())
+                got = _analyzer_choice(code, lc, kind, c, r.form, got, analyze, itself)
+            if seen and not got and not alone:
                 refused.append((r, ok))
             if got:
                 best[key] = _peeled(code, key, kind, x, c, r, got)
-                best[key] = _analyzer_choice(code, lc, kind, c, r.form, best[key], analyze) or best[key]
+                best[key] = _analyzer_choice(code, lc, kind, c, r.form, best[key], analyze, itself) or best[key]
                 break
         else:
             for r, ok in refused:

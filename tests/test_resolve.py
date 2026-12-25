@@ -632,6 +632,132 @@ class ACompoundIsNotAFormOfItsLastPart(Own):
         self.assertEqual(self.heads("Hauses"), ["Haus"])      # an ending is no word: the form row answers
 
 
+class TheAnalyzersReadingOfTheWordAsItselfChooses(Own):
+    """The analyzer's reading of a word as ITSELF chooses among the homographs a step reached, as its reading of it as
+    another lemma does (TheAnalyzersReadingChoosesAmongHomographs): French équipe, left by l'équipe, is a noun of
+    its own and a form of the verb équiper; read as the noun équipe, that entry alone answers (the reads of seed
+    1229: l'équipe -> équiper, l'origine -> originer, l'armée -> armer and armé, Catalan l'estat -> estar, Italian
+    l'attesa -> atteso).  Where it reads the word as another lemma (ai: avoir, the auxiliary), that one's entries
+    alone.  Only after a peel rule of a class the language names (rules' "analyzer_itself_after": French, Catalan,
+    Italian, "elision"): a pronoun after a hyphen marks a verb, which the word read alone takes for a noun
+    (téléphone-moi, read téléphone, never loses téléphoner)."""
+
+    READ = {"équipe": [("équipe", "NOUN")], "ai": [("avoir", "AUX")],
+            "Lane": [("Lan", "ADJ")], "LAN": [("LAN", "PROPN")]}
+    ROWS = (("fr", (("équipe", "noun"), ("équiper", "verb"), ("avoir", "noun"), ("avoir", "verb"), ("ai", "noun")),
+             (("équipe", "équiper"), ("ai", "avoir"))),
+            ("de", (("LAN", "abbrev"),), ()))
+
+    def setUp(self):
+        super().setUp()
+        import analyzer
+        resolve._LEMMAS.clear()
+        resolve._UPOS.clear()
+        self.addCleanup(resolve._LEMMAS.clear)
+        self.addCleanup(resolve._UPOS.clear)
+        read = lambda form: {"tokens": [{"selection": {"lemma": l}, "words": [{"lemma": l, "upos": u}]}
+                                        for l, u in self.READ.get(form, [])]}
+        for name, f in (("available", lambda code: True), ("analyze", lambda code, form: form), ("to_plain", read)):
+            p = mock.patch.object(analyzer, name, side_effect=f)
+            p.start()
+            self.addCleanup(p.stop)
+        for code, rows, forms in self.ROWS:
+            w = owndict.Writer(owndict.path_for("%s.wiktionary" % code), code)
+            for word, pos in rows:
+                w.add({"word": word, "pos": pos, "senses": [sense("%s, %s." % (word, pos))]})
+            for f, lemma in forms:
+                w.form(f, lemma, [])
+            w.close({"name": "Wiktionary", "rules": "2", "language": code})
+        e = mock.patch.object(resolve, "_engine", return_value=[])
+        e.start()
+        self.addCleanup(e.stop)
+
+    def pos(self, code, form, **kw):
+        got = resolve.find(code, form, sources=["%s.wiktionary" % code], forms_too=True, **kw)
+        own = dict(("%s.%s" % (code, x["key"]), c) for x, c in owndict._open(code))
+        return sorted((c["headword"], own[c["source"]].execute("SELECT pos FROM entry WHERE id = ?", (
+            int(str(c["id"]).rsplit(":", 1)[1]),)).fetchone()[0]) for c in got)
+
+    def test_the_word_read_as_itself(self):
+        self.assertEqual(self.pos("fr", "l'équipe"), [("équipe", "noun")])
+
+    def test_the_word_read_as_another_lemma(self):
+        self.assertEqual(self.pos("fr", "l'ai"), [("avoir", "verb")])
+
+    def test_never_after_a_pronoun_after_a_hyphen(self):
+        self.assertEqual(self.pos("fr", "équipe-moi"), [("équipe", "noun"), ("équiper", "verb")])
+
+    def test_without_the_analyzer_nothing_changes(self):
+        self.assertEqual(self.pos("fr", "l'équipe", analyze=False), [("équipe", "noun"), ("équiper", "verb")])
+
+
+class AnAbbreviationIsReachedOnlyAsWritten(TheAnalyzersReadingOfTheWordAsItselfChooses):
+    """An abbreviation, a symbol, a letter or an interjection does not inflect: the analyzer's lemma reaches one only
+    where the lemma is the form itself.  Out of its sentence UDPipe takes German Lane for an adjective Lan, and the
+    entry LAN, a local network, was offered for it (the reads of seed 1229: Lane -> LAN, Pen -> P, Khem -> KH, Abes
+    -> AB, Amer -> am, Spanish RMS -> RM).  A closed class of the dictionaries' parts of speech, switched on with
+    "analyzer_chooses"."""
+
+    def test_no_abbreviation_through_another_lemma(self):
+        self.assertEqual(self.pos("de", "Lane"), [])
+
+    def test_the_abbreviation_as_written_stays(self):
+        self.assertEqual(self.pos("de", "LAN"), [("LAN", "abbrev")])
+
+    test_the_word_read_as_itself = test_the_word_read_as_another_lemma = None
+    test_never_after_a_pronoun_after_a_hyphen = None
+    test_without_the_analyzer_nothing_changes = None
+
+
+class ANameIsItsOwnLemma(TheAnalyzersReadingOfTheWordAsItselfChooses):
+    """A name is its own lemma: out of its sentence the analyzer reads German Jane as the name Jan, and Times as an
+    adjective Tim, whose only entry is a name; neither answers (the reads of seed 1229: Jane -> Jan, Leone -> Leon,
+    Italian Line -> Lina, Times -> Tim).  A common word's lemma still answers (Häusern -> Haus).  NOT mended by it: a
+    name the analyzer reads as a verb (Spanish Iran -> ir), since a verb opening a sentence is written so too, and
+    the analyzer alone answers for it (Italian Stava -> stare).  The language's data switches it on (rules'
+    "analyzer_name_is_itself": French, Italian, Spanish, Catalan, German)."""
+
+    READ = {"Iran": [("ir", "VERB")], "Jane": [("Jan", "PROPN")], "Times": [("Tim", "ADJ")],
+            "Häusern": [("Haus", "NOUN")]}
+    ROWS = (("es", (("ir", "verb"),), ()), ("de", (("Jan", "name"), ("Tim", "name"), ("Haus", "noun")), ()))
+
+    def test_the_analyzers_name_is_no_lemma_of_another(self):
+        self.assertEqual(self.pos("de", "Jane"), [])
+
+    def test_no_names_entry_through_another_lemma(self):
+        self.assertEqual(self.pos("de", "Times"), [])
+
+    def test_a_common_words_lemma_answers(self):
+        self.assertEqual(self.pos("de", "Häusern"), [("Haus", "noun")])
+
+    def test_a_name_read_as_a_verb_is_not_mended(self):
+        self.assertEqual(self.pos("es", "Iran"), [("ir", "verb")])
+
+    test_the_word_read_as_itself = test_the_word_read_as_another_lemma = None
+    test_never_after_a_pronoun_after_a_hyphen = test_without_the_analyzer_nothing_changes = None
+
+
+class TheEndingAfterANamesApostropheLeavesTheName(TheAnalyzersReadingOfTheWordAsItselfChooses):
+    """Turkish writes a name's ending after an apostrophe (Sisi'ye, to Sisi): the word left is the name itself, and it
+    answers only as written, never through a form row (sisi, the accusative of sis, fog: the read of seed 1229).
+    The language's data names the class of rules (rules' "peel_as_written": Turkish "name")."""
+
+    READ = {}
+    ROWS = (("tr", (("sis", "noun"), ("Ankara", "name")), (("sisi", "sis"),)),)
+
+    def test_no_form_row_for_the_name(self):
+        self.assertEqual(self.pos("tr", "Sisi'ye"), [])
+
+    def test_the_name_as_written(self):
+        self.assertEqual(self.pos("tr", "Ankara'ya"), [("Ankara", "name")])
+
+    def test_the_word_without_an_apostrophe_keeps_its_form_rows(self):
+        self.assertEqual(self.pos("tr", "sisi"), [("sis", "noun")])
+
+    test_the_word_read_as_itself = test_the_word_read_as_another_lemma = None
+    test_never_after_a_pronoun_after_a_hyphen = test_without_the_analyzer_nothing_changes = None
+
+
 class TheAnalyzersLemmaThatCoversMostOfTheForm(Own):
     """Turkish karşılaştığımı: the analyzer selects karşı (opposite) and lists karşılamak and karşılaşmak among its
     readings.  A language that builds words by endings (lib/lang/tr.lookup.json "resolve": "analyzer_longest_stem",

@@ -30,6 +30,25 @@
    "unsure": 0,
    "passes": false,
    "checked": "the reader's verdicts as given; not checked one by one (read 2 had reader errors both ways)"
+  },
+  {
+   "what": "fresh blind read IN SENTENCES of the entries the new lookup ADDS (tools/lookup/sentences.py), two Opus 5.5 readers at low effort; wrong = strict (either reader), unsure = neither says wrong but at least one says usable",
+   "when": "after 8b4e3767 (the mechanisms a to e of 12-25), before the second round",
+   "set": "60 sentences of news (Global Voices) from the Words door's pair database (ca-en.db, xpair), the forms of reads 1 and 2 skipped",
+   "dictionaries": "own dictionaries rebuilt (owndb-mix3), bilingual as shipped (core/dict), analyzer installed",
+   "seed": 1229,
+   "date": "2026-12-25",
+   "commit": "8b4e3767",
+   "items": 60,
+   "wrong": 9,
+   "right": 36,
+   "unsure": 15,
+   "passes": false,
+   "points": [
+    46.5,
+    44.5
+   ],
+   "checked": "reader 1 called 7 wrong, reader 2 9; 7 in common; the strict wrong diagnosed (they are development now)"
   }
  ],
  "mends": [
@@ -54,5 +73,10 @@
    "example": "etiquetar-hi -> no entry"
   }
  ],
- "next": "mend the open causes in this record, one commit each, red first; run tools/lookup/diff.py and tally.py (nothing lost); then a fresh read of 60 (tools/lookup/sample.py, a new seed); under 1 in 20 wrong: set new_lookup true in lib/languages.json and record the read here"
+ "next": "mend the open causes in this record, one commit each, red first; run tools/lookup/diff.py and tally.py (nothing lost); then a fresh read of 60 (tools/lookup/sample.py, a new seed); under 1 in 20 wrong: set new_lookup true in lib/languages.json and record the read here",
+ "seeds_used": [
+  1225,
+  1226,
+  1229
+ ]
 }

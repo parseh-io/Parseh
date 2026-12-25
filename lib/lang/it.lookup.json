@@ -1,8 +1,6 @@
 {
- "_resolve": "THE NEW LOOKUP'S RULES (lib/resolve.py, rules), from the reads of 2026-12-25. analyzer_chooses: where a step reaches several homographs (a form row's head, the word left after an elision or a clitic, a variant's entry and its form rows), the analyzer's reading of that word keeps the entries of the lemma it names, of its part of speech; an entry of that lemma of the other class (a function word against a content word, a verb against a non-verb) gives way; where it names nothing that fits, nothing changes.",
- "resolve": {
-  "analyzer_chooses": true
- },
+ "_resolve": "THE NEW LOOKUP'S RULES (lib/resolve.py, rules), from the reads of 2026-12-25. analyzer_chooses: where a step reaches several homographs (a form row's head, the word left after an elision or a clitic, a variant's entry and its form rows), the analyzer's reading of that word keeps the entries of the lemma it names, of its part of speech; an entry of that lemma of the other class (a function word against a content word, a verb against a non-verb) gives way; where it names nothing that fits, nothing changes. analyzer_itself_after: after an elided article, preposition or pronoun (the rules of class elision), the analyzer reading the word left as itself chooses too: l'équipe is équipe the noun, never équiper, whose form it also is (the read of seed 1229). analyzer_name_is_itself: a name is its own lemma: a lemma the analyzer reads as a name, or an entry that is a name, answers only for the form itself (Jane -> Jan, Line -> Lina, Times -> Tim: the read of seed 1229).",
+ "resolve": {"analyzer_name_is_itself": true, "analyzer_chooses": true, "analyzer_itself_after": ["elision"]},
  "_passive_parse": "the parser's passive is not trusted: dicevo, decisi, si ricorda came out passive (0 right of 5 on unseen text, two readers: TODOs/a0.8.7-units/forms-unseen)",
  "passive_parse": false,
  "_unlisted": "A WORD NO DICTIONARY LISTS (glossunits._unlisted, after every other reading): as Spanish: a feminine or plural on a base listed only as itself",
