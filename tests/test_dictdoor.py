@@ -47,11 +47,21 @@ class DictionaryDoor(unittest.TestCase):
         self.assertEqual(self.heads(dictdoor.search("it", "case")), [("casa", "form")])
 
     def test_the_endings_find_what_no_form_row_lists(self):
-        # no form row for کتاب‌ها: the readers' own rules take -hā off, with nothing but the dictionary here
-        r = dictdoor.search("fa", "کتاب‌ها")
+        # no form row for کتاب‌ها: the readers' own rules take -hā off, with nothing but the dictionary here -- and no
+        # analyzer, whatever this computer has installed (core's tree has one, which reads it first)
+        with mock.patch.object(dictdoor, "_has_analyzer", lambda c: False):
+            r = dictdoor.search("fa", "کتاب‌ها")
         self.assertEqual(self.heads(r), [("کتاب", "lemma")])
         self.assertIn("endings", r["tried"])
         self.assertTrue(r["entries"][0]["how"])
+
+    def test_with_an_analyzer_its_lemma_comes_before_the_endings(self):
+        # the other condition, made here: an analyzer that reads کتاب‌ها as کتاب finds it, and the endings are not needed
+        with mock.patch.object(dictdoor, "_has_analyzer", lambda c: True), \
+                mock.patch.object(dictdoor, "_analyzer_lemmas", lambda c, w: ["کتاب"] if w == "کتاب‌ها" else []):
+            r = dictdoor.search("fa", "کتاب‌ها")
+        self.assertEqual([e["headword"] for e in r["entries"]], ["کتاب"])
+        self.assertIn("analyzer", r["tried"])
 
     def test_nothing_found_says_why(self):
         r = dictdoor.search("it", "andavo")
