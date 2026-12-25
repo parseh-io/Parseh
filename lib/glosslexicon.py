@@ -960,12 +960,9 @@ def _compile(code, gloss, text):
     # the language's own dictionary: its senses, and their equivalents through the definition's words (depth one)
     try:
         import owndict
+        # never quoted=True: a source whose licence forbids derivatives ("derive": false, zh.moe) is left out by
+        # owndict.entries itself, and gives the lexicon nothing (no sense, no equivalent, nothing stored)
         own = owndict.entries(L.code, text, via_forms=False) if owndict.available(L.code) else []
-        # A SOURCE WHOSE LICENCE FORBIDS DERIVATIVES ("derive": false on its record in languages.json: zh.moe, CC
-        # BY-ND 3.0 TW) is quoted whole by the Dictionary door and gives the engine nothing: no candidate sense, no
-        # equivalent from its definition's words, nothing stored.  Every caller that composes from own sources asks it.
-        quoted = {"%s.%s" % (L.code, x["key"]) for x in owndict._all(L.code) if x.get("derive") is False}
-        own = [e for e in own if e.get("source") not in quoted]
     except ImportError:
         own = []
     for e in own:
