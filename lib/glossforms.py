@@ -3386,6 +3386,15 @@ def apply_forms(gloss, words, analysis, chunks=None, translation=None):
             if got and together(j, heard) and _adjective_crosses(g, words, kids.get(pid, ()), alone, chunk, j,
                                                                  translation, got[1]):
                 STATS["noun: its adjective on the other side, left to the line"] += 1
+                for k in kids.get(pid, ()):     # the adjective still as the translation writes it (l'âme humaine,
+                    ja = alone(k.id) if (k.relation or "") == "amod" else None      # never «humain»)
+                    if ja is None or chunk(ja) != chunk(j) or words[ja].get("marker") is not None:
+                        continue
+                    got_a = adjective_from_translation(g, words[ja].get("equivalent") or "", translation, got[1])
+                    if got_a and got_a != (words[ja].get("equivalent") or "").strip():
+                        words[ja]["marker"] = got_a
+                        words[ja]["formed"] = {"taken": got_a, "agrees with": _unmarked(eq0)}
+                        changed += 1
                 continue                # the line says the two in the translation's order (el viajero solitario);
                                         # a take would freeze them in English's (never «el solitario viajero»)
             if got and together(j, heard):
@@ -3400,11 +3409,23 @@ def apply_forms(gloss, words, analysis, chunks=None, translation=None):
                                if x is not None and x < j and chunk(x) == chunk(j) and
                                words[x].get("marker") is None and (words[x].get("equivalent") or "").strip()),
                               default=None)
+                pre_form = None
+                if pre is not None:
+                    # the adjective as the translation writes it beside its noun: before it, said there in its
+                    # agreeing form (une grande distinction, never «une grand»); after it, the article stays with
+                    # its noun (la capacité pure, never «la pur»), whatever the parse calls the adjective
+                    pre_form = words[pre]["equivalent"].strip()
+                    got_p = adjective_from_translation(g, pre_form, translation, info["noun"])
+                    at_p = _near_at(translation, got_p, info["noun"]) if got_p else None
+                    if at_p and at_p[0] > info["noun"][0]:
+                        pre = None
+                    elif at_p:
+                        pre_form = got_p
                 if pre is not None:
                     art = translation[info["art"][0]:info["art"][1]]
                     nn = translation[info["noun"][0]:info["noun"][1]]
                     if not info.get("elided"):
-                        words[pre]["marker"] = art + " " + words[pre]["equivalent"].strip()
+                        words[pre]["marker"] = art + " " + pre_form
                         words[pre]["formed"] = {"article before": art, "article of": nn}
                         text = nn
                         info = dict(info, det=False)

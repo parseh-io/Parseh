@@ -900,7 +900,8 @@ class Apply(_Dicts):
             G.apply("es", ws, a, translation="Fue a una escuela pública.")
         finally:
             G.APPLY = keep
-        self.assertEqual([w.get("marker") for w in ws], [None, None, None, None])
+        # (the adjective alone keeps the translation's agreeing form: core's 180, en-fr 2 15 34 45 53)
+        self.assertEqual([w.get("marker") for w in ws], [None, None, "pública", None])
 
     def _take(self, code, ws_pairs, parse, tr):
         a = self._analysis(*[_w(*p) for p in parse])
@@ -939,6 +940,27 @@ class Apply(_Dicts):
                                     zip(got, ("con", "encrespado", "pelo"))) if x)
         self.assertNotIn("encrespado el", line)
         self.assertIn("el encrespado pelo", line)
+
+    def test_article_before_the_adjective_the_translation_puts_there(self):    # core's 180, en-fr 58 and 51
+        # the article before the adjective only where the translation writes the adjective before its noun too, in
+        # its agreeing form (une grande distinction, never «une grand»); written after the noun (la capacité pure),
+        # the article stays with its noun (never «la pur»), whatever the parse calls the adjective
+        got = self._take("fr", (("with", "avec"), ("great", "grand"), ("distinction", "distinction")),
+                         ((1, "with", "ADP", "case", 3), (2, "great", "ADJ", "amod", 3),
+                          (3, "distinction", "NOUN", "obl", 0)), "Vous avez servi avec une grande distinction ?")
+        self.assertEqual(got[1:], ["une grande", "distinction"])
+        got = self._take("fr", (("by", "par"), ("sheer", "pur"), ("ability", "capacité")),
+                         ((1, "by", "ADP", "case", 3), (2, "sheer", "ADJ", "compound", 3),
+                          (3, "ability", "NOUN", "obl", 0)), "Il avait gagné sa position par la capacité pure.")
+        self.assertNotIn("la pur", " ".join(x or "" for x in got))
+
+    def test_an_adjective_left_to_the_line_keeps_its_agreement(self):     # core's 180, en-fr 2 15 34 45 53
+        # the noun take steps aside where the adjective crosses its noun (la ville provinciale), but the adjective
+        # is still the translation's agreeing form, never the dictionary's «provincial»
+        got = self._take("fr", (("the", "le"), ("provincial", "provincial"), ("town", "ville")),
+                         ((1, "the", "DET", "det", 3), (2, "provincial", "ADJ", "amod", 3),
+                          (3, "town", "NOUN", "obl", 0)), "Il habite la ville provinciale.")
+        self.assertEqual(got, [None, "provinciale", None])
 
     def _zu(self, head, head_eq, inf="see", inf_eq="sehen"):
         a = self._analysis(_w(1, "I", "PRON", "nsubj", 2), _w(2, head, "VERB", "root", 0, VerbForm="Fin"),
