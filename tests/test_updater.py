@@ -288,6 +288,51 @@ class Rules(unittest.TestCase):
                                     {"data_formats": FORMATS}, "a0.3.2")
         self.assertEqual([r["name"] for r in gone["lowered"]], ["parseh-new"])
 
+    # A ROW FOR A STORE THAT WAS ALREADY THERE (a0.8.7): words/ was written unnumbered by a0.8.0-a0.8.6 as
+    # WORDS_FORMAT 1 says (lib/version.py UNNUMBERED_BEFORE); Texts and the pace are new, and a0.8.6 knows neither
+    A087 = dict(FORMATS, **{"parseh-words": 1, "parseh-texts": 1, "parseh-sentences": 1, "parseh-glosspace": 1})
+
+    def root_with(self, *files):
+        td = tempfile.TemporaryDirectory(prefix="parseh-formats-")
+        self.addCleanup(td.cleanup)
+        for rel in files:
+            p = Path(td.name, rel)
+            p.parent.mkdir(parents=True, exist_ok=True)
+            p.write_bytes(b"{}")
+        return td.name
+
+    def test_back_to_a086_with_only_words_is_not_lowered(self):
+        root = self.root_with("words/fa-en/schedule/x.json", "words/fa-en/pair.json")
+        down = updater.formats_plan({"data_formats": self.A087}, {"data_formats": FORMATS}, "a0.8.6", root)
+        self.assertEqual(down["lowered"], [], "a0.8.6 reads and writes words/ in this very shape")
+        self.assertEqual(down["said"], "")
+
+    def test_back_to_a086_with_texts_is_lowered_and_names_texts(self):
+        root = self.root_with("words/fa-en/pair.json", "texts/persian/0123456789ab.json")
+        down = updater.formats_plan({"data_formats": self.A087}, {"data_formats": FORMATS}, "a0.8.6", root)
+        self.assertEqual([(r["name"], r["to"]) for r in down["lowered"]], [("parseh-texts", None)])
+        self.assertIn("Texts shelf", down["lowered"][0]["what"])
+        self.assertIn("Texts shelf", down["said"])
+        self.assertNotIn("words you study", down["said"], "the person sees it is Texts, not their words")
+        # without a root (no install to look at) every store a0.8.6 lacks is lowered, words/ never
+        blind = updater.formats_plan({"data_formats": self.A087}, {"data_formats": FORMATS}, "a0.8.6")
+        self.assertEqual([r["name"] for r in blind["lowered"]], ["parseh-glosspace", "parseh-sentences", "parseh-texts"])
+
+    def test_up_from_a086_makes_no_copy_for_words_alone(self):
+        up = updater.formats_plan({"data_formats": FORMATS}, {"data_formats": dict(FORMATS, **{"parseh-words": 1})},
+                                  "a0.8.7", self.root_with("words/fa-en/pair.json"))
+        self.assertEqual((up["raised"], up["lowered"], up["said"]), ([], [], ""))
+
+    def test_words_raised_to_2_is_copied_and_going_back_is_lowered(self):
+        two = dict(FORMATS, **{"parseh-words": 2})
+        root = self.root_with("words/fa-en/pair.json")
+        for old in (FORMATS, dict(FORMATS, **{"parseh-words": 1})):          # from a0.8.6 and from a0.8.7
+            up = updater.formats_plan({"data_formats": old}, {"data_formats": two}, "a0.9", root)
+            self.assertEqual([(r["name"], r["from"], r["to"]) for r in up["raised"]], [("parseh-words", 1, 2)])
+        down = updater.formats_plan({"data_formats": two}, {"data_formats": FORMATS}, "a0.8.6", root)
+        self.assertEqual([(r["name"], r["from"], r["to"]) for r in down["lowered"]], [("parseh-words", 2, 1)])
+        self.assertIn("words you study", down["said"])
+
 
 # ---------------------------------------------------------------- what it starts from
 class Installed(Case):
@@ -833,6 +878,20 @@ class Helper(Case):
         sched.write_bytes(b'{"migrated": "badly"}')
         updater.put_back_content(self.root, job["id"])
         self.words_intact()
+
+    def test_going_back_asks_to_insist_only_for_what_the_older_version_does_not_know(self):
+        # the plan the page draws, from an install: a0.8.7's manifest, words/ here, the candidate a0.8.6-shaped
+        install(self.root, B, "a0.3.3", formats=Rules.A087)
+        self.put_words()
+        self.candidate(A, "a0.3.2")
+        self.assertFalse(updater.plan(self.root)["needs_insist"], "only words/ here: going back is not refused")
+        p = Path(self.root, "texts/persian/0123456789ab.json")
+        p.parent.mkdir(parents=True)
+        p.write_bytes(b"{}")
+        got = updater.plan(self.root)
+        self.assertTrue(got["needs_insist"])
+        self.assertEqual([x["name"] for x in got["formats"]["lowered"]], ["parseh-texts"])
+        self.assertIn("Texts shelf", self.page_now())
 
     def test_an_update_that_changes_no_format_copies_nothing(self):
         install(self.root, A, "a0.3.2")

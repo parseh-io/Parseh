@@ -978,15 +978,25 @@ def environment_plan(have, want, direction, target):
             "needed": bool(install)}
 
 
-def formats_plan(old, new, target):
+def formats_plan(old, new, target, root=None):
     """The data-format verdict: which shapes a move to `new` would take down
-    (refused unless insisted) or up (said)."""
+    (refused unless insisted) or up (said).
+
+    A version that lacks a row holds the number lib/version.py UNNUMBERED_BEFORE gives it (words/: the shape every
+    version before the row wrote), else none; and a store the target does not know AT ALL is lowered only where it
+    holds something at `root` (version.STORE_AT): an empty or absent Texts shelf cannot be read wrong."""
     of = (old or {}).get("data_formats") or {}
     nf = (new or {}).get("data_formats") or {}
-    lowered = [{"name": k, "what": _what(k), "from": n, "to": nf.get(k)}
-               for k, n in sorted(of.items()) if nf.get(k, 0) < n]
-    raised = [{"name": k, "what": _what(k), "from": of.get(k), "to": n}
-              for k, n in sorted(nf.items()) if of.get(k, 0) < n]
+    try:
+        import version as _v
+        held, here = _v.held, _v.store_here
+    except ImportError:                 # pragma: no cover -- the rule as it was
+        held, here = (lambda k, fm: (fm or {}).get(k, 0)), (lambda k, r: None)
+    lowered = [{"name": k, "what": _what(k), "from": n, "to": held(k, nf) or None}
+               for k, n in sorted(of.items()) if held(k, nf) < n
+               and not (held(k, nf) == 0 and here(k, root) is False)]
+    raised = [{"name": k, "what": _what(k), "from": held(k, of) or None, "to": n}
+              for k, n in sorted(nf.items()) if held(k, of) < n]
     said = ""
     if lowered:
         said = ("%s reads these in an older shape than this %s wrote them: %s. What was written "
@@ -1023,7 +1033,7 @@ def plan(root):
     same_build = d == "same" and old.get("commit") == new.get("commit")
     acts = diff(root, old, new)
     env = environment_plan(old.get("environment"), new.get("environment"), d, target)
-    fmts = formats_plan(old, new, target)
+    fmts = formats_plan(old, new, target, root)
     edited = [p for p, k in acts["write"] if k == "edited"] + \
              [p for p, k in acts["delete"] if k == "edited"]
     compiled = [p for p in edited if p.startswith(COMPILED)]

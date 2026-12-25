@@ -379,13 +379,50 @@ def formats(root=ROOT):
     return out
 
 
+# A ROW ADDED FOR A STORE THAT WAS ALREADY THERE (a0.8.7, the coordinator's rule, 12-25): its first number is the
+# shape every version before the row already wrote, so a version whose manifest lacks the row holds THAT number --
+# going up makes no needless copy, going back is not "lowered".  words/ was written unnumbered from a0.8.0 to a0.8.6
+# exactly as WORDS_FORMAT = 1 says; a row added for a store that is new (texts/) is not here.
+UNNUMBERED_BEFORE = {"parseh-words": 1}
+
+# WHERE A STORE LIVES, for a row whose store a version may not know at all: a store that holds nothing on this
+# install cannot be read wrong by a version that does not know it, so it is not "lowered" there.  A path ending in
+# "/" is a folder (anything in it counts), else a file.  A row not here is judged by its number alone, as always.
+STORE_AT = {"parseh-words": "words/", "parseh-texts": "texts/", "parseh-sentences": "texts/sentences/",
+            "parseh-glosspace": "config/glosspace.json"}
+
+
+def held(fmt, manifest_formats):
+    """The number a version holds for `fmt` from its manifest's data_formats -> int (0: it does not know it)."""
+    got = (manifest_formats or {}).get(fmt)
+    if isinstance(got, int):
+        return got
+    return UNNUMBERED_BEFORE.get(fmt, 0)
+
+
+def store_here(fmt, root):
+    """Whether `fmt`'s store holds anything at `root` -> True, False, or None where STORE_AT does not say."""
+    at = STORE_AT.get(fmt)
+    if not at or not root:
+        return None
+    path = os.path.join(root, *at.rstrip("/").split("/"))
+    if at.endswith("/"):
+        if not os.path.isdir(path):
+            return False
+        for _here, _dirs, files in os.walk(path):
+            if files:
+                return True
+        return False
+    return os.path.isfile(path)
+
+
 def lowered(installed, incoming):
     """The formats a move from `installed` to `incoming` (two formats() dicts,
     one of them perhaps read from a release's manifest) would take DOWN,
     sorted -> [name, ...].  A format the incoming version does not know at all
     counts as lowered: that Parseh has never heard of the store, and whatever
     was kept in it is not read there."""
-    return sorted(k for k, n in installed.items() if incoming.get(k, 0) < n)
+    return sorted(k for k, n in installed.items() if held(k, incoming) < n)
 
 
 def what(fmt):

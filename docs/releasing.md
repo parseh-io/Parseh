@@ -1084,6 +1084,15 @@ answers, and a bad fault takes all three, in this order:
    than this Parseh*, with the same button. If the bad version raised a
    data format, going back asks them to tick *I understand* and keeps a copy
    of their small files first; say so in the notes.
+
+   Two rules decide what counts as lowered (a0.8.7, `lib/version.py`):
+   - A row added for a store that was already there names the number every
+     earlier version wrote (`UNNUMBERED_BEFORE`: `parseh-words` 1, the
+     unnumbered `words/` of a0.8.0 to a0.8.6). A version without the row holds
+     that number, so `words/` is neither lowered going back nor copied going up.
+   - A store the older version does not know at all is lowered only where it
+     holds something on this install (`STORE_AT`). An empty Texts shelf asks
+     nothing; a filled one is named in the warning.
 3. **Supersede it.** Mend the fault and release the next version by this
    whole checklist, from step 1, as quickly as care allows. Once it is
    published, **Check now** offers it to everybody, the ones on the bad
