@@ -2672,6 +2672,7 @@ class OnTheInstalledDictionary(unittest.TestCase):
         self.assertEqual(en("کوچکی او را دیدم.", "it"), "l'essere piccolo")
 
     def test_a_converb_says_its_subordinator(self):
+        needs_installed(self, "analysis")
         needs_dictionaries(self, "en", "tr")
         self.assertEqual(self.en("tr", "Kapıyı sormadan açtı.")["en"], "opened the door without asking.")
         self.assertIn("while sleeping", self.en("tr", "Kediyi uyurken gördüm.")["en"])
