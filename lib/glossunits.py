@@ -2149,6 +2149,7 @@ def read(code, sentence, analysis="auto", register=None, gloss="en", endings=Tru
          bounds=None, translation_guard=False):
     """(`translation_guard`: the caller confirms every translation-table unit against a translation of the
     sentence, so those heads may join; without it none does.)"""
+    _fresh_dictionaries()
     token = _GUARD.set(bool(translation_guard))
     try:
         return _read(code, sentence, analysis, register, gloss, endings, _keep, names, bounds)
@@ -5355,6 +5356,46 @@ _READS_MAX = 64
 _READS_LOCK = threading.Lock()
 
 
+# THE DICTIONARIES AS THEY ARE NOW.  Every cache of this module holds what was read from the dictionary files
+# (entry lists, look-ups, kept reads, indexes) and is keyed by language, not by file; a long process (the server)
+# in which a dictionary is built or rebuilt (the Settings door, a new edition, a test's fixture) would go on reading
+# the old one.  The files' stamp (folder; each .db's name, size, mtime) is taken at every way in to a reading, and
+# where it changed every cache is emptied: a sentence reads the same whatever was read before it.
+_DICT_STAMP = [None]
+_DICT_LOCK = threading.Lock()
+
+
+def _dictionaries_stamp():
+    d = lookup.DICT_DIR
+    out = []
+    try:
+        entries = list(os.scandir(d))
+    except OSError:
+        return (d, ())
+    for e in entries:
+        if e.name.endswith(".db"):
+            try:
+                s = os.stat(e.path)
+            except OSError:
+                continue
+            out.append((e.name, s.st_size, s.st_mtime_ns, s.st_ino))
+    return (d, tuple(sorted(out)))
+
+
+def _fresh_dictionaries():
+    """Empty every cache read from the dictionaries where a dictionary file changed since the last reading."""
+    stamp = _dictionaries_stamp()
+    if stamp == _DICT_STAMP[0]:
+        return
+    with _DICT_LOCK, _ENTRIES_LOCK, _READS_LOCK:
+        if stamp != _DICT_STAMP[0]:
+            if _DICT_STAMP[0] is not None:
+                for cache in (_HI_POSSESSIVES, _GRAMMAR, _FA_HEADS, _ENTRIES, _PACKS, _LOOKED, _STRESSED, _VERBS,
+                              _CLOSED_PIECE, _COMPOUND_OF, _LEMMA_INDEX, _LIGHT, _READS):
+                    cache.clear()
+            _DICT_STAMP[0] = stamp
+
+
 def _key_of(code, variety):
     if variety:
         L = languages.get_or_default(code)
@@ -5365,6 +5406,7 @@ def _key_of(code, variety):
 
 def _kept(code, sentence, analysis, variety=None, register=None, names=None, bounds=None, guard=False):
     """read() with its insides kept, once per sentence and analysis (the last _READS_MAX)."""
+    _fresh_dictionaries()
     key = _key_of(code, variety)
     sentence = unicodedata.normalize("NFC", sentence or "")
     k = (key, sentence, id(analysis) if analysis is not None else None, register or "",
@@ -5900,6 +5942,7 @@ def _words_at(code, unit, analysis=None, sentence=None, variety=None, register=N
     (تام: تا + م), and which of the two was kept last is an accident of the order units(), groups() and
     unit_links() ran in.  Among reads with these names and register, the one without bounds or guard first (the
     words are the same; only the units differ)."""
+    _fresh_dictionaries()
     want = [tuple(p) for p in unit.get("pieces") or [unit["span"]]]
     texts = unit.get("words") or []
     if sentence is None and analysis is not None:

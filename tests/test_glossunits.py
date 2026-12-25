@@ -295,8 +295,6 @@ class Base(unittest.TestCase):
             p.start()
             self.addCleanup(p.stop)
         self.clear_caches()
-        self.addCleanup(self.clear_caches)     # (cleanups run last first: after the fixture's folder is gone and
-        # DICT_DIR is back, no read of the fixture stays behind for a test on the installed dictionaries)
         make_dict(lookup.path_for("fa"), FA)
         make_dict(lookup.path_for("it"), IT)
         make_dict(lookup.path_for("tr"), TR)
@@ -340,8 +338,9 @@ class Base(unittest.TestCase):
 
     @staticmethod
     def clear_caches():
-        """Every cache that holds a read of a dictionary: emptied before the fixture is made and again after it is
-        gone (PrefixApartInACompound, run after Contract, found _ENTRIES built from the fixture's eight rows)."""
+        """Every cache that holds a read of a dictionary, emptied before the fixture is made.  (Never after it: a
+        test that runs next on the installed dictionaries must find them read as they are by the engine itself,
+        ADictionaryChangedUnderTheProcess.)"""
         for cache in (glossunits._ENTRIES, glossunits._LOOKED, glossunits._STRESSED, glossunits._LEMMA_INDEX,
                       glossunits._PACKS, getattr(glossunits, "_READS", {}), glossunits._COMPOUND_OF):
             cache.clear()
@@ -451,6 +450,35 @@ class Endings(Base):
         glossunits._LOOKED.clear()
         got = self.read("fa", "می‌کنم")
         self.assertEqual(got["words"][0]["endings"]["form"], "I, present")
+
+
+class ADictionaryChangedUnderTheProcess(unittest.TestCase):
+    """ONE LONG PROCESS (the server) reads a sentence by the dictionary as it is NOW: a dictionary built or rebuilt
+    while it runs (the Settings door, a new edition) is never read through the entry lists, look-ups and kept reads
+    made from the file before.  (Found by the suite: after Contract's fixture, PrefixApartInACompound still read the
+    fixture's eight rows: no پیشرفت کردن.)  No cache is emptied between the two reads here."""
+
+    def setUp(self):
+        self.tmp = tempfile.mkdtemp(prefix="glossunits-dict-")
+        self.addCleanup(shutil.rmtree, self.tmp, True)
+        p = mock.patch.object(lookup, "DICT_DIR", self.tmp)
+        p.start()
+        self.addCleanup(p.stop)
+        Base.clear_caches()             # (a fresh fixture: nothing of another test's dictionaries)
+
+    def compounds(self, s):
+        return [u["lemma"] for u in glossunits.units("fa", s, analysis=False) if len(u["words"]) > 1]
+
+    def test_a_rebuilt_dictionary_is_read_as_rebuilt(self):
+        s = "من فکر میکنم"
+        make_dict(lookup.path_for("fa"), [r for r in FA if r[1] != "فکر کردن"])
+        self.assertEqual(self.compounds(s), [])
+        os.remove(lookup.path_for("fa"))
+        make_dict(lookup.path_for("fa"), FA)
+        self.assertEqual(self.compounds(s), ["فکر کردن"])
+        os.remove(lookup.path_for("fa"))
+        make_dict(lookup.path_for("fa"), [r for r in FA if r[1] != "فکر کردن"])
+        self.assertEqual(self.compounds(s), [])
 
 
 class Contract(Base):
