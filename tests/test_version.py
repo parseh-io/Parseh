@@ -315,6 +315,9 @@ class DataFormats(unittest.TestCase):
         import drafts
         import configbackup
         import wholebackup
+        import glossjob
+        import texts
+        import wordstore
         got = version.formats()
         self.assertEqual(set(got), set(version.FORMATS))
         held = {"parseh-speech": speechconfig.STORE_FORMAT, "parseh-pending-transcription": asrpending.FORMAT, "parseh-llm": version.RETIRED_LLM_FORMAT, "parseh-lm-likelihood": lmlikelihoodconfig.STORE_FORMAT,
@@ -344,7 +347,11 @@ class DataFormats(unittest.TestCase):
                 "parseh-analysis": analysisconfig.STORE_FORMAT,
                 "parseh-annot": making.ANNOT_FORMAT,
                 "parseh-config": configbackup.FORMAT, "parseh-everything": wholebackup.FORMAT,
-                "parseh-backups": backupdays.STORE_FORMAT, "parseh-drafts": drafts.STORE_FORMAT}
+                "parseh-backups": backupdays.STORE_FORMAT, "parseh-drafts": drafts.STORE_FORMAT,
+                # a0.8.7: Parseh's own glossing (its record in a book or a video, and its pace), Texts, Words
+                "parseh-glossing": glossjob.RECORD_V, "parseh-glosspace": glossjob.PACE_FORMAT,
+                "parseh-texts": texts.TEXT_V, "parseh-sentences": texts.SENTENCE_V,
+                "parseh-words": wordstore.WORDS_FORMAT}
         self.assertEqual(set(held) - set(got), set(), "held here, with no row")
         self.assertEqual(set(got) - set(held), set(), "a row this test does not hold")
         for fmt, value in held.items():
@@ -393,9 +400,10 @@ class DataFormats(unittest.TestCase):
     # list with no rows here fails: an update going back could not say what
     # in it may not survive.
     KEPT = {"books/": ("parseh-book", "parseh-reading", "parseh-timings", "parseh-review",
-                       "parseh-annot"),
+                       "parseh-annot", "parseh-glossing"),
             "youtube/videos/": ("parseh-video", "parseh-annotations", "parseh-parts",
-                                "parseh-waveform", "parseh-wordtimes", "parseh-pending-transcription"),
+                                "parseh-waveform", "parseh-wordtimes", "parseh-pending-transcription",
+                                "parseh-glossing"),
             "markdown/library/": ("parseh-library",),
             "exercises/": ("parseh-exercise-deck", "parseh-schedule"),
             "clips/": ("parseh-clips",),

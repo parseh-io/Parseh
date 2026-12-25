@@ -19,6 +19,8 @@ sys.path.insert(1, str(ROOT))
 import glosscorpus      # noqa: E402
 import glosscount       # noqa: E402
 import tasks            # noqa: E402
+# its tasks in a folder of its own for the whole module, so tearDown's restore never points the checkout's config/tasks/
+tasks.STORE = os.path.join(tempfile.mkdtemp(prefix="parseh-tasks-"), "tasks")
 
 
 def wait(tid, states=("done", "stopped", "failed"), secs=20):
@@ -154,13 +156,16 @@ class Routes(unittest.TestCase):
     def test_the_app_mode_runs_nothing(self):
         import appmode
         h, said = self.handler()
-        was = appmode.on
+        import syncjobs
+        was, sw = appmode.on, syncjobs.switches
         appmode.on = lambda: True
+        # sending off (a fresh install's): with it on, part A lends the count to a computer instead (409 "jobs")
+        syncjobs.switches = lambda: {"send": False, "accept": False}
         try:
             h._glosscount("count", {"code": "fa", "gloss": "en", "do": "start"})
             h._glosscount("countstate", {"code": "fa", "gloss": "en"})
         finally:
-            appmode.on = was
+            appmode.on, syncjobs.switches = was, sw
         self.assertEqual(said[0][0], 409)
         self.assertTrue(said[0][1]["device"])
         self.assertEqual(said[1][0], 200)

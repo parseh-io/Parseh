@@ -4773,6 +4773,12 @@ class Handler(SimpleHTTPRequestHandler):
                 return self._redirect("/later/")
             later_inbox()
             return self.send_html(laterpage.page())
+        if path == "/settings/api/glossing":
+            # GLOSSING BY PARSEH (a0.8.7, part C; lib/glossladder.py): the ladder of each pair the page asks for,
+            # (before /settings/, which would answer it 404) ?pairs=fa-en,ar.egy-en -- on a device, what its computers have for each, and nothing to install
+            if method != "GET":
+                return self._method_not_allowed()
+            return self._glossing_ladders()
         if path == "/settings" or path.startswith("/settings/"):
             return self._settings(method, path)
         if path == "/__work" and appmode.on():
@@ -4823,12 +4829,6 @@ class Handler(SimpleHTTPRequestHandler):
             if method != "GET":
                 return self._method_not_allowed()
             return self.send_json({"version": version.VERSION})
-        if path == "/settings/api/glossing":
-            # GLOSSING BY PARSEH (a0.8.7, part C; lib/glossladder.py): the ladder of each pair the page asks for,
-            # ?pairs=fa-en,ar.egy-en -- on a device, what its computers have for each, and nothing to install
-            if method != "GET":
-                return self._method_not_allowed()
-            return self._glossing_ladders()
         if path == "/__glossjob/installed":
             # WHAT "PARSEH ITSELF" WILL USE for a language, in words (lib/glossjob.py installed), for a page
             # that offers it before the book or the video exists: ?lang=fa&gloss=en&variety=
@@ -8492,7 +8492,8 @@ class Handler(SimpleHTTPRequestHandler):
                 args = {"surface": "text", "code": code, "gloss": gloss, "variety": variety}
                 comps = [p for p in syncjobs.who_can("gloss", args) if p.get("can")] \
                     if syncjobs.switches()["send"] else []
-                out.append({"key": s.strip(), "code": code, "gloss": gloss, "variety": variety, "device": True,
+                out.append({"key": s.strip(), "pair": glossladder.pair_name(code, gloss, variety),
+                            "code": code, "gloss": gloss, "variety": variety, "device": True,
                             "computers": [{"name": p["name"], "steps": [
                                 {"level": n, "adds": glossladder.ADDS[n], "installed": n in (p.get("levels") or ())}
                                 for n in glossladder.STEPS]} for p in comps]})

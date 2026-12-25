@@ -143,6 +143,10 @@ def stores_of(lib=LIB):
             strings = [n.value for n in ast.walk(value) if isinstance(n, ast.Constant) and isinstance(n.value, str)]
             if "config" in strings and any(s.endswith(".json") for s in strings):
                 found.add((module, name))
+            # a FOLDER of config/ kept by a module (a0.8.7: lib/tasks.py's config/tasks/, which unit runs wrote into
+            # a checkout while nothing asked about it): a STORE constant joining "config" with a folder's name
+            elif name.endswith("STORE") and "config" in strings and len(strings) >= 2:
+                found.add((module, name))
     # A constant that is another module's store by another name (`PERSONAL =
     # languages.PERSONAL`, `from prefs import STORE`) is one more thing to
     # point: assigning the first leaves the copy where it was
@@ -287,8 +291,10 @@ class TheCheckItself(unittest.TestCase):
             "gamma.py": 'import os\ndef path(root):\n    return os.path.join(root, "config", "gamma.json")\n',     # worked out by a function
             "delta.py": 'FOLDER = "config"\nNAMES = ("a.json",)\n',                                                  # no path
             "epsilon.py": 'LOG = "/x/config/epsilon.log"\n',                                                      # not a store
+            "zeta.py": 'import os\nSTORE = os.path.join(HOME, "config", "zeta")\n',                              # a folder store
+            "eta.py": 'import os\nPLACE = os.path.join(HOME, "config", "eta")\n',                                # a folder, no store
         })
-        self.assertEqual(stores_of(lib), {("alpha", "STORE"), ("beta", "CONFIG")})
+        self.assertEqual(stores_of(lib), {("alpha", "STORE"), ("beta", "CONFIG"), ("zeta", "STORE")})
 
     def test_a_copy_of_a_store_under_another_name_is_one_more_to_point(self):
         lib = self.lib({

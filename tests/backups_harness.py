@@ -55,8 +55,12 @@ tmp = Path(tempfile.mkdtemp(prefix="parseh-backups-door-test-"))
 CFG = tmp / "config"
 network.STORE = str(CFG / "network.json")
 prefs.STORE = str(CFG / "prefs.json")
+import glossjob                                     # noqa: E402
+glossjob.PACE_STORE = str(CFG / "glosspace.json")    # how long glossing took (a0.8.7)
 import drafts  # the app mode's drafts kept on the server (lib/drafts.py, a0.7.1)
 drafts.STORE = str(CFG / "drafts.json")
+import tasks                                        # noqa: E402
+tasks.STORE = str(CFG / "tasks")    # the tasks left open (a0.8.7: a constant the check sees)
 offline.DIGESTS = str(CFG / "digests.json")
 offline.WHERES = str(CFG / "wheres.json")
 prompts.STORE = str(CFG / "prompts.json")

@@ -16,7 +16,6 @@ sys.path.insert(0, str(ROOT / "lib"))
 
 import glossjob      # noqa: E402
 import glossladder   # noqa: E402
-import prefs         # noqa: E402
 
 
 def _installed(levels, can=True):
@@ -36,7 +35,7 @@ class Ladder(unittest.TestCase):
         self.sent.start()
         self.addCleanup(self.sent.stop)
         tmp = tempfile.mkdtemp()
-        self.store = mock.patch.object(prefs, "STORE", os.path.join(tmp, "config", "prefs.json"))
+        self.store = mock.patch.object(glossjob, "PACE_STORE", os.path.join(tmp, "config", "glosspace.json"))
         self.store.start()
         self.addCleanup(self.store.stop)
         glossjob._PACE.clear()
@@ -71,7 +70,7 @@ class Ladder(unittest.TestCase):
     def test_the_pace_is_kept_on_this_computer_and_said_per_page(self):
         sig = "fa|en||dictionary||::"
         glossjob._pace_note(sig, 10.0, 100)
-        p = os.path.join(os.path.dirname(prefs.STORE), "glosspace.json")
+        p = glossjob.PACE_STORE
         doc = json.load(open(p, encoding="utf-8"))
         self.assertEqual(doc["v"], glossjob.PACE_FORMAT)
         self.assertAlmostEqual(doc["paces"][sig]["s_per_word"], 0.1)
@@ -104,6 +103,19 @@ class Pages(unittest.TestCase):
         js = (ROOT / "lib" / "appsettings.js").read_text(encoding="utf-8")
         self.assertIn("ParsehGlossLadder.mount(S.glEl, {device: true", js)
         self.assertIn('"/lib/glossladder.js"', (ROOT / "serve.py").read_text(encoding="utf-8"))
+
+    def test_a_card_is_headed_by_the_languages_names_on_a_device_too(self):
+        # driven 12-25 in app mode: the device's cards were headed "fa-en", the computer's "Persian → English"
+        self.assertEqual(glossladder.pair_name("fa", "en"), "Persian → English")
+        src = (ROOT / "serve.py").read_text(encoding="utf-8")
+        i = src.index("def _glossing_ladders")
+        self.assertIn('"pair": glossladder.pair_name(code, gloss, variety)', src[i:i + 2000])
+
+    def test_the_door_is_answered_before_settings_takes_the_path(self):
+        # driven 12-25: /settings/api/glossing below the /settings/ handler answered 404, and every card stayed empty
+        src = (ROOT / "serve.py").read_text(encoding="utf-8")
+        self.assertLess(src.index('if path == "/settings/api/glossing":'),
+                        src.index('if path == "/settings" or path.startswith("/settings/"):'))
 
     def test_the_online_switch_is_drawn_only_where_the_door_answers(self):
         js = (ROOT / "lib" / "glossladder.js").read_text(encoding="utf-8")
