@@ -338,6 +338,9 @@ function allFit(list, m, min = 48) {
   const bad = list.filter(t => !(t.h >= min && t.w >= min && t.inside && t.hit));
   assert(list.length > 0 && bad.length === 0, m + (bad.length ? ' -- not: ' + JSON.stringify(bad) : ` (${list.length})`));
 }
+// A HEADER'S FLOOR (a0.8.7): 48px where the screen is 375px wide or more, 44px under it -- seven controls on one
+// line at 360px (the reader's, with "gloss a stretch" offered: lib/mobile.css, .m-gloss-own) fit at 44px, not at 48
+const headFloor = page => page.evaluate(() => innerWidth < 375 ? 44 : 48);
 const sideways = page => page.evaluate(() => document.documentElement.scrollWidth - innerWidth);
 const isDrawn = (page, sel) => page.evaluate(sel => [...document.querySelectorAll(sel)]
   .some(el => el.getClientRects().length > 0 && getComputedStyle(el).visibility !== 'hidden'), sel);
@@ -539,10 +542,12 @@ const WRITES = ['#bookinfo', '#buildbook', '#buildhtml', '#narr', '#fold', '#edi
 // everything the ⋯ menu did, in a sheet).  The recording is not moved from here any more -- ↺, ⏯ and
 // ↻ float at the foot, in the dock (lib/narrctl.js), where a thumb has them
 // without reaching up into a header that hides on the way down.
-function firstLines(code, tag) {
+function firstLines(code, tag, own) {
   // and the ? at its end, since a phone cannot rest on a button to read what
-  // it does (lib/explain.js, §4.7)
-  return [['hub', 'shelf', 'toc', 'typo', 'gear', 'px-ask']];
+  // it does (lib/explain.js, §4.7); and, where the computer offers it for the book's pair (a0.8.7, .m-gloss-own:
+  // here the computer has a dictionary for some languages only), "gloss a stretch" after it, as an icon where its
+  // word does not fit -- still on the one line
+  return [['hub', 'shelf', 'toc', 'typo', 'gear', 'px-ask'].concat(own ? ['rgn'] : [])];
 }
 
 async function partReader() {
@@ -552,7 +557,7 @@ async function partReader() {
     await setMode(page, 'mobile');
     for (const code of ['en', 'fa', 'ar', 'ja', 'hi', 'zh']) {
       console.log(`\n== reader ${code}, ${tag}`);
-      const lines = firstLines(code, tag), want = lines.flat();
+      let lines, want;
       // ---- a) from the shelf
       await page.goto(B + '/m/books/');
       await Promise.all([page.waitForURL(B + MADE.readers[code]),
@@ -562,9 +567,15 @@ async function partReader() {
       await answerPlace(page);
       await reveal(page);
       await shot(page, `reader-${code}-${tag}`);
+      lines = firstLines(code, tag, await page.evaluate(() => document.documentElement.classList.contains('m-gloss-own')));
+      want = lines.flat();
       eq(await headerDrawn(page), want, `${code}: the header: ${lines.map(l => l.join(', ')).join(' / ')}`);
       const line = await targets(page, 'header a[href], header button');
-      allFit(line, `${code}: each at least 48px, on the screen, reached by a tap`);
+      const floor = await headFloor(page);
+      allFit(line, `${code}: each at least ${floor}px, on the screen, reached by a tap`, floor);
+      assert(await page.evaluate(() => document.querySelector('header').getBoundingClientRect().bottom <= 61.5),
+             `${code}: the header's foot where a0.8.6 had it (61px at most): ` +
+             await page.evaluate(() => document.querySelector('header').getBoundingClientRect().bottom));
       const rows = [...new Set(line.map(t => t.top))].sort((a, b) => a - b);
       const grouped = rows.reduce((g, t) => (g.length && t - g[g.length - 1] <= 6 ? g : [...g, t]), []);
       eq(grouped.length, lines.length, `${code}: ${lines.length === 1 ? 'all on one line' : 'on two lines'} ` +
@@ -1315,7 +1326,7 @@ async function partVideo() {
   eq(await page.evaluate(() => document.querySelectorAll('#segs .gap .plus').length > 0), true,
      'the transcript has its seams, each with its +');
   assert(!(await isDrawn(page, '#segs .gap .plus')), 'the player: no + between the captions to write a note with');
-  allFit(await targets(page, 'header a[href], header button'), 'its header: 48px, on the screen');
+  allFit(await targets(page, 'header a[href], header button'), `its header: ${await headFloor(page)}px, on the screen`, await headFloor(page));
   // the gear opens the rest, a group to a line (it took ⋯'s place; tests/gear_player.mjs drives every row); a0.7.3:
   // "This video" holds the change of the video's language (lib/vidlang.js)
   await tap(page, 'header > button.pg-gear');
@@ -1675,7 +1686,7 @@ async function partVideo() {
   eq(await tiny.evaluate(() => [document.querySelector('header').getBoundingClientRect().height < 70,
                                 getComputedStyle(document.querySelector('header .ttl')).display]),
      [true, 'none'], 'at 320px the header is one line, with the title left out');
-  allFit(await targets(tiny, 'header a[href], header button'), 'its header at 320px: Aa, ? and the gear 48px, on the screen, reached by a tap');
+  allFit(await targets(tiny, 'header a[href], header button'), 'its header at 320px: Aa, ?, the gear and "gloss a stretch" 44px, on the screen, reached by a tap', 44);
   await shot(tiny, 'video-320');
   await tiny.context().close();
   // YouTube's own ⛶ is not offered on a phone: there is one whole screen,
