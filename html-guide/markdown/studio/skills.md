@@ -115,15 +115,17 @@ read only those passages and correct the wrong ones, at a small cost in tokens:
    (the sentence, the neighbouring glosses, why it was unsure, the two machine
    translations and their parts, the dictionaries' lines, the names of the book) and
    the skill itself, so the assistant needs nothing installed.
-3. Open your assistant in that folder and ask it: *Review the passages in this folder
-   as REVIEW.md says.* It writes its answers into `answers.jsonl`.
+3. Press **Copy the request** and give the copied line to your assistant, opened in
+   that folder (Claude Code, Cowork or another). It writes its answers into
+   `answers.jsonl`.
 4. Back on the page, press **Take the answers in**. Each answer is checked first: it
    must be about a passage Parseh asked, whose words and gloss have not changed since,
    and pass the same checks as a gloss you type. The page lists every change with
-   **Take back**, which puts the old gloss back.
+   **Take back**, which puts the old gloss back. **Remove this review folder** deletes
+   the folder when you are done with it.
 
 A passage the assistant corrected or found right is not offered again, and Parseh's
-own glossing, run again, leaves it as it is. The folder is on the computer Parseh
+own glossing, run again, leaves it as it is; your own edit of it always wins. The folder is on the computer Parseh
 runs on, so this is done there: on another device the page says so.
 
 ## What was not tried
