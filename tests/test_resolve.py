@@ -1182,3 +1182,22 @@ class TheLookupIsChosenPerLanguage(Own):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class TheElidedWordsOfItalian(unittest.TestCase):
+    """M9 (round one of the owner's order, 12-25 evening): an elided word before a form of essere or avere (dov'è,
+    com'è, cos'hai, dev'essere) had no answer at the door where the bilingual dictionary holds the whole form.  The
+    word typed is the elided one: it gets its vowel back, as Italian's rules already did before erano; a closed
+    class (the forms of essere and avere that follow the apostrophe), marked safe."""
+
+    def routes(self, form):
+        import languages
+        return [r.form for r in resolve._safe_routes(form, languages.get_or_default("it"))]
+
+    def test_the_elided_word_with_its_vowel_back(self):
+        for form, word in (("dov'è", "dove"), ("com’è", "come"), ("cos'hai", "cosa"), ("dev'essere", "deve"),
+                           ("quand'era", "quando"), ("dov'ero", "dove")):
+            self.assertIn(word, self.routes(form), form)
+
+    def test_no_word_without_the_apostrophe_is_taken_apart(self):
+        self.assertEqual(self.routes("dove"), [])

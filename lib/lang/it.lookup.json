@@ -2806,6 +2806,492 @@
    "label": "{stem}, with -gli taken off"
   },
   {
+   "suffix": "'è",
+   "add": "e",
+   "note": "the elided word before è, its -e back",
+   "class": "elision",
+   "safe": true,
+   "label": "{stem}, before è",
+   "terminal": true
+  },
+  {
+   "suffix": "'è",
+   "add": "a",
+   "note": "the elided word before è, its -a back",
+   "class": "elision",
+   "safe": true,
+   "label": "{stem}, before è",
+   "terminal": true
+  },
+  {
+   "suffix": "'è",
+   "add": "o",
+   "note": "the elided word before è, its -o back",
+   "class": "elision",
+   "safe": true,
+   "label": "{stem}, before è",
+   "terminal": true
+  },
+  {
+   "suffix": "’è",
+   "add": "e",
+   "note": "the elided word before è, its -e back",
+   "class": "elision",
+   "safe": true,
+   "label": "{stem}, before è",
+   "terminal": true
+  },
+  {
+   "suffix": "’è",
+   "add": "a",
+   "note": "the elided word before è, its -a back",
+   "class": "elision",
+   "safe": true,
+   "label": "{stem}, before è",
+   "terminal": true
+  },
+  {
+   "suffix": "’è",
+   "add": "o",
+   "note": "the elided word before è, its -o back",
+   "class": "elision",
+   "safe": true,
+   "label": "{stem}, before è",
+   "terminal": true
+  },
+  {
+   "suffix": "'era",
+   "add": "e",
+   "note": "the elided word before era, its -e back",
+   "class": "elision",
+   "safe": true,
+   "label": "{stem}, before era",
+   "terminal": true
+  },
+  {
+   "suffix": "'era",
+   "add": "a",
+   "note": "the elided word before era, its -a back",
+   "class": "elision",
+   "safe": true,
+   "label": "{stem}, before era",
+   "terminal": true
+  },
+  {
+   "suffix": "'era",
+   "add": "o",
+   "note": "the elided word before era, its -o back",
+   "class": "elision",
+   "safe": true,
+   "label": "{stem}, before era",
+   "terminal": true
+  },
+  {
+   "suffix": "’era",
+   "add": "e",
+   "note": "the elided word before era, its -e back",
+   "class": "elision",
+   "safe": true,
+   "label": "{stem}, before era",
+   "terminal": true
+  },
+  {
+   "suffix": "’era",
+   "add": "a",
+   "note": "the elided word before era, its -a back",
+   "class": "elision",
+   "safe": true,
+   "label": "{stem}, before era",
+   "terminal": true
+  },
+  {
+   "suffix": "’era",
+   "add": "o",
+   "note": "the elided word before era, its -o back",
+   "class": "elision",
+   "safe": true,
+   "label": "{stem}, before era",
+   "terminal": true
+  },
+  {
+   "suffix": "'ero",
+   "add": "e",
+   "note": "the elided word before ero, its -e back",
+   "class": "elision",
+   "safe": true,
+   "label": "{stem}, before ero",
+   "terminal": true
+  },
+  {
+   "suffix": "'ero",
+   "add": "a",
+   "note": "the elided word before ero, its -a back",
+   "class": "elision",
+   "safe": true,
+   "label": "{stem}, before ero",
+   "terminal": true
+  },
+  {
+   "suffix": "'ero",
+   "add": "o",
+   "note": "the elided word before ero, its -o back",
+   "class": "elision",
+   "safe": true,
+   "label": "{stem}, before ero",
+   "terminal": true
+  },
+  {
+   "suffix": "’ero",
+   "add": "e",
+   "note": "the elided word before ero, its -e back",
+   "class": "elision",
+   "safe": true,
+   "label": "{stem}, before ero",
+   "terminal": true
+  },
+  {
+   "suffix": "’ero",
+   "add": "a",
+   "note": "the elided word before ero, its -a back",
+   "class": "elision",
+   "safe": true,
+   "label": "{stem}, before ero",
+   "terminal": true
+  },
+  {
+   "suffix": "’ero",
+   "add": "o",
+   "note": "the elided word before ero, its -o back",
+   "class": "elision",
+   "safe": true,
+   "label": "{stem}, before ero",
+   "terminal": true
+  },
+  {
+   "suffix": "'eri",
+   "add": "e",
+   "note": "the elided word before eri, its -e back",
+   "class": "elision",
+   "safe": true,
+   "label": "{stem}, before eri",
+   "terminal": true
+  },
+  {
+   "suffix": "'eri",
+   "add": "a",
+   "note": "the elided word before eri, its -a back",
+   "class": "elision",
+   "safe": true,
+   "label": "{stem}, before eri",
+   "terminal": true
+  },
+  {
+   "suffix": "'eri",
+   "add": "o",
+   "note": "the elided word before eri, its -o back",
+   "class": "elision",
+   "safe": true,
+   "label": "{stem}, before eri",
+   "terminal": true
+  },
+  {
+   "suffix": "’eri",
+   "add": "e",
+   "note": "the elided word before eri, its -e back",
+   "class": "elision",
+   "safe": true,
+   "label": "{stem}, before eri",
+   "terminal": true
+  },
+  {
+   "suffix": "’eri",
+   "add": "a",
+   "note": "the elided word before eri, its -a back",
+   "class": "elision",
+   "safe": true,
+   "label": "{stem}, before eri",
+   "terminal": true
+  },
+  {
+   "suffix": "’eri",
+   "add": "o",
+   "note": "the elided word before eri, its -o back",
+   "class": "elision",
+   "safe": true,
+   "label": "{stem}, before eri",
+   "terminal": true
+  },
+  {
+   "suffix": "'hai",
+   "add": "e",
+   "note": "the elided word before hai, its -e back",
+   "class": "elision",
+   "safe": true,
+   "label": "{stem}, before hai",
+   "terminal": true
+  },
+  {
+   "suffix": "'hai",
+   "add": "a",
+   "note": "the elided word before hai, its -a back",
+   "class": "elision",
+   "safe": true,
+   "label": "{stem}, before hai",
+   "terminal": true
+  },
+  {
+   "suffix": "'hai",
+   "add": "o",
+   "note": "the elided word before hai, its -o back",
+   "class": "elision",
+   "safe": true,
+   "label": "{stem}, before hai",
+   "terminal": true
+  },
+  {
+   "suffix": "’hai",
+   "add": "e",
+   "note": "the elided word before hai, its -e back",
+   "class": "elision",
+   "safe": true,
+   "label": "{stem}, before hai",
+   "terminal": true
+  },
+  {
+   "suffix": "’hai",
+   "add": "a",
+   "note": "the elided word before hai, its -a back",
+   "class": "elision",
+   "safe": true,
+   "label": "{stem}, before hai",
+   "terminal": true
+  },
+  {
+   "suffix": "’hai",
+   "add": "o",
+   "note": "the elided word before hai, its -o back",
+   "class": "elision",
+   "safe": true,
+   "label": "{stem}, before hai",
+   "terminal": true
+  },
+  {
+   "suffix": "'ha",
+   "add": "e",
+   "note": "the elided word before ha, its -e back",
+   "class": "elision",
+   "safe": true,
+   "label": "{stem}, before ha",
+   "terminal": true
+  },
+  {
+   "suffix": "'ha",
+   "add": "a",
+   "note": "the elided word before ha, its -a back",
+   "class": "elision",
+   "safe": true,
+   "label": "{stem}, before ha",
+   "terminal": true
+  },
+  {
+   "suffix": "'ha",
+   "add": "o",
+   "note": "the elided word before ha, its -o back",
+   "class": "elision",
+   "safe": true,
+   "label": "{stem}, before ha",
+   "terminal": true
+  },
+  {
+   "suffix": "’ha",
+   "add": "e",
+   "note": "the elided word before ha, its -e back",
+   "class": "elision",
+   "safe": true,
+   "label": "{stem}, before ha",
+   "terminal": true
+  },
+  {
+   "suffix": "’ha",
+   "add": "a",
+   "note": "the elided word before ha, its -a back",
+   "class": "elision",
+   "safe": true,
+   "label": "{stem}, before ha",
+   "terminal": true
+  },
+  {
+   "suffix": "’ha",
+   "add": "o",
+   "note": "the elided word before ha, its -o back",
+   "class": "elision",
+   "safe": true,
+   "label": "{stem}, before ha",
+   "terminal": true
+  },
+  {
+   "suffix": "'ho",
+   "add": "e",
+   "note": "the elided word before ho, its -e back",
+   "class": "elision",
+   "safe": true,
+   "label": "{stem}, before ho",
+   "terminal": true
+  },
+  {
+   "suffix": "'ho",
+   "add": "a",
+   "note": "the elided word before ho, its -a back",
+   "class": "elision",
+   "safe": true,
+   "label": "{stem}, before ho",
+   "terminal": true
+  },
+  {
+   "suffix": "'ho",
+   "add": "o",
+   "note": "the elided word before ho, its -o back",
+   "class": "elision",
+   "safe": true,
+   "label": "{stem}, before ho",
+   "terminal": true
+  },
+  {
+   "suffix": "’ho",
+   "add": "e",
+   "note": "the elided word before ho, its -e back",
+   "class": "elision",
+   "safe": true,
+   "label": "{stem}, before ho",
+   "terminal": true
+  },
+  {
+   "suffix": "’ho",
+   "add": "a",
+   "note": "the elided word before ho, its -a back",
+   "class": "elision",
+   "safe": true,
+   "label": "{stem}, before ho",
+   "terminal": true
+  },
+  {
+   "suffix": "’ho",
+   "add": "o",
+   "note": "the elided word before ho, its -o back",
+   "class": "elision",
+   "safe": true,
+   "label": "{stem}, before ho",
+   "terminal": true
+  },
+  {
+   "suffix": "'essere",
+   "add": "e",
+   "note": "the elided word before essere, its -e back",
+   "class": "elision",
+   "safe": true,
+   "label": "{stem}, before essere",
+   "terminal": true
+  },
+  {
+   "suffix": "'essere",
+   "add": "a",
+   "note": "the elided word before essere, its -a back",
+   "class": "elision",
+   "safe": true,
+   "label": "{stem}, before essere",
+   "terminal": true
+  },
+  {
+   "suffix": "'essere",
+   "add": "o",
+   "note": "the elided word before essere, its -o back",
+   "class": "elision",
+   "safe": true,
+   "label": "{stem}, before essere",
+   "terminal": true
+  },
+  {
+   "suffix": "’essere",
+   "add": "e",
+   "note": "the elided word before essere, its -e back",
+   "class": "elision",
+   "safe": true,
+   "label": "{stem}, before essere",
+   "terminal": true
+  },
+  {
+   "suffix": "’essere",
+   "add": "a",
+   "note": "the elided word before essere, its -a back",
+   "class": "elision",
+   "safe": true,
+   "label": "{stem}, before essere",
+   "terminal": true
+  },
+  {
+   "suffix": "’essere",
+   "add": "o",
+   "note": "the elided word before essere, its -o back",
+   "class": "elision",
+   "safe": true,
+   "label": "{stem}, before essere",
+   "terminal": true
+  },
+  {
+   "suffix": "'avere",
+   "add": "e",
+   "note": "the elided word before avere, its -e back",
+   "class": "elision",
+   "safe": true,
+   "label": "{stem}, before avere",
+   "terminal": true
+  },
+  {
+   "suffix": "'avere",
+   "add": "a",
+   "note": "the elided word before avere, its -a back",
+   "class": "elision",
+   "safe": true,
+   "label": "{stem}, before avere",
+   "terminal": true
+  },
+  {
+   "suffix": "'avere",
+   "add": "o",
+   "note": "the elided word before avere, its -o back",
+   "class": "elision",
+   "safe": true,
+   "label": "{stem}, before avere",
+   "terminal": true
+  },
+  {
+   "suffix": "’avere",
+   "add": "e",
+   "note": "the elided word before avere, its -e back",
+   "class": "elision",
+   "safe": true,
+   "label": "{stem}, before avere",
+   "terminal": true
+  },
+  {
+   "suffix": "’avere",
+   "add": "a",
+   "note": "the elided word before avere, its -a back",
+   "class": "elision",
+   "safe": true,
+   "label": "{stem}, before avere",
+   "terminal": true
+  },
+  {
+   "suffix": "’avere",
+   "add": "o",
+   "note": "the elided word before avere, its -o back",
+   "class": "elision",
+   "safe": true,
+   "label": "{stem}, before avere",
+   "terminal": true
+  },
+  {
    "suffix": "'erano",
    "add": "a",
    "note": "the elided word before erano, its -a back",
