@@ -42,6 +42,28 @@ class Cut(unittest.TestCase):
         self.assertEqual(" ".join(got).split(), s.split())
 
 
+class Guess(unittest.TestCase):
+    """The language guessed when a text is pasted: always shown and changeable, so a guess, never a verdict."""
+
+    def test_every_language_of_the_registry_by_a_sentence_of_its_own(self):
+        said = {"fa": "من امروز به بازار رفتم و یک کتاب خریدم.", "ar": "ذهبت اليوم إلى السوق واشتريت كتابا.",
+                "hi": "मैं आज बाज़ार गया और एक किताब खरीदी।", "ja": "今日は市場に行って本を買いました。",
+                "zh": "我今天去市场买了一本书。", "en": "Today I went to the market and bought a book.",
+                "it": "Oggi sono andato al mercato e ho comprato un libro.",
+                "fr": "Aujourd'hui je suis allé au marché et j'ai acheté un livre.",
+                "de": "Heute bin ich auf den Markt gegangen und habe ein Buch gekauft.",
+                "es": "Hoy fui al mercado y compré un libro para mi hermana.",
+                "ca": "Avui he anat al mercat i he comprat un llibre per a la meva germana.",
+                "tr": "Bugün pazara gittim ve bir kitap aldım."}
+        import languages
+        self.assertEqual(sorted(said), sorted(L.code for L in languages.LANGS.values()), "one for each")
+        for code, text in said.items():
+            self.assertEqual(texts.guess(text), code, text)
+
+    def test_nothing_to_go_by_is_no_guess(self):
+        self.assertIsNone(texts.guess("12 345 !"))
+
+
 class Hash(unittest.TestCase):
     def test_spaces_do_not_count_and_the_pair_does(self):
         a = texts.sentence_hash("fa", "en", "  سلام   دنیا ")
@@ -50,8 +72,8 @@ class Hash(unittest.TestCase):
         self.assertNotEqual(a, texts.sentence_hash("fa", "it", "سلام دنیا"))
 
 
-class Store(unittest.TestCase):
-    """The texts and the sentence store (docs/texts.md), in a temporary tree."""
+class Tree(unittest.TestCase):
+    """The texts and the sentence store in a temporary tree."""
 
     def setUp(self):
         self.td = tempfile.mkdtemp(prefix="parseh-texts-")
@@ -60,6 +82,10 @@ class Store(unittest.TestCase):
         texts.STORE = os.path.join(self.td, "texts")
         tasks.STORE = os.path.join(self.td, "tasks")
         self.addCleanup(lambda: (setattr(texts, "STORE", old[0]), setattr(tasks, "STORE", old[1])))
+
+
+class Store(Tree):
+    """The texts and the sentence store (docs/texts.md)."""
 
     def test_a_text_is_one_small_file_of_sentence_hashes(self):
         t = texts.new_text("Sono qui. Tu dove sei?\n\nDomani vado a Roma.", "it", "en")
@@ -142,6 +168,37 @@ class Store(unittest.TestCase):
         self.assertEqual(r["made"], {"levels": ["dictionary"], "line": r["made"]["line"], "sources": "S1"})
         self.assertEqual(r["by"], "parseh")
         self.assertIn("dictionary:e:1", texts.sources("it", "en", texts.sentence_hash("it", "en", "Già qui.")))
+
+
+class Job(Tree):
+    """The gloss job's two surfaces of part B (lib/syncjobs.py, docs/sync.md): a text by its unit, sentences with a
+    source; both glossed into this computer's store by gloss_sentences."""
+
+    def test_a_text_and_sentences_are_glossed_into_the_store(self):
+        import syncjobs
+        import syncunits
+        was = dict(syncunits.SHELVES)
+        self.addCleanup(lambda: (syncunits.SHELVES.clear(), syncunits.SHELVES.update(was)))
+        syncunits.SHELVES["texts"] = texts.STORE
+        asked = []
+
+        def gloss_sentences(code, gloss, sentences, source, variety=None):
+            asked.append((code, gloss, list(sentences), source, variety))
+            return None
+        t = texts.new_text("Sono qui. Tu dove sei?", "it", "en")
+        said = []
+        with mock.patch.object(texts, "gloss_sentences", gloss_sentences):
+            got = syncjobs._run_gloss({"unit": "text:italian/" + t["id"], "args": {"surface": "text"}}, said.append)
+            self.assertEqual(got["result"]["total"], 2)
+            syncjobs._run_gloss({"unit": None, "args": {"surface": "sentences", "code": "fa", "gloss": "en",
+                                                        "sentences": ["سلام."], "source": "dictionary:fa.wikt:7"}},
+                                said.append)
+        self.assertEqual(asked, [("it", "en", ["Sono qui.", "Tu dove sei?"], "text:italian/" + t["id"], None),
+                                 ("fa", "en", ["سلام."], "dictionary:fa.wikt:7", None)])
+        self.assertTrue(syncjobs._need_gloss({"gloss": {"fa-en": ["dictionary"]}},
+                                             {"surface": "sentences", "code": "fa", "gloss": "en"}))
+        self.assertFalse(syncjobs._need_gloss({"gloss": {"fa-en": ["dictionary"]}},
+                                              {"surface": "sentences", "code": "it", "gloss": "en"}))
 
 
 if __name__ == "__main__":

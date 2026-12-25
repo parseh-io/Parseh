@@ -11193,6 +11193,25 @@ def _after_bind():
         threading.Thread(target=fn, name="parseh-start-" + name, daemon=True).start()
 
 
+def texts_tidy_start(store):
+    """The daily tidy-up of the sentence store, on a thread of its own: an hour after the start, then once a day."""
+    def run():
+        import texts
+        texts.STORE = store
+        texts.REMOVE = texts.remove_here
+        while True:
+            time.sleep(3600)
+            try:
+                gone = texts.tidy()
+                if gone:
+                    print("texts: the tidy-up removed %d sentence%s no text or entry named for %d days"
+                          % (len(gone), "" if len(gone) == 1 else "s", texts.UNNAMED_DAYS))
+            except Exception:                   # noqa: BLE001 -- tried again tomorrow
+                traceback.print_exc()
+            time.sleep(86400 - 3600)
+    threading.Thread(target=run, name="texts-tidy", daemon=True).start()
+
+
 def main():
     # A TEMPORARY FILE GOES IN .tmp/ HERE, never in the system's temp folder (lib/scratch.py): set before anything
     # can stage one; a test that boots this has set its own tree already, and keeps it
@@ -11281,7 +11300,10 @@ def main():
                         # --- a0.8.0 lane F: the Words door's personal state (wordstore.WORDS_DIR as it is, or its
                         # default, read without loading the door's modules before the bind)
                         "words": (sys.modules["wordstore"].WORDS_DIR if "wordstore" in sys.modules
-                                  else os.path.join(HERE, "words"))}
+                                  else os.path.join(HERE, "words")),
+                        # --- a0.8.7 the Texts shelf and its sentence store (texts.STORE as a harness set it)
+                        "texts": (sys.modules["texts"].STORE if "texts" in sys.modules
+                                  else os.path.join(HERE, "texts"))}
         if "decks" in sys.modules:
             # (decks.DIR as it is; while decks waits to be loaded (a0.7.5 P2) it is still its default, the folder
             # beside this file -- read without loading the decks and the renderer they bring before the bind)
@@ -11299,6 +11321,7 @@ def main():
         syncexchange.prepare()
         _SYNC_START["shelves"] = sync_shelves   # from here the exchange starts after the bind, whatever follows
         # --- end lane B
+        texts_tidy_start(sync_shelves["texts"])
         # --- lane C (the rules, lib/syncrules.py): the situations the exchange hands over
         import syncrules
         syncrules.install()

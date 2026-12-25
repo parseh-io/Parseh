@@ -214,6 +214,22 @@ does so without a rule of its own:
   here instead: `words/<pair>/here.json` (never a unit) holds `reset_at`, and `wordstore.placement_rank` counts no
   marker placed before it. A placement test taken later counts here, and travels.
 
+### The Texts shelf: `texts/` (a0.8.7)
+
+docs/texts.md is the contract.
+
+| store | written by | unit | rule |
+|---|---|---|---|
+| `<folder>/<id>.json` (a text: its words and its sentences' hashes) | `lib/texts.py` `new_text`, `change_text`, `delete_text` | **a text on the Texts shelf** · `text:<folder>/<id>` | choice (the newest change wins); a change on one side beats its deletion on the other |
+| `sentences/<code>-<gloss>/<hash>.json` (a sentence glossed, its translation) | `texts.keep_sentence` | **a sentence glossed, in the sentence store** · `textsent:<code>-<gloss>/<hash>` | choice; a removal by the tidy-up is never sent |
+| `sentences/<code>-<gloss>/sources.json` (who names each sentence) and anything else | `texts` | — | never |
+
+**The tidy-up's removal is local.** The daily tidy-up removes a sentence that nothing has named for 30 days. It
+removes the file while sync holds the unit (`synclock.sync_write`), and `synclog.drop_here` drops the unit's row
+with no tombstone (`texts.remove_here`). So a partner never hears of it, and a partner that still holds the sentence
+may send it back. The title names the text, or the sentence: "Texts: «…»", "Texts, Italian–English: the sentence
+«Sono qui.»". Tested through the real exchange in `tests/test_sync_texts.py`.
+
 ### Settings: `config/*.json`, key by key
 
 **Personal** settings follow the person, one key at a time, as units. **This
@@ -1231,7 +1247,7 @@ answer (an estimate's times) comes back in `result`.
 | `doc-build` | `scale`, `size`, `mono` (the page's PDF options); the unit is the document | `compilers` holds `xelatex` | the studio's `build_pdf` (`studio.build_lent`, handed in as `DOC_BUILD`), under the document's lock; `build/*.pdf|.tex|.html` come back as files, `meta.json` (which says it was built) through sync, and the asker records the PDF's source (lane J) |
 | `latex-draw` | `blocks`: `[{tex, theme, inline, ck, compiler}]`, every drawing of one page this computer cannot make, ONE job | `compilers` holds a block's compiler | `latexdraw.draw` for each block whose content key the partner resolves to the same `ck`; each drawing's svg/pdf/json/tex/log come back as `<ck>/<name>` and are written by `syncbuilds.put_drawing` -- filed by their content key, as lane G files a drawing sync brought (lane J) |
 | `translate` | `from`, `to`, `text` (one sentence, at most `TRANSLATE_MAX` = 2000 characters); no unit, no file | `translate` lists `"from-to"`: a translator that runs on the server is installed for it (`translators.installed_for`, `runs == "server"`; one that runs in the page needs an open page and serves no job) | `translators.translate` for each such translator in the seam's order; the result is `{"text", "by": the translator's credit with `runs: "server"`, "from", "to"}` in `jobs.state`; no file (a0.8.3, the Words page after the answer: `docs/words.md`, *After the answer*) |
-| `gloss` | `surface`: book / video, `code`, `gloss`, `variety`, `first`, `last` (the stretch, as the sheet picked it on the asker's copy), `mode`: fill / perfield / regloss; the unit is the book or the video | `gloss` holds `"code-gloss"`: Parseh can gloss the pair there (`glossjob.installed`, a dictionary at the least); its value lists the levels installed (`dictionary`, `analyzer`, `chooser`, …), which `who_can` gives each partner's row as `levels` | `glossjob.start` on the computer's copy, polled every second and said as the sheet says it (*Glossing — 12 of 57 sentences*); a re-gloss is confirmed there (the asker pressed it); the glosses come back by sync with the unit (`glossing.json` with its doubt record, the `.tex` or `annotations.json`), and a book's reader as files (a0.8.7, part A) |
+| `gloss` | `surface`: book / video, or (a0.8.7, part B) text / sentences: a text's unit `text:<folder>/<id>`, or `sentences` with a `source` (`dictionary:<entry id>`) and no unit, glossed into the computer's sentence store by `texts.gloss_sentences` and back by sync as `textsent` units; `code`, `gloss`, `variety`, `first`, `last` (the stretch, as the sheet picked it on the asker's copy), `mode`: fill / perfield / regloss; the unit is the book or the video | `gloss` holds `"code-gloss"`: Parseh can gloss the pair there (`glossjob.installed`, a dictionary at the least); its value lists the levels installed (`dictionary`, `analyzer`, `chooser`, …), which `who_can` gives each partner's row as `levels` | `glossjob.start` on the computer's copy, polled every second and said as the sheet says it (*Glossing — 12 of 57 sentences*); a re-gloss is confirmed there (the asker pressed it); the glosses come back by sync with the unit (`glossing.json` with its doubt record, the `.tex` or `annotations.json`), and a book's reader as files (a0.8.7, part A) |
 | `gloss-count` | `code`, `gloss`; no unit | `gloss_count` lists `"code-gloss"`: the pair's sentences people translated are there (or both halves through English are counted), by the files alone | `glosscount.start`, polled and said in its own steps; the counts **stay on that computer** (`lexicon/<key>-<gloss>.corpus.db`), where its glossing reads them; the result is `{words, pairs, line}` and nothing else (a0.8.7, part A) |
 
 **Who sends a `gloss` job (a0.8.7, part A).** The reader's sheet and the player's panel, on Parseh's way, where Parseh

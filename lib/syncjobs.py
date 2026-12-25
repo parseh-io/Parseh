@@ -1095,7 +1095,7 @@ def _gloss_pairs():
     return out
 
 
-GLOSS_SURFACES = ("book", "video")
+GLOSS_SURFACES = ("book", "video", "text", "sentences")      # a0.8.7 part B: a text, and sentences with a source
 
 
 def _gloss_pair(args):
@@ -1133,7 +1133,9 @@ def _run_gloss(rec, say):
     a = rec["args"]
     surface = a.get("surface")
     if surface not in GLOSS_SURFACES:
-        raise JobFailed("not a book or a video")
+        raise JobFailed("not a book, a video, a text or sentences")
+    if surface in ("text", "sentences"):
+        return _run_gloss_sentences(rec, say)
     where = syncunits.locate(rec["unit"]).where
     try:
         tid = glossjob.start(surface, where, a.get("first"), a.get("last"), a.get("mode") or "fill")
@@ -1167,6 +1169,51 @@ def _run_gloss(rec, say):
     if surface == "book":
         out["outputs"] = _built_files(where, "html")
     return out
+
+
+def _run_gloss_sentences(rec, say):
+    """A text of the Texts shelf (its unit, held at the asker's version) or a list of sentences with a source (a
+    dictionary entry's: docs/texts.md), glossed into THIS computer's sentence store by texts.gloss_sentences and
+    followed until it ends.  The records go back by ordinary sync (textsent units); nothing else comes back."""
+    import tasks
+    import texts
+    a = rec["args"]
+    code, gloss, variety = a.get("code") or "", a.get("gloss") or "en", a.get("variety") or None
+    if a.get("surface") == "text":
+        u = syncunits.locate(rec["unit"])
+        folder, tid_ = rec["unit"].split(":", 1)[1].split("/", 1)
+        t = texts.read_text(folder, tid_)
+        if t is None:
+            raise JobFailed("the text is not on %s" % syncid.name())
+        code, gloss, variety = t["code"], t["gloss"], t.get("variety")
+        sentences = [x for _h, x in texts.text_sentences(t)]
+        source = "text:%s/%s" % (folder, tid_)
+        del u
+    else:
+        sentences = [x for x in (a.get("sentences") or []) if isinstance(x, str)]
+        source = a.get("source") or ""
+        if not sentences:
+            raise JobFailed("no sentences to gloss")
+    t0 = time.time()
+    try:
+        tid = texts.gloss_sentences(code, gloss, sentences, source, variety)
+    except ValueError as e:
+        raise JobFailed(str(e))
+    if tid is None:
+        return {"result": {"glossed": 0, "total": len(sentences), "took": 0.0}}
+    while True:
+        st = tasks.get(tid) or {}
+        if st.get("total"):
+            say("Glossing — %d of %d sentences" % (st.get("done") or 0, st["total"]))
+        else:
+            say("Starting…")
+        if st.get("state") in ("done", "failed", "stopped", "cancelled") or not st:
+            break
+        time.sleep(1.0)
+    if st.get("state") != "done":
+        raise JobFailed("Parseh could not gloss them on %s: %s" % (syncid.name(), st.get("error") or st.get("line")
+                                                                   or st.get("state") or "the job is gone"))
+    return {"result": {"glossed": st.get("total") or 0, "total": len(sentences), "took": round(time.time() - t0, 1)}}
 
 
 # HOW COMMON EACH MEANING IS, COUNTED ON A COMPUTER (a0.8.7, part A; lib/glosscount.py): the Reading help's row on a

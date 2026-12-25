@@ -599,6 +599,17 @@ def forget(uid):
         return cur.rowcount > 0
 
 
+def drop_here(uid):
+    """Forget a unit removed HERE ONLY (a0.8.7: the Texts tidy-up, docs/texts.md): its row goes with no tombstone,
+    so the removal is never sent; a partner that still holds the unit may send it back.  Call it while the unit is
+    held by synclock.sync_write, with its file already removed -> True when there was a row."""
+    with _LOCK:
+        conn = _db()
+        cur = conn.execute("DELETE FROM units WHERE unit=?", (uid,))
+        conn.execute("DELETE FROM moves WHERE unit=?", (uid,))
+        return cur.rowcount > 0
+
+
 def made_here(uid):
     """True when the first change of the unit's current life was made by this install (a0.7.1, 4A; docs/sync.md
     "Made here"): the earliest change after its last deletion is a put or an add of this install's.  A unit that

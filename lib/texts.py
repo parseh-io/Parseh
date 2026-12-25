@@ -59,6 +59,56 @@ def chunks(sentences, code, variety=None):
     return draft._cut_all(list(sentences), code, WAY, variety)
 
 
+# THE LANGUAGE GUESSED when a text is pasted (docs/texts.md): by its script first, and for a script several languages
+# share, by their commonest little words and letters.  Always shown and changeable: a guess, never a verdict.
+_LATIN_WORDS = {
+    "en": "the and of to a in is it you that was for on are with as i his they be at have this from or by not but "
+          "what all were we when your can said there an which do their if will up other about out many then them "
+          "these so some her would make like him into time has look two more go see no way could my than been "
+          "who its now people day did get come made may part",
+    "it": "il di che è e la per un in non una sono mi ho lo ma ti le si ha con cosa se io come da ci questo qui hai "
+          "sei del bene era mio solo gli tutto della mia anche al alla nel",
+    "fr": "le de un à être et en avoir que pour dans ce il qui ne sur se pas plus pouvoir par je avec tout faire son "
+          "mettre autre on mais nous comme ou si leur y dire elle avant deux bien où même prendre aussi celui donner "
+          "du au les des est une",
+    "de": "der die und in den von zu das mit sich des auf für ist im dem nicht ein eine als auch es an werden aus er "
+          "hat dass sie nach wird bei einer um am sind noch wie einem über einen so zum war haben nur oder aber vor "
+          "zur bis mehr durch man ich",
+    "es": "de la que el en y a los se del las un por con no una su para es al lo como más o pero sus le ha me si sin "
+          "sobre este ya entre cuando todo esta ser son dos también fue había era muy años hasta desde está mi",
+    "ca": "de la que el i a les en un per amb no una els es del al com més però va ha seu també ser hi ja fins quan "
+          "són tot molt sobre entre",
+    "tr": "bir ve bu da de için ile çok ne o ben sen ama gibi daha var mı mi en kadar sonra şey her olarak değil "
+          "bana beni onu ona benim senin biz siz onlar ki ya",
+}
+_LATIN_SETS = {k: set(v.split()) for k, v in _LATIN_WORDS.items()}
+_LATIN_LETTERS = {"tr": "ğışçöü", "de": "äöüß", "es": "ñ¿¡", "ca": "ŀ·ç", "fr": "çœàâêëîïôûù", "it": "àèéìòù"}
+
+
+def guess(text):
+    """The language a pasted text is most likely in -> its code, or None where nothing in it says."""
+    t = text or ""
+    n = lambda pat: len(re.findall(pat, t))             # noqa: E731
+    arabic, deva = n(r"[\u0600-\u06ff\u0750-\u077f]"), n(r"[\u0900-\u097f]")
+    kana, han = n(r"[\u3040-\u30ff]"), n(r"[\u3400-\u4dbf\u4e00-\u9fff]")
+    latin = n(r"[A-Za-z\u00c0-\u024f]")
+    best = max(arabic, deva, kana + han, latin)
+    if best == 0:
+        return None
+    if best == arabic:
+        return "fa" if n(r"[پچژگ]") or (n(r"[یک]") > n(r"[يك]")) else "ar"
+    if best == deva:
+        return "hi"
+    if best == kana + han:
+        return "ja" if kana else "zh"
+    words = re.findall(r"[^\W\d_]+(?:['’][^\W\d_]+)?", t.lower())
+    score = {k: sum(1 for w in words if w in v) for k, v in _LATIN_SETS.items()}
+    for k, letters in _LATIN_LETTERS.items():
+        score[k] += 0.5 * sum(t.lower().count(c) for c in letters)
+    got = max(score, key=lambda k: score[k])
+    return got if score[got] > 0 else "en"
+
+
 def sentence_hash(code, gloss, s):
     """sha256 of "code:gloss:" and the sentence with its spaces made single and its ends trimmed, 20 hex."""
     norm = re.sub(r"\s+", " ", s or "").strip()
@@ -281,7 +331,23 @@ def _text_alive(src):
     return read_text(folder, tid) is not None
 
 
-DROPPED = []            # hooks told of each removal ("<pair>/<hash>"): sync forgets it without a tombstone
+# THE TIDY-UP'S REMOVAL, here only.  None: the file is removed.  The server sets it to a function (uid, path) that
+# removes the file while sync holds the unit and drops its row from the change log without a tombstone
+# (synclog.drop_here), so sync never sends the removal.
+REMOVE = None
+
+
+def remove_here(uid, path):
+    """What the server sets REMOVE to: the file goes while sync holds the unit, and the change log forgets the unit
+    with no tombstone, so sync never sends the removal (a partner that still holds it may send it back)."""
+    import synclock
+    import synclog
+    with synclock.sync_write(uid):
+        try:
+            os.remove(path)
+        except FileNotFoundError:
+            pass
+        synclog.drop_here(uid)
 
 
 def tidy(now=None):
@@ -314,18 +380,15 @@ def tidy(now=None):
                     continue
                 since = ix["unnamed"].setdefault(h, now)
                 if now - since >= UNNAMED_DAYS * 86400:
-                    os.remove(os.path.join(d, f))
+                    if REMOVE is None:
+                        os.remove(os.path.join(d, f))
+                    else:
+                        REMOVE("textsent:%s/%s" % (pair, h), os.path.join(d, f))
                     ix["unnamed"].pop(h, None)
                     gone.append("%s/%s" % (pair, h))
             for src in [k for k in ix["sources"] if k.startswith("text:") and not _text_alive(k)]:
                 ix["sources"].pop(src)
             _write(_index_path(code, gloss), ix)
-    for fn in list(DROPPED):
-        for g in gone:
-            try:
-                fn(g)
-            except Exception:           # noqa: BLE001 -- a hook that fails leaves the removal done
-                traceback.print_exc()
     return gone
 
 
