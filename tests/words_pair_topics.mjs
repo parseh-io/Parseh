@@ -1,5 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 import { chromium, webkit } from 'npm:playwright-core@1.52.0';
+import { assert, eq, until, failed, done } from './lib/check.mjs';
+import { startServer } from './lib/server.mjs';
 // Run: CHROME_BIN=/path/to/chrome PARSEH_PYTHON=/path/to/python3 deno run --allow-all tests/words_pair_topics.mjs
 //      WORDS_SHOTS=<dir> saves the screenshots; WEBKIT=1 also drives the phone's pages in WebKit (Safari's engine,
 //      PLAYWRIGHT_BROWSERS_PATH pointing at an installed one)
@@ -31,22 +33,10 @@ const PY = Deno.env.get('PARSEH_PYTHON') || 'python3';
 const SHOTS = Deno.env.get('WORDS_SHOTS') || '';
 const TMP = await Deno.makeTempDir({prefix: 'parseh-words-pair-'});
 const td = new TextDecoder();
-let passed = 0;
-const assert = (v, m) => { if (!v) throw Error('FAIL: ' + m); passed++; console.log('  ok', m); };
-const eq = (a, b, m) => {
-  if (JSON.stringify(a) !== JSON.stringify(b)) throw Error(`FAIL: ${m}\n     got  ${JSON.stringify(a)}\n     want ${JSON.stringify(b)}`);
-  passed++;
-  console.log('  ok', m);
-};
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 async function run(cmd, args) {
   const o = await new Deno.Command(cmd, {args, cwd: root, stdout: 'piped', stderr: 'piped'}).output();
   return {code: o.code, out: td.decode(o.stdout), err: td.decode(o.stderr)};
-}
-function freePort() { const l = Deno.listen({hostname: '127.0.0.1', port: 0}); const p = l.addr.port; l.close(); return p; }
-function drain(stream, sink) {
-  (async () => { const r = stream.pipeThrough(new TextDecoderStream()).getReader();
-    for (;;) { const {value, done} = await r.read(); if (done) break; sink.push(value); } })();
 }
 const OWN = 'import sys,hashlib;sys.path.insert(0,"tests");import configguard;s=configguard.snapshot();print(hashlib.sha1(repr(sorted(s.items())).encode()).hexdigest())';
 const ANDROID = 'Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/151.0.0.0 Mobile Safari/537.36';
@@ -54,16 +44,9 @@ const ANDROID = 'Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 (KH
 const configBefore = (await run(PY, ['-c', OWN])).out;
 const built = await run(PY, ['tests/words_pair_harness.py', 'build', TMP]);
 if (built.code) throw Error('the tree could not be built:\n' + built.err + built.out);
-const log = [];
-const PORT = freePort();
-const hub = new Deno.Command(PY, {args: ['tests/words_pair_harness.py', 'serve', TMP, String(PORT)], cwd: root, stdout: 'piped', stderr: 'piped'}).spawn();
-drain(hub.stdout, log); drain(hub.stderr, log);
-const B = `http://127.0.0.1:${PORT}`;
-for (const t = Date.now();;) {
-  try { const r = await fetch(B + '/__activity'); await r.body?.cancel(); if (r.ok) break; } catch (_) {}
-  if (Date.now() - t > 90000) throw Error('the hub did not start:\n' + log.join(''));
-  await sleep(250);
-}
+// the hub over the tree this suite built (TMP): the launcher binds its port and keeps its log
+const srv = await startServer({harness: 'tests/words_pair_harness.py', args: ['serve', TMP, '{port}'], ready: '/__activity', ms: 90000});
+const B = srv.base;
 const KNOWN = [/\/mt\/(en-en|engine)\/meta\.json/, /Failed to load resource: the server responded with a status of (404|500)/];
 const errors = [];
 function watch(page, label) {
@@ -78,10 +61,6 @@ async function shot(page, name, full = false) {
   await page.screenshot({path: `${SHOTS}/${name}.png`, fullPage: full});
 }
 const readTree = async rel => { try { return await Deno.readTextFile(`${TMP}/${rel}`); } catch (_) { return null; } };
-async function until(f, ms = 10000, what = '') {
-  const t = Date.now();
-  for (;;) { const v = await f(); if (v) return v; if (Date.now() - t > ms) throw Error('FAIL: timed out waiting for ' + what); await sleep(100); }
-}
 const bin = Deno.env.get('CHROME_BIN');
 let browser, failure;
 async function ctxOf(engine, kind, lang, noWorker, dark) {
@@ -128,17 +107,18 @@ async function pairs(engine, kind, tag) {
   const learned = await page.$$eval('[data-ch-lang] option', os => os.map(o => o.value));
   eq(learned.length, 12, 'every language of the registry can be learned');
   // EVERY ORDER: each language learned, then each language of the meanings -- never the same, the button the pair
+  const wrong = [];
   for (const L of learned) {
     await page.selectOption('[data-ch-lang]', L);
     const G = await glossCodes(page);
-    if (G.includes(L)) throw Error('FAIL: ' + L + ' offered as its own meanings');
+    if (G.includes(L)) wrong.push(L + ' offered as its own meanings');
     for (const g of G) {
       await page.selectOption('[data-ch-gloss]', g);
       const h = await page.getAttribute('[data-ch-go]', 'href');
-      if (h !== `/words/${L}-${g}/`) throw Error(`FAIL: ${L} then ${g} opens ${h}`);
+      if (h !== `/words/${L}-${g}/`) wrong.push(`${L} then ${g} opens ${h}`);
     }
   }
-  passed++; console.log('  ok', learned.length + ' languages learned, each with every other for its meanings, never itself');
+  eq(wrong, [], learned.length + ' languages learned, each with every other for its meanings, never itself');
   await page.selectOption('[data-ch-lang]', 'fa');
   await page.selectOption('[data-ch-gloss]', 'it');
   await page.selectOption('[data-ch-lang]', 'it');
@@ -189,7 +169,7 @@ async function pairs(engine, kind, tag) {
   // the stored language, English: the door opens English-Italian
   page = await open(ctx, '/words/', 'stored ' + tag);
   await page.waitForURL(B + '/words/en-it/');
-  passed++; console.log('  ok the stored language (English) opens English-Italian, never en-en');
+  eq(page.url(), B + '/words/en-it/', 'the stored language (English) opens English-Italian, never en-en');
   // a pair page whose state cannot be had still has the chooser.  Its own context, with no offline worker: a
   // phone's page fetches through the worker, whose requests no route of Playwright's sees
   {
@@ -342,17 +322,13 @@ try {
 
 console.log('i) nothing went wrong');
 if (browser) await browser.close();
-try { hub.kill('SIGTERM'); } catch (_) {}
-await hub.status;
-const fails = [];
+try { await srv.stop(); } catch (e) { failed(String(e.message || e)); }
 try {
   eq(errors, [], 'no page threw or logged an error');
-  const said = log.join('');
+  const said = srv.log();
   assert(!/Traceback/.test(said), 'the server printed no traceback' + (/Traceback/.test(said) ? ': ' + said.slice(said.indexOf('Traceback'), said.indexOf('Traceback') + 600) : ''));
   eq((await run(PY, ['-c', OWN])).out, configBefore, 'the checkout\'s config/ is as it was');
-} catch (e) { fails.push(String(e.message || e)); }
-console.log('\n' + passed + ' checks passed');
-if (failure) console.log(failure.stack || failure);
-if (fails.length) console.log('\nFAILED:\n  ' + fails.join('\n  '));
+} catch (e) { failed(String(e.message || e)); }
+if (failure) failed(String(failure.stack || failure));
 await Deno.remove(TMP, {recursive: true}).catch(() => {});
-Deno.exit(failure || fails.length ? 1 : 0);
+done();

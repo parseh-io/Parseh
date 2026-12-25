@@ -1,5 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 import { chromium } from 'npm:playwright-core@1.52.0';
+import { assert, eq, until, failed, done } from './lib/check.mjs';
+import { startServer } from './lib/server.mjs';
 // Run: CHROME_BIN=/path/to/chrome PARSEH_PYTHON=/path/to/python3 deno run --allow-all tests/words_solo.mjs
 //      WORDS_SHOTS=<dir> saves the screenshots
 //
@@ -29,22 +31,10 @@ const PY = Deno.env.get('PARSEH_PYTHON') || 'python3';
 const SHOTS = Deno.env.get('WORDS_SHOTS') || '';
 const TMP = await Deno.makeTempDir({prefix: 'parseh-words-solo-'});
 const td = new TextDecoder();
-let passed = 0;
-const assert = (v, m) => { if (!v) throw Error('FAIL: ' + m); passed++; console.log('  ok', m); };
-const eq = (a, b, m) => {
-  if (JSON.stringify(a) !== JSON.stringify(b)) throw Error(`FAIL: ${m}\n     got  ${JSON.stringify(a)}\n     want ${JSON.stringify(b)}`);
-  passed++;
-  console.log('  ok', m);
-};
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 async function run(cmd, args) {
   const o = await new Deno.Command(cmd, {args, cwd: root, stdout: 'piped', stderr: 'piped'}).output();
   return {code: o.code, out: td.decode(o.stdout), err: td.decode(o.stderr)};
-}
-function freePort() { const l = Deno.listen({hostname: '127.0.0.1', port: 0}); const p = l.addr.port; l.close(); return p; }
-function drain(stream, sink) {
-  (async () => { const r = stream.pipeThrough(new TextDecoderStream()).getReader();
-    for (;;) { const {value, done} = await r.read(); if (done) break; sink.push(value); } })();
 }
 const OWN = 'import sys,hashlib;sys.path.insert(0,"tests");import configguard;s=configguard.snapshot();print(hashlib.sha1(repr(sorted(s.items())).encode()).hexdigest())';
 const ANDROID = 'Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/151.0.0.0 Mobile Safari/537.36';
@@ -127,16 +117,9 @@ const built = await run(PY, ['tests/words_harness.py', 'build', TMP]);
 if (built.code) throw Error('the tree could not be built:\n' + built.err + built.out);
 const shaped = await run(PY, ['-c', SHAPE, 'x', TMP]);
 if (shaped.code) throw Error('the tree could not be shaped:\n' + shaped.err + shaped.out);
-const log = [];
-const PORT = freePort();
-const hub = new Deno.Command(PY, {args: ['tests/words_harness.py', 'serve', TMP, String(PORT)], cwd: root, stdout: 'piped', stderr: 'piped'}).spawn();
-drain(hub.stdout, log); drain(hub.stderr, log);
-const B = `http://127.0.0.1:${PORT}`;
-for (const t = Date.now();;) {
-  try { const r = await fetch(B + '/__activity'); await r.body?.cancel(); if (r.ok) break; } catch (_) {}
-  if (Date.now() - t > 90000) throw Error('the hub did not start:\n' + log.join(''));
-  await sleep(250);
-}
+// the hub over the tree this suite built (TMP): the launcher binds its port and keeps its log
+const srv = await startServer({harness: 'tests/words_harness.py', args: ['serve', TMP, '{port}'], ready: '/__activity', ms: 90000});
+const B = srv.base;
 const KNOWN = [/\/mt\/(en-en|engine)\/meta\.json/, /Failed to load resource: the server responded with a status of 404/];
 const errors = [];
 function watch(page, label) {
@@ -148,10 +131,6 @@ async function shot(page, name) {
   if (!SHOTS) return;
   await Deno.mkdir(SHOTS, {recursive: true});
   await page.screenshot({path: `${SHOTS}/${name}.png`, fullPage: true});
-}
-async function until(f, ms = 10000, what = '') {
-  const t = Date.now();
-  for (;;) { const v = await f(); if (v) return v; if (Date.now() - t > ms) throw Error('FAIL: timed out waiting for ' + what); await sleep(100); }
 }
 let browser, failure;
 async function ctxOf(phone) {
@@ -202,7 +181,7 @@ async function setting(page, key, value) {
   eq((await resp).status(), 200, `setting ${key} = ${value} saved`);
 }
 const studied = async page => {
-  await until(async () => (await cur(page)) || await page.locator('#study-done').isVisible(), 10000, 'an exercise or the end');
+  await until(async () => (await cur(page)) || await page.locator('#study-done').isVisible(), 'an exercise or the end', {ms: 10000});
   return await cur(page);
 };
 async function pairPage(ctx) {
@@ -287,7 +266,7 @@ console.log('b) a word that had no sentence: a bank cloze cued by its meaning');
   await st.locator('[data-bad]').click();
   eq((await resp).status(), 200, 'Bad sentence: blocked');
   const first = r.sentence;
-  const again = await until(async () => { const x = await cur(st); return x && x.sentence !== first ? x : null; }, 10000, 'the next exercise');
+  const again = await until(async () => { const x = await cur(st); return x && x.sentence !== first ? x : null; }, 'the next exercise', {ms: 10000});
   eq(again.unit, 'forno', 'the word again');
   assert(/^solo:700[12]$/.test(again.sentence) && again.sentence !== first, 'from its other sentence: ' + again.sentence);
   await st.close();
@@ -349,7 +328,7 @@ console.log('e) sentences of the older format: they open, and the page offers to
   assert(/again/i.test(await sheet.innerText()), 'the sheet is the getting again');
   await shot(pair, 'e-get-again-sheet');
   await sheet.locator('[data-get-go]').click();
-  await until(async () => !(await pair.locator('[data-corpus-old]').count()), 20000, 'the offer gone once the sentences are new');
+  await until(async () => !(await pair.locator('[data-corpus-old]').count()), 'the offer gone once the sentences are new', {ms: 20000});
   assert(true, 'got again: the offer is gone');
   await pair.close();
 }
@@ -406,16 +385,15 @@ console.log('g) a pack the real builder made: horno, whose only usable sentences
 
 console.log('f) nothing went wrong');
 eq(errors, [], 'no page error');
-eq(log.join('').match(/Traceback[^]*/)?.[0] || '', '', 'no traceback from the server');
+eq(srv.log().match(/Traceback[^]*/)?.[0] || '', '', 'no traceback from the server');
 } catch (e) {
   failure = e;
 } finally {
   await browser?.close();
-  try { hub.kill('SIGTERM'); } catch (_) {}
-  await hub.status;
+  try { await srv.stop(); } catch (e) { failure = failure || e; }
   const configAfter = (await run(PY, ['-c', OWN])).out;
   if (configAfter !== configBefore && !failure) failure = Error('FAIL: the checkout\'s config/ changed');
   await Deno.remove(TMP, {recursive: true}).catch(() => {});
 }
-if (failure) { console.log(failure.message || failure); console.log(`${passed} passed, 1 failed`); Deno.exit(1); }
-console.log(`${passed} passed`);
+if (failure) { console.log(failure.message || failure); failed(String(failure.message || failure)); }
+done();

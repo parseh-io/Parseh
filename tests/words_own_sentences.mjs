@@ -1,5 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 import { chromium } from 'npm:playwright-core@1.52.0';
+import { assert, eq, until, failed, done } from './lib/check.mjs';
+import { startServer } from './lib/server.mjs';
 // Run: CHROME_BIN=/path/to/chrome PARSEH_PYTHON=/path/to/python3 deno run --allow-all tests/words_own_sentences.mjs
 //      WORDS_SHOTS=<dir> saves the screenshots
 //
@@ -24,22 +26,10 @@ const PY = Deno.env.get('PARSEH_PYTHON') || 'python3';
 const SHOTS = Deno.env.get('WORDS_SHOTS') || '';
 const TMP = await Deno.makeTempDir({prefix: 'parseh-own-sent-'});
 const td = new TextDecoder();
-let passed = 0;
-const assert = (v, m) => { if (!v) throw Error('FAIL: ' + m); passed++; console.log('  ok', m); };
-const eq = (a, b, m) => {
-  if (JSON.stringify(a) !== JSON.stringify(b)) throw Error(`FAIL: ${m}\n     got  ${JSON.stringify(a)}\n     want ${JSON.stringify(b)}`);
-  passed++;
-  console.log('  ok', m);
-};
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 async function run(cmd, args) {
   const o = await new Deno.Command(cmd, {args, cwd: root, stdout: 'piped', stderr: 'piped'}).output();
   return {code: o.code, out: td.decode(o.stdout), err: td.decode(o.stderr)};
-}
-function freePort() { const l = Deno.listen({hostname: '127.0.0.1', port: 0}); const p = l.addr.port; l.close(); return p; }
-function drain(stream, sink) {
-  (async () => { const r = stream.pipeThrough(new TextDecoderStream()).getReader();
-    for (;;) { const {value, done} = await r.read(); if (done) break; sink.push(value); } })();
 }
 const OWN = 'import sys,hashlib;sys.path.insert(0,"tests");import configguard;s=configguard.snapshot();print(hashlib.sha1(repr(sorted(s.items())).encode()).hexdigest())';
 const ANDROID = 'Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/151.0.0.0 Mobile Safari/537.36';
@@ -64,16 +54,9 @@ const built = await run(PY, ['tests/words_list_harness.py', 'build', TMP]);
 if (built.code) throw Error('the tree could not be built:\n' + built.err + built.out);
 const ja = await run(PY, ['-c', PACKS, TMP, 'ja']);
 if (ja.code) throw Error('the Japanese pack:\n' + ja.err);
-const log = [];
-const PORT = freePort();
-const hub = new Deno.Command(PY, {args: ['tests/words_list_harness.py', 'serve', TMP, String(PORT)], cwd: root, stdout: 'piped', stderr: 'piped'}).spawn();
-drain(hub.stdout, log); drain(hub.stderr, log);
-const B = `http://127.0.0.1:${PORT}`;
-for (const t = Date.now();;) {
-  try { const r = await fetch(B + '/__activity'); await r.body?.cancel(); if (r.ok) break; } catch (_) {}
-  if (Date.now() - t > 90000) throw Error('the hub did not start:\n' + log.join(''));
-  await sleep(250);
-}
+// the hub over the tree this suite built (TMP): the launcher binds its port and keeps its log
+const srv = await startServer({harness: 'tests/words_list_harness.py', args: ['serve', TMP, '{port}'], ready: '/__activity', ms: 90000});
+const B = srv.base;
 const KNOWN = [/\/mt\/(en-en|engine)\/meta\.json/, /Failed to load resource: the server responded with a status of 404/];
 let REFUSED = 0;
 const errors = [];
@@ -92,10 +75,6 @@ async function shot(page, name, full = true) {
   // a full-page picture of a page scrolled down draws the sticky bar where the scroll left it: go to the top first
   if (full) { await page.evaluate(() => window.scrollTo(0, 0)); await page.waitForTimeout(150); }
   await page.screenshot({path: `${SHOTS}/${name}.png`, fullPage: full});
-}
-async function until(f, ms = 10000, what = '') {
-  const t = Date.now();
-  for (;;) { const v = await f(); if (v) return v; if (Date.now() - t > ms) throw Error('FAIL: timed out waiting for ' + what); await sleep(100); }
 }
 const api = async (path, body) => {
   const r = await fetch(B + path, body ? {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify(body)} : {});
@@ -150,7 +129,7 @@ try {
   const desk = await ctxOf('desk', 'light');
   let pg = await open(desk, '/words/it-en/sentences', 'list');
   await pg.waitForSelector('[data-ws-counts]');
-  await until(() => pg.locator('[data-ws-counts]').textContent().then(t => /No sentence/.test(t)), 8000, 'the empty list');
+  await until(() => pg.locator('[data-ws-counts]').textContent().then(t => /No sentence/.test(t)), 'the empty list', {ms: 8000});
   await shot(pg, 'list-empty-desk-light');
   await pg.click('[data-ws-add]');
   await pg.waitForSelector('[data-ws-src]');
@@ -171,7 +150,7 @@ try {
   assert(/does not teach this word/.test(await pg.textContent('[data-ws-panel-wide]')), 'a word the pack does not teach says what ticking it does');
   await pg.fill('[data-ws-panel-wide] [data-ws-other]', 'to sleep');
   await pg.click('[data-ws-t="2"]');                    // sleeps
-  await until(() => pg.$$eval('svg.ws-ties line', ls => ls.length === 3), 4000, 'the third tie');
+  await until(() => pg.$$eval('svg.ws-ties line', ls => ls.length === 3), 'the third tie', {ms: 4000});
   await pg.click('[data-ws-w="4"]');                    // banca
   await pg.waitForSelector('[data-ws-panel-wide][data-ws-panel="4"]');
   eq(await pg.$$eval('[data-ws-panel-wide] [data-ws-unit]', ps => new Set(ps.map(p => p.dataset.wsUnit)).size), 2, 'banca: its two units, each its own group of meanings');
@@ -210,7 +189,7 @@ try {
   await pg.click('[data-ws-w="1"]');
   await pg.uncheck('[data-ws-panel-wide] [data-ws-tick]');
   await pg.click('[data-ws-save]');
-  await until(() => pg.locator('.wd-toast').textContent().then(t => /Tick at least one word/.test(t)).catch(() => false), 4000, 'the refusal');
+  await until(() => pg.locator('.wd-toast').textContent().then(t => /Tick at least one word/.test(t)).catch(() => false), 'the refusal', {ms: 4000});
   assert(true, 'Save refused with no word ticked, in words');
   pg.dialogAnswer = 'accept';
   await pg.goto(B + '/words/it-en/sentences');
@@ -254,7 +233,7 @@ try {
     assert(sheetBox.y + sheetBox.height >= (kind === 'phone' ? 844 : 640) - 2, `${w} px: the sheet comes from the foot`);
     await pg.fill('[data-ws-word-sheet] [data-ws-other]', 'to eat');
     await pg.locator('[data-ws-word-sheet] [data-ws-pt="2"]').tap();   // eats, tapped in the sheet
-    await until(() => pg.getAttribute('[data-ws-word-sheet] [data-ws-pt="2"]', 'aria-pressed').then(v => v === 'true'), 4000, 'the tie in the sheet');
+    await until(() => pg.getAttribute('[data-ws-word-sheet] [data-ws-pt="2"]', 'aria-pressed').then(v => v === 'true'), 'the tie in the sheet', {ms: 4000});
     assert(true, `${w} px: tap then tap ties mangia to "eats" inside the sheet`);
     eq(await small(pg, '[data-ws-word-sheet]'), [], `${w} px: every control of the sheet a finger's height`);
     await shot(pg, `add-phone${w}-${theme}-sheet`, false);
@@ -332,28 +311,28 @@ try {
   await pg.waitForSelector('[data-ws-delete-sheet]');
   await shot(pg, 'delete-one-desk-light', false);
   await pg.click('[data-ws-delete-sheet] [data-ws-where]');
-  await until(async () => (await api('/words/api/own-list?code=it&gloss=en')).count === nBefore - 1, 6000, 'the deletion');
+  await until(async () => (await api('/words/api/own-list?code=it&gloss=en')).count === nBefore - 1, 'the deletion', {ms: 6000});
   assert(true, 'Delete asks once, then deletes one sentence');
   await pg.click('[data-ws-delete-all]');
   await pg.waitForSelector('[data-ws-delete-all-sheet]');
   assert((await pg.textContent('[data-ws-delete-all-sheet]')).includes(String(nBefore - 1) + ' sentence'), 'Delete all says how many');
   await shot(pg, 'delete-all-desk-light', false);
   await pg.click('[data-ws-delete-all-sheet] [data-ws-where]');
-  await until(async () => (await api('/words/api/own-list?code=it&gloss=en')).count === 0, 6000, 'all deleted');
+  await until(async () => (await api('/words/api/own-list?code=it&gloss=en')).count === 0, 'all deleted', {ms: 6000});
   assert(true, 'all deleted');
   const after = await schedules();
   eq(Object.keys(before).filter(k => after[k] !== before[k]), [], 'every schedule there before is as it was');
 
   /* ---------------- h ---------------- */
   eq(errors, [], 'no page error');
-  assert(!/Traceback/.test(log.join('')), 'no traceback in the hub');
+  assert(!/Traceback/.test(srv.log()), 'no traceback in the hub');
   eq((await run(PY, ['-c', OWN])).out, configBefore, "the checkout's config/ as it was");
 } catch (e) {
   failure = e;
 } finally {
   try { await browser?.close(); } catch (_) {}
-  try { hub.kill('SIGTERM'); await hub.status; } catch (_) {}
+  try { await srv.stop(); } catch (e) { failure = failure || e; }
   await Deno.remove(TMP, {recursive: true}).catch(() => {});
 }
-if (failure) { console.error(String(failure.message || failure)); if (errors.length) console.error(errors.join('\n')); Deno.exit(1); }
-console.log(`words_own_sentences: ${passed} passed`);
+if (failure) { console.error(String(failure.message || failure)); if (errors.length) console.error(errors.join('\n')); failed(String(failure.message || failure)); }
+done();

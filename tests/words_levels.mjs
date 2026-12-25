@@ -1,5 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 import { chromium } from 'npm:playwright-core@1.52.0';
+import { assert, eq, until, failed, done } from './lib/check.mjs';
+import { startServer } from './lib/server.mjs';
 import { Buffer } from 'node:buffer';
 // Run: CHROME_BIN=/path/to/chrome PARSEH_PYTHON=/path/to/python3 deno run --allow-all tests/words_levels.mjs
 //      WORDS_SHOTS=<dir> saves the screenshots
@@ -29,22 +31,10 @@ const PY = Deno.env.get('PARSEH_PYTHON') || 'python3';
 const SHOTS = Deno.env.get('WORDS_SHOTS') || '';
 const TMP = await Deno.makeTempDir({prefix: 'parseh-wlevels-'});
 const td = new TextDecoder();
-let passed = 0;
-const assert = (v, m) => { if (!v) throw Error('FAIL: ' + m); passed++; console.log('  ok', m); };
-const eq = (a, b, m) => {
-  if (JSON.stringify(a) !== JSON.stringify(b)) throw Error(`FAIL: ${m}\n     got  ${JSON.stringify(a)}\n     want ${JSON.stringify(b)}`);
-  passed++;
-  console.log('  ok', m);
-};
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 async function run(cmd, args) {
   const o = await new Deno.Command(cmd, {args, cwd: root, stdout: 'piped', stderr: 'piped'}).output();
   return {code: o.code, out: td.decode(o.stdout), err: td.decode(o.stderr)};
-}
-function freePort() { const l = Deno.listen({hostname: '127.0.0.1', port: 0}); const p = l.addr.port; l.close(); return p; }
-function drain(stream, sink) {
-  (async () => { const r = stream.pipeThrough(new TextDecoderStream()).getReader();
-    for (;;) { const {value, done} = await r.read(); if (done) break; sink.push(value); } })();
 }
 const OWN = 'import sys,hashlib;sys.path.insert(0,"tests");import configguard;s=configguard.snapshot();print(hashlib.sha1(repr(sorted(s.items())).encode()).hexdigest())';
 const ANDROID = 'Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/151.0.0.0 Mobile Safari/537.36';
@@ -53,23 +43,18 @@ const configBefore = (await run(PY, ['-c', OWN])).out;
 const built = await run(PY, ['tests/words_levels_harness.py', 'build', TMP]);
 if (built.code) throw Error('the tree could not be built:\n' + built.err + built.out);
 
-const log = [];
+// the hub, started twice over the same tree (TMP: the computer, then the app mode), each time by the launcher
+const hubs = [];
 let hub = null, B = '';
+const hubLog = () => hubs.map(h => h.log()).join('');
 async function start(env) {
-  const port = freePort();
-  hub = new Deno.Command(PY, {args: ['tests/words_levels_harness.py', 'serve', TMP, String(port)], cwd: root,
-    stdout: 'piped', stderr: 'piped', env: env || {}}).spawn();
-  drain(hub.stdout, log); drain(hub.stderr, log);
-  B = `http://127.0.0.1:${port}`;
-  const headers = env && env.PARSEH_APP ? {Cookie: 'parseh_app_key=' + KEY} : {};
-  for (const t = Date.now();;) {
-    try { const r = await fetch(B + '/__activity', {headers}); await r.body?.cancel(); if (r.ok) break; } catch (_) {}
-    if (Date.now() - t > 90000) throw Error('the hub did not start:\n' + log.join(''));
-    await sleep(250);
-  }
+  hub = await startServer({harness: 'tests/words_levels_harness.py', args: ['serve', TMP, '{port}'], ready: '/__activity', ms: 90000,
+                           env: env || {}});
+  hubs.push(hub);
+  B = hub.base;
 }
 async function stop() {
-  try { hub.kill('SIGTERM'); await hub.status; } catch (_) {}
+  await hub.stop();
 }
 const KNOWN = [/\/mt\/(en-en|engine)\/meta\.json/, /Failed to load resource: the server responded with a status of 404/];
 const errors = [];
@@ -88,10 +73,6 @@ async function api(path, body) {
   const r = await fetch(B + path, body ? {method: 'POST', headers: {'Content-Type': 'application/json', ...appCookie}, body: JSON.stringify(body)}
     : {headers: appCookie});
   return {status: r.status, json: await r.json().catch(() => null)};
-}
-async function until(f, ms = 10000, what = '') {
-  const t = Date.now();
-  for (;;) { const v = await f(); if (v) return v; if (Date.now() - t > ms) throw Error('FAIL: timed out waiting for ' + what); await sleep(100); }
 }
 async function exists(p) { try { await Deno.stat(p); return true; } catch (_) { return false; } }
 const sideways = page => page.evaluate(() => document.scrollingElement.scrollWidth - innerWidth);
@@ -113,7 +94,7 @@ async function importList(page) {
   const said = await page.locator('[data-wd-cefr-result] [data-said]').textContent();
   const refused = await page.locator('[data-wd-cefr-result] [data-refused] li').allTextContents();
   await page.locator('[data-wd-cefr-done]').click();
-  await until(async () => (await names(page)).some(n => / · /.test(n)), 8000, 'the named levels');
+  await until(async () => (await names(page)).some(n => / · /.test(n)), 'the named levels', {ms: 8000});
   return {said, refused};
 }
 
@@ -167,7 +148,7 @@ await shot(page, 'b-imported');
 console.log('c) remove the list');
 await page.locator('[data-wd-cefr-remove]').click();
 await page.locator('[data-wd-cefr-remove-go]').click();
-await until(async () => (await names(page))[0] === 'Level 1', 8000, 'the plain names');
+await until(async () => (await names(page))[0] === 'Level 1', 'the plain names', {ms: 8000});
 eq(await names(page), ['Level 1', 'Level 2', 'Level 3'], 'the names are gone');
 assert(/They are not CEFR levels\./.test(await levelsSaid(page)), 'and the levels say so again');
 assert(!(await exists(cefrFile)), 'the file is gone');
@@ -181,7 +162,7 @@ assert(/A frequency list for German: 1 KB will be downloaded/.test(sheetText), '
 assert(/This computer has .* free\./.test(sheetText), 'and the room left');
 assert(/CC BY-SA 4\.0/.test(sheetText), 'and its licence');
 await page.locator('[data-wd-freq-go]').click();
-await until(async () => (await page.locator('[data-wd-freq]').getAttribute('data-freq').catch(() => '')) === 'here', 15000, 'the list here');
+await until(async () => (await page.locator('[data-wd-freq]').getAttribute('data-freq').catch(() => '')) === 'here', 'the list here', {ms: 15000});
 eq(await Deno.readTextFile(`${TMP}/corpus/de.freq.txt`), 'der\ndie\nund\ntom\na1w0\nb1w0\n', 'the list is the source\'s words in order, the counts left out');
 eq(await packState(page), 'behind', 'the pack is now behind');
 assert(/a frequency list was installed after the pack was built/.test(await page.locator('[data-pack-state]').textContent()), 'and says why');
@@ -244,17 +225,14 @@ await phone.close();
 
 console.log('g) nothing went wrong');
 if (browser) await browser.close();
-await stop();
+try { await stop(); } catch (e) { failed(String(e.message || e)); }
 await sleep(300);
-const fails = [];
 try {
   eq(errors, [], 'no page threw or logged an error');
-  const said = log.join('');
+  const said = hubLog();
   assert(!/Traceback/.test(said), 'the server printed no traceback' + (/Traceback/.test(said) ? ': ' + said.slice(said.indexOf('Traceback'), said.indexOf('Traceback') + 600) : ''));
   eq((await run(PY, ['-c', OWN])).out, configBefore, 'the checkout\'s config/ is as it was');
-} catch (e) { fails.push(String(e.message || e)); }
-console.log('\n' + passed + ' checks passed');
-if (failure) console.log(failure.stack || failure);
-if (fails.length) console.log('\nFAILED:\n  ' + fails.join('\n  '));
+} catch (e) { failed(String(e.message || e)); }
+if (failure) failed(String(failure.stack || failure));
 await Deno.remove(TMP, {recursive: true}).catch(() => {});
-Deno.exit(failure || fails.length ? 1 : 0);
+done();

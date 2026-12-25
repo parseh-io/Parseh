@@ -1,5 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 import { chromium, webkit } from 'npm:playwright-core@1.52.0';
+import { assert, failed, done } from './lib/check.mjs';
+import { startServer } from './lib/server.mjs';
 import { launch as firefoxLaunch } from './lib/firefox_webdriver.mjs';
 // Run: CHROME_BIN=/path/to/chrome PARSEH_PYTHON=/path/to/python3 deno run --allow-all tests/words_list_columns.mjs
 //      ENGINES=chromium,firefox,webkit  (default: chromium and firefox; webkit too where PLAYWRIGHT_BROWSERS_PATH
@@ -20,15 +22,11 @@ const PY = Deno.env.get('PARSEH_PYTHON') || 'python3';
 const SHOTS = Deno.env.get('WORDS_SHOTS') || '';
 const TMP = await Deno.makeTempDir({prefix: 'parseh-words-columns-'});
 const td = new TextDecoder();
-let passed = 0;
-const failures = [];
-const assert = (v, m) => { if (!v) throw Error('FAIL: ' + m); passed++; console.log('  ok', m); };
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 async function run(args) {
   const o = await new Deno.Command(PY, {args, cwd: root, stdout: 'piped', stderr: 'piped'}).output();
   return {code: o.code, out: td.decode(o.stdout), err: td.decode(o.stderr)};
 }
-function freePort() { const l = Deno.listen({hostname: '127.0.0.1', port: 0}); const p = l.addr.port; l.close(); return p; }
 const OWN = 'import sys,hashlib;sys.path.insert(0,"tests");import configguard;s=configguard.snapshot();print(hashlib.sha1(repr(sorted(s.items())).encode()).hexdigest())';
 const configBefore = (await run(['-c', OWN])).out;
 
@@ -57,18 +55,9 @@ for code in ('it', 'fa'):
 const longest = await run(['-c', LONGEST, TMP]);
 if (longest.code) throw Error('the longest texts could not be made:\n' + longest.err);
 
-const log = [];
-const PORT = freePort();
-const hub = new Deno.Command(PY, {args: ['tests/words_list_harness.py', 'serve', TMP, String(PORT)], cwd: root,
-                                  stdout: 'piped', stderr: 'piped'}).spawn();
-(async () => { for await (const c of hub.stdout.pipeThrough(new TextDecoderStream())) log.push(c); })();
-(async () => { for await (const c of hub.stderr.pipeThrough(new TextDecoderStream())) log.push(c); })();
-const B = `http://127.0.0.1:${PORT}`;
-for (const t = Date.now();;) {
-  try { const r = await fetch(B + '/__activity'); await r.body?.cancel(); if (r.ok) break; } catch (_) {}
-  if (Date.now() - t > 90000) throw Error('the hub did not start:\n' + log.join(''));
-  await sleep(250);
-}
+// the hub over the tree this suite built (TMP): the launcher binds its port and keeps its log
+const srv = await startServer({harness: 'tests/words_list_harness.py', args: ['serve', TMP, '{port}'], ready: '/__activity', ms: 90000});
+const B = srv.base;
 
 // run in the page (a function body: WebDriver's execute takes one): every cell's text against its own cell
 const READY = `return !!document.querySelector('[data-wl-table] tbody tr') && !document.querySelector('#wl-root[aria-busy]');`;
@@ -94,7 +83,7 @@ const MEASURE = `
 const WIDTHS = [1001, 1280, 1440, 1920];
 const PAIRS = [['it-en', '/words/it-en/list'], ['fa-en', '/words/fa-en/list']];
 
-async function check(engine, page, width) {
+async function checkWidth(engine, page, width) {
   for (const [pair, path] of PAIRS) {
     const name = `${engine} ${width} px ${pair}`;
     try {
@@ -115,8 +104,7 @@ async function check(engine, page, width) {
       assert(!m.out.length, `${name}: every cell's text inside its own cell, ${m.rows} rows` +
                             (m.out.length ? ` -- ${m.out.length} not:\n       ` + m.out.slice(0, 6).join('\n       ') : ''));
     } catch (e) {
-      failures.push(String(e.message || e).split('\n').slice(0, 8).join('\n'));
-      console.log('  !! ' + String(e.message || e).split('\n').slice(0, 8).join('\n     '));
+      failed(String(e.message || e).split('\n').slice(0, 8).join('\n     '));
     }
   }
 }
@@ -159,17 +147,17 @@ try {
     const face = engine === 'firefox' ? await firefoxFace()
       : engine === 'webkit' ? await playwrightFace(webkit, {headless: true})
       : await playwrightFace(chromium, {executablePath: Deno.env.get('CHROME_BIN'), headless: true});
-    try { for (const w of WIDTHS) { await face.at(w); await check(engine, face, w); } }
+    try { for (const w of WIDTHS) { await face.at(w); await checkWidth(engine, face, w); } }
     finally { await face.close(); }
   }
 } finally {
-  try { hub.kill('SIGTERM'); await hub.status; } catch (_) {}
+  try { await srv.stop(); } catch (e) { failed(String(e.message || e)); }
 }
 console.log('\n== nothing went wrong');
 try {
-  assert(!/Traceback/.test(log.join('')), 'the server printed no traceback');
+  assert(!/Traceback/.test(srv.log()), 'the server printed no traceback');
   assert((await run(['-c', OWN])).out === configBefore, 'the checkout\'s config/ is as it was');
-} catch (e) { failures.push(String(e.message || e)); }
+} catch (e) { failed(String(e.message || e)); }
 await Deno.remove(TMP, {recursive: true}).catch(() => {});
-console.log(`\nwords_list_columns: ${passed} passed, ${failures.length} failed (${engines.join(', ')})`);
-Deno.exit(failures.length ? 1 : 0);
+console.log(`\nwords_list_columns (${engines.join(', ')})`);
+done();

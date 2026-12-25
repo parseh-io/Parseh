@@ -1,5 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 import { chromium } from 'npm:playwright-core@1.52.0';
+import { assert, eq, until, failed, done } from './lib/check.mjs';
+import { startServer } from './lib/server.mjs';
 // Run: CHROME_BIN=/path/to/chrome PARSEH_PYTHON=/path/to/python3 deno run --allow-all tests/words_few.mjs
 //      WORDS_SHOTS=<dir> saves the screenshots
 //
@@ -24,22 +26,10 @@ const PY = Deno.env.get('PARSEH_PYTHON') || 'python3';
 const SHOTS = Deno.env.get('WORDS_SHOTS') || '';
 const TMP = await Deno.makeTempDir({prefix: 'parseh-words-few-'});
 const td = new TextDecoder();
-let passed = 0;
-const assert = (v, m) => { if (!v) throw Error('FAIL: ' + m); passed++; console.log('  ok', m); };
-const eq = (a, b, m) => {
-  if (JSON.stringify(a) !== JSON.stringify(b)) throw Error(`FAIL: ${m}\n     got  ${JSON.stringify(a)}\n     want ${JSON.stringify(b)}`);
-  passed++;
-  console.log('  ok', m);
-};
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 async function run(cmd, args) {
   const o = await new Deno.Command(cmd, {args, cwd: root, stdout: 'piped', stderr: 'piped'}).output();
   return {code: o.code, out: td.decode(o.stdout), err: td.decode(o.stderr)};
-}
-function freePort() { const l = Deno.listen({hostname: '127.0.0.1', port: 0}); const p = l.addr.port; l.close(); return p; }
-function drain(stream, sink) {
-  (async () => { const r = stream.pipeThrough(new TextDecoderStream()).getReader();
-    for (;;) { const {value, done} = await r.read(); if (done) break; sink.push(value); } })();
 }
 const OWN = 'import sys,hashlib;sys.path.insert(0,"tests");import configguard;s=configguard.snapshot();print(hashlib.sha1(repr(sorted(s.items())).encode()).hexdigest())';
 const ANDROID = 'Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/151.0.0.0 Mobile Safari/537.36';
@@ -73,16 +63,9 @@ const built = await run(PY, ['tests/words_harness.py', 'build', TMP]);
 if (built.code) throw Error('the tree could not be built:\n' + built.err + built.out);
 const shaped = await run(PY, ['-c', SHAPE, 'x', TMP]);
 if (shaped.code) throw Error('the tree could not be shaped:\n' + shaped.err + shaped.out);
-const log = [];
-const PORT = freePort();
-const hub = new Deno.Command(PY, {args: ['tests/words_harness.py', 'serve', TMP, String(PORT)], cwd: root, stdout: 'piped', stderr: 'piped'}).spawn();
-drain(hub.stdout, log); drain(hub.stderr, log);
-const B = `http://127.0.0.1:${PORT}`;
-for (const t = Date.now();;) {
-  try { const r = await fetch(B + '/__activity'); await r.body?.cancel(); if (r.ok) break; } catch (_) {}
-  if (Date.now() - t > 90000) throw Error('the hub did not start:\n' + log.join(''));
-  await sleep(250);
-}
+// the hub over the tree this suite built (TMP): the launcher binds its port and keeps its log
+const srv = await startServer({harness: 'tests/words_harness.py', args: ['serve', TMP, '{port}'], ready: '/__activity', ms: 90000});
+const B = srv.base;
 const KNOWN = [/\/mt\/(en-en|engine)\/meta\.json/, /Failed to load resource: the server responded with a status of 404/];
 const errors = [];
 function watch(page, label) {
@@ -94,10 +77,6 @@ async function shot(page, name) {
   if (!SHOTS) return;
   await Deno.mkdir(SHOTS, {recursive: true});
   await page.screenshot({path: `${SHOTS}/${name}.png`, fullPage: true});
-}
-async function until(f, ms = 10000, what = '') {
-  const t = Date.now();
-  for (;;) { const v = await f(); if (v) return v; if (Date.now() - t > ms) throw Error('FAIL: timed out waiting for ' + what); await sleep(100); }
 }
 let browser, failure, device;
 async function ctxOf(phone) {
@@ -198,16 +177,10 @@ os.unlink(sent)
 `, TMP]);
   if (fetched.code) throw Error('the pack could not be marked fetched:\n' + fetched.err);
   const KEY = 'k'.repeat(40);
-  const DPORT = freePort();
-  device = new Deno.Command(PY, {args: ['tests/words_harness.py', 'serve', TMP, String(DPORT)], cwd: root, stdout: 'piped',
-    stderr: 'piped', env: Object.assign({}, Deno.env.toObject(), {PARSEH_APP: 'android', PARSEH_APP_KEY: KEY})}).spawn();
-  drain(device.stdout, log); drain(device.stderr, log);
-  const D = `http://127.0.0.1:${DPORT}`;
-  for (const t = Date.now();;) {
-    try { const r = await fetch(D + '/__activity', {headers: {cookie: 'parseh_app_key=' + KEY}}); await r.body?.cancel(); if (r.ok) break; } catch (_) {}
-    if (Date.now() - t > 90000) throw Error('the device did not start:\n' + log.join(''));
-    await sleep(250);
-  }
+  // the same tree served again as a device (the app mode): its own server, by the launcher
+  device = await startServer({harness: 'tests/words_harness.py', args: ['serve', TMP, '{port}'], ready: '/__activity', ms: 90000,
+                              env: {PARSEH_APP: 'android', PARSEH_APP_KEY: KEY}});
+  const D = device.base;
   const ctx = await browser.newContext({viewport: {width: 390, height: 844}, deviceScaleFactor: 2, isMobile: true, hasTouch: true,
                                         userAgent: ANDROID});
   await ctx.addCookies([{name: 'parseh_mode', value: 'mobile', url: D}, {name: 'parseh_app_key', value: KEY, url: D}]);
@@ -244,17 +217,16 @@ os.unlink(sent)
 
 console.log('d) nothing went wrong');
 eq(errors, [], 'no page error');
-eq(log.join('').match(/Traceback[^]*/)?.[0] || '', '', 'no traceback from the server');
+eq((srv.log() + (device ? device.log() : '')).match(/Traceback[^]*/)?.[0] || '', '', 'no traceback from the server');
 } catch (e) {
   failure = e;
 } finally {
   await browser?.close();
-  try { hub.kill('SIGTERM'); } catch (_) {}
-  await hub.status;
-  if (device) { try { device.kill('SIGTERM'); } catch (_) {} await device.status; }
+  try { await srv.stop(); } catch (e) { failure = failure || e; }
+  if (device) { try { await device.stop(); } catch (e) { failure = failure || e; } }
   const configAfter = (await run(PY, ['-c', OWN])).out;
   if (configAfter !== configBefore && !failure) failure = Error('FAIL: the checkout\'s config/ changed');
   await Deno.remove(TMP, {recursive: true}).catch(() => {});
 }
-if (failure) { console.log(failure.message || failure); console.log(`${passed} passed, 1 failed`); Deno.exit(1); }
-console.log(`${passed} passed`);
+if (failure) { console.log(failure.message || failure); failed(String(failure.message || failure)); }
+done();

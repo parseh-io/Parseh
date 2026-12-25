@@ -1,5 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 import { chromium } from 'npm:playwright-core@1.52.0';
+import { assert, eq, until, failed, done } from './lib/check.mjs';
+import { startServer } from './lib/server.mjs';
 // Run: CHROME_BIN=/path/to/chrome PARSEH_PYTHON=/path/to/python3 deno run --allow-all tests/words_sets.mjs
 //      WORDS_SHOTS=<dir> saves the screenshots
 //
@@ -24,22 +26,10 @@ const PY = Deno.env.get('PARSEH_PYTHON') || 'python3';
 const SHOTS = Deno.env.get('WORDS_SHOTS') || '';
 const TMP = await Deno.makeTempDir({prefix: 'parseh-words-sets-'});
 const td = new TextDecoder();
-let passed = 0;
-const assert = (v, m) => { if (!v) throw Error('FAIL: ' + m); passed++; console.log('  ok', m); };
-const eq = (a, b, m) => {
-  if (JSON.stringify(a) !== JSON.stringify(b)) throw Error(`FAIL: ${m}\n     got  ${JSON.stringify(a)}\n     want ${JSON.stringify(b)}`);
-  passed++;
-  console.log('  ok', m);
-};
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 async function run(cmd, args) {
   const o = await new Deno.Command(cmd, {args, cwd: root, stdout: 'piped', stderr: 'piped'}).output();
   return {code: o.code, out: td.decode(o.stdout), err: td.decode(o.stderr)};
-}
-function freePort() { const l = Deno.listen({hostname: '127.0.0.1', port: 0}); const p = l.addr.port; l.close(); return p; }
-function drain(stream, sink) {
-  (async () => { const r = stream.pipeThrough(new TextDecoderStream()).getReader();
-    for (;;) { const {value, done} = await r.read(); if (done) break; sink.push(value); } })();
 }
 const OWN = 'import sys,hashlib;sys.path.insert(0,"tests");import configguard;s=configguard.snapshot();print(hashlib.sha1(repr(sorted(s.items())).encode()).hexdigest())';
 const ANDROID = 'Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/151.0.0.0 Mobile Safari/537.36';
@@ -47,16 +37,9 @@ const ANDROID = 'Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 (KH
 const configBefore = (await run(PY, ['-c', OWN])).out;
 const built = await run(PY, ['tests/words_list_harness.py', 'build', TMP]);
 if (built.code) throw Error('the tree could not be built:\n' + built.err + built.out);
-const log = [];
-const PORT = freePort();
-const hub = new Deno.Command(PY, {args: ['tests/words_list_harness.py', 'serve', TMP, String(PORT)], cwd: root, stdout: 'piped', stderr: 'piped'}).spawn();
-drain(hub.stdout, log); drain(hub.stderr, log);
-const B = `http://127.0.0.1:${PORT}`;
-for (const t = Date.now();;) {
-  try { const r = await fetch(B + '/__activity'); await r.body?.cancel(); if (r.ok) break; } catch (_) {}
-  if (Date.now() - t > 90000) throw Error('the hub did not start:\n' + log.join(''));
-  await sleep(250);
-}
+// the hub over the tree this suite built (TMP): the launcher binds its port and keeps its log
+const srv = await startServer({harness: 'tests/words_list_harness.py', args: ['serve', TMP, '{port}'], ready: '/__activity', ms: 90000});
+const B = srv.base;
 const KNOWN = [/\/mt\/(en-en|engine)\/meta\.json/, /Failed to load resource: the server responded with a status of 404/];
 // the second "colours" is refused on purpose (a): the browser logs the door's 400 as a failed resource
 let REFUSED = 0;
@@ -73,10 +56,6 @@ async function shot(page, name, full = false) {
   if (!SHOTS) return;
   await Deno.mkdir(SHOTS, {recursive: true});
   await page.screenshot({path: `${SHOTS}/${name}.png`, fullPage: full});
-}
-async function until(f, ms = 10000, what = '') {
-  const t = Date.now();
-  for (;;) { const v = await f(); if (v) return v; if (Date.now() - t > ms) throw Error('FAIL: timed out waiting for ' + what); await sleep(100); }
 }
 let browser, failure;
 async function ctxOf(kind) {
@@ -99,7 +78,7 @@ const api = async (path, body) => {
   return await r.json();
 };
 const P = 'code=it&gloss=en';
-const toast = (page, re) => until(() => page.locator('.wd-toast').textContent().then(t => re.test(t)).catch(() => false), 8000, 'the line ' + re);
+const toast = (page, re) => until(() => page.locator('.wd-toast').textContent().then(t => re.test(t)).catch(() => false), 'the line ' + re, {ms: 8000});
 const cur = page => page.evaluate(() => window.ParsehWords && ParsehWords.study && ParsehWords.study.current());
 const seqOf = page => page.evaluate(() => window.ParsehWords && ParsehWords.study ? ParsehWords.study.seq() : 0);
 // ANY EXERCISE ANSWERED as a person who does not know the word would: "Show answer" where the exercise has it; else a
@@ -162,7 +141,7 @@ async function computer() {
   await page.fill('[data-wl-set-new-name]', 'colours');
   REFUSED = 1;
   await page.click('[data-wl-set-new-go]');
-  await until(() => page.locator('.wl-sheet-said').textContent().then(t => /already/i.test(t)).catch(() => false), 5000, 'the refusal');
+  await until(() => page.locator('.wl-sheet-said').textContent().then(t => /already/i.test(t)).catch(() => false), 'the refusal', {ms: 5000});
   assert(true, 'a second "colours" is refused in the sheet: ' + await page.locator('.wl-sheet-said').textContent());
   await page.keyboard.press('Escape');
   eq(await page.locator('[data-wl-set]').count(), 1, 'still one set');
@@ -294,7 +273,7 @@ async function computer() {
   console.log('e) studying the set');
   // outside the set: the ordinary session does not start with its words
   page = await open(ctx, '/words/it-en/study', 'study pair');
-  await until(() => cur(page), 10000, 'the first exercise');
+  await until(() => cur(page), 'the first exercise', {ms: 10000});
   const first = await cur(page);
   assert(![W1, W2, W3, W4, 'arancione'].includes(first.unit), 'the ordinary session does not start with the set\'s words (' + first.unit + ')');
   await page.close();
@@ -302,10 +281,9 @@ async function computer() {
   await page.waitForSelector('a[data-wl-set-study]');
   await page.click('[data-wl-set-study]');
   await page.waitForURL(/\/study\?topic=set%3A/);
-  await until(() => cur(page), 10000, 'the set\'s first exercise');
+  await until(() => cur(page), 'the set\'s first exercise', {ms: 10000});
   // the head counts the set whole, arancione (one's own, no level) too: as its card (the integration, a0.8.5)
-  await until(async () => /Colours: 5 words/.test(await page.textContent('[data-wd-choice-said]').catch(() => '')), 8000,
-              'the head "Studying: your set Colours: 5 words." (' + await page.textContent('[data-wd-choice-said]').catch(() => '') + ')');
+  await until(async () => /Colours: 5 words/.test(await page.textContent('[data-wd-choice-said]').catch(() => '')), 'the head "Studying: your set Colours: 5 words." (' + await page.textContent('[data-wd-choice-said]').catch(() => '') + ')', {ms: 8000});
   await shot(page, 'computer-study-set');
   const met = [];
   for (let i = 0; i < 40; i++) {
@@ -315,7 +293,7 @@ async function computer() {
     if (!met.includes(x.unit.split('|')[0])) met.push(x.unit.split('|')[0]);
     const s = await seqOf(page);
     await answerAny(page, 'click');
-    await until(async () => (await seqOf(page)) > s || !(await cur(page)), 8000, 'the next');
+    await until(async () => (await seqOf(page)) > s || !(await cur(page)), 'the next', {ms: 8000});
   }
   eq(met, [W1, W2, W3, 'arancione', W4], 'the set\'s words came in the order put in, every one');
   const after = (await api(`/words/api/sets?${P}`)).sets[0];
@@ -331,7 +309,7 @@ async function computer() {
   await page.fill('[data-wl-set-rename-name]', 'Colori');
   await page.click('[data-wl-set-rename-go]');
   await toast(page, /Renamed: “Colori”/);
-  await until(() => page.locator('[data-wl-set] .wl-set-name').textContent().then(t => t === 'Colori'), 5000, 'the new name');
+  await until(() => page.locator('[data-wl-set] .wl-set-name').textContent().then(t => t === 'Colori'), 'the new name', {ms: 5000});
   assert(true, 'renamed: Colori');
   const before = await schedules();
   await page.click('[data-wl-set-more]');
@@ -394,21 +372,20 @@ try {
   await phone();
   console.log('i) nothing went wrong');
   eq(errors, [], 'no page error');
-  assert(!/Traceback/.test(log.join('')), 'no traceback from the hub');
+  assert(!/Traceback/.test(srv.log()), 'no traceback from the hub');
   eq((await run(PY, ['-c', OWN])).out, configBefore, 'the checkout\'s config/ as it was');
 } catch (e) {
   failure = e;
 } finally {
   try { await browser?.close(); } catch (_) {}
-  try { hub.kill('SIGTERM'); await hub.status; } catch (_) {}
+  try { await srv.stop(); } catch (e) { failure = failure || e; }
   await Deno.remove(TMP, {recursive: true}).catch(() => {});
 }
 if (failure) {
   console.log(failure.message);
   if (errors.length) console.log(errors.join('\n'));
-  const tb = log.join('').split('\n').filter(l => /Traceback|Error/.test(l)).slice(0, 10);
+  const tb = srv.log().split('\n').filter(l => /Traceback|Error/.test(l)).slice(0, 10);
   if (tb.length) console.log(tb.join('\n'));
-  console.log(`\n${passed} passed, then FAILED`);
-  Deno.exit(1);
+  failed(String(failure.message || failure));
 }
-console.log(`\n${passed} passed`);
+done();

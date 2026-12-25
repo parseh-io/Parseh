@@ -1,5 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 import { chromium } from 'npm:playwright-core@1.52.0';
+import { assert, eq, until, failed, done } from './lib/check.mjs';
+import { startServer } from './lib/server.mjs';
 // Run: CHROME_BIN=/path/to/chrome PARSEH_PYTHON=/path/to/python3 deno run --allow-all tests/words_outside.mjs
 //      WORDS_SHOTS=<dir> saves the screenshots
 //
@@ -33,22 +35,10 @@ const PY = Deno.env.get('PARSEH_PYTHON') || 'python3';
 const SHOTS = Deno.env.get('WORDS_SHOTS') || '';
 const TMP = await Deno.makeTempDir({prefix: 'parseh-words-outside-'});
 const td = new TextDecoder();
-let passed = 0;
-const assert = (v, m) => { if (!v) throw Error('FAIL: ' + m); passed++; console.log('  ok', m); };
-const eq = (a, b, m) => {
-  if (JSON.stringify(a) !== JSON.stringify(b)) throw Error(`FAIL: ${m}\n     got  ${JSON.stringify(a)}\n     want ${JSON.stringify(b)}`);
-  passed++;
-  console.log('  ok', m);
-};
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 async function run(cmd, args) {
   const o = await new Deno.Command(cmd, {args, cwd: root, stdout: 'piped', stderr: 'piped'}).output();
   return {code: o.code, out: td.decode(o.stdout), err: td.decode(o.stderr)};
-}
-function freePort() { const l = Deno.listen({hostname: '127.0.0.1', port: 0}); const p = l.addr.port; l.close(); return p; }
-function drain(stream, sink) {
-  (async () => { const r = stream.pipeThrough(new TextDecoderStream()).getReader();
-    for (;;) { const {value, done} = await r.read(); if (done) break; sink.push(value); } })();
 }
 const OWN = 'import sys,hashlib;sys.path.insert(0,"tests");import configguard;s=configguard.snapshot();print(hashlib.sha1(repr(sorted(s.items())).encode()).hexdigest())';
 const ANDROID = 'Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/151.0.0.0 Mobile Safari/537.36';
@@ -56,16 +46,9 @@ const ANDROID = 'Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 (KH
 const configBefore = (await run(PY, ['-c', OWN])).out;
 const built = await run(PY, ['tests/outside_harness.py', 'build', TMP]);
 if (built.code) throw Error('the tree could not be built:\n' + built.err + built.out);
-const log = [];
-const PORT = freePort();
-const hub = new Deno.Command(PY, {args: ['tests/outside_harness.py', 'serve', TMP, String(PORT)], cwd: root, stdout: 'piped', stderr: 'piped'}).spawn();
-drain(hub.stdout, log); drain(hub.stderr, log);
-const B = `http://127.0.0.1:${PORT}`;
-for (const t = Date.now();;) {
-  try { const r = await fetch(B + '/__activity'); await r.body?.cancel(); if (r.ok) break; } catch (_) {}
-  if (Date.now() - t > 90000) throw Error('the hub did not start:\n' + log.join(''));
-  await sleep(250);
-}
+// the hub over the tree this suite built (TMP): the launcher binds its port and keeps its log
+const srv = await startServer({harness: 'tests/outside_harness.py', args: ['serve', TMP, '{port}'], ready: '/__activity', ms: 90000});
+const B = srv.base;
 const KNOWN = [/\/mt\/(en-en|engine)\/meta\.json/, /Failed to load resource: the server responded with a status of 404/];
 const errors = [];
 function watch(page, label) {
@@ -88,10 +71,6 @@ async function darkShot(page, name) {
   await page.evaluate(w => w == null ? document.documentElement.removeAttribute('data-theme')
                                      : document.documentElement.setAttribute('data-theme', w), was);
   await page.emulateMedia({colorScheme: 'light'});
-}
-async function until(f, ms = 10000, what = '') {
-  const t = Date.now();
-  for (;;) { const v = await f(); if (v) return v; if (Date.now() - t > ms) throw Error('FAIL: timed out waiting for ' + what); await sleep(100); }
 }
 let browser, failure;
 async function ctxOf(phone) {
@@ -128,7 +107,7 @@ async function setting(page, key, value) {
   eq((await resp).status(), 200, `setting ${key} = ${value} saved`);
 }
 const studied = async page => {
-  await until(async () => (await cur(page)) || await page.locator('#study-done').isVisible(), 10000, 'an exercise or the end');
+  await until(async () => (await cur(page)) || await page.locator('#study-done').isVisible(), 'an exercise or the end', {ms: 10000});
   return await cur(page);
 };
 
@@ -221,7 +200,7 @@ let pair = await pairPage(desk);
   eq(await pair.locator('[data-coll-changed]').count(), 0, 'their collections are the ones offered: nothing changed');
   const choice = JSON.parse(await Deno.readTextFile(`${TMP}/corpus/es-en.leave.json`));
   assert(JSON.stringify(choice).includes('globalvoices'), 'the choice is kept beside the sentences');
-  const lines = log.join('').split('\n');
+  const lines = srv.log().split('\n');
   const asked = lines.filter(l => /^fake: /.test(l));
   assert(asked.some(l => /stories\/global-asp\.tar\.gz/.test(l)), 'the stories were fetched from the fake server');
   assert(asked.some(l => /commonvoice\/es\.txt/.test(l)), 'Common Voice was asked of the fake server');
@@ -399,7 +378,7 @@ console.log('e4) a file that is not the one written for: not used, and said');
   await Deno.mkdir(`${TMP}/fake/commonvoice`, {recursive: true});
   await Deno.writeTextFile(`${TMP}/fake/commonvoice/es.txt`, line.repeat(Math.ceil(n / line.length)).slice(0, n));
   eq((await Deno.stat(`${TMP}/fake/commonvoice/es.txt`)).size, n, 'served: a file of its very size, with other bytes');
-  const asked = () => log.join('').split('\n').filter(l => /^fake: .*commonvoice\/es\.txt.* 200 /.test(l)).length;
+  const asked = () => srv.log().split('\n').filter(l => /^fake: .*commonvoice\/es\.txt.* 200 /.test(l)).length;
   pair = await pairPage(desk);
   await pair.locator('[data-get-again-failed]').click();
   const sh = sheetOf(pair);
@@ -409,7 +388,7 @@ console.log('e4) a file that is not the one written for: not used, and said');
     const f = pair.locator('[data-coll-failed="commonvoice"]');
     const t = (await f.count()) ? await f.innerText() : '';
     return /not the file this Parseh was written for, so it was not used/.test(t) && t;
-  }, 90000, 'the page to say Common Voice\'s file was not used');
+  }, 'the page to say Common Voice\'s file was not used', {ms: 90000});
   assert(/^Mozilla Common Voice could not be had: /.test(failed), 'the page names it and says why: ' + failed);
   eq(asked(), 1, 'the file was fetched (and answered) once');
   eq(await pair.locator('[data-coll-taken]').evaluateAll(xs => xs.map(x => x.dataset.collTaken)), ['storybooks'],
@@ -436,8 +415,7 @@ const corpusJob = async key => (await (await fetch(B + '/lookup/api/status', {me
   headers: {'Content-Type': 'application/json'}})).json()).jobs?.corpus?.[key];
 // a job started at or after `t0` (seconds) and ended
 async function gotAgain(key, t0) {
-  await until(async () => { const j = await corpusJob(key); return j && (j.started || 0) >= t0 - 1 && !j.running && !j.waiting; },
-              120000, 'the sentences ' + key + ' to be got again');
+  await until(async () => { const j = await corpusJob(key); return j && (j.started || 0) >= t0 - 1 && !j.running && !j.waiting; }, 'the sentences ' + key + ' to be got again', {ms: 120000});
 }
 
 console.log('s1) his exact case on the pages: Persian-English sentences with his six collections, no Mizan');
@@ -526,7 +504,7 @@ c.commit()`;
     if (phone) eq(await sideways(help), 0, where + ': nothing sideways');
     await shot(help, phone ? 'e6-older-phone' : 'e6-older-desk');
     if (phone) { await help.close(); await ctx.close(); continue; }
-    const storiesBefore = log.join('').split('\n').filter(l => /^fake: .*stories\/global-asp\.tar\.gz/.test(l)).length;
+    const storiesBefore = srv.log().split('\n').filter(l => /^fake: .*stories\/global-asp\.tar\.gz/.test(l)).length;
     await row.locator('button[data-get]').click();
     await row.locator('[data-rh-collections]').waitFor();
     eq(await row.locator('[data-rh-coll]').evaluateAll(bs => bs.map(b => [b.dataset.rhColl, b.checked])),
@@ -540,7 +518,7 @@ c.commit()`;
     await help.close();
     const [h2, r2] = await helpRow(desk, 'es', 'corpus:es-en', 'reading help, older, got again');
     eq(await r2.locator('[data-coll-older]').count(), 0, where + ': got again, the line is gone');
-    const storiesAfter = log.join('').split('\n').filter(l => /^fake: .*stories\/global-asp\.tar\.gz/.test(l)).length;
+    const storiesAfter = srv.log().split('\n').filter(l => /^fake: .*stories\/global-asp\.tar\.gz/.test(l)).length;
     eq(storiesAfter, storiesBefore + 1, 'the stories were fetched again');
     await h2.close();
   }
@@ -579,7 +557,7 @@ c.commit()`;
     const dlAfter = await row.locator('[data-rh-dl]').innerText();
     assert(dlAfter !== dlBefore, `${where}: leaving the stories out lowers the download said: ${dlBefore} -> ${dlAfter}`);
     assert((await row.locator('button[data-yes]').innerText()).includes(dlAfter), where + ': and the button says it');
-    const storiesBefore = log.join('').split('\n').filter(l => /^fake: .*stories\//.test(l)).length;
+    const storiesBefore = srv.log().split('\n').filter(l => /^fake: .*stories\//.test(l)).length;
     const t0 = Date.now() / 1000;
     const posted = help.waitForRequest(r => r.url().endsWith('/lookup/api/getcorpus'));
     await row.locator('button[data-yes]').click();
@@ -587,7 +565,7 @@ c.commit()`;
     await gotAgain('es-en', t0);
     const kept = JSON.parse(await Deno.readTextFile(`${TMP}/corpus/es-en.leave.json`)).leave;
     eq(kept, ['globalvoices', 'storybooks'], 'and is the one kept beside the sentences');
-    eq(log.join('').split('\n').filter(l => /^fake: .*stories\//.test(l)).length, storiesBefore, 'the fetch asked for nothing unticked');
+    eq(srv.log().split('\n').filter(l => /^fake: .*stories\//.test(l)).length, storiesBefore, 'the fetch asked for nothing unticked');
     await help.close();
     const [h2, r2] = await helpRow(desk, 'es', 'corpus:es-en', 'reading help, new, got again');
     eq(await r2.locator('[data-coll-new]').count(), 0, where + ': got again, the line is gone (whatever came of Common Voice)');
@@ -682,17 +660,16 @@ print(json.dumps({"ids": len(ids), "missing": len(ids - have)}))`;
 
 console.log('f) nothing went wrong');
 eq(errors, [], 'no page error');
-eq(log.join('').match(/Traceback[^]*/)?.[0] || '', '', 'no traceback from the server');
-eq(log.join('').split('\n').filter(l => /^refused: /.test(l)), [], 'nothing was asked of any address but the fake server');
+eq(srv.log().match(/Traceback[^]*/)?.[0] || '', '', 'no traceback from the server');
+eq(srv.log().split('\n').filter(l => /^refused: /.test(l)), [], 'nothing was asked of any address but the fake server');
 } catch (e) {
   failure = e;
 } finally {
   await browser?.close();
-  try { hub.kill('SIGTERM'); } catch (_) {}
-  await hub.status;
+  try { await srv.stop(); } catch (e) { failure = failure || e; }
   const configAfter = (await run(PY, ['-c', OWN])).out;
   if (configAfter !== configBefore && !failure) failure = Error('FAIL: the checkout\'s config/ changed');
   await Deno.remove(TMP, {recursive: true}).catch(() => {});
 }
-if (failure) { console.log(failure.message || failure); console.log(`${passed} passed, 1 failed`); Deno.exit(1); }
-console.log(`${passed} passed`);
+if (failure) { console.log(failure.message || failure); failed(String(failure.message || failure)); }
+done();

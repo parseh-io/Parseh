@@ -1,5 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 import { chromium } from 'npm:playwright-core@1.52.0';
+import { assert, eq, until, check, failed, done } from './lib/check.mjs';
+import { startServer } from './lib/server.mjs';
 // Run: CHROME_BIN=/path/to/chrome PARSEH_PYTHON=/path/to/python3 deno run --allow-all tests/words_list.mjs
 //      WORDS_SHOTS=<dir> saves the screenshots
 //
@@ -43,22 +45,10 @@ const PY = Deno.env.get('PARSEH_PYTHON') || 'python3';
 const SHOTS = Deno.env.get('WORDS_SHOTS') || '';
 const TMP = await Deno.makeTempDir({prefix: 'parseh-words-list-'});
 const td = new TextDecoder();
-let passed = 0;
-const assert = (v, m) => { if (!v) throw Error('FAIL: ' + m); passed++; console.log('  ok', m); };
-const eq = (a, b, m) => {
-  if (JSON.stringify(a) !== JSON.stringify(b)) throw Error(`FAIL: ${m}\n     got  ${JSON.stringify(a)}\n     want ${JSON.stringify(b)}`);
-  passed++;
-  console.log('  ok', m);
-};
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 async function run(cmd, args) {
   const o = await new Deno.Command(cmd, {args, cwd: root, stdout: 'piped', stderr: 'piped'}).output();
   return {code: o.code, out: td.decode(o.stdout), err: td.decode(o.stderr)};
-}
-function freePort() { const l = Deno.listen({hostname: '127.0.0.1', port: 0}); const p = l.addr.port; l.close(); return p; }
-function drain(stream, sink) {
-  (async () => { const r = stream.pipeThrough(new TextDecoderStream()).getReader();
-    for (;;) { const {value, done} = await r.read(); if (done) break; sink.push(value); } })();
 }
 const OWN = 'import sys,hashlib;sys.path.insert(0,"tests");import configguard;s=configguard.snapshot();print(hashlib.sha1(repr(sorted(s.items())).encode()).hexdigest())';
 const ANDROID = 'Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/151.0.0.0 Mobile Safari/537.36';
@@ -70,16 +60,9 @@ const made = JSON.parse(built.out.trim().split('\n').pop())['it-en'];
 // a pair with a pack and no word at all (h): the Italian pack copied as Italian-French
 await Deno.copyFile(`${TMP}/corpus/it-en.words.db`, `${TMP}/corpus/it-fr.words.db`);
 const ALL = made.learning + made.young + made.mature + made.added + made.known;
-const log = [];
-const PORT = freePort();
-const hub = new Deno.Command(PY, {args: ['tests/words_list_harness.py', 'serve', TMP, String(PORT)], cwd: root, stdout: 'piped', stderr: 'piped'}).spawn();
-drain(hub.stdout, log); drain(hub.stderr, log);
-const B = `http://127.0.0.1:${PORT}`;
-for (const t = Date.now();;) {
-  try { const r = await fetch(B + '/__activity'); await r.body?.cancel(); if (r.ok) break; } catch (_) {}
-  if (Date.now() - t > 90000) throw Error('the hub did not start:\n' + log.join(''));
-  await sleep(250);
-}
+// the hub over the tree this suite built (TMP): the launcher binds its port and keeps its log
+const srv = await startServer({harness: 'tests/words_list_harness.py', args: ['serve', TMP, '{port}'], ready: '/__activity', ms: 90000});
+const B = srv.base;
 const KNOWN = [/\/mt\/(en-en|engine)\/meta\.json/, /Failed to load resource: the server responded with a status of 404/];
 const errors = [];
 function watch(page, label) {
@@ -90,10 +73,6 @@ async function shot(page, name, full = false) {
   if (!SHOTS) return;
   await Deno.mkdir(SHOTS, {recursive: true});
   await page.screenshot({path: `${SHOTS}/${name}.png`, fullPage: full});
-}
-async function until(f, ms = 10000, what = '') {
-  const t = Date.now();
-  for (;;) { const v = await f(); if (v) return v; if (Date.now() - t > ms) throw Error('FAIL: timed out waiting for ' + what); await sleep(100); }
 }
 let browser, failure;
 async function ctxOf(kind) {
@@ -255,7 +234,7 @@ async function forgetting() {
   assert((await said(page)).startsWith(`${ALL - 1} words`), 'the count went down by one');
   await shot(page, 'computer-forgotten', true);
   await page.click('[data-wl-forgot=parola100] [data-wl-bring-back]');
-  await until(async () => (await said(page)).startsWith(`${ALL} words`), 8000, 'the word back');
+  await until(async () => (await said(page)).startsWith(`${ALL} words`), 'the word back', {ms: 8000});
   assert(await Deno.stat(`${TMP}/words/it-en/schedule/parola100.json`).then(() => true, () => false), 'Bring it back: the schedule is back');
   eq(await page.isHidden('[data-wl-forgotten]'), true, 'and "Forgotten recently" is empty again');
   // a word the placement test counted as known
@@ -264,7 +243,7 @@ async function forgetting() {
   const known = await rowsShown(page);
   eq(known.length, made.known, 'How far: known lists the words below the placement marker');
   await page.click(`[data-wl-row-study="${known[0]}"]`);
-  await until(async () => !(await rowsShown(page)).includes(known[0]), 8000, 'the row to leave "known"');
+  await until(async () => !(await rowsShown(page)).includes(known[0]), 'the row to leave "known"', {ms: 8000});
   await page.selectOption('select[data-wl-stage]', '');
   await search(page, known[0]);
   eq(await page.$$eval('[data-wl-table] tbody tr', trs => trs.map(t => t.children[2].textContent)).then(x => x.slice(0, 1)), ['added, waiting'],
@@ -280,7 +259,7 @@ async function narrow() {
   eq(await page.getAttribute('#wl-root', 'data-wl-layout'), 'rows', 'a window 600 wide gets the rows');
   assert(await page.isVisible('[data-wl-filter-open]'), 'the filters behind their button');
   await page.setViewportSize({width: 1100, height: 800});
-  await until(async () => (await page.getAttribute('#wl-root', 'data-wl-layout')) === 'table', 3000, 'the table on widening');
+  await until(async () => (await page.getAttribute('#wl-root', 'data-wl-layout')) === 'table', 'the table on widening', {ms: 3000});
   assert(true, 'widened, the same page turns into the table');
   await ctx.close();
 }
@@ -310,7 +289,7 @@ async function phone() {
   assert(bar[0] >= 0 && bar[1] < 200, 'scrolled down, the search bar stays at the top: ' + bar);
   await shot(page, 'phone-scrolled');
   await page.evaluate(() => window.scrollTo(0, document.scrollingElement.scrollHeight));
-  await until(async () => (await rowsShown(page)).length > 50, 8000, 'more rows at the foot');
+  await until(async () => (await rowsShown(page)).length > 50, 'more rows at the foot', {ms: 8000});
   assert(true, 'scrolled to the foot, the next rows come by themselves');
   // the filters in a sheet
   await page.evaluate(() => window.scrollTo(0, 0));
@@ -544,8 +523,9 @@ async function aboveTheBar() {
     }, [SHEET, inset]);
     // every sheet is looked at before the part fails, so that a red names them all
     const line = `${what}: every button and field at or above ${m.foot} px (sheet ${m.top}–${m.bottom}, body ${m.room} px)`;
-    if (m.top >= 0 && !m.under.length) assert(true, line);
-    else { bad.push(line + ': ' + JSON.stringify(m.under)); console.log('  NOT', line + ': ' + JSON.stringify(m.under)); }
+    const fine = m.top >= 0 && !m.under.length;
+    check(fine, line, m.under);
+    if (!fine) bad.push(line + ': ' + JSON.stringify(m.under));
   }
   async function shut(page) {
     await page.keyboard.press('Escape');
@@ -666,7 +646,7 @@ async function perUnit() {
     if (kind === 'computer') {
       const bank = await Deno.readTextFile(`${dir}/banca%7Cbank.json`);
       await page.locator('[data-wl-row="banca|bank"] [data-wl-again]').click();
-      await until(async () => JSON.parse(await Deno.readTextFile(`${dir}/banca%7Cbank.json`)).again, 8000, 'bank studied again');
+      await until(async () => JSON.parse(await Deno.readTextFile(`${dir}/banca%7Cbank.json`)).again, 'bank studied again', {ms: 8000});
       eq(JSON.parse(await Deno.readTextFile(`${dir}/banca%7Cbench.json`)).again === undefined, true,
          'computer: Study again on the "bank" row moves that unit alone');
       assert(bank !== await Deno.readTextFile(`${dir}/banca%7Cbank.json`), 'computer: and "bank"\'s schedule changed');
@@ -692,17 +672,13 @@ try {
 
 console.log('i) nothing went wrong');
 if (browser) await browser.close();
-try { hub.kill('SIGTERM'); } catch (_) {}
-await hub.status;
-const fails = [];
+try { await srv.stop(); } catch (e) { failed(String(e.message || e)); }
 try {
   eq(errors, [], 'no page threw or logged an error');
-  const out = log.join('');
+  const out = srv.log();
   assert(!/Traceback/.test(out), 'the server printed no traceback' + (/Traceback/.test(out) ? ': ' + out.slice(out.indexOf('Traceback'), out.indexOf('Traceback') + 900) : ''));
   eq((await run(PY, ['-c', OWN])).out, configBefore, 'the checkout\'s config/ is as it was');
-} catch (e) { fails.push(String(e.message || e)); }
-console.log('\n' + passed + ' checks passed');
-if (failure) console.log(failure.stack || failure);
-if (fails.length) console.log('\nFAILED:\n  ' + fails.join('\n  '));
+} catch (e) { failed(String(e.message || e)); }
+if (failure) failed(String(failure.stack || failure));
 await Deno.remove(TMP, {recursive: true}).catch(() => {});
-Deno.exit(failure || fails.length ? 1 : 0);
+done();

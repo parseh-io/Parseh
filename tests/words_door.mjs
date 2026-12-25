@@ -1,5 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 import { chromium } from 'npm:playwright-core@1.52.0';
+import { assert, eq, has, until, still, failed, done } from './lib/check.mjs';
+import { startServer } from './lib/server.mjs';
 // Run: CHROME_BIN=/path/to/chrome PARSEH_PYTHON=/path/to/python3 deno run --allow-all tests/words_door.mjs
 //      WORDS_SHOTS=<dir> saves the screenshots
 //
@@ -50,22 +52,10 @@ const PY = Deno.env.get('PARSEH_PYTHON') || 'python3';
 const SHOTS = Deno.env.get('WORDS_SHOTS') || '';
 const TMP = await Deno.makeTempDir({prefix: 'parseh-words-'});
 const td = new TextDecoder();
-let passed = 0;
-const assert = (v, m) => { if (!v) throw Error('FAIL: ' + m); passed++; console.log('  ok', m); };
-const eq = (a, b, m) => {
-  if (JSON.stringify(a) !== JSON.stringify(b)) throw Error(`FAIL: ${m}\n     got  ${JSON.stringify(a)}\n     want ${JSON.stringify(b)}`);
-  passed++;
-  console.log('  ok', m);
-};
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 async function run(cmd, args) {
   const o = await new Deno.Command(cmd, {args, cwd: root, stdout: 'piped', stderr: 'piped'}).output();
   return {code: o.code, out: td.decode(o.stdout), err: td.decode(o.stderr)};
-}
-function freePort() { const l = Deno.listen({hostname: '127.0.0.1', port: 0}); const p = l.addr.port; l.close(); return p; }
-function drain(stream, sink) {
-  (async () => { const r = stream.pipeThrough(new TextDecoderStream()).getReader();
-    for (;;) { const {value, done} = await r.read(); if (done) break; sink.push(value); } })();
 }
 const OWN = 'import sys,hashlib;sys.path.insert(0,"tests");import configguard;s=configguard.snapshot();print(hashlib.sha1(repr(sorted(s.items())).encode()).hexdigest())';
 const ANDROID = 'Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/151.0.0.0 Mobile Safari/537.36';
@@ -73,16 +63,9 @@ const ANDROID = 'Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 (KH
 const configBefore = (await run(PY, ['-c', OWN])).out;
 const built = await run(PY, ['tests/words_harness.py', 'build', TMP]);
 if (built.code) throw Error('the tree could not be built:\n' + built.err + built.out);
-const log = [];
-const PORT = freePort();
-const hub = new Deno.Command(PY, {args: ['tests/words_harness.py', 'serve', TMP, String(PORT)], cwd: root, stdout: 'piped', stderr: 'piped'}).spawn();
-drain(hub.stdout, log); drain(hub.stderr, log);
-const B = `http://127.0.0.1:${PORT}`;
-for (const t = Date.now();;) {
-  try { const r = await fetch(B + '/__activity'); await r.body?.cancel(); if (r.ok) break; } catch (_) {}
-  if (Date.now() - t > 90000) throw Error('the hub did not start:\n' + log.join(''));
-  await sleep(250);
-}
+// the hub over the tree this suite built (TMP): the launcher binds its port and keeps its log
+const srv = await startServer({harness: 'tests/words_harness.py', args: ['serve', TMP, '{port}'], ready: '/__activity', ms: 90000});
+const B = srv.base;
 const KNOWN = [/\/mt\/(en-en|engine)\/meta\.json/, /Failed to load resource: the server responded with a status of 404/];
 const errors = [];
 function watch(page, label) {
@@ -99,10 +82,6 @@ async function shot(page, name) {
 async function api(path, body) {
   const r = await fetch(B + path, body ? {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify(body)} : {});
   return {status: r.status, json: await r.json().catch(() => null)};
-}
-async function until(f, ms = 10000, what = '') {
-  const t = Date.now();
-  for (;;) { const v = await f(); if (v) return v; if (Date.now() - t > ms) throw Error('FAIL: timed out waiting for ' + what); await sleep(100); }
 }
 const bin = Deno.env.get('CHROME_BIN');
 let browser, failure;
@@ -155,7 +134,7 @@ const seqOf = page => page.evaluate(() => window.ParsehWords && ParsehWords.stud
 async function nextOne(page) {
   const s = await seqOf(page);
   await page.locator('#btn-next').click();
-  await until(async () => (await seqOf(page)) > s && await cur(page), 8000, 'the next exercise');
+  await until(async () => (await seqOf(page)) > s && await cur(page), 'the next exercise', {ms: 8000});
   return await cur(page);
 }
 /* The line under a cloze's bank, where it is drawn: its words, under the bank, inside the screen; null where none is. */
@@ -167,8 +146,8 @@ const bankHint = page => page.evaluate(() => {
   const b = bank.getBoundingClientRect(), r = h.getBoundingClientRect();
   return {text: h.textContent.trim(), under: r.top >= b.bottom - 1, inside: r.left >= 0 && r.right <= innerWidth};
 });
-const toast = (page, re) => until(() => page.locator('.wd-toast').textContent().then(t => re.test(t)).catch(() => false), 8000, 'the line ' + re);
-const verdict = (page, re) => until(() => page.locator('#study-result').textContent().then(t => re.test(t)).catch(() => false), 8000, 'the verdict ' + re);
+const toast = (page, re) => until(() => page.locator('.wd-toast').textContent().then(t => re.test(t) && t).catch(() => false), 'the line ' + re, {ms: 8000});
+const verdict = (page, re) => until(() => page.locator('#study-result').textContent().then(t => re.test(t) && t).catch(() => false), 'the verdict ' + re, {ms: 8000});
 
 try {
 browser = await chromium.launch({executablePath: bin, headless: true});
@@ -240,7 +219,7 @@ const desk = await ctxOf('desk', 'it');
   await page.locator('.wd-sheet .wd-x').click();
   await page.goto(B + '/words/ja-en/');
   await page.locator('[data-wd-build]').click();
-  await until(() => page.locator('[data-wd-build-line] span').textContent().then(t => /Reading the sentences/.test(t)).catch(() => false), 8000, 'the build\'s line');
+  await until(() => page.locator('[data-wd-build-line] span').textContent().then(t => /Reading the sentences/.test(t)).catch(() => false), 'the build\'s line', {ms: 8000});
   assert(true, 'Build the practice pack: the task\'s line is drawn ("Reading the sentences …")');
   await page.waitForSelector('[data-levels] li', {timeout: 20000});
   assert(true, 'and when it is done the pair has its levels');
@@ -266,7 +245,7 @@ console.log('c) settings and + Add a word');
   eq(await page.locator('.wd-sheet-head h2').textContent(), 'The placement test', 'and so does its sheet');
   await page.locator('.wd-sheet .wd-x').click();
   await page.locator('[data-setting="cards"] select').selectOption('flip');
-  await until(async () => (await api('/words/api/state?code=it&gloss=en')).json.settings.cards === 'flip', 5000, 'the setting');
+  await until(async () => (await api('/words/api/state?code=it&gloss=en')).json.settings.cards === 'flip', 'the setting', {ms: 5000});
   assert(true, 'a setting changed on the page is the store\'s (cards: flip)');
   await page.locator('[data-wd-add-here]').click();
   const q = page.locator('[data-add-q]');
@@ -278,7 +257,7 @@ console.log('c) settings and + Add a word');
   eq(await page.locator('.wd-cand .wd-chip').allTextContents(), ['apple'], 'its translations as chips');
   await page.locator('.wd-cand .wd-chip').first().click();
   await page.locator('[data-add-go]').click();
-  await until(() => page.locator('[data-add-q]').inputValue().then(v => v === ''), 5000, 'the field emptied');
+  await until(() => page.locator('[data-add-q]').inputValue().then(v => v === ''), 'the field emptied', {ms: 5000});
   assert(true, 'added, and the field is empty for the next one');
   await q.fill('mela');
   await page.locator('[data-add-look]').click();
@@ -299,7 +278,7 @@ console.log('d) studying');
   // a mouse's drag off, so the bank is answered through the blank's cloud, as a finger answers it
   await page.evaluate(() => { try { localStorage.setItem('parseh_exercise_drag', '0'); } catch (e) {} });
   await page.reload();
-  await until(() => cur(page), 10000, 'the first exercise');
+  await until(() => cur(page), 'the first exercise', {ms: 10000});
   let r = await cur(page);
   eq([r.kind, r.unit, r.graded], ['added', 'mela', 'self'], 'the word added by hand comes first, as a flip card (the setting)');
   await page.locator('#btn-show').click();
@@ -307,8 +286,7 @@ console.log('d) studying');
   const ivl = await page.locator('#rating-bar [data-rating="good"] .dk-ivl').textContent();
   assert(ivl.length > 0, 'Show answer: the four ratings, each with its interval (Good: ' + ivl + ')');
   await page.locator('#rating-bar [data-rating="good"]').click();
-  await verdict(page, /^Good/);
-  assert(true, 'rated Good, and said so');
+  has(await verdict(page, /^Good/), /^Good/, 'rated Good, and said so');
   // COMPREHENSION FIRST LASTS (lane L, point 5): the pair's first answer leaves its Settings at "from the word to
   // the meaning" -- it does not end there -- and the learner turns to production on the pair's page
   {
@@ -318,7 +296,7 @@ console.log('d) studying');
     const sel = p2.locator('[data-setting="direction"] select');
     eq(await sel.inputValue(), 'comprehension', 'after the first answer the pair stays from the word to the meaning, its Settings say so');
     await sel.selectOption('production');
-    await until(async () => (await api('/words/api/state?code=it&gloss=en')).json.settings.direction === 'production', 5000, 'production');
+    await until(async () => (await api('/words/api/state?code=it&gloss=en')).json.settings.direction === 'production', 'production', {ms: 5000});
     await p2.close();
   }
   const met = new Set(['flashcard']);
@@ -338,26 +316,22 @@ console.log('d) studying');
       await picks.nth(wrong ? words.findIndex(x => x !== r.answer) : words.indexOf(r.answer)).click();
       await page.locator('#btn-check').click();
       if (wrong) {
-        await verdict(page, /^Not quite\. The answer: /);
-        assert(true, 'a bank cloze answered wrong: "Not quite", with the answer');
+        has(await verdict(page, /^Not quite\. The answer: /), /^Not quite\. The answer: /, 'a bank cloze answered wrong: "Not quite", with the answer');
         await page.locator('#btn-override').click();
-        await verdict(page, /^Counted as right\. (Good|Easy)/);
-        assert(true, '"I was right" counts it as right, in one tap');
+        has(await verdict(page, /^Counted as right\. (Good|Easy)/), /^Counted as right\. (Good|Easy)/, '"I was right" counts it as right, in one tap');
         const w = (await api('/words/api/word?code=it&gloss=en&key=' + encodeURIComponent(r.unit))).json;
         assert(w.units.some(u => u.answers >= 1), 'and the answer is in the word\'s schedule at once');
         wrongDone = true;
         // the rest in the other direction: from the word to its meaning
         await api('/words/api/settings', {code: 'it', gloss: 'en', changes: {direction: 'comprehension'}});
       } else {
-        await verdict(page, /^Right\. (Easy|Good)/);
-        assert(true, 'a bank cloze answered through the blank\'s cloud: Right');
+        has(await verdict(page, /^Right\. (Easy|Good)/), /^Right\. (Easy|Good)/, 'a bank cloze answered through the blank\'s cloud: Right');
       }
       met.add('bank');
     } else if (prim === 'choice') {
       await page.locator('#study-stage .ex-option[data-correct="1"]').first().click();
       await page.locator('#btn-check').click();
-      await verdict(page, /^Right\./);
-      assert(true, 'a meaning choice (form ' + r.form + '): Right');
+      has(await verdict(page, /^Right\./), /^Right\./, 'a meaning choice (form ' + r.form + '): Right');
       met.add('choice');
     } else if (prim === 'flashcard') {
       await page.locator('#btn-show').click();
@@ -379,8 +353,8 @@ console.log('d) studying');
   for (let n = 0; n < 20 && !fromTatoeba(r); n++) {
     const seq = await page.evaluate(() => ParsehWords.study.seq());
     await page.locator('#btn-skip').click();
-    await until(async () => (await page.evaluate(() => ParsehWords.study.seq())) > seq, 8000, 'the next exercise');
-    r = await until(() => cur(page), 8000, 'an exercise');
+    await until(async () => (await page.evaluate(() => ParsehWords.study.seq())) > seq, 'the next exercise', {ms: 8000});
+    r = await until(() => cur(page), 'an exercise', {ms: 8000});
   }
   assert(fromTatoeba(r), 'an exercise made from a Tatoeba sentence (' + r.unit + ', form ' + r.form + ')');
   await page.locator('#btn-origin').click();
@@ -391,15 +365,15 @@ console.log('d) studying');
   eq(await page.locator('.wd-sheet a', {hasText: 'The word’s page'}).count(), 1, 'and a link to the word\'s page');
   await shot(page, 'e1-origin');
   // Escape closes the sheet and gives the focus back to the ⓘ that opened it (a0.8.5's look-and-use review)
-  await until(() => page.evaluate(() => !!(document.activeElement && document.activeElement.closest('.wd-sheet'))), 4000, 'the focus in the sheet');
+  await until(() => page.evaluate(() => !!(document.activeElement && document.activeElement.closest('.wd-sheet'))), 'the focus in the sheet', {ms: 4000});
   await page.keyboard.press('Escape');
-  await until(() => page.locator('.wd-sheet').count().then(n => n === 0), 4000, 'the sheet closed by Escape');
+  await until(() => page.locator('.wd-sheet').count().then(n => n === 0), 'the sheet closed by Escape', {ms: 4000});
   eq(await page.evaluate(() => document.activeElement && document.activeElement.id), 'btn-origin', 'Escape gives the focus back to the ⓘ');
   // and Enter on the ⓘ opens it again: a focused button's Enter is its own, not the page's Check
   const judged = () => page.evaluate(() => (document.querySelector('#study-result') || {}).textContent || '');
   const judgedBefore = await judged();
   await page.keyboard.press('Enter');
-  await until(() => page.locator('.wd-sheet').count().then(n => n === 1), 4000, 'Enter on the focused ⓘ opens its sheet');
+  await until(() => page.locator('.wd-sheet').count().then(n => n === 1), 'Enter on the focused ⓘ opens its sheet', {ms: 4000});
   eq(await judged(), judgedBefore, 'and checks nothing');
   await page.locator('.wd-sheet [data-keep]').click();
   await page.waitForSelector('.wd-sheet [data-deck]');
@@ -417,9 +391,9 @@ console.log('d) studying');
   await toast(page, /will not be used again/);
   const word = (await api('/words/api/word?code=it&gloss=en&key=' + encodeURIComponent(unit))).json;
   assert(word.sentences.some(s => s.ref === ref && s.blocked), 'Bad sentence: that pair is on the blocked list (' + ref + ')');
-  await until(async () => { const c = await cur(page); return c && c.sentence !== ref ? c : null; }, 8000, 'a new exercise');
+  await until(async () => { const c = await cur(page); return c && c.sentence !== ref ? c : null; }, 'a new exercise', {ms: 8000});
   await sleep(200);
-  assert(true, 'and a new exercise comes, not from that sentence');
+  assert((await cur(page)).sentence !== ref, 'and a new exercise comes, not from that sentence');
   await page.close();
 }
 
@@ -448,8 +422,7 @@ console.log('f) a word\'s page');
   await page.locator('[data-keep-ref]').first().click();
   await page.waitForSelector('.wd-sheet [data-keep-go]');
   await page.locator('.wd-sheet [data-keep-go]').click();
-  await toast(page, /^Copied into Words · Italian\.$/);
-  assert(true, 'Copy into a deck… from the word\'s page goes into the same deck');
+  has(await toast(page, /^Copied into Words · Italian\.$/), /^Copied into Words · Italian\.$/, 'Copy into a deck… from the word\'s page goes into the same deck');
   await page.close();
 }
 
@@ -513,7 +486,7 @@ console.log('g) a phone');
   assert(Math.abs(sh.y + sh.height - 844) <= 2, 'the sheet comes up from the foot of the screen');
   await page.locator('.wd-x').tap();
   const st = await open(ctx, '/words/it-en/study', 'phone study');
-  await until(() => cur(st), 10000, 'an exercise');
+  await until(() => cur(st), 'an exercise', {ms: 10000});
   eq(await sideways(st), 0, 'the study page at 390px: nothing sideways');
   assert(await st.locator('#btn-origin').isVisible(), 'the ⓘ is on the answer bar');
   await shot(st, 'g1-phone-study');
@@ -559,11 +532,11 @@ console.log('g) a phone');
   // pair asks from the meaning to the word for it (a cloze), and is put back as it was
   await api('/words/api/settings', {code: 'it', gloss: 'en', changes: {direction: 'production', typed: false}});
   const cz = await open(ctx, '/words/it-en/study', 'phone cloze');
-  await until(() => cur(cz), 10000, 'an exercise');
+  await until(() => cur(cz), 'an exercise', {ms: 10000});
   for (let n = 0; n < 30 && !(await cz.locator('#study-stage .exercise[data-subtype="fill-blanks"] .ex-bank').count()); n++) {
     const s = await seqOf(cz);
     await cz.locator('#btn-skip').tap();
-    await until(async () => (await seqOf(cz)) > s && await cur(cz), 8000, 'the next exercise');
+    await until(async () => (await seqOf(cz)) > s && await cur(cz), 'the next exercise', {ms: 8000});
   }
   eq(await bankHint(cz), {text: 'Tap a blank to choose its word.', under: true, inside: true},
      'a phone: one line under a cloze\'s bank, the blanks are what is tapped');
@@ -596,7 +569,7 @@ console.log('j) reading and transliteration, keep on form 1, added first, typed 
   }
   async function studyFirst(ctx, path, label) {
     const page = await open(ctx, path, label);
-    await until(() => cur(page), 10000, 'the first exercise');
+    await until(() => cur(page), 'the first exercise', {ms: 10000});
     return page;
   }
 
@@ -651,8 +624,7 @@ console.log('j) reading and transliteration, keep on form 1, added first, typed 
   eq([(await cur(page)).unit, (await cur(page)).form], ['cane', 4], 'the study page draws the same full sentence');
   await page.locator('#study-stage .ex-translate-input').fill('Sul divano rosso dorme il cane.');
   await page.locator('#btn-check').click();
-  await verdict(page, /^Right\./);
-  assert(true, 'a second human translation typed whole is right');
+  has(await verdict(page, /^Right\./), /^Right\./, 'a second human translation typed whole is right');
   await page.close();
 
   // KEEP ON FORM 1, on the word's page: production stays on the bank cloze, whatever the stage
@@ -661,7 +633,7 @@ console.log('j) reading and transliteration, keep on form 1, added first, typed 
   eq(await kb.textContent(), 'Let me choose this word, not type it', 'the word\'s page offers to choose the word, not type it');
   eq(await page.locator('[data-wd-form1-say]').textContent(), 'You type this word once you know it a little.', 'and says what is on now');
   await kb.click();
-  await until(() => kb.textContent().then(t => t === 'Ask me to type this word again'), 5000, 'the button turned');
+  await until(() => kb.textContent().then(t => t === 'Ask me to type this word again'), 'the button turned', {ms: 5000});
   eq(await page.locator('[data-wd-form1-say]').textContent(), 'You choose this word from four, and never type it.', 'the line says what is on now');
   let w = (await api('/words/api/word?code=it&gloss=en&key=cane')).json;
   assert(w.units.every(u => u.form1), 'kept in the word\'s schedule file');
@@ -733,8 +705,7 @@ console.log('j) reading and transliteration, keep on form 1, added first, typed 
   await page.waitForSelector('.wd-cand [data-own]');
   await page.locator('.wd-cand [data-own]').fill('a bunch of grapes');
   await page.locator('[data-add-go]').click();
-  await toast(page, new RegExp('^Added: ' + ADDED + ' — it comes first in the next session\\.$'));
-  assert(true, 'added: "it comes first in the next session"');
+  has(await toast(page, new RegExp('^Added: ' + ADDED + ' — it comes first in the next session\\.$')), new RegExp('^Added: ' + ADDED + ' — it comes first in the next session\\.$'), 'added: "it comes first in the next session"');
   await page.close();
   page = await studyFirst(desk, '/words/it-en/study', 'added first');
   r = await cur(page);
@@ -844,22 +815,20 @@ console.log('j) reading and transliteration, keep on form 1, added first, typed 
       const said = await page.locator('#wd-hint').textContent();
       assert((await page.locator('#wd-hint').innerHTML()).trim() && !/It begins with/.test(said), where + ': the page\'s Hint gives its own and does not say the first letter twice: ' + said);
       await page.reload();
-      await until(() => cur(page), 10000, 'the exercise again');
+      await until(() => cur(page), 'the exercise again', {ms: 10000});
     }
     await (where === 'app' ? inner.tap() : inner.click());
     if (where === 'computer') {
       await page.locator('#study-stage .ex-typed-input').fill((await cur(page)).answer);
       await page.locator('#btn-check').click();
-      await verdict(page, /^Right, after the hint\. Hard/);
-      assert(true, where + ': a right answer after the exercise\'s own Hint is "Right, after the hint. Hard"');
+      has(await verdict(page, /^Right, after the hint\. Hard/), /^Right, after the hint\. Hard/, where + ': a right answer after the exercise\'s own Hint is "Right, after the hint. Hard"');
     } else {
       // and "I was right" after it is right after the hint too
       await page.locator('#study-stage .ex-typed-input').fill('qqq');
       await page.locator('#btn-check').tap();
       await verdict(page, /^Not quite\./);
       await page.locator('#btn-override').tap();
-      await verdict(page, /^Counted as right\. Hard/);
-      assert(true, where + ': "I was right" after the exercise\'s own Hint is "Counted as right. Hard"');
+      has(await verdict(page, /^Counted as right\. Hard/), /^Counted as right\. Hard/, where + ': "I was right" after the exercise\'s own Hint is "Counted as right. Hard"');
     }
     eq((await api('/words/api/word?code=it&gloss=en&key=cane')).json.units[0].state, 'review', where + ': and the store has it');
     await page.close();
@@ -896,12 +865,12 @@ console.log('j) reading and transliteration, keep on form 1, added first, typed 
       await page.evaluate(() => { document.documentElement.removeAttribute('data-theme'); document.body.removeAttribute('data-theme'); });
       await page.emulateMedia({colorScheme: 'light'});
     } else console.log('     (no other words for this exercise: the grey not checked here)');
-    await page.route('**/words/api/answer', async route => { await sleep(1500); await route.continue(); });
+    await page.route('**/words/api/answer', async route => { await sleep(1500); await route.continue(); });   // the answer's write held 1.5 s: Next is pressed while it is on its way
     const s0 = await seqOf(page);
     await page.locator('#btn-override').click();
     assert(await page.locator('#btn-override').isDisabled(), '"I was right" shows at once that it was taken (pressed, not pressed twice)');
     await page.locator('#btn-next').click();
-    await until(async () => (await seqOf(page)) > s0 && await cur(page), 10000, 'Next, pressed while the answer was written, goes on');
+    await until(async () => (await seqOf(page)) > s0 && await cur(page), 'Next, pressed while the answer was written, goes on', {ms: 10000});
     assert(true, 'Next pressed while the answer is being written goes on once it is');
     const after = (await api('/words/api/word?code=it&gloss=en&key=cane')).json.units[0];
     eq([after.answers - before, after.state], [1, 'review'], 'and the answer was written once, counted as right');
@@ -917,8 +886,7 @@ console.log('j) reading and transliteration, keep on form 1, added first, typed 
     page = await studyFirst(desk, '/words/fa-en/study', 'the spoken twin');
     await page.locator('#study-stage input').first().fill('نون');
     await page.locator('#btn-check').click();
-    await verdict(page, /^The same word, spelt as it is said or as it is written: type it as it is spelt here\.$/);
-    assert(true, 'the spoken twin is said to be the same word, never "another word is wanted"');
+    has(await verdict(page, /^The same word, spelt as it is said or as it is written: type it as it is spelt here\.$/), /^The same word, spelt as it is said or as it is written: type it as it is spelt here\.$/, 'the spoken twin is said to be the same word, never "another word is wanted"');
     eq(await page.locator('#study-result').getAttribute('class'), 'dk-result near', 'and it is drawn as a second try, not as a miss');
     await page.close();
     await Deno.remove(sched('fa-en', 'نان')).catch(() => {});   // the Persian checks below draw their own words
@@ -934,7 +902,8 @@ console.log('j) reading and transliteration, keep on form 1, added first, typed 
     await page.locator('#study-stage .ex-typed-input').fill('qqq');
     await page.locator('#btn-check').tap();
     await verdict(page, /^Not quite\./);
-    await sleep(1200);
+    await still(() => page.evaluate(() => [scrollY, Math.round(document.querySelector('#study-result').getBoundingClientRect().top)]),
+                'the page scrolled to the verdict', {quiet: 300});
     const m = await page.evaluate(() => {
       const bar = document.querySelector('.dk-answerbar').getBoundingClientRect().top;
       const last = document.querySelector('[data-wd-self-rate]') || document.querySelector('#study-result');
@@ -957,7 +926,7 @@ console.log('j) reading and transliteration, keep on form 1, added first, typed 
   assert(fresh, 'a word never studied: ' + fresh);
   page = await open(desk, '/words/it-en/word/' + fresh, 'word form1 fresh');
   await page.locator('[data-wd-form1]').click();
-  await until(() => page.locator('[data-wd-form1]').textContent().then(t => t === 'Ask me to type this word again'), 5000, 'chosen, not typed');
+  await until(() => page.locator('[data-wd-form1]').textContent().then(t => t === 'Ask me to type this word again'), 'chosen, not typed', {ms: 5000});
   await page.goto(B + '/words/it-en/');
   const addOne = async (word, own) => {
     await page.locator('[data-add-q]').fill(word);
@@ -968,7 +937,7 @@ console.log('j) reading and transliteration, keep on form 1, added first, typed 
     await page.evaluate(() => { const t = document.querySelector('.wd-toast'); if (t) t.textContent = ''; });   // the last one's line
     await page.locator('.wd-cand [data-add-go]').click();
     await until(async () => await page.locator('.wd-cand [data-already]').count() ||
-      /^Added: /.test(await page.locator('.wd-toast').textContent().catch(() => '')), 8000, 'added or already');
+      /^Added: /.test(await page.locator('.wd-toast').textContent().catch(() => '')), 'added or already', {ms: 8000});
     return await page.locator('.wd-cand [data-already]').count() ? 'already' : 'added';
   };
   await page.locator('[data-wd-add-here]').click();
@@ -978,7 +947,7 @@ console.log('j) reading and transliteration, keep on form 1, added first, typed 
   // ALREADY, FOUND BY A PLAIN ADD (point 4b): a word the door's list does not have, typed with its meaning
   await page.locator('[data-add-q]').fill('');
   eq(await addOne('zzqparola', 'a made-up word'), 'added', 'a word the door does not know, with the meaning typed');
-  await until(() => page.locator('[data-add-q]').inputValue().then(v => v === ''), 5000, 'the field emptied');
+  await until(() => page.locator('[data-add-q]').inputValue().then(v => v === ''), 'the field emptied', {ms: 5000});
   eq(await addOne('zzqparola', 'a made-up word'), 'already', 'added again: the door says so');
   assert(/You added this word already: it comes first in the next session\./.test(await page.locator('.wd-cand [data-already]').textContent()),
          'a word added and not yet shown: it comes first already, with no review to bring forward');
@@ -1003,7 +972,7 @@ console.log('j) reading and transliteration, keep on form 1, added first, typed 
     // a0.8.5 (the seven points, 5): an address with a level is kept as the pair's choice; Every level chosen again
     await api('/words/api/settings', {code: 'it', gloss: 'en', changes: {study_choice: null}});
     await st.goto(B + '/words/it-en/study');
-    await until(() => cur(st), 10000, 'the whole pair');
+    await until(() => cur(st), 'the whole pair', {ms: 10000});
     assert(/review/.test(await st.locator('#study-counts').textContent()), 'the whole pair counts them');
     await ctx.close();
   }
@@ -1019,7 +988,8 @@ console.log('j) reading and transliteration, keep on form 1, added first, typed 
     await st.setViewportSize({width: 390, height: 360});
     await st.evaluate(() => { document.activeElement.blur(); scrollTo(0, 0); });
     await st.locator('#study-stage .ex-translate-input').tap();
-    await sleep(900);
+    await still(() => st.evaluate(() => [scrollY, Math.round(document.querySelector('#study-stage .ex-translate-input').getBoundingClientRect().top)]),
+                'the page scrolled to the field', {quiet: 300});
     const g = await st.evaluate(() => {
       const top = document.querySelector('.m-topbar').getBoundingClientRect().bottom;
       const bar = document.querySelector('.dk-answerbar').getBoundingClientRect().top;
@@ -1074,8 +1044,8 @@ console.log('j) reading and transliteration, keep on form 1, added first, typed 
       eq(await page.locator('.dk-answerbar [data-wd-add]').textContent(), '+ Add a word', where + ': + Add a word says what it adds');
       assert(Math.abs(info.y - add.y) < 1 && Math.abs(info.w - add.w) < 1.5 && add.w >= 150,
              where + ': ⓘ and + Add a word share a row in two equal cells: ' + JSON.stringify([info, add]));
-      const check = await rect(page, '#btn-check');
-      assert(check.y > info.y + info.h - 1, where + ': Check is under them, at the foot');
+      const chk = await rect(page, '#btn-check');
+      assert(chk.y > info.y + info.h - 1, where + ': Check is under them, at the foot');
       // a line said with no sheet open stands above the bar (9)
       await page.locator('#btn-check').tap();
       await toast(page, /^Type your answer first\.$/);
@@ -1088,12 +1058,12 @@ console.log('j) reading and transliteration, keep on form 1, added first, typed 
       // THE KEYBOARD UP (17): the page left 360 px high with the field focused; ⓘ and + Add a word fold away, Check stays
       await f.focus();
       await page.setViewportSize({width: 390, height: 360});
-      await until(() => page.locator('#btn-origin').isHidden(), 4000, 'the top row folded');
+      await until(() => page.locator('#btn-origin').isHidden(), 'the top row folded', {ms: 4000});
       assert(await page.locator('.dk-answerbar [data-wd-add]').isHidden() && await page.locator('#btn-check').isVisible(),
              where + ': with the keyboard up, ⓘ and + Add a word fold away and Check stays');
       await page.setViewportSize({width: 390, height: 844});
       await f.blur();
-      await until(() => page.locator('#btn-origin').isVisible(), 4000, 'the top row back');
+      await until(() => page.locator('#btn-origin').isVisible(), 'the top row back', {ms: 4000});
       // a wrong answer: "I was right" a whole row of its own, padded, and Next where Check was (7)
       await f.fill('xyz.');
       const before = await rect(page, '#btn-check');
@@ -1162,7 +1132,7 @@ console.log('j) reading and transliteration, keep on form 1, added first, typed 
            where + ': the pictogram\'s credit in plain words: ' + text.replace(/\s+/g, ' '));
     eq((text.match(/CC BY-NC-SA/g) || []).length, 1, where + ': its licence said once');
     await st.locator('.wd-sheet [data-wd-form1]').tap();
-    await until(() => st.locator('.wd-sheet [data-wd-form1]').textContent().then(t => t === 'Ask me to type this word again'), 5000, 'the toggle turned');
+    await until(() => st.locator('.wd-sheet [data-wd-form1]').textContent().then(t => t === 'Ask me to type this word again'), 'the toggle turned', {ms: 5000});
     await toast(st, /^From its next exercise on, you choose this word from four\.$/);
     eq(await st.evaluate(() => !!document.querySelector('.wd-sheet .wd-toast')), true, where + ': what it did is said in the sheet');
     eq(await under(st, '.wd-toast'), [], where + ': over none of its buttons');
@@ -1181,7 +1151,7 @@ console.log('j) reading and transliteration, keep on form 1, added first, typed 
     eq(bad, ['rgb(23, 18, 20)', 'rgb(231, 155, 132)'], where + ': a fault\'s line in the dark theme is dark on light red');
     await st.evaluate(() => document.body.removeAttribute('data-theme'));
     await st.locator('.wd-sheet [data-wd-form1]').tap();
-    await until(() => st.locator('.wd-sheet [data-wd-form1]').textContent().then(t => t === 'Let me choose this word, not type it'), 5000, 'and back');
+    await until(() => st.locator('.wd-sheet [data-wd-form1]').textContent().then(t => t === 'Let me choose this word, not type it'), 'and back', {ms: 5000});
     await st.locator('.wd-sheet .wd-x').tap();
     await ctx.close();
   }
@@ -1246,15 +1216,14 @@ console.log('j) a computer asks no other computer for a pack; a corpus fetched a
   await page.waitForSelector('[data-levels] li');
   const r = await api('/lookup/api/getcorpus', {code: 'it', gloss: 'en'});
   eq(r.status, 200, 'the Italian sentences fetched again (the reading help\'s Rebuild)');
-  await until(async () => { const b = (await api('/words/api/build?code=it&gloss=en')).json.build; return b && b.state === 'running'; },
-              15000, 'the pack\'s build after the corpus');
+  await until(async () => { const b = (await api('/words/api/build?code=it&gloss=en')).json.build; return b && b.state === 'running'; }, 'the pack\'s build after the corpus', {ms: 15000});
   assert(true, 'once the corpus is fetched, the pack\'s build follows as a task');
   await page.reload();
-  await until(() => page.locator('[data-wd-build-line] span').textContent().then(t => /Reading the sentences/.test(t)).catch(() => false), 8000, 'the build\'s line');
+  await until(() => page.locator('[data-wd-build-line] span').textContent().then(t => /Reading the sentences/.test(t)).catch(() => false), 'the build\'s line', {ms: 8000});
   assert(true, 'the pair\'s page draws its progress');
   const act = JSON.stringify((await api('/__activity')).json || {});
   assert(/practice pack/.test(act), 'and it is on the activity list, as every long work is: ' + act.slice(0, 300));
-  await until(async () => (await api('/words/api/state?code=it&gloss=en')).json.pack.state === 'current', 20000, 'the pack current');
+  await until(async () => (await api('/words/api/state?code=it&gloss=en')).json.pack.state === 'current', 'the pack current', {ms: 20000});
   await page.waitForSelector('[data-pack-state="current"]', {timeout: 20000}).catch(async e => {
     throw Error('FAIL: the page after the rebuild: ' + await page.locator('[data-status]').textContent() + ' / ' +
                 JSON.stringify((await api('/words/api/state?code=it&gloss=en')).json.pack));
@@ -1317,8 +1286,7 @@ else:
   assert(/This computer has .* free\./.test(await page.locator('.wd-sheet [data-room]').textContent()), 'and the room left');
   await shot(page, 'k1-dict-again-sheet');
   await page.locator('.wd-sheet [data-wd-dict-go]').click();
-  await until(() => page.locator('[data-wd-dict-line]').textContent().then(t => t.trim().length > 0).catch(() => false), 8000,
-              'the job\'s line');
+  await until(() => page.locator('[data-wd-dict-line]').textContent().then(t => t.trim().length > 0).catch(() => false), 'the job\'s line', {ms: 8000});
   assert(true, 'pressed: the job\'s line is drawn while it runs: ' + await page.locator('[data-wd-dict-line]').textContent().catch(() => ''));
   await page.waitForSelector('[data-wd-dict-get]', {state: 'detached', timeout: 30000});
   const after = await dictHas('it');
@@ -1339,8 +1307,7 @@ else:
   eq(await dictHas('ca'), null, 'no Catalan dictionary before');
   await shot(page, 'k2-thin-build');
   await page.locator('[data-wd-build]').click();
-  await until(() => page.locator('[data-wd-build-line] span').textContent().then(t => /Getting the dictionary for Catalan/.test(t)).catch(() => false),
-              10000, 'the dictionary\'s line');
+  await until(() => page.locator('[data-wd-build-line] span').textContent().then(t => /Getting the dictionary for Catalan/.test(t)).catch(() => false), 'the dictionary\'s line', {ms: 10000});
   assert(true, 'pressed: the build\'s line says it is getting the dictionary first');
   await page.waitForSelector('[data-levels] li', {timeout: 30000});
   const ca = await dictHas('ca');
@@ -1377,19 +1344,15 @@ await desk.close();
 
 console.log('i) nothing went wrong');
 if (browser) await browser.close();
-try { hub.kill('SIGTERM'); } catch (_) {}
 // its end awaited, not slept on: the log is whole (a traceback printed on the way out is read below) and the
 // server's atexit has removed its copies of the fixture templates (words_fixture.py) before the tree goes
-await hub.status;
-const fails = [];
+try { await srv.stop(); } catch (e) { failed(String(e.message || e)); }
 try {
   eq(errors, [], 'no page threw or logged an error');
-  const said = log.join('');
+  const said = srv.log();
   assert(!/Traceback/.test(said), 'the server printed no traceback' + (/Traceback/.test(said) ? ': ' + said.slice(said.indexOf('Traceback'), said.indexOf('Traceback') + 600) : ''));
   eq((await run(PY, ['-c', OWN])).out, configBefore, 'the checkout\'s config/ is as it was');
-} catch (e) { fails.push(String(e.message || e)); }
-console.log('\n' + passed + ' checks passed');
-if (failure) console.log(failure.stack || failure);
-if (fails.length) console.log('\nFAILED:\n  ' + fails.join('\n  '));
+} catch (e) { failed(String(e.message || e)); }
+if (failure) failed(String(failure.stack || failure));
 await Deno.remove(TMP, {recursive: true}).catch(() => {});
-Deno.exit(failure || fails.length ? 1 : 0);
+done();
