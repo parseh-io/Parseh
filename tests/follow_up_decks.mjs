@@ -12,6 +12,8 @@
 //  cram)    right only if EVERY scored step was right, and a chain that was not comes round again whole
 import {chromium} from 'npm:playwright-core@1.52.0';
 import {Buffer} from 'node:buffer';
+import { assert, eq, done } from './lib/check.mjs';
+import { startServer } from './lib/server.mjs';
 
 const root = await Deno.realPath(new URL('..', import.meta.url));
 const python = Deno.env.get('PARSEH_PYTHON') || 'python3';
@@ -19,21 +21,8 @@ const modes = (Deno.env.get('FOLLOW_UP_MODES') || 'studio,parseh').split(',');
 const ART = Deno.env.get('PARSEH_TEST_ARTIFACTS') || '';
 if (ART) await Deno.mkdir(ART, {recursive: true});
 
-async function startHarness(mode) {
-  const proc = new Deno.Command(python, {args: [root + '/tests/decks_harness.py', mode], cwd: root,
-                                         stdout: 'piped', stderr: 'inherit'}).spawn();
-  const reader = proc.stdout.pipeThrough(new TextDecoderStream()).getReader();
-  let buf = '', info = null;
-  while (!info) {
-    const {value, done} = await reader.read();
-    if (done) throw Error(`harness (${mode}) exited before READY:\n` + buf);
-    buf += value;
-    const m = buf.match(/READY (\{.*\})\n/);
-    if (m) info = JSON.parse(m[1]);
-  }
-  (async () => { for (;;) { const r = await reader.read(); if (r.done) break; } })();
-  return {proc, info};
-}
+// the harness through the one launcher: it binds its own port and says READY {json}
+const startHarness = (mode) => startServer({harness: 'tests/decks_harness.py', args: [mode], ready: 'READY'});
 
 // a dialogue answered line by line: a choice, a true/false pair, and a card (which counts for nothing)
 const CHAIN = `:::exercise follow-up
@@ -76,13 +65,10 @@ prompt: Second
 const PICK = ':::exercise single-choice\nprompt: Pick the greeting\n- [x] ciao\n- [ ] tavolo\n:::';
 
 const browser = await chromium.launch({executablePath: Deno.env.get('CHROME_BIN'), headless: true});
-let passed = 0;
-const assert = (v, m) => { if (!v) throw Error('FAIL: ' + m); passed++; console.log('  ok', m); };
-const eq = (a, b, m) => assert(JSON.stringify(a) === JSON.stringify(b), `${m} (got ${JSON.stringify(a)}, want ${JSON.stringify(b)})`);
 
 async function suite(mode) {
   console.log(`== ${mode} ==`);
-  const {proc, info} = await startHarness(mode);
+  const proc = await startHarness(mode), info = proc.info;
   const url = p => `http://127.0.0.1:${info.port}${p}`;
   const errors = [];
   const ctx = await browser.newContext({viewport: {width: 1100, height: 900}});
@@ -453,14 +439,13 @@ async function suite(mode) {
     eq(errors, [], 'no page error, no console error');
   } finally {
     ctx.close().catch(() => {});
-    try { proc.kill('SIGTERM'); } catch (_) { /* gone */ }
-    await proc.status.catch(() => {});
+    await proc.stop();
   }
 }
 
 try {
   for (const mode of modes) await suite(mode);
-  console.log(`\n${passed} checks passed`);
 } finally {
   await browser.close();
 }
+done();

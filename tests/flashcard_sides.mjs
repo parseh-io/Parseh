@@ -25,14 +25,13 @@
 //   CHROME_BIN=... PARSEH_PYTHON=python3 deno run --allow-all tests/flashcard_sides.mjs
 //   SHOTS=<dir> saves screenshots
 import {chromium} from 'npm:playwright-core@1.52.0';
+import { assert, still, sleep, done } from './lib/check.mjs';
+import { startServer } from './lib/server.mjs';
 
 const root = await Deno.realPath(new URL('..', import.meta.url));
 const python = Deno.env.get('PARSEH_PYTHON') || 'python3';
 const SHOTS = Deno.env.get('SHOTS') || '';
 const TMP = await Deno.makeTempDir({prefix: 'parseh-flashcard-sides-'});
-let passed = 0;
-const assert = (v, m) => { if (!v) throw Error('FAIL: ' + m); passed++; console.log('  ok', m); };
-const sleep = ms => new Promise(r => setTimeout(r, ms));
 const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 
 // every card says what it is in its fields: the word, the meaning, and the three extras
@@ -57,23 +56,13 @@ const DOCS = {
   ja: doc('ja', ['card-type: vocab\ntarget: [猫]{tl}\nreading: ねこ\nmeaning: cat\ncontext: 猫が好きです。\nnotes: a pet\nsource: Jisho\ndirection: reverse']),
 };
 
-async function startHarness() {
-  const proc = new Deno.Command(python, {args: [root + '/tests/decks_harness.py', 'studio'], cwd: root,
-                                         stdout: 'piped', stderr: 'inherit'}).spawn();
-  const reader = proc.stdout.pipeThrough(new TextDecoderStream()).getReader();
-  let buf = '', info = null;
-  while (!info) {
-    const {value, done} = await reader.read();
-    if (done) throw Error('harness exited before READY:\n' + buf);
-    buf += value;
-    const m = buf.match(/READY (\{.*\})\n/);
-    if (m) info = JSON.parse(m[1]);
-  }
-  (async () => { for (;;) { const r = await reader.read(); if (r.done) break; } })();
-  return {proc, info};
-}
+// the harness through the one launcher: it binds its own port and says READY {json}
+const startHarness = () => startServer({harness: 'tests/decks_harness.py', args: ['studio'], ready: 'READY'});
 
-const {proc, info} = await startHarness();
+const proc = await startHarness(), info = proc.info;
+// the page drawn and done: its sheet and its source no longer changing (the cards are bound, a save written)
+const settled = page => still(() => page.evaluate(() => (document.querySelector('#sheet') || {}).innerHTML + '|' + ((document.querySelector('#src') || {}).value || '')),
+                              'the sheet and its source stand still', {quiet: 300});
 const B = `http://127.0.0.1:${info.port}`;
 const send = (method, path, body) => fetch(B + path, {method, headers: {'Content-Type': 'application/json'}, body});
 const ids = {};
@@ -445,7 +434,7 @@ try {
     page.on('pageerror', e => errors.push(e.message));
     await page.goto(`${B}/doc/${ids.en}/edit`);
     await page.waitForSelector('#sheet .ex-flashcard');
-    await sleep(600);
+    await settled(page);
     const cards = page.locator('#sheet .ex-flashcard');
     let h = await halves(cards.nth(idx.random));
     assert(h.flipped && same(h.first.fields, ['wound', 'waund']) && same(h.second.fields, ['turned a key', 'she wound the clock', 'past of wind', 'Oxford']),
@@ -535,7 +524,7 @@ try {
     src = await page.evaluate(() => document.querySelector('#src').value);
     assert(!/-side/.test(src.slice(src.indexOf('target: [wall]{tl}'), src.indexOf('target: [wall]{tl}') + 260)),
            'unticked again, no `-side` line is left in the source');
-    await sleep(900);
+    await settled(page);
 
     // `answer` said out is the default said out: the form reads it as unticked and writes nothing
     const rt = await page.evaluate(() => {
@@ -570,7 +559,7 @@ try {
     const page = await ctx.newPage();
     await page.goto(`${B}/doc/${bad.meta.id}/edit`);
     await page.waitForSelector('#sheet .exercise');
-    await sleep(600);
+    await settled(page);
     assert((await page.locator('#sheet .ex-invalid').textContent()).includes('notes-side must be answer or question'),
            'the card shows the parser\'s sentence on the page');
     await page.locator('#sheet .exercise').first().locator('.ex-edit').click();
@@ -600,14 +589,14 @@ try {
       const page = await ctx.newPage();
       await page.goto(`${B}/doc/${ids.en}/edit`);
       await page.waitForSelector('#sheet .ex-flashcard');
-      await sleep(500);
+      await settled(page);
       await page.locator('#sheet .exercise').nth(idx.reverse).locator('.ex-edit').click();
       await page.waitForSelector(FORM);
       await fieldBox(page, 'Notes').locator('summary').click();
       await fieldBox(page, 'Notes').locator('.ex-side-toggle input').check();
       const box = fieldBox(page, 'Notes').locator('.ex-side-toggle');
       await box.scrollIntoViewIfNeeded();
-      await sleep(500);
+      await still(() => box.boundingBox(), 'the Notes toggle stands still after the scroll', {quiet: 300});
       const m = await page.evaluate(F => {
         const t = document.querySelector(F + ' details[open] .ex-side-toggle'), i = t.querySelector('input');
         const modal = document.querySelector(F), mr = modal.getBoundingClientRect(), r = t.getBoundingClientRect(), ir = i.getBoundingClientRect();
@@ -762,9 +751,9 @@ try {
       await ctx.close();
     }
   }
-  console.log(`flashcard_sides: ${passed} checks passed`);
 } finally {
   await browser.close();
-  proc.kill('SIGTERM');
+  await proc.stop();
   await Deno.remove(TMP, {recursive: true}).catch(() => {});
 }
+done();

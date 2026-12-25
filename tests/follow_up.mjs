@@ -17,16 +17,13 @@
 //            binds nothing in it and raises no error (it used to throw, and the form's preview said "Preview unavailable")
 //  paper...  (tests/follow_up_paper.py: the TeX)
 import {chromium} from 'npm:playwright-core@1.52.0';
+import { assert, eq, done } from './lib/check.mjs';
 
 const root = await Deno.realPath(new URL('..', import.meta.url));
 Deno.chdir(root);
 const python = Deno.env.get('PARSEH_PYTHON') || 'python3';
 const ART = Deno.env.get('PARSEH_TEST_ARTIFACTS') || '';
 if (ART) await Deno.mkdir(ART, {recursive: true});
-let passed = 0;
-const assert = (v, m) => { if (!v) throw Error('FAIL: ' + m); passed++; console.log('  ok', m); };
-const eq = (a, b, m) => assert(JSON.stringify(a) === JSON.stringify(b), `${m} (got ${JSON.stringify(a)}, want ${JSON.stringify(b)})`);
-const sleep = ms => new Promise(r => setTimeout(r, ms));
 
 // a dialogue answered line by line: a choice, a true/false pair, a word built up, and a card -- the last a card
 const DOC = `---
@@ -232,7 +229,7 @@ try {
     await p.close();
   }
 
-  console.log(`\nfollow-up questions, on the page: ${passed} checks passed`);
 } finally {
   await browser.close();
 }
+done();

@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 import { chromium } from 'npm:playwright-core@1.52.0';
+import { assert, eq, sleep, done } from './lib/check.mjs';
 // Run: CHROME_BIN=/path/to/chrome PARSEH_PYTHON=python3 deno run --allow-all tests/folding.mjs
 //
 // A run of paragraphs folded away (lib/reading.py, written into reading.json
@@ -24,12 +25,6 @@ Deno.chdir(root);
 const PY = Deno.env.get('PARSEH_PYTHON') || 'python3';
 const TMP = await Deno.makeTempDir({prefix: 'parseh-folding-'});
 const td = new TextDecoder();
-const assert = (v, m) => { if (!v) throw Error(m); };
-const eq = (got, want, m) => {
-  if (JSON.stringify(got) !== JSON.stringify(want))
-    throw Error(m + ': got ' + JSON.stringify(got) + ' want ' + JSON.stringify(want));
-};
-const sleep = ms => new Promise(r => setTimeout(r, ms));
 async function py(code, ...args) {
   const o = await new Deno.Command(PY, {args: ['-c', code, ...args],
                                         stdout: 'piped', stderr: 'piped'}).output();
@@ -587,3 +582,4 @@ eq(aside.stand, 4, 'and it is a place to stand');
 await browser.close();
 await Deno.remove(TMP, {recursive: true});
 console.log('folding.mjs: all good');
+done();

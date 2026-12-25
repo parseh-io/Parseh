@@ -11,35 +11,17 @@
 //   c) at 1400x900 a hover opens it, above or below its line, inside the window
 //   CHROME_BIN=... PARSEH_PYTHON=python3 deno run --allow-all tests/footnote_clouds.mjs
 import {chromium} from 'npm:playwright-core@1.52.0';
+import { assert, done } from './lib/check.mjs';
+import { startServer } from './lib/server.mjs';
 
 const root = await Deno.realPath(new URL('..', import.meta.url));
 const python = Deno.env.get('PARSEH_PYTHON') || 'python3';
-let passed = 0;
-const assert = (v, m) => { if (!v) throw Error('FAIL: ' + m); passed++; console.log('  ok', m); };
 
-async function startHarness() {
-  const proc = new Deno.Command(python, {args: [root + '/tests/studio_harness.py', 'studio'], cwd: root,
-                                         stdout: 'piped', stderr: 'piped'}).spawn();
-  const log = [];
-  (async () => {
-    const r = proc.stderr.pipeThrough(new TextDecoderStream()).getReader();
-    for (;;) { const {value, done} = await r.read(); if (done) break; log.push(value); }
-  })();
-  const reader = proc.stdout.pipeThrough(new TextDecoderStream()).getReader();
-  let buf = '', info = null;
-  while (!info) {
-    const {value, done} = await reader.read();
-    if (done) throw Error('harness exited before READY:\n' + buf + log.join(''));
-    buf += value;
-    const m = buf.match(/READY (\{.*\})\n/);
-    if (m) info = JSON.parse(m[1]);
-  }
-  (async () => { for (;;) { const r = await reader.read(); if (r.done) break; } })();
-  return {proc, info, log};
-}
+// the harness through the one launcher: it binds its own port and says READY {json}
+const startHarness = () => startServer({harness: 'tests/studio_harness.py', args: ['studio'], ready: 'READY'});
 
 const CODES = ['ar', 'de', 'en', 'es', 'fa', 'fr', 'hi', 'it', 'ja', 'tr', 'zh'];
-const {proc, info} = await startHarness();
+const proc = await startHarness(), info = proc.info;
 const origin = `http://127.0.0.1:${info.port}`, base = info.studio;
 const url = p => origin + base + p;
 const create = async md => {
@@ -103,8 +85,8 @@ try {
     assert(got.shown && got.cloud.left >= 0 && got.cloud.right <= got.width && got.cloud.top >= 0,
            `${code}: at 1400 px a hover opens the first note inside the window ${JSON.stringify(got)}`);
   }
-  console.log(`\nfootnote_clouds: ${passed} checks passed`);
 } finally {
   await browser.close();
-  try { proc.kill('SIGTERM'); } catch (_) { /* gone */ }
+  await proc.stop();
 }
+done();

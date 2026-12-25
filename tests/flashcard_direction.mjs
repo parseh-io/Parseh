@@ -25,14 +25,13 @@
 //   CHROME_BIN=... PARSEH_PYTHON=python3 deno run --allow-all tests/flashcard_direction.mjs
 //   SHOTS=<dir> saves screenshots
 import {chromium} from 'npm:playwright-core@1.52.0';
+import { assert, until, still, sleep, done } from './lib/check.mjs';
+import { startServer } from './lib/server.mjs';
 
 const root = await Deno.realPath(new URL('..', import.meta.url));
 const python = Deno.env.get('PARSEH_PYTHON') || 'python3';
 const SHOTS = Deno.env.get('SHOTS') || '';
 const TMP = await Deno.makeTempDir({prefix: 'parseh-flashcard-direction-'});
-let passed = 0;
-const assert = (v, m) => { if (!v) throw Error('FAIL: ' + m); passed++; console.log('  ok', m); };
-const sleep = ms => new Promise(r => setTimeout(r, ms));
 const NOTE = 'When exported to a deck, both sides will be asked.';
 
 const doc = (target, cards) => `---\ntitle: Directions ${target}\ntarget: ${target}\nlang: en\n---\n\n`
@@ -49,23 +48,13 @@ const DOCS = {
   zh: doc('zh', ['card-type: vocab\ntarget: [谢谢]{tl}\ntransliteration: xièxie\nmeaning: thanks\ndirection: both-random']),
 };
 
-async function startHarness() {
-  const proc = new Deno.Command(python, {args: [root + '/tests/decks_harness.py', 'studio'], cwd: root,
-                                         stdout: 'piped', stderr: 'inherit'}).spawn();
-  const reader = proc.stdout.pipeThrough(new TextDecoderStream()).getReader();
-  let buf = '', info = null;
-  while (!info) {
-    const {value, done} = await reader.read();
-    if (done) throw Error('harness exited before READY:\n' + buf);
-    buf += value;
-    const m = buf.match(/READY (\{.*\})\n/);
-    if (m) info = JSON.parse(m[1]);
-  }
-  (async () => { for (;;) { const r = await reader.read(); if (r.done) break; } })();
-  return {proc, info};
-}
+// the harness through the one launcher: it binds its own port and says READY {json}
+const startHarness = () => startServer({harness: 'tests/decks_harness.py', args: ['studio'], ready: 'READY'});
 
-const {proc, info} = await startHarness();
+const proc = await startHarness(), info = proc.info;
+// the page drawn and done: its sheet and its source no longer changing (the cards are bound, a save written)
+const settled = page => still(() => page.evaluate(() => (document.querySelector('#sheet') || {}).innerHTML + '|' + ((document.querySelector('#src') || {}).value || '')),
+                              'the sheet and its source stand still', {quiet: 300});
 const B = `http://127.0.0.1:${info.port}`;
 const send = (method, path, body) => fetch(B + path, {method, headers: {'Content-Type': 'application/json'}, body});
 const ids = {};
@@ -271,7 +260,7 @@ try {
     const page = await ctx.newPage();
     await page.goto(`${B}/doc/${ids.en}/edit`);
     await page.waitForSelector('#sheet .ex-flashcard');
-    await sleep(500);
+    await settled(page);
     const cards = page.locator('#sheet .ex-flashcard');
     const t1 = await sides(cards.nth(1));
     assert(t1.cls.includes('flipped') && t1.front === 'wound' && !t1.frontHidden && !t1.backHidden,
@@ -293,7 +282,8 @@ try {
     await select.scrollIntoViewIfNeeded();
     await shot(page, 'form-direction');
     await select.selectOption('both-repeat');
-    await sleep(700);
+    await until(() => page.evaluate(() => !!document.querySelector('.ex-form-preview .ex-head > .ex-kicker + .ex-card-note')),
+                'the form\'s preview drew the note of Both (repeat)', {ms: 5000});
     const pv = await page.evaluate(() => ({note: !!document.querySelector('.ex-form-preview .ex-head > .ex-kicker + .ex-card-note'),
                                            flipped: !!document.querySelector('.ex-form-preview .ex-flashcard.flipped')}));
     assert(pv.note && pv.flipped, 'the form\'s own preview shows the note once Both (repeat) is chosen');
@@ -448,9 +438,9 @@ try {
       await ctx2.close();
     }
   }
-  console.log(`flashcard_direction: ${passed} checks passed`);
 } finally {
   await browser.close();
-  proc.kill('SIGTERM');
+  await proc.stop();
   await Deno.remove(TMP, {recursive: true}).catch(() => {});
 }
+done();
