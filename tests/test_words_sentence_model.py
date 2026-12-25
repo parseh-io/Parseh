@@ -169,6 +169,40 @@ class FaIt(Tree):
         s.close()
 
 
+    def test_a_rebuild_with_the_scores_kept_builds_the_same_pack(self):
+        """A person who builds a pack again on a computer with the sentence model gets the pack the first build made:
+        the second asks the model nothing ("scores": 0, "links": 0 in meta `model`'s `asked`) because the kept scores
+        are read, and those are the scores the pack is made of -- the second model here would score the pivoted pair
+        0.85 and keep it, the first scored it 0.2 and left it out.  Every table equal; meta equal but `built` and
+        `model`'s `asked` and `seconds`, which say how the work was done."""
+        def pack(c):
+            out = {}
+            for (t,) in c.execute("SELECT name FROM sqlite_master WHERE type = 'table' ORDER BY name"):
+                out[t] = [tuple(r) for r in c.execute('SELECT * FROM "%s" ORDER BY rowid' % t)]
+            meta = dict(out.pop("meta"))
+            meta.pop("built", None)
+            m = json.loads(meta.pop("model"))
+            asked = m.pop("asked")
+            m.pop("seconds", None)
+            return out, meta, m, asked
+
+        _b, c = self.builder(model=Fake(scores={(TB.PIVOT[0], TB.PIVOT[1]): 0.2}))
+        first = pack(c)
+        c.close()
+        two = Fake(pin="fake-1")                        # the same pin; asked, it would keep the pivoted pair
+        _b, c = self.builder(model=two, again=True)
+        second = pack(c)
+        self.assertEqual(sum(len(x) for x in two.calls["score"]), 0)
+        self.assertGreater(first[3]["scores"], 0, first[3])
+        self.assertEqual((second[3]["scores"], second[3]["links"]), (0, 0), second[3])
+        self.assertEqual(second[3]["scores_kept"], first[3]["scores"] + first[3]["scores_kept"], second[3])
+        self.assertNotIn(TB.PIVOT[0], {r[0] for r in c.execute("SELECT src FROM sent")})
+        self.assertEqual(sorted(first[0]), sorted(second[0]))
+        for t in sorted(first[0]):
+            self.assertEqual(first[0][t], second[0][t], "table %s differs" % t)
+        self.assertEqual(first[1], second[1])
+        self.assertEqual(first[2], second[2])
+
     def test_a_stopped_build_keeps_what_it_scored_and_the_next_asks_only_the_rest(self):
         # B's step can be stopped and resumed: what was scored before Stop is kept, and the next build asks the rest
         import download

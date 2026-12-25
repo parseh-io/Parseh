@@ -76,6 +76,13 @@ class Tmp(unittest.TestCase):
         p = mock.patch.object(wordgen, "line_parse", lambda code, src: None, create=True)
         p.start()
         self.addCleanup(p.stop)
+        # and NONE IS INSTALLED, whatever the computer running the tests has: the line's other doors to it
+        # (wordsound's choices by the sentence, wordarabic's) ask analyzer.available.  Without this, on a computer with
+        # the analyzer installed, a lone كتب was read kutub by the real one, not the first entry kataba the test holds
+        import analyzer
+        p = mock.patch.object(analyzer, "available", lambda *_a, **_k: False)
+        p.start()
+        self.addCleanup(p.stop)
 
 
 def word(said, text):

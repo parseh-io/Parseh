@@ -27,6 +27,7 @@ import corpus        # noqa: E402
 import download      # noqa: E402
 import getarasaac    # noqa: E402
 import getsyn        # noqa: E402
+import getsentmodel  # noqa: E402
 import lookup        # noqa: E402
 import analyzer  # noqa: E402
 import wordpack      # noqa: E402
@@ -148,7 +149,13 @@ OLD_SORTER = patch.multiple(wordsense, RULE_SORT_HIGHLIGHT=False, RULE_SORT_DICT
 
 
 class Tree(unittest.TestCase):
-    """A temporary Parseh tree every module is pointed at."""
+    """A temporary Parseh tree every module is pointed at, with NO ANALYZER AND NO SENTENCE MODEL in it, whatever the
+    computer running the tests has installed: the analyzer's backends are none (analyzer.reset(()), put back after the
+    test) and the sentence model's folder (lib/getsentmodel.py FOLDER) is the tree's own, empty.  A test that wants
+    either brings its own stand-in (FakeAnalyzer, wordpack.build's sentence_model).  Without this, on a computer with
+    the analyzer installed every build of this module took the analyzer's path, and with the sentence model installed
+    the second of two builds kept the first's links and scores (NoAnalyzer's meta: "links": 44, "links_kept": 0
+    against "links": 0, "links_kept": 44)."""
 
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory(prefix="parseh-wordpack-")
@@ -165,9 +172,28 @@ class Tree(unittest.TestCase):
                         patch.object(books, "BOOKS_DIR", self.dirs["books"]),
                         patch.object(ytpages, "VIDEOS", self.dirs["videos"]),
                         # the build reads the pair's choice of books and videos (a0.8.3): this tree's, never the checkout's
-                        patch.object(wordstore, "WORDS_DIR", self.dirs["words"])]
+                        patch.object(wordstore, "WORDS_DIR", self.dirs["words"]),
+                        # no sentence model, whatever is installed beside the checkout: an absent folder
+                        patch.object(getsentmodel, "FOLDER", os.path.join(t, "sentmodel"))]
         for p in self.patches:
             p.start()
+        self.analyzer_before = (dict(analyzer._BACKENDS), analyzer._defaults_loaded)
+        self.analyzer_put_back_after()
+        analyzer.reset(())              # no analyzer, whatever is installed beside the checkout
+
+    def analyzer_put_back_after(self):
+        """The analyzer's backends as they are now, put back when the test ends: a later test in this
+        process that expects the default backends finds them (reset() alone would leave none, and the
+        defaults marked as loaded)."""
+        was = (dict(analyzer._BACKENDS), analyzer._defaults_loaded)
+
+        def put_back():
+            with analyzer._LOCK:
+                analyzer._BACKENDS.clear()
+                analyzer._BACKENDS.update(was[0])
+                analyzer._defaults_loaded = was[1]
+            analyzer.clear_cache()
+        self.addCleanup(put_back)
 
     def tearDown(self):
         for p in self.patches:
@@ -1090,20 +1116,6 @@ class NoAnalyzer(Tree):
         finally:
             c.close()
 
-    def analyzer_put_back_after(self):
-        """The analyzer's backends as they are now, put back when the test ends: a later test in this
-        process that expects the default backends finds them (reset() alone would leave none, and the
-        defaults marked as loaded)."""
-        was = (dict(analyzer._BACKENDS), analyzer._defaults_loaded)
-
-        def put_back():
-            with analyzer._LOCK:
-                analyzer._BACKENDS.clear()
-                analyzer._BACKENDS.update(was[0])
-                analyzer._defaults_loaded = was[1]
-            analyzer.clear_cache()
-        self.addCleanup(put_back)
-
     @staticmethod
     def meta_but_the_analyzer(meta):
         """`meta` without what says the analyzer was used: `has`'s "roles" and the counts of them."""
@@ -1122,11 +1134,11 @@ class NoAnalyzer(Tree):
         return out
 
     def test_the_stand_in_leaves_the_analyzer_as_it_was(self):
-        was = (dict(analyzer._BACKENDS), analyzer._defaults_loaded)
+        # as it was before the test: the Tree's own pin (no analyzer) is put back by the same cleanups
         self.analyzer_put_back_after()
         analyzer.reset([FakeAnalyzer(("it",), {})])
         self.doCleanups()
-        self.assertEqual((dict(analyzer._BACKENDS), analyzer._defaults_loaded), was)
+        self.assertEqual((dict(analyzer._BACKENDS), analyzer._defaults_loaded), self.analyzer_before)
 
     def same_with_and_without(self, code, rules, keys, backend=None, other=()):
         """Build the pack with no analyzer, then with one made available for `code`: every table equal but
