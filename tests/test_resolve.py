@@ -758,6 +758,54 @@ class TheEndingAfterANamesApostropheLeavesTheName(TheAnalyzersReadingOfTheWordAs
     test_never_after_a_pronoun_after_a_hyphen = test_without_the_analyzer_nothing_changes = None
 
 
+class TheWordReadInItsSentence(TheAnalyzersReadingOfTheWordAsItselfChooses):
+    """WHERE THE CALLER HAS THE WORD'S SENTENCE (the glossing: w["_token"], the analyzer's Token over the word in the
+    analysis of its sentence), the lookup reads the word as the sentence does, through the same rules
+    (resolve.in_sentence; owndict.entries(token=)).  Read alone, Spanish Nega is negar, Turkish Obama is oba, French
+    idée is the verb idéer; in their sentences they are a name, a name and the noun idée (the reads of seeds 1229 and
+    1230).  Without a token, the bare word is read as before: the Dictionary door's box."""
+
+    READ = {"Nega": [("negar", "VERB")], "Obama": [("oba", "NOUN")], "idée": [("idéer", "VERB")]}
+    ROWS = (("es", (("negar", "verb"),), ()), ("tr", (("oba", "noun"),), ()),
+            ("fr", (("idée", "noun"), ("idéer", "verb")), (("idée", "idéer"),)))
+
+    def tok(self, *words):
+        return {"selection": {"lemma": words[-1][1]},
+                "words": [{"surface": f, "lemma": l, "upos": u} for f, l, u in words]}
+
+    def in_sentence(self, code, form, token):
+        with resolve.in_sentence(code, form, token):
+            return self.pos(code, form)
+
+    def test_a_name_in_its_sentence(self):
+        self.assertEqual(self.in_sentence("es", "Nega", self.tok(("Nega", "Nega", "PROPN"))), [])
+
+    def test_a_name_in_its_sentence_turkish(self):
+        self.assertEqual(self.in_sentence("tr", "Obama", self.tok(("Obama", "Obama", "PROPN"))), [])
+
+    def test_the_word_left_after_an_elision_as_the_sentence_reads_it(self):
+        self.assertEqual(self.in_sentence("fr", "l'idée", self.tok(("l'", "le", "DET"), ("idée", "idée", "NOUN"))),
+                         [("idée", "noun")])
+
+    def test_without_its_sentence_the_bare_word_as_before(self):
+        self.assertEqual(self.pos("es", "Nega"), [("negar", "verb")])
+        self.assertEqual(self.pos("fr", "l'idée"), [("idéer", "verb")])      # idée read alone: the verb
+
+    def test_the_sentence_never_outlives_its_word(self):
+        self.in_sentence("es", "Nega", self.tok(("Nega", "Nega", "PROPN")))
+        self.assertEqual(self.pos("es", "Nega"), [("negar", "verb")])
+
+    def test_owndict_entries_takes_the_token(self):
+        with resolve.reader("es", True):
+            got = owndict.entries("es", "Nega", token=self.tok(("Nega", "Nega", "PROPN")))
+            bare = owndict.entries("es", "Nega")
+        self.assertEqual([e["headword"] for e in got], [])
+        self.assertEqual([e["headword"] for e in bare], ["negar"])
+
+    test_the_word_read_as_itself = test_the_word_read_as_another_lemma = None
+    test_never_after_a_pronoun_after_a_hyphen = test_without_the_analyzer_nothing_changes = None
+
+
 class TheAnalyzersLemmaThatCoversMostOfTheForm(Own):
     """Turkish karşılaştığımı: the analyzer selects karşı (opposite) and lists karşılamak and karşılaşmak among its
     readings.  A language that builds words by endings (lib/lang/tr.lookup.json "resolve": "analyzer_longest_stem",

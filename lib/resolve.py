@@ -27,7 +27,9 @@ THE GUESS IS LANGUAGE-WIDE: no source is peeled for a form that ANY dictionary o
 
 The language differences are data: the fold in lib/letters.json (core's, read through lib/letters.py), the affix
 rules in lib/lang/<code>.lookup.json (lookup's), the pointers in lib/lang/<code>.ownwiki.json ("pointers")."""
+import contextlib
 import json
+import threading
 import os
 import re
 import sqlite3
@@ -474,8 +476,122 @@ _UPOS = {}                      # (code, form, lemma) -> the analyzer's part of 
 _LEMMAS_GEN = [None]
 
 
+_SENT = threading.local()        # the word's reading IN ITS SENTENCE, where the caller has one (in_sentence)
+
+
+@contextlib.contextmanager
+def in_sentence(code, form, token):
+    """THE WORD READ IN ITS SENTENCE: within this block the lookup of `form` takes the analyzer's reading of it from
+    `token` -- the analyzer's Token over the word in the analysis of its sentence, as the glossing already holds it
+    (glossunits' w["_token"]) -- in place of the analyzer's reading of the bare form.  Each syntactic word the token
+    holds answers for its own piece too (l'idée: idée as the sentence reads it).  No token: nothing changes, and the
+    bare word is read as before (the Dictionary door's box)."""
+    if token is None:
+        yield
+        return
+    import dataclasses
+    t = token if isinstance(token, dict) else dataclasses.asdict(token)
+    got = {(code, form): [t]}
+    for w in t.get("words") or ():
+        piece = w.get("surface")
+        if piece and piece != form and w.get("lemma"):
+            got.setdefault((code, piece), [{"selection": {"lemma": w["lemma"]}, "words": [w]}])
+    old, old_upos = getattr(_SENT, "map", None), getattr(_SENT, "upos", None)
+    _SENT.map = dict(old or {})
+    _SENT.map.update(got)
+    _SENT.upos = {}                 # this sentence's readings only: never a word's reading in another sentence
+    try:
+        yield
+    finally:
+        _SENT.map, _SENT.upos = old, old_upos
+
+
+def _sentence_tokens(code, form):
+    m = getattr(_SENT, "map", None)
+    return m.get((code, form)) if m else None
+
+
+def _upos(code, form, lemma):
+    """The analyzer's part of speech of `lemma` for `form`: its reading in the sentence where one is given
+    (in_sentence), else the bare form's."""
+    m = getattr(_SENT, "upos", None)
+    if m is not None and (code, form) in m:
+        return m[(code, form)].get(lemma)
+    return _UPOS.get((code, form, lemma))
+
+
+def _has_upos(code, form, lemma):
+    m = getattr(_SENT, "upos", None)
+    if m is not None and (code, form) in m:
+        return lemma in m[(code, form)]
+    return (code, form, lemma) in _UPOS
+
+
+def _read_tokens(code, form, toks, upos):
+    """The lemmas the analyzer's tokens give `form`, and each one's part of speech into `upos` ({lemma: upos})."""
+    got = []
+    # ONE token or nothing: a form the analyzer cuts into several is several words, and no piece's
+    # lemma is its own (Japanese 前妻殺し -> 前, Chinese 不可能 -> 不; the read of 12-25)
+    for t in toks if len(toks) == 1 else ():
+        # the analyzer's own choice first, then its syntactic words, then the other readings: Arabic
+        # عمره lists the verb عَمَرَ first and selects عُمْر, age (the read of 12-25: 7 of 8)
+        got += [(t.get("selection") or {}).get("lemma")]
+        got += [w.get("lemma") for w in t.get("words") or ()]
+        got += [c.get("lemma") for c in t.get("candidates") or ()]
+        # a token of several syntactic words with a content word among them: the function words beside
+        # it are its clitics, never the form's lemma (Italian insegnarvi is insegnare, never vi)
+        ws = [w for w in t.get("words") or () if w.get("lemma")]
+        content = {w["lemma"] for w in ws if (w.get("upos") or "").lower() in _CONTENT}
+        if len(ws) > 1 and content:
+            clitic = {w["lemma"] for w in ws if (w.get("upos") or "").lower() in _FUNCTION} - content
+            got = [l for l in got if l not in clitic]
+        # each lemma's part of speech, as the analyzer says it: its syntactic word's, else a reading's
+        for w in list(t.get("words") or ()) + list(t.get("candidates") or ()):
+            if w.get("lemma") and w.get("upos"):
+                upos.setdefault(w["lemma"], w["upos"].lower())
+    return got
+
+
+def _lemmas_from(code, form, got, upos):
+    """`got` as the dictionaries head the words, ordered (rules' analyzer_lemma, analyzer_longest_stem)."""
+    got = [l for l in dict.fromkeys(got) if l]
+    # each lemma as the dictionaries head it (rules' "analyzer_lemma"), keeping its part of speech
+    for l in got:
+        for w in as_written_lemmas(code, [l], form):
+            if w != l and l in upos:
+                upos.setdefault(w, upos[l])
+    got = [l for l in as_written_lemmas(code, got, form) if l != form]
+    longest = rules(code).get("analyzer_longest_stem")
+    if longest:
+        # a language that builds words by endings: the lemma whose stem covers most of the form's beginning first
+        # (Turkish karşılaştığımı: karşılaşmak before karşı); one whose stem does not begin it keeps its place after
+        strip = re.compile(longest.get("strip") or "$^")
+        low = form.casefold()
+
+        # only among the readings of the analyzer's own choice's part of speech: a pronoun's case (bunun, of bu)
+        # is never a verb whose stem is longer (bunmak), nor onun a number (on)
+        first = upos.get(got[0]) if got else None
+
+        def cover(l):
+            stem = strip.sub("", l).casefold()
+            same = first and upos.get(l) == first
+            return -len(stem) if same and stem and low.startswith(stem) else 1
+        got = sorted(got, key=cover)
+    return got
+
+
 def _lemmas(code, form):
-    """The installed analyzer's lemmas of `form` (other than itself), [] where none is installed."""
+    """The installed analyzer's lemmas of `form` (other than itself), [] where none is installed: its reading in
+    the word's sentence where the caller gives one (in_sentence), else its reading of the bare form."""
+    sent = _sentence_tokens(code, form)
+    if sent is not None:
+        m = _SENT.upos
+        if (code, form, "_got") not in m:
+            up = {}
+            got = _lemmas_from(code, form, _read_tokens(code, form, sent, up), up)
+            m[(code, form)] = up
+            m[(code, form, "_got")] = got
+        return m[(code, form, "_got")]
     k = (code, form)
     try:
         import analyzer
@@ -487,56 +603,19 @@ def _lemmas(code, form):
         _UPOS.clear()
         _LEMMAS_GEN[0] = gen
     if k not in _LEMMAS:
-        got = []
+        got, up = [], {}
         try:
             import analyzer
             if analyzer.available(code):
                 r = analyzer.to_plain(analyzer.analyze(code, form))
-                toks = [t for t in r.get("tokens") or () if t]
-                # ONE token or nothing: a form the analyzer cuts into several is several words, and no piece's
-                # lemma is its own (Japanese 前妻殺し -> 前, Chinese 不可能 -> 不; the read of 12-25)
-                for t in toks if len(toks) == 1 else ():
-                    # the analyzer's own choice first, then its syntactic words, then the other readings: Arabic
-                    # عمره lists the verb عَمَرَ first and selects عُمْر, age (the read of 12-25: 7 of 8)
-                    got += [(t.get("selection") or {}).get("lemma")]
-                    got += [w.get("lemma") for w in t.get("words") or ()]
-                    got += [c.get("lemma") for c in t.get("candidates") or ()]
-                    # a token of several syntactic words with a content word among them: the function words beside
-                    # it are its clitics, never the form's lemma (Italian insegnarvi is insegnare, never vi)
-                    ws = [w for w in t.get("words") or () if w.get("lemma")]
-                    content = {w["lemma"] for w in ws if (w.get("upos") or "").lower() in _CONTENT}
-                    if len(ws) > 1 and content:
-                        clitic = {w["lemma"] for w in ws if (w.get("upos") or "").lower() in _FUNCTION} - content
-                        got = [l for l in got if l not in clitic]
-                    # each lemma's part of speech, as the analyzer says it: its syntactic word's, else a reading's
-                    for w in list(t.get("words") or ()) + list(t.get("candidates") or ()):
-                        if w.get("lemma") and w.get("upos"):
-                            _UPOS.setdefault((code, form, w["lemma"]), w["upos"].lower())
+                got = _read_tokens(code, form, [t for t in r.get("tokens") or () if t], up)
         except Exception:       # noqa: BLE001  an analyzer that fails says nothing
-            got = []
-        got = [l for l in dict.fromkeys(got) if l]
-        # each lemma as the dictionaries head it (rules' "analyzer_lemma"), keeping its part of speech
-        for l in got:
-            for w in as_written_lemmas(code, [l], form):
-                if w != l and (code, form, l) in _UPOS:
-                    _UPOS.setdefault((code, form, w), _UPOS[(code, form, l)])
-        got = [l for l in as_written_lemmas(code, got, form) if l != form]
-        longest = rules(code).get("analyzer_longest_stem")
-        if longest:
-            # a language that builds words by endings: the lemma whose stem covers most of the form's beginning first
-            # (Turkish karşılaştığımı: karşılaşmak before karşı); one whose stem does not begin it keeps its place after
-            strip = re.compile(longest.get("strip") or "$^")
-            low = form.casefold()
-
-            # only among the readings of the analyzer's own choice's part of speech: a pronoun's case (bunun, of bu)
-            # is never a verb whose stem is longer (bunmak), nor onun a number (on)
-            first = _UPOS.get((code, form, got[0])) if got else None
-
-            def cover(l):
-                stem = strip.sub("", l).casefold()
-                same = first and _UPOS.get((code, form, l)) == first
-                return -len(stem) if same and stem and low.startswith(stem) else 1
-            got = sorted(got, key=cover)
+            got, up = [], {}
+        for l, u in up.items():
+            _UPOS.setdefault((code, form, l), u)
+        got = _lemmas_from(code, form, got, up)
+        for l, u in up.items():
+            _UPOS.setdefault((code, form, l), u)
         _LEMMAS[k] = got
         if len(_LEMMAS) > 20000:
             _LEMMAS.clear()
@@ -609,14 +688,14 @@ def _analyzer_choice(code, lc, kind, c, word, cands, analyze=True, itself=False)
     # équipe keeps that entry, and équiper, whose form it also is, gives way (the reads of seed 1229)
     # (`itself`: after a peel rule of a class the language names, rules' "analyzer_itself_after"; never after a
     # pronoun after a hyphen, which marks a verb the word read alone takes for a noun: téléphone-moi)
-    if itself and (lc, word, word) in _UPOS:
+    if itself and _has_upos(lc, word, word):
         lemmas = lemmas + [word]
     if not lemmas:
         return cands
     n = lambda t: unicodedata.normalize("NFC", t or "")
     up = {}
     for l in lemmas:
-        u = _UPOS.get((lc, word, l))
+        u = _upos(lc, word, l)
         if u:
             up.setdefault(n(l), _POS_AS_ENGINE.get(u, u))
     if not up:
@@ -792,14 +871,14 @@ def find(code, form, *, sources=None, variety=None, analyze=True, forms_too=Fals
         elif not got and analyze and key not in stopped:
             for lemma in _lemmas(lc, form):
                 got = [dict(cd, depth=ANALYZER, how=[_step("analyzer", "lemma %s" % lemma)] + cd["how"][1:])
-                       for cd in _as_analyzed(kind, c, lemma, _UPOS.get((lc, form, lemma)),
+                       for cd in _as_analyzed(kind, c, lemma, _upos(lc, form, lemma),
                                               _written(code, key, kind, x, c, lemma, []))]
                 if got and rules(code).get("analyzer_name_is_itself") and \
                         unicodedata.normalize("NFC", lemma).casefold() != unicodedata.normalize("NFC", form).casefold():
                     # a NAME is its own lemma: a lemma the analyzer reads as a name answers nothing for another form,
                     # and no name's entry answers through another lemma (Jane -> Jan, Line -> Lina, Times -> Tim:
                     # the reads of seed 1229)
-                    name = (_UPOS.get((lc, form, lemma)) or "") in ("propn", "name")
+                    name = (_upos(lc, form, lemma) or "") in ("propn", "name")
                     got = [] if name else [cd for cd in got if _pos_of(kind, c, cd, None) not in ("name", "propn")]
                 if got and rules(code).get("analyzer_chooses") and \
                         unicodedata.normalize("NFC", lemma).casefold() != unicodedata.normalize("NFC", form).casefold():
@@ -856,7 +935,28 @@ def find(code, form, *, sources=None, variety=None, analyze=True, forms_too=Fals
                 if got:
                     best[key] = _peeled(code, key, kind, x, c, r, got)
                     break
-    return [cd for key, _kind, _x, _c in srcs for cd in best.get(key, ())]
+    got = [cd for key, _kind, _x, _c in srcs for cd in best.get(key, ())]
+    if analyze and _named_in_sentence(lc, form):
+        # A NAME IN ITS SENTENCE: where the word's sentence reads it as a name of its own (PROPN, its lemma the word),
+        # only an entry of the word as written answers for it, never a common word reached by a form row, a lemma or
+        # a peel (Turkish Obama -> oba, Persian مارتین -> مار, German Babak -> Bubatz: the reads of 12-25).  Only
+        # where the caller gives the sentence (in_sentence): the bare word is read as before
+        got = [cd for cd in got if (cd["how"] or [{}])[-1].get("step") in ("as-written", "spelling", "redirect")]
+    return got
+
+
+def _named_in_sentence(code, form):
+    """Does the word's sentence (in_sentence) read it as a name of its own: PROPN, its lemma the word itself?"""
+    toks = _sentence_tokens(code, form)
+    if not toks:
+        return False
+    n = lambda t: unicodedata.normalize("NFC", t or "").casefold()
+    for t in toks:
+        sel = n((t.get("selection") or {}).get("lemma"))
+        for w in t.get("words") or ():
+            if (w.get("upos") or "").lower() == "propn" and n(w.get("lemma")) in (n(form), sel) and sel == n(form):
+                return True
+    return False
 
 
 def unit(code, words, *, sources=None):

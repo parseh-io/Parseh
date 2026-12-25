@@ -1547,15 +1547,17 @@ def _fa_variants(word):
     return [v for v in dict.fromkeys(out) if v != word]
 
 
-def _own_whole(code, word, res):
+def _own_whole(code, word, res, token=None):
     """A WORD THE BILINGUAL DICTIONARY LACKS, THE LANGUAGE'S OWN HAS (Kuşpalazı: difteri): its entry, or the one it
     is a written form of, as the word's hit, so it is a word with its own-language definition and no name; a name
-    there stays out (Ankara).  `res` as it was where no own dictionary is installed or none has the word."""
+    there stays out (Ankara).  `res` as it was where no own dictionary is installed or none has the word.  `token`:
+    the word's Token in its sentence's analysis (w["_token"]), so the lookup reads it as the sentence does."""
     try:
         import owndict
         if not owndict.available(code):
             return res
-        es = [e for e in owndict.entries(code, word) if not re.search(r"name|proper|propn", (e.get("pos") or "").lower())]
+        es = [e for e in owndict.entries(code, word, token=token)
+              if not re.search(r"name|proper|propn", (e.get("pos") or "").lower())]
     except Exception:           # a broken own dictionary is "not installed"
         return res
     if not es:
@@ -1815,7 +1817,7 @@ def _lemmas(code, w, register):
         # A WORD NOTHING ELSE READS THAT THE LANGUAGE'S OWN DICTIONARY HAS (entrungen: entringen's participle; de-en
         # group D), in every language with one: its lemma's page.  (Persian asks it in _fa_spellings; Turkish's
         # stems are read after this, so not there; a capital elsewhere is the names' to read, _own_hit)
-        own = (_own_whole(code, lookup._bare(word, L0), {}).get("words") or [None])[0]
+        own = (_own_whole(code, lookup._bare(word, L0), {}, w.get("_token")).get("words") or [None])[0]
         if own and own.get("hits"):
             hits = own["hits"]
             lemmas = [h["headword"] for h in hits if h.get("headword")]
@@ -3027,7 +3029,7 @@ def _heard(word, latin):
 def _own_hit(code, w, L):
     """A capital no bilingual dictionary has that the language's own dictionary has as a common word: its entry
     becomes the word's hit and lemma (Kuşpalazı: kuşpalazı, difteri).  False where none is installed."""
-    got = _own_whole(code, lookup._bare(w["word"], L), {})
+    got = _own_whole(code, lookup._bare(w["word"], L), {}, w.get("_token"))
     ws = got.get("words") or ()
     if not ws:
         return False
@@ -3514,7 +3516,7 @@ def _names(code, words, R, L, gram, known=None):
                 (pw.relation or "") in ("nsubj", "nsubj:pass", "obj", "flat", "conj")
                 for pw in w.get("_parse") or ()) or (
                 not w.get("_parse") and (i == 0 or words[i - 1]["_stop"] or words[i - 1]["fold"] == "و"))):
-            own = (_own_whole(code, lookup._bare(w["word"], L), {}).get("words") or [{}])[0].get("hits") or []
+            own = (_own_whole(code, lookup._bare(w["word"], L), {}, w.get("_token")).get("words") or [{}])[0].get("hits") or []
             if own and (own[0].get("pos") or "") == "noun" and \
                     lookup._fold(own[0].get("headword") or "", L).replace(" ", "\u200c") == w["fold"].replace(" ", "\u200c") \
                     and _own_hit(code, w, L):

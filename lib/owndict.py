@@ -1251,7 +1251,7 @@ def _usual_order(es, word):
     return out
 
 
-def entries(code, word, *, via_forms=True, usual_first=False, quoted=False):
+def entries(code, word, *, via_forms=True, usual_first=False, quoted=False, token=None):
     """WHAT THE LANGUAGE'S OWN DICTIONARIES SAY OF `word`: [Entry] whose headword folds to `word`; where none, those
     of the page it redirects to; then, with via_forms, the lemmas `word` is a written form of.  Each carries `via`
     ("" : the word itself; "redirect"; "form", with `of` naming the lemma and `tags` the form's).  Every installed
@@ -1262,8 +1262,14 @@ def entries(code, word, *, via_forms=True, usual_first=False, quoted=False):
     unless the caller says `quoted=True`: a caller that says nothing composes (a gloss, an equivalent, a sound, an
     agreement) and gets nothing of it (the coordinator's and core's ruling, 12-25).  quoted=True is for a caller
     that shows the entry WHOLE with its credit (the Dictionary door) or asks only whether a word has an entry and of
-    which part of speech, which takes nothing of it (glossline's name check)."""
-    got = _entries(code, word, via_forms, usual_first)
+    which part of speech, which takes nothing of it (glossline's name check).
+
+    token: the analyzer's Token over the word in the analysis of ITS SENTENCE, where the caller has one (the
+    glossing's w["_token"]): the new lookup reads the word as the sentence does (resolve.in_sentence).  None, the
+    Dictionary door's typed word: the bare word, as before."""
+    import resolve
+    with resolve.in_sentence(code, word, token):
+        got = _entries(code, word, via_forms, usual_first)
     if quoted:
         return got
     never = {"%s.%s" % (code, x["key"]) for x in _all(code) if x.get("derive") is False}
