@@ -1709,18 +1709,36 @@ def _script_spellings(code, word):
             and "unconfirmed" not in why}       # 都 / 嘟: a pair the dictionary gives and Unihan does not make
 
 
+# WIKTIONARY'S PLACEHOLDER IS NO MEANING: a page whose every sense is its "The meaning of this term is uncertain."
+# (170 of zh.db's character pages: 远, 叹) is no candidate of its own where the word's other spelling has a page.
+_NO_MEANING = re.compile(r"^\s*the meaning of this term is uncertain\.?\s*$", re.I)
+
+
+def _no_meaning(hit):
+    senses = [x for x in (hit.get("senses") or ()) if (x or "").strip()]
+    return bool(senses) and all(_NO_MEANING.match(x) for x in senses)
+
+
 def _several_characters(code, word, hits, register):
-    """A simplified character that stands for several traditional ones (发: 發 «send», 髮 «hair»; 后: 后 «queen»,
-    後 «after»): the pages it may be, [] where it is one.  The pages its own look-up reaches, and those of its
-    traditional spellings (letters) that the dictionary has as character pages; a traditional character is never
-    asked back (後 stays 後)."""
-    heads = [h.get("headword") for h in hits if (h.get("pos") or "") == "character" and h.get("headword")]
+    """The pages a single character may be: its other-script spellings' character pages (letters.variants:
+    后 -> 後), then its own page where letters names the character among its own
+    counterparts ("one of several: 后: 后 後": the queen's 后) and that page has a meaning.  [] where it is one page
+    (叹 -> 嘆; 远 -> 遠 where 远's own page is Wiktionary's placeholder)."""
+    own = [h for h in hits if (h.get("pos") or "") == "character" and h.get("headword") == word]
+    heads, itself = [], False
     for v, why in _script_spellings(code, word).items():
-        if "traditional" not in why or v in heads:
+        if "traditional" not in why:
             continue
-        got = _looked_up(code, v, register)
-        if any((h.get("headword") or "") == v and (h.get("pos") or "") == "character" for h in got.get("hits") or ()):
+        got = [h for h in hits if (h.get("pos") or "") == "character" and h.get("headword") == v]
+        if not got:
+            got = [h for h in (_looked_up(code, v, register).get("hits") or ())
+                   if (h.get("headword") or "") == v and (h.get("pos") or "") == "character"]
+        if got and not all(_no_meaning(h) for h in got):
             heads.append(v)
+        for m in re.finditer(r"one of several: [^:;,]+: ([^;,]*)", why):     # 后: 后 後, or 後: 後 后
+            itself = itself or word in m.group(1).split()
+    if itself and own and not all(_no_meaning(h) for h in own):
+        heads.append(word)
     heads = list(dict.fromkeys(heads))
     return heads if len(heads) > 1 else []
 
@@ -1744,10 +1762,16 @@ def _lemmas(code, w, register):
                 or lookup._fold(h.get("headword") or "", languages.get_or_default(code)) == w["fold"]
                 or (h.get("headword") or "") in other]
         lemmas = [h["headword"] for h in hits[:MAX_HITS] if h.get("headword")]
-    if not L0.spaced and len(w["word"]) == 1:
+    if not L0.spaced and len(w["word"]) == 1 and any((h.get("pos") or "") == "character" for h in hits):
         several = _several_characters(code, w["word"], hits, register)
         if several:
             w["_several"] = several
+        # never a page with no meaning where another remains (远's placeholder, 遠 «far»); the order is the look-up's
+        # (a character's own page first), so no entry a reader was shown changes: the several are only made unsure
+        meant = [h for h in hits if not ((h.get("pos") or "") == "character" and _no_meaning(h))]
+        if meant and len(meant) < len(hits):
+            hits = meant
+            lemmas = [h["headword"] for h in hits[:MAX_HITS] if h.get("headword")]
     if not hits and code == "tr":
         hits = _tr_hatted_hits(code, w["word"], register)
         lemmas = [h["headword"] for h in hits[:MAX_HITS] if h.get("headword")]

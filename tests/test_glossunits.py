@@ -2732,6 +2732,29 @@ class SimplifiedCharacters(Base):
         self.assertEqual(u["certainty"], "guessed")
         self.assertEqual(set(u.get("candidates") or ()), {"發", "髮"})
 
+    def test_a_page_with_no_meaning_is_no_candidate_and_the_several_are_unsure(self):
+        # 远's own page is Wiktionary's "The meaning of this term is uncertain.": 远 is 遠 «far», sure as a form;
+        # 叹 / 嘆 is one-to-one (letters says no "one of several"); 后 is 後 «after» or 后 «queen»: unsure
+        db = sqlite3.connect(lookup.path_for("zh"))
+        for eid, head, sense, simp in ((40, "远", "The meaning of this term is uncertain.", None), (41, "遠", "far", "远"),
+                                       (42, "叹", "The meaning of this term is uncertain.", None), (43, "嘆", "to sigh", "叹"),
+                                       (44, "后", "queen", None), (45, "後", "after", "后")):
+            db.execute("INSERT INTO entry (id, headword, pos, sense) VALUES (?,?,?,?)", (eid, head, "character", sense))
+            db.execute("INSERT INTO form (form, entry_id) VALUES (?,?)", (head, eid))
+            if simp:
+                db.execute("INSERT INTO form (form, entry_id, note) VALUES (?,?,?)", (simp, eid, "Simplified-Chinese"))
+        db.commit()
+        db.close()
+        lookup._CONNS.__dict__.clear()
+        glossunits._LOOKED.clear()
+        got = {u["words"][0]: u for u in glossunits.units("zh", "他远")}
+        self.assertEqual((got["远"]["lemma"], got["远"]["certainty"], got["远"].get("candidates")), ("遠", "form", None))
+        got = {u["words"][0]: u for u in glossunits.units("zh", "他叹")}
+        self.assertEqual((got["叹"]["lemma"], got["叹"].get("candidates")), ("嘆", None))
+        got = {u["words"][0]: u for u in glossunits.units("zh", "他后")}
+        self.assertEqual((got["后"]["lemma"], got["后"]["certainty"], got["后"].get("candidates")),
+                         ("后", "guessed", ["後", "后"]))      # the page shown is the look-up's, made unsure
+
     @unittest.skipUnless(__import__("segmenter").available("zh"), "the Chinese cutter is not installed here")
     def test_a_verb_and_its_complement_across_bu_or_de_are_one_word(self):
         # the cutter parts 说|不|清, 听|得|懂, 看|不见; the dictionary has each whole (zh.lookup.json "infix_joins");
