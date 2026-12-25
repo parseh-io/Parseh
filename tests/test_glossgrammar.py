@@ -60,7 +60,8 @@ class Files(unittest.TestCase):
         known = {"none_of", "cmp_before", "cmp_after", "phrase_prev", "neg_prefix", "lemma", "verb_lemma_ends", "subj_upos", "after_punct", "next_cap", "ante_person", "upos", "native", "tag", "next_tag", "prev_tag", "proclitic", "next_pre", "next_ends", "head_upos", "prev_upos", "next_upos", "rel", "head_rel", "feats", "verb_feats",
                  "next_feats", "prev_feats", "head_feats", "subj", "gov", "head_lemma", "verb_lemma", "prev", "next",
                  "subj_lemma", "reflexive", "passive", "first", "cap", "question", "under_prep", "imperative",
-                 "phrase_next", "not", "fin", "fin_ends", "later", "not_later", "prev_any", "head2_lemma", "subj_word", "ante_upos"}
+                 "phrase_next", "not", "fin", "fin_ends", "later", "not_later", "prev_any", "head2_lemma", "subj_word", "ante_upos",
+                 "clause_any", "clause_first"}
 
         def walk(when, where):
             for k, v in (when or {}).items():
@@ -869,6 +870,108 @@ class CompoundUnitGloss(unittest.TestCase):
         self.assertIn("\\dw{به صورت}{be surat} in the form of", c.get("voc") or "")   # the sound, as every fa entry
         self.assertNotIn("face", c.get("voc") or "")
         self.assertIn("in the form of", c["en"])
+
+
+def _parsed(code, s, rows):
+    """A parse made here, in the shape of analyzer.Result, from (surface, lemma, upos, native, feats, head, rel) rows
+    as the analyzer gave them for sentences written for these tests (never a draw's)."""
+    from analyzer import Result, Token, Word
+    toks, at = [], 0
+    for i, (sf, lem, upos, nat, feats, head, rel) in enumerate(rows):
+        a = s.index(sf, at); b = a + len(sf); at = b
+        w = Word(id="s0.w%d" % (i + 1), token="t%d" % i, source="t", lemma=lem, upos=upos, native=nat, feats=feats,
+                 head=head, relation=rel, start=a, end=b, surface=sf)
+        toks.append(Token(id="t%d" % i, start=a, end=b, surface=sf, sentence="s0", words=(w,)))
+    return Result(language=code, text=s, outcome="ok", context="", backend="t", resources=(), diagnostics=(),
+                  sentences=(("s0", 0, len(s)),), tokens=tuple(toks), schema=1)
+
+
+class ClassConditions(unittest.TestCase):
+    """The conditions by class (after the vocabulary sample; red first, each on a sentence written here): the tables in
+    use (WHOLE False), the vocabulary's entry as glossing asks it."""
+
+    def setUp(self):
+        self._whole = G.WHOLE
+        G.WHOLE = False
+        G.clear()
+
+    def tearDown(self):
+        G.WHOLE = self._whole
+        G.clear()
+
+    def _voc(self, code, s, rows, word, lemma=None):
+        r = _parsed(code, s, rows)
+        i = s.index(word)
+        ctx = G.context(r, (i, i + len(word)), s, lemma=lemma)
+        return (G.vocabulary(code, "en", word, lemma or ctx.get("lemma"), ctx.get("upos"), ctx) or {}).get("gloss")
+
+    def test_a_plural_quantifier_pronoun_counts(self):
+        rows = [("Molti", "molto", "PRON", "PI", {"Gender": "Masc", "Number": "Plur", "PronType": "Ind"}, "s0.w3", "nsubj"),
+                ("sono", "essere", "AUX", "VA", {"VerbForm": "Fin"}, "s0.w3", "aux"),
+                ("rimasti", "rimanere", "VERB", "V", {"VerbForm": "Part"}, None, "root"),
+                ("a", "a", "ADP", "E", {}, "s0.w5", "case"), ("casa", "casa", "NOUN", "S", {}, "s0.w3", "obl"),
+                (".", ".", "PUNCT", "FS", {}, "s0.w3", "punct")]
+        self.assertEqual(self._voc("it", "Molti sono rimasti a casa.", rows, "Molti"), "many")
+        rows = [("Ho", "avere", "AUX", "VA", {"VerbForm": "Fin"}, "s0.w2", "aux"),
+                ("salutato", "salutare", "VERB", "V", {"VerbForm": "Part"}, None, "root"),
+                ("tutti", "tutto", "PRON", "PI", {"Gender": "Masc", "Number": "Plur", "PronType": "Ind"}, "s0.w2", "obj"),
+                ("alla", "a il", "ADP", "E_RD", {}, "s0.w5", "case"), ("festa", "festa", "NOUN", "S", {}, "s0.w2", "obl"),
+                (".", ".", "PUNCT", "FS", {}, "s0.w2", "punct")]
+        self.assertEqual(self._voc("it", "Ho salutato tutti alla festa.", rows, "tutti", "tutto"), "everyone")
+
+    def test_a_negative_concord_word_licensed_from_far_back(self):
+        rows = [("Non", "non", "ADV", "BN", {"PronType": "Neg"}, "s0.w4", "advmod"),
+                ("ho", "avere", "AUX", "VA", {"VerbForm": "Fin"}, "s0.w4", "aux"), ("mai", "mai", "ADV", "B", {}, "s0.w4", "advmod"),
+                ("visto", "vedere", "VERB", "V", {"VerbForm": "Part"}, None, "root"), ("in", "in", "ADP", "E", {}, "s0.w6", "case"),
+                ("vita", "vita", "NOUN", "S", {}, "s0.w4", "obl"), ("mia", "mio", "DET", "AP", {"Poss": "Yes"}, "s0.w6", "det:poss"),
+                ("nessuno", "nessuno", "PRON", "PI", {"Number": "Sing", "PronType": "Ind"}, "s0.w4", "obj"),
+                ("così", "così", "ADV", "B", {}, "s0.w10", "advmod"), ("alto", "alto", "ADJ", "A", {}, "s0.w8", "amod"),
+                (".", ".", "PUNCT", "FS", {}, "s0.w4", "punct")]
+        self.assertEqual(self._voc("it", "Non ho mai visto in vita mia nessuno così alto.", rows, "nessuno"), "anyone")
+        rows = [("No", "no", "ADV", "ADV", {"Polarity": "Neg"}, "s0.w3", "advmod"), ("he", "haber", "AUX", "AUX", {}, "s0.w3", "aux"),
+                ("visto", "ver", "VERB", "VERB", {}, None, "root"), ("en", "en", "ADP", "ADP", {}, "s0.w7", "case"),
+                ("toda", "todo", "DET", "DET", {"Number": "Sing"}, "s0.w6", "det"), ("mi", "mi", "DET", "DET", {}, "s0.w7", "det"),
+                ("vida", "vida", "NOUN", "NOUN", {}, "s0.w3", "obl"), ("a", "a", "ADP", "ADP", {}, "s0.w9", "case"),
+                ("nadie", "nadie", "PRON", "PRON", {"Number": "Sing", "PronType": "Neg"}, "s0.w3", "obj"),
+                ("tan", "tanto", "ADV", "ADV", {}, "s0.w11", "advmod"), ("alto", "alto", "ADJ", "ADJ", {}, "s0.w3", "amod"),
+                (".", ".", "PUNCT", "PUNCT", {}, "s0.w3", "punct")]
+        self.assertEqual(self._voc("es", "No he visto en toda mi vida a nadie tan alto.", rows, "nadie"), "anyone")
+        # a coordinator ends the clause: «Non lo so e nessuno lo sa», nobody
+        rows = [("Non", "non", "ADV", "BN", {"PronType": "Neg"}, "s0.w3", "advmod"), ("lo", "lo", "PRON", "PC", {}, "s0.w3", "obj"),
+                ("so", "sapere", "VERB", "V", {}, None, "root"), ("e", "e", "CCONJ", "CC", {}, "s0.w7", "cc"),
+                ("nessuno", "nessuno", "PRON", "PI", {"Number": "Sing", "PronType": "Ind"}, "s0.w7", "nsubj"),
+                ("lo", "lo", "PRON", "PC", {}, "s0.w7", "obj"), ("sa", "sapere", "VERB", "V", {}, "s0.w3", "conj"),
+                (".", ".", "PUNCT", "FS", {}, "s0.w3", "punct")]
+        self.assertEqual(self._voc("it", "Non lo so e nessuno lo sa.", rows, "nessuno"), "nobody")
+
+    def test_a_question_word_first_in_its_clause(self):
+        rows = [("Grazie", "grazie", "NOUN", "S", {}, "s0.w6", "nsubj"), ("mille", "mille", "NUM", "N", {}, "s0.w1", "nummod"),
+                (",", ",", "PUNCT", "FF", {}, "s0.w1", "punct"), ("come", "come", "ADV", "B", {}, "s0.w6", "advmod"),
+                ("posso", "potere", "AUX", "VM", {"VerbForm": "Fin"}, "s0.w6", "aux"),
+                ("aiutarti", "aiutare", "VERB", "V", {}, None, "root"), ("?", "?", "PUNCT", "FS", {}, "s0.w6", "punct")]
+        self.assertEqual(self._voc("it", "Grazie mille, come posso aiutarti?", rows, "come"), "how")
+
+    def test_a_localiser_later_before_the_progressive(self):
+        rows = [("在", "在", None, "p", {}, None, None), ("学习", "学习", None, "v", {}, None, None), ("中", "中", None, "f", {}, None, None),
+                ("，", "，", None, "w", {}, None, None), ("他", "他", None, "r", {}, None, None), ("遇到", "遇到", None, "v", {}, None, None),
+                ("了", "了", None, "u", {}, None, None), ("困难", "困难", None, "n", {}, None, None), ("。", "。", None, "w", {}, None, None)]
+        self.assertEqual(self._voc("zh", "在学习中，他遇到了困难。", rows, "在"), "in")
+        rows = [("他", "他", None, "r", {}, None, None), ("在", "在", None, "p", {}, None, None), ("看", "看", None, "v", {}, None, None),
+                ("书", "书", None, "n", {}, None, None), ("。", "。", None, "w", {}, None, None)]
+        self.assertEqual(self._voc("zh", "他在看书。", rows, "在"), "is …-ing: the action going on")
+
+    def test_with_first_where_no_noun_stands_before(self):
+        rows = [("我", "我", None, "r", {}, None, None), ("想", "想", None, "v", {}, None, None), ("与", "与", None, "p", {}, None, None),
+                ("你", "你", None, "r", {}, None, None), ("谈谈", "谈谈", None, "v", {}, None, None), ("。", "。", None, "w", {}, None, None)]
+        self.assertEqual(self._voc("zh", "我想与你谈谈。", rows, "与"), "with")
+
+    def test_hindi_aspect_units_have_their_entry(self):
+        # units' auxiliary after a verb's stem (glossunits.HI_AUXILIARIES), reached by its own lemma, whatever its form
+        self.assertEqual(G.vocabulary("hi", "en", "रहे", "रहा (progressive)", "AUX", {})["gloss"],
+                         "is …-ing: the action going on")
+        self.assertEqual(G.vocabulary("hi", "en", "रहा", "-ता रहना", "AUX", {})["gloss"], "keeps on …-ing: the action goes on and on")
+        self.assertIsNone(G.vocabulary("hi", "en", "रहा", "रहना", "VERB", {})["gloss"])     # the verb to stay: the dictionary's
+        self.assertIsNone(G.vocabulary("hi", "en", "सकते", "सकना", "AUX", {})["gloss"])     # the modal: the dictionary's
 
 
 if __name__ == "__main__":

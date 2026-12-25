@@ -64,10 +64,15 @@ WHEN (keys of a reading's `when`; a list means any of them):
     lemma               the analyzer's lemma of the word itself (fr des with lemma un: the partitive, "some")
     prev, next          the word before / after (folded), a list of words; prev_upos, next_upos, next_feats
     first               true: the first word of its sentence (quotes and dashes aside)
+    clause_first        true: the first word of its clause: of its sentence, or right after a clause's punctuation (a
+                        question word not sentence-first: «Grazie, come posso aiutarti?»)
     cap                 true: written with a capital away from the sentence's start (Sie, Ihnen: formal you)
     question            true: the sentence ends in a question mark
     later, not_later    one of these words comes / none comes in the next eight of the sentence (ne … que)
     prev_any            one of these words is among the five before (plus … que: "than")
+    clause_any          one of these words stands before it in its clause, however far back: back to a clause's
+                        punctuation or a coordinating conjunction (the licenser of a negative-concord word: «non sono
+                        riuscito a rispondere a nessuna», anyone); a context without the clause reads `before`
     tag, prev_tag       (see above) the previous word's own tag starts with one of these
     next_ends           the next word ends with one of these (Japanese に before 叱られた: "by")
     next_pre            the next word starts with one of these (Japanese に before 行きました, 来る: "to")
@@ -314,6 +319,19 @@ def context(analysis, span, sentence=None, lemma=None):
             ctx["later"] = [fold(x.surface) for x in nxt[:8] if x.sentence == t.sentence]
         if prev:
             ctx["before"] = [fold(x.surface) for x in prev[-5:] if x.sentence == t.sentence]
+        clause = []                     # THE CLAUSE before the word: back to a clause's punctuation or a coordinator
+        for x in reversed(toks[:i]):
+            if x.sentence != t.sentence:
+                break
+            if not any(c.isalnum() for c in x.surface):
+                if any(c in _CLAUSE_PUNCT for c in x.surface):
+                    break
+                continue
+            m = _main(x)
+            if m is not None and m.upos == "CCONJ":
+                break
+            clause.append(fold(x.surface))
+        ctx["clause_before"] = list(reversed(clause))
         # THE PHRASE around the word: its words back (and on) to a clause's punctuation or a finite verb, at most four, each
         # with whether the parse calls it a comparative (Degree=Cmp) -- where a comparative frame looks for its word
         def _phrase(seq):
@@ -337,6 +355,7 @@ def context(analysis, span, sentence=None, lemma=None):
         # first in its sentence: no word before it in the same sentence
         same = [x for x in toks[:i] if x.sentence == t.sentence and any(c.isalnum() for c in x.surface)]
         ctx["first"] = not same
+        ctx["clause_first"] = not same or bool(ctx.get("after_punct"))
         surface = t.surface
         ctx["cap"] = bool(same) and surface[:1].isupper()
         last = [x for x in toks if x.sentence == t.sentence]
@@ -417,9 +436,10 @@ def _holds(when, ctx, tab):
         elif k == "gov":
             if not _any(v, ctx.get("gov")):
                 return False
-        elif k in ("later", "not_later", "prev_any"):
+        elif k in ("later", "not_later", "prev_any", "clause_any"):
             vs = {fold(x) for x in (v if isinstance(v, list) else [v])}
-            have = set(ctx.get("before" if k == "prev_any" else "later") or ())
+            src = {"prev_any": "before", "clause_any": "clause_before" if "clause_before" in ctx else "before"}
+            have = set(ctx.get(src.get(k, "later")) or ())
             if bool(vs & have) != (k != "not_later"):
                 return False
         elif k == "verb_lemma_ends":        # the clause verb's lemma ends so (arrepentirse, penedir-se: a pronominal verb)
@@ -455,6 +475,9 @@ def _holds(when, ctx, tab):
                 return False
         elif k == "fin":
             if ctx.get("fin") not in [fold(x) for x in (v if isinstance(v, list) else [v])]:
+                return False
+        elif k == "clause_first":           # a context made before the clause was kept: its sentence's first, or after punctuation
+            if bool(ctx.get("clause_first", ctx.get("first") or ctx.get("after_punct"))) != bool(v):
                 return False
         elif k in ("passive", "first", "cap", "question", "under_prep", "imperative"):
             if bool(ctx.get(k)) != bool(v):
@@ -540,7 +563,8 @@ def _rows_for(code, word, lemma, upos, by_lemma=False):
     """The rows a word reaches: by itself (as a row's word or one of its forms), past a leading clitic, and by its lemma
     only where the row's class does not inflect (را reached from colloquial رو).  No table speaks an inflected form by its
     lemma's row: so reached it would speak the lemma's English (vous 'him' by le, es 'he' by ell, bana 'I' by ben); a form
-    is said by a row that names it.  by_lemma=True only for claims(), which lists a lemma's rows."""
+    is said by a row that names it, unless the row says "by_lemma" (a unit's own lemma: hi रहा (progressive), whose forms
+    रहा रहे रही are also -ता रहना's).  by_lemma=True only for claims(), which lists a lemma's rows."""
     tab = table(code)
     out = []
     keys = [fold(word)]
@@ -553,7 +577,7 @@ def _rows_for(code, word, lemma, upos, by_lemma=False):
         for r in tab["by"].get(k, ()) if k else ():
             if r in out:
                 continue
-            if k == lem and k not in keys and not by_lemma and r.get("class") not in UNINFLECTED:
+            if k == lem and k not in keys and not by_lemma and r.get("class") not in UNINFLECTED and not r.get("by_lemma"):
                 continue                # an inflected form never speaks by its lemma's row
             if upos and r.get("upos") and upos not in r["upos"]:
                 continue
