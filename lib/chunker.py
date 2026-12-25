@@ -1042,6 +1042,23 @@ def _held(got, k, R):
     return False
 
 
+def _neg_adverb(got, k, R):
+    """Whether got[k - 1] closes one of the language's "neg_adverbs" (its text, or that of the last two words) and a
+    negation follows in the clause: the seam before got[k] is then never cut."""
+    adv = set(R.get("neg_adverbs") or [])
+    if not adv:
+        return False
+    if got[k - 1][0] not in adv and not (k >= 2 and got[k - 2][0] + got[k - 1][0] in adv):
+        return False
+    neg = set(R.get("negation") or [])
+    for _w, pieces in got[k:]:
+        if pieces and list(pieces[0][1])[:1] == ["補助記号"]:
+            return False                    # the clause ended first
+        if any(d in neg for _m, _p, d in pieces):
+            return True
+    return False
+
+
 def _ja_seam(a, b):
     """How firmly two neighbouring Japanese words hold together, from what
     SudachiPy says of their pieces: a, b are the [(morpheme, part_of_speech,
@@ -1219,7 +1236,7 @@ def _by_words(text, L, R):
     else:
         between = [_ja_seam(got[k - 1][1], got[k][1]) for k in range(1, len(got))]
     for k in range(1, len(got)):
-        if _held(got, k, R):
+        if _held(got, k, R) or _neg_adverb(got, k, R):
             between[k - 1] = JOIN
     seams = []
     for k in range(1, len(got)):

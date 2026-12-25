@@ -116,6 +116,18 @@ class Words(unittest.TestCase):
             got = cut(text)
             self.assertTrue(any(pair in c for c in got), (text, got))
 
+    def test_an_adverb_of_the_negation_stays_with_it(self):
+        # まるで, 別段, 全然, 少しも with a negation after them in the clause: never a chunk of their own (fresh ja
+        # draw: まるで | 縁故もない read "as if", 別段 | 深い理由でもない "other")
+        for text, pair in (('あの男には別段悪い考えもないらしい。', '別段悪い'),
+                           ('彼には全然悪い気持ちもなかったようだ。', '全然悪い'),
+                           ('僕にはまるで面白い事もない毎日だ。', 'まるで面白い'),
+                           ('その子は少しも怖い顔をしなかった。', '少しも怖い')):
+            got = cut(text)
+            self.assertTrue(any(pair in c for c in got), (text, got))
+        # with no negation まるで is "as if" and stays as it was
+        self.assertEqual(cut('あの人はまるで夢のような話をしてくれた。'), ['あの人は', 'まるで', '夢のような話をしてくれた。'])
+
     def test_the_hold_parts_no_other_particle_from_its_verb(self):
         self.assertEqual(cut('本を読んで映画を見ました'), ['本を読んで', '映画を見ました'])
         self.assertEqual(cut('彼は家に帰りました。'), ['彼は', '家に帰りました。'])

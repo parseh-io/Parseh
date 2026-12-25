@@ -2321,6 +2321,16 @@ class Japanese(Base):
         self.assertEqual(got[-1]["lemma"], "ある")
 
     @unittest.skipUnless(__import__("segmenter").available("ja"), "SudachiPy is not installed here")
+    def test_a_name_and_its_title_stay_two_words(self):
+        # 古賀君: the cutter's morphemes are 古賀 | 君, so the name piece follows them and the title keeps its entry
+        # (fresh ja draw: 古賀君 made one name, 君 «-kun» lost from the vocabulary)
+        make_dict(lookup.path_for("ja"), [(1, "古賀", "name", "Koga (a surname)", []), (2, "君", "suffix", "-kun", []),
+                                          (3, "は", "particle", "(topic)", []), (4, "笑う", "verb", "to laugh", [])])
+        lookup._CONNS.__dict__.clear()
+        glossunits._LOOKED.clear()
+        self.assertEqual([u["words"] for u in glossunits.units("ja", "古賀君は笑った")][:2], [["古賀"], ["君"]])
+
+    @unittest.skipUnless(__import__("segmenter").available("ja"), "SudachiPy is not installed here")
     def test_the_books_names_by_their_script(self):
         # a katakana run no entry has, in two sentences: a name for the book; a loanword met once is none; a run that
         # is a headword (ラップ) only with a title after it once

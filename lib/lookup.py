@@ -1596,8 +1596,13 @@ def _segment(c, text, L, cutter=False):
             # match's pieces where each is a word, else the cutter's word -- never a piece that is only a name
             # (ありま of ありません is no 有馬)
             inner = _greedy(c, word, L, longest=len(word) - 1)
-            out.extend(inner if inner and all(_is_word(c, p, L) and not _only_name(c, p) for p in inner)
-                       else [word])
+            cuts = _CUT_MORPHS.get(word)
+            edges = {sum(len(m) for m in cuts[:n]) for n in range(len(cuts) + 1)} if cuts else None
+            def crosses(k):                     # a piece ending inside one of the cutter's morphemes (ありま of あり|ませ|ん)
+                end = sum(len(p) for p in inner[:k + 1])
+                return edges is not None and end not in edges
+            out.extend(inner if inner and all(_is_word(c, p, L) and not (_only_name(c, p) and crosses(k))
+                                              for k, p in enumerate(inner)) else [word])
         return out[:MAX_PIECES]
     return _greedy(c, text, L)
 
@@ -1633,6 +1638,7 @@ def _cutter_words(text, L):
                     raw = [(w[0], all(tuple(m[1][:2]) == ("名詞", "固有名詞") for m in w[3])) for w in jw]
                     tok, mode = None, None
                     for w in jw:
+                        _CUT_MORPHS[w[0]] = [m[0] for m in w[3]]
                         # the word's lemma, by the cutter: its first morpheme's dictionary form where that morpheme
                         # inflects (言った: 言う; している: する; いた: いる), never a one-kana auxiliary's (な: no だ)
                         m = w[3][0] if w[3] else None
@@ -1667,6 +1673,7 @@ def _cutter_words(text, L):
 _CUTTING = threading.local()
 # the words the cutter tagged as names (ブルック 固有名詞, 海吉拉 nr): read by cut_name()
 _CUT_NAMES = set()
+_CUT_MORPHS = {}      # a word the cutter cut -> its morphemes' surfaces (Japanese): where a piece may end
 _CUT_LEMMA = {}       # a word the cutter cut -> its lemma by the cutter (Japanese): read by cut_lemma()
 _CUT_KANA = {}        # a word in kana -> the cutter's normal spelling of it (ひげ: 髭): read by cut_kana()
 
