@@ -2,7 +2,6 @@
 // CHROME_BIN=/path/to/chrome PARSEH_PYTHON=python3 deno run --allow-all tests/decomposition.mjs
 import { chromium } from 'npm:playwright-core@1.52.0';
 import { buildReaders } from './lib/fixture_readers.mjs';
-import { assert, done } from './lib/check.mjs';
 const root = await Deno.realPath(new URL('..', import.meta.url));
 Deno.chdir(root);
 const python = Deno.env.get('PARSEH_PYTHON') || 'python3';
@@ -15,6 +14,7 @@ const setupHTML = new TextDecoder().decode(setupResult.stdout);
 // the reading help draws itself from the state it carries, and asks /lookup/api/status
 // for it again after every change (lib/lookuppage.py): answered here from the same state
 const setupState = JSON.parse(setupHTML.match(/<script id="rh-state" type="application\/json">([\s\S]*?)<\/script>/)[1].replace(/<\\\//g, '</'));
+const assert = (condition, message) => {if (!condition) throw Error(message);};
 // THE PLAYER PAGE is the one the server sends, made by the server's own function
 // (youtube/lib/ytpages.py player_page, which fills every placeholder of player.html:
 // the language and its text direction, the title and channel, the id, the config the
@@ -191,7 +191,6 @@ try {
   assert(installs===1&&drops===1,'optional installer/remove wiring');
   await page.goto('http://parseh.test/tests/fixtures/books/english/mini-en/reader/index.html',{waitUntil:'domcontentloaded'});
   assert(await page.locator('.cd-toggle').count()===0,'no control outside Japanese/Chinese');
-  assert(errors.length===0,'no page error: '+errors.join('\n'));assert(selectedRequests>0,'local decomposition endpoint used');
+  assert(errors.length===0,errors.join('\n'));assert(selectedRequests>0,'local decomposition endpoint used');
   console.log('Mobile Hanzi tapping, missing installation, setup install/remove, and language gating passed');
 } finally { await browser.close(); await readers.remove(); }
-done();

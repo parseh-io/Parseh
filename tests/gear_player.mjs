@@ -31,18 +31,21 @@
 //   l) the glosses below the line on a phone, and the whole-screen subtitle without them
 //   m) the phrases side by side on a phone (a0.6.2): columns that wrap, a finger's phrase, the same whole screen
 import {chromium} from 'npm:playwright-core@1.52.0';
-import { assert, check, eq, until, still, sleep, failed as fail, done } from './lib/check.mjs';
-import { startServer } from './lib/server.mjs';
 
 const root = await Deno.realPath(new URL('..', import.meta.url));
 const PY = Deno.env.get('PARSEH_PYTHON') || 'python3';
 const td = new TextDecoder();
+const sleep = ms => new Promise(r => setTimeout(r, ms));
 const SHOTS = Deno.env.get('SHOTS') || '';
 const PARTS = (Deno.env.get('PARTS') || '').split(',').filter(Boolean);
 const wanted = p => !PARTS.length || PARTS.includes(p);
 const shot = async (page, name) => { if (SHOTS) await page.screenshot({path: `${SHOTS}/${name}.png`}); };
 
+let passed = 0;
 const errors = [];
+const assert = (v, m) => { if (!v) throw new Error('FAIL: ' + m); passed++; console.log('  ok', m); };
+const eq = (got, want, m) => assert(JSON.stringify(got) === JSON.stringify(want),
+  m + (JSON.stringify(got) === JSON.stringify(want) ? '' : ': got ' + JSON.stringify(got) + ' want ' + JSON.stringify(want)));
 
 // ---- the videos
 // A chunk is [text, meaning, vocabulary, transliteration, kana]; '' for a line nobody wrote.
@@ -187,17 +190,27 @@ for v in json.loads(sys.argv[4]):
         meta['url'] = ''
         (dst / 'video.json').write_text(json.dumps(meta), encoding='utf-8')
         (dst / 'media.mp4').write_bytes(b'not a film')
-import glosslexicon, glosscorpus
-glosslexicon.LEXICON_DIR = glosscorpus.LEXICON_DIR = str(tmp / 'lexicon')   # never the checkout's lexicon/
 import cardkit_harness
 cardkit_harness.serve_it(tmp, port, False, 'tray')
 `;
-// the hub through the one launcher: its server script in the work tree, the port bound by the server
-await Deno.writeTextFile(WORK + '/hub.py', SERVE);
-const hub = await startServer({harness: WORK + '/hub.py', args: [WORK, '{port}', JSON.stringify(DICTS), JSON.stringify(VIDEOS)],
-                               ready: '/', ms: 90000});
-const port = hub.port;
-const B = hub.base;
+function freePort() {
+  const l = Deno.listen({hostname: '127.0.0.1', port: 0});
+  const p = l.addr.port;
+  l.close();
+  return p;
+}
+const port = freePort();
+const log = [];
+const hub = new Deno.Command(PY, {args: ['-c', SERVE, WORK, String(port), JSON.stringify(DICTS), JSON.stringify(VIDEOS)],
+                                  cwd: root, stdout: 'piped', stderr: 'piped'}).spawn();
+for (const s of [hub.stdout, hub.stderr])
+  (async () => { for await (const c of s.pipeThrough(new TextDecoderStream())) log.push(c); })();
+const B = `http://127.0.0.1:${port}`;
+for (const t = Date.now();;) {
+  try { const r = await fetch(B + '/'); await r.body?.cancel(); if (r.ok) break; } catch (_) {}
+  if (Date.now() - t > 90000) throw Error('the hub did not start:\n' + log.join(''));
+  await sleep(250);
+}
 
 // ---- YouTube's player, which is the one thing here that is not the real one.  The time stays
 // where it was put (a video "at 12 seconds" is at 12 seconds for as long as the test looks),
@@ -645,7 +658,7 @@ async function partC() {
   const inView = n => page.evaluate(n => { const r = document.querySelector('#segs .seg[data-i="' + n + '"]').getBoundingClientRect(); return r.top >= 0 && r.bottom <= innerHeight; }, n);
   await page.evaluate(() => document.querySelector('#segs .seg[data-i="20"] .lab').click());
   await page.waitForFunction(() => { const s = document.querySelector('#segs .seg.on-air'); return s && +s.dataset.i === 20; });
-  await still(() => page.evaluate(() => scrollY), 'the transcript stands where it is, past the time a follow takes', {quiet: 1300});
+  await sleep(1300);
   eq([await page.evaluate(() => scrollY), await inView(20)], [0, false], 'with keep in view off the transcript did not move for the caption on air');
   await flip(page, 'watching', 'follow');
   eq((await state()).follow, [true, '1'], 'and back on');
@@ -665,7 +678,7 @@ async function partC() {
   eq(await page.evaluate(() => __yt.calls.map(c => c[0]).slice(-1)), ['pause'], 'a gloss opened: the video paused');
   await page.mouse.move(30, 450);
   await page.waitForFunction(() => document.getElementById('cloud').hidden);
-  await until(() => page.evaluate(() => __yt.calls.length && __yt.calls[__yt.calls.length - 1][0] === 'play'), 'the video goes on after the gloss closed', {ms: 5000});
+  await sleep(700);
   eq(await page.evaluate(() => __yt.calls.map(c => c[0]).slice(-1)), ['play'], 'the gloss closed: the video went on a moment after');
   await flip(page, 'watching', 'hoverpause');
   eq((await state()).hover, [false, '0'], 'and the row put it back off');
@@ -1009,7 +1022,7 @@ async function partF() {
   // -- where it was: the page does not move and the caption on air is the same one
   await page.evaluate(() => document.querySelector('#segs .seg[data-i="14"] .lab').click());
   await page.waitForFunction(() => { const s = document.querySelector('#segs .seg.on-air'); return s && +s.dataset.i === 14; });
-  await still(() => page.evaluate(() => scrollY), 'the page stands still after the caption went on air', {quiet: 1300});
+  await sleep(1300);
   await page.evaluate(() => scrollTo(0, 500));
   await sleep(300);
   const anchor = () => page.evaluate(() => { const a = document.querySelector('#segs .seg[data-i="12"]').getBoundingClientRect().top; return [scrollY, Math.round(a),
@@ -1353,8 +1366,7 @@ async function partJ() {
   await page.waitForFunction(() => { const s = document.querySelector('#segs .seg.on-air'); return s && +s.dataset.i === 2; });
   await tap(page, '.m-vfull');
   await page.waitForFunction(() => document.documentElement.classList.contains('m-vfullon'));
-  await still(() => page.evaluate(() => [innerWidth, innerHeight, JSON.stringify((document.querySelector('.m-subs') || document.body).getBoundingClientRect())]),
-              'the whole screen laid out', {quiet: 300});
+  await sleep(500);
   const full = await page.evaluate(() => ({
     gear: ParsehGear.mounted().isOpen(), sheet: document.documentElement.classList.contains('pg-sheet'),
     ctx: (() => { const b = document.querySelector('.m-vctx'); return b && {pressed: b.getAttribute('aria-pressed'), text: b.textContent, aria: b.getAttribute('aria-label'), w: Math.round(b.getBoundingClientRect().width), h: Math.round(b.getBoundingClientRect().height)}; })(),
@@ -1429,8 +1441,7 @@ async function partL() {
   await land.waitForFunction(() => { const s = document.querySelector('#segs .seg.on-air'); return s && +s.dataset.i === 1; });
   await tap(land, '.m-vfull');
   await land.waitForFunction(() => document.documentElement.classList.contains('m-vfullon'));
-  await still(() => land.evaluate(() => [innerWidth, innerHeight, JSON.stringify((document.querySelector('.m-subs') || document.body).getBoundingClientRect())]),
-              'the whole screen laid out', {quiet: 300});
+  await sleep(500);
   eq(await land.evaluate(() => [document.querySelectorAll('.m-subs .seg').length, document.querySelectorAll('.m-subs .rows, .m-subs .row').length]),
      [1, 0], 'on the whole screen the subtitle is the line alone: no row is laid over the picture');
   await tap(land, '.m-subs .w');
@@ -1620,8 +1631,7 @@ async function partM() {
   await land.waitForFunction(() => { const s = document.querySelector('#segs .seg.on-air'); return s && +s.dataset.i === 1; });
   await tap(land, '.m-vfull');
   await land.waitForFunction(() => document.documentElement.classList.contains('m-vfullon'));
-  await still(() => land.evaluate(() => [innerWidth, innerHeight, JSON.stringify((document.querySelector('.m-subs') || document.body).getBoundingClientRect())]),
-              'the whole screen laid out', {quiet: 300});
+  await sleep(500);
   eq(await land.evaluate(() => [document.querySelectorAll('.m-subs .seg').length, document.querySelectorAll('.m-subs :is(.rows, .row, .fvoc, .rgl)').length]),
      [1, 0], 'on the whole screen the subtitle is the line alone: no column and no vocabulary is laid over the picture');
   await tap(land, '.m-subs .w');
@@ -1808,16 +1818,19 @@ try {
     try { await fn(); }
     catch (e) {
       failed.push(k + ': ' + (e && e.message || e));
-      fail('part ' + k + ' -- ' + (e && e.message || e));
+      console.log('  FAILED part ' + k + ' -- ' + (e && e.message || e));
       for (const c of contexts.splice(0)) await c.close().catch(() => {});
     }
   }
 } finally {
   for (const c of contexts) await c.close().catch(() => {});
   await browser.close();
-  await hub.stop();
+  try { hub.kill('SIGTERM'); } catch (_) {}
   await Deno.remove(WORK, {recursive: true}).catch(() => {});
 }
-check(!errors.length, 'no page errors', [...new Set(errors)].join(' | '));
-if (failed.length) console.log(failed.length + ' parts failed:\n  ' + failed.join('\n  '));
-done();
+if (errors.length) failed.push('page errors: ' + [...new Set(errors)].join(' | '));
+if (failed.length) {
+  console.log(passed + ' checks passed, and ' + failed.length + ' failed:\n  ' + failed.join('\n  '));
+  Deno.exit(1);
+}
+console.log(passed + ' checks passed');

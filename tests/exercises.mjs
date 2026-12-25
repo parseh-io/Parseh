@@ -9,7 +9,6 @@
 //   PARSEH_TEST_ARTIFACTS=<dir> also saves screenshots
 import {chromium} from 'npm:playwright-core@1.52.0';
 import {Buffer} from 'node:buffer';
-import { assert, still, done } from './lib/check.mjs';
 
 const root = await Deno.realPath(new URL('..', import.meta.url));
 Deno.chdir(root);
@@ -122,16 +121,15 @@ try {
   await page.addStyleTag({path:root+'/lib/langs.css'});
   await page.addScriptTag({content:appScript});
   const result = await page.evaluate(() => {
-    // in the page, where the toolbox cannot run: a failure throws, and the evaluate rejects with it
-    const pageAssert=(v,m)=>{if(!v)throw Error(m)};
+    const assert=(v,m)=>{if(!v)throw Error(m)};
     const sheet=document.querySelector('#sheet'); bindExercises(sheet);
-    pageAssert(document.querySelectorAll('[data-scored="1"]').length===5,'flashcard excluded from scoring');
-    pageAssert(document.querySelector('.fa[dir="rtl"][lang="ar"]'),'RTL target run preserved');
+    assert(document.querySelectorAll('[data-scored="1"]').length===5,'flashcard excluded from scoring');
+    assert(document.querySelector('.fa[dir="rtl"][lang="ar"]'),'RTL target run preserved');
     const sentenceSequence=document.querySelector('[data-subtype="construct-sentence"] .ex-sequence');
     const sequenceStyle=getComputedStyle(sentenceSequence);
-    pageAssert(sequenceStyle.flexDirection==='row'&&sequenceStyle.flexWrap==='wrap',
+    assert(sequenceStyle.flexDirection==='row'&&sequenceStyle.flexWrap==='wrap',
       'sentence chunks flow horizontally and wrap');
-    pageAssert(getComputedStyle(sentenceSequence.querySelector('.ex-item')).width!==sequenceStyle.width,
+    assert(getComputedStyle(sentenceSequence.querySelector('.ex-item')).width!==sequenceStyle.width,
       'sentence chunks do not expand into full-width rows');
 
     const fill=document.querySelector('[data-subtype="fill-blanks"]');
@@ -151,80 +149,80 @@ try {
     // end says so.  What they do is what a drag does -- the order IS the
     // answer -- so the exercise is put right with them here.
     const names=()=>[...order.querySelectorAll('.ex-item')].map(x=>x.dataset.item);
-    pageAssert(order.querySelector('.ex-item').tagName==='DIV',
+    assert(order.querySelector('.ex-item').tagName==='DIV',
       'a box with arrows is a div: a button cannot hold buttons');
-    pageAssert(order.querySelector('.ex-item').getAttribute('role')==='button'
+    assert(order.querySelector('.ex-item').getAttribute('role')==='button'
       &&order.querySelector('.ex-item').tabIndex===0,
       'and it is still a button to anyone reading the page');
-    pageAssert(order.querySelector('.ex-item .ex-move[data-move="earlier"]').disabled
+    assert(order.querySelector('.ex-item .ex-move[data-move="earlier"]').disabled
       &&!order.querySelector('.ex-item .ex-move[data-move="later"]').disabled,
       'the first box cannot go earlier, and can go later');
-    pageAssert([...order.querySelectorAll('.ex-item')].pop().querySelector('[data-move="later"]').disabled,
+    assert([...order.querySelectorAll('.ex-item')].pop().querySelector('[data-move="later"]').disabled,
       'and the last cannot go later');
     // This fixture is `target: ar`, so its line runs right to left and the
     // arrows point the way the box will really go: "earlier" is to the RIGHT
     // (→), "later" to the left (←).  The left-to-right line is checked below,
     // outside this page, on a document whose target is English.
     const glyph=el=>getComputedStyle(el,'::before').content;
-    pageAssert(getComputedStyle(order).direction==='rtl','the Arabic line runs right to left');
-    pageAssert(glyph(order.querySelector('[data-move="earlier"]'))==='"→"'
+    assert(getComputedStyle(order).direction==='rtl','the Arabic line runs right to left');
+    assert(glyph(order.querySelector('[data-move="earlier"]'))==='"→"'
       &&glyph(order.querySelector('[data-move="later"]'))==='"←"',
       'a line of chunks that runs right to left points its arrows along the line: earlier is →, later is ←');
     // the second box, moved one place earlier, changes places with the first
     const was=names();
     order.querySelectorAll('.ex-item')[1].querySelector('[data-move="earlier"]').click();
-    pageAssert(names().join()===[was[1],was[0],...was.slice(2)].join(),
+    assert(names().join()===[was[1],was[0],...was.slice(2)].join(),
       'an arrow moves the box one place: '+was.join()+' -> '+names().join());
-    pageAssert(names().length===was.length,'and nothing else moves');
+    assert(names().length===was.length,'and nothing else moves');
     // put it right with the arrows alone, never touching a drag
     order.dataset.answer.split(',').forEach((id,want)=>{
       const item=order.querySelector(`[data-item="${id}"]`);
       for(let at=names().indexOf(id);at>want;at--)
         item.querySelector('[data-move="earlier"]').click();
     });
-    pageAssert(names().join()===order.dataset.answer,
+    assert(names().join()===order.dataset.answer,
       'the whole sentence can be built with the arrows: '+names().join());
     document.querySelector('.ex-correct-all').click();
-    pageAssert(document.querySelector('.ex-score').textContent==='5 / 5 correct','central score');
-    pageAssert(document.querySelectorAll('.exercise.correct').length===5,'exercise feedback');
-    pageAssert(!fill.querySelector('.ex-explanation').hidden,'explanation revealed');
-    pageAssert(fill.querySelector('.ex-explanation-neutral'),'single explanation is neutral');
-    pageAssert(!one.querySelector('[data-explanation-for="correct"]').hidden,'correct-result explanation shown');
-    pageAssert(one.querySelector('[data-explanation-for="incorrect"]').hidden,'incorrect-result explanation hidden after success');
+    assert(document.querySelector('.ex-score').textContent==='5 / 5 correct','central score');
+    assert(document.querySelectorAll('.exercise.correct').length===5,'exercise feedback');
+    assert(!fill.querySelector('.ex-explanation').hidden,'explanation revealed');
+    assert(fill.querySelector('.ex-explanation-neutral'),'single explanation is neutral');
+    assert(!one.querySelector('[data-explanation-for="correct"]').hidden,'correct-result explanation shown');
+    assert(one.querySelector('[data-explanation-for="incorrect"]').hidden,'incorrect-result explanation hidden after success');
     one.querySelector('[data-correct="0"]').click();
-    pageAssert(document.querySelector('.ex-score').hidden,'answer change invalidates score');
-    pageAssert(!one.classList.contains('correct'),'answer change clears stale feedback');
+    assert(document.querySelector('.ex-score').hidden,'answer change invalidates score');
+    assert(!one.classList.contains('correct'),'answer change clears stale feedback');
     document.querySelector('.ex-correct-all').click();
-    pageAssert(one.classList.contains('incorrect'),'changed answer judged incorrect');
-    pageAssert(one.querySelector('[data-explanation-for="correct"]').hidden,'correct explanation hidden after error');
-    pageAssert(!one.querySelector('[data-explanation-for="incorrect"]').hidden,'incorrect-result explanation shown');
+    assert(one.classList.contains('incorrect'),'changed answer judged incorrect');
+    assert(one.querySelector('[data-explanation-for="correct"]').hidden,'correct explanation hidden after error');
+    assert(!one.querySelector('[data-explanation-for="incorrect"]').hidden,'incorrect-result explanation shown');
 
     const card=document.querySelector('.ex-flashcard'); card.click();
-    pageAssert(card.classList.contains('flipped')&&!card.querySelector('.ex-card-back').hidden,'Jolly flips');
+    assert(card.classList.contains('flipped')&&!card.querySelector('.ex-card-back').hidden,'Jolly flips');
 
     // ⤢ Enlarge: the card large over the page, and turning it there turns the card on the page
     const zooms=[...document.querySelectorAll('.ex-card-zoom')];
-    pageAssert(zooms.length===1&&zooms[0].closest('.exercise').dataset.primitive==='flashcard','one Enlarge, on the flashcard');
+    assert(zooms.length===1&&zooms[0].closest('.exercise').dataset.primitive==='flashcard','one Enlarge, on the flashcard');
     let heard=0; document.addEventListener('keydown',()=>heard++);
     zooms[0].click();
     const win=document.querySelector('.ex-zoom-overlay .ex-zoom-modal');
-    pageAssert(win,'Enlarge opens a window over the page');
+    assert(win,'Enlarge opens a window over the page');
     const box=win.getBoundingClientRect();
-    pageAssert(box.width>=innerWidth*0.9&&box.height>=innerHeight*0.85,'nearly as big as the screen: '+box.width+'x'+box.height);
+    assert(box.width>=innerWidth*0.9&&box.height>=innerHeight*0.85,'nearly as big as the screen: '+box.width+'x'+box.height);
     const big=()=>win.querySelector('.ex-flashcard');
-    pageAssert(big().classList.contains('flipped')&&!big().querySelector('.ex-card-back').hidden,'the enlarged card is the card as it is: turned');
+    assert(big().classList.contains('flipped')&&!big().querySelector('.ex-card-back').hidden,'the enlarged card is the card as it is: turned');
     // and larger -- magnified whole, so it is measured where it is drawn: its
     // text is laid out at the page's own size, and only then made bigger
     const drawn=el=>el.getBoundingClientRect(), a=drawn(card), b=drawn(big());
-    pageAssert(b.width>a.width*1.3&&b.height>a.height*1.3,'and larger: '+a.width+'x'+a.height+' on the page, '+b.width+'x'+b.height+' enlarged');
+    assert(b.width>a.width*1.3&&b.height>a.height*1.3,'and larger: '+a.width+'x'+a.height+' on the page, '+b.width+'x'+b.height+' enlarged');
     big().click();
-    pageAssert(!card.classList.contains('flipped')&&!big().classList.contains('flipped'),'a click on it turns the card on the page too');
+    assert(!card.classList.contains('flipped')&&!big().classList.contains('flipped'),'a click on it turns the card on the page too');
     win.dispatchEvent(new KeyboardEvent('keydown',{key:' ',bubbles:true}));
-    pageAssert(card.classList.contains('flipped')&&big().classList.contains('flipped'),'Space turns it');
+    assert(card.classList.contains('flipped')&&big().classList.contains('flipped'),'Space turns it');
     win.dispatchEvent(new KeyboardEvent('keydown',{key:'x',bubbles:true}));
-    pageAssert(heard===0,'the page underneath hears no key while it is open');
+    assert(heard===0,'the page underneath hears no key while it is open');
     win.dispatchEvent(new KeyboardEvent('keydown',{key:'Escape',bubbles:true}));
-    pageAssert(!document.querySelector('.ex-zoom-overlay'),'Escape closes it');
+    assert(!document.querySelector('.ex-zoom-overlay'),'Escape closes it');
     return 'reader interactions, correction, invalidation, RTL, Jolly and the enlarged card passed';
   });
   console.log(result);
@@ -256,17 +254,16 @@ prompt: Order the lines.
   await page.addStyleTag({content:appCss});
   await page.addStyleTag({path:root+'/lib/langs.css'});
   console.log(await page.evaluate(() => {
-    // in the page, where the toolbox cannot run: a failure throws, and the evaluate rejects with it
-    const pageAssert=(v,m)=>{if(!v)throw Error(m)};
+    const assert=(v,m)=>{if(!v)throw Error(m)};
     const glyph=el=>getComputedStyle(el,'::before').content;
     const line=document.querySelector('[data-subtype="construct-sentence"] .ex-sequence');
     const list=document.querySelector('[data-subtype="order-sentences"] .ex-sequence');
-    pageAssert(line&&list,'the Spanish page has a line of chunks and a list of lines');
-    pageAssert(getComputedStyle(line).direction==='ltr','the Spanish line runs left to right');
-    pageAssert(glyph(line.querySelector('[data-move="earlier"]'))==='"←"'
+    assert(line&&list,'the Spanish page has a line of chunks and a list of lines');
+    assert(getComputedStyle(line).direction==='ltr','the Spanish line runs left to right');
+    assert(glyph(line.querySelector('[data-move="earlier"]'))==='"←"'
       &&glyph(line.querySelector('[data-move="later"]'))==='"→"',
       'a line of chunks that runs left to right points its arrows along the line: earlier is ←, later is →');
-    pageAssert(glyph(list.querySelector('[data-move="earlier"]'))==='"↑"'
+    assert(glyph(list.querySelector('[data-move="earlier"]'))==='"↑"'
       &&glyph(list.querySelector('[data-move="later"]'))==='"↓"',
       'a list of lines points them up and down');
     return 'arrows along a left-to-right line, and up and down in a list, passed';
@@ -349,7 +346,7 @@ prompt: |
   // (Arabic's harakat, Persian's ZWNJ, Turkish's two i's), one letter off said apart as a typo, the Hint noted; and a
   // sentence translated whole, compared with the known translations and left to the learner when it is not one.
   {
-    const typedOk = (v, m) => assert(v, 'typed answers: ' + m);
+    const check = (v, m) => { if (!v) throw Error('typed answers: ' + m); };
     const typedDoc = (target, body) => `---\ntitle: Typed\ntarget: ${target}\n---\n\n${body}`;
     const arDoc = typedDoc('ar', [
       ':::exercise fill-blanks\nprompt: Type it.\ntext: [أنا [[w]] الكتاب]{tl}\nanswer-mode: typed\nhint: first-letter\n- [w] [أَقْرَأُ]{tl}\n- [w] [أطالع]{tl}\n:::',
@@ -386,37 +383,37 @@ prompt: |
       const i = document.querySelector(f);
       return ['autocomplete', 'autocorrect', 'autocapitalize', 'spellcheck', 'lang', 'dir'].map(a => i.getAttribute(a)).join(' ');
     }, FIELD);
-    typedOk(attrs === 'off off off false ar rtl', `the field turns the keyboard's help off and is Arabic (${attrs})`);
-    typedOk(await tp.locator(FILL + ' .ex-bank').count() === 0, 'a typed fill-in has no bank');
+    check(attrs === 'off off off false ar rtl', `the field turns the keyboard's help off and is Arabic (${attrs})`);
+    check(await tp.locator(FILL + ' .ex-bank').count() === 0, 'a typed fill-in has no bank');
 
     await tp.click(FIELD);
     await tp.keyboard.type('أقرا');                                   // one letter off: alef for alef-hamza
     let r = await judged();
-    typedOk(!r.good && r.typo === '1' && /answer-typo/.test(r.cls) && r.said === 'one letter off: أَقْرَأُ' && !r.hint,
+    check(!r.good && r.typo === '1' && /answer-typo/.test(r.cls) && r.said === 'one letter off: أَقْرَأُ' && !r.hint,
           `one letter off is wrong, and said so (${JSON.stringify(r)})`);
     await tp.fill(FIELD, '');
     r = await tp.evaluate(f => ({typo: document.querySelector(f).dataset.typo || '',
                                  marked: document.querySelector(f).classList.contains('incorrect')}), FILL);
-    typedOk(!r.typo && !r.marked, `typing again takes the check's marks away (${JSON.stringify(r)})`);
+    check(!r.typo && !r.marked, `typing again takes the check's marks away (${JSON.stringify(r)})`);
     await tp.keyboard.type('كتب');
     r = await judged();
-    typedOk(!r.good && !r.typo && r.said === 'أَقْرَأُ', `a wrong word is wrong, not a typo, and the answer is shown (${JSON.stringify(r)})`);
+    check(!r.good && !r.typo && r.said === 'أَقْرَأُ', `a wrong word is wrong, not a typo, and the answer is shown (${JSON.stringify(r)})`);
     await tp.fill(FIELD, 'أقرأ');                                     // the harakat left out fold away
     r = await judged();
-    typedOk(r.good && !r.typo && /answer-correct/.test(r.cls), `typed without the vowel marks it is right (${JSON.stringify(r)})`);
+    check(r.good && !r.typo && /answer-correct/.test(r.cls), `typed without the vowel marks it is right (${JSON.stringify(r)})`);
     await tp.fill(FIELD, ' أطالع. ');                                  // the other answer, a full stop and spaces round it
-    typedOk((await judged()).good, 'an alternative answer is right too, what surrounds it ignored');
+    check((await judged()).good, 'an alternative answer is right too, what surrounds it ignored');
     await tp.click(FILL + ' .ex-hint');
     r = await tp.evaluate(f => {
       const ex = document.querySelector(f), h = ex.querySelector('.ex-typed-hint');
       return {shown: !h.hidden && h.textContent, used: ex.dataset.hintUsed || '', off: ex.querySelector('.ex-hint').disabled};
     }, FILL);
-    typedOk(r.shown === 'أ…' && r.used === '1' && r.off, `the Hint shows the first letter and is noted (${JSON.stringify(r)})`);
-    typedOk((await judged()).hint === '1', 'the hint is still known after the check');
+    check(r.shown === 'أ…' && r.used === '1' && r.off, `the Hint shows the first letter and is noted (${JSON.stringify(r)})`);
+    check((await judged()).hint === '1', 'the hint is still known after the check');
 
     // the page's Check exercises: the fill-in counts, a translation (rated by the learner) does not
     await tp.click('.ex-correct-all');
-    typedOk(await tp.textContent('.ex-score') === '1 / 1 correct', `only the fill-in is scored (${await tp.textContent('.ex-score')})`);
+    check(await tp.textContent('.ex-score') === '1 / 1 correct', `only the fill-in is scored (${await tp.textContent('.ex-score')})`);
 
     // a translation that IS a known one (a double space, no full stop): Enter compares
     const T1 = '[data-subtype="translate-sentence"]';
@@ -424,7 +421,7 @@ prompt: |
       const t = document.querySelector(s + ' .ex-translate-input');
       return ['autocomplete', 'autocorrect', 'autocapitalize', 'spellcheck', 'lang', 'dir'].map(a => t.getAttribute(a)).join(' ');
     }, T1);
-    typedOk(box === 'off off off false ar rtl', `the translation's box turns the keyboard's help off (${box})`);
+    check(box === 'off off off false ar rtl', `the translation's box turns the keyboard's help off (${box})`);
     await tp.click(T1 + ' .ex-translate-input');
     await tp.keyboard.type('أنا أقرأ  الكتاب');
     await tp.keyboard.press('Enter');
@@ -435,7 +432,7 @@ prompt: |
               value: ex.querySelector('.ex-translate-input').value,
               verdict: ex.querySelector('.ex-translate-verdict').textContent};
     }, T1);
-    typedOk(r.t === 'match' && r.shown && r.right && r.ro && r.value === 'أنا أقرأ  الكتاب' && r.said.length === 1 && r.said[0].match
+    check(r.t === 'match' && r.shown && r.right && r.ro && r.value === 'أنا أقرأ  الكتاب' && r.said.length === 1 && r.said[0].match
           && /known translation/.test(r.verdict), `a known translation is right, Enter compares without a new line (${JSON.stringify(r)})`);
 
     // one that is not: both shown side by side, for the learner to rate
@@ -449,10 +446,10 @@ prompt: |
               side: Math.abs(y.top - k.top) < 2 && y.width > 0 && k.width > 0, right: ex.classList.contains('correct'),
               bar: ex.querySelector('.ex-translate-bar').hidden};
     });
-    typedOk(r.t === 'compare' && r.said && r.said.match === false && r.said.typed === 'قرأت.' && r.yours === 'قرأت.'
+    check(r.t === 'compare' && r.said && r.said.match === false && r.said.typed === 'قرأت.' && r.yours === 'قرأت.'
           && r.known.join('|') === 'أقرأ.|أنا أقرأ.' && r.side && !r.right && r.bar,
           `another translation is shown beside the known ones, not marked (${JSON.stringify(r)})`);
-    typedOk(!tErrors.length, tErrors.join('\n'));
+    check(!tErrors.length, tErrors.join('\n'));
     await tp.close();
 
     // Persian's joiner and Turkish's two i's fold as the dictionary folds them
@@ -467,7 +464,7 @@ prompt: |
         const ex = document.querySelector('.exercise');
         return {good: window.__run.judge(ex), typo: ex.dataset.typo || ''};
       });
-      typedOk(got.good === good && got.typo === typo, `${code}: ${typed} for ${answer} (${JSON.stringify(got)})`);
+      check(got.good === good && got.typo === typo, `${code}: ${typed} for ${answer} (${JSON.stringify(got)})`);
       await pg.close();
     }
 
@@ -477,18 +474,17 @@ prompt: |
     await open(tphone, 'ar', arHtml);
     r = await tphone.evaluate(() => ({scroll: document.documentElement.scrollWidth <= innerWidth + 1,
       fields: [...document.querySelectorAll('.ex-typed-input, .ex-translate-input')].every(f => f.getBoundingClientRect().right <= innerWidth)}));
-    typedOk(r.scroll && r.fields, `at 390px nothing sticks out (${JSON.stringify(r)})`);
+    check(r.scroll && r.fields, `at 390px nothing sticks out (${JSON.stringify(r)})`);
     const LAST = '.exercise[data-exercise="3"]';
     await tphone.evaluate(s => document.querySelector(s + ' .ex-translate-input').focus({preventScroll: true}), LAST);
     await tphone.setViewportSize({width: 390, height: 300});        // the keyboard comes up
-    await still(() => tphone.evaluate(s => Math.round(document.querySelector(s + ' .ex-translate-input').getBoundingClientRect().bottom), LAST),
-                'the answer field laid out again above the keyboard', {quiet: 300});
+    await tphone.waitForTimeout(900);
     r = await tphone.evaluate(s => {
       const t = document.querySelector(s + ' .ex-translate-text').getBoundingClientRect();
       const f = document.querySelector(s + ' .ex-translate-input').getBoundingClientRect();
       return {top: Math.round(t.top), bottom: Math.round(f.bottom), high: innerHeight};
     }, LAST);
-    typedOk(r.top >= 0 && r.bottom <= r.high, `the sentence and its box stay above the keyboard (${JSON.stringify(r)})`);
+    check(r.top >= 0 && r.bottom <= r.high, `the sentence and its box stay above the keyboard (${JSON.stringify(r)})`);
     if (Deno.env.get('PARSEH_TEST_ARTIFACTS'))
       await tphone.screenshot({path: `${Deno.env.get('PARSEH_TEST_ARTIFACTS')}/typed-390.png`});
     await tphoneCtx.close();
@@ -509,30 +505,29 @@ prompt: |
   await phone.addStyleTag({content:appCss});
   await phone.addScriptTag({content:appScript});
   console.log(await phone.evaluate(() => {
-    // in the page, where the toolbox cannot run: a failure throws, and the evaluate rejects with it
-    const pageAssert=(v,m)=>{if(!v)throw Error(m)};
+    const assert=(v,m)=>{if(!v)throw Error(m)};
     bindExercises(document.querySelector('#sheet'));
-    pageAssert(matchMedia('(pointer: coarse)').matches,'the test is run as a touch screen');
+    assert(matchMedia('(pointer: coarse)').matches,'the test is run as a touch screen');
     const seq=document.querySelector('.ex-sequence'), bank=document.querySelector('.ex-bank .ex-item');
     const sw=document.querySelector('.ex-drag-switch');
-    pageAssert(sw&&!sw.hidden,'a sequence carries the switch, and the page shows it');
-    pageAssert(!document.querySelector('[data-subtype="fill-blanks"] .ex-drag-switch'),
+    assert(sw&&!sw.hidden,'a sequence carries the switch, and the page shows it');
+    assert(!document.querySelector('[data-subtype="fill-blanks"] .ex-drag-switch'),
       'an exercise with no arrows carries none');
-    pageAssert(sw.textContent.includes('off')&&sw.getAttribute('aria-pressed')==='false',
+    assert(sw.textContent.includes('off')&&sw.getAttribute('aria-pressed')==='false',
       'and it says dragging is off: '+sw.textContent);
-    pageAssert(!seq.querySelector('.ex-item').draggable,'a block of a sequence cannot be dragged');
-    pageAssert(bank.draggable,'a block with no arrows still can, here as anywhere');
+    assert(!seq.querySelector('.ex-item').draggable,'a block of a sequence cannot be dragged');
+    assert(bank.draggable,'a block with no arrows still can, here as anywhere');
     // a tap does nothing to a block the arrows rule, and the arrows still move it
     seq.querySelector('.ex-item').click();
-    pageAssert(!seq.querySelector('.ex-item.picked'),'a tap does not pick it up');
+    assert(!seq.querySelector('.ex-item.picked'),'a tap does not pick it up');
     const was=[...seq.querySelectorAll('.ex-item')].map(x=>x.dataset.item).join();
     seq.querySelectorAll('.ex-item')[1].querySelector('[data-move="earlier"]').click();
-    pageAssert([...seq.querySelectorAll('.ex-item')].map(x=>x.dataset.item).join()!==was,
+    assert([...seq.querySelectorAll('.ex-item')].map(x=>x.dataset.item).join()!==was,
       'and the arrows still move it');
     // the switch turns dragging back on, for every sequence on the page
     sw.click();
-    pageAssert(sw.textContent.includes('on')&&sw.getAttribute('aria-pressed')==='true','the switch says on');
-    pageAssert(seq.querySelector('.ex-item').draggable,'and the blocks can be dragged again');
+    assert(sw.textContent.includes('on')&&sw.getAttribute('aria-pressed')==='true','the switch says on');
+    assert(seq.querySelector('.ex-item').draggable,'and the blocks can be dragged again');
     // this page has no address of its own, so the browser refuses to keep
     // anything for it: the switch holds all the same, which is what a
     // private window gets (what it says is kept is tried below, on a served
@@ -561,13 +556,12 @@ prompt: |
   });
   await kept.reload();
   console.log(await kept.evaluate(() => {
-    // in the page, where the toolbox cannot run: a failure throws, and the evaluate rejects with it
-    const pageAssert=(v,m)=>{if(!v)throw Error(m)};
+    const assert=(v,m)=>{if(!v)throw Error(m)};
     bindExercises(document.querySelector('#sheet'));
     const sw=document.querySelector('.ex-drag-switch');
-    pageAssert(localStorage.getItem('parseh_exercise_drag')==='1','the browser wrote it down');
-    pageAssert(sw.textContent.includes('on'),'the page opens with what was said: '+sw.textContent);
-    pageAssert(document.querySelector('.ex-sequence .ex-item').draggable,'and its blocks can be dragged');
+    assert(localStorage.getItem('parseh_exercise_drag')==='1','the browser wrote it down');
+    assert(sw.textContent.includes('on'),'the page opens with what was said: '+sw.textContent);
+    assert(document.querySelector('.ex-sequence .ex-item').draggable,'and its blocks can be dragged');
     return 'and a touch screen told otherwise stays told, page after page passed';
   }));
   if(keptErrors.length)throw Error(keptErrors.join('\n'));
@@ -1003,8 +997,7 @@ prompt: |
   // the form as the decks use it: their markdown, their preview, an async save
   console.log(await pairsPage.evaluate(async()=>{
     const wait=ms=>new Promise(r=>setTimeout(r,ms));
-    // in the page, where the toolbox cannot run: a failure throws, and the evaluate rejects with it
-    const pageUntil=async(test,what)=>{for(let i=0;i<150;i++){if(test())return;await wait(20);}throw Error('timed out: '+what);};
+    const until=async(test,what)=>{for(let i=0;i<150;i++){if(test())return;await wait(20);}throw Error('timed out: '+what);};
     const toastText=()=>document.querySelector('#toast').textContent;
     if(openExerciseMarkdown(':::exercise nonsense\n:::',{onSave:()=>{}})!==false||document.querySelector('.ex-form-modal'))
       throw Error('an unsupported exercise opened a form');
@@ -1015,17 +1008,17 @@ prompt: |
       onSave:async markdown=>{calls++;await wait(40);if(calls===1)throw Error('the deck refused it');saved.push(markdown);},
       saveLabel:'Save to deck'});
     if(!opened)throw Error('a deck item did not open');
-    await pageUntil(()=>document.querySelector('.ex-form-preview')?.textContent.includes('custom preview of :::exercise single-choice'),'custom preview');
+    await until(()=>document.querySelector('.ex-form-preview')?.textContent.includes('custom preview of :::exercise single-choice'),'custom preview');
     if(document.querySelector('.ex-form-preview .dropped,.ex-form-preview .ex-to-deck'))throw Error('the form kept more than the exercise');
     const save=document.querySelector('.ex-form-modal [data-x="save"]');
     if(save.textContent!=='Save to deck')throw Error('saveLabel ignored');
     save.click(); save.click();
-    await pageUntil(()=>!save.disabled,'the first save settles');
+    await until(()=>!save.disabled,'the first save settles');
     if(calls!==1)throw Error('a double click saved twice');
     if(!document.querySelector('.ex-form-modal'))throw Error('a refused save closed the form');
     if(!toastText().includes('the deck refused it'))throw Error('a refused save was not reported');
     save.click();
-    await pageUntil(()=>!document.querySelector('.ex-form-modal'),'the second save closes the form');
+    await until(()=>!document.querySelector('.ex-form-modal'),'the second save closes the form');
     if(saved.length!==1||!saved[0].startsWith(':::exercise single-choice\n')||!saved[0].includes('- [x] this'))
       throw Error('saved markdown: '+saved[0]);
     openExercisePicker({onSave:markdown=>saved.push(markdown),preview:async()=>''});
@@ -1120,46 +1113,45 @@ explanation-incorrect: No, north.
   const picsErrors=[]; picsPage.on('pageerror', e=>picsErrors.push(e.message));
   await picsPage.goto(`http://127.0.0.1:${picsServer.addr.port}/page`);
   console.log(await picsPage.evaluate(async()=>{
-    // in the page, where the toolbox cannot run: a failure throws, and the evaluate rejects with it
-    const pageAssert=(v,m)=>{if(!v)throw Error(m)};
+    const assert=(v,m)=>{if(!v)throw Error(m)};
     const wait=ms=>new Promise(r=>setTimeout(r,ms));
     bindExercises(document.querySelector('#sheet'));
     const ex=document.querySelector('.exercise');
     const shown=ex.querySelector('.ex-image-prompt'), answer=ex.querySelector('.ex-image-answer');
     const body=ex.querySelector('.ex-body'), why=ex.querySelector('[data-explanation-for="correct"]');
     const after=(a,b)=>!!(a.compareDocumentPosition(b)&Node.DOCUMENT_POSITION_FOLLOWING);
-    pageAssert(after(ex.querySelector('.ex-prompt'),shown)&&after(shown,body),'the question picture sits between the prompt and the activity');
-    pageAssert(after(body,answer)&&after(answer,why),'the answer picture sits after the activity and above the explanations');
+    assert(after(ex.querySelector('.ex-prompt'),shown)&&after(shown,body),'the question picture sits between the prompt and the activity');
+    assert(after(body,answer)&&after(answer,why),'the answer picture sits after the activity and above the explanations');
     const drawn=async el=>{const img=el.querySelector('img');
       for(let i=0;i<100&&!(img.complete&&img.naturalWidth);i++)await wait(20);
       const r=img.getBoundingClientRect();
       return img.complete&&img.naturalWidth>0&&r.width>0&&r.height>0&&r.top<innerHeight;};
-    pageAssert(await drawn(shown),'the question picture is drawn');
+    assert(await drawn(shown),'the question picture is drawn');
     const img=shown.querySelector('img'), col=shown.getBoundingClientRect(), box=img.getBoundingClientRect();
-    pageAssert(Math.abs(box.width-col.width*0.4)<=3,`the question picture takes the width it asks for (${Math.round(box.width)} of ${Math.round(col.width)})`);
-    pageAssert(Math.abs((box.left-col.left)-(col.right-box.right))<=3,'and is centred in the column');
+    assert(Math.abs(box.width-col.width*0.4)<=3,`the question picture takes the width it asks for (${Math.round(box.width)} of ${Math.round(col.width)})`);
+    assert(Math.abs((box.left-col.left)-(col.right-box.right))<=3,'and is centred in the column');
     const wide=answer.querySelector('img').getBoundingClientRect(), answerCol=answer.getBoundingClientRect();
-    pageAssert(Math.abs(wide.width-answerCol.width*0.6)<=3,`the answer picture, which says nothing, takes the 60% a figure takes (${Math.round(wide.width)} of ${Math.round(answerCol.width)})`);
-    pageAssert(wide.left-answerCol.left<=3,'and sits on the left, where a figure sits');
-    pageAssert(answer.hidden,'the answer picture is kept back until the exercise is answered');
+    assert(Math.abs(wide.width-answerCol.width*0.6)<=3,`the answer picture, which says nothing, takes the 60% a figure takes (${Math.round(wide.width)} of ${Math.round(answerCol.width)})`);
+    assert(wide.left-answerCol.left<=3,'and sits on the left, where a figure sits');
+    assert(answer.hidden,'the answer picture is kept back until the exercise is answered');
     ex.querySelector('[data-correct="1"]').click();
     document.querySelector('.ex-correct-all').click();
-    pageAssert(!answer.hidden&&await drawn(answer),'a right answer shows the answer picture');
-    pageAssert(!why.hidden,'and its explanation');
+    assert(!answer.hidden&&await drawn(answer),'a right answer shows the answer picture');
+    assert(!why.hidden,'and its explanation');
     ex.querySelector('[data-correct="0"]').click();
-    pageAssert(answer.hidden,'changing the answer keeps it back again');
+    assert(answer.hidden,'changing the answer keeps it back again');
     document.querySelector('.ex-correct-all').click();
-    pageAssert(!answer.hidden,'a wrong answer shows it too');
-    pageAssert(!ex.querySelector('[data-explanation-for="incorrect"]').hidden&&why.hidden,'with the explanation of a wrong answer');
+    assert(!answer.hidden,'a wrong answer shows it too');
+    assert(!ex.querySelector('[data-explanation-for="incorrect"]').hidden&&why.hidden,'with the explanation of a wrong answer');
     // and the recordings, which are the same two fields over again
     const heard=ex.querySelector('.ex-audio-prompt'), heardAnswer=ex.querySelector('.ex-audio-answer');
-    pageAssert(after(shown,heard)&&after(heard,body),'the question recording sits with the question picture, before the activity');
-    pageAssert(after(body,heardAnswer)&&after(heardAnswer,why),'the answer recording sits after the activity and above the explanations');
-    pageAssert(heard.querySelector('audio').getAttribute('src').endsWith('#t=2,4'),'its clip is a media fragment');
-    pageAssert(heard.dataset.start==='2'&&heard.dataset.end==='4','and the box carries the window app.js stops at');
-    pageAssert(!heardAnswer.hidden,'a wrong answer shows the answer recording too');
+    assert(after(shown,heard)&&after(heard,body),'the question recording sits with the question picture, before the activity');
+    assert(after(body,heardAnswer)&&after(heardAnswer,why),'the answer recording sits after the activity and above the explanations');
+    assert(heard.querySelector('audio').getAttribute('src').endsWith('#t=2,4'),'its clip is a media fragment');
+    assert(heard.dataset.start==='2'&&heard.dataset.end==='4','and the box carries the window app.js stops at');
+    assert(!heardAnswer.hidden,'a wrong answer shows the answer recording too');
     ex.querySelector('[data-correct="1"]').click();
-    pageAssert(heardAnswer.hidden&&answer.hidden,'changing the answer keeps both back again');
+    assert(heardAnswer.hidden&&answer.hidden,'changing the answer keeps both back again');
     return 'an exercise\'s own pictures and recordings: the question\'s drawn, the answer\'s kept back until it is answered either way passed';
   }));
   if(picsErrors.length)throw Error(picsErrors.join('\n'));
@@ -2051,6 +2043,5 @@ back-audio: audio/word.mp3
   }
 
 
-  assert(!errors.length, 'no page error: ' + errors.join('\n'));
+  if(errors.length) throw Error(errors.join('\n'));
 } finally { await browser.close(); }
-done();

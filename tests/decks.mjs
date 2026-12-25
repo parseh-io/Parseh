@@ -21,15 +21,26 @@
 //   saves screenshots (the study page with a rich jolly card among them)
 import {chromium} from 'npm:playwright-core@1.52.0';
 import {Buffer} from 'node:buffer';
-import { assert, eq, until, done } from './lib/check.mjs';
-import { startServer } from './lib/server.mjs';
 
 const root = await Deno.realPath(new URL('..', import.meta.url));
 const python = Deno.env.get('PARSEH_PYTHON') || 'python3';
 const modes = (Deno.env.get('DECKS_MODES') || 'studio,parseh,e2e').split(',');
 
-// the harness through the one launcher: it binds its own port and says READY {json}
-const startHarness = (mode) => startServer({harness: 'tests/decks_harness.py', args: [mode], ready: 'READY'});
+async function startHarness(mode) {
+  const proc = new Deno.Command(python, {args: [root + '/tests/decks_harness.py', mode], cwd: root,
+                                         stdout: 'piped', stderr: 'inherit'}).spawn();
+  const reader = proc.stdout.pipeThrough(new TextDecoderStream()).getReader();
+  let buf = '', info = null;
+  while (!info) {
+    const {value, done} = await reader.read();
+    if (done) throw Error(`harness (${mode}) exited before READY:\n` + buf);
+    buf += value;
+    const m = buf.match(/READY (\{.*\})\n/);
+    if (m) info = JSON.parse(m[1]);
+  }
+  (async () => { for (;;) { const r = await reader.read(); if (r.done) break; } })();
+  return {proc, info};
+}
 
 // exercises for the decks the study tests make for themselves
 const MATCH_EX = ':::exercise match-translations\nprompt: Match them\nexplanation-incorrect: [سلام]{tl} is a greeting\n'
@@ -532,7 +543,7 @@ async function studyEdgesFlow(t) {
     const a = document.querySelector(s);
     return !!a && a.readyState >= 1 && Number.isFinite(a.duration);
   }, LATE, {timeout: 10000}).then(() => true, () => false);
-  await page.waitForTimeout(1000);   // the second more the check is about: in it the clip must stay silent, not sought back
+  await page.waitForTimeout(1000);
   const late = await media(LATE), since = (await edges()).slice(mark);
   const seeks = since.filter(h => h[0] === 'late.mp3' && h[1] === 'seeked').length;
   assert(known && late.duration < 10 && late.paused && !late.seeking && seeks <= 2
@@ -920,10 +931,14 @@ for path in sys.argv[2:]:
 }
 
 async function suite(browser, mode) {
-  const hub = await startHarness(mode), info = hub.info;
+  const {proc, info} = await startHarness(mode);
   const S = info.studio;                 // "" or "/studio"
   const url = p => `http://127.0.0.1:${info.port}${p}`;
   const errors = [];
+  let passed = 0;
+  const assert = (v, m) => { if (!v) throw new Error(`FAIL (${mode}): ` + m); passed++; console.log('  ok', m); };
+  const eq = (got, want, m) => assert(JSON.stringify(got) === JSON.stringify(want),
+    m + (JSON.stringify(got) === JSON.stringify(want) ? '' : ': got ' + JSON.stringify(got) + ' want ' + JSON.stringify(want)));
   function watch(page, name) {
     page.on('pageerror', e => errors.push(`${name}: ${e.message}`));
     page.on('console', m => {
@@ -938,9 +953,9 @@ async function suite(browser, mode) {
   }
   const toastText = page => page.locator('#toast').textContent();
   async function waitToast(page, re, what) {
-    const said = await page.waitForFunction(r => new RegExp(r).test(document.querySelector('#toast').textContent), re.source, {timeout: 8000})
+    await page.waitForFunction(r => new RegExp(r).test(document.querySelector('#toast').textContent), re.source, {timeout: 8000})
       .catch(async () => { throw Error(`FAIL (${mode}): toast ${what}: got “${await toastText(page)}”`); });
-    assert(!!said, 'toast ' + what);
+    passed++; console.log('  ok toast', what);
   }
   const overlays = page => page.locator('#modal-root > .modal-overlay').count();
   const ctx = await browser.newContext();
@@ -1340,6 +1355,10 @@ async function suite(browser, mode) {
       }
       return {deck: made, ids, page: `/exercises/deck/${made.path}/`, study: `/exercises/deck/${made.path}/study`};
     }
+    const until = async (fn, what) => {
+      for (let t = 0; t < 160; t++) { if (await fn()) return; await new Promise(r => setTimeout(r, 50)); }
+      throw Error(`FAIL (${mode}): ${what}`);
+    };
     const pathOf = r => new URL(r.url()).pathname;
 
     /* ---------------- browse: provenance facets ---------------- */
@@ -1745,7 +1764,7 @@ async function suite(browser, mode) {
     await sp.waitForSelector('.ex-form-modal');
     await sp.click('.ex-form-modal [data-x="save"]');
     await waitToast(sp, /^Exercise saved: its scheduling is unchanged$/, 'edited while checked');
-    await until(async () => await overlays(sp) === 0, 'the form to close', {ms: 8000});
+    await until(async () => await overlays(sp) === 0, 'the form did not close');
     const reviewed = sp.waitForResponse(r => isReview(new URL(r.url())));
     await sp.keyboard.press('4');
     await reviewed;
@@ -1837,10 +1856,10 @@ async function suite(browser, mode) {
       await chooser.setFiles(file);
     };
     await upload(0, {name: 'dog.png', mimeType: 'image/png', buffer: PNG_A});
-    await until(async () => await front.inputValue() === 'images/dog.png', 'the front field to say images/dog.png', {ms: 8000});
+    await until(async () => await front.inputValue() === 'images/dog.png', `the front field: “${await front.inputValue()}”`);
     assert(uploads[0] === url(`/exercises/api/decks/${pics.deck.path}/images?name=dog.png`), 'the picture goes to the deck, raw, named');
     await upload(1, {name: 'dog.png', mimeType: 'image/png', buffer: PNG_B});
-    await until(async () => await back.inputValue() === 'images/dog-2.png', 'the back field to say images/dog-2.png', {ms: 8000});
+    await until(async () => await back.inputValue() === 'images/dog-2.png', `the back field: “${await back.inputValue()}”`);
     assert(true, 'another picture of the same name is stored under another: images/dog-2.png');
     await upload(1, {name: 'text.png', mimeType: 'image/png', buffer: Buffer.from('not a picture at all')});
     await waitToast(ps, /^Could not upload the picture: /, 'a file that is not a picture is refused');
@@ -2302,9 +2321,12 @@ async function suite(browser, mode) {
       await study.screenshot({path: `${dir}/study-${mode}.png`, fullPage: true});
     }
     assert(errors.length === 0, 'no page errors' + (errors.length ? ': ' + errors.join(' | ') : ''));
+    console.log(`${mode}: ${passed} checks passed\n`);
+    return passed;
   } finally {
     await ctx.close();
-    await hub.stop();
+    try { proc.kill('SIGTERM'); } catch (_) {}
+    await proc.status;
   }
 }
 
@@ -2393,6 +2415,12 @@ target: fa
 سلام means hello.
 `;
 
+function freePort() {
+  const l = Deno.listen({hostname: '127.0.0.1', port: 0});
+  const port = l.addr.port;
+  l.close();
+  return port;
+}
 
 /* [[name, compress_type, text], ...] in the zip's own order, read by
    Python's zipfile (the reader Parseh itself uses) */
@@ -2400,7 +2428,6 @@ async function zipEntries(bytes) {
   const code = 'import io, json, sys, zipfile\n'
     + 'z = zipfile.ZipFile(io.BytesIO(sys.stdin.buffer.read()))\n'
     + 'print(json.dumps([[i.filename, i.compress_type, z.read(i).decode("utf-8", "replace")] for i in z.infolist()]))';
-  // own child: Python's zipfile, given the bytes on its stdin
   const child = new Deno.Command(python, {args: ['-c', code], stdin: 'piped', stdout: 'piped', stderr: 'piped'}).spawn();
   const w = child.stdin.getWriter();
   await w.write(bytes);
@@ -2434,11 +2461,18 @@ async function endToEnd(browser) {
   const owner = {exercises: await snapshot(root + '/exercises', 6),
                  library: await snapshot(root + '/markdown/library', 3)};
   const tmp = await Deno.makeTempDir({prefix: 'parseh-decks-e2e-'});
-  // serve.py through the one launcher: its boot script in the temporary tree (removed with it), unbuffered as before
-  await Deno.writeTextFile(tmp + '/boot.py', BOOT);
-  const hub = await startServer({harness: tmp + '/boot.py', args: [tmp, '{port}'], ready: '/', env: {PYTHONUNBUFFERED: '1'}});
-  const port = hub.port;
+  const port = freePort();
+  const proc = new Deno.Command(python, {args: ['-u', '-c', BOOT, tmp, String(port)], cwd: root,
+                                         stdout: 'piped', stderr: 'piped'}).spawn();
+  let log = '', exited = false;
+  const drain = async stream => { for await (const chunk of stream.pipeThrough(new TextDecoderStream())) log += chunk; };
+  const drained = Promise.all([drain(proc.stdout), drain(proc.stderr)]);
+  proc.status.then(() => { exited = true; });
   const url = p => `http://127.0.0.1:${port}${p}`;
+  let passed = 0;
+  const assert = (v, m) => { if (!v) throw new Error(`FAIL (${mode}): ` + m); passed++; console.log('  ok', m); };
+  const eq = (got, want, m) => assert(JSON.stringify(got) === JSON.stringify(want),
+    m + (JSON.stringify(got) === JSON.stringify(want) ? '' : ': got ' + JSON.stringify(got) + ' want ' + JSON.stringify(want)));
   async function http(method, path, body) {
     const r = await fetch(url(path), {method, body: body === undefined ? undefined : JSON.stringify(body),
                                       headers: body === undefined ? {} : {'Content-Type': 'application/json'}});
@@ -2450,8 +2484,17 @@ async function endToEnd(browser) {
 
   const ctx = await browser.newContext({viewport: {width: 1280, height: 900}, acceptDownloads: true});
   try {
-    await until(async () => { const r = await fetch(url('/')); await r.arrayBuffer(); return r.status === 200; },
-                'serve.py to answer / with 200', {ms: 60000, show: async () => 'its log: ' + hub.log().slice(-2000)});
+    const deadline = Date.now() + 60000;
+    for (;;) {
+      if (exited) throw Error('serve.py exited before answering:\n' + log);
+      try {
+        const r = await fetch(url('/'));
+        await r.arrayBuffer();
+        if (r.status === 200) break;
+      } catch (_) { /* not listening yet */ }
+      if (Date.now() > deadline) throw Error('serve.py did not answer:\n' + log);
+      await new Promise(r => setTimeout(r, 250));
+    }
     console.log(`end to end: serve.py on port ${port}, stores in ${tmp}`);
     const status = await http('GET', '/studio/api/status');
     assert(status.data.library === `${tmp}/library` && status.data.docs === 0,
@@ -2495,9 +2538,9 @@ async function endToEnd(browser) {
     page.on('request', r => { if (r.method() === 'POST' && r.url().endsWith('/review')) reviews.push(JSON.parse(r.postData())); });
     const clearToast = () => page.evaluate(() => { const t = document.querySelector('#toast'); if (t) t.textContent = ''; });
     async function waitToast(re, what) {
-      const said = await page.waitForFunction(r => new RegExp(r).test((document.querySelector('#toast') || {}).textContent || ''), re.source, {timeout: 8000})
+      await page.waitForFunction(r => new RegExp(r).test((document.querySelector('#toast') || {}).textContent || ''), re.source, {timeout: 8000})
         .catch(async () => { throw Error(`FAIL (${mode}): toast ${what}: got “${await page.locator('#toast').textContent()}”`); });
-      assert(!!said, 'toast: ' + what);
+      passed++; console.log('  ok toast:', what);
     }
     const deckApi = '/exercises/api/decks/italian/italian-drills';
 
@@ -2941,7 +2984,8 @@ async function endToEnd(browser) {
     assert(await page.locator('#btn-download-shown').getAttribute('title') === 'Download the 1 document shown',
            'the Persian chip: “Download 1 shown”');
     await page.click('.parseh-langs .chip[data-pick="it"]');
-    assert(!!(await dlShows('Download 2 shown')), 'the Italian chip: “Download 2 shown”');
+    await dlShows('Download 2 shown');
+    assert(true, 'the Italian chip: “Download 2 shown”');
     const shownIds = await page.locator('#cards .card:not([hidden])').evaluateAll(cs => cs.map(c => c.dataset.id));
     // the .md shape, from the menu the button now opens
     await page.click('#btn-download-shown');
@@ -3492,21 +3536,25 @@ async function endToEnd(browser) {
     assert(dialogs.length === 2, 'no other dialog was opened');
   } finally {
     await ctx.close();
-    await hub.stop();
+    try { proc.kill('SIGTERM'); } catch (_) { /* already gone */ }
+    await proc.status;
+    await drained.catch(() => {});
     await Deno.remove(tmp, {recursive: true}).catch(() => {});
   }
   // after the server is gone: its log, its temp tree, the owner's stores
-  const log = hub.log();
   if (/Traceback/.test(log)) throw Error(`FAIL (${mode}): a traceback in the server log:\n` + log);
   assert(!(await exists(tmp)), 'the temporary tree is removed');
   assert(await snapshot(root + '/exercises', 6) === owner.exercises && await snapshot(root + '/markdown/library', 3) === owner.library,
          "the real exercises/ and markdown/library/ are untouched");
+  console.log(`${mode}: ${passed} checks passed\n`);
+  return passed;
 }
 
 const browser = await chromium.launch({executablePath: Deno.env.get('CHROME_BIN'), headless: true});
 try {
-  for (const mode of modes) { if (mode === 'e2e') await endToEnd(browser); else await suite(browser, mode); }
+  let total = 0;
+  for (const mode of modes) total += mode === 'e2e' ? await endToEnd(browser) : await suite(browser, mode);
+  console.log(`exercise deck pages passed (${modes.join(' + ')}: ${total} checks)`);
 } finally {
   await browser.close();
 }
-done();
