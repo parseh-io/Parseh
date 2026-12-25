@@ -14,6 +14,7 @@ glosstranslate.links mocked), so a test sees the search alone.
   * both translators: the agreed share, else the stronger; neither says it: unexpressed;
   * no translator that scores here: None, and the switch is off.
 """
+import os
 import re
 import sys
 import unittest
@@ -296,3 +297,66 @@ class Nothing(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class Similar(unittest.TestCase):
+    """SIMILAR_CHOICE: under JOINT, where a chunk's two shares differ, the sentence model's similarity of the chunk to
+    each share as a whole; the other share is taken where it is nearer by more than the margin (data)."""
+    SH = {"nllb": {"text": "Dünya", "stretches": [[0, 5]], "strength": 0.83, "unexpressed": False},
+          "quickmt": {"text": "Dünya Tarihi", "stretches": [[0, 12]], "strength": 0.71, "unexpressed": False}}
+    PROP = {"provider": "nllb", "text": "Dünya", "stretches": [[0, 5]], "strength": 0.83, "unexpressed": False,
+            "agreed": False, "doubt": {}}
+
+    def sim(self, table):
+        return lambda code, gloss, pairs: [table.get(b) for _a, b in pairs]
+
+    def test_margin_is_data(self):
+        self.assertEqual(G.SIMILAR_MARGIN, 0.02)
+        with mock.patch.dict(os.environ, {"PARSEH_SIMILAR_MARGIN": "0.05"}):
+            self.assertEqual(G.similar_margin(), 0.05)
+        self.assertEqual(G.similar_margin(), 0.02)
+
+    def test_nearer_by_more_than_the_margin(self):
+        got = G.nearer("en", "tr", "History of the World!", self.SH, "nllb",
+                       sim=self.sim({"Dünya": 0.61, "Dünya Tarihi": 0.74}))
+        self.assertEqual(got, {"model": "LaBSE", "sim": {"nllb": 0.61, "quickmt": 0.74}, "strength_pick": "nllb",
+                               "took": "quickmt", "margin": 0.02})
+
+    def test_within_the_margin_the_strength_stays(self):
+        got = G.nearer("en", "tr", "History of the World!", self.SH, "nllb",
+                       sim=self.sim({"Dünya": 0.70, "Dünya Tarihi": 0.715}))
+        self.assertEqual(got["took"], "nllb")
+
+    def test_same_shares_or_no_model_say_nothing(self):
+        same = {p: dict(s, text="Dünya Tarihi") for p, s in self.SH.items()}
+        self.assertIsNone(G.nearer("en", "tr", "x", same, "nllb", sim=self.sim({"Dünya Tarihi": 0.7})))
+        self.assertIsNone(G.nearer("en", "tr", "x", self.SH, "nllb", sim=lambda c, g, p: None))
+        one = dict(self.SH, quickmt=dict(self.SH["quickmt"], unexpressed=True))
+        self.assertIsNone(G.nearer("en", "tr", "x", one, "nllb", sim=self.sim({"Dünya": 0.1, "Dünya Tarihi": 0.9})))
+
+    def chunk(self, on, table):
+        import glossing
+        words = [{"span": [0, 7], "text": "History", "unit": {"span": [0, 7]}}]
+        joint = {"proposals": [dict(self.PROP)], "per": {p: {"chunks": [s]} for p, s in self.SH.items()},
+                 "translations": {}}
+        with mock.patch.object(glossing, "SIMILAR_CHOICE", on), mock.patch.object(glossing, "JUDGE", False), \
+                mock.patch.object(glossing, "CHOOSER", False), \
+                mock.patch.object(glosstranslate, "similar", self.sim(table)), \
+                mock.patch.dict(os.environ, {"PARSEH_SIMILAR_CHOICE": ""}):
+            return glossing._joint_chunk("en", "tr", "History of the World!", 0, 0, 21, words, [0], joint,
+                                         None, None, "composed", "composed")
+
+    def test_the_chunk_takes_the_nearer_share_and_says_so(self):
+        line, frm, doubt = self.chunk(True, {"Dünya": 0.61, "Dünya Tarihi": 0.74})
+        self.assertEqual((line, frm), ("Dünya Tarihi", "span"))
+        self.assertEqual(doubt["similar"]["took"], "quickmt")
+        self.assertEqual(doubt["share"]["provider"], "quickmt")
+        import glossing
+        st = glossing.doubt_stored(dict(doubt, joint="whole"), [0])
+        self.assertEqual(st["share"]["similar"], {"sim": {"nllb": 0.61, "quickmt": 0.74}, "strength_pick": "nllb",
+                                                  "took": "quickmt", "margin": 0.02})
+
+    def test_off_nothing_changes(self):
+        line, _frm, doubt = self.chunk(False, {"Dünya": 0.61, "Dünya Tarihi": 0.74})
+        self.assertEqual(line, "Dünya")
+        self.assertNotIn("similar", doubt)
