@@ -513,6 +513,29 @@ def _sentence_tokens(code, form):
     return m.get((code, form)) if m else None
 
 
+@contextlib.contextmanager
+def alone():
+    """A WORD TYPED ALONE (the Dictionary door's box, owndict.entries(quoted=True) with no token): within this block
+    a step that chooses among the entries a form reached by the analyzer's reading of the BARE word -- a guess, with
+    no sentence -- ORDERS them, its reading first, and removes none (M6, the read of seed 1232: suis kept only etre
+    and lost suivre).  Inside in_sentence the reading chooses, as it always has; a caller that composes never sets
+    this."""
+    old = getattr(_SENT, "alone", False)
+    _SENT.alone = True
+    try:
+        yield
+    finally:
+        _SENT.alone = old
+
+
+def _chosen(chosen, cands):
+    """`chosen`, the candidates a reading picked out of `cands`: alone, every one of `cands`, the chosen first."""
+    if not getattr(_SENT, "alone", False):
+        return chosen
+    ids = {id(cd) for cd in chosen}
+    return list(chosen) + [cd for cd in cands if id(cd) not in ids]
+
+
 def _upos(code, form, lemma):
     """The analyzer's part of speech of `lemma` for `form`: its reading in the sentence where one is given
     (in_sentence), else the bare form's."""
@@ -710,12 +733,12 @@ def _analyzer_choice(code, lc, kind, c, word, cands, analyze=True, itself=False)
                                                    {pos[id(cd)], up[n(cd["headword"])]} <= {"verb", "aux"})
     pick = [cd for cd in cands if fits(cd)]
     if pick:
-        return pick
+        return _chosen(pick, cands)
     # the other class, narrowly: a DETERMINER against a NOUN.  Wiktionaries head a determiner as an adjective, an
     # analyzer reads a participle as a noun or an adjective, and UDPipe reading one word out of its sentence takes a
     # plural for a pronoun (Italian dorsi, dorso PRON): those say nothing
     clash = lambda cd: n(cd["headword"]) in up and pos[id(cd)] == "noun" and up[n(cd["headword"])] == "det"
-    return [cd for cd in cands if not clash(cd)]
+    return _chosen([cd for cd in cands if not clash(cd)], cands)
 
 
 def _pointed(code, key, kind, x, c, cands):
@@ -854,7 +877,7 @@ def find(code, form, *, sources=None, variety=None, analyze=True, forms_too=Fals
                 # says which, where it names one of them (کشید: کشیدن, never کشتن); one it names among none of them
                 # is no answer (out of a sentence UDPipe reads شوند as کرد#کن)
                 lem = set(_lemmas(lc, form))
-                got = [cd for cd in got if cd["headword"] in lem] or got
+                got = _chosen([cd for cd in got if cd["headword"] in lem] or got, got)
             if got:
                 chosen = _analyzer_choice(code, lc, kind, c, form, got, analyze)
                 if not chosen:

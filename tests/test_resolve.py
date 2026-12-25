@@ -810,6 +810,55 @@ class TheDoorShowsTheWordAsItsClassReadsIt(TheAnalyzersReadingOfTheWordAsItselfC
     test_never_after_a_pronoun_after_a_hyphen = test_without_the_analyzer_nothing_changes = None
 
 
+class AWordTypedAloneLosesNoReading(TheAnalyzersReadingOfTheWordAsItselfChooses):
+    """A WORD TYPED ALONE AT THE DOOR LOSES NO READING (M6, the read of seed 1232 judged as a word typed alone): where
+    a form's rows lead to several entries, the analyzer's reading of the BARE word is a guess, so it ORDERS them (its
+    reading first) and removes none -- suis keeps suivre beside etre, pots the verb and pot beside the noun,
+    innocents the noun beside the adjective, fueron ir beside ser, stata stare beside essere.  Inside a sentence
+    (resolve.in_sentence: the caller gives the word's token) the reading chooses as before.  A caller that composes
+    (quoted=False) and the established lookup are unchanged."""
+
+    READ = {"suis": [("être", "AUX")], "pots": [("poder", "NOUN")], "innocents": [("innocent", "ADJ")],
+            "fueron": [("ser", "AUX")], "stata": [("essere", "AUX")]}
+    ROWS = (("fr", (("suivre", "verb"), ("être", "verb"), ("être", "noun"), ("innocent", "adj"),
+                    ("innocent", "noun")),
+             (("suis", "suivre"), ("suis", "être"), ("innocents", "innocent"))),
+            ("ca", (("poder", "verb"), ("poder", "noun"), ("poder", "adv"), ("pot", "noun")),
+             (("pots", "poder"), ("pots", "pot"))),
+            ("es", (("ir", "verb"), ("irse", "verb"), ("ser", "verb")),
+             (("fueron", "ir"), ("fueron", "ser"), ("fueron", "irse"))),
+            ("it", (("essere", "verb"), ("stare", "verb")), (("stata", "essere"), ("stata", "stare"))))
+
+    def door(self, code, form, on=True, quoted=True, token=None):
+        with resolve.reader(code, on):
+            return [(e["headword"], e["pos"]) for e in owndict.entries(code, form, quoted=quoted, token=token)]
+
+    def test_every_reading_stays(self):
+        for code, form in (("fr", "suis"), ("ca", "pots"), ("fr", "innocents"), ("es", "fueron"), ("it", "stata")):
+            with self.subTest(form=form):
+                self.assertEqual(sorted(self.door(code, form)), sorted(self.door(code, form, on=False)))
+
+    def test_the_analyzers_reading_first(self):
+        self.assertEqual(self.door("fr", "suis")[0], ("être", "verb"))
+        self.assertEqual(self.door("fr", "innocents")[0], ("innocent", "adj"))
+        self.assertEqual(self.door("es", "fueron")[0], ("ser", "verb"))
+        self.assertEqual(self.door("it", "stata")[0], ("essere", "verb"))
+        self.assertEqual(self.door("ca", "pots")[0], ("poder", "noun"))
+
+    def test_in_its_sentence_the_reading_chooses(self):
+        tok = {"text": "suis", "selection": {"lemma": "être"},
+               "words": [{"surface": "suis", "lemma": "être", "upos": "AUX"}]}
+        self.assertEqual(self.door("fr", "suis", token=tok), [("être", "verb")])
+
+    def test_a_caller_that_composes_is_unchanged(self):
+        with resolve.reader("fr", True):
+            got = [(e["headword"], e["pos"]) for e in owndict.entries("fr", "suis")]
+        self.assertEqual(got, [("être", "verb")])
+
+    test_the_word_read_as_itself = test_the_word_read_as_another_lemma = None
+    test_never_after_a_pronoun_after_a_hyphen = test_without_the_analyzer_nothing_changes = None
+
+
 class ACapitalWithoutItsApostropheIsNotPeeled(TheAnalyzersReadingOfTheWordAsItselfChooses):
     """TURKISH WRITES A NAME'S ENDING AFTER AN APOSTROPHE (İstanbul'da, Suriye'de), so a word typed with a capital and
     no apostrophe that no dictionary holds is a name it lacks, never a common word with an ending: it is not peeled

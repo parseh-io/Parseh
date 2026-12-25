@@ -51,6 +51,7 @@ in a way a reader cannot make up for; a file of lower rules then says so on the 
 import gzip
 import hashlib
 import io
+import contextlib
 import json
 import os
 import re
@@ -1268,7 +1269,9 @@ def entries(code, word, *, via_forms=True, usual_first=False, quoted=False, toke
     glossing's w["_token"]): the new lookup reads the word as the sentence does (resolve.in_sentence).  None, the
     Dictionary door's typed word: the bare word, as before."""
     import resolve
-    with resolve.in_sentence(code, word, token):
+    # a word typed alone at the door: the analyzer's guess orders, never removes (resolve.alone, M6)
+    with resolve.in_sentence(code, word, token), (resolve.alone() if quoted and token is None
+                                                  else contextlib.nullcontext()):
         got = _entries(code, word, via_forms, usual_first)
     if quoted:
         # the door's own order under the new lookup (resolve.shown_order): the same entries, never the lexicon's
