@@ -4071,13 +4071,16 @@ class GrammarCompounds(unittest.TestCase):
                 mock.patch.object(glossunits, "GRAMMAR_COMPOUNDS", on):
             glossunits._ENTRIES.clear()
             try:
-                return [(u["words"], u["kind"]) for u in glossunits.units("fa", self.S, analysis=False)]
+                us = glossunits.units("fa", self.S, analysis=False)
+                self.entries = [u.get("entry") for u in us if len(u["words"]) > 1]
+                return [(u["words"], u["kind"]) for u in us]
             finally:
                 glossunits._ENTRIES.clear()
 
     def test_on(self):
         got = self.units(True)
         self.assertIn((["به", "صورت"], "phrase"), got)
+        self.assertEqual([(e or {}).get("dict") for e in self.entries], ["grammar"])     # (never "own": core reads it)
         self.assertNotIn("رسمی", [w for ws, _k in got if len(ws) > 1 for w in ws])
 
     def test_off_the_same(self):

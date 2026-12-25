@@ -5352,7 +5352,8 @@ def _entry_of(eid, head):
     if eid is None:
         return None
     if isinstance(eid, tuple):
-        return {"dict": {"written": "written", "table": "translation table"}.get(eid[0], "own"), "id": eid[1],
+        return {"dict": {"written": "written", "table": "translation table", "grammar": "grammar"}.get(eid[0], "own"),
+                "id": eid[1],
                 "headword": head}
     return {"dict": "bilingual", "id": eid, "headword": head}
 
