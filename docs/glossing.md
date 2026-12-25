@@ -331,9 +331,10 @@ One data file ships with Parseh and says what Parseh's own glossing was measured
 and set of parts. `lib/glossquality.py` reads it and nothing else does.
 
 ```json
-{"v": 1, "rows": [{"pair": "fa-en", "variety": null, "parts": ["dictionary", "analyzer", "translator"],
-                   "set": "sentences of books", "chunks": 150, "right": 84, "usable": 44, "wrong": 22,
-                   "default": true}]}
+{"v": 1, "rows": [{"pair": "tr-en", "variety": null,
+                   "parts": ["dictionary", "analyzer", "translator", "sentence"],
+                   "set": "sentences of short stories", "chunks": 150, "right": 66, "usable": 60, "wrong": 24,
+                   "default": true, "line": "joint"}]}
 ```
 
 - A row is **reached** when every part it names is installed for the pair. The measure said is the reached row with
@@ -344,8 +345,20 @@ and set of parts. `lib/glossquality.py` reads it and nothing else does.
 - A variety has its own rows. With none, the language's rows stand for it.
 - `glossjob.installed` carries `measured` (the words), `measures` (every row of the pair) and `way` to the pages: the
   reader's and the player's glossing sheets, and Settings → Reading help's *Glossing by Parseh*.
-- The rows are filled at integration from the final measures, and which count as the default is put to the owner
-  then. Until then the file has no rows and nothing changes. Tests read `tests/fixtures/glossquality.json`.
+- A row may say the line it was measured on: `"line": "joint"` (absent = any). Such a row is reached, and makes
+  Parseh the default, only where the joint division applies for the pair on this install (`glossing.line_for`, the
+  line per pair above): with fewer translators than the pair's row in `lib/glosspairs.json` needs, the reader gets
+  the old line, and the measure is not said.
+- The rows are of 2026-12-25, measured at engine head 371db048 (035c2122 for English → Persian, c530a466 for German
+  and French), before the later mends: strict counts, two blind readers. A pair's row is replaced when it is measured
+  again. Seventeen pairs have one, every one on the joint line and the default way (the owner: "Yes, where it's on").
+  No row, so nothing said and the LLM the default: Catalan → English, English → Japanese, Chinese, Italian, and
+  Spanish → English.
+- The parts a row names are those the joint line reads: dictionaries, the word analyzer, a translator and a sentence
+  model, whose word links shape every chunk's share. The measures ran with all six parts. The corpus and the writing
+  model are not required: the corpus exists for few pairs (Italian's row was measured with none), and on the joint
+  line the writer was asked about once in 150 chunks.
+- Tests read `tests/fixtures/glossquality.json`; `Shipped` holds the shipped rows.
 - A reader takes the default once it is built again: the sheet's code is the book's own page (`lib/tex2html.py`).
 
 ## Each lane's own section

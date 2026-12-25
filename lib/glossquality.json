@@ -1,5 +1,312 @@
 {
  "v": 1,
- "about": "What Parseh's own glossing was measured to give, a row per language pair and set of parts (docs/glossing.md, 'What was measured'). Filled at integration from the final measures; a pair with no row is said nothing about, and keeps the LLM as its default way.",
- "rows": []
+ "about": "What Parseh's own glossing was measured to give, a row per language pair and set of parts (docs/glossing.md, 'What was measured'). A pair with no row is said nothing about, and keeps the LLM as its default way.",
+ "rows": [
+  {
+   "pair": "fa-en",
+   "variety": null,
+   "parts": [
+    "dictionary",
+    "analyzer",
+    "translator",
+    "sentence"
+   ],
+   "set": "sentences of books, three sets",
+   "chunks": 450,
+   "right": 210,
+   "usable": 166,
+   "wrong": 74,
+   "default": true,
+   "line": "joint",
+   "measured": "strict, two blind readers, 2026-12-25, engine head 371db048"
+  },
+  {
+   "pair": "tr-en",
+   "variety": null,
+   "parts": [
+    "dictionary",
+    "analyzer",
+    "translator",
+    "sentence"
+   ],
+   "set": "sentences of short stories",
+   "chunks": 150,
+   "right": 66,
+   "usable": 60,
+   "wrong": 24,
+   "default": true,
+   "line": "joint",
+   "measured": "strict, two blind readers, 2026-12-25, engine head 371db048"
+  },
+  {
+   "pair": "hi-en",
+   "variety": null,
+   "parts": [
+    "dictionary",
+    "analyzer",
+    "translator",
+    "sentence"
+   ],
+   "set": "sentences of short stories",
+   "chunks": 150,
+   "right": 65,
+   "usable": 59,
+   "wrong": 26,
+   "default": true,
+   "line": "joint",
+   "measured": "strict, two blind readers, 2026-12-25, engine head 371db048"
+  },
+  {
+   "pair": "de-en",
+   "variety": null,
+   "parts": [
+    "dictionary",
+    "analyzer",
+    "translator",
+    "sentence"
+   ],
+   "set": "sentences of novels, two sets",
+   "chunks": 300,
+   "right": 173,
+   "usable": 95,
+   "wrong": 32,
+   "default": true,
+   "line": "joint",
+   "measured": "strict, two blind readers, 2026-12-25, engine head c530a466"
+  },
+  {
+   "pair": "ar-en",
+   "variety": null,
+   "parts": [
+    "dictionary",
+    "analyzer",
+    "translator",
+    "sentence"
+   ],
+   "set": "sentences of essays and stories",
+   "chunks": 150,
+   "right": 58,
+   "usable": 60,
+   "wrong": 32,
+   "default": true,
+   "line": "joint",
+   "measured": "strict, two blind readers, 2026-12-25, engine head 371db048"
+  },
+  {
+   "pair": "ja-en",
+   "variety": null,
+   "parts": [
+    "dictionary",
+    "analyzer",
+    "translator",
+    "sentence"
+   ],
+   "set": "sentences of stories",
+   "chunks": 150,
+   "right": 60,
+   "usable": 57,
+   "wrong": 33,
+   "default": true,
+   "line": "joint",
+   "measured": "strict, two blind readers, 2026-12-25, engine head 371db048"
+  },
+  {
+   "pair": "zh-en",
+   "variety": null,
+   "parts": [
+    "dictionary",
+    "analyzer",
+    "translator",
+    "sentence"
+   ],
+   "set": "sentences of stories",
+   "chunks": 150,
+   "right": 54,
+   "usable": 58,
+   "wrong": 38,
+   "default": true,
+   "line": "joint",
+   "measured": "strict, two blind readers, 2026-12-25, engine head 371db048"
+  },
+  {
+   "pair": "fr-en",
+   "variety": null,
+   "parts": [
+    "dictionary",
+    "analyzer",
+    "translator",
+    "sentence"
+   ],
+   "set": "sentences of novels",
+   "chunks": 150,
+   "right": 111,
+   "usable": 31,
+   "wrong": 8,
+   "default": true,
+   "line": "joint",
+   "measured": "strict, two blind readers, 2026-12-25, engine head c530a466"
+  },
+  {
+   "pair": "it-en",
+   "variety": null,
+   "parts": [
+    "dictionary",
+    "analyzer",
+    "translator",
+    "sentence"
+   ],
+   "set": "sentences of a novel",
+   "chunks": 150,
+   "right": 101,
+   "usable": 31,
+   "wrong": 18,
+   "default": true,
+   "line": "joint",
+   "measured": "strict, two blind readers, 2026-12-25, engine head 371db048"
+  },
+  {
+   "pair": "en-es",
+   "variety": null,
+   "parts": [
+    "dictionary",
+    "analyzer",
+    "translator",
+    "sentence"
+   ],
+   "set": "sentences from three English novels",
+   "chunks": 150,
+   "right": 114,
+   "usable": 28,
+   "wrong": 8,
+   "default": true,
+   "line": "joint",
+   "measured": "strict, two blind readers, 2026-12-25, engine head 371db048"
+  },
+  {
+   "pair": "en-ca",
+   "variety": null,
+   "parts": [
+    "dictionary",
+    "analyzer",
+    "translator",
+    "sentence"
+   ],
+   "set": "sentences from three English novels",
+   "chunks": 150,
+   "right": 92,
+   "usable": 47,
+   "wrong": 11,
+   "default": true,
+   "line": "joint",
+   "measured": "strict, two blind readers, 2026-12-25, engine head 371db048; one translator (NLLB)"
+  },
+  {
+   "pair": "en-ar",
+   "variety": null,
+   "parts": [
+    "dictionary",
+    "analyzer",
+    "translator",
+    "sentence"
+   ],
+   "set": "sentences from three English novels",
+   "chunks": 150,
+   "right": 97,
+   "usable": 37,
+   "wrong": 16,
+   "default": true,
+   "line": "joint",
+   "measured": "strict, two blind readers, 2026-12-25, engine head 371db048"
+  },
+  {
+   "pair": "en-tr",
+   "variety": null,
+   "parts": [
+    "dictionary",
+    "analyzer",
+    "translator",
+    "sentence"
+   ],
+   "set": "sentences from three English novels",
+   "chunks": 150,
+   "right": 93,
+   "usable": 34,
+   "wrong": 23,
+   "default": true,
+   "line": "joint",
+   "measured": "strict, two blind readers, 2026-12-25, engine head 371db048"
+  },
+  {
+   "pair": "en-hi",
+   "variety": null,
+   "parts": [
+    "dictionary",
+    "analyzer",
+    "translator",
+    "sentence"
+   ],
+   "set": "sentences from three English novels",
+   "chunks": 150,
+   "right": 83,
+   "usable": 39,
+   "wrong": 28,
+   "default": true,
+   "line": "joint",
+   "measured": "strict, two blind readers, 2026-12-25, engine head 371db048"
+  },
+  {
+   "pair": "en-fa",
+   "variety": null,
+   "parts": [
+    "dictionary",
+    "analyzer",
+    "translator",
+    "sentence"
+   ],
+   "set": "sentences from three English novels",
+   "chunks": 150,
+   "right": 72,
+   "usable": 51,
+   "wrong": 27,
+   "default": true,
+   "line": "joint",
+   "measured": "strict, two blind readers, 2026-12-25, engine head 035c2122"
+  },
+  {
+   "pair": "en-de",
+   "variety": null,
+   "parts": [
+    "dictionary",
+    "analyzer",
+    "translator",
+    "sentence"
+   ],
+   "set": "sentences from three English novels",
+   "chunks": 150,
+   "right": 101,
+   "usable": 38,
+   "wrong": 11,
+   "default": true,
+   "line": "joint",
+   "measured": "strict, two blind readers, 2026-12-25, engine head c530a466"
+  },
+  {
+   "pair": "en-fr",
+   "variety": null,
+   "parts": [
+    "dictionary",
+    "analyzer",
+    "translator",
+    "sentence"
+   ],
+   "set": "sentences from three English novels",
+   "chunks": 150,
+   "right": 101,
+   "usable": 32,
+   "wrong": 17,
+   "default": true,
+   "line": "joint",
+   "measured": "strict, two blind readers, 2026-12-25, engine head c530a466"
+  }
+ ]
 }

@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 """lib/glossquality.py (a0.8.7, part D): the measure said only where a row exists, and the default way from it.
-The shipped file has no rows until integration; these tests read tests/fixtures/glossquality.json."""
+The shipped rows are tested in Shipped; the rest read tests/fixtures/glossquality.json."""
 import json
 import os
 import sys
@@ -15,11 +15,27 @@ FIXTURE = os.path.join(HERE, "fixtures", "glossquality.json")
 
 
 class Shipped(unittest.TestCase):
-    def test_the_shipped_file_has_no_rows_until_integration_and_changes_nothing(self):
+    """The rows placed at integration (2026-12-25): seventeen pairs, each measured on the joint line with the four parts
+    it reads (the measures ran with all six: the corpus and the writer are not required)."""
+    FOUR = ["dictionary", "analyzer", "translator", "sentence"]
+    PAIRS = {"fa-en", "tr-en", "hi-en", "de-en", "ar-en", "ja-en", "zh-en", "fr-en", "it-en",
+             "en-es", "en-ca", "en-ar", "en-tr", "en-hi", "en-fa", "en-de", "en-fr"}
+
+    def test_the_shipped_rows(self):
         with open(glossquality.FILE, encoding="utf-8") as f:
-            self.assertEqual(json.load(f)["rows"], [])
-        self.assertEqual(glossquality.way("fa", "en", ["dictionary", "analyzer", "translator"]), "llm")
-        self.assertIsNone(glossquality.reached("fa", "en", ["dictionary"]))
+            raw = json.load(f)["rows"]
+        got = glossquality.rows()
+        self.assertEqual(len(got), len(raw), "every shipped row is usable")
+        self.assertEqual({r["pair"] for r in got}, self.PAIRS)
+        for r in got:
+            self.assertEqual((r["parts"], r["line"], r["default"], r["variety"]), (self.FOUR, "joint", True, None), r["pair"])
+            self.assertTrue(r["set"], r["pair"])
+        fa = [r for r in got if r["pair"] == "fa-en"][0]
+        self.assertEqual((fa["chunks"], fa["right"], fa["usable"], fa["wrong"]), (450, 210, 166, 74))
+
+    def test_no_row_for_a_pair_left_on_the_old_line(self):
+        for pair in ("ca-en", "en-ja", "en-zh", "en-it", "es-en"):
+            self.assertEqual(glossquality.of_pair(*pair.split("-")), [], pair)
 
 
 class Fixture(unittest.TestCase):
