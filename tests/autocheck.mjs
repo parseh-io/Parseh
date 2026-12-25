@@ -20,42 +20,17 @@
 //  elsewhere) the pages of exercises (a deck, studying, cramming) are not changed: no such row in their gear
 import {chromium} from 'npm:playwright-core@1.52.0';
 import {gearOpen, gearSwitch, gearClose, gearRow} from './lib/gear_driver.mjs';
+import { assert, eq, sleep, done } from './lib/check.mjs';
+import { startServer } from './lib/server.mjs';
 
 const root = await Deno.realPath(new URL('..', import.meta.url));
 const python = Deno.env.get('PARSEH_PYTHON') || 'python3';
 const modes = (Deno.env.get('AUTOCHECK_MODES') || 'studio,parseh').split(',');
 const SHOTS = Deno.env.get('SHOTS') || '';
-let passed = 0;
-const assert = (v, m) => { if (!v) throw Error('FAIL: ' + m); passed++; console.log('  ok', m); };
-const eq = (a, b, m) => assert(JSON.stringify(a) === JSON.stringify(b), `${m} (got ${JSON.stringify(a)}, want ${JSON.stringify(b)})`);
-const sleep = ms => new Promise(r => setTimeout(r, ms));
-async function until(fn, what, ms = 15000) {
-  const end = Date.now() + ms;
-  for (;;) {
-    let v;
-    try { v = await fn(); } catch (_) { v = false; }
-    if (v) return v;
-    if (Date.now() > end) throw Error('FAIL: timed out: ' + what);
-    await sleep(60);
-  }
-}
 
-async function startHarness(mode) {
-  const proc = new Deno.Command(python, {args: [root + '/tests/studio_harness.py', mode], cwd: root, stdout: 'piped', stderr: 'piped'}).spawn();
-  const log = [];
-  (async () => { const r = proc.stderr.pipeThrough(new TextDecoderStream()).getReader(); for (;;) { const {value, done} = await r.read(); if (done) break; log.push(value); } })();
-  const reader = proc.stdout.pipeThrough(new TextDecoderStream()).getReader();
-  let buf = '', info = null;
-  while (!info) {
-    const {value, done} = await reader.read();
-    if (done) throw Error(`harness (${mode}) exited before READY:\n` + buf + log.join(''));
-    buf += value;
-    const m = buf.match(/READY (\{.*\})\n/);
-    if (m) info = JSON.parse(m[1]);
-  }
-  (async () => { for (;;) { const r = await reader.read(); if (r.done) break; } })();
-  return {proc, info};
-}
+
+// tests/studio_harness.py (both servers) through the one launcher: it binds its own port and says READY {json}
+const startHarness = mode => startServer({harness: 'tests/studio_harness.py', args: [mode], ready: 'READY'});
 
 // one of every kind that has an end of its own, and the kinds that do not, a follow-up and a card
 const DOC = `---
@@ -130,7 +105,7 @@ const state = ex => ex.evaluate(e => ({correct: e.classList.contains('correct'),
 
 async function suite(browser, mode) {
   console.log(`\n== ${mode} ==`);
-  const {proc, info} = await startHarness(mode);
+  const h = await startHarness(mode), info = h.info;
   const origin = `http://127.0.0.1:${info.port}`, S = info.studio;
   const url = p => origin + S + p;
   const errors = [];
@@ -267,22 +242,21 @@ async function suite(browser, mode) {
     edit.on('pageerror', e => errors.push(e.message));
     await edit.goto(url(`/doc/${id}/edit`));
     await edit.waitForSelector('#sheet .exercise');
-    await sleep(600);
+    await sleep(600);   // time for a Check button of its own to be drawn, were the preview to draw one: none must be
     eq(await edit.locator('#sheet .ex-check-one').count(), 0, 'the editor\'s preview has no Check button of its own');
     await edit.close();
 
     eq(errors, [], 'no page error');
     await ctx.close();
   } finally {
-    proc.kill();
-    await sleep(100);
+    await h.stop();
   }
 }
 
 const browser = await chromium.launch({executablePath: Deno.env.get('CHROME_BIN'), headless: true});
 try {
   for (const mode of modes) await suite(browser, mode);
-  console.log(`\nCheck as I answer passed (${modes.join(' + ')}: ${passed} checks)`);
 } finally {
   await browser.close();
 }
+done();

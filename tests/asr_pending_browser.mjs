@@ -4,17 +4,14 @@ import {readFile,writeFile,mkdir,mkdtemp,symlink,rm,readdir} from 'node:fs/promi
 import {tmpdir} from 'node:os';
 import {join,resolve} from 'node:path';
 import {spawn} from 'node:child_process';
-import {createServer} from 'node:net';
-import assert from 'node:assert/strict';
+import { assert, eq, done } from './lib/check.mjs';
+import { startServer } from './lib/server.mjs';
 const {chromium}=await import(process.env.PLAYWRIGHT_CORE || 'npm:playwright-core@1.52.0');
 const root=resolve('.'), temp=await mkdtemp(join(tmpdir(),'parseh-pending-browser-'));
 const tree=join(temp,'tree'), fake=join(temp,'fake'), install=join(tree,'root'), videos=join(install,'youtube/videos');
 const python=process.env.PARSEH_PYTHON || 'python3';
-let server,browser,checks=0,logs='';
-const ok=(condition,message)=>{assert.ok(condition,message);checks++;};
-const sleep=ms=>new Promise(r=>setTimeout(r,ms));
-async function port(){const socket=createServer();await new Promise(r=>socket.listen(0,'127.0.0.1',r));const p=socket.address().port;await new Promise(r=>socket.close(r));return p;}
-const number=await port(), base='http://127.0.0.1:'+number;
+let server,browser,base='';
+const ok=(condition,message)=>assert(!!condition,message);
 for(const folder of [videos,join(tree,'config'),join(tree,'library'),join(tree,'tray'),join(tree,'exercises'),join(tree,'anki'),join(tree,'nodict'),join(tree,'nocorpus'),join(tree,'nomt'),fake])await mkdir(folder,{recursive:true});
 await symlink(join(root,'lib'),join(install,'lib'));await symlink(join(root,'youtube/lib'),join(install,'youtube/lib'));
 await writeFile(join(fake,'state.json'),JSON.stringify({runtime:true,models:['large-v3-turbo','large-v3'],cuda:{ready:false,name:'',why:''}}));
@@ -22,19 +19,21 @@ await writeFile(join(fake,'fake.json'),JSON.stringify({segments:[[0,2,' سلام
 const old=await readFile('tests/add_stt.mjs','utf8');
 let boot=old.match(/const BOOT = String.raw`([\s\S]*?)`;/)[1];
 boot=boot.replace("import prefs, network, offline\n", "import prefs, network, offline, lmlikelihoodconfig\nlmlikelihoodconfig.CONFIG = tmp / 'config/lm-likelihood.json'\nlmlikelihoodconfig.runtime_status = lambda config: {'available': False, 'say': 'No model runtime in this test.'}\n");
+// the temporary server through the one launcher (its boot script in the temporary folder, the tree kept across a
+// restart: a restart is a new server on a new port, over the same tree)
 async function start(){
- logs='';server=spawn(python,['-c',boot,tree,String(number)],{cwd:root,stdio:['ignore','pipe','pipe']});
- server.stdout.on('data',b=>logs+=b);server.stderr.on('data',b=>logs+=b);
- for(let i=0;i<120;i++){try{const r=await fetch(base+'/lookup/api/speech',{method:'POST',body:'{}'});if(r.ok)return;}catch{}await sleep(250);}
- throw Error('Temporary server did not start: '+logs);
+ await writeFile(join(temp,'boot.py'),boot);
+ server=await startServer({harness:join(temp,'boot.py'),args:[tree,'{port}'],ready:'/'});
+ base=server.base;
 }
-async function stop(){if(!server || server.exitCode!==null)return;const done=new Promise(r=>server.once('exit',r));server.kill('SIGTERM');await done;}
+async function stop(){if(server){const s=server;server=null;await s.stop();}}
 async function newPage(url){const context=await browser.newContext();await context.route(/^https?:\/\/(?!127\.0\.0\.1|localhost)/,route=>route.abort());const page=await context.newPage();page.failures=[];page.on('pageerror',e=>page.failures.push(e.message));page.on('dialog',d=>d.accept());await page.goto(base+url);await page.waitForSelector('#transcript',{state:'attached'});return {page,context};}
 async function phase(page,value){await page.waitForFunction(value=>document.getElementById('stt').dataset.state===value,value,{timeout:30000});}
 try{
  const film=join(temp,'film.mp4');
+ // own child: ffmpeg makes the film
  const audio=spawn('ffmpeg',['-y','-loglevel','error','-f','lavfi','-i','sine=frequency=440:duration=3','-ar','16000','-ac','1','-c:a','pcm_s16le','-f','wav',film]);
- assert.equal(await new Promise(r=>audio.on('exit',r)),0);
+ eq(await new Promise(r=>audio.on('exit',r)),0,'ffmpeg made the film');
  await start();browser=await chromium.launch({executablePath:process.env.CHROME_BIN || '/usr/bin/google-chrome',headless:true,args:['--no-sandbox']});
  let {page,context}=await newPage('/youtube/add/?src=film&by=empty');
  // A result is drawn at once and drawn AGAIN when the connection's status arrives a moment later (youtube/lib/addstt.js deliver): a word's
@@ -86,6 +85,6 @@ try{
  ok(/edit proposed/.test(await page.locator('[data-review-word="s0w1"]').getAttribute('aria-label')),'and the word says so too');
  ok((await page.locator('[data-review-word="s0w1"]').getAttribute('class')).includes('asr-proposal'),'and wears the mark of a proposal');
  ok(page.failures.length===0,'the copy/paste review has no script errors');
- console.log(`${checks} pending browser integration checks passed`);
  await context.close();
 }finally{if(browser)await browser.close();await stop();await rm(temp,{recursive:true,force:true});}
+done();

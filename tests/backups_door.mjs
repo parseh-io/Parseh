@@ -17,62 +17,15 @@
 //   h) 390 px wide: no sideways scroll
 //   CHROME_BIN=... PARSEH_PYTHON=python3 deno run --allow-all tests/backups_door.mjs
 import {chromium} from 'npm:playwright-core@1.52.0';
+import { assert, eq, has, until, sleep, done } from './lib/check.mjs';
+import { startServer } from './lib/server.mjs';
 
 const root = await Deno.realPath(new URL('..', import.meta.url));
 const python = Deno.env.get('PARSEH_PYTHON') || 'python3';
-let passed = 0;
-const assert = (v, m) => { if (!v) throw Error('FAIL: ' + m); passed++; console.log('  ok', m); };
-const eq = (a, b, m) => { if (JSON.stringify(a) !== JSON.stringify(b)) throw Error(`FAIL: ${m} (got ${JSON.stringify(a)}, want ${JSON.stringify(b)})`); assert(true, m); };
-const has = (t, p, m) => { if (!String(t).includes(p)) throw Error(`FAIL: ${m} (wanted ${JSON.stringify(p)} in ${JSON.stringify(String(t).slice(0, 600))})`); assert(true, m); };
-const sleep = ms => new Promise(r => setTimeout(r, ms));
-async function until(fn, what, ms = 30000) {
-  const end = Date.now() + ms;
-  for (;;) {
-    let v;
-    try { v = await fn(); } catch (_) { v = false; }
-    if (v) return v;
-    if (Date.now() > end) throw Error('FAIL: timed out: ' + what);
-    await sleep(80);
-  }
-}
 
-async function startHarness(args) {
-  const proc = new Deno.Command(python, {args: [root + '/tests/backups_harness.py', ...args], cwd: root,
-    stdin: 'piped', stdout: 'piped', stderr: 'piped'}).spawn();
-  const log = [];
-  (async () => {
-    const r = proc.stderr.pipeThrough(new TextDecoderStream()).getReader();
-    for (;;) { const {value, done} = await r.read(); if (done) break; log.push(value); }
-  })();
-  const lines = [], waiting = [];
-  let buf = '';
-  const reader = proc.stdout.pipeThrough(new TextDecoderStream()).getReader();
-  (async () => {
-    for (;;) {
-      const {value, done} = await reader.read();
-      if (done) break;
-      buf += value;
-      let at;
-      while ((at = buf.indexOf('\n')) >= 0) {
-        const line = buf.slice(0, at); buf = buf.slice(at + 1);
-        if (waiting.length) waiting.shift()(line); else lines.push(line);
-      }
-    }
-  })();
-  const next = () => new Promise(res => { if (lines.length) res(lines.shift()); else waiting.push(res); });
-  const ready = await Promise.race([next(), sleep(90000).then(() => 'TIMEOUT')]);
-  if (!ready.startsWith('READY ')) throw Error('harness did not start: ' + ready + '\n' + log.join(''));
-  const writer = proc.stdin.getWriter();
-  const enc = new TextEncoder();
-  const send = async cmd => {
-    await writer.write(enc.encode(JSON.stringify(cmd) + '\n'));
-    const got = await next();
-    if (!got.startsWith('OK')) throw Error('harness: ' + got + '\n' + log.join(''));
-    return got.length > 3 ? JSON.parse(got.slice(3)) : null;
-  };
-  return {proc, info: JSON.parse(ready.slice(6)), send, log,
-          stop: async () => { try { proc.kill('SIGTERM'); } catch (_) {} await proc.status; }};
-}
+
+// tests/backups_harness.py through the one launcher: it binds its own port, says READY {json}, takes commands on stdin
+const startHarness = args => startServer({harness: 'tests/backups_harness.py', args, ready: 'READY', ms: 90000});
 
 const work = await Deno.makeTempDir({prefix: 'parseh-backups-door-'});
 const browser = await chromium.launch({executablePath: Deno.env.get('CHROME_BIN'), args: ['--no-sandbox']});
@@ -147,14 +100,13 @@ try {
     return (await page.locator(`[data-backup-day="${k}"]`).first().textContent()).includes(want);
   }, 'the day of ' + k + ' says ' + want);
   await page.reload();
-  for (const k of ['settings', 'everything', 'book', 'video', 'studio', 'decks']) await dayOf(k, 'today');
-  assert(true, 'every shelf says its last backup was today (the backup of everything holds them all)');
+  let today = true;
+  for (const k of ['settings', 'everything', 'book', 'video', 'studio', 'decks']) today = (await dayOf(k, 'today')) && today;
+  assert(today, 'every shelf says its last backup was today (the backup of everything holds them all)');
   await page.goto(base + '/exercises/');
-  await dayOf('decks', 'last backup: today');
-  assert(true, "the decks' own page says the day of the last backup");
+  assert(await dayOf('decks', 'last backup: today'), "the decks' own page says the day of the last backup");
   await page.goto(base + '/studio/');
-  await dayOf('studio', 'last backup: today');
-  assert(true, "the studio's Backup menu says the day of the last backup");
+  assert(await dayOf('studio', 'last backup: today'), "the studio's Backup menu says the day of the last backup");
 
   console.log('c) loading the settings merges them');
   await h.send({what: 'change'});
@@ -184,8 +136,7 @@ try {
   await h.send({what: 'damage', from: settingsZip.path, to: `${work}/settings-bad.zip`, member: 'config/prompts.json'});
   const [c2] = await Promise.all([page.waitForEvent('filechooser'), page.click('button[data-load="settings"]')]);
   await c2.setFiles(`${work}/settings-bad.zip`);
-  await until(async () => (await page.locator('[data-said="settings"]').textContent()).includes('damaged'),
-              'the damaged backup is refused');
+  await until(async () => (await page.locator('[data-said="settings"]').textContent()).includes('damaged'), 'the damaged backup is refused');
   has(await page.locator('[data-said="settings"]').textContent(), 'config/prompts.json', 'the refusal names the file');
   eq(await h.send({what: 'look'}), after, 'nothing changed');
 
@@ -197,8 +148,7 @@ try {
   await page.goto(base + '/settings/backups/');
   const [c3] = await Promise.all([page.waitForEvent('filechooser'), page.click('button[data-load="everything"]')]);
   await c3.setFiles(everythingZip.path);
-  await until(async () => (await page.locator('[data-said="everything"]').textContent()).includes('Loaded from a backup'),
-              'everything is loaded', 90000);
+  await until(async () => (await page.locator('[data-said="everything"]').textContent()).includes('Loaded from a backup'), 'everything is loaded', {ms: 90000});
   const said = await page.locator('[data-said="everything"]').innerText();
   for (const part of ['settings', 'books', 'videos', 'studio', 'decks', 'cards', 'clips'])
     has(said, part + ':', 'the answer says what became of ' + part);
@@ -226,8 +176,7 @@ try {
   await h.send({what: 'damage', from: everythingZip.path, to: `${work}/everything-bad.zip`, member: 'clips/hello-abc123.png'});
   const [c4] = await Promise.all([page.waitForEvent('filechooser'), page.click('button[data-load="everything"]')]);
   await c4.setFiles(`${work}/everything-bad.zip`);
-  await until(async () => (await page.locator('[data-said="everything"]').textContent()).includes('damaged'),
-              'the damaged backup is refused', 60000);
+  await until(async () => (await page.locator('[data-said="everything"]').textContent()).includes('damaged'), 'the damaged backup is refused', {ms: 60000});
   has(await page.locator('[data-said="everything"]').textContent(), 'nothing was loaded', 'it says nothing was loaded');
   const still = await h.send({what: 'look'});
   eq([still.books, still.docs, still.languages, still.config.filter(n => n !== 'backups.json')], [[], [], [], []],
@@ -264,4 +213,4 @@ try {
   if (phone) await phone.stop();
   await Deno.remove(work, {recursive: true}).catch(() => {});
 }
-console.log(`backups_door: ${passed} checks passed`);
+done();

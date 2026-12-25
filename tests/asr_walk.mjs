@@ -15,12 +15,10 @@
 //   ASR_WALK_SHOTS=<dir> saves pictures of the screen, in the page's own stylesheets, to be looked at
 import {readFile} from 'node:fs/promises';
 import {resolve} from 'node:path';
-import assert from 'node:assert/strict';
+import { assert, eq, failed, done } from './lib/check.mjs';
 const {chromium} = await import(process.env.PLAYWRIGHT_CORE || 'npm:playwright-core@1.52.0');
 const browser = await chromium.launch({executablePath: process.env.CHROME_BIN || '/usr/bin/google-chrome', headless: true, args: ['--no-sandbox']});
-let checks = 0;
-function ok(value, message) { assert.ok(value, message); checks++; console.log('  ok', message); }
-function eq(got, want, message) { assert.deepEqual(got, want, message + ': ' + JSON.stringify(got)); checks++; console.log('  ok', message); }
+const ok = (value, message) => assert(!!value, message);
 const WALK = await readFile(resolve('youtube/lib/asrwalk.js'), 'utf8'), REVIEW = await readFile(resolve('youtube/lib/asrreview.js'), 'utf8');
 // the page's own sheets, so that a picture is what a person sees
 const CSS = (await Promise.all(['lib/parseh.css', 'youtube/lib/style.css', 'youtube/lib/addstt.css'].map(f => readFile(resolve(f), 'utf8')))).join('\n');
@@ -313,10 +311,8 @@ try {
   ok(!plain.errors.length, 'and throws nothing: ' + plain.errors.join(' | '));
   await plain.close();
   await page.close();
-  console.log('\nasr walk passed (' + checks + ' checks)');
 } catch (error) {
-  console.error('FAILED:', error.message);
-  await browser.close();
-  Deno.exit(1);
+  failed(error.message);
 }
 await browser.close();
+done();

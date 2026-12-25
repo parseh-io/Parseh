@@ -1,5 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 import { chromium } from 'npm:playwright-core@1.52.0';
+import { assert, eq, until, still, failed, sleep, done } from './lib/check.mjs';
+import { startServer } from './lib/server.mjs';
 // Run: CHROME_BIN=/path/to/chrome PARSEH_PYTHON=/path/to/python3 deno run --allow-all tests/audio_video.mjs
 //      AUDIO_VIDEO_SHOTS=<dir> also saves screenshots (1280 and 390 px, the three themes)
 //
@@ -36,21 +38,7 @@ const PY = Deno.env.get('PARSEH_PYTHON') || 'python3';
 const SHOTS = Deno.env.get('AUDIO_VIDEO_SHOTS') || '';
 const TMP = await Deno.makeTempDir({prefix: 'parseh-audio-video-'});
 const td = new TextDecoder();
-let passed = 0;
-const assert = (v, m) => { if (!v) throw Error('FAIL: ' + m); passed++; console.log('  ok', m); };
-const eq = (got, want, m) => assert(JSON.stringify(got) === JSON.stringify(want),
-                                    m + (JSON.stringify(got) === JSON.stringify(want) ? '' : ': got ' + JSON.stringify(got) + ' want ' + JSON.stringify(want)));
-const near = (a, b, tol) => Math.abs(a - b) <= tol;
-const sleep = ms => new Promise(r => setTimeout(r, ms));
-async function until(fn, what, ms = 15000) {
-  const t = Date.now();
-  for (;;) {
-    const v = await fn();
-    if (v) return v;
-    if (Date.now() - t > ms) throw Error('FAIL: timed out: ' + what);
-    await sleep(80);
-  }
-}
+const within = (a, b, tol) => Math.abs(a - b) <= tol;
 async function run(cmd, args, opts = {}) {
   const o = await new Deno.Command(cmd, {args, cwd: root, stdout: 'piped', stderr: 'piped', ...opts}).output();
   return {code: o.code, out: td.decode(o.stdout), err: td.decode(o.stderr)};
@@ -76,12 +64,6 @@ async function walk(dir) {
   return out.sort();
 }
 const readJson = async p => JSON.parse(await Deno.readTextFile(p));
-function freePort() {
-  const l = Deno.listen({hostname: '127.0.0.1', port: 0});
-  const p = l.addr.port;
-  l.close();
-  return p;
-}
 
 /* ---------------------------------------------------------------- the files, made here */
 const MEDIA = TMP + '/media';
@@ -145,20 +127,13 @@ ytpages.INBOX = str(tmp / "anki" / "inbox")
 sys.argv = ["serve.py", "--http", "--local", port]
 serve.main()
 `;
-const port = freePort(), log = [];
-const hub = new Deno.Command(PY, {args: ['-c', BOOT, root, TMP, String(port)], cwd: root,
-                                  stdout: 'piped', stderr: 'piped'}).spawn();
-for (const s of [hub.stdout, hub.stderr])
-  (async () => { for await (const chunk of s.pipeThrough(new TextDecoderStream())) log.push(chunk); })();
-const BASE = `http://127.0.0.1:${port}`;
-{
-  const t = Date.now();
-  for (;;) {
-    try { const r = await fetch(BASE + '/clips/api/status'); const j = await r.json(); if (r.ok && j.ffmpeg) break; } catch (_) {}
-    if (Date.now() - t > 60000) throw Error('the hub did not start:\n' + log.join(''));
-    await sleep(250);
-  }
-}
+// the hub through the one launcher: its boot script in the temporary tree, the port bound by the server
+await Deno.writeTextFile(TMP + '/boot.py', BOOT);
+const hub = await startServer({harness: TMP + '/boot.py', args: [root, TMP, '{port}'], ready: '/clips/api/status'});
+const port = hub.port;
+const BASE = hub.base;
+await until(async () => { const r = await fetch(BASE + '/clips/api/status'); const j = await r.json(); return r.ok && j.ffmpeg; },
+            'the hub to say it has ffmpeg', {ms: 60000});
 const post = async (path, body) => {
   const r = await fetch(BASE + path, {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify(body)});
   return {status: r.status, json: await r.json()};
@@ -308,7 +283,7 @@ eq(await page.evaluate(() => [ParsehPlayer.kind(), ParsehPlayer.ready(), documen
    'the handle the controls outside the page use is the one a film has');
 // the download names the sound, not a film
 assert(/the sound itself and its glosses/.test(await page.evaluate(() => document.querySelector('#dl').title)), 'the download button says it carries the sound');
-for (const t of ['dark', 'sepia']) { await theme(page, t); await sleep(500); await shot(page, `player-${t}-desktop`); }
+for (const t of ['dark', 'sepia']) { await theme(page, t); if (SHOTS) await sleep(500); await shot(page, `player-${t}-desktop`); }   // the new theme's colours drawn before its picture (only when pictures are taken)
 await theme(page, 'light');
 // the timings door draws its strip from the sound, as it does from a film
 await page.click('#captimes');
@@ -342,7 +317,7 @@ await until(() => page.evaluate(() => !document.querySelector('.tl-root') || doc
                               !!document.querySelector('#sndbar'), getComputedStyle(document.querySelector('#grip')).display !== 'none']),
      ['video', 'VIDEO', false, true], 'a film is still a film: a <video>, no bar, its grip');
   const vb = await pv.evaluate(() => { const r = document.querySelector('#vid').getBoundingClientRect(); return r.height / r.width; });
-  assert(near(vb, 9 / 16, 0.03), 'and still 16:9: ' + vb.toFixed(3));
+  assert(within(vb, 9 / 16, 0.03), 'and still 16:9: ' + vb.toFixed(3));
   await cv.close();
 }
 
@@ -353,8 +328,7 @@ await until(() => page.evaluate(() => !document.querySelector('.tl-root') || doc
     body: JSON.stringify({ok: false, error: 'ffmpeg is not installed on this computer, so there is no picture of the sound to draw'})}));
   await openVideo(p, ID_A);
   await soundReady(p);
-  await until(() => p.evaluate(() => document.querySelector('#sndwave').getAttribute('data-shape') === 'plain' && document.querySelector('.sndsay').textContent.length > 0),
-              'the bar becomes a plain track, and says why');
+  await until(() => p.evaluate(() => document.querySelector('#sndwave').getAttribute('data-shape') === 'plain' && document.querySelector('.sndsay').textContent.length > 0), 'the bar becomes a plain track, and says why');
   const say = await p.evaluate(() => document.querySelector('.sndsay').textContent);
   assert(/ffmpeg is not installed/.test(say) && /plain track/.test(say), 'in words: ' + say);
   const bar = await p.locator('#sndwave').boundingBox();
@@ -421,7 +395,7 @@ const cdp = await ctxB.newCDPSession(pb);
 await cdp.send('Network.enable');
 await cdp.send('Network.emulateNetworkConditions', {offline: false, latency: 0, downloadThroughput: -1, uploadThroughput: 2 * 1024 * 1024});
 await pb.click('#filmsend .filmgo');
-await until(() => pb.evaluate(() => /Sending long\.wav: \d+ % of .* · .*\/s · about .* left/.test(document.querySelector('#filmsend .filmsay').textContent)), 'the page says how far, how fast and how long is left', 40000);
+await until(() => pb.evaluate(() => /Sending long\.wav: \d+ % of .* · .*\/s · about .* left/.test(document.querySelector('#filmsend .filmsay').textContent)), 'the page says how far, how fast and how long is left', {ms: 40000});
 const prog = await pb.evaluate(() => ({text: document.querySelector('#filmsend .filmsay').textContent, bar: document.querySelector('.filmfill').style.width,
                                        barShown: !document.querySelector('.filmbar').hidden, stop: !document.querySelector('.filmstop').hidden,
                                        choose: document.querySelector('.filmpick').disabled}));
@@ -430,7 +404,7 @@ await shot(pb, 'add-by-upload-sending-desktop');
 assert((await walk(INCOMING)).some(p => p.endsWith('long.wav.part')), 'the server is writing it to a .part, which no listing reads as media');
 await pb.click('#filmsend .filmstop');
 await until(() => pb.evaluate(() => /^Stopped/.test(document.querySelector('#filmsend .filmsay').textContent)), 'Stop stops it');
-await until(async () => (await walk(INCOMING)).filter(p => /long\.wav/.test(p)).length === 0, 'and nothing of it is kept: whole or not at all', 20000);
+await until(async () => (await walk(INCOMING)).filter(p => /long\.wav/.test(p)).length === 0, 'and nothing of it is kept: whole or not at all', {ms: 20000});
 eq(await pb.inputValue('#path'), pathBefore, 'the path box was not touched');
 await cdp.send('Network.emulateNetworkConditions', {offline: false, latency: 0, downloadThroughput: -1, uploadThroughput: -1});
 
@@ -487,13 +461,13 @@ await page.fill('#adecknew', 'Il suono');
 await page.click('#asnd');
 await until(() => shown(page, '.pc-cut'), 'the cut editor opens over the sheet');
 await page.click('.pc-cut .pc-save');
-await until(() => page.evaluate(() => { const s = document.querySelector('.pc-saved'); return s && !s.hidden && /saved/.test(document.querySelector('.pc-stat').textContent); }), 'the clip is cut out of the sound', 30000);
+await until(() => page.evaluate(() => { const s = document.querySelector('.pc-saved'); return s && !s.hidden && /saved/.test(document.querySelector('.pc-stat').textContent); }), 'the clip is cut out of the sound', {ms: 30000});
 await page.click('.pc-cut .pc-use');
 await until(() => page.evaluate(() => !document.querySelector('.pc-root') && !document.querySelector('#asndprev').hidden), 'the editor closes on the clip');
 const clip = await page.evaluate(() => document.querySelector('#asndname').textContent.split(' · ')[0]);
 assert(/^[a-z0-9][a-z0-9._-]*\.(mp3|m4a|wav)$/.test(clip) && await exists(`${TRAY}/${clip}`), 'the clip is in the tray: ' + clip);
 await page.click('#asave');
-await until(() => page.evaluate(() => /^added ✓/.test(document.querySelector('#astat').textContent)), 'the card goes into the deck', 20000);
+await until(() => page.evaluate(() => /^added ✓/.test(document.querySelector('#astat').textContent)), 'the card goes into the deck', {ms: 20000});
 let deck = '';
 for await (const e of Deno.readDir(EXERCISES + '/english')) if (e.isDirectory && !e.name.startsWith('.')) deck = e.name;
 const DECK = `${EXERCISES}/english/${deck}`;
@@ -525,8 +499,8 @@ await ctxA.close();
   await until(() => pp.evaluate(() => document.querySelector('#film').paused), 'and pauses it');
   eq(await shown(pp, '#novid .novid-send'), false, 'nothing here writes: no box that sends a film again');
   await shot(pp, 'player-light-phone');
-  await theme(pp, 'dark'); await sleep(500); await shot(pp, 'player-dark-phone');
-  await theme(pp, 'sepia'); await sleep(500); await shot(pp, 'player-sepia-phone');
+  await theme(pp, 'dark'); if (SHOTS) await sleep(500); await shot(pp, 'player-dark-phone');   // the theme's colours drawn before its picture
+  await theme(pp, 'sepia'); if (SHOTS) await sleep(500); await shot(pp, 'player-sepia-phone');   // the theme's colours drawn before its picture
   await theme(pp, 'light');
   // a tap on the bar goes there, with a finger
   const bb = await pp.locator('#sndwave').boundingBox();
@@ -534,7 +508,7 @@ await ctxA.close();
   await until(() => pp.evaluate(() => Math.abs(document.querySelector('#film').currentTime - document.querySelector('#film').duration * 0.25) < 1.5), 'a tap on the bar goes a quarter in');
   // sideways: the bar stays above the text, and the whole screen carries the subtitles over it
   await pp.setViewportSize({width: 844, height: 390});
-  await sleep(500);
+  await still(() => pp.locator('#vid').boundingBox(), 'the player laid out again, held sideways', {quiet: 300});
   eq(await pp.evaluate(() => document.body.classList.contains('sbs')), false, 'held sideways a sound is not put beside the text: there is no picture to put there');
   assert(await inside(pp, '#vid'), 'the bar is inside the screen held sideways');
   await shot(pp, 'player-light-phone-sideways');
@@ -570,8 +544,7 @@ await ctxA.close();
   await p.waitForURL(`${BASE}/youtube/v/${lost.id}/`, {timeout: 20000}).catch(() => {});
   // (the page reloads itself on what was sent: an ask made in the middle of that is no answer)
   await until(() => p.evaluate(() => document.documentElement.getAttribute('data-kind') === 'audio' && document.querySelector('#film') && document.querySelector('#film').tagName === 'AUDIO')
-                      .catch(() => false),
-              'the page opens again on what was sent, a sound', 30000);
+                      .catch(() => false), 'the page opens again on what was sent, a sound', {ms: 30000});
   eq((await walk(VIDEOS)).filter(q => q.includes('/lost-film-a1b2c3/') && /media/.test(q)).map(q => q.split('/').pop()), ['media.mp3'], 'the folder holds the sound that was sent');
   eq((await readJson((await walk(VIDEOS)).find(q => q.endsWith('/lost-film-a1b2c3/video.json')))).kind, 'audio', 'video.json now says it is one');
   // and a sound whose file goes is still a sound: a small box saying so, not a black frame with nothing in it
@@ -623,14 +596,12 @@ if (HAVE_WMA) {
 }
 
 assert(errors.length === 0, 'no page error, no console error, no failed request in all of it' + (errors.length ? ': ' + errors.join(' | ') : ''));
-console.log(`\n${passed} ok`);
 } catch (e) {
-  console.log('\n' + (e && e.stack || e));
-  console.log('\nhub log:\n' + log.join('').slice(-3000));
-  Deno.exitCode = 1;
+  failed(String(e && e.stack || e));
+  console.log('\nhub log:\n' + hub.log().slice(-3000));
 } finally {
   try { await browser.close(); } catch (_) {}
-  try { hub.kill(); } catch (_) {}
-  try { await hub.status; } catch (_) {}
+  await hub.stop();
   await Deno.remove(TMP, {recursive: true}).catch(() => {});
 }
+done();

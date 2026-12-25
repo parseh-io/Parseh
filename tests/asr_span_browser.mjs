@@ -2,12 +2,11 @@
 // Focused review interactions: no server, recognizer, models or endpoint.
 import {readFile} from 'node:fs/promises';
 import {resolve} from 'node:path';
-import assert from 'node:assert/strict';
+import { assert, eq, done } from './lib/check.mjs';
 const {chromium} = await import(process.env.PLAYWRIGHT_CORE || 'npm:playwright-core@1.52.0');
 const browser = await chromium.launch({executablePath:process.env.CHROME_BIN || '/usr/bin/google-chrome',
   headless:true,args:['--no-sandbox']});
-let checks = 0;
-function ok(value, message) { assert.ok(value, message); checks++; }
+const ok = (value, message) => assert(!!value, message);
 try {
   const page = await browser.newPage();
   const errors = []; page.on('pageerror', error => errors.push(error.message));
@@ -49,7 +48,7 @@ try {
   ok(await page.locator('[data-review-word="s0w3"]').isHidden(),'joined second source word is hidden in pending draft');
   ok(await page.inputValue('#transcript')==='untouched' && await page.evaluate(()=>window.applied===null),'save never inserts transcript');
   await page.click('#stt_use');
-  assert.deepEqual(await page.evaluate(()=>window.applied.manual),{s0w2:{text:'notebook',word_ids:['s0w2','s0w3']}});checks++;
+  eq(await page.evaluate(()=>window.applied.manual),{s0w2:{text:'notebook',word_ids:['s0w2','s0w3']}},'the joined span is used as one manual word');
   await page.click('#stt_manual_reset');await page.click('#stt_lock_word');
   // the whole-text method takes every unlocked word: prepared for a chatbot, by copy and paste
   await page.evaluate(()=>{document.getElementById('stt_external').open=true;});await page.selectOption('#stt_external_task','full');
@@ -71,8 +70,8 @@ try {
   ok(preview.includes('noted book') && !preview.includes('noted arrived'),'model proposal keeps its own span after manual range expansion');
   await page.locator('[data-review-word="s0w3"]').click();await page.click('#stt_manual_previous');
   await page.fill('#stt_manual_word','notebook');await page.locator('#stt_manual_word').press('Enter');await page.click('#stt_use');
-  assert.deepEqual(await page.evaluate(()=>window.applied),{decisions:{},manual:{s0w2:{text:'notebook',word_ids:['s0w2','s0w3']}}});checks++;
+  eq(await page.evaluate(()=>window.applied),{decisions:{},manual:{s0w2:{text:'notebook',word_ids:['s0w2','s0w3']}}},'the joined span is used, no other decision');
   ok((await page.locator('#review pre').textContent()).includes('0:05\nNext caption.'),'neighbor merge preserves subsequent caption text and clock');
   ok(errors.length===0,'no browser errors');
-  console.log(`${checks} adjacent-span browser checks passed`);
 } finally {await browser.close();}
+done();

@@ -12,6 +12,8 @@
 // word of the bank is neither picked nor dragged there.
 //   CHROME_BIN=... PARSEH_PYTHON=python3 deno run --allow-all tests/blank_cloud.mjs
 import {chromium} from 'npm:playwright-core@1.52.0';
+import { assert, eq, onPage, done } from './lib/check.mjs';
+import { startServer } from './lib/server.mjs';
 
 const root = await Deno.realPath(new URL('..', import.meta.url));
 const python = Deno.env.get('PARSEH_PYTHON') || 'python3';
@@ -32,10 +34,6 @@ prompt: Match each British word with the American one.
 const DOC = `---\ntitle: Clouds\ntarget: en\n---\n\nSome text first.\n\n${FILL}\n\n${MATCH}\n`;
 const RIGHT = {flat: 'apartment', lift: 'elevator', biscuit: 'cookie'};
 
-let passed = 0;
-const assert = (v, m) => { if (!v) throw new Error('FAIL: ' + m); passed++; console.log('  ok', m); };
-const eq = (got, want, m) => assert(JSON.stringify(got) === JSON.stringify(want),
-  m + (JSON.stringify(got) === JSON.stringify(want) ? '' : ': got ' + JSON.stringify(got) + ' want ' + JSON.stringify(want)));
 const word = w => new RegExp('^\\s*' + w + '\\s*$');
 
 const texts = (page, sel) => page.evaluate(sel => [...document.querySelectorAll(sel)].map(x => x.textContent.trim()), sel);
@@ -55,15 +53,8 @@ const bankHint = (page, X) => page.evaluate(X => {
   if (!bank || !h || !h.getClientRects().length || getComputedStyle(h).visibility !== 'visible') return null;
   return {text: h.textContent.trim(), under: h.getBoundingClientRect().top >= bank.getBoundingClientRect().bottom - 1};
 }, X);
-/* Polled from the browser's side: the exported file's own rules refuse the
+/* Polled from the browser's side (onPage: page.evaluate in a loop): the exported file's own rules refuse the
    eval page.waitForFunction polls with. */
-async function until(page, fn, arg = null, what = 'the page', timeout = 8000) {
-  const end = Date.now() + timeout;
-  while (!(await page.evaluate(fn, arg))) {
-    if (Date.now() > end) throw Error('FAIL: timed out waiting for ' + what);
-    await page.waitForTimeout(40);
-  }
-}
 async function cloudOpen(page, X) {
   const sel = `${X} .ex-cloud`;
   const end = Date.now() + 8000;
@@ -192,24 +183,10 @@ async function matchEveryWay(page, S, tag) {
      `${tag}: every term matched: one from its cloud, one dragged, one picked and then its place clicked`);
 }
 
-async function startHarness() {
-  const proc = new Deno.Command(python, {args: [root + '/tests/decks_harness.py', 'studio'], cwd: root,
-                                         stdout: 'piped', stderr: 'inherit'}).spawn();
-  const reader = proc.stdout.pipeThrough(new TextDecoderStream()).getReader();
-  let buf = '', info = null;
-  while (!info) {
-    const {value, done} = await reader.read();
-    if (done) throw Error('harness exited before READY:\n' + buf);
-    buf += value;
-    const m = buf.match(/READY (\{.*\})\n/);
-    if (m) info = JSON.parse(m[1]);
-  }
-  (async () => { for (;;) { const r = await reader.read(); if (r.done) break; } })();
-  return {proc, info};
-}
 
+// tests/decks_harness.py (the studio) through the one launcher: it binds its own port and says READY {json}
 const browser = await chromium.launch({executablePath: Deno.env.get('CHROME_BIN') || undefined});
-const {proc, info} = await startHarness();
+const hub = await startServer({harness: 'tests/decks_harness.py', args: ['studio'], ready: 'READY'}), info = hub.info;
 const url = p => `http://127.0.0.1:${info.port}${p}`;
 const tmp = await Deno.makeTempDir({prefix: 'parseh-blank-cloud-'});
 const errors = [];
@@ -256,7 +233,7 @@ try {
   await page.locator(`${F} .ex-blank`).nth(0).click();
   await cloudOpen(page, F);
   await page.locator(`${F} .ex-cloud .ex-cloud-pick`).first().hover();
-  await page.waitForTimeout(700);
+  await page.waitForTimeout(700);   // longer than a hover takes to open a linguistic cloud: none must open here
   eq([await drawn(page, '.fapal'), await page.evaluate(F => document.querySelectorAll(F + ' .ex-cloud [data-fa]').length, F)],
      [false, 0], 'document: no linguistic cloud over a word of the answer cloud');
   await page.keyboard.press('Escape');
@@ -305,7 +282,7 @@ try {
   const xp = await offline.newPage();
   watch(xp, 'export');
   await xp.goto('file://' + file);
-  await until(xp, () => !!document.querySelector('.exercise .ex-blank'), null, 'the exported exercises');
+  await onPage(xp, () => !!document.querySelector('.exercise .ex-blank'), null, 'the exported exercises', {ms: 8000});
   await fillEveryWay(xp, 'body', 'export');
   await matchEveryWay(xp, 'body', 'export');
   await xp.locator('.ex-correct-all').click();
@@ -336,9 +313,9 @@ try {
 
   eq(errors, [], 'no page error, nothing in the console');
   await ctx.close();
-  console.log(`blank_cloud: ${passed} checks passed`);
 } finally {
   await browser.close();
-  try { proc.kill('SIGTERM'); } catch (_) { /* gone */ }
+  await hub.stop();
   await Deno.remove(tmp, {recursive: true}).catch(() => {});
 }
+done();
