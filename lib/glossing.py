@@ -2707,6 +2707,8 @@ def _name_sign(code, gloss, u, upos, ctx, surface):
     """Why a unit units or the analyzer call a name is one, or None where nothing says so: "analyzer" (PROPN),
     "units" (units sure of it by the dictionary's name entry, a title before it, the parse or a name beside it), "translation" (a
     capitalised word of the translation, not first in it only, whose consonants agree with its sound)."""
+    if NAMES_BY_SIGN and not _letters(surface):
+        return None           # a digit or a symbol is never a name (9 in Chinese)
     caps_nouns = languages.get_or_default(code).code.split(".")[0] in NOUNS_CAPITALISED or (
         PROPN_CASELESS and not any(ch.isupper() or ch.islower() for ch in surface))
     # (N) a script with no capitals (hi, fa, ar, ja, zh): PROPN is the tagger's guess with no letter case behind it
@@ -2762,7 +2764,11 @@ def book_names(code, gloss, units, variety=None, translation=None, region=None):
     `translation` {sentence: text}, else the translator's (cached).  Kept with the book by its caller, never in the
     lexicon, never across books."""
     L = languages.get_or_default(code)
-    region = _repeated_names(code, variety, units) if region is None else region
+    if region is None:
+        region = _repeated_names(code, variety, units, translation, gloss)
+    if NAMES_BY_SIGN:                   # a list handed in (a page's, kept with a book) holds no grammar word, no digit
+        gram = _grammar_folds(code, L)
+        region = [n for n in region if _letters(n) and lookup_fold(n, L) not in gram]
     count, first, sounds, texts = {}, {}, {}, []
     for u in units:
         sentence = _bare(code, u["sentence"])[0]
@@ -2774,7 +2780,13 @@ def book_names(code, gloss, units, variety=None, translation=None, region=None):
             except Exception:           # noqa: BLE001  no translator: the book's names have no spelling yet
                 t = ""
         texts.append((sentence, t or ""))
-        caps = [c for c in re.findall(r"[^\W\d_]+", t or "") if c[:1].isupper()]
+    inner = set()                       # a capital first in its sentence witnesses only where the book writes the
+    if NAMES_BY_SIGN:                   # same form capitalised elsewhere: inside a sentence, or in another sentence
+        seen = collections.Counter(c for _, t in texts for c in {c for c, _ in _caps_at(t)})
+        inner = {c for _, t in texts for c, at in _caps_at(t) if not _at_start(t, at)} | {c for c, k in seen.items()
+                                                                                          if k >= 2}
+    for sentence, t in texts:
+        caps = [c for c, at in _caps_at(t) if not NAMES_BY_SIGN or c in inner or not _at_start(t, at)]
         have = {lookup_fold(x, L) for x in re.findall(r"[^\s.,!?:;،؟؛«»()]+", sentence)}
         for n in region:
             if lookup_fold(n, L) not in have:
@@ -2786,15 +2798,66 @@ def book_names(code, gloss, units, variety=None, translation=None, region=None):
                 except Exception:       # noqa: BLE001  no sound: its letters
                     sounds[n] = n
             said = sounds[n]
-            hits = sorted({c for c in caps if _sound_agrees(said, c)})
+            hits = sorted({c for c in caps if _sound_agrees(said, c) and (not NAMES_BY_SIGN or _near_sound(said, c))})
             if len(hits) == 1:
                 c = count.setdefault(n, collections.Counter())
                 c[hits[0]] += 1
                 first.setdefault((n, hits[0]), len(first))
     out = {n: _spelling(sounds[n], c, lambda x, n=n: first[(n, x)]) for n, c in count.items()}
+    if NAMES_BY_SIGN:                   # a spelling given once is kept only where the second translator gives it too
+        once = {n: x for n, x in out.items() if count[n][x] < 2}
+        if once:
+            second = _second_spellings(code, gloss, units, once, L)
+            for n, x in once.items():
+                if second.get(n) != x:
+                    del out[n]          # no spelling: the engine's own sound stands, never the best of bad ones
     if NAME_FREQUENT:
         out.update(_frequent_names(code, units, texts, set(out) | set(region), L))
     return out
+
+
+def _caps_at(t):
+    """A translation's capitalised words with where each stands."""
+    return [(m.group(0), m.start()) for m in re.finditer(r"[^\W\d_]+", t or "") if m.group(0)[:1].isupper()]
+
+
+def _at_start(t, at):
+    """Does the word at `at` stand first in a sentence of the translation (after its opening quotes)?"""
+    return not t[:at].strip(" \"'“«—–-¿¡") or bool(re.search(r"[.!?…:]['\"’”»)]*\s*[\"'“«—–-]*\s*$", t[:at]))
+
+
+def _near_sound(said, word):
+    """A spelling holds the sound's consonants (_sound_agrees) and adds at most max(1, half their number) of its own
+    (lī ~ Lee; isā is no Israel, qorun no Charlemagne)."""
+    a, b = _consonants(said or ""), _consonants(word or "")
+    return len(b) - len(a) <= max(1, len(a) // 2)
+
+
+def _second_spellings(code, gloss, units, names, L):
+    """{name: the spelling the second translator gives it}, where it gives one; {} with no second translator."""
+    try:
+        import glosstranslate
+        pid = (glosstranslate.others(code, gloss) or [None])[0]
+    except Exception:                   # noqa: BLE001
+        pid = None
+    if not pid:
+        return {}
+    folds = {lookup_fold(n, L): n for n in names}
+    sents = [_bare(code, u["sentence"])[0] for u in units]
+    sents = [x for x in sents if folds.keys() & {lookup_fold(w, L) for w in re.findall(r"[^\s.,!?:;،؟؛«»()]+", x)}]
+    try:
+        ts = glosstranslate.translate(code, gloss, sents, provider=pid)
+    except Exception:                   # noqa: BLE001
+        return {}
+    got = {}
+    for x, t in zip(sents, ts):
+        for f in folds.keys() & {lookup_fold(w, L) for w in re.findall(r"[^\s.,!?:;،؟؛«»()]+", x)}:
+            n = folds[f]
+            said = _head_sound(code, n) or n
+            hits = {c for c, _ in _caps_at(t) if _sound_agrees(said, c) and _near_sound(said, c)}
+            if names[n] in hits:
+                got[n] = names[n]
+    return got
 
 
 TITLE_WORDS = {"mr", "mrs", "ms", "miss", "dr", "sir", "lady", "lord", "madam", "professor", "uncle", "aunt"}
@@ -4158,16 +4221,74 @@ def _units_book_names(code, gloss, units, use, context):
         return []
 
 
-def _repeated_names(code, variety, units):
+NAMES_BY_SIGN = True    # the coordinator, 2026-12-25 (eval-a's Turkish ve "We", ile "Ali"; Catalan «en Tom»): repetition
+                        # and a sound alike are no name's evidence on their own -- see _repeat_is_named
+
+
+def _grammar_folds(code, L):
+    import glossunits
+    try:
+        return {lookup_fold(g, L) for g in glossunits.grammar_words(code)}
+    except Exception:                   # noqa: BLE001  no grammar lists: none refused by them
+        return set()
+
+
+def _letters(word):
+    """Has the word a letter (a digit or a symbol is never a name, by any path: 9 in Chinese)?"""
+    return bool(re.search(r"[^\W\d_]", word or "")) and not re.search(r"\d", word or "")
+
+
+def _has_dictionary(code):
+    """Is a dictionary of the text's language installed (its bilingual one or its own)?  Without one every word is
+    "a word no dictionary has", and repetition names nothing."""
+    import glosslevels
+    L = languages.get_or_default(code)
+    try:
+        return bool(glosslevels.PROBES["bilingual"](L.key, L.code) or glosslevels.PROBES["own"](L.key, L.code))
+    except Exception:                   # noqa: BLE001  a door that cannot say: none
+        return False
+
+
+def _repeat_is_named(code, L, x, word, gram, sentence="", heard=()):
+    """Does this unit's word count once toward the book's names (NAMES_BY_SIGN)?  Never a digit or a symbol, never a
+    grammar word of the language, though a name of several words holds it (Catalan «en Tom»: the article) or no
+    dictionary has it (Spanish «tus»).  A sure name -- by its entry, a title, a name beside it, the parse, or the
+    sentence's translation leaving it as a name (`heard`: units' names=, Tom for تام) -- counts.  Otherwise (units'
+    guess, or a word no dictionary has) it needs a name's own sign: in a cased script that does not capitalise its
+    nouns, a capital away from the sentence's start (Rose in «then Rose said»); elsewhere no common meaning under any
+    lemma (دیگران «others», guessed a name twice, is none)."""
+    import glossunits
+    if not _letters(word) or lookup_fold(word, L) in gram:
+        return False
+    named = x.get("kind") == "name" or x.get("sort") == "name"
+    if named and x.get("sure") and x.get("name_by", "entry") in ("entry", "title", "beside", "propn", "names"):
+        return True
+    if any(ch.isupper() or ch.islower() for ch in word) and L.code.split(".")[0] not in NOUNS_CAPITALISED:
+        at = sentence.find(word)
+        return word[:1].isupper() and at > 0 and bool(sentence[:at].strip(" \"'“«—–-¿¡"))
+    hits = (glossunits._looked_up(code, word, None) or {}).get("hits") or []
+    return not any((h.get("pos") or "") not in glossunits.NAME_POS for h in hits)
+
+
+def _repeated_names(code, variety, units, translation=None, gloss="en"):
     """The names a book or a video repeats that no dictionary has: a word units guess is a name (no entry, or a
     capital inside the sentence) in two sentences of the region at least.  Given back to units as `names=`, which
-    makes the guess sure everywhere the word stands, the first time too."""
+    makes the guess sure everywhere the word stands, the first time too.  Under NAMES_BY_SIGN a word counts only
+    with a name's evidence (_repeat_is_named), the sentence's translation (`translation` {sentence: text}) heard as
+    read_sentence hears it; and with no dictionary of the language installed repetition names nothing."""
     import glossunits
     L = languages.get_or_default(code)
+    gram = _grammar_folds(code, L) if NAMES_BY_SIGN else set()
+    if NAMES_BY_SIGN and not _has_dictionary(code):
+        return []
     seen = {}
     for u in units:
+        heard = ()
+        if NAMES_BY_SIGN and translation:
+            t = translation.get(u["sentence"]) or translation.get(_bare(code, u["sentence"])[0])
+            heard = sorted(_latin_names(gloss, t, code, u["sentence"])) if t else ()
         try:
-            got = glossunits.units(code, u["sentence"], variety=variety,
+            got = glossunits.units(code, u["sentence"], variety=variety, names=list(heard) or None,
                                    bounds=[tuple(c["span"]) for c in u.get("chunks") or ()] or None) or []
         except Exception:               # noqa: BLE001  a sentence units cannot read names nothing
             continue
@@ -4175,6 +4296,8 @@ def _repeated_names(code, variety, units):
             if x.get("kind") == "name" or x.get("sort") == "name" or (
                     x.get("kind") == "word" and not x.get("entry") and not x.get("sure")):    # in no dictionary
                 for word in x.get("words") or ():
+                    if NAMES_BY_SIGN and not _repeat_is_named(code, L, x, word, gram, u["sentence"], heard):
+                        continue
                     k = lookup_fold(word, L)
                     seen.setdefault(k, [word, set()])[1].add(u["key"])
     return sorted(w for w, keys in seen.values() if len(keys) >= 2)
@@ -4202,10 +4325,25 @@ def gloss_units(code, gloss, units, variety=None, context=None, say=None, cancel
             for pid in glosstranslate.others(code, gloss)[:1]:
                 glosstranslate.translate(code, gloss, todo_s, provider=pid, cancel=cancel)
     if not (context or {}).get("names"):
-        context = dict(context or {}, names=_repeated_names(code, variety, units))
+        trs = None
+        if NAMES_BY_SIGN:               # the sentences' translations, for the names pass to hear (Tom: تام)
+            given = (context or {}).get("translation")
+            trs = dict(given) if isinstance(given, dict) else {}
+            if "translator" in use:
+                try:
+                    import glosstranslate
+                    sents = [_bare(code, u["sentence"])[0] for u in units if u.get("sentence")]
+                    rest = [x for x in sents if not trs.get(x)]
+                    trs.update(zip(rest, glosstranslate.translate(code, gloss, rest)))     # cached
+                except Exception:       # noqa: BLE001  no translation: the list from the text alone
+                    pass
+        context = dict(context or {}, names=_repeated_names(code, variety, units, trs, gloss))
         if BOOK_NAMES_UNITS:            # units' own list for the whole book or video, once, before any sentence:
             context["names"] = sorted(set(context["names"]) | set(_units_book_names(code, gloss, units, use,
                                                                                     context)))
+    if NAMES_BY_SIGN and context.get("names"):           # a kept list glosses no grammar word, no digit as a name
+        gram = _grammar_folds(code, L)
+        context = dict(context, names=[n for n in context["names"] if _letters(n) and lookup_fold(n, L) not in gram])
     NAMES_USED[:] = list(context.get("names") or ())     # the list this book or video was glossed with, for the
     if NAMES and NAME_BOOK and "translator" in use and not context.get("book_names"):     # page to keep beside it
         tr = context.get("translation") if isinstance(context.get("translation"), dict) else None

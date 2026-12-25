@@ -742,6 +742,86 @@ class OnTheInstalledDictionary(unittest.TestCase):
                                                    enumerate(S3)], translation=dict(zip(S3, T3)), region=[]).get("رون"),
                          "Ron")
 
+    def test_a_grammar_word_a_digit_or_a_common_word_is_no_name_of_the_book_by_repetition(self):
+        # the coordinator, 2026-12-25: repetition is no name's evidence on its own.  A grammar word of the language is
+        # never a name of the book, whether a name of several words holds it (Catalan «en Tom»: the article) or the
+        # dictionary has no entry for it (Spanish «tus»); a digit never (Chinese 9); a word with a common meaning is
+        # no name on units' guess and repetition alone (دیگران «others»); a list handed in keeps none of them
+        needs_dictionaries(self, "ca", "es", "zh", "fa")
+
+        def units(S):
+            return [{"key": "s%d" % k, "address": {}, "sentence": s,
+                     "chunks": [{"j": 0, "fa": s, "span": [0, len(s)], "todo": True}]} for k, s in enumerate(S)]
+        S = ["En Tom va arribar tard.", "Ahir vaig parlar amb en Tom.", "La Maria i en Tom són amics."]
+        ca = G._repeated_names("ca", None, units(S))
+        self.assertIn("Tom", ca)
+        self.assertFalse({"en", "la"} & {x.casefold() for x in ca}, ca)
+        self.assertNotIn("En", G.book_names("ca", "en", units(S), translation=dict.fromkeys(S, ""),
+                                            region=["En", "Tom"]))
+        self.assertNotIn("tus", G._repeated_names("es", None, units(["Dame tus libros.", "¿Dónde están tus llaves?"])))
+        self.assertNotIn("9", G._repeated_names("zh", None, units(["我有9个苹果。", "他有9本书。"])))
+        self.assertNotIn("دیگران", G._repeated_names("fa", None, units(["دیگران آمدند.", "دیگران رفتند.",
+                                                                          "او با دیگران حرف زد."])))
+
+    def test_a_true_name_that_is_also_a_common_word_stays_a_name_on_a_sure_sign(self):
+        # تام (تا + م by the dictionary) is Tom where the translation says Tom; Rose, a flower, is a name where it
+        # stands capitalised inside the sentence
+        needs_dictionaries(self, "fa", "en")
+
+        def units(S):
+            return [{"key": "s%d" % k, "address": {}, "sentence": s,
+                     "chunks": [{"j": 0, "fa": s, "span": [0, len(s)], "todo": True}]} for k, s in enumerate(S)]
+        S = ["تام به خانه آمد.", "من تام را دیدم."]
+        T = ["Tom came home.", "I saw Tom."]
+        self.assertIn("تام", G._repeated_names("fa", None, units(S), dict(zip(S, T)), "en"))
+        self.assertIn("Rose", G._repeated_names("en", None, units(["Then Rose said hello.", "We saw Rose today."]),
+                                                None, "fa"))
+
+    def test_a_book_spells_a_name_only_by_a_close_sound_a_capital_inside_and_a_second_witness(self):
+        # the coordinator, 2026-12-25 (Persian lists held عیسی "Israel", قرون "Charlemagne"): a spelling holds the
+        # name's consonants and adds at most max(1, half their number) of its own (isā is no Israel; lī is Lee); a
+        # capital first in its sentence is no witness unless the book writes it capitalised inside a sentence too;
+        # a spelling given once is kept only where the second translator gives it too, else none
+        needs_dictionaries(self, "fa", "en")
+
+        def units(S):
+            return [{"key": "s%d" % k, "address": {}, "sentence": s,
+                     "chunks": [{"j": 0, "fa": s, "span": [0, len(s)], "todo": True}]} for k, s in enumerate(S)]
+        with mock.patch.object(G, "_second_spellings", lambda *a: {}):
+            S = ["عیسی آمد.", "او عیسی را دید."]
+            self.assertNotIn("عیسی", G.book_names("fa", "en", units(S), translation=dict(zip(S, [
+                "Israel came.", "He saw Israel."])), region=["عیسی"]))
+            S = ["لی آمد.", "او لی را دید."]
+            self.assertEqual(G.book_names("fa", "en", units(S), translation=dict(zip(S, [
+                "Lee came.", "He saw Lee."])), region=["لی"]).get("لی"), "Lee")
+            S = ["زرتپرت آمد.", "زرتپرت رفت."]
+            self.assertNotIn("زرتپرت", G.book_names("fa", "en", units(S), translation=dict(zip(S, [
+                "Zartopart came.", "He left."])), region=["زرتپرت"]), "a capital only at a sentence's head")
+            S = ["زرتپرت آمد.", "او زرتپرت را دید."]
+            T = dict(zip(S, ["He came.", "He saw Zartopart."]))
+            self.assertNotIn("زرتپرت", G.book_names("fa", "en", units(S), translation=T, region=["زرتپرت"]),
+                             "given once, by one translator")
+        with mock.patch.object(G, "_second_spellings", lambda c, g, u, names, L: dict(names)):
+            self.assertEqual(G.book_names("fa", "en", units(S), translation=T, region=["زرتپرت"]).get("زرتپرت"),
+                             "Zartopart", "given once, and the second translator gives it too")
+
+    def test_with_no_dictionary_of_the_language_repetition_names_nothing(self):
+        # eval-a's tool read Turkish as Persian: every word found no entry, so every repeated word was a "name" (ve
+        # "We", ile "Ali"); with no dictionary of the language installed the pass makes no list by repetition, and
+        # in a cased script a word written small is no name in any case
+        needs_dictionaries(self, "fa")
+        import lookup
+        S = ["Bu sene onu gördüm ve ona dair bir şey söyledim.", "Ali ile geldim ve onu gördüm.",
+             "Bu sene ne dedi ve ne yaptı?"]
+        units = [{"key": "s%d" % k, "address": {}, "sentence": s,
+                  "chunks": [{"j": 0, "fa": s, "span": [0, len(s)], "todo": True}]} for k, s in enumerate(S)]
+        got = G._repeated_names("fa", None, units)
+        self.assertFalse({"ve", "onu", "sene", "bu"} & {x.casefold() for x in got}, got)
+        import glosslevels
+        with mock.patch.dict(glosslevels.PROBES, bilingual=lambda *a: False, own=lambda *a: False):
+            self.assertFalse(G._has_dictionary("fa"))
+            self.assertEqual(G._repeated_names("fa", None, units), [])
+
     def test_the_parses_features_decide_a_pronouns_meaning_before_any_count(self):
         # de-en 3.3 «fragte er ihn» "ask it it" -> he asked him; 147.0 «Er trug» "it wore"; 78.1 «hatte sich»
         # "each other" -> himself
