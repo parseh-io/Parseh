@@ -1,5 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 import { chromium } from 'npm:playwright-core@1.52.0';
+import { assert, eq, until, sleep, done } from './lib/check.mjs';
+import { startServer } from './lib/server.mjs';
 // Run: CHROME_BIN=/path/to/chrome PARSEH_PYTHON=/path/to/python3 deno run --allow-all tests/ar_dialect_panel.mjs
 //      PARSEH_KEEP=1 keeps the temporary tree
 //
@@ -26,22 +28,8 @@ Deno.chdir(root);
 const PY = Deno.env.get('PARSEH_PYTHON') || 'python3';
 const TMP = await Deno.makeTempDir({prefix: 'parseh-ar-dialect-'});
 const td = new TextDecoder();
-let passed = 0;
-const assert = (v, m) => { if (!v) throw Error('FAIL: ' + m); passed++; console.log('  ok', m); };
 const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
-const eq = (got, want, m) => assert(same(got, want),
-  m + (same(got, want) ? '' : ': got ' + JSON.stringify(got) + ' want ' + JSON.stringify(want)));
-const sleep = ms => new Promise(r => setTimeout(r, ms));
 const norm = s => String(s || '').replace(/[‌‍]/g, '').replace(/\s+/g, ' ').trim();
-async function until(fn, what, ms = 15000) {
-  const t = Date.now();
-  for (;;) {
-    const v = await fn();
-    if (v) return v;
-    if (Date.now() - t > ms) throw Error('FAIL: timed out: ' + what);
-    await sleep(60);
-  }
-}
 async function run(cmd, args) {
   const o = await new Deno.Command(cmd, {args, cwd: root, stdout: 'piped', stderr: 'piped'}).output();
   return {code: o.code, out: td.decode(o.stdout), err: td.decode(o.stderr)};
@@ -50,18 +38,6 @@ async function py(code, ...args) {
   const r = await run(PY, ['-c', code, ...args]);
   if (r.code) throw Error(r.err || r.out);
   return r.out;
-}
-function freePort() {
-  const l = Deno.listen({hostname: '127.0.0.1', port: 0});
-  const p = l.addr.port;
-  l.close();
-  return p;
-}
-function drain(stream, sink) {
-  (async () => {
-    const r = stream.pipeThrough(new TextDecoderStream()).getReader();
-    for (;;) { const {value, done} = await r.read(); if (done) break; sink.push(value); }
-  })();
 }
 
 const SENTENCE = 'هيكتب دلوقتي قلب كتابا';
@@ -274,21 +250,13 @@ const ROW = () => {
 
 const errors = [];
 let hub = null, browser = null;
-const log = [];
 try {
   const B0 = JSON.parse((await py(BUILD, TMP, SENTENCE)).trim().split('\n').pop());
-  const port = freePort();
-  hub = new Deno.Command(PY, {args: ['-c', SERVE, TMP, String(port)], cwd: root, stdout: 'piped', stderr: 'piped'}).spawn();
-  drain(hub.stdout, log); drain(hub.stderr, log);
-  const B = `http://127.0.0.1:${port}`;
-  {
-    const t = Date.now();
-    for (;;) {
-      try { const r = await fetch(B + '/clips/api/status'); await r.body?.cancel(); if (r.ok) break; } catch (_) {}
-      if (Date.now() - t > 60000) throw Error('the hub did not start:\n' + log.join(''));
-      await sleep(250);
-    }
-  }
+  // the hub through the one launcher: its server script in the temporary tree, the port bound by the server
+  await Deno.writeTextFile(TMP + '/hub.py', SERVE);
+  hub = await startServer({harness: TMP + '/hub.py', args: [TMP, '{port}'], ready: '/clips/api/status'});
+  const port = hub.port;
+  const B = hub.base;
   browser = await chromium.launch({executablePath: Deno.env.get('CHROME_BIN'), headless: true});
   const context = await browser.newContext({viewport: {width: 1280, height: 900}, serviceWorkers: 'block'});
   await context.route(/^https?:\/\/(?!127\.0\.0\.1[:/])/, route => {
@@ -411,8 +379,7 @@ try {
   await player.selectOption('#cloud .ddict .dvariety select', 'egy');
   // the cloud redraws when the word under the pointer changes, and its variety row comes a moment after the block:
   // a read in between finds no row, which is a poll to repeat, not an answer (a0.7.3: once seen in a full run)
-  await until(() => player.evaluate(() => /saved/.test((document.querySelector('#cloud .dvariety') || {}).textContent || '')),
-    'saved', 15000).catch(async e => {
+  await until(() => player.evaluate(() => /saved/.test((document.querySelector('#cloud .dvariety') || {}).textContent || '')), 'saved', {ms: 15000}).catch(async e => {
     console.log('the cloud when "saved" was not seen:', await player.evaluate(() => {
       const c = document.querySelector('#cloud');
       return {hidden: c.hidden, rows: c.querySelectorAll('.dvariety').length, text: c.textContent.slice(0, 200)};
@@ -469,8 +436,7 @@ try {
   // the sources column is remembered open or closed (yt_side): open it only if it is not open already,
   // since a press on an open one closes it and leaves its lookup for nobody
   if (!(await player.evaluate(() => document.querySelector('#cloud .esrc').classList.contains('on')))) await player.click('#cloud .esrc');
-  const gnote = await until(() => player.evaluate(() => (document.querySelector('#cloud .esrcbody .spvar') || {}).textContent),
-                            'the plain line in the sources column');
+  const gnote = await until(() => player.evaluate(() => (document.querySelector('#cloud .esrcbody .spvar') || {}).textContent), 'the plain line in the sources column');
   assert(/^no translated sentences for Gulf Arabic yet/.test(gnote), 'and the sources column says it too: ' + gnote);
   await player.click('#cloud .ecancel');
   await hoverSeg(B0.video.segs[1]);
@@ -502,7 +468,7 @@ try {
     const r = document.querySelector(`[data-row="corpus:ar.${k}-en"]`);
     return [k, r ? r.textContent.replace(/\s+/g, ' ') : null];
   }));
-  let rows = await until(async () => { const r = await help.evaluate(ROWS); return r.egy ? r : null; }, 'the dialect rows', 15000)
+  let rows = await until(async () => { const r = await help.evaluate(ROWS); return r.egy ? r : null; }, 'the dialect rows', {ms: 15000})
     .catch(async () => {
       // Arabic's card closed: opened from its one line, as a person does
       await help.locator('button', {hasText: 'Open'}).filter({has: help.locator('xpath=..')}).first().click().catch(() => {});
@@ -521,14 +487,14 @@ try {
   /* ---------------- d) ---------------- */
   console.log('\nd) what the pages and the hub said');
   assert(!errors.length, 'no page threw or had a request refused: ' + errors.join('; '));
-  assert(!/Traceback/.test(log.join('')), 'no traceback in the hub\'s log');
+  assert(!/Traceback/.test(hub.log()), 'no traceback in the hub\'s log');
   const ownAfter = JSON.parse(await py(OWN, TMP));
   eq(ownAfter.digests, ownBefore.digests, 'the owner\'s config/, books/, youtube/videos/ and the fixtures are untouched');
-  console.log(`\nar_dialect_panel: ${passed} checks passed`);
 } finally {
   if (errors.length) console.log('what the pages said:\n  ' + errors.join('\n  '));
   if (browser) await browser.close();
-  if (hub) { try { hub.kill('SIGTERM'); await hub.status; } catch (_) {} }
+  if (hub) await hub.stop();
   if (!Deno.env.get('PARSEH_KEEP')) await Deno.remove(TMP, {recursive: true}).catch(() => {});
   else console.log('kept ' + TMP);
 }
+done();

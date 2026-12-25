@@ -30,68 +30,18 @@
 //   CHROME_BIN=... PARSEH_PYTHON=python3 deno run --allow-all tests/arasaac_door.mjs
 //   ARASAAC_DOOR_WHO=computer (or phone) runs one; SECTIONS=jkl runs only those; SHOTS=<dir> saves screenshots.
 import {chromium} from 'npm:playwright-core@1.52.0';
+import { assert, eq, has, lacks, until, failed, done } from './lib/check.mjs';
+import { startServer } from './lib/server.mjs';
 
 const root = await Deno.realPath(new URL('..', import.meta.url));
 const python = Deno.env.get('PARSEH_PYTHON') || 'python3';
 const SHOTS = Deno.env.get('SHOTS') || '';
 const who = (Deno.env.get('ARASAAC_DOOR_WHO') || 'computer,phone').split(',');
 const only = (Deno.env.get('SECTIONS') || '').toLowerCase();
-let passed = 0;
-const failures = [];
-const assert = (v, m) => { if (!v) throw Error('FAIL: ' + m); passed++; console.log('  ok', m); };
-const eq = (a, b, m) => assert(a === b, `${m} (got ${JSON.stringify(a)}, want ${JSON.stringify(b)})`);
-const has = (text, part, m) => assert(text.includes(part), `${m} (wanted ${JSON.stringify(part)} in ${JSON.stringify(text.slice(0, 400))})`);
-const lacks = (text, part, m) => { if (text.includes(part)) throw Error(`FAIL: ${m} (found ${JSON.stringify(part)})`); passed++; console.log('  ok', m); };
-const sleep = ms => new Promise(r => setTimeout(r, ms));
-async function until(fn, what, ms = 20000) {
-  const end = Date.now() + ms;
-  for (;;) {
-    let v;
-    try { v = await fn(); } catch (_) { v = false; }
-    if (v) return v;
-    if (Date.now() > end) throw Error('FAIL: timed out: ' + what);
-    await sleep(60);
-  }
-}
 
-async function startHarness(phone) {
-  const args = [root + '/tests/arasaac_harness.py'];
-  if (phone) args.push('--as-phone');
-  const proc = new Deno.Command(python, {args, cwd: root, stdin: 'piped', stdout: 'piped', stderr: 'piped'}).spawn();
-  const log = [];
-  (async () => {
-    const r = proc.stderr.pipeThrough(new TextDecoderStream()).getReader();
-    for (;;) { const {value, done} = await r.read(); if (done) break; log.push(value); }
-  })();
-  const lines = [], waiting = [];
-  let buf = '';
-  const reader = proc.stdout.pipeThrough(new TextDecoderStream()).getReader();
-  (async () => {
-    for (;;) {
-      const {value, done} = await reader.read();
-      if (done) break;
-      buf += value;
-      let at;
-      while ((at = buf.indexOf('\n')) >= 0) {
-        const line = buf.slice(0, at); buf = buf.slice(at + 1);
-        if (waiting.length) waiting.shift()(line); else lines.push(line);
-      }
-    }
-  })();
-  const next = () => new Promise(res => { if (lines.length) res(lines.shift()); else waiting.push(res); });
-  const ready = await Promise.race([next(), sleep(60000).then(() => 'TIMEOUT')]);
-  if (!ready.startsWith('READY ')) throw Error('harness did not start: ' + ready + '\n' + log.join(''));
-  const info = JSON.parse(ready.slice(6));
-  const writer = proc.stdin.getWriter();
-  const enc = new TextEncoder();
-  const send = async cmd => {
-    await writer.write(enc.encode(JSON.stringify(cmd) + '\n'));
-    const got = await next();
-    if (!got.startsWith('OK')) throw Error('harness: ' + got);
-    return got.length > 3 ? JSON.parse(got.slice(3)) : null;
-  };
-  return {proc, info, send, log, stop: async () => { try { proc.kill('SIGTERM'); } catch (_) {} await proc.status; }};
-}
+
+// the harness through the one launcher: it binds its own port and says READY {json}; commands on its stdin
+const startHarness = phone => startServer({harness: 'tests/arasaac_harness.py', args: phone ? ['--as-phone'] : [], ready: 'READY'});
 
 const THEMES = ['light', 'dark', 'sepia'];
 
@@ -113,7 +63,7 @@ async function suite(phone) {
     const section = async (title, fn) => {
       if (only && !only.includes(title[0])) return;
       console.log(title);
-      try { await fn(); } catch (e) { failures.push(`${name}: ${title}: ${e.message}`); console.log('  ' + e.message); }
+      try { await fn(); } catch (e) { failed(`${name}: ${title}: ${e.message}`); }
     };
     const shot = async n => { if (SHOTS) await page.screenshot({path: `${SHOTS}/arasaac-${tag}-${n}.png`, fullPage: true}); };
     const world = async (n, extra) => { await h.send(Object.assign({cmd: 'world', n: n || 40}, extra || {})); };
@@ -131,8 +81,7 @@ async function suite(phone) {
     // learns from its next look (once a second) -- so both, before a button is counted
     const installed = async () => {
       try {
-        await until(async () => (await text('[data-row="whole"]')).includes('Installed') && (await page.locator('#ar input:disabled').count()) === 0,
-                    'the pictograms are installed', 40000);
+        await until(async () => (await text('[data-row="whole"]')).includes('Installed') && (await page.locator('#ar input:disabled').count()) === 0, 'the pictograms are installed', {ms: 40000});
       } catch (e) {
         // what it saw, so that a red here says which half did not come (a0.8.3 phase 3: red once, as a device, in d)
         const saw = await (async () => {
@@ -145,6 +94,7 @@ async function suite(phone) {
         })();
         throw Error(e.message + ' -- saw ' + saw);
       }
+      return true;
     };
 
     await section('a) not installed', async () => {
@@ -265,7 +215,7 @@ async function suite(phone) {
       await page.click('[data-row="job"] [data-stop]');
       // EVERY DOWNLOAD'S PIECE (a0.8.3 item 6, lib/tasklist.js): the stopped fetch is a task kept for Start again,
       // which goes on from the pictures here (a restart that cut it goes on by itself the same way)
-      await until(async () => (await page.locator('#ar-left [data-task-state="stopped"]').count()) === 1, 'the piece has the stopped fetch', 20000);
+      await until(async () => (await page.locator('#ar-left [data-task-state="stopped"]').count()) === 1, 'the piece has the stopped fetch', {ms: 20000});
       const said = /Stopped: (\d+) of 80 are here and are kept/.exec(await text('#ar-left .ptask-say'));
       assert(said && +said[1] > 0, 'it says what is kept: ' + (said && said[0]));
       const here = +said[1];                       // the pictures (the files count the word list and the manifest too)
@@ -302,7 +252,7 @@ async function suite(phone) {
       await page.click('#ar-left [data-task-do="go-on"]');
       await installed();
       eq((await stats()).pictures, 80 - here, 'Start again fetched only the pictures that were not here');
-      await until(async () => (await page.locator('#ar-left [data-task]').count()) === 0, 'and the piece is empty once done', 20000);
+      await until(async () => (await page.locator('#ar-left [data-task]').count()) === 0, 'and the piece is empty once done', {ms: 20000});
       await h.send({cmd: 'slow', seconds: 0});
       await h.send({cmd: 'clear'}).catch(() => {});
     });
@@ -313,7 +263,7 @@ async function suite(phone) {
       await door();
       await page.click('#ar [data-get]');
       // said once, where every download says it (the piece, lib/tasklist.js; review-settings 12, 13)
-      await until(async () => (await page.locator('#ar-left [data-task-state="failed"]').count()) === 1, 'the failure is said', 30000);
+      await until(async () => (await page.locator('#ar-left [data-task-state="failed"]').count()) === 1, 'the failure is said', {ms: 30000});
       const why = await text('#ar-left [data-task-state="failed"]');
       has(why, 'after 4 tries', 'in a sentence that says what happened');
       has(why, 'Start again goes on from there', 'and what to do, by the button\'s own name');
@@ -390,7 +340,7 @@ async function suite(phone) {
       await page.click('#ar [data-resize]');
       await h.send({cmd: 'reset_stats'});
       await page.click('#ar .ask [data-yes-size]');
-      await until(async () => (await state()).arasaac.resolution === 500 && !(await state()).arasaac.job.running, 'every picture is fetched again at 500', 40000);
+      await until(async () => (await state()).arasaac.resolution === 500 && !(await state()).arasaac.job.running, 'every picture is fetched again at 500', {ms: 40000});
       const s2 = await stats();
       eq(s2.pictures, 20, 'each picture was asked for again');
       eq(s2.lists, 0, 'and no list');
@@ -418,7 +368,7 @@ async function suite(phone) {
       await until(async () => /\b\d of 3 pictures\b/.test(await text('[data-row="job"]')), 'the row counts the pictures');
       assert(true, 'and counts what it has to fetch: three, not all of them');
       await h.send({cmd: 'release'});
-      await until(async () => !(await state()).arasaac.job.running, 'it is over', 30000);
+      await until(async () => !(await state()).arasaac.job.running, 'it is over', {ms: 30000});
       const s = await stats();
       eq(s.lists, 1, 'the list was asked for once');
       eq(s.pictures, 3, 'and only the pictures a record named: the two that moved and the new one');
@@ -520,8 +470,7 @@ async function suite(phone) {
       await page.route('**/settings/api/arasaac/state', route => { if (failed++ < 1) route.fulfill({status: 502, body: 'bad gateway'}); else route.continue(); });
       await until(async () => failed >= 2, 'the page asked again after a failed answer');
       await page.unroute('**/settings/api/arasaac/state');
-      await installed();
-      assert(true, 'and it finished');
+      assert(await installed(), 'and it finished');
       await h.send({cmd: 'clear'}).catch(() => {});
     });
 
@@ -564,7 +513,7 @@ async function suite(phone) {
       const whole = async want => until(async () => {
         const t = await text('[data-row="whole"]');
         return t.includes('Pictures for Words only') && t.includes(want) && (await page.locator('#ar [data-words-update]').count()) === 1;
-      }, 'the pill and the facts say what it is: ' + want, 40000);
+      }, 'the pill and the facts say what it is: ' + want, {ms: 40000});
       await whole('pictures for Words only: 3 of 3 pictograms');
       const s1 = await stats();
       eq(s1.files, 3, 'only the pack\'s three pictures came');
@@ -589,8 +538,7 @@ async function suite(phone) {
       eq(await page.locator('#ar [data-words]').count(), 0, 'no Words button where no pack names a pictogram');
       has(await main(), 'press Update to get them', 'an install without categories says how to get them');
       await page.click('#ar [data-update]');
-      await until(async () => !(await main()).includes('press Update to get them') && (await state()).arasaac.categories,
-                  'Update brought the categories', 40000);
+      await until(async () => !(await main()).includes('press Update to get them') && (await state()).arasaac.categories, 'Update brought the categories', {ms: 40000});
       await h.send({cmd: 'clear'}).catch(() => {});
     });
 
@@ -602,6 +550,4 @@ async function suite(phone) {
 }
 
 for (const w of who) await suite(w === 'phone');
-console.log(`\n${passed} ok, ${failures.length} FAIL`);
-for (const f of failures) console.log('FAIL ' + f);
-Deno.exit(failures.length ? 1 : 0);
+done();
