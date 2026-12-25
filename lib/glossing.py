@@ -2511,10 +2511,23 @@ def _head_sound(code, lemma, entry=None):
         return head
     if " " in lemma.strip():            # a compound verb no entry heads (گردن زدن): its words' own sounds, each
         # looked up without the vowel marks a joined head may carry (a table head's مُعْتَقِد بودَن, به اسمِ)
-        parts = [_head_sound(code, re.sub("[\u064b-\u065f\u0670]", "", x)) for x in lemma.split()]
+        parts = [_head_sound(code, re.sub("[\u064b-\u065f\u0670]", "", x)) or _form_sound(code, x)
+                 for x in lemma.split()]
         if all(parts):
             return " ".join(parts)
     return ""
+
+
+def _form_sound(code, word):
+    """A piece of a head of several words that is no headword, only a form (hi अच्छी, a form of अच्छा): the form
+    row's own sound (acchī), '' where it has none or the dictionary has no form table (dict, 12-25)."""
+    import lookup
+    try:
+        r = lookup._conn(code).execute("SELECT roman FROM form WHERE form = ? AND roman != '' LIMIT 1",
+                                       (word,)).fetchone()
+    except Exception:                   # noqa: BLE001  no dictionary, no form table: no sound
+        return ""
+    return r[0] if r and _a_reading(r[0]) else ""
 
 
 # --------------------------------------------------------------------- the seam
