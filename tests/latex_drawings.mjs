@@ -26,35 +26,20 @@
 //   xelatex otherwise skips it, saying so: the drawings are TeX's, and a
 //   fresh clone must stay green.
 import {chromium} from 'npm:playwright-core@1.52.0';
+import { assert, done, eq, skip, sleep, until } from './lib/check.mjs';
+import { startServer } from './lib/server.mjs';
 
 const root = await Deno.realPath(new URL('..', import.meta.url));
-const python = Deno.env.get('PARSEH_PYTHON') || 'python3';
 const settingsOnly = Deno.env.get('LATEX_DRAWINGS_SETTINGS_ONLY') === '1';
 const modes = settingsOnly ? ['parseh']
   : (Deno.env.get('LATEX_DRAWINGS_MODES') || 'studio,parseh').split(',');
 const SHOTS = Deno.env.get('SHOTS') || '';
-let passed = 0;
-const assert = (v, m) => { if (!v) throw Error('FAIL: ' + m); passed++; console.log('  ok', m); };
-const eq = (a, b, m) => assert(a === b, `${m} (got ${JSON.stringify(a)}, want ${JSON.stringify(b)})`);
-const sleep = ms => new Promise(r => setTimeout(r, ms));
-async function until(fn, what, ms = 20000) {
-  const end = Date.now() + ms;
-  for (;;) {
-    let v;
-    try { v = await fn(); } catch (_) { v = false; }
-    if (v) return v;
-    if (Date.now() > end) throw Error('FAIL: timed out: ' + what);
-    await sleep(80);
-  }
-}
-
 // no TeX, no drawings: a named skip
 if (!settingsOnly) {
   const hasTeX = await new Deno.Command('xelatex', {args: ['--version'], stdout: 'null', stderr: 'null'}).output()
     .then(r => r.success, () => false);
   if (!hasTeX) {
-    console.log('SKIP: no xelatex on this computer -- the drawings are made by TeX (tests/latex_drawings.mjs)');
-    Deno.exit(0);
+    skip('no xelatex on this computer -- the drawings are made by TeX (tests/latex_drawings.mjs)');
   }
 }
 
@@ -83,32 +68,16 @@ x
 `;
 
 async function startHarness(mode) {
-  const args = [root + '/tests/studio_harness.py', mode];
+  const args = [mode];
   if (mode === 'parseh') args.push('--latex-missing');
   if (mode === 'parseh') args.push('--latex-compiler-states');
-  const proc = new Deno.Command(python, {args, cwd: root,
-                                         stdout: 'piped', stderr: 'piped'}).spawn();
-  const log = [];
-  (async () => {
-    const r = proc.stderr.pipeThrough(new TextDecoderStream()).getReader();
-    for (;;) { const {value, done} = await r.read(); if (done) break; log.push(value); }
-  })();
-  const reader = proc.stdout.pipeThrough(new TextDecoderStream()).getReader();
-  let buf = '', info = null;
-  while (!info) {
-    const {value, done} = await reader.read();
-    if (done) throw Error(`harness (${mode}) exited before READY:\n` + buf + log.join(''));
-    buf += value;
-    const m = buf.match(/READY (\{.*\})\n/);
-    if (m) info = JSON.parse(m[1]);
-  }
-  (async () => { for (;;) { const r = await reader.read(); if (r.done) break; } })();
-  return {proc, info, log};
+  const srv = await startServer({harness: 'tests/studio_harness.py', args, ready: 'READY'});
+  return {srv, info: srv.info};
 }
 
 async function suite(mode) {
   console.log(`\n== ${mode} ==`);
-  const {proc, info, log} = await startHarness(mode);
+  const {srv, info} = await startHarness(mode);
   const origin = `http://127.0.0.1:${info.port}`, base = info.studio;
   const url = p => origin + base + p;
   const api = async (method, path, body) => {
@@ -198,7 +167,7 @@ async function suite(mode) {
            && Math.abs(boxes.b[1] - boxes.f[1]) <= 8 && boxes.b[0] >= boxes.f[0] - 2,
            `and sits at the drawing's top corner (${boxes.b.map(Math.round)} against ${boxes.f.map(Math.round)})`);
     await page.mouse.move(5, 5);
-    await until(async () => !(await pencil.first().isVisible()), 'the pencil goes away', 3000);
+    await until(async () => !(await pencil.first().isVisible()), 'the pencil goes away', {ms: 3000});
     assert(true, 'it goes away again when the pointer leaves');
     await fig.hover();
     await until(async () => await pencil.first().isVisible(), 'the pencil is back');
@@ -270,7 +239,7 @@ prompt: Decide.
         await page.click('.latex-overlay [data-x="ok"]');
         await page.waitForSelector('.latex-overlay', {state: 'detached'});
         await page.mouse.move(5, 5);
-        await until(async () => !(await pen.first().isVisible()), 'the pencil goes away again', 3000);
+        await until(async () => !(await pen.first().isVisible()), 'the pencil goes away again', {ms: 3000});
       };
       await pencilOn(0, '\\textbf{EDITED-PLAIN}');
       eq(await source(), INSIDE.replace('\\textbf{PLAIN}', '\\textbf{EDITED-PLAIN}'),
@@ -836,7 +805,7 @@ prompt: Decide.
       await page.waitForSelector('.lx [data-kept]');
       eq(+(await keptNow()).match(/^(\d+) saved/)[1], before, 'the page still counts what is kept');
       await page.locator('.lx [data-forget]').click();
-      await until(async () => (await keptNow()) === '0 saved drawings, 0 kB', 'one press, and the page counts none', 30000);
+      await until(async () => (await keptNow()) === '0 saved drawings, 0 kB', 'one press, and the page counts none', {ms: 30000});
       eq((await page.locator('.lx [data-forget-said]').textContent()).trim().replace(/, .*/, ''), `${before} drawings forgotten`,
          'and says how many went');
       const leftovers = [];
@@ -853,10 +822,8 @@ prompt: Decide.
     eq(errors.join(' | '), '', 'no script error on any page');
   } finally {
     await browser.close();
-    proc.kill('SIGTERM');
-    await proc.status.catch(() => {});
+    await srv.stop();
   }
-  return passed;
 }
 
 // f) A COMPUTER WHOSE TeX HAS EVERY PACKAGE, AND A PARSEH THAT HAS GOT NONE
@@ -867,19 +834,8 @@ prompt: Decide.
 // real kpsewhich; only the repository's quote is answered here.
 async function ownPackages() {
   console.log('\n== f) a full TeX, and Parseh\'s own packages not got ==');
-  const proc = new Deno.Command(python, {args: [root + '/tests/studio_harness.py', 'parseh', '--latex-own-missing'],
-                                         cwd: root, stdout: 'piped', stderr: 'piped'}).spawn();
-  (async () => { const r = proc.stderr.pipeThrough(new TextDecoderStream()).getReader(); for (;;) { if ((await r.read()).done) break; } })();
-  const reader = proc.stdout.pipeThrough(new TextDecoderStream()).getReader();
-  let buf = '', info = null;
-  while (!info) {
-    const {value, done} = await reader.read();
-    if (done) throw Error('harness (own) exited before READY:\n' + buf);
-    buf += value;
-    const m = buf.match(/READY (\{.*\})\n/);
-    if (m) info = JSON.parse(m[1]);
-  }
-  (async () => { for (;;) { if ((await reader.read()).done) break; } })();
+  const srv = await startServer({harness: 'tests/studio_harness.py', args: ['parseh', '--latex-own-missing'], ready: 'READY'});
+  const info = srv.info;
   const origin = `http://127.0.0.1:${info.port}`;
   const browser = await chromium.launch({executablePath: Deno.env.get('CHROME_BIN'), headless: true});
   try {
@@ -954,12 +910,10 @@ async function ownPackages() {
     eq(errors.join(' | '), '', 'no script error');
   } finally {
     await browser.close();
-    proc.kill('SIGTERM');
-    await proc.status.catch(() => {});
+    await srv.stop();
   }
 }
 
-let total = 0;
-for (const mode of modes) total += await suite(mode);
+for (const mode of modes) await suite(mode);
 await ownPackages();
-console.log(`LaTeX drawings passed (${modes.join(' + ')}: ${passed} checks)`);
+done();

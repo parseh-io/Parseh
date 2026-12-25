@@ -13,29 +13,15 @@
 //      never reached TeX (a theme this Parseh has not got) has neither
 //   CHROME_BIN=... PARSEH_PYTHON=python3 deno run --allow-all tests/latex_views.mjs     SHOTS=<dir> keeps screenshots
 import {chromium} from 'npm:playwright-core@1.52.0';
+import { assert, done, eq, failed, skip, sleep, until } from './lib/check.mjs';
+import { startServer } from './lib/server.mjs';
 
 const root = await Deno.realPath(new URL('..', import.meta.url));
-const python = Deno.env.get('PARSEH_PYTHON') || 'python3';
 const SHOTS = Deno.env.get('SHOTS') || '';
-let passed = 0;
-const assert = (v, m) => { if (!v) throw Error('FAIL: ' + m); passed++; console.log('  ok', m); };
-const eq = (a, b, m) => assert(a === b, `${m} (got ${JSON.stringify(a)}, want ${JSON.stringify(b)})`);
-const sleep = ms => new Promise(r => setTimeout(r, ms));
-async function until(fn, what, ms = 30000) {
-  const end = Date.now() + ms;
-  for (;;) {
-    let v;
-    try { v = await fn(); } catch (_) { v = false; }
-    if (v) return v;
-    if (Date.now() > end) throw Error('FAIL: timed out: ' + what);
-    await sleep(80);
-  }
-}
 const hasTeX = await new Deno.Command('xelatex', {args: ['--version'], stdout: 'null', stderr: 'null'}).output()
   .then(r => r.success, () => false);
 if (!hasTeX) {
-  console.log('SKIP: no xelatex on this computer -- the drawings are made by TeX (tests/latex_views.mjs)');
-  Deno.exit(0);
+  skip('no xelatex on this computer -- the drawings are made by TeX (tests/latex_views.mjs)');
 }
 if (SHOTS) await Deno.mkdir(SHOTS, {recursive: true});
 
@@ -57,23 +43,8 @@ x
 ::::
 `;
 
-const proc = new Deno.Command(python, {args: [root + '/tests/studio_harness.py', 'parseh'], cwd: root,
-                                       stdout: 'piped', stderr: 'piped'}).spawn();
-const log = [];
-(async () => {
-  const r = proc.stderr.pipeThrough(new TextDecoderStream()).getReader();
-  for (;;) { const {value, done} = await r.read(); if (done) break; log.push(value); }
-})();
-const reader = proc.stdout.pipeThrough(new TextDecoderStream()).getReader();
-let buf = '', info = null;
-while (!info) {
-  const {value, done} = await reader.read();
-  if (done) throw Error('harness exited before READY:\n' + buf + log.join(''));
-  buf += value;
-  const m = buf.match(/READY (\{.*\})\n/);
-  if (m) info = JSON.parse(m[1]);
-}
-(async () => { for (;;) { const r = await reader.read(); if (r.done) break; } })();
+const srv = await startServer({harness: 'tests/studio_harness.py', args: ['parseh'], ready: 'READY'});
+const info = srv.info;
 const origin = `http://127.0.0.1:${info.port}`, studio = origin + info.studio;
 
 const browser = await chromium.launch({executablePath: Deno.env.get('CHROME_BIN'), headless: true});
@@ -128,7 +99,7 @@ try {
   // a mistake: the words, and under them what they were made from
   await page.locator('.lx [data-sample]').fill('\\undefinedcommandxyz');
   await page.locator('.lx [data-draw-sample]').click();
-  await until(async () => /not a command LaTeX knows/.test(await page.locator('.lx [data-edit-said]').textContent()), 'the mistake is said in words');
+  await until(async () => /not a command LaTeX knows/.test(await page.locator('.lx [data-edit-said]').textContent()), 'the mistake is said in words', {ms: 30000});
   const a2 = answers[answers.length - 1];
   assert(a2.marks.length >= 2 && a2.log.split('\n').slice(a2.marks[0] - 1)[0].includes('Undefined control sequence'),
          'the answer says which lines of the log the words were read from');
@@ -200,8 +171,7 @@ try {
   failure = e;
 } finally {
   await browser.close();
-  try { proc.kill('SIGTERM'); } catch (_) {}
-  await proc.status.catch(() => {});
+  await srv.stop();
 }
-if (failure) { console.log(failure.stack || failure.message || String(failure)); console.log(log.join('').slice(-1500)); Deno.exit(1); }
-console.log(passed + ' checks passed');
+if (failure) { failed(String(failure.stack || failure.message || failure)); console.log(srv.log().slice(-1500)); }
+done();

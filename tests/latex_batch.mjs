@@ -24,53 +24,22 @@
 //       over and over meanwhile gives no failed request, no error and no slow page
 //  studio) a studio run on its own, which has no activity list: the page draws its own bar and number, moved the same way
 import {chromium} from 'npm:playwright-core@1.52.0';
+import { assert, done, eq, skip, sleep, until } from './lib/check.mjs';
+import { startServer } from './lib/server.mjs';
 
 const root = await Deno.realPath(new URL('..', import.meta.url));
-const python = Deno.env.get('PARSEH_PYTHON') || 'python3';
 const modes = (Deno.env.get('LATEX_BATCH_MODES') || 'parseh,studio').split(',');
 const SHOTS = Deno.env.get('SHOTS') || '';
-let passed = 0;
-const assert = (v, m) => { if (!v) throw Error('FAIL: ' + m); passed++; console.log('  ok', m); };
-const eq = (a, b, m) => assert(JSON.stringify(a) === JSON.stringify(b), `${m} (got ${JSON.stringify(a)}, want ${JSON.stringify(b)})`);
-const sleep = ms => new Promise(r => setTimeout(r, ms));
-async function until(fn, what, ms = 60000) {
-  const end = Date.now() + ms;
-  for (;;) {
-    let v;
-    try { v = await fn(); } catch (_) { v = false; }
-    if (v) return v;
-    if (Date.now() > end) throw Error('FAIL: timed out: ' + what);
-    await sleep(60);
-  }
-}
-
 // no TeX, no drawings: a named skip
 const hasTeX = await new Deno.Command('xelatex', {args: ['--version'], stdout: 'null', stderr: 'null'}).output()
   .then(r => r.success, () => false);
 if (!hasTeX) {
-  console.log('SKIP: no xelatex on this computer -- the drawings are made by TeX (tests/latex_batch.mjs)');
-  Deno.exit(0);
+  skip('no xelatex on this computer -- the drawings are made by TeX (tests/latex_batch.mjs)');
 }
 
 async function startHarness(mode) {
-  const proc = new Deno.Command(python, {args: [root + '/tests/studio_harness.py', mode, '--latex-slow=0.12'], cwd: root,
-                                         stdout: 'piped', stderr: 'piped'}).spawn();
-  const log = [];
-  (async () => {
-    const r = proc.stderr.pipeThrough(new TextDecoderStream()).getReader();
-    for (;;) { const {value, done} = await r.read(); if (done) break; log.push(value); }
-  })();
-  const reader = proc.stdout.pipeThrough(new TextDecoderStream()).getReader();
-  let buf = '', info = null;
-  while (!info) {
-    const {value, done} = await reader.read();
-    if (done) throw Error(`harness (${mode}) exited before READY:\n` + buf + log.join(''));
-    buf += value;
-    const m = buf.match(/READY (\{.*\})\n/);
-    if (m) info = JSON.parse(m[1]);
-  }
-  (async () => { for (;;) { const r = await reader.read(); if (r.done) break; } })();
-  return {proc, info};
+  const srv = await startServer({harness: 'tests/studio_harness.py', args: [mode, '--latex-slow=0.12'], ready: 'READY'});
+  return {srv, info: srv.info};
 }
 
 const front = (title, body) => `---\ntitle: ${title}\ntarget: it\n---\n\n${body}\n`;
@@ -82,7 +51,7 @@ const BROKEN = front('Broken', block('\\undefinedcommandxyz'));
 
 async function suite(browser, mode) {
   console.log(`\n== ${mode} ==`);
-  const {proc, info} = await startHarness(mode);
+  const {srv, info} = await startHarness(mode);
   const origin = `http://127.0.0.1:${info.port}`, S = info.studio;
   const url = p => origin + S + p;
   const api = async (method, path, body) => {
@@ -105,7 +74,7 @@ async function suite(browser, mode) {
     const toast = () => page.locator('#toast').textContent();
     await page.goto(url('/'));
     await page.waitForSelector('.card');
-    await until(async () => /of \d+ shown/.test(await button.textContent()) && !/of 0 shown/.test(await button.textContent()), 'the count follows the cards');
+    await until(async () => /of \d+ shown/.test(await button.textContent()) && !/of 0 shown/.test(await button.textContent()), 'the count follows the cards', {ms: 60000});
 
     /* ---------------- a) the button ---------------- */
     console.log('a) the button and the set it takes');
@@ -113,14 +82,14 @@ async function suite(browser, mode) {
     eq(await button.textContent(), `Make drawings of ${all} shown`, 'the button says how many documents are shown');
     assert(await button.isEnabled(), 'and is on');
     await page.fill('#search', 'Gamma 3');
-    await until(async () => (await shown()) === 1, 'the search narrows the set');
+    await until(async () => (await shown()) === 1, 'the search narrows the set', {ms: 60000});
     eq(await button.textContent(), 'Make drawings of 1 shown', 'it follows the search');
     assert((await button.getAttribute('title')).includes('1 document shown'), 'and its title says it in the singular');
     await page.fill('#search', 'zzzz no such document');
-    await until(async () => (await shown()) === 0, 'the search finds nothing');
+    await until(async () => (await shown()) === 0, 'the search finds nothing', {ms: 60000});
     assert(await button.isDisabled(), 'with nothing shown it is off');
     await page.fill('#search', '');
-    await until(async () => (await shown()) === all, 'the whole library is shown again');
+    await until(async () => (await shown()) === all, 'the whole library is shown again', {ms: 60000});
 
     /* ---------------- b) the bar ---------------- */
     console.log('b) the work, and the bar that follows it');
@@ -131,10 +100,10 @@ async function suite(browser, mode) {
     }
     const clicked = Date.now();
     await button.click();
-    await until(async () => !/^Make drawings of/.test(await button.textContent()), 'the button answers the click', 3000);
+    await until(async () => !/^Make drawings of/.test(await button.textContent()), 'the button answers the click', {ms: 3000});
     const answered = Date.now() - clicked;
     assert(answered < 400, `the button answered the click at once, before the server had: ${answered} ms`);
-    await until(async () => /^Making drawings…/.test(await button.textContent()), 'the button says the work has begun');
+    await until(async () => /^Making drawings…/.test(await button.textContent()), 'the button says the work has begun', {ms: 60000});
     const seen = {pct: [], done: [], ownBar: [], rows: [], hub: []};
     let sawEntry = null, ended = false;
     for (let i = 0; i < 600 && !ended; i++) {
@@ -187,7 +156,7 @@ async function suite(browser, mode) {
       assert(new Set(seen.ownBar).size >= 6 && nondecreasing(seen.ownBar), `with no hub the page's own bar moved, many values: ${[...new Set(seen.ownBar)].join(' ')}`);
     }
     if (SHOTS) await page.screenshot({path: `${SHOTS}/batch-${mode}-end.png`});
-    await until(async () => /Made \d+ of 63 LaTeX drawings/.test(await toast()), 'the toast says what was made');
+    await until(async () => /Made \d+ of 63 LaTeX drawings/.test(await toast()), 'the toast says what was made', {ms: 60000});
     const said = await toast();
     assert(said.includes('Made 62 of 63 LaTeX drawings; 1 could not be made') && said.includes('“Broken”'),
            'the toast says what was made and which document a drawing failed in: ' + said);
@@ -208,7 +177,7 @@ async function suite(browser, mode) {
     console.log('c) again, with nothing left');
     await page.evaluate(() => { document.querySelector('#toast').hidden = true; });
     await button.click();
-    await until(async () => /made already/.test(await toast()), 'the page says nothing is left to make');
+    await until(async () => /made already/.test(await toast()), 'the page says nothing is left to make', {ms: 60000});
     assert((await toast()).includes('1 cannot be drawn'), 'and that one drawing cannot be made, which no run would change: ' + await toast());
     eq((await api('GET', '/api/latex/make')).data.running, false, 'nothing was started');
     if (mode === 'parseh') await sleep(400);
@@ -222,31 +191,31 @@ async function suite(browser, mode) {
     await page.reload();
     await page.waitForSelector('.card');
     await page.fill('#search', 'Delta');
-    await until(async () => (await shown()) === 6, 'the six Delta documents are shown');
+    await until(async () => (await shown()) === 6, 'the six Delta documents are shown', {ms: 60000});
     await button.click();
-    await until(async () => /Making drawings… [1-9]\d* of 36/.test(await button.textContent()), 'some of the 36 are made');
+    await until(async () => /Making drawings… [1-9]\d* of 36/.test(await button.textContent()), 'some of the 36 are made', {ms: 60000});
     assert(await page.locator('#btn-make-stop').isVisible(), 'Stop is on the screen while it runs');
     await page.locator('#btn-make-stop').click();
-    await until(async () => /^Stopped:/.test(await toast()), 'the toast says it was stopped', 30000);
+    await until(async () => /^Stopped:/.test(await toast()), 'the toast says it was stopped', {ms: 30000});
     const stopped = (await api('GET', '/api/latex/make')).data;
     assert(stopped.running === false && stopped.stopped === true && stopped.done > 0 && stopped.done < 36 && stopped.made === stopped.done,
            `no new drawing was begun, and what was made stays made: ${stopped.made} of 36`);
     assert(await button.isEnabled() && !(await page.locator('#btn-make-stop').isVisible()), 'the button is back and Stop is gone');
     await page.fill('#search', '');
-    await until(async () => (await shown()) === all + 6, 'the whole library is shown again');
+    await until(async () => (await shown()) === all + 6, 'the whole library is shown again', {ms: 60000});
 
     /* ---------------- e) a reload ---------------- */
     console.log('e) the page left and opened again while it runs');
     await page.fill('#search', 'Delta');
-    await until(async () => (await shown()) === 6, 'the Delta documents again');
+    await until(async () => (await shown()) === 6, 'the Delta documents again', {ms: 60000});
     await button.click();
-    await until(async () => /Making drawings… [1-9]\d* of \d+/.test(await button.textContent()), 'it is under way');
+    await until(async () => /Making drawings… [1-9]\d* of \d+/.test(await button.textContent()), 'it is under way', {ms: 60000});
     await page.reload();
     await page.waitForSelector('.card');
-    await until(async () => /Making drawings… \d+ of \d+/.test(await button.textContent()), 'a page opened meanwhile picks the job up');
+    await until(async () => /Making drawings… \d+ of \d+/.test(await button.textContent()), 'a page opened meanwhile picks the job up', {ms: 60000});
     assert(await button.isDisabled() && await page.locator('#btn-make-stop').isVisible(), 'with the button off and Stop there');
-    await until(async () => /^Make drawings of/.test(await button.textContent()), 'and sees it through', 90000);
-    await until(async () => /Made \d+ LaTeX drawings|Stopped/.test(await toast()), 'and says how it ended');
+    await until(async () => /^Make drawings of/.test(await button.textContent()), 'and sees it through', {ms: 90000});
+    await until(async () => /Made \d+ LaTeX drawings|Stopped/.test(await toast()), 'and says how it ended', {ms: 60000});
     assert(true, 'a job belongs to the server: the page that began it may be gone');
 
     /* ---------------- f) a big library ---------------- */
@@ -293,10 +262,10 @@ async function suite(browser, mode) {
       await page.waitForSelector('.card');
       slowLoads.push(Date.now() - t0);
     }
-    await until(async () => { const s = (await api('GET', '/api/latex/make')).data; seenPhases.add(s.phase); return s.phase === 'making' && s.done > 3; }, 'the drawings are being made', 90000);
+    await until(async () => { const s = (await api('GET', '/api/latex/make')).data; seenPhases.add(s.phase); return s.phase === 'making' && s.done > 3; }, 'the drawings are being made', {ms: 90000});
     assert(seenPhases.has('starting') && seenPhases.has('making'), 'it went from looking through the documents to making the drawings: ' + [...seenPhases].join(', '));
     await api('POST', '/api/latex/make/stop', {});
-    await until(async () => !(await api('GET', '/api/latex/make')).data.running, 'the job is stopped', 90000);
+    await until(async () => !(await api('GET', '/api/latex/make')).data.running, 'the job is stopped', {ms: 90000});
     stopSampling.on = false;
     await sampler;
     const ms = lat.map(x => x[0]).sort((a, b) => a - b);
@@ -310,15 +279,14 @@ async function suite(browser, mode) {
     await page.close();
     if (hubPage) await hubPage.close();
   } finally {
-    proc.kill();
-    await sleep(100);
+    await srv.stop();
   }
 }
 
 const browser = await chromium.launch({executablePath: Deno.env.get('CHROME_BIN'), headless: true});
 try {
   for (const mode of modes) await suite(browser, mode);
-  console.log(`\nMake drawings of N shown passed (${modes.join(' + ')}: ${passed} checks)`);
 } finally {
   await browser.close();
 }
+done();

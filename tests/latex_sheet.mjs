@@ -8,56 +8,27 @@
 // L7_MODES=studio (or parseh) limits it to one mount.  SHOTS=<dir> retains
 // the desktop and phone views for the required visual check.
 import {chromium} from 'npm:playwright-core@1.52.0';
+import { assert, done, eq, skip } from './lib/check.mjs';
+import { startServer } from './lib/server.mjs';
 
 const root = await Deno.realPath(new URL('..', import.meta.url));
-const python = Deno.env.get('PARSEH_PYTHON') || 'python3';
 const modes = (Deno.env.get('L7_MODES') || 'studio,parseh').split(',');
 const shots = Deno.env.get('SHOTS') || '';
-let passed = 0;
-const assert = (value, message) => {
-  if (!value) throw Error('FAIL: ' + message);
-  passed++;
-  console.log('  ok', message);
-};
-const eq = (got, want, message) => assert(got === want,
-  `${message} (got ${JSON.stringify(got)}, want ${JSON.stringify(want)})`);
-
 const hasTeX = await new Deno.Command('xelatex', {args: ['--version'], stdout: 'null', stderr: 'null'}).output()
   .then(r => r.success, () => false);
 if (!hasTeX) {
-  console.log('SKIP: no xelatex on this computer -- the drawing preview needs XeLaTeX (tests/latex_sheet.mjs)');
-  Deno.exit(0);
+  skip('no xelatex on this computer -- the drawing preview needs XeLaTeX (tests/latex_sheet.mjs)');
 }
 if (shots) await Deno.mkdir(shots, {recursive: true});
 
 async function startHarness(mode, extra = []) {
-  const proc = new Deno.Command(python, {args: [root + '/tests/studio_harness.py', mode, ...extra], cwd: root,
-                                         stdout: 'piped', stderr: 'piped'}).spawn();
-  const log = [];
-  (async () => {
-    const reader = proc.stderr.pipeThrough(new TextDecoderStream()).getReader();
-    for (;;) {
-      const {value, done} = await reader.read();
-      if (done) break;
-      log.push(value);
-    }
-  })();
-  const reader = proc.stdout.pipeThrough(new TextDecoderStream()).getReader();
-  let all = '', info = null;
-  while (!info) {
-    const {value, done} = await reader.read();
-    if (done) throw Error(`harness (${mode}) ended before READY:\n${all}${log.join('')}`);
-    all += value;
-    const match = all.match(/READY (\{.*\})\n/);
-    if (match) info = JSON.parse(match[1]);
-  }
-  (async () => { for (;;) { const next = await reader.read(); if (next.done) break; } })();
-  return {proc, info, log};
+  const srv = await startServer({harness: 'tests/studio_harness.py', args: [mode, ...extra], ready: 'READY'});
+  return {srv, info: srv.info};
 }
 
 async function suite(mode) {
   console.log(`\n== ${mode} ==`);
-  const {proc, info, log} = await startHarness(mode);
+  const {srv, info} = await startHarness(mode);
   const origin = `http://127.0.0.1:${info.port}`, base = info.studio;
   const url = path => origin + base + path;
   const browser = await chromium.launch({executablePath: Deno.env.get('CHROME_BIN'), headless: true});
@@ -268,9 +239,8 @@ async function suite(mode) {
     await context.close();
   } finally {
     await browser.close();
-    proc.kill('SIGTERM');
-    await proc.status.catch(() => {});
-    if (log.length) console.log(log.join(''));
+    await srv.stop();
+    if (srv.log()) console.log(srv.log());
   }
 }
 
@@ -281,7 +251,7 @@ async function suite(mode) {
 // Parseh has a Settings page to install it from.
 async function missingSuite(mode) {
   console.log(`\n== ${mode}: packages missing ==`);
-  const {proc, info, log} = await startHarness(mode, ['--latex-missing', '--latex-own-missing']);
+  const {srv, info} = await startHarness(mode, ['--latex-missing', '--latex-own-missing']);
   const origin = `http://127.0.0.1:${info.port}`, base = info.studio;
   const browser = await chromium.launch({executablePath: Deno.env.get('CHROME_BIN'), headless: true});
   try {
@@ -333,11 +303,10 @@ async function missingSuite(mode) {
     await context.close();
   } finally {
     await browser.close();
-    proc.kill('SIGTERM');
-    await proc.status.catch(() => {});
-    if (log.length) console.log(log.join(''));
+    await srv.stop();
+    if (srv.log()) console.log(srv.log());
   }
 }
 
 for (const mode of modes) { await suite(mode); await missingSuite(mode); }
-console.log(`LaTeX drawing sheet passed (${modes.join(' + ')}: ${passed} checks)`);
+done();
