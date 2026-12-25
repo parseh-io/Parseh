@@ -2873,6 +2873,17 @@ class WritersForms(unittest.TestCase):
         got = G.read_sentence("tr", "en", "Onunla geldim.", [[0, 14]], levels=["dictionary"])["chunks"][0]["en"]
         self.assertIn("with him/her", got)
 
+    def test_a_comitative_pronoun_opening_the_sentence_is_no_name(self):
+        # Onunla, Seninle, Bununla opening a sentence: the units' pronoun table names the word whole (o + with), so a
+        # look-up that reaches it by taking off the comitative is no reason to read it as a name (core's red, 12-25:
+        # «Onunla I came.» once tr's reduction rules peeled -nunla)
+        needs_dictionaries(self, "en", "tr")
+        for s, said in (("Onunla geldim.", "with him/her"), ("Seninle geldim.", "with you"),
+                        ("Bununla geldim.", "with this"), ("Sizinle geldim.", "with you")):
+            got = G.read_sentence("tr", "en", s, [[0, len(s)]], levels=["dictionary"])["chunks"][0]["en"]
+            self.assertIn(said, got, s)
+            self.assertNotIn(s.split()[0], got, s)
+
     def test_the_writers_forms_in_english(self):
         needs_dictionaries(self, "en")
         import glossphrase as P
