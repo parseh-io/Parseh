@@ -630,6 +630,8 @@ STATIC_FILES = {"/lib/words.js", "/lib/words.css",  # the Words door's pages (li
                 # Settings in the app and its hub and shelves (a0.7.1, lane 3A:
                 # lib/appsettings.py draws the page; appbridge.js loads appshelf)
                 "/lib/appsettings.css", "/lib/appsettings.js", "/lib/appshelf.css", "/lib/appshelf.js",
+                # Glossing by Parseh and the online dictionaries' switch, at the top of Reading help (a0.8.7, part C)
+                "/lib/glossladder.js",
                 # adding on the device (a0.7.1 3B, lib/appadd.py): what every add page shares
                 "/lib/addflow.js", "/lib/addflow.css",
                 # editing inside a video and a book on the device (a0.7.1 3E): parseh.js loads them in the app mode only
@@ -4758,6 +4760,12 @@ class Handler(SimpleHTTPRequestHandler):
             if method != "GET":
                 return self._method_not_allowed()
             return self.send_json({"version": version.VERSION})
+        if path == "/settings/api/glossing":
+            # GLOSSING BY PARSEH (a0.8.7, part C; lib/glossladder.py): the ladder of each pair the page asks for,
+            # ?pairs=fa-en,ar.egy-en -- on a device, what its computers have for each, and nothing to install
+            if method != "GET":
+                return self._method_not_allowed()
+            return self._glossing_ladders()
         if path == "/__glossjob/installed":
             # WHAT "PARSEH ITSELF" WILL USE for a language, in words (lib/glossjob.py installed), for a page
             # that offers it before the book or the video exists: ?lang=fa&gloss=en&variety=
@@ -8402,6 +8410,33 @@ class Handler(SimpleHTTPRequestHandler):
             name = os.path.basename(where)
         return "Gloss %s (%s %s to %s)" % (named(name), "captions" if surface == "video" else "chunks",
                                              first, last)
+
+    def _glossing_ladders(self):
+        import glossladder
+        wanted = [s for s in ((self.query.get("pairs") or [""])[0]).split(",") if s.strip()][:40]
+        out = []
+        for s in wanted:
+            try:
+                code, gloss, variety = glossladder.parse_pair(s.strip())
+            except ValueError:
+                continue
+            if appmode.on():
+                # a device glosses nothing: each paired computer that has the pair, and its steps
+                args = {"surface": "text", "code": code, "gloss": gloss, "variety": variety}
+                comps = [p for p in syncjobs.who_can("gloss", args) if p.get("can")] \
+                    if syncjobs.switches()["send"] else []
+                out.append({"key": s.strip(), "code": code, "gloss": gloss, "variety": variety, "device": True,
+                            "computers": [{"name": p["name"], "steps": [
+                                {"level": n, "adds": glossladder.ADDS[n], "installed": n in (p.get("levels") or ())}
+                                for n in glossladder.STEPS]} for p in comps]})
+                continue
+            try:
+                got = glossladder.ladder(code, gloss, variety)
+            except Exception as e:                              # noqa: BLE001 -- one pair never takes the page down
+                traceback.print_exc()
+                got = {"code": code, "gloss": gloss, "variety": variety, "error": str(e)}
+            out.append(dict(got, key=s.strip()))
+        return self.send_json({"ok": True, "device": bool(appmode.on()), "pairs": out})
 
     def _glossjob_installed(self):
         q = lambda key: (self.query.get(key) or [""])[0]

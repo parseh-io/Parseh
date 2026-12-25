@@ -241,13 +241,59 @@ def _words(units):
     return sum(len((c.get("fa") or "").split()) for u in units for c in u["chunks"] if c.get("todo"))
 
 
+# THE PACE IS KEPT (a0.8.7, part C): Settings says the time a page takes on THIS computer with what is installed, so
+# the newest measure per signature (pair and set of parts) is written to config/glosspace.json -- beside prefs.json,
+# wherever a harness points it; never synced (it says this computer's speed).  The estimate still measures afresh past
+# PACE_FRESH; Settings shows the kept measure, however old, with its date.
+PACE_MAX = 200                  # signatures kept: the newest
+PACE_FORMAT = 1                 # config/glosspace.json's number (lib/version.py, parseh-glosspace)
+
+
+def _pace_file():
+    import prefs
+    return os.path.join(os.path.dirname(prefs.STORE), "glosspace.json")
+
+
+def _pace_read():
+    try:
+        with open(_pace_file(), encoding="utf-8") as f:
+            doc = json.load(f)
+        got = doc.get("paces") if isinstance(doc, dict) and doc.get("v") == PACE_FORMAT else None
+        return got if isinstance(got, dict) else {}
+    except (OSError, ValueError):
+        return {}
+
+
+def _pace_keep(sig, rec):
+    _PACE[sig] = rec
+    try:
+        got = _pace_read()
+        got[sig] = rec
+        got = dict(sorted(got.items(), key=lambda kv: -float((kv[1] or {}).get("at") or 0))[:PACE_MAX])
+        p = _pace_file()
+        os.makedirs(os.path.dirname(p), exist_ok=True)
+        with open(p + ".tmp", "w", encoding="utf-8") as f:
+            json.dump({"v": PACE_FORMAT, "paces": got}, f, sort_keys=True)
+        os.replace(p + ".tmp", p)
+    except OSError:
+        traceback.print_exc()
+
+
 def _pace_note(sig, seconds, words):
     if words > 0 and seconds > 0:
-        _PACE[sig] = {"s_per_word": seconds / words, "at": time.time()}
+        _pace_keep(sig, {"s_per_word": seconds / words, "at": time.time()})
+
+
+def pace_kept(sig):
+    """The newest measure for this signature, however old -> {"s_per_word", "at"} or None."""
+    got = _PACE.get(sig) or _pace_read().get(sig)
+    if isinstance(got, dict) and isinstance(got.get("s_per_word"), (int, float)) and got["s_per_word"] > 0:
+        return got
+    return None
 
 
 def pace(sig):
-    got = _PACE.get(sig)
+    got = pace_kept(sig)
     if got and time.time() - got["at"] < PACE_FRESH:
         return got["s_per_word"]
     return None
@@ -300,7 +346,7 @@ def estimate(surface, where, first, last, mode="fill", cancel=None):
         # the first sentence also warms the dictionaries up: with more than one, the others say the pace
         use = times[1:] if len(times) > 1 else times
         rate = sum(x for x, _ in use) / max(1, sum(w for _, w in use))
-        _PACE[sig] = {"s_per_word": rate, "at": time.time()}
+        _pace_keep(sig, {"s_per_word": rate, "at": time.time()})
         out["timed"] = len(times)
     seconds = rate * words
     # a writing model earned here writes every chunk to do: at least its own measured seconds a chunk, whether or not

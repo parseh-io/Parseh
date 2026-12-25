@@ -1962,3 +1962,28 @@ word is linked to a word of this chunk, never where it is linked to another chun
 the word is dropped. The caller gives the links (`glossmodel.write(..., links={"here": [...], "elsewhere":
 [...]})`, spans of the translation's words); the earning makes them with the sentence model. A name the chunk
 writes is a source of the check as itself ("Boston ile Tom"), but not from a language that capitalizes every noun.
+
+## Glossing by Parseh in Settings (a0.8.7)
+
+Settings → Reading help opens on **Glossing by Parseh**, one card per pair the person reads: the languages on the shelf
+(books and videos) and the Texts shelf's pairs. `lib/glossladder.py` answers a card, `GET
+/settings/api/glossing?pairs=fa-en,ar.egy-en` serves it, and `lib/glossladder.js` draws it on the computer's page
+(`lib/lookuppage.py`) and the device's (`lib/appsettings.js`).
+
+- **The ladder**, in `STEPS` order: dictionaries, word analyzer, translated sentences, translator, sentence model,
+  writing model. Each step says what it adds, its size where it is known without asking anybody
+  (`lookuppage.known_plan`), and either "installed" or an Install button that posts to the part's own door. "Its row"
+  links to the part's row: Reading help's card or anchor, Linguistic analysis, or Models.
+- **Install what this pair needs** installs the `RECOMMENDED` steps that are missing (dictionary, sentences,
+  translator, sentence model), one after another, the dictionary first. The total is said first, with "Install them"
+  and "Not now". The analyzers and a writing model are chosen on their own pages.
+- **The time a page takes** (250 words) is from glossjob's pace. The pace is measured by an estimate or a job, and is
+  now kept per computer and per set of parts in `config/glosspace.json` (`parseh-glosspace`, never synced). A pair
+  never measured with what is installed now says so instead of guessing.
+- **What was measured** (`lib/glossquality.json`, above) and the sheets' default way are said under it.
+- **On another device** nothing is installed for glossing. In app mode the card lists each paired computer that
+  glosses the pair, with the steps it has (`syncjobs.who_can`). In a device's browser it shows the computer's ladder
+  without buttons.
+- **The online dictionaries' switch** (the Dictionary door's, `lib/onlinedict.py`) is a row under the cards. It reads
+  `GET /dictionary/api/online` and writes `POST /dictionary/api/online-switch`, and is drawn only where that route
+  answers.
