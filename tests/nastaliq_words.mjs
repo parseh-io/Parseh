@@ -19,15 +19,11 @@
 //
 //   deno run --allow-all tests/nastaliq_words.mjs        (CHROME_BIN, PARSEH_PYTHON)
 import {chromium} from 'npm:playwright-core@1.52.0';
+import { check, done, failed, sleep, until } from './lib/check.mjs';
+import { startServer } from './lib/server.mjs';
 import {startDevice, ROOT, PY} from './lib/applaunch.mjs';
 import {gearOpen, gearClose} from './lib/gear_driver.mjs';
 
-const sleep = ms => new Promise(r => setTimeout(r, ms));
-let passed = 0, failed = 0;
-function check(ok, what, detail) {
-  if (ok) { passed++; console.log('  ok  ', what); }
-  else { failed++; console.log('  FAIL', what, detail === undefined ? '' : '-- ' + (typeof detail === 'string' ? detail : JSON.stringify(detail))); }
-}
 const td = new TextDecoder();
 async function run(args) {
   const r = await new Deno.Command(PY, {args, cwd: ROOT, stdout: 'piped', stderr: 'piped'}).output();
@@ -108,14 +104,8 @@ div{position:absolute;left:20px;font-size:${size}px;line-height:1.9;color:#000;w
   console.log('B. the pages: no interface word is shaped in Nastaliq');
   const TREE = TMP + '/tree';
   await run(['tests/shelffind_harness.py', 'build', TREE]);
-  const port = 20000 + Math.floor(Math.random() * 20000);
-  hub = new Deno.Command(PY, {args: ['tests/shelffind_harness.py', 'serve', TREE, String(port)], cwd: ROOT,
-                              stdout: 'null', stderr: 'piped'}).spawn();
-  const B = 'http://127.0.0.1:' + port;
-  for (let i = 0; i < 150; i++) {
-    try { const r = await fetch(B + '/'); await r.body?.cancel(); if (r.ok) break; } catch (_) {}
-    await sleep(200);
-  }
+  hub = await startServer({harness: 'tests/shelffind_harness.py', args: ['serve', TREE, '{port}'], ready: '/'});
+  const B = hub.base;
   // what a page draws in which face: the elements with text of their own, by the first family they are given
   async function look(page) {
     return await page.evaluate(() => {
@@ -146,7 +136,7 @@ div{position:absolute;left:20px;font-size:${size}px;line-height:1.9;color:#000;w
     try {
       await page.goto(base + path, {waitUntil: 'load'});
       await page.evaluate(() => document.fonts.ready);
-      await sleep(800);
+      await sleep(800);   // fonts.ready is said before a face asked for late (by a script, after load) is drawn
       if (o.before) await o.before(page);
       await page.evaluate(() => document.fonts.ready);
       await sleep(400);
@@ -259,14 +249,14 @@ div{position:absolute;left:20px;font-size:${size}px;line-height:1.9;color:#000;w
     // the app's reader sets its speed from the gear, through the page's own select (hidden there): its change
     await two.page.evaluate(r => { const sp = document.querySelector('#speed'); sp.value = r;
                                    sp.dispatchEvent(new Event('change', {bubbles: true})); }, rate);
-    await two.page.waitForFunction(async r => ((await (await fetch('/__prefs')).json()).settings.bk_rate || {}).v === r,
-                                   rate, {timeout: 30000});
+    await until(() => two.page.evaluate(async r => ((await (await fetch('/__prefs')).json()).settings.bk_rate || {}).v === r, rate),
+                'the app\'s speed saved in its own preferences', {ms: 30000});
     await two.devicePost('/settings/api/devices/sync-now', {});
-    await desk.waitForFunction(async r => ((await (await fetch('/__prefs')).json()).settings.bk_rate || {}).v === r,
-                               rate, {timeout: 120000});
+    await until(() => desk.evaluate(async r => ((await (await fetch('/__prefs')).json()).settings.bk_rate || {}).v === r, rate),
+                'the app\'s speed in the computer\'s preferences, by the sync', {ms: 120000});
     check(true, 'the speed chosen in the app reached the computer by the sync (' + rate + ')');
     await desk.reload({waitUntil: 'load'});
-    await sleep(800);
+    await sleep(800);   // the page's own read of the preferences on load, which could change what it keeps, has had its time
     const after = await desk.evaluate(async () => ({kept4: localStorage.getItem('bk_no4'),
       synced: Object.keys((await (await fetch('/__prefs')).json()).settings).filter(k => /^bk_no/.test(k))}));
     check(after.kept4 === '0' && !after.synced.length,
@@ -278,12 +268,10 @@ div{position:absolute;left:20px;font-size:${size}px;line-height:1.9;color:#000;w
     await two.close();
   }
 } catch (e) {
-  failed++;
-  console.log('  FAIL the suite ran to its end --', e && e.stack || e);
+  failed('the suite ran to its end -- ' + (e && e.stack || e));
 } finally {
   await browser.close().catch(() => {});
-  if (hub) { try { hub.kill('SIGTERM'); } catch (_) {} await hub.status; }
+  if (hub) await hub.stop().catch(e => failed(String(e.message || e)));
   await Deno.remove(TMP, {recursive: true}).catch(() => {});
 }
-console.log(`\n${passed} passed, ${failed} failed`);
-Deno.exit(failed ? 1 : 0);
+done();
