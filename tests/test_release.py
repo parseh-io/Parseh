@@ -377,6 +377,12 @@ class WhatABuildRefuses(unittest.TestCase):
         files["arasaac/pictograms/6964.png"] = "x\n"
         self.refused(files, "arasaac/pictograms/6964.png is somebody's content",
                      forced=("dist/parseh-old.zip", "arasaac/pictograms/6964.png"))
+        # the Words door's learning state (a0.8.7): a person's schedule committed by a slip is refused, and the
+        # Texts shelf's too
+        for rel in ("words/fa-en/schedule/x.json", "texts/persian/0123456789ab.json"):
+            files = miniature()
+            files[rel] = "{}\n"
+            self.refused(files, rel + " is somebody's content", forced=("dist/parseh-old.zip", rel))
 
     def test_a_bat_with_bare_lf(self):
         files = miniature()

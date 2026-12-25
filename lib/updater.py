@@ -206,7 +206,7 @@ LIMIT = 1 << 30                 # a release zip is some 15 MB; a gigabyte is a m
 # manifest is a zip's too.
 PERSONAL = ("books/", "youtube/videos/", "youtube/anki/", "markdown/library/", "exercises/",
             "clips/", "config/", "dict/", "corpus/", "mt/", "components/", "texmf/", "stt/", "analysis/", "sentmodel/", "llm-scoring/",
-            "arasaac/", "lexicon/", "glossmodel/", "texts/")
+            "arasaac/", "lexicon/", "glossmodel/", "texts/", "words/")
 SCAFFOLDING = (".gitkeep", "README.md")
 NEVER = (".tls/", ".runtime/", ".git/", WORK + "/", ".claude/",
          ".tmp/", ".cache/reader-meta/")  # temporary files and derived reader metadata
@@ -223,7 +223,11 @@ NEVER_FILES = (".serve.pid", "serve.log", "serve.log.1", ".setup-done", ".git")
 # pictograms): somebody else's pictures, fetched again by a button, and an
 # older Parseh that does not know the folder simply leaves it alone.
 CONTENT = ("books/", "youtube/videos/", "youtube/anki/", "markdown/library/", "exercises/",
-           "clips/", "config/", "texts/")
+           "clips/", "config/", "texts/",
+           # the Words door's learning state (a0.8.7): the schedule, the sets, the sentences of one's own and the
+           # undo copies -- all of words/, some hundreds of KB on a real install (the undo copies are a forgotten
+           # word's or a reset pair's schedule, kept 30 days: the person's only copy of it, in the same shape)
+           "words/")
 MEDIA = {".mp3", ".ogg", ".opus", ".oga", ".m4a", ".aac", ".wav", ".flac", ".weba", ".webm",
          ".wma", ".aiff", ".aif", ".amr", ".mka", ".caf",      # the other sounds a video may be (bundle.SOUND_EXTS)
          ".mp4", ".m4v", ".mkv", ".mov", ".avi", ".jpg", ".jpeg", ".png", ".gif", ".webp",
@@ -987,13 +991,13 @@ def formats_plan(old, new, target):
     if lowered:
         said = ("%s reads these in an older shape than this %s wrote them: %s. What was written "
                 "in the newer shape may be read wrong there, or not at all. Before anything is "
-                "replaced, a copy of the small files of your books, videos, decks and settings "
+                "replaced, a copy of the small files of your books, videos, decks, words, texts and settings "
                 "(not the narrations and films) is kept, so that going forward again finds them."
                 % (target, NAME, "; ".join(x["what"] for x in lowered)))
     elif raised:
         said = ("%s writes these in a newer shape: %s. It reads what this %s wrote; going back "
                 "below it later is refused unless you insist. Before anything is replaced, a "
-                "copy of the small files of your books, videos, decks and settings (not the "
+                "copy of the small files of your books, videos, decks, words, texts and settings (not the "
                 "narrations and films) is kept with the update, and this page can put them "
                 "back." % (target, "; ".join(x["what"] for x in raised), NAME))
     return {"lowered": lowered, "raised": raised, "said": said}
@@ -1070,7 +1074,7 @@ def state(root):
 
 
 STEPS = (("stop", "Stopping %s" % NAME),
-         ("content", "Copying the small files of your books, videos, decks and settings"),
+         ("content", "Copying the small files of your books, videos, decks, words, texts and settings"),
          ("environment", "Adding what the new version needs to the environment"),
          ("backup", "Keeping a copy of %s's files as they are" % NAME),
          ("replace", "Replacing %s's files" % NAME),

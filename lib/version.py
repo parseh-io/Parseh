@@ -316,6 +316,9 @@ FORMATS = {
                       "the translated sentences, as Parseh builds them (corpus/)"),
     "parseh-components": ("lib/getdecomposition.py", "PACK_FORMAT",
                           "the parts Chinese characters and kanji are built from (components/)"),
+    # the Words door's learning state (a0.8.7; it was in no list before)
+    "parseh-words": ("lib/wordstore.py", "WORDS_FORMAT",
+                     "the words you study: each pair's schedule, sets, sentences and undo copies (words/)"),
     # the Texts shelf (a0.8.7, docs/texts.md): a text, and a sentence's gloss shared by every text and entry
     "parseh-texts": ("lib/texts.py", "TEXT_V",
                      "the texts you pasted on the Texts shelf (texts/<language>/)"),

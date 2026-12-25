@@ -399,7 +399,7 @@ def _report_section(st):
         facts.append("<li>The files as they were before are kept in <code>%s</code>.</li>"
                      % esc(r["backup"]))
     if r.get("content_copy"):
-        facts.append("<li>The small files of your books, videos, decks and settings were copied "
+        facts.append("<li>The small files of your books, videos, decks, words, texts and settings were copied "
                      "first, to <code>%s</code> (%d files).</li>"
                      % (esc(r["content_copy"]), r.get("content_files") or 0))
     env = r.get("environment") or {}
@@ -749,7 +749,7 @@ SCRIPT = r"""
   Array.prototype.forEach.call(document.querySelectorAll('[data-put-back]'), function (b) {
     b.addEventListener('click', function () {
       var box = b.closest('[data-copy]'), said = box.querySelector('[data-put-back-said]');
-      if (!confirm('Put back the small files of your books, videos, decks and settings as they were '
+      if (!confirm('Put back the small files of your books, videos, decks, words, texts and settings as they were '
                    + 'before this update? The files they write over are kept first, beside the copy.'))
         return;
       b.disabled = true;
