@@ -240,6 +240,32 @@ class Page(unittest.TestCase):
         import notices
         cls.html = notices.page()
 
+    def test_each_source_is_described_by_its_own_row(self):
+        # a sentence written for kaikki.org's files once fell to every other format: the Ministry's dictionary (CC
+        # BY-ND) was said "rebuilt by kaikki.org every week" and to be what "Parseh chooses a word's meaning from"
+        import owndict
+        from urllib.parse import urlparse
+        works = {}
+        for sec in re.findall(r'<section class="work">.*?</section>', self.html, re.S):
+            works[re.sub(r"<[^>]+>", "", re.search(r"<h3>(.*?)</h3>", sec, re.S).group(1))] = re.sub(r"<[^>]+>", "", sec)
+        seen = 0
+        for code in owndict.languages_with():
+            for x in owndict.fetched(code):
+                import html as _h
+                title = _h.escape("%s: %s" % (x.get("name") or x["key"], x.get("what") or "a dictionary"))
+                text = works[title]
+                kaikki = urlparse(x.get("url", "")).hostname == "kaikki.org"
+                self.assertEqual("kaikki.org every week" in text, kaikki, title)
+                if owndict.whole_only("%s.%s" % (code, x["key"])):
+                    self.assertNotIn("Parseh chooses", text, title)
+                    self.assertIn("Parseh never chooses", text, title)
+                seen += 1
+        self.assertGreater(seen, 10)
+        # and no other work of the page says so without a kaikki.org address of its own
+        for title, text in works.items():
+            if "rebuilt by kaikki.org" in text:
+                self.assertIn("https://kaikki.org/", text, title)
+
     def test_the_notices_the_gpl_asks_for(self):
         self.assertIn("GPL-3.0-or-later", self.html)
         # the copyright is the author's, by name (the owner, 2026-09-28: the

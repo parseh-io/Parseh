@@ -416,13 +416,24 @@ def own_dict_works(who):
                 where = ("<code>%s</code> (the repository&rsquo;s data files are under CC BY-SA 4.0, its code under "
                          "GPL-3.0; only the data is fetched), checked against its sha256 <code>%s</code>"
                          % (esc(x.get("url", "")), esc(x.get("sha256", ""))))
-            else:
+            elif x.get("format") == "kaikki-native":
                 where = "<code>%s</code>, rebuilt by kaikki.org every week" % esc(x.get("url", ""))
+            else:
+                # any other file: who publishes it, as its own row says (the Ministry's zip), never kaikki's sentence
+                where = "<code>%s</code>, published by %s%s" % (
+                    esc(x.get("url", "")), esc((x.get("credit") or {}).get("by", "")),
+                    (", checked against its sha256 <code>%s</code>" % esc(x["sha256"])) if x.get("sha256") else "")
+            if owndict.whole_only("%s.%s" % (code, x["key"])):
+                # "derive": false -- shown whole and credited on the Dictionary door; Parseh never takes a meaning
+                # from it, nor puts anything of it into its own files
+                use = ("shown whole, as its authors wrote it and with their credit, on the Dictionary door. Parseh "
+                       "never chooses a word&rsquo;s meaning from it and never puts any of it into what it builds")
+            else:
+                use = ("the senses, idioms, compound verbs and proverbs Parseh chooses a word&rsquo;s meaning from, "
+                       "with their examples and synonyms. Its translations into other languages are not read")
             what = ("%s words explained in %s, in <code>dict/</code>, fetched when you ask for it on "
-                    "<a href=\"/settings/reading-help/\">Reading help</a>: the senses, idioms, compound verbs and "
-                    "proverbs Parseh chooses a word&rsquo;s meaning from, with their examples and synonyms. "
-                    "Its translations into other languages are not read. Fetched from %s.%s"
-                    % (name, name, where,
+                    "<a href=\"/settings/reading-help/\">Reading help</a>: %s. Fetched from %s.%s"
+                    % (name, name, use, where,
                        (" " + note_html((x.get("credit") or {})["note"])) if (x.get("credit") or {}).get("note") else ""))
             out.append(work("%s: %s" % (x.get("name") or x["key"], x.get("what") or "a dictionary"), what, *who[key]))
     return out
