@@ -32,6 +32,7 @@ import os
 import re
 import sqlite3
 import sys
+import unicodedata
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import languages                # noqa: E402
@@ -153,6 +154,39 @@ def _own_rows(c, folded):
     return c.execute("SELECT id, word FROM entry WHERE folded = ? ORDER BY id", (folded,)).fetchall()
 
 
+# the own dictionaries' parts of speech in the engine dictionaries' words, which the affix rules are written in
+_POS_AS_ENGINE = {"propn": "name", "adp": "prep", "cconj": "conj", "sconj": "conj"}
+
+
+def _pos_of(kind, c, cd, engine):
+    """A candidate's part of speech, in the engine dictionaries' words: its own entry's; where that says none, the
+    engine dictionary's entry of the same headword (the first); else ''."""
+    pos = ""
+    try:
+        if kind == "engine":
+            row = c.execute("SELECT pos FROM entry WHERE id = ?", (cd["id"],)).fetchone()
+        elif kind == "own":
+            row = c.execute("SELECT pos FROM entry WHERE id = ?", (int(str(cd["id"]).rsplit(":", 1)[1]),)).fetchone()
+        else:
+            row = None
+        pos = _POS_AS_ENGINE.get((row or ("",))[0] or "", (row or ("",))[0] or "")
+    except (sqlite3.Error, ValueError, IndexError):
+        pos = ""
+    if not pos and engine is not None:
+        row = engine.execute("SELECT pos FROM entry WHERE headword = ? ORDER BY id LIMIT 1", (cd["headword"],)).fetchone()
+        pos = (row or ("",))[0] or ""
+    return pos
+
+
+def _marks_only(a, b):
+    """Are two spellings the same letters once their marks (combining signs: a nukta, a vowel sign, a dot) are
+    set aside?"""
+    # composed (NFC): a letter that carries its mark as one character (Arabic ئ) stays a letter; a sign the script
+    # writes apart (the nukta, a vowel sign, a haraka) is set aside
+    base = lambda t: "".join(ch for ch in unicodedata.normalize("NFC", t) if unicodedata.category(ch) != "Mn")
+    return a != b and base(a) == base(b)
+
+
 def _cand(src, eid, head, how, depth):
     return {"source": src, "id": eid, "headword": head, "how": how, "depth": depth}
 
@@ -233,10 +267,22 @@ def _forms(code, key, kind, x, c, form, engine, how0):
         got = _written(code, key, kind, x, c, h, how0)
         if not got and kind == "own":
             got = _own_form_rows(code, key, x, c, h, how0, set())
+        spelt = ""
+        if not got:
+            # the head as this source spells it (Hindi मंज़िल, here मंजिल): a letters variant of the same letters, its
+            # marks aside -- never another letter (Arabic سيد is not سئد) or another character (Chinese)
+            for v, why in _variants(code, h):
+                if not _marks_only(h, v):
+                    continue
+                got = _written(code, key, kind, x, c, v, how0)
+                if got:
+                    spelt = "; spelled %s here: %s" % (v, why)
+                    break
         for cnd in got:
             if cnd["id"] not in seen:
                 seen.add(cnd["id"])
-                cnd["how"] = how0 + [_step("bilingual-form", "form of %s%s" % (h, " (%s)" % note if note else ""))]
+                cnd["how"] = how0 + [_step("bilingual-form", "form of %s%s%s" % (
+                    h, " (%s)" % note if note else "", spelt))]
                 cnd["depth"] = FORM
                 out.append(cnd)
     return out
@@ -403,6 +449,10 @@ def find(code, form, *, sources=None, variety=None, analyze=True):
         # a word: the coordinator's ruling, 12-25) -- each candidate labelled, never certain.
         for r in (_safe_routes(form, L) if known else _affix_routes(form, L)):
             got = _written(code, key, kind, x, c, r.form, []) or _forms(code, key, kind, x, c, r.form, engine, [])
+            if got and (r.rule or {}).get("pos"):
+                # a rule that names its parts of speech lands only on an entry of one of them, as lookup's routes do
+                # (lookup.pos_allowed): the Persian glide ی of a verb never on بی‌انگیزه, a noun
+                got = [cd for cd in got if lookup.pos_allowed(r.rule, _pos_of(kind, c, cd, engine))]
             if got:
                 label = _label(r)
                 best[key] = _derived(code, key, kind, x, c, _pointed(code, key, kind, x, c, [

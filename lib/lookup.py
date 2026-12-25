@@ -2253,8 +2253,14 @@ def _route_hits(c, form, rule, geminate=False):
     """
     rule = rule or {}
     hits = _hits_for(c, form, rule.get("prefer") or (), geminate)
-    pos = rule.get("pos") or ()
-    return [h for h in hits if not pos or h.get("pos") in pos]
+    return [h for h in hits if pos_allowed(rule, h.get("pos"))]
+
+
+def pos_allowed(rule, pos):
+    """Does an affix rule allow an entry of this part of speech?  A rule that names none allows every one.  The one
+    check: lookup's routes here, lib/resolve.py's peel through every dictionary of the language."""
+    want = (rule or {}).get("pos") or ()
+    return not want or pos in want
 
 
 def _resolve(c, raw, alts, L, from_model, initial=False):

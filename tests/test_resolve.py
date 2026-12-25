@@ -62,6 +62,31 @@ class Persian(Own):
             got = resolve.find("fa", "نگاهیش", sources=["fa.wiktionary"], analyze=False)
         self.assertEqual([(c["headword"], c["how"][-1]["step"]) for c in got], [("نگاه", "bilingual-form")])
 
+    def test_a_bilingual_form_rows_headword_is_looked_for_in_its_spellings(self):
+        # Hindi मंज़िलें: the engine's form row names मंज़िल, which the own dictionary spells मंजिल (the forms lane,
+        # 12-25): the head's letters variants are asked, and the answer says which spelling it took
+        engine = mock.MagicMock()
+        with mock.patch.object(resolve, "_engine_form_heads",
+                               side_effect=lambda c, w: [(1, "کتیب", "")] if w == "کتیبها" else []), \
+             mock.patch.object(resolve, "_variants",
+                               side_effect=lambda code, w: [("کتاب", "a test spelling")] if w == "کتیب" else []), \
+             mock.patch.object(resolve, "_sources", side_effect=lambda code, s: [
+                 x for x in [("fa", "engine", None, engine)] + [
+                     ("fa." + x["key"], "own", x, c) for x, c in owndict._open("fa")] if s is None or x[0] in s]), \
+             mock.patch.object(resolve, "_marks_only", return_value=True), \
+             mock.patch.object(resolve, "_engine_heads", return_value=[]):
+            got = resolve.find("fa", "کتیبها", sources=["fa.wiktionary"], analyze=False)
+        self.assertEqual([(c["headword"], c["how"][-1]["step"], c["depth"]) for c in got],
+                         [("کتاب", "bilingual-form", resolve.FORM)])
+        self.assertIn("a test spelling", got[0]["how"][-1]["detail"])
+
+    def test_only_a_spelling_that_differs_in_its_marks(self):
+        # Hindi मंज़िल -> मंजिल (the nukta) is the same letters; Arabic سيد -> سئد (ئ for ي) or Chinese 路 -> 𰉣 is not
+        self.assertTrue(resolve._marks_only("मंज़िल", "मंजिल"))
+        self.assertTrue(resolve._marks_only("इंतज़ार", "इंतजार"))
+        self.assertFalse(resolve._marks_only("سيد", "سئد"))
+        self.assertFalse(resolve._marks_only("路", "𰉣"))
+
     def test_the_engine_dictionary_answers_exactly_what_look_up_finds(self):
         # step 2: the engine's candidates are look_up's own hits, in its order, each with how look_up reached it
         answers = {"کتاب‌ها": {"words": [{"hits": [{"entry": 7, "headword": "کتاب", "note": ""}],
@@ -153,6 +178,15 @@ class Persian(Own):
         self.assertEqual([(h, s[-1]) for _src, h, _d, s in got], [("کتاب", "peel")])
         # آسان is a word as written: it is not explained away as آس with an ending
         self.assertEqual([h for _src, h, _d, _s in self.found("آسان")], ["آسان"])
+
+    def test_the_peel_asks_a_rules_part_of_speech_as_lookup_does(self):
+        # the forms lane's glide row for بیاموزید (pos verb) also took بی‌انگیزه -> انگیزه, a noun (12-25): a rule
+        # that names its parts of speech lands only on an entry of one of them
+        import lookup
+        for pos, want in ((["verb"], []), (["noun"], ["کتاب"]), ([], ["کتاب"])):
+            route = lookup.Route("کتاب", "a test ending", "suffix", {"suffix": "زز", "pos": pos}, "کتابزز")
+            with mock.patch.object(lookup, "_routes", side_effect=lambda f, L, route=route: [route] if f == "کتابزز" else []):
+                self.assertEqual([h for _s, h, _d, _st in self.found("کتابزز", analyze=False)], want, pos)
 
     def test_nothing_found_is_an_empty_answer(self):
         self.assertEqual(resolve.find("fa", "زززز"), [])
