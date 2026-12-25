@@ -4,6 +4,7 @@ Chinese (the owner's decision, 12-25): the Ministry's zip of one spreadsheet, re
 entry stored as the Ministry wrote it (CC BY-ND 3.0 TW: no entry changed, nothing converted to simplified), in
 traditional characters, a part of speech to an entry, the numbered lines its senses, its reading the pinyin."""
 import io
+import json
 import os
 import sqlite3
 import sys
@@ -151,14 +152,67 @@ class CarriedWholeOrNotAtAll(unittest.TestCase):
             self.assertIsNone(re.search(r"\bowndict\b|\bresolve\.find\b", src),
                               "%s reads an own dictionary: carry a whole_only source whole or not at all" % name)
 
-    def test_the_glossing_record_that_keeps_a_chosen_definition_stays_on_this_computer(self):
-        # glossing.json keeps a chunk's words with the sense chosen, its definition whole: never bundled, never synced
+
+class TheGlossingRecordTakesNothingOfTheMinistry(Own):
+    """The coordinator's ruling (12-25): a text bundle carries glossing.json (the pages lane), so a chosen sense's
+    definition from a FREE own dictionary travels; nothing whose source is never derived from ("derive": false,
+    zh.moe) may be in it.  Chinese glossed with zh.moe installed beside a free source (zh.wiktionary): every sense
+    the record names, chosen or a candidate, is the bilingual dictionary's or the free source's, the lexicon stores
+    no row of zh.moe, and the bundle carries the record as it is."""
+
+    WORD = "想"                 # in the Ministry's file (ROWS) and the free source both
+
+    def setUp(self):
+        import lookup
+        from installed import needs_dictionaries
+        needs_dictionaries(self, "zh", "en")        # the installed bilingual dictionaries, read before Own's temp dir
+        shipped = lookup.DICT_DIR
+        super().setUp()
+        for f in ("zh.db", "en.db"):
+            os.symlink(os.path.join(shipped, f), os.path.join(lookup.DICT_DIR, f))
+        buf = io.BytesIO()
+        with zipfile.ZipFile(buf, "w") as z:
+            z.writestr("dict_revised_2015_20260929.xlsx", xlsx(ROWS))
+            z.writestr("dict_revised_2015_20260929_欄位說明.xlsx", xlsx([]))
+        owndict.build("zh.moe", say=lambda *a: None, src=self.write("moe.zip", buf.getvalue()))
+        w = owndict.Writer(owndict.path_for("zh.wiktionary"), "zh")
+        w.add({"word": self.WORD, "pos": "verb",
+               "senses": [{"gloss": "思考。", "labels": [], "examples": [{"text": "我想一想。"}], "syn": ["思考"]}]})
+        w.close({"name": "Chinese Wiktionary", "rules": "2", "language": "zh"})
+        import glosslexicon
+        lex = mock.patch.object(glosslexicon, "LEXICON_DIR", os.path.join(self.tmp, "lexicon"))
+        lex.start()
+        self.addCleanup(lex.stop)
+        self.addCleanup(glosslexicon.close_all)
+
+    def test_no_sense_of_the_ministry_is_chosen_offered_stored_or_carried(self):
+        import sqlite3
         import bundle
-        import syncunits
-        for kind, mode in (("book", "text"), ("book", "full"), ("video", "full")):
-            self.assertFalse(bundle._owned(kind, "glossing.json", mode), (kind, mode))
-        self.assertIn("glossing.json", syncunits._DERIVED_TOP["book"])
-        self.assertIn("glossing.json", syncunits._DERIVED_TOP["video"])
+        import glossing
+        import glosslexicon
+        self.assertEqual(sorted(e["source"] for e in owndict.entries("zh", self.WORD, quoted=True)),
+                         ["zh.moe", "zh.wiktionary"])          # both installed, both hold the word
+        word = glossing.choose_at("zh", "en", "我想你。", [1, 2])
+        c = sqlite3.connect(glosslexicon.path_for("zh", "en"))
+        stored = dict(c.execute("SELECT id, entry FROM sense WHERE origin = 'own'"))
+        self.assertFalse([e for e in stored.values() if e.startswith("zh.moe:")])
+        self.assertTrue([e for e in stored.values() if e.startswith("zh.wiktionary:")])
+        named = {word["sense"]["id"]} | {a["sense"] for a in word.get("alts") or ()} | \
+            {a["sense"] for a in word.get("senses_any") or ()}
+        own = {stored[i] for i in named if i in stored}
+        self.assertTrue(own and all(e.startswith("zh.wiktionary:") for e in own), own)
+        # the record as glossing.json keeps the chunk's words, and the text bundle carries it, unchanged
+        book = os.path.join(self.tmp, "book")
+        os.makedirs(book)
+        with open(os.path.join(book, "glossing.json"), "w", encoding="utf-8") as fh:
+            json.dump({"chunks": {"1": {"words": [word]}}}, fh, ensure_ascii=False)
+        take, _left = bundle._carried("book", book, "text")
+        self.assertIn("glossing.json", take)
+        with open(os.path.join(book, "glossing.json"), "rb") as fh:
+            carried = bundle._cleaned("glossing.json", fh.read()).decode("utf-8")
+        for moe in ("思索", "打算", "想辦法", "想結婚", "zh.moe"):
+            self.assertNotIn(moe, carried)
+
 
 if __name__ == "__main__":
     unittest.main()
