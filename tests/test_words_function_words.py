@@ -509,6 +509,8 @@ class Roles(Tree):
     """The analyzer at the build: its reading is kept where it agreed with the pack's filing, and files nothing."""
 
     def build_with(self, rules):
+        """The pack built with the stand-in analyzer reading by `rules`; with None, with NO ANALYZER INSTALLED, whatever
+        this computer has (a0.8.7, the tests reworked: no backend, and none loaded from lib/getanalysis.py FOLDER)."""
         was = (dict(analyzer._BACKENDS), analyzer._defaults_loaded)
 
         def put_back():
@@ -518,7 +520,7 @@ class Roles(Tree):
                 analyzer._defaults_loaded = was[1]
             analyzer.clear_cache()
         self.addCleanup(put_back)
-        analyzer.reset([FakeAnalyzer(("fa",), rules)])
+        analyzer.reset([FakeAnalyzer(("fa",), rules)] if rules is not None else [])
         return self.build("fa", "en")
 
     def rows(self, c):
@@ -572,8 +574,8 @@ class Roles(Tree):
                  if h in filed and filed[h][0] == at and (filed[h][1] == "door") != (pos == "noun")]
         self.assertEqual(wrong, [])
 
-    def test_without_the_analyzer_the_table_is_empty(self):
-        c = self.build("fa", "en")
+    def test_with_no_analyzer_installed_the_table_is_empty(self):
+        c = self.build_with(None)
         self.assertEqual(list(c.execute("SELECT * FROM role")), [])
         import json
         self.assertNotIn("roles", json.loads(dict(c.execute("SELECT * FROM meta").fetchall())["has"]))
