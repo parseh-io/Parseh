@@ -677,6 +677,66 @@ _CONTENT = {"verb", "noun", "adj", "adv", "propn", "num"}
 _FUNCTION = {"pron", "det", "adp", "cconj", "sconj", "part", "aux"}
 
 
+_CLOSED_POS = {"adp", "prep", "postp", "cconj", "sconj", "conj", "pron", "det", "part", "particle", "aux"}
+
+
+def _voice_ending(code, lemma):
+    """The language's voice endings (rules' verb_voice) the lemma ends in, a letter or more left before them."""
+    vv = rules(code).get("verb_voice") or {}
+    return [v for v in vv.get("voice") or () if lemma.endswith(v) and len(lemma) > len(v) + 1]
+
+
+def _voiced(code, key, kind, x, c, lemma):
+    """M26: a verb lemma of the analyzer that meets no verb entry (Turkish alın, the passive stem of alınmıştır, meets
+    the forehead) and ends in one of the language's voice endings (rules' verb_voice: "voice", the passive, causative,
+    reciprocal and reflexive endings; "infinitive", the dictionary form's endings): the derived verb with its
+    infinitive (alınmak) where an entry has it, then the base less the ending (almak).  [] where none: the lemma's
+    own entries stay."""
+    vv = rules(code).get("verb_voice")
+    if not vv:
+        return []
+    infs = vv.get("infinitive") or ()
+    ends = _voice_ending(code, lemma)
+    if not ends:
+        return []
+    out, seen = [], set()
+    for stem in [lemma] + [lemma[:-len(v)] for v in sorted(ends, key=len)]:
+        for inf in infs:
+            for cd in _written(code, key, kind, x, c, stem + inf, []):
+                if cd["id"] not in seen and _VERBAL.get(_pos_of(kind, c, cd, None)) and \
+                        _fold(code, cd["headword"]) == _fold(code, stem + inf):
+                    seen.add(cd["id"])
+                    out.append(dict(cd, depth=ANALYZER, how=[_step("analyzer", "lemma %s, the verb %s" % (
+                        lemma, stem + inf))] + cd["how"][1:]))
+    return out
+
+
+def _derived_verb(code, key, kind, x, c, form, lemma, got):
+    """M26, the converse: `got` (the base's entries, a verb among them) with, before them, the entries of the derived
+    verb whose stem (the base's stem and a voice ending, rules' verb_voice "voice" and "derive") begins the form and
+    that the dictionary has as a verb: tanıtmakla, the analyzer's tanımak -> tanıtmak first."""
+    vv = rules(code).get("verb_voice")
+    if not vv or not any(_VERBAL.get(_pos_of(kind, c, cd, None)) for cd in got):
+        return got
+    low = form.casefold()
+    for inf in vv.get("infinitive") or ():
+        if not lemma.casefold().endswith(inf):
+            continue
+        stem = lemma[:-len(inf)]
+        for v in sorted(set((vv.get("voice") or []) + (vv.get("derive") or [])), key=len, reverse=True):
+            d = stem + v
+            if not low.startswith(d.casefold()):
+                continue
+            lead = [dict(cd, depth=ANALYZER, how=[_step("analyzer", "lemma %s, the verb %s" % (lemma, d + inf))]
+                         + cd["how"][1:])
+                    for cd in _written(code, key, kind, x, c, d + inf, [])
+                    if _VERBAL.get(_pos_of(kind, c, cd, None)) and _fold(code, cd["headword"]) == _fold(code, d + inf)]
+            if lead:
+                ids = {cd["id"] for cd in lead}
+                return lead + [cd for cd in got if cd["id"] not in ids]
+    return got
+
+
 def _as_analyzed(kind, c, lemma, upos, cands):
     """The candidates the analyzer's lemma meets, as the analyzer wrote it.  An entry written EXACTLY as the lemma
     (its marks, its case: Arabic بَاب, Turkish olmak) is the analyzer's word, and where there is one only it answers;
@@ -933,7 +993,8 @@ def find(code, form, *, sources=None, variety=None, analyze=True, forms_too=Fals
             # tries only the rules marked safe
             pass
         elif not got and analyze and key not in stopped:
-            for lemma in _lemmas(lc, form):
+            lems = _lemmas(lc, form)
+            for li, lemma in enumerate(lems):
                 got = [dict(cd, depth=ANALYZER, how=[_step("analyzer", "lemma %s" % lemma)] + cd["how"][1:])
                        for cd in _as_analyzed(kind, c, lemma, _upos(lc, form, lemma),
                                               _written(code, key, kind, x, c, lemma, []))]
@@ -948,6 +1009,24 @@ def find(code, form, *, sources=None, variety=None, analyze=True, forms_too=Fals
                         unicodedata.normalize("NFC", lemma).casefold() != unicodedata.normalize("NFC", form).casefold():
                     # a word that never inflects is no lemma of another form (_UNINFLECTED)
                     got = [cd for cd in got if _pos_of(kind, c, cd, None) not in _UNINFLECTED]
+                if got and _VERBAL.get(_upos(lc, form, lemma) or "") and _voice_ending(code, lemma) and \
+                        not any(_VERBAL.get(_pos_of(kind, c, cd, None)) for cd in got):
+                    # M26: a verb lemma in a voice ending that meets no verb (alın, the forehead, for alınmıştır):
+                    # another lemma of the analyzer that meets a verb in any own source answers (yayın ->
+                    # yayınlanmak, in KeNet); else the derived
+                    # verb or its base (alınmak, almak); a lemma of a closed class (için, for) stays as it is
+                    other = any(_VERBAL.get(_pos_of(k2, c2, cd, None))
+                                for k_, k2, x2, c2 in srcs if k2 == "own"
+                                for l2 in lems if l2 != lemma for cd in _written(code, k_, k2, x2, c2, l2, []))
+                    if other:
+                        got = []
+                        continue
+                    if not any(_pos_of(kind, c, cd, None) in _CLOSED_POS for cd in got):
+                        got = _voiced(code, key, kind, x, c, lemma) or got
+                elif got and rules(code).get("verb_voice"):
+                    # the converse: the analyzer's lemma is the base (tanımak) of a form that begins with a derived
+                    # verb's stem the dictionary has (tanıtmakla: tanıtmak); the derived verb leads, the base follows
+                    got = _derived_verb(code, key, kind, x, c, form, lemma, got)
                 if got:
                     break
         if got:

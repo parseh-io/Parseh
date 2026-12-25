@@ -1465,3 +1465,73 @@ class ALowerCaseWordByHowTheCorpusWritesIt(Own):
     def test_a_word_typed_with_its_capital_is_left_as_it_is(self):
         self.install()
         self.assertEqual(self.heads("Neue")[0], "Neue")
+
+
+class AVerbLemmaThatMeetsNoVerb(Own):
+    """M26 (round three, the coordinator's point 4; M16 reverted): Turkish alınmıştır, the analyzer's lemma alın (a
+    VERB: the passive stem), met only alın, the forehead.  A verb lemma that meets no verb entry and ends in one of
+    the language's voice endings (rules' verb_voice: the passive -ıl/-ın, the causative -dır/-t, the reciprocal -ış)
+    is the derived verb with its infinitive (alınmak) where an entry has it, then its base less the ending (almak).
+    vardır (var, existence, read as a verb) ends in none: it stays var, never varmak."""
+
+    def setUp(self):
+        super().setUp()
+        w = owndict.Writer(owndict.path_for("tr.wiktionary"), "tr")
+        for word, pos in (("alın", "noun"), ("alınmak", "verb"), ("almak", "verb"), ("var", "adj"), ("varmak", "verb"),
+                          ("yazdır", "noun"), ("yazmak", "verb"), ("yayın", "noun"), ("yayınlanmak", "verb"),
+                          ("yaymak", "verb"), ("için", "adp"), ("içmek", "verb"), ("tanımak", "verb"),
+                          ("tanıtmak", "verb")):
+            w.add({"word": word, "pos": pos, "senses": [sense("Anlam.")]})
+        w.close({"name": "Turkish Wiktionary", "rules": "3", "language": "tr"})
+
+    def found(self, form, lemma):
+        import analyzer
+        resolve._LEMMAS.clear()
+        resolve._UPOS.clear()
+        tok = {"selection": None, "candidates": [], "words": [{"lemma": lemma, "upos": "VERB"}]}
+        with mock.patch.object(analyzer, "available", return_value=True), \
+             mock.patch.object(analyzer, "analyze", return_value=None), \
+             mock.patch.object(analyzer, "to_plain", return_value={"tokens": [tok]}), \
+             mock.patch.object(resolve, "_engine", return_value=[]), \
+             mock.patch.object(resolve, "_engine_form_heads", return_value=[]):
+            return list(dict.fromkeys(c["headword"] for c in resolve.find("tr", form, sources=["tr.wiktionary"])))
+
+    def test_the_derived_verb_then_its_base(self):
+        self.assertEqual(self.found("alınmıştır", "alın")[:2], ["alınmak", "almak"])
+
+    def test_only_its_base_where_the_derived_has_no_entry(self):
+        self.assertEqual(self.found("yazdırılmış", "yazdır")[:1], ["yazmak"])
+
+    def test_a_lemma_of_no_voice_ending_stays(self):
+        self.assertEqual(self.found("vardır", "var"), ["var"])
+
+    def test_a_later_lemma_that_meets_a_verb_answers_first(self):
+        import analyzer
+        resolve._LEMMAS.clear()
+        resolve._UPOS.clear()
+        tok = {"selection": None, "candidates": [], "words": [{"lemma": "yayın", "upos": "VERB"}]}
+        with mock.patch.object(analyzer, "available", return_value=True), \
+             mock.patch.object(analyzer, "analyze", return_value=None), \
+             mock.patch.object(analyzer, "to_plain", return_value={"tokens": [tok]}), \
+             mock.patch.object(resolve, "_lemmas", return_value=["yayın", "yayınlanmak"]), \
+             mock.patch.object(resolve, "_upos", return_value="verb"), \
+             mock.patch.object(resolve, "_engine", return_value=[]), \
+             mock.patch.object(resolve, "_engine_form_heads", return_value=[]):
+            got = [c["headword"] for c in resolve.find("tr", "yayınlanmamış", sources=["tr.wiktionary"])]
+        self.assertEqual(got[:1], ["yayınlanmak"])
+
+    def test_a_closed_class_lemma_stays(self):
+        self.assertEqual(self.found("içinse", "için"), ["için"])
+
+    def test_the_derived_verb_the_form_begins_with_leads(self):
+        import analyzer
+        resolve._LEMMAS.clear()
+        resolve._UPOS.clear()
+        tok = {"selection": None, "candidates": [], "words": [{"lemma": "tanımak", "upos": "NOUN"}]}
+        with mock.patch.object(analyzer, "available", return_value=True), \
+             mock.patch.object(analyzer, "analyze", return_value=None), \
+             mock.patch.object(analyzer, "to_plain", return_value={"tokens": [tok]}), \
+             mock.patch.object(resolve, "_engine", return_value=[]), \
+             mock.patch.object(resolve, "_engine_form_heads", return_value=[]):
+            got = list(dict.fromkeys(c["headword"] for c in resolve.find("tr", "tanıtmakla", sources=["tr.wiktionary"])))
+        self.assertEqual(got[:2], ["tanıtmak", "tanımak"])
