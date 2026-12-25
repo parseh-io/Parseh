@@ -4607,5 +4607,63 @@ class CharacterTwinIsTheWord(unittest.TestCase):
             self.assertIsNotNone(got[0].get("entry"), word)
 
 
+class ADialogueDashOpensAsAQuoteDoes(unittest.TestCase):
+    """A dash before a word, after a space or opening the sentence, is the dialogue's: it opens what follows as a
+    quote or ¡ does, so a capital there says nothing (-Mireu.-: mirar's «look», no name), and a name never runs on
+    across it or any opening sign to the next capital (en València- ¡Mireu: València alone).  A hyphen inside a
+    word is not one (Hohen-Cremmen).  Pinya de rosa, eval-b's Catalan row, 2026-12-25."""
+
+    def names(self, s):
+        needs_dictionaries(self, "ca")
+        if not (glossunits._looked_up("ca", "mireu", None) or {}).get("hits"):
+            self.skipTest("no mireu in the Catalan dictionaries here")
+        return [" ".join(u["words"]) for u in glossunits.units("ca", s, analysis="auto") if u["kind"] == "name"]
+
+    def test_after_a_dialogue_dash_no_name(self):
+        self.assertNotIn("Mireu", self.names("Vaig fer un surt, però no vaig pas tenir temps de dir -Mireu.- Ja en "
+                                             "Volivarda havia cobrat."))
+
+    def test_a_name_runs_on_across_no_opening_sign(self):
+        got = self.names("- va dir-nos en València- ¡Mireu, que alegroia que està!")
+        self.assertNotIn("València Mireu", got)
+        self.assertNotIn("Mireu", got)
+
+
+class ABookNameTheBookWritesWithACapital(unittest.TestCase):
+    """In a cased script a book's name is one the book itself writes with a capital away from a sentence's start at
+    least once: a common word the translation capitalises (l'oncle Ventura: «Uncle Ventura») is none, however often
+    it is heard; the name beside it is.  No capitals in the script: as before."""
+
+    def test_the_translations_capital_alone_names_no_common_word(self):
+        book = [("Era el dia d'anar a pescar amb l'oncle Ventura.", "It was the day to go fishing with Uncle Ventura."),
+                ("L'èxtasi del oncle Ventura.", "The ecstasy of Uncle Ventura."),
+                ("Jo no sé quin parentiu tenia amb mi, l'oncle Ventura.", "I don't know what kin he was to me, Uncle Ventura."),
+                ("Va riure l'oncle Ventura.", "Uncle Ventura laughed."),
+                ("Quan va tornar l'oncle Ventura, plovia.", "When Uncle Ventura came back, it was raining.")]
+        if not analyzer.available("ca"):
+            self.skipTest("needs the analyzer for ca (it cuts l'oncle)")
+        got = glossunits.book_names("ca", book, analysis="auto")
+        self.assertNotIn("oncle", got)
+        self.assertIn("ventura", got)
+
+
+class AWordNoEntryTheParseReadsCommon(unittest.TestCase):
+    """A word no look-up finds whose parse reads a common class (a noun, an adjective, a verb, an adverb; no PROPN)
+    with a lemma the dictionary has is a common word whose entry was not found, `common` on its unit: no name for
+    the book's names pass to count (الفضائل: فضيلة, «virtue», a broken plural; نابليون, no parse lemma the
+    dictionary has, stays a word nothing reads).  Zaydan's Rihla, the no-harm check for eval-b's Catalan row."""
+
+    def test_a_broken_plural_the_parse_lemmatises(self):
+        needs_dictionaries(self, "ar")
+        if not analyzer.available("ar"):
+            self.skipTest("needs the analyzer for ar")
+        us = {u["words"][0]: u for u in glossunits.units("ar", "وكان الفرنساويون يحبون الفضائل ويكرهون نابليون.",
+                                                           analysis="auto")}
+        if us["الفضائل"].get("entry"):
+            self.skipTest("the dictionary here has الفضائل")
+        self.assertTrue(us["الفضائل"].get("common"))
+        self.assertFalse(us["نابليون"].get("common"))
+
+
 if __name__ == "__main__":
     unittest.main()

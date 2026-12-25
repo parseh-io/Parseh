@@ -2298,6 +2298,8 @@ def _read(code, sentence, analysis="auto", register=None, gloss="en", endings=Tr
         w["_ask"] = bool(end) and end.group(0) in "?!؟"          # in a question or an exclamation
         w["_joined"] = w["at"] > 0 and (sentence[w["at"] - 1] == "\u200c" or not sentence[w["at"] - 1].isspace())
         w["_char_before"] = sentence[w["at"] - 1] if w["at"] > 0 else ""
+        # (a dash before the word after a space, or opening the sentence, is the dialogue's: -Mireu.-; no hyphen)
+        w["_dash_before"] = w["_char_before"] == "-" and (w["at"] == 1 or sentence[w["at"] - 2].isspace())
         # (written onto the word before: کرم‌خورده, or with no space at all, کندشده)
     # A CHUNK'S BOUND given by the seam: a stop no unit and no group crosses («gioco | da tavolo» is two units when
     # the chunks cut there; the cut is the chunker's to choose, and the units keep to it)
@@ -3321,6 +3323,8 @@ def book_names(code, sentences, analysis="auto", evidence=False):
     gram = grammar_words(code)
     acts, heard, runs, seen, signed = {}, {}, {}, {}, set()
     run = re.compile(sign["name_run"]) if sign.get("name_run") else None
+    capped = set()          # (a cased script: the words the book itself writes with a capital inside a sentence)
+    cased = L.code.split(".")[0] not in ("fa", "ar", "hi", "ja", "zh", "ur", "ps")
     for item in sentences:
         sentence, translation = (item, None) if isinstance(item, str) else (item[0], item[1] if len(item) > 1 else None)
         if not sentence:
@@ -3328,6 +3332,10 @@ def book_names(code, sentences, analysis="auto", evidence=False):
         a = _analysis(code, sentence, analysis)
         toks = _book_tokens(L, sentence, a)
         folds = [lookup._fold(t, L) for t in toks]
+        if cased:
+            for t, f in zip(toks, folds):
+                if t[:1].isupper() and any(_inside(sentence, m.start()) for m in re.finditer(re.escape(t), sentence)):
+                    capped.add(f)
         for f in _acts(L, sign, toks, folds, a, verbs, gram):
             acts[f] = acts.get(f, 0) + 1
         if run is not None:
@@ -3364,6 +3372,9 @@ def book_names(code, sentences, analysis="auto", evidence=False):
     # first (francese, «French», is heard as French in every sentence).  (Measured: Tatoeba's ماري, توم, مری act once
     # each and are heard 6 to 10 times; r21's three Hindi books have no word heard three times, so nothing is added there.)
     def named(f):
+        if cased and f not in capped:
+            return False        # a cased script writes its names with a capital: one the translation alone gives a
+                                # common word is none (l'oncle Ventura, «Uncle Ventura»: oncle)
         if sign and acts.get(f, 0) >= 2 and heard.get(f, 0) >= 1:
             return True
         if runs.get(f, 0) >= BOOK_NAME_RUN or (f in signed and seen.get(f, 0) >= BOOK_NAME_RUN):
@@ -3375,6 +3386,13 @@ def book_names(code, sentences, analysis="auto", evidence=False):
     every = {f: {"acts": acts.get(f, 0), "heard": heard.get(f, 0), "name": named(f)} | (
         {"run": runs[f]} if f in runs else {}) for f in set(acts) | set(heard) | set(runs) | signed}
     return every if evidence else sorted(f for f, e in every.items() if e["name"])
+
+
+def _inside(sentence, at):
+    """Does the word at `at` stand inside its sentence: after a word, with no sentence's end, quote or dialogue's
+    dash just before it (Ventura in «amb l'oncle Ventura», not «-Mireu» nor a sentence's first word)?"""
+    before = sentence[:at].rstrip()
+    return bool(before.strip(" \"'“«—–-¿¡(")) and not re.search(r"[.!?…:;«\"“‘(¡¿—–]$|(^|\s)-$", before)
 
 
 # A CAPITAL WITH A COMMON MEANING (S-day-names): the dictionary's first sense for it names a day, a month, a language,
@@ -3545,8 +3563,10 @@ def _names(code, words, R, L, gram, known=None):
         # common word of the dictionary: the word as written or a form of it the form table lists (Himbeeren:
         # Himbeere's plural, which UDPipe calls PROPN), or the analyzer's lemma, a headword of the dictionary that
         # is no name.  A word the dictionary also has as a name keeps the parse's witness (named, below)
-        opens = i == 0 or prev is None or prev["_stop"] or w.get("_char_before", "") in "—–«\"“‘'¡¿(" or \
-            prev["word"] in ("—", "–", "«", "\"", "“", "¡", "¿", "(") or \
+        # (an opening sign before it: a quote, ¡ ¿, a bracket, the dialogue's dash, -Mireu.-)
+        signed_open = w.get("_char_before", "") in "—–«\"“‘'¡¿(" or bool(w.get("_dash_before")) or \
+            (prev is not None and prev["word"] in ("—", "–", "«", "\"", "“", "¡", "¿", "("))
+        opens = i == 0 or prev is None or prev["_stop"] or signed_open or \
             (len(w["word"]) > 1 and w["word"].isupper())         # (a heading in capitals: EGUA, JUTGE)
         common = dict_word or (whole and any((h.get("pos") or "") not in NAME_POS and _form_fits(h, w)
                                              for h in hits)) or \
@@ -3558,8 +3578,9 @@ def _names(code, words, R, L, gram, known=None):
         # a name written onto another name with a hyphen is one name with it, whatever the
         # dictionary has (Hohen-Cremmen: no «hoch»)
         hyphened = cased and any(
-            x is not None and (x is nxt and nxt.get("_char_before") == "-" or
-                               x is prev and w.get("_char_before") == "-") and x["word"][:1].isupper() and
+            x is not None and (x is nxt and nxt.get("_char_before") == "-" and not nxt.get("_dash_before") or
+                               x is prev and w.get("_char_before") == "-" and not w.get("_dash_before")) and
+            x["word"][:1].isupper() and
             (any((pw.upos or "") == "PROPN" for pw in x.get("_parse") or ()) or
              not _looked_up(code, x["word"], None).get("hits"))
             for x in (prev, nxt))       # (the other half a name too: the parse's, or a capital no dictionary has)
@@ -3579,13 +3600,15 @@ def _names(code, words, R, L, gram, known=None):
         # آمدن's past before it is Amed)
         # beside a name: a word whole in no dictionary (هری پاتر: پاتر is no پا + تر), or in a cased script a
         # capital inside the sentence that the dictionary has only in lower case (Maria Rossi, il signor Bianchi)
-        beside = prev is not None and prev.get("_name") and not prev["_stop"]
+        # (never across an opening sign: en València- ¡Mireu is València alone)
+        beside = prev is not None and prev.get("_name") and not prev["_stop"] and not signed_open
         # WHY IT IS A NAME (the unit's name_by), the first witness of: the dictionary's name entry, a title, the
         # analyzer, beside another name, the caller's names (the translation's capitals), else a guess
         why = "entry" if (cap_named or bool(named and named[0] is hits[0] and
                                             ((cased and not nouns_capped) or len(named) == len(hits)))) else \
             "title" if titled else "propn" if propn else ""        # (propn: the parse's, as weighed above)
-        inner_cap = cased and i > 0 and not prev["_stop"] and w["word"][:1].isupper() and not named \
+        inner_cap = cased and i > 0 and not prev["_stop"] and not signed_open and w["word"][:1].isupper() and \
+            not named \
             and not any((h.get("headword") or "")[:1].isupper() for h in hits) and not (nouns_capped and hits)
         # (where there are no capitals, only a word the dictionary has nothing for: دستش, توی beside هری are words)
         plain = "\u200c" not in w["word"] and not w["word"].endswith(("\u0650", "\u0654"))
@@ -3637,6 +3660,27 @@ def _form_fits(h, w):
     cases = {c for c in _NOTE_CASES if c in (h.get("note") or "")}
     want = {CASE_OF_RELATION.get(pw.relation or "") for pw in w.get("_parse") or ()} - {None}
     return not cases or not want or bool(cases & want)
+
+
+# a parse's class that names a common word, never a name's (PROPN) nor an unread one (X)
+COMMON_UPOS = ("NOUN", "ADJ", "VERB", "ADV")
+
+
+def _parse_reads_common(code, w, L):
+    """Does the parse read the word as a common word the dictionary has: a reading of COMMON_UPOS whose lemma, bare of
+    its vowel marks, the look-up finds as a word that is no name (الفضائل: NOUN فَضِيلَة, virtue)?  Where the parse
+    also reads it PROPN, no."""
+    tok = w.get("_token")       # the syntax's reading and the token's own (its morphology: فَضِيلَة)
+    ps = list(w.get("_parse") or ()) + list(getattr(tok, "words", ()) or ())
+    if any((pw.upos or "") == "PROPN" for pw in ps):
+        return False
+    for pw in ps:
+        if (pw.upos or "") in COMMON_UPOS and pw.lemma:
+            lem = "".join(ch for ch in unicodedata.normalize("NFC", pw.lemma) if unicodedata.category(ch) != "Mn")
+            if len(lookup._fold(lem, L)) >= 2 and any((h.get("pos") or "") not in NAME_POS
+                                                    for h in _looked_up(code, lem, None).get("hits") or ()):
+                return True
+    return False
 
 
 def _parse_lemma_common(code, w, L):
@@ -5946,6 +5990,8 @@ def _grade(code, out, words, lex, L):
             for p in lookup._fold(pw.lemma or "", L).split("#")) for pw in w.get("_parse") or ())
         if hit is None and u["kind"] != "grammar":
             grade = "guessed"
+            if not u.get("entry") and _parse_reads_common(code, w, L):
+                u["common"] = True      # a common word whose entry was not found: no name to count (الفضائل)
         elif same and (via in ("", "as written") or via.startswith("without the marks")):
             grade = "exact"
         elif parsed:
