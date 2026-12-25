@@ -1007,6 +1007,50 @@ try {
      'and the sheet closed, it goes on');
   await yt.context().close();
 
+  // ---- a finger's cloud stays (a0.8.7): a computer with a touch screen AND a mouse.  The hover OPEN asks
+  // hoverPointer() and the CLOSE did not: after a finger's tap the browser puts the mouse back where it last was
+  // and sends the tapped word a mouseout from there, which closed the finger's cloud 120 ms after it opened (the
+  // reader's document mouseout and its cloud's mouseleave; the player's word and cloud mouseleave).  Old: in every
+  // release since the first.  Both now ask; with the mouse alone nothing changes (the hover close, below at 1280)
+  console.log('a finger\'s cloud stays: a touch screen with a mouse');
+  const TOUCHTOP = {viewport: {width: 1280, height: 800}, hasTouch: true};
+  const mouseFirst = async page => { await page.mouse.move(640, 12); await page.mouse.down(); await page.mouse.up(); await sleep(150); };
+  const fin = await pageFor(TOUCHTOP, 'browser', 'finger cloud, reader');
+  await openReader(fin, '/books/persian/mini-fa/reader/', true);
+  const fw = fin.locator('main .p1 .w').first();
+  await fw.evaluate(e => e.scrollIntoView({block: 'center'})); await sleep(300);
+  await mouseFirst(fin);                                    // the mouse pressed somewhere else first
+  await fw.tap();
+  await until(fin, () => !document.getElementById('cloud').hidden, null, 'the tapped word\'s cloud');
+  await sleep(450);
+  assert(await fin.evaluate(() => !document.getElementById('cloud').hidden), 'the reader: a tapped word\'s cloud is still open 450 ms later');
+  await fin.context().close();
+  const fv = await pageFor(TOUCHTOP, 'browser', 'finger cloud, player');
+  await fv.goto(B + `/youtube/v/${VIDEO}/`);
+  await fv.waitForFunction(() => window.ParsehPlayer && ParsehPlayer.ready(), null, {timeout: 20000});
+  const vw = fv.locator('#segs .seg .w').first();
+  await vw.evaluate(e => e.scrollIntoView({block: 'center'})); await sleep(300);
+  await mouseFirst(fv);
+  await vw.tap();
+  await until(fv, () => !document.getElementById('cloud').hidden, null, 'the tapped word\'s cloud, the player');
+  await sleep(450);
+  assert(await fv.evaluate(() => !document.getElementById('cloud').hidden), 'the player: a tapped word\'s cloud is still open 450 ms later');
+  await fv.context().close();
+  // with the mouse alone the hover close is as it was: over a word the cloud opens, off it the cloud goes
+  for (const [what, open] of [['the reader', async q => { await openReader(q, '/books/persian/mini-fa/reader/', true); return q.locator('main .p1 .w').first(); }],
+                              ['the player', async q => { await q.goto(B + `/youtube/v/${VIDEO}/`);
+                                await q.waitForFunction(() => window.ParsehPlayer && ParsehPlayer.ready(), null, {timeout: 20000});
+                                return q.locator('#segs .seg .w').first(); }]]) {
+    const q = await pageFor(DESK, 'browser', 'mouse cloud, ' + what);
+    const w = await open(q);
+    await w.evaluate(e => e.scrollIntoView({block: 'center'})); await sleep(300);
+    await w.hover();
+    await until(q, () => !document.getElementById('cloud').hidden, null, what + ': the hovered word\'s cloud');
+    await q.mouse.move(640, 790); await sleep(450);
+    assert(await q.evaluate(() => document.getElementById('cloud').hidden), what + ': with a mouse, the cloud goes when the mouse leaves the word');
+    await q.context().close();
+  }
+
   // ---- g) right to left: Persian, a book
   console.log('the sheet, right to left: a Persian book');
   const book = await pageFor(PHONE, 'mobile', 'book sheet');
