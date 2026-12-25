@@ -290,3 +290,14 @@ class APersianLineOfSynonymsUnderItsPartOfSpeech(unittest.TestCase):
         self.assertEqual(self.senses("حبشه", "===اسم===\n[[رده:اسم‌های فارسی]]\n"), [])
         self.assertEqual(self.senses("علامت", "===اسم===\n[[segnale]]\n"), [])
         self.assertEqual(self.senses("کاکه", "===اسم===\n# جوانمرد.\n[[راد]]\n"), [("noun", ["جوانمرد."])])
+
+
+class ACatalanDefinitionThatMentionsAWord(unittest.TestCase):
+    """M24 (round three, the raw pages of the no_definition class): pel and pels, the contractions of per with el and
+    els, define themselves in {{def-meta|Contracció entre la preposició {{m|ca|per}} i l'article {{m|ca|el}}.}}: the
+    mention {{m|ca|X}} inside is the word X, and the definition is read (113 such definitions in the dump)."""
+
+    def test_the_mention_inside_a_definition(self):
+        got = senses("ca", "pel", "== {{-ca-}} ==\n=== Contracció ===\n{{entrada|ca|contracció|g=m|plural|pels}}\n\n"
+                                  "# {{def-meta|Contracció entre la preposició {{m|ca|per}} i l'article {{m|ca|el}}.}}\n")
+        self.assertEqual(got, [("adp", ["Contracció entre la preposició per i l'article el."])])
