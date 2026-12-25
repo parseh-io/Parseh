@@ -6,6 +6,8 @@
  "app_restart": "its own computer server: the port written into config/network.json first, SIGKILLed and started again on the same port, which startServer cannot do",
  "app_settings": "its own proof runs the checks against broken files and takes their verdicts back (results.splice), which the toolbox's record cannot; and an own until that answers on its timeout",
  "app_takebar": "18 unexplained settle sleeps between gestures, each needing its own thing to wait for, and an own until whose timeout is used as a value: a redesign of its waits",
+ "guide_shots": "a picture-taking tool: 41 fixed pauses are its framing (each lets an animation stand before a screenshot) and it boots a second hub over a copy mid-run; moving it means rewriting it",
+ "mobile_pages": "stops and restarts the hub on the SAME port (the phone's pages and service worker keep the origin): the launcher binds a new port each start",
  "phone_clouds": "62 fixed sleeps of 0.5-3.7 s with no reason (animations, history navigation): each would need its own wait, a rewrite",
  "reach": "stops and restarts its own hub on the same port (hubStart/hubStop, SIGSTOP/SIGCONT of its pid): startServer cannot restart on a port"
 }
