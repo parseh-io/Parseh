@@ -11227,6 +11227,8 @@ def main():
         # a0.7.1 4B: the recorder page a headless Chromium opens is this server's own, on localhost
         syncjobs.LOCAL_BASE = "http://127.0.0.1:%d" % (RUN["port"] or network.port())
         syncjobs.register()                     # its ops now; its loop after the bind (sync_after_bind)
+        import owncopy                          # a0.8.7: a dictionary in its own language copied on request
+        owncopy.register()                      # (docs/dictionary.md "A copy from a paired computer")
         _SYNC_START["jobs"] = True
         # "make this computer identical to <partner>" lists, then cancels, the jobs THIS computer asked
         # and that are still open (lib/syncrules.py JOBS / CANCEL_JOBS; integration of lanes C and D)
