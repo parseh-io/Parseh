@@ -3855,6 +3855,7 @@ RULE_ONE_ANALYSIS = True                                         # line_parse as
 # before it was read as a book's, and stores fewer words "nothing decided" for the lists (5 of 54 on 300 sentences
 # of the fa-en pack); the gaps and the readings stored are the same.  ON until the coordinator chooses.
 RULE_ASSEMBLY_ANALYZER = True
+_HOW_ANALYZER = "analyzer"                                       # wordsound.HOW_ANALYZER (no import here)
 _LOOKED, _LOOKED_MAX = {}, 40000
 
 
@@ -3952,8 +3953,10 @@ def _sentence_reading(code, text, blank=None, readings=None, ezafe=None, choice=
         g = book.get((at, at + len(core)))
         if not g or (keep and at < keep[1] and at + len(core) > keep[0]):
             return tr, more, info
-        if letters is not None and not tr and g.get("how") == "letters":
-            letters.append(at)                                   # line_gaps: read only by its letters
+        if letters is not None and not tr and g.get("how") in ("letters", _HOW_ANALYZER):
+            letters.append(at)                                   # line_gaps: read only by its letters, or only by
+            # the analyzer: still a gap of the line a device without it draws, so the pack stores the analyzer's
+            # reading in `reading` (the a0.8.6 promise: the analyzer changes the readings, and nothing else)
         tr2, more2, info2 = _as_book(g, tr, more, info)
         if tr2 != tr and spots and spots[-1][0] == at:
             spots[-1] = (spots[-1][0], spots[-1][1], tr2)
