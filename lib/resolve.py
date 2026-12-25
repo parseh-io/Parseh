@@ -417,8 +417,11 @@ def _label(route):
 
 # ---------------------------------------------------------------- the answer
 
-def find(code, form, *, sources=None, variety=None, analyze=True):
-    """[Candidate] of `form` in every dictionary of `code` (see the module's head for the steps and the stop rule)."""
+def find(code, form, *, sources=None, variety=None, analyze=True, forms_too=False):
+    """[Candidate] of `form` in every dictionary of `code` (see the module's head for the steps and the stop rule).
+    forms_too: an own source that holds the form as written (or by a variant) gives its own form rows beside it --
+    French est the word AND a form of être, as owndict.entries' via_forms has always given; a form row is the
+    dictionary's own statement, so it is no guess, and the stop rule is about guesses."""
     form = (form or "").strip()
     if not form:
         return []
@@ -448,6 +451,11 @@ def find(code, form, *, sources=None, variety=None, analyze=True):
             got = got or guesses
         if not got:
             got = _forms(code, key, kind, x, c, form, engine, [])
+        elif forms_too and kind == "own":
+            # the source's OWN form rows only, as the present reader gives them: the engine's form tables beside a
+            # word are its conjugation tables' auxiliaries (German haben, a "form" of 8,466 verbs) and pronouns
+            ids = {cd["id"] for cd in got}
+            got = got + [cd for cd in _own_form_rows(code, key, x, c, form, [], set()) if cd["id"] not in ids]
         if not got and analyze:
             for lemma in _lemmas(lc, form):
                 got = [dict(cd, depth=ANALYZER, how=[_step("analyzer", "lemma %s" % lemma)] + cd["how"][1:])

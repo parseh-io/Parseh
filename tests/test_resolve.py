@@ -220,5 +220,44 @@ class Persian(Own):
                              [("کتاب", "peel")])
 
 
+
+class AWordThatIsAlsoAForm(Own):
+    """French est is a word (east) and a form row of être; the present reader gives both (via_forms), and the
+    resolver must too: a form row is the dictionary's own statement, not a guess, so a word found as written keeps
+    the lemmas its source says it is a form of where the caller asks for forms (forms_too; owndict.entries with
+    via_forms, 12-25: est -> être, ist -> sein, ha -> avere, sono -> essere were lost under the stop rule)."""
+
+    def setUp(self):
+        super().setUp()
+        import analyzer
+        p = mock.patch.object(analyzer, "available", return_value=False)
+        p.start()
+        self.addCleanup(p.stop)
+        w = owndict.Writer(owndict.path_for("fr.wiktionary"), "fr")
+        for word, gloss in (("est", "Point cardinal."), ("être", "Exister."), ("maison", "Bâtiment.")):
+            w.add({"word": word, "pos": "noun" if word != "être" else "verb", "senses": [sense(gloss)]})
+        w.form("est", "être", ["third-person", "singular", "present"])
+        w.form("maisons", "maison", ["plural"])
+        w.close({"name": "French Wiktionary", "rules": "3", "language": "fr"})
+
+    def heads(self, form, **kw):
+        return sorted((c["headword"], c["how"][-1]["step"]) for c in resolve.find("fr", form, analyze=False, **kw))
+
+    def test_the_form_rows_come_beside_the_word_when_asked(self):
+        self.assertEqual(self.heads("est"), [("est", "as-written")])
+        self.assertEqual(self.heads("est", forms_too=True), [("est", "as-written"), ("être", "form-row")])
+        self.assertEqual(self.heads("maisons", forms_too=True), [("maison", "form-row")])
+        self.assertEqual(self.heads("maison", forms_too=True), [("maison", "as-written")])
+        # beside a word, the source's own form rows only: never the engine's tables (haben, a form of 8,466 verbs)
+        with mock.patch.object(resolve, "_engine_form_heads", return_value=[(1, "maison", "")]):
+            self.assertEqual(self.heads("est", forms_too=True), [("est", "as-written"), ("être", "form-row")])
+
+    def test_the_reader_through_the_resolver_gives_what_the_present_reader_gives(self):
+        for vf in (True, False):
+            present = sorted((e["headword"], e["via"]) for e in owndict.entries("fr", "est", via_forms=vf))
+            with mock.patch.object(resolve, "OWN_READER", True):
+                through = sorted((e["headword"], e["via"]) for e in owndict.entries("fr", "est", via_forms=vf))
+            self.assertEqual(through, present, vf)
+
 if __name__ == "__main__":
     unittest.main()

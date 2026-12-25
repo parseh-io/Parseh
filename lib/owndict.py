@@ -1299,7 +1299,7 @@ def _resolved(code, word, via_forms):
     import resolve
     own = ["%s.%s" % (code, x["key"]) for x, _c in _open(code)]
     out = []
-    for cd in resolve.find(code, word, sources=own):
+    for cd in resolve.find(code, word, sources=own, forms_too=via_forms):
         if not via_forms and cd["depth"] > resolve.AS_WRITTEN:
             continue
         e = entry(code, cd["id"])
