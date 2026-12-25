@@ -186,6 +186,9 @@ def _engine_heads(c, word):
     return [(eid, h) for eid, h in c.execute("SELECT id, headword FROM entry WHERE headword = ? ORDER BY id", (word,))]
 
 
+_ONLY_A_SPELLING = r"(?i)(?:|canonical|alternative(?: spelling| form)?)"     # a bilingual form row's note: no form
+
+
 def _engine_form_heads(c, word):
     return [(eid, h, note) for eid, h, note in c.execute(
         "SELECT e.id, e.headword, x.note FROM form x JOIN entry e ON e.id = x.entry_id WHERE x.form = ? "
@@ -250,6 +253,11 @@ def rules(code):
     """The language's rules for this module, lib/lang/<code>.lookup.json's "resolve" ({} where it says none):
     "bilingual_word_stops"  the bilingual dictionary holding the form as a word of its own: no analyzer lemma answers
                             for it in an own source (find);
+    "form_before_spelling"  where an own source holds the form only through a spelling that changes it (Persian
+                            اون: آون), the word the bilingual dictionary says the form AS WRITTEN is a form of comes
+                            first (find, M10; never Arabic, whose unvowelled spelling is the word as written);
+    "letter_name"           a regular expression: an entry whose first sense matches is a letter's name, shown after
+                            every word's at the door (shown_order: Spanish ve after ir and ver);
     "form_note_refused"     a regular expression: a bilingual form row whose note matches is no word written alone
                             and is not followed (_forms);
     "analyzer_longest_stem" {"strip": the infinitive's ending}: the analyzer's lemma whose stem covers most of the
@@ -858,6 +866,24 @@ def find(code, form, *, sources=None, variety=None, analyze=True, forms_too=Fals
                 best[key] = got
             continue
         got = _written(code, key, kind, x, c, form, [])
+        if got and kind == "own" and engine is not None and rules(code).get("form_before_spelling") \
+                and not _engine_heads(engine, form) and all(
+                (cd["how"] or [{}])[-1].get("step") == "spelling"
+                and cd["headword"].casefold() != form.casefold() for cd in got):
+            # M10 (round one, 12-25 evening): this source holds the form only through a spelling that changes it
+            # (Persian اون: آون, an oven, by the madda fold); the bilingual dictionary says what the form AS WRITTEN
+            # is a form of (آن), and holds no word written so itself (آخر, کره, علی are words there, and the spelling
+            # here is that word).  That word's entries here come first, the spelling after: nothing is taken away.
+            # Not where the bilingual rows lead to the spelling's own entry too (آنها: آن‌ها, which the spelling
+            # reached), nor through a row that says only that the form is another spelling of a word (آشکار:
+            # آشکارا, "alternative"): a spelling, not a form, and the spelling here is as good
+            ids = {cd["id"] for cd in got}
+            bil = [cd for cd in _forms(code, key, kind, x, c, form, engine, [])
+                   if (cd["how"] or [{}])[-1].get("step") == "bilingual-form"]
+            heads = {_fold(code, h) for _e, h, note in _engine_form_heads(engine, form)
+                     if not re.fullmatch(_ONLY_A_SPELLING, (note or "").strip())}
+            if not any(cd["id"] in ids for cd in bil):
+                got = [cd for cd in bil if _fold(code, cd["headword"]) in heads] + got
         read = None             # the word whose analyzer reading chose among this source's candidates
         if not got:
             guesses = []
@@ -994,6 +1020,7 @@ _CLOSED = {"adp": ("adp", "prep", "postp", "contraction"), "cconj": ("cconj", "s
            "sconj": ("cconj", "sconj", "conj"), "det": ("det", "article"), "pron": ("pron",),
            "aux": ("verb", "aux"), "part": ("part", "particle")}
 _LETTER = frozenset(("sym", "symbol", "letter", "character"))
+_ABBREV = frozenset(("abbrev", "abbreviation", "initialism", "acronym", "contraction symbol"))
 
 
 def shown_order(code, form, entries):
@@ -1003,7 +1030,9 @@ def shown_order(code, form, entries):
     an article, a pronoun, an auxiliary, a particle), the entries of that lemma and class first (Spanish y, the
     conjunction before the letter; Italian sono, essere the verb before sono the noun); (2) a letter's entry (one
     character) after every word's; (3) an entry written as the word before one reached through a spelling that
-    changes more than its capitals (Persian از before آز), the two trading places only with each other.  Otherwise
+    changes more than its capitals (Persian از before آز), the two trading places only with each other.  An
+    abbreviation's entry, and a letter's name where the language's rules say how one reads ("letter_name"), go with
+    the letters (M12).  Otherwise
     the order find gave."""
     if len(entries) < 2:
         return entries
@@ -1017,9 +1046,18 @@ def shown_order(code, form, entries):
         if u in _CLOSED:
             closed.append((_fold(code, l), _CLOSED[u]))
 
+    named = rules(code).get("letter_name")
+
     def letter(e):
-        # a letter's entry: of a letter's part of speech AND one character (Persian tags حرف, its function words, sym)
-        return (e.get("pos") or "").lower() in _LETTER and len(e.get("headword") or "") == 1
+        # a letter's entry: of a letter's part of speech AND one character (Persian tags حرف, its function words, sym);
+        # an abbreviation's (Italian ha, the hectare's symbol, after avere); one whose first sense the language's data
+        # names a letter's name (rules' "letter_name": Spanish ve, the letter, after ir and ver)
+        pos = (e.get("pos") or "").lower()
+        if pos in _LETTER and len(e.get("headword") or "") == 1 or pos in _ABBREV:
+            return True
+        s0 = (e.get("senses") or [{}])[0] or {}
+        first = s0.get("definition") or s0.get("gloss") or ""
+        return bool(named and re.search(named, first))
 
     def rank(e):
         pos = (e.get("pos") or "").lower()

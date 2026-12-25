@@ -565,8 +565,9 @@ class TheAnalyzersReadingChoosesAmongHomographs(Own):
                 ("es", (("mi", "noun"), ("fría", "noun"), ("frío", "adj")), (("fría", "frío"),)),
                 ("tr", (("yemek", "noun"), ("yemek", "verb"), ("yeme", "noun")), (("yemem", "yemek"), ("yemem", "yeme")))):
             w = owndict.Writer(owndict.path_for("%s.wiktionary" % code), code)
-            for word, pos in rows:
-                w.add({"word": word, "pos": pos, "senses": [sense("%s, %s." % (word, pos))]})
+            for row in rows:
+                word, pos = row[:2]
+                w.add({"word": word, "pos": pos, "senses": [sense(row[2] if len(row) > 2 else "%s, %s." % (word, pos))]})
             for f, lemma in forms:
                 w.form(f, lemma, [])
             w.close({"name": "Wiktionary", "rules": "2", "language": code})
@@ -680,8 +681,9 @@ class TheAnalyzersReadingOfTheWordAsItselfChooses(Own):
             self.addCleanup(p.stop)
         for code, rows, forms in self.ROWS:
             w = owndict.Writer(owndict.path_for("%s.wiktionary" % code), code)
-            for word, pos in rows:
-                w.add({"word": word, "pos": pos, "senses": [sense("%s, %s." % (word, pos))]})
+            for row in rows:
+                word, pos = row[:2]
+                w.add({"word": word, "pos": pos, "senses": [sense(row[2] if len(row) > 2 else "%s, %s." % (word, pos))]})
             for f, lemma in forms:
                 w.form(f, lemma, [])
             w.close({"name": "Wiktionary", "rules": "2", "language": code})
@@ -825,6 +827,31 @@ class TheDoorShowsTheWordAsItsClassReadsIt(TheAnalyzersReadingOfTheWordAsItselfC
 
     test_the_word_read_as_itself = test_the_word_read_as_another_lemma = None
     test_never_after_a_pronoun_after_a_hyphen = test_without_the_analyzer_nothing_changes = None
+
+
+class AnAbbreviationOrALettersNameAfterEveryWord(TheDoorShowsTheWordAsItsClassReadsIt):
+    """M12 (round one of the owner's order, 12-25 evening): typed alone, Italian ha showed the hectare's symbol before
+    avere, Spanish ve the letter's name before ir and ver.  An abbreviation's entry, and one whose first sense the
+    language's data names a letter's name (rules' "letter_name"), go after every word's, as a letter's already did."""
+
+    READ = {}
+    ROWS = (("it", (("ha", "abbrev"), ("avere", "verb")), (("ha", "avere"),)),
+            ("es", (("ve", "noun", "Nombre de la letra v."), ("ir", "verb"), ("ver", "verb")),
+             (("ve", "ir"), ("ve", "ver"))))
+
+    def test_the_abbreviation_after_the_verb(self):
+        self.assertEqual(self.door("it", "ha"), [("avere", "verb"), ("ha", "abbrev")])
+
+    def test_the_letters_name_after_the_verbs(self):
+        self.assertEqual(self.door("es", "ve"), [("ir", "verb"), ("ver", "verb"), ("ve", "noun")])
+
+    def test_nothing_is_lost(self):
+        for code, w in (("it", "ha"), ("es", "ve")):
+            self.assertEqual(sorted(self.door(code, w)), sorted(self.door(code, w, quoted=False)))
+
+    test_a_conjunction_before_the_letter = test_an_auxiliary_by_its_verb = test_as_written_before_a_spelling = None
+    test_a_capital_is_no_spelling_the_door_can_tell = test_a_word_tagged_as_a_symbol_is_no_letter = None
+    test_a_content_word_keeps_the_dictionarys_order = test_the_lexicon_and_the_established_lookup_keep_the_order = None
 
 
 class AWordTypedAloneLosesNoReading(TheAnalyzersReadingOfTheWordAsItselfChooses):
@@ -1201,3 +1228,72 @@ class TheElidedWordsOfItalian(unittest.TestCase):
 
     def test_no_word_without_the_apostrophe_is_taken_apart(self):
         self.assertEqual(self.routes("dove"), [])
+
+
+class AFormRowOfTheWordAsWrittenBeforeASpelling(Own):
+    """M10 (round one of the owner's order, 12-25 evening): اون is written as it is said; the bilingual dictionary
+    lists it as a form of آن, the own dictionary holds only آون (an oven), reached through the madda fold.  The
+    dictionary's statement about the word as written comes first, the spelling after it; nothing is taken away."""
+
+    def setUp(self):
+        super().setUp()
+        import analyzer
+        p = mock.patch.object(analyzer, "available", return_value=False)
+        p.start()
+        self.addCleanup(p.stop)
+        resolve._LEMMAS.clear()
+        w = owndict.Writer(owndict.path_for("fa.wiktionary"), "fa")
+        w.add({"word": "آون", "pos": "noun", "senses": [sense("تنور.")]})
+        w.add({"word": "آن", "pos": "pron", "senses": [sense("اشاره به دور.")]})
+        w.close({"name": "Persian Wiktionary", "rules": "2", "language": "fa"})
+
+    def found(self, form, rows, pos=None):
+        engine = mock.MagicMock()
+        engine.execute.side_effect = lambda q, a=(): mock.MagicMock(
+            fetchone=mock.MagicMock(return_value=((pos or {}).get(a[0] if a else None, "pron"),)))
+        with mock.patch.object(resolve, "_sources", side_effect=lambda code, s: [
+                 ("fa", "engine", None, engine)] + [
+                 ("fa." + x["key"], "own", x, c) for x, c in owndict._open("fa")]), \
+             mock.patch.object(resolve, "_engine", return_value=[]), \
+             mock.patch.object(resolve, "_engine_heads", return_value=[]), \
+             mock.patch.object(resolve, "_engine_form_heads", side_effect=lambda c, f: rows.get(f, [])):
+            return [(c["headword"], c["how"][0]["step"]) for c in resolve.find("fa", form, analyze=False)]
+
+    def test_the_form_row_first_the_spelling_after(self):
+        self.assertEqual(self.found("اون", {"اون": [(7, "آن", "colloquial")]}),
+                         [("آن", "bilingual-form"), ("آون", "spelling")])
+
+    def test_a_language_whose_rules_say_nothing_keeps_the_spelling_alone(self):
+        # Arabic: the unvowelled form is the word as written, its "spelling" only the marks
+        with mock.patch.object(resolve, "rules", return_value={}):
+            self.assertEqual(self.found("اون", {"اون": [(7, "آن", "colloquial")]}), [("آون", "spelling")])
+
+    def test_without_a_form_row_the_spelling_alone(self):
+        self.assertEqual(self.found("اون", {}), [("آون", "spelling")])
+
+    def test_a_word_of_the_bilingual_dictionary_keeps_its_spelling_first(self):
+        # آخر is a word of the bilingual dictionary AND a form of آخور there: the spelling here is that word
+        engine = mock.MagicMock()
+        engine.execute.return_value.fetchone.return_value = ("pron",)
+        with mock.patch.object(resolve, "_sources", side_effect=lambda code, s: [
+                 ("fa", "engine", None, engine)] + [
+                 ("fa." + x["key"], "own", x, c) for x, c in owndict._open("fa")]), \
+             mock.patch.object(resolve, "_engine", return_value=[]), \
+             mock.patch.object(resolve, "_engine_heads", side_effect=lambda c, f: [(3, f)] if f == "اون" else []), \
+             mock.patch.object(resolve, "_engine_form_heads",
+                               side_effect=lambda c, f: [(7, "آن", "colloquial")] if f == "اون" else []):
+            got = [(c["headword"], c["how"][0]["step"]) for c in resolve.find("fa", "اون", analyze=False)]
+        self.assertEqual(got, [("آون", "spelling")])
+
+    def test_a_word_as_written_takes_no_form_row(self):
+        self.assertEqual(self.found("آون", {"آون": [(7, "آن", "")]}), [("آون", "as-written")])
+
+    def test_a_row_that_names_another_spelling_is_no_form(self):
+        # آشکار: آشکارا, "alternative": a spelling of the word, and the spelling here is as good
+        for note in ("alternative", "alternative spelling", "", "canonical"):
+            self.assertEqual(self.found("اون", {"اون": [(7, "آن", note)]}), [("آون", "spelling")], note)
+
+    def test_rows_that_lead_to_the_spellings_own_entry_keep_it_first(self):
+        # آنها: the rows lead to آن‌ها, which the spelling reached, and to آن (plural): the spelling stands
+        self.assertEqual(self.found("اون", {"اون": [(5, "آون", "colloquial"), (7, "آن", "plural")]},
+                                    pos={5: "noun"}), [("آون", "spelling")])
