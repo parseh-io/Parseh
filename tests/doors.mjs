@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 import { chromium } from 'npm:playwright-core@1.52.0';
+import { assert, eq, until, sleep, done } from './lib/check.mjs';
 import { Buffer } from 'node:buffer';
 // Run: CHROME_BIN=/path/to/chrome deno run --allow-all tests/doors.mjs
 // Everything from the page and nothing from a terminal: two doors that used
@@ -21,21 +22,6 @@ async function py(code, ...args) {
   const o = await new Deno.Command(PY, {args: ['-c', code, ...args], stdout: 'piped', stderr: 'piped'}).output();
   if (!o.success) throw Error(td.decode(o.stderr) || td.decode(o.stdout));
   return td.decode(o.stdout);
-}
-const assert = (v, m) => { if (!v) throw Error(m); };
-const eq = (got, want, m) => {
-  if (JSON.stringify(got) !== JSON.stringify(want))
-    throw Error(m + ': got ' + JSON.stringify(got) + ' want ' + JSON.stringify(want));
-};
-const sleep = ms => new Promise(r => setTimeout(r, ms));
-async function until(fn, what, ms = 15000) {
-  const t = Date.now();
-  for (;;) {
-    const v = await fn();
-    if (v) return v;
-    if (Date.now() - t > ms) throw Error('timed out: ' + what);
-    await sleep(50);
-  }
 }
 const MIME = {html: 'text/html', js: 'text/javascript', css: 'text/css', json: 'application/json'};
 async function file(route, path) {
@@ -253,3 +239,4 @@ assert(!errors.length, 'page errors: ' + errors.join('; '));
   await browser.close();
   await Deno.remove(TMP, {recursive: true}).catch(() => {});
 }
+done();

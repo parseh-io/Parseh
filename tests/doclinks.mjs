@@ -28,46 +28,17 @@
 //   SHOTS=<dir> saves screenshots of the dialog (desktop and phone)
 import {chromium} from 'npm:playwright-core@1.52.0';
 import {Buffer} from 'node:buffer';
+import { assert, until, failed, sleep, done } from './lib/check.mjs';
+import { startServer } from './lib/server.mjs';
 
 const root = await Deno.realPath(new URL('..', import.meta.url));
 const python = Deno.env.get('PARSEH_PYTHON') || 'python3';
 const SHOTS = Deno.env.get('SHOTS') || '';
-let passed = 0;
-const assert = (v, m) => { if (!v) throw Error('FAIL: ' + m); passed++; console.log('  ok', m); };
-const sleep = ms => new Promise(r => setTimeout(r, ms));
-async function until(fn, what, ms = 8000) {
-  const end = Date.now() + ms;
-  for (;;) {
-    let v;
-    try { v = await fn(); } catch (_) { v = false; }
-    if (v) return v;
-    if (Date.now() > end) throw Error('FAIL: timed out: ' + what);
-    await sleep(60);
-  }
-}
 
-async function startHarness() {
-  const proc = new Deno.Command(python, {args: [root + '/tests/doclinks_harness.py'], cwd: root,
-                                         stdout: 'piped', stderr: 'piped'}).spawn();
-  const log = [];
-  (async () => {
-    const r = proc.stderr.pipeThrough(new TextDecoderStream()).getReader();
-    for (;;) { const {value, done} = await r.read(); if (done) break; log.push(value); }
-  })();
-  const reader = proc.stdout.pipeThrough(new TextDecoderStream()).getReader();
-  let buf = '', info = null;
-  while (!info) {
-    const {value, done} = await reader.read();
-    if (done) throw Error('harness exited before READY:\n' + buf + log.join(''));
-    buf += value;
-    const m = buf.match(/READY (\{.*\})\n/);
-    if (m) info = JSON.parse(m[1]);
-  }
-  (async () => { for (;;) { const r = await reader.read(); if (r.done) break; } })();
-  return {proc, info, log};
-}
+// the harness through the one launcher: it binds its own port and says READY {json}
+const startHarness = () => startServer({harness: 'tests/doclinks_harness.py', args: [], ready: 'READY'});
 
-const {proc, info, log} = await startHarness();
+const proc = await startHarness(), info = proc.info;
 const origin = `http://127.0.0.1:${info.port}`, S = info.studio, N = info.notes;
 const D = info.docs;
 const api = async (method, path, body) => {
@@ -344,8 +315,7 @@ try {
   assert(st.fields[1].key === 'incoming:new' && /being added/.test(st.fields[1].label),
          'Paste: the pasted document is the one being added');
   await page.click('.names-modal [data-x="cancel"]');
-  await until(async () => (await page.$eval('.modal textarea', e => e.value).catch(() => '')) === pasted,
-              'cancelling brings the paste back, text and all');
+  await until(async () => (await page.$eval('.modal textarea', e => e.value).catch(() => '')) === pasted, 'cancelling brings the paste back, text and all');
   assert(true, 'cancelling brings the paste back, text and all');
   await page.click('.modal [data-x="ok"]');
   await page.waitForSelector('.names-modal');
@@ -548,13 +518,11 @@ try {
   await tab1.close(); await tab2.close();
 
   assert(!errors.length, 'no script error on any page: ' + errors.join(' | '));
-  console.log(`\n${passed} passed`);
 } catch (e) {
-  console.error(e.message);
-  console.error(log.join('').slice(-3000));
-  Deno.exitCode = 1;
+  failed(e.message);
+  console.error(proc.log().slice(-3000));
 } finally {
   await browser.close();
-  try { proc.kill('SIGTERM'); } catch (_) { /* gone */ }
-  await proc.status;
+  await proc.stop();
 }
+done();
