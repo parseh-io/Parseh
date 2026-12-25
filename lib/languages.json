@@ -953,6 +953,7 @@
       {"key": "moe", "name": "Revised Mandarin Chinese Dictionary (Ministry of Education, Taiwan)",
        "what": "Chinese words explained in Chinese, in traditional characters, as the Ministry wrote them",
        "format": "moe-revised",
+       "derive": false,
        "url": "https://language.moe.gov.tw/001/Upload/Files/site_content/M0001/respub/download/dict_revised_2015_20260929.zip",
        "revision": "2015_20260929",
        "size": 30615676,

@@ -188,6 +188,11 @@ The language's own dictionary, read through `lib/owndict.py`. The tables are `di
 rebuilt file numbers anew, so whatever keeps an entry (the lexicon) keeps its headword and sense number beside the id
 and finds it again by them. A variety has no source of its own. **It does not peel**: pass it the lemma (the
 look-up's or the analyzer's), not the running word.
+**A source marked `"derive": false`** on its record in `lib/languages.json` (`zh.moe`, the Ministry's dictionary,
+CC BY-ND 3.0 TW) is quoted, never derived from: the Dictionary door shows its entries whole as the Ministry wrote
+them, with its credit, and nothing that COMPOSES (the lexicon's candidate senses and their equivalents, the resolver's
+`OWN_READER` callers, a pack, an export) takes anything from it. Every such caller asks the flag; asking whether a word
+HAS an entry, and of which part of speech, takes nothing and is allowed.
 
 ```python
 owndict.available(code)            # can it be read (code may be a variety's key)

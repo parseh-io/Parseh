@@ -306,6 +306,25 @@ class Compile(unittest.TestCase):
         self.assertEqual(self.eq(self.by(ss, "bilingual", 1)), [("faucet", 4, ["bilingual"]), ("tap", 4, ["bilingual"])])
         self.assertEqual(self.eq(self.by(ss, "bilingual", 2)), [("milk", 3, ["bilingual", "en-tables"])])
 
+    def test_a_source_whose_licence_forbids_derivatives_gives_the_lexicon_nothing(self):
+        # zh.moe (CC BY-ND 3.0 TW, the coordinator 2026-12-25): an own source marked "derive": false is quoted whole
+        # by the Dictionary door and gives the engine nothing: no candidate sense, no equivalent from its
+        # definition's words, nothing stored; a free own source beside it still comes through
+        self.own()
+        c = self.db("fa.own.second.db", owndict.SCHEMA)
+        c.execute("INSERT INTO entry (id, word, folded, pos, kind) VALUES (1, 'شیر', 'شیر', 'noun', 'word')")
+        c.execute("INSERT INTO sense (id, entry_id, n, gloss) VALUES (1, 1, 0, 'دسته.')")
+        c.commit()
+        c.close()
+        rec = [{"key": "wiktionary", "name": "w", "format": "kaikki", "derive": False},
+               {"key": "second", "name": "s", "format": "kaikki"}]
+        with mock.patch.object(owndict, "_declared", lambda code: [dict(x) for x in rec] if code == "fa" else []):
+            ss = LX.senses("fa", "en", "شیر")
+        own = [s for s in ss if s["origin"] == "own"]
+        self.assertTrue(own, "the free source's sense comes through")
+        self.assertEqual({s["entry"].split(":")[0] for s in own}, {"fa.second"}, [s["entry"] for s in own])
+        self.assertNotIn("جانوری درنده از تیره گربه‌سانان", [s["definition"] for s in ss])
+
     def test_a_written_entry_fills_an_absence_only(self):
         # dict's trial (2026-12-23): an entry an LLM wrote once is read only where no source gives the unit English,
         # as its own source class "written" below every other; off, nothing changes (the stamp neither)
