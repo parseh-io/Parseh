@@ -141,9 +141,23 @@ class InAChild(unittest.TestCase):
             import sandbox
             known = sandbox.tracked()
             left, failed = [], []
+            # a file another module RUNS in its own namespace (exec(compile(<that file>)), as glossing.py runs
+            # lib/glossspan.py, "THE SEAM") is not a module: its names are that module's, read with it; found by
+            # reading the few lines before each exec(compile(
+            import re
+            run_in = set()
+            for d in dirs:
+                for p in glob.glob(os.path.join(root, d, "*.py")):
+                    lines = open(p, encoding="utf-8").read().splitlines()
+                    for i, ln in enumerate(lines):
+                        if "exec(compile(" in ln:
+                            for back in lines[max(0, i - 5):i + 1]:
+                                run_in.update(re.findall(r'"([A-Za-z_][A-Za-z0-9_]*)\\.py"', back))
             for d in dirs:
                 for p in sorted(glob.glob(os.path.join(root, d, "*.py"))):
                     name = os.path.basename(p)[:-3]
+                    if name in run_in:
+                        continue
                     try:
                         with contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(io.StringIO()):
                             m = importlib.import_module(name)

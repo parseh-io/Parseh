@@ -37,7 +37,7 @@ from pathlib import Path
 from unittest.mock import patch
 
 ROOT = Path(__file__).resolve().parents[1]
-for p in ("markdown/exlex", "markdown/app", "lib", "youtube/lib", "."):
+for p in ("tests", "markdown/exlex", "markdown/app", "lib", "youtube/lib", "."):    # tests: tests/hubcounts.py
     sys.path.insert(0, str(ROOT / p))
 import later                                                   # noqa: E402
 import prefs                                                   # noqa: E402
