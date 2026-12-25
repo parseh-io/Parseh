@@ -772,5 +772,27 @@ class ChineseEntries(unittest.TestCase):
         self.assertIsNone(G.vocabulary("zh", "en", "嗎", "嗎", None, {}))
 
 
+class NameNoEntry(unittest.TestCase):
+    """The vocabulary rule never speaks for a word the engine's own name detection calls a name (glossing._name_said:
+    units' kind or sort, the choice "name", a name sign, a spelling as a name), whatever the tagger says: ca «si en
+    Tom» (the vocabulary sample, 782.1), the personal article en + Tom tagged a function word, took the dictionary's
+    "tome" under GRAMMAR_VOC.  The word as the engine left it for _voc; a function word that is no name keeps the
+    rule's entry (the control)."""
+
+    def _w(self, chose):
+        u = {"kind": "word", "lemma": "Tom", "words": ["en", "Tom"], "span": [9, 15]}
+        return {"unit": u, "lemma": "Tom", "upos": "DET", "equivalent": "", "endings": [], "sound": "",
+                "senses_any": [{"text": "tome"}], "voc_rule": {"gloss": None, "base": None, "label": ""},
+                "evidence": {"chose": chose}}
+
+    def test_name_has_no_entry(self):
+        import glossing
+        self.assertEqual(glossing._voc("ca", self._w("name"), ""), "")
+
+    def test_function_word_keeps_the_rule(self):
+        import glossing
+        self.assertEqual(glossing._voc("ca", self._w("none"), ""), "\\dw{Tom}{} tome")
+
+
 if __name__ == "__main__":
     unittest.main()
