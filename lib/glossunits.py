@@ -5390,7 +5390,9 @@ def _fresh_dictionaries():
     with _DICT_LOCK, _ENTRIES_LOCK, _READS_LOCK:
         if stamp != _DICT_STAMP[0]:
             if _DICT_STAMP[0] is not None:
-                for cache in (_HI_POSSESSIVES, _GRAMMAR, _FA_HEADS, _ENTRIES, _PACKS, _LOOKED, _STRESSED, _VERBS,
+                # (only the caches filled lazily from the files; never a table built at import, as _HI_POSSESSIVES,
+                # which Hindi's recipe holds: emptied, मेरी lost its pronoun for good)
+                for cache in (_GRAMMAR, _FA_HEADS, _ENTRIES, _PACKS, _LOOKED, _STRESSED, _VERBS,
                               _CLOSED_PIECE, _COMPOUND_OF, _LEMMA_INDEX, _LIGHT, _READS):
                     cache.clear()
             _DICT_STAMP[0] = stamp
