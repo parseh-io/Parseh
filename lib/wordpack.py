@@ -2775,6 +2775,10 @@ class _Builder:
             self._join_said = {}
             if self.lk_conn is None:
                 self.lk_conn = lk._conn(L.key)
+        if self.lk_conn is None:
+            # NO DICTIONARY OF THE LANGUAGE, NO JOIN: a join is read from the dictionary (load_words joins only with
+            # one), and a build without it reads a chunk as it is written
+            return None
         nxt, suf, firsts, said = self._join_nxt, self._join_suf, self._join_firsts, self._join_said
         a, b = toks[i], toks[i + 1]
         if fs[i] in firsts:
