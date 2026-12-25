@@ -125,6 +125,8 @@ class CarriedWholeOrNotAtAll(unittest.TestCase):
         self.assertTrue(owndict.whole_only("zh.moe"))
         self.assertFalse(owndict.whole_only("zh.wiktionary"))
         self.assertFalse(owndict.whole_only("tr.kenet"))
+        # one key: the record's "derive": false, which lib/glosslexicon.py asks too (core, bcd912e3)
+        self.assertIs(owndict.declared("zh.moe")[1].get("derive"), False)
 
     def test_no_pack_export_or_sync_module_reads_an_own_dictionary(self):
         import re

@@ -186,12 +186,13 @@ def path_for(key):
 
 
 def whole_only(key):
-    """May an entry of this source be carried only whole, with its credit, or not at all?  True for a source whose
-    licence forbids derivatives (the Ministry's, CC BY-ND 3.0 TW): a pack, an export or a synced record that would
-    carry a cut gloss of it carries nothing of it (the coordinator's ruling of 12-25).  No code path carries an own
-    sense out of this computer today (tests/test_owndict_moe.py fails the day one does)."""
+    """May an entry of this source be carried only whole, with its credit, or not at all, and never derived from?
+    The ONE data key is its record's `"derive": false` in lib/languages.json (zh.moe, the Ministry's dictionary, CC
+    BY-ND 3.0 TW; docs/glossing.md "What dict gives (B)"): every caller that composes from an own source, carries one
+    in a pack, an export or a synced record, asks this, and nothing else (the coordinator's ruling of 12-25).  No code
+    path carries an own sense out of this computer today (tests/test_owndict_moe.py fails the day one does)."""
     _code, x = declared(key)
-    return "-ND" in ((x or {}).get("credit") or {}).get("licence", "").upper().replace(" ", "-")
+    return (x or {}).get("derive") is False
 
 
 def _download(key):
