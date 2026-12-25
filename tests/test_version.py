@@ -398,7 +398,7 @@ class DataFormats(unittest.TestCase):
             "texts/": ("parseh-texts", "parseh-sentences"),
             "config/": ("parseh-analysis", "parseh-prefs", "parseh-network", "parseh-languages", "parseh-digests",
                         "parseh-wheres", "parseh-updates", "parseh-latex", "parseh-prompts", "parseh-llm", "parseh-lm-likelihood", "parseh-speech",
-                        "parseh-backups", "parseh-drafts"),
+                        "parseh-backups", "parseh-drafts", "parseh-glosspace"),
             "texmf/": ("parseh-texmf",),
             "dict/": ("parseh-dictionary",),
             "corpus/": ("parseh-corpus",),
