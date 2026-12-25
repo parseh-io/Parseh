@@ -341,7 +341,7 @@ class Names(unittest.TestCase):
         return 0, len(recs) - 1
 
     def wait(self, tid):
-        end = time.time() + 30
+        end = time.time() + 180         # a deadline, not a measure: the whole fixture under a loaded machine
         while time.time() < end:
             t = tasks.get(tid)
             if t and t.get("state") in ("done", "stopped", "failed"):

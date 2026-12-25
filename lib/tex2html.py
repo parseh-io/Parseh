@@ -1017,9 +1017,17 @@ html[data-theme=dark] .hl-green{color:#6fbf8b}
 .row .gl .en{color:var(--dim)}
 /* THE QUIET MARK (a0.8.7, lib/glossdoubt.py): a gloss Parseh was not sure of is underlined with dots in the text's
    own dim colour -- nothing that shouts, readable in light and dark, and said in words in the chunk's cloud */
-.row.pz-doubt .gl .en,.cloud .en.pz-doubt{text-decoration:underline dotted;text-decoration-thickness:1px;
+.row.pz-doubt .gl .en,#cloud .en.pz-doubt{text-decoration:underline dotted;text-decoration-thickness:1px;
   text-underline-offset:3px;text-decoration-color:color-mix(in srgb,currentColor 70%,transparent)}
-.cloud .pz-doubtsay{font-size:12px;color:var(--dim);margin:2px 0 4px;font-style:italic}
+#cloud .pz-doubtsay,.row .pz-doubtline{font-size:12px;color:var(--dim);margin:2px 0 4px;font-style:italic}
+/* where a tap opens no cloud -- a narrow window of a computer's browser, where a tap plays the line -- the reason has
+   a door of its own: "why?" beside the marked gloss opens the line under it.  The phone's pages and the app open the
+   cloud on a tap, and a wide window on a hover: there the door is not drawn. */
+.row .pz-doubtwhy{display:none;font:inherit;font-size:11px;color:var(--dim);background:none;cursor:pointer;
+  border:1px solid var(--rule);border-radius:4px;padding:0 6px;margin-inline-start:6px;vertical-align:1px}
+.row .pz-doubtwhy[aria-expanded=true]{color:var(--ink);border-color:var(--dim)}
+@media (max-width:640px){html:not([data-mode=mobile]) .row.pz-doubt .pz-doubtwhy{display:inline-block}}
+html[data-mode=mobile] .row .pz-doubtline{display:none}
 .row .gl bdi.v{font-family:var(--tl-font,serif);font-size:calc(var(--rd-gl,12.5px) + 1px)}
 .w{border-radius:4px}
 .sub.on-air{background:var(--hl);box-shadow:0 0 0 6px var(--hl);border-radius:6px}
@@ -8571,15 +8579,42 @@ function doubtPaint(root) {
   if (!DOUBT) return;
   (root || document).querySelectorAll('.row.pz-doubt').forEach(r => {
     if (!DOUBT.chunks[r.dataset.c]) { r.classList.remove('pz-doubt');
-      const e = r.querySelector('.gl .en'); if (e) e.removeAttribute('title'); } });
+      const e = r.querySelector('.gl .en'); if (e) e.removeAttribute('title');
+      r.querySelectorAll('.pz-doubtwhy,.pz-doubtline').forEach(x => x.remove()); } });
   for (const n of Object.keys(DOUBT.chunks)) {
     const r = (root || document).querySelector('.row[data-c="' + n + '"]');
     if (!r) continue;
     r.classList.add('pz-doubt');
     const e = r.querySelector('.gl .en');
-    if (e) e.title = 'Parseh was not sure of this gloss: ' + DOUBT.chunks[n].why.join('; ');
+    if (!e) continue;
+    const say = 'Parseh was not sure of this gloss: ' + DOUBT.chunks[n].why.join('; ') + '.';
+    e.title = say;
+    let b = e.querySelector(':scope + .pz-doubtwhy'), line = r.querySelector('.pz-doubtline');
+    if (!b) {
+      b = document.createElement('button');
+      b.type = 'button'; b.className = 'pz-doubtwhy'; b.textContent = 'why?';
+      b.title = 'why Parseh marked this gloss';
+      b.setAttribute('aria-expanded', 'false');
+      e.after(b);
+    }
+    if (!line) {
+      line = document.createElement('div');
+      line.className = 'pz-doubtline'; line.hidden = true;
+      b.after(line);
+    }
+    line.textContent = say;
   }
 }
+// "why?" opens the line under its gloss, and only that: the tap neither plays the line nor selects the chunk
+document.addEventListener('click', ev => {
+  const b = ev.target.closest && ev.target.closest('.pz-doubtwhy');
+  if (!b) return;
+  ev.preventDefault(); ev.stopPropagation();
+  const line = b.parentNode.querySelector('.pz-doubtline');
+  if (!line) return;
+  line.hidden = !line.hidden;
+  b.setAttribute('aria-expanded', line.hidden ? 'false' : 'true');
+}, true);
 async function doubtLoad() {
   if (location.protocol === 'file:') return;
   const ask = DOUBT.asked = fetch('__glossdoubt', {method: 'POST', headers: {'Content-Type': 'application/json'},
