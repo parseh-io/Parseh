@@ -146,6 +146,24 @@ class Capture(unittest.TestCase):
         status, d = self.post({"lang": "fa", "key": "tdk", "capture": ONE})
         self.assertNotIn(d["state"], ("entry", "absent"), "a capture taken for a row that is asked by the server")
 
+    def test_a_capture_shortened_by_the_capturer_says_so(self):
+        c = capture([block("1", "معنی یکم ساختگی."), block("2", "معنی دوم ساختگی.")])
+        c["truncated"] = {"kept": 2, "of": 9}
+        d = onlinedict.captured("fa", "dehkhoda", c)
+        self.assertEqual(d["state"], "entry", d)
+        self.assertEqual(d["truncated"], {"kept": 2, "of": 9})
+        self.assertEqual(onlinedict.kept("fa", "dehkhoda", WORD)["truncated"], {"kept": 2, "of": 9})
+        for bad in ({"kept": 3, "of": 9}, {"kept": 2, "of": 2}, {"kept": "2", "of": 9}, [2, 9]):
+            c["truncated"] = bad
+            self.assertEqual(onlinedict.captured("fa", "dehkhoda", c)["state"], "unreadable", bad)
+
+    def test_unreadable_from_the_capturer_is_said_and_nothing_kept(self):
+        d = onlinedict.captured("fa", "dehkhoda", {"state": "unreadable", "source": "dehkhoda", "word": WORD,
+                                                   "url": URL, "content": None})
+        self.assertEqual(d["state"], "unreadable")
+        self.assertIn("too long", d["said"])
+        self.assertIsNone(onlinedict.kept("fa", "dehkhoda", WORD))
+
     def test_switched_off_nothing_is_kept(self):
         onlinedict.set_switch(False)
         d = onlinedict.captured("fa", "dehkhoda", ONE)

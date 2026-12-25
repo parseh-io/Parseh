@@ -206,7 +206,7 @@ no query; the owner's address bar, 2026-12-25). `onlinedict.ask` refuses a `capt
 
 **The capture** (one shape from the extension and the app, so the door has one reader):
 
-    {"state": "entry" | "absent",
+    {"state": "entry" | "absent" | "unreadable",
      "source": "dehkhoda",
      "word": "<the word asked>",
      "url": "https://dehkhoda.ut.ac.ir/en/dictionary/<the word percent-encoded>",
@@ -225,9 +225,15 @@ no query; the owner's address bar, 2026-12-25). `onlinedict.ask` refuses a `capt
 - Only the page the person opened is read: never a link followed, never a second page, so `summary.total` above
   `summary.shown` is said on the entry as "more on the site's page".
 - The extension's own fields beside it (`text`, split `senses`) are not needed; the door ignores them.
+- **Too long** (the coordinator's one behaviour, 2026-12-25): the capturer keeps whole blocks only, in order, while
+  the capture stays under 200,000 characters (and the first 100 blocks at most), and says what it left out in
+  `truncated: {"kept": n, "of": m}` at the top level, present only then (`kept` equal to the blocks handed over, `of`
+  greater). The entry then says "Parseh read the first n of m entries; open the page for the rest", with the link.
+  Where even the first block does not fit, the capture is `{"state": "unreadable", "source", "word", "url",
+  "content": null}`: the door says the entry is too long to read here, with the link, and keeps nothing.
 - The size is counted as `len(json.dumps(capture, ensure_ascii=False))` (characters, as the extension's
   `JSON.stringify(capture).length`); a capture too long reaches the door already shortened by the capturer (the last
-  blocks left out, `summary.shown` lowered; one block too long cut and ending " …").
+  blocks left out and `truncated` set, as above).
 
 **The route**: `POST /dictionary/api/captured {"lang": "fa", "key": "dehkhoda", "capture": {...}}` → the same answer
 as `/dictionary/api/ask` (`state` entry | absent | unreadable, `entries`, `ids`, the credit, the link, the day). The

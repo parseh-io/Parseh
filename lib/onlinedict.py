@@ -228,7 +228,7 @@ def _finish(code, key, r, word, path, base, got):
         # the entry spelled as asked first (MÀ before the seven MA of the DCVB), the site's order otherwise
         es = sorted(es, key=lambda e: 0 if e["headword"].strip().lower() == word.lower() else 1)
         d = dict(base, state="entry", entries=es)
-        for k in ("others", "more"):
+        for k in ("others", "more", "truncated"):
             if got.get(k):
                 d[k] = got[k]
     _keep(code, key, word, path, d)
@@ -270,6 +270,12 @@ def _capture_ok(r, word, c):
     sm = content.get("summary")
     if sm is not None and not (isinstance(sm, dict) and all(isinstance(sm.get(k), int) for k in ("shown", "total"))):
         return False
+    tr = c.get("truncated")             # whole blocks left out by the capturer, under its size: {kept, of}
+    if tr is not None:
+        if not (isinstance(tr, dict) and all(type(tr.get(k)) is int for k in ("kept", "of"))):
+            return False
+        if tr["kept"] != len(content["blocks"]) or tr["of"] <= tr["kept"]:
+            return False
     return True
 
 
@@ -319,6 +325,10 @@ def captured(code, key, capture):
             "via": "your browser"}
     if not switched_on():
         return dict(base, state="off", said="Online dictionaries are switched off on this install: nothing was kept.")
+    if word and isinstance(capture, dict) and capture.get("state") == "unreadable" and capture.get("source") == key:
+        # the capturer's own verdict: even the page's first entry is too long to hand over
+        return dict(base, state="unreadable",
+                    said="The %s entry is too long for Parseh to read: open the page to read it there." % r["name"])
     if not word or not _capture_ok(r, word, capture):
         return dict(base, state="unreadable",
                     said="Parseh could not read what the %s page gave: open the page to read it there." % r["name"])
@@ -329,6 +339,8 @@ def captured(code, key, capture):
     if got is None:
         return dict(base, state="unreadable",
                     said="Parseh could not read what the %s page gave: open the page to read it there." % r["name"])
+    if capture.get("truncated") and not got.get("absent"):
+        got["truncated"] = {"kept": capture["truncated"]["kept"], "of": capture["truncated"]["of"]}
     d = _finish(code, key, r, word, None, base, got)
     if got.get("absent") and got.get("others"):
         d["said"] = "%s has no entry for %s; the site's page shows %d from other dictionaries." % (
