@@ -370,14 +370,16 @@ Ubuntu 26.04, so `ipad_narration` and `words_ipad` skip and say so.
    cd ../parseh-run-bare && python3 tests/run_browser.py --tier lint && python3 tests/run.py --setup bare --tier gate --jobs 4 --record ../parseh-run/py-gate-bare.json
    ```
 
-4. **The full tier, in each set-up** (each about an hour for each side; the gate is in it):
+4. **The full tier, in each set-up** (each about an hour for each side; the gate is in it). The tier named beside
+   `--script` runs the tier's modules and the smoke script in one run (`--script` alone runs only the script); the
+   browser side runs after it, red or green:
 
    ```bash
-   cd ../parseh-run-bare && python3 tests/run.py --setup bare --tier full --jobs 4 --timeout 1800 --script tests/smoke.py --record ../parseh-run/py-full-bare.json && python3 tests/run_browser.py --setup bare --tier full --slots 4 --out ../parseh-run/browser-bare
+   cd ../parseh-run-bare && python3 tests/run.py --setup bare --tier full --jobs 4 --timeout 1800 --script tests/smoke.py --record ../parseh-run/py-full-bare.json; python3 tests/run_browser.py --setup bare --tier full --slots 4 --out ../parseh-run/browser-bare
    ```
 
    ```bash
-   cd ../parseh-run-full && python3 tests/run.py --setup full --tier full --jobs 4 --timeout 1800 --script tests/smoke.py --record ../parseh-run/py-full-full.json && python3 tests/run_browser.py --setup full --tier full --slots 4 --out ../parseh-run/browser-full
+   cd ../parseh-run-full && python3 tests/run.py --setup full --tier full --jobs 4 --timeout 1800 --script tests/smoke.py --record ../parseh-run/py-full-full.json; python3 tests/run_browser.py --setup full --tier full --slots 4 --out ../parseh-run/browser-full
    ```
 
 5. **The installed tier**, in the full copy, and **the timing tier, alone on the computer**, nothing else running

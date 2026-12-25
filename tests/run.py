@@ -157,7 +157,8 @@ def _one(job, a, rundir, logs, pycache):
 def main(argv=None):
     ap = argparse.ArgumentParser(prog="tests/run.py", description=__doc__.split("\n\n")[0])
     ap.add_argument("modules", nargs="*")
-    ap.add_argument("--tier", default="full", choices=testrecord.RUN_TIERS)
+    ap.add_argument("--tier", choices=testrecord.RUN_TIERS,
+                    help="the tier to run (default full); named beside --script, its modules run with the script")
     ap.add_argument("--jobs", type=int, default=1)
     ap.add_argument("--copies", type=int, default=1)
     ap.add_argument("--timeout", type=int, default=900)
@@ -174,7 +175,10 @@ def main(argv=None):
     a = ap.parse_args(argv)
     table = _table(a.table)
     a.scripts = [Path(x).resolve() for x in a.script]
-    mods = _modules(a.tests_dir, a.modules) if (a.modules or not a.scripts) else []
+    tier_named = a.tier is not None
+    a.tier = a.tier or "full"
+    # --script alone runs the script alone; with modules or a tier named, those run with it
+    mods = _modules(a.tests_dir, a.modules) if (a.modules or tier_named or not a.scripts) else []
     mods += a.scripts
     if a.list:
         for m in mods:
@@ -209,7 +213,7 @@ def main(argv=None):
     jobs = []
     for m in mods:
         t, parts, _ = tiers.of_module(m, table)
-        if t not in takes:
+        if t not in takes and m not in a.scripts:       # a script named runs whatever the tier
             rec["left_out"].append({"name": m.name, "tier": t})
             continue
         jobs += [(m, t, parts, c) for c in range(a.copies)]

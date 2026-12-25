@@ -328,6 +328,17 @@ class Runner(unittest.TestCase):
         self.assertEqual(it["skips"], [{"test": None, "reason": "the player checks: no ffmpeg here"}])
         self.assertEqual(testrecord.problems(doc), [])
 
+    def test_a_tier_and_a_script_run_together(self):
+        # docs/releasing.md runs `--tier full --script tests/smoke.py`: the tier's modules AND the script, one run
+        # (the timing tier, which here is test_m_timing alone: the full tier would run test_m_writes, whose file
+        # the guard's own test looks for)
+        r, doc, _ = self.run_runner("--tier", "timing", "--script", str(self.tests / "smoke_like.py"))
+        names = sorted(x["name"].rsplit("/", 1)[-1] for x in doc["items"])
+        self.assertEqual(names, ["smoke_like.py", "test_m_timing.py"])
+        # and a script alone is the script alone
+        r, doc, _ = self.run_runner("--script", str(self.tests / "smoke_like.py"))
+        self.assertEqual([x["name"].rsplit("/", 1)[-1] for x in doc["items"]], ["smoke_like.py"])
+
     def test_a_script_that_fails_is_red(self):
         os.environ["SMOKE_LIKE_FAIL"] = "it broke"
         self.addCleanup(os.environ.pop, "SMOKE_LIKE_FAIL", None)
