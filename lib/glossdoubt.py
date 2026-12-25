@@ -91,8 +91,15 @@ def _page_id(surface, u, ch):
 
 
 def marks(surface, where):
-    """Which chunks of a book or a video carry the quiet mark, read from its glossing.json alone."""
-    out = {"ok": True, "chunks": {}, "pending": 0}
+    """Which chunks of a book or a video carry the quiet mark, read from its glossing.json alone; and, beside them,
+    `credits`: whose dictionaries the glossing took its words from (lib/glosscredits.py), which the page draws in
+    one line at the end of the book or under the transcript -- [] where none."""
+    out = {"ok": True, "chunks": {}, "pending": 0, "credits": []}
+    try:
+        import glosscredits
+        out["credits"] = glosscredits.of(surface, where)
+    except Exception as e:                                       # noqa: BLE001 -- the page draws no line
+        out["credits_error"] = str(e)[:200]
     if not os.path.isfile(os.path.join(where, glossjob.RECORD)):
         return out
     doc = glossjob.read_record(where)

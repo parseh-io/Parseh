@@ -125,7 +125,7 @@ class Marks(unittest.TestCase):
         self.assertEqual(list(self.marks()["chunks"]), [str(ch[0][1]["n"])])
         kept = glossing.reviewed(rec, "a review", "kept")
         self.write([(ch[0], kept)])
-        self.assertEqual(self.marks(), {"ok": True, "chunks": {}, "pending": 0})
+        self.assertEqual(self.marks(), {"ok": True, "chunks": {}, "pending": 0, "credits": []})
         changed = glossing.reviewed(rec, "a review", "changed")
         self.assertNotIn("doubt", changed["evidence"]["en"])
         self.write([(ch[0], changed)])
@@ -140,7 +140,19 @@ class Marks(unittest.TestCase):
         self.assertEqual(list(self.marks()["chunks"]), [str(ch[0][1]["n"])])
 
     def test_no_record_no_mark(self):
-        self.assertEqual(self.marks(), {"ok": True, "chunks": {}, "pending": 0})
+        self.assertEqual(self.marks(), {"ok": True, "chunks": {}, "pending": 0, "credits": []})
+
+    def test_the_door_names_whose_dictionaries_the_glossing_took_from(self):
+        # the line at the end of the book and under the transcript (lib/glosscredits.py) is read through this door
+        import owndict
+        ch = self.chunks
+        rec = record(ch[0][1])
+        rec["words"] = [{"lemma": "x", "equivalent": "x",
+                         "sense": {"source": "fa.wiktionary", "entry": "fa.wiktionary:4", "line": 1}}]
+        self.write([(ch[0], rec), (ch[1], record(ch[1][1]))])
+        self.assertEqual(self.marks()["credits"], [owndict.credit("fa.wiktionary")])
+        self.write([(ch[1], record(ch[1][1]))])                                 # no kept sense: no line
+        self.assertEqual(self.marks()["credits"], [])
 
 
 class Landing(unittest.TestCase):

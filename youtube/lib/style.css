@@ -475,6 +475,11 @@ html[data-lang="zh"] body.aloud .seg .fa>*+.w{margin-inline-start:.3em}
   color:var(--ink);unicode-bidi:isolate}
 #cloud .dict .pdst{color:var(--dim)}
 #cloud .dict .pwhy{color:var(--faint);font-size:10.5px;font-style:italic}
+/* whose words Parseh's glossing took (a0.8.7, lib/glosscredits.py): one line under the transcript, as the
+   reader's at the end of a book */
+.pz-credits{font-size:12.5px;line-height:1.5;color:var(--dim);margin:1.5em 0 1em;padding-top:.8em;
+  border-top:1px solid var(--rule);text-align:left}
+.pz-credits a{color:inherit;text-decoration:underline}
 #cloud .dict .dsrc{font-size:10.5px;color:var(--faint);font-style:italic;
   margin-top:5px}
 /* the translator credited under its machine's reading: readable (>= 4.5:1; --faint measured 2.3:1) */

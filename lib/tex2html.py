@@ -1019,6 +1019,12 @@ html[data-theme=dark] .hl-green{color:#6fbf8b}
    own dim colour -- nothing that shouts, readable in light and dark, and said in words in the chunk's cloud */
 .row.pz-doubt .gl .en,#cloud .en.pz-doubt{text-decoration:underline dotted;text-decoration-thickness:1px;
   text-underline-offset:3px;text-decoration-color:color-mix(in srgb,currentColor 70%,transparent)}
+/* WHOSE WORDS PARSEH'S GLOSSING TOOK (a0.8.7, lib/glosscredits.py): one line after the book's last paragraph, said
+   as the credit under a lookup is ("source · licence"), each name linked to its home; drawn only where the glossing
+   record names a dictionary.  English, left to right, on a page of either direction; --dim, not --faint (2.3:1). */
+main .pz-credits{font-size:12.5px;line-height:1.5;color:var(--dim);margin:2.5em 0 1.5em;padding-top:.8em;
+  border-top:1px solid var(--rule);text-align:left}
+main .pz-credits a{color:inherit;text-decoration:underline}
 #cloud .pz-doubtsay,.row .pz-doubtline{font-size:12px;color:var(--dim);margin:2px 0 4px;font-style:italic}
 /* where a tap opens no cloud -- a narrow window of a computer's browser, where a tap plays the line -- the reason has
    a door of its own: "why?" beside the marked gloss opens the line under it.  The phone's pages and the app open the
@@ -8626,6 +8632,30 @@ async function doubtLoad() {
   if (ask !== DOUBT.asked || !got || !got.ok) return;
   DOUBT.chunks = got.chunks || {};
   doubtPaint(document);
+  creditsPaint(got.credits || []);
+}
+// the line of credits at the end of the book (lib/glosscredits.py, read through the doubt door): made again from
+// each answer, gone when the answer names none
+function creditsPaint(list) {
+  const main = document.querySelector('main');
+  if (!main) return;
+  let line = main.querySelector(':scope > .pz-credits');
+  if (!list.length) { if (line) line.remove(); return; }
+  if (!line) {
+    line = document.createElement('p');
+    line.className = 'pz-credits'; line.lang = 'en'; line.dir = 'ltr';
+  }
+  main.appendChild(line);                     // always the last thing in the book
+  line.replaceChildren(document.createTextNode('Words from: '));
+  list.forEach((c, i) => {
+    if (i) line.appendChild(document.createTextNode('; '));
+    const name = document.createElement(c.home ? 'a' : 'span');
+    name.textContent = c.name || c.key;
+    if (c.home) { name.href = c.home; name.target = '_blank'; name.rel = 'noopener'; }
+    line.appendChild(name);
+    line.appendChild(document.createTextNode((c.by ? ', by ' + c.by : '') + (c.licence ? ' · ' + c.licence : '') +
+                                             (c.note ? ' (' + c.note + ')' : '')));
+  });
 }
 doubtLoad();
 // One chunk's fields through __edit/chunk -> the server's answer, or, when

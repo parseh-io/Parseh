@@ -566,6 +566,28 @@ GLOSSING = "glossing.json"
 GLOSSING_MOST = 16 << 20
 
 
+def record_credits(rec, code):
+    """-> the credits of the dictionaries a glossing record took from (lib/glosscredits.py), [] where it names none.
+    A record naming a source Parseh never derives from is not carried: BundleError, and the bundle is not made."""
+    import glosscredits
+    try:
+        return glosscredits.of_record(rec, code)
+    except ValueError as e:
+        raise BundleError("%s; it cannot be carried" % e)
+
+
+def _glossing_credits(directory, take, code):
+    """The credits of the glossing record a bundle carries (record_credits), [] when it carries none."""
+    if GLOSSING not in take:
+        return []
+    try:
+        with open(os.path.join(directory, GLOSSING), encoding="utf-8") as f:
+            rec = json.load(f)
+    except (OSError, ValueError):
+        return []
+    return record_credits(rec, code)
+
+
 def _carried(kind, directory, mode):
     """-> (paths to carry, paths left behind), both relative to `directory`,
     with forward slashes and in a stable order.
@@ -883,6 +905,11 @@ def _pack(kind, directory, name, language, gloss, mode, shaped, to=None):
     held = held_without(directory, take)
     if held:
         man["held_without"] = held
+    # the own dictionaries whose words the carried glossing record holds, each with its credit and licence
+    # (a0.8.7): where a person opening the zip reads them, as the licence asks that they go with the text
+    credits = _glossing_credits(directory, take, language)
+    if credits:
+        man["credits"] = credits
     buf = to if to else io.BytesIO()
     with zipfile.ZipFile(buf, "w", zipfile.ZIP_DEFLATED, allowZip64=True) as z:
         z.writestr(MANIFEST, json.dumps(man, ensure_ascii=False, indent=1) + "\n")

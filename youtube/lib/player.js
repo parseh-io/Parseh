@@ -981,12 +981,36 @@
         Object.keys(DZ.at).concat(Object.keys(got.chunks || {})).forEach(function (k) { touch[k.split(':')[0]] = 1; });
         var was = JSON.stringify(DZ.at);
         DZ.at = got.chunks || {};
+        dzCredits(got.credits || []);
         dzIndex();
         if (was === JSON.stringify(DZ.at) && !DZ.first) return;
         DZ.first = false;
         DZ.painting = true;
         try { Object.keys(touch).forEach(function (i) { redrawSeg(+i); }); } finally { DZ.painting = false; }
       });
+  }
+  // the line of credits under the transcript (lib/glosscredits.py, read through the doubt door), as the reader's
+  // at the end of a book; outside #segs, which is drawn again
+  function dzCredits(list) {
+    var segsEl = document.getElementById('segs');
+    if (!segsEl) return;
+    var line = document.getElementById('pzcredits');
+    if (!list.length) { if (line) line.remove(); return; }
+    if (!line) {
+      line = document.createElement('p');
+      line.id = 'pzcredits'; line.className = 'pz-credits'; line.lang = 'en'; line.dir = 'ltr';
+      segsEl.after(line);
+    }
+    line.replaceChildren(document.createTextNode('Words from: '));
+    list.forEach(function (c, i) {
+      if (i) line.appendChild(document.createTextNode('; '));
+      var name = document.createElement(c.home ? 'a' : 'span');
+      name.textContent = c.name || c.key;
+      if (c.home) { name.href = c.home; name.target = '_blank'; name.rel = 'noopener'; }
+      line.appendChild(name);
+      line.appendChild(document.createTextNode((c.by ? ', by ' + c.by : '') + (c.licence ? ' · ' + c.licence : '') +
+                                               (c.note ? ' (' + c.note + ')' : '')));
+    });
   }
   function dzSoon() {
     if (DZ.painting) return;
