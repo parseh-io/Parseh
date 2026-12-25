@@ -22,6 +22,14 @@ import wordnames                                               # noqa: E402
 
 
 class Persian(FAX.Dict):
+    def setUp(self):
+        super().setUp()
+        # the names, not the parse: the installed analyzer is pinned off (core's full set-up, 12-25: its parse wrote
+        # edvārd-e kār-e xub, an ezafe this suite does not speak of)
+        q = mock.patch("analyzer.available", return_value=False)
+        q.start()
+        self.addCleanup(q.stop)
+
     def read(self, text, other=None):
         return wordgen.sentence_reading("fa", text, other=other)
 

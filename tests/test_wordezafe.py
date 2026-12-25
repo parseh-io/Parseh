@@ -95,6 +95,14 @@ class Dict(TestedOn):
 class Line(Dict):
     """A and the line: the written signs, the glide ی with and without the parse, a gap word, the answer's gap."""
 
+    def setUp(self):
+        super().setUp()
+        # the parse here is the one a test gives (`ezafe`): the installed analyzer is pinned off (core's full set-up,
+        # 12-25: its own parse wrote morq-hā-ye man where the test gives none)
+        q = mock.patch("analyzer.available", return_value=False)
+        q.start()
+        self.addCleanup(q.stop)
+
     def test_a_kasra_writes_the_ezafe(self):
         self.assertEqual(self.line("کتاب" + KASRA + " خوب را"), "ketāb-e xub rā")
         self.assertEqual(self.line("خانه" + KASRA + " من"), "xāne-ye man")                # -ye after a vowel

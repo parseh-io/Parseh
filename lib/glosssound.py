@@ -668,6 +668,8 @@ def _read_as(text, pack):
 # A written ezafe (a kasra, ۀ, ه‌ی) and the dictionary's own are the line's and stay.
 RULE_PARSE_EZAFE_CHUNK_END = True
 RULE_PARSE_EZAFE_MARKED = True
+# the Words line: a table a pack gives (even an empty one) is kept whole, never added to by this computer's parse
+RULE_PACK_EZAFE_KEPT = True
 
 
 def _guard_parse_ezafe(text, ezafe, links, stops):
@@ -708,11 +710,16 @@ def _line_words_read(code, text, other, english, use_analyzer, pack, _depth=0, a
     key = L.code
     readings = ezafe = choice = parse = listed = None
     used = {"analyzer": False, "pack": False}
+    kept = False
     if given is not None:
         # the Words line (words_sounds): what the pack stores, read by the caller from it, first
         readings, ezafe, choice, parse, listed = (given.get(k) for k in ("readings", "ezafe", "choice", "parse",
                                                                         "listed"))
         used["pack"] = any(v for v in (readings, ezafe, choice, listed))
+        # a pack's own table (wordgen.pack_ezafe: an empty set where its parse found none) is the sentence's ezafe on
+        # every computer: this one's parse adds none to it (a0.8.7, core's full set-up: the Words line drew
+        # ketāb-e bozorg where the pack said ketāb bozorg, only where the analyzer is installed)
+        kept = RULE_PACK_EZAFE_KEPT and ezafe is not None
     elif pack is not None:
         readings, ezafe = wordgen.pack_readings(pack, text), wordgen.pack_ezafe(pack, text)
         choice, listed = wordgen.pack_choice(pack, text), wordgen.pack_listed(pack, text)
@@ -722,7 +729,7 @@ def _line_words_read(code, text, other, english, use_analyzer, pack, _depth=0, a
             if key == "fa":
                 import wordezafe                                # noqa: E402
                 parse = parse if choice is not None else wordgen.parse_of(analysis)
-                if not ezafe:
+                if not ezafe and not kept:
                     links = wordezafe.ezafe_links(analysis)
                     ezafe = _guard_parse_ezafe(text, set(wordezafe.dictionary_guard(code, text, sorted(links))),
                                                links, stops) or None
@@ -737,7 +744,7 @@ def _line_words_read(code, text, other, english, use_analyzer, pack, _depth=0, a
         if key == "fa":
             if choice is None:
                 parse = wordgen.line_parse(code, text)
-            if not ezafe:
+            if not ezafe and not kept:
                 import wordezafe                                # noqa: E402
                 links = wordezafe.parsed_links(code, text)
                 ezafe = _guard_parse_ezafe(text, set(links), links, stops) or None

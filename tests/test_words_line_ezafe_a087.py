@@ -72,6 +72,11 @@ class Dict(unittest.TestCase):
         self.addCleanup(wordgen._FACTS.clear)
         wordgen._FACTS.clear()
         dictionary(lookup.path_for("fa"), FA)
+        # these are the line WITH NO PARSE (the dictionary's rules): the installed analyzer is pinned off, so a switch
+        # turned off holds whatever this computer has (core's full set-up, 12-25: the parse wrote ketāb-e bozorg)
+        q = mock.patch("analyzer.available", return_value=False)
+        q.start()
+        self.addCleanup(q.stop)
 
     def line(self, s):
         return wordgen.sentence_reading("fa", s).get("translit")
@@ -127,6 +132,19 @@ class AdjectiveEzafe(Dict):
         # a pack's sentence comes with its own table (an empty set where the parse found none): no rule is added
         out = wordgen.sentence_reading("fa", "کتاب بزرگ را خریدم", ezafe=set())
         self.assertEqual(out.get("translit"), "ketāb bozorg rā xaridam")
+
+    def test_a_pack_keeps_its_table_where_an_analyzer_parses(self):
+        # a computer whose parse puts the ezafe on کتاب: the pack's empty table still holds (glosssound
+        # RULE_PACK_EZAFE_KEPT); with no table given the parse's is said
+        import glosssound                                          # noqa: E402
+        s = "کتاب بزرگ را خریدم"
+        with mock.patch.object(glosssound, "_installed", lambda code, level: True), \
+                mock.patch.object(wordezafe, "parsed_links", lambda code, text: {4: "ADJ:amod"}), \
+                mock.patch.object(wordgen, "line_parse", lambda code, text: None):
+            self.assertEqual(wordgen.sentence_reading("fa", s, ezafe=set()).get("translit"), "ketāb bozorg rā xaridam")
+            self.addCleanup(setattr, wordgen, "RULE_TRANSLIT_EZAFE_ADJ", wordgen.RULE_TRANSLIT_EZAFE_ADJ)
+            wordgen.RULE_TRANSLIT_EZAFE_ADJ = False
+            self.assertEqual(wordgen.sentence_reading("fa", s).get("translit"), "ketāb-e bozorg rā xaridam")
 
 
 class GlideOverAnOldForm(Dict):
