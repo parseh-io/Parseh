@@ -14,6 +14,7 @@ import sys
 import tempfile
 import time
 import unittest
+from unittest import mock
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
@@ -119,6 +120,20 @@ class Runner(unittest.TestCase):
         subprocess.run(["git", "commit", "-qm", "two"], cwd=self.repo, check=True, env=GIT_ENV)
         self.out = self.tmp / ("a-deep-folder-" * 6) / "out"
         p, rec = self.run_tier("--tier", "full", "--only", "socketpath", "--slots", "1")
+        self.assertEqual(rec[1]["status"], "pass", Path(rec[1]["log"]).read_text())
+
+    def test_a_deep_tmpdir_still_gives_each_suite_a_short_tmpdir(self):
+        # under tests/run.py the runner's own TMPDIR is the module's sandbox, deep by design (tests-py, 12-25):
+        # a TMPDIR too deep for the socket is not trusted, the suite's folder goes under $HOME/.cache/pb
+        (self.repo / "tests" / "socketpath.mjs").write_text(
+            "const p = Deno.env.get('TMPDIR') + '/org.chromium.Chromium.XXXXXX/SingletonSocket';\n"
+            "if (p.length > 100) throw new Error('FAIL: ' + p.length + ' bytes: ' + p);\nconsole.log('  ok ' + p.length);\n")
+        subprocess.run(["git", "add", "-A"], cwd=self.repo, check=True, env=GIT_ENV)
+        subprocess.run(["git", "commit", "-qm", "two"], cwd=self.repo, check=True, env=GIT_ENV)
+        deep = self.tmp / ("a-deep-tmpdir-" * 6)
+        deep.mkdir(parents=True)
+        with mock.patch.dict(os.environ, TMPDIR=str(deep)):
+            p, rec = self.run_tier("--tier", "full", "--only", "socketpath", "--slots", "1")
         self.assertEqual(rec[1]["status"], "pass", Path(rec[1]["log"]).read_text())
 
     def lay(self, *folders):
