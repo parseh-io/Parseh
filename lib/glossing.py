@@ -3465,13 +3465,18 @@ def _agree_for(gloss, words, mine):
 
 
 def _segmented_member(code, gloss, sentence, translation, chunks):
-    """sound's glossscore.segmented: the sentence asked of quickmt with the chunks' boundaries marked by a slash (its
-    sign; the only one measured to come back), its pieces joined as one member; nothing where the sign did not come
-    back or quickmt is not installed for the pair."""
+    """sound's glossscore.segmented: the sentence asked, with the chunks' boundaries marked by a slash, of the installed
+    translator whose own sign between chunks is the slash (its descriptor's segment_sign, as the registry gives it: the
+    only sign measured to come back), its pieces joined as one member; nothing where the sign did not come back or no
+    such translator is installed for the pair.  Named through the registry, never by the engine's name."""
     import glossscore
-    got = glossscore.segmented(code, gloss, sentence, [list(c) for c in chunks or ()], provider="quickmt",
-                               sign="slash")
-    return [{"text": " ".join(p.strip() for p in got if p and p.strip()), "by": "quickmt", "how": "segmented"}] \
+    import translators
+    pid = next((p for p in glossscore.providers(code, gloss)
+                if ((getattr(translators.get(p), "PROVIDER", None) or {}).get("segment_sign")) == "slash"), None)
+    if not pid:
+        return []
+    got = glossscore.segmented(code, gloss, sentence, [list(c) for c in chunks or ()], provider=pid, sign="slash")
+    return [{"text": " ".join(p.strip() for p in got if p and p.strip()), "by": pid, "how": "segmented"}] \
         if got and len(got) == len(chunks or ()) else []
 
 
