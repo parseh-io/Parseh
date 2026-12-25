@@ -1,0 +1,62 @@
+{
+ "code": "ar",
+ "language": "Arabic",
+ "default": "off",
+ "choice": "a person may choose the new lookup for this language in Settings (Reading help on a computer, Languages on another device)",
+ "rule": "on by default only once a fresh blind read of 60 (a new seed) finds under 1 in 20 wrong, with nothing lost against the established lookup",
+ "measures": [
+  {
+   "what": "reach: forms whose own-dictionary entries the new lookup changes (via_forms)",
+   "set": "the language's 2,000 running forms (tools/lookup/draw.py, seed 2412, from the Words door's pair database)",
+   "dictionaries": "own dictionaries rebuilt (~/.cache/parseh-a087-dict/owndb-mix3), bilingual as shipped (core/dict), analyzer installed",
+   "commit": "935c4be4",
+   "date": "2026-12-25",
+   "forms": 2000,
+   "changed": 919,
+   "occurrences_pct": 34.2,
+   "gained": 753,
+   "lost": 0,
+   "other": 166
+  },
+  {
+   "what": "blind read of the entries the new lookup ADDS, one Opus 5.5 reader at low effort",
+   "when": "before the mends of 2026-12-25",
+   "seed": 1226,
+   "date": "2026-12-25",
+   "commit": "935c4be4",
+   "items": 60,
+   "wrong": 35,
+   "right": 23,
+   "unsure": 2,
+   "passes": false,
+   "checked": "the reader's verdicts as given; not checked one by one (read 2 had reader errors both ways)"
+  }
+ ],
+ "mends": [
+  {
+   "what": "the analyzer's lemma as it writes it: the exact entry first, a verb never for a noun through the fold",
+   "commit": "5f3b2810 (integration 7f3787c4)",
+   "measured": "the new lookup on the 2,000 forms: 313 forms changed"
+  },
+  {
+   "what": "a content word before its clitics; the analyzer's part of speech first among homographs",
+   "commit": "fefb90f5 (integration 3b3499a0)",
+   "measured": "the new lookup on the 2,000 forms: 6 forms changed"
+  }
+ ],
+ "open": [
+  {
+   "cause": "the engine's form row reaches a homograph through the unvowelled fold",
+   "example": "المكتب -> مُكَتَّب (the participle), not مَكْتَب, office"
+  },
+  {
+   "cause": "the analyzer's own misreading of a particle or a compound",
+   "example": "ولكن -> كَانَ, where it is لكن, but"
+  },
+  {
+   "cause": "a derived verb form reached through another verb's form row",
+   "example": "تعتاد -> أَعْتَدَ, where it is اعتاد"
+  }
+ ],
+ "next": "mend the open causes in this record, one commit each, red first; run tools/lookup/diff.py and tally.py (nothing lost); then a fresh read of 60 (tools/lookup/sample.py, a new seed); under 1 in 20 wrong: set new_lookup true in lib/languages.json and record the read here"
+}
