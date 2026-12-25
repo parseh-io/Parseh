@@ -34,9 +34,10 @@
 //   saves screenshots of the two files
 import {chromium} from 'npm:playwright-core@1.52.0';
 import {Buffer} from 'node:buffer';
+import { assert, done, eq, onPage } from './lib/check.mjs';
+import { startServer } from './lib/server.mjs';
 
 const root = await Deno.realPath(new URL('..', import.meta.url));
-const python = Deno.env.get('PARSEH_PYTHON') || 'python3';
 const modes = (Deno.env.get('EXPORT_MODES') || 'studio,parseh').split(',');
 const SHOTS = Deno.env.get('SHOTS') || '';
 // where the foot of every exported page points: the project's repository and the guide's permanent address
@@ -54,19 +55,8 @@ const ASSETS = `${root}/markdown/exlex/starters/assets`;
 const BLOCKS = STARTER.match(/^:::exercise[^\n]*\n[\s\S]*?^:::[ \t]*$/gm);
 
 async function startHarness(mode) {
-  const proc = new Deno.Command(python, {args: [root + '/tests/decks_harness.py', mode], cwd: root,
-                                         stdout: 'piped', stderr: 'inherit'}).spawn();
-  const reader = proc.stdout.pipeThrough(new TextDecoderStream()).getReader();
-  let buf = '', info = null;
-  while (!info) {
-    const {value, done} = await reader.read();
-    if (done) throw Error(`harness (${mode}) exited before READY:\n` + buf);
-    buf += value;
-    const m = buf.match(/READY (\{.*\})\n/);
-    if (m) info = JSON.parse(m[1]);
-  }
-  (async () => { for (;;) { const r = await reader.read(); if (r.done) break; } })();
-  return {proc, info};
+  const srv = await startServer({harness: 'tests/decks_harness.py', args: [mode], ready: 'READY'});
+  return {srv, info: srv.info};
 }
 
 /* A file opened from disk -- or, with `site`, off a website that serves it
@@ -116,17 +106,8 @@ function website(file) {
   return {server, site: `http://127.0.0.1:${server.addr.port}/`};
 }
 
-/* Waits until `fn(arg)` is true in the page.  Not page.waitForFunction: the
-   file's own Content-Security-Policy refuses the eval that polls with (no
-   'unsafe-eval'), as it should -- page.evaluate reaches the page from the
-   browser's side, which a page's rules do not govern. */
-async function until(page, fn, arg = null, timeout = 8000) {
-  const end = Date.now() + timeout;
-  while (!(await page.evaluate(fn, arg))) {
-    if (Date.now() > end) throw Error('timed out waiting for ' + String(fn).slice(0, 140));
-    await page.waitForTimeout(50);
-  }
-}
+/* A wait in the page is the toolbox's onPage: it polls through page.evaluate, which the file's own
+   Content-Security-Policy (no 'unsafe-eval') does not govern -- page.waitForFunction's eval it refuses, as it should. */
 
 /* Which theme a page is on: the name its <body> carries, what Aa says, and
    the colour actually painted -- so that a sepia named and never painted
@@ -134,7 +115,8 @@ async function until(page, fn, arg = null, timeout = 8000) {
 const look = page => page.evaluate(() => [document.body.dataset.theme || 'paper',
   document.querySelector('#xp-theme').value, getComputedStyle(document.body).backgroundColor]);
 // the page's script has run: its Aa has painted, and set the column's width
-const painted = page => until(page, () => !!document.documentElement.style.getPropertyValue('--xp-width'));
+const painted = page => onPage(page, () => !!document.documentElement.style.getPropertyValue('--xp-width'), null,
+                               'the page\'s Aa painted (the column\'s width set)', {ms: 8000});
 
 /* A STUDENT'S FIRST VISIT, twice over (TO-DO §2.26).  The file opened from
    the disk in a browser profile made that moment -- nothing stored anywhere,
@@ -280,13 +262,9 @@ async function underABar(page, t, {doc, href, hold}) {
 }
 
 async function suite(browser, mode, tmp) {
-  const {proc, info} = await startHarness(mode);
+  const {srv, info} = await startHarness(mode);
   const S = info.studio;                 // "" or "/studio"
   const url = p => `http://127.0.0.1:${info.port}${p}`;
-  let passed = 0;
-  const assert = (v, m) => { if (!v) throw new Error(`FAIL (${mode}): ` + m); passed++; console.log('  ok', m); };
-  const eq = (got, want, m) => assert(JSON.stringify(got) === JSON.stringify(want),
-    m + (JSON.stringify(got) === JSON.stringify(want) ? '' : ': got ' + JSON.stringify(got) + ' want ' + JSON.stringify(want)));
   const studioErrors = [];
   const watch = (page, name) => {
     page.on('pageerror', e => studioErrors.push(`${name}: ${e.message}`));
@@ -414,11 +392,8 @@ async function suite(browser, mode, tmp) {
     await deckFile(browser, deckPath, {assert, eq, mode, picked, left});
   } finally {
     await ctx.close();
-    try { proc.kill('SIGTERM'); } catch (_) { /* already gone */ }
-    await proc.status;
+    await srv.stop();
   }
-  console.log(`${mode}: ${passed} checks passed\n`);
-  return passed;
 }
 
 /* The foot, on either file: what it says, where it points, and that
@@ -452,7 +427,7 @@ async function documentFile(browser, file, t) {
   const {page, requests, errors} = f;
   let opened = null;
   try {
-    await until(page, () => document.querySelectorAll('#sheet .exercise').length > 0);
+    await onPage(page, () => document.querySelectorAll('#sheet .exercise').length > 0, null, 'the exercises drawn on the sheet', {ms: 8000});
     // SEPIA FROM THE START (TO-DO §2.26): the studio was showing Dark when
     // this was made, and this browser has nothing stored
     await painted(page);
@@ -469,8 +444,8 @@ async function documentFile(browser, file, t) {
     const images = await page.evaluate(() => Promise.all([...document.images].map(i =>
       i.decode().then(() => [i.src.slice(0, 5), i.naturalWidth > 0], () => [i.src.slice(0, 5), false]))));
     assert(images.length > 0 && images.every(([src, ok]) => src === 'data:' && ok), `its ${images.length} pictures are inside it, and drawn`);
-    await until(page, () => [...document.querySelectorAll('#sheet .math')].every(m => m.querySelector('svg')),
-                               null, 30000);
+    await onPage(page, () => [...document.querySelectorAll('#sheet .math')].every(m => m.querySelector('svg')),
+                 null, 'every formula drawn as an svg', {ms: 30000});
     assert(await page.locator('#sheet .math').count() > 0, 'the formulas are drawn, by the MathJax inside it');
     const audios = await page.evaluate(async () => {
       const all = [...document.querySelectorAll('#sheet figure.audio audio')].filter(a => !a.closest('.exercise'));
@@ -492,9 +467,9 @@ async function documentFile(browser, file, t) {
     // played the way a student plays it: the player's own ▶
     const box = await clip.boundingBox();
     await clip.click({position: {x: 18, y: box.height / 2}});
-    await until(page, () => window.__played.length > 0, null, 8000);
-    await until(page, () => { const a = [...document.querySelectorAll('#sheet figure.audio audio')].filter(x => !x.closest('.exercise'))[1]; return a.paused && a.currentTime > 0; },
-                               null, 8000);
+    await onPage(page, () => window.__played.length > 0, null, 'a recording to play', {ms: 8000});
+    await onPage(page, () => { const a = [...document.querySelectorAll('#sheet figure.audio audio')].filter(x => !x.closest('.exercise'))[1]; return a.paused && a.currentTime > 0; },
+                 null, 'the clip played and stopped at its end', {ms: 8000});
     const heard = await clip.evaluate(a => a.currentTime);
     assert(heard > 0.2 && heard < 0.6, `▶ plays the clip, and it stops at its end (${heard.toFixed(2)} s)`);
 
@@ -527,7 +502,7 @@ async function documentFile(browser, file, t) {
     await card.locator('.ex-card-hint').click();
     assert(await card.evaluate(c => c.classList.contains('flipped')), 'a flashcard turns');
     await card.locator('.ex-card-play').click();
-    await until(page, n => window.__played.length > n, playedBefore, 8000);
+    await onPage(page, n => window.__played.length > n, playedBefore, 'the flashcard\'s recording to play', {ms: 8000});
     assert(await page.evaluate(() => window.__played.every(p => p.src.startsWith('blob:'))), 'a flashcard’s recording plays from inside the file too');
 
     // ⤢ Enlarge: the card large, and Esc puts it away
@@ -616,7 +591,7 @@ async function documentFile(browser, file, t) {
     eq(await kept(page), NOTHING, 'nothing written anywhere: storage, cookies, IndexedDB, the cache');
     // and a reload is a fresh page: the choices and the answers gone
     await page.reload();
-    await until(page, () => document.querySelectorAll('#sheet .exercise').length > 0);
+    await onPage(page, () => document.querySelectorAll('#sheet .exercise').length > 0, null, 'the exercises drawn on the sheet', {ms: 8000});
     await painted(page);
     eq(await page.evaluate(() => [document.body.dataset.theme || 'paper', document.querySelector('#xp-size').value,
                                   document.querySelector('#xp-size-out').textContent,
@@ -632,7 +607,7 @@ async function documentFile(browser, file, t) {
   // moment it is picked
   const d = await openFile(browser, file, {colorScheme: 'dark'});
   try {
-    await until(d.page, () => document.querySelectorAll('#sheet .exercise').length > 0);
+    await onPage(d.page, () => document.querySelectorAll('#sheet .exercise').length > 0, null, 'the exercises drawn on the sheet', {ms: 8000});
     await painted(d.page);
     eq(await look(d.page), opened, 'on a dark system the page opens on Sepia all the same, and Aa says so');
     await d.page.click('.xp-aa > summary');
@@ -649,7 +624,7 @@ async function documentFile(browser, file, t) {
   const {server, site} = website(file);
   const w = await openFile(browser, file, {}, site);
   try {
-    await until(w.page, () => document.querySelectorAll('#sheet .exercise').length > 0);
+    await onPage(w.page, () => document.querySelectorAll('#sheet .exercise').length > 0, null, 'the exercises drawn on the sheet', {ms: 8000});
     await w.page.locator('iframe').scrollIntoViewIfNeeded();
     for (let i = 0; i < 160 && !w.heard.some(h => h.url.startsWith(YOUTUBE)); i++) await w.page.waitForTimeout(50);
     eq(w.heard.filter(h => h.url.startsWith(YOUTUBE)).map(h => h.referer), [site],
@@ -816,10 +791,9 @@ async function deckFile(browser, file, t) {
 const tmp = await Deno.makeTempDir({prefix: 'parseh-html-export-'});
 const browser = await chromium.launch({executablePath: Deno.env.get('CHROME_BIN'), headless: true});
 try {
-  let total = 0;
-  for (const mode of modes) total += await suite(browser, mode, tmp);
-  console.log(`HTML export passed (${modes.join(' + ')}: ${total} checks)`);
+  for (const mode of modes) { console.log(`-- ${mode}`); await suite(browser, mode, tmp); }
 } finally {
   await browser.close();
   await Deno.remove(tmp, {recursive: true}).catch(() => {});
 }
+done();

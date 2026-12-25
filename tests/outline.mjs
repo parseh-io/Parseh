@@ -1,5 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 import { chromium } from 'npm:playwright-core@1.52.0';
+import { assert, done, eq, sleep } from './lib/check.mjs';
+import { startServer } from './lib/server.mjs';
 // Run: CHROME_BIN=/path/to/chrome PARSEH_PYTHON=python3 deno run --allow-all tests/outline.mjs
 //
 // The book as an outline (outlinePicker, lib/tex2html.py): the one control
@@ -27,25 +29,14 @@ Deno.chdir(root);
 const PY = Deno.env.get('PARSEH_PYTHON') || 'python3';
 const TMP = await Deno.makeTempDir({prefix: 'parseh-outline-'});
 const td = new TextDecoder();
-let passed = 0;
-const assert = (v, m) => { if (!v) throw Error('FAIL: ' + m); passed++; console.log('  ok', m); };
-const eq = (got, want, m) => assert(JSON.stringify(got) === JSON.stringify(want),
-                                    m + ' (got ' + JSON.stringify(got) + ')');
-const sleep = ms => new Promise(r => setTimeout(r, ms));
 function run(...args) {
   const o = new Deno.Command(PY, {args, stdout: 'piped', stderr: 'piped'}).outputSync();
   if (o.code) throw Error(td.decode(o.stderr) || td.decode(o.stdout));
   return td.decode(o.stdout);
 }
 const made = JSON.parse(run('tests/outline_harness.py', 'build', TMP).trim().split('\n').pop());
-const PORT = 8830 + Math.floor(Math.random() * 60);
-const hub = new Deno.Command(PY, {args: ['tests/outline_harness.py', 'serve', TMP, String(PORT)],
-                                  stdout: 'null', stderr: 'piped'}).spawn();
-const B = `http://127.0.0.1:${PORT}`;
-for (let i = 0; i < 80; i++) {
-  try { const r = await fetch(`${B}/books/`); await r.body?.cancel(); break; }
-  catch (_) { await sleep(250); }
-}
+const hub = await startServer({harness: 'tests/outline_harness.py', args: ['serve', TMP, '{port}'], ready: '/books/'});
+const B = hub.base;
 const READER = B + made.reader;
 const readText = p => Deno.readTextFileSync(made.book + '/' + p);
 const bookJson = () => JSON.parse(readText('book.json'));
@@ -281,8 +272,7 @@ try {
   assert(errors.length === 0, 'the page threw nothing: ' + errors.join(' | '));
 } finally {
   await browser.close();
-  try { hub.kill('SIGTERM'); } catch (_) {}
-  await hub.status;
+  await hub.stop();
   await Deno.remove(TMP, {recursive: true}).catch(() => {});
 }
-console.log(`\noutline: ${passed} checks passed`);
+done();

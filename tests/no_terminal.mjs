@@ -12,27 +12,15 @@
 //   package install and the model download are faked, see there).
 //   CHROME_BIN=... PARSEH_PYTHON=python3 deno run --allow-all tests/no_terminal.mjs
 import {chromium} from 'npm:playwright-core@1.52.0';
+import { assert, done, has, lacks, until } from './lib/check.mjs';
+import { startServer } from './lib/server.mjs';
 
 const root = await Deno.realPath(new URL('..', import.meta.url));
 Deno.chdir(root);
 const PY = Deno.env.get('PARSEH_PYTHON') || 'python3';
 const td = new TextDecoder();
-let passed = 0;
-const assert = (v, m) => { if (!v) throw Error('FAIL: ' + m); passed++; console.log('  ok', m); };
-const has = (t, p, m) => assert(t.includes(p), `${m} (wanted ${JSON.stringify(p)})`);
-const hasnt = (t, p, m) => assert(!t.includes(p), `${m} (did not want ${JSON.stringify(p)})`);
+const hasnt = lacks;
 const COMMAND = /python3? [\w/.-]+\.py|\.\/(?:serve|build)\.sh|pip install|conda run|PROMPT\.md/;
-const sleep = ms => new Promise(r => setTimeout(r, ms));
-async function until(fn, what, ms = 20000) {
-  const end = Date.now() + ms;
-  for (;;) {
-    let v;
-    try { v = await fn(); } catch (_) { v = false; }
-    if (v) return v;
-    if (Date.now() > end) throw Error('FAIL: timed out: ' + what);
-    await sleep(80);
-  }
-}
 async function py(code, ...args) {
   const o = await new Deno.Command(PY, {args: ['-c', code, ...args], stdout: 'piped', stderr: 'piped'}).output();
   if (!o.success) throw Error(td.decode(o.stderr) || td.decode(o.stdout));
@@ -65,22 +53,8 @@ const files = Deno.serve({port: 0, onListen: () => {}}, async req => {
 const READER = `http://127.0.0.1:${files.addr.port}${BOOK}/reader/index.html`;
 
 /* ---------------- the harness ---------------- */
-const proc = new Deno.Command(PY, {args: [root + '/tests/no_terminal_harness.py'], cwd: root,
-  stdin: 'piped', stdout: 'piped', stderr: 'piped'}).spawn();
-const errLog = [];
-(async () => {
-  const r = proc.stderr.pipeThrough(new TextDecoderStream()).getReader();
-  for (;;) { const {value, done} = await r.read(); if (done) break; errLog.push(value); }
-})();
-const out = proc.stdout.pipeThrough(new TextDecoderStream()).getReader();
-let first = '';
-while (!first.includes('\n')) {
-  const {value, done} = await out.read();
-  if (done) throw Error('harness ended: ' + errLog.join(''));
-  first += value;
-}
-if (!first.startsWith('READY ')) throw Error('harness did not start: ' + first + errLog.join(''));
-const {port, books: SHELF} = JSON.parse(first.slice(6).split('\n')[0]);   // the harness's own books/
+const hub = await startServer({harness: 'tests/no_terminal_harness.py', ready: 'READY'});
+const {port, books: SHELF} = hub.info;   // the harness's own books/
 const BASE = `http://127.0.0.1:${port}`;
 
 const browser = await chromium.launch({executablePath: Deno.env.get('CHROME_BIN')});
@@ -128,7 +102,7 @@ try {
   has(list, 'rapidfuzz', 'rapidfuzz is listed as missing');
   has(list, 'zstandard', 'zstandard is listed as missing (5.13)');
   await page.click('[data-pk-add]');
-  await until(async () => await page.isDisabled('[data-pk-add]'), 'the button waits while it runs', 5000);
+  await until(async () => await page.isDisabled('[data-pk-add]'), 'the button waits while it runs', {ms: 5000});
   await until(async () => (await page.textContent('[data-pk-said]') || '').includes('Everything is here now'),
               'the packages are added');
   has(await page.textContent('[data-pk-log]'), 'Successfully installed rapidfuzz zstandard', 'what it did is shown');
@@ -160,13 +134,13 @@ try {
   await row.waitFor();
   has(await row.textContent(), 'Not yet', 'the Word models row says they are not here');
   await row.locator('[data-get="words:zh"]').click();
-  await until(async () => (await row.textContent()).includes('Installed'), 'the models are fetched', 20000);
+  await until(async () => (await row.textContent()).includes('Installed'), 'the models are fetched', {ms: 20000});
   const rowText = await row.textContent();
   has(rowText, 'the word model and the part-of-speech model', 'the row says what is here (5.10)');
   assert(!COMMAND.test(await page.textContent('#rh')), 'the page names no command');
   for (const name of ['spacy_ontonotes', 'postag']) {
-    const there = await py(`import os,sys; print(os.path.isdir(sys.argv[1]))`, first.includes('"tmp"')
-      ? JSON.parse(first.slice(6).split('\n')[0]).tmp + '/pkuseg/' + name : '');
+    const there = await py(`import os,sys; print(os.path.isdir(sys.argv[1]))`, hub.info.tmp
+      ? hub.info.tmp + '/pkuseg/' + name : '');
     assert(there.trim() === 'True', `${name} is on disk where pkuseg looks`);
   }
 
@@ -187,9 +161,8 @@ try {
   assert(errors.length === 0, 'no page error: ' + errors.join(' | '));
 } finally {
   await browser.close();
-  try { proc.kill('SIGTERM'); } catch (_) {}
+  await hub.stop();
   await files.shutdown();
   await Deno.remove(TMP, {recursive: true});
 }
-console.log(`\n${passed} passed`);
-Deno.exit(0);
+done();

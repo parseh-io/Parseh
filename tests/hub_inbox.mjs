@@ -1,4 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
+import { check as assert, check, done, failed } from './lib/check.mjs';   // soft: every boot is checked, whatever the one before came to
+import { startServer } from './lib/server.mjs';
 import { chromium } from 'npm:playwright-core@1.52.0';
 // Run: CHROME_BIN=/path/to/chrome PARSEH_PYTHON=/path/to/python3 deno run --allow-all tests/hub_inbox.mjs
 //
@@ -20,16 +22,6 @@ Deno.chdir(root);
 const PY = Deno.env.get('PARSEH_PYTHON') || 'python3';
 const td = new TextDecoder();
 // every boot is checked, whatever the one before it came to
-let passed = 0;
-const failed = [];
-const assert = (v, m) => { if (v) { passed++; console.log('  ok', m); } else { failed.push(m); console.log('  FAIL', m); } };
-const sleep = ms => new Promise(r => setTimeout(r, ms));
-function freePort() {
-  const l = Deno.listen({hostname: '127.0.0.1', port: 0});
-  const p = l.addr.port;
-  l.close();
-  return p;
-}
 async function listing(dir) {
   const out = [];
   try { for await (const e of Deno.readDir(dir)) out.push(e.name); } catch (_) { return null; }
@@ -43,13 +35,13 @@ async function between(file, re) {
   return m[1];
 }
 const BOOTS = [
-  {name: 'tests/cardkit_harness.py serve', args: (tmp, port) => ['tests/cardkit_harness.py', 'serve', tmp, String(port)]},
+  {name: 'tests/cardkit_harness.py serve', harness: 'tests/cardkit_harness.py', args: tmp => ['serve', tmp, '{port}']},
   {name: 'tests/player_cards.mjs BOOT', code: await between('tests/player_cards.mjs', /const BOOT = `([\s\S]*?)`;\n/),
-   args: (tmp, port, code) => ['-c', code, root, tmp, String(port)]},
+   args: tmp => [root, tmp, '{port}']},
   {name: 'tests/youtube_capture.mjs BOOT', code: await between('tests/youtube_capture.mjs', /const BOOT = `([\s\S]*?)`;\n/),
-   args: (tmp, port, code) => ['-c', code, root, tmp, String(port)]},
+   args: tmp => [root, tmp, '{port}']},
   {name: 'tests/book_cards.mjs SERVE', code: await between('tests/book_cards.mjs', /const SERVE = String\.raw`([\s\S]*?)`;\n/),
-   args: (tmp, port, code) => ['-c', code, tmp, String(port)]},
+   args: tmp => [tmp, '{port}']},
 ];
 
 const REPO_INBOX = root + '/youtube/anki/inbox';
@@ -75,7 +67,6 @@ async function tidyRepo() {
 
 const browser = await chromium.launch({executablePath: Deno.env.get('CHROME_BIN'), headless: true});
 let hub = null;
-const log = [];
 try {
   for (const boot of BOOTS) {
     console.log(boot.name);
@@ -84,17 +75,11 @@ try {
     await Deno.symlink(root + '/lib', tmp + '/root/lib');
     await Deno.symlink(root + '/youtube/lib', tmp + '/root/youtube/lib');
     for (const d of ['library', 'exercises', 'anki', 'tray']) await Deno.mkdir(`${tmp}/${d}`);
-    const port = freePort();
-    log.length = 0;
-    hub = new Deno.Command(PY, {args: boot.args(tmp, port, boot.code), cwd: root, stdout: 'piped', stderr: 'piped'}).spawn();
-    for (const s of [hub.stdout, hub.stderr])
-      (async () => { for await (const c of s.pipeThrough(new TextDecoderStream())) log.push(c); })();
-    const B = `http://127.0.0.1:${port}`;
-    for (const t = Date.now();;) {
-      try { const r = await fetch(B + '/clips/api/status'); await r.body?.cancel(); if (r.ok) break; } catch (_) {}
-      if (Date.now() - t > 60000) throw Error('the hub did not start:\n' + log.join(''));
-      await sleep(250);
-    }
+    // a boot code another suite runs as `python -c` is run here from a file of it, with the same arguments after it
+    let harness = boot.harness;
+    if (boot.code) { harness = `${tmp}/boot.py`; await Deno.writeTextFile(harness, boot.code); }
+    hub = await startServer({harness, args: boot.args(tmp), ready: '/clips/api/status'});
+    const B = hub.base;
     const page = await browser.newPage({viewport: {width: 1280, height: 900}});
     await page.goto(B + '/anki/sync/');
     await page.click('[data-done="1"]');
@@ -114,20 +99,18 @@ try {
     const repoNow = await listing(REPO_INBOX);
     assert(JSON.stringify(repoNow) === JSON.stringify(repoBefore),
            'and the repository\'s youtube/anki/inbox/ is as it was: ' + JSON.stringify(repoBefore) + ' -> ' + JSON.stringify(repoNow));
-    assert(!/Traceback/.test(log.join('')), 'no traceback in the hub\'s log');
+    check(!/Traceback/.test(hub.log()), 'no traceback in the hub\'s log');
     await page.close();
-    hub.kill('SIGTERM'); await hub.status; hub = null;
+    await hub.stop(); hub = null;
     await tidyRepo();
   }
-  if (failed.length) throw Error('FAIL: ' + failed.length + ' check(s):\n  ' + failed.join('\n  '));
-  console.log(`\nhub_inbox: ${passed} checks passed`);
 } catch (e) {
-  console.log(e.stack || e);
-  console.log('hub log tail:\n' + log.join('').slice(-2000));
-  Deno.exitCode = 1;
+  failed(String(e.stack || e));
+  if (hub) console.log('hub log tail:\n' + hub.log().slice(-2000));
 } finally {
   await browser.close();
-  if (hub) { try { hub.kill('SIGTERM'); await hub.status; } catch (_) {} }
+  if (hub) await hub.stop().catch(e => failed(String(e)));
   await tidyRepo();
   await Deno.remove(WORK, {recursive: true}).catch(() => {});
 }
+done();

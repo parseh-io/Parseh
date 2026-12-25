@@ -16,28 +16,15 @@
 //   h) a path that cannot be opened says why and lets the person choose again
 //   CHROME_BIN=... PARSEH_PYTHON=python3 deno run --allow-all tests/openfile.mjs
 import {chromium} from 'npm:playwright-core@1.52.0';
+import { assert, done, eq, sleep } from './lib/check.mjs';
+import { startServer } from './lib/server.mjs';
 
 const root = await Deno.realPath(new URL('..', import.meta.url));
 const python = Deno.env.get('PARSEH_PYTHON') || 'python3';
-let passed = 0;
-const assert = (v, m) => { if (!v) throw Error('FAIL: ' + m); passed++; console.log('  ok', m); };
-const eq = (got, want, m) => assert(JSON.stringify(got) === JSON.stringify(want), m + ' (got ' + JSON.stringify(got) + ')');
-const sleep = ms => new Promise(r => setTimeout(r, ms));
 
 async function startHarness(mode, extra = []) {
-  const proc = new Deno.Command(python, {args: [root + '/tests/openfile_harness.py', mode, ...extra], cwd: root,
-                                         stdout: 'piped', stderr: 'inherit'}).spawn();
-  const reader = proc.stdout.pipeThrough(new TextDecoderStream()).getReader();
-  let buf = '', info = null;
-  while (!info) {
-    const {value, done} = await reader.read();
-    if (done) throw Error('harness exited before READY:\n' + buf);
-    buf += value;
-    const m = buf.match(/READY (\{.*\})\n/);
-    if (m) info = JSON.parse(m[1]);
-  }
-  (async () => { for (;;) { const r = await reader.read(); if (r.done) break; } })();
-  return {proc, info};
+  const srv = await startServer({harness: 'tests/openfile_harness.py', args: [mode, ...extra], ready: 'READY'});
+  return {srv, info: srv.info};
 }
 
 /* a zip's entries, and one entry's bytes, read by python (the suite has no zip reader of its own) */
@@ -67,8 +54,8 @@ const errors = [];
 
 // the harness is stopped, and its temporary tree with it, whatever the checks found
 async function suite(mode, opts = {}) {
-  const {proc, info} = await startHarness(mode, opts.remote ? ['remote'] : []);
-  try { await runSuite(mode, info, opts); } finally { proc.kill('SIGTERM'); await proc.status; }
+  const {srv, info} = await startHarness(mode, opts.remote ? ['remote'] : []);
+  try { await runSuite(mode, info, opts); } finally { await srv.stop(); }
 }
 
 async function runSuite(mode, info, opts = {}) {
@@ -522,7 +509,7 @@ try {
   await suite('parseh');
   await suite('studio', {remote: true});
   assert(errors.length === 0, 'no page script error: ' + errors.join(' | '));
-  console.log(`\n${passed} checks passed`);
 } finally {
   await browser.close();
 }
+done();
