@@ -866,7 +866,7 @@ class CompoundUnitGloss(unittest.TestCase):
     def test_the_unit_is_glossed_by_its_row(self):
         g = self.g.read_sentence("fa", "en", self.S, [[0, len(self.S)]], levels=["dictionary", "analyzer"])
         c = g["chunks"][0]
-        self.assertIn("\\dw{به صورت}{} in the form of", c.get("voc") or "")
+        self.assertIn("\\dw{به صورت}{be surat} in the form of", c.get("voc") or "")   # the sound, as every fa entry
         self.assertNotIn("face", c.get("voc") or "")
         self.assertIn("in the form of", c["en"])
 
