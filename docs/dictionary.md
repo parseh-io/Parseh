@@ -169,8 +169,59 @@ The app runs Parseh's own server on the device, so the door there is the same co
   its own store (`<root>/dictionary/<code>/`): a translation sent to a paired computer is kept on the device when
   `follow` brings it back, so it reads again with no computer reachable. The store does not travel by sync in
   a0.8.7.
-- **A second way to get the file** (a copy from a paired computer, the owner's decision) would be one more button in
-  the row's actions beside Get (`lib/appsettings.js`, the `own` rows); the row is drawn so that nothing else moves.
+- **A second way to get the file: a copy from a paired computer** (below).
+
+## A copy from a paired computer
+
+The owner, asked whether another device may take a dictionary a paired computer has already built (2026-12-25):
+**"Yes, allow the copy".** It covers the own-language dictionaries of this door only, not the bilingual dictionary
+or any other download.
+
+- **Asked, never synced.** Nothing is copied unasked; a dictionary is still never a sync unit (docs/sync.md). Beside
+  Get, each own row on Settings → Reading help (the device's and the computer's) has **Get it from <computer>** for
+  each reachable paired computer that holds the file built, with its size. The size is said first and the free
+  space asked, as for Get.
+- **Over the pairing, no new transport.** Three ops on `lib/syncroutes.py`, called by `syncpeer.call`, the shape of
+  the jobs' `jobs.blob` (`lib/owncopy.py`):
+
+  ```
+  owndict.have   {}                                        -> {"ok", "files": [{"key", "file", "size", "mtime", "meta"}]}
+  owndict.digest {"key"}                                   -> {"ok", "key", "size", "sha256"}   (of the file as it is now)
+  owndict.blob   {"id": key, "inner": file, "offset", "length"} -> {"ok", "size", "chunk": sha256 of the bytes}, the bytes
+  ```
+
+  `meta` is the built file's own meta table: `name`, `source`, `licence`, `url`, `revision`, `sha256` (of the dump it
+  was built from), `built`, `rules`, `language`, `format`. A giving install registers the ops at start
+  (`owncopy.register()`, beside `syncjobs.register()`).
+- **Checked before it is used.** The pieces arrive in `<sync home>/owncopy/<key>.<sha256>.part`, outside `dict/`, each
+  piece checked by its own sha256. Then the whole file is checked against the digest the giving computer stated, and
+  opened read-only: its meta must name this language and this source as this install declares them (`language`,
+  `format`, `licence` equal to the declared credit's), and its `rules` must be at least this install's `OWN_RULES`.
+  SQLite's `quick_check` must pass. Only then is it moved into `dict/` (`os.replace`, or a copy to a name the door
+  never reads and then `os.replace` where the two folders are on different disks). A file built by older rules is
+  refused in words: "<computer>'s copy was built by older rules (1; this Parseh reads 2): update it there, or get it
+  from its source". A damaged file is dropped and nothing is written to `dict/`.
+- **A cut is continued.** A connection lost mid-way keeps the `.part`: the row says how far it got, and the next
+  press continues from there (after the giving computer's digest is asked again: a file rebuilt there in between
+  starts over). French is 466 MB.
+- **The same file whichever way it came.** Remove removes it; the credit and licence shown are the source's (from
+  `lib/languages.json` and the file's meta), the same as where it was built. **Update** says why: "the source has a
+  newer one" (the declared revision or rules are newer than the file's), or "<computer> has a newer one" (its
+  copy's revision is newer, or the same revision built by newer rules).
+
+The page's routes, on every install:
+
+```
+GET  /dictionary/api/copies?lang=<code>   -> {"ok", "keys": {key: {"from": [{"id", "name", "size", "revision", "built",
+                                               "rules", "newer", "refused"}], "source_newer"}}, "copying": {...}}
+POST /dictionary/api/copy   {"key", "computer"} -> {"ok", "copying": {key: state}}   (starts, or continues a cut one)
+POST /dictionary/api/stop   {"key"}             -> {"ok"}                            (the .part is kept)
+GET  /dictionary/api/copying                    -> {"ok", "copying": {key: {"state", "computer", "name", "done",
+                                                    "size", "said", "resumed_from"}}}
+```
+
+`state` is `asking`, `copying`, `checking`, `done`, `stopped` (a cut, or Stop: continued by the next press) or
+`refused` (with `said`, the reason in words).
 
 The app lists `/dictionary/` among its pages (`lib/appframe.py` `PAGES`, `lib/appbridge.js` `PAGES`,
 `lib/parseh.js` `MOBILE_PAGES`, the app bar's routes). The Android app adds `/dictionary/` to the shelves Back
