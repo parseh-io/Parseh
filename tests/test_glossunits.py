@@ -2283,6 +2283,33 @@ class Japanese(Base):
         glossunits._LOOKED.clear()
         self.assertEqual([u["lemma"] for u in glossunits.units("ja", "よい天気")], ["良い", "天気"])
 
+    @unittest.skipUnless(__import__("segmenter").available("ja"), "SudachiPy is not installed here")
+    def test_a_cutters_name_the_dictionary_has_only_by_a_prefix(self):
+        # ジョルジョ, カルロッタ: the cutter tags each 固有名詞 and keeps it whole; the look-up's longest prefix
+        # (ジョ «the syllable jo», カル «cal») is no lemma of it: a name, its lemma the word itself
+        make_dict(lookup.path_for("ja"), [(1, "ジョ", "syllable", "The katakana syllable ジョ (jo).", []),
+                                          (2, "カル", "noun", "cal (calorie)", []), (3, "走る", "verb", "to run", []),
+                                          (4, "が", "particle", "(subject)", []), (5, "と", "particle", "and", [])])
+        lookup._CONNS.__dict__.clear()
+        glossunits._LOOKED.clear()
+        got = glossunits.units("ja", "ジョルジョとカルロッタが走った")
+        self.assertEqual([(u["lemma"], u["kind"]) for u in got if u["words"][0] in ("ジョルジョ", "カルロッタ")],
+                         [("ジョルジョ", "name"), ("カルロッタ", "name")])
+
+    @unittest.skipUnless(__import__("segmenter").available("ja"), "SudachiPy is not installed here")
+    def test_a_cutters_word_is_kept_where_its_lemma_is_known(self):
+        # ありません has no form row; its pieces by longest match are each a word (ありま «Arima», a name; せん «battle»)
+        # but the cutter's lemma ある is known: the cutter's word, never a name made of its piece
+        make_dict(lookup.path_for("ja"), [(1, "ある", "verb", "to be, to exist", []),
+                                          (2, "有馬", "name", "Arima (a surname)", ["ありま"]),
+                                          (3, "戦", "noun", "battle", ["せん"]), (4, "本", "noun", "book", []),
+                                          (5, "が", "particle", "(subject)", [])])
+        lookup._CONNS.__dict__.clear()
+        glossunits._LOOKED.clear()
+        got = glossunits.units("ja", "本がありません")
+        self.assertEqual([u["words"] for u in got], [["本"], ["が"], ["ありません"]])
+        self.assertEqual(got[-1]["lemma"], "ある")
+
     def test_longest_match_without_the_cutter(self):
         old = lookup._cutter_words
         lookup._cutter_words = lambda text, L: []

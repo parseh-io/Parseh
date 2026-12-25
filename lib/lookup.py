@@ -1517,6 +1517,22 @@ def _known(c, form):
                      (form,)).fetchone() is not None
 
 
+def known(code, form):
+    """Does this language's dictionary have `form` as a form of some entry (one indexed row)?  False with none."""
+    try:
+        c = _conn(code)
+    except Exception:
+        return False
+    return bool(c) and _known(c, form)
+
+
+def _only_name(c, form):
+    """Every entry this form belongs to is a name (ありま: 有馬)."""
+    pos = [r[0] for r in c.execute("SELECT e.pos FROM form f JOIN entry e ON e.id = f.entry_id WHERE f.form = ?",
+                                   (form,))]
+    return bool(pos) and all(p == "name" for p in pos)
+
+
 def _is_word(c, piece, L):
     """Could this run of characters be a word?
 
@@ -1577,9 +1593,11 @@ def _segment(c, text, L, cutter=False):
                 out.append(word)                # a name the cutter tagged is one word, known or not
                 continue
             # a word the dictionary has only through a rule (昨日本, by a counter's 本) or not at all: longest
-            # match's pieces where each is a word, else the cutter's word
+            # match's pieces where each is a word, else the cutter's word -- never a piece that is only a name
+            # (ありま of ありません is no 有馬)
             inner = _greedy(c, word, L, longest=len(word) - 1)
-            out.extend(inner if inner and all(_is_word(c, p, L) for p in inner) else [word])
+            out.extend(inner if inner and all(_is_word(c, p, L) and not _only_name(c, p) for p in inner)
+                       else [word])
         return out[:MAX_PIECES]
     return _greedy(c, text, L)
 
