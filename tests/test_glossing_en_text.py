@@ -769,26 +769,6 @@ class EnglishAgreement(unittest.TestCase):
         self.assertEqual(words[1]["marker"], "der")
         self.assertEqual(words[1]["agreed"]["doubt"], {"translation": "f"})
 
-    def test_the_dictionary_s_gender_is_not_said_of_the_translation_s_longer_word(self):
-        # fresh 60 on 035c2122, de «a foreigner» (his wife, ... a foreigner): the gloss word Ausländer is m. in de.db,
-        # the translation says «eine Ausländerin», a word of its own with no entry; the dictionary speaks of
-        # Ausländer, not of Ausländerin, so the translation's article stands (077c95f7 wrote «ein», and the
-        # translation's line then dropped the article: «Ausländerin», worse by both readers)
-        import glossphrase as G
-        self._gloss_dict("de", [("Ausländer", "noun", "masculine,strong", "foreigner"),
-                                ("Tisch", "noun", "masculine", "table")])
-        got = G._noun_gender("de", "Ausländer", "foreigner", "ein hübsches Mädchen, eine Ausländerin, nicht wahr?")
-        self.assertEqual(got[:2], ("f", "translation"))
-        self.assertEqual(got[2]["doubt"], {"dictionary": "m", "word": "ausländerin"})
-        # the same word with its plural's ending is still the dictionary's word: the dictionary stands
-        got = G._noun_gender("de", "Tisch", "table", "an die Tische")
-        self.assertEqual(got[:2], ("m", "dictionary"))
-        rows = [_PW(1, "a", "a", "DET", 2, "det"), _PW(2, "foreigner", "foreigner", "NOUN", 0, "root",
-                                                       {"Number": "Sing"})]
-        words = _words(rows, {"a": ("ein",), "foreigner": "Ausländer"})
-        G.agree("de", words, _Analysis(rows), translation="eine Ausländerin, nicht wahr?")
-        self.assertEqual(words[0]["marker"], "eine")
-
     def test_a_possessive_s_number_is_its_noun_s_whole_name(self):
         import glossphrase
         p = mock.patch.object(glossphrase, "EN_G2_EVIDENCE", True)   # its switch, off by default

@@ -689,33 +689,23 @@ _ART_SAYS = {
 }
 
 
-# a translation's word that is the gloss word with one of these endings is another word, the feminine one
-# (Ausländer / Ausländerin, ami / amie): a dictionary's gender of the gloss word says nothing of it
-_FEMININE_END = {"de": ("in", "innen"), "fr": ("e", "es")}
-
-
 def _witness_gender(g, eq, translation):
     """The gender the translation's article beside the noun's word says (avec un homme: m; la victime: f), or None.
     The word's first letters are matched (victime / victimes); an elided l' says nothing."""
-    return _witness(g, eq, translation)[0]
-
-
-def _witness(g, eq, translation):
-    """(_witness_gender, the translation's word the article stands beside), or (None, None)."""
     says = _ART_SAYS.get(g)
     if not says or not eq or not translation:
-        return None, None
+        return None
     toks = [t for t in re.findall(r"[^\W\d_]+(?:['\u2019])?", translation.casefold())]
     head = re.findall(r"[^\W\d_]+", eq.casefold())
     if not head:
-        return None, None
+        return None
     head = head[-1] if g != "de" else head[0]
     for k, t in enumerate(toks):
         if k and (t == head or (len(head) > 3 and t.startswith(head) and len(t) - len(head) <= 2)):
             got = says.get(toks[k - 1])
             if got and got[0]:
-                return got[0], t
-    return None, None
+                return got[0]
+    return None
 
 _DET_KIND = {"the": "def", "a": "indef", "an": "indef", "this": "prox", "these": "prox", "that": "dist",
              "those": "dist", "my": "my", "your": "your", "his": "his", "her": "his", "its": "his", "our": "our",
@@ -982,14 +972,9 @@ def _noun_gender(g, eq, english, translation):
         return (got, "tables", {}) if got else (None, None, {})
     entries = [(x, sense) for x, sense in _entry_genders(g, eq) if x]
     genders = {x for x, _ in entries}
-    wit, said = _witness(g, eq, translation) if translation else (None, None)
+    wit = _witness_gender(g, eq, translation) if translation else None
     if len(genders) == 1:
         got = genders.pop()
-        head = re.findall(r"[^\W\d_]+", eq.casefold())
-        head = (head[-1] if g != "de" else head[0]) if head else ""
-        if wit and wit != got and said and said != head and said[len(head):] in _FEMININE_END.get(g, ()):
-            # the translation holds another word (eine Ausländerin): its article stands
-            return wit, "translation", {"doubt": {"dictionary": got, "word": said}}
         return got, "dictionary", ({"doubt": {"translation": wit}} if wit and wit != got else {})
     if genders:
         if wit in genders:
