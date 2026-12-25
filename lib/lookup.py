@@ -725,19 +725,26 @@ def _peel(form, rule):
         return None
     if suf and form.endswith(suf) and len(form) > len(suf):
         rest = _trim(form[:-len(suf)])
-        if len(rest) < rule.get("min_stem_length", 1):
+        if _letters(rest) < rule.get("min_stem_length", 1):
             return None
         if after and not rest.endswith(tuple(after)):
             return None
         return _trim(front + rest + add)
     if pre and form.startswith(pre) and len(form) > len(pre):
         rest = _trim(form[len(pre):])
-        if len(rest) < rule.get("min_stem_length", 1):
+        if _letters(rest) < rule.get("min_stem_length", 1):
             return None
         if not rest or (after and not rest.endswith(tuple(after))):
             return None
         return _trim(front + rest + add)
     return None
+
+
+def _letters(stem):
+    """How long a stem is for a rule's `min_stem_length`: as the TEXT wrote it.  The nuqta the dictionary's spelling
+    adds (_folded_variants: जातें tried as ज़ातें) is not counted, so ज़ात keeps the three letters of जात and is no
+    four-letter plural (core's report, 12-25); every other character counts as before."""
+    return len(stem) - stem.count(NUQTA)
 
 
 def _trim(form):
