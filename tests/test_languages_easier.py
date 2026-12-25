@@ -90,10 +90,15 @@ class Features(unittest.TestCase):
 class Prompts(unittest.TestCase):
     def test_a_prompt_for_every_piece_names_the_language_and_its_model(self):
         for piece in langprompts.PIECES:
+            # Spanish has every piece (its lookup rules since lib/lang/es.lookup.json): its own each time
             text = langprompts.prompt("ca", piece, like="es")
             self.assertIn("Catalan", text)
-            # Spanish has no lookup rules: the nearest language that has them lends its own
-            self.assertIn("Italian's, as the model" if piece == "lookup-rules" else "Spanish's, as the model", text)
+            self.assertIn("Spanish's, as the model", text)
+            self.assertIn("````", text)
+            # English has no lookup rules: the nearest language that has them lends its own
+            text = langprompts.prompt("ca", piece, like="en")
+            self.assertIn("Catalan", text)
+            self.assertIn("Italian's, as the model" if piece == "lookup-rules" else "English's, as the model", text)
             self.assertIn("````", text)
 
     def test_the_outermost_fence_is_the_answer(self):

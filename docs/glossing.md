@@ -665,6 +665,19 @@ written as a dictionary writes it (the infinitive «دست کردن», a preposi
 چیزی for any one word), so `glossunits` joins it as it joins any entry. Read by `written.entries(code, gloss,
 head)`, the whole table by `written.heads(code, gloss)` (for the joiner): empty when the switch is off or there is no file. `tests/test_written.py`.
 
+**A written sense beside sourced ones (the written-senses database, OFF: `written.BESIDE_SOURCES`, under
+`WRITTEN_ENTRIES`).** What the pilot found missing is mostly a sense of a word the stores already know, an expression
+or a form, so with this switch on a head's written entries are read even where a source gave it English. Its file
+has the database's fourteen columns, read by the header's names: `head kind parts pos form_of meanings when
+own_sense proof tag teach example rank batch` (form_of, proof and example are JSON cells), and a file of the first
+seven still reads. Each row is a sense of origin `written`, last, entry `<pair>:<batch>`, its `when` the gov, its tag
+the labels, its checked example the example; where `own_sense` names an own sense the word holds, its meanings go
+to that sense instead. Each meaning is an equivalent of trust 8 with one proof of kind `written`, ref `<proof.ref>
+<check>[:<checker>]` (`written:claude-sonnet-5-6:tr-b01 mended:claude-opus-5-5`). A unit is found from any of its
+parts by `written.units(code, gloss, word)`. The stamp's `written=` holds the file's name, time and size, `+beside`
+and the batches read, so a new band compiles that pair's heads again. Off, every gloss is as it was (core's 180,
+both lines, byte-equal). `tests/test_written.py`, `tests/test_glosslexicon.py`.
+
 ### C. The compiled lexicon (`core`)
 
 `lib/glosslexicon.py`, `tests/test_glosslexicon.py`. The learned equivalent is not a rung: A word the translation and the chunk alone both give is used for that chunk's `en` (the chunk weak, `en.learned` naming the words) and is NEVER written into the lexicon, never shown by the vocabulary tools as an equivalent, never reused for another chunk from memory (the owner: "Keep it out").
@@ -930,6 +943,15 @@ lib/lang/<code>.lookup.json:
 A language whose file says nothing gets nothing.
 After the marks, an Arabic word is tried with the hamza seats `look_up` tries (`lookup.hamza_seats`, one rule
 for both). A word opening ال is read with the article first, then as a word of its own: اَلاف is آلاف.
+
+**A separable verb under its dictionary's headword (`split_verb`).** A verb and the particle the parse gives it
+(`compound:prt`) are looked up as the language's dictionary writes them, by a template in
+lib/lang/<code>.lookup.json: German `"{particle}{verb}"`, so fauchte … an is anfauchen and gab … zurück is
+zurückgeben. Before, the pair was named in the sentence's order (fauchen an) and reached no entry: every one of 17
+in 149 unseen German sentences. Where the data says `"reach": null`, no count of words between the two parts them:
+the parse itself joined them, and the German particle closes its clause, however far from the verb. English needs no
+template: the parse already names a phrasal verb as its dictionary does (give back). A language whose file says
+nothing is unchanged.
 
 **A form no dictionary lists (`unlisted`).** When nothing else reads a word, units try it as a form of a listed
 one, by the language's data (`"unlisted"` in lib/lang/<code>.lookup.json). Each step runs only if the ones before
@@ -1733,6 +1755,22 @@ gives the sentence back ≥ 85 %. With fewer than 20 questions nothing is earned
 **What it costs**, on an i9-12900K with 8 threads: the light model ~6 s a page of 250 words; the writing model a
 question 0.3–0.4 s (small), 0.6–0.8 s (medium), 1.0–1.7 s (large), so up to 1, 2 and 4 minutes a page if every word
 with two or more meanings were asked. The chooser asks it only where nothing else decided.
+
+**The chooser between the two translators' shares** (`lib/glossmodelchoose.py`, a0.8.7; `glossing.CHOOSER`, off;
+`PARSEH_CHOOSER=1` turns it on as well). Under JOINT, a chunk whose two shares differ (lowercase, spaces and stops
+set aside; neither unexpressed) is put to the measured model as "A or B?", in both orders: the sentence, the chunk,
+the two shares and the dictionary lines word by word (the bilingual entries, the own-language dictionary, the
+corpus's equivalents; for English as the text, the units' meanings), Qwen3's chat with an empty think block, one
+letter under the grammar `A | B`. Where the two orders give the same share it is the chunk's (`judge()` is given that
+share alone); where they do not, lane A's stronger share stays. The doubt record says it in `share.chooser`
+`{asked, agreed, pick, strength_pick}`. Only the measured model acts: Qwen3 8B, 4 bits (5.03 GB on disk, about
+8.5 GB in memory), at `glossmodel/writing/Qwen3-8B-Q4_K_M.gguf` or named by `PARSEH_CHOOSE_MODEL` (a path or a
+name). Any other model named, the three writing sizes included, does nothing: the strength's share stays and
+nothing is written in the record. Parseh never fetches it. The answers are kept in
+`lexicon/<key>-<gloss>.choose.db`, keyed by the model, the question's version and the question's whole text, so a
+second run asks nothing. Measured on 736 development chunks of eleven pairs (no Persian): the strict wrong went from
+129 to 84 (the ceiling, both shares wrong, is 45), with wrong falling in ten pairs and flat in de-en. About 25 s an
+answer, so about 50 s a chunk the first time.
 
 ### I. The pages (`pages`)
 

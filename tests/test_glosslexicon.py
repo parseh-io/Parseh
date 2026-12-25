@@ -330,6 +330,55 @@ class Compile(unittest.TestCase):
         written.WRITTEN_ENTRIES = False
         self.assertEqual(LX.sources_stamp("fa", "en"), off)
 
+    def test_a_written_sense_beside_sourced_ones_behind_its_own_switch(self):
+        # the written-senses database (a0.8.7, the coordinator 12-24): what the pilot found missing is mostly a SENSE of
+        # a word the stores know, so a written sense may stand BESIDE sourced ones, behind written.BESIDE_SOURCES (off,
+        # WRITTEN_ENTRIES its master): trust 8, proof "written" with its check, `when` as gov, the tag as labels, last;
+        # where `own_sense` names an own sense the word holds, its meanings go to that sense
+        import json
+        import written
+        self.own()
+        wd = tempfile.mkdtemp()
+        for k in ("DIR", "WRITTEN_ENTRIES", "BESIDE_SOURCES"):
+            self.addCleanup(setattr, written, k, getattr(written, k, False))
+        proof = {"ref": "written:w-model:fa-b01", "check": "kept", "checker": "c-model"}
+        cols = ("head", "kind", "parts", "pos", "form_of", "meanings", "when", "own_sense", "proof", "tag", "teach",
+                "example", "rank", "batch")
+        rows = [("شیر", "word", "", "noun", "", "brave man ; hero", "of a person", "", json.dumps(proof), "literary",
+                 "brave man", json.dumps({"id": "x:pair:1", "text": "او شیر است", "trans": "He is a hero"}), "3",
+                 "fa-b01"),
+                ("شیر", "word", "", "noun", "", "big cat", "", "fa.own.wiktionary:1:0",
+                 json.dumps(dict(proof, check="mended", ref="written:w-model:fa-b02")), "", "big cat", "", "3", "fa-b02")]
+        with open(os.path.join(wd, "fa-en.written.tsv"), "w", encoding="utf-8") as fh:
+            fh.write("".join("\t".join(r) + "\n" for r in [cols] + rows))
+        written.DIR, written.WRITTEN_ENTRIES, written.BESIDE_SOURCES = wd, False, False
+        strip = lambda x: [dict(s, id=0, head_id=0, equivalents=[dict(e, id=0, sense_id=0) for e in s["equivalents"]])
+                           for s in x]
+        plain = LX.senses("fa", "en", "شیر")
+        off = LX.sources_stamp("fa", "en")
+        written.WRITTEN_ENTRIES = True
+        absent = LX.sources_stamp("fa", "en")
+        self.assertEqual(strip(LX.senses("fa", "en", "شیر")), strip(plain), "off: a head a source gives English is never filled")
+        written.BESIDE_SOURCES = True
+        on = LX.sources_stamp("fa", "en")
+        self.assertEqual(len({off, absent, on}), 3, "each setting its own stamp")
+        self.assertIn("fa-en.written.tsv", on)
+        ss = LX.senses("fa", "en", "شیر")
+        self.assertEqual([s["origin"] for s in ss], [s["origin"] for s in plain] + ["written"], "last, a sense more")
+        w = ss[-1]
+        self.assertEqual((w["entry"], w["gov"], w["labels"], w["examples"]),
+                         ("fa-en:fa-b01", "of a person", "literary", ["او شیر است"]))
+        self.assertEqual(self.eq(w), [("brave man", 8, ["written"]), ("hero", 8, ["written"])])
+        self.assertEqual(w["equivalents"][0]["proof"][0]["ref"], "written:w-model:fa-b01 kept")
+        own0 = self.by(ss, "own", 0)
+        self.assertEqual(self.eq(own0), [("big cat", 8, ["written"])], "the own sense it renders holds it")
+        self.assertEqual(own0["equivalents"][0]["proof"][0]["ref"], "written:w-model:fa-b02 mended:c-model")
+        self.assertEqual(strip([s for s in ss if s["origin"] not in ("own", "written")]),
+                         strip([s for s in plain if s["origin"] != "own"]), "every sourced sense as it was")
+        written.WRITTEN_ENTRIES = False
+        self.assertEqual(LX.sources_stamp("fa", "en"), off)
+        self.assertEqual(strip(LX.senses("fa", "en", "شیر")), strip(plain))
+
     def test_the_table_heads_join_the_stamp_only_when_on(self):
         # dict's tableheads (8e1d3775): its list of multiword heads changes the units, so a compiled lexicon is redone
         # when it changes; off, the stamp is as it was
@@ -449,6 +498,21 @@ class Compile(unittest.TestCase):
         self.assertEqual(len(set(keys)), 10)                       # one question a word
         self.assertGreaterEqual(sum(k.startswith("r") for k in keys), 3)    # the rare band asked too
         self.assertEqual(got, again)
+
+    def test_an_english_dictionary_rebuilt_under_the_process_is_read_again(self):
+        # units' f490f5da found its caches keyed by language, never by the file; the English rows and the genders
+        # read from en.db are the same class here: rows added to en.db while the process runs are seen at once
+        self.assertEqual(LX._en_rows("trust", "it"), [])
+        self.assertIsNone(LX.gender("it", "fiducia"))
+        c = sqlite3.connect(os.path.join(lookup.DICT_DIR, "en.db"))
+        c.execute("INSERT INTO entry (id, headword, pos, sense) VALUES (30, 'trust', 'noun', 'confidence')")
+        c.execute("INSERT INTO translation (entry_id, line, heading, sense, lang, word, folded, tags) "
+                  "VALUES (30, 0, 0, 'confidence', 'it', 'fiducia', 'fiducia', 'feminine')")
+        c.commit()
+        c.close()
+        os.utime(os.path.join(lookup.DICT_DIR, "en.db"), ns=(1, 1))      # a rebuilt file: another stamp
+        self.assertEqual([r[3] for r in LX._en_rows("trust", "it")], ["fiducia"])
+        self.assertEqual(LX.gender("it", "fiducia"), "f")
 
     def test_a_verb_pivots_through_the_verbs_tables(self):
         # "to trust" goes into Italian by trust's verb rows (fidarsi), never the noun's (fiducia)

@@ -138,7 +138,9 @@ HI_NAAM = HI_SAGAR % (
     "नाम संज्ञा पुं॰ [सं॰ नामन्] <br><br>१. वह शब्द जिससे किसी वस्तु या व्यक्ति का बोध हो । <br><br>२. पुं । "
     "<br><br>३. कल्ला ^६ † कलाई । <br><br>४. स्त्री । नारी ।")
 HI_KEVAL = HI_SAGAR % "केवल वि॰ [सं॰] <br><br>१. एकमात्र । अकेला । <br><br>२. वि सिर्फ । मात्र ।"
-HI_PAGES = [("फिटकार", HI_FITKAR), ("गश्त", HI_GASHT), ("घुमघु", HI_GHUMGHU), ("परेवा", HI_PAREVA),
+# the page of गायक opens its line with the sense number before the headword (hi.wiktionary 20261201)
+HI_GAYAK = HI_SAGAR % "१. गायक संज्ञा पुं॰ [सं॰] [ स्त्री॰ गायकी] गानेवाला गवैया ।२. गाकर अपनी जीविका चलानेवाला व्यक्ति ।"
+HI_PAGES = [("गायक", HI_GAYAK), ("फिटकार", HI_FITKAR), ("गश्त", HI_GASHT), ("घुमघु", HI_GHUMGHU), ("परेवा", HI_PAREVA),
             ("बाज़ार", HI_BAZAR), ("market", "==English==\n# a place"), ("नाम", HI_NAAM), ("केवल", HI_KEVAL)]
 
 
@@ -154,6 +156,13 @@ class Hindi(Own):
                          ["वह शब्द जिससे किसी वस्तु या व्यक्ति का बोध हो ।", "कल्ला कलाई ।", "स्त्री । नारी ।"])
         self.assertEqual([s["definition"] for s in owndict.entries("hi", "केवल")[0]["senses"]],
                          ["एकमात्र । अकेला ।", "सिर्फ । मात्र ।"])
+
+    def test_a_line_that_opens_with_its_sense_number_is_the_headword_s(self):
+        # «१. गायक संज्ञा ...» was the entry «१. गायक» (2 such entries in the edition, 12-25)
+        e = owndict.entries("hi", "गायक")
+        self.assertEqual([x["headword"] for x in e], ["गायक"])
+        self.assertEqual(e[0]["pos"], "noun")
+        self.assertEqual(owndict.entries("hi", "१. गायक"), [])
 
     def test_a_shabdsagar_line_senses_quotations_and_examples(self):
         e = [x for x in owndict.entries("hi", "फिटकार") if x["kind"] == "word"][0]

@@ -26,6 +26,7 @@ the endings' names, a verb or a noun put in its form by the learner's language's
 import collections
 import math
 import time
+import unicodedata
 import os
 import re
 import sys
@@ -401,6 +402,47 @@ JUDGE = True            # the span lane's judge() (glossspan.py) is asked for a 
 #                         switches, all off since span e9bd4a97 (it then returns lane A's proposal as given); False = never asked
 
 
+CHOOSER = False          # THE CHOOSER (lib/glossmodelchoose.py, the models lane): under JOINT a chunk whose two shares
+#                         differ is put to the measured model (Qwen3-8B) in both orders; where they agree its share is
+#                         the chunk's, else the strength's stays.  Off by default; PARSEH_CHOOSER=1 turns it on as well.
+#                         On with no measured model here (none, or a smaller size named): nothing changes, nothing said
+
+
+def _chooser(code, gloss, sentence, s, e, words, mine, shares, prop, doubt):
+    """CHOOSER: the model's pick between the two shares -> (the shares judge() is given, the proposal).  Where the
+    model's two orders agree on the other translator's share, judge() is given that share alone and the proposal is
+    that share; anywhere else both are as they came.  doubt["chooser"]: glossmodelchoose's record, where it spoke."""
+    try:
+        import glossmodelchoose
+    except ImportError:
+        return shares, prop
+    units, seen = [], set()
+    for i in mine:
+        w = words[i]
+        u = w.get("unit") or {}
+        k = tuple(u.get("span") or (i,))
+        if k in seen:
+            continue
+        seen.add(k)
+        units.append({"words": u.get("words") or [w.get("text") or ""], "lemma": w.get("lemma") or u.get("lemma"),
+                      "upos": w.get("upos") or u.get("upos"), "senses_any": w.get("senses_any") or u.get("senses_any")})
+    try:
+        got = glossmodelchoose.choose(code, gloss, sentence, sentence[s:e], shares, prop.get("provider"), units)
+    except Exception:                   # noqa: BLE001  the strength stays
+        got = None
+    if not got:
+        return shares, prop
+    doubt["chooser"] = got
+    pick = got.get("pick")
+    if got.get("agreed") is False or not pick or pick == prop.get("provider") or pick not in shares:
+        return shares, prop
+    sh = shares[pick]
+    prop = dict(prop, provider=pick, text=sh.get("text") or "", stretches=sh.get("stretches") or [],
+                strength=sh.get("strength"))
+    doubt["share"], doubt["by"] = prop, pick
+    return {pick: sh}, prop
+
+
 def _joint_divide(code, gloss, sentence, spans, words, translation, tspans, tw, two, claimed):
     """Once per sentence, before the chunk loop: lane A's division of both translations among the chunks ->
     {"proposals": [per chunk], "per": {provider: division}, "joint": "whole"} or {"joint": "fell back: <why>"}."""
@@ -448,7 +490,12 @@ def _joint_chunk(code, gloss, sentence, j, s, e, words, mine, joint, en, en_from
               if j < len(d.get("chunks") or ())}
     doubt = {"share": prop, "by": prop.get("provider"),
              "certainty": {i: words[i]["unit"].get("certainty") for i in mine if words[i]["unit"].get("certainty")}}
+    ws = _written_sense(words, mine)
+    if ws is not None:
+        doubt["written_sense"] = ws
     judge = globals().get("judge")
+    if _on("CHOOSER") and not prop.get("unexpressed") and len(shares) == 2:
+        shares, prop = _chooser(code, gloss, sentence, s, e, words, mine, shares, prop, doubt)
     if not prop.get("unexpressed"):
         line = None
         if JUDGE and callable(judge):
@@ -488,6 +535,19 @@ def _joint_chunk(code, gloss, sentence, j, s, e, words, mine, joint, en, en_from
     return composed_en, composed_from, doubt
 
 
+def _written_sense(words, mine):
+    """The chunk's words whose chosen equivalent's only proof is a written sense (dict 49380a57, written.py beside
+    the sourced senses): their sentence indexes, [] none; None while written.BESIDE_SOURCES is off (not known, and
+    the stored doubt is as before)."""
+    try:
+        import written
+    except ImportError:
+        return None
+    if not getattr(written, "BESIDE_SOURCES", False):
+        return None
+    return [i for i in mine if set(((words[i].get("evidence") or {}).get("proofs")) or ()) == {"written"}]
+
+
 DOUBT_V = 1             # the stored doubt's contract version (TODOs/a0.8.7-lanes/SEAM-joint-division.md)
 
 
@@ -517,9 +577,16 @@ def doubt_stored(doubt, words_kept):
             sh["translators"] = pd["translators"]
         if isinstance(pd.get("sources"), dict):
             sh["sources"] = {k: v for k, v in pd["sources"].items() if isinstance(v, (int, float))}
-        for k in ("orphan", "doubled"):     # lane A eb0db457: words the lines together say fewer / more times than
-            if isinstance(pd.get(k), list):  # the translations hold them (OPEN words; [] where none)
+        for k in ("orphan", "doubled", "hidden"):  # lane A eb0db457, 79790259: words the lines together say fewer /
+            if isinstance(pd.get(k), list):  # more times than the translations hold them, or that a translator gave
+            #                                  this chunk and then judged unexpressed (OPEN words; [] where none)
                 sh[k] = [str(x) for x in pd[k]]
+        ch = doubt.get("chooser")       # CHOOSER (the models lane): {asked, agreed, pick, strength_pick}, where it spoke
+        if isinstance(ch, dict):
+            prov = lambda v: None if v is None else str(v)
+            sh["chooser"] = {"asked": bool(ch.get("asked")),
+                             "agreed": None if ch.get("agreed") is None else bool(ch.get("agreed")),
+                             "pick": prov(ch.get("pick")), "strength_pick": prov(ch.get("strength_pick"))}
         out["share"] = sh
     jd = doubt.get("judgement")
     if isinstance(jd, dict) and jd:
@@ -531,9 +598,11 @@ def doubt_stored(doubt, words_kept):
         out["own"] = {k: doubt["own"][k] for k in ("way", "by", "strength") if k in doubt["own"]}
     if doubt.get("links"):
         out["links"] = [dict(x) for x in doubt["links"]]
+    place = {int(i): n for n, i in enumerate(words_kept or ())}
+    if isinstance(doubt.get("written_sense"), list):      # dict 49380a57: by the place in the words kept, as certainty
+        out["written_sense"] = [place[int(i)] for i in doubt["written_sense"] if int(i) in place]
     cert = doubt.get("certainty") or {}
     if cert:
-        place = {int(i): n for n, i in enumerate(words_kept or ())}
         out["certainty"] = {str(place[int(i)]): c for i, c in cert.items() if int(i) in place and c}
     return out
 
@@ -825,7 +894,7 @@ def _own_form(u, best, cands):
 
 GLOSSGRAMMAR = False    # the grammar lane's tables say a grammar word's mark (glossgrammar.grammar); off by default;
 #                         PARSEH_GLOSSGRAMMAR=1 in the environment turns it on as well (the lane's drivers and tests)
-GRAMMAR_VOC = False     # a grammar word's vocabulary line by the grammar lane's
+GRAMMAR_VOC = True      # (on: the coordinator, 12-25) a grammar word's vocabulary line by the grammar lane's
 #                         rule (glossgrammar.vocabulary): none only for its language's "Never gloss" list, else the
 #                         table's gloss or the dictionary's; off: the line as before (none for a grammar word);
 #                         PARSEH_GRAMMAR_VOC=1 turns it on as well
@@ -858,7 +927,8 @@ def _choose_word(code, gloss, variety, u, ctx):
     sentence, analysis, use = ctx["sentence"], ctx["analysis"], ctx["use"]
     endings = []
     try:
-        endings = glossendings.endings(code, gloss, u, analysis=analysis, sentence=sentence, variety=variety) or []
+        endings = glossendings.endings(code, gloss, u, analysis=analysis, sentence=sentence, variety=variety,
+                                       register=ctx.get("register"), names=ctx.get("names")) or []
     except Exception:                   # noqa: BLE001  an ending not named is no fault
         endings = []
     upos = _upos_at(analysis, u["span"])
@@ -871,6 +941,20 @@ def _choose_word(code, gloss, variety, u, ctx):
         if not any(e.get("key") == "form" for e in endings):
             endings = list(endings) + [{"span": list(u["span"]), "piece": "", "name": form_aux[1], "feature": "",
                                         "key": "form"}]
+    if (u.get("entry") or {}).get("dict") == "grammar":    # a compound the grammar table joined (units' GRAMMAR_COMPOUNDS,
+        try:                                            # «به صورت»): no dictionary has it, its row says it
+            import glossgrammar
+            head = (u.get("entry") or {}).get("headword") or u["lemma"]
+            rule = glossgrammar.vocabulary(base_code, gloss, head, head, upos, ctx=glossgrammar.context(
+                analysis, u["span"], sentence, lemma=head))
+        except (ImportError, AttributeError):
+            rule = {}
+        if rule is None or (rule or {}).get("gloss"):
+            w = _word(u, None, [], "grammar", endings, upos)
+            w["equivalent"] = (rule or {}).get("gloss") or ""
+            w["how"] = "the grammar table's compound"
+            w["voc_rule"] = rule        # None: on the Never gloss list, no vocabulary entry
+            return w, endings
     if (u["lemma"] in glossphrase.AUX.get(base_code, ()) or u["lemma"] in glossphrase.MODALS.get(base_code, {})) and \
             glossphrase.aux_equivalent(base_code, gloss, u["lemma"]):
         if u["kind"] in ("grammar", "word"):        # a verb of its own: said by its endings, or taken into its group
@@ -934,6 +1018,14 @@ def _choose_word(code, gloss, variety, u, ctx):
             w = _word(u, None, [], "name", endings, upos)
             w["name_sign"] = sign
             return w, endings
+    if any(ch.isdigit() for ch in surface) and not any(ch.isalpha() for ch in surface):
+        w = _word(u, None, [], "number", endings, upos)     # 11, 2006, ١٢: said as written, no entry (no name since
+        w["equivalent"] = surface.strip()                    # NAMES_BY_SIGN: «有11只羊» lost its 11)
+        if languages.get_or_default(gloss).script in ("latin", "cjk", "japanese"):   # ۱۲ ١٢ into English: 12
+            w["equivalent"] = "".join(str(unicodedata.decimal(ch)) if ch.isdecimal() and not ch.isascii() else ch
+                                      for ch in w["equivalent"])
+        w["how"] = "a number, as written"
+        return w, endings
     cands = _candidates(code, gloss, variety, u)
     u_subj = _has_subject(analysis, u["span"])
     cands = [c for c in cands if c["eq"]["text"]]
@@ -1503,7 +1595,9 @@ def _word(u, best, cands, chose, endings, upos):
                                     and "unit" in kinds)
     return {"span": list(u["span"]), "unit": u, "lemma": u["lemma"], "upos": upos, "confirmed": confirmed,
             "sense": ({"id": sense["id"], "definition": sense["definition"], "labels": sense["labels"],
-                       "source": sense["origin"]} if sense else None),
+                       "source": sense["origin"], "entry": sense.get("entry", ""), "line": sense.get("line", -1)}
+                      if sense else None),     # entry, line: where in which dictionary, what a stored word keeps
+            #                                    (the id is this lexicon's row, renumbered when a head is compiled again)
             "equivalent": best["eq"]["text"] if best else "",
             "explanation": "", "alts": alts, "endings": endings, "sound": "", "voc": "",
             "how": _how(chose, wit, best, cands),
@@ -2415,20 +2509,27 @@ def _voc(code, w, sound, meaning=None):
     endings named after it -- '' for a grammar word, a name, or a word nothing explained."""
     import texesc
     esc = getattr(texesc, "escape", None) or (lambda s: s)
-    if "voc_rule" in w:                 # GRAMMAR_VOC: the grammar lane's rule for a function word
-        rule = w["voc_rule"]
-        if rule is None:
+    as_before = not (w["unit"]["kind"] == "grammar" or not w["equivalent"] or w.get("grammar_word"))
+    if "voc_rule" in w and not as_before and not _name_said(w):   # never for a name (glossing._name_said); GRAMMAR_VOC: the grammar lane's rule, for a function word only (a
+        rule = w["voc_rule"]                # content word whose unit holds a clitic -- ب جريمة, نمی دانستن -- is
+        if rule is None:                    # built as before)
             return ""                   # on its language's Never gloss list
         said_g = rule.get("gloss") or meaning or clean(w["equivalent"] or "") or next(
             (clean(x.get("text") or "") for x in w.get("senses_any") or () if clean(x.get("text") or "")), "")
         if not said_g:
             return ""
-        return "\\dw{%s}{%s} %s" % (w["lemma"], sound if _says_sound(code) else "", esc(said_g))
-    if w["unit"]["kind"] == "grammar" or not w["equivalent"] or w.get("grammar_word"):
-        return ""
+        return _voc_endings(w, "\\dw{%s}{%s} %s" % (w["lemma"], sound if _says_sound(code) else "", esc(said_g)),
+                            esc)
+    if not as_before or (w.get("evidence") or {}).get("chose") == "number":
+        return ""                       # (a number: said as written in the line, no entry)
     head = w["lemma"]
     said = sound if _says_sound(code) else ""
     line = "\\dw{%s}{%s} %s" % (head, said, esc(meaning or clean(w["equivalent"])))
+    return _voc_endings(w, line, esc)
+
+
+def _voc_endings(w, line, esc):
+    """The endings a \\dw line names after its meaning ("Name what was stripped", docs/book-method/fields.md)."""
     for e in w["endings"]:
         lab = (e.get("label") or e.get("piece") or "").strip()
         if lab and e.get("name") and e.get("key") not in ("form",):
@@ -2514,10 +2615,23 @@ def _head_sound(code, lemma, entry=None):
         return head
     if " " in lemma.strip():            # a compound verb no entry heads (گردن زدن): its words' own sounds, each
         # looked up without the vowel marks a joined head may carry (a table head's مُعْتَقِد بودَن, به اسمِ)
-        parts = [_head_sound(code, re.sub("[\u064b-\u065f\u0670]", "", x)) for x in lemma.split()]
+        parts = [_head_sound(code, re.sub("[\u064b-\u065f\u0670]", "", x)) or _form_sound(code, x)
+                 for x in lemma.split()]
         if all(parts):
             return " ".join(parts)
     return ""
+
+
+def _form_sound(code, word):
+    """A piece of a head of several words that is no headword, only a form (hi अच्छी, a form of अच्छा): the form
+    row's own sound (acchī), '' where it has none or the dictionary has no form table (dict, 12-25)."""
+    import lookup
+    try:
+        r = lookup._conn(code).execute("SELECT roman FROM form WHERE form = ? AND roman != '' LIMIT 1",
+                                       (word,)).fetchone()
+    except Exception:                   # noqa: BLE001  no dictionary, no form table: no sound
+        return ""
+    return r[0] if r and _a_reading(r[0]) else ""
 
 
 # --------------------------------------------------------------------- the seam
@@ -2705,6 +2819,8 @@ def _name_sign(code, gloss, u, upos, ctx, surface):
     """Why a unit units or the analyzer call a name is one, or None where nothing says so: "analyzer" (PROPN),
     "units" (units sure of it by the dictionary's name entry, a title before it, the parse or a name beside it), "translation" (a
     capitalised word of the translation, not first in it only, whose consonants agree with its sound)."""
+    if NAMES_BY_SIGN and not _letters(surface):
+        return None           # a digit or a symbol is never a name (9 in Chinese)
     caps_nouns = languages.get_or_default(code).code.split(".")[0] in NOUNS_CAPITALISED or (
         PROPN_CASELESS and not any(ch.isupper() or ch.islower() for ch in surface))
     # (N) a script with no capitals (hi, fa, ar, ja, zh): PROPN is the tagger's guess with no letter case behind it
@@ -2760,7 +2876,11 @@ def book_names(code, gloss, units, variety=None, translation=None, region=None):
     `translation` {sentence: text}, else the translator's (cached).  Kept with the book by its caller, never in the
     lexicon, never across books."""
     L = languages.get_or_default(code)
-    region = _repeated_names(code, variety, units) if region is None else region
+    if region is None:
+        region = _repeated_names(code, variety, units, translation, gloss)
+    if NAMES_BY_SIGN:                   # a list handed in (a page's, kept with a book) holds no grammar word, no digit
+        gram = _grammar_folds(code, L)
+        region = [n for n in region if _letters(n) and lookup_fold(n, L) not in gram]
     count, first, sounds, texts = {}, {}, {}, []
     for u in units:
         sentence = _bare(code, u["sentence"])[0]
@@ -2772,7 +2892,13 @@ def book_names(code, gloss, units, variety=None, translation=None, region=None):
             except Exception:           # noqa: BLE001  no translator: the book's names have no spelling yet
                 t = ""
         texts.append((sentence, t or ""))
-        caps = [c for c in re.findall(r"[^\W\d_]+", t or "") if c[:1].isupper()]
+    inner = set()                       # a capital first in its sentence witnesses only where the book writes the
+    if NAMES_BY_SIGN:                   # same form capitalised elsewhere: inside a sentence, or in another sentence
+        seen = collections.Counter(c for _, t in texts for c in {c for c, _ in _caps_at(t)})
+        inner = {c for _, t in texts for c, at in _caps_at(t) if not _at_start(t, at)} | {c for c, k in seen.items()
+                                                                                          if k >= 2}
+    for sentence, t in texts:
+        caps = [c for c, at in _caps_at(t) if not NAMES_BY_SIGN or c in inner or not _at_start(t, at)]
         have = {lookup_fold(x, L) for x in re.findall(r"[^\s.,!?:;،؟؛«»()]+", sentence)}
         for n in region:
             if lookup_fold(n, L) not in have:
@@ -2784,15 +2910,66 @@ def book_names(code, gloss, units, variety=None, translation=None, region=None):
                 except Exception:       # noqa: BLE001  no sound: its letters
                     sounds[n] = n
             said = sounds[n]
-            hits = sorted({c for c in caps if _sound_agrees(said, c)})
+            hits = sorted({c for c in caps if _sound_agrees(said, c) and (not NAMES_BY_SIGN or _near_sound(said, c))})
             if len(hits) == 1:
                 c = count.setdefault(n, collections.Counter())
                 c[hits[0]] += 1
                 first.setdefault((n, hits[0]), len(first))
     out = {n: _spelling(sounds[n], c, lambda x, n=n: first[(n, x)]) for n, c in count.items()}
+    if NAMES_BY_SIGN:                   # a spelling given once is kept only where the second translator gives it too
+        once = {n: x for n, x in out.items() if count[n][x] < 2}
+        if once:
+            second = _second_spellings(code, gloss, units, once, L)
+            for n, x in once.items():
+                if second.get(n) != x:
+                    del out[n]          # no spelling: the engine's own sound stands, never the best of bad ones
     if NAME_FREQUENT:
         out.update(_frequent_names(code, units, texts, set(out) | set(region), L))
     return out
+
+
+def _caps_at(t):
+    """A translation's capitalised words with where each stands."""
+    return [(m.group(0), m.start()) for m in re.finditer(r"[^\W\d_]+", t or "") if m.group(0)[:1].isupper()]
+
+
+def _at_start(t, at):
+    """Does the word at `at` stand first in a sentence of the translation (after its opening quotes)?"""
+    return not t[:at].strip(" \"'“«—–-¿¡") or bool(re.search(r"[.!?…:]['\"’”»)]*\s*[\"'“«—–-]*\s*$", t[:at]))
+
+
+def _near_sound(said, word):
+    """A spelling holds the sound's consonants (_sound_agrees) and adds at most max(1, half their number) of its own
+    (lī ~ Lee; isā is no Israel, qorun no Charlemagne)."""
+    a, b = _consonants(said or ""), _consonants(word or "")
+    return len(b) - len(a) <= max(1, len(a) // 2)
+
+
+def _second_spellings(code, gloss, units, names, L):
+    """{name: the spelling the second translator gives it}, where it gives one; {} with no second translator."""
+    try:
+        import glosstranslate
+        pid = (glosstranslate.others(code, gloss) or [None])[0]
+    except Exception:                   # noqa: BLE001
+        pid = None
+    if not pid:
+        return {}
+    folds = {lookup_fold(n, L): n for n in names}
+    sents = [_bare(code, u["sentence"])[0] for u in units]
+    sents = [x for x in sents if folds.keys() & {lookup_fold(w, L) for w in re.findall(r"[^\s.,!?:;،؟؛«»()]+", x)}]
+    try:
+        ts = glosstranslate.translate(code, gloss, sents, provider=pid)
+    except Exception:                   # noqa: BLE001
+        return {}
+    got = {}
+    for x, t in zip(sents, ts):
+        for f in folds.keys() & {lookup_fold(w, L) for w in re.findall(r"[^\s.,!?:;،؟؛«»()]+", x)}:
+            n = folds[f]
+            said = _head_sound(code, n) or n
+            hits = {c for c, _ in _caps_at(t) if _sound_agrees(said, c) and _near_sound(said, c)}
+            if names[n] in hits:
+                got[n] = names[n]
+    return got
 
 
 TITLE_WORDS = {"mr", "mrs", "ms", "miss", "dr", "sir", "lady", "lord", "madam", "professor", "uncle", "aunt"}
@@ -2916,7 +3093,8 @@ def _negated(code, gloss, variety, ctx):
             said.append(bool(NEGATION.search(t)))
         for u in ctx.get("units") or ():
             try:
-                es = glossendings.endings(code, gloss, u, analysis=a, sentence=ctx["sentence"], variety=variety) or []
+                es = glossendings.endings(code, gloss, u, analysis=a, sentence=ctx["sentence"], variety=variety,
+                                          register=ctx.get("register"), names=ctx.get("names")) or []
             except Exception:           # noqa: BLE001  a unit the endings cannot read says nothing
                 continue
             if any(e.get("key") == "negative" for e in es):
@@ -3615,7 +3793,7 @@ def _read_bare(code, gloss, sentence, chunks, variety, context, levels, earlier,
            "earlier": earlier if earlier is not None else {},
            "region": {lookup_fold(n, languages.get_or_default(code)) for n in context.get("names") or ()},
            "frequent": {lookup_fold(n, languages.get_or_default(code)) for n in context.get("book_names") or ()},
-           "units": us}
+           "units": us, "names": names or None, "register": register}   # as units() got them, for endings()
     words, of_unit = [], []
     table_ts = None
     for u in us:
@@ -4155,16 +4333,74 @@ def _units_book_names(code, gloss, units, use, context):
         return []
 
 
-def _repeated_names(code, variety, units):
+NAMES_BY_SIGN = True    # the coordinator, 2026-12-25 (eval-a's Turkish ve "We", ile "Ali"; Catalan «en Tom»): repetition
+                        # and a sound alike are no name's evidence on their own -- see _repeat_is_named
+
+
+def _grammar_folds(code, L):
+    import glossunits
+    try:
+        return {lookup_fold(g, L) for g in glossunits.grammar_words(code)}
+    except Exception:                   # noqa: BLE001  no grammar lists: none refused by them
+        return set()
+
+
+def _letters(word):
+    """Has the word a letter (a digit or a symbol is never a name, by any path: 9 in Chinese)?"""
+    return bool(re.search(r"[^\W\d_]", word or "")) and not re.search(r"\d", word or "")
+
+
+def _has_dictionary(code):
+    """Is a dictionary of the text's language installed (its bilingual one or its own)?  Without one every word is
+    "a word no dictionary has", and repetition names nothing."""
+    import glosslevels
+    L = languages.get_or_default(code)
+    try:
+        return bool(glosslevels.PROBES["bilingual"](L.key, L.code) or glosslevels.PROBES["own"](L.key, L.code))
+    except Exception:                   # noqa: BLE001  a door that cannot say: none
+        return False
+
+
+def _repeat_is_named(code, L, x, word, gram, sentence="", heard=()):
+    """Does this unit's word count once toward the book's names (NAMES_BY_SIGN)?  Never a digit or a symbol, never a
+    grammar word of the language, though a name of several words holds it (Catalan «en Tom»: the article) or no
+    dictionary has it (Spanish «tus»).  A sure name -- by its entry, a title, a name beside it, the parse, or the
+    sentence's translation leaving it as a name (`heard`: units' names=, Tom for تام) -- counts.  Otherwise (units'
+    guess, or a word no dictionary has) it needs a name's own sign: in a cased script that does not capitalise its
+    nouns, a capital away from the sentence's start (Rose in «then Rose said»); elsewhere no common meaning under any
+    lemma (دیگران «others», guessed a name twice, is none)."""
+    import glossunits
+    if not _letters(word) or lookup_fold(word, L) in gram:
+        return False
+    named = x.get("kind") == "name" or x.get("sort") == "name"
+    if named and x.get("sure") and x.get("name_by", "entry") in ("entry", "title", "beside", "propn", "names"):
+        return True
+    if any(ch.isupper() or ch.islower() for ch in word) and L.code.split(".")[0] not in NOUNS_CAPITALISED:
+        at = sentence.find(word)
+        return word[:1].isupper() and at > 0 and bool(sentence[:at].strip(" \"'“«—–-¿¡"))
+    hits = (glossunits._looked_up(code, word, None) or {}).get("hits") or []
+    return not any((h.get("pos") or "") not in glossunits.NAME_POS for h in hits)
+
+
+def _repeated_names(code, variety, units, translation=None, gloss="en"):
     """The names a book or a video repeats that no dictionary has: a word units guess is a name (no entry, or a
     capital inside the sentence) in two sentences of the region at least.  Given back to units as `names=`, which
-    makes the guess sure everywhere the word stands, the first time too."""
+    makes the guess sure everywhere the word stands, the first time too.  Under NAMES_BY_SIGN a word counts only
+    with a name's evidence (_repeat_is_named), the sentence's translation (`translation` {sentence: text}) heard as
+    read_sentence hears it; and with no dictionary of the language installed repetition names nothing."""
     import glossunits
     L = languages.get_or_default(code)
+    gram = _grammar_folds(code, L) if NAMES_BY_SIGN else set()
+    if NAMES_BY_SIGN and not _has_dictionary(code):
+        return []
     seen = {}
     for u in units:
+        heard = ()
+        if NAMES_BY_SIGN and translation:
+            t = translation.get(u["sentence"]) or translation.get(_bare(code, u["sentence"])[0])
+            heard = sorted(_latin_names(gloss, t, code, u["sentence"])) if t else ()
         try:
-            got = glossunits.units(code, u["sentence"], variety=variety,
+            got = glossunits.units(code, u["sentence"], variety=variety, names=list(heard) or None,
                                    bounds=[tuple(c["span"]) for c in u.get("chunks") or ()] or None) or []
         except Exception:               # noqa: BLE001  a sentence units cannot read names nothing
             continue
@@ -4172,6 +4408,8 @@ def _repeated_names(code, variety, units):
             if x.get("kind") == "name" or x.get("sort") == "name" or (
                     x.get("kind") == "word" and not x.get("entry") and not x.get("sure")):    # in no dictionary
                 for word in x.get("words") or ():
+                    if NAMES_BY_SIGN and not _repeat_is_named(code, L, x, word, gram, u["sentence"], heard):
+                        continue
                     k = lookup_fold(word, L)
                     seen.setdefault(k, [word, set()])[1].add(u["key"])
     return sorted(w for w, keys in seen.values() if len(keys) >= 2)
@@ -4199,10 +4437,25 @@ def gloss_units(code, gloss, units, variety=None, context=None, say=None, cancel
             for pid in glosstranslate.others(code, gloss)[:1]:
                 glosstranslate.translate(code, gloss, todo_s, provider=pid, cancel=cancel)
     if not (context or {}).get("names"):
-        context = dict(context or {}, names=_repeated_names(code, variety, units))
+        trs = None
+        if NAMES_BY_SIGN:               # the sentences' translations, for the names pass to hear (Tom: تام)
+            given = (context or {}).get("translation")
+            trs = dict(given) if isinstance(given, dict) else {}
+            if "translator" in use:
+                try:
+                    import glosstranslate
+                    sents = [_bare(code, u["sentence"])[0] for u in units if u.get("sentence")]
+                    rest = [x for x in sents if not trs.get(x)]
+                    trs.update(zip(rest, glosstranslate.translate(code, gloss, rest)))     # cached
+                except Exception:       # noqa: BLE001  no translation: the list from the text alone
+                    pass
+        context = dict(context or {}, names=_repeated_names(code, variety, units, trs, gloss))
         if BOOK_NAMES_UNITS:            # units' own list for the whole book or video, once, before any sentence:
             context["names"] = sorted(set(context["names"]) | set(_units_book_names(code, gloss, units, use,
                                                                                     context)))
+    if NAMES_BY_SIGN and context.get("names"):           # a kept list glosses no grammar word, no digit as a name
+        gram = _grammar_folds(code, L)
+        context = dict(context, names=[n for n in context["names"] if _letters(n) and lookup_fold(n, L) not in gram])
     NAMES_USED[:] = list(context.get("names") or ())     # the list this book or video was glossed with, for the
     if NAMES and NAME_BOOK and "translator" in use and not context.get("book_names"):     # page to keep beside it
         tr = context.get("translation") if isinstance(context.get("translation"), dict) else None

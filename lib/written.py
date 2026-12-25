@@ -14,6 +14,7 @@ dictionary defines in its own language only, b = a pair no source lists; `agreem
 ("same first" or "first among"); `batch`, optional, the run that wrote the row (a file of six columns, and a row with
 none, is `enum`, the first: the enumerated heads; `stage1` the Persian-definition batch), so a run can switch one
 batch on alone (BATCHES)."""
+import json
 import os
 
 import owndict
@@ -24,8 +25,36 @@ WRITTEN_ENTRIES = False
 DIR = None
 # Which batches are read: None = every one; a set = those only ({"enum"}, {"stage1"}).
 BATCHES = None
+# A WRITTEN SENSE BESIDE SOURCED ONES (the written-senses database, a0.8.7): OFF by default, and nothing without
+# WRITTEN_ENTRIES, its master.  On, glosslexicon reads a head's written entries even where a source gave it English:
+# a sense of its own, last, or the meanings of the own sense its `own_sense` names (beside(), below).
+BESIDE_SOURCES = False
 COLUMNS = ("head", "pos", "meanings", "tag", "class", "agreement", "batch")
+# The database's columns (agreed with lane distil 2026-12-24; ~/.cache/parseh-a087-distil/targeted/FORM.md), read by
+# the header's names; a file of COLUMNS still reads.  form_of, proof, example: JSON cells.
+DATABASE = ("head", "kind", "parts", "pos", "form_of", "meanings", "when", "own_sense", "proof", "tag", "teach",
+            "example", "rank", "batch")
+_JSON = ("form_of", "proof", "example")
 FIRST = "enum"
+
+
+def beside():
+    """Is a written sense read beside sourced ones?"""
+    return bool(WRITTEN_ENTRIES and BESIDE_SOURCES)
+
+
+def stamp_part(code, gloss):
+    """What sources_stamp holds of the written entries: '' while WRITTEN_ENTRIES is off (the stamp as it was), else
+    the file's name, time and size, the BESIDE switch and the batches read, so a new band compiles the pair again."""
+    if not WRITTEN_ENTRIES:
+        return ""
+    p = path_for(code, gloss) or ""
+    try:
+        st = os.stat(p)
+        f = "%s:%d:%d" % (os.path.basename(p), st.st_mtime_ns, st.st_size)
+    except OSError:
+        f = ""
+    return f + ("+beside" if BESIDE_SOURCES else "") + ("+b=" + ",".join(sorted(BATCHES)) if BATCHES is not None else "")
 
 _cache = {}
 
@@ -42,14 +71,27 @@ def _table(code, gloss):
     key = (p, st.st_mtime_ns, st.st_size)
     if key not in _cache:
         rows = {}
+        names = COLUMNS
         with open(p, encoding="utf-8") as fh:
             for n, line in enumerate(fh):
                 cells = line.rstrip("\n").split("\t")
-                if n == 0 or len(cells) < len(COLUMNS) - 1:
+                if n == 0:
+                    if "head" in cells and "meanings" in cells:
+                        names = tuple(cells)        # by the header's names (the database's fourteen, or COLUMNS)
                     continue
-                r = dict(zip(COLUMNS, cells))
+                if names == COLUMNS and len(cells) < len(COLUMNS) - 1:
+                    continue
+                r = dict(zip(names, cells))
+                if not r.get("head") or "meanings" not in r:
+                    continue
                 r["batch"] = r.get("batch") or FIRST
                 r["meanings"] = [m.strip() for m in r["meanings"].split(";") if m.strip()]
+                for k in _JSON:
+                    try:
+                        r[k] = json.loads(r[k]) if r.get(k) else None
+                    except ValueError:
+                        r[k] = None
+                r["line"] = n
                 if r["meanings"]:
                     rows.setdefault(owndict.fold(r["head"], code), []).append(r)
         _cache.clear()
@@ -76,6 +118,21 @@ def heads(code, gloss):
         return {}
     out = {k: [dict(r, source="written") for r in v if _on(r)] for k, v in _table(code, gloss).items()}
     return {k: v for k, v in out.items() if v}
+
+
+def units(code, gloss, word):
+    """A unit found from any of its parts: every written entry of more than one word whose `parts` (or, without
+    them, its head's words), folded, hold `word` folded: [rows as entries() gives them], or [] while off."""
+    f = owndict.fold(word, code)
+    if not f:
+        return []
+    out = []
+    for rows in heads(code, gloss).values():
+        for r in rows:
+            parts = (r.get("parts") or "").split() or owndict.fold_words(r["head"], code)
+            if len(owndict.fold_words(r["head"], code)) > 1 and f in [owndict.fold(x, code) for x in parts]:
+                out.append(r)
+    return out
 
 
 def write(path, rows):

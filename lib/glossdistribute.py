@@ -63,12 +63,15 @@ DEFAULT = {
     "nobody": 0.0,              # a word given to nobody
     "switch_none": 0.3,         # moving into or out of "nobody"
     "unexpressed": 0.35,        # a share whose best word's model evidence is under this does not say the chunk
+    "seam_choice": 0,           # 1: the choice between translators per stretch between agreeing seams (off: per chunk)
+    "give_back": 0,             # 1: an orphan word goes back to a chunk its translator gave it (off)
 }
 CROSS_SCALE = 0.3               # cross = CROSS_SCALE * ln(forward / back): the moves' odds as the pair's data says
 # (forward, back): the moves between a translation's confidently attributed words (crossing()), counted on the
 # development reference sentences of each pair, both translators (2026-12-24)
 CROSSING = {("it", "en"): (1401, 98), ("tr", "en"): (378, 219), ("fr", "en"): (948, 72), ("de", "en"): (1400, 233),
-            ("es", "en"): (1693, 114), ("hi", "en"): (729, 419), ("ar", "en"): (2005, 158)}
+            ("es", "en"): (1693, 114), ("hi", "en"): (729, 419), ("ar", "en"): (2005, 158),
+            ("fa", "en"): (990, 359)}
 CONFIDENT_TOP, CONFIDENT_LEAD = 0.6, 0.4
 BY_WORD_LINK = 0.3              # a link from this score on says which share word answers a source word (not measured)
 PAIRS = {}
@@ -440,6 +443,198 @@ def content(gloss, words):
     return {_fold(w) for w in words if _fold(w) not in stop and re.search(r"[^\W\d_]", w)}
 
 
+WORD = re.compile(r"[^\W_]+(?:['’][^\W_]+)?")
+
+
+def _keys(gloss, texts):
+    """fold -> one key per word of the given texts: a grammar word (the gloss language's own small words) only as
+    itself; another word joins a shorter one it begins with (3 letters at least, at most 3 more): «trying» «try»."""
+    try:
+        import glossing
+        stop = glossing._stop(gloss)
+    except Exception:                   # noqa: BLE001
+        stop = _STOP_EN if gloss == "en" else set()
+    words = sorted({_fold(w) for t in texts for w in WORD.findall(t or "")}, key=len)
+    key = {}
+    for w in words:
+        key[w] = w
+        if w in stop:
+            continue
+        for v in words:
+            if len(v) >= len(w):
+                break
+            if v not in stop and len(v) >= 3 and w.startswith(v) and len(w) - len(v) <= 3:
+                key[w] = key[v]
+                break
+    return key
+
+
+def _held(per, key):
+    """Per translator its words as (index, word, key, chunk label)."""
+    return {pid: [(t, d["translation"][a:b], key[_fold(d["translation"][a:b])], d["labels"][t])
+                  for t, (a, b) in enumerate(d["tspans"]) if WORD.fullmatch(d["translation"][a:b])]
+            for pid, d in per.items()}
+
+
+def _lost_and_twice(per, props, key):
+    """The final lines against both partitions: ORPHANS, words both translations hold that the lines show fewer
+    times than either holds them ({chunk: [(provider, index, word)]}, every chunk whose share lost one), and words
+    SAID TWICE, shown more often than either holds them ({chunk: [word]})."""
+    import collections
+    H = _held(per, key)
+    count = {pid: collections.Counter(k for _t, _w, k, _l in ws) for pid, ws in H.items()}
+    shown = collections.Counter(key.get(_fold(w), _fold(w)) for p in props for w in WORD.findall(p["text"] or ""))
+    lost, twice = collections.defaultdict(list), collections.defaultdict(list)
+    if len(per) == 2:
+        for pid, ws in H.items():
+            other = [q for q in per if q != pid][0]
+            for t, w, k, lab in ws:
+                if lab is None or props[lab]["provider"] == pid or not count[other][k]:
+                    continue
+                if shown[k] < min(count[pid][k], count[other][k]):
+                    lost[lab].append((pid, t, w))
+    for c, p in enumerate(props):
+        for w in WORD.findall(p["text"] or ""):
+            k = key.get(_fold(w), _fold(w))
+            if shown[k] > max(cn[k] for cn in count.values()) and w not in twice[c]:
+                twice[c].append(w)
+    return lost, twice
+
+
+def _hidden(per, props, key, lost):
+    """Words a translator labelled to a chunk whose share it then judges unexpressed, that no line shows (fewer
+    shown than that translator holds) and that are not orphans already: {chunk: [word]}.  Without this they would
+    vanish from the record."""
+    import collections
+    shown = collections.Counter(key.get(_fold(w), _fold(w)) for p in props for w in WORD.findall(p["text"] or ""))
+    orph = {(q, t) for xs in lost.values() for q, t, _w in xs}
+    out = collections.defaultdict(list)
+    for pid, ws in _held(per, key).items():
+        count = collections.Counter(k for _t, _w, k, _l in ws)
+        for t, w, k, lab in ws:
+            if lab is None or not per[pid]["chunks"][lab]["unexpressed"] or (pid, t) in orph:
+                continue
+            if props[lab]["provider"] == pid or shown[k] >= count[k]:
+                continue
+            if w not in out[lab]:
+                out[lab].append(w)
+    return out
+
+
+def _seams(per, key):
+    """The stretches of chunks between SEAMS, boundaries where the two partitions agree: the words both translations
+    hold fall on the same side in both.  [[first chunk, last chunk]]."""
+    import collections
+    H = _held(per, key)
+    a, b = list(per)
+    m = collections.Counter()
+    ca = collections.Counter(k for _t, _w, k, _l in H[a]); cb = collections.Counter(k for _t, _w, k, _l in H[b])
+    for k in ca:
+        if cb[k]:
+            m[k] = min(ca[k], cb[k])
+    C = len(per[a]["chunks"])
+    out, start = [], 0
+    for bd in range(1, C):
+        left = [collections.Counter(k for _t, _w, k, l in H[x] if l is not None and l < bd and k in m) for x in (a, b)]
+        if all(min(left[0][k], m[k]) == min(left[1][k], m[k]) for k in m):
+            out.append([start, bd - 1]); start = bd
+    out.append([start, C - 1])
+    return out
+
+
+def _proposal(pid, s, agreed, cand, said):
+    return {"provider": pid, "text": s["text"], "stretches": s["stretches"], "strength": round(s["strength"], 4),
+            "agreed": agreed, "unexpressed": False,
+            "doubt": dict(s["doubt"], translators="agree" if agreed else
+                          ("only one says it" if len(said) == 1 else
+                           ("disagree" if len(cand) == 2 else "one translator")))}
+
+
+def _unsaid(cand, why="neither says it"):
+    return {"provider": None, "text": "", "stretches": [], "strength": 0.0, "agreed": False, "unexpressed": True,
+            "doubt": {"translators": why, "per": {pid: x["doubt"] for pid, x in cand}}}
+
+
+def propose(gloss, per, p=None):
+    """THE CHOICE between translators: their divisions ({provider: divide()}) -> one proposal per chunk.
+    Off (today): per chunk the agreed share, else the stronger.  `seam_choice`: per STRETCH between seams where the
+    two partitions agree, ONE translator speaks, the one with the larger summed strength over the stretch's chunks
+    (each translator's division is a partition of its own translation: inside a stretch nothing is lost and nothing
+    said twice).  `give_back`: after the choice, an orphan goes back once to a chunk its translator gave it, before
+    or after the line as it stood in its translation.  Whatever the arm, each proposal's doubt record names its
+    "orphan" words (both translations hold them, no line shows them), its "doubled" ones, and its "hidden" ones
+    (labelled to this chunk by a translator that judges its share of it unexpressed, shown by no line)."""
+    p = p or DEFAULT
+    C = len(next(iter(per.values()))["chunks"])
+    agreed = []
+    for c in range(C):
+        said = [(pid, d["chunks"][c]) for pid, d in per.items() if not d["chunks"][c]["unexpressed"]]
+        ag = len(said) == 2 and content(gloss, said[0][1]["texts"]) == content(gloss, said[1][1]["texts"]) \
+            and bool(content(gloss, said[0][1]["texts"]))
+        if ag:                          # the strength with the agreement known
+            for _pid, x in said:
+                x["features"] = dict(x.get("features", {}), agreed=1.0)
+                if "best" in x["features"]:     # a recorded division without its features keeps its strength
+                    x["strength"] = round(calibrated(x["features"]), 4)
+        agreed.append(ag)
+    key = _keys(gloss, [d["translation"] for d in per.values()])
+    stretches = _seams(per, key) if p.get("seam_choice") and len(per) == 2 else [[c, c] for c in range(C)]
+    props = [None] * C
+    for a, b in stretches:
+        if a == b:
+            cand = [(pid, d["chunks"][a]) for pid, d in per.items()]
+            said = [(pid, s) for pid, s in cand if not s["unexpressed"]]
+            if not said:
+                props[a] = _unsaid(cand)
+                continue
+            pid, s = max(said, key=lambda x: x[1]["strength"])
+            props[a] = _proposal(pid, s, agreed[a], cand, said)
+            continue
+        pid = max(per, key=lambda q: sum(per[q]["chunks"][c]["strength"] for c in range(a, b + 1)
+                                         if not per[q]["chunks"][c]["unexpressed"]))
+        for c in range(a, b + 1):
+            cand = [(q, d["chunks"][c]) for q, d in per.items()]
+            said = [(q, s) for q, s in cand if not s["unexpressed"]]
+            s = per[pid]["chunks"][c]
+            props[c] = _unsaid(cand, "the stretch's translator does not say it") if s["unexpressed"] else \
+                _proposal(pid, s, agreed[c], cand, said)
+            props[c]["doubt"]["stretch"] = [a, b]
+    lost, twice = _lost_and_twice(per, props, key)
+    hidden = _hidden(per, props, key, lost)
+    for c, pr in enumerate(props):
+        pr["doubt"]["orphan"] = sorted({w for _q, _t, w in lost.get(c, [])}, key=str.casefold)
+        pr["doubt"]["doubled"] = twice.get(c, [])
+        pr["doubt"]["hidden"] = hidden.get(c, [])
+    if p.get("give_back") and lost:
+        _give_back(per, props, lost, key)
+    return props
+
+
+def _give_back(per, props, lost, key):
+    """Each orphan's missing count goes back, the best-scored instance first (its word's evidence for the chunk), to
+    the line of the chunk its translator gave it: before the line when it stood before that translator's other
+    words of the chunk, else after."""
+    import collections
+    shown = collections.Counter(key.get(_fold(w), _fold(w)) for p in props for w in WORD.findall(p["text"] or ""))
+    count = {pid: collections.Counter(key[_fold(d["translation"][a:b])] for a, b in d["tspans"]
+                                      if WORD.fullmatch(d["translation"][a:b])) for pid, d in per.items()}
+    inst = collections.defaultdict(list)
+    for c, xs in lost.items():
+        for pid, t, w in xs:
+            sc = next((x["s"] for x in per[pid]["chunks"][c].get("per_word", []) if x["k"] == t), 0.0)
+            inst[key[_fold(w)]].append((sc, c, pid, t, w))
+    for k, xs in inst.items():
+        need = min(cn[k] for cn in count.values()) - shown[k]
+        for sc, c, pid, t, w in sorted(xs, key=lambda x: (-x[0], x[1], x[3]))[:max(0, need)]:
+            pr = props[c]
+            if not pr["text"]:
+                continue
+            own = [x for x, l in enumerate(per[pid]["labels"]) if l == c and x != t]
+            before = bool(own) and t < min(own)
+            pr["text"] = (w + " " + pr["text"]) if before else (pr["text"] + " " + w)
+            pr["doubt"].setdefault("given_back", []).append(w)
+
+
 def distribute(code, gloss, sentence, chunks, translations, votes=None, over=None, cancel=None):
     """THE SEAM for core: translations {provider: text} (one or two) -> {"per": {provider: divide()},
     "proposals": [per chunk {"provider", "text", "stretches", "strength", "agreed", "unexpressed"}]} or None.
@@ -459,26 +654,5 @@ def distribute(code, gloss, sentence, chunks, translations, votes=None, over=Non
                          other=first[b], over=over, cancel=cancel) or first[a],
                b: divide(code, gloss, sentence, chunks, first[b]["translation"], b, votes=votes,
                          other=first[a], over=over, cancel=cancel) or first[b]}
-    props = []
-    for c in range(len(chunks)):
-        cand = [(pid, d["chunks"][c]) for pid, d in per.items()]
-        said = [(pid, s) for pid, s in cand if not s["unexpressed"]]
-        agreed = len(said) == 2 and content(gloss, said[0][1]["texts"]) == content(gloss, said[1][1]["texts"]) \
-            and bool(content(gloss, said[0][1]["texts"]))
-        if not said:
-            props.append({"provider": None, "text": "", "stretches": [], "strength": 0.0, "agreed": False,
-                          "unexpressed": True, "doubt": {"translators": "neither says it",
-                                                         "per": {pid: x["doubt"] for pid, x in cand}}})
-            continue
-        if agreed:                      # the strength with the agreement known
-            for _pid, x in said:
-                x["features"] = dict(x["features"], agreed=1.0)
-                x["strength"] = round(calibrated(x["features"]), 4)
-        pid, s = max(said, key=lambda x: x[1]["strength"])
-        st = s["strength"]
-        props.append({"provider": pid, "text": s["text"], "stretches": s["stretches"], "strength": round(st, 4),
-                      "agreed": agreed, "unexpressed": False,
-                      "doubt": dict(s["doubt"], translators="agree" if agreed else
-                                    ("only one says it" if len(said) == 1 else
-                                     ("disagree" if len(cand) == 2 else "one translator")))})
+    props = propose(gloss, per, params(code, gloss, over))
     return {"per": per, "proposals": props}

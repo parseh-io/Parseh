@@ -263,7 +263,7 @@ def sources_stamp(code, gloss):
     try:
         import written
         if written.WRITTEN_ENTRIES:     # off: the stamp as it was, nothing compiled again
-            parts.append("written=" + _stamp(written.path_for(languages.get_or_default(code).code, gloss) or ""))
+            parts.append("written=" + written.stamp_part(languages.get_or_default(code).code, gloss))
     except ImportError:
         pass
     return ";".join(parts)
@@ -347,9 +347,20 @@ def _bare_verb(text):
 _EN_CACHE = {}
 
 
+def _en_stamp():
+    """The English dictionary file's stamp (or None): a cache of its rows is keyed by it, so a dictionary installed,
+    updated or rebuilt while the process runs is read again (units' f490f5da, the same class)."""
+    import lookup
+    try:
+        st = os.stat(lookup.path_for("en"))
+        return (st.st_mtime_ns, st.st_size, st.st_ino)
+    except OSError:
+        return None
+
+
 def _en_rows(word, lang):
     """English entries headed `word` -> their translation rows into `lang`: [(entry, line, heading, word)]."""
-    key = (word, lang)
+    key = (word, lang, _en_stamp())
     if key in _EN_CACHE:
         return _EN_CACHE[key]
     import lookup
@@ -685,12 +696,20 @@ def _own_row(proof):
 GENDER_SHARE = 0.8      # a gender is the word's where at least this share of its gendered rows name it
 
 
-@functools.lru_cache(maxsize=16384)
 def gender(gloss, word, english=None):
     """English as the text: the gender a word of the learner's language has, by English Wiktionary's translation
     tables (en.db's rows into `gloss` that spell it, tagged masculine / feminine / neuter) -> "m", "f", "n", or None
     where no row tags it or the rows disagree (a gender is never guessed).  The rows of `english`, the English word
     it stands for, first (book: le livre; pound: la livre), then every row that spells it."""
+    return _gender(gloss, word, english, _en_stamp())
+
+
+gender.cache_clear = lambda: _gender.cache_clear()     # callers that empty the cache (the English-text tests)
+
+
+@functools.lru_cache(maxsize=16384)
+def _gender(gloss, word, english, _stamp):
+    """gender() for one stamp of en.db."""
     import lookup
     word = (word or "").strip()
     if " " in word:
@@ -764,6 +783,31 @@ def _lemmas_in(lang, word):
 
 
 # ------------------------------------------------------------------ compiling one word
+def _written_sense(w, L, G, r):
+    """One row of the written-senses database as a sense (written.DATABASE): the own sense its `own_sense` names
+    where the word holds it, else a sense of origin "written", entry "<pair>:<batch>"; `when` its gov, the tag its
+    labels, the checked example its example.  Each meaning an equivalent of proof "written", ref "<proof.ref>
+    <check>[:<checker>]" (trust 8: last in its sense)."""
+    s = None
+    # distil writes the own dictionary's file name (tr.own.wiktionary:104694:0), owndict's ids its key (tr.wiktionary:104694)
+    own = (r.get("own_sense") or "").replace(".own.", ".", 1).rsplit(":", 1)
+    if len(own) == 2 and own[1].isdigit():
+        s = next((x for x in w.senses if x["origin"] == "own" and x["entry"] == own[0] and x["line"] == int(own[1])),
+                 None)
+    if s is None:
+        ex = (r.get("example") or {}).get("text") if isinstance(r.get("example"), dict) else None
+        s = w.sense("written", "%s-%s:%s" % (L.key, G, r.get("batch") or ""), r.get("line", -1),
+                    pos=r.get("pos") or "", labels=r.get("tag") or "", gov=r.get("when") or "",
+                    examples=[ex] if ex else [],
+                    kind=r.get("kind") or ("word" if " " not in r["head"].strip() else "phrase"))
+    pr = r.get("proof") if isinstance(r.get("proof"), dict) else {}
+    ref = pr.get("ref") or "written:%s-%s" % (L.key, G)
+    if pr.get("check"):
+        ref += " " + pr["check"] + (":" + pr["checker"] if pr["check"] == "mended" and pr.get("checker") else "")
+    for m in r["meanings"]:
+        w.give(s, m, "written", ref)
+
+
 class _Word(object):
     """One word's senses and equivalents while it is compiled."""
 
@@ -936,14 +980,19 @@ def _compile(code, gloss, text):
                     for item in glossline.read(ln0, _p, tg0, n=2)["equivalents"]:
                         for eq in _pivot(item, G, ln0):
                             w.give(s, eq, "definition", "syn:%s" % syn)
-    # a written entry (dict's trial): only where no source gave the word English, never beside a sourced meaning
-    if not any(s["eq"] for s in w.senses):
-        try:
-            import written
-            rows = written.entries(L.code, G, text)
-        except ImportError:
-            rows = []
+    # a written entry (dict's trial): only where no source gave the word English, never beside a sourced meaning --
+    # unless written.BESIDE_SOURCES is on (the written-senses database): then beside them, last, trust 8
+    try:
+        import written
+        beside = written.beside()
+    except ImportError:
+        written, beside = None, False
+    if written is not None and (beside or not any(s["eq"] for s in w.senses)):
+        rows = written.entries(L.code, G, text)
         for n, r in enumerate(rows):
+            if beside or "kind" in r:
+                _written_sense(w, L, G, r)
+                continue
             s = w.sense("written", r["head"], n, pos=r.get("pos") or "", labels=r.get("tag") or "",
                         kind="word" if " " not in r["head"].strip() else "phrase")
             for m in r["meanings"]:

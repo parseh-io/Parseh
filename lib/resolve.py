@@ -1,0 +1,297 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+"""THE ONE RESOLVER (a0.8.7, the owner's order of 12-25): a written form of language X -> the entries it may belong
+to, in every dictionary of X, bilingual and own, each with HOW it was found.
+
+    find(code, form, *, sources=None, variety=None, analyze=True) -> [Candidate]
+    unit(code, words, *, sources=None)                             -> [Candidate]   (a phrase whose parts resolve)
+
+A Candidate is {"source", "id", "headword", "how": [{"step", "detail"}], "depth"}: `source` is the language's code
+for the engine's bilingual dictionary (lib/dict/<code>.db) or an own source's key ("fa.wiktionary"); `id` is that
+source's entry id (owndict's "fa.wiktionary:12", the bilingual one's row id).  `how` is in words a page may show.
+
+THE STEPS, shallowest first, and which of them guess:
+  depth 0  as-written: the form itself, through the language's fold (letters.fold where lib/letters.py is in, and
+           the file's own `folded` column, which owndict.fold made); "spelling" where only the fold matched;
+           a page's redirect.                                                        -- does not guess
+  depth 1  variant: letters.variants(code, form), each spelling with its why          -- does not guess
+  depth 2  form-row: the source's own form table (German bereitstehenden -> bereitstehen); bilingual-form: the
+           engine dictionary's form row of the word, its headword looked for here     -- does not guess
+  depth 3  analyzer: the installed analyzer's lemma (lib/analyzer.py), where one is    -- does not guess
+  depth 4  peel: lookup's own affix and join rules (lookup._routes)                    -- GUESSES
+  pointer: an entry found at any depth whose sense only points ("جِ قانون", "मुख्य दे॰ X") also yields the entry
+           named, step "pointer", at the same depth; the pointing entry stays a candidate with its own line.
+EACH SOURCE ANSWERS IN ITS OWN RIGHT: the steps that do not guess are tried for every source to its own first hit,
+and find() returns each source's shallowest candidates (a caller that wants one answer takes the shallowest of all).
+THE GUESS IS LANGUAGE-WIDE: no source is peeled for a form that ANY dictionary of the language holds at depths 0-2
+(آسان is a word; it is never آس with an ending).
+
+The language differences are data: the fold in lib/letters.json (core's, read through lib/letters.py), the affix
+rules in lib/lang/<code>.lookup.json (lookup's), the pointers in lib/lang/<code>.ownwiki.json ("pointers")."""
+import json
+import os
+import re
+import sqlite3
+import sys
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import languages                # noqa: E402
+import lookup                   # noqa: E402
+import owndict                  # noqa: E402
+
+try:                            # lib/letters.py is core's; until it lands the fold is the identity, no variants
+    import letters              # noqa: E402
+except ImportError:             # pragma: no cover
+    letters = None
+
+# owndict.entries through find() (off): the present reader stays byte for byte until the change it makes is counted
+# per language and read (the coordinator's rule for a change of vocabulary entries).
+OWN_READER = False
+
+AS_WRITTEN, VARIANT, FORM, ANALYZER, PEEL = 0, 1, 2, 3, 4
+HERE = os.path.dirname(os.path.abspath(__file__))
+
+
+def _fold(code, word):
+    w = letters.fold(code, word) if letters is not None else word
+    return owndict.fold(w, code)
+
+
+def _variants(code, word):
+    return list(letters.variants(code, word)) if letters is not None else []
+
+
+_POINTERS = {}
+
+
+def pointers(code):
+    """The language's pointer patterns, [(compiled, why)], from lib/lang/<code>.ownwiki.json's "pointers": each a
+    regular expression with a group `to` naming the entry pointed at, matched at the start of a sense."""
+    base = code.split("-")[0]
+    if base not in _POINTERS:
+        out = []
+        p = os.path.join(HERE, "lang", "%s.ownwiki.json" % base)
+        if os.path.exists(p):
+            with open(p, encoding="utf-8") as fh:
+                for r in json.load(fh).get("pointers") or ():
+                    out.append((re.compile(r["pattern"]), r["why"]))
+        _POINTERS[base] = out
+    return _POINTERS[base]
+
+
+# ---------------------------------------------------------------- the sources
+
+def _sources(code, sources):
+    """[(key, kind, x, connection)]: the engine's bilingual dictionary (key = code) and every installed own source,
+    in the order declared; `sources` keeps only the keys named."""
+    out = []
+    c = None
+    try:
+        c = lookup._conn(code) if lookup.available(code) else None
+    except Exception:           # noqa: BLE001  no bilingual dictionary: the own ones answer alone
+        c = None
+    if c is not None:
+        out.append((code, "engine", None, c))
+    for x, oc in owndict._open(code):
+        key = "%s.%s" % (code, x["key"])
+        out.append((key, "bilingual-own" if x.get("format") == "bilingual" else "own", x, oc))
+    if sources is not None:
+        out = [s for s in out if s[0] in sources]
+    return out
+
+
+def _engine_heads(c, word):
+    return [(eid, h) for eid, h in c.execute("SELECT id, headword FROM entry WHERE headword = ? ORDER BY id", (word,))]
+
+
+def _engine_form_heads(c, word):
+    return [(eid, h, note) for eid, h, note in c.execute(
+        "SELECT e.id, e.headword, x.note FROM form x JOIN entry e ON e.id = x.entry_id WHERE x.form = ? "
+        "ORDER BY e.id", (word,))]
+
+
+def _own_rows(c, folded):
+    return c.execute("SELECT id, word FROM entry WHERE folded = ? ORDER BY id", (folded,)).fetchall()
+
+
+def _cand(src, eid, head, how, depth):
+    return {"source": src, "id": eid, "headword": head, "how": how, "depth": depth}
+
+
+def _step(step, detail=""):
+    return {"step": step, "detail": detail}
+
+
+def _written(code, key, kind, x, c, form, how0):
+    """Depth 0 in one source: [Candidate] for `form` itself (its fold), its redirect."""
+    out = []
+    if kind == "engine":
+        for eid, h in _engine_heads(c, form):
+            out.append(_cand(key, eid, h, how0 + [_step("as-written")], AS_WRITTEN))
+        if not out:
+            for r in lookup._routes(form, languages.get_or_default(code)):
+                if r.kind != "surface" or r.form == form:
+                    continue
+                for eid, h in _engine_heads(c, r.form):
+                    out.append(_cand(key, eid, h, how0 + [_step("spelling", r.how)], AS_WRITTEN))
+                if out:
+                    break
+        return out
+    if kind == "bilingual-own":
+        for e in owndict._bi_entries(c, code, x, form, False):
+            out.append(_cand(key, e["id"], e["headword"],
+                             how0 + [_step("as-written" if e["headword"] == form else "spelling")], AS_WRITTEN))
+        return out
+    f = _fold(code, form)
+    if not f:
+        return out
+    for eid, w in _own_rows(c, f):
+        out.append(_cand(key, owndict._id(code, x, eid), w,
+                         how0 + [_step("as-written" if w == form else "spelling")], AS_WRITTEN))
+    if not out:
+        for (t,) in c.execute("SELECT target FROM redirect WHERE folded = ?", (f,)).fetchall():
+            for eid, w in _own_rows(c, _fold(code, t)):
+                out.append(_cand(key, owndict._id(code, x, eid), w, how0 + [_step("redirect", t)], AS_WRITTEN))
+    return out
+
+
+def _forms(code, key, kind, x, c, form, engine, how0):
+    """Depth 2 in one source: its own form rows, then the engine dictionary's form row of `form`."""
+    out, seen = [], set()
+    if kind == "own":
+        f = _fold(code, form)
+        for lemma, tags in c.execute("SELECT lemma, tags FROM form WHERE folded = ?", (f,)).fetchall():
+            for head in owndict._form_heads(c, lemma):
+                for (eid,) in c.execute("SELECT id FROM entry WHERE word = ? ORDER BY id", (head,)):
+                    i = owndict._id(code, x, eid)
+                    if i not in seen:
+                        seen.add(i)
+                        t = ", ".join(json.loads(tags or "[]"))
+                        out.append(_cand(key, i, head, how0 + [_step("form-row", "form of %s%s" % (
+                            head, " (%s)" % t if t else ""))], FORM))
+    elif kind == "engine":
+        for eid, h, note in _engine_form_heads(c, form):
+            out.append(_cand(key, eid, h, how0 + [_step("form-row", "form of %s%s" % (
+                h, " (%s)" % note if note else ""))], FORM))
+    if out or engine is None or kind == "engine":
+        return out
+    for _eid, h, note in _engine_form_heads(engine, form):
+        for cnd in _written(code, key, kind, x, c, h, how0):
+            if cnd["id"] not in seen:
+                seen.add(cnd["id"])
+                cnd["how"] = how0 + [_step("bilingual-form", "form of %s%s" % (h, " (%s)" % note if note else ""))]
+                cnd["depth"] = FORM
+                out.append(cnd)
+    return out
+
+
+_LEMMAS = {}
+
+
+def _lemmas(code, form):
+    """The installed analyzer's lemmas of `form` (other than itself), [] where none is installed."""
+    k = (code, form)
+    if k not in _LEMMAS:
+        got = []
+        try:
+            import analyzer
+            if analyzer.available(code):
+                r = analyzer.to_plain(analyzer.analyze(code, form))
+                for t in r.get("tokens") or ():
+                    got += [c.get("lemma") for c in t.get("candidates") or ()]
+                    got += [w.get("lemma") for w in t.get("words") or ()]
+        except Exception:       # noqa: BLE001  an analyzer that fails says nothing
+            got = []
+        _LEMMAS[k] = [l for l in dict.fromkeys(got) if l and l != form]
+        if len(_LEMMAS) > 20000:
+            _LEMMAS.clear()
+    return _LEMMAS[k]
+
+
+def _pointed(code, key, kind, x, c, cands):
+    """The entries the found ones point at (own sources with a recipe's pointers), each after the one pointing."""
+    rules = pointers(code) if kind == "own" else []
+    if not rules:
+        return cands
+    out, seen = [], {cd["id"] for cd in cands}
+    for cd in cands:
+        out.append(cd)
+        eid = int(str(cd["id"]).rpartition(":")[2])
+        for (gloss,) in c.execute("SELECT gloss FROM sense WHERE entry_id = ? ORDER BY n", (eid,)):
+            for rx, why in rules:
+                m = rx.match(gloss.strip())
+                if not m:
+                    continue
+                for to in _written(code, key, kind, x, c, m.group("to"), []):
+                    if to["id"] not in seen:
+                        seen.add(to["id"])
+                        to["how"] = cd["how"] + [_step("pointer", "%s %s" % (why, m.group("to")))]
+                        to["depth"] = cd["depth"]
+                        out.append(to)
+                break
+    return out
+
+
+# ---------------------------------------------------------------- the answer
+
+def find(code, form, *, sources=None, variety=None, analyze=True):
+    """[Candidate] of `form` in every dictionary of `code` (see the module's head for the steps and the stop rule)."""
+    form = (form or "").strip()
+    if not form:
+        return []
+    lc = variety or code
+    srcs = _sources(code, sources)
+    engine = next((c for k, kind, _x, c in _sources(code, None) if kind == "engine"), None)
+    best, known = {}, False
+    for key, kind, x, c in srcs:
+        got = _written(code, key, kind, x, c, form, [])
+        if not got:
+            for v, why in _variants(lc, form):
+                got = [dict(cd, depth=VARIANT, how=[_step("variant", why)] + cd["how"][1:])
+                       for cd in _written(code, key, kind, x, c, v, [])]
+                if got:
+                    break
+        if not got:
+            got = _forms(code, key, kind, x, c, form, engine, [])
+        if not got and analyze:
+            for lemma in _lemmas(lc, form):
+                got = [dict(cd, depth=ANALYZER, how=[_step("analyzer", "lemma %s" % lemma)] + cd["how"][1:])
+                       for cd in _written(code, key, kind, x, c, lemma, [])]
+                if got:
+                    break
+        if got:
+            known = known or min(cd["depth"] for cd in got) <= FORM
+            best[key] = _pointed(code, key, kind, x, c, got)
+    if not known and engine is not None:
+        known = bool(_engine_heads(engine, form) or _engine_form_heads(engine, form))
+    if not known:
+        L = languages.get_or_default(lc)
+        for key, kind, x, c in srcs:
+            if key in best:
+                continue
+            for r in lookup._routes(form, L):
+                if r.kind == "surface":
+                    continue
+                got = _written(code, key, kind, x, c, r.form, []) or _forms(code, key, kind, x, c, r.form, engine, [])
+                if got:
+                    best[key] = _pointed(code, key, kind, x, c, [
+                        dict(cd, depth=PEEL, how=cd["how"] + [_step("peel", r.how)]) for cd in got])
+                    break
+    return [cd for key, _kind, _x, _c in srcs for cd in best.get(key, ())]
+
+
+def unit(code, words, *, sources=None):
+    """A phrase or compound whose every part resolves: [Candidate] of the whole as written where a source holds it,
+    else one candidate per part ({"part": i}) where every part has one, else []."""
+    words = [w for w in (words or []) if w]
+    if not words:
+        return []
+    whole = find(code, " ".join(words), sources=sources)
+    if whole:
+        return whole
+    parts = []
+    for i, w in enumerate(words):
+        got = find(code, w, sources=sources)
+        if not got:
+            return []
+        parts += [dict(cd, part=i, how=cd["how"] + [_step("unit", " ".join(words))]) for cd in got]
+    return parts

@@ -14,6 +14,7 @@ glosstranslate.links mocked), so a test sees the search alone.
   * both translators: the agreed share, else the stronger; neither says it: unexpressed;
   * no translator that scores here: None, and the switch is off.
 """
+import re
 import sys
 import unittest
 from pathlib import Path
@@ -166,6 +167,115 @@ class Both(Mocked):
         self.assertTrue(got["proposals"][1]["unexpressed"])
         self.assertIsNone(got["proposals"][1]["provider"])
         self.assertEqual(got["proposals"][1]["doubt"]["translators"], "neither says it")
+
+
+# THE CHOICE BETWEEN TRANSLATORS (propose), on recorded divisions, no model: the fresh es-en 150 sentence 17 as
+# distribute() divided it (fresh150/full-es-en.jsonl): labels and strengths as recorded.  Chunk by chunk the stronger
+# share mixes the two partitions at a boundary where they disagree: «has» and «a» fall between (an ORPHAN: both
+# translations hold them, no line shows them).
+ES = "––El caso es que Rosa tiene ya novio."
+ES_CHUNKS = [[0, 12], [13, 27], [28, 37]]
+ES_DIV = {"nllb": ("The thing is, Rosa already has a boyfriend.", [0, 0, 0, 1, 2, 2, 2, 2], [0.7197, 0.9826, 0.6258]),
+          "quickmt": ('"The case is that Rosa has a boyfriend.', [0, 0, 0, 1, 1, 1, 1, 2], [0.8512, 0.9578, 0.876])}
+
+
+def recorded(div):
+    """{provider: (translation, labels, strengths)} -> distribute()'s per-translator divisions, as recorded."""
+    per = {}
+    for pid, row in div.items():
+        t, labels, strengths = row[:3]
+        hidden = set(row[3]) if len(row) > 3 else set()     # shares judged unexpressed though words are labelled
+        tsp = [[m.start(), m.end()] for m in re.finditer(r"[^\W_]+(?:['’][^\W_]+)?", t)]
+        chunks = []
+        for c, st in enumerate(strengths):
+            ws = [k for k, l in enumerate(labels) if l == c]
+            runs = []
+            for k in ws:
+                if runs and k == runs[-1][1] + 1:
+                    runs[-1][1] = k
+                else:
+                    runs.append([k, k])
+            stretches = [[tsp[a][0], tsp[b][1]] for a, b in runs]
+            chunks.append({"stretches": stretches, "texts": [t[tsp[k][0]:tsp[k][1]] for k in ws],
+                           "text": " ".join(t[a:b] for a, b in stretches), "strength": st,
+                           "unexpressed": not ws or c in hidden,
+                           "features": {"agreed": 0.0}, "per_word": [{"k": k, "s": 1.0} for k in ws],
+                           "doubt": {"margin": 0.5, "sources": {}}})
+        per[pid] = {"provider": pid, "translation": t, "tspans": tsp, "labels": labels, "chunks": chunks}
+    return per
+
+
+def shown(props):
+    return sorted(w.casefold() for p in props for w in re.findall(r"[^\W_]+", p["text"]))
+
+
+# The ar-en development sentence 111 as divide() labels it (recomputed from the cached evidence, edge/ar111.json):
+# nllb labels «has not spoken» to chunk 29 and judges that share unexpressed.
+AR111 = {
+    'nllb': ('A shy neighbor, covering the council and stumbling in his walk, and getting restless in his movement, and encountering the first seat he finds himself in, and sitting and having wrapped his head in shyness, and being ashamed of his side, and offering him coffee and his hand trembles, and his nerves tremble, he may manage that and pretend that he has no desire, and has no need of it, he may light his fuse and carry his shame to carry it all the time, it does not burn so much every time, he may run away from all this and he speaks to his congregation to forget himself and his shame, but quickly the idea comes back to him in the return of the flight, and so on until he leaves the time of departure, as he enters, and the happy enemies tell him that God has not spoken, and that he has not left him and that he is ashamed.',
+               [0, 0, 0, 1, 1, 1, 1, 1, 2, 2, 2, 3, 3, 3, 3, 3, 3, 4, 4, 4, 4, 5, 5, 5, 5, 5, 6, 6, 6, 6, 6, 6, 6, 7, 7, 7, 7, 7, 7, 7, 7, 8, 8, 8, 8, 8, 8, 9, 9, 10, 10, 10, 10, 11, 11, 11, 11, 11, 11, 12, 12, 12, 12, 12, 13, 13, 13, 13, 13, 13, 14, 14, 14, 14, 14, 15, 15, 15, 15, 16, 16, 16, 16, 16, 16, 17, 17, 17, 17, 17, 17, 18, 18, 19, 19, 19, 20, 20, 20, 20, 20, 20, 20, 21, 21, 21, 22, 22, 22, 22, 22, 22, 23, 23, 23, 23, 23, 23, 23, 23, 24, 24, 24, 24, 24, 24, 25, 25, 26, 26, 26, 26, 26, 26, 26, 26, 27, 27, 27, 28, 28, 28, 28, 28, 28, 28, 28, 29, 29, 29, 30, 30, 30, 30, 30, 30, 30, 31, 31, 31, 31, 31],
+               [0.7009, 0.6684, 0.6209, 0.5577, 0.6789, 0.6416, 0.6949, 0.4685, 0.6525, 0.472, 0.5467, 0.6202, 0.6102, 0.4763, 0.4759, 0.5464, 0.4995, 0.7131, 0.5767, 0.6568, 0.6952, 0.5955, 0.6417, 0.6489, 0.41, 0.6218, 0.5032, 0.5109, 0.5144, 0.3115, 0.3764, 0.3819],
+               [29]),
+    'quickmt': ('A shy neighborhood, the council, he stumbles in his walk, he is troubled in his movement, he encounters the first seat in which he throws himself in, and he sits with the modesty wrapped his head, and the shyness turned his side, and offers him coffee, and his hand shakes, and his nerves trembles, and he may turn this around and pretends that he has no desire in it, and he has no need for it, and may ignite his scroll, and his shame carries him to flick it all the time, and it does not burn that much all the time. He may run away from all this and talk to his sitter to forget himself and his shame, but soon the idea returns to him and he flees again and so on until it is time to leave, so he goes out as he entered, and breathes a sigh of relief, shielding God that he did not break a shock, and did not realize him then as anguish and worry.',
+               [0, 0, 0, 1, 1, 1, 1, 2, 2, 2, 3, 3, 3, 3, 3, 3, 3, 4, 4, 4, 5, 5, 5, 5, 5, 5, 5, 6, 6, 6, 6, 6, 6, 6, 6, 6, 7, 7, 7, 7, 7, 7, 7, 8, 8, 8, 8, 8, 9, 9, 10, 10, 10, 10, 11, 11, 11, 11, 11, 11, 11, 11, 12, 12, 12, 12, 12, 12, 12, 13, 13, 13, 13, 13, 13, 13, 14, 14, 14, 14, 14, 15, 15, 15, 15, 15, 16, 16, 16, 16, 16, 17, 17, 17, 17, 17, 17, 17, 17, 18, 18, 19, 19, 19, 19, 20, 20, 20, 20, 20, 20, 21, 21, 21, 22, 22, 22, 22, 22, 22, 23, 23, 23, 23, 23, 23, 23, 24, 24, 24, 24, 25, 25, 25, 26, 26, 26, 26, 26, 26, 26, 26, 27, 27, 27, 27, 27, 28, 28, 28, 28, 28, 28, 28, 28, 29, 29, 29, 29, 29, 29, 29, 30, 30, 30, 30, 30, 31, 31, 31, 31, 31],
+               [0.7166, 0.6644, 0.6509, 0.6015, 0.7584, 0.6566, 0.5795, 0.4858, 0.5946, 0.4676, 0.4646, 0.536, 0.5883, 0.5277, 0.4819, 0.481, 0.4589, 0.4578, 0.3429, 0.4812, 0.608, 0.5404, 0.6141, 0.6346, 0.391, 0.4012, 0.5619, 0.5789, 0.6374, 0.4464, 0.4738, 0.5008],
+               []),
+}
+
+
+class Choice(unittest.TestCase):
+    def test_today_chunk_by_chunk(self):
+        """Switches off: the stronger share per chunk, as before (the recorded proposal)."""
+        pr = G.propose("en", recorded(ES_DIV))
+        self.assertEqual([(p["provider"], p["text"]) for p in pr],
+                         [("quickmt", "The case is"), ("nllb", "Rosa"), ("quickmt", "boyfriend")])
+
+    def test_orphan_in_the_doubt_record(self):
+        """Whatever the arm, a word both translations hold that no line shows is named in the doubt record."""
+        pr = G.propose("en", recorded(ES_DIV))
+        self.assertEqual(sorted(pr[1]["doubt"]["orphan"]), ["a", "has"])
+        self.assertEqual(pr[0]["doubt"]["orphan"], [])
+        self.assertEqual(pr[1]["doubt"]["doubled"], [])
+
+    def test_stretch_between_agreeing_seams(self):
+        """seam_choice: the two partitions agree after chunk 0 and not after chunk 1, so chunks 1-2 are one stretch
+        and ONE translator speaks in it (the larger summed strength): nothing lost, nothing twice."""
+        pr = G.propose("en", recorded(ES_DIV), dict(G.DEFAULT, seam_choice=1))
+        self.assertEqual(pr[1]["provider"], pr[2]["provider"])
+        self.assertEqual([p["text"] for p in pr[1:]], ["that Rosa has a", "boyfriend"])
+        self.assertEqual(shown(pr).count("has"), 1)
+        self.assertEqual(pr[1]["doubt"]["orphan"], [])
+        self.assertEqual(pr[1]["doubt"]["stretch"], [1, 2])
+
+    def test_give_back(self):
+        """give_back: an orphan goes back once to a chunk its translator gave it, on its own side of the line."""
+        pr = G.propose("en", recorded(ES_DIV), dict(G.DEFAULT, give_back=1))
+        self.assertEqual(shown(pr).count("has"), 1)
+        self.assertEqual(shown(pr).count("a"), 1)
+        self.assertEqual(sum(len(p["doubt"].get("given_back", [])) for p in pr), 2)
+
+    def test_no_seam_no_change(self):
+        """One translator only, or partitions that agree everywhere: the arms change nothing."""
+        one = recorded({"nllb": ES_DIV["nllb"]})
+        for arm in ({"seam_choice": 1}, {"give_back": 1}):
+            self.assertEqual([p["text"] for p in G.propose("en", one, dict(G.DEFAULT, **arm))],
+                             ["The thing is", "Rosa", "already has a boyfriend"])
+
+    def test_hidden_share_is_recorded(self):
+        """Words labelled to a chunk whose share is then judged unexpressed vanish from no record: each such word no
+        line shows is under the chunk's "orphan" (both translations hold it) or "hidden" (only its translator does)."""
+        pr = G.propose("en", recorded(AR111))
+        d = pr[29]["doubt"]
+        self.assertIn("spoken", d["hidden"])
+        listed = set(d["orphan"]) | set(d["hidden"])
+        shown_words = shown(pr)
+        for w in ("has", "not", "spoken"):
+            nl = AR111["nllb"][0].casefold().split().count(w)
+            self.assertTrue(w in listed or shown_words.count(w) >= nl, w)
+        self.assertEqual(pr[0]["doubt"]["hidden"], [])
+
+    def test_arms_off(self):
+        self.assertEqual((G.DEFAULT["seam_choice"], G.DEFAULT["give_back"]), (0, 0))
 
 
 class Nothing(unittest.TestCase):

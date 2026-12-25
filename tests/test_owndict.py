@@ -180,6 +180,22 @@ class Persian(Own):
         # a line whose idiom has no marker is not split and not kept
         self.assertEqual(owndict.entries("fa", "دست" + ZW + "داشتن"), [])
 
+    def test_headwords_starting_with_a_text(self):
+        # the Dictionary door's search (lane dictdoor, 12-25): headwords whose folded form begins with the folded text,
+        # shortest first, every installed source in the order declared
+        got = owndict.starting("fa", "دست")
+        heads = [x["headword"] for x in got]
+        self.assertEqual(heads[0], "دست")
+        self.assertIn("دست از پا درازتر", heads)
+        self.assertEqual([len(owndict.fold(h, "fa")) for h in heads], sorted(len(owndict.fold(h, "fa")) for h in heads))
+        self.assertEqual(set(got[0]), {"id", "headword", "kind", "pos", "source"})
+        self.assertEqual(got[0]["source"], "fa.wiktionary")
+        self.assertEqual(owndict.entry("fa", got[0]["id"])["headword"], "دست")
+        self.assertEqual(len(owndict.starting("fa", "دست", limit=2)), 2)
+        self.assertEqual(owndict.starting("fa", "فکرکر")[0]["headword"], "فکر کردن", "a folded prefix")
+        self.assertEqual(owndict.starting("fa", ""), [])
+        self.assertEqual(owndict.starting("tr", "göz"), [], "no source installed")
+
     def test_a_compound_verb_its_sound_by_its_words_and_the_redirect(self):
         for asked in ("فکر کردن", "فکرکردن", "فکر" + ZW + "کردن"):
             e = owndict.entries("fa", asked)

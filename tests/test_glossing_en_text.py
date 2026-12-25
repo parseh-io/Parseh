@@ -1181,6 +1181,35 @@ class LearnerDictionaryBackwards(unittest.TestCase):
     def test_a_language_without_one_says_nothing(self):
         self.assertIsNone(self.better("attract", "VERB", "çözmek", ["çözmek"], "dikkat çekti", gloss="tr"))
 
+    def test_a_dictionary_got_again_is_read_again(self):
+        # tests-py (12-25, test_caches_see_a_changed_file.glossback_index): the index was kept by the gloss language
+        # alone, so a dictionary got again from Settings while the server ran was never read; it is kept by the
+        # file's stamp now, as lookup._conn keeps its connection
+        import glossback, lookup
+        d = tempfile.mkdtemp(dir=os.environ.get("TMPDIR"))
+        self.addCleanup(__import__("shutil").rmtree, d, True)
+        path = os.path.join(d, "it.db")
+
+        def install(rows, n):
+            tmp = os.path.join(d, "new%d.db" % n)
+            db = sqlite3.connect(tmp)
+            db.execute("CREATE TABLE entry (id INTEGER PRIMARY KEY, headword TEXT, pos TEXT, sense TEXT, "
+                       "sense_tags TEXT)")
+            db.executemany("INSERT INTO entry (headword, pos, sense, sense_tags) VALUES (?, ?, ?, '')", rows)
+            db.commit(); db.close()
+            os.replace(tmp, path)
+            st = os.stat(path)
+            os.utime(path, ns=(st.st_atime_ns, st.st_mtime_ns + n * 10 ** 9))    # a later install, a later stamp
+
+        for p_ in (mock.patch.object(glossback, "_conn", lambda gloss: sqlite3.connect(path) if gloss == "it" else None),
+                   mock.patch.object(lookup, "path_for", lambda code: path)):
+            p_.start(); self.addCleanup(p_.stop)
+        glossback.index.cache_clear(); self.addCleanup(glossback.index.cache_clear)
+        install([("casa", "noun", "house")], 1)
+        self.assertEqual(sorted(glossback.index("it")), ["house"])
+        install([("casa", "noun", "house"), ("cane", "noun", "dog")], 2)
+        self.assertEqual(sorted(glossback.index("it")), ["dog", "house"])
+
     def test_the_chosen_is_not_kept_by_a_short_form(self):     # 57: the dictionary reads «رو» as رفتن's stem
         import lookup
         t = "نصف وقتش طول کشيد تا اشتباهاتشون رو اصلاح کنه"

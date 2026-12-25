@@ -710,5 +710,166 @@ class SeamSpeaksFirst(unittest.TestCase):
         self.assertEqual(G.grammar("tr", "en", "o", "o", "DET", {"upos": "DET", "next_upos": "NOUN"}), "that")
 
 
+class DetachedEndings(unittest.TestCase):
+    """A detached ending of the language's data (glossunits' recipe: endings and prefixes written apart, fa های, می) is never a
+    vocabulary word: the word it belongs to names it (-hā plural), so it gets no entry of its own."""
+
+    def test_fa_plural_written_apart_has_no_entry(self):
+        for w in ("های", "ها", "هایی", "ترین", "می"):
+            with self.subTest(w=w):
+                self.assertIsNone(G.vocabulary("fa", "en", w, w, "NOUN", {}))
+
+    def test_a_word_is_still_a_word(self):
+        self.assertIsNotNone(G.vocabulary("fa", "en", "برای", "برای", "ADP", {}))
+        self.assertIsNotNone(G.vocabulary("tr", "en", "şimdi", "şimdi", "ADV", {}))      # (için is on tr's list)
+
+
+class WidenedKeepsCase(unittest.TestCase):
+    """A widened reading keeps the case its form carries: the person widened, the case said (tr ona dative, onunla with)."""
+
+    def test_turkish_o_forms(self):
+        G.WHOLE = True
+        self.addCleanup(setattr, G, "WHOLE", True)
+        for w, want in (("ona", "to him/her/it"), ("onunla", "with him/her/it"), ("onu", "him/her/it")):
+            with self.subTest(w=w):
+                self.assertEqual(G.grammar("tr", "en", w, "o", "PRON", {"upos": "PRON"}), want)
+        self.assertEqual(G.grammar("tr", "en", "ona", "o", "PRON", {"upos": "PRON", "verb_lemma": "söyle"}), "to him/her/it")
+
+
+class ChineseEntries(unittest.TestCase):
+    """An unlisted Chinese grammar word gets the table's entry, never the dictionary's sense (把 'have', 在 'be', 個 'this',
+    嗎 'what' in sample 4): what a reading rightly unsaid in the line does is still told in the entry (docs/lang/zh.md)."""
+
+    def setUp(self):                    # as in use: WHOLE off, the tables "sure"
+        old = G.WHOLE
+        G.WHOLE = False
+        self.addCleanup(setattr, G, "WHOLE", old)
+
+    def test_the_default_reading_gives_the_entry_where_no_frame_holds(self):
+        self.assertEqual(self.g("把", {}), "puts the object before the verb, of doing something to it")
+        self.assertEqual(self.g("被", {}), "by")         # its said reading; the entry is for its unsaid passive
+        self.assertEqual(G.grammar("zh", "en", "把", "把", None, {}), None)     # the line: "sure" as before, the default unsaid
+
+    def g(self, w, ctx=None):
+        v = G.vocabulary("zh", "en", w, w, None, ctx or {})
+        return v and v["gloss"]
+
+    def test_measure_words_named_never_a_number(self):
+        self.assertEqual(self.g("个", {"prev_tag": "m"}), "measure word, the general one")
+        self.assertEqual(self.g("個", {"prev_tag": "m"}), "measure word, the general one")
+        self.assertEqual(self.g("本", {"prev_tag": "m"}), "measure word for books")
+        self.assertEqual(self.g("张", {"prev_tag": "m"}), "measure word for flat things (tables, paper, tickets)")
+
+    def test_coverbs_and_aspect(self):
+        self.assertEqual(self.g("把", {"next_tag": "n"}), "puts the object before the verb, of doing something to it")
+        self.assertEqual(self.g("被", {"next_tag": "v"}), "by, marks the doer of something suffered")
+        self.assertEqual(self.g("在", {"next_tag": "v"}), "is …-ing: the action going on")
+        self.assertEqual(self.g("着", {"prev_tag": "v"}), "the state goes on")
+        self.assertEqual(self.g("过", {"prev_tag": "v"}), "has done it at some time")
+
+    def test_listed_in_traditional_characters_has_no_entry(self):
+        self.assertIsNone(G.vocabulary("zh", "en", "們", "們", None, {}))
+        self.assertIsNone(G.vocabulary("zh", "en", "嗎", "嗎", None, {}))
+
+
+class NameNoEntry(unittest.TestCase):
+    """The vocabulary rule never speaks for a word the engine's own name detection calls a name (glossing._name_said:
+    units' kind or sort, the choice "name", a name sign, a spelling as a name), whatever the tagger says: ca «si en
+    Tom» (the vocabulary sample, 782.1), the personal article en + Tom tagged a function word, took the dictionary's
+    "tome" under GRAMMAR_VOC.  The word as the engine left it for _voc; a function word that is no name keeps the
+    rule's entry (the control)."""
+
+    def _w(self, chose):
+        u = {"kind": "word", "lemma": "Tom", "words": ["en", "Tom"], "span": [9, 15]}
+        return {"unit": u, "lemma": "Tom", "upos": "DET", "equivalent": "", "endings": [], "sound": "",
+                "senses_any": [{"text": "tome"}], "voc_rule": {"gloss": None, "base": None, "label": ""},
+                "evidence": {"chose": chose}}
+
+    def test_name_has_no_entry(self):
+        import glossing
+        self.assertEqual(glossing._voc("ca", self._w("name"), ""), "")
+
+    def test_function_word_keeps_the_rule(self):
+        import glossing
+        self.assertEqual(glossing._voc("ca", self._w("none"), ""), "\\dw{Tom}{} tome")
+
+
+class Compounds(unittest.TestCase):
+    """glossgrammar.compounds(code): the compound prepositions units reads as entries of several words (route agreed
+    with units, 2026-12-25): the pieces as written, no placeholder, governs and ezafe as their own fields."""
+
+    def tearDown(self):
+        G.clear()
+
+    def test_the_rows_as_units_read_them(self):
+        G.clear()
+        rows = [{"word": "به صورت", "class": "phrase", "compound": {"pos": "prep", "ezafe": True},
+                 "say": [{"en": ["in the form of"]}]},
+                {"word": "göre", "class": "postposition", "compound": {"pos": "postp", "governs": "Dat"},
+                 "say": [{"en": ["according to"], "entry": "according to (+ dative)"}]},
+                {"word": "von … an", "class": "phrase", "compound": {"pos": "prep"}, "say": [{"en": ["from … on"]}]},
+                {"word": "در", "class": "preposition", "say": [{"en": ["in"]}]}]
+        G._TABLES["xx"] = {"rows": rows, "by": {}, "reflexive_verbs": set(), "data": {}}
+        got = G.compounds("xx")
+        self.assertEqual(got[0], {"head": "به صورت", "pieces": ["به", "صورت"], "pos": "prep", "gloss": "in the form of",
+                                  "ezafe": True, "governs": None})
+        self.assertEqual(got[1]["governs"], "Dat")
+        self.assertEqual(got[1]["gloss"], "according to (+ dative)")
+        self.assertEqual(got[2]["pieces"], ["von", "an"])                  # no placeholder piece
+        self.assertEqual(len(got), 3)                                        # a row with no "compound" is none
+        got.append("x")
+        self.assertEqual(len(G.compounds("xx")), 3)                          # the cache is not handed out
+
+    def test_none_where_there_are_none_and_never_raises(self):
+        G.clear()
+        self.assertEqual(G.compounds("no-such-language"), [])
+        G._TABLES["yy"] = {"rows": None, "by": {}}
+        self.assertEqual(G.compounds("yy"), [])
+
+
+class CompoundUnitGloss(unittest.TestCase):
+    """A compound preposition units joins from the grammar data (glossunits.GRAMMAR_COMPOUNDS, key ("grammar", head))
+    takes its meaning and its vocabulary entry from the grammar table's row (core's line in glossing._choose): «او به
+    صورت رسمی آمد», به صورت "in the form of", never صورت "face".  The engine's real path with the dictionary and the
+    analyzer only; skipped where the Persian dictionary or analyzer is not installed."""
+
+    S = "او به صورت رسمی آمد."
+
+    def setUp(self):
+        import glossunits, glossing
+        self.U, self.g = glossunits, glossing
+        self._sw = getattr(glossunits, "GRAMMAR_COMPOUNDS", None)
+        if self._sw is None:
+            self.skipTest("units' GRAMMAR_COMPOUNDS is not in this tree")
+        glossunits.GRAMMAR_COMPOUNDS = True
+        self._env = os.environ.get("PARSEH_GRAMMAR_VOC")
+        os.environ["PARSEH_GRAMMAR_VOC"] = "1"
+        G.clear()
+        if not glossunits.units("fa", self.S):
+            self.skipTest("no Persian dictionary installed")
+        G.clear()
+        t = G.table("fa")              # the row, made here: the test stands whether or not the table has it yet
+        row = {"word": "به صورت", "class": "preposition", "compound": {"pos": "prep", "ezafe": True},
+               "say": [{"en": ["in the form of"]}], "claims": ["in the form of"]}
+        rows = [r for r in t["rows"] if r["word"] != "به صورت"] + [row]
+        by = dict(t["by"]); by[G.fold("به صورت")] = [row]
+        G._TABLES["fa"] = dict(t, rows=rows, by=by)
+
+    def tearDown(self):
+        self.U.GRAMMAR_COMPOUNDS = self._sw
+        if self._env is None:
+            os.environ.pop("PARSEH_GRAMMAR_VOC", None)
+        else:
+            os.environ["PARSEH_GRAMMAR_VOC"] = self._env
+        G.clear()
+
+    def test_the_unit_is_glossed_by_its_row(self):
+        g = self.g.read_sentence("fa", "en", self.S, [[0, len(self.S)]], levels=["dictionary", "analyzer"])
+        c = g["chunks"][0]
+        self.assertIn("\\dw{به صورت}{be surat} in the form of", c.get("voc") or "")   # the sound, as every fa entry
+        self.assertNotIn("face", c.get("voc") or "")
+        self.assertIn("in the form of", c["en"])
+
+
 if __name__ == "__main__":
     unittest.main()

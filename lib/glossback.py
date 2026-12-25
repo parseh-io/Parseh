@@ -48,9 +48,20 @@ def _items(line):
     return out
 
 
-@functools.lru_cache(maxsize=16)
 def index(gloss):
-    """{English gloss: [(head, pos, entry id, line, tags)]} for the learner language, {} without its dictionary."""
+    """{English gloss: [(head, pos, entry id, line, tags)]} for the learner language, {} without its dictionary.
+    Kept by the dictionary file's stamp, as lookup._conn keeps its connection: a dictionary got again from Settings
+    while the server runs is read again (tests-py, 12-25)."""
+    try:
+        import lookup
+        stamp = lookup._stamp(lookup.path_for(gloss))
+    except Exception:           # noqa: BLE001  an unknown language: no file to watch
+        stamp = None
+    return _index(gloss, stamp)
+
+
+@functools.lru_cache(maxsize=16)
+def _index(gloss, stamp):
     c = _conn(gloss)
     if c is None:
         return {}
@@ -66,6 +77,9 @@ def index(gloss):
                 out.setdefault(item, []).append((head, (pos or "").casefold(), eid, i,
                                                  tag_lines[i] if i < len(tag_lines) else ""))
     return out
+
+
+index.cache_clear = _index.cache_clear
 
 
 def candidates(gloss, lemma, upos=None, feats=None):
