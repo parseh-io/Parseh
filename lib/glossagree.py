@@ -202,19 +202,32 @@ def _own_entries(gloss, word):
 
 
 def _syn_table():
-    """WordNet's first-sense synonyms, {stem: [stem]}, or {} where mt/synonyms.en.json is not here."""
-    if "en" in _SYN:
-        return _SYN["en"]
-    table = {}
+    """WordNet's first-sense synonyms, {stem: [stem]}, or {} where mt/synonyms.en.json is not here.
+
+    Kept while the file is the one read (its size and time): got again or removed from Settings while the server
+    runs, it is read anew, and every answer worked out with the old table is forgotten (the tests-py audit, 12-25)."""
     try:
         import getsyn
         p = os.path.join(getsyn.MT_DIR, "synonyms.en.json")
-        if os.path.isfile(p):
+        st = os.stat(p)
+        stamp = (p, st.st_size, st.st_mtime_ns)
+    except Exception:
+        p, stamp = None, None
+    with _LOCK:
+        got = _SYN.get("en")
+        if got is not None and got[0] == stamp:
+            return got[1]
+    table = {}
+    if stamp:
+        try:
             with open(p, encoding="utf-8") as fh:
                 table = getsyn.keyed_now(json.load(fh))
-    except Exception:
-        table = {}
-    _SYN["en"] = table
+        except Exception:
+            table = {}
+    with _LOCK:
+        if got is not None:
+            _CACHE.clear()              # answers worked out with the table that was
+        _SYN["en"] = (stamp, table)
     return table
 
 
