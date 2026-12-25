@@ -298,14 +298,18 @@ class DeviceBrowser(unittest.TestCase):
         return h, said
 
     def answer(self, what, body, on):
+        # ITS OWN CONDITION: the computer can gloss the pair (what is installed is not what these tests are about; a
+        # bare checkout, with no dictionary in dict/, refused the start with 409 before the switch was reached)
         import glossjob
+        import syncjobs
         import test_glossregion as T
         where = os.path.join(T.FIX, "books", "persian", "mini-fa")
         h, said = self.handler(body)
         with mock.patch.object(glossjob, "DEVICE_BROWSER_STRETCH", on), \
                 mock.patch.object(glossjob, "start", lambda *a, **k: "t" * 16), \
                 mock.patch.object(glossjob, "act", lambda tid, do: (200, {"ok": True})), \
-                mock.patch.object(glossjob, "state", lambda surface, where: None):
+                mock.patch.object(glossjob, "state", lambda surface, where: None), \
+                mock.patch.object(syncjobs, "can_here", lambda job, args: (True, "")):
             h._glossjob_answer("book", where, what, body, "first", "last")
         return said[-1]
 
