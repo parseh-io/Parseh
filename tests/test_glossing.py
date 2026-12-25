@@ -1197,6 +1197,24 @@ class OnTheInstalledDictionary(unittest.TestCase):
             self.assertTrue(G._form_of(g, a, b), (g, a, b))
         self.assertTrue(G._same("it", "dire", "dìssi") or G._same("it", "dire", "dissi"))   # unaccented key kept
 
+    def test_a_sentence_read_twice_in_one_process_reads_the_same_and_a_name_has_no_ending(self):
+        # the grammar lane, fa 1442 (12-25): «-am my» after تام on the first read only. The endings read the sentence's
+        # words before units had kept the read that knows the translation's names (Tom), and found the name only
+        # on a later read of the same sentence
+        needs_dictionaries(self, "fa", "en")
+        import analyzer
+        if not analyzer.available("fa", syntax=True):
+            self.skipTest("no Persian parse here")
+        s = "پلیسها ساعتها اقامتگاه تام را گشتند، امّا نتوانستند چیزی بیابند."
+        c0 = "پلیسها ساعتها اقامتگاه تام را گشتند،"
+        spans = [[0, len(c0)], [len(c0) + 1, len(s)]]
+        ctx = {"translation": "The police searched Tom's residence for hours, but they couldn't find anything."}
+        read = lambda: G.read_sentence("fa", "en", s, spans, levels=["dictionary", "analyzer"], context=ctx)
+        first, second = read(), read()
+        tom = lambda r: [w.get("endings") for w in r["words"] if s[w["span"][0]:w["span"][1]] == "تام"]
+        self.assertEqual(tom(first), [[]], "a name has no ending (تام is Tom: no تا + -am)")
+        self.assertEqual(first["chunks"], second["chunks"])
+
     def test_every_language_with_marks_finds_its_headwords_forms(self):
         # the standing red for this class: per language whose headwords carry a mark before the last letter, a
         # sample of real headwords from the installed dictionary; each listed one-word form is the same word
