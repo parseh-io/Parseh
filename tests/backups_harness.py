@@ -61,6 +61,14 @@ import drafts  # the app mode's drafts kept on the server (lib/drafts.py, a0.7.1
 drafts.STORE = str(CFG / "drafts.json")
 import tasks                                        # noqa: E402
 tasks.STORE = str(CFG / "tasks")    # the tasks left open (a0.8.7: a constant the check sees)
+# the glossing doors' and the texts door's data folders (a0.8.7): this tree's, never the checkout's
+import glosscorpus, glosslexicon, texts  # noqa: E401,E402
+glosscorpus.CORPUS_DIR = os.path.join(str(CFG.parent), 'corpus')
+glosscorpus.LEXICON_DIR = os.path.join(str(CFG.parent), 'lexicon')
+glosslexicon.LEXICON_DIR = os.path.join(str(CFG.parent), 'lexicon')
+texts.STORE = os.path.join(str(CFG.parent), 'texts')
+for _d in (glosscorpus.CORPUS_DIR, glosscorpus.LEXICON_DIR, glosslexicon.LEXICON_DIR, texts.STORE):
+    os.makedirs(_d, exist_ok=True)
 offline.DIGESTS = str(CFG / "digests.json")
 offline.WHERES = str(CFG / "wheres.json")
 prompts.STORE = str(CFG / "prompts.json")

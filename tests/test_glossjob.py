@@ -97,7 +97,9 @@ class FakeSeam(object):
         return out
 
 
-def wait_for(tid, states=("done", "stopped", "failed"), timeout=30):
+def wait_for(tid, states=("done", "stopped", "failed"), timeout=300):
+    """The job's end.  These tests hold that a job ENDS, not how fast: the ceiling only says "it never ended" (300 s,
+    the runner's own module ceiling); 30 s was red three times at load ~40 and green in 69 s with this one."""
     end = time.time() + timeout
     while time.time() < end:
         t = tasks.get(tid)
@@ -248,7 +250,7 @@ class GlossJob(unittest.TestCase):
         glossing.gloss_units = second_waits
         self.addCleanup(hold.set)
         tid = glossjob.start("book", d, first, last, "fill")
-        end = time.time() + 10
+        end = time.time() + 300                 # the first batch's words: a ceiling, not a pace (see wait_for)
         while time.time() < end and not (tasks.get(tid) or {}).get("ran_words"):
             time.sleep(0.02)
         v = glossjob.state("book", d)
