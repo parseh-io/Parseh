@@ -351,9 +351,8 @@ and set of parts. `lib/glossquality.py` reads it and nothing else does.
   the old line, and the measure is not said.
 - The rows are of 2026-12-25, measured at engine head 371db048 (035c2122 for English → Persian, c530a466 for German
   and French), before the later mends: strict counts, two blind readers. A pair's row is replaced when it is measured
-  again. Seventeen pairs have one, every one on the joint line and the default way (the owner: "Yes, where it's on").
-  No row, so nothing said and the LLM the default: Catalan → English, English → Japanese, Chinese, Italian, and
-  Spanish → English.
+  again. Eighteen pairs have one, every one on the joint line and the default way (the owner: "Yes, where it's on").
+  No row, so nothing said and the LLM the default: Catalan → English, and English → Japanese, Chinese and Italian.
 - The parts a row names are those the joint line reads: dictionaries, the word analyzer, a translator and a sentence
   model, whose word links shape every chunk's share. The measures ran with all six parts. The corpus and the writing
   model are not required: the corpus exists for few pairs (Italian's row was measured with none), and on the joint

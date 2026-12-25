@@ -165,6 +165,24 @@
    "measured": "strict, two blind readers, 2026-12-25, engine head 371db048"
   },
   {
+   "pair": "es-en",
+   "variety": null,
+   "parts": [
+    "dictionary",
+    "analyzer",
+    "translator",
+    "sentence"
+   ],
+   "set": "sentences of books",
+   "chunks": 150,
+   "right": 91,
+   "usable": 44,
+   "wrong": 15,
+   "default": true,
+   "line": "joint",
+   "measured": "strict, two blind readers, 2026-12-25, engine head 371db048"
+  },
+  {
    "pair": "en-es",
    "variety": null,
    "parts": [

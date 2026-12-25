@@ -145,10 +145,10 @@
   },
   {
    "pair": "es-en",
-   "joint": false,
+   "joint": true,
    "similar": false,
-   "why": "off until its row comes",
-   "measured": "the coordinator's rows, 2026-12-25"
+   "why": "needs both translators for this pair; the new line: strict wrong 34 -> 15 (mends 25 of the old line's wrong, breaks 6); similar not measured",
+   "measured": "Spanish development 150, head 371db048, two blind readers in one pass, strict old line 84/32/34 -> new line 91/44/15, changed 80; the coordinator, 2026-12-25"
   },
   {
    "pair": "it-en",

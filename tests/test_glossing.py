@@ -3506,6 +3506,11 @@ class TheLinePerPairIsData(unittest.TestCase):
     def test_joint_needs_the_pair_s_two_translators(self):
         self.assertEqual(self.line("fa", "en", two=False), {"joint": False, "similar": False})
 
+    def test_spanish_to_english_is_on_the_joint_line(self):
+        with open(G.PAIRS_FILE, encoding="utf-8") as f:
+            rows = {r["pair"]: r for r in json.load(f)["rows"]}
+        self.assertEqual((rows["es-en"]["joint"], rows["es-en"]["similar"]), (True, False))
+
     def test_a_row_measured_with_one_translator_takes_it_alone(self):
         # en-ca was measured with NLLB alone (no second translator has Catalan): its row says "translators": 1
         self.assertEqual(self.line("en", "ca", two=False), {"joint": True, "similar": False})

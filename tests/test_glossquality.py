@@ -15,11 +15,11 @@ FIXTURE = os.path.join(HERE, "fixtures", "glossquality.json")
 
 
 class Shipped(unittest.TestCase):
-    """The rows placed at integration (2026-12-25): seventeen pairs, each measured on the joint line with the four parts
+    """The rows placed at integration (2026-12-25): eighteen pairs, each measured on the joint line with the four parts
     it reads (the measures ran with all six: the corpus and the writer are not required)."""
     FOUR = ["dictionary", "analyzer", "translator", "sentence"]
     PAIRS = {"fa-en", "tr-en", "hi-en", "de-en", "ar-en", "ja-en", "zh-en", "fr-en", "it-en",
-             "en-es", "en-ca", "en-ar", "en-tr", "en-hi", "en-fa", "en-de", "en-fr"}
+             "es-en", "en-es", "en-ca", "en-ar", "en-tr", "en-hi", "en-fa", "en-de", "en-fr"}
 
     def test_the_shipped_rows(self):
         with open(glossquality.FILE, encoding="utf-8") as f:
@@ -34,7 +34,7 @@ class Shipped(unittest.TestCase):
         self.assertEqual((fa["chunks"], fa["right"], fa["usable"], fa["wrong"]), (450, 210, 166, 74))
 
     def test_no_row_for_a_pair_left_on_the_old_line(self):
-        for pair in ("ca-en", "en-ja", "en-zh", "en-it", "es-en"):
+        for pair in ("ca-en", "en-ja", "en-zh", "en-it"):
             self.assertEqual(glossquality.of_pair(*pair.split("-")), [], pair)
 
 
