@@ -37,11 +37,15 @@ const base = `${home}/.cache/parseh-a087-ext`;
 await Deno.mkdir(base, {recursive: true});
 const WORK = await Deno.makeTempDir({dir: base, prefix: 'parseh-link-dict-'});
 const HOST = 'dehkhoda.ut.ac.ir';
+// FAIL CLOSED: a name that exists nowhere (.invalid is never answered on the internet), and a token of this run
+const CANARY_HOST = 'canary.parseh.invalid';
+const TOKEN = crypto.randomUUID();
+const CANARY_PATH = `/__parseh-standin-canary/${TOKEN}`;
 
 async function siteCert(dir, name) {
   const key = `${dir}/site.key`, crt = `${dir}/site.crt`;
   const r = await new Deno.Command('openssl', {args: ['req', '-x509', '-newkey', 'rsa:2048', '-nodes', '-keyout', key,
-    '-out', crt, '-days', '2', '-subj', `/CN=${name}`, '-addext', `subjectAltName=DNS:${name}`],
+    '-out', crt, '-days', '2', '-subj', `/CN=${name}`, '-addext', `subjectAltName=DNS:${name},DNS:${CANARY_HOST}`],
     stdout: 'null', stderr: 'piped'}).output();
   if (!r.success) throw Error('openssl: ' + new TextDecoder().decode(r.stderr));
   return {key: await Deno.readTextFile(key), cert: await Deno.readTextFile(crt)};
@@ -60,8 +64,13 @@ const RECORD = `<script>window.__mut = []; window.__on = false; addEventListener
   window.__mut.push(m.type + ' ' + (m.attributeName || '') + ' ' + m.target.nodeName); }); })
   .observe(document, {subtree: true, childList: true, attributes: true, characterData: true});</script>`;
 const LOG = [];
+const CANARY = [];
 const site = Deno.serve({hostname: '127.0.0.1', port: 0, cert, key, onListen() {}}, req => {
   const u = new URL(req.url);
+  if (u.pathname === CANARY_PATH) {
+    CANARY.push(req.headers.get('host') || '');
+    return new Response(`<!doctype html><title>canary</title><p id="canary">${TOKEN}</p>`, {headers: {'content-type': 'text/html'}});
+  }
   const cookie = req.headers.get('cookie') || '';
   LOG.push({path: decodeURIComponent(u.pathname), dest: req.headers.get('sec-fetch-dest') || '', cookie});
   const m = /^\/en\/dictionary\/([^/]+)$/.exec(u.pathname);
@@ -93,10 +102,14 @@ window.__send({kind: 'ask'});
 const door = Deno.serve({hostname: '127.0.0.1', port: 0, onListen() {}}, () => new Response(DOOR, {headers: {'content-type': 'text/html'}}));
 const P = door.addr.port;
 
-const ff = await launch({work: WORK, prefs: {
+const PREFS = {
   'network.dns.localDomains': `www.youtube.com,parseh.example,${HOST}`,
   'network.socket.forcePort': `443=${SITE_PORT}`
-}});
+};
+const ff = await launch({work: WORK, prefs: PREFS}).catch(async e => {
+  await Deno.remove(WORK, {recursive: true}).catch(() => {});
+  throw e;
+});
 const got = kind => ff.js(`var k = arguments[0]; return window.__got.filter(function (m) { return m.kind === k; });`, kind);
 const forId = (kind, id) => ff.waitFor(`var k = arguments[0], i = arguments[1];
   var x = window.__got.filter(function (m) { return m.kind === k && m.id === i; }); return x.length ? x[0] : null;`,
@@ -116,7 +129,23 @@ async function newHandle(before) {
   return null;
 }
 
+// THE CANARIES, before anything else is loaded: the page at `url` must be the stand-in's, with this run's
+// token; anything else (an error page, another server, no answer) stops the whole drive here
+async function canary(url, what) {
+  try { await ff.go(url); } catch (e) { /* an error page: checked below */ }
+  let body = '';
+  try { body = await ff.js(`var c = document.getElementById('canary'); return c ? c.textContent : '';`); } catch (e) {}
+  if (body !== TOKEN)
+    throw new Error(`FAIL CLOSED: ${what} was not answered by the stand-in (${url}); nothing else is loaded`);
+  console.log('  ok', what + ' answered by the stand-in, with this run\'s token');
+  passed++;
+}
+
 try {
+  console.log('0) fail closed: the canaries');
+  await canary(`https://${CANARY_HOST}${CANARY_PATH}`, 'the lock: a name that exists nowhere');
+  await canary(`https://${HOST}${CANARY_PATH}`, 'the site\'s own name');
+  await ff.go('about:blank');
   await ff.install(EXT);
   console.log('a) the hello');
   await ff.go(`http://127.0.0.1:${P}/door`);
@@ -245,6 +274,7 @@ try {
   assert(LOG.every(l => l.dest === 'document'), 'every request the site saw was a tab loading a page: ' +
          JSON.stringify([...new Set(LOG.map(l => l.dest))]));
   assert(LOG.every(l => l.path.startsWith('/en/dictionary/')), 'and only word pages: nothing followed, nothing else asked');
+  assert(CANARY.length === 2, 'the canaries were asked twice, by the drive itself, before anything else');
   console.log(`parseh_link_dict: ${passed} passed`);
 } catch (e) {
   console.error(e.message);
