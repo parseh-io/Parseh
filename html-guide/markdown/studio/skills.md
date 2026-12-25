@@ -24,6 +24,8 @@ chat yourself, and **Parseh never starts anything** for you.
   with only the features you ticked.
 - **parseh-book.** The method of a book made by an agent in the book's own folder
   ([Adding a book](../books/adding.md)).
+- **parseh-review.** Reviews the passages Parseh's own glossing was unsure of, in a
+  folder Parseh prepares, and corrects only the glosses that are wrong (below).
 
 Each is made **when you ask for it**, from the same parts the prompts are made of, with
 the languages this computer has — one you added included — and kept nowhere. So a skill
@@ -97,6 +99,32 @@ A prompt of yours that is *added* to Parseh's ([Your own prompts](your-prompts.m
 goes after the first line, and its name is in it. One *in place of* Parseh's cannot
 travel in a request, because the skill carries Parseh's instructions: the row says so
 beside the button.
+
+## A review of the doubtful passages
+
+When Parseh glosses a book, a video or a short text itself, it notes where it was
+unsure. An AI assistant that works in a folder (Claude Code, Cowork or another) can
+read only those passages and correct the wrong ones, at a small cost in tokens:
+
+1. Open the stretch sheet of a book (**gloss a stretch**) or the video's panel, or a
+   text, and press **Have an AI assistant review the doubtful passages…**. The page
+   says how many passages Parseh was unsure of and, for the share of the text or the
+   number of passages you set, about how many tokens the assistant will read.
+2. Press **Prepare the folder**. The page shows its path, with **Open the folder** and
+   **Copy the path**. The folder holds the passages, everything Parseh knows about each
+   (the sentence, the neighbouring glosses, why it was unsure, the two machine
+   translations and their parts, the dictionaries' lines, the names of the book) and
+   the skill itself, so the assistant needs nothing installed.
+3. Open your assistant in that folder and ask it: *Review the passages in this folder
+   as REVIEW.md says.* It writes its answers into `answers.jsonl`.
+4. Back on the page, press **Take the answers in**. Each answer is checked first: it
+   must be about a passage Parseh asked, whose words and gloss have not changed since,
+   and pass the same checks as a gloss you type. The page lists every change with
+   **Take back**, which puts the old gloss back.
+
+A passage the assistant corrected or found right is not offered again, and Parseh's
+own glossing, run again, leaves it as it is. The folder is on the computer Parseh
+runs on, so this is done there: on another device the page says so.
 
 ## What was not tried
 

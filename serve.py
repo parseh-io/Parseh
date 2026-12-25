@@ -600,7 +600,7 @@ STATIC_FILES = {"/lib/words.js", "/lib/words.css",  # the Words door's pages (li
                 "/lib/asrskill/parseh-asr-workspace.zip",
                 # the row of controls every page that hands out a prompt draws:
                 # copy, the size, the reminder (lib/llmrow.js, a0.4.2)
-                "/lib/llmrow.js",
+                "/lib/llmrow.js", "/lib/glossreview.js",
                 # the round trip with a chatbot: the prompt as a file, the answer from a file, parts, batches
                 # (lib/roundtrip.js, a0.7.3; docs/chatbot-round-trip.md)
                 "/lib/roundtrip.js",
@@ -5267,6 +5267,7 @@ class Handler(SimpleHTTPRequestHandler):
                                      or "/__struct/" in path or "/__clip/" in path
                                      or "/__lookup" in path or "/__words/" in path
                                      or "/__glossjob/" in path or path.endswith("/__choose")
+                                     or "/__review/" in path
                                      or path.endswith("/__glossdoubt")
                                      or path.endswith("/__variety")):
                 return self._books_post(path)
@@ -6483,6 +6484,15 @@ class Handler(SimpleHTTPRequestHandler):
         if method == "POST":
             if sub.startswith("/api/glossjob/"):
                 return self._glossjob_video(sub.rsplit("/", 1)[1])
+            if sub.startswith("/api/review/"):
+                try:
+                    vid = self._json_body().get("video")
+                except Exception:                                # noqa: BLE001
+                    vid = None
+                d = self._video_dir(vid) if isinstance(vid, str) and vid else None
+                if not d:
+                    return self.send_json({"ok": False, "error": "no such video"}, 404)
+                return self._review("video", d, sub.rsplit("/", 1)[1])
             if sub == "/api/glossdoubt":
                 try:
                     vid = self._json_body().get("video")
@@ -7206,6 +7216,11 @@ class Handler(SimpleHTTPRequestHandler):
             return self.send_json(self._variety_changed(book, b, body, got))
         if "/__glossjob/" in p:
             return self._glossjob_book(p.rsplit("/", 1)[1])
+        if "/__review/" in p:
+            book = self._book_dir()
+            if not book:
+                return self.send_json({"ok": False, "error": "no book here"}, 404)
+            return self._review("book", book, p.rsplit("/", 1)[1])
         if p.endswith("__glossdoubt"):
             book = self._book_dir()
             if not book:
@@ -8480,6 +8495,48 @@ class Handler(SimpleHTTPRequestHandler):
                              if p.get("can")] if syncjobs.switches()["send"] else [])
             got["sent"] = syncjobs.latest_asked("gloss-count", code=code, gloss=gloss)
         return self.send_json({"ok": True, "count": got})
+
+    REVIEW_ON_A_COMPUTER = ("An AI assistant reviews the doubtful passages in a folder on the computer Parseh runs "
+                            "on: do this there, in Parseh's page on that computer.")
+
+    def _review(self, surface, where, what, body=None):
+        """THE REVIEW BY AN AI ASSISTANT (lib/glossreview.py): `state`, `select` (how many passages, about how many
+        tokens), `prepare` (the folder), `open` (the folder in the file manager), `take` (the answers in), `back`
+        (one change taken back).  The folder is on this computer: an app on a device, or another device's browser,
+        is told it is done here."""
+        import glossreview
+        if appmode.on() or self._where() != network.SELF:
+            return self.send_json({"ok": False, "device": True, "error": Handler.REVIEW_ON_A_COMPUTER})
+        if body is None:
+            try:
+                body = self._json_body()
+            except Exception:                                    # noqa: BLE001
+                body = {}
+        body = body if isinstance(body, dict) else {}
+        share = body.get("share")
+        count = body.get("count")
+        try:
+            if what == "state":
+                st = glossreview.state(surface, where)
+                got = glossreview.select(surface, where, share, count)
+                st.update(chunks=len(got["chunks"]), glossed=got["glossed"], doubtful=got["doubtful"],
+                          tokens=got["tokens"])
+                return self.send_json(st)
+            if what == "prepare":
+                return self.send_json(glossreview.prepare(surface, where, share, count, bool(body.get("replace"))))
+            if what == "open":
+                d = glossreview.folder_of(surface, where)
+                err = making.open_folder(d)
+                return self.send_json({"ok": not err, "error": err or "", "path": d})
+            if what == "take":
+                return self.send_json(glossreview.take(surface, where))
+            if what == "remove":
+                return self.send_json(glossreview.remove(surface, where))
+            if what == "back":
+                return self.send_json(glossreview.take_back(surface, where, int(body.get("n") or 0)))
+        except glossreview.Refused as e:
+            return self.send_json({"ok": False, "error": str(e)}, 409)
+        return self.send_json({"ok": False, "error": "no such door"}, 404)
 
     def _glossdoubt(self, surface, where):
         """THE QUIET MARK (lib/glossdoubt.py): which chunks of this book or video Parseh was not sure of, read from its

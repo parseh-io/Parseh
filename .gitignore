@@ -318,3 +318,6 @@ config/drafts.json.part
 # the Dictionary door's translations and glosses of its entries (lib/dictdoor.py, a0.8.7): made on a button,
 # kept by every update
 /dictionary/
+
+# the folders the review by an AI assistant hands over (lib/glossreview.py)
+/review/

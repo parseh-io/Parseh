@@ -589,7 +589,7 @@ class ThePersonsOwnAreNotThisModulesToList(unittest.TestCase):
             src = f.read()
         self.assertNotIn("asrskill", src)
         self.assertNotRegex(src, r"(?i)\b(three|two|four|\d+) skills\b")
-        self.assertEqual(skills.NAMES, ("parseh-gloss", "parseh-markdown", "parseh-book"))
+        self.assertEqual(skills.NAMES, ("parseh-gloss", "parseh-markdown", "parseh-book", "parseh-review"))
         for sk in SKILLS.values():
             self.assertNotRegex(sk.files["SKILL.md"], r"(?i)\b(three|two|four|\d+) skills\b")
 

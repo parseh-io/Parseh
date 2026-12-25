@@ -169,6 +169,11 @@ def route(h, method, path, lend=None):
             return h.send_json({"ok": texts.delete_text(body.get("folder") or "", body.get("id") or "")})
         if what == "gloss":
             return _gloss(h, body, lend)
+        if what.startswith("review/"):       # the review by an AI assistant (lib/glossreview.py), as a book's
+            folder, tid = body.get("folder") or "", body.get("id") or ""
+            if texts.read_text(folder, tid) is None:
+                return h.send_json({"ok": False, "error": "no such text"}, 404)
+            return h._review("text", "%s/%s" % (folder, tid), what[len("review/"):], body)
     except KeyError as e:
         return h.send_json({"ok": False, "error": str(e).strip("'")}, 404)
     except ValueError as e:
@@ -224,6 +229,7 @@ def page(folder=None, tid=None):
 <script src="/lib/parseh.js"></script>
 <script src="/lib/jobs.js"></script>
 <script src="/lib/later.js"></script>
+<script src="/lib/glossreview.js"></script>
 </head><body class="tx-page">
 %(bar)s
 <main class="tx-main" id="tx">

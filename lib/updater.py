@@ -206,7 +206,8 @@ LIMIT = 1 << 30                 # a release zip is some 15 MB; a gigabyte is a m
 # manifest is a zip's too.
 PERSONAL = ("books/", "youtube/videos/", "youtube/anki/", "markdown/library/", "exercises/",
             "clips/", "config/", "dict/", "corpus/", "mt/", "components/", "texmf/", "stt/", "analysis/", "sentmodel/", "llm-scoring/",
-            "arasaac/", "lexicon/", "glossmodel/", "texts/", "words/")
+            "arasaac/", "lexicon/", "glossmodel/", "texts/", "words/",
+            "review/")      # the folders handed to an AI assistant for a review (lib/glossreview.py, a0.8.7)
 SCAFFOLDING = (".gitkeep", "README.md")
 NEVER = (".tls/", ".runtime/", ".git/", WORK + "/", ".claude/",
          ".tmp/", ".cache/reader-meta/")  # temporary files and derived reader metadata

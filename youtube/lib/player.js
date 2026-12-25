@@ -7242,6 +7242,11 @@
      drawn again in place (rgRedraw), as an LLM's are.  On a device (the app mode) the server says it runs none of
      it, and the panel is the LLM's alone. */
   var OWN = {way: 'llm', on: false, can: false, job: null, timer: 0, seen: {}, first: true};
+  // THE REVIEW BY AN AI ASSISTANT (lib/glossreview.js, lib/glossreview.py): the doubtful passages to a folder, and back
+  if ($('#rgreview')) $('#rgreview').onclick = function () {
+    if (window.ParsehReview) ParsehReview.open({url: function (w) { return '/youtube/api/review/' + w; }, body: {video: CFG.id},
+                                                after: function () { location.reload(); }});
+  };
   // a person's own choice stands; with none, the default the server says for the pair (lib/glossquality.py, a0.8.7)
   try { var gw = localStorage.getItem('parseh.glossway'); if (gw === 'own' || gw === 'llm') { OWN.way = gw; OWN.chose = true; } } catch (e) {}
   function ownAsk(what, body) {
