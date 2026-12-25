@@ -87,7 +87,8 @@ import prefs
 
 # a book's chunk, a video's phrase, and -- a0.7.1 -- an entry another app sent
 # (the Review later exchange file, docs/later-exchange.md): no place in Parseh
-KINDS = ("book", "video", "outside")
+# and -- a0.8.7 -- a chunk of a text of the Texts shelf (docs/texts.md)
+KINDS = ("book", "video", "outside", "text")
 MAX_LIVE = 5000                    # the flags, oldest dropped past this
 MAX_TOMBS = 20000                  # and the tombstones, for a client that removes without end
 TOMB_SECONDS = 90 * 86400          # how long a removal is remembered
@@ -108,14 +109,18 @@ VIDEO_REF = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]{0,120}$")
 # sender, never a colon (the id below is told apart by it)
 _RDNS = r"[a-z][a-z0-9_]*(?:\.[a-z][a-z0-9_]*)+"
 OUTSIDE_REF = re.compile(r"^@%s$" % _RDNS)
+# a text's page (lib/textspage.py): /texts/<its language's folder>/<its id>/
+_TEXT = r"/texts/[a-z][a-z0-9-]{0,60}/[0-9a-f]{12}/"
+TEXT_REF = re.compile(r"^%s$" % _TEXT)
+SENT_HASH = re.compile(r"^[0-9a-f]{20}$")
 LANG = re.compile(r"^[A-Za-z][A-Za-z0-9_-]{0,15}$")
 KEYPART = re.compile(r"^[A-Za-z0-9._:@%+=~-]*$")        # a subparagraph's key, a paragraph's number
 # an id: later:<kind>:<ref>:<where>:<k or j>:<hash>; the ref is told apart
 # from the rest by its own shape, which has no colon in it, and is the shape
 # of the kind it follows
 ID = re.compile(r"^later:(?:(book):(/books/(?:%s/){1,2}reader/)|(video):([A-Za-z0-9][A-Za-z0-9._-]{0,120})|"
-                r"(outside):(@%s)):"
-                r"[A-Za-z0-9_.:/@%%+=~-]*$" % (_SEG, _RDNS))
+                r"(outside):(@%s)|(text):(%s)):"
+                r"[A-Za-z0-9_.:/@%%+=~-]*$" % (_SEG, _RDNS, _TEXT))
 _CONTROL = re.compile(r"[\x00-\x08\x0b\x0c\x0e-\x1f\x7f]")
 
 
@@ -163,15 +168,17 @@ def check_ref(ref, kind=None):
         return ref
     if (kind in (None, "outside")) and len(ref) <= 1 + SOURCE_ID_MAX and OUTSIDE_REF.match(ref):
         return ref
+    if (kind in (None, "text")) and TEXT_REF.match(ref):
+        return ref
     raise ValueError("a place is a book's reader path (/books/<folder>/<slug>/reader/), "
-                     "a video's id or @<another app's id>" + ("" if kind is None else ", and this one is none of them"))
+                     "a video's id, a text's page (/texts/<folder>/<id>/) or @<another app's id>" + ("" if kind is None else ", and this one is none of them"))
 
 
 def _parts(rid):
     m = ID.match(rid) if isinstance(rid, str) and len(rid) <= LIMIT["id"] else None
     if not m:
-        raise ValueError("that is not a flag's id (later:<book, video or outside>:<its place>:...)")
-    return (m.group(1) or m.group(3) or m.group(5)), (m.group(2) or m.group(4) or m.group(6))
+        raise ValueError("that is not a flag's id (later:<book, video, outside or text>:<its place>:...)")
+    return (m.group(1) or m.group(3) or m.group(5) or m.group(7)), (m.group(2) or m.group(4) or m.group(6) or m.group(8))
 
 
 def _where(kind, w):
@@ -183,6 +190,10 @@ def _where(kind, w):
                 "label": _text(w.get("label"), LIMIT["label"]),
                 "chapter": _text(w.get("chapter"), LIMIT["chapter"]),
                 "t": None if t is None else _number(t, 0.0, 1e7, None)}
+    if kind == "text":
+        # the sentence (its hash in the sentence store, docs/texts.md) and the chunk's place in it
+        h = w.get("h") if isinstance(w.get("h"), str) and SENT_HASH.match(w.get("h")) else ""
+        return {"h": h, "j": _whole(w.get("j"), 100000)}
     if kind == "outside":
         # where in the sender it belongs, and the two links (drawn only by the
         # page's rule: lib/later.js linkable) -- plain text here
@@ -201,7 +212,7 @@ def clean_record(rec, now=None):
         raise ValueError("a flag is an object")
     kind = rec.get("kind")
     if kind not in KINDS:
-        raise ValueError("a flag's kind is 'book', 'video' or 'outside'")
+        raise ValueError("a flag's kind is 'book', 'video', 'outside' or 'text'")
     ref = check_ref(rec.get("ref"), kind)
     rid = rec.get("id")
     id_kind, id_ref = _parts(rid)

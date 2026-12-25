@@ -201,5 +201,71 @@ class Job(Tree):
                                               {"surface": "sentences", "code": "it", "gloss": "en"}))
 
 
+class Doors(Tree):
+    """lib/textspage.py's doors, with a stand-in handler: a computer glosses here, a device lends the gloss job."""
+
+    class H:
+        def __init__(self, body=None, path="/texts/api/list"):
+            self.body, self.path, self.sent = body or {}, path, None
+
+        def _json_body(self):
+            return self.body
+
+        def send_json(self, obj, code=200):
+            self.sent = (code, obj)
+
+        def send_html(self, text, code=200):
+            self.sent = (code, text)
+
+        def _method_not_allowed(self):
+            self.sent = (405, None)
+
+        def _not_found(self, msg=""):
+            self.sent = (404, msg)
+
+    def call(self, method, what, body=None, lend=None, q=""):
+        import textspage
+        h = self.H(body, "/texts/api/%s%s" % (what, q))
+        textspage.route(h, method, "/texts/api/" + what, lend=lend)
+        return h.sent
+
+    def test_new_list_gloss_here_and_delete(self):
+        import textspage
+        code, got = self.call("POST", "new", {"text": "Sono qui. Tu dove sei?"})
+        self.assertEqual((code, got["text"]["code"], got["text"]["folder"]), (200, "it", "italian"),
+                         "no language said: the guess")
+        t = got["text"]
+        self.assertEqual(self.call("GET", "list")[1]["texts"][0]["count"], 2)
+        with mock.patch.object(textspage, "_app", lambda: False), \
+                mock.patch.object(texts, "gloss_sentences", lambda *a, **k: "tid1"):
+            self.assertEqual(self.call("POST", "gloss", {"folder": "italian", "id": t["id"]})[1]["task"], "tid1")
+        self.assertTrue(self.call("POST", "delete", {"folder": "italian", "id": t["id"]})[1]["ok"])
+        self.assertEqual(self.call("GET", "list")[1]["texts"], [])
+
+    def test_a_device_lends_the_gloss_job_for_the_text(self):
+        import textspage
+        t = texts.new_text("سلام دوست من.", "fa", "en")
+        lent = []
+
+        def lend(kind, args, why, title, unit, body):
+            lent.append((kind, args, unit))
+            return "lent"
+        with mock.patch.object(textspage, "_app", lambda: True):
+            self.call("POST", "gloss", {"folder": "persian", "id": t["id"]}, lend=lend)
+        self.assertEqual(lent, [("gloss", {"surface": "text", "code": "fa", "gloss": "en", "variety": None},
+                                 "text:persian/" + t["id"])])
+
+    def test_gloss_again_where_this_install_could_do_better(self):
+        import textspage
+        rec = {"chunks": [{"fa": "x"}], "by": "parseh", "made": {"levels": ["dictionary"], "sources": "S1"}}
+        self.assertTrue(textspage.better(rec, ["dictionary", "translator"], "S1"), "a translator added")
+        self.assertTrue(textspage.better(rec, ["dictionary"], "S2"), "the dictionaries rebuilt")
+        self.assertFalse(textspage.better(rec, ["dictionary"], "S1"))
+        self.assertTrue(textspage.better({"chunks": [{"fa": "x"}], "by": "parseh"}, ["dictionary"], "S1"),
+                        "no made: an older engine")
+        self.assertFalse(textspage.better(dict(rec, by="person"), ["dictionary", "translator"], "S2"),
+                         "a person's gloss is never offered again")
+
+
 if __name__ == "__main__":
     unittest.main()

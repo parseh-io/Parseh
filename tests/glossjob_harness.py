@@ -130,6 +130,9 @@ def serve(tmp, port, fake=None, data=None, dict_only=False, lexicon=None, senten
     import glosscorpus
     glosscorpus.LEXICON_DIR = glosslexicon.LEXICON_DIR
     glosscorpus.CORPUS_DIR = str(sentences or (tmp / "corpus"))
+    # THE TEXTS SHELF AND ITS SENTENCE STORE (a0.8.7, lib/texts.py): the tree's own -- never the checkout's texts/
+    import texts
+    texts.STORE = str(tmp / "texts")
     import getanalysis
     import getsentmodel
     for d in ("dict", "corpus", "analysis", "sentmodel", "root/mt"):

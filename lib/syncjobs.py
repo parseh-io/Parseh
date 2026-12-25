@@ -2238,6 +2238,11 @@ def _collect(rec, pid, ans):
         import syncexchange
         with contextlib.suppress(Exception):
             syncexchange.sync_from(pid, only=syncexchange.owner_of(rec["unit"]), why="a job's result")
+        if syncunits.kind_of(rec["unit"]) == "text":
+            # a text's glosses are its sentences' own units (textsent, shared by every text that has the sentence,
+            # docs/texts.md), not the text's: the whole pull brings them, the unchanged rows costing nothing
+            with contextlib.suppress(Exception):
+                syncexchange.sync_from(pid, why="a text's glosses")
     if rec["kind"] in APPLY:
         try:
             APPLY[rec["kind"]](rec, staged, ans.get("result"))

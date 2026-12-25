@@ -115,6 +115,41 @@ deletion on the other, as `wordsent` does:
 - A **word sent to the Words door** goes as it does from a book (`docs/words.md`, "From what you read"), with the
   sentence as its context.
 
+## The pages and their doors (lib/textspage.py, lib/texts.js)
+
+One page serves a computer's browser, another device's browser and the app: `/texts/` (the paste box and every
+text kept) and `/texts/<folder>/<id>/` (one text). The hub has a Texts door beside Books and Videos. The doors are
+open to every device let in, as the Words door's are:
+
+| door | what it does |
+|---|---|
+| `GET /texts/api/list` | every text, with how many of its sentences are glossed |
+| `POST /texts/api/guess` `{text}` | the language guessed (`texts.guess`), shown and changeable |
+| `POST /texts/api/new` `{text, code, variety?, gloss, title?}` | keeps the text |
+| `GET /texts/api/text?folder&id` | the text and each sentence's record, `better` where *Gloss again* could do better |
+| `POST /texts/api/change` `{folder, id, text?, title?, code?, variety?, gloss?}` | a change, the language included |
+| `POST /texts/api/delete` `{folder, id}` | deletes the text, on every device |
+| `POST /texts/api/gloss` `{folder, id, again?}` | glosses here (a task), or answers 409 with the computers that can, and with `send_to` lends the `gloss` job (202) |
+| `GET /texts/api/task?id` | the task glossing here |
+
+The page draws a sentence's translation above its chunks, and the chunks in **rows** (each over its gloss, as the
+player shows captions) or **side by side** (a column each); the choice is kept in the browser. A chunk Parseh is
+unsure of carries the quiet mark.
+
+### A chunk, and the text as a whole
+
+A chunk is tapped (or chosen with Enter) for its sheet: the chunk and its gloss, and a button for each thing that may
+be done with it.
+
+- **Review later.** A flag of the kind `text` (`lib/later.js`, `lib/later.py`; `docs/sync.md`), kept and synced as
+  every flag is. A flagged chunk wears the dotted line, and the ▶ on `/later/` opens the text on that chunk
+  (`#later=<id>`), its sheet open.
+- **Add to your words.** The Words door's *Add a word* on that chunk: `/words/<code>-<gloss>/#add=<the chunk>`.
+- **Make it a book…** (on the text's tools). *Add a book* (`/books/add/?path=new&from=text`) with the language, the
+  gloss, the title and the whole text as the first chapter, handed over once in `sessionStorage`
+  (`parseh_book_from_text`); the person makes the book there with its own buttons, and the text stays on the shelf.
+  On another device, *Add a book* is the same page and drafts the book there, as every device let in may.
+
 ## What a device may do
 
 On another device (the app mode, and a device's browser on the mobile layer):
@@ -123,11 +158,10 @@ On another device (the app mode, and a device's browser on the mobile layer):
   later, send a word to the Words door. A text is the person's own small unit, as a sentence of their own in Words
   is: it is written on the device and synced.
 - **Not itself:** gloss. The glossing is a `gloss` job of a0.7.0 (`docs/sync.md`, "Jobs") with
-  `args = {"surface": "text", "key": <key>, "id": <id>}`, sent to a paired computer that has the pair (its
-  capabilities' `gloss`). The sentence files come back by sync, and the page draws each one as it arrives. The page
+  `args = {"surface": "text", "code", "gloss", "variety"}` and the text's unit `text:<folder>/<id>`, sent to a
+  paired computer that has the pair (its capabilities' `gloss`). The sentence files come back by sync, and the page draws each one as it arrives. The page
   says the waiting in words: *Sent: waiting for a computer*, *on <computer>: 3 of 12 sentences*.
-- **Make it a book:** also a job (`text-book`), since the book's draft is made on a computer
-  (`lib/newbook.py`). The book comes back by sync, and the text stays.
+- **Make it a book:** *Add a book*, as above: every device let in may draft a book there, so no job is needed.
 
 On a computer, the same buttons run here when the pair is installed. Otherwise, with send on, they are sent like a
 device's.

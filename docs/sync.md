@@ -114,6 +114,10 @@ unit, `later:<id>`, by the same rule, and every flag may carry `sentenceEn`. The
 sheet leaves those files (`PARSEH_APP_INBOX`, `docs/app.md`), is outside the tree and never syncs: what syncs is the
 flags made from it.
 
+**A fourth kind, `text`** (a0.8.7, `docs/texts.md`): a chunk of a text of the Texts shelf, ref the text's page
+`/texts/<folder>/<id>/`, `where` {`h` the sentence's hash, `j` the chunk's index}. The same unit `later:<id>` by the
+same rule; an older partner keeps it as an entry it cannot read, as below.
+
 **What an older partner receives.** Sync writes a flag into `config/prefs.json` as its value
 (`syncexchange._apply` → `synckeep._set_key`); it never asks the receiver's `lib/later.py`, so an a0.7.0 partner,
 whose `later.clean_record` refuses the kind `outside`, never has the chance to refuse it, and nothing fails. There

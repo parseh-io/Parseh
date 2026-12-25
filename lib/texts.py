@@ -136,12 +136,24 @@ def _pair_dir(code, gloss):
     return os.path.join(STORE, "sentences", "%s-%s" % (code, gloss))
 
 
+def _touch(p):
+    """Sync is told of the write at once (lib/synctouch.py): its change log records it a moment later and the
+    partners are nudged, as for every other store (the scan before each sync would find it too, but later)."""
+    try:
+        import synctouch
+        synctouch.touch(p)
+    except Exception:                   # noqa: BLE001 -- the scan finds it
+        pass
+
+
 def _write(p, doc):
     os.makedirs(os.path.dirname(p), exist_ok=True)
     tmp = p + ".tmp"
     with open(tmp, "w", encoding="utf-8") as f:
         json.dump(doc, f, ensure_ascii=False, separators=(",", ":"), sort_keys=True)
     os.replace(tmp, p)
+    if not p.endswith("sources.json"):
+        _touch(p)
 
 
 def _read(p):
@@ -209,6 +221,7 @@ def change_text(folder, tid, text=None, title=None, code=None, variety=None, glo
         _write(os.path.join(STORE, new, tid + ".json"), rec)
         if new != folder:
             os.remove(os.path.join(STORE, folder, tid + ".json"))
+            _touch(os.path.join(STORE, folder, tid + ".json"))
         return rec
 
 
@@ -217,6 +230,7 @@ def delete_text(folder, tid):
         if read_text(folder, tid) is None:
             return False
         os.remove(os.path.join(STORE, folder, tid + ".json"))
+        _touch(os.path.join(STORE, folder, tid + ".json"))
         return True
 
 
