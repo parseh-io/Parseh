@@ -192,8 +192,10 @@ no query; the owner's address bar, 2026-12-25). `onlinedict.ask` refuses a `capt
    - `dict-waiting {id, why: 'check'}` → the same line, with "Finish the check in the Dehkhoda tab."
    - `dict-result {id, at, capture}` → the door posts `capture` (below) to its route.
    - `dict-lost {id, why}`: `closed` → "The Dehkhoda tab was closed before its entry was read." and the button
-     again; `replaced` → nothing (a newer press wins, the earlier tab is never read).
-   - `dict-refused {id, why}` (`press`, `site`, `word`, `access`) → the line of point 3, or for `access` "Firefox
+     again; `reset` (the extension restarted) → the same, said so; `replaced` → nothing (a newer press wins, the
+     earlier tab is never read).
+   - `dict-refused {id, why}` (`press`, `site`, `word`, `access`, `open`) → for `open` "Firefox would not open the
+     Dehkhoda tab." and the button again; otherwise the line of point 3, or for `access` "Firefox
      no longer lets the Parseh link extension read Dehkhoda: allow it in the extension's settings."
    A `hello` with no `dict`, or one without `dehkhoda`, is an extension too old: the update is offered as on the
    video page (`lib/linkext.py`'s `offer()`, carried to the page as the door's `link_xpi`).
@@ -223,6 +225,9 @@ no query; the owner's address bar, 2026-12-25). `onlinedict.ask` refuses a `capt
 - Only the page the person opened is read: never a link followed, never a second page, so `summary.total` above
   `summary.shown` is said on the entry as "more on the site's page".
 - The extension's own fields beside it (`text`, split `senses`) are not needed; the door ignores them.
+- The size is counted as `len(json.dumps(capture, ensure_ascii=False))` (characters, as the extension's
+  `JSON.stringify(capture).length`); a capture too long reaches the door already shortened by the capturer (the last
+  blocks left out, `summary.shown` lowered; one block too long cut and ending " …").
 
 **The route**: `POST /dictionary/api/captured {"lang": "fa", "key": "dehkhoda", "capture": {...}}` → the same answer
 as `/dictionary/api/ask` (`state` entry | absent | unreadable, `entries`, `ids`, the credit, the link, the day). The
