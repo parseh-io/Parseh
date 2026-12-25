@@ -26,6 +26,8 @@
    silence, as a computer out of reach is), reloaded, a line plays where it is; freed again; e) the warning's
    words where a seek really cannot land; f) a video's film, nothing preloaded, a line tapped. */
 import { webkit } from 'npm:playwright-core@1.52.0';
+import { assert, done, eq, failed, onPage, skip, sleep } from './lib/check.mjs';
+import { startServer } from './lib/server.mjs';
 import { gearOpen, gearClose } from './lib/gear_driver.mjs';
 // WebKit absent from this computer (Playwright's browsers are fetched one by one): skipped whole and saying so,
 // before anything is built or served.  Present but failing to launch stays a red, below.
@@ -34,24 +36,16 @@ import { gearOpen, gearClose } from './lib/gear_driver.mjs';
   let here = false;
   try { here = !!wk && Deno.statSync(wk).isFile; } catch (_) {}
   if (!here) {
-    console.log(`SKIP: Playwright's WebKit is not installed on this computer (no ${wk || 'executable path'}; docs/releasing.md, "Before you start")`);
-    Deno.exit(77);
+    skip(`Playwright's WebKit is not installed on this computer (no ${wk || 'executable path'}; docs/releasing.md, "Before you start")`);
   }
 }
 
 const root = new URL('..', import.meta.url).pathname;
 const PY = Deno.env.get('PARSEH_PYTHON') || 'python3';
 const td = new TextDecoder();
-const sleep = ms => new Promise(r => setTimeout(r, ms));
-let passed = 0;
 const fails = [];
-const assert = (v, m) => { if (!v) throw Error('FAIL: ' + m); passed++; console.log('  ok', m); };
-const eq = (a, b, m) => assert(JSON.stringify(a) === JSON.stringify(b), `${m} -- got ${JSON.stringify(a)}, wanted ${JSON.stringify(b)}`);
-async function until(page, fn, arg, ms, what) {
-  try { return await page.waitForFunction(fn, arg, {timeout: ms, polling: 200}); }
-  catch (e) { throw Error('FAIL: ' + what + ' -- ' + JSON.stringify(await state(page))); }
-}
-function freePort() { const l = Deno.listen({hostname: '127.0.0.1', port: 0}); const p = l.addr.port; l.close(); return p; }
+// a wait in the page, saying the player's state when it times out
+const inPage = (page, fn, arg, ms, what) => onPage(page, fn, arg, what, {ms, every: 200, show: async () => JSON.stringify(await state(page))});
 async function run(cmd, args) {
   const o = await new Deno.Command(cmd, {args, cwd: root, stdout: 'piped', stderr: 'piped'}).output();
   if (!o.success) throw Error(cmd + ' ' + args.join(' ') + ': ' + td.decode(o.stderr));
@@ -74,29 +68,19 @@ await run('ffmpeg', ['-y', '-loglevel', 'error', '-f', 'lavfi', '-i', 'sine=freq
   await run('ffmpeg', ['-y', '-loglevel', 'error', '-i', film + '.h264', '-c:v', 'libvpx', '-b:v', '200k', '-c:a', 'libvorbis',
                        '-f', 'webm', film]);
 }
-const port = freePort();
-const log = [];
-const hub = new Deno.Command(PY, {args: ['tests/mobile_harness.py', 'serve', WORK, String(port)], cwd: root,
-                                  stdout: 'piped', stderr: 'piped'}).spawn();
-for (const s of [hub.stdout, hub.stderr])
-  (async () => { for await (const c of s.pipeThrough(new TextDecoderStream())) log.push(c); })();
-const B = `http://127.0.0.1:${port}`;
-for (const t = Date.now();;) {
-  try { const r = await fetch(B + '/'); await r.body?.cancel(); if (r.ok) break; } catch (_) {}
-  if (Date.now() - t > 60000) throw Error('the hub did not start:\n' + log.join(''));
-  await sleep(250);
-}
+const srv = await startServer({harness: 'tests/mobile_harness.py', args: ['serve', WORK, '{port}'], ready: '/'});
+const hub = srv.proc;   // the server's own process (the harness runs in it): SIGSTOP / SIGCONT below
+const B = srv.base;
 
 let browser;
 try { browser = await webkit.launch(); }
 catch (e) {
   // the hub is already up: stopped here, or it outlives the suite holding suite-run.sh's lock (it once kept every
   // later suite waiting an hour)
-  try { hub.kill('SIGTERM'); } catch (_) {}
-  await hub.status.catch(() => {});
+  await srv.stop().catch(() => {});
   await Deno.remove(WORK, {recursive: true}).catch(() => {});
-  console.error('WebKit did not launch -- this suite needs Playwright\'s WebKit (docs/releasing.md, "Before you start"): ' + e.message);
-  Deno.exit(2);
+  failed('WebKit did not launch -- this suite needs Playwright\'s WebKit (docs/releasing.md, "Before you start"): ' + e.message);
+  done();
 }
 
 /* an iPad: WebKit's Mac user agent, touch, five touch points, a tablet's size, the Mobile pages chosen.
@@ -165,7 +149,7 @@ async function opened(page, path = READER) {
 }
 // the line plays: the sound is inside it and moving (it stops by itself at the line's end)
 async function playsAt(page, [s, e], what) {
-  await until(page, ([s, e]) => { const A = document.getElementById('audio');
+  await inPage(page, ([s, e]) => { const A = document.getElementById('audio');
     return A.currentTime >= s + 0.15 && A.currentTime <= e + 0.6; }, [s, e], 15000, what);
   const st = await state(page);
   eq(st.warn, '', what + ': and no warning');
@@ -197,8 +181,8 @@ const parts = {
     await opened(page);
     const L = await line3(page);
     await page.locator('.nc-dock .nc-play').click();    // the phone's ▶ is the dock's
-    await until(page, () => !document.getElementById('audio').paused, null, 15000, '▶ plays');
-    await sleep(600);
+    await inPage(page, () => !document.getElementById('audio').paused, null, 15000, '▶ plays');
+    await sleep(600);   // a moment of playing: the tap lands while the sound is still arriving
     await tapLine3(page);
     await playsAt(page, L, `then a tap on line 3 goes to it (${L[0]} s), and nothing blames the server`);
     await page.context().close();
@@ -211,7 +195,7 @@ const parts = {
     page.on('dialog', d => d.accept());                // a keep this big, and a removal, are asked first
     await opened(page);
     await gearOpen(page, 'interface');
-    await until(page, () => /Recordings · \d+ · [\d.]+ MB · none here/.test((document.querySelector('#kp-ondevice') || {}).textContent || ''),
+    await inPage(page, () => /Recordings · \d+ · [\d.]+ MB · none here/.test((document.querySelector('#kp-ondevice') || {}).textContent || ''),
                 null, 15000, 'On this device lists the recording, its size, none here');
     const rec = await page.evaluate(() => [...document.querySelectorAll('#kp-ondevice .kp-odrec')].map(li => li.textContent.trim()));
     assert(rec.length >= 1 && rec.every(r => /[\d.]+ MB · on the computer$/.test(r)),
@@ -223,12 +207,12 @@ const parts = {
     // the narration of chapter 1 only (slow.wav is the harness's deliberately slow file, for the suites that time a keep)
     await page.locator('.kp-row', {hasText: 'chapter 1'}).locator('input').check();
     await page.locator('.kp-go').tap();
-    await until(page, p => { try { return !!JSON.parse(localStorage.getItem('parseh_kept') || '{}')[p]; } catch (e) { return false; } },
+    await inPage(page, p => { try { return !!JSON.parse(localStorage.getItem('parseh_kept') || '{}')[p]; } catch (e) { return false; } },
                 READER, 120000, 'the book is kept');
-    await sleep(800);
+    await sleep(800);   // the keep's own close of its sheet, before the gear is shut and opened again
     await gearClose(page).catch(() => {});
     await gearOpen(page, 'interface');
-    await until(page, () => /Recordings · 1 of 2 here/.test((document.querySelector('#kp-ondevice') || {}).textContent || ''),
+    await inPage(page, () => /Recordings · 1 of 2 here/.test((document.querySelector('#kp-ondevice') || {}).textContent || ''),
                 null, 15000, 'On this device says the narration of chapter 1 is here, of two');
     await gearClose(page).catch(() => {});
     Deno.kill(hub.pid, 'SIGSTOP');
@@ -243,12 +227,12 @@ const parts = {
     await reveal(page);
     await gearOpen(page, 'interface');
     await page.locator('.pg-panel .kp-drop').tap();
-    await until(page, p => { try { return !JSON.parse(localStorage.getItem('parseh_kept') || '{}')[p]; } catch (e) { return false; } },
+    await inPage(page, p => { try { return !JSON.parse(localStorage.getItem('parseh_kept') || '{}')[p]; } catch (e) { return false; } },
                 READER, 60000, 'Remove from this phone frees it');
     await gearClose(page).catch(() => {});
     await reveal(page);
     await gearOpen(page, 'interface');
-    await until(page, () => /none here/.test((document.querySelector('#kp-ondevice') || {}).textContent || ''),
+    await inPage(page, () => /none here/.test((document.querySelector('#kp-ondevice') || {}).textContent || ''),
                 null, 15000, 'and On this device says the recording is on the computer again');
     await page.context().close();
   },
@@ -260,7 +244,7 @@ const parts = {
       await page.goto(B + READER, {waitUntil: 'domcontentloaded'});
       await line3(page);
       await tapLine3(page);
-      await until(page, () => { const w = document.getElementById('warn'); return w && getComputedStyle(w).display !== 'none'; },
+      await inPage(page, () => { const w = document.getElementById('warn'); return w && getComputedStyle(w).display !== 'none'; },
                   null, 30000, why + ': the warning comes');
       const w = await page.evaluate(() => document.getElementById('warn').textContent);
       assert(said.test(w) && !/plain file server/.test(w), `${why}: «${w.trim().slice(0, 120)}»`);
@@ -274,9 +258,9 @@ const parts = {
     await opened(page, `/youtube/v/${MADE.video}/`);
     await page.waitForSelector('#segs .seg[data-i="2"] .lab');
     await page.evaluate(() => document.querySelector('#segs .seg[data-i="2"] .lab').click());
-    await until(page, () => { const f = document.getElementById('film'); return !f.paused && f.currentTime >= 4.7; },
+    await inPage(page, () => { const f = document.getElementById('film'); return !f.paused && f.currentTime >= 4.7; },
                 null, 15000, 'the film plays from the third line (5 s)');
-    assert(true, 'the film plays from the third line (5 s)');
+    assert(await page.evaluate(() => document.getElementById('film').currentTime >= 4.7), 'the film plays from the third line (5 s)');
     await page.context().close();
   },
 };
@@ -288,7 +272,7 @@ for (const k of only) {
 }
 await browser.close();
 try { hub.kill('SIGCONT'); } catch (_) {}
-try { hub.kill('SIGTERM'); } catch (_) {}
+await srv.stop();
 await Deno.remove(WORK, {recursive: true}).catch(() => {});
-console.log(fails.length ? `\n${passed} checks passed, and ${fails.length} failed:\n  ` + fails.join('\n  ') : `\nipad_narration: ${passed} checks passed`);
-Deno.exit(fails.length ? 1 : 0);
+for (const f of fails) failed(f);
+done();
