@@ -632,6 +632,46 @@ class ACompoundIsNotAFormOfItsLastPart(Own):
         self.assertEqual(self.heads("Hauses"), ["Haus"])      # an ending is no word: the form row answers
 
 
+class TheAnalyzersLemmaThatCoversMostOfTheForm(Own):
+    """Turkish karşılaştığımı: the analyzer selects karşı (opposite) and lists karşılamak and karşılaşmak among its
+    readings.  A language that builds words by endings (lib/lang/tr.lookup.json "resolve": "analyzer_longest_stem",
+    with the infinitive's ending to take off) takes first the lemma whose stem covers most of the form's beginning:
+    karşılaş-, to meet -- among the readings of the part of speech the analyzer chose (bunun is bu's case, never
+    bunmak).  A lemma whose stem does not begin the form keeps its place after them."""
+
+    def setUp(self):
+        super().setUp()
+        import analyzer
+        resolve._LEMMAS.clear()
+        resolve._UPOS.clear()
+        self.addCleanup(resolve._LEMMAS.clear)
+        self.addCleanup(resolve._UPOS.clear)
+        read = {"tokens": [{"selection": {"lemma": "karşı"}, "words": [{"lemma": "karşı", "upos": "NOUN"}],
+                            "candidates": [{"lemma": "karşılamak", "upos": "NOUN"},
+                                           {"lemma": "karşılaşmak", "upos": "NOUN"}]}]}
+        for name, f in (("available", lambda code: True), ("analyze", lambda code, form: form),
+                        ("to_plain", lambda form: read)):
+            p = mock.patch.object(analyzer, name, side_effect=f)
+            p.start()
+            self.addCleanup(p.stop)
+        w = owndict.Writer(owndict.path_for("tr.wiktionary"), "tr")
+        for word, pos in (("karşı", "noun"), ("karşılamak", "verb"), ("karşılaşmak", "verb")):
+            w.add({"word": word, "pos": pos, "senses": [sense("%s." % word)]})
+        w.close({"name": "Wiktionary", "rules": "2", "language": "tr"})
+
+    def test_only_among_readings_of_the_same_part_of_speech(self):
+        import analyzer
+        read = {"tokens": [{"selection": {"lemma": "bu"}, "words": [{"lemma": "bu", "upos": "PRON"}],
+                            "candidates": [{"lemma": "bunmak", "upos": "VERB"}]}]}
+        with mock.patch.object(analyzer, "to_plain", side_effect=lambda form: read):
+            self.assertEqual(resolve._lemmas("tr", "bunun"), ["bu", "bunmak"])
+
+    def test_the_lemma_covering_most_of_the_form_first(self):
+        self.assertEqual(resolve._lemmas("tr", "karşılaştığımı"), ["karşılaşmak", "karşılamak", "karşı"])
+        got = resolve.find("tr", "karşılaştığımı", sources=["tr.wiktionary"])
+        self.assertEqual([(c["headword"], c["how"][0]["step"]) for c in got], [("karşılaşmak", "analyzer")])
+
+
 class ALowercaseFormPrefersLowercaseHeadwords(Own):
     """French c'est is est, never the abbreviation EST; qu'on is on, never ON; n'as-tu is as, never the commune As (the
     read of 12-25: 21 of 21 French wrong, every one a capitalised entry reached by the fold).  A form written without

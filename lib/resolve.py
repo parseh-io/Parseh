@@ -250,6 +250,8 @@ def rules(code):
                             for it in an own source (find);
     "form_note_refused"     a regular expression: a bilingual form row whose note matches is no word written alone
                             and is not followed (_forms);
+    "analyzer_longest_stem" {"strip": the infinitive's ending}: the analyzer's lemma whose stem covers most of the
+                            form's beginning first (_lemmas);
     "analyzer_chooses"      the analyzer's reading chooses among the homographs a step reached (_analyzer_choice);
     "compound_tail_is_no_form"  a bilingual form row naming the form's own last part, where the dictionary holds the
                             form and its first part as words, is not followed (_forms);
@@ -511,7 +513,24 @@ def _lemmas(code, form):
             for w in as_written_lemmas(code, [l], form):
                 if w != l and (code, form, l) in _UPOS:
                     _UPOS.setdefault((code, form, w), _UPOS[(code, form, l)])
-        _LEMMAS[k] = [l for l in as_written_lemmas(code, got, form) if l != form]
+        got = [l for l in as_written_lemmas(code, got, form) if l != form]
+        longest = rules(code).get("analyzer_longest_stem")
+        if longest:
+            # a language that builds words by endings: the lemma whose stem covers most of the form's beginning first
+            # (Turkish karşılaştığımı: karşılaşmak before karşı); one whose stem does not begin it keeps its place after
+            strip = re.compile(longest.get("strip") or "$^")
+            low = form.casefold()
+
+            # only among the readings of the analyzer's own choice's part of speech: a pronoun's case (bunun, of bu)
+            # is never a verb whose stem is longer (bunmak), nor onun a number (on)
+            first = _UPOS.get((code, form, got[0])) if got else None
+
+            def cover(l):
+                stem = strip.sub("", l).casefold()
+                same = first and _UPOS.get((code, form, l)) == first
+                return -len(stem) if same and stem and low.startswith(stem) else 1
+            got = sorted(got, key=cover)
+        _LEMMAS[k] = got
         if len(_LEMMAS) > 20000:
             _LEMMAS.clear()
             _UPOS.clear()
