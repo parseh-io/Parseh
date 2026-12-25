@@ -36,6 +36,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 if HERE not in sys.path:
     sys.path.insert(0, HERE)
 import languages                                                # noqa: E402
+import followfile                                               # noqa: E402
 import glossorder                                               # noqa: E402
 from glossorder import (VERB_FINAL_LEAD, BEFORE_VERB, SUBJECT_KIN, CONVERB_KEYS,  # noqa: E402,F401
                         _english_order, _hangs_on, _converb, _postpositions, _verbish, _is_subject)
@@ -194,17 +195,18 @@ def _fold(code, s):
 
 
 # --------------------------------------------------------------------- the learner's language's forms
-_FORMS = {}
+_FORMS = followfile.Following()      # made from the learner's dictionary: follows the file
 
 
 def _form(gloss, lemma, pos, want, default="", avoid=()):
     """`lemma` in the form `want` (a set of the dictionary's form tags: {"past"}, {"plural"}, {"present", "third-person",
     "singular"}) by the learner's language's own dictionary, or the lemma where it lists none."""
     key = (gloss, lemma, pos, frozenset(want), frozenset(avoid))
+    import lookup
+    _FORMS.fresh(lookup.path_for(gloss))
     if key in _FORMS:
         got = _FORMS[key]
         return got if got is not None else (lemma if default == "" else default)
-    import lookup
     out = None
     c = lookup._conn(gloss)
     if c is not None and want:
@@ -247,7 +249,7 @@ def _stop(gloss):
     return STOP.get(gloss, STOP["en"])
 
 
-_VARS = {}
+_VARS = followfile.Following()       # made from the learner's dictionary: follows the file
 
 
 def _variants(gloss, word):
@@ -255,6 +257,8 @@ def _variants(gloss, word):
     regular endings."""
     word = word.casefold()
     key = (gloss, word)
+    import lookup
+    _VARS.fresh(lookup.path_for(gloss))
     if key in _VARS:
         return _VARS[key]
     out = {word}
@@ -834,11 +838,16 @@ def _passive_senses(code, gloss, variety, headword):
     return out
 
 
-_FREQ = {}
+_FREQ = followfile.Following()       # made from the frequency lists: follows each file
 
 
 def _rank(code, word):
     """The word's place in the language's installed frequency list (1 the commonest), or None."""
+    try:
+        import getfreq
+        _FREQ.fresh(getfreq.path_for(code))
+    except Exception:                   # noqa: BLE001  no list: no rank
+        pass
     if code not in _FREQ:
         _FREQ[code] = {}
         try:
@@ -1507,12 +1516,14 @@ def _guard_agree(gloss):
     return f
 
 
-_VULGAR = {}
+_VULGAR = followfile.Following()     # made from the learner's dictionary: follows the file
 
 
 def _vulgar(gloss, word):
     """The learner's dictionary labels `word` vulgar or offensive in every sense it has (fuck, shit; not bloody)."""
     k = (gloss, word.casefold())
+    import lookup
+    _VULGAR.fresh(lookup.path_for(gloss))
     if k not in _VULGAR:
         tags = []
         try:
@@ -3620,12 +3631,14 @@ def _ness(gloss, core):
     return (core[:-1] + "i" if core.endswith("y") and len(core) > 2 and core[-2] not in "aeiou" else core) + "ness"
 
 
-_IT_ADJ = {}
+_IT_ADJ = followfile.Following()     # made from the Italian dictionary: follows the file
 
 
 def _it_adjective(word):
     """An Italian adjective as its entry heads it (piccola, gialle: piccolo, giallo), by the dictionary's form table
     where the form names one adjective only; else the word as it is."""
+    import lookup
+    _IT_ADJ.fresh(lookup.path_for("it"))
     if word not in _IT_ADJ:
         out = word
         try:
@@ -3714,13 +3727,14 @@ def _units_as_written(code, sentence, analysis, variety, written, names, registe
     return [_to_bare_spans(u, to_bare) for u in us], wa
 
 
-_EN_LEMMAS = {}
+_EN_LEMMAS = followfile.Following()  # made from the learner's dictionary: follows the file
 
 
 def _lemmas_of(gloss, text):
     """A text's words and each one's headwords by the learner's dictionary's form rows (seemed: seem; screened:
     screen), casefolded."""
     import lookup
+    _EN_LEMMAS.fresh(lookup.path_for(gloss))
     c = lookup._conn(gloss)
     out = set()
     for t in re.findall(r"[^\W\d_]+(?:['’][^\W\d_]+)?", (text or "").casefold()):

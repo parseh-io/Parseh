@@ -36,7 +36,7 @@ LABSE_LAYER = 4                 # lib/wordmodel.MODEL_LAYER: the layer whose vec
 _LOCK = threading.Lock()
 _CONNS = {}
 _LABSE = {}                     # LaBSE itself, open once per process, for similar() (whatever links() uses)
-_MODEL = {}                     # one open sentence model per process: {"m": model, "code": ...}
+_MODEL = {}                     # the open sentence model per language and process: {code: model}
 _WORD = re.compile(r"[^\W_]+(?:['’][^\W_]+)?", re.UNICODE)
 
 
@@ -300,7 +300,9 @@ def model_name(code, gloss):
 
 
 def _open_model(code):
-    m = _MODEL.get("m")
+    """The sentence model for `code`'s links, kept by language: glossmodel.sentence answers the light model where it
+    knows the language and LaBSE where it does not, so one kept for the first language must not answer for every one."""
+    m = _MODEL.get(code)
     if m is not None:
         return m
     try:
@@ -309,7 +311,7 @@ def _open_model(code):
     except ImportError:
         import sentmodel
         m = sentmodel.open()
-    _MODEL["m"] = m
+    _MODEL[code] = m
     return m
 
 
