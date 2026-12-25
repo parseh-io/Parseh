@@ -1,0 +1,158 @@
+# The Dictionary door (a0.8.7)
+
+The contract of the door **Dictionary**, beside Books, Videos, the Studio, Exercises, Words and Review later. It is
+written before the code because the Android app is built against it. The code is `lib/dictdoor.py` (routes and
+answers), `lib/dictdoor.js` and `lib/dictdoor.css` (the pages).
+
+## What the door is
+
+The dictionaries written IN the language being read, opened and searched: a language's words explained in that
+language (`lib/owndict.py`, `dict/<code>.own.<key>.db`, the sources `lib/languages.json` declares under `own_dicts`).
+Not the bilingual dictionaries, with one exception: English's own dictionary is the bilingual `dict/en.db`, the
+English Wiktionary's English entries, which `owndict` reads as English's source `bilingual`.
+
+An entry is shown as the dictionary has it. Three controls, each its own button, add to it:
+
+- **Translate.** Each definition and example translated by the translators installed for the pair, under the
+  original, marked as a machine's translation with the translator's credit.
+- **Gloss with Parseh.** Each definition and example glossed by Parseh's own engine (`lib/glossing.py`), drawn as the
+  reader draws a glossed line. Nothing is glossed before the press. A gloss, once made, is kept and reused.
+- **Have an LLM review it.** The review of the gloss by the review skill of a0.8.7. That skill is not built: the
+  control is drawn only where `dictdoor.REVIEW_SKILL` is on (off in a0.8.7). It reads the stored doubt record
+  (`glossing.review_pending`, `glossing.reviewed`; the contract `TODOs/a0.8.7-lanes/SEAM-joint-division.md`).
+
+## The languages
+
+Every language of the registry has at least one declared source (English through its bilingual dictionary). Sizes
+measured on the dict lane's builds of 2026-12-22 (rules 2):
+
+| Language | Source | Download | On disk | Entries |
+|---|---|---|---|---|
+| Persian | Persian Wiktionary | 19 MB | 31 MB | 83,223 |
+| Arabic | Arabic Wiktionary | 23 MB | 36 MB | 18,375 |
+| Arabic | Wikidata's Arabic lexemes | 500 MB | 28 MB | 10,157 |
+| Italian | Italian Wiktionary | 44 MB | 82 MB | 68,486 |
+| Japanese | Japanese Wiktionary | 67 MB | 85 MB | 123,900 |
+| French | French Wiktionary | 755 MB | 466 MB | 553,043 |
+| German | German Wiktionary | 314 MB | 268 MB | 193,232 |
+| Turkish | Turkish Wiktionary | 49 MB | 61 MB | 193,879 |
+| Turkish | KeNet, the Turkish WordNet | 54 MB | 41 MB | 110,013 |
+| English | English Wiktionary (the dictionary itself) | as the dictionary | ~420 MB | 811,290 |
+| Hindi | Hindi Wiktionary | 58 MB | 85 MB | 188,320 |
+| Spanish | Spanish Wiktionary | 104 MB | 99 MB | 148,517 |
+| Chinese | Chinese Wiktionary | 230 MB | 46 MB | 78,633 |
+| Catalan | Catalan Wiktionary | 52 MB | 40 MB | 44,974 |
+
+A variety (Arabic's `ar-eg`, ...) reads its base language's dictionaries. A language with nothing installed shows
+its declared sources, each with its size and licence and a **Get** button that runs the same download as Settings →
+Reading help.
+
+## Finding a word
+
+`GET /dictionary/api/search?lang=<code>&q=<text>` searches in this order and gives each hit once:
+
+1. **The word itself**: its headword as written or folded (`owndict.fold`), through a redirect, through the form
+   table (an inflected form leads to its lemma): `owndict.entries(code, q, usual_first=True)`. `via` says which:
+   `""`, `"redirect"`, `"form"` (with `of`, the lemma, and `tags`, the form's).
+2. **The bilingual dictionary's lemmas**, only where 1 found nothing and that dictionary is installed: the lemmas
+   `lookup.look_up` gives for the word (no model), each looked up as in 1. `via: "lemma"`. Persian می‌روم reaches
+   رفتن this way, since the Persian Wiktionary lists few forms.
+3. **The longer entries the word belongs to**: idioms, compound verbs, proverbs (`owndict.units`).
+4. **Headwords that begin with the text**, as suggestions (at most 20).
+
+The answer:
+
+```json
+{"ok": true, "lang": "fa", "q": "دست",
+ "entries": [{"id": "fa.wiktionary:1234", "headword": "دست", "pos": "noun", "kind": "word", "via": "",
+              "source": "fa.wiktionary", "first": "the first definition, plain text", "senses": 7}],
+ "units": [{"id": "...", "headword": "دست از پا درازتر", "kind": "idiom", "source": "fa.wiktionary"}],
+ "starting": [{"id": "...", "headword": "دستان", "kind": "word", "source": "fa.wiktionary"}],
+ "sources": [{"id": "fa.wiktionary", "name": "Persian Wiktionary", "licence": "CC BY-SA 4.0", "url": "...",
+              "installed": true, "entries": 83223, "download": 18849844, "size": 32530432}]}
+```
+
+## An entry
+
+`GET /dictionary/api/entry?lang=<code>&id=<entry id>` gives the Entry of `owndict.entry(code, id,
+usual_first=True)` as it is: `headword`, `pron`, `prons`, `hint`, `pos`, `kind`, `labels`, `under` (the entry a unit
+belongs under), `senses` (each `n`, `definition`, `labels`, `gov`, `examples`, `cited` [{text, ref, trans}],
+`synonyms`, `antonyms`), `related` [[rel, word]], plus:
+
+- `units`: the longer entries that hold the headword (as in search, part 3);
+- `source`: as in search's `sources`;
+- `sentences`: every text of the page that can be translated or glossed, in the page's order, each
+  `{"key": "s<sense n>" | "s<n>.e<m>", "text", "hash"}`. `hash` is the SHA-256 (hex, first 16) of the text after
+  NFC and trimming. The translations and glosses are keyed by it.
+- `kept`: what is already kept for these sentences, `{"translation": {hash: {...}}, "gloss": {hash: {...}}}`
+  (below), so that a revisit draws them at once.
+
+Pages: `/dictionary/` (your languages first, each with its installed sources and a search box), `/dictionary/<code>/`
+(the search, `?q=` filled in), `/dictionary/<code>/e/<entry id>` (an entry). A related word, a synonym, an idiom and
+a word of a definition each lead to its own search or entry.
+
+## Translating
+
+`POST /dictionary/api/translate {"lang", "to", "id"}` translates the entry's sentences into `to` (the reader's
+language for the pair; the page sends the pair it reads).
+
+- **Where a translator is here.** A translator that runs in the page (`lib/mt.js`) translates in the page, and the
+  page posts the result to `POST /dictionary/api/keep {"lang", "to", "kind": "translation", "items": [{"hash",
+  "text", "by"}]}`. A translator that runs on the server translates in `/dictionary/api/translate` itself. Either
+  way the result is kept per (pair, hash).
+- **On a device with no translator for the pair** the page offers **Send to <computer>**, and each sentence becomes
+  one job of the existing kind `translate` (`lib/syncjobs.py`, the Words door's way: `wordsafter.where`, `ask`,
+  `follow`, `cancel`), offered to the computer chosen.
+  - Doors: `GET /dictionary/api/where?lang&to` (the paired computers and whether each can), `POST
+    /dictionary/api/send {"lang", "to", "id", "kind": "translate", "computer"}` -> `{"jobs": [{"hash", "job"}]}`,
+    `GET /dictionary/api/follow?jobs=<id,...>`, `POST /dictionary/api/cancel {"jobs"}`.
+  - What comes back is kept as a translation made here would be.
+
+A kept translation: `{"text", "by": {"name", "caution"}, "at"}`. It is shown under its original, the translator
+named, with the words "machine translation".
+
+## Glossing
+
+`POST /dictionary/api/gloss {"lang", "to", "id", "keys"?}` glosses the sentences not yet glossed (all of the entry's,
+or `keys`), at most `GLOSS_MAX` (40) a press. The page offers **Gloss the rest** after that.
+
+- **On a computer** each sentence is read by the engine's public door (`glossing.read_sentence`), divided into
+  chunks the way the Texts shelf divides a pasted text. The answer is per hash `{"chunks": [{"fa", "tr", "kana",
+  "en", "voc", "evidence"}], "at"}`, the chunk's evidence in its stored form (`glossing.evidence_stored`).
+- **Kept** in the same store as the Texts shelf (lane pages), by (pair, sentence hash): a sentence glossed in a text,
+  an entry or another entry is glossed once. A dictionary entry is a text there with source `dictionary:<entry id>`.
+- **On a device** Parseh glosses nothing. The page offers **Send to <computer>**: one job of the `gloss` kind (lane
+  pages) carrying the sentences as a pasted text does. The glosses come back by sync of the text into the same store,
+  and the page draws them when they arrive. While it waits it says so in words: "Waiting for <computer>", "On
+  <computer>: 3 of 9 sentences". With no computer reachable it says that, and the job waits.
+
+The page draws a glossed sentence as the reader's glossed line: each chunk with its meaning under it, the sound
+where the language gives one, and the vocabulary line. A chunk whose stored doubt says Parseh was not sure carries
+the pages lane's quiet mark.
+
+## The review (hidden in a0.8.7)
+
+Where `REVIEW_SKILL` is on, an entry with kept glosses whose chunks `glossing.review_pending` names shows **Have an
+LLM review it**. It writes the request the review skill reads. Each chunk the review answers is stored through
+`glossing.reviewed(chunk, by, outcome)`. Nothing else of the review is built in a0.8.7.
+
+## On a device (app mode)
+
+The app runs Parseh's own server on the device, so the door there is the same code reading the device's own
+`dict/`.
+
+- **Getting a dictionary.** Settings → Reading help on the device lists each own-language dictionary the language
+  declares. Each shows the size to download, the size on disk once it is here, and Get, Update (where the file was
+  built by older rules or the source is newer) and Remove. They go through the same routes as the computer's Reading
+  help (`/lookup/api/plan`, `/lookup/api/get`, `/lookup/api/drop` with the kind `own`). Free space is asked
+  (`ParsehBridge.freeSpace`) before a download starts. The file is fetched from its source and built on the device;
+  nothing comes from a paired computer.
+- **Reading.** Search and the entry page read the local file only. They work with nothing else reachable.
+- **Translating** uses a translator on the device where the pair has one, otherwise the `translate` jobs above.
+- **Glossing** is always sent (the `gloss` kind above).
+- **What a device holds:** `dict/<code>.own.<key>.db` (as fetched there), and the kept translations and glosses, which
+  travel by sync as the Texts shelf's do.
+
+The app lists `/dictionary/` among its pages (`lib/appframe.py` `PAGES`, `lib/appbridge.js` `PAGES`,
+`lib/parseh.js` `MOBILE_PAGES`, the app bar's routes). The Android app adds `/dictionary/` to the shelves Back
+leaves from (`MainActivity.TOP`).
