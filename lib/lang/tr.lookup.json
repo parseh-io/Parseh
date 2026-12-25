@@ -11,7 +11,7 @@
    "Û": "U"
   }
  },
- "_reduce": "The reduction rules (forms lane, 12-25), written out from the grammar by the forms lane's tr_rules.py: a peel only where no source holds the word as written. Each affix: class, safe (a source may reduce by it where another source holds the word), label (shown, {stem}), slot (its place from the word's end: a route takes rules in strictly rising slot, a case never after a case). derived: a found head in -mA whose +k is an entry of the same source gives the verb first (resolve.derived).",
+ "_reduce": "The reduction rules (forms lane, 12-25), written out from the grammar by the forms lane's tr_rules.py: a peel only where no source holds the word as written. Each affix: class, safe (a source may reduce by it where another source holds the word), label (shown, {stem}), slot (its place from the word's end: a route takes rules in strictly rising slot, a case never after a case). derived: a found head in -mA whose +k is an entry of the same source gives the verb first (resolve.derived). Added 12-25: the copula and tense endings after a name's apostrophe (Ankara'ydı, Paris'ti, İstanbul'daydı, Kemal'dir), the name, asking a proper noun (pos name): read first with resolve not asking it (6 of 60 wrong: Sen'dir became sen), read again on the same sample once it does.",
  "max_peel": 3,
  "affixes": [
   {
@@ -11174,6 +11174,2086 @@
    "suffix": "’a",
    "add": "",
    "note": "the ending -a after a name's apostrophe taken off",
+   "class": "name",
+   "safe": true,
+   "label": "{stem}, the name",
+   "terminal": true,
+   "slot": 0
+  },
+  {
+   "suffix": "'daymış",
+   "add": "",
+   "pos": [
+    "name"
+   ],
+   "note": "the copula -daymış after a name's apostrophe taken off",
+   "class": "name",
+   "safe": true,
+   "label": "{stem}, the name",
+   "terminal": true,
+   "slot": 0
+  },
+  {
+   "suffix": "’daymış",
+   "add": "",
+   "pos": [
+    "name"
+   ],
+   "note": "the copula -daymış after a name's apostrophe taken off",
+   "class": "name",
+   "safe": true,
+   "label": "{stem}, the name",
+   "terminal": true,
+   "slot": 0
+  },
+  {
+   "suffix": "'daymuş",
+   "add": "",
+   "pos": [
+    "name"
+   ],
+   "note": "the copula -daymuş after a name's apostrophe taken off",
+   "class": "name",
+   "safe": true,
+   "label": "{stem}, the name",
+   "terminal": true,
+   "slot": 0
+  },
+  {
+   "suffix": "’daymuş",
+   "add": "",
+   "pos": [
+    "name"
+   ],
+   "note": "the copula -daymuş after a name's apostrophe taken off",
+   "class": "name",
+   "safe": true,
+   "label": "{stem}, the name",
+   "terminal": true,
+   "slot": 0
+  },
+  {
+   "suffix": "'deymış",
+   "add": "",
+   "pos": [
+    "name"
+   ],
+   "note": "the copula -deymış after a name's apostrophe taken off",
+   "class": "name",
+   "safe": true,
+   "label": "{stem}, the name",
+   "terminal": true,
+   "slot": 0
+  },
+  {
+   "suffix": "’deymış",
+   "add": "",
+   "pos": [
+    "name"
+   ],
+   "note": "the copula -deymış after a name's apostrophe taken off",
+   "class": "name",
+   "safe": true,
+   "label": "{stem}, the name",
+   "terminal": true,
+   "slot": 0
+  },
+  {
+   "suffix": "'teymuş",
+   "add": "",
+   "pos": [
+    "name"
+   ],
+   "note": "the copula -teymuş after a name's apostrophe taken off",
+   "class": "name",
+   "safe": true,
+   "label": "{stem}, the name",
+   "terminal": true,
+   "slot": 0
+  },
+  {
+   "suffix": "’teymuş",
+   "add": "",
+   "pos": [
+    "name"
+   ],
+   "note": "the copula -teymuş after a name's apostrophe taken off",
+   "class": "name",
+   "safe": true,
+   "label": "{stem}, the name",
+   "terminal": true,
+   "slot": 0
+  },
+  {
+   "suffix": "'taymış",
+   "add": "",
+   "pos": [
+    "name"
+   ],
+   "note": "the copula -taymış after a name's apostrophe taken off",
+   "class": "name",
+   "safe": true,
+   "label": "{stem}, the name",
+   "terminal": true,
+   "slot": 0
+  },
+  {
+   "suffix": "’taymış",
+   "add": "",
+   "pos": [
+    "name"
+   ],
+   "note": "the copula -taymış after a name's apostrophe taken off",
+   "class": "name",
+   "safe": true,
+   "label": "{stem}, the name",
+   "terminal": true,
+   "slot": 0
+  },
+  {
+   "suffix": "'teymiş",
+   "add": "",
+   "pos": [
+    "name"
+   ],
+   "note": "the copula -teymiş after a name's apostrophe taken off",
+   "class": "name",
+   "safe": true,
+   "label": "{stem}, the name",
+   "terminal": true,
+   "slot": 0
+  },
+  {
+   "suffix": "’teymiş",
+   "add": "",
+   "pos": [
+    "name"
+   ],
+   "note": "the copula -teymiş after a name's apostrophe taken off",
+   "class": "name",
+   "safe": true,
+   "label": "{stem}, the name",
+   "terminal": true,
+   "slot": 0
+  },
+  {
+   "suffix": "'taymuş",
+   "add": "",
+   "pos": [
+    "name"
+   ],
+   "note": "the copula -taymuş after a name's apostrophe taken off",
+   "class": "name",
+   "safe": true,
+   "label": "{stem}, the name",
+   "terminal": true,
+   "slot": 0
+  },
+  {
+   "suffix": "’taymuş",
+   "add": "",
+   "pos": [
+    "name"
+   ],
+   "note": "the copula -taymuş after a name's apostrophe taken off",
+   "class": "name",
+   "safe": true,
+   "label": "{stem}, the name",
+   "terminal": true,
+   "slot": 0
+  },
+  {
+   "suffix": "'taymüş",
+   "add": "",
+   "pos": [
+    "name"
+   ],
+   "note": "the copula -taymüş after a name's apostrophe taken off",
+   "class": "name",
+   "safe": true,
+   "label": "{stem}, the name",
+   "terminal": true,
+   "slot": 0
+  },
+  {
+   "suffix": "’taymüş",
+   "add": "",
+   "pos": [
+    "name"
+   ],
+   "note": "the copula -taymüş after a name's apostrophe taken off",
+   "class": "name",
+   "safe": true,
+   "label": "{stem}, the name",
+   "terminal": true,
+   "slot": 0
+  },
+  {
+   "suffix": "'daymiş",
+   "add": "",
+   "pos": [
+    "name"
+   ],
+   "note": "the copula -daymiş after a name's apostrophe taken off",
+   "class": "name",
+   "safe": true,
+   "label": "{stem}, the name",
+   "terminal": true,
+   "slot": 0
+  },
+  {
+   "suffix": "’daymiş",
+   "add": "",
+   "pos": [
+    "name"
+   ],
+   "note": "the copula -daymiş after a name's apostrophe taken off",
+   "class": "name",
+   "safe": true,
+   "label": "{stem}, the name",
+   "terminal": true,
+   "slot": 0
+  },
+  {
+   "suffix": "'deymüş",
+   "add": "",
+   "pos": [
+    "name"
+   ],
+   "note": "the copula -deymüş after a name's apostrophe taken off",
+   "class": "name",
+   "safe": true,
+   "label": "{stem}, the name",
+   "terminal": true,
+   "slot": 0
+  },
+  {
+   "suffix": "’deymüş",
+   "add": "",
+   "pos": [
+    "name"
+   ],
+   "note": "the copula -deymüş after a name's apostrophe taken off",
+   "class": "name",
+   "safe": true,
+   "label": "{stem}, the name",
+   "terminal": true,
+   "slot": 0
+  },
+  {
+   "suffix": "'daymüş",
+   "add": "",
+   "pos": [
+    "name"
+   ],
+   "note": "the copula -daymüş after a name's apostrophe taken off",
+   "class": "name",
+   "safe": true,
+   "label": "{stem}, the name",
+   "terminal": true,
+   "slot": 0
+  },
+  {
+   "suffix": "’daymüş",
+   "add": "",
+   "pos": [
+    "name"
+   ],
+   "note": "the copula -daymüş after a name's apostrophe taken off",
+   "class": "name",
+   "safe": true,
+   "label": "{stem}, the name",
+   "terminal": true,
+   "slot": 0
+  },
+  {
+   "suffix": "'taymiş",
+   "add": "",
+   "pos": [
+    "name"
+   ],
+   "note": "the copula -taymiş after a name's apostrophe taken off",
+   "class": "name",
+   "safe": true,
+   "label": "{stem}, the name",
+   "terminal": true,
+   "slot": 0
+  },
+  {
+   "suffix": "’taymiş",
+   "add": "",
+   "pos": [
+    "name"
+   ],
+   "note": "the copula -taymiş after a name's apostrophe taken off",
+   "class": "name",
+   "safe": true,
+   "label": "{stem}, the name",
+   "terminal": true,
+   "slot": 0
+  },
+  {
+   "suffix": "'teymış",
+   "add": "",
+   "pos": [
+    "name"
+   ],
+   "note": "the copula -teymış after a name's apostrophe taken off",
+   "class": "name",
+   "safe": true,
+   "label": "{stem}, the name",
+   "terminal": true,
+   "slot": 0
+  },
+  {
+   "suffix": "’teymış",
+   "add": "",
+   "pos": [
+    "name"
+   ],
+   "note": "the copula -teymış after a name's apostrophe taken off",
+   "class": "name",
+   "safe": true,
+   "label": "{stem}, the name",
+   "terminal": true,
+   "slot": 0
+  },
+  {
+   "suffix": "'deymiş",
+   "add": "",
+   "pos": [
+    "name"
+   ],
+   "note": "the copula -deymiş after a name's apostrophe taken off",
+   "class": "name",
+   "safe": true,
+   "label": "{stem}, the name",
+   "terminal": true,
+   "slot": 0
+  },
+  {
+   "suffix": "’deymiş",
+   "add": "",
+   "pos": [
+    "name"
+   ],
+   "note": "the copula -deymiş after a name's apostrophe taken off",
+   "class": "name",
+   "safe": true,
+   "label": "{stem}, the name",
+   "terminal": true,
+   "slot": 0
+  },
+  {
+   "suffix": "'teymüş",
+   "add": "",
+   "pos": [
+    "name"
+   ],
+   "note": "the copula -teymüş after a name's apostrophe taken off",
+   "class": "name",
+   "safe": true,
+   "label": "{stem}, the name",
+   "terminal": true,
+   "slot": 0
+  },
+  {
+   "suffix": "’teymüş",
+   "add": "",
+   "pos": [
+    "name"
+   ],
+   "note": "the copula -teymüş after a name's apostrophe taken off",
+   "class": "name",
+   "safe": true,
+   "label": "{stem}, the name",
+   "terminal": true,
+   "slot": 0
+  },
+  {
+   "suffix": "'deymuş",
+   "add": "",
+   "pos": [
+    "name"
+   ],
+   "note": "the copula -deymuş after a name's apostrophe taken off",
+   "class": "name",
+   "safe": true,
+   "label": "{stem}, the name",
+   "terminal": true,
+   "slot": 0
+  },
+  {
+   "suffix": "’deymuş",
+   "add": "",
+   "pos": [
+    "name"
+   ],
+   "note": "the copula -deymuş after a name's apostrophe taken off",
+   "class": "name",
+   "safe": true,
+   "label": "{stem}, the name",
+   "terminal": true,
+   "slot": 0
+  },
+  {
+   "suffix": "'tadür",
+   "add": "",
+   "pos": [
+    "name"
+   ],
+   "note": "the copula -tadür after a name's apostrophe taken off",
+   "class": "name",
+   "safe": true,
+   "label": "{stem}, the name",
+   "terminal": true,
+   "slot": 0
+  },
+  {
+   "suffix": "’tadür",
+   "add": "",
+   "pos": [
+    "name"
+   ],
+   "note": "the copula -tadür after a name's apostrophe taken off",
+   "class": "name",
+   "safe": true,
+   "label": "{stem}, the name",
+   "terminal": true,
+   "slot": 0
+  },
+  {
+   "suffix": "'dadur",
+   "add": "",
+   "pos": [
+    "name"
+   ],
+   "note": "the copula -dadur after a name's apostrophe taken off",
+   "class": "name",
+   "safe": true,
+   "label": "{stem}, the name",
+   "terminal": true,
+   "slot": 0
+  },
+  {
+   "suffix": "’dadur",
+   "add": "",
+   "pos": [
+    "name"
+   ],
+   "note": "the copula -dadur after a name's apostrophe taken off",
+   "class": "name",
+   "safe": true,
+   "label": "{stem}, the name",
+   "terminal": true,
+   "slot": 0
+  },
+  {
+   "suffix": "'daydu",
+   "add": "",
+   "pos": [
+    "name"
+   ],
+   "note": "the copula -daydu after a name's apostrophe taken off",
+   "class": "name",
+   "safe": true,
+   "label": "{stem}, the name",
+   "terminal": true,
+   "slot": 0
+  },
+  {
+   "suffix": "’daydu",
+   "add": "",
+   "pos": [
+    "name"
+   ],
+   "note": "the copula -daydu after a name's apostrophe taken off",
+   "class": "name",
+   "safe": true,
+   "label": "{stem}, the name",
+   "terminal": true,
+   "slot": 0
+  },
+  {
+   "suffix": "'dadır",
+   "add": "",
+   "pos": [
+    "name"
+   ],
+   "note": "the copula -dadır after a name's apostrophe taken off",
+   "class": "name",
+   "safe": true,
+   "label": "{stem}, the name",
+   "terminal": true,
+   "slot": 0
+  },
+  {
+   "suffix": "’dadır",
+   "add": "",
+   "pos": [
+    "name"
+   ],
+   "note": "the copula -dadır after a name's apostrophe taken off",
+   "class": "name",
+   "safe": true,
+   "label": "{stem}, the name",
+   "terminal": true,
+   "slot": 0
+  },
+  {
+   "suffix": "'teydı",
+   "add": "",
+   "pos": [
+    "name"
+   ],
+   "note": "the copula -teydı after a name's apostrophe taken off",
+   "class": "name",
+   "safe": true,
+   "label": "{stem}, the name",
+   "terminal": true,
+   "slot": 0
+  },
+  {
+   "suffix": "’teydı",
+   "add": "",
+   "pos": [
+    "name"
+   ],
+   "note": "the copula -teydı after a name's apostrophe taken off",
+   "class": "name",
+   "safe": true,
+   "label": "{stem}, the name",
+   "terminal": true,
+   "slot": 0
+  },
+  {
+   "suffix": "'daydü",
+   "add": "",
+   "pos": [
+    "name"
+   ],
+   "note": "the copula -daydü after a name's apostrophe taken off",
+   "class": "name",
+   "safe": true,
+   "label": "{stem}, the name",
+   "terminal": true,
+   "slot": 0
+  },
+  {
+   "suffix": "’daydü",
+   "add": "",
+   "pos": [
+    "name"
+   ],
+   "note": "the copula -daydü after a name's apostrophe taken off",
+   "class": "name",
+   "safe": true,
+   "label": "{stem}, the name",
+   "terminal": true,
+   "slot": 0
+  },
+  {
+   "suffix": "'daydı",
+   "add": "",
+   "pos": [
+    "name"
+   ],
+   "note": "the copula -daydı after a name's apostrophe taken off",
+   "class": "name",
+   "safe": true,
+   "label": "{stem}, the name",
+   "terminal": true,
+   "slot": 0
+  },
+  {
+   "suffix": "’daydı",
+   "add": "",
+   "pos": [
+    "name"
+   ],
+   "note": "the copula -daydı after a name's apostrophe taken off",
+   "class": "name",
+   "safe": true,
+   "label": "{stem}, the name",
+   "terminal": true,
+   "slot": 0
+  },
+  {
+   "suffix": "'tadur",
+   "add": "",
+   "pos": [
+    "name"
+   ],
+   "note": "the copula -tadur after a name's apostrophe taken off",
+   "class": "name",
+   "safe": true,
+   "label": "{stem}, the name",
+   "terminal": true,
+   "slot": 0
+  },
+  {
+   "suffix": "’tadur",
+   "add": "",
+   "pos": [
+    "name"
+   ],
+   "note": "the copula -tadur after a name's apostrophe taken off",
+   "class": "name",
+   "safe": true,
+   "label": "{stem}, the name",
+   "terminal": true,
+   "slot": 0
+  },
+  {
+   "suffix": "'taydu",
+   "add": "",
+   "pos": [
+    "name"
+   ],
+   "note": "the copula -taydu after a name's apostrophe taken off",
+   "class": "name",
+   "safe": true,
+   "label": "{stem}, the name",
+   "terminal": true,
+   "slot": 0
+  },
+  {
+   "suffix": "’taydu",
+   "add": "",
+   "pos": [
+    "name"
+   ],
+   "note": "the copula -taydu after a name's apostrophe taken off",
+   "class": "name",
+   "safe": true,
+   "label": "{stem}, the name",
+   "terminal": true,
+   "slot": 0
+  },
+  {
+   "suffix": "'tedür",
+   "add": "",
+   "pos": [
+    "name"
+   ],
+   "note": "the copula -tedür after a name's apostrophe taken off",
+   "class": "name",
+   "safe": true,
+   "label": "{stem}, the name",
+   "terminal": true,
+   "slot": 0
+  },
+  {
+   "suffix": "’tedür",
+   "add": "",
+   "pos": [
+    "name"
+   ],
+   "note": "the copula -tedür after a name's apostrophe taken off",
+   "class": "name",
+   "safe": true,
+   "label": "{stem}, the name",
+   "terminal": true,
+   "slot": 0
+  },
+  {
+   "suffix": "'dedur",
+   "add": "",
+   "pos": [
+    "name"
+   ],
+   "note": "the copula -dedur after a name's apostrophe taken off",
+   "class": "name",
+   "safe": true,
+   "label": "{stem}, the name",
+   "terminal": true,
+   "slot": 0
+  },
+  {
+   "suffix": "’dedur",
+   "add": "",
+   "pos": [
+    "name"
+   ],
+   "note": "the copula -dedur after a name's apostrophe taken off",
+   "class": "name",
+   "safe": true,
+   "label": "{stem}, the name",
+   "terminal": true,
+   "slot": 0
+  },
+  {
+   "suffix": "'dedir",
+   "add": "",
+   "pos": [
+    "name"
+   ],
+   "note": "the copula -dedir after a name's apostrophe taken off",
+   "class": "name",
+   "safe": true,
+   "label": "{stem}, the name",
+   "terminal": true,
+   "slot": 0
+  },
+  {
+   "suffix": "’dedir",
+   "add": "",
+   "pos": [
+    "name"
+   ],
+   "note": "the copula -dedir after a name's apostrophe taken off",
+   "class": "name",
+   "safe": true,
+   "label": "{stem}, the name",
+   "terminal": true,
+   "slot": 0
+  },
+  {
+   "suffix": "'teydü",
+   "add": "",
+   "pos": [
+    "name"
+   ],
+   "note": "the copula -teydü after a name's apostrophe taken off",
+   "class": "name",
+   "safe": true,
+   "label": "{stem}, the name",
+   "terminal": true,
+   "slot": 0
+  },
+  {
+   "suffix": "’teydü",
+   "add": "",
+   "pos": [
+    "name"
+   ],
+   "note": "the copula -teydü after a name's apostrophe taken off",
+   "class": "name",
+   "safe": true,
+   "label": "{stem}, the name",
+   "terminal": true,
+   "slot": 0
+  },
+  {
+   "suffix": "'deydı",
+   "add": "",
+   "pos": [
+    "name"
+   ],
+   "note": "the copula -deydı after a name's apostrophe taken off",
+   "class": "name",
+   "safe": true,
+   "label": "{stem}, the name",
+   "terminal": true,
+   "slot": 0
+  },
+  {
+   "suffix": "’deydı",
+   "add": "",
+   "pos": [
+    "name"
+   ],
+   "note": "the copula -deydı after a name's apostrophe taken off",
+   "class": "name",
+   "safe": true,
+   "label": "{stem}, the name",
+   "terminal": true,
+   "slot": 0
+  },
+  {
+   "suffix": "'teydi",
+   "add": "",
+   "pos": [
+    "name"
+   ],
+   "note": "the copula -teydi after a name's apostrophe taken off",
+   "class": "name",
+   "safe": true,
+   "label": "{stem}, the name",
+   "terminal": true,
+   "slot": 0
+  },
+  {
+   "suffix": "’teydi",
+   "add": "",
+   "pos": [
+    "name"
+   ],
+   "note": "the copula -teydi after a name's apostrophe taken off",
+   "class": "name",
+   "safe": true,
+   "label": "{stem}, the name",
+   "terminal": true,
+   "slot": 0
+  },
+  {
+   "suffix": "'daydi",
+   "add": "",
+   "pos": [
+    "name"
+   ],
+   "note": "the copula -daydi after a name's apostrophe taken off",
+   "class": "name",
+   "safe": true,
+   "label": "{stem}, the name",
+   "terminal": true,
+   "slot": 0
+  },
+  {
+   "suffix": "’daydi",
+   "add": "",
+   "pos": [
+    "name"
+   ],
+   "note": "the copula -daydi after a name's apostrophe taken off",
+   "class": "name",
+   "safe": true,
+   "label": "{stem}, the name",
+   "terminal": true,
+   "slot": 0
+  },
+  {
+   "suffix": "'dadür",
+   "add": "",
+   "pos": [
+    "name"
+   ],
+   "note": "the copula -dadür after a name's apostrophe taken off",
+   "class": "name",
+   "safe": true,
+   "label": "{stem}, the name",
+   "terminal": true,
+   "slot": 0
+  },
+  {
+   "suffix": "’dadür",
+   "add": "",
+   "pos": [
+    "name"
+   ],
+   "note": "the copula -dadür after a name's apostrophe taken off",
+   "class": "name",
+   "safe": true,
+   "label": "{stem}, the name",
+   "terminal": true,
+   "slot": 0
+  },
+  {
+   "suffix": "'dedır",
+   "add": "",
+   "pos": [
+    "name"
+   ],
+   "note": "the copula -dedır after a name's apostrophe taken off",
+   "class": "name",
+   "safe": true,
+   "label": "{stem}, the name",
+   "terminal": true,
+   "slot": 0
+  },
+  {
+   "suffix": "’dedır",
+   "add": "",
+   "pos": [
+    "name"
+   ],
+   "note": "the copula -dedır after a name's apostrophe taken off",
+   "class": "name",
+   "safe": true,
+   "label": "{stem}, the name",
+   "terminal": true,
+   "slot": 0
+  },
+  {
+   "suffix": "'dadir",
+   "add": "",
+   "pos": [
+    "name"
+   ],
+   "note": "the copula -dadir after a name's apostrophe taken off",
+   "class": "name",
+   "safe": true,
+   "label": "{stem}, the name",
+   "terminal": true,
+   "slot": 0
+  },
+  {
+   "suffix": "’dadir",
+   "add": "",
+   "pos": [
+    "name"
+   ],
+   "note": "the copula -dadir after a name's apostrophe taken off",
+   "class": "name",
+   "safe": true,
+   "label": "{stem}, the name",
+   "terminal": true,
+   "slot": 0
+  },
+  {
+   "suffix": "'tedır",
+   "add": "",
+   "pos": [
+    "name"
+   ],
+   "note": "the copula -tedır after a name's apostrophe taken off",
+   "class": "name",
+   "safe": true,
+   "label": "{stem}, the name",
+   "terminal": true,
+   "slot": 0
+  },
+  {
+   "suffix": "’tedır",
+   "add": "",
+   "pos": [
+    "name"
+   ],
+   "note": "the copula -tedır after a name's apostrophe taken off",
+   "class": "name",
+   "safe": true,
+   "label": "{stem}, the name",
+   "terminal": true,
+   "slot": 0
+  },
+  {
+   "suffix": "'deydu",
+   "add": "",
+   "pos": [
+    "name"
+   ],
+   "note": "the copula -deydu after a name's apostrophe taken off",
+   "class": "name",
+   "safe": true,
+   "label": "{stem}, the name",
+   "terminal": true,
+   "slot": 0
+  },
+  {
+   "suffix": "’deydu",
+   "add": "",
+   "pos": [
+    "name"
+   ],
+   "note": "the copula -deydu after a name's apostrophe taken off",
+   "class": "name",
+   "safe": true,
+   "label": "{stem}, the name",
+   "terminal": true,
+   "slot": 0
+  },
+  {
+   "suffix": "'taydı",
+   "add": "",
+   "pos": [
+    "name"
+   ],
+   "note": "the copula -taydı after a name's apostrophe taken off",
+   "class": "name",
+   "safe": true,
+   "label": "{stem}, the name",
+   "terminal": true,
+   "slot": 0
+  },
+  {
+   "suffix": "’taydı",
+   "add": "",
+   "pos": [
+    "name"
+   ],
+   "note": "the copula -taydı after a name's apostrophe taken off",
+   "class": "name",
+   "safe": true,
+   "label": "{stem}, the name",
+   "terminal": true,
+   "slot": 0
+  },
+  {
+   "suffix": "'teydu",
+   "add": "",
+   "pos": [
+    "name"
+   ],
+   "note": "the copula -teydu after a name's apostrophe taken off",
+   "class": "name",
+   "safe": true,
+   "label": "{stem}, the name",
+   "terminal": true,
+   "slot": 0
+  },
+  {
+   "suffix": "’teydu",
+   "add": "",
+   "pos": [
+    "name"
+   ],
+   "note": "the copula -teydu after a name's apostrophe taken off",
+   "class": "name",
+   "safe": true,
+   "label": "{stem}, the name",
+   "terminal": true,
+   "slot": 0
+  },
+  {
+   "suffix": "'deydü",
+   "add": "",
+   "pos": [
+    "name"
+   ],
+   "note": "the copula -deydü after a name's apostrophe taken off",
+   "class": "name",
+   "safe": true,
+   "label": "{stem}, the name",
+   "terminal": true,
+   "slot": 0
+  },
+  {
+   "suffix": "’deydü",
+   "add": "",
+   "pos": [
+    "name"
+   ],
+   "note": "the copula -deydü after a name's apostrophe taken off",
+   "class": "name",
+   "safe": true,
+   "label": "{stem}, the name",
+   "terminal": true,
+   "slot": 0
+  },
+  {
+   "suffix": "'taydü",
+   "add": "",
+   "pos": [
+    "name"
+   ],
+   "note": "the copula -taydü after a name's apostrophe taken off",
+   "class": "name",
+   "safe": true,
+   "label": "{stem}, the name",
+   "terminal": true,
+   "slot": 0
+  },
+  {
+   "suffix": "’taydü",
+   "add": "",
+   "pos": [
+    "name"
+   ],
+   "note": "the copula -taydü after a name's apostrophe taken off",
+   "class": "name",
+   "safe": true,
+   "label": "{stem}, the name",
+   "terminal": true,
+   "slot": 0
+  },
+  {
+   "suffix": "'tadir",
+   "add": "",
+   "pos": [
+    "name"
+   ],
+   "note": "the copula -tadir after a name's apostrophe taken off",
+   "class": "name",
+   "safe": true,
+   "label": "{stem}, the name",
+   "terminal": true,
+   "slot": 0
+  },
+  {
+   "suffix": "’tadir",
+   "add": "",
+   "pos": [
+    "name"
+   ],
+   "note": "the copula -tadir after a name's apostrophe taken off",
+   "class": "name",
+   "safe": true,
+   "label": "{stem}, the name",
+   "terminal": true,
+   "slot": 0
+  },
+  {
+   "suffix": "'tadır",
+   "add": "",
+   "pos": [
+    "name"
+   ],
+   "note": "the copula -tadır after a name's apostrophe taken off",
+   "class": "name",
+   "safe": true,
+   "label": "{stem}, the name",
+   "terminal": true,
+   "slot": 0
+  },
+  {
+   "suffix": "’tadır",
+   "add": "",
+   "pos": [
+    "name"
+   ],
+   "note": "the copula -tadır after a name's apostrophe taken off",
+   "class": "name",
+   "safe": true,
+   "label": "{stem}, the name",
+   "terminal": true,
+   "slot": 0
+  },
+  {
+   "suffix": "'dedür",
+   "add": "",
+   "pos": [
+    "name"
+   ],
+   "note": "the copula -dedür after a name's apostrophe taken off",
+   "class": "name",
+   "safe": true,
+   "label": "{stem}, the name",
+   "terminal": true,
+   "slot": 0
+  },
+  {
+   "suffix": "’dedür",
+   "add": "",
+   "pos": [
+    "name"
+   ],
+   "note": "the copula -dedür after a name's apostrophe taken off",
+   "class": "name",
+   "safe": true,
+   "label": "{stem}, the name",
+   "terminal": true,
+   "slot": 0
+  },
+  {
+   "suffix": "'tedur",
+   "add": "",
+   "pos": [
+    "name"
+   ],
+   "note": "the copula -tedur after a name's apostrophe taken off",
+   "class": "name",
+   "safe": true,
+   "label": "{stem}, the name",
+   "terminal": true,
+   "slot": 0
+  },
+  {
+   "suffix": "’tedur",
+   "add": "",
+   "pos": [
+    "name"
+   ],
+   "note": "the copula -tedur after a name's apostrophe taken off",
+   "class": "name",
+   "safe": true,
+   "label": "{stem}, the name",
+   "terminal": true,
+   "slot": 0
+  },
+  {
+   "suffix": "'taydi",
+   "add": "",
+   "pos": [
+    "name"
+   ],
+   "note": "the copula -taydi after a name's apostrophe taken off",
+   "class": "name",
+   "safe": true,
+   "label": "{stem}, the name",
+   "terminal": true,
+   "slot": 0
+  },
+  {
+   "suffix": "’taydi",
+   "add": "",
+   "pos": [
+    "name"
+   ],
+   "note": "the copula -taydi after a name's apostrophe taken off",
+   "class": "name",
+   "safe": true,
+   "label": "{stem}, the name",
+   "terminal": true,
+   "slot": 0
+  },
+  {
+   "suffix": "'deydi",
+   "add": "",
+   "pos": [
+    "name"
+   ],
+   "note": "the copula -deydi after a name's apostrophe taken off",
+   "class": "name",
+   "safe": true,
+   "label": "{stem}, the name",
+   "terminal": true,
+   "slot": 0
+  },
+  {
+   "suffix": "’deydi",
+   "add": "",
+   "pos": [
+    "name"
+   ],
+   "note": "the copula -deydi after a name's apostrophe taken off",
+   "class": "name",
+   "safe": true,
+   "label": "{stem}, the name",
+   "terminal": true,
+   "slot": 0
+  },
+  {
+   "suffix": "'tedir",
+   "add": "",
+   "pos": [
+    "name"
+   ],
+   "note": "the copula -tedir after a name's apostrophe taken off",
+   "class": "name",
+   "safe": true,
+   "label": "{stem}, the name",
+   "terminal": true,
+   "slot": 0
+  },
+  {
+   "suffix": "’tedir",
+   "add": "",
+   "pos": [
+    "name"
+   ],
+   "note": "the copula -tedir after a name's apostrophe taken off",
+   "class": "name",
+   "safe": true,
+   "label": "{stem}, the name",
+   "terminal": true,
+   "slot": 0
+  },
+  {
+   "suffix": "'ymüş",
+   "add": "",
+   "pos": [
+    "name"
+   ],
+   "note": "the copula -ymüş after a name's apostrophe taken off",
+   "class": "name",
+   "safe": true,
+   "label": "{stem}, the name",
+   "terminal": true,
+   "slot": 0
+  },
+  {
+   "suffix": "’ymüş",
+   "add": "",
+   "pos": [
+    "name"
+   ],
+   "note": "the copula -ymüş after a name's apostrophe taken off",
+   "class": "name",
+   "safe": true,
+   "label": "{stem}, the name",
+   "terminal": true,
+   "slot": 0
+  },
+  {
+   "suffix": "'ymiş",
+   "add": "",
+   "pos": [
+    "name"
+   ],
+   "note": "the copula -ymiş after a name's apostrophe taken off",
+   "class": "name",
+   "safe": true,
+   "label": "{stem}, the name",
+   "terminal": true,
+   "slot": 0
+  },
+  {
+   "suffix": "’ymiş",
+   "add": "",
+   "pos": [
+    "name"
+   ],
+   "note": "the copula -ymiş after a name's apostrophe taken off",
+   "class": "name",
+   "safe": true,
+   "label": "{stem}, the name",
+   "terminal": true,
+   "slot": 0
+  },
+  {
+   "suffix": "'ymuş",
+   "add": "",
+   "pos": [
+    "name"
+   ],
+   "note": "the copula -ymuş after a name's apostrophe taken off",
+   "class": "name",
+   "safe": true,
+   "label": "{stem}, the name",
+   "terminal": true,
+   "slot": 0
+  },
+  {
+   "suffix": "’ymuş",
+   "add": "",
+   "pos": [
+    "name"
+   ],
+   "note": "the copula -ymuş after a name's apostrophe taken off",
+   "class": "name",
+   "safe": true,
+   "label": "{stem}, the name",
+   "terminal": true,
+   "slot": 0
+  },
+  {
+   "suffix": "'ymış",
+   "add": "",
+   "pos": [
+    "name"
+   ],
+   "note": "the copula -ymış after a name's apostrophe taken off",
+   "class": "name",
+   "safe": true,
+   "label": "{stem}, the name",
+   "terminal": true,
+   "slot": 0
+  },
+  {
+   "suffix": "’ymış",
+   "add": "",
+   "pos": [
+    "name"
+   ],
+   "note": "the copula -ymış after a name's apostrophe taken off",
+   "class": "name",
+   "safe": true,
+   "label": "{stem}, the name",
+   "terminal": true,
+   "slot": 0
+  },
+  {
+   "suffix": "'miş",
+   "add": "",
+   "pos": [
+    "name"
+   ],
+   "note": "the copula -miş after a name's apostrophe taken off",
+   "class": "name",
+   "safe": true,
+   "label": "{stem}, the name",
+   "terminal": true,
+   "slot": 0
+  },
+  {
+   "suffix": "’miş",
+   "add": "",
+   "pos": [
+    "name"
+   ],
+   "note": "the copula -miş after a name's apostrophe taken off",
+   "class": "name",
+   "safe": true,
+   "label": "{stem}, the name",
+   "terminal": true,
+   "slot": 0
+  },
+  {
+   "suffix": "'dir",
+   "add": "",
+   "pos": [
+    "name"
+   ],
+   "note": "the copula -dir after a name's apostrophe taken off",
+   "class": "name",
+   "safe": true,
+   "label": "{stem}, the name",
+   "terminal": true,
+   "slot": 0
+  },
+  {
+   "suffix": "’dir",
+   "add": "",
+   "pos": [
+    "name"
+   ],
+   "note": "the copula -dir after a name's apostrophe taken off",
+   "class": "name",
+   "safe": true,
+   "label": "{stem}, the name",
+   "terminal": true,
+   "slot": 0
+  },
+  {
+   "suffix": "'ydi",
+   "add": "",
+   "pos": [
+    "name"
+   ],
+   "note": "the copula -ydi after a name's apostrophe taken off",
+   "class": "name",
+   "safe": true,
+   "label": "{stem}, the name",
+   "terminal": true,
+   "slot": 0
+  },
+  {
+   "suffix": "’ydi",
+   "add": "",
+   "pos": [
+    "name"
+   ],
+   "note": "the copula -ydi after a name's apostrophe taken off",
+   "class": "name",
+   "safe": true,
+   "label": "{stem}, the name",
+   "terminal": true,
+   "slot": 0
+  },
+  {
+   "suffix": "'tür",
+   "add": "",
+   "pos": [
+    "name"
+   ],
+   "note": "the copula -tür after a name's apostrophe taken off",
+   "class": "name",
+   "safe": true,
+   "label": "{stem}, the name",
+   "terminal": true,
+   "slot": 0
+  },
+  {
+   "suffix": "’tür",
+   "add": "",
+   "pos": [
+    "name"
+   ],
+   "note": "the copula -tür after a name's apostrophe taken off",
+   "class": "name",
+   "safe": true,
+   "label": "{stem}, the name",
+   "terminal": true,
+   "slot": 0
+  },
+  {
+   "suffix": "'tir",
+   "add": "",
+   "pos": [
+    "name"
+   ],
+   "note": "the copula -tir after a name's apostrophe taken off",
+   "class": "name",
+   "safe": true,
+   "label": "{stem}, the name",
+   "terminal": true,
+   "slot": 0
+  },
+  {
+   "suffix": "’tir",
+   "add": "",
+   "pos": [
+    "name"
+   ],
+   "note": "the copula -tir after a name's apostrophe taken off",
+   "class": "name",
+   "safe": true,
+   "label": "{stem}, the name",
+   "terminal": true,
+   "slot": 0
+  },
+  {
+   "suffix": "'ydu",
+   "add": "",
+   "pos": [
+    "name"
+   ],
+   "note": "the copula -ydu after a name's apostrophe taken off",
+   "class": "name",
+   "safe": true,
+   "label": "{stem}, the name",
+   "terminal": true,
+   "slot": 0
+  },
+  {
+   "suffix": "’ydu",
+   "add": "",
+   "pos": [
+    "name"
+   ],
+   "note": "the copula -ydu after a name's apostrophe taken off",
+   "class": "name",
+   "safe": true,
+   "label": "{stem}, the name",
+   "terminal": true,
+   "slot": 0
+  },
+  {
+   "suffix": "'ysa",
+   "add": "",
+   "pos": [
+    "name"
+   ],
+   "note": "the copula -ysa after a name's apostrophe taken off",
+   "class": "name",
+   "safe": true,
+   "label": "{stem}, the name",
+   "terminal": true,
+   "slot": 0
+  },
+  {
+   "suffix": "’ysa",
+   "add": "",
+   "pos": [
+    "name"
+   ],
+   "note": "the copula -ysa after a name's apostrophe taken off",
+   "class": "name",
+   "safe": true,
+   "label": "{stem}, the name",
+   "terminal": true,
+   "slot": 0
+  },
+  {
+   "suffix": "'ydü",
+   "add": "",
+   "pos": [
+    "name"
+   ],
+   "note": "the copula -ydü after a name's apostrophe taken off",
+   "class": "name",
+   "safe": true,
+   "label": "{stem}, the name",
+   "terminal": true,
+   "slot": 0
+  },
+  {
+   "suffix": "’ydü",
+   "add": "",
+   "pos": [
+    "name"
+   ],
+   "note": "the copula -ydü after a name's apostrophe taken off",
+   "class": "name",
+   "safe": true,
+   "label": "{stem}, the name",
+   "terminal": true,
+   "slot": 0
+  },
+  {
+   "suffix": "'mış",
+   "add": "",
+   "pos": [
+    "name"
+   ],
+   "note": "the copula -mış after a name's apostrophe taken off",
+   "class": "name",
+   "safe": true,
+   "label": "{stem}, the name",
+   "terminal": true,
+   "slot": 0
+  },
+  {
+   "suffix": "’mış",
+   "add": "",
+   "pos": [
+    "name"
+   ],
+   "note": "the copula -mış after a name's apostrophe taken off",
+   "class": "name",
+   "safe": true,
+   "label": "{stem}, the name",
+   "terminal": true,
+   "slot": 0
+  },
+  {
+   "suffix": "'tır",
+   "add": "",
+   "pos": [
+    "name"
+   ],
+   "note": "the copula -tır after a name's apostrophe taken off",
+   "class": "name",
+   "safe": true,
+   "label": "{stem}, the name",
+   "terminal": true,
+   "slot": 0
+  },
+  {
+   "suffix": "’tır",
+   "add": "",
+   "pos": [
+    "name"
+   ],
+   "note": "the copula -tır after a name's apostrophe taken off",
+   "class": "name",
+   "safe": true,
+   "label": "{stem}, the name",
+   "terminal": true,
+   "slot": 0
+  },
+  {
+   "suffix": "'dır",
+   "add": "",
+   "pos": [
+    "name"
+   ],
+   "note": "the copula -dır after a name's apostrophe taken off",
+   "class": "name",
+   "safe": true,
+   "label": "{stem}, the name",
+   "terminal": true,
+   "slot": 0
+  },
+  {
+   "suffix": "’dır",
+   "add": "",
+   "pos": [
+    "name"
+   ],
+   "note": "the copula -dır after a name's apostrophe taken off",
+   "class": "name",
+   "safe": true,
+   "label": "{stem}, the name",
+   "terminal": true,
+   "slot": 0
+  },
+  {
+   "suffix": "'ydı",
+   "add": "",
+   "pos": [
+    "name"
+   ],
+   "note": "the copula -ydı after a name's apostrophe taken off",
+   "class": "name",
+   "safe": true,
+   "label": "{stem}, the name",
+   "terminal": true,
+   "slot": 0
+  },
+  {
+   "suffix": "’ydı",
+   "add": "",
+   "pos": [
+    "name"
+   ],
+   "note": "the copula -ydı after a name's apostrophe taken off",
+   "class": "name",
+   "safe": true,
+   "label": "{stem}, the name",
+   "terminal": true,
+   "slot": 0
+  },
+  {
+   "suffix": "'dur",
+   "add": "",
+   "pos": [
+    "name"
+   ],
+   "note": "the copula -dur after a name's apostrophe taken off",
+   "class": "name",
+   "safe": true,
+   "label": "{stem}, the name",
+   "terminal": true,
+   "slot": 0
+  },
+  {
+   "suffix": "’dur",
+   "add": "",
+   "pos": [
+    "name"
+   ],
+   "note": "the copula -dur after a name's apostrophe taken off",
+   "class": "name",
+   "safe": true,
+   "label": "{stem}, the name",
+   "terminal": true,
+   "slot": 0
+  },
+  {
+   "suffix": "'muş",
+   "add": "",
+   "pos": [
+    "name"
+   ],
+   "note": "the copula -muş after a name's apostrophe taken off",
+   "class": "name",
+   "safe": true,
+   "label": "{stem}, the name",
+   "terminal": true,
+   "slot": 0
+  },
+  {
+   "suffix": "’muş",
+   "add": "",
+   "pos": [
+    "name"
+   ],
+   "note": "the copula -muş after a name's apostrophe taken off",
+   "class": "name",
+   "safe": true,
+   "label": "{stem}, the name",
+   "terminal": true,
+   "slot": 0
+  },
+  {
+   "suffix": "'dür",
+   "add": "",
+   "pos": [
+    "name"
+   ],
+   "note": "the copula -dür after a name's apostrophe taken off",
+   "class": "name",
+   "safe": true,
+   "label": "{stem}, the name",
+   "terminal": true,
+   "slot": 0
+  },
+  {
+   "suffix": "’dür",
+   "add": "",
+   "pos": [
+    "name"
+   ],
+   "note": "the copula -dür after a name's apostrophe taken off",
+   "class": "name",
+   "safe": true,
+   "label": "{stem}, the name",
+   "terminal": true,
+   "slot": 0
+  },
+  {
+   "suffix": "'yse",
+   "add": "",
+   "pos": [
+    "name"
+   ],
+   "note": "the copula -yse after a name's apostrophe taken off",
+   "class": "name",
+   "safe": true,
+   "label": "{stem}, the name",
+   "terminal": true,
+   "slot": 0
+  },
+  {
+   "suffix": "’yse",
+   "add": "",
+   "pos": [
+    "name"
+   ],
+   "note": "the copula -yse after a name's apostrophe taken off",
+   "class": "name",
+   "safe": true,
+   "label": "{stem}, the name",
+   "terminal": true,
+   "slot": 0
+  },
+  {
+   "suffix": "'tur",
+   "add": "",
+   "pos": [
+    "name"
+   ],
+   "note": "the copula -tur after a name's apostrophe taken off",
+   "class": "name",
+   "safe": true,
+   "label": "{stem}, the name",
+   "terminal": true,
+   "slot": 0
+  },
+  {
+   "suffix": "’tur",
+   "add": "",
+   "pos": [
+    "name"
+   ],
+   "note": "the copula -tur after a name's apostrophe taken off",
+   "class": "name",
+   "safe": true,
+   "label": "{stem}, the name",
+   "terminal": true,
+   "slot": 0
+  },
+  {
+   "suffix": "'müş",
+   "add": "",
+   "pos": [
+    "name"
+   ],
+   "note": "the copula -müş after a name's apostrophe taken off",
+   "class": "name",
+   "safe": true,
+   "label": "{stem}, the name",
+   "terminal": true,
+   "slot": 0
+  },
+  {
+   "suffix": "’müş",
+   "add": "",
+   "pos": [
+    "name"
+   ],
+   "note": "the copula -müş after a name's apostrophe taken off",
+   "class": "name",
+   "safe": true,
+   "label": "{stem}, the name",
+   "terminal": true,
+   "slot": 0
+  },
+  {
+   "suffix": "'se",
+   "add": "",
+   "pos": [
+    "name"
+   ],
+   "note": "the copula -se after a name's apostrophe taken off",
+   "class": "name",
+   "safe": true,
+   "label": "{stem}, the name",
+   "terminal": true,
+   "slot": 0
+  },
+  {
+   "suffix": "’se",
+   "add": "",
+   "pos": [
+    "name"
+   ],
+   "note": "the copula -se after a name's apostrophe taken off",
+   "class": "name",
+   "safe": true,
+   "label": "{stem}, the name",
+   "terminal": true,
+   "slot": 0
+  },
+  {
+   "suffix": "'du",
+   "add": "",
+   "pos": [
+    "name"
+   ],
+   "note": "the copula -du after a name's apostrophe taken off",
+   "class": "name",
+   "safe": true,
+   "label": "{stem}, the name",
+   "terminal": true,
+   "slot": 0
+  },
+  {
+   "suffix": "’du",
+   "add": "",
+   "pos": [
+    "name"
+   ],
+   "note": "the copula -du after a name's apostrophe taken off",
+   "class": "name",
+   "safe": true,
+   "label": "{stem}, the name",
+   "terminal": true,
+   "slot": 0
+  },
+  {
+   "suffix": "'dı",
+   "add": "",
+   "pos": [
+    "name"
+   ],
+   "note": "the copula -dı after a name's apostrophe taken off",
+   "class": "name",
+   "safe": true,
+   "label": "{stem}, the name",
+   "terminal": true,
+   "slot": 0
+  },
+  {
+   "suffix": "’dı",
+   "add": "",
+   "pos": [
+    "name"
+   ],
+   "note": "the copula -dı after a name's apostrophe taken off",
+   "class": "name",
+   "safe": true,
+   "label": "{stem}, the name",
+   "terminal": true,
+   "slot": 0
+  },
+  {
+   "suffix": "'sa",
+   "add": "",
+   "pos": [
+    "name"
+   ],
+   "note": "the copula -sa after a name's apostrophe taken off",
+   "class": "name",
+   "safe": true,
+   "label": "{stem}, the name",
+   "terminal": true,
+   "slot": 0
+  },
+  {
+   "suffix": "’sa",
+   "add": "",
+   "pos": [
+    "name"
+   ],
+   "note": "the copula -sa after a name's apostrophe taken off",
+   "class": "name",
+   "safe": true,
+   "label": "{stem}, the name",
+   "terminal": true,
+   "slot": 0
+  },
+  {
+   "suffix": "'tu",
+   "add": "",
+   "pos": [
+    "name"
+   ],
+   "note": "the copula -tu after a name's apostrophe taken off",
+   "class": "name",
+   "safe": true,
+   "label": "{stem}, the name",
+   "terminal": true,
+   "slot": 0
+  },
+  {
+   "suffix": "’tu",
+   "add": "",
+   "pos": [
+    "name"
+   ],
+   "note": "the copula -tu after a name's apostrophe taken off",
+   "class": "name",
+   "safe": true,
+   "label": "{stem}, the name",
+   "terminal": true,
+   "slot": 0
+  },
+  {
+   "suffix": "'dü",
+   "add": "",
+   "pos": [
+    "name"
+   ],
+   "note": "the copula -dü after a name's apostrophe taken off",
+   "class": "name",
+   "safe": true,
+   "label": "{stem}, the name",
+   "terminal": true,
+   "slot": 0
+  },
+  {
+   "suffix": "’dü",
+   "add": "",
+   "pos": [
+    "name"
+   ],
+   "note": "the copula -dü after a name's apostrophe taken off",
+   "class": "name",
+   "safe": true,
+   "label": "{stem}, the name",
+   "terminal": true,
+   "slot": 0
+  },
+  {
+   "suffix": "'di",
+   "add": "",
+   "pos": [
+    "name"
+   ],
+   "note": "the copula -di after a name's apostrophe taken off",
+   "class": "name",
+   "safe": true,
+   "label": "{stem}, the name",
+   "terminal": true,
+   "slot": 0
+  },
+  {
+   "suffix": "’di",
+   "add": "",
+   "pos": [
+    "name"
+   ],
+   "note": "the copula -di after a name's apostrophe taken off",
+   "class": "name",
+   "safe": true,
+   "label": "{stem}, the name",
+   "terminal": true,
+   "slot": 0
+  },
+  {
+   "suffix": "'tı",
+   "add": "",
+   "pos": [
+    "name"
+   ],
+   "note": "the copula -tı after a name's apostrophe taken off",
+   "class": "name",
+   "safe": true,
+   "label": "{stem}, the name",
+   "terminal": true,
+   "slot": 0
+  },
+  {
+   "suffix": "’tı",
+   "add": "",
+   "pos": [
+    "name"
+   ],
+   "note": "the copula -tı after a name's apostrophe taken off",
+   "class": "name",
+   "safe": true,
+   "label": "{stem}, the name",
+   "terminal": true,
+   "slot": 0
+  },
+  {
+   "suffix": "'ti",
+   "add": "",
+   "pos": [
+    "name"
+   ],
+   "note": "the copula -ti after a name's apostrophe taken off",
+   "class": "name",
+   "safe": true,
+   "label": "{stem}, the name",
+   "terminal": true,
+   "slot": 0
+  },
+  {
+   "suffix": "’ti",
+   "add": "",
+   "pos": [
+    "name"
+   ],
+   "note": "the copula -ti after a name's apostrophe taken off",
+   "class": "name",
+   "safe": true,
+   "label": "{stem}, the name",
+   "terminal": true,
+   "slot": 0
+  },
+  {
+   "suffix": "'tü",
+   "add": "",
+   "pos": [
+    "name"
+   ],
+   "note": "the copula -tü after a name's apostrophe taken off",
+   "class": "name",
+   "safe": true,
+   "label": "{stem}, the name",
+   "terminal": true,
+   "slot": 0
+  },
+  {
+   "suffix": "’tü",
+   "add": "",
+   "pos": [
+    "name"
+   ],
+   "note": "the copula -tü after a name's apostrophe taken off",
    "class": "name",
    "safe": true,
    "label": "{stem}, the name",
