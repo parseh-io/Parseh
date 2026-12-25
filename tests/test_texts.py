@@ -182,7 +182,7 @@ class Job(Tree):
         syncunits.SHELVES["texts"] = texts.STORE
         asked = []
 
-        def gloss_sentences(code, gloss, sentences, source, variety=None):
+        def gloss_sentences(code, gloss, sentences, source, variety=None, again=False):
             asked.append((code, gloss, list(sentences), source, variety))
             return None
         t = texts.new_text("Sono qui. Tu dove sei?", "it", "en")

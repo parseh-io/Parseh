@@ -316,6 +316,9 @@ FORMATS = {
                       "the translated sentences, as Parseh builds them (corpus/)"),
     "parseh-components": ("lib/getdecomposition.py", "PACK_FORMAT",
                           "the parts Chinese characters and kanji are built from (components/)"),
+    # Parseh's own glossing of a book or a video (a0.8.7, lib/glossjob.py): what it glossed, how, and what is left
+    "parseh-glossing": ("lib/glossjob.py", "RECORD_V",
+                        "what Parseh itself glossed in a book or a video, and how (its glossing.json)"),
     # the Words door's learning state (a0.8.7; it was in no list before)
     "parseh-words": ("lib/wordstore.py", "WORDS_FORMAT",
                      "the words you study: each pair's schedule, sets, sentences and undo copies (words/)"),
