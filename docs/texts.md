@@ -11,8 +11,9 @@ sentence comes again: in another text, or in a dictionary entry's examples (the 
 
 ## What a text is
 
-- **One small JSON file** per text: `texts/<key>/<id>.json`, where `<key>` is the language's key (`persian`,
-  `arabic-egyptian` for a variety: `languages.json`'s `key`) and `<id>` is 12 hex characters, random, made once.
+- **One small JSON file** per text: `texts/<folder>/<id>.json`, where `<folder>` is the language's folder (`persian`,
+  as books use it), and `<folder>-<variety>` for a variety (`arabic-egy`). `<id>` is 12 hex characters, random,
+  made once.
   - The fields:
     - `v`: 1, the format.
     - `id`.
@@ -51,7 +52,7 @@ sentence comes again: in another text, or in a dictionary entry's examples (the 
 - **One file per sentence glossed:** `texts/sentences/<code>-<gloss>/<hash>.json` with:
   - `v`: 1.
   - `s`: the sentence.
-  - `chunks`: a list of `{fa, tr?, voc?, en, tl?, words?, doubt?}`, the same chunk record a video's caption holds
+  - `chunks`: a list of `{fa, kana?, tr?, voc?, en, tl?, words?, doubt?}`, the same chunk record a video's caption holds
     (`annotations.json`), so the player's row draws it as it is. `doubt` is that chunk's stored doubt record
     (`glossing.json`'s `evidence.en.doubt`, dv 1), or absent; the quiet mark and the review door read it there, as on
     a book or a video. `chunks` may be empty.
@@ -147,13 +148,21 @@ texts.gloss_sentences(code, gloss, sentences, source) -> job or task id
                                                           # those not in the store, here (Parseh's engine) or as a
                                                           # `gloss` job with {"surface": "sentences", "code", "gloss",
                                                           # "sentences": [...], "source"}
+texts.name_sentences(code, gloss, hashes, source)        # an entry names these (refreshed when it is kept again)
+texts.unname(code, gloss, source)                        # the entry is gone: it names nothing
 texts.sources(code, gloss, hash) -> ["dictionary:…", "text:…"]   # who names it: the tidy-up keeps it while any does
+texts.tidy(now=None) -> ["<code>-<gloss>/<hash>", ...]   # the daily tidy-up: what it removed here
 ```
 
 - A dictionary entry names its sentences in its own file (the Dictionary door's), never in a text. The shelf lists
   only `texts/<key>/*.json`.
-- `source` is kept in a small index beside the store (`texts/sentences/<code>-<gloss>/sources.json`, not synced:
-  each computer works it out from its texts and entries).
+- `code` is the sentence's key code, `texts.code_of(code, variety)` (`ar.egy` for a variety).
+- `source` is kept in a small index beside the store: `texts/sentences/<code>-<gloss>/sources.json`, holding
+  `{"sources": {source: [hash, ...]}, "unnamed": {hash: since}}`. It is not synced: each install keeps its own.
+  A text's sentences are counted from the texts themselves, never from the index.
+- `gloss_sentences` glosses one sentence per call to the engine, so a shared record never depends on the sentences
+  asked with it. It answers None where every sentence is kept already, and raises where this computer cannot gloss
+  the pair: the page then sends the `gloss` job.
 
 ## Every language of the registry
 
