@@ -22,7 +22,15 @@ const td = new TextDecoder();
 const SHOTS = Deno.env.get('SHOTS') || '';
 const errors = [];
 // the gear drawn where it stays (the page lays its bar out after it is ready; a sideways book brings it back on scroll)
-const gearStill = page => still(() => page.locator('[data-parseh-gear]').first().boundingBox(), 'the gear ⚙ drawn in its place', {quiet: 300, ms: 10000});
+// and nothing laid over its middle any more (the first load of a sideways book draws something over it for a moment)
+const gearStill = async page => {
+  await still(() => page.locator('[data-parseh-gear]').first().boundingBox(), 'the gear ⚙ drawn in its place', {quiet: 300, ms: 10000});
+  await until(() => page.evaluate(() => {
+    const g = document.querySelector('[data-parseh-gear]'), b = g && g.getBoundingClientRect();
+    const t = b && document.elementFromPoint(b.x + b.width / 2, b.y + b.height / 2);
+    return !!t && (g === t || g.contains(t));
+  }), 'the gear ⚙ is what is under its middle', {ms: 10000});
+};
 async function run(args) {
   const o = await new Deno.Command(PY, {args, cwd: ROOT, stdout: 'piped', stderr: 'piped'}).output();
   return {code: o.code, out: td.decode(o.stdout), err: td.decode(o.stderr)};
