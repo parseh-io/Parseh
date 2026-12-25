@@ -9223,7 +9223,8 @@ $('#rgans').addEventListener('input', rgDisarm);
    repaintChunks).  On a device (the app mode) the server answers that it runs none of it, and the way is not
    offered: the sheet is the LLM's alone, as before. */
 var RGOWN = {way: 'llm', on: false, can: false, job: null, timer: null, painted: {}, seen: false};
-try { if (localStorage.getItem('parseh.glossway') === 'own') RGOWN.way = 'own'; } catch (e) {}
+// a person's own choice stands; with none, the default the server says for the pair (lib/glossquality.py, a0.8.7)
+try { const w = localStorage.getItem('parseh.glossway'); if (w === 'own' || w === 'llm') { RGOWN.way = w; RGOWN.chose = true; } } catch (e) {}
 // a device's browser: the mobile layer of a page the computer serves (lib/parseh.js puts it on <html>)
 const rgDevice = () => document.documentElement.dataset.mode === 'mobile';
 async function rgOwnPost(what, body) {
@@ -9240,7 +9241,7 @@ function rgWay(w, keep) {
   // a device's browser has Parseh's way alone (the one switch: glossjob.DEVICE_BROWSER_STRETCH), and chooses nothing
   if (rgDevice() && RGOWN.on) { w = 'own'; keep = true; }
   RGOWN.way = w === 'own' && RGOWN.on ? 'own' : 'llm';
-  if (!keep) try { localStorage.setItem('parseh.glossway', RGOWN.way); } catch (e) {}
+  if (!keep) { RGOWN.chose = true; try { localStorage.setItem('parseh.glossway', RGOWN.way); } catch (e) {} }
   const own = RGOWN.way === 'own';
   for (const [id, on] of [['#rgwayllm', !own], ['#rgwayown', own]]) {
     $(id).classList.toggle('on', on);
@@ -9257,7 +9258,8 @@ function rgWay(w, keep) {
 // what is installed for the book's language, in the server's words, and where to get more
 function rgOwnSay(inst) {
   const box = $('#rgownsay');
-  box.textContent = (inst.say || '') + ' ';
+  // what was measured for the pair, only where it was (lib/glossquality.json)
+  box.textContent = (inst.say || '') + ' ' + (inst.measured ? 'Measured: ' + inst.measured + ' ' : '');
   // a device installs nothing for glossing: its computer does the work, so no door of Settings is named
   if (inst.device) return;
   if (!inst.can && RGOWN.sends) box.appendChild(document.createTextNode('It can be sent to a computer of yours that has it. '));
@@ -9315,7 +9317,7 @@ async function rgOwnLoad() {
   rgOwnSay(j.installed || {});
   // a job sent from here and not ended yet is followed again; one that ended is not shown: the page loaded since
   if (j.lent && !RGOWN.lent && (j.lent.state === 'waiting' || j.lent.state === 'taken')) rgOwnLent(j.lent);
-  rgWay(RGOWN.way, true);
+  rgWay(RGOWN.chose ? RGOWN.way : ((j.installed && j.installed.way) || 'llm'), true);
   rgOwnTake(j.job);
 }
 async function rgOwnPoll() {

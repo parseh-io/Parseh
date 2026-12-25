@@ -7216,7 +7216,8 @@
      drawn again in place (rgRedraw), as an LLM's are.  On a device (the app mode) the server says it runs none of
      it, and the panel is the LLM's alone. */
   var OWN = {way: 'llm', on: false, can: false, job: null, timer: 0, seen: {}, first: true};
-  try { if (localStorage.getItem('parseh.glossway') === 'own') OWN.way = 'own'; } catch (e) {}
+  // a person's own choice stands; with none, the default the server says for the pair (lib/glossquality.py, a0.8.7)
+  try { var gw = localStorage.getItem('parseh.glossway'); if (gw === 'own' || gw === 'llm') { OWN.way = gw; OWN.chose = true; } } catch (e) {}
   function ownAsk(what, body) {
     body = body || {};
     body.video = CFG.id;
@@ -7232,7 +7233,7 @@
     // a device's browser has Parseh's way alone, and chooses nothing
     if (mobileMode() && OWN.on) { w = 'own'; keep = true; }
     OWN.way = w === 'own' && OWN.on ? 'own' : 'llm';
-    if (!keep) try { localStorage.setItem('parseh.glossway', OWN.way); } catch (e) {}
+    if (!keep) { OWN.chose = true; try { localStorage.setItem('parseh.glossway', OWN.way); } catch (e) {} }
     var own = OWN.way === 'own';
     [['#rgwayllm', !own], ['#rgwayown', own]].forEach(function (p) {
       $(p[0]).classList.toggle('on', p[1]);
@@ -7248,7 +7249,8 @@
   }
   function ownSay(inst) {
     var box = $('#rgownsay');
-    box.textContent = (inst.say || '') + ' ';
+    // what was measured for the pair, only where it was (lib/glossquality.json)
+    box.textContent = (inst.say || '') + ' ' + (inst.measured ? 'Measured: ' + inst.measured + ' ' : '');
     // a device installs nothing for glossing: its computer does the work, so no door of Settings is named
     if (inst.device) return;
     if (!inst.can && OWN.sends) box.appendChild(document.createTextNode('It can be sent to a computer of yours that has it. '));
@@ -7317,7 +7319,7 @@
         $('#rgownnote').textContent = "A computer of yours writes the glosses, by the same rules as an LLM's answer; it goes " +
           'on if you close this panel or the page, and they come back here by themselves.';
       ownSay(j.installed || {});
-      ownWay(OWN.way, true);
+      ownWay(OWN.chose ? OWN.way : ((j.installed && j.installed.way) || 'llm'), true);
       ownTake(j.job);
     });
   }

@@ -320,6 +320,29 @@ phrase, kept only by `same_meaning`, never on a `span` (the translation's own wo
 at every size, and smoothing only a chunk whose every unit is sure was worse too: fa-en 3 better, 8 worse, fa-it 3
 better, 5 worse on the chunks it changed).
 
+## What was measured (lib/glossquality.json)
+
+One data file ships with Parseh and says what Parseh's own glossing was measured to give: a row per language pair
+and set of parts. `lib/glossquality.py` reads it and nothing else does.
+
+```json
+{"v": 1, "rows": [{"pair": "fa-en", "variety": null, "parts": ["dictionary", "analyzer", "translator"],
+                   "set": "sentences of books", "chunks": 150, "right": 84, "usable": 44, "wrong": 22,
+                   "default": true}]}
+```
+
+- A row is **reached** when every part it names is installed for the pair. The measure said is the reached row with
+  the most parts (`glossquality.reached`, `said`): *On 150 chunks of sentences of books, with dictionaries, the word
+  analyzer and a translator: 84 right, 44 usable, 22 wrong.* A pair with no row reached is said nothing about.
+- **The default way** (`glossquality.way`) is Parseh itself where a reached row is marked `default`, the LLM
+  elsewhere. A person's own choice on a glossing sheet (`parseh.glossway` in the browser) always stands.
+- A variety has its own rows. With none, the language's rows stand for it.
+- `glossjob.installed` carries `measured` (the words), `measures` (every row of the pair) and `way` to the pages: the
+  reader's and the player's glossing sheets, and Settings → Reading help's *Glossing by Parseh*.
+- The rows are filled at integration from the final measures, and which count as the default is put to the owner
+  then. Until then the file has no rows and nothing changes. Tests read `tests/fixtures/glossquality.json`.
+- A reader takes the default once it is built again: the sheet's code is the book's own page (`lib/tex2html.py`).
+
 ## Each lane's own section
 
 Each lane documents its inside here, under its heading, once it has merged this contract.

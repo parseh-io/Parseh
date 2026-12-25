@@ -130,8 +130,15 @@ def installed(code, gloss, variety=None):
         say += _counts_line(code, gloss)
     else:
         say = "For %s no dictionary is installed, so Parseh cannot gloss it yet." % pair
+    # what was measured (lib/glossquality.json, part D): said only where a row exists; the default way from it
+    import glossquality
+    row = glossquality.reached(L.code, gloss, names, variety) if can else None
     return {"can": can, "levels": names, "have": _join(have), "missing": _join(missing), "say": say,
-            "pair": pair, "json": j}
+            "pair": pair, "json": j,
+            "measured": glossquality.said(row, _LEVEL_WORDS),
+            "measures": [dict(r, said=glossquality.said(r, _LEVEL_WORDS))
+                         for r in glossquality.of_pair(L.code, gloss, variety)],
+            "way": glossquality.way(L.code, gloss, names, variety) if can else "llm"}
 
 
 SIZE_WORDS = {"small": "small", "medium": "medium", "large": "large", "own": "a file of your own"}
