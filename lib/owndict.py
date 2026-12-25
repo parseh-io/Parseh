@@ -185,6 +185,15 @@ def path_for(key):
     return os.path.join(_dict_dir(), "%s.own.%s.db" % (code, (x or {}).get("key", "")))
 
 
+def whole_only(key):
+    """May an entry of this source be carried only whole, with its credit, or not at all?  True for a source whose
+    licence forbids derivatives (the Ministry's, CC BY-ND 3.0 TW): a pack, an export or a synced record that would
+    carry a cut gloss of it carries nothing of it (the coordinator's ruling of 12-25).  No code path carries an own
+    sense out of this computer today (tests/test_owndict_moe.py fails the day one does)."""
+    _code, x = declared(key)
+    return "-ND" in ((x or {}).get("credit") or {}).get("licence", "").upper().replace(" ", "-")
+
+
 def _download(key):
     code, x = declared(key)
     ext = {"wikimedia-dump": ".xml.bz2", "wordnet-lmf": ".xml", "wikidata-lexemes": ".json.bz2", "moe-revised": ".zip"}.get((x or {}).get("format"), ".jsonl.gz")

@@ -112,5 +112,36 @@ class Ministry(Own):
         got = resolve.find("zh", "声", sources=["zh.moe"], analyze=False)
         self.assertEqual([(c["headword"], c["how"][-1]["step"]) for c in got], [("声", "as-written"), ("聲", "pointer")])
 
+
+class CarriedWholeOrNotAtAll(unittest.TestCase):
+    """The coordinator's ruling of 12-25 (the owner may change it: the rights are his): a Ministry entry is never cut,
+    reworded, merged or translated where it is stored or sent; a pack, an export or a synced record carries it whole
+    with its credit, or nothing of it.  Today no code path copies an own dictionary's sense into any of them: these
+    tests fail the day one does, so that it is built with the rule."""
+
+    LIB = os.path.join(os.path.dirname(HERE), "lib")
+
+    def test_a_no_derivatives_source_is_carried_whole_only(self):
+        self.assertTrue(owndict.whole_only("zh.moe"))
+        self.assertFalse(owndict.whole_only("zh.wiktionary"))
+        self.assertFalse(owndict.whole_only("tr.kenet"))
+
+    def test_no_pack_export_or_sync_module_reads_an_own_dictionary(self):
+        import re
+        for name in ("wordpack", "wordstore", "wordgen", "bundle", "shelf", "syncunits", "wholebackup"):
+            with open(os.path.join(self.LIB, name + ".py"), encoding="utf-8") as fh:
+                src = fh.read()
+            self.assertIsNone(re.search(r"\bowndict\b|\bresolve\.find\b", src),
+                              "%s reads an own dictionary: carry a whole_only source whole or not at all" % name)
+
+    def test_the_glossing_record_that_keeps_a_chosen_definition_stays_on_this_computer(self):
+        # glossing.json keeps a chunk's words with the sense chosen, its definition whole: never bundled, never synced
+        import bundle
+        import syncunits
+        for kind, mode in (("book", "text"), ("book", "full"), ("video", "full")):
+            self.assertFalse(bundle._owned(kind, "glossing.json", mode), (kind, mode))
+        self.assertIn("glossing.json", syncunits._DERIVED_TOP["book"])
+        self.assertIn("glossing.json", syncunits._DERIVED_TOP["video"])
+
 if __name__ == "__main__":
     unittest.main()

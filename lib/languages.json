@@ -961,7 +961,7 @@
        "kept": 59645952,
        "example": ["想", "思索、思考。如：「想辦法」、「想不出所以然」。元．馬致遠〈夜行船．酒病花愁何日徹套．離亭宴煞〉：「煮酒燒紅葉，想人生有限杯，渾幾個重陽節。」"],
        "credit": {"by": "中華民國教育部（Ministry of Education, R.O.C.）。《重編國語辭典修訂本》（版本編號：2015_20260929）網址：http://dict.revised.moe.edu.tw/", "home": "http://dict.revised.moe.edu.tw/", "licence": "CC BY-ND 3.0 TW",
-                  "note": "The Ministry's terms of use (公眾授權使用說明): no entry's headword, radical, strokes, glyph, reading or definition may be changed or converted to simplified characters; Parseh stores and shows each entry as written, in traditional characters, and finds it from simplified through the query's spellings only."}}
+                  "note": "The licence: 創用 CC－姓名標示－禁止改作 臺灣 3.0 版授權條款 (Creative Commons Attribution-NoDerivs 3.0 Taiwan, http://creativecommons.org/licenses/by-nd/3.0/tw/legalcode). The Ministry's terms of use (《重編國語辭典修訂本》公眾授權使用說明) say: 「使用者對於《重編國語辭典修訂本》個別條目的詞目、部首、筆畫、字形、音讀及釋義等內容不得為任何修改，或轉為簡化字。」 (A user may make no change to an entry's headword, radical, strokes, glyph, reading or definition, nor convert it to simplified characters.) And: 「使用者利用教育部公眾授權之《重編國語辭典修訂本》資料與素材，無論再散布與否，都必須完整保留本使用說明，並確認資料版本訊息」 (Whoever uses the data, whether they redistribute it or not, must keep these terms of use whole and state the version of the data.) Parseh fetches the file from the Ministry on each computer, stores and shows each entry as written, in traditional characters, and finds it from simplified through the query's spellings only; nothing of it is carried out of the computer, and where a pack or an export ever does, it carries the whole entry with this credit or nothing (owndict.whole_only)."}}
     ],
     "examples": {
       "dict": ["书", "shū", "noun", ["book", "letter, document"]],
