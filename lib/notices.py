@@ -360,6 +360,19 @@ def sound_list_works(who):
     return out
 
 
+def note_html(text):
+    """A credit's note as HTML: escaped, and each web address in it a link whose text may break after a slash, so
+    a long address (zh.moe's terms of use, 89 characters) never draws a phone's page wider than its screen."""
+    import re
+    out, at = [], 0
+    for m in re.finditer(r"https?://[^\s<>\"]+[^\s<>\".,;:)]", text):
+        u = m.group(0)
+        out.append(esc(text[at:m.start()]))
+        out.append('<a href="%s" rel="noopener" target="_blank">%s</a>' % (esc(u), "/<wbr>".join(esc(x) for x in u.split("/"))))
+        at = m.end()
+    return "".join(out) + esc(text[at:])
+
+
 def own_dict_credits():
     """{"own:<code>.<key>": (whose, licence)} for each dictionary in its own language a language declares
     (lib/owndict.py, a0.8.7)."""
@@ -371,7 +384,7 @@ def own_dict_credits():
             # a note beside the credit: KeNet's two licence statements, both shown
             out["own:%s.%s" % (code, x["key"])] = (
                 "%s, by %s%s" % (esc(x.get("name") or x["key"]), esc(cr.get("by", "")),
-                                 (" (%s)" % esc(cr["note"])) if cr.get("note") else ""),
+                                 (" (%s)" % note_html(cr["note"])) if cr.get("note") else ""),
                 licence_link(cr.get("licence", "")))
     return out
 
@@ -410,7 +423,7 @@ def own_dict_works(who):
                     "proverbs Parseh chooses a word&rsquo;s meaning from, with their examples and synonyms. "
                     "Its translations into other languages are not read. Fetched from %s.%s"
                     % (name, name, where,
-                       (" " + esc((x.get("credit") or {})["note"])) if (x.get("credit") or {}).get("note") else ""))
+                       (" " + note_html((x.get("credit") or {})["note"])) if (x.get("credit") or {}).get("note") else ""))
             out.append(work("%s: %s" % (x.get("name") or x["key"], x.get("what") or "a dictionary"), what, *who[key]))
     return out
 
