@@ -1124,7 +1124,41 @@ def senses(code, gloss, text, variety=None, kind=None):
         h = c.execute("SELECT id FROM head WHERE text = ?", (text,)).fetchone()
         if not h:
             return []
-        return [_sense_dict(c, r) for r in c.execute("SELECT * FROM sense WHERE head_id = ? ORDER BY n", (h[0],))]
+        out = [_sense_dict(c, r) for r in c.execute("SELECT * FROM sense WHERE head_id = ? ORDER BY n", (h[0],))]
+    for s in out:
+        # WHICH DICTIONARY a sense came from, for its credit (dict_credit): the bilingual one read for this language
+        # (dict/<key>.db, a variety's own where it has one), the English tables' (dict/en.db); not stored, so a
+        # lexicon compiled before it needs nothing
+        d = _SENSE_DICT.get(s.get("origin"))
+        if d is not None:
+            s["dict"] = d or key
+    return out
+
+
+_SENSE_DICT = {"bilingual": "", "en": "en"}     # "": the language's own bilingual dictionary
+
+
+def dict_credit(code):
+    """THE CREDIT OF A BILINGUAL DICTIONARY (dict/<code>.db, "fa", "ar.egy", "en"), in owndict.credit's shape, from the
+    file's own meta: {"key", "name" (its source), "home" (its url), "licence"}, empty fields left out; None where no
+    such dictionary is here.  A book or bundle that quotes a sense whose "dict" names it says whose text it is."""
+    import lookup
+    if not code:
+        return None
+    path = lookup.path_for(code)
+    if not os.path.exists(path):
+        return None
+    try:
+        c = sqlite3.connect("file:%s?mode=ro" % path, uri=True)
+        try:
+            meta = dict(c.execute("SELECT key, value FROM meta").fetchall())
+        finally:
+            c.close()
+    except sqlite3.Error:
+        return None
+    out = {"key": code, "name": meta.get("source") or code}
+    out.update({k: meta[m] for k, m in (("home", "url"), ("licence", "licence")) if meta.get(m)})
+    return out
 
 
 EARNING_BANDS = 5          # the frequency bands the earning's questions are drawn across

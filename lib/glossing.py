@@ -1595,7 +1595,8 @@ def _word(u, best, cands, chose, endings, upos):
                                     and "unit" in kinds)
     return {"span": list(u["span"]), "unit": u, "lemma": u["lemma"], "upos": upos, "confirmed": confirmed,
             "sense": ({"id": sense["id"], "definition": sense["definition"], "labels": sense["labels"],
-                       "source": sense["origin"], "entry": sense.get("entry", ""), "line": sense.get("line", -1)}
+                       "source": sense["origin"], "entry": sense.get("entry", ""), "line": sense.get("line", -1),
+                       **({"dict": sense["dict"]} if sense.get("dict") else {})}
                       if sense else None),     # entry, line: where in which dictionary, what a stored word keeps
             #                                    (the id is this lexicon's row, renumbered when a head is compiled again)
             "equivalent": best["eq"]["text"] if best else "",

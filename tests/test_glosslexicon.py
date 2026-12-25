@@ -647,5 +647,41 @@ class Compile(unittest.TestCase):
         self.assertEqual(LX.short_items("plural of کتاب"), [])
 
 
+class TheBilingualDictionaryIsNamed(unittest.TestCase):
+    """A0.8.7, the coordinator's credit ruling: what a glossing record keeps of a bilingual sense names WHICH
+    dictionary it came from ("dict": the file's code, dict/<code>.db), and glosslexicon.dict_credit(code) gives that
+    dictionary's credit in owndict.credit's shape, read from the file's own meta, so a book that quotes it says whose."""
+
+    def test_the_kept_sense_names_its_dictionary(self):
+        sys.path.insert(0, os.path.join(ROOT, "tests"))
+        from installed import needs_dictionaries
+        needs_dictionaries(self, "fa", "en")
+        import glossing, glossjob
+        g = glossing.read_sentence("fa", "en", "کتاب را روی میز گذاشتم", levels=["dictionary"])
+        bi = [w for w in g["words"] if (w.get("sense") or {}).get("source") == "bilingual"]
+        self.assertTrue(bi, [w.get("sense") for w in g["words"]])
+        for w in bi:
+            self.assertEqual(w["sense"].get("dict"), "fa", w["sense"])
+            self.assertEqual(glossjob.slim_word(w)["sense"].get("dict"), "fa")
+
+    def test_the_credit_is_the_file_s_own(self):
+        from unittest import mock
+        import lookup
+        with tempfile.TemporaryDirectory() as td:
+            c = sqlite3.connect(os.path.join(td, "fa.db"))
+            c.execute("CREATE TABLE meta (key TEXT, value TEXT)")
+            c.executemany("INSERT INTO meta VALUES (?, ?)", [
+                ("source", "Wiktionary, extracted by kaikki.org (wiktextract)"), ("licence", "CC BY-SA 4.0"),
+                ("url", "https://kaikki.org/x.jsonl"), ("built", "2026-12-07")])
+            c.commit()
+            c.close()
+            with mock.patch.object(lookup, "DICT_DIR", td):
+                self.assertEqual(LX.dict_credit("fa"), {
+                    "key": "fa", "name": "Wiktionary, extracted by kaikki.org (wiktextract)",
+                    "home": "https://kaikki.org/x.jsonl", "licence": "CC BY-SA 4.0"})
+                self.assertIsNone(LX.dict_credit("tr"))      # no dictionary here
+                self.assertIsNone(LX.dict_credit(""))
+
+
 if __name__ == "__main__":
     unittest.main()

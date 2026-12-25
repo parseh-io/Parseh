@@ -401,7 +401,7 @@ def _sense_kept(s):
     if not isinstance(s, dict):
         return s
     if "entry" in s:
-        return {k: s[k] for k in ("source", "entry", "line") if k in s}
+        return {k: s[k] for k in ("source", "entry", "line", "dict") if k in s}     # dict: whose (its credit)
     return {k: s[k] for k in ("source", "definition") if k in s}
 
 
