@@ -46,8 +46,9 @@ A RECORD LEFT RUNNING THAT NO RESUMER TAKES is closed: if what it was to make (`
 task, it is `done` ("recovered"); otherwise `stopped`, with a sentence that says what stopped ("Stopped when Parseh
 closed — 40 % was done").  A module may say it in its own words when it reads the record (lib/appadd.py does).
 
-WHERE: config/tasks/ beside lib/drafts.py's store, so every harness that points drafts.STORE into its tree (they
-all must: tests/test_harness_stores.py) has its tasks there too.  STORE, when set, is the folder itself.
+WHERE: config/tasks/, the folder STORE names: a module constant, so tests/test_harness_stores.py asks every harness
+to point it (a0.8.7: a folder the check could not see was written into a checkout by unit runs).  Left at its default
+it still follows lib/drafts.py's store, so a harness that points only drafts.STORE has its tasks in its tree too.
 Nothing here syncs (config/tasks/ is no unit of lib/syncunits.py) and nothing is served.
 """
 
@@ -62,7 +63,8 @@ import background
 import drafts
 
 KEEP_DAYS = 7
-STORE = None                 # the folder; None: <drafts.STORE's folder>/tasks
+STORE = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "config", "tasks")   # the folder
+_DEFAULT_STORE = STORE
 ROOT = None                  # a function -> the toolbox's root, where a relative `expect` is (serve.py sets it)
 TASK_ID = "0123456789abcdef"
 LIVE = ("running", "waiting")
@@ -79,7 +81,9 @@ _LOAD = threading.Lock()
 
 
 def where():
-    return STORE or os.path.join(os.path.dirname(os.path.abspath(drafts.STORE)), "tasks")
+    if STORE and STORE != _DEFAULT_STORE:
+        return STORE
+    return os.path.join(os.path.dirname(os.path.abspath(drafts.STORE)), "tasks")
 
 
 def _root(root=None):

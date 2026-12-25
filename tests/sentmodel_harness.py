@@ -50,6 +50,8 @@ import glossjob                                     # noqa: E402
 glossjob.PACE_STORE = str(tmp / "config" / "glosspace.json")    # how long glossing took (a0.8.7)
 import drafts  # noqa: E402  the app mode's drafts kept on the server (lib/drafts.py, a0.7.1); the tasks beside them
 drafts.STORE = str(tmp / "config" / "drafts.json")
+import tasks                                        # noqa: E402
+tasks.STORE = str(tmp / "config" / "tasks")    # the tasks left open (a0.8.7: a constant the check sees)
 offline.DIGESTS = str(tmp / "config" / "digests.json")
 offline.WHERES = str(tmp / "config" / "wheres.json")
 prompts.STORE = str(tmp / "config" / "prompts.json")

@@ -6114,6 +6114,8 @@ import glossjob                                     # noqa: E402
 glossjob.PACE_STORE = os.path.join(config, "glosspace.json")    # how long glossing took (a0.8.7)
 import drafts  # the app mode's drafts kept on the server (lib/drafts.py, a0.7.1)
 drafts.STORE = os.path.join(config, "drafts.json")
+import tasks                                        # noqa: E402
+tasks.STORE = os.path.join(config, "tasks")    # the tasks left open (a0.8.7: a constant the check sees)
 import analysisconfig
 analysisconfig.STORE = os.path.join(config, "analysis.json")
 network.STORE = os.path.join(config, "network.json")

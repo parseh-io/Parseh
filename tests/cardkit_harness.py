@@ -165,6 +165,8 @@ def serve_it(tmp, port, no_ffmpeg, tray):
     glossjob.PACE_STORE = str(tmp / "config" / "glosspace.json")    # how long glossing took (a0.8.7)
     import drafts  # the app mode's drafts kept on the server (lib/drafts.py, a0.7.1)
     drafts.STORE = str(tmp / "config" / "drafts.json")
+    import tasks                                        # noqa: E402
+    tasks.STORE = str(tmp / "config" / "tasks")    # the tasks left open (a0.8.7: a constant the check sees)
     analysisconfig.STORE = str(tmp / "config" / "analysis.json")
     # and the door that says who may reach Parseh (lib/network.py): into
     # the temporary tree too, so a suite can neither read the owner's own
