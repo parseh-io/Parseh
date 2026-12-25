@@ -260,6 +260,11 @@ class GlossJob(unittest.TestCase):
         self.assertEqual(glossjob.duration(2 * 3600), "about 2 hours")
 
     def test_the_models_in_words(self):
+        # the jobs the installed writing model earned (_write_jobs reads the installed record) are not this test's:
+        # with the full set-up's model installed "asked for writing a chunk's gloss" was said here
+        p = mock.patch.object(glossjob, "_write_jobs", lambda c, g: [])
+        p.start()
+        self.addCleanup(p.stop)
         self.assertEqual(glossjob._sentence_words({"name": "multilingual MPNet", "kind": "light"}),
                          "a light sentence model (multilingual MPNet)")
         self.assertEqual(glossjob._sentence_words({"name": "LaBSE", "kind": "labse"}), "a sentence model (LaBSE)")

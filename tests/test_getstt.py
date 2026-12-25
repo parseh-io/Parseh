@@ -337,7 +337,10 @@ class NormalParseh(unittest.TestCase):
                     ROOT / "lib" / "ct2worker.py",
                     # a0.8.7: the Arabic vocaliser, loaded only by the analyzers' program (lib/analyzerworker.py) in
                     # its own environment, never by the server
-                    ROOT / "lib" / "vocaliser_rawi.py"}
+                    ROOT / "lib" / "vocaliser_rawi.py",
+                    # a0.8.7: the light sentence model's worker, a child of lib/glossmodelsent.py (subprocess.Popen),
+                    # in which onnxruntime is imported; never the server
+                    ROOT / "lib" / "glossmodelsentworker.py"}
         files = [ROOT / "serve.py"] + [p for d in ("lib", "youtube/lib", "markdown", "html-guide/engine")
                                        for p in sorted((ROOT / d).rglob("*.py"))]
         self.assertGreater(len(files), 100, "the scan found the server's modules")

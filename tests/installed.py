@@ -73,3 +73,15 @@ def needs_sentence_model(test):
         ok = False
     if not ok:
         test.skipTest("needs the installed sentence model (sentmodel/)")
+
+
+def needs_installed(test, *kinds):
+    """Each installed folder of `kinds` (tests/setups.py INSTALLED: analysis, stt, sentmodel, glossmodel, corpus,
+    mt) holds something, where the test reads it (the runner's sandbox shows the set-up's): for a test proved
+    only with those installed, not narrowed further.  In the bare set-up it skips and names what is missing."""
+    import sandbox
+    import setups
+    missing = [k for k in kinds if not setups._full(str(sandbox.place(k)))]
+    if missing:
+        test.skipTest("needs installed: %s (the full set-up)" % ", ".join(missing))
+
