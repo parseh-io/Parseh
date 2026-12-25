@@ -238,9 +238,9 @@ def starting(code, text, limit=STARTING_MAX):
             got = c.execute("SELECT id, word, pos, kind FROM entry WHERE folded >= ? AND folded < ? "
                             "ORDER BY length(folded), folded LIMIT ?", (f, f + "\uffff", limit * 3)).fetchall()
         for i, w, p, k in got:
-            if w in seen:
+            if (x["key"], w) in seen:           # once in each dictionary: every dictionary in its own right
                 continue
-            seen.add(w)
+            seen.add((x["key"], w))
             out.append({"id": od._id(code, x, i), "headword": w, "pos": p or "", "kind": k or "",
                         "source": "%s.%s" % (code, x["key"])})
     out.sort(key=lambda r: (len(r["headword"]), r["headword"]))
@@ -248,72 +248,127 @@ def starting(code, text, limit=STARTING_MAX):
 
 
 def _one_each(us):
-    """The longer entries once by headword (the Persian file has دست خوش as four pages' entries): the first."""
+    """The longer entries once by headword in each dictionary (the Persian file has دست خوش as four pages'
+    entries): the first.  Two dictionaries' entries of one headword are both kept, each in its own right."""
     seen, out = set(), []
     for u in us:
-        if u["headword"] not in seen:
-            seen.add(u["headword"])
+        if (u.get("source"), u["headword"]) not in seen:
+            seen.add((u.get("source"), u["headword"]))
             out.append(u)
     return out
 
 
+def _src_of(e):
+    return e.get("source") or str(e.get("id") or "").split(":")[0]
+
+
 def search(code, q):
-    """What the door finds for `q` in the language's own dictionaries (docs/dictionary.md "Finding a word")."""
+    """What the door finds for `q` in the language's own dictionaries (docs/dictionary.md "Finding a word").
+
+    EVERY DICTIONARY IN ITS OWN RIGHT (the owner, 2026-12-25): each installed dictionary is searched for itself,
+    in the registry's order, and its hits are given under its own name in `groups` -- none merged, none hidden, and
+    none left out because another dictionary has the word as written: a dictionary with no exact hit is still read
+    by form, through the analyzer and the endings, and its longer entries and its headwords that begin with `q` are
+    its own.  `entries`, `units` and `starting` are the groups' rows one after the other, each naming its source."""
     od = _owndict()
     code = base_code(code)
     q = unicodedata.normalize("NFC", (q or "").strip())[:120]
     ss = sources(code)
     out = {"ok": True, "lang": code, "q": q, "entries": [], "units": [], "starting": [], "sources": ss,
-           "tried": [], "missing": []}
+           "tried": [], "missing": [], "groups": []}
     if not q:
         return out
-    if not any(s["installed"] for s in ss):
+    have = [x for x in ss if x["installed"]]
+    if not have:
         out["missing"].append({"what": "dictionary", "why": "No dictionary in %s is here yet."
                                % languages.get_or_default(code).name})
         return out
-    seen = set()
+    names = {x["id"]: x["name"] for x in ss}
+    as_written = None
 
-    def add(es, via=None, how=""):
-        for e in es:
-            if e["id"] in seen:
-                continue
-            seen.add(e["id"])
-            b = _brief(e)
-            if via:
-                b["via"], b["how"] = via, how or b["how"]
-            out["entries"].append(b)
+    def form_rows():                             # another dictionary's own "form of" row, the device's means too
+        out_ = []
+        for e in as_written or ():
+            if e.get("via") == "form" and e.get("of"):
+                r = (e["of"], "%s lists %s as a form of %s" % (names.get(_src_of(e), _src_of(e)), q, e["of"]))
+                if r not in out_:
+                    out_.append(r)
+        return out_
+    ways = (("forms", True, form_rows),
+            ("analyzer", _has_analyzer(code), lambda: [(w, "the analyzer reads it as %s" % w)
+                                                       for w in _analyzer_lemmas(code, q)]),
+            ("bilingual", _has_bilingual(code), lambda: [(w, "the dictionary's look-up reads it as %s" % w)
+                                                         for w in _dictionary_lemmas(code, q)]),
+            ("endings", _has_rules(code), lambda: _ending_routes(code, q)))
+    # TEMPORARY, these four ways: the dict lane's one resolver "a written form -> the entries it may belong to"
+    # replaces them all once it is named (the owner's order of 2026-12-25); the door then keeps no look-up of its own
+    routes = {}                                  # each way's readings, asked once for every dictionary
 
-    add(od.entries(code, q, usual_first=False))
+    def routes_of(name, get):
+        if name not in routes:
+            routes[name] = [g if len(g) == 3 else tuple(g) + (0,) for g in get()]
+        return routes[name]
+
+    found = {}                                   # entries by form, asked once, shared out to the dictionaries
+
+    def entries_of(form):
+        if form not in found:
+            found[form] = od.entries(code, form, usual_first=False)
+        return found[form]
+
+    as_written = entries_of(q)
     out["tried"].append("as written")
-    if not out["entries"]:
-        ways = (("analyzer", _has_analyzer(code), lambda: [(w, "the analyzer reads it as %s" % w)
-                                                           for w in _analyzer_lemmas(code, q)]),
-                ("bilingual", _has_bilingual(code), lambda: [(w, "the dictionary's look-up reads it as %s" % w)
-                                                             for w in _dictionary_lemmas(code, q)]),
-                ("endings", _has_rules(code), lambda: _ending_routes(code, q)))
-        for name, have, get in ways:
-            if not have:
-                continue
-            out["tried"].append(name)
-            found_at = None
-            for got in get():
-                form, how, depth = got if len(got) == 3 else got + (0,)
-                if found_at is not None and depth > found_at:
-                    break               # the fewest endings taken off that find anything, as the readers' look-up
-                n = len(out["entries"])
-                add(od.entries(code, form, usual_first=False), via="lemma", how=how)
-                if len(out["entries"]) > n and found_at is None:
-                    found_at = depth
-            if out["entries"]:
-                break
-    us = od.units(code, q)
-    if not us and out["entries"]:
-        us = od.units(code, out["entries"][0]["headword"])
-    us = _one_each(us)
-    out["units"] = [{"id": u["id"], "headword": u["headword"], "kind": u["kind"], "pos": u.get("pos") or "",
-                     "source": u["source"]} for u in us[:UNITS_MAX]]
-    out["units_more"] = max(0, len(us) - UNITS_MAX)
-    out["starting"] = [s for s in starting(code, q) if s["id"] not in seen and s["headword"] != q]
+    all_units = od.units(code, q)
+    all_starting = starting(code, q, limit=STARTING_MAX * max(1, len(have)))
+    for src in have:
+        sid = src["id"]
+        g = {"source": sid, "name": src["name"], "licence": src["licence"], "url": src["url"],
+             "entries": [], "units": [], "starting": [], "tried": ["as written"]}
+        seen = set()
+
+        def add(es, via=None, how=""):
+            for e in es:
+                if _src_of(e) != sid or e["id"] in seen:
+                    continue
+                seen.add(e["id"])
+                b = _brief(e)
+                b["source"] = sid
+                if via:
+                    b["via"], b["how"] = via, how or b["how"]
+                g["entries"].append(b)
+
+        add(as_written)
+        if not g["entries"]:
+            for name, ok, get in ways:
+                if not ok:
+                    continue
+                g["tried"].append(name)
+                if name not in out["tried"]:
+                    out["tried"].append(name)
+                found_at = None
+                for form, how, depth in routes_of(name, get):
+                    if found_at is not None and depth > found_at:
+                        break           # the fewest endings taken off that find anything, as the readers' look-up
+                    n = len(g["entries"])
+                    add(entries_of(form), via="lemma", how=how)
+                    if len(g["entries"]) > n and found_at is None:
+                        found_at = depth
+                if g["entries"]:
+                    break
+        us = [u for u in all_units if u["source"] == sid]
+        if not us and g["entries"]:
+            us = [u for u in od.units(code, g["entries"][0]["headword"]) if u["source"] == sid]
+        us = _one_each(us)
+        g["units"] = [{"id": u["id"], "headword": u["headword"], "kind": u["kind"], "pos": u.get("pos") or "",
+                       "source": u["source"]} for u in us[:UNITS_MAX]]
+        g["units_more"] = max(0, len(us) - UNITS_MAX)
+        g["starting"] = [x for x in all_starting if _src_of(x) == sid and x["id"] not in seen
+                         and x["headword"] != q][:STARTING_MAX]
+        out["groups"].append(g)
+        out["entries"] += g["entries"]
+        out["units"] += g["units"]
+        out["starting"] += g["starting"]
+    out["units_more"] = sum(g["units_more"] for g in out["groups"])
     if not out["entries"]:
         out["nowhere"] = forms_nowhere(code, q)
         out["missing"] = missing(code)
@@ -377,15 +432,34 @@ def entry(code, eid, to=""):
     e["ok"] = True
     e["lang"] = code
     e["to"] = to or default_to(code)
+    sid = e.get("source") or _src_of(e)
     e["units"] = [{"id": u["id"], "headword": u["headword"], "kind": u["kind"], "source": u["source"]}
-                  for u in _one_each(od.units(code, e["headword"])) if u["id"] != eid][:UNITS_MAX]
+                  for u in _one_each(od.units(code, e["headword"])) if u["id"] != eid and u["source"] == sid][:UNITS_MAX]
     e["sentences"] = _sentences(e)
-    e["source"] = next((s for s in sources(code) if s["id"] == e.get("source")), {"id": e.get("source")})
+    ss = sources(code)
+    e["source"] = next((s for s in ss if s["id"] == sid), {"id": sid})
+    e["elsewhere"] = elsewhere(code, e["headword"], eid, ss)
     k = _read(code, eid)
     e["kept"] = {"translation": (k.get("translation") or {}).get(e["to"], {}),
                  "gloss": (k.get("gloss") or {}).get(e["to"], {})}
     e["review"] = review_state(e) if REVIEW_SKILL else None
     return e
+
+
+def elsewhere(code, headword, eid, ss=None):
+    """The headword's other entries, in every installed dictionary of the language, the entry's own included (its
+    other pages), in the registry's order: [{"source", "name", "licence", "entries": [brief]}] -- each dictionary in
+    its own right, none merged; each entry opened on its own page, where its Translate and Gloss are its own."""
+    od = _owndict()
+    hits = [x for x in od.entries(code, headword, usual_first=False) if x.get("via") == "" and x["id"] != eid]
+    out = []
+    for src in (ss if ss is not None else sources(code)):
+        if not src["installed"]:
+            continue
+        es = [_brief(x) for x in hits if _src_of(x) == src["id"]]
+        if es:
+            out.append({"source": src["id"], "name": src["name"], "licence": src["licence"], "entries": es})
+    return out
 
 
 # ---------------------------------------------------------------- what is kept

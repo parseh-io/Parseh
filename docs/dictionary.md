@@ -88,6 +88,30 @@ The answer:
  "nowhere": [], "missing": []}
 ```
 
+## Every dictionary in its own right
+
+The owner, 2026-12-25: *"and that holds also for the other languages and other multiple sources of dictionaries
+within the software itself"* — every source is another dictionary, never a fallback.
+
+- **A search** shows the word in each dictionary that has it, each in a block of its own under its name and credit,
+  in the registry's order (`lib/languages.json`). None is hidden and none merged: two dictionaries' entries of one
+  headword are both listed.
+- **Each dictionary is searched for itself.** One with no exact hit is still read by form, through another
+  dictionary's own "form of" row, the analyzer, the bilingual look-up and the endings, even when another dictionary
+  has the word as written. Its longer entries and its headwords that begin with the word are its own, each row
+  naming its dictionary. (These ways are temporary: the dict lane's one resolver, "a written form → the entries it
+  may belong to", replaces them once it is named.)
+- **An entry's page** names the same word in every other dictionary that has it, and its own other pages, in a
+  block each. An entry opens on its own page, so its **Translate** and **Gloss with Parseh** are its own, kept per
+  entry and so per dictionary.
+- **Every block folds.** With one dictionary there is one block. With more, a line at the top names them all and
+  what each found, as links to the blocks. With four, there are four blocks in the registry's order, each open where
+  it found something, each folded with a tap, and a block that found nothing says so in one line.
+- The answer: `search` gives `groups: [{"source", "name", "licence", "url", "entries", "units", "starting",
+  "tried"}]`, and `entries`, `units`, `starting` are the groups' rows one after another. `entry` gives
+  `elsewhere: [{"source", "name", "licence", "entries"}]`.
+- Driven on Turkish *ev* and *evler*, in Wiktionary and KeNet: `TODOs/a0.8.7-dictdoor/shots/sources/`.
+
 ## An entry
 
 `GET /dictionary/api/entry?lang=<code>&id=<entry id>` gives the Entry of `owndict.entry(code, id)`
@@ -131,9 +155,16 @@ named, with the words "machine translation".
 `POST /dictionary/api/gloss {"lang", "to", "id", "keys"?}` glosses the sentences not yet glossed (all of the entry's,
 or `keys`), at most `GLOSS_MAX` (40) a press. The page offers **Gloss the rest** after that.
 
-- **On a computer** each sentence is read by the engine's public door (`glossing.read_sentence`), divided into
-  chunks the way the Texts shelf divides a pasted text. The answer is per hash `{"chunks": [{"fa", "tr", "kana",
-  "en", "voc", "evidence"}], "at"}`, the chunk's evidence in its stored form (`glossing.evidence_stored`).
+- **On a computer** a definition or an example is glossed exactly as a text added to Parseh and glossed by
+  Parseh is: cut into its sentences and each into sense groups by the book's own cutting (`draft.sentences`,
+  `draft._cut_all(…, "phrase")`, with the analyzer's help where Settings → Linguistic analysis chose it; the pages
+  lane's `texts.split` / `texts.chunks` once merged), then `glossing.gloss_units` on those chunks, as
+  `lib/glossjob.py` does: the sentences translated first where a translator is installed, each read on its
+  chunks. The door cuts nothing of its own and sets no line: old or joint is the engine's default (`glossing.JOINT`,
+  set at integration). The answer is per hash `{"chunks": [{"fa", "tr", "kana", "en", "voc", "evidence"}], "at"}`,
+  and the sentence's translation is kept beside it in the store of **Translate** and drawn above its chunks: what
+  a reader follows first. (Until 2026-12-25 the door cut each sentence a word or a unit a chunk itself; the owner
+  found those glosses impossible to follow, and the coordinator ordered the book's cutting.)
 - **Kept** in the same store as the Texts shelf (lane pages), by (pair, sentence hash): a sentence glossed in a text,
   an entry or another entry is glossed once. A dictionary entry is a text there with source `dictionary:<entry id>`.
 - **On a device** Parseh glosses nothing. The page offers **Send to <computer>**: one job of the `gloss` kind (lane

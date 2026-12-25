@@ -89,3 +89,9 @@
 .dd-main a.dd-chip,.dd-hits a.dd-head{color:var(--ink,#241e21)}
 .dd-tools select{font:inherit;font-size:14px;padding:3px 6px;border:1px solid var(--rule,#e3d9dd);border-radius:6px;
   background:var(--card,#fff);color:var(--ink,#241e21)}
+
+/* every dictionary in its own right: a block each, foldable, under its own name */
+.dd-dict{border-top:1px solid var(--rule,#e3d9dd);padding:6px 0 4px;margin:6px 0}
+.dd-dict>summary{cursor:pointer;padding:6px 0;font-size:15px;list-style-position:outside}
+.dd-dict-name{font-weight:600}
+.dd-jump a{color:inherit}
