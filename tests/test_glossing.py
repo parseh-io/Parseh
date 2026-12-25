@@ -1165,12 +1165,14 @@ class OnTheInstalledDictionary(unittest.TestCase):
         import analyzer
         if not (analyzer.available("ca", syntax=True) and analyzer.available("de", syntax=True)):
             self.skipTest("no parse here")
-        self.assertFalse(G.GLOSSGRAMMAR or G.GRAMMAR_VOC, "both off by default")
+        self.assertFalse(G.GLOSSGRAMMAR, "the tables' marks off by default")
+        self.assertTrue(G.GRAMMAR_VOC, "the vocabulary rule on by default (the coordinator, 12-25)")
         voc = lambda code, s: G.read_sentence(code, "en", s, [[0, len(s)]], levels=["dictionary", "analyzer"])[
             "chunks"][0]["voc"]
         ca, de = "Quan arribis, no diguis res.", "Niemand kam, falls er nicht rief."
-        with mock.patch.object(G, "GLOSSGRAMMAR", True):
+        with mock.patch.object(G, "GLOSSGRAMMAR", True), mock.patch.object(G, "GRAMMAR_VOC", False):
             self.assertNotIn("\\dw{quan}", voc("ca", ca))            # the tables alone: no entry, as before
+        with mock.patch.object(G, "GLOSSGRAMMAR", True):
             with mock.patch.object(G, "GRAMMAR_VOC", True):
                 v_ca, v_de = voc("ca", ca), voc("de", de)
         self.assertIn("\\dw{quan}{} when", v_ca)

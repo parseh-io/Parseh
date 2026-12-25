@@ -826,7 +826,7 @@ def _own_form(u, best, cands):
 
 GLOSSGRAMMAR = False    # the grammar lane's tables say a grammar word's mark (glossgrammar.grammar); off by default;
 #                         PARSEH_GLOSSGRAMMAR=1 in the environment turns it on as well (the lane's drivers and tests)
-GRAMMAR_VOC = False     # a grammar word's vocabulary line by the grammar lane's
+GRAMMAR_VOC = True      # (on: the coordinator, 12-25) a grammar word's vocabulary line by the grammar lane's
 #                         rule (glossgrammar.vocabulary): none only for its language's "Never gloss" list, else the
 #                         table's gloss or the dictionary's; off: the line as before (none for a grammar word);
 #                         PARSEH_GRAMMAR_VOC=1 turns it on as well
@@ -2417,7 +2417,7 @@ def _voc(code, w, sound, meaning=None):
     import texesc
     esc = getattr(texesc, "escape", None) or (lambda s: s)
     as_before = not (w["unit"]["kind"] == "grammar" or not w["equivalent"] or w.get("grammar_word"))
-    if "voc_rule" in w and not as_before:   # GRAMMAR_VOC: the grammar lane's rule, for a function word only (a
+    if "voc_rule" in w and not as_before and not _name_said(w):   # never for a name (glossing._name_said); GRAMMAR_VOC: the grammar lane's rule, for a function word only (a
         rule = w["voc_rule"]                # content word whose unit holds a clitic -- ب جريمة, نمی دانستن -- is
         if rule is None:                    # built as before)
             return ""                   # on its language's Never gloss list
