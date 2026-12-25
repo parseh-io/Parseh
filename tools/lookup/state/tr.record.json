@@ -62,6 +62,25 @@
     48.5
    ],
    "checked": "reader 1 called 4 wrong, reader 2 5; 4 in common; the strict wrong diagnosed (they are development now)"
+  },
+  {
+   "what": "fresh blind read IN SENTENCES of the entries the new lookup ADDS (tools/lookup/sentences.py), two Opus 5.5 readers at low effort; wrong = strict (either reader), unsure = neither says wrong but at least one says usable",
+   "when": "after d8786c7c, the second and last round (the coordinator's order of 12-25: at most two rounds a language)",
+   "set": "60 sentences of news (Global Voices) from the Words door's pair database (tr-en.db, xpair), the forms of reads 1 and 2 and seed 1229 skipped",
+   "dictionaries": "own and bilingual as shipped (core/dict), analyzer installed",
+   "seed": 1230,
+   "date": "2026-12-25",
+   "commit": "d8786c7c",
+   "items": 60,
+   "wrong": 6,
+   "right": 39,
+   "unsure": 15,
+   "passes": false,
+   "points": [
+    48.0,
+    47.5
+   ],
+   "checked": "reader 1 called 6 wrong, reader 2 6; 6 in common; the strict wrong diagnosed (they are development now)"
   }
  ],
  "mends": [
@@ -74,22 +93,33 @@
    "what": "the analyzer's lemma as it writes it: the exact entry first, a verb never for a noun through the fold",
    "commit": "5f3b2810 (integration 7f3787c4)",
    "measured": "the new lookup on the 2,000 forms: 2 forms changed"
+  },
+  {
+   "what": "mechanisms a to e of 12-25: the analyzer's reading chooses among homographs (after a form row, an elision, a clitic, a variant); a variant never outranks an exact entry; a compound is no form of its last part (German); the lemma covering most of the form first (Turkish)",
+   "commit": "96281e1e, 8b4e3767",
+   "measured": "see the commits; nothing lost against the established lookup"
+  },
+  {
+   "what": "second round: the analyzer's reading of the word as itself chooses after an elision; a word that never inflects is no lemma of another form; a name is its own lemma; Turkish: the ending after a name's apostrophe leaves the name as written",
+   "commit": "d8786c7c",
+   "measured": "the 2,000 forms: fr 17, it 7, ca 5, es 1, tr 3 forms changed; against the established lookup nothing lost"
   }
  ],
  "open": [
   {
-   "cause": "a derived noun given for a verb's form",
-   "example": "yemem -> yemek, food, where it is the verb yemek's form"
+   "cause": "a name or a foreign word peeled or analysed into a Turkish one",
+   "example": "Obama -> oba, Gente -> gen, Home -> HO, Mehri -> mehir"
   },
   {
-   "cause": "a name taken by the analyzer",
-   "example": "karşılaştığımı -> Karşı, a city, not karşılaşmak"
+   "cause": "the analyzer's participle or causative taken for its own lemma",
+   "example": "olmuştur -> olmuş, tanıtmakla -> tanımak"
   }
  ],
- "next": "mend the open causes in this record, one commit each, red first; run tools/lookup/diff.py and tally.py (nothing lost); then a fresh read of 60 (tools/lookup/sample.py, a new seed); under 1 in 20 wrong: set new_lookup true in lib/languages.json and record the read here",
+ "next": "the row stays off (the coordinator's order of 12-25: at most two rounds a language, both read: seeds 1229 and 1230). A later release: a reading of the word IN ITS SENTENCE (the analyzer is asked out of it, and most wrongs left are names and homographs it cannot tell apart alone); then a fresh read in sentences with a new seed (tools/lookup/sentences.py, --skip every read so far), two readers, under 3 strict wrong of 60.",
  "seeds_used": [
   1225,
   1226,
-  1229
+  1229,
+  1230
  ]
 }

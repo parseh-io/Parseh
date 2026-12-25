@@ -65,15 +65,15 @@
  ],
  "open": [
   {
-   "cause": "after the peel, a homograph of another part of speech",
-   "example": "n'ha -> ha, the interjection, not haver"
+   "cause": "after an elided article, a verb whose form the word also is (mended by d8786c7c, not read again)",
+   "example": "l'estat -> estar, l'avinguda -> avenir"
   },
   {
-   "cause": "the analyzer's lemma not in the dictionary, so nothing answers",
-   "example": "etiquetar-hi -> no entry"
+   "cause": "a name the analyzer reads as a common word or a verb",
+   "example": "l'Iran -> anar, Homs -> hom, Julian -> juli"
   }
  ],
- "next": "mend the open causes in this record, one commit each, red first; run tools/lookup/diff.py and tally.py (nothing lost); then a fresh read of 60 (tools/lookup/sample.py, a new seed); under 1 in 20 wrong: set new_lookup true in lib/languages.json and record the read here",
+ "next": "the row stays off (the coordinator's order of 12-25: Catalan one read only, seed 1229, 9 strict wrong). A later release: a fresh read after the second round's mends, then the rest as for French.",
  "seeds_used": [
   1225,
   1226,
