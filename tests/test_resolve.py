@@ -259,5 +259,29 @@ class AWordThatIsAlsoAForm(Own):
                 through = sorted((e["headword"], e["via"]) for e in owndict.entries("fr", "est", via_forms=vf))
             self.assertEqual(through, present, vf)
 
+
+class TheAnalyzersLemmaIsOfOneToken(unittest.TestCase):
+    """The analyzer's lemma is the form's only where it reads the form as ONE token: a form it cuts into several is
+    several words, and no piece's lemma is its own (the read of 12-25: Japanese 前妻殺し -> 前, 大嘘つきだ -> だ, Chinese
+    不可能 -> 不, 那次 -> 次: 29 of the 37 wrong).  One token keeps its readings and its syntactic words (Arabic
+    وبكتابه: و + كتاب + ه)."""
+
+    def lemmas(self, tokens):
+        import analyzer
+        resolve._LEMMAS.clear()
+        with mock.patch.object(analyzer, "available", return_value=True), \
+             mock.patch.object(analyzer, "analyze", return_value=None), \
+             mock.patch.object(analyzer, "to_plain", return_value={"tokens": tokens}):
+            return resolve._lemmas("ja", "前妻殺し")
+
+    def test_several_tokens_are_several_words(self):
+        self.assertEqual(self.lemmas([{"candidates": [{"lemma": "前"}]}, {"candidates": [{"lemma": "妻"}]},
+                                      {"candidates": [{"lemma": "殺す"}]}]), [])
+
+    def test_one_token_keeps_its_readings_and_its_words(self):
+        self.assertEqual(self.lemmas([{"candidates": [{"lemma": "殺す"}, {"lemma": "殺し"}]}]), ["殺す", "殺し"])
+        self.assertEqual(self.lemmas([{"candidates": [], "words": [{"lemma": "و"}, {"lemma": "كتاب"}]}]),
+                         ["و", "كتاب"])
+
 if __name__ == "__main__":
     unittest.main()

@@ -324,7 +324,10 @@ def _lemmas(code, form):
             import analyzer
             if analyzer.available(code):
                 r = analyzer.to_plain(analyzer.analyze(code, form))
-                for t in r.get("tokens") or ():
+                toks = [t for t in r.get("tokens") or () if t]
+                # ONE token or nothing: a form the analyzer cuts into several is several words, and no piece's
+                # lemma is its own (Japanese 前妻殺し -> 前, Chinese 不可能 -> 不; the read of 12-25)
+                for t in toks if len(toks) == 1 else ():
                     got += [c.get("lemma") for c in t.get("candidates") or ()]
                     got += [w.get("lemma") for w in t.get("words") or ()]
         except Exception:       # noqa: BLE001  an analyzer that fails says nothing
