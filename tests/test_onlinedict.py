@@ -233,7 +233,7 @@ class Online(unittest.TestCase):
         hs = [s["hash"] for s in e["sentences"]]
         self.assertEqual(len(hs), 3)
         self.assertEqual(dictdoor.keep("tr", eid, "en", "translation", {hs[0]: {"text": "A long tool for writing."}}), 1)
-        def store(code, gloss, sentences, source, variety=None):     # the store's task, as it writes its records
+        def store(code, gloss, sentences, source, variety=None, again=False):     # the store task, as it writes its records
             for x in sentences:
                 texts.keep_sentence(texts.code_of(code), gloss, x, {"chunks": [{"fa": x, "en": "x"}], "by": "parseh",
                                                                     "made": {"levels": ["dictionary"]}}, source)
