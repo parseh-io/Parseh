@@ -158,5 +158,24 @@ class APastedDictionarysSection(unittest.TestCase):
         self.assertEqual([g for _p, g in got], [["पान बेचनेवाली स्त्री।"]])
 
 
+class TheInventedDialect(unittest.TestCase):
+    """Persian: a sense that says it is the invented "Bahari" dialect or the "Kuti" language is no sense, on any page
+    (52 senses on 47 pages outside the categories that leave a page out whole: the coordinator's ruling of 12-25)."""
+
+    def test_a_sense_of_the_dialect_is_not_a_sense(self):
+        got = senses("fa", "دام", "==فارسی==\n===اسم===\n'''دام'''\n# بند، تله، تور ماهیگیری.\n"
+                                  "# دام در [[زبان بهاری]] به معنی بام است.\n# در زبان کوتی به معنی حاکم.\n")
+        self.assertEqual(got, [("noun", ["بند، تله، تور ماهیگیری."])])
+
+    def test_another_dialects_sense_is_a_sense(self):
+        self.assertEqual(senses("fa", "تاک", "==فارسی==\n===اسم===\n# در گویش گنابادی یعنی تنها.\n"),
+                         [("noun", ["در گویش گنابادی یعنی تنها."])])
+
+    def test_a_page_in_the_categories_stays_out_though_it_cites_a_dictionary(self):
+        pg = wikiparse.parse_page("تاک", "==فارسی==\n===اسم===\n# درخت انگور.\n====منابع====\n*فرهنگ لغت معین\n"
+                                        "[[رده:اسم‌های زبان بهاری]]\n", wikiparse.load_recipe("fa.ownwiki.json"))
+        self.assertEqual(pg.outcome, "excluded")
+
+
 if __name__ == "__main__":
     unittest.main()
