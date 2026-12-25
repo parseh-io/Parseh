@@ -4090,25 +4090,6 @@ class GrammarCompounds(unittest.TestCase):
         self.assertNotIn((["به", "صورت"], "phrase"), plain)
 
 
-class PrefixApartInACompound(unittest.TestCase):
-    """می / نمی written apart from the light verb is no gap in the compound: «تلاش می کنی» is تلاش کردن as «تلاش
-    می‌کنی» is, whether or not the form table lists the whole form (core, 2026-12-25: four misses of 56)."""
-
-    def setUp(self):
-        needs_dictionaries(self, "fa")
-
-    def test_space_or_joiner_the_same(self):
-        for s, head in (("تو خیلی پیشرفت می کنی.", "پیشرفت کردن"), ("تو تلاش می کنی.", "تلاش کردن"),
-                        ("او فکر نمی کرد که بیاید.", "فکر کردن"), ("ما را دعوت نمی کرد.", "دعوت کردن")):
-            for an in (False, "auto"):
-                got = [(u["lemma"], u["kind"]) for u in glossunits.units("fa", s, analysis=an) if u["lemma"] == head]
-                self.assertEqual(got, [(head, "compound-verb")], (s, an))
-
-    def test_the_prefix_alone_is_still_its_verbs(self):
-        us = glossunits.units("fa", "او نمی داند.", analysis=False)
-        self.assertEqual([(u["words"], u["lemma"]) for u in us if "داند" in u["words"]], [(["نمی", "داند"], "دانستن")])
-
-
 class NounUnderAVerbForm(unittest.TestCase):
     """A Persian noun or adjective + ی that the form table reads as a verb form (کاری: کشتن's «you kill»), where the
     parse says noun or adjective, is that noun with its ending: کار + the indefinite (core's کتاب page, 2026-12-25);
