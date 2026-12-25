@@ -104,6 +104,13 @@ class Pages(unittest.TestCase):
         self.assertIn("ParsehGlossLadder.mount(S.glEl, {device: true", js)
         self.assertIn('"/lib/glossladder.js"', (ROOT / "serve.py").read_text(encoding="utf-8"))
 
+    def test_a_card_is_headed_by_the_languages_names_on_a_device_too(self):
+        # driven 12-25 in app mode: the device's cards were headed "fa-en", the computer's "Persian → English"
+        self.assertEqual(glossladder.pair_name("fa", "en"), "Persian → English")
+        src = (ROOT / "serve.py").read_text(encoding="utf-8")
+        i = src.index("def _glossing_ladders")
+        self.assertIn('"pair": glossladder.pair_name(code, gloss, variety)', src[i:i + 2000])
+
     def test_the_door_is_answered_before_settings_takes_the_path(self):
         # driven 12-25: /settings/api/glossing below the /settings/ handler answered 404, and every card stayed empty
         src = (ROOT / "serve.py").read_text(encoding="utf-8")

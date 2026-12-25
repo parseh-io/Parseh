@@ -8485,7 +8485,8 @@ class Handler(SimpleHTTPRequestHandler):
                 args = {"surface": "text", "code": code, "gloss": gloss, "variety": variety}
                 comps = [p for p in syncjobs.who_can("gloss", args) if p.get("can")] \
                     if syncjobs.switches()["send"] else []
-                out.append({"key": s.strip(), "code": code, "gloss": gloss, "variety": variety, "device": True,
+                out.append({"key": s.strip(), "pair": glossladder.pair_name(code, gloss, variety),
+                            "code": code, "gloss": gloss, "variety": variety, "device": True,
                             "computers": [{"name": p["name"], "steps": [
                                 {"level": n, "adds": glossladder.ADDS[n], "installed": n in (p.get("levels") or ())}
                                 for n in glossladder.STEPS]} for p in comps]})

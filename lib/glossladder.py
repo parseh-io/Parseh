@@ -139,6 +139,13 @@ def ladder(code, gloss, variety=None):
             "measured": inst.get("measured") or "", "measures": inst.get("measures") or [], "way": inst.get("way")}
 
 
+def pair_name(code, gloss, variety=None):
+    """"Persian → English": the card's heading, said as glossjob.installed says it (a device has no installed())."""
+    L, G = languages.get_or_default(code), languages.gloss_or_default(gloss)
+    lname = getattr(L, "variety_name", None) if variety else None
+    return "%s → %s" % (lname or L.name, G.name)
+
+
 def parse_pair(s):
     """"fa-en", "ar.egy-en" -> (code, gloss, variety), or ValueError."""
     a, _, gloss = str(s or "").partition("-")
