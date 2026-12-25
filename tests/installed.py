@@ -1,7 +1,7 @@
 """What a test ABOUT an installed part needs, said in its skip (the tests rework, 12-24): a bare checkout (dict/ holding
 only .gitkeep, no models, no lexicon data, a copy without .git) skips such a test naming the part; where the part is
 installed the test runs.  One place for every suite: needs_dictionaries (the units lane's dbf77790, moved here),
-needs_writer, needs_lexicon, needs_git."""
+needs_writer, needs_lexicon, needs_git, needs_analyzer, needs_sentence_model."""
 import os
 import subprocess
 import sys
@@ -49,3 +49,26 @@ def needs_git(test):
         subprocess.run(["git", "rev-parse", "--git-dir"], cwd=ROOT, check=True, capture_output=True)
     except (OSError, subprocess.CalledProcessError):
         test.skipTest("needs a git checkout (git ls-files lists the sources)")
+
+
+def needs_analyzer(test, code, syntax=False):
+    """An analyzer installed that reads `code` (analysis/, Settings, the analyzers): a test of what the real one does.
+    In the bare set-up (tests/setups.py) it skips; a test that needs NO analyzer pins it off for itself instead."""
+    try:
+        import analyzer
+        ok = bool(analyzer.available(code, syntax=syntax) if syntax else analyzer.available(code))
+    except Exception:           # noqa: BLE001
+        ok = False
+    if not ok:
+        test.skipTest("needs an installed analyzer that reads %s%s (analysis/)" % (code, " with syntax" if syntax else ""))
+
+
+def needs_sentence_model(test):
+    """The sentence model installed (sentmodel/, Settings, the sentence model): skips in the bare set-up."""
+    try:
+        import getsentmodel
+        ok = bool(getsentmodel.installed())
+    except Exception:           # noqa: BLE001
+        ok = False
+    if not ok:
+        test.skipTest("needs the installed sentence model (sentmodel/)")
