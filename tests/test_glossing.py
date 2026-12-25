@@ -742,6 +742,16 @@ class OnTheInstalledDictionary(unittest.TestCase):
                                                    enumerate(S3)], translation=dict(zip(S3, T3)), region=[]).get("رون"),
                          "Ron")
 
+    def test_a_chosen_sense_says_where_in_which_dictionary_it_stands(self):
+        # pages' keep-list (2026-12-25): a stored word keeps its sense by source, entry and line -- the id is this
+        # lexicon's row, renumbered when a head is compiled again and different on every install
+        needs_dictionaries(self, "fa", "en")
+        import glosslexicon
+        w = G.read_sentence("fa", "en", "کتاب خوبی است.", [[0, 14]], levels=["dictionary"])["words"][0]
+        row = next(s for s in glosslexicon.senses("fa", "en", w["lemma"]) if s["id"] == w["sense"]["id"])
+        self.assertEqual((w["sense"]["source"], w["sense"]["entry"], w["sense"]["line"]),
+                         (row["origin"], row["entry"], row["line"]))
+
     def test_a_grammar_word_a_digit_or_a_common_word_is_no_name_of_the_book_by_repetition(self):
         # the coordinator, 2026-12-25: repetition is no name's evidence on its own.  A grammar word of the language is
         # never a name of the book, whether a name of several words holds it (Catalan «en Tom»: the article) or the
