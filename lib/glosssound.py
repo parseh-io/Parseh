@@ -41,6 +41,7 @@ HERE = os.path.dirname(os.path.realpath(__file__))
 if HERE not in sys.path:
     sys.path.insert(0, HERE)
 import languages                                                # noqa: E402
+import translit                                                 # noqa: E402
 
 SURE, CHOSEN, LIKELY, GUESS, NONE = "sure", "chosen", "likely", "guess", "none"
 _RANK = {SURE: 4, CHOSEN: 3, LIKELY: 2, GUESS: 1, NONE: 0}
@@ -2196,6 +2197,10 @@ def _chunk_text(sentence, c, span):
     return c if isinstance(c, str) else ""
 
 
+# a0.8.7: Japanese's rōmaji `tr` from the line's own kana, by lib/lang/ja.romaji.json (it was left "")
+RULE_JA_ROMAJI = True
+
+
 def _word_layer(L, chunks, spans, sentence, res):
     """Japanese and Chinese: lib/fill_words.py's way, per chunk -- lib/words.py's word line and the reading the
     words spell (wordline.reading_from): `kana` for a language with a reading, the pinyin `tr` for one without."""
@@ -2237,8 +2242,8 @@ def _word_layer(L, chunks, spans, sentence, res):
                len(res["words"]) > base else SURE,
                "word_index": list(range(base, len(res["words"]))), "words": line}
         one["kana" if L.reading else "tr"] = said
-        if L.reading:
-            one["tr"] = ""
+        if L.reading:                                           # the rōmaji from the same words (lib/lang/<code>.romaji.json)
+            one["tr"] = translit.romaji(L.code, pairs) if said and RULE_JA_ROMAJI and L.require_tr else ""
         res["chunks"].append(one)
     return res
 

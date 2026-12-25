@@ -1047,3 +1047,41 @@ class TextVowelsFirst(unittest.TestCase):
         it = {"w": "چَپ", "sound": "čup", "how": "particle", "alts": [{"sound": "čap", "pos": "adj"}]}
         G._text_witness(it)
         self.assertEqual(it["sound"], "čup")
+
+
+class JapaneseRomaji(unittest.TestCase):
+    """a0.8.7 (eval-b's first Japanese rows): Japanese requires tr and the line gave "" on every chunk.  The rōmaji
+    is walked from the line's own kana by lib/lang/ja.romaji.json (modified Hepburn, as the edition writes it)."""
+
+    def r(self, line):
+        import translit
+        import wordline
+        return translit.romaji("ja", wordline.parse(line))
+
+    def test_long_vowels_particles_and_the_copula(self):
+        self.assertEqual(self.r("今日(きょう) は 天気(てんき) が いいです 。"), "kyō wa tenki ga ii desu.")
+        self.assertEqual(self.r("東京(とうきょう) へ 行こう(いこう) 。"), "tōkyō e ikō.")
+        self.assertEqual(self.r("コーヒー を 飲みたい(のみたい)"), "kōhī o nomitai")
+        self.assertEqual(self.r("学校(がっこう) で は"), "gakkō de wa")
+
+    def test_a_verb_s_own_u_is_never_long(self):
+        self.assertEqual(self.r("思う(おもう)"), "omou")
+        self.assertEqual(self.r("向こう(むこう) に"), "mukō ni")
+
+    def test_small_tsu_and_n(self):
+        self.assertEqual(self.r("ちょっと 待って(まって)"), "chotto matte")
+        self.assertEqual(self.r("マッチ"), "matchi")
+        self.assertEqual(self.r("全員(ぜんいん) 恋愛(れんあい) 観音(かんのん)"), "zen'in ren'ai kannon")
+
+    def test_greeting_marks_and_a_kanji_with_no_reading(self):
+        self.assertEqual(self.r("こんにちは"), "konnichiwa")
+        self.assertEqual(self.r("「 先生(せんせい) 」 と 言う(いう)"), '"sensei" to iu')
+        self.assertEqual(self.r("三度目 に"), "")          # a reading with a kanji in it is no reading
+
+    @unittest.skipUnless(__import__("importlib").util.find_spec("sudachipy"), "no Japanese analyzer here")
+    def test_the_line_writes_tr_and_the_ordinal_counter(self):
+        got = G.chunk_sounds("ja", "三度目に聴きに行った。", ["三度目に聴きに", "行った。"])["chunks"]
+        self.assertEqual([c["kana"] for c in got], ["さんどめにききに", "いった。"])
+        self.assertEqual([c["tr"] for c in got], ["sandome ni kiki ni", "itta."])
+        with mock.patch.object(G, "RULE_JA_ROMAJI", False):
+            self.assertEqual(G.chunk_sounds("ja", "行った。")["chunks"][0]["tr"], "")

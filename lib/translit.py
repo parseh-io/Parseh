@@ -792,6 +792,108 @@ def respell_fr(ipa):
 RESPELL = {"fr": respell_fr}
 
 
+
+# ---------------------------------------------------------------- kana to rōmaji (a0.8.7: the Japanese sound line)
+# A language whose line is read in its own syllabary and must also be shown in Latin letters (`require_tr` with
+# `reading`: Japanese) has its romanisation as data, lib/lang/<code>.romaji.json, and this walks it.  Kana spell
+# sound: like Devanagari above it is a table walk, and the rules the table cannot hold (っ, ん, the long vowels, the
+# particles) are named by the file, never by this code.
+_ROMAJI = {}
+_KATA = re.compile(r"[\u30a1-\u30f6]")
+_OPENING = set("「『（(\"")
+
+
+def romaji_rules(code):
+    """lib/lang/<code>.romaji.json, or None (optional like every file of that name)."""
+    if code not in _ROMAJI:
+        try:
+            with io.open(os.path.join(HERE, "lang", "%s.romaji.json" % code), encoding="utf-8") as f:
+                _ROMAJI[code] = json.load(f)
+        except (OSError, ValueError):
+            _ROMAJI[code] = None
+    return _ROMAJI[code]
+
+
+def _hira(s):
+    return _KATA.sub(lambda m: chr(ord(m.group(0)) - 0x60), s)
+
+
+def kana_romaji(R, kana, okurigana_u=False):
+    """One word's kana in rōmaji by the table R.  `okurigana_u`: the word's last う is its verb's own ending (思う
+    omou), never a long vowel."""
+    table, out, gem, i = R["kana"], "", False, 0
+    k = _hira(kana)
+    vowels = "aiueo"
+    while i < len(k):
+        ch = k[i]
+        if ch == R.get("geminate"):
+            gem, i = True, i + 1
+            continue
+        if ch == R.get("moraic_n"):
+            nxt = table.get(k[i + 1:i + 3]) or table.get(k[i + 1:i + 2]) or ""
+            out += "n'" if nxt[:1] and nxt[:1] in R.get("n_apart_before", "") else "n"
+            i += 1
+            continue
+        if ch == R.get("long_mark"):
+            if out and out[-1] in vowels:
+                out = out[:-1] + R["macron"][out[-1]]
+            i += 1
+            continue
+        r = table.get(k[i:i + 2])
+        step = 2 if r else 1
+        r = r or table.get(ch)
+        if r is None:                                   # a figure, a Latin letter: as written
+            r = ch
+        if gem and r[:1].isalpha() and r[:1] not in vowels:
+            r = ("t" if r.startswith("ch") else r[0]) + r
+        gem = False
+        out += r
+        i += step
+    keep = okurigana_u and out.endswith("u")
+    body = out[:-1] if keep else out
+    for a, b in sorted((R.get("long") or {}).items(), key=lambda x: -len(x[0])):
+        body = body.replace(a, b)
+    return body + ("u" if keep else "")
+
+
+def romaji(code, pairs):
+    """The chunk's rōmaji from its word line's (surface, reading) pairs, words parted by spaces and the marks against
+    their word (kyō wa tenki ga ii desu.); "" where the language has no table or a word written in characters has no
+    reading (as wordline.reading_from: no reading at all rather than one with a gap)."""
+    R = romaji_rules(code)
+    if not R or not pairs:
+        return ""
+    han = re.compile(r"[\u3400-\u4dbf\u4e00-\u9fff\uf900-\ufaff\u3005]")
+    marks = R.get("marks") or {}
+    out, glued = "", True
+    for s, r in pairs:
+        s = s or ""
+        if not r and han.search(s):
+            return ""
+        if not s.strip():
+            continue
+        if all(ch in marks or unicodedata.category(ch)[0] in "PZS" for ch in s):
+            m = "".join(marks.get(ch, ch) for ch in s).strip()
+            if not m:
+                continue
+            opening = all(ch in _OPENING for ch in m) and s[:1] in "「『（("
+            out += (" " if opening and not glued else "") + m
+            glued = opening
+            continue
+        kana = "".join((r or s).split())
+        said = (R.get("words") or {}).get(kana)
+        if said is None and s == kana:
+            said = (R.get("particles") or {}).get(kana)
+        if said is None:
+            tail = next((a for a in R.get("apart") or () if kana.endswith(a) and s.endswith(a) and len(kana) > len(a)),
+                        "")
+            head, s0 = (kana[:-len(tail)], s[:-len(tail)]) if tail else (kana, s)
+            ok_u = len(s0) >= 2 and s0.endswith("う") and bool(han.search(s0[-2]))
+            said = kana_romaji(R, head, ok_u) + (" " + kana_romaji(R, tail) if tail else "")
+        out += ("" if glued else " ") + said
+        glued = False
+    return out.strip()
+
 if __name__ == "__main__":
     import sys
     for arg in sys.argv[1:] or ["एवं मे सुतं", "अनाथपिण्डिकस्स", "कीळति", "हिन्दी"]:
