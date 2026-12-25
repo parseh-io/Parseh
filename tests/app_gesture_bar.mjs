@@ -16,6 +16,7 @@
 
    CHROME_BIN=... PARSEH_PYTHON=python3 deno run --allow-all tests/app_gesture_bar.mjs */
 import {startDevice, FORMS} from './lib/applaunch.mjs';
+import { check, until, still, sleep, done } from './lib/check.mjs';
 
 // the Android lane's emulator for a0.8.4 rc1, a Pixel 7 upright and sideways: added in this process only,
 // so the suites that walk every form in FORMS (app_kit and others) keep the forms they have expectations for
@@ -23,21 +24,12 @@ FORMS['pixel7'] = {...FORMS.phone, w: 412, h: 915, dsf: 2.625, kb: 0.42, label: 
 FORMS['pixel7-sideways'] = {...FORMS.phone, w: 915, h: 412, dsf: 2.625, kb: 0.60, label: 'Pixel 7, sideways', extra: true};
 
 const INSET = 24;
-const sleep = ms => new Promise(r => setTimeout(r, ms));
-let n = 0;
-const bad = [];
-function check(ok, words, seen) {
-  if (ok) { n++; console.log('ok - ' + words); }
-  else { bad.push(words); console.log('NOT ' + words + ' ' + JSON.stringify(seen)); }
-}
-async function until(fn, ms, what) {
-  const end = Date.now() + ms;
-  for (;;) {
-    const v = await fn().catch(() => null);
-    if (v) return v;
-    if (Date.now() > end) throw Error('FAIL: waited ' + ms + ' ms for ' + what);
-    await sleep(150);
-  }
+// a thing drawn where the keyboard moved it: there, and standing still
+async function settled(sel, what) {
+  const box = () => p.evaluate(s => { const e = [...document.querySelectorAll(s)].find(x => x.getClientRects().length);
+    return e ? JSON.stringify(e.getBoundingClientRect()) : null; }, sel);
+  await until(box, what, {ms: 5000});
+  await still(box, what, {quiet: 200, ms: 5000});
 }
 
 const dev = await startDevice({tree: 'seeded', form: 'pixel7', headless: true, keep: !!Deno.env.get('KEEP_RUN')});
@@ -92,7 +84,7 @@ try {
     for (const where of ['/m/books/', dev.seeded.readers.en]) {
       await open(where);
       await tap('.dk-bar-gear');
-      await until(() => p.evaluate(() => !!document.querySelector('.pg-sheet .pg-pane-index.pg-pane-on')), 8000, 'the ⚙ sheet');
+      await until(() => p.evaluate(() => !!document.querySelector('.pg-sheet .pg-pane-index.pg-pane-on')), 'the ⚙ sheet', {ms: 8000});
       await p.evaluate(() => { const x = document.querySelector('.pg-sheet .pg-pane-index'); x.scrollTop = x.scrollHeight; });
       await sleep(300);
       await above('.pg-sheet .pg-pane-index :is(button,a[href],summary,select,input):not([hidden])',
@@ -105,7 +97,7 @@ try {
       await open(where);
       await p.evaluate(() => { window.__work = ParsehActivity.local('Working on the gesture bar check'); });
       await until(() => p.evaluate(() => !!document.querySelector('#parseh-activity .pa-pill') &&
-                                         document.querySelector('#parseh-activity .pa-pill').getClientRects().length > 0), 5000, 'the pill');
+                                         document.querySelector('#parseh-activity .pa-pill').getClientRects().length > 0), 'the pill', {ms: 5000});
       await sleep(300);
       await above('#parseh-activity .pa-pill, #parseh-activity button', 'the Working pill on ' + where, form);
     }
@@ -116,13 +108,13 @@ try {
     await tap('.dk-bar-gear');
     await tap('.pg-sheet button.pg-irow[data-pg-index="app-later"]');
     await p.getByRole('button', {name: 'The chunks you flagged in this book'}).tap();
-    await until(() => p.evaluate(() => document.querySelectorAll('.lp-wrap.lp-sheet:not([hidden]) .lp-body li.lr').length >= 10), 8000, 'the sheet\'s rows');
+    await until(() => p.evaluate(() => document.querySelectorAll('.lp-wrap.lp-sheet:not([hidden]) .lp-body li.lr').length >= 10), 'the sheet\'s rows', {ms: 8000});
     const scroll = await p.evaluate(() => { const b = document.querySelector('.lp-body'); b.scrollTop = b.scrollHeight; return b.scrollHeight > b.clientHeight; });
     await sleep(300);
     check(scroll, `${form}: Review later's list scrolls (rows enough)`, scroll);
     await above('.lp-body li.lr:last-child', 'Review later\'s last row, scrolled to the end', form);
     await tap('.lp-body li.lr:last-child .lr-x');
-    await until(() => p.evaluate(() => { const u = document.querySelector('.ls.ls-show .ls-undo'); return u && !u.hidden; }), 5000, 'the Undo line');
+    await until(() => p.evaluate(() => { const u = document.querySelector('.ls.ls-show .ls-undo'); return u && !u.hidden; }), 'the Undo line', {ms: 5000});
     await sleep(300);
     await above('.ls.ls-show, .ls.ls-show .ls-undo', 'the "removed · Undo" line and its Undo', form);
     await tap('.ls.ls-show .ls-undo');
@@ -131,26 +123,26 @@ try {
     // 5. a Devkit notice
     await open('/m/books/');
     await p.evaluate(() => Devkit.notice('gesture-bar-check', 'A drawing is ready', 'Made on the other computer.', '/m/books/'));
-    await until(() => p.evaluate(() => !!document.querySelector('.dk-notice')), 5000, 'the notice');
+    await until(() => p.evaluate(() => !!document.querySelector('.dk-notice')), 'the notice', {ms: 5000});
     await sleep(300);
     await above('.dk-notices[data-dkit], .dk-notice[data-dkit] button', 'a Devkit notice and its ×', form);
 
     // 6. the LaTeX drawing dialog, from the editor's row
     await open('/studio/doc/' + DOC + '/edit');
     await p.evaluate(() => { const s = document.querySelector('#src'); s.focus(); s.setSelectionRange(s.value.length, s.value.length); });
-    await dev.keyboard(true); await sleep(500);
+    await dev.keyboard(true); await settled('.dk-keybar:not([hidden]) [data-dk=more]', 'the key row above the keyboard');
     await tap('.dk-keybar:not([hidden]) [data-dk=more]');
     // upright the row's More is a sheet; sideways a second row (tests/app_editor.mjs)
     const LATEX = '.dk-keymore.dk-in [data-dk-key=latex], .dk-keybar-more [data-dk-key=latex]';
-    await until(() => p.evaluate(s => [...document.querySelectorAll(s)].some(x => x.getClientRects().length), LATEX), 5000, 'the row\'s More');
+    await until(() => p.evaluate(s => [...document.querySelectorAll(s)].some(x => x.getClientRects().length), LATEX), 'the row\'s More', {ms: 5000});
     await tap(LATEX);
-    await until(() => p.evaluate(() => !!document.querySelector('.latex-modal .latex-modal-actions')), 8000, 'the LaTeX dialog');
-    await dev.keyboard(false); await p.evaluate(() => document.activeElement && document.activeElement.blur()); await sleep(600);
+    await until(() => p.evaluate(() => !!document.querySelector('.latex-modal .latex-modal-actions')), 'the LaTeX dialog', {ms: 8000});
+    await dev.keyboard(false); await p.evaluate(() => document.activeElement && document.activeElement.blur());
+    await settled('.latex-modal-actions button', 'the LaTeX dialog once the keyboard is gone');
     await above('.latex-modal-actions button', 'the LaTeX dialog\'s Cancel and Insert', form);
     await dev.back(); await sleep(300);
   }
 } finally {
   await dev.close();
 }
-console.log(bad.length ? `\n${bad.length} not above the bar, ${n} checks passed` : `\nall ${n} checks passed`);
-if (bad.length) Deno.exit(1);
+done();
