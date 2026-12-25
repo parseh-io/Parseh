@@ -357,7 +357,7 @@ await page.evaluate(() => { const f = document.querySelector('#film'); f.current
 await until(() => page.evaluate(() => !document.querySelector('#film').paused), 'the film plays');
 await altClick(page, '.seg[data-i="3"] .w[data-j="1"] .wd >> nth=1');
 eq(await page.evaluate(() => ({fa: document.querySelector('#afa').value, film: document.querySelector('#film').paused,
-                               on: [...document.querySelectorAll('.atarget button.on')].map(b => b.id),
+                               on: [...document.querySelectorAll('#anki .atarget button.on')].map(b => b.id),
                                title: document.querySelector('#ahtitle').textContent, save: document.querySelector('#asavelab').textContent,
                                cut: document.querySelector('#asnd').disabled})),
    {fa: 'chilo', film: true, on: ['atanki'], title: 'anki card', save: 'save card', cut: false},
@@ -371,7 +371,7 @@ await page.fill('#adecknew', 'Italiano::Video');
 /* ================================================================ b) an exercise deck */
 await page.click('#atdeck');
 await until(() => page.evaluate(() => document.querySelector('#adeck').options.length > 0 && document.querySelector('#asavelab').textContent === 'add to deck'), 'the exercise decks list');
-eq(await page.evaluate(() => ({on: [...document.querySelectorAll('.atarget button.on')].map(b => b.id),
+eq(await page.evaluate(() => ({on: [...document.querySelectorAll('#anki .atarget button.on')].map(b => b.id),
                                kept: localStorage.getItem('yt_card_target'),
                                options: [...document.querySelector('#adeck').options].map(o => o.textContent),
                                typed: document.querySelector('#adecknew').value, title: document.querySelector('#ahtitle').textContent,
@@ -535,7 +535,7 @@ await page.evaluate(() => document.querySelector('#film').pause());
 await page.evaluate(() => { document.querySelector('#film').currentTime = 33; });
 await until(() => page.evaluate(() => { const f = document.querySelector('#film'); return !f.seeking && Math.abs(f.currentTime - 33) < 0.1; }), 'the film stands at 0:33');
 await altClick(page, '.seg[data-i="2"] .w[data-j="1"] .wd >> nth=1');
-eq([await page.evaluate(() => document.querySelector('#afa').value), await page.evaluate(() => [...document.querySelectorAll('.atarget button.on')].map(b => b.id)),
+eq([await page.evaluate(() => document.querySelector('#afa').value), await page.evaluate(() => [...document.querySelectorAll('#anki .atarget button.on')].map(b => b.id)),
     await shown(page, '#asndprev'), await shown(page, '#ashotprev')],
    ['mele', ['atanki'], false, false], 'another word: the sheet remembers Anki, and starts without a clip or a frame');
 eq(await page.evaluate(() => [document.querySelector('#atime').textContent, document.querySelector('#asrc').value, Math.round(document.querySelector('#film').currentTime)]),
@@ -698,7 +698,7 @@ await page.keyboard.press('Escape');
 await page.reload();
 await page.waitForSelector('.seg .fa .w');
 await altClick(page, '.seg[data-i="3"] .w[data-j="2"] .wd');
-eq(await page.evaluate(() => [...document.querySelectorAll('.atarget button.on')].map(b => b.id)), ['atmd'], 'after a reload the sheet opens on markdown');
+eq(await page.evaluate(() => [...document.querySelectorAll('#anki .atarget button.on')].map(b => b.id)), ['atmd'], 'after a reload the sheet opens on markdown');
 await page.keyboard.press('Escape');
 
 /* ---- the phone ---- */
