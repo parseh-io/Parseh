@@ -1,0 +1,579 @@
+{
+ "code": "ar",
+ "gloss": "en",
+ "method": {
+  "summary": "Entries a model wrote once, for heads whose meaning in the sentence collections no dictionary on the computer gives in English; each judged by a second model, strict and blind; kept only if right, adding a meaning the dictionary lacks, and inventing nothing.",
+  "count": "the gap count, no tokens (tools/written/count.py, then clean.py): IBM Model 1 both ways over every pair of the collections (lib/wordalign.py); an occurrence is a gap when its aligned English (content words, 5-letter stems) meets no sense the dictionary gives for the word or its lemma; heads ranked by gaps per 1,000 pairs. It measures how often a learner meets the head where the dictionary leaves them without the meaning: not a frequency, not a quality.",
+  "how_drawn": "every pair of every pair collection named, read whole (no sample), in a seeded shuffle (8721); collections a held-out list names are left out; no text of the owner's shelf and none of the evaluation lanes' held-out works enters a count or a band",
+  "band": "300 heads in rank order, two writer files of 150; each head with its forms met, up to eight sentences with their human translation, the bilingual dictionary's senses, and the own-language dictionary's entry",
+  "writer": {
+   "model": "claude-sonnet-5-6",
+   "effort": "low",
+   "prompt": "tools/written/prompts/writer.md",
+   "dispatch": "tools/written/prompts/dispatch.md"
+  },
+  "checker": {
+   "model": "claude-opus-5-5",
+   "effort": "low",
+   "prompt": "tools/written/prompts/checker.md",
+   "blind": "the checker sees the entry and the evidence, not who wrote it",
+   "keeps": "kept: right and adds and invents nothing; mended: kept as mended, the checker in its proof; thrown: never stored; right but adding nothing: state/<code>-en.right-no-new-sense.tsv"
+  },
+  "tools": "the agents had Read and Write only; each agent's tool record was read after it ended",
+  "measures": "kept share (kept + mended over a band's heads) and tokens per kept entry, on the language's own bands: a development set, not a held-out one; no translator's quality is measured"
+ },
+ "rule": {
+  "words": "Write bands of 300 heads in rank order. Stop at the first band whose last head has fewer than 0.05 gaps per 1,000 sentence pairs (the ruler). Stop a language early, and ask, if a band keeps under 0.3 of its heads (the floor).",
+  "ruler_gaps_per_1000_pairs": 0.05,
+  "kept_share_floor": 0.3,
+  "band_heads": 300
+ },
+ "bands": [
+  {
+   "band": 1,
+   "count": "ar-20261225-0916",
+   "ranks": [
+    4,
+    329
+   ],
+   "heads": 300,
+   "own_definitions_given": 10,
+   "written": 223,
+   "kept": 159,
+   "mended": 5,
+   "kept_share": 0.547,
+   "thrown": {
+    "adds nothing": 59
+   },
+   "skipped": {
+    "dictionary has it": 57,
+    "name": 20
+   },
+   "no_verdict": 0,
+   "prompts_sha256_16": {
+    "ar-b01.c0.txt": "308fba367fb37028",
+    "ar-b01.c1.txt": "a5b8ccaee2b62215",
+    "ar-b01.w0.txt": "b3cfec3d18b4762a",
+    "ar-b01.w1.txt": "b0f09341f9cd5ad1"
+   },
+   "answered": [
+    "2026-12-25T09:20+01:00",
+    "2026-12-25T09:52+01:00"
+   ],
+   "tokens": {
+    "writers": 454187,
+    "checkers": 427763,
+    "total": 881950
+   }
+  },
+  {
+   "band": 2,
+   "count": "ar-20261225-0916",
+   "ranks": [
+    331,
+    637
+   ],
+   "heads": 300,
+   "own_definitions_given": 177,
+   "written": 210,
+   "kept": 170,
+   "mended": 1,
+   "kept_share": 0.57,
+   "thrown": {
+    "adds nothing": 38,
+    "too free": 1
+   },
+   "skipped": {
+    "dictionary has it": 67,
+    "name": 23
+   },
+   "no_verdict": 0,
+   "prompts_sha256_16": {
+    "ar-b02.c0.txt": "9a4c9e00cb85d610",
+    "ar-b02.c1.txt": "e32c21f947b452ff",
+    "ar-b02.w0.txt": "0a9ab1973b306de0",
+    "ar-b02.w1.txt": "b2cfc16cc099723d"
+   },
+   "answered": [
+    "2026-12-25T09:31+01:00",
+    "2026-12-25T09:35+01:00"
+   ],
+   "tokens": {
+    "writers": 533208,
+    "checkers": 466449,
+    "total": 999657
+   }
+  },
+  {
+   "band": 3,
+   "count": "ar-20261225-0916",
+   "ranks": [
+    638,
+    941
+   ],
+   "heads": 300,
+   "own_definitions_given": 166,
+   "written": 218,
+   "kept": 170,
+   "mended": 5,
+   "kept_share": 0.583,
+   "thrown": {
+    "adds nothing": 42,
+    "too free": 1
+   },
+   "skipped": {
+    "dictionary has it": 59,
+    "misspelling": 1,
+    "name": 22
+   },
+   "no_verdict": 0,
+   "prompts_sha256_16": {
+    "ar-b03.c0.txt": "a5a19b688f62af22",
+    "ar-b03.c1.txt": "6e5af71cb7e66e3b",
+    "ar-b03.w0.txt": "43876865e4da68bb",
+    "ar-b03.w1.txt": "434ae5a077328d7e"
+   },
+   "answered": [
+    "2026-12-25T09:31+01:00",
+    "2026-12-25T09:52+01:00"
+   ],
+   "tokens": {
+    "writers": 505363,
+    "checkers": 451840,
+    "total": 957203
+   }
+  },
+  {
+   "band": 4,
+   "count": "ar-20261225-0916",
+   "ranks": [
+    942,
+    1246
+   ],
+   "heads": 300,
+   "own_definitions_given": 158,
+   "written": 257,
+   "kept": 187,
+   "mended": 6,
+   "kept_share": 0.643,
+   "thrown": {
+    "adds nothing": 62,
+    "too free": 1,
+    "wrong sense": 1
+   },
+   "skipped": {
+    "dictionary has it": 26,
+    "misspelling": 1,
+    "name": 15,
+    "other": 1
+   },
+   "no_verdict": 0,
+   "prompts_sha256_16": {
+    "ar-b04.c0.txt": "6cbb1af390d5e944",
+    "ar-b04.c1.txt": "f5f84205130a61ee",
+    "ar-b04.w0.txt": "3dbdfa627d0b282c",
+    "ar-b04.w1.txt": "096301d957ea6c8c"
+   },
+   "answered": [
+    "2026-12-25T09:38+01:00",
+    "2026-12-25T09:41+01:00"
+   ],
+   "tokens": {
+    "writers": 508825,
+    "checkers": 533979,
+    "total": 1042804
+   }
+  },
+  {
+   "band": 5,
+   "count": "ar-20261225-0916",
+   "ranks": [
+    1247,
+    1547
+   ],
+   "heads": 300,
+   "own_definitions_given": 149,
+   "written": 254,
+   "kept": 176,
+   "mended": 5,
+   "kept_share": 0.603,
+   "thrown": {
+    "adds nothing": 70,
+    "too free": 3
+   },
+   "skipped": {
+    "dictionary has it": 22,
+    "name": 24
+   },
+   "no_verdict": 0,
+   "prompts_sha256_16": {
+    "ar-b05.c0.txt": "d6b4f3999a936fbb",
+    "ar-b05.c1.txt": "7602f108f27a62f6",
+    "ar-b05.w0.txt": "2e78c8515d768e3d",
+    "ar-b05.w1.txt": "f5b5880c94ff2898"
+   },
+   "answered": [
+    "2026-12-25T09:38+01:00",
+    "2026-12-25T09:44+01:00"
+   ],
+   "tokens": {
+    "writers": 474153,
+    "checkers": 491516,
+    "total": 965669
+   }
+  },
+  {
+   "band": 6,
+   "count": "ar-20261225-0916",
+   "ranks": [
+    1548,
+    1848
+   ],
+   "heads": 300,
+   "own_definitions_given": 125,
+   "written": 241,
+   "kept": 158,
+   "mended": 13,
+   "kept_share": 0.57,
+   "thrown": {
+    "adds nothing": 65,
+    "invented": 1,
+    "too free": 4
+   },
+   "skipped": {
+    "dictionary has it": 30,
+    "name": 29
+   },
+   "no_verdict": 0,
+   "prompts_sha256_16": {
+    "ar-b06.c0.txt": "cb68bbfd484a6b4b",
+    "ar-b06.c1.txt": "8399f40a511cd80e",
+    "ar-b06.w0.txt": "0b2a87f5eb55dbda",
+    "ar-b06.w1.txt": "2f750be32f42719e"
+   },
+   "answered": [
+    "2026-12-25T09:42+01:00",
+    "2026-12-25T09:47+01:00"
+   ],
+   "tokens": {
+    "writers": 457654,
+    "checkers": 468226,
+    "total": 925880
+   }
+  },
+  {
+   "band": 7,
+   "count": "ar-20261225-0916",
+   "ranks": [
+    1849,
+    2149
+   ],
+   "heads": 300,
+   "own_definitions_given": 118,
+   "written": 218,
+   "kept": 160,
+   "mended": 2,
+   "kept_share": 0.54,
+   "thrown": {
+    "adds nothing": 55,
+    "invented": 1
+   },
+   "skipped": {
+    "dictionary has it": 55,
+    "misspelling": 1,
+    "name": 26
+   },
+   "no_verdict": 0,
+   "prompts_sha256_16": {
+    "ar-b07.c0.txt": "2a05787aa96be37d",
+    "ar-b07.c1.txt": "656cfd0049681e47",
+    "ar-b07.w0.txt": "0426fd003afc51ce",
+    "ar-b07.w1.txt": "680435ce5f9aa262"
+   },
+   "answered": [
+    "2026-12-25T09:42+01:00",
+    "2026-12-25T09:52+01:00"
+   ],
+   "tokens": {
+    "writers": 447782,
+    "checkers": 422538,
+    "total": 870320
+   }
+  },
+  {
+   "band": 8,
+   "count": "ar-20261225-0916",
+   "ranks": [
+    2150,
+    2452
+   ],
+   "heads": 300,
+   "own_definitions_given": 122,
+   "written": 234,
+   "kept": 148,
+   "mended": 4,
+   "kept_share": 0.507,
+   "thrown": {
+    "adds nothing": 79,
+    "too free": 3
+   },
+   "skipped": {
+    "dictionary has it": 40,
+    "name": 26
+   },
+   "no_verdict": 0,
+   "prompts_sha256_16": {
+    "ar-b08.c0.txt": "0cd9ed84e848359c",
+    "ar-b08.c1.txt": "c29089b7819593d7",
+    "ar-b08.w0.txt": "2af0773400e738a0",
+    "ar-b08.w1.txt": "40108393b69bf371"
+   },
+   "answered": [
+    "2026-12-25T09:45+01:00",
+    "2026-12-25T09:56+01:00"
+   ],
+   "tokens": {
+    "writers": 447459,
+    "checkers": 461032,
+    "total": 908491
+   }
+  },
+  {
+   "band": 9,
+   "count": "ar-20261225-0916",
+   "ranks": [
+    2453,
+    2752
+   ],
+   "heads": 300,
+   "own_definitions_given": 124,
+   "written": 260,
+   "kept": 175,
+   "mended": 6,
+   "kept_share": 0.603,
+   "thrown": {
+    "adds nothing": 76,
+    "too free": 2,
+    "wrong sense": 1
+   },
+   "skipped": {
+    "dictionary has it": 16,
+    "misspelling": 1,
+    "name": 23
+   },
+   "no_verdict": 0,
+   "prompts_sha256_16": {
+    "ar-b09.c0.txt": "c83f47c012d81bcb",
+    "ar-b09.c1.txt": "75994044665c7346",
+    "ar-b09.w0.txt": "0af916fadd11ce13",
+    "ar-b09.w1.txt": "b085d23e62ef5bcc"
+   },
+   "answered": [
+    "2026-12-25T09:45+01:00",
+    "2026-12-25T09:58+01:00"
+   ],
+   "tokens": {
+    "writers": 437214,
+    "checkers": 493995,
+    "total": 931209
+   }
+  },
+  {
+   "band": 10,
+   "count": "ar-20261225-0916",
+   "ranks": [
+    2753,
+    3052
+   ],
+   "heads": 300,
+   "own_definitions_given": 106,
+   "written": 218,
+   "kept": 163,
+   "mended": 5,
+   "kept_share": 0.56,
+   "thrown": {
+    "adds nothing": 47,
+    "invented": 1,
+    "too free": 1,
+    "wrong sense": 1
+   },
+   "skipped": {
+    "dictionary has it": 52,
+    "name": 29,
+    "other": 1
+   },
+   "no_verdict": 0,
+   "prompts_sha256_16": {
+    "ar-b10.c0.txt": "f21a0d6459e5348e",
+    "ar-b10.c1.txt": "333ae6244d2871a1",
+    "ar-b10.w0.txt": "245cfcbb5f1cbd18",
+    "ar-b10.w1.txt": "892077378dfae0f3"
+   },
+   "answered": [
+    "2026-12-25T09:52+01:00",
+    "2026-12-25T10:00+01:00"
+   ],
+   "tokens": {
+    "writers": 416430,
+    "checkers": 430432,
+    "total": 846862
+   }
+  },
+  {
+   "band": 11,
+   "count": "ar-20261225-0916",
+   "ranks": [
+    3053,
+    3354
+   ],
+   "heads": 300,
+   "own_definitions_given": 112,
+   "written": 214,
+   "kept": 151,
+   "mended": 2,
+   "kept_share": 0.51,
+   "thrown": {
+    "adds nothing": 60,
+    "too free": 1
+   },
+   "skipped": {
+    "dictionary has it": 61,
+    "name": 24,
+    "other": 1
+   },
+   "no_verdict": 0,
+   "prompts_sha256_16": {
+    "ar-b11.c0.txt": "aaf9dedd59ebffa0",
+    "ar-b11.c1.txt": "643acd2efa1865bf",
+    "ar-b11.w0.txt": "85e8429abe781a69",
+    "ar-b11.w1.txt": "8cee5828c0bb3503"
+   },
+   "answered": [
+    "2026-12-25T09:52+01:00",
+    "2026-12-25T10:02+01:00"
+   ],
+   "tokens": {
+    "writers": 426564,
+    "checkers": 394425,
+    "total": 820989
+   }
+  },
+  {
+   "band": 12,
+   "count": "ar-20261225-0916",
+   "ranks": [
+    3355,
+    3654
+   ],
+   "heads": 300,
+   "own_definitions_given": 112,
+   "written": 213,
+   "kept": 153,
+   "mended": 17,
+   "kept_share": 0.567,
+   "thrown": {
+    "adds nothing": 41,
+    "too free": 2
+   },
+   "skipped": {
+    "dictionary has it": 51,
+    "misspelling": 2,
+    "name": 34
+   },
+   "no_verdict": 0,
+   "prompts_sha256_16": {
+    "ar-b12.c0.txt": "e509c2fce4c80518",
+    "ar-b12.c1.txt": "1354ade177ae3720",
+    "ar-b12.w0.txt": "14698f40a5336f8a",
+    "ar-b12.w1.txt": "a55f03f205321e51"
+   },
+   "answered": [
+    "2026-12-25T09:55+01:00",
+    "2026-12-25T10:04+01:00"
+   ],
+   "tokens": {
+    "writers": 422272,
+    "checkers": 411163,
+    "total": 833435
+   }
+  },
+  {
+   "band": 13,
+   "count": "ar-20261225-0916",
+   "ranks": [
+    3655,
+    3955
+   ],
+   "heads": 300,
+   "own_definitions_given": 103,
+   "written": 274,
+   "kept": 194,
+   "mended": 12,
+   "kept_share": 0.687,
+   "thrown": {
+    "adds nothing": 64,
+    "invented": 1,
+    "too free": 2,
+    "wrong sense": 1
+   },
+   "skipped": {
+    "misspelling": 1,
+    "name": 25
+   },
+   "no_verdict": 0,
+   "prompts_sha256_16": {
+    "ar-b13.c0.txt": "263391728b56f200",
+    "ar-b13.c1.txt": "5b3e195d04841f0f",
+    "ar-b13.w0.txt": "1f6eb2a002e46c17",
+    "ar-b13.w1.txt": "4923684cd4afde59"
+   },
+   "answered": [
+    "2026-12-25T09:55+01:00",
+    "2026-12-25T10:06+01:00"
+   ],
+   "tokens": {
+    "writers": 403708,
+    "checkers": 486666,
+    "total": 890374
+   }
+  }
+ ],
+ "differs_from_the_method": [
+  "Global Voices (Arabic) is held out by the evaluation lanes and was not counted (0 of its 10,951 pairs).",
+  "Band 1's own definitions came from an exact lookup; bands 2 to 13 through the dict lane's resolver (lib/resolve.py of claude/a087-dict-3a5a65 at 3e17b8f1, without the analyzer, depth 0 to 2).",
+  "The checkers' items were numbered from band 7; 3 entries of bands 1 and 3 that had lost their verdict were checked again inside band 7's check and taken back into their bands.",
+  "Grammar words were taken out before drawing (91 heads); Persian, Turkish and Hindi were drawn without that step.",
+  "The lexicon glosslexicon compiled at count time was not kept; its sha256 is not recorded."
+ ],
+ "counts": [
+  "ar-20261225-0916"
+ ],
+ "stopped": {
+  "heads_considered": 3900,
+  "bands": 13,
+  "ruler_on_newest_count": {
+   "count": "ar-20261225-0916",
+   "ruler": 0.05,
+   "bands": 13
+  },
+  "frontier_heads_above_the_ruler": 0,
+  "finished_on_newest_count": true
+ },
+ "totals": {
+  "kept_or_mended": 2247,
+  "rows_in_data_file": 2247,
+  "kept_share": 0.576,
+  "tokens": 11874843,
+  "tokens_per_kept_entry": 5285
+ },
+ "files": {
+  "data": {
+   "name": "data/written/ar-en.written.tsv",
+   "sha256": "49ce45e68b15cc2c8c1f4e782a93524a5a64c60ddfa7d381fbe99e954bd5f5de"
+  },
+  "ledger": "tools/written/state/ar-en.ledger.tsv",
+  "frontier": "tools/written/state/ar-en.frontier.tsv",
+  "counts": "tools/written/state/ar-en.counts.json",
+  "right_no_new_sense": "tools/written/state/ar-en.right-no-new-sense.tsv"
+ }
+}

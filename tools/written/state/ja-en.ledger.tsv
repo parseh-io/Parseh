@@ -1,0 +1,901 @@
+count	rank	head	gaps	occ	band	fate	entry_head
+ja-20261225-0941	1	いる	1365	1383	1	skipped: dictionary has it	
+ja-20261225-0941	2	行く	1284	2513	1	kept	行く
+ja-20261225-0941	3	好き	1243	1590	1	kept	好き
+ja-20261225-0941	4	する	1104	1176	1	kept	する
+ja-20261225-0941	5	言う	1049	1691	1	skipped: dictionary has it	
+ja-20261225-0941	6	ない	843	868	1	skipped: dictionary has it	
+ja-20261225-0941	7	今日は	760	825	1	kept	今日は
+ja-20261225-0941	8	ある	671	859	1	skipped: dictionary has it	
+ja-20261225-0941	9	多い	640	937	1	skipped: dictionary has it	
+ja-20261225-0941	10	時	554	767	1	kept	時
+ja-20261225-0941	11	ことは	548	548	1	skipped: not a word	
+ja-20261225-0941	12	方	540	639	1	kept	方がいい
+ja-20261225-0941	13	住む	520	821	1	skipped: dictionary has it	
+ja-20261225-0941	14	波動	488	488	1	skipped: not a word	
+ja-20261225-0941	15	買う	472	483	1	skipped: dictionary has it	
+ja-20261225-0941	16	時に	439	457	1	kept	時に
+ja-20261225-0941	17	にな	436	436	1	skipped: not a word	
+ja-20261225-0941	18	はまだ	434	434	1	skipped: not a word	
+ja-20261225-0941	19	という	411	436	1	kept	という
+ja-20261225-0941	20	聞く	367	431	1	skipped: dictionary has it	
+ja-20261225-0941	21	思う	365	763	1	skipped: dictionary has it	
+ja-20261225-0941	22	退く	363	364	1	skipped: not a word	
+ja-20261225-0941	23	担う	344	344	1	skipped: other	
+ja-20261225-0941	24	はあ	333	339	1	skipped: not a word	
+ja-20261225-0941	25	閉まる	324	348	1	kept	てしまう
+ja-20261225-0941	26	来る	321	372	1	thrown: adds nothing	持って来る
+ja-20261225-0941	27	テレビ	317	472	1	skipped: dictionary has it	
+ja-20261225-0941	28	間	310	464	1	skipped: dictionary has it	
+ja-20261225-0941	29	見る	306	1011	1	skipped: dictionary has it	
+ja-20261225-0941	30	はない	302	302	1	skipped: not a word	
+ja-20261225-0941	31	はい	295	484	1	skipped: not a word	
+ja-20261225-0941	32	中	295	396	1	kept	中
+ja-20261225-0941	33	良い	289	583	1	kept	良い
+ja-20261225-0941	34	着る	286	598	1	skipped: other	
+ja-20261225-0941	35	はよ	283	283	1	skipped: not a word	
+ja-20261225-0941	36	なさる	281	281	1	skipped: dictionary has it	
+ja-20261225-0941	37	乗る	280	318	1	kept	乗り遅れる
+ja-20261225-0941	38	殊に	278	278	1	skipped: other	
+ja-20261225-0941	39	斜	276	284	1	skipped: not a word	
+ja-20261225-0941	40	雅	271	271	1	skipped: not a word	
+ja-20261225-0941	41	知る	271	370	1	thrown: adds nothing	かしら
+ja-20261225-0941	42	捥ぐ	267	270	1	skipped: other	
+ja-20261225-0941	43	をす	266	268	1	skipped: not a word	
+ja-20261225-0941	44	事	261	341	1	kept	事
+ja-20261225-0941	45	なる	256	284	1	skipped: dictionary has it	
+ja-20261225-0941	46	はく	254	260	1	skipped: not a word	
+ja-20261225-0941	47	といった	252	252	1	skipped: other	
+ja-20261225-0941	48	上手	251	288	1	kept	上手
+ja-20261225-0941	49	死ぬ	243	409	1	skipped: dictionary has it	
+ja-20261225-0941	50	持つ	235	274	1	thrown: adds nothing	持って行く
+ja-20261225-0941	51	疲れる	234	239	1	skipped: dictionary has it	
+ja-20261225-0941	52	前に	229	813	1	kept	前に
+ja-20261225-0941	53	達	227	237	1	skipped: dictionary has it	
+ja-20261225-0941	54	楽しむ	221	276	1	thrown: adds nothing	楽しみにする
+ja-20261225-0941	55	側	219	279	1	skipped: other	
+ja-20261225-0941	56	愚	215	215	1	skipped: not a word	
+ja-20261225-0941	57	くれる	215	260	1	skipped: dictionary has it	
+ja-20261225-0941	58	食べる	215	238	1	skipped: dictionary has it	
+ja-20261225-0941	59	歳	203	452	1	skipped: dictionary has it	
+ja-20261225-0941	60	端	199	211	1	skipped: not a word	
+ja-20261225-0941	61	もう	197	822	1	kept	もう
+ja-20261225-0941	62	兄	195	447	1	skipped: other	
+ja-20261225-0941	63	難い	193	220	1	skipped: not a word	
+ja-20261225-0941	64	書く	193	427	1	skipped: dictionary has it	
+ja-20261225-0941	65	年	192	799	1	skipped: dictionary has it	
+ja-20261225-0941	66	出発	190	368	1	skipped: dictionary has it	
+ja-20261225-0941	67	会う	190	264	1	kept	会いたい
+ja-20261225-0941	68	待つ	188	328	1	skipped: dictionary has it	
+ja-20261225-0941	69	研ぐ	187	192	1	skipped: not a word	
+ja-20261225-0941	70	月	185	185	1	kept	月に
+ja-20261225-0941	71	分	185	510	1	skipped: dictionary has it	
+ja-20261225-0941	72	ころ	183	223	1	kept	頃
+ja-20261225-0941	73	さん	182	346	1	skipped: dictionary has it	
+ja-20261225-0941	74	使う	182	466	1	skipped: dictionary has it	
+ja-20261225-0941	75	標	180	180	1	skipped: not a word	
+ja-20261225-0941	76	叩く	180	190	1	skipped: other	
+ja-20261225-0941	77	話す	179	348	1	kept	話す
+ja-20261225-0941	78	帰る	177	348	1	skipped: dictionary has it	
+ja-20261225-0941	79	好く	170	175	1	skipped: dictionary has it	
+ja-20261225-0941	80	速い	169	677	1	skipped: dictionary has it	
+ja-20261225-0941	81	もあ	166	166	1	skipped: not a word	
+ja-20261225-0941	82	もらう	166	168	1	kept	てもらいたい
+ja-20261225-0941	83	よく	165	565	1	kept	よく
+ja-20261225-0941	84	れる	164	170	1	skipped: other	
+ja-20261225-0941	85	まり	162	162	1	skipped: other	
+ja-20261225-0941	86	少し	161	616	1	skipped: dictionary has it	
+ja-20261225-0941	87	のと	160	160	1	skipped: not a word	
+ja-20261225-0941	88	のむ	158	285	1	kept	飲む
+ja-20261225-0941	89	にお	157	157	1	skipped: not a word	
+ja-20261225-0941	90	置く	157	289	1	skipped: dictionary has it	
+ja-20261225-0941	91	嫌い	153	154	1	skipped: dictionary has it	
+ja-20261225-0941	92	木	150	314	1	skipped: dictionary has it	
+ja-20261225-0941	93	止める	143	229	1	skipped: dictionary has it	
+ja-20261225-0941	94	おか	142	142	1	skipped: not a word	
+ja-20261225-0941	95	大きい	142	297	1	kept	大きくなる
+ja-20261225-0941	96	見える	141	152	1	skipped: dictionary has it	
+ja-20261225-0941	97	にあ	140	140	1	skipped: not a word	
+ja-20261225-0941	98	終わる	140	355	1	skipped: dictionary has it	
+ja-20261225-0941	99	入る	140	370	1	skipped: other	
+ja-20261225-0941	100	よう	137	145	1	skipped: dictionary has it	
+ja-20261225-0941	101	とる	136	178	1	kept	にとって
+ja-20261225-0941	102	似る	135	229	1	skipped: not a word	
+ja-20261225-0941	103	生きる	135	239	1	skipped: dictionary has it	
+ja-20261225-0941	104	はやめる	132	137	1	skipped: not a word	
+ja-20261225-0941	105	数	131	253	1	skipped: dictionary has it	
+ja-20261225-0941	106	います	131	131	1	skipped: dictionary has it	
+ja-20261225-0941	107	出す	129	193	1	skipped: dictionary has it	
+ja-20261225-0941	108	られる	128	128	1	thrown: adds nothing	ずにはいられない
+ja-20261225-0941	109	ときは	127	127	1	kept	時は
+ja-20261225-0941	110	一人	124	455	1	kept	一人も
+ja-20261225-0941	111	雪ぐ	124	124	1	skipped: not a word	
+ja-20261225-0941	112	心配	124	266	1	skipped: dictionary has it	
+ja-20261225-0941	113	隣	123	148	1	kept	隣
+ja-20261225-0941	114	亡くなる	123	127	1	skipped: dictionary has it	
+ja-20261225-0941	115	浪	122	122	1	skipped: other	
+ja-20261225-0941	116	のだ	120	127	1	skipped: dictionary has it	
+ja-20261225-0941	117	降る	120	166	1	thrown: adds nothing	降る
+ja-20261225-0941	118	できる	120	192	1	kept	できれば
+ja-20261225-0941	119	うまい	119	154	1	kept	うまくいく
+ja-20261225-0941	120	ときには	119	129	1	kept	時には
+ja-20261225-0941	121	昔	118	204	1	kept	昔
+ja-20261225-0941	122	んな	116	116	1	skipped: not a word	
+ja-20261225-0941	123	探す	116	126	1	skipped: dictionary has it	
+ja-20261225-0941	124	思い出す	115	151	1	skipped: dictionary has it	
+ja-20261225-0941	125	角	113	170	1	skipped: other	
+ja-20261225-0941	126	準備	113	177	1	kept	準備ができる
+ja-20261225-0941	127	会社	112	388	1	kept	会社
+ja-20261225-0941	128	映画	112	448	1	skipped: dictionary has it	
+ja-20261225-0941	129	全い	112	203	1	skipped: dictionary has it	
+ja-20261225-0941	130	手	111	416	1	thrown: adds nothing	手が空く
+ja-20261225-0941	131	なんだ	111	111	1	kept	何だ
+ja-20261225-0941	132	守る	111	156	1	kept	守る
+ja-20261225-0941	133	噓	109	249	1	kept	嘘をつく
+ja-20261225-0941	134	分かつ	107	107	1	thrown: adds nothing	分かる
+ja-20261225-0941	135	外	107	294	1	kept	外
+ja-20261225-0941	136	暮らす	107	176	1	skipped: dictionary has it	
+ja-20261225-0941	137	喜ぶ	106	146	1	kept	喜んで
+ja-20261225-0941	138	近い	106	320	1	kept	近く
+ja-20261225-0941	139	いい	105	380	1	skipped: dictionary has it	
+ja-20261225-0941	140	貸す	103	248	1	skipped: dictionary has it	
+ja-20261225-0941	141	ほとんど	102	424	1	skipped: dictionary has it	
+ja-20261225-0941	142	をし	102	103	1	skipped: not a word	
+ja-20261225-0941	143	屋	101	115	1	skipped: other	
+ja-20261225-0941	144	わかる	101	163	1	skipped: dictionary has it	
+ja-20261225-0941	145	いぬ	100	100	1	skipped: not a word	
+ja-20261225-0941	146	くさ	100	100	1	skipped: not a word	
+ja-20261225-0941	147	そのこ	100	100	1	skipped: other	
+ja-20261225-0941	148	一度	100	208	1	kept	一度も
+ja-20261225-0941	149	教える	100	538	1	kept	教える
+ja-20261225-0941	150	寝る	100	228	1	skipped: dictionary has it	
+ja-20261225-0941	151	着く	100	312	1	skipped: dictionary has it	
+ja-20261225-0941	152	キス	99	147	1	skipped: dictionary has it	
+ja-20261225-0941	153	そう	99	159	1	kept	そう
+ja-20261225-0941	154	やる	98	114	1	skipped: dictionary has it	
+ja-20261225-0941	155	音	97	209	1	skipped: dictionary has it	
+ja-20261225-0941	156	作る	97	187	1	kept	作る
+ja-20261225-0941	157	もっと	95	325	1	skipped: dictionary has it	
+ja-20261225-0941	158	子	95	283	1	kept	子
+ja-20261225-0941	159	取	94	95	1	kept	取る
+ja-20261225-0941	160	必ず	93	178	1	skipped: dictionary has it	
+ja-20261225-0941	161	べし	93	99	1	kept	べし
+ja-20261225-0941	162	目	92	381	1	kept	目
+ja-20261225-0941	163	似合う	92	119	1	skipped: not a word	
+ja-20261225-0941	164	高い	92	302	1	kept	高い
+ja-20261225-0941	165	っぱ	91	91	1	skipped: not a word	
+ja-20261225-0941	166	は行	91	91	1	skipped: not a word	
+ja-20261225-0941	167	両	91	121	1	kept	頃
+ja-20261225-0941	168	送る	91	209	1	skipped: dictionary has it	
+ja-20261225-0941	169	理由	90	223	1	kept	を理由に
+ja-20261225-0941	170	罵る	90	90	1	kept	めったに
+ja-20261225-0941	171	求める	90	108	1	skipped: dictionary has it	
+ja-20261225-0941	172	蒲	89	89	1	skipped: not a word	
+ja-20261225-0941	173	遅れる	89	209	1	skipped: dictionary has it	
+ja-20261225-0941	174	怒る	88	253	1	skipped: dictionary has it	
+ja-20261225-0941	175	以上	87	291	1	kept	以上
+ja-20261225-0941	176	大きな	87	323	1	kept	大きな
+ja-20261225-0941	177	続ける	87	124	1	skipped: dictionary has it	
+ja-20261225-0941	178	我慢	86	99	1	skipped: dictionary has it	
+ja-20261225-0941	179	薔薇	86	115	1	skipped: dictionary has it	
+ja-20261225-0941	180	泳ぐ	86	195	1	skipped: dictionary has it	
+ja-20261225-0941	181	無駄	85	121	1	skipped: dictionary has it	
+ja-20261225-0941	182	伝える	85	90	1	kept	伝える
+ja-20261225-0941	183	のあ	84	84	1	skipped: not a word	
+ja-20261225-0941	184	者	84	139	1	skipped: dictionary has it	
+ja-20261225-0941	185	あげる	84	184	1	kept	あげる
+ja-20261225-0941	186	今まで	83	122	1	kept	今まで
+ja-20261225-0941	187	数学	83	153	1	skipped: dictionary has it	
+ja-20261225-0941	188	通る	83	298	1	kept	通り
+ja-20261225-0941	189	とす	82	82	1	skipped: not a word	
+ja-20261225-0941	190	とても	82	412	1	skipped: dictionary has it	
+ja-20261225-0941	191	全	82	133	1	kept	ないうちに
+ja-20261225-0941	192	座る	82	125	1	skipped: dictionary has it	
+ja-20261225-0941	193	画素	81	81	1	skipped: not a word	
+ja-20261225-0941	194	下	81	355	1	skipped: not a word	
+ja-20261225-0941	195	関する	81	109	1	kept	に関する
+ja-20261225-0941	196	のせ	80	80	1	skipped: not a word	
+ja-20261225-0941	197	ネクタイ	80	83	1	skipped: dictionary has it	
+ja-20261225-0941	198	以前	79	166	1	skipped: dictionary has it	
+ja-20261225-0941	199	みたい	78	127	1	kept	てみたい
+ja-20261225-0941	200	勉強	78	208	1	skipped: dictionary has it	
+ja-20261225-0941	201	操舵	77	178	1	skipped: dictionary has it	
+ja-20261225-0941	202	忘れる	77	236	1	kept	忘れる
+ja-20261225-0941	203	続く	77	140	1	kept	降り続く
+ja-20261225-0941	204	とも	76	105	1	kept	とも
+ja-20261225-0941	205	来た、見た、勝った	76	103	1	skipped: other	
+ja-20261225-0941	206	直ぐに	76	324	1	skipped: dictionary has it	
+ja-20261225-0941	207	乾く	76	76	1	skipped: not a word	
+ja-20261225-0941	208	上	76	116	1	kept	上
+ja-20261225-0941	209	頂く	76	76	1	kept	ていただけますか
+ja-20261225-0941	210	早	75	75	1	skipped: not a word	
+ja-20261225-0941	211	本の	73	73	1	skipped: not a word	
+ja-20261225-0941	212	編	73	73	1	skipped: not a word	
+ja-20261225-0941	213	煮る	73	73	1	skipped: not a word	
+ja-20261225-0941	214	急ぐ	73	202	1	skipped: dictionary has it	
+ja-20261225-0941	215	走る	73	116	1	skipped: dictionary has it	
+ja-20261225-0941	216	知り合う	72	102	1	skipped: dictionary has it	
+ja-20261225-0941	217	反対	72	165	1	skipped: dictionary has it	
+ja-20261225-0941	218	どれ	71	110	1	kept	どれぐらい
+ja-20261225-0941	219	なり	71	73	1	kept	なりの
+ja-20261225-0941	220	回	71	145	1	skipped: dictionary has it	
+ja-20261225-0941	221	添う	71	106	1	skipped: not a word	
+ja-20261225-0941	222	勝つ	71	162	1	skipped: dictionary has it	
+ja-20261225-0941	223	合う	71	93	1	kept	合う
+ja-20261225-0941	224	よりも	70	70	1	kept	よりも
+ja-20261225-0941	225	冗談	70	147	1	skipped: dictionary has it	
+ja-20261225-0941	226	端端	70	70	1	skipped: not a word	
+ja-20261225-0941	227	規則	70	111	1	skipped: dictionary has it	
+ja-20261225-0941	228	誰も	70	460	1	thrown: adds nothing	誰もが
+ja-20261225-0941	229	非常	70	223	1	skipped: dictionary has it	
+ja-20261225-0941	230	による	70	70	1	kept	による
+ja-20261225-0941	231	号	70	70	1	skipped: not a word	
+ja-20261225-0941	232	運ぶ	70	75	1	skipped: dictionary has it	
+ja-20261225-0941	233	俳句	69	74	1	skipped: not a word	
+ja-20261225-0941	234	できない	69	162	1	skipped: dictionary has it	
+ja-20261225-0941	235	対する	69	101	1	kept	に対する
+ja-20261225-0941	236	透く	68	68	1	skipped: not a word	
+ja-20261225-0941	237	林檎	68	143	1	skipped: dictionary has it	
+ja-20261225-0941	238	鳴る	68	80	1	skipped: dictionary has it	
+ja-20261225-0941	239	入れる	68	139	1	kept	風呂に入れる
+ja-20261225-0941	240	遊ぶ	68	108	1	kept	遊びに来る
+ja-20261225-0941	241	偉	68	68	1	skipped: not a word	
+ja-20261225-0941	242	泣く	68	117	1	skipped: dictionary has it	
+ja-20261225-0941	243	晴れる	68	108	1	kept	晴れる
+ja-20261225-0941	244	掛かる	68	178	1	kept	掛かる
+ja-20261225-0941	245	かつ	67	67	1	skipped: not a word	
+ja-20261225-0941	246	をひ	67	67	1	skipped: not a word	
+ja-20261225-0941	247	大変	67	252	1	skipped: dictionary has it	
+ja-20261225-0941	248	迎える	67	78	1	thrown: adds nothing	迎えに行く
+ja-20261225-0941	249	決める	67	106	1	skipped: dictionary has it	
+ja-20261225-0941	250	いいの	66	66	1	kept	たらいいのに
+ja-20261225-0941	251	マイル	66	85	1	skipped: dictionary has it	
+ja-20261225-0941	252	誇る	66	81	1	skipped: dictionary has it	
+ja-20261225-0941	253	画図	66	66	1	skipped: not a word	
+ja-20261225-0941	254	素敵	66	106	1	skipped: dictionary has it	
+ja-20261225-0941	255	おかげ	65	108	1	thrown: adds nothing	おかげで
+ja-20261225-0941	256	すぐ	65	210	1	skipped: dictionary has it	
+ja-20261225-0941	257	やり方	65	87	1	thrown: adds nothing	やり方
+ja-20261225-0941	258	一番	65	315	1	skipped: dictionary has it	
+ja-20261225-0941	259	娼	65	65	1	kept	よね
+ja-20261225-0941	260	度	65	94	1	kept	度
+ja-20261225-0941	261	遠い	65	118	1	kept	遠く
+ja-20261225-0941	262	万	65	87	1	skipped: dictionary has it	
+ja-20261225-0941	263	消す	65	87	1	skipped: dictionary has it	
+ja-20261225-0941	264	がか	64	64	1	skipped: not a word	
+ja-20261225-0941	265	ほんの	64	65	1	kept	ほんの
+ja-20261225-0941	266	背	64	64	1	skipped: dictionary has it	
+ja-20261225-0941	267	頭	64	196	1	kept	頭
+ja-20261225-0941	268	元気	64	146	1	skipped: dictionary has it	
+ja-20261225-0941	269	すごい	64	204	1	kept	すごく
+ja-20261225-0941	270	始まる	64	127	1	skipped: dictionary has it	
+ja-20261225-0941	271	かう	63	81	1	skipped: not a word	
+ja-20261225-0941	272	かの	63	64	1	kept	かのように
+ja-20261225-0941	273	代わる	63	68	1	thrown: adds nothing	の代わりに
+ja-20261225-0941	274	借りる	63	121	1	kept	借りる
+ja-20261225-0941	275	寝	63	90	1	thrown: adds nothing	寝る
+ja-20261225-0941	276	新聞	62	241	1	skipped: dictionary has it	
+ja-20261225-0941	277	簡単	62	177	1	kept	簡単に
+ja-20261225-0941	278	誰でも	61	85	1	kept	誰でも
+ja-20261225-0941	279	予定	61	191	1	kept	予定
+ja-20261225-0941	280	出る	61	158	1	kept	出る
+ja-20261225-0941	281	余裕	60	60	1	thrown: adds nothing	余裕がある
+ja-20261225-0941	282	当然	60	83	1	kept	当然
+ja-20261225-0941	283	気	60	94	1	kept	気が楽
+ja-20261225-0941	284	吐く	60	76	1	kept	嘘をつく
+ja-20261225-0941	285	生まれる	60	79	1	skipped: dictionary has it	
+ja-20261225-0941	286	得る	60	90	1	skipped: not a word	
+ja-20261225-0941	287	行う	60	75	1	kept	行う
+ja-20261225-0941	288	キロ	59	81	1	kept	キロ
+ja-20261225-0941	289	計	59	59	1	skipped: not a word	
+ja-20261225-0941	290	責任	59	144	1	kept	責任
+ja-20261225-0941	291	高	59	86	1	skipped: not a word	
+ja-20261225-0941	292	一緒	59	178	1	skipped: dictionary has it	
+ja-20261225-0941	293	ならない	59	62	1	kept	なければならない
+ja-20261225-0941	294	振る	59	66	1	kept	ぶり
+ja-20261225-0941	295	見付ける	59	176	1	skipped: dictionary has it	
+ja-20261225-0941	296	メートル	58	61	1	skipped: dictionary has it	
+ja-20261225-0941	297	小さな	58	177	1	skipped: dictionary has it	
+ja-20261225-0941	298	自由	58	166	1	kept	ご自由に
+ja-20261225-0941	299	お腹	58	91	1	thrown: adds nothing	お腹がすく
+ja-20261225-0941	300	確信	58	87	1	skipped: dictionary has it	
+ja-20261225-0941	301	出	58	121	2	kept	出る
+ja-20261225-0941	302	的	58	61	2	skipped: dictionary has it	
+ja-20261225-0941	303	にど	57	57	2	skipped: not a word	
+ja-20261225-0941	304	彼の	57	57	2	skipped: dictionary has it	
+ja-20261225-0941	305	得意	57	58	2	kept	得意
+ja-20261225-0941	306	背が高い	57	90	2	skipped: dictionary has it	
+ja-20261225-0941	307	船	57	223	2	kept	船
+ja-20261225-0941	308	扱う	57	79	2	kept	扱い
+ja-20261225-0941	309	眠る	57	114	2	thrown: adds nothing	眠る
+ja-20261225-0941	310	考える	57	99	2	skipped: dictionary has it	
+ja-20261225-0941	311	はだれ	56	56	2	skipped: not a word	
+ja-20261225-0941	312	何でも	56	134	2	kept	何でも
+ja-20261225-0941	313	蹴る	56	56	2	skipped: not a word	
+ja-20261225-0941	314	違う	56	186	2	kept	違い
+ja-20261225-0941	315	りません	55	55	2	skipped: not a word	
+ja-20261225-0941	316	読む	55	55	2	skipped: dictionary has it	
+ja-20261225-0941	317	解く	55	99	2	skipped: dictionary has it	
+ja-20261225-0941	318	打つ	55	74	2	thrown: adds nothing	撃つ
+ja-20261225-0941	319	そろそろ	54	74	2	kept	そろそろ
+ja-20261225-0941	320	また	54	54	2	skipped: dictionary has it	
+ja-20261225-0941	321	につれて	54	54	2	thrown: adds nothing	連れて行く
+ja-20261225-0941	322	楽しい	54	172	2	kept	楽しい
+ja-20261225-0941	323	食む	54	54	2	skipped: not a word	
+ja-20261225-0941	324	最も	53	155	2	skipped: dictionary has it	
+ja-20261225-0941	325	歌	53	53	2	thrown: adds nothing	歌う
+ja-20261225-0941	326	揉む	53	53	2	skipped: not a word	
+ja-20261225-0941	327	見せる	53	171	2	skipped: dictionary has it	
+ja-20261225-0941	328	大丈夫	53	120	2	thrown: adds nothing	大丈夫
+ja-20261225-0941	329	街	52	106	2	kept	街
+ja-20261225-0941	330	鉈	52	52	2	skipped: other	
+ja-20261225-0941	331	間違う	52	212	2	mended	間違い
+ja-20261225-0941	332	等	52	53	2	skipped: other	
+ja-20261225-0941	333	面白い	52	263	2	kept	面白い
+ja-20261225-0941	334	十	52	71	2	skipped: not a word	
+ja-20261225-0941	335	一つ	51	234	2	kept	一つ
+ja-20261225-0941	336	和	51	54	2	skipped: other	
+ja-20261225-0941	337	職	51	54	2	kept	職
+ja-20261225-0941	338	努力	51	207	2	kept	努力する
+ja-20261225-0941	339	くした	50	50	2	skipped: not a word	
+ja-20261225-0941	340	はわく	50	50	2	skipped: not a word	
+ja-20261225-0941	341	便り	50	53	2	kept	便り
+ja-20261225-0941	342	声	50	210	2	skipped: dictionary has it	
+ja-20261225-0941	343	おそれる	50	78	2	skipped: dictionary has it	
+ja-20261225-0941	344	悪い	50	119	2	kept	気を悪くする
+ja-20261225-0941	345	進む	50	55	2	thrown: adds nothing	進んで
+ja-20261225-0941	346	痛い	50	141	2	thrown: adds nothing	痛い
+ja-20261225-0941	347	お母さん	49	217	2	thrown: adds nothing	お母さん
+ja-20261225-0941	348	何と	49	141	2	kept	何と
+ja-20261225-0941	349	口	49	138	2	kept	口をきく
+ja-20261225-0941	350	素晴らしい	49	137	2	thrown: adds nothing	素晴らしい
+ja-20261225-0941	351	きっと	48	55	2	thrown: adds nothing	きっと
+ja-20261225-0941	352	影響	48	97	2	kept	影響を与える
+ja-20261225-0941	353	決する	48	240	2	thrown: adds nothing	決して
+ja-20261225-0941	354	当たる	48	61	2	kept	あたり
+ja-20261225-0941	355	気付く	48	79	2	kept	気付く
+ja-20261225-0941	356	選ぶ	48	96	2	skipped: dictionary has it	
+ja-20261225-0941	357	過ぎる	48	85	2	kept	過ぎる
+ja-20261225-0941	358	したう	47	53	2	kept	したい
+ja-20261225-0941	359	はつい	47	47	2	skipped: not a word	
+ja-20261225-0941	360	意見	47	245	2	kept	意見が合う
+ja-20261225-0941	361	欲しかった	47	47	2	thrown: adds nothing	欲しい
+ja-20261225-0941	362	社会	47	121	2	kept	社会
+ja-20261225-0941	363	食事	47	224	2	thrown: adds nothing	食事
+ja-20261225-0941	364	利用	47	65	2	thrown: adds nothing	利用する
+ja-20261225-0941	365	残念	47	115	2	thrown: adds nothing	残念
+ja-20261225-0941	366	決まる	47	48	2	kept	に決まっている
+ja-20261225-0941	367	何度も	46	69	2	thrown: adds nothing	何度も
+ja-20261225-0941	368	初める	46	261	2	kept	初めて
+ja-20261225-0941	369	破損	46	46	2	skipped: not a word	
+ja-20261225-0941	370	注意	46	171	2	kept	注意する
+ja-20261225-0941	371	しまう	46	48	2	thrown: adds nothing	てしまう
+ja-20261225-0941	372	少ない	46	79	2	thrown: adds nothing	少ない
+ja-20261225-0941	373	自慢	46	74	2	kept	自慢する
+ja-20261225-0941	374	見えない	46	51	2	kept	見える
+ja-20261225-0941	375	話し掛ける	46	70	2	thrown: adds nothing	話し掛ける
+ja-20261225-0941	376	失う	46	134	2	kept	気を失う
+ja-20261225-0941	377	におう	45	102	2	skipped: not a word	
+ja-20261225-0941	378	大勢	45	55	2	kept	大勢
+ja-20261225-0941	379	大好き	45	62	2	kept	大好き
+ja-20261225-0941	380	猛虎	45	45	2	skipped: other	
+ja-20261225-0941	381	迷う	45	45	2	kept	道に迷う
+ja-20261225-0941	382	串	45	45	2	skipped: other	
+ja-20261225-0941	383	慣れる	45	107	2	thrown: adds nothing	慣れる
+ja-20261225-0941	384	閉める	45	90	2	skipped: dictionary has it	
+ja-20261225-0941	385	一方	44	59	2	kept	もう一方
+ja-20261225-0941	386	具合	44	48	2	kept	具合
+ja-20261225-0941	387	関係	44	94	2	kept	に関係なく
+ja-20261225-0941	388	見付かる	44	44	2	kept	見付かる
+ja-20261225-0941	389	学ぶ	44	62	2	skipped: dictionary has it	
+ja-20261225-0941	390	はひ	43	43	2	skipped: not a word	
+ja-20261225-0941	391	まく	43	46	2	skipped: not a word	
+ja-20261225-0941	392	までに	43	44	2	kept	までに
+ja-20261225-0941	393	ママ	43	60	2	skipped: dictionary has it	
+ja-20261225-0941	394	去る	43	69	2	kept	走り去る
+ja-20261225-0941	395	閉じる	43	62	2	skipped: dictionary has it	
+ja-20261225-0941	396	受ける	43	95	2	kept	受ける
+ja-20261225-0941	397	経つ	43	50	2	kept	たった
+ja-20261225-0941	398	じっと	42	46	2	kept	じっと
+ja-20261225-0941	399	場合	42	92	2	skipped: dictionary has it	
+ja-20261225-0941	400	運	42	68	2	kept	運がいい
+ja-20261225-0941	401	間違える	42	65	2	kept	間違える
+ja-20261225-0941	402	優しい	42	121	2	thrown: adds nothing	優しい
+ja-20261225-0941	403	といって	42	121	2	kept	からといって
+ja-20261225-0941	404	尊敬	42	96	2	thrown: adds nothing	尊敬する
+ja-20261225-0941	405	微笑む	42	59	2	kept	微笑みかける
+ja-20261225-0941	406	なの	41	41	2	kept	なの
+ja-20261225-0941	407	ばらす	41	41	2	skipped: not a word	
+ja-20261225-0941	408	わい	41	41	2	skipped: not a word	
+ja-20261225-0941	409	互いに	41	49	2	kept	互いに
+ja-20261225-0941	410	方法	41	156	2	kept	方法
+ja-20261225-0941	411	関係ない	41	44	2	kept	関係ない
+ja-20261225-0941	412	要る	41	41	2	thrown: adds nothing	ずにはいられない
+ja-20261225-0941	413	二人	41	173	2	kept	二人
+ja-20261225-0941	414	あたえる	41	112	2	skipped: dictionary has it	
+ja-20261225-0941	415	お電話	40	40	2	kept	お電話
+ja-20261225-0941	416	そういう	40	40	2	thrown: adds nothing	そういう
+ja-20261225-0941	417	ルール	40	46	2	skipped: dictionary has it	
+ja-20261225-0941	418	冷蔵庫	40	93	2	skipped: dictionary has it	
+ja-20261225-0941	419	桁	40	42	2	skipped: not a word	
+ja-20261225-0941	420	理想	40	50	2	skipped: not a word	
+ja-20261225-0941	421	塁	40	43	2	skipped: not a word	
+ja-20261225-0941	422	提出	40	50	2	kept	提出する
+ja-20261225-0941	423	覆う	40	40	2	skipped: dictionary has it	
+ja-20261225-0941	424	話し合う	40	76	2	kept	話し合う
+ja-20261225-0941	425	変わる	40	91	2	kept	変わっている
+ja-20261225-0941	426	その人	39	39	2	thrown: adds nothing	その人
+ja-20261225-0941	427	なきゃ	39	39	2	kept	なきゃ
+ja-20261225-0941	428	ほとんどない	39	39	2	kept	ほとんどない
+ja-20261225-0941	429	體	39	126	2	kept	体を大事にする
+ja-20261225-0941	430	何もない	39	39	2	kept	何もない
+ja-20261225-0941	431	犬	39	39	2	kept	匹
+ja-20261225-0941	432	故	39	75	2	kept	さらに
+ja-20261225-0941	433	調子	39	45	2	kept	調子
+ja-20261225-0941	434	しい	39	39	2	skipped: not a word	
+ja-20261225-0941	435	やってくる	39	41	2	kept	やってくる
+ja-20261225-0941	436	抜く	39	40	2	kept	力を抜く
+ja-20261225-0941	437	あちゃん	38	38	2	skipped: not a word	
+ja-20261225-0941	438	これ以上	38	53	2	kept	これ以上
+ja-20261225-0941	439	どうか	38	53	2	kept	どうか
+ja-20261225-0941	440	嵌まる	38	38	2	skipped: not a word	
+ja-20261225-0941	441	翁	38	38	2	skipped: other	
+ja-20261225-0941	442	都市	38	109	2	skipped: dictionary has it	
+ja-20261225-0941	443	輝く	38	41	2	skipped: dictionary has it	
+ja-20261225-0941	444	頼る	38	61	2	kept	頼りにする
+ja-20261225-0941	445	習う	38	74	2	skipped: dictionary has it	
+ja-20261225-0941	446	渡る	38	59	2	skipped: dictionary has it	
+ja-20261225-0941	447	役に立つ	38	93	2	kept	役に立たない
+ja-20261225-0941	448	踊る	38	56	2	skipped: dictionary has it	
+ja-20261225-0941	449	かなり	37	65	2	mended	かなりの
+ja-20261225-0941	450	ただの	37	37	2	kept	ただの
+ja-20261225-0941	451	ひどい	37	93	2	kept	ひどい目に遭う
+ja-20261225-0941	452	るか	37	37	2	skipped: not a word	
+ja-20261225-0941	453	マジ	37	45	2	kept	マジで
+ja-20261225-0941	454	一杯	37	96	2	kept	一杯
+ja-20261225-0941	455	社	37	37	2	kept	社
+ja-20261225-0941	456	がる	37	38	2	kept	たがる
+ja-20261225-0941	457	激しい	37	57	2	kept	激しい
+ja-20261225-0941	458	夢中	37	56	2	kept	夢中
+ja-20261225-0941	459	離れる	37	81	2	kept	離れる
+ja-20261225-0941	460	越える	37	49	2	mended	超える
+ja-20261225-0941	461	色々	37	51	2	kept	色々
+ja-20261225-0941	462	馬鹿	37	74	2	kept	馬鹿
+ja-20261225-0941	463	上がる	37	56	2	kept	あがる
+ja-20261225-0941	464	太る	37	90	2	thrown: adds nothing	太る
+ja-20261225-0941	465	がそん	36	36	2	skipped: not a word	
+ja-20261225-0941	466	がや	36	36	2	skipped: not a word	
+ja-20261225-0941	467	との	36	36	2	kept	との
+ja-20261225-0941	468	以外	36	83	2	kept	以外
+ja-20261225-0941	469	半	36	77	2	mended	半
+ja-20261225-0941	470	場所	36	223	2	skipped: name	
+ja-20261225-0941	471	気づいて	36	36	2	thrown: adds nothing	気づく
+ja-20261225-0941	472	趣味	36	99	2	skipped: dictionary has it	
+ja-20261225-0941	473	馬	36	133	2	skipped: not a word	
+ja-20261225-0941	474	留守	36	47	2	kept	留守
+ja-20261225-0941	475	覚える	36	36	2	skipped: dictionary has it	
+ja-20261225-0941	476	ひっこす	36	36	2	skipped: dictionary has it	
+ja-20261225-0941	477	がつ	35	35	2	skipped: not a word	
+ja-20261225-0941	478	それに	35	35	2	kept	それに
+ja-20261225-0941	479	服	35	205	2	kept	服
+ja-20261225-0941	480	末	35	55	2	kept	末
+ja-20261225-0941	481	理解	35	185	2	skipped: dictionary has it	
+ja-20261225-0941	482	逮捕	35	35	2	skipped: dictionary has it	
+ja-20261225-0941	483	派手	35	35	2	skipped: not a word	
+ja-20261225-0941	484	代	35	41	2	kept	代
+ja-20261225-0941	485	邪魔	35	64	2	mended	邪魔
+ja-20261225-0941	486	気に入る	35	86	2	kept	気に入る
+ja-20261225-0941	487	長い	35	115	2	mended	長さ
+ja-20261225-0941	488	出掛ける	35	130	2	kept	出掛ける
+ja-20261225-0941	489	あの人	34	60	2	kept	あの人
+ja-20261225-0941	490	ちゃった	34	34	2	kept	ちゃう
+ja-20261225-0941	491	ページ	34	103	2	skipped: dictionary has it	
+ja-20261225-0941	492	割に	34	35	2	kept	割に合う
+ja-20261225-0941	493	力	34	89	2	skipped: dictionary has it	
+ja-20261225-0941	494	大切	34	134	2	kept	大切
+ja-20261225-0941	495	少しも	34	38	2	skipped: dictionary has it	
+ja-20261225-0941	496	席	34	142	2	mended	席
+ja-20261225-0941	497	犠牲	34	37	2	kept	犠牲にする
+ja-20261225-0941	498	現在	34	133	2	skipped: dictionary has it	
+ja-20261225-0941	499	同意	34	100	2	skipped: dictionary has it	
+ja-20261225-0941	500	劣る	34	34	2	kept	に劣らず
+ja-20261225-0941	501	育てる	34	43	2	skipped: dictionary has it	
+ja-20261225-0941	502	調べる	34	79	2	kept	調べる
+ja-20261225-0941	503	信頼	34	79	2	skipped: dictionary has it	
+ja-20261225-0941	504	答える	34	72	2	skipped: dictionary has it	
+ja-20261225-0941	505	割る	34	50	2	skipped: not a word	
+ja-20261225-0941	506	焼く	34	50	2	kept	焼き立て
+ja-20261225-0941	507	いで	33	33	2	skipped: not a word	
+ja-20261225-0941	508	ずっと	33	197	2	skipped: dictionary has it	
+ja-20261225-0941	509	ほか	33	78	2	kept	ほか
+ja-20261225-0941	510	台	33	34	2	thrown: adds nothing	台
+ja-20261225-0941	511	呼ぶ	33	33	2	skipped: dictionary has it	
+ja-20261225-0941	512	年齢	33	107	2	skipped: dictionary has it	
+ja-20261225-0941	513	故障	33	43	2	kept	故障
+ja-20261225-0941	514	葉	33	39	2	mended	枚
+ja-20261225-0941	515	波	33	35	2	skipped: dictionary has it	
+ja-20261225-0941	516	電話をかける	33	41	2	skipped: dictionary has it	
+ja-20261225-0941	517	自殺	33	68	2	thrown: adds nothing	自殺
+ja-20261225-0941	518	参加	33	86	2	mended	参加する
+ja-20261225-0941	519	間に合う	33	93	2	kept	間に合う
+ja-20261225-0941	520	終える	33	87	2	kept	終える
+ja-20261225-0941	521	嫌う	33	90	2	skipped: dictionary has it	
+ja-20261225-0941	522	こんなに	32	32	2	thrown: adds nothing	こんなに
+ja-20261225-0941	523	だって	32	45	2	kept	だって
+ja-20261225-0941	524	生える	32	32	2	skipped: not a word	
+ja-20261225-0941	525	二択	32	32	2	skipped: not a word	
+ja-20261225-0941	526	全然	32	117	2	skipped: dictionary has it	
+ja-20261225-0941	527	家庭	32	69	2	kept	家庭
+ja-20261225-0941	528	時代	32	104	2	thrown: adds nothing	時代
+ja-20261225-0941	529	相手	32	66	2	mended	相手
+ja-20261225-0941	530	長	32	44	2	skipped: not a word	
+ja-20261225-0941	531	失くす	32	32	2	skipped: dictionary has it	
+ja-20261225-0941	532	苦労	32	33	2	kept	苦労
+ja-20261225-0941	533	頼む	32	47	2	kept	頼むから
+ja-20261225-0941	534	避ける	32	40	2	kept	を除けば
+ja-20261225-0941	535	好む	32	52	2	skipped: dictionary has it	
+ja-20261225-0941	536	切る	32	66	2	kept	切る
+ja-20261225-0941	537	からだ	31	31	2	kept	からだ
+ja-20261225-0941	538	かりる	31	32	2	skipped: not a word	
+ja-20261225-0941	539	でる	31	34	2	skipped: not a word	
+ja-20261225-0941	540	なんとか	31	48	2	kept	なんとか
+ja-20261225-0941	541	まま	31	35	2	kept	まま
+ja-20261225-0941	542	何人	31	95	2	kept	何人か
+ja-20261225-0941	543	傾向	31	43	2	kept	傾向がある
+ja-20261225-0941	544	十分	31	179	2	thrown: too free	十分
+ja-20261225-0941	545	同じる	31	31	2	kept	同じよう
+ja-20261225-0941	546	名	31	81	2	kept	名
+ja-20261225-0941	547	荷揚げ	31	31	2	skipped: not a word	
+ja-20261225-0941	548	記事	31	79	2	thrown: adds nothing	記事
+ja-20261225-0941	549	近づいて	31	31	2	thrown: adds nothing	近づく
+ja-20261225-0941	550	ゆる	31	31	2	skipped: not a word	
+ja-20261225-0941	551	就く	31	138	2	thrown: adds nothing	について
+ja-20261225-0941	552	判断	31	71	2	kept	から判断すると
+ja-20261225-0941	553	暖か	31	41	2	skipped: dictionary has it	
+ja-20261225-0941	554	ぼる	31	31	2	skipped: not a word	
+ja-20261225-0941	555	向ける	31	44	2	kept	に向けて
+ja-20261225-0941	556	無くなる	31	34	2	kept	なくなる
+ja-20261225-0941	557	招待	31	31	2	skipped: dictionary has it	
+ja-20261225-0941	558	やすむ	31	85	2	thrown: adds nothing	休む
+ja-20261225-0941	559	空く	31	60	2	kept	空き
+ja-20261225-0941	560	負う	31	36	2	kept	負う
+ja-20261225-0941	561	お礼	30	31	2	kept	お礼
+ja-20261225-0941	562	からの	30	30	2	kept	からの
+ja-20261225-0941	563	がも	30	30	2	skipped: not a word	
+ja-20261225-0941	564	今度	30	124	2	kept	今度
+ja-20261225-0941	565	入れ物	30	30	2	kept	個
+ja-20261225-0941	566	絶対	30	113	2	thrown: adds nothing	絶対
+ja-20261225-0941	567	蜂	30	45	2	skipped: not a word	
+ja-20261225-0941	568	間もなく	30	61	2	kept	間もなく
+ja-20261225-0941	569	主張	30	58	2	mended	主張
+ja-20261225-0941	570	黙る	30	91	2	kept	黙る
+ja-20261225-0941	571	折る	30	31	2	kept	骨を折る
+ja-20261225-0941	572	向かう	30	68	2	kept	に向かって
+ja-20261225-0941	573	呼ばれる	30	30	2	kept	呼ばれる
+ja-20261225-0941	574	首	30	74	2	kept	クビになる
+ja-20261225-0941	575	壊す	30	32	2	thrown: adds nothing	取り壊す
+ja-20261225-0941	576	落とす	30	36	2	skipped: dictionary has it	
+ja-20261225-0941	577	お知らせ	29	33	2	kept	お知らせください
+ja-20261225-0941	578	だす	29	42	2	kept	だす
+ja-20261225-0941	579	ネット	29	44	2	kept	ネット
+ja-20261225-0941	580	仕方	29	30	2	kept	仕方
+ja-20261225-0941	581	嗅ぐ	29	32	2	skipped: not a word	
+ja-20261225-0941	582	姿	29	39	2	kept	姿
+ja-20261225-0941	583	手袋	29	30	2	skipped: dictionary has it	
+ja-20261225-0941	584	点	29	91	2	mended	点
+ja-20261225-0941	585	用途	29	29	2	kept	ようとする
+ja-20261225-0941	586	鳴戸	29	29	2	skipped: not a word	
+ja-20261225-0941	587	その通り	29	37	2	thrown: adds nothing	その通り
+ja-20261225-0941	588	眠い	29	33	2	skipped: dictionary has it	
+ja-20261225-0941	589	研究	29	118	2	skipped: dictionary has it	
+ja-20261225-0941	590	なす	29	137	2	kept	なすがまま
+ja-20261225-0941	591	まう	29	30	2	kept	かまいません
+ja-20261225-0941	592	信じる	29	29	2	skipped: dictionary has it	
+ja-20261225-0941	593	掛ける	29	31	2	kept	にかけては
+ja-20261225-0941	594	来	29	30	2	skipped: not a word	
+ja-20261225-0941	595	困る	29	97	2	kept	困る
+ja-20261225-0941	596	騙す	29	42	2	skipped: dictionary has it	
+ja-20261225-0941	597	許す	29	43	2	thrown: adds nothing	許す
+ja-20261225-0941	598	払う	29	48	2	kept	敬意を払う
+ja-20261225-0941	599	いけない	28	28	2	kept	なければいけない
+ja-20261225-0941	600	おかしい	28	52	2	kept	おかしい
+ja-20261225-0941	601	散る	28	28	3	skipped: other	
+ja-20261225-0941	602	もよ	28	28	3	skipped: not a word	
+ja-20261225-0941	603	ゆっくり	28	117	3	thrown: adds nothing	ゆっくり
+ja-20261225-0941	604	偶然	28	94	3	skipped: dictionary has it	
+ja-20261225-0941	605	全力	28	30	3	kept	全力を尽くす
+ja-20261225-0941	606	否定	28	46	3	skipped: dictionary has it	
+ja-20261225-0941	607	大い	28	62	3	thrown: adds nothing	大いに
+ja-20261225-0941	608	当時	28	28	3	skipped: dictionary has it	
+ja-20261225-0941	609	恰好	28	29	3	kept	格好つける
+ja-20261225-0941	610	感謝	28	30	3	kept	感謝する
+ja-20261225-0941	611	手に入れる	28	29	3	skipped: dictionary has it	
+ja-20261225-0941	612	混んで	28	28	3	kept	混む
+ja-20261225-0941	613	驚いて	28	28	3	kept	驚く
+ja-20261225-0941	614	遅く	28	125	3	kept	遅くとも
+ja-20261225-0941	615	急	28	93	3	kept	急に
+ja-20261225-0941	616	救う	28	31	3	skipped: dictionary has it	
+ja-20261225-0941	617	深い	28	97	3	skipped: dictionary has it	
+ja-20261225-0941	618	訪ねる	28	64	3	skipped: dictionary has it	
+ja-20261225-0941	619	光る	28	28	3	kept	轢く
+ja-20261225-0941	620	禁止	28	52	3	kept	通行禁止
+ja-20261225-0941	621	一致	28	35	3	kept	一致する
+ja-20261225-0941	622	色	28	116	3	skipped: dictionary has it	
+ja-20261225-0941	623	付き合う	28	47	3	skipped: dictionary has it	
+ja-20261225-0941	624	てる	28	28	3	skipped: dictionary has it	
+ja-20261225-0941	625	売る	28	51	3	kept	売りに出す
+ja-20261225-0941	626	受け取る	28	55	3	skipped: dictionary has it	
+ja-20261225-0941	627	寂しい	28	46	3	kept	寂しい
+ja-20261225-0941	628	回る	28	46	3	kept	周り
+ja-20261225-0941	629	くつ	27	27	3	skipped: dictionary has it	
+ja-20261225-0941	630	するこ	27	27	3	skipped: not a word	
+ja-20261225-0941	631	にや	27	27	3	skipped: not a word	
+ja-20261225-0941	632	めっちゃ	27	65	3	skipped: dictionary has it	
+ja-20261225-0941	633	一部	27	73	3	kept	一部
+ja-20261225-0941	634	万人	27	29	3	skipped: other	
+ja-20261225-0941	635	休んで	27	27	3	thrown: adds nothing	休む
+ja-20261225-0941	636	填まる	27	27	3	skipped: other	
+ja-20261225-0941	637	大	27	74	3	kept	大
+ja-20261225-0941	638	完全	27	73	3	skipped: dictionary has it	
+ja-20261225-0941	639	愛している	27	55	3	thrown: adds nothing	愛する
+ja-20261225-0941	640	懸命	27	27	3	skipped: dictionary has it	
+ja-20261225-0941	641	結局	27	95	3	kept	結局
+ja-20261225-0941	642	賛成	27	122	3	skipped: dictionary has it	
+ja-20261225-0941	643	立つ	27	31	3	kept	立つ
+ja-20261225-0941	644	渡す	27	30	3	skipped: dictionary has it	
+ja-20261225-0941	645	発見	27	69	3	skipped: dictionary has it	
+ja-20261225-0941	646	殺す	27	27	3	skipped: dictionary has it	
+ja-20261225-0941	647	蛇	27	51	3	skipped: dictionary has it	
+ja-20261225-0941	648	お願い	27	96	3	kept	お願いだから
+ja-20261225-0941	649	滅多	27	27	3	kept	滅多に
+ja-20261225-0941	650	せる	27	27	3	kept	せる
+ja-20261225-0941	651	残る	27	65	3	skipped: dictionary has it	
+ja-20261225-0941	652	負ける	27	33	3	kept	顔負け
+ja-20261225-0941	653	止む	27	58	3	kept	泣き止む
+ja-20261225-0941	654	歩く	27	27	3	skipped: dictionary has it	
+ja-20261225-0941	655	気になる	27	34	3	kept	気になる
+ja-20261225-0941	656	罪	27	63	3	skipped: dictionary has it	
+ja-20261225-0941	657	分ける	27	45	3	skipped: other	
+ja-20261225-0941	658	しかない	26	35	3	kept	しかない
+ja-20261225-0941	659	たく	26	29	3	kept	たい
+ja-20261225-0941	660	でい	26	26	3	skipped: not a word	
+ja-20261225-0941	661	どういう	26	47	3	kept	どういう
+ja-20261225-0941	662	によい	26	26	3	skipped: not a word	
+ja-20261225-0941	663	はうそ	26	26	3	skipped: not a word	
+ja-20261225-0941	664	れいな	26	26	3	skipped: not a word	
+ja-20261225-0941	665	ガン	26	26	3	kept	ガン
+ja-20261225-0941	666	何事	26	26	3	kept	何事
+ja-20261225-0941	667	共に	26	31	3	kept	共に
+ja-20261225-0941	668	望んで	26	26	3	thrown: adds nothing	望む
+ja-20261225-0941	669	建てる	26	32	3	skipped: dictionary has it	
+ja-20261225-0941	670	結婚	26	26	3	skipped: dictionary has it	
+ja-20261225-0941	671	進める	26	29	3	kept	進む
+ja-20261225-0941	672	初	26	27	3	skipped: other	
+ja-20261225-0941	673	見掛ける	26	59	3	kept	見かけ倒し
+ja-20261225-0941	674	付く	26	35	3	kept	付いて行く
+ja-20261225-0941	675	飛ぶ	26	57	3	skipped: dictionary has it	
+ja-20261225-0941	676	いるか	25	25	3	skipped: not a word	
+ja-20261225-0941	677	ことはなかった	25	25	3	kept	ことはなかった
+ja-20261225-0941	678	ざり	25	25	3	skipped: not a word	
+ja-20261225-0941	679	足る	25	25	3	thrown: adds nothing	もたらす
+ja-20261225-0941	680	令	25	27	3	skipped: not a word	
+ja-20261225-0941	681	幾つか	25	91	3	thrown: adds nothing	幾つか
+ja-20261225-0941	682	無事	25	52	3	kept	無事
+ja-20261225-0941	683	用	25	30	3	thrown: adds nothing	用を足す
+ja-20261225-0941	684	腹	25	30	3	kept	腹が据わる
+ja-20261225-0941	685	自分自身	25	30	3	skipped: dictionary has it	
+ja-20261225-0941	686	話し方	25	28	3	skipped: dictionary has it	
+ja-20261225-0941	687	運転	25	46	3	skipped: dictionary has it	
+ja-20261225-0941	688	遠慮	25	36	3	kept	遠慮なく
+ja-20261225-0941	689	階	25	62	3	skipped: dictionary has it	
+ja-20261225-0941	690	かかえる	25	26	3	thrown: adds nothing	抱える
+ja-20261225-0941	691	科	25	25	3	skipped: other	
+ja-20261225-0941	692	責める	25	29	3	thrown: adds nothing	責める
+ja-20261225-0941	693	活動	25	63	3	kept	活動
+ja-20261225-0941	694	経	25	25	3	skipped: other	
+ja-20261225-0941	695	向く	25	34	3	kept	暮らし向き
+ja-20261225-0941	696	浮かぶ	25	38	3	skipped: dictionary has it	
+ja-20261225-0941	697	楽	25	52	3	kept	気が楽
+ja-20261225-0941	698	認める	25	25	3	skipped: dictionary has it	
+ja-20261225-0941	699	生む	25	37	3	skipped: other	
+ja-20261225-0941	700	吸う	25	54	3	skipped: dictionary has it	
+ja-20261225-0941	701	育つ	25	49	3	kept	育ち
+ja-20261225-0941	702	出会う	25	40	3	skipped: dictionary has it	
+ja-20261225-0941	703	腹を立てる	25	75	3	skipped: dictionary has it	
+ja-20261225-0941	704	開く	25	25	3	skipped: dictionary has it	
+ja-20261225-0941	705	込む	25	27	3	kept	込み
+ja-20261225-0941	706	こく	24	24	3	skipped: not a word	
+ja-20261225-0941	707	っしゃ	24	24	3	skipped: not a word	
+ja-20261225-0941	708	にい	24	24	3	skipped: not a word	
+ja-20261225-0941	709	をな	24	24	3	skipped: not a word	
+ja-20261225-0941	710	危機	24	50	3	kept	危機
+ja-20261225-0941	711	囃す	24	24	3	skipped: other	
+ja-20261225-0941	712	心地	24	26	3	kept	心地
+ja-20261225-0941	713	暗記	24	31	3	skipped: dictionary has it	
+ja-20261225-0941	714	毒	24	41	3	skipped: other	
+ja-20261225-0941	715	留守中	24	35	3	skipped: dictionary has it	
+ja-20261225-0941	716	謎	24	25	3	thrown: adds nothing	謎
+ja-20261225-0941	717	陰	24	24	3	kept	陰
+ja-20261225-0941	718	雨が降っていた	24	24	3	thrown: adds nothing	雨が降る
+ja-20261225-0941	719	風	24	147	3	kept	風
+ja-20261225-0941	720	っぽい	24	24	3	kept	っぽい
+ja-20261225-0941	721	重い	24	77	3	skipped: dictionary has it	
+ja-20261225-0941	722	落ち込む	24	26	3	thrown: adds nothing	落ち込む
+ja-20261225-0941	723	抑える	24	27	3	skipped: dictionary has it	
+ja-20261225-0941	724	働く	24	66	3	kept	働き過ぎ
+ja-20261225-0941	725	沈む	24	39	3	skipped: dictionary has it	
+ja-20261225-0941	726	抱く	24	27	3	skipped: other	
+ja-20261225-0941	727	たえる	24	63	3	skipped: dictionary has it	
+ja-20261225-0941	728	けが	23	58	3	kept	けがをする
+ja-20261225-0941	729	そんなに	23	75	3	skipped: dictionary has it	
+ja-20261225-0941	730	例える	23	64	3	skipped: dictionary has it	
+ja-20261225-0941	731	ねる	23	24	3	skipped: not a word	
+ja-20261225-0941	732	もか	23	23	3	skipped: not a word	
+ja-20261225-0941	733	伸す	23	24	3	skipped: other	
+ja-20261225-0941	734	命	23	84	3	skipped: dictionary has it	
+ja-20261225-0941	735	地域	23	89	3	skipped: dictionary has it	
+ja-20261225-0941	736	延期	23	23	3	skipped: dictionary has it	
+ja-20261225-0941	737	身	23	24	3	kept	身を焦がす
+ja-20261225-0941	738	確か	23	60	3	kept	確かに
+ja-20261225-0941	739	もす	23	24	3	skipped: other	
+ja-20261225-0941	740	よこぎる	23	33	3	skipped: dictionary has it	
+ja-20261225-0941	741	見詰める	23	23	3	skipped: dictionary has it	
+ja-20261225-0941	742	起こる	23	44	3	skipped: dictionary has it	
+ja-20261225-0941	743	返す	23	44	3	kept	お返し
+ja-20261225-0941	744	隠す	23	47	3	skipped: dictionary has it	
+ja-20261225-0941	745	笑う	23	55	3	kept	来年のことを言えば鬼が笑う
+ja-20261225-0941	746	める	23	23	3	skipped: not a word	
+ja-20261225-0941	747	ざるを得ない	23	30	3	kept	ざるを得ない
+ja-20261225-0941	748	とく	23	25	3	kept	とく
+ja-20261225-0941	749	確かめる	23	25	3	thrown: adds nothing	確かめる
+ja-20261225-0941	750	起こす	23	45	3	kept	かんしゃくを起こす
+ja-20261225-0941	751	頭が良い	23	55	3	skipped: dictionary has it	
+ja-20261225-0941	752	治る	23	28	3	thrown: adds nothing	治る
+ja-20261225-0941	753	いたの	22	22	3	skipped: not a word	
+ja-20261225-0941	754	くなって	22	22	3	skipped: not a word	
+ja-20261225-0941	755	つて	22	22	3	skipped: not a word	
+ja-20261225-0941	756	のう	22	22	3	skipped: not a word	
+ja-20261225-0941	757	まったい	22	25	3	kept	まったく
+ja-20261225-0941	758	をそ	22	22	3	skipped: not a word	
+ja-20261225-0941	759	マユ	22	22	3	skipped: name	
+ja-20261225-0941	760	体調	22	27	3	kept	体調
+ja-20261225-0941	761	十中八九	22	22	3	skipped: dictionary has it	
+ja-20261225-0941	762	叫ぶ	22	46	3	skipped: other	
+ja-20261225-0941	763	囲む	22	22	3	skipped: other	
+ja-20261225-0941	764	才	22	32	3	kept	才
+ja-20261225-0941	765	撮	22	22	3	thrown: adds nothing	撮る
+ja-20261225-0941	766	支払う	22	29	3	skipped: other	
+ja-20261225-0941	767	背屈	22	22	3	skipped: not a word	
+ja-20261225-0941	768	見当	22	22	3	kept	見当
+ja-20261225-0941	769	解雇	22	22	3	skipped: other	
+ja-20261225-0941	770	近頃	22	31	3	thrown: adds nothing	近頃
+ja-20261225-0941	771	顔色	22	27	3	kept	顔色が悪い
+ja-20261225-0941	772	上昇	22	38	3	skipped: other	
+ja-20261225-0941	773	はっきり	22	57	3	kept	はっきり
+ja-20261225-0941	774	登	22	22	3	thrown: adds nothing	登る
+ja-20261225-0941	775	廃止	22	31	3	skipped: dictionary has it	
+ja-20261225-0941	776	悩む	22	34	3	kept	悩みの種
+ja-20261225-0941	777	明らか	22	58	3	skipped: dictionary has it	
+ja-20261225-0941	778	述べる	22	29	3	skipped: other	
+ja-20261225-0941	779	現れる	22	63	3	skipped: other	
+ja-20261225-0941	780	届く	22	46	3	kept	届く
+ja-20261225-0941	781	直	22	71	3	kept	直す
+ja-20261225-0941	782	嬉しい	22	59	3	skipped: other	
+ja-20261225-0941	783	うたう	22	22	3	skipped: other	
+ja-20261225-0941	784	お客様	21	25	3	kept	お客様
+ja-20261225-0941	785	その場	21	28	3	skipped: name	
+ja-20261225-0941	786	により	21	23	3	skipped: other	
+ja-20261225-0941	787	よくわ	21	21	3	skipped: not a word	
+ja-20261225-0941	788	をち	21	21	3	skipped: not a word	
+ja-20261225-0941	789	ゲーム	21	110	3	skipped: other	
+ja-20261225-0941	790	一本	21	21	3	kept	一本
+ja-20261225-0941	791	主要	21	36	3	kept	主要
+ja-20261225-0941	792	今後	21	22	3	kept	今後
+ja-20261225-0941	793	件	21	98	3	skipped: other	
+ja-20261225-0941	794	価格	21	69	3	skipped: other	
+ja-20261225-0941	795	値段	21	97	3	skipped: other	
+ja-20261225-0941	796	地方	21	42	3	kept	地方
+ja-20261225-0941	797	孫	21	47	3	skipped: not a word	
+ja-20261225-0941	798	常	21	25	3	kept	とこ
+ja-20261225-0941	799	形	21	48	3	skipped: dictionary has it	
+ja-20261225-0941	800	所	21	63	3	skipped: name	
+ja-20261225-0941	801	敵	21	82	3	skipped: other	
+ja-20261225-0941	802	泥棒	21	90	3	kept	泥棒
+ja-20261225-0941	803	部下	21	21	3	kept	部下
+ja-20261225-0941	804	面	21	38	3	kept	面
+ja-20261225-0941	805	ずる	21	21	3	skipped: not a word	
+ja-20261225-0941	806	町中	21	21	3	kept	町中
+ja-20261225-0941	807	失礼	21	88	3	skipped: dictionary has it	
+ja-20261225-0941	808	抱き締める	21	21	3	skipped: other	
+ja-20261225-0941	809	させる	21	21	3	skipped: other	
+ja-20261225-0941	810	評価	21	28	3	skipped: dictionary has it	
+ja-20261225-0941	811	詰まる	21	33	3	skipped: dictionary has it	
+ja-20261225-0941	812	問う	21	26	3	skipped: not a word	
+ja-20261225-0941	813	弾く	21	21	3	skipped: other	
+ja-20261225-0941	814	加える	21	41	3	skipped: other	
+ja-20261225-0941	815	引き起こす	21	21	3	skipped: other	
+ja-20261225-0941	816	止まる	21	44	3	skipped: other	
+ja-20261225-0941	817	片付ける	21	22	3	kept	片付ける
+ja-20261225-0941	818	語る	21	25	3	skipped: other	
+ja-20261225-0941	819	起きる	21	49	3	skipped: dictionary has it	
+ja-20261225-0941	820	いつでも	20	96	3	kept	いつでも
+ja-20261225-0941	821	かつて	20	36	3	skipped: dictionary has it	
+ja-20261225-0941	822	がひ	20	20	3	skipped: not a word	
+ja-20261225-0941	823	どっか	20	20	3	kept	どっか
+ja-20261225-0941	824	をま	20	20	3	skipped: not a word	
+ja-20261225-0941	825	且く	20	73	3	thrown: adds nothing	しばらく
+ja-20261225-0941	826	全員	20	132	3	skipped: dictionary has it	
+ja-20261225-0941	827	大事	20	47	3	kept	大事にする
+ja-20261225-0941	828	実際	20	72	3	skipped: other	
+ja-20261225-0941	829	愛され	20	20	3	skipped: dictionary has it	
+ja-20261225-0941	830	接ぐ	20	20	3	skipped: not a word	
+ja-20261225-0941	831	最大限	20	20	3	kept	最大限に利用する
+ja-20261225-0941	832	楽する	20	20	3	skipped: other	
+ja-20261225-0941	833	立派	20	24	3	skipped: dictionary has it	
+ja-20261225-0941	834	色んな	20	25	3	thrown: adds nothing	色んな
+ja-20261225-0941	835	要求	20	92	3	skipped: other	
+ja-20261225-0941	836	這う	20	20	3	skipped: other	
+ja-20261225-0941	837	途端	20	37	3	skipped: other	
+ja-20261225-0941	838	葡萄	20	20	3	skipped: other	
+ja-20261225-0941	839	専念	20	22	3	kept	専念する
+ja-20261225-0941	840	頑張る	20	51	3	skipped: other	
+ja-20261225-0941	841	備える	20	28	3	kept	備える
+ja-20261225-0941	842	愛する	20	46	3	skipped: other	
+ja-20261225-0941	843	無理やり	20	20	3	skipped: other	
+ja-20261225-0941	844	燃える	20	39	3	skipped: dictionary has it	
+ja-20261225-0941	845	証明	20	31	3	skipped: other	
+ja-20261225-0941	846	奪う	20	20	3	skipped: other	
+ja-20261225-0941	847	襲う	20	23	3	kept	襲う
+ja-20261225-0941	848	誘	20	20	3	thrown: adds nothing	誘う
+ja-20261225-0941	849	通	20	20	3	skipped: not a word	
+ja-20261225-0941	850	名付ける	20	20	3	skipped: name	
+ja-20261225-0941	851	タバコを吸う	20	48	3	skipped: other	
+ja-20261225-0941	852	犯す	20	33	3	kept	犯す
+ja-20261225-0941	853	まあ	20	37	3	skipped: name	
+ja-20261225-0941	854	掘る	20	36	3	skipped: other	
+ja-20261225-0941	855	断る	20	63	3	kept	お断り
+ja-20261225-0941	856	うちの子	19	19	3	kept	うちの子
+ja-20261225-0941	857	きたの	19	19	3	skipped: not a word	
+ja-20261225-0941	858	たまたま	19	21	3	skipped: dictionary has it	
+ja-20261225-0941	859	とり	19	44	3	skipped: not a word	
+ja-20261225-0941	860	なくちゃ	19	20	3	skipped: dictionary has it	
+ja-20261225-0941	861	はる	19	19	3	skipped: not a word	
+ja-20261225-0941	862	ほう	19	19	3	kept	ほう
+ja-20261225-0941	863	りました	19	19	3	skipped: not a word	
+ja-20261225-0941	864	不明	19	24	3	thrown: adds nothing	行方不明
+ja-20261225-0941	865	元	19	31	3	kept	元の
+ja-20261225-0941	866	出身	19	35	3	kept	出身
+ja-20261225-0941	867	切り	19	21	3	thrown: adds nothing	切る
+ja-20261225-0941	868	別	19	111	3	kept	は別として
+ja-20261225-0941	869	安全	19	65	3	skipped: other	
+ja-20261225-0941	870	寒い	19	49	3	skipped: other	
+ja-20261225-0941	871	年生	19	20	3	skipped: other	
+ja-20261225-0941	872	徐々	19	19	3	thrown: adds nothing	徐々に
+ja-20261225-0941	873	死亡	19	23	3	kept	死亡する
+ja-20261225-0941	874	残念ながら	19	48	3	kept	残念ながら
+ja-20261225-0941	875	競争	19	41	3	thrown: adds nothing	競争
+ja-20261225-0941	876	耳	19	70	3	kept	耳が遠い
+ja-20261225-0941	877	行為	19	52	3	skipped: dictionary has it	
+ja-20261225-0941	878	支度	19	29	3	skipped: dictionary has it	
+ja-20261225-0941	879	流す	19	19	3	kept	流す
+ja-20261225-0941	880	底	19	34	3	skipped: not a word	
+ja-20261225-0941	881	役	19	35	3	kept	上役
+ja-20261225-0941	882	説得	19	31	3	kept	説得する
+ja-20261225-0941	883	乗せる	19	34	3	skipped: dictionary has it	
+ja-20261225-0941	884	刷る	19	45	3	skipped: other	
+ja-20261225-0941	885	付ける	19	19	3	kept	付ける
+ja-20261225-0941	886	弾ける	19	19	3	kept	弾ける
+ja-20261225-0941	887	応じる	19	23	3	kept	に応じて
+ja-20261225-0941	888	餌	19	36	3	kept	餌をやる
+ja-20261225-0941	889	動く	19	52	3	kept	動きがとれない
+ja-20261225-0941	890	立ち止まる	19	19	3	skipped: other	
+ja-20261225-0941	891	営業	19	36	3	thrown: adds nothing	営業時間
+ja-20261225-0941	892	これまで	18	29	3	kept	これまで
+ja-20261225-0941	893	ごと	18	49	3	kept	日ごとに
+ja-20261225-0941	894	ざと	18	18	3	skipped: not a word	
+ja-20261225-0941	895	その道	18	18	3	skipped: other	
+ja-20261225-0941	896	にきた	18	18	3	skipped: not a word	
+ja-20261225-0941	897	まい	18	41	3	skipped: not a word	
+ja-20261225-0941	898	ろうか	18	18	3	kept	だろうか
+ja-20261225-0941	899	ダンス	18	62	3	skipped: other	
+ja-20261225-0941	900	メール	18	65	3	skipped: other	

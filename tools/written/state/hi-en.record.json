@@ -1,0 +1,266 @@
+{
+ "code": "hi",
+ "gloss": "en",
+ "method": {
+  "summary": "Entries a model wrote once, for heads whose meaning in the sentence collections no dictionary on the computer gives in English; each judged by a second model, strict and blind; kept only if right, adding a meaning the dictionary lacks, and inventing nothing.",
+  "count": "the gap count, no tokens (tools/written/count.py, then clean.py): IBM Model 1 both ways over every pair of the collections (lib/wordalign.py); an occurrence is a gap when its aligned English (content words, 5-letter stems) meets no sense the dictionary gives for the word or its lemma; heads ranked by gaps per 1,000 pairs. It measures how often a learner meets the head where the dictionary leaves them without the meaning: not a frequency, not a quality.",
+  "how_drawn": "every pair of every pair collection named, read whole (no sample), in a seeded shuffle (8721); collections a held-out list names are left out; no text of the owner's shelf and none of the evaluation lanes' held-out works enters a count or a band",
+  "band": "300 heads in rank order, two writer files of 150; each head with its forms met, up to eight sentences with their human translation, the bilingual dictionary's senses, and the own-language dictionary's entry",
+  "writer": {
+   "model": "claude-sonnet-5-6",
+   "effort": "low",
+   "prompt": "tools/written/prompts/writer.md",
+   "dispatch": "tools/written/prompts/dispatch.md"
+  },
+  "checker": {
+   "model": "claude-opus-5-5",
+   "effort": "low",
+   "prompt": "tools/written/prompts/checker.md",
+   "blind": "the checker sees the entry and the evidence, not who wrote it",
+   "keeps": "kept: right and adds and invents nothing; mended: kept as mended, the checker in its proof; thrown: never stored; right but adding nothing: state/<code>-en.right-no-new-sense.tsv"
+  },
+  "tools": "the agents had Read and Write only; each agent's tool record was read after it ended",
+  "measures": "kept share (kept + mended over a band's heads) and tokens per kept entry, on the language's own bands: a development set, not a held-out one; no translator's quality is measured"
+ },
+ "rule": {
+  "words": "Write bands of 300 heads in rank order. Stop at the first band whose last head has fewer than 0.05 gaps per 1,000 sentence pairs (the ruler). Stop a language early, and ask, if a band keeps under 0.3 of its heads (the floor).",
+  "ruler_gaps_per_1000_pairs": 0.05,
+  "kept_share_floor": 0.3,
+  "band_heads": 300
+ },
+ "bands": [
+  {
+   "band": 1,
+   "count": "hi-20261224-2333",
+   "ranks": [
+    1,
+    300
+   ],
+   "heads": 300,
+   "own_definitions_given": 168,
+   "written": 205,
+   "kept": 155,
+   "mended": 9,
+   "kept_share": 0.547,
+   "thrown": {
+    "adds nothing": 41
+   },
+   "skipped": {
+    "dictionary has it": 80,
+    "misspelling": 1,
+    "name": 9,
+    "other": 5
+   },
+   "no_verdict": 0,
+   "prompts_sha256_16": {
+    "hi-b01.c0.txt": "dc4b034e2b4b1b78",
+    "hi-b01.c1.txt": "a69f1aea00c02c58",
+    "hi-b01.c2.txt": "f65ac95663c8c4ce",
+    "hi-b01.w0.txt": "2ccb79da2e4584cd",
+    "hi-b01.w1.txt": "9f6f36cfe4ca312e",
+    "hi-b01.w2.txt": "7f475433cf0e7836"
+   },
+   "answered": [
+    "2026-12-24T23:28+01:00",
+    "2026-12-24T23:31+01:00"
+   ],
+   "tokens": {
+    "writers": 478476,
+    "checkers": 689183,
+    "total": 1167659
+   }
+  },
+  {
+   "band": 2,
+   "count": "hi-20261225-0018",
+   "ranks": [
+    1,
+    475
+   ],
+   "heads": 300,
+   "own_definitions_given": 208,
+   "written": 186,
+   "kept": 131,
+   "mended": 13,
+   "kept_share": 0.48,
+   "thrown": {
+    "adds nothing": 41,
+    "too free": 1
+   },
+   "skipped": {
+    "dictionary has it": 94,
+    "misspelling": 7,
+    "name": 11,
+    "other": 2
+   },
+   "no_verdict": 0,
+   "prompts_sha256_16": {
+    "hi-b02.c0.txt": "c024d663316400d2",
+    "hi-b02.c1.txt": "195954dc508455fe",
+    "hi-b02.w0.txt": "60160507594d12be",
+    "hi-b02.w1.txt": "4e81b4fd4d427d49"
+   },
+   "answered": [
+    "2026-12-24T23:37+01:00",
+    "2026-12-24T23:40+01:00"
+   ],
+   "tokens": {
+    "writers": 526920,
+    "checkers": 395189,
+    "total": 922109
+   }
+  },
+  {
+   "band": 3,
+   "count": "hi-20261225-0018",
+   "ranks": [
+    476,
+    776
+   ],
+   "heads": 300,
+   "own_definitions_given": 153,
+   "written": 242,
+   "kept": 158,
+   "mended": 10,
+   "kept_share": 0.56,
+   "thrown": {
+    "adds nothing": 68,
+    "too free": 5,
+    "wrong sense": 1
+   },
+   "skipped": {
+    "dictionary has it": 40,
+    "name": 17,
+    "other": 1
+   },
+   "no_verdict": 0,
+   "prompts_sha256_16": {
+    "hi-b03.c0.txt": "fcf8d8e2b03e9684",
+    "hi-b03.c1.txt": "0e7ea70f458cf1e6",
+    "hi-b03.w0.txt": "4291bb0d5e075a9c",
+    "hi-b03.w1.txt": "88ca6d8cb72fbc9a"
+   },
+   "answered": [
+    "2026-12-24T23:43+01:00",
+    "2026-12-24T23:45+01:00"
+   ],
+   "tokens": {
+    "writers": 421090,
+    "checkers": 418731,
+    "total": 839821
+   }
+  },
+  {
+   "band": 4,
+   "count": "hi-20261225-0018",
+   "ranks": [
+    777,
+    786
+   ],
+   "heads": 10,
+   "own_definitions_given": 6,
+   "written": 9,
+   "kept": 7,
+   "mended": 0,
+   "kept_share": 0.7,
+   "thrown": {
+    "adds nothing": 2
+   },
+   "skipped": {
+    "name": 1
+   },
+   "no_verdict": 0,
+   "prompts_sha256_16": {
+    "hi-b04.c0.txt": "35aae1939166abb5",
+    "hi-b04.w0.txt": "9cc2340c325ceff8"
+   },
+   "answered": [
+    "2026-12-24T23:46+01:00",
+    "2026-12-24T23:48+01:00"
+   ],
+   "tokens": {
+    "writers": 65417,
+    "checkers": 69842,
+    "total": 135259
+   }
+  },
+  {
+   "band": 5,
+   "count": "hi-20261225-0016",
+   "ranks": [
+    49,
+    733
+   ],
+   "heads": 17,
+   "own_definitions_given": 14,
+   "written": 13,
+   "kept": 10,
+   "mended": 0,
+   "kept_share": 0.588,
+   "thrown": {
+    "adds nothing": 3
+   },
+   "skipped": {
+    "dictionary has it": 4
+   },
+   "no_verdict": 0,
+   "prompts_sha256_16": {
+    "hi-b05.c0.txt": "6c54f5fdddc590be",
+    "hi-b05.w0.txt": "3a23f7cd024bb6d8"
+   },
+   "answered": [
+    "2026-12-25T00:19+01:00",
+    "2026-12-25T00:20+01:00"
+   ],
+   "tokens": {
+    "writers": 85513,
+    "checkers": 79767,
+    "total": 165280
+   }
+  }
+ ],
+ "differs_from_the_method": [
+  "The count was redone after band 1 (the light lemmatiser added for Hindi verb forms); later bands left out band 1's heads. Earlier versions differ in ways not recorded beyond their logs.",
+  "Hindi's collections are small (16,319 pairs): the list ends near 750 heads, so the ruler did not stop it: the list did.",
+  "Grammar words were not taken out before drawing.",
+  "The own-language definition came from an exact lookup, not through lib/resolve.py.",
+  "The checkers' items were not numbered yet.",
+  "The lexicon compiled at count time was not kept."
+ ],
+ "stopped": {
+  "heads_considered": 927,
+  "bands": 5,
+  "ruler_on_newest_count": {
+   "count": "hi-20261225-0212",
+   "ruler": 0.05,
+   "bands": 3
+  },
+  "frontier_heads_above_the_ruler": 90,
+  "finished_on_newest_count": false,
+  "note": "Hindi was not stopped by its ruler: its list (16,319 pairs, every head with 3 gaps or more is above 0.05) was written to its end on the counts of 23:33, 00:16 and 00:18; bands 4 and 5 are the last 10 and 17 heads. The count of 02:12, made after the last band, ranks 90 heads the bands never met, all above the ruler: an enlargement of Hindi starts with them (the frontier)."
+ },
+ "counts": [
+  "hi-20261224-2333",
+  "hi-20261225-0018",
+  "hi-20261225-0016",
+  "hi-20261225-0100",
+  "hi-20261225-0212"
+ ],
+ "totals": {
+  "kept_or_mended": 493,
+  "rows_in_data_file": 493,
+  "kept_share": 0.532,
+  "tokens": 3230128,
+  "tokens_per_kept_entry": 6552
+ },
+ "files": {
+  "data": {
+   "name": "data/written/hi-en.written.tsv",
+   "sha256": "44f58379a4b24ea0ede97c28af40c8b9c053d201016e5bab988ce4040be02512"
+  },
+  "ledger": "tools/written/state/hi-en.ledger.tsv",
+  "frontier": "tools/written/state/hi-en.frontier.tsv",
+  "counts": "tools/written/state/hi-en.counts.json",
+  "right_no_new_sense": "tools/written/state/hi-en.right-no-new-sense.tsv"
+ }
+}

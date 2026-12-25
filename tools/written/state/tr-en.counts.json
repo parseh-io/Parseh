@@ -1,0 +1,350 @@
+{
+ "code": "tr",
+ "counts": [
+  {
+   "id": "tr-20261225-0014",
+   "made": "2026-12-25T00:14+01:00",
+   "engine_commit": "ebc1b4536a2e66efa70171f2df9e7c270e79fa7c",
+   "engine_note": "the archived checkout this lane counted with (claude/a087-distil-eb0ae1, off core's integration of 2026-12-24 11:26)",
+   "collections": [
+    {
+     "key": "storybooks",
+     "name": "African Storybook",
+     "licence": "CC BY 3.0",
+     "url": "https://codeload.github.com/global-asp/asp-source/tar.gz/b5c3d5b2266ad936e5f20fa878e839b32b02b4ba,https://codeload.github.com/global-asp/global-asp/tar.gz/788ac05f83790a9fda27dfa8f2d449808ed1825e,https://codeload.github.com/global-asp/sbc-source/tar.gz/be28dab38ac55e8eb2185edb6631b11615d02185",
+     "fetched": "2026-12-16",
+     "pairs_in_corpus": 649
+    },
+    {
+     "key": "globalvoices",
+     "name": "Global Voices",
+     "licence": "CC BY 3.0",
+     "url": "https://object.pouta.csc.fi/OPUS-GlobalVoices/v2018q4/xml/en-tr.xml.gz",
+     "fetched": "2026-12-16",
+     "pairs_in_corpus": 1784
+    },
+    {
+     "key": "tatoeba",
+     "name": "Tatoeba (tatoeba.org)",
+     "licence": "CC BY 2.0 FR",
+     "url": "https://downloads.tatoeba.org/exports/per_language/tur/tur_sentences_detailed.tsv.bz2",
+     "fetched": "2026-12-16",
+     "pairs_in_corpus": 718779
+    }
+   ],
+   "left_out": [],
+   "pairs": 200000,
+   "heads": 2778,
+   "list_sha256": "27cfcc143c1036a9101013bae6db715e5a570d64dd7c425ba19bd122dfbcb5ab",
+   "list_file": "not kept in the repository (1 MB with its sentences); the frontier holds what a band needs",
+   "steps": [
+    {
+     "step": "not recorded"
+    }
+   ],
+   "log": "not recorded",
+   "dictionaries": [
+    {
+     "name": "tr.db",
+     "bytes": 308903936,
+     "modified": "2026-12-22T13:51+01:00",
+     "sha256": "878474042a2ab3a7b7117b7477077dd7824a59da51fdef06c7358769c4d90bc2",
+     "note": "the bilingual dictionary as core had built it (the count's and the bands')"
+    },
+    {
+     "name": "tr.own.wiktionary.db",
+     "bytes": 65335296,
+     "modified": "2026-12-24T12:24+01:00",
+     "sha256": "4f146d17b50ae27728f5935ff05119d891474c0aa91142517ac907b33e3062d1",
+     "note": "the own-language dictionary (the span lane's build): lemmas for the count, own definitions for the bands"
+    },
+    {
+     "name": "tr.own.kenet.db",
+     "bytes": 45502464,
+     "modified": "2026-12-24T12:23+01:00",
+     "sha256": "d1afa923ba090908850f985f6d525450d13e69b3f8a6fb44e06619efbfbd397c",
+     "note": "the own-language dictionary (the span lane's build): lemmas for the count, own definitions for the bands"
+    }
+   ],
+   "band_end_gaps": [
+    102,
+    34,
+    16,
+    9,
+    6,
+    5,
+    4,
+    3,
+    3
+   ]
+  },
+  {
+   "id": "tr-20261225-0033",
+   "made": "2026-12-25T00:33+01:00",
+   "engine_commit": "ebc1b4536a2e66efa70171f2df9e7c270e79fa7c",
+   "engine_note": "the archived checkout this lane counted with (claude/a087-distil-eb0ae1, off core's integration of 2026-12-24 11:26)",
+   "collections": [
+    {
+     "key": "storybooks",
+     "name": "African Storybook",
+     "licence": "CC BY 3.0",
+     "url": "https://codeload.github.com/global-asp/asp-source/tar.gz/b5c3d5b2266ad936e5f20fa878e839b32b02b4ba,https://codeload.github.com/global-asp/global-asp/tar.gz/788ac05f83790a9fda27dfa8f2d449808ed1825e,https://codeload.github.com/global-asp/sbc-source/tar.gz/be28dab38ac55e8eb2185edb6631b11615d02185",
+     "fetched": "2026-12-16",
+     "pairs_in_corpus": 649
+    },
+    {
+     "key": "globalvoices",
+     "name": "Global Voices",
+     "licence": "CC BY 3.0",
+     "url": "https://object.pouta.csc.fi/OPUS-GlobalVoices/v2018q4/xml/en-tr.xml.gz",
+     "fetched": "2026-12-16",
+     "pairs_in_corpus": 1784
+    },
+    {
+     "key": "tatoeba",
+     "name": "Tatoeba (tatoeba.org)",
+     "licence": "CC BY 2.0 FR",
+     "url": "https://downloads.tatoeba.org/exports/per_language/tur/tur_sentences_detailed.tsv.bz2",
+     "fetched": "2026-12-16",
+     "pairs_in_corpus": 718779
+    }
+   ],
+   "left_out": [],
+   "pairs": 200000,
+   "heads": 6529,
+   "list_sha256": "7a6e69129efb38f6688a1b980e04d5382718050472d401610bb12dea909fba1a",
+   "list_file": "not kept in the repository (3 MB with its sentences); the frontier holds what a band needs",
+   "steps": [
+    {
+     "step": "not recorded"
+    }
+   ],
+   "log": "not recorded",
+   "dictionaries": [
+    {
+     "name": "tr.db",
+     "bytes": 308903936,
+     "modified": "2026-12-22T13:51+01:00",
+     "sha256": "878474042a2ab3a7b7117b7477077dd7824a59da51fdef06c7358769c4d90bc2",
+     "note": "the bilingual dictionary as core had built it (the count's and the bands')"
+    },
+    {
+     "name": "tr.own.wiktionary.db",
+     "bytes": 65335296,
+     "modified": "2026-12-24T12:24+01:00",
+     "sha256": "4f146d17b50ae27728f5935ff05119d891474c0aa91142517ac907b33e3062d1",
+     "note": "the own-language dictionary (the span lane's build): lemmas for the count, own definitions for the bands"
+    },
+    {
+     "name": "tr.own.kenet.db",
+     "bytes": 45502464,
+     "modified": "2026-12-24T12:23+01:00",
+     "sha256": "d1afa923ba090908850f985f6d525450d13e69b3f8a6fb44e06619efbfbd397c",
+     "note": "the own-language dictionary (the span lane's build): lemmas for the count, own definitions for the bands"
+    }
+   ],
+   "band_end_gaps": [
+    73,
+    33,
+    21,
+    15,
+    12,
+    10,
+    8,
+    7,
+    6,
+    6,
+    5,
+    5,
+    4,
+    4,
+    4,
+    3,
+    3,
+    3,
+    3,
+    3,
+    3
+   ]
+  },
+  {
+   "id": "tr-20261225-0059",
+   "made": "2026-12-25T00:59+01:00",
+   "engine_commit": "ebc1b4536a2e66efa70171f2df9e7c270e79fa7c",
+   "engine_note": "the archived checkout this lane counted with (claude/a087-distil-eb0ae1, off core's integration of 2026-12-24 11:26)",
+   "collections": [
+    {
+     "key": "storybooks",
+     "name": "African Storybook",
+     "licence": "CC BY 3.0",
+     "url": "https://codeload.github.com/global-asp/asp-source/tar.gz/b5c3d5b2266ad936e5f20fa878e839b32b02b4ba,https://codeload.github.com/global-asp/global-asp/tar.gz/788ac05f83790a9fda27dfa8f2d449808ed1825e,https://codeload.github.com/global-asp/sbc-source/tar.gz/be28dab38ac55e8eb2185edb6631b11615d02185",
+     "fetched": "2026-12-16",
+     "pairs_in_corpus": 649
+    },
+    {
+     "key": "globalvoices",
+     "name": "Global Voices",
+     "licence": "CC BY 3.0",
+     "url": "https://object.pouta.csc.fi/OPUS-GlobalVoices/v2018q4/xml/en-tr.xml.gz",
+     "fetched": "2026-12-16",
+     "pairs_in_corpus": 1784
+    },
+    {
+     "key": "tatoeba",
+     "name": "Tatoeba (tatoeba.org)",
+     "licence": "CC BY 2.0 FR",
+     "url": "https://downloads.tatoeba.org/exports/per_language/tur/tur_sentences_detailed.tsv.bz2",
+     "fetched": "2026-12-16",
+     "pairs_in_corpus": 718779
+    }
+   ],
+   "left_out": [],
+   "pairs": 200000,
+   "heads": 4482,
+   "list_sha256": "de97d9b7e34375fe9e6065253bf0cfe11faf6801343b5fb921744e38fb131cbd",
+   "list_file": "not kept in the repository (2 MB with its sentences); the frontier holds what a band needs",
+   "steps": [
+    {
+     "step": "not recorded"
+    }
+   ],
+   "log": "not recorded",
+   "dictionaries": [
+    {
+     "name": "tr.db",
+     "bytes": 308903936,
+     "modified": "2026-12-22T13:51+01:00",
+     "sha256": "878474042a2ab3a7b7117b7477077dd7824a59da51fdef06c7358769c4d90bc2",
+     "note": "the bilingual dictionary as core had built it (the count's and the bands')"
+    },
+    {
+     "name": "tr.own.wiktionary.db",
+     "bytes": 65335296,
+     "modified": "2026-12-24T12:24+01:00",
+     "sha256": "4f146d17b50ae27728f5935ff05119d891474c0aa91142517ac907b33e3062d1",
+     "note": "the own-language dictionary (the span lane's build): lemmas for the count, own definitions for the bands"
+    },
+    {
+     "name": "tr.own.kenet.db",
+     "bytes": 45502464,
+     "modified": "2026-12-24T12:23+01:00",
+     "sha256": "d1afa923ba090908850f985f6d525450d13e69b3f8a6fb44e06619efbfbd397c",
+     "note": "the own-language dictionary (the span lane's build): lemmas for the count, own definitions for the bands"
+    }
+   ],
+   "band_end_gaps": [
+    63,
+    26,
+    16,
+    11,
+    9,
+    7,
+    6,
+    5,
+    4,
+    4,
+    3,
+    3,
+    3,
+    3
+   ]
+  },
+  {
+   "id": "tr-20261225-0117",
+   "made": "2026-12-25T01:17+01:00",
+   "engine_commit": "ebc1b4536a2e66efa70171f2df9e7c270e79fa7c",
+   "engine_note": "the archived checkout this lane counted with (claude/a087-distil-eb0ae1, off core's integration of 2026-12-24 11:26)",
+   "collections": [
+    {
+     "key": "storybooks",
+     "name": "African Storybook",
+     "licence": "CC BY 3.0",
+     "url": "https://codeload.github.com/global-asp/asp-source/tar.gz/b5c3d5b2266ad936e5f20fa878e839b32b02b4ba,https://codeload.github.com/global-asp/global-asp/tar.gz/788ac05f83790a9fda27dfa8f2d449808ed1825e,https://codeload.github.com/global-asp/sbc-source/tar.gz/be28dab38ac55e8eb2185edb6631b11615d02185",
+     "fetched": "2026-12-16",
+     "pairs_in_corpus": 649
+    },
+    {
+     "key": "globalvoices",
+     "name": "Global Voices",
+     "licence": "CC BY 3.0",
+     "url": "https://object.pouta.csc.fi/OPUS-GlobalVoices/v2018q4/xml/en-tr.xml.gz",
+     "fetched": "2026-12-16",
+     "pairs_in_corpus": 1784
+    },
+    {
+     "key": "tatoeba",
+     "name": "Tatoeba (tatoeba.org)",
+     "licence": "CC BY 2.0 FR",
+     "url": "https://downloads.tatoeba.org/exports/per_language/tur/tur_sentences_detailed.tsv.bz2",
+     "fetched": "2026-12-16",
+     "pairs_in_corpus": 718779
+    }
+   ],
+   "left_out": [],
+   "pairs": 200000,
+   "heads": 4480,
+   "list_sha256": "bd0401c9e7a9db04688fc8a7b97414d4b4e373f2f0862e70bee61719af01d41d",
+   "list_file": "not kept in the repository (2 MB with its sentences); the frontier holds what a band needs",
+   "steps": [
+    {
+     "step": "align"
+    },
+    {
+     "step": "keep rule: gaps >= 3, gap share >= 0.15, a name in under half"
+    },
+    {
+     "step": "closed-class noise",
+     "removed": 61
+    },
+    {
+     "step": "pilot units",
+     "added": 66
+    },
+    {
+     "step": "grammar",
+     "removed": "not run"
+    }
+   ],
+   "log": "tr gap list 4480 alignment 4414 pilot 66 pilot units 40 closed-class noise set aside 61 dict-silent 211",
+   "dictionaries": [
+    {
+     "name": "tr.db",
+     "bytes": 308903936,
+     "modified": "2026-12-22T13:51+01:00",
+     "sha256": "878474042a2ab3a7b7117b7477077dd7824a59da51fdef06c7358769c4d90bc2",
+     "note": "the bilingual dictionary as core had built it (the count's and the bands')"
+    },
+    {
+     "name": "tr.own.wiktionary.db",
+     "bytes": 65335296,
+     "modified": "2026-12-24T12:24+01:00",
+     "sha256": "4f146d17b50ae27728f5935ff05119d891474c0aa91142517ac907b33e3062d1",
+     "note": "the own-language dictionary (the span lane's build): lemmas for the count, own definitions for the bands"
+    },
+    {
+     "name": "tr.own.kenet.db",
+     "bytes": 45502464,
+     "modified": "2026-12-24T12:23+01:00",
+     "sha256": "d1afa923ba090908850f985f6d525450d13e69b3f8a6fb44e06619efbfbd397c",
+     "note": "the own-language dictionary (the span lane's build): lemmas for the count, own definitions for the bands"
+    }
+   ],
+   "band_end_gaps": [
+    63,
+    26,
+    16,
+    11,
+    9,
+    7,
+    6,
+    5,
+    4,
+    4,
+    3,
+    3,
+    3,
+    3
+   ]
+  }
+ ]
+}

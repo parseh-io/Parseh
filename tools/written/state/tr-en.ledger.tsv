@@ -1,0 +1,1801 @@
+count	rank	head	gaps	occ	band	fate	entry_head
+tr-20261225-0117	1	şey	2467	5116	1	skipped: dictionary has it	
+tr-20261225-0117	2	mi	2350	5916	1	mended	mi
+tr-20261225-0117	3	her	1613	3666	1	thrown: adds nothing	her zaman
+tr-20261225-0117	4	zaman	1549	3101	1	kept	zaman
+tr-20261225-0117	5	yapmak	1475	5783	1	skipped: dictionary has it	
+tr-20261225-0117	6	etmek	1415	2196	1	thrown: adds nothing	idare etmek
+tr-20261225-0117	7	daha	1334	2141	1	kept	bir daha
+tr-20261225-0117	8	zorunda	1108	1118	1	kept	zorunda
+tr-20261225-0117	9	gibiydi	4	4	1	kept	gibi
+tr-20261225-0117	10	şimdiye	4	4	1	kept	şimdiye kadar
+tr-20261225-0117	11	biraz	962	1822	1	kept	biraz
+tr-20261225-0117	12	kadar	901	1895	1	kept	ne kadar
+tr-20261225-0117	13	bu	839	839	1	kept	bu
+tr-20261225-0117	14	olacak	829	854	1	kept	olacak
+tr-20261225-0117	15	yapma	829	1039	1	kept	yapma
+tr-20261225-0117	16	satın	783	783	1	thrown: adds nothing	satın almak
+tr-20261225-0117	17	iz	751	992	1	kept	izin vermek
+tr-20261225-0117	18	artık	735	1014	1	skipped: dictionary has it	
+tr-20261225-0117	19	vermek	731	1482	1	kept	cevap vermek
+tr-20261225-0117	20	gitmek	697	4283	1	skipped: dictionary has it	
+tr-20261225-0117	21	en	674	991	1	skipped: dictionary has it	
+tr-20261225-0117	22	olabilir	648	669	1	kept	olabilir
+tr-20261225-0117	23	gelmek	647	2621	1	skipped: dictionary has it	
+tr-20261225-0117	24	çalışmak	601	2537	1	skipped: dictionary has it	
+tr-20261225-0117	25	sevmek	588	2052	1	skipped: dictionary has it	
+tr-20261225-0117	26	var olmak	581	638	1	kept	var
+tr-20261225-0117	27	sahip	577	655	1	mended	sahip olmak
+tr-20261225-0117	28	başka	555	1011	1	kept	başka
+tr-20261225-0117	29	merak	553	566	1	thrown: adds nothing	merak etmek
+tr-20261225-0117	30	erkek	552	696	1	thrown: adds nothing	erkek kardeş
+tr-20261225-0117	31	adeta	2	2	1	kept	adeta
+tr-20261225-0117	32	arasındaki	2	2	1	kept	arasındaki
+tr-20261225-0117	33	aylarca	2	2	1	kept	aylarca
+tr-20261225-0117	34	bacaklı	2	2	1	skipped: dictionary has it	
+tr-20261225-0117	35	defacık	2	2	1	kept	bir defacık
+tr-20261225-0117	36	elini	2	2	1	kept	el
+tr-20261225-0117	37	evlâtlık	2	2	1	kept	evlâtlık
+tr-20261225-0117	38	fenalığını	2	2	1	kept	fenalık
+tr-20261225-0117	39	haftalarca	2	2	1	kept	haftalarca
+tr-20261225-0117	40	halini	2	2	1	kept	birinin halini hatırını sormak
+tr-20261225-0117	41	kanepede	2	2	1	thrown: adds nothing	kanepe
+tr-20261225-0117	42	kendini	2	2	1	thrown: adds nothing	kendi
+tr-20261225-0117	43	kendisine	2	2	1	kept	kendisi
+tr-20261225-0117	44	kendisinin	2	2	1	kept	kendisinin
+tr-20261225-0117	45	kır	2	2	1	thrown: adds nothing	kır çiçeği
+tr-20261225-0117	46	nedenle	2	2	1	kept	bu nedenle
+tr-20261225-0117	47	nihayetsiz	2	2	1	thrown: adds nothing	nihayetsiz
+tr-20261225-0117	48	profilli	2	2	1	kept	profilli
+tr-20261225-0117	49	rastgelmek	2	2	1	kept	rastgelmek
+tr-20261225-0117	50	senelik	2	2	1	kept	senelik
+tr-20261225-0117	51	sokulmak	2	2	1	kept	sokulmak
+tr-20261225-0117	52	yapmayı	2	2	1	kept	kayak yapmak
+tr-20261225-0117	53	yaşındayken	2	2	1	mended	yaşındayken
+tr-20261225-0117	54	ziyâde	2	2	1	kept	ziyâde
+tr-20261225-0117	55	oldukça	545	919	1	kept	oldukça
+tr-20261225-0117	56	kişi	541	1053	1	kept	kişi
+tr-20261225-0117	57	kararmak	532	621	1	kept	karar vermek
+tr-20261225-0117	58	hiçbir	529	934	1	kept	hiçbir şey
+tr-20261225-0117	59	kızmak	519	841	1	thrown: adds nothing	kız kardeş
+tr-20261225-0117	60	iki	503	1455	1	kept	ikisi de
+tr-20261225-0117	61	gerektiği	487	658	1	kept	gerektiği
+tr-20261225-0117	62	akşam	475	651	1	thrown: adds nothing	akşam yemeği
+tr-20261225-0117	63	konu	470	567	1	kept	bu konuda
+tr-20261225-0117	64	azmak	460	555	1	thrown: adds nothing	az önce
+tr-20261225-0117	65	kez	458	625	1	kept	bir kez
+tr-20261225-0117	66	şu	456	460	1	thrown: adds nothing	şu an
+tr-20261225-0117	67	gece	455	1320	1	kept	bu gece
+tr-20261225-0117	68	fark	430	614	1	thrown: adds nothing	fark etmek
+tr-20261225-0117	69	süre	428	508	1	kept	bir süre
+tr-20261225-0117	70	kalmak	420	1453	1	thrown: adds nothing	geç kalmak
+tr-20261225-0117	71	çocuk	399	1378	1	thrown: too free	çocuk
+tr-20261225-0117	72	telefon	365	459	1	kept	telefon etmek
+tr-20261225-0117	73	almak	361	2138	1	thrown: adds nothing	duş almak
+tr-20261225-0117	74	başına	360	366	1	kept	tek başına
+tr-20261225-0117	75	öldü	358	362	1	skipped: dictionary has it	
+tr-20261225-0117	76	öğleden	342	350	1	thrown: adds nothing	öğleden sonra
+tr-20261225-0117	77	öğle	334	340	1	thrown: adds nothing	öğle yemeği
+tr-20261225-0117	78	yoktu	315	543	1	kept	yok
+tr-20261225-0117	79	muhtemelen	309	916	1	skipped: dictionary has it	
+tr-20261225-0117	80	gereken	299	299	1	kept	gereken
+tr-20261225-0117	81	yaşıyor	298	370	1	skipped: dictionary has it	
+tr-20261225-0117	82	sürü	297	304	1	thrown: adds nothing	bir sürü
+tr-20261225-0117	83	anne	294	924	1	kept	anne ve baba
+tr-20261225-0117	84	biri	286	863	1	kept	biri
+tr-20261225-0117	85	olan	285	399	1	kept	olan
+tr-20261225-0117	86	devam	283	419	1	kept	devam etmek
+tr-20261225-0117	87	olduğunu	282	733	1	kept	olduğunu
+tr-20261225-0117	88	terk	277	329	1	thrown: adds nothing	terk etmek
+tr-20261225-0117	89	ikna	275	383	1	thrown: adds nothing	ikna etmek
+tr-20261225-0117	90	yalan	274	468	1	kept	yalan söylemek
+tr-20261225-0117	91	akıl işi	1	1	1	kept	akıl işi
+tr-20261225-0117	92	bahar-ı zevk	1	1	1	kept	bahar-ı zevk
+tr-20261225-0117	93	başı ucunda	1	1	1	kept	birinin başı ucunda
+tr-20261225-0117	94	bir hayli	1	1	1	kept	bir hayli
+tr-20261225-0117	95	can yoldaşı	1	1	1	kept	can yoldaşı
+tr-20261225-0117	96	cıvıl cıvıl	1	1	1	kept	cıvıl cıvıl
+tr-20261225-0117	97	dakika-i ıstıraptan	1	1	1	kept	dakika-i ıstırap
+tr-20261225-0117	98	dört yüz kırk	1	1	1	kept	dört yüz kırk
+tr-20261225-0117	99	fena halde	1	1	1	kept	fena halde
+tr-20261225-0117	100	güler yüz	1	1	1	kept	güler yüz
+tr-20261225-0117	101	ha bire	1	1	1	skipped: dictionary has it	
+tr-20261225-0117	102	herhangi biri	1	1	1	kept	herhangi biri
+tr-20261225-0117	103	ilk olarak	1	1	1	kept	ilk olarak
+tr-20261225-0117	104	irili ufaklı	1	1	1	kept	irili ufaklı
+tr-20261225-0117	105	kendi kendine	1	1	1	kept	kendi kendine
+tr-20261225-0117	106	merasim-i mahsusa	1	1	1	kept	merasim-i mahsusa
+tr-20261225-0117	107	ne olursa olsun	1	1	1	skipped: dictionary has it	
+tr-20261225-0117	108	ne zaman	1	1	1	skipped: dictionary has it	
+tr-20261225-0117	109	ne … ne de	1	1	1	kept	ne … ne de
+tr-20261225-0117	110	olağan dışı	1	1	1	kept	olağan dışı
+tr-20261225-0117	111	olmakla beraber	1	1	1	kept	olmakla beraber
+tr-20261225-0117	112	para etmek	1	1	1	kept	para etmek
+tr-20261225-0117	113	posta arabasına	1	1	1	kept	posta arabası
+tr-20261225-0117	114	pupa yelken	1	1	1	kept	pupa yelken
+tr-20261225-0117	115	sarpa sarıp	1	1	1	kept	sarpa sarmak
+tr-20261225-0117	116	soğuk algınlığına	1	1	1	kept	soğuk algınlığı
+tr-20261225-0117	117	takır takır	1	1	1	kept	takır takır
+tr-20261225-0117	118	tek başıma	1	1	1	kept	tek başıma
+tr-20261225-0117	119	vakit vakit	1	1	1	skipped: dictionary has it	
+tr-20261225-0117	120	vapur vapur	1	1	1	kept	vapur vapur
+tr-20261225-0117	121	var mıydım	1	1	1	kept	var mıydım
+tr-20261225-0117	122	vaz-ı bülent	1	1	1	kept	vaz-ı bülent
+tr-20261225-0117	123	yüz sürmeye	1	1	1	kept	yüz sürmek
+tr-20261225-0117	124	yüz tutmak	1	1	1	skipped: dictionary has it	
+tr-20261225-0117	125	çalgı çağanak	1	1	1	kept	çalgı çağanak
+tr-20261225-0117	126	öyle iken	1	1	1	kept	öyle iken
+tr-20261225-0117	127	üç ayları	1	1	1	kept	üç aylar
+tr-20261225-0117	128	üçte bir	1	1	1	kept	üçte bir
+tr-20261225-0117	129	şans eseriydi	1	1	1	thrown: adds nothing	şans eseri
+tr-20261225-0117	130	şöyle dursun	1	1	1	kept	şöyle dursun
+tr-20261225-0117	131	zorundayız	265	266	1	kept	zorundayız
+tr-20261225-0117	132	olmadan	259	259	1	kept	olmadan
+tr-20261225-0117	133	hemen	251	415	1	thrown: adds nothing	hemen hemen
+tr-20261225-0117	134	gerekmek	249	695	1	kept	gerekmek
+tr-20261225-0117	135	yapmasını	244	244	1	kept	yapmasını
+tr-20261225-0117	136	adam	241	815	1	kept	adam
+tr-20261225-0117	137	kabul	240	528	1	thrown: adds nothing	kabul etmek
+tr-20261225-0117	138	zorundasın	236	236	1	kept	zorundasın
+tr-20261225-0117	139	hangi	230	450	1	kept	hangi
+tr-20261225-0117	140	endişeli	229	296	1	kept	endişeli
+tr-20261225-0117	141	anda	222	276	1	thrown: adds nothing	şu anda
+tr-20261225-0117	142	geçirmek	222	508	1	kept	geçirmek
+tr-20261225-0117	143	ayakkabı	218	242	1	skipped: dictionary has it	
+tr-20261225-0117	144	sevdiğin	214	247	1	kept	en sevdiği
+tr-20261225-0117	145	damak	199	538	1	skipped: name	
+tr-20261225-0117	146	tane	198	203	1	mended	tane
+tr-20261225-0117	147	olarak	197	200	1	kept	olarak
+tr-20261225-0117	148	derece	194	222	1	thrown: adds nothing	son derece
+tr-20261225-0117	149	sever	185	388	1	skipped: dictionary has it	
+tr-20261225-0117	150	geçmek	183	993	1	skipped: dictionary has it	
+tr-20261225-0117	151	yapmasına	183	183	1	thrown: adds nothing	yapmak
+tr-20261225-0117	152	birkaç	182	814	1	kept	birkaç
+tr-20261225-0117	153	yaptığın	182	611	1	kept	yaptığın
+tr-20261225-0117	154	ilgili	181	194	1	kept	ilgili
+tr-20261225-0117	155	edebilir	178	178	1	kept	edebilmek
+tr-20261225-0117	156	gerekiyor	177	728	1	kept	gerekmek
+tr-20261225-0117	157	birçok	173	646	1	kept	birçok
+tr-20261225-0117	158	pek	173	232	1	kept	pek
+tr-20261225-0117	159	rahatsız	173	212	1	thrown: adds nothing	rahatsız etmek
+tr-20261225-0117	160	tam	169	547	1	kept	tam
+tr-20261225-0117	161	alabilmek	167	264	1	kept	alabilmek
+tr-20261225-0117	162	göz	163	632	1	thrown: adds nothing	gözden geçirmek
+tr-20261225-0117	163	nefret	162	488	1	kept	nefret etmek
+tr-20261225-0117	164	olduğun	158	206	1	kept	olduğunda
+tr-20261225-0117	165	gelen	157	197	1	kept	elinden geleni yapmak
+tr-20261225-0117	166	konuşmayı	154	160	1	kept	konuşma
+tr-20261225-0117	167	ait	153	153	1	kept	ait olmak
+tr-20261225-0117	168	sonraki	147	147	1	mended	sonraki
+tr-20261225-0117	169	çıkmak	146	622	1	kept	yola çıkmak
+tr-20261225-0117	170	tamamen	145	389	1	skipped: dictionary has it	
+tr-20261225-0117	171	tercih	145	280	1	kept	tercih etmek
+tr-20261225-0117	172	can	144	147	1	kept	canı istemek
+tr-20261225-0117	173	on	144	403	1	skipped: dictionary has it	
+tr-20261225-0117	174	neredeyse	143	623	1	thrown: too free	neredeyse
+tr-20261225-0117	175	geldiğin	140	187	1	mended	geldiğinde
+tr-20261225-0117	176	olmayacak	140	163	1	kept	olmayacak
+tr-20261225-0117	177	sonu	137	155	1	thrown: adds nothing	hafta sonu
+tr-20261225-0117	178	kırık	136	180	1	kept	hayal kırıklığı
+tr-20261225-0117	179	reddetti	134	141	1	thrown: adds nothing	reddetmek
+tr-20261225-0117	180	sence	133	134	1	kept	sence
+tr-20261225-0117	181	birisi	132	146	1	kept	birisi
+tr-20261225-0117	182	yapmamı	130	130	1	kept	yapmak
+tr-20261225-0117	183	hoş	128	246	1	kept	hoşuna gitmek
+tr-20261225-0117	184	yapabilir	127	198	1	kept	yapabilmek
+tr-20261225-0117	185	bir	126	338	1	skipped: dictionary has it	
+tr-20261225-0117	186	baş	125	218	1	kept	başa çıkmak
+tr-20261225-0117	187	rica	125	133	1	kept	rica etmek
+tr-20261225-0117	188	kilo	121	143	1	kept	kilo
+tr-20261225-0117	189	ara	120	151	1	kept	bir araya gelmek
+tr-20261225-0117	190	yapmakta	120	123	1	kept	yapmak
+tr-20261225-0117	191	olma	119	212	1	kept	olma
+tr-20261225-0117	192	ad	118	672	1	kept	ad vermek
+tr-20261225-0117	193	kazandı	116	141	1	skipped: dictionary has it	
+tr-20261225-0117	194	önemli	115	414	1	kept	önemli değil
+tr-20261225-0117	195	kimseye	114	169	1	thrown: adds nothing	kimse
+tr-20261225-0117	196	tavsiye	114	242	1	kept	tavsiye etmek
+tr-20261225-0117	197	başarısız	111	113	1	kept	başarısız olmak
+tr-20261225-0117	198	ödünç	110	264	1	kept	ödünç vermek
+tr-20261225-0117	199	hep	109	302	1	kept	hepiniz
+tr-20261225-0117	200	mal	109	124	1	kept	mal olmak
+tr-20261225-0117	201	ses	109	232	1	thrown: adds nothing	yüksek sesle
+tr-20261225-0117	202	sevdiğim	109	139	1	kept	en sevdiğim
+tr-20261225-0117	203	borçlu	108	114	1	kept	borçlu olmak
+tr-20261225-0117	204	kapatmak	107	215	1	thrown: too free	kapatmak
+tr-20261225-0117	205	onu	106	106	1	kept	onu
+tr-20261225-0117	206	şekil	104	348	1	mended	şekilde
+tr-20261225-0117	207	kendisi	103	159	1	kept	kendisi
+tr-20261225-0117	208	yapman	101	101	1	kept	yapmak
+tr-20261225-0117	209	yaşadı	101	101	1	skipped: dictionary has it	
+tr-20261225-0117	210	ağaç	100	334	1	skipped: dictionary has it	
+tr-20261225-0117	211	olamaz	100	107	1	kept	olamaz
+tr-20261225-0117	212	yurt	100	100	1	kept	yurt dışı
+tr-20261225-0117	213	aile	99	505	1	kept	aile
+tr-20261225-0117	214	durmak	98	311	1	skipped: dictionary has it	
+tr-20261225-0117	215	işler	98	104	1	kept	işler
+tr-20261225-0117	216	planladığı	97	122	1	skipped: dictionary has it	
+tr-20261225-0117	217	yapmanı	97	97	1	kept	yapmak
+tr-20261225-0117	218	uzak	95	158	1	kept	uzak durmak
+tr-20261225-0117	219	öldüğü	95	99	1	kept	öldüğünde
+tr-20261225-0117	220	üzgün	94	203	1	kept	üzgün
+tr-20261225-0117	221	başıma	93	93	1	kept	tek başına
+tr-20261225-0117	222	kavga	93	100	1	kept	kavga etmek
+tr-20261225-0117	223	kimsenin	93	155	1	kept	kimsenin umurunda olmamak
+tr-20261225-0117	224	geleceğini	92	95	1	mended	geleceğini
+tr-20261225-0117	225	girdi	92	158	1	kept	girmek
+tr-20261225-0117	226	haber	92	262	1	kept	haber almak
+tr-20261225-0117	227	atmak	91	270	1	thrown: adds nothing	mesaj atmak
+tr-20261225-0117	228	hızlı	91	422	1	thrown: adds nothing	hızlı
+tr-20261225-0117	229	istekli	91	108	1	kept	istekli
+tr-20261225-0117	230	yoktur	91	92	1	kept	yoktur
+tr-20261225-0117	231	birinin	90	182	1	kept	birinin
+tr-20261225-0117	232	dikkat	90	184	1	kept	dikkat etmek
+tr-20261225-0117	233	uymak	90	258	1	thrown: adds nothing	uyumak
+tr-20261225-0117	234	şaka	90	164	1	kept	şaka etmek
+tr-20261225-0117	235	görmez	89	89	1	mended	görmezden gelmek
+tr-20261225-0117	236	birini	88	316	1	thrown: adds nothing	birini
+tr-20261225-0117	237	eskiden	88	88	1	kept	eskiden
+tr-20261225-0117	238	umurumda	88	100	1	kept	umurumda değil
+tr-20261225-0117	239	yaşında	88	318	1	kept	yaşındayken
+tr-20261225-0117	240	buraya	86	86	1	skipped: name	
+tr-20261225-0117	241	hayat	86	566	1	thrown: adds nothing	hayatta kalmak
+tr-20261225-0117	242	iyidir	86	214	1	mended	daha iyi
+tr-20261225-0117	243	sakıncası	86	86	1	kept	sakıncası olmak
+tr-20261225-0117	244	yaşadığın	86	117	1	skipped: dictionary has it	
+tr-20261225-0117	245	itiraf	85	136	1	thrown: adds nothing	itiraf etmek
+tr-20261225-0117	246	bulunmak	84	147	1	kept	bulunmak
+tr-20261225-0117	247	duygu	84	115	1	skipped: dictionary has it	
+tr-20261225-0117	248	olabileceği	82	122	1	kept	olabileceği
+tr-20261225-0117	249	yapmama	82	100	1	kept	yapmamak
+tr-20261225-0117	250	öptü	81	90	1	skipped: dictionary has it	
+tr-20261225-0117	251	ellerini	80	80	1	thrown: adds nothing	el
+tr-20261225-0117	252	genellikle	80	442	1	thrown: adds nothing	genellikle
+tr-20261225-0117	253	sana	80	80	1	skipped: dictionary has it	
+tr-20261225-0117	254	sayı	80	137	1	kept	az sayıda
+tr-20261225-0117	255	sigara	80	310	1	thrown: adds nothing	sigara içmek
+tr-20261225-0117	256	söylendi	80	80	1	kept	söylenmek
+tr-20261225-0117	257	zevk	78	118	1	kept	zevk almak
+tr-20261225-0117	258	azından	77	77	1	thrown: adds nothing	en azından
+tr-20261225-0117	259	kafa	77	158	1	kept	kafası karışmak
+tr-20261225-0117	260	oynamayı	77	77	1	thrown: adds nothing	oynamak
+tr-20261225-0117	261	dans	76	218	1	thrown: adds nothing	dans etmek
+tr-20261225-0117	262	kendi	76	502	1	skipped: dictionary has it	
+tr-20261225-0117	263	kimseyi	76	111	1	thrown: adds nothing	kimse
+tr-20261225-0117	264	buradan	74	74	1	skipped: dictionary has it	
+tr-20261225-0117	265	yüzmeye	74	95	1	kept	yüzmeye gitmek
+tr-20261225-0117	266	ders	73	182	1	kept	ders
+tr-20261225-0117	267	elma	73	181	1	skipped: dictionary has it	
+tr-20261225-0117	268	kesinlikle	73	451	1	thrown: adds nothing	kesinlikle
+tr-20261225-0117	269	yarı	73	133	1	thrown: adds nothing	gece yarısı
+tr-20261225-0117	270	etme	72	72	1	thrown: adds nothing	etmek
+tr-20261225-0117	271	olmaya	72	75	1	kept	olmayabilir
+tr-20261225-0117	272	bundan	71	71	1	kept	bundan
+tr-20261225-0117	273	karmak	71	210	1	skipped: name	
+tr-20261225-0117	274	yaşayan	71	80	1	kept	yaşayan
+tr-20261225-0117	275	kaçta	70	70	1	kept	saat kaçta
+tr-20261225-0117	276	muydun	70	70	1	kept	muydun
+tr-20261225-0117	277	olup	70	70	1	kept	olup olmadığını
+tr-20261225-0117	278	giderken	69	69	1	kept	giderken
+tr-20261225-0117	279	hava	69	418	1	kept	havalara uçmak
+tr-20261225-0117	280	nedeni	69	131	1	kept	neden
+tr-20261225-0117	281	orada	69	69	1	thrown: adds nothing	orada
+tr-20261225-0117	282	orta	69	182	1	kept	ortaya çıkmak
+tr-20261225-0117	283	anmak	68	154	1	kept	her an
+tr-20261225-0117	284	boşamak	68	69	1	thrown: adds nothing	boşa harcamak
+tr-20261225-0117	285	gülümsedi	68	74	1	skipped: dictionary has it	
+tr-20261225-0117	286	yatak	68	257	1	thrown: adds nothing	yatak odası
+tr-20261225-0117	287	hiçbiri	67	126	1	kept	hiçbiri
+tr-20261225-0117	288	kendimiz	67	67	1	kept	kendimiz
+tr-20261225-0117	289	silah	67	94	1	kept	silah
+tr-20261225-0117	290	lazım	66	66	1	kept	lazım
+tr-20261225-0117	291	oturuyor	66	68	1	skipped: dictionary has it	
+tr-20261225-0117	292	sinirli	66	75	1	kept	sinirli
+tr-20261225-0117	293	cevabı	65	65	1	kept	cevap
+tr-20261225-0117	294	kravat	65	66	1	kept	kravat
+tr-20261225-0117	295	yaralandı	65	65	1	kept	yaralanmak
+tr-20261225-0117	296	yaparken	64	64	1	kept	yaparken
+tr-20261225-0117	297	alt	63	270	1	kept	alt kat
+tr-20261225-0117	298	ayak	63	166	1	kept	ayak uydurmak
+tr-20261225-0117	299	iyisini	63	63	1	kept	en iyisi
+tr-20261225-0117	300	neler	63	154	1	skipped: dictionary has it	
+tr-20261225-0117	301	yazık	63	88	2	thrown: adds nothing	ne yazık ki
+tr-20261225-0117	302	hareket	62	184	2	thrown: adds nothing	hareket etmek
+tr-20261225-0117	303	nedeniyle	62	98	2	skipped: dictionary has it	
+tr-20261225-0117	304	edeceğini	61	61	2	skipped: other	
+tr-20261225-0117	305	hoşlanır	61	88	2	skipped: dictionary has it	
+tr-20261225-0117	306	ada	60	259	2	kept	adam
+tr-20261225-0117	307	kolay	60	380	2	kept	dile kolay
+tr-20261225-0117	308	yaşlı	60	338	2	skipped: dictionary has it	
+tr-20261225-0117	309	yeme	60	60	2	kept	yeme
+tr-20261225-0117	310	at	59	122	2	skipped: dictionary has it	
+tr-20261225-0117	311	bana	59	59	2	skipped: dictionary has it	
+tr-20261225-0117	312	ateş	58	179	2	kept	ateş etmek
+tr-20261225-0117	313	etmemek	58	63	2	skipped: other	
+tr-20261225-0117	314	kulak	58	63	2	mended	göz kulak olmak
+tr-20261225-0117	315	oturuyordu	58	64	2	skipped: dictionary has it	
+tr-20261225-0117	316	sevdiği	58	58	2	thrown: adds nothing	en sevdiği
+tr-20261225-0117	317	sonsuza	58	58	2	kept	sonsuza kadar
+tr-20261225-0117	318	altına	57	57	2	kept	altına
+tr-20261225-0117	319	kızgın	57	198	2	skipped: dictionary has it	
+tr-20261225-0117	320	yaşadım	57	57	2	kept	sıkıntı yaşamak
+tr-20261225-0117	321	anlamına	56	56	2	thrown: adds nothing	anlamına gelmek
+tr-20261225-0117	322	görünüşe	56	60	2	thrown: adds nothing	görünüşe göre
+tr-20261225-0117	323	havaalanına	56	56	2	thrown: adds nothing	havaalanı
+tr-20261225-0117	324	oraya	56	56	2	skipped: name	
+tr-20261225-0117	325	buralarda	55	55	2	kept	buralarda
+tr-20261225-0117	326	ermek	55	56	2	thrown: adds nothing	er ya da geç
+tr-20261225-0117	327	girmek	55	102	2	kept	sıraya girmek
+tr-20261225-0117	328	kendine	55	134	2	skipped: dictionary has it	
+tr-20261225-0117	329	konuşma	55	314	2	kept	konuşma
+tr-20261225-0117	330	uzattı	55	64	2	thrown: adds nothing	uzatmak
+tr-20261225-0117	331	şeyim	55	72	2	skipped: dictionary has it	
+tr-20261225-0117	332	gerekiyordu	54	81	2	kept	gerekmek
+tr-20261225-0117	333	hayvanat	54	54	2	thrown: adds nothing	hayvanat bahçesi
+tr-20261225-0117	334	hikaye	54	221	2	skipped: dictionary has it	
+tr-20261225-0117	335	kayboldu	54	78	2	kept	kaybolmak
+tr-20261225-0117	336	yaptığı	54	181	2	skipped: dictionary has it	
+tr-20261225-0117	337	çoğu	54	224	2	kept	çoğu zaman
+tr-20261225-0117	338	üst	54	93	2	kept	üst katta
+tr-20261225-0117	339	alay	53	55	2	mended	alay etmek
+tr-20261225-0117	340	baktı	53	281	2	skipped: dictionary has it	
+tr-20261225-0117	341	olmamak	53	73	2	skipped: other	
+tr-20261225-0117	342	yaş	53	91	2	kept	yaş
+tr-20261225-0117	343	bıraktı	52	184	2	skipped: dictionary has it	
+tr-20261225-0117	344	iyisi	52	52	2	thrown: adds nothing	en iyisi
+tr-20261225-0117	345	yapabileceği	52	155	2	skipped: other	
+tr-20261225-0117	346	yaşamak	52	229	2	skipped: dictionary has it	
+tr-20261225-0117	347	alma	51	144	2	skipped: dictionary has it	
+tr-20261225-0117	348	birine	51	154	2	kept	başka biri
+tr-20261225-0117	349	konuşması	51	53	2	skipped: other	
+tr-20261225-0117	350	mil	51	57	2	skipped: dictionary has it	
+tr-20261225-0117	351	planlıyor	51	120	2	skipped: dictionary has it	
+tr-20261225-0117	352	sorumlu	51	118	2	kept	sorumlu
+tr-20261225-0117	353	uzakta	51	102	2	kept	uzakta
+tr-20261225-0117	354	yaşıyordu	51	51	2	skipped: dictionary has it	
+tr-20261225-0117	355	aldın	50	171	2	skipped: dictionary has it	
+tr-20261225-0117	356	bekar	50	50	2	kept	bekar
+tr-20261225-0117	357	ifade	50	129	2	kept	ifade etmek
+tr-20261225-0117	358	salladı	50	50	2	kept	başını sallamak
+tr-20261225-0117	359	yüzden	50	50	2	thrown: adds nothing	bu yüzden
+tr-20261225-0117	360	tahmin	49	111	2	thrown: adds nothing	tahmin etmek
+tr-20261225-0117	361	yaklaşık	49	317	2	skipped: dictionary has it	
+tr-20261225-0117	362	yapmamız	49	49	2	skipped: other	
+tr-20261225-0117	363	alıyor	48	71	2	skipped: dictionary has it	
+tr-20261225-0117	364	an	48	150	2	mended	şu ana kadar
+tr-20261225-0117	365	davrandı	48	76	2	kept	gibi davranmak
+tr-20261225-0117	366	edemiyorum	48	48	2	skipped: other	
+tr-20261225-0117	367	ip	48	52	2	kept	ip
+tr-20261225-0117	368	içeri	48	112	2	skipped: dictionary has it	
+tr-20261225-0117	369	web	48	51	2	thrown: adds nothing	web sitesi
+tr-20261225-0117	370	yakmak	48	288	2	kept	yakın
+tr-20261225-0117	371	yanmak	48	113	2	kept	yan
+tr-20261225-0117	372	gerekmiyor	47	81	2	kept	gerekmek
+tr-20261225-0117	373	kendinden	47	47	2	thrown: adds nothing	kendinden emin
+tr-20261225-0117	374	not	47	82	2	thrown: adds nothing	not etmek
+tr-20261225-0117	375	olacaktı	47	47	2	skipped: other	
+tr-20261225-0117	376	yanında	47	122	2	kept	birinin yanında yer almak
+tr-20261225-0117	377	öyle	47	179	2	kept	öyle
+tr-20261225-0117	378	edemedi	46	47	2	kept	-meden edememek
+tr-20261225-0117	379	edemez	46	46	2	skipped: other	
+tr-20261225-0117	380	gazete	46	170	2	skipped: dictionary has it	
+tr-20261225-0117	381	karar	46	127	2	kept	karar
+tr-20261225-0117	382	keyif	46	46	2	kept	keyif almak
+tr-20261225-0117	383	ruh	46	54	2	kept	ruh hali
+tr-20261225-0117	384	silahı	46	60	2	kept	silah
+tr-20261225-0117	385	tutmaya	46	66	2	thrown: adds nothing	balık tutmak
+tr-20261225-0117	386	yem	46	52	2	kept	yemin etmek
+tr-20261225-0117	387	eğitimi	45	49	2	mended	eğitim almak
+tr-20261225-0117	388	gabriel	45	45	2	skipped: name	
+tr-20261225-0117	389	ilgi	45	127	2	mended	ilgisi olmak
+tr-20261225-0117	390	işleri	45	47	2	kept	iş
+tr-20261225-0117	391	nedenini	45	66	2	skipped: dictionary has it	
+tr-20261225-0117	392	yaptığım	45	118	2	skipped: other	
+tr-20261225-0117	393	ağladı	44	69	2	skipped: dictionary has it	
+tr-20261225-0117	394	ben	44	44	2	skipped: dictionary has it	
+tr-20261225-0117	395	diye	44	51	2	kept	diye
+tr-20261225-0117	396	eşya	44	69	2	kept	eşya
+tr-20261225-0117	397	gittiğin	44	157	2	kept	gitmek
+tr-20261225-0117	398	kullandı	44	52	2	skipped: dictionary has it	
+tr-20261225-0117	399	oh	44	44	2	skipped: dictionary has it	
+tr-20261225-0117	400	sebep	44	119	2	mended	sebep olmak
+tr-20261225-0117	401	umuyor	44	52	2	skipped: dictionary has it	
+tr-20261225-0117	402	umuyordum	44	53	2	skipped: dictionary has it	
+tr-20261225-0117	403	uykuya	44	64	2	kept	uykuya dalmak
+tr-20261225-0117	404	yanına	44	44	2	kept	yanına
+tr-20261225-0117	405	çaldı	44	133	2	skipped: dictionary has it	
+tr-20261225-0117	406	çoğunlukla	44	57	2	kept	çoğunlukla
+tr-20261225-0117	407	aşağıya	43	43	2	kept	aşağıya
+tr-20261225-0117	408	belediye	43	44	2	thrown: adds nothing	belediye başkanı
+tr-20261225-0117	409	bildirmek	43	49	2	skipped: dictionary has it	
+tr-20261225-0117	410	evcil	43	43	2	thrown: adds nothing	evcil hayvan
+tr-20261225-0117	411	yazıyor	43	48	2	skipped: dictionary has it	
+tr-20261225-0117	412	yine	43	216	2	thrown: adds nothing	yine de
+tr-20261225-0117	413	çizgi	43	57	2	thrown: adds nothing	çizgi roman
+tr-20261225-0117	414	ön	43	249	2	kept	önünde
+tr-20261225-0117	415	önceden	43	46	2	kept	önceden
+tr-20261225-0117	416	ısrar	43	46	2	kept	ısrar etmek
+tr-20261225-0117	417	denedi	42	42	2	skipped: dictionary has it	
+tr-20261225-0117	418	gittikçe	42	43	2	skipped: dictionary has it	
+tr-20261225-0117	419	hoşlanıyor	42	86	2	skipped: dictionary has it	
+tr-20261225-0117	420	kazanmak	42	182	2	skipped: dictionary has it	
+tr-20261225-0117	421	kısa	42	217	2	mended	kısa sürede
+tr-20261225-0117	422	yavru	42	44	2	thrown: adds nothing	köpek yavrusu
+tr-20261225-0117	423	durdurdu	41	45	2	skipped: dictionary has it	
+tr-20261225-0117	424	düşünce	41	61	2	skipped: dictionary has it	
+tr-20261225-0117	425	fikrini	41	82	2	thrown: adds nothing	fikrini değiştirmek
+tr-20261225-0117	426	inkâr	41	43	2	thrown: adds nothing	inkâr etmek
+tr-20261225-0117	427	içmeyi	41	41	2	thrown: adds nothing	sigara içmek
+tr-20261225-0117	428	sıra	41	122	2	thrown: adds nothing	ara sıra
+tr-20261225-0117	429	yazar	41	88	2	thrown: adds nothing	şarkı yazarı
+tr-20261225-0117	430	albert	40	40	2	skipped: name	
+tr-20261225-0117	431	bardak	40	147	2	kept	bardak
+tr-20261225-0117	432	başardı	40	48	2	kept	başarmak
+tr-20261225-0117	433	kaybı	40	52	2	thrown: adds nothing	zaman kaybı
+tr-20261225-0117	434	kenara	40	41	2	kept	kenara
+tr-20261225-0117	435	kurtardı	40	50	2	skipped: dictionary has it	
+tr-20261225-0117	436	serbest	40	63	2	thrown: adds nothing	serbest bırakmak
+tr-20261225-0117	437	zorundaydı	40	40	2	kept	zorunda olmak
+tr-20261225-0117	438	ahmak	39	41	2	kept	ah
+tr-20261225-0117	439	giydi	39	77	2	thrown: adds nothing	giymek
+tr-20261225-0117	440	gözlemek	39	39	2	kept	dört gözle beklemek
+tr-20261225-0117	441	silahını	39	46	2	kept	silah
+tr-20261225-0117	442	sinema	39	106	2	skipped: dictionary has it	
+tr-20261225-0117	443	tarzını	39	45	2	kept	tarz
+tr-20261225-0117	444	yazma	39	104	2	thrown: too free	yazmak
+tr-20261225-0117	445	çanta	39	191	2	mended	çanta
+tr-20261225-0117	446	araç	38	57	2	kept	araç
+tr-20261225-0117	447	bahçe	38	157	2	kept	bahçe
+tr-20261225-0117	448	düşman	38	94	2	skipped: dictionary has it	
+tr-20261225-0117	449	edemezsin	38	38	2	skipped: other	
+tr-20261225-0117	450	meydan	38	43	2	kept	meydan okumak
+tr-20261225-0117	451	numara	38	180	2	mended	numara yapmak
+tr-20261225-0117	452	yapabilirim	38	105	2	skipped: dictionary has it	
+tr-20261225-0117	453	ceket	37	62	2	kept	ceket
+tr-20261225-0117	454	dert	37	39	2	kept	başı dertte olmak
+tr-20261225-0117	455	diledi	37	78	2	kept	özür dilemek
+tr-20261225-0117	456	düşündürmek	37	37	2	kept	düşündürmek
+tr-20261225-0117	457	etrafına	37	37	2	kept	etrafına
+tr-20261225-0117	458	geldiğim	37	43	2	kept	gelmek
+tr-20261225-0117	459	kibar	37	74	2	thrown: adds nothing	kibar
+tr-20261225-0117	460	nereden	37	200	2	kept	nereden
+tr-20261225-0117	461	taksi	37	131	2	thrown: adds nothing	taksi
+tr-20261225-0117	462	ters	37	39	2	kept	ters
+tr-20261225-0117	463	üzerine	37	38	2	kept	üzerine
+tr-20261225-0117	464	bekleniyor	36	38	2	kept	beklenmek
+tr-20261225-0117	465	bisikletini	36	36	2	skipped: other	
+tr-20261225-0117	466	dikkatle	36	38	2	kept	dikkatle
+tr-20261225-0117	467	gül	36	37	2	kept	güle güle
+tr-20261225-0117	468	kesmek	36	172	2	kept	kesin
+tr-20261225-0117	469	yaktı	36	36	2	thrown: adds nothing	yakmak
+tr-20261225-0117	470	çarptı	36	47	2	kept	çarpmak
+tr-20261225-0117	471	alacağım	35	141	2	kept	almak
+tr-20261225-0117	472	açlıktan	35	41	2	thrown: adds nothing	açlıktan ölmek
+tr-20261225-0117	473	brown	35	35	2	skipped: name	
+tr-20261225-0117	474	cesaret	35	74	2	kept	cesaret etmek
+tr-20261225-0117	475	geçmeden	35	35	2	thrown: adds nothing	çok geçmeden
+tr-20261225-0117	476	saatlerce	35	35	2	kept	saatlerce
+tr-20261225-0117	477	sorun	35	132	2	skipped: other	
+tr-20261225-0117	478	umuyordu	35	41	2	skipped: other	
+tr-20261225-0117	479	verecek	35	56	2	kept	zarar vermek
+tr-20261225-0117	480	yakından	35	36	2	kept	yakından
+tr-20261225-0117	481	yaşıyorum	35	140	2	skipped: other	
+tr-20261225-0117	482	çevre	35	73	2	skipped: dictionary has it	
+tr-20261225-0117	483	şiddetli	35	45	2	kept	şiddetli
+tr-20261225-0117	484	burada	34	34	2	skipped: other	
+tr-20261225-0117	485	erdi	34	34	2	thrown: adds nothing	sona ermek
+tr-20261225-0117	486	kurşun	34	54	2	thrown: adds nothing	kurşun kalem
+tr-20261225-0117	487	lukas	34	34	2	skipped: name	
+tr-20261225-0117	488	olay	34	111	2	kept	olay yeri
+tr-20261225-0117	489	vuruldu	34	37	2	kept	vurulmak
+tr-20261225-0117	490	yapamam	34	94	2	skipped: other	
+tr-20261225-0117	491	zorladı	34	35	2	skipped: other	
+tr-20261225-0117	492	bahsetti	33	35	2	kept	bahsetmek
+tr-20261225-0117	493	ceketini	33	49	2	kept	ceket
+tr-20261225-0117	494	dalga	33	39	2	kept	dalga geçmek
+tr-20261225-0117	495	defa	33	93	2	skipped: other	
+tr-20261225-0117	496	derhal	33	126	2	skipped: other	
+tr-20261225-0117	497	eldiven	33	34	2	skipped: other	
+tr-20261225-0117	498	elinden	33	39	2	kept	elinden geleni yapmak
+tr-20261225-0117	499	eğitim	33	67	2	kept	eğitim görmek
+tr-20261225-0117	500	kişidir	33	90	2	kept	kişi
+tr-20261225-0117	501	korkmak	33	84	2	skipped: other	
+tr-20261225-0117	502	korktu	33	57	2	skipped: other	
+tr-20261225-0117	503	samimi	33	51	2	kept	samimi
+tr-20261225-0117	504	tadını	33	40	2	thrown: adds nothing	tadını çıkarmak
+tr-20261225-0117	505	yolunda	33	41	2	kept	yolunda
+tr-20261225-0117	506	üste	33	39	2	kept	üstesinden gelmek
+tr-20261225-0117	507	bahsetmek	32	34	2	kept	bahsetmek
+tr-20261225-0117	508	canlı	32	85	2	thrown: adds nothing	arkadaş canlısı
+tr-20261225-0117	509	dilerim	32	33	2	thrown: adds nothing	özür dilerim
+tr-20261225-0117	510	döndü	32	164	2	thrown: adds nothing	başı dönmek
+tr-20261225-0117	511	gerekli	32	159	2	skipped: other	
+tr-20261225-0117	512	getirmek	32	132	2	kept	getirmek
+tr-20261225-0117	513	hızla	32	72	2	skipped: other	
+tr-20261225-0117	514	kazandığın	32	34	2	skipped: other	
+tr-20261225-0117	515	nasıldı	32	38	2	thrown: adds nothing	nasıl
+tr-20261225-0117	516	ondan	32	34	2	skipped: other	
+tr-20261225-0117	517	oturma	32	42	2	thrown: adds nothing	oturma odası
+tr-20261225-0117	518	paketi	32	32	2	thrown: adds nothing	paket
+tr-20261225-0117	519	sabırsızlanıyorum	32	33	2	kept	sabırsızlanmak
+tr-20261225-0117	520	zorlamak	32	52	2	kept	zorlanmak
+tr-20261225-0117	521	aptalca	31	176	2	mended	aptalca
+tr-20261225-0117	522	arkasına	31	40	2	kept	arkasına
+tr-20261225-0117	523	aydır	31	31	2	kept	aydır
+tr-20261225-0117	524	bilgi	31	189	2	thrown: adds nothing	dil bilgisi
+tr-20261225-0117	525	edici	31	31	2	thrown: adds nothing	ikna edici
+tr-20261225-0117	526	ertelendi	31	33	2	kept	ertelenmek
+tr-20261225-0117	527	jack	31	31	2	skipped: name	
+tr-20261225-0117	528	karşısında	31	46	2	kept	karşısında
+tr-20261225-0117	529	matematik dersi	31	44	2	skipped: other	
+tr-20261225-0117	530	olası	31	62	2	kept	olası
+tr-20261225-0117	531	oradaki	31	31	2	kept	oradaki
+tr-20261225-0117	532	oymak	31	102	2	kept	oy
+tr-20261225-0117	533	yakaladı	31	90	2	kept	yakalamak
+tr-20261225-0117	534	yaşama	31	57	2	skipped: other	
+tr-20261225-0117	535	yaşına	31	60	2	kept	yaşına girmek
+tr-20261225-0117	536	yeniden	31	51	2	skipped: other	
+tr-20261225-0117	537	zar	31	32	2	thrown: adds nothing	zar zor
+tr-20261225-0117	538	arka	30	172	2	kept	arka bahçe
+tr-20261225-0117	539	ayrıldı	30	168	2	kept	ayrılmak
+tr-20261225-0117	540	gitmesini	30	80	2	kept	gitmek
+tr-20261225-0117	541	götürmek	30	99	2	skipped: other	
+tr-20261225-0117	542	haline	30	30	2	kept	haline gelmek
+tr-20261225-0117	543	kaymak	30	32	2	kept	kaymak
+tr-20261225-0117	544	kendiniz	30	90	2	kept	kendiniz
+tr-20261225-0117	545	servis	30	39	2	thrown: adds nothing	servis etmek
+tr-20261225-0117	546	telefonunu	30	31	2	thrown: adds nothing	telefon
+tr-20261225-0117	547	çıkardı	30	177	2	kept	çıkarmak
+tr-20261225-0117	548	şimdiden	30	30	2	kept	şimdiden
+tr-20261225-0117	549	biçim	29	30	2	kept	ne biçim
+tr-20261225-0117	550	claudio	29	29	2	skipped: name	
+tr-20261225-0117	551	dolma	29	29	2	thrown: adds nothing	dolma kalem
+tr-20261225-0117	552	ettiğin	29	29	2	skipped: dictionary has it	
+tr-20261225-0117	553	gerekirdi	29	46	2	kept	gerekirdi
+tr-20261225-0117	554	istendi	29	29	2	kept	istenmek
+tr-20261225-0117	555	karışmış	29	29	2	kept	kafası karışmak
+tr-20261225-0117	556	kat	29	79	2	kept	iki katı
+tr-20261225-0117	557	site	29	42	2	skipped: dictionary has it	
+tr-20261225-0117	558	teslim	29	87	2	kept	teslim olmak
+tr-20261225-0117	559	aşırı	28	57	2	skipped: other	
+tr-20261225-0117	560	bastı	28	29	2	skipped: other	
+tr-20261225-0117	561	dava	28	40	2	kept	dava etmek
+tr-20261225-0117	562	fiyatlar	28	28	2	skipped: other	
+tr-20261225-0117	563	güç	28	85	2	thrown: adds nothing	hayal gücü
+tr-20261225-0117	564	ileri	28	41	2	kept	ileri gitmek
+tr-20261225-0117	565	karardı	28	35	2	kept	hava kararmak
+tr-20261225-0117	566	kere	28	70	2	kept	bir kere
+tr-20261225-0117	567	mevcut	28	65	2	kept	mevcut
+tr-20261225-0117	568	sürmek	28	107	2	skipped: other	
+tr-20261225-0117	569	taşıdı	28	28	2	skipped: other	
+tr-20261225-0117	570	telefonumu	28	28	2	thrown: adds nothing	telefon
+tr-20261225-0117	571	yüksek	28	165	2	thrown: adds nothing	yüksek sesle
+tr-20261225-0117	572	başından	27	27	2	kept	başından beri
+tr-20261225-0117	573	boylu	27	88	2	thrown: adds nothing	uzun boylu
+tr-20261225-0117	574	dinlemeyi	27	27	2	skipped: other	
+tr-20261225-0117	575	gele	27	27	2	kept	elinden gelenin en iyisini yapmak
+tr-20261225-0117	576	hizmet	27	37	2	kept	hizmet etmek
+tr-20261225-0117	577	hoşlandığın	27	43	2	skipped: other	
+tr-20261225-0117	578	konuşmamız	27	27	2	skipped: other	
+tr-20261225-0117	579	oyunları	27	27	2	skipped: other	
+tr-20261225-0117	580	sabırsız	27	43	2	kept	sabırsızlıkla beklemek
+tr-20261225-0117	581	sensiz	27	27	2	kept	sensiz
+tr-20261225-0117	582	söylem	27	124	2	kept	yalan söylemek
+tr-20261225-0117	583	sürmesine	27	27	2	thrown: adds nothing	sürmek
+tr-20261225-0117	584	sürmeyi	27	27	2	kept	araba sürmek
+tr-20261225-0117	585	tıpkı	27	27	2	kept	tıpkı
+tr-20261225-0117	586	çamaşır	27	39	2	thrown: adds nothing	çamaşır makinesi
+tr-20261225-0117	587	çene	27	32	2	kept	çenesini kapamak
+tr-20261225-0117	588	önerdi	27	60	2	thrown: adds nothing	önermek
+tr-20261225-0117	589	üzerinden	27	27	2	kept	üzerinden
+tr-20261225-0117	590	şiddetle	27	27	2	kept	şiddetle
+tr-20261225-0117	591	anahtarlarımı	26	26	2	skipped: other	
+tr-20261225-0117	592	bitmek	26	138	2	kept	biriyle işi bitmek
+tr-20261225-0117	593	bush	26	26	2	skipped: name	
+tr-20261225-0117	594	civarı	26	26	2	kept	civarında
+tr-20261225-0117	595	edilecek	26	26	2	skipped: dictionary has it	
+tr-20261225-0117	596	evimde	26	26	2	kept	ev
+tr-20261225-0117	597	irtibat	26	26	2	kept	irtibat kurmak
+tr-20261225-0117	598	korkunç	26	160	2	skipped: other	
+tr-20261225-0117	599	kullanıyor	26	47	2	skipped: other	
+tr-20261225-0117	600	rastladım	26	44	2	skipped: other	
+tr-20261225-0117	601	tadı	26	51	3	skipped: dictionary has it	
+tr-20261225-0117	602	teklif	26	142	3	mended	çıkma teklif etmek
+tr-20261225-0117	603	tobias	26	26	3	skipped: name	
+tr-20261225-0117	604	umduğu	26	28	3	skipped: dictionary has it	
+tr-20261225-0117	605	uygun	26	122	3	thrown: adds nothing	uygun
+tr-20261225-0117	606	yoksa	26	31	3	skipped: dictionary has it	
+tr-20261225-0117	607	çekmek	26	76	3	kept	elini çekmek
+tr-20261225-0117	608	öfke	26	66	3	kept	öfke
+tr-20261225-0117	609	ar	25	164	3	kept	ara vermek
+tr-20261225-0117	610	benzin	25	30	3	skipped: dictionary has it	
+tr-20261225-0117	611	edilemez	25	25	3	kept	kabul edilemez
+tr-20261225-0117	612	eğildi	25	34	3	kept	eğilmek
+tr-20261225-0117	613	fikirde	25	25	3	kept	aynı fikirde olmak
+tr-20261225-0117	614	güvenli	25	116	3	kept	güvenli bir şekilde
+tr-20261225-0117	615	havaalanında	25	27	3	thrown: adds nothing	havaalanı
+tr-20261225-0117	616	kaldırdı	25	36	3	skipped: dictionary has it	
+tr-20261225-0117	617	kaçırdı	25	26	3	skipped: dictionary has it	
+tr-20261225-0117	618	kullanarak	25	25	3	skipped: dictionary has it	
+tr-20261225-0117	619	makine	25	124	3	thrown: adds nothing	fotoğraf makinesi
+tr-20261225-0117	620	patlak	25	25	3	kept	patlak vermek
+tr-20261225-0117	621	saatini	25	25	3	thrown: adds nothing	saat
+tr-20261225-0117	622	sebebini	25	36	3	skipped: dictionary has it	
+tr-20261225-0117	623	sizce	25	25	3	skipped: dictionary has it	
+tr-20261225-0117	624	telafi	25	26	3	thrown: adds nothing	telafi etmek
+tr-20261225-0117	625	tıraş	25	38	3	kept	tıraş olmak
+tr-20261225-0117	626	vardığım	25	29	3	skipped: dictionary has it	
+tr-20261225-0117	627	verebilir	25	70	3	thrown: adds nothing	mola vermek
+tr-20261225-0117	628	çaldığın	25	60	3	skipped: dictionary has it	
+tr-20261225-0117	629	çalışma	25	66	3	kept	çalışma
+tr-20261225-0117	630	anahtarını	24	24	3	thrown: adds nothing	anahtar
+tr-20261225-0117	631	biriyle	24	66	3	kept	biriyle çıkmak
+tr-20261225-0117	632	civar	24	25	3	kept	bu civarda
+tr-20261225-0117	633	dükkan	24	58	3	thrown: adds nothing	dükkan
+tr-20261225-0117	634	edinmek	24	24	3	thrown: adds nothing	evlat edinmek
+tr-20261225-0117	635	ele	24	37	3	thrown: adds nothing	ele geçirmek
+tr-20261225-0117	636	etkilemek	24	100	3	kept	etkilenmek
+tr-20261225-0117	637	etrafta	24	24	3	kept	etrafta
+tr-20261225-0117	638	fiyatları	24	25	3	skipped: dictionary has it	
+tr-20261225-0117	639	gönderildi	24	24	3	kept	gönderilmek
+tr-20261225-0117	640	görüşme	24	34	3	thrown: adds nothing	telefon görüşmesi
+tr-20261225-0117	641	hoşça	24	25	3	thrown: adds nothing	hoşça kal
+tr-20261225-0117	642	hırsız	24	89	3	skipped: dictionary has it	
+tr-20261225-0117	643	içerir	24	24	3	thrown: adds nothing	içermek
+tr-20261225-0117	644	işaret	24	87	3	thrown: adds nothing	işaret etmek
+tr-20261225-0117	645	korkutucu	24	28	3	skipped: dictionary has it	
+tr-20261225-0117	646	merkezi	24	55	3	thrown: adds nothing	şehir merkezi
+tr-20261225-0117	647	onsuz	24	24	3	kept	onsuz
+tr-20261225-0117	648	patlamış	24	25	3	thrown: adds nothing	patlamış mısır
+tr-20261225-0117	649	pes	24	26	3	thrown: adds nothing	pes etmek
+tr-20261225-0117	650	saatimi	24	24	3	thrown: adds nothing	saat
+tr-20261225-0117	651	sahibi	24	36	3	thrown: adds nothing	sahip olmak
+tr-20261225-0117	652	sahile	24	26	3	thrown: adds nothing	sahil
+tr-20261225-0117	653	sarıldı	24	26	3	kept	sarılmak
+tr-20261225-0117	654	sildi	24	29	3	skipped: dictionary has it	
+tr-20261225-0117	655	spor	24	138	3	thrown: adds nothing	spor salonu
+tr-20261225-0117	656	suçladı	24	41	3	thrown: adds nothing	suçlamak
+tr-20261225-0117	657	temiz	24	79	3	kept	temiz
+tr-20261225-0117	658	tutar	24	25	3	kept	tutmak
+tr-20261225-0117	659	uyku	24	73	3	kept	uykuda
+tr-20261225-0117	660	white	24	24	3	skipped: name	
+tr-20261225-0117	661	yalvardı	24	24	3	skipped: dictionary has it	
+tr-20261225-0117	662	yapamaz	24	60	3	skipped: other	
+tr-20261225-0117	663	yaprak	24	33	3	skipped: dictionary has it	
+tr-20261225-0117	664	yayıldı	24	24	3	thrown: adds nothing	yayılmak
+tr-20261225-0117	665	aramasını	23	23	3	thrown: adds nothing	aramak
+tr-20261225-0117	666	açılmak	23	25	3	kept	açılmak
+tr-20261225-0117	667	bağlı	23	69	3	kept	bağlı
+tr-20261225-0117	668	binmek	23	111	3	skipped: dictionary has it	
+tr-20261225-0117	669	deniz	23	139	3	kept	deniz
+tr-20261225-0117	670	edilmiş	23	23	3	thrown: adds nothing	terk edilmiş
+tr-20261225-0117	671	espri	23	27	3	skipped: dictionary has it	
+tr-20261225-0117	672	flört	23	44	3	kept	flört etmek
+tr-20261225-0117	673	inanılmaz	23	77	3	kept	inanılmaz
+tr-20261225-0117	674	karşıya	23	23	3	kept	karşı karşıya
+tr-20261225-0117	675	korkuyor	23	106	3	skipped: dictionary has it	
+tr-20261225-0117	676	olmasın	23	134	3	skipped: other	
+tr-20261225-0117	677	seçildi	23	28	3	kept	seçilmek
+tr-20261225-0117	678	verilmiyor	23	23	3	kept	izin verilmek
+tr-20261225-0117	679	yapmada	23	23	3	kept	yapmada
+tr-20261225-0117	680	yapmanın	23	23	3	kept	yapmanın
+tr-20261225-0117	681	yavaş	23	121	3	skipped: dictionary has it	
+tr-20261225-0117	682	yağışlı	23	23	3	kept	yağışlı
+tr-20261225-0117	683	yaşadığı	23	23	3	skipped: dictionary has it	
+tr-20261225-0117	684	yetmek	23	50	3	kept	gücü yetmek
+tr-20261225-0117	685	öptüğü	23	25	3	skipped: dictionary has it	
+tr-20261225-0117	686	ağır	22	88	3	skipped: dictionary has it	
+tr-20261225-0117	687	bitmedi	22	23	3	skipped: dictionary has it	
+tr-20261225-0117	688	büyüktür	22	37	3	kept	büyük
+tr-20261225-0117	689	cep	22	69	3	kept	pamuk eller cebe
+tr-20261225-0117	690	derinden	22	22	3	kept	derinden
+tr-20261225-0117	691	dönünce	22	22	3	kept	dönünceye kadar
+tr-20261225-0117	692	evlat	22	28	3	thrown: adds nothing	evlat edinmek
+tr-20261225-0117	693	eğiliminde	22	24	3	kept	eğiliminde olmak
+tr-20261225-0117	694	fikrimi	22	38	3	thrown: adds nothing	fikrini değiştirmek
+tr-20261225-0117	695	genelde	22	67	3	skipped: dictionary has it	
+tr-20261225-0117	696	görev	22	83	3	kept	görev yapmak
+tr-20261225-0117	697	görüşmek	22	50	3	kept	görüşme
+tr-20261225-0117	698	günlüğüne	22	22	3	kept	günlüğüne
+tr-20261225-0117	699	hayal	22	143	3	thrown: adds nothing	hayal kırıklığı
+tr-20261225-0117	700	idare	22	29	3	mended	idare etmek
+tr-20261225-0117	701	ilaç	22	84	3	thrown: adds nothing	ilaç
+tr-20261225-0117	702	itaat	22	26	3	thrown: adds nothing	itaat etmek
+tr-20261225-0117	703	katlanamam	22	25	3	skipped: dictionary has it	
+tr-20261225-0117	704	kaçmasına	22	22	3	thrown: adds nothing	kaçmak
+tr-20261225-0117	705	planlama	22	32	3	kept	planlama
+tr-20261225-0117	706	sevdiğiniz	22	22	3	thrown: adds nothing	en sevdiği
+tr-20261225-0117	707	solgun	22	22	3	kept	solgun
+tr-20261225-0117	708	suyla	22	22	3	thrown: adds nothing	su
+tr-20261225-0117	709	tartışma	22	121	3	skipped: dictionary has it	
+tr-20261225-0117	710	yakışıklı	22	80	3	thrown: adds nothing	yakışıklı
+tr-20261225-0117	711	yılan	22	46	3	skipped: dictionary has it	
+tr-20261225-0117	712	anlamıyorum	21	121	3	skipped: dictionary has it	
+tr-20261225-0117	713	arama	21	24	3	kept	arama
+tr-20261225-0117	714	açıkça	21	85	3	kept	açıkça
+tr-20261225-0117	715	başkalarının	21	21	3	kept	başkaları
+tr-20261225-0117	716	cana	21	21	3	thrown: adds nothing	cana yakın
+tr-20261225-0117	717	cookie	21	21	3	skipped: name	
+tr-20261225-0117	718	cüret	21	21	3	thrown: adds nothing	cüret etmek
+tr-20261225-0117	719	davranıyorsun	21	25	3	skipped: dictionary has it	
+tr-20261225-0117	720	dokunma	21	21	3	kept	dokunmak
+tr-20261225-0117	721	ediliyor	21	21	3	skipped: other	
+tr-20261225-0117	722	isteyip	21	22	3	kept	isteyip istememek
+tr-20261225-0117	723	işlerin	21	21	3	kept	işler
+tr-20261225-0117	724	karşılaştı	21	26	3	skipped: dictionary has it	
+tr-20261225-0117	725	kazanmasını	21	21	3	thrown: adds nothing	kazanmak
+tr-20261225-0117	726	koşmak	21	67	3	thrown: adds nothing	koşar adım
+tr-20261225-0117	727	mahkum	21	33	3	kept	mahkum edilmek
+tr-20261225-0117	728	maçı	21	35	3	thrown: adds nothing	maç
+tr-20261225-0117	729	memuru	21	31	3	kept	memur
+tr-20261225-0117	730	nesi	21	21	3	kept	nesi var
+tr-20261225-0117	731	okulumuz	21	21	3	thrown: adds nothing	okul
+tr-20261225-0117	732	olmam	21	27	3	skipped: other	
+tr-20261225-0117	733	oyuncak	21	55	3	thrown: adds nothing	oyuncak bebek
+tr-20261225-0117	734	paylaştı	21	21	3	skipped: dictionary has it	
+tr-20261225-0117	735	sağmak	21	76	3	thrown: adds nothing	sağ ol
+tr-20261225-0117	736	uğradı	21	21	3	skipped: dictionary has it	
+tr-20261225-0117	737	uğratmak	21	21	3	thrown: adds nothing	hayal kırıklığına uğratmak
+tr-20261225-0117	738	verilmez	21	21	3	kept	izin verilmek
+tr-20261225-0117	739	yan	21	21	3	kept	yanı sıra
+tr-20261225-0117	740	yapmadan	21	21	3	kept	yapmadan
+tr-20261225-0117	741	yaradı	21	21	3	thrown: adds nothing	işe yaramak
+tr-20261225-0117	742	yararlı	21	50	3	kept	yararlı
+tr-20261225-0117	743	yayınladı	21	21	3	thrown: adds nothing	yayınlamak
+tr-20261225-0117	744	adamsın	20	33	3	thrown: adds nothing	adam
+tr-20261225-0117	745	anlamaya	20	36	3	kept	anlamak
+tr-20261225-0117	746	aradığın	20	56	3	skipped: dictionary has it	
+tr-20261225-0117	747	berbat	20	88	3	kept	berbat etmek
+tr-20261225-0117	748	bozucu	20	20	3	thrown: adds nothing	sinir bozucu
+tr-20261225-0117	749	davranıyor	20	50	3	skipped: dictionary has it	
+tr-20261225-0117	750	eli	20	33	3	skipped: name	
+tr-20261225-0117	751	elimde	20	20	3	kept	elinde olmamak
+tr-20261225-0117	752	emniyet	20	20	3	thrown: adds nothing	emniyet kemeri
+tr-20261225-0117	753	eğilimli	20	20	3	kept	eğilimli
+tr-20261225-0117	754	eğlenceliydi	20	24	3	thrown: adds nothing	eğlenceli
+tr-20261225-0117	755	gözlük	20	54	3	thrown: adds nothing	güneş gözlüğü
+tr-20261225-0117	756	günlerde	20	60	3	mended	son günlerde
+tr-20261225-0117	757	hayatını	20	90	3	kept	hayatını kaybetmek
+tr-20261225-0117	758	ihtimal	20	52	3	thrown: adds nothing	büyük ihtimalle
+tr-20261225-0117	759	inceledi	20	20	3	kept	incelemek
+tr-20261225-0117	760	kazandım	20	22	3	thrown: adds nothing	kazanmak
+tr-20261225-0117	761	konuşulur	20	24	3	kept	konuşulmak
+tr-20261225-0117	762	kullanmak	20	105	3	skipped: dictionary has it	
+tr-20261225-0117	763	kızdırdı	20	20	3	thrown: adds nothing	kızdırmak
+tr-20261225-0117	764	pasta	20	107	3	thrown: adds nothing	pasta
+tr-20261225-0117	765	sürüyor	20	21	3	skipped: dictionary has it	
+tr-20261225-0117	766	telaffuz	20	25	3	thrown: adds nothing	telaffuz etmek
+tr-20261225-0117	767	umurunda	20	39	3	kept	umurunda olmak
+tr-20261225-0117	768	yaşam	20	120	3	kept	yaşam
+tr-20261225-0117	769	ödemeyi	20	20	3	thrown: adds nothing	ödemek
+tr-20261225-0117	770	üzüm	20	20	3	skipped: dictionary has it	
+tr-20261225-0117	771	akıl	19	39	3	kept	aklı ermemek
+tr-20261225-0117	772	amca	19	118	3	skipped: dictionary has it	
+tr-20261225-0117	773	ardı	19	19	3	thrown: adds nothing	göz ardı etmek
+tr-20261225-0117	774	başarısızlığı	19	19	3	thrown: adds nothing	başarısızlık
+tr-20261225-0117	775	başkalarına	19	19	3	kept	başkaları
+tr-20261225-0117	776	bütünüyle	19	19	3	thrown: adds nothing	bütünüyle
+tr-20261225-0117	777	dakikalık	19	19	3	kept	dakikalık
+tr-20261225-0117	778	dehşete	19	19	3	kept	dehşete düşürmek
+tr-20261225-0117	779	derde	19	19	3	kept	başı derde girmek
+tr-20261225-0117	780	dönecek	19	62	3	thrown: adds nothing	geri dönmek
+tr-20261225-0117	781	endişe	19	80	3	kept	endişe etmek
+tr-20261225-0117	782	eğlencelidir	19	20	3	thrown: adds nothing	eğlenceli
+tr-20261225-0117	783	gelince	19	29	3	kept	gelinceye kadar
+tr-20261225-0117	784	gencim	19	19	3	thrown: adds nothing	genç
+tr-20261225-0117	785	ilgilendirmez	19	19	3	kept	ilgilendirmek
+tr-20261225-0117	786	kanamak	19	22	3	skipped: name	
+tr-20261225-0117	787	kararmadan	19	19	3	kept	hava kararmadan
+tr-20261225-0117	788	kenarında	19	19	3	kept	kenarında
+tr-20261225-0117	789	kilolu	19	22	3	kept	kilolu
+tr-20261225-0117	790	korkmuştu	19	21	3	skipped: dictionary has it	
+tr-20261225-0117	791	muhteşem	19	38	3	thrown: adds nothing	muhteşem
+tr-20261225-0117	792	piyanist	19	19	3	kept	piyanist
+tr-20261225-0117	793	tanımıyorum	19	64	3	skipped: dictionary has it	
+tr-20261225-0117	794	yapabiliriz	19	52	3	kept	anlaşma yapmak
+tr-20261225-0117	795	yaralanmadı	19	24	3	kept	yaralanmak
+tr-20261225-0117	796	yatmadan	19	19	3	kept	yatmadan önce
+tr-20261225-0117	797	yaşamaya	19	31	3	skipped: dictionary has it	
+tr-20261225-0117	798	çekiç	19	84	3	kept	çekici
+tr-20261225-0117	799	çıkma	19	46	3	kept	yürüyüşe çıkmak
+tr-20261225-0117	800	üvey	19	19	3	kept	üvey
+tr-20261225-0117	801	ayrılıyor	18	18	3	skipped: dictionary has it	
+tr-20261225-0117	802	bayan	18	105	3	skipped: dictionary has it	
+tr-20261225-0117	803	bey	18	30	3	kept	beyler
+tr-20261225-0117	804	bildirin	18	18	3	kept	bildirmek
+tr-20261225-0117	805	burası	18	27	3	skipped: name	
+tr-20261225-0117	806	bırakıldı	18	18	3	kept	bırakılmak
+tr-20261225-0117	807	diz	18	26	3	thrown: adds nothing	diz çökmek
+tr-20261225-0117	808	diğeri	18	22	3	mended	diğeri
+tr-20261225-0117	809	düşürdü	18	18	3	kept	düşürmek
+tr-20261225-0117	810	elmalar	18	18	3	skipped: dictionary has it	
+tr-20261225-0117	811	gizlice	18	32	3	thrown: adds nothing	gizlice
+tr-20261225-0117	812	ilgilenmek	18	30	3	kept	ilgilenmek
+tr-20261225-0117	813	isimlerini	18	18	3	skipped: name	
+tr-20261225-0117	814	kurmak	18	24	3	kept	aile kurmak
+tr-20261225-0117	815	pişirdi	18	38	3	kept	pişirmek
+tr-20261225-0117	816	rahatlamak	18	18	3	kept	rahatlamak
+tr-20261225-0117	817	renk	18	101	3	skipped: dictionary has it	
+tr-20261225-0117	818	sonunu	18	18	3	thrown: adds nothing	hafta sonu
+tr-20261225-0117	819	soyadını	18	19	3	thrown: adds nothing	soyadı
+tr-20261225-0117	820	sıkıntı	18	42	3	kept	sıkıntı
+tr-20261225-0117	821	sırt	18	20	3	thrown: adds nothing	sırt çantası
+tr-20261225-0117	822	ya	18	38	3	mended	ya
+tr-20261225-0117	823	yaparak	18	18	3	kept	yaparak
+tr-20261225-0117	824	yas	18	53	3	thrown: adds nothing	yasa dışı
+tr-20261225-0117	825	yaşın	18	21	3	mended	yaş
+tr-20261225-0117	826	yoğun	18	66	3	kept	yoğun
+tr-20261225-0117	827	yıkıldı	18	20	3	kept	yıkılmak
+tr-20261225-0117	828	çekildi	18	19	3	kept	çekilmek
+tr-20261225-0117	829	ölen	18	20	3	kept	ölene kadar
+tr-20261225-0117	830	alışkındır	17	24	3	kept	alışkın
+tr-20261225-0117	831	alışkınım	17	18	3	kept	alışkın
+tr-20261225-0117	832	ant	17	17	3	skipped: name	
+tr-20261225-0117	833	artmak	17	27	3	thrown: adds nothing	art arda
+tr-20261225-0117	834	ağrı	17	57	3	thrown: adds nothing	baş ağrısı
+tr-20261225-0117	835	ağrıyor	17	35	3	skipped: dictionary has it	
+tr-20261225-0117	836	bize	17	17	3	kept	bize
+tr-20261225-0117	837	boyu	17	17	3	thrown: adds nothing	ömür boyu
+tr-20261225-0117	838	bölge	17	81	3	kept	bölge
+tr-20261225-0117	839	dahi	17	17	3	thrown: adds nothing	dâhi
+tr-20261225-0117	840	dekore	17	17	3	thrown: adds nothing	dekore etmek
+tr-20261225-0117	841	dik	17	19	3	thrown: adds nothing	dik dik bakmak
+tr-20261225-0117	842	dönmek	17	94	3	thrown: adds nothing	geri dönmek
+tr-20261225-0117	843	dışa	17	22	3	kept	dışa dönük
+tr-20261225-0117	844	edebilmek	17	17	3	kept	edebilmek
+tr-20261225-0117	845	elde	17	17	3	kept	elde etmek
+tr-20261225-0117	846	filmlerini	17	17	3	skipped: dictionary has it	
+tr-20261225-0117	847	fıkra	17	35	3	skipped: dictionary has it	
+tr-20261225-0117	848	gemi	17	67	3	kept	gemiye binmek
+tr-20261225-0117	849	geçtiği	17	17	3	skipped: dictionary has it	
+tr-20261225-0117	850	hale	17	17	3	kept	hale gelmek
+tr-20261225-0117	851	hazırlıklı	17	19	3	kept	hazırlıklı
+tr-20261225-0117	852	kap	17	71	3	kept	kaba
+tr-20261225-0117	853	kazanmasına	17	17	3	thrown: adds nothing	kazanmak
+tr-20261225-0117	854	koştu	17	86	3	thrown: adds nothing	koşmak
+tr-20261225-0117	855	kurt	17	27	3	kept	kıçında kurt olmak
+tr-20261225-0117	856	kötüye	17	17	3	thrown: adds nothing	kötüye gitmek
+tr-20261225-0117	857	layık	17	19	3	kept	layık
+tr-20261225-0117	858	olduğum	17	36	3	skipped: dictionary has it	
+tr-20261225-0117	859	oturan	17	18	3	skipped: dictionary has it	
+tr-20261225-0117	860	peş	17	17	3	thrown: adds nothing	peş peşe
+tr-20261225-0117	861	sevip	17	17	3	kept	sevip sevmemek
+tr-20261225-0117	862	soyuldu	17	17	3	kept	soyulmak
+tr-20261225-0117	863	tuttu	17	80	3	thrown: too free	tutmak
+tr-20261225-0117	864	uzundur	17	25	3	skipped: dictionary has it	
+tr-20261225-0117	865	yaşındaki	17	17	3	kept	yaşındaki
+tr-20261225-0117	866	yılında	17	18	3	kept	yılında
+tr-20261225-0117	867	öpmek	17	52	3	kept	öpücü
+tr-20261225-0117	868	aday	16	27	3	kept	adaylığını koymak
+tr-20261225-0117	869	aklımda	16	16	3	thrown: adds nothing	aklında tutmak
+tr-20261225-0117	870	alamadım	16	16	3	kept	kendini alamamak
+tr-20261225-0117	871	alan	16	40	3	kept	alana
+tr-20261225-0117	872	anlamı	16	50	3	kept	anlamı olmamak
+tr-20261225-0117	873	değiştirmek	16	88	3	kept	değiştirmek
+tr-20261225-0117	874	dick	16	16	3	skipped: name	
+tr-20261225-0117	875	düşündürüyor	16	16	3	kept	düşündürmek
+tr-20261225-0117	876	edildi	16	16	3	thrown: adds nothing	edilmek
+tr-20261225-0117	877	edilebilir	16	16	3	thrown: adds nothing	kabul edilebilir
+tr-20261225-0117	878	elbette	16	62	3	skipped: dictionary has it	
+tr-20261225-0117	879	evlenmeyi	16	16	3	thrown: adds nothing	evlenmek
+tr-20261225-0117	880	fırladı	16	17	3	kept	fırlamak
+tr-20261225-0117	881	gidiş	16	21	3	thrown: adds nothing	gidiş dönüş
+tr-20261225-0117	882	halinde	16	16	3	kept	halinde
+tr-20261225-0117	883	hissettirdi	16	18	3	kept	hissettirmek
+tr-20261225-0117	884	internet	16	57	3	skipped: dictionary has it	
+tr-20261225-0117	885	kaybediyor	16	16	3	skipped: dictionary has it	
+tr-20261225-0117	886	kendileri	16	16	3	kept	kendileri
+tr-20261225-0117	887	kız olmak	16	20	3	skipped: other	
+tr-20261225-0117	888	matematikte	16	23	3	skipped: dictionary has it	
+tr-20261225-0117	889	notların	16	16	3	skipped: dictionary has it	
+tr-20261225-0117	890	okudu	16	88	3	skipped: dictionary has it	
+tr-20261225-0117	891	olamayacak	16	16	3	kept	olamayacak kadar
+tr-20261225-0117	892	olağanüstü	16	31	3	thrown: adds nothing	olağanüstü
+tr-20261225-0117	893	oranı	16	17	3	thrown: adds nothing	oran
+tr-20261225-0117	894	pahasına	16	20	3	kept	pahasına
+tr-20261225-0117	895	pişmanlık	16	16	3	kept	pişmanlık
+tr-20261225-0117	896	rahat	16	73	3	thrown: adds nothing	rahat bırakmak
+tr-20261225-0117	897	reddediyor	16	16	3	thrown: adds nothing	reddetmek
+tr-20261225-0117	898	saatlik	16	16	3	kept	saatlik
+tr-20261225-0117	899	saklanıyor	16	16	3	skipped: dictionary has it	
+tr-20261225-0117	900	satmak	16	87	3	skipped: name	
+tr-20261225-0117	901	sevimli	16	71	4	thrown: adds nothing	sevimli
+tr-20261225-0117	902	soyadı	16	17	4	kept	soyadı
+tr-20261225-0117	903	söylememek	16	93	4	skipped: dictionary has it	
+tr-20261225-0117	904	sınır	16	46	4	mended	sınır dışı etmek
+tr-20261225-0117	905	tarafından	16	16	4	skipped: other	
+tr-20261225-0117	906	teki	16	16	4	kept	teki
+tr-20261225-0117	907	türlü	16	16	4	kept	başka türlü
+tr-20261225-0117	908	uyuduğu	16	28	4	kept	uyumak
+tr-20261225-0117	909	uzaktan	16	16	4	kept	uzaktan
+tr-20261225-0117	910	vermemek	16	32	4	kept	cevap vermek
+tr-20261225-0117	911	yapamadı	16	22	4	skipped: dictionary has it	
+tr-20261225-0117	912	yaz	16	101	4	thrown: adds nothing	yazım hatası
+tr-20261225-0117	913	yaşı	16	25	4	skipped: dictionary has it	
+tr-20261225-0117	914	çevrili	16	16	4	kept	çevrili
+tr-20261225-0117	915	çocuğum	16	47	4	mended	çocuk
+tr-20261225-0117	916	şöyle	16	17	4	kept	şöyle dursun
+tr-20261225-0117	917	akmak	15	26	4	kept	saçlarına ak düşmek
+tr-20261225-0117	918	akıllıca	15	21	4	thrown: adds nothing	akıllıca
+tr-20261225-0117	919	aldınız	15	34	4	skipped: dictionary has it	
+tr-20261225-0117	920	ayrılmasını	15	15	4	skipped: dictionary has it	
+tr-20261225-0117	921	bağladı	15	15	4	kept	bağlamak
+tr-20261225-0117	922	bağlantı	15	42	4	mended	bağlantı kurmak
+tr-20261225-0117	923	bildireceğim	15	16	4	kept	bildirmek
+tr-20261225-0117	924	bilim	15	85	4	kept	bilim adamı
+tr-20261225-0117	925	birisini	15	18	4	kept	birisi
+tr-20261225-0117	926	bırakılmak	15	15	4	kept	bırakılmak
+tr-20261225-0117	927	ceza	15	63	4	kept	park cezası
+tr-20261225-0117	928	davranmak	15	61	4	kept	evinde gibi davranmak
+tr-20261225-0117	929	dikkate	15	30	4	thrown: adds nothing	dikkate almak
+tr-20261225-0117	930	doldurdu	15	53	4	thrown: too free	doldurmak
+tr-20261225-0117	931	düşük	15	62	4	kept	düşük sesle
+tr-20261225-0117	932	düşünmedim	15	92	4	skipped: other	
+tr-20261225-0117	933	edilme	15	15	4	kept	teslim edilmek
+tr-20261225-0117	934	ellerimi	15	15	4	thrown: adds nothing	el
+tr-20261225-0117	935	evrak	15	23	4	thrown: adds nothing	evrak çantası
+tr-20261225-0117	936	geldiği	15	15	4	skipped: dictionary has it	
+tr-20261225-0117	937	geldiğiniz	15	15	4	skipped: dictionary has it	
+tr-20261225-0117	938	güveniyorum	15	24	4	thrown: adds nothing	güvenmek
+tr-20261225-0117	939	hal	15	15	4	kept	her halükârda
+tr-20261225-0117	940	hazırım	15	56	4	kept	hazır
+tr-20261225-0117	941	iletişime	15	15	4	kept	biriyle iletişime geçmek
+tr-20261225-0117	942	inşallah	15	25	4	kept	hayırdır inşallah
+tr-20261225-0117	943	isteksizce	15	15	4	kept	isteksizce
+tr-20261225-0117	944	iğrenç	15	37	4	thrown: adds nothing	iğrenç
+tr-20261225-0117	945	karıştırıcı	15	15	4	thrown: adds nothing	kafa karıştırıcı
+tr-20261225-0117	946	kazanıyor	15	20	4	skipped: dictionary has it	
+tr-20261225-0117	947	kek	15	67	4	skipped: dictionary has it	
+tr-20261225-0117	948	korkuttu	15	22	4	skipped: dictionary has it	
+tr-20261225-0117	949	kullanmayı	15	19	4	kept	araba kullanmak
+tr-20261225-0117	950	küpe	15	15	4	skipped: dictionary has it	
+tr-20261225-0117	951	kısmı	15	16	4	thrown: adds nothing	kısım
+tr-20261225-0117	952	maç	15	22	4	thrown: adds nothing	maç
+tr-20261225-0117	953	mesele	15	69	4	kept	mesele
+tr-20261225-0117	954	mutlaka	15	17	4	kept	mutlaka
+tr-20261225-0117	955	salonuna	15	15	4	thrown: adds nothing	spor salonu
+tr-20261225-0117	956	sevgi	15	36	4	kept	sevgi dolu
+tr-20261225-0117	957	sona	15	46	4	thrown: adds nothing	sona ermek
+tr-20261225-0117	958	sıradışı	15	15	4	kept	sıradışı
+tr-20261225-0117	959	tasarruf	15	28	4	kept	tasarruf etmek
+tr-20261225-0117	960	uzunsun	15	20	4	skipped: dictionary has it	
+tr-20261225-0117	961	yasak	15	32	4	thrown: adds nothing	yasak
+tr-20261225-0117	962	zorluk	15	44	4	kept	zorluk
+tr-20261225-0117	963	çapında	15	15	4	kept	dünya çapında
+tr-20261225-0117	964	çocuktur	15	18	4	kept	çocuk
+tr-20261225-0117	965	çıktığın	15	15	4	skipped: dictionary has it	
+tr-20261225-0117	966	öbür	15	15	4	thrown: adds nothing	öbür gün
+tr-20261225-0117	967	önyargılı	15	15	4	kept	önyargılı
+tr-20261225-0117	968	arayabilir	14	16	4	skipped: dictionary has it	
+tr-20261225-0117	969	arkada	14	14	4	kept	arkada
+tr-20261225-0117	970	askı	14	14	4	kept	askıya almak
+tr-20261225-0117	971	atamak	14	17	4	thrown: adds nothing	hava atmak
+tr-20261225-0117	972	açığa	14	14	4	kept	açığa çıkmak
+tr-20261225-0117	973	aşkı	14	15	4	kept	Allah aşkına
+tr-20261225-0117	974	bayım	14	14	4	kept	bayım
+tr-20261225-0117	975	başkaları	14	20	4	kept	başkaları
+tr-20261225-0117	976	başkalarını	14	14	4	kept	başkaları
+tr-20261225-0117	977	bilenmek	14	57	4	kept	bilmek
+tr-20261225-0117	978	boğuldu	14	24	4	kept	kahkahaya boğulmak
+tr-20261225-0117	979	daldı	14	36	4	thrown: adds nothing	dalmak
+tr-20261225-0117	980	denilen	14	14	4	kept	denilen
+tr-20261225-0117	981	diş	14	74	4	thrown: adds nothing	diş doktoru
+tr-20261225-0117	982	doğruca	14	14	4	kept	doğruca
+tr-20261225-0117	983	dönem	14	17	4	kept	dönem
+tr-20261225-0117	984	düşünmemek	14	39	4	kept	düşünmeden
+tr-20261225-0117	985	edip	14	14	4	mended	emanet etmek
+tr-20261225-0117	986	evlenme	14	16	4	kept	birine evlenme teklif etmek
+tr-20261225-0117	987	evlenmesini	14	14	4	mended	evlenmek
+tr-20261225-0117	988	fotoğrafını	14	24	4	kept	fotoğraf
+tr-20261225-0117	989	geleceğine	14	14	4	kept	geleceğine
+tr-20261225-0117	990	geniş	14	41	4	kept	geniş
+tr-20261225-0117	991	gerisinde	14	14	4	kept	gerisinde
+tr-20261225-0117	992	görünce	14	15	4	kept	görünce
+tr-20261225-0117	993	görünümlü	14	14	4	kept	görünümlü
+tr-20261225-0117	994	güçlükle	14	34	4	thrown: adds nothing	güçlükle
+tr-20261225-0117	995	hayranı	14	36	4	thrown: adds nothing	hayran
+tr-20261225-0117	996	hissettiriyor	14	14	4	kept	hissettirmek
+tr-20261225-0117	997	kanı	14	15	4	kept	kanısında olmak
+tr-20261225-0117	998	karıştı	14	17	4	kept	karışmak
+tr-20261225-0117	999	katıldı	14	63	4	thrown: adds nothing	katılmak
+tr-20261225-0117	1000	kaybetmek	14	49	4	skipped: dictionary has it	
+tr-20261225-0117	1001	mantıksız	14	18	4	kept	mantıksız
+tr-20261225-0117	1002	paten	14	21	4	kept	patenle kaymak
+tr-20261225-0117	1003	pay	14	15	4	kept	kıl payı
+tr-20261225-0117	1004	saha	14	18	4	skipped: dictionary has it	
+tr-20261225-0117	1005	sakladığı	14	34	4	skipped: dictionary has it	
+tr-20261225-0117	1006	sardı	14	16	4	thrown: adds nothing	sarmak
+tr-20261225-0117	1007	sert	14	91	4	kept	sert
+tr-20261225-0117	1008	sesini	14	55	4	kept	sesini kısmak
+tr-20261225-0117	1009	sokak	14	84	4	kept	sokak köpeği
+tr-20261225-0117	1010	sonları	14	14	4	kept	hafta sonu
+tr-20261225-0117	1011	sorunları	14	69	4	skipped: dictionary has it	
+tr-20261225-0117	1012	sürekli	14	74	4	skipped: dictionary has it	
+tr-20261225-0117	1013	sıkışık	14	15	4	thrown: adds nothing	trafik sıkışıklığı
+tr-20261225-0117	1014	telefonun	14	17	4	thrown: adds nothing	telefon
+tr-20261225-0117	1015	temasa	14	22	4	kept	biriyle temasa geçmek
+tr-20261225-0117	1016	uzatmak	14	17	4	kept	uzatmak
+tr-20261225-0117	1017	verdiğin	14	40	4	mended	haber vermek
+tr-20261225-0117	1018	verme	14	31	4	kept	bir şeye son vermek
+tr-20261225-0117	1019	yaklaştı	14	24	4	thrown: adds nothing	yaklaşmak
+tr-20261225-0117	1020	yana	14	24	4	kept	-den bu yana
+tr-20261225-0117	1021	yatmak	14	47	4	kept	yatma vakti
+tr-20261225-0117	1022	yaşardı	14	14	4	skipped: dictionary has it	
+tr-20261225-0117	1023	yemesi	14	14	4	thrown: adds nothing	yemek
+tr-20261225-0117	1024	yürüyerek	14	46	4	kept	yürüyerek
+tr-20261225-0117	1025	çalışan	14	56	4	thrown: adds nothing	çalışan
+tr-20261225-0117	1026	çözdü	14	15	4	skipped: dictionary has it	
+tr-20261225-0117	1027	çıktığı	14	15	4	thrown: adds nothing	avazı çıktığı kadar
+tr-20261225-0117	1028	çılgın	14	41	4	thrown: adds nothing	çılgın
+tr-20261225-0117	1029	öldüler	14	14	4	skipped: other	
+tr-20261225-0117	1030	öylesine	14	14	4	kept	öylesine
+tr-20261225-0117	1031	üzgündü	14	20	4	mended	üzgün
+tr-20261225-0117	1032	şart	14	20	4	mended	şart
+tr-20261225-0117	1033	adına	13	19	4	kept	adına
+tr-20261225-0117	1034	aklıma	13	15	4	kept	aklına gelmek
+tr-20261225-0117	1035	anlayamıyorum	13	39	4	thrown: adds nothing	anlamak
+tr-20261225-0117	1036	bahsettiğin	13	15	4	kept	bahsetmek
+tr-20261225-0117	1037	bakalım	13	46	4	kept	işine bakmak
+tr-20261225-0117	1038	başlattı	13	13	4	thrown: adds nothing	başlatmak
+tr-20261225-0117	1039	bol	13	46	4	skipped: name	
+tr-20261225-0117	1040	derin	13	73	4	kept	derin bir oh çekmek
+tr-20261225-0117	1041	doldurmak	13	24	4	kept	yeri doldurulamaz
+tr-20261225-0117	1042	düşündün	13	57	4	kept	düşünmek
+tr-20261225-0117	1043	düşündüğüm	13	75	4	mended	düşünmek
+tr-20261225-0117	1044	ederken	13	13	4	skipped: dictionary has it	
+tr-20261225-0117	1045	ettiğim	13	13	4	thrown: adds nothing	sipariş etmek
+tr-20261225-0117	1046	farkına	13	13	4	thrown: adds nothing	farkına varmak
+tr-20261225-0117	1047	gerekeni	13	13	4	kept	gerekeni yapmak
+tr-20261225-0117	1048	gerekirse	13	21	4	thrown: adds nothing	dürüst olmak gerekirse
+tr-20261225-0117	1049	geçirmeyi	13	13	4	thrown: adds nothing	geçirmek
+tr-20261225-0117	1050	halde	13	14	4	kept	fena halde
+tr-20261225-0117	1051	halk	13	55	4	kept	hane halkı
+tr-20261225-0117	1052	hayli	13	14	4	thrown: adds nothing	hayli
+tr-20261225-0117	1053	içinden	13	13	4	kept	içinden
+tr-20261225-0117	1054	kapatıldı	13	13	4	kept	kapatılmak
+tr-20261225-0117	1055	kazandık	13	13	4	skipped: dictionary has it	
+tr-20261225-0117	1056	korku	13	79	4	kept	korkudan aklı çıkmak
+tr-20261225-0117	1057	krizi	13	24	4	kept	kriz
+tr-20261225-0117	1058	kulübe	13	15	4	kept	kulüp
+tr-20261225-0117	1059	kurdu	13	28	4	thrown: adds nothing	kitap kurdu
+tr-20261225-0117	1060	kurtuldu	13	21	4	kept	kurtulmak
+tr-20261225-0117	1061	kuruldu	13	13	4	kept	kurulmak
+tr-20261225-0117	1062	köpeğimiz	13	13	4	thrown: adds nothing	köpek
+tr-20261225-0117	1063	köşe	13	70	4	kept	köşe olmak
+tr-20261225-0117	1064	oturmayı	13	13	4	thrown: adds nothing	oturmak
+tr-20261225-0117	1065	parlak	13	42	4	kept	parlak
+tr-20261225-0117	1066	planlıyorsun	13	43	4	skipped: dictionary has it	
+tr-20261225-0117	1067	rekabetçi	13	20	4	kept	rekabetçi
+tr-20261225-0117	1068	saklıyor	13	15	4	skipped: dictionary has it	
+tr-20261225-0117	1069	satıcı	13	31	4	kept	satıcı
+tr-20261225-0117	1070	satış	13	18	4	skipped: other	
+tr-20261225-0117	1071	seri	13	15	4	thrown: adds nothing	seri katil
+tr-20261225-0117	1072	sinir	13	23	4	mended	sinir etmek
+tr-20261225-0117	1073	soğuğa	13	13	4	kept	soğuk
+tr-20261225-0117	1074	söyleyemem	13	55	4	skipped: dictionary has it	
+tr-20261225-0117	1075	söyleyen	13	61	4	skipped: dictionary has it	
+tr-20261225-0117	1076	tanıklık	13	13	4	kept	tanıklık etmek
+tr-20261225-0117	1077	tarzı	13	21	4	kept	tarz
+tr-20261225-0117	1078	telefonuna	13	13	4	kept	telefona bakmak
+tr-20261225-0117	1079	temizledi	13	26	4	skipped: other	
+tr-20261225-0117	1080	titiz	13	17	4	kept	titiz
+tr-20261225-0117	1081	uyumak	13	79	4	skipped: dictionary has it	
+tr-20261225-0117	1082	vefat	13	38	4	thrown: adds nothing	vefat etmek
+tr-20261225-0117	1083	verildi	13	33	4	kept	izin verilmek
+tr-20261225-0117	1084	yatıyor	13	18	4	thrown: adds nothing	yatmak
+tr-20261225-0117	1085	yoksun	13	14	4	kept	yoksun
+tr-20261225-0117	1086	yolcu	13	57	4	kept	birini yolcu etmek
+tr-20261225-0117	1087	yük	13	23	4	skipped: other	
+tr-20261225-0117	1088	yırttı	13	13	4	skipped: dictionary has it	
+tr-20261225-0117	1089	çocuklarım	13	36	4	skipped: other	
+tr-20261225-0117	1090	çocuksun	13	13	4	kept	dünkü çocuk
+tr-20261225-0117	1091	çılgınca	13	14	4	kept	çılgınca
+tr-20261225-0117	1092	ölçü	13	18	4	kept	ölçüyü kaçırmak
+tr-20261225-0117	1093	önemi	13	18	4	kept	önemi olmamak
+tr-20261225-0117	1094	şartlı	13	13	4	thrown: adds nothing	şartlı tahliye
+tr-20261225-0117	1095	şeyimiz	13	14	4	skipped: dictionary has it	
+tr-20261225-0117	1096	adamdır	12	63	4	kept	adam
+tr-20261225-0117	1097	aldığı	12	25	4	kept	ödünç almak
+tr-20261225-0117	1098	alev	12	15	4	thrown: adds nothing	alev almak
+tr-20261225-0117	1099	amaç	12	44	4	thrown: too free	amaç
+tr-20261225-0117	1100	atlatmak	12	16	4	kept	atlatmak
+tr-20261225-0117	1101	atma	12	16	4	thrown: adds nothing	hava atmak
+tr-20261225-0117	1102	azarladı	12	12	4	thrown: adds nothing	azarlamak
+tr-20261225-0117	1103	açı	12	45	4	thrown: adds nothing	aç
+tr-20261225-0117	1104	ağ	12	24	4	skipped: dictionary has it	
+tr-20261225-0117	1105	aşağıda	12	25	4	kept	aşağıda
+tr-20261225-0117	1106	bağırmak	12	58	4	skipped: dictionary has it	
+tr-20261225-0117	1107	bağırıyor	12	14	4	thrown: adds nothing	bağırmak
+tr-20261225-0117	1108	başlarına	12	12	4	thrown: adds nothing	tek başına
+tr-20261225-0117	1109	bekletti	12	14	4	thrown: adds nothing	birini bekletmek
+tr-20261225-0117	1110	belirsiz	12	26	4	thrown: adds nothing	belirsiz
+tr-20261225-0117	1111	bindi	12	55	4	kept	binmek
+tr-20261225-0117	1112	birinden	12	12	4	skipped: dictionary has it	
+tr-20261225-0117	1113	birisinin	12	16	4	kept	birisi
+tr-20261225-0117	1114	bisikleti	12	41	4	skipped: dictionary has it	
+tr-20261225-0117	1115	borç	12	37	4	kept	borç vermek
+tr-20261225-0117	1116	buzdolabında	12	24	4	skipped: dictionary has it	
+tr-20261225-0117	1117	bıçaklandı	12	12	4	kept	bıçaklanmak
+tr-20261225-0117	1118	cam	12	39	4	thrown: adds nothing	ön cam
+tr-20261225-0117	1119	dayanamıyorum	12	15	4	skipped: dictionary has it	
+tr-20261225-0117	1120	denedin	12	16	4	skipped: dictionary has it	
+tr-20261225-0117	1121	dosya	12	33	4	kept	dosya
+tr-20261225-0117	1122	edemeyecek	12	12	4	kept	flört etmek
+tr-20261225-0117	1123	edilir	12	12	4	kept	kabul edilmek
+tr-20261225-0117	1124	edmundo	12	12	4	skipped: name	
+tr-20261225-0117	1125	ellerinde	12	12	4	thrown: adds nothing	el
+tr-20261225-0117	1126	etmekte	12	12	4	kept	devam etmek
+tr-20261225-0117	1127	evlilik	12	52	4	kept	evlilik yıl dönümü
+tr-20261225-0117	1128	fiyatı	12	38	4	skipped: dictionary has it	
+tr-20261225-0117	1129	fıstık	12	12	4	thrown: adds nothing	fıstık ezmesi
+tr-20261225-0117	1130	gafil	12	12	4	kept	birini gafil avlamak
+tr-20261225-0117	1131	gerekip	12	12	4	thrown: adds nothing	gerekmek
+tr-20261225-0117	1132	gerekiyorsa	12	12	4	kept	ne gerekiyorsa
+tr-20261225-0117	1133	gerçekçi	12	22	4	kept	gerçekçi
+tr-20261225-0117	1134	gideceği	12	60	4	kept	temyize gitmek
+tr-20261225-0117	1135	girme	12	35	4	kept	sınava girmek
+tr-20261225-0117	1136	giymişti	12	20	4	kept	giymek
+tr-20261225-0117	1137	götürdü	12	69	4	thrown: adds nothing	götürmek
+tr-20261225-0117	1138	gözlüğünü	12	28	4	thrown: adds nothing	güneş gözlüğü
+tr-20261225-0117	1139	gününe	12	12	4	skipped: dictionary has it	
+tr-20261225-0117	1140	gürültülü	12	39	4	thrown: adds nothing	gürültülü
+tr-20261225-0117	1141	güvenebilirsin	12	18	4	kept	güvenmek
+tr-20261225-0117	1142	hakim	12	17	4	kept	kendine hakim olmak
+tr-20261225-0117	1143	itfaiyeci	12	22	4	skipped: dictionary has it	
+tr-20261225-0117	1144	iyiyim	12	53	4	skipped: dictionary has it	
+tr-20261225-0117	1145	izinli	12	17	4	kept	izinli
+tr-20261225-0117	1146	işlerim	12	12	4	skipped: dictionary has it	
+tr-20261225-0117	1147	işçi	12	66	4	thrown: adds nothing	işçi
+tr-20261225-0117	1148	kaldığım	12	14	4	kept	geç kalmak
+tr-20261225-0117	1149	kar	12	75	4	kept	kâr
+tr-20261225-0117	1150	kardan	12	17	4	thrown: adds nothing	kardan adam
+tr-20261225-0117	1151	karışık	12	14	4	kept	kafası karışık
+tr-20261225-0117	1152	katlanamıyorum	12	14	4	skipped: dictionary has it	
+tr-20261225-0117	1153	kaybetmeyi	12	12	4	thrown: adds nothing	kaybetmek
+tr-20261225-0117	1154	kaydı	12	24	4	skipped: dictionary has it	
+tr-20261225-0117	1155	kaynak	12	47	4	kept	kaynak
+tr-20261225-0117	1156	kesti	12	56	4	kept	kesmek
+tr-20261225-0117	1157	konuşman	12	14	4	thrown: adds nothing	konuşmak
+tr-20261225-0117	1158	kullandım	12	12	4	skipped: dictionary has it	
+tr-20261225-0117	1159	kuvvet	12	16	4	kept	özel kuvvetler
+tr-20261225-0117	1160	kötüsü	12	12	4	kept	daha da kötüsü
+tr-20261225-0117	1161	kısmını	12	12	4	thrown: adds nothing	kısım
+tr-20261225-0117	1162	kızgınım	12	23	4	skipped: dictionary has it	
+tr-20261225-0117	1163	madde	12	22	4	kept	madde
+tr-20261225-0117	1164	mahkeme	12	35	4	mended	mahkemeye vermek
+tr-20261225-0117	1165	market	12	17	4	kept	market
+tr-20261225-0117	1166	nazik	12	74	4	skipped: dictionary has it	
+tr-20261225-0117	1167	olacağın	12	26	4	skipped: dictionary has it	
+tr-20261225-0117	1168	olmamış	12	18	4	skipped: dictionary has it	
+tr-20261225-0117	1169	posta	12	53	4	thrown: adds nothing	e-posta
+tr-20261225-0117	1170	problemi	12	56	4	skipped: dictionary has it	
+tr-20261225-0117	1171	seçici	12	12	4	kept	seçici
+tr-20261225-0117	1172	sohbet	12	42	4	thrown: adds nothing	sohbet etmek
+tr-20261225-0117	1173	sonlarında	12	12	4	thrown: adds nothing	hafta sonu
+tr-20261225-0117	1174	sorunum	12	48	4	skipped: dictionary has it	
+tr-20261225-0117	1175	street	12	12	4	skipped: name	
+tr-20261225-0117	1176	söyledikleri	12	36	4	skipped: dictionary has it	
+tr-20261225-0117	1177	tahammül	12	16	4	thrown: adds nothing	tahammül etmek
+tr-20261225-0117	1178	tanık	12	27	4	kept	tanık olmak
+tr-20261225-0117	1179	tere	12	12	4	skipped: name	
+tr-20261225-0117	1180	tez	12	13	4	kept	tez vakitte
+tr-20261225-0117	1181	tuvalet	12	34	4	thrown: adds nothing	tuvalet
+tr-20261225-0117	1182	tuvalete	12	19	4	kept	tuvalete gitmek
+tr-20261225-0117	1183	uğramış	12	12	4	kept	hayal kırıklığına uğramak
+tr-20261225-0117	1184	vazgeçmek	12	55	4	skipped: dictionary has it	
+tr-20261225-0117	1185	yapabileceğim	12	49	4	skipped: dictionary has it	
+tr-20261225-0117	1186	yapamadım	12	17	4	skipped: dictionary has it	
+tr-20261225-0117	1187	yaprakları	12	12	4	skipped: dictionary has it	
+tr-20261225-0117	1188	yağı	12	12	4	thrown: adds nothing	yağ
+tr-20261225-0117	1189	yaşlıdır	12	26	4	skipped: dictionary has it	
+tr-20261225-0117	1190	yetersiz	12	14	4	kept	yetersiz
+tr-20261225-0117	1191	yetiştirdi	12	12	4	skipped: dictionary has it	
+tr-20261225-0117	1192	yüzüyor	12	16	4	kept	para içinde yüzmek
+tr-20261225-0117	1193	çeşitli	12	42	4	skipped: dictionary has it	
+tr-20261225-0117	1194	önlemek	12	22	4	kept	önlemek
+tr-20261225-0117	1195	ücreti	12	15	4	mended	ücret
+tr-20261225-0117	1196	ailesi	11	27	4	kept	aile
+tr-20261225-0117	1197	ayrılmadan	11	13	4	skipped: dictionary has it	
+tr-20261225-0117	1198	ayı	11	19	4	thrown: adds nothing	ay
+tr-20261225-0117	1199	açıklaması	11	11	4	thrown: adds nothing	açıklama
+tr-20261225-0117	1200	aşağı	11	49	4	thrown: adds nothing	aşağı yukarı
+tr-20261225-0117	1201	bakım	11	19	5	thrown: adds nothing	bir bakıma
+tr-20261225-0117	1202	battı	11	15	5	thrown: adds nothing	batmak
+tr-20261225-0117	1203	başvurdu	11	12	5	kept	başvurmak
+tr-20261225-0117	1204	boşalttı	11	11	5	thrown: adds nothing	boşaltmak
+tr-20261225-0117	1205	bugünün	11	22	5	kept	bugünün
+tr-20261225-0117	1206	bıçakladı	11	11	5	skipped: dictionary has it	
+tr-20261225-0117	1207	dilim	11	13	5	thrown: adds nothing	dilimlemek
+tr-20261225-0117	1208	dinlenmek	11	46	5	thrown: adds nothing	dinlenmek
+tr-20261225-0117	1209	dost	11	35	5	kept	dost
+tr-20261225-0117	1210	durun	11	18	5	kept	uzak durmak
+tr-20261225-0117	1211	dönene	11	11	5	kept	dönmek
+tr-20261225-0117	1212	düzenli	11	63	5	thrown: adds nothing	düzenli
+tr-20261225-0117	1213	elmalı	11	11	5	kept	elmalı
+tr-20261225-0117	1214	endişeleniyorum	11	16	5	kept	endişelenmek
+tr-20261225-0117	1215	engel	11	12	5	kept	engel olmak
+tr-20261225-0117	1216	engelledi	11	30	5	kept	engellemek
+tr-20261225-0117	1217	ettiği	11	11	5	skipped: other	
+tr-20261225-0117	1218	evimiz	11	11	5	thrown: adds nothing	evimiz
+tr-20261225-0117	1219	feda	11	11	5	thrown: adds nothing	feda etmek
+tr-20261225-0117	1220	fransızcaya	11	15	5	skipped: dictionary has it	
+tr-20261225-0117	1221	geceki	11	11	5	kept	bu geceki
+tr-20261225-0117	1222	gelmeyeceği	11	34	5	kept	gelip gelmeyeceği
+tr-20261225-0117	1223	gerekti	11	36	5	kept	gerektirmek
+tr-20261225-0117	1224	gerçekleşti	11	11	5	kept	gerçekleşmek
+tr-20261225-0117	1225	giden	11	18	5	kept	giden
+tr-20261225-0117	1226	giriş	11	30	5	kept	giriş
+tr-20261225-0117	1227	gitmeni	11	35	5	kept	gitmek
+tr-20261225-0117	1228	göndermeyi	11	11	5	thrown: adds nothing	göndermek
+tr-20261225-0117	1229	görüş	11	52	5	mended	görüş
+tr-20261225-0117	1230	gülmek	11	55	5	skipped: dictionary has it	
+tr-20261225-0117	1231	güvenebilir	11	20	5	kept	güvenmek
+tr-20261225-0117	1232	hisse	11	11	5	kept	hisse senedi
+tr-20261225-0117	1233	hoşlanmaz	11	42	5	skipped: dictionary has it	
+tr-20261225-0117	1234	ihtimaline	11	11	5	kept	ihtimaline karşı
+tr-20261225-0117	1235	ilerliyor	11	11	5	kept	ilerlemek
+tr-20261225-0117	1236	kalıp	11	11	5	kept	kalıp
+tr-20261225-0117	1237	kapadı	11	16	5	kept	telefonu yüzüne kapamak
+tr-20261225-0117	1238	karşılaştık	11	13	5	thrown: adds nothing	karşılaşmak
+tr-20261225-0117	1239	kilidini	11	11	5	thrown: adds nothing	kilidini açmak
+tr-20261225-0117	1240	kol	11	52	5	kept	kol gezmek
+tr-20261225-0117	1241	konuşmamı	11	11	5	thrown: adds nothing	konuşmak
+tr-20261225-0117	1242	konuşmanı	11	11	5	thrown: adds nothing	konuşmak
+tr-20261225-0117	1243	kıpırdama	11	11	5	kept	kıpırdamak
+tr-20261225-0117	1244	kırıklık	11	11	5	thrown: adds nothing	hayal kırıklığı
+tr-20261225-0117	1245	kızarmış	11	11	5	kept	kızarmış
+tr-20261225-0117	1246	matematik	11	17	5	skipped: dictionary has it	
+tr-20261225-0117	1247	melanie	11	11	5	skipped: name	
+tr-20261225-0117	1248	numaralı	11	11	5	kept	numaralı
+tr-20261225-0117	1249	parasız	11	19	5	thrown: adds nothing	beş parasız
+tr-20261225-0117	1250	prensip	11	12	5	kept	prensip edinmek
+tr-20261225-0117	1251	rahatlamış	11	11	5	kept	rahatlamış
+tr-20261225-0117	1252	renkli	11	16	5	kept	renkli
+tr-20261225-0117	1253	rüşvet	11	19	5	skipped: dictionary has it	
+tr-20261225-0117	1254	sadık	11	21	5	kept	sadık kalmak
+tr-20261225-0117	1255	salim	11	13	5	kept	sağ salim
+tr-20261225-0117	1256	sersem	11	13	5	kept	sersemlemek
+tr-20261225-0117	1257	sinirlerimi	11	11	5	kept	sinirlerini bozmak
+tr-20261225-0117	1258	soydu	11	17	5	skipped: dictionary has it	
+tr-20261225-0117	1259	suçluyor	11	14	5	mended	suçlamak
+tr-20261225-0117	1260	sürdürmek	11	30	5	kept	sürdürmek
+tr-20261225-0117	1261	sürüş	11	11	5	kept	sürüş
+tr-20261225-0117	1262	sığır	11	20	5	thrown: adds nothing	sığır eti
+tr-20261225-0117	1263	tim	11	11	5	skipped: name	
+tr-20261225-0117	1264	tok	11	13	5	thrown: adds nothing	tok
+tr-20261225-0117	1265	topa	11	18	5	kept	toparlamak
+tr-20261225-0117	1266	umursamıyorum	11	17	5	kept	umursamamak
+tr-20261225-0117	1267	uzağa	11	22	5	thrown: adds nothing	uzağa
+tr-20261225-0117	1268	uğradım	11	11	5	skipped: dictionary has it	
+tr-20261225-0117	1269	uğraşmak	11	13	5	kept	uğraşmak
+tr-20261225-0117	1270	uğurlamak	11	11	5	kept	uğurlamak
+tr-20261225-0117	1271	veremedi	11	11	5	kept	cevap vermek
+tr-20261225-0117	1272	verilmek	11	11	5	kept	izin verilmek
+tr-20261225-0117	1273	yaklaşıyor	11	14	5	kept	yaklaşmak
+tr-20261225-0117	1274	yakındır	11	18	5	kept	yakın
+tr-20261225-0117	1275	yalanladı	11	11	5	kept	yalanlamak
+tr-20261225-0117	1276	yapıp	11	11	5	kept	yapıp yapmamak
+tr-20261225-0117	1277	yaratmak	11	24	5	kept	fark yaratmak
+tr-20261225-0117	1278	yarıyor	11	11	5	thrown: adds nothing	işe yaramak
+tr-20261225-0117	1279	yağabilir	11	12	5	skipped: dictionary has it	
+tr-20261225-0117	1280	yaşamıyor	11	29	5	skipped: dictionary has it	
+tr-20261225-0117	1281	zeka	11	16	5	kept	geri zekalı
+tr-20261225-0117	1282	zorlukla	11	13	5	kept	zorlukla
+tr-20261225-0117	1283	çevirdi	11	26	5	kept	gözlerini çevirmek
+tr-20261225-0117	1284	önünden	11	13	5	kept	önünden
+tr-20261225-0117	1285	öpüştü	11	11	5	thrown: adds nothing	öpüşmek
+tr-20261225-0117	1286	özledi	11	11	5	skipped: dictionary has it	
+tr-20261225-0117	1287	üstüne	11	12	5	kept	üstüne
+tr-20261225-0117	1288	üzüldüm	11	11	5	kept	üzülmek
+tr-20261225-0117	1289	şaşırmıştı	11	32	5	thrown: adds nothing	şaşırmak
+tr-20261225-0117	1290	şekerleme	11	33	5	kept	şekerleme
+tr-20261225-0117	1291	abu	10	10	5	thrown: adds nothing	abur cubur
+tr-20261225-0117	1292	aksine	10	13	5	kept	aksine
+tr-20261225-0117	1293	amacım	10	13	5	kept	amaç
+tr-20261225-0117	1294	anlaştı	10	12	5	kept	anlaşmak
+tr-20261225-0117	1295	aperitif	10	10	5	kept	aperitif
+tr-20261225-0117	1296	apple	10	10	5	skipped: name	
+tr-20261225-0117	1297	aradığım	10	31	5	skipped: dictionary has it	
+tr-20261225-0117	1298	araması	10	10	5	thrown: adds nothing	aramak
+tr-20261225-0117	1299	atım	10	10	5	kept	atım
+tr-20261225-0117	1300	ayrılmaz	10	10	5	kept	ayrılmak
+tr-20261225-0117	1301	bahsediyorsun	10	10	5	kept	bahsetmek
+tr-20261225-0117	1302	bas	10	24	5	kept	tıka basa
+tr-20261225-0117	1303	belge	10	42	5	thrown: adds nothing	sürücü belgesi
+tr-20261225-0117	1304	benzini	10	10	5	thrown: adds nothing	benzin
+tr-20261225-0117	1305	bindim	10	14	5	kept	binmek
+tr-20261225-0117	1306	bizden	10	10	5	kept	bizden bir cacık olmaz
+tr-20261225-0117	1307	borcu	10	17	5	kept	borç
+tr-20261225-0117	1308	boyun	10	15	5	kept	boy
+tr-20261225-0117	1309	bulundurmak	10	10	5	kept	bulundurmak
+tr-20261225-0117	1310	buzdolabı	10	17	5	skipped: dictionary has it	
+tr-20261225-0117	1311	ceketimi	10	13	5	thrown: adds nothing	ceket
+tr-20261225-0117	1312	dersten	10	10	5	kept	ders
+tr-20261225-0117	1313	değerli	10	46	5	kept	değerli
+tr-20261225-0117	1314	değiştirmem	10	20	5	kept	değiştirmek
+tr-20261225-0117	1315	döner	10	15	5	kept	döner kavşak
+tr-20261225-0117	1316	dönmesini	10	10	5	thrown: adds nothing	dönmek
+tr-20261225-0117	1317	dükkân	10	27	5	thrown: adds nothing	dükkân
+tr-20261225-0117	1318	düşmanlarını	10	10	5	skipped: dictionary has it	
+tr-20261225-0117	1319	düşünmemiştim	10	59	5	skipped: dictionary has it	
+tr-20261225-0117	1320	edilen	10	10	5	kept	ziyaret edilmek
+tr-20261225-0117	1321	edilmedi	10	12	5	kept	iptal edilmek
+tr-20261225-0117	1322	edilmek	10	10	5	kept	rahatsız edilmek
+tr-20261225-0117	1323	ellerinin	10	10	5	thrown: adds nothing	el
+tr-20261225-0117	1324	esmek	10	10	5	thrown: adds nothing	esnemek
+tr-20261225-0117	1325	fantastik	10	10	5	kept	fantastik
+tr-20261225-0117	1326	farkında	10	34	5	kept	farkında olmak
+tr-20261225-0117	1327	gelişme	10	22	5	kept	gelişme
+tr-20261225-0117	1328	geçerli	10	16	5	kept	geçerli olmak
+tr-20261225-0117	1329	geçinmek	10	30	5	kept	geçinmek
+tr-20261225-0117	1330	gidemeyecek	10	10	5	kept	gidemeyecek kadar
+tr-20261225-0117	1331	girdiği	10	37	5	kept	girmek
+tr-20261225-0117	1332	gitmemi	10	43	5	kept	gitmek
+tr-20261225-0117	1333	görülebilir	10	17	5	kept	görülmek
+tr-20261225-0117	1334	götüreceğim	10	38	5	kept	götürmek
+tr-20261225-0117	1335	götürüldü	10	10	5	kept	götürülmek
+tr-20261225-0117	1336	hat	10	21	5	kept	hat çekmek
+tr-20261225-0117	1337	havai	10	10	5	thrown: adds nothing	havai fişek
+tr-20261225-0117	1338	hazırladı	10	19	5	kept	hazırlamak
+tr-20261225-0117	1339	ilerledi	10	10	5	kept	ilerlemek
+tr-20261225-0117	1340	ilgileneceğim	10	19	5	kept	ilgilenmek
+tr-20261225-0117	1341	işlemek	10	11	5	thrown: adds nothing	iş
+tr-20261225-0117	1342	kafalı	10	11	5	kept	kalın kafalı
+tr-20261225-0117	1343	kaldığı	10	12	5	thrown: adds nothing	geç kalmak
+tr-20261225-0117	1344	kapandı	10	15	5	kept	kapanmak
+tr-20261225-0117	1345	kaptı	10	10	5	thrown: too free	kale kapmak
+tr-20261225-0117	1346	karartıcı	10	10	5	thrown: adds nothing	iç karartıcı
+tr-20261225-0117	1347	kararıyor	10	10	5	kept	hava kararmak
+tr-20261225-0117	1348	kardeşi	10	59	5	thrown: adds nothing	erkek kardeş
+tr-20261225-0117	1349	kazandın	10	13	5	skipped: dictionary has it	
+tr-20261225-0117	1350	kazağını	10	10	5	thrown: adds nothing	kazak
+tr-20261225-0117	1351	kaçırıldı	10	12	5	kept	kaçırılmak
+tr-20261225-0117	1352	kağıda	10	10	5	thrown: adds nothing	kağıt
+tr-20261225-0117	1353	kolaydır	10	55	5	thrown: adds nothing	kolay
+tr-20261225-0117	1354	korkuyorum	10	42	5	kept	korkmak
+tr-20261225-0117	1355	kur	10	42	5	kept	irtibat kurmak
+tr-20261225-0117	1356	kırılmış	10	18	5	kept	cesareti kırılmak
+tr-20261225-0117	1357	kızgınsın	10	15	5	kept	kızgın
+tr-20261225-0117	1358	misafiri	10	10	5	kept	kulak misafiri olmak
+tr-20261225-0117	1359	nitelikli	10	10	5	kept	nitelikli
+tr-20261225-0117	1360	olduğunuz	10	10	5	skipped: dictionary has it	
+tr-20261225-0117	1361	olmayan	10	16	5	kept	olmayan
+tr-20261225-0117	1362	onayladı	10	10	5	thrown: adds nothing	onaylamak
+tr-20261225-0117	1363	oturuyorsun	10	10	5	skipped: dictionary has it	
+tr-20261225-0117	1364	planladık	10	10	5	skipped: dictionary has it	
+tr-20261225-0117	1365	planlıyorlar	10	10	5	skipped: dictionary has it	
+tr-20261225-0117	1366	reddettim	10	11	5	kept	reddetmek
+tr-20261225-0117	1367	saklandığı	10	11	5	thrown: adds nothing	saklanmak
+tr-20261225-0117	1368	sakın	10	10	5	kept	sakın
+tr-20261225-0117	1369	salonu	10	10	5	mended	salon
+tr-20261225-0117	1370	selam	10	37	5	mended	selam vermek
+tr-20261225-0117	1371	sempatik	10	12	5	thrown: wrong sense	sempatik
+tr-20261225-0117	1372	sevdik	10	10	5	skipped: dictionary has it	
+tr-20261225-0117	1373	sinirliydi	10	10	5	kept	sinirli
+tr-20261225-0117	1374	sopa	10	16	5	kept	sopa çekmek
+tr-20261225-0117	1375	soğuktan	10	10	5	kept	soğuk
+tr-20261225-0117	1376	söylemem	10	45	5	skipped: dictionary has it	
+tr-20261225-0117	1377	sürecek	10	41	5	skipped: dictionary has it	
+tr-20261225-0117	1378	sürerken	10	13	5	skipped: dictionary has it	
+tr-20261225-0117	1379	tarafsız	10	32	5	kept	tarafsız
+tr-20261225-0117	1380	tartışmak	10	55	5	kept	tartışılabilir
+tr-20261225-0117	1381	tavan	10	14	5	kept	tavan arası
+tr-20261225-0117	1382	tespit	10	10	5	kept	yerini tespit etmek
+tr-20261225-0117	1383	topladı	10	25	5	kept	su toplamak
+tr-20261225-0117	1384	veremem	10	18	5	skipped: other	
+tr-20261225-0117	1385	vermem	10	20	5	kept	karar vermek
+tr-20261225-0117	1386	yapabilip	10	10	5	skipped: other	
+tr-20261225-0117	1387	yapabilirsin	10	48	5	skipped: other	
+tr-20261225-0117	1388	yapamayacağım	10	10	5	skipped: other	
+tr-20261225-0117	1389	yapmamıza	10	10	5	skipped: other	
+tr-20261225-0117	1390	yaraladı	10	10	5	kept	yaralamak
+tr-20261225-0117	1391	yasal	10	35	5	kept	yasal
+tr-20261225-0117	1392	yay	10	11	5	thrown: adds nothing	yayılmak
+tr-20261225-0117	1393	yetenekli	10	66	5	thrown: adds nothing	yetenekli
+tr-20261225-0117	1394	çaldırdım	10	10	5	kept	çaldırmak
+tr-20261225-0117	1395	çözme	10	21	5	skipped: dictionary has it	
+tr-20261225-0117	1396	öldürüldüğü	10	13	5	thrown: adds nothing	öldürülmek
+tr-20261225-0117	1397	ölme	10	53	5	skipped: dictionary has it	
+tr-20261225-0117	1398	ölmedi	10	23	5	skipped: dictionary has it	
+tr-20261225-0117	1399	ölüyor	10	11	5	skipped: dictionary has it	
+tr-20261225-0117	1400	ılıman	10	10	5	kept	ılıman
+tr-20261225-0117	1401	şaşırtıcıydı	10	12	5	thrown: adds nothing	şaşırtıcı
+tr-20261225-0117	1402	aceleyle	9	26	5	thrown: adds nothing	aceleyle
+tr-20261225-0117	1403	aleyh	9	10	5	kept	aleyhinde
+tr-20261225-0117	1404	algı	9	12	5	thrown: adds nothing	soğuk algınlığı
+tr-20261225-0117	1405	anahtarımı	9	9	5	thrown: adds nothing	anahtar
+tr-20261225-0117	1406	anladın	9	28	5	thrown: adds nothing	yanlış anlamak
+tr-20261225-0117	1407	anlaştık	9	9	5	kept	anlaşmak
+tr-20261225-0117	1408	aptaldı	9	11	5	thrown: adds nothing	aptal
+tr-20261225-0117	1409	arkadaşı	9	46	5	kept	arkadaş
+tr-20261225-0117	1410	atlamak	9	22	5	skipped: name	
+tr-20261225-0117	1411	atom	9	10	5	kept	atom
+tr-20261225-0117	1412	ayrılmayı	9	13	5	kept	ayrılmak
+tr-20261225-0117	1413	bilin	9	17	5	kept	bilinmiyor
+tr-20261225-0117	1414	birden	9	29	5	kept	birden fazla
+tr-20261225-0117	1415	bisikletimi	9	28	5	thrown: adds nothing	bisiklet
+tr-20261225-0117	1416	bulunmakta	9	9	5	kept	bulunmak
+tr-20261225-0117	1417	büyüdü	9	47	5	thrown: adds nothing	büyümek
+tr-20261225-0117	1418	bıçakları	9	9	5	thrown: adds nothing	bıçak
+tr-20261225-0117	1419	cin	9	12	5	kept	in cin top oynamak
+tr-20261225-0117	1420	dilli	9	9	5	kept	dilli
+tr-20261225-0117	1421	dinlenmeye	9	12	5	thrown: adds nothing	dinlenmek
+tr-20261225-0117	1422	dönelim	9	10	5	kept	başa dönmek
+tr-20261225-0117	1423	dövüldü	9	9	5	kept	dövülmek
+tr-20261225-0117	1424	düşürmek	9	9	5	kept	küçük düşürmek
+tr-20261225-0117	1425	edebilirsin	9	9	5	kept	eşlik etmek
+tr-20261225-0117	1426	endişelendiriyor	9	9	5	thrown: adds nothing	endişelendirmek
+tr-20261225-0117	1427	etki	9	55	5	kept	etki bırakmak
+tr-20261225-0117	1428	etrafa	9	9	5	kept	etrafa bakmak
+tr-20261225-0117	1429	ezildi	9	9	5	kept	ezilmek
+tr-20261225-0117	1430	faydalı	9	30	5	kept	faydalı
+tr-20261225-0117	1431	fotoğraflarını	9	13	5	thrown: adds nothing	fotoğraf
+tr-20261225-0117	1432	fıkralar	9	9	5	skipped: dictionary has it	
+tr-20261225-0117	1433	gelirken	9	9	5	kept	gelirken
+tr-20261225-0117	1434	geliş	9	19	5	kept	gelişmek
+tr-20261225-0117	1435	gençler	9	9	5	thrown: adds nothing	genç
+tr-20261225-0117	1436	gömdü	9	11	5	skipped: dictionary has it	
+tr-20261225-0117	1437	görevli	9	15	5	kept	görevli
+tr-20261225-0117	1438	götürebilir	9	20	5	kept	götürmek
+tr-20261225-0117	1439	götürecek	9	22	5	mended	götürmek
+tr-20261225-0117	1440	gülümsüyor	9	9	5	skipped: dictionary has it	
+tr-20261225-0117	1441	hamam	9	10	5	kept	hamam böceği
+tr-20261225-0117	1442	hapishaneden	9	21	5	thrown: adds nothing	hapishane
+tr-20261225-0117	1443	hasreti	9	9	5	kept	sıla hasreti çekmek
+tr-20261225-0117	1444	hazırlanıyor	9	21	5	kept	hazırlanmak
+tr-20261225-0117	1445	hece	9	13	5	thrown: adds nothing	hecelemek
+tr-20261225-0117	1446	hemfikir	9	10	5	kept	hemfikir
+tr-20261225-0117	1447	hor	9	9	5	thrown: adds nothing	hor görmek
+tr-20261225-0117	1448	hüküm	9	11	5	kept	hüküm sürmek
+tr-20261225-0117	1449	ihtisas	9	9	5	kept	ihtisas yapmak
+tr-20261225-0117	1450	iletişim	9	32	5	kept	iletişim kurmak
+tr-20261225-0117	1451	iri	9	10	5	kept	iri kıyım
+tr-20261225-0117	1452	izin	9	28	5	kept	izne çıkmak
+tr-20261225-0117	1453	kalmaya	9	10	5	thrown: adds nothing	geç kalmak
+tr-20261225-0117	1454	kapatma	9	31	5	skipped: dictionary has it	
+tr-20261225-0117	1455	kararımı	9	13	5	kept	karar vermek
+tr-20261225-0117	1456	kargaşa	9	10	5	kept	kargaşa
+tr-20261225-0117	1457	katılmadı	9	16	5	kept	katılmak
+tr-20261225-0117	1458	kazanması	9	9	5	thrown: adds nothing	kazanmak
+tr-20261225-0117	1459	kazanır	9	33	5	thrown: adds nothing	kazanmak
+tr-20261225-0117	1460	kazdı	9	9	5	skipped: dictionary has it	
+tr-20261225-0117	1461	kereden	9	9	5	kept	bir kereden fazla
+tr-20261225-0117	1462	koltuğun	9	36	5	kept	koltuk
+tr-20261225-0117	1463	konuşmasına	9	9	5	thrown: adds nothing	konuşmak
+tr-20261225-0117	1464	korkar	9	42	5	kept	korkmak
+tr-20261225-0117	1465	kovaladı	9	9	5	skipped: dictionary has it	
+tr-20261225-0117	1466	koşul	9	18	5	kept	koşullar
+tr-20261225-0117	1467	koşuya	9	10	5	kept	koşuya gitmek
+tr-20261225-0117	1468	kullanmasına	9	17	5	kept	araba kullanmak
+tr-20261225-0117	1469	kupa	9	22	5	kept	kupa
+tr-20261225-0117	1470	kurmaya	9	9	5	kept	bağlantı kurmak
+tr-20261225-0117	1471	kötüydü	9	16	5	thrown: not a word	daha kötü
+tr-20261225-0117	1472	küçümsedi	9	11	5	thrown: adds nothing	küçümsemek
+tr-20261225-0117	1473	kırptı	9	9	5	kept	göz kırpmak
+tr-20261225-0117	1474	kızartma	9	14	5	kept	kızartma
+tr-20261225-0117	1475	kızdırma	9	13	5	kept	kızdırmak
+tr-20261225-0117	1476	malzeme	9	41	5	kept	malzeme
+tr-20261225-0117	1477	mide	9	35	5	kept	midesi bulanmak
+tr-20261225-0117	1478	model	9	40	5	kept	model
+tr-20261225-0117	1479	morali	9	10	5	kept	morali bozuk
+tr-20261225-0117	1480	neyse	9	32	5	skipped: dictionary has it	
+tr-20261225-0117	1481	olağan	9	10	5	kept	olağan dışı
+tr-20261225-0117	1482	oynamasını	9	9	5	thrown: adds nothing	oynamak
+tr-20261225-0117	1483	paket	9	24	5	thrown: too free	paket
+tr-20261225-0117	1484	parlıyordu	9	9	5	thrown: adds nothing	parlamak
+tr-20261225-0117	1485	paylaşmak	9	31	5	skipped: dictionary has it	
+tr-20261225-0117	1486	planladı	9	9	5	thrown: adds nothing	planlamak
+tr-20261225-0117	1487	planlıyoruz	9	21	5	skipped: dictionary has it	
+tr-20261225-0117	1488	reddedildi	9	16	5	kept	reddedilmek
+tr-20261225-0117	1489	sağanağa	9	9	5	kept	sağanak
+tr-20261225-0117	1490	servete	9	10	5	kept	bir servete mal olmak
+tr-20261225-0117	1491	sola	9	30	5	skipped: dictionary has it	
+tr-20261225-0117	1492	suçlamak	9	26	5	skipped: dictionary has it	
+tr-20261225-0117	1493	suçlanacak	9	9	5	mended	suçlanmak
+tr-20261225-0117	1494	suçlandı	9	25	5	kept	suçlanmak
+tr-20261225-0117	1495	suçu	9	31	5	kept	suç
+tr-20261225-0117	1496	söyleyip	9	9	5	skipped: other	
+tr-20261225-0117	1497	sözlü	9	11	5	kept	doğru sözlü
+tr-20261225-0117	1498	sırada	9	13	5	kept	sıradaki
+tr-20261225-0117	1499	tablo	9	60	5	skipped: dictionary has it	
+tr-20261225-0117	1500	tarafa	9	15	5	kept	taraf
+tr-20261225-0117	1501	tarz	9	9	6	kept	ne tarz
+tr-20261225-0117	1502	tarzım	9	10	6	mended	benim tarzım değil
+tr-20261225-0117	1503	tepki	9	45	6	kept	aşırı tepki vermek
+tr-20261225-0117	1504	tuzağa	9	16	6	kept	tuzağa düşürmek
+tr-20261225-0117	1505	uyarı	9	40	6	skipped: dictionary has it	
+tr-20261225-0117	1506	uzaklara	9	12	6	kept	uzaklara gitmek
+tr-20261225-0117	1507	uçağımız	9	9	6	kept	uçağımız
+tr-20261225-0117	1508	uğradığın	9	9	6	kept	neye uğradığını şaşırmak
+tr-20261225-0117	1509	vazgeçti	9	33	6	thrown: adds nothing	vazgeçmek
+tr-20261225-0117	1510	verilmediği	9	9	6	kept	izin verilmemek
+tr-20261225-0117	1511	yakalandı	9	55	6	kept	yakalanmak
+tr-20261225-0117	1512	yapamayacak	9	9	6	kept	yapamamak
+tr-20261225-0117	1513	yapılacak	9	21	6	kept	yapılmak
+tr-20261225-0117	1514	yapılacağı	9	9	6	skipped: dictionary has it	
+tr-20261225-0117	1515	yarayabilir	9	9	6	kept	işe yaramak
+tr-20261225-0117	1516	yaşadılar	9	9	6	skipped: dictionary has it	
+tr-20261225-0117	1517	yolculuğu	9	10	6	thrown: adds nothing	yolculuk
+tr-20261225-0117	1518	yönden	9	9	6	kept	birçok yönden
+tr-20261225-0117	1519	yönetim	9	18	6	kept	yönetim
+tr-20261225-0117	1520	yıldı	9	9	6	kept	yıldı
+tr-20261225-0117	1521	zahmet	9	11	6	thrown: adds nothing	zahmet etmek
+tr-20261225-0117	1522	zararlı	9	28	6	kept	zararlı
+tr-20261225-0117	1523	çalışırken	9	37	6	kept	çalışırken
+tr-20261225-0117	1524	çarparak	9	9	6	kept	kapıyı çarpmak
+tr-20261225-0117	1525	çıkarmaya	9	13	6	thrown: adds nothing	baştan çıkarmak
+tr-20261225-0117	1526	öncelikle	9	15	6	kept	öncelikle
+tr-20261225-0117	1527	öykü	9	9	6	kept	öykü
+tr-20261225-0117	1528	öğlen	9	20	6	kept	öğlen yemeği
+tr-20261225-0117	1529	üzülmek	9	23	6	kept	üzülmek
+tr-20261225-0117	1530	alıp	8	8	6	skipped: dictionary has it	
+tr-20261225-0117	1531	alıyorsun	8	10	6	kept	risk almak
+tr-20261225-0117	1532	ani	8	24	6	thrown: adds nothing	ani
+tr-20261225-0117	1533	anlamasını	8	8	6	kept	anlamasını
+tr-20261225-0117	1534	aptalsın	8	8	6	thrown: adds nothing	aptalsın
+tr-20261225-0117	1535	aramamı	8	8	6	kept	aramamı
+tr-20261225-0117	1536	araştırdı	8	9	6	kept	araştırmak
+tr-20261225-0117	1537	asılmak	8	14	6	kept	asıl
+tr-20261225-0117	1538	ayrılıyoruz	8	8	6	skipped: dictionary has it	
+tr-20261225-0117	1539	ayırtmak	8	18	6	thrown: adds nothing	ayırt etmek
+tr-20261225-0117	1540	açıktı	8	36	6	kept	açık
+tr-20261225-0117	1541	açılır	8	8	6	kept	açılmak
+tr-20261225-0117	1542	ağırdır	8	16	6	skipped: dictionary has it	
+tr-20261225-0117	1543	bakar	8	20	6	kept	bakar mısınız
+tr-20261225-0117	1544	bakmayı	8	13	6	kept	bakmak
+tr-20261225-0117	1545	bakımından	8	9	6	kept	bakımından
+tr-20261225-0117	1546	bakıyordu	8	29	6	thrown: adds nothing	bakmak
+tr-20261225-0117	1547	bandı	8	9	6	kept	yara bandı
+tr-20261225-0117	1548	bara	8	25	6	skipped: name	
+tr-20261225-0117	1549	basittir	8	8	6	thrown: adds nothing	basit
+tr-20261225-0117	1550	baskı	8	33	6	kept	baskı yapmak
+tr-20261225-0117	1551	batımı	8	8	6	thrown: adds nothing	gün batımı
+tr-20261225-0117	1552	bağırma	8	20	6	kept	bağırmak
+tr-20261225-0117	1553	başımıza	8	9	6	thrown: adds nothing	başına gelmek
+tr-20261225-0117	1554	başında	8	14	6	kept	başında
+tr-20261225-0117	1555	beğenmiş	8	8	6	thrown: adds nothing	kendini beğenmiş
+tr-20261225-0117	1556	birlik	8	47	6	kept	iş birliği yapmak
+tr-20261225-0117	1557	bitecek	8	11	6	kept	bitmek
+tr-20261225-0117	1558	boyadı	8	31	6	skipped: dictionary has it	
+tr-20261225-0117	1559	bozuk	8	49	6	kept	bozuk para
+tr-20261225-0117	1560	boşanırcasına	8	8	6	kept	bardaktan boşanırcasına yağmak
+tr-20261225-0117	1561	brian	8	8	6	skipped: name	
+tr-20261225-0117	1562	ceviz	8	11	6	kept	çetin ceviz
+tr-20261225-0117	1563	dam	8	16	6	skipped: name	
+tr-20261225-0117	1564	dayanamam	8	8	6	kept	dayanmak
+tr-20261225-0117	1565	dizlerinin	8	8	6	kept	dizlerinin üzerine çökmek
+tr-20261225-0117	1566	dokunmak	8	52	6	kept	sinirine dokunmak
+tr-20261225-0117	1567	donanmaya	8	8	6	thrown: adds nothing	donanma
+tr-20261225-0117	1568	dondu	8	11	6	skipped: dictionary has it	
+tr-20261225-0117	1569	doğmak	8	14	6	kept	yeniden doğmuş
+tr-20261225-0117	1570	doğuştan	8	10	6	kept	doğuştan
+tr-20261225-0117	1571	durakta	8	8	6	skipped: dictionary has it	
+tr-20261225-0117	1572	durma	8	29	6	kept	uzak durmak
+tr-20261225-0117	1573	dönüyor	8	25	6	kept	başı dönmek
+tr-20261225-0117	1574	düzeltmek	8	33	6	kept	düzeltmek
+tr-20261225-0117	1575	düzenledi	8	8	6	kept	düzenlemek
+tr-20261225-0117	1576	düzenlendi	8	8	6	kept	düzenlenmek
+tr-20261225-0117	1577	düzgün	8	18	6	kept	düzgün
+tr-20261225-0117	1578	dışarıda	8	13	6	kept	dışarıda
+tr-20261225-0117	1579	epey	8	14	6	kept	epey
+tr-20261225-0117	1580	erteledi	8	12	6	thrown: adds nothing	ertelemek
+tr-20261225-0117	1581	esti	8	8	6	skipped: dictionary has it	
+tr-20261225-0117	1582	etmem	8	8	6	kept	etmemiz
+tr-20261225-0117	1583	etmeye	8	8	6	thrown: not a word	etmeyeceğini
+tr-20261225-0117	1584	fazladan	8	8	6	kept	fazladan
+tr-20261225-0117	1585	fiyatlarının	8	8	6	skipped: dictionary has it	
+tr-20261225-0117	1586	formda	8	8	6	kept	formda
+tr-20261225-0117	1587	frank	8	8	6	skipped: name	
+tr-20261225-0117	1588	gayet	8	8	6	kept	gayet
+tr-20261225-0117	1589	gelişmiş	8	12	6	kept	gelişmiş
+tr-20261225-0117	1590	gelişti	8	10	6	kept	gelişmek
+tr-20261225-0117	1591	genel	8	41	6	kept	genel görünüm
+tr-20261225-0117	1592	gezin	8	8	6	thrown: adds nothing	gezinmek
+tr-20261225-0117	1593	geçerlidir	8	13	6	kept	geçerli olmak
+tr-20261225-0117	1594	giderek	8	9	6	kept	giderek
+tr-20261225-0117	1595	görünmedi	8	21	6	thrown: adds nothing	görünmek
+tr-20261225-0117	1596	gözaltına	8	15	6	thrown: adds nothing	gözaltına almak
+tr-20261225-0117	1597	gürültüsü	8	10	6	thrown: adds nothing	gök gürültüsü
+tr-20261225-0117	1598	güvenilmez	8	13	6	mended	güvenilmez
+tr-20261225-0117	1599	hafif	8	36	6	kept	hafif
+tr-20261225-0117	1600	hapishanede	8	43	6	thrown: adds nothing	hapishane
+tr-20261225-0117	1601	harfleri	8	10	6	kept	baş harfler
+tr-20261225-0117	1602	hassas	8	22	6	kept	hassas
+tr-20261225-0117	1603	hizmetçi	8	8	6	kept	hizmetçi
+tr-20261225-0117	1604	hoşlandı	8	11	6	skipped: dictionary has it	
+tr-20261225-0117	1605	huzursuz	8	19	6	kept	huzursuz
+tr-20261225-0117	1606	idi	8	8	6	kept	idi
+tr-20261225-0117	1607	ilgilendi	8	21	6	kept	ilgilenmek
+tr-20261225-0117	1608	insandır	8	25	6	thrown: adds nothing	insan
+tr-20261225-0117	1609	ipad	8	8	6	kept	iPad
+tr-20261225-0117	1610	irtibata	8	8	6	kept	irtibata geçmek
+tr-20261225-0117	1611	israf	8	21	6	kept	israf etmek
+tr-20261225-0117	1612	istediğimiz	8	44	6	kept	ne demek istemek
+tr-20261225-0117	1613	itibar	8	9	6	kept	itibar
+tr-20261225-0117	1614	kanıtladı	8	9	6	skipped: dictionary has it	
+tr-20261225-0117	1615	karşılaşmadım	8	8	6	thrown: adds nothing	karşılaşmak
+tr-20261225-0117	1616	kasa	8	31	6	skipped: dictionary has it	
+tr-20261225-0117	1617	kaybetme	8	14	6	skipped: dictionary has it	
+tr-20261225-0117	1618	kilitlemeyi	8	8	6	thrown: adds nothing	kilitlemek
+tr-20261225-0117	1619	kolaydı	8	22	6	thrown: adds nothing	kolay
+tr-20261225-0117	1620	konuşmanın	8	8	6	thrown: adds nothing	konuşma
+tr-20261225-0117	1621	kopya	8	50	6	thrown: adds nothing	kopyalamak
+tr-20261225-0117	1622	korkmuyorum	8	28	6	thrown: adds nothing	korkmak
+tr-20261225-0117	1623	korktuğum	8	14	6	thrown: adds nothing	korkmak
+tr-20261225-0117	1624	korkutuyor	8	12	6	skipped: dictionary has it	
+tr-20261225-0117	1625	korusun	8	9	6	kept	Allah korusun
+tr-20261225-0117	1626	kovdu	8	15	6	skipped: dictionary has it	
+tr-20261225-0117	1627	koşuyor	8	10	6	kept	peşinden koşmak
+tr-20261225-0117	1628	kullanmaya	8	22	6	skipped: dictionary has it	
+tr-20261225-0117	1629	kurs	8	24	6	kept	kurs
+tr-20261225-0117	1630	kurtaran	8	10	6	kept	can kurtaran
+tr-20261225-0117	1631	kurtulan	8	8	6	kept	kurtulan
+tr-20261225-0117	1632	kuruladı	8	8	6	skipped: dictionary has it	
+tr-20261225-0117	1633	kâğıdını	8	8	6	kept	kâğıt
+tr-20261225-0117	1634	kürek	8	21	6	thrown: adds nothing	kürek çekmek
+tr-20261225-0117	1635	kıkır	8	8	6	kept	kıkır kıkır gülmek
+tr-20261225-0117	1636	kırmak	8	21	6	kept	kır
+tr-20261225-0117	1637	kızardı	8	19	6	thrown: adds nothing	kızarmak
+tr-20261225-0117	1638	kızdırıyor	8	8	6	thrown: adds nothing	kızdırmak
+tr-20261225-0117	1639	lüks	8	17	6	kept	lüksü olmamak
+tr-20261225-0117	1640	madeni	8	8	6	kept	madeni para
+tr-20261225-0117	1641	mahkûm	8	20	6	kept	mahkûm etmek
+tr-20261225-0117	1642	mor	8	22	6	kept	morarmak
+tr-20261225-0117	1643	mp	8	8	6	skipped: name	
+tr-20261225-0117	1644	nota	8	8	6	kept	nota
+tr-20261225-0117	1645	olamadım	8	8	6	mended	engel olmak
+tr-20261225-0117	1646	olduk	8	8	6	kept	olduktan sonra
+tr-20261225-0117	1647	olduğumuz	8	8	6	kept	olduğumuz
+tr-20261225-0117	1648	otururken	8	8	6	kept	otururken
+tr-20261225-0117	1649	oyunlarını	8	8	6	kept	kelime oyunu
+tr-20261225-0117	1650	pişirmek	8	45	6	kept	pişirmek
+tr-20261225-0117	1651	planlamıyor	8	15	6	skipped: dictionary has it	
+tr-20261225-0117	1652	rahatsızlık	8	8	6	kept	rahatsızlık
+tr-20261225-0117	1653	ram	8	8	6	kept	RAM
+tr-20261225-0117	1654	sabırla	8	8	6	kept	sabırla
+tr-20261225-0117	1655	saklanıyordu	8	8	6	skipped: dictionary has it	
+tr-20261225-0117	1656	saklıyorsun	8	10	6	skipped: dictionary has it	
+tr-20261225-0117	1657	sarsılmış	8	8	6	kept	sarsılmış
+tr-20261225-0117	1658	sayılmak	8	10	6	kept	sayılmak
+tr-20261225-0117	1659	sağlıyor	8	8	6	kept	geçimini sağlamak
+tr-20261225-0117	1660	seksi	8	16	6	skipped: dictionary has it	
+tr-20261225-0117	1661	serseri	8	8	6	kept	serseri
+tr-20261225-0117	1662	seyahate	8	8	6	kept	seyahat
+tr-20261225-0117	1663	silahın	8	9	6	kept	silah
+tr-20261225-0117	1664	sonucuna	8	8	6	kept	sonucuna varmak
+tr-20261225-0117	1665	sonuçlandı	8	8	6	kept	sonuçlanmak
+tr-20261225-0117	1666	sözünden	8	20	6	kept	sözünden dönmek
+tr-20261225-0117	1667	süreli	8	10	6	kept	bir süreliğine
+tr-20261225-0117	1668	sürmene	8	8	6	thrown: adds nothing	sürmek
+tr-20261225-0117	1669	sıkma	8	9	6	kept	sıkmak
+tr-20261225-0117	1670	sıkıca	8	15	6	kept	sıkıca
+tr-20261225-0117	1671	sıkıyor	8	12	6	skipped: dictionary has it	
+tr-20261225-0117	1672	tadına	8	13	6	thrown: adds nothing	tadına bakmak
+tr-20261225-0117	1673	takma	8	20	6	kept	kafasına takmak
+tr-20261225-0117	1674	tartıştı	8	19	6	skipped: dictionary has it	
+tr-20261225-0117	1675	taşımama	8	16	6	skipped: dictionary has it	
+tr-20261225-0117	1676	tepeden	8	12	6	kept	tepeden bakmak
+tr-20261225-0117	1677	tersi	8	10	6	kept	tersi
+tr-20261225-0117	1678	tetikte	8	9	6	kept	tetikte
+tr-20261225-0117	1679	ufak	8	15	6	kept	en ufak
+tr-20261225-0117	1680	ulaşmak	8	27	6	kept	ulaşmak
+tr-20261225-0117	1681	ulaştı	8	32	6	skipped: dictionary has it	
+tr-20261225-0117	1682	uygulamak	8	25	6	kept	uygulamak
+tr-20261225-0117	1683	uyudu	8	48	6	skipped: dictionary has it	
+tr-20261225-0117	1684	verdiği	8	42	6	kept	yemek vermek
+tr-20261225-0117	1685	verdiğim	8	17	6	thrown: adds nothing	söz vermek
+tr-20261225-0117	1686	vermekte	8	8	6	thrown: adds nothing	kilo vermek
+tr-20261225-0117	1687	yabancılara	8	9	6	thrown: adds nothing	yabancı
+tr-20261225-0117	1688	yaklaşma	8	8	6	skipped: dictionary has it	
+tr-20261225-0117	1689	yakınlarda	8	8	6	kept	yakınlarda
+tr-20261225-0117	1690	yapabilecek	8	8	6	kept	yapabilmek
+tr-20261225-0117	1691	yaptıkları	8	8	6	kept	yaptıkları
+tr-20261225-0117	1692	yapıldı	8	26	6	thrown: adds nothing	yapılmak
+tr-20261225-0117	1693	yaralı	8	33	6	skipped: dictionary has it	
+tr-20261225-0117	1694	yaşadın	8	8	6	kept	yaşamak
+tr-20261225-0117	1695	yaşamış	8	8	6	skipped: dictionary has it	
+tr-20261225-0117	1696	yaşından	8	10	6	kept	yaşından küçük
+tr-20261225-0117	1697	yaşıyorlar	8	42	6	kept	yaşamak
+tr-20261225-0117	1698	yaşıyorsun	8	27	6	kept	yaşamak
+tr-20261225-0117	1699	yemesini	8	8	6	thrown: adds nothing	yemek
+tr-20261225-0117	1700	yenildi	8	10	6	kept	yenilmek
+tr-20261225-0117	1701	yoksul	8	30	6	skipped: dictionary has it	
+tr-20261225-0117	1702	yolculuğa	8	8	6	kept	yolculuğa çıkmak
+tr-20261225-0117	1703	yoluna	8	9	6	kept	yoluna girmek
+tr-20261225-0117	1704	yukarıda	8	10	6	kept	yukarıda
+tr-20261225-0117	1705	yüzerek	8	21	6	skipped: other	
+tr-20261225-0117	1706	yüzünden	8	51	6	kept	yüzünden okunmak
+tr-20261225-0117	1707	yıllık	8	33	6	kept	yıllık
+tr-20261225-0117	1708	zirve	8	21	6	mended	zirve
+tr-20261225-0117	1709	çalıştırdı	8	8	6	kept	çalıştırmak
+tr-20261225-0117	1710	çarpıldı	8	8	6	kept	çarpılmak
+tr-20261225-0117	1711	çattı	8	8	6	thrown: adds nothing	kaşlarını çatmak
+tr-20261225-0117	1712	çayını	8	8	6	thrown: adds nothing	çay
+tr-20261225-0117	1713	çekilmek	8	8	6	kept	çekilmek
+tr-20261225-0117	1714	çocuklarıma	8	8	6	thrown: too free	çocuklara bakmak
+tr-20261225-0117	1715	çörek	8	8	6	kept	çörek
+tr-20261225-0117	1716	önem	8	13	6	thrown: adds nothing	önem vermek
+tr-20261225-0117	1717	önemsiz	8	17	6	thrown: adds nothing	önemsiz
+tr-20261225-0117	1718	önlemler	8	9	6	kept	önlem
+tr-20261225-0117	1719	önümüzde	8	8	6	kept	önümüzde
+tr-20261225-0117	1720	öpücük	8	41	6	kept	öpücük vermek
+tr-20261225-0117	1721	öpüşme	8	8	6	kept	öpüşme
+tr-20261225-0117	1722	özgeçmiş	8	8	6	kept	özgeçmiş
+tr-20261225-0117	1723	özgürce	8	8	6	kept	özgürce
+tr-20261225-0117	1724	özlüyor	8	16	6	skipped: dictionary has it	
+tr-20261225-0117	1725	ürünü	8	17	6	kept	hayal ürünü
+tr-20261225-0117	1726	şefi	8	8	6	thrown: adds nothing	şef
+tr-20261225-0117	1727	adamı	7	7	6	thrown: adds nothing	iş adamı
+tr-20261225-0117	1728	aklı	7	12	6	thrown: adds nothing	aklı başında
+tr-20261225-0117	1729	aklından	7	7	6	kept	aklından geçmek
+tr-20261225-0117	1730	alabileceğin	7	7	6	thrown: adds nothing	kilo almak
+tr-20261225-0117	1731	alıyoruz	7	8	6	thrown: adds nothing	ciddiye almak
+tr-20261225-0117	1732	anlamadım	7	29	6	kept	anlamak
+tr-20261225-0117	1733	aptaldır	7	7	6	thrown: adds nothing	aptal
+tr-20261225-0117	1734	araman	7	7	6	thrown: adds nothing	aramak
+tr-20261225-0117	1735	aramanı	7	7	6	kept	arama
+tr-20261225-0117	1736	arayıp	7	7	6	skipped: dictionary has it	
+tr-20261225-0117	1737	arazi	7	45	6	skipped: dictionary has it	
+tr-20261225-0117	1738	arkadaşlık	7	11	6	kept	arkadaşlık etmek
+tr-20261225-0117	1739	atıldı	7	9	6	kept	atılmak
+tr-20261225-0117	1740	ayrılmamızı	7	7	6	skipped: dictionary has it	
+tr-20261225-0117	1741	ayrılıyorum	7	7	6	kept	ayrılmak
+tr-20261225-0117	1742	açıklamasını	7	7	6	thrown: adds nothing	açıklamak
+tr-20261225-0117	1743	açıklamayı	7	7	6	thrown: adds nothing	açıklama
+tr-20261225-0117	1744	açıklık	7	17	6	kept	açıklık getirmek
+tr-20261225-0117	1745	ağzı	7	21	6	kept	ağzı sıkı
+tr-20261225-0117	1746	ağırlıklı	7	7	6	kept	ağırlıklı olarak
+tr-20261225-0117	1747	bakı	7	7	6	kept	bakılırsa
+tr-20261225-0117	1748	bala	7	7	6	thrown: adds nothing	bal
+tr-20261225-0117	1749	balta	7	9	6	skipped: dictionary has it	
+tr-20261225-0117	1750	bağımlıdır	7	9	6	thrown: adds nothing	bağımlı
+tr-20261225-0117	1751	bağışladı	7	12	6	skipped: dictionary has it	
+tr-20261225-0117	1752	başınıza	7	7	6	kept	kendi başına
+tr-20261225-0117	1753	be	7	7	6	mended	be
+tr-20261225-0117	1754	besledi	7	7	6	skipped: dictionary has it	
+tr-20261225-0117	1755	birbirinden	7	11	6	kept	birbirinden ayırmak
+tr-20261225-0117	1756	birde	7	7	6	kept	birde
+tr-20261225-0117	1757	birisine	7	7	6	kept	birisi
+tr-20261225-0117	1758	bitmez	7	7	6	kept	bitmez
+tr-20261225-0117	1759	bowlinge	7	7	6	kept	bowlinge gitmek
+tr-20261225-0117	1760	boyamasına	7	7	6	thrown: adds nothing	boyamak
+tr-20261225-0117	1761	boğdu	7	8	6	kept	birini öpücüklere boğmak
+tr-20261225-0117	1762	büyümek	7	15	6	kept	büyük
+tr-20261225-0117	1763	büyütüldü	7	7	6	kept	büyütülmek
+tr-20261225-0117	1764	bırakır	7	7	6	kept	nefes nefese bırakmak
+tr-20261225-0117	1765	canını	7	7	6	kept	birinin canını sıkmak
+tr-20261225-0117	1766	cesaretini	7	8	6	kept	cesaretini kaybetmek
+tr-20261225-0117	1767	davranış	7	19	6	kept	davranış
+tr-20261225-0117	1768	davranışını	7	14	6	kept	davranış
+tr-20261225-0117	1769	dayanıklı	7	9	6	kept	dayanıklı
+tr-20261225-0117	1770	delikanlı	7	7	6	thrown: adds nothing	delikanlı
+tr-20261225-0117	1771	denedik	7	7	6	skipped: dictionary has it	
+tr-20261225-0117	1772	dersimiz	7	10	6	kept	ders
+tr-20261225-0117	1773	değişik	7	11	6	kept	değişik
+tr-20261225-0117	1774	dikkati	7	10	6	kept	dikkati dağılmak
+tr-20261225-0117	1775	dinlemeni	7	7	6	thrown: adds nothing	dinlemek
+tr-20261225-0117	1776	dinlenme	7	23	6	kept	dinlenmek
+tr-20261225-0117	1777	dizüstü	7	27	6	skipped: dictionary has it	
+tr-20261225-0117	1778	dolap	7	44	6	kept	dolap
+tr-20261225-0117	1779	doğrudur	7	46	6	kept	doğru
+tr-20261225-0117	1780	döndüm	7	23	6	skipped: dictionary has it	
+tr-20261225-0117	1781	döndüğün	7	19	6	thrown: adds nothing	sözünden dönmek
+tr-20261225-0117	1782	dünden	7	7	6	kept	dünden beri
+tr-20261225-0117	1783	dürüstçe	7	7	6	kept	dürüstçe
+tr-20261225-0117	1784	düşünürdüm	7	7	6	skipped: dictionary has it	
+tr-20261225-0117	1785	edebilirdim	7	7	6	thrown: adds nothing	yardım etmek
+tr-20261225-0117	1786	eldivenlerini	7	7	6	skipped: dictionary has it	
+tr-20261225-0117	1787	ellerine	7	7	6	mended	eline düşmek
+tr-20261225-0117	1788	endişeleniyor	7	8	6	kept	endişelenmek
+tr-20261225-0117	1789	express	7	7	6	skipped: name	
+tr-20261225-0117	1790	eğleniyor	7	25	6	skipped: dictionary has it	
+tr-20261225-0117	1791	eşlik	7	35	6	kept	eşlik etmek
+tr-20261225-0117	1792	filmlerinden	7	7	6	skipped: dictionary has it	
+tr-20261225-0117	1793	galip	7	9	6	kept	galip gelmek
+tr-20261225-0117	1794	geleneği	7	9	6	thrown: adds nothing	gelenek
+tr-20261225-0117	1795	gezdirdi	7	7	6	kept	gezdirmek
+tr-20261225-0117	1796	geçerken	7	7	6	skipped: dictionary has it	
+tr-20261225-0117	1797	geçmeyi	7	7	6	kept	dalga geçmek
+tr-20261225-0117	1798	gitmeme	7	7	6	skipped: other	
+tr-20261225-0117	1799	gitmemizi	7	10	6	kept	gitmek
+tr-20261225-0117	1800	giyinmişti	7	27	6	skipped: dictionary has it	

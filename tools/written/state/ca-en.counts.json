@@ -1,0 +1,105 @@
+{
+ "code": "ca",
+ "counts": [
+  {
+   "id": "ca-20261225-0941",
+   "made": "2026-12-25T09:41+01:00",
+   "engine_commit": "ebc1b4536a2e66efa70171f2df9e7c270e79fa7c",
+   "engine_note": "the archived checkout this lane counted with (claude/a087-distil-eb0ae1, off core's integration of 2026-12-24 11:26)",
+   "collections": [
+    {
+     "key": "covost",
+     "name": "CoVoST 2",
+     "licence": "CC0",
+     "url": "https://huggingface.co/datasets/fixie-ai/covost2/resolve/17c8c81e331e7a6929118121771a58c7ef7331d8/",
+     "fetched": "2026-12-23",
+     "pairs_in_corpus": 332972
+    },
+    {
+     "key": "storybooks",
+     "name": "African Storybook",
+     "licence": "CC BY 3.0",
+     "url": "https://codeload.github.com/global-asp/asp-source/tar.gz/b5c3d5b2266ad936e5f20fa878e839b32b02b4ba,https://codeload.github.com/global-asp/global-asp/tar.gz/788ac05f83790a9fda27dfa8f2d449808ed1825e,https://codeload.github.com/global-asp/sbc-source/tar.gz/be28dab38ac55e8eb2185edb6631b11615d02185",
+     "fetched": "2026-12-23",
+     "pairs_in_corpus": 13
+    },
+    {
+     "key": "globalvoices",
+     "name": "Global Voices",
+     "licence": "CC BY 3.0",
+     "url": "https://object.pouta.csc.fi/OPUS-GlobalVoices/v2018q4/xml/ca-en.xml.gz",
+     "fetched": "2026-12-23",
+     "pairs_in_corpus": 6289
+    },
+    {
+     "key": "tatoeba",
+     "name": "Tatoeba (tatoeba.org)",
+     "licence": "CC BY 2.0 FR",
+     "url": "https://downloads.tatoeba.org/exports/per_language/cat/cat_sentences_detailed.tsv.bz2",
+     "fetched": "2026-12-23",
+     "pairs_in_corpus": 4665
+    }
+   ],
+   "left_out": [],
+   "pairs": 150000,
+   "heads": 5057,
+   "list_sha256": "6ed8ce4e3cc76796cb2a2f730d5412257695508587b876d57a70f35d27cab045",
+   "list_file": "not kept in the repository (3 MB with its sentences); the frontier holds what a band needs",
+   "steps": [
+    {
+     "step": "align"
+    },
+    {
+     "step": "keep rule: gaps >= 3, gap share >= 0.15, a name in under half"
+    },
+    {
+     "step": "closed-class noise",
+     "removed": 69
+    },
+    {
+     "step": "pilot units",
+     "added": 0
+    },
+    {
+     "step": "grammar",
+     "removed": 94
+    }
+   ],
+   "log": "ca gap list 5151 alignment 5151 pilot 0 pilot units 0 closed-class noise set aside 69 dict-silent 1187",
+   "dictionaries": [
+    {
+     "name": "ca.db",
+     "bytes": 47337472,
+     "modified": "2026-12-22T18:39+01:00",
+     "sha256": "d6463485c6e43e77f389a050db1e1cd5bb66be3a35eea4efc0d4da043d8e28fe",
+     "note": "the bilingual dictionary as core had built it (the count's and the bands')"
+    },
+    {
+     "name": "ca.own.wiktionary.db",
+     "bytes": 42864640,
+     "modified": "2026-12-24T12:20+01:00",
+     "sha256": "390cc330d3de1f796b0c3ecc6d73932c9540f2730a0851c1f99c818eb68920ad",
+     "note": "the own-language dictionary (the span lane's build): lemmas for the count, own definitions for the bands"
+    }
+   ],
+   "band_end_gaps": [
+    59,
+    29,
+    19,
+    14,
+    10,
+    9,
+    7,
+    6,
+    5,
+    5,
+    4,
+    4,
+    3,
+    3,
+    3,
+    3
+   ]
+  }
+ ]
+}

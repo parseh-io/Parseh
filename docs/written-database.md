@@ -1,0 +1,171 @@
+# The written database: how it was made, and how to enlarge one language
+
+**The switch.** The written entries reach the reading glosses only while `written.WRITTEN_ENTRIES`
+(`lib/written.py`) is on, and it is **off**. It is turned on per language only after the measure under
+"Before the switch" has passed for that language. Until then, the data files ship and nothing reads them.
+
+This page is the developer's runbook. It says what was done once for every language. It gives the
+steps to make one language's database larger, in a release that does only that. Parseh calls no model
+itself: an agent session writes the entries, following this page. No button does it.
+
+Everything a step needs is in the repository:
+
+| what | where | shipped |
+|---|---|---|
+| the entries | `data/written/<code>-en.written.tsv` | yes |
+| sources, licences, credit | `data/written/README.md` | yes |
+| the record: method, rule, counts, bands, where it stopped, totals | `tools/written/state/<code>-en.record.json` | no |
+| the counts: each count's identity and the gaps at every 300th head | `tools/written/state/<code>-en.counts.json` | no |
+| the ledger: every head ever considered, with its count, rank, band and fate | `tools/written/state/<code>-en.ledger.tsv` | no |
+| the frontier: the newest count's heads the ledger does not hold, in order | `tools/written/state/<code>-en.frontier.tsv` | no |
+| right entries that add nothing | `tools/written/state/<code>-en.right-no-new-sense.tsv` | no |
+| the tools | `tools/written/*.py` | no |
+| the prompts and how agents are started | `tools/written/prompts/` | no |
+| the checks | `tests/test_written_database.py` | no |
+
+`tools/` and `tests/` are in git but never in a release. Work files (bands, answers) go to
+`~/.cache/parseh-written/<code>/`, or to the folder `PARSEH_WRITTEN_WORK` names. They are not needed
+after intake.
+
+## How the written database was made
+
+**What it is.** For each language, entries that a model wrote once, for *heads* (words, compound verbs,
+phrases) whose meaning in real sentences no dictionary on the computer gives in English. A second
+model judged each entry:
+
+- **Kept.** Only an entry judged *right*, *adding a meaning the dictionary lacks*, and *inventing nothing* is kept.
+- **Mended.** A mended entry is kept as mended, with the checker named in its proof.
+- **Thrown.** A thrown entry is never stored.
+- **Right, but adds nothing.** Such an entry goes to `right-no-new-sense.tsv`, never to the data.
+
+**1. The count (no tokens): `count.py`, then `clean.py`.**
+- **What it reads.** Every pair of the language's collections of human translations, the corpus the Words door reads. Collections an evaluation holds out are left out (`SKIP_COLL` in `common.py`).
+- **The alignment.** The Words door's own IBM Model 1 aligner (`lib/wordalign.py`), both ways, says which English words each word went to.
+- **What a gap is.** An occurrence whose aligned English meets no sense the dictionary gives for the word or its lemma.
+- **What it measures.** Gaps per 1,000 sentence pairs, per head: how often a learner meets that head where the dictionary would leave them without the meaning. It is not a frequency, and not a quality.
+- **The order.** Heads by that number, largest first.
+- **The keep rule.** At least 3 gaps, a gap share of at least 0.15, and a name in under half the occurrences.
+- **`clean.py`'s steps.** Closed-class noise out, then grammar words out. Japanese: lemmas. Chinese: the two scripts counted once. Each step is written into the count's record with what it removed.
+- **Registration.** `clean.py` then registers the count and writes the frontier.
+
+**2. The bands: `bands.py write`.**
+- **What a band is.** 300 heads in rank order from the frontier, in two writer files of 150.
+- **What each head carries:**
+  - its forms met;
+  - up to eight sentences with their human translation;
+  - what the bilingual dictionary has;
+  - what the language's own dictionary defines, found through `lib/resolve.py` at depths that do not guess.
+
+**3. Writers and checkers.** `tools/written/prompts/dispatch.md` says how each agent is started.
+- **Writers.** One writer per file: `claude-sonnet-5-6`, effort low, following `writer.md`. A writer may skip a head and must say why (a name, a sense the dictionary already has, not a word).
+- **Checkers.** One checker per file: `claude-opus-5-5`, effort low, strict and blind, following `checker.md`. A checker sees numbered items (k = 1…N) and gives a verdict for each number.
+- **Tools.** Both have Read and Write only. Each agent's tool record is read when it ends.
+- **Pace.** At most four writers and two checkers at once.
+
+**4. Intake: `intake.py <code> <band> --tokens writers=N,checkers=M`.**
+- **What it does.** It reads the answers and validates them. It appends to the data file, the ledger and the record in one step.
+- **By hand.** None of these three files is ever edited by hand.
+- **Run twice.** A second run changes nothing.
+- **A lost verdict.** An entry without one is carried into the next band's check (`bands.py carry`), never dropped.
+
+**5. The rule for stopping.**
+- **The ruler.** Stop at the first band whose last head has fewer than **0.05** gaps per 1,000 pairs, on the newest count.
+- **The floor.** If a band keeps under **0.3** of its heads, stop the language early and ask.
+- **The record.** Each record names where its language stopped. A stop elsewhere than the ruler is said in `stopped.note`. `stopped.frontier_heads_above_the_ruler` counts the heads the ruler still asks for.
+
+**What is measured, and on what.** Each measure is over the language's own bands. Those bands are a
+development set, not a held-out one:
+
+- the kept share (kept or mended entries over the band's heads);
+- tokens per kept entry;
+- the causes of throwing.
+
+No translator's quality is measured here.
+
+**Where each language stands** (2026-12-25; `stops.py <code>` prints it from the record):
+
+| language | bands | heads considered | entries | kept share | tokens | state |
+|---|---|---|---|---|---|---|
+| Persian | 12 | 3,600 | 2,574 | 0.715 | 11.1 M | finished at the ruler |
+| Arabic | 13 | 3,900 | 2,247 | 0.576 | 11.9 M | finished at the ruler |
+| Turkish | 6 | 1,800 | 999 | 0.555 | 5.7 M | ruler at 5 bands, a sixth written as a measure; counted on 200,000 pairs |
+| Hindi | 5 | 927 | 493 | 0.532 | 3.2 M | written to the list's end; the newest count holds 90 heads not yet met |
+| Japanese | 3 | 900 | 355 | 0.394 | 2.6 M | three bands as a first measure; two mends named before band 4 |
+| Chinese | 0 | 0 | 0 | — | — | counted and prepared |
+| Catalan | 0 | 0 | 0 | — | — | counted and prepared |
+
+Japanese, Chinese and Catalan are to be written in a0.8.8, or in a0.8.7 if the tokens allow (the
+owner, 2026-12-25). Each of their records says what to do first under `status`.
+
+## Enlarging one language
+
+A release that enlarges one language (say Persian) touches only that language's files.
+
+1. **Read the record.** Open `tools/written/state/fa-en.record.json`.
+   - It says how Persian was counted, the rule, where it stopped, and its kept share and tokens per kept entry.
+   - Read `differs_from_the_method` and `status` too.
+   - If the method has changed since, the new bands follow the method as it is now, and the new band's entry in the record says so.
+
+2. **Reuse the frontier, or recount.**
+   - **When to reuse.** `fa-en.frontier.tsv` holds the newest count's heads that no band has met, in its order. Reuse it if the engine and the collections are still those the newest count names in `fa-en.counts.json`: its `engine_commit`, its `collections` and `dictionaries` (with their sha256).
+   - **How to recount.** Run `count.py fa`, then `clean.py fa`. The recount gets its own identity (date and time, engine commit, collections, pairs, the list's sha256, every step's count). It is added *beside* the old counts, never in their place; the same identity twice is refused.
+   - **What a recount keeps.** A ledger row keeps the count it was ranked in and that rank, for ever. A head already in the ledger is never asked again, unless the record says the rule that threw it has changed. An entry already kept **never** leaves the data. The data file and the ledger stay byte-equal through a recount (`tests/test_written_database.py`, `Recount`).
+   - **The new frontier.** It is the new count's heads that are not in the ledger, in the new count's order and with its ranks. A head that is no longer a gap is simply not in it.
+   - **The new stop.** The ruler is read on the new count.
+
+3. **Choose the new stop.** `python3 tools/written/stops.py fa` prints, for each ruler:
+   - the rank it reaches, and the heads and bands it adds;
+   - the expected entries and tokens, from Persian's own kept share and tokens per kept entry.
+
+   A language with no band written uses the pooled measures of the others, and says so. Today, for Persian:
+
+   | ruler | through rank | bands added | heads added | expected entries | expected tokens |
+   |---|---|---|---|---|---|
+   | 0.04 | 4,200 | 2 | 600 | 429 | 1.9 M |
+   | 0.03 | 5,100 | 5 | 1,500 | 1,072 | 4.6 M |
+   | 0.02 | 6,600 | 10 | 3,000 | 2,145 | 9.3 M |
+   | 0.01 | 10,200 | 22 | 6,600 | 4,719 | 20.4 M |
+
+   Write the chosen ruler into the record's `rule` before the first band.
+
+4. **Cut the bands.** Run `python3 tools/written/bands.py write fa <band>` for each new band, numbered on from the last band in the record. It takes the frontier's next 300 heads and resolves each one's own definition.
+
+5. **Write and check.** For each band:
+   - start the writers, then the checkers (`bands.py check fa <band>` builds their files), as `prompts/dispatch.md` says;
+   - add up each agent's tokens as it finishes;
+   - read each agent's tool record: Read and Write only.
+
+6. **Take in each band.** Run `python3 tools/written/intake.py fa <band> --tokens writers=N,checkers=M` as soon as its checkers have answered.
+   - It prints the band's kept share.
+   - Under the floor: stop and ask.
+
+7. **Run the checks.** Run `python3 tests/test_written_database.py`. It checks that:
+   - every data row is a kept or mended head of the ledger, and every such head has its row;
+   - no head is considered twice;
+   - the record's sums are the ledger's;
+   - every ledger row names a recorded count;
+   - the frontier and the ledger do not overlap;
+   - the stop the record names is its ruler's on the newest count, or the record says why not;
+   - a recount leaves the ledger and the data byte-equal.
+
+8. **Release it.** Version, changelog and What's new go as [docs/releasing.md](releasing.md) says. That
+   page's checklist is followed as for any release; only its suites step is narrowed, as below.
+   - **What the release writes:** `data/written/fa-en.written.tsv`; the `tools/written/state/fa-en.*` files; one CHANGELOG line ("Persian written database: N more entries"); the What's new line; and `data/written/README.md` only if a collection was added.
+   - **Nothing in `lib/` changes.** The entries are read by their file name, and only while the switch is on.
+   - **The suites to run:** `tests/test_written_database.py`, and the unit modules that import a reader of `lib/written.py`. These are the modules under `tests/` that import `written`, `glosslexicon`, `glossing`, `glossunits`, `glossagree`, `making`, `texparse` or `getdict`, the eight files of `lib/` that import `written`. Find them with `grep -lE "import (written|glosslexicon|glossing|glossunits|glossagree|making|texparse|getdict)\b" tests/test_*.py`. On 2026-12-25 that was 53 modules. Run under an audit hook on `open`, none of them opened a file under `data/written/`, because the switch is off.
+   - **A Words pack built before the release** keeps what it was built with.
+
+## Before the switch
+
+The coordinator decides the switch per language, on this measure. Persian is measured first, then Arabic.
+
+- **The set.** A development draw of the language's own sentences, from no band. Never a held-out set.
+- **The two arms.** The draw is glossed with `WRITTEN_ENTRIES` off, then on, on the engine as it will ship, with the joint glossing on.
+- **The readers.** Two blind low-effort readers judge each changed meaning line and vocabulary entry.
+- **The bar.** The arm with the entries must be preferred two to one, and *wrong* may rise nowhere.
+
+## For the Words door
+
+- **Traceable.** Every entry carries its `rank`, in the count named in the ledger, and its `batch`, the band. Through the ledger it also carries its gap count.
+- **Who would read it.** The Words door reads none of it today: no `lib/word*.py` imports `written`. The reader would be the pack builder's meanings step in `lib/wordpack.py`. It collects a head's senses from `dict/<code>.db` and `wordsense.find` matches sentences against them. The written entries would be one more source of senses there. A head's rank and gaps could feed `wordpack.level_of`.
+- **What a pack would gain.** Cards for heads whose sentences no dictionary sense explains (compound verbs, idioms, a word's sense in context), with the meaning a learner met. A pack already built is unchanged until it is rebuilt.

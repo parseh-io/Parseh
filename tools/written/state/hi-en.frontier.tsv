@@ -1,0 +1,91 @@
+rank	head	gaps	occ	per1000	source	forms	examples
+15	गयाना	87	87	5.3312	alignment	गया	tatoeba:pair:12341 storyweaver:xpair:1773 tatoeba:pair:11513
+40	सारना	43	70	2.6350	alignment	सारे सारी	storyweaver:xpair:781 tatoeba:pair:591 tatoeba:pair:902
+42	दोना	41	140	2.5124	alignment	दो	tatoeba:pair:10007 tatoeba:pair:4318 tatoeba:pair:1466
+48	नहीं	38	81	2.3286	alignment	नहीं	tatoeba:pair:12301 tatoeba:pair:5941 tatoeba:pair:4208
+87	बड़	25	101	1.5320	alignment	बड़ी बड़े	tatoeba:pair:10638 tatoeba:pair:4831 storyweaver:xpair:1243
+95	रंगना	23	46	1.4094	alignment	रंग रंगे रंगों	tatoeba:pair:5841 tatoeba:pair:10465 tatoeba:pair:6304
+143	मिलन	15	20	0.9192	alignment	मिलने	tatoeba:pair:327 tatoeba:pair:1577 tatoeba:pair:1949
+155	आपस	13	13	0.7966	alignment	आपसे	tatoeba:pair:11327 tatoeba:pair:13173 tatoeba:pair:13459
+166	सकत	13	16	0.7966	alignment	सकते सकती	tatoeba:pair:1686 storyweaver:xpair:1396 tatoeba:pair:9194
+180	पकना	12	12	0.7353	alignment	पके पक	storyweaver:xpair:1431 storybooks:xpair:478 storyweaver:xpair:1808
+201	चाहना	10	14	0.6128	alignment	चाहो चाहूँगा चाहूँगी चाहें चाहेंगे	tatoeba:pair:610 tatoeba:pair:611 tatoeba:pair:10885
+217	गोली	9	9	0.5515	alignment	गोली	tatoeba:pair:9943 tatoeba:pair:6671 tatoeba:pair:2922
+220	चोरी	9	9	0.5515	alignment	चोरी	tatoeba:pair:195 tatoeba:pair:3115 tatoeba:pair:438
+222	दिलाना	9	9	0.5515	alignment	दिलाया दिलाती दिलाता दिलाते	tatoeba:pair:8128 tatoeba:pair:401 tatoeba:pair:12989
+260	डराना	7	12	0.4289	alignment	डरा डराया	storybooks:xpair:414 tatoeba:pair:3150 tatoeba:pair:6070
+261	ढूंढ	7	7	0.4289	alignment	ढूंढ	tatoeba:pair:5522 tatoeba:pair:5521 storyweaver:xpair:2015
+271	बचाना	7	35	0.4289	alignment	बचा बचाया बचाने बचाओ	tatoeba:pair:360 tatoeba:pair:11487 storyweaver:xpair:1858
+286	आन	6	23	0.3677	alignment	आने	tatoeba:pair:3124 tatoeba:pair:4524 tatoeba:pair:8090
+288	आय	6	15	0.3677	alignment	आये आयी आयेगा	tatoeba:pair:12143 tatoeba:pair:12414 tatoeba:pair:3738
+292	उनके	6	6	0.3677	alignment	उनके	globalvoices:xpair:2497 tatoeba:pair:2269 tatoeba:pair:2267
+297	करे	6	6	0.3677	alignment	करे	storyweaver:xpair:1409 storybooks:xpair:303 tatoeba:pair:11151
+306	चूमना	6	8	0.3677	alignment	चूमा चूम चूमने	tatoeba:pair:5896 tatoeba:pair:11172 tatoeba:pair:12693
+309	जीवी	6	6	0.3677	alignment	जीवी	globalvoices:xpair:2491 globalvoices:xpair:2498 globalvoices:xpair:2494
+316	नापना	6	6	0.3677	alignment	नाप	tatoeba:pair:2888 tatoeba:pair:3251 tatoeba:pair:676
+320	पात	6	6	0.3677	alignment	पाती पाता पाते	storyweaver:xpair:1617 storyweaver:xpair:1643 tatoeba:pair:7659
+330	बोलती	6	12	0.3677	alignment	बोलती	tatoeba:pair:2258 tatoeba:pair:1726 tatoeba:pair:2685
+336	राज	6	7	0.3677	alignment	राज	tatoeba:pair:9700 tatoeba:pair:8196 tatoeba:pair:9708
+339	विज्ञानी	6	6	0.3677	alignment	विज्ञानी	tatoeba:pair:9797 tatoeba:pair:9798 tatoeba:pair:9799
+360	किनारे	5	6	0.3064	alignment	किनारे	tatoeba:pair:1720 tatoeba:pair:915 storyweaver:xpair:1975
+366	गुज़रना	5	6	0.3064	alignment	गुज़र गुज़रा	tatoeba:pair:3932 tatoeba:pair:3933 storyweaver:xpair:1268
+369	चाहे	5	6	0.3064	alignment	चाहे	tatoeba:pair:1589 tatoeba:pair:603 tatoeba:pair:2001
+373	छुपना	5	8	0.3064	alignment	छुप छुपी	tatoeba:pair:10682 tatoeba:pair:10683 tatoeba:pair:10684
+379	ठेलना	5	5	0.3064	alignment	ठेले	storybooks:xpair:500 storyweaver:xpair:1470 storyweaver:xpair:1460
+391	पड़ती	5	5	0.3064	alignment	पड़ती	storyweaver:xpair:1832 storyweaver:xpair:1114 storyweaver:xpair:1113
+399	बुलाना	5	22	0.3064	alignment	बुलाया बुलाना बुला बुलाते	tatoeba:pair:6611 tatoeba:pair:928 tatoeba:pair:6613
+404	मराना	5	8	0.3064	alignment	मरा	tatoeba:pair:7706 tatoeba:pair:12127 tatoeba:pair:11340
+407	मुझें	5	5	0.3064	alignment	मुझें	tatoeba:pair:3779 tatoeba:pair:3778 tatoeba:pair:3785
+413	वहीं	5	5	0.3064	alignment	वहीं	tatoeba:pair:7302 tatoeba:pair:5368 tatoeba:pair:5369
+418	सहना	5	5	0.3064	alignment	सह सहना	tatoeba:pair:12428 tatoeba:pair:3829 tatoeba:pair:3828
+430	अंधेर	4	4	0.2451	alignment	अंधेरे	tatoeba:pair:7989 tatoeba:pair:7991 tatoeba:pair:7990
+435	आईना	4	17	0.2451	alignment	आई आईए	tatoeba:pair:3187 tatoeba:pair:2773 storyweaver:xpair:1996
+444	उलटना	4	4	0.2451	alignment	उलटी	tatoeba:pair:11101 tatoeba:pair:2583 tatoeba:pair:11102
+448	करी	4	4	0.2451	alignment	करी	tatoeba:pair:903 tatoeba:pair:1187 storyweaver:xpair:1902
+456	खाली	4	20	0.2451	alignment	खाली	tatoeba:pair:8463 globalvoices:xpair:2320 tatoeba:pair:2822
+458	गलना	4	4	0.2451	alignment	गले	storybooks:xpair:83 storyweaver:xpair:2040 storybooks:xpair:385
+464	छिपना	4	4	0.2451	alignment	छिप	tatoeba:pair:13587 tatoeba:pair:570 storyweaver:xpair:840
+479	नानी	4	8	0.2451	alignment	नानी	storyweaver:xpair:1348 storyweaver:xpair:1628 storyweaver:xpair:1346
+480	पटना	4	4	0.2451	alignment	पट	tatoeba:pair:1252 tatoeba:pair:11104 tatoeba:pair:1249
+483	परसना	4	4	0.2451	alignment	परसो	tatoeba:pair:12251 tatoeba:pair:12281 tatoeba:pair:12280
+484	पान	4	4	0.2451	alignment	पाने	tatoeba:pair:4462 tatoeba:pair:350 tatoeba:pair:4620
+493	बदला	4	4	0.2451	alignment	बदला	tatoeba:pair:7817 tatoeba:pair:4244 tatoeba:pair:1739
+500	मचाना	4	4	0.2451	alignment	मचाते	storyweaver:xpair:1797 tatoeba:pair:909 tatoeba:pair:908
+512	वर्षाना	4	6	0.2451	alignment	वर्षा	tatoeba:pair:900 storyweaver:xpair:1280 storyweaver:xpair:1761
+514	विचारना	4	12	0.2451	alignment	विचार विचारों	tatoeba:pair:11291 tatoeba:pair:4198 tatoeba:pair:3610
+522	सवार	4	4	0.2451	alignment	सवारी	tatoeba:pair:13157 storyweaver:xpair:1336 globalvoices:xpair:2443
+525	सेवा	4	4	0.2451	alignment	सेवा	tatoeba:pair:10475 tatoeba:pair:12566 tatoeba:pair:12567
+541	आध	3	7	0.1838	alignment	आधे आधी	tatoeba:pair:1601 storyweaver:xpair:1060 storyweaver:xpair:2085
+547	उड़न	3	6	0.1838	alignment	उड़ने	storyweaver:xpair:1384 storyweaver:xpair:2062 storyweaver:xpair:645
+559	कमीना	3	8	0.1838	alignment	कमी	tatoeba:pair:568 tatoeba:pair:1914 tatoeba:pair:2799
+562	काल	3	18	0.1838	alignment	काले काल	tatoeba:pair:4538 tatoeba:pair:6729 storyweaver:xpair:804
+564	कूदना	3	11	0.1838	alignment	कूद कूदो कूदना	storyweaver:xpair:627 tatoeba:pair:11439 storyweaver:xpair:1347
+567	क्	3	3	0.1838	alignment	क्	storyweaver:xpair:2018 storyweaver:xpair:2048 storyweaver:xpair:1230
+571	खुलना	3	10	0.1838	alignment	खुली खुले खुल	storyweaver:xpair:863 storybooks:xpair:565 storybooks:xpair:18
+573	खोदना	3	3	0.1838	alignment	खोद खोदा	tatoeba:pair:2487 storyweaver:xpair:739 tatoeba:pair:13086
+578	गान	3	12	0.1838	alignment	गाने	tatoeba:pair:10873 tatoeba:pair:9129 tatoeba:pair:4421
+581	गेंदबाज़	3	3	0.1838	alignment	गेंदबाज़ी	tatoeba:pair:12365 tatoeba:pair:12366 tatoeba:pair:12367
+586	चर्चा	3	3	0.1838	alignment	चर्चा	tatoeba:pair:56 globalvoices:xpair:2296 globalvoices:xpair:2386
+587	चाव	3	3	0.1838	alignment	चावी	tatoeba:pair:10995 tatoeba:pair:4501 tatoeba:pair:8525
+593	चोरना	3	14	0.1838	alignment	चोर चोरों	storyweaver:xpair:888 storybooks:xpair:43 tatoeba:pair:39
+596	छूना	3	4	0.1838	alignment	छू छूने	tatoeba:pair:11725 tatoeba:pair:11726 tatoeba:pair:1451
+611	टैक्सी	3	8	0.1838	alignment	टैक्सी	tatoeba:pair:5233 tatoeba:pair:8650 tatoeba:pair:11662
+626	तेर	3	3	0.1838	alignment	तेरा तेरी तेरे	tatoeba:pair:10519 tatoeba:pair:1762 tatoeba:pair:4980
+627	तैयारी	3	6	0.1838	alignment	तैयारी	storyweaver:xpair:1888 tatoeba:pair:4668 tatoeba:pair:11376
+640	दोषी	3	3	0.1838	alignment	दोषी	tatoeba:pair:5437 tatoeba:pair:2081 tatoeba:pair:4667
+644	नाचना	3	16	0.1838	alignment	नाच नाचना नाचने	storyweaver:xpair:1847 storyweaver:xpair:981 storybooks:xpair:354
+648	पढ़ाना	3	18	0.1838	alignment	पढ़ा पढ़ाना	tatoeba:pair:2578 tatoeba:pair:4599 tatoeba:pair:2508
+653	परेशानी	3	3	0.1838	alignment	परेशानी	tatoeba:pair:4637 tatoeba:pair:12177 tatoeba:pair:1451
+657	पूँछ	3	8	0.1838	alignment	पूँछ पूँछा	tatoeba:pair:8570 tatoeba:pair:6071 tatoeba:pair:6424
+662	प्यारा	3	4	0.1838	alignment	प्यारा	storyweaver:xpair:751 storyweaver:xpair:970 storyweaver:xpair:2031
+675	बरसना	3	6	0.1838	alignment	बरसो बरस बरसने	tatoeba:pair:1035 storyweaver:xpair:1545 storyweaver:xpair:2036
+678	बहना	3	5	0.1838	alignment	बहती बह	tatoeba:pair:1016 tatoeba:pair:3758 tatoeba:pair:649
+685	बुद्ध	3	3	0.1838	alignment	बुद्धी	tatoeba:pair:4114 tatoeba:pair:6343 tatoeba:pair:6344
+698	मस्ती	3	3	0.1838	alignment	मस्ती	storyweaver:xpair:1786 storyweaver:xpair:2060 storyweaver:xpair:1350
+700	मानी	3	3	0.1838	alignment	मानी	storybooks:xpair:494 storybooks:xpair:421 storybooks:xpair:532
+701	माने	3	3	0.1838	alignment	माने	tatoeba:pair:343 tatoeba:pair:1631 tatoeba:pair:6128
+702	माफ़ी	3	8	0.1838	alignment	माफ़ी	storyweaver:xpair:956 storybooks:xpair:622 storyweaver:xpair:1140
+715	यही	3	3	0.1838	alignment	यही	tatoeba:pair:1613 storyweaver:xpair:1524 globalvoices:xpair:2527
+724	लिखाना	3	19	0.1838	alignment	लिखा	globalvoices:xpair:2225 globalvoices:xpair:2355 globalvoices:xpair:2259
+745	सुधारना	3	5	0.1838	alignment	सुधार सुधारने सुधारना	tatoeba:pair:42 globalvoices:xpair:2470 tatoeba:pair:4682
+759	हिस्सा	3	10	0.1838	alignment	हिस्सा	tatoeba:pair:10325 tatoeba:pair:10326 storyweaver:xpair:1525

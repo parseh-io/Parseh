@@ -1,0 +1,315 @@
+{
+ "code": "tr",
+ "gloss": "en",
+ "method": {
+  "summary": "Entries a model wrote once, for heads whose meaning in the sentence collections no dictionary on the computer gives in English; each judged by a second model, strict and blind; kept only if right, adding a meaning the dictionary lacks, and inventing nothing.",
+  "count": "the gap count, no tokens (tools/written/count.py, then clean.py): IBM Model 1 both ways over every pair of the collections (lib/wordalign.py); an occurrence is a gap when its aligned English (content words, 5-letter stems) meets no sense the dictionary gives for the word or its lemma; heads ranked by gaps per 1,000 pairs. It measures how often a learner meets the head where the dictionary leaves them without the meaning: not a frequency, not a quality.",
+  "how_drawn": "every pair of every pair collection named, read whole (no sample), in a seeded shuffle (8721); collections a held-out list names are left out; no text of the owner's shelf and none of the evaluation lanes' held-out works enters a count or a band",
+  "band": "300 heads in rank order, two writer files of 150; each head with its forms met, up to eight sentences with their human translation, the bilingual dictionary's senses, and the own-language dictionary's entry",
+  "writer": {
+   "model": "claude-sonnet-5-6",
+   "effort": "low",
+   "prompt": "tools/written/prompts/writer.md",
+   "dispatch": "tools/written/prompts/dispatch.md"
+  },
+  "checker": {
+   "model": "claude-opus-5-5",
+   "effort": "low",
+   "prompt": "tools/written/prompts/checker.md",
+   "blind": "the checker sees the entry and the evidence, not who wrote it",
+   "keeps": "kept: right and adds and invents nothing; mended: kept as mended, the checker in its proof; thrown: never stored; right but adding nothing: state/<code>-en.right-no-new-sense.tsv"
+  },
+  "tools": "the agents had Read and Write only; each agent's tool record was read after it ended",
+  "measures": "kept share (kept + mended over a band's heads) and tokens per kept entry, on the language's own bands: a development set, not a held-out one; no translator's quality is measured"
+ },
+ "rule": {
+  "words": "Write bands of 300 heads in rank order. Stop at the first band whose last head has fewer than 0.05 gaps per 1,000 sentence pairs (the ruler). Stop a language early, and ask, if a band keeps under 0.3 of its heads (the floor).",
+  "ruler_gaps_per_1000_pairs": 0.05,
+  "kept_share_floor": 0.3,
+  "band_heads": 300
+ },
+ "bands": [
+  {
+   "band": 1,
+   "count": "tr-20261225-0117",
+   "ranks": [
+    1,
+    300
+   ],
+   "heads": 300,
+   "own_definitions_given": 204,
+   "written": 259,
+   "kept": 194,
+   "mended": 10,
+   "kept_share": 0.68,
+   "thrown": {
+    "adds nothing": 52,
+    "too free": 3
+   },
+   "skipped": {
+    "dictionary has it": 38,
+    "name": 3
+   },
+   "no_verdict": 0,
+   "prompts_sha256_16": {
+    "tr-b01.c0.txt": "992ebdd16eab9627",
+    "tr-b01.c1.txt": "3f251e2cfbabc3db",
+    "tr-b01.w0.txt": "f40307e24bfff962",
+    "tr-b01.w1.txt": "bb90912139d2e91e"
+   },
+   "answered": [
+    "2026-12-25T01:22+01:00",
+    "2026-12-25T01:26+01:00"
+   ],
+   "tokens": {
+    "writers": 494529,
+    "checkers": 509625,
+    "total": 1004154
+   }
+  },
+  {
+   "band": 2,
+   "count": "tr-20261225-0117",
+   "ranks": [
+    301,
+    600
+   ],
+   "heads": 300,
+   "own_definitions_given": 204,
+   "written": 201,
+   "kept": 134,
+   "mended": 10,
+   "kept_share": 0.48,
+   "thrown": {
+    "adds nothing": 56,
+    "too free": 1
+   },
+   "skipped": {
+    "dictionary has it": 47,
+    "name": 8,
+    "other": 44
+   },
+   "no_verdict": 0,
+   "prompts_sha256_16": {
+    "tr-b02.c0.txt": "062aba42ae2b1201",
+    "tr-b02.c1.txt": "eebaa5bdbf99817b",
+    "tr-b02.w0.txt": "0a23d20d15aac78b",
+    "tr-b02.w1.txt": "22f49be579263c18"
+   },
+   "answered": [
+    "2026-12-25T01:29+01:00",
+    "2026-12-25T01:32+01:00"
+   ],
+   "tokens": {
+    "writers": 514002,
+    "checkers": 453362,
+    "total": 967364
+   }
+  },
+  {
+   "band": 3,
+   "count": "tr-20261225-0117",
+   "ranks": [
+    601,
+    900
+   ],
+   "heads": 300,
+   "own_definitions_given": 183,
+   "written": 224,
+   "kept": 128,
+   "mended": 6,
+   "kept_share": 0.447,
+   "thrown": {
+    "adds nothing": 89,
+    "too free": 1
+   },
+   "skipped": {
+    "dictionary has it": 61,
+    "name": 10,
+    "other": 5
+   },
+   "no_verdict": 0,
+   "prompts_sha256_16": {
+    "tr-b03.c0.txt": "2cce51e83580bb1b",
+    "tr-b03.c1.txt": "051d8d59eceb8860",
+    "tr-b03.w0.txt": "c4f38e316e792674",
+    "tr-b03.w1.txt": "6833f358638e7374"
+   },
+   "answered": [
+    "2026-12-25T01:34+01:00",
+    "2026-12-25T01:38+01:00"
+   ],
+   "tokens": {
+    "writers": 469736,
+    "checkers": 461402,
+    "total": 931138
+   }
+  },
+  {
+   "band": 4,
+   "count": "tr-20261225-0117",
+   "ranks": [
+    901,
+    1200
+   ],
+   "heads": 300,
+   "own_definitions_given": 181,
+   "written": 229,
+   "kept": 143,
+   "mended": 12,
+   "kept_share": 0.517,
+   "thrown": {
+    "adds nothing": 72,
+    "too free": 2
+   },
+   "skipped": {
+    "dictionary has it": 60,
+    "name": 4,
+    "other": 7
+   },
+   "no_verdict": 0,
+   "prompts_sha256_16": {
+    "tr-b04.c0.txt": "61dc8ab4ecf8b403",
+    "tr-b04.c1.txt": "be86e011a73e689d",
+    "tr-b04.w0.txt": "e2b601bb3e60daa3",
+    "tr-b04.w1.txt": "7e4bbde3064dba0d"
+   },
+   "answered": [
+    "2026-12-25T01:39+01:00",
+    "2026-12-25T01:42+01:00"
+   ],
+   "tokens": {
+    "writers": 479810,
+    "checkers": 473316,
+    "total": 953126
+   }
+  },
+  {
+   "band": 5,
+   "count": "tr-20261225-0117",
+   "ranks": [
+    1201,
+    1500
+   ],
+   "heads": 300,
+   "own_definitions_given": 181,
+   "written": 249,
+   "kept": 172,
+   "mended": 6,
+   "kept_share": 0.593,
+   "thrown": {
+    "adds nothing": 67,
+    "not a word": 1,
+    "too free": 2,
+    "wrong sense": 1
+   },
+   "skipped": {
+    "dictionary has it": 40,
+    "name": 4,
+    "other": 7
+   },
+   "no_verdict": 0,
+   "prompts_sha256_16": {
+    "tr-b05.c0.txt": "409f207604d4af55",
+    "tr-b05.c1.txt": "982f00ed129cd8db",
+    "tr-b05.w0.txt": "3f7ea6a5eeb5fc81",
+    "tr-b05.w1.txt": "dbafb2784c24ca34"
+   },
+   "answered": [
+    "2026-12-25T01:45+01:00",
+    "2026-12-25T01:49+01:00"
+   ],
+   "tokens": {
+    "writers": 445246,
+    "checkers": 501482,
+    "total": 946728
+   }
+  },
+  {
+   "band": 6,
+   "count": "tr-20261225-0117",
+   "ranks": [
+    1501,
+    1800
+   ],
+   "heads": 300,
+   "own_definitions_given": 163,
+   "written": 239,
+   "kept": 178,
+   "mended": 6,
+   "kept_share": 0.613,
+   "thrown": {
+    "adds nothing": 58,
+    "not a word": 1,
+    "too free": 1
+   },
+   "skipped": {
+    "dictionary has it": 48,
+    "name": 6,
+    "other": 2
+   },
+   "no_verdict": 0,
+   "prompts_sha256_16": {
+    "tr-b06.c0.txt": "3fee58db6fba0e48",
+    "tr-b06.c1.txt": "4c43570d5dea8cb4",
+    "tr-b06.w0.txt": "c0dda3b5ebde6777",
+    "tr-b06.w1.txt": "223fc4b5beae8e2d"
+   },
+   "answered": [
+    "2026-12-25T05:05+01:00",
+    "2026-12-25T05:10+01:00"
+   ],
+   "tokens": {
+    "writers": 430874,
+    "checkers": 458186,
+    "total": 889060
+   }
+  }
+ ],
+ "differs_from_the_method": [
+  "Counted on 200,000 of the 721,212 pairs (the first 200,000 of the seeded shuffle); a whole count was begun and stopped (2026-12-25), not wanted: Turkish is finished as written.",
+  "Grammar words were not taken out before drawing.",
+  "The own-language definition came from an exact lookup in tr.own.wiktionary and tr.own.kenet, not through lib/resolve.py.",
+  "Band 1 was written in files of 100 heads; later bands 150.",
+  "Band 6 was written twice, as a measure of two prompt shapes (the full one and a trimmed one), checked by the same strict checker; a head only the trimmed shape kept joins the data with batch tr-b06e.",
+  "A bulk tier (1,000 heads with no English source, one cheaper pass) was piloted: its rows are kept apart (not in data/written) and are not part of this record's totals.",
+  "Earlier versions of the count (v1-v3) differ in ways not recorded; each band names the count it was drawn from.",
+  "The checkers' items were not numbered yet.",
+  "The lexicon compiled at count time was not kept."
+ ],
+ "stopped": {
+  "heads_considered": 1800,
+  "bands": 6,
+  "ruler_on_newest_count": {
+   "count": "tr-20261225-0117",
+   "ruler": 0.05,
+   "bands": 5
+  },
+  "frontier_heads_above_the_ruler": 0,
+  "finished_on_newest_count": true,
+  "note": "The ruler stops Turkish after band 5 (rank 1,500) on the count of 01:17; band 6 was written as well, as a measure of two prompt shapes (see differs_from_the_method), and is kept. The count is of 200,000 pairs only: a count of all 721,212 would rank the heads anew (a recount, docs/written-database.md)."
+ },
+ "counts": [
+  "tr-20261225-0014",
+  "tr-20261225-0033",
+  "tr-20261225-0059",
+  "tr-20261225-0117"
+ ],
+ "totals": {
+  "kept_or_mended": 999,
+  "rows_in_data_file": 999,
+  "kept_share": 0.555,
+  "tokens": 5691570,
+  "tokens_per_kept_entry": 5697
+ },
+ "files": {
+  "data": {
+   "name": "data/written/tr-en.written.tsv",
+   "sha256": "8f7a62ec76033d1502f783c79e63143a21405d3dde8abdfd9fe9e7d6e146027b"
+  },
+  "ledger": "tools/written/state/tr-en.ledger.tsv",
+  "frontier": "tools/written/state/tr-en.frontier.tsv",
+  "counts": "tools/written/state/tr-en.counts.json",
+  "right_no_new_sense": "tools/written/state/tr-en.right-no-new-sense.tsv"
+ }
+}
