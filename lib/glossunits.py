@@ -4013,6 +4013,7 @@ def _ar_verb_reading(w, words, hits, L):
     return False
 
 
+FA_COPULA = ("است", "هست", "نیست", "بود", "نبود", "باشد", "نباشد")
 FA_NOUN_BEFORE = ("چنین", "چه", "هر", "یک", "این", "آن", "همان", "همین", "هیچ", "چنان", "کدام", "فلان", "عجب")
 
 
@@ -4028,8 +4029,8 @@ def _fa_noun_cue(w, words, gram):
         return True
     if nxt is None or w["_stop"]:
         return False
-    if nxt["fold"] == "از":
-        return True
+    if nxt["fold"] == "از" or nxt["fold"] in FA_COPULA:
+        return True     # (before the copula a predicate, never a finite verb: این کتاب چاپی است)
     rel = {pw.relation for pw in w.get("_parse") or ()}
     return bool(rel & {"obj", "nsubj"}) and any((pw.upos or "") in ("VERB", "AUX") for pw in nxt.get("_parse") or ())
 

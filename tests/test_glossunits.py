@@ -4127,6 +4127,7 @@ class NounUnderAVerbForm(unittest.TestCase):
     def test_the_noun_and_its_indefinite(self):
         self.assertEqual(self.read("او چنین کاری نکرد."), [("کاری", "کار", ["indefinite"])])
         self.assertEqual(self.read("بخشی از کتاب گم شد."), [("بخشی", "بخش", ["indefinite"])])
+        self.assertEqual([x[1] for x in self.read("این کتاب چاپی است.")], ["چاپ"])
 
     def test_a_verb_stays(self):
         self.assertEqual([x[1] for x in self.read("تو به من پول بدهی.")], ["دادن"])
