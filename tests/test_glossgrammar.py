@@ -1049,6 +1049,31 @@ class MissingRows(unittest.TestCase):
                 ('है', 'है', 'AUX', 'VM', {'Mood': 'Ind', 'Tense': 'Pres', 'VerbForm': 'Fin'}, 's0.w5', 'cop'), ('?', '?', 'PUNCT', 'SYM', {}, 's0.w5', 'punct')]
         self.assertEqual(self._voc("hi", "कौन सा रंग तुम्हें पसंद है?", rows, "सा"), "which (कौन सा: which one)")
 
+    def test_hindi_rows_after_their_measure(self):
+        # the rows' measure on core's line (rowcmp2): "so many" stood where the noun is no plural count (इतने सारे पैसे,
+        # so much money), सारा's "whole" first where "all" was meant, काफ़ी "quite a lot of" in «not enough»
+        rows = [('पानी', 'पानी', 'NOUN', 'NN', {'Case': 'Nom', 'Gender': 'Masc', 'Number': 'Sing', 'Person': '3'}, 's0.w2', 'nsubj'),
+                ('काफ़ी', 'काफी', 'DET', 'QF', {'PronType': 'Ind'}, None, 'root'),
+                ('नहीं', 'नहीं', 'PART', 'NEG', {'Polarity': 'Neg', 'PronType': 'Neg'}, 's0.w2', 'advmod'),
+                ('है', 'है', 'AUX', 'VM', {'Mood': 'Ind', 'Number': 'Sing', 'Person': '3', 'Tense': 'Pres', 'VerbForm': 'Fin', 'Voice': 'Act'}, 's0.w2', 'cop'), ('।', '।', 'PUNCT', 'SYM', {}, 's0.w2', 'punct')]
+        self.assertEqual(self._voc("hi", "पानी काफ़ी नहीं है।", rows, "काफ़ी"), "enough")
+        rows = [('उसने', 'वह', 'PRON', 'PRP', {'Case': 'Acc,Erg', 'Number': 'Sing', 'Person': '3', 'PronType': 'Prs'}, 's0.w5', 'nsubj'),
+                ('सारा', 'सारा', 'DET', 'QF', {'Case': 'Nom', 'Gender': 'Masc', 'Number': 'Sing'}, 's0.w4', 'det'),
+                ('खाना', 'खाना', 'NOUN', 'NN', {'Case': 'Nom', 'Gender': 'Masc', 'Number': 'Sing', 'Person': '3'}, 's0.w5', 'obj'),
+                ('खा', 'खा', 'VERB', 'VM', {}, None, 'root'), ('लिया', 'ले', 'AUX', 'VAUX', {'Aspect': 'Perf'}, 's0.w4', 'aux'), ('।', '।', 'PUNCT', 'SYM', {}, 's0.w4', 'punct')]
+        self.assertEqual(self._voc("hi", "उसने सारा खाना खा लिया।", rows, "सारा"), "all")
+        rows = [('इतने', 'इतना', 'DET', 'QF', {'Gender': 'Masc', 'Number': 'Plur'}, 's0.w3', 'det'),
+                ('सारे', 'सारा', 'DET', 'QF', {'Case': 'Nom', 'Gender': 'Masc', 'Number': 'Plur'}, 's0.w3', 'det'),
+                ('लोग', 'लोग', 'NOUN', 'NN', {'Case': 'Nom', 'Gender': 'Masc', 'Number': 'Plur', 'Person': '3'}, 's0.w4', 'nsubj'),
+                ('आए', 'आ', 'VERB', 'VM', {'Aspect': 'Perf', 'Gender': 'Masc', 'Number': 'Plur', 'VerbForm': 'Part', 'Voice': 'Act'}, None, 'root'), ('।', '।', 'PUNCT', 'SYM', {}, 's0.w4', 'punct')]
+        self.assertEqual(self._voc("hi", "इतने सारे लोग आए।", rows, "इतने"), "so much")
+        self.assertEqual(self._voc("hi", "इतने सारे लोग आए।", rows, "सारे"), "much (इतने सारे: so much, so many)")
+        rows = [('वे', 'वह', 'PRON', 'PRP', {'Case': 'Nom', 'Number': 'Plur', 'Person': '3', 'PronType': 'Prs'}, 's0.w3', 'nsubj'),
+                ('इतने', 'इतना', 'DET', 'QF', {'Case': 'Nom', 'Gender': 'Masc', 'Number': 'Plur'}, 's0.w3', 'det'),
+                ('लोग', 'लोग', 'NOUN', 'NN', {'Case': 'Nom', 'Gender': 'Masc', 'Number': 'Plur', 'Person': '3'}, None, 'root'),
+                ('थे', 'था', 'AUX', 'VM', {'Gender': 'Masc', 'Mood': 'Ind', 'Number': 'Plur', 'Tense': 'Past', 'VerbForm': 'Fin', 'Voice': 'Act'}, 's0.w3', 'cop'), ('।', '।', 'PUNCT', 'SYM', {}, 's0.w3', 'punct')]
+        self.assertEqual(self._voc("hi", "वे इतने लोग थे।", rows, "इतने"), "so many")
+
     def test_persian_object_pronoun_and_such(self):
         rows = [('من', 'من', 'PRON', 'PRO', {'Number': 'Sing', 'Person': '1', 'PronType': 'Prs'}, 's0.w4', 'nsubj'),
                 ('وی', 'وی', 'PRON', 'PRO', {'Number': 'Sing', 'Person': '3', 'PronType': 'Prs'}, 's0.w4', 'obj'),
