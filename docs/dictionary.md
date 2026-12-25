@@ -187,8 +187,18 @@ or any other download.
   ```
   owndict.have   {}                                        -> {"ok", "files": [{"key", "file", "size", "mtime", "meta"}]}
   owndict.digest {"key"}                                   -> {"ok", "key", "size", "sha256"}   (of the file as it is now)
-  owndict.blob   {"id": key, "inner": file, "offset", "length"} -> {"ok", "size", "chunk": sha256 of the bytes}, the bytes
+  owndict.blob   {"id": key, "inner": file, "offset", "length", "sha"} -> {"ok", "size", "chunk": sha256 of the bytes}, the bytes
+                                                         ({"ok": false, "error": "changed"} where the file is no longer that one)
   ```
+
+  **What a giver answers.** Only a paired partner, over the pairing's mutual TLS (`lib/syncroutes.py` answers no one
+  else). Only for the own-language dictionaries the registry declares: the key is looked up in that list and the
+  path is the registry's; nothing from a request (key, file name, offset) is ever joined into a path, and anything
+  else ("../config/x", an unknown key, another file name) answers `not found`. Only where the giver **accepts jobs
+  from paired devices** (`syncjobs.switches()["accept"]`, Settings → Devices): the same switch, no new one; off,
+  `owndict.have` answers `ok: false` and the other two give nothing. `owndict.blob` carries the stated `sha`: the
+  giver gives a piece only of the file the digest was stated for (its size and time unchanged since), so a file
+  rebuilt or updated there while it is copied ends the copy, in words, and nothing mixed is kept.
 
   `meta` is the built file's own meta table: `name`, `source`, `licence`, `url`, `revision`, `sha256` (of the dump it
   was built from), `built`, `rules`, `language`, `format`. A giving install registers the ops at start
@@ -197,7 +207,8 @@ or any other download.
   piece checked by its own sha256. Then the whole file is checked against the digest the giving computer stated, and
   opened read-only: its meta must name this language and this source as this install declares them (`language`,
   `format`, `licence` equal to the declared credit's), and its `rules` must be at least this install's `OWN_RULES`.
-  SQLite's `quick_check` must pass. Only then is it moved into `dict/` (`os.replace`, or a copy to a name the door
+  SQLite's `quick_check` must pass. The room is asked before the first piece: the rest of the `.part`, and the
+  file itself as well where `dict/` is on another disk than the sync home; too little is refused in words. Only then is it moved into `dict/` (`os.replace`, or a copy to a name the door
   never reads and then `os.replace` where the two folders are on different disks). A file built by older rules is
   refused in words: "<computer>'s copy was built by older rules (1; this Parseh reads 2): update it there, or get it
   from its source". A damaged file is dropped and nothing is written to `dict/`.
