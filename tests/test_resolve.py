@@ -330,6 +330,61 @@ class TheEnginesFormRowKeepsItsPartOfSpeech(Own):
         self.assertEqual(self.heads("الكتاب"), ["كِتَاب"])
 
 
+class AWordWrittenBareIsTheEntryWrittenSo(Own):
+    """A step that reaches a word written bare -- the stem the peel leaves, the head a bilingual form row names -- meets,
+    through the fold, every entry of the same letters: the one written exactly so and those that carry marks the word
+    does not (vowel signs, a sukun).  Where one is written exactly so, the marked ones are other words: Persian دلمان
+    is دل, heart, never دُل, bucket; رفتم, a form of رفتن, to go, never رُفْتَن, to sweep (Persian's record, open causes of
+    12-25).  Where none is written so, the marked ones answer, as before; the form itself as written is not touched."""
+
+    def setUp(self):
+        super().setUp()
+        import analyzer
+        import sqlite3
+        p = mock.patch.object(analyzer, "available", return_value=False)
+        p.start()
+        self.addCleanup(p.stop)
+        resolve._LEMMAS.clear()
+        w = owndict.Writer(owndict.path_for("fa.wiktionary"), "fa")
+        for word, pos in (("دل", "noun"), ("دُل", "noun"), ("سَر", "noun"), ("رفتن", "verb"), ("رُفْتَن", "verb"),
+                          ("خُفْتَن", "verb")):
+            w.add({"word": word, "pos": pos, "senses": [sense("معنی.")]})
+        w.close({"name": "Persian Wiktionary", "rules": "2", "language": "fa"})
+        self.engine = sqlite3.connect(":memory:")
+        self.engine.executescript(
+            "CREATE TABLE entry (id INTEGER PRIMARY KEY, headword TEXT, pos TEXT);"
+            "CREATE TABLE form (form TEXT, entry_id INTEGER, note TEXT);"
+            "INSERT INTO entry VALUES (1, 'رفتن', 'verb'), (2, 'خفتن', 'verb');"
+            "INSERT INTO form VALUES ('رفتم', 1, 'first-person past'), ('خفتم', 2, 'first-person past');")
+        self.own = sqlite3.connect(owndict.path_for("fa.wiktionary"))
+        self.x = owndict.declared("fa.wiktionary")[1]
+
+    def heads(self, form):
+        return sorted(c["headword"] for c in resolve.find("fa", form, analyze=False, sources=["fa.wiktionary"]))
+
+    def test_the_stem_the_peel_leaves(self):
+        self.assertEqual(self.heads("دلمان"), ["دل"])
+        self.assertEqual(self.heads("سرمان"), ["سَر"])          # none written so: the marked one answers
+
+    def test_the_head_a_bilingual_form_row_names(self):
+        got = lambda f: [c["headword"] for c in resolve._forms("fa", "fa.wiktionary", "own", self.x, self.own, f,
+                                                                 self.engine, [])]
+        self.assertEqual(got("رفتم"), ["رفتن"])
+        self.assertEqual(got("خفتم"), ["خُفْتَن"])            # none written so: the marked one answers
+
+    def test_the_form_itself_as_written_is_not_touched(self):
+        self.assertEqual(self.heads("دل"), ["دل", "دُل"])
+
+    def test_only_where_the_editions_data_says_its_titles_are_bare(self):
+        # lib/lang/fa.ownwiki.json "bare_title_is_its_word"; an edition that titles words with their marks (Arabic)
+        # says nothing, and its lookup is unchanged
+        self.assertTrue(resolve.written_so("fa"))
+        for code in ("ar", "hi", "ca", "zh", "it"):
+            self.assertFalse(resolve.written_so(code), code)
+        with mock.patch.dict(resolve._WRITTEN_SO, {"fa": False}):
+            self.assertEqual(self.heads("دلمان"), ["دل", "دُل"])
+
+
 class ALowercaseFormPrefersLowercaseHeadwords(Own):
     """French c'est is est, never the abbreviation EST; qu'on is on, never ON; n'as-tu is as, never the commune As (the
     read of 12-25: 21 of 21 French wrong, every one a capitalised entry reached by the fold).  A form written without

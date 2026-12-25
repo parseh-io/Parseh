@@ -241,6 +241,37 @@ def _marks_only(a, b):
     return a != b and base(a) == base(b)
 
 
+_WRITTEN_SO = {}
+
+
+def written_so(code):
+    """Does the language's own dictionary title a word bare, so that a title carrying marks is ANOTHER word?
+    lib/lang/<code>.ownwiki.json's "bare_title_is_its_word" (the Persian Wiktionary: دل, heart, beside دُل, bucket).
+    An edition that titles its words with their marks (the Arabic Wiktionary) says nothing, and nothing changes."""
+    base = code.split("-")[0]
+    if base not in _WRITTEN_SO:
+        p = os.path.join(HERE, "lang", "%s.ownwiki.json" % base)
+        d = {}
+        if os.path.exists(p):
+            with open(p, encoding="utf-8") as fh:
+                d = json.load(fh)
+        _WRITTEN_SO[base] = d.get("bare_title_is_its_word") is True
+    return _WRITTEN_SO[base]
+
+
+def _written_so(code, kind, word, cands):
+    """The candidates a step's bare word (the peel's stem, a bilingual form row's head) meets in an own source whose
+    titles are bare (written_so): where one is written EXACTLY as the word, those that differ from it only by marks
+    the word does not carry (Persian دُل beside دل) are other words and give way; where none is, all stay.  Another
+    spelling (a letters variant, another case) stays."""
+    if kind != "own" or not written_so(code):
+        return cands
+    n = lambda t: unicodedata.normalize("NFC", t or "")
+    if not any(n(cd["headword"]) == n(word) for cd in cands):
+        return cands
+    return [cd for cd in cands if not _marks_only(n(cd["headword"]), n(word))]
+
+
 def _cand(src, eid, head, how, depth):
     return {"source": src, "id": eid, "headword": head, "how": how, "depth": depth}
 
@@ -336,10 +367,11 @@ def _forms(code, key, kind, x, c, form, engine, how0):
                 if got:
                     spelt = "; spelled %s here: %s" % (v, why)
                     break
+        # of the entries of the head's part of speech, the one written exactly as the head (_written_so)
+        if hp:
+            got = [cnd for cnd in got if _pos_of(kind, c, cnd, None) in ("", hp)]
+        got = _written_so(code, kind, h, got)
         for cnd in got:
-            cp = _pos_of(kind, c, cnd, None) if hp else ""
-            if hp and cp and cp != hp:
-                continue
             if cnd["id"] not in seen:
                 seen.add(cnd["id"])
                 cnd["how"] = how0 + [_step("bilingual-form", "form of %s%s%s" % (
@@ -582,7 +614,8 @@ def find(code, form, *, sources=None, variety=None, analyze=True, forms_too=Fals
         for r in (_safe_routes(form, L) if known else _affix_routes(form, L)):
             ok = _pos_check(r, kind, c, engine)
             seen = _written(code, key, kind, x, c, r.form, [])
-            got = ok(seen) if seen else ok(_forms(code, key, kind, x, c, r.form, engine, []))
+            # of the entries the rule allows, the one written exactly as the stem left (_written_so)
+            got = _written_so(code, kind, r.form, ok(seen)) if seen else ok(_forms(code, key, kind, x, c, r.form, engine, []))
             if got and seen and forms_too and kind == "own":
                 # the word left keeps its source's own form rows, as the word itself does (c'est: est and être)
                 ids = {cd["id"] for cd in got}
