@@ -78,6 +78,46 @@ def pointers(code):
     return _POINTERS[base]
 
 
+_DERIVED = {}
+
+
+def derived(code):
+    """The language's derived heads, from lib/lang/<code>.lookup.json's "derived": [{"ends", "add", "label"}] -- a
+    head that ends in `ends` and whose spelling + `add` is an entry of the same source (Turkish olma -> olmak) gives
+    that entry FIRST, with the label ("a verbal noun of {to}"), and keeps its own after it (the coordinator's ruling
+    4, 12-25: where both the verbal noun and the verb exist, the verb is preferred).  A class, never a word list."""
+    base = code.split("-")[0]
+    if base not in _DERIVED:
+        p = os.path.join(HERE, "lang", "%s.lookup.json" % base)
+        rows = []
+        if os.path.exists(p):
+            with open(p, encoding="utf-8") as fh:
+                rows = [r for r in json.load(fh).get("derived") or () if r.get("ends") and "label" in r]
+        _DERIVED[base] = rows
+    return _DERIVED[base]
+
+
+def _derived(code, key, kind, x, c, cands):
+    """The entries the found heads derive from, each put before the head it derives (see derived())."""
+    rows = derived(code) if kind != "engine" else []
+    if not rows:
+        return cands
+    out, seen = [], {cd["id"] for cd in cands}
+    for cd in cands:
+        h = cd["headword"] or ""
+        for r in rows:
+            if h.endswith(r["ends"]) and len(h) > len(r["ends"]):
+                to = h + r.get("add", "")
+                for v in _written(code, key, kind, x, c, to, []):
+                    if v["id"] not in seen and v["headword"] == to:
+                        seen.add(v["id"])
+                        out.append(dict(v, depth=cd["depth"],
+                                        how=cd["how"] + [_step("derived", r["label"].replace("{to}", to))]))
+                break
+        out.append(cd)
+    return out
+
+
 # ---------------------------------------------------------------- the sources
 
 def _sources(code, sources):
@@ -301,7 +341,7 @@ def find(code, form, *, sources=None, variety=None, analyze=True):
                     break
         if got:
             known = known or min(cd["depth"] for cd in got) <= FORM
-            best[key] = _pointed(code, key, kind, x, c, got)
+            best[key] = _derived(code, key, kind, x, c, _pointed(code, key, kind, x, c, got))
     if not known and engine is not None:
         known = bool(_engine_heads(engine, form) or _engine_form_heads(engine, form))
     if not known:
@@ -314,8 +354,8 @@ def find(code, form, *, sources=None, variety=None, analyze=True):
                     continue
                 got = _written(code, key, kind, x, c, r.form, []) or _forms(code, key, kind, x, c, r.form, engine, [])
                 if got:
-                    best[key] = _pointed(code, key, kind, x, c, [
-                        dict(cd, depth=PEEL, how=cd["how"] + [_step("peel", r.how)]) for cd in got])
+                    best[key] = _derived(code, key, kind, x, c, _pointed(code, key, kind, x, c, [
+                        dict(cd, depth=PEEL, how=cd["how"] + [_step("peel", r.how)]) for cd in got]))
                     break
     return [cd for key, _kind, _x, _c in srcs for cd in best.get(key, ())]
 

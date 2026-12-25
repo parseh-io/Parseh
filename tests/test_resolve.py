@@ -78,6 +78,27 @@ class Persian(Own):
             self.assertEqual(got("میدهد"), [(9, "دادن", 2, "form-row")])
             self.assertEqual(got("هیچ"), [])
 
+    def test_a_derived_head_puts_the_word_it_comes_from_first_and_says_so(self):
+        # the coordinator's ruling 4 (Turkish -mA): a head that ends as the data says and whose base (+ "add") is an
+        # entry of the same source gives that entry first, labelled, and keeps its own second; data, not a word list
+        rows = [{"ends": "ن", "add": "ی", "label": "a verbal noun of {to}"}]
+        with mock.patch.object(resolve, "derived", return_value=rows):
+            got = resolve.find("fa", "می" + ZW + "دهد", analyze=False)       # a form row of دادن
+            # دادن + ی is no entry: nothing is added
+            self.assertEqual([c["headword"] for c in got], ["دادن"])
+        os.remove(owndict.path_for("fa.wiktionary"))
+        w = owndict.Writer(owndict.path_for("fa.wiktionary"), "fa")
+        for word in ("خوردن", "خوردنی"):
+            w.add({"word": word, "pos": "noun", "senses": [sense("خوراک.")]})
+        w.form("خوردنش", "خوردن", ["possessive"])
+        w.close({"name": "Persian Wiktionary", "rules": "2", "language": "fa"})
+        resolve._LEMMAS.clear()
+        with mock.patch.object(resolve, "derived", return_value=rows):
+            got = resolve.find("fa", "خوردنش", analyze=False)
+        self.assertEqual([(c["headword"], c["how"][-1]["step"], c["how"][-1]["detail"]) for c in got],
+                         [("خوردنی", "derived", "a verbal noun of خوردنی"), ("خوردن", "form-row",
+                                                                             got[1]["how"][-1]["detail"])])
+
     def test_a_pointer_leads_to_the_entry_it_names_and_keeps_its_own(self):
         # «جِ قانون»: the plural's own line stays, and قانون is reached from it
         self.assertEqual(self.found("قوانین"), [("fa.wiktionary", "قوانین", 0, ["as-written"]),
