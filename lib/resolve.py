@@ -1030,7 +1030,8 @@ def shown_order(code, form, entries):
     an article, a pronoun, an auxiliary, a particle), the entries of that lemma and class first (Spanish y, the
     conjunction before the letter; Italian sono, essere the verb before sono the noun); (2) a letter's entry (one
     character) after every word's; (3) an entry written as the word before one reached through a spelling that
-    changes more than its capitals (Persian از before آز), the two trading places only with each other.  An
+    changes more than its capitals (Persian از before آز), the two trading places only with each other, and a
+    spelling of marks alone before one that changes a letter (امّا before آما).  An
     abbreviation's entry, and a letter's name where the language's rules say how one reads ("letter_name"), go with
     the letters (M12).  Otherwise
     the order find gave."""
@@ -1071,7 +1072,12 @@ def shown_order(code, form, entries):
         if "spelling" not in steps:
             return None if "as-written" not in steps or len(steps) > 1 else 0
         hw = e.get("headword") or ""
-        return None if hw.casefold() == form.casefold() else 1
+        if hw.casefold() == form.casefold():
+            return None
+        # a spelling that only adds or takes off marks (Persian امّا for اما) before one that changes a letter (آما,
+        # the madda fold: M17, the read of seed 1233)
+        bare = lambda t: "".join(ch for ch in unicodedata.normalize("NFC", t) if unicodedata.category(ch) != "Mn")
+        return 0.5 if bare(hw).casefold() == bare(form).casefold() else 1
     for group in dict.fromkeys(rank(e) for e in got):       # within one rank only: (1) and (2) come first
         slots = [k for k, e in enumerate(got) if rank(e) == group and spelled(e) is not None]
         part = sorted((got[k] for k in slots), key=spelled)

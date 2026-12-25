@@ -790,7 +790,8 @@ class TheDoorShowsTheWordAsItsClassReadsIt(TheAnalyzersReadingOfTheWordAsItselfC
     ROWS = (("es", (("y", "sym"), ("y", "cconj"), ("y", "adv")), ()),
             ("it", (("sono", "noun"), ("essere", "noun"), ("essere", "verb"), ("sapere", "noun"), ("sapere", "verb")),
              (("sono", "essere"),)),
-            ("fa", (("آز", "noun"), ("از", "adp"), ("اگر", "sym"), ("آگر", "noun")), ()),
+            ("fa", (("آز", "noun"), ("از", "adp"), ("اگر", "sym"), ("آگر", "noun"), ("آما", "noun"), ("امّا", "sym")),
+             ()),
             ("de", (("Schule", "noun"), ("schulen", "verb")), (("schule", "schulen"),)))
 
     def door(self, code, form, on=True, quoted=True):
@@ -805,6 +806,11 @@ class TheDoorShowsTheWordAsItsClassReadsIt(TheAnalyzersReadingOfTheWordAsItselfC
 
     def test_as_written_before_a_spelling(self):
         self.assertEqual(self.door("fa", "از"), [("از", "adp"), ("آز", "noun")])
+
+    def test_a_spelling_of_marks_alone_before_one_that_changes_a_letter(self):
+        # M17 (the read of seed 1233): اما typed alone, امّا (the same letters, a shadda added) before آما (the madda
+        # fold: another letter)
+        self.assertEqual(self.door("fa", "اما"), [("امّا", "sym"), ("آما", "noun")])
 
     def test_a_capital_is_no_spelling_the_door_can_tell(self):
         # schule typed in lower case: Schule (its capital folded) keeps its place before a form row
@@ -851,6 +857,7 @@ class AnAbbreviationOrALettersNameAfterEveryWord(TheDoorShowsTheWordAsItsClassRe
 
     test_a_conjunction_before_the_letter = test_an_auxiliary_by_its_verb = test_as_written_before_a_spelling = None
     test_a_capital_is_no_spelling_the_door_can_tell = test_a_word_tagged_as_a_symbol_is_no_letter = None
+    test_a_spelling_of_marks_alone_before_one_that_changes_a_letter = None
     test_a_content_word_keeps_the_dictionarys_order = test_the_lexicon_and_the_established_lookup_keep_the_order = None
 
 
