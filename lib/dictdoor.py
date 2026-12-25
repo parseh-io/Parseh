@@ -425,7 +425,7 @@ def _sentences(e):
 def entry(code, eid, to=""):
     od = _owndict()
     code = base_code(code)
-    e = od.entry(code, eid)            # the senses in the page's order: the entry as the dictionary has it
+    e = any_entry(code, eid)           # the senses in the page's order: the entry as the dictionary has it
     if e is None:
         raise DoorError("No such entry here: %s" % eid, 404)
     e = dict(e)
@@ -437,13 +437,32 @@ def entry(code, eid, to=""):
                   for u in _one_each(od.units(code, e["headword"])) if u["id"] != eid and u["source"] == sid][:UNITS_MAX]
     e["sentences"] = _sentences(e)
     ss = sources(code)
-    e["source"] = next((s for s in ss if s["id"] == sid), {"id": sid})
+    if e.get("online"):                # an online dictionary's entry: its source, its link and the day it was asked
+        o = e["online"]
+        e["source"] = {"id": sid, "name": "%s (online)" % o["name"], "licence": "", "url": o["link"],
+                       "credit": o["credit"], "online": True, "day": o["day"]}
+    else:
+        e["source"] = next((s for s in ss if s["id"] == sid), {"id": sid})
     e["elsewhere"] = elsewhere(code, e["headword"], eid, ss)
     k = _read(code, eid)
     e["kept"] = {"translation": (k.get("translation") or {}).get(e["to"], {}),
                  "gloss": (k.get("gloss") or {}).get(e["to"], {})}
     e["review"] = review_state(e) if REVIEW_SKILL else None
     return e
+
+
+def any_entry(code, eid):
+    """An entry by id: an installed dictionary's (owndict), or one fetched from an online dictionary and kept on this
+    install ("online.<key>:<word>", lib/onlinedict.py) -- None where there is none."""
+    import onlinedict
+    p = onlinedict.parse_id(eid)
+    if p is None:
+        return _owndict().entry(code, eid)
+    key, word, path = p
+    d = onlinedict.kept(code, key, word, path)
+    if not d or d.get("state") != "entry":
+        return None
+    return onlinedict.as_entry(code, key, d)
 
 
 def elsewhere(code, headword, eid, ss=None):
@@ -459,6 +478,16 @@ def elsewhere(code, headword, eid, ss=None):
         es = [_brief(x) for x in hits if _src_of(x) == src["id"]]
         if es:
             out.append({"source": src["id"], "name": src["name"], "licence": src["licence"], "entries": es})
+    # an online dictionary's answer for the headword, where one was fetched before (nothing is asked here)
+    import onlinedict
+    if onlinedict.switched_on():
+        for r in onlinedict.rows(code):
+            d = onlinedict.kept(code, r["key"], headword)
+            if d and d.get("state") == "entry":
+                x = onlinedict.as_entry(code, r["key"], d)
+                if x["id"] != eid:
+                    out.append({"source": x["source"], "name": "%s (online)" % r["name"], "licence": "",
+                                "entries": [_brief(x)]})
     return out
 
 
@@ -466,6 +495,8 @@ def elsewhere(code, headword, eid, ss=None):
 
 def _file(code, eid):
     safe = re.sub(r"[^A-Za-z0-9._-]", "-", eid)
+    if eid.startswith("online."):       # an online entry's id holds the word: two words never share a file
+        safe = "%s-%s" % (safe[:60], hashlib.sha256(eid.encode("utf-8")).hexdigest()[:16])
     return os.path.join(STORE or os.path.join(_AT["root"], "dictionary"), code, safe + ".json")
 
 
@@ -492,7 +523,7 @@ def keep(code, eid, to, kind, items):
     if kind not in ("translation", "gloss"):
         raise DoorError("Keep a translation or a gloss.")
     code = base_code(code)
-    e = _owndict().entry(code, eid)
+    e = any_entry(code, eid)
     if e is None:
         raise DoorError("No such entry here: %s" % eid, 404)
     hashes = {x["hash"] for x in _sentences(e)}
@@ -609,7 +640,7 @@ def gloss(code, eid, to, keys=None):
     if on_device():
         raise DoorError("Parseh glosses nothing on this device: send it to a paired computer.", 409)
     code = base_code(code)
-    e = _owndict().entry(code, eid)
+    e = any_entry(code, eid)
     if e is None:
         raise DoorError("No such entry here: %s" % eid, 404)
     have = (_read(code, eid).get("gloss") or {}).get(to, {})
@@ -656,7 +687,7 @@ def send(code, eid, to, kind, computer, keys=None):
         raise DoorError("Only translating is sent from here yet: glossing waits for the gloss job.", 409)
     import wordsafter
     code = base_code(code)
-    e = _owndict().entry(code, eid)
+    e = any_entry(code, eid)
     if e is None:
         raise DoorError("No such entry here: %s" % eid, 404)
     have = (_read(code, eid).get("translation") or {}).get(to, {})
@@ -792,6 +823,8 @@ def route(h, method, path, glossed=None, root=None):
     glossed = glossed or (lambda: {})
     if root:
         _AT["root"] = root
+        import onlinedict
+        onlinedict._AT["root"] = root
     try:
         if path == BASE:
             return h._redirect(BASE + "/")
@@ -825,8 +858,8 @@ def _q(h):
     return {k: v[0] for k, v in parse_qs(urlsplit(h.path).query).items()}
 
 
-GETS = ("langs", "search", "entry", "where", "follow", "copies", "copying")
-POSTS = ("keep", "gloss", "send", "cancel", "copy", "stop")
+GETS = ("langs", "search", "entry", "where", "follow", "copies", "copying", "online")
+POSTS = ("keep", "gloss", "send", "cancel", "copy", "stop", "ask", "online-switch")
 
 
 def _api(h, method, what, glossed):
@@ -848,6 +881,26 @@ def _api(h, method, what, glossed):
     to = str(a.get("to") or "") or (default_to(lang, glossed()) if lang in languages.LANGS else "en")
     if what == "langs":
         return h.send_json({"ok": True, "langs": langs(glossed()), "device": on_device()})
+    # online dictionaries (lib/onlinedict.py, docs/dictionary.md "Online dictionaries"): asked on a press only
+    if what == "online-switch":
+        import onlinedict
+        return h.send_json({"ok": True, "on": onlinedict.set_switch(body.get("on") is not False)})
+    if what in ("online", "ask"):
+        import onlinedict
+        if what == "online":
+            code = base_code(lang) if lang in languages.LANGS else ""
+            word = q.get("q", "")
+            rows = onlinedict.rows(code) if code else []
+            return h.send_json({"ok": True, "on": onlinedict.switched_on(), "rows": [
+                dict(r, kept=onlinedict.kept(code, r["key"], word) if word else None) for r in rows]})
+        if lang not in languages.LANGS:
+            return h.send_json({"ok": False, "error": "Which language?"}, 400)
+        d = onlinedict.ask(base_code(lang), str(body.get("key") or ""), str(body.get("word") or ""),
+                           str(body.get("path") or "") or None, body.get("again") is True)
+        if d.get("state") == "entry":
+            d["id"] = onlinedict.entry_id(base_code(lang), str(body.get("key") or ""), d.get("word") or "",
+                                          d.get("path") or None)
+        return h.send_json(dict(d, ok=True))
     # a copy from a paired computer (lib/owncopy.py, docs/dictionary.md "A copy from a paired computer")
     if what in ("copying", "copy", "stop"):
         import owncopy

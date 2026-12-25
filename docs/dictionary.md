@@ -112,6 +112,55 @@ within the software itself"* — every source is another dictionary, never a fal
   `elsewhere: [{"source", "name", "licence", "entries"}]`.
 - Driven on Turkish *ev* and *evler*, in Wiktionary and KeNet: `TODOs/a0.8.7-dictdoor/shots/sources/`.
 
+## Online dictionaries
+
+The owner, 2026-12-25, verbatim: *"I have decided also how to fix the dehkhoda usage within dictdoor; instead of
+installing the dictionary (the dictdoor will use the wikitionary entries for persian mainly) for the lacking words
+that are instead present in the dehkhoda dictionary, it just connects to https://dehkhoda.ut.ac.ir/en/dictionary
+for that specific research and downloads the content for that specific word and uses it for it's translation and
+glossing, that is a fair use of their platform, of course that means it only works when connected online. This idea
+can be reused for the other languages if there is a similar situation with a very good official dictionary that we
+cannot download but that we can search online (some of them will even have APIs) this only concerns the
+dictdoor"* — and then: *"no actually give the option also when the wikitionary entry is present and the same
+always, this is not a fallback, is another supported dictionary"*.
+
+**The owner's choice of sources, 2026-12-25 ("The recommended set")**, beside Dehkhoda: Turkish, the Güncel Türkçe
+Sözlük of the Türk Dil Kurumu (sozluk.gov.tr, its `gts?ara=<word>` JSON); French, the Trésor de la langue française
+informatisé (cnrtl.fr/definition/<word>); Catalan, the DCVB (dcvb.iec.cat/results.asp?word=<word>); Arabic, the
+Doha Historical Dictionary (dohadictionary.org/dictionary/<word>: the vowelled spelling opens the entry, an
+unvowelled word gives a list of matches, shown under the dictionary's name for the person to press one). No other
+online dictionary is used. Chinese's Ministry dictionary is a download: an installed dictionary of the dict lane.
+
+**Dehkhoda waits.** On 2026-12-25 its site answered Parseh's one request with a CAPTCHA page (ArvanCloud's "Checking
+your browser…"): a program cannot read it, and Parseh does not try to get past a CAPTCHA. It has no row until the
+owner chooses what to do (the coordinator's question of 2026-12-25).
+
+- **Data, not code.** `lib/onlinedicts.json` holds a row per dictionary: key, language, the name shown, who made it,
+  the credit, how to ask (`kind`), the address asked, the link to the word's page, and what the reader looks for.
+  `lib/onlinedict.py` has one reader per kind of answer: `json` (TDK), `page` (the entry in the page, or in a JSON
+  state inside it: TLFi, DCVB), `list` (an entry, or a list of matching entries each with its own address: Doha).
+- **Another dictionary, never a fallback.** A search shows a block for each online dictionary of the language beside
+  the installed ones, always, whether or not they have the word: "Look up <word> in <name>".
+- **Asked only on the press**: one request for that word. Nothing is asked before a press, by a search, an entry
+  page, a translation or a gloss, and never in a loop, for a list, from the engine, the Words door or a build. A
+  list's match is asked only when it is pressed.
+- **Its answer is an entry of its own**, `online.<key>:<word>`, with its source, the credit, the link to the word's
+  page and the day it was asked, and its own **Translate** and **Gloss with Parseh**. When an installed dictionary
+  has the word too, both are shown, each in its own right.
+- **Kept on this install only** (`<root>/dictionary/online/`): a word fetched before is shown from there with
+  **Fetch again**. In no pack, export, copy or sync.
+- **A word the site does not have** is said so ("<name> has no entry for <word>") and remembered for a day.
+- **An answer it cannot read fails closed**: "Parseh could not read the answer", with the link to the page. Nothing
+  is guessed, and nothing that failed is kept.
+- **Offline** the block stays; a press says at once, in words, that the dictionary is online and cannot be reached
+  now (a deadline of `WAIT`, 12 s). It never spins.
+- **One switch**, "Look words up in online dictionaries", on by default (`config/online-dictionaries.json`; shown on
+  the door's home, and offered to the pages lane for Settings). Off, no block is shown and nothing leaves the install.
+- **On a device** the device asks the site itself (its own serve.py): no job is sent.
+- The routes: `GET /dictionary/api/online?lang=&q=` → `{"on", "rows": [{key, name, by, credit, kind, kept}]}`;
+  `POST /dictionary/api/ask {"lang", "key", "word", "path"?, "again"?}` → the answer (`state` entry | list | absent |
+  unreadable | offline | off); `POST /dictionary/api/online-switch {"on"}`.
+
 ## An entry
 
 `GET /dictionary/api/entry?lang=<code>&id=<entry id>` gives the Entry of `owndict.entry(code, id)`

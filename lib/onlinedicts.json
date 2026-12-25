@@ -1,0 +1,31 @@
+{
+  "about": "Online dictionaries the Dictionary door may ask, one word on a person's press (docs/dictionary.md \"Online dictionaries\"). The owner's choice of 2026-12-25 (\"The recommended set\"): these four; Persian's Dehkhoda waits for his choice (its site answers a program with a CAPTCHA). A row: key, the language, the name shown, who made it, the credit, how to ask (kind: json | page | list), the address asked (ask, {word} the word, percent-encoded), the link to the word's own page (page), and what the reader looks for (read). Nothing here is fetched before a press, and nothing fetched leaves the install.",
+  "dicts": [
+    {"key": "tdk", "lang": "tr", "name": "Güncel Türkçe Sözlük", "by": "Türk Dil Kurumu",
+     "credit": "Güncel Türkçe Sözlük, Türk Dil Kurumu (sozluk.gov.tr)",
+     "kind": "json", "ask": "https://sozluk.gov.tr/gts?ara={word}", "page": "https://sozluk.gov.tr/",
+     "read": {"absent": "error", "headword": "madde", "senses": "anlamlarListe", "definition": "anlam",
+              "labels": "ozelliklerTek", "label": "tam_adi", "examples": "orneklerListe", "example": "ornek",
+              "example_by": "yazar"}},
+    {"key": "tlfi", "lang": "fr", "name": "Trésor de la langue française informatisé", "by": "ATILF (CNRS, Université de Lorraine)",
+     "credit": "TLFi, ATILF - CNRS & Université de Lorraine (cnrtl.fr)",
+     "kind": "page", "ask": "https://www.cnrtl.fr/definition/{word}", "page": "https://www.cnrtl.fr/definition/{word}",
+     "read": {"embedded": {"after": "window.__PINIA__=", "until": "</script>", "list": ["payload", "responses", "*", "content"],
+                           "pick": {"id": "tlfi"}, "html": "content"},
+              "headword": "s-entry", "pos": "s-pos", "item": "s-structure-item", "definition": "s-definition",
+              "example": "s-inline-example"}},
+    {"key": "dcvb", "lang": "ca", "name": "Diccionari català-valencià-balear", "by": "Institut d'Estudis Catalans, Editorial Moll",
+     "credit": "DCVB, Alcover-Moll (dcvb.iec.cat)",
+     "kind": "page", "ask": "https://dcvb.iec.cat/results.asp?word={word}", "page": "https://dcvb.iec.cat/results.asp?word={word}",
+     "encoding": "iso-8859-1",
+     "read": {"entry": "body", "entry_tag": "p", "headword": "title", "split": "||", "example": "estreta",
+              "phrase": "bolditalic"}},
+    {"key": "doha", "lang": "ar", "name": "معجم الدوحة التاريخي للغة العربية", "by": "المركز العربي للأبحاث ودراسة السياسات",
+     "credit": "Doha Historical Dictionary of Arabic, Arab Center for Research and Policy Studies (dohadictionary.org)",
+     "kind": "list", "ask": "https://www.dohadictionary.org/dictionary/{word}", "page": "https://www.dohadictionary.org/dictionary/{word}",
+     "base": "https://www.dohadictionary.org",
+     "read": {"entry": "dictionary_seo-entry", "headword": "dictionary_seo-entry__headword", "pos": "dictionary_seo-entry__root",
+              "item_in": "dictionary_seo-entry__senses", "label": "strong", "example_in": "dictionary_seo-entry__shawahid",
+              "list_marker": "يوجد أكثر من مدخل مطابق", "list_link": "/dictionary/"}}
+  ]
+}
