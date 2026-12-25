@@ -43,7 +43,10 @@ The same three rules apply to every unit, whatever its rule above:
 **Never synced:** caches, `.tmp`, runtimes, models, dictionaries, the working
 files of a build (LaTeX's `.aux`, `.log`, a document's staged fonts and pictures),
 and this device's own settings. **Builds travel** (lane G, below): a computer
-without LaTeX, and a phone, read what another computer built.
+without LaTeX, and a phone, read what another computer built. One exception to
+dictionaries, asked and never synced: a dictionary in its own language may be
+copied from a paired computer by a person's press of "Get it from <computer>"
+(a0.8.7, docs/dictionary.md "A copy from a paired computer").
 
 ## The inventory
 
