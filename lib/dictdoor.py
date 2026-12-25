@@ -221,6 +221,17 @@ def _has_rules(code):
     return False
 
 
+def _inflects(code):
+    """False where the language's lookup rules declare it has no endings at all: "affixes": [] in
+    lib/lang/<code>.lookup.json, as Chinese's ("it does not inflect").  No rules file says nothing: True."""
+    with contextlib.suppress(Exception):
+        import lookup
+        with open(os.path.join(lookup.LANG_DIR, "%s.lookup.json" % code), encoding="utf-8") as f:
+            d = json.load(f)
+        return not (d.get("affixes") == [] and not d.get("nominal_endings"))
+    return True
+
+
 def _has_analyzer(code):
     with contextlib.suppress(Exception):
         import analyzer
@@ -424,15 +435,16 @@ def notice(code):
 
 def missing(code):
     """What would find more where nothing was found: [{"what", "why"}], each in words for the page."""
-    name = languages.get_or_default(code).name
+    name, inflects = languages.get_or_default(code).name, _inflects(code)
     out = []
     if not _has_analyzer(code):
-        out.append({"what": "analyzer", "why": "A linguistic analyzer for %s would read an inflected form as its "
-                    "dictionary word (Settings → Linguistic analysis, on a computer)." % name})
+        out.append({"what": "analyzer", "why": "A linguistic analyzer for %s would read %s (Settings → Linguistic "
+                    "analysis, on a computer)." % (name, "an inflected form as its dictionary word" if inflects
+                                                   else "a longer run as the dictionary words it is made of")})
     if not _has_bilingual(code):
-        out.append({"what": "bilingual", "why": "The %s dictionary of Reading help knows more inflected forms "
-                    "(Settings → Reading help)." % name})
-    if not _has_rules(code):
+        out.append({"what": "bilingual", "why": "The %s dictionary of Reading help knows more %s (Settings → "
+                    "Reading help)." % (name, "inflected forms" if inflects else "words")})
+    if inflects and not _has_rules(code):
         out.append({"what": "endings", "why": "Parseh has no rules for the endings of %s words: only a word "
                     "written as the dictionary writes it, or a form it lists, is found." % name})
     return out

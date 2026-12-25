@@ -70,7 +70,9 @@ Where nothing is found the answer says why, so the page never says only "nothing
 - `nowhere`: the form rows whose lemma has no entry in this file (`{"of": "andare", "tags": "..."}`): "andavo is a
   form of andare, which this dictionary has no entry for";
 - `missing`: the means not installed that would have been tried, each `{"what": "analyzer" | "bilingual" | "endings"
-  | "dictionary", "words": "..."}`, and the page links each to the Settings page that installs it.
+  | "dictionary", "words": "..."}`, and the page links each to the Settings page that installs it. A language
+  whose lookup rules declare no endings (`"affixes": []` in `lib/lang/<code>.lookup.json`, as Chinese's) is told of
+  no inflected forms and has no "endings" line.
 
 3. **The longer entries the word belongs to**: idioms, compound verbs, proverbs (`owndict.units`).
 4. **Headwords that begin with the text**, as suggestions (at most 20).

@@ -68,6 +68,23 @@ class DictionaryDoor(unittest.TestCase):
         self.assertTrue(r["missing"], "nothing found, and nothing said of what would find more")
         self.assertTrue(all(m["why"] for m in r["missing"]))
 
+    def test_what_would_find_more_speaks_of_endings_only_where_the_language_has_them(self):
+        # lib/lang/zh.lookup.json declares "affixes": [] (Chinese does not inflect): no inflected forms, no endings;
+        # Japanese, Persian and Turkish declare their endings; English has no rules file, and says it has none
+        with mock.patch.object(dictdoor, "_has_analyzer", lambda c: False), \
+                mock.patch.object(dictdoor, "_has_bilingual", lambda c: False):
+            said = {c: " ".join(m["why"] for m in dictdoor.missing(c)) for c in ("zh", "ja", "fa", "tr", "en")}
+            what = {c: [m["what"] for m in dictdoor.missing(c)] for c in said}
+        self.assertNotIn("inflected", said["zh"])
+        self.assertNotIn("endings", said["zh"])
+        self.assertEqual(what["zh"], ["analyzer", "bilingual"], "what would find more is still named")
+        self.assertNotIn("endings", said["ja"])
+        for c, name in (("fa", "Persian"), ("tr", "Turkish")):
+            self.assertEqual(said[c], "A linguistic analyzer for %s would read an inflected form as its dictionary "
+                             "word (Settings → Linguistic analysis, on a computer). The %s dictionary of Reading "
+                             "help knows more inflected forms (Settings → Reading help)." % (name, name))
+        self.assertEqual(what["en"], ["analyzer", "bilingual", "endings"])
+
     def test_a_language_with_none_installed(self):
         r = dictdoor.search("tr", "ev")
         self.assertEqual(r["entries"], [])
