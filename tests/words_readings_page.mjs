@@ -6,8 +6,10 @@
 // real hub over tests/words_readings_harness.py's tree.  Each part fails on the page before it:
 //
 //  a) the study page, on a computer and at a phone's width: a Persian sentence's line reads a word by the pack's
-//     reading (besyār), keeps one gap for the word nobody reads, distinct from the answer's gap, and the gap says
-//     what it is on itself (its title); Hide transliterations still hides the whole line
+//     reading (besyār), and the word nobody reads (زیبا) by its letters, drawn as a guess whose sheet says so --
+//     never "…" (a0.8.7: the Words line is the sound line of books and videos, a8417b4a, and that line reads a word
+//     no source has by its letters, glosssound RULE_LETTERS_FOR_A_GAP); the answer's gap stays its own; Hide
+//     transliterations still hides the whole line
 //  b) the pair's page of the Persian pack: how many of its sentences keep such a word, and nothing of an analyzer
 //     (it reads no Persian sound); of the Arabic pack built without the analyzer: the same, and the way to the
 //     analyzer (Settings → Linguistic analysis), which the link opens
@@ -17,7 +19,6 @@ import { hubUp, browserUp, ctxOf, shot, cur } from './lib/words_f_common.mjs';
 
 const env = await hubUp('parseh-wread-', 'tests/words_readings_harness.py');
 const {B} = env;
-const TITLE = 'A word not read: neither the dictionary nor the analyzer gives its own sound.';
 let browser;
 async function part(name, f) {
   console.log(name);
@@ -29,7 +30,7 @@ try {
   await env.api('/words/api/settings', {code: 'fa', gloss: 'en', changes: {direction: 'production'}});
 
   for (const kind of ['desk', 'phone']) {
-    await part(`a) ${kind}: the line reads the pack's reading, and one titled gap for the word nobody reads`, async () => {
+    await part(`a) ${kind}: the line reads the pack's reading, and the word nobody reads by its letters, a guess`, async () => {
       const ctx = await ctxOf(browser, B, kind);
       const page = await ctx.newPage();
       env.watch(page, 'fa study ' + kind);
@@ -38,13 +39,19 @@ try {
       const r = await cur(page);
       check(r.form === 1, `${kind}: a new word is a bank cloze (form ${r.form})`);
       const tl = page.locator('#study-stage .ex-said.ex-card-transliteration');
+      await tl.locator('[data-wd-guess]').first().waitFor({timeout: 10000});
       const line = (await tl.textContent()).trim();
-      check(line === '___ man besyār dar xāne … xāb ast.', `${kind}: the line, word for word under the sentence: ${line}`);
-      const signs = tl.locator('[data-wd-unread]');
-      check(await signs.count() === 1, `${kind}: one sign for the one word nobody reads`);
-      check(await signs.first().getAttribute('title') === TITLE, `${kind}: the sign says what it means, on itself`);
-      check(await signs.first().textContent() === '…', `${kind}: the sign is the gap itself`);
-      check(!/___/.test(await signs.first().textContent()), `${kind}: the answer's gap is another sign`);
+      check(line === '___ man besyār dar xāne zibā xāb ast.', `${kind}: the line, word for word under the sentence: ${line}`);
+      check(await tl.locator('[data-wd-unread]').count() === 0, `${kind}: no "…" left for a word its letters read`);
+      const guess = tl.locator('[data-wd-guess]');
+      check(await guess.count() === 1, `${kind}: one word drawn as a guess`);
+      check((await guess.first().textContent()) === 'zibā', `${kind}: the guess is زیبا's letters, zibā`);
+      check(/^zibā: a guess/.test(await guess.first().getAttribute('aria-label') || ''), `${kind}: it says it is a guess`);
+      if (kind === 'desk') await guess.first().hover(); else await guess.first().tap();
+      const why = await until(() => page.locator('[data-wd-lp-guess]').textContent().catch(() => ''), 5000, 'the sheet');
+      check(why === 'A guess: read by its letters alone: no source has this word', `${kind}: the sheet says why: ${why}`);
+      await page.keyboard.press('Escape');
+      check(!/___/.test(await guess.first().textContent()), `${kind}: the answer's gap is another sign`);
       await page.locator('#study-stage .ex-translit-switch').click();
       check(!(await tl.isVisible()), `${kind}: Hide transliterations hides the line, gap and all`);
       await shot(page, `readings-${kind}`);
