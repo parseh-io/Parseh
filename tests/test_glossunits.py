@@ -4418,5 +4418,36 @@ class PrefixApartInACompound(unittest.TestCase):
         self.assertEqual([(u["words"], u["lemma"]) for u in us if "داند" in u["words"]], [(["نمی", "داند"], "دانستن")])
 
 
+class APeelTheParseContests(unittest.TestCase):
+    """A word the look-up reached only by taking an ending off, which the parse reads whole as its own lemma, is no
+    piece of an entry by the peeled word: «گروه مراقبت بود» is no مراقب بودن (مراقبت, «care», is no مراقب + -at;
+    the database lane's measure of the written entries, 2026-12-25); مراقب itself still is."""
+
+    def setUp(self):
+        needs_dictionaries(self, "fa")
+        if not analyzer.available("fa", syntax=True):
+            self.skipTest("needs the Persian analyzer")
+        import tempfile, written
+        self.dir = tempfile.mkdtemp()
+        self.addCleanup(__import__("shutil").rmtree, self.dir, True)
+        written.write(os.path.join(self.dir, "fa-en.written.tsv"),
+                      [{"head": "مراقب بودن", "pos": "verb", "meanings": ["to look after"]}])
+        for k, v in (("WRITTEN_ENTRIES", True), ("DIR", self.dir)):
+            p = mock.patch.object(written, k, v)
+            p.start()
+            self.addCleanup(p.stop)
+        glossunits._ENTRIES.clear()
+        self.addCleanup(glossunits._ENTRIES.clear)
+
+    def joined(self, s):
+        return [u["lemma"] for u in glossunits.units("fa", s, analysis="auto") if len(u["words"]) > 1]
+
+    def test_a_noun_is_no_peeled_piece(self):
+        self.assertEqual(self.joined("او در گروه مراقبت بود."), [])
+
+    def test_the_piece_itself_still_joins(self):
+        self.assertEqual(self.joined("او همیشه مراقب بود."), ["مراقب بودن"])
+
+
 if __name__ == "__main__":
     unittest.main()

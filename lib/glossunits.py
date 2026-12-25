@@ -2082,6 +2082,18 @@ def _grammar_as_written(chosen, pieces, words, R, pos=""):
     return True
 
 
+def _peel_contested(w, L):
+    """Did the look-up reach the word only by taking an ending off (its via), while the parse reads the whole word
+    as its own lemma, of a part of speech no hit of the peeled word has: the peel a guess the parse says no to
+    (مراقبت NOUN, مراقب only an adjective; خاطرش NOUN keeps خاطر, a noun: از خاطرش رفتن)."""
+    if "taken off" not in (w.get("_via") or ""):
+        return False
+    have = {(h.get("pos") or "") for h in w.get("_hits") or ()}
+    want = {"NOUN": ("noun",), "ADJ": ("adj",), "PROPN": NAME_POS}
+    return any(pw.lemma and lookup._fold(pw.lemma, L) == w["fold"] and (pw.upos or "") in want and
+               not (have & set(want[pw.upos])) for pw in w.get("_parse") or ())
+
+
 def _match_entry(eid, ent, words, keys, R, by_id, parsed, used, open_=False):
     """The entry's pieces over the sentence's words, in order: [(pieces, gaps, linked, rels)] -- each piece a word
     whose folded spelling or one of whose lemmas is the piece; a placeholder any one word."""
@@ -2246,9 +2258,14 @@ def _read(code, sentence, analysis="auto", register=None, gloss="en", endings=Tr
                 ks.add(prep)
         else:
             ks = {w["fold"]} | {lookup._fold(x, L) for x in w["lemmas"]}
+            if _peel_contested(w, L):
+                # A PEEL THE PARSE CONTESTS IS NO PIECE: an ending the look-up guessed off a word the dictionary
+                # lacks, where the parse reads the whole word as its own lemma (مراقبت, «care», is no مراقب + -at:
+                # «گروه مراقبت بود» is no مراقب بودن); the word and the parse's lemma stay its keys
+                ks = {w["fold"]} | {lookup._fold(x, L) for x in plem}
             # A PRONOUN CLITIC ON A PIECE (خوابم برد: خواب بردن, «my sleep took»): the word without it, where an
             # entry of several words has that as a piece
-            for cl in R.get("clitics") or ():
+            for cl in R.get("clitics") or () if not _peel_contested(w, L) else ():
                 if w["fold"].endswith(cl) and len(w["fold"]) - len(cl) >= 2:
                     stem = w["fold"][:-len(cl)]
                     if stem in ents.by_piece:
