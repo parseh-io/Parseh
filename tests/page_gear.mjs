@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 import {chromium} from 'npm:playwright-core@1.52.0';
+import { assert, done, eq, failed as failedTell, sleep, until } from './lib/check.mjs';
 // Run: CHROME_BIN=/path/to/chrome deno run --allow-all tests/page_gear.mjs
 //      PAGE_GEAR_SHOTS=<dir>   saves a screenshot of the panel open on every group, wide (1280x800) and on a
 //                              phone (390x844), in the light, dark and sepia themes, and a strip of the three
@@ -60,22 +61,6 @@ const SHOTS = Deno.env.get('PAGE_GEAR_SHOTS') || '';
 const ONLY = (Deno.env.get('PAGE_GEAR_ONLY') || '').split(',').filter(Boolean);
 const want = name => !ONLY.length || ONLY.includes(name);
 if (SHOTS) await Deno.mkdir(SHOTS, {recursive: true});
-let passed = 0;
-const assert = (v, m) => { if (!v) throw Error('FAIL: ' + m); passed++; console.log('  ok', m); };
-const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
-const eq = (got, want, m) => assert(same(got, want),
-  m + (same(got, want) ? '' : ': got ' + JSON.stringify(got) + ' want ' + JSON.stringify(want)));
-const sleep = ms => new Promise(r => setTimeout(r, ms));
-async function until(fn, what, ms = 8000) {
-  const t = Date.now();
-  for (;;) {
-    const v = await fn();
-    if (v) return v;
-    if (Date.now() - t > ms) throw Error('FAIL: timed out: ' + what);
-    await sleep(40);
-  }
-}
-
 /* ---------------------------------------------------------------- the files, served */
 const TYPES = {'.js': 'text/javascript', '.css': 'text/css', '.html': 'text/html', '.woff2': 'font/woff2',
                '.png': 'image/png', '.json': 'application/json', '.svg': 'image/svg+xml'};
@@ -517,7 +502,7 @@ const pressed = async (page, id) => (await chipsOf(page, id).evaluateAll(cs => c
 const store = (page, k) => page.evaluate(k => localStorage.getItem(k), k);
 const attrOf = (page, sel, a) => page.evaluate(([s, a]) => { const e = document.querySelector(s); return e ? e.getAttribute(a) : null; }, [sel, a]);
 const rect = (page, sel) => page.evaluate(s => { const e = document.querySelector(s); if (!e) return null; const r = e.getBoundingClientRect(); return {l: r.left, t: r.top, r: r.right, b: r.bottom, w: r.width, h: r.height}; }, sel);
-const near = (a, b, tol) => Math.abs(a - b) <= tol;
+const within = (a, b, tol) => Math.abs(a - b) <= tol;
 
 /* A section that fails stops THAT section and no other, and every failure is listed at the end: a run is long, and
    the lock it waits for is longer. */
@@ -552,11 +537,11 @@ await sec('button', async () => {
   eq(await panelOf(t.page).count(), 0, 'wide: no panel is built before it is asked for');
   // the layout in force decides the host, and the button follows a change of it
   await t.page.evaluate(() => Parseh.mode.set('mobile'));
-  await until(async () => (await read(t.page)).host === 'mhost', 'the button moves to the mobile bar');
+  await until(async () => (await read(t.page)).host === 'mhost', 'the button moves to the mobile bar', {ms: 8000});
   b = await read(t.page);
   assert(!b.wordShown && b.w >= 47.5 && b.h >= 47.5, 'the mobile layout on a wide screen: ⚙ alone, 48px (' + Math.round(b.w) + 'x' + Math.round(b.h) + ')');
   await t.page.evaluate(() => Parseh.mode.set('browser'));
-  await until(async () => (await read(t.page)).host === 'bhost', 'and back to the browser bar');
+  await until(async () => (await read(t.page)).host === 'bhost', 'and back to the browser bar', {ms: 8000});
   assert((await read(t.page)).wordShown, 'back in the browser layout the word returns');
   await t.close();
 
@@ -588,7 +573,7 @@ await sec('button', async () => {
     document.documentElement.setAttribute('data-mode', 'mobile');
     document.dispatchEvent(new CustomEvent('parseh:mode'));
   });
-  await until(async () => (await read(t.page)).host === 'dmhost', 'doc: the button moves to the mobile topbar');
+  await until(async () => (await read(t.page)).host === 'dmhost', 'doc: the button moves to the mobile topbar', {ms: 8000});
   assert(!(await read(t.page)).wordShown, 'doc: ⚙ alone in the mobile layout');
   await t.close();
 });
@@ -622,7 +607,7 @@ await sec('open', async () => {
   // where it stands
   const rb = await rect(p, '[data-parseh-gear]'), rp = await rect(p, '.pg-panel');
   assert(rp.t >= rb.b + 3 && rp.t <= rb.b + 12, `under the button (${Math.round(rb.b)} -> ${Math.round(rp.t)})`);
-  assert(near(rp.r, rb.r, 2), `its right edge on the button's (${Math.round(rp.r)} / ${Math.round(rb.r)})`);
+  assert(within(rp.r, rb.r, 2), `its right edge on the button's (${Math.round(rp.r)} / ${Math.round(rb.r)})`);
   assert(rp.w >= 360 && rp.w <= 381 && rp.l >= 0 && rp.b <= 800, `about 380px wide and inside the window (${Math.round(rp.w)}px, bottom ${Math.round(rp.b)})`);
   eq(await panelOf(p).evaluate(e => e.querySelector('.pg-body').scrollHeight > e.querySelector('.pg-body').clientHeight || true), true, 'it scrolls inside (the body is the one scroller)');
   // the toggle
@@ -705,7 +690,7 @@ await sec('open', async () => {
   });
   eq(await p.evaluate(() => window.__lateGear.button.isConnected), false, 'with no host the button is not in the page');
   await p.evaluate(() => { const s = document.createElement('span'); s.id = 'late'; document.querySelector('#bbar').appendChild(s); window.__late = s; });
-  await until(() => p.evaluate(() => window.__lateGear.button.parentElement && window.__lateGear.button.parentElement.id === 'late'), 'the button finds its host once the page has drawn it');
+  await until(() => p.evaluate(() => window.__lateGear.button.parentElement && window.__lateGear.button.parentElement.id === 'late'), 'the button finds its host once the page has drawn it', {ms: 8000});
   await t.close();
 });
 
@@ -768,8 +753,8 @@ await sec('kinds', async () => {
   const name = lv('vocal').locator('.pg-lvname');
   eq(await name.getAttribute('dir'), 'auto', 'levels: the name box takes the direction of what is typed (dir=auto) in a page that is not');
   await name.fill('Vowels');
-  await until(async () => (await calls(p)).some(c => c.id === 'level.name.vocal' && c.v === 'Vowels'), 'a typed name is handed to setName');
-  await sleep(700);
+  await until(async () => (await calls(p)).some(c => c.id === 'level.name.vocal' && c.v === 'Vowels'), 'a typed name is handed to setName', {ms: 8000});
+  await sleep(700);   // the typing waited out: a second call, one a key, would have come by then
   eq((await calls(p)).filter(c => c.id === 'level.name.vocal').length, 1, 'levels: once (the typing is waited out), not once a key');
   await name.fill('  Hi  ');
   await name.press('Enter');
@@ -784,7 +769,7 @@ await sec('kinds', async () => {
   eq(await lastCall(p), {id: 'level.name.vocal', v: ''}, "levels: a name that is the usual one is no name: setName(key, '')");
   await name.fill('');
   await name.blur();
-  await until(async () => (await name.inputValue()) === 'With vowels', 'an emptied box goes back to the usual name when it is left');
+  await until(async () => (await name.inputValue()) === 'With vowels', 'an emptied box goes back to the usual name when it is left', {ms: 8000});
   eq(await lastCall(p), {id: 'level.name.vocal', v: ''}, "levels: emptied and left, setName(key, '') -- back to the usual name");
   await name.fill('فارسی');
   eq(await name.evaluate(e => e.matches(':dir(rtl)')), true, 'levels: a right-to-left name is set right to left');
@@ -894,9 +879,9 @@ await sec('node', async () => {
   await openGear(p, 'lookup');
   const left = id => p.evaluate(id => document.querySelector(`[data-pg-row=${id}]`).getBoundingClientRect().left, id);
   const lDict = await left('dict'), lDefs = await left('defs'), lTrans = await left('trans'), lHelp = await left('help');
-  assert(near(lDefs - lDict, 16, 2) && near(lTrans - lDefs, 16, 2), `indent: 1 hangs a row 16px under the one above, 2 another step (${Math.round(lDefs - lDict)}, ${Math.round(lTrans - lDefs)})`);
+  assert(within(lDefs - lDict, 16, 2) && within(lTrans - lDefs, 16, 2), `indent: 1 hangs a row 16px under the one above, 2 another step (${Math.round(lDefs - lDict)}, ${Math.round(lTrans - lDefs)})`);
   eq([await rowOf(p, 'dict').getAttribute('data-pg-indent'), await rowOf(p, 'defs').getAttribute('data-pg-indent'), await rowOf(p, 'trans').getAttribute('data-pg-indent')], [null, '1', '2'], 'indent: the row says how deep it hangs');
-  assert(near(lHelp, lDict, 1), 'indent: a row without it is back at the margin');
+  assert(within(lHelp, lDict, 1), 'indent: a row without it is back at the margin');
   eq(await rowOf(p, 'defs').evaluate(e => getComputedStyle(e).borderLeftWidth), '2px', 'indent: with a rule down its left, to say what it hangs from');
   const argsOf = id => p.evaluate(id => window.__args.filter(a => a[0] === id).slice(-1)[0][1], id);
   eq([await argsOf('defs'), await argsOf('trans'), await argsOf('help')], [false, false, false], "disabled(above): a row under a switch that is off is told so (and a link under a switch too)");
@@ -963,12 +948,12 @@ await sec('node', async () => {
   await openGear(p, 'keep');
   eq((await state()).in1, true, 'node: and come in again with their theme');
   await p.evaluate(() => Parseh.mode.set('browser'));
-  await until(async () => (await state()).in1 === false, 'node: the layout is left');
+  await until(async () => (await state()).in1 === false, 'node: the layout is left', {ms: 8000});
   s = await state();
   eq([s.kids.slice(0, 3), s.marks, await isUp(p)], [['keep1', 'keep2', 'after'], 0, true], 'node: the group is for the mobile layout, so leaving it sends the elements home while the panel stays up');
   await p.evaluate(() => Parseh.mode.set('mobile'));
   await openGear(p, 'keep');
-  await until(async () => (await state()).in1 === true, 'node: back in the layout, with the theme entered, they return');
+  await until(async () => (await state()).in1 === true, 'node: back in the layout, with the theme entered, they return', {ms: 8000});
   await p.evaluate(() => window.__gear.unmount());
   s = await state();
   eq([s.in1, s.in2, s.kids.slice(0, 3), s.marks], [false, false, ['keep1', 'keep2', 'after'], 0], 'node: unmount sends every borrowed element home');
@@ -1109,7 +1094,7 @@ await sec('phone', async () => {
   await openSheet(p);
   eq(await panelOf(p).evaluate(e => [e.classList.contains('pg-sheet'), e.classList.contains('pg-popover')]), [true, false], 'phone: the panel is the sheet');
   const rs = await rect(p, '.pg-panel');
-  assert(near(rs.b, H, 1) && near(rs.w, 390, 1) && rs.l <= 1, `phone: the sheet stands on the foot of the window, the whole width (bottom ${Math.round(rs.b)}, ${Math.round(rs.w)}px)`);
+  assert(within(rs.b, H, 1) && within(rs.w, 390, 1) && rs.l <= 1, `phone: the sheet stands on the foot of the window, the whole width (bottom ${Math.round(rs.b)}, ${Math.round(rs.w)}px)`);
   assert(rs.h >= H * 0.45 && rs.h <= H * 0.65, `phone: it rests about half the window high (${Math.round(rs.h)} of ${H}px)`);
   // a point on the second paragraph of the page, which the sheet leaves in view
   const aim = await p.evaluate(() => { const r = document.querySelectorAll('.para')[1].getBoundingClientRect(); return {x: 195, y: Math.round(r.top + 20), sheet: document.querySelector('.pg-panel').getBoundingClientRect().top}; });
@@ -1143,34 +1128,34 @@ await sec('phone', async () => {
   eq(await p.evaluate(() => document.querySelector('[data-pg-index=lookup] .pg-isum').getClientRects().length), 0, 'summary: an empty one takes no line');
   // a summary follows the page: a switch pressed from outside, a slider moved
   await p.evaluate(() => { window.__st.dict = true; window.__st.gloss = false; window.__st.speed = 1.5; window.__emit('dict'); window.__emit('gloss'); window.__emit('speed'); });
-  await until(() => p.evaluate(() => document.querySelector('[data-pg-index=lookup] .pg-isum').textContent === 'dictionary'), 'the summary follows a switch of the page');
+  await until(() => p.evaluate(() => document.querySelector('[data-pg-index=lookup] .pg-isum').textContent === 'dictionary'), 'the summary follows a switch of the page', {ms: 8000});
   eq(await p.evaluate(() => [document.querySelector('[data-pg-index=levels] .pg-isum').textContent, document.querySelector('[data-pg-index=listening] .pg-isum').textContent]),
      ['With vowels, Chunks, Plain · diacritics', '1.5× · 10 s · 1.5 s · keeps going'], 'summary: and the others follow it, a switch that went off no longer named');
   await p.evaluate(() => { window.__st.dict = false; window.__st.gloss = true; window.__st.speed = 1; window.__emit('dict'); window.__emit('gloss'); window.__emit('speed'); });
-  await until(() => p.evaluate(() => document.querySelector('[data-pg-index=lookup] .pg-isum').getClientRects().length === 0), 'and back');
+  await until(() => p.evaluate(() => document.querySelector('[data-pg-index=lookup] .pg-isum').getClientRects().length === 0), 'and back', {ms: 8000});
   // sizes: seven rows in the half sheet, each a finger's target, each what a finger reaches at its centre
   const body = await rect(p, '.pg-body');
   const rows = await p.evaluate(() => [...document.querySelectorAll('.pg-irow')].filter(r => r.getClientRects().length).map(r => { const b = r.getBoundingClientRect(); return {id: r.getAttribute('data-pg-index'), t: b.top, b: b.bottom, h: b.height, w: b.width}; }));
   assert(rows.every(r => r.t >= body.t - 0.5 && r.b <= body.b + 0.5), `index: the seven rows are inside the body with no scrolling (${Math.round(rows[0].t - body.t)}..${Math.round(rows[6].b - body.t)} of ${Math.round(body.h)}px)`);
-  assert(rows.every(r => near(r.h, 56, 0.6) && r.w >= 387), 'index: each row is 56px high and the whole width (two lines: a finger\'s target)');
+  assert(rows.every(r => within(r.h, 56, 0.6) && r.w >= 387), 'index: each row is 56px high and the whole width (two lines: a finger\'s target)');
   const hits = [];
   for (const r of rows) hits.push(await hitsIndexRow(p, r.id));
   eq(hits, Array(7).fill(true), 'index: each row is what a finger reaches at its centre (elementFromPoint)');
   eq(await p.evaluate(() => { const b = document.querySelector('.pg-body'); return b.scrollHeight - b.clientHeight; }) <= 1, true, 'index: the body itself does not scroll');
   // the grab line is a target of 48px, over the head's middle
   const gr = await rect(p, '.pg-grip');
-  assert(near(gr.w, 48, 0.6) && near(gr.h, 48, 0.6), `phone: the grab line is a 48px square (${Math.round(gr.w)}x${Math.round(gr.h)})`);
+  assert(within(gr.w, 48, 0.6) && within(gr.h, 48, 0.6), `phone: the grab line is a 48px square (${Math.round(gr.w)}x${Math.round(gr.h)})`);
   eq(await p.evaluate(() => { const g = document.querySelector('.pg-grip').getBoundingClientRect(); const e = document.elementFromPoint(g.left + g.width / 2, g.top + g.height / 2); return !!e.closest('.pg-grip'); }), true, 'phone: and what a finger reaches at its centre');
   eq(await p.evaluate(() => { const g = document.querySelector('.pg-gripline'); return g.getClientRects().length > 0; }), true, 'phone: the grab line is drawn');
   // ✕ is 48px and in the corner; the head is under 52px, so the rows have the room
   const xr = await rect(p, '.pg-x');
-  assert(near(xr.w, 48, 0.6) && near(xr.h, 48, 0.6) && near(xr.r, rs.r, 2), `phone: ✕ is 48x48 at the right end of the head (${Math.round(xr.w)}x${Math.round(xr.h)})`);
+  assert(within(xr.w, 48, 0.6) && within(xr.h, 48, 0.6) && within(xr.r, rs.r, 2), `phone: ✕ is 48x48 at the right end of the head (${Math.round(xr.w)}x${Math.round(xr.h)})`);
 
   /* ---- A THEME: its group alone, ‹ and the caption in the head ---- */
   const hist1 = await p.evaluate(() => history.length), id1 = await entryOf(p);
   assert(typeof id1 === 'string' && id1.length > 0, 'history: the sheet pushed an entry of its own on opening');
   await tapIndex(p, 'listening');
-  await until(async () => (await stageOf(p)) === 'listening', 'a tap on a row enters the theme');
+  await until(async () => (await stageOf(p)) === 'listening', 'a tap on a row enters the theme', {ms: 8000});
   await sleep(260);
   eq(await panelOf(p).getAttribute('data-pg-stage'), 'listening', 'theme: data-pg-stage says which');
   eq(await p.evaluate(() => [document.querySelector('.pg-title').textContent, document.querySelector('.pg-sub').textContent,
@@ -1179,7 +1164,7 @@ await sec('phone', async () => {
   eq(await p.evaluate(() => [...document.querySelectorAll('.pg-group')].filter(g => g.getClientRects().length).map(g => g.getAttribute('data-pg-group'))), ['listening'], 'theme: only that group is drawn');
   eq(await p.evaluate(() => ['.pg-gtitle', '.pg-caption'].map(s => document.querySelector('[data-pg-group=listening] ' + s).getClientRects().length)), [0, 0], "theme: the group's own title and caption are not drawn twice (the head says them)");
   const br = await rect(p, '.pg-back');
-  assert(near(br.w, 48, 0.6) && near(br.h, 48, 0.6) && br.l <= 2, `theme: ‹ is 48x48 at the left end of the head (${Math.round(br.w)}x${Math.round(br.h)})`);
+  assert(within(br.w, 48, 0.6) && within(br.h, 48, 0.6) && br.l <= 2, `theme: ‹ is 48x48 at the left end of the head (${Math.round(br.w)}x${Math.round(br.h)})`);
   eq(await p.evaluate(() => { const b = document.querySelector('.pg-back'); const r = b.getBoundingClientRect(); return [b.getAttribute('aria-label'), !!document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2).closest('.pg-back')]; }), ['Back to the list', true], 'theme: ‹ says where it goes and is what a finger reaches');
   eq(await p.evaluate(() => { const a = document.activeElement; return !!a.closest('[data-pg-group=listening]'); }), true, "theme: the keyboard's place is on the theme's first control");
   assert((await p.evaluate(() => history.length)) === hist1 + 1, 'history: entering a theme pushed a second entry');
@@ -1202,7 +1187,7 @@ await sec('phone', async () => {
   eq(small, [], 'theme: every control in view is 48px or more and is what a finger reaches at its centre');
   // ‹ goes back to the index: the row that was open is where the keyboard is, and the entry is given back
   await p.locator('.pg-back').tap();
-  await until(async () => (await stageOf(p)) === 'index', '‹ returns to the index');
+  await until(async () => (await stageOf(p)) === 'index', '‹ returns to the index', {ms: 8000});
   eq(await p.evaluate(() => [document.activeElement.getAttribute('data-pg-index'), document.querySelector('.pg-title').textContent, document.querySelector('.pg-back').getClientRects().length]),
      ['listening', 'This page', 0], 'theme: ‹ returns to the index, the row that was open has the keyboard, the head is the page\'s again');
   await sleep(250);
@@ -1210,9 +1195,9 @@ await sec('phone', async () => {
   eq(await isUp(p), true, 'history: and the sheet is still up');
   // the back gesture from a theme returns to the index; from the index it closes
   await tapIndex(p, 'text');
-  await until(async () => (await stageOf(p)) === 'text', 'the text theme');
+  await until(async () => (await stageOf(p)) === 'text', 'the text theme', {ms: 8000});
   await p.goBack();
-  await until(async () => (await stageOf(p)) === 'index', 'the back gesture returns to the index');
+  await until(async () => (await stageOf(p)) === 'index', 'the back gesture returns to the index', {ms: 8000});
   eq([await isUp(p), await entryOf(p)], [true, id1], 'history: the back gesture from a theme leaves the theme and not the sheet');
   await p.goBack();
   await shut(p);
@@ -1222,7 +1207,7 @@ await sec('phone', async () => {
   await sleep(200);
   await openSheet(p);
   await tapIndex(p, 'zoom');
-  await until(async () => (await stageOf(p)) === 'zoom', 'the zoom theme');
+  await until(async () => (await stageOf(p)) === 'zoom', 'the zoom theme', {ms: 8000});
   await p.locator('.pg-x').tap();
   await shut(p);
   await sleep(300);
@@ -1236,9 +1221,9 @@ await sec('phone', async () => {
   await sleep(200);
   await openSheet(p);
   await tapIndex(p, 'colours');
-  await until(async () => (await stageOf(p)) === 'colours', 'the colours theme');
+  await until(async () => (await stageOf(p)) === 'colours', 'the colours theme', {ms: 8000});
   await p.locator('.pg-back').tap();
-  await until(async () => (await stageOf(p)) === 'index', 'back to the index');
+  await until(async () => (await stageOf(p)) === 'index', 'back to the index', {ms: 8000});
   await sleep(250);
   await p.locator('.pg-x').tap();
   await shut(p);
@@ -1252,7 +1237,7 @@ await sec('phone', async () => {
   await sleep(200);
   await openSheet(p);
   await tapIndex(p, 'interface');
-  await until(async () => (await stageOf(p)) === 'interface', 'the interface theme');
+  await until(async () => (await stageOf(p)) === 'interface', 'the interface theme', {ms: 8000});
   await p.keyboard.press('Escape');
   await shut(p);
   eq(await p.evaluate(() => window.__esc), [], 'close: Esc closes the whole sheet from a theme (one key, one layer), and the page does not hear it');
@@ -1266,7 +1251,7 @@ await sec('phone', async () => {
   for (const where of ['index', 'text']) {
     await sleep(200);
     await openSheet(p);
-    if (where !== 'index') { await tapIndex(p, where); await until(async () => (await stageOf(p)) === where, 'the ' + where + ' theme'); await sleep(260); }
+    if (where !== 'index') { await tapIndex(p, where); await until(async () => (await stageOf(p)) === where, 'the ' + where + ' theme', {ms: 8000}); await sleep(260); }
     const rh = await rect(p, '.pg-head');
     await p.mouse.move(120, rh.t + 30);
     await p.mouse.down();
@@ -1279,7 +1264,7 @@ await sec('phone', async () => {
     await p.mouse.move(120, rh.t + 230, {steps: 8});
     await p.mouse.up();
     await shut(p);
-    assert(true, `swipe: a swipe down on the head closes the whole sheet (${where})`);
+    assert(!(await isUp(p)), `swipe: a swipe down on the head closes the whole sheet (${where})`);
     await sleep(300);
     eq(await p.evaluate(() => history.state), null, 'swipe: and spends its entries');
   }
@@ -1314,22 +1299,22 @@ await sec('phone', async () => {
   await p.keyboard.press('Tab');
   eq(await p.evaluate(() => document.activeElement.getAttribute('data-pg-index')), 'listening', 'keys: and through the rows');
   await p.keyboard.press('Enter');
-  await until(async () => (await stageOf(p)) === 'listening', 'Enter opens the row');
+  await until(async () => (await stageOf(p)) === 'listening', 'Enter opens the row', {ms: 8000});
   assert(true, 'keys: Enter on a row of the index opens the theme');
   await p.keyboard.press('Shift+Tab');
   eq(await p.evaluate(() => document.activeElement.className), 'pg-back', 'keys: in a theme, Shift+Tab from the first control reaches ‹');
   await p.keyboard.press('Enter');
-  await until(async () => (await stageOf(p)) === 'index', 'Enter on ‹');
+  await until(async () => (await stageOf(p)) === 'index', 'Enter on ‹', {ms: 8000});
   eq(await p.evaluate(() => document.activeElement.getAttribute('data-pg-index')), 'listening', 'keys: Enter on ‹ goes back, to the row that was open');
   await p.keyboard.press('Space');
-  await until(async () => (await stageOf(p)) === 'listening', 'Space opens a row');
+  await until(async () => (await stageOf(p)) === 'listening', 'Space opens a row', {ms: 8000});
   assert(true, 'keys: Space opens a row too');
   await p.keyboard.press('Escape');
   await shut(p);
   await sleep(300);
   await openSheet(p);
   await tapIndex(p, 'colours');
-  await until(async () => (await stageOf(p)) === 'colours', 'colours');
+  await until(async () => (await stageOf(p)) === 'colours', 'colours', {ms: 8000});
   await p.keyboard.press('Tab');
   eq(await p.evaluate(() => document.activeElement.className), 'pg-x', 'keys: in a theme Tab goes ‹, the rows, ✕ (✕ is last)');
   await p.keyboard.press('Escape');
@@ -1351,17 +1336,17 @@ await sec('phone', async () => {
   };
   await dragHead(-40, 4, 30, 90);
   eq([await panelOf(p).evaluate(e => e.classList.contains('pg-tall')), await p.evaluate(() => localStorage.getItem('parseh_gear_tall'))], [false, null], 'height: a drag up of less than a third of the way springs back to half');
-  assert(near((await rect(p, '.pg-panel')).h, half.h, 2), 'height: and the sheet is as it was');
+  assert(within((await rect(p, '.pg-panel')).h, half.h, 2), 'height: and the sheet is as it was');
   await dragHead(-200);
   eq([await panelOf(p).evaluate(e => e.classList.contains('pg-tall')), await p.evaluate(() => localStorage.getItem('parseh_gear_tall'))], [true, '1'], 'height: a drag up past a third of the way makes it tall, and the choice is remembered');
   const tallR = await rect(p, '.pg-panel');
-  assert(near(tallR.h, H - 48, 2) && near(tallR.t, 48, 2) && near(tallR.b, H, 1), `height: tall is the window less 48px (${Math.round(tallR.h)} of ${H}px, top at ${Math.round(tallR.t)})`);
+  assert(within(tallR.h, H - 48, 2) && within(tallR.t, 48, 2) && within(tallR.b, H, 1), `height: tall is the window less 48px (${Math.round(tallR.h)} of ${H}px, top at ${Math.round(tallR.t)})`);
   assert(await p.evaluate(() => { const r = document.querySelector('.para').getBoundingClientRect(); return r.top < 48 + 1 || true; }), 'height: ...');
   await dragHead(60, 4, 30, 90);
   eq(await panelOf(p).evaluate(e => e.classList.contains('pg-tall')), true, 'height: a drag down from tall of less than a third stays tall');
   await dragHead(200);
   eq([await panelOf(p).evaluate(e => e.classList.contains('pg-tall')), await p.evaluate(() => localStorage.getItem('parseh_gear_tall')), await isUp(p)], [false, null, true], 'height: a drag down from tall past a third brings it to half (it does not close), and that is remembered');
-  assert(near((await rect(p, '.pg-panel')).h, half.h, 2), 'height: half again');
+  assert(within((await rect(p, '.pg-panel')).h, half.h, 2), 'height: half again');
   // a flick does the same from less
   await dragHead(-90, 2);
   eq(await panelOf(p).evaluate(e => e.classList.contains('pg-tall')), true, 'height: a flick up makes it tall');
@@ -1372,12 +1357,12 @@ await sec('phone', async () => {
   await sleep(320);
   eq([await panelOf(p).evaluate(e => e.classList.contains('pg-tall')), await p.evaluate(() => localStorage.getItem('parseh_gear_tall'))], [true, '1'], 'height: a tap on the grab line makes it tall');
   await tapIndex(p, 'text');
-  await until(async () => (await stageOf(p)) === 'text', 'text');
+  await until(async () => (await stageOf(p)) === 'text', 'text', {ms: 8000});
   await sleep(260);
   eq(await panelOf(p).evaluate(e => e.classList.contains('pg-tall')), true, 'height: the detent is the same on a theme');
   // the index at tall simply has room
   await p.locator('.pg-back').tap();
-  await until(async () => (await stageOf(p)) === 'index', 'index');
+  await until(async () => (await stageOf(p)) === 'index', 'index', {ms: 8000});
   await sleep(300);
   const bodyT = await rect(p, '.pg-body');
   const rowsT = await p.evaluate(() => [...document.querySelectorAll('.pg-irow')].filter(r => r.getClientRects().length).map(r => r.getBoundingClientRect().bottom));
@@ -1391,7 +1376,7 @@ await sec('phone', async () => {
   await p.waitForFunction(() => window.__ready === true);
   await openSheet(p);
   eq(await panelOf(p).evaluate(e => e.classList.contains('pg-tall')), true, 'height: after a reload the sheet opens tall (parseh_gear_tall, on this device)');
-  assert(near((await rect(p, '.pg-panel')).h, H - 48, 2), 'height: and is tall');
+  assert(within((await rect(p, '.pg-panel')).h, H - 48, 2), 'height: and is tall');
   await p.locator('.pg-grip').tap();
   await sleep(320);
   eq([await panelOf(p).evaluate(e => e.classList.contains('pg-tall')), await p.evaluate(() => localStorage.getItem('parseh_gear_tall'))], [false, null], 'height: a tap on the grab line again makes it half, and forgets it');
@@ -1400,7 +1385,7 @@ await sec('phone', async () => {
   await sleep(320);
   await p.setViewportSize({width: 390, height: 640});
   await sleep(300);
-  assert(near((await rect(p, '.pg-panel')).h, 640 - 48, 3), 'height: a window that changes height (a phone\'s keyboard) stands the sheet again, in the detent in force');
+  assert(within((await rect(p, '.pg-panel')).h, 640 - 48, 3), 'height: a window that changes height (a phone\'s keyboard) stands the sheet again, in the detent in force');
   await p.setViewportSize({width: 390, height: 844});
   await p.locator('.pg-grip').tap();
   await sleep(320);
@@ -1433,16 +1418,16 @@ await sec('phone', async () => {
   const nodeAt = p => p.evaluate(() => ['keep1', 'keep2'].map(id => { const e = document.getElementById(id); return e.parentElement.classList.contains('pg-node') ? 'row' : e.parentElement.id || e.parentElement.tagName; }));
   eq(await nodeAt(p), ['menu', 'menu'], 'node: on the index the buttons are on the page, where they were');
   await tapIndex(p, 'keep');
-  await until(async () => (await stageOf(p)) === 'keep', 'the keeping theme');
+  await until(async () => (await stageOf(p)) === 'keep', 'the keeping theme', {ms: 8000});
   eq(await nodeAt(p), ['row', 'row'], 'node: with its theme on stage they stand in their row');
   await sleep(260);
   eq(await p.evaluate(() => { const b = document.getElementById('keep1').getBoundingClientRect(); const e = document.elementFromPoint(b.left + b.width / 2, b.top + b.height / 2); return e === document.getElementById('keep1'); }), true, 'node: and are what a finger reaches');
   await p.locator('.pg-back').tap();
-  await until(async () => (await stageOf(p)) === 'index', 'index');
+  await until(async () => (await stageOf(p)) === 'index', 'index', {ms: 8000});
   eq(await nodeAt(p), ['menu', 'menu'], 'node: ‹ sends them home');
   eq(await p.evaluate(() => [...document.getElementById('menu').children].map(e => e.id)), ['keep1', 'keep2', 'after'], 'node: to the same place among their neighbours');
   await tapIndex(p, 'text');
-  await until(async () => (await stageOf(p)) === 'text', 'text');
+  await until(async () => (await stageOf(p)) === 'text', 'text', {ms: 8000});
   eq(await nodeAt(p), ['menu', 'menu'], 'node: while another theme is on stage they are on the page');
   await p.evaluate(() => window.__gear.open('keep'));
   eq(await nodeAt(p), ['row', 'row'], 'node: from one theme to another they come in');
@@ -1474,7 +1459,7 @@ await sec('phone', async () => {
   eq(lv, ['With vowels', 'Chunks', 'Plain'], 'summary: the levels row\'s names are each in a <bdi> (a level\'s name may be in any script)');
   eq(await p.evaluate(() => { const s = document.querySelector('.pg-isum'); const c = getComputedStyle(s); return [c.direction, document.querySelector('.pg-panel').getAttribute('dir'), c.whiteSpace, c.textOverflow]; }), ['ltr', 'ltr', 'nowrap', 'ellipsis'], 'summary: the line is chrome (left to right) cut with an ellipsis where it does not fit');
   await p.evaluate(() => { window.__st.levels.vocal.name = 'A name far too long for one line of the sheet'; window.__st.levels.alt.shown = true; window.__emit('levels'); });
-  await until(() => p.evaluate(() => document.querySelector('[data-pg-index=levels] .pg-isum').textContent.includes('far too long')), 'the long name is in the summary');
+  await until(() => p.evaluate(() => document.querySelector('[data-pg-index=levels] .pg-isum').textContent.includes('far too long')), 'the long name is in the summary', {ms: 8000});
   eq(await p.evaluate(() => { const r = document.querySelector('[data-pg-index=levels]'), s = r.querySelector('.pg-isum'); return [s.scrollWidth > s.clientWidth ? 'cut' : 'whole', Math.round(r.getBoundingClientRect().height)]; }), ['cut', 56], 'summary: a line too long for the row is cut, not wrapped (the row stays two lines, 56px)');
   await p.keyboard.press('Escape');
   await shut(p);
@@ -1498,17 +1483,17 @@ await sec('phone', async () => {
   p = t.page;
   await openSheet(p);
   await tapIndex(p, 'interface');
-  await until(async () => (await stageOf(p)) === 'interface', 'the interface theme');
+  await until(async () => (await stageOf(p)) === 'interface', 'the interface theme', {ms: 8000});
   await chipsOf(p, 'mode').filter({hasText: 'Browser'}).tap();
-  await until(async () => (await rect(p, '#bhost [data-parseh-gear]')) !== null, 'the button goes to the browser bar');
+  await until(async () => (await rect(p, '#bhost [data-parseh-gear]')) !== null, 'the button goes to the browser bar', {ms: 8000});
   eq(await panelOf(p).evaluate(e => [e.hidden, e.classList.contains('pg-sheet')]), [false, true], 'phone: switched to the browser layout the panel stays up, still the sheet, still on its theme (a window of 390px)');
   eq(await stageOf(p), 'interface', 'phone: and on the same stage');
   eq(await pressed(p, 'mode'), ['Browser'], 'phone: and says which is in force');
   await chipsOf(p, 'mode').filter({hasText: 'Mobile'}).tap();
-  await until(async () => (await rect(p, '#mhost [data-parseh-gear]')) !== null, 'and back to the mobile bar');
+  await until(async () => (await rect(p, '#mhost [data-parseh-gear]')) !== null, 'and back to the mobile bar', {ms: 8000});
   eq(await pressed(p, 'mode'), ['Mobile'], 'phone: and back in the mobile layout it says so');
   await p.locator('.pg-back').tap();
-  await until(async () => (await stageOf(p)) === 'index', 'index');
+  await until(async () => (await stageOf(p)) === 'index', 'index', {ms: 8000});
   await sleep(200);
   eq(await p.evaluate(() => document.querySelector('[data-pg-index=interface] .pg-isum').textContent), 'Mobile pages', 'phone: and the index says it');
   await t.close();
@@ -1520,17 +1505,17 @@ await sec('phone', async () => {
   await p.waitForSelector('.pg-panel:not([hidden])');
   eq(await panelOf(p).evaluate(e => e.classList.contains('pg-sheet')), true, 'resize: 540px is the sheet');
   await p.locator('.pg-irow[data-pg-index=text]').click();
-  await until(async () => (await stageOf(p)) === 'text', 'text');
+  await until(async () => (await stageOf(p)) === 'text', 'text', {ms: 8000});
   await sleep(260);
   const histR = await p.evaluate(() => history.length);
   await p.setViewportSize({width: 700, height: 800});
-  await until(() => panelOf(p).evaluate(e => e.classList.contains('pg-popover')), 'the window grows into a popover');
+  await until(() => panelOf(p).evaluate(e => e.classList.contains('pg-popover')), 'the window grows into a popover', {ms: 8000});
   await sleep(400);
   eq([await stageOf(p), await isUp(p), await p.evaluate(() => history.state)], [null, true, null], 'resize: the sheet became the popover with a theme up: no stage, still up, both entries given back');
   eq(await p.evaluate(() => { const g = document.querySelector('[data-pg-group=text]').getBoundingClientRect(), b = document.querySelector('.pg-body').getBoundingClientRect(); return g.top - b.top < 20 && g.top >= b.top - 1; }), true, 'resize: its one list is scrolled to the group that was on stage');
   assert(histR >= 1, 'resize: ...');
   await p.setViewportSize({width: 540, height: 800});
-  await until(() => panelOf(p).evaluate(e => e.classList.contains('pg-sheet')), 'and back into a sheet');
+  await until(() => panelOf(p).evaluate(e => e.classList.contains('pg-sheet')), 'and back into a sheet', {ms: 8000});
   await sleep(300);
   eq([await stageOf(p), typeof (await entryOf(p))], ['index', 'string'], 'resize: and into a sheet again, on the index, with its entry');
   await p.goBack();
@@ -1543,12 +1528,12 @@ await sec('phone', async () => {
   p = t.page;
   await openSheet(p);
   const rl = await rect(p, '.pg-panel');
-  assert(rl.h >= 239 && rl.h <= 390 - 47 && near(rl.b, 390, 1), `landscape: the sheet is 240px or half, whichever is more, and leaves room above (${Math.round(rl.h)}px of 390)`);
-  assert(rl.w <= 561 && rl.w >= 559 && near(rl.l + rl.w / 2, 422, 2), `landscape: 560px wide, in the middle (${Math.round(rl.w)}px)`);
+  assert(rl.h >= 239 && rl.h <= 390 - 47 && within(rl.b, 390, 1), `landscape: the sheet is 240px or half, whichever is more, and leaves room above (${Math.round(rl.h)}px of 390)`);
+  assert(rl.w <= 561 && rl.w >= 559 && within(rl.l + rl.w / 2, 422, 2), `landscape: 560px wide, in the middle (${Math.round(rl.w)}px)`);
   await p.locator('.pg-grip').tap();
   await sleep(320);
   const rlt = await rect(p, '.pg-panel');
-  assert(near(rlt.h, 390 - 48, 2) && rlt.h > rl.h, `landscape: tall is the window less 48px (${Math.round(rlt.h)}px of 390)`);
+  assert(within(rlt.h, 390 - 48, 2) && rlt.h > rl.h, `landscape: tall is the window less 48px (${Math.round(rlt.h)}px of 390)`);
   await p.locator('.pg-grip').tap();
   await sleep(320);
   await t.close();
@@ -1713,9 +1698,9 @@ await sec('std', async () => {
   await chipsOf(p, 'theme').filter({hasText: 'Follow my device'}).click();
   eq([await store(p, 'parseh_theme'), await attrOf(p, 'html', 'data-theme')], ['auto', null], "colours: Follow my device is 'auto' and takes the attribute off");
   await p.evaluate(() => Parseh.theme.set('dark'));
-  await until(async () => (await checked(p, 'theme')).join() === 'Dark', "colours: a change made elsewhere (the page's own ◐) reaches the row through watch");
+  await until(async () => (await checked(p, 'theme')).join() === 'Dark', "colours: a change made elsewhere (the page's own ◐) reaches the row through watch", {ms: 8000});
   await p.evaluate(() => { localStorage.setItem('parseh_theme', 'light'); window.dispatchEvent(new StorageEvent('storage', {key: 'parseh_theme', newValue: 'light'})); Parseh.theme.apply(); });
-  await until(async () => (await checked(p, 'theme')).join() === 'Light', 'colours: and one made in another tab');
+  await until(async () => (await checked(p, 'theme')).join() === 'Light', 'colours: and one made in another tab', {ms: 8000});
   // INTERFACE, with Parseh
   await openGear(p, 'interface');
   eq(await groupOf(p, 'interface').locator('.pg-caption').textContent(), 'Saved on this device.', 'interface: where it is kept');
@@ -1724,14 +1709,14 @@ await sec('std', async () => {
   eq(await rowOf(p, 'mode').locator('.pg-chip').evaluateAll(a => a.map(c => c.getAttribute('aria-pressed'))), ['true', 'false'], 'interface: the layout in force is the pressed one');
   await chipsOf(p, 'mode').filter({hasText: 'Mobile'}).click();
   eq([await store(p, 'parseh_mode'), await attrOf(p, 'html', 'data-mode'), await p.evaluate(() => /parseh_mode=mobile/.test(document.cookie))], ['mobile', 'mobile', true], 'interface: Mobile writes parseh_mode, <html data-mode> and the cookie (through Parseh.mode)');
-  await until(async () => (await rect(p, '#mhost [data-parseh-gear]')) !== null, 'interface: the button moves to the mobile bar');
+  await until(async () => (await rect(p, '#mhost [data-parseh-gear]')) !== null, 'interface: the button moves to the mobile bar', {ms: 8000});
   eq([await isUp(p), await panelOf(p).evaluate(e => e.classList.contains('pg-sheet'))], [true, true], 'interface: the open panel becomes the phone\'s sheet, still open');
   await openGear(p, 'interface');
   eq(await rowOf(p, 'mode').locator('.pg-chip').evaluateAll(a => a.map(c => c.getAttribute('aria-pressed'))), ['false', 'true'], 'interface: and says Mobile is in force');
   await chipsOf(p, 'mode').filter({hasText: 'Browser'}).click();
   eq([await store(p, 'parseh_mode'), await attrOf(p, 'html', 'data-mode')], ['browser', 'browser'], 'interface: Browser takes it back');
-  await until(async () => (await rect(p, '#bhost [data-parseh-gear]')) !== null, 'interface: and the button returns to the browser bar');
-  await until(() => p.evaluate(() => !document.querySelector('.pg-panel').classList.contains('pg-sheet')), 'interface: the sheet is a popover again');
+  await until(async () => (await rect(p, '#bhost [data-parseh-gear]')) !== null, 'interface: and the button returns to the browser bar', {ms: 8000});
+  await until(() => p.evaluate(() => !document.querySelector('.pg-panel').classList.contains('pg-sheet')), 'interface: the sheet is a popover again', {ms: 8000});
   // the history entry the sheet pushed on the way is spent when it stops being a sheet
   eq(await p.evaluate(() => history.state), null, 'interface: the sheet\'s history entry is spent when the sheet stops being one');
   await t.close();
@@ -1754,7 +1739,7 @@ await sec('std', async () => {
   await p.evaluate(() => { window.__heard = []; document.addEventListener('parseh:mode', e => window.__heard.push(e.detail && e.detail.mode)); });
   await chipsOf(p, 'mode').filter({hasText: 'Mobile'}).click();
   eq([await store(p, 'parseh_mode'), await attrOf(p, 'html', 'data-mode'), await p.evaluate(() => /(?:^|;\s*)parseh_mode=mobile(?:;|$)/.test(document.cookie)), await p.evaluate(() => window.__heard)], ['mobile', 'mobile', true, ['mobile']], 'doc interface: writes parseh_mode, <html data-mode>, the cookie and fires parseh:mode');
-  await until(async () => (await rect(p, '#dmhost [data-parseh-gear]')) !== null, 'doc interface: the button is in the mobile topbar');
+  await until(async () => (await rect(p, '#dmhost [data-parseh-gear]')) !== null, 'doc interface: the button is in the mobile topbar', {ms: 8000});
   await openGear(p, 'interface');
   eq(await rowOf(p, 'mode').locator('.pg-chip').evaluateAll(a => a.map(c => c.getAttribute('aria-pressed'))), ['false', 'true'], 'doc interface: Mobile is pressed');
   await chipsOf(p, 'mode').filter({hasText: 'Browser'}).click();
@@ -1821,17 +1806,17 @@ await sec('zoom', async () => {
     t = await open('wide', 'book', {query: `z=${z}&stubzoom=1`});
     p = t.page;
     const loc = await p.evaluate(() => ({iw: innerWidth, ih: innerHeight, cw: document.documentElement.clientWidth, z: window.__Z}));
-    assert(near(loc.iw * z, 1280, 1) && near(loc.cw * z, 1280, 2), `x${z}: (setup) the shim speaks the page's own pixels (${Math.round(loc.iw)} wide)`);
+    assert(within(loc.iw * z, 1280, 1) && within(loc.cw * z, 1280, 2), `x${z}: (setup) the shim speaks the page's own pixels (${Math.round(loc.iw)} wide)`);
     await gearBtn(p).click();
     await p.waitForSelector('.pg-panel:not([hidden])');
     const real = await p.evaluate(() => {
       const f = window.__native.rect, b = f.call(document.querySelector('[data-parseh-gear]')), a = f.call(document.querySelector('.pg-panel'));
       return {bb: b.bottom, br: b.right, pt: a.top, pr: a.right, pl: a.left, pb: a.bottom, pw: a.width, W: window.__native.w, H: window.__native.h};
     });
-    assert(near(real.pt, real.bb + 6 * z, 3), `x${z}: the popover is right under the button, in real pixels (${Math.round(real.bb)} -> ${Math.round(real.pt)})`);
-    assert(near(real.pr, real.br, 3) || real.pl <= 8 * z + 2, `x${z}: its right edge is the button's (${Math.round(real.pr)} / ${Math.round(real.br)})`);
+    assert(within(real.pt, real.bb + 6 * z, 3), `x${z}: the popover is right under the button, in real pixels (${Math.round(real.bb)} -> ${Math.round(real.pt)})`);
+    assert(within(real.pr, real.br, 3) || real.pl <= 8 * z + 2, `x${z}: its right edge is the button's (${Math.round(real.pr)} / ${Math.round(real.br)})`);
     assert(real.pl >= 0 && real.pr <= real.W + 0.5 && real.pb <= real.H + 0.5, `x${z}: and it is inside the window (${Math.round(real.pl)}..${Math.round(real.pr)}, bottom ${Math.round(real.pb)} of ${real.H})`);
-    assert(near(real.pw, 380 * z, 3), `x${z}: 380 of the page's own pixels wide (${Math.round(real.pw)} real)`);
+    assert(within(real.pw, 380 * z, 3), `x${z}: 380 of the page's own pixels wide (${Math.round(real.pw)} real)`);
     // a click on the page's own text (a real pointer, in the shim's pixels) is outside and closes it
     await p.mouse.click(300, 500);
     await p.waitForSelector('.pg-panel', {state: 'hidden'});
@@ -1845,7 +1830,7 @@ await sec('zoom', async () => {
     await p.waitForSelector('.pg-panel:not([hidden])');
     await sleep(250);
     const real = await p.evaluate(() => { const a = window.__native.rect.call(document.querySelector('.pg-panel')); return {t: a.top, b: a.bottom, w: a.width, l: a.left, W: window.__native.w, H: window.__native.h}; });
-    assert(near(real.b, real.H, 1.5) && near(real.w, real.W, 1.5), `phone x${z}: the sheet stands on the foot and fills the width (bottom ${Math.round(real.b)} of ${real.H})`);
+    assert(within(real.b, real.H, 1.5) && within(real.w, real.W, 1.5), `phone x${z}: the sheet stands on the foot and fills the width (bottom ${Math.round(real.b)} of ${real.H})`);
     assert(real.t >= real.H * 0.40 && real.t <= real.H * 0.55, `phone x${z}: and is about half the window (top at ${Math.round(real.t)} of ${real.H})`);
     await t.close();
   }
@@ -1929,6 +1914,6 @@ await sec('shots', async () => {
 
 await browser.close();
 server.shutdown();
-console.log(passed + ' checks passed');
 if (errors.length) { console.log('errors:\n' + [...new Set(errors)].join('\n')); failed.push('the pages logged ' + errors.length + ' errors'); }
-if (failed.length) { console.log('FAILED:\n  ' + failed.join('\n  ')); Deno.exit(1); }
+for (const f of failed) failedTell(f);
+done();
