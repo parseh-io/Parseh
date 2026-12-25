@@ -22,6 +22,16 @@ for folder in ("markdown/exlex", "markdown/app", "youtube/lib", "lib", "tests", 
     sys.path.insert(0, str(REPO / folder))
 
 
+def _meta(key, name, rules=None):
+    """The meta a real build writes (lib/owndict.py build): the source as lib/languages.json declares it."""
+    import owndict
+    code, x = owndict.declared(key)
+    cr = x.get("credit") or {}
+    return {"name": name, "source": cr.get("by", ""), "licence": cr.get("licence", ""), "url": x.get("url") or "",
+            "revision": x.get("revision") or "", "sha256": "0" * 64, "built": "2026-12-25",
+            "rules": str(owndict.OWN_RULES if rules is None else rules), "language": code, "format": x.get("format")}
+
+
 def fixture(d):
     import owndict
     d = Path(d)
@@ -41,7 +51,7 @@ def fixture(d):
     w.add({"word": "کتاب", "pos": "noun", "page": "کتاب", "senses": [{"gloss": "نوشته‌ای که صفحه‌های آن به هم دوخته شده است."}]})
     w.form("رفتم", "رفتن", ["past", "first-person"])
     w.redirect("فکر کردن", "رفتن")
-    w.close({"name": "Persian Wiktionary", "rules": str(owndict.OWN_RULES), "built": "2026-12-25", "source": "fixture"})
+    w.close(_meta("fa.wiktionary", "Persian Wiktionary"))
     it = d / "it.own.wiktionary.db"
     if it.exists():
         it.unlink()
@@ -50,7 +60,7 @@ def fixture(d):
            "senses": [{"gloss": "Edificio destinato ad abitazione.", "examples": [{"text": "Torno a casa."}]}]})
     w.form("case", "casa", ["plural"])
     w.form("andavo", "andare", ["imperfect"])
-    w.close({"name": "Italian Wiktionary", "rules": str(owndict.OWN_RULES), "built": "2026-12-25", "source": "fixture"})
+    w.close(_meta("it.wiktionary", "Italian Wiktionary"))
     print(d)
 
 

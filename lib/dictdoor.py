@@ -686,8 +686,8 @@ def _q(h):
     return {k: v[0] for k, v in parse_qs(urlsplit(h.path).query).items()}
 
 
-GETS = ("langs", "search", "entry", "where", "follow")
-POSTS = ("keep", "gloss", "send", "cancel")
+GETS = ("langs", "search", "entry", "where", "follow", "copies", "copying")
+POSTS = ("keep", "gloss", "send", "cancel", "copy", "stop")
 
 
 def _api(h, method, what, glossed):
@@ -709,10 +709,24 @@ def _api(h, method, what, glossed):
     to = str(a.get("to") or "") or (default_to(lang, glossed()) if lang in languages.LANGS else "en")
     if what == "langs":
         return h.send_json({"ok": True, "langs": langs(glossed()), "device": on_device()})
+    # a copy from a paired computer (lib/owncopy.py, docs/dictionary.md "A copy from a paired computer")
+    if what in ("copying", "copy", "stop"):
+        import owncopy
+        if what == "copy":
+            try:
+                owncopy.start(str(body.get("key") or ""), str(body.get("computer") or ""))
+            except owncopy.Refused as e:
+                return h.send_json({"ok": False, "error": str(e), "said": str(e)}, 409)
+        elif what == "stop":
+            owncopy.stop(str(body.get("key") or ""))
+        return h.send_json({"ok": True, "copying": owncopy.states()})
     if lang not in languages.LANGS:
         return h.send_json({"ok": False, "error": "Which language?"}, 400)
     if to not in languages.LANGS:
         return h.send_json({"ok": False, "error": "Into which language?"}, 400)
+    if what == "copies":
+        import owncopy
+        return h.send_json({"ok": True, "keys": owncopy.copies(base_code(lang)), "copying": owncopy.states()})
     if what == "search":
         return h.send_json(search(lang, q.get("q", "")))
     eid = str(a.get("id") or "")
