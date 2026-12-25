@@ -473,13 +473,18 @@ _NEAR = {}
 
 
 def _near_model(gloss):
-    """One open sentence model per process (glossmodel.sentence), or None; closed by close_all()."""
-    if gloss not in _NEAR:
+    """One open sentence model per process (glossmodel.sentence), or None; closed by close_all().  Only an open
+    model is kept: a None is asked again (a few file checks), so a model installed from Settings while the server
+    runs is seen at the next score, not after a restart."""
+    if _NEAR.get(gloss) is None:
         try:
             import glossmodel
-            _NEAR[gloss] = glossmodel.sentence(gloss)
+            m = glossmodel.sentence(gloss)
         except Exception:               # noqa: BLE001
-            _NEAR[gloss] = None
+            m = None
+        if m is None:
+            return None
+        _NEAR[gloss] = m
     return _NEAR[gloss]
 
 
