@@ -329,6 +329,11 @@
    "what": "M12 (round one of the owner's order of 2026-12-25 evening): the door's order: an abbreviation's entry, and a letter's name (rules' letter_name: es, ca, fr, it), after every word's",
    "commit": "6a0a8ca4",
    "measured": "the 2,000 forms: it ha avere, sta stare, so sapere; es te, da dar, ve ir; ca ve venir; de es, bat bitten; tr mü before MÜ; none worse; lost 0"
+  },
+  {
+   "what": "M22 (round two of the owner's order of 2026-12-25 evening): the doubled clitic of da', di', fa', sta', va' off, the verb put back (dille -> dire, dacci -> dare)",
+   "commit": "5cc1f0d2",
+   "measured": "the 2,000 forms: 4 forms (258 occurrences) from no answer to the right verb; unanswered 73 -> 69; lost 0"
   }
  ],
  "open": [
