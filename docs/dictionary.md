@@ -300,6 +300,14 @@ and it is kept per (pair, hash). `ParsehMT.has` is asked first; where it answers
 A kept translation: `{"text", "by": {"name", "caution"}, "at"}`. It is shown under its original, the translator
 named, with the words "machine translation".
 
+## Each dictionary's credit, whole
+
+Wherever the door names an own dictionary (its block on a search, the source line at the foot, an entry's source
+line, the same word in another dictionary) it gives the source's `credit.by` from lib/languages.json in its own
+wording, never shortened (`by`). A licence may ask for it: the Ministry of Education's Revised Mandarin Chinese
+Dictionary (zh.moe, CC BY-ND 3.0 TW) asks for its sentence with the version. The door shows such an entry as stored,
+in traditional characters, with nothing converted to simplified and nothing cut.
+
 ## Arabic: found through its analyzer
 
 Arabic's own dictionaries are reached through the analyzer. Measured by the forms lane (2026-12-25) on the dict

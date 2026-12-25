@@ -87,7 +87,7 @@ def base_code(code):
 
 
 def sources(code):
-    """The language's own dictionaries as the door names them: [{"id", "name", "what", "licence", "url",
+    """The language's own dictionaries as the door names them: [{"id", "name", "what", "licence", "url", "by",
     "installed", "entries", "download", "size", "older"}], in the order declared."""
     od = _owndict()
     out = []
@@ -100,6 +100,9 @@ def sources(code):
                 size = os.path.getsize(od.path_for(x["id"]))
         out.append({"id": x["id"], "name": x.get("name") or x["key"], "what": x.get("what") or "",
                     "licence": x.get("licence") or "", "url": x.get("url") or "", "format": x.get("format") or "",
+                    # the credit in the source's own wording, shown whole wherever the source is named (a licence may
+                    # ask for it: zh.moe's CC BY-ND 3.0 TW, the Ministry's sentence with its version)
+                    "by": (x.get("credit") or {}).get("by") or "",
                     "installed": bool(inst), "entries": int(x.get("entries") or 0),
                     "download": int(x.get("size") or 0), "size": int(size), "older": bool(a.get("older")),
                     "bilingual": x.get("format") == "bilingual"})
@@ -324,7 +327,7 @@ def search(code, q):
     all_starting = starting(code, q, limit=STARTING_MAX * max(1, len(have)))
     for src in have:
         sid = src["id"]
-        g = {"source": sid, "name": src["name"], "licence": src["licence"], "url": src["url"],
+        g = {"source": sid, "name": src["name"], "licence": src["licence"], "url": src["url"], "by": src["by"],
              "entries": [], "units": [], "starting": [], "tried": ["as written"]}
         seen = set()
 
@@ -495,7 +498,8 @@ def elsewhere(code, headword, eid, ss=None):
             continue
         es = [_brief(x) for x in hits if _src_of(x) == src["id"]]
         if es:
-            out.append({"source": src["id"], "name": src["name"], "licence": src["licence"], "entries": es})
+            out.append({"source": src["id"], "name": src["name"], "licence": src["licence"], "by": src["by"],
+                        "entries": es})
     # an online dictionary's answer for the headword, where one was fetched before (nothing is asked here)
     import onlinedict
     if onlinedict.switched_on():

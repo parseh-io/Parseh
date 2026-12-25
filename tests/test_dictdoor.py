@@ -79,6 +79,19 @@ class DictionaryDoor(unittest.TestCase):
         with mock.patch.object(dictdoor, "_has_analyzer", lambda c: True):
             self.assertIsNone(dictdoor.notice("ar"))
 
+    def test_every_place_that_names_a_dictionary_carries_its_credit_whole(self):
+        # a licence may ask for its wording (zh.moe, CC BY-ND 3.0 TW: the Ministry's sentence with its version, the dict
+        # lane 12-25): credit.by travels with the source wherever the door names it, as declared, never shortened
+        import owndict
+        by = (owndict.declared("fa.wiktionary")[1].get("credit") or {}).get("by")
+        self.assertTrue(by)
+        self.assertEqual(next(x for x in dictdoor.sources("fa") if x["id"] == "fa.wiktionary")["by"], by)
+        r = dictdoor.search("fa", "دست")
+        self.assertEqual(next(g for g in r["groups"] if g["source"] == "fa.wiktionary")["by"], by)
+        e = dictdoor.entry("fa", r["entries"][0]["id"])
+        self.assertEqual(e["source"]["by"], by)
+        self.assertTrue(all(g.get("by") is not None for g in e.get("elsewhere") or ()))
+
     def test_prefix_suggestions(self):
         r = dictdoor.search("fa", "رف")
         self.assertIn("رفتن", [s["headword"] for s in r["starting"]])
