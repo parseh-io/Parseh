@@ -661,6 +661,8 @@ def page(state=None, jobs=None, queues=None):
               '<script src="/lib/tasklist.js"></script>\n'
               # a0.8.7: how common each meaning is, a row at the foot of each card (lib/glosscount.js, lane pages)
               '<script src="/lib/glosscount.js"></script>\n'
+              # a0.8.7: "Get it from <computer>" under each own-language dictionary's row (lib/owncopy.js, lane dictdoor)
+              '<script src="/lib/owncopy.js" defer></script>\n'
               '<script>ParsehTasks.mount(document.getElementById("rh-left"), ["reading", "reading-queue"]);</script>'
               % (json.dumps(v, ensure_ascii=False).replace("</", "<\\/"), SCRIPT))
     return settingspage.frame(
