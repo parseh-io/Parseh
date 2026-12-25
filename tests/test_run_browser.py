@@ -143,7 +143,8 @@ class Runner(unittest.TestCase):
 
     def lay(self, *folders):
         """The checkout laid as a set-up: dict/xx.db, every dictionary tests/setups.py counts in a full set-up
-        (full_dictionaries(), where it has one) and each named installed folder with a file in it."""
+        (full_dictionaries(), where it has one), each named installed folder with a file in it, and lib/ stubs that
+        answer setups.writer() (a write job, a runtime)."""
         with open(self.repo / ".gitignore", "a") as f:
             f.write("dict/*.db\n" + "".join(d + "/\n" for d in FULL_FOLDERS))
         (self.repo / "dict").mkdir(exist_ok=True)
@@ -153,6 +154,13 @@ class Runner(unittest.TestCase):
             "if (t !== 'the dictionary') throw new Error('FAIL: ' + t);\n"
             "for (const d of Deno.args.length ? [] : ['analysis']) { try { Deno.statSync(d + '/m'); } catch { console.log('SKIP: no ' + d); Deno.exit(77); } }\n"
             "console.log('  ok the parts are here');\n")
+        # the copy's own code answers tests/setups.py's writer(): a writing record that earns a write job, a runtime
+        (self.repo / "lib").mkdir(exist_ok=True)
+        (self.repo / "lib" / "glossmodel.py").write_text(
+            "def writing_record():\n    return {'name': 'm'}\n\n\n"
+            "def earned_jobs(code, variety, rec):\n    return ['write']\n")
+        (self.repo / "lib" / "glossmodelwrite.py").write_text("def runtime_python():\n    return 'python3'\n")
+        (self.repo / "lib" / "languages.py").write_text("LANGS = {'xx': None}\n")
         subprocess.run(["git", "add", "-A"], cwd=self.repo, check=True, env=GIT_ENV)
         subprocess.run(["git", "commit", "-qm", "laid"], cwd=self.repo, check=True, env=GIT_ENV)
         (self.repo / "dict" / "xx.db").write_text("the dictionary")
