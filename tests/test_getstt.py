@@ -1138,8 +1138,24 @@ class Keeping(Tree):
 # --------------------------------------------------------- git, and the folders
 @unittest.skipUnless(shutil.which("git"), "no git here")
 class GitIgnoresIt(unittest.TestCase):
+    # The rules are asked of a throwaway repository that holds the checkout's own .gitignore files: in a copy laid
+    # with stt/ linked in (the full set-up), git answers "beyond a symbolic link" for every path under it
+    @classmethod
+    def setUpClass(cls):
+        cls.repo = tempfile.mkdtemp(prefix="gitignores-")
+        subprocess.run(["git", "init", "-q", cls.repo], check=True, capture_output=True)
+        names = subprocess.run(["git", "ls-files", "-z", ".gitignore", "*/.gitignore"], cwd=str(ROOT), check=True,
+                               capture_output=True, text=True).stdout.split("\0")
+        for name in filter(None, names):
+            os.makedirs(os.path.join(cls.repo, os.path.dirname(name)), exist_ok=True)
+            shutil.copy(str(ROOT / name), os.path.join(cls.repo, name))
+
+    @classmethod
+    def tearDownClass(cls):
+        shutil.rmtree(cls.repo, True)
+
     def ignored(self, path):
-        return subprocess.run(["git", "check-ignore", "-q", path], cwd=str(ROOT),
+        return subprocess.run(["git", "check-ignore", "-q", "--no-index", path], cwd=self.repo,
                               capture_output=True).returncode == 0
 
     def test_the_program_the_models_and_the_temporary_audio_are_ignored(self):
