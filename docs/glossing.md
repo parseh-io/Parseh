@@ -1398,6 +1398,40 @@ On 1,428 sentences of eval-a's Hindi texts: 793 changed stretches in 593 sentenc
 276, the nuqta 110, auxiliaries 226, चाहे/दो 11, joined hyphens 14); a reader found 16 of 20 better, 2 worse, 2 the
 same, and 20 of 20 hyphen partings better.
 
+**Names, after the evaluation rows** (Catalan, Spanish, Italian, German, Arabic; blind reads of 2026-12-25).
+- *The capital is the witness in a cased script.* A parse's PROPN is no name where the capital says nothing (the
+  sentence's first word, after a quote, ¡ or a dialogue dash, a heading in capitals) and the word or the parse's
+  lemma is a common word of the dictionary (Denkst, Himbeeren); inside a sentence the capital beats a common word
+  (Nuto, Tirafogo). In a script with no capitals the parse's name stands as before: there it gave 9 right to 7
+  wrong, under the bar.
+- *A dialogue dash opens* what follows as a quote does (-Mireu.-: mirar's «look»), and no name runs on across an
+  opening sign to the next capital («en València- ¡Mireu»: València alone). A hyphen inside a word is no dash.
+- *The book's own capital.* In a cased script a word is on a book's names list only where the book itself writes
+  it with a capital inside a sentence: a common word the translation alone capitalises is none (l'oncle Ventura,
+  «Uncle Ventura»: no oncle).
+- *A sentence's own Latin words* are never names heard in it where the sentence is in another script (Tatoeba's
+  transliteration «(Bastani …)» is بستنی, ice cream).
+- *A common word whose entry was not found* carries `common` on its unit: no look-up finds the word, and the parse
+  reads it as a noun, adjective, verb or adverb whose lemma the dictionary has (الفضائل: فضيلة, «virtue», a broken
+  plural). The names pass leaves it out where it asks the parse (lane `core`); on Zaydan's Rihla, 400 sentences,
+  the Arabic list went from 43 to 32 names, all 11 out common words.
+
+**Persian, after the database's rows.**
+- *A written ezafe is a noun's sign:* a ‑ی word the form table reads as a verb is the noun after a kasra or a ‑ه's
+  hamza on the word before (اثرِ چاپی, نسخهٔ چاپی).
+- *An adjective made a noun by its ی:* where the parse calls adjective + ی a NOUN with the whole word its lemma,
+  the ی is «-ness» (برخورداری, دلکشی); after its noun it stays the indefinite (مرد خاصی).
+- *A peel the parse contests is no entry piece:* a word reached only by taking an ending off, which the parse reads
+  whole as a noun or adjective the peeled word is not, joins no entry of several words by the peeled form
+  (گروه مراقبت بود: no مراقب بودن).
+- *The perfect's person ending written apart* (گم کرده ام, بوده ای), closing its clause, is بودن's: never آمدن's
+  ام, the vocative ای or a possessive.
+
+**Entries and grammar from other lanes.** A written entry's part of speech, a UD tag as lib/written.py writes it
+(VERB, ADV), is read as the dictionary's (verb, adv). The grammar lane's compound prepositions
+(glossgrammar.compounds) are kept whole even where they end in a preposition (Catalan davant de). A grammar word
+whose own rows are a character's never takes for its class another word's alternative spelling (才, never 儕).
+
 **What I would change in the contract** (lane `core` decides):
 - Kind `name` and `units(..., names=)` (turn 4, above).
 - `units(..., bounds=)`, `groups(..., names=, bounds=)` (turn 5, above).
