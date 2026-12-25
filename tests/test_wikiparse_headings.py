@@ -178,3 +178,67 @@ class TheInventedDialect(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class APersianPageWithoutItsOwnPart(unittest.TestCase):
+    """M7 (round one of the owner's order, 2026-12-25 evening): Persian Wiktionary pages whose definitions stand
+    outside the language's part -- Moin's lines pasted under the heading of the language the word came from, beside a
+    Persian part that holds only its etymology, or a page with no language heading at all.  Read as the language's
+    where its own part gives no definition and the page names one of the language's dictionaries, or has no heading
+    of the level a language's takes; everything else stays as it was."""
+
+    def outcome(self, title, text):
+        pg = wikiparse.parse_page(title, text, wikiparse.load_recipe("fa.ownwiki.json"))
+        return pg.outcome, [(e["pos"], [s["gloss"] for s in e["senses"]]) for e in pg.entries]
+
+    def test_definitions_under_the_origins_heading_beside_an_empty_persian_part(self):
+        got = self.outcome("قرمز", "(قِ مِ)\n\n==سنسکریت==\n\n===صفت===\n# سرخ، یکی از رنگ‌های سه گانة اصلی.\n"
+                                   "====منابع====\n* فرهنگ لغت معین\n\n==فارسی==\n'''ریشه‌شناسی'''\n\nپهلوی\n")
+        self.assertEqual(got, ("understood", [("adj", ["سرخ، یکی از رنگ‌های سه گانة اصلی."])]))
+
+    def test_a_page_with_no_language_heading(self):
+        got = self.outcome("نظر", "(نَ ظَ)\n\n* [[عربی]]\n\n===اسم===\n# فکر، اندیشه، رأی.\n#جهت، جنبه.\n"
+                                  "====برگردان‌ها====\n*{{انگلیسی}}:[[thought]]\n")
+        self.assertEqual(got, ("understood", [("noun", ["فکر، اندیشه، رأی.", "جهت، جنبه."])]))
+
+    def test_a_page_read_whole_gives_no_form_rows(self):
+        # ذخیره's page lists پول under its plural heading: read whole, such a row made پول a plural of ذخیره (12-25)
+        pg = wikiparse.parse_page("ذخیره", "===اسم===\n# پس انداز، اندوخته.\n===جمع===\n# پول\n",
+                                  wikiparse.load_recipe("fa.ownwiki.json"))
+        self.assertEqual((pg.outcome, pg.forms), ("understood", []))
+
+    def test_a_persian_part_with_its_own_definition_is_read_alone(self):
+        got = self.outcome("دست", "==عربی==\n===اسم===\n# تعریف دیگر.\n====منابع====\n* فرهنگ لغت معین\n"
+                                  "==فارسی==\n===اسم===\n# عضوی از بدن.\n")
+        self.assertEqual(got, ("understood", [("noun", ["عضوی از بدن."])]))
+
+    def test_another_languages_entry_that_names_no_persian_dictionary_stays_out(self):
+        got = self.outcome("شک", "==عربی==\n===اسم===\n# تردید.\n==لارستانی==\n===اسم===\n# چیز دیگر.\n")
+        self.assertEqual(got[0], "not_language")
+
+    def test_translations_only_stay_without_a_definition(self):
+        got = self.outcome("چقدر", "==فارسی==\n====برگردان‌ها====\n;{{ایتالیایی}}:[[quanto]]\n;{{انگلیسی}}: [[what]]\n")
+        self.assertEqual(got, ("no_definition", []))
+
+    def test_a_page_the_categories_leave_out_stays_out(self):
+        got = self.outcome("بور", "===اسم===\n# سرخ.\n* فرهنگ لغت معین\n[[رده:زبان بهاری]]\n")
+        self.assertEqual(got[0], "excluded")
+
+
+class APersianSenseThatIsNoDefinition(unittest.TestCase):
+    """M7's read (60 pages it lets in, two readers): a sense cut to a letter or a pointer to one (خ, نک ز), or one
+    written without a Persian letter (Cousin, CABIN , CABANA) is no definition.  The recipe's gloss_drop, on every
+    page at the build; a two-letter synonym (سر) stays."""
+
+    def kept(self, glosses):
+        rx = wikiparse.load_recipe("fa.ownwiki.json")
+        e = {"senses": [{"gloss": g} for g in glosses]}
+        wikiparse._clean_glosses(e, rx, {})
+        return [s["gloss"] for s in e["senses"]]
+
+    def test_dropped(self):
+        self.assertEqual(self.kept(["خ", "نک ز", "نک خ", "Cousin", "CABIN , CABANA", "ز."]), [])
+
+    def test_kept(self):
+        self.assertEqual(self.kept(["سر", "فکر، اندیشه، رأی.", "نک عاطفت.", "حریص، طما"]),
+                         ["سر", "فکر، اندیشه، رأی.", "نک عاطفت.", "حریص، طما"])

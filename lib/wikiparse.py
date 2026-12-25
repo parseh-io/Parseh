@@ -657,7 +657,33 @@ def _reads_as_text(body, rx):
 
 
 def parse_page(title, text, rx):
-    """One page's wikitext -> Page.  outcome: redirect | not_language | excluded | no_definition | understood."""
+    """One page's wikitext -> Page.  outcome: redirect | not_language | excluded | no_definition | understood.
+
+    A PAGE WITHOUT ITS OWN PART (M7, round one of the owner's order, 2026-12-25 evening).  Where the language's part
+    gives no definition (or there is none), an edition may still hold the word's definitions outside it: Persian
+    pages with Moin's lines pasted under the heading of the language the word came from (==عربی==, ==سنسکریت==)
+    beside a Persian part that holds only the etymology, and pages with no language heading at all.  The recipe's
+    `orphan` says when the whole page is read instead: {"dictionaries": a pattern of the language's own dictionaries'
+    names, one of which the page must name, "level": a page with no heading of this level or above needs none}; the
+    title must be in the language's script, and the page's categories are asked as before."""
+    pg = _parse_page(title, text, rx)
+    o = rx.d.get("orphan")
+    if o and pg.outcome in ("not_language", "no_definition") and rx.script.search(title or ""):
+        level = int(o.get("level") or 0)
+        no_lang = level and not any(len(m.group(1)) <= level for m in
+                                    (_HEADING.match(x.strip()) for x in (text or "").splitlines()) if m)
+        names = o.get("dictionaries") and re.search(o["dictionaries"], text or "")
+        if no_lang or names:
+            whole = _parse_page(title, text, rx, whole=True)
+            if whole.outcome in ("understood", "excluded"):
+                # its definitions are a guess about pasted text, its form rows are not kept: ذخیره's page lists
+                # پول under its plural heading
+                whole.orphan, whole.forms = True, []
+                return whole
+    return pg
+
+
+def _parse_page(title, text, rx, whole=False):
     pg = Page()
     if rx.redirect.match(text or ""):
         pg.outcome = "redirect"
@@ -683,6 +709,8 @@ def parse_page(title, text, rx):
             continue
         if inside:
             part.append(line)
+    if whole:
+        part = list(lines)                   # the whole page (parse_page says when)
     if not part:
         pg.outcome = "not_language"
         return pg
