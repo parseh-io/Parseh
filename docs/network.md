@@ -349,18 +349,36 @@ data; it has none of `ParsehApp`'s other abilities. The page's own bridge stays 
 app's address is in nothing Parseh stores, syncs or exports: the page never learns it (docs/app.md,
 `ParsehApp.player`).
 
-## The Parseh link extension talks to two tabs and nothing else (a0.8.3)
+## The Parseh link extension talks to three kinds of tab and nothing else (a0.8.3, a0.8.7)
 
-In Firefox on this computer, a YouTube video can play on YouTube's own page in a tab beside the video door,
-linked by the Parseh link extension (`extensions/parseh-link/`, its README). The extension opens no
-connection of its own: its content scripts run on `https://www.youtube.com/*` and on Parseh's pages at the
-loopback names (`localhost`, `127.0.0.1`, `[::1]`, any port), and its background script carries messages
-between one such Parseh tab and one such YouTube tab, inside the browser. It sends nothing to any server,
-Parseh's included, keeps nothing, and accepts a command only from a Parseh page at a loopback address. A
-page that reaches Parseh over the network is not one of those, so it never sees the extension and keeps
-YouTube's embedded player. The one thing Parseh's server adds is the signed file itself, at
-`/extensions/parseh-link.xpi` (`lib/linkext.py`), answered only when the file Mozilla signed is in this
-Parseh.
+In Firefox on this computer, the Parseh link extension (`extensions/parseh-link/`, its README) reads and talks to
+three kinds of tab: Parseh's own pages on this computer, the video's page on YouTube, and a dictionary page that
+Parseh's Dictionary door opened.
+
+- **Parseh's pages.** Its content script runs on Parseh's pages at the loopback names (`localhost`, `127.0.0.1`,
+  `[::1]`, any port), and it accepts a request only from such a page. A page that reaches Parseh over the network
+  is not one of them, so it never sees the extension: the video door keeps YouTube's embedded player, and the
+  Dictionary door says that reading a Dehkhoda page needs the extension.
+- **YouTube (a0.8.3).** A video can play on YouTube's own page (`https://www.youtube.com/*`) in a tab beside the
+  video door. The background script carries messages between one such Parseh tab and one such YouTube tab,
+  inside the browser.
+- **A dictionary page (a0.8.7).** On a person's press in the Dictionary door, the extension opens the word's page
+  of the Dehkhoda dictionary (`https://dehkhoda.ut.ac.ir/en/dictionary/<word>`) in a new tab. A press is the
+  page's transient user activation; without one the request is refused.
+  - **Which tabs are read.** It reads that tab once, on that page only, and hands its text to the Parseh tab
+    that asked, then forgets the tab. It never reads a tab of that site the person opened.
+  - **What it does not do.** It follows no link and loads no second word. It never reads, keeps or reuses the
+    site's cookies or any pass: there is no `cookies` permission.
+  - **The request to the site.** It is the tab's own page load in the person's browser, as on any visit. If the
+    site shows a browser check, getting past it is the person's, in that tab.
+  - **The site's row.** Dehkhoda is a row of data in `extensions/parseh-link/sites.js`. Another site would need
+    the owner's choice and a new signed version.
+
+It sends nothing to any server (Parseh's included), opens no connection of its own and keeps nothing. Mozilla's
+declaration `data_collection_permissions: none` holds: what it reads goes from one tab to another inside the
+browser, and from a dictionary page only to Parseh's page on this computer. The one thing Parseh's server adds is
+the signed file itself, at `/extensions/parseh-link.xpi` (`lib/linkext.py`). That address answers only when the
+file Mozilla signed is in this Parseh.
 
 ## What this is not
 

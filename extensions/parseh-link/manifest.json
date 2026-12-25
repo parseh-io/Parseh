@@ -1,8 +1,8 @@
 {
   "manifest_version": 3,
   "name": "Parseh link",
-  "version": "0.8.3",
-  "description": "Links Parseh's video page, on this computer, to the video's own page on YouTube in another tab: Parseh's transcript follows the video and drives it. It reads and talks to those two tabs only.",
+  "version": "0.8.7",
+  "description": "It reads and talks to Parseh's own pages on this computer, the video's page on YouTube that Parseh's transcript follows and drives, and a dictionary page that Parseh's Dictionary door opened, read once into Parseh. Nothing else.",
   "homepage_url": "https://parseh.io/guide/site/videos/firefox-link.html",
   "author": "Parseh",
   "icons": {
@@ -23,10 +23,11 @@
     "https://www.youtube.com/*",
     "*://localhost/*",
     "*://127.0.0.1/*",
-    "*://[::1]/*"
+    "*://[::1]/*",
+    "https://dehkhoda.ut.ac.ir/*"
   ],
   "background": {
-    "scripts": ["common.js", "background.js"]
+    "scripts": ["common.js", "sites.js", "background.js"]
   },
   "content_scripts": [
     {
@@ -37,8 +38,14 @@
     },
     {
       "matches": ["*://localhost/*", "*://127.0.0.1/*", "*://[::1]/*"],
-      "js": ["common.js", "parseh.js"],
+      "js": ["common.js", "sites.js", "parseh.js"],
       "run_at": "document_start",
+      "all_frames": false
+    },
+    {
+      "matches": ["https://dehkhoda.ut.ac.ir/*"],
+      "js": ["common.js", "sites.js", "dict.js"],
+      "run_at": "document_idle",
       "all_frames": false
     }
   ],

@@ -1,0 +1,255 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// THE PARSEH LINK EXTENSION'S DICTIONARY TAB (extensions/parseh-link, a0.8.7), in a real Firefox, against
+// stand-in pages.
+//   deno run --cached-only --allow-all tests/parseh_link_dict.mjs
+//   (Firefox and geckodriver: tests/firefox_webdriver.mjs says where they are looked for)
+//
+// The extension, as it is in the folder (its own manifest, matches and table: no test build), is installed
+// as a temporary add-on in a fresh profile. Firefox is made to answer the site's own name,
+// dehkhoda.ut.ac.ir, on this machine (network.dns.localDomains), and to send its port 443 to the stand-in
+// server's port (network.socket.forcePort). That server speaks https with a certificate of its own for the
+// site's name, and serves the pages of tests/fixtures/dehkhoda (the site's structure, invented content).
+// NOTHING REACHES THE REAL SITE. A stand-in Parseh page on 127.0.0.1 speaks the protocol and records what it
+// hears. Every request the stand-in site receives is logged.
+// Held:
+//   a) the hello says which dictionary sites it reads (dehkhoda), and that it may;
+//   b) a lookup with no press on the page is refused, and opens nothing;
+//   c) a press opens the one page asked, in a new tab, which is read once: an entry, several, a long one,
+//      none, each as the page has it, with the page's address and the time; one request a press;
+//   d) a browser check is waited on and said; the person passing it (in that tab) gives the reading, which
+//      carries no cookie or pass;
+//   e) the tab, once read, is never read again: the person going to another word in it gives nothing; nor
+//      is a Dehkhoda tab the person opened; a newer press forgets the older tab ("replaced"); a closed tab
+//      is said ("closed");
+//   f) nothing is written to the dictionary's page; every request the site saw was a tab loading a page.
+import {launch} from './firefox_webdriver.mjs';
+
+const root = await Deno.realPath(new URL('..', import.meta.url));
+const EXT = `${root}/extensions/parseh-link`;
+const FIX = `${root}/tests/fixtures/dehkhoda`;
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+let passed = 0;
+const assert = (v, m) => { if (!v) throw new Error('FAIL: ' + m); passed++; console.log('  ok', m); };
+
+const home = Deno.env.get('HOME');
+const base = `${home}/.cache/parseh-a087-ext`;
+await Deno.mkdir(base, {recursive: true});
+const WORK = await Deno.makeTempDir({dir: base, prefix: 'parseh-link-dict-'});
+const HOST = 'dehkhoda.ut.ac.ir';
+
+async function siteCert(dir, name) {
+  const key = `${dir}/site.key`, crt = `${dir}/site.crt`;
+  const r = await new Deno.Command('openssl', {args: ['req', '-x509', '-newkey', 'rsa:2048', '-nodes', '-keyout', key,
+    '-out', crt, '-days', '2', '-subj', `/CN=${name}`, '-addext', `subjectAltName=DNS:${name}`],
+    stdout: 'null', stderr: 'piped'}).output();
+  if (!r.success) throw Error('openssl: ' + new TextDecoder().decode(r.stderr));
+  return {key: await Deno.readTextFile(key), cert: await Deno.readTextFile(crt)};
+}
+const {key, cert} = await siteCert(WORK, HOST);
+
+// the words of the stand-in, and the page each is
+const W = {entry: 'بلو', several: 'نوا', long: 'گزاردن', none: 'قژمپل', passed: 'آزمون', check: 'چالش', other: 'دیگر'};
+const PAGE_OF = {[W.entry]: 'entry', [W.several]: 'several', [W.long]: 'long', [W.none]: 'none', [W.other]: 'entry'};
+const pages = {};
+for (const n of ['entry', 'several', 'long', 'none', 'challenge']) pages[n] = await Deno.readTextFile(`${FIX}/${n}.html`);
+// a recorder added to every page served: what changes in the page once it has loaded is counted (the
+// parser's own additions before that are not the extension's)
+const RECORD = `<script>window.__mut = []; window.__on = false; addEventListener('load', function () { setTimeout(function () { window.__mut = []; window.__on = true; }, 0); });
+  new MutationObserver(function (l) { l.forEach(function (m) {
+  window.__mut.push(m.type + ' ' + (m.attributeName || '') + ' ' + m.target.nodeName); }); })
+  .observe(document, {subtree: true, childList: true, attributes: true, characterData: true});</script>`;
+const LOG = [];
+const site = Deno.serve({hostname: '127.0.0.1', port: 0, cert, key, onListen() {}}, req => {
+  const u = new URL(req.url);
+  const cookie = req.headers.get('cookie') || '';
+  LOG.push({path: decodeURIComponent(u.pathname), dest: req.headers.get('sec-fetch-dest') || '', cookie});
+  const m = /^\/en\/dictionary\/([^/]+)$/.exec(u.pathname);
+  if (!m) return new Response('', {status: 404});
+  const w = decodeURIComponent(m[1]);
+  let name = PAGE_OF[w];
+  if (w === W.passed) name = cookie.includes('standin_pass=') ? 'long' : 'challenge';
+  if (w === W.check) name = 'challenge';
+  if (!name) name = 'none';
+  const html = pages[name].replaceAll('{{WORD}}', w).replace('</body>', RECORD + '</body>');
+  return new Response(html, {headers: {'content-type': 'text/html; charset=utf-8'}});
+});
+const SITE_PORT = site.addr.port;
+const asked = w => `https://${HOST}/en/dictionary/${encodeURIComponent(w)}`;
+
+// Parseh's stand-in: a page with a button a person presses for each word
+const DOOR = `<!doctype html><html><head><meta charset="utf-8"><title>door</title><script>
+window.__got = [];
+addEventListener('message', function (e) {
+  if (e.source === window && e.data && e.data.from === 'parseh-link') window.__got.push(e.data);
+});
+window.__send = function (m) { m.to = 'parseh-link'; postMessage(m, location.origin); };
+window.__n = 0;
+window.__look = function (w) { var id = 'q' + (++window.__n); window.__send({kind: 'lookup', site: 'dehkhoda', word: w, id: id}); return id; };
+window.__send({kind: 'ask'});
+</script></head><body>
+<input id="word"><button id="look" type="button" onclick="window.__last = window.__look(document.getElementById('word').value)">Look it up</button>
+</body></html>`;
+const door = Deno.serve({hostname: '127.0.0.1', port: 0, onListen() {}}, () => new Response(DOOR, {headers: {'content-type': 'text/html'}}));
+const P = door.addr.port;
+
+const ff = await launch({work: WORK, prefs: {
+  'network.dns.localDomains': `www.youtube.com,parseh.example,${HOST}`,
+  'network.socket.forcePort': `443=${SITE_PORT}`
+}});
+const got = kind => ff.js(`var k = arguments[0]; return window.__got.filter(function (m) { return m.kind === k; });`, kind);
+const forId = (kind, id) => ff.waitFor(`var k = arguments[0], i = arguments[1];
+  var x = window.__got.filter(function (m) { return m.kind === k && m.id === i; }); return x.length ? x[0] : null;`,
+  `${kind} for ${id}`, 15000, kind, id);
+const siteLog = () => LOG.filter(l => l.path.startsWith('/en/'));
+async function press(word) {
+  await ff.js(`document.getElementById('word').value = arguments[0];`, word);
+  await ff.click('#look');
+  return await ff.js(`return window.__last;`);
+}
+async function newHandle(before) {
+  for (let k = 0; k < 80; k++) {
+    const h = (await ff.handles()).find(x => !before.includes(x));
+    if (h) return h;
+    await sleep(100);
+  }
+  return null;
+}
+
+try {
+  await ff.install(EXT);
+  console.log('a) the hello');
+  await ff.go(`http://127.0.0.1:${P}/door`);
+  const doorTab = await ff.handle();
+  const hello = await ff.waitFor(`var h = window.__got.filter(function (m) { return m.kind === 'hello'; }); return h.length ? h[h.length - 1] : null;`, 'the hello');
+  assert(hello.version === JSON.parse(await Deno.readTextFile(`${EXT}/manifest.json`)).version, 'the hello carries the version');
+  assert(hello.dict && hello.dict.v === 1 && JSON.stringify(hello.dict.sites) === '["dehkhoda"]', 'and the dictionary sites it reads: ' + JSON.stringify(hello.dict));
+  assert(hello.dict.access === true, 'and that it may read them');
+  assert(hello.access === true, 'YouTube\'s access is said as before');
+
+  console.log('b) no press, no page');
+  let before = await ff.handles();
+  await ff.js(`window.__look(arguments[0]);`, W.entry);
+  const refused = await forId('dict-refused', 'q1');
+  assert(refused.why === 'press', 'a lookup with no press on the page is refused: "press"');
+  await sleep(800);
+  assert((await ff.handles()).length === before.length, 'and no tab is opened');
+  assert(siteLog().length === 0, 'and the site is asked nothing');
+
+  console.log('c) one press, one page, one reading');
+  let id = await press(W.entry);
+  const opened = await forId('dict-opened', id);
+  assert(opened.url === asked(W.entry), 'a press opens the word\'s page: ' + opened.url);
+  const tab1 = await newHandle(before);
+  assert(tab1, 'in a new tab');
+  let res = await forId('dict-result', id);
+  assert(res.verdict === 'entry' && res.site === 'dehkhoda' && res.word === W.entry, 'read: an entry, the site, the word');
+  assert(res.url === asked(W.entry), 'with the page\'s address');
+  assert(Math.abs(Date.parse(res.at) - Date.now()) < 60000, 'and the time: ' + res.at);
+  assert(res.content.blocks.length === 1 && res.content.blocks[0].headword === W.entry &&
+         res.content.blocks[0].senses.length === 2, 'one entry, its headword and its two senses');
+  assert(res.content.summary.shown === 1 && res.content.text.includes('Definition of ' + W.entry), 'its summary and text');
+  assert(!/Footer|Courses|href|https?:\/\/[^"]*\/en\/page/.test(JSON.stringify(res.content)), 'nothing outside the entry, no link');
+  assert(siteLog().length === 1 && siteLog()[0].path === `/en/dictionary/${W.entry}` && siteLog()[0].dest === 'document',
+         'the site saw one request: the tab loading that page');
+  await ff.to(tab1);
+  assert(await ff.js(`return location.href;`) === asked(W.entry), 'the tab shows that page');
+  const mut = await ff.js(`return window.__on ? window.__mut : null;`);
+  assert(Array.isArray(mut) && mut.length === 0, 'and the extension wrote nothing to it ' + JSON.stringify(mut));
+  const results = async () => { await ff.to(doorTab); return (await got('dict-result')).length; };
+
+  console.log('e) a tab once read is never read again; a tab the person opened is never read');
+  // the person, in that tab, goes to another word's page (as by a link on it)
+  await ff.go(asked(W.other));
+  await ff.waitFor(`return document.querySelector('.word-wrapper');`, 'the other word\'s page');
+  await sleep(1500);
+  assert(await results() === 1, 'the person going to another word in the read tab gives nothing');
+  before = await ff.handles();
+  const own = await ff.newTab();
+  await ff.to(own);
+  await ff.go(asked(W.several));
+  await ff.waitFor(`return document.querySelectorAll('.word-wrapper').length === 3;`, 'the person\'s own Dehkhoda tab');
+  await sleep(1500);
+  assert(await results() === 1, 'a Dehkhoda tab the person opened is never read');
+  await ff.to(own); await ff.closeTab();
+  await ff.to(tab1); await ff.closeTab();
+  await ff.to(doorTab);
+  const n0 = siteLog().length;
+
+  console.log('c) several entries, a long one, none');
+  for (const [w, check] of [
+    [W.several, r => r.verdict === 'entry' && r.content.blocks.length === 3 && r.content.blocks[1].senses.length === 3],
+    [W.long, r => r.verdict === 'entry' && r.content.blocks[0].senses.length === 13 &&
+                  r.content.blocks[0].senses[12].includes('باد آمد و برگ زرد بگذشت')],
+    [W.none, r => r.verdict === 'none' && r.content === null]]) {
+    before = await ff.handles();
+    id = await press(w);
+    res = await forId('dict-result', id);
+    assert(check(res), `${w}: read as the page has it (${res.verdict}, ${res.content ? res.content.blocks.length + ' blocks' : 'no content'})`);
+    const t = await newHandle(before);
+    await ff.to(t); await ff.closeTab(); await ff.to(doorTab);
+  }
+  assert(siteLog().length === n0 + 3, 'one request a press: ' + (siteLog().length - n0));
+
+  console.log('d) a browser check, passed by the person');
+  before = await ff.handles();
+  id = await press(W.passed);
+  const waiting = await forId('dict-waiting', id);
+  assert(waiting.why === 'check', 'the check is said: "check"');
+  assert(!(await got('dict-result')).some(r => r.id === id), 'and nothing is read from it');
+  const tc = await newHandle(before);
+  await ff.to(tc);
+  await ff.waitFor(`return document.getElementById('pass');`, 'the check page');
+  await ff.click('#pass');
+  await ff.to(doorTab);
+  res = await forId('dict-result', id);
+  assert(res.verdict === 'entry' && res.content.blocks[0].senses.length === 13, 'past the check, the page is read');
+  assert(!JSON.stringify(res).includes('secret-pass-value') && !/cookie|standin_pass/i.test(JSON.stringify(res)),
+         'the reading carries no cookie and no pass');
+  const passLog = siteLog().filter(l => l.path === `/en/dictionary/${W.passed}`);
+  assert(passLog.length === 2 && !passLog[0].cookie && passLog[1].cookie.includes('standin_pass='),
+         'the site saw the tab load, and load again after the person\'s pass (its own cookie, sent by the browser)');
+  await ff.to(tc); await ff.closeTab(); await ff.to(doorTab);
+
+  console.log('e) a newer press, a closed tab');
+  before = await ff.handles();
+  const idA = await press(W.check);
+  await forId('dict-waiting', idA);
+  const tA = await newHandle(before);
+  before = await ff.handles();
+  const idB = await press(W.entry);
+  const lostA = await forId('dict-lost', idA);
+  assert(lostA.why === 'replaced', 'a newer press forgets the older tab: "replaced"');
+  res = await forId('dict-result', idB);
+  assert(res.verdict === 'entry', 'and the newer one is read');
+  const tB = await newHandle(before);
+  await ff.to(tB); await ff.closeTab();
+  // the forgotten tab, passed now, is not read
+  await ff.to(tA);
+  assert(await ff.js(`return location.href;`) === asked(W.check), 'the forgotten tab still shows its check');
+  await ff.to(tA); await ff.closeTab(); await ff.to(doorTab);
+  await sleep(500);
+  assert(!(await got('dict-result')).some(r => r.id === idA), 'the forgotten tab is never read');
+  before = await ff.handles();
+  const idC = await press(W.check);
+  await forId('dict-waiting', idC);
+  const tC = await newHandle(before);
+  await ff.to(tC); await ff.closeTab(); await ff.to(doorTab);
+  const lostC = await forId('dict-lost', idC);
+  assert(lostC.why === 'closed', 'the tab closed before a reading: "closed"');
+
+  console.log('f) the requests');
+  assert(LOG.every(l => l.dest === 'document'), 'every request the site saw was a tab loading a page: ' +
+         JSON.stringify([...new Set(LOG.map(l => l.dest))]));
+  assert(LOG.every(l => l.path.startsWith('/en/dictionary/')), 'and only word pages: nothing followed, nothing else asked');
+  console.log(`parseh_link_dict: ${passed} passed`);
+} catch (e) {
+  console.error(e.message);
+  console.error('site log:', JSON.stringify(LOG));
+  try { await ff.to((await ff.handles())[0]); console.error('door got:', JSON.stringify(await ff.js('return window.__got;'))); } catch (_) {}
+  Deno.exitCode = 1;
+} finally {
+  await ff.quit();
+  await site.shutdown();
+  await door.shutdown();
+  await Deno.remove(WORK, {recursive: true}).catch(() => {});
+}

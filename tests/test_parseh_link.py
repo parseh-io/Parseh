@@ -151,9 +151,16 @@ class TheDictionaryTab(unittest.TestCase):
             self.assertNotIn(bad, js, bad)
         d = code("dict.js")
         # nothing is read before the background says this tab is one it opened for the door
-        self.assertIn("m.kind === 'read'", d)
-        self.assertLess(d.index("m.kind === 'read'"), d.index("S.capture("))
-        self.assertEqual(d.count("S.capture("), 1)
+        self.assertEqual(d.count("S.capture("), 1, "one reading")
+        attempt = d[d.index("function attempt"):d.index("function begin")]
+        self.assertLess(attempt.index("if (done || !key) return;"), attempt.index("S.capture("),
+                        "nothing is read before the tab is told which site it reads")
+        self.assertEqual(d.count("key = "), 2, "declared null, and set in one place")
+        self.assertEqual(d.count("key = site;"), 1)
+        self.assertEqual(len(re.findall(r"\bbegin\(", d)), 2, "defined, and called from one place")
+        self.assertRegex(d, r"m\.kind === 'read' && !done && !key && S\.site\(m\.site\)\) begin\(m\.site\)",
+                         "the background's 'read'")
+        self.assertIn("var port = null, key = null, done = false", d)
 
     def test_the_background_opens_only_the_word_asked_on_a_press_and_reads_only_its_own_tabs(self):
         bg = code("background.js")
