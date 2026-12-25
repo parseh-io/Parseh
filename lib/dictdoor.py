@@ -569,29 +569,6 @@ def _source(eid):
     return "dictionary:%s" % eid
 
 
-def _better(code, to, made):
-    """What this install could now do better than the record was made with: reasons, [] for none.  TEMPORARY: the
-    pages lane's own test (asked of it, 2026-12-25) replaces this."""
-    try:
-        import glosslevels
-        import texts
-        now = set(glosslevels.installed(code, to, None).names())
-        stamp = texts._stamp(code, to, None)
-    except Exception:                                          # noqa: BLE001
-        return []
-    if not made:
-        return ["made by an older engine"]
-    out = []
-    had = set(made.get("levels") or ())
-    if "translator" in now and "translator" not in had:
-        out.append("a translator is installed now")
-    for lv in sorted(now - had - {"translator"}):
-        out.append("%s installed now" % lv)
-    if stamp and made.get("sources") and made["sources"] != stamp:
-        out.append("the dictionaries changed")
-    return out
-
-
 def store_gloss(code, to, e):
     """The entry's texts as the sentence store holds them -> ({hash: {"chunks", "made", "alone", "better"}},
     {hash: {"text", "by"}}): a text counts as glossed when every one of its sentences has chunks."""
@@ -599,14 +576,17 @@ def store_gloss(code, to, e):
     c = texts.code_of(code)
     gl, tr = {}, {}
     names = {}
+    now = None
     for s in _sentences(e):
         recs = [texts.sentence(c, to, x) for x in _parts(s["text"])]
         if recs and all(r and r.get("chunks") for r in recs):
             made = [r.get("made") for r in recs]
             alone = any(not m or "translator" not in (m.get("levels") or ()) for m in made)
+            if now is None:
+                now = texts.here(code, to)          # asked once for the entry's records
             better = []
-            for m in made:
-                for why in _better(code, to, m):
+            for r in recs:
+                for why in texts.better(code, to, r, None, now):
                     if why not in better:
                         better.append(why)
             gl[s["hash"]] = {"chunks": [ch for r in recs for ch in r["chunks"]], "by": recs[0].get("by") or "parseh",
@@ -629,7 +609,7 @@ def _translator_name(pid):
         return pid
 
 
-def gloss(code, eid, to, keys=None, h=None, body=None):
+def gloss(code, eid, to, keys=None, h=None, body=None, again=False):
     """Gloss with Parseh the entry's texts not glossed yet, through the sentence store: on a computer the store's
     task (followed at GET glossed); on a device, where the store raises ValueError, the gloss job to a paired
     computer (the pages lane's surface "sentences"), whose records come back by sync."""
@@ -639,13 +619,18 @@ def gloss(code, eid, to, keys=None, h=None, body=None):
     if e is None:
         raise DoorError("No such entry here: %s" % eid, 404)
     have, _ = store_gloss(code, to, e)
-    todo = [s for s in _sentences(e) if s["hash"] not in have and (not keys or s["key"] in keys)]
+    if again:                   # Gloss again: the texts this install could now gloss better (texts.better)
+        todo = [s for s in _sentences(e) if (have.get(s["hash"]) or {}).get("better") and (not keys or s["key"] in keys)]
+    else:
+        todo = [s for s in _sentences(e) if s["hash"] not in have and (not keys or s["key"] in keys)]
     left = len(todo) - GLOSS_MAX
     todo = todo[:GLOSS_MAX]
     sentences = [x for s in todo for x in _parts(s["text"])]
     out = {"ok": True, "left": max(0, left), "task": None}
     lend = {"surface": "sentences", "code": code, "gloss": to, "variety": None, "sentences": sentences,
             "source": _source(eid)}
+    if again:
+        lend["again"] = True
     if sentences and on_device():
         # a device never runs Parseh's engine, whatever it holds: the gloss job to a paired computer
         if h is None:
@@ -653,7 +638,7 @@ def gloss(code, eid, to, keys=None, h=None, body=None):
         return ("lend", lend, "Parseh glosses on a computer: send these sentences to a paired computer.")
     if sentences:
         try:
-            out["task"] = texts.gloss_sentences(code, to, sentences, _source(eid))
+            out["task"] = texts.gloss_sentences(code, to, sentences, _source(eid), None, again=bool(again))
         except ValueError as x:
             if h is None:
                 raise DoorError(str(x), 409)
@@ -985,7 +970,7 @@ def _api(h, method, what, glossed):
                  for x in body.get("items") or () if isinstance(x, dict) and x.get("text")}
         return h.send_json({"ok": True, "kept": keep(lang, eid, to, str(body.get("kind") or ""), items)})
     if what == "gloss":
-        got = gloss(lang, eid, to, body.get("keys"), h, body)
+        got = gloss(lang, eid, to, body.get("keys"), h, body, body.get("again") is True)
         if isinstance(got, tuple):                 # a device: the gloss job to a paired computer (lib/jobs.js)
             _, args, why = got
             return h._lend("gloss", args, why, "Gloss %d sentence%s of %s" % (

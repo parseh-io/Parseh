@@ -318,8 +318,10 @@ or `keys`), at most `GLOSS_MAX` (40) texts a press. The page offers **Gloss the 
 - **What made it.** A sentence glossed when no translator was installed for the pair says so under its chunks
   ("Glossed with the dictionary alone…", with *Install what this pair needs* → Settings → Reading help). Where this
   install could now do better (a level installed since, the dictionaries changed, no `made` at all) the line names why
-  and offers **Gloss again**. Until the store gives its own "gloss again" (asked of the pages lane, 2026-12-25) the
-  press says it waits for it; the test of "better" is the door's own, marked TEMPORARY, until the store names one.
+  and offers **Gloss again**: the reasons are the store's own (`texts.better`, with `texts.here` asked once for the
+  entry), and the press hands those sentences to `texts.gloss_sentences(…, again=True)`, which glosses anew what
+  Parseh glossed (never a person's) and keeps the old record until the new one is written; a device sends it as the
+  gloss job with `again`.
 - **On a device** the store cannot gloss (it raises), and the door answers as every lendable door does
   (`lib/jobs.js`): "Send to <computer>" makes one `gloss` job with surface `sentences` (the same sentences and
   source). The computer glosses into its own store; the records come back by sync (`textsent` units), and the page

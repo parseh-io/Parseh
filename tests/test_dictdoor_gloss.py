@@ -20,17 +20,8 @@ sys.path.insert(0, HERE)
 import dictdoor                         # noqa: E402
 import dictdoor_harness                 # noqa: E402
 import draft                            # noqa: E402
-import glosslevels                      # noqa: E402
 import lookup                           # noqa: E402
 import texts                            # noqa: E402
-
-
-class Levels:
-    def __init__(self, names):
-        self._n = names
-
-    def names(self):
-        return list(self._n)
 
 
 class GlossThroughTheStore(unittest.TestCase):
@@ -50,9 +41,10 @@ class GlossThroughTheStore(unittest.TestCase):
         lookup.DICT_DIR, dictdoor.STORE, texts.STORE = self.was
         shutil.rmtree(self.tmp, ignore_errors=True)
 
-    def store(self, code, gloss, sentences, source, variety=None):
+    def store(self, code, gloss, sentences, source, variety=None, again=False):
         """What texts.gloss_sentences does, without the engine: a record per sentence, stamped."""
         self.handed.append((code, gloss, list(sentences), source))
+        self.again = again
         c = texts.code_of(code, variety)
         for x in sentences:
             rec = {"chunks": [{"fa": x, "en": "<%s>" % x}], "by": "parseh",
@@ -62,12 +54,11 @@ class GlossThroughTheStore(unittest.TestCase):
             texts.keep_sentence(c, gloss, x, rec, source)
         return "task-1"
 
-    def press(self, now=("dictionary",), stamp="S1"):
+    def press(self, now=("dictionary",), stamp="S1", again=False):
         with mock.patch.object(texts, "gloss_sentences", self.store), \
-                mock.patch.object(glosslevels, "installed", lambda c, g, v=None: Levels(now)), \
-                mock.patch.object(texts, "_stamp", lambda c, g, v=None: stamp), \
+                mock.patch.object(texts, "here", lambda c, g, v=None: (sorted(now), stamp, True)), \
                 mock.patch.object(draft, "_cut_all", side_effect=AssertionError("the door cut a text itself")):
-            got = dictdoor.gloss("fa", self.e["id"], "en")
+            got = dictdoor.gloss("fa", self.e["id"], "en", again=again)
             entry = dictdoor.entry("fa", self.e["id"], "en")
         return got, entry
 
@@ -93,13 +84,19 @@ class GlossThroughTheStore(unittest.TestCase):
         self.assertEqual(g["better"], [])
         self.assertEqual(entry["kept"]["translation"], {})
 
-    def test_gloss_again_offered_where_this_install_does_better(self):
+    def test_gloss_again_offered_where_this_install_does_better_and_done_by_the_store(self):
         self.press()
-        with mock.patch.object(glosslevels, "installed", lambda c, g, v=None: Levels(["dictionary", "translator"])), \
-                mock.patch.object(texts, "_stamp", lambda c, g, v=None: "S2"):
+        with mock.patch.object(texts, "here", lambda c, g, v=None: (["dictionary", "translator"], "S2", True)):
             entry = dictdoor.entry("fa", self.e["id"], "en")
         g = next(iter(entry["kept"]["gloss"].values()))
-        self.assertEqual(g["better"], ["a translator is installed now", "the dictionaries changed"])
+        self.assertIn("the dictionaries changed", g["better"])
+        self.assertTrue(any("installed since it was glossed" in w for w in g["better"]), g["better"])
+        self.handed = []
+        self.levels = ["dictionary", "translator"]
+        self.press(now=("dictionary", "translator"), stamp="S2", again=True)
+        self.assertTrue(self.handed and self.again is True, "Gloss again did not reach the store with again")
+        self.assertEqual(len(self.handed[0][2]),
+                         sum(len(dictdoor._parts(s["text"])) for s in dictdoor._sentences(self.e)))
 
     def test_the_translation_above_its_chunks_comes_from_the_store(self):
         self.levels = ["dictionary", "translator"]
@@ -127,6 +124,7 @@ class GlossThroughTheStore(unittest.TestCase):
             got = dictdoor.gloss("fa", self.e["id"], "en", None, h=object(), body={})
         kind, args, why = got
         self.assertEqual(kind, "lend")
+        self.assertNotIn("again", args)
         self.assertEqual(args["surface"], "sentences")
         self.assertEqual(args["source"], "dictionary:" + self.e["id"])
         self.assertEqual((args["code"], args["gloss"]), ("fa", "en"))
