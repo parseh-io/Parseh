@@ -88,22 +88,20 @@ class TurkishNameCopula(unittest.TestCase):
                              form)
 
 
-class HindiPluralSafe(unittest.TestCase):
-    """The coordinator's ruling (12-25): a rule is safe when a read says so.  Hindi's plural -ें with nothing put back and a
-    stem of four letters or more read 6 of 6 right where the guard is on (the bilingual dictionary holds the form); with
-    three letters, or -ा put back, 2 of 8 were verbs (जातें, दिखें) and those rows stay unsafe."""
+class HindiPluralNotSafe(unittest.TestCase):
+    """Hindi's plural -ें with nothing put back and a stem of five characters (a nuqta is one) comes first among the -ें
+    rows and is NOT safe: read on every form it reaches in the pair text and the sentence collections (18), 1 was a verb
+    (खरीदें, let us buy -> the noun खरीद) that no part of speech tells apart; with the shipped hi.db the nuqta table
+    spells जातें ज़ातें, whose ज़ात it reached (core's red, 12-25).  No -ें row is safe."""
 
-    def test_the_five_character_plural_is_safe_and_comes_first(self):
+    def test_the_plural_comes_first_and_no_ending_row_is_safe(self):
         rows = [r for r in lookup.rules(languages.get_or_default("hi"))["affixes"] if r.get("suffix") == "ें"]
-        self.assertEqual((rows[0].get("add") or "", rows[0].get("min_stem_length"), rows[0].get("safe")), ("", 5, True))
+        self.assertEqual((rows[0].get("add") or "", rows[0].get("min_stem_length")), ("", 5))
         self.assertTrue(rows[0].get("label"))
-        self.assertFalse([r for r in rows[1:] if r.get("safe")])
-        got = routes("hi", "मंज़िलें")
-        self.assertTrue([r for rs in got.values() for r in rs if (r.rule or {}).get("safe")])
-        for verb in ("जातें", "ज़ातें", "दिखें", "रहें"):    # a verb's -ें, and जातें by the nuqta the dictionary writes (ज़ात)
-            self.assertFalse([r for rs in routes("hi", verb).values() for r in rs if (r.rule or {}).get("safe")], verb)
-        for form in ("दराज़ें", "आवाज़ें", "फ़िल्में"):     # a stem of four letters written with its nuqta is five characters
-            self.assertTrue([r for rs in routes("hi", form).values() for r in rs if (r.rule or {}).get("safe")], form)
+        self.assertFalse([r for r in rows if r.get("safe")])
+        for form in ("जातें", "ज़ातें", "दिखें", "खरीदें", "मंज़िलें", "दराज़ें"):
+            self.assertFalse([r for rs in routes("hi", form).values() for r in rs if (r.rule or {}).get("safe")], form)
+        self.assertIn("मंज़िल", routes("hi", "मंज़िलें"))      # still reached, by the unsafe row
 
 
 if __name__ == "__main__":
