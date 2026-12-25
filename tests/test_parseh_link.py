@@ -51,7 +51,8 @@ class TheManifest(unittest.TestCase):
         self.assertEqual(self.m.get("permissions"), [], "no API permission: no tabs, no storage, no webRequest")
         self.assertNotIn("optional_permissions", self.m)
         self.assertEqual(sorted(self.m["host_permissions"]),
-                         sorted(["https://www.youtube.com/*", "*://localhost/*", "*://127.0.0.1/*", "*://[::1]/*"]))
+                         sorted(["https://www.youtube.com/*", "*://localhost/*", "*://127.0.0.1/*", "*://[::1]/*",
+                                 "https://dehkhoda.ut.ac.ir/*"]))
         seen = set()
         for cs in self.m["content_scripts"]:
             seen.update(cs["matches"])
@@ -95,6 +96,102 @@ class TheScripts(unittest.TestCase):
         self.assertIn("s.frameId !== 0", bg)
         self.assertIn("port.name === 'parseh' && C.isLoopback(s.url)", bg)
         self.assertIn("port.name === 'youtube' && C.isYouTube(s.url)", bg)
+
+
+def code(name):
+    """a script without its comments (which say what it never does, in those words)"""
+    return re.sub(r"/\*.*?\*/|//[^\n]*", "", read(name), flags=re.S)
+
+
+class TheDictionaryTab(unittest.TestCase):
+    """a0.8.7: a dictionary page that Parseh's Dictionary door opened, read once (docs/network.md)."""
+
+    def setUp(self):
+        self.m = json.loads(read("manifest.json"))
+
+    def test_the_version_is_raised_and_the_description_names_the_three_kinds_of_tab(self):
+        v = tuple(int(x) for x in self.m["version"].split("."))
+        self.assertGreater(v, (0, 8, 3), "Mozilla signs a version once")
+        d = self.m["description"]
+        for w in ("Parseh's own pages on this computer", "YouTube", "dictionary page", "Dictionary door"):
+            self.assertIn(w, d)
+        self.assertLessEqual(len(d), 250, "a description Mozilla's form takes")
+
+    def test_one_content_script_for_dehkhoda_and_nowhere_else(self):
+        cs = [c for c in self.m["content_scripts"] if "dict.js" in c["js"]]
+        self.assertEqual(len(cs), 1)
+        self.assertEqual(cs[0]["matches"], ["https://dehkhoda.ut.ac.ir/*"])
+        self.assertEqual(cs[0]["js"], ["common.js", "sites.js", "dict.js"])
+        self.assertFalse(cs[0].get("all_frames"))
+        for c in self.m["content_scripts"]:
+            if c is not cs[0]:
+                self.assertNotIn("dict.js", c["js"])
+        self.assertIn("sites.js", self.m["background"]["scripts"])
+
+    def test_the_site_is_a_row_of_data_and_the_manifest_matches_it(self):
+        src = read("sites.js")
+        rows = re.findall(r"key: '(\w+)'", src)
+        self.assertEqual(rows, ["dehkhoda"], "one row; other sites are the owner's to allow")
+        self.assertIn("match: 'https://dehkhoda.ut.ac.ir/*'", src)
+        self.assertIn("'https://dehkhoda.ut.ac.ir/en/dictionary/{word}'", src)
+        hp = set(self.m["host_permissions"]) - {"https://www.youtube.com/*", "*://localhost/*", "*://127.0.0.1/*", "*://[::1]/*"}
+        self.assertEqual(hp, {"https://dehkhoda.ut.ac.ir/*"})
+
+    def test_still_no_api_permission_and_nothing_collected(self):
+        self.assertEqual(self.m["permissions"], [], "no tabs, no cookies, no storage, no webRequest")
+        self.assertEqual(self.m["browser_specific_settings"]["gecko"]["data_collection_permissions"], {"required": ["none"]})
+
+    def test_the_dictionary_side_reads_only_and_goes_nowhere(self):
+        js = code("dict.js") + code("sites.js")
+        for bad in ("cookie", "fetch", "XMLHttpRequest", "sendBeacon", "WebSocket", "EventSource", ".click(", "submit(",
+                    "location.assign", "location.replace", "location.href =", "location =", "window.open", "history.",
+                    "appendChild", "insertBefore", "removeChild", ".remove()", "innerHTML", "outerHTML", "setAttribute",
+                    "classList.", ".style", "createElement", "wrappedJSObject", "exportFunction", "localStorage",
+                    "sessionStorage", "indexedDB", "storage."):
+            self.assertNotIn(bad, js, bad)
+        d = code("dict.js")
+        # nothing is read before the background says this tab is one it opened for the door
+        self.assertEqual(d.count("S.capture("), 1, "one reading")
+        attempt = d[d.index("function attempt"):d.index("function begin")]
+        self.assertLess(attempt.index("if (done || !key) return;"), attempt.index("S.capture("),
+                        "nothing is read before the tab is told which site it reads")
+        self.assertEqual(d.count("key = "), 2, "declared null, and set in one place")
+        self.assertEqual(d.count("key = site;"), 1)
+        self.assertEqual(len(re.findall(r"\bbegin\(", d)), 2, "defined, and called from one place")
+        self.assertRegex(d, r"m\.kind === 'read' && !done && !key && S\.site\(m\.site\)\) begin\(m\.site\)",
+                         "the background's 'read'")
+        self.assertIn("var port = null, key = null, done = false", d)
+
+    def test_the_background_opens_only_the_word_asked_on_a_press_and_reads_only_its_own_tabs(self):
+        bg = code("background.js")
+        self.assertEqual(bg.count("tabs.create("), 1, "one place opens a tab")
+        create = bg[bg.index("function lookup"):bg.index("function fromDict")]
+        self.assertIn("S.address(", create, "the address is the table's, built from the word")
+        self.assertIn("tabs.create(", create)
+        self.assertNotRegex(bg, r"tabs\.(update|executeScript|query|get)\b|scripting\.|cookies\.|webRequest",
+                            "it moves, injects, lists or watches no tab")
+        self.assertIn("port.name === 'dict' && S.siteOf(s.url)", bg)
+        d = bg[bg.index("function fromDict"):]
+        self.assertIn("D.get(tab.id)", d, "a dictionary tab is read only when it is one the door opened")
+        self.assertIn("S.sameAsked(", d, "and only on the page asked")
+        self.assertIn("D.delete(", d, "and forgotten after one capture")
+        p = code("parseh.js")
+        self.assertIn("navigator.userActivation", p, "a lookup needs the person's press on the page")
+        look = p[p.index("kind === 'lookup'"):]
+        self.assertLess(look.index("pressed()"), look.index("postMessage"), "the press is asked before anything is sent")
+
+    def test_the_door_is_told_what_the_extension_reads(self):
+        p = code("parseh.js")
+        self.assertIn("dict:", p, "the hello says which dictionary sites it reads")
+        self.assertIn("ParsehLinkSites", p)
+
+    def test_the_access_page_and_the_docs_say_it(self):
+        self.assertIn("https://dehkhoda.ut.ac.ir/*", read("access.js"))
+        self.assertIn("Dehkhoda", read("access.html"))
+        self.assertIn("dehkhoda.ut.ac.ir", read("README.md"))
+        net = (ROOT / "docs" / "network.md").read_text(encoding="utf-8")
+        self.assertIn("The Parseh link extension talks to three kinds of tab and nothing else", net)
+        self.assertIn("dehkhoda.ut.ac.ir", net)
 
 
 class TheSignedFile(unittest.TestCase):

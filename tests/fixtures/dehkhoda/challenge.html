@@ -1,0 +1,19 @@
+<!DOCTYPE html>
+<html lang="en">
+<head><meta charset="utf-8"><title>Checking your browser…</title><link rel="icon" href="data:,"></head>
+<body>
+<div class="challenge-wrapper">
+<h1>Checking your browser before you reach the site</h1>
+<p>This stand-in check waits for a press. It is not an entry: words-container, word-wrapper and "No results
+found." appear in this sentence only as words, never as the page's own parts.</p>
+<div class="list-view"><p>A list that is not the dictionary's.</p></div>
+<button id="pass" type="button">I am a person</button>
+</div>
+<script>
+document.getElementById('pass').addEventListener('click', function () {
+  document.cookie = 'standin_pass=secret-pass-value; path=/';
+  location.reload();
+});
+</script>
+</body>
+</html>
