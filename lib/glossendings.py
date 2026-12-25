@@ -548,6 +548,12 @@ FA_PREPOSITIONS = ("با", "از", "به", "در", "بی", "برای", "بدون
 FA_PRESENTATIVES = ("ایناها", "اوناها", "اینهاها", "آنهاها")
 
 
+def _fa_parse_noun_whole(L, w):
+    """Does the parse call the word a NOUN whose lemma is the whole word as written (برخورداری: برخورداری)."""
+    return any((pw.upos or "") == "NOUN" and lookup._fold(pw.lemma or "", L) == w["fold"]
+               for pw in w.get("_parse") or ())
+
+
 def _fa_noun_place(L, w):
     prev, nxt = w.get("_before"), w.get("_after")
     if nxt is not None and lookup._fold(nxt.get("word") or "", L) == "را":
@@ -728,6 +734,10 @@ def _persian(L, w, table):
             # THE ی THAT MAKES A NOUN OF AN ADJECTIVE (با خوشحالی: with happiness, شادمانی: joy): where only a noun
             # stands (after a preposition, before را, opening the sentence); after a noun it is the indefinite
             # (مرد خوشحالی: a happy man)
+            got = [("ی", ("ness",))]
+        elif got == [("ی", ("indefinite",))] and (h.get("pos") or "") == "adj" and _fa_parse_noun_whole(L, w):
+            # the parse's NOUN with the whole word its lemma, of an adjective's head: the noun the ی makes
+            # (سلامتی و برخورداری: «possessing», no «a possessing one»); an adjective's indefinite is ADJ (مرد خاصی)
             got = [("ی", ("ness",))]
         if got and w.get("_register", "spoken") != "spoken":
             # (on a written page no spoken copula -ه, which a word's own letters can be; a spoken possessive -شون,
