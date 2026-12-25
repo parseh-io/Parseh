@@ -102,6 +102,20 @@ class DictionaryDoor(unittest.TestCase):
         self.assertEqual(e["source"]["by"], by)
         self.assertTrue(all(g.get("by") is not None for g in e.get("elsewhere") or ()))
 
+    def test_a_dictionary_never_derived_from_is_still_shown_whole(self):
+        # "derive": false (zh.moe, CC BY-ND 3.0 TW): owndict.entries leaves such a source out unless the caller says
+        # quoted=True; the door shows each entry whole with its credit, so it says so -- its search and the same word
+        # in another dictionary find it as before (the dict lane's 149730d9, core's and the coordinator's ruling)
+        import owndict
+        real = owndict._all
+        with mock.patch.object(owndict, "_all", lambda code: [dict(x, derive=False) for x in real(code)]):
+            self.assertEqual(owndict.entries("fa", "دست"), [], "the stand-in did not mark the source never derived from")
+            r = dictdoor.search("fa", "دست")
+            self.assertEqual(self.heads(r), [("دست", "")])
+            self.assertEqual(self.heads(dictdoor.search("fa", "رفتم")), [("رفتن", "form")])
+            e = dictdoor.entry("fa", r["entries"][0]["id"])
+            self.assertEqual(e["headword"], "دست")
+
     def test_prefix_suggestions(self):
         r = dictdoor.search("fa", "رف")
         self.assertIn("رفتن", [s["headword"] for s in r["starting"]])
