@@ -374,5 +374,46 @@ class ALowercaseFormPrefersLowercaseHeadwords(Own):
         self.assertEqual(got("Est"), ["EST", "est"])
 
 
+class TheAnalyzersLemmaAsItWritesIt(Own):
+    """The analyzer's lemma is a word as the analyzer writes it, marks and part of speech: Arabic الباب read as the
+    noun بَاب lands on بَاب, never on the verb بَابَ that folds the same; a lemma written with its marks meets the entry
+    that writes them where there is one (وَجَّهَ, not وَجْه or وَجُهَ); a lemma read as a verb never lands on a noun and a
+    noun never on a verb, where both say which (the read of 12-25: Arabic 24 of 35 wrong by the analyzer's step)."""
+
+    def setUp(self):
+        super().setUp()
+        w = owndict.Writer(owndict.path_for("ar.wiktionary"), "ar")
+        for word, pos in (("بَاب", "noun"), ("بَابَ", "verb"), ("خَطَرَ", "verb"), ("خَطِر", "adj"),
+                          ("وَجْه", "noun"), ("وَجُهَ", "verb"), ("وَجَّهَ", "verb"), ("كُلّ", "")):
+            w.add({"word": word, "pos": pos, "senses": [sense("معنى.")]})
+        w.close({"name": "Arabic Wiktionary", "rules": "3", "language": "ar"})
+        resolve._LEMMAS.clear()
+        resolve._UPOS.clear()
+
+    def heads(self, form, lemma, upos):
+        import analyzer
+        resolve._LEMMAS.clear()
+        resolve._UPOS.clear()
+        tok = {"selection": {"lemma": lemma}, "words": [dict({"lemma": lemma}, **({"upos": upos} if upos else {}))],
+               "candidates": []}
+        with mock.patch.object(analyzer, "available", return_value=True), \
+             mock.patch.object(analyzer, "analyze", return_value=None), \
+             mock.patch.object(analyzer, "to_plain", return_value={"tokens": [tok]}), \
+             mock.patch.object(resolve, "_engine_form_heads", return_value=[]):
+            return sorted(c["headword"] for c in resolve.find("ar", form, sources=["ar.wiktionary"]))
+
+    def test_the_lemmas_marks_first(self):
+        self.assertEqual(self.heads("الباب", "بَاب", "NOUN"), ["بَاب"])
+        self.assertEqual(self.heads("وجهها", "وَجَّهَ", "VERB"), ["وَجَّهَ"])
+
+    def test_the_lemmas_part_of_speech(self):
+        # خَطَر, the noun, is not written here: its fold meets the verb خَطَرَ and the adjective خَطِر, and the noun's
+        # reading keeps the one that is no verb
+        self.assertEqual(self.heads("الأخطار", "خَطَر", "NOUN"), ["خَطِر"])
+        # an entry of no stated part of speech is never refused; a lemma of none refuses nothing
+        self.assertEqual(self.heads("كلهم", "كُلّ", "DET"), ["كُلّ"])
+        self.assertEqual(self.heads("الأخطار", "خَطَر", ""), ["خَطَرَ", "خَطِر"])
+
+
 if __name__ == "__main__":
     unittest.main()

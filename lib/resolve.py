@@ -311,6 +311,7 @@ def _forms(code, key, kind, x, c, form, engine, how0):
 
 
 _LEMMAS = {}
+_UPOS = {}                      # (code, form, lemma) -> the analyzer's part of speech of that lemma, where it says one
 _LEMMAS_GEN = [None]
 
 
@@ -324,6 +325,7 @@ def _lemmas(code, form):
         gen = None
     if _LEMMAS_GEN[0] != gen:
         _LEMMAS.clear()
+        _UPOS.clear()
         _LEMMAS_GEN[0] = gen
     if k not in _LEMMAS:
         got = []
@@ -340,12 +342,42 @@ def _lemmas(code, form):
                     got += [(t.get("selection") or {}).get("lemma")]
                     got += [w.get("lemma") for w in t.get("words") or ()]
                     got += [c.get("lemma") for c in t.get("candidates") or ()]
+                    # each lemma's part of speech, as the analyzer says it: its syntactic word's, else a reading's
+                    for w in list(t.get("words") or ()) + list(t.get("candidates") or ()):
+                        if w.get("lemma") and w.get("upos"):
+                            _UPOS.setdefault((code, form, w["lemma"]), w["upos"].lower())
         except Exception:       # noqa: BLE001  an analyzer that fails says nothing
             got = []
         _LEMMAS[k] = [l for l in dict.fromkeys(got) if l and l != form]
         if len(_LEMMAS) > 20000:
             _LEMMAS.clear()
+            _UPOS.clear()
     return _LEMMAS[k]
+
+
+# THE VERB OR NOT, in the universal parts of speech the analyzers and the own dictionaries both write: a lemma read as
+# a verb lands only on a verb's entry, a lemma read as anything else never on a verb's, where both say which.  Any
+# other part of speech ("phrase", "abbrev", "") says nothing.
+_VERBAL = {"verb": True, "aux": True}
+_VERBAL.update({p: False for p in ("noun", "propn", "name", "adj", "num", "pron", "det", "adp", "prep", "cconj",
+                                   "sconj", "conj", "part", "adv", "intj")})
+
+
+def _as_analyzed(kind, c, lemma, upos, cands):
+    """The candidates the analyzer's lemma meets, as the analyzer wrote it.  An entry written EXACTLY as the lemma
+    (its marks, its case: Arabic بَاب, Turkish olmak) is the analyzer's word, and where there is one only it answers;
+    the part of speech is the TOKEN's (a Turkish participle is a NOUN of the lemma olmak), so it never refuses that
+    entry.  Where the lemma is met only through the fold (another vowelling, another case), an entry whose part of
+    speech contradicts the analyzer's (the verb or not, _VERBAL) is another word: الحرب read as the noun حَرْب never
+    lands on the verb حَرَبَ."""
+    n = lambda t: unicodedata.normalize("NFC", t or "")
+    exact = [cd for cd in cands if n(cd["headword"]) == n(lemma)]
+    if exact:
+        return exact
+    v = _VERBAL.get(upos or "")
+    if v is not None:
+        cands = [cd for cd in cands if _VERBAL.get(_pos_of(kind, c, cd, None)) in (None, v)]
+    return cands
 
 
 def _pointed(code, key, kind, x, c, cands):
@@ -472,7 +504,8 @@ def find(code, form, *, sources=None, variety=None, analyze=True, forms_too=Fals
         if not got and analyze:
             for lemma in _lemmas(lc, form):
                 got = [dict(cd, depth=ANALYZER, how=[_step("analyzer", "lemma %s" % lemma)] + cd["how"][1:])
-                       for cd in _written(code, key, kind, x, c, lemma, [])]
+                       for cd in _as_analyzed(kind, c, lemma, _UPOS.get((lc, form, lemma)),
+                                              _written(code, key, kind, x, c, lemma, []))]
                 if got:
                     break
         if got:
