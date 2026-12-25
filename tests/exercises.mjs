@@ -349,7 +349,7 @@ prompt: |
   // (Arabic's harakat, Persian's ZWNJ, Turkish's two i's), one letter off said apart as a typo, the Hint noted; and a
   // sentence translated whole, compared with the known translations and left to the learner when it is not one.
   {
-    const typed = (v, m) => assert(v, 'typed answers: ' + m);
+    const typedOk = (v, m) => assert(v, 'typed answers: ' + m);
     const typedDoc = (target, body) => `---\ntitle: Typed\ntarget: ${target}\n---\n\n${body}`;
     const arDoc = typedDoc('ar', [
       ':::exercise fill-blanks\nprompt: Type it.\ntext: [أنا [[w]] الكتاب]{tl}\nanswer-mode: typed\nhint: first-letter\n- [w] [أَقْرَأُ]{tl}\n- [w] [أطالع]{tl}\n:::',
@@ -386,37 +386,37 @@ prompt: |
       const i = document.querySelector(f);
       return ['autocomplete', 'autocorrect', 'autocapitalize', 'spellcheck', 'lang', 'dir'].map(a => i.getAttribute(a)).join(' ');
     }, FIELD);
-    typed(attrs === 'off off off false ar rtl', `the field turns the keyboard's help off and is Arabic (${attrs})`);
-    typed(await tp.locator(FILL + ' .ex-bank').count() === 0, 'a typed fill-in has no bank');
+    typedOk(attrs === 'off off off false ar rtl', `the field turns the keyboard's help off and is Arabic (${attrs})`);
+    typedOk(await tp.locator(FILL + ' .ex-bank').count() === 0, 'a typed fill-in has no bank');
 
     await tp.click(FIELD);
     await tp.keyboard.type('أقرا');                                   // one letter off: alef for alef-hamza
     let r = await judged();
-    typed(!r.good && r.typo === '1' && /answer-typo/.test(r.cls) && r.said === 'one letter off: أَقْرَأُ' && !r.hint,
+    typedOk(!r.good && r.typo === '1' && /answer-typo/.test(r.cls) && r.said === 'one letter off: أَقْرَأُ' && !r.hint,
           `one letter off is wrong, and said so (${JSON.stringify(r)})`);
     await tp.fill(FIELD, '');
     r = await tp.evaluate(f => ({typo: document.querySelector(f).dataset.typo || '',
                                  marked: document.querySelector(f).classList.contains('incorrect')}), FILL);
-    typed(!r.typo && !r.marked, `typing again takes the check's marks away (${JSON.stringify(r)})`);
+    typedOk(!r.typo && !r.marked, `typing again takes the check's marks away (${JSON.stringify(r)})`);
     await tp.keyboard.type('كتب');
     r = await judged();
-    typed(!r.good && !r.typo && r.said === 'أَقْرَأُ', `a wrong word is wrong, not a typo, and the answer is shown (${JSON.stringify(r)})`);
+    typedOk(!r.good && !r.typo && r.said === 'أَقْرَأُ', `a wrong word is wrong, not a typo, and the answer is shown (${JSON.stringify(r)})`);
     await tp.fill(FIELD, 'أقرأ');                                     // the harakat left out fold away
     r = await judged();
-    typed(r.good && !r.typo && /answer-correct/.test(r.cls), `typed without the vowel marks it is right (${JSON.stringify(r)})`);
+    typedOk(r.good && !r.typo && /answer-correct/.test(r.cls), `typed without the vowel marks it is right (${JSON.stringify(r)})`);
     await tp.fill(FIELD, ' أطالع. ');                                  // the other answer, a full stop and spaces round it
-    typed((await judged()).good, 'an alternative answer is right too, what surrounds it ignored');
+    typedOk((await judged()).good, 'an alternative answer is right too, what surrounds it ignored');
     await tp.click(FILL + ' .ex-hint');
     r = await tp.evaluate(f => {
       const ex = document.querySelector(f), h = ex.querySelector('.ex-typed-hint');
       return {shown: !h.hidden && h.textContent, used: ex.dataset.hintUsed || '', off: ex.querySelector('.ex-hint').disabled};
     }, FILL);
-    typed(r.shown === 'أ…' && r.used === '1' && r.off, `the Hint shows the first letter and is noted (${JSON.stringify(r)})`);
-    typed((await judged()).hint === '1', 'the hint is still known after the check');
+    typedOk(r.shown === 'أ…' && r.used === '1' && r.off, `the Hint shows the first letter and is noted (${JSON.stringify(r)})`);
+    typedOk((await judged()).hint === '1', 'the hint is still known after the check');
 
     // the page's Check exercises: the fill-in counts, a translation (rated by the learner) does not
     await tp.click('.ex-correct-all');
-    typed(await tp.textContent('.ex-score') === '1 / 1 correct', `only the fill-in is scored (${await tp.textContent('.ex-score')})`);
+    typedOk(await tp.textContent('.ex-score') === '1 / 1 correct', `only the fill-in is scored (${await tp.textContent('.ex-score')})`);
 
     // a translation that IS a known one (a double space, no full stop): Enter compares
     const T1 = '[data-subtype="translate-sentence"]';
@@ -424,7 +424,7 @@ prompt: |
       const t = document.querySelector(s + ' .ex-translate-input');
       return ['autocomplete', 'autocorrect', 'autocapitalize', 'spellcheck', 'lang', 'dir'].map(a => t.getAttribute(a)).join(' ');
     }, T1);
-    typed(box === 'off off off false ar rtl', `the translation's box turns the keyboard's help off (${box})`);
+    typedOk(box === 'off off off false ar rtl', `the translation's box turns the keyboard's help off (${box})`);
     await tp.click(T1 + ' .ex-translate-input');
     await tp.keyboard.type('أنا أقرأ  الكتاب');
     await tp.keyboard.press('Enter');
@@ -435,7 +435,7 @@ prompt: |
               value: ex.querySelector('.ex-translate-input').value,
               verdict: ex.querySelector('.ex-translate-verdict').textContent};
     }, T1);
-    typed(r.t === 'match' && r.shown && r.right && r.ro && r.value === 'أنا أقرأ  الكتاب' && r.said.length === 1 && r.said[0].match
+    typedOk(r.t === 'match' && r.shown && r.right && r.ro && r.value === 'أنا أقرأ  الكتاب' && r.said.length === 1 && r.said[0].match
           && /known translation/.test(r.verdict), `a known translation is right, Enter compares without a new line (${JSON.stringify(r)})`);
 
     // one that is not: both shown side by side, for the learner to rate
@@ -449,10 +449,10 @@ prompt: |
               side: Math.abs(y.top - k.top) < 2 && y.width > 0 && k.width > 0, right: ex.classList.contains('correct'),
               bar: ex.querySelector('.ex-translate-bar').hidden};
     });
-    typed(r.t === 'compare' && r.said && r.said.match === false && r.said.typed === 'قرأت.' && r.yours === 'قرأت.'
+    typedOk(r.t === 'compare' && r.said && r.said.match === false && r.said.typed === 'قرأت.' && r.yours === 'قرأت.'
           && r.known.join('|') === 'أقرأ.|أنا أقرأ.' && r.side && !r.right && r.bar,
           `another translation is shown beside the known ones, not marked (${JSON.stringify(r)})`);
-    typed(!tErrors.length, tErrors.join('\n'));
+    typedOk(!tErrors.length, tErrors.join('\n'));
     await tp.close();
 
     // Persian's joiner and Turkish's two i's fold as the dictionary folds them
@@ -467,7 +467,7 @@ prompt: |
         const ex = document.querySelector('.exercise');
         return {good: window.__run.judge(ex), typo: ex.dataset.typo || ''};
       });
-      typed(got.good === good && got.typo === typo, `${code}: ${typed} for ${answer} (${JSON.stringify(got)})`);
+      typedOk(got.good === good && got.typo === typo, `${code}: ${typed} for ${answer} (${JSON.stringify(got)})`);
       await pg.close();
     }
 
@@ -477,7 +477,7 @@ prompt: |
     await open(tphone, 'ar', arHtml);
     r = await tphone.evaluate(() => ({scroll: document.documentElement.scrollWidth <= innerWidth + 1,
       fields: [...document.querySelectorAll('.ex-typed-input, .ex-translate-input')].every(f => f.getBoundingClientRect().right <= innerWidth)}));
-    typed(r.scroll && r.fields, `at 390px nothing sticks out (${JSON.stringify(r)})`);
+    typedOk(r.scroll && r.fields, `at 390px nothing sticks out (${JSON.stringify(r)})`);
     const LAST = '.exercise[data-exercise="3"]';
     await tphone.evaluate(s => document.querySelector(s + ' .ex-translate-input').focus({preventScroll: true}), LAST);
     await tphone.setViewportSize({width: 390, height: 300});        // the keyboard comes up
@@ -488,7 +488,7 @@ prompt: |
       const f = document.querySelector(s + ' .ex-translate-input').getBoundingClientRect();
       return {top: Math.round(t.top), bottom: Math.round(f.bottom), high: innerHeight};
     }, LAST);
-    typed(r.top >= 0 && r.bottom <= r.high, `the sentence and its box stay above the keyboard (${JSON.stringify(r)})`);
+    typedOk(r.top >= 0 && r.bottom <= r.high, `the sentence and its box stay above the keyboard (${JSON.stringify(r)})`);
     if (Deno.env.get('PARSEH_TEST_ARTIFACTS'))
       await tphone.screenshot({path: `${Deno.env.get('PARSEH_TEST_ARTIFACTS')}/typed-390.png`});
     await tphoneCtx.close();

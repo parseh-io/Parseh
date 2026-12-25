@@ -166,7 +166,9 @@ try {
         check(folds.length && folds.every(f => f.over <= 0.5),
                `${at} pair: a fold opened covers none of its first line (${JSON.stringify(folds)})`);
         await sheetOk(`${at} the reset sheet`, async () => {
-          await page.evaluate(() => { const x = document.querySelector('details.wd-settings'); if (x) x.open = true; });
+          // the fold opened until its button is shown (a page still drawing itself puts a closed fold back)
+          await until(async () => { await page.evaluate(() => { const x = document.querySelector('details.wd-settings'); if (x) x.open = true; });
+                                    return await page.locator('[data-wd-reset]').isVisible(); }, 'the reset button shown in its opened fold', {ms: 10000});
           await page.locator('[data-wd-reset]').scrollIntoViewIfNeeded(); await page.locator('[data-wd-reset]').tap();
         });
         await sheetOk(`${at} a set's More…`, async () => {

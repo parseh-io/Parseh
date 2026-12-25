@@ -53,7 +53,7 @@ const startHarness = () => startServer({harness: 'tests/decks_harness.py', args:
 
 const proc = await startHarness(), info = proc.info;
 // the page drawn and done: its sheet and its source no longer changing (the cards are bound, a save written)
-const settled = page => still(() => page.evaluate(() => (document.querySelector('#sheet') || {}).innerHTML + '|' + ((document.querySelector('#src') || {}).value || '')),
+const sheetSettled = page => still(() => page.evaluate(() => (document.querySelector('#sheet') || {}).innerHTML + '|' + ((document.querySelector('#src') || {}).value || '')),
                               'the sheet and its source stand still', {quiet: 300});
 const B = `http://127.0.0.1:${info.port}`;
 const send = (method, path, body) => fetch(B + path, {method, headers: {'Content-Type': 'application/json'}, body});
@@ -260,7 +260,7 @@ try {
     const page = await ctx.newPage();
     await page.goto(`${B}/doc/${ids.en}/edit`);
     await page.waitForSelector('#sheet .ex-flashcard');
-    await settled(page);
+    await sheetSettled(page);
     const cards = page.locator('#sheet .ex-flashcard');
     const t1 = await sides(cards.nth(1));
     assert(t1.cls.includes('flipped') && t1.front === 'wound' && !t1.frontHidden && !t1.backHidden,

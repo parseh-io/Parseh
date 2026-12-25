@@ -150,6 +150,8 @@ latexdraw.DRAWN = str(tmp / 'latex-drawn')
 texpackages.TREE = str(tmp / 'texmf')
 offline.DIGESTS = str(tmp / 'config' / 'digests.json')
 offline.WHERES = str(tmp / 'config' / 'wheres.json')
+import glosslexicon, glosscorpus
+glosslexicon.LEXICON_DIR = glosscorpus.LEXICON_DIR = str(tmp / 'lexicon')   # never the checkout's lexicon/
 import lookup, corpus, getmt
 lookup.DICT_DIR = str(tmp / 'dict')
 corpus.CORPUS_DIR = str(tmp / 'corpus')

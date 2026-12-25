@@ -187,6 +187,8 @@ for v in json.loads(sys.argv[4]):
         meta['url'] = ''
         (dst / 'video.json').write_text(json.dumps(meta), encoding='utf-8')
         (dst / 'media.mp4').write_bytes(b'not a film')
+import glosslexicon, glosscorpus
+glosslexicon.LEXICON_DIR = glosscorpus.LEXICON_DIR = str(tmp / 'lexicon')   # never the checkout's lexicon/
 import cardkit_harness
 cardkit_harness.serve_it(tmp, port, False, 'tray')
 `;

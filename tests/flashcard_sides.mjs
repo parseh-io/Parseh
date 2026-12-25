@@ -61,7 +61,7 @@ const startHarness = () => startServer({harness: 'tests/decks_harness.py', args:
 
 const proc = await startHarness(), info = proc.info;
 // the page drawn and done: its sheet and its source no longer changing (the cards are bound, a save written)
-const settled = page => still(() => page.evaluate(() => (document.querySelector('#sheet') || {}).innerHTML + '|' + ((document.querySelector('#src') || {}).value || '')),
+const sheetSettled = page => still(() => page.evaluate(() => (document.querySelector('#sheet') || {}).innerHTML + '|' + ((document.querySelector('#src') || {}).value || '')),
                               'the sheet and its source stand still', {quiet: 300});
 const B = `http://127.0.0.1:${info.port}`;
 const send = (method, path, body) => fetch(B + path, {method, headers: {'Content-Type': 'application/json'}, body});
@@ -434,7 +434,7 @@ try {
     page.on('pageerror', e => errors.push(e.message));
     await page.goto(`${B}/doc/${ids.en}/edit`);
     await page.waitForSelector('#sheet .ex-flashcard');
-    await settled(page);
+    await sheetSettled(page);
     const cards = page.locator('#sheet .ex-flashcard');
     let h = await halves(cards.nth(idx.random));
     assert(h.flipped && same(h.first.fields, ['wound', 'waund']) && same(h.second.fields, ['turned a key', 'she wound the clock', 'past of wind', 'Oxford']),
@@ -524,7 +524,7 @@ try {
     src = await page.evaluate(() => document.querySelector('#src').value);
     assert(!/-side/.test(src.slice(src.indexOf('target: [wall]{tl}'), src.indexOf('target: [wall]{tl}') + 260)),
            'unticked again, no `-side` line is left in the source');
-    await settled(page);
+    await sheetSettled(page);
 
     // `answer` said out is the default said out: the form reads it as unticked and writes nothing
     const rt = await page.evaluate(() => {
@@ -559,7 +559,7 @@ try {
     const page = await ctx.newPage();
     await page.goto(`${B}/doc/${bad.meta.id}/edit`);
     await page.waitForSelector('#sheet .exercise');
-    await settled(page);
+    await sheetSettled(page);
     assert((await page.locator('#sheet .ex-invalid').textContent()).includes('notes-side must be answer or question'),
            'the card shows the parser\'s sentence on the page');
     await page.locator('#sheet .exercise').first().locator('.ex-edit').click();
@@ -589,7 +589,7 @@ try {
       const page = await ctx.newPage();
       await page.goto(`${B}/doc/${ids.en}/edit`);
       await page.waitForSelector('#sheet .ex-flashcard');
-      await settled(page);
+      await sheetSettled(page);
       await page.locator('#sheet .exercise').nth(idx.reverse).locator('.ex-edit').click();
       await page.waitForSelector(FORM);
       await fieldBox(page, 'Notes').locator('summary').click();

@@ -396,7 +396,7 @@ try {
     mustHas(await lab.textContent(), 'Paired computers', 'named');
     mustHas(await lab.textContent(), 'never a browser', 'saying it lets in no browser');
     mustHas(await lab.textContent(), 'computers are paired with this one', 'and who is behind it');
-    mustEq(await net.locator('label.door:mustHas([data-door])').count(), 3, 'three doors, in the style of the other two');  // (a0.7.5: the mobile-data switch below wears their style and is no door)
+    mustEq(await net.locator('label.door:has([data-door])').count(), 3, 'three doors, in the style of the other two');  // (a0.7.5: the mobile-data switch below wears their style and is no door)
     await sw.check();
     await net.click('[data-save]');
     await wait(async () => (await net.locator('[data-doing]').textContent()).startsWith('Saved'), 'saved');
