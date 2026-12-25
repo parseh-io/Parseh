@@ -250,6 +250,9 @@ def rules(code):
                             for it in an own source (find);
     "form_note_refused"     a regular expression: a bilingual form row whose note matches is no word written alone
                             and is not followed (_forms);
+    "analyzer_chooses"      the analyzer's reading chooses among the homographs a step reached (_analyzer_choice);
+    "compound_tail_is_no_form"  a bilingual form row naming the form's own last part, where the dictionary holds the
+                            form and its first part as words, is not followed (_forms);
     "analyzer_chooses_form_rows"  where the form rows lead to several words, the analyzer's lemma keeps the one it
                             names (find);
     "analyzer_lemma"        [{"pattern", "head", "stems_in_form"}]: the analyzer's lemma as the dictionaries head
@@ -421,6 +424,10 @@ def _forms(code, key, kind, x, c, form, engine, how0):
     for eid, h, note in _engine_form_heads(engine, form):
         if refused and re.search(refused, note or ""):
             continue            # no word written alone (a present stem): never followed (rules' "form_note_refused")
+        if rules(code).get("compound_tail_is_no_form") and h != form and form.lower().endswith(h.lower()) \
+                and _engine_heads(engine, form) and (_engine_heads(engine, form[:len(form) - len(h)])
+                                                     or _written(code, key, kind, x, c, form[:len(form) - len(h)], [])):
+            continue            # hier+von: the compound's last part, not the word it is a form of
         # the engine says which word the form is, part of speech and all: the own entry reached from its head (an
         # unvowelled fold, a form row) must be that word -- never a verb for its noun (Arabic النمر is a form of the
         # noun نمر; نَمُرُّ "we pass", of أَمَرَّ, folds the same; the read of 12-25)
@@ -544,6 +551,52 @@ def _as_analyzed(kind, c, lemma, upos, cands):
     return same or cands
 
 
+def _class(pos):
+    """A part of speech's class, in the engine dictionaries' words: "verb", "function" or "content"; "" for none."""
+    if pos in ("verb", "aux"):
+        return "verb"
+    if pos in ("pron", "det", "prep", "adp", "conj", "cconj", "sconj", "part"):
+        return "function"
+    if pos in ("noun", "adj", "adv", "num", "name", "propn"):
+        return "content"
+    return ""
+
+
+def _analyzer_choice(code, lc, kind, c, word, cands, analyze=True):
+    """THE ANALYZER'S READING CHOOSES AMONG HOMOGRAPHS a step reached for `word` (a form row's head, the word left
+    after an elision or a clitic, a variant's entry and its form rows), where the language's data says so (rules'
+    "analyzer_chooses"):
+    - the entries of a lemma the analyzer names, of the part of speech it gives that lemma, alone where there are any
+      (Italian hai: avere the verb, never the noun; French achète, after j': acheter, never the insect);
+    - else, an entry of a lemma it names that is a noun, where the analyzer reads that lemma as a determiner
+      (Spanish mis read as the determiner mi, the entry the note mi), gives way;
+    - else nothing changes."""
+    if not analyze or kind != "own" or not cands or not rules(code).get("analyzer_chooses"):
+        return cands
+    lemmas = _lemmas(lc, word)
+    if not lemmas:
+        return cands
+    n = lambda t: unicodedata.normalize("NFC", t or "")
+    up = {}
+    for l in lemmas:
+        u = _UPOS.get((lc, word, l))
+        if u:
+            up.setdefault(n(l), _POS_AS_ENGINE.get(u, u))
+    if not up:
+        return cands
+    pos = {id(cd): _pos_of(kind, c, cd, None) for cd in cands}
+    fits = lambda cd: n(cd["headword"]) in up and (pos[id(cd)] == up[n(cd["headword"])] or
+                                                   {pos[id(cd)], up[n(cd["headword"])]} <= {"verb", "aux"})
+    pick = [cd for cd in cands if fits(cd)]
+    if pick:
+        return pick
+    # the other class, narrowly: a DETERMINER against a NOUN.  Wiktionaries head a determiner as an adjective, an
+    # analyzer reads a participle as a noun or an adjective, and UDPipe reading one word out of its sentence takes a
+    # plural for a pronoun (Italian dorsi, dorso PRON): those say nothing
+    clash = lambda cd: n(cd["headword"]) in up and pos[id(cd)] == "noun" and up[n(cd["headword"])] == "det"
+    return [cd for cd in cands if not clash(cd)]
+
+
 def _pointed(code, key, kind, x, c, cands):
     """The entries the found ones point at (own sources with a recipe's pointers), each after the one pointing."""
     rules = pointers(code) if kind == "own" else []
@@ -642,7 +695,7 @@ def find(code, form, *, sources=None, variety=None, analyze=True, forms_too=Fals
     lc = variety or code
     srcs = _sources(code, sources)
     engine = next((c for k, kind, _x, c in _sources(code, None) if kind == "engine"), None)
-    best, known = {}, False
+    best, known, stopped = {}, False, set()
     for key, kind, x, c in srcs:
         if kind == "engine":
             got = _engine(code, form, variety)
@@ -651,6 +704,7 @@ def find(code, form, *, sources=None, variety=None, analyze=True, forms_too=Fals
                 best[key] = got
             continue
         got = _written(code, key, kind, x, c, form, [])
+        read = None             # the word whose analyzer reading chose among this source's candidates
         if not got:
             guesses = []
             for v, why in _variants(lc, form):
@@ -660,6 +714,14 @@ def find(code, form, *, sources=None, variety=None, analyze=True, forms_too=Fals
                             **({"label": why} if several else {})) for cd in _written(code, key, kind, x, c, v, [])]
                 if hit and not several and all(cd["depth"] == VARIANT for cd in hit):
                     got = hit
+                    if forms_too and kind == "own" and rules(code).get("analyzer_chooses"):
+                        # the variant's own form rows beside it, as the word itself has them (fría: frío), and the
+                        # analyzer's reading of the variant choosing among them
+                        ids = {cd["id"] for cd in got}
+                        got = got + [dict(cd, depth=VARIANT, how=[_step("variant", why)] + cd["how"])
+                                     for cd in _own_form_rows(code, key, x, c, v, [], set()) if cd["id"] not in ids]
+                        got = _analyzer_choice(code, lc, kind, c, v, got, analyze)
+                        read = v
                     break
                 guesses += hit         # a spelling that is one of several: every candidate kept, none certain
             got = got or guesses
@@ -672,6 +734,13 @@ def find(code, form, *, sources=None, variety=None, analyze=True, forms_too=Fals
                 # is no answer (out of a sentence UDPipe reads شوند as کرد#کن)
                 lem = set(_lemmas(lc, form))
                 got = [cd for cd in got if cd["headword"] in lem] or got
+            if got:
+                chosen = _analyzer_choice(code, lc, kind, c, form, got, analyze)
+                if not chosen:
+                    # the analyzer reads the form as a word of the other class, which this source lacks (Spanish mis,
+                    # the determiner): no later step of this source answers for it
+                    stopped.add(key)
+                got, read = chosen, form
         elif forms_too and kind == "own":
             # the source's OWN form rows only, as the present reader gives them: the engine's form tables beside a
             # word are its conjugation tables' auxiliaries (German haben, a "form" of 8,466 verbs) and pronouns
@@ -683,7 +752,7 @@ def find(code, form, *, sources=None, variety=None, analyze=True, forms_too=Fals
             # and the analyzer's lemma of another (کم) does not answer for it; the peel below, the form being known,
             # tries only the rules marked safe
             pass
-        elif not got and analyze:
+        elif not got and analyze and key not in stopped:
             for lemma in _lemmas(lc, form):
                 got = [dict(cd, depth=ANALYZER, how=[_step("analyzer", "lemma %s" % lemma)] + cd["how"][1:])
                        for cd in _as_analyzed(kind, c, lemma, _UPOS.get((lc, form, lemma)),
@@ -693,11 +762,15 @@ def find(code, form, *, sources=None, variety=None, analyze=True, forms_too=Fals
         if got:
             known = known or min(cd["depth"] for cd in got) <= FORM
             best[key] = _derived(code, key, kind, x, c, _pointed(code, key, kind, x, c, got))
+            if read is not None:
+                # what the pointers and derivations added is chosen among by the same reading (yeme -> yemek, the
+                # verb it is a verbal noun of, never yemek, food)
+                best[key] = _analyzer_choice(code, lc, kind, c, read, best[key], analyze) or best[key]
     if not known and engine is not None:
         known = bool(_engine_heads(engine, form) or _engine_form_heads(engine, form))
     L = languages.get_or_default(lc)
     for key, kind, x, c in srcs:
-        if key in best or kind == "engine":
+        if key in best or key in stopped or kind == "engine":
             continue
         # THE PEEL, the one guess.  Where no dictionary of the language holds the form (depths 0-2), every route;
         # where one does, only a route of rules the data marks SAFE (a closed clitic or particle whose removal leaves
@@ -716,10 +789,13 @@ def find(code, form, *, sources=None, variety=None, analyze=True, forms_too=Fals
                 # the word left keeps its source's own form rows, as the word itself does (c'est: est and être)
                 ids = {cd["id"] for cd in got}
                 got = got + [cd for cd in ok(_own_form_rows(code, key, x, c, r.form, [], set())) if cd["id"] not in ids]
+            if got:
+                got = _analyzer_choice(code, lc, kind, c, r.form, got, analyze)
             if seen and not got:
                 refused.append((r, ok))
             if got:
                 best[key] = _peeled(code, key, kind, x, c, r, got)
+                best[key] = _analyzer_choice(code, lc, kind, c, r.form, best[key], analyze) or best[key]
                 break
         else:
             for r, ok in refused:

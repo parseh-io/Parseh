@@ -514,6 +514,124 @@ class TheAnalyzersLemmaAsTheDictionaryHeadsIt(Own):
             self.assertEqual(resolve._lemmas("fa", form), [], form)
 
 
+class TheAnalyzersReadingChoosesAmongHomographs(Own):
+    """Where a step reaches several homographs -- a form row's head (Italian hai -> avere, the verb and the noun), the
+    word left after an elision or a clitic (French j'achète -> achète, the insect, and acheter), a variant spelling's
+    entry and its form rows (Spanish fria -> fría, a beer, and frío) -- the analyzer's reading of that word keeps the
+    entries of the lemma it names, of its part of speech.  Where it names as a determiner a lemma whose only entries
+    here are nouns (Spanish mis read as the determiner mi, the entry the note mi), those entries are another word and
+    give way; a pronoun says nothing (out of its sentence UDPipe reads Italian dorsi as the pronoun dorso).  Where it names nothing that
+    fits, nothing changes.  The language's data switches it on (lib/lang/<code>.lookup.json "resolve":
+    "analyzer_chooses"): the reads of 12-25, French, Italian, Spanish, Catalan, Turkish, German."""
+
+    READ = {"hai": [("avere", "AUX")], "achète": [("acheter", "VERB")], "mis": [("mi", "DET")],
+            "fría": [("frío", "ADJ")], "yemem": [("yemek", "VERB"), ("yeme", "NOUN")]}
+
+    def setUp(self):
+        super().setUp()
+        import analyzer
+        import sqlite3
+        resolve._LEMMAS.clear()
+        resolve._UPOS.clear()
+        self.addCleanup(resolve._LEMMAS.clear)
+        self.addCleanup(resolve._UPOS.clear)
+        read = lambda form: {"tokens": [{"selection": {"lemma": (self.READ.get(form) or [(None, "")])[0][0]},
+                                         "words": [{"lemma": l, "upos": u} for l, u in self.READ.get(form, [])[:1]],
+                                         "candidates": [{"lemma": l, "upos": u} for l, u in self.READ.get(form, [])[1:]]}]}
+        for name, f in (("available", lambda code: True), ("analyze", lambda code, form: form), ("to_plain", read)):
+            p = mock.patch.object(analyzer, name, side_effect=f)
+            p.start()
+            self.addCleanup(p.stop)
+        for code, rows, forms in (
+                ("it", (("avere", "noun"), ("avere", "verb")), (("hai", "avere"),)),
+                ("fr", (("achète", "noun"), ("acheter", "verb")), (("achète", "acheter"),)),
+                ("es", (("mi", "noun"), ("fría", "noun"), ("frío", "adj")), (("fría", "frío"),)),
+                ("tr", (("yemek", "noun"), ("yemek", "verb"), ("yeme", "noun")), (("yemem", "yemek"), ("yemem", "yeme")))):
+            w = owndict.Writer(owndict.path_for("%s.wiktionary" % code), code)
+            for word, pos in rows:
+                w.add({"word": word, "pos": pos, "senses": [sense("%s, %s." % (word, pos))]})
+            for f, lemma in forms:
+                w.form(f, lemma, [])
+            w.close({"name": "Wiktionary", "rules": "2", "language": code})
+        self.engine = sqlite3.connect(":memory:")
+        self.engine.executescript(
+            "CREATE TABLE entry (id INTEGER PRIMARY KEY, headword TEXT, pos TEXT);"
+            "CREATE TABLE form (form TEXT, entry_id INTEGER, note TEXT);"
+            "INSERT INTO entry VALUES (1, 'mi', 'noun');"
+            "INSERT INTO form VALUES ('mis', 1, 'plural');")
+        real = resolve._sources
+        q = mock.patch.object(resolve, "_sources", side_effect=lambda code, sources: [
+            x for x in [(code, "engine", None, self.engine)] + [y for y in real(code, None) if y[1] == "own"]
+            if sources is None or x[0] in sources])
+        q.start()
+        self.addCleanup(q.stop)
+        e = mock.patch.object(resolve, "_engine", return_value=[])
+        e.start()
+        self.addCleanup(e.stop)
+
+    def pos(self, code, form, **kw):
+        got = resolve.find(code, form, sources=["%s.wiktionary" % code], forms_too=True, **kw)
+        own = dict(owndict._open(code) and [("%s.%s" % (code, x["key"]), c) for x, c in owndict._open(code)])
+        return sorted((c["headword"], own[c["source"]].execute("SELECT pos FROM entry WHERE id = ?", (
+            int(str(c["id"]).rsplit(":", 1)[1]),)).fetchone()[0]) for c in got)
+
+    def test_a_form_rows_homographs(self):
+        self.assertEqual(self.pos("it", "hai"), [("avere", "verb")])
+        self.assertEqual(self.pos("tr", "yemem"), [("yeme", "noun"), ("yemek", "verb")])
+
+    def test_the_word_left_after_an_elision(self):
+        self.assertEqual(self.pos("it", "l'hai"), [("avere", "verb")])
+        self.assertEqual(self.pos("fr", "j'achète"), [("acheter", "verb")])
+
+    def test_a_variant_spelling_and_its_form_rows(self):
+        with mock.patch.object(resolve, "_variants", side_effect=lambda code, w: [("fría", "accent")] if w == "fria" else []):
+            self.assertEqual(self.pos("es", "fria"), [("frío", "adj")])
+
+    def test_a_lemma_of_the_other_class_is_another_word(self):
+        self.assertEqual(self.pos("es", "mis"), [])
+        with mock.patch.dict(self.READ, {"mis": [("mi", "PRON")]}):
+            resolve._LEMMAS.clear()
+            resolve._UPOS.clear()
+            self.assertEqual(self.pos("es", "mis"), [("mi", "noun")])
+
+    def test_without_the_analyzer_nothing_changes(self):
+        self.assertEqual(self.pos("it", "hai", analyze=False), [("avere", "noun"), ("avere", "verb")])
+
+    def test_only_where_the_languages_data_says_so(self):
+        for code in ("ar", "hi", "zh", "ja"):
+            self.assertFalse(resolve.rules(code).get("analyzer_chooses"), code)
+
+
+class ACompoundIsNotAFormOfItsLastPart(Own):
+    """German hiervon is hier + von: the bilingual dictionary holds it as a word (an adverb) and also gives a form row
+    naming von, its last part.  Where the dictionary holds the form as a word, a form row whose head is the form's own
+    tail, the rest a word before it, is the compound's last part, not the word it is a form of (lib/lang/de.lookup.json
+    "resolve": "compound_tail_is_no_form"; the read of 12-25)."""
+
+    def setUp(self):
+        super().setUp()
+        import sqlite3
+        w = owndict.Writer(owndict.path_for("de.wiktionary"), "de")
+        for word, pos in (("von", "prep"), ("hier", "adv"), ("Haus", "noun")):
+            w.add({"word": word, "pos": pos, "senses": [sense("%s." % word)]})
+        w.close({"name": "Wiktionary", "rules": "2", "language": "de"})
+        self.engine = sqlite3.connect(":memory:")
+        self.engine.executescript(
+            "CREATE TABLE entry (id INTEGER PRIMARY KEY, headword TEXT, pos TEXT);"
+            "CREATE TABLE form (form TEXT, entry_id INTEGER, note TEXT);"
+            "INSERT INTO entry VALUES (1, 'von', 'prep'), (2, 'hiervon', 'adv'), (3, 'Haus', 'noun');"
+            "INSERT INTO form VALUES ('hiervon', 1, 'error-unrecognized-form'), ('Hauses', 3, 'genitive');")
+        self.own = sqlite3.connect(owndict.path_for("de.wiktionary"))
+        self.x = owndict.declared("de.wiktionary")[1]
+
+    def heads(self, form):
+        return [c["headword"] for c in resolve._forms("de", "de.wiktionary", "own", self.x, self.own, form, self.engine, [])]
+
+    def test_the_last_part_is_not_the_word(self):
+        self.assertEqual(self.heads("hiervon"), [])
+        self.assertEqual(self.heads("Hauses"), ["Haus"])      # an ending is no word: the form row answers
+
+
 class ALowercaseFormPrefersLowercaseHeadwords(Own):
     """French c'est is est, never the abbreviation EST; qu'on is on, never ON; n'as-tu is as, never the commune As (the
     read of 12-25: 21 of 21 French wrong, every one a capitalised entry reached by the fold).  A form written without
