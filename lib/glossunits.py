@@ -5404,12 +5404,31 @@ def _key_of(code, variety):
     return code
 
 
+def _analysis_key(code, analysis):
+    """The analysis part of a kept read's key.  An analyzer.Result: its id (safe: the kept read holds the object,
+    got["_analysis"], so no other object takes that id while the read is kept).  "auto": the installed analyzer AS IT
+    IS NOW (lib/analyzer.py about(): package, model, version; ~0.4 ms), so a read kept before an analyzer is
+    installed or updated from Settings is never served after.  False or None: itself."""
+    if analysis is None or isinstance(analysis, bool):
+        return analysis
+    if isinstance(analysis, str):
+        try:
+            import analyzer
+            about = analyzer.about(code) or {}
+            return (analysis, json.dumps({k: {x: y for x, y in (v or {}).items() if x != "loaded"}
+                                          if isinstance(v, dict) else v for k, v in about.items()},
+                                         sort_keys=True, default=str))
+        except Exception:       # noqa: BLE001 (an analyzer that cannot say is none)
+            return (analysis, "")
+    return id(analysis)
+
+
 def _kept(code, sentence, analysis, variety=None, register=None, names=None, bounds=None, guard=False):
     """read() with its insides kept, once per sentence and analysis (the last _READS_MAX)."""
     _fresh_dictionaries()
     key = _key_of(code, variety)
     sentence = unicodedata.normalize("NFC", sentence or "")
-    k = (key, sentence, id(analysis) if analysis is not None else None, register or "",
+    k = (key, sentence, _analysis_key(code, analysis), register or "",
          tuple(sorted(names)) if names else (), tuple(tuple(int(x) for x in b) for b in bounds or ()), bool(guard),
          (GRAMMAR_FILE_KINDS, GRAMMAR_COMPOUNDS))
     with _READS_LOCK:
@@ -5952,7 +5971,7 @@ def _words_at(code, unit, analysis=None, sentence=None, variety=None, register=N
     reg, nm = register or "", tuple(sorted(names)) if names else ()
     if sentence is not None:
         norm = unicodedata.normalize("NFC", sentence)
-        aid = id(analysis) if analysis is not None else None
+        aid = _analysis_key(code, analysis)
         with _READS_LOCK:
             found = sorted(((bool(b) or g), n) for n, ((k, s_, a_, r_, n_, b, g, kinds), r)
                            in enumerate(_READS.items())

@@ -481,6 +481,31 @@ class ADictionaryChangedUnderTheProcess(unittest.TestCase):
         self.assertEqual(self.compounds(s), [])
 
 
+class AnAnalyzerInstalledUnderTheProcess(unittest.TestCase):
+    """A read kept with analysis="auto" is the installed analyzer's AS IT IS NOW: installed or updated from Settings
+    while the server runs, the next read of the same sentence is its, never the kept read of before (core, 2026-12-25:
+    the key was id("auto"), the same for ever)."""
+
+    def setUp(self):
+        needs_dictionaries(self, "fa")
+        if not analyzer.available("fa", syntax=True):
+            self.skipTest("needs the Persian analyzer")
+        glossunits._READS.clear()
+        self.addCleanup(glossunits._READS.clear)
+
+    def lemma(self, s):
+        return [u["lemma"] for u in glossunits.units("fa", s, analysis="auto") if u["words"] == ["کاری"]]
+
+    def test_installed_after_a_read(self):
+        s = "او چنین کاری نکرد."
+        none = {"language": "fa", "morphology": None, "syntax": None}
+        with mock.patch.object(analyzer, "available", lambda *a, **k: False), \
+                mock.patch.object(analyzer, "about", lambda *a, **k: none), \
+                mock.patch.object(analyzer, "analyze", lambda *a, **k: None):
+            before = self.lemma(s)
+        self.assertEqual(self.lemma(s), ["کار"], before)
+
+
 class Contract(Base):
     """docs/glossing.md "What units gives (D)": units() covers every word once, in characters; endings() by span."""
 
