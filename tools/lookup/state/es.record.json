@@ -1,7 +1,7 @@
 {
  "code": "es",
  "language": "Spanish",
- "default": "off",
+ "default": "on",
  "choice": "a person may choose the new lookup for this language in Settings (Reading help on a computer, Languages on another device)",
  "rule": "on by default where a fresh four-way read (tools/lookup/fourway.py: 60 words of prose, each answered on the reader's path and on the Dictionary door's, under the established lookup and under the new, two blind readers) finds, in EACH path, the new lookup's strict wrong not above the established one's, and among the answers that differ, better at least twice worse (a path where nothing differs passes); with nothing lost against the established lookup on the 2,000 forms. Its word: complete under 3 strict wrong of 60 in both paths, else the default, with open causes (the coordinator's rule of 12-25)",
  "measures": [

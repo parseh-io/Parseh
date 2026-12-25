@@ -131,3 +131,17 @@ Then one more round on the seven (2026-12-25): M1 (the door's order: a closed-cl
 | Catalan | 0 / 0, 0 | 0 / 0 (2 / 1 / 2) | 6 / 7 (2 / 1 / 2) | off | — |
 
 Lost (`tools/lookup/lost.py`, the 2,000 forms at `885b6efa`): 0 in all eleven languages with a dictionary. The seeds used so far: 1225 to 1232. The read's files: `tools/lookup/state/read-1232.md`.
+
+The owner's order of 2026-12-25 evening ("only stop when you are convinced there is no other improvement to be made"), round by round: causes sorted (`tools/lookup/state/causes-r1.md`), mechanisms built for every language with the differences as data (M7 to M20: the records' `mends`), then a fresh read. Round two's read, seed 1233, at `6a0a8ca4` (Persian's two changed items judged again after `fb608a10`), method unchanged, plus a fresh sample of 30 unanswered forms of the 2,000:
+
+| language | reader's path | door, typed alone (decides) | door, against the sentence | row | word |
+|---|---|---|---|---|---|
+| French | 1 / 1, 0 differ | 0 / 0 (4 / 0 / 0) | 11 / 9 (4 / 0 / 0) | on | complete |
+| German | 2 / 2, 0 | 0 / 0 (2 / 0 / 0) | 7 / 5 (2 / 0 / 0) | on | complete |
+| Italian | 3 / 3, 0 | 0 / 0 (7 / 2 / 0) | 10 / 6 (8 / 1 / 0) | on | the default, with open causes |
+| Spanish | 3 / 3, 0 | 1 / 1 (4 / 4 / 2) | 10 / 7 (5 / 2 / 2) | **on** (by this read) | the default, with open causes |
+| Catalan | 1 / 1, 0 | 0 / 0 (7 / 0 / 0) | 8 / 3 (7 / 0 / 0) | **on** (by this read) | complete |
+| Turkish | 2 / 2, 0 | 1 / 2 (32 / 3 / 2) | 5 / 8 (24 / 1 / 2) | on: this read fails it by one (alınmıştır), REPORTED, not switched | — |
+| Persian | 5 / 5, 0 | 0 / 1 (18 / 0 / 1) | 10 / 13 (13 / 1 / 3) | off: fails by one name (لستر) | — |
+
+Lost: 0 in all eleven after every mechanism. The read's files and every item's class: `tools/lookup/state/read-1233.md`. Seeds used: 1225 to 1233.
