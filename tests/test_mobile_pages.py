@@ -1389,8 +1389,12 @@ class AppTests(unittest.TestCase):
         the same cache -- afterwards, and only when a page that needs them
         asks."""
         import offline
-        rec = offline.shell()
         faces = [x['url'] for x in offline.studio_faces()]
+        if not faces:
+            # the faces are copied into markdown/app/static/fonts/ when the studio first starts (server.py): a tree
+            # where it never has (a fresh checkout or copy) has none to name, and this test holds nothing there
+            self.skipTest("not run: the studio has never started here (markdown/app/static/fonts/ is empty)")
+        rec = offline.shell()
         self.assertEqual(rec['later'], faces)
         # the thirteen the sheet is set in, and TeX Gyre Chorus (a0.5.0), which sets the name Parseh in the
         # studio's bar and is picked up with the rest because the directory is what is read: it is there once the

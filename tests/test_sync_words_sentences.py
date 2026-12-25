@@ -22,6 +22,9 @@ import wordlist                                # noqa: E402
 import wordsentences as WS                     # noqa: E402
 import wordstore                               # noqa: E402
 
+PARSEH_TIER = "full"   # PROVISIONAL (the coordinator, 2026-12-25): past the gate's minutes, at the runner's 900 s
+                       # under load ~30 while every test passed; the quiet run's time confirms or returns it
+
 TZ = timezone(timedelta(hours=1))
 T0 = datetime(2026, 12, 21, 10, 0, tzinfo=TZ)
 P = ("it", "en")

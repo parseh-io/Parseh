@@ -27,6 +27,9 @@ import synclock                 # noqa: E402
 import synclog                  # noqa: E402
 import syncunits                # noqa: E402
 
+PARSEH_TIER = "full"   # PROVISIONAL (the coordinator, 2026-12-25): past the gate's minutes, at the runner's 900 s
+                       # under load ~30 while every test passed; the quiet run's time confirms or returns it
+
 BOOK = "book:en/b1"
 VIDEO = "video:en/v1"
 SND1, SND2 = bytes(range(256)) * 12, b"\x01\x02" * 1700          # 3072 and 3400 bytes

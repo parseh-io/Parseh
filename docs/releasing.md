@@ -315,15 +315,16 @@ from.
 | installed | a test that needs a named real part | before a release | reported |
 | timing | checks that assert on seconds | before a release, **alone on the computer** | as it takes |
 
-**The two set-ups.** For the Python side each is a throwaway copy of the commit being released, never a worktree
-you work in, because the runner shows the copy's installed folders to every test (a test that wrote there would
-write into the copy). The browser side runs each suite in a pristine copy of `HEAD` of its own, so its set-up is
-named to it: bare is what that copy has, full is the parts folder `PARSEH_TEST_PARTS` (filled with
-`tests/parts.py fill <part> --from <a Parseh tree>`, never Parseh-mine) and the parts given by `--parts`.
+**The two set-ups: two laid copies, used by both runners.** Each is a throwaway copy of the commit being released,
+laid once, never a worktree you work in, because the runners show the copy's installed folders to every test (a test
+that wrote there would write into the copy). Both runners, Python and browser, are run in the same two copies:
 
 - **bare**, a first install: the 20 dictionaries in `dict/` (the copies kept since 2026-12-22) and nothing optional;
 - **full**, the owner's computer: the dictionaries and everything installed from the kept copies — `analysis/`,
   `stt/`, `sentmodel/`, `glossmodel/`, `corpus/`, `mt/`.
+
+A copy's folders may be copied or linked in (a link file by file for `dict/`, a link for each other folder).
+`tests/parts.py` is one way to lay such a copy from the parts kept for the tests; it is not a second set-up.
 
 `--setup bare` or `--setup full` declares which one a run is in. The runner looks at the copy first and **refuses a
 copy that is not the set-up declared** (exit 2, nothing run: a bare copy with an analyzer, a full one without the
@@ -372,18 +373,18 @@ Ubuntu 26.04, so `ipad_narration` and `words_ipad` skip and say so.
 4. **The full tier, in each set-up** (each about an hour for each side; the gate is in it):
 
    ```bash
-   cd ../parseh-run-bare && python3 tests/run.py --setup bare --tier full --jobs 4 --timeout 1800 --script tests/smoke.py --record ../parseh-run/py-full-bare.json && python3 tests/run_browser.py --tier full --slots 4 --out ../parseh-run/browser-bare
+   cd ../parseh-run-bare && python3 tests/run.py --setup bare --tier full --jobs 4 --timeout 1800 --script tests/smoke.py --record ../parseh-run/py-full-bare.json && python3 tests/run_browser.py --setup bare --tier full --slots 4 --out ../parseh-run/browser-bare
    ```
 
    ```bash
-   cd ../parseh-run-full && python3 tests/run.py --setup full --tier full --jobs 4 --timeout 1800 --script tests/smoke.py --record ../parseh-run/py-full-full.json && PARSEH_TEST_PARTS=~/.cache/parseh-test-parts python3 tests/run_browser.py --tier full --slots 4 --parts dict:fa,analysis:fa --out ../parseh-run/browser-full
+   cd ../parseh-run-full && python3 tests/run.py --setup full --tier full --jobs 4 --timeout 1800 --script tests/smoke.py --record ../parseh-run/py-full-full.json && python3 tests/run_browser.py --setup full --tier full --slots 4 --out ../parseh-run/browser-full
    ```
 
 5. **The installed tier**, in the full copy, and **the timing tier, alone on the computer**, nothing else running
    (each side takes the lock whole):
 
    ```bash
-   cd ../parseh-run-full && python3 tests/run.py --setup full --tier installed --record ../parseh-run/py-installed.json && PARSEH_TEST_PARTS=~/.cache/parseh-test-parts python3 tests/run_browser.py --tier installed --parts dict:fa,analysis:fa --out ../parseh-run/browser-installed && python3 tests/run.py --tier timing --record ../parseh-run/py-timing.json && python3 tests/run_browser.py --tier timing --out ../parseh-run/browser-timing
+   cd ../parseh-run-full && python3 tests/run.py --setup full --tier installed --record ../parseh-run/py-installed.json && python3 tests/run_browser.py --setup full --tier installed --out ../parseh-run/browser-installed && python3 tests/run.py --tier timing --record ../parseh-run/py-timing.json && python3 tests/run_browser.py --tier timing --out ../parseh-run/browser-timing
    ```
 
 6. **Remove the two copies**, and keep `../parseh-run/` for the hand-over:
