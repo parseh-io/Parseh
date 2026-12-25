@@ -62,5 +62,16 @@
  },
  "zh": {
   "provider": ["bilingual_forms", "unihan"]
+ },
+ "es": {
+  "provider": "accents",
+  "umlaut_after": "g"
+ },
+ "it": {
+  "provider": "accents"
+ },
+ "ca": {
+  "provider": "accents",
+  "umlaut_after": "gq"
  }
 }
