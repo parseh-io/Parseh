@@ -1724,12 +1724,14 @@ def _several_characters(code, word, hits, register):
     后 -> 後), then its own page where letters names the character among its own
     counterparts ("one of several: 后: 后 後": the queen's 后) and that page has a meaning.  [] where it is one page
     (叹 -> 嘆; 远 -> 遠 where 远's own page is Wiktionary's placeholder)."""
-    own = [h for h in hits if (h.get("pos") or "") == "character" and h.get("headword") == word]
+    own = [h for h in hits if (h.get("pos") or "") == "character" and h.get("headword") == word
+           and not h.get("other_script")]
     heads, itself = [], False
     for v, why in _script_spellings(code, word).items():
         if "traditional" not in why:
             continue
-        got = [h for h in hits if (h.get("pos") or "") == "character" and h.get("headword") == v]
+        got = [h for h in hits if (h.get("pos") or "") == "character" and (h.get("other_script") or
+                                                                          h.get("headword")) == v]
         if not got:
             got = [h for h in (_looked_up(code, v, register).get("hits") or ())
                    if (h.get("headword") or "") == v and (h.get("pos") or "") == "character"]
@@ -1761,6 +1763,10 @@ def _lemmas(code, w, register):
         hits = [h for h in hits if (h.get("pos") or "") != "character"
                 or lookup._fold(h.get("headword") or "", languages.get_or_default(code)) == w["fold"]
                 or (h.get("headword") or "") in other]
+        # THE HEADWORD AS THE TEXT WRITES IT (the coordinator, 12-25): a learner reading simplified text sees 说 as
+        # the entry's word, the page's own spelling 說 beside it as its other-script spelling (`other_script`)
+        hits = [dict(h, headword=w["word"], other_script=h["headword"])
+                if (h.get("pos") or "") == "character" and (h.get("headword") or "") in other else h for h in hits]
         lemmas = [h["headword"] for h in hits[:MAX_HITS] if h.get("headword")]
     if not L0.spaced and len(w["word"]) == 1 and any((h.get("pos") or "") == "character" for h in hits):
         several = _several_characters(code, w["word"], hits, register)
@@ -5931,7 +5937,8 @@ def _grade(code, out, words, lex, L):
             u["senses_one"] = False
             continue
         via = w.get("_via") or ""
-        same = hit is not None and lookup._fold(lookup._bare(hit.get("headword") or "", L), L) == \
+        same = hit is not None and not hit.get("other_script") and \
+            lookup._fold(lookup._bare(hit.get("headword") or "", L), L) == \
             lookup._fold(lookup._bare(w["word"], L), L)
         lem = lookup._fold(u["lemma"], L)
         parsed = any(lookup._fold(pw.lemma or "", L) == lem or any(
@@ -5949,6 +5956,8 @@ def _grade(code, out, words, lex, L):
             grade = "form"
         u["certainty"] = grade
         u["senses_one"] = _one_sense((hit or {}).get("senses")) if hit else False
+        if hit is not None and hit.get("other_script"):
+            u["other_script"] = hit["other_script"]
         if w.get("_several") and u["kind"] != "grammar":      # 了 the grammar word is named by its table, never 瞭
             # one of several characters: every candidate kept, none certain
             u["certainty"], u["senses_one"], u["candidates"] = "guessed", False, list(w["_several"])

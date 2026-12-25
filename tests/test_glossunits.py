@@ -2724,8 +2724,9 @@ class SimplifiedCharacters(Base):
 
     def test_a_simplified_character_has_its_traditional_page(self):
         got = {u["words"][0]: u for u in glossunits.units("zh", "我买了书")}
-        self.assertEqual((got["买"]["lemma"], got["买"]["certainty"] != "guessed"), ("買", True))
-        self.assertEqual(got["书"]["lemma"], "書")
+        self.assertEqual((got["买"]["lemma"], got["买"].get("other_script"), got["买"]["certainty"] != "guessed"),
+                         ("买", "買", True))
+        self.assertEqual((got["书"]["lemma"], got["书"].get("other_script")), ("书", "書"))
 
     def test_a_character_of_several_is_never_sure(self):
         u = [x for x in glossunits.units("zh", "他发") if x["words"][0] == "发"][0]
@@ -2748,9 +2749,11 @@ class SimplifiedCharacters(Base):
         lookup._CONNS.__dict__.clear()
         glossunits._LOOKED.clear()
         got = {u["words"][0]: u for u in glossunits.units("zh", "他远")}
-        self.assertEqual((got["远"]["lemma"], got["远"]["certainty"], got["远"].get("candidates")), ("遠", "form", None))
+        self.assertEqual((got["远"]["lemma"], got["远"].get("other_script"), got["远"]["certainty"],
+                          got["远"].get("candidates")), ("远", "遠", "form", None))
         got = {u["words"][0]: u for u in glossunits.units("zh", "他叹")}
-        self.assertEqual((got["叹"]["lemma"], got["叹"].get("candidates")), ("嘆", None))
+        self.assertEqual((got["叹"]["lemma"], got["叹"].get("other_script"), got["叹"].get("candidates")),
+                         ("叹", "嘆", None))
         got = {u["words"][0]: u for u in glossunits.units("zh", "他后")}
         self.assertEqual((got["后"]["lemma"], got["后"]["certainty"], got["后"].get("candidates")),
                          ("后", "guessed", ["後", "后"]))      # the page shown is the look-up's, made unsure
@@ -2781,6 +2784,15 @@ class SimplifiedCharacters(Base):
         self.assertIn("看不见", words("他看不见。"))
         self.assertNotIn("一个人", words("我们一个人去。"))
         self.assertIn("清楚", words("我说不清楚。"))
+
+    def test_the_headword_is_written_as_the_text_writes_it(self):
+        # (the coordinator, 12-25) a learner reading simplified text sees 说 as the entry's word, with 說 beside it as
+        # its other-script spelling; a character of several keeps the text's spelling, each candidate its own form
+        got = {u["words"][0]: u for u in glossunits.units("zh", "我买了书")}
+        self.assertEqual((got["买"]["lemma"], got["买"].get("other_script")), ("买", "買"))
+        self.assertIsNotNone(got["买"].get("entry"))
+        u = [x for x in glossunits.units("zh", "他发") if x["words"][0] == "发"][0]
+        self.assertEqual((u["lemma"], u["certainty"], u.get("candidates")), ("发", "guessed", ["發", "髮"]))
 
     def test_a_grammar_word_and_an_unconfirmed_pair_stay_as_they_were(self):
         db = sqlite3.connect(lookup.path_for("zh"))
@@ -4566,6 +4578,21 @@ class APeelTheParseContests(unittest.TestCase):
 
     def test_the_piece_itself_still_joins(self):
         self.assertEqual(self.joined("او همیشه مراقب بود."), ["مراقب بودن"])
+
+
+class CharacterTwinIsTheWord(unittest.TestCase):
+    """A Chinese character the dictionary lists only under its traditional twin (说: 說, "another spelling") is the
+    word, never "a word no dictionary has": its entry is the twin's (core, 2026-12-25: 说 让 会 with entry None)."""
+
+    def setUp(self):
+        needs_dictionaries(self, "zh")
+
+    def test_twins_have_their_entry(self):
+        us = glossunits.units("zh", "他说你会来。")
+        for word in ("说", "会"):
+            got = [u for u in us if u["words"] == [word]]
+            self.assertEqual(len(got), 1, word)
+            self.assertIsNotNone(got[0].get("entry"), word)
 
 
 if __name__ == "__main__":
