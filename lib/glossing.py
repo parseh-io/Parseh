@@ -401,6 +401,47 @@ JUDGE = True            # the span lane's judge() (glossspan.py) is asked for a 
 #                         switches, all off since span e9bd4a97 (it then returns lane A's proposal as given); False = never asked
 
 
+CHOOSER = False          # THE CHOOSER (lib/glossmodelchoose.py, the models lane): under JOINT a chunk whose two shares
+#                         differ is put to the measured model (Qwen3-8B) in both orders; where they agree its share is
+#                         the chunk's, else the strength's stays.  Off by default; PARSEH_CHOOSER=1 turns it on as well.
+#                         On with no measured model here (none, or a smaller size named): nothing changes, nothing said
+
+
+def _chooser(code, gloss, sentence, s, e, words, mine, shares, prop, doubt):
+    """CHOOSER: the model's pick between the two shares -> (the shares judge() is given, the proposal).  Where the
+    model's two orders agree on the other translator's share, judge() is given that share alone and the proposal is
+    that share; anywhere else both are as they came.  doubt["chooser"]: glossmodelchoose's record, where it spoke."""
+    try:
+        import glossmodelchoose
+    except ImportError:
+        return shares, prop
+    units, seen = [], set()
+    for i in mine:
+        w = words[i]
+        u = w.get("unit") or {}
+        k = tuple(u.get("span") or (i,))
+        if k in seen:
+            continue
+        seen.add(k)
+        units.append({"words": u.get("words") or [w.get("text") or ""], "lemma": w.get("lemma") or u.get("lemma"),
+                      "upos": w.get("upos") or u.get("upos"), "senses_any": w.get("senses_any") or u.get("senses_any")})
+    try:
+        got = glossmodelchoose.choose(code, gloss, sentence, sentence[s:e], shares, prop.get("provider"), units)
+    except Exception:                   # noqa: BLE001  the strength stays
+        got = None
+    if not got:
+        return shares, prop
+    doubt["chooser"] = got
+    pick = got.get("pick")
+    if got.get("agreed") is False or not pick or pick == prop.get("provider") or pick not in shares:
+        return shares, prop
+    sh = shares[pick]
+    prop = dict(prop, provider=pick, text=sh.get("text") or "", stretches=sh.get("stretches") or [],
+                strength=sh.get("strength"))
+    doubt["share"], doubt["by"] = prop, pick
+    return {pick: sh}, prop
+
+
 def _joint_divide(code, gloss, sentence, spans, words, translation, tspans, tw, two, claimed):
     """Once per sentence, before the chunk loop: lane A's division of both translations among the chunks ->
     {"proposals": [per chunk], "per": {provider: division}, "joint": "whole"} or {"joint": "fell back: <why>"}."""
@@ -452,6 +493,8 @@ def _joint_chunk(code, gloss, sentence, j, s, e, words, mine, joint, en, en_from
     if ws is not None:
         doubt["written_sense"] = ws
     judge = globals().get("judge")
+    if _on("CHOOSER") and not prop.get("unexpressed") and len(shares) == 2:
+        shares, prop = _chooser(code, gloss, sentence, s, e, words, mine, shares, prop, doubt)
     if not prop.get("unexpressed"):
         line = None
         if JUDGE and callable(judge):
@@ -537,6 +580,12 @@ def doubt_stored(doubt, words_kept):
             if isinstance(pd.get(k), list):  # more times than the translations hold them, or that a translator gave
             #                                  this chunk and then judged unexpressed (OPEN words; [] where none)
                 sh[k] = [str(x) for x in pd[k]]
+        ch = doubt.get("chooser")       # CHOOSER (the models lane): {asked, agreed, pick, strength_pick}, where it spoke
+        if isinstance(ch, dict):
+            prov = lambda v: None if v is None else str(v)
+            sh["chooser"] = {"asked": bool(ch.get("asked")),
+                             "agreed": None if ch.get("agreed") is None else bool(ch.get("agreed")),
+                             "pick": prov(ch.get("pick")), "strength_pick": prov(ch.get("strength_pick"))}
         out["share"] = sh
     jd = doubt.get("judgement")
     if isinstance(jd, dict) and jd:

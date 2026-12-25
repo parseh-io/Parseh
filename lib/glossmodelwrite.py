@@ -851,7 +851,7 @@ def threads():
 class Writer:
     """One GGUF file loaded in its program.  pick/order/smooth weigh; nothing is generated."""
 
-    def __init__(self, path, python=None, threads_=None, context=CONTEXT):
+    def __init__(self, path, python=None, threads_=None, context=CONTEXT, sequences=SEQUENCES, batch=BATCH_TOKENS):
         import lmgguf
         python = python or runtime_python()
         if not python:
@@ -866,7 +866,7 @@ class Writer:
         self.path = ident["path"]
         self.config = {"model": {"path": self.path, "identity": ident}, "gpu_layers": 0, "backend": "cpu",
                        "gpu_device": 0, "threads": threads_ or threads(), "context_tokens": context,
-                       "sequences": SEQUENCES, "batch_tokens": BATCH_TOKENS}
+                       "sequences": sequences, "batch_tokens": batch}
         self.python = python
         self.lock = threading.Lock()
         self.proc = None
