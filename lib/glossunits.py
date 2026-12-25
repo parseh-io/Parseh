@@ -3329,6 +3329,13 @@ def _names(code, words, R, L, gram, known=None):
     # the caller's names: the book's recurring ones in the sentence's script, and the translation's, in Latin
     # letters, heard by their sound where the sentence's script is Arabic (Tom: تام)
     known_latin = [x for x in known or () if re.fullmatch(r"[A-Za-zÀ-ÿ'’\-]+", x or "")]
+    if L.script != "latin":
+        # (a Latin word the sentence writes itself, in another script, is its own text, never a name to hear in
+        # it: Tatoeba's transliteration in brackets «(Bastani …)» is بستنی, ice cream, whatever the translation
+        # copies of it)
+        own = {w["word"].casefold() for w in words if re.fullmatch(r"[A-Za-zÀ-ÿ'’\-]+", w["word"])}
+        known_latin = [x for x in known_latin if x.casefold() not in own]
+        known = [x for x in known or () if not re.fullmatch(r"[A-Za-zÀ-ÿ'’\-]+", x or "")] + known_latin
     latin = known_latin if L.code in ("fa", "ar", "ur", "ps") else []
     known = {lookup._fold(x, L) for x in known or () if x not in latin}
     if latin:
