@@ -61,6 +61,6 @@
   ]
  },
  "zh": {
-  "provider": "bilingual_forms"
+  "provider": ["bilingual_forms", "unihan"]
  }
 }

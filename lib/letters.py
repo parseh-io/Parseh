@@ -11,8 +11,10 @@ A variety ("ar-eg", "ar.egy") falls back to its base unless it has a block of it
 fold = identity and no variants.  A row changes ONE place of the word at a time (موثر has one و to try as ؤ, not
 every و of a longer word at once); a row with "both" is also tried from `to` back to `from`; "before" names a class
 of letters that must follow the place; "at": "end" holds the row to the word's last letters.  A language's
-"provider" answers by code: "bilingual_forms" (zh) gives the spellings the installed bilingual dictionary pairs with
-the word in its form rows, traditional and simplified, word-level, one-to-many as given."""
+"provider" (a name, or a list of names asked in order) answers by code: "bilingual_forms" (zh) gives the spellings
+the installed bilingual dictionary pairs with the word in its form rows, traditional and simplified, word-level,
+one-to-many as given; "unihan" (zh, after it) the word in the other script character by character, from Unicode's
+Unihan table (lib/lang/zh.unihan.json; see _unihan for why it is a guess)."""
 import json
 import os
 
@@ -80,12 +82,46 @@ def variants(code, word):
                 if v not in seen:
                     seen.add(v)
                     out.append((v, r["why"]))
-    if b.get("provider") == "bilingual_forms":
-        for v, why in _bilingual_forms(code, base):
+    prov = b.get("provider") or ()
+    for name in ([prov] if isinstance(prov, str) else prov):
+        fn = {"bilingual_forms": _bilingual_forms, "unihan": _unihan}.get(name)
+        for v, why in (fn(code, base) if fn else ()):
             if v not in seen:
                 seen.add(v)
                 out.append((v, why))
     return out[:MAX_VARIANTS]
+
+
+_UNIHAN = []
+
+
+def _unihan_table():
+    if not _UNIHAN:
+        with open(os.path.join(HERE, "lang", "zh.unihan.json"), encoding="utf-8") as fh:
+            _UNIHAN.append(json.load(fh))
+    return _UNIHAN[0]
+
+
+def _unihan(code, word):
+    """The word written in the other script, character by character, from Unicode's Unihan table
+    (lib/lang/zh.unihan.json, made by lib/unihantable.py): every traditional spelling of a simplified word and every
+    simplified spelling of a traditional one, the table's first counterpart first.  A CANDIDATE STEP, AND A GUESS
+    where a character has several counterparts (发 -> 發 / 髮, 干 -> 乾 / 幹 / 干): every combination is offered, up
+    to MAX_VARIANTS, and the dictionary decides which exists -- but a combination that exists as a headword of ANOTHER
+    meaning (頭發 beside 頭髮) is the risk, and the resolver's measure counts it.  A word with no character in the
+    table gets nothing."""
+    t = _unihan_table()
+    out = []
+    for table, why in (("traditional", "script: the traditional spelling"),
+                       ("simplified", "script: the simplified spelling")):
+        opts = [t[table].get(ch) or [ch] for ch in word]
+        if all(len(o) == 1 and o[0] == ch for o, ch in zip(opts, word)):
+            continue
+        spellings = [""]
+        for o in opts:
+            spellings = [s + ch for s in spellings for ch in o][:MAX_VARIANTS]
+        out += [(v, why) for v in spellings if v != word]
+    return out
 
 
 _PAIRS = {}

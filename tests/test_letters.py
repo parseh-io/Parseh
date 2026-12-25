@@ -83,7 +83,14 @@ class Variants(unittest.TestCase):
 
 
 class Chinese(unittest.TestCase):
-    """zh answers from the installed bilingual dictionary's form rows (no new source)."""
+    """zh answers from the installed bilingual dictionary's form rows first (the Unihan provider held out here)."""
+
+    def setUp(self):
+        self.no_unihan = mock.patch.object(letters, "_unihan", return_value=[])
+        self.no_unihan.start()
+
+    def tearDown(self):
+        self.no_unihan.stop()
 
     def test_traditional_and_simplified_from_the_dictionary_both_ways(self):
         rows = {("说法", "trad"): [("說法", "Simplified-Chinese")], ("說法", "simp"): [("说法", "Simplified-Chinese")]}
@@ -112,6 +119,44 @@ class Chinese(unittest.TestCase):
             rows["x"] = [("説法", "Simplified-Chinese")]          # zh.db rebuilt: another pair, another stamp
             stamp[0] = (2, 120)
             self.assertEqual(spellings("zh", "说法"), ["説法"])
+
+
+class ChineseByCharacter(unittest.TestCase):
+    """zh's second provider: Unicode's Unihan table (lib/lang/zh.unihan.json), each character's counterparts in the
+    other script -- for a word the bilingual dictionary's form rows do not pair (the owner's word of 12-25)."""
+
+    def setUp(self):
+        self.no_pairs = mock.patch.object(letters, "_bilingual_forms", return_value=[])
+        self.no_pairs.start()
+
+    def tearDown(self):
+        self.no_pairs.stop()
+
+    def test_a_simplified_word_is_offered_its_traditional_spellings_and_back(self):
+        got = letters.variants("zh", "头发")
+        self.assertIn(("頭發", "script: the traditional spelling"), got)
+        self.assertIn(("頭髮", "script: the traditional spelling"), got)       # 发 is 發 and 髮: the dictionary decides
+        self.assertIn(("头发", "script: the simplified spelling"), letters.variants("zh", "頭髮"))
+
+    def test_the_word_itself_and_a_word_with_no_counterpart_give_nothing(self):
+        self.assertEqual(letters.variants("zh", "人"), [])
+        self.assertNotIn("头发", [v for v, _ in letters.variants("zh", "头发")])
+
+    def test_never_more_than_the_guard_allows(self):
+        self.assertLessEqual(len(letters.variants("zh", "发干发干发干发干")), letters.MAX_VARIANTS)
+
+    def test_the_dictionarys_own_pairs_come_first(self):
+        with mock.patch.object(letters, "_bilingual_forms", return_value=[("頭髮", "the traditional spelling of 头发")]):
+            got = letters.variants("zh", "头发")
+        self.assertEqual(got[0], ("頭髮", "the traditional spelling of 头发"))
+        self.assertEqual(len([v for v, _ in got if v == "頭髮"]), 1)
+
+    def test_the_table_says_its_unicode_version_and_its_licence_is_beside_it(self):
+        t = letters._unihan_table()
+        self.assertTrue(t["unicode_version"])
+        lic = os.path.join(os.path.dirname(letters.PATH), "lang", "zh.unihan.UNICODE-LICENSE.txt")
+        with open(lic, encoding="utf-8") as fh:
+            self.assertIn("UNICODE LICENSE V3", fh.read())
 
 
 if __name__ == "__main__":
