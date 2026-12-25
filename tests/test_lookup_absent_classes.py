@@ -6,7 +6,7 @@ a preverb joined to it takes no be- in the present (برگردد, never ببرگ
 (برگرد) but no person of it, so the person's ending comes off after the preverb and leaves a verb's stem.  The new rows
 carry class, safe and label, as every row of the file does.
 
-Two more classes the read showed wait for resolve to ask a rule's pos (it does not: lookup does, through _route_hits):
+Two more classes the read showed (and, at the end, Hindi's four-letter plural made safe) wait for resolve to ask a rule's pos (it does not: lookup does, through _route_hits):
 the glide ی of be- and na- before a stem in a vowel (بیاموزید), which the fold cannot tell from the privative بی‌ before
 a noun (بی‌انگیزه), and Turkish's copula after a name's apostrophe (Hindu'ydu), whose name the fold cannot tell from a
 common word (Sen'dir is not sen)."""
@@ -54,6 +54,21 @@ class PersianPreverb(unittest.TestCase):
         for form, stem in (("کنید", "کن"), ("خورد", "خور")):           # no preverb: no verb's stem (a copula
             rs = routes("fa", form).get(stem) or []                       # rule may give کن, a noun or nothing)
             self.assertFalse([r for r in rs if "verb" in ((r.rule or {}).get("pos") or ())], form)
+
+
+class HindiPluralSafe(unittest.TestCase):
+    """The coordinator's ruling (12-25): a rule is safe when a read says so.  Hindi's plural -ें with nothing put back and a
+    stem of four letters or more read 6 of 6 right where the guard is on (the bilingual dictionary holds the form); with
+    three letters, or -ा put back, 2 of 8 were verbs (जातें, दिखें) and those rows stay unsafe."""
+
+    def test_the_four_letter_plural_is_safe_and_comes_first(self):
+        rows = [r for r in lookup.rules(languages.get_or_default("hi"))["affixes"] if r.get("suffix") == "ें"]
+        self.assertEqual((rows[0].get("add") or "", rows[0].get("min_stem_length"), rows[0].get("safe")), ("", 4, True))
+        self.assertTrue(rows[0].get("label"))
+        self.assertFalse([r for r in rows[1:] if r.get("safe")])
+        got = routes("hi", "मंज़िलें")
+        self.assertTrue([r for rs in got.values() for r in rs if (r.rule or {}).get("safe")])
+        self.assertFalse([r for rs in routes("hi", "जातें").values() for r in rs if (r.rule or {}).get("safe")])
 
 
 if __name__ == "__main__":
