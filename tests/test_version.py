@@ -316,6 +316,7 @@ class DataFormats(unittest.TestCase):
         import configbackup
         import wholebackup
         import glossjob
+        import onlinedict
         import texts
         import wordstore
         got = version.formats()
@@ -350,6 +351,7 @@ class DataFormats(unittest.TestCase):
                 "parseh-backups": backupdays.STORE_FORMAT, "parseh-drafts": drafts.STORE_FORMAT,
                 # a0.8.7: Parseh's own glossing (its record in a book or a video, and its pace), Texts, Words
                 "parseh-glossing": glossjob.RECORD_V, "parseh-glosspace": glossjob.PACE_FORMAT,
+                "parseh-online-dictionaries": onlinedict.SWITCH_FORMAT,
                 "parseh-texts": texts.TEXT_V, "parseh-sentences": texts.SENTENCE_V,
                 "parseh-words": wordstore.WORDS_FORMAT}
         self.assertEqual(set(held) - set(got), set(), "held here, with no row")
@@ -412,7 +414,7 @@ class DataFormats(unittest.TestCase):
             "words/": ("parseh-words",),
             "config/": ("parseh-analysis", "parseh-prefs", "parseh-network", "parseh-languages", "parseh-digests",
                         "parseh-wheres", "parseh-updates", "parseh-latex", "parseh-prompts", "parseh-llm", "parseh-lm-likelihood", "parseh-speech",
-                        "parseh-backups", "parseh-drafts", "parseh-glosspace"),
+                        "parseh-backups", "parseh-drafts", "parseh-glosspace", "parseh-online-dictionaries"),
             "texmf/": ("parseh-texmf",),
             "dict/": ("parseh-dictionary",),
             "corpus/": ("parseh-corpus",),

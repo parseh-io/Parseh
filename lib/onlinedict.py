@@ -44,6 +44,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 ROWS = os.path.join(HERE, "onlinedicts.json")
 STORE = None                    # <root>/dictionary/online, unless set (a harness)
 SWITCH = None                   # <root>/config/online-dictionaries.json, unless set
+SWITCH_FORMAT = 1               # {"on": bool}, written without a stamp (lib/version.py "parseh-online-dictionaries")
 _AT = {"root": os.path.dirname(HERE)}
 WAIT = 12                       # seconds a site has to answer: then it is "cannot be reached now"
 ABSENT_FOR = 86400              # a word the site does not have is remembered for a day

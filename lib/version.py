@@ -332,6 +332,10 @@ FORMATS = {
     "parseh-glosspace": ("lib/glossjob.py", "PACE_FORMAT",
                          "how long glossing took on this computer, per pair and set of parts "
                          "(config/glosspace.json)"),
+    # whether this install asks the online dictionaries (a0.8.7, the Dictionary door, lib/onlinedict.py)
+    "parseh-online-dictionaries": ("lib/onlinedict.py", "SWITCH_FORMAT",
+                                   "whether Parseh looks words up in online dictionaries "
+                                   "(config/online-dictionaries.json)"),
     "parseh-synonyms": ("lib/getsyn.py", "FORMAT",
                         "the English synonyms that match a machine translation's words to a "
                         "chunk's (mt/synonyms.en.json)"),
