@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 import { chromium } from 'npm:playwright-core@1.52.0';
+import { assert, done, eq, onPage } from './lib/check.mjs';
 // Run: CHROME_BIN=/path/to/chrome PARSEH_PYTHON=python3 deno run --allow-all tests/listening.mjs
 //
 // LISTENING TO A BOOK RATHER THAN READING IT.  Everything else in the reader
@@ -40,10 +41,6 @@ Deno.chdir(root);
 const PY = Deno.env.get('PARSEH_PYTHON') || 'python3';
 const TMP = await Deno.makeTempDir({prefix: 'parseh-listening-'});
 const td = new TextDecoder();
-let passed = 0;
-const assert = (v, m) => { if (!v) throw Error('FAIL: ' + m); passed++; console.log('  ok', m); };
-const eq = (got, want, m) => assert(JSON.stringify(got) === JSON.stringify(want),
-                                    m + ' -- got ' + JSON.stringify(got));
 async function py(code, ...args) {
   const o = await new Deno.Command(PY, {args: ['-c', code, ...args], stdout: 'piped', stderr: 'piped'}).output();
   if (!o.success) throw Error(td.decode(o.stderr) || td.decode(o.stdout));
@@ -242,7 +239,7 @@ try {
   await shortPage.click('#play');
   await shortPage.waitForFunction(() => document.querySelector('.sub[data-s="1"]')?.classList.contains('on-air'),
                                   null, {timeout: 15000});
-  await shortPage.waitForTimeout(500);
+  await onPage(shortPage, b => scrollY !== b, before2, 'the narrow page to scroll after the mark', {ms: 5000});
   assert(await shortPage.evaluate(() => scrollY) !== before2, 'keep in view on: the page follows the mark');
   assert(shortErrors.length === 0, 'no page errors, narrow page: ' + JSON.stringify(shortErrors));
   await shortPage.close();
@@ -298,10 +295,10 @@ try {
      'the mark returns to subparagraph 0, the reading place the earlier click left, not to where listening got to');
   await page.click('#listen');
 
-  console.log(`\nlistening: ${passed} checks passed`);
   if (errors.length) throw Error(errors.join('\n'));
 } finally {
   await browser.close();
   await server.shutdown();
   await Deno.remove(TMP, {recursive: true});
 }
+done();

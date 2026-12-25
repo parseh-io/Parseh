@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 import { chromium } from 'npm:playwright-core@1.52.0';
+import { assert, done } from './lib/check.mjs';
 // Run: CHROME_BIN=/path/to/chrome deno run --allow-all tests/narration.mjs
 //
 // A book read a part at a time: two recordings, each covering a stretch of the
@@ -24,8 +25,6 @@ Deno.chdir(root);
 const PY = Deno.env.get('PARSEH_PYTHON') || 'python3';
 const TMP = await Deno.makeTempDir({prefix: 'parseh-narration-'});
 const td = new TextDecoder();
-let passed = 0;
-const assert = (v, m) => { if (!v) throw Error('FAIL: ' + m); passed++; console.log('  ok', m); };
 async function py(code, ...args) {
   const o = await new Deno.Command(PY, {args: ['-c', code, ...args], stdout: 'piped', stderr: 'piped'}).output();
   if (!o.success) throw Error(td.decode(o.stderr) || td.decode(o.stdout));
@@ -391,9 +390,9 @@ try {
   assert(one === 'about 60.0 MB, nearly all of it the recording', 'one recording is "the recording" (' + one + ')');
 
   if (errors.length) throw Error('page errors: ' + errors.join(' | '));
-  console.log(`\nnarration: ${passed} checks passed`);
 } finally {
   await browser.close();
   await server.shutdown();
   await Deno.remove(TMP, {recursive: true}).catch(() => {});
 }
+done();

@@ -1,5 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 import { chromium } from 'npm:playwright-core@1.52.0';
+import { check as assert, done } from './lib/check.mjs';   // soft: each failure is listed, the run goes on
+import { startServer } from './lib/server.mjs';
 // Run: CHROME_BIN=/path/to/chrome PARSEH_PYTHON=python3 deno run --allow-all tests/math.mjs
 //
 // MATHEMATICS IN A DOCUMENT AND IN AN EXERCISE.  `[a^2+b^2]{math}` in a
@@ -29,24 +31,9 @@ import { chromium } from 'npm:playwright-core@1.52.0';
 //
 // The studio is REAL (tests/studio_harness.py, a temporary library); only
 // the document is made by this file.
-const REPO = await Deno.realPath(new URL('..', import.meta.url));
-const PY = Deno.env.get('PARSEH_PYTHON') || 'python3';
 
-let ok = 0, fail = 0;
-const assert = (v, m) => { if (v) { ok++; console.log('  ok  ', m); } else { fail++; console.log('  FAIL', m); } };
-
-const hub = new Deno.Command(PY, {args: ['tests/studio_harness.py', 'studio'],
-  cwd: REPO, stdout: 'piped', stderr: 'piped'}).spawn();
-const rd = hub.stdout.getReader();
-let buf = '', info = null;
-while (!info) {
-  const {value, done} = await rd.read();
-  if (done) break;
-  buf += new TextDecoder().decode(value);
-  const line = buf.split('\n').find(l => l.startsWith('READY '));
-  if (line) info = JSON.parse(line.slice(6));
-}
-const B = `http://127.0.0.1:${info.port}`;
+const hub = await startServer({harness: 'tests/studio_harness.py', args: ['studio'], ready: 'READY'});
+const B = hub.base;
 
 const br = await chromium.launch({executablePath: Deno.env.get('CHROME_BIN'), headless: true});
 const pg = await br.newPage({viewport: {width: 1400, height: 950}});
@@ -224,7 +211,6 @@ assert(await pg.evaluate(() => !!(document.activeElement && document.activeEleme
 await pg.keyboard.press('Escape');
 
 assert(errs.length === 0, 'nothing was thrown: ' + JSON.stringify(errs.slice(0, 3)));
-console.log(`\nmath: ${ok} checks passed`);
 await br.close();
-try { hub.kill('SIGTERM'); } catch (e) {}
-Deno.exit(fail ? 1 : 0);
+await hub.stop();
+done();

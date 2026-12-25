@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 import { chromium } from 'npm:playwright-core@1.52.0';
 import { gearOpen } from './lib/gear_driver.mjs';
+import { assert, done, sleep } from './lib/check.mjs';
+import { startServer } from './lib/server.mjs';
 // Run: CHROME_BIN=/path/to/chrome deno run --allow-all tests/guide_links.mjs
 // A LINK TO THE GUIDE FROM EVERY DOOR (TO-DO §15.10, lib/guidelink.js).  The
 // REAL hub (serve.main, booted by tests/mobile_harness.py over a temporary
@@ -17,29 +19,18 @@ Deno.chdir(root);
 const PY = Deno.env.get('PARSEH_PYTHON') || 'python3';
 const SHOTS = Deno.env.get('SHOTS') || '';
 const td = new TextDecoder();
-let passed = 0;
-const assert = (v, m) => { if (!v) throw Error('FAIL: ' + m); passed++; console.log('  ok', m); };
-const sleep = ms => new Promise(r => setTimeout(r, ms));
 
-const WORK = await Deno.makeTempDir({prefix: 'parseh-guide-links-'});
-const built = await new Deno.Command(PY, {args: ['tests/mobile_harness.py', 'build', WORK], cwd: root,
-                                          stdout: 'piped', stderr: 'piped'}).output();
-if (!built.success) throw Error(td.decode(built.stderr) || td.decode(built.stdout));
-const MADE = JSON.parse(td.decode(built.stdout).trim().split('\n').pop());
-const l = Deno.listen({hostname: '127.0.0.1', port: 0});
-const port = l.addr.port;
-l.close();
-const log = [];
-const hub = new Deno.Command(PY, {args: ['tests/mobile_harness.py', 'serve', WORK, String(port)], cwd: root,
-                                  stdout: 'piped', stderr: 'piped'}).spawn();
-for (const s of [hub.stdout, hub.stderr])
-  (async () => { for await (const c of s.pipeThrough(new TextDecoderStream())) log.push(c); })();
-const B = `http://127.0.0.1:${port}`;
-for (const t = Date.now();;) {
-  try { const r = await fetch(B + '/'); await r.body?.cancel(); if (r.ok) break; } catch (_) {}
-  if (Date.now() - t > 60000) throw Error('the hub did not start:\n' + log.join(''));
-  await sleep(250);
-}
+let MADE;
+const hub = await startServer({
+  harness: 'tests/mobile_harness.py',
+  build: async tree => {
+    const built = await new Deno.Command(PY, {args: ['tests/mobile_harness.py', 'build', tree], cwd: root,
+                                              stdout: 'piped', stderr: 'piped'}).output();
+    if (!built.success) throw Error(td.decode(built.stderr) || td.decode(built.stdout));
+    MADE = JSON.parse(td.decode(built.stdout).trim().split('\n').pop());
+  },
+  args: ['serve', '{tree}', '{port}'], ready: '/'});
+const B = hub.base;
 
 const deck = MADE.decks.en;
 const D = `/exercises/deck/${deck.folder}/${deck.slug}`;
@@ -157,14 +148,12 @@ for (const [tag, opts, mode] of [
   }
   // the hub is left as it was: the link it had, and nothing added beside it
   await page.goto(B + '/', {waitUntil: 'load'});
-  await sleep(800);
+  await sleep(800);   // guidelink.js runs after load: time it would take to add a link to the hub, which it must not
   const added = await page.evaluate(() => document.querySelectorAll('.px-guide, .px-guide-end').length);
   assert(added === 0, `${tag}: the hub keeps its own guide links and gains none`);
   await ctx.close();
 }
 await browser.close();
-hub.kill();
-await hub.status;
-await Deno.remove(WORK, {recursive: true}).catch(() => {});
+await hub.stop();
 if (errors.length) throw Error('page errors:\n' + errors.join('\n'));
-console.log(`guide_links: ${passed} checks passed`);
+done();

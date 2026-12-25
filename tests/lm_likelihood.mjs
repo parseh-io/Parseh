@@ -2,7 +2,7 @@
 // Offline browser checks. It makes its own fixtures (tests/lm_likelihood_fixture.py).
 // PLAYWRIGHT_CORE=/path/to/playwright-core/index.mjs node tests/lm_likelihood.mjs
 import { readFile } from 'node:fs/promises';
-import assert from 'node:assert/strict';
+import { assert, done } from './lib/check.mjs';
 const { chromium } = await import(process.env.PLAYWRIGHT_CORE || 'npm:playwright-core@1.52.0');
 const browser = await chromium.launch({executablePath: process.env.CHROME_BIN || '/usr/bin/google-chrome', headless: true, args: ['--no-sandbox']});
 // the fixtures are made here, every run: a suite that waits for whoever ran the script last fails on a machine whose /tmp was
@@ -10,8 +10,7 @@ const browser = await chromium.launch({executablePath: process.env.CHROME_BIN ||
 const made = await new Deno.Command(Deno.env.get('PARSEH_PYTHON') || 'python3', {args: ['tests/lm_likelihood_fixture.py'], stdout: 'piped', stderr: 'piped'}).output();
 if (!made.success) throw new Error('tests/lm_likelihood_fixture.py failed: ' + new TextDecoder().decode(made.stderr).slice(-600));
 const fixture = JSON.parse(await readFile('/tmp/parseh-likelihood-browser-fixture.json', 'utf8'));
-let checks = 0;
-function ok(condition, message) { assert.ok(condition, message); checks++; }
+const ok = (condition, message) => assert(condition, message);
 try {
   const page = await browser.newPage();
   const errors = []; page.on('pageerror', e => errors.push(e.message));
@@ -151,5 +150,5 @@ try {
   ok(await settings.locator('#lm_gpu_device').isDisabled(), 'remote browser cannot alter worker hardware');
   ok(await settings.locator('#lm_models').isEnabled(), 'remote browser can select discovered models');
   ok(await settings.locator('#lm_probability_preset').isDisabled(),'remote browser follows the existing host-only worker settings rule');
-  console.log(`${checks} browser checks passed`);
 } finally { await browser.close(); }
+done();
