@@ -28,45 +28,17 @@
 //   computer, one of a drawings job running, which makes the run a few seconds longer)
 import {chromium} from 'npm:playwright-core@1.52.0';
 import {Buffer} from 'node:buffer';
+import { assert, done, eq, sleep, until } from './lib/check.mjs';
+import { startServer } from './lib/server.mjs';
 
-const root = await Deno.realPath(new URL('..', import.meta.url));
-const python = Deno.env.get('PARSEH_PYTHON') || 'python3';
 const modes = (Deno.env.get('STUDIO_HOME_BAR_MODES') || 'studio,parseh').split(',');
 const SHOTS = Deno.env.get('SHOTS') || '';
-let passed = 0;
-const assert = (v, m) => { if (!v) throw Error('FAIL: ' + m); passed++; console.log('  ok', m); };
-const eq = (got, want, m) => assert(JSON.stringify(got) === JSON.stringify(want), m + ' (got ' + JSON.stringify(got) + ')');
-const sleep = ms => new Promise(r => setTimeout(r, ms));
-async function until(fn, what, ms = 8000) {
-  const end = Date.now() + ms;
-  for (;;) {
-    let v;
-    try { v = await fn(); } catch (_) { v = false; }
-    if (v) return v;
-    if (Date.now() > end) throw Error('FAIL: timed out: ' + what);
-    await sleep(40);
-  }
-}
+// the toolbox's until, at this suite's own pace (8 s, every 40 ms)
+const wait = (fn, what, ms = 8000) => until(fn, what, {ms, every: 40});
 
 async function startHarness(mode, extra = []) {
-  const proc = new Deno.Command(python, {args: [root + '/tests/studio_harness.py', mode, ...extra], cwd: root,
-                                         stdout: 'piped', stderr: 'piped'}).spawn();
-  const log = [];
-  (async () => {
-    const r = proc.stderr.pipeThrough(new TextDecoderStream()).getReader();
-    for (;;) { const {value, done} = await r.read(); if (done) break; log.push(value); }
-  })();
-  const reader = proc.stdout.pipeThrough(new TextDecoderStream()).getReader();
-  let buf = '', info = null;
-  while (!info) {
-    const {value, done} = await reader.read();
-    if (done) throw Error(`harness (${mode}) exited before READY:\n` + buf + log.join(''));
-    buf += value;
-    const m = buf.match(/READY (\{.*\})\n/);
-    if (m) info = JSON.parse(m[1]);
-  }
-  (async () => { for (;;) { const r = await reader.read(); if (r.done) break; } })();
-  return {proc, info, log};
+  const srv = await startServer({harness: 'tests/studio_harness.py', args: [mode, ...extra], ready: 'READY'});
+  return {srv, info: srv.info};
 }
 
 // the documents of the temporary library: a right-to-left language, two left-to-right ones and Japanese
@@ -88,7 +60,7 @@ const BAR = ['Parseh', 'Studio', '+ New', 'With an LLM ▾', 'Open / import ▾'
 
 async function suite(browser, mode) {
   console.log(`\n== ${mode} ==`);
-  const {proc, info, log} = await startHarness(mode, SHOTS ? ['--latex-slow=1.5'] : []);
+  const {srv, info} = await startHarness(mode, SHOTS ? ['--latex-slow=1.5'] : []);
   const origin = `http://127.0.0.1:${info.port}`, S = info.studio;
   const url = p => origin + S + p;
   const api = async (method, path, body) => {
@@ -275,9 +247,10 @@ async function suite(browser, mode) {
        S + '/new', 'with every language shown it goes to /new');
     for (const lang of ['fa', 'ja']) {
       await page.locator(`.parseh-langs .chip[data-pick="${lang}"]`).click();
-      await until(async () => (await page.locator('#btn-new').getAttribute('href')).endsWith('/new?target=' + lang),
+      await wait(async () => (await page.locator('#btn-new').getAttribute('href')).endsWith('/new?target=' + lang),
                   `the ${lang} chip is carried by + New`);
-      assert(true, `the ${lang} chip picked: + New goes to /new?target=${lang}`);
+      assert((await page.locator('#btn-new').getAttribute('href')).endsWith('/new?target=' + lang),
+             `the ${lang} chip picked: + New goes to /new?target=${lang}`);
     }
     await Promise.all([page.waitForURL(u => u.pathname === S + '/new' && u.search === '?target=ja'), page.locator('#btn-new').click()]);
     assert(true, 'a click on + New opens the new document, in the chip\'s language');
@@ -299,7 +272,7 @@ async function suite(browser, mode) {
     await shot('paste-window');
     await page.fill('#modal-root .modal textarea', front('Pasted from a chatbot', 'en', 'What it answered.'));
     await page.click('#modal-root .modal [data-x="ok"]');
-    await until(async () => (await api('GET', '/api/docs?q=Pasted')).data.docs.some(x => x.title === 'Pasted from a chatbot'),
+    await wait(async () => (await api('GET', '/api/docs?q=Pasted')).data.docs.some(x => x.title === 'Pasted from a chatbot'),
                 'the pasted answer becomes a document');
     await page.waitForURL(/\/doc\/pasted-from-a-chatbot-[0-9a-f]{6}/);
     assert(true, 'and what is pasted there becomes a document, which the page goes to');
@@ -314,7 +287,7 @@ async function suite(browser, mode) {
     assert(!(await isOpen('#menu-open')), 'and the menu is shut');
     await chooser.setFiles({name: 'uploaded.md', mimeType: 'text/markdown',
                             buffer: Buffer.from('---\ntitle: Uploaded through the menu\nsubtitle:\nnote:\nlang: en\ntarget: it\n---\n\nCaricato.\n')});
-    await until(async () => (await api('GET', '/api/docs?q=Uploaded')).data.docs.some(x => x.title === 'Uploaded through the menu'),
+    await wait(async () => (await api('GET', '/api/docs?q=Uploaded')).data.docs.some(x => x.title === 'Uploaded through the menu'),
                 'the uploaded file becomes a document');
     await page.waitForURL(/\/doc\/uploaded-through-the-menu-[0-9a-f]{6}/);
     await home();
@@ -382,22 +355,22 @@ async function suite(browser, mode) {
            'it is under the search, the chips and the tags, and above the cards');
     eq(where.kids, ['shown-say', 'download-shown', 'btn-make-drawings'], 'it holds its sentence, Download N shown and Make drawings of N shown');
     await page.fill('#search', 'greetings');
-    await until(async () => (await cardsShown()) < all && (await cardsShown()) > 1, 'the search narrows the set');
+    await wait(async () => (await cardsShown()) < all && (await cardsShown()) > 1, 'the search narrows the set');
     let n = await cardsShown();
     eq(await row(), {say: `The ${n} documents shown:`, dl: `Download ${n} shown`, make: `Make drawings of ${n} shown`, dead: false, off: false},
        'the counts follow the search box');
     await shot('shown-row-search');
     await page.locator('.parseh-langs .chip[data-pick="ja"]').click();
-    await until(async () => (await cardsShown()) === 1, 'the chip narrows it further');
+    await wait(async () => (await cardsShown()) === 1, 'the chip narrows it further');
     eq(await row(), {say: 'The 1 document shown:', dl: 'Download 1 shown', make: 'Make drawings of 1 shown', dead: false, off: false},
        'and the language chip, in the singular for one');
     await page.locator('.parseh-langs .chip[data-pick="all"]').click();
     await page.fill('#search', 'zzzz no such document');
-    await until(async () => (await cardsShown()) === 0, 'the search finds nothing');
+    await wait(async () => (await cardsShown()) === 0, 'the search finds nothing');
     eq(await row(), {say: 'No documents shown:', dl: 'Download 0 shown', make: 'Make drawings of 0 shown', dead: true, off: true},
        'with nothing shown the row says so and both buttons are off');
     await page.fill('#search', 'greetings');
-    await until(async () => (await cardsShown()) === n, 'the search again');
+    await wait(async () => (await cardsShown()) === n, 'the search again');
     await page.locator('#btn-download-shown').click();
     assert(await isOpen('#download-shown'), 'Download N shown opens its menu');
     let box = await menuBox('#download-shown');
@@ -417,7 +390,7 @@ async function suite(browser, mode) {
     eq([body.get('ids').split(',').length, body.get('shape')], [n, 'md'], 'choosing a shape sends the documents shown, and no others');
     assert(!(await isOpen('#download-shown')), 'and the menu is shut');
     await page.fill('#search', '');
-    await until(async () => (await cardsShown()) === all, 'the whole library again');
+    await wait(async () => (await cardsShown()) === all, 'the whole library again');
     for (const w of [700, 480]) {
       await page.setViewportSize({width: w, height: 800});
       await sleep(150);
@@ -437,13 +410,13 @@ async function suite(browser, mode) {
       await home();
       await page.locator('#btn-make-drawings').click();
       try {
-        await until(async () => /^Making drawings…/.test(await page.locator('#btn-make-drawings').textContent()), 'the drawings begin', 20000);
+        await wait(async () => /^Making drawings…/.test(await page.locator('#btn-make-drawings').textContent()), 'the drawings begin', 20000);
         await page.waitForSelector('#btn-make-stop', {state: 'visible'});
         eq(await page.evaluate(() => document.querySelector('#make-drawings-state').parentElement.id), 'shown-row',
            'a drawings job running says so in the row, with its Stop');
         await shot('drawings-running');
         await page.locator('#btn-make-stop').click();
-        await until(async () => /^Make drawings of/.test(await page.locator('#btn-make-drawings').textContent()), 'the job ends', 60000);
+        await wait(async () => /^Make drawings of/.test(await page.locator('#btn-make-drawings').textContent()), 'the job ends', 60000);
       } catch (e) { console.log('  (no picture of a drawings job: ' + e.message + ')'); }
     }
 
@@ -548,11 +521,10 @@ async function suite(browser, mode) {
     eq(natives, [], 'no window of the browser\'s own was raised');
     await context.close();
   } catch (e) {
-    if (log.length) console.log(log.join(''));
+    if (srv.log()) console.log(srv.log());
     throw e;
   } finally {
-    proc.kill('SIGTERM');
-    await proc.status;
+    await srv.stop();
   }
   if (errors.length) throw Error('FAIL: page errors: ' + errors.join(' | '));
 }
@@ -563,4 +535,4 @@ try {
 } finally {
   await browser.close();
 }
-console.log(`\nstudio_home_bar: ${passed} checks passed`);
+done();

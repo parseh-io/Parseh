@@ -1,12 +1,12 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Offline UI contracts: shared catalogue, model choices and second-pass controls.
-import assert from 'node:assert/strict';
+import { assert, done, eq } from './lib/check.mjs';
 import {spawnSync} from 'node:child_process';
 import {readFile} from 'node:fs/promises';
 const {chromium}=await import(process.env.PLAYWRIGHT_CORE || 'npm:playwright-core@1.52.0');
 const python=process.env.PARSEH_PYTHON || 'python3';
 const rendered=spawnSync(python,['-c',"import sys,json;sys.path[:0]=['lib','youtube/lib','.'];import speechpage;print(json.dumps({'script':speechpage.SCRIPT,'style':speechpage.lookuppage.STYLE+speechpage.STYLE}))"],{encoding:'utf8'});
-assert.equal(rendered.status,0,rendered.stderr);
+eq(rendered.status,0,'speechpage renders its script and style'+(rendered.stderr?': '+rendered.stderr:''));
 const assets=JSON.parse(rendered.stdout), origin='http://parseh.invalid';
 const runtime={ready:true,have:true,state:'ready',version:'1.2.1',ctranslate2:'4.8.2',python:'cp312',size:1000};
 function model(label,language,option,ready,available=true){return {label,language,languages:language?[language]:[],option,tag:option,hint:'Local speech recognition.',have:ready,ready,state:ready?'ready':'absent',size:ready?1000:0,download:2000,available,availability_reason:available?'':'A verified package is not yet available.',repo:'pinned/model',source:{repo:'source/<escaped>',revision:'1'.repeat(40)},limitations:['Quality on conversation is not established.'],compatibility:'package-verified',fully_compatible:false};}
@@ -21,7 +21,7 @@ state.speech.models['it-special'].distribution='local-package';
 state.speech.models['it-special'].package={name:'italian-prepared.zip',size:16,sha256:'a'.repeat(64)};
 state.speech.models['it-special'].package_imported=false;
 for(const id of ['runtime',...Object.keys(state.speech.models)])state.sizes['speech:'+id]={download:2000,kept:3000};
-let checks=0;const ok=(v,m)=>{assert.ok(v,m);checks++;};
+let checks=0;const ok=(v,m)=>{assert(v,m);checks++;};
 let browser,scene='settings',uploadBytes=0,pauseUpload=false,stoppedUploads=[];
 try{
  browser=await chromium.launch({executablePath:process.env.CHROME_BIN || '/usr/bin/google-chrome',headless:true,args:['--no-sandbox']});
@@ -120,3 +120,4 @@ try{
  ok(errors.length===0,'language selection and second-pass processing have no script errors');
  console.log(`${checks} catalogue and second-pass browser checks passed`);
 }finally{if(browser)await browser.close();}
+done();

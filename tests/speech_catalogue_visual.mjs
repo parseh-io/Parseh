@@ -1,20 +1,16 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Real Parseh pages + real catalogue on an isolated server, with fake installed
 // states. No weights, installation, transcription or existing-server requests.
-import assert from 'node:assert/strict';
-import {readFile,writeFile,mkdir,mkdtemp,symlink,rm} from 'node:fs/promises';
-import {tmpdir} from 'node:os';
+import {readFile,writeFile,mkdir,symlink,rm} from 'node:fs/promises';
 import {join,resolve} from 'node:path';
-import {spawn} from 'node:child_process';
-import {createServer} from 'node:net';
+import { assert, done, failed } from './lib/check.mjs';
+import { startServer } from './lib/server.mjs';
 const {chromium}=await import(process.env.PLAYWRIGHT_CORE || 'npm:playwright-core@1.52.0');
-const root=resolve('.'),temporary=await mkdtemp(join(tmpdir(),'parseh-catalogue-visual-'));
-const tree=join(temporary,'tree'),install=join(tree,'root');
-const python=process.env.PARSEH_PYTHON || 'python3';
-for(const folder of ['config','library','tray','exercises','anki','nodict','nocorpus','nomt','root/youtube/videos'])await mkdir(join(tree,folder),{recursive:true});
-await symlink(join(root,'lib'),join(install,'lib'));await symlink(join(root,'youtube/lib'),join(install,'youtube/lib'));
-const socket=createServer();await new Promise(r=>socket.listen(0,'127.0.0.1',r));const port=socket.address().port;await new Promise(r=>socket.close(r));
-const base='http://127.0.0.1:'+port;
+const root=resolve('.');
+// the tree the launcher gives, filled before the server starts: an install whose lib/ is the checkout's
+const fill=async tree=>{const install=join(tree,'root');
+ for(const folder of ['config','library','tray','exercises','anki','nodict','nocorpus','nomt','root/youtube/videos'])await mkdir(join(tree,folder),{recursive:true});
+ await symlink(join(root,'lib'),join(install,'lib'));await symlink(join(root,'youtube/lib'),join(install,'youtube/lib'));};
 let boot=(await readFile('tests/add_stt.mjs','utf8')).match(/const BOOT = String.raw`([\s\S]*?)`;/)[1];
 boot=boot.replace("import addstt_fakes\nsys.modules['getstt'] = addstt_fakes.make(str(tmp.parent / 'fake'))",String.raw`
 import getstt, speechpackages, copy
@@ -29,13 +25,15 @@ getstt.MODEL_INFO['it-turbo']['hint']='Words <img src=x onerror=window.badEscape
 getstt._run_probe=lambda timeout=30:{'ct2':'4.8.2','cuda_devices':0,'cuda_types':[],'cpu_types':['int8'],'cublas':{'loads':False},'smi':None}
 `);
 boot=boot.replace("speechconfig.CONFIG = tmp / 'config/speech.json'", "speechconfig.CONFIG = tmp / 'config/speech.json'\nspeechconfig.select('fa','fa-fast')\nspeechconfig.select('hi','hi-accuracy')");
-let server,browser,logs='',checks=0;
-const ok=(condition,message)=>{assert.ok(condition,message);checks++;};
-const sleep=ms=>new Promise(r=>setTimeout(r,ms));
+// the boot script (add_stt.mjs's, with this suite's fakes) as the launcher's harness: a file of its own under TMPDIR
+// (in a folder of its own: the harness's folder goes first on sys.path)
+const bootDir=await Deno.makeTempDir({dir:Deno.env.get('TMPDIR') || '/tmp',prefix:'parseh-catalogue-visual-boot-'}),bootFile=join(bootDir,'boot.py');
+await writeFile(bootFile,boot);
+let server,browser,checks=0;
+const ok=(condition,message)=>{assert(condition,message);checks++;};
 try{
- server=spawn(python,['-c',boot,tree,String(port)],{cwd:root,stdio:['ignore','pipe','pipe']});
- server.stdout.on('data',b=>logs+=b);server.stderr.on('data',b=>logs+=b);
- for(let i=0;i<120;i++){try{const response=await fetch(base+'/lookup/api/speech',{method:'POST',body:'{}'});if(response.ok)break;}catch{}if(i===119)throw Error('Temporary server did not start: '+logs);await sleep(100);}
+ server=await startServer({harness:bootFile,args:['{tree}','{port}'],build:fill,ready:'/lookup/'});
+ const base=server.base;
  browser=await chromium.launch({executablePath:process.env.CHROME_BIN || '/usr/bin/google-chrome',headless:true,args:['--no-sandbox']});
  const context=await browser.newContext({viewport:{width:1280,height:960}});
  await context.route(/^https?:\/\/(?!127\.0\.0\.1|localhost)/,route=>route.abort());
@@ -78,8 +76,10 @@ try{
  ok(await page.locator('#stt_review').getAttribute('data-layout')==='browser','correction workspace stays explicitly browser-only');
  ok(errors.length===0,'real catalogue settings and Add Video have no script errors');
  console.log(`${checks} real catalogue visual/browser checks passed`);
+}catch(e){failed(String(e && e.stack || e));
 }finally{
  if(browser)await browser.close();
- if(server && server.exitCode===null){const stopped=new Promise(r=>server.once('exit',r));server.kill('SIGTERM');await stopped;}
- await rm(temporary,{recursive:true,force:true});
+ if(server)await server.stop().catch(e=>failed(String(e && e.message || e)));
+ await rm(bootDir,{recursive:true,force:true});
 }
+done();

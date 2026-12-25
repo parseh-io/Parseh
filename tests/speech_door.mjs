@@ -24,72 +24,21 @@
 //   CHROME_BIN=... PARSEH_PYTHON=python3 deno run --allow-all tests/speech_door.mjs
 //   SPEECH_DOOR_WHO=computer (or phone) runs one; SECTIONS=jkl runs only those; SHOTS=<dir> saves the screenshots.
 import {chromium} from 'npm:playwright-core@1.52.0';
+import { assert, check, done, eq, failed as fail, has, lacks, skip, sleep, until } from './lib/check.mjs';
+import { startServer } from './lib/server.mjs';
 
 const root = await Deno.realPath(new URL('..', import.meta.url));
-const python = Deno.env.get('PARSEH_PYTHON') || 'python3';
+
 const SHOTS = Deno.env.get('SHOTS') || '';
 const who = (Deno.env.get('SPEECH_DOOR_WHO') || 'computer,phone').split(',');
 const only = (Deno.env.get('SECTIONS') || '').toLowerCase();
-let passed = 0;
-const failures = [];
-const assert = (v, m) => { if (!v) throw Error('FAIL: ' + m); passed++; console.log('  ok', m); };
-const eq = (a, b, m) => assert(a === b, `${m} (got ${JSON.stringify(a)}, want ${JSON.stringify(b)})`);
-const has = (text, part, m) => assert(text.includes(part), `${m} (wanted ${JSON.stringify(part)} in ${JSON.stringify(text.slice(0, 300))})`);
-const lacks = (text, part, m) => { if (text.includes(part)) throw Error(`FAIL: ${m} (found ${JSON.stringify(part)})`); passed++; console.log('  ok', m); };
-const sleep = ms => new Promise(r => setTimeout(r, ms));
-async function until(fn, what, ms = 20000) {
-  const end = Date.now() + ms;
-  for (;;) {
-    let v;
-    try { v = await fn(); } catch (_) { v = false; }
-    if (v) return v;
-    if (Date.now() > end) throw Error('FAIL: timed out: ' + what);
-    await sleep(60);
-  }
-}
+// the toolbox's until, at this suite's own pace (20 s, every 60 ms)
+const wait = (fn, what, ms = 20000) => until(fn, what, {ms, every: 60});
 
-// sparse files of the models' real sizes need a file system that has them
-if (Deno.build.os === 'windows') {
-  console.log('SKIP: the harness lays the models out as sparse files (tests/speech_harness.py)');
-  Deno.exit(0);
-}
+if (Deno.build.os === 'windows') skip('the harness lays the models out as sparse files (tests/speech_harness.py)');
 
-async function startHarness(phone) {
-  const args = [root + '/tests/speech_harness.py'];
-  if (phone) args.push('--as-phone');
-  const proc = new Deno.Command(python, {args, cwd: root, stdin: 'piped', stdout: 'piped', stderr: 'piped'}).spawn();
-  const log = [];
-  (async () => {
-    const r = proc.stderr.pipeThrough(new TextDecoderStream()).getReader();
-    for (;;) { const {value, done} = await r.read(); if (done) break; log.push(value); }
-  })();
-  const lines = [], waiting = [];
-  let buf = '';
-  const reader = proc.stdout.pipeThrough(new TextDecoderStream()).getReader();
-  const pump = (async () => {
-    for (;;) {
-      const {value, done} = await reader.read();
-      if (done) break;
-      buf += value;
-      let at;
-      while ((at = buf.indexOf('\n')) >= 0) {
-        const line = buf.slice(0, at); buf = buf.slice(at + 1);
-        if (waiting.length) waiting.shift()(line); else lines.push(line);
-      }
-    }
-  })();
-  const next = () => new Promise(res => { if (lines.length) res(lines.shift()); else waiting.push(res); });
-  const ready = await Promise.race([next(), sleep(60000).then(() => 'TIMEOUT')]);
-  if (!ready.startsWith('READY ')) throw Error('harness did not start: ' + ready + '\n' + log.join(''));
-  const info = JSON.parse(ready.slice(6));
-  const writer = proc.stdin.getWriter();
-  const enc = new TextEncoder();
-  const send = async cmd => {
-    await writer.write(enc.encode(JSON.stringify(cmd) + '\n'));
-    const got = await next();
-    if (got !== 'OK') throw Error('harness: ' + got);
-  };
-  return {proc, info, send, log, stop: async () => { try { proc.kill('SIGTERM'); } catch (_) {} await proc.status; }};
+function startHarness(phone) {
+  return startServer({harness: 'tests/speech_harness.py', args: phone ? ['--as-phone'] : [], ready: 'READY'});
 }
 
 const NONE = 'absent';
@@ -114,7 +63,7 @@ async function suite(phone) {
     const section = async (title, fn) => {
       if (only && !only.includes(title[0])) return;
       console.log(title);
-      try { await fn(); } catch (e) { failures.push(`${name}: ${title}: ${e.message}`); console.log('  ' + e.message); }
+      try { await fn(); } catch (e) { fail(`${name}: ${title}: ${e.message}`); }
     };
     const shot = async n => { if (SHOTS) await page.screenshot({path: `${SHOTS}/speech-${tag}-${n}.png`, fullPage: true}); };
     // (a new world is a computer that can have the program: a section that says otherwise says so after)
@@ -203,7 +152,7 @@ async function suite(phone) {
           'and the first sentence says the CPU already works');
       lacks(cpu, 'CUDA', 'never that anything must be installed for it');
       has(cpu, 'Speech to text will work here. Long videos may take some time.', 'and how many cores');
-      await until(async () => (await text('gpu')).includes('No NVIDIA graphics card'), 'the card is looked at once, on opening');
+      await wait(async () => (await text('gpu')).includes('No NVIDIA graphics card'), 'the card is looked at once, on opening');
       has(await text('gpu'), 'No NVIDIA graphics card was found on this computer.', 'and none is said, in words');
       eq(await page.locator('details.tech[open]').count(), 0, 'technical details are folded');
       // every language, in its own script
@@ -227,14 +176,14 @@ async function suite(phone) {
       await page.waitForSelector('[data-row="large-v3-turbo"] [role=progressbar]');
       const bar = () => page.locator('[data-row="large-v3-turbo"] [role=progressbar]').getAttribute('aria-valuenow');
       const first = Number(await bar());
-      await until(async () => Number(await bar()) > first + 4, 'the bar moves');
-      assert(true, `the bar moved from ${first}% on`);
+      const moved = await wait(async () => Number(await bar()) > first + 4 && Number(await bar()), 'the bar moves');
+      assert(moved > first + 4, `the bar moved from ${first}% on`, moved);
       has(await text('large-v3-turbo'), 'Downloading', 'the state says what it is doing');
       has(await text('large-v3-turbo'), 'of 1.8 GB', 'in bytes');
       eq(await row('large-v3-turbo').locator('[data-stop]').count(), 1, 'with a Stop');
       eq(await row('large-v3-turbo').locator('[data-get]').count(), 0, 'and no second Get it');
       await shot('b-installing');
-      await until(async () => (await text('large-v3-turbo')).includes('Installed'), 'the install ends', 30000);
+      await wait(async () => (await text('large-v3-turbo')).includes('Installed'), 'the install ends', 30000);
       has(await text('runtime'), 'Installed', 'the program came with it');
       has(await text('large-v3-turbo'), '1.6 GB', 'and the model says how big it is');
       has(await text('large-v3-turbo'), 'dropbox-dash/faster-whisper-large-v3-turbo', 'and where it is from');
@@ -252,9 +201,9 @@ async function suite(phone) {
       await door();
       await page.click('[data-row="large-v3"] [data-get]');
       await page.waitForSelector('[data-row="large-v3"] [data-stop]');
-      await sleep(700);
+      await sleep(700);   // the install a few of its 0.1 s steps along before it is stopped
       await page.click('[data-row="large-v3"] [data-stop]');
-      await until(async () => (await text('large-v3')).includes('You stopped it'), 'stopped, and said so', 15000);
+      await wait(async () => (await text('large-v3')).includes('You stopped it'), 'stopped, and said so', 15000);
       has(await text('large-v3'), 'Stopped', 'the state is Stopped');
       lacks(await text('large-v3'), 'The last try stopped', 'not a failure');
       // one name for one action on every download (a0.8.3 phase 2, review-settings 13)
@@ -279,7 +228,7 @@ async function suite(phone) {
       await shot('d-error');
       await h.send({cmd: 'build', steps: 6, pause: 0.05, fail: null});
       await row('runtime').locator('[data-get]').click();
-      await until(async () => (await text('runtime')).includes('Installed'), 'and Start again works', 20000);
+      await wait(async () => (await text('runtime')).includes('Installed'), 'and Start again works', 20000);
 
     });
 
@@ -300,7 +249,7 @@ async function suite(phone) {
       eq((await api('speech')).models[0].have, true, 'and the model is still there');
       await row('large-v3-turbo').locator('[data-remove]').click();
       await row('large-v3-turbo').locator('[data-yes]').click();
-      await until(async () => (await text('large-v3-turbo')).includes('Not yet'), 'Remove takes it away', 15000);
+      await wait(async () => (await text('large-v3-turbo')).includes('Not yet'), 'Remove takes it away', 15000);
       eq((await api('speech')).models[0].have, false, 'really');
       eq((await api('speech')).runtime.state, 'ready', 'and the program, which is not the model, stays');
       // taking the program away: the models stay, and are said to wait for it
@@ -309,7 +258,7 @@ async function suite(phone) {
       await row('runtime').locator('[data-remove]').click();
       has(await text('runtime'), 'The models stay, but cannot be used until the program is back.', 'removing the program says what stays');
       await row('runtime').locator('[data-yes]').click();
-      await until(async () => (await text('runtime')).includes('Not yet'), 'the program is removed', 15000);
+      await wait(async () => (await text('runtime')).includes('Not yet'), 'the program is removed', 15000);
       has(await text('large-v3'), 'Installed', 'the model is untouched');
 
     });
@@ -333,7 +282,7 @@ async function suite(phone) {
       await door();
       await shot('f-older');
       await row('runtime').locator('[data-get]').click();
-      await until(async () => (await text('runtime')).includes('Installed') && !(await text('runtime')).includes('older Parseh'),
+      await wait(async () => (await text('runtime')).includes('Installed') && !(await text('runtime')).includes('older Parseh'),
                   'the older program is made again', 20000);
       await world('older', {});
       await h.send({cmd: 'unavailable', why: 'This Parseh runs on Python 3.11, and the speech program is built for Python 3.12 only.'});
@@ -366,7 +315,7 @@ async function suite(phone) {
       await row('runtime').locator('[data-remove]').click();
       assert(/It frees \d+ MB/.test(await text('runtime')), 'and says how much room that gives back: ' + (await text('runtime')).slice(0, 200));
       await row('runtime').locator('[data-yes]').click();
-      await until(async () => !(await api('speech')).runtime.have, 'the program is taken away', 15000);
+      await wait(async () => !(await api('speech')).runtime.have, 'the program is taken away', 15000);
       await h.send({cmd: 'unavailable', why: ''});
 
     });
@@ -397,7 +346,7 @@ async function suite(phone) {
       await world('ready', {'large-v3-turbo': 'ready'});
       await h.send({cmd: 'probe', answer: 'found-not-ready'});
       await door();
-      await until(async () => (await text('gpu')).includes('Found, not ready'), 'the card is found, and not ready');
+      await wait(async () => (await text('gpu')).includes('Found, not ready'), 'the card is found, and not ready');
       const g = await text('gpu');
       has(g, 'NVIDIA GeForce GTX 1650', 'named');
       has(g, 'NVIDIA GPU found, but speech-to-text acceleration is not ready.', 'the words of the brief');
@@ -421,7 +370,7 @@ async function suite(phone) {
       has(await text('cpu'), 'CPU · ready', 'the CPU is ready all the same');
       await h.send({cmd: 'probe', answer: 'ready'});
       await row('gpu').locator('[data-check]').click();
-      await until(async () => (await text('gpu')).includes('GPU acceleration ready'), 'Check again looks again', 15000);
+      await wait(async () => (await text('gpu')).includes('GPU acceleration ready'), 'Check again looks again', 15000);
       const ok = await text('gpu');
       has(ok, 'NVIDIA GeForce RTX 4070', 'the new card, by name');
       has(ok, 'Automatic mode will use the graphics card for faster transcription. You can still choose CPU if you prefer.', 'the words of the brief');
@@ -430,7 +379,7 @@ async function suite(phone) {
       await shot('g-ready');
       await h.send({cmd: 'probe', answer: 'error'});
       await row('gpu').locator('[data-check]').click();
-      await until(async () => (await text('gpu')).includes('took more than 30 seconds'), 'a look that failed is said, not hidden', 15000);
+      await wait(async () => (await text('gpu')).includes('took more than 30 seconds'), 'a look that failed is said, not hidden', 15000);
       has(await text('gpu'), 'No NVIDIA graphics card', 'and is not taken for a card that is ready');
       await h.send({cmd: 'probe', answer: 'none'});
 
@@ -466,13 +415,13 @@ async function suite(phone) {
         return {text: worst[0], pill: pills[0]};
       });
       // one width and theme's checks all run, and every one that fails is said
-      const soft = (v, m) => { if (v) { passed++; console.log('  ok', m); } else { failures.push(`${name}: ${m}`); console.log('  FAIL:', m); } };
+      const soft = (v, m) => check(v, `${name}: ${m}`);
       for (const w of [1280, 390]) {
         await page.setViewportSize({width: w, height: w === 390 ? 844 : 900});
         for (const theme of ['light', 'dark', 'sepia']) {
           await door();
           await page.evaluate(t => { if (window.Parseh && Parseh.theme) Parseh.theme.set(t); else document.documentElement.setAttribute('data-theme', t); }, theme);
-          await until(async () => (await text('gpu')).includes('Found, not ready'), 'the card looked at');
+          await wait(async () => (await text('gpu')).includes('Found, not ready'), 'the card looked at');
           const label = `${w}px ${theme}`;
           const over = await page.evaluate(() => ({sw: document.documentElement.scrollWidth, cw: document.documentElement.clientWidth}));
           soft(over.sw <= over.cw + 1, `${label}: no sideways scroll (${over.sw} in ${over.cw})`);
@@ -533,7 +482,7 @@ async function suite(phone) {
       await page.click('[data-row="large-v3-turbo"] [data-get]');
       await page.waitForSelector('[data-row="large-v3-turbo"] [role=progressbar]');
       const bar = async () => Number(await page.locator('[data-row="large-v3-turbo"] [role=progressbar]').getAttribute('aria-valuenow'));
-      await until(async () => (await bar()) >= 3, 'the bar has begun');
+      await wait(async () => (await bar()) >= 3, 'the bar has begun');
       let failed = 0;
       await page.route('**/lookup/api/speech', route => {
         failed++;
@@ -541,13 +490,13 @@ async function suite(phone) {
         if (failed === 2) return route.fulfill({status: 502, contentType: 'text/html', body: '<html><body>Bad gateway</body></html>'});
         return route.continue();
       });
-      await until(async () => failed >= 2, 'two polls were made to fail', 15000);
+      await wait(async () => failed >= 2, 'two polls were made to fail', 15000);
       const at = await bar();
-      await until(async () => (await bar()) >= at + 2, `the bar goes on after two polls that failed (was ${at}%)`, 30000);
+      await wait(async () => (await bar()) >= at + 2, `the bar goes on after two polls that failed (was ${at}%)`, 30000);
       assert(failed >= 3, 'the polling went on');
       await page.unroute('**/lookup/api/speech');
       await page.click('[data-row="large-v3-turbo"] [data-stop]');
-      await until(async () => (await text('large-v3-turbo')).includes('You stopped it'), 'and Stop still works', 15000);
+      await wait(async () => (await text('large-v3-turbo')).includes('You stopped it'), 'and Stop still works', 15000);
     });
 
     await section('k) the keyboard stays where it is', async () => {
@@ -563,26 +512,26 @@ async function suite(phone) {
       await row('large-v3-turbo').locator('[data-get]').focus();
       await page.keyboard.press('Enter');
       await page.waitForSelector('[data-row="large-v3-turbo"] [data-stop]');
-      await until(async () => (await active()) === 'data-stop=large-v3-turbo', 'the keyboard is on Stop, which is where the pressed button went', 6000);
+      await wait(async () => (await active()) === 'data-stop=large-v3-turbo', 'the keyboard is on Stop, which is where the pressed button went', 6000);
       // ...and stays there through redraws (there is one a second)
       await sleep(3500);
       eq(await active(), 'data-stop=large-v3-turbo', 'three redraws later the keyboard is still on Stop');
       await page.keyboard.press('Enter');
-      await until(async () => (await text('large-v3-turbo')).includes('You stopped it'), 'Enter on it stops the job', 15000);
+      await wait(async () => (await text('large-v3-turbo')).includes('You stopped it'), 'Enter on it stops the job', 15000);
       // a question that is asked is asked with the safe answer under the keyboard
       await world('ready', {'large-v3-turbo': 'ready'});
       await door();
       await row('large-v3-turbo').locator('[data-remove]').focus();
       await page.keyboard.press('Enter');
       await page.waitForSelector('[data-row="large-v3-turbo"] .ask');
-      await until(async () => (await active()) === 'data-cancel=large-v3-turbo', 'Remove… asks, and the keyboard is on "Keep it"', 4000);
+      await wait(async () => (await active()) === 'data-cancel=large-v3-turbo', 'Remove… asks, and the keyboard is on "Keep it"', 4000);
       await page.keyboard.press('Enter');
-      await until(async () => (await active()) === 'data-remove=large-v3-turbo', 'Keep it puts it back on Remove…', 4000);
+      await wait(async () => (await active()) === 'data-remove=large-v3-turbo', 'Keep it puts it back on Remove…', 4000);
       // Check again is drawn as "Looking…" and back, and keeps the keyboard
-      await until(async () => (await text('gpu')).includes('No NVIDIA graphics card'), 'the card is looked at, on opening');
+      await wait(async () => (await text('gpu')).includes('No NVIDIA graphics card'), 'the card is looked at, on opening');
       await row('gpu').locator('[data-check]').focus();
       await page.keyboard.press('Enter');
-      await sleep(600);
+      await sleep(600);   // the look the press starts: its button gone and drawn again before the focus is read
       eq(await active(), 'data-check=', 'Check again keeps the keyboard, though its button is gone while the card is looked at');
     });
 
@@ -593,7 +542,7 @@ async function suite(phone) {
       await door();
       await page.route('**/lookup/api/getspeech', route => route.abort('connectionreset'));
       await page.click('[data-row="large-v3"] [data-get]');
-      await until(async () => (await text('large-v3')).includes(lost), 'a Get it that did not arrive says so');
+      await wait(async () => (await text('large-v3')).includes(lost), 'a Get it that did not arrive says so');
       eq(await row('large-v3').locator('[data-cancel]').innerText(), 'All right', 'with a way to go on');
       await row('large-v3').locator('[data-cancel]').click();
       eq(await row('large-v3').locator('[data-get]:not([disabled])').count(), 1, 'and Get it is there to press again');
@@ -604,7 +553,7 @@ async function suite(phone) {
       await page.route('**/lookup/api/dropspeech', route => route.abort('connectionreset'));
       await row('large-v3-turbo').locator('[data-remove]').click();
       await row('large-v3-turbo').locator('[data-yes]').click();
-      await until(async () => (await text('large-v3-turbo')).includes(lost), 'a Remove that did not arrive says so');
+      await wait(async () => (await text('large-v3-turbo')).includes(lost), 'a Remove that did not arrive says so');
       await row('large-v3-turbo').locator('[data-cancel]').click();
       eq(await row('large-v3-turbo').locator('[data-remove]:not([disabled])').count(), 1, 'and Remove… is there again');
       eq((await api('speech')).models[0].have, true, 'and the model is still here');
@@ -617,16 +566,15 @@ async function suite(phone) {
       await page.waitForSelector('[data-row="large-v3"] [data-stop]');
       await page.route('**/lookup/api/stopspeech', route => route.abort('connectionreset'));
       await page.click('[data-row="large-v3"] [data-stop]');
-      await until(async () => (await text('large-v3')).includes(lost), 'a Stop that did not arrive says so');
+      await wait(async () => (await text('large-v3')).includes(lost), 'a Stop that did not arrive says so');
       await page.unroute('**/lookup/api/stopspeech');
       await row('large-v3').locator('[data-cancel]').click();
-      await until(async () => (await row('large-v3').locator('[data-stop]:not([disabled])').count()) === 1, 'and Stop is there to press again');
+      await wait(async () => (await row('large-v3').locator('[data-stop]:not([disabled])').count()) === 1, 'and Stop is there to press again');
       await row('large-v3').locator('[data-stop]').click();
-      await until(async () => (await text('large-v3')).includes('You stopped it'), 'and it works', 15000);
+      await wait(async () => (await text('large-v3')).includes('You stopped it'), 'and it works', 15000);
     });
 
-    if (errors.length) failures.push(`${name}: page errors: ` + errors.join(' | '));
-    else assert(true, 'no page error');
+    assert(errors.length === 0, `${name}: no page error`, errors.join(' | '));
   } finally {
     await browser.close();
     await h.stop();
@@ -634,5 +582,4 @@ async function suite(phone) {
 }
 
 for (const w of who) await suite(w === 'phone');
-console.log(`\n${passed} checks passed`);
-if (failures.length) { console.log('\nFAILED:\n  ' + failures.join('\n  ')); Deno.exit(1); }
+done();

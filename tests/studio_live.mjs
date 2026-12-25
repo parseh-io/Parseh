@@ -15,28 +15,12 @@
 //   f) the page opened with `?live=1` and none of this is the reading page it always was
 //   CHROME_BIN=... PARSEH_PYTHON=python3 deno run --allow-all tests/studio_live.mjs
 import {chromium} from 'npm:playwright-core@1.52.0';
-
-const root = await Deno.realPath(new URL('..', import.meta.url));
-const python = Deno.env.get('PARSEH_PYTHON') || 'python3';
-let passed = 0;
-const assert = (v, m) => { if (!v) throw Error('FAIL: ' + m); passed++; console.log('  ok', m); };
-const eq = (got, want, m) => assert(JSON.stringify(got) === JSON.stringify(want), m + ' (got ' + JSON.stringify(got) + ')');
-const sleep = ms => new Promise(r => setTimeout(r, ms));
+import { assert, done, eq, failed, sleep } from './lib/check.mjs';
+import { startServer } from './lib/server.mjs';
 
 async function startHarness() {
-  const proc = new Deno.Command(python, {args: [root + '/tests/decks_harness.py', 'studio'], cwd: root,
-                                         stdout: 'piped', stderr: 'inherit'}).spawn();
-  const reader = proc.stdout.pipeThrough(new TextDecoderStream()).getReader();
-  let buf = '', info = null;
-  while (!info) {
-    const {value, done} = await reader.read();
-    if (done) throw Error('harness exited before READY:\n' + buf);
-    buf += value;
-    const m = buf.match(/READY (\{.*\})\n/);
-    if (m) info = JSON.parse(m[1]);
-  }
-  (async () => { for (;;) { const r = await reader.read(); if (r.done) break; } })();
-  return {proc, info};
+  const srv = await startServer({harness: 'tests/decks_harness.py', args: ['studio'], ready: 'READY'});
+  return {srv, info: srv.info};
 }
 
 // the line numbers below are the source's (0-based), which is what the renderer tags
@@ -110,7 +94,7 @@ const offsetOf = (line, word, nth = 0) => {
   return start + found;
 };
 
-const {proc, info} = await startHarness();
+const {srv, info} = await startHarness();
 const B = `http://127.0.0.1:${info.port}`;
 const browser = await chromium.launch({executablePath: Deno.env.get('CHROME_BIN') || undefined, headless: true});
 try {
@@ -248,7 +232,7 @@ try {
   assert(/From the editor/.test(await lone.locator('#live-say').textContent()), 'a second preview tab is told the text as well');
   // a preview tab that goes is not the editor going: the other preview still has its editor
   await lone.close();
-  await sleep(700);
+  await sleep(700);   // a "bye" wrongly taken from the closed preview would be heard well within this (a BroadcastChannel message)
   assert(/From the editor tab/.test(await live.locator('#live-say').textContent()), 'a second preview tab closing does not tell the first that the editor was closed');
   // and one preview's heartbeat is not the editor's: with the editor gone, two previews say so
   const twin = await open(`/doc/${id}?live=1`);
@@ -329,12 +313,10 @@ try {
      ['dir'], 'and the gear offers none of it');
   assert(!errors.length, `no page errors (${errors.join('; ')})`);
   await ctx.close();
-  console.log(`\nstudio live passed (${passed} checks)`);
 } catch (error) {
-  console.error('FAILED:', error.message);
-  await browser.close();
-  proc.kill();
-  Deno.exit(1);
+  failed(String(error && error.stack || error));
+  console.log('the harness said:\n' + srv.log());
 }
 await browser.close();
-proc.kill();
+await srv.stop();
+done();

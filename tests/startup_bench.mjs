@@ -1,7 +1,9 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Measures process launch to a drawn hub and document TTFB on each real surface, with equally sized shelves.
 import {chromium} from 'npm:playwright-core@1.52.0';
-import {startDevice, freePort, PY} from './lib/applaunch.mjs';
+import {startDevice, PY} from './lib/applaunch.mjs';
+import { assert, done, eq } from './lib/check.mjs';
+import { startServer } from './lib/server.mjs';
 const run = await Deno.makeTempDir();
 const seed = run + '/seed';
 const built = await new Deno.Command(PY, {args: ['tests/startup_bench.py', seed]}).output();
@@ -55,13 +57,12 @@ try {
           }
           const after = await door.boundingBox();
           console.log(name, 'first door before/after counts', before.y, after.y, before.height, after.height);
-          if (Math.abs(after.y - before.y) > 1 || Math.abs(after.height - before.height) > 1) {
-            const sizes = await door.evaluate(el => [...el.parentElement.children].slice(0, 4).map(card => {
-              const tags = card.querySelector('.tags, .m-tags');
-              return tags ? [tags.innerText, tags.clientWidth, tags.clientHeight] : [];
-            }));
-            throw Error(name + ' moved when its counts arrived: ' + JSON.stringify(sizes));
-          }
+          const moved = Math.abs(after.y - before.y) > 1 || Math.abs(after.height - before.height) > 1;
+          const sizes = moved ? await door.evaluate(el => [...el.parentElement.children].slice(0, 4).map(card => {
+            const tags = card.querySelector('.tags, .m-tags');
+            return tags ? [tags.innerText, tags.clientWidth, tags.clientHeight] : [];
+          })) : undefined;
+          assert(!moved, name + ' stood still when its counts arrived (load ' + (i + 1) + ')', sizes);
           await page.unroute(countRoute, request);
         }
         times.push(await page.evaluate(() => Math.round(performance.getEntriesByType('navigation')[0].responseStart)));
@@ -70,26 +71,25 @@ try {
     }
   }
   const denied = await fetch(dev.base + '/__ready');
-  if (denied.status !== 403) throw Error('Device readiness answered without its launch key: ' + denied.status);
+  await denied.body?.cancel();
+  eq(denied.status, 403, 'the device refuses its readiness without its launch key');
   const ready = await fetch(dev.base + '/__ready', {headers: {Cookie:'parseh_app_key=' + dev.key}});
-  if (!(await ready.json()).ok) throw Error('Device readiness did not answer');
+  assert((await ready.json()).ok, 'the device answers its readiness with its launch key');
   await measure(dev.page, dev.base, [['device hub','/','.m-door'],['device books','/m/books/','.m-book'],
     ['device videos','/m/videos/','.m-book']], started);
-  const port = freePort(), base = 'http://127.0.0.1:' + port;
   const page = await dev.browser.newPage({viewport: {width: 1280, height: 880}});
   started = performance.now();
-  computer = new Deno.Command(PY, {args: ['tests/mobile_harness.py', 'serve', seed, String(port)],
-    stdout: 'null', stderr: 'inherit'}).spawn();
-  for (;;) {
-    try { const r = await fetch(base + '/'); await r.body.cancel(); if (r.ok) break; } catch (_) {}
-    if (performance.now() - started > 30000) throw Error('Computer did not start');
-    await new Promise(r => setTimeout(r, 30));
-  }
+  // guard: false -- the checkout's comparison would run between `started` and the launch, inside the launch time
+  // this bench measures
+  computer = await startServer({harness: 'tests/mobile_harness.py', args: ['serve', seed, '{port}'], ready: '/',
+                                ms: 30000, guard: false});
+  const base = computer.base;
   await measure(page, base, [['desktop hub','/','.hub-browser .door'],['desktop books','/books/','a.book[data-lang]'],
     ['desktop videos','/youtube/','a']], started);
 } finally {
-  if (computer) { computer.kill(); await computer.status; }
+  if (computer) await computer.stop();
   if (dev) await dev.close();
   await browser.close();
   await Deno.remove(run, {recursive: true});
 }
+done();

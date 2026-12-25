@@ -26,49 +26,22 @@
 //   window over the library and over a document, in paper, sepia and dark,
 //   at 1280 and 390 px
 import {chromium} from 'npm:playwright-core@1.52.0';
+import { assert, done, sleep, until } from './lib/check.mjs';
+import { startServer } from './lib/server.mjs';
 
-const root = await Deno.realPath(new URL('..', import.meta.url));
-const python = Deno.env.get('PARSEH_PYTHON') || 'python3';
 const modes = (Deno.env.get('STUDIO_DELETE_MODES') || 'studio,parseh').split(',');
 const SHOTS = Deno.env.get('SHOTS') || '';
-let passed = 0;
-const assert = (v, m) => { if (!v) throw Error('FAIL: ' + m); passed++; console.log('  ok', m); };
-const sleep = ms => new Promise(r => setTimeout(r, ms));
-async function until(fn, what, ms = 8000) {
-  const end = Date.now() + ms;
-  for (;;) {
-    let v;
-    try { v = await fn(); } catch (_) { v = false; }
-    if (v) return v;
-    if (Date.now() > end) throw Error('FAIL: timed out: ' + what);
-    await sleep(40);
-  }
-}
+// the toolbox's until, at this suite's own pace (8 s, every 40 ms)
+const wait = (fn, what, ms = 8000) => until(fn, what, {ms, every: 40});
 
 async function startHarness(mode) {
-  const proc = new Deno.Command(python, {args: [root + '/tests/studio_harness.py', mode], cwd: root,
-                                         stdout: 'piped', stderr: 'piped'}).spawn();
-  const log = [];
-  (async () => {
-    const r = proc.stderr.pipeThrough(new TextDecoderStream()).getReader();
-    for (;;) { const {value, done} = await r.read(); if (done) break; log.push(value); }
-  })();
-  const reader = proc.stdout.pipeThrough(new TextDecoderStream()).getReader();
-  let buf = '', info = null;
-  while (!info) {
-    const {value, done} = await reader.read();
-    if (done) throw Error(`harness (${mode}) exited before READY:\n` + buf + log.join(''));
-    buf += value;
-    const m = buf.match(/READY (\{.*\})\n/);
-    if (m) info = JSON.parse(m[1]);
-  }
-  (async () => { for (;;) { const r = await reader.read(); if (r.done) break; } })();
-  return {proc, info, log};
+  const srv = await startServer({harness: 'tests/studio_harness.py', args: [mode], ready: 'READY'});
+  return {srv, info: srv.info};
 }
 
 async function suite(mode) {
   console.log(`\n== ${mode} ==`);
-  const {proc, info, log} = await startHarness(mode);
+  const {srv, info} = await startHarness(mode);
   const origin = `http://127.0.0.1:${info.port}`, base = info.studio;
   const url = p => origin + base + p;
   const call = async (method, path, body) => {
@@ -108,7 +81,7 @@ async function suite(mode) {
               box: (r => ({x: r.left, r: r.right, y: r.top, b: r.bottom}))(m.getBoundingClientRect()),
               vw: innerWidth, vh: innerHeight};
     });
-    const shut = what => until(async () => !(await modal()), what);
+    const shut = what => wait(async () => !(await modal()), what);
     const card = id => `#cards .card[data-id="${id}"]`;
     const listed = id => page.evaluate(sel => !!document.querySelector(sel), card(id));
     const gone = async id => (await call('GET', `/api/docs/${id}`)).status === 404;
@@ -182,8 +155,8 @@ async function suite(mode) {
     await page.route(isList, hold);
     const before = lists.length;
     await page.click('#modal-root .btn.danger');
-    await until(async () => !(await listed(D)), 'the card goes at once, with the list still not answered', 1500);
-    await until(async () => lists.length > before, 'the list was asked for again');
+    await wait(async () => !(await listed(D)), 'the card goes at once, with the list still not answered', 1500);
+    await wait(async () => lists.length > before, 'the list was asked for again');
     assert(await gone(D), 'the document is deleted on the server');
     release();
     await page.unroute(isList, hold);
@@ -198,12 +171,12 @@ async function suite(mode) {
     await askDelete(B);
     const n0 = lists.length;
     await page.click('#modal-root .btn.danger');
-    await until(async () => (await toast() || {}).err, 'an error toast');
+    await wait(async () => (await toast() || {}).err, 'an error toast');
     m = await modal();
     assert(m && m.buttons.every(b => !b.off), 'the window stays, both buttons free again');
     assert((await toast()).text === 'Delete failed: disk is full', `the refusal is said as the server said it (${(await toast()).text})`);
     if (SHOTS) await page.screenshot({path: `${SHOTS}/${mode}-refused.png`});
-    await until(async () => lists.length > n0, 'the list is asked for again after a refusal');
+    await wait(async () => lists.length > n0, 'the list is asked for again after a refusal');
     assert(await listed(B) && !(await gone(B)), 'the document is still listed, and still there');
     await mend();
     await page.click('#modal-root .btn.danger');
@@ -213,9 +186,9 @@ async function suite(mode) {
     mend = await refuse(C, 500, true);
     await askDelete(C);
     await page.click('#modal-root .btn.danger');
-    await until(async () => (await toast() || {}).err, 'an error toast for the delete that did happen');
+    await wait(async () => (await toast() || {}).err, 'an error toast for the delete that did happen');
     assert(await modal(), 'it answered 500 after deleting: the window stays');
-    await until(async () => !(await listed(C)), 'the list, asked again, no longer has it');
+    await wait(async () => !(await listed(C)), 'the list, asked again, no longer has it');
     assert(await gone(C), 'the server did delete it');
     await mend();
     await page.click('#modal-root .btn.danger');
@@ -283,7 +256,7 @@ async function suite(mode) {
     mend = await refuse(E, 500);
     await menuDelete();
     await page.click('#modal-root .btn.danger');
-    await until(async () => (await toast() || {}).err, 'an error toast on the document page');
+    await wait(async () => (await toast() || {}).err, 'an error toast on the document page');
     m = await modal();
     assert(m && m.buttons.every(b => !b.off) && (await toast()).text === 'Delete failed: disk is full',
            'a refusal is said, and the window stays');
@@ -331,12 +304,11 @@ async function suite(mode) {
     assert(errors.length === 0, `no page errors (${errors.join(' | ')})`);
   } finally {
     await browser.close();
-    proc.kill('SIGTERM');
-    await proc.status.catch(() => {});
-    const err = log.join('');
+    const err = srv.log();
+    await srv.stop();
     if (/Traceback/.test(err)) console.log('server said:\n' + err);
   }
 }
 
 for (const mode of modes) await suite(mode);
-console.log(`\n${passed} checks passed`);
+done();

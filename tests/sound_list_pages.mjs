@@ -1,5 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 import { chromium } from 'npm:playwright-core@1.52.0';
+import { assert, done, sleep } from './lib/check.mjs';
+import { startServer } from './lib/server.mjs';
 // Run: CHROME_BIN=/path/to/chrome PARSEH_PYTHON=/path/to/python3 deno run --allow-all tests/sound_list_pages.mjs
 //      SOUND_SHOTS=<dir> saves the pictures (the source mark in every place, the Reading help row in its states)
 //
@@ -20,12 +22,8 @@ import { chromium } from 'npm:playwright-core@1.52.0';
 const root = await Deno.realPath(new URL('..', import.meta.url));
 Deno.chdir(root);
 const PY = Deno.env.get('PARSEH_PYTHON') || 'python3';
-const TMP = await Deno.makeTempDir({prefix: 'parseh-sounds-'});
 const SHOTS = Deno.env.get('SOUND_SHOTS') || '';
 const td = new TextDecoder();
-let passed = 0;
-const assert = (v, m) => { if (!v) throw Error('FAIL: ' + m); passed++; console.log('  ok', m); };
-const sleep = ms => new Promise(r => setTimeout(r, ms));
 async function run(cmd, args) {
   const o = await new Deno.Command(cmd, {args, cwd: root, stdout: 'piped', stderr: 'piped'}).output();
   return {code: o.code, out: td.decode(o.stdout), err: td.decode(o.stderr)};
@@ -34,18 +32,6 @@ async function py(code, ...args) {
   const r = await run(PY, ['-c', code, ...args]);
   if (r.code) throw Error(r.err || r.out);
   return r.out;
-}
-function freePort() {
-  const l = Deno.listen({hostname: '127.0.0.1', port: 0});
-  const p = l.addr.port;
-  l.close();
-  return p;
-}
-function drain(stream, sink) {
-  (async () => {
-    const r = stream.pipeThrough(new TextDecoderStream()).getReader();
-    for (;;) { const {value, done} = await r.read(); if (done) break; sink.push(value); }
-  })();
 }
 const SENT = 'او با ادوارد در حیفا مهر زد.';
 
@@ -191,18 +177,15 @@ const READ = ([word, where]) => {
 
 const errors = [];
 let hub = null, browser = null;
-const log = [];
+// SERVE as the launcher's harness: a file of its own, in a folder of its own (the harness's folder goes first on sys.path)
+const bootDir = await Deno.makeTempDir({dir: Deno.env.get('TMPDIR') || '/tmp', prefix: 'parseh-sounds-boot-'});
+await Deno.writeTextFile(bootDir + '/serve_sounds.py', SERVE);
 try {
-  const B0 = JSON.parse((await py(BUILD, TMP, SENT)).trim().split('\n').pop());
-  const port = freePort();
-  hub = new Deno.Command(PY, {args: ['-c', SERVE, TMP, String(port)], cwd: root, stdout: 'piped', stderr: 'piped'}).spawn();
-  drain(hub.stdout, log); drain(hub.stderr, log);
-  const B = `http://127.0.0.1:${port}`;
-  for (const t = Date.now();;) {
-    try { const r = await fetch(B + '/clips/api/status'); await r.body?.cancel(); if (r.ok) break; } catch (_) {}
-    if (Date.now() - t > 60000) throw Error('the hub did not start:\n' + log.join(''));
-    await sleep(250);
-  }
+  let B0 = null;
+  hub = await startServer({harness: bootDir + '/serve_sounds.py', args: ['{tree}', '{port}'], ready: '/clips/api/status',
+                           build: async tree => { B0 = JSON.parse((await py(BUILD, tree, SENT)).trim().split('\n').pop()); }});
+  const TMP = hub.tree, B = hub.base, port = hub.port;
+  const log = {join: () => hub.log()};
   browser = await chromium.launch({executablePath: Deno.env.get('CHROME_BIN'), headless: true});
   const newContext = async (opts = {}, mode = '') => {
     const ctx = await browser.newContext(Object.assign({viewport: {width: 1280, height: 900}, serviceWorkers: 'block'}, opts));
@@ -359,7 +342,7 @@ try {
     if (what === 'video') { const whole = page.locator('.vocab-wrap button', {hasText: /^Whole video$/}); if (await whole.count()) { await sleep(800); asked.length = 0; await whole.first().click(); } }
     await page.waitForFunction(() => [...document.querySelectorAll('.vocab-wrap .vr-w')].some(x => x.textContent === 'ادوارد'), null, {timeout: 15000});
     if (!away) await page.waitForFunction(() => !!document.querySelector('.vocab-wrap .vr-looked'), null, {timeout: 15000});
-    else await sleep(1500);
+    else await sleep(1500);   // the list away: nothing marks the rows looked up, so the one request is given this long to be made
     const e = await vocabRow(page, 'ادوارد'), h = await vocabRow(page, 'حیفا');
     console.log('  RAW ' + JSON.stringify({e, h, asked: asked.length}));
     assert(asked.length === 1, `vocab ${tag}: ONE request for the words' sounds (${asked.length})`);
@@ -415,8 +398,9 @@ try {
       return r && /Get it/.test(r.textContent) && !/Installed/.test(r.textContent);
     }, null, {timeout: 20000});
     const row2 = page.locator('.it').filter({hasText: 'KaamelDict'});
-    console.log('  RAW the row after Remove: ' + (await row2.textContent()).replace(/\s+/g, ' '));
-    assert(true, 'reading help: Remove took the list away and the row offers it again (Get it, not Installed)');
+    const after = (await row2.textContent()).replace(/\s+/g, ' ');
+    console.log('  RAW the row after Remove: ' + after);
+    assert(/Get it/.test(after) && !/Installed/.test(after), 'reading help: Remove took the list away and the row offers it again (Get it, not Installed)', after);
     await row2.scrollIntoViewIfNeeded();
     await shot(page, 'reading-help-1280-light-removed');
     const reader = await ctx.newPage();
@@ -437,7 +421,7 @@ try {
   assert((await py(OWN)) === ownBefore, "the owner's files as they were");
 } finally {
   if (browser) await browser.close().catch(() => {});
-  if (hub) { try { hub.kill('SIGTERM'); } catch (_) {} await hub.status.catch(() => {}); }
-  await Deno.remove(TMP, {recursive: true}).catch(() => {});
+  if (hub) await hub.stop();
+  await Deno.remove(bootDir, {recursive: true}).catch(() => {});
 }
-console.log(`\nall ${passed} checks passed`);
+done();

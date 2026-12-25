@@ -46,23 +46,14 @@
 // records every attempt), and none of the pages tries to reach anything that
 // is not this machine's.
 import { chromium } from 'npm:playwright-core@1.52.0';
+import { assert, done, eq, sleep } from './lib/check.mjs';
+import { startServer } from './lib/server.mjs';
 
 const root = await Deno.realPath(new URL('..', import.meta.url));
 Deno.chdir(root);
 const PY = Deno.env.get('PARSEH_PYTHON') || 'python3';
 const SHOTS = Deno.env.get('SHOTS') || '';
 const td = new TextDecoder();
-let passed = 0;
-const assert = (v, m) => { if (!v) throw Error('FAIL: ' + m); passed++; console.log('  ok', m); };
-const eq = (got, want, m) => assert(JSON.stringify(got) === JSON.stringify(want),
-  m + (JSON.stringify(got) === JSON.stringify(want) ? '' : ': got ' + JSON.stringify(got) + ' want ' + JSON.stringify(want)));
-const sleep = ms => new Promise(r => setTimeout(r, ms));
-function freePort() {
-  const l = Deno.listen({hostname: '127.0.0.1', port: 0});
-  const p = l.addr.port;
-  l.close();
-  return p;
-}
 async function run(args, opts = {}) {
   const o = await new Deno.Command(args[0], {args: args.slice(1), cwd: root, stdout: 'piped', stderr: 'piped', ...opts}).output();
   return {code: o.code, out: td.decode(o.stdout) + td.decode(o.stderr)};
@@ -187,28 +178,15 @@ const noneAsked = (ctx, where) => eq([ctx.hits.map(h => h.url), ctx.foreign], [[
 
 // ---- the hub, booted the way tests/mobile_mode.mjs boots it -------------------
 async function bootHub() {
-  const WORK = await Deno.makeTempDir({prefix: 'parseh-signature-'});
-  await Deno.mkdir(WORK + '/root/youtube/videos', {recursive: true});
-  await Deno.mkdir(WORK + '/root/books', {recursive: true});
-  await Deno.symlink(root + '/lib', WORK + '/root/lib');
-  await Deno.symlink(root + '/youtube/lib', WORK + '/root/youtube/lib');
-  for (const d of ['library', 'exercises', 'anki', 'tray']) await Deno.mkdir(`${WORK}/${d}`);
-  const port = freePort();
-  const log = [];
-  const hub = new Deno.Command(PY, {args: ['tests/cardkit_harness.py', 'serve', WORK, String(port)], cwd: root,
-                                    stdout: 'piped', stderr: 'piped'}).spawn();
-  for (const s of [hub.stdout, hub.stderr])
-    (async () => { for await (const c of s.pipeThrough(new TextDecoderStream())) log.push(c); })();
-  const B = `http://127.0.0.1:${port}`;
-  for (const t = Date.now();;) {
-    try { const r = await fetch(B + '/'); await r.body?.cancel(); if (r.ok) break; } catch (_) {}
-    if (Date.now() - t > 60000) throw Error('the hub did not start:\n' + log.join(''));
-    await sleep(250);
-  }
-  return {B, WORK, log, stop: async () => {
-    try { hub.kill('SIGTERM'); await hub.status; } catch (_) {}
-    await Deno.remove(WORK, {recursive: true}).catch(() => {});
-  }};
+  const srv = await startServer({harness: 'tests/cardkit_harness.py', args: ['serve', '{tree}', '{port}'], ready: '/',
+    build: async WORK => {
+      await Deno.mkdir(WORK + '/root/youtube/videos', {recursive: true});
+      await Deno.mkdir(WORK + '/root/books', {recursive: true});
+      await Deno.symlink(root + '/lib', WORK + '/root/lib');
+      await Deno.symlink(root + '/youtube/lib', WORK + '/root/youtube/lib');
+      for (const d of ['library', 'exercises', 'anki', 'tray']) await Deno.mkdir(`${WORK}/${d}`);
+    }});
+  return {B: srv.base, WORK: srv.tree, log: {join: () => srv.log()}, stop: () => srv.stop()};
 }
 
 // ======== the hub's foot, in the browser layout ========
@@ -290,7 +268,7 @@ async function partMobile(B) {
     // the other layout's foot is not drawn here, and the licence line and the version are as they were
     eq(await page.evaluate(() => [document.querySelector('.hub-mobile .m-foot').textContent.trim(), document.querySelector('.hub-mobile .m-ver').textContent.trim().split(' ')[0]]),
        ['Free software, GPL 3 or later · Licences', 'Parseh'], `${w}px: the licence line and the version are as they were`);
-    await sleep(500);
+    await sleep(500);   // a request the page might still make after its three themes: the checks below say none was made
     noneAsked(ctx, tag + ' on load, and through three themes');
     if (w === 390) {
       eq([await page.getByRole('link', {name: LABELS[0]}).count(), await page.getByRole('link', {name: LABELS[1]}).count(), await page.getByRole('link', {name: LABELS[2]}).count()], [1, 1, 1],
@@ -475,7 +453,6 @@ try {
   if (PARTS.includes('rtl')) await partRtl(hub.B);
   assert(errors.length === 0, 'no page error: ' + errors.join(' | '));
   if (hub) assert(!/Traceback/.test(hub.log.join('')), 'no traceback in the hub\'s log');
-  console.log(`\n${passed} checks passed`);
 } catch (e) {
   if (hub) console.log('hub log tail:\n' + hub.log.join('').slice(-2000));
   throw e;
@@ -483,3 +460,4 @@ try {
   if (hub) await hub.stop();
   await browser.close();
 }
+done();

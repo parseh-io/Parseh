@@ -34,24 +34,11 @@
 //   screenshots (the editor with Recordings… open, the rich card page)
 import {chromium} from 'npm:playwright-core@1.52.0';
 import {Buffer} from 'node:buffer';
+import { assert, done, sleep, until } from './lib/check.mjs';
+import { startServer } from './lib/server.mjs';
 
-const root = await Deno.realPath(new URL('..', import.meta.url));
-const python = Deno.env.get('PARSEH_PYTHON') || 'python3';
 const modes = (Deno.env.get('STUDIO_AUDIO_MODES') || 'studio,parseh').split(',');
 const SHOTS = Deno.env.get('SHOTS') || '';
-let passed = 0;
-const assert = (v, m) => { if (!v) throw Error('FAIL: ' + m); passed++; console.log('  ok', m); };
-const sleep = ms => new Promise(r => setTimeout(r, ms));
-async function until(fn, what, ms = 20000) {      // (a wait for something to be so: how long it is given is how long a slow computer is)
-  const end = Date.now() + ms;
-  for (;;) {
-    let v;
-    try { v = await fn(); } catch (_) { v = false; }
-    if (v) return v;
-    if (Date.now() > end) throw Error('FAIL: timed out: ' + what);
-    await sleep(60);
-  }
-}
 const exists = async p => { try { await Deno.stat(p); return true; } catch (_) { return false; } };
 
 /* Real recordings, written once by ffmpeg for this run. */
@@ -75,29 +62,13 @@ const MEDIA = await (async () => {
 })();
 
 async function startHarness(mode) {
-  const proc = new Deno.Command(python, {args: [root + '/tests/studio_harness.py', mode], cwd: root,
-                                         stdout: 'piped', stderr: 'piped'}).spawn();
-  const log = [];
-  (async () => {
-    const r = proc.stderr.pipeThrough(new TextDecoderStream()).getReader();
-    for (;;) { const {value, done} = await r.read(); if (done) break; log.push(value); }
-  })();
-  const reader = proc.stdout.pipeThrough(new TextDecoderStream()).getReader();
-  let buf = '', info = null;
-  while (!info) {
-    const {value, done} = await reader.read();
-    if (done) throw Error(`harness (${mode}) exited before READY:\n` + buf + log.join(''));
-    buf += value;
-    const m = buf.match(/READY (\{.*\})\n/);
-    if (m) info = JSON.parse(m[1]);
-  }
-  (async () => { for (;;) { const r = await reader.read(); if (r.done) break; } })();
-  return {proc, info, log};
+  const srv = await startServer({harness: 'tests/studio_harness.py', args: [mode], ready: 'READY'});
+  return {srv, info: srv.info, log: {join: () => srv.log()}};
 }
 
 async function suite(mode) {
   console.log(`\n== ${mode} ==`);
-  const {proc, info, log} = await startHarness(mode);
+  const {srv, info, log} = await startHarness(mode);
   const origin = `http://127.0.0.1:${info.port}`, base = info.studio;
   const url = p => origin + base + p;
   const api = async (method, path, body) => {
@@ -126,7 +97,7 @@ async function suite(mode) {
       return a && {ready: a.readyState, paused: a.paused, t: a.currentTime, src: a.getAttribute('src'), error: a.error && a.error.code};
     }, sel);
     const previewAudio = name => `#sheet figure.audio audio[src*="/audio/${name}"]`;
-    const loads = (sel, what) => until(async () => { const p = await player(sel); return p && p.ready >= 1; }, what);
+    const loads = (sel, what) => until(async () => { const p = await player(sel); return p && p.ready >= 1 && p; }, what);
     /* THE PREVIEW IS DRAWN AGAIN by every change of the source and by every file brought in -- the page asks for it 350 ms
        after a change, and again at once when the clip tray has given it a file -- and each drawing replaces the players
        of the one before.  A player found while one of them is still to come is a player about to be taken away (a
@@ -137,7 +108,7 @@ async function suite(mode) {
     page.on('request', r => { if (isRender(r)) { renders.open++; renders.last = Date.now(); } });
     for (const gone of ['requestfinished', 'requestfailed'])
       page.on(gone, r => { if (isRender(r)) { renders.open = Math.max(0, renders.open - 1); renders.last = Date.now(); } });
-    const previewSettled = (what = 'the preview is drawn') => until(async () => renders.open === 0 && Date.now() - renders.last >= 800, what, 20000);
+    const previewSettled = (what = 'the preview is drawn') => until(async () => renders.open === 0 && Date.now() - renders.last >= 800, what, {ms: 20000});
     /* A real click on a native player's ▶ (its left end), made where the player stands STILL and on what is there,
        and LOOKED FOR in the player's own events: the click that did nothing is made again, the one that did something
        never is (a second would pause what the first started).  A player that has just been drawn lays its controls
@@ -219,9 +190,9 @@ async function suite(mode) {
            'two recordings picked at once: two lines, in order, each on its own ' + JSON.stringify((await source()).slice(before.length)));
     assert(await page.locator('#src').evaluate(t => t.selectionStart === t.value.lastIndexOf('didascalia') && t.value.slice(t.selectionStart, t.selectionEnd) === 'didascalia'),
            'the last one\'s caption is the one left selected');
-    await loads(previewAudio('first.mp3'), 'the first of the two plays in the preview');
-    await loads(previewAudio('second.mp3'), 'the second of the two plays in the preview');
-    assert(true, 'both players of the two load in the preview');
+    const firstOne = await loads(previewAudio('first.mp3'), 'the first of the two plays in the preview');
+    const secondOne = await loads(previewAudio('second.mp3'), 'the second of the two plays in the preview');
+    assert(firstOne.ready >= 1 && secondOne.ready >= 1, 'both players of the two load in the preview', [firstOne, secondOne]);
 
     /* ---------------- b) dropping files ---------------- */
     console.log('b) dropping files');
@@ -289,7 +260,7 @@ async function suite(mode) {
       assert(clipRows.length === 2 && clipRows.some(r => r[0] === info.clips[0].name && r[1] === 'سلام'),
              'the clips cut from books and videos, in the document\'s language: ' + JSON.stringify(clipRows));
     } else {
-      await sleep(800);
+      await sleep(800);   // the clip section, if the window wrongly asked for a tray, would be drawn within this
       assert(await page.locator('.audio-modal .audclips').isHidden(), 'the studio on its own has no clip tray: no clip section');
     }
     if (SHOTS) await page.screenshot({path: `${SHOTS}/studio-audio-${mode}-manager.png`});
@@ -324,8 +295,8 @@ async function suite(mode) {
       await until(async () => (await source()).includes(`![سلام](${hello.path})`), 'Add puts the clip\'s line in, its words the caption');
       await until(() => exists(`${docDir}/${hello.path}`), 'Add copies the clip into the document');
       await toastSays(/^Brought 1 file from the clip tray$/, 'the copy is told');
-      await loads(previewAudio(hello.name), 'the added clip plays in the preview');
-      assert(true, `the added clip ${hello.name} is in audio/ and loads in the preview`);
+      const added = await loads(previewAudio(hello.name), 'the added clip plays in the preview');
+      assert(added.ready >= 1 && await exists(`${docDir}/${hello.path}`), `the added clip ${hello.name} is in audio/ and loads in the preview`, added);
       // a clip nobody wants any more leaves the tray from here, after a question
       const spare = (await (await fetch(`${origin}/clips/api/upload?kind=audio&hint=spare&lang=fa&text=${encodeURIComponent('یدکی')}`,
                                         {method: 'POST', body: MEDIA.second})).json()).clip;
@@ -418,8 +389,8 @@ async function suite(mode) {
             a.addEventListener(ev, () => { if (window.__seen === seen && !a.paused) { seen.min = Math.min(seen.min, a.currentTime); seen.max = Math.max(seen.max, a.currentTime); } });
         }, sel);
         await clickPlay(sel, tab);
-        await until(async () => !(await state()).paused, `${where}: it plays (round ${round})`, 20000);
-        await until(async () => (await state()).paused, `${where}: it stops by itself (round ${round})`, 20000);
+        await until(async () => !(await state()).paused, `${where}: it plays (round ${round})`, {ms: 20000});
+        await until(async () => (await state()).paused, `${where}: it stops by itself (round ${round})`, {ms: 20000});
         const p = await state(), seen = await tab.evaluate(() => window.__seen);
         assert(p.t >= end - 0.15 && p.t <= end + 0.15 && seen.max <= end + 0.15 && seen.min >= start - 0.1 && seen.min <= start + 0.3,
                `${where}, play ${round}: from ${seen.min.toFixed(2)} to ${p.t.toFixed(2)} s, inside [${start}, ${end}] (+0.15)`);
@@ -484,7 +455,7 @@ async function suite(mode) {
         const box = await late.locator(lateSel).boundingBox();
         await late.mouse.click(box.x + 20, box.y + box.height / 2);   // the native ▶
       } else await late.evaluate(s => { document.querySelector(s).play().catch(() => {}); }, lateSel);
-      await sleep(2000);
+      await sleep(2000);   // a clip that starts past the recording's end must stop at once: 2 s for a wrong play to run on
       const after = await lateState();
       assert(after.duration > 3.9 && after.duration < 4.1 && after.paused && !after.seeking && after.events > 0 && after.events <= 8,
              `a clip from 10 s of a 4 s recording, ▶ pressed ${known ? 'once its length is known' : 'before its length is known'}: ` +
@@ -581,8 +552,8 @@ async function suite(mode) {
       assert(await exists(`${docDir}/${pastedClip.path}`), 'the clip the pasted card names was brought into the document before the form opened');
       await toastSays(/^Brought 1 file from the clip tray$/, 'and it is told');
       const formAudio = `.ex-form-preview figure.audio audio[src="${base}/media/${id}/${pastedClip.path}"]`;
-      await loads(formAudio, 'the form\'s preview plays the pasted card\'s clip from the document');
-      assert(true, 'the form\'s preview plays the pasted card\'s clip from the document');
+      const formPlayer = await loads(formAudio, 'the form\'s preview plays the pasted card\'s clip from the document');
+      assert(formPlayer.ready >= 1, 'the form\'s preview plays the pasted card\'s clip from the document', formPlayer);
     }
     await page.locator('.ex-form-modal [data-x="save"]').click();
     await until(async () => (await source()).includes('\n\n' + pastedCard), 'Insert exercise puts the pasted card in the text, as it was copied and nothing around it');
@@ -714,10 +685,9 @@ async function suite(mode) {
     assert(!/Traceback/.test(log.join('')), 'no traceback in the server log');
   } finally {
     await browser.close();
-    try { proc.kill('SIGTERM'); } catch (_) {}
-    await proc.status;
+    await srv.stop();
   }
 }
 
 for (const mode of modes) await suite(mode);
-console.log(`\nstudio_audio: ${passed} checks passed`);
+done();
