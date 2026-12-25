@@ -235,11 +235,20 @@ def _forms(code, key, kind, x, c, form, engine, how0):
 
 
 _LEMMAS = {}
+_LEMMAS_GEN = [None]
 
 
 def _lemmas(code, form):
     """The installed analyzer's lemmas of `form` (other than itself), [] where none is installed."""
     k = (code, form)
+    try:
+        import analyzer
+        gen = analyzer._generation          # bumped by analyzer.clear_cache(), as an install from Settings ends
+    except Exception:           # noqa: BLE001
+        gen = None
+    if _LEMMAS_GEN[0] != gen:
+        _LEMMAS.clear()
+        _LEMMAS_GEN[0] = gen
     if k not in _LEMMAS:
         got = []
         try:

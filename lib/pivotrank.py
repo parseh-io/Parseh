@@ -74,6 +74,7 @@ def marked(labels, definition=""):
 
 def _l2(code, gloss, word):
     """{equivalent: count} the pair's sentence collection gave `word` (dict's L2), {} where it has none."""
+    _fresh(code, gloss)
     key = (code, gloss, word)
     if key not in _L2:
         try:
@@ -87,8 +88,26 @@ def _l2(code, gloss, word):
     return _L2[key]
 
 
+_SEEN = {}
+
+
+def _fresh(*codes):
+    """Empty every cache made of these languages' dictionaries when one of them changed (installed or rebuilt from
+    Settings while the server runs): the English dictionary for _ROWS, _TAGS, _FOLD; the gloss language's for _BACK;
+    the pair's collection for _L2 (its file is the gloss language's dictionary's neighbour, rebuilt with it)."""
+    import owndict
+    for code in codes:
+        st = owndict.stamp(code)
+        if _SEEN.get(code) != st:
+            if code in _SEEN:
+                for cache in (_ROWS, _TAGS, _FOLD, _BACK, _LINE, _L2):
+                    cache.clear()
+            _SEEN[code] = st
+
+
 def _en_entries(word):
     """English entries headed `word` -> [(id, pos, [tags per line])]."""
+    _fresh("en")
     if word in _ROWS:
         return _ROWS[word]
     import lookup
@@ -109,6 +128,7 @@ def _en_entries(word):
 
 def _tables(word, gloss):
     """[(entry id, entry order, pos, line, heading, word, line tags)] of the English `word`'s rows into `gloss`."""
+    _fresh("en", gloss)
     key = (word, gloss)
     if key in _TAGS:
         return _TAGS[key]
@@ -212,6 +232,7 @@ def _back(gloss, word, item):
     """The way back: does the gloss language's own dictionary give `item` for `word` (or the headword it is a form
     of), and how early?  1 on its first line, 1/2 on its second..., half that where the item is only a word of the
     line ("fare: to do" 1, "andare: to go | to be agreeable" nothing for "do", "ti" -> tu: "you (singular)" 1)."""
+    _fresh("en", gloss)
     key = (gloss, word, item)
     if key in _BACK:
         return _BACK[key]
@@ -321,6 +342,7 @@ _ORIGIN = {"pack": 0, "bilingual": 0, "corpus": 1, "own": 2, "en": 2}
 def _fold(xen):
     """The English step's counts by headword as well as by form (wrapped 71 counts for wrap too)."""
     import lookup
+    _fresh("en")
     out = collections.Counter()
     for k, c in xen.items():
         if k not in _FOLD:

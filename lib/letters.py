@@ -86,12 +86,22 @@ def variants(code, word):
 
 
 _PAIRS = {}
+_PAIRS_SEEN = {}
 
 
 def _bilingual_forms(code, word):
     """The traditional and simplified spellings the installed bilingual dictionary pairs with `word` in its form rows
     (a form row noted "Simplified-Chinese" of a traditional headword, and the other way), cached per process."""
     k = (code, word)
+    try:
+        import lookup
+        st = lookup._stamp(lookup.path_for(code.split("-")[0]))
+    except Exception:            # noqa: BLE001
+        st = None
+    if _PAIRS_SEEN.get(code) != st:      # the bilingual dictionary installed or rebuilt while the server runs
+        for x in [x for x in _PAIRS if x[0] == code]:
+            del _PAIRS[x]
+        _PAIRS_SEEN[code] = st
     if k in _PAIRS:
         return _PAIRS[k]
     got = []

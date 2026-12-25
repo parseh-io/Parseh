@@ -987,6 +987,21 @@ def _open(code):
     return out
 
 
+def stamp(code):
+    """What the language's dictionaries are now, as a cache needs to know it: the (time, size) of its bilingual
+    dictionary and of each own source, None where one is missing.  A cache made of their answers keeps it beside
+    itself and empties when it changes -- a dictionary installed or rebuilt from Settings while the server runs."""
+    import lookup
+    out = [lookup._stamp(lookup.path_for(code))]
+    for x in _all(code):
+        try:
+            st = os.stat(path_for("%s.%s" % (code, x["key"])))
+            out.append((st.st_mtime_ns, st.st_size))
+        except OSError:
+            out.append(None)
+    return tuple(out)
+
+
 def available(code):
     """Can the language's own dictionary be read: one of its sources installed.  A variety's key ("ar-eg") is
     asked as itself (lib/glosslevels.py asks the base language after it)."""
