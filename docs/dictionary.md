@@ -54,9 +54,24 @@ Reading help.
 1. **The word itself**: its headword as written or folded (`owndict.fold`), through a redirect, through the form
    table (an inflected form leads to its lemma): `owndict.entries(code, q)`, the senses in the page's order. `via` says which:
    `""`, `"redirect"`, `"form"` (with `of`, the lemma, and `tags`, the form's).
-2. **The bilingual dictionary's lemmas**, only where 1 found nothing and that dictionary is installed: the lemmas
-   `lookup.look_up` gives for the word (no model), each looked up as in 1. `via: "lemma"`. Persian می‌روم reaches
-   رفتن this way, since the Persian Wiktionary lists few forms.
+2. **Where 1 found nothing, the word's lemmas by the means this computer or device has**, tried in this order, each
+   only if it is installed, and each looked up as in 1 (`via: "lemma"`, with `how`, the means and the change it made):
+   - the **analyzer** of the language (`analyzer.analyze`), where one is installed;
+   - the **bilingual dictionary**'s lemmas (`lookup.look_up`, no model), where that dictionary is installed. Persian
+     می‌روم reaches رفتن this way, since the Persian Wiktionary lists few forms;
+   - the language's **own endings** (`lib/lang/<code>.lookup.json`, the affix rules of `lookup._routes`), which need
+     no other file: the means of a device that holds only the own-language dictionary. The shallowest change that
+     finds an entry wins (Japanese 食べた → 食べる, Persian کتاب‌ها → کتاب). Hindi has no such rules.
+3. **The longer entries the word belongs to**: idioms, compound verbs, proverbs (`owndict.units`).
+4. **Headwords that begin with the text**, as suggestions (at most 20).
+
+Where nothing is found the answer says why, so the page never says only "nothing found":
+
+- `nowhere`: the form rows whose lemma has no entry in this file (`{"of": "andare", "tags": "..."}`): "andavo is a
+  form of andare, which this dictionary has no entry for";
+- `missing`: the means not installed that would have been tried, each `{"what": "analyzer" | "bilingual" | "endings"
+  | "dictionary", "words": "..."}`, and the page links each to the Settings page that installs it.
+
 3. **The longer entries the word belongs to**: idioms, compound verbs, proverbs (`owndict.units`).
 4. **Headwords that begin with the text**, as suggestions (at most 20).
 
@@ -69,7 +84,8 @@ The answer:
  "units": [{"id": "...", "headword": "دست از پا درازتر", "kind": "idiom", "source": "fa.wiktionary"}],
  "starting": [{"id": "...", "headword": "دستان", "kind": "word", "source": "fa.wiktionary"}],
  "sources": [{"id": "fa.wiktionary", "name": "Persian Wiktionary", "licence": "CC BY-SA 4.0", "url": "...",
-              "installed": true, "entries": 83223, "download": 18849844, "size": 32530432}]}
+              "installed": true, "entries": 83223, "download": 18849844, "size": 32530432}],
+ "nowhere": [], "missing": []}
 ```
 
 ## An entry
@@ -149,8 +165,12 @@ The app runs Parseh's own server on the device, so the door there is the same co
 - **Reading.** Search and the entry page read the local file only. They work with nothing else reachable.
 - **Translating** uses a translator on the device where the pair has one, otherwise the `translate` jobs above.
 - **Glossing** is always sent (the `gloss` kind above).
-- **What a device holds:** `dict/<code>.own.<key>.db` (as fetched there), and the kept translations and glosses, which
-  travel by sync as the Texts shelf's do.
+- **What a device holds:** `dict/<code>.own.<key>.db` (as fetched there), and the kept translations and glosses in
+  its own store (`<root>/dictionary/<code>/`): a translation sent to a paired computer is kept on the device when
+  `follow` brings it back, so it reads again with no computer reachable. The store does not travel by sync in
+  a0.8.7.
+- **A second way to get the file** (a copy from a paired computer, the owner's decision) would be one more button in
+  the row's actions beside Get (`lib/appsettings.js`, the `own` rows); the row is drawn so that nothing else moves.
 
 The app lists `/dictionary/` among its pages (`lib/appframe.py` `PAGES`, `lib/appbridge.js` `PAGES`,
 `lib/parseh.js` `MOBILE_PAGES`, the app bar's routes). The Android app adds `/dictionary/` to the shelves Back
