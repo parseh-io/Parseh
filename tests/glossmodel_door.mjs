@@ -23,6 +23,9 @@ const DATA = Deno.env.get('DATA') || '', SIZE = Deno.env.get('SIZE') || 'small',
 // the install asks some 950 questions: about 50 min at a 1-minute load of 10, over an hour at 20 and more
 const EARN_MS = Number(Deno.env.get('EARN_MINUTES') || 180) * 60000;
 const STOPAT = Number(Deno.env.get('STOPAT') || 0) * 1e6, OWN = Deno.env.get('OWN') || '';
+// the real models are fetched into KEEP and kept there: without it there is nowhere of the computer's to keep them
+// (before, the harness was given "undefined" and wrote a folder of that name into the checkout)
+if (!KEEP) skip('KEEP=<folder> is not given: the folder where the real models are fetched and kept (this suite needs them)');
 async function startHarness(args) {
   const srv = await startServer({harness: 'tests/glossmodel_harness.py', args, ready: 'READY'});
   return {info: srv.info, log: srv.log, stop: () => srv.stop()};
