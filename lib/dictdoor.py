@@ -204,6 +204,16 @@ def _ending_routes(code, word):
     return []
 
 
+def _variants(code, word):
+    """The other spellings of the same letters, each with its why (core's letters.variants, as resolve.find reads
+    them): a simplified 书 is the traditional 書 the Ministry's dictionary stores.  [] where letters says none."""
+    try:
+        import letters
+        return [(v, why) for v, why in letters.variants(code, word) if v != word]
+    except Exception:                   # noqa: BLE001  no lib/letters.py, or nothing for this language
+        return []
+
+
 def _has_rules(code):
     with contextlib.suppress(Exception):
         import lookup
@@ -299,7 +309,8 @@ def search(code, q):
                 if r not in out_:
                     out_.append(r)
         return out_
-    ways = (("forms", True, form_rows),
+    ways = (("variant", True, lambda: _variants(code, q)),
+            ("forms", True, form_rows),
             ("analyzer", _has_analyzer(code), lambda: [(w, "the analyzer reads it as %s" % w)
                                                        for w in _analyzer_lemmas(code, q)]),
             ("bilingual", _has_bilingual(code), lambda: [(w, "the dictionary's look-up reads it as %s" % w)

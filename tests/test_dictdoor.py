@@ -116,6 +116,15 @@ class DictionaryDoor(unittest.TestCase):
             e = dictdoor.entry("fa", r["entries"][0]["id"])
             self.assertEqual(e["headword"], "دست")
 
+    def test_another_spelling_of_the_same_letters_finds_the_entry(self):
+        # letters.variants (core's, as resolve.find uses it): a simplified 书 finds the traditional 書 as stored, the
+        # way said; here a made-up variant of دست stands in for it
+        with mock.patch.object(dictdoor, "_variants", lambda c, w: [("دست", "a made-up spelling")] if w == "دصت" else []):
+            r = dictdoor.search("fa", "دصت")
+        self.assertEqual([e["headword"] for e in r["entries"]], ["دست"])
+        self.assertIn("variant", r["tried"])
+        self.assertIn("a made-up spelling", " ".join(str(e["how"]) for e in r["entries"]))
+
     def test_prefix_suggestions(self):
         r = dictdoor.search("fa", "رف")
         self.assertIn("رفتن", [s["headword"] for s in r["starting"]])
