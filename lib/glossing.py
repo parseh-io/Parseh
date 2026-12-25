@@ -2500,7 +2500,7 @@ def _voc(code, w, sound, meaning=None):
     endings named after it -- '' for a grammar word, a name, or a word nothing explained."""
     import texesc
     esc = getattr(texesc, "escape", None) or (lambda s: s)
-    if "voc_rule" in w:                 # GRAMMAR_VOC: the grammar lane's rule for a function word
+    if "voc_rule" in w and not _name_said(w):   # GRAMMAR_VOC: the grammar lane's rule for a function word, never a name
         rule = w["voc_rule"]
         if rule is None:
             return ""                   # on its language's Never gloss list

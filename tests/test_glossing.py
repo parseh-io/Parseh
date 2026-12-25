@@ -742,6 +742,16 @@ class OnTheInstalledDictionary(unittest.TestCase):
                                                    enumerate(S3)], translation=dict(zip(S3, T3)), region=[]).get("رون"),
                          "Ron")
 
+    def test_the_grammar_rule_never_gives_a_name_an_entry(self):
+        # grammar's NameNoEntry (ca «si en Tom»: en + Tom tagged a function word took "tome" under GRAMMAR_VOC): the
+        # rule is never asked for a word the engine calls a name; a function word that is no name keeps it
+        u = {"kind": "word", "lemma": "Tom", "words": ["en", "Tom"], "span": [9, 15]}
+        w = lambda chose: {"unit": u, "lemma": "Tom", "upos": "DET", "equivalent": "", "endings": [], "sound": "",
+                           "senses_any": [{"text": "tome"}], "voc_rule": {"gloss": None, "base": None, "label": ""},
+                           "evidence": {"chose": chose}}
+        self.assertEqual(G._voc("ca", w("name"), ""), "")
+        self.assertEqual(G._voc("ca", w("none"), ""), "\\dw{Tom}{} tome")
+
     def test_a_chosen_sense_says_where_in_which_dictionary_it_stands(self):
         # pages' keep-list (2026-12-25): a stored word keeps its sense by source, entry and line -- the id is this
         # lexicon's row, renumbered when a head is compiled again and different on every install
