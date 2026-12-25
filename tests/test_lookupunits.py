@@ -295,19 +295,20 @@ class Doors(unittest.TestCase):
     @classmethod
     def _park(cls, src, dst, ignore=None):
         if os.path.exists(dst):
-            raise unittest.SkipTest("%s is on the shelf already" % os.path.relpath(dst, ROOT))
+            raise unittest.SkipTest("%s is on the shelf already" % dst)
         shutil.copytree(src, dst, ignore=ignore)
         cls.addClassCleanup(shutil.rmtree, dst, True)
 
     @classmethod
     def setUpClass(cls):
         tag = "lookupunits%d" % os.getpid()
-        cls._park(os.path.join(FIX, "books", "italian", "mini-it"), os.path.join(ROOT, "books", "italian", tag),
+        import sandbox                  # the shelves where the server looks: the sandbox's under the runner
+        cls._park(os.path.join(FIX, "books", "italian", "mini-it"), str(sandbox.place("books") / "italian" / tag),
                   shutil.ignore_patterns("reader", "*.pdf", "*.aux", "*.log", "*.toc", "*.out"))
         cls.reader = "/books/italian/%s/reader/" % tag
         cls.vid = tag
         cls._park(os.path.join(FIX, "videos", "italian", "kL9mN1oP3qR"),
-                  os.path.join(ROOT, "youtube", "videos", "italian", tag))
+                  str(sandbox.place("youtube/videos") / "italian" / tag))
         td = tempfile.TemporaryDirectory()
         cls.addClassCleanup(td.cleanup)
         _dicts(td.name)

@@ -382,7 +382,8 @@ class TheStore(unittest.TestCase):
     def test_kept_by_an_update_never_shipped_never_in_the_book(self):
         import release
         import updater
-        self.assertEqual(os.path.relpath(glossreview.STORE, ROOT), "review")
+        import sandbox                  # the install folder's review/, where the runner's sandbox shows it
+        self.assertEqual(os.path.realpath(glossreview.STORE), os.path.realpath(str(sandbox.place("review"))))
         self.assertIn("review/", updater.PERSONAL)      # an update never touches it
         self.assertIn("review/", release.CONTENT)       # a release never carries it
         # nothing of it is in a book's or a video's own folder, so neither sync nor a bundle carries it

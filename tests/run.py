@@ -87,6 +87,41 @@ def _kill(pgid):
 _SUMMARY = re.compile(r"^(\d+) passed, (\d+) failed, (\d+) skipped\s*$", re.M)
 
 
+# THE STUDIO'S FIRST START.  The studio copies its faces into its own tree when it first starts: the bundled
+# faces of lib/fonts into markdown/exlex/assets/fonts/ (envsetup.copy_bundled_fonts) and the faces its sheets name
+# into markdown/app/static/fonts/ (server.ensure_web_fonts).  It builds those paths at run time from its own code
+# folders, so no sandbox can show a test another place for them; on a fresh copy every module that starts the
+# studio wrote 22 files into the checkout, and the guard said so.  The runner lays them first, by the product's
+# own two functions, offline, as one start of the studio would, and before its snapshot: what a test then writes
+# there is a change the guard sees.
+FIRST_START = ("markdown/exlex/assets/fonts", "markdown/app/static/fonts")
+_FIRST_START_CODE = """
+import sys
+sys.path[:0] = ["markdown/exlex", "markdown/app", "lib", "."]
+import envsetup, server
+envsetup.copy_bundled_fonts(False)
+server.ensure_web_fonts()
+"""
+
+
+def _first_start(checkout, python):
+    """Lay what the studio's first start lays -> how many files that added (0 when nothing was missing)."""
+    if not (checkout / "markdown" / "app" / "server.py").is_file():
+        return 0
+
+    def count():
+        return sum(len(files) for d in FIRST_START for _, _, files in os.walk(checkout / d))
+    was = count()
+    env = {k: v for k, v in os.environ.items() if k not in ("PARSEH_SANDBOX", "PARSEH_SANDBOX_TRACKED")}
+    env["PYTHONPATH"] = ""
+    r = subprocess.run([python, "-c", _FIRST_START_CODE], cwd=str(checkout), env=env,
+                       capture_output=True, text=True, timeout=300)
+    if r.returncode != 0:
+        print("run.py: the studio's first start could not be laid (%s): the guard will name what a module adds"
+              % (r.stderr.strip().splitlines() or ["no output"])[-1], flush=True)
+    return count() - was
+
+
 def _read_script(log, code):
     """A script of checks (tests/smoke.py) read by its own lines: '  ok    ', '  FAIL  ', '  --    ' (skipped, with
     its reason) and its last line 'N passed, M failed, K skipped'.  -> runone's result, or None when it never
@@ -218,6 +253,10 @@ def main(argv=None):
             continue
         jobs += [(m, t, parts, c) for c in range(a.copies)]
     watch_each = a.jobs == 1
+    laid = _first_start(Path(a.checkout), a.python)
+    if laid:
+        print("%slaid as at the studio's first start: %d faces (%s)" % (tag, laid, ", ".join(FIRST_START)), flush=True)
+    rec["first_start"] = laid
     before = checkoutguard.snapshot(Path(a.checkout))
     lock = threading.Lock()
     done = []
