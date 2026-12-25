@@ -17,7 +17,8 @@ Two things read it (the owner, 2026-12-25, questions 2 and 5):
 - THE DEFAULT WAY (`way`): Parseh itself where what is installed for the pair reaches a row marked `default`, the LLM
   elsewhere. A person's own choice on a glossing sheet always stands (the pages keep it in localStorage).
 
-A row is REACHED when every part it names is installed for the pair (more installed is fine). Rows are filled at
+A row is REACHED when every part it names is installed for the pair (more installed is fine), and, where it says
+"line": "joint", only where the joint division applies for the pair on this install (glossing.line_for). Rows are filled at
 integration from the final measures, and which ones count as the default is put to the owner then: until then the
 file has no rows and nothing changes for anyone.  Tests point FILE at a fixture."""
 import json
@@ -27,7 +28,20 @@ FILE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "glossquality.js
 V = 1
 PARTS = ("dictionary", "analyzer", "corpus", "translator", "sentence", "writing")   # glossjob.LEVELS_ORDER
 
+LINES = ("joint",)                      # the line a row was measured on (absent: any): glossing.line_for says which
 _CACHE = {}                             # (FILE, mtime) -> rows
+
+
+def _on_its_line(code, gloss, r):
+    """A row measured on the joint line is reached only where the joint division applies for the pair here (its
+    translators installed, lib/glosspairs.json): with fewer the reader gets the old line, which the row says nothing of."""
+    if r.get("line") != "joint":
+        return True
+    try:
+        import glossing
+        return bool(glossing.line_for(code, gloss)["joint"])
+    except Exception:                   # noqa: BLE001  no answer: the row is not reached
+        return False
 
 
 def _clean(r):
@@ -45,7 +59,7 @@ def _clean(r):
     v = r.get("variety")
     return dict(n, pair=r["pair"], variety=v if isinstance(v, str) and v else None,
                 parts=[p for p in PARTS if p in parts], set=str(r.get("set") or "").strip(),
-                default=r.get("default") is True)
+                default=r.get("default") is True, line=r.get("line") if r.get("line") in LINES else None)
 
 
 def rows():
@@ -81,7 +95,7 @@ def reached(code, gloss, installed, variety=None):
     """The measure that speaks for what is installed: of the rows every part of which is installed, the one with the
     most parts -> the row, or None (nothing measured that this install reaches)."""
     have = set(installed or ())
-    got = [r for r in of_pair(code, gloss, variety) if set(r["parts"]) <= have]
+    got = [r for r in of_pair(code, gloss, variety) if set(r["parts"]) <= have and _on_its_line(code, gloss, r)]
     return got[-1] if got else None
 
 
@@ -89,7 +103,8 @@ def way(code, gloss, installed, variety=None):
     """The default way of glossing for the pair: "own" (Parseh itself) where what is installed reaches a row marked
     default, "llm" elsewhere."""
     have = set(installed or ())
-    return "own" if any(r["default"] and set(r["parts"]) <= have for r in of_pair(code, gloss, variety)) else "llm"
+    return "own" if any(r["default"] and set(r["parts"]) <= have and _on_its_line(code, gloss, r)
+                        for r in of_pair(code, gloss, variety)) else "llm"
 
 
 def said(row, words=None):

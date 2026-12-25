@@ -64,5 +64,56 @@ class Fixture(unittest.TestCase):
                     self.assertEqual(glossquality.rows(), [])
 
 
+
+
+class ARowIsReachedOnlyOnItsLine(unittest.TestCase):
+    """A row says which line it was measured on ("line": "joint"; absent = any): it is reached, and makes Parseh the
+    default, only where that line applies for the pair on this install (glossing.line_for): with one translator fa-en
+    gets the old line, so nothing is said and the LLM stays the default; en-ca was measured with NLLB alone."""
+
+    PARTS = ["dictionary", "analyzer", "translator"]
+
+    def setUp(self):
+        d = tempfile.mkdtemp()
+        self.addCleanup(__import__("shutil").rmtree, d, True)
+        f = os.path.join(d, "q.json")
+        rows = [{"pair": "fa-en", "parts": self.PARTS, "set": "sentences of books", "chunks": 450, "right": 210,
+                 "usable": 166, "wrong": 74, "default": True, "line": "joint"},
+                {"pair": "en-ca", "parts": ["dictionary", "translator"], "set": "s", "chunks": 150, "right": 90,
+                 "usable": 40, "wrong": 11, "default": True, "line": "joint"}]
+        with open(f, "w", encoding="utf-8") as fh:
+            json.dump({"v": 1, "rows": rows}, fh)
+        for p in (mock.patch.object(glossquality, "FILE", f),):
+            p.start()
+            self.addCleanup(p.stop)
+        glossquality._CACHE.clear()
+        self.addCleanup(glossquality._CACHE.clear)
+
+    def install(self, others):
+        import glossing, glosstranslate
+        ps = [mock.patch.object(glosstranslate, "translator", return_value="nllb"),
+              mock.patch.object(glosstranslate, "others", return_value=others),
+              mock.patch.object(glossing, "JOINT", None),
+              mock.patch.dict(os.environ, {"PARSEH_JOINT": ""})]
+        for p in ps:
+            p.start()
+            self.addCleanup(p.stop)
+
+    def test_one_translator_the_old_line_nothing_said(self):
+        self.install([])
+        self.assertIsNone(glossquality.reached("fa", "en", self.PARTS))
+        self.assertEqual(glossquality.way("fa", "en", self.PARTS), "llm")
+
+    def test_two_translators_the_row_said_and_parseh_the_default(self):
+        self.install(["quickmt"])
+        self.assertEqual(glossquality.reached("fa", "en", self.PARTS)["right"], 210)
+        self.assertEqual(glossquality.way("fa", "en", self.PARTS), "own")
+
+    def test_en_ca_with_nllb_alone_is_reached(self):
+        self.install([])
+        self.assertEqual(glossquality.reached("en", "ca", ["dictionary", "translator"])["right"], 90)
+        self.assertEqual(glossquality.way("en", "ca", ["dictionary", "translator"]), "own")
+
+
 if __name__ == "__main__":
     unittest.main()
