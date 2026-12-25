@@ -51,6 +51,7 @@ import corpus           # noqa: E402
 import lookup           # noqa: E402
 import wordpack         # noqa: E402
 import wordstore        # noqa: E402
+import texts            # noqa: E402
 
 _FILES = ((prefs, "STORE", "config/prefs.json"), (prompts, "STORE", "config/prompts.json"),
           (latexthemes, "STORE", "config/latex.json"), (analysisconfig, "STORE", "config/analysis.json"),
@@ -61,10 +62,10 @@ _FILES = ((prefs, "STORE", "config/prefs.json"), (prompts, "STORE", "config/prom
           (decks, "CLIPS_DIR", "clips"), (store, "CLIPS_DIR", "clips"),
           (latexdraw, "DRAWN", "markdown/latex"),
           (wordstore, "WORDS_DIR", "words"), (wordpack, "CORPUS_DIR", "corpus"), (corpus, "CORPUS_DIR", "corpus"),
-          (lookup, "DICT_DIR", "dict"))
+          (lookup, "DICT_DIR", "dict"), (texts, "STORE", "texts"))
 _SHELVES = (("books", "books"), ("videos", "youtube/videos"), ("anki", "youtube/anki"),
             ("library", "markdown/library"), ("exercises", "exercises"), ("clips", "clips"),
-            ("words", "words"))
+            ("words", "words"), ("texts", "texts"))
 
 
 @contextlib.contextmanager

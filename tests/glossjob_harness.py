@@ -19,6 +19,7 @@ copies are read only from where they came.
                  made-up glosses, `seconds` a sentence, and glossjob.installed says a dictionary is there;
   --lexicon      where the compiled lexicon goes (default <tmp>/lexicon).
   --lan          every client is another device on the network (what a device let in sees and may do)
+  --joint        the joint division on (glossing.JOINT): a real job writes the doubt record, for the quiet mark's drive
   --sentences <dir>  the sentence collections the count of how common each meaning is reads (lib/glosscount.py,
                  the Reading help's row): glosscorpus reads them there and writes its counts beside the lexicon.
 """
@@ -74,6 +75,53 @@ def _link(src, dst):
     os.symlink(str(src), str(dst))
 
 
+def fake_seam(fake):
+    """The stand-in seam (--fake): made-up glosses, `fake` seconds a sentence, a stand-in chooser, and a
+    dictionary said to be there (tests/sync_harness.py's SYNC_JOBS_FAKE \"gloss\" too)."""
+    import glossing
+    import glossjob
+    import test_glossjob
+
+    class Slow(test_glossjob.FakeSeam):
+        def __call__(self, *a, **kw):
+            say = kw.get("say")
+
+            def slow(n, total):
+                time.sleep(fake)
+                if say:
+                    say(n, total)
+            kw["say"] = slow
+            got = test_glossjob.FakeSeam.__call__(self, *a, **kw)
+            # a vocabulary line for each chunk it glossed, so the Vocabulary list has words to list
+            for u in got or []:
+                for c in u.get("chunks") or []:
+                    if c.get("en") and not c.get("voc") and (c.get("fa") or "").split():
+                        c["voc"] = "\\dw{%s}{} %s" % (c["fa"].split()[0].strip(".,!?،؟«»"), c["en"].replace("#", ""))
+            return got
+    glossing.gloss_units = Slow()
+
+    def choose_at(code, gloss, sentence, span, variety=None, context=None, levels=None):
+        """A stand-in chooser: the word under the span, its "meaning" the word in brackets."""
+        s = span[0]
+        if s >= len(sentence) or not sentence[s].isalnum():
+            return None
+        a, b = s, s
+        while a > 0 and sentence[a - 1].isalnum():
+            a -= 1
+        while b < len(sentence) and sentence[b].isalnum():
+            b += 1
+        word = sentence[a:b]
+        return {"span": [a, b], "unit": {"pieces": [[a, b]], "kind": "word", "lemma": word}, "lemma": word,
+                "sense": {"id": 1, "definition": "the word " + word, "source": "a stand-in"},
+                "equivalent": "[" + word + "]", "explanation": "", "alts": [{"equivalent": "(" + word + ")"}],
+                "endings": [], "sound": "", "voc": "\\dw{%s}{} [%s]" % (word, word), "how": "a stand-in chose it",
+                "evidence": {}}
+    glossing.choose_at = choose_at
+    glossjob.installed = lambda code, gloss, variety=None: {
+        "can": True, "levels": ["dictionary"], "have": "dictionaries (bilingual)", "missing": "",
+        "say": "For a stand-in Parseh has dictionaries (bilingual).", "pair": "?", "json": {}}
+
+
 def serve(tmp, port, fake=None, data=None, dict_only=False, lexicon=None, sentences=None):
     tmp = Path(tmp)
     import glosslexicon
@@ -113,48 +161,7 @@ def serve(tmp, port, fake=None, data=None, dict_only=False, lexicon=None, senten
                 _link((data / "stt").resolve(), tmp / "stt")
                 getstt.STT_DIR = str(tmp / "stt")
     if fake is not None:
-        import glossing
-        import glossjob
-        import test_glossjob
-
-        class Slow(test_glossjob.FakeSeam):
-            def __call__(self, *a, **kw):
-                say = kw.get("say")
-
-                def slow(n, total):
-                    time.sleep(fake)
-                    if say:
-                        say(n, total)
-                kw["say"] = slow
-                got = test_glossjob.FakeSeam.__call__(self, *a, **kw)
-                # a vocabulary line for each chunk it glossed, so the Vocabulary list has words to list
-                for u in got or []:
-                    for c in u.get("chunks") or []:
-                        if c.get("en") and not c.get("voc") and (c.get("fa") or "").split():
-                            c["voc"] = "\\dw{%s}{} %s" % (c["fa"].split()[0].strip(".,!?،؟«»"), c["en"].replace("#", ""))
-                return got
-        glossing.gloss_units = Slow()
-
-        def choose_at(code, gloss, sentence, span, variety=None, context=None, levels=None):
-            """A stand-in chooser: the word under the span, its "meaning" the word in brackets."""
-            s = span[0]
-            if s >= len(sentence) or not sentence[s].isalnum():
-                return None
-            a, b = s, s
-            while a > 0 and sentence[a - 1].isalnum():
-                a -= 1
-            while b < len(sentence) and sentence[b].isalnum():
-                b += 1
-            word = sentence[a:b]
-            return {"span": [a, b], "unit": {"pieces": [[a, b]], "kind": "word", "lemma": word}, "lemma": word,
-                    "sense": {"id": 1, "definition": "the word " + word, "source": "a stand-in"},
-                    "equivalent": "[" + word + "]", "explanation": "", "alts": [{"equivalent": "(" + word + ")"}],
-                    "endings": [], "sound": "", "voc": "\\dw{%s}{} [%s]" % (word, word), "how": "a stand-in chose it",
-                    "evidence": {}}
-        glossing.choose_at = choose_at
-        glossjob.installed = lambda code, gloss, variety=None: {
-            "can": True, "levels": ["dictionary"], "have": "dictionaries (bilingual)", "missing": "",
-            "say": "For a stand-in Parseh has dictionaries (bilingual).", "pair": "?", "json": {}}
+        fake_seam(fake)
     # the reader built again after a landing, with its climb to lib/ written as the hub's own path
     # (tests/mobile_harness.built_reader): a reader built by serve.py's own rebuild in this tree climbs to the
     # checkout by a relative path the tree's pages cannot follow
@@ -207,6 +214,10 @@ if __name__ == "__main__":
             sys.path[:0] = [str(Path(__file__).resolve().parents[1] / "lib")]
             import appmode
             appmode.reload()
+        if "--joint" in a:
+            sys.path[:0] = [str(Path(__file__).resolve().parents[1] / "lib")]
+            import glossing
+            glossing.JOINT = True
         if "--lan" in a:
             # every client is another device on the network (lib/network.py LAN): what a device let in sees
             sys.path[:0] = [str(Path(__file__).resolve().parents[1] / "lib")]

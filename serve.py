@@ -147,6 +147,7 @@ if __name__ == "__main__" and not appmode.on():     # an app is updated by its s
     updater.finish_first(ROOT, os.path.realpath(__file__))
 import books as booklib     # noqa: E402  where the books are
 lookup = lazymod.module("lookup")       # noqa: E402  the dictionary behind an unglossed chunk
+lookupunits = lazymod.module("lookupunits")   # noqa: E402  the panel reads units (a0.8.7)
 decomposition = lazymod.module("decomposition") # noqa: E402  local optional component trees
 corpus = lazymod.module("corpus")       # noqa: E402  and the sentences somebody translated
 translators = lazymod.module("translators") # noqa: E402  and what translates a line: the registry of translators
@@ -5148,6 +5149,7 @@ class Handler(SimpleHTTPRequestHandler):
                                      or "/__struct/" in path or "/__clip/" in path
                                      or "/__lookup" in path or "/__words/" in path
                                      or "/__glossjob/" in path or path.endswith("/__choose")
+                                     or path.endswith("/__glossdoubt")
                                      or path.endswith("/__variety")):
                 return self._books_post(path)
             if method == "GET" and path.rstrip("/").endswith("/__offline"):
@@ -5723,7 +5725,10 @@ class Handler(SimpleHTTPRequestHandler):
                 # THE VARIETY THE BOOK OR THE VIDEO IS WRITTEN IN (its `variety`, Arabic's egy, lev, gulf,
                 # mor): its own dictionary and rules first (lib/lookup.py look_up)
                 if pieces is None:
-                    r = lookup.look_up(code, text, register=register, variety=variety)
+                    # EVERY WORD OF THE TEXT ITS ROW (a0.8.7, lib/lookupunits.py A): a book cut one chunk per sentence
+                    # sends the whole sentence, and the chunk's guard of CHUNK_WORDS lost a long one's last words
+                    r = lookupunits.once(lookup.look_up(code, text, register=register, variety=variety,
+                                                        whole=lookupunits.WHOLE))
                 else:
                     r = lookup.look_up(code, text, pieces=pieces, authoritative=True, variety=variety)
                     # look_up's `i` is the row's place in the PIECES, which
@@ -5756,6 +5761,12 @@ class Handler(SimpleHTTPRequestHandler):
                     try:
                         lookup.in_context(code, r, text, body["sentence"][:1000])
                     except Exception:           # the sentence's reading may cost its own lines, never the lookup
+                        traceback.print_exc()
+                    # THE UNIT THE WORD STANDS IN (a0.8.7, lib/lookupunits.py B): the sentence read once by
+                    # glossunits.units, its unit of several words added to each word's `compounds`, its lemma first
+                    try:
+                        lookupunits.apply(code, r, text, body["sentence"][:1000], variety=variety, register=register)
+                    except Exception:           # the units may cost their own lines, never the lookup
                         traceback.print_exc()
                 # THE VERB ENTRIES MAY COST THE \vb AND NEVER THE LOOKUP.
                 # verbs.attach already swallows a recipe's own failure; this
@@ -6354,6 +6365,15 @@ class Handler(SimpleHTTPRequestHandler):
         if method == "POST":
             if sub.startswith("/api/glossjob/"):
                 return self._glossjob_video(sub.rsplit("/", 1)[1])
+            if sub == "/api/glossdoubt":
+                try:
+                    vid = self._json_body().get("video")
+                except Exception:                                # noqa: BLE001
+                    vid = None
+                d = self._video_dir(vid) if isinstance(vid, str) and vid else None
+                if not d:
+                    return self.send_json({"ok": False, "error": "no such video"}, 404)
+                return self._glossdoubt("video", d)
             if sub == "/api/subtitles":
                 return ytpages.api_subtitles(self)
             if sub == "/api/transcript":
@@ -7068,6 +7088,11 @@ class Handler(SimpleHTTPRequestHandler):
             return self.send_json(self._variety_changed(book, b, body, got))
         if "/__glossjob/" in p:
             return self._glossjob_book(p.rsplit("/", 1)[1])
+        if p.endswith("__glossdoubt"):
+            book = self._book_dir()
+            if not book:
+                return self.send_json({"ok": False, "error": "no book here"}, 404)
+            return self._glossdoubt("book", book)
         if p.endswith("__choose"):
             book = self._book_dir()
             if not book:
@@ -8309,6 +8334,11 @@ class Handler(SimpleHTTPRequestHandler):
             return self.send_json({"ok": False, "error": "no such language %r" % code}, 400)
         if what == "count":
             if appmode.on():
+                if str(body.get("do") or "start") == "start" and syncjobs.switches()["send"]:
+                    # sent to a paired computer that has the pair's sentences (a0.8.7, part A): the counts stay there
+                    L, G = languages.get_or_default(code), languages.gloss_or_default(gloss)
+                    return self._lend("gloss-count", {"code": code, "gloss": gloss}, "the count runs on a computer",
+                                      "Count how common each meaning is, %s → %s" % (L.name, G.name), None, body)
                 return self.send_json({"ok": False, "device": True, "error": "the count runs on a computer"}, 409)
             do = str(body.get("do") or "start")
             try:
@@ -8323,17 +8353,71 @@ class Handler(SimpleHTTPRequestHandler):
                 return self.send_json({"ok": False, "error": str(e)}, 409)
             except KeyError as e:
                 return self.send_json({"ok": False, "error": str(e)}, 404)
-        return self.send_json({"ok": True, "count": glosscount.state(code, gloss, device=device)})
+        got = glosscount.state(code, gloss, device=device)
+        if appmode.on():
+            # a device: the computers it may send the count to, and the count it sent
+            got["sends"] = ([p["name"] for p in syncjobs.who_can("gloss-count", {"code": code, "gloss": gloss})
+                             if p.get("can")] if syncjobs.switches()["send"] else [])
+            got["sent"] = syncjobs.latest_asked("gloss-count", code=code, gloss=gloss)
+        return self.send_json({"ok": True, "count": got})
+
+    def _glossdoubt(self, surface, where):
+        """THE QUIET MARK (lib/glossdoubt.py): which chunks of this book or video Parseh was not sure of, read from its
+        glossing.json alone -- on a computer and on a device alike, where the record came by sync."""
+        import glossdoubt
+        try:
+            return self.send_json(glossdoubt.marks(surface, where))
+        except Exception as e:                                   # noqa: BLE001 -- the page draws no mark
+            sys.stderr.write("glossdoubt: %s: %s\n" % (type(e).__name__, e))
+            return self.send_json({"ok": True, "chunks": {}, "pending": 0, "error": str(e)[:200]})
 
     def _glossjob_on_device(self):
         """A device runs none of it (the brief's 2.6): it shows what a computer made."""
         return self.send_json({"ok": False, "device": True, "error": "glossing by Parseh runs on a computer: "
                                "this device shows the glosses a computer made, when they arrive by sync"}, 409)
 
+    def _glossjob_sent_say(self, args):
+        """On a device: who glosses it, in words, from what each paired computer last said of itself."""
+        who = [p for p in syncjobs.who_can("gloss", args) if p.get("can")]
+        if not who:
+            return ("This device glosses nothing itself: a computer of yours does it. No paired computer that "
+                    "accepts jobs has a dictionary for this pair yet.")
+        p = who[0]
+        lv = ", ".join(p.get("levels") or [])
+        return "This device glosses nothing itself: %s does it%s." % (p["name"], " (with %s)" % lv if lv else "")
+
+    def _glossjob_lent(self, surface, where):
+        """The newest gloss job asked here for this book or video, as the page follows it, or None."""
+        unit = syncjobs.book_unit(where) if surface == "book" else syncjobs.video_unit(where)
+        if not unit or not hasattr(syncjobs, "latest_for"):
+            return None
+        try:
+            return syncjobs.latest_for("gloss", unit)
+        except Exception:                                       # noqa: BLE001
+            return None
+
+    def _glossjob_title(self, surface, where, first, last):
+        try:
+            if surface == "book":
+                b = booklib.Book(where)
+                name = b.title_latin or b.title or os.path.basename(where)
+            else:
+                name = os.path.basename(where)
+        except Exception:                                       # noqa: BLE001
+            name = os.path.basename(where)
+        return "Gloss %s (%s %s to %s)" % (named(name), "captions" if surface == "video" else "chunks",
+                                             first, last)
+
     def _glossjob_installed(self):
         q = lambda key: (self.query.get(key) or [""])[0]
         if appmode.on():
-            return self.send_json({"ok": True, "installed": {"can": False, "device": True, "say": ""}})
+            # a device: who of its paired computers would gloss this pair (part A: the add flow's third way)
+            args = {"surface": "video", "code": q("lang") or "fa", "gloss": q("gloss") or "en",
+                    "variety": q("variety") or None}
+            sends = ([{"name": p["name"], "levels": p.get("levels") or []} for p in syncjobs.who_can("gloss", args)
+                      if p.get("can")] if q("lang") and syncjobs.switches()["send"] else [])
+            return self.send_json({"ok": True, "installed": {"can": False, "device": True, "sends": sends,
+                                                             "say": self._glossjob_sent_say(args) if sends else ""}})
         try:
             got = self._glossjob_more(glossjob.installed(q("lang") or "fa", q("gloss") or "en", q("variety") or None))
         except (KeyError, ValueError) as e:
@@ -8342,14 +8426,32 @@ class Handler(SimpleHTTPRequestHandler):
 
     def _glossjob_answer(self, surface, where, what, body, first_key, last_key):
         """state | start | act for a book or a video found already."""
+        if (what in ("start", "act") and body.get("layer") == "mobile" and not appmode.on()
+                and not glossjob.DEVICE_BROWSER_STRETCH):
+            # a device's browser: shut by the one switch (glossjob.DEVICE_BROWSER_STRETCH)
+            return self.send_json({"ok": False, "shut": True, "error": "glossing a stretch is done from the "
+                                   "computer's own browser: a device's browser here only reads"}, 403)
         if what == "state":
             code, gloss, variety = glossjob.language_of(surface, where)
             try:
                 whole = list(glossjob.whole(surface, where))
             except (OSError, ValueError, texwrite.Refused):
                 whole = None
-            return self.send_json({"ok": True, "installed": self._glossjob_more(glossjob.installed(code, gloss, variety)),
-                                   "job": glossjob.state(surface, where), "whole": whole})
+            args = {"surface": surface, "code": code, "gloss": gloss, "variety": variety}
+            if appmode.on():
+                # a device: the computers it would send to, and what each has for the pair (their capabilities)
+                inst = {"can": False, "device": True, "say": self._glossjob_sent_say(args), "more": []}
+                job = None
+            else:
+                inst = self._glossjob_more(glossjob.installed(code, gloss, variety))
+                job = glossjob.state(surface, where)
+            # sent only where some paired computer can gloss the pair, or has not said yet (lib/jobs.js offers it as
+            # "not reached yet"): a door that could only answer "nobody can" is not drawn on a device
+            sends = (bool(syncjobs.switches()["send"]) and not inst.get("can")
+                     and any(p.get("can") is not False for p in syncjobs.who_can("gloss", args)))
+            return self.send_json({"ok": True, "installed": inst, "job": job, "whole": whole,
+                                   "sends": sends, "lent": self._glossjob_lent(surface, where),
+                                   "mobile_stretch": bool(glossjob.DEVICE_BROWSER_STRETCH or appmode.on())})
         if what in ("start", "estimate"):
             first, last = body.get(first_key), body.get(last_key)
             if body.get("whole") is True:
@@ -8392,6 +8494,17 @@ class Handler(SimpleHTTPRequestHandler):
                     return self.send_json({"ok": False, "error": str(e)}, 404)
             if surface == "book" and making.is_making(where):
                 return self._making_locked()
+            code, gloss, variety = glossjob.language_of(surface, where)
+            args = {"surface": surface, "code": code, "gloss": gloss, "variety": variety,
+                    "first": first, "last": last, "mode": mode}
+            can, why = syncjobs.can_here("gloss", args)
+            if not can:
+                # a device, or a computer without what the pair needs: sent to a paired computer that has it
+                # (the a0.7.0 jobs: "Send to <computer>", the page follows the job, the glosses come back by sync)
+                if not syncjobs.switches()["send"]:
+                    return self.send_json({"ok": False, "error": why}, 409)
+                unit = syncjobs.book_unit(where) if surface == "book" else syncjobs.video_unit(where)
+                return self._lend("gloss", args, why, self._glossjob_title(surface, where, first, last), unit, body)
             try:
                 tid = glossjob.start(surface, where, first, last, mode)
             except (glossjob.Refused, glossregion.Refused) as e:
@@ -8407,7 +8520,8 @@ class Handler(SimpleHTTPRequestHandler):
         return self.send_json({"ok": False, "error": "no such door"}, 404)
 
     def _glossjob_book(self, what):
-        if appmode.on():
+        if appmode.on() and what not in ("state", "start"):
+            # a device glosses nothing itself; its state and its start are a computer's work, sent (part A)
             return self._glossjob_on_device()
         book = self._book_dir()
         if not book:
@@ -8419,7 +8533,8 @@ class Handler(SimpleHTTPRequestHandler):
         return self._glossjob_answer("book", book, what, body, "first", "last")
 
     def _glossjob_video(self, what):
-        if appmode.on():
+        if appmode.on() and what not in ("state", "start"):
+            # a device glosses nothing itself; its state and its start are a computer's work, sent (part A)
             return self._glossjob_on_device()
         try:
             body = self._json_body()
@@ -11102,6 +11217,25 @@ def _after_bind():
         threading.Thread(target=fn, name="parseh-start-" + name, daemon=True).start()
 
 
+def texts_tidy_start(store):
+    """The daily tidy-up of the sentence store, on a thread of its own: an hour after the start, then once a day."""
+    def run():
+        import texts
+        texts.STORE = store
+        texts.REMOVE = texts.remove_here
+        while True:
+            time.sleep(3600)
+            try:
+                gone = texts.tidy()
+                if gone:
+                    print("texts: the tidy-up removed %d sentence%s no text or entry named for %d days"
+                          % (len(gone), "" if len(gone) == 1 else "s", texts.UNNAMED_DAYS))
+            except Exception:                   # noqa: BLE001 -- tried again tomorrow
+                traceback.print_exc()
+            time.sleep(86400 - 3600)
+    threading.Thread(target=run, name="texts-tidy", daemon=True).start()
+
+
 def main():
     # A TEMPORARY FILE GOES IN .tmp/ HERE, never in the system's temp folder (lib/scratch.py): set before anything
     # can stage one; a test that boots this has set its own tree already, and keeps it
@@ -11190,7 +11324,10 @@ def main():
                         # --- a0.8.0 lane F: the Words door's personal state (wordstore.WORDS_DIR as it is, or its
                         # default, read without loading the door's modules before the bind)
                         "words": (sys.modules["wordstore"].WORDS_DIR if "wordstore" in sys.modules
-                                  else os.path.join(HERE, "words"))}
+                                  else os.path.join(HERE, "words")),
+                        # --- a0.8.7 the Texts shelf and its sentence store (texts.STORE as a harness set it)
+                        "texts": (sys.modules["texts"].STORE if "texts" in sys.modules
+                                  else os.path.join(HERE, "texts"))}
         if "decks" in sys.modules:
             # (decks.DIR as it is; while decks waits to be loaded (a0.7.5 P2) it is still its default, the folder
             # beside this file -- read without loading the decks and the renderer they bring before the bind)
@@ -11208,6 +11345,7 @@ def main():
         syncexchange.prepare()
         _SYNC_START["shelves"] = sync_shelves   # from here the exchange starts after the bind, whatever follows
         # --- end lane B
+        texts_tidy_start(sync_shelves["texts"])
         # --- lane C (the rules, lib/syncrules.py): the situations the exchange hands over
         import syncrules
         syncrules.install()

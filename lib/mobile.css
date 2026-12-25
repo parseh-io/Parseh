@@ -463,8 +463,18 @@ html.m-reader[data-mode=mobile] body:not(.noaudio){
    text and all.  The gestures and keys that open them are refused by
    lib/mobilereader.js. */
 html.m-reader[data-mode=mobile] :is(#chpen,#anki,#ankiback,#bmbox,#bmback,#chbox,#chback,#dvbox,
-  #dvback,#fdbox,#fdback,#rgbox,#rgback,#narrbox,#narrback,#naskbox,#naskback,#secbox,#secback,.dlback,.dlsheet,
+  #dvback,#fdbox,#fdback,#narrbox,#narrback,#naskbox,#naskback,#secbox,#secback,.dlback,.dlsheet,
   #ntread,.tocedit,#tocsecs,#cloud .mkcard,#cloud .mkedit){display:none!important}
+/* THE ONE EXCEPTION: "gloss a stretch", Parseh's own way only (the owner, 2026-12-25: "I think you can follow the
+   recommendation, if I later decide it's too strong we can always change this").  The job runs on the computer that
+   serves the page; the device writes nothing itself; the LLM's way (a prompt to copy, an answer to paste) is not
+   offered, and every other door above stays shut.  ONE SWITCH, on the computer: glossjob.DEVICE_BROWSER_STRETCH,
+   which the page hears in its state and puts on <html> as .m-gloss-own; without the class the sheet and its
+   button are shut exactly as before (and a start sent anyway is refused by the server). */
+html.m-reader[data-mode=mobile]:not(.m-gloss-own) :is(#rgbox,#rgback){display:none!important}
+html.m-reader[data-mode=mobile].m-gloss-own header > .hrow > #rgn{display:inline-flex!important;order:30}
+html.m-player[data-mode=mobile].m-gloss-own header > #rgn{display:inline-flex!important;order:30}
+html:is(.m-reader,.m-player)[data-mode=mobile] :is(#rgbox,#rgpanel) #rgwayrow{display:none!important}
 /* a note in a seam is written on the device in the app mode (a0.7.1 3D, decision 8): its + and the viewer's ✎ stay
    there, and the editor opens as a page of its own (lib/devkit.js, notesAsPages); a phone's browser stays a reader */
 html.m-reader[data-mode=mobile]:not([data-app]) :is(#ntedit,.gap .plus){display:none!important}

@@ -89,6 +89,10 @@ KINDS = collections.OrderedDict([
     ("wordsetword",   (CHOICE,    "a word in a set of your own in Words", "")),
     # a sentence of the learner's own (a0.8.5, the seven points: 6): words/<pair>/sentences/<id>.json
     ("wordsent",      (CHOICE,    "a sentence of your own in Words", "")),
+    # the Texts shelf (a0.8.7, docs/texts.md): texts/<folder>/<id>.json and the sentence store under it; a sentence
+    # the tidy-up removes is removed here only and never sent (texts.REMOVE, set by the server)
+    ("text",          (CHOICE,    "a text on the Texts shelf", "")),
+    ("textsent",      (CHOICE,    "a sentence glossed, in the sentence store", "")),
 ])
 
 # A unit: its id, its kind, the rule it follows, where it lives on THIS disk
@@ -119,6 +123,7 @@ SHELVES = {
     "exercises": os.path.join(ROOT, "exercises"),
     "clips": os.path.join(ROOT, "clips"),
     "words": os.path.join(ROOT, "words"),
+    "texts": os.path.join(ROOT, "texts"),
 }
 
 
@@ -172,12 +177,14 @@ def _skip(name):
 # per kind, top-level names inside the unit that are built, not made
 _BOOK_BUILT_EXT = (".pdf", ".aux", ".log", ".out", ".toc", ".synctex.gz", ".fls",
                    ".fdb_latexmk", ".xdv", ".bbl", ".blg", ".idx", ".ind", ".ilg")
-# glossing.json (a0.8.7, lib/glossjob.py) is this computer's record of how Parseh glossed: which way and which level
-# wrote each chapter or caption, and each chunk's evidence -- about 3.5 KB a chunk, tens of MB for a novel, and
-# made from what this computer has installed.  It stays here: another computer keeps its own, a device needs none.
+# glossing.json (a0.8.7, lib/glossjob.py) is Parseh's record of how it glossed: which way and which level wrote each
+# chapter or caption, each chunk's evidence with its doubt in the stored form, and the book's own list of names.  It
+# travels with the book or the video, as reading.json does (the doubt record's contract, duty 5): another device
+# shows the quiet mark on the glosses Parseh was not sure of, a later review skips what was reviewed, and chapters
+# added on another computer are glossed with the same names.  A copy without it is a book without doubt.
 _DERIVED_TOP = {
-    "book": {"reader", "markdown", "review.json", "review.html", "build", "glossing.json"},
-    "video": {"markdown", "waveform.json", "parts", "build", "glossing.json"},
+    "book": {"reader", "markdown", "review.json", "review.html", "build"},
+    "video": {"markdown", "waveform.json", "parts", "build"},
     "note": {"build"},
     "doc": {"build"},
 }
@@ -486,7 +493,32 @@ def _config_units():
                 yield unit("language:%s" % code, p, (code,))
 
 
-WALKERS = (_books, _videos, _library, _decks, _clips, _anki, _words, _config_units)
+_TEXT_FOLDER = re.compile(r"[a-z]+(?:-[a-z]+)?")
+_TEXT_ID = re.compile(r"[0-9a-f]{12}")
+_TEXT_PAIR = re.compile(r"[a-z]{2,3}(?:\.[a-z]+)?-[a-z]{2,3}")
+_SENT_HASH = re.compile(r"[0-9a-f]{20}")
+
+
+def _texts(within=None):
+    """The Texts shelf (a0.8.7): a text per file, a sentence glossed per file."""
+    root = SHELVES["texts"]
+    for folder in _dirs(root):
+        d = os.path.join(root, folder)
+        if folder == "sentences":
+            for pair in _dirs(d):
+                pd = os.path.join(d, pair)
+                if not _TEXT_PAIR.fullmatch(pair) or not _want(pd, within):
+                    continue
+                for f in _names(pd):
+                    if f.endswith(".json") and _SENT_HASH.fullmatch(f[:-5]):
+                        yield unit("textsent:%s/%s" % (pair, f[:-5]), pd)
+        elif _TEXT_FOLDER.fullmatch(folder) and _want(d, within):
+            for f in _names(d):
+                if f.endswith(".json") and _TEXT_ID.fullmatch(f[:-5]):
+                    yield unit("text:%s/%s" % (folder, f[:-5]), d)
+
+
+WALKERS = (_books, _videos, _library, _decks, _clips, _anki, _words, _texts, _config_units)
 
 
 def walk():
@@ -511,7 +543,8 @@ def units_for(path):
             return [u for u in _config_units() if u.where == p]
     out = []
     for w, shelf in ((_books, "books"), (_videos, "videos"), (_library, "library"),
-                     (_decks, "exercises"), (_clips, "clips"), (_anki, "anki"), (_words, "words")):
+                     (_decks, "exercises"), (_clips, "clips"), (_anki, "anki"), (_words, "words"),
+                     (_texts, "texts")):
         root = SHELVES[shelf]
         if _inside(root, path) or _inside(path, root):
             for u in w(path):
@@ -557,6 +590,10 @@ def files_of(u):
     if k == "progress":
         p = os.path.join(u.where, "schedule", name.rsplit("/", 1)[1] + ".json")
         return {"schedule/%s" % os.path.basename(p): p} if os.path.isfile(p) else {}
+    if k in ("text", "textsent"):
+        inner = name.split("/", 1)[1] + ".json"
+        p = os.path.join(u.where, inner)
+        return {inner: p} if os.path.isfile(p) else {}
     if k in ("wordset", "wordsetword", "wordsent"):
         rest = name.split("/", 1)[1]
         inner = ("sentences/%s.json" if k == "wordsent" else "sets/%s.json") % rest
@@ -768,6 +805,11 @@ def locate(uid):
     if kind in ("wordset", "wordsent") and len(parts) == 2 and word_pair_ok(parts[0]) \
             and _WORD_SET.fullmatch(parts[1]):
         return unit(uid, os.path.join(S["words"], parts[0]))
+    if kind == "text" and len(parts) == 2 and _TEXT_FOLDER.fullmatch(parts[0]) and parts[0] != "sentences" \
+            and _TEXT_ID.fullmatch(parts[1]):
+        return unit(uid, os.path.join(S["texts"], parts[0]))
+    if kind == "textsent" and len(parts) == 2 and _TEXT_PAIR.fullmatch(parts[0]) and _SENT_HASH.fullmatch(parts[1]):
+        return unit(uid, os.path.join(S["texts"], "sentences", parts[0]))
     if kind == "wordsetword" and len(parts) == 3 and word_pair_ok(parts[0]) and _WORD_SET.fullmatch(parts[1]) \
             and _word_stem_ok(parts[2]):
         return unit(uid, os.path.join(S["words"], parts[0]))

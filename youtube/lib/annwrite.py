@@ -159,9 +159,13 @@ def write(video_dir, ann):
     written it.
     """
     path = path_of(video_dir)
+    was = None
     try:
         with open(path, encoding="utf-8") as f:
-            st = _style(f.read())
+            raw = f.read()
+        st = _style(raw)
+        if os.path.isfile(os.path.join(video_dir, "glossing.json")):
+            was = raw
     except OSError:
         st = dict(DEFAULT_STYLE)
     tmp = pathlock.tmp(path)        # this write's own name (TO-DO §3.10)
@@ -181,6 +185,20 @@ def write(video_dir, ann):
         except OSError:
             pass
         raise
+    if was is not None:
+        _records_follow(video_dir, was, ann)
+
+
+def _records_follow(video_dir, was, ann):
+    """Parseh's record of how it glossed (glossing.json, lib/glossjob.py) follows the captions to their new numbers,
+    or lets them go: a record never stays at a number that holds another caption now."""
+    try:
+        old = json.loads(was).get("segments") or []
+        import glossjob
+        glossjob.follow_captions(video_dir, old, (ann or {}).get("segments") or [])
+    except Exception:                  # noqa: BLE001 -- the captions are written all the same
+        import traceback
+        traceback.print_exc()
 
 
 def _meta(video_dir):

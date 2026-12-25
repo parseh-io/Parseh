@@ -504,23 +504,7 @@ class StoredDoubt(unittest.TestCase):
         self.assertEqual(a, b)
 
 
-class NotSynced(unittest.TestCase):
-    """glossing.json is this computer's evidence (about 3.5 KB a chunk, so tens of MB for a novel): no part of the
-    book's or the video's unit, so sync never carries it to another computer or a device; nor does a bundle (its
-    allow-list never named it)."""
-
-    def test_the_record_is_not_part_of_a_book_or_a_video(self):
-        import syncunits
-        with tempfile.TemporaryDirectory() as td:
-            for kind in ("book", "video"):
-                d = os.path.join(td, kind)
-                os.makedirs(d)
-                for name in ("glossing.json", "book.json" if kind == "book" else "annotations.json"):
-                    with open(os.path.join(d, name), "w") as f:
-                        f.write("{}")
-                files = syncunits._files_under(d, kind)
-                self.assertNotIn("glossing.json", files, kind)
-                self.assertTrue(files, kind)
+# glossing.json travels with the book and the video since the doubt record's contract (duty 5): test_glossdoubt.Carried
 
 
 if __name__ == "__main__":

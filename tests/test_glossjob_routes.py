@@ -17,6 +17,7 @@ import sys
 import tempfile
 import time
 import unittest
+from unittest import mock
 import urllib.error
 import urllib.request
 from pathlib import Path
@@ -256,8 +257,87 @@ class Doors(unittest.TestCase):
         self.assertEqual(st, 404)
 
 
+    def test_8_the_quiet_mark_on_a_book_and_a_video(self):
+        """THE QUIET MARK (lib/glossdoubt.py): the doors answer what glossing.json's stored doubt marks -- nothing
+        where there is no doubt (the stand-in seam writes none), the chunk's reader number once one is written."""
+        st, j = self.ask(self.reader + "__glossdoubt", {})
+        self.assertEqual((st, j.get("ok"), j.get("chunks")), (200, True, {}), j)
+        import glossland
+        import glossjob
+        book = self.made["book_dir"]
+        first, last = glossjob.whole("book", book)
+        _ctx, units = glossland._units("book", book, first, last)
+        u, c = next((u, c) for u in units for c in u["chunks"] if c["fa"].strip())
+        rec = glossjob.read_record(book)
+        rec.setdefault("chunks", {})["%s#%s" % (u["key"], c["j"])] = {
+            "fa": c["fa"], "en": c["vals"].get("en", ""), "words": [],
+            "evidence": {"en": {"from": "span", "doubt": {"dv": 1, "joint": "whole", "spoke": "share",
+                                                          "share": {"strength": 0.9, "unexpressed": True}}}}}
+        glossjob._write_record(book, rec)
+        st, j = self.ask(self.reader + "__glossdoubt", {})
+        self.assertEqual(list(j["chunks"]), [str(c["n"])], j)
+        st, j = self.ask("/youtube/api/glossdoubt", {"video": self.made["video"]})
+        self.assertEqual((st, j["ok"]), (200, True), j)
+        st, j = self.ask("/youtube/api/glossdoubt", {"video": "nope"})
+        self.assertEqual(st, 404)
+
+
+class DeviceBrowser(unittest.TestCase):
+    """A device's browser (the mobile layer of a page a computer serves) may have the computer gloss a stretch,
+    Parseh's own way only (the owner, 2026-12-25: "I think you can follow the recommendation, if I later decide
+    it's too strong we can always change this").  ONE switch, glossjob.DEVICE_BROWSER_STRETCH: the state says it to
+    the page, and with it off a start or an act sent from the mobile layer is refused; the computer's own browser is
+    never touched by it.  The open state and the shut one, side by side."""
+
+    def handler(self, body):
+        import serve
+        said = []
+        h = object.__new__(serve.Handler)
+        h.send_json = lambda obj, status=200: said.append((status, obj))
+        h.query = {}
+        return h, said
+
+    def answer(self, what, body, on):
+        import glossjob
+        import test_glossregion as T
+        where = os.path.join(T.FIX, "books", "persian", "mini-fa")
+        h, said = self.handler(body)
+        with mock.patch.object(glossjob, "DEVICE_BROWSER_STRETCH", on), \
+                mock.patch.object(glossjob, "start", lambda *a, **k: "t" * 16), \
+                mock.patch.object(glossjob, "act", lambda tid, do: (200, {"ok": True})), \
+                mock.patch.object(glossjob, "state", lambda surface, where: None):
+            h._glossjob_answer("book", where, what, body, "first", "last")
+        return said[-1]
+
+    def test_open_the_state_says_so_and_a_start_from_the_mobile_layer_goes(self):
+        st, j = self.answer("state", {}, True)
+        self.assertEqual(st, 200, j)
+        self.assertIs(j["mobile_stretch"], True)
+        st, j = self.answer("start", {"first": 0, "last": 1, "layer": "mobile"}, True)
+        self.assertEqual(st, 200, j)
+        st, j = self.answer("act", {"task": "t" * 16, "do": "stop", "layer": "mobile"}, True)
+        self.assertEqual(st, 200, j)
+
+    def test_shut_the_state_says_so_and_the_mobile_layer_is_refused(self):
+        st, j = self.answer("state", {}, False)
+        self.assertEqual(st, 200, j)
+        self.assertIs(j["mobile_stretch"], False)
+        for what, body in (("start", {"first": 0, "last": 1, "layer": "mobile"}),
+                           ("act", {"task": "t" * 16, "do": "stop", "layer": "mobile"})):
+            st, j = self.answer(what, body, False)
+            self.assertEqual(st, 403, (what, j))
+            self.assertTrue(j.get("shut"), j)
+            self.assertIn("computer", j["error"])
+        # the computer's own browser: never touched by the switch
+        st, j = self.answer("start", {"first": 0, "last": 1}, False)
+        self.assertEqual(st, 200, j)
+        st, j = self.answer("start", {"first": 0, "last": 1, "layer": "browser"}, False)
+        self.assertEqual(st, 200, j)
+
+
 class Device(unittest.TestCase):
-    """A device (the app mode) runs none of it: the doors say so, and the add pages are told nothing is there."""
+    """A device (the app mode) glosses nothing itself: what would run it is refused, the add pages are told nothing
+    is there, and its state and its start are a computer's work, sent (part A: test_gloss_jobs_end_to_end)."""
 
     def test_the_doors_refuse_on_a_device(self):
         import appmode
@@ -269,17 +349,50 @@ class Device(unittest.TestCase):
         was = appmode.on
         appmode.on = lambda: True
         try:
-            h._glossjob_book("start")
-            h._glossjob_video("state")
+            h._glossjob_book("act")
+            h._glossjob_video("estimate")
             h._glossjob_installed()
             h._choose("fa", "en", None, "book", {"text": "کتاب"})
+            h._glossdoubt("book", tempfile.mkdtemp(prefix="parseh-dz-"))   # the mark reads what sync brought
         finally:
             appmode.on = was
-        self.assertEqual([s for s, _o in said], [409, 409, 200, 200])
+        self.assertEqual([s for s, _o in said], [409, 409, 200, 200, 200])
+        self.assertTrue(said[4][1]["ok"], "a device shows the mark")
         self.assertEqual((said[3][1]["choices"], said[3][1]["device"]), ([], True), "the panel keeps its bare look-up")
         self.assertTrue(said[0][1]["device"])
         self.assertFalse(said[2][1]["installed"]["can"])
         self.assertTrue(said[2][1]["installed"]["device"])
+
+    def test_a_device_says_who_glosses_and_sends_the_start(self):
+        import appmode
+        import serve
+        import syncjobs
+        import test_glossregion as T
+        where = os.path.join(T.FIX, "books", "persian", "mini-fa")
+        said = []
+        h = object.__new__(serve.Handler)
+        h.send_json = lambda obj, status=200: said.append((status, obj))
+        h.query = {}
+        lent = []
+        h._lend = lambda kind, args, why, title, unit, body: lent.append((kind, args, why)) or h.send_json(
+            {"ok": False, "jobs": {"kind": kind, "send": []}}, 409)
+        partners = [{"id": "p1", "name": "the study computer", "reachable": True, "can": True,
+                     "levels": ["dictionary", "analyzer"]}]
+        with mock.patch.object(appmode, "on", lambda: True), \
+                mock.patch.object(syncjobs, "switches", lambda: {"send": True, "accept": False}), \
+                mock.patch.object(syncjobs, "who_can", lambda kind, args: partners), \
+                mock.patch.object(syncjobs, "latest_for", lambda kind, unit: None):
+            h._glossjob_answer("book", where, "state", {}, "first", "last")
+            h._glossjob_answer("book", where, "start", {"first": 0, "last": 1, "layer": "mobile"}, "first", "last")
+        st, j = said[0]
+        self.assertEqual(st, 200, j)
+        self.assertTrue(j["sends"] and j["mobile_stretch"], j)
+        self.assertFalse(j["installed"]["can"])
+        self.assertIn("the study computer does it (with dictionary, analyzer)", j["installed"]["say"])
+        self.assertEqual(said[1][0], 409)
+        self.assertEqual(lent[0][0], "gloss")
+        self.assertEqual({k: lent[0][1][k] for k in ("surface", "code", "first", "last", "mode")},
+                         {"surface": "book", "code": "fa", "first": 0, "last": 1, "mode": "fill"})
 
 
 if __name__ == "__main__":

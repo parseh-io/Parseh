@@ -53,7 +53,14 @@ def _plain(code, voc):
         return ""
 
 
-def choices(code, gloss, sentence, text, at=None, variety=None, surface="book", levels=None):
+def _context(translation):
+    """`choose_at`'s context from the sentence's translation where the page has one: the translation's names reach
+    the reading (هرمیون گرنجر a name, never هر "every" + میون), and nothing else is taken from it here."""
+    t = (translation or "").strip() if isinstance(translation, str) else ""
+    return {"translation": t[:LONGEST * 4]} if t else None
+
+
+def choices(code, gloss, sentence, text, at=None, variety=None, surface="book", levels=None, translation=None):
     text = (text or "").strip()
     sentence = (sentence or "").strip() or text
     if not text or len(sentence) > LONGEST:
@@ -67,7 +74,8 @@ def choices(code, gloss, sentence, text, at=None, variety=None, surface="book", 
         if not sentence[pos].isalnum():
             pos += 1
             continue
-        w = glossing.choose_at(code, gloss, sentence, [pos, pos + 1], variety=variety, levels=levels)
+        w = glossing.choose_at(code, gloss, sentence, [pos, pos + 1], variety=variety, context=_context(translation),
+                               levels=levels)
         if not w:
             pos += 1
             continue
@@ -137,7 +145,7 @@ def _meanings(t):
     return {re.sub(r"^to ", "", m) for m in (_fold(x) for x in re.split(r"[;,/]|\s\u00b7\s", str(t or ""))) if m}
 
 
-def for_word(code, gloss, sentence, at, text, hidden=(), closed="", card=None, variety=None):
+def for_word(code, gloss, sentence, at, text, hidden=(), closed="", card=None, variety=None, translation=None):
     """THE WORDS DOOR'S TAP (a0.8.7, workstream J1): what Parseh chose for the word tapped at `at` of a Words
     sentence, as the readers' cloud shows it -- the unit (a compound verb whole), its meaning with its endings named,
     what chose it, the definition and explanation -- or None.
@@ -146,16 +154,18 @@ def for_word(code, gloss, sentence, at, text, hidden=(), closed="", card=None, v
     spans of the sentence; `closed`, the asked word's key), and where the card already teaches that meaning
     (`card` {key, trans}: the unit is the card's word and the meaning chosen is one of the card's).  A learned
     equivalent is never asked for: `choose_at` reads the sentence whole, and the two witnesses' word lives only in a
-    chunk's `en`, never in a word's choice."""
+    chunk's `en`, never in a word's choice.  `translation`: the sentence's translation as a person wrote it, where the
+    exercise has one: it is read for its names only (`_context`), never shown from here."""
     text = (text or "").strip()
     sentence = (sentence or "").strip()
     if not text or not sentence or not isinstance(at, int) or isinstance(at, bool):
         return None
-    got = choices(code, gloss, sentence, text, at, variety, surface="video")
+    got = choices(code, gloss, sentence, text, at, variety, surface="video", translation=translation)
     if not got:
         return None
     c = got[0]
-    w = glossing.choose_at(code, gloss, sentence, [at + c["span"][0], at + c["span"][0] + 1], variety=variety)
+    w = glossing.choose_at(code, gloss, sentence, [at + c["span"][0], at + c["span"][0] + 1], variety=variety,
+                           context=_context(translation))
     pieces = [tuple(p) for p in ((w or {}).get("unit") or {}).get("pieces") or [(at + c["span"][0], at + c["span"][1])]]
     for a, b in hidden or ():
         if any(x < b and y > a for x, y in pieces):
@@ -177,5 +187,5 @@ def answer(code, gloss, body, variety=None, surface="book"):
     """The door's answer to a page's {"text", "sentence", "at"?}: {"ok", "choices", "ms"}."""
     t = time.time()
     got = choices(code, gloss, str(body.get("sentence") or ""), str(body.get("text") or ""), body.get("at"),
-                  variety, surface)
+                  variety, surface, translation=body.get("translation"))
     return {"ok": True, "choices": got, "ms": int((time.time() - t) * 1000)}

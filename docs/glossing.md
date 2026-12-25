@@ -142,8 +142,13 @@ Witness names, fixed: `unit`, `grammar`, `pos`, `government`, `neighbours`, `tra
 
 Kept per book and per video in `glossing.json` beside `reading.json` (books) or `annotations.json` (videos):
 `{"v": 1, "chapters" | "captions": {<address>: {"by": "parseh" | "llm" | "hand", "rules": <int>, "level": [...]}},
-"chunks": {"<address>#<j>": {"fa": "...", "evidence": ChunkEvidence, "words": [WordChoice without voc]}}}`. A chunk
-whose `fa` no longer matches is stale and ignored. Whether sync carries the file with the book is lane I's, with
+"chunks": {"<address>#<j>": {"fa": "...", "evidence": ChunkEvidence, "words": [the word kept]}}}`. A chunk
+whose `fa` no longer matches is stale and ignored. **The word kept** is what the engine chose, in its place (a doubt's
+`certainty` is keyed by it): `lemma`, `upos`, `span`, `said`, `equivalent`, `sense` by where it is (`source`, `entry`,
+`line`; `source` and `definition` for a sense without them, never the lexicon's row id), `unit` {`kind`,
+`certainty`, `entry` with its headword} and `evidence` {`chose`, `weak`} (`glossjob.slim_word`). Everything else is
+read anew from the dictionaries and may differ after an update. A file written before is still read, and slimmed at
+its next write. Whether sync carries the file with the book is lane I's, with
 `lib/syncunits.py`.
 
 ## The compiled lexicon (C)

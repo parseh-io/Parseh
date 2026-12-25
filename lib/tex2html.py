@@ -1015,6 +1015,19 @@ html[data-theme=dark] .hl-green{color:#6fbf8b}
   font-size:calc(var(--rd-gl,12.5px) + 1.5px);text-align:start}
 .row .gl .voc{margin:1px 0}
 .row .gl .en{color:var(--dim)}
+/* THE QUIET MARK (a0.8.7, lib/glossdoubt.py): a gloss Parseh was not sure of is underlined with dots in the text's
+   own dim colour -- nothing that shouts, readable in light and dark, and said in words in the chunk's cloud */
+.row.pz-doubt .gl .en,#cloud .en.pz-doubt{text-decoration:underline dotted;text-decoration-thickness:1px;
+  text-underline-offset:3px;text-decoration-color:color-mix(in srgb,currentColor 70%,transparent)}
+#cloud .pz-doubtsay,.row .pz-doubtline{font-size:12px;color:var(--dim);margin:2px 0 4px;font-style:italic}
+/* where a tap opens no cloud -- a narrow window of a computer's browser, where a tap plays the line -- the reason has
+   a door of its own: "why?" beside the marked gloss opens the line under it.  The phone's pages and the app open the
+   cloud on a tap, and a wide window on a hover: there the door is not drawn. */
+.row .pz-doubtwhy{display:none;font:inherit;font-size:11px;color:var(--dim);background:none;cursor:pointer;
+  border:1px solid var(--rule);border-radius:4px;padding:0 6px;margin-inline-start:6px;vertical-align:1px}
+.row .pz-doubtwhy[aria-expanded=true]{color:var(--ink);border-color:var(--dim)}
+@media (max-width:640px){html:not([data-mode=mobile]) .row.pz-doubt .pz-doubtwhy{display:inline-block}}
+html[data-mode=mobile] .row .pz-doubtline{display:none}
 .row .gl bdi.v{font-family:var(--tl-font,serif);font-size:calc(var(--rd-gl,12.5px) + 1px)}
 .w{border-radius:4px}
 .sub.on-air{background:var(--hl);box-shadow:0 0 0 6px var(--hl);border-radius:6px}
@@ -3467,6 +3480,7 @@ async function fillChapter(sec) {
   applyTimings(sec);
   paintNotes();                 // the seams of this chapter can hold notes now
   applyFold(sec);               // and its folded runs are folded here too
+  doubtPaint(sec);              // and the quiet mark on what Parseh was not sure of
   return true;
 }
 // A chapter LABEL may cover more than one section (a chapter written across
@@ -4622,7 +4636,13 @@ function fillCloud(d) {
   // the vocabulary keeps its markup (the bdi.v isolates), so it is cloned
   // as HTML -- it is this build's own output, not user input
   if (d.vocEl) glossed(el('voc')).innerHTML = d.vocEl.innerHTML;
-  if (d.en) glossed(el('en', d.en));
+  if (d.en) {
+    const e = glossed(el('en', d.en));
+    // the quiet mark, said in words where the reader looks at the gloss (a phone has no hover)
+    const dz = DOUBT && DOUBT.chunks[String(cloudC)];
+    if (dz) { e.classList.add('pz-doubt');
+              el('pz-doubtsay', 'Parseh was not sure of this gloss: ' + dz.why.join('; ') + '.'); }
+  }
   // The panel never appears where somebody has written a vocabulary line.
   // That is the whole rule: it exists for the chunk nobody has got to yet,
   // and a finished edition should look exactly as it looked before it was
@@ -8544,9 +8564,68 @@ async function repaintChunks(ns) {
   // it a saved Japanese chunk wore one ruby over the whole of it until the
   // next reload, and a worded one showed the readings of words it knows
   if (READINGS && any) READINGS.apply();
+  doubtLoad();                  // a write changes what is marked
   return missed;
 }
 async function repaintChunk(n) { return !(await repaintChunks([n])).length; }
+/* THE QUIET MARK ON A GLOSS PARSEH WAS NOT SURE OF (a0.8.7, the owner 2026-12-23: "Yes, mark them";
+   lib/glossdoubt.py).  The server reads the book's glossing.json -- the doubt record in its stored form, nothing
+   else -- and answers which chunks are marked and why; the page underlines their gloss with dots and says why in the
+   chunk's cloud.  Nothing is marked where there is no record (glossed by hand, by the LLM, or with the division
+   off): no mark never means "sure".  A chunk reviewed, or edited since, is not marked.  Asked again after every
+   repaint, since an edit or a landing changes what is marked; on a device it reads the record sync brought. */
+var DOUBT = {chunks: {}, asked: null};
+function doubtPaint(root) {
+  if (!DOUBT) return;
+  (root || document).querySelectorAll('.row.pz-doubt').forEach(r => {
+    if (!DOUBT.chunks[r.dataset.c]) { r.classList.remove('pz-doubt');
+      const e = r.querySelector('.gl .en'); if (e) e.removeAttribute('title');
+      r.querySelectorAll('.pz-doubtwhy,.pz-doubtline').forEach(x => x.remove()); } });
+  for (const n of Object.keys(DOUBT.chunks)) {
+    const r = (root || document).querySelector('.row[data-c="' + n + '"]');
+    if (!r) continue;
+    r.classList.add('pz-doubt');
+    const e = r.querySelector('.gl .en');
+    if (!e) continue;
+    const say = 'Parseh was not sure of this gloss: ' + DOUBT.chunks[n].why.join('; ') + '.';
+    e.title = say;
+    let b = e.querySelector(':scope + .pz-doubtwhy'), line = r.querySelector('.pz-doubtline');
+    if (!b) {
+      b = document.createElement('button');
+      b.type = 'button'; b.className = 'pz-doubtwhy'; b.textContent = 'why?';
+      b.title = 'why Parseh marked this gloss';
+      b.setAttribute('aria-expanded', 'false');
+      e.after(b);
+    }
+    if (!line) {
+      line = document.createElement('div');
+      line.className = 'pz-doubtline'; line.hidden = true;
+      b.after(line);
+    }
+    line.textContent = say;
+  }
+}
+// "why?" opens the line under its gloss, and only that: the tap neither plays the line nor selects the chunk
+document.addEventListener('click', ev => {
+  const b = ev.target.closest && ev.target.closest('.pz-doubtwhy');
+  if (!b) return;
+  ev.preventDefault(); ev.stopPropagation();
+  const line = b.parentNode.querySelector('.pz-doubtline');
+  if (!line) return;
+  line.hidden = !line.hidden;
+  b.setAttribute('aria-expanded', line.hidden ? 'false' : 'true');
+}, true);
+async function doubtLoad() {
+  if (location.protocol === 'file:') return;
+  const ask = DOUBT.asked = fetch('__glossdoubt', {method: 'POST', headers: {'Content-Type': 'application/json'},
+                                                   body: '{}'})
+    .then(r => r.ok ? r.json() : null, () => null);
+  const got = await ask;
+  if (ask !== DOUBT.asked || !got || !got.ok) return;
+  DOUBT.chunks = got.chunks || {};
+  doubtPaint(document);
+}
+doubtLoad();
 // One chunk's fields through __edit/chunk -> the server's answer, or, when
 // nothing answered at all, {ok: false} with the sentence that says so.
 // Relative, like __save/ and __narration/: the reader is served from
@@ -9115,6 +9194,7 @@ function rgOpen(on, at, playing) {
     else if (had) pk.set(had.lo, had.hi);
     else if (cur >= 0 && cur < SUBS.length) pk.set(cur, cur);
     rgState();
+    if (rgDevice()) rgWay('own', true);
     rgOwnLoad();
     pk.focus();
   } else {
@@ -9144,16 +9224,21 @@ $('#rgans').addEventListener('input', rgDisarm);
    offered: the sheet is the LLM's alone, as before. */
 var RGOWN = {way: 'llm', on: false, can: false, job: null, timer: null, painted: {}, seen: false};
 try { if (localStorage.getItem('parseh.glossway') === 'own') RGOWN.way = 'own'; } catch (e) {}
+// a device's browser: the mobile layer of a page the computer serves (lib/parseh.js puts it on <html>)
+const rgDevice = () => document.documentElement.dataset.mode === 'mobile';
 async function rgOwnPost(what, body) {
   try {
     const r = await fetch('__glossjob/' + what, {method: 'POST',
-      headers: {'Content-Type': 'application/json'}, body: JSON.stringify(body || {})});
+      headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify(Object.assign({}, body || {}, {layer: rgDevice() ? 'mobile' : 'browser'}))});
     return await r.json();
   } catch (err) {
     return {ok: false, error: 'the server did not answer (' + (err.message || err) + ')', gone: true};
   }
 }
 function rgWay(w, keep) {
+  // a device's browser has Parseh's way alone (the one switch: glossjob.DEVICE_BROWSER_STRETCH), and chooses nothing
+  if (rgDevice() && RGOWN.on) { w = 'own'; keep = true; }
   RGOWN.way = w === 'own' && RGOWN.on ? 'own' : 'llm';
   if (!keep) try { localStorage.setItem('parseh.glossway', RGOWN.way); } catch (e) {}
   const own = RGOWN.way === 'own';
@@ -9173,6 +9258,9 @@ function rgWay(w, keep) {
 function rgOwnSay(inst) {
   const box = $('#rgownsay');
   box.textContent = (inst.say || '') + ' ';
+  // a device installs nothing for glossing: its computer does the work, so no door of Settings is named
+  if (inst.device) return;
+  if (!inst.can && RGOWN.sends) box.appendChild(document.createTextNode('It can be sent to a computer of yours that has it. '));
   const more = inst.more && inst.more.length ? inst.more : [{href: '/settings/reading-help/', label: 'Reading help'}];
   box.appendChild(document.createTextNode('More is in Settings → '));
   more.forEach((m, i) => {
@@ -9195,7 +9283,7 @@ async function rgOwnEstimate() {
   if (!el) return;
   const seq = RGOWN.estSeq = (RGOWN.estSeq || 0) + 1;
   el.textContent = '';
-  if (!RGOWN.on || RGOWN.way !== 'own' || !RGOWN.can || rgOwnLive(RGOWN.job) || !(rgPicker && rgPicker.get())) return;
+  if (!RGOWN.on || RGOWN.way !== 'own' || !RGOWN.here || rgOwnLive(RGOWN.job) || !(rgPicker && rgPicker.get())) return;
   RGOWN.estT = setTimeout(async () => {
     const range = await rgRange();
     if (!range || seq !== RGOWN.estSeq) return;
@@ -9217,8 +9305,16 @@ async function rgOwnLoad() {
   }
   RGOWN.on = true;
   $('#rgwayrow').hidden = false;
-  RGOWN.can = !!(j.installed && j.installed.can);
+  // here, or sent to a paired computer that has what the pair needs (a device always sends: part A)
+  RGOWN.here = !!(j.installed && j.installed.can);
+  RGOWN.sends = !!j.sends;
+  RGOWN.can = RGOWN.here || RGOWN.sends;
+  // what the computer allows a device's browser: the class lib/mobile.css's one exception reads -- and only where
+  // Parseh can gloss the pair, here or by sending it: a door that could only say "nothing is installed" is not drawn
+  document.documentElement.classList.toggle('m-gloss-own', !!j.mobile_stretch && RGOWN.can);
   rgOwnSay(j.installed || {});
+  // a job sent from here and not ended yet is followed again; one that ended is not shown: the page loaded since
+  if (j.lent && !RGOWN.lent && (j.lent.state === 'waiting' || j.lent.state === 'taken')) rgOwnLent(j.lent);
   rgWay(RGOWN.way, true);
   rgOwnTake(j.job);
 }
@@ -9252,7 +9348,9 @@ function rgOwnDraw() {
   const picked = !!(rgPicker && rgPicker.get());
   $('#rgowngo').disabled = !picked || !RGOWN.can || live;
   $('#rgowngo').title = !RGOWN.can ? 'nothing is installed for this language to gloss with'
-    : live ? 'Parseh is glossing already: stop it first' : picked ? '' : 'pick a stretch of the book first';
+    : live ? 'Parseh is glossing already: stop it first' : !picked ? 'pick a stretch of the book first'
+    : !RGOWN.here ? 'sent to a computer of yours that has what this language needs' : '';
+  $('#rgowngo').textContent = RGOWN.here || !RGOWN.sends ? 'gloss with Parseh' : 'send to a computer…';
   $('#rgownstop').hidden = !live;
   $('#rgowngoon').hidden = !offers.includes('go-on');
   const conf = offers.includes('confirm');
@@ -9277,8 +9375,9 @@ function rgOwnDraw() {
     if (job.state === 'stopped' && conf) line += '\nnothing has been written yet: press “' + $('#rgownconfirm').textContent + '” to write them';
     if (job.reader_error) line += '\nthe chunks are written, but the reader would not rebuild: ' + job.reader_error;
   }
-  $('#rgownline').textContent = line;
-  $('#rgnjob').textContent = live && job.total ? '· ' + (job.done || 0) + '/' + job.total : '';
+  $('#rgownline').textContent = !job && RGOWN.lent ? rgLentLine(RGOWN.lent) : line;
+  const sent = RGOWN.lent && (RGOWN.lent.state === 'waiting' || RGOWN.lent.state === 'taken');
+  $('#rgnjob').textContent = live && job.total ? '· ' + (job.done || 0) + '/' + job.total : sent ? '· sent' : '';
   const lists = (job && job.lists) || {};
   if (job && !live && RGOWN.way === 'own' && ['kept', 'dropped', 'notes'].some(k => (lists[k] || []).length)) {
     const box = rgSay('What did not go in as asked:', job.state === 'failed');
@@ -9287,10 +9386,58 @@ function rgOwnDraw() {
     rgList(box, lists.notes, 'notes');
   }
 }
+// SENT TO ANOTHER COMPUTER (a0.8.7, part A): where Parseh cannot gloss here -- a device, or a computer without what
+// the pair needs -- the same press asks the door, which answers with the paired computers that can
+// (lib/jobs.js offers "Send to <computer>"); sent, the job is followed here in words, and the glosses come back by
+// sync; the reader, rebuilt over there, comes with them, and a press loads it
+function rgLentLine(v) {
+  if (!v) return '';
+  const who = v.taken_by_name ? ' on ' + v.taken_by_name : '';
+  return v.state === 'done' ? 'Done' + who + ': the glosses are back here.'
+    : v.state === 'failed' ? 'It could not be glossed' + who + ': ' + (v.reason || v.say || '')
+    : v.state === 'cancelled' ? 'The job was taken back.'
+    : 'Sent: ' + (v.say || v.state) + (v.state === 'waiting' ? ' — it waits until a computer of yours can take it.' : '');
+}
+function rgOwnLent(v) {
+  RGOWN.lent = v;
+  clearTimeout(RGOWN.lentT);
+  const line = $('#rgownline');
+  if (line) line.textContent = rgLentLine(v);
+  rgOwnDraw();
+  let b = $('#rgownreload');
+  if (v && v.state === 'done') {
+    if (!b && line) {
+      b = document.createElement('button');
+      b.type = 'button'; b.id = 'rgownreload'; b.textContent = 'show the new glosses';
+      b.title = 'load this page again, with the glosses the other computer wrote';
+      b.onclick = () => location.reload();
+      line.after(b);
+    }
+  } else if (b) b.remove();
+  if (v && (v.state === 'waiting' || v.state === 'taken'))
+    RGOWN.lentT = setTimeout(async () => {
+      try {
+        const r = await fetch('/__jobs/state?id=' + encodeURIComponent(v.id), {cache: 'no-store'});
+        rgOwnLent(r.ok ? await r.json() : v);
+      } catch (e) { rgOwnLent(v); }
+    }, 2000);
+}
 async function rgOwnGo() {
   const range = await rgRange();
   if (!range) return;
   $('#rgowngo').disabled = true;
+  if (!RGOWN.here && RGOWN.sends && window.ParsehJobs) {
+    rgOwnLent(null);
+    $('#rgownline').textContent = 'Asking which computer can gloss it…';
+    const body = Object.assign(range, rgFlags(), {layer: rgDevice() ? 'mobile' : 'browser'});
+    const r = await ParsehJobs.fetch('__glossjob/start', {method: 'POST', headers: {'Content-Type': 'application/json'},
+                                                          body: JSON.stringify(body)}, {defer: true});
+    const k = await r.json().catch(() => ({ok: false, error: 'the server answered ' + r.status}));
+    if (k.ok && k.job) rgOwnLent(k.job);
+    else $('#rgownline').textContent = k.error || 'it was not sent';
+    rgOwnDraw();
+    return;
+  }
   const j = await rgOwnPost('start', Object.assign(range, rgFlags()));
   if (!j.ok) { $('#rgownline').textContent = j.error || 'Parseh would not start'; rgOwnDraw(); return; }
   rgOwnTake(j.job);

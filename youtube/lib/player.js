@@ -946,10 +946,54 @@
     if (L.reading && ch.kana) h += '<div class="kana" lang="' + L.code + '">' + esc(ch.kana) + '</div>';
     if (ch.tr) h += '<div class="tr">' + esc(ch.tr) + '</div>';
     if (ch.voc) h += '<div class="voc"' + GATTRS + '>' + vocHTML(ch.voc) + '</div>';
-    if (ch.en) h += '<div class="en"' + GATTRS + '>' + glossHTML(ch.en) + '</div>';
+    if (ch.en) h += '<div class="en' + dzAttr(ch) + GATTRS + '>' + glossHTML(ch.en) + '</div>';
     if (ch.note) h += '<div class="note"' + GATTRS + '>' + glossHTML(ch.note) + '</div>';
     return h;
   }
+  /* THE QUIET MARK ON A GLOSS PARSEH WAS NOT SURE OF (a0.8.7, the owner 2026-12-23: "Yes, mark them";
+     lib/glossdoubt.py).  /youtube/api/glossdoubt reads the video's glossing.json -- the doubt record in its stored
+     form, nothing else -- and answers which phrases ("<caption>:<phrase>") are marked and why; their meaning is
+     underlined with dots and the cloud says why in words.  No record, no mark -- and no mark never means "sure".
+     A phrase edited since, or reviewed, is not marked.  Asked again after a caption is drawn again (an edit, a
+     landing), a moment later; on a device it reads the record sync brought. */
+  var DZ = {at: {}, map: new WeakMap(), asked: 0, painting: false, timer: 0};
+  function dzWhy(ch) { return ch && typeof ch === 'object' ? DZ.map.get(ch) || null : null; }
+  function dzAttr(ch) {
+    var why = dzWhy(ch);
+    return why ? ' pz-doubt" title="' + esc('Parseh was not sure of this gloss: ' + why.join('; ')) + '"' : '"';
+  }
+  function dzIndex() {
+    DZ.map = new WeakMap();
+    Object.keys(DZ.at).forEach(function (k) {
+      var p = k.split(':'), sg = segs[+p[0]], c = sg && sg.chunks && sg.chunks[+p[1]];
+      if (c && typeof c === 'object' && DZ.at[k] && DZ.at[k].why) DZ.map.set(c, DZ.at[k].why);
+    });
+  }
+  function dzLoad() {
+    if (location.protocol === 'file:' || !CFG.id) return;
+    var n = ++DZ.asked;
+    pAsk('/youtube/api/glossdoubt', { method: 'POST', headers: { 'Content-Type': 'application/json' },
+                                      body: JSON.stringify({ video: CFG.id }) })
+      .then(function (r) { return r.ok ? r.json() : null; }, function () { return null; })
+      .then(function (got) {
+        if (n !== DZ.asked || !got || !got.ok) return;
+        var touch = {};
+        Object.keys(DZ.at).concat(Object.keys(got.chunks || {})).forEach(function (k) { touch[k.split(':')[0]] = 1; });
+        var was = JSON.stringify(DZ.at);
+        DZ.at = got.chunks || {};
+        dzIndex();
+        if (was === JSON.stringify(DZ.at) && !DZ.first) return;
+        DZ.first = false;
+        DZ.painting = true;
+        try { Object.keys(touch).forEach(function (i) { redrawSeg(+i); }); } finally { DZ.painting = false; }
+      });
+  }
+  function dzSoon() {
+    if (DZ.painting) return;
+    clearTimeout(DZ.timer);
+    DZ.timer = setTimeout(dzLoad, 400);
+  }
+  DZ.first = true;
   function fillCloud(ch) {
     var h = '<div class="arrow"></div>';
     // with the transcript showing the reading alone, the text is here
@@ -957,6 +1001,9 @@
     // WITH THE GLOSSES BELOW THE LINE the cloud is the phrase's TOOLS and nothing it already shows: the
     // gloss is in the row it was opened from, and said twice it would only hide the row it is over
     if (!toolsOnly()) h += glossLines(ch);
+    // the quiet mark said in words, in the cloud, which a phone opens with a tap (it has no hover)
+    if (dzWhy(ch) && ch.en)
+      h += '<div class="pz-doubtsay">Parseh was not sure of this gloss: ' + esc(dzWhy(ch).join('; ')) + '.</div>';
     // a chunk nobody has glossed yet -- a phrase all the same, hoverable and
     // writable (segEl() says why): say so, rather than opening a cloud that
     // looks broken.  THE GLOSS ALONE decides, as it does for the checker
@@ -3947,6 +3994,7 @@
     markGlossed();
     pnPaint();
     laterPaint();
+    dzSoon();
   }
   // WHAT IS DRAWN BARE -- text, not a target: see segEl.  A chunk marked plain, or a run of the video's
   // own framing: a chunk with nothing written on it, of a language with a script of its own, holding none
@@ -3998,7 +4046,7 @@
     var h = '';
     if (L.reading && ch.kana) h += '<div class="kana" lang="' + L.code + '" dir="' + L.dir + '">' + esc(ch.kana) + '</div>';
     if (ch.tr) h += '<div class="tr" dir="ltr">' + esc(ch.tr) + '</div>';
-    if (ch.en) h += '<div class="en" lang="' + esc(G.code) + '" dir="' + GDIR + '">' + glossHTML(ch.en) + '</div>';
+    if (ch.en) h += '<div class="en' + dzAttr(ch) + ' lang="' + esc(G.code) + '" dir="' + GDIR + '">' + glossHTML(ch.en) + '</div>';
     return h;
   }
   // a phrase as it stands in its column, in words alone: without the readings hung over it
@@ -4206,6 +4254,7 @@
     markGlossed();
     pnPaint();
     laterPaint();
+    dzSoon();
   }
 
   // shift-click copies: the phrase under the cursor (the hoverable unit),
@@ -6780,8 +6829,11 @@
   }());
 
   // picking happens only with the panel open, and never in the phone's
-  // mode, whose page writes nothing (lib/mobile.css hides the panel there)
-  function rgPicking() { return rgOn && !mobileMode(); }
+  // mode, whose page writes nothing (lib/mobile.css hides the panel there) --
+  // but for the one exception the computer allows, Parseh's own way
+  // (glossjob.DEVICE_BROWSER_STRETCH -> .m-gloss-own on <html>)
+  function rgDeviceOwn() { return mobileMode() && document.documentElement.classList.contains('m-gloss-own'); }
+  function rgPicking() { return rgOn && (!mobileMode() || rgDeviceOwn()); }
   // the stretch as [first, last], or null before a caption is picked
   function rgRange() {
     if (rgFrom === null) return null;
@@ -7151,7 +7203,10 @@
     });
     box.appendChild(ul);
   }
-  RG.btn.onclick = function () { if (rgOn) rgShut(); else { rgOpen(); ownLoad(); } };
+  RG.btn.onclick = function () {
+    if (rgOn) rgShut();
+    else { rgOpen(); if (mobileMode() && OWN.on) ownWay('own', true); ownLoad(); }
+  };
   /* PARSEH ITSELF (a0.8.7, workstream I; lib/glossjob.py, docs/glossing.md "I. The pages").  The panel's second way:
      the stretch picked and the two boxes go to /youtube/api/glossjob/start, where a JOB on the computer glosses
      the captions a few at a time and lands each batch through glossregion's rules -- so written, kept, dropped and
@@ -7165,6 +7220,8 @@
   function ownAsk(what, body) {
     body = body || {};
     body.video = CFG.id;
+    // a device's browser says so: the computer's one switch may refuse it (glossjob.DEVICE_BROWSER_STRETCH)
+    body.layer = mobileMode() ? 'mobile' : 'browser';
     return pAsk('/youtube/api/glossjob/' + what, {
       method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body)
     }).then(function (r) {
@@ -7172,6 +7229,8 @@
     }, function (e) { return { ok: false, error: rgWhy(e, what !== 'state'), gone: true }; });
   }
   function ownWay(w, keep) {
+    // a device's browser has Parseh's way alone, and chooses nothing
+    if (mobileMode() && OWN.on) { w = 'own'; keep = true; }
     OWN.way = w === 'own' && OWN.on ? 'own' : 'llm';
     if (!keep) try { localStorage.setItem('parseh.glossway', OWN.way); } catch (e) {}
     var own = OWN.way === 'own';
@@ -7190,6 +7249,9 @@
   function ownSay(inst) {
     var box = $('#rgownsay');
     box.textContent = (inst.say || '') + ' ';
+    // a device installs nothing for glossing: its computer does the work, so no door of Settings is named
+    if (inst.device) return;
+    if (!inst.can && OWN.sends) box.appendChild(document.createTextNode('It can be sent to a computer of yours that has it. '));
     var more = inst.more && inst.more.length ? inst.more : [{href: '/settings/reading-help/', label: 'Reading help'}];
     box.appendChild(document.createTextNode('More is in Settings → '));
     more.forEach(function (m, i) {
@@ -7212,7 +7274,7 @@
     if (!el) return;
     var r = rgRange();
     var key = r ? [r[0], r[1], !!RG.regloss.checked, !!RG.perfield.checked].join(':') : '';
-    if (!OWN.on || OWN.way !== 'own' || !OWN.can || ownLive(OWN.job) || !r) {
+    if (!OWN.on || OWN.way !== 'own' || !OWN.here || ownLive(OWN.job) || !r) {
       clearTimeout(OWN.estT); OWN.estSeq = (OWN.estSeq || 0) + 1;
       el.textContent = ''; OWN.estKey = ''; return;
     }
@@ -7242,7 +7304,18 @@
       }
       OWN.on = true;
       $('#rgwayrow').hidden = false;
-      OWN.can = !!(j.installed && j.installed.can);
+      // here, or sent to a paired computer that has what the pair needs (a device always sends: part A)
+      OWN.here = !!(j.installed && j.installed.can);
+      OWN.sends = !!j.sends;
+      OWN.can = OWN.here || OWN.sends;
+      // what the computer allows a device's browser: the class lib/mobile.css's one exception reads -- and only
+      // where Parseh can gloss the pair, here or by sending it
+      document.documentElement.classList.toggle('m-gloss-own', !!j.mobile_stretch && OWN.can);
+      // a job sent from here and not ended yet is followed again; one that ended is not shown: the page loaded since
+      if (j.lent && !OWN.lent && (j.lent.state === 'waiting' || j.lent.state === 'taken')) ownLent(j.lent);
+      if (!OWN.here && OWN.sends && $('#rgownnote'))
+        $('#rgownnote').textContent = "A computer of yours writes the glosses, by the same rules as an LLM's answer; it goes " +
+          'on if you close this panel or the page, and they come back here by themselves.';
       ownSay(j.installed || {});
       ownWay(OWN.way, true);
       ownTake(j.job);
@@ -7278,7 +7351,9 @@
     var picked = rgFrom !== null;
     $('#rgowngo').disabled = !picked || !OWN.can || live;
     $('#rgowngo').title = !OWN.can ? 'nothing is installed for this language to gloss with'
-      : live ? 'Parseh is glossing already: stop it first' : picked ? '' : 'click a caption first: the stretch starts there';
+      : live ? 'Parseh is glossing already: stop it first' : !picked ? 'click a caption first: the stretch starts there'
+      : !OWN.here ? 'sent to a computer of yours that has what this language needs' : '';
+    $('#rgowngo').textContent = OWN.here || !OWN.sends ? 'gloss with Parseh' : 'send to a computer…';
     $('#rgownstop').hidden = !live;
     $('#rgowngoon').hidden = offers.indexOf('go-on') < 0;
     var conf = offers.indexOf('confirm') >= 0;
@@ -7302,13 +7377,63 @@
           (L.kept ? ' · kept ' + L.kept : '') + (L.dropped ? ' · dropped ' + L.dropped : '');
       if (conf) line += '\nnothing has been written yet: press “' + $('#rgownconfirm').textContent + '” to write them';
     }
-    $('#rgownline').textContent = line;
-    $('#rgnjob').textContent = live && job.total ? '· ' + (job.done || 0) + '/' + job.total : '';
+    $('#rgownline').textContent = !job && OWN.lent ? ownLentLine(OWN.lent) : line;
+    var sent = OWN.lent && (OWN.lent.state === 'waiting' || OWN.lent.state === 'taken');
+    $('#rgnjob').textContent = live && job.total ? '· ' + (job.done || 0) + '/' + job.total : sent ? '· sent' : '';
+  }
+  // SENT TO ANOTHER COMPUTER (a0.8.7, part A): where Parseh cannot gloss here -- a device, or a computer without
+  // what the pair needs -- the same press asks the door, which answers with the paired computers that can
+  // (lib/jobs.js offers "Send to <computer>"); sent, the job is followed here in words, and the glosses come back
+  // by sync into the captions, which a press draws again
+  function ownLentLine(v) {
+    if (!v) return '';
+    var who = v.taken_by_name ? ' on ' + v.taken_by_name : '';
+    return v.state === 'done' ? 'Done' + who + ': the glosses are back here.'
+      : v.state === 'failed' ? 'It could not be glossed' + who + ': ' + (v.reason || v.say || '')
+      : v.state === 'cancelled' ? 'The job was taken back.'
+      : 'Sent: ' + (v.say || v.state) + (v.state === 'waiting' ? ' — it waits until a computer of yours can take it.' : '');
+  }
+  function ownLent(v) {
+    OWN.lent = v;
+    clearTimeout(OWN.lentT);
+    var line = $('#rgownline');
+    if (line) line.textContent = ownLentLine(v);
+    ownDraw();
+    var b = $('#rgownreload');
+    if (v && v.state === 'done') {
+      if (!b && line) {
+        b = document.createElement('button');
+        b.type = 'button'; b.id = 'rgownreload'; b.textContent = 'show the new glosses';
+        b.title = 'load this page again, with the glosses the other computer wrote';
+        b.onclick = function () { location.reload(); };
+        line.parentNode.insertBefore(b, line.nextSibling);
+      }
+    } else if (b) b.parentNode.removeChild(b);
+    if (v && (v.state === 'waiting' || v.state === 'taken'))
+      OWN.lentT = setTimeout(function () {
+        pAsk('/__jobs/state?id=' + encodeURIComponent(v.id), {cache: 'no-store'})
+          .then(function (r) { return r.ok ? r.json() : v; }).then(ownLent, function () { ownLent(v); });
+      }, 2000);
   }
   function ownGo() {
     var r = rgRange();
     if (!r) return;
     $('#rgowngo').disabled = true;
+    if (!OWN.here && OWN.sends && window.ParsehJobs) {
+      ownLent(null);
+      $('#rgownline').textContent = 'Asking which computer can gloss it…';
+      var body = { video: CFG.id, from: r[0], to: r[1], regloss: !!RG.regloss.checked, perfield: !!RG.perfield.checked,
+                   layer: mobileMode() ? 'mobile' : 'browser' };
+      ParsehJobs.fetch('/youtube/api/glossjob/start', { method: 'POST', headers: { 'Content-Type': 'application/json' },
+                                                        body: JSON.stringify(body) }, { defer: true })
+        .then(function (resp) { return resp.json().catch(function () { return { ok: false, error: 'the server answered ' + resp.status }; }); })
+        .then(function (k) {
+          if (k.ok && k.job) ownLent(k.job);
+          else $('#rgownline').textContent = k.error || 'it was not sent';
+          ownDraw();
+        });
+      return;
+    }
     ownAsk('start', { from: r[0], to: r[1], regloss: !!RG.regloss.checked, perfield: !!RG.perfield.checked })
       .then(function (j) {
         if (!j.ok) { $('#rgownline').textContent = j.error || 'Parseh would not start'; ownDraw(); return; }
