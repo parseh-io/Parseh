@@ -1,5 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 import { chromium } from 'npm:playwright-core@1.52.0';
+import { assert, done, eq, failed, sleep, until } from './lib/check.mjs';
+import { startServer } from './lib/server.mjs';
 // Run: CHROME_BIN=/path/to/chrome PARSEH_PYTHON=/path/to/python3 deno run --allow-all tests/player_cards.mjs
 //      PLAYER_CARDS_SHOTS=<dir> also saves the card sheet in each destination,
 //      at desktop and at phone width
@@ -65,21 +67,8 @@ const PY = Deno.env.get('PARSEH_PYTHON') || 'python3';
 const SHOTS = Deno.env.get('PLAYER_CARDS_SHOTS') || '';
 const TMP = await Deno.makeTempDir({prefix: 'parseh-player-cards-'});
 const td = new TextDecoder();
-let passed = 0;
-const assert = (v, m) => { if (!v) throw Error('FAIL: ' + m); passed++; console.log('  ok', m); };
-const eq = (got, want, m) => assert(JSON.stringify(got) === JSON.stringify(want),
-                                    m + (JSON.stringify(got) === JSON.stringify(want) ? '' : ': got ' + JSON.stringify(got) + ' want ' + JSON.stringify(want)));
-const near = (a, b, tol) => Math.abs(a - b) <= tol;
-const sleep = ms => new Promise(r => setTimeout(r, ms));
-async function until(fn, what, ms = 15000) {
-  const t = Date.now();
-  for (;;) {
-    const v = await fn();
-    if (v) return v;
-    if (Date.now() - t > ms) throw Error('FAIL: timed out: ' + what);
-    await sleep(80);
-  }
-}
+// a predicate (the toolbox's near is a check): within tol of each other
+const within = (a, b, tol) => Math.abs(a - b) <= tol;
 async function run(cmd, args, opts = {}) {
   const o = await new Deno.Command(cmd, {args, cwd: root, stdout: 'piped', stderr: 'piped', ...opts}).output();
   return {code: o.code, out: td.decode(o.stdout), err: td.decode(o.stderr)};
@@ -105,13 +94,6 @@ async function names(dir, re = /./) {
   return out.sort();
 }
 const readJson = async p => JSON.parse(await Deno.readTextFile(p));
-function freePort() {
-  const l = Deno.listen({hostname: '127.0.0.1', port: 0});
-  const p = l.addr.port;
-  l.close();
-  return p;
-}
-
 /* ---------------------------------------------------------------- the tree */
 // Two films on this machine (their ids local ones: a slug and six hex, no
 // YouTube address) copied from the fixtures, and the Italian fixture itself
@@ -199,20 +181,14 @@ ytpages.INBOX = str(tmp / "anki" / "inbox")
 sys.argv = ["serve.py", "--http", "--local", port]
 serve.main()
 `;
-const port = freePort(), log = [];
-const hub = new Deno.Command(PY, {args: ['-c', BOOT, root, TMP, String(port)], cwd: root,
-                                  stdout: 'piped', stderr: 'piped'}).spawn();
-for (const s of [hub.stdout, hub.stderr])
-  (async () => { for await (const chunk of s.pipeThrough(new TextDecoderStream())) log.push(chunk); })();
-const BASE = `http://127.0.0.1:${port}`;
-{
-  const t = Date.now();
-  for (;;) {
-    try { const r = await fetch(BASE + '/clips/api/status'); const j = await r.json(); if (r.ok && j.ffmpeg) break; } catch (_) {}
-    if (Date.now() - t > 60000) throw Error('the hub did not start:\n' + log.join(''));
-    await sleep(250);
-  }
-}
+// the hub's script as a file the launcher starts; it is given this suite's own tree, built above
+const BOOT_DIR = await Deno.makeTempDir({prefix: 'parseh-player-cards-boot-'});
+await Deno.writeTextFile(BOOT_DIR + '/boot_hub.py', BOOT);
+const hub = await startServer({harness: BOOT_DIR + '/boot_hub.py', args: [root, TMP, '{port}'], ready: '/clips/api/status'});
+const port = hub.port;
+const BASE = hub.base;
+await until(async () => { const r = await fetch(BASE + '/clips/api/status'); const j = await r.json(); return r.ok && j.ffmpeg; },
+            'the hub to say it has ffmpeg', {ms: 60000, every: 250, show: () => hub.log().slice(-3000)});
 
 /* ---------------------------------------------------------------- the guess, apart from the page */
 // SPEC §7/§8: a caption lasts from its start to the next caption's; a chunk
@@ -307,7 +283,7 @@ async function openCutter(page, want, what) {
                  return r.top >= 0 && r.bottom <= innerHeight + 1 && document.querySelector('.pc-cut').contains(document.elementFromPoint(r.left + r.width / 2, r.top + 20)); })()
   }));
   assert(got.on, what + ': the cut editor is on screen, over the sheet');
-  assert(near(got.s, want.s, 0.01) && near(got.e, want.e, 0.01),
+  assert(within(got.s, want.s, 0.01) && within(got.e, want.e, 0.01),
          `${what}: its edges are the word's share of the caption: ${got.s}–${got.e} (expected ${want.s}–${want.e})`);
   assert(got.film, what + ': the film stays paused under it');
   return got;
@@ -324,15 +300,15 @@ async function cutAndUse(page, what) {
   assert(/^[a-z0-9][a-z0-9._-]*\.(mp3|m4a|wav)$/.test(clip.name) && clip.src === '/clips/media/' + clip.name,
          `${what}: the sheet shows the clip ${clip.name}, an <audio> of the tray's ${clip.src}`);
   const d = await duration(`${TRAY}/${clip.name}`);
-  assert(near(d, e1 - e0, 0.08), `${what}: the tray's file lasts the clip, ${d.toFixed(3)} s for ${e0}–${e1}`);
+  assert(within(d, e1 - e0, 0.08), `${what}: the tray's file lasts the clip, ${d.toFixed(3)} s for ${e0}–${e1}`);
   return clip;
 }
 async function playsInSheet(page, what) {
   await page.evaluate(() => { const a = document.querySelector('#asndaudio'); a.currentTime = 0; return a.play(); });
   await until(() => page.evaluate(() => { const a = document.querySelector('#asndaudio'); return a.readyState >= 2 && !a.paused && a.currentTime > 0.15; }),
               what + ': the clip plays in the sheet');
-  await page.evaluate(() => document.querySelector('#asndaudio').pause());
   assert(true, what + ': the clip plays in #asndprev (readyState >= 2, currentTime past 0.15 s)');
+  await page.evaluate(() => document.querySelector('#asndaudio').pause());
 }
 async function clipboard(page) { return page.evaluate(() => navigator.clipboard.readText()); }
 // the markdown through mdparser: the exercise blocks, with their errors
@@ -402,7 +378,7 @@ await page.click('#ashot');
 await until(() => page.evaluate(() => { const i = document.querySelector('#ashotimg'); return !document.querySelector('#ashotprev').hidden && i.naturalWidth > 100; }),
             'the frame is captured', 40000);
 const frameSize = await page.evaluate(() => [document.querySelector('#ashotimg').naturalWidth, document.querySelector('#ashotimg').naturalHeight]);
-assert(frameSize[0] > 100 && near(frameSize[0] / frameSize[1], 16 / 9, 0.08),
+assert(frameSize[0] > 100 && within(frameSize[0] / frameSize[1], 16 / 9, 0.08),
        'a frame of the video area alone is captured, ' + frameSize.join('×'));
 
 // the preview draws the card the deck will draw, and it turns
@@ -427,7 +403,7 @@ assert(true, 'a click turns the previewed card');
 await shot(page, 'sheet-deck-desktop');
 
 await page.locator('#adirfwd:visible').click({timeout: 1500}).catch(() => {}); await page.click('#asave');
-await until(() => page.evaluate(() => /^added ✓/.test(document.querySelector('#astat').textContent)), 'the card goes into the deck', 20000);
+await until(() => page.evaluate(() => /^added ✓/.test(document.querySelector('#astat').textContent)), 'the card goes into the deck', {ms: 20000});
 let deckSlug = '';
 for await (const e of Deno.readDir(EXERCISES + '/italian')) if (e.isDirectory && !e.name.startsWith('.')) deckSlug = e.name;
 const DECK = `${EXERCISES}/italian/${deckSlug}`;
@@ -449,7 +425,7 @@ eq(item.origin && {video: item.origin.video, label: item.origin.label, url: item
 eq(await page.evaluate(() => [document.querySelector('#astat').textContent, document.querySelector('#astat a').getAttribute('href')]),
    ['added ✓ — a vocabulary card for “chilo”, with its recording and its frame, to “Al mercato” — open the deck', `/exercises/deck/italian/${deckSlug}/`],
    'the sheet says what went in, with a link to the deck');
-await sleep(1300);
+await sleep(1300);   // the sheet must not close itself after the add: 1.3 s for a close that would come
 assert(await sheetOnScreen(page), 'and it stays open, for the link to be followed');
 await shot(page, 'sheet-deck-added-desktop');
 await until(() => page.evaluate(() => [...document.querySelector('#adeck').options].filter(o => o.selected).map(o => o.textContent).join() === 'Al mercato (1 exercise)'),
@@ -513,7 +489,7 @@ await until(() => shown(page, '#apvrow'), 'the Anki preview shows');
 }
 await shot(page, 'sheet-anki-clip-desktop');
 await page.locator('#adirfwd:visible').click({timeout: 1500}).catch(() => {}); await page.click('#asave');
-await until(async () => !(await shown(page, '#anki')), 'the Anki card is saved and the sheet closes', 20000);
+await until(async () => !(await shown(page, '#anki')), 'the Anki card is saved and the sheet closes', {ms: 20000});
 let ankiSlug = '';
 for await (const e of Deno.readDir(ANKI + '/italian')) if (e.isDirectory) ankiSlug = e.name;
 const ADECK = `${ANKI}/italian/${ankiSlug}`;
@@ -549,7 +525,7 @@ eq(await page.evaluate(() => [document.querySelector('#atime').textContent, docu
               'the deck used last is picked');
   await page.locator('#adirfwd:visible').click({timeout: 1500}).catch(() => {});
   await page.click('#asave');
-  await until(() => page.evaluate(() => /^added ✓/.test(document.querySelector('#astat').textContent)), 'the word goes into the deck', 20000);
+  await until(() => page.evaluate(() => /^added ✓/.test(document.querySelector('#astat').textContent)), 'the word goes into the deck', {ms: 20000});
   const added = (await names(DECK + '/items', /\.json$/)).filter(n => !before.includes(n));
   eq(added.length, 1, 'one more exercise in the deck');
   const it3 = await readJson(`${DECK}/items/${added[0]}`);
@@ -690,7 +666,7 @@ await until(() => page.evaluate(() => /not copied|would not/.test(document.query
          'the markdown shown is the card, naming its clip, and reads with no error');
 }
 await page.keyboard.press('Escape');
-await sleep(1000);
+await sleep(1000);   // closed: 1 s for a removal of the clip that must not come
 assert(await exists(`${TRAY}/${clip5.name}`), 'closed: the clip the markdown to copy by hand names stays in the tray');
 
 // the destination is remembered across a reload
@@ -794,7 +770,7 @@ await context.close();
   // the answers to making a deck, to an add and to an Anki save come late, as
   // over a slow link
   await cg.route(u => /^\/(exercises\/api\/decks(\/.+\/items)?|anki\/cards)$/.test(new URL(u).pathname), async route => {
-    if (route.request().method() === 'POST') await sleep(700);
+    if (route.request().method() === 'POST') await sleep(700);   // the slow link itself: the answer comes 0.7 s late
     await route.continue();
   });
   await pg.goto(BASE + '/');
@@ -838,7 +814,7 @@ await context.close();
          'the recording is in the deck, and still in the tray: closing the sheet did not take it away');
   eq([await value(pg, '#afa'), await shown(pg, '#anki'), await text(pg, '#astat')],
      ['mele', true, ''], 'the sheet open on the second word is neither told nor closed');
-  await sleep(1200);
+  await sleep(1200);   // "a moment later": 1.2 s for a close that must not come
   eq(await shown(pg, '#anki'), true, '…nor closed a moment later');
 
   // an Anki save answered while the cut editor is open: the sheet stays
@@ -850,7 +826,7 @@ await context.close();
   await pg.keyboard.press('Enter');
   await until(() => shown(pg, '.pc-cut'), 'the cut editor opens while the save is out');
   await until(() => pg.evaluate(() => /^saved ✓/.test(document.querySelector('#astat').textContent)), 'the Anki save is answered under the editor');
-  await sleep(1500);
+  await sleep(1500);   // 1.5 s for a close under the open editor that must not come
   eq([await shown(pg, '#anki'), await pg.evaluate(() => !!document.querySelector('.pc-root'))], [true, true],
      'the sheet does not close itself under the open cut editor');
   const late = await cutAndUse(pg, 'a clip cut while the save was answered');
@@ -903,15 +879,15 @@ await context.close();
 }
 
 assert(errors.length === 0, 'no page error and no failed request: ' + JSON.stringify(errors));
-assert(!/Traceback/.test(log.join('')), 'no traceback in the hub\'s log');
-console.log(`\nplayer_cards: ${passed} checks passed`);
+assert(!/Traceback/.test(hub.log()), 'no traceback in the hub\'s log');
 } catch (e) {
-  console.log(e.stack || e);
+  failed(String(e && e.stack || e));
   console.log('page errors:', JSON.stringify(errors));
-  console.log('hub log tail:\n' + log.join('').slice(-3000));
-  Deno.exitCode = 1;
+  console.log('hub log tail:\n' + hub.log().slice(-3000));
 } finally {
   await browser.close();
-  try { hub.kill('SIGTERM'); await hub.status; } catch (_) {}
+  await hub.stop().catch(e => failed(String(e && e.message || e)));
   await Deno.remove(TMP, {recursive: true}).catch(() => {});
+  await Deno.remove(BOOT_DIR, {recursive: true}).catch(() => {});
 }
+done();

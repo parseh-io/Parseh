@@ -1,5 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 import { chromium } from 'npm:playwright-core@1.52.0';
+import { assert, counts, done, eq, failed, sleep } from './lib/check.mjs';
+import { startServer } from './lib/server.mjs';
 // Run: CHROME_BIN=/path/to/chrome PARSEH_PYTHON=/path/to/python3 deno run --allow-all tests/player_note.mjs
 //      PARSEH_KEEP=1 keeps the temporary tree, to read what was written
 //      NOTE_SHOTS=<dir> saves the form, the cloud and the transcript with ✱ notes on, in the three themes
@@ -37,12 +39,6 @@ const PY = Deno.env.get('PARSEH_PYTHON') || 'python3';
 const TMP = await Deno.makeTempDir({prefix: 'parseh-player-note-'});
 const SHOTS = Deno.env.get('NOTE_SHOTS') || '';
 const td = new TextDecoder();
-let passed = 0;
-const assert = (v, m) => { if (!v) throw Error('FAIL: ' + m); passed++; console.log('  ok', m); };
-const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
-const eq = (got, want, m) => assert(same(got, want),
-  m + (same(got, want) ? '' : ': got ' + JSON.stringify(got) + ' want ' + JSON.stringify(want)));
-const sleep = ms => new Promise(r => setTimeout(r, ms));
 async function run(cmd, args) {
   const o = await new Deno.Command(cmd, {args, cwd: root, stdout: 'piped', stderr: 'piped'}).output();
   return {code: o.code, out: td.decode(o.stdout), err: td.decode(o.stderr)};
@@ -52,19 +48,6 @@ async function py(code, ...args) {
   if (r.code) throw Error(r.err || r.out);
   return r.out;
 }
-function freePort() {
-  const l = Deno.listen({hostname: '127.0.0.1', port: 0});
-  const p = l.addr.port;
-  l.close();
-  return p;
-}
-function drain(stream, sink) {
-  (async () => {
-    const r = stream.pipeThrough(new TextDecoderStream()).getReader();
-    for (;;) { const {value, done} = await r.read(); if (done) break; sink.push(value); }
-  })();
-}
-
 /* ---------------- the toolbox ---------------- */
 // Persian glossed in ARABIC: a line that reads right to left over a gloss that does too
 const ARABIC = {'سلام،': 'مرحبا،', 'ببخشید': 'عفوا،', 'سیب چند است': 'بكم التفاح',
@@ -213,23 +196,15 @@ if (window.onYouTubeIframeAPIReady) window.onYouTubeIframeAPIReady();`;
 
 const errors = [];
 let hub = null, browser = null;
-const log = [];
+// the hub's script as a file the launcher starts; it is given this suite's own tree (TMP)
+const SERVE_DIR = await Deno.makeTempDir({prefix: 'parseh-player-note-serve-'});
+await Deno.writeTextFile(SERVE_DIR + '/serve_hub.py', SERVE);
 try {
   const B = JSON.parse((await py(BUILD, TMP, JSON.stringify(ARABIC))).trim().split('\n').pop());
   eq([B.fa.errors, B.it.errors], [[], []], 'the copies as set up are ones the checker has nothing against');
-  const port = freePort();
-  hub = new Deno.Command(PY, {args: ['-c', SERVE, TMP, String(port)], cwd: root,
-                              stdout: 'piped', stderr: 'piped'}).spawn();
-  drain(hub.stdout, log); drain(hub.stderr, log);
-  const HOST = `http://127.0.0.1:${port}`;
-  {
-    const t = Date.now();
-    for (;;) {
-      try { const r = await fetch(HOST + '/clips/api/status'); await r.body?.cancel(); if (r.ok) break; } catch (_) {}
-      if (Date.now() - t > 60000) throw Error('the hub did not start:\n' + log.join(''));
-      await sleep(250);
-    }
-  }
+  hub = await startServer({harness: SERVE_DIR + '/serve_hub.py', args: [TMP, '{port}'], ready: '/clips/api/status'});
+  const port = hub.port;
+  const HOST = hub.base;
   browser = await chromium.launch({executablePath: Deno.env.get('CHROME_BIN'), headless: true});
   const newContext = async (opts = {}, mode = '') => {
     const ctx = await browser.newContext(Object.assign({viewport: {width: 1280, height: 800}, serviceWorkers: 'block'}, opts));
@@ -560,7 +535,7 @@ try {
     await away(page);
     await page.close();
   }
-  console.log(`\nplayer_note: ${passed} checks passed (so far)`);
+  console.log(`\nplayer_note: ${counts().passed} checks passed (so far)`);
 
   /* ---------------- c) ---------------- */
   console.log('\nc) the ✱ notes button: lights, counts and walks, and writes nothing');
@@ -764,7 +739,7 @@ try {
     await page.close();
     await ctx.close();
   }
-  console.log(`\nplayer_note: ${passed} checks passed (so far)`);
+  console.log(`\nplayer_note: ${counts().passed} checks passed (so far)`);
 
   /* ---------------- d) ---------------- */
   console.log('\nd) the screenshots');
@@ -783,7 +758,7 @@ annwrite.edit_chunk(sys.argv[1], 1, 2, {'note': sys.argv[2]})`, B.fa.dir, B.fa.n
           await page.click('#notesbtn');
           await shot(page, `bar-fa-ar-${tag}`);
           await page.click('#notesnext');
-          await sleep(900);
+          await sleep(900);   // screenshot only: the walk to the next note scrolls smoothly, 0.9 s for it to end
           await shot(page, `notes-fa-ar-${tag}`);
           await hover(page, ...B.fa.at);
           await sleep(200);
@@ -803,7 +778,7 @@ annwrite.edit_chunk(sys.argv[1], 1, 2, {'note': sys.argv[2]})`, B.fa.dir, B.fa.n
           const page = await player(B.ja.id, 'ja ' + tag, ctx, theme);
           await page.click('#notesbtn');
           await page.click('#notesnext');
-          await sleep(900);
+          await sleep(900);   // screenshot only: the walk to the next note scrolls smoothly, 0.9 s for it to end
           await shot(page, `notes-ja-${tag}`);
           await page.close();
         }
@@ -811,7 +786,7 @@ annwrite.edit_chunk(sys.argv[1], 1, 2, {'note': sys.argv[2]})`, B.fa.dir, B.fa.n
           const page = await player(B.it.id, 'it ' + tag, ctx, theme);
           await page.click('#notesbtn');
           await page.click('#notesnext');
-          await sleep(900);
+          await sleep(900);   // screenshot only: the walk to the next note scrolls smoothly, 0.9 s for it to end
           await shot(page, `notes-it-${tag}`);
           await page.close();
         }
@@ -825,12 +800,15 @@ annwrite.edit_chunk(sys.argv[1], 1, 2, {'note': sys.argv[2]})`, B.fa.dir, B.fa.n
   /* ---------------- e) ---------------- */
   console.log('\ne) last: nothing broke, and nothing of the owner\'s was touched');
   eq([...errors], [], 'no page threw, logged an error or had a request refused');
-  assert(!/Traceback/.test(log.join('')), 'the hub printed no traceback');
+  assert(!/Traceback/.test(hub.log()), 'the hub printed no traceback');
   const ownAfter = JSON.parse(await py(OWN, TMP));
   eq([ownAfter.digests, ownAfter.leaks], [ownBefore.digests, []], 'the owner\'s config/, books/, youtube/videos/ and the fixtures are as they were');
-  console.log(`\nplayer_note: ${passed} checks passed`);
+} catch (e) {
+  failed(String(e && e.stack || e));
 } finally {
   if (browser) await browser.close();
-  if (hub) { try { hub.kill('SIGTERM'); } catch (_) {} await hub.status; }
+  if (hub) await hub.stop().catch(e => failed(String(e && e.message || e)));
   if (!Deno.env.get('PARSEH_KEEP')) await Deno.remove(TMP, {recursive: true});
+  await Deno.remove(SERVE_DIR, {recursive: true}).catch(() => {});
 }
+done();

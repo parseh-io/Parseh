@@ -24,19 +24,16 @@
 //
 // The hub is REAL (serve.main on a temporary tree).  YouTube's player is the one fake there is.
 import {chromium} from 'npm:playwright-core@1.52.0';
+import { assert, done, eq, failed } from './lib/check.mjs';
+import { startServer } from './lib/server.mjs';
 
 const root = await Deno.realPath(new URL('..', import.meta.url));
-const PY = Deno.env.get('PARSEH_PYTHON') || 'python3';
 const td = new TextDecoder();
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 const SHOTS = Deno.env.get('SHOTS') || '';
 const shot = async (page, name) => { if (SHOTS) await page.screenshot({path: `${SHOTS}/${name}.png`}); };
 
-let passed = 0;
 const errors = [];
-const assert = (v, m) => { if (!v) throw new Error('FAIL: ' + m); passed++; console.log('  ok', m); };
-const eq = (got, want, m) => assert(JSON.stringify(got) === JSON.stringify(want),
-  m + (JSON.stringify(got) === JSON.stringify(want) ? '' : ': got ' + JSON.stringify(got) + ' want ' + JSON.stringify(want)));
 
 // ---- the video: lines that stop in the middle of a sentence, the way a transcript cut by the clock does
 const ID = 'fa-lines-a1b2c3';
@@ -172,24 +169,12 @@ for m in json.loads(sys.argv[4]):
 import cardkit_harness
 cardkit_harness.serve_it(tmp, port, False, 'tray')
 `;
-function freePort() {
-  const l = Deno.listen({hostname: '127.0.0.1', port: 0});
-  const p = l.addr.port;
-  l.close();
-  return p;
-}
-const port = freePort();
-const log = [];
-const hub = new Deno.Command(PY, {args: ['-c', SERVE, WORK, String(port), JSON.stringify(VIDEO), JSON.stringify(MORE)],
-                                  cwd: root, stdout: 'piped', stderr: 'piped'}).spawn();
-for (const s of [hub.stdout, hub.stderr])
-  (async () => { for await (const c of s.pipeThrough(new TextDecoderStream())) log.push(c); })();
-const B = `http://127.0.0.1:${port}`;
-for (const t = Date.now();;) {
-  try { const r = await fetch(B + '/'); await r.body?.cancel(); if (r.ok) break; } catch (_) {}
-  if (Date.now() - t > 90000) throw Error('the hub did not start:\n' + log.join(''));
-  await sleep(250);
-}
+// the hub's script as a file the launcher starts; it is given this suite's own tree (WORK)
+const SERVE_DIR = await Deno.makeTempDir({prefix: 'parseh-player-lines-serve-'});
+await Deno.writeTextFile(SERVE_DIR + '/serve_hub.py', SERVE);
+const hub = await startServer({harness: SERVE_DIR + '/serve_hub.py', ms: 90000,
+                               args: [WORK, '{port}', JSON.stringify(VIDEO), JSON.stringify(MORE)]});
+const B = hub.base;
 const DIR = `${WORK}/root/youtube/videos/persian/${ID}`;
 const onDisk = async name => await Deno.readTextFile(`${DIR}/${name}`);
 const segsOnDisk = async () => JSON.parse(await onDisk('annotations.json')).segments;
@@ -654,8 +639,8 @@ const wordOf = (i, k) => {
                                                     text: e.textContent, lead: e.querySelector('.fph') ? e.querySelector('.fph').textContent : null}))} : null,
             font: parseFloat(getComputedStyle(rows).fontSize)};
   }, i);
-  const near = (a, b, by = 2) => Math.abs(a - b) <= by;
-  const stood = c => c.rgl.t >= c.rfa.b - 1 && c.lines.every(l => l.ink.every(b => near(b.r, c.w[0].r)));
+  const within = (a, b, by = 2) => Math.abs(a - b) <= by;   // a predicate (the toolbox's near is a check)
+  const stood = c => c.rgl.t >= c.rfa.b - 1 && c.lines.every(l => l.ink.every(b => within(b.r, c.w[0].r)));
 
   page = await openPage({}, 1280, FLOW_FA);
   assert(await page.evaluate(() => localStorage.getItem('yt_flow') === null && !document.body.classList.contains('glossflow') &&
@@ -688,18 +673,18 @@ const wordOf = (i, k) => {
      ['1', true, true, [0, 6, 2, 1, 2]], 'Side by side: the key is kept, the body and the page\'s own button say so, and every glossed phrase has its column');
   let g = await flowGeo(page, 1);
   eq([g.cls, g.dir], ['rows flow', 'rtl'], 'the flow says its own direction, the text\'s');
-  assert(g.cols.every(c => near(c.box.t, g.cols[0].box.t, 1)), 'the columns of a line that fits stand on one row, their tops together');
-  assert(g.cols.every((c, k) => !k || c.box.r < g.cols[k - 1].box.l + 1) && near(g.cols[0].box.r, g.box.r, 1),
+  assert(g.cols.every(c => within(c.box.t, g.cols[0].box.t, 1)), 'the columns of a line that fits stand on one row, their tops together');
+  assert(g.cols.every((c, k) => !k || c.box.r < g.cols[k - 1].box.l + 1) && within(g.cols[0].box.r, g.box.r, 1),
          'in Persian the first phrase is the rightmost, at the right edge, and the others follow to its left');
   const gapX = g.cols[0].box.l - g.cols[1].box.r;
-  assert(near(gapX, 0.82 * g.font, 1.5), 'the gap between two columns is .82 of the text\'s size: ' + gapX + ' at ' + g.font);
+  assert(within(gapX, 0.82 * g.font, 1.5), 'the gap between two columns is .82 of the text\'s size: ' + gapX + ' at ' + g.font);
   for (const c of g.cols) {
     assert(c.rgl.t >= c.rfa.b - 1, 'phrase ' + c.j + ': its gloss is under it');
     eq(c.lines.map(l => l.c), ['tr', 'en'], 'phrase ' + c.j + ': the transliteration, then the meaning, and nothing else in the column');
     const right = c.w[0].r;
-    assert(c.lines.every(l => l.ink.every(b => near(b.r, right))),
+    assert(c.lines.every(l => l.ink.every(b => within(b.r, right))),
            'phrase ' + c.j + ': every line starts at the phrase\'s own right edge: ' + JSON.stringify([right, c.lines.map(l => l.ink.map(b => b.r))]));
-    assert(near(c.box.w, Math.max(Math.max(...c.w.map(b => b.r)) - Math.min(...c.w.map(b => b.l)), ...c.lines.flatMap(l => l.ink.map(b => b.r - b.l))), 2),
+    assert(within(c.box.w, Math.max(Math.max(...c.w.map(b => b.r)) - Math.min(...c.w.map(b => b.l)), ...c.lines.flatMap(l => l.ink.map(b => b.r - b.l))), 2),
            'phrase ' + c.j + ': the column is as wide as its widest line');
     eq([c.lines[0].style, c.lines[1].style, c.lines[0].size === c.lines[1].size, c.lines[1].col === c.ink, c.lines[0].col !== c.ink],
        ['normal', 'normal', true, true, true],
@@ -712,7 +697,7 @@ const wordOf = (i, k) => {
   eq([g.under.items[0].text, g.under.items[2].lead, g.under.items[2].text],
      ['خواستن xāstan to want · می‌خوام mixām I want (spoken)', 'برم شمال', 'برم شمال spoken for بروم'],
      'the vocabulary line as it is written, and the note led by the phrase it is about');
-  assert(g.under.box.t >= Math.max(...g.cols.map(c => c.box.b)) - 1 && near(g.under.box.w, g.box.w, 1),
+  assert(g.under.box.t >= Math.max(...g.cols.map(c => c.box.b)) - 1 && within(g.under.box.w, g.box.w, 1),
          'that block is under the columns and as wide as the line');
   eq(await page.evaluate(() => document.querySelectorAll('.fvoc .row, .fvoc [data-j], .fvoc .w, .fvoc .wd').length), 0,
      'nothing in it is a row, a phrase or a word');
@@ -723,7 +708,7 @@ const wordOf = (i, k) => {
   // a meaning far longer than its phrase wraps inside its column, each of its lines against the right edge
   g = await flowGeo(page, 3);
   const long = g.cols[0], en = long.lines[1];
-  assert(en.ink.length >= 2 && long.box.w <= 22 * g.font + 1 && en.ink.every(b => near(b.r, long.w[0].r)),
+  assert(en.ink.length >= 2 && long.box.w <= 22 * g.font + 1 && en.ink.every(b => within(b.r, long.w[0].r)),
          'a long meaning wraps inside a column no wider than 22em (' + long.box.w + '), every line of it against the phrase\'s right edge');
   await shot(page, 'flow-fa');
 
@@ -732,8 +717,8 @@ const wordOf = (i, k) => {
   await sleep(200);
   g = await flowGeo(page, 1);
   const firstTop = g.cols[0].box.t, wrapped = g.cols.filter(c => c.box.t > firstTop + 5);
-  assert(wrapped.length > 0 && near(wrapped[0].box.r, g.box.r, 1), 'the columns wrap, and a new row starts at the right again');
-  assert(near(wrapped[0].box.t - Math.max(...g.cols.filter(c => near(c.box.t, firstTop, 1)).map(c => c.box.b)), 0.55 * g.font, 1.5),
+  assert(wrapped.length > 0 && within(wrapped[0].box.r, g.box.r, 1), 'the columns wrap, and a new row starts at the right again');
+  assert(within(wrapped[0].box.t - Math.max(...g.cols.filter(c => within(c.box.t, firstTop, 1)).map(c => c.box.b)), 0.55 * g.font, 1.5),
          'the rows of columns are .55 of the text\'s size apart');
   assert(g.cols.every(stood), 'and in every column the gloss is still under its phrase, against its right edge');
   eq(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), true, 'nothing runs sideways');
@@ -810,7 +795,9 @@ const wordOf = (i, k) => {
   await page.click('#cloud .sw.hl-red');
   await page.waitForFunction(() => document.querySelectorAll('.seg[data-i="1"] .fa .w.hl-red').length === 1 &&
                                    document.querySelectorAll('.seg[data-i="1"] .row .rfa .w.hl-red').length === 1);
-  assert(true, 'a colour marks the phrase in its column and in its line');
+  eq(await page.evaluate(() => [document.querySelectorAll('.seg[data-i="1"] .fa .w.hl-red').length,
+                                document.querySelectorAll('.seg[data-i="1"] .row .rfa .w.hl-red').length]), [1, 1],
+     'a colour marks the phrase in its column and in its line');
   await shot(page, 'flow-fa-colour');
   await page.click('#cloud .sw.no');
   await page.waitForFunction(() => document.querySelectorAll('.seg[data-i="1"] .w.hl-red').length === 0);
@@ -1018,12 +1005,12 @@ const wordOf = (i, k) => {
   await page.waitForSelector('.rows.flow');
   g = await flowGeo(page, 0);
   eq([g.dir, g.cols.length], ['ltr', 4], 'an Italian line: the flow reads from the left');
-  assert(near(g.cols[0].box.l, g.box.l, 1) && g.cols.every((c, k) => !k || c.box.l > g.cols[k - 1].box.r - 1) &&
-         g.cols.every(c => near(c.box.t, g.cols[0].box.t, 1)), 'the first phrase is the leftmost, the others follow to its right, tops together');
-  assert(g.cols.every(c => c.lines.every(l => l.ink.every(b => near(b.l, c.w[0].l)))), 'every line of a column starts at the phrase\'s left edge');
+  assert(within(g.cols[0].box.l, g.box.l, 1) && g.cols.every((c, k) => !k || c.box.l > g.cols[k - 1].box.r - 1) &&
+         g.cols.every(c => within(c.box.t, g.cols[0].box.t, 1)), 'the first phrase is the leftmost, the others follow to its right, tops together');
+  assert(g.cols.every(c => c.lines.every(l => l.ink.every(b => within(b.l, c.w[0].l)))), 'every line of a column starts at the phrase\'s left edge');
   eq(g.cols.map(c => c.lines.map(l => l.c)), [['en'], ['tr', 'en'], ['en'], ['en']],
      'a phrase without a transliteration has its meaning right under it: an empty line takes no room');
-  assert(near(g.cols[0].rgl.t, g.cols[0].rfa.b, 1) && near(g.cols[0].lines[0].ink[0].t, g.cols[1].lines[0].ink[0].t, 3),
+  assert(within(g.cols[0].rgl.t, g.cols[0].rfa.b, 1) && within(g.cols[0].lines[0].ink[0].t, g.cols[1].lines[0].ink[0].t, 3),
          'the meaning of a phrase without one stands where its neighbour\'s transliteration does');
   eq(g.under.items.map(x => [x.c, x.f, x.lead, x.text]),
      [['fv', '1', null, 'volere: to want'], ['fn', '1', 'voglio andare', 'voglio andare a modal and an infinitive']], 'its vocabulary and its note are under the columns');
@@ -1115,11 +1102,12 @@ const wordOf = (i, k) => {
   await page.context().close();
 
   assert(errors.length === 0, 'no page threw anything: ' + JSON.stringify(errors));
-  console.log(`\nplayer_lines: ${passed} checks passed`);
+} catch (e) {
+  failed(String(e && e.stack || e));
 } finally {
   await browser.close();
-  try { hub.kill(); } catch (_) { /* gone */ }
-  await hub.status;
+  await hub.stop().catch(e => failed(String(e && e.message || e)));
   await Deno.remove(WORK, {recursive: true});
+  await Deno.remove(SERVE_DIR, {recursive: true}).catch(() => {});
 }
-Deno.exit(0);
+done();

@@ -1,5 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 import { chromium } from 'npm:playwright-core@1.52.0';
+import { assert, done, eq, failed, sleep, until } from './lib/check.mjs';
+import { startServer } from './lib/server.mjs';
 // Run: CHROME_BIN=/path/to/chrome PARSEH_PYTHON=/path/to/python3 deno run --allow-all tests/prompt_options.mjs
 //      PROMPT_OPTIONS_SHOTS=<dir>   saves a screenshot of every place the options are drawn, at 1280 and 390 px,
 //                                   in the light, dark and sepia themes
@@ -38,26 +40,10 @@ import { chromium } from 'npm:playwright-core@1.52.0';
 const root = await Deno.realPath(new URL('..', import.meta.url));
 Deno.chdir(root);
 const PY = Deno.env.get('PARSEH_PYTHON') || 'python3';
-const TMP = await Deno.makeTempDir({prefix: 'parseh-prompt-options-'});
 const SHOTS = Deno.env.get('PROMPT_OPTIONS_SHOTS') || '';
 const ONLY = (Deno.env.get('PROMPT_OPTIONS_ONLY') || '').split(',').filter(Boolean);
 if (SHOTS) await Deno.mkdir(SHOTS, {recursive: true});
 const td = new TextDecoder();
-let passed = 0;
-const assert = (v, m) => { if (!v) throw Error('FAIL: ' + m); passed++; console.log('  ok', m); };
-const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
-const eq = (got, want, m) => assert(same(got, want),
-  m + (same(got, want) ? '' : ': got ' + JSON.stringify(got) + ' want ' + JSON.stringify(want)));
-const sleep = ms => new Promise(r => setTimeout(r, ms));
-async function until(fn, what, ms = 15000) {
-  const t = Date.now();
-  for (;;) {
-    const v = await fn();
-    if (v) return v;
-    if (Date.now() - t > ms) throw Error('FAIL: timed out: ' + what);
-    await sleep(60);
-  }
-}
 async function run(cmd, args) {
   const o = await new Deno.Command(cmd, {args, cwd: root, stdout: 'piped', stderr: 'piped'}).output();
   return {code: o.code, out: td.decode(o.stdout), err: td.decode(o.stderr)};
@@ -67,19 +53,6 @@ async function py(code, ...args) {
   if (r.code) throw Error(r.err || r.out);
   return r.out;
 }
-function freePort() {
-  const l = Deno.listen({hostname: '127.0.0.1', port: 0});
-  const p = l.addr.port;
-  l.close();
-  return p;
-}
-function drain(stream, sink) {
-  (async () => {
-    const r = stream.pipeThrough(new TextDecoderStream()).getReader();
-    for (;;) { const {value, done} = await r.read(); if (done) break; sink.push(value); }
-  })();
-}
-
 /* ---------------- the toolbox ---------------- */
 // Copies of the fixtures under <tmp>/root, lib/ and youtube/lib/ linked into the tree, the books' readers built by this
 // tex2html.py (tests/mobile_harness.built_reader).  The fixtures themselves are only ever read.
@@ -213,7 +186,10 @@ else:
     json.dump(doc, open(path, 'w', encoding='utf-8'), ensure_ascii=False, indent=2)
     print('null')
 `;
-const ownBefore = JSON.parse(await py(OWN, TMP));
+// the hub's script, as a file the launcher can start (it runs from the checkout, cwd root)
+const SERVE_DIR = await Deno.makeTempDir({prefix: 'parseh-prompt-options-serve-'});
+const SERVE_PY = SERVE_DIR + '/serve_hub.py';
+await Deno.writeTextFile(SERVE_PY, SERVE);
 const FAKE_YT = `window.YT = {Player: function (el, o) {
   var t = 0, going = false, self = this;
   window.__yt = {seeks: []};
@@ -232,22 +208,17 @@ const FAKE_YT = `window.YT = {Player: function (el, o) {
 if (window.onYouTubeIframeAPIReady) window.onYouTubeIframeAPIReady();`;
 
 const errors = [];
-let hub = null, browser = null;
-const log = [];
+let hub = null, browser = null, TMP = null;
 try {
-  const T = JSON.parse((await py(BUILD, TMP)).trim().split('\n').pop());
-  const port = freePort();
-  hub = new Deno.Command(PY, {args: ['-c', SERVE, TMP, String(port)], cwd: root, stdout: 'piped', stderr: 'piped'}).spawn();
-  drain(hub.stdout, log); drain(hub.stderr, log);
-  const B = `http://127.0.0.1:${port}`;
-  {
-    const t = Date.now();
-    for (;;) {
-      try { const r = await fetch(B + '/clips/api/status'); await r.body?.cancel(); if (r.ok) break; } catch (_) {}
-      if (Date.now() - t > 60000) throw Error('the hub did not start:\n' + log.join(''));
-      await sleep(250);
-    }
-  }
+  let T = null, ownBefore = null;
+  hub = await startServer({harness: SERVE_PY, args: ['{tree}', '{port}'], ready: '/clips/api/status',
+    build: async tree => {
+      ownBefore = JSON.parse(await py(OWN, tree));
+      T = JSON.parse((await py(BUILD, tree)).trim().split('\n').pop());
+    }});
+  TMP = hub.tree;
+  const port = hub.port;
+  const B = hub.base;
   browser = await chromium.launch({executablePath: Deno.env.get('CHROME_BIN'), headless: true});
   const context = await browser.newContext({viewport: {width: 1280, height: 900}});
   await context.grantPermissions(['clipboard-read', 'clipboard-write'], {origin: B});
@@ -414,7 +385,7 @@ try {
     await page.close();
 
     page = await player(T.vzh, 'player zh');
-    await sleep(600);
+    await sleep(600);   // Chinese draws no option: 0.6 s for the panel to draw any it would (Italian's come at once)
     eq([await optionsOf(page, PANEL), await page.evaluate(sel => document.querySelector(sel + ' .llmrow-opts').hidden, PANEL)],
        [[], true], 'Chinese: no option at all, its record offers no IPA and it has no short vowels');
     await pickCaption(page, 1);
@@ -528,7 +499,7 @@ try {
            other.button === "make IPA the book's setting", 'a book that says nothing: asking for IPA says so, and offers to make IPA the book\'s (' + JSON.stringify(other) + ')');
     eq(await record(bookJson('fa'), '?'), null, 'and nothing is written until the button is pressed');
     await page.click(SHEET + ' .llmrow-optnote button');
-    await until(async () => (await noteOf(page, SHEET)) === null, 'the note gone (the reader is built again first)', 60000);
+    await until(async () => (await noteOf(page, SHEET)) === null, 'the note gone (the reader is built again first)', {ms: 60000});
     eq(await record(bookJson('fa'), '?'), 'ipa', 'pressed: book.json says IPA');
     await relink('fa');
     await page.reload();
@@ -548,7 +519,7 @@ try {
     assert(note && /^this book's transliteration is IPA and this prompt asks for the usual scheme/.test(note.text) && note.button === "make the usual scheme the book's setting",
            'choosing against it says so and offers to make it the book\'s (' + JSON.stringify(note) + ')');
     await page.click(SHEET + ' .llmrow-optnote button');
-    await until(async () => (await noteOf(page, SHEET)) === null, 'the note gone (the reader is built again first)', 60000);
+    await until(async () => (await noteOf(page, SHEET)) === null, 'the note gone (the reader is built again first)', {ms: 60000});
     eq(await record(bookJson('fa'), '?'), null, 'the book\'s record lost the key: the usual way is no key');
     await page.close();
 
@@ -557,7 +528,7 @@ try {
     eq((await optionsOf(page, SHEET)).map(o => o.name), ['translit'], 'Italian: the scheme, and no short vowels');
     await page.close();
     page = await reader('zh', 'reader zh');
-    await sleep(600);
+    await sleep(600);   // Chinese draws no option: 0.6 s for the sheet to draw any it would (Italian's come at once)
     eq(await optionsOf(page, SHEET), [], 'Chinese: none');
     await page.close();
   });
@@ -679,21 +650,19 @@ try {
   /* ---------------- last ---------------- */
   await section('f', 'what the pages and the hub said', async () => {
     eq(errors, [], 'no page threw, logged an error or had a request refused');
-    const said = log.join('');
+    const said = hub.log();
     assert(!/Traceback/.test(said), 'no traceback in the hub\'s log' + (/Traceback/.test(said) ? ':\n' + said.slice(said.indexOf('Traceback')).slice(0, 600) : ''));
     const ownAfter = JSON.parse(await py(OWN, TMP));
     eq(ownAfter.leaks, [], 'nothing of this run\'s tree was remembered in the owner\'s config/digests.json or wheres.json');
     eq(ownAfter.digests, ownBefore.digests, 'the owner\'s config/, books/, youtube/videos/ and the fixtures are untouched');
   });
-  console.log(`\nprompt_options: ${passed} checks passed`);
 } catch (e) {
-  console.log(String(e && e.stack || e));
+  failed(String(e && e.stack || e));
   console.log('\npage errors:\n' + errors.join('\n'));
-  console.log('\nhub log:\n' + log.join('').slice(-1500));
-  console.log(`\nprompt_options: ${passed} checks passed, then a failure`);
-  Deno.exitCode = 1;
+  if (hub) console.log('\nhub log:\n' + hub.log().slice(-1500));
 } finally {
   if (browser) await browser.close().catch(() => {});
-  if (hub) { try { hub.kill('SIGTERM'); } catch (_) {} await hub.status.catch(() => {}); }
-  if (!Deno.env.get('PARSEH_KEEP')) await Deno.remove(TMP, {recursive: true}).catch(() => {});
+  if (hub) await hub.stop().catch(e => failed(String(e && e.message || e)));
+  await Deno.remove(SERVE_DIR, {recursive: true}).catch(() => {});
 }
+done();

@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 import { chromium } from 'npm:playwright-core@1.52.0';
+import { assert, done, eq, sleep, until } from './lib/check.mjs';
 // Run: CHROME_BIN=/path/to/chrome deno run --allow-all tests/player_words.mjs
 // The player over a video whose chunks carry a word line ("words") beside
 // chunks that carry none: a chunk drawn a word at a time, the cloud's
@@ -78,20 +79,8 @@ const LINES = {
        '3:0':'绿茶(lǜchá) ，'},
 };
 const PROPOSALS = {'いいですね':'いい です ね'};
-const eq = (got, want, msg) => {
-  if (JSON.stringify(got) !== JSON.stringify(want)) throw Error(msg + ': got ' + JSON.stringify(got) + ' want ' + JSON.stringify(want));
-};
-const ok = (v, msg) => { if (!v) throw Error(msg); };
-const sleep = ms => new Promise(r => setTimeout(r, ms));
-async function until(fn, what, ms = 8000) {
-  const t = Date.now();
-  for (;;) {
-    const v = await fn();
-    if (v) return v;
-    if (Date.now() - t > ms) throw Error('timed out: ' + what);
-    await sleep(60);
-  }
-}
+// a wrapper on the toolbox's assert
+const ok = (v, msg) => assert(v, msg);
 const parse = line => line.trim().split(/\s+/).map(t => { const m = /^(.+?)\((.*)\)$/.exec(t); return m ? [m[1], m[2]] : [t, '']; });
 const gives = (line, fa) => parse(line).map(p => p[0]).join('') === fa.replace(/\s+/g, '');
 
@@ -590,7 +579,7 @@ try {
   const {page, rec, context} = await open('ja', {yt_pin:'0', yt_dict:'1'}, {available:false});
   const L4 = LINES.ja['4:0'];
   const asked = t => rec.lookup.filter(b => b.text === t && !b.corpus_only);
-  await until(() => asked('駅まで').length && asked('少し').length, 'the look-ahead', 15000);
+  await until(() => asked('駅まで').length && asked('少し').length, 'the look-ahead', {ms: 15000});
   eq([asked('駅まで')[0].words, 'words' in asked('少し')[0]], [L4, false], 'the look-ahead sends a chunk\'s word line, and none for a chunk without');
   await hover(page, 4, 0);
   await page.waitForSelector('#cloud .ddict');
@@ -736,5 +725,6 @@ try {
   await context.close();
   console.log('Decomposition mode: a per-word repaint and the reading alone settle, and leave the words intact: passed');
 }
-if (errors.length) throw Error(errors.join('\n'));
+eq(errors, [], 'no error in the page');
 } finally { await browser.close(); }
+done();

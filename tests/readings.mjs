@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 import { chromium } from 'npm:playwright-core@1.52.0';
 import { buildReaders } from './lib/fixture_readers.mjs';
+import { assert, done, eq, has } from './lib/check.mjs';
 // Run: CHROME_BIN=/path/to/chrome deno run --allow-all tests/readings.mjs
 // Uses the existing book/video fixtures; all browser requests are intercepted.
 const root = await Deno.realPath(new URL('..', import.meta.url));
@@ -18,64 +19,64 @@ await page.addScriptTag({path: Deno.cwd()+'/lib/parseh.js'});
 await page.addScriptTag({path: Deno.cwd()+'/lib/llm.js'});
 await page.addScriptTag({path: Deno.cwd()+'/lib/mt.js'});
 await page.addStyleTag({path: Deno.cwd()+'/lib/parseh.css'});
-console.log(await page.evaluate(async () => {
- const assert=(v,m)=>{if(!v)throw Error(m)};
+has(await page.evaluate(async () => {
+ const must=(v,m)=>{if(!v)throw Error(m)};   // in the page: it cannot import the toolbox
  const text=document.querySelector('#text'),cloud=document.querySelector('#cloud');
  const r=Parseh.readings({scope:'book:ja:test',kind:'book',selector:'.p1'});
  r.render(text,'私は本を読む','わたしはほんをよむ');
- assert(text.querySelectorAll('ruby').length===3,'anchored single kanji readings');
- assert(Parseh.baseText(text)==='私は本を読む','base text preserved');
+ must(text.querySelectorAll('ruby').length===3,'anchored single kanji readings');
+ must(Parseh.baseText(text)==='私は本を読む','base text preserved');
  r.controls(cloud,'私は本を読む');
  cloud.querySelector('[data-known-kanji="本"]').click();
- assert(text.querySelector('.reading-known').textContent==='本ほん','hide only known kanji');
- assert(getComputedStyle(text.querySelector('.reading-known rt')).visibility==='hidden','hidden css');
+ must(text.querySelector('.reading-known').textContent==='本ほん','hide only known kanji');
+ must(getComputedStyle(text.querySelector('.reading-known rt')).visibility==='hidden','hidden css');
  r.render(text,'本を読む本','ほんをよむほん');
- assert(text.querySelectorAll('.reading-known').length===2,'every occurrence');
+ must(text.querySelectorAll('.reading-known').length===2,'every occurrence');
  const again=Parseh.readings({scope:'book:ja:test',kind:'book',selector:'.p1'});
  again.render(text,'本','ほん');
- assert(text.querySelector('.reading-known'),'persistence');
+ must(text.querySelector('.reading-known'),'persistence');
  const other=Parseh.readings({scope:'book:ja:other',kind:'book',selector:'.other'});
  const el=document.createElement('div'); other.render(el,'本','ほん');
- assert(!el.querySelector('.reading-known'),'scope isolation');
+ must(!el.querySelector('.reading-known'),'scope isolation');
  cloud.querySelector('[data-known-kanji="本"]').click();
- assert(!text.querySelector('.reading-known'),'restore');
+ must(!text.querySelector('.reading-known'),'restore');
  r.render(text,'山へ柴刈りに、','やまへしばかりに');
- assert(text.querySelectorAll('ruby').length===2,'punctuation omitted in reading still aligns');
- assert(Parseh.baseText(text)==='山へ柴刈りに、','source punctuation preserved');
+ must(text.querySelectorAll('ruby').length===2,'punctuation omitted in reading still aligns');
+ must(Parseh.baseText(text)==='山へ柴刈りに、','source punctuation preserved');
  r.render(text,'今日','きょう');
- assert(text.querySelectorAll('ruby').length===1,'irregular compounds remain intact');
+ must(text.querySelectorAll('ruby').length===1,'irregular compounds remain intact');
  const fields=Parseh.readingFields('ja');
- assert(fields.length===3 && Parseh.readingFields('zh').length===1 && !Parseh.readingFields('en').length,'language settings');
+ must(fields.length===3 && Parseh.readingFields('zh').length===1 && !Parseh.readingFields('en').length,'language settings');
  const typo=Parseh.typo({key:'test_typo',button:document.querySelector('#typo'),fields});
  typo.set('kanaSize',200); typo.set('cjkSpace',0.25); typo.set('kanaContrast',100);
- assert(getComputedStyle(text).letterSpacing==='4px','spacing applied');
- assert(getComputedStyle(text.querySelector('rt')).fontSize==='32px','200% relative size');
+ must(getComputedStyle(text).letterSpacing==='4px','spacing applied');
+ must(getComputedStyle(text.querySelector('rt')).fontSize==='32px','200% relative size');
  typo.set('kanaSize',400);
- assert(typo.get().kanaSize===310,'size cap');
+ must(typo.get().kanaSize===310,'size cap');
  const chinese=Parseh.typo({key:'test_typo',fields:Parseh.readingFields('zh')});
  chinese.set('cjkSpace',0.5);
- assert(JSON.parse(localStorage.getItem('test_typo')).kanaSize===310,'other languages preserve kana preferences');
+ must(JSON.parse(localStorage.getItem('test_typo')).kanaSize===310,'other languages preserve kana preferences');
  typo.reset();
- assert(document.documentElement.style.getPropertyValue('--kana-size')==='50%','default size');
+ must(document.documentElement.style.getPropertyValue('--kana-size')==='50%','default size');
  const result={words:[{word:'本',hits:[{headword:'本',senses:['book']}]}]};
  const p=Parseh.pairMarkup({src:'本を読む本',dst:'I read books.',matched:['本']},result,{code:'ja',word_sep:''},{code:'en'});
- assert((p.src.match(/<mark/g)||[]).length===2,'source repeated matches');
- assert(p.dst.includes('>books</mark>'),'translation equivalent inflection: '+p.dst);
+ must((p.src.match(/<mark/g)||[]).length===2,'source repeated matches');
+ must(p.dst.includes('>books</mark>'),'translation equivalent inflection: '+p.dst);
  const latin=Parseh.pairMarkup({src:'Art is not a cart. ART!',dst:'<b>art</b>',matched:['art']},{words:[]},{code:'en',word_sep:' '},{code:'en'});
- assert((latin.src.match(/<mark/g)||[]).length===2,'word boundaries and case');
- assert(latin.dst==='&lt;b&gt;art&lt;/b&gt;','HTML escaped');
+ must((latin.src.match(/<mark/g)||[]).length===2,'word boundaries and case');
+ must(latin.dst==='&lt;b&gt;art&lt;/b&gt;','HTML escaped');
  const evidence={pairs:[{src:'本です。',dst:'It is a book.'}],pairs_more:true,pairs_offset:0};
  const all=await ParsehLLM.collectPairs(evidence,offset=>Promise.resolve({pairs:[{src:'本を読む。',dst:'I read a book.'}],pairs_more:false}));
  const prompt=ParsehLLM.prompt({sourceName:'Japanese',targetName:'English',sentence:'今日は本を読む。',
    before:['昨日、本を買った。'],after:['明日、返す。'],
    words:[{word:'本',hits:[{headword:'本',translit:'hon',pos:'noun',senses:['book']}]}],pairs:all});
- assert(prompt.includes('Return ONLY the translation'),'translation-only instruction');
- assert(prompt.includes('昨日、本を買った。')&&prompt.includes('明日、返す。'),'surrounding context');
- assert(prompt.includes('本: hon | noun | book'),'visible dictionary results');
- assert(prompt.includes('本です。')&&prompt.includes('本を読む。'),'all Tatoeba pages');
- assert(!prompt.toLowerCase().includes('bergamot'),'Bergamot omitted');
+ must(prompt.includes('Return ONLY the translation'),'translation-only instruction');
+ must(prompt.includes('昨日、本を買った。')&&prompt.includes('明日、返す。'),'surrounding context');
+ must(prompt.includes('本: hon | noun | book'),'visible dictionary results');
+ must(prompt.includes('本です。')&&prompt.includes('本を読む。'),'all Tatoeba pages');
+ must(!prompt.toLowerCase().includes('bergamot'),'Bergamot omitted');
  return 'Reading, typography, highlighting and shared external-chatbot prompt: passed';
-}));
+}), ': passed', 'reading, typography, highlighting and the shared external-chatbot prompt, checked in the page');
 await page.unroute('http://parseh.test/**');
 let videoHTML;
 const errors=[]; page.on('pageerror', e=>{errors.push(e.message);console.log('PAGE ERROR',e.message);});
@@ -156,35 +157,35 @@ const bookCheck=await page.evaluate(async()=>{
  const side=document.createElement('div'); sidePairs(side,{pairs:[examples[0]],words:j.words});
  if(side.querySelectorAll('.pair-match').length!==2)throw Error('book editor pair highlighting');
  return 'Book hover, persisted controls, full cloud reading, progressive Tatoeba and both highlights: passed';
-}); console.log(bookCheck);
-console.log(await page.evaluate(async()=>{
- const assert=(v,m)=>{if(!v)throw Error(m)};
+}); has(bookCheck, ': passed', 'book hover, persisted controls, cloud reading, progressive Tatoeba and highlights, checked in the page');
+has(await page.evaluate(async()=>{
+ const must=(v,m)=>{if(!v)throw Error(m)};   // in the page: it cannot import the toolbox
  const sub=[...document.querySelectorAll('.sub')].find((s,i)=>i>0&&i<document.querySelectorAll('.sub').length-1&&s.querySelectorAll('.pass.p2 .row').length>1);
  const rows=[...sub.querySelectorAll('.pass.p2 .row')];
  openChunk(+rows[0].dataset.c,rows[0]); sideShow(true);
  for(let i=0;i<100&&(!document.querySelector('#chside .llmrow-copy')||document.querySelector('#chside .llmrow-copy').disabled||!document.querySelector('#chside .llmrow-size').dataset.chars);i++)await new Promise(r=>setTimeout(r,20));
- assert([...document.querySelectorAll('#chsrcbody h4')].map(x=>x.textContent).join('|')==='dictionary|a machine’s reading|sentences somebody translated|external chatbot','book source order');
+ must([...document.querySelectorAll('#chsrcbody h4')].map(x=>x.textContent).join('|')==='dictionary|a machine’s reading|sentences somebody translated|external chatbot','book source order');
  let copied=''; Object.defineProperty(navigator,'clipboard',{value:{writeText:async p=>{copied=p;}},configurable:true});
- assert(document.querySelector('#chside .llmrow-size').textContent.startsWith('about '),'book: the size is said before the copy');
+ must(document.querySelector('#chside .llmrow-size').textContent.startsWith('about '),'book: the size is said before the copy');
  document.querySelector('#chside .llmrow-copy').click();
  for(let i=0;i<50&&!/^copied/.test(document.querySelector('#chside .llmrow-say').textContent);i++)await new Promise(r=>setTimeout(r,20));
- assert(copied.startsWith('Parseh prompt · ask · ja → en'),'book: the first line says which prompt it is');
- assert(document.querySelector('#chside .llmrow-size').dataset.chars===String([...copied].length),'book: the size said is the size copied');
- assert(copied.includes('TARGET SENTENCE:')&&copied.includes(chunkCtx(+rows[0].dataset.c).sentence),'book prompt target sentence');
- assert(copied.includes('SENTENCES BEFORE:')&&copied.includes('SENTENCES AFTER:'),'book prompt context');
- assert(copied.includes('本: hon | noun | book')&&copied.includes('本の例 10'),'book prompt has dictionary and all Tatoeba');
+ must(copied.startsWith('Parseh prompt · ask · ja → en'),'book: the first line says which prompt it is');
+ must(document.querySelector('#chside .llmrow-size').dataset.chars===String([...copied].length),'book: the size said is the size copied');
+ must(copied.includes('TARGET SENTENCE:')&&copied.includes(chunkCtx(+rows[0].dataset.c).sentence),'book prompt target sentence');
+ must(copied.includes('SENTENCES BEFORE:')&&copied.includes('SENTENCES AFTER:'),'book prompt context');
+ must(copied.includes('本: hon | noun | book')&&copied.includes('本の例 10'),'book prompt has dictionary and all Tatoeba');
  const area=document.querySelector('#chside .sllmctl textarea'); area.value='This book is useful.';
  document.querySelector('#chside .sllmactions button').click();
- assert(document.querySelector('#chside .sllmout .shere'),'book pasted translation is highlighted');
+ must(document.querySelector('#chside .sllmout .shere'),'book pasted translation is highlighted');
  const whole=[...document.querySelectorAll('#chside .sllmout .sput button')].find(b=>/whole sentence/.test(b.textContent));
- assert(whole,'book pasted translation has the machine-reading buttons'); whole.click();
- assert(document.querySelector('#chen').value.includes('This book is useful.'),'book translation enters meaning');
+ must(whole,'book pasted translation has the machine-reading buttons'); whole.click();
+ must(document.querySelector('#chen').value.includes('This book is useful.'),'book translation enters meaning');
  closeChunk(); openChunk(+rows[1].dataset.c,rows[1]);
  for(let i=0;i<50&&!document.querySelector('#chside .sllmctl textarea');i++)await new Promise(r=>setTimeout(r,20));
- assert(document.querySelector('#chside .sllmctl textarea').value==='This book is useful.','book sentence cache reused by another chunk');
+ must(document.querySelector('#chside .sllmctl textarea').value==='This book is useful.','book sentence cache reused by another chunk');
  closeChunk();
  return 'Book Ask LLM prompt, paste, highlighting, insertion and sentence cache: passed';
-}));
+}), ': passed', 'book Ask LLM prompt, paste, highlighting, insertion and sentence cache, checked in the page');
 const cfg = await page.evaluate(()=>({id:'aB3dE5fG7hI',
  ann:'/tests/fixtures/videos/japanese/aB3dE5fG7hI/annotations.json',
  lang:LANG,gloss:GLOSS,local:true,notes:'/notes',editable:{}}));
@@ -196,7 +197,7 @@ await page.goto('http://parseh.test/video');
 await page.waitForSelector('.seg .fa ruby');
 await page.locator('.seg .fa ruby').first().hover();
 await page.waitForSelector('#cloud .reading-controls button');
-console.log(await page.evaluate(()=>{
+has(await page.evaluate(()=>{
  const b=document.querySelector('#cloud [data-known-kanji]'), c=b.dataset.knownKanji;
  const kana=document.querySelector('#cloud .kana').textContent; b.click();
  if(document.querySelector('#cloud .kana').textContent!==kana)throw Error('video cloud reading changed');
@@ -210,18 +211,17 @@ console.log(await page.evaluate(()=>{
  if(document.querySelector('#afa').value!==Parseh.baseText(w))throw Error('video Anki includes reading');
  document.querySelector('#acancel').click();
  return 'Video hover, persisted controls, full cloud reading, copy and Anki: passed';
-}));
+}), ': passed', 'video hover, persisted controls, cloud reading, copy and Anki, checked in the page');
 await page.mouse.move(1,1);
 await page.locator('.seg .fa ruby').first().hover();
 await page.waitForSelector('#cloud .dict .dmore');
-if(await page.locator('#cloud .dict .dpair').count()!==3)throw Error('video cloud does not start with three examples');
+eq(await page.locator('#cloud .dict .dpair').count(), 3, 'the video cloud starts with three examples');
 await page.locator('#cloud .dict .dmore').click();
 await page.waitForFunction(()=>document.querySelectorAll('#cloud .dict .dpair').length===8);
-if(!await page.locator('#cloud .dict .dmore').count())throw Error('video Load more disappeared before the final page');
+assert(await page.locator('#cloud .dict .dmore').count(), 'the video Load more stays before the final page');
 await page.locator('#cloud .dict .dmore').click();
 await page.waitForFunction(()=>document.querySelectorAll('#cloud .dict .dpair').length===10);
-if(await page.locator('#cloud .dict .dmore').count())throw Error('video Load more remained after the final page');
-console.log('Video Tatoeba progressive loading: passed');
+eq(await page.locator('#cloud .dict .dmore').count(), 0, 'the video Load more is gone after the final page');
 await page.locator('#cloud .mkedit').click();
 await page.locator('#cloud .esrc').click();
 await page.waitForSelector('#cloud .llmrow-copy:not([disabled])');
@@ -230,18 +230,18 @@ await page.evaluate(()=>{window.__llmPrompt='';Object.defineProperty(navigator,'
 await page.locator('#cloud .llmrow-copy').click();
 await page.waitForFunction(()=>/^copied/.test(document.querySelector('#cloud .llmrow-say').textContent));
 const videoPrompt=await page.evaluate(()=>window.__llmPrompt);
-if(!videoPrompt.includes('TARGET SENTENCE:')||!videoPrompt.includes('SENTENCES BEFORE:')||
-   !videoPrompt.includes('SENTENCES AFTER:')||!videoPrompt.includes('本: hon | noun | book')||
-   !videoPrompt.includes('今日は本を読む 10'))throw Error('video external-chatbot prompt lacks its evidence');
+assert(videoPrompt.includes('TARGET SENTENCE:')&&videoPrompt.includes('SENTENCES BEFORE:')&&
+   videoPrompt.includes('SENTENCES AFTER:')&&videoPrompt.includes('本: hon | noun | book')&&
+   videoPrompt.includes('今日は本を読む 10'),'the video external-chatbot prompt has its evidence', videoPrompt);
 await page.locator('#cloud .sllmctl textarea').fill('I read this useful book today.');
 await page.locator('#cloud .sllmactions button').first().click();
-if(!await page.locator('#cloud .sllmout .shere').count())throw Error('video pasted translation was not dictionary-highlighted');
-if(!await page.locator('#cloud .sllmout .sput button').count())throw Error('video pasted translation lacks insertion buttons');
+assert(await page.locator('#cloud .sllmout .shere').count(), 'the video pasted translation is dictionary-highlighted');
+assert(await page.locator('#cloud .sllmout .sput button').count(), 'the video pasted translation has insertion buttons');
 const editedAt=await page.locator('#cloud .ewhere').textContent();
 const foundAt=/segment (\d+) chunk (\d+)/.exec(editedAt||'');
-if(!foundAt)throw Error('video editor did not identify its phrase');
+assert(foundAt, 'the video editor identifies its phrase', editedAt);
 const sameCaption=page.locator(`.seg[data-i="${foundAt[1]}"] .w`);
-if(await sameCaption.count()<2)throw Error('video cache fixture has no second phrase in the caption');
+assert(await sameCaption.count() >= 2, 'the video cache fixture has a second phrase in the caption');
 const other=Number(foundAt[2])===0?1:0;
 await page.locator('#cloud .ecancel').click();
 await page.mouse.move(1,1);
@@ -249,8 +249,8 @@ await sameCaption.nth(other).hover();
 await page.waitForSelector('#cloud .mkedit');
 await page.locator('#cloud .mkedit').click();
 await page.waitForSelector('#cloud .sllmctl textarea');
-if(await page.locator('#cloud .sllmctl textarea').inputValue()!=='I read this useful book today.')
-  throw Error('video sentence cache was not reused by another phrase');
-console.log('Video Ask LLM prompt, paste, highlighting, insertion and caption cache: passed');
-if(errors.length)throw Error(errors.join('\n'));
+eq(await page.locator('#cloud .sllmctl textarea').inputValue(), 'I read this useful book today.',
+   'the video sentence cache is reused by another phrase');
+eq(errors, [], 'no error in the page');
 } finally { await browser.close(); await readers.remove(); }
+done();
