@@ -52,6 +52,8 @@ WORDS = (
     ("exercises", "تمرین‌ها"),  # تمرین‌ها
     ("later", "بعداً"),                        # بعداً
     ("words", "واژه‌ها"),                 # واژه‌ها, the Words door (a0.8.0)
+    ("texts", "متن‌ها"),                   # متن‌ها, the Texts shelf (a0.8.7)
+    ("dictionary", "فرهنگ"),               # فرهنگ, the Dictionary door (a0.8.7)
     ("guide", "راهنما"),                  # راهنما
     ("settings", "تنظیمات"),         # تنظیمات
 )
