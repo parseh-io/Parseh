@@ -1797,8 +1797,11 @@ with two or more meanings were asked. The chooser asks it only where nothing els
 
 **The line per pair** (`lib/glosspairs.json`, a0.8.7; read in one place, `glossing.line_for`). Which line a pair is
 read by is data, a row per pair: `{"pair": "fa-en", "joint": true, "similar": true, "why": …, "measured": …}`.
-`joint` runs the joint division (the translations divided among the chunks at once), only where the pair's two
-translators are installed on this computer; else the old line, as before. `similar` holds a chunk against each
+`joint` runs the joint division (the translations divided among the chunks at once), only where as many
+translators are installed on this computer as the row was measured with: its `translators`, the fewest installed
+translators the measure used, absent = 2; with fewer, the old line, as before (no measure, no switch). English →
+Catalan carries `"translators": 1` (measured with NLLB alone: no second translator has Catalan); every other joint
+row was measured with both, and its `why` says "needs both translators for this pair". `similar` holds a chunk against each
 translator's share with the sentence model (margin 0.02, `glossdistribute.SIMILAR_MARGIN`), only under `joint` and
 only where the sentence model is installed. A pair not named keeps the old line. `glossing.JOINT` and
 `glossing.SIMILAR_CHOICE` are only a test's or a tool's override (`None`: the file decides; `PARSEH_JOINT=1`,

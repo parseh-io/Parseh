@@ -434,8 +434,8 @@ def _pair_rows():
 
 
 def line_for(code, gloss):
-    """-> {"joint", "similar"}: which line this pair is read by.  "joint" only where the pair's row says so AND its
-    two translators are installed here (else the old line, as today); "similar" only under joint (the sentence model
+    """-> {"joint", "similar"}: which line this pair is read by.  "joint" only where the pair's row says so AND as
+    many translators are installed here as the row was measured with (its "translators", absent 2; else the old line); "similar" only under joint (the sentence model
     asked: no model here, nothing changes)."""
     row = _pair_rows().get("%s-%s" % (code, gloss)) or {}
     if JOINT is not None:
@@ -444,10 +444,11 @@ def line_for(code, gloss):
         joint = True
     else:
         joint = False
-        if row.get("joint"):
+        if row.get("joint"):            # as many translators installed as the row was measured with (absent: 2)
             import glosstranslate
             try:
-                joint = bool(glosstranslate.translator(code, gloss) and glosstranslate.others(code, gloss))
+                here = (1 if glosstranslate.translator(code, gloss) else 0) + len(glosstranslate.others(code, gloss))
+                joint = here >= int(row.get("translators") or 2)
             except Exception:           # noqa: BLE001  no translators: the old line
                 joint = False
     return {"joint": joint, "similar": joint and _similar_wanted(code, gloss)}

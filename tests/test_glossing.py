@@ -3492,7 +3492,8 @@ class TheLinePerPairIsData(unittest.TestCase):
     def test_the_shipped_rows(self):
         rows = {r["pair"]: r for r in json.load(open(G.PAIRS_FILE, encoding="utf-8"))["rows"]}
         for r in rows.values():
-            self.assertEqual(set(r), {"pair", "joint", "similar", "why", "measured"}, r)
+            self.assertLessEqual({"pair", "joint", "similar", "why", "measured"}, set(r), r)
+            self.assertLessEqual(set(r), {"pair", "joint", "similar", "why", "measured", "translators"}, r)
         self.assertEqual(self.line("fa", "en"), {"joint": True, "similar": True})
         self.assertEqual(self.line("fr", "en"), {"joint": True, "similar": False})       # wrong rose 4 -> 5
         self.assertEqual(self.line("en", "fa"), {"joint": True, "similar": False})       # until eval-c's row
@@ -3504,6 +3505,16 @@ class TheLinePerPairIsData(unittest.TestCase):
 
     def test_joint_needs_the_pair_s_two_translators(self):
         self.assertEqual(self.line("fa", "en", two=False), {"joint": False, "similar": False})
+
+    def test_a_row_measured_with_one_translator_takes_it_alone(self):
+        # en-ca was measured with NLLB alone (no second translator has Catalan): its row says "translators": 1
+        self.assertEqual(self.line("en", "ca", two=False), {"joint": True, "similar": False})
+        rows = {r["pair"]: r for r in json.load(open(G.PAIRS_FILE, encoding="utf-8"))["rows"]}
+        self.assertEqual(rows["en-ca"]["translators"], 1)
+        for r in rows.values():                         # every other joint row: both, and says so to a person
+            if r["joint"] and r["pair"] != "en-ca":
+                self.assertNotIn("translators", r, r)
+                self.assertIn("needs both translators for this pair", r["why"], r)
 
     def test_the_constants_override(self):
         self.assertEqual(self.line("fa", "en", joint=False), {"joint": False, "similar": False})

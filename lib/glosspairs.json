@@ -1,117 +1,118 @@
 {
- "_": "THE LINE PER PAIR (lib/glossing.py line_for; docs/glossing.md \"The line per pair\"): joint = the joint division (needs the pair's two translators installed, else the old line); similar = the chunk held against each share by the sentence model (needs it installed; acts only under joint). A pair not named keeps the old line. A later release changes a row.",
+ "_": "THE LINE PER PAIR (lib/glossing.py line_for; docs/glossing.md \"The line per pair\"): joint = the joint division, where as many translators are installed as the row's \"translators\" (absent: 2; else the old line); similar = the chunk held against each share by the sentence model (needs it installed; acts only under joint). A pair not named keeps the old line. A later release changes a row.",
  "format": 1,
  "rows": [
   {
    "pair": "fa-en",
    "joint": true,
    "similar": true,
-   "why": "the new line measured better; the sentence model's choice: strict wrong falls",
+   "why": "needs both translators for this pair; the new line measured better; the sentence model's choice: strict wrong falls",
    "measured": "the coordinator's rows, 2026-12-25; LaBSE margin 0.02, fresh 35/26/5"
   },
   {
    "pair": "tr-en",
    "joint": true,
    "similar": true,
-   "why": "the new line measured better; the sentence model's choice: strict wrong falls",
+   "why": "needs both translators for this pair; the new line measured better; the sentence model's choice: strict wrong falls",
    "measured": "the coordinator's rows, 2026-12-25; LaBSE margin 0.02, fresh 36/36/17"
   },
   {
    "pair": "hi-en",
    "joint": true,
    "similar": true,
-   "why": "the new line measured better; the sentence model's choice: strict wrong falls",
+   "why": "needs both translators for this pair; the new line measured better; the sentence model's choice: strict wrong falls",
    "measured": "the coordinator's rows, 2026-12-25; LaBSE margin 0.02, fresh 21/16/8"
   },
   {
    "pair": "de-en",
    "joint": true,
    "similar": true,
-   "why": "the new line measured better; the sentence model's choice: strict wrong falls",
+   "why": "needs both translators for this pair; the new line measured better; the sentence model's choice: strict wrong falls",
    "measured": "the coordinator's rows, 2026-12-25; LaBSE margin 0.02, fresh 27/28/9"
   },
   {
    "pair": "ar-en",
    "joint": true,
    "similar": true,
-   "why": "the new line measured better; the sentence model's choice: strict wrong falls",
+   "why": "needs both translators for this pair; the new line measured better; the sentence model's choice: strict wrong falls",
    "measured": "the coordinator's rows, 2026-12-25; LaBSE margin 0.02, fresh 38/38/16"
   },
   {
    "pair": "zh-en",
    "joint": true,
    "similar": false,
-   "why": "the new line measured better",
+   "why": "needs both translators for this pair; the new line measured better",
    "measured": "the coordinator's rows, 2026-12-25"
   },
   {
    "pair": "ja-en",
    "joint": true,
    "similar": true,
-   "why": "the new line measured better; the sentence model's choice: strict wrong falls",
+   "why": "needs both translators for this pair; the new line measured better; the sentence model's choice: strict wrong falls",
    "measured": "the coordinator's rows, 2026-12-25; LaBSE margin 0.02, fresh 17/23/6"
   },
   {
    "pair": "fr-en",
    "joint": true,
    "similar": false,
-   "why": "the new line measured better; similar off: wrong rose 4 -> 5",
+   "why": "needs both translators for this pair; the new line measured better; similar off: wrong rose 4 -> 5",
    "measured": "the coordinator's rows, 2026-12-25"
   },
   {
    "pair": "en-es",
    "joint": true,
    "similar": false,
-   "why": "the new line measured better; similar off until eval-c's row",
+   "why": "needs both translators for this pair; the new line measured better; similar off until eval-c's row",
    "measured": "the coordinator's rows, 2026-12-25"
   },
   {
    "pair": "en-ca",
    "joint": true,
    "similar": false,
-   "why": "the new line measured better; similar off until eval-c's row",
-   "measured": "the coordinator's rows, 2026-12-25"
+   "why": "the new line measured better with NLLB alone (no second translator has Catalan)",
+   "measured": "eval-c, development 150, one translator: strict wrong 27 -> 11; the coordinator, 2026-12-25",
+   "translators": 1
   },
   {
    "pair": "en-ar",
    "joint": true,
    "similar": false,
-   "why": "the new line measured better; similar off until eval-c's row",
+   "why": "needs both translators for this pair; the new line measured better; similar off until eval-c's row",
    "measured": "the coordinator's rows, 2026-12-25"
   },
   {
    "pair": "en-tr",
    "joint": true,
    "similar": false,
-   "why": "the new line measured better; similar off until eval-c's row",
+   "why": "needs both translators for this pair; the new line measured better; similar off until eval-c's row",
    "measured": "the coordinator's rows, 2026-12-25"
   },
   {
    "pair": "en-hi",
    "joint": true,
    "similar": false,
-   "why": "the new line measured better; similar off until eval-c's row",
+   "why": "needs both translators for this pair; the new line measured better; similar off until eval-c's row",
    "measured": "the coordinator's rows, 2026-12-25"
   },
   {
    "pair": "en-fa",
    "joint": true,
    "similar": false,
-   "why": "the new line measured better; similar off until eval-c's row",
+   "why": "needs both translators for this pair; the new line measured better; similar off until eval-c's row",
    "measured": "the coordinator's rows, 2026-12-25"
   },
   {
    "pair": "en-de",
    "joint": true,
    "similar": false,
-   "why": "the new line measured better; similar off until eval-c's row",
+   "why": "needs both translators for this pair; the new line measured better; similar off until eval-c's row",
    "measured": "the coordinator's rows, 2026-12-25"
   },
   {
    "pair": "en-fr",
    "joint": true,
    "similar": false,
-   "why": "the new line measured better; similar off until eval-c's row",
+   "why": "needs both translators for this pair; the new line measured better; similar off until eval-c's row",
    "measured": "the coordinator's rows, 2026-12-25"
   },
   {
@@ -153,7 +154,7 @@
    "pair": "it-en",
    "joint": true,
    "similar": false,
-   "why": "the new line measured better; similar not measured",
+   "why": "needs both translators for this pair; the new line measured better; similar not measured",
    "measured": "Italian held-out (Tozzi), 150 chunks, head 371db048, two blind readers: strict 85/42/23 -> 101/31/18; the coordinator, 2026-12-25"
   }
  ]
