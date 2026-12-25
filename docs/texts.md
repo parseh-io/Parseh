@@ -152,15 +152,13 @@ be done with it.
 
 ## What the app must do itself
 
-The pages serve the app as they serve a browser. Three things are the app's, written out in `docs/app.md`, "The
+The pages serve the app as they serve a browser. Two things are the app's, written out in `docs/app.md`, "The
 Texts shelf in the app":
 
 - Back: `/texts/` is a top shelf, `/texts/<folder>/<id>/` goes back in history. The page takes Back first for an open
   chunk sheet.
 - Come back from the background: `onResume` makes the page read the text again, so glosses that arrived by sync
   meanwhile are drawn.
-- Shared into Texts: an `ACTION_SEND` `text/plain` receiver that brings Parseh to `/texts/#paste=<the text>` (at most
-  `TEXT_MAX`, 20,000 characters). The page fills the box and guesses the language. Nothing is kept until *Keep it*.
 
 ## What a device may do
 

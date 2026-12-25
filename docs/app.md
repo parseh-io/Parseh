@@ -386,15 +386,6 @@ The Texts shelf (`docs/texts.md`) is pages the app shows as it shows the others.
   `lib/jobs.js` (`ParsehJobs`, and `parseh:job-sent` on `document`, which the bridge already hears). The glosses come
   back by sync. The page reads the text again on `onResume` (`parseh:resume`), so a text glossed while the app was in
   the background is drawn when it comes back.
-* **Shared into Texts** (the app's own, new): text another app shares with Parseh becomes a new text's paste box.
-  * An activity of its own, apart from the Review later receiver, which takes no `text/plain` and stays as it is.
-    Its filter is `ACTION_SEND` with `mimeType="text/plain"`, category `DEFAULT`.
-  * Unlike Review later, it **brings Parseh to the front**: the person goes on to choose the language and keep it.
-  * It opens `/texts/#paste=<EXTRA_TEXT, percent-encoded as encodeURIComponent does>`, cut to its first 20,000
-    characters (`lib/texts.py` `TEXT_MAX`; a longer text is refused when it is kept). If the server is not running
-    yet, it starts the app as a launch does and opens that page once it is ready.
-  * The page puts the text in the box and guesses its language. Nothing is kept until *Keep it and gloss it* is
-    pressed, so a share sent by mistake leaves nothing behind.
 * **Everything else is the pages':** Rows or Side by side, a chunk's sheet (*Review later*, a flag of kind `text`;
   *Add to your words*, a link into the Words door), *Make it a book…* (a link to *Add a book*), the quiet mark on a
   doubtful gloss.
