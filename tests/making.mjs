@@ -1,5 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 import {chromium} from 'npm:playwright-core@1.52.0';
+import { assert, done, eq, failed, sleep } from './lib/check.mjs';
+import { startServer } from './lib/server.mjs';
 // Run: CHROME_BIN=/path/to/chrome PARSEH_PYTHON=/path/to/python3 deno run --allow-all tests/making.mjs
 //      SHOTS=<dir> saves a screenshot of every view it looks at (1280 and 390 px, the three themes)
 //      PARSEH_KEEP=1 keeps the temporary tree, to read what was written
@@ -60,12 +62,6 @@ const SHOTS = Deno.env.get('SHOTS') || '';
 const TMP = await Deno.makeTempDir({prefix: 'parseh-making-'});
 const INSTALL = TMP + '/install';
 const td = new TextDecoder();
-const sleep = ms => new Promise(r => setTimeout(r, ms));
-let passed = 0;
-const assert = (v, m) => { if (!v) throw Error('FAIL: ' + m); passed++; console.log('  ok', m); };
-const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
-const eq = (got, want, m) => assert(same(got, want),
-  m + (same(got, want) ? '' : ': got ' + JSON.stringify(got) + ' want ' + JSON.stringify(want)));
 
 async function run(cmd, args, opt = {}) {
   const o = await new Deno.Command(cmd, {args, cwd: root, stdout: 'piped', stderr: 'piped', ...opt}).output();
@@ -77,18 +73,7 @@ async function py(args) {
   return r.out.trim();
 }
 const agent = (...args) => py(['tests/making_agent.py', ...args]);
-function freePort() {
-  const l = Deno.listen({hostname: '127.0.0.1', port: 0});
-  const p = l.addr.port;
-  l.close();
-  return p;
-}
-function drain(stream, sink) {
-  (async () => {
-    const r = stream.pipeThrough(new TextDecoderStream()).getReader();
-    for (;;) { const {value, done} = await r.read(); if (done) break; sink.push(value); }
-  })();
-}
+const textOf = (pg, sel) => pg.$eval(sel, e => e.textContent);
 // a wait for some text that a page in the middle of a reload (no <main> yet, no panel yet) does not break
 const waitText = (pg, sel, re, timeout = 30000) => pg.waitForFunction(
   ([s, src, fl]) => { const e = document.querySelector(s); return !!e && new RegExp(src, fl).test(e.textContent); },
@@ -204,23 +189,15 @@ const ORIGINAL_TEXT = await Deno.readTextFile(TMP + '/the-clock.txt');
 assert(ORIGINAL_TEXT.trim().split(/\n\s*\n/).length === 2, 'the original is two paragraphs');
 const BOOK = INSTALL + '/books/english/the-clock';
 
-const logs = [];
 const servers = [];
+const logs = {join: () => servers.map(s => s.log()).join('')};   // every server's words
+// (the launcher passes the suite's own environment on, with env over it: before, each server had HOME, TMPDIR, PATH
+// and PARSEH_PYTHON alone)
 async function serve(extra = [], env = {}) {
-  const port = freePort();
-  const p = new Deno.Command(PY, {
-    args: ['tests/making_agent.py', 'serve', INSTALL, String(port), ...extra], cwd: root,
-    env: {PARSEH_PYTHON: PY, HOME: Deno.env.get('HOME') || '', TMPDIR: Deno.env.get('TMPDIR') || '/tmp',
-          PATH: Deno.env.get('PATH') || '', ...env},
-    clearEnv: true, stdout: 'piped', stderr: 'piped'}).spawn();
-  drain(p.stdout, logs); drain(p.stderr, logs);
-  servers.push(p);
-  for (let i = 0; i < 150; i++) {
-    try { const r = await fetch(`http://127.0.0.1:${port}/__activity`); await r.body?.cancel(); if (r.ok) return `http://127.0.0.1:${port}`; }
-    catch { /* not yet */ }
-    await sleep(200);
-  }
-  throw Error('the server did not come up: ' + logs.join('').slice(-800));
+  const srv = await startServer({harness: 'tests/making_agent.py', args: ['serve', INSTALL, '{port}', ...extra],
+                                 ready: '/__activity', ms: 30000, env: {PARSEH_PYTHON: PY, ...env}});
+  servers.push(srv);
+  return srv.base;
 }
 const B = await serve();                                   // this computer
 const PHONE = await serve(['--phone']);                    // a phone let in over the Wi-Fi
@@ -374,9 +351,9 @@ await views(page, 'C-panel-not-started');
 // the library moves by itself while the agent works
 assert(/source recovered/.test(await agent('step', BOOK, MODEL)), 'the stand-in recovers the source');
 await waitText(lib, '[data-making-tag]', /source recovered/, 20000);
-assert(true, 'the library card moved without a reload');
+assert(/source recovered/.test(await textOf(lib, '[data-making-tag]')), 'the library card moved without a reload');
 await waitText(page, '#mkbox .mk-where', /source recovered/, 20000);
-assert(true, 'the panel moved without a reload');
+assert(/source recovered/.test(await textOf(page, '#mkbox .mk-where')), 'the panel moved without a reload');
 assert(/chapter table/.test(await agent('step', BOOK, MODEL)), 'the chapter table is written');
 await waitText(page, '#mkbox', /Still to come: 1, 2/, 20000);
 assert(/The chapter table: 1 \(1 paragraph\), 2 \(1 paragraph\)/.test(await page.$eval('#mkbox', e => e.textContent)),
@@ -396,7 +373,7 @@ await page.waitForFunction(() => document.querySelector('.row[data-c]'), null, {
 await page.waitForFunction(() => document.querySelector('#mkbox') && !document.querySelector('#mkbox').hidden, null, {timeout: 20000});
 assert(/The old man wound the clock/.test(await page.$eval('main', e => e.textContent)), 'look at it now shows the new batch');
 await waitText(page, '#mktocome', /Still to come:\s*chapter 2/);
-assert(true, 'and says which chapter is still to come');
+assert(/Still to come:\s*chapter 2/.test(await textOf(page, '#mktocome')), 'and says which chapter is still to come');
 assert(!/has written more since/.test(await page.$eval('#mkbox', e => e.textContent)), 'the page is current again');
 await views(page, 'C-reader-batch-1');
 
@@ -463,7 +440,7 @@ await waitText(page, '#mkbox', /written to ASKS\.md at/);
 const asks2 = await Deno.readTextFile(BOOK + '/ASKS.md');
 assert(/— what to change from now on\n\nPlease write the meanings in capitals from now on\.\n$/.test(asks2), 'the ask is a dated entry in ASKS.md');
 await waitText(page, '#mkbox', /2 asks written so far/, 20000);
-assert(true, 'the panel counts the asks');
+assert(/2 asks written so far/.test(await textOf(page, '#mkbox')), 'the panel counts the asks');
 assert(/batch 2 of 2: chapter 2 assembled/.test(await agent('step', BOOK, MODEL)), 'the stand-in does its next batch');
 const notes = await Deno.readTextFile(BOOK + '/NOTES.md');
 assert(/ASKS\.md, [^\n]*about a chunk[^\n]*noted, and left/.test(notes) && /Please write the meanings in capitals[^\n]*done from batch 2 on/.test(notes),
@@ -474,7 +451,7 @@ assert(!/THE OLD MAN/.test(await Deno.readTextFile(BOOK + '/ch1.tex')), 'and the
 await page.click('#mkbox button:has-text("look at it now")');
 await waitText(page, 'main', /A CHILD CAME IN/, 90000);
 await waitText(page, '#mktocome', /Still being made/);
-assert(true, 'with every chapter of the table in, it says it is still being made');
+assert(/Still being made/.test(await textOf(page, '#mktocome')), 'with every chapter of the table in, it says it is still being made');
 // Parseh updated during the making
 const mk = JSON.parse(await Deno.readTextFile(BOOK + '/making.json'));
 await Deno.writeTextFile(BOOK + '/making.json', JSON.stringify({...mk, parseh: 'a0.1.0'}, null, 2));
@@ -1020,22 +997,14 @@ for (const [label, status, url] of DELIBERATE) {
 eq(rest, [], 'nothing else threw or logged an error');
 assert(!/Traceback/.test(logs.join('')), 'no server printed a traceback: ' + (logs.join('').match(/Traceback[\s\S]{0,600}/) || [''])[0]);
 eq(await py(['-c', OWN]), ownBefore, 'the checkout\'s books/ and config/ are exactly as they were');
-console.log('\n%d checks passed', passed);
 } catch (e) {
   failure = e;
 } finally {
   try { await browser.close(); } catch { /* gone */ }
-  for (const sv of servers) { try { sv.kill(); } catch { /* gone */ } }
-  // each server's exit waited for (its stop hooks write nothing after it), and only then its tree removed: a
-  // server still stopping while the tree goes left "Directory not empty"; one that will not stop is killed
-  for (const sv of servers) {
-    let t;
-    await Promise.race([sv.status, new Promise(r => { t = setTimeout(r, 15000); })]);
-    clearTimeout(t);
-    try { sv.kill('SIGKILL'); } catch { /* gone */ }
-    await sv.status;
-  }
+  // each server stopped and its exit waited for (its stop hooks write nothing after it), and only then the tree
+  // removed: a server still stopping while the tree goes left "Directory not empty"
+  for (const sv of servers) await sv.stop().catch(e => { if (!failure) failure = e; });
   if (!Deno.env.get('PARSEH_KEEP')) await Deno.remove(TMP, {recursive: true});
 }
-if (failure) { console.error(failure); Deno.exit(1); }
-Deno.exit(0);
+if (failure) failed(String(failure.stack || failure));
+done();
