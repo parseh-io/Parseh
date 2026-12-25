@@ -342,6 +342,13 @@ def _lemmas(code, form):
                     got += [(t.get("selection") or {}).get("lemma")]
                     got += [w.get("lemma") for w in t.get("words") or ()]
                     got += [c.get("lemma") for c in t.get("candidates") or ()]
+                    # a token of several syntactic words with a content word among them: the function words beside
+                    # it are its clitics, never the form's lemma (Italian insegnarvi is insegnare, never vi)
+                    ws = [w for w in t.get("words") or () if w.get("lemma")]
+                    content = {w["lemma"] for w in ws if (w.get("upos") or "").lower() in _CONTENT}
+                    if len(ws) > 1 and content:
+                        clitic = {w["lemma"] for w in ws if (w.get("upos") or "").lower() in _FUNCTION} - content
+                        got = [l for l in got if l not in clitic]
                     # each lemma's part of speech, as the analyzer says it: its syntactic word's, else a reading's
                     for w in list(t.get("words") or ()) + list(t.get("candidates") or ()):
                         if w.get("lemma") and w.get("upos"):
@@ -363,21 +370,29 @@ _VERBAL.update({p: False for p in ("noun", "propn", "name", "adj", "num", "pron"
                                    "sconj", "conj", "part", "adv", "intj")})
 
 
+# the content words and the function words, in the universal parts of speech
+_CONTENT = {"verb", "noun", "adj", "adv", "propn", "num"}
+_FUNCTION = {"pron", "det", "adp", "cconj", "sconj", "part", "aux"}
+
+
 def _as_analyzed(kind, c, lemma, upos, cands):
     """The candidates the analyzer's lemma meets, as the analyzer wrote it.  An entry written EXACTLY as the lemma
     (its marks, its case: Arabic بَاب, Turkish olmak) is the analyzer's word, and where there is one only it answers;
     the part of speech is the TOKEN's (a Turkish participle is a NOUN of the lemma olmak), so it never refuses that
     entry.  Where the lemma is met only through the fold (another vowelling, another case), an entry whose part of
     speech contradicts the analyzer's (the verb or not, _VERBAL) is another word: الحرب read as the noun حَرْب never
-    lands on the verb حَرَبَ."""
+    lands on the verb حَرَبَ.  Then, among what is left, the entries of the analyzer's own part of speech alone where
+    there are any."""
     n = lambda t: unicodedata.normalize("NFC", t or "")
     exact = [cd for cd in cands if n(cd["headword"]) == n(lemma)]
-    if exact:
-        return exact
     v = _VERBAL.get(upos or "")
-    if v is not None:
+    if not exact and v is not None:
         cands = [cd for cd in cands if _VERBAL.get(_pos_of(kind, c, cd, None)) in (None, v)]
-    return cands
+    cands = exact or cands
+    # among homographs, those of the analyzer's own part of speech first and alone (datemi: the verb dare, not the
+    # noun; glielo: the pronoun gli, not the article); where none is, all stay
+    same = [cd for cd in cands if upos and _pos_of(kind, c, cd, None) == _POS_AS_ENGINE.get(upos, upos)]
+    return same or cands
 
 
 def _pointed(code, key, kind, x, c, cands):

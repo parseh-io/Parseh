@@ -415,5 +415,41 @@ class TheAnalyzersLemmaAsItWritesIt(Own):
         self.assertEqual(self.heads("الأخطار", "خَطَر", ""), ["خَطَرَ", "خَطِر"])
 
 
+class AContentWordBeforeItsClitics(Own):
+    """Italian insegnarvi is insegnare with the clitic vi, never vi; Catalan etiquetar-hi is etiquetar, never hi (the
+    read of 12-25).  Where the analyzer reads one token as several syntactic words and one of them is a content word
+    (a verb, a noun, an adjective, an adverb, a name), the function words beside it are not the form's lemma; and
+    among the entries the lemma meets, those of the analyzer's own part of speech come first (datemi: the verb dare,
+    not the noun; glielo: the pronoun gli, not the article)."""
+
+    def setUp(self):
+        super().setUp()
+        w = owndict.Writer(owndict.path_for("it.wiktionary"), "it")
+        for word, pos in (("vi", "adv"), ("vi", "pron"), ("gli", "det"), ("gli", "pron"), ("dare", "noun"),
+                          ("dare", "verb"), ("mi", "pron")):
+            w.add({"word": word, "pos": pos, "senses": [sense("Senso.")]})
+        w.close({"name": "Italian Wiktionary", "rules": "3", "language": "it"})
+
+    def found(self, form, words):
+        import analyzer
+        resolve._LEMMAS.clear()
+        resolve._UPOS.clear()
+        tok = {"selection": None, "candidates": [], "words": [{"lemma": l, "upos": u} for l, u in words]}
+        with mock.patch.object(analyzer, "available", return_value=True), \
+             mock.patch.object(analyzer, "analyze", return_value=None), \
+             mock.patch.object(analyzer, "to_plain", return_value={"tokens": [tok]}), \
+             mock.patch.object(resolve, "_engine_form_heads", return_value=[]):
+            return [(c["headword"], resolve._pos_of("own", owndict._open("it")[0][1], c, None))
+                    for c in resolve.find("it", form, sources=["it.wiktionary"])
+                    if c["how"][0]["step"] == "analyzer"]
+
+    def test_the_clitic_is_not_the_forms_lemma(self):
+        self.assertEqual(self.found("insegnarvi", [("insegnarre", "VERB"), ("vi", "PRON")]), [])
+
+    def test_the_analyzers_part_of_speech_first(self):
+        self.assertEqual(self.found("datemi", [("dare", "VERB"), ("mi", "PRON")]), [("dare", "verb")])
+        self.assertEqual(self.found("glielo", [("gli", "PRON"), ("lo", "PRON")]), [("gli", "pron")])
+
+
 if __name__ == "__main__":
     unittest.main()
