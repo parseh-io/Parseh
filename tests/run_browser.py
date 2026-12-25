@@ -2,11 +2,19 @@
 """RUN THE BROWSER SUITES BY TIER, EACH IN A COPY OF THE CHECKOUT (a0.8.7 tests rework, B4).
 
     python3 tests/run_browser.py --tier gate|full|timing|installed|lint [--slots 4] [--only a,b] [--list]
-                                 [--timeout 900] [--out DIR] [--root CHECKOUT] [--parts dict:fa,analysis:fa]
+                                 [--timeout 900] [--out DIR] [--root CHECKOUT] [--setup bare|full]
+                                 [--parts dict:fa,analysis:fa]
 
-THE TWO SET-UPS.  Bare (no --parts): the copies hold only what git and copy-ignored.txt give, no dictionary, analyzer
-or model, and a suite that needs one says SKIP.  Full (--parts): each named part of tests/parts.py's kept copies
-(PARSEH_TEST_PARTS) is copied into every copy at its own place before the first suite; the record says which.
+THE TWO SET-UPS (one shape with tests/run.py, the coordinator's ruling 12-25).  `--setup bare|full` declares the
+set-up of the checkout the run is started in (--root): a throwaway copy laid as a first install (bare) or as the
+owner's computer (full).  The runner reads what that copy has installed (tests/setups.py: dict/<code>.db, analysis/,
+stt/, sentmodel/, glossmodel/, corpus/, mt/), refuses a declaration it does not match (exit 2, nothing run), writes
+the set-up and what it found into the record, names it on every line it prints, and LINKS each of those installs into
+every slot copy at its own place (a link, never a copy: a suite that writes there writes into the laid copy, which is
+why a set-up is a throwaway copy, never a worktree).  Without --setup the copies hold only what git and
+copy-ignored.txt give, no dictionary, analyzer or model, and a suite that needs one says SKIP.  --parts is the other
+way to give the copies parts (each named part of tests/parts.py's kept copies, PARSEH_TEST_PARTS, copied in); it is
+not a set-up of its own and is refused beside --setup.
 
 Its tests: tests/test_run_browser.py.  The tiers (TODOs/PROMPT-a0.8.7-tests-rework.md, section 4; tests/lib/tiers.json):
   lint       tests/lib/browserlint.py over tests/*.mjs (seconds); red on any finding
@@ -98,6 +106,20 @@ def load_lint(root):
     return browserlint
 
 
+def load_setups(root):
+    """tests/setups.py of the run's checkout (tests-py's: what a copy has installed, and what a set-up must hold)."""
+    import importlib.util
+    for d in (Path(root) / "tests", HERE):
+        f = d / "setups.py"
+        if f.exists():
+            sys.path.insert(0, str(d))
+            spec = importlib.util.spec_from_file_location("setups", f)
+            mod = importlib.util.module_from_spec(spec)
+            spec.loader.exec_module(mod)
+            return mod
+    raise SystemExit("--setup: no tests/setups.py in the checkout")
+
+
 def choose(root, tier, only=None):
     """(the suites of the tier, in order; what is left out and why)."""
     root = Path(root)
@@ -169,10 +191,13 @@ def slot_lock(alone, slots):
 class Copy:
     """One slot's copy of the checkout: made once, put back to pristine before each suite."""
 
-    def __init__(self, root, where, commit, keep, parts=None):
+    def __init__(self, root, where, commit, keep, parts=None, links=None):
         self.root, self.path, self.commit = Path(root), Path(where), commit
         git(self.root, "worktree", "add", "-q", "--detach", str(self.path), commit)
         self.keep, self.src = [], {}
+        # the declared set-up's installs (--setup): each linked to its place, put back if a suite took it away
+        self.links = dict(links or {})
+        self._link()
         # the installed parts of the full set-up (--parts): each unit copied from the tests' kept copies to its place
         # in the copy, and kept like the ignored files (put back if a suite changed it, never counted as left)
         for rel, base in (parts or {}).items():
@@ -189,6 +214,18 @@ class Copy:
             self.keep.append(rel)
         self.kept = self._hash_keep()
 
+    def _link(self):
+        for rel, target in self.links.items():
+            at = self.path / rel
+            if at.is_symlink() and os.readlink(at) == target:
+                continue
+            if at.is_symlink() or at.is_file():
+                at.unlink()
+            elif at.is_dir():
+                shutil.rmtree(at)
+            at.parent.mkdir(parents=True, exist_ok=True)
+            at.symlink_to(target, target_is_directory=os.path.isdir(target))
+
     def _hash_keep(self):
         import hashlib
         out = {}
@@ -201,9 +238,10 @@ class Copy:
     def reset(self):
         git(self.path, "reset", "-q", "--hard", self.commit)
         args = ["clean", "-qffdx"]
-        for rel in self.keep:
+        for rel in list(self.keep) + list(self.links):
             args += ["-e", "/" + rel.rstrip("/")]
         git(self.path, *args)
+        self._link()
         if self._hash_keep() != self.kept:            # a suite rewrote a kept file: copy it again
             for rel in self.keep:
                 src, dst = self.src.get(rel, self.root) / rel, self.path / rel
@@ -236,7 +274,7 @@ class Copy:
             path = line[3:].strip().strip('"')
             if "__pycache__" in path.split("/") or path.endswith(".pyc"):
                 continue
-            if any(path == k.rstrip("/") or path.startswith(k.rstrip("/") + "/") for k in self.keep):
+            if any(path == k.rstrip("/") or path.startswith(k.rstrip("/") + "/") for k in list(self.keep) + list(self.links)):
                 continue
             moved.append(f"{path}: {'appeared' if line.startswith(('??', '!!')) else 'changed'}")
         if self._hash_keep() != self.kept:
@@ -336,10 +374,13 @@ def main(argv=None):
     ap.add_argument("--timeout", type=int, default=900, help="seconds a suite may take (tiers.json 'slow' multiplies it)")
     ap.add_argument("--out", default="")
     ap.add_argument("--root", default=str(HERE.parent))
+    ap.add_argument("--setup", choices=["bare", "full"], default=None,
+                    help="the set-up of the copy the run is started in: refused where the copy does not match")
     ap.add_argument("--parts", default="", help="the full set-up: kind:what,... copied into each copy from "
                                                  "PARSEH_TEST_PARTS (tests/parts.py); the bare set-up has none")
     a = ap.parse_args(argv)
     root = Path(a.root).resolve()
+    tag = f"[{a.setup}] " if a.setup else ""
 
     if a.tier == "lint":
         lint = load_lint(root)
@@ -366,6 +407,24 @@ def main(argv=None):
     keepfile = root / "tests" / "lib" / "copy-ignored.txt"
     keep = [l.strip() for l in keepfile.read_text().splitlines() if l.strip() and not l.startswith("#")] if keepfile.exists() else []
     parts, part_names = {}, [n for n in a.parts.split(",") if n]
+    links, probed = {}, None
+    if a.setup:
+        if part_names:
+            print(f"{tag}--parts beside --setup: the set-up is the copy's own installs; lay the copy, then run in it")
+            return 2
+        setups = load_setups(root)
+        probed = setups.probe_checkout(root)              # the copy's own installs, never a parts folder
+        wrong = setups.problems(a.setup, probed)
+        print(f"{tag}setup {a.setup}: {setups.say(probed)}", flush=True)
+        if wrong:
+            for line in wrong:
+                print(f"{tag}NOT {a.setup.upper()}: {line}", flush=True)
+            return 2
+        for p in sorted((root / "dict").glob("*.db")):
+            links[p.relative_to(root).as_posix()] = os.path.realpath(p)
+        for d in setups.INSTALLED:
+            if setups._full(root / d):
+                links[d] = os.path.realpath(root / d)
     if part_names:
         folder = Path(os.environ.get("PARSEH_TEST_PARTS") or "")
         man = folder / "parts.json"
@@ -395,7 +454,8 @@ def main(argv=None):
            "host": {"cpus": os.cpu_count(), "load": load, "system": platform.system()},
            "started": datetime.datetime.now().astimezone().isoformat(timespec="seconds"), "seconds": None,
            "checkout": None, "left_out": [left_entry(t) for t in left], "items": [],
-           "alone": alone, "slots": slots, "setup": {"parts": part_names} if part_names else {"parts": []}}
+           "alone": alone, "slots": slots,
+           "setup": {"name": a.setup, "probe": probed, "parts": []} if a.setup else {"parts": part_names}}
     # the checkout the run was started from, compared whole: the suites run in copies, so it must not change at all
     guard = Copy.__new__(Copy)
     guard.path, guard.keep, guard.kept = root, [], None
@@ -434,7 +494,7 @@ def main(argv=None):
                     return
                 with slot_lock(alone, a.slots if not alone else 1):
                     if copy is None:
-                        copy = Copy(root, out / f"copy{n}", commit, keep, parts)
+                        copy = Copy(root, out / f"copy{n}", commit, keep, parts, links)
                         with lock:
                             copies.append(copy)
                     t = a.timeout * float(tiers.get("slow", {}).get(name, 1))
@@ -443,7 +503,7 @@ def main(argv=None):
                 with lock:
                     rows.append(row)
                     rec["items"].append(row)
-                    print(f"{row['status']:8} {row['seconds']:7.1f}s  {name}" +
+                    print(f"{tag}{row['status']:8} {row['seconds']:7.1f}s  {name}" +
                           (f"  ({row['skips'][0]['reason']})" if row["skips"] else "") +
                           (f"  checkout: {'; '.join(row['checkout'])}" if row["checkout"] else ""), flush=True)
         finally:
@@ -498,6 +558,7 @@ def main(argv=None):
         lines.append("THE CHECKOUT THE RUN STARTED FROM CHANGED: " + "; ".join(changed))
     if invalid:
         lines.append("THE RECORD IS NOT VALID (tests/testrecord.py): " + "; ".join(invalid))
+    lines = [tag + l for l in lines]                  # the set-up named on every line, as tests/run.py does
     (out / "summary.txt").write_text("\n".join(lines) + "\n", encoding="utf-8")
     print("\n".join(lines))
     if count("fail", "error", "timeout") or changed or invalid:

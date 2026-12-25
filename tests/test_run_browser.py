@@ -121,6 +121,47 @@ class Runner(unittest.TestCase):
         p, rec = self.run_tier("--tier", "full", "--only", "socketpath", "--slots", "1")
         self.assertEqual(rec[1]["status"], "pass", Path(rec[1]["log"]).read_text())
 
+    def lay(self, *folders):
+        """The checkout laid as a set-up: a dictionary in dict/ and each named installed folder with a file in it."""
+        with open(self.repo / ".gitignore", "a") as f:
+            f.write("dict/*.db\nanalysis/\nsentmodel/\nmt/\n")
+        (self.repo / "dict").mkdir(exist_ok=True)
+        (self.repo / "dict" / ".gitkeep").write_text("")
+        (self.repo / "tests" / "seesparts.mjs").write_text(
+            "const t = Deno.readTextFileSync('dict/xx.db');\n"
+            "if (t !== 'the dictionary') throw new Error('FAIL: ' + t);\n"
+            "for (const d of Deno.args.length ? [] : ['analysis']) { try { Deno.statSync(d + '/m'); } catch { console.log('SKIP: no ' + d); Deno.exit(77); } }\n"
+            "console.log('  ok the parts are here');\n")
+        subprocess.run(["git", "add", "-A"], cwd=self.repo, check=True, env=GIT_ENV)
+        subprocess.run(["git", "commit", "-qm", "laid"], cwd=self.repo, check=True, env=GIT_ENV)
+        (self.repo / "dict" / "xx.db").write_text("the dictionary")
+        for d in folders:
+            (self.repo / d).mkdir()
+            (self.repo / d / "m").write_text("a model")
+
+    def test_a_declared_setup_the_copy_does_not_match_runs_nothing(self):
+        self.lay("analysis")
+        p, rec = self.run_tier("--tier", "full", "--only", "seesparts", "--setup", "bare")
+        self.assertEqual(p.returncode, 2, p.stdout + p.stderr)
+        self.assertIn("[bare] NOT BARE: the analyzer is in it", p.stdout)
+        self.assertEqual(rec, [{}], "nothing ran, no record")
+        p, rec = self.run_tier("--tier", "full", "--only", "seesparts", "--setup", "full")
+        self.assertEqual(p.returncode, 2, p.stdout + p.stderr)
+        self.assertIn("[full] NOT FULL: the sentence model is not in it", p.stdout)
+        p, rec = self.run_tier("--tier", "full", "--only", "seesparts", "--setup", "full", "--parts", "dict:xx")
+        self.assertEqual(p.returncode, 2, "--parts is no second set-up beside --setup")
+
+    def test_a_declared_setup_is_linked_into_every_copy_and_recorded(self):
+        self.lay("analysis", "sentmodel", "mt")
+        p, rec = self.run_tier("--tier", "full", "--only", "seesparts", "--setup", "full", "--slots", "1")
+        self.assertEqual(p.returncode, 0, p.stdout + p.stderr)
+        self.assertEqual(rec[1]["status"], "pass", Path(rec[1]["log"]).read_text())
+        self.assertEqual(rec[0]["setup"]["name"], "full")
+        self.assertEqual(rec[0]["setup"]["probe"]["kinds"]["dict"], ["xx"])
+        self.assertTrue(all(l.startswith("[full] ") for l in p.stdout.splitlines() if l.strip()), p.stdout)
+        self.assertEqual(rec[1]["checkout"], [], "the links are the set-up's, never what a suite left")
+        self.assertEqual((self.repo / "dict" / "xx.db").read_text(), "the dictionary")
+
     def test_the_full_tier_says_each_verdict_truly(self):
         p, rec = self.run_tier("--tier", "full", "--slots", "2", "--timeout", "4")
         head, rows = rec[0], {r["short"]: r for r in rec[1:]}
