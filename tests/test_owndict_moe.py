@@ -129,6 +129,24 @@ class Ministry(Own):
                 self.assertEqual([e["source"] for e in owndict.entries("zh", "想", quoted=True, usual_first=True)],
                                  ["zh.moe"], reader)
 
+
+class OneCredit(unittest.TestCase):
+    """owndict.credit(key): the one function a bundle, a pack or an export asks for a source's credit (the pages
+    lane, 12-25), its words as lib/languages.json gives them, never a copy of the strings."""
+
+    def test_a_key_or_an_entry_id_gives_the_record_s_credit_and_nothing_else_does(self):
+        for code, name in (("zh", "moe"), ("zh", "wiktionary"), ("fa", "wiktionary")):
+            x = owndict.declared("%s.%s" % (code, name))[1]
+            want = dict({k: v for k, v in x["credit"].items() if k in ("by", "home", "licence", "note") and v},
+                        key="%s.%s" % (code, name), name=x["name"])
+            self.assertEqual(owndict.credit("%s.%s" % (code, name)), want)
+            self.assertEqual(owndict.credit("%s.%s:12" % (code, name)), want)
+        self.assertEqual(owndict.credit("zh.moe")["licence"], "CC BY-ND 3.0 TW")
+        for other in ("en", "bilingual", "corpus", "", None, "zh.nosuch", "zh"):
+            self.assertIsNone(owndict.credit(other), other)
+        owndict.credit("zh.moe")["by"] = "changed"
+        self.assertNotEqual(owndict.credit("zh.moe")["by"], "changed")
+
 class CarriedWholeOrNotAtAll(unittest.TestCase):
     """The coordinator's ruling of 12-25 (the owner may change it: the rights are his): a Ministry entry is never cut,
     reworded, merged or translated where it is stored or sent; a pack, an export or a synced record carries it whole

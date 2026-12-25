@@ -169,6 +169,23 @@ def declared(key):
     return code, None
 
 
+def credit(key):
+    """THE ONE CREDIT OF AN OWN SOURCE, for whatever carries its text or points into it (a bundle's glossing.json, a
+    pack, an export): {"key", "name", "by", "home", "licence", "note"} exactly as lib/languages.json gives them, for
+    a source key ("fa.wiktionary") or an entry id a kept sense carries ("fa.wiktionary:12"); None for anything that is
+    not a declared own source ("en", "bilingual", "corpus", a typo).  A copy: changing it changes nothing here."""
+    head = (key or "").partition(":")[0]
+    if "." not in head:
+        return None
+    _code, x = declared(head)
+    if x is None:
+        return None
+    c = x.get("credit") or {}
+    out = {"key": head, "name": x.get("name") or head}
+    out.update({k: c[k] for k in ("by", "home", "licence", "note") if c.get(k)})
+    return out
+
+
 def languages_with():
     return sorted(c for c in languages.LANGS if _declared(c))
 
