@@ -29,66 +29,19 @@
 // Run:  CHROME_BIN=... PARSEH_PYTHON=python3 deno run --allow-all tests/your_prompts.mjs
 //   PROMPTS_WHO=computer (or phone) runs one device; SECTIONS=ah runs only those; SHOTS=<dir> saves the screenshots.
 import {chromium} from 'npm:playwright-core@1.52.0';
+import { assert, eq, has, lacks, check, until, failed, done } from './lib/check.mjs';
+import { startServer } from './lib/server.mjs';
 
 const root = await Deno.realPath(new URL('..', import.meta.url));
 const python = Deno.env.get('PARSEH_PYTHON') || 'python3';
 const SHOTS = Deno.env.get('SHOTS') || '';
 const who = (Deno.env.get('PROMPTS_WHO') || 'computer,phone').split(',');
 const only = (Deno.env.get('SECTIONS') || '').toLowerCase();
-let passed = 0;
-const failures = [];
-const assert = (v, m) => { if (!v) throw Error('FAIL: ' + m); passed++; console.log('  ok', m); };
-const eq = (a, b, m) => assert(JSON.stringify(a) === JSON.stringify(b), `${m} (got ${JSON.stringify(a)}, want ${JSON.stringify(b)})`);
-const has = (text, part, m) => assert(text.includes(part), `${m} (wanted ${JSON.stringify(part)} in ${JSON.stringify(text.slice(0, 300))})`);
-const lacks = (text, part, m) => { if (text.includes(part)) throw Error(`FAIL: ${m} (found ${JSON.stringify(part)})`); passed++; console.log('  ok', m); };
 const sleep = ms => new Promise(r => setTimeout(r, ms));
-async function until(fn, what, ms = 20000) {
-  const end = Date.now() + ms;
-  for (;;) {
-    let v;
-    try { v = await fn(); } catch (_) { v = false; }
-    if (v) return v;
-    if (Date.now() > end) throw Error('FAIL: timed out: ' + what);
-    await sleep(60);
-  }
-}
-
+// tests/prompts_harness.py says READY {json} itself and answers commands on stdin: the launcher speaks to it
 async function startHarness() {
-  const proc = new Deno.Command(python, {args: [root + '/tests/prompts_harness.py'], cwd: root,
-                                         stdin: 'piped', stdout: 'piped', stderr: 'piped'}).spawn();
-  const log = [];
-  (async () => {
-    const r = proc.stderr.pipeThrough(new TextDecoderStream()).getReader();
-    for (;;) { const {value, done} = await r.read(); if (done) break; log.push(value); }
-  })();
-  const lines = [], waiting = [];
-  let buf = '';
-  const reader = proc.stdout.pipeThrough(new TextDecoderStream()).getReader();
-  (async () => {
-    for (;;) {
-      const {value, done} = await reader.read();
-      if (done) break;
-      buf += value;
-      let at;
-      while ((at = buf.indexOf('\n')) >= 0) {
-        const line = buf.slice(0, at); buf = buf.slice(at + 1);
-        if (waiting.length) waiting.shift()(line); else lines.push(line);
-      }
-    }
-  })();
-  const next = () => new Promise(res => { if (lines.length) res(lines.shift()); else waiting.push(res); });
-  const ready = await Promise.race([next(), sleep(60000).then(() => 'TIMEOUT')]);
-  if (!ready.startsWith('READY ')) throw Error('harness did not start: ' + ready + '\n' + log.join(''));
-  const info = JSON.parse(ready.slice(6));
-  const writer = proc.stdin.getWriter();
-  const enc = new TextEncoder();
-  const send = async cmd => {
-    await writer.write(enc.encode(JSON.stringify(cmd) + '\n'));
-    const got = await next();
-    if (!got.startsWith('OK')) throw Error('harness: ' + got);
-    return got.length > 3 ? JSON.parse(got.slice(3)) : null;
-  };
-  return {info, send, log, stop: async () => { try { proc.kill('SIGTERM'); } catch (_) {} await proc.status; }};
+  const srv = await startServer({harness: 'tests/prompts_harness.py', ready: 'READY', ms: 60000});
+  return {info: srv.info, send: srv.send, log: srv.log, stop: () => srv.stop()};
 }
 
 const tmpdir = await Deno.makeTempDir({prefix: 'parseh-your-prompts-'});
@@ -123,7 +76,7 @@ async function suite(h) {
     const section = async (title, fn) => {
       if (only && !only.includes(title[0])) return;
       console.log(title);
-      try { await fn(); } catch (e) { failures.push(`${title}: ${e.message}`); console.log('  ' + e.message); }
+      try { await fn(); } catch (e) { failed(`${title}: ${e.message}`); }
     };
     const shot = async (s, n) => { if (SHOTS) await s.page.screenshot({path: `${SHOTS}/prompts-${s.name}-${n}.png`, fullPage: true}); };
     const door = async s => { await s.page.goto(s.origin + '/settings/prompts/'); await s.page.waitForSelector('#pr section'); };
@@ -404,7 +357,7 @@ async function suite(h) {
         worst.sort((x, y) => x[0] - y[0]);
         return worst[0];
       });
-      const soft = (v, m) => { if (v) { passed++; console.log('  ok', m); } else { failures.push(`i) ${m}`); console.log('  FAIL:', m); } };
+      const soft = (v, m) => check(v, `i) ${m}`);
       for (const s of Object.values(seat)) {
         for (const w of [1280, 390]) {
           await s.page.setViewportSize({width: w, height: w === 390 ? 844 : 900});
@@ -560,8 +513,7 @@ async function suite(h) {
     });
 
     for (const s of Object.values(seat)) {
-      if (s.errors.length) failures.push(`${s.name}: the page had errors: ${s.errors.slice(0, 3).join(' | ')}`);
-      else { passed++; console.log(`  ok ${s.name}: no page error, no console error, no failed request`); }
+      check(!s.errors.length, `${s.name}: no page error, no console error, no failed request`, s.errors.slice(0, 3));
     }
   } finally {
     await browser.close();
@@ -572,9 +524,7 @@ const h = await startHarness();
 try {
   await suite(h);
 } finally {
-  await h.stop();
+  try { await h.stop(); } catch (e) { failed(String(e.message || e)); }
   await Deno.remove(tmpdir, {recursive: true}).catch(() => {});
 }
-console.log(`\n${passed} ok, ${failures.length} FAIL`);
-for (const f of failures) console.log('FAIL: ' + f);
-Deno.exit(failures.length ? 1 : 0);
+done();

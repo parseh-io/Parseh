@@ -22,30 +22,20 @@
 
      deno run --allow-all tests/words_pack_computers.mjs        (CHROME_BIN, PARSEH_PYTHON; WPC_SHOTS=<dir> keeps the shots) */
 import { chromium } from 'npm:playwright-core@1.52.0';
+import { check, until, failed, done } from './lib/check.mjs';
+import { startServer } from './lib/server.mjs';
 
 const root = await Deno.realPath(new URL('..', import.meta.url));
 Deno.chdir(root);
 const PY = Deno.env.get('PARSEH_PYTHON') || 'python3';
 const TMP = await Deno.makeTempDir({prefix: 'parseh-wpc-'});
 const SHOTS = Deno.env.get('WPC_SHOTS') || '';
-let passed = 0;
-const failed = [];
-const check = (v, m) => { if (v) { passed++; console.log('  ok', m); } else { failed.push(m); console.log('  FAIL', m); } };
 const sleep = ms => new Promise(r => setTimeout(r, ms));
-function freePort() {
-  const l = Deno.listen({hostname: '127.0.0.1', port: 0});
-  const p = l.addr.port;
-  l.close();
-  return p;
-}
-function start(name) {
-  const tree = `${TMP}/${name}`, port = freePort();
-  Deno.mkdirSync(tree);
-  const proc = new Deno.Command(PY, {args: ['tests/sync_harness.py', 'serve', tree, String(port)],
-    env: {PARSEH_PARENT_PID: String(Deno.pid)}, stdout: 'null',
-    stderr: 'piped'}).spawn();
-  proc.stderr.pipeTo(Deno.openSync(`${TMP}/${name}.err`, {write: true, create: true}).writable);
-  return {name, tree, port, proc};
+// an install of tests/sync_harness.py in a tree of its own, by the launcher (its log keeps the stderr)
+async function start(name) {
+  const srv = await startServer({harness: 'tests/sync_harness.py', args: ['serve', '{tree}', '{port}'],
+                                 env: {PARSEH_PARENT_PID: String(Deno.pid)}, keep: !!Deno.env.get('KEEP_WPC')});
+  return {name, tree: srv.tree, port: srv.port, srv};
 }
 async function call(inst, method, route, body) {
   const r = await fetch(`http://127.0.0.1:${inst.port}${route}`, method === 'GET' ? {} : {method: 'POST',
@@ -58,16 +48,7 @@ async function up(inst) {
     catch (_) { /* not yet */ }
     await sleep(300);
   }
-  throw new Error(inst.name + ' never came up: ' + TMP);
-}
-async function until(test, ms, what) {
-  const end = Date.now() + ms;
-  for (;;) {
-    const got = await test().catch(() => null);
-    if (got) return got;
-    if (Date.now() > end) throw Error('waited ' + ms + ' ms for ' + what);
-    await sleep(300);
-  }
+  throw new Error(inst.name + ' never came up: ' + inst.tree);
 }
 async function py(args) {
   const out = await new Deno.Command(PY, {args, stdout: 'piped', stderr: 'piped'}).output();
@@ -80,12 +61,11 @@ async function syncB() {
   const st = async () => (((await call(B, 'POST', '/settings/api/devices/overview')).j.status || {}).partners || {})[aId] || {};
   const before = (await st()).last_ok || 0;
   await call(B, 'POST', '/settings/api/devices/sync-now', {partner: aId});
-  await until(async () => { const s = await st(); return (s.last_ok || 0) !== before && s.state !== 'running'; },
-    60000, "B's sync with A to end");
+  await until(async () => { const s = await st(); return (s.last_ok || 0) !== before && s.state !== 'running'; }, "B's sync with A to end", {ms: 60000});
 }
 
-const A = start('A');
-const B = start('B');
+const A = await start('A');
+const B = await start('B');
 let browser, aId;
 try {
   await up(A); await up(B);
@@ -100,8 +80,7 @@ try {
   const PACK = `${B.tree}/corpus/it-en.words.db`;
 
   await syncB();
-  const s0 = await until(async () => { const s = await state(B); return s.offers && s.offers.length ? s : null; }, 30000,
-    "B's pair state to list A's offer");
+  const s0 = await until(async () => { const s = await state(B); return s.offers && s.offers.length ? s : null; }, "B's pair state to list A's offer", {ms: 30000});
   check(!s0.device && s0.offers[0].id === aId, 'B is a computer, and its pair state lists A as offering the pack');
   // A's name as B's partners' list says it (both installs of this harness carry this machine's host name)
   const AN = s0.offers[0].name;
@@ -135,7 +114,7 @@ try {
     if (form === 'phone') { await page.close(); continue; }
     // b
     await get.click();
-    await until(async () => exists(PACK), 30000, 'the pack on B');
+    await until(async () => exists(PACK), 'the pack on B', {ms: 30000});
     await page.waitForSelector('[data-pack-state="current"]', {timeout: 20000});
     const ready = await page.locator('[data-pack-state="current"]').innerText();
     check(ready.startsWith('Ready, built on ' + AN + ' and fetched'), 'the card says where it came from: ' + ready);
@@ -146,8 +125,7 @@ try {
     const before = (await state(B)).pack.words;
     await py(['tests/app_device.py', 'words-pack', `${A.tree}/corpus/it-en.words.db`, '2']);
     await syncB();
-    const after = await until(async () => { const s = await state(B); return s.pack.words === before + 2 ? s : null; }, 30000,
-      "A's newer pack on B");
+    const after = await until(async () => { const s = await state(B); return s.pack.words === before + 2 ? s : null; }, "A's newer pack on B", {ms: 30000});
     check(after.pack.state === 'current' && after.pack.fetched_from_id === aId, "the next sync brought A's newer pack, unasked");
     // c2 (a0.8.3, the brief's section 3): the pack A made was built by older rules (its meta `rules`, carried inside
     // it) and A offers nothing newer: B, a computer, can build it again from sentences of its own -- the page says why
@@ -187,7 +165,7 @@ try {
     check(exists(PACK), 'Keep it leaves the pack');
     await page.click('[data-wd-pack-delete]');
     await page.locator('[data-wd-pack-delete-go]').click();
-    await until(async () => !exists(PACK), 10000, 'the pack gone');
+    await until(async () => !exists(PACK), 'the pack gone', {ms: 10000});
     check(!exists(PACK), 'Delete it removes the pack');
     check(exists(SCHED), "a word's progress stays");
     await page.waitForSelector('[data-status] [data-wd-get]', {timeout: 20000});
@@ -200,12 +178,10 @@ try {
   }
   check(errors.length === 0, 'no error in the pages: ' + errors.join(' / '));
 } catch (e) {
-  failed.push(String(e && e.stack || e));
-  console.log('  FAIL', e);
+  failed(String(e && e.stack || e));
 } finally {
   if (browser) await browser.close();
-  for (const i of [A, B]) { try { i.proc.kill('SIGTERM'); await i.proc.status; } catch (_) { /* gone */ } }
+  for (const i of [A, B]) { try { await i.srv.stop(); } catch (e) { failed(String(e.message || e)); } }
   if (!Deno.env.get('KEEP_WPC')) await Deno.remove(TMP, {recursive: true}).catch(() => {});
 }
-console.log(`\n${passed} passed, ${failed.length} failed`);
-Deno.exit(failed.length ? 1 : 0);
+done();

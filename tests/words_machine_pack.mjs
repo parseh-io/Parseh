@@ -22,19 +22,9 @@
 
      deno run --allow-all tests/words_machine_pack.mjs        (CHROME_BIN, PARSEH_PYTHON) */
 import { startDevice } from './lib/applaunch.mjs';
+import { assert, until, failed, done } from './lib/check.mjs';
 
 const sleep = ms => new Promise(r => setTimeout(r, ms));
-let n = 0;
-function check(value, words) { if (!value) throw Error('FAIL: ' + words); n++; console.log('ok - ' + words); }
-async function until(test, ms, what) {
-  const end = Date.now() + ms;
-  for (;;) {
-    const got = await test().catch(() => null);
-    if (got) return got;
-    if (Date.now() > end) throw Error('FAIL: waited ' + ms + ' ms for ' + what);
-    await sleep(250);
-  }
-}
 async function py(args) {
   const out = await new Deno.Command(Deno.env.get('PARSEH_PYTHON') || 'python3', {args, stdout: 'piped', stderr: 'piped'}).output();
   if (!out.success) throw Error(new TextDecoder().decode(out.stderr));
@@ -57,7 +47,7 @@ const PB = 'https://127.0.0.1:' + dev.partnerPort;
 let desk;
 try {
   await py(['tests/app_device.py', 'words-pack', PT + '/corpus/it-en.words.db', '0', 'solo']);
-  check((await dev.pair()).body.ok, 'paired the device with the computer');
+  assert((await dev.pair()).body.ok, 'paired the device with the computer');
   const PC = (await dev.partnerPost('/settings/api/devices/state')).body.this.name;
   async function syncNow() {
     const before = Date.now() / 1000;
@@ -67,7 +57,7 @@ try {
       const st = (await dev.devicePost('/settings/api/devices/overview')).body.status;
       const ps = Object.values((st && st.partners) || {});
       return ps.length && ps.every(p => p.state !== 'running' && (p.last_ok || 0) >= before) ? ps[0] : null;
-    }, 120000, 'a sync to its end');
+    }, 'a sync to its end', {ms: 120000});
   }
   await syncNow();
 
@@ -84,12 +74,12 @@ try {
   const card = page.locator('[data-wd-machine-card]');
   await card.waitFor();
   if (!(await card.evaluate(e => e.open))) await card.locator('summary').click();
-  check(await page.locator('[data-wd-pack-machine]').getAttribute('data-wd-pack-machine') === 'none',
+  assert(await page.locator('[data-wd-pack-machine]').getAttribute('data-wd-pack-machine') === 'none',
     'the device: the pack carries no machine reading -- ' + await page.locator('[data-wd-pack-machine]').innerText());
-  check(/made on the computer that assembles the pack( \(.+\))?, and come with it/.test(await page.locator('[data-wd-pack-machine-where]').innerText()),
+  assert(/made on the computer that assembles the pack( \(.+\))?, and come with it/.test(await page.locator('[data-wd-pack-machine-where]').innerText()),
     'and it says where they are made');
-  check(await page.locator('[data-wd-machine-make]').count() === 0, 'nothing offered on the device');
-  check(!(await page.evaluate(() => window.ParsehMT ? ParsehMT.has('it', 'en') : null)), 'the device has no translator for it-en');
+  assert(await page.locator('[data-wd-machine-make]').count() === 0, 'nothing offered on the device');
+  assert(!(await page.evaluate(() => window.ParsehMT ? ParsehMT.has('it', 'en') : null)), 'the device has no translator for it-en');
 
   /* ---------------- b: the computer makes them ---------------- */
   console.log('b  the computer makes them');
@@ -106,35 +96,35 @@ try {
   };
   await openCard();
   const none = await desk.locator('[data-wd-machine-card]').innerText();
-  check(/carries no machine’s reading of its 3 sentences nobody translated/.test(none), 'the computer: no readings, of 3 sentences -- ' + none);
+  assert(/carries no machine’s reading of its 3 sentences nobody translated/.test(none), 'the computer: no readings, of 3 sentences -- ' + none);
   const make = desk.locator('[data-wd-machine-make]');
-  check(await make.innerText() === 'Make the machine’s readings with ' + NAME + ' · 3 sentences',
+  assert(await make.innerText() === 'Make the machine’s readings with ' + NAME + ' · 3 sentences',
     'its own button says what it does, with whom, and how many: ' + await make.innerText());
   // THE MEMORY RULE: refused, in words, with Start again
   await Deno.writeTextFile(CTL + '/short', '1');
   await make.click();
   const piece = desk.locator('[data-wd-machine-tasks] .ptask');
-  await until(async () => (await piece.getAttribute('data-task-state')) === 'stopped', 20000, 'the refusal');
+  await until(async () => (await piece.getAttribute('data-task-state')) === 'stopped', 'the refusal', {ms: 20000});
   const refused = await piece.innerText();
-  check(/needs about 3\.0 GB of memory/.test(refused) && /What was read is kept: Start again goes on from there/.test(refused),
+  assert(/needs about 3\.0 GB of memory/.test(refused) && /What was read is kept: Start again goes on from there/.test(refused),
     'short memory: said in words -- ' + refused.replace(/\s+/g, ' '));
-  check(await piece.locator('button', {hasText: 'Start again'}).count() === 1, 'with Start again');
+  assert(await piece.locator('button', {hasText: 'Start again'}).count() === 1, 'with Start again');
   await Deno.remove(CTL + '/short');
   // STOP between two sentences
   await Deno.writeTextFile(CTL + '/delay', '1.5');
   await piece.locator('button', {hasText: 'Start again'}).click();
   await until(async () => (await desk.locator('[data-wd-machine-tasks] .ptask button', {hasText: 'Stop'}).count()) === 1 &&
-              /1 of 3/.test(await piece.innerText()), 20000, 'the first sentence read');
+              /1 of 3/.test(await piece.innerText()), 'the first sentence read', {ms: 20000});
   await desk.locator('[data-wd-machine-tasks] .ptask button', {hasText: 'Stop'}).click();
-  await until(async () => (await piece.getAttribute('data-task-state')) === 'stopped', 20000, 'stopped');
-  check(/Stopped: [12] of 3 are here and are kept/.test(await piece.innerText()),
+  await until(async () => (await piece.getAttribute('data-task-state')) === 'stopped', 'stopped', {ms: 20000});
+  assert(/Stopped: [12] of 3 are here and are kept/.test(await piece.innerText()),
     'Stop keeps what was read -- ' + (await piece.innerText()).replace(/\s+/g, ' '));
   const keptPart = await Deno.stat(PT + '/corpus/it-en.words.db.machine.part').then(() => true, () => false);
-  check(keptPart, 'what was read is kept beside the pack');
+  assert(keptPart, 'what was read is kept beside the pack');
   // START AGAIN, then a RESTART in the middle
   await Deno.writeTextFile(CTL + '/delay', '4');
   await piece.locator('button', {hasText: 'Start again'}).click();
-  await until(async () => (await piece.getAttribute('data-task-state')) === 'running', 10000, 'running again');
+  await until(async () => (await piece.getAttribute('data-task-state')) === 'running', 'running again', {ms: 10000});
   await dev.partner.stop();
   await dev.partner.start();
   await Deno.writeTextFile(CTL + '/delay', '0');
@@ -142,10 +132,10 @@ try {
   const after = await until(async () => {
     const t = await desk.locator('[data-wd-pack-machine]').innerText();
     return /carries a machine’s reading of its 3 sentences/.test(t) ? t : (await desk.reload(), await openCard(), null);
-  }, 60000, 'the readings made after the restart');
-  check(after.includes(NAME) && after.includes('CC0 (a test fixture)') && /they take \d+ (KB|bytes)/.test(after) && after.includes(PC),
+  }, 'the readings made after the restart', {ms: 60000});
+  assert(after.includes(NAME) && after.includes('CC0 (a test fixture)') && /they take \d+ (KB|bytes)/.test(after) && after.includes(PC),
     'after a restart it went on by itself and ended: ' + after);
-  check(await desk.locator('[data-wd-machine-make]').count() === 0, 'and nothing more is offered');
+  assert(await desk.locator('[data-wd-machine-make]').count() === 0, 'and nothing more is offered');
 
   /* ---------------- c: the sync carries them; the device shows them ---------------- */
   console.log('c  the device, after the next sync');
@@ -154,10 +144,10 @@ try {
   await card.waitFor();
   if (!(await card.evaluate(e => e.open))) await card.locator('summary').click();
   const there = await page.locator('[data-wd-pack-machine]').innerText();
-  check(/carries a machine’s reading of its 3 sentences nobody translated/.test(there) && there.includes(NAME),
+  assert(/carries a machine’s reading of its 3 sentences nobody translated/.test(there) && there.includes(NAME),
     'the device: the pack that came with the sync carries them -- ' + there);
-  check(/with no translator needed on this device/.test(there), 'and says none is needed here');
-  check(await page.locator('[data-wd-machine-make]').count() === 0, 'nothing offered on the device');
+  assert(/with no translator needed on this device/.test(there), 'and says none is needed here');
+  assert(await page.locator('[data-wd-machine-make]').count() === 0, 'nothing offered on the device');
   // THE NEW WORD IS DRAWN (a0.8.5: seeded by the day and the pair's answers), as tests/mt_seam.mjs steers it: another
   // word of the topic, written as a review due far ahead with k answers behind it, moves the pair's seed until the
   // device's own `next` names forno (asked through the device's page: the app mode answers only its own pages)
@@ -173,12 +163,12 @@ try {
     if (nx && nx.unit === 'forno') break;
   }
   await dev.open('/words/it-en/study?topic=noun.artifact');
-  const r = await until(() => page.evaluate(() => window.ParsehWords && ParsehWords.study && ParsehWords.study.current()), 20000, 'an exercise');
-  check(r.unit === 'forno' && r.machine && r.machine.stored === LINE, 'forno, from a sentence nobody translated, its reading in the pack');
+  const r = await until(() => page.evaluate(() => window.ParsehWords && ParsehWords.study && ParsehWords.study.current()), 'an exercise', {ms: 20000});
+  assert(r.unit === 'forno' && r.machine && r.machine.stored === LINE, 'forno, from a sentence nobody translated, its reading in the pack');
   const go = page.locator('[data-wd-machine-go]');
   if (r.machine.when === 'after') {
     // the meaning choice: offered once answered, since it would give the answer away
-    check(await go.count() === 0, 'a meaning choice: no button before the answer');
+    assert(await go.count() === 0, 'a meaning choice: no button before the answer');
     await page.locator('#study-stage .ex-option').first().click();
     await page.locator('#btn-check').click();
   }
@@ -187,19 +177,21 @@ try {
     await go.click();
     const line = page.locator('[data-wd-machine-line]');
     await line.waitFor();
-    check(await line.locator('bdi').innerText() === LINE, 'the press draws the computer\'s line');
-    check(await page.locator('[data-wd-machine-by]').innerText() === 'Made by ' + NAME + '.', 'credited to its translator');
-    check(await page.locator('[data-wd-machine-line] [data-wd-machine-warn]').innerText() === OWN, 'with that translator\'s own caution');
-    check(asked.length === 0, 'and no translation was asked of anybody');
+    assert(await line.locator('bdi').innerText() === LINE, 'the press draws the computer\'s line');
+    assert(await page.locator('[data-wd-machine-by]').innerText() === 'Made by ' + NAME + '.', 'credited to its translator');
+    assert(await page.locator('[data-wd-machine-line] [data-wd-machine-warn]').innerText() === OWN, 'with that translator\'s own caution');
+    assert(asked.length === 0, 'and no translation was asked of anybody');
     await page.locator('#btn-origin').click();
     const credit = await page.locator('[data-wd-machine-credit]').innerText();
-    check(credit.includes(NAME) && credit.includes('CC0 (a test fixture)') && credit.includes('Made on ' + PC) &&
+    assert(credit.includes(NAME) && credit.includes('CC0 (a test fixture)') && credit.includes('Made on ' + PC) &&
           /when the pack was assembled, and kept in the pack/.test(credit) && credit.includes(OWN),
       'the ⓘ sheet: who made it, its licence, where and when, its caution -- ' + credit);
   }
-  check(!desk.errors.length, 'no page error on the computer: ' + desk.errors.join('; '));
-  console.log('1..' + n);
+  assert(!desk.errors.length, 'no page error on the computer: ' + desk.errors.join('; '));
+} catch (e) {
+  failed(String(e.stack || e));
 } finally {
   if (desk) await desk.context().close().catch(() => {});
   await dev.close();
 }
+done();

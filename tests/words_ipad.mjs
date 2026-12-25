@@ -22,6 +22,8 @@
    Run: PLAYWRIGHT_BROWSERS_PATH=<webkit> PARSEH_PYTHON=… deno run --allow-all tests/words_ipad.mjs
    WORDS_SHOTS=<dir> keeps a screenshot of each. */
 import { webkit } from 'npm:playwright-core@1.52.0';
+import { check, failed, skip, done } from './lib/check.mjs';
+import { startServer } from './lib/server.mjs';
 // WebKit absent from this computer (Playwright's browsers are fetched one by one): skipped whole and saying so,
 // before anything is built or served.  Present but failing to launch stays a red, below.
 {
@@ -29,8 +31,7 @@ import { webkit } from 'npm:playwright-core@1.52.0';
   let here = false;
   try { here = !!wk && Deno.statSync(wk).isFile; } catch (_) {}
   if (!here) {
-    console.log(`SKIP: Playwright's WebKit is not installed on this computer (no ${wk || 'executable path'}; docs/releasing.md, "Before you start")`);
-    Deno.exit(77);
+    skip(`Playwright's WebKit is not installed on this computer (no ${wk || 'executable path'}; docs/releasing.md, "Before you start")`);
   }
 }
 
@@ -40,15 +41,11 @@ const PY = Deno.env.get('PARSEH_PYTHON') || 'python3';
 const SHOTS = Deno.env.get('WORDS_SHOTS') || '';
 const td = new TextDecoder();
 const sleep = ms => new Promise(r => setTimeout(r, ms));
-let passed = 0;
-const fails = [];
-const check = (v, m) => { if (v) { passed++; console.log('  ok', m); } else { fails.push(m); console.log('  FAIL', m); } };
 async function run(args) {
   const o = await new Deno.Command(PY, {args, stdout: 'piped', stderr: 'piped'}).output();
   if (!o.success) throw Error(PY + ' ' + args.join(' ') + ': ' + td.decode(o.stderr));
   return td.decode(o.stdout);
 }
-function freePort() { const l = Deno.listen({hostname: '127.0.0.1', port: 0}); const p = l.addr.port; l.close(); return p; }
 
 // the Words door's tree (tests/words_harness.py: an Italian-English practice pack), and a deck beside it
 const TMP = await Deno.makeTempDir({prefix: 'parseh-words-ipad-'});
@@ -59,25 +56,17 @@ const DECK = JSON.parse((await run(['-c', [
   'decks.add_item(d["folder"], d["slug"], ":::exercise single-choice\\nprompt: Which article goes before [apple]{tl}?\\n' +
   '- [ ] [a]{tl}\\n- [x] [an]{tl}\\n- [ ] [the both]{tl}\\n:::")',
   'print(json.dumps({"folder": d["folder"], "slug": d["slug"]}))'].join('\n'), TMP + '/exercises'])).trim().split('\n').pop());
-const port = freePort();
-const log = [];
-const hub = new Deno.Command(PY, {args: ['tests/words_harness.py', 'serve', TMP, String(port)], stdout: 'piped', stderr: 'piped'}).spawn();
-for (const s of [hub.stdout, hub.stderr]) (async () => { for await (const c of s.pipeThrough(new TextDecoderStream())) log.push(c); })();
-const B = `http://127.0.0.1:${port}`;
-for (const t = Date.now();;) {
-  try { const r = await fetch(B + '/__activity'); await r.body?.cancel(); if (r.ok) break; } catch (_) {}
-  if (Date.now() - t > 90000) throw Error('the hub did not start:\n' + log.join(''));
-  await sleep(250);
-}
+// the hub over the tree this suite built (TMP), by the launcher
+const srv = await startServer({harness: 'tests/words_harness.py', args: ['serve', TMP, '{port}'], ready: '/__activity', ms: 90000});
+const B = srv.base;
 
 let browser;
 try { browser = await webkit.launch(); }
 catch (e) {
-  try { hub.kill('SIGTERM'); } catch (_) {}
-  await hub.status.catch(() => {});
+  await srv.stop().catch(() => {});
   await Deno.remove(TMP, {recursive: true}).catch(() => {});
-  console.error('WebKit did not launch -- this suite needs Playwright\'s WebKit (docs/releasing.md, "Before you start"): ' + e.message);
-  Deno.exit(2);
+  failed('WebKit did not launch -- this suite needs Playwright\'s WebKit (docs/releasing.md, "Before you start"): ' + e.message);
+  done();
 }
 
 const FORMS = [
@@ -161,13 +150,10 @@ try {
     await ctx.close();
   }
 } catch (e) {
-  fails.push(String(e && e.stack || e));
-  console.log('  FAIL', e);
+  failed(String(e && e.stack || e));
 } finally {
   await browser.close().catch(() => {});
-  try { hub.kill('SIGTERM'); } catch (_) {}
-  await hub.status.catch(() => {});
+  try { await srv.stop(); } catch (e) { failed(String(e.message || e)); }
   await Deno.remove(TMP, {recursive: true}).catch(() => {});
 }
-console.log(`\n${passed} passed, ${fails.length} failed`);
-Deno.exit(fails.length ? 1 : 0);
+done();
