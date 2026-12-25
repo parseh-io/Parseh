@@ -3439,5 +3439,30 @@ class RepeatedNamesLeaveCommonWords(unittest.TestCase):
         self.assertEqual(self.names("fr", [])[1], [None, None])
 
 
+class ANameInTheSameScriptIsTheBooks(unittest.TestCase):
+    """Where the text's script and the gloss language's are the same, a book's name is carried as the book writes it
+    (Pere stays Pere, Tereseta stays Tereseta; never the translation's Peter, Teresita), since a gloss shows the
+    learner the word; across scripts the translation's spelling that agrees with the sound stands (coordinator
+    12-25)."""
+
+    def units(self, sentences):
+        return [{"key": "k%d" % n, "address": {}, "sentence": s, "chunks": [{"j": 0, "fa": s, "span": [0, len(s)],
+                                                                         "todo": True}]}
+                for n, s in enumerate(sentences)]
+
+    def test_the_same_script_keeps_the_book_s_spelling(self):
+        needs_dictionaries(self, "ca", "en")
+        tr = {"Pere va venir.": "Peter came.", "Pere va marxar.": "Peter left.", "Pere va riure.": "Peter laughed.",
+              "Tereseta canta.": "Teresita sings.", "Tereseta dorm.": "Teresita sleeps."}
+        book = G.book_names("ca", "en", self.units(tr), translation=tr, region=["Pere", "Tereseta"])
+        self.assertEqual(book.get("Pere"), "Pere", book)
+        self.assertEqual(book.get("Tereseta"), "Tereseta", book)
+
+    def test_across_scripts_the_translation_s_spelling_stands(self):
+        needs_dictionaries(self, "en", "fa")
+        tr = {"هاگرید آمد.": "Hagrid came.", "هاگرید رفت.": "Hagrid left.", "هاگرید خندید.": "Hagrid laughed."}
+        self.assertEqual(G.book_names("fa", "en", self.units(tr), translation=tr), {"هاگرید": "Hagrid"})
+
+
 if __name__ == "__main__":
     unittest.main()

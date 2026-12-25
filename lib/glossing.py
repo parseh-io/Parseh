@@ -2955,6 +2955,11 @@ def book_names(code, gloss, units, variety=None, translation=None, region=None):
                     del out[n]          # no spelling: the engine's own sound stands, never the best of bad ones
     if NAME_FREQUENT:
         out.update(_frequent_names(code, units, texts, set(out) | set(region), L))
+    if L.script == languages.get_or_default(gloss).script:
+        # THE SAME SCRIPT: a gloss shows the learner the word, so a name is carried as the book writes it (Pere stays
+        # Pere, Tereseta stays Tereseta; never the translation's Peter, Teresita) -- the coordinator, 12-25; across
+        # scripts the translation's spelling that agrees with the sound stands
+        out = {n: n for n in set(out) | set(region)}
     return out
 
 
