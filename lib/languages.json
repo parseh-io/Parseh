@@ -949,7 +949,18 @@
        "size": 230375114,
        "kept": 49025024,
        "example": ["手", "擅長某種技藝的人"],
-       "credit": {"by": "Wiktionary contributors (zh.wiktionary.org), extracted by kaikki.org (wiktextract)", "home": "https://kaikki.org/zhwiktionary/", "licence": "CC BY-SA 4.0"}}
+       "credit": {"by": "Wiktionary contributors (zh.wiktionary.org), extracted by kaikki.org (wiktextract)", "home": "https://kaikki.org/zhwiktionary/", "licence": "CC BY-SA 4.0"}},
+      {"key": "moe", "name": "Revised Mandarin Chinese Dictionary (Ministry of Education, Taiwan)",
+       "what": "Chinese words explained in Chinese, in traditional characters, as the Ministry wrote them",
+       "format": "moe-revised",
+       "url": "https://language.moe.gov.tw/001/Upload/Files/site_content/M0001/respub/download/dict_revised_2015_20260929.zip",
+       "revision": "2015_20260929",
+       "size": 30615676,
+       "sha256": "65a24fff76d0fbfa078541f39761bb9f302bdf7ad6bb48be4ce1052d1b49f609",
+       "kept": 59645952,
+       "example": ["想", "思索、思考。如：「想辦法」、「想不出所以然」。元．馬致遠〈夜行船．酒病花愁何日徹套．離亭宴煞〉：「煮酒燒紅葉，想人生有限杯，渾幾個重陽節。」"],
+       "credit": {"by": "中華民國教育部（Ministry of Education, R.O.C.）。《重編國語辭典修訂本》（版本編號：2015_20260929）網址：http://dict.revised.moe.edu.tw/", "home": "http://dict.revised.moe.edu.tw/", "licence": "CC BY-ND 3.0 TW",
+                  "note": "The Ministry's terms of use (公眾授權使用說明): no entry's headword, radical, strokes, glyph, reading or definition may be changed or converted to simplified characters; Parseh stores and shows each entry as written, in traditional characters, and finds it from simplified through the query's spellings only."}}
     ],
     "examples": {
       "dict": ["书", "shū", "noun", ["book", "letter, document"]],

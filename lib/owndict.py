@@ -50,6 +50,7 @@ in a way a reader cannot make up for; a file of lower rules then says so on the 
 """
 import gzip
 import hashlib
+import io
 import json
 import os
 import re
@@ -58,6 +59,7 @@ import sys
 import threading
 import time
 import unicodedata
+import zipfile
 import urllib.error
 import urllib.request
 
@@ -185,7 +187,7 @@ def path_for(key):
 
 def _download(key):
     code, x = declared(key)
-    ext = {"wikimedia-dump": ".xml.bz2", "wordnet-lmf": ".xml", "wikidata-lexemes": ".json.bz2"}.get((x or {}).get("format"), ".jsonl.gz")
+    ext = {"wikimedia-dump": ".xml.bz2", "wordnet-lmf": ".xml", "wikidata-lexemes": ".json.bz2", "moe-revised": ".zip"}.get((x or {}).get("format"), ".jsonl.gz")
     return os.path.join(_dict_dir(), "%s.own.%s%s" % (code, (x or {}).get("key", ""), ext))
 
 
@@ -268,6 +270,8 @@ class Writer:
     [{"text", "ref", "trans"}], "syn": [..], "ant": [..]}], "related": [(rel, word)]} -- and `form`, `redirect`."""
 
     def __init__(self, path, code):
+        # a source whose licence forbids changing an entry (the Ministry's, CC BY-ND) is written whole: no cut
+        self.gloss_max = GLOSS_MAX
         self.code = code
         self.c = sqlite3.connect(path)
         self.c.execute("PRAGMA journal_mode=OFF")
@@ -310,7 +314,7 @@ class Writer:
             sid = self.next_sense
             self.next_sense += 1
             self.c.execute("INSERT INTO sense VALUES (?,?,?,?,?,?)",
-                           (sid, eid, n, s["gloss"][:GLOSS_MAX],
+                           (sid, eid, n, s["gloss"][:self.gloss_max],
                             json.dumps(list(s.get("labels") or []), ensure_ascii=False), s.get("gov") or ""))
             self.count["senses"] += 1
             for k, x in enumerate((s.get("examples") or [])[:EXAMPLES_PER_SENSE]):
@@ -678,6 +682,94 @@ def _compound(ws, code):
     makes it an idiom (anadan yeni doğmuş gibi olmak), and a compound verb inside one (birlikte hareket etmek) is
     hareket's (turn 3: the reader of 60 Turkish words)."""
     return len(ws) == 2 and ws[-1] in _LIGHT.get(code, ())
+
+
+def _xlsx_rows(data):
+    """The rows of a spreadsheet's first sheet, each {column letter: text}, read with the standard library (its
+    shared strings, then sheet1.xml)."""
+    import xml.etree.ElementTree as ET
+    ns = "{http://schemas.openxmlformats.org/spreadsheetml/2006/main}"
+    z = zipfile.ZipFile(io.BytesIO(data))
+    strings = []
+    if "xl/sharedStrings.xml" in z.namelist():
+        for _ev, el in ET.iterparse(z.open("xl/sharedStrings.xml")):
+            if el.tag == ns + "si":
+                strings.append("".join(t.text or "" for t in el.iter(ns + "t")))
+                el.clear()
+    sheet = sorted(n for n in z.namelist() if n.startswith("xl/worksheets/sheet"))[0]
+    for _ev, el in ET.iterparse(z.open(sheet)):
+        if el.tag == ns + "row":
+            row = {}
+            for c in el.findall(ns + "c"):
+                col, v = re.match(r"[A-Z]+", c.get("r") or "A").group(0), c.find(ns + "v")
+                if c.get("t") == "s" and v is not None:
+                    row[col] = strings[int(v.text)]
+                elif c.get("t") == "inlineStr":
+                    row[col] = "".join(t.text or "" for t in c.iter(ns + "t"))
+                elif v is not None:
+                    row[col] = v.text or ""
+            yield row
+            el.clear()
+
+
+# the Ministry's part of speech, written [名] above its senses, in the own dictionaries' words
+_MOE_POS = {"名": "noun", "動": "verb", "形": "adj", "副": "adv", "代": "pron", "助": "part", "介": "adp", "連": "cconj",
+            "歎": "intj", "嘆": "intj", "擬": "intj", "量": "classifier", "綴": "affix"}
+
+
+def read_moe(path, code, w, meter=None, size=None):
+    """The Ministry of Education's Revised Mandarin Chinese Dictionary (重編國語辭典修訂本), its zip of one
+    spreadsheet: a row per headword and reading.  Its licence (CC BY-ND 3.0 TW and the Ministry's 使用說明) forbids
+    changing an entry or converting it to simplified characters: each is stored as written, in traditional
+    characters, and found from simplified by letters.json's variants of the query, never of the entry.  The 釋義
+    column: a part of speech in brackets ([名]) opens an entry of it; under it each line is a sense, its leading
+    number the order only; a line wholly in parentheses is a note on the reading, no sense; the pinyin is the sound.
+    A headword the Ministry draws as a picture (&8ff0._104_0.gif;, a character Unicode lacks) cannot be typed: left
+    out.  -> {"rows", "heads_drawn_as_pictures", "notes"}"""
+    w.gloss_max = 1 << 16
+    with zipfile.ZipFile(path) as z:
+        names = [n for n in z.namelist() if n.endswith(".xlsx") and "欄位" not in n]
+        if not names:
+            raise SystemExit("the Ministry's file holds no dictionary spreadsheet")
+        data = z.read(names[0])
+    yld = {"rows": 0, "heads_drawn_as_pictures": 0, "notes": 0}
+    head = None
+    for row in _xlsx_rows(data):
+        if head is None:
+            head = {v.strip(): k for k, v in row.items()}
+            continue
+        get = lambda name: (row.get(head.get(name, "")) or "").replace("_x000D_", "").strip()   # noqa: E731
+        yld["rows"] += 1
+        if meter is not None and yld["rows"] % 2000 == 0:
+            meter.at(min(size or 0, yld["rows"]))
+        word = get("字詞名")
+        if not word or re.search(r"&[0-9a-f]+\._\d+_\d+\.gif;", word):
+            yld["heads_drawn_as_pictures"] += bool(word)
+            continue
+        parts, pos = [], ""
+        for line in get("釋義").split("\n"):
+            line = line.strip()
+            if not line:
+                continue
+            m = re.match(r"^\[([^\[\]]+)\]$", line)
+            if m:
+                pos = _MOE_POS.get(re.split(r"[、,]", m.group(1))[0], "")
+                parts.append((pos, []))
+                continue
+            if re.match(r"^[（(].*[）)]$", line):
+                yld["notes"] += 1
+                continue
+            if not parts:
+                parts.append(("", []))
+            parts[-1][1].append(re.sub(r"^\d+\.", "", line))
+        related = [("syn", y) for y in re.split(r"[、，,]", get("相似詞")) if y.strip()] + \
+                  [("ant", y) for y in re.split(r"[、，,]", get("相反詞")) if y.strip()]
+        for i, (p, lines) in enumerate(parts):
+            if lines:
+                w.add({"word": word, "pos": p, "sound": get("漢語拼音"),
+                       "senses": [{"gloss": g, "labels": [], "examples": []} for g in lines],
+                       "related": related if i == 0 else []})
+    return yld
 
 
 def read_wordnet(path, code, w, meter=None, size=None):
@@ -1557,6 +1649,8 @@ def build(key, say=print, progress=None, cancel=None, *, src=None, out=None, kee
             yld = read_wordnet(path, code, w, meter=meter, size=size)
         elif x.get("format") == "wikidata-lexemes":
             yld = read_lexemes(path, code, x["language"], w, meter=meter, size=size)
+        elif x.get("format") == "moe-revised":
+            yld = read_moe(path, code, w, meter=meter, size=size)
         elif x.get("format") == "wikimedia-dump":
             import wikiparse
             yld = wikiparse.read_dump(path, code, x.get("recipe") or "%s.ownwiki.json" % code, w, meter=meter,

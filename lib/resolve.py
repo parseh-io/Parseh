@@ -65,8 +65,9 @@ _POINTERS = {}
 
 
 def pointers(code):
-    """The language's pointer patterns, [(compiled, why)], from lib/lang/<code>.ownwiki.json's "pointers": each a
-    regular expression with a group `to` naming the entry pointed at, matched at the start of a sense."""
+    """The language's pointer patterns, [(compiled, why, whole)], from lib/lang/<code>.ownwiki.json's "pointers": each
+    a regular expression with a group `to` naming the entry pointed at, matched at the start of a sense;
+    `whole`: only where every sense of the entry is a pointer."""
     base = code.split("-")[0]
     if base not in _POINTERS:
         out = []
@@ -74,7 +75,7 @@ def pointers(code):
         if os.path.exists(p):
             with open(p, encoding="utf-8") as fh:
                 for r in json.load(fh).get("pointers") or ():
-                    out.append((re.compile(r["pattern"]), r["why"]))
+                    out.append((re.compile(r["pattern"]), r["why"], bool(r.get("whole"))))
         _POINTERS[base] = out
     return _POINTERS[base]
 
@@ -343,10 +344,14 @@ def _pointed(code, key, kind, x, c, cands):
     for cd in cands:
         out.append(cd)
         eid = int(str(cd["id"]).rpartition(":")[2])
-        for (gloss,) in c.execute("SELECT gloss FROM sense WHERE entry_id = ? ORDER BY n", (eid,)):
-            for rx, why in rules:
-                m = rx.match(gloss.strip())
-                if not m:
+        glosses = [g.strip() for (g,) in c.execute("SELECT gloss FROM sense WHERE entry_id = ? ORDER BY n", (eid,))]
+        # a rule marked `whole` is followed only from an entry that is nothing but pointers (Chinese 声: 「聲」的異體字),
+        # never from one sense among others (來's 同「徠」, an old use)
+        only = all(any(rx.match(g) for rx, _w, _h in rules) for g in glosses)
+        for gloss in glosses:
+            for rx, why, whole in rules:
+                m = rx.match(gloss)
+                if not m or (whole and not only):
                     continue
                 for to in _written(code, key, kind, x, c, m.group("to"), []):
                     if to["id"] not in seen:
