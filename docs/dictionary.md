@@ -300,6 +300,15 @@ and it is kept per (pair, hash). `ParsehMT.has` is asked first; where it answers
 A kept translation: `{"text", "by": {"name", "caution"}, "at"}`. It is shown under its original, the translator
 named, with the words "machine translation".
 
+## Arabic: found through its analyzer
+
+Arabic's own dictionaries are reached through the analyzer. Measured by the forms lane (2026-12-25) on the dict
+lane's 2,000 Arabic running words, the Arabic Wiktionary leaves 12.9 % unfound without the analyzer and 7.1 % with
+it, and Wikidata's lexemes leave 22.7 % and 16.9 %. No further rule for Arabic's endings is added (a blind reader
+held 55 % of the broader rules' answers wrong). So on an install without the Arabic analyzer every Arabic search,
+found or not, opens with a line that says so (`notice`, `dictdoor.NEEDS_ANALYZER`), with *Linguistic analysis…*
+on a computer and the words "on a computer" on another device.
+
 ## Glossing
 
 `POST /dictionary/api/gloss {"lang", "to", "id", "keys"?}` glosses the sentences not yet glossed (all of the entry's,

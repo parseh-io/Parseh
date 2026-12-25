@@ -7,6 +7,7 @@ import shutil
 import sys
 import tempfile
 import unittest
+from unittest import mock
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.join(os.path.dirname(HERE), "lib"))
@@ -65,6 +66,19 @@ class DictionaryDoor(unittest.TestCase):
         self.assertEqual([m["what"] for m in r["missing"]], ["dictionary"])
         self.assertTrue(r["sources"] and not any(s["installed"] for s in r["sources"]))
 
+    def test_arabic_without_its_analyzer_says_many_forms_need_it(self):
+        # the forms lane's measure (12-25): without the analyzer ar.own.wiktionary leaves 12.9 % of running words
+        # unfound (7.1 % with it), ar.own.wikidata 22.7 % (16.9 %): said on every Arabic search, found or not
+        with mock.patch.object(dictdoor, "_has_analyzer", lambda c: False):
+            n = dictdoor.notice("ar")
+            self.assertTrue(n and n["what"] == "analyzer", n)
+            self.assertIn("analyzer", n["why"])
+            self.assertIn("many", n["why"].lower())
+            self.assertEqual(dictdoor.search("ar", "كتاب")["notice"], n)
+            self.assertIsNone(dictdoor.notice("it"), "said only where it was measured")
+        with mock.patch.object(dictdoor, "_has_analyzer", lambda c: True):
+            self.assertIsNone(dictdoor.notice("ar"))
+
     def test_prefix_suggestions(self):
         r = dictdoor.search("fa", "رف")
         self.assertIn("رفتن", [s["headword"] for s in r["starting"]])
@@ -97,6 +111,8 @@ class DictionaryDoor(unittest.TestCase):
         eid = dictdoor.search("fa", "دست")["entries"][0]["id"]
         page = dictdoor.entry_page("fa", eid)
         self.assertIn('<script src="/lib/vocline.js"', page)
+        # the gloss job's "Send to <computer>" panel is lib/jobs.js's: without it a device's press only says the 409
+        self.assertLess(page.index('src="/lib/jobs.js"'), page.index('src="/lib/dictdoor.js"'))
         rec = json.loads(H.unescape(re.search(r'data-lang="([^"]*)"', page).group(1)))
         self.assertEqual((rec["code"], rec["dir"]), ("fa", "rtl"))
         self.assertEqual(len(rec["vb_labels"]), 2)

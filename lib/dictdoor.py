@@ -277,7 +277,7 @@ def search(code, q):
     q = unicodedata.normalize("NFC", (q or "").strip())[:120]
     ss = sources(code)
     out = {"ok": True, "lang": code, "q": q, "entries": [], "units": [], "starting": [], "sources": ss,
-           "tried": [], "missing": [], "groups": []}
+           "tried": [], "missing": [], "groups": [], "notice": notice(code)}
     if not q:
         return out
     have = [x for x in ss if x["installed"]]
@@ -390,6 +390,22 @@ def forms_nowhere(code, q):
             for (lemma,) in c.execute("SELECT DISTINCT lemma FROM form WHERE folded = ? LIMIT 5", (f,)):
                 out.append({"lemma": lemma, "source": "%s.%s" % (code, x["key"])})
     return out
+
+
+# Where a language's own dictionaries are reached through its analyzer, measured (the forms lane, 2026-12-25, on the
+# dict lane's 2,000 Arabic running words): ar.own.wiktionary leaves 12.9 % unfound without the analyzer, 7.1 % with
+# it; ar.own.wikidata 22.7 % and 16.9 %.  No further rule reduction for Arabic (a blind reader held 55 % of the broader
+# rules' answers wrong), so the page says it on every search of the language, found or not.
+NEEDS_ANALYZER = {"ar": "Many %s words are found only through the linguistic analyzer: without it about 13 running "
+                        "words in 100 are not found in the Arabic Wiktionary, with it about 7."}
+
+
+def notice(code):
+    """What a search of the language says above its results where its analyzer is missing: {"what", "why"} or None."""
+    code = base_code(code)
+    if code not in NEEDS_ANALYZER or _has_analyzer(code):
+        return None
+    return {"what": "analyzer", "why": NEEDS_ANALYZER[code] % languages.get_or_default(code).name}
 
 
 def missing(code):
@@ -755,6 +771,7 @@ def _shell(title, body, attrs=""):
 <script src="/lib/parseh.js"></script>
 <script>%(sizejs)s</script>
 <script src="/lib/mt.js" defer></script>
+<script src="/lib/jobs.js" defer></script>
 <script src="/lib/vocline.js" defer></script>
 <script src="/lib/dictdoor.js" defer></script>
 </head><body class="index dd-page" data-mobile-page%(attrs)s>
