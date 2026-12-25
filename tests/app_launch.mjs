@@ -23,14 +23,8 @@
    The checks are about order and states, never a tight number of milliseconds. */
 import { startDevice } from './lib/applaunch.mjs';
 import { fadedContrast } from './lib/faded_contrast.mjs';
+import { check, failed, sleep, done } from './lib/check.mjs';
 
-const sleep = ms => new Promise(r => setTimeout(r, ms));
-const tally = {passed: 0, failed: 0};
-function check(words, ok, detail = '') {
-  if (ok) tally.passed++; else tally.failed++;
-  console.log((ok ? '  ok   ' : '  FAIL ') + words + (!ok && detail ? ' -- ' + String(detail).slice(0, 500) : ''));
-  return !!ok;
-}
 const PY = Deno.env.get('PARSEH_PYTHON') || 'python3';
 async function py(args) {
   const out = await new Deno.Command(PY, {args, stdout: 'piped', stderr: 'piped'}).output();
@@ -87,9 +81,10 @@ let ctx;
 try {
   await py(['tests/app_device.py', 'words-pack', dev.tree + '/corpus/it-en.words.db', '8']);
   await py(['tests/app_device.py', 'latex-docs', dev.tree, '40']);
-  check('paired with the computer', (await dev.pair()).body.ok);
+  check((await dev.pair()).body.ok, 'paired with the computer');
   const before = Date.now() / 1000;
   await dev.devicePost('/settings/api/devices/sync-now', {});
+  // the first sync's end, asked twice a second for 2 min at most (a set-up: the checks below see what it left)
   for (let t = Date.now(); Date.now() - t < 120000; await sleep(500)) {
     const st = (await dev.devicePost('/settings/api/devices/overview')).body.status;
     const ps = Object.values((st && st.partners) || {});
@@ -106,9 +101,9 @@ try {
   {
     const page = await ctx.newPage();
     await page.goto(dev.base + '/', {waitUntil: 'domcontentloaded'});
-    await sleep(1500);
-    check('the hub with its counts held and nothing kept: no count drawn, nothing marked as last known',
-          (await page.evaluate(PAGES[0].content)) === null && !(await page.evaluate(marked)));
+    await sleep(1500);   // the page's 1.5 s with its answers held: a count drawn in them would be invented
+    check((await page.evaluate(PAGES[0].content)) === null && !(await page.evaluate(marked)),
+          'the hub with its counts held and nothing kept: no count drawn, nothing marked as last known');
     await release();
     await page.waitForFunction(PAGES[0].content, null, {timeout: 60000});
     await page.close();
@@ -126,7 +121,7 @@ try {
     console.log('   ' + P.name + ': ' + fresh[P.name].slice(0, 120));
     await page.close();
   }
-  check('Parseh kept what the pages were told (config/lastknown.json)', await exists(dev.tree + '/config/lastknown.json'));
+  check(await exists(dev.tree + '/config/lastknown.json'), 'Parseh kept what the pages were told (config/lastknown.json)');
 
   /* ---------------- W: the second launch, the answers held ---------------- */
   console.log('W a second launch, the answers held');
@@ -144,15 +139,15 @@ try {
     const got = await page.waitForFunction(P.content, null, {timeout: 8000}).then(() => true, () => false);
     shown[P.name] = Date.now();
     const said = got ? await page.evaluate(P.content) : null;
-    check(P.name + ': its content is drawn while its answer is held (' + (shown[P.name] - asked) + ' ms after it was asked)',
-          got, 'nothing after 8 s');
+    check(got,
+          P.name + ': its content is drawn while its answer is held (' + (shown[P.name] - asked) + ' ms after it was asked)', 'nothing after 8 s');
     if (got) {
-      check(P.name + ': drawn as the last launch knew it, and marked so', await page.evaluate(marked));
+      check(await page.evaluate(marked), P.name + ': drawn as the last launch knew it, and marked so');
       if (P.name === 'the hub' || P.name === 'the Words door')
-        check(P.name + ': the same as the last answer: ' + said.slice(0, 80), said === fresh[P.name], fresh[P.name]);
+        check(said === fresh[P.name], P.name + ': the same as the last answer: ' + said.slice(0, 80), fresh[P.name]);
       if (P.inert)
-        check(P.name + ': not tappable while it is the last launch\'s', await page.evaluate(() =>
-          [...document.querySelectorAll('[data-last-known]')].some(e => e.inert)));
+        check(await page.evaluate(() =>
+          [...document.querySelectorAll('[data-last-known]')].some(e => e.inert)), P.name + ': not tappable while it is the last launch\'s');
       // what was drawn from the last launch (the hub's Settings door may say "syncing now": the server wrote it
       // into the page at this launch, which is today's answer)
       const text = await page.evaluate(() => [...document.querySelectorAll('[data-last-known]')].map(e => e.innerText).join('\n'));
@@ -161,11 +156,11 @@ try {
          4.5 : 1 where the text unfaded is the page's ink (7 : 1 or more), at least 3 : 1 for the dim lines */
       for (const theme of ['light', 'dark', 'sepia']) {
         const low = await page.evaluate(fadedContrast, theme);
-        check(`${P.name}: the faded drawing reads in ${theme} (${low.n} runs, lowest ${low.min} : 1)`,
-              low.n > 0 && !low.bad.length, JSON.stringify(low.bad.slice(0, 4)));
+        check(low.n > 0 && !low.bad.length,
+              `${P.name}: the faded drawing reads in ${theme} (${low.n} runs, lowest ${low.min} : 1)`, JSON.stringify(low.bad.slice(0, 4)));
       }
-      check(P.name + ': never "syncing now", never a computer reachable or not, from the last launch',
-            !/syncing now|cannot be reached|● reachable/.test(text), text.slice(0, 300));
+      check(!/syncing now|cannot be reached|● reachable/.test(text),
+            P.name + ': never "syncing now", never a computer reachable or not, from the last launch', text.slice(0, 300));
     }
     open.push({P, page});
   }
@@ -181,7 +176,7 @@ try {
       live = await page.evaluate(() => !document.querySelector('[data-last-known]') &&
                                        ![...document.querySelectorAll('[inert]')].some(e => e.matches('#wd-root, [data-me], [data-partners]')))
              && (await page.evaluate(P.content)) !== null;
-    check(P.name + ': this launch\'s answer drawn in its place, live again', live);
+    check(live, P.name + ': this launch\'s answer drawn in its place, live again');
   }
   for (const {P, page} of open) if (P.name !== 'the hub') await page.context().close();
   const hub = open.find(o => o.P.name === 'the hub').page;
@@ -189,28 +184,29 @@ try {
   /* ---------------- L: the LaTeX drawings' cache last ---------------- */
   console.log('L the LaTeX drawings\' cache is the launch\'s last work, and it completes');
   let rows = [], latex;
+  // the timeline read twice a second for 3 min at most: the check below is the red when the cache never ran
   for (let t = Date.now(); Date.now() - t < 180000; await sleep(500)) {
     rows = (await timeline()).filter(r => r.t0 >= launched / 1000 - 1);
     latex = rows.find(r => r.what === LATEX);
     if (latex) break;
   }
-  check('the LaTeX drawings\' cache was repaired in this launch', !!latex);
+  check(!!latex, 'the LaTeX drawings\' cache was repaired in this launch');
   if (latex) {
     const at = latex.t0 * 1000;
     console.log('   it ran from ' + Math.round(at - launched) + ' to ' + Math.round(latex.t1 * 1000 - launched) + ' ms after the launch');
-    check('it began after every page had drawn its content', Object.values(shown).every(s => s <= at),
+    check(Object.values(shown).every(s => s <= at), 'it began after every page had drawn its content',
           JSON.stringify(Object.fromEntries(Object.entries(shown).map(([k, v]) => [k, Math.round(v - at)]))));
-    check('it began after the pages had their answers (it waited for them)', at >= released,
+    check(at >= released, 'it began after the pages had their answers (it waited for them)',
           Math.round(at - released) + ' ms');
     const steps = rows.filter(r => /^start step: /.test(r.what));
-    check('it began after the start\'s steps after the bind', steps.length > 0 && steps.every(r => r.t1 * 1000 <= at),
+    check(steps.length > 0 && steps.every(r => r.t1 * 1000 <= at), 'it began after the start\'s steps after the bind',
           JSON.stringify(steps.map(r => [r.what, Math.round(r.t1 * 1000 - at)])));
     const syncs = rows.filter(r => /^sync: an exchange/.test(r.what) && r.t0 * 1000 < at);
-    check('and with no sync running: every exchange begun before it had ended (' + syncs.length + ')',
-          syncs.every(r => r.t1 * 1000 <= at), JSON.stringify(syncs.map(r => [Math.round(r.t0 * 1000 - at), Math.round(r.t1 * 1000 - at)])));
+    check(syncs.every(r => r.t1 * 1000 <= at),
+          'and with no sync running: every exchange begun before it had ended (' + syncs.length + ')', JSON.stringify(syncs.map(r => [Math.round(r.t0 * 1000 - at), Math.round(r.t1 * 1000 - at)])));
     const owners = JSON.parse(await Deno.readTextFile(dev.tree + '/latex-drawn/owners.json').catch(() => '{}'));
-    check('and it completed: the owners of the drawings repaired in this launch',
-          (owners.repaired || 0) * 1000 >= launched && Array.isArray((owners.owners || {}).__repair__),
+    check((owners.repaired || 0) * 1000 >= launched && Array.isArray((owners.owners || {}).__repair__),
+          'and it completed: the owners of the drawings repaired in this launch',
           JSON.stringify(owners).slice(0, 200));
   }
   // the hub's sync meter once the launch's syncs are over (they were, before the cache began): it goes, or it says
@@ -222,16 +218,14 @@ try {
                                           m.some(b => new RegExp(z).test(b.innerText)); },
                             ZEROS.source, {timeout: 20000}).catch(() => {});
   const said = await hub.evaluate(meter);
-  check('the hub\'s sync meter, the syncs over: gone, or what moved -- never a line of zeros', !ZEROS.test(said), said);
+  check(!ZEROS.test(said), 'the hub\'s sync meter, the syncs over: gone, or what moved -- never a line of zeros', said);
   await hub.context().close();
 } catch (e) {
-  tally.failed++;
-  console.log('  FAIL the suite stopped: ' + (e.stack || e));
+  failed('the suite stopped: ' + (e.stack || e));
 } finally {
   await release();
   if (ctx) await ctx.close().catch(() => {});
   await dev.close();
   await Deno.remove(scratch, {recursive: true}).catch(() => {});
 }
-console.log('app_launch: ' + tally.passed + ' passed, ' + tally.failed + ' failed');
-Deno.exit(tally.failed ? 1 : 0);
+done();

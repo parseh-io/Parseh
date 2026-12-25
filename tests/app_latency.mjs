@@ -19,6 +19,7 @@
 //   * no request was slow enough for a thread dump.
 // Measuring only (no checks): LAT_MEASURE=1, with LAT_SLOW, LAT_BOOKS, LAT_VIDEOS, LAT_FILM_KIB, LAT_KEEP.
 import { startDevice } from './lib/applaunch.mjs';
+import { check, done } from './lib/check.mjs';
 
 const BOOKS = +(Deno.env.get('LAT_BOOKS') || 60), VIDEOS = +(Deno.env.get('LAT_VIDEOS') || 60);
 const FILM_KIB = +(Deno.env.get('LAT_FILM_KIB') || 256);
@@ -121,6 +122,7 @@ async function navigate(phase, path) {
   return row;
 }
 const NAVS = ['/m/books/', '/m/decks/add/', '/m/settings/', '/m/videos/', '/'];
+// a person's pace between pages: 2.5 s on each, what the page then holds open is what `held()` measures
 async function browse(phase) { for (const p of NAVS) { await navigate(phase, p); await sleep(2500); } }
 async function state() {
   const r = await fetch(dev.base + '/__work', {headers: COOKIE});
@@ -195,7 +197,7 @@ try {
       for (let i = 0; i < 240; i++) {
         const later = await (await fetch(dev.base + '/m/settings/api/summary', {headers: COOKIE})).json();
         if (!later.pending) { pendingLater = {after: Math.round(performance.now() - t), backup: !!later.backup}; break; }
-        await sleep(500);
+        await sleep(500);   // the summary asked twice a second (2 min at most): when the walk ends is the measure
       }
       console.log('summary during the walk:', JSON.stringify(pendingFirst), 'after it:', JSON.stringify(pendingLater));
       await Deno.remove(dev.tree + '/walk-delay').catch(() => {});
@@ -204,16 +206,13 @@ try {
                   ['GET', '/m/settings/api/sizes'], ['GET', '/m/books/'], ['GET', '/m/settings/']];
     await Promise.all(ASKS.map(([m, p]) => timed('restart', m, p)));
     for (const p of NAVS) await navigate('restart', p);
-    for (let i = 0; i < 3; i++) { await Promise.all(ASKS.map(([m, p]) => timed('restart-later', m, p))); await sleep(1000); }
+    for (let i = 0; i < 3; i++) { await Promise.all(ASKS.map(([m, p]) => timed('restart-later', m, p))); await sleep(1000); }   // three rounds a second apart: 'later' after the start
     summary('restart');
     summary('restart-later');
   }
   console.log('thread dumps taken:', dumps, '->', threads);
   await Deno.writeTextFile(OUT + '/rows.json', JSON.stringify(rows, null, 0));
   if (!MEASURE) {
-    let failed = 0, passed = 0;
-    const check = (ok, words, detail) => { if (ok) { passed++; console.log('  ok  ', words); }
-                                           else { failed++; console.log('  FAIL', words, '--', JSON.stringify(detail)); } };
     for (const phase of ['idle', 'drafts', 'sync', 'after', 'restart', 'restart-later']) {
       const taps = rows.filter(r => r.phase === phase && r.method !== 'NAV');
       const slow = taps.filter(r => r.total > 1000 || !(r.status >= 200 && r.status < 400));
@@ -232,8 +231,6 @@ try {
           'during the start\'s walk, Settings\' summary answers within 1 s and says it is pending', pendingFirst);
     check(pendingLater && pendingLater.backup, 'once the walk is over, the summary answers without pending', pendingLater);
     check(dumps === 0, 'no request was slow enough for a thread dump', threads);
-    console.log(`\napp_latency: ${passed} passed, ${failed} failed`);
-    if (failed) Deno.exitCode = 1;
   }
 } finally {
   slowing = false;
@@ -241,3 +238,4 @@ try {
   dev.server.signal('SIGCONT');
   await dev.close();
 }
+if (!MEASURE) done();      // measuring only: no checks, the numbers are the output

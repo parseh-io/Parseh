@@ -39,7 +39,7 @@ try {
   if (!paired.body.ok) throw Error('pairing: ' + JSON.stringify(paired.body));
   const before = Date.now() / 1000;
   await dev.devicePost('/settings/api/devices/sync-now', {});
-  for (let t = Date.now(); Date.now() - t < 120000; await sleep(500)) {
+  for (let t = Date.now(); Date.now() - t < 120000; await sleep(500)) {   // the overview asked twice a second, for 2 min at most: a measure, not a check
     const st = (await dev.devicePost('/settings/api/devices/overview')).body.status;
     const ps = Object.values((st && st.partners) || {});
     if (ps.length && ps.every(p => p.state !== 'running' && (p.last_ok || 0) >= before)) break;
@@ -73,8 +73,9 @@ try {
       // the WebView as the earlier launches left it: every page opened once, in one context
       warm = await dev.newContext('phone');
       const p = await warm.newPage();
-      for (const path of PAGES) { await p.goto(dev.base + path, {timeout: 60000}); await sleep(2500); }
-      await sleep(6000);
+      // each page given 2.5 s to fill the WebView's storage, then 6 s for its last writes: the 'warm' state measured
+      for (const path of PAGES) { await p.goto(dev.base + path, {timeout: 60000}); await sleep(2500); }   // the page's storage filled
+      await sleep(6000);   // the last page's writes into the storage, before it is closed
       await p.close();
     }
     for (const path of PAGES) {

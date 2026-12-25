@@ -19,14 +19,8 @@
    tap opens the vocabulary card's form; live touches are counted (a finger cannot follow a 200 ms slide).  Last the
    suite's own check: without the end of the slide on a finger down, rest touches on the phone must be lost. */
 import { startDevice, settle } from './lib/applaunch.mjs';
+import { check, sleep, done } from './lib/check.mjs';
 
-const sleep = ms => new Promise(r => setTimeout(r, ms));
-const results = [];
-function check(name, ok, detail = '') {
-  results.push({name, ok: !!ok, detail});
-  console.log((ok ? '  ok   ' : '  FAIL ') + name + (detail && !ok ? ' -- ' + detail : ''));
-  return !!ok;
-}
 const N = +(Deno.env.get('SHEET_TAP_N') || 50);
 const SPAN = 250;
 const TILE = '.exa-tile[data-type="flashcard:vocab"]';
@@ -115,7 +109,7 @@ async function openPicker() {
 }
 /* what the tap did, once everything has settled */
 async function outcome() {
-  await sleep(650);
+  await sleep(650);   // the tap's outcome is final once the sheets' slides (200 ms each, two at most) are over
   return await p.evaluate(() => {
     const form = document.querySelector('.exa-sheet.dk-in');
     const picker = document.querySelector('.exa-pickersheet.dk-in');
@@ -139,7 +133,7 @@ async function run(form) {
   // where the tile comes to rest
   await openPicker();
   await waitFor(() => !!document.querySelector('.exa-pickersheet.dk-in'), null, 5000, 'the picker');
-  await sleep(600);
+  await sleep(600);   // the picker's 200 ms slide long over: the tile where it comes to rest
   const rest = await tileRect();
   const vp = await p.evaluate(() => ({w: innerWidth, h: innerHeight, form: document.documentElement.dataset.form}));
   console.log(`  ${form} (${vp.w}x${vp.h}, data-form ${vp.form}, the ${await kitIs()} kit): the tile rests at ${Math.round(rest.x)},${Math.round(rest.y)}`);
@@ -187,13 +181,13 @@ for (const form of ['tablet', 'phone']) {
 }
 for (const form of Object.keys(all)) {
   const T = all[form];
-  if (!Deno.env.get('SHEET_TAP_OLD')) check(`${form}: the new kit measured`, T.rest.kit === 'new' && T.live.kit === 'new');
-  check(`${form}: the measurement is of taps during the slide (${T.rest.moving}/${N} real touches came while it slid)`,
-        T.rest.moving >= N / 4, String(T.rest.moving));
-  check(`${form}: every real touch where the tile comes to rest opens its form (${T.rest.vocab}/${N})`, T.rest.vocab === N,
+  if (!Deno.env.get('SHEET_TAP_OLD')) check(T.rest.kit === 'new' && T.live.kit === 'new', `${form}: the new kit measured`);
+  check(T.rest.moving >= N / 4,
+        `${form}: the measurement is of taps during the slide (${T.rest.moving}/${N} real touches came while it slid)`, String(T.rest.moving));
+  check(T.rest.vocab === N, `${form}: every real touch where the tile comes to rest opens its form (${T.rest.vocab}/${N})`,
         JSON.stringify(T.rest.misses.slice(0, 5)));
-  check(`${form}: every element.click() opens its form (${T.click.vocab}/${N})`, T.click.vocab === N, JSON.stringify(T.click.misses.slice(0, 5)));
-  check(`${form}: every Playwright tap opens its form (${T.pw.vocab}/${N})`, T.pw.vocab === N, JSON.stringify(T.pw.misses.slice(0, 5)));
+  check(T.click.vocab === N, `${form}: every element.click() opens its form (${T.click.vocab}/${N})`, JSON.stringify(T.click.misses.slice(0, 5)));
+  check(T.pw.vocab === N, `${form}: every Playwright tap opens its form (${T.pw.vocab}/${N})`, JSON.stringify(T.pw.misses.slice(0, 5)));
   // a finger that follows the moving tile lands, once the slide is ended under it, on what rests there: counted, not
   // judged (no finger can follow a 200 ms slide; the figures are in docs/app-ui.md)
 }
@@ -207,10 +201,10 @@ async function runOld() {
   await dev.touchOn(p);
   await openPicker();
   await waitFor(() => !!document.querySelector('.exa-pickersheet.dk-in'), null, 5000, 'the picker');
-  await sleep(600);
+  await sleep(600);   // the picker's 200 ms slide long over: the tile where it comes to rest
   const rest = await tileRect();
   await closeAll();
-  check('the suite\'s own check runs on the old kit', await kitIs() === 'old');
+  check(await kitIs() === 'old', 'the suite\'s own check runs on the old kit');
   let hit = 0;
   const tries = 20;
   for (let i = 0; i < tries; i++) {
@@ -224,11 +218,9 @@ async function runOld() {
   return {hit, tries};
 }
 await p.context().unroute('**/lib/devkit.js');
-check(`without it, real touches during the slide are lost (${old.hit}/${old.tries} opened the form; the check catches it)`,
-      old.hit < old.tries, JSON.stringify(old));
-check('no error on the page', !errors.length, errors.slice(0, 3).join(' | '));
+check(old.hit < old.tries,
+      `without it, real touches during the slide are lost (${old.hit}/${old.tries} opened the form; the check catches it)`, JSON.stringify(old));
+check(!errors.length, 'no error on the page', errors.slice(0, 3).join(' | '));
 
-const failed = results.filter(r => !r.ok).length;
-console.log(`\n${results.length - failed} of ${results.length} checks passed`);
 await dev.close();
-Deno.exit(failed ? 1 : 0);
+done();
