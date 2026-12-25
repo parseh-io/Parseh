@@ -106,6 +106,21 @@ class Words(unittest.TestCase):
         for text, want in MOMOTARO:
             self.assertEqual(cut(text), want)
 
+    def test_a_predicate_is_never_cut_from_the_word_it_completes(self):
+        # ja.chunk.json "hold": a particle and the dependent predicate that finishes its phrase stay one chunk
+        for text, pair in (('あの人は昨日からずっと難しい勉強をしているのです。', '勉強をしている'),   # a verbal noun and its する
+                           ('先生はもうお帰りになりました。', 'お帰りになりました'),  # the honorific お…になる
+                           ('今日はとても行けそうもない。', '行けそうもない'),       # そうも ない
+                           ('彼女はまだ何も知らないらしい。', '何も知らない'),       # 何も and its negation
+                           ('これは私の本ではありません。', '本ではありません')):    # では ありません "is not"
+            got = cut(text)
+            self.assertTrue(any(pair in c for c in got), (text, got))
+
+    def test_the_hold_parts_no_other_particle_from_its_verb(self):
+        self.assertEqual(cut('本を読んで映画を見ました'), ['本を読んで', '映画を見ました'])
+        self.assertEqual(cut('彼は家に帰りました。'), ['彼は', '家に帰りました。'])
+        self.assertIn('誰も', cut('誰も知っている歌を歌いました。')[0])   # 誰も with no negation: as before
+
     def test_a_comma_a_modifier_and_a_verb_with_its_object(self):
         self.assertEqual(cut('寒い朝に、窓を開ける。'), ['寒い朝に、', '窓を開ける。'])
         self.assertEqual(cut('もし明日雨が降ったら、私たちは家で映画を見るつもりです。'),

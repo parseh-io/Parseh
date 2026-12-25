@@ -1002,6 +1002,45 @@ _JA_PREDICATE = ("動詞", "形容詞", "形状詞")
 _JA_INFLECTS = ("動詞", "形容詞", "助動詞", "形状詞")
 
 
+def _held(got, k, R):
+    """Whether the seam before got[k] is one the language's "hold" (lib/lang/<code>.chunk.json) never cuts: a
+    particle got[k - 1] and the predicate got[k] that finishes its phrase.  got is words.parsed()'s
+    [(surface, [(morpheme, part_of_speech, dictionary_form)])]."""
+    a, b = got[k - 1], got[k]
+    if b[1] and list(b[1][0][1])[:2] in [list(x) for x in R.get("binds_back") or []]:
+        return True
+    hold = R.get("hold") or []
+    if not hold or k < 2:
+        return False
+    if len(a[1]) != 1 or list(a[1][0][1])[:1] != ["助詞"] or not b[1]:
+        return False
+    said = a[0]
+    neg = set(R.get("negation") or [])
+    before = got[k - 2][1]
+    for h in hold:
+        if h.get("particle") != said:
+            continue
+        if h.get("negated"):
+            if not any(d in neg for _m, _p, d in b[1][1:]) and not (b[1][0][2] in neg):
+                continue
+        elif b[1][0][2] not in (h.get("then") or []):
+            continue
+        if "after_sub" in h and (list(before[-1][1]) + ["*"] * 3)[2] != h["after_sub"]:
+            continue
+        if "after_prefix" in h and not (list(before[0][1])[:1] == ["接頭辞"] and before[0][0] in h["after_prefix"]):
+            continue
+        if "after_said" in h and got[k - 2][0] != h["after_said"]:
+            continue
+        if "after_lemma" in h:
+            j = k - 2
+            while j >= 0 and len(got[j][1]) == 1 and list(got[j][1][0][1])[:1] == ["助詞"]:
+                j -= 1
+            if j < 0 or got[j][1][-1][2] not in h["after_lemma"]:
+                continue
+        return True
+    return False
+
+
 def _ja_seam(a, b):
     """How firmly two neighbouring Japanese words hold together, from what
     SudachiPy says of their pieces: a, b are the [(morpheme, part_of_speech,
@@ -1178,6 +1217,9 @@ def _by_words(text, L, R):
                              for w, pieces in got])
     else:
         between = [_ja_seam(got[k - 1][1], got[k][1]) for k in range(1, len(got))]
+    for k in range(1, len(got)):
+        if _held(got, k, R):
+            between[k - 1] = JOIN
     seams = []
     for k in range(1, len(got)):
         seam = between[k - 1]

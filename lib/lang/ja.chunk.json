@@ -55,5 +55,66 @@
   "max_chars": 12,
   "_max_chars": "A run of hiragana with no content word in it gives the rule above nothing to cut before -- an all-kana sentence came out whole. Past this many characters a particle may close a phrase anyway: a long chunk is a worse answer than a slightly early one.",
   "grow_to": 8,
-  "_grow_to": "How many characters (the punctuation not counted) two neighbouring pieces may come to and still be joined into one chunk: the 2-8 docs/lang/ja.md asks for. Cut after every particle, a sentence falls apart into a word and its particle at a time -- 本を | 読んで | 映画を | 見ました -- which is a dictionary entry, not a phrase. Grown while they fit, the weakest seam first, an object keeps its verb: 本を読んで | 映画を見ました, 窓を開ける。 Nothing is ever joined across a mark."
+  "_grow_to": "How many characters (the punctuation not counted) two neighbouring pieces may come to and still be joined into one chunk: the 2-8 docs/lang/ja.md asks for. Cut after every particle, a sentence falls apart into a word and its particle at a time -- 本を | 読んで | 映画を | 見ました -- which is a dictionary entry, not a phrase. Grown while they fit, the weakest seam first, an object keeps its verb: 本を読んで | 映画を見ました, 窓を開ける。 Nothing is ever joined across a mark.",
+  "hold": [
+    {
+      "particle": "を",
+      "then": [
+        "する"
+      ],
+      "after_sub": "サ変可能"
+    },
+    {
+      "particle": "に",
+      "then": [
+        "なる"
+      ],
+      "after_prefix": [
+        "お",
+        "ご"
+      ]
+    },
+    {
+      "particle": "も",
+      "then": [
+        "ない"
+      ]
+    },
+    {
+      "particle": "は",
+      "then": [
+        "ある",
+        "ない"
+      ],
+      "after_said": "で"
+    },
+    {
+      "particle": "も",
+      "negated": true,
+      "after_lemma": [
+        "誰",
+        "何",
+        "どこ",
+        "いつ",
+        "どれ",
+        "どちら",
+        "どなた",
+        "なに"
+      ]
+    }
+  ],
+  "_hold": "WITH SUDACHIPY: A PARTICLE AND THE PREDICATE THAT FINISHES ITS PHRASE ARE NEVER CUT APART. Each entry names the particle (its surface), the dictionary forms the next word may start with (then), or negated: the next word carries a negation (negation, below); and what the word before the particle must be: a noun the analyzer calls サ変可能 (勉強を | している was \"is performing an action\" with its meaning a chunk away), a word opened by an honorific prefix (おわかりに | ならない, お…になる), the particle で before it (本では | ありません lost its \"not\"), or an indefinite before any particles (誰も | いない, 何も | 知らない: the negation is the meaning). Joined at JOIN, so the pieces then grow as ever.",
+  "negation": [
+    "ない",
+    "ぬ",
+    "ず"
+  ],
+  "_negation": "The dictionary forms of the negative auxiliary, in any piece of the next word: 知らない, いなかった, ありません (ぬ).",
+  "binds_back": [
+    [
+      "形状詞",
+      "助動詞語幹"
+    ]
+  ],
+  "_binds_back": "Parts of speech (the analyzer's first two fields) that attach to the word before them as an auxiliary does, whatever that word is: the stem of そうだ / ようだ, which SudachiPy calls a 形状詞 and so was a seam of its own (生きて行け | そうもない)."
 }
