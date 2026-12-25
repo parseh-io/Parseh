@@ -1235,7 +1235,7 @@ class FormedDriven(unittest.TestCase):
 class DrivenThere(unittest.TestCase):
     """there is / was DRIVEN through glossing.read_sentence (the engine's own seam, core e78b6c51): with FORMS on,
     agree stands down and apply must say it (74685209 said «un félin dans le jardin.»).  Needs the engine's seam
-    and the real dictionaries; skipped where either is missing."""
+    and the real dictionaries, and the English parse; skipped where any is missing."""
     WANT = {"fr": ("il y avait", "il y a", "il y avait"), "de": ("es gab", "es gibt", "es gab"),
             "tr": ("vardı", "var", "vardı"), "es": ("había", "hay", "había"), "fa": ("بود", "هست", "بود")}
     S = ("There was a cat in the garden.", "There is a man at the door.", "There were no letters for him.")
@@ -1250,6 +1250,9 @@ class DrivenThere(unittest.TestCase):
         import lookup
         if not os.path.exists(os.path.join(lookup.DICT_DIR, "en.db")):
             self.skipTest("no dictionaries")
+        import analyzer
+        if not analyzer.available("en", syntax=True):     # there-is is read off the English parse (expl there)
+            self.skipTest("no English parse: Settings → Linguistic analysis")
         old = G.FORMS
         G.FORMS = True
         try:
