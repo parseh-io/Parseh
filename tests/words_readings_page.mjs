@@ -48,7 +48,7 @@ try {
       check((await guess.first().textContent()) === 'zibā', `${kind}: the guess is زیبا's letters, zibā`);
       check(/^zibā: a guess/.test(await guess.first().getAttribute('aria-label') || ''), `${kind}: it says it is a guess`);
       if (kind === 'desk') await guess.first().hover(); else await guess.first().tap();
-      const why = await until(() => page.locator('[data-wd-lp-guess]').textContent().catch(() => ''), 5000, 'the sheet');
+      const why = await until(() => page.locator('[data-wd-lp-guess]').textContent().catch(() => ''), 'the sheet', {ms: 5000});
       check(why === 'A guess: read by its letters alone: no source has this word', `${kind}: the sheet says why: ${why}`);
       await page.keyboard.press('Escape');
       check(!/___/.test(await guess.first().textContent()), `${kind}: the answer's gap is another sign`);
