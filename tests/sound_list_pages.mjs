@@ -54,6 +54,8 @@ fd.build(str(tmp / 'dict' / 'fa.db'))
 # THE LIST, built by Parseh's own builder from a CSV in KaamelDict's format (nothing fetched)
 import lookup, soundlist
 lookup.DICT_DIR = str(tmp / 'dict')
+import glosslexicon, glosscorpus   # the compiled lexicon (a0.8.7) in the tree, never the checkout's lexicon/
+glosslexicon.LEXICON_DIR = glosscorpus.LEXICON_DIR = str(tmp / 'lexicon')
 CSV = "\n".join([
     "grapheme,phoneme,nodiff,POS,prob",
     'ادوارد,"[(\'?\', \'e\', \'d\', \'v\', \'A\', \'r\', \'d\')]",False,[],[]',
@@ -116,6 +118,8 @@ offline.DIGESTS = str(tmp / 'config' / 'digests.json')
 offline.WHERES = str(tmp / 'config' / 'wheres.json')
 import lookup, corpus, getmt
 lookup.DICT_DIR = str(tmp / 'dict')
+import glosslexicon, glosscorpus   # the compiled lexicon (a0.8.7) in the tree, never the checkout's lexicon/
+glosslexicon.LEXICON_DIR = glosscorpus.LEXICON_DIR = str(tmp / 'lexicon')
 corpus.CORPUS_DIR = str(tmp / 'nocorpus')
 getmt.MT_DIR = str(tmp / 'nomt')
 getmt.ENGINE_DIR = str(tmp / 'nomt' / 'engine')
