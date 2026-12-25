@@ -4692,6 +4692,9 @@ def _compound_of(code, hit):
     return _COMPOUND_OF[k]
 
 
+SPELLING_OF = re.compile(r"\balternative\b|\bvariant\b|\bobsolete\b")
+
+
 def _lemma_of_class(w, cls):
     """A word of a closed list takes the reading of its class first: «ona» is o (a pronoun) with the dative, which
     the dictionary lists after on (ten).  The closed lists are the authority there (lib/lang/<key>.chunk.json)."""
@@ -4703,6 +4706,14 @@ def _lemma_of_class(w, cls):
     el = re.match(r"elided \((.+)\)$", w.get("_via") or "")
     own = (el.group(1) if el else w.get("word") or "").casefold()
     best.sort(key=lambda h: (h.get("headword") or "").casefold() != own)
+    mine = [h for h in hits if (h.get("headword") or "").casefold() == own]
+    if mine and all((h.get("pos") or "") == "character" for h in mine):
+        # A CHARACTER'S OWN ROWS name no part of speech: the class's reading is never another headword the
+        # dictionary reaches only as a spelling of it (才 «only then», ADV, stays 才, never 儕 chái, a Wu adverb
+        # «all» also written 才).  A word whose own rows have a part of speech keeps the class's reading as it was
+        # (towards: toward's preposition; mü: the particle mi)
+        best = [h for h in best if (h.get("headword") or "").casefold() == own
+                or not SPELLING_OF.search(h.get("note") or "")]
     if not best or best[0] is (hits[0] if hits else None):
         return
     w["_hits"] = best + [h for h in hits if h not in best]
