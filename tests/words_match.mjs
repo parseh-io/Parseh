@@ -14,8 +14,8 @@
 //  b2) "IN THE DICTIONARY" after the match (a0.8.5, the meanings brief H): the card's word's entries open, its line
 //      marked; each other row's word one press away (tests/words_dicts_fixture.py writes the entries into the pack)
 //  e) nothing went wrong: no page error, the checkout's config/ as it was
-import { assert, eq, counter, ENGINE, hubUp, browserUp, ctxOf, shot, cur, until, verdict, SCHED, fileOf }
-  from './lib/words_f_common.mjs';
+import { assert, eq, until, failed, done } from './lib/check.mjs';
+import { ENGINE, hubUp, browserUp, ctxOf, shot, cur, verdict, SCHED, fileOf } from './lib/words_f_common.mjs';
 
 const env = await hubUp('parseh-wmatch-');
 const {B, TMP} = env;
@@ -54,7 +54,7 @@ async function study(ctx, pair, label) {
   const page = await ctx.newPage();
   env.watch(page, label);
   await page.goto(`${B}/words/${pair}/study`);
-  await until(() => cur(page), 10000, 'the first exercise of ' + label);
+  await until(() => cur(page), 'the first exercise of ' + label, {ms: 10000});
   return page;
 }
 // each place filled by the place first: a tap on it, then its word in the cloud (`swap`: two other rows crossed)
@@ -70,7 +70,7 @@ async function fill(page, r, touch, swap = false) {
     await (touch ? drop.tap() : drop.click());
     const pick = page.locator(`#study-stage .ex-cloud .ex-cloud-pick[data-pick="p${order[i]}"]`);
     await (touch ? pick.tap() : pick.click());
-    await until(() => drop.locator('.ex-item').count(), 4000, 'the word in place ' + i);
+    await until(() => drop.locator('.ex-item').count(), 'the word in place ' + i, {ms: 4000});
   }
 }
 const schedOf = async (pair, k) => await Deno.readTextFile(`${TMP}/words/${pair}/schedule/${fileOf(k)}`);
@@ -92,7 +92,7 @@ try {
     eq(await page.locator('#study-stage .exercise').getAttribute('data-primitive'), 'matching', `${kind}: the studio's matching engine`);
     eq((await page.locator('#study-stage .ex-kicker').textContent()).trim(), 'Match the pictures', `${kind}: what it asks`);
     eq(await page.locator('#study-stage .ex-pair-left img').count(), 4, `${kind}: four pictures`);
-    await until(() => page.locator('#study-stage .ex-pair-left img').evaluateAll(xs => xs.every(x => x.complete && x.naturalWidth > 1)), 5000, 'the pictures loaded');
+    await until(() => page.locator('#study-stage .ex-pair-left img').evaluateAll(xs => xs.every(x => x.complete && x.naturalWidth > 1)), 'the pictures loaded', {ms: 5000});
     assert(true, `${kind}: the four pictures loaded`);
     assert(!(await page.locator('#study-stage .ex-prompt').textContent()).includes('food'), `${kind}: no topic named (fixes.md 8)`);
     assert(/Sergio Palao/.test(await page.locator('#study-stage').textContent()), `${kind}: the pictograms credited`);
@@ -110,8 +110,8 @@ try {
     await shot(page, `match-pictures-${kind}-filled`);
     await (touch ? page.locator('#btn-check').tap() : page.locator('#btn-check').click());
     await verdict(page, /^Right/);
-    assert(true, `${kind}: every row right: Right`);
-    await until(async () => JSON.parse(await schedOf('es-en', W(1))).history.slice(-1)[0].form === 10, 5000, 'the card scheduled');
+    assert(/^Right/.test((await page.locator('#study-result').textContent()).trim()), `${kind}: every row right: Right`);
+    await until(async () => JSON.parse(await schedOf('es-en', W(1))).history.slice(-1)[0].form === 10, 'the card scheduled', {ms: 5000});
     for (const k of Object.keys(before)) eq(await schedOf('es-en', k), before[k], `${kind}: ${k} untouched`);
     await shot(page, `match-pictures-${kind}-after`);
     await ctx.close();
@@ -127,14 +127,14 @@ try {
       const others = await p2.locator('[data-wd-match-others]').textContent();
       assert(/^Of the others, not right: .+\. They were not due, and wait as they were\.$/.test(others), `${kind}: said: “${others}”`);
       const card = r2.match.rows.find(x => x.card);
-      await until(() => p2.locator('[data-wd-dicts-after] [data-wd-dicts]').count(), 8000, 'the block');
+      await until(() => p2.locator('[data-wd-dicts-after] [data-wd-dicts]').count(), 'the block', {ms: 8000});
       eq(await p2.locator('[data-wd-dicts-after] > [data-wd-dicts] [data-wd-dl="this"] .wd-dl-t').allTextContents(), [card.meaning],
          `${kind}: b2) after the match, the card's word's entries, its line marked`);
       const folds = p2.locator('[data-wd-dicts-after] [data-wd-dicts-fold]');
       eq(await folds.evaluateAll(ds => ds.map(d => [d.getAttribute('data-key'), d.open])),
          r2.match.rows.filter(x => !x.card).map(x => [x.key, false]), `${kind}: b2) each other row's word one press away`);
       await (touch ? folds.first().locator('summary').tap() : folds.first().locator('summary').click());
-      await until(() => folds.first().locator('[data-wd-dicts]').count(), 5000, 'the other row\'s entries');
+      await until(() => folds.first().locator('[data-wd-dicts]').count(), 'the other row\'s entries', {ms: 5000});
       eq(await folds.first().locator('[data-wd-dl="taught"] .wd-dl-t').allTextContents(), [r2.match.rows.filter(x => !x.card)[0].meaning],
          `${kind}: b2) one press: that word's entries, its taught line marked`);
       await shot(p2, `match-dicts-${kind}`);
@@ -156,7 +156,7 @@ try {
     await shot(page, 'match-types-menu');
     await page.locator('[data-wd-types] [data-type="match_pictures"] input').click();
     await page.locator('[data-wd-types-save]').click();
-    await until(async () => ((await env.api('/words/api/state?code=es&gloss=en')).json.settings.types_off || []).includes('match_pictures'), 5000, 'kept');
+    await until(async () => ((await env.api('/words/api/state?code=es&gloss=en')).json.settings.types_off || []).includes('match_pictures'), 'kept', {ms: 5000});
     await ctx.close();
     const r = await drawnMatch('es-en', W(1), FOODMET);
     eq([r && r.form, r && r.match.pictures], [10, false], 'pictures unticked: the match is of meanings');
@@ -195,7 +195,6 @@ try {
 }
 if (failure) {
   console.log(env.log.join('').split('\n').slice(-30).join('\n'));
-  console.error(failure.message);
-  Deno.exit(1);
+  failed(failure.message);
 }
-console.log(`words_match (${ENGINE}): ${counter.passed} passed`);
+done();

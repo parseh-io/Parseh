@@ -12,16 +12,15 @@
 //  b) the sheets: the Hindi guess says "A guess: read by its letters"; Chinese 的's says its other readings
 //  c) a kana word in the guess's look (no Japanese word is a guess today): its face slanted, kept for the reader
 //  d) nothing went wrong: no page error, the checkout's config/ as it was
-import { counter, hubUp, browserUp, ctxOf, shot, cur, until } from './lib/words_f_common.mjs';
+import { until, check, failed, done } from './lib/check.mjs';
+import { hubUp, browserUp, ctxOf, shot, cur } from './lib/words_f_common.mjs';
 import { lineControls } from './lib/words_line_geom.mjs';
 const env = await hubUp('parseh-wol-', 'tests/words_otherlines_harness.py');
 const {B} = env;
-const failed = [];
-const check = (v, m) => { if (v) { counter.passed++; console.log('  ok', m); } else { failed.push(m); console.log('  FAIL', m); } };
 let browser;
 async function part(name, f) {
   console.log(name);
-  try { await f(); } catch (e) { failed.push(name + ': ' + e.message); console.log('  FAIL', e.message); }
+  try { await f(); } catch (e) { failed(name + ': ' + e.message); }
 }
 const LANGS = {
   hi: {line: '#study-stage .ex-card-transliteration', has: ['merā', 'kampyūṭar', 'kartā'], guess: 'kampyūṭar'},
@@ -48,7 +47,7 @@ try {
           env.watch(page, tag);
           if (w === 320) await page.setViewportSize({width: 320, height: 700});
           await page.goto(`${B}/words/${code}-en/study`);
-          await until(() => cur(page), 10000, 'the first exercise');
+          await until(() => cur(page), 'the first exercise', {ms: 10000});
           await page.locator(`${L.line}[data-wd-line]`).waitFor({timeout: 10000});
           const g = await look(page, L.line);
           console.log('  RAW ' + JSON.stringify(g));
@@ -69,7 +68,7 @@ try {
             const word = code === 'hi' ? 'kampyūṭar' : 'de';
             const s = page.locator(`${L.line} .wd-lw-more`, {hasText: word}).first();
             if (kind === 'phone') await s.tap(); else await s.hover();
-            const t = await until(() => page.locator('.wd-line-pop').textContent().catch(() => ''), 5000, 'the sheet of ' + word);
+            const t = await until(() => page.locator('.wd-line-pop').textContent().catch(() => ''), 'the sheet of ' + word, {ms: 5000});
             console.log('  RAW sheet: ' + JSON.stringify(t));
             await shot(page, `ol-${code}-${w}-sheet`);
             check(code === 'hi' ? /A guess: read by its letters/.test(t) : /Also read|other/i.test(t) && /dì|dí/.test(t),
@@ -101,8 +100,4 @@ try {
   if (browser) await browser.close();
   await env.close();
 }
-if (failed.length) {
-  console.log(`\n${failed.length} failed:\n  ` + failed.join('\n  '));
-  Deno.exit(1);
-}
-console.log(`\nall ${counter.passed} checks passed`);
+done();

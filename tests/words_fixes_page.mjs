@@ -27,12 +27,11 @@
 //  g) nothing went wrong: no page error, the checkout's config/ as it was (but the one refusal i) asks for)
 //
 // Every part runs, and every failed check is listed at the end (a run on the old page shows each of them).
-import { counter, hubUp, browserUp, ctxOf, shot, cur, until, SCHED, fileOf } from './lib/words_f_common.mjs';
+import { until, check, failed, done } from './lib/check.mjs';
+import { hubUp, browserUp, ctxOf, shot, cur, SCHED, fileOf } from './lib/words_f_common.mjs';
 
 const env = await hubUp('parseh-wfixp-', 'tests/words_fixes_page_harness.py');
 const {B, TMP} = env;
-const failed = [];
-const check = (v, m) => { if (v) { counter.passed++; console.log('  ok', m); } else { failed.push(m); console.log('  FAIL', m); } };
 const ALL = ['meaning', 'bank', 'typed', 'build', 'whole', 'word', 'word_meaning', 'picture_word', 'picture_choice',
              'picture_name', 'match', 'match_pictures'];
 const PAIR = {code: 'es', gloss: 'en'};
@@ -64,19 +63,19 @@ async function study(ctx, label) {
   const page = await ctx.newPage();
   env.watch(page, label);
   await page.goto(`${B}/words/es-en/study`);
-  await until(() => cur(page), 10000, 'the first exercise of ' + label);
+  await until(() => cur(page), 'the first exercise of ' + label, {ms: 10000});
   return page;
 }
 const resultText = page => page.locator('#study-result').textContent().catch(() => '');
 async function verdictIs(page, re) {
   try {
-    await until(() => resultText(page).then(t => re.test(t)), 8000, 'the verdict ' + re);
+    await until(() => resultText(page).then(t => re.test(t)), 'the verdict ' + re, {ms: 8000});
     return true;
   } catch (_) { return false; }
 }
 async function part(name, f) {
   console.log(name);
-  try { await f(); } catch (e) { failed.push(name + ': ' + e.message); console.log('  FAIL', e.message); }
+  try { await f(); } catch (e) { failed(name + ': ' + e.message); }
 }
 
 try {
@@ -107,11 +106,11 @@ try {
     await shot(page, 'fixes-b-before');
     await page.locator('#study-stage .ex-option').first().click();
     await page.locator('#btn-check').click();
-    await until(() => page.locator('#study-result').isVisible(), 8000, 'the verdict');
+    await until(() => page.locator('#study-result').isVisible(), 'the verdict', {ms: 8000});
     const pic = page.locator('[data-wd-after-picture] img');
     check(await pic.count() === 1 && /\/arasaac\/2317\.png$/.test(await pic.getAttribute('src') || ''), 'after the answer: its pictogram, with the feedback');
     if (await pic.count()) {
-      await until(() => pic.evaluate(x => x.complete && x.naturalWidth > 1), 5000, 'the picture loaded');
+      await until(() => pic.evaluate(x => x.complete && x.naturalWidth > 1), 'the picture loaded', {ms: 5000});
       const pb = await pic.boundingBox(), rb = await page.locator('#study-result').boundingBox();
       check(pb && rb && pb.y >= rb.y + rb.height - 1, 'under the verdict');
     }
@@ -129,7 +128,7 @@ try {
     const before = await page.locator('#study-stage .footnotes').textContent().catch(() => '');
     check(/Wiktionary/.test(before) && !/tilo/.test(before), 'before the answer the line names Wiktionary, not the entry: ' + before.trim());
     await page.locator('#btn-check').click();
-    await until(() => page.locator('#study-result').isVisible(), 8000, 'the verdict');
+    await until(() => page.locator('#study-result').isVisible(), 'the verdict', {ms: 8000});
     const after = await page.locator('#study-stage .footnotes').textContent().catch(() => '');
     check(/Wiktionary, tilo/.test(after), 'after it, the full line: ' + after.trim());
     check(await page.locator('#study-stage .footnotes').count() === 1, 'one line, put in place of the first');
@@ -154,7 +153,7 @@ try {
     check(await verdictIs(page, /Counted as right/), 'and it counts the answer as right');
     check(await said.count() === 1, 'the line stays until the next exercise');
     await page.locator('#btn-next').click();
-    await until(async () => (await cur(page))?.unit !== 'mama', 8000, 'the next exercise');
+    await until(async () => (await cur(page))?.unit !== 'mama', 'the next exercise', {ms: 8000});
     check(await page.locator('[data-wd-self-rate]').count() === 0, 'and goes with it');
     await page.close();
   });
@@ -321,8 +320,4 @@ try {
   try { await browser?.close(); } catch (_) {}
   await env.close();
 }
-if (failed.length) {
-  console.log(`\n${failed.length} FAILED:\n  ` + failed.join('\n  '));
-  Deno.exit(1);
-}
-console.log(`\nall ${counter.passed} checks passed`);
+done();

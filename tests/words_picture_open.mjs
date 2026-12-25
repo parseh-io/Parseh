@@ -23,10 +23,10 @@
 //  e) the app mode at a phone's width: each cloud is placed on the screen, and Android's back (ParsehPage.onBack)
 //     closes it
 //  f) nothing went wrong: no page error, the checkout's config/ as it was
-import { counter, hubUp, browserUp, ctxOf, shot, cur, until, SCHED, fileOf } from './lib/words_f_common.mjs';
+import { until, check, failed, done } from './lib/check.mjs';
+import { startServer } from './lib/server.mjs';
+import { hubUp, browserUp, ctxOf, shot, cur, SCHED, fileOf } from './lib/words_f_common.mjs';
 
-const failed = [];
-const check = (v, m) => { if (v) { counter.passed++; console.log('  ok', m); } else { failed.push(m); console.log('  FAIL', m); } };
 const ALL = ['meaning', 'bank', 'typed', 'build', 'whole', 'word', 'word_meaning', 'picture_word', 'picture_choice',
              'picture_name', 'match', 'match_pictures'];
 // the pairs, the word asked (the lowest rank, with a pictogram) and its meaning, and the words of a match
@@ -40,7 +40,7 @@ let browser;
 
 async function part(name, f) {
   console.log(name);
-  try { await f(); } catch (e) { failed.push(name + ': ' + e.message); console.log('  FAIL', e.message); }
+  try { await f(); } catch (e) { failed(name + ': ' + e.message); }
 }
 
 async function run(env, kind, app) {
@@ -71,7 +71,7 @@ async function run(env, kind, app) {
     const page = await ctx.newPage();
     env.watch(page, label);
     await page.goto(`${B}/words/${P.code}-${P.gloss}/study`);
-    await until(() => cur(page), 10000, 'the first exercise of ' + label);
+    await until(() => cur(page), 'the first exercise of ' + label, {ms: 10000});
     if (app) check(await page.evaluate(() => document.documentElement.hasAttribute('data-app')), `${label}: the app mode, the page knows it`);
     return page;
   }
@@ -80,8 +80,7 @@ async function run(env, kind, app) {
   async function opened(page, x, label) {
     await press(x);
     const c = clouds(page);
-    await until(async () => (await c.count()) === 1 && (await c.locator('[data-wd-entry], [data-wd-cloud-closed], [data-wd-cloud-none]').count()) > 0,
-                8000, 'the cloud of ' + label);
+    await until(async () => (await c.count()) === 1 && (await c.locator('[data-wd-entry], [data-wd-cloud-closed], [data-wd-cloud-none]').count()) > 0, 'the cloud of ' + label, {ms: 8000});
     const e = c.locator('[data-wd-entry]').first();
     const out = {text: (await c.innerText()).replace(/\s+/g, ' ').trim(), head: '', means: []};
     if (await e.count()) {
@@ -107,7 +106,7 @@ async function run(env, kind, app) {
   const verdictText = page => page.locator('#study-result').innerText().catch(() => '');
   async function checked(page) {
     await press(page.locator('#btn-check'));
-    await until(async () => /Right|Not quite|One letter/.test(await verdictText(page)), 8000, 'the verdict');
+    await until(async () => /Right|Not quite|One letter/.test(await verdictText(page)), 'the verdict', {ms: 8000});
   }
   // the controls of a picture card, after the answer
   const openControls = page => page.locator('[data-wd-pic][data-wd-asked-open]');
@@ -142,7 +141,7 @@ async function run(env, kind, app) {
       check(/From the practice pack/.test(got.text), `${tag}: said to be the pack's`);
       if (P.dict) {
         const more = clouds(page).locator('[data-wd-more]');
-        await until(() => more.count(), 8000, 'the help after the answer');
+        await until(() => more.count(), 'the help after the answer', {ms: 8000});
         const dd = await more.locator('[data-wd-dict-entry]').count(), pairs = await more.locator('[data-wd-pair]').allInnerTexts();
         console.log(`    [${tag}] under it: ${(await more.innerText()).replace(/\s+/g, ' ')}`);
         check(dd >= 1 && /inside, within/.test(await more.innerText()), `${tag}: under it the dictionary's entry (The dictionary — not a gloss)`);
@@ -190,13 +189,13 @@ async function run(env, kind, app) {
         const w = page.locator('#study-stage [data-wd-pic]').nth(1);
         await w.focus();
         await page.keyboard.press('Enter');
-        await until(() => clouds(page).locator('[data-wd-entry]').count(), 6000, 'Enter');
+        await until(() => clouds(page).locator('[data-wd-entry]').count(), 'Enter', {ms: 6000});
         check(true, `${tag}: Enter opens a focused word`);
         await page.keyboard.press('Escape');
         check(await clouds(page).count() === 0, `${tag}: Escape closes it`);
         await w.focus();
         await page.keyboard.press(' ');
-        await until(() => clouds(page).locator('[data-wd-entry]').count(), 6000, 'Space');
+        await until(() => clouds(page).locator('[data-wd-entry]').count(), 'Space', {ms: 6000});
         check(true, `${tag}: and Space`);
         const ring = await w.evaluate(x => getComputedStyle(x).outlineStyle);
         check(ring === 'solid', `${tag}: with a focus ring (${ring})`);
@@ -232,7 +231,7 @@ async function run(env, kind, app) {
       check(await flip.locator('#study-stage [data-wd-pic]').count() === 0, `${tag}: before "Show the answer" nothing opens`);
       await press(flip.locator('#btn-show'));
       const back = flip.locator('#study-stage .ex-card-back [data-wd-pic]');
-      await until(() => back.isVisible(), 5000, 'the back');
+      await until(() => back.isVisible(), 'the back', {ms: 5000});
       const b = await opened(flip, back, `${tag} the flip card's back`);
       check(b.head === P.word && b.means.includes(P.meaning), `${tag}: the back's word opens its entry: ${b.head} — ${b.means.join('; ')}`);
       check(await flip.locator('#study-stage .ex-card-back').isVisible(), `${tag}: and the card stays turned`);
@@ -268,7 +267,7 @@ async function run(env, kind, app) {
         const drop = page.locator(`#study-stage .ex-match-drop[data-answer="p${i}"]`);
         await press(drop);
         await press(page.locator(`#study-stage .ex-cloud .ex-cloud-pick[data-pick="p${i}"]`));
-        await until(() => drop.locator('.ex-item').count(), 4000, 'the word in place ' + i);
+        await until(() => drop.locator('.ex-item').count(), 'the word in place ' + i, {ms: 4000});
       }
       await checked(page);
       await looksOpen(page, tag);
@@ -288,21 +287,9 @@ async function run(env, kind, app) {
 /* THE HUB IN THE APP MODE (PARSEH_APP): every door answers only with the launch key (the cookie the app's shell
    sets), so the hub is waited for, and asked, with it -- tests/lib/words_f_common.mjs hubUp's way otherwise. */
 async function appHubUp() {
-  const {root, PY} = await import('./lib/words_f_common.mjs');
-  const TMP = await Deno.makeTempDir({prefix: 'parseh-wpic-app-'});
-  const td = new TextDecoder();
-  const b = await new Deno.Command(PY, {args: ['tests/words_picture_harness.py', 'build', TMP], cwd: root, stdout: 'piped', stderr: 'piped'}).output();
-  if (!b.success) throw Error('the tree could not be built:\n' + td.decode(b.stderr));
-  const l = Deno.listen({hostname: '127.0.0.1', port: 0}), PORT = l.addr.port;
-  l.close();
-  const hub = new Deno.Command(PY, {args: ['tests/words_picture_harness.py', 'serve', TMP, String(PORT)], cwd: root,
-    env: {PARSEH_APP: 'android', PARSEH_APP_KEY: KEY}, stdout: 'null', stderr: 'null'}).spawn();
-  const B = `http://127.0.0.1:${PORT}`, cookie = {Cookie: 'parseh_app_key=' + KEY};
-  for (const t = Date.now();;) {
-    try { const r = await fetch(B + '/__activity', {headers: cookie}); await r.body?.cancel(); if (r.ok) break; } catch (_) {}
-    if (Date.now() - t > 90000) throw Error('the hub in the app mode did not start');
-    await new Promise(r => setTimeout(r, 250));
-  }
+  const srv = await startServer({harness: 'tests/words_picture_harness.py', build: ['build', '{tree}'], args: ['serve', '{tree}', '{port}'],
+                                 ready: '/__activity', ms: 90000, env: {PARSEH_APP: 'android', PARSEH_APP_KEY: KEY}});
+  const TMP = srv.tree, B = srv.base, cookie = {Cookie: 'parseh_app_key=' + KEY};
   const errors = [];
   return {TMP, B, errors,
     watch(page, label) {
@@ -314,10 +301,7 @@ async function appHubUp() {
                                            : {headers: cookie});
       return {status: r.status, json: await r.json().catch(() => null)};
     },
-    async close() {
-      try { hub.kill('SIGTERM'); await hub.status; } catch (_) {}
-      try { await Deno.remove(TMP, {recursive: true}); } catch (_) {}
-    }};
+    async close() { await srv.stop(); }};
 }
 
 let desk = null, app = null;
@@ -336,10 +320,6 @@ try {
 } finally {
   if (browser) await browser.close().catch(() => {});
   if (desk) await desk.close();
-  if (app) await app.close();
+  if (app) await app.close().catch(e => failed(String(e.message || e)));
 }
-console.log(`${counter.passed} passed, ${failed.length} failed`);
-if (failed.length) {
-  failed.forEach(f => console.log('  FAILED: ' + f));
-  Deno.exit(1);
-}
+done();

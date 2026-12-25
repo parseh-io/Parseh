@@ -12,16 +12,15 @@
 //  c) the word's page says it on the schedule's rows: feeling noun, sense verb
 //  d) the pair page: the share of words the line cannot read, beside the sentences (4.6 %, 46 of 1,000)
 //  e) nothing went wrong: no page error, the checkout's config/ as it was
-import { counter, hubUp, browserUp, ctxOf, shot, cur, until, fileOf } from './lib/words_f_common.mjs';
+import { until, check, failed, done } from './lib/check.mjs';
+import { hubUp, browserUp, ctxOf, shot, cur, fileOf } from './lib/words_f_common.mjs';
 import { lineControls } from './lib/words_line_geom.mjs';
 const env = await hubUp('parseh-wgu-', 'tests/words_guess_harness.py');
 const {B} = env;
-const failed = [];
-const check = (v, m) => { if (v) { counter.passed++; console.log('  ok', m); } else { failed.push(m); console.log('  FAIL', m); } };
 let browser;
 async function part(name, f) {
   console.log(name);
-  try { await f(); } catch (e) { failed.push(name + ': ' + e.message); console.log('  FAIL', e.message); }
+  try { await f(); } catch (e) { failed(name + ': ' + e.message); }
 }
 const LINE = '#study-stage .ex-card-transliteration';
 const look = page => page.evaluate(line => {
@@ -59,7 +58,7 @@ try {
         env.watch(page, tag);
         if (w === 320) await page.setViewportSize({width: 320, height: 700});
         await page.goto(`${B}/words/fa-en/study`);
-        await until(() => cur(page), 10000, 'the first exercise');
+        await until(() => cur(page), 'the first exercise', {ms: 10000});
         await page.locator(`${LINE}[data-wd-line]`).waitFor({timeout: 10000});
         const g = await look(page);
         console.log('  RAW ' + JSON.stringify(g));
@@ -73,7 +72,7 @@ try {
         await shot(page, `guess-${tag}`);
         const kar = page.locator(`${LINE} [data-wd-guess]`).first();
         if (kind === 'desk' || kind === 'narrow') await kar.hover(); else await kar.tap();
-        const why = await until(() => page.locator('[data-wd-lp-guess]').textContent().catch(() => ''), 5000, 'the sheet');
+        const why = await until(() => page.locator('[data-wd-lp-guess]').textContent().catch(() => ''), 'the sheet', {ms: 5000});
         console.log('  RAW sheet: ' + JSON.stringify(why));
         check(/^A guess: the ezafe is the parse/.test(why), tag + ': the sheet says why it is a guess');
         await shot(page, `guess-sheet-${tag}`);
@@ -106,7 +105,7 @@ try {
     const page = await ctx.newPage();
     env.watch(page, 'pair');
     await page.goto(`${B}/words/fa-en/`);
-    const t = await until(() => page.locator('[data-pack-unread-words]').textContent().catch(() => ''), 10000, 'the share');
+    const t = await until(() => page.locator('[data-pack-unread-words]').textContent().catch(() => ''), 'the share', {ms: 10000});
     console.log('  RAW share: ' + JSON.stringify(t));
     check(t === 'In words: 4.6 % of the pack’s words (46 of 1,000).', 'the share of words beside the sentences');
     await shot(page, 'guess-pair-page');
@@ -121,8 +120,4 @@ try {
   if (browser) await browser.close();
   await env.close();
 }
-if (failed.length) {
-  console.log(`\n${failed.length} failed:\n  ` + failed.join('\n  '));
-  Deno.exit(1);
-}
-console.log(`\nall ${counter.passed} checks passed`);
+done();

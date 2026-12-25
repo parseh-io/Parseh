@@ -12,17 +12,16 @@
 //     (it reads no Persian sound); of the Arabic pack built without the analyzer: the same, and the way to the
 //     analyzer (Settings → Linguistic analysis), which the link opens
 //  c) nothing went wrong: no page error, the checkout's config/ as it was
-import { counter, hubUp, browserUp, ctxOf, shot, cur, until } from './lib/words_f_common.mjs';
+import { until, check, failed, done } from './lib/check.mjs';
+import { hubUp, browserUp, ctxOf, shot, cur } from './lib/words_f_common.mjs';
 
 const env = await hubUp('parseh-wread-', 'tests/words_readings_harness.py');
 const {B} = env;
-const failed = [];
-const check = (v, m) => { if (v) { counter.passed++; console.log('  ok', m); } else { failed.push(m); console.log('  FAIL', m); } };
 const TITLE = 'A word not read: neither the dictionary nor the analyzer gives its own sound.';
 let browser;
 async function part(name, f) {
   console.log(name);
-  try { await f(); } catch (e) { failed.push(name + ': ' + e.message); console.log('  FAIL', e.message); }
+  try { await f(); } catch (e) { failed(name + ': ' + e.message); }
 }
 
 try {
@@ -35,7 +34,7 @@ try {
       const page = await ctx.newPage();
       env.watch(page, 'fa study ' + kind);
       await page.goto(`${B}/words/fa-en/study`);
-      await until(() => cur(page), 10000, 'the first exercise');
+      await until(() => cur(page), 'the first exercise', {ms: 10000});
       const r = await cur(page);
       check(r.form === 1, `${kind}: a new word is a bank cloze (form ${r.form})`);
       const tl = page.locator('#study-stage .ex-said.ex-card-transliteration');
@@ -84,8 +83,4 @@ try {
   if (browser) await browser.close();
   await env.close();
 }
-if (failed.length) {
-  console.log(`\n${failed.length} failed:\n  ` + failed.join('\n  '));
-  Deno.exit(1);
-}
-console.log(`\nall ${counter.passed} checks passed`);
+done();

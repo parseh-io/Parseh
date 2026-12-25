@@ -13,8 +13,8 @@
 //  d) the pair's page says in one line that the pack was built with the analyzer
 //  e) nothing went wrong: no page error, the checkout's config/ as it was
 // On a computer by the mouse and on a phone by a finger.
-import { assert, eq, counter, run, PY, hubUp, browserUp, ctxOf, shot, cur, until, sleep, SCHED, fileOf }
-  from './lib/words_f_common.mjs';
+import { assert, eq, until, sleep, failed, done } from './lib/check.mjs';
+import { run, PY, hubUp, browserUp, ctxOf, shot, cur, SCHED, fileOf } from './lib/words_f_common.mjs';
 
 const HARNESS = 'tests/words_funcwords_harness.py';
 const DARK = !!Deno.env.get('WORDS_DARK');
@@ -71,11 +71,11 @@ async function answer(page) {
     await page.locator('#study-stage .ex-typed-input').first().fill(((r.answers || [])[0]) || 'x');
     await page.locator('#btn-check').click();
   }
-  await sleep(600);
+  await until(async () => (await cur(page))?.answered, 'the exercise answered', {ms: 8000});
 }
 async function cloud(page) {
   await until(() => page.locator('[data-wd-cloud] [data-wd-entry], [data-wd-cloud] [data-wd-cloud-none], [data-wd-cloud] [data-wd-cloud-noown], [data-wd-cloud] .wd-dict')
-    .first().isVisible().catch(() => false), 8000, 'the cloud');
+    .first().isVisible().catch(() => false), 'the cloud', {ms: 8000});
   await sleep(150);
   return page.evaluate(() => {
     const c = document.querySelector('[data-wd-cloud]');
@@ -93,7 +93,7 @@ async function study(ctx, label) {
   const page = await ctx.newPage();
   env.watch(page, label);
   await page.goto(`${B}/words/fa-en/study`);
-  await until(() => cur(page), 10000, 'the first exercise of ' + label);
+  await until(() => cur(page), 'the first exercise of ' + label, {ms: 10000});
   return page;
 }
 
@@ -163,7 +163,7 @@ try {
   const line = await until(() => page.evaluate(() => {
     const x = document.querySelector('[data-wd-analyzer-note]');
     return x ? x.textContent : null;
-  }), 10000, 'the analyzer line');
+  }), 'the analyzer line', {ms: 10000});
   assert(/built with the word analyzer/.test(line), `the pair page: "${line}"`);
   await ctx.close();
 
@@ -177,7 +177,6 @@ try {
 }
 if (failure) {
   console.log(env.log.join('').split('\n').slice(-30).join('\n'));
-  console.error(failure.message);
-  Deno.exit(1);
+  failed(failure.message);
 }
-console.log(`words_funcwords: ${counter.passed} passed`);
+done();

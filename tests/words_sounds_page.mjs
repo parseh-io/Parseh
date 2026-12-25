@@ -13,16 +13,15 @@
 //  c) the Words list: مهر's Sound column says mehr with the mark; the word's page "In the dictionary": mehr, the mark
 //  d) a computer (1280, light and dark), a narrow window (700) and a phone (390), the cloud inside the screen
 //  e) nothing went wrong: no page error, the checkout's config/ as it was
-import { counter, hubUp, browserUp, ctxOf, shot, cur, until } from './lib/words_f_common.mjs';
+import { until, check, failed, done } from './lib/check.mjs';
+import { hubUp, browserUp, ctxOf, shot, cur } from './lib/words_f_common.mjs';
 
 const env = await hubUp('parseh-wsnd-', 'tests/words_sounds_harness.py');
 const {B} = env;
-const failed = [];
-const check = (v, m) => { if (v) { counter.passed++; console.log('  ok', m); } else { failed.push(m); console.log('  FAIL', m); } };
 let browser;
 async function part(name, f) {
   console.log(name);
-  try { await f(); } catch (e) { failed.push(name + ': ' + e.message); console.log('  FAIL', e.message); }
+  try { await f(); } catch (e) { failed(name + ': ' + e.message); }
 }
 const MARK = el => el ? (() => {
   const m = el.querySelector('.p-src');
@@ -34,7 +33,7 @@ async function study(ctx, label) {
   const page = await ctx.newPage();
   env.watch(page, label);
   await page.goto(`${B}/words/fa-en/study`);
-  await until(() => cur(page), 10000, 'the first exercise');
+  await until(() => cur(page), 'the first exercise', {ms: 10000});
   await page.locator('#study-stage .ex-card-transliteration[data-wd-line]').waitFor({timeout: 10000});
   return page;
 }
@@ -43,7 +42,7 @@ async function tap(page, text, phone) {
   await page.keyboard.press('Escape').catch(() => {});
   const w = page.locator('#study-stage [data-wd-sentence] .wd-w', {hasText: text}).first();
   await (phone ? w.tap() : w.click());
-  await until(() => cloud(page).count(), 5000, 'the cloud of ' + text);
+  await until(() => cloud(page).count(), 'the cloud of ' + text, {ms: 5000});
   await page.waitForTimeout(250);
 }
 async function inside(page) {
@@ -87,12 +86,12 @@ try {
     const texts = (await picks.allTextContents()).map(x => x.trim());
     await picks.nth(Math.max(0, texts.indexOf('احساس'))).click();
     await page.locator('#btn-check').click();
-    await page.waitForTimeout(600);
+    await until(() => page.locator('#study-result').textContent().then(t => t.trim()).catch(() => ''), 'the verdict after Check', {ms: 8000});
     for (const dark of [false, true]) {
       const tag = dark ? 'dark' : 'light';
       await page.emulateMedia({colorScheme: dark ? 'dark' : 'light'});
       await tap(page, 'ادوارد', false);
-      await until(() => cloud(page).locator('[data-wd-dict-listed], [data-wd-cloud-listed]').count(), 8000, 'the listed entry after the answer');
+      await until(() => cloud(page).locator('[data-wd-dict-listed], [data-wd-cloud-listed]').count(), 'the listed entry after the answer', {ms: 8000});
       const d = await cloud(page).evaluate(c => {
         const b = c.querySelector('[data-wd-dict-listed]') || c.querySelector('[data-wd-cloud-listed]');
         const m = b.querySelector('.p-src');
@@ -119,7 +118,7 @@ try {
       env.watch(page, 'list ' + tag);
       await page.goto(`${B}/words/fa-en/list`);
       await page.waitForSelector('[data-wl-table] tbody tr, .wl-one', {timeout: 15000});
-      await until(() => page.evaluate(() => !!document.querySelector('.p-src')), 10000, 'a sound with the mark in the list');
+      await until(() => page.evaluate(() => !!document.querySelector('.p-src')), 'a sound with the mark in the list', {ms: 10000});
       const row = await page.evaluate(() => {
         const m = document.querySelector('.p-src'), cell = m.parentElement, s = getComputedStyle(m);
         return {cell: cell.firstChild.textContent.trim(), mark: m.textContent, italic: s.fontStyle, border: s.borderTopStyle};
@@ -148,5 +147,4 @@ try {
   if (browser) await browser.close();
   await env.close();
 }
-if (failed.length) { console.log(`\n${failed.length} FAILED:\n  ` + failed.join('\n  ')); Deno.exit(1); }
-console.log(`\nall ${counter.passed} checks passed`);
+done();

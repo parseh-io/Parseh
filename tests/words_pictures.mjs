@@ -19,10 +19,10 @@
 //     "full" pictures under the line of full, its feathers under feather and nowhere else; small; the ARASAAC credit
 //     once; a word with none (بخش) draws none and no credit; light and dark
 //  e) nothing went wrong: no page error, the checkout's config/ as it was
-import { counter, hubUp, browserUp, ctxOf, shot, cur, until, SCHED, fileOf, root, PY } from './lib/words_f_common.mjs';
+import { until, check, failed, done } from './lib/check.mjs';
+import { startServer } from './lib/server.mjs';
+import { hubUp, browserUp, ctxOf, shot, cur, SCHED, fileOf, root, PY } from './lib/words_f_common.mjs';
 
-const failed = [];
-const check = (v, m) => { if (v) { counter.passed++; console.log('  ok', m); } else { failed.push(m); console.log('  FAIL', m); } };
 const ALL = ['meaning', 'bank', 'typed', 'build', 'whole', 'word', 'word_meaning', 'picture_word', 'picture_choice',
              'picture_name', 'match', 'match_pictures'];
 const FAR = [30385, 36759], FULL = [4688, 5455, 26176, 31190], FEATHER = [5545, 7208];
@@ -34,7 +34,7 @@ let browser;
 
 async function part(name, f) {
   console.log(name);
-  try { await f(); } catch (e) { failed.push(name + ': ' + e.message); console.log('  FAIL', e.message); }
+  try { await f(); } catch (e) { failed(name + ': ' + e.message); }
 }
 const nums = md => [...(md || '').matchAll(/arasaac-(\d+)\.png/g)].map(m => +m[1]);
 const later = '2027-06-01T09:00:00+00:00';
@@ -78,8 +78,8 @@ async function run(env, kind, app) {
     const page = await ctx.newPage();
     env.watch(page, label);
     await page.goto(`${B}/words/fa-en/study`);
-    await until(() => cur(page), 10000, 'the exercise of ' + label);
-    await until(async () => (await page.locator('#study-stage img').count()) > 0, 8000, 'the pictures of ' + label);
+    await until(() => cur(page), 'the exercise of ' + label, {ms: 10000});
+    await until(async () => (await page.locator('#study-stage img').count()) > 0, 'the pictures of ' + label, {ms: 8000});
     const srcs = await page.locator('#study-stage img').evaluateAll(xs => xs.map(x => x.getAttribute('src') || ''));
     const shownAll = await page.locator('#study-stage img').evaluateAll(xs => xs.every(x => x.complete && x.naturalWidth > 0));
     await shot(page, label.replace(/[^\w-]+/g, '-'));
@@ -178,20 +178,9 @@ async function run(env, kind, app) {
 }
 
 async function appHubUp() {
-  const TMP = await Deno.makeTempDir({prefix: 'parseh-wpics-app-'});
-  const td = new TextDecoder();
-  const b = await new Deno.Command(PY, {args: ['tests/words_pictures_harness.py', 'build', TMP], cwd: root, stdout: 'piped', stderr: 'piped'}).output();
-  if (!b.success) throw Error('the tree could not be built:\n' + td.decode(b.stderr));
-  const l = Deno.listen({hostname: '127.0.0.1', port: 0}), PORT = l.addr.port;
-  l.close();
-  const hub = new Deno.Command(PY, {args: ['tests/words_pictures_harness.py', 'serve', TMP, String(PORT)], cwd: root,
-    env: {PARSEH_APP: 'android', PARSEH_APP_KEY: KEY}, stdout: 'null', stderr: 'null'}).spawn();
-  const B = `http://127.0.0.1:${PORT}`, cookie = {Cookie: 'parseh_app_key=' + KEY};
-  for (const t = Date.now();;) {
-    try { const r = await fetch(B + '/__activity', {headers: cookie}); await r.body?.cancel(); if (r.ok) break; } catch (_) {}
-    if (Date.now() - t > 90000) throw Error('the hub in the app mode did not start');
-    await new Promise(r => setTimeout(r, 250));
-  }
+  const srv = await startServer({harness: 'tests/words_pictures_harness.py', build: ['build', '{tree}'], args: ['serve', '{tree}', '{port}'],
+                                 ready: '/__activity', ms: 90000, env: {PARSEH_APP: 'android', PARSEH_APP_KEY: KEY}});
+  const TMP = srv.tree, B = srv.base, cookie = {Cookie: 'parseh_app_key=' + KEY};
   const errors = [];
   return {TMP, B, errors,
     watch(page, label) {
@@ -203,10 +192,7 @@ async function appHubUp() {
                                            : {headers: cookie});
       return {status: r.status, json: await r.json().catch(() => null)};
     },
-    async close() {
-      try { hub.kill('SIGTERM'); await hub.status; } catch (_) {}
-      try { await Deno.remove(TMP, {recursive: true}); } catch (_) {}
-    }};
+    async close() { await srv.stop(); }};
 }
 
 let desk = null, app = null;
@@ -225,10 +211,6 @@ try {
 } finally {
   if (browser) await browser.close().catch(() => {});
   if (desk) await desk.close();
-  if (app) await app.close();
+  if (app) await app.close().catch(e => failed(String(e.message || e)));
 }
-console.log(`${counter.passed} passed, ${failed.length} failed`);
-if (failed.length) {
-  failed.forEach(f => console.log('  FAILED: ' + f));
-  Deno.exit(1);
-}
+done();

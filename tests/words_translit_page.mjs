@@ -17,24 +17,23 @@
 //     and on a phone 390 and 320 px wide, light and dark, studying from the word and from the meaning, before and after
 //     the answer (d): the card's label whole, Hide transliterations and Written | Spoken one group, one height, one type
 //  f) nothing went wrong: no page error, the checkout's config/ as it was
-import { counter, hubUp, browserUp, ctxOf, shot, cur, until } from './lib/words_f_common.mjs';
+import { until, check, failed, done } from './lib/check.mjs';
+import { hubUp, browserUp, ctxOf, shot, cur } from './lib/words_f_common.mjs';
 import { lineControls } from './lib/words_line_geom.mjs';
 
 const env = await hubUp('parseh-wtl-', 'tests/words_translit_harness.py');
 const {B, TMP} = env;
-const failed = [];
-const check = (v, m) => { if (v) { counter.passed++; console.log('  ok', m); } else { failed.push(m); console.log('  FAIL', m); } };
 let browser;
 async function part(name, f) {
   console.log(name);
-  try { await f(); } catch (e) { failed.push(name + ': ' + e.message); console.log('  FAIL', e.message); }
+  try { await f(); } catch (e) { failed(name + ': ' + e.message); }
 }
 const LINE = '#study-stage .ex-card-transliteration';
 async function study(ctx, label) {
   const page = await ctx.newPage();
   env.watch(page, label);
   await page.goto(`${B}/words/fa-en/study`);
-  await until(() => cur(page), 10000, 'the first exercise');
+  await until(() => cur(page), 'the first exercise', {ms: 10000});
   await page.locator(`${LINE}[data-wd-line]`).waitFor({timeout: 10000});
   return page;
 }
@@ -127,7 +126,7 @@ try {
     check((await words(page)).includes('kenāret'), 'opened again: still spoken');
     await page.locator('#study-stage .wd-sound-switch [data-wd-sound="written"]').click();
     check((await words(page)).includes('kenārat'), 'Written: kenārat again');
-    await until(async () => ((await pairJson()).settings || {}).line_sound === 'written', 5000, 'written stored');
+    await until(async () => ((await pairJson()).settings || {}).line_sound === 'written', 'written stored', {ms: 5000});
     check(true, 'and Written kept in the pair');
     await ctx.close();
   });
@@ -180,7 +179,7 @@ try {
     const texts = (await picks.allTextContents()).map(x => x.trim());
     await picks.nth(Math.max(0, texts.indexOf('احساس'))).click();
     await page.locator('#btn-check').click();
-    await until(async () => (await words(page)).includes('ehsās'), 10000, 'the answered word in the line');
+    await until(async () => (await words(page)).includes('ehsās'), 'the answered word in the line', {ms: 10000});
     check(JSON.stringify(await words(page)) === JSON.stringify(['bā', 'in', 'kār', 'ehsās', 'mi-konam', 'kenārat', 'hastam.']),
           'the whole line: ' + (await words(page)).join(' '));
     check(await page.locator(`${LINE} .wd-lw-more`).count() === 1, 'kenārat still opens its sheet');
@@ -199,7 +198,7 @@ try {
     const page = await ctx.newPage();
     env.watch(page, 'it');
     await page.goto(`${B}/words/it-en/study`);
-    await until(() => cur(page), 10000, 'the first exercise');
+    await until(() => cur(page), 'the first exercise', {ms: 10000});
     check(await page.locator('#study-stage [data-wd-line]').count() === 0, 'no line drawn word by word');
     check(await page.locator('#study-stage .wd-sound-switch').count() === 0, 'no Written | Spoken');
     await ctx.close();
@@ -213,8 +212,4 @@ try {
   if (browser) await browser.close();
   await env.close();
 }
-if (failed.length) {
-  console.log(`\n${failed.length} failed:\n  ` + failed.join('\n  '));
-  Deno.exit(1);
-}
-console.log(`\nall ${counter.passed} checks passed`);
+done();

@@ -17,7 +17,8 @@
 //     "Studying: …"), its link back to the study page
 //  g) THE TICK off: saved in the pair's settings; on again
 //  h) nothing went wrong: no page error, no failed request, the checkout's config/ as it was
-import { assert, eq, counter, hubUp, browserUp, ctxOf, until, sleep, cur, SHOTS } from './lib/words_f_common.mjs';
+import { assert, eq, until, sleep, failed, done } from './lib/check.mjs';
+import { hubUp, browserUp, ctxOf, cur, SHOTS } from './lib/words_f_common.mjs';
 
 const env = await hubUp('parseh-ownstudy-', 'tests/words_another_harness.py');
 const {B, TMP} = env;
@@ -79,7 +80,7 @@ try {
 
     console.log(`b)  ${tag}: the study page, Another sentence draws his`);
     await page.goto(`${B}/words/es-en/study`);
-    await until(() => cur(page), 15000, 'an exercise');
+    await until(() => cur(page), 'an exercise', {ms: 15000});
     let r = await cur(page);
     eq([r.unit, r.form], ['perro', 5], `${tag}: perro, the meaning chosen in a sentence`);
     eq((await page.locator('[data-wd-another]').textContent()).trim(), 'Another sentence · 4 more', `${tag}: five sentences, his among them`);
@@ -88,7 +89,7 @@ try {
     const shown = [r.sentence];
     for (let i = 0; i < 4; i++) {
       await press(page, '[data-wd-another]', touch);
-      await until(async () => { const x = await cur(page); return x && !shown.includes(x.sentence) && x; }, 8000, 'another sentence');
+      await until(async () => { const x = await cur(page); return x && !shown.includes(x.sentence) && x; }, 'another sentence', {ms: 8000});
       shown.push((await cur(page)).sentence);
     }
     eq(new Set(shown).size, 5, `${tag}: five sentences, none twice`);
@@ -98,10 +99,10 @@ try {
     r = await cur(page);
     const front = r.sentence.startsWith('mine:');
     if (front) eq(r.answer, meaning, `${tag}: in front, the answer is his meaning`);
-    else assert(true, `${tag}: his sentence is an earlier one`);
+    else assert(shown.some(x => x.startsWith('mine:' + sid) && x !== r.sentence), `${tag}: his sentence is an earlier one`);
     await press(page, `#study-stage .ex-option:text-is("${r.answer}")`, touch);
     await press(page, '#btn-check', touch);
-    await until(() => page.locator('#btn-next').isVisible(), 8000, 'Next');
+    await until(() => page.locator('#btn-next').isVisible(), 'Next', {ms: 8000});
     const item = front ? null : page.locator('[data-wd-earlier-item]').filter({hasText: SRC});
     if (!front) {
       eq(await item.count(), 1, `${tag}: his sentence among the earlier ones`);
@@ -145,7 +146,7 @@ try {
     await page.waitForURL(u => u.pathname === '/words/es-en/study');
     assert(true, `${tag}: Cancel comes back to the study page`);
     // perro answered, the session has nothing more: the page says so
-    await until(async () => (await cur(page)) || await page.locator('#study-done').isVisible(), 15000, 'the study page again');
+    await until(async () => (await cur(page)) || await page.locator('#study-done').isVisible(), 'the study page again', {ms: 15000});
 
     console.log(`f)  ${tag}: + Add a word's sheet`);
     await press(page, '[data-wd-add]:visible', touch);
@@ -160,13 +161,13 @@ try {
     await page.goto(`${B}/words/es-en/`);
     await page.waitForSelector('[data-wl-sents-first]');
     await press(page, '[data-wl-sents-first]', touch);
-    await until(async () => ((await pairJson()).settings || {}).own_sentences_first === false, 8000, 'the tick saved off');
+    await until(async () => ((await pairJson()).settings || {}).own_sentences_first === false, 'the tick saved off', {ms: 8000});
     assert(true, `${tag}: off, saved in the pair's settings`);
     await page.reload();
     await page.waitForSelector('[data-wl-sents-first]');
     assert(!(await page.locator('[data-wl-sents-first]').isChecked()), `${tag}: off after a reload`);
     await press(page, '[data-wl-sents-first]', touch);
-    await until(async () => ((await pairJson()).settings || {}).own_sentences_first === true, 8000, 'on again');
+    await until(async () => ((await pairJson()).settings || {}).own_sentences_first === true, 'on again', {ms: 8000});
     assert(true, `${tag}: on again`);
     await ctx.close();
   }
@@ -180,5 +181,5 @@ try {
   try { await browser?.close(); } catch (_) {}
   await env.close();
 }
-if (failure) { console.log(String(failure.stack || failure)); console.log('\n' + env.log.slice(-30).join('')); Deno.exit(1); }
-console.log(`\nwords_own_study: ${counter.passed} checks passed`);
+if (failure) { console.log(String(failure.stack || failure)); console.log('\n' + env.log.slice(-30).join('')); failed(failure.message); }
+done();

@@ -19,7 +19,8 @@
 //  e) a crossing that runs out says so and offers the nearest widening; pressed, the page studies it
 //  f) an old link (?topic=food&levels=1) becomes the choice, and the address loses its filter
 //  g) nothing went wrong: no page error, the checkout's config/ as it was
-import { assert, eq, counter, ENGINE, hubUp, browserUp, ctxOf, shot, cur, until } from './lib/words_f_common.mjs';
+import { assert, eq, until, failed, done } from './lib/check.mjs';
+import { ENGINE, hubUp, browserUp, ctxOf, shot, cur } from './lib/words_f_common.mjs';
 
 // the fixture's words and their levels (tests/words_f_fixture.py word_of)
 const SYL = ['ma', 'pe', 'lo', 'si', 'ru', 'ta', 'no', 've'];
@@ -117,11 +118,11 @@ try {
       console.log(`c)  ${tag}: chosen`);
       await press(page, page.locator('[data-wd-ch-go]'), touch);
       await page.waitForSelector('[data-wd-what]', {state: 'detached'});
-      await until(async () => /Mi vídeo, levels 2 and 3/.test(await lineOf(page).catch(() => '')), 8000, 'the line again');
+      await until(async () => /Mi vídeo, levels 2 and 3/.test(await lineOf(page).catch(() => '')), 'the line again', {ms: 8000});
       eq((await pairJson()).settings.study_choice, {topic: 'video:v1', levels: [2, 3], only: true}, `${tag}: kept in the pair (pair.json)`);
       await press(page, page.locator('[data-study]'), touch);
       await page.waitForURL(/\/study$/);
-      await until(() => cur(page).catch(() => null), 10000, 'the first exercise');
+      await until(() => cur(page).catch(() => null), 'the first exercise', {ms: 10000});
       const line = (await page.locator('#study-filter [data-wd-choice-said]').textContent()).trim();
       eq(line, 'Studying: Mi vídeo, levels 2 and 3: 10 words, 10 new. Only its own sentences: 10 of its 20 words have none there and are not asked here.',
          `${tag}: the study page names the choice with its count`);
@@ -175,7 +176,7 @@ try {
     assert(offers.length >= 1 && /^food, every level · /.test(offers[0]), 'the nearest widening first: ' + offers.join(' | '));
     await shot(page, 'choose-runs-out');
     await page.locator('[data-wd-widen] button').first().click();
-    await until(() => cur(page).catch(() => null), 10000, 'an exercise of the wider choice');
+    await until(() => cur(page).catch(() => null), 'an exercise of the wider choice', {ms: 10000});
     eq((await pairJson()).settings.study_choice, {topic: 'food', levels: [], only: false}, 'pressed: the wider choice is the pair\'s');
     await ctx.close();
   }
@@ -186,7 +187,7 @@ try {
     const page = await ctx.newPage();
     env.watch(page, 'old link');
     await page.goto(`${B}/words/es-en/study?topic=food&levels=1`);
-    await until(() => cur(page).catch(() => null), 10000, 'an exercise');
+    await until(() => cur(page).catch(() => null), 'an exercise', {ms: 10000});
     eq((await pairJson()).settings.study_choice, {topic: 'food', levels: [1], only: false}, 'the link\'s topic and level are the choice');
     eq(new URL(page.url()).search, '', 'and the address keeps no filter of its own');
     assert(word_levels[(await cur(page)).unit] === 1, 'a word of level 1');
@@ -203,7 +204,6 @@ try {
 }
 if (failure) {
   console.log(env.log.join('').split('\n').slice(-30).join('\n'));
-  console.error(failure.message);
-  Deno.exit(1);
+  failed(failure.message);
 }
-console.log(`words_filter (${ENGINE}): ${counter.passed} passed`);
+done();

@@ -15,7 +15,8 @@
 //  d) afterwards, the other video switched off: none of its sentences asked, at once, the pack file untouched; on again
 //  e) at the build, Books only: a video glossed later is left out too, and Use every video brings every video back
 //  f) the card on a phone, dark; nothing went wrong, the checkout's config/ as it was
-import { assert, eq, counter, hubUp, browserUp, ctxOf, shot, cur, until, run, PY } from './lib/words_f_common.mjs';
+import { assert, eq, until, failed, done } from './lib/check.mjs';
+import { hubUp, browserUp, ctxOf, shot, cur, run, PY } from './lib/words_f_common.mjs';
 
 const env = await hubUp('parseh-wshelf-', 'tests/words_shelf_harness.py');
 const {B, TMP} = env;
@@ -46,7 +47,7 @@ async function act(page, selector, part, want, what) {
   await page.evaluate(() => document.querySelectorAll('[data-shelf-topic]').forEach(l => l.setAttribute('data-old', '')));
   await page.locator(selector).click();
   await until(async () => !(await page.locator('[data-old]').count()) && (await page.locator('[data-shelf-topic]').count()) > 0 &&
-    JSON.stringify(await ticks(page, part).catch(() => null)) === JSON.stringify(want), 15000, what);
+    JSON.stringify(await ticks(page, part).catch(() => null)) === JSON.stringify(want), what, {ms: 15000});
   eq(await ticks(page, part), want, what);
 }
 const box = (part, topic) => `[data-part="${part}"][data-shelf-topic="${topic}"] span`;
@@ -63,7 +64,7 @@ async function study(ctx, query = '') {
     await until(() => page.evaluate(s => {
       const st = window.ParsehWords && ParsehWords.study, d = document.querySelector('#study-done');
       return !!st && ((d && !d.hidden) || (st.seq() > s && !!st.current()));
-    }, seq).catch(() => false), 15000, 'an exercise or the end');
+    }, seq).catch(() => false), 'an exercise or the end', {ms: 15000});
     if (await page.locator('#study-done').isVisible()) { await page.close(); return out; }
     seq = await page.evaluate(() => ParsehWords.study.seq());
     const r = await cur(page);
@@ -81,18 +82,18 @@ async function buildAgain(page, said = false) {
   if (said) {
     // WHILE IT BUILDS THE PAGE SAYS SO (the phase-2 review's A 5): not "Ready" nor "does not follow this choice yet"
     // with a live Build it again -- the practice pack's card says it is building, the books card that it will follow
-    await until(() => page.locator('[data-pack-state="building"]').isVisible(), 20000, 'the card saying it builds');
+    await until(() => page.locator('[data-pack-state="building"]').isVisible(), 'the card saying it builds', {ms: 20000});
     eq(await page.locator('[data-pack-state="building"]').textContent(),
        'Building the practice pack again. The pack here still works until the new one is ready.', 'building: the card says so');
     eq(await page.locator('[data-pack-state="current"], [data-pack-state="behind"]').count(), 0, 'building: no "Ready", no "behind"');
-    await until(() => page.locator('[data-wd-shelf-rebuild][data-building]').isVisible(), 20000, 'the books card saying it follows');
+    await until(() => page.locator('[data-wd-shelf-rebuild][data-building]').isVisible(), 'the books card saying it follows', {ms: 20000});
     eq(await page.locator('[data-wd-shelf-build]').count(), 0, 'building: no second Build it again');
   }
   await until(async () => {
     const b = (await env.api('/words/api/build?code=it&gloss=en')).json.build || {};
     if (b.state === 'failed') throw Error('FAIL: the build failed: ' + (b.error || b.line));
     return b.state === 'done' && b.id !== was.id;
-  }, 180000, 'the build');
+  }, 'the build', {ms: 180000});
 }
 
 try {
@@ -212,7 +213,6 @@ try {
 }
 if (failure) {
   console.log(env.log.join('').split('\n').slice(-30).join('\n'));
-  console.error(failure.message);
-  Deno.exit(1);
+  failed(failure.message);
 }
-console.log(`words_shelf: ${counter.passed} passed`);
+done();
