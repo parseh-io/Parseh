@@ -12,23 +12,8 @@
 
      deno run --allow-all tests/app_words_own_sentences.mjs        (WORDS_SHOTS=<dir> keeps the pictures) */
 import { startDevice } from './lib/applaunch.mjs';
+import { assert, eq, until, sleep, done } from './lib/check.mjs';
 
-const sleep = ms => new Promise(r => setTimeout(r, ms));
-let n = 0;
-function check(value, words) { if (!value) throw Error('FAIL: ' + words); n++; console.log('ok - ' + words); }
-function eq(got, want, words) {
-  const same = JSON.stringify(got) === JSON.stringify(want);
-  check(same, words + (same ? '' : '\n   got  ' + JSON.stringify(got) + '\n   want ' + JSON.stringify(want)));
-}
-async function until(test, ms, what) {
-  const end = Date.now() + ms;
-  for (;;) {
-    const got = await test().catch(() => null);
-    if (got) return got;
-    if (Date.now() > end) throw Error('FAIL: waited ' + ms + ' ms for ' + what);
-    await sleep(200);
-  }
-}
 const PY = Deno.env.get('PARSEH_PYTHON') || 'python3';
 const SHOTS = Deno.env.get('WORDS_SHOTS') || '';
 async function py(args) {
@@ -68,8 +53,8 @@ for (const form of ['phone', 'tablet']) {
       /* ---------------- 1 ---------------- */
       await dev.open('/words/it-en/sentences/new');
       await page.waitForSelector('[data-ws-src]');
-      check(await theme(page, look), `${form}: the ${look} theme`);
-      check(await page.evaluate(() => document.documentElement.hasAttribute('data-app')), `${form}: the app mode`);
+      assert(await theme(page, look), `${form}: the ${look} theme`);
+      assert(await page.evaluate(() => document.documentElement.hasAttribute('data-app')), `${form}: the app mode`);
       eq(await page.getAttribute('#ws-root', 'data-ws-layout'), 'narrow', `${form}: the app takes the narrow layout`);
       await page.fill('[data-ws-src]', 'Il cane mangia il pane.');
       await page.fill('[data-ws-dst]', 'The dog eats the bread.');
@@ -80,18 +65,18 @@ for (const form of ['phone', 'tablet']) {
       await page.waitForSelector('[data-ws-word-sheet]');
       await dev.back();
       await page.waitForSelector('[data-ws-word-sheet]', {state: 'detached', timeout: 5000});
-      check(/\/sentences\/new$/.test(page.url()) && await page.locator('[data-ws-w="2"]').isVisible(), `${form}: Android's back closes the sheet, the page stays`);
+      assert(/\/sentences\/new$/.test(page.url()) && await page.locator('[data-ws-w="2"]').isVisible(), `${form}: Android's back closes the sheet, the page stays`);
       /* ---------------- 2 ---------------- */
       await page.locator('[data-ws-w="2"]').tap();
       await page.waitForSelector('[data-ws-word-sheet] [data-ws-panel="2"]');
       await page.fill('[data-ws-word-sheet] [data-ws-other]', 'to eat');
       await page.locator('[data-ws-word-sheet] [data-ws-pt="2"]').tap();
-      await until(() => page.getAttribute('[data-ws-word-sheet] [data-ws-pt="2"]', 'aria-pressed').then(v => v === 'true'), 4000, 'the tie');
-      check(true, `${form}: mangia tied to "eats" by two taps in the sheet`);
+      await until(() => page.getAttribute('[data-ws-word-sheet] [data-ws-pt="2"]', 'aria-pressed').then(v => v === 'true'), 'the tie', {ms: 4000});
+      assert(true, `${form}: mangia tied to "eats" by two taps in the sheet`);
       eq(await small(page, '[data-ws-word-sheet]'), [], `${form}: every control of the sheet a finger's height`);
       const box = await page.locator('[data-ws-word-sheet] .wd-sheet').boundingBox();
       const vw = await page.evaluate(() => document.documentElement.clientWidth);
-      check(box.x >= 0 && box.x + box.width <= vw + 1, `${form}: the sheet fits (${Math.round(box.width)} of ${vw} px)`);
+      assert(box.x >= 0 && box.x + box.width <= vw + 1, `${form}: the sheet fits (${Math.round(box.width)} of ${vw} px)`);
       if (SHOTS) await page.screenshot({path: `${SHOTS}/app-${form}-${look}-sheet.png`});
       await page.locator('[data-ws-done]').tap();
       await page.waitForSelector('[data-ws-word-sheet]', {state: 'detached'});
@@ -101,7 +86,7 @@ for (const form of ['phone', 'tablet']) {
       await page.locator('[data-ws-save]').tap();
       await page.waitForURL(/\/sentences\?saved=/);
       await page.waitForSelector('[data-ws-row]');
-      check((await page.textContent('[data-ws-row]')).includes('mangia — to eat'), `${form}: saved, the list shows it`);
+      assert((await page.textContent('[data-ws-row]')).includes('mangia — to eat'), `${form}: saved, the list shows it`);
       eq(await widest(page), [], `${form}: the list fits`);
       if (SHOTS) await page.screenshot({path: `${SHOTS}/app-${form}-${look}-list.png`, fullPage: true});
       /* ---------------- 3 ---------------- */
@@ -112,29 +97,29 @@ for (const form of ['phone', 'tablet']) {
       await dev.back();
       await sleep(400);
       eq(page.dialogs, 1, `${form}: with a change, Android's back asks once`);
-      check(/\/sentences\/[0-9a-f]{8}$/.test(page.url()), `${form}: and stays when the answer is no`);
+      assert(/\/sentences\/[0-9a-f]{8}$/.test(page.url()), `${form}: and stays when the answer is no`);
       page.answer = 'accept';
       await dev.back();
-      await until(async () => !/\/sentences\/[0-9a-f]{8}$/.test(page.url()), 5000, 'leaving');
-      check(true, `${form}: and leaves when the answer is yes`);
+      await until(async () => !/\/sentences\/[0-9a-f]{8}$/.test(page.url()), 'leaving', {ms: 5000});
+      assert(true, `${form}: and leaves when the answer is yes`);
       page.answer = 'dismiss';
       /* ---------------- 4: the pair's page and the study page (the hooks) ---------------- */
       await dev.open('/words/it-en/');
       await page.waitForSelector('[data-wl-sents-card]');
       eq((await page.textContent('[data-wl-sents-open]')).trim(), 'Your sentences (1)', `${form}: the pair's page, Your sentences (1)`);
-      check(await page.isChecked('[data-wl-sents-first]'), `${form}: Your sentences first, on`);
+      assert(await page.isChecked('[data-wl-sents-first]'), `${form}: Your sentences first, on`);
       eq(await small(page, '[data-wl-sents-card]'), [], `${form}: the card's controls a finger's height`);
       eq(await widest(page), [], `${form}: the pair's page fits`);
       if (SHOTS) { await page.locator('[data-wl-sents-card]').scrollIntoViewIfNeeded();
         await page.locator('[data-wl-sents-card]').screenshot({path: `${SHOTS}/app-${form}-${look}-pair-card.png`}); }
       await dev.open('/words/it-en/study');
       // mangia, typed by him with his sentence, waits first in the session; its one sentence is his
-      const r = await until(() => page.evaluate(() => window.ParsehWords && ParsehWords.study && ParsehWords.study.current()), 15000, 'a card');
+      const r = await until(() => page.evaluate(() => window.ParsehWords && ParsehWords.study && ParsehWords.study.current()), 'a card', {ms: 15000});
       eq([r.unit, String(r.sentence).slice(0, 5)], ['mangia', 'mine:'], `${form}: mangia's card, in his sentence`);
       eq(await widest(page), [], `${form}: the study page fits`);
       await page.locator('#btn-origin').tap();
       await page.waitForSelector('.wd-sheet [data-wd-mine-edit]');
-      check((await page.textContent('.wd-sheet')).includes('Your own sentence'), `${form}: ⓘ says "Your own sentence", with Edit…`);
+      assert((await page.textContent('.wd-sheet')).includes('Your own sentence'), `${form}: ⓘ says "Your own sentence", with Edit…`);
       if (SHOTS) await page.screenshot({path: `${SHOTS}/app-${form}-${look}-study-origin.png`});
       await dev.back();
       await page.waitForSelector('.wd-sheet [data-wd-mine-edit]', {state: 'detached', timeout: 5000});
@@ -145,7 +130,7 @@ for (const form of ['phone', 'tablet']) {
       if (SHOTS) await page.screenshot({path: `${SHOTS}/app-${form}-${look}-study-add.png`});
       await dev.back();
       await page.waitForSelector('[data-wd-add-sentence]', {state: 'detached', timeout: 5000});
-      check(true, `${form}: Android's back closes it`);
+      assert(true, `${form}: Android's back closes it`);
       // the next round starts clean
       const list = await page.evaluate(() => fetch('/words/api/own-list?code=it&gloss=en').then(r => r.json()));
       for (const r of list.sentences) {
@@ -158,4 +143,4 @@ for (const form of ['phone', 'tablet']) {
     await dev.close();
   }
 }
-console.log(`app_words_own_sentences: ${n} passed`);
+done();

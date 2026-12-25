@@ -12,19 +12,8 @@
 
      deno run --allow-all tests/app_words_funcwords.mjs        (WORDS_SHOTS=<dir> keeps the pictures) */
 import { startDevice, FORMS } from './lib/applaunch.mjs';
+import { assert, until, failed, sleep, done } from './lib/check.mjs';
 
-let n = 0;
-function check(value, words) { if (!value) throw Error('FAIL: ' + words); n++; console.log('ok - ' + words); }
-const sleep = ms => new Promise(r => setTimeout(r, ms));
-async function until(test, ms, what) {
-  const end = Date.now() + ms;
-  for (;;) {
-    const got = await test().catch(() => null);
-    if (got) return got;
-    if (Date.now() > end) throw Error('FAIL: waited ' + ms + ' ms for ' + what);
-    await sleep(200);
-  }
-}
 const PY = Deno.env.get('PARSEH_PYTHON') || 'python3';
 async function py(args) {
   const out = await new Deno.Command(PY, {args, stdout: 'piped', stderr: 'piped'}).output();
@@ -82,7 +71,7 @@ try {
   const word = t => page.locator('#study-stage [data-wd-sentence] .wd-w').filter({hasText: new RegExp('^' + t + '$')}).first();
   async function cloud() {
     await until(() => page.locator('[data-wd-cloud] [data-wd-entry], [data-wd-cloud] [data-wd-cloud-none], [data-wd-cloud] [data-wd-cloud-noown]')
-      .first().isVisible(), 8000, 'the cloud');
+      .first().isVisible(), 'the cloud', {ms: 8000});
     await sleep(150);
     return page.evaluate(() => {
       const c = document.querySelector('[data-wd-cloud]'), r = c.getBoundingClientRect();
@@ -97,14 +86,14 @@ try {
   async function study(card) {
     await on(card);
     await dev.open('/words/fa-en/study');
-    const r = await until(() => page.evaluate(() => window.ParsehWords && ParsehWords.study && ParsehWords.study.current()), 15000, 'the exercise');
-    check((r.sentence_view || {}).text === card.src, `the card of ${card.key} on «${card.src}»`);
+    const r = await until(() => page.evaluate(() => window.ParsehWords && ParsehWords.study && ParsehWords.study.current()), 'the exercise', {ms: 15000});
+    assert((r.sentence_view || {}).text === card.src, `the card of ${card.key} on «${card.src}»`);
   }
   async function closeByBack(form) {
     const t = await page.evaluate(() => performance.timeOrigin);
     await dev.back();
     await sleep(400);
-    check(await page.locator('[data-wd-cloud]').count() === 0 &&
+    assert(await page.locator('[data-wd-cloud]').count() === 0 &&
           await page.evaluate(x => location.pathname.endsWith('/study') && performance.timeOrigin === x, t),
           `${form}: Android's back closes the cloud, the exercise stays`);
   }
@@ -115,43 +104,43 @@ try {
     const theme = dark ? 'dark' : 'sepia';
     await dev.open('/m/settings/languages/');
     await page.locator(`[data-theme-set=${theme}]`).tap();
-    await page.waitForFunction(async t => (await (await fetch('/__prefs')).json()).settings.parseh_theme?.v === t, theme);
+    await until(() => page.evaluate(() => fetch('/__prefs').then(r => r.json())).then(j => j.settings.parseh_theme?.v === theme), `the theme saved as ${theme}`);
 
     await study(CARDS.dar);
     await word('در').tap();
     let c = await cloud();
-    check(c.here.length === 1 && /\bin\b/.test(c.here[0]), `${form}${dark ? ', dark' : ''}: در is "in" here (${c.here})`);
-    check(c.elsewhere.some(m => /door/.test(m)), `${form}: "door" elsewhere (${c.elsewhere})`);
-    check(c.role.join() === 'Here: a preposition.', `${form}: "Here: a preposition." from the pack, no analyzer here (${c.role})`);
-    check(c.inside, `${form}: the cloud inside the screen`);
-    check(await page.evaluate(() => document.documentElement.dataset.theme) === theme, `${form}: drawn ${theme}`);
+    assert(c.here.length === 1 && /\bin\b/.test(c.here[0]), `${form}${dark ? ', dark' : ''}: در is "in" here (${c.here})`);
+    assert(c.elsewhere.some(m => /door/.test(m)), `${form}: "door" elsewhere (${c.elsewhere})`);
+    assert(c.role.join() === 'Here: a preposition.', `${form}: "Here: a preposition." from the pack, no analyzer here (${c.role})`);
+    assert(c.inside, `${form}: the cloud inside the screen`);
+    assert(await page.evaluate(() => document.documentElement.dataset.theme) === theme, `${form}: drawn ${theme}`);
     if (SHOTS) { await Deno.mkdir(SHOTS, {recursive: true}); await page.screenshot({path: `${SHOTS}/app-funcwords-dar-${form}${dark ? '-dark' : ''}.png`}); }
     await closeByBack(form);
 
     await study(CARDS.ra);
     await word('را').tap();
     c = await cloud();
-    check(c.noown.length === 1 && /no translation of its own/.test(c.noown[0]) && /a particle/.test(c.noown[0]),
+    assert(c.noown.length === 1 && /no translation of its own/.test(c.noown[0]) && /a particle/.test(c.noown[0]),
           `${form}: را has no translation of its own, a particle (${c.noown})`);
-    check(c.inside, `${form}: را's cloud inside the screen`);
+    assert(c.inside, `${form}: را's cloud inside the screen`);
     await closeByBack(form);
 
     await study(CARDS.apart);
     for (const piece of ['می', 'دانم']) {
       await word(piece).tap();
       c = await cloud();
-      check(c.first[0] === 'دانستن', `${form}: ${piece} opens دانستن first (${c.first})`);
-      check(c.lit.sort().join() === ['دانم', 'می'].sort().join(), `${form}: both pieces lit (${c.lit})`);
-      check(c.one.length === 1 && c.one[0].includes('می دانم'), `${form}: one form (${c.one})`);
+      assert(c.first[0] === 'دانستن', `${form}: ${piece} opens دانستن first (${c.first})`);
+      assert(c.lit.sort().join() === ['دانم', 'می'].sort().join(), `${form}: both pieces lit (${c.lit})`);
+      assert(c.one.length === 1 && c.one[0].includes('می دانم'), `${form}: one form (${c.one})`);
       if (piece === 'می' && SHOTS) await page.screenshot({path: `${SHOTS}/app-funcwords-apart-${form}${dark ? '-dark' : ''}.png`});
       await closeByBack(form);
     }
-    check(page.errors.length === 0, `${form}: no page error ${JSON.stringify(page.errors)}`);
+    assert(page.errors.length === 0, `${form}: no page error ${JSON.stringify(page.errors)}`);
   }
 } catch (e) {
   failure = e;
 } finally {
   await dev.close();
 }
-if (failure) { console.error(failure.message); Deno.exit(1); }
-console.log(`app_words_funcwords: ${n} passed`);
+if (failure) failed(String(failure.message || failure));
+done();

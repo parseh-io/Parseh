@@ -17,20 +17,8 @@
      FORMS=phone,tablet THEMES=light,dark (the default); SHOTS=<dir> saves each form's card */
 import { startDevice } from './lib/applaunch.mjs';
 import { lineControls } from './lib/words_line_geom.mjs';
+import { check, until, failed, sleep, done } from './lib/check.mjs';
 
-let n = 0;
-const failed = [];
-const check = (v, m) => { if (v) { n++; console.log('  ok', m); } else { failed.push(m); console.log('  FAIL', m); } };
-const sleep = ms => new Promise(r => setTimeout(r, ms));
-async function until(test, ms, what) {
-  const end = Date.now() + ms;
-  for (;;) {
-    const got = await test().catch(() => null);
-    if (got) return got;
-    if (Date.now() > end) throw Error('FAIL: waited ' + ms + ' ms for ' + what);
-    await sleep(150);
-  }
-}
 async function py(args) {
   const out = await new Deno.Command(Deno.env.get('PARSEH_PYTHON') || 'python3', {args, stdout: 'piped', stderr: 'piped'}).output();
   if (!out.success) throw Error(new TextDecoder().decode(out.stderr));
@@ -59,7 +47,7 @@ for (const form of forms) {
           body: JSON.stringify({code: 'fa', gloss: 'en', changes: {direction: d}})}).then(r => r.status), direction);
         check(st === 200, `${name}: the pair studies ${direction}`);
         await dev.open('/words/fa-en/study');
-        await until(() => page.evaluate(() => window.ParsehWords && ParsehWords.study && ParsehWords.study.current()), 15000, 'an exercise');
+        await until(() => page.evaluate(() => window.ParsehWords && ParsehWords.study && ParsehWords.study.current()), 'an exercise', {ms: 15000});
         await page.locator(`${LINE}[data-wd-line]`).first().waitFor({timeout: 10000});
         await sleep(400);
         check(await page.evaluate(() => document.documentElement.getAttribute('data-app')) === 'android', `${name}: the page is in the app mode`);
@@ -94,7 +82,7 @@ for (const form of forms) {
       if (SHOTS) await page.screenshot({path: `${SHOTS}/app-${form}-${theme}-readings.png`});
       const before = await page.evaluate(() => [location.pathname, performance.timeOrigin]);
       await dev.back();
-      await sleep(600);
+      await until(() => page.evaluate(() => document.querySelectorAll('.wd-line-pop').length === 0), 'the readings closed by the back', {ms: 6000});
       const after = await page.evaluate(() => [location.pathname, performance.timeOrigin, document.querySelectorAll('.wd-line-pop').length]);
       check(after[2] === 0 && after[0] === before[0] && after[1] === before[1],
             `${name}: Android's back closes the readings and the exercise stays (${JSON.stringify(after)} was ${JSON.stringify(before)})`);
@@ -102,20 +90,18 @@ for (const form of forms) {
       await page.locator('#btn-origin').tap();
       await page.locator('.wd-sheet-back .wd-sheet').waitFor({timeout: 5000});
       await dev.back();
-      await sleep(600);
+      await until(() => page.evaluate(() => document.querySelectorAll('.wd-sheet-back').length === 0), 'the ⓘ sheet closed by the back', {ms: 6000});
       const after2 = await page.evaluate(() => [location.pathname, performance.timeOrigin, document.querySelectorAll('.wd-sheet-back').length]);
       check(after2[2] === 0 && after2[0] === before[0] && after2[1] === before[1],
             `${name}: Android's back closes the ⓘ sheet and the exercise stays (${JSON.stringify(after2)})`);
       // and a second back, with nothing open, is the page's own again (to the pair)
       await dev.back();
-      await until(() => page.evaluate(() => !location.pathname.endsWith('/study')), 8000, 'the back to the pair');
+      await until(() => page.evaluate(() => !location.pathname.endsWith('/study')), 'the back to the pair', {ms: 8000});
       check(true, `${name}: with nothing open, the back leaves the study page`);
     } catch (e) {
-      failed.push(name + ': ' + String(e.message || e).split('\n')[0]);
-      console.log('  FAIL', e.message);
+      failed(name + ': ' + String(e.message || e).split('\n')[0]);
     } finally { await dev.close(); }
   }
 }
 check(!errors.length, 'no page threw: ' + errors.join(' | '));
-if (failed.length) { console.log(`\n${failed.length} failed:\n  ` + failed.join('\n  ')); Deno.exit(1); }
-console.log(`\nall ${n} checks passed`);
+done();

@@ -17,23 +17,8 @@
 
      deno run --allow-all tests/app_words_sets.mjs */
 import { startDevice } from './lib/applaunch.mjs';
+import { assert, eq, until, done } from './lib/check.mjs';
 
-const sleep = ms => new Promise(r => setTimeout(r, ms));
-let n = 0;
-function check(value, words) { if (!value) throw Error('FAIL: ' + words); n++; console.log('ok - ' + words); }
-function eq(got, want, words) {
-  check(JSON.stringify(got) === JSON.stringify(want), words + (JSON.stringify(got) === JSON.stringify(want) ? '' :
-    '\n   got  ' + JSON.stringify(got) + '\n   want ' + JSON.stringify(want)));
-}
-async function until(test, ms, what) {
-  const end = Date.now() + ms;
-  for (;;) {
-    const got = await test().catch(() => null);
-    if (got) return got;
-    if (Date.now() > end) throw Error('FAIL: waited ' + ms + ' ms for ' + what);
-    await sleep(300);
-  }
-}
 // ANY EXERCISE ANSWERED as a person who does not know the word would: "Show answer" where the exercise has it; else a
 // guess typed or the first choice taken, then Check; then Next (the study page's own buttons, as words_door.mjs drives)
 async function answerAny(page, how) {
@@ -73,7 +58,7 @@ let desk;
 try {
   for (const root of [DT, PT]) await py(['tests/words_list_harness.py', 'pack', root + PACK]);
   await py(['tests/words_list_harness.py', 'studied', PT + '/words', PT + PACK, 'it', 'en', '60']);
-  check((await dev.pair()).body.ok, 'paired the device with the computer');
+  assert((await dev.pair()).body.ok, 'paired the device with the computer');
   const PC = (await dev.partnerPost('/settings/api/devices/state')).body.this.name;
   const PB = 'https://127.0.0.1:' + dev.partnerPort;
   const devGet = async path => (await fetch(dev.base + path, {headers: {Cookie: 'parseh_app_key=' + dev.key}})).json();
@@ -85,7 +70,7 @@ try {
       const st = (await dev.devicePost('/settings/api/devices/overview')).body.status;
       const ps = Object.values((st && st.partners) || {});
       return ps.length && ps.every(p => p.state !== 'running' && (p.last_ok || 0) >= before) ? ps[0] : null;
-    }, 120000, 'a sync to its end');
+    }, 'a sync to its end', {ms: 120000});
   }
   await syncNow();
   // the computer's GET doors, read from its own page in a browser (tests/app_device.py post only POSTs)
@@ -99,7 +84,7 @@ try {
   /* ---------------- 1: a set made and filled on the device ---------------- */
   console.log('1 a set made and filled on the device');
   const known = (await devGet(`/words/api/list?${P}&stage=known&order=alpha&limit=50`)).rows;
-  check(known.length >= 4, 'words counted as known by the placement test, to put in: ' + known.length);
+  assert(known.length >= 4, 'words counted as known by the placement test, to put in: ' + known.length);
   const pick = [...known].sort((a, b) => b.rank - a.rank).slice(0, 4);       // the curriculum's order reversed
   const page = dev.page || await dev.newPage('phone');
   dev.page = page;
@@ -111,7 +96,7 @@ try {
   await page.locator('[data-wl-set-new-go]').tap();
   await page.waitForSelector('[data-wl-set]');
   const SID = await page.getAttribute('[data-wl-set]', 'data-wl-set');
-  check(/^[0-9a-f]{8}$/.test(SID), 'Colours is made on the device: ' + SID);
+  assert(/^[0-9a-f]{8}$/.test(SID), 'Colours is made on the device: ' + SID);
   for (const w of pick.slice(0, 3)) {
     await dev.open('/words/it-en/word/' + w.file);
     await page.waitForSelector('[data-wl-set-open]');
@@ -119,17 +104,17 @@ try {
     await page.waitForSelector('[data-wl-set-sheet]');
     if (w === pick[0]) {
       const g = await page.evaluate(() => { const r = document.querySelector('[data-wl-set-sheet] .wd-sheet').getBoundingClientRect(); return {b: Math.round(r.bottom), h: innerHeight}; });
-      check(Math.abs(g.b - g.h) <= 2, 'the sheet comes from the foot: ' + JSON.stringify(g));
+      assert(Math.abs(g.b - g.h) <= 2, 'the sheet comes from the foot: ' + JSON.stringify(g));
       // Android's back closes it, the page staying
       await dev.back();
       await page.waitForSelector('[data-wl-set-sheet]', {state: 'detached', timeout: 5000});
-      check(/\/word\//.test(page.url()), 'Android\'s back closes the sheet, the word\'s page stays');
+      assert(/\/word\//.test(page.url()), 'Android\'s back closes the sheet, the word\'s page stays');
       await page.locator('[data-wl-set-open]').tap();
       await page.waitForSelector('[data-wl-set-sheet]');
     }
     await page.locator('[data-wl-set-add]').tap();
     await page.waitForSelector('[data-wl-in-set]');
-    check(true, w.head + ' put in Colours from its page');
+    assert(true, w.head + ' put in Colours from its page');
   }
   // + Add a word, its chooser "Put it in a set"
   await dev.open('/words/it-en/');
@@ -143,11 +128,11 @@ try {
   await page.waitForSelector('.wd-cand [data-own]');
   await page.fill('.wd-cand [data-own]', 'orange');
   await page.locator('.wd-cand [data-add-go]').tap();
-  await until(async () => (await devGet(`/words/api/sets?${P}&id=${SID}`)).set.words.some(w => w.key === 'arancione'), 8000, 'arancione in Colours');
-  check(true, 'arancione (orange), a word of one\'s own, put in Colours from Add a word');
+  await until(async () => (await devGet(`/words/api/sets?${P}&id=${SID}`)).set.words.some(w => w.key === 'arancione'), 'arancione in Colours', {ms: 8000});
+  assert(true, 'arancione (orange), a word of one\'s own, put in Colours from Add a word');
   await dev.open('/words/it-en/');
   await page.waitForSelector('[data-wl-set]');
-  check(/4 words · 4 not studied yet/.test(await page.textContent('[data-wl-set]')), 'the card counts 4 words, 4 not studied yet');
+  assert(/4 words · 4 not studied yet/.test(await page.textContent('[data-wl-set]')), 'the card counts 4 words, 4 not studied yet');
 
   /* ---------------- 2: a sync, and a word put in on the computer ---------------- */
   console.log('2 the set on the computer');
@@ -159,7 +144,7 @@ try {
   await desk.reload();
   await desk.waitForSelector('[data-wl-set]');
   eq(await desk.locator('[data-wl-set] .wl-set-name').textContent(), 'Colours', PC + '\'s pair\'s page lists it');
-  check((await dev.partnerPost('/words/api/set-put', {code: 'it', gloss: 'en', id: SID, word: pick[3].key})).body.ok,
+  assert((await dev.partnerPost('/words/api/set-put', {code: 'it', gloss: 'en', id: SID, word: pick[3].key})).body.ok,
     'a fifth word put in on ' + PC);
   await syncNow();
   const order = (await devGet(`/words/api/sets?${P}&id=${SID}`)).set.words.map(w => w.key);
@@ -173,7 +158,7 @@ try {
   await page.waitForURL(/\/study\?topic=set%3A/);
   const cur = () => page.evaluate(() => window.ParsehWords && ParsehWords.study && ParsehWords.study.current());
   const seq = () => page.evaluate(() => window.ParsehWords && ParsehWords.study ? ParsehWords.study.seq() : 0);
-  await until(cur, 15000, 'the set\'s first exercise');
+  await until(cur, 'the set\'s first exercise', {ms: 15000});
   const met = [];
   for (let i = 0; i < 40; i++) {
     const x = await cur();
@@ -183,7 +168,7 @@ try {
     if (!met.includes(k)) met.push(k);
     const s = await seq();
     await answerAny(page, 'tap');
-    await until(async () => (await seq()) > s || !(await cur()), 8000, 'the next exercise');
+    await until(async () => (await seq()) > s || !(await cur()), 'the next exercise', {ms: 8000});
   }
   eq(met, order, 'the set\'s words came in the order put in, every one');
   await syncNow();
@@ -200,11 +185,11 @@ try {
   await page.locator('[data-wl-set-more-sheet] [data-wl-set-delete]').tap();
   await page.waitForSelector('[data-wl-set-delete-sheet] [data-wl-where=here]');
   const here = page.locator('[data-wl-set-delete-sheet] [data-wl-where=here]');
-  check(!(await here.isDisabled()), '"Remove from this device only" is offered (the shelves\' wording): ' +
+  assert(!(await here.isDisabled()), '"Remove from this device only" is offered (the shelves\' wording): ' +
     (await page.textContent('[data-wl-set-delete-sheet]')).replace(/\s+/g, ' ').slice(0, 220));
   await here.tap();
   await page.waitForSelector('.wl-sets-none');
-  check(true, 'the device\'s pair\'s page has no set');
+  assert(true, 'the device\'s pair\'s page has no set');
   eq(await names(DT + SCHED), schedBefore, 'every schedule stays on the device');
   for (let i = 0; i < 2; i++) {
     await syncNow();
@@ -212,10 +197,10 @@ try {
     eq((await devGet('/words/api/sets?' + P)).sets, [], 'and it stays deleted on the device');
   }
 
-  check((page.errors || []).length === 0, 'no page error on the device: ' + JSON.stringify(page.errors || []));
-  check(desk.errors.length === 0, 'no page error on the computer: ' + JSON.stringify(desk.errors));
-  console.log(`\nall ${n} checks passed`);
+  assert((page.errors || []).length === 0, 'no page error on the device: ' + JSON.stringify(page.errors || []));
+  assert(desk.errors.length === 0, 'no page error on the computer: ' + JSON.stringify(desk.errors));
 } finally {
   if (desk) await desk.context().close().catch(() => {});
   await dev.close();
 }
+done();

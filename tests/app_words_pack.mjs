@@ -25,19 +25,8 @@
 
      deno run --allow-all tests/app_words_pack.mjs */
 import { startDevice } from './lib/applaunch.mjs';
+import { assert, until, sleep, done } from './lib/check.mjs';
 
-const sleep = ms => new Promise(r => setTimeout(r, ms));
-let n = 0;
-function check(value, words) { if (!value) throw Error('FAIL: ' + words); n++; console.log('ok - ' + words); }
-async function until(test, ms, what) {
-  const end = Date.now() + ms;
-  for (;;) {
-    const got = await test().catch(() => null);
-    if (got) return got;
-    if (Date.now() > end) throw Error('FAIL: waited ' + ms + ' ms for ' + what);
-    await sleep(300);
-  }
-}
 const read = async p => { try { return await Deno.readTextFile(p); } catch (_) { return null; } };
 const json = async p => { const t = await read(p); return t == null ? null : JSON.parse(t); };
 async function py(args) {
@@ -71,27 +60,27 @@ try {
     dev.page = p0;
     await dev.open('/words/it-en/');
     await p0.waitForSelector('[data-pack-state="missing"]');
-    check(/No computer is paired with this device yet/.test(await p0.locator('[data-wd-unpaired]').textContent()),
+    assert(/No computer is paired with this device yet/.test(await p0.locator('[data-wd-unpaired]').textContent()),
       'unpaired: the card says no computer is paired -- ' + await p0.locator('[data-wd-unpaired]').textContent());
     const pairBtn = p0.locator('a[data-wd-pair]');
-    check(await pairBtn.textContent() === 'Pair a computer' && await pairBtn.getAttribute('href') === '/m/settings/devices/',
+    assert(await pairBtn.textContent() === 'Pair a computer' && await pairBtn.getAttribute('href') === '/m/settings/devices/',
       'and offers "Pair a computer", to Settings -> Your computers');
-    for (const sel of NEEDS_PACK) check(await p0.locator(sel).count() === 0, 'unpaired, no pack: no ' + sel);
-    check(await p0.locator('[data-no-pictures]').count() === 0, 'nor the pictograms\' line: it waits for the pack too');
+    for (const sel of NEEDS_PACK) assert(await p0.locator(sel).count() === 0, 'unpaired, no pack: no ' + sel);
+    assert(await p0.locator('[data-no-pictures]').count() === 0, 'nor the pictograms\' line: it waits for the pack too');
     await pairBtn.tap();
     await p0.waitForURL(/\/m\/settings\/devices\/$/);
-    await until(() => p0.locator('body').textContent().then(t => /Your computers/.test(t)), 15000, 'Settings -> Your computers');
-    check(true, 'the button opens Settings -> Your computers');
+    await until(() => p0.locator('body').textContent().then(t => /Your computers/.test(t)), 'Settings -> Your computers', {ms: 15000});
+    assert(true, 'the button opens Settings -> Your computers');
     // the hub: each language's two names apart, and nothing here yet
     await dev.open('/words/?all');
     await p0.waitForSelector('.wd-langs a.wd-lang');
     // (a row whose English name is its own -- English -- says it once since a0.8.5's look-and-use review)
     const touching = await p0.evaluate(() => [...document.querySelectorAll('.wd-langs a.wd-lang')].filter(a => a.querySelector('.wd-name')).map(a =>
       a.querySelector('.wd-name').getBoundingClientRect().left - a.querySelector('.wd-native').getBoundingClientRect().right).filter(g => g < 4));
-    check(touching.length === 0, 'the hub on a device: each language\'s own name and its English one apart');
-    check(await p0.locator('[data-hub-state]').count() === 0, 'and no row says a pack is here or offered');
+    assert(touching.length === 0, 'the hub on a device: each language\'s own name and its English one apart');
+    assert(await p0.locator('[data-hub-state]').count() === 0, 'and no row says a pack is here or offered');
   }
-  check((await dev.pair()).body.ok, 'paired the device with the computer');
+  assert((await dev.pair()).body.ok, 'paired the device with the computer');
   const me = (await dev.partnerPost('/settings/api/devices/state')).body.this;
   const PC = me.name;
   const devGet = async path => (await fetch(dev.base + path, {headers: {Cookie: 'parseh_app_key=' + dev.key}})).json();
@@ -106,7 +95,7 @@ try {
       const st = (await dev.devicePost('/settings/api/devices/overview')).body.status;
       const ps = Object.values((st && st.partners) || {});
       return ps.length && ps.every(p => p.state !== 'running' && (p.last_ok || 0) >= before) ? ps[0] : null;
-    }, 120000, 'a sync to its end');
+    }, 'a sync to its end', {ms: 120000});
   }
   await syncNow();
 
@@ -119,26 +108,26 @@ try {
     await pcPage.goto(PB + '/words/de-en/');
     await pcPage.waitForSelector('[data-status] [data-pack-state="missing"]');
     for (const sel of ['[data-wd-build]', '[data-corpus-collections]', '[data-get-again-failed]'])
-      check(await pcPage.locator(sel).count() === 1, 'the computer, with German\'s sentences: ' + sel + ' is drawn there');
+      assert(await pcPage.locator(sel).count() === 1, 'the computer, with German\'s sentences: ' + sel + ' is drawn there');
     await pc.close();
   }
   const page = dev.page || await dev.newPage('phone');
   dev.page = page;
   await dev.open('/words/de-en/');
   await page.waitForSelector('[data-pack-state="missing"]');
-  check(await page.locator('[data-wd-no-offer]').count() === 1,
+  assert(await page.locator('[data-wd-no-offer]').count() === 1,
     'a pair no computer has: one plain line -- ' + (await page.locator('[data-wd-no-offer]').textContent()));
-  check(new RegExp('made on a computer, and comes to this device from a paired one\\. ' + PC +
+  assert(new RegExp('made on a computer, and comes to this device from a paired one\\. ' + PC +
     ' has offered none for German glossed in English so far: build it there').test(await page.locator('[data-wd-no-offer]').textContent()),
     'it says that a practice pack is made on a computer, that ' + PC + ' has none for German, and what to do there');
   await page.waitForResponse(r => /\/words\/api\/reach/.test(r.url()), {timeout: 15000}).catch(() => null);
   await sleep(300);
-  check(await page.locator('[data-wd-away]').isHidden(), PC + ' answers: nothing says it does not');
-  for (const sel of NEEDS_PACK) check(await page.locator(sel).count() === 0, 'paired, no pack: no ' + sel + ' (the pack\'s card only)');
+  assert(await page.locator('[data-wd-away]').isHidden(), PC + ' answers: nothing says it does not');
+  for (const sel of NEEDS_PACK) assert(await page.locator(sel).count() === 0, 'paired, no pack: no ' + sel + ' (the pack\'s card only)');
   for (const sel of BUILD_ONLY)
-    check(await page.locator(sel).count() === 0, 'no ' + sel + ' on the device, though German\'s sentences are here');
+    assert(await page.locator(sel).count() === 0, 'no ' + sel + ' on the device, though German\'s sentences are here');
   const refused = await dev.devicePost('/words/api/build', {code: 'it', gloss: 'en'});
-  check(refused.status === 409 && /made on a computer/.test(refused.body.error), 'its build route refuses: ' + refused.body.error);
+  assert(refused.status === 409 && /made on a computer/.test(refused.body.error), 'its build route refuses: ' + refused.body.error);
 
   /* ---------------- 6.2: offered, fetched on a tap ---------------- */
   console.log('6.2 the pack comes from the computer');
@@ -146,25 +135,25 @@ try {
   await dev.open('/words/?all');
   await page.waitForSelector('.wd-langs a.wd-lang');
   const offRow = await page.locator('a.wd-lang[href="/words/it-en/"] [data-hub-state="offered"]').textContent().catch(() => '');
-  check(offRow.startsWith('a pack on ' + PC + ' · ') && /\d KB$/.test(offRow), 'the hub\'s Italian row: ' + offRow);
+  assert(offRow.startsWith('a pack on ' + PC + ' · ') && /\d KB$/.test(offRow), 'the hub\'s Italian row: ' + offRow);
   await dev.open('/words/it-en/');
   const get = page.locator('[data-wd-get]');
   await get.waitFor();
   const label = await get.textContent();
-  check(label.includes('Get it from ' + PC) && /· \d+ KB/.test(label), 'listed under the computer\'s name with its size: "' + label + '"');
-  check(/has [\d.]+\s[KMG]?B free/.test(await page.locator('[data-room]').textContent()), 'and the room left: ' +
+  assert(label.includes('Get it from ' + PC) && /· \d+ KB/.test(label), 'listed under the computer\'s name with its size: "' + label + '"');
+  assert(/has [\d.]+\s[KMG]?B free/.test(await page.locator('[data-room]').textContent()), 'and the room left: ' +
     await page.locator('[data-room]').textContent());
-  check(await page.locator('[data-wd-build]').count() === 0, 'and no build');
+  assert(await page.locator('[data-wd-build]').count() === 0, 'and no build');
   await get.click();
   await page.waitForSelector('[data-pack-state="current"]', {timeout: 60000});
   const ready = await page.locator('[data-pack-state="current"]').textContent();
-  check(ready.includes('built on ' + PC), 'the pack is here, said as built on the computer: ' + ready);
-  check(!(await Deno.stat(DT + '/corpus/it-en.db').catch(() => null)), 'the device holds the pack, not the sentences');
+  assert(ready.includes('built on ' + PC), 'the pack is here, said as built on the computer: ' + ready);
+  assert(!(await Deno.stat(DT + '/corpus/it-en.db').catch(() => null)), 'the device holds the pack, not the sentences');
   // W4: the pack that came has few sentences (its builder's figures, carried in it): said here as on the computer
   const few = page.locator('[data-status] [data-few-sentences]');
-  check(await few.count() === 1 && /18 of the 20 words of levels 1 to 3 \(90 %\) have three sentences or more/.test(await few.textContent()),
+  assert(await few.count() === 1 && /18 of the 20 words of levels 1 to 3 \(90 %\) have three sentences or more/.test(await few.textContent()),
     'the pack the sync brought has few sentences, and the device\'s pair page says so: ' + (await few.textContent().catch(() => '')).replace(/\s+/g, ' '));
-  for (const sel of BUILD_ONLY) check(await page.locator(sel).count() === 0, 'with the pack here: still no ' + sel);
+  for (const sel of BUILD_ONLY) assert(await page.locator(sel).count() === 0, 'with the pack here: still no ' + sel);
   {
     // A PACK BUILT BY OLDER RULES (a0.8.3, the brief's section 3; wordjobs.pack_state action "maker"): the rules travel
     // inside the pack's meta, the computer offers nothing newer, and a device cannot build -- the page says in a plain
@@ -177,25 +166,25 @@ try {
     const old = page.locator('[data-pack-state="behind"]');
     await old.waitFor();
     const said = (await old.textContent()).replace(/\s+/g, ' ');
-    check(await old.getAttribute('data-pack-action') === 'maker' && /a0\.8\.3 rules/.test(said) &&
+    assert(await old.getAttribute('data-pack-action') === 'maker' && /a0\.8\.3 rules/.test(said) &&
       said.includes(PC + ' must assemble it again, and the new one comes with the sync. It still works.'),
       'a pack its computer built by older rules: the device says the computer must assemble it again: ' + said);
     const buttons = await page.locator('[data-status] button').evaluateAll(bs => bs.map(b => b.textContent.trim()));
-    check(!buttons.some(t => /build|assemble|sync/i.test(t)) && await page.locator('[data-wd-sync]').count() === 0,
+    assert(!buttons.some(t => /build|assemble|sync/i.test(t)) && await page.locator('[data-wd-sync]').count() === 0,
       'and offers no button for it: ' + JSON.stringify(buttons));
-    for (const sel of BUILD_ONLY) check(await page.locator(sel).count() === 0, 'nor anything of a build: ' + sel);
+    for (const sel of BUILD_ONLY) assert(await page.locator(sel).count() === 0, 'nor anything of a build: ' + sel);
     await rules('');
   }
   // UX review 12: a pack fetched on a tap was settled by nobody: no line of it under Settled by sync
   const tapped = ((await dev.devicePost('/settings/api/devices/overview')).body.settled || []).filter(e => /^pack/.test(e.what));
-  check(tapped.length === 0, 'a pack fetched on a tap has no line under Settled by sync: ' + JSON.stringify(tapped.map(e => e.what)));
+  assert(tapped.length === 0, 'a pack fetched on a tap has no line under Settled by sync: ' + JSON.stringify(tapped.map(e => e.what)));
   for (const sel of ['[data-wd-sources]', '.wd-settings', '[data-wd-placement]', '[data-levels]'])
-    check(await page.locator(sel).count() === 1, 'with the pack here, the cards that need it come: ' + sel);
+    assert(await page.locator(sel).count() === 1, 'with the pack here, the cards that need it come: ' + sel);
   {
     // the hub says what is here (the UI review's finding 2): the Italian pack
     await dev.open('/words/?all');
     await page.waitForSelector('.wd-langs a.wd-lang');
-    check(await page.locator('a.wd-lang[href="/words/it-en/"] [data-hub-state="pack"]').count() === 1,
+    assert(await page.locator('a.wd-lang[href="/words/it-en/"] [data-hub-state="pack"]').count() === 1,
       'the hub\'s Italian row says its pack is here: ' + await page.locator('a.wd-lang[href="/words/it-en/"]').textContent());
   }
 
@@ -205,7 +194,7 @@ try {
   const seq = pg => pg.evaluate(() => window.ParsehWords && ParsehWords.study ? ParsehWords.study.seq() : 0);
   async function answer(pg, good = true) {
     // the exercise on screen, answered as a finger does; -> its unit
-    const r = await until(() => cur(pg), 15000, 'an exercise');
+    const r = await until(() => cur(pg), 'an exercise', {ms: 15000});
     const ex = pg.locator('#study-stage .exercise').first();
     const prim = await ex.getAttribute('data-primitive');
     if (prim === 'flashcard') {
@@ -230,16 +219,16 @@ try {
       // an exercise a finger answers otherwise (the placement, a typed answer): skipped, as a finger may
       const n = await seq(pg);
       await pg.locator('#btn-skip').click();
-      await until(async () => (await seq(pg)) > n, 15000, 'the page after a skipped ' + prim);
+      await until(async () => (await seq(pg)) > n, 'the page after a skipped ' + prim, {ms: 15000});
       return null;
     }
-    await until(() => pg.locator('#study-result').isVisible(), 8000, 'the verdict');
+    await until(() => pg.locator('#study-result').isVisible(), 'the verdict', {ms: 8000});
     return r;
   }
   async function next(pg) {
     const s = await seq(pg);
     await pg.locator('#btn-next').click();
-    await until(async () => (await seq(pg)) > s && await cur(pg), 15000, 'the next exercise').catch(async e => {
+    await until(async () => (await seq(pg)) > s && await cur(pg), 'the next exercise', {ms: 15000}).catch(async e => {
       console.log('# the page: ' + (await pg.locator('main').innerText()).replace(/\s+/g, ' ').slice(0, 600));
       throw e;
     });
@@ -254,11 +243,11 @@ try {
   const fileOf = u => encodeURIComponent(u).replace(/[!'()*~]/g, c => '%' + c.charCodeAt(0).toString(16).toUpperCase()) + '.json';
   const devHist = async u => ((await json(DT + SCHED + fileOf(u))) || {}).history || [];
   const pcHist = async u => ((await json(PT + SCHED + fileOf(u))) || {}).history || [];
-  check((await devHist(onDevice[0])).length === 1, 'answered on the device: ' + onDevice.join(', '));
+  assert((await devHist(onDevice[0])).length === 1, 'answered on the device: ' + onDevice.join(', '));
   await syncNow();
   for (const u of onDevice) {
     const [d, p] = [await devHist(u), await pcHist(u)];
-    check(p.length === d.length && JSON.stringify(p) === JSON.stringify(d), 'on the computer after a sync: ' + u + ' ' + JSON.stringify(p.map(h => h.at)));
+    assert(p.length === d.length && JSON.stringify(p) === JSON.stringify(d), 'on the computer after a sync: ' + u + ' ' + JSON.stringify(p.map(h => h.at)));
   }
 
   // the same word on both: the device answers one more word and does not sync yet; the
@@ -271,9 +260,9 @@ try {
   if (onBoth) {
     // an answer is kept when the page moves on from it
     await study.locator('#btn-next').click();
-    await until(async () => (await devHist(onBoth)).length > 0, 8000, 'the device\'s answer to ' + onBoth + ' kept');
+    await until(async () => (await devHist(onBoth)).length > 0, 'the device\'s answer to ' + onBoth + ' kept', {ms: 8000});
   }
-  check(!!onBoth, 'one more word answered on the device, not synced yet: ' + onBoth);
+  assert(!!onBoth, 'one more word answered on the device, not synced yet: ' + onBoth);
   const ctx = await dev.browser.newContext({ignoreHTTPSErrors: true, viewport: {width: 1280, height: 800}});
   desk = await ctx.newPage();
   desk.errors = [];
@@ -281,47 +270,47 @@ try {
   await desk.goto(PB + '/words/it-en/study');
   let onPc = null;
   for (let i = 0; i < 16 && !onPc; i++) {
-    const r = await until(() => cur(desk), 15000, 'an exercise on the computer');
+    const r = await until(() => cur(desk), 'an exercise on the computer', {ms: 15000});
     const good = r.unit !== onBoth;
     const done = await answer(desk, good);
     if (!done) continue;
     if (!good) { onPc = r.unit; break; }
     await next(desk);
   }
-  check(onPc === onBoth, 'the computer met ' + onBoth + ' and answered it there, later (again)');
+  assert(onPc === onBoth, 'the computer met ' + onBoth + ' and answered it there, later (again)');
   await desk.locator('#btn-next').click();
-  await until(async () => (await pcHist(onPc)).length > 0, 8000, 'the computer\'s answer to ' + onPc + ' kept');
+  await until(async () => (await pcHist(onPc)).length > 0, 'the computer\'s answer to ' + onPc + ' kept', {ms: 8000});
   const older = (await devHist(onBoth)).at(-1), newest = (await pcHist(onPc)).at(-1);
-  check(older.at < newest.at && older.rating !== newest.rating, 'two answers to one word: the device\'s ' + older.at + ' ' + older.rating + ', the computer\'s ' + newest.at + ' ' + newest.rating);
+  assert(older.at < newest.at && older.rating !== newest.rating, 'two answers to one word: the device\'s ' + older.at + ' ' + older.rating + ', the computer\'s ' + newest.at + ' ' + newest.rating);
   await syncNow();
   const both = [await devHist(onPc), await pcHist(onPc)];
-  check(JSON.stringify(both[0].at(-1)) === JSON.stringify(newest) && JSON.stringify(both[1].at(-1)) === JSON.stringify(newest),
+  assert(JSON.stringify(both[0].at(-1)) === JSON.stringify(newest) && JSON.stringify(both[1].at(-1)) === JSON.stringify(newest),
     'the same word answered on both: the newest answer (the computer\'s, ' + newest.at + ', ' + newest.rating + ') holds on both');
   const pcOnly = [];
   for (const f of await Array.fromAsync(Deno.readDir(PT + SCHED))) {
     if (!(await read(DT + SCHED + f.name))) pcOnly.push(f.name);
   }
-  check(pcOnly.length === 0, 'every word answered on the computer is on the device after a sync');
+  assert(pcOnly.length === 0, 'every word answered on the computer is on the device after a sync');
 
   // a sentence flagged bad on the device
   await dev.open('/words/it-en/study');
   let withSentence = null;
   for (let i = 0; i < 10 && !withSentence; i++) {
-    const r = await until(() => cur(study), 15000, 'an exercise');
+    const r = await until(() => cur(study), 'an exercise', {ms: 15000});
     if (r.sentence) { withSentence = r; break; }
     const sq = await seq(study);
     await study.locator('#btn-skip').click();
-    await until(async () => (await seq(study)) > sq && await cur(study), 15000, 'the exercise after a skip');
+    await until(async () => (await seq(study)) > sq && await cur(study), 'the exercise after a skip', {ms: 15000});
   }
-  check(!!withSentence, 'an exercise made from a sentence, on the device: ' + (withSentence && withSentence.sentence));
+  assert(!!withSentence, 'an exercise made from a sentence, on the device: ' + (withSentence && withSentence.sentence));
   await study.locator('#btn-origin').click();
   await study.locator('.wd-sheet [data-bad]').click();
-  await until(() => study.locator('.wd-toast').textContent().then(t => /will not be used again/.test(t)), 8000, 'the bad sentence\'s line');
+  await until(() => study.locator('.wd-toast').textContent().then(t => /will not be used again/.test(t)), 'the bad sentence\'s line', {ms: 8000});
   await syncNow();
   const blocked = (await json(PT + '/words/it-en/blocked.json')) || {};
-  check(Object.keys(blocked.refs || {}).includes(withSentence.sentence), 'the computer\'s list of bad sentences has it: ' + JSON.stringify(Object.keys(blocked.refs || {})));
+  assert(Object.keys(blocked.refs || {}).includes(withSentence.sentence), 'the computer\'s list of bad sentences has it: ' + JSON.stringify(Object.keys(blocked.refs || {})));
   const word = await desk.evaluate(async ([u]) => (await fetch('/words/api/word?code=it&gloss=en&key=' + encodeURIComponent(u))).json(), [withSentence.unit]);
-  check((word.sentences || []).some(s => s.ref === withSentence.sentence && s.blocked), 'and the computer\'s word page shows it blocked: it is gone from its exercises');
+  assert((word.sentences || []).some(s => s.ref === withSentence.sentence && s.blocked), 'and the computer\'s word page shows it blocked: it is gone from its exercises');
 
   // the pair's settings, changed on both: the newer holds, nothing asked
   async function setNewPerDay(pg, url, n) {
@@ -331,43 +320,43 @@ try {
     const box = pg.locator('[data-setting="new_per_day"] input');
     await box.fill(String(n));
     await box.press('Tab');
-    await until(() => pg.locator('.wd-toast').textContent().then(t => /Saved/.test(t)).catch(() => false), 8000, 'Saved.');
+    await until(() => pg.locator('.wd-toast').textContent().then(t => /Saved/.test(t)).catch(() => false), 'Saved.', {ms: 8000});
   }
   await setNewPerDay(study, dev.base + '/words/it-en/', 7);
   // the device's change is in its change log before the computer's is made (the editor's check, other-version,
   // records the unit's change at once: synclog.refresh): which is newer is then the order of the two changes,
   // never the clock between two processes
   const ov0 = await dev.devicePost('/settings/api/devices/other-version', {unit: 'wordpair:it-en'});
-  check(ov0.status === 200, 'the device\'s change is recorded in its own log');
+  assert(ov0.status === 200, 'the device\'s change is recorded in its own log');
   await setNewPerDay(desk, PB + '/words/it-en/', 9);
   const perDay = async root => ((await json(root + '/words/it-en/pair.json')) || {}).settings?.new_per_day;
-  check(await perDay(DT) === 7 && await perDay(PT) === 9, 'the pair\'s settings changed on both: 7 new words a day on the device, 9 on the computer');
+  assert(await perDay(DT) === 7 && await perDay(PT) === 9, 'the pair\'s settings changed on both: 7 new words a day on the device, 9 on the computer');
   await syncNow();
-  check(await perDay(DT) === 9 && await perDay(PT) === 9, 'after a sync the newer (the computer\'s, 9) holds on both');
+  assert(await perDay(DT) === 9 && await perDay(PT) === 9, 'after a sync the newer (the computer\'s, 9) holds on both');
   const ov = (await dev.devicePost('/settings/api/devices/overview')).body;
-  check(ov.status.pending === 0, 'nothing asked (no pending case)');
+  assert(ov.status.pending === 0, 'nothing asked (no pending case)');
   const line = (ov.settled || []).find(e => e.unit === 'wordpair:it-en');
-  check(line && line.what === 'newer' && !line.here_won, 'one line under Settled by sync: ' + JSON.stringify(line && {what: line.what, title: line.title}));
+  assert(line && line.what === 'newer' && !line.here_won, 'one line under Settled by sync: ' + JSON.stringify(line && {what: line.what, title: line.title}));
   // UX review 12, on the device's page: the line in plain words with its time, and Put this device's back -- which
   // puts the device's 7 back, as the device's own change, which then syncs like any other
   await dev.open('/m/settings/devices/');
   const pairLine = page.locator(`#as-devices li[data-settled="${line.id}"]`);
   await pairLine.waitFor({timeout: 15000});
-  check(/was changed here and on .*\. The change on .* is newer, so it replaced this device’s, which is kept for a day\./.test(await pairLine.locator('.as-settled-line').textContent()),
+  assert(/was changed here and on .*\. The change on .* is newer, so it replaced this device’s, which is kept for a day\./.test(await pairLine.locator('.as-settled-line').textContent()),
     'the device says it in the computer\'s words: ' + await pairLine.locator('.as-settled-line').textContent());
-  check(/^(today|yesterday) \d\d:\d\d$/.test((await pairLine.locator('[data-settled-at]').textContent()).trim()), 'with a short time');
+  assert(/^(today|yesterday) \d\d:\d\d$/.test((await pairLine.locator('[data-settled-at]').textContent()).trim()), 'with a short time');
   await pairLine.locator('[data-settled-put-back]').click();
-  await until(async () => await perDay(DT) === 7, 15000, 'the device\'s version put back');
-  check(true, 'Put this device\'s back on the device brings its 7 back');
+  await until(async () => await perDay(DT) === 7, 'the device\'s version put back', {ms: 15000});
+  assert(true, 'Put this device\'s back on the device brings its 7 back');
   await syncNow();
-  check(await perDay(PT) === 7, 'and the computer takes it at the next sync, as the device\'s change');
+  assert(await perDay(PT) === 7, 'and the computer takes it at the next sync, as the device\'s change');
 
   /* ---------------- 6.2: built again; replaced under an open study page ---------------- */
   console.log('6.2 the computer builds it again: the next sync brings it, under an open study page');
   const kept = {};
   for (const u of onDevice) kept[u] = await read(DT + SCHED + fileOf(u));
   await dev.open('/words/it-en/study');
-  await until(() => cur(study), 15000, 'an exercise on the open study page');
+  await until(() => cur(study), 'an exercise on the open study page', {ms: 15000});
   study.errors = study.errors || [];
   const errorsBefore = (study.errors || []).length;
   const madeBefore = (await devGet('/words/api/state?code=it&gloss=en')).pack;
@@ -394,42 +383,40 @@ try {
   const rebuilt = await py(['tests/app_device.py', 'words-pack', PT + PACK, '3', 'over']);
   await syncNow();
   {
-    await until(async () => (await devGet('/words/api/state?code=it&gloss=en')).pack.words === madeBefore.words + 3,
-                60000, 'the rebuilt pack on the device');
+    await until(async () => (await devGet('/words/api/state?code=it&gloss=en')).pack.words === madeBefore.words + 3, 'the rebuilt pack on the device', {ms: 60000});
     const shown = () => look.evaluate(() => window.__cardLines);
-    await until(async () => (await shown()).some(t => /\b[1-9]\d* received\b/.test(t)), 30000,
-                'the card showing the line of the sync that brought it').catch(async e => {
+    await until(async () => (await shown()).some(t => /\b[1-9]\d* received\b/.test(t)), 'the card showing the line of the sync that brought it', {ms: 30000}).catch(async e => {
       throw Error(e.message + ': ' + JSON.stringify(await shown())); });
     const rline = (await shown()).filter(t => /\breceived\b/.test(t)).find(t => !/\b0 received\b/.test(t)).replace(/^.*(?:Forget|Remove)… /, '');
-    check(/\b1 received\b/.test(rline), 'the computer\'s card counts the pack the sync brought: ' + rline);
+    assert(/\b1 received\b/.test(rline), 'the computer\'s card counts the pack the sync brought: ' + rline);
     await look.context().close();
   }
   const after = (await devGet('/words/api/state?code=it&gloss=en')).pack;
-  check(after.words === madeBefore.words + 3 && after.state === 'current', 'the device has the new pack: ' + madeBefore.words + ' -> ' + after.words + ' words, ' + after.state);
-  check(madeBefore.few_sentences && madeBefore.few_sentences.usable === 18 && after.few_sentences === null,
+  assert(after.words === madeBefore.words + 3 && after.state === 'current', 'the device has the new pack: ' + madeBefore.words + ' -> ' + after.words + ' words, ' + after.state);
+  assert(madeBefore.few_sentences && madeBefore.few_sentences.usable === 18 && after.few_sentences === null,
     'the old pack had few sentences, the new one over the line has not: ' + JSON.stringify([madeBefore.few_sentences, after.few_sentences]));
   const ov2 = (await dev.devicePost('/settings/api/devices/overview')).body;
   const packLine = (ov2.settled || []).find(e => e.what === 'pack');
-  check(packLine && packLine.size === rebuilt.size, 'one line on Devices with its size: ' + JSON.stringify(packLine && {title: packLine.title, size: packLine.size}));
-  check(ov2.status.pending === 0, 'and no question');
+  assert(packLine && packLine.size === rebuilt.size, 'one line on Devices with its size: ' + JSON.stringify(packLine && {title: packLine.title, size: packLine.size}));
+  assert(ov2.status.pending === 0, 'and no question');
   // the page open meanwhile goes on: answered, the next one drawn from the new pack
   await answer(study);
   await next(study);
   await answer(study);
-  check((study.errors || []).length === errorsBefore, 'the open study page went on answering across the replacement, with no error');
+  assert((study.errors || []).length === errorsBefore, 'the open study page went on answering across the replacement, with no error');
   for (const u of onDevice) {
     const now = JSON.parse(await read(DT + SCHED + fileOf(u)));
     const was = JSON.parse(kept[u]);
-    check(JSON.stringify(now.history.slice(0, was.history.length)) === JSON.stringify(was.history),
+    assert(JSON.stringify(now.history.slice(0, was.history.length)) === JSON.stringify(was.history),
       'the word answered before keeps its schedule: ' + u);
   }
   await dev.open('/m/settings/devices/');
   const said = page.locator('#as-devices [data-settled-what="pack"]');
   await said.waitFor({timeout: 15000});
   console.log('#', await said.textContent());
-  check(new RegExp('^The Italian–English practice pack came from ' + PC + ' in its newer version \\(\\d+ KB\\)\\.$').test(await said.locator('.as-settled-line').textContent()),
+  assert(new RegExp('^The Italian–English practice pack came from ' + PC + ' in its newer version \\(\\d+ KB\\)\\.$').test(await said.locator('.as-settled-line').textContent()),
     'Settings → Your computers on the device says it, with the size: ' + await said.locator('.as-settled-line').textContent());
-  check(await page.locator('#as-devices [data-settled-what^="pack"]').count() === 1, 'one pack line: the tap made none');
+  assert(await page.locator('#as-devices [data-settled-what^="pack"]').count() === 1, 'one pack line: the tap made none');
 
   /* ---------------- 6.2: too little room ---------------- */
   console.log('6.2 too little room: held, said, and brought by the next sync');
@@ -439,36 +426,36 @@ try {
   await dev.open('/words/it-en/');
   const behind = page.locator('[data-pack-state="behind"]');
   await behind.waitFor();
-  check(/too little room/.test(await behind.textContent()) && (await behind.getAttribute('data-pack-action')) === 'sync',
+  assert(/too little room/.test(await behind.textContent()) && (await behind.getAttribute('data-pack-action')) === 'sync',
     'the pair\'s page says it is behind, and why: ' + await behind.textContent());
-  check(await page.locator('[data-few-sentences]').count() === 0, 'the pack here, over the line, says nothing of few sentences');
+  assert(await page.locator('[data-few-sentences]').count() === 0, 'the pack here, over the line, says nothing of few sentences');
   const held = ((await dev.devicePost('/settings/api/devices/overview')).body.settled || []).find(e => e.what === 'pack-held');
-  check(held && /too little room/.test(held.why), 'and Devices says it: ' + (held && held.why));
+  assert(held && /too little room/.test(held.why), 'and Devices says it: ' + (held && held.why));
   // UX review 12: on the device's page in sentences, not a chain of colons, with the place to make room
   await dev.open('/m/settings/devices/');
   const heldLine = page.locator('#as-devices [data-settled-what="pack-held"]');
   await heldLine.waitFor({timeout: 15000});
   const heldText = await heldLine.locator('.as-settled-line').textContent();
-  check(new RegExp('^The Italian–English practice pack has a newer version on ' + PC + ', which did not come\\. There is too little room on this device \\(the pack needs about .* free while it arrives, and .* are free\\)\\. The next sync tries again\\.$').test(heldText),
+  assert(new RegExp('^The Italian–English practice pack has a newer version on ' + PC + ', which did not come\\. There is too little room on this device \\(the pack needs about .* free while it arrives, and .* are free\\)\\. The next sync tries again\\.$').test(heldText),
     'the held line in sentences: ' + heldText);
   await heldLine.locator('[data-settled-holds]').click();
   await page.waitForSelector('#as-holds.as-open', {timeout: 10000});
-  check(await page.locator('#as-h-holds').textContent() === 'What this device holds', '“What this device holds” opens the place to make room');
+  assert(await page.locator('#as-h-holds').textContent() === 'What this device holds', '“What this device holds” opens the place to make room');
   await dev.open('/words/it-en/');
-  check((await devGet('/words/api/state?code=it&gloss=en')).pack.words === after.words, 'the pack here is as it was');
+  assert((await devGet('/words/api/state?code=it&gloss=en')).pack.words === after.words, 'the pack here is as it was');
   await Deno.remove(DT + '/free-bytes');
   const sn = page.locator('[data-wd-sync]');
-  check((await sn.textContent()) === 'Sync now with ' + PC, 'with "' + await sn.textContent() + '"');
+  assert((await sn.textContent()) === 'Sync now with ' + PC, 'with "' + await sn.textContent() + '"');
   await sn.click();
-  await until(async () => (await devGet('/words/api/state?code=it&gloss=en')).pack.words === madeBefore.words + 5, 120000, 'the pack after Sync now');
-  check(true, 'Sync now on the pair\'s page brought it once there was room');
+  await until(async () => (await devGet('/words/api/state?code=it&gloss=en')).pack.words === madeBefore.words + 5, 'the pack after Sync now', {ms: 120000});
+  assert(true, 'Sync now on the pair\'s page brought it once there was room');
   // the pack is in place a moment before the sync's step says so on Devices
   let ov3 = [];
   await until(async () => {
     ov3 = (await dev.devicePost('/settings/api/devices/overview')).body.settled || [];
     return !ov3.some(e => e.what === 'pack-held');
-  }, 15000, 'the held line gone').catch(() => {});
-  check(!ov3.some(e => e.what === 'pack-held'), 'and the held line is gone: ' + JSON.stringify(ov3.map(e => e.what)));
+  }, 'the held line gone', {ms: 15000}).catch(() => {});
+  assert(!ov3.some(e => e.what === 'pack-held'), 'and the held line is gone: ' + JSON.stringify(ov3.map(e => e.what)));
 
   /* ---------------- the computer away: silence ---------------- */
   console.log('the computer away (SIGSTOP)');
@@ -477,18 +464,18 @@ try {
     const t0 = Date.now();
     await dev.open('/words/de-en/');
     await page.waitForSelector('[data-pack-state]', {timeout: 10000});
-    check(Date.now() - t0 < 10000, 'with the computer silent, a pair\'s page still opens at once (' + (Date.now() - t0) + ' ms): it waits on no computer');
+    assert(Date.now() - t0 < 10000, 'with the computer silent, a pair\'s page still opens at once (' + (Date.now() - t0) + ' ms): it waits on no computer');
     // and then says the computer does not answer just now (the UI review's decision 3)
     const away = page.locator('[data-wd-away]');
     await away.waitFor({state: 'visible', timeout: 15000});
-    check((await away.textContent()).startsWith(PC + ' does not answer just now'), 'and then says so: ' + await away.textContent());
+    assert((await away.textContent()).startsWith(PC + ' does not answer just now'), 'and then says so: ' + await away.textContent());
   } finally {
     dev.partnerBack();
   }
-  check((page.errors || []).length === 0, 'no page error on the device: ' + JSON.stringify(page.errors || []));
-  check(desk.errors.length === 0, 'no page error on the computer: ' + JSON.stringify(desk.errors));
-  console.log(`\nall ${n} checks passed`);
+  assert((page.errors || []).length === 0, 'no page error on the device: ' + JSON.stringify(page.errors || []));
+  assert(desk.errors.length === 0, 'no page error on the computer: ' + JSON.stringify(desk.errors));
 } finally {
   if (desk) await desk.context().close().catch(() => {});
   await dev.close();
 }
+done();

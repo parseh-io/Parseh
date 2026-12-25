@@ -19,27 +19,19 @@
 //       in view, and the controls beside them say their labels on one line
 //   F1  the word keeps its case in a heading
 import { startDevice, FORMS as ALL, ROOT, PY } from './lib/applaunch.mjs';
+import { check, failed, until, still, sleep, done } from './lib/check.mjs';
 
 Deno.chdir(ROOT);
 const td = new TextDecoder();
-const sleep = ms => new Promise(r => setTimeout(r, ms));
 const SHOTS = Deno.env.get('SHOTS') || '';
-let passed = 0;
-const failures = [], errors = [];
-// a check that fails is written down and the step goes on (only a thrown error ends a step)
-let CUR = '';
-function failed(m) { failures.push(CUR + ' -- ' + m); console.log('  !! FAIL: ' + m.split('\n').join('\n     ')); }
-const assert = (v, m) => { if (!v) return failed(m); passed++; console.log('  ok', m); };
-const eq = (a, b, m) => {
-  if (JSON.stringify(a) !== JSON.stringify(b)) return failed(`${m}\n     got  ${JSON.stringify(a)}\n     want ${JSON.stringify(b)}`);
-  passed++; console.log('  ok', m);
-};
+const errors = [];
+// a check that fails is written down and the step goes on (only a thrown error ends a step): the toolbox's soft check,
+// and an eq made of it
+const eqSoft = (a, b, m) => check(JSON.stringify(a) === JSON.stringify(b), m, {got: a, want: b});
 async function step(name, fn) {
-  CUR = name;
   try { await fn(); } catch (e) {
     const said = String(e && e.message || e).split('\n').slice(0, 4).join(' | ');
-    failures.push(name + ' -- ' + said);
-    console.log('  !! ' + said);
+    failed(name + ' -- ' + said);
   }
 }
 async function py(args) {
@@ -75,7 +67,11 @@ try {
 
   const W = () => ALL[dev.form].w;
   const shot = async name => { if (SHOTS) { await Deno.mkdir(SHOTS, {recursive: true}); await page.screenshot({path: `${SHOTS}/${name}.png`}); } };
-  const settle = async ready => { await page.waitForFunction(ready, null, {timeout: 30000}); await sleep(500); };
+  const settle = async ready => {
+    await page.waitForFunction(ready, null, {timeout: 30000});
+    await still(() => page.evaluate(() => [document.scrollingElement.scrollHeight, document.scrollingElement.scrollWidth]),
+                'the page drawn, its size standing still', {quiet: 300});
+  };
   const wide = () => page.evaluate(() => [document.scrollingElement.scrollWidth, document.documentElement.clientWidth]);
   const SHEET = () => page.evaluate(() => {
     const s = [...document.querySelectorAll('.wd-sheet')].find(e => e.getClientRects().length);
@@ -89,9 +85,9 @@ try {
     await page.waitForFunction(() => [...document.querySelectorAll('.wd-sheet')].some(e => e.getClientRects().length), null, {timeout: 10000});
     await sleep(400);
     const s = await SHEET();
-    assert(s.left >= -0.5 && s.right <= s.vw + 0.5 && s.page <= s.client, `${name}: inside the screen (${s.left}..${s.right} of ${s.vw})`);
-    if (s.vw > 600) assert(s.w <= 580 && Math.abs(s.left - (s.vw - s.right)) <= 2, `${name}: H3 at most about 560 px wide and centred (${s.w} px, ${s.left}..${s.right} of ${s.vw})`);
-    else assert(s.w >= s.vw - 2, `${name}: H3 the whole width below 600 px (${s.w} of ${s.vw})`);
+    check(s.left >= -0.5 && s.right <= s.vw + 0.5 && s.page <= s.client, `${name}: inside the screen (${s.left}..${s.right} of ${s.vw})`);
+    if (s.vw > 600) check(s.w <= 580 && Math.abs(s.left - (s.vw - s.right)) <= 2, `${name}: H3 at most about 560 px wide and centred (${s.w} px, ${s.left}..${s.right} of ${s.vw})`);
+    else check(s.w >= s.vw - 2, `${name}: H3 the whole width below 600 px (${s.w} of ${s.vw})`);
     await shot(name.replace(/[^a-z0-9]+/gi, '-'));
     await page.keyboard.press('Escape');
     await sleep(300);
@@ -113,12 +109,12 @@ try {
   async function barIs(at, want) {
     const b = await barOf();
     if (!b) return failed(`${at}: the app's bar is there`);
-    eq(b.title, want.title, `${at}: H1 the bar names the page`);
-    assert(b.back && b.home === want.home, `${at}: H2 the bar's buttons: ←${want.home ? ' and ⌂' : ' (the hub: ⌂ would be the same)'} (${JSON.stringify([b.back, b.home])})`);
-    if (want.backTo) eq(b.backTo, want.backTo, `${at}: H2 ← goes up to ${want.backTo}`);
-    assert(b.acts <= 2, `${at}: at most two page actions on the bar (${b.acts})`);
-    if (want.heading === 'small') assert(b.heading > 0 && b.heading <= 15, `${at}: H1 the page's heading one small line (${b.heading} px)`);
-    else if (want.heading === 'none') assert(!b.heading && !b.backLine, `${at}: H1 no heading or "← …" line saying it again (${b.heading} px, ${b.backLine})`);
+    eqSoft(b.title, want.title, `${at}: H1 the bar names the page`);
+    check(b.back && b.home === want.home, `${at}: H2 the bar's buttons: ←${want.home ? ' and ⌂' : ' (the hub: ⌂ would be the same)'} (${JSON.stringify([b.back, b.home])})`);
+    if (want.backTo) eqSoft(b.backTo, want.backTo, `${at}: H2 ← goes up to ${want.backTo}`);
+    check(b.acts <= 2, `${at}: at most two page actions on the bar (${b.acts})`);
+    if (want.heading === 'small') check(b.heading > 0 && b.heading <= 15, `${at}: H1 the page's heading one small line (${b.heading} px)`);
+    else if (want.heading === 'none') check(!b.heading && !b.backLine, `${at}: H1 no heading or "← …" line saying it again (${b.heading} px, ${b.backLine})`);
     return b;
   }
 
@@ -141,10 +137,10 @@ try {
       await step(`${at} pair`, async () => {
         await page.reload();
         await settle(() => document.querySelector('[data-wd-levels-card]') && document.querySelector('[data-wl-sets-card]'));
-        eq(await page.evaluate(() => [document.documentElement.getAttribute('data-app'), document.documentElement.dataset.theme]),
+        eqSoft(await page.evaluate(() => [document.documentElement.getAttribute('data-app'), document.documentElement.dataset.theme]),
            ['android', theme], `${at}: the app mode, ${theme}`);
         const [sw, cw] = await wide();
-        assert(sw <= cw, `${at} pair: A2 no wider than the screen (${sw} <= ${cw})`);
+        check(sw <= cw, `${at} pair: A2 no wider than the screen (${sw} <= ${cw})`);
         const d = await page.evaluate(() => {
           const top = s => { const e = document.querySelector(s); return e ? Math.round(e.getBoundingClientRect().top + scrollY) : null; };
           const fill = getComputedStyle(document.querySelector('[data-study]')).backgroundColor;
@@ -153,10 +149,10 @@ try {
                   sets: [...document.querySelectorAll('.wl-setrow')].map(li => [...li.querySelectorAll('.wd-btn')].filter(e => e.getClientRects().length).map(e => e.textContent.trim()).join('+')),
                   reading: Math.round(document.querySelector('#wd-root').getBoundingClientRect().width)};
         });
-        assert(d.order[0] < d.order[1] && d.order[1] < d.order[2], `${at} pair: D1 Study, then Your words and sets, then Levels (${d.order.join(', ')})`);
-        eq(d.filled, ['Study'], `${at} pair: D2 one filled button`);
-        eq(d.sets, ['Study+Cram…+More…', 'Study+Cram…+More…'], `${at} pair: D4 a set's row: Study, Cram… (a0.8.5) and More…`);
-        if (W() >= 700) assert(d.reading <= 760, `${at} pair: H6 a reading width (${d.reading} px)`);
+        check(d.order[0] < d.order[1] && d.order[1] < d.order[2], `${at} pair: D1 Study, then Your words and sets, then Levels (${d.order.join(', ')})`);
+        eqSoft(d.filled, ['Study'], `${at} pair: D2 one filled button`);
+        eqSoft(d.sets, ['Study+Cram…+More…', 'Study+Cram…+More…'], `${at} pair: D4 a set's row: Study, Cram… (a0.8.5) and More…`);
+        if (W() >= 700) check(d.reading <= 760, `${at} pair: H6 a reading width (${d.reading} px)`);
         await barIs(`${at} pair`, {title: 'Words · Italian', home: true, backTo: '/words/?all', heading: 'small'});
         await shot(`app-${form}-${theme}-pair`);
         // a fold opened: its summary covers none of its first line (a0.8.5: a phone's -12px margin put it 4-6 px under)
@@ -167,7 +163,7 @@ try {
           d.open = was;
           return r && {what: s.textContent.trim().slice(0, 24), over: Math.round((r[0] - r[1]) * 10) / 10};
         }).filter(Boolean));
-        assert(folds.length && folds.every(f => f.over <= 0.5),
+        check(folds.length && folds.every(f => f.over <= 0.5),
                `${at} pair: a fold opened covers none of its first line (${JSON.stringify(folds)})`);
         await sheetOk(`${at} the reset sheet`, async () => {
           await page.evaluate(() => { const x = document.querySelector('details.wd-settings'); if (x) x.open = true; });
@@ -182,7 +178,7 @@ try {
         await dev.open('/words/it-en/list');
         await settle(() => document.querySelector('[data-wl-row]') && !document.querySelector('#wl-root[aria-busy]'));
         const [sw, cw] = await wide();
-        assert(sw <= cw, `${at} Your words: A2 no wider than the screen (${sw} <= ${cw})`);
+        check(sw <= cw, `${at} Your words: A2 no wider than the screen (${sw} <= ${cw})`);
         const h = await page.evaluate(() => {
           const accent = (() => { const p = document.createElement('span'); p.style.color = 'var(--accent, #be3455)'; document.body.appendChild(p); const c = getComputedStyle(p).color; p.remove(); return c; })();
           const rows = [...document.querySelectorAll('[data-wl-row]')].filter(r => /today|overdue/.test(r.textContent)).slice(0, 4);
@@ -192,10 +188,10 @@ try {
                   reading: Math.round(document.querySelector('#wl-root').getBoundingClientRect().width),
                   forgottenLine: !!document.querySelector('[data-wl-forgotten-line] button')};
         });
-        assert(h.rows.length && h.rows.every(x => x.length === 1 && /wl-due/.test(x[0])), `${at} Your words: H5 a due row has one coloured thing, its time (${JSON.stringify(h.rows.slice(0, 2))})`);
-        if (W() >= 700) assert(h.reading <= 760, `${at} Your words: H6 a reading width (${h.reading} px)`);
+        check(h.rows.length && h.rows.every(x => x.length === 1 && /wl-due/.test(x[0])), `${at} Your words: H5 a due row has one coloured thing, its time (${JSON.stringify(h.rows.slice(0, 2))})`);
+        if (W() >= 700) check(h.reading <= 760, `${at} Your words: H6 a reading width (${h.reading} px)`);
         await barIs(`${at} Your words`, {title: 'Your words', home: true, heading: 'none'});
-        assert(h.forgottenLine, `${at} Your words: B2 the line "1 word forgotten recently · Show it"`);
+        check(h.forgottenLine, `${at} Your words: B2 the line "1 word forgotten recently · Show it"`);
         await shot(`app-${form}-${theme}-list`);
         await sheetOk(`${at} the filters`, async () => {
           const f = page.locator('[data-wl-filter-open]');
@@ -205,26 +201,26 @@ try {
         const all = page.locator('[data-wl-forget-all]');
         await all.scrollIntoViewIfNeeded();
         const box = await all.boundingBox();
-        assert(box && box.height >= 48 && box.x >= 0 && box.x + box.width <= W(), `${at} Your words: X1 "Forget all words…" drawn at the foot, a finger's height (${box && Math.round(box.height)} px)`);
+        check(box && box.height >= 48 && box.x >= 0 && box.x + box.width <= W(), `${at} Your words: X1 "Forget all words…" drawn at the foot, a finger's height (${box && Math.round(box.height)} px)`);
         await shot(`app-${form}-${theme}-forget-all`);
         await sheetOk(`${at} Forget all words…`, () => all.tap());
         // B2: the line chooses Forgotten recently, and the word is in view
         await page.evaluate(() => scrollTo(0, 0));
         await page.locator('[data-wl-forgotten-line] button').tap();
-        await page.waitForFunction(() => { const s = document.querySelector('[data-wl-forgotten]'); if (!s || s.hidden) return false;
+        const inView = await page.waitForFunction(() => { const s = document.querySelector('[data-wl-forgotten]'); if (!s || s.hidden) return false;
           const r = s.getBoundingClientRect(); return r.top >= 0 && r.top < innerHeight - 40; }, null, {timeout: 8000});
-        assert(true, `${at} Your words: B2 Forgotten recently in view from the top of the list`);
+        check(!!inView, `${at} Your words: B2 Forgotten recently in view from the top of the list`);
       });
 
       await step(`${at} word`, async () => {
         await dev.open(`/words/it-en/word/${WORD}`);
         await settle(() => document.querySelector('[data-wl-sets] [data-wl-set-open]'));
         const [sw, cw] = await wide();
-        assert(sw <= cw, `${at} a word's page: A2 no wider than the screen (${sw} <= ${cw})`);
+        check(sw <= cw, `${at} a word's page: A2 no wider than the screen (${sw} <= ${cw})`);
         const c = await page.evaluate(() => { const h = document.querySelector('main h1'); const w = h && (h.querySelector('[lang]:not(a)') || h.lastElementChild); return w ? getComputedStyle(w).textTransform : 'no heading'; });
-        assert(c === 'none' || c === 'no heading', `${at} a word's page: F1 the word keeps its case (${c})`);
+        check(c === 'none' || c === 'no heading', `${at} a word's page: F1 the word keeps its case (${c})`);
         const wb = await barIs(`${at} a word's page`, {title: await page.evaluate(() => document.querySelector('main h1.idx .wd-head-word').textContent), home: true, heading: 'none'});
-        assert(wb && wb.word, `${at} a word's page: the bar's title is the word`);
+        check(wb && wb.word, `${at} a word's page: the bar's title is the word`);
         await shot(`app-${form}-${theme}-word`);
         await sheetOk(`${at} Forget this word`, async () => { const f = page.locator('[data-wl-forget]:not([data-unit])'); await f.scrollIntoViewIfNeeded(); await f.tap(); });
         await sheetOk(`${at} Add to a set`, async () => { const f = page.locator('[data-wl-set-open]'); await f.scrollIntoViewIfNeeded(); await f.tap(); });
@@ -238,7 +234,7 @@ try {
         for (let k = 0; k < 14 && !met; k++) {
           await settle(() => document.querySelector('#study-stage .exercise') || !document.querySelector('#study-done').hidden);
           const [sw, cw] = await wide();
-          if (k === 0) assert(sw <= cw, `${at} studying: A2 no wider than the screen (${sw} <= ${cw})`);
+          if (k === 0) check(sw <= cw, `${at} studying: A2 no wider than the screen (${sw} <= ${cw})`);
           const blank = page.locator('#study-stage .ex-blank[data-answer]');
           const sub = await page.evaluate(() => { const e = document.querySelector('#study-stage .exercise'); return e && e.dataset.subtype; });
           if (sub === 'fill-blanks' && await blank.count() === 1 && await page.locator('#study-stage .ex-bank .ex-item').count()) {
@@ -248,7 +244,8 @@ try {
             await page.locator(`.ex-cloud [data-pick]:not([data-pick="${ans}"])`).first().tap();
             await page.locator('#btn-check').tap();
             await page.waitForSelector('#study-result:not([hidden])');
-            await sleep(900);
+            await still(() => page.evaluate(() => [scrollY, Math.round(document.querySelector('#study-result').getBoundingClientRect().top)]),
+                        'the verdict scrolled to its place', {quiet: 300});
             const g = await page.evaluate(() => {
               // in view: below every bar that stands at the top (the app's .dk-bar, the page's own), above the foot
               let roof = 0;
@@ -262,18 +259,20 @@ try {
                 const r = document.createRange(); r.selectNodeContents(e); return [e.textContent.trim(), new Set([...r.getClientRects()].filter(x => x.width > 1).map(x => Math.round(x.top))).size]; });
               return {blank: b.textContent.trim(), right: b.classList.contains('wd-blank-right'), sentence: inView(s), verdict: inView(v), labels};
             });
-            eq([g.blank, g.right], [right, true], `${at} studying: G1 after a wrong choice the blank holds the right word`);
-            assert(g.sentence && g.verdict, `${at} studying: H4 the sentence and the verdict both in view (${g.sentence}, ${g.verdict})`);
-            assert(g.labels.every(x => x[1] <= 1), `${at} studying: H4 every control's label on one line (${JSON.stringify(g.labels.filter(x => x[1] > 1))})`);
+            eqSoft([g.blank, g.right], [right, true], `${at} studying: G1 after a wrong choice the blank holds the right word`);
+            check(g.sentence && g.verdict, `${at} studying: H4 the sentence and the verdict both in view (${g.sentence}, ${g.verdict})`);
+            check(g.labels.every(x => x[1] <= 1), `${at} studying: H4 every control's label on one line (${JSON.stringify(g.labels.filter(x => x[1] > 1))})`);
             await shot(`app-${form}-${theme}-study-wrong`);
             met = true;
           } else {
             const skip = page.locator('#btn-skip');
+            await page.evaluate(() => document.querySelector('#study-stage .exercise')?.setAttribute('data-test-old', '1'));
             if (await skip.isVisible()) await skip.tap(); else break;
-            await sleep(700);
+            await until(() => page.evaluate(() => !document.querySelector('[data-test-old]') || !document.querySelector('#study-done').hidden),
+                        'the next exercise, after Skip', {ms: 15000});
           }
         }
-        assert(met, `${at} studying: a "choose the missing word" exercise was met`);
+        check(met, `${at} studying: a "choose the missing word" exercise was met`);
       });
     }
   }
@@ -282,9 +281,8 @@ try {
 }
 console.log('\n== nothing went wrong');
 await step('end', async () => {
-  eq(errors, [], 'no page threw');
-  eq(await py(['-c', OWN]), configBefore, 'the checkout\'s config/ is as it was');
+  eqSoft(errors, [], 'no page threw');
+  eqSoft(await py(['-c', OWN]), configBefore, 'the checkout\'s config/ is as it was');
 });
-console.log(`\napp_words_ui_review: ${passed} checks passed, ${failures.length} failed (${forms.join(', ')}; ${themes.join(', ')})`);
-if (failures.length) console.log('\nFAILED:\n  ' + failures.join('\n  '));
-Deno.exit(failures.length ? 1 : 0);
+console.log(`\napp_words_ui_review (${forms.join(', ')}; ${themes.join(', ')})`);
+done();

@@ -13,20 +13,8 @@
      FORMS=phone,tablet THEMES=light,dark (the default); SHOTS=<dir> saves each form's card */
 import { startDevice } from './lib/applaunch.mjs';
 import { lineControls } from './lib/words_line_geom.mjs';
+import { check, until, failed, sleep, done } from './lib/check.mjs';
 
-let n = 0;
-const failed = [];
-const check = (v, m) => { if (v) { n++; console.log('  ok', m); } else { failed.push(m); console.log('  FAIL', m); } };
-const sleep = ms => new Promise(r => setTimeout(r, ms));
-async function until(test, ms, what) {
-  const end = Date.now() + ms;
-  for (;;) {
-    const got = await test().catch(() => null);
-    if (got) return got;
-    if (Date.now() > end) throw Error('FAIL: waited ' + ms + ' ms for ' + what);
-    await sleep(150);
-  }
-}
 async function py(args) {
   const out = await new Deno.Command(Deno.env.get('PARSEH_PYTHON') || 'python3', {args, stdout: 'piped', stderr: 'piped'}).output();
   if (!out.success) throw Error(new TextDecoder().decode(out.stderr));
@@ -57,7 +45,7 @@ for (const form of forms) {
         await dev.open(`/words/${code}-en/`);
         await page.evaluate(t => { try { localStorage.setItem('parseh_theme', t === 'dark' ? 'dark' : 'sepia'); localStorage.removeItem('parseh_exercise_hide_transliteration'); } catch (e) {} }, theme);
         await dev.open(`/words/${code}-en/study`);
-        await until(() => page.evaluate(() => window.ParsehWords && ParsehWords.study && ParsehWords.study.current()), 15000, 'an exercise');
+        await until(() => page.evaluate(() => window.ParsehWords && ParsehWords.study && ParsehWords.study.current()), 'an exercise', {ms: 15000});
         await page.locator(`${L.line}[data-wd-line]`).first().waitFor({timeout: 10000});
         await sleep(400);
         check(await page.evaluate(() => document.documentElement.getAttribute('data-app')) === 'android', `${tag}: the page is in the app mode`);
@@ -111,17 +99,15 @@ for (const form of forms) {
             `blue share ${blue.toFixed(3)})`);
           if (SHOTS) await page.screenshot({path: `${SHOTS}/app-${form}-${theme}-${code}-sheet.png`});
           await dev.back();
-          await sleep(600);
+          await until(() => page.evaluate(() => document.querySelectorAll('.wd-line-pop').length === 0), 'the sheet closed by the back', {ms: 6000});
           const after = await page.evaluate(() => [location.pathname, performance.timeOrigin, document.querySelectorAll('.wd-line-pop').length]);
           check(after[2] === 0 && after[0] === before[0] && after[1] === before[1], `${tag}: Android's back closes the sheet, the exercise stays`);
         }
       }
     } catch (e) {
-      failed.push(name + ': ' + String(e.message || e).split('\n')[0]);
-      console.log('  FAIL', e.message);
+      failed(name + ': ' + String(e.message || e).split('\n')[0]);
     } finally { await dev.close(); }
   }
 }
 check(!errors.length, 'no page threw: ' + errors.join(' | '));
-if (failed.length) { console.log(`\n${failed.length} failed:\n  ` + failed.join('\n  ')); Deno.exit(1); }
-console.log(`\nall ${n} checks passed`);
+done();
