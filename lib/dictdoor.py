@@ -458,11 +458,11 @@ def any_entry(code, eid):
     p = onlinedict.parse_id(eid)
     if p is None:
         return _owndict().entry(code, eid)
-    key, word, path = p
+    key, word, path, k = p
     d = onlinedict.kept(code, key, word, path)
-    if not d or d.get("state") != "entry":
+    if not d or d.get("state") != "entry" or not 0 <= k < len(d.get("entries") or ()):
         return None
-    return onlinedict.as_entry(code, key, d)
+    return onlinedict.as_entry(code, key, d, k)
 
 
 def elsewhere(code, headword, eid, ss=None):
@@ -484,10 +484,11 @@ def elsewhere(code, headword, eid, ss=None):
         for r in onlinedict.rows(code):
             d = onlinedict.kept(code, r["key"], headword)
             if d and d.get("state") == "entry":
-                x = onlinedict.as_entry(code, r["key"], d)
-                if x["id"] != eid:
-                    out.append({"source": x["source"], "name": "%s (online)" % r["name"], "licence": "",
-                                "entries": [_brief(x)]})
+                xs = [onlinedict.as_entry(code, r["key"], d, k) for k in range(len(d.get("entries") or ()))]
+                xs = [_brief(x) for x in xs if x["id"] != eid]
+                if xs:
+                    out.append({"source": "online.%s" % r["key"], "name": "%s (online)" % r["name"], "licence": "",
+                                "entries": xs})
     return out
 
 
@@ -891,15 +892,23 @@ def _api(h, method, what, glossed):
             code = base_code(lang) if lang in languages.LANGS else ""
             word = q.get("q", "")
             rows = onlinedict.rows(code) if code else []
-            return h.send_json({"ok": True, "on": onlinedict.switched_on(), "rows": [
-                dict(r, kept=onlinedict.kept(code, r["key"], word) if word else None) for r in rows]})
+            out = []
+            for r in rows:
+                kd = onlinedict.kept(code, r["key"], word) if word else None
+                if kd and kd.get("state") == "entry":
+                    kd["ids"] = [onlinedict.entry_id(code, r["key"], word, None, k)
+                                 for k in range(len(kd.get("entries") or ()))]
+                    kd["id"] = kd["ids"][0] if kd["ids"] else ""
+                out.append(dict(r, kept=kd))
+            return h.send_json({"ok": True, "on": onlinedict.switched_on(), "rows": out})
         if lang not in languages.LANGS:
             return h.send_json({"ok": False, "error": "Which language?"}, 400)
         d = onlinedict.ask(base_code(lang), str(body.get("key") or ""), str(body.get("word") or ""),
                            str(body.get("path") or "") or None, body.get("again") is True)
         if d.get("state") == "entry":
-            d["id"] = onlinedict.entry_id(base_code(lang), str(body.get("key") or ""), d.get("word") or "",
-                                          d.get("path") or None)
+            d["ids"] = [onlinedict.entry_id(base_code(lang), str(body.get("key") or ""), d.get("word") or "",
+                                            d.get("path") or None, k) for k in range(len(d.get("entries") or ()))]
+            d["id"] = d["ids"][0] if d["ids"] else ""
         return h.send_json(dict(d, ok=True))
     # a copy from a paired computer (lib/owncopy.py, docs/dictionary.md "A copy from a paired computer")
     if what in ("copying", "copy", "stop"):

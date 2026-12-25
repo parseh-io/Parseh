@@ -47,7 +47,7 @@ DCVB = ('<html><body><p class="body"><span class="title">PLOMA </span><I>f.: </I
         '</B>Instrument inventat per escriure. <span class="estreta">Prengué la ploma i escriví, </span>Autor Inventat 12. '
         '<span class="bolditalic">Ploma de gall: </span>expressió inventada. <br />|| <B>2. </B>Segon sentit inventat.'
         '</p></body></html>').encode("iso-8859-1")
-DCVB_NONE = b'<html><body><p class="body">No hi ha resultats.</p></body></html>'
+DCVB_NONE = "<html><body><p>No s'ha trobat cap entrada que coincideixi amb aquesta paraula</p></body></html>".encode("iso-8859-1")
 DOHA_LIST = ('<html dir="rtl"><body><div class="dictionary_container"><section class="dictionary_seo-entry ssr-seo-entry">'
              '<h1 class="dictionary_seo-entry__headword">يوجد أكثر من مدخل مطابق: قلم</h1><ul>'
              '<li><a href="/dictionary/%D9%82%D9%8E%D9%84%D9%8E%D9%85">قَلَم</a></li>'
@@ -79,7 +79,7 @@ class Online(unittest.TestCase):
 
     def fetch(self, url):
         self.asked.append(url)
-        got = self.pages.get(urllib.parse.unquote(url))
+        got = self.pages.get(urllib.parse.unquote(url, encoding="iso-8859-1" if "dcvb" in url else "utf-8"))
         if isinstance(got, Exception):
             raise got
         if got is None:
@@ -130,6 +130,28 @@ class Online(unittest.TestCase):
                           ([], "Segon sentit inventat")])
         self.assertEqual(e["senses"][0]["examples"], ["Prengué la ploma i escriví (Autor Inventat 12)"])
 
+    def test_homographs_are_entries_of_their_own_the_spelling_asked_first(self):
+        page = ('<html><body><p class="body"><span class="title">1. </span><span class="title">MA </span><I>adj. </I>'
+                'Primer sentit inventat.<span class="versaleta"> Etim.: </span>nota inventada.</p>'
+                '<p class="body"><span class="title">MÀ </span><I>f.: </I>cast. <I>mano.</I><br />I. || <B>1. </B>'
+                'Part inventada del cos.</p></body></html>').encode("iso-8859-1")
+        self.pages["https://dcvb.iec.cat/results.asp?word=mà"] = page
+        d = onlinedict.ask("ca", "dcvb", "mà")
+        self.assertEqual([(e["headword"], e.get("homograph")) for e in d["entries"]], [("MÀ", ""), ("MA", "1")])
+        self.assertEqual([s_["definition"] for s_ in d["entries"][1]["senses"]], ["adj. Primer sentit inventat"],
+                         "an etymology note read as a sense")
+        one = dictdoor.entry("ca", onlinedict.entry_id("ca", "dcvb", "mà", None, 1))
+        self.assertEqual(one["headword"], "MA")
+        self.assertEqual([s_["definition"] for s_ in one["senses"]], ["adj. Primer sentit inventat"], "two entries merged")
+
+    def test_the_word_is_asked_in_the_sites_own_encoding(self):
+        # the DCVB reads ISO-8859-1: mà is m%E0 there; m%C3%A0 (UTF-8) finds nothing, and "no entry" would be wrong
+        onlinedict.ask("ca", "dcvb", "mà")
+        self.assertEqual(self.asked, ["https://dcvb.iec.cat/results.asp?word=m%E0"])
+        self.assertTrue(onlinedict.ask("ca", "dcvb", "mà")["link"].endswith("word=m%E0"))
+        onlinedict.ask("tr", "tdk", "göz")
+        self.assertEqual(self.asked[-1], "https://sozluk.gov.tr/gts?ara=g%C3%B6z")
+
     def test_list_kind_one_press_one_match(self):
         self.pages["https://www.dohadictionary.org/dictionary/قلم"] = DOHA_LIST
         d = onlinedict.ask("ar", "doha", "قلم")
@@ -173,11 +195,12 @@ class Online(unittest.TestCase):
     def test_what_cannot_be_read_fails_closed(self):
         self.pages["https://sozluk.gov.tr/gts?ara=kalem"] = "<html>a changed site</html>"
         self.pages["https://www.dohadictionary.org/dictionary/قلم"] = "<html><body>a changed site</body></html>"
-        for code, key in (("tr", "tdk"), ("ar", "doha")):
-            d = onlinedict.ask(code, key, "kalem" if code == "tr" else "قلم")
+        self.pages["https://dcvb.iec.cat/results.asp?word=kalem"] = b"<html><body><p>a changed site</p></body></html>"
+        for code, key in (("tr", "tdk"), ("ar", "doha"), ("ca", "dcvb")):
+            d = onlinedict.ask(code, key, "قلم" if code == "ar" else "kalem")
             self.assertEqual(d["state"], "unreadable", key)
             self.assertTrue(d["link"].startswith("https://"))
-            self.assertIsNone(onlinedict.kept(code, key, "kalem" if code == "tr" else "قلم"), "a failure was kept")
+            self.assertIsNone(onlinedict.kept(code, key, "قلم" if code == "ar" else "kalem"), "a failure was kept")
 
     def test_offline_is_said_at_once(self):
         self.pages["https://sozluk.gov.tr/gts?ara=kalem"] = urllib.error.URLError("no network")

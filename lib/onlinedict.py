@@ -125,17 +125,20 @@ def _keep(code, key, word, path, d):
     os.replace(p + ".tmp", p)
 
 
-def entry_id(code, key, word, path=None):
-    """The door's id of a fetched entry: "online.<key>:<word>[|<path>]" (its Translate and Gloss kept by it)."""
-    return "online.%s:%s%s" % (key, word, ("|" + path) if path else "")
+def entry_id(code, key, word, path=None, k=0):
+    """The door's id of a fetched entry: "online.<key>:<word>[|<path>][#k]", k the entry of the answer (a site's
+    homographs are entries of their own, never merged); its Translate and Gloss are kept by it."""
+    return "online.%s:%s%s%s" % (key, word, ("|" + path) if path else "", ("#%d" % k) if k else "")
 
 
 def parse_id(eid):
+    """-> (key, word, path, k) or None."""
     src, _, rest = (eid or "").partition(":")
     if not src.startswith("online.") or not rest:
         return None
+    rest, _, k = rest.partition("#")
     word, _, path = rest.partition("|")
-    return src[len("online."):], word, path or None
+    return src[len("online."):], word, path or None, int(k) if k.isdigit() else 0
 
 
 # ---------------------------------------------------------------- asking
@@ -161,8 +164,9 @@ def _fetch(url, charset=None):
         return e.code, e.read(MAX_BYTES + 1) if e.fp else b"", None
 
 
-def _url(tmpl, word):
-    return tmpl.replace("{word}", urllib.parse.quote(word, safe=""))
+def _url(tmpl, word, encoding=None):
+    """The address for `word`, percent-encoded in the site's own encoding (the DCVB reads ISO-8859-1: mà is m%E0)."""
+    return tmpl.replace("{word}", urllib.parse.quote(word, safe="", encoding=encoding or "utf-8", errors="strict"))
 
 
 def ask(code, key, word, path=None, again=False):
@@ -172,7 +176,7 @@ def ask(code, key, word, path=None, again=False):
         return {"state": "unknown", "said": "No such online dictionary here."}
     word = (word or "").strip()[:120]
     base = {"source": {k: r.get(k) for k in ("key", "name", "by", "credit")},
-            "link": (r.get("base", "") + path) if path else _url(r.get("page") or r["ask"], word),
+            "link": (r.get("base", "") + path) if path else _url(r.get("page") or r["ask"], word, r.get("encoding")),
             "day": time.strftime("%Y-%m-%d"), "at": int(time.time()), "word": word, "path": path or ""}
     if not word:
         return dict(base, state="unknown", said="Which word?")
@@ -182,7 +186,10 @@ def ask(code, key, word, path=None, again=False):
         have = kept(code, key, word, path)
         if have is not None:
             return have
-    url = (r.get("base", "") + path) if path else _url(r["ask"], word)
+    try:
+        url = (r.get("base", "") + path) if path else _url(r["ask"], word, r.get("encoding"))
+    except UnicodeEncodeError:
+        return dict(base, state="unknown", said="%s cannot be asked for a word written with these letters." % r["name"])
     if path and not (path.startswith(r.get("read", {}).get("list_link") or "/") and "//" not in path):
         return dict(base, state="unknown", said="That is not an address of %s." % r["name"])
     try:
@@ -209,7 +216,10 @@ def ask(code, key, word, path=None, again=False):
     elif got.get("list"):
         d = dict(base, state="list", list=got["list"])
     else:
-        d = dict(base, state="entry", entries=got["entries"])
+        es = got["entries"]
+        # the entry spelled as asked first (MÀ before the seven MA of the DCVB), the site's order otherwise
+        es = sorted(es, key=lambda e: 0 if e["headword"].strip().lower() == word.lower() else 1)
+        d = dict(base, state="entry", entries=es)
     _keep(code, key, word, path, d)
     return d
 
@@ -341,6 +351,8 @@ def _embedded(text, em):
 
 
 def read_page(text, rd):
+    if rd.get("absent_text") and rd["absent_text"] in html.unescape(text):
+        return {"absent": True}         # the site's own words for "no such entry"
     if rd.get("embedded"):
         parts = _embedded(text, rd["embedded"])
         if parts is None:
@@ -363,7 +375,9 @@ def read_page(text, rd):
 
 def _absent_page(trees, rd):
     """No headword anywhere in a page that came whole: the site has no such word (fails closed otherwise)."""
-    return all(_first(t, rd["headword"]) is None for t in trees) and bool(rd.get("embedded") or rd.get("split"))
+    # only where the absence is structural (a JSON state that holds no entry of this dictionary); a page that merely
+    # lacks its headword is not read as "no entry": it fails closed, unless the site's own words said so above
+    return all(_first(t, rd["headword"]) is None for t in trees) and bool(rd.get("embedded"))
 
 
 def _read_items(t, rd):
@@ -390,12 +404,16 @@ def _read_split(t, rd):
     beginning a sense of its own, labelled by the phrase."""
     out = []
     for e in _all(t, rd["entry"], rd.get("entry_tag")):
-        hw = _first(e, rd["headword"])
-        if hw is None:
+        titles = [k for k in e.kids if isinstance(k, _Node) and rd["headword"] in k.cls]
+        words = [k for k in titles if not re.fullmatch(r"\d+\.?", _text(k))]
+        if not words:
             continue
+        hw = words[0]
+        homograph = next((_text(k).rstrip(".") for k in titles if re.fullmatch(r"\d+\.?", _text(k))), "")
         segs = []
+        state_end = {"done": False}
         cur = {"text": [], "examples": [], "label": ""}
-        state = {"ref": False}
+        state = {"ref": False, "marked": False}
 
         def cut(label=""):
             segs.append(dict(cur))
@@ -403,11 +421,14 @@ def _read_split(t, rd):
 
         def walk(n):
             for k in n.kids:
+                if state_end["done"]:
+                    return
                 if isinstance(k, str):
                     parts = k.split(rd["split"])
                     for m, p in enumerate(parts):
                         if m:
                             state["ref"] = False
+                            state["marked"] = True
                             cut()
                         if state["ref"] and cur["examples"]:
                             # the run after an example, up to the next element, is that example's reference
@@ -416,8 +437,12 @@ def _read_split(t, rd):
                                 cur["examples"][-1] += " (" + ref + ")"
                             continue
                         cur["text"].append(p)
-                elif k is hw or k.tag in ("script", "style", "a", "img"):
+                elif k in titles or k.tag in ("script", "style", "a", "img"):
                     continue
+                elif rd.get("notes") and rd["notes"] in k.cls and any(
+                        _text(k).startswith(x) for x in rd.get("notes_from") or ()):
+                    state_end["done"] = True        # Fon., Etim.: the notes after the senses, not a sense
+                    return
                 elif rd["example"] in k.cls:
                     x = _text(k).rstrip(" ,")
                     if x:
@@ -433,17 +458,20 @@ def _read_split(t, rd):
                     walk(k)
         walk(e)
         segs.append(cur)
-        grammar = re.sub(r"\s+", " ", "".join(segs[0]["text"])).strip(" .;,") if len(segs) > 1 else ""
+        # the run before the first sense marker is the grammar, where there is a marker; else every run is a sense
+        marked = state["marked"]
+        grammar = re.sub(r"\s+", " ", "".join(segs[0]["text"])).strip(" .;,") if marked else ""
         grammar = re.sub(r"\s*[IVX]+\.?$", "", grammar).strip(" .;,")
         senses = []
-        for s_ in segs[1:] if len(segs) > 1 else segs:
+        for s_ in segs[1:] if marked else segs:
             df = re.sub(r"\s+", " ", "".join(s_["text"])).strip(" .;,")
             df = re.sub(r"^(?:[IVX]+\.\s*)?(?:\d+\.\s*)?", "", df).strip()
             if df:
                 senses.append({"definition": df[:2000], "labels": [s_["label"]] if s_["label"] else [],
                                "examples": s_["examples"]})
         if senses:
-            out.append({"headword": _text(hw), "pos": grammar[:200], "senses": senses})
+            out.append({"headword": _text(hw), "pos": grammar[:200], "senses": senses,
+                        "homograph": homograph})
     return out
 
 
@@ -485,20 +513,22 @@ def read_list(text, rd):
 READERS = {"json": read_json, "page": read_page, "list": read_list}
 
 
-def as_entry(code, key, d):
-    """A fetched answer as the door's Entry (owndict's shape), for the entry page, Translate and Gloss."""
+def as_entry(code, key, d, k=0):
+    """Entry `k` of a fetched answer as the door's Entry (owndict's shape), for the entry page, Translate and Gloss."""
     r = row(code, key) or {}
     senses, n = [], 0
-    for e in d.get("entries") or ():
+    es = d.get("entries") or []
+    first = es[k] if 0 <= k < len(es) else {}
+    for e in [first] if first else ():
         for s in e["senses"]:
             n += 1
             senses.append({"n": n, "definition": s["definition"], "labels": s.get("labels") or [], "gov": "",
                            "examples": s.get("examples") or [],
                            "cited": [{"text": x, "ref": "", "trans": ""} for x in s.get("examples") or ()],
                            "synonyms": [], "antonyms": []})
-    first = (d.get("entries") or [{}])[0]
-    return {"id": entry_id(code, key, d.get("word") or "", d.get("path") or None),
+    return {"id": entry_id(code, key, d.get("word") or "", d.get("path") or None, k),
             "headword": first.get("headword") or d.get("word") or "", "pos": first.get("pos") or "", "kind": "word",
+            "hint": ("%s %s" % (r.get("name"), first.get("homograph"))) if first.get("homograph") else "",
             "senses": senses, "related": [], "prons": [], "labels": [], "page": "",
             "source": "online.%s" % key, "online": {"name": r.get("name"), "credit": r.get("credit"),
                                                     "link": d.get("link"), "day": d.get("day"), "at": d.get("at")}}
