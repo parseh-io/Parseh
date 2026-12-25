@@ -499,6 +499,21 @@ class Compile(unittest.TestCase):
         self.assertGreaterEqual(sum(k.startswith("r") for k in keys), 3)    # the rare band asked too
         self.assertEqual(got, again)
 
+    def test_an_english_dictionary_rebuilt_under_the_process_is_read_again(self):
+        # units' f490f5da found its caches keyed by language, never by the file; the English rows and the genders
+        # read from en.db are the same class here: rows added to en.db while the process runs are seen at once
+        self.assertEqual(LX._en_rows("trust", "it"), [])
+        self.assertIsNone(LX.gender("it", "fiducia"))
+        c = sqlite3.connect(os.path.join(lookup.DICT_DIR, "en.db"))
+        c.execute("INSERT INTO entry (id, headword, pos, sense) VALUES (30, 'trust', 'noun', 'confidence')")
+        c.execute("INSERT INTO translation (entry_id, line, heading, sense, lang, word, folded, tags) "
+                  "VALUES (30, 0, 0, 'confidence', 'it', 'fiducia', 'fiducia', 'feminine')")
+        c.commit()
+        c.close()
+        os.utime(os.path.join(lookup.DICT_DIR, "en.db"), ns=(1, 1))      # a rebuilt file: another stamp
+        self.assertEqual([r[3] for r in LX._en_rows("trust", "it")], ["fiducia"])
+        self.assertEqual(LX.gender("it", "fiducia"), "f")
+
     def test_a_verb_pivots_through_the_verbs_tables(self):
         # "to trust" goes into Italian by trust's verb rows (fidarsi), never the noun's (fiducia)
         c = sqlite3.connect(os.path.join(lookup.DICT_DIR, "en.db"))

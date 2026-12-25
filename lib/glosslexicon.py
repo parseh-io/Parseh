@@ -347,9 +347,20 @@ def _bare_verb(text):
 _EN_CACHE = {}
 
 
+def _en_stamp():
+    """The English dictionary file's stamp (or None): a cache of its rows is keyed by it, so a dictionary installed,
+    updated or rebuilt while the process runs is read again (units' f490f5da, the same class)."""
+    import lookup
+    try:
+        st = os.stat(lookup.path_for("en"))
+        return (st.st_mtime_ns, st.st_size, st.st_ino)
+    except OSError:
+        return None
+
+
 def _en_rows(word, lang):
     """English entries headed `word` -> their translation rows into `lang`: [(entry, line, heading, word)]."""
-    key = (word, lang)
+    key = (word, lang, _en_stamp())
     if key in _EN_CACHE:
         return _EN_CACHE[key]
     import lookup
@@ -685,12 +696,20 @@ def _own_row(proof):
 GENDER_SHARE = 0.8      # a gender is the word's where at least this share of its gendered rows name it
 
 
-@functools.lru_cache(maxsize=16384)
 def gender(gloss, word, english=None):
     """English as the text: the gender a word of the learner's language has, by English Wiktionary's translation
     tables (en.db's rows into `gloss` that spell it, tagged masculine / feminine / neuter) -> "m", "f", "n", or None
     where no row tags it or the rows disagree (a gender is never guessed).  The rows of `english`, the English word
     it stands for, first (book: le livre; pound: la livre), then every row that spells it."""
+    return _gender(gloss, word, english, _en_stamp())
+
+
+gender.cache_clear = lambda: _gender.cache_clear()     # callers that empty the cache (the English-text tests)
+
+
+@functools.lru_cache(maxsize=16384)
+def _gender(gloss, word, english, _stamp):
+    """gender() for one stamp of en.db."""
     import lookup
     word = (word or "").strip()
     if " " in word:
