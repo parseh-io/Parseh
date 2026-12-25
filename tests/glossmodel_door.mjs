@@ -14,7 +14,7 @@
 //   KEEP=<folder> STT=<stt folder> LLAMA=<python> DATA=<tree> SIZE=small CHROME_BIN=... PARSEH_PYTHON=python3 \
 //     deno run --allow-all tests/glossmodel_door.mjs
 import {chromium} from 'npm:playwright-core@1.52.0';
-import { assert, done, eq, has, sleep, until } from './lib/check.mjs';
+import { assert, done, eq, has, skip, sleep, until } from './lib/check.mjs';
 import { startServer } from './lib/server.mjs';
 
 const root = await Deno.realPath(new URL('..', import.meta.url));
