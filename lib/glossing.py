@@ -2523,7 +2523,11 @@ def _word_sound(code, w):
     got = ""
     if hasattr(glosssound, "head_sound"):
         got = glosssound.head_sound(code, w["lemma"], w.get("said") or "", " ".join(w["unit"].get("words") or ()))
-    return got or _head_sound(code, w["lemma"], _bilingual_id(w))
+    got = got or _head_sound(code, w["lemma"], _bilingual_id(w))
+    # a headword written as the text writes it (说), its page under the other script (說, glossunits other_script):
+    # the page's sound
+    other = (w.get("unit") or {}).get("other_script")
+    return got or (_head_sound(code, other, _bilingual_id(w)) if other else "")
 
 
 def _voc(code, w, sound, meaning=None):

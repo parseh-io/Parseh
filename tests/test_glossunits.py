@@ -2728,6 +2728,18 @@ class SimplifiedCharacters(Base):
                          ("买", "買", True))
         self.assertEqual((got["书"]["lemma"], got["书"].get("other_script")), ("书", "書"))
 
+    def test_the_entry_says_the_sound_of_its_other_spelling(self):
+        # the headword is the text's 买, the dictionary's sound is the page's 買 (mǎi): the vocabulary line says it
+        # (eval-b's zh development row: 说 20 times, 来 18, 问 12 ... with no sound)
+        import glossing
+        db = sqlite3.connect(lookup.path_for("zh"))
+        db.execute("UPDATE entry SET translit = 'mǎi' WHERE id = 1")
+        db.commit()
+        db.close()
+        lookup._CONNS.__dict__.clear()
+        u = [x for x in glossunits.units("zh", "我买了书") if x["words"][0] == "买"][0]
+        self.assertEqual(glossing._word_sound("zh", {"lemma": u["lemma"], "unit": u, "said": ""}), "mǎi")
+
     def test_a_character_of_several_is_never_sure(self):
         u = [x for x in glossunits.units("zh", "他发") if x["words"][0] == "发"][0]
         self.assertEqual(u["certainty"], "guessed")
