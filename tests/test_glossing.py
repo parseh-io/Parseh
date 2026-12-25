@@ -752,6 +752,26 @@ class OnTheInstalledDictionary(unittest.TestCase):
         self.assertEqual(G._voc("ca", w("name"), ""), "")
         self.assertEqual(G._voc("ca", w("none"), ""), "\\dw{Tom}{} tome")
 
+    def test_a_number_stays_in_the_line_as_written_and_gets_no_entry(self):
+        # the names measure (2026-12-25): with NAMES_BY_SIGN a digit is no name any more, and «如果一个人有11只羊» lost
+        # its 11 ("be but caprine"; both readers: wrong); a number is said as written, with no vocabulary entry
+        needs_dictionaries(self, "zh", "en")
+        for s in ("如果一个人有11只羊。", "预定于 11 月 6 日推出。"):
+            c = G.read_sentence("zh", "en", s, [[0, len(s)]], levels=["dictionary"])["chunks"][0]
+            self.assertIn("11", c["en"], s)
+            self.assertNotIn("\\dw{11}", c["voc"], s)
+        # its edges (the coordinator): Persian or Arabic digits into English as 12; a time or a date with its
+        # separators kept whole; a number with a letter glued on (2006م) or written in characters (十一) is no number
+        number = lambda code, s: [s[w["span"][0]:w["span"][1]] for w in G.read_sentence(
+            code, "en", s, [[0, len(s)]], levels=["dictionary"])["words"] if w["evidence"]["chose"] == "number"]
+        needs_dictionaries(self, "fa", "en")
+        s = "او ۱۲ کتاب دارد."
+        self.assertIn("12", G.read_sentence("fa", "en", s, [[0, len(s)]], levels=["dictionary"])["chunks"][0]["en"])
+        self.assertEqual(number("fa", "ساعت 10:30 است."), ["10:30"])
+        self.assertEqual(number("zh", "他有十一只羊。"), [])
+        needs_dictionaries(self, "ar", "en")
+        self.assertEqual(number("ar", "وُلد في 2006م."), [])
+
     def test_a_chosen_sense_says_where_in_which_dictionary_it_stands(self):
         # pages' keep-list (2026-12-25): a stored word keeps its sense by source, entry and line -- the id is this
         # lexicon's row, renumbered when a head is compiled again and different on every install

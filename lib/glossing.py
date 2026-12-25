@@ -26,6 +26,7 @@ the endings' names, a verb or a noun put in its form by the learner's language's
 import collections
 import math
 import time
+import unicodedata
 import os
 import re
 import sys
@@ -1017,6 +1018,14 @@ def _choose_word(code, gloss, variety, u, ctx):
             w = _word(u, None, [], "name", endings, upos)
             w["name_sign"] = sign
             return w, endings
+    if any(ch.isdigit() for ch in surface) and not any(ch.isalpha() for ch in surface):
+        w = _word(u, None, [], "number", endings, upos)     # 11, 2006, ١٢: said as written, no entry (no name since
+        w["equivalent"] = surface.strip()                    # NAMES_BY_SIGN: «有11只羊» lost its 11)
+        if languages.get_or_default(gloss).script in ("latin", "cjk", "japanese"):   # ۱۲ ١٢ into English: 12
+            w["equivalent"] = "".join(str(unicodedata.decimal(ch)) if ch.isdecimal() and not ch.isascii() else ch
+                                      for ch in w["equivalent"])
+        w["how"] = "a number, as written"
+        return w, endings
     cands = _candidates(code, gloss, variety, u)
     u_subj = _has_subject(analysis, u["span"])
     cands = [c for c in cands if c["eq"]["text"]]
@@ -2511,8 +2520,8 @@ def _voc(code, w, sound, meaning=None):
             return ""
         return _voc_endings(w, "\\dw{%s}{%s} %s" % (w["lemma"], sound if _says_sound(code) else "", esc(said_g)),
                             esc)
-    if not as_before:
-        return ""
+    if not as_before or (w.get("evidence") or {}).get("chose") == "number":
+        return ""                       # (a number: said as written in the line, no entry)
     head = w["lemma"]
     said = sound if _says_sound(code) else ""
     line = "\\dw{%s}{%s} %s" % (head, said, esc(meaning or clean(w["equivalent"])))
