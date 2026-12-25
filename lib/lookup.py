@@ -682,8 +682,12 @@ _NUQTA = {}
 
 def _nuqta_spellings(L):
     """{a spelling without its nuqta: the dictionary's spellings with it} for the language's dictionary, made once
-    (Hindi: 72,623 form rows and 2,792 headwords carry one)."""
-    got = _NUQTA.get(L.key)
+    (Hindi: 72,623 form rows and 2,792 headwords carry one), and again when the file changes (fetched again from
+    Settings while the server runs: its path and stamp are kept beside the table)."""
+    path = path_for(L.code)
+    seen = (path, _stamp(path))         # a dictionary fetched again while the server runs is read again
+    have = _NUQTA.get(L.key)
+    got = have[1] if have and have[0] == seen else None
     if got is None:
         got = collections.defaultdict(list)
         c = _conn(L.code)
@@ -693,7 +697,8 @@ def _nuqta_spellings(L):
                 k = w.replace(NUQTA, "")
                 if w not in got[k]:
                     got[k].append(w)
-        got = _NUQTA[L.key] = dict(got)
+        got = dict(got)
+        _NUQTA[L.key] = (seen, got)
     return got
 
 
@@ -2754,8 +2759,12 @@ def text_marks_off(code, word):
 
 
 def _marked_spellings(L, drop):
-    """{a spelling with `drop`'s marks out: the dictionary's spellings with them}, made once per language."""
-    got = _TEXT_MARKED.get(L.key)
+    """{a spelling with `drop`'s marks out: the dictionary's spellings with them}, made once per language and made
+    again when its dictionary file changes (its path and stamp are kept beside the table)."""
+    path = path_for(L.code)
+    seen = (path, _stamp(path), drop)   # a dictionary fetched again while the server runs is read again
+    have = _TEXT_MARKED.get(L.key)
+    got = have[1] if have and have[0] == seen else None
     if got is None:
         got = collections.defaultdict(list)
         c = _conn(L.code)
@@ -2766,7 +2775,8 @@ def _marked_spellings(L, drop):
                     k = rx.sub("", w)
                     if w not in got[k]:
                         got[k].append(w)
-        got = _TEXT_MARKED[L.key] = dict(got)
+        got = dict(got)
+        _TEXT_MARKED[L.key] = (seen, got)
     return got
 
 
