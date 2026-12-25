@@ -1,219 +1,4143 @@
 {
-  "_passive_parse": "the parser's passive is not trusted: dicevo, decisi, si ricorda came out passive (0 right of 5 on unseen text, two readers: TODOs/a0.8.7-units/forms-unseen)",
-  "passive_parse": false,
-  "_unlisted": "A WORD NO DICTIONARY LISTS (glossunits._unlisted, after every other reading): as Spanish: a feminine or plural on a base listed only as itself",
-  "unlisted": {"endings": [{"suffix": "a", "base": "o", "pos": ["adj"], "note": "the feminine"}, {"suffix": "e", "base": "o", "pos": ["adj"], "note": "the feminine plural"}, {"suffix": "i", "base": "o", "pos": ["adj"], "note": "the plural"}, {"suffix": "e", "base": "a", "pos": ["adj"], "note": "the plural"}, {"suffix": "i", "base": "e", "pos": ["adj"], "note": "the plural"}]},
-  "_comment": "How an Italian word on the page is turned into something the dictionary can be asked about. Read by lib/lookup.py; optional, like every file of this name. Wiktionary's Italian carries the whole conjugation, so an inflected verb needs no rule here. What it does not carry is a word with something written onto it: an elided article or pronoun in front (l'uomo, s'alzò, dell'acqua), and pronouns after an infinitive, a gerund or an imperative (lavorarlo, alzandosi, portamelo). Both are the grammar docs/lang/it.md teaches an annotator, and both found nothing at all: l'uomo, s'alzò and the fixture's `a lavorarlo` came back empty.",
-  "fold": "",
-  "_affixes": "THE ELISIONS, both apostrophes (' and ’), longest first so that dell' is dell' and never d' followed by nonsense. THE ENCLITICS, one pronoun or a cluster (glielo, melo, sene), taken off only where what is left can carry them -- `after`: an infinitive's -r, which gets its -e back (lavorar-lo is lavorare) or, for porre and tradurre, its -re (por-lo is porre); a gerund's -ando/-endo (alzando-si); an imperative's -a, -i, -ate, -ete, -ite, -iamo (porta-lo, prendi-lo). Without `after` a name the dictionary does not have, Carla, came apart as car + la, and car + e is care, the plural of cara. An imperative or a gerund reached this way PREFERS the entry the imperative or gerund row belongs to (`prefer`): porta is also the noun `door`, and portalo is not a door. The doubled consonant of dammi, dimmi, fallo is not rebuilt: Wiktionary has those pages.",
-  "_participles": "A PAST PARTICIPLE THAT AGREES is the masculine singular with another ending, and only the masculine singular points at its verb: incontrati, scappati and paragonati are pages nowhere, and incontrato is `participle, past` of incontrare. These come first, so that such a word is explained as what it is; without them the enclitic rule read incontrati as the imperative incontra + -ti -- the right verb for a wrong reason. A word that has a page of its own (alzata the noun, sposata the adjective) is found as written and never peeled: that the verb is missing from those answers is a fact about the dictionary.",
-  "_also_peel": "A WORD THAT IS ONLY A NAME OR A CONTRACTION as written is taken apart as well: dell'acqua is the surname Dell'Acqua, reached through its lower case, and the water was never asked for. Both answers are shown, the plainer first.",
-  "also_peel": {"pos": ["name", "contraction"], "note_has": ["contraction"]},
-  "affixes": [
-    {"suffix": "ati", "add": "ato", "prefer": ["participle, past"], "note": "a past participle's plural, its -o put back"},
-    {"suffix": "ata", "add": "ato", "prefer": ["participle, past"], "note": "a past participle's feminine, its -o put back"},
-    {"suffix": "ate", "add": "ato", "prefer": ["participle, past"], "note": "a past participle's feminine plural, its -o put back"},
-    {"suffix": "iti", "add": "ito", "prefer": ["participle, past"], "note": "a past participle's plural, its -o put back"},
-    {"suffix": "ita", "add": "ito", "prefer": ["participle, past"], "note": "a past participle's feminine, its -o put back"},
-    {"suffix": "ite", "add": "ito", "prefer": ["participle, past"], "note": "a past participle's feminine plural, its -o put back"},
-    {"suffix": "uti", "add": "uto", "prefer": ["participle, past"], "note": "a past participle's plural, its -o put back"},
-    {"suffix": "uta", "add": "uto", "prefer": ["participle, past"], "note": "a past participle's feminine, its -o put back"},
-    {"suffix": "ute", "add": "uto", "prefer": ["participle, past"], "note": "a past participle's feminine plural, its -o put back"},
-    {"prefix": "dell'", "note": "dell' (di + l') taken off"},
-    {"prefix": "dell’", "note": "dell’ (di + l') taken off"},
-    {"prefix": "all'", "note": "all' (a + l') taken off"},
-    {"prefix": "all’", "note": "all’ (a + l') taken off"},
-    {"prefix": "dall'", "note": "dall' (da + l') taken off"},
-    {"prefix": "dall’", "note": "dall’ (da + l') taken off"},
-    {"prefix": "nell'", "note": "nell' (in + l') taken off"},
-    {"prefix": "nell’", "note": "nell’ (in + l') taken off"},
-    {"prefix": "sull'", "note": "sull' (su + l') taken off"},
-    {"prefix": "sull’", "note": "sull’ (su + l') taken off"},
-    {"prefix": "quest'", "note": "the elided quest' (questo, questa) taken off"},
-    {"prefix": "quest’", "note": "the elided quest’ (questo, questa) taken off"},
-    {"prefix": "quell'", "note": "the elided quell' (quello, quella) taken off"},
-    {"prefix": "quell’", "note": "the elided quell’ (quello, quella) taken off"},
-    {"prefix": "un'", "note": "the elided un' (una) taken off"},
-    {"prefix": "un’", "note": "the elided un’ (una) taken off"},
-    {"prefix": "l'", "note": "the elided l' (lo, la) taken off"},
-    {"prefix": "l’", "note": "the elided l’ (lo, la) taken off"},
-    {"prefix": "s'", "note": "the elided s' (si) taken off"},
-    {"prefix": "s’", "note": "the elided s’ (si) taken off"},
-    {"prefix": "c'", "note": "the elided c' (ci) taken off"},
-    {"prefix": "c’", "note": "the elided c’ (ci) taken off"},
-    {"prefix": "d'", "note": "the elided d' (di) taken off"},
-    {"prefix": "d’", "note": "the elided d’ (di) taken off"},
-    {"prefix": "m'", "note": "the elided m' (mi) taken off"},
-    {"prefix": "m’", "note": "the elided m’ (mi) taken off"},
-    {"prefix": "t'", "note": "the elided t' (ti) taken off"},
-    {"prefix": "t’", "note": "the elided t’ (ti) taken off"},
-    {"prefix": "v'", "note": "the elided v' (vi) taken off"},
-    {"prefix": "v’", "note": "the elided v’ (vi) taken off"},
-    {"prefix": "n'", "note": "the elided n' (ne) taken off"},
-    {"prefix": "n’", "note": "the elided n’ (ne) taken off"},
-    {"suffix": "glielo", "after": ["r"], "add": "e", "note": "the enclitic -glielo taken off an infinitive, its -e put back"},
-    {"suffix": "glielo", "after": ["r"], "add": "re", "note": "the enclitic -glielo taken off an infinitive in -rre, its -re put back"},
-    {"suffix": "glielo", "after": ["ando", "endo"], "prefer": ["gerund"], "note": "the enclitic -glielo taken off a gerund"},
-    {"suffix": "glielo", "after": ["a", "i", "ate", "ete", "ite", "iamo"], "prefer": ["imperative, second-person, singular", "imperative second-person singular", "imperative, plural, second-person", "imperative plural second-person", "first-person, imperative, plural", "first-person imperative plural"], "note": "the enclitic -glielo taken off an imperative"},
-    {"suffix": "gliela", "after": ["r"], "add": "e", "note": "the enclitic -gliela taken off an infinitive, its -e put back"},
-    {"suffix": "gliela", "after": ["r"], "add": "re", "note": "the enclitic -gliela taken off an infinitive in -rre, its -re put back"},
-    {"suffix": "gliela", "after": ["ando", "endo"], "prefer": ["gerund"], "note": "the enclitic -gliela taken off a gerund"},
-    {"suffix": "gliela", "after": ["a", "i", "ate", "ete", "ite", "iamo"], "prefer": ["imperative, second-person, singular", "imperative second-person singular", "imperative, plural, second-person", "imperative plural second-person", "first-person, imperative, plural", "first-person imperative plural"], "note": "the enclitic -gliela taken off an imperative"},
-    {"suffix": "glieli", "after": ["r"], "add": "e", "note": "the enclitic -glieli taken off an infinitive, its -e put back"},
-    {"suffix": "glieli", "after": ["r"], "add": "re", "note": "the enclitic -glieli taken off an infinitive in -rre, its -re put back"},
-    {"suffix": "glieli", "after": ["ando", "endo"], "prefer": ["gerund"], "note": "the enclitic -glieli taken off a gerund"},
-    {"suffix": "glieli", "after": ["a", "i", "ate", "ete", "ite", "iamo"], "prefer": ["imperative, second-person, singular", "imperative second-person singular", "imperative, plural, second-person", "imperative plural second-person", "first-person, imperative, plural", "first-person imperative plural"], "note": "the enclitic -glieli taken off an imperative"},
-    {"suffix": "gliele", "after": ["r"], "add": "e", "note": "the enclitic -gliele taken off an infinitive, its -e put back"},
-    {"suffix": "gliele", "after": ["r"], "add": "re", "note": "the enclitic -gliele taken off an infinitive in -rre, its -re put back"},
-    {"suffix": "gliele", "after": ["ando", "endo"], "prefer": ["gerund"], "note": "the enclitic -gliele taken off a gerund"},
-    {"suffix": "gliele", "after": ["a", "i", "ate", "ete", "ite", "iamo"], "prefer": ["imperative, second-person, singular", "imperative second-person singular", "imperative, plural, second-person", "imperative plural second-person", "first-person, imperative, plural", "first-person imperative plural"], "note": "the enclitic -gliele taken off an imperative"},
-    {"suffix": "gliene", "after": ["r"], "add": "e", "note": "the enclitic -gliene taken off an infinitive, its -e put back"},
-    {"suffix": "gliene", "after": ["r"], "add": "re", "note": "the enclitic -gliene taken off an infinitive in -rre, its -re put back"},
-    {"suffix": "gliene", "after": ["ando", "endo"], "prefer": ["gerund"], "note": "the enclitic -gliene taken off a gerund"},
-    {"suffix": "gliene", "after": ["a", "i", "ate", "ete", "ite", "iamo"], "prefer": ["imperative, second-person, singular", "imperative second-person singular", "imperative, plural, second-person", "imperative plural second-person", "first-person, imperative, plural", "first-person imperative plural"], "note": "the enclitic -gliene taken off an imperative"},
-    {"suffix": "melo", "after": ["r"], "add": "e", "note": "the enclitic -melo taken off an infinitive, its -e put back"},
-    {"suffix": "melo", "after": ["r"], "add": "re", "note": "the enclitic -melo taken off an infinitive in -rre, its -re put back"},
-    {"suffix": "melo", "after": ["ando", "endo"], "prefer": ["gerund"], "note": "the enclitic -melo taken off a gerund"},
-    {"suffix": "melo", "after": ["a", "i", "ate", "ete", "ite", "iamo"], "prefer": ["imperative, second-person, singular", "imperative second-person singular", "imperative, plural, second-person", "imperative plural second-person", "first-person, imperative, plural", "first-person imperative plural"], "note": "the enclitic -melo taken off an imperative"},
-    {"suffix": "mela", "after": ["r"], "add": "e", "note": "the enclitic -mela taken off an infinitive, its -e put back"},
-    {"suffix": "mela", "after": ["r"], "add": "re", "note": "the enclitic -mela taken off an infinitive in -rre, its -re put back"},
-    {"suffix": "mela", "after": ["ando", "endo"], "prefer": ["gerund"], "note": "the enclitic -mela taken off a gerund"},
-    {"suffix": "mela", "after": ["a", "i", "ate", "ete", "ite", "iamo"], "prefer": ["imperative, second-person, singular", "imperative second-person singular", "imperative, plural, second-person", "imperative plural second-person", "first-person, imperative, plural", "first-person imperative plural"], "note": "the enclitic -mela taken off an imperative"},
-    {"suffix": "meli", "after": ["r"], "add": "e", "note": "the enclitic -meli taken off an infinitive, its -e put back"},
-    {"suffix": "meli", "after": ["r"], "add": "re", "note": "the enclitic -meli taken off an infinitive in -rre, its -re put back"},
-    {"suffix": "meli", "after": ["ando", "endo"], "prefer": ["gerund"], "note": "the enclitic -meli taken off a gerund"},
-    {"suffix": "meli", "after": ["a", "i", "ate", "ete", "ite", "iamo"], "prefer": ["imperative, second-person, singular", "imperative second-person singular", "imperative, plural, second-person", "imperative plural second-person", "first-person, imperative, plural", "first-person imperative plural"], "note": "the enclitic -meli taken off an imperative"},
-    {"suffix": "mele", "after": ["r"], "add": "e", "note": "the enclitic -mele taken off an infinitive, its -e put back"},
-    {"suffix": "mele", "after": ["r"], "add": "re", "note": "the enclitic -mele taken off an infinitive in -rre, its -re put back"},
-    {"suffix": "mele", "after": ["ando", "endo"], "prefer": ["gerund"], "note": "the enclitic -mele taken off a gerund"},
-    {"suffix": "mele", "after": ["a", "i", "ate", "ete", "ite", "iamo"], "prefer": ["imperative, second-person, singular", "imperative second-person singular", "imperative, plural, second-person", "imperative plural second-person", "first-person, imperative, plural", "first-person imperative plural"], "note": "the enclitic -mele taken off an imperative"},
-    {"suffix": "mene", "after": ["r"], "add": "e", "note": "the enclitic -mene taken off an infinitive, its -e put back"},
-    {"suffix": "mene", "after": ["r"], "add": "re", "note": "the enclitic -mene taken off an infinitive in -rre, its -re put back"},
-    {"suffix": "mene", "after": ["ando", "endo"], "prefer": ["gerund"], "note": "the enclitic -mene taken off a gerund"},
-    {"suffix": "mene", "after": ["a", "i", "ate", "ete", "ite", "iamo"], "prefer": ["imperative, second-person, singular", "imperative second-person singular", "imperative, plural, second-person", "imperative plural second-person", "first-person, imperative, plural", "first-person imperative plural"], "note": "the enclitic -mene taken off an imperative"},
-    {"suffix": "telo", "after": ["r"], "add": "e", "note": "the enclitic -telo taken off an infinitive, its -e put back"},
-    {"suffix": "telo", "after": ["r"], "add": "re", "note": "the enclitic -telo taken off an infinitive in -rre, its -re put back"},
-    {"suffix": "telo", "after": ["ando", "endo"], "prefer": ["gerund"], "note": "the enclitic -telo taken off a gerund"},
-    {"suffix": "telo", "after": ["a", "i", "ate", "ete", "ite", "iamo"], "prefer": ["imperative, second-person, singular", "imperative second-person singular", "imperative, plural, second-person", "imperative plural second-person", "first-person, imperative, plural", "first-person imperative plural"], "note": "the enclitic -telo taken off an imperative"},
-    {"suffix": "tela", "after": ["r"], "add": "e", "note": "the enclitic -tela taken off an infinitive, its -e put back"},
-    {"suffix": "tela", "after": ["r"], "add": "re", "note": "the enclitic -tela taken off an infinitive in -rre, its -re put back"},
-    {"suffix": "tela", "after": ["ando", "endo"], "prefer": ["gerund"], "note": "the enclitic -tela taken off a gerund"},
-    {"suffix": "tela", "after": ["a", "i", "ate", "ete", "ite", "iamo"], "prefer": ["imperative, second-person, singular", "imperative second-person singular", "imperative, plural, second-person", "imperative plural second-person", "first-person, imperative, plural", "first-person imperative plural"], "note": "the enclitic -tela taken off an imperative"},
-    {"suffix": "teli", "after": ["r"], "add": "e", "note": "the enclitic -teli taken off an infinitive, its -e put back"},
-    {"suffix": "teli", "after": ["r"], "add": "re", "note": "the enclitic -teli taken off an infinitive in -rre, its -re put back"},
-    {"suffix": "teli", "after": ["ando", "endo"], "prefer": ["gerund"], "note": "the enclitic -teli taken off a gerund"},
-    {"suffix": "teli", "after": ["a", "i", "ate", "ete", "ite", "iamo"], "prefer": ["imperative, second-person, singular", "imperative second-person singular", "imperative, plural, second-person", "imperative plural second-person", "first-person, imperative, plural", "first-person imperative plural"], "note": "the enclitic -teli taken off an imperative"},
-    {"suffix": "tele", "after": ["r"], "add": "e", "note": "the enclitic -tele taken off an infinitive, its -e put back"},
-    {"suffix": "tele", "after": ["r"], "add": "re", "note": "the enclitic -tele taken off an infinitive in -rre, its -re put back"},
-    {"suffix": "tele", "after": ["ando", "endo"], "prefer": ["gerund"], "note": "the enclitic -tele taken off a gerund"},
-    {"suffix": "tele", "after": ["a", "i", "ate", "ete", "ite", "iamo"], "prefer": ["imperative, second-person, singular", "imperative second-person singular", "imperative, plural, second-person", "imperative plural second-person", "first-person, imperative, plural", "first-person imperative plural"], "note": "the enclitic -tele taken off an imperative"},
-    {"suffix": "tene", "after": ["r"], "add": "e", "note": "the enclitic -tene taken off an infinitive, its -e put back"},
-    {"suffix": "tene", "after": ["r"], "add": "re", "note": "the enclitic -tene taken off an infinitive in -rre, its -re put back"},
-    {"suffix": "tene", "after": ["ando", "endo"], "prefer": ["gerund"], "note": "the enclitic -tene taken off a gerund"},
-    {"suffix": "tene", "after": ["a", "i", "ate", "ete", "ite", "iamo"], "prefer": ["imperative, second-person, singular", "imperative second-person singular", "imperative, plural, second-person", "imperative plural second-person", "first-person, imperative, plural", "first-person imperative plural"], "note": "the enclitic -tene taken off an imperative"},
-    {"suffix": "celo", "after": ["r"], "add": "e", "note": "the enclitic -celo taken off an infinitive, its -e put back"},
-    {"suffix": "celo", "after": ["r"], "add": "re", "note": "the enclitic -celo taken off an infinitive in -rre, its -re put back"},
-    {"suffix": "celo", "after": ["ando", "endo"], "prefer": ["gerund"], "note": "the enclitic -celo taken off a gerund"},
-    {"suffix": "celo", "after": ["a", "i", "ate", "ete", "ite", "iamo"], "prefer": ["imperative, second-person, singular", "imperative second-person singular", "imperative, plural, second-person", "imperative plural second-person", "first-person, imperative, plural", "first-person imperative plural"], "note": "the enclitic -celo taken off an imperative"},
-    {"suffix": "cela", "after": ["r"], "add": "e", "note": "the enclitic -cela taken off an infinitive, its -e put back"},
-    {"suffix": "cela", "after": ["r"], "add": "re", "note": "the enclitic -cela taken off an infinitive in -rre, its -re put back"},
-    {"suffix": "cela", "after": ["ando", "endo"], "prefer": ["gerund"], "note": "the enclitic -cela taken off a gerund"},
-    {"suffix": "cela", "after": ["a", "i", "ate", "ete", "ite", "iamo"], "prefer": ["imperative, second-person, singular", "imperative second-person singular", "imperative, plural, second-person", "imperative plural second-person", "first-person, imperative, plural", "first-person imperative plural"], "note": "the enclitic -cela taken off an imperative"},
-    {"suffix": "celi", "after": ["r"], "add": "e", "note": "the enclitic -celi taken off an infinitive, its -e put back"},
-    {"suffix": "celi", "after": ["r"], "add": "re", "note": "the enclitic -celi taken off an infinitive in -rre, its -re put back"},
-    {"suffix": "celi", "after": ["ando", "endo"], "prefer": ["gerund"], "note": "the enclitic -celi taken off a gerund"},
-    {"suffix": "celi", "after": ["a", "i", "ate", "ete", "ite", "iamo"], "prefer": ["imperative, second-person, singular", "imperative second-person singular", "imperative, plural, second-person", "imperative plural second-person", "first-person, imperative, plural", "first-person imperative plural"], "note": "the enclitic -celi taken off an imperative"},
-    {"suffix": "cele", "after": ["r"], "add": "e", "note": "the enclitic -cele taken off an infinitive, its -e put back"},
-    {"suffix": "cele", "after": ["r"], "add": "re", "note": "the enclitic -cele taken off an infinitive in -rre, its -re put back"},
-    {"suffix": "cele", "after": ["ando", "endo"], "prefer": ["gerund"], "note": "the enclitic -cele taken off a gerund"},
-    {"suffix": "cele", "after": ["a", "i", "ate", "ete", "ite", "iamo"], "prefer": ["imperative, second-person, singular", "imperative second-person singular", "imperative, plural, second-person", "imperative plural second-person", "first-person, imperative, plural", "first-person imperative plural"], "note": "the enclitic -cele taken off an imperative"},
-    {"suffix": "cene", "after": ["r"], "add": "e", "note": "the enclitic -cene taken off an infinitive, its -e put back"},
-    {"suffix": "cene", "after": ["r"], "add": "re", "note": "the enclitic -cene taken off an infinitive in -rre, its -re put back"},
-    {"suffix": "cene", "after": ["ando", "endo"], "prefer": ["gerund"], "note": "the enclitic -cene taken off a gerund"},
-    {"suffix": "cene", "after": ["a", "i", "ate", "ete", "ite", "iamo"], "prefer": ["imperative, second-person, singular", "imperative second-person singular", "imperative, plural, second-person", "imperative plural second-person", "first-person, imperative, plural", "first-person imperative plural"], "note": "the enclitic -cene taken off an imperative"},
-    {"suffix": "velo", "after": ["r"], "add": "e", "note": "the enclitic -velo taken off an infinitive, its -e put back"},
-    {"suffix": "velo", "after": ["r"], "add": "re", "note": "the enclitic -velo taken off an infinitive in -rre, its -re put back"},
-    {"suffix": "velo", "after": ["ando", "endo"], "prefer": ["gerund"], "note": "the enclitic -velo taken off a gerund"},
-    {"suffix": "velo", "after": ["a", "i", "ate", "ete", "ite", "iamo"], "prefer": ["imperative, second-person, singular", "imperative second-person singular", "imperative, plural, second-person", "imperative plural second-person", "first-person, imperative, plural", "first-person imperative plural"], "note": "the enclitic -velo taken off an imperative"},
-    {"suffix": "vela", "after": ["r"], "add": "e", "note": "the enclitic -vela taken off an infinitive, its -e put back"},
-    {"suffix": "vela", "after": ["r"], "add": "re", "note": "the enclitic -vela taken off an infinitive in -rre, its -re put back"},
-    {"suffix": "vela", "after": ["ando", "endo"], "prefer": ["gerund"], "note": "the enclitic -vela taken off a gerund"},
-    {"suffix": "vela", "after": ["a", "i", "ate", "ete", "ite", "iamo"], "prefer": ["imperative, second-person, singular", "imperative second-person singular", "imperative, plural, second-person", "imperative plural second-person", "first-person, imperative, plural", "first-person imperative plural"], "note": "the enclitic -vela taken off an imperative"},
-    {"suffix": "veli", "after": ["r"], "add": "e", "note": "the enclitic -veli taken off an infinitive, its -e put back"},
-    {"suffix": "veli", "after": ["r"], "add": "re", "note": "the enclitic -veli taken off an infinitive in -rre, its -re put back"},
-    {"suffix": "veli", "after": ["ando", "endo"], "prefer": ["gerund"], "note": "the enclitic -veli taken off a gerund"},
-    {"suffix": "veli", "after": ["a", "i", "ate", "ete", "ite", "iamo"], "prefer": ["imperative, second-person, singular", "imperative second-person singular", "imperative, plural, second-person", "imperative plural second-person", "first-person, imperative, plural", "first-person imperative plural"], "note": "the enclitic -veli taken off an imperative"},
-    {"suffix": "vele", "after": ["r"], "add": "e", "note": "the enclitic -vele taken off an infinitive, its -e put back"},
-    {"suffix": "vele", "after": ["r"], "add": "re", "note": "the enclitic -vele taken off an infinitive in -rre, its -re put back"},
-    {"suffix": "vele", "after": ["ando", "endo"], "prefer": ["gerund"], "note": "the enclitic -vele taken off a gerund"},
-    {"suffix": "vele", "after": ["a", "i", "ate", "ete", "ite", "iamo"], "prefer": ["imperative, second-person, singular", "imperative second-person singular", "imperative, plural, second-person", "imperative plural second-person", "first-person, imperative, plural", "first-person imperative plural"], "note": "the enclitic -vele taken off an imperative"},
-    {"suffix": "vene", "after": ["r"], "add": "e", "note": "the enclitic -vene taken off an infinitive, its -e put back"},
-    {"suffix": "vene", "after": ["r"], "add": "re", "note": "the enclitic -vene taken off an infinitive in -rre, its -re put back"},
-    {"suffix": "vene", "after": ["ando", "endo"], "prefer": ["gerund"], "note": "the enclitic -vene taken off a gerund"},
-    {"suffix": "vene", "after": ["a", "i", "ate", "ete", "ite", "iamo"], "prefer": ["imperative, second-person, singular", "imperative second-person singular", "imperative, plural, second-person", "imperative plural second-person", "first-person, imperative, plural", "first-person imperative plural"], "note": "the enclitic -vene taken off an imperative"},
-    {"suffix": "selo", "after": ["r"], "add": "e", "note": "the enclitic -selo taken off an infinitive, its -e put back"},
-    {"suffix": "selo", "after": ["r"], "add": "re", "note": "the enclitic -selo taken off an infinitive in -rre, its -re put back"},
-    {"suffix": "selo", "after": ["ando", "endo"], "prefer": ["gerund"], "note": "the enclitic -selo taken off a gerund"},
-    {"suffix": "selo", "after": ["a", "i", "ate", "ete", "ite", "iamo"], "prefer": ["imperative, second-person, singular", "imperative second-person singular", "imperative, plural, second-person", "imperative plural second-person", "first-person, imperative, plural", "first-person imperative plural"], "note": "the enclitic -selo taken off an imperative"},
-    {"suffix": "sela", "after": ["r"], "add": "e", "note": "the enclitic -sela taken off an infinitive, its -e put back"},
-    {"suffix": "sela", "after": ["r"], "add": "re", "note": "the enclitic -sela taken off an infinitive in -rre, its -re put back"},
-    {"suffix": "sela", "after": ["ando", "endo"], "prefer": ["gerund"], "note": "the enclitic -sela taken off a gerund"},
-    {"suffix": "sela", "after": ["a", "i", "ate", "ete", "ite", "iamo"], "prefer": ["imperative, second-person, singular", "imperative second-person singular", "imperative, plural, second-person", "imperative plural second-person", "first-person, imperative, plural", "first-person imperative plural"], "note": "the enclitic -sela taken off an imperative"},
-    {"suffix": "seli", "after": ["r"], "add": "e", "note": "the enclitic -seli taken off an infinitive, its -e put back"},
-    {"suffix": "seli", "after": ["r"], "add": "re", "note": "the enclitic -seli taken off an infinitive in -rre, its -re put back"},
-    {"suffix": "seli", "after": ["ando", "endo"], "prefer": ["gerund"], "note": "the enclitic -seli taken off a gerund"},
-    {"suffix": "seli", "after": ["a", "i", "ate", "ete", "ite", "iamo"], "prefer": ["imperative, second-person, singular", "imperative second-person singular", "imperative, plural, second-person", "imperative plural second-person", "first-person, imperative, plural", "first-person imperative plural"], "note": "the enclitic -seli taken off an imperative"},
-    {"suffix": "sele", "after": ["r"], "add": "e", "note": "the enclitic -sele taken off an infinitive, its -e put back"},
-    {"suffix": "sele", "after": ["r"], "add": "re", "note": "the enclitic -sele taken off an infinitive in -rre, its -re put back"},
-    {"suffix": "sele", "after": ["ando", "endo"], "prefer": ["gerund"], "note": "the enclitic -sele taken off a gerund"},
-    {"suffix": "sele", "after": ["a", "i", "ate", "ete", "ite", "iamo"], "prefer": ["imperative, second-person, singular", "imperative second-person singular", "imperative, plural, second-person", "imperative plural second-person", "first-person, imperative, plural", "first-person imperative plural"], "note": "the enclitic -sele taken off an imperative"},
-    {"suffix": "sene", "after": ["r"], "add": "e", "note": "the enclitic -sene taken off an infinitive, its -e put back"},
-    {"suffix": "sene", "after": ["r"], "add": "re", "note": "the enclitic -sene taken off an infinitive in -rre, its -re put back"},
-    {"suffix": "sene", "after": ["ando", "endo"], "prefer": ["gerund"], "note": "the enclitic -sene taken off a gerund"},
-    {"suffix": "sene", "after": ["a", "i", "ate", "ete", "ite", "iamo"], "prefer": ["imperative, second-person, singular", "imperative second-person singular", "imperative, plural, second-person", "imperative plural second-person", "first-person, imperative, plural", "first-person imperative plural"], "note": "the enclitic -sene taken off an imperative"},
-    {"suffix": "lo", "after": ["r"], "add": "e", "note": "the enclitic -lo taken off an infinitive, its -e put back"},
-    {"suffix": "lo", "after": ["r"], "add": "re", "note": "the enclitic -lo taken off an infinitive in -rre, its -re put back"},
-    {"suffix": "lo", "after": ["ando", "endo"], "prefer": ["gerund"], "note": "the enclitic -lo taken off a gerund"},
-    {"suffix": "lo", "after": ["a", "i", "ate", "ete", "ite", "iamo"], "prefer": ["imperative, second-person, singular", "imperative second-person singular", "imperative, plural, second-person", "imperative plural second-person", "first-person, imperative, plural", "first-person imperative plural"], "note": "the enclitic -lo taken off an imperative"},
-    {"suffix": "la", "after": ["r"], "add": "e", "note": "the enclitic -la taken off an infinitive, its -e put back"},
-    {"suffix": "la", "after": ["r"], "add": "re", "note": "the enclitic -la taken off an infinitive in -rre, its -re put back"},
-    {"suffix": "la", "after": ["ando", "endo"], "prefer": ["gerund"], "note": "the enclitic -la taken off a gerund"},
-    {"suffix": "la", "after": ["a", "i", "ate", "ete", "ite", "iamo"], "prefer": ["imperative, second-person, singular", "imperative second-person singular", "imperative, plural, second-person", "imperative plural second-person", "first-person, imperative, plural", "first-person imperative plural"], "note": "the enclitic -la taken off an imperative"},
-    {"suffix": "li", "after": ["r"], "add": "e", "note": "the enclitic -li taken off an infinitive, its -e put back"},
-    {"suffix": "li", "after": ["r"], "add": "re", "note": "the enclitic -li taken off an infinitive in -rre, its -re put back"},
-    {"suffix": "li", "after": ["ando", "endo"], "prefer": ["gerund"], "note": "the enclitic -li taken off a gerund"},
-    {"suffix": "li", "after": ["a", "i", "ate", "ete", "ite", "iamo"], "prefer": ["imperative, second-person, singular", "imperative second-person singular", "imperative, plural, second-person", "imperative plural second-person", "first-person, imperative, plural", "first-person imperative plural"], "note": "the enclitic -li taken off an imperative"},
-    {"suffix": "le", "after": ["r"], "add": "e", "note": "the enclitic -le taken off an infinitive, its -e put back"},
-    {"suffix": "le", "after": ["r"], "add": "re", "note": "the enclitic -le taken off an infinitive in -rre, its -re put back"},
-    {"suffix": "le", "after": ["ando", "endo"], "prefer": ["gerund"], "note": "the enclitic -le taken off a gerund"},
-    {"suffix": "le", "after": ["a", "i", "ate", "ete", "ite", "iamo"], "prefer": ["imperative, second-person, singular", "imperative second-person singular", "imperative, plural, second-person", "imperative plural second-person", "first-person, imperative, plural", "first-person imperative plural"], "note": "the enclitic -le taken off an imperative"},
-    {"suffix": "ne", "after": ["r"], "add": "e", "note": "the enclitic -ne taken off an infinitive, its -e put back"},
-    {"suffix": "ne", "after": ["r"], "add": "re", "note": "the enclitic -ne taken off an infinitive in -rre, its -re put back"},
-    {"suffix": "ne", "after": ["ando", "endo"], "prefer": ["gerund"], "note": "the enclitic -ne taken off a gerund"},
-    {"suffix": "ne", "after": ["a", "i", "ate", "ete", "ite", "iamo"], "prefer": ["imperative, second-person, singular", "imperative second-person singular", "imperative, plural, second-person", "imperative plural second-person", "first-person, imperative, plural", "first-person imperative plural"], "note": "the enclitic -ne taken off an imperative"},
-    {"suffix": "ci", "after": ["r"], "add": "e", "note": "the enclitic -ci taken off an infinitive, its -e put back"},
-    {"suffix": "ci", "after": ["r"], "add": "re", "note": "the enclitic -ci taken off an infinitive in -rre, its -re put back"},
-    {"suffix": "ci", "after": ["ando", "endo"], "prefer": ["gerund"], "note": "the enclitic -ci taken off a gerund"},
-    {"suffix": "ci", "after": ["a", "i", "ate", "ete", "ite", "iamo"], "prefer": ["imperative, second-person, singular", "imperative second-person singular", "imperative, plural, second-person", "imperative plural second-person", "first-person, imperative, plural", "first-person imperative plural"], "note": "the enclitic -ci taken off an imperative"},
-    {"suffix": "vi", "after": ["r"], "add": "e", "note": "the enclitic -vi taken off an infinitive, its -e put back"},
-    {"suffix": "vi", "after": ["r"], "add": "re", "note": "the enclitic -vi taken off an infinitive in -rre, its -re put back"},
-    {"suffix": "vi", "after": ["ando", "endo"], "prefer": ["gerund"], "note": "the enclitic -vi taken off a gerund"},
-    {"suffix": "vi", "after": ["a", "i", "ate", "ete", "ite", "iamo"], "prefer": ["imperative, second-person, singular", "imperative second-person singular", "imperative, plural, second-person", "imperative plural second-person", "first-person, imperative, plural", "first-person imperative plural"], "note": "the enclitic -vi taken off an imperative"},
-    {"suffix": "mi", "after": ["r"], "add": "e", "note": "the enclitic -mi taken off an infinitive, its -e put back"},
-    {"suffix": "mi", "after": ["r"], "add": "re", "note": "the enclitic -mi taken off an infinitive in -rre, its -re put back"},
-    {"suffix": "mi", "after": ["ando", "endo"], "prefer": ["gerund"], "note": "the enclitic -mi taken off a gerund"},
-    {"suffix": "mi", "after": ["a", "i", "ate", "ete", "ite", "iamo"], "prefer": ["imperative, second-person, singular", "imperative second-person singular", "imperative, plural, second-person", "imperative plural second-person", "first-person, imperative, plural", "first-person imperative plural"], "note": "the enclitic -mi taken off an imperative"},
-    {"suffix": "ti", "after": ["r"], "add": "e", "note": "the enclitic -ti taken off an infinitive, its -e put back"},
-    {"suffix": "ti", "after": ["r"], "add": "re", "note": "the enclitic -ti taken off an infinitive in -rre, its -re put back"},
-    {"suffix": "ti", "after": ["ando", "endo"], "prefer": ["gerund"], "note": "the enclitic -ti taken off a gerund"},
-    {"suffix": "ti", "after": ["a", "i", "ate", "ete", "ite", "iamo"], "prefer": ["imperative, second-person, singular", "imperative second-person singular", "imperative, plural, second-person", "imperative plural second-person", "first-person, imperative, plural", "first-person imperative plural"], "note": "the enclitic -ti taken off an imperative"},
-    {"suffix": "si", "after": ["r"], "add": "e", "note": "the enclitic -si taken off an infinitive, its -e put back"},
-    {"suffix": "si", "after": ["r"], "add": "re", "note": "the enclitic -si taken off an infinitive in -rre, its -re put back"},
-    {"suffix": "si", "after": ["ando", "endo"], "prefer": ["gerund"], "note": "the enclitic -si taken off a gerund"},
-    {"suffix": "si", "after": ["a", "i", "ate", "ete", "ite", "iamo"], "prefer": ["imperative, second-person, singular", "imperative second-person singular", "imperative, plural, second-person", "imperative plural second-person", "first-person, imperative, plural", "first-person imperative plural"], "note": "the enclitic -si taken off an imperative"},
-    {"suffix": "gli", "after": ["r"], "add": "e", "note": "the enclitic -gli taken off an infinitive, its -e put back"},
-    {"suffix": "gli", "after": ["r"], "add": "re", "note": "the enclitic -gli taken off an infinitive in -rre, its -re put back"},
-    {"suffix": "gli", "after": ["ando", "endo"], "prefer": ["gerund"], "note": "the enclitic -gli taken off a gerund"},
-    {"suffix": "gli", "after": ["a", "i", "ate", "ete", "ite", "iamo"], "prefer": ["imperative, second-person, singular", "imperative second-person singular", "imperative, plural, second-person", "imperative plural second-person", "first-person, imperative, plural", "first-person imperative plural"], "note": "the enclitic -gli taken off an imperative"}
+ "_passive_parse": "the parser's passive is not trusted: dicevo, decisi, si ricorda came out passive (0 right of 5 on unseen text, two readers: TODOs/a0.8.7-units/forms-unseen)",
+ "passive_parse": false,
+ "_unlisted": "A WORD NO DICTIONARY LISTS (glossunits._unlisted, after every other reading): as Spanish: a feminine or plural on a base listed only as itself",
+ "unlisted": {
+  "endings": [
+   {
+    "suffix": "a",
+    "base": "o",
+    "pos": [
+     "adj"
+    ],
+    "note": "the feminine"
+   },
+   {
+    "suffix": "e",
+    "base": "o",
+    "pos": [
+     "adj"
+    ],
+    "note": "the feminine plural"
+   },
+   {
+    "suffix": "i",
+    "base": "o",
+    "pos": [
+     "adj"
+    ],
+    "note": "the plural"
+   },
+   {
+    "suffix": "e",
+    "base": "a",
+    "pos": [
+     "adj"
+    ],
+    "note": "the plural"
+   },
+   {
+    "suffix": "i",
+    "base": "e",
+    "pos": [
+     "adj"
+    ],
+    "note": "the plural"
+   }
   ]
+ },
+ "_comment": "How an Italian word on the page is turned into something the dictionary can be asked about. Read by lib/lookup.py; optional, like every file of this name. Wiktionary's Italian carries the whole conjugation, so an inflected verb needs no rule here. What it does not carry is a word with something written onto it: an elided article or pronoun in front (l'uomo, s'alzò, dell'acqua), and pronouns after an infinitive, a gerund or an imperative (lavorarlo, alzandosi, portamelo). Both are the grammar docs/lang/it.md teaches an annotator, and both found nothing at all: l'uomo, s'alzò and the fixture's `a lavorarlo` came back empty.",
+ "fold": "",
+ "_affixes": "THE ELISIONS, both apostrophes (' and ’), longest first so that dell' is dell' and never d' followed by nonsense. THE ENCLITICS, one pronoun or a cluster (glielo, melo, sene), taken off only where what is left can carry them -- `after`: an infinitive's -r, which gets its -e back (lavorar-lo is lavorare) or, for porre and tradurre, its -re (por-lo is porre); a gerund's -ando/-endo (alzando-si); an imperative's -a, -i, -ate, -ete, -ite, -iamo (porta-lo, prendi-lo). Without `after` a name the dictionary does not have, Carla, came apart as car + la, and car + e is care, the plural of cara. An imperative or a gerund reached this way PREFERS the entry the imperative or gerund row belongs to (`prefer`): porta is also the noun `door`, and portalo is not a door. The doubled consonant of dammi, dimmi, fallo is not rebuilt: Wiktionary has those pages.",
+ "_participles": "A PAST PARTICIPLE THAT AGREES is the masculine singular with another ending, and only the masculine singular points at its verb: incontrati, scappati and paragonati are pages nowhere, and incontrato is `participle, past` of incontrare. These come first, so that such a word is explained as what it is; without them the enclitic rule read incontrati as the imperative incontra + -ti -- the right verb for a wrong reason. A word that has a page of its own (alzata the noun, sposata the adjective) is found as written and never peeled: that the verb is missing from those answers is a fact about the dictionary.",
+ "_also_peel": "A WORD THAT IS ONLY A NAME OR A CONTRACTION as written is taken apart as well: dell'acqua is the surname Dell'Acqua, reached through its lower case, and the water was never asked for. Both answers are shown, the plainer first.",
+ "also_peel": {
+  "pos": [
+   "name",
+   "contraction"
+  ],
+  "note_has": [
+   "contraction"
+  ]
+ },
+ "affixes": [
+  {
+   "suffix": "ati",
+   "add": "ato",
+   "prefer": [
+    "participle, past"
+   ],
+   "note": "a past participle's plural, its -o put back",
+   "class": "other",
+   "safe": false,
+   "label": "{stem}, with -ati taken off"
+  },
+  {
+   "suffix": "ata",
+   "add": "ato",
+   "prefer": [
+    "participle, past"
+   ],
+   "note": "a past participle's feminine, its -o put back",
+   "class": "other",
+   "safe": false,
+   "label": "{stem}, with -ata taken off"
+  },
+  {
+   "suffix": "ate",
+   "add": "ato",
+   "prefer": [
+    "participle, past"
+   ],
+   "note": "a past participle's feminine plural, its -o put back",
+   "class": "other",
+   "safe": false,
+   "label": "{stem}, with -ate taken off"
+  },
+  {
+   "suffix": "iti",
+   "add": "ito",
+   "prefer": [
+    "participle, past"
+   ],
+   "note": "a past participle's plural, its -o put back",
+   "class": "other",
+   "safe": false,
+   "label": "{stem}, with -iti taken off"
+  },
+  {
+   "suffix": "ita",
+   "add": "ito",
+   "prefer": [
+    "participle, past"
+   ],
+   "note": "a past participle's feminine, its -o put back",
+   "class": "other",
+   "safe": false,
+   "label": "{stem}, with -ita taken off"
+  },
+  {
+   "suffix": "ite",
+   "add": "ito",
+   "prefer": [
+    "participle, past"
+   ],
+   "note": "a past participle's feminine plural, its -o put back",
+   "class": "other",
+   "safe": false,
+   "label": "{stem}, with -ite taken off"
+  },
+  {
+   "suffix": "uti",
+   "add": "uto",
+   "prefer": [
+    "participle, past"
+   ],
+   "note": "a past participle's plural, its -o put back",
+   "class": "other",
+   "safe": false,
+   "label": "{stem}, with -uti taken off"
+  },
+  {
+   "suffix": "uta",
+   "add": "uto",
+   "prefer": [
+    "participle, past"
+   ],
+   "note": "a past participle's feminine, its -o put back",
+   "class": "other",
+   "safe": false,
+   "label": "{stem}, with -uta taken off"
+  },
+  {
+   "suffix": "ute",
+   "add": "uto",
+   "prefer": [
+    "participle, past"
+   ],
+   "note": "a past participle's feminine plural, its -o put back",
+   "class": "other",
+   "safe": false,
+   "label": "{stem}, with -ute taken off"
+  },
+  {
+   "prefix": "dell'",
+   "note": "dell' (di + l') taken off",
+   "class": "elision",
+   "safe": true,
+   "label": "{stem}, after dell'"
+  },
+  {
+   "prefix": "dell’",
+   "note": "dell’ (di + l') taken off",
+   "class": "elision",
+   "safe": true,
+   "label": "{stem}, after dell'"
+  },
+  {
+   "prefix": "all'",
+   "note": "all' (a + l') taken off",
+   "class": "elision",
+   "safe": true,
+   "label": "{stem}, after all'"
+  },
+  {
+   "prefix": "all’",
+   "note": "all’ (a + l') taken off",
+   "class": "elision",
+   "safe": true,
+   "label": "{stem}, after all'"
+  },
+  {
+   "prefix": "dall'",
+   "note": "dall' (da + l') taken off",
+   "class": "elision",
+   "safe": true,
+   "label": "{stem}, after dall'"
+  },
+  {
+   "prefix": "dall’",
+   "note": "dall’ (da + l') taken off",
+   "class": "elision",
+   "safe": true,
+   "label": "{stem}, after dall'"
+  },
+  {
+   "prefix": "nell'",
+   "note": "nell' (in + l') taken off",
+   "class": "elision",
+   "safe": true,
+   "label": "{stem}, after nell'"
+  },
+  {
+   "prefix": "nell’",
+   "note": "nell’ (in + l') taken off",
+   "class": "elision",
+   "safe": true,
+   "label": "{stem}, after nell'"
+  },
+  {
+   "prefix": "sull'",
+   "note": "sull' (su + l') taken off",
+   "class": "elision",
+   "safe": true,
+   "label": "{stem}, after sull'"
+  },
+  {
+   "prefix": "sull’",
+   "note": "sull’ (su + l') taken off",
+   "class": "elision",
+   "safe": true,
+   "label": "{stem}, after sull'"
+  },
+  {
+   "prefix": "quest'",
+   "note": "the elided quest' (questo, questa) taken off",
+   "class": "elision",
+   "safe": true,
+   "label": "{stem}, after quest'"
+  },
+  {
+   "prefix": "quest’",
+   "note": "the elided quest’ (questo, questa) taken off",
+   "class": "elision",
+   "safe": true,
+   "label": "{stem}, after quest'"
+  },
+  {
+   "prefix": "quell'",
+   "note": "the elided quell' (quello, quella) taken off",
+   "class": "elision",
+   "safe": true,
+   "label": "{stem}, after quell'"
+  },
+  {
+   "prefix": "quell’",
+   "note": "the elided quell’ (quello, quella) taken off",
+   "class": "elision",
+   "safe": true,
+   "label": "{stem}, after quell'"
+  },
+  {
+   "prefix": "un'",
+   "note": "the elided un' (una) taken off",
+   "class": "elision",
+   "safe": true,
+   "label": "{stem}, after un'"
+  },
+  {
+   "prefix": "un’",
+   "note": "the elided un’ (una) taken off",
+   "class": "elision",
+   "safe": true,
+   "label": "{stem}, after un'"
+  },
+  {
+   "prefix": "l'",
+   "note": "the elided l' (lo, la) taken off",
+   "class": "elision",
+   "safe": true,
+   "label": "{stem}, after l'"
+  },
+  {
+   "prefix": "l’",
+   "note": "the elided l’ (lo, la) taken off",
+   "class": "elision",
+   "safe": true,
+   "label": "{stem}, after l'"
+  },
+  {
+   "prefix": "s'",
+   "note": "the elided s' (si) taken off",
+   "class": "elision",
+   "safe": true,
+   "label": "{stem}, after s'"
+  },
+  {
+   "prefix": "s’",
+   "note": "the elided s’ (si) taken off",
+   "class": "elision",
+   "safe": true,
+   "label": "{stem}, after s'"
+  },
+  {
+   "prefix": "c'",
+   "note": "the elided c' (ci) taken off",
+   "class": "elision",
+   "safe": true,
+   "label": "{stem}, after c'"
+  },
+  {
+   "prefix": "c’",
+   "note": "the elided c’ (ci) taken off",
+   "class": "elision",
+   "safe": true,
+   "label": "{stem}, after c'"
+  },
+  {
+   "prefix": "d'",
+   "note": "the elided d' (di) taken off",
+   "class": "elision",
+   "safe": true,
+   "label": "{stem}, after d'"
+  },
+  {
+   "prefix": "d’",
+   "note": "the elided d’ (di) taken off",
+   "class": "elision",
+   "safe": true,
+   "label": "{stem}, after d'"
+  },
+  {
+   "prefix": "m'",
+   "note": "the elided m' (mi) taken off",
+   "class": "elision",
+   "safe": true,
+   "label": "{stem}, after m'"
+  },
+  {
+   "prefix": "m’",
+   "note": "the elided m’ (mi) taken off",
+   "class": "elision",
+   "safe": true,
+   "label": "{stem}, after m'"
+  },
+  {
+   "prefix": "t'",
+   "note": "the elided t' (ti) taken off",
+   "class": "elision",
+   "safe": true,
+   "label": "{stem}, after t'"
+  },
+  {
+   "prefix": "t’",
+   "note": "the elided t’ (ti) taken off",
+   "class": "elision",
+   "safe": true,
+   "label": "{stem}, after t'"
+  },
+  {
+   "prefix": "v'",
+   "note": "the elided v' (vi) taken off",
+   "class": "elision",
+   "safe": true,
+   "label": "{stem}, after v'"
+  },
+  {
+   "prefix": "v’",
+   "note": "the elided v’ (vi) taken off",
+   "class": "elision",
+   "safe": true,
+   "label": "{stem}, after v'"
+  },
+  {
+   "prefix": "n'",
+   "note": "the elided n' (ne) taken off",
+   "class": "elision",
+   "safe": true,
+   "label": "{stem}, after n'"
+  },
+  {
+   "prefix": "n’",
+   "note": "the elided n’ (ne) taken off",
+   "class": "elision",
+   "safe": true,
+   "label": "{stem}, after n'"
+  },
+  {
+   "suffix": "glielo",
+   "after": [
+    "r"
+   ],
+   "add": "e",
+   "note": "the enclitic -glielo taken off an infinitive, its -e put back",
+   "class": "clitic",
+   "safe": false,
+   "label": "{stem}, with -glielo taken off"
+  },
+  {
+   "suffix": "glielo",
+   "after": [
+    "r"
+   ],
+   "add": "re",
+   "note": "the enclitic -glielo taken off an infinitive in -rre, its -re put back",
+   "class": "other",
+   "safe": false,
+   "label": "{stem}, with -glielo taken off"
+  },
+  {
+   "suffix": "glielo",
+   "after": [
+    "ando",
+    "endo"
+   ],
+   "prefer": [
+    "gerund"
+   ],
+   "note": "the enclitic -glielo taken off a gerund",
+   "class": "other",
+   "safe": false,
+   "label": "{stem}, with -glielo taken off"
+  },
+  {
+   "suffix": "glielo",
+   "after": [
+    "a",
+    "i",
+    "ate",
+    "ete",
+    "ite",
+    "iamo"
+   ],
+   "prefer": [
+    "imperative, second-person, singular",
+    "imperative second-person singular",
+    "imperative, plural, second-person",
+    "imperative plural second-person",
+    "first-person, imperative, plural",
+    "first-person imperative plural"
+   ],
+   "note": "the enclitic -glielo taken off an imperative",
+   "class": "other",
+   "safe": false,
+   "label": "{stem}, with -glielo taken off"
+  },
+  {
+   "suffix": "gliela",
+   "after": [
+    "r"
+   ],
+   "add": "e",
+   "note": "the enclitic -gliela taken off an infinitive, its -e put back",
+   "class": "clitic",
+   "safe": false,
+   "label": "{stem}, with -gliela taken off"
+  },
+  {
+   "suffix": "gliela",
+   "after": [
+    "r"
+   ],
+   "add": "re",
+   "note": "the enclitic -gliela taken off an infinitive in -rre, its -re put back",
+   "class": "other",
+   "safe": false,
+   "label": "{stem}, with -gliela taken off"
+  },
+  {
+   "suffix": "gliela",
+   "after": [
+    "ando",
+    "endo"
+   ],
+   "prefer": [
+    "gerund"
+   ],
+   "note": "the enclitic -gliela taken off a gerund",
+   "class": "other",
+   "safe": false,
+   "label": "{stem}, with -gliela taken off"
+  },
+  {
+   "suffix": "gliela",
+   "after": [
+    "a",
+    "i",
+    "ate",
+    "ete",
+    "ite",
+    "iamo"
+   ],
+   "prefer": [
+    "imperative, second-person, singular",
+    "imperative second-person singular",
+    "imperative, plural, second-person",
+    "imperative plural second-person",
+    "first-person, imperative, plural",
+    "first-person imperative plural"
+   ],
+   "note": "the enclitic -gliela taken off an imperative",
+   "class": "other",
+   "safe": false,
+   "label": "{stem}, with -gliela taken off"
+  },
+  {
+   "suffix": "glieli",
+   "after": [
+    "r"
+   ],
+   "add": "e",
+   "note": "the enclitic -glieli taken off an infinitive, its -e put back",
+   "class": "clitic",
+   "safe": false,
+   "label": "{stem}, with -glieli taken off"
+  },
+  {
+   "suffix": "glieli",
+   "after": [
+    "r"
+   ],
+   "add": "re",
+   "note": "the enclitic -glieli taken off an infinitive in -rre, its -re put back",
+   "class": "other",
+   "safe": false,
+   "label": "{stem}, with -glieli taken off"
+  },
+  {
+   "suffix": "glieli",
+   "after": [
+    "ando",
+    "endo"
+   ],
+   "prefer": [
+    "gerund"
+   ],
+   "note": "the enclitic -glieli taken off a gerund",
+   "class": "other",
+   "safe": false,
+   "label": "{stem}, with -glieli taken off"
+  },
+  {
+   "suffix": "glieli",
+   "after": [
+    "a",
+    "i",
+    "ate",
+    "ete",
+    "ite",
+    "iamo"
+   ],
+   "prefer": [
+    "imperative, second-person, singular",
+    "imperative second-person singular",
+    "imperative, plural, second-person",
+    "imperative plural second-person",
+    "first-person, imperative, plural",
+    "first-person imperative plural"
+   ],
+   "note": "the enclitic -glieli taken off an imperative",
+   "class": "other",
+   "safe": false,
+   "label": "{stem}, with -glieli taken off"
+  },
+  {
+   "suffix": "gliele",
+   "after": [
+    "r"
+   ],
+   "add": "e",
+   "note": "the enclitic -gliele taken off an infinitive, its -e put back",
+   "class": "clitic",
+   "safe": false,
+   "label": "{stem}, with -gliele taken off"
+  },
+  {
+   "suffix": "gliele",
+   "after": [
+    "r"
+   ],
+   "add": "re",
+   "note": "the enclitic -gliele taken off an infinitive in -rre, its -re put back",
+   "class": "other",
+   "safe": false,
+   "label": "{stem}, with -gliele taken off"
+  },
+  {
+   "suffix": "gliele",
+   "after": [
+    "ando",
+    "endo"
+   ],
+   "prefer": [
+    "gerund"
+   ],
+   "note": "the enclitic -gliele taken off a gerund",
+   "class": "other",
+   "safe": false,
+   "label": "{stem}, with -gliele taken off"
+  },
+  {
+   "suffix": "gliele",
+   "after": [
+    "a",
+    "i",
+    "ate",
+    "ete",
+    "ite",
+    "iamo"
+   ],
+   "prefer": [
+    "imperative, second-person, singular",
+    "imperative second-person singular",
+    "imperative, plural, second-person",
+    "imperative plural second-person",
+    "first-person, imperative, plural",
+    "first-person imperative plural"
+   ],
+   "note": "the enclitic -gliele taken off an imperative",
+   "class": "other",
+   "safe": false,
+   "label": "{stem}, with -gliele taken off"
+  },
+  {
+   "suffix": "gliene",
+   "after": [
+    "r"
+   ],
+   "add": "e",
+   "note": "the enclitic -gliene taken off an infinitive, its -e put back",
+   "class": "clitic",
+   "safe": false,
+   "label": "{stem}, with -gliene taken off"
+  },
+  {
+   "suffix": "gliene",
+   "after": [
+    "r"
+   ],
+   "add": "re",
+   "note": "the enclitic -gliene taken off an infinitive in -rre, its -re put back",
+   "class": "other",
+   "safe": false,
+   "label": "{stem}, with -gliene taken off"
+  },
+  {
+   "suffix": "gliene",
+   "after": [
+    "ando",
+    "endo"
+   ],
+   "prefer": [
+    "gerund"
+   ],
+   "note": "the enclitic -gliene taken off a gerund",
+   "class": "other",
+   "safe": false,
+   "label": "{stem}, with -gliene taken off"
+  },
+  {
+   "suffix": "gliene",
+   "after": [
+    "a",
+    "i",
+    "ate",
+    "ete",
+    "ite",
+    "iamo"
+   ],
+   "prefer": [
+    "imperative, second-person, singular",
+    "imperative second-person singular",
+    "imperative, plural, second-person",
+    "imperative plural second-person",
+    "first-person, imperative, plural",
+    "first-person imperative plural"
+   ],
+   "note": "the enclitic -gliene taken off an imperative",
+   "class": "other",
+   "safe": false,
+   "label": "{stem}, with -gliene taken off"
+  },
+  {
+   "suffix": "melo",
+   "after": [
+    "r"
+   ],
+   "add": "e",
+   "note": "the enclitic -melo taken off an infinitive, its -e put back",
+   "class": "clitic",
+   "safe": false,
+   "label": "{stem}, with -melo taken off"
+  },
+  {
+   "suffix": "melo",
+   "after": [
+    "r"
+   ],
+   "add": "re",
+   "note": "the enclitic -melo taken off an infinitive in -rre, its -re put back",
+   "class": "other",
+   "safe": false,
+   "label": "{stem}, with -melo taken off"
+  },
+  {
+   "suffix": "melo",
+   "after": [
+    "ando",
+    "endo"
+   ],
+   "prefer": [
+    "gerund"
+   ],
+   "note": "the enclitic -melo taken off a gerund",
+   "class": "other",
+   "safe": false,
+   "label": "{stem}, with -melo taken off"
+  },
+  {
+   "suffix": "melo",
+   "after": [
+    "a",
+    "i",
+    "ate",
+    "ete",
+    "ite",
+    "iamo"
+   ],
+   "prefer": [
+    "imperative, second-person, singular",
+    "imperative second-person singular",
+    "imperative, plural, second-person",
+    "imperative plural second-person",
+    "first-person, imperative, plural",
+    "first-person imperative plural"
+   ],
+   "note": "the enclitic -melo taken off an imperative",
+   "class": "other",
+   "safe": false,
+   "label": "{stem}, with -melo taken off"
+  },
+  {
+   "suffix": "mela",
+   "after": [
+    "r"
+   ],
+   "add": "e",
+   "note": "the enclitic -mela taken off an infinitive, its -e put back",
+   "class": "clitic",
+   "safe": false,
+   "label": "{stem}, with -mela taken off"
+  },
+  {
+   "suffix": "mela",
+   "after": [
+    "r"
+   ],
+   "add": "re",
+   "note": "the enclitic -mela taken off an infinitive in -rre, its -re put back",
+   "class": "other",
+   "safe": false,
+   "label": "{stem}, with -mela taken off"
+  },
+  {
+   "suffix": "mela",
+   "after": [
+    "ando",
+    "endo"
+   ],
+   "prefer": [
+    "gerund"
+   ],
+   "note": "the enclitic -mela taken off a gerund",
+   "class": "other",
+   "safe": false,
+   "label": "{stem}, with -mela taken off"
+  },
+  {
+   "suffix": "mela",
+   "after": [
+    "a",
+    "i",
+    "ate",
+    "ete",
+    "ite",
+    "iamo"
+   ],
+   "prefer": [
+    "imperative, second-person, singular",
+    "imperative second-person singular",
+    "imperative, plural, second-person",
+    "imperative plural second-person",
+    "first-person, imperative, plural",
+    "first-person imperative plural"
+   ],
+   "note": "the enclitic -mela taken off an imperative",
+   "class": "other",
+   "safe": false,
+   "label": "{stem}, with -mela taken off"
+  },
+  {
+   "suffix": "meli",
+   "after": [
+    "r"
+   ],
+   "add": "e",
+   "note": "the enclitic -meli taken off an infinitive, its -e put back",
+   "class": "clitic",
+   "safe": false,
+   "label": "{stem}, with -meli taken off"
+  },
+  {
+   "suffix": "meli",
+   "after": [
+    "r"
+   ],
+   "add": "re",
+   "note": "the enclitic -meli taken off an infinitive in -rre, its -re put back",
+   "class": "other",
+   "safe": false,
+   "label": "{stem}, with -meli taken off"
+  },
+  {
+   "suffix": "meli",
+   "after": [
+    "ando",
+    "endo"
+   ],
+   "prefer": [
+    "gerund"
+   ],
+   "note": "the enclitic -meli taken off a gerund",
+   "class": "other",
+   "safe": false,
+   "label": "{stem}, with -meli taken off"
+  },
+  {
+   "suffix": "meli",
+   "after": [
+    "a",
+    "i",
+    "ate",
+    "ete",
+    "ite",
+    "iamo"
+   ],
+   "prefer": [
+    "imperative, second-person, singular",
+    "imperative second-person singular",
+    "imperative, plural, second-person",
+    "imperative plural second-person",
+    "first-person, imperative, plural",
+    "first-person imperative plural"
+   ],
+   "note": "the enclitic -meli taken off an imperative",
+   "class": "other",
+   "safe": false,
+   "label": "{stem}, with -meli taken off"
+  },
+  {
+   "suffix": "mele",
+   "after": [
+    "r"
+   ],
+   "add": "e",
+   "note": "the enclitic -mele taken off an infinitive, its -e put back",
+   "class": "clitic",
+   "safe": false,
+   "label": "{stem}, with -mele taken off"
+  },
+  {
+   "suffix": "mele",
+   "after": [
+    "r"
+   ],
+   "add": "re",
+   "note": "the enclitic -mele taken off an infinitive in -rre, its -re put back",
+   "class": "other",
+   "safe": false,
+   "label": "{stem}, with -mele taken off"
+  },
+  {
+   "suffix": "mele",
+   "after": [
+    "ando",
+    "endo"
+   ],
+   "prefer": [
+    "gerund"
+   ],
+   "note": "the enclitic -mele taken off a gerund",
+   "class": "other",
+   "safe": false,
+   "label": "{stem}, with -mele taken off"
+  },
+  {
+   "suffix": "mele",
+   "after": [
+    "a",
+    "i",
+    "ate",
+    "ete",
+    "ite",
+    "iamo"
+   ],
+   "prefer": [
+    "imperative, second-person, singular",
+    "imperative second-person singular",
+    "imperative, plural, second-person",
+    "imperative plural second-person",
+    "first-person, imperative, plural",
+    "first-person imperative plural"
+   ],
+   "note": "the enclitic -mele taken off an imperative",
+   "class": "other",
+   "safe": false,
+   "label": "{stem}, with -mele taken off"
+  },
+  {
+   "suffix": "mene",
+   "after": [
+    "r"
+   ],
+   "add": "e",
+   "note": "the enclitic -mene taken off an infinitive, its -e put back",
+   "class": "other",
+   "safe": false,
+   "label": "{stem}, with -mene taken off"
+  },
+  {
+   "suffix": "mene",
+   "after": [
+    "r"
+   ],
+   "add": "re",
+   "note": "the enclitic -mene taken off an infinitive in -rre, its -re put back",
+   "class": "other",
+   "safe": false,
+   "label": "{stem}, with -mene taken off"
+  },
+  {
+   "suffix": "mene",
+   "after": [
+    "ando",
+    "endo"
+   ],
+   "prefer": [
+    "gerund"
+   ],
+   "note": "the enclitic -mene taken off a gerund",
+   "class": "other",
+   "safe": false,
+   "label": "{stem}, with -mene taken off"
+  },
+  {
+   "suffix": "mene",
+   "after": [
+    "a",
+    "i",
+    "ate",
+    "ete",
+    "ite",
+    "iamo"
+   ],
+   "prefer": [
+    "imperative, second-person, singular",
+    "imperative second-person singular",
+    "imperative, plural, second-person",
+    "imperative plural second-person",
+    "first-person, imperative, plural",
+    "first-person imperative plural"
+   ],
+   "note": "the enclitic -mene taken off an imperative",
+   "class": "other",
+   "safe": false,
+   "label": "{stem}, with -mene taken off"
+  },
+  {
+   "suffix": "telo",
+   "after": [
+    "r"
+   ],
+   "add": "e",
+   "note": "the enclitic -telo taken off an infinitive, its -e put back",
+   "class": "clitic",
+   "safe": false,
+   "label": "{stem}, with -telo taken off"
+  },
+  {
+   "suffix": "telo",
+   "after": [
+    "r"
+   ],
+   "add": "re",
+   "note": "the enclitic -telo taken off an infinitive in -rre, its -re put back",
+   "class": "other",
+   "safe": false,
+   "label": "{stem}, with -telo taken off"
+  },
+  {
+   "suffix": "telo",
+   "after": [
+    "ando",
+    "endo"
+   ],
+   "prefer": [
+    "gerund"
+   ],
+   "note": "the enclitic -telo taken off a gerund",
+   "class": "other",
+   "safe": false,
+   "label": "{stem}, with -telo taken off"
+  },
+  {
+   "suffix": "telo",
+   "after": [
+    "a",
+    "i",
+    "ate",
+    "ete",
+    "ite",
+    "iamo"
+   ],
+   "prefer": [
+    "imperative, second-person, singular",
+    "imperative second-person singular",
+    "imperative, plural, second-person",
+    "imperative plural second-person",
+    "first-person, imperative, plural",
+    "first-person imperative plural"
+   ],
+   "note": "the enclitic -telo taken off an imperative",
+   "class": "other",
+   "safe": false,
+   "label": "{stem}, with -telo taken off"
+  },
+  {
+   "suffix": "tela",
+   "after": [
+    "r"
+   ],
+   "add": "e",
+   "note": "the enclitic -tela taken off an infinitive, its -e put back",
+   "class": "clitic",
+   "safe": false,
+   "label": "{stem}, with -tela taken off"
+  },
+  {
+   "suffix": "tela",
+   "after": [
+    "r"
+   ],
+   "add": "re",
+   "note": "the enclitic -tela taken off an infinitive in -rre, its -re put back",
+   "class": "other",
+   "safe": false,
+   "label": "{stem}, with -tela taken off"
+  },
+  {
+   "suffix": "tela",
+   "after": [
+    "ando",
+    "endo"
+   ],
+   "prefer": [
+    "gerund"
+   ],
+   "note": "the enclitic -tela taken off a gerund",
+   "class": "other",
+   "safe": false,
+   "label": "{stem}, with -tela taken off"
+  },
+  {
+   "suffix": "tela",
+   "after": [
+    "a",
+    "i",
+    "ate",
+    "ete",
+    "ite",
+    "iamo"
+   ],
+   "prefer": [
+    "imperative, second-person, singular",
+    "imperative second-person singular",
+    "imperative, plural, second-person",
+    "imperative plural second-person",
+    "first-person, imperative, plural",
+    "first-person imperative plural"
+   ],
+   "note": "the enclitic -tela taken off an imperative",
+   "class": "other",
+   "safe": false,
+   "label": "{stem}, with -tela taken off"
+  },
+  {
+   "suffix": "teli",
+   "after": [
+    "r"
+   ],
+   "add": "e",
+   "note": "the enclitic -teli taken off an infinitive, its -e put back",
+   "class": "other",
+   "safe": false,
+   "label": "{stem}, with -teli taken off"
+  },
+  {
+   "suffix": "teli",
+   "after": [
+    "r"
+   ],
+   "add": "re",
+   "note": "the enclitic -teli taken off an infinitive in -rre, its -re put back",
+   "class": "other",
+   "safe": false,
+   "label": "{stem}, with -teli taken off"
+  },
+  {
+   "suffix": "teli",
+   "after": [
+    "ando",
+    "endo"
+   ],
+   "prefer": [
+    "gerund"
+   ],
+   "note": "the enclitic -teli taken off a gerund",
+   "class": "other",
+   "safe": false,
+   "label": "{stem}, with -teli taken off"
+  },
+  {
+   "suffix": "teli",
+   "after": [
+    "a",
+    "i",
+    "ate",
+    "ete",
+    "ite",
+    "iamo"
+   ],
+   "prefer": [
+    "imperative, second-person, singular",
+    "imperative second-person singular",
+    "imperative, plural, second-person",
+    "imperative plural second-person",
+    "first-person, imperative, plural",
+    "first-person imperative plural"
+   ],
+   "note": "the enclitic -teli taken off an imperative",
+   "class": "other",
+   "safe": false,
+   "label": "{stem}, with -teli taken off"
+  },
+  {
+   "suffix": "tele",
+   "after": [
+    "r"
+   ],
+   "add": "e",
+   "note": "the enclitic -tele taken off an infinitive, its -e put back",
+   "class": "other",
+   "safe": false,
+   "label": "{stem}, with -tele taken off"
+  },
+  {
+   "suffix": "tele",
+   "after": [
+    "r"
+   ],
+   "add": "re",
+   "note": "the enclitic -tele taken off an infinitive in -rre, its -re put back",
+   "class": "other",
+   "safe": false,
+   "label": "{stem}, with -tele taken off"
+  },
+  {
+   "suffix": "tele",
+   "after": [
+    "ando",
+    "endo"
+   ],
+   "prefer": [
+    "gerund"
+   ],
+   "note": "the enclitic -tele taken off a gerund",
+   "class": "other",
+   "safe": false,
+   "label": "{stem}, with -tele taken off"
+  },
+  {
+   "suffix": "tele",
+   "after": [
+    "a",
+    "i",
+    "ate",
+    "ete",
+    "ite",
+    "iamo"
+   ],
+   "prefer": [
+    "imperative, second-person, singular",
+    "imperative second-person singular",
+    "imperative, plural, second-person",
+    "imperative plural second-person",
+    "first-person, imperative, plural",
+    "first-person imperative plural"
+   ],
+   "note": "the enclitic -tele taken off an imperative",
+   "class": "other",
+   "safe": false,
+   "label": "{stem}, with -tele taken off"
+  },
+  {
+   "suffix": "tene",
+   "after": [
+    "r"
+   ],
+   "add": "e",
+   "note": "the enclitic -tene taken off an infinitive, its -e put back",
+   "class": "other",
+   "safe": false,
+   "label": "{stem}, with -tene taken off"
+  },
+  {
+   "suffix": "tene",
+   "after": [
+    "r"
+   ],
+   "add": "re",
+   "note": "the enclitic -tene taken off an infinitive in -rre, its -re put back",
+   "class": "other",
+   "safe": false,
+   "label": "{stem}, with -tene taken off"
+  },
+  {
+   "suffix": "tene",
+   "after": [
+    "ando",
+    "endo"
+   ],
+   "prefer": [
+    "gerund"
+   ],
+   "note": "the enclitic -tene taken off a gerund",
+   "class": "other",
+   "safe": false,
+   "label": "{stem}, with -tene taken off"
+  },
+  {
+   "suffix": "tene",
+   "after": [
+    "a",
+    "i",
+    "ate",
+    "ete",
+    "ite",
+    "iamo"
+   ],
+   "prefer": [
+    "imperative, second-person, singular",
+    "imperative second-person singular",
+    "imperative, plural, second-person",
+    "imperative plural second-person",
+    "first-person, imperative, plural",
+    "first-person imperative plural"
+   ],
+   "note": "the enclitic -tene taken off an imperative",
+   "class": "other",
+   "safe": false,
+   "label": "{stem}, with -tene taken off"
+  },
+  {
+   "suffix": "celo",
+   "after": [
+    "r"
+   ],
+   "add": "e",
+   "note": "the enclitic -celo taken off an infinitive, its -e put back",
+   "class": "clitic",
+   "safe": false,
+   "label": "{stem}, with -celo taken off"
+  },
+  {
+   "suffix": "celo",
+   "after": [
+    "r"
+   ],
+   "add": "re",
+   "note": "the enclitic -celo taken off an infinitive in -rre, its -re put back",
+   "class": "other",
+   "safe": false,
+   "label": "{stem}, with -celo taken off"
+  },
+  {
+   "suffix": "celo",
+   "after": [
+    "ando",
+    "endo"
+   ],
+   "prefer": [
+    "gerund"
+   ],
+   "note": "the enclitic -celo taken off a gerund",
+   "class": "other",
+   "safe": false,
+   "label": "{stem}, with -celo taken off"
+  },
+  {
+   "suffix": "celo",
+   "after": [
+    "a",
+    "i",
+    "ate",
+    "ete",
+    "ite",
+    "iamo"
+   ],
+   "prefer": [
+    "imperative, second-person, singular",
+    "imperative second-person singular",
+    "imperative, plural, second-person",
+    "imperative plural second-person",
+    "first-person, imperative, plural",
+    "first-person imperative plural"
+   ],
+   "note": "the enclitic -celo taken off an imperative",
+   "class": "other",
+   "safe": false,
+   "label": "{stem}, with -celo taken off"
+  },
+  {
+   "suffix": "cela",
+   "after": [
+    "r"
+   ],
+   "add": "e",
+   "note": "the enclitic -cela taken off an infinitive, its -e put back",
+   "class": "clitic",
+   "safe": false,
+   "label": "{stem}, with -cela taken off"
+  },
+  {
+   "suffix": "cela",
+   "after": [
+    "r"
+   ],
+   "add": "re",
+   "note": "the enclitic -cela taken off an infinitive in -rre, its -re put back",
+   "class": "other",
+   "safe": false,
+   "label": "{stem}, with -cela taken off"
+  },
+  {
+   "suffix": "cela",
+   "after": [
+    "ando",
+    "endo"
+   ],
+   "prefer": [
+    "gerund"
+   ],
+   "note": "the enclitic -cela taken off a gerund",
+   "class": "other",
+   "safe": false,
+   "label": "{stem}, with -cela taken off"
+  },
+  {
+   "suffix": "cela",
+   "after": [
+    "a",
+    "i",
+    "ate",
+    "ete",
+    "ite",
+    "iamo"
+   ],
+   "prefer": [
+    "imperative, second-person, singular",
+    "imperative second-person singular",
+    "imperative, plural, second-person",
+    "imperative plural second-person",
+    "first-person, imperative, plural",
+    "first-person imperative plural"
+   ],
+   "note": "the enclitic -cela taken off an imperative",
+   "class": "other",
+   "safe": false,
+   "label": "{stem}, with -cela taken off"
+  },
+  {
+   "suffix": "celi",
+   "after": [
+    "r"
+   ],
+   "add": "e",
+   "note": "the enclitic -celi taken off an infinitive, its -e put back",
+   "class": "other",
+   "safe": false,
+   "label": "{stem}, with -celi taken off"
+  },
+  {
+   "suffix": "celi",
+   "after": [
+    "r"
+   ],
+   "add": "re",
+   "note": "the enclitic -celi taken off an infinitive in -rre, its -re put back",
+   "class": "other",
+   "safe": false,
+   "label": "{stem}, with -celi taken off"
+  },
+  {
+   "suffix": "celi",
+   "after": [
+    "ando",
+    "endo"
+   ],
+   "prefer": [
+    "gerund"
+   ],
+   "note": "the enclitic -celi taken off a gerund",
+   "class": "other",
+   "safe": false,
+   "label": "{stem}, with -celi taken off"
+  },
+  {
+   "suffix": "celi",
+   "after": [
+    "a",
+    "i",
+    "ate",
+    "ete",
+    "ite",
+    "iamo"
+   ],
+   "prefer": [
+    "imperative, second-person, singular",
+    "imperative second-person singular",
+    "imperative, plural, second-person",
+    "imperative plural second-person",
+    "first-person, imperative, plural",
+    "first-person imperative plural"
+   ],
+   "note": "the enclitic -celi taken off an imperative",
+   "class": "other",
+   "safe": false,
+   "label": "{stem}, with -celi taken off"
+  },
+  {
+   "suffix": "cele",
+   "after": [
+    "r"
+   ],
+   "add": "e",
+   "note": "the enclitic -cele taken off an infinitive, its -e put back",
+   "class": "other",
+   "safe": false,
+   "label": "{stem}, with -cele taken off"
+  },
+  {
+   "suffix": "cele",
+   "after": [
+    "r"
+   ],
+   "add": "re",
+   "note": "the enclitic -cele taken off an infinitive in -rre, its -re put back",
+   "class": "other",
+   "safe": false,
+   "label": "{stem}, with -cele taken off"
+  },
+  {
+   "suffix": "cele",
+   "after": [
+    "ando",
+    "endo"
+   ],
+   "prefer": [
+    "gerund"
+   ],
+   "note": "the enclitic -cele taken off a gerund",
+   "class": "other",
+   "safe": false,
+   "label": "{stem}, with -cele taken off"
+  },
+  {
+   "suffix": "cele",
+   "after": [
+    "a",
+    "i",
+    "ate",
+    "ete",
+    "ite",
+    "iamo"
+   ],
+   "prefer": [
+    "imperative, second-person, singular",
+    "imperative second-person singular",
+    "imperative, plural, second-person",
+    "imperative plural second-person",
+    "first-person, imperative, plural",
+    "first-person imperative plural"
+   ],
+   "note": "the enclitic -cele taken off an imperative",
+   "class": "other",
+   "safe": false,
+   "label": "{stem}, with -cele taken off"
+  },
+  {
+   "suffix": "cene",
+   "after": [
+    "r"
+   ],
+   "add": "e",
+   "note": "the enclitic -cene taken off an infinitive, its -e put back",
+   "class": "other",
+   "safe": false,
+   "label": "{stem}, with -cene taken off"
+  },
+  {
+   "suffix": "cene",
+   "after": [
+    "r"
+   ],
+   "add": "re",
+   "note": "the enclitic -cene taken off an infinitive in -rre, its -re put back",
+   "class": "other",
+   "safe": false,
+   "label": "{stem}, with -cene taken off"
+  },
+  {
+   "suffix": "cene",
+   "after": [
+    "ando",
+    "endo"
+   ],
+   "prefer": [
+    "gerund"
+   ],
+   "note": "the enclitic -cene taken off a gerund",
+   "class": "other",
+   "safe": false,
+   "label": "{stem}, with -cene taken off"
+  },
+  {
+   "suffix": "cene",
+   "after": [
+    "a",
+    "i",
+    "ate",
+    "ete",
+    "ite",
+    "iamo"
+   ],
+   "prefer": [
+    "imperative, second-person, singular",
+    "imperative second-person singular",
+    "imperative, plural, second-person",
+    "imperative plural second-person",
+    "first-person, imperative, plural",
+    "first-person imperative plural"
+   ],
+   "note": "the enclitic -cene taken off an imperative",
+   "class": "other",
+   "safe": false,
+   "label": "{stem}, with -cene taken off"
+  },
+  {
+   "suffix": "velo",
+   "after": [
+    "r"
+   ],
+   "add": "e",
+   "note": "the enclitic -velo taken off an infinitive, its -e put back",
+   "class": "clitic",
+   "safe": false,
+   "label": "{stem}, with -velo taken off"
+  },
+  {
+   "suffix": "velo",
+   "after": [
+    "r"
+   ],
+   "add": "re",
+   "note": "the enclitic -velo taken off an infinitive in -rre, its -re put back",
+   "class": "other",
+   "safe": false,
+   "label": "{stem}, with -velo taken off"
+  },
+  {
+   "suffix": "velo",
+   "after": [
+    "ando",
+    "endo"
+   ],
+   "prefer": [
+    "gerund"
+   ],
+   "note": "the enclitic -velo taken off a gerund",
+   "class": "other",
+   "safe": false,
+   "label": "{stem}, with -velo taken off"
+  },
+  {
+   "suffix": "velo",
+   "after": [
+    "a",
+    "i",
+    "ate",
+    "ete",
+    "ite",
+    "iamo"
+   ],
+   "prefer": [
+    "imperative, second-person, singular",
+    "imperative second-person singular",
+    "imperative, plural, second-person",
+    "imperative plural second-person",
+    "first-person, imperative, plural",
+    "first-person imperative plural"
+   ],
+   "note": "the enclitic -velo taken off an imperative",
+   "class": "other",
+   "safe": false,
+   "label": "{stem}, with -velo taken off"
+  },
+  {
+   "suffix": "vela",
+   "after": [
+    "r"
+   ],
+   "add": "e",
+   "note": "the enclitic -vela taken off an infinitive, its -e put back",
+   "class": "other",
+   "safe": false,
+   "label": "{stem}, with -vela taken off"
+  },
+  {
+   "suffix": "vela",
+   "after": [
+    "r"
+   ],
+   "add": "re",
+   "note": "the enclitic -vela taken off an infinitive in -rre, its -re put back",
+   "class": "other",
+   "safe": false,
+   "label": "{stem}, with -vela taken off"
+  },
+  {
+   "suffix": "vela",
+   "after": [
+    "ando",
+    "endo"
+   ],
+   "prefer": [
+    "gerund"
+   ],
+   "note": "the enclitic -vela taken off a gerund",
+   "class": "other",
+   "safe": false,
+   "label": "{stem}, with -vela taken off"
+  },
+  {
+   "suffix": "vela",
+   "after": [
+    "a",
+    "i",
+    "ate",
+    "ete",
+    "ite",
+    "iamo"
+   ],
+   "prefer": [
+    "imperative, second-person, singular",
+    "imperative second-person singular",
+    "imperative, plural, second-person",
+    "imperative plural second-person",
+    "first-person, imperative, plural",
+    "first-person imperative plural"
+   ],
+   "note": "the enclitic -vela taken off an imperative",
+   "class": "other",
+   "safe": false,
+   "label": "{stem}, with -vela taken off"
+  },
+  {
+   "suffix": "veli",
+   "after": [
+    "r"
+   ],
+   "add": "e",
+   "note": "the enclitic -veli taken off an infinitive, its -e put back",
+   "class": "other",
+   "safe": false,
+   "label": "{stem}, with -veli taken off"
+  },
+  {
+   "suffix": "veli",
+   "after": [
+    "r"
+   ],
+   "add": "re",
+   "note": "the enclitic -veli taken off an infinitive in -rre, its -re put back",
+   "class": "other",
+   "safe": false,
+   "label": "{stem}, with -veli taken off"
+  },
+  {
+   "suffix": "veli",
+   "after": [
+    "ando",
+    "endo"
+   ],
+   "prefer": [
+    "gerund"
+   ],
+   "note": "the enclitic -veli taken off a gerund",
+   "class": "other",
+   "safe": false,
+   "label": "{stem}, with -veli taken off"
+  },
+  {
+   "suffix": "veli",
+   "after": [
+    "a",
+    "i",
+    "ate",
+    "ete",
+    "ite",
+    "iamo"
+   ],
+   "prefer": [
+    "imperative, second-person, singular",
+    "imperative second-person singular",
+    "imperative, plural, second-person",
+    "imperative plural second-person",
+    "first-person, imperative, plural",
+    "first-person imperative plural"
+   ],
+   "note": "the enclitic -veli taken off an imperative",
+   "class": "other",
+   "safe": false,
+   "label": "{stem}, with -veli taken off"
+  },
+  {
+   "suffix": "vele",
+   "after": [
+    "r"
+   ],
+   "add": "e",
+   "note": "the enclitic -vele taken off an infinitive, its -e put back",
+   "class": "other",
+   "safe": false,
+   "label": "{stem}, with -vele taken off"
+  },
+  {
+   "suffix": "vele",
+   "after": [
+    "r"
+   ],
+   "add": "re",
+   "note": "the enclitic -vele taken off an infinitive in -rre, its -re put back",
+   "class": "other",
+   "safe": false,
+   "label": "{stem}, with -vele taken off"
+  },
+  {
+   "suffix": "vele",
+   "after": [
+    "ando",
+    "endo"
+   ],
+   "prefer": [
+    "gerund"
+   ],
+   "note": "the enclitic -vele taken off a gerund",
+   "class": "other",
+   "safe": false,
+   "label": "{stem}, with -vele taken off"
+  },
+  {
+   "suffix": "vele",
+   "after": [
+    "a",
+    "i",
+    "ate",
+    "ete",
+    "ite",
+    "iamo"
+   ],
+   "prefer": [
+    "imperative, second-person, singular",
+    "imperative second-person singular",
+    "imperative, plural, second-person",
+    "imperative plural second-person",
+    "first-person, imperative, plural",
+    "first-person imperative plural"
+   ],
+   "note": "the enclitic -vele taken off an imperative",
+   "class": "other",
+   "safe": false,
+   "label": "{stem}, with -vele taken off"
+  },
+  {
+   "suffix": "vene",
+   "after": [
+    "r"
+   ],
+   "add": "e",
+   "note": "the enclitic -vene taken off an infinitive, its -e put back",
+   "class": "other",
+   "safe": false,
+   "label": "{stem}, with -vene taken off"
+  },
+  {
+   "suffix": "vene",
+   "after": [
+    "r"
+   ],
+   "add": "re",
+   "note": "the enclitic -vene taken off an infinitive in -rre, its -re put back",
+   "class": "other",
+   "safe": false,
+   "label": "{stem}, with -vene taken off"
+  },
+  {
+   "suffix": "vene",
+   "after": [
+    "ando",
+    "endo"
+   ],
+   "prefer": [
+    "gerund"
+   ],
+   "note": "the enclitic -vene taken off a gerund",
+   "class": "other",
+   "safe": false,
+   "label": "{stem}, with -vene taken off"
+  },
+  {
+   "suffix": "vene",
+   "after": [
+    "a",
+    "i",
+    "ate",
+    "ete",
+    "ite",
+    "iamo"
+   ],
+   "prefer": [
+    "imperative, second-person, singular",
+    "imperative second-person singular",
+    "imperative, plural, second-person",
+    "imperative plural second-person",
+    "first-person, imperative, plural",
+    "first-person imperative plural"
+   ],
+   "note": "the enclitic -vene taken off an imperative",
+   "class": "other",
+   "safe": false,
+   "label": "{stem}, with -vene taken off"
+  },
+  {
+   "suffix": "selo",
+   "after": [
+    "r"
+   ],
+   "add": "e",
+   "note": "the enclitic -selo taken off an infinitive, its -e put back",
+   "class": "clitic",
+   "safe": false,
+   "label": "{stem}, with -selo taken off"
+  },
+  {
+   "suffix": "selo",
+   "after": [
+    "r"
+   ],
+   "add": "re",
+   "note": "the enclitic -selo taken off an infinitive in -rre, its -re put back",
+   "class": "other",
+   "safe": false,
+   "label": "{stem}, with -selo taken off"
+  },
+  {
+   "suffix": "selo",
+   "after": [
+    "ando",
+    "endo"
+   ],
+   "prefer": [
+    "gerund"
+   ],
+   "note": "the enclitic -selo taken off a gerund",
+   "class": "other",
+   "safe": false,
+   "label": "{stem}, with -selo taken off"
+  },
+  {
+   "suffix": "selo",
+   "after": [
+    "a",
+    "i",
+    "ate",
+    "ete",
+    "ite",
+    "iamo"
+   ],
+   "prefer": [
+    "imperative, second-person, singular",
+    "imperative second-person singular",
+    "imperative, plural, second-person",
+    "imperative plural second-person",
+    "first-person, imperative, plural",
+    "first-person imperative plural"
+   ],
+   "note": "the enclitic -selo taken off an imperative",
+   "class": "other",
+   "safe": false,
+   "label": "{stem}, with -selo taken off"
+  },
+  {
+   "suffix": "sela",
+   "after": [
+    "r"
+   ],
+   "add": "e",
+   "note": "the enclitic -sela taken off an infinitive, its -e put back",
+   "class": "clitic",
+   "safe": false,
+   "label": "{stem}, with -sela taken off"
+  },
+  {
+   "suffix": "sela",
+   "after": [
+    "r"
+   ],
+   "add": "re",
+   "note": "the enclitic -sela taken off an infinitive in -rre, its -re put back",
+   "class": "other",
+   "safe": false,
+   "label": "{stem}, with -sela taken off"
+  },
+  {
+   "suffix": "sela",
+   "after": [
+    "ando",
+    "endo"
+   ],
+   "prefer": [
+    "gerund"
+   ],
+   "note": "the enclitic -sela taken off a gerund",
+   "class": "other",
+   "safe": false,
+   "label": "{stem}, with -sela taken off"
+  },
+  {
+   "suffix": "sela",
+   "after": [
+    "a",
+    "i",
+    "ate",
+    "ete",
+    "ite",
+    "iamo"
+   ],
+   "prefer": [
+    "imperative, second-person, singular",
+    "imperative second-person singular",
+    "imperative, plural, second-person",
+    "imperative plural second-person",
+    "first-person, imperative, plural",
+    "first-person imperative plural"
+   ],
+   "note": "the enclitic -sela taken off an imperative",
+   "class": "other",
+   "safe": false,
+   "label": "{stem}, with -sela taken off"
+  },
+  {
+   "suffix": "seli",
+   "after": [
+    "r"
+   ],
+   "add": "e",
+   "note": "the enclitic -seli taken off an infinitive, its -e put back",
+   "class": "other",
+   "safe": false,
+   "label": "{stem}, with -seli taken off"
+  },
+  {
+   "suffix": "seli",
+   "after": [
+    "r"
+   ],
+   "add": "re",
+   "note": "the enclitic -seli taken off an infinitive in -rre, its -re put back",
+   "class": "other",
+   "safe": false,
+   "label": "{stem}, with -seli taken off"
+  },
+  {
+   "suffix": "seli",
+   "after": [
+    "ando",
+    "endo"
+   ],
+   "prefer": [
+    "gerund"
+   ],
+   "note": "the enclitic -seli taken off a gerund",
+   "class": "other",
+   "safe": false,
+   "label": "{stem}, with -seli taken off"
+  },
+  {
+   "suffix": "seli",
+   "after": [
+    "a",
+    "i",
+    "ate",
+    "ete",
+    "ite",
+    "iamo"
+   ],
+   "prefer": [
+    "imperative, second-person, singular",
+    "imperative second-person singular",
+    "imperative, plural, second-person",
+    "imperative plural second-person",
+    "first-person, imperative, plural",
+    "first-person imperative plural"
+   ],
+   "note": "the enclitic -seli taken off an imperative",
+   "class": "other",
+   "safe": false,
+   "label": "{stem}, with -seli taken off"
+  },
+  {
+   "suffix": "sele",
+   "after": [
+    "r"
+   ],
+   "add": "e",
+   "note": "the enclitic -sele taken off an infinitive, its -e put back",
+   "class": "other",
+   "safe": false,
+   "label": "{stem}, with -sele taken off"
+  },
+  {
+   "suffix": "sele",
+   "after": [
+    "r"
+   ],
+   "add": "re",
+   "note": "the enclitic -sele taken off an infinitive in -rre, its -re put back",
+   "class": "other",
+   "safe": false,
+   "label": "{stem}, with -sele taken off"
+  },
+  {
+   "suffix": "sele",
+   "after": [
+    "ando",
+    "endo"
+   ],
+   "prefer": [
+    "gerund"
+   ],
+   "note": "the enclitic -sele taken off a gerund",
+   "class": "other",
+   "safe": false,
+   "label": "{stem}, with -sele taken off"
+  },
+  {
+   "suffix": "sele",
+   "after": [
+    "a",
+    "i",
+    "ate",
+    "ete",
+    "ite",
+    "iamo"
+   ],
+   "prefer": [
+    "imperative, second-person, singular",
+    "imperative second-person singular",
+    "imperative, plural, second-person",
+    "imperative plural second-person",
+    "first-person, imperative, plural",
+    "first-person imperative plural"
+   ],
+   "note": "the enclitic -sele taken off an imperative",
+   "class": "other",
+   "safe": false,
+   "label": "{stem}, with -sele taken off"
+  },
+  {
+   "suffix": "sene",
+   "after": [
+    "r"
+   ],
+   "add": "e",
+   "note": "the enclitic -sene taken off an infinitive, its -e put back",
+   "class": "clitic",
+   "safe": false,
+   "label": "{stem}, with -sene taken off"
+  },
+  {
+   "suffix": "sene",
+   "after": [
+    "r"
+   ],
+   "add": "re",
+   "note": "the enclitic -sene taken off an infinitive in -rre, its -re put back",
+   "class": "other",
+   "safe": false,
+   "label": "{stem}, with -sene taken off"
+  },
+  {
+   "suffix": "sene",
+   "after": [
+    "ando",
+    "endo"
+   ],
+   "prefer": [
+    "gerund"
+   ],
+   "note": "the enclitic -sene taken off a gerund",
+   "class": "other",
+   "safe": false,
+   "label": "{stem}, with -sene taken off"
+  },
+  {
+   "suffix": "sene",
+   "after": [
+    "a",
+    "i",
+    "ate",
+    "ete",
+    "ite",
+    "iamo"
+   ],
+   "prefer": [
+    "imperative, second-person, singular",
+    "imperative second-person singular",
+    "imperative, plural, second-person",
+    "imperative plural second-person",
+    "first-person, imperative, plural",
+    "first-person imperative plural"
+   ],
+   "note": "the enclitic -sene taken off an imperative",
+   "class": "other",
+   "safe": false,
+   "label": "{stem}, with -sene taken off"
+  },
+  {
+   "suffix": "lo",
+   "after": [
+    "r"
+   ],
+   "add": "e",
+   "note": "the enclitic -lo taken off an infinitive, its -e put back",
+   "class": "clitic",
+   "safe": false,
+   "label": "{stem}, with -lo taken off"
+  },
+  {
+   "suffix": "lo",
+   "after": [
+    "r"
+   ],
+   "add": "re",
+   "note": "the enclitic -lo taken off an infinitive in -rre, its -re put back",
+   "class": "other",
+   "safe": false,
+   "label": "{stem}, with -lo taken off"
+  },
+  {
+   "suffix": "lo",
+   "after": [
+    "ando",
+    "endo"
+   ],
+   "prefer": [
+    "gerund"
+   ],
+   "note": "the enclitic -lo taken off a gerund",
+   "class": "other",
+   "safe": false,
+   "label": "{stem}, with -lo taken off"
+  },
+  {
+   "suffix": "lo",
+   "after": [
+    "a",
+    "i",
+    "ate",
+    "ete",
+    "ite",
+    "iamo"
+   ],
+   "prefer": [
+    "imperative, second-person, singular",
+    "imperative second-person singular",
+    "imperative, plural, second-person",
+    "imperative plural second-person",
+    "first-person, imperative, plural",
+    "first-person imperative plural"
+   ],
+   "note": "the enclitic -lo taken off an imperative",
+   "class": "other",
+   "safe": false,
+   "label": "{stem}, with -lo taken off"
+  },
+  {
+   "suffix": "la",
+   "after": [
+    "r"
+   ],
+   "add": "e",
+   "note": "the enclitic -la taken off an infinitive, its -e put back",
+   "class": "clitic",
+   "safe": false,
+   "label": "{stem}, with -la taken off"
+  },
+  {
+   "suffix": "la",
+   "after": [
+    "r"
+   ],
+   "add": "re",
+   "note": "the enclitic -la taken off an infinitive in -rre, its -re put back",
+   "class": "other",
+   "safe": false,
+   "label": "{stem}, with -la taken off"
+  },
+  {
+   "suffix": "la",
+   "after": [
+    "ando",
+    "endo"
+   ],
+   "prefer": [
+    "gerund"
+   ],
+   "note": "the enclitic -la taken off a gerund",
+   "class": "other",
+   "safe": false,
+   "label": "{stem}, with -la taken off"
+  },
+  {
+   "suffix": "la",
+   "after": [
+    "a",
+    "i",
+    "ate",
+    "ete",
+    "ite",
+    "iamo"
+   ],
+   "prefer": [
+    "imperative, second-person, singular",
+    "imperative second-person singular",
+    "imperative, plural, second-person",
+    "imperative plural second-person",
+    "first-person, imperative, plural",
+    "first-person imperative plural"
+   ],
+   "note": "the enclitic -la taken off an imperative",
+   "class": "other",
+   "safe": false,
+   "label": "{stem}, with -la taken off"
+  },
+  {
+   "suffix": "li",
+   "after": [
+    "r"
+   ],
+   "add": "e",
+   "note": "the enclitic -li taken off an infinitive, its -e put back",
+   "class": "clitic",
+   "safe": false,
+   "label": "{stem}, with -li taken off"
+  },
+  {
+   "suffix": "li",
+   "after": [
+    "r"
+   ],
+   "add": "re",
+   "note": "the enclitic -li taken off an infinitive in -rre, its -re put back",
+   "class": "other",
+   "safe": false,
+   "label": "{stem}, with -li taken off"
+  },
+  {
+   "suffix": "li",
+   "after": [
+    "ando",
+    "endo"
+   ],
+   "prefer": [
+    "gerund"
+   ],
+   "note": "the enclitic -li taken off a gerund",
+   "class": "other",
+   "safe": false,
+   "label": "{stem}, with -li taken off"
+  },
+  {
+   "suffix": "li",
+   "after": [
+    "a",
+    "i",
+    "ate",
+    "ete",
+    "ite",
+    "iamo"
+   ],
+   "prefer": [
+    "imperative, second-person, singular",
+    "imperative second-person singular",
+    "imperative, plural, second-person",
+    "imperative plural second-person",
+    "first-person, imperative, plural",
+    "first-person imperative plural"
+   ],
+   "note": "the enclitic -li taken off an imperative",
+   "class": "other",
+   "safe": false,
+   "label": "{stem}, with -li taken off"
+  },
+  {
+   "suffix": "le",
+   "after": [
+    "r"
+   ],
+   "add": "e",
+   "note": "the enclitic -le taken off an infinitive, its -e put back",
+   "class": "clitic",
+   "safe": false,
+   "label": "{stem}, with -le taken off"
+  },
+  {
+   "suffix": "le",
+   "after": [
+    "r"
+   ],
+   "add": "re",
+   "note": "the enclitic -le taken off an infinitive in -rre, its -re put back",
+   "class": "other",
+   "safe": false,
+   "label": "{stem}, with -le taken off"
+  },
+  {
+   "suffix": "le",
+   "after": [
+    "ando",
+    "endo"
+   ],
+   "prefer": [
+    "gerund"
+   ],
+   "note": "the enclitic -le taken off a gerund",
+   "class": "other",
+   "safe": false,
+   "label": "{stem}, with -le taken off"
+  },
+  {
+   "suffix": "le",
+   "after": [
+    "a",
+    "i",
+    "ate",
+    "ete",
+    "ite",
+    "iamo"
+   ],
+   "prefer": [
+    "imperative, second-person, singular",
+    "imperative second-person singular",
+    "imperative, plural, second-person",
+    "imperative plural second-person",
+    "first-person, imperative, plural",
+    "first-person imperative plural"
+   ],
+   "note": "the enclitic -le taken off an imperative",
+   "class": "other",
+   "safe": false,
+   "label": "{stem}, with -le taken off"
+  },
+  {
+   "suffix": "ne",
+   "after": [
+    "r"
+   ],
+   "add": "e",
+   "note": "the enclitic -ne taken off an infinitive, its -e put back",
+   "class": "clitic",
+   "safe": false,
+   "label": "{stem}, with -ne taken off"
+  },
+  {
+   "suffix": "ne",
+   "after": [
+    "r"
+   ],
+   "add": "re",
+   "note": "the enclitic -ne taken off an infinitive in -rre, its -re put back",
+   "class": "other",
+   "safe": false,
+   "label": "{stem}, with -ne taken off"
+  },
+  {
+   "suffix": "ne",
+   "after": [
+    "ando",
+    "endo"
+   ],
+   "prefer": [
+    "gerund"
+   ],
+   "note": "the enclitic -ne taken off a gerund",
+   "class": "other",
+   "safe": false,
+   "label": "{stem}, with -ne taken off"
+  },
+  {
+   "suffix": "ne",
+   "after": [
+    "a",
+    "i",
+    "ate",
+    "ete",
+    "ite",
+    "iamo"
+   ],
+   "prefer": [
+    "imperative, second-person, singular",
+    "imperative second-person singular",
+    "imperative, plural, second-person",
+    "imperative plural second-person",
+    "first-person, imperative, plural",
+    "first-person imperative plural"
+   ],
+   "note": "the enclitic -ne taken off an imperative",
+   "class": "other",
+   "safe": false,
+   "label": "{stem}, with -ne taken off"
+  },
+  {
+   "suffix": "ci",
+   "after": [
+    "r"
+   ],
+   "add": "e",
+   "note": "the enclitic -ci taken off an infinitive, its -e put back",
+   "class": "clitic",
+   "safe": false,
+   "label": "{stem}, with -ci taken off"
+  },
+  {
+   "suffix": "ci",
+   "after": [
+    "r"
+   ],
+   "add": "re",
+   "note": "the enclitic -ci taken off an infinitive in -rre, its -re put back",
+   "class": "other",
+   "safe": false,
+   "label": "{stem}, with -ci taken off"
+  },
+  {
+   "suffix": "ci",
+   "after": [
+    "ando",
+    "endo"
+   ],
+   "prefer": [
+    "gerund"
+   ],
+   "note": "the enclitic -ci taken off a gerund",
+   "class": "other",
+   "safe": false,
+   "label": "{stem}, with -ci taken off"
+  },
+  {
+   "suffix": "ci",
+   "after": [
+    "a",
+    "i",
+    "ate",
+    "ete",
+    "ite",
+    "iamo"
+   ],
+   "prefer": [
+    "imperative, second-person, singular",
+    "imperative second-person singular",
+    "imperative, plural, second-person",
+    "imperative plural second-person",
+    "first-person, imperative, plural",
+    "first-person imperative plural"
+   ],
+   "note": "the enclitic -ci taken off an imperative",
+   "class": "other",
+   "safe": false,
+   "label": "{stem}, with -ci taken off"
+  },
+  {
+   "suffix": "vi",
+   "after": [
+    "r"
+   ],
+   "add": "e",
+   "note": "the enclitic -vi taken off an infinitive, its -e put back",
+   "class": "clitic",
+   "safe": false,
+   "label": "{stem}, with -vi taken off"
+  },
+  {
+   "suffix": "vi",
+   "after": [
+    "r"
+   ],
+   "add": "re",
+   "note": "the enclitic -vi taken off an infinitive in -rre, its -re put back",
+   "class": "other",
+   "safe": false,
+   "label": "{stem}, with -vi taken off"
+  },
+  {
+   "suffix": "vi",
+   "after": [
+    "ando",
+    "endo"
+   ],
+   "prefer": [
+    "gerund"
+   ],
+   "note": "the enclitic -vi taken off a gerund",
+   "class": "other",
+   "safe": false,
+   "label": "{stem}, with -vi taken off"
+  },
+  {
+   "suffix": "vi",
+   "after": [
+    "a",
+    "i",
+    "ate",
+    "ete",
+    "ite",
+    "iamo"
+   ],
+   "prefer": [
+    "imperative, second-person, singular",
+    "imperative second-person singular",
+    "imperative, plural, second-person",
+    "imperative plural second-person",
+    "first-person, imperative, plural",
+    "first-person imperative plural"
+   ],
+   "note": "the enclitic -vi taken off an imperative",
+   "class": "other",
+   "safe": false,
+   "label": "{stem}, with -vi taken off"
+  },
+  {
+   "suffix": "mi",
+   "after": [
+    "r"
+   ],
+   "add": "e",
+   "note": "the enclitic -mi taken off an infinitive, its -e put back",
+   "class": "clitic",
+   "safe": false,
+   "label": "{stem}, with -mi taken off"
+  },
+  {
+   "suffix": "mi",
+   "after": [
+    "r"
+   ],
+   "add": "re",
+   "note": "the enclitic -mi taken off an infinitive in -rre, its -re put back",
+   "class": "other",
+   "safe": false,
+   "label": "{stem}, with -mi taken off"
+  },
+  {
+   "suffix": "mi",
+   "after": [
+    "ando",
+    "endo"
+   ],
+   "prefer": [
+    "gerund"
+   ],
+   "note": "the enclitic -mi taken off a gerund",
+   "class": "other",
+   "safe": false,
+   "label": "{stem}, with -mi taken off"
+  },
+  {
+   "suffix": "mi",
+   "after": [
+    "a",
+    "i",
+    "ate",
+    "ete",
+    "ite",
+    "iamo"
+   ],
+   "prefer": [
+    "imperative, second-person, singular",
+    "imperative second-person singular",
+    "imperative, plural, second-person",
+    "imperative plural second-person",
+    "first-person, imperative, plural",
+    "first-person imperative plural"
+   ],
+   "note": "the enclitic -mi taken off an imperative",
+   "class": "other",
+   "safe": false,
+   "label": "{stem}, with -mi taken off"
+  },
+  {
+   "suffix": "ti",
+   "after": [
+    "r"
+   ],
+   "add": "e",
+   "note": "the enclitic -ti taken off an infinitive, its -e put back",
+   "class": "clitic",
+   "safe": false,
+   "label": "{stem}, with -ti taken off"
+  },
+  {
+   "suffix": "ti",
+   "after": [
+    "r"
+   ],
+   "add": "re",
+   "note": "the enclitic -ti taken off an infinitive in -rre, its -re put back",
+   "class": "other",
+   "safe": false,
+   "label": "{stem}, with -ti taken off"
+  },
+  {
+   "suffix": "ti",
+   "after": [
+    "ando",
+    "endo"
+   ],
+   "prefer": [
+    "gerund"
+   ],
+   "note": "the enclitic -ti taken off a gerund",
+   "class": "other",
+   "safe": false,
+   "label": "{stem}, with -ti taken off"
+  },
+  {
+   "suffix": "ti",
+   "after": [
+    "a",
+    "i",
+    "ate",
+    "ete",
+    "ite",
+    "iamo"
+   ],
+   "prefer": [
+    "imperative, second-person, singular",
+    "imperative second-person singular",
+    "imperative, plural, second-person",
+    "imperative plural second-person",
+    "first-person, imperative, plural",
+    "first-person imperative plural"
+   ],
+   "note": "the enclitic -ti taken off an imperative",
+   "class": "other",
+   "safe": false,
+   "label": "{stem}, with -ti taken off"
+  },
+  {
+   "suffix": "si",
+   "after": [
+    "r"
+   ],
+   "add": "e",
+   "note": "the enclitic -si taken off an infinitive, its -e put back",
+   "class": "clitic",
+   "safe": false,
+   "label": "{stem}, with -si taken off"
+  },
+  {
+   "suffix": "si",
+   "after": [
+    "r"
+   ],
+   "add": "re",
+   "note": "the enclitic -si taken off an infinitive in -rre, its -re put back",
+   "class": "other",
+   "safe": false,
+   "label": "{stem}, with -si taken off"
+  },
+  {
+   "suffix": "si",
+   "after": [
+    "ando",
+    "endo"
+   ],
+   "prefer": [
+    "gerund"
+   ],
+   "note": "the enclitic -si taken off a gerund",
+   "class": "other",
+   "safe": false,
+   "label": "{stem}, with -si taken off"
+  },
+  {
+   "suffix": "si",
+   "after": [
+    "a",
+    "i",
+    "ate",
+    "ete",
+    "ite",
+    "iamo"
+   ],
+   "prefer": [
+    "imperative, second-person, singular",
+    "imperative second-person singular",
+    "imperative, plural, second-person",
+    "imperative plural second-person",
+    "first-person, imperative, plural",
+    "first-person imperative plural"
+   ],
+   "note": "the enclitic -si taken off an imperative",
+   "class": "other",
+   "safe": false,
+   "label": "{stem}, with -si taken off"
+  },
+  {
+   "suffix": "gli",
+   "after": [
+    "r"
+   ],
+   "add": "e",
+   "note": "the enclitic -gli taken off an infinitive, its -e put back",
+   "class": "clitic",
+   "safe": false,
+   "label": "{stem}, with -gli taken off"
+  },
+  {
+   "suffix": "gli",
+   "after": [
+    "r"
+   ],
+   "add": "re",
+   "note": "the enclitic -gli taken off an infinitive in -rre, its -re put back",
+   "class": "other",
+   "safe": false,
+   "label": "{stem}, with -gli taken off"
+  },
+  {
+   "suffix": "gli",
+   "after": [
+    "ando",
+    "endo"
+   ],
+   "prefer": [
+    "gerund"
+   ],
+   "note": "the enclitic -gli taken off a gerund",
+   "class": "other",
+   "safe": false,
+   "label": "{stem}, with -gli taken off"
+  },
+  {
+   "suffix": "gli",
+   "after": [
+    "a",
+    "i",
+    "ate",
+    "ete",
+    "ite",
+    "iamo"
+   ],
+   "prefer": [
+    "imperative, second-person, singular",
+    "imperative second-person singular",
+    "imperative, plural, second-person",
+    "imperative plural second-person",
+    "first-person, imperative, plural",
+    "first-person imperative plural"
+   ],
+   "note": "the enclitic -gli taken off an imperative",
+   "class": "other",
+   "safe": false,
+   "label": "{stem}, with -gli taken off"
+  },
+  {
+   "suffix": "'erano",
+   "add": "a",
+   "note": "the elided word before erano, its -a back",
+   "class": "elision",
+   "safe": false,
+   "label": "{stem}, before erano",
+   "terminal": true
+  },
+  {
+   "suffix": "'erano",
+   "add": "e",
+   "note": "the elided word before erano, its -e back",
+   "class": "elision",
+   "safe": false,
+   "label": "{stem}, before erano",
+   "terminal": true
+  },
+  {
+   "suffix": "'erano",
+   "add": "o",
+   "note": "the elided word before erano, its -o back",
+   "class": "elision",
+   "safe": false,
+   "label": "{stem}, before erano",
+   "terminal": true
+  },
+  {
+   "suffix": "’erano",
+   "add": "a",
+   "note": "the elided word before erano, its -a back",
+   "class": "elision",
+   "safe": false,
+   "label": "{stem}, before erano",
+   "terminal": true
+  },
+  {
+   "suffix": "’erano",
+   "add": "e",
+   "note": "the elided word before erano, its -e back",
+   "class": "elision",
+   "safe": false,
+   "label": "{stem}, before erano",
+   "terminal": true
+  },
+  {
+   "suffix": "’erano",
+   "add": "o",
+   "note": "the elided word before erano, its -o back",
+   "class": "elision",
+   "safe": false,
+   "label": "{stem}, before erano",
+   "terminal": true
+  },
+  {
+   "suffix": "glielo",
+   "add": "e",
+   "after": [
+    "r"
+   ],
+   "note": "the enclitic -glielo taken off, the infinitive's -e back",
+   "class": "clitic",
+   "safe": true,
+   "label": "{stem}, with -glielo",
+   "min_stem_length": 3
+  },
+  {
+   "suffix": "glielo",
+   "add": "re",
+   "after": [
+    "a"
+   ],
+   "note": "the enclitic -glielo taken off an imperative, its -re put on",
+   "class": "clitic",
+   "safe": true,
+   "label": "{stem}, with -glielo",
+   "min_stem_length": 4
+  },
+  {
+   "suffix": "glielo",
+   "add": "",
+   "note": "the enclitic -glielo taken off a gerund",
+   "class": "clitic",
+   "safe": true,
+   "label": "{stem}, with -glielo",
+   "min_stem_length": 5,
+   "after": [
+    "ndo"
+   ]
+  },
+  {
+   "suffix": "gliela",
+   "add": "e",
+   "after": [
+    "r"
+   ],
+   "note": "the enclitic -gliela taken off, the infinitive's -e back",
+   "class": "clitic",
+   "safe": true,
+   "label": "{stem}, with -gliela",
+   "min_stem_length": 3
+  },
+  {
+   "suffix": "gliela",
+   "add": "re",
+   "after": [
+    "a"
+   ],
+   "note": "the enclitic -gliela taken off an imperative, its -re put on",
+   "class": "clitic",
+   "safe": true,
+   "label": "{stem}, with -gliela",
+   "min_stem_length": 4
+  },
+  {
+   "suffix": "gliela",
+   "add": "",
+   "note": "the enclitic -gliela taken off a gerund",
+   "class": "clitic",
+   "safe": true,
+   "label": "{stem}, with -gliela",
+   "min_stem_length": 5,
+   "after": [
+    "ndo"
+   ]
+  },
+  {
+   "suffix": "glieli",
+   "add": "e",
+   "after": [
+    "r"
+   ],
+   "note": "the enclitic -glieli taken off, the infinitive's -e back",
+   "class": "clitic",
+   "safe": true,
+   "label": "{stem}, with -glieli",
+   "min_stem_length": 3
+  },
+  {
+   "suffix": "glieli",
+   "add": "re",
+   "after": [
+    "a"
+   ],
+   "note": "the enclitic -glieli taken off an imperative, its -re put on",
+   "class": "clitic",
+   "safe": true,
+   "label": "{stem}, with -glieli",
+   "min_stem_length": 4
+  },
+  {
+   "suffix": "glieli",
+   "add": "",
+   "note": "the enclitic -glieli taken off a gerund",
+   "class": "clitic",
+   "safe": true,
+   "label": "{stem}, with -glieli",
+   "min_stem_length": 5,
+   "after": [
+    "ndo"
+   ]
+  },
+  {
+   "suffix": "gliele",
+   "add": "e",
+   "after": [
+    "r"
+   ],
+   "note": "the enclitic -gliele taken off, the infinitive's -e back",
+   "class": "clitic",
+   "safe": true,
+   "label": "{stem}, with -gliele",
+   "min_stem_length": 3
+  },
+  {
+   "suffix": "gliele",
+   "add": "re",
+   "after": [
+    "a"
+   ],
+   "note": "the enclitic -gliele taken off an imperative, its -re put on",
+   "class": "clitic",
+   "safe": true,
+   "label": "{stem}, with -gliele",
+   "min_stem_length": 4
+  },
+  {
+   "suffix": "gliele",
+   "add": "",
+   "note": "the enclitic -gliele taken off a gerund",
+   "class": "clitic",
+   "safe": true,
+   "label": "{stem}, with -gliele",
+   "min_stem_length": 5,
+   "after": [
+    "ndo"
+   ]
+  },
+  {
+   "suffix": "gliene",
+   "add": "e",
+   "after": [
+    "r"
+   ],
+   "note": "the enclitic -gliene taken off, the infinitive's -e back",
+   "class": "clitic",
+   "safe": true,
+   "label": "{stem}, with -gliene",
+   "min_stem_length": 3
+  },
+  {
+   "suffix": "gliene",
+   "add": "re",
+   "after": [
+    "a"
+   ],
+   "note": "the enclitic -gliene taken off an imperative, its -re put on",
+   "class": "clitic",
+   "safe": true,
+   "label": "{stem}, with -gliene",
+   "min_stem_length": 4
+  },
+  {
+   "suffix": "gliene",
+   "add": "",
+   "note": "the enclitic -gliene taken off a gerund",
+   "class": "clitic",
+   "safe": true,
+   "label": "{stem}, with -gliene",
+   "min_stem_length": 5,
+   "after": [
+    "ndo"
+   ]
+  },
+  {
+   "prefix": "coll'",
+   "note": "the elided coll' taken off",
+   "class": "elision",
+   "safe": true,
+   "label": "{stem}, after coll'"
+  },
+  {
+   "prefix": "coll’",
+   "note": "the elided coll' taken off",
+   "class": "elision",
+   "safe": true,
+   "label": "{stem}, after coll'"
+  },
+  {
+   "prefix": "bell'",
+   "note": "the elided bell' taken off",
+   "class": "elision",
+   "safe": true,
+   "label": "{stem}, after bell'"
+  },
+  {
+   "prefix": "bell’",
+   "note": "the elided bell' taken off",
+   "class": "elision",
+   "safe": true,
+   "label": "{stem}, after bell'"
+  },
+  {
+   "prefix": "dev'",
+   "note": "the elided dev' taken off",
+   "class": "elision",
+   "safe": false,
+   "label": "{stem}, after dev'"
+  },
+  {
+   "prefix": "dev’",
+   "note": "the elided dev' taken off",
+   "class": "elision",
+   "safe": false,
+   "label": "{stem}, after dev'"
+  },
+  {
+   "suffix": "'era",
+   "add": "a",
+   "note": "the elided word before era, its -a back",
+   "class": "elision",
+   "safe": false,
+   "label": "{stem}, before era",
+   "terminal": true
+  },
+  {
+   "suffix": "'era",
+   "add": "e",
+   "note": "the elided word before era, its -e back",
+   "class": "elision",
+   "safe": false,
+   "label": "{stem}, before era",
+   "terminal": true
+  },
+  {
+   "suffix": "'era",
+   "add": "o",
+   "note": "the elided word before era, its -o back",
+   "class": "elision",
+   "safe": false,
+   "label": "{stem}, before era",
+   "terminal": true
+  },
+  {
+   "suffix": "'ero",
+   "add": "a",
+   "note": "the elided word before ero, its -a back",
+   "class": "elision",
+   "safe": false,
+   "label": "{stem}, before ero",
+   "terminal": true
+  },
+  {
+   "suffix": "'ero",
+   "add": "e",
+   "note": "the elided word before ero, its -e back",
+   "class": "elision",
+   "safe": false,
+   "label": "{stem}, before ero",
+   "terminal": true
+  },
+  {
+   "suffix": "'ero",
+   "add": "o",
+   "note": "the elided word before ero, its -o back",
+   "class": "elision",
+   "safe": false,
+   "label": "{stem}, before ero",
+   "terminal": true
+  },
+  {
+   "suffix": "'eri",
+   "add": "a",
+   "note": "the elided word before eri, its -a back",
+   "class": "elision",
+   "safe": false,
+   "label": "{stem}, before eri",
+   "terminal": true
+  },
+  {
+   "suffix": "'eri",
+   "add": "e",
+   "note": "the elided word before eri, its -e back",
+   "class": "elision",
+   "safe": false,
+   "label": "{stem}, before eri",
+   "terminal": true
+  },
+  {
+   "suffix": "'eri",
+   "add": "o",
+   "note": "the elided word before eri, its -o back",
+   "class": "elision",
+   "safe": false,
+   "label": "{stem}, before eri",
+   "terminal": true
+  },
+  {
+   "suffix": "’era",
+   "add": "a",
+   "note": "the elided word before era, its -a back",
+   "class": "elision",
+   "safe": false,
+   "label": "{stem}, before era",
+   "terminal": true
+  },
+  {
+   "suffix": "’era",
+   "add": "e",
+   "note": "the elided word before era, its -e back",
+   "class": "elision",
+   "safe": false,
+   "label": "{stem}, before era",
+   "terminal": true
+  },
+  {
+   "suffix": "’era",
+   "add": "o",
+   "note": "the elided word before era, its -o back",
+   "class": "elision",
+   "safe": false,
+   "label": "{stem}, before era",
+   "terminal": true
+  },
+  {
+   "suffix": "’ero",
+   "add": "a",
+   "note": "the elided word before ero, its -a back",
+   "class": "elision",
+   "safe": false,
+   "label": "{stem}, before ero",
+   "terminal": true
+  },
+  {
+   "suffix": "’ero",
+   "add": "e",
+   "note": "the elided word before ero, its -e back",
+   "class": "elision",
+   "safe": false,
+   "label": "{stem}, before ero",
+   "terminal": true
+  },
+  {
+   "suffix": "’ero",
+   "add": "o",
+   "note": "the elided word before ero, its -o back",
+   "class": "elision",
+   "safe": false,
+   "label": "{stem}, before ero",
+   "terminal": true
+  },
+  {
+   "suffix": "’eri",
+   "add": "a",
+   "note": "the elided word before eri, its -a back",
+   "class": "elision",
+   "safe": false,
+   "label": "{stem}, before eri",
+   "terminal": true
+  },
+  {
+   "suffix": "’eri",
+   "add": "e",
+   "note": "the elided word before eri, its -e back",
+   "class": "elision",
+   "safe": false,
+   "label": "{stem}, before eri",
+   "terminal": true
+  },
+  {
+   "suffix": "’eri",
+   "add": "o",
+   "note": "the elided word before eri, its -o back",
+   "class": "elision",
+   "safe": false,
+   "label": "{stem}, before eri",
+   "terminal": true
+  },
+  {
+   "suffix": "melo",
+   "add": "e",
+   "after": [
+    "r"
+   ],
+   "note": "the enclitic -melo taken off, the infinitive's -e back",
+   "class": "clitic",
+   "safe": true,
+   "label": "{stem}, with -melo",
+   "min_stem_length": 3
+  },
+  {
+   "suffix": "melo",
+   "add": "re",
+   "after": [
+    "a"
+   ],
+   "note": "the enclitic -melo taken off an imperative, its -re put on",
+   "class": "clitic",
+   "safe": true,
+   "label": "{stem}, with -melo",
+   "min_stem_length": 4
+  },
+  {
+   "suffix": "melo",
+   "add": "",
+   "note": "the enclitic -melo taken off a gerund",
+   "class": "clitic",
+   "safe": true,
+   "label": "{stem}, with -melo",
+   "min_stem_length": 5,
+   "after": [
+    "ndo"
+   ]
+  },
+  {
+   "suffix": "mela",
+   "add": "e",
+   "after": [
+    "r"
+   ],
+   "note": "the enclitic -mela taken off, the infinitive's -e back",
+   "class": "clitic",
+   "safe": true,
+   "label": "{stem}, with -mela",
+   "min_stem_length": 3
+  },
+  {
+   "suffix": "mela",
+   "add": "re",
+   "after": [
+    "a"
+   ],
+   "note": "the enclitic -mela taken off an imperative, its -re put on",
+   "class": "clitic",
+   "safe": true,
+   "label": "{stem}, with -mela",
+   "min_stem_length": 4
+  },
+  {
+   "suffix": "mela",
+   "add": "",
+   "note": "the enclitic -mela taken off a gerund",
+   "class": "clitic",
+   "safe": true,
+   "label": "{stem}, with -mela",
+   "min_stem_length": 5,
+   "after": [
+    "ndo"
+   ]
+  },
+  {
+   "suffix": "meli",
+   "add": "e",
+   "after": [
+    "r"
+   ],
+   "note": "the enclitic -meli taken off, the infinitive's -e back",
+   "class": "clitic",
+   "safe": true,
+   "label": "{stem}, with -meli",
+   "min_stem_length": 3
+  },
+  {
+   "suffix": "meli",
+   "add": "re",
+   "after": [
+    "a"
+   ],
+   "note": "the enclitic -meli taken off an imperative, its -re put on",
+   "class": "clitic",
+   "safe": true,
+   "label": "{stem}, with -meli",
+   "min_stem_length": 4
+  },
+  {
+   "suffix": "meli",
+   "add": "",
+   "note": "the enclitic -meli taken off a gerund",
+   "class": "clitic",
+   "safe": true,
+   "label": "{stem}, with -meli",
+   "min_stem_length": 5,
+   "after": [
+    "ndo"
+   ]
+  },
+  {
+   "suffix": "mele",
+   "add": "e",
+   "after": [
+    "r"
+   ],
+   "note": "the enclitic -mele taken off, the infinitive's -e back",
+   "class": "clitic",
+   "safe": true,
+   "label": "{stem}, with -mele",
+   "min_stem_length": 3
+  },
+  {
+   "suffix": "mele",
+   "add": "re",
+   "after": [
+    "a"
+   ],
+   "note": "the enclitic -mele taken off an imperative, its -re put on",
+   "class": "clitic",
+   "safe": true,
+   "label": "{stem}, with -mele",
+   "min_stem_length": 4
+  },
+  {
+   "suffix": "mele",
+   "add": "",
+   "note": "the enclitic -mele taken off a gerund",
+   "class": "clitic",
+   "safe": true,
+   "label": "{stem}, with -mele",
+   "min_stem_length": 5,
+   "after": [
+    "ndo"
+   ]
+  },
+  {
+   "suffix": "telo",
+   "add": "e",
+   "after": [
+    "r"
+   ],
+   "note": "the enclitic -telo taken off, the infinitive's -e back",
+   "class": "clitic",
+   "safe": true,
+   "label": "{stem}, with -telo",
+   "min_stem_length": 3
+  },
+  {
+   "suffix": "telo",
+   "add": "re",
+   "after": [
+    "a"
+   ],
+   "note": "the enclitic -telo taken off an imperative, its -re put on",
+   "class": "clitic",
+   "safe": true,
+   "label": "{stem}, with -telo",
+   "min_stem_length": 4
+  },
+  {
+   "suffix": "telo",
+   "add": "",
+   "note": "the enclitic -telo taken off a gerund",
+   "class": "clitic",
+   "safe": true,
+   "label": "{stem}, with -telo",
+   "min_stem_length": 5,
+   "after": [
+    "ndo"
+   ]
+  },
+  {
+   "suffix": "tela",
+   "add": "e",
+   "after": [
+    "r"
+   ],
+   "note": "the enclitic -tela taken off, the infinitive's -e back",
+   "class": "clitic",
+   "safe": true,
+   "label": "{stem}, with -tela",
+   "min_stem_length": 3
+  },
+  {
+   "suffix": "tela",
+   "add": "re",
+   "after": [
+    "a"
+   ],
+   "note": "the enclitic -tela taken off an imperative, its -re put on",
+   "class": "clitic",
+   "safe": true,
+   "label": "{stem}, with -tela",
+   "min_stem_length": 4
+  },
+  {
+   "suffix": "tela",
+   "add": "",
+   "note": "the enclitic -tela taken off a gerund",
+   "class": "clitic",
+   "safe": true,
+   "label": "{stem}, with -tela",
+   "min_stem_length": 5,
+   "after": [
+    "ndo"
+   ]
+  },
+  {
+   "suffix": "celo",
+   "add": "e",
+   "after": [
+    "r"
+   ],
+   "note": "the enclitic -celo taken off, the infinitive's -e back",
+   "class": "clitic",
+   "safe": true,
+   "label": "{stem}, with -celo",
+   "min_stem_length": 3
+  },
+  {
+   "suffix": "celo",
+   "add": "re",
+   "after": [
+    "a"
+   ],
+   "note": "the enclitic -celo taken off an imperative, its -re put on",
+   "class": "clitic",
+   "safe": true,
+   "label": "{stem}, with -celo",
+   "min_stem_length": 4
+  },
+  {
+   "suffix": "celo",
+   "add": "",
+   "note": "the enclitic -celo taken off a gerund",
+   "class": "clitic",
+   "safe": true,
+   "label": "{stem}, with -celo",
+   "min_stem_length": 5,
+   "after": [
+    "ndo"
+   ]
+  },
+  {
+   "suffix": "cela",
+   "add": "e",
+   "after": [
+    "r"
+   ],
+   "note": "the enclitic -cela taken off, the infinitive's -e back",
+   "class": "clitic",
+   "safe": true,
+   "label": "{stem}, with -cela",
+   "min_stem_length": 3
+  },
+  {
+   "suffix": "cela",
+   "add": "re",
+   "after": [
+    "a"
+   ],
+   "note": "the enclitic -cela taken off an imperative, its -re put on",
+   "class": "clitic",
+   "safe": true,
+   "label": "{stem}, with -cela",
+   "min_stem_length": 4
+  },
+  {
+   "suffix": "cela",
+   "add": "",
+   "note": "the enclitic -cela taken off a gerund",
+   "class": "clitic",
+   "safe": true,
+   "label": "{stem}, with -cela",
+   "min_stem_length": 5,
+   "after": [
+    "ndo"
+   ]
+  },
+  {
+   "suffix": "velo",
+   "add": "e",
+   "after": [
+    "r"
+   ],
+   "note": "the enclitic -velo taken off, the infinitive's -e back",
+   "class": "clitic",
+   "safe": true,
+   "label": "{stem}, with -velo",
+   "min_stem_length": 3
+  },
+  {
+   "suffix": "velo",
+   "add": "re",
+   "after": [
+    "a"
+   ],
+   "note": "the enclitic -velo taken off an imperative, its -re put on",
+   "class": "clitic",
+   "safe": true,
+   "label": "{stem}, with -velo",
+   "min_stem_length": 4
+  },
+  {
+   "suffix": "velo",
+   "add": "",
+   "note": "the enclitic -velo taken off a gerund",
+   "class": "clitic",
+   "safe": true,
+   "label": "{stem}, with -velo",
+   "min_stem_length": 5,
+   "after": [
+    "ndo"
+   ]
+  },
+  {
+   "suffix": "sene",
+   "add": "e",
+   "after": [
+    "r"
+   ],
+   "note": "the enclitic -sene taken off, the infinitive's -e back",
+   "class": "clitic",
+   "safe": true,
+   "label": "{stem}, with -sene",
+   "min_stem_length": 3
+  },
+  {
+   "suffix": "sene",
+   "add": "re",
+   "after": [
+    "a"
+   ],
+   "note": "the enclitic -sene taken off an imperative, its -re put on",
+   "class": "clitic",
+   "safe": true,
+   "label": "{stem}, with -sene",
+   "min_stem_length": 4
+  },
+  {
+   "suffix": "sene",
+   "add": "",
+   "note": "the enclitic -sene taken off a gerund",
+   "class": "clitic",
+   "safe": true,
+   "label": "{stem}, with -sene",
+   "min_stem_length": 5,
+   "after": [
+    "ndo"
+   ]
+  },
+  {
+   "suffix": "selo",
+   "add": "e",
+   "after": [
+    "r"
+   ],
+   "note": "the enclitic -selo taken off, the infinitive's -e back",
+   "class": "clitic",
+   "safe": true,
+   "label": "{stem}, with -selo",
+   "min_stem_length": 3
+  },
+  {
+   "suffix": "selo",
+   "add": "re",
+   "after": [
+    "a"
+   ],
+   "note": "the enclitic -selo taken off an imperative, its -re put on",
+   "class": "clitic",
+   "safe": true,
+   "label": "{stem}, with -selo",
+   "min_stem_length": 4
+  },
+  {
+   "suffix": "selo",
+   "add": "",
+   "note": "the enclitic -selo taken off a gerund",
+   "class": "clitic",
+   "safe": true,
+   "label": "{stem}, with -selo",
+   "min_stem_length": 5,
+   "after": [
+    "ndo"
+   ]
+  },
+  {
+   "suffix": "sela",
+   "add": "e",
+   "after": [
+    "r"
+   ],
+   "note": "the enclitic -sela taken off, the infinitive's -e back",
+   "class": "clitic",
+   "safe": true,
+   "label": "{stem}, with -sela",
+   "min_stem_length": 3
+  },
+  {
+   "suffix": "sela",
+   "add": "re",
+   "after": [
+    "a"
+   ],
+   "note": "the enclitic -sela taken off an imperative, its -re put on",
+   "class": "clitic",
+   "safe": true,
+   "label": "{stem}, with -sela",
+   "min_stem_length": 4
+  },
+  {
+   "suffix": "sela",
+   "add": "",
+   "note": "the enclitic -sela taken off a gerund",
+   "class": "clitic",
+   "safe": true,
+   "label": "{stem}, with -sela",
+   "min_stem_length": 5,
+   "after": [
+    "ndo"
+   ]
+  },
+  {
+   "prefix": "gl'",
+   "note": "the elided gl' taken off",
+   "class": "elision",
+   "safe": true,
+   "label": "{stem}, after gl'"
+  },
+  {
+   "prefix": "gl’",
+   "note": "the elided gl' taken off",
+   "class": "elision",
+   "safe": true,
+   "label": "{stem}, after gl'"
+  },
+  {
+   "suffix": "gli",
+   "add": "e",
+   "after": [
+    "r"
+   ],
+   "note": "the enclitic -gli taken off, the infinitive's -e back",
+   "class": "clitic",
+   "safe": true,
+   "label": "{stem}, with -gli",
+   "min_stem_length": 3
+  },
+  {
+   "suffix": "gli",
+   "add": "re",
+   "after": [
+    "a"
+   ],
+   "note": "the enclitic -gli taken off an imperative, its -re put on",
+   "class": "clitic",
+   "safe": true,
+   "label": "{stem}, with -gli",
+   "min_stem_length": 4
+  },
+  {
+   "suffix": "gli",
+   "add": "",
+   "note": "the enclitic -gli taken off a gerund",
+   "class": "clitic",
+   "safe": true,
+   "label": "{stem}, with -gli",
+   "min_stem_length": 5,
+   "after": [
+    "ndo"
+   ]
+  },
+  {
+   "suffix": "'è",
+   "add": "a",
+   "note": "the elided word before è, its -a back",
+   "class": "elision",
+   "safe": false,
+   "label": "{stem}, before è",
+   "terminal": true
+  },
+  {
+   "suffix": "'è",
+   "add": "e",
+   "note": "the elided word before è, its -e back",
+   "class": "elision",
+   "safe": false,
+   "label": "{stem}, before è",
+   "terminal": true
+  },
+  {
+   "suffix": "'è",
+   "add": "o",
+   "note": "the elided word before è, its -o back",
+   "class": "elision",
+   "safe": false,
+   "label": "{stem}, before è",
+   "terminal": true
+  },
+  {
+   "suffix": "’è",
+   "add": "a",
+   "note": "the elided word before è, its -a back",
+   "class": "elision",
+   "safe": false,
+   "label": "{stem}, before è",
+   "terminal": true
+  },
+  {
+   "suffix": "’è",
+   "add": "e",
+   "note": "the elided word before è, its -e back",
+   "class": "elision",
+   "safe": false,
+   "label": "{stem}, before è",
+   "terminal": true
+  },
+  {
+   "suffix": "’è",
+   "add": "o",
+   "note": "the elided word before è, its -o back",
+   "class": "elision",
+   "safe": false,
+   "label": "{stem}, before è",
+   "terminal": true
+  },
+  {
+   "suffix": "lo",
+   "add": "e",
+   "after": [
+    "r"
+   ],
+   "note": "the enclitic -lo taken off, the infinitive's -e back",
+   "class": "clitic",
+   "safe": true,
+   "label": "{stem}, with -lo",
+   "min_stem_length": 3
+  },
+  {
+   "suffix": "lo",
+   "add": "re",
+   "after": [
+    "a"
+   ],
+   "note": "the enclitic -lo taken off an imperative, its -re put on",
+   "class": "clitic",
+   "safe": true,
+   "label": "{stem}, with -lo",
+   "min_stem_length": 4
+  },
+  {
+   "suffix": "lo",
+   "add": "",
+   "note": "the enclitic -lo taken off a gerund",
+   "class": "clitic",
+   "safe": true,
+   "label": "{stem}, with -lo",
+   "min_stem_length": 5,
+   "after": [
+    "ndo"
+   ]
+  },
+  {
+   "suffix": "la",
+   "add": "e",
+   "after": [
+    "r"
+   ],
+   "note": "the enclitic -la taken off, the infinitive's -e back",
+   "class": "clitic",
+   "safe": true,
+   "label": "{stem}, with -la",
+   "min_stem_length": 3
+  },
+  {
+   "suffix": "la",
+   "add": "re",
+   "after": [
+    "a"
+   ],
+   "note": "the enclitic -la taken off an imperative, its -re put on",
+   "class": "clitic",
+   "safe": true,
+   "label": "{stem}, with -la",
+   "min_stem_length": 4
+  },
+  {
+   "suffix": "la",
+   "add": "",
+   "note": "the enclitic -la taken off a gerund",
+   "class": "clitic",
+   "safe": true,
+   "label": "{stem}, with -la",
+   "min_stem_length": 5,
+   "after": [
+    "ndo"
+   ]
+  },
+  {
+   "suffix": "li",
+   "add": "e",
+   "after": [
+    "r"
+   ],
+   "note": "the enclitic -li taken off, the infinitive's -e back",
+   "class": "clitic",
+   "safe": true,
+   "label": "{stem}, with -li",
+   "min_stem_length": 3
+  },
+  {
+   "suffix": "li",
+   "add": "re",
+   "after": [
+    "a"
+   ],
+   "note": "the enclitic -li taken off an imperative, its -re put on",
+   "class": "clitic",
+   "safe": true,
+   "label": "{stem}, with -li",
+   "min_stem_length": 4
+  },
+  {
+   "suffix": "li",
+   "add": "",
+   "note": "the enclitic -li taken off a gerund",
+   "class": "clitic",
+   "safe": true,
+   "label": "{stem}, with -li",
+   "min_stem_length": 5,
+   "after": [
+    "ndo"
+   ]
+  },
+  {
+   "suffix": "le",
+   "add": "e",
+   "after": [
+    "r"
+   ],
+   "note": "the enclitic -le taken off, the infinitive's -e back",
+   "class": "clitic",
+   "safe": true,
+   "label": "{stem}, with -le",
+   "min_stem_length": 3
+  },
+  {
+   "suffix": "le",
+   "add": "re",
+   "after": [
+    "a"
+   ],
+   "note": "the enclitic -le taken off an imperative, its -re put on",
+   "class": "clitic",
+   "safe": true,
+   "label": "{stem}, with -le",
+   "min_stem_length": 4
+  },
+  {
+   "suffix": "le",
+   "add": "",
+   "note": "the enclitic -le taken off a gerund",
+   "class": "clitic",
+   "safe": true,
+   "label": "{stem}, with -le",
+   "min_stem_length": 5,
+   "after": [
+    "ndo"
+   ]
+  },
+  {
+   "suffix": "ne",
+   "add": "e",
+   "after": [
+    "r"
+   ],
+   "note": "the enclitic -ne taken off, the infinitive's -e back",
+   "class": "clitic",
+   "safe": true,
+   "label": "{stem}, with -ne",
+   "min_stem_length": 3
+  },
+  {
+   "suffix": "ne",
+   "add": "re",
+   "after": [
+    "a"
+   ],
+   "note": "the enclitic -ne taken off an imperative, its -re put on",
+   "class": "clitic",
+   "safe": true,
+   "label": "{stem}, with -ne",
+   "min_stem_length": 4
+  },
+  {
+   "suffix": "ne",
+   "add": "",
+   "note": "the enclitic -ne taken off a gerund",
+   "class": "clitic",
+   "safe": true,
+   "label": "{stem}, with -ne",
+   "min_stem_length": 5,
+   "after": [
+    "ndo"
+   ]
+  },
+  {
+   "suffix": "mi",
+   "add": "e",
+   "after": [
+    "r"
+   ],
+   "note": "the enclitic -mi taken off, the infinitive's -e back",
+   "class": "clitic",
+   "safe": true,
+   "label": "{stem}, with -mi",
+   "min_stem_length": 3
+  },
+  {
+   "suffix": "mi",
+   "add": "re",
+   "after": [
+    "a"
+   ],
+   "note": "the enclitic -mi taken off an imperative, its -re put on",
+   "class": "clitic",
+   "safe": true,
+   "label": "{stem}, with -mi",
+   "min_stem_length": 4
+  },
+  {
+   "suffix": "mi",
+   "add": "",
+   "note": "the enclitic -mi taken off a gerund",
+   "class": "clitic",
+   "safe": true,
+   "label": "{stem}, with -mi",
+   "min_stem_length": 5,
+   "after": [
+    "ndo"
+   ]
+  },
+  {
+   "suffix": "ti",
+   "add": "e",
+   "after": [
+    "r"
+   ],
+   "note": "the enclitic -ti taken off, the infinitive's -e back",
+   "class": "clitic",
+   "safe": true,
+   "label": "{stem}, with -ti",
+   "min_stem_length": 3
+  },
+  {
+   "suffix": "ti",
+   "add": "re",
+   "after": [
+    "a"
+   ],
+   "note": "the enclitic -ti taken off an imperative, its -re put on",
+   "class": "clitic",
+   "safe": true,
+   "label": "{stem}, with -ti",
+   "min_stem_length": 4
+  },
+  {
+   "suffix": "ti",
+   "add": "",
+   "note": "the enclitic -ti taken off a gerund",
+   "class": "clitic",
+   "safe": true,
+   "label": "{stem}, with -ti",
+   "min_stem_length": 5,
+   "after": [
+    "ndo"
+   ]
+  },
+  {
+   "suffix": "ci",
+   "add": "e",
+   "after": [
+    "r"
+   ],
+   "note": "the enclitic -ci taken off, the infinitive's -e back",
+   "class": "clitic",
+   "safe": true,
+   "label": "{stem}, with -ci",
+   "min_stem_length": 3
+  },
+  {
+   "suffix": "ci",
+   "add": "re",
+   "after": [
+    "a"
+   ],
+   "note": "the enclitic -ci taken off an imperative, its -re put on",
+   "class": "clitic",
+   "safe": true,
+   "label": "{stem}, with -ci",
+   "min_stem_length": 4
+  },
+  {
+   "suffix": "ci",
+   "add": "",
+   "note": "the enclitic -ci taken off a gerund",
+   "class": "clitic",
+   "safe": true,
+   "label": "{stem}, with -ci",
+   "min_stem_length": 5,
+   "after": [
+    "ndo"
+   ]
+  },
+  {
+   "suffix": "vi",
+   "add": "e",
+   "after": [
+    "r"
+   ],
+   "note": "the enclitic -vi taken off, the infinitive's -e back",
+   "class": "clitic",
+   "safe": true,
+   "label": "{stem}, with -vi",
+   "min_stem_length": 3
+  },
+  {
+   "suffix": "vi",
+   "add": "re",
+   "after": [
+    "a"
+   ],
+   "note": "the enclitic -vi taken off an imperative, its -re put on",
+   "class": "clitic",
+   "safe": true,
+   "label": "{stem}, with -vi",
+   "min_stem_length": 4
+  },
+  {
+   "suffix": "vi",
+   "add": "",
+   "note": "the enclitic -vi taken off a gerund",
+   "class": "clitic",
+   "safe": true,
+   "label": "{stem}, with -vi",
+   "min_stem_length": 5,
+   "after": [
+    "ndo"
+   ]
+  },
+  {
+   "suffix": "si",
+   "add": "e",
+   "after": [
+    "r"
+   ],
+   "note": "the enclitic -si taken off, the infinitive's -e back",
+   "class": "clitic",
+   "safe": true,
+   "label": "{stem}, with -si",
+   "min_stem_length": 3
+  },
+  {
+   "suffix": "si",
+   "add": "re",
+   "after": [
+    "a"
+   ],
+   "note": "the enclitic -si taken off an imperative, its -re put on",
+   "class": "clitic",
+   "safe": true,
+   "label": "{stem}, with -si",
+   "min_stem_length": 4
+  },
+  {
+   "suffix": "si",
+   "add": "",
+   "note": "the enclitic -si taken off a gerund",
+   "class": "clitic",
+   "safe": true,
+   "label": "{stem}, with -si",
+   "min_stem_length": 5,
+   "after": [
+    "ndo"
+   ]
+  }
+ ],
+ "_reduce": "Each affix carries class, safe (a source may reduce by it where another source holds the word), label (shown, {stem}) and, where it matters, slot (forms lane, 12-25): the present rules kept as they behave, safe only where the forms lane's read rule behaves the same; the clitic classes added.",
+ "max_peel": 2
 }
