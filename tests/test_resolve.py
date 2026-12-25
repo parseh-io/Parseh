@@ -1335,3 +1335,44 @@ class TheComparativeOfAnAdjective(Own):
         self.assertEqual(self.heads("بدتر"), ["بد"])
         self.assertEqual(self.heads("بدترین"), ["بد"])
         self.assertEqual(self.heads("کمتر"), ["کم"])
+
+
+class TheShortImperativesOfItalian(Own):
+    """M22 (the fresh unanswered sample of seed 1233): Italian da', di', fa', sta', va' double the consonant of the
+    clitic they take, and the doubled clitic comes off with the verb put back: dille dire, dacci dare, fattene fare,
+    stammi stare, vattene andare (through va', a form row).  A word written so that is a word of its own is found as
+    itself first: dalle, valle."""
+
+    def setUp(self):
+        super().setUp()
+        import analyzer
+        p = mock.patch.object(analyzer, "available", return_value=False)
+        p.start()
+        self.addCleanup(p.stop)
+        resolve._LEMMAS.clear()
+        w = owndict.Writer(owndict.path_for("it.wiktionary"), "it")
+        for word, pos in (("dire", "verb"), ("dare", "noun"), ("dare", "verb"), ("fare", "noun"), ("fare", "verb"), ("stare", "verb"),
+                          ("andare", "verb"), ("dalle", "adp"), ("valle", "noun")):
+            w.add({"word": word, "pos": pos, "senses": [sense("Senso.")]})
+        w.form("va'", "andare", ["imperative"])
+        w.close({"name": "Italian Wiktionary", "rules": "3", "language": "it"})
+
+    def heads(self, form):
+        with mock.patch.object(resolve, "_engine", return_value=[]):
+            return [c["headword"] for c in resolve.find("it", form, sources=["it.wiktionary"])][:1]
+
+    def test_the_verb_not_its_homograph_noun(self):
+        # dare and fare are nouns too (il dare e l'avere): the imperative's clitic leaves the verb only
+        with mock.patch.object(resolve, "_engine", return_value=[]):
+            got = [resolve._pos_of("own", owndict._open("it")[0][1], c, None)
+                   for c in resolve.find("it", "dacci", sources=["it.wiktionary"])]
+        self.assertEqual(set(got), {"verb"})
+
+    def test_the_doubled_clitic_off_and_the_verb_back(self):
+        for form, verb in (("dille", "dire"), ("dacci", "dare"), ("fattene", "fare"), ("stammi", "stare"),
+                           ("vattene", "andare"), ("digli", "dire"), ("fallo", "fare")):
+            self.assertEqual(self.heads(form), [verb], form)
+
+    def test_a_word_of_its_own_first(self):
+        self.assertEqual(self.heads("dalle"), ["dalle"])
+        self.assertEqual(self.heads("valle"), ["valle"])

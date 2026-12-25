@@ -4624,6 +4624,1137 @@
    "after": [
     "ndo"
    ]
+  },
+  {
+   "suffix": "mmi",
+   "begins": [
+    "da",
+    "di",
+    "fa",
+    "sta"
+   ],
+   "after": [
+    "da",
+    "di",
+    "fa",
+    "sta"
+   ],
+   "add": "re",
+   "pos": [
+    "verb"
+   ],
+   "terminal": true,
+   "note": "the clitic of a short imperative (da', di', fa', sta') taken off, the infinitive's -re put back",
+   "class": "other",
+   "safe": true,
+   "label": "{stem}, with -mmi taken off"
+  },
+  {
+   "suffix": "mmi",
+   "begins": [
+    "va"
+   ],
+   "after": [
+    "va"
+   ],
+   "add": "'",
+   "terminal": true,
+   "note": "the clitic of the short imperative va' taken off, its apostrophe put back",
+   "class": "other",
+   "safe": true,
+   "label": "{stem}, with -mmi taken off"
+  },
+  {
+   "suffix": "tti",
+   "begins": [
+    "da",
+    "di",
+    "fa",
+    "sta"
+   ],
+   "after": [
+    "da",
+    "di",
+    "fa",
+    "sta"
+   ],
+   "add": "re",
+   "pos": [
+    "verb"
+   ],
+   "terminal": true,
+   "note": "the clitic of a short imperative (da', di', fa', sta') taken off, the infinitive's -re put back",
+   "class": "other",
+   "safe": true,
+   "label": "{stem}, with -tti taken off"
+  },
+  {
+   "suffix": "tti",
+   "begins": [
+    "va"
+   ],
+   "after": [
+    "va"
+   ],
+   "add": "'",
+   "terminal": true,
+   "note": "the clitic of the short imperative va' taken off, its apostrophe put back",
+   "class": "other",
+   "safe": true,
+   "label": "{stem}, with -tti taken off"
+  },
+  {
+   "suffix": "cci",
+   "begins": [
+    "da",
+    "di",
+    "fa",
+    "sta"
+   ],
+   "after": [
+    "da",
+    "di",
+    "fa",
+    "sta"
+   ],
+   "add": "re",
+   "pos": [
+    "verb"
+   ],
+   "terminal": true,
+   "note": "the clitic of a short imperative (da', di', fa', sta') taken off, the infinitive's -re put back",
+   "class": "other",
+   "safe": true,
+   "label": "{stem}, with -cci taken off"
+  },
+  {
+   "suffix": "cci",
+   "begins": [
+    "va"
+   ],
+   "after": [
+    "va"
+   ],
+   "add": "'",
+   "terminal": true,
+   "note": "the clitic of the short imperative va' taken off, its apostrophe put back",
+   "class": "other",
+   "safe": true,
+   "label": "{stem}, with -cci taken off"
+  },
+  {
+   "suffix": "vvi",
+   "begins": [
+    "da",
+    "di",
+    "fa",
+    "sta"
+   ],
+   "after": [
+    "da",
+    "di",
+    "fa",
+    "sta"
+   ],
+   "add": "re",
+   "pos": [
+    "verb"
+   ],
+   "terminal": true,
+   "note": "the clitic of a short imperative (da', di', fa', sta') taken off, the infinitive's -re put back",
+   "class": "other",
+   "safe": true,
+   "label": "{stem}, with -vvi taken off"
+  },
+  {
+   "suffix": "vvi",
+   "begins": [
+    "va"
+   ],
+   "after": [
+    "va"
+   ],
+   "add": "'",
+   "terminal": true,
+   "note": "the clitic of the short imperative va' taken off, its apostrophe put back",
+   "class": "other",
+   "safe": true,
+   "label": "{stem}, with -vvi taken off"
+  },
+  {
+   "suffix": "lla",
+   "begins": [
+    "da",
+    "di",
+    "fa",
+    "sta"
+   ],
+   "after": [
+    "da",
+    "di",
+    "fa",
+    "sta"
+   ],
+   "add": "re",
+   "pos": [
+    "verb"
+   ],
+   "terminal": true,
+   "note": "the clitic of a short imperative (da', di', fa', sta') taken off, the infinitive's -re put back",
+   "class": "other",
+   "safe": true,
+   "label": "{stem}, with -lla taken off"
+  },
+  {
+   "suffix": "lla",
+   "begins": [
+    "va"
+   ],
+   "after": [
+    "va"
+   ],
+   "add": "'",
+   "terminal": true,
+   "note": "the clitic of the short imperative va' taken off, its apostrophe put back",
+   "class": "other",
+   "safe": true,
+   "label": "{stem}, with -lla taken off"
+  },
+  {
+   "suffix": "llo",
+   "begins": [
+    "da",
+    "di",
+    "fa",
+    "sta"
+   ],
+   "after": [
+    "da",
+    "di",
+    "fa",
+    "sta"
+   ],
+   "add": "re",
+   "pos": [
+    "verb"
+   ],
+   "terminal": true,
+   "note": "the clitic of a short imperative (da', di', fa', sta') taken off, the infinitive's -re put back",
+   "class": "other",
+   "safe": true,
+   "label": "{stem}, with -llo taken off"
+  },
+  {
+   "suffix": "llo",
+   "begins": [
+    "va"
+   ],
+   "after": [
+    "va"
+   ],
+   "add": "'",
+   "terminal": true,
+   "note": "the clitic of the short imperative va' taken off, its apostrophe put back",
+   "class": "other",
+   "safe": true,
+   "label": "{stem}, with -llo taken off"
+  },
+  {
+   "suffix": "lli",
+   "begins": [
+    "da",
+    "di",
+    "fa",
+    "sta"
+   ],
+   "after": [
+    "da",
+    "di",
+    "fa",
+    "sta"
+   ],
+   "add": "re",
+   "pos": [
+    "verb"
+   ],
+   "terminal": true,
+   "note": "the clitic of a short imperative (da', di', fa', sta') taken off, the infinitive's -re put back",
+   "class": "other",
+   "safe": true,
+   "label": "{stem}, with -lli taken off"
+  },
+  {
+   "suffix": "lli",
+   "begins": [
+    "va"
+   ],
+   "after": [
+    "va"
+   ],
+   "add": "'",
+   "terminal": true,
+   "note": "the clitic of the short imperative va' taken off, its apostrophe put back",
+   "class": "other",
+   "safe": true,
+   "label": "{stem}, with -lli taken off"
+  },
+  {
+   "suffix": "lle",
+   "begins": [
+    "da",
+    "di",
+    "fa",
+    "sta"
+   ],
+   "after": [
+    "da",
+    "di",
+    "fa",
+    "sta"
+   ],
+   "add": "re",
+   "pos": [
+    "verb"
+   ],
+   "terminal": true,
+   "note": "the clitic of a short imperative (da', di', fa', sta') taken off, the infinitive's -re put back",
+   "class": "other",
+   "safe": true,
+   "label": "{stem}, with -lle taken off"
+  },
+  {
+   "suffix": "lle",
+   "begins": [
+    "va"
+   ],
+   "after": [
+    "va"
+   ],
+   "add": "'",
+   "terminal": true,
+   "note": "the clitic of the short imperative va' taken off, its apostrophe put back",
+   "class": "other",
+   "safe": true,
+   "label": "{stem}, with -lle taken off"
+  },
+  {
+   "suffix": "nne",
+   "begins": [
+    "da",
+    "di",
+    "fa",
+    "sta"
+   ],
+   "after": [
+    "da",
+    "di",
+    "fa",
+    "sta"
+   ],
+   "add": "re",
+   "pos": [
+    "verb"
+   ],
+   "terminal": true,
+   "note": "the clitic of a short imperative (da', di', fa', sta') taken off, the infinitive's -re put back",
+   "class": "other",
+   "safe": true,
+   "label": "{stem}, with -nne taken off"
+  },
+  {
+   "suffix": "nne",
+   "begins": [
+    "va"
+   ],
+   "after": [
+    "va"
+   ],
+   "add": "'",
+   "terminal": true,
+   "note": "the clitic of the short imperative va' taken off, its apostrophe put back",
+   "class": "other",
+   "safe": true,
+   "label": "{stem}, with -nne taken off"
+  },
+  {
+   "suffix": "gli",
+   "begins": [
+    "da",
+    "di",
+    "fa",
+    "sta"
+   ],
+   "after": [
+    "da",
+    "di",
+    "fa",
+    "sta"
+   ],
+   "add": "re",
+   "pos": [
+    "verb"
+   ],
+   "terminal": true,
+   "note": "the clitic of a short imperative (da', di', fa', sta') taken off, the infinitive's -re put back",
+   "class": "other",
+   "safe": true,
+   "label": "{stem}, with -gli taken off"
+  },
+  {
+   "suffix": "gli",
+   "begins": [
+    "va"
+   ],
+   "after": [
+    "va"
+   ],
+   "add": "'",
+   "terminal": true,
+   "note": "the clitic of the short imperative va' taken off, its apostrophe put back",
+   "class": "other",
+   "safe": true,
+   "label": "{stem}, with -gli taken off"
+  },
+  {
+   "suffix": "ttene",
+   "begins": [
+    "da",
+    "di",
+    "fa",
+    "sta"
+   ],
+   "after": [
+    "da",
+    "di",
+    "fa",
+    "sta"
+   ],
+   "add": "re",
+   "pos": [
+    "verb"
+   ],
+   "terminal": true,
+   "note": "the clitic of a short imperative (da', di', fa', sta') taken off, the infinitive's -re put back",
+   "class": "other",
+   "safe": true,
+   "label": "{stem}, with -ttene taken off"
+  },
+  {
+   "suffix": "ttene",
+   "begins": [
+    "va"
+   ],
+   "after": [
+    "va"
+   ],
+   "add": "'",
+   "terminal": true,
+   "note": "the clitic of the short imperative va' taken off, its apostrophe put back",
+   "class": "other",
+   "safe": true,
+   "label": "{stem}, with -ttene taken off"
+  },
+  {
+   "suffix": "ccene",
+   "begins": [
+    "da",
+    "di",
+    "fa",
+    "sta"
+   ],
+   "after": [
+    "da",
+    "di",
+    "fa",
+    "sta"
+   ],
+   "add": "re",
+   "pos": [
+    "verb"
+   ],
+   "terminal": true,
+   "note": "the clitic of a short imperative (da', di', fa', sta') taken off, the infinitive's -re put back",
+   "class": "other",
+   "safe": true,
+   "label": "{stem}, with -ccene taken off"
+  },
+  {
+   "suffix": "ccene",
+   "begins": [
+    "va"
+   ],
+   "after": [
+    "va"
+   ],
+   "add": "'",
+   "terminal": true,
+   "note": "the clitic of the short imperative va' taken off, its apostrophe put back",
+   "class": "other",
+   "safe": true,
+   "label": "{stem}, with -ccene taken off"
+  },
+  {
+   "suffix": "mmene",
+   "begins": [
+    "da",
+    "di",
+    "fa",
+    "sta"
+   ],
+   "after": [
+    "da",
+    "di",
+    "fa",
+    "sta"
+   ],
+   "add": "re",
+   "pos": [
+    "verb"
+   ],
+   "terminal": true,
+   "note": "the clitic of a short imperative (da', di', fa', sta') taken off, the infinitive's -re put back",
+   "class": "other",
+   "safe": true,
+   "label": "{stem}, with -mmene taken off"
+  },
+  {
+   "suffix": "mmene",
+   "begins": [
+    "va"
+   ],
+   "after": [
+    "va"
+   ],
+   "add": "'",
+   "terminal": true,
+   "note": "the clitic of the short imperative va' taken off, its apostrophe put back",
+   "class": "other",
+   "safe": true,
+   "label": "{stem}, with -mmene taken off"
+  },
+  {
+   "suffix": "vvene",
+   "begins": [
+    "da",
+    "di",
+    "fa",
+    "sta"
+   ],
+   "after": [
+    "da",
+    "di",
+    "fa",
+    "sta"
+   ],
+   "add": "re",
+   "pos": [
+    "verb"
+   ],
+   "terminal": true,
+   "note": "the clitic of a short imperative (da', di', fa', sta') taken off, the infinitive's -re put back",
+   "class": "other",
+   "safe": true,
+   "label": "{stem}, with -vvene taken off"
+  },
+  {
+   "suffix": "vvene",
+   "begins": [
+    "va"
+   ],
+   "after": [
+    "va"
+   ],
+   "add": "'",
+   "terminal": true,
+   "note": "the clitic of the short imperative va' taken off, its apostrophe put back",
+   "class": "other",
+   "safe": true,
+   "label": "{stem}, with -vvene taken off"
+  },
+  {
+   "suffix": "mmelo",
+   "begins": [
+    "da",
+    "di",
+    "fa",
+    "sta"
+   ],
+   "after": [
+    "da",
+    "di",
+    "fa",
+    "sta"
+   ],
+   "add": "re",
+   "pos": [
+    "verb"
+   ],
+   "terminal": true,
+   "note": "the clitic of a short imperative (da', di', fa', sta') taken off, the infinitive's -re put back",
+   "class": "other",
+   "safe": true,
+   "label": "{stem}, with -mmelo taken off"
+  },
+  {
+   "suffix": "mmelo",
+   "begins": [
+    "va"
+   ],
+   "after": [
+    "va"
+   ],
+   "add": "'",
+   "terminal": true,
+   "note": "the clitic of the short imperative va' taken off, its apostrophe put back",
+   "class": "other",
+   "safe": true,
+   "label": "{stem}, with -mmelo taken off"
+  },
+  {
+   "suffix": "mmela",
+   "begins": [
+    "da",
+    "di",
+    "fa",
+    "sta"
+   ],
+   "after": [
+    "da",
+    "di",
+    "fa",
+    "sta"
+   ],
+   "add": "re",
+   "pos": [
+    "verb"
+   ],
+   "terminal": true,
+   "note": "the clitic of a short imperative (da', di', fa', sta') taken off, the infinitive's -re put back",
+   "class": "other",
+   "safe": true,
+   "label": "{stem}, with -mmela taken off"
+  },
+  {
+   "suffix": "mmela",
+   "begins": [
+    "va"
+   ],
+   "after": [
+    "va"
+   ],
+   "add": "'",
+   "terminal": true,
+   "note": "the clitic of the short imperative va' taken off, its apostrophe put back",
+   "class": "other",
+   "safe": true,
+   "label": "{stem}, with -mmela taken off"
+  },
+  {
+   "suffix": "mmeli",
+   "begins": [
+    "da",
+    "di",
+    "fa",
+    "sta"
+   ],
+   "after": [
+    "da",
+    "di",
+    "fa",
+    "sta"
+   ],
+   "add": "re",
+   "pos": [
+    "verb"
+   ],
+   "terminal": true,
+   "note": "the clitic of a short imperative (da', di', fa', sta') taken off, the infinitive's -re put back",
+   "class": "other",
+   "safe": true,
+   "label": "{stem}, with -mmeli taken off"
+  },
+  {
+   "suffix": "mmeli",
+   "begins": [
+    "va"
+   ],
+   "after": [
+    "va"
+   ],
+   "add": "'",
+   "terminal": true,
+   "note": "the clitic of the short imperative va' taken off, its apostrophe put back",
+   "class": "other",
+   "safe": true,
+   "label": "{stem}, with -mmeli taken off"
+  },
+  {
+   "suffix": "mmele",
+   "begins": [
+    "da",
+    "di",
+    "fa",
+    "sta"
+   ],
+   "after": [
+    "da",
+    "di",
+    "fa",
+    "sta"
+   ],
+   "add": "re",
+   "pos": [
+    "verb"
+   ],
+   "terminal": true,
+   "note": "the clitic of a short imperative (da', di', fa', sta') taken off, the infinitive's -re put back",
+   "class": "other",
+   "safe": true,
+   "label": "{stem}, with -mmele taken off"
+  },
+  {
+   "suffix": "mmele",
+   "begins": [
+    "va"
+   ],
+   "after": [
+    "va"
+   ],
+   "add": "'",
+   "terminal": true,
+   "note": "the clitic of the short imperative va' taken off, its apostrophe put back",
+   "class": "other",
+   "safe": true,
+   "label": "{stem}, with -mmele taken off"
+  },
+  {
+   "suffix": "ttelo",
+   "begins": [
+    "da",
+    "di",
+    "fa",
+    "sta"
+   ],
+   "after": [
+    "da",
+    "di",
+    "fa",
+    "sta"
+   ],
+   "add": "re",
+   "pos": [
+    "verb"
+   ],
+   "terminal": true,
+   "note": "the clitic of a short imperative (da', di', fa', sta') taken off, the infinitive's -re put back",
+   "class": "other",
+   "safe": true,
+   "label": "{stem}, with -ttelo taken off"
+  },
+  {
+   "suffix": "ttelo",
+   "begins": [
+    "va"
+   ],
+   "after": [
+    "va"
+   ],
+   "add": "'",
+   "terminal": true,
+   "note": "the clitic of the short imperative va' taken off, its apostrophe put back",
+   "class": "other",
+   "safe": true,
+   "label": "{stem}, with -ttelo taken off"
+  },
+  {
+   "suffix": "ttela",
+   "begins": [
+    "da",
+    "di",
+    "fa",
+    "sta"
+   ],
+   "after": [
+    "da",
+    "di",
+    "fa",
+    "sta"
+   ],
+   "add": "re",
+   "pos": [
+    "verb"
+   ],
+   "terminal": true,
+   "note": "the clitic of a short imperative (da', di', fa', sta') taken off, the infinitive's -re put back",
+   "class": "other",
+   "safe": true,
+   "label": "{stem}, with -ttela taken off"
+  },
+  {
+   "suffix": "ttela",
+   "begins": [
+    "va"
+   ],
+   "after": [
+    "va"
+   ],
+   "add": "'",
+   "terminal": true,
+   "note": "the clitic of the short imperative va' taken off, its apostrophe put back",
+   "class": "other",
+   "safe": true,
+   "label": "{stem}, with -ttela taken off"
+  },
+  {
+   "suffix": "tteli",
+   "begins": [
+    "da",
+    "di",
+    "fa",
+    "sta"
+   ],
+   "after": [
+    "da",
+    "di",
+    "fa",
+    "sta"
+   ],
+   "add": "re",
+   "pos": [
+    "verb"
+   ],
+   "terminal": true,
+   "note": "the clitic of a short imperative (da', di', fa', sta') taken off, the infinitive's -re put back",
+   "class": "other",
+   "safe": true,
+   "label": "{stem}, with -tteli taken off"
+  },
+  {
+   "suffix": "tteli",
+   "begins": [
+    "va"
+   ],
+   "after": [
+    "va"
+   ],
+   "add": "'",
+   "terminal": true,
+   "note": "the clitic of the short imperative va' taken off, its apostrophe put back",
+   "class": "other",
+   "safe": true,
+   "label": "{stem}, with -tteli taken off"
+  },
+  {
+   "suffix": "ttele",
+   "begins": [
+    "da",
+    "di",
+    "fa",
+    "sta"
+   ],
+   "after": [
+    "da",
+    "di",
+    "fa",
+    "sta"
+   ],
+   "add": "re",
+   "pos": [
+    "verb"
+   ],
+   "terminal": true,
+   "note": "the clitic of a short imperative (da', di', fa', sta') taken off, the infinitive's -re put back",
+   "class": "other",
+   "safe": true,
+   "label": "{stem}, with -ttele taken off"
+  },
+  {
+   "suffix": "ttele",
+   "begins": [
+    "va"
+   ],
+   "after": [
+    "va"
+   ],
+   "add": "'",
+   "terminal": true,
+   "note": "the clitic of the short imperative va' taken off, its apostrophe put back",
+   "class": "other",
+   "safe": true,
+   "label": "{stem}, with -ttele taken off"
+  },
+  {
+   "suffix": "ccelo",
+   "begins": [
+    "da",
+    "di",
+    "fa",
+    "sta"
+   ],
+   "after": [
+    "da",
+    "di",
+    "fa",
+    "sta"
+   ],
+   "add": "re",
+   "pos": [
+    "verb"
+   ],
+   "terminal": true,
+   "note": "the clitic of a short imperative (da', di', fa', sta') taken off, the infinitive's -re put back",
+   "class": "other",
+   "safe": true,
+   "label": "{stem}, with -ccelo taken off"
+  },
+  {
+   "suffix": "ccelo",
+   "begins": [
+    "va"
+   ],
+   "after": [
+    "va"
+   ],
+   "add": "'",
+   "terminal": true,
+   "note": "the clitic of the short imperative va' taken off, its apostrophe put back",
+   "class": "other",
+   "safe": true,
+   "label": "{stem}, with -ccelo taken off"
+  },
+  {
+   "suffix": "ccela",
+   "begins": [
+    "da",
+    "di",
+    "fa",
+    "sta"
+   ],
+   "after": [
+    "da",
+    "di",
+    "fa",
+    "sta"
+   ],
+   "add": "re",
+   "pos": [
+    "verb"
+   ],
+   "terminal": true,
+   "note": "the clitic of a short imperative (da', di', fa', sta') taken off, the infinitive's -re put back",
+   "class": "other",
+   "safe": true,
+   "label": "{stem}, with -ccela taken off"
+  },
+  {
+   "suffix": "ccela",
+   "begins": [
+    "va"
+   ],
+   "after": [
+    "va"
+   ],
+   "add": "'",
+   "terminal": true,
+   "note": "the clitic of the short imperative va' taken off, its apostrophe put back",
+   "class": "other",
+   "safe": true,
+   "label": "{stem}, with -ccela taken off"
+  },
+  {
+   "suffix": "glielo",
+   "begins": [
+    "da",
+    "di",
+    "fa",
+    "sta"
+   ],
+   "after": [
+    "da",
+    "di",
+    "fa",
+    "sta"
+   ],
+   "add": "re",
+   "pos": [
+    "verb"
+   ],
+   "terminal": true,
+   "note": "the clitic of a short imperative (da', di', fa', sta') taken off, the infinitive's -re put back",
+   "class": "other",
+   "safe": true,
+   "label": "{stem}, with -glielo taken off"
+  },
+  {
+   "suffix": "glielo",
+   "begins": [
+    "va"
+   ],
+   "after": [
+    "va"
+   ],
+   "add": "'",
+   "terminal": true,
+   "note": "the clitic of the short imperative va' taken off, its apostrophe put back",
+   "class": "other",
+   "safe": true,
+   "label": "{stem}, with -glielo taken off"
+  },
+  {
+   "suffix": "gliela",
+   "begins": [
+    "da",
+    "di",
+    "fa",
+    "sta"
+   ],
+   "after": [
+    "da",
+    "di",
+    "fa",
+    "sta"
+   ],
+   "add": "re",
+   "pos": [
+    "verb"
+   ],
+   "terminal": true,
+   "note": "the clitic of a short imperative (da', di', fa', sta') taken off, the infinitive's -re put back",
+   "class": "other",
+   "safe": true,
+   "label": "{stem}, with -gliela taken off"
+  },
+  {
+   "suffix": "gliela",
+   "begins": [
+    "va"
+   ],
+   "after": [
+    "va"
+   ],
+   "add": "'",
+   "terminal": true,
+   "note": "the clitic of the short imperative va' taken off, its apostrophe put back",
+   "class": "other",
+   "safe": true,
+   "label": "{stem}, with -gliela taken off"
+  },
+  {
+   "suffix": "glieli",
+   "begins": [
+    "da",
+    "di",
+    "fa",
+    "sta"
+   ],
+   "after": [
+    "da",
+    "di",
+    "fa",
+    "sta"
+   ],
+   "add": "re",
+   "pos": [
+    "verb"
+   ],
+   "terminal": true,
+   "note": "the clitic of a short imperative (da', di', fa', sta') taken off, the infinitive's -re put back",
+   "class": "other",
+   "safe": true,
+   "label": "{stem}, with -glieli taken off"
+  },
+  {
+   "suffix": "glieli",
+   "begins": [
+    "va"
+   ],
+   "after": [
+    "va"
+   ],
+   "add": "'",
+   "terminal": true,
+   "note": "the clitic of the short imperative va' taken off, its apostrophe put back",
+   "class": "other",
+   "safe": true,
+   "label": "{stem}, with -glieli taken off"
+  },
+  {
+   "suffix": "gliele",
+   "begins": [
+    "da",
+    "di",
+    "fa",
+    "sta"
+   ],
+   "after": [
+    "da",
+    "di",
+    "fa",
+    "sta"
+   ],
+   "add": "re",
+   "pos": [
+    "verb"
+   ],
+   "terminal": true,
+   "note": "the clitic of a short imperative (da', di', fa', sta') taken off, the infinitive's -re put back",
+   "class": "other",
+   "safe": true,
+   "label": "{stem}, with -gliele taken off"
+  },
+  {
+   "suffix": "gliele",
+   "begins": [
+    "va"
+   ],
+   "after": [
+    "va"
+   ],
+   "add": "'",
+   "terminal": true,
+   "note": "the clitic of the short imperative va' taken off, its apostrophe put back",
+   "class": "other",
+   "safe": true,
+   "label": "{stem}, with -gliele taken off"
+  },
+  {
+   "suffix": "gliene",
+   "begins": [
+    "da",
+    "di",
+    "fa",
+    "sta"
+   ],
+   "after": [
+    "da",
+    "di",
+    "fa",
+    "sta"
+   ],
+   "add": "re",
+   "pos": [
+    "verb"
+   ],
+   "terminal": true,
+   "note": "the clitic of a short imperative (da', di', fa', sta') taken off, the infinitive's -re put back",
+   "class": "other",
+   "safe": true,
+   "label": "{stem}, with -gliene taken off"
+  },
+  {
+   "suffix": "gliene",
+   "begins": [
+    "va"
+   ],
+   "after": [
+    "va"
+   ],
+   "add": "'",
+   "terminal": true,
+   "note": "the clitic of the short imperative va' taken off, its apostrophe put back",
+   "class": "other",
+   "safe": true,
+   "label": "{stem}, with -gliene taken off"
   }
  ],
  "_reduce": "Each affix carries class, safe (a source may reduce by it where another source holds the word), label (shown, {stem}) and, where it matters, slot (forms lane, 12-25): the present rules kept as they behave, safe only where the forms lane's read rule behaves the same; the clitic classes added.",
