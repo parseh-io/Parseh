@@ -1,5 +1,5 @@
 {
-  "about": "Online dictionaries the Dictionary door may ask, one word on a person's press (docs/dictionary.md \"Online dictionaries\"). The owner's choice of 2026-12-25 (\"The recommended set\"): these four; Persian's Dehkhoda waits for his choice (its site answers a program with a CAPTCHA). A row: key, the language, the name shown, who made it, the credit, how to ask (kind: json | page | list), the address asked (ask, {word} the word, percent-encoded), the link to the word's own page (page), and what the reader looks for (read). Nothing here is fetched before a press, and nothing fetched leaves the install.",
+  "about": "Online dictionaries the Dictionary door may ask, one word on a person's press (docs/dictionary.md \"Online dictionaries\"). The owner's choice of 2026-12-25 (\"The recommended set\"): these four, and Persian's Dehkhoda read in the person's own browser (kind capture: its site answers a program with a browser check, so Parseh never asks it; the extension or the app reads the page the person opened, docs/dictionary.md \"Dehkhoda: the seam\"). A row: key, the language, the name shown, who made it, the credit, how to ask (kind: json | page | list | capture), the address asked (ask, {word} the word, percent-encoded), the link to the word's own page (page), and what the reader looks for (read). Nothing here is fetched before a press, and nothing fetched leaves the install.",
   "dicts": [
     {"key": "tdk", "lang": "tr", "name": "Güncel Türkçe Sözlük", "by": "Türk Dil Kurumu",
      "credit": "Güncel Türkçe Sözlük, Türk Dil Kurumu (sozluk.gov.tr)",
@@ -28,5 +28,10 @@
      "read": {"entry": "dictionary_seo-entry", "headword": "dictionary_seo-entry__headword", "pos": "dictionary_seo-entry__root",
               "item_in": "dictionary_seo-entry__senses", "label": "strong", "example_in": "dictionary_seo-entry__shawahid",
               "list_marker": "يوجد أكثر من مدخل مطابق", "list_link": "/dictionary/"}}
+,
+    {"key": "dehkhoda", "lang": "fa", "name": "لغت‌نامهٔ دهخدا", "by": "Dehkhoda Lexicon Institute, University of Tehran",
+     "credit": "Dehkhoda Dictionary, Dehkhoda Lexicon Institute, University of Tehran (dehkhoda.ut.ac.ir)",
+     "kind": "capture", "page": "https://dehkhoda.ut.ac.ir/en/dictionary/{word}",
+     "read": {"dictionary": ["لغت‌نامۀ دهخدا", "لغت‌نامهٔ دهخدا", "لغت‌نامه دهخدا"], "split": "||"}}
   ]
 }

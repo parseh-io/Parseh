@@ -860,7 +860,7 @@ def _q(h):
 
 
 GETS = ("langs", "search", "entry", "where", "follow", "copies", "copying", "online")
-POSTS = ("keep", "gloss", "send", "cancel", "copy", "stop", "ask", "online-switch")
+POSTS = ("keep", "gloss", "send", "cancel", "copy", "stop", "ask", "online-switch", "captured")
 
 
 def _api(h, method, what, glossed):
@@ -886,6 +886,19 @@ def _api(h, method, what, glossed):
     if what == "online-switch":
         import onlinedict
         return h.send_json({"ok": True, "on": onlinedict.set_switch(body.get("on") is not False)})
+    if what == "captured":
+        # a page the person opened in their own browser, read by the extension or the app (docs/dictionary.md,
+        # "Dehkhoda: the seam"): checked, read, kept; never fetched by the server
+        import onlinedict
+        if lang not in languages.LANGS:
+            return h.send_json({"ok": False, "error": "Which language?"}, 400)
+        code, key = base_code(lang), str(body.get("key") or "")
+        d = onlinedict.captured(code, key, body.get("capture"))
+        if d.get("state") == "entry":
+            d["ids"] = [onlinedict.entry_id(code, key, d.get("word") or "", None, k)
+                        for k in range(len(d.get("entries") or ()))]
+            d["id"] = d["ids"][0] if d["ids"] else ""
+        return h.send_json(dict(d, ok=True))
     if what in ("online", "ask"):
         import onlinedict
         if what == "online":
@@ -900,7 +913,12 @@ def _api(h, method, what, glossed):
                                  for k in range(len(kd.get("entries") or ()))]
                     kd["id"] = kd["ids"][0] if kd["ids"] else ""
                 out.append(dict(r, kept=kd))
-            return h.send_json({"ok": True, "on": onlinedict.switched_on(), "rows": out})
+            try:
+                import linkext
+                xpi = linkext.offer()
+            except Exception:           # noqa: BLE001  no signed extension here: none offered
+                xpi = None
+            return h.send_json({"ok": True, "on": onlinedict.switched_on(), "rows": out, "link_xpi": xpi})
         if lang not in languages.LANGS:
             return h.send_json({"ok": False, "error": "Which language?"}, 400)
         d = onlinedict.ask(base_code(lang), str(body.get("key") or ""), str(body.get("word") or ""),

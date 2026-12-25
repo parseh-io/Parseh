@@ -1,0 +1,165 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+"""Dehkhoda in the Dictionary door (a0.8.7, docs/dictionary.md "Dehkhoda: the seam"): a dictionary read in the
+person's own browser.  The server never asks the site; the extension or the app hands over the page the person
+opened, in ONE capture shape; the door checks it before keeping anything, reads it with one reader, and keeps it
+on the install like every online answer.  Fixtures are INVENTED, in the structure of the site's pages."""
+import json
+import os
+import shutil
+import sys
+import tempfile
+import unittest
+import urllib.parse
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, os.path.join(os.path.dirname(HERE), "lib"))
+sys.path.insert(0, HERE)
+
+import dictdoor                         # noqa: E402
+import dictdoor_harness                 # noqa: E402
+import lookup                           # noqa: E402
+import onlinedict                       # noqa: E402
+
+WORD = "قلمک"                           # an invented word
+URL = "https://dehkhoda.ut.ac.ir/en/dictionary/" + urllib.parse.quote(WORD)
+DH = "لغت‌نامۀ دهخدا"
+
+
+def block(key, body, dictionary=DH, pron="[ قَ لَ مَ ]", pos="اِ مصغر"):
+    return {"key": key, "dictionary": dictionary, "headword": WORD, "pron": pron, "source": "لغت‌نامه دهخدا",
+            "pos": pos, "body": body}
+
+
+def capture(blocks=None, state="entry", word=WORD, url=URL, summary=None):
+    c = {"state": state, "source": "dehkhoda", "word": word, "url": url, "content": None}
+    if state == "entry":
+        c["content"] = {"summary": summary, "blocks": blocks or []}
+    return c
+
+
+ONE = capture([block("900001", "[ قَ لَ مَ ] (اِ مصغر) قلمی خرد که بدان نویسند. (فرهنگ ساختگی). || "
+                              "نامی ساختگی برای گیاهی. (یادداشت ساختگی). || هر چیز باریک و دراز.")],
+              summary={"shown": 1, "total": 1})
+
+
+class Handler:
+    """Just what dictdoor._api reads and answers through."""
+    def __init__(self, body):
+        self.path, self.body, self.out = "/dictionary/api/captured", body, None
+
+    def _json_body(self):
+        return self.body
+
+    def send_json(self, d, status=200):
+        self.out = (status, d)
+
+    def _method_not_allowed(self):
+        self.out = (405, None)
+
+
+class Capture(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.mkdtemp(prefix="odc-")
+        self.dicts = os.path.join(self.tmp, "dict")
+        dictdoor_harness.fixture(self.dicts)
+        self.was = (lookup.DICT_DIR, dictdoor.STORE, onlinedict.STORE, onlinedict.SWITCH, onlinedict.FETCH)
+        lookup.DICT_DIR = self.dicts
+        dictdoor.STORE = os.path.join(self.tmp, "kept")
+        onlinedict.STORE = os.path.join(self.tmp, "online")
+        onlinedict.SWITCH = os.path.join(self.tmp, "config", "online-dictionaries.json")
+        self.asked = []
+        onlinedict.FETCH = lambda url: self.asked.append(url) or (500, b"", None)
+
+    def tearDown(self):
+        lookup.DICT_DIR, dictdoor.STORE, onlinedict.STORE, onlinedict.SWITCH, onlinedict.FETCH = self.was
+        shutil.rmtree(self.tmp, ignore_errors=True)
+
+    def post(self, body):
+        h = Handler(body)
+        dictdoor._api(h, "POST", "captured", lambda: set())
+        return h.out
+
+    def test_the_row_is_read_in_the_persons_browser_never_asked(self):
+        r = onlinedict.row("fa", "dehkhoda")
+        self.assertIsNotNone(r, "no Dehkhoda row")
+        self.assertEqual(r["kind"], "capture")
+        self.assertEqual(r["page"], "https://dehkhoda.ut.ac.ir/en/dictionary/{word}")
+        d = onlinedict.ask("fa", "dehkhoda", WORD)
+        self.assertEqual(self.asked, [], "the server asked Dehkhoda")
+        self.assertNotIn(d["state"], ("entry", "absent", "list"))
+
+    def test_a_capture_is_read_kept_and_an_entry_of_its_own(self):
+        status, d = self.post({"lang": "fa", "key": "dehkhoda", "capture": ONE})
+        self.assertEqual(status, 200)
+        self.assertEqual(d["state"], "entry", d)
+        self.assertEqual(self.asked, [])
+        e = d["entries"][0]
+        self.assertEqual(e["headword"], WORD)
+        self.assertEqual(e["pos"], "اِ مصغر")
+        self.assertEqual([s["definition"] for s in e["senses"]],
+                         ["قلمی خرد که بدان نویسند. (فرهنگ ساختگی)", "نامی ساختگی برای گیاهی. (یادداشت ساختگی)",
+                          "هر چیز باریک و دراز"], "the senses not split at || or the repeated [pron] (pos) kept")
+        self.assertEqual(d["via"], "your browser")
+        self.assertEqual(d["link"], URL)
+        self.assertEqual(d["ids"], ["online.dehkhoda:" + WORD])
+        self.assertEqual(onlinedict.kept("fa", "dehkhoda", WORD)["state"], "entry", "not kept")
+        x = dictdoor.entry("fa", d["ids"][0])
+        self.assertEqual(x["source"]["name"], "لغت‌نامهٔ دهخدا (online)")
+        self.assertEqual(len(x["senses"]), 3)
+
+    def test_homographs_and_other_dictionaries(self):
+        c = capture([block("1", "معنی یکم ساختگی."), block("2", "معنی دوم ساختگی."),
+                     block("3", "از فرهنگی دیگر.", dictionary="فرهنگ ساختگی دیگر")], summary={"shown": 3, "total": 7})
+        d = onlinedict.captured("fa", "dehkhoda", c)
+        self.assertEqual([(e["homograph"], e["senses"][0]["definition"]) for e in d["entries"]],
+                         [("1", "معنی یکم ساختگی"), ("2", "معنی دوم ساختگی")])
+        self.assertEqual(d["others"], 1, "another dictionary's block was read as Dehkhoda's")
+        self.assertEqual(d["more"], 4)
+        two = dictdoor.entry("fa", onlinedict.entry_id("fa", "dehkhoda", WORD, None, 1))
+        self.assertEqual([s["definition"] for s in two["senses"]], ["معنی دوم ساختگی"], "two entries merged")
+
+    def test_no_entry_is_said_and_kept_a_day(self):
+        d = onlinedict.captured("fa", "dehkhoda", capture(state="absent"))
+        self.assertEqual(d["state"], "absent")
+        self.assertIn("has no entry for", d["said"])
+        self.assertEqual(onlinedict.kept("fa", "dehkhoda", WORD)["state"], "absent")
+
+    def test_what_fails_a_check_is_unreadable_and_nothing_is_kept(self):
+        bad = {
+            "another site": capture(ONE["content"]["blocks"], url="https://example.org/en/dictionary/" + urllib.parse.quote(WORD)),
+            "another word's page": capture(ONE["content"]["blocks"], url=URL.rsplit("/", 1)[0] + "/" + urllib.parse.quote("قلم")),
+            "a query on it": capture(ONE["content"]["blocks"], url=URL + "?x=1"),
+            "another source": dict(ONE, source="tdk"),
+            "a state not known": dict(ONE, state="maybe"),
+            "absent with content": dict(ONE, state="absent"),
+            "markup in a field": capture([dict(block("1", "x"), body=["not", "a string"])]),
+            "too many blocks": capture([block(str(i), "معنی.") for i in range(101)]),
+            "too big": capture([block("1", "ا" * 200001)]),
+            "no blocks": capture([]),
+            "not an object": "a string",
+        }
+        for why, c in bad.items():
+            d = onlinedict.captured("fa", "dehkhoda", c)
+            self.assertEqual(d["state"], "unreadable", why)
+            self.assertIsNone(onlinedict.kept("fa", "dehkhoda", WORD), "kept: " + why)
+        status, d = self.post({"lang": "fa", "key": "tdk", "capture": ONE})
+        self.assertNotIn(d["state"], ("entry", "absent"), "a capture taken for a row that is asked by the server")
+
+    def test_switched_off_nothing_is_kept(self):
+        onlinedict.set_switch(False)
+        d = onlinedict.captured("fa", "dehkhoda", ONE)
+        self.assertEqual(d["state"], "off")
+        self.assertIsNone(onlinedict.kept("fa", "dehkhoda", WORD))
+
+    def test_the_door_lists_the_row_with_the_extension_offer(self):
+        h = Handler({})
+        h.path = "/dictionary/api/online?lang=fa&q=" + urllib.parse.quote(WORD)
+        dictdoor._api(h, "GET", "online", lambda: set())
+        status, d = h.out
+        self.assertEqual([(r["key"], r["kind"]) for r in d["rows"]], [("dehkhoda", "capture")])
+        self.assertIn("link_xpi", d)
+        self.assertEqual(self.asked, [])
+
+
+if __name__ == "__main__":
+    unittest.main()

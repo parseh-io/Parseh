@@ -87,10 +87,10 @@ class Online(unittest.TestCase):
         return 200, got if isinstance(got, bytes) else got.encode("utf-8"), "utf-8"
 
     # ------------------------------------------------------------ the rows
-    def test_the_chosen_four_and_no_other(self):
+    def test_the_chosen_four_and_dehkhoda_and_no_other(self):
         self.assertEqual({(r["lang"], r["key"]) for r in onlinedict._rows()},
-                         {("tr", "tdk"), ("fr", "tlfi"), ("ca", "dcvb"), ("ar", "doha")})
-        self.assertEqual(onlinedict.rows("fa"), [], "Dehkhoda waits for the owner's choice")
+                         {("tr", "tdk"), ("fr", "tlfi"), ("ca", "dcvb"), ("ar", "doha"), ("fa", "dehkhoda")})
+        self.assertEqual([r["kind"] for r in onlinedict.rows("fa")], ["capture"], "Dehkhoda is read in your browser")
         self.assertEqual(onlinedict.rows("it"), [])
 
     def test_nothing_is_asked_before_a_press(self):

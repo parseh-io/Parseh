@@ -180,6 +180,9 @@ def ask(code, key, word, path=None, again=False):
             "day": time.strftime("%Y-%m-%d"), "at": int(time.time()), "word": word, "path": path or ""}
     if not word:
         return dict(base, state="unknown", said="Which word?")
+    if r.get("kind") == "capture":
+        # read only through the person's own browser (the extension or the app): the server never asks it
+        return dict(base, state="unknown", said="%s is read in your own browser, never asked by Parseh." % r["name"])
     if not switched_on():
         return dict(base, state="off", said="Online dictionaries are switched off on this install: nothing was asked.")
     if not again:
@@ -211,6 +214,11 @@ def ask(code, key, word, path=None, again=False):
     if got is None:
         return dict(base, state="unreadable",
                     said="%s answered, but Parseh could not read the answer: open the page to read it there." % r["name"])
+    return _finish(code, key, r, word, path, base, got)
+
+
+def _finish(code, key, r, word, path, base, got):
+    """A read answer as the door's answer, kept."""
     if got.get("absent"):
         d = dict(base, state="absent", said="%s has no entry for %s." % (r["name"], word))
     elif got.get("list"):
@@ -220,7 +228,111 @@ def ask(code, key, word, path=None, again=False):
         # the entry spelled as asked first (MÀ before the seven MA of the DCVB), the site's order otherwise
         es = sorted(es, key=lambda e: 0 if e["headword"].strip().lower() == word.lower() else 1)
         d = dict(base, state="entry", entries=es)
+        for k in ("others", "more"):
+            if got.get(k):
+                d[k] = got[k]
     _keep(code, key, word, path, d)
+    return d
+
+
+# ---------------------------------------------------------------- a page read in the person's own browser
+
+MAX_CAPTURE = 200000            # characters of a whole capture
+MAX_BLOCKS = 100
+_FIELDS = ("key", "dictionary", "headword", "pron", "source", "pos", "body")
+
+
+def _capture_ok(r, word, c):
+    """The checks before anything of a capture is kept (docs/dictionary.md, "Dehkhoda: the seam")."""
+    if not isinstance(c, dict) or c.get("state") not in ("entry", "absent"):
+        return False
+    if c.get("source") != r["key"] or not isinstance(c.get("word"), str) or c["word"].strip() != word:
+        return False
+    if len(json.dumps(c, ensure_ascii=False)) > MAX_CAPTURE:
+        return False
+    u = urllib.parse.urlsplit(c.get("url") or "")
+    want = urllib.parse.urlsplit(r["page"].replace("{word}", "W"))
+    head, _, last = u.path.rpartition("/")
+    if u.scheme not in ("https", "http") or u.hostname != want.hostname or u.query or u.fragment:
+        return False
+    if head + "/" != want.path[:-1] or urllib.parse.unquote(last) != word:
+        return False
+    content = c.get("content")
+    if c["state"] == "absent":
+        return content is None
+    if not isinstance(content, dict) or not isinstance(content.get("blocks"), list):
+        return False
+    if not 0 < len(content["blocks"]) <= MAX_BLOCKS:
+        return False
+    for b in content["blocks"]:
+        if not isinstance(b, dict) or any(not isinstance(b.get(f, ""), str) for f in _FIELDS):
+            return False
+    sm = content.get("summary")
+    if sm is not None and not (isinstance(sm, dict) and all(isinstance(sm.get(k), int) for k in ("shown", "total"))):
+        return False
+    return True
+
+
+def read_capture(c, rd):
+    """A capture's blocks as entries: one per block of the dictionary itself, its body split at the site's marks."""
+    if c.get("state") == "absent":
+        return {"absent": True}
+    mine = [re.sub(r"[ۀة]", "ه", x) for x in rd.get("dictionary") or ()]
+    out, others = [], 0
+    for b in c["content"]["blocks"]:
+        if mine and re.sub(r"[ۀة]", "ه", _clean(b.get("dictionary", "")).replace("\u200c", "")) not in \
+                [m.replace("\u200c", "") for m in mine]:
+            others += 1
+            continue
+        pron, pos = _clean(b.get("pron", "")), _clean(b.get("pos", ""))
+        parts = [_clean(x) for x in (b.get("body") or "").split(rd.get("split") or "||")]
+        if parts:
+            first = parts[0]
+            first = re.sub(r"^\[[^\]]{0,40}\]\s*", "", first)           # [ کِ ] repeats the pronunciation
+            first = re.sub(r"^\([^)]{0,30}\)\s*", "", first)             # (ع مص) repeats the grammar
+            parts[0] = first
+        senses = [{"definition": x.rstrip(" ."), "labels": [], "examples": []} for x in parts if x.strip(" .")]
+        if not senses:
+            continue
+        out.append({"headword": _clean(b.get("headword", "")), "pos": pos, "pron": pron.strip("[] "),
+                    "senses": senses, "homograph": "", "key": _clean(b.get("key", ""))})
+    if not out:
+        return None if not others else {"absent": True, "others": others}
+    sm = c["content"].get("summary") or {}
+    more = max(0, (sm.get("total") or 0) - (sm.get("shown") or 0))
+    if len(out) > 1:
+        for i, e in enumerate(out):
+            e["homograph"] = str(i + 1)
+    return {"entries": out, "others": others, "more": more}
+
+
+def captured(code, key, capture):
+    """A page the person opened in their own browser, read by the extension or the app, kept as that word's answer."""
+    r = row(code, key)
+    if r is None or r.get("kind") != "capture":
+        return {"state": "unknown", "said": "No such online dictionary here."}
+    word = (capture.get("word") if isinstance(capture, dict) else "") or ""
+    word = word.strip()[:64] if isinstance(word, str) else ""
+    base = {"source": {k: r.get(k) for k in ("key", "name", "by", "credit")},
+            "link": _url(r["page"], word) if word else r["page"].replace("{word}", ""),
+            "day": time.strftime("%Y-%m-%d"), "at": int(time.time()), "word": word, "path": "",
+            "via": "your browser"}
+    if not switched_on():
+        return dict(base, state="off", said="Online dictionaries are switched off on this install: nothing was kept.")
+    if not word or not _capture_ok(r, word, capture):
+        return dict(base, state="unreadable",
+                    said="Parseh could not read what the %s page gave: open the page to read it there." % r["name"])
+    try:
+        got = read_capture(capture, r.get("read") or {})
+    except Exception:                   # noqa: BLE001  fails closed
+        got = None
+    if got is None:
+        return dict(base, state="unreadable",
+                    said="Parseh could not read what the %s page gave: open the page to read it there." % r["name"])
+    d = _finish(code, key, r, word, None, base, got)
+    if got.get("absent") and got.get("others"):
+        d["said"] = "%s has no entry for %s; the site's page shows %d from other dictionaries." % (
+            r["name"], word, got["others"])
     return d
 
 
@@ -528,7 +640,10 @@ def as_entry(code, key, d, k=0):
                            "synonyms": [], "antonyms": []})
     return {"id": entry_id(code, key, d.get("word") or "", d.get("path") or None, k),
             "headword": first.get("headword") or d.get("word") or "", "pos": first.get("pos") or "", "kind": "word",
+            "pron": first.get("pron") or "",
             "hint": ("%s %s" % (r.get("name"), first.get("homograph"))) if first.get("homograph") else "",
             "senses": senses, "related": [], "prons": [], "labels": [], "page": "",
             "source": "online.%s" % key, "online": {"name": r.get("name"), "credit": r.get("credit"),
-                                                    "link": d.get("link"), "day": d.get("day"), "at": d.get("at")}}
+                                                    "link": d.get("link"), "day": d.get("day"), "at": d.get("at"),
+                                                    "via": d.get("via") or "", "more": d.get("more") or 0,
+                                                    "others": d.get("others") or 0}}
