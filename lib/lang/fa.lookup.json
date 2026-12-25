@@ -611,6 +611,58 @@
    "label": "{stem}, with می- taken off"
   },
   {
+   "prefix": "بیا",
+   "front": "آ",
+   "note": "the subjunctive be- before a stem in ā-: the glide ی off, the آ put back",
+   "label": "{stem}, with بی- taken off",
+   "pos": [
+    "verb"
+   ],
+   "surface_only": true,
+   "terminal": true,
+   "class": "verb",
+   "safe": false
+  },
+  {
+   "prefix": "بی",
+   "front": "ا",
+   "note": "the subjunctive be- before a stem in a vowel: the glide ی off, the ا put back",
+   "label": "{stem}, with بی- taken off",
+   "pos": [
+    "verb"
+   ],
+   "surface_only": true,
+   "terminal": true,
+   "class": "verb",
+   "safe": false
+  },
+  {
+   "prefix": "نیا",
+   "front": "آ",
+   "note": "the negative na- before a stem in ā-: the glide ی off, the آ put back",
+   "label": "{stem}, with نی- taken off",
+   "pos": [
+    "verb"
+   ],
+   "surface_only": true,
+   "terminal": true,
+   "class": "verb",
+   "safe": false
+  },
+  {
+   "prefix": "نی",
+   "front": "ا",
+   "note": "the negative na- before a stem in a vowel: the glide ی off, the ا put back",
+   "label": "{stem}, with نی- taken off",
+   "pos": [
+    "verb"
+   ],
+   "surface_only": true,
+   "terminal": true,
+   "class": "verb",
+   "safe": false
+  },
+  {
    "prefix": "ب",
    "pos": [
     "verb"
@@ -3023,5 +3075,5 @@
    "sound": "na"
   }
  ],
- "_reduce": "Each affix carries class, safe and label (forms lane, 12-25): the present rules kept as they behave, none safe; added the ezafe written ٔ / ۀ / ‌ی after a vowel (safe, and it ends the peel: زنانهٔ is زنانه, never زن), the Arabic plural -ات / -جات and the adjectival -ی (labelled, not safe). The negating غیر‑ and نا‑ and the verb prefix بر‑ were read and left out (a blind reader held نامناسب -> مناسب and برخیزد -> خاستن wrong). Added 12-25 from the dict lane's read of the forms still missed: a preverb verb's present, which takes no be- and whose tables list only its stem (برگردد is برگرد): labelled, not safe. The glide ی of be- and na- before a stem in a vowel (بیاموزید is آموزید) was read and left out: the fold drops the ZWNJ of the privative بی‌ and resolve does not ask a rule's pos, so بی‌انگیزه became انگیزه (a blind reader, 4 of 21 wrong)."
+ "_reduce": "Each affix carries class, safe and label (forms lane, 12-25): the present rules kept as they behave, none safe; added the ezafe written ٔ / ۀ / ‌ی after a vowel (safe, and it ends the peel: زنانهٔ is زنانه, never زن), the Arabic plural -ات / -جات and the adjectival -ی (labelled, not safe). The negating غیر‑ and نا‑ and the verb prefix بر‑ were read and left out (a blind reader held نامناسب -> مناسب and برخیزد -> خاستن wrong). Added 12-25 from the dict lane's read of the forms still missed: a preverb verb's present, which takes no be- and whose tables list only its stem (برگردد is برگرد): labelled, not safe. The preverb rows ask a verb: with resolve asking it (16600fc0) برآیند is no longer برای; برادریم, whose first route to برادر is a preverb row, is no longer reached. The glide ی of be- and na- before a stem in a vowel (بیاموزید is آموزید, نیفتد افتد), a verb only, surface only: read first with resolve not asking a rule's pos (4 of 21 wrong: بی‌انگیزه became انگیزه, the fold drops the ZWNJ of the privative بی‌), read again on the same sample once it does (the dict lane's 16600fc0)."
 }

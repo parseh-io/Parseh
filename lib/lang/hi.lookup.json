@@ -106,7 +106,7 @@
    "यह": "ye"
   }
  },
- "_reduce": "Each affix carries class, safe and label (forms lane, 12-25): the oblique, the feminine of a genitive (only after क, ार, ेर), the plurals (-एं only after a vowel ā, ū, u, o, au), the future, subjunctive and polite imperative back to the infinitive (an ending written as a vowel letter only after a stem's vowel), the verb endings to -nā (-nī never after ā: बलकानी is no verb). The spelling pairs (the nukta, chandrabindu and anusvara, the class nasals) are not here: they are rows of lib/letters.json, the dict lane's.",
+ "_reduce": "Each affix carries class, safe and label (forms lane, 12-25): the oblique, the feminine of a genitive (only after क, ार, ेर), the plurals (-एं only after a vowel ā, ū, u, o, au), the future, subjunctive and polite imperative back to the infinitive (an ending written as a vowel letter only after a stem's vowel), the verb endings to -nā (-nī never after ā: बलकानी is no verb). The spelling pairs (the nukta, chandrabindu and anusvara, the class nasals) are not here: they are rows of lib/letters.json, the dict lane's. Added 12-25: the plural -ें, nothing put back, a stem of four letters or more, SAFE (tried where the bilingual dictionary holds the form: मंज़िलें -> मंजिल), by a blind read of every form of the pair text it then reaches (6 of 6 right; the rows of three letters or with -ा put back read 2 of 8 wrong: जातें, दिखें, verbs, and stay unsafe).",
  "affixes": [
   {
    "suffix": "ियां",
@@ -524,6 +524,15 @@
    "safe": false,
    "label": "{stem}, with -ओं taken off",
    "min_stem_length": 3
+  },
+  {
+   "suffix": "ें",
+   "add": "",
+   "min_stem_length": 4,
+   "note": "the plural -eṁ taken off, a stem of four letters or more",
+   "class": "plural",
+   "safe": true,
+   "label": "{stem}, with -ें taken off"
   },
   {
    "suffix": "ें",
