@@ -126,7 +126,7 @@ try {
             model: !!c.querySelector('[data-item^="model:en-it"]'),
             wide: document.documentElement.scrollWidth > window.innerWidth + 1};
   });
-  check(true, 'en-it: English glossed in English offered no sentences (the picker was the way): ' + before.join(' '));
+  check(!before.includes('corpus:en-it'), 'en-it: before the pick, English glossed in English offered no English–Italian sentences (the picker was the way): ' + before.join(' '));
   check(enit.open && enit.get && /English–Italian/.test(enit.text) && /MB/.test(enit.text) && enit.model && !enit.wide,
     'en-it: after "Glossed in" Italian, the English–Italian sentences are offered, with their size and a Get', JSON.stringify(enit));
   await shot(dev.page, 'app-reading-en-it');
