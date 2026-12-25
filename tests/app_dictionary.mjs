@@ -10,7 +10,7 @@
      - a search finds case as a form of casa; its entry shows the definition and the example in Italian;
      - Translate: no translator on the device, so the page offers "Send to <computer>"; the computer's line comes back
        through the jobs, under its original, said to be a machine's, and is KEPT in the device's tree;
-     - Gloss with Parseh on the device offers the gloss job to the computer (lib/jobs.js), and follows it in words;
+     - Gloss with Parseh on the device offers the gloss job (lib/jobs.js), and says when no paired computer can do it;
      - the computer stopped (SIGSTOP): the search and the entry still read, from the device's own file, and the kept
        translation is still drawn;
      - the computer's own door (no dictionary there) says none is here and offers Reading help.
@@ -90,20 +90,21 @@ try {
   check(kept.length === 1, 'the translation is kept in the device\'s own tree: ' + kept.join(', '));
   await shoot(page, 'entry-translated');
 
-  // Gloss with Parseh on the device: the store cannot gloss here, so the pages lane's gloss job is offered
-  // (lib/jobs.js), pressed, and followed in words (docs/dictionary.md "Glossing")
+  // Gloss with Parseh on the device: a device never glosses itself, so the gloss job is offered (lib/jobs.js,
+  // docs/dictionary.md "Glossing").  This suite's computer has a made-up translator and no glosser for it-en, so the
+  // offer says, as it must, that no paired computer can do it; sending it is the pages lane's suites' (glossjob)
   await page.locator('[data-dd-gloss]').click();
-  const offer = page.locator('.pj-panel button.pj-go');
-  await offer.first().waitFor({timeout: 20000});
-  const offered = (await page.locator('.pj-panel').innerText()).replace(/\s+/g, ' ');
-  check(offered.includes('Send to ' + PC), 'Gloss with Parseh on the device offers the gloss job: ' + offered);
+  const panel = page.locator('.pj-panel');
+  await panel.first().waitFor({timeout: 20000});
+  const offered = (await panel.first().innerText()).replace(/\s+/g, ' ');
+  check(/Parseh glosses on a computer/.test(offered) && /No paired computer that can do it is known/.test(offered),
+        'Gloss with Parseh on the device offers the gloss job, and says no paired computer can gloss it-en: ' + offered);
   await shoot(page, 'entry-gloss-offered');
-  await offer.first().click();
-  await page.waitForFunction(() => /Sent to|Waiting|On |ended|Glossed on the computer/.test(document.querySelector('[data-dd-said]').textContent),
-                             null, {timeout: 30000});
-  const followed = await page.locator('[data-dd-said]').innerText();
-  check(true, 'the gloss job is sent and followed in words: ' + followed);
-  if (SHOTS) await shoot(page, 'entry-gloss-sent');
+  await panel.locator('button', {hasText: 'Close'}).click();
+  await page.waitForFunction(() => /glosses on a computer/.test(document.querySelector('[data-dd-said]').textContent) &&
+                             !document.querySelector('[data-dd-gloss]').disabled, null, {timeout: 15000});
+  check(true, 'closed, the page says why and its button can be pressed again: ' +
+        (await page.locator('[data-dd-said]').innerText()));
 
   dev.partnerAway();
   await page.reload();
