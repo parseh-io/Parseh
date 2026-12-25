@@ -2873,6 +2873,16 @@ class WritersForms(unittest.TestCase):
         got = G.read_sentence("tr", "en", "Onunla geldim.", [[0, 14]], levels=["dictionary"])["chunks"][0]["en"]
         self.assertIn("with him/her", got)
 
+    def test_a_pronoun_after_its_preposition_is_the_object(self):
+        # the composed English line: a pronoun a preposition governs takes its object form, whether the preposition
+        # is a word of its own or the pronoun's own ending (benimle: with me, never «with I») (the coordinator's rule,
+        # 12-25; onlarla «with ten», onlar read as on + -lar, is left: its plural needs the form row's note)
+        needs_dictionaries(self, "en", "tr")
+        for s, said in (("Benimle geldi.", "with me"), ("Bizimle geldi.", "with us"), ("Onunla geldim.", "with him/her"),
+                        ("Ben onunla geldim.", "with him/her")):
+            got = G.read_sentence("tr", "en", s, [[0, len(s)]], levels=["dictionary"])["chunks"][0]["en"]
+            self.assertIn(said, got, s)
+
     def test_a_comitative_pronoun_opening_the_sentence_is_no_name(self):
         # Onunla, Seninle, Bununla opening a sentence: the units' pronoun table names the word whole (o + with), so a
         # look-up that reaches it by taking off the comitative is no reason to read it as a name (core's red, 12-25:

@@ -2353,6 +2353,12 @@ def _learner_rules(code, gloss, order, words, said):
                 said[i] = REFLEXIVE[gloss][key]
                 continue
         obj = OBJECT_FORM.get(gloss, {})
+        # A PRONOUN ITS OWN PREPOSITION GOVERNS, said as one word (benimle «with I», bizimle «with we": the ending's
+        # name before the equivalent): the object form, as for a preposition of its own word below (with me, with us)
+        m = re.fullmatch(r"(.*\b(\w+) )(\S+)", said[i] or "") if obj else None
+        if m and m.group(3) in obj and m.group(2) in PARTICLES.get(gloss, set()) | PREPOSITIONS.get(gloss, set()):
+            said[i] = m.group(1) + obj[m.group(3)]
+            continue
         if said[i] in obj and (w["upos"] in ("PRON", "") or w["unit"]["kind"] == "grammar"):
             prev = words[seq[n - 1]] if n else None
             nxt = words[seq[n + 1]] if n + 1 < len(seq) else None
