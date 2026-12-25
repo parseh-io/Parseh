@@ -726,7 +726,13 @@ def _api(h, method, what, glossed):
         return h.send_json({"ok": False, "error": "Into which language?"}, 400)
     if what == "copies":
         import owncopy
-        return h.send_json({"ok": True, "keys": owncopy.copies(base_code(lang)), "copying": owncopy.states()})
+        import lookuppage
+        try:
+            room = lookuppage.disk_free(owncopy._home())
+        except OSError:
+            room = None
+        return h.send_json({"ok": True, "keys": owncopy.copies(base_code(lang)), "copying": owncopy.states(),
+                            "free": room})
     if what == "search":
         return h.send_json(search(lang, q.get("q", "")))
     eid = str(a.get("id") or "")

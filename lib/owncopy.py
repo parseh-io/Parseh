@@ -297,8 +297,8 @@ def _run(key, code, x, p, ev):
         _say(key, state="refused", said=str(e))
     except syncpeer.Unreachable:
         st = states().get(key) or {}
-        _say(key, state="stopped", said="%s stopped answering after %s of %s: Get it from %s again continues from "
-             "there" % (name, _mb(st.get("done") or 0), _mb(st.get("size") or 0), name))
+        _say(key, state="stopped", said="%s stopped answering after %s of %s: continuing later picks up from "
+             "there" % (name, _mb(st.get("done") or 0), _mb(st.get("size") or 0)))
     except syncpeer.Refused as e:
         _say(key, state="refused", said="%s said no: %s" % (name, e))
     except Exception as e:                                     # noqa: BLE001 -- said, never a traceback on a page
@@ -339,8 +339,8 @@ def _copy(key, code, x, p, ev):
     with open(part, "ab" if off else "wb") as out:
         while off < size:
             if ev.is_set():
-                _say(key, state="stopped", said="Stopped at %s of %s: Get it from %s again continues from there"
-                     % (_mb(off), _mb(size), name))
+                _say(key, state="stopped", said="Stopped at %s of %s: continuing later picks up from there"
+                     % (_mb(off), _mb(size)))
                 return
             got, data = _call(p["id"], "owndict.blob", {"id": key, "inner": f["file"], "offset": off,
                                                          "length": PIECE}, WAIT)
