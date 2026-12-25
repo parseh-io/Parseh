@@ -1015,9 +1015,11 @@ class MissingRows(unittest.TestCase):
     _voc = ClassConditions._voc
 
     def test_a_listed_words_suffixed_shape_has_no_entry_whatever_its_lemma(self):
-        self.assertIsNone(G.vocabulary("tr", "en", "müdür", "müdür", "AUX", {}))        # mü + -dür, not the noun director
-        self.assertIsNone(G.vocabulary("tr", "en", "miyim", "miyim", "AUX", {}))
         self.assertIsNone(G.vocabulary("hi", "en", "उसी", "उसी", "PRON", {}))           # उस + ही, both listed
+        # not tr: "No suffix is on this list. A suffix is named inside the word it sits on, every time that word is
+        # glossed" (docs/lang/tr.md); the new rows' measure: değilim lost "not; -im I", the noun Müdür lost "manager"
+        self.assertIsNotNone(G.vocabulary("tr", "en", "değilim", "değilim", "VERB", {}))
+        self.assertIsNotNone(G.vocabulary("tr", "en", "Müdür", "müdür", "NOUN", {}))
         self.assertIsNotNone(G.vocabulary("zh", "en", "如何", "如何", None, {}))         # zh: a form is a synonym, no suffix
         self.assertIsNotNone(G.vocabulary("tr", "en", "dair", "dair", "ADP", {}))       # an unlisted word keeps its entry
 
