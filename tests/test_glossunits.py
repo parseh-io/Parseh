@@ -626,7 +626,7 @@ class WrittenPage(Base):
         self.assertNotIn("colloquial", [e["key"] for e in glossendings.endings(
             "fa", "en", glossunits.units("fa", s)[0], sentence=s)])
         self.assertIn("colloquial", [e["key"] for e in glossendings.endings(
-            "fa", "en", glossunits.units("fa", s, register="spoken")[0], sentence=s)])
+            "fa", "en", glossunits.units("fa", s, register="spoken")[0], sentence=s, register="spoken")])
 
     def test_a_grammar_word_with_its_clitic_is_no_name(self):
         self.assertNotEqual([u["kind"] for u in glossunits.units("fa", "خودش")], ["name"])
@@ -4013,6 +4013,46 @@ class SplitVerbHeadword(unittest.TestCase):
              "Sicherheit zurück.")
         u = self.one(s, "gab")
         self.assertEqual((u["lemma"], u["words"]), ("zurückgeben", ["gab", "zurück"]))
+
+class EndingsReadTheSameRead(unittest.TestCase):
+    """endings() takes a word from the read of the sentence made with ITS names and register, never the last read
+    kept whatever its names: a sentence read twice in one process ends the same both times (core, fa 1442.0, where
+    تام had «-am my» on a first read and none on every later one)."""
+
+    S = "پلیسها ساعتها اقامتگاه تام را گشتند، امّا نتوانستند چیزی بیابند."
+
+    def setUp(self):
+        needs_dictionaries(self, "fa")
+        with glossunits._READS_LOCK:
+            glossunits._READS.clear()
+
+    def tam(self, names=None):
+        return [u for u in glossunits.units("fa", self.S, names=names) if u.get("words") == ["تام"]][0]
+
+    def keys(self, u, **kw):
+        return [e["key"] for e in glossendings.endings("fa", "en", u, sentence=self.S, **kw)]
+
+    def test_a_name_has_no_ending_whatever_was_read_before(self):
+        plain, named = self.tam(), self.tam(("Tom",))
+        self.assertEqual(self.keys(named, names=("Tom",)), [])
+        self.assertEqual(self.keys(plain, names=()), ["my"])   # read without the name, the word peels as before
+        self.assertEqual(self.keys(named, names=("Tom",)), [])
+
+    def test_the_same_answer_first_and_after(self):
+        u = self.tam()
+        first = self.keys(u)
+        glossunits.units("fa", self.S, names=("Tom",))         # a read with the name kept after it (unit_links)
+        self.assertEqual(self.keys(u), first)                   # names not given: the read with none, not the last
+        self.assertEqual(self.keys(u, names=()), first)
+        self.assertEqual(self.keys(u, names=(), register=""), first)
+
+    def test_no_sentence_given_the_read_with_these_names(self):
+        u = self.tam()
+        glossunits.units("fa", self.S, names=("Tom",))         # the last read kept has the name
+        keys = lambda **kw: [e["key"] for e in glossendings.endings("fa", "en", u, **kw)]
+        self.assertEqual(keys(), ["my"])
+        self.assertEqual(keys(names=("Tom",)), [])
+
 
 if __name__ == "__main__":
     unittest.main()

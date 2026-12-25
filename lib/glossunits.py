@@ -5813,28 +5813,39 @@ def groups(code, sentence, analysis=None, variety=None, register=None, names=Non
     return out
 
 
-def _words_at(code, unit, analysis=None, sentence=None, variety=None):
+def _words_at(code, unit, analysis=None, sentence=None, variety=None, register=None, names=None):
     """The kept words of read() standing at a unit's pieces: from the sentence's read when it is known (given, the
-    analysis's text, or one of the last reads holding these words there), else each piece read alone."""
+    analysis's text, or one of the last reads holding these words there), else each piece read alone.
+
+    The sentence's read is the one made with THESE names and register (none given: none), never the last one kept
+    whatever its names: a name the read was told of has no ending, the same word read without it may peel one
+    (تام: تا + م), and which of the two was kept last is an accident of the order units(), groups() and
+    unit_links() ran in.  Among reads with these names and register, the one without bounds or guard first (the
+    words are the same; only the units differ)."""
     want = [tuple(p) for p in unit.get("pieces") or [unit["span"]]]
     texts = unit.get("words") or []
     if sentence is None and analysis is not None:
         sentence = getattr(analysis, "text", None)
     reads = []
+    key = _key_of(code, variety)
+    reg, nm = register or "", tuple(sorted(names)) if names else ()
     if sentence is not None:
-        # the read units() made of this sentence, whatever its register and names (the last first), else a new one
-        key = _key_of(code, variety)
         norm = unicodedata.normalize("NFC", sentence)
         aid = id(analysis) if analysis is not None else None
         with _READS_LOCK:
-            reads = [r for (k, s_, a_, *_rest), r in reversed(_READS.items()) if k == key and s_ == norm and a_ == aid]
+            found = sorted(((bool(b) or g), n) for n, ((k, s_, a_, r_, n_, b, g, kinds), r)
+                           in enumerate(_READS.items())
+                           if (k, s_, a_, r_, n_, kinds) == (key, norm, aid, reg, nm, GRAMMAR_FILE_KINDS))
+            items = list(_READS.values())
+            reads = [items[n] for _bg, n in found[:1]]
         if not reads:
-            got = _kept(code, sentence, analysis, variety)
+            got = _kept(code, sentence, analysis, variety, register, names)
             reads = [got] if got else []
     else:
-        key = _key_of(code, variety)
+        # no sentence known: the last reads of the language made with these names and register (the last first)
         with _READS_LOCK:
-            reads = [r for (k, *_rest), r in reversed(_READS.items()) if k == key]
+            reads = [r for (k, _s, _a, r_, n_, *_rest), r in reversed(_READS.items())
+                     if k == key and (r_, n_) == (reg, nm)]
     for r in reads:
         by = {(w["at"], w["at"] + w["len"]): w for w in r["words"]}
         if all(p in by for p in want) and (not texts or [by[p]["word"] for p in want] == list(texts)):
@@ -5842,7 +5853,7 @@ def _words_at(code, unit, analysis=None, sentence=None, variety=None):
     out = []
     for n, p in enumerate(want):
         text = texts[n] if n < len(texts) else ""
-        got = _kept(code, text, None, variety) if text else None
+        got = _kept(code, text, None, variety, register, names) if text else None
         if got and got["words"]:
             out.append((got["words"][0], p[0]))
     return out
