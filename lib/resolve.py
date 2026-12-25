@@ -233,7 +233,7 @@ def _written(code, key, kind, x, c, form, how0):
     f = _fold(code, form)
     if not f:
         return out
-    for eid, w in _own_rows(c, f):
+    for eid, w in owndict.lowercase_first(form, _own_rows(c, f), lambda r: r[1]):
         out.append(_cand(key, owndict._id(code, x, eid), w,
                          how0 + [_step("as-written" if w == form else "spelling")], AS_WRITTEN))
     if not out:
@@ -496,6 +496,10 @@ def find(code, form, *, sources=None, variety=None, analyze=True, forms_too=Fals
             ok = _pos_check(r, kind, c, engine)
             seen = _written(code, key, kind, x, c, r.form, [])
             got = ok(seen) if seen else ok(_forms(code, key, kind, x, c, r.form, engine, []))
+            if got and seen and forms_too and kind == "own":
+                # the word left keeps its source's own form rows, as the word itself does (c'est: est and être)
+                ids = {cd["id"] for cd in got}
+                got = got + [cd for cd in ok(_own_form_rows(code, key, x, c, r.form, [], set())) if cd["id"] not in ids]
             if seen and not got:
                 refused.append((r, ok))
             if got:

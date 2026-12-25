@@ -331,5 +331,48 @@ class TheEnginesFormRowKeepsItsPartOfSpeech(Own):
     def test_a_head_of_no_stated_part_of_speech_is_not_refused(self):
         self.assertEqual(self.heads("الكتاب"), ["كِتَاب"])
 
+
+class ALowercaseFormPrefersLowercaseHeadwords(Own):
+    """French c'est is est, never the abbreviation EST; qu'on is on, never ON; n'as-tu is as, never the commune As (the
+    read of 12-25: 21 of 21 French wrong, every one a capitalised entry reached by the fold).  A form written without
+    capitals prefers, among the entries its fold meets, those written without capitals; where it meets none (paris),
+    the capitalised ones stay.  The rule is the present reader's and the resolver's, in every cased language."""
+
+    def setUp(self):
+        super().setUp()
+        import analyzer
+        p = mock.patch.object(analyzer, "available", return_value=False)
+        p.start()
+        self.addCleanup(p.stop)
+        w = owndict.Writer(owndict.path_for("fr.wiktionary"), "fr")
+        for word, pos, gloss in (("est", "noun", "Point cardinal."), ("EST", "noun", "Sigle."),
+                                 ("as", "noun", "Carte à jouer."), ("As", "propn", "Commune de Belgique."),
+                                 ("Paris", "propn", "Capitale de la France."), ("être", "verb", "Exister.")):
+            w.add({"word": word, "pos": pos, "senses": [sense(gloss)]})
+        w.form("est", "être", ["third-person", "singular", "present"])
+        w.close({"name": "French Wiktionary", "rules": "3", "language": "fr"})
+
+    def heads(self, form):
+        return sorted(c["headword"] for c in resolve.find("fr", form, analyze=False))
+
+    def test_the_resolver_as_written_and_after_the_peel(self):
+        self.assertEqual(self.heads("est"), ["est"])
+        self.assertEqual(self.heads("c'est"), ["est"])
+        self.assertEqual(self.heads("n'as"), ["as"])
+        self.assertEqual(self.heads("paris"), ["Paris"])
+        self.assertEqual(self.heads("Est"), ["EST", "est"])      # a capital written: every case the fold meets
+
+    def test_the_peeled_word_keeps_its_own_form_rows_when_asked(self):
+        # c'est is est AND a form of être, as the word est itself is with forms_too (the present reader's via_forms)
+        got = sorted(c["headword"] for c in resolve.find("fr", "c'est", analyze=False, forms_too=True))
+        self.assertEqual(got, ["est", "être"])
+
+    def test_the_present_reader(self):
+        got = lambda w: sorted(e["headword"] for e in owndict.entries("fr", w, via_forms=False))
+        self.assertEqual(got("est"), ["est"])
+        self.assertEqual(got("paris"), ["Paris"])
+        self.assertEqual(got("Est"), ["EST", "est"])
+
+
 if __name__ == "__main__":
     unittest.main()

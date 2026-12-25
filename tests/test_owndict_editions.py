@@ -628,7 +628,8 @@ class ReadThree(Own):
         # an entry that holds the word twice is attached once
         self.assertEqual([u["headword"] for u in owndict.units("it", "sempre")], ["non è sempre che sempre"])
         # usual_first: the spelling as written first, then the page's order
-        self.assertEqual([x["pos"] for x in owndict.entries("it", "weg", usual_first=True)], ["adv", "noun"])
+        # weg written without a capital is the adverb only: the noun Weg is not its entry (lowercase_first, 12-25)
+        self.assertEqual([x["pos"] for x in owndict.entries("it", "weg", usual_first=True)], ["adv"])
         self.assertEqual([x["pos"] for x in owndict.entries("it", "Weg", usual_first=True)], ["noun", "adv"])
         self.assertEqual([x["pos"] for x in owndict.entries("it", "piacere", usual_first=True)], ["noun", "verb"])
         self.assertEqual([x["pos"] for x in owndict.entries("it", "piacere")], ["noun", "verb"])   # the page's

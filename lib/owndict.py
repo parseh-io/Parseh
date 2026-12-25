@@ -253,6 +253,20 @@ def fold(word, code=""):
     return w.casefold()
 
 
+def lowercase_first(word, items, head=lambda i: i):
+    """A FORM WRITTEN WITHOUT CAPITALS prefers the entries written without capitals among those its fold meets:
+    French c'est -> est, never the abbreviation EST; n'as-tu -> as, never the commune As (the read of 12-25, 21 of 21
+    French wrong).  Where it meets none (paris), and where the form itself has a capital (Est), every one stays.
+    `head(item)` is an item's headword.  One rule for every cased script; a script without case is untouched."""
+    w = word or ""
+    if w != w.lower() or w == w.upper():        # a capital written, or no case at all
+        return items
+    # a capitalised headword gives way only to ITS OWN lowercase twin among the matches: German zurzeit keeps the
+    # spelling "zur Zeit", which has no twin; est drops EST and Est, whose lowercase est is there
+    low = {h for h in ((head(i) or "") for i in items) if h == h.lower()}
+    return [i for i in items if (head(i) or "") in low or (head(i) or "").lower() not in low]
+
+
 def fold_words(text, code=""):
     """Each word of a run of words, folded: the `part` rows."""
     return [f for f in (fold(w, code) for w in re.split(r"[\s\u200c]+", text or "")) if f]
@@ -1271,7 +1285,7 @@ def _entries(code, word, via_forms, usual_first):
             out.extend(_bi_entries(c, code, x, word, via_forms))
             continue
         rows = c.execute("SELECT %s FROM entry WHERE folded = ? ORDER BY id" % _COLS, (f,)).fetchall()
-        got = [dict(_entry(c, r, code, x), via="") for r in rows]
+        got = lowercase_first(word, [dict(_entry(c, r, code, x), via="") for r in rows], lambda e: e["headword"])
         if not got:
             for (t,) in c.execute("SELECT target FROM redirect WHERE folded = ?", (f,)).fetchall():
                 for r in c.execute("SELECT %s FROM entry WHERE folded = ? ORDER BY id" % _COLS, (fold(t, code),)):
@@ -1488,6 +1502,7 @@ def _bi_entries(c, code, x, word, via_forms):
         seen.add(r[0])
         got.append(dict(_bi_entry(c, r, code, x), via=""))
     got = [e for e in got if e["senses"]]           # a page that only points at its parts has no sense of its own
+    got = lowercase_first(w, got, lambda e: e["headword"])
     if via_forms:
         for eid, note in c.execute("SELECT entry_id, note FROM form WHERE form IN (%s)" % ",".join("?" * len(asked)),
                                    asked).fetchall():
