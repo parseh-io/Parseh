@@ -754,11 +754,12 @@ def detached(code):
 
 def _listed_shape(code, word, ng):
     """The word is one of a listed word's suffixed shapes as its row names them: a form of a row whose word is on the
-    Never gloss list, spelt as that word plus an ending (tr müdür is mü + -dür, not the noun "director"; hi उसी is उस +
-    ही).  Not in zh or ja, whose rows list synonyms as forms (如何 under 怎么) and whose words take no suffix; not in
+    Never gloss list, spelt as that word plus an ending (ar كلها is كل + ها).  Not in zh or ja, whose rows list synonyms as forms (如何 under 怎么) and whose words take no suffix; not in
     tr, where "No suffix is on this list. A suffix is named inside the word it sits on, every time that word is
-    glossed" (docs/lang/tr.md: değilim "not; -im I", and a noun homograph, Müdür "manager", is no mü + -dür)."""
-    if code.split(".")[0] in ("zh", "ja", "tr"):
+    glossed" (docs/lang/tr.md: değilim "not; -im I", and a noun homograph, Müdür "manager", is no mü + -dür); not in hi,
+    where the measure gave उसी (उस + ही) no entry and one reader wanted "only that": an emphatic form with no entry
+    helps nobody (coordinator, 2026-12-25)."""
+    if code.split(".")[0] in ("zh", "ja", "tr", "hi"):
         return False
     f = fold(word)
     for row in _rows_for(code, word, None, None):
