@@ -357,7 +357,7 @@ class _Entries:
         # WRITTEN ENTRIES (lane `dict`'s trial, lib/written.py): the heads written once for what no source gives, one
         # more list read as a dictionary's, keyed ("written", head); nothing at all while its switch is off
         for head, pos in _written_multiword(code):
-            self._add(("written", head), head, "verb" if pos == "verb" else (pos or "phrase"), seen, split=OWN_SPLIT)
+            self._add(("written", head), head, _written_pos(pos), seen, split=OWN_SPLIT)
         # TRANSLATION-TABLE HEADS (lane `dict`, lib/tableheads.py): the language's heads of several words English
         # Wiktionary's translation tables give and no entry table holds (به نظر رسیدن), keyed ("table", head); a head
         # ending in a verb of the dictionary's is a compound verb, the rest a phrase; nothing while its switch is off
@@ -579,6 +579,14 @@ def _own_multiword(code):
 
 _ENTRIES = {}
 _ENTRIES_LOCK = threading.Lock()
+
+
+def _written_pos(pos):
+    """A written entry's part of speech as the dictionary writes one: lib/written.py writes UD tags (VERB: verb, ADV:
+    adv, AUX: verb), a dictionary's own word stays as it is, none is a phrase."""
+    if not pos:
+        return "phrase"
+    return UPOS_POS[pos][0] if pos in UPOS_POS and pos != "PROPN" else "name" if pos == "PROPN" else pos
 
 
 def _written_multiword(code):
