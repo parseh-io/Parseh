@@ -1,5 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 import { chromium } from 'npm:playwright-core@1.52.0';
+import { assert, done, eq, failed, sleep, until } from './lib/check.mjs';
+import { startServer } from './lib/server.mjs';
 // Run: CHROME_BIN=/path/to/chrome PARSEH_PYTHON=/path/to/python3 deno run --allow-all tests/review_later_core.mjs
 //      LATER_SHOTS=<dir> saves the screenshots (and prints where)
 //
@@ -44,48 +46,12 @@ const root = await Deno.realPath(new URL('..', import.meta.url));
 Deno.chdir(root);
 const PY = Deno.env.get('PARSEH_PYTHON') || 'python3';
 const SHOTS = Deno.env.get('LATER_SHOTS') || '';
-const TMP = await Deno.makeTempDir({prefix: 'parseh-later-'});
 const td = new TextDecoder();
-let passed = 0;
-const assert = (v, m) => { if (!v) throw Error('FAIL: ' + m); passed++; console.log('  ok', m); };
-// what was got and what was wanted are said only where they differ
-const eq = (a, b, m) => {
-  if (JSON.stringify(a) !== JSON.stringify(b)) throw Error(`FAIL: ${m}\n     got  ${JSON.stringify(a)}\n     want ${JSON.stringify(b)}`);
-  passed++;
-  console.log('  ok', m);
-};
-const sleep = ms => new Promise(r => setTimeout(r, ms));
 const FIXTURE = await Deno.readTextFile(root + '/tests/fixtures/later_panel.html');
 
 async function run(cmd, args) {
   const o = await new Deno.Command(cmd, {args, cwd: root, stdout: 'piped', stderr: 'piped'}).output();
   return {code: o.code, out: td.decode(o.stdout), err: td.decode(o.stderr)};
-}
-function freePort() {
-  const l = Deno.listen({hostname: '127.0.0.1', port: 0});
-  const p = l.addr.port;
-  l.close();
-  return p;
-}
-function drain(stream, sink) {
-  (async () => {
-    const r = stream.pipeThrough(new TextDecoderStream()).getReader();
-    for (;;) { const {value, done} = await r.read(); if (done) break; sink.push(value); }
-  })();
-}
-async function hub() {
-  const port = freePort(), log = [];
-  const proc = new Deno.Command(PY, {args: ['tests/cardkit_harness.py', 'serve', TMP, String(port)],
-                                     cwd: root, stdout: 'piped', stderr: 'piped'}).spawn();
-  drain(proc.stdout, log); drain(proc.stderr, log);
-  const base = `http://127.0.0.1:${port}`;
-  const until = Date.now() + 60000;
-  for (;;) {
-    try { const r = await fetch(base + '/__activity'); await r.body?.cancel(); if (r.ok) break; } catch (_) {}
-    if (Date.now() > until) throw Error('the hub did not start:\n' + log.join(''));
-    await sleep(250);
-  }
-  return {proc, base, log};
 }
 // what config/ holds, as one number, to say it was not touched
 const OWN = 'import sys,hashlib;sys.path.insert(0,"tests");import configguard;s=configguard.snapshot();print(hashlib.sha1(repr(sorted(s.items())).encode()).hexdigest())';
@@ -159,16 +125,6 @@ async function wipe() {
   if (items.length) await api(base, '/__later', {by: 'test', ops: items.map(r => ({op: 'remove', id: r.id, at: Date.now() / 1000}))});
   await sleep(30);
 }
-// waits for something the server does (a page's own waitForFunction must not be given an async function: it passes at once)
-async function until(f, ms = 10000) {
-  const t = Date.now();
-  for (;;) {
-    const v = await f();
-    if (v) return v;
-    if (Date.now() - t > ms) throw Error('FAIL: timed out waiting for ' + f);
-    await sleep(100);
-  }
-}
 // the contrast of every drawn text matching a selector against what is behind it (self-contained: it runs in the page)
 function contrastOf(sels) {
   const num = c => c.match(/[\d.]+/g).map(Number);
@@ -203,16 +159,17 @@ async function scene(name, fn) {
   if (ONLY.length && !ONLY.some(o => name.startsWith(o + ')'))) return;
   console.log(name);
   try { await wipe(); await fn(); }
-  catch (e) { const said = String(e && e.message || e).split('\n').slice(0, 3).join(' | '); failures.push(name + ' -- ' + said); console.log('  !! ' + said); }
+  catch (e) { const said = String(e && e.message || e).split('\n').slice(0, 3).join(' | '); failures.push(name + ' -- ' + said); failed(name + ' -- ' + said); }
 }
 
 const bin = Deno.env.get('CHROME_BIN');
 const configBefore = (await run(PY, ['-c', OWN])).out;
-const built = await run(PY, ['tests/cardkit_harness.py', 'build', TMP]);
-if (built.code) throw Error('the toolbox could not be built:\n' + built.err);
-const H = await hub();
+// the toolbox built, then served by the REAL hub (tests/cardkit_harness.py)
+const H = await startServer({harness: 'tests/cardkit_harness.py', build: ['build', '{tree}'], args: ['serve', '{tree}', '{port}'],
+                             ready: '/__activity'});
 const base = H.base;
-let browser, failure;
+await until(async () => { const r = await fetch(base + '/__activity'); await r.body?.cancel(); return r.ok; }, 'the hub ready', {ms: 60000, every: 250});
+let browser;
 try {
 browser = await chromium.launch({executablePath: bin, headless: true});
 
@@ -276,11 +233,11 @@ await scene('a) the sidebar on a wide screen', async () => {
   await openPanel(page);
   await page.mouse.click(100, 300);
   await shut(page);
-  assert(true, 'a click on the dimmed page closes it');
+  assert(!(await page.locator('.lp-wrap:not([hidden])').count()), 'a click on the dimmed page closes it');
   await openPanel(page);
   await page.click('.lp-x');
   await shut(page);
-  assert(true, '✕ closes it');
+  assert(!(await page.locator('.lp-wrap:not([hidden])').count()), '✕ closes it');
 
   // remove, and Undo
   await openPanel(page);
@@ -404,7 +361,7 @@ await scene('a2) an adrift flag, go to, + card, one after another', async () => 
   await page.waitForFunction(() => window.__log.some(x => x.startsWith('goTo:')));
   eq(await page.evaluate(() => window.__log.filter(x => x.startsWith('goTo:'))), ['goTo:' + a], '▶ asks the page to go to that chunk');
   await shut(page);
-  assert(true, 'and the list closes, so that the chunk can be seen');
+  assert(!(await page.locator('.lp-wrap:not([hidden])').count()), 'and the list closes, so that the chunk can be seen');
   await openPanel(page);
   assert(await page.locator('.lp-cards').isVisible(), '«Make cards one after another» is there beside + card');
   await page.click('.lp-cards');
@@ -578,12 +535,12 @@ await scene('b) the phone\'s sheet', async () => {
   await openPanel(page, true);
   await page.keyboard.press('Escape');
   await shut(page);
-  assert(true, 'Escape closes it');
+  assert(!(await page.locator('.lp-wrap:not([hidden])').count()), 'Escape closes it');
   await sleep(300);
   await openPanel(page, true);
   await page.touchscreen.tap(195, 40);
   await shut(page);
-  assert(true, 'a tap on the dimmed page above it closes it');
+  assert(!(await page.locator('.lp-wrap:not([hidden])').count()), 'a tap on the dimmed page above it closes it');
   await sleep(300);
   await openPanel(page, true);
   await page.goBack();
@@ -724,12 +681,12 @@ await scene('d) the page and the hub\'s door', async () => {
   await page.click('.lp-body li.lr:nth-child(1) .lr-hit');
   await page.click('.lp-body li.lr:nth-child(1) .lr-know');
   await rowsAre(page, 4);
-  await until(async () => (await askDoor(base, 'counts=1')).total === 4);
-  assert(true, '«I know it» takes it off the computer\'s list too');
+  await until(async () => (await askDoor(base, 'counts=1')).total === 4, 'the computer\'s count at 4', {ms: 10000});
+  eq((await askDoor(base, 'counts=1')).total, 4, '«I know it» takes it off the computer\'s list too');
   await page.click('.ls-undo');
   await rowsAre(page, 5);
-  await until(async () => (await askDoor(base, 'counts=1')).total === 5);
-  assert(true, 'and the Undo is on the computer too');
+  await until(async () => (await askDoor(base, 'counts=1')).total === 5, 'the computer\'s count at 5', {ms: 10000});
+  eq((await askDoor(base, 'counts=1')).total, 5, 'and the Undo is on the computer too');
   await page.click('.lp-test');
   await page.click('.lp-copy'); await page.click('.lp-fmt:nth-child(1)');
   const md = await page.evaluate(() => navigator.clipboard.readText());
@@ -764,7 +721,7 @@ await scene('d) the page and the hub\'s door', async () => {
   await rowsAre(ph, 4);
   await ph.tap('.ls-undo');
   await rowsAre(ph, 5);
-  assert(true, 'a phone can remove a flag from the page, and take it back');
+  eq(await nrows(ph), 5, 'a phone can remove a flag from the page, and take it back');
   await ph.setViewportSize({width: 320, height: 640});
   await sleep(200);
   eq(await ph.evaluate(() => document.documentElement.scrollWidth - innerWidth <= 0), true, 'and at 320 px the page does not go sideways');
@@ -891,17 +848,14 @@ await scene('g) nothing went wrong', async () => {
   eq(rest, [], 'no page threw, and none logged an error but the requests cut off or refused on purpose');
   const provoked = errors.length - rest.length;
   console.log(`  note: ${provoked} logged request(s) were the ones cut off or refused on purpose`);
-  assert(!/Traceback/.test(H.log.join('')), 'the server printed no traceback: ' + (H.log.join('').match(/Traceback[\s\S]{0,600}/) || [''])[0]);
+  assert(!/Traceback/.test(H.log()), 'the server printed no traceback: ' + (H.log().match(/Traceback[\s\S]{0,600}/) || [''])[0]);
   eq((await run(PY, ['-c', OWN])).out, configBefore, 'the checkout\'s config/ is exactly as it was');
 });
-console.log('\n%d checks passed', passed);
-if (failures.length) throw Error(failures.length + ' scene(s) failed:\n  ' + failures.join('\n  '));
+if (failures.length) console.log(failures.length + ' scene(s) failed:\n  ' + failures.join('\n  '));
 } catch (e) {
-  failure = e;
+  failed(String(e && e.stack || e));
 } finally {
   try { await browser.close(); } catch { /* gone */ }
-  try { H.proc.kill(); } catch { /* gone */ }
-  if (!Deno.env.get('PARSEH_KEEP')) await Deno.remove(TMP, {recursive: true});
+  await H.stop().catch(e => failed(String(e && e.message || e)));
 }
-if (failure) { console.error(failure); Deno.exit(1); }
-Deno.exit(0);
+done();

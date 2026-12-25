@@ -11,39 +11,19 @@
 
      CHROME_BIN=… PARSEH_PYTHON=… deno run --allow-all tests/shelf_after_sync.mjs [gallery dir] */
 import {chromium} from 'npm:playwright-core@1.52.0';
+import { check, done, sleep, until } from './lib/check.mjs';
+import { startServer } from './lib/server.mjs';
 
-const root = await Deno.realPath(new URL('..', import.meta.url));
-const python = Deno.env.get('PARSEH_PYTHON') || 'python3';
 const GALLERY = Deno.args[0] || '';
 if (GALLERY) await Deno.mkdir(GALLERY, {recursive: true});
-let passed = 0;
-const failed = [];
-const assert = (v, m) => { if (!v) { failed.push(m); console.log('  FAIL', m); return false; } passed++; console.log('  ok', m); return true; };
 const notes = [];
 const note = m => { notes.push(m); console.log('  NOTE', m); };
-const sleep = ms => new Promise(r => setTimeout(r, ms));
-async function until(fn, ms = 60000, every = 300) {
-  const end = Date.now() + ms;
-  for (;;) {
-    let v; try { v = await fn(); } catch (_) { v = null; }
-    if (v || Date.now() > end) return v;
-    await sleep(every);
-  }
-}
 const exists = p => { try { Deno.statSync(p); return true; } catch (_) { return false; } };
 const ls = p => { try { return [...Deno.readDirSync(p)].filter(e => e.isDirectory && !e.name.startsWith('.')).map(e => e.name).sort(); } catch (_) { return []; } };
 
-const work = await Deno.makeTempDir({prefix: 'shelf-sync-', dir: Deno.env.get('TMPDIR') || undefined});
-const pair = new Deno.Command(python, {args: [root + '/tests/shelf_pair.py', work], cwd: root,
-  stdin: 'piped', stdout: 'piped', stderr: 'piped'}).spawn();
-const writer = pair.stdin.getWriter();
-const log = [];
-for (const s of [pair.stdout, pair.stderr]) (async () => {
-  const r = s.pipeThrough(new TextDecoderStream()).getReader();
-  for (;;) { const {value, done} = await r.read(); if (done) break; log.push(value); }
-})();
-const ready = await until(() => { const l = log.join('').split('\n').find(x => x.startsWith('READY ')); return l && JSON.parse(l.slice(6)); }, 240000, 500);
-if (!ready) { console.log(log.join('').slice(-3000)); throw Error('the two installs never came up'); }
+// the two installs, paired (tests/shelf_pair.py prints READY once they are, and stops both when its stdin closes)
+const pair = await startServer({harness: 'tests/shelf_pair.py', args: ['{tree}'], ready: 'READY', ms: 240000});
+const ready = pair.info;
 const A = `http://127.0.0.1:${ready.A.port}`, B = `http://127.0.0.1:${ready.B.port}`;
 const AT = ready.A.tree + '/root', BT = ready.B.tree + '/root';
 console.log('A', A, '| B', B, '| A is', ready.a_name);
@@ -86,10 +66,10 @@ const toastText = p => p.evaluate(() => (document.getElementById('parseh-toast')
 try {
   console.log('\n== B takes A\'s shelf at the first sync');
   const aBooks = ls(AT + '/books').flatMap(l => ls(AT + '/books/' + l).map(s => l + '/' + s));
-  assert(aBooks.length >= 3, 'A holds books: ' + aBooks.join(', '));
+  check(aBooks.length >= 3, 'A holds books: ' + aBooks.join(', '));
   await syncNow();
-  const allOnB = await until(() => aBooks.every(b => exists(BT + '/books/' + b + '/book.json')), 180000, 1000);
-  assert(allOnB, 'every book of A is on B');
+  const allOnB = await until(() => aBooks.every(b => exists(BT + '/books/' + b + '/book.json')), 'every book of A on B', {ms: 180000, every: 1000});
+  check(allOnB, 'every book of A is on B');
 
   for (const [mode, dark, narrow] of [['light-wide', false, false], ['dark-narrow', true, true]]) {
     console.log(`\n== the Books page, ${mode}`);
@@ -97,31 +77,31 @@ try {
     const [shown, drawn] = left;
     const p = await pageOn(B + '/books/', {dark, narrow});
     const card = b => p.locator(`a.book[href="${b}/reader/index.html"]`).count();
-    assert(await card(shown) === 1 && await card(drawn) === 1, `B's page shows ${shown} and ${drawn}`);
+    check(await card(shown) === 1 && await card(drawn) === 1, `B's page shows ${shown} and ${drawn}`);
     // 1. the tab come back to, after the deletion arrived: drawn again without the card
     let r = await post(A, `/books/${shown}/__delete`, {});
-    assert(r.status === 200 && r.body.ok, `A deletes ${shown}`);
-    assert(await until(() => !exists(BT + '/books/' + shown), 90000), 'the deletion reached B');
-    await sleep(1500);
+    check(r.status === 200 && r.body.ok, `A deletes ${shown}`);
+    check(await until(() => !exists(BT + '/books/' + shown), 'the deletion reached B', {ms: 90000}), 'the deletion reached B');
+    await sleep(1500);   // the deletion is on B's disk: 1.5 s more for B to finish applying it before the tab is shown again
     await p.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
-    assert(await until(async () => await card(shown) === 0, 15000), 'shown again, the page has no card for it (drawn again)');
-    assert(await card(drawn) === 1, 'the other card is still there');
+    check(await until(async () => await card(shown) === 0, 'shown again, the page has no card for it (drawn again)', {ms: 15000}), 'shown again, the page has no card for it (drawn again)');
+    check(await card(drawn) === 1, 'the other card is still there');
     // 2. a card still drawn: the page is not asked again
     r = await post(A, `/books/${drawn}/__delete`, {});
-    assert(r.status === 200 && r.body.ok, `A deletes ${drawn}`);
-    assert(await until(() => !exists(BT + '/books/' + drawn), 90000), 'the deletion reached B');
-    await sleep(1500);
-    assert(await card(drawn) === 1, 'the card is still drawn on the open page');
+    check(r.status === 200 && r.body.ok, `A deletes ${drawn}`);
+    check(await until(() => !exists(BT + '/books/' + drawn), 'the deletion reached B', {ms: 90000}), 'the deletion reached B');
+    await sleep(1500);   // the page is NOT asked again: 1.5 s in which nothing may take the card off the open page
+    check(await card(drawn) === 1, 'the card is still drawn on the open page');
     await p.locator(`a.book[href="${drawn}/reader/index.html"] .card-del`).evaluate(e => e.click());
-    const n = await until(() => notice(p), 10000, 150);
-    assert(n && n.gone, 'the delete opens the "already deleted" notice: ' + (n && n.text));
-    assert(n && /already deleted on/.test(n.text) && n.text.includes(ready.a_name), 'it says where it was deleted');
-    assert(n && n.buttons.length === 1 && n.buttons[0] === 'OK' && !n.red, 'one button, OK, and no red button: ' + JSON.stringify(n && n.buttons));
+    const n = await until(() => notice(p), 'the delete to open a notice', {ms: 10000, every: 150});
+    check(n && n.gone, 'the delete opens the "already deleted" notice: ' + (n && n.text));
+    check(n && /already deleted on/.test(n.text) && n.text.includes(ready.a_name), 'it says where it was deleted');
+    check(n && n.buttons.length === 1 && n.buttons[0] === 'OK' && !n.red, 'one button, OK, and no red button: ' + JSON.stringify(n && n.buttons));
     await shot(p, `books-already-deleted--${mode}`);
     await p.locator('[data-sync-gone] button').click();
-    const said = await until(() => toastText(p).then(t => /already deleted/.test(t) ? t : ''), 8000, 100);
-    assert(said, 'a toast says it was already deleted: ' + said);
-    assert(await until(async () => await card(drawn) === 0, 15000), 'the card goes');
+    const said = await until(() => toastText(p).then(t => /already deleted/.test(t) ? t : ''), 'a toast saying it was already deleted', {ms: 8000, every: 100});
+    check(said, 'a toast says it was already deleted: ' + said);
+    check(await until(async () => await card(drawn) === 0, 'the card goes', {ms: 15000}), 'the card goes');
     await shot(p, `books-after--${mode}`);
     await p.context().close();
   }
@@ -133,81 +113,83 @@ try {
     const p = await pageOn(B + '/books/');
     const del = b => p.locator(`a.book[href="${b}/reader/index.html"] .card-del`).evaluate(e => e.click());
     await del(both);
-    let n = await until(() => notice(p), 10000, 150);
-    assert(n && !n.gone && /trash here/.test(n.text) && /kept there for a day/.test(n.text),
+    let n = await until(() => notice(p), 'the delete box to open', {ms: 10000, every: 150});
+    check(n && !n.gone && /trash here/.test(n.text) && /kept there for a day/.test(n.text),
            'a book on both: the box says where it goes: ' + (n && n.text));
     await shot(p, 'books-delete-box');
     await p.keyboard.press('Escape');
-    assert(await until(async () => !(await notice(p)), 5000, 150), 'Escape closes it, nothing deleted');
-    assert(exists(BT + '/books/' + both) && exists(AT + '/books/' + both), 'the book is still on both');
+    check(await until(async () => !(await notice(p)), 'Escape closes it, nothing deleted', {ms: 5000, every: 150}), 'Escape closes it, nothing deleted');
+    check(exists(BT + '/books/' + both) && exists(AT + '/books/' + both), 'the book is still on both');
     const unit = {kind: 'book', id: there};
-    assert(await until(async () => ((await post(B, '/settings/api/devices/delete-choice', unit)).body.here || {}).ok, 60000),
+    check(await until(async () => ((await post(B, '/settings/api/devices/delete-choice', unit)).body.here || {}).ok, 'B may remove ', {ms: 60000}),
            'B may remove ' + there + ' here');
     const r = await post(B, '/settings/api/devices/remove-here', unit);
-    assert(r.status === 200 && !exists(BT + '/books/' + there), 'B removes it here only');
+    check(r.status === 200 && !exists(BT + '/books/' + there), 'B removes it here only');
     await del(there);
-    n = await until(() => notice(p), 10000, 150);
-    assert(n && /not on this computer/.test(n.text) && n.text.includes(ready.a_name)
+    n = await until(() => notice(p), 'the delete box to open', {ms: 10000, every: 150});
+    check(n && /not on this computer/.test(n.text) && n.text.includes(ready.a_name)
            && n.buttons.some(b => b.startsWith('Delete on every device')) && n.buttons.includes('Cancel')
            && !n.buttons.some(b => /this (computer|device) only/.test(b)),
            'a card of a book kept on A only: the box says where it is: ' + (n && n.text) + ' ' + JSON.stringify(n && n.buttons));
     await shot(p, 'books-kept-elsewhere-box');
     await p.keyboard.press('Escape');
-    assert(await until(async () => !(await notice(p)), 5000, 150) && exists(AT + '/books/' + there), 'Escape: A keeps it');
+    check(await until(async () => !(await notice(p)), 'Escape to close the box', {ms: 5000, every: 150}) && exists(AT + '/books/' + there), 'Escape: A keeps it');
     await p.context().close();
   }
 
   console.log('\n== a video');
   const vids = ls(AT + '/youtube/videos').flatMap(l => ls(AT + '/youtube/videos/' + l).map(s => l + '/' + s));
-  if (assert(vids.length >= 1, 'A holds a video: ' + vids.join(', '))) {
+  check(vids.length >= 1, 'A holds a video: ' + vids.join(', '));
+  if (vids.length >= 1) {
     const [lang, vid] = vids[0].split('/');
-    assert(await until(() => exists(BT + '/youtube/videos/' + vids[0]), 120000), 'the video is on B');
+    check(await until(() => exists(BT + '/youtube/videos/' + vids[0]), 'the video is on B', {ms: 120000}), 'the video is on B');
     const p = await pageOn(B + '/youtube/');
     const card = () => p.locator(`[data-del][data-body*="${vid}"]`).count();
-    assert(await until(async () => await card() === 1, 15000), 'B\'s videos shelf shows it');
+    check(await until(async () => await card() === 1, 'B\'s videos shelf shows it', {ms: 15000}), 'B\'s videos shelf shows it');
     // a second tab of the same page, left open: shown again after the deletion arrived, it draws itself again
     const p2 = await pageOn(B + '/youtube/');
     const card2 = () => p2.locator(`[data-del][data-body*="${vid}"]`).count();
     const r = await post(A, '/youtube/api/delete', {video: vid});
-    assert(r.status === 200 && r.body.ok, 'A deletes it ' + JSON.stringify(r.body).slice(0, 200));
-    assert(await until(() => !exists(BT + '/youtube/videos/' + vids[0]), 90000), 'the deletion reached B');
-    await sleep(1500);
+    check(r.status === 200 && r.body.ok, 'A deletes it ' + JSON.stringify(r.body).slice(0, 200));
+    check(await until(() => !exists(BT + '/youtube/videos/' + vids[0]), 'the deletion reached B', {ms: 90000}), 'the deletion reached B');
+    await sleep(1500);   // the deletion is on B's disk: 1.5 s more for B to finish applying it before the tab is shown again
     await p2.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
-    assert(await until(async () => await card2() === 0, 15000), 'shown again, B\'s videos page has no card for it');
+    check(await until(async () => await card2() === 0, 'shown again, B\'s videos page has no card for it', {ms: 15000}), 'shown again, B\'s videos page has no card for it');
     await p2.context().close();
     await p.locator(`[data-del][data-body*="${vid}"]`).evaluate(e => e.click());
-    const n = await until(() => notice(p), 10000, 150);
-    assert(n && n.gone && !n.red && n.buttons.join() === 'OK', 'the video\'s delete opens the "already deleted" notice: ' + JSON.stringify(n));
+    const n = await until(() => notice(p), 'the video\'s delete to open a notice', {ms: 10000, every: 150});
+    check(n && n.gone && !n.red && n.buttons.join() === 'OK', 'the video\'s delete opens the "already deleted" notice: ' + JSON.stringify(n));
     await shot(p, 'video-already-deleted');
     if (n) await p.locator('[data-sync-gone] button, [data-sync-delete] button:last-child').first().click();
-    assert(await until(async () => await card() === 0, 15000), 'the video\'s card goes');
-    assert(lang, 'its language folder: ' + lang);
+    check(await until(async () => await card() === 0, 'the video\'s card goes', {ms: 15000}), 'the video\'s card goes');
+    check(lang, 'its language folder: ' + lang);
     await p.context().close();
   }
 
   console.log('\n== a studio document');
   {
     const docsB = () => fetch(B + '/studio/api/docs').then(r => r.json()).catch(() => null);
-    const list = await until(async () => { const j = await docsB(); const d = (j && (j.docs || j)) || []; return Array.isArray(d) && d.length ? d : null; }, 90000);
-    if (assert(list && list.length, 'B\'s studio has A\'s documents')) {
+    const list = await until(async () => { const j = await docsB(); const d = (j && (j.docs || j)) || []; return Array.isArray(d) && d.length ? d : null; }, 'A\'s documents in B\'s studio', {ms: 90000});
+    check(list && list.length, 'B\'s studio has A\'s documents');
+    if (list && list.length) {
       const doc = list[0], id = doc.id, title = doc.title || id;
       const p = await pageOn(B + '/studio/');
       const card = () => p.locator(`a.card[data-id="${id}"]`).count();
-      assert(await until(async () => await card() === 1, 15000), 'B\'s library shows ' + title);
+      check(await until(async () => await card() === 1, 'B\'s library shows ', {ms: 15000}), 'B\'s library shows ' + title);
       const r = await post(A, '/studio/api/docs/' + encodeURIComponent(id), undefined, 'DELETE');
-      assert(r.status === 200 && r.body.ok !== false, 'A deletes it ' + JSON.stringify(r.body).slice(0, 200));
-      assert(await until(async () => { const j = await docsB(); const d = (j && (j.docs || j)) || []; return !d.some(x => x.id === id); }, 90000), 'the deletion reached B');
-      await sleep(1500);
+      check(r.status === 200 && r.body.ok !== false, 'A deletes it ' + JSON.stringify(r.body).slice(0, 200));
+      check(await until(async () => { const j = await docsB(); const d = (j && (j.docs || j)) || []; return !d.some(x => x.id === id); }, 'the deletion reached B', {ms: 90000}), 'the deletion reached B');
+      await sleep(1500);   // the page is NOT asked again: 1.5 s in which nothing may take the card off the open page
       await p.locator(`a.card[data-id="${id}"] .card-del`).evaluate(e => e.click());
-      const n = await until(() => notice(p), 10000, 150);
-      assert(n && n.gone && !n.red && n.buttons.join() === 'OK', 'the document\'s delete opens the "already deleted" notice: ' + JSON.stringify(n));
+      const n = await until(() => notice(p), 'the document\'s delete to open a notice', {ms: 10000, every: 150});
+      check(n && n.gone && !n.red && n.buttons.join() === 'OK', 'the document\'s delete opens the "already deleted" notice: ' + JSON.stringify(n));
       await shot(p, 'document-already-deleted');
       if (n) await p.locator('[data-sync-gone] button, [data-sync-delete] button:last-child').first().click();
       // the studio's toast (a0.8.5): the document was already gone -- not "Deleted …", which this page did not do
-      const t = await until(async () => { const x = await toastText(p); return x ? x : ''; }, 3000, 100);
-      assert(t && /already gone/.test(t) && !/^Deleted/.test(t) && !/error|refused|not found|404/i.test(t),
+      const t = await until(async () => { const x = await toastText(p); return x ? x : ''; }, 'the studio\'s toast', {ms: 3000, every: 100});
+      check(t && /already gone/.test(t) && !/^Deleted/.test(t) && !/error|refused|not found|404/i.test(t),
              'the toast says it was already gone: ' + t);
-      assert(await until(async () => await card() === 0, 15000), 'the document\'s card goes');
+      check(await until(async () => await card() === 0, 'the document\'s card goes', {ms: 15000}), 'the document\'s card goes');
       await p.context().close();
     }
   }
@@ -215,35 +197,36 @@ try {
   console.log('\n== an exercise deck');
   {
     const decksB = () => fetch(B + '/exercises/api/decks').then(r => r.json()).catch(() => null);
-    const list = await until(async () => { const j = await decksB(); const d = (j && (j.decks || j)) || []; return Array.isArray(d) && d.length ? d : null; }, 90000);
-    if (assert(list && list.length, 'B has A\'s decks')) {
+    const list = await until(async () => { const j = await decksB(); const d = (j && (j.decks || j)) || []; return Array.isArray(d) && d.length ? d : null; }, 'A\'s decks on B', {ms: 90000});
+    check(list && list.length, 'B has A\'s decks');
+    if (list && list.length) {
       const d = list[0], path = d.path || (d.folder + '/' + d.slug);
       const p = await pageOn(B + '/exercises/');
       const card = () => p.locator(`article.dk-card[data-path="${path}"]`).count();
-      assert(await until(async () => await card() === 1, 15000), 'B\'s decks page shows ' + path);
+      check(await until(async () => await card() === 1, 'B\'s decks page shows ', {ms: 15000}), 'B\'s decks page shows ' + path);
       const p2 = await pageOn(B + '/exercises/');
       const card2 = () => p2.locator(`article.dk-card[data-path="${path}"]`).count();
-      assert(await until(async () => await card2() === 1, 15000), 'and a second tab of it');
+      check(await until(async () => await card2() === 1, 'and a second tab of it', {ms: 15000}), 'and a second tab of it');
       const r = await post(A, '/exercises/api/decks/' + path.split('/').map(encodeURIComponent).join('/'), undefined, 'DELETE');
-      assert(r.status === 200 && r.body.ok !== false, 'A deletes it ' + JSON.stringify(r.body).slice(0, 200));
-      assert(await until(async () => { const j = await decksB(); const x = (j && (j.decks || j)) || []; return !x.some(e => (e.path || (e.folder + '/' + e.slug)) === path); }, 90000), 'the deletion reached B');
-      await sleep(1500);
+      check(r.status === 200 && r.body.ok !== false, 'A deletes it ' + JSON.stringify(r.body).slice(0, 200));
+      check(await until(async () => { const j = await decksB(); const x = (j && (j.decks || j)) || []; return !x.some(e => (e.path || (e.folder + '/' + e.slug)) === path); }, 'the deletion reached B', {ms: 90000}), 'the deletion reached B');
+      await sleep(1500);   // the deletion is on B's disk: 1.5 s more for B to finish applying it before the tab is shown again
       await p2.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
-      assert(await until(async () => await card2() === 0, 15000), 'shown again, B\'s decks page has no card for it');
+      check(await until(async () => await card2() === 0, 'shown again, B\'s decks page has no card for it', {ms: 15000}), 'shown again, B\'s decks page has no card for it');
       await p2.context().close();
       const del = p.locator(`article.dk-card[data-path="${path}"] [data-act="delete"], article.dk-card[data-path="${path}"] button:has-text("Delete")`).first();
       if (await del.count()) await del.evaluate(e => e.click());
       else console.log('  (no delete button found on the deck card)');
-      const n = await until(() => notice(p), 10000, 150);
-      assert(n && n.gone && !n.red && n.buttons.join() === 'OK', 'the deck\'s delete opens the "already deleted" notice: ' + JSON.stringify(n));
+      const n = await until(() => notice(p), 'the deck\'s delete to open a notice', {ms: 10000, every: 150});
+      check(n && n.gone && !n.red && n.buttons.join() === 'OK', 'the deck\'s delete opens the "already deleted" notice: ' + JSON.stringify(n));
       await shot(p, 'deck-already-deleted');
       if (n) await p.locator('[data-sync-gone] button, [data-sync-delete] button:last-child').first().click();
       // the decks' own door answers that the deck was already deleted (a0.8.5), and the page says it
       const pageSaid = () => p.evaluate(() => [...document.querySelectorAll('.toast, #toast, #dk-toast, [role=status]')]
         .map(e => e.textContent).join(' '));
-      const t = await until(async () => { const x = await pageSaid(); return /already deleted/.test(x) ? x : ''; }, 8000, 100);
-      assert(t && !/not found/i.test(t), 'the deck page says it was already deleted: ' + (t || await pageSaid()));
-      assert(await until(async () => await card() === 0, 8000), 'the deck\'s card goes');
+      const t = await until(async () => { const x = await pageSaid(); return /already deleted/.test(x) ? x : ''; }, 'the deck page saying it was already deleted', {ms: 8000, every: 100, show: pageSaid});
+      check(t && !/not found/i.test(t), 'the deck page says it was already deleted: ' + (t || await pageSaid()));
+      check(await until(async () => await card() === 0, 'the deck\'s card goes', {ms: 8000}), 'the deck\'s card goes');
       await p.context().close();
     }
   }
@@ -256,27 +239,22 @@ try {
     if (made.status === 200 && made.body.id) {
       const sid = made.body.id;
       await post(A, '/settings/api/devices/sync-now', {});
-      const onB = await until(async () => ((await w(B, 'sets')).body.sets || []).some(x => x.id === sid), 90000);
-      assert(onB, 'the set made on A is on B');
+      const onB = await until(async () => ((await w(B, 'sets')).body.sets || []).some(x => x.id === sid), 'the set made on A on B', {ms: 90000});
+      check(onB, 'the set made on A is on B');
       const del = await w(A, 'set-delete', {id: sid});
-      assert(del.status === 200, 'A deletes the set');
+      check(del.status === 200, 'A deletes the set');
       await post(A, '/settings/api/devices/sync-now', {});
-      assert(await until(async () => !((await w(B, 'sets')).body.sets || []).some(x => x.id === sid), 90000), 'the deletion reached B');
+      check(await until(async () => !((await w(B, 'sets')).body.sets || []).some(x => x.id === sid), 'the deletion reached B', {ms: 90000}), 'the deletion reached B');
       const plan = await fetch(B + '/words/api/set-plan?code=it&gloss=en&id=' + encodeURIComponent(sid)).then(async r => ({status: r.status, body: await r.json().catch(() => ({}))}));
       const again = await w(B, 'set-delete', {id: sid});
       note('B\'s Words set door for a set already deleted: set-plan ' + plan.status + ' ' + JSON.stringify(plan.body).slice(0, 160) +
            ' | set-delete ' + again.status + ' ' + JSON.stringify(again.body).slice(0, 160));
     } else note('a set could not be made on A: ' + made.status + ' ' + JSON.stringify(made.body).slice(0, 200));
   }
-  assert(!errors.length, 'no page error: ' + errors.join(' | ').slice(0, 300));
+  check(!errors.length, 'no page error: ' + errors.join(' | ').slice(0, 300));
 } finally {
   await browser.close();
-  try { await writer.close(); } catch (_) { /* */ }
-  await pair.status;
-  if (!Deno.env.get('KEEP')) await Deno.remove(work, {recursive: true}).catch(() => {});
-  else console.log('kept', work);
+  await pair.stop();
 }
-console.log(`\n${passed} passed, ${failed.length} failed`);
 for (const n of notes) console.log('  NOTE', n);
-for (const f of failed) console.log('  FAIL', f);
-Deno.exit(failed.length ? 1 : 0);
+done();

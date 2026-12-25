@@ -1,5 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 import { chromium } from 'npm:playwright-core@1.52.0';
+import { assert, done, eq, failed, sleep, still, until } from './lib/check.mjs';
+import { startServer } from './lib/server.mjs';
 import { gearSwitch } from './lib/gear_driver.mjs';
 // Run: CHROME_BIN=/path/to/chrome PARSEH_PYTHON=/path/to/python3 deno run --allow-all tests/review_later.mjs
 //      LATER_SHOTS=<dir> saves the screenshots (and prints where);  LATER_ONLY=a,c runs those scenes alone
@@ -41,54 +43,28 @@ const root = await Deno.realPath(new URL('..', import.meta.url));
 Deno.chdir(root);
 const PY = Deno.env.get('PARSEH_PYTHON') || 'python3';
 const SHOTS = Deno.env.get('LATER_SHOTS') || '';
-const TMP = await Deno.makeTempDir({prefix: 'parseh-later-pages-'});
 const td = new TextDecoder();
-let passed = 0;
-const assert = (v, m) => { if (!v) throw Error('FAIL: ' + m); passed++; console.log('  ok', m); };
-const eq = (a, b, m) => {
-  if (JSON.stringify(a) !== JSON.stringify(b)) throw Error(`FAIL: ${m}\n     got  ${JSON.stringify(a)}\n     want ${JSON.stringify(b)}`);
-  passed++;
-  console.log('  ok', m);
-};
-const sleep = ms => new Promise(r => setTimeout(r, ms));
-
 async function run(cmd, args) {
   const o = await new Deno.Command(cmd, {args, cwd: root, stdout: 'piped', stderr: 'piped'}).output();
   return {code: o.code, out: td.decode(o.stdout), err: td.decode(o.stderr)};
-}
-function freePort() {
-  const l = Deno.listen({hostname: '127.0.0.1', port: 0});
-  const p = l.addr.port;
-  l.close();
-  return p;
-}
-function drain(stream, sink) {
-  (async () => {
-    const r = stream.pipeThrough(new TextDecoderStream()).getReader();
-    for (;;) { const {value, done} = await r.read(); if (done) break; sink.push(value); }
-  })();
 }
 // what config/ holds, as one number, to say it was not touched
 const OWN = 'import sys,hashlib;sys.path.insert(0,"tests");import configguard;s=configguard.snapshot();print(hashlib.sha1(repr(sorted(s.items())).encode()).hexdigest())';
 const ANDROID = 'Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/151.0.0.0 Mobile Safari/537.36';
 
 const configBefore = (await run(PY, ['-c', OWN])).out;
-const built = await run(PY, ['tests/later_harness.py', 'build', TMP]);
-if (built.code) throw Error('the toolbox could not be built:\n' + built.err + built.out);
-const MADE = JSON.parse(built.out.trim().split('\n').pop());
+// the toolbox built by the harness (its last line: what it made), then served by the REAL hub
+let MADE = null;
+const hub = await startServer({harness: 'tests/later_harness.py', args: ['serve', '{tree}', '{port}'], ready: '/__activity', ms: 90000,
+  build: async tree => {
+    const built = await run(PY, ['tests/later_harness.py', 'build', tree]);
+    if (built.code) throw Error('the toolbox could not be built:\n' + built.err + built.out);
+    MADE = JSON.parse(built.out.trim().split('\n').pop());
+  }});
 const EN = MADE.readers.en, FA = MADE.multi_fa, MEN = MADE.multi_en, FAB = MADE.readers.fa;
 const VID = MADE.en_video, FAV = MADE.fa_video;
-
-const log = [];
-const PORT = freePort();
-const hub = new Deno.Command(PY, {args: ['tests/later_harness.py', 'serve', TMP, String(PORT)], cwd: root, stdout: 'piped', stderr: 'piped'}).spawn();
-drain(hub.stdout, log); drain(hub.stderr, log);
-const B = `http://127.0.0.1:${PORT}`;
-for (const t = Date.now();;) {
-  try { const r = await fetch(B + '/__activity'); await r.body?.cancel(); if (r.ok) break; } catch (_) {}
-  if (Date.now() - t > 90000) throw Error('the hub did not start:\n' + log.join(''));
-  await sleep(250);
-}
+const B = hub.base;
+await until(async () => { const r = await fetch(B + '/__activity'); await r.body?.cancel(); return r.ok; }, 'the hub ready', {ms: 90000, every: 250});
 
 // what the pages log that is NOT a fault: the translation model's two meta files, which this tree has none of
 const KNOWN = [/\/mt\/(en-en|engine)\/meta\.json/, /Failed to load resource: the server responded with a status of 404/];
@@ -114,15 +90,6 @@ async function wipe() {
   const items = (await api('/__later?all=1')).json.items;
   if (items.length) await api('/__later', {by: 'test', ops: items.map(r => ({op: 'remove', id: r.id, at: Math.max(Date.now() / 1000, r.at + 0.001)}))});
   await sleep(30);
-}
-async function until(f, ms = 10000, what = '') {
-  const t = Date.now();
-  for (;;) {
-    const v = await f();
-    if (v) return v;
-    if (Date.now() - t > ms) throw Error('FAIL: timed out waiting for ' + (what || f));
-    await sleep(100);
-  }
 }
 // the contrast of every drawn text matching a selector against what is behind it (self-contained: it runs in the page)
 function contrastOf(sels) {
@@ -155,7 +122,7 @@ async function scene(name, fn) {
   if (ONLY.length && !ONLY.some(o => name.startsWith(o + ')'))) return;
   console.log(name);
   try { await wipe(); await fn(); }
-  catch (e) { const said = String(e && e.stack || e).split('\n').slice(0, 4).join(' | '); failures.push(name + ' -- ' + said); console.log('  !! ' + said); }
+  catch (e) { const said = String(e && e.stack || e).split('\n').slice(0, 4).join(' | '); failures.push(name + ' -- ' + said); failed(name + ' -- ' + said); }
 }
 
 const bin = Deno.env.get('CHROME_BIN');
@@ -211,7 +178,7 @@ const count = (page, ref) => page.evaluate(ref => ParsehLater.count(ref ? {ref} 
 const marks = page => page.evaluate(() => [...document.querySelectorAll('.later-mark')].map(e => e.textContent.replace(/\s+/g, ' ').trim()));
 // the page paints in a frame of its own after a change: wait for what it paints, as a person's eye does
 const textIs = (page, sel, text) => page.waitForFunction(([s, x]) => { const e = document.querySelector(s); return !!e && e.textContent.trim() === x; }, [sel, text], {timeout: 6000});
-const marksAre = (page, f) => until(async () => f((await marks(page)).length), 6000, 'the marks');
+const marksAre = (page, f) => until(async () => f((await marks(page)).length), 'the marks', {ms: 6000});
 const doorText = page => page.locator('.later-btn').first().innerText();
 // a flag, as the page itself would make it from a chunk's element, laid straight into the store
 const flagOf = (page, sel) => page.evaluate(sel => {
@@ -255,9 +222,9 @@ await scene('a) the four ways to flag, in the book reader, with a mouse', async 
      ['+ card', '⨉ copy', '✎ edit', 'review later'], 'the cloud\'s row gains «review later», beside + card, copy and edit');
   await shot(page, 'a2-cloud');
   await page.click('#cloud .mklater');
-  await until(async () => (await count(page, EN)) === 1, 5000, 'the flag');
+  await until(async () => (await count(page, EN)) === 1, 'the flag', {ms: 5000});
   await textIs(page, '#cloud .mklater', '✓ marked');
-  assert(true, 'the button reads «✓ marked» once set');
+  eq((await page.textContent('#cloud .mklater')).trim(), '✓ marked', 'the button reads «✓ marked» once set');
   eq(await doorText(page), '⚑ later 1', 'the door counts it');
   const rec = (await flags(page, EN))[0];
   eq([rec.kind, rec.ref, rec.text, rec.lang, rec.glossLang, rec.where.k, rec.where.label, rec.where.chapter, rec.where.para, !!rec.where.sub],
@@ -277,30 +244,30 @@ await scene('a) the four ways to flag, in the book reader, with a mouse', async 
      'the flagged chunk wears a dotted underline, 2px, in the accent: ' + JSON.stringify(style));
   assert(style.levels.length >= 2, 'on every level that has the chunk -- the sentence and the chunks: ' + JSON.stringify(style.levels));
   await page.click('#cloud .mklater');
-  await until(async () => (await count(page, EN)) === 0, 5000, 'the flag taken off');
+  await until(async () => (await count(page, EN)) === 0, 'the flag taken off', {ms: 5000});
   await textIs(page, '#cloud .mklater', 'review later');
-  assert(true, 'pressed again, it takes the flag off');
+  eq((await page.textContent('#cloud .mklater')).trim(), 'review later', 'pressed again, it takes the flag off');
   await marksAre(page, n => n === 0);
-  assert(true, 'and the line goes');
+  eq((await marks(page)).length, 0, 'and the line goes');
   assert(await page.evaluate(() => document.getElementById('later-snack').classList.contains('ls-show') && /removed/.test(document.getElementById('later-snack').textContent)),
          'with the list\'s «removed · Undo» line');
   await page.click('#later-snack .ls-undo');
-  await until(async () => (await count(page, EN)) === 1, 5000, 'Undo');
+  await until(async () => (await count(page, EN)) === 1, 'Undo', {ms: 5000});
   await marksAre(page, n => n >= 2);
-  assert(true, 'Undo puts the flag, and its line, back');
+  assert((await marks(page)).length >= 2, 'Undo puts the flag, and its line, back');
   await page.evaluate(() => ParsehLater.remove(ParsehLater.list()[0].id, {toast: false}));
-  await until(async () => (await count(page, EN)) === 0, 5000);
+  await until(async () => (await count(page, EN)) === 0, 'EN: 0 flag(s) on the computer', {ms: 5000});
 
   // ---- the L key: on the open cloud's chunk
   await page.hover('main .p1 .w[data-c="1"]');
   await page.waitForFunction(() => !document.getElementById('cloud').hidden && /^review later|✓ marked/.test(document.querySelector('#cloud .mklater').textContent));
   await page.keyboard.press('l');
-  await until(async () => (await count(page, EN)) === 1, 5000, 'L on the cloud');
+  await until(async () => (await count(page, EN)) === 1, 'L on the cloud', {ms: 5000});
   eq((await flags(page, EN))[0].text, 'wound the clock', 'L flags the chunk the open cloud is for');
   await textIs(page, '#cloud .mklater', '✓ marked');
-  assert(true, 'and the cloud says so');
+  eq((await page.textContent('#cloud .mklater')).trim(), '✓ marked', 'and the cloud says so');
   await page.keyboard.press('L');
-  await until(async () => (await count(page, EN)) === 0, 5000);
+  await until(async () => (await count(page, EN)) === 0, 'EN: 0 flag(s) on the computer', {ms: 5000});
   assert(true, 'L (a capital too) takes it off again');
 
   // ---- on the chunk under the pointer, with no cloud (hover mode off, the sentence level)
@@ -309,20 +276,20 @@ await scene('a) the four ways to flag, in the book reader, with a mouse', async 
   await page.mouse.move(c2.x, c2.y);
   await sleep(250);
   await page.keyboard.press('l');
-  await until(async () => (await count(page, EN)) === 1, 5000, 'L on the pointer');
+  await until(async () => (await count(page, EN)) === 1, 'L on the pointer', {ms: 5000});
   eq((await flags(page, EN))[0].text, 'and put it down.', 'L flags the chunk under the pointer');
   assert((await toastText(page)).includes('marked to review later'), 'and says so');
   await page.keyboard.press('l');
-  await until(async () => (await count(page, EN)) === 0, 5000);
+  await until(async () => (await count(page, EN)) === 0, 'EN: 0 flag(s) on the computer', {ms: 5000});
   // ... and on a row of the chunks level
   const row = await centre(page, 'main .row[data-c="1"] .fa');
   await page.mouse.move(row.x, row.y);
   await sleep(250);
   await page.keyboard.press('l');
-  await until(async () => (await count(page, EN)) === 1, 5000, 'L on a row');
+  await until(async () => (await count(page, EN)) === 1, 'L on a row', {ms: 5000});
   eq((await flags(page, EN))[0].text, 'wound the clock', 'L reaches the chunks level too');
   await page.keyboard.press('l');
-  await until(async () => (await count(page, EN)) === 0, 5000);
+  await until(async () => (await count(page, EN)) === 0, 'EN: 0 flag(s) on the computer', {ms: 5000});
 
   // ---- on nothing; with a modifier; in a field; with a sheet open
   await page.mouse.move(8, 500);
@@ -373,12 +340,12 @@ await scene('a) the four ways to flag, in the book reader, with a mouse', async 
   await sleep(500);                                   // the pencil's own grace is 300 ms: the pointer is on the ⚑ and it stays
   assert(await page.evaluate(() => !document.querySelector('.later-flag').hidden && !document.getElementById('chpen').hidden), 'the pointer on the ⚑ keeps it and the pencil there');
   await page.mouse.click(fb.x + fb.width / 2, fb.y + fb.height / 2);
-  await until(async () => (await count(page, EN)) === 1, 5000, 'the ⚑');
+  await until(async () => (await count(page, EN)) === 1, 'the ⚑', {ms: 5000});
   eq((await flags(page, EN))[0].text, 'He hadn\'t slept,', 'a click on the ⚑ flags the pencil\'s chunk');
   await textIs(page, '.later-flag', '✓⚑');
-  assert(true, 'and the ⚑ says it is flagged');
+  eq((await page.textContent('.later-flag')).trim(), '✓⚑', 'and the ⚑ says it is flagged');
   await page.mouse.click(fb.x + fb.width / 2, fb.y + fb.height / 2);
-  await until(async () => (await count(page, EN)) === 0, 5000);
+  await until(async () => (await count(page, EN)) === 0, 'EN: 0 flag(s) on the computer', {ms: 5000});
   assert(true, 'a second click takes it off');
   await page.mouse.move(r1.x, r1.y);
   await sleep(300);
@@ -404,7 +371,7 @@ await scene('a) the four ways to flag, in the book reader, with a mouse', async 
   // reload: the flag and its line are there
   await page.reload();
   await page.waitForFunction(() => window.ParsehLaterReader && ParsehLaterReader.panel);
-  await until(async () => (await marks(page)).length >= 2, 8000, 'the marks after a reload');
+  await until(async () => (await marks(page)).length >= 2, 'the marks after a reload', {ms: 8000});
   eq(await doorText(page), '⚑ later 1', 'a reload keeps the flag, its line and the count');
   await ctx.close();
 });
@@ -421,7 +388,7 @@ await scene('b) a book of three chapters, right to left: the chapter that has no
   await page.mouse.move(p3.x, p3.y);
   await sleep(250);
   await page.keyboard.press('l');
-  await until(async () => (await count(page, FA)) === 1, 5000, 'L in chapter 3');
+  await until(async () => (await count(page, FA)) === 1, 'L in chapter 3', {ms: 5000});
   const f3 = (await flags(page, FA))[0];
   const para3 = await page.evaluate(s => document.querySelector(s).closest('.para').dataset.p, sel3);
   eq([f3.where.para, f3.where.k, f3.where.label.length > 0, f3.lang, f3.glossLang], [para3, 1, true, 'fa', 'en'], 'a chunk of chapter 3 is flagged by its paragraph and its place: ' + JSON.stringify(f3.where));
@@ -431,12 +398,12 @@ await scene('b) a book of three chapters, right to left: the chapter that has no
   await page.hover('main .p1 .w[data-c="0"]');
   await page.waitForFunction(() => !document.getElementById('cloud').hidden);
   await page.click('#cloud .mklater');
-  await until(async () => (await count(page, FA)) === 2, 5000, 'the cloud in chapter 1');
+  await until(async () => (await count(page, FA)) === 2, 'the cloud in chapter 1', {ms: 5000});
   await page.click('#hovermode');
   // reload: chapters 2 and 3 are files again
   await page.reload();
   await page.waitForFunction(() => window.ParsehLaterReader && ParsehLaterReader.panel);
-  await until(async () => (await marks(page)).length >= 2, 8000, 'chapter 1\'s marks');
+  await until(async () => (await marks(page)).length >= 2, 'chapter 1\'s marks', {ms: 8000});
   eq(await page.evaluate(() => document.querySelectorAll('section.chapter[data-part]').length), 2, 'a reload: the chapters are files again');
   eq(await page.evaluate(() => document.querySelector('section.chapter[data-ch="2"] .later-mark')), null, 'and nothing of chapter 3 is marked, it is not on the page');
   await openList(page);
@@ -475,7 +442,7 @@ await scene('b) a book of three chapters, right to left: the chapter that has no
     return ParsehLater.add(ParsehLater.record({...p, sub: '9.9-deadbeefdead', para: '9:9', text: 'یک چیزِ دیگر'})).then(r => r.id);
   });
   await page.waitForFunction(() => document.querySelectorAll('.lp-body li.lr').length === 4);
-  await sleep(500);
+  await sleep(500);   // the list asks the page where each flag is, a few at a time, after it draws its rows: 0.5 s for those answers
   const r2 = Object.fromEntries((await rowsOf(page)).map(r => [r.id, r]));
   eq([r2[keyless].state, r2[keyless].go], ['found', true], 'a flag whose subparagraph key has changed is still found, by its paragraph and its text');
   eq([r2[gone].state, r2[gone].go, r2[gone].card], ['adrift', false, false], 'one whose paragraph and text are gone is ADRIFT: listed, ▶ and + card shut');
@@ -494,13 +461,13 @@ await scene('b) a book of three chapters, right to left: the chapter that has no
   await page.mouse.move(c1.x, c1.y);
   await sleep(250);
   await page.keyboard.press('l');
-  await until(async () => (await flags(page, FA)).some(r => r.where.k === 1 && r.where.para === '1:1'), 5000, 'L with the marks hidden');
+  await until(async () => (await flags(page, FA)).some(r => r.where.k === 1 && r.where.para === '1:1'), 'L with the marks hidden', {ms: 5000});
   const kept = (await flags(page, FA)).find(r => r.where.k === 1 && r.where.para === '1:1');
   assert(/[ً-ْ]/.test(kept.text), 'the flag keeps the vowelled text: ' + kept.text);
   assert((await marks(page)).some(t => !/[ً-ْ]/.test(t)), 'and the line is under the bare chunk');
   await page.reload();
   await page.waitForFunction(() => window.ParsehLaterReader && ParsehLaterReader.panel);
-  await until(async () => (await marks(page)).length > 0, 8000, 'marks with the marks hidden');
+  await until(async () => (await marks(page)).length > 0, 'marks with the marks hidden', {ms: 8000});
   eq(await page.evaluate(() => document.querySelectorAll('main .p1 .w[data-c="1"].later-mark').length), 1, 'a flagged chunk with its marks hidden is found again after a reload');
   await openList(page);
   const kr = (await rowsOf(page)).find(r => r.text === kept.text);
@@ -540,7 +507,7 @@ await scene('c) the cards: saved on three targets, cancelled, one after another'
   await page.selectOption('#adeck', '').catch(() => {});
   await page.fill('#adecknew', 'Later::Cards');
   await page.click('#asave');
-  await until(async () => (await count(page, EN)) === 3, 8000, 'the Anki save');
+  await until(async () => (await count(page, EN)) === 3, 'the Anki save', {ms: 8000});
   assert((await page.evaluate(() => document.getElementById('astat').textContent)).includes('saved ✓') || (await toastText(page)).includes('saved'), 'saved on Anki, for real: the flag leaves');
   await page.waitForFunction(() => document.getElementById('anki').hidden, null, {timeout: 5000});
   assert((await page.evaluate(() => document.getElementById('later-snack').textContent)).includes('card saved · removed from the list'), 'with the list\'s own line about it');
@@ -551,7 +518,7 @@ await scene('c) the cards: saved on three targets, cancelled, one after another'
   await page.selectOption('#adeck', '').catch(() => {});
   await page.fill('#adecknew', 'Later deck');
   await page.click('#asave');
-  await until(async () => (await count(page, EN)) === 2, 8000, 'the exercise deck save');
+  await until(async () => (await count(page, EN)) === 2, 'the exercise deck save', {ms: 8000});
   assert((await page.evaluate(() => document.getElementById('astat').textContent)).includes('added ✓'), 'added to an exercise deck, for real: the flag leaves: ' + await page.evaluate(() => document.getElementById('astat').textContent));
   await page.click('#acancel');
   // ---- markdown on the clipboard
@@ -559,7 +526,7 @@ await scene('c) the cards: saved on three targets, cancelled, one after another'
   await page.waitForFunction(() => !document.getElementById('anki').hidden);
   await page.click('#atmd');
   await page.click('#asave');
-  await until(async () => (await count(page, EN)) === 1, 8000, 'the markdown copy');
+  await until(async () => (await count(page, EN)) === 1, 'the markdown copy', {ms: 8000});
   assert((await page.evaluate(() => navigator.clipboard.readText())).includes(':::exercise flashcard'), 'copied as markdown, for real: the flag leaves, and the clipboard has the card');
   await page.click('#acancel');
 
@@ -575,14 +542,14 @@ await scene('c) the cards: saved on three targets, cancelled, one after another'
   await shot(page, 'c2-queue');
   await page.click('#atanki');
   await page.click('#asave');
-  await until(async () => (await count(page, EN)) === 2, 8000, 'the first of the queue');
+  await until(async () => (await count(page, EN)) === 2, 'the first of the queue', {ms: 8000});
   await page.waitForFunction(() => document.querySelector('.lq-n') && document.querySelector('.lq-n').textContent === 'item 2 of 3' && afa.value === 'and put it down.', null, {timeout: 8000});
   assert(true, 'saved, the next sheet opens by itself: «item 2 of 3», on the next chunk');
   await page.click('.lq-skip');
   await page.waitForFunction(() => document.querySelector('.lq-n') && document.querySelector('.lq-n').textContent === 'item 3 of 3' && afa.value === 'He hadn\'t slept,', null, {timeout: 8000});
   eq(await count(page, EN), 2, 'Skip leaves the flag where it is and goes to the next');
   await page.click('#asave');
-  await until(async () => (await count(page, EN)) === 1, 8000, 'the last of the queue');
+  await until(async () => (await count(page, EN)) === 1, 'the last of the queue', {ms: 8000});
   await page.waitForFunction(() => document.getElementById('anki').hidden && !document.querySelector('.lq-strip'), null, {timeout: 8000});
   assert((await toastText(page)).includes('2 cards saved · 1 skipped') || (await page.evaluate(() => document.getElementById('parseh-toast').textContent)).includes('2 cards saved'),
          'at the end the strip is gone and a line says what came of it: ' + (await page.evaluate(() => document.getElementById('parseh-toast').textContent)));
@@ -599,7 +566,7 @@ await scene('c) the cards: saved on three targets, cancelled, one after another'
   await page.waitForFunction(() => !document.getElementById('anki').hidden && document.querySelector('.lq-strip'));
   await page.keyboard.press('Escape');
   await page.waitForFunction(() => document.getElementById('anki').hidden && !document.querySelector('.lq-strip'));
-  await sleep(500);
+  await sleep(500);   // Esc must not let the queue's next sheet open: 0.5 s in which it would
   assert(!(await page.evaluate(() => document.getElementById('anki').hidden === false)), 'Esc on the sheet ends it too, and the next does not open');
   eq(await count(page, EN), 3, 'with every flag still there');
   await ctx.close();
@@ -639,9 +606,9 @@ await scene('d) a phone: the held finger, the door, the list as a sheet, the fir
   const rows = await page.evaluate(() => [...document.querySelectorAll('.wt-menu button')].map(b => b.textContent));
   eq(rows, ['Copy “The old man”', 'Copy the sentence', 'Review later: “The old man”'], 'a held finger opens «Review later: “…”» beside the copies');
   await page.click('.wt-menu button:last-child');
-  await until(async () => (await count(page, EN)) === 1, 5000, 'the held finger');
+  await until(async () => (await count(page, EN)) === 1, 'the held finger', {ms: 5000});
   await marksAre(page, n => n >= 2);
-  assert(true, 'the chunk wears its dotted line');
+  assert((await marks(page)).length >= 2, 'the chunk wears its dotted line');
   assert((await toastText(page)).includes('marked to review later'), 'and a line says it was flagged');
   const door = await page.evaluate(() => { const b = document.querySelector('.later-btn'), r = b.getBoundingClientRect(); return {w: Math.round(r.width), h: Math.round(r.height), hidden: b.hidden, text: b.innerText.replace(/\s+/g, ' ')}; });
   assert(door.h >= 48 && door.w >= 48 && !door.hidden && door.text === '⚑ 1', 'the door is there now, a finger high, «⚑ 1»: ' + JSON.stringify(door));
@@ -649,7 +616,7 @@ await scene('d) a phone: the held finger, the door, the list as a sheet, the fir
   await hold(page, 'main .p1 .wd');
   eq(await page.evaluate(() => document.querySelector('.wt-menu button:last-child').textContent), 'Take “The old man” off review later', 'held again, the line offers to take it off');
   await page.click('.wt-menu button:last-child');
-  await until(async () => (await count(page, EN)) === 0, 5000);
+  await until(async () => (await count(page, EN)) === 0, 'EN: 0 flag(s) on the computer', {ms: 5000});
   assert(await page.evaluate(() => document.querySelector('.later-btn').hidden), 'and with nothing flagged the door goes again');
   // the list as a sheet
   await flagOf(page, 'main .p1 .w[data-c="1"]');
@@ -675,7 +642,7 @@ await scene('d) a phone: the held finger, the door, the list as a sheet, the fir
   const mk = await page.evaluate(() => { const b = document.querySelector('#cloud .mklater'); const r = b.getBoundingClientRect(); return {h: Math.round(r.height), text: b.textContent}; });
   assert(mk.h >= 48 && mk.text === 'review later', 'on a phone the cloud\'s button is there, a finger high: ' + JSON.stringify(mk));
   await press(page, '#cloud .mklater');
-  await until(async () => (await count(page, EN)) === 3, 5000, 'the cloud\'s button, tapped');
+  await until(async () => (await count(page, EN)) === 3, 'the cloud\'s button, tapped', {ms: 5000});
   await ctx.close();
   // the first line, at three widths: seven targets at 360 and above, and under 360 the door takes a line below the six
   for (const [w, line] of [[390, 1], [360, 1], [320, 2]]) {
@@ -714,9 +681,9 @@ await scene('e) the video, with a mouse: the four ways, the dotted line, the lis
   eq(await page.evaluate(() => { const b = [...document.querySelectorAll('#cloud .mkrow button')]; return [b.length, b[b.length - 1].textContent]; }), [4, 'review later'], 'the cloud\'s row ends with «review later»');
   await shot(page, 'e2-cloud');
   await page.click('#cloud .mklater');
-  await until(async () => (await count(page, VID)) === 1, 5000, 'the flag');
+  await until(async () => (await count(page, VID)) === 1, 'the flag', {ms: 5000});
   await textIs(page, '#cloud .mklater', '✓ marked');
-  assert(true, 'pressed, it reads «✓ marked»');
+  eq((await page.textContent('#cloud .mklater')).trim(), '✓ marked', 'pressed, it reads «✓ marked»');
   const rec = (await flags(page, VID))[0];
   eq([rec.kind, rec.ref, rec.text, rec.where.start, rec.where.j, rec.where.text, rec.lang, rec.glossLang, rec.title, rec.en, /market/.test(rec.voc)],
      ['video', VID, 'The market', 2, 0, 'The market opens early.', 'en', 'en', 'Four lines', 'the place of the stalls', true], 'the flag is the phrase: caption start, place, caption text, and its snapshot: ' + JSON.stringify(rec.where));
@@ -724,19 +691,19 @@ await scene('e) the video, with a mouse: the four ways, the dotted line, the lis
   const st = await page.evaluate(seg => { const s = getComputedStyle(document.querySelector(seg)); return [s.textDecorationLine, s.textDecorationStyle, s.textDecorationThickness]; }, seg(1, 0));
   eq(st, ['underline', 'dotted', '2px'], 'the phrase wears the dotted line');
   await page.click('#cloud .mklater');
-  await until(async () => (await count(page, VID)) === 0, 5000);
+  await until(async () => (await count(page, VID)) === 0, 'VID: 0 flag(s) on the computer', {ms: 5000});
   await marksAre(page, n => n === 0);
-  assert(true, 'pressed again, the flag goes and so does the line');
+  eq((await marks(page)).length, 0, 'pressed again, the flag goes and so does the line');
   // L on the cloud's phrase; L on the pointer's phrase with the cloud shut; L on nothing
   await page.hover(seg(2, 1));
   await page.waitForFunction(() => !document.getElementById('cloud').hidden);
   await page.keyboard.press('l');
-  await until(async () => (await count(page, VID)) === 1, 5000, 'L');
+  await until(async () => (await count(page, VID)) === 1, 'L', {ms: 5000});
   eq((await flags(page, VID))[0].text, 'today.', 'L flags the phrase the open cloud is for');
   await page.evaluate(() => document.dispatchEvent(new MouseEvent('click', {bubbles: true})));
   await page.waitForFunction(() => document.getElementById('cloud').hidden);
   await page.keyboard.press('l');
-  await until(async () => (await count(page, VID)) === 0, 5000, 'L on the pointer');
+  await until(async () => (await count(page, VID)) === 0, 'L on the pointer', {ms: 5000});
   assert(true, 'with the cloud shut, L takes the flag off the phrase under the pointer');
   await page.mouse.move(40, 300);
   await sleep(300);
@@ -763,7 +730,7 @@ await scene('e) the video, with a mouse: the four ways, the dotted line, the lis
   await shot(page, 'e3-list');
   await page.click('li.lr:nth-child(3) .lr-go');
   await page.waitForFunction(() => document.querySelector('.lp-wrap').hidden && document.querySelector('.later-flash') !== null);
-  await until(async () => await page.evaluate(() => !ParsehPlayer.paused() && ParsehPlayer.time() >= 6), 8000, 'the video at the caption');
+  await until(async () => await page.evaluate(() => !ParsehPlayer.paused() && ParsehPlayer.time() >= 6), 'the video at the caption', {ms: 8000});
   await page.waitForFunction(() => { const s = document.querySelector('#segs .seg.on-air'); return !!s && s.dataset.i === '3'; }, null, {timeout: 8000});
   const went = await page.evaluate(() => { const s = document.querySelector('#segs .seg.on-air'), r = (document.querySelector('.later-flash') || s).getBoundingClientRect(); return {on: s && s.dataset.i, mid: Math.round(r.top + r.height / 2), vh: innerHeight}; });
   eq(went.on, '3', '▶ takes the video to the caption and plays it: the caption is on air, the list stands aside, the phrase is lit');
@@ -772,15 +739,15 @@ await scene('e) the video, with a mouse: the four ways, the dotted line, the lis
   // remove + Undo
   await openList(page);
   await page.click('li.lr:nth-child(1) .lr-x');
-  await until(async () => (await count(page, VID)) === 2, 5000);
+  await until(async () => (await count(page, VID)) === 2, 'VID: 2 flag(s) on the computer', {ms: 5000});
   await page.click('#later-snack .ls-undo');
-  await until(async () => (await count(page, VID)) === 3, 5000);
+  await until(async () => (await count(page, VID)) === 3, 'VID: 3 flag(s) on the computer', {ms: 5000});
   assert(true, '✕ removes and Undo puts it back');
   // adrift; a caption whose start moved is still found
   const moved = await page.evaluate(() => { const p = ParsehPlayer.later.record(document.querySelector('#segs .seg[data-i="2"] .w[data-j="1"]')); return ParsehLater.add(ParsehLater.record({...p, start: 4.5})).then(r => r.id); });
   const lost = await page.evaluate(() => { const p = ParsehPlayer.later.record(document.querySelector('#segs .seg[data-i="2"] .w[data-j="1"]')); return ParsehLater.add(ParsehLater.record({...p, start: 99, cap: 'a caption that is not there', text: 'not a phrase of this video'})).then(r => r.id); });
   await page.waitForFunction(() => document.querySelectorAll('.lp-body li.lr').length === 5);
-  await sleep(500);
+  await sleep(500);   // the list asks the page where each flag is, a few at a time, after it draws its rows: 0.5 s for those answers
   const r2 = Object.fromEntries((await rowsOf(page)).map(r => [r.id, r]));
   eq([r2[moved].state, r2[moved].go], ['found', true], 'a phrase whose caption has moved is found by the caption\'s text');
   eq([r2[lost].state, r2[lost].go, r2[lost].card], ['adrift', false, false], 'one that is gone is adrift: ▶ and + card shut');
@@ -802,7 +769,7 @@ await scene('e) the video, with a mouse: the four ways, the dotted line, the lis
   await page.selectOption('#adeck', '').catch(() => {});
   await page.fill('#adecknew', 'Later::Video');
   await page.click('#asave');
-  await until(async () => (await count(page, VID)) === 2, 8000, 'the Anki save');
+  await until(async () => (await count(page, VID)) === 2, 'the Anki save', {ms: 8000});
   assert(true, 'saved on Anki, the flag leaves');
   await page.click('li.lr:nth-child(1) .lr-card');
   await page.waitForFunction(() => !document.getElementById('anki').hidden);
@@ -810,14 +777,14 @@ await scene('e) the video, with a mouse: the four ways, the dotted line, the lis
   await page.selectOption('#adeck', '').catch(() => {});
   await page.fill('#adecknew', 'Later video deck');
   await page.click('#asave');
-  await until(async () => (await count(page, VID)) === 1, 8000, 'the deck save');
+  await until(async () => (await count(page, VID)) === 1, 'the deck save', {ms: 8000});
+  eq(await count(page, VID), 1, 'added to an exercise deck, the flag leaves');
   await page.click('#acancel');
-  assert(true, 'added to an exercise deck, the flag leaves');
   await page.click('li.lr:nth-child(1) .lr-card');
   await page.waitForFunction(() => !document.getElementById('anki').hidden);
   await page.click('#atmd');
   await page.click('#asave');
-  await until(async () => (await count(page, VID)) === 0, 8000, 'the markdown copy');
+  await until(async () => (await count(page, VID)) === 0, 'the markdown copy', {ms: 8000});
   assert((await page.evaluate(() => navigator.clipboard.readText())).includes(':::exercise'), 'copied as markdown, the flag leaves');
   await page.click('#acancel');
   for (const [i, j] of [[1, 0], [1, 1], [2, 0]]) await flagOf(page, seg(i, j));
@@ -851,14 +818,14 @@ await scene('e2) the video on a phone: a tap, a held finger, the door, the sheet
   const b = await page.evaluate(() => { const e = document.querySelector('#cloud .mklater'); return {h: Math.round(e.getBoundingClientRect().height), text: e.textContent}; });
   assert(b.h >= 48 && b.text === 'review later', 'a tap opens the cloud, with «review later» a finger high: ' + JSON.stringify(b));
   await page.tap('#cloud .mklater');
-  await until(async () => (await count(page, VID)) === 1, 5000, 'the cloud\'s button');
+  await until(async () => (await count(page, VID)) === 1, 'the cloud\'s button', {ms: 5000});
   await page.evaluate(() => document.dispatchEvent(new MouseEvent('click', {bubbles: true})));
   const door = await page.evaluate(() => { const e = document.querySelector('.later-btn'), r = e.getBoundingClientRect(); return {w: Math.round(r.width), h: Math.round(r.height), hidden: e.hidden, text: e.innerText.replace(/\s+/g, ' ')}; });
   assert(!door.hidden && door.w >= 48 && door.h >= 48 && door.text === '⚑ 1', 'the door is there, a finger high: ' + JSON.stringify(door));
   await hold(page, seg(2, 0));
   eq(await page.evaluate(() => [...document.querySelectorAll('.wt-menu button')].map(x => x.textContent)), ['Copy “Bring a bag”', 'Copy the caption', 'Review later: “Bring a bag”'], 'a held finger on a phrase: «Review later: “…”» beside the copies');
   await page.click('.wt-menu button:last-child');
-  await until(async () => (await count(page, VID)) === 2, 5000, 'the held finger');
+  await until(async () => (await count(page, VID)) === 2, 'the held finger', {ms: 5000});
   await marksAre(page, n => n === 2);
   await shot(page, 'e4-phone');
   await press(page, '.later-btn');
@@ -868,7 +835,7 @@ await scene('e2) the video on a phone: a tap, a held finger, the door, the sheet
   await shot(page, 'e5-phone-sheet');
   await press(page, 'li.lr:nth-child(2) .lr-go');
   await page.waitForFunction(() => document.querySelector('.lp-wrap').hidden);
-  await until(async () => await page.evaluate(() => ParsehPlayer.time() >= 4), 8000, 'the video at the caption');
+  await until(async () => await page.evaluate(() => ParsehPlayer.time() >= 4), 'the video at the caption', {ms: 8000});
   assert(true, '▶ puts the sheet away and takes the video to the caption');
   await ctx.close();
   for (const w of [390, 360, 320]) {
@@ -896,13 +863,13 @@ await scene('e3) the video on the whole screen: the subtitles are copies of a ca
   // would have no dotted line under it, so the film stands still on the caption (a person holds a finger on a paused line)
   await page.evaluate(() => { ParsehPlayer.pause(); ParsehPlayer.seek(4.5); });
   await page.waitForFunction(() => /Bring a bag/.test((document.querySelector('.m-subs') || {}).textContent || ''), null, {timeout: 10000});
-  await sleep(600);
+  await sleep(600);   // the paused film draws nothing new: 0.6 s in which the door would be drawn if it were
   assert(await page.evaluate(() => document.querySelector('.later-btn').getClientRects().length === 0), 'the whole screen draws nothing new: the door is not on it');
   await hold(page, '.m-subs .w');
   const rows = await page.evaluate(() => [...document.querySelectorAll('.wt-menu button')].map(x => x.textContent));
   assert(rows.length === 3 && /^Review later: “/.test(rows[2]), 'a held finger on a subtitle: the same three lines, the last «Review later: “…”»: ' + JSON.stringify(rows));
   await page.click('.wt-menu button:last-child');
-  await until(async () => (await count(page, VID)) === 1, 5000, 'the subtitle\'s phrase');
+  await until(async () => (await count(page, VID)) === 1, 'the subtitle\'s phrase', {ms: 5000});
   const flagged = (await flags(page, VID))[0];
   eq([flagged.where.start, flagged.where.text], [4, 'Bring a bag today.'], 'the flag is the phrase of the caption the copy is of: ' + flagged.text);
   await marksAre(page, n => n >= 2);
@@ -919,11 +886,11 @@ await scene('f) two devices, one computer; a link from /later/ opens the book an
   await a.mouse.move(c0.x, c0.y);
   await sleep(250);
   await a.keyboard.press('l');
-  await until(async () => (await count(a, EN)) === 1, 5000);
+  await until(async () => (await count(a, EN)) === 1, 'EN: 1 flag(s) on the computer', {ms: 5000});
   await a.evaluate(() => ParsehLater.sync());
   await sleep(300);
   const b = await openReader(Bc, EN, 'device B');
-  await until(async () => (await count(b, EN)) === 1, 8000, 'the flag on the other device');
+  await until(async () => (await count(b, EN)) === 1, 'the flag on the other device', {ms: 8000});
   await marksAre(b, n => n >= 2);
   eq(await doorText(b), '⚑ later 1', 'a flag made on one device shows on the other: its count and its line');
   // B takes it off, with its own L key
@@ -931,7 +898,7 @@ await scene('f) two devices, one computer; a link from /later/ opens the book an
   await b.mouse.move(bc.x, bc.y);
   await sleep(250);
   await b.keyboard.press('l');
-  await until(async () => (await count(b, EN)) === 0, 5000);
+  await until(async () => (await count(b, EN)) === 0, 'EN: 0 flag(s) on the computer', {ms: 5000});
   await b.evaluate(() => ParsehLater.sync());
   await sleep(400);
   // A still holds it; its reload must not bring it back
@@ -962,7 +929,8 @@ await scene('f) two devices, one computer; a link from /later/ opens the book an
   await hubPage.waitForFunction(() => window.ParsehLaterReader && ParsehLaterReader.panel);
   await hubPage.waitForFunction(() => { const w = document.querySelector('.lp-wrap'); return !!w && !w.hidden; }, null, {timeout: 12000});
   await hubPage.waitForFunction(() => document.querySelector('section.chapter[data-ch="2"]:not([data-part]) .later-mark'), null, {timeout: 12000});
-  await sleep(500);
+  await still(() => hubPage.evaluate(() => Math.round(document.querySelector('section.chapter[data-ch="2"] .later-mark').getBoundingClientRect().top)),
+              'the scroll to the flagged chunk', {quiet: 300});
   const landed = await hubPage.evaluate(() => { const e = document.querySelector('section.chapter[data-ch="2"] .later-mark'); const r = e.getBoundingClientRect(); return {mid: Math.round(r.top + r.height / 2), vh: innerHeight, hash: location.hash.slice(0, 7), chapter: !document.querySelector('section.chapter[data-ch="2"][data-part]')}; });
   assert(landed.chapter && landed.hash === '#later=' && Math.abs(landed.mid - landed.vh / 2) < 160, 'a link from /later/ opens the book at the chunk, its chapter fetched, with the list open on it: ' + JSON.stringify(landed));
   await shot(hubPage, 'f2-opened-by-link');
@@ -970,7 +938,7 @@ await scene('f) two devices, one computer; a link from /later/ opens the book an
   await vid.goto(B + `/youtube/v/${VID}/` + '#later=' + encodeURIComponent(ids[1]));
   await vid.waitForFunction(() => window.ParsehPlayer && ParsehPlayer.later && ParsehPlayer.later.panel());
   await vid.waitForFunction(() => { const w = document.querySelector('.lp-wrap'); return !!w && !w.hidden; }, null, {timeout: 15000});
-  await until(async () => await vid.evaluate(() => ParsehPlayer.time() >= 4), 12000, 'the video at the flag');
+  await until(async () => await vid.evaluate(() => ParsehPlayer.time() >= 4), 'the video at the flag', {ms: 12000});
   assert(true, 'and the video: the list open on the flag, the video at its caption -- on a device that had never held either flag');
   await A.close(); await Bc.close();
 });
@@ -990,7 +958,7 @@ await scene('g) a reader built before a0.5.0 gets it all with no rebuild', async
   await page.mouse.move(c1.x, c1.y);
   await sleep(250);
   await page.keyboard.press('l');
-  await until(async () => (await count(page)) === 1, 5000, 'L on the old reader');
+  await until(async () => (await count(page)) === 1, 'L on the old reader', {ms: 5000});
   await marksAre(page, n => n >= 1);
   const old = (await flags(page))[0];
   eq([old.kind, old.ref, old.text.length > 0, old.where.para], ['book', MADE.old_fa, true, '1:1'], 'L flags a chunk of it: ' + JSON.stringify(old.where));
@@ -1068,16 +1036,14 @@ await scene('h) the three themes, and nothing sideways from 320 to 1280', async 
 /* ====== i) nothing went wrong ====== */
 console.log('i) nothing went wrong');
 if (browser) await browser.close();
-try { hub.kill('SIGTERM'); } catch (_) {}
-await sleep(300);
+const stopped = await hub.stop().then(() => '', e => String(e && e.message || e));
 try {
   eq(errors, [], 'no page threw or logged an error but the ones the machine always logs');
-  const said = log.join('');
+  const said = hub.log();
   assert(!/Traceback|Exception/.test(said), 'the server did not print a traceback' + (/Traceback/.test(said) ? ': ' + said.slice(said.indexOf('Traceback'), said.indexOf('Traceback') + 400) : ''));
   eq((await run(PY, ['-c', OWN])).out, configBefore, 'the checkout\'s config/ is as it was');
-} catch (e) { failures.push('i) ' + String(e.message || e).split('\n').slice(0, 3).join(' | ')); }
-console.log('\n' + passed + ' checks passed');
-if (failure) { console.log(failure.stack || failure); }
+  eq(stopped, '', 'the hub stopped, and the checkout is as it was');
+} catch (e) { failures.push('i) ' + String(e.message || e).split('\n').slice(0, 3).join(' | ')); failed('i) ' + String(e.message || e).split('\n')[0]); }
+if (failure) failed(String(failure.stack || failure));
 if (failures.length) { console.log('\nFAILED SCENES:\n  ' + failures.join('\n  ')); }
-await Deno.remove(TMP, {recursive: true}).catch(() => {});
-Deno.exit(failure || failures.length ? 1 : 0);
+done();

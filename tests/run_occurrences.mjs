@@ -28,44 +28,11 @@
 //   CHROME_BIN=... PARSEH_PYTHON=python3 deno run --allow-all tests/run_occurrences.mjs
 //   SHOTS=<dir> saves screenshots
 import {chromium} from 'npm:playwright-core@1.52.0';
+import { assert, done, until } from './lib/check.mjs';
+import { startServer } from './lib/server.mjs';
 
 const root = await Deno.realPath(new URL('..', import.meta.url));
-const python = Deno.env.get('PARSEH_PYTHON') || 'python3';
 const SHOTS = Deno.env.get('SHOTS') || '';
-let passed = 0;
-const assert = (v, m) => { if (!v) throw Error('FAIL: ' + m); passed++; console.log('  ok', m); };
-const sleep = ms => new Promise(r => setTimeout(r, ms));
-async function until(fn, what, ms = 8000) {
-  const end = Date.now() + ms;
-  for (;;) {
-    let v;
-    try { v = await fn(); } catch (_) { v = false; }
-    if (v) return v;
-    if (Date.now() > end) throw Error('FAIL: timed out: ' + what);
-    await sleep(60);
-  }
-}
-
-async function startHarness() {
-  const proc = new Deno.Command(python, {args: [root + '/tests/studio_harness.py', 'studio'], cwd: root,
-                                         stdout: 'piped', stderr: 'piped'}).spawn();
-  const log = [];
-  (async () => {
-    const r = proc.stderr.pipeThrough(new TextDecoderStream()).getReader();
-    for (;;) { const {value, done} = await r.read(); if (done) break; log.push(value); }
-  })();
-  const reader = proc.stdout.pipeThrough(new TextDecoderStream()).getReader();
-  let buf = '', info = null;
-  while (!info) {
-    const {value, done} = await reader.read();
-    if (done) throw Error('harness exited before READY:\n' + buf + log.join(''));
-    buf += value;
-    const m = buf.match(/READY (\{.*\})\n/);
-    if (m) info = JSON.parse(m[1]);
-  }
-  (async () => { for (;;) { const r = await reader.read(); if (r.done) break; } })();
-  return {proc, info, log};
-}
 
 const starter = code => Deno.readTextFile(`${root}/markdown/exlex/starters/${code}.md`);
 // the lines of `after` that differ from `before`, as [index, text]
@@ -75,8 +42,8 @@ const changed = (before, after) => {
 };
 const lineOf = (md, text) => md.split('\n').findIndex(l => l.includes(text));
 
-const {proc, info, log} = await startHarness();
-const origin = `http://127.0.0.1:${info.port}`, base = info.studio;
+const srv = await startServer({harness: 'tests/studio_harness.py', args: ['studio'], ready: 'READY'});
+const origin = srv.base, base = srv.info.studio;
 const url = p => origin + base + p;
 const api = async (method, path, body) => {
   const r = await fetch(url(path), {method, headers: body ? {'Content-Type': 'application/json'} : {},
@@ -335,11 +302,11 @@ try {
   assert(errors.length === 0, 'no script error on any page ' + JSON.stringify(errors));
 } finally {
   await browser.close();
-  proc.kill('SIGTERM');
-  await proc.status;
+  await srv.stop();
 }
-console.log(`\n${passed} passed`);
-if (log.join('').includes('Traceback')) {
-  console.log(log.join(''));
+const said = srv.log();
+if (said.includes('Traceback')) {
+  console.log(said);
   throw Error('FAIL: the server logged a traceback');
 }
+done();

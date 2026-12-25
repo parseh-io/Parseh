@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 import { chromium } from 'npm:playwright-core@1.52.0';
+import { assert, done } from './lib/check.mjs';
 // Sections: a chapter's name and the places inside it, in the reader.
 //
 // Run: CHROME_BIN=/path/to/chrome deno run --allow-all tests/sections.mjs
@@ -24,8 +25,6 @@ Deno.chdir(root);
 const PY = Deno.env.get('PARSEH_PYTHON') || 'python3';
 const TMP = await Deno.makeTempDir({prefix: 'parseh-sections-'});
 const td = new TextDecoder();
-let passed = 0;
-const assert = (v, m) => { if (!v) throw Error('FAIL: ' + m); passed++; console.log('  ok', m); };
 async function py(code, ...args) {
   const o = await new Deno.Command(PY, {args: ['-c', code, ...args], stdout: 'piped', stderr: 'piped'}).output();
   if (!o.success) throw Error(td.decode(o.stderr) || td.decode(o.stdout));
@@ -286,4 +285,4 @@ try {
   await browser.close();
   await server.shutdown();
 }
-console.log(`\nsections: ${passed} checks passed`);
+done();

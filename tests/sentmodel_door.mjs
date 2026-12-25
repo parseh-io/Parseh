@@ -15,65 +15,14 @@
 // Install again, and leaves it there.
 //   CHROME_BIN=... PARSEH_PYTHON=python3 deno run --allow-all tests/sentmodel_door.mjs
 import {chromium} from 'npm:playwright-core@1.52.0';
+import { assert, done, eq, failed, has, sleep, until } from './lib/check.mjs';
+import { startServer } from './lib/server.mjs';
 
-const root = await Deno.realPath(new URL('..', import.meta.url));
-const python = Deno.env.get('PARSEH_PYTHON') || 'python3';
 const REAL = Deno.env.get('REAL') || '';
 const SHOTS = Deno.env.get('SHOTS') || '';
 const NOAPP = Deno.env.get('NOAPP') || '';
-let passed = 0;
-const assert = (v, m) => { if (!v) throw Error('FAIL: ' + m); passed++; console.log('  ok', m); };
-const eq = (a, b, m) => assert(a === b, `${m} (got ${JSON.stringify(a)}, want ${JSON.stringify(b)})`);
-const has = (t, p, m) => assert(String(t).includes(p), `${m} (wanted ${JSON.stringify(p)} in ${JSON.stringify(String(t).slice(0, 300))})`);
-const sleep = ms => new Promise(r => setTimeout(r, ms));
-async function until(fn, what, ms = 30000) {
-  const end = Date.now() + ms;
-  for (;;) {
-    let v;
-    try { v = await fn(); } catch (_) { v = false; }
-    if (v) return v;
-    if (Date.now() > end) throw Error('FAIL: timed out: ' + what);
-    await sleep(60);
-  }
-}
-
-async function startHarness(args) {
-  const proc = new Deno.Command(python, {args: [root + '/tests/sentmodel_harness.py', ...args], cwd: root,
-    stdin: 'piped', stdout: 'piped', stderr: 'piped'}).spawn();
-  const log = [];
-  (async () => {
-    const r = proc.stderr.pipeThrough(new TextDecoderStream()).getReader();
-    for (;;) { const {value, done} = await r.read(); if (done) break; log.push(value); }
-  })();
-  const lines = [], waiting = [];
-  let buf = '';
-  const reader = proc.stdout.pipeThrough(new TextDecoderStream()).getReader();
-  (async () => {
-    for (;;) {
-      const {value, done} = await reader.read();
-      if (done) break;
-      buf += value;
-      let at;
-      while ((at = buf.indexOf('\n')) >= 0) {
-        const line = buf.slice(0, at); buf = buf.slice(at + 1);
-        if (waiting.length) waiting.shift()(line); else lines.push(line);
-      }
-    }
-  })();
-  const next = () => new Promise(res => { if (lines.length) res(lines.shift()); else waiting.push(res); });
-  const ready = await Promise.race([next(), sleep(60000).then(() => 'TIMEOUT')]);
-  if (!ready.startsWith('READY ')) throw Error('harness did not start: ' + ready + '\n' + log.join(''));
-  const writer = proc.stdin.getWriter();
-  const enc = new TextEncoder();
-  const send = async cmd => {
-    await writer.write(enc.encode(JSON.stringify(cmd) + '\n'));
-    const got = await next();
-    if (!got.startsWith('OK')) throw Error('harness: ' + got);
-    return got.length > 3 ? JSON.parse(got.slice(3)) : null;
-  };
-  return {proc, info: JSON.parse(ready.slice(6)), send, log,
-          stop: async () => { try { proc.kill('SIGTERM'); } catch (_) {} await proc.status; }};
-}
+// the harness says READY {json} with its port, then answers one JSON command a line on stdin
+const startHarness = args => startServer({harness: 'tests/sentmodel_harness.py', args, ready: 'READY'});
 
 const browser = await chromium.launch({executablePath: Deno.env.get('CHROME_BIN'), args: ['--no-sandbox']});
 const text = (page, sel) => page.$eval(sel, e => e.innerText);
@@ -217,7 +166,7 @@ async function app() {
   try {
     const page = dev.page;
     await page.goto(dev.base + '/m/settings/');
-    await sleep(800);
+    await sleep(800);   // the device's Settings draw their rows after the load: 0.8 s for them, then the model must be absent
     assert(!/sentence model|LaBSE/i.test(await page.evaluate(() => document.body.innerText)),
            'the app\'s own Settings say nothing of the model');
     const r = await page.goto(dev.base + '/settings/sentence-model/');
@@ -253,8 +202,8 @@ async function real(folder) {
     await shot(page, 'real-a-before');
     let t0 = Date.now();
     await page.click('#sm-get');
-    await until(async () => (await text(page, '[data-sm-getting]')).includes('Fetching the model'), 'the model is being fetched', 600000);
-    await until(async () => Number(await page.$eval('.sm .bar', e => e.getAttribute('aria-valuenow') || 0)) >= 40, '40 %', 600000);
+    await until(async () => (await text(page, '[data-sm-getting]')).includes('Fetching the model'), 'the model is being fetched', {ms: 600000});
+    await until(async () => Number(await page.$eval('.sm .bar', e => e.getAttribute('aria-valuenow') || 0)) >= 40, '40 %', {ms: 600000});
     console.log(t(), 'at', await text(page, '[data-sm-getting]'));
     await shot(page, 'real-b-installing');
     await page.click('#sm-stop');
@@ -287,10 +236,9 @@ async function real(folder) {
 try {
   if (REAL) await real(REAL);
   else { await fake(false); await fake(true); if (!NOAPP) await app(); }
-  console.log(`sentmodel_door: ${passed} checks passed`);
 } catch (e) {
-  console.error(e);
-  Deno.exitCode = 1;
+  failed(String(e && e.stack || e));
 } finally {
   await browser.close();
 }
+done();
