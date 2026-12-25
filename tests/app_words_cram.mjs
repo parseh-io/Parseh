@@ -15,20 +15,9 @@
 
      deno run --allow-all tests/app_words_cram.mjs */
 import { startDevice } from './lib/applaunch.mjs';
+import { assert, until, done } from './lib/check.mjs';
 
 const SHOTS = Deno.env.get('SHOTS') || '';
-const sleep = ms => new Promise(r => setTimeout(r, ms));
-let n = 0;
-function check(value, words) { if (!value) throw Error('FAIL: ' + words); n++; console.log('ok - ' + words); }
-async function until(test, ms, what) {
-  const end = Date.now() + ms;
-  for (;;) {
-    const got = await test().catch(() => null);
-    if (got) return got;
-    if (Date.now() > end) throw Error('FAIL: waited ' + ms + ' ms for ' + what);
-    await sleep(300);
-  }
-}
 const PY = Deno.env.get('PARSEH_PYTHON') || 'python3';
 async function py(args) {
   const out = await new Deno.Command(PY, {args, stdout: 'piped', stderr: 'piped'}).output();
@@ -56,21 +45,21 @@ const J = (path, body) => dev.page.evaluate(([p, b]) => fetch(p, b ? {method: 'P
 try {
   await py(['tests/words_list_harness.py', 'pack', DT + PACK]);
   await py(['tests/words_list_harness.py', 'studied', DT + '/words', DT + PACK, 'it', 'en', '60']);
-  check((await dev.pair()).body.ok, 'the device is paired with a computer');
+  assert((await dev.pair()).body.ok, 'the device is paired with a computer');
   const page = dev.page || await dev.newPage('phone');
   dev.page = page;
-  check(dev.partnerAway(), 'the computer is stopped: it answers nothing');
+  assert(dev.partnerAway(), 'the computer is stopped: it answers nothing');
   dev.setNetwork('none');
   await dev.open('/words/it-en/');
   const met = (await J('/words/api/list?code=it&gloss=en&stage=learning&order=alpha&limit=4')).rows.map(r => r.key);
-  check(met.length === 4, 'four words met on the device');
+  assert(met.length === 4, 'four words met on the device');
   const SID = (await J('/words/api/set-make', {code: 'it', gloss: 'en', name: 'Kitchen'})).id;
   for (const k of met.slice(0, 3)) await J('/words/api/set-put', {code: 'it', gloss: 'en', id: SID, word: k});
 
   console.log('1 the pair\'s page');
   await dev.open('/words/it-en/');
   await page.waitForSelector(`[data-wl-set="${SID}"] [data-wl-set-cram]`);
-  check((await page.$$eval(`[data-wl-set="${SID}"] .wl-set-acts > *`, a => a.map(x => x.textContent))).join() === 'Study,Cram…,More…',
+  assert((await page.$$eval(`[data-wl-set="${SID}"] .wl-set-acts > *`, a => a.map(x => x.textContent))).join() === 'Study,Cram…,More…',
         'a set\'s row: Study, Cram…, More…');
   for (const theme of ['light', 'dark']) {
     await page.evaluate(t => { localStorage.setItem('parseh_theme', t); }, theme);
@@ -83,7 +72,7 @@ try {
         const s = document.querySelector('[data-wd-cram-sheet] .wd-sheet').getBoundingClientRect();
         return {s: [Math.round(s.left), Math.round(s.right)], w: innerWidth, over: document.scrollingElement.scrollWidth - innerWidth};
       });
-      check(fit.s[0] >= 0 && fit.s[1] <= fit.w && fit.over <= 0, `${form} ${theme}: the sheet inside the screen: ${JSON.stringify(fit)}`);
+      assert(fit.s[0] >= 0 && fit.s[1] <= fit.w && fit.over <= 0, `${form} ${theme}: the sheet inside the screen: ${JSON.stringify(fit)}`);
       if (SHOTS) await page.screenshot({path: `${SHOTS}/app-${form}-${theme}-cram-sheet.png`});
       await page.keyboard.press('Escape');
     }
@@ -95,17 +84,17 @@ try {
   await dev.open('/words/it-en/');
   await page.locator(`[data-wl-set="${SID}"] [data-wl-set-cram]`).tap();
   await page.waitForSelector('[data-wd-cram-sheet] [data-wd-cram="met"]');
-  check(/(^|\D)3 words you have answered/.test(await page.locator('[data-wd-cram-sheet] [data-wd-cram="met"]').textContent()), 'Your words in this set: 3');
+  assert(/(^|\D)3 words you have answered/.test(await page.locator('[data-wd-cram-sheet] [data-wd-cram="met"]').textContent()), 'Your words in this set: 3');
   const before = await snapshot(DT + '/words/it-en');
   await page.locator('[data-wd-cram-sheet] [data-wd-cram="met"]').tap();
   await page.waitForURL(/cram=met/);
-  await until(() => page.evaluate(() => window.ParsehWords?.study?.current()), 15000, 'a cram exercise');
-  check(/^Cram · Kitchen · 1 of 3$/.test(await page.locator('#study-counts').textContent()), 'the bar: ' + await page.locator('#study-counts').textContent());
+  await until(() => page.evaluate(() => window.ParsehWords?.study?.current()), 'a cram exercise', {ms: 15000});
+  assert(/^Cram · Kitchen · 1 of 3$/.test(await page.locator('#study-counts').textContent()), 'the bar: ' + await page.locator('#study-counts').textContent());
   if (SHOTS) await page.screenshot({path: `${SHOTS}/app-phone-light-cram-session.png`});
   const asked = [], seen = new Set();
   for (let turn = 0; turn < 40; turn++) {
     if (!(await page.locator('#study-cram-done').isHidden())) break;
-    const r = await until(() => page.evaluate(() => window.ParsehWords?.study?.current()), 15000, 'the exercise');
+    const r = await until(() => page.evaluate(() => window.ParsehWords?.study?.current()), 'the exercise', {ms: 15000});
     const seq = await page.evaluate(() => ParsehWords.study.seq());
     asked.push(r.unit);
     const twice = seen.has(r.unit);
@@ -121,7 +110,7 @@ try {
         if (await drop.locator(`.ex-item[data-item="p${order[i]}"]`).count()) continue;
         await drop.tap();
         await page.locator(`#study-stage .ex-cloud .ex-cloud-pick[data-pick="p${order[i]}"]`).tap();
-        await until(() => drop.locator('.ex-item').count(), 4000, 'the word in place ' + i);
+        await until(() => drop.locator('.ex-item').count(), 'the word in place ' + i, {ms: 4000});
       }
       if (await vis('#btn-check')) await page.locator('#btn-check').tap();
     } else {
@@ -140,36 +129,36 @@ try {
     }
     await page.locator('#btn-next').waitFor({state: 'visible', timeout: 8000});
     await page.locator('#btn-next').tap();
-    await until(async () => (await page.evaluate(() => ParsehWords.study.seq())) !== seq || !(await page.locator('#study-cram-done').isHidden()), 15000, 'the next');
+    await until(async () => (await page.evaluate(() => ParsehWords.study.seq())) !== seq || !(await page.locator('#study-cram-done').isHidden()), 'the next', {ms: 15000});
   }
-  check(new Set(asked).size === 3 && asked.length > 3, 'every word of the set, a wrong one back before the end: ' + asked.join(', '));
-  check(/3 words · \d+ right at the first try/.test(await page.locator('[data-wd-cram-said]').textContent()), 'the end: ' + await page.locator('[data-wd-cram-said]').textContent());
+  assert(new Set(asked).size === 3 && asked.length > 3, 'every word of the set, a wrong one back before the end: ' + asked.join(', '));
+  assert(/3 words · \d+ right at the first try/.test(await page.locator('[data-wd-cram-said]').textContent()), 'the end: ' + await page.locator('[data-wd-cram-said]').textContent());
   if (SHOTS) await page.screenshot({path: `${SHOTS}/app-phone-light-cram-end.png`});
   const after = await snapshot(DT + '/words/it-en');
-  check(JSON.stringify(after) === JSON.stringify(before), 'every file of the device\'s words/it-en as it was, byte for byte');
+  assert(JSON.stringify(after) === JSON.stringify(before), 'every file of the device\'s words/it-en as it was, byte for byte');
 
   console.log('3 Study again on a word\'s page');
   // a word where Study again changes something (a0.8.5's look-and-use review, as tests/words_cram.mjs): not one learning
   // on its first step and due now -- that one is where Study again would put it, and its page has no button
   const rows = (await J('/words/api/list?code=it&gloss=en&order=alpha&limit=400')).rows.filter(r => r.kind === 'studied');
   const w = rows.find(r => !r.again_moot && r.stage !== 'new' && !r.again);
-  check(!!w, 'the device has a word Study again moves: ' + (w && w.key));
+  assert(!!w, 'the device has a word Study again moves: ' + (w && w.key));
   await dev.open(`/words/it-en/word/${w.file}`);
   const b = page.locator('[data-wd-again]');
   await b.waitFor();
   const raw = await snapshot(DT + '/words/it-en/schedule');
   const line = page.locator('[data-wd-again-said]'), was = await line.textContent();
   await b.tap();
-  await until(() => line.textContent().then(t => t !== was), 8000, 'the line');
-  check(await line.textContent() === 'learning · comes back: now · first in your next session', 'the line says it: ' + await line.textContent());
-  check(await b.isHidden(), 'and the button is gone');
+  await until(() => line.textContent().then(t => t !== was), 'the line', {ms: 8000});
+  assert(await line.textContent() === 'learning · comes back: now · first in your next session', 'the line says it: ' + await line.textContent());
+  assert(await b.isHidden(), 'and the button is gone');
   if (SHOTS) await page.screenshot({path: `${SHOTS}/app-phone-light-study-again.png`});
   await page.locator('[data-wl-again-undo]').tap();
-  await until(async () => JSON.stringify(await snapshot(DT + '/words/it-en/schedule')) === JSON.stringify(raw), 8000, 'Undo');
-  check(true, 'Undo put the file back byte for byte');           // (the wait above fails otherwise)
-  await until(() => line.textContent().then(t => t === was), 8000, 'the line back');
-  check(await b.isVisible(), 'Undo: the line and the button back');
+  await until(async () => JSON.stringify(await snapshot(DT + '/words/it-en/schedule')) === JSON.stringify(raw), 'Undo', {ms: 8000});
+  assert(true, 'Undo put the file back byte for byte');           // (the wait above fails otherwise)
+  await until(() => line.textContent().then(t => t === was), 'the line back', {ms: 8000});
+  assert(await b.isVisible(), 'Undo: the line and the button back');
 } finally {
   await dev.close();
 }
-console.log(`\napp_words_cram: ${n} checks passed`);
+done();

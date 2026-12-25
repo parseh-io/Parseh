@@ -15,28 +15,14 @@
 //   c) no Interface group anywhere in the gear (the app has none), and no page error;
 //   d) the tree is a COPY of tests/vocab_harness.py's, so config/ and the checkout's shelves are not touched.
 import { startDevice, ROOT, PY, FORMS as ALL } from './lib/applaunch.mjs';
+import { assert, eq, until, still, failed, sleep, done } from './lib/check.mjs';
 
 Deno.chdir(ROOT);
 const td = new TextDecoder();
-const sleep = ms => new Promise(r => setTimeout(r, ms));
 const SHOTS = Deno.env.get('SHOTS') || '';
-let passed = 0;
-const failures = [], errors = [];
-const assert = (v, m) => { if (!v) throw Error('FAIL: ' + m); passed++; console.log('  ok', m); };
-const eq = (a, b, m) => {
-  if (JSON.stringify(a) !== JSON.stringify(b)) throw Error(`FAIL: ${m}\n     got  ${JSON.stringify(a)}\n     want ${JSON.stringify(b)}`);
-  passed++;
-  console.log('  ok', m);
-};
-async function until(f, ms = 10000, what = '') {
-  const t = Date.now();
-  for (;;) {
-    const v = await f();
-    if (v) return v;
-    if (Date.now() - t > ms) throw Error('FAIL: timed out waiting for ' + what);
-    await sleep(80);
-  }
-}
+const errors = [];
+// the gear drawn where it stays (the page lays its bar out after it is ready; a sideways book brings it back on scroll)
+const gearStill = page => still(() => page.locator('[data-parseh-gear]').first().boundingBox(), 'the gear ⚙ drawn in its place', {quiet: 300, ms: 10000});
 async function run(args) {
   const o = await new Deno.Command(PY, {args, cwd: ROOT, stdout: 'piped', stderr: 'piped'}).output();
   return {code: o.code, out: td.decode(o.stdout), err: td.decode(o.stderr)};
@@ -89,7 +75,7 @@ for (const form of forms) {
           await page.evaluate(t => { try { localStorage.setItem('parseh_theme', t === 'dark' ? 'dark' : 'sepia'); } catch (e) {} }, theme);
           await page.reload();
           await page.waitForFunction(sc.ready, null, {timeout: 40000});
-          await sleep(500);
+          await gearStill(page);
           eq(await page.evaluate(() => document.documentElement.getAttribute('data-app')), 'android', `${name}: the page is in the app mode`);
           // a) the gear, the first theme, the row
           const openList = async () => {
@@ -112,7 +98,7 @@ for (const form of forms) {
             assert(/^Vocabulary/.test(first), `${name}: the first thing in ${sc.theme} is «Vocabulary» (${first})`);
             await tapOn(page, page.locator(`[data-pg-group="${sc.group}"] button.pg-action`, {hasText: 'Vocabulary'}).first(), `${name}: the row «Vocabulary»`);
             await page.waitForSelector('.vocab-wrap:not([hidden]) .vocab-panel', {timeout: 6000});
-            await until(() => page.evaluate(n => document.querySelectorAll('.vocab-wrap .vr').length >= n, sc.words), 8000, 'the words');
+            await until(() => page.evaluate(n => document.querySelectorAll('.vocab-wrap .vr').length >= n, sc.words), 'the words', {ms: 8000});
             const d = await page.evaluate(() => {
               const box = document.querySelector('.vocab-wrap .vocab-panel').getBoundingClientRect();
               return {sheet: document.querySelector('.vocab-wrap').classList.contains('lp-sheet'), bottom: Math.round(box.bottom), h: innerHeight,
@@ -127,24 +113,23 @@ for (const form of forms) {
           // left the book or the film for the shelf with the list open)
           const at = await page.evaluate(() => [location.pathname + location.search, performance.timeOrigin, scrollY]);
           await dev.back();
-          await sleep(600);
+          await until(async () => !(await isOpen(page)), 'the list closed by the back', {ms: 6000});
           const now = await page.evaluate(() => [location.pathname + location.search, performance.timeOrigin, scrollY]);
           assert(!(await isOpen(page)) && now[0] === at[0] && now[1] === at[1] && Math.abs(now[2] - at[2]) < 2,
                  `${name}: Android's back closes the list, and the page stays (${JSON.stringify(now)} was ${JSON.stringify(at)})`);
           // the place stays too; a sideways phone's book hides its bar once the page is scrolled (it was, before the
           // back): the reader scrolls up to show it, as a finger would, before the gear is tapped again
           await page.evaluate(() => scrollTo(0, 0));
-          await sleep(500);
+          await gearStill(page);
           await openList();
           // b) a word, by a finger: the sheet goes down and its place is lit
           await tapOn(page, page.locator('.vocab-wrap .vr-go').nth(1), `${name}: the second word`);
-          await until(async () => !(await isOpen(page)) && (await page.evaluate(sc.lit)) > 0, 6000, 'the place lit');
+          await until(async () => !(await isOpen(page)) && (await page.evaluate(sc.lit)) > 0, 'the sheet down and the place lit', {ms: 6000});
           assert(true, `${name}: the sheet went down and the word's place is lit`);
           if (SHOTS) await page.screenshot({path: `${SHOTS}/app-${form}-${theme}-${sc.what}-place.png`});
         } catch (e) {
           const said = String(e && e.message || e).split('\n').slice(0, 3).join(' | ');
-          failures.push(name + ' -- ' + said);
-          console.log('  !! ' + said);
+          failed(name + ' -- ' + said);
         }
       }
     } finally { await dev.close(); }
@@ -155,8 +140,6 @@ console.log('\n== nothing went wrong');
 try {
   eq(errors, [], 'no page threw');
   eq((await run(['-c', OWN])).out, configBefore, 'the checkout\'s config/ is as it was');
-} catch (e) { failures.push(String(e.message || e).split('\n').slice(0, 3).join(' | ')); }
+} catch (e) { failed(String(e.message || e).split('\n').slice(0, 3).join(' | ')); }
 await Deno.remove(TMP, {recursive: true}).catch(() => {});
-console.log('\n' + passed + ' checks passed');
-if (failures.length) console.log('\nFAILED:\n  ' + failures.join('\n  '));
-Deno.exit(failures.length ? 1 : 0);
+done();

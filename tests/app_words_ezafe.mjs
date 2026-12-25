@@ -13,19 +13,8 @@
      WORDS_SHOTS=<dir> saves the screenshots.  By hand, on a real pack: PARSEH_EZAFE_FROM=<a Parseh tree> and the
      PARSEH_EZAFE_* of tests/words_ezafe_device.py (never a suite's run). */
 import { startDevice } from './lib/applaunch.mjs';
+import { assert, until, sleep, done } from './lib/check.mjs';
 
-let n = 0;
-function check(value, words) { if (!value) throw Error('FAIL: ' + words); n++; console.log('ok - ' + words); }
-const sleep = ms => new Promise(r => setTimeout(r, ms));
-async function until(test, ms, what) {
-  const end = Date.now() + ms;
-  for (;;) {
-    const got = await test().catch(() => null);
-    if (got) return got;
-    if (Date.now() > end) throw Error('FAIL: waited ' + ms + ' ms for ' + what);
-    await sleep(200);
-  }
-}
 async function py(args) {
   const out = await new Deno.Command(Deno.env.get('PARSEH_PYTHON') || 'python3', {args, stdout: 'piped', stderr: 'piped'}).output();
   if (!out.success) throw Error(new TextDecoder().decode(out.stderr));
@@ -49,16 +38,16 @@ try {
   await dev.open('/words/fa-en/');
   const set = await page.evaluate(() => fetch('/words/api/settings', {method: 'POST', headers: {'Content-Type': 'application/json'},
     body: JSON.stringify({code: 'fa', gloss: 'en', changes: {direction: 'production'}})}).then(r => r.status));
-  check(set === 200, 'the pair studies from the meaning to the word');
+  assert(set === 200, 'the pair studies from the meaning to the word');
   await dev.open('/words/fa-en/study');
-  const r = await until(() => page.evaluate(() => window.ParsehWords && ParsehWords.study && ParsehWords.study.current()), 20000, 'an exercise');
+  const r = await until(() => page.evaluate(() => window.ParsehWords && ParsehWords.study && ParsehWords.study.current()), 'an exercise', {ms: 20000});
   console.log('the exercise: form ' + r.form + ', word ' + JSON.stringify(r.word || r.key || '') + ', sentence ' + JSON.stringify(r.sentence_view && r.sentence_view.text));
-  check(r.form === 1 && r.sentence_view, 'a cloze with its sentence: ' + (r.sentence_view && r.sentence_view.text));
-  check(r.sentence_view.text === SENT, 'the sentence wanted');
+  assert(r.form === 1 && r.sentence_view, 'a cloze with its sentence: ' + (r.sentence_view && r.sentence_view.text));
+  assert(r.sentence_view.text === SENT, 'the sentence wanted');
   const tl = page.locator('#study-stage .ex-said.ex-card-transliteration');
   const before = (await tl.textContent()).trim();
   console.log('RAW line before the answer: ' + JSON.stringify(before));
-  check(before === BEFORE, 'the answer\'s gap carries no ezafe: ' + BEFORE);
+  assert(before === BEFORE, 'the answer\'s gap carries no ezafe: ' + BEFORE);
   await page.screenshot({path: SHOTS + '/' + TAG + '-before.png', fullPage: true});
   // A GUESSED SOUND (a0.8.5, part C): only the ezafe is the guess, so -e alone is drawn as a guess, ketāb as usual, and
   // still text: a contrast of 4.5 or more on the card, in light and in dark; its sheet says why
@@ -87,19 +76,19 @@ try {
       await sleep(200);
       const g = await look();
       console.log('the guessed end, ' + scheme + ': ' + JSON.stringify(g));
-      check(g && g.text === '-e' && g.word === 'ketāb-e', scheme + ': only the ezafe of ketāb-e is drawn as a guess');
-      check(g.italic === 'italic' && g.wordItalic !== 'italic', scheme + ': the guess is drawn apart from its word (italic)');
-      check(g.ratio >= 4.5, scheme + ': the guess still reads as text (contrast ' + g.ratio + ')');
+      assert(g && g.text === '-e' && g.word === 'ketāb-e', scheme + ': only the ezafe of ketāb-e is drawn as a guess');
+      assert(g.italic === 'italic' && g.wordItalic !== 'italic', scheme + ': the guess is drawn apart from its word (italic)');
+      assert(g.ratio >= 4.5, scheme + ': the guess still reads as text (contrast ' + g.ratio + ')');
       await page.screenshot({path: SHOTS + '/' + TAG + '-guess-' + scheme + '.png'});
     }
     await page.locator('#study-stage .ex-card-transliteration [data-wd-guess]').first().tap();
-    const why = await until(() => page.locator('[data-wd-lp-guess]').textContent(), 5000, 'the sheet of the guess');
+    const why = await until(() => page.locator('[data-wd-lp-guess]').textContent(), 'the sheet of the guess', {ms: 5000});
     console.log('the sheet says: ' + JSON.stringify(why));
-    check(/A guess: the ezafe is the parse/.test(why), 'the sheet says why it is a guess');
+    assert(/A guess: the ezafe is the parse/.test(why), 'the sheet says why it is a guess');
     const box = await page.evaluate(() => { const r = document.querySelector('.wd-line-pop').getBoundingClientRect();
       return {left: r.left, right: r.right, width: innerWidth}; });
     console.log('the sheet: ' + JSON.stringify(box));
-    check(box.left >= 7.5 && box.right <= box.width - 7.5, 'the sheet inside the screen, its margin kept');
+    assert(box.left >= 7.5 && box.right <= box.width - 7.5, 'the sheet inside the screen, its margin kept');
     await page.screenshot({path: SHOTS + '/' + TAG + '-guess-sheet.png'});
     await page.keyboard.press('Escape');
     await page.mouse.click(5, 5);
@@ -109,12 +98,12 @@ try {
   const right = bank.filter({hasText: WORD});
   await ((await right.count()) ? right.first() : bank.first()).tap();
   await page.locator('#btn-check').tap();
-  await until(() => tl.getAttribute('data-wd-translit-after').then(v => v !== null), 10000, 'the line whole');
+  await until(() => tl.getAttribute('data-wd-translit-after').then(v => v !== null), 'the line whole', {ms: 10000});
   const after = (await tl.textContent()).trim();
   console.log('RAW line after the answer: ' + JSON.stringify(after));
-  check(after === AFTER, 'once answered, the line whole: ' + AFTER);
+  assert(after === AFTER, 'once answered, the line whole: ' + AFTER);
   await page.screenshot({path: SHOTS + '/' + TAG + '-after.png', fullPage: true});
-  console.log(`# ${n} passed`);
 } finally {
   await dev.close();
 }
+done();

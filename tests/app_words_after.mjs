@@ -21,19 +21,8 @@
 
      deno run --allow-all tests/app_words_after.mjs */
 import { startDevice } from './lib/applaunch.mjs';
+import { assert, until, sleep, done } from './lib/check.mjs';
 
-let n = 0;
-function check(value, words) { if (!value) throw Error('FAIL: ' + words); n++; console.log('ok - ' + words); }
-const sleep = ms => new Promise(r => setTimeout(r, ms));
-async function until(test, ms, what) {
-  const end = Date.now() + ms;
-  for (;;) {
-    const got = await test().catch(() => null);
-    if (got) return got;
-    if (Date.now() > end) throw Error('FAIL: waited ' + ms + ' ms for ' + what);
-    await sleep(100);
-  }
-}
 async function py(args) {
   const out = await new Deno.Command(Deno.env.get('PARSEH_PYTHON') || 'python3', {args, stdout: 'piped', stderr: 'piped'}).output();
   if (!out.success) throw Error(new TextDecoder().decode(out.stderr));
@@ -55,7 +44,7 @@ try {
   // the device's own translator, installed as its Reading help would (pageline: a file of its own)
   await Deno.mkdir(dev.tree + '/root/mt/pageline', {recursive: true});
   await Deno.writeTextFile(dev.tree + '/root/mt/pageline/it-en', 'made up\n');
-  check((await dev.pair()).body.ok, 'the device is paired with the computer, through the real pairing');
+  assert((await dev.pair()).body.ok, 'the device is paired with the computer, through the real pairing');
   const me = (await dev.partnerPost('/settings/api/devices/state')).body.this;
   const PC = me.name;
   const PB = 'https://127.0.0.1:' + dev.partnerPort;
@@ -79,10 +68,9 @@ try {
     await row.locator('[data-get]').click();
     const yes = row.locator('[data-yes]');
     if (await yes.count()) await yes.click();
-    await until(async () => (await rh.evaluate(() => fetch('/mt/api/which?from=it&to=en').then(r => r.json()))).translator?.provider === 'quickmt',
-      30 * 60000, 'quickmt installed on the computer');
+    await until(async () => (await rh.evaluate(() => fetch('/mt/api/which?from=it&to=en').then(r => r.json()))).translator?.provider === 'quickmt', 'quickmt installed on the computer', {ms: 30 * 60000});
+    assert(true, 'quickmt is the computer\'s translator for Italian -> English, got through its Reading help page');
     times.push({what: 'quickmt got through the Reading help', s: (Date.now() - t0) / 1000});
-    check(true, 'quickmt is the computer\'s translator for Italian -> English, got through its Reading help page');
     await pc.close();
   }
 
@@ -93,30 +81,30 @@ try {
   await dev.open('/words/it-en/');
   const set = await page.evaluate(() => fetch('/words/api/settings', {method: 'POST', headers: {'Content-Type': 'application/json'},
     body: JSON.stringify({code: 'it', gloss: 'en', changes: {direction: 'comprehension'}})}).then(r => r.status));
-  check(set === 200, 'the pair studies from the word to its meaning');
+  assert(set === 200, 'the pair studies from the word to its meaning');
 
   async function answered() {
     page.asked = [];
     await dev.open('/words/it-en/study');
-    const r = await until(() => page.evaluate(() => window.ParsehWords && ParsehWords.study && ParsehWords.study.current()), 15000, 'an exercise');
-    await sleep(500);
-    check(await page.locator('[data-wd-live]').count() === 0, `before the answer (form ${r.form}): no live reading's button`);
-    check(page.asked.length === 0, 'and nothing asked of a job, a translator or the dictionary\'s door');
+    const r = await until(() => page.evaluate(() => window.ParsehWords && ParsehWords.study && ParsehWords.study.current()), 'an exercise', {ms: 15000});
+    await sleep(500);   // a moment in which a stray live button or ask would show: none must, before the answer
+    assert(await page.locator('[data-wd-live]').count() === 0, `before the answer (form ${r.form}): no live reading's button`);
+    assert(page.asked.length === 0, 'and nothing asked of a job, a translator or the dictionary\'s door');
     if (r.form === 5) await page.locator('#study-stage .ex-option[data-correct="0"]').first().tap();
     else if (r.form === 2) await page.locator('#study-stage .ex-typed-input').fill('zzz');
     else if (r.form === 1) await page.locator('#study-stage .ex-bank .ex-item, #study-stage .ex-bank button').first().tap();
     await page.locator('#btn-check').tap();
-    await until(() => page.locator('[data-wd-live-go]').count().then(c => c >= 1), 15000, 'the live reading\'s buttons');
+    await until(() => page.locator('[data-wd-live-go]').count().then(c => c >= 1), 'the live reading\'s buttons', {ms: 15000});
     return r;
   }
   const r = await answered();
   const here = page.locator('[data-wd-live-go="here"]'), there = page.locator('[data-wd-live-go]:not([data-wd-live-go="here"])');
-  await until(() => there.count(), 10000, 'the computer\'s button');
-  check(await here.textContent() === 'Translate it on this device', 'after the answer: "Translate it on this device"');
-  check(await there.textContent() === 'Translate it on ' + PC, `and "Translate it on ${PC}"`);
+  await until(() => there.count(), 'the computer\'s button', {ms: 10000});
+  assert(await here.textContent() === 'Translate it on this device', 'after the answer: "Translate it on this device"');
+  assert(await there.textContent() === 'Translate it on ' + PC, `and "Translate it on ${PC}"`);
   for (const b of [here, there]) {
     const h = await b.evaluate(x => x.getBoundingClientRect().height);
-    check(h >= 48, `each a finger's button (${h} px)`);
+    assert(h >= 48, `each a finger's button (${h} px)`);
   }
   const line = page.locator('[data-wd-live-line]');
   // THE COMPUTER, THROUGH THE JOB, timed from the tap to the line
@@ -124,31 +112,33 @@ try {
     await page.evaluate(() => { const l = document.querySelector('[data-wd-live-line]'); if (l) l.remove(); });
     const t0 = Date.now();
     await there.tap();
-    await until(() => line.count(), 60000, 'the computer\'s line');
+    await until(() => line.count(), 'the computer\'s line', {ms: 60000});
     times.push({what: 'a job\'s round trip, tap to line', s: (Date.now() - t0) / 1000});
   }
   const got = await line.locator('bdi').textContent();
-  if (REAL) check(got && got !== FIXED && !/\(it gave nothing back\)/.test(got) && /[a-z]/i.test(got), 'the computer\'s line, made by quickmt: ' + got);
-  else check(got === FIXED, 'the computer\'s line came back through the job: ' + got);
+  if (REAL) assert(got && got !== FIXED && !/\(it gave nothing back\)/.test(got) && /[a-z]/i.test(got), 'the computer\'s line, made by quickmt: ' + got);
+  else assert(got === FIXED, 'the computer\'s line came back through the job: ' + got);
   const by = await line.locator('[data-wd-live-by]').textContent();
-  check(by === `Made by ${REAL ? 'quickmt' : 'The made-up translator of the tests'} on ${PC}, when you asked.`, 'credited, and where: ' + by);
+  assert(by === `Made by ${REAL ? 'quickmt' : 'The made-up translator of the tests'} on ${PC}, when you asked.`, 'credited, and where: ' + by);
   const warn = await line.locator('[data-wd-live-warn]').textContent();
-  check(warn && warn.length > 10, 'with its translator\'s own caution sentence: ' + warn);
-  check(await line.locator('.wd-machine-tag').textContent() === 'A machine’s reading', 'tagged as a machine\'s reading');
+  assert(warn && warn.length > 10, 'with its translator\'s own caution sentence: ' + warn);
+  assert(await line.locator('.wd-machine-tag').textContent() === 'A machine’s reading', 'tagged as a machine\'s reading');
   console.log('  times: ' + times.map(t => t.s.toFixed(2)).join(', ') + ' s');
   // THE RECORD KEEPS NOTHING OF IT
-  await sleep(1500);
-  const text = await Deno.readTextFile(dev.tree + '/config/sync/jobs.json');
-  const rec = JSON.parse(text);
-  const mine = [];
-  (function walk(v) { if (v && typeof v === 'object') { if (v.kind === 'translate' && v.id) mine.push(v); else Object.values(v).forEach(walk); } })(rec);
-  check(mine.length >= 5, `the device's job record holds the ${mine.length} translate jobs it asked`);
-  check(!text.includes(r.sentence_view.text) && !text.includes(got), 'and keeps neither the sentence nor its reading');
+  let text = '', mine = [];
+  await until(async () => {
+    text = await Deno.readTextFile(dev.tree + '/config/sync/jobs.json');
+    mine = [];
+    (function walk(v) { if (v && typeof v === 'object') { if (v.kind === 'translate' && v.id) mine.push(v); else Object.values(v).forEach(walk); } })(JSON.parse(text));
+    return mine.length >= 5;
+  }, 'the device\'s job record holding the five translate jobs', {ms: 15000});
+  assert(mine.length >= 5, `the device's job record holds the ${mine.length} translate jobs it asked`);
+  assert(!text.includes(r.sentence_view.text) && !text.includes(got), 'and keeps neither the sentence nor its reading');
   // THE DEVICE'S OWN
   await here.tap();
-  await until(() => line.locator('[data-wd-live-by]').textContent().then(t => /on this device/.test(t)), 15000, 'the device\'s line');
-  check(await line.locator('bdi').textContent() === PAGE_LINE, 'the device\'s own translator\'s line');
-  check(await line.locator('[data-wd-live-by]').textContent() === 'Made by The made-up translator that runs in the page on this device, when you asked.',
+  await until(() => line.locator('[data-wd-live-by]').textContent().then(t => /on this device/.test(t)), 'the device\'s line', {ms: 15000});
+  assert(await line.locator('bdi').textContent() === PAGE_LINE, 'the device\'s own translator\'s line');
+  assert(await line.locator('[data-wd-live-by]').textContent() === 'Made by The made-up translator that runs in the page on this device, when you asked.',
     'said to be made on this device');
 
   // "ACCEPT JOBS" OFF on the computer: said at once, in words
@@ -157,34 +147,34 @@ try {
   await answered();
   const st = page.locator('[data-wd-live-status]');
   const why = page.locator('[data-wd-live-why]');
-  await until(() => why.count(), 10000, 'the computer\'s reason');
-  check(await there.count() === 0, 'a computer that accepts no jobs is not offered a button');
-  check(await why.textContent() === `${PC} does not accept jobs: turn on “Accept jobs from paired devices” in its Settings → Devices, under Jobs.`,
+  await until(() => why.count(), 'the computer\'s reason', {ms: 10000});
+  assert(await there.count() === 0, 'a computer that accepts no jobs is not offered a button');
+  assert(await why.textContent() === `${PC} does not accept jobs: turn on “Accept jobs from paired devices” in its Settings → Devices, under Jobs.`,
     'it says why, in words: ' + await why.textContent());
-  check(await here.count() === 1, 'and the device\'s own button stays');
+  assert(await here.count() === 1, 'and the device\'s own button stays');
   await dev.partnerPost('/settings/api/devices/switches', {accept: true});
-  await sleep(16000);
+  await sleep(16000);                               // FRESH again (15 s): the device must hear the switch back on
 
   // THE COMPUTER SILENT (SIGSTOP): given up in words within the page's deadline
   await answered();
-  await until(() => there.count(), 15000, 'the computer\'s button');
-  check(dev.partnerAway(), 'the computer is stopped: it answers nothing');
+  await until(() => there.count(), 'the computer\'s button', {ms: 15000});
+  assert(dev.partnerAway(), 'the computer is stopped: it answers nothing');
   const t2 = Date.now();
   await there.tap();
-  await until(() => st.textContent().then(t => /did not answer/.test(t)), 45000, 'the give-up');
+  await until(() => st.textContent().then(t => /did not answer/.test(t)), 'the give-up', {ms: 45000});
   const waited = (Date.now() - t2) / 1000;
   times.push({what: 'the give-up, a silent computer', s: waited});
   const said = await st.textContent();
-  check(waited <= 35, `given up within the deadline (${waited.toFixed(1)} s)`);
-  check(new RegExp(PC + ' did not answer in 30 seconds: it may be off, asleep or out of reach of this device, so the job was taken back\\. ' +
+  assert(waited <= 35, `given up within the deadline (${waited.toFixed(1)} s)`);
+  assert(new RegExp(PC + ' did not answer in 30 seconds: it may be off, asleep or out of reach of this device, so the job was taken back\\. ' +
     'Translate it on this device instead, if you like\\.').test(said), 'said in words, how long it waited, the device\'s own offered: ' + said);
-  check(await here.isEnabled(), 'and the device\'s own button is there to press');
+  assert(await here.isEnabled(), 'and the device\'s own button is there to press');
   dev.partnerBack();
   const errs = (page.errors || []).filter(e => !/ResizeObserver/.test(e));
-  check(errs.length === 0, 'no page error: ' + errs.join(' | '));
+  assert(errs.length === 0, 'no page error: ' + errs.join(' | '));
 } finally {
   const out = Deno.env.get('WAFTER_TIMES');
   if (out) await Deno.writeTextFile(out, JSON.stringify(times, null, 1));
   await dev.close();
 }
-console.log(`${n} passed`);
+done();

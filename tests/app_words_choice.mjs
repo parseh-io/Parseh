@@ -13,20 +13,8 @@
      CHROME_BIN=... PARSEH_PYTHON=python3 deno run --allow-all tests/app_words_choice.mjs
      FORMS=phone,tablet THEMES=light,dark (the default); SHOTS=<dir> saves each form's sheet */
 import { startDevice } from './lib/applaunch.mjs';
+import { check, until, failed, sleep, done } from './lib/check.mjs';
 
-let n = 0;
-const failed = [];
-const check = (v, m) => { if (v) { n++; console.log('  ok', m); } else { failed.push(m); console.log('  FAIL', m); } };
-const sleep = ms => new Promise(r => setTimeout(r, ms));
-async function until(test, ms, what) {
-  const end = Date.now() + ms;
-  for (;;) {
-    const got = await test().catch(() => null);
-    if (got) return got;
-    if (Date.now() > end) throw Error('FAIL: waited ' + ms + ' ms for ' + what);
-    await sleep(150);
-  }
-}
 const PY = Deno.env.get('PARSEH_PYTHON') || 'python3';
 async function py(args) {
   const out = await new Deno.Command(PY, {args, stdout: 'piped', stderr: 'piped'}).output();
@@ -67,7 +55,7 @@ for (const form of forms) {
       await page.evaluate(t => { try { localStorage.setItem('parseh_theme', t === 'dark' ? 'dark' : 'sepia'); } catch (e) {} }, theme);
       await page.reload();
       // a) the line
-      const line = await until(() => page.locator('[data-wd-choice-line] [data-wd-choice-said]').textContent(), 15000, 'the line');
+      const line = await until(() => page.locator('[data-wd-choice-line] [data-wd-choice-said]').textContent(), 'the line', {ms: 15000});
       check(line === 'Studying: Every topic, every level: 36 words, 36 new.', `${name}: the pair's page says what Study studies (${line})`);
       // b) the sheet
       await tap(page, '[data-wd-choice-line] [data-wd-choose]');
@@ -91,7 +79,7 @@ for (const form of forms) {
       // c) the back, then Study this
       const before = await page.evaluate(() => [location.pathname, performance.timeOrigin]);
       await dev.back();
-      await sleep(500);
+      await until(() => page.evaluate(() => document.querySelectorAll('[data-wd-what]').length === 0), 'the chooser\'s sheet closed by the back', {ms: 6000});
       const after = await page.evaluate(() => [location.pathname, performance.timeOrigin, document.querySelectorAll('[data-wd-what]').length]);
       check(after[2] === 0 && after[0] === before[0] && after[1] === before[1], `${name}: Android's back closes the sheet and the page stays (${JSON.stringify(after)})`);
       await tap(page, '[data-wd-choice-line] [data-wd-choose]');
@@ -99,18 +87,16 @@ for (const form of forms) {
       await tap(page, '[data-wd-what] .wd-wt-row[data-topic="food"] .wd-wt-topic');
       await tap(page, '[data-wd-what] .wd-wt-row[data-topic="food"] .wd-wt-cell[data-level="2"]');
       await tap(page, '[data-wd-ch-go]');
-      await until(async () => /food, level 2/.test(await page.locator('[data-wd-choice-line] [data-wd-choice-said]').textContent()), 8000, 'the line again');
+      await until(async () => /food, level 2/.test(await page.locator('[data-wd-choice-line] [data-wd-choice-said]').textContent()), 'the line again', {ms: 8000});
       await tap(page, '[data-study]');
-      await until(() => page.evaluate(() => window.ParsehWords && ParsehWords.study && ParsehWords.study.current()), 15000, 'an exercise');
+      await until(() => page.evaluate(() => window.ParsehWords && ParsehWords.study && ParsehWords.study.current()), 'an exercise', {ms: 15000});
       const over = await page.locator('#study-filter [data-wd-choice-said]').textContent();
       check(over === 'Studying: food, level 2: 8 words, 8 new.', `${name}: the study page says it over the exercise (${over})`);
       if (SHOTS) await page.screenshot({path: `${SHOTS}/app-${form}-${theme}-study.png`});
     } catch (e) {
-      failed.push(name + ': ' + String(e.message || e).split('\n')[0]);
-      console.log('  FAIL', e.message);
+      failed(name + ': ' + String(e.message || e).split('\n')[0]);
     } finally { await dev.close(); }
   }
 }
 check(!errors.length, 'no page threw: ' + errors.join(' | '));
-if (failed.length) { console.log(`\n${failed.length} failed:\n  ` + failed.join('\n  ')); Deno.exit(1); }
-console.log(`\nall ${n} checks passed`);
+done();

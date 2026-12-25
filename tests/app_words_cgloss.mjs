@@ -11,19 +11,8 @@
 
      deno run --allow-all tests/app_words_cgloss.mjs        (WORDS_SHOTS=<dir> keeps the pictures) */
 import { startDevice, FORMS } from './lib/applaunch.mjs';
+import { assert, until, failed, sleep, done } from './lib/check.mjs';
 
-let n = 0;
-function check(value, words) { if (!value) throw Error('FAIL: ' + words); n++; console.log('ok - ' + words); }
-const sleep = ms => new Promise(r => setTimeout(r, ms));
-async function until(test, ms, what) {
-  const end = Date.now() + ms;
-  for (;;) {
-    const got = await test().catch(() => null);
-    if (got) return got;
-    if (Date.now() > end) throw Error('FAIL: waited ' + ms + ' ms for ' + what);
-    await sleep(200);
-  }
-}
 const PY = Deno.env.get('PARSEH_PYTHON') || 'python3';
 async function py(args) {
   const out = await new Deno.Command(PY, {args, stdout: 'piped', stderr: 'piped'}).output();
@@ -71,7 +60,7 @@ try {
   }
   const word = t => page.locator('#study-stage [data-wd-sentence] .wd-w').filter({hasText: new RegExp('^' + t + '$')}).first();
   async function cloud() {
-    await until(() => page.locator('[data-wd-cloud] [data-wd-entry], [data-wd-cloud] [data-wd-cloud-none]').first().isVisible(), 8000, 'the cloud');
+    await until(() => page.locator('[data-wd-cloud] [data-wd-entry], [data-wd-cloud] [data-wd-cloud-none]').first().isVisible(), 'the cloud', {ms: 8000});
     return page.evaluate(() => {
       const c = document.querySelector('[data-wd-cloud]'), r = c.getBoundingClientRect();
       return {first: [...c.querySelectorAll(':scope > [data-wd-entry] .wd-cloud-word')].map(x => x.textContent),
@@ -89,25 +78,25 @@ try {
     const theme = dark ? 'dark' : 'sepia';
     await dev.open('/m/settings/languages/');
     await page.locator(`[data-theme-set=${theme}]`).tap();
-    await page.waitForFunction(async t => (await (await fetch('/__prefs')).json()).settings.parseh_theme?.v === t, theme);
+    await until(() => page.evaluate(() => fetch('/__prefs').then(r => r.json())).then(j => j.settings.parseh_theme?.v === theme), `the theme saved as ${theme}`);
     await on(OWNER);
     await dev.open('/words/fa-en/study');
-    const r = await until(() => page.evaluate(() => window.ParsehWords && ParsehWords.study && ParsehWords.study.current()), 15000, 'the exercise');
-    check((r.sentence_view || {}).text === OWNER && (r.compounds || []).map(c => c.key).join() === CALL,
+    const r = await until(() => page.evaluate(() => window.ParsehWords && ParsehWords.study && ParsehWords.study.current()), 'the exercise', {ms: 15000});
+    assert((r.sentence_view || {}).text === OWNER && (r.compounds || []).map(c => c.key).join() === CALL,
           `${form}${dark ? ', dark' : ''}: the owner's sentence, with its compound`);
     for (const piece of ['تماس', 'گرفتم']) {
       await word(piece).tap();
       const c = await cloud();
-      check(c.first.join() === CALL, `${form}: ${piece} opens تماس گرفتن first (${c.first})`);
-      check(c.lit.sort().join() === ['تماس', 'گرفتم'].sort().join(), `${form}: both words lit (${c.lit})`);
-      check(c.alone.join() === (piece === 'تماس' ? 'تماس' : 'گرفتن'), `${form}: the word alone under it (${c.alone})`);
-      check(/From the practice pack on this device\./.test(c.text) && !/اندازه/.test(c.text), `${form}: from the device's pack, never اندازه گرفتن`);
-      check(c.inside, `${form}: the cloud inside the screen`);
-      check(await page.evaluate(() => document.documentElement.dataset.theme) === theme, `${form}: drawn ${theme}`);
+      assert(c.first.join() === CALL, `${form}: ${piece} opens تماس گرفتن first (${c.first})`);
+      assert(c.lit.sort().join() === ['تماس', 'گرفتم'].sort().join(), `${form}: both words lit (${c.lit})`);
+      assert(c.alone.join() === (piece === 'تماس' ? 'تماس' : 'گرفتن'), `${form}: the word alone under it (${c.alone})`);
+      assert(/From the practice pack on this device\./.test(c.text) && !/اندازه/.test(c.text), `${form}: from the device's pack, never اندازه گرفتن`);
+      assert(c.inside, `${form}: the cloud inside the screen`);
+      assert(await page.evaluate(() => document.documentElement.dataset.theme) === theme, `${form}: drawn ${theme}`);
       // a cloud taller than what is left of a sideways screen is reached by scrolling the page: its last button too
       const add = page.locator('[data-wd-cloud] button').filter({hasText: 'Add to my words'}).first();
       await add.scrollIntoViewIfNeeded();
-      check(await add.evaluate(b => { const r = b.getBoundingClientRect(); return r.top >= 0 && r.bottom <= innerHeight + 0.5; }),
+      assert(await add.evaluate(b => { const r = b.getBoundingClientRect(); return r.top >= 0 && r.bottom <= innerHeight + 0.5; }),
             `${form}: "Add to my words…" reached by scrolling`);
       if (piece === 'گرفتم' && SHOTS) {
         await Deno.mkdir(SHOTS, {recursive: true});
@@ -116,26 +105,26 @@ try {
       const t = await page.evaluate(() => performance.timeOrigin);
       await dev.back();
       await sleep(400);
-      check(await page.locator('[data-wd-cloud]').count() === 0 &&
+      assert(await page.locator('[data-wd-cloud]').count() === 0 &&
             await page.evaluate(x => location.pathname.endsWith('/study') && performance.timeOrigin === x, t),
             `${form}: Android's back closes the cloud, the exercise stays`);
     }
-    check(page.errors.length === 0, `${form}: no page error ${JSON.stringify(page.errors)}`);
+    assert(page.errors.length === 0, `${form}: no page error ${JSON.stringify(page.errors)}`);
   }
   // a compound the pack has no row for, and no dictionary on the device: the word alone, no error
   await dev.turn('phone');
   await page.emulateMedia({colorScheme: 'light'});
   await on(REFUSED);
   await dev.open('/words/fa-en/study');
-  await until(() => page.evaluate(() => window.ParsehWords && ParsehWords.study && ParsehWords.study.current()), 15000, 'the exercise');
+  await until(() => page.evaluate(() => window.ParsehWords && ParsehWords.study && ParsehWords.study.current()), 'the exercise', {ms: 15000});
   await word('تماس').tap();
   const c = await cloud();
-  check(c.first.join() === 'تماس' && c.also === 0 && c.alone.length === 0, `no row, no dictionary: تماس alone (${c.first})`);
-  check(page.errors.length === 0, 'no page error');
+  assert(c.first.join() === 'تماس' && c.also === 0 && c.alone.length === 0, `no row, no dictionary: تماس alone (${c.first})`);
+  assert(page.errors.length === 0, 'no page error');
 } catch (e) {
   failure = e;
 } finally {
   await dev.close();
 }
-if (failure) { console.error(failure.message); Deno.exit(1); }
-console.log(`app_words_cgloss: ${n} passed`);
+if (failure) failed(String(failure.message || failure));
+done();

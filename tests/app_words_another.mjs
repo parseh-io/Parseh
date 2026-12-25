@@ -12,20 +12,8 @@
      CHROME_BIN=... PARSEH_PYTHON=python3 deno run --allow-all tests/app_words_another.mjs
      FORMS=phone,tablet THEMES=light,dark (the default); SHOTS=<dir> saves each form's sheet */
 import { startDevice } from './lib/applaunch.mjs';
+import { check, until, failed, sleep, done } from './lib/check.mjs';
 
-let n = 0;
-const failed = [];
-const check = (v, m) => { if (v) { n++; console.log('  ok', m); } else { failed.push(m); console.log('  FAIL', m); } };
-const sleep = ms => new Promise(r => setTimeout(r, ms));
-async function until(test, ms, what) {
-  const end = Date.now() + ms;
-  for (;;) {
-    const got = await test().catch(() => null);
-    if (got) return got;
-    if (Date.now() > end) throw Error('FAIL: waited ' + ms + ' ms for ' + what);
-    await sleep(150);
-  }
-}
 const PY = Deno.env.get('PARSEH_PYTHON') || 'python3';
 async function py(args) {
   const out = await new Deno.Command(PY, {args, stdout: 'piped', stderr: 'piped'}).output();
@@ -68,7 +56,7 @@ for (const form of forms) {
         body: JSON.stringify({code: 'es', gloss: 'en', changes: {direction: 'comprehension', study_choice: {topic: '', levels: [1]}}})}).then(r => r.status));
       check(set === 200, `${name}: the pair studies level 1, the meaning chosen (${set})`);
       await dev.open('/words/es-en/study');
-      await until(() => cur(page), 15000, 'an exercise');
+      await until(() => cur(page), 'an exercise', {ms: 15000});
       // a) the button
       const g = await page.evaluate(() => {
         const b = document.querySelector('[data-wd-another]');
@@ -83,7 +71,7 @@ for (const form of forms) {
       // b) twice
       for (const n of [1, 2]) {
         await tap(page, '[data-wd-another]');
-        await until(() => page.evaluate(k => document.querySelectorAll('[data-wd-earlier-item]').length === k, n), 8000, 'earlier ' + n);
+        await until(() => page.evaluate(k => document.querySelectorAll('[data-wd-earlier-item]').length === k, n), 'earlier ' + n, {ms: 8000});
       }
       const s = await page.evaluate(() => ({at: document.querySelector('[data-wd-earlier-at]').textContent,
         shown: [...document.querySelectorAll('[data-wd-earlier-item]')].filter(d => d.getClientRects().length).length,
@@ -105,15 +93,13 @@ for (const form of forms) {
       await page.waitForSelector('.wd-sheet [data-bad]');
       const before = await page.evaluate(() => [location.pathname, performance.timeOrigin]);
       await dev.back();
-      await sleep(500);
+      await until(() => page.evaluate(() => document.querySelectorAll('.wd-sheet').length === 0), 'the sentence\'s ⓘ closed by the back', {ms: 6000});
       const after = await page.evaluate(() => [location.pathname, performance.timeOrigin, document.querySelectorAll('.wd-sheet').length]);
       check(after[2] === 0 && after[0] === before[0] && after[1] === before[1], `${name}: Android's back closes the sentence's ⓘ, the page stays (${JSON.stringify(after)})`);
     } catch (e) {
-      failed.push(name + ': ' + String(e.message || e).split('\n')[0]);
-      console.log('  FAIL', e.message);
+      failed(name + ': ' + String(e.message || e).split('\n')[0]);
     } finally { await dev.close(); }
   }
 }
 check(!errors.length, 'no page threw: ' + errors.join(' | '));
-if (failed.length) { console.log(`\n${failed.length} failed:\n  ` + failed.join('\n  ')); Deno.exit(1); }
-console.log(`\nall ${n} checks passed`);
+done();

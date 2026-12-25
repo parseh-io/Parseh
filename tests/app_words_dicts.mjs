@@ -12,21 +12,9 @@
 
      deno run --allow-all tests/app_words_dicts.mjs        FORMS=phone,split  THEMES=light,dark  SHOTS=<dir> */
 import { startDevice, FORMS as ALL } from './lib/applaunch.mjs';
+import { assert, eq, until, failed, done } from './lib/check.mjs';
 
-let n = 0;
 const errors = [];
-function check(value, words) { if (!value) throw Error('FAIL: ' + words); n++; console.log('ok - ' + words); }
-const eq = (a, b, words) => check(JSON.stringify(a) === JSON.stringify(b), `${words}${JSON.stringify(a) === JSON.stringify(b) ? '' : `\n     got  ${JSON.stringify(a)}\n     want ${JSON.stringify(b)}`}`);
-const sleep = ms => new Promise(r => setTimeout(r, ms));
-async function until(test, ms, what) {
-  const end = Date.now() + ms;
-  for (;;) {
-    const got = await test().catch(() => null);
-    if (got) return got;
-    if (Date.now() > end) throw Error('FAIL: waited ' + ms + ' ms for ' + what);
-    await sleep(100);
-  }
-}
 async function py(args) {
   const out = await new Deno.Command(Deno.env.get('PARSEH_PYTHON') || 'python3', {args, stdout: 'piped', stderr: 'piped'}).output();
   if (!out.success) throw Error(new TextDecoder().decode(out.stderr));
@@ -69,13 +57,13 @@ try {
       await page.evaluate(t => { try { localStorage.setItem('parseh_theme', t); } catch (e) {} }, theme);
       await drawn();
       await dev.open('/words/it-en/study');
-      await until(() => page.evaluate(() => window.ParsehWords && ParsehWords.study && ParsehWords.study.current()), 10000, 'the exercise');
+      await until(() => page.evaluate(() => window.ParsehWords && ParsehWords.study && ParsehWords.study.current()), 'the exercise', {ms: 10000});
       eq(await page.evaluate(() => [document.documentElement.getAttribute('data-app'), document.documentElement.dataset.theme]),
          ['android', theme], `${at}: the app mode, ${theme}`);
       eq(await page.locator('[data-wd-dicts]').count(), 0, `${at}: before the answer, no block`);
       await page.locator('#study-stage .ex-option[data-correct="0"]').first().tap();
       await page.locator('#btn-check').tap().catch(() => {});
-      await until(() => page.locator('[data-wd-dicts-after] [data-wd-dicts]').count(), 8000, 'the block');
+      await until(() => page.locator('[data-wd-dicts-after] [data-wd-dicts]').count(), 'the block', {ms: 8000});
       eq(await page.locator('[data-wd-dicts-after] [data-wd-dl="this"] .wd-dl-t').allTextContents(), ['dog'], `${at}: after the answer, "dog" marked`);
       eq(await page.locator('[data-wd-dicts-after] [data-wd-dicts-more]').evaluate(d => [d.open, d.querySelector('summary').textContent]),
          [false, '2 more entries'], `${at}: the fourth and fifth entries folded`);
@@ -84,23 +72,21 @@ try {
         return {fixed: getComputedStyle(bar).position, inside: r.top >= 0 && r.bottom <= innerHeight, shown: !b.hidden && r.height > 0,
                 tall: document.documentElement.scrollHeight > innerHeight};
       });
-      check(next.shown && next.inside && next.fixed === 'fixed', `${at}: Next in reach, the bar fixed at the foot (${JSON.stringify(next)})`);
+      assert(next.shown && next.inside && next.fixed === 'fixed', `${at}: Next in reach, the bar fixed at the foot (${JSON.stringify(next)})`);
       if (SHOTS) { await Deno.mkdir(SHOTS, {recursive: true}); await page.screenshot({path: `${SHOTS}/app-dicts-${form}-${theme}.png`, fullPage: true}); }
       await page.locator('[data-wd-dicts-after]').scrollIntoViewIfNeeded();
       if (SHOTS) await page.screenshot({path: `${SHOTS}/app-dicts-${form}-${theme}-view.png`});
       // the asked word's cloud after the answer
       await page.locator('#study-stage [data-wd-sentence] [data-wd-asked], #study-stage [data-wd-sentence] .wd-asked').first().tap();
-      await until(() => page.locator('[data-wd-cloud] [data-wd-dicts]').count(), 5000, 'the cloud\'s entries');
+      await until(() => page.locator('[data-wd-cloud] [data-wd-dicts]').count(), 'the cloud\'s entries', {ms: 5000});
       eq(await page.locator('[data-wd-cloud] [data-wd-dl="this"] .wd-dl-t').allTextContents(), ['dog'], `${at}: the tapped word's cloud ends with the block`);
       if (SHOTS) await page.screenshot({path: `${SHOTS}/app-dicts-${form}-${theme}-cloud.png`});
     }
   }
   eq(errors, [], 'no page error');
-  console.log(`\napp_words_dicts: ${n} checks passed`);
 } catch (e) {
-  console.error(String(e.stack || e));
+  failed(String(e.stack || e));
   if (errors.length) console.error('page errors: ' + JSON.stringify(errors));
-  await dev.close();
-  Deno.exit(1);
 }
 await dev.close();
+done();

@@ -18,27 +18,22 @@
 
      CHROME_BIN=… PARSEH_PYTHON=… deno run --allow-all tests/app_translators.mjs      (SHOTS=<dir> for the pictures) */
 import { startDevice, ROOT, PY } from './lib/applaunch.mjs';
+import { check, onPage, sleep, done } from './lib/check.mjs';
 
-const sleep = ms => new Promise(r => setTimeout(r, ms));
 const SHOTS = Deno.env.get('SHOTS') || '';
 const HOME = Deno.env.get('HOME');
 const FIX = ROOT + '/tests/fixtures/translators';
-const results = [];
-function check(name, ok, detail = '') {
-  results.push({name, ok: !!ok, detail});
-  console.log((ok ? '  ok   ' : '  FAIL ') + name + (detail && !ok ? ' -- ' + String(detail).slice(0, 900) : ''));
-  return !!ok;
-}
-async function waitFor(p, fn, arg, ms = 15000) {
-  try { await p.waitForFunction(fn, arg, {timeout: ms}); return true; } catch (_) { return false; }
-}
+// the suite's checks name first, the value second: the toolbox's soft check, the other way round
+const expect = (name, ok, detail) => check(!!ok, name, detail === undefined || detail === '' ? undefined : String(detail).slice(0, 900));
+// a wait in the page that throws when it is not met (the toolbox's onPage): its timeout is the red
+const waitFor = (p, fn, arg, what, ms = 15000) => onPage(p, fn, arg, what, {ms}).then(() => true);
 const FOUR = ['phone', 'phone-sideways', 'tablet', 'tablet-sideways'];
 const PLINE = 'THE PAGE LINE OF THE MADE-UP TRANSLATOR';
 
 // the Reading help on the device, the language's fold open on `gloss`
 async function reading(dev, page, code, gloss) {
   await page.goto(dev.base + '/m/settings/reading/', {timeout: 60000});
-  await waitFor(page, c => document.querySelector(`#as-reading [data-lang-card="${c}"] select`), code, 20000);
+  await waitFor(page, c => !!document.querySelector(`#as-reading [data-lang-card="${c}"] select`), code, `the Reading help's ${code} card`, 20000);
   await page.evaluate(([c, g]) => {
     const oth = document.querySelector('[data-other]'); if (oth) oth.open = true;
     const sel = document.querySelector(`[data-lang-card="${c}"] select[data-gloss]`);
@@ -73,7 +68,7 @@ try {
   // the app without its translator: the app's own is not listed
   await reading(dev, dev.page, 'it', 'en');
   let rows = await rowsOf(dev.page, 'it', 'en');
-  check('without the app\'s translator: one row per translator the page can run, the app\'s own left out',
+  expect('without the app\'s translator: one row per translator the page can run, the app\'s own left out',
     JSON.stringify(rows.map(r => r.item)) === JSON.stringify(['model:it-en~mozilla', 'model:it-en~fixedline', 'model:it-en~pageline', 'model:it-en~everypair']),
     JSON.stringify(rows.map(r => r.item)));
 
@@ -87,23 +82,23 @@ try {
     await reading(dev, page, 'it', 'en');
     rows = await rowsOf(page, 'it', 'en');
     const ids = rows.map(r => r.item.split('~')[1]);
-    check(`${form}: Italian → English, one row per translator, the app's own among them`,
+    expect(`${form}: Italian → English, one row per translator, the app's own among them`,
       // OPUS-MT's large models (lib/getopusmt.py), the app's own too: listed, and offered (published 2026-12-11;
       // no PARSEH_OPUSMT_FROM here, so its Get would fetch from Hugging Face: never pressed in this suite)
       JSON.stringify(ids) === JSON.stringify(['mozilla', 'opusmt', 'fixedline', 'pageline', 'everypair', 'appline']), JSON.stringify(ids));
     const by = Object.fromEntries(rows.map(r => [r.item.split('~')[1], r]));
-    check(`${form}: OPUS-MT's row offers its Get, with its size, and no "not published"`,
+    expect(`${form}: OPUS-MT's row offers its Get, with its size, and no "not published"`,
       by.opusmt && !by.opusmt.na && by.opusmt.get && /MB/.test(by.opusmt.text) && !/not published/.test(by.opusmt.text), by.opusmt && by.opusmt.text);
-    check(`${form}: the one in use says so, the others here offer "Use this one"`,
+    expect(`${form}: the one in use says so, the others here offer "Use this one"`,
       by.fixedline.inUse && /In use/.test(by.fixedline.text) && by.pageline.use && by.appline.use && !by.fixedline.use,
       JSON.stringify(rows));
-    check(`${form}: where each runs, its size, its licence`,
+    expect(`${form}: where each runs, its size, its licence`,
       /Runs in the Parseh app/.test(by.appline.text) && /560 MB/.test(by.appline.text) && /150 MB of memory/.test(by.appline.text) &&
       /Runs on the computer Parseh runs on/.test(by.fixedline.text) && /CC0 \(a test fixture\)/.test(by.fixedline.text), by.appline.text);
-    check(`${form}: the shared one is one download for every pair, non-commercial, with its size and Get`,
+    expect(`${form}: the shared one is one download for every pair, non-commercial, with its size and Get`,
       /One download for every pair/.test(by.everypair.text) && /non-commercial use only/.test(by.everypair.text) &&
       /1\.4 GB/.test(by.everypair.text) && by.everypair.get, by.everypair.text);
-    check(`${form}: nothing sideways`, !(await wide(page)));
+    expect(`${form}: nothing sideways`, !(await wide(page)));
     // PHASE-2 MENDS (a0.8.3): the buttons of an installed row in one column at its end, Remove under "Use this
     // one" on the right (fault 15); the card's "here" every byte it holds (fault 3: "under 1 KB here" with 21 MB
     // and 560 MB beside it); the licence link drawn as its text, not the browser's blue (fault 16)
@@ -113,11 +108,11 @@ try {
       return {sameRight: Math.abs(a.right - b.right) < 2, under: b.top >= a.bottom - 1, h: Math.min(a.height, b.height),
               rightHalf: b.left > li.getBoundingClientRect().left + li.getBoundingClientRect().width / 2};
     });
-    check(`${form}: an installed row's Use this one and Remove in one column at its end, each >= 44 px`,
+    expect(`${form}: an installed row's Use this one and Remove in one column at its end, each >= 44 px`,
       lay.sameRight && lay.under && lay.rightHalf && lay.h >= 44, JSON.stringify(lay));
     const fold = await page.locator('[data-lang-card="it"] [data-fold-said]').innerText();
     const here = /([\d.]+) (KB|MB|GB) here/.exec(fold);
-    check(`${form}: the card's summary counts every translator here: ${fold}`,
+    expect(`${form}: the card's summary counts every translator here: ${fold}`,
       here && Number(here[1]) * {KB: 1e3, MB: 1e6, GB: 1e9}[here[2]] >= 560e6, fold);
     const link = await page.evaluate(() => {
       const a = document.querySelector('[data-item="model:it-en~mozilla"] [data-lic] a');
@@ -125,33 +120,33 @@ try {
       const s = getComputedStyle(a), p = getComputedStyle(a.parentElement);
       return {color: s.color, parent: p.color};
     });
-    check(`${form}: Mozilla's licence link is drawn as the text it stands in`, link && link.color === link.parent && link.color !== 'rgb(0, 0, 238)', JSON.stringify(link));
+    expect(`${form}: Mozilla's licence link is drawn as the text it stands in`, link && link.color === link.parent && link.color !== 'rgb(0, 0, 238)', JSON.stringify(link));
     await picture(page, 'it', `device-${form}-five-translators-it-en`);
     if (form === 'phone') {
       // "Use this one": the page-run one, then the app's own -- each makes the page's next line
       await page.locator('[data-item="model:it-en~pageline"] [data-prefer]').click();
-      check('phone: "Use this one" on the page-run one: it is in use',
-        await waitFor(page, () => document.querySelector('[data-item="model:it-en~pageline"][data-in-use]'), null, 10000));
+      expect('phone: "Use this one" on the page-run one: it is in use',
+        await waitFor(page, () => !!document.querySelector('[data-item="model:it-en~pageline"][data-in-use]'), null, 'the page-run one in use', 10000));
       const a = await page.evaluate(() => ParsehMT.reading('it', 'en', 'Ciao.').then(r => [r.text, r.by.provider]));
-      check('phone: the page\'s next line is the page-run one\'s', JSON.stringify(a) === JSON.stringify([PLINE, 'pageline']), JSON.stringify(a));
+      expect('phone: the page\'s next line is the page-run one\'s', JSON.stringify(a) === JSON.stringify([PLINE, 'pageline']), JSON.stringify(a));
       await page.locator('[data-item="model:it-en~appline"] [data-prefer]').click();
-      check('phone: "Use this one" on the app\'s own: it is in use',
-        await waitFor(page, () => document.querySelector('[data-item="model:it-en~appline"][data-in-use]'), null, 10000));
+      expect('phone: "Use this one" on the app\'s own: it is in use',
+        await waitFor(page, () => !!document.querySelector('[data-item="model:it-en~appline"][data-in-use]'), null, 'the app\'s own in use', 10000));
       const b = await page.evaluate(() => ParsehMT.reading('it', 'en', 'Ciao.').then(r => [r.text, r.by.provider]));
-      check('phone: the line comes from the app\'s translator, named', JSON.stringify(b) === JSON.stringify(['THE APP\'S LINE', 'appline']), JSON.stringify(b));
+      expect('phone: the line comes from the app\'s translator, named', JSON.stringify(b) === JSON.stringify(['THE APP\'S LINE', 'appline']), JSON.stringify(b));
       const calls = await page.evaluate(() => window.__parsehTranslatorCalls || []);
-      check('phone: the app was asked with the text alone', calls.some(c => c[0] === 'translate' && JSON.stringify(c[2]) === '["Ciao."]'), JSON.stringify(calls));
+      expect('phone: the app was asked with the text alone', calls.some(c => c[0] === 'translate' && JSON.stringify(c[2]) === '["Ciao."]'), JSON.stringify(calls));
       await page.locator('[data-item="model:it-en~fixedline"] [data-prefer]').click();
-      await waitFor(page, () => document.querySelector('[data-item="model:it-en~fixedline"][data-in-use]'), null, 10000);
+      await waitFor(page, () => !!document.querySelector('[data-item="model:it-en~fixedline"][data-in-use]'), null, 'the first translator in use again', 10000);
     }
     await reading(dev, page, 'fa', 'it');
     rows = await rowsOf(page, 'fa', 'it');
     const fa = Object.fromEntries(rows.map(r => [r.item.split('~')[1], r]));
-    check(`${form}: Persian → Italian (no English): the first translator says why, the shared one is offered`,
+    expect(`${form}: Persian → Italian (no English): the first translator says why, the shared one is offered`,
       fa.mozilla && fa.mozilla.na && /to and from English/.test(fa.mozilla.text) && fa.everypair && fa.everypair.get, JSON.stringify(rows));
-    check(`${form}: Persian → Italian: no "where to turn" while a translator here can have it`, !fa.none, JSON.stringify(rows));
+    expect(`${form}: Persian → Italian: no "where to turn" while a translator here can have it`, !fa.none, JSON.stringify(rows));
     await picture(page, 'fa', `device-${form}-no-english-fa-it`);
-    check(`${form}: no page error`, !errs.length, errs.join(' | '));
+    expect(`${form}: no page error`, !errs.length, errs.join(' | '));
     await ctx.close();
   }
 } finally {
@@ -190,15 +185,15 @@ for n in names.values():
         const page = await ctx.newPage();
         await reading(dev, page, 'it', 'en');
         const n = (await rowsOf(page, 'it', 'en')).length;
-        check(`pictures, ${label}, ${form}: ${n} rows for Italian → English`, n === (label === 'one-translator' ? 1 : 3));
+        expect(`pictures, ${label}, ${form}: ${n} rows for Italian → English`, n === (label === 'one-translator' ? 1 : 3));
         if (label === 'one-translator') {
           // ONE TRANSLATOR HERE SAYS IT IS IN USE (fault 2), with nothing to choose
           const r1 = (await rowsOf(page, 'it', 'en'))[0];
-          check(`${form}: one translator here: "In use", no "Use this one"`, r1 && r1.inUse && /In use/.test(r1.text) && !r1.use, JSON.stringify(r1));
+          expect(`${form}: one translator here: "In use", no "Use this one"`, r1 && r1.inUse && /In use/.test(r1.text) && !r1.use, JSON.stringify(r1));
           // A PAIR NO TRANSLATOR HERE HAS (fault 18): where to turn, said once, with no button
           await reading(dev, page, 'fa', 'it');
           const fr = await rowsOf(page, 'fa', 'it'), none = fr.find(r => r.item.endsWith('~none'));
-          check(`${form}: Persian → Italian with no translator for it: where to turn, no button`,
+          expect(`${form}: Persian → Italian with no translator for it: where to turn, no button`,
             none && none.na && /Where to turn/.test(none.text) && /any two of its languages/.test(none.text) && !none.get, JSON.stringify(fr));
         }
         await picture(page, 'it', `device-${form}-${label}-it-en`);
@@ -214,6 +209,4 @@ for n in names.values():
   }
 }
 
-const failed = results.filter(r => !r.ok);
-console.log(`\n${results.length - failed.length} of ${results.length} checks passed`);
-Deno.exit(failed.length ? 1 : 0);
+done();
