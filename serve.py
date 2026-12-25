@@ -4770,6 +4770,12 @@ class Handler(SimpleHTTPRequestHandler):
                 return self._redirect("/later/")
             later_inbox()
             return self.send_html(laterpage.page())
+        if path == "/settings/api/glossing":
+            # GLOSSING BY PARSEH (a0.8.7, part C; lib/glossladder.py): the ladder of each pair the page asks for,
+            # (before /settings/, which would answer it 404) ?pairs=fa-en,ar.egy-en -- on a device, what its computers have for each, and nothing to install
+            if method != "GET":
+                return self._method_not_allowed()
+            return self._glossing_ladders()
         if path == "/settings" or path.startswith("/settings/"):
             return self._settings(method, path)
         if path == "/__work" and appmode.on():
@@ -4820,12 +4826,6 @@ class Handler(SimpleHTTPRequestHandler):
             if method != "GET":
                 return self._method_not_allowed()
             return self.send_json({"version": version.VERSION})
-        if path == "/settings/api/glossing":
-            # GLOSSING BY PARSEH (a0.8.7, part C; lib/glossladder.py): the ladder of each pair the page asks for,
-            # ?pairs=fa-en,ar.egy-en -- on a device, what its computers have for each, and nothing to install
-            if method != "GET":
-                return self._method_not_allowed()
-            return self._glossing_ladders()
         if path == "/__glossjob/installed":
             # WHAT "PARSEH ITSELF" WILL USE for a language, in words (lib/glossjob.py installed), for a page
             # that offers it before the book or the video exists: ?lang=fa&gloss=en&variety=

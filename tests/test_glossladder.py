@@ -104,6 +104,12 @@ class Pages(unittest.TestCase):
         self.assertIn("ParsehGlossLadder.mount(S.glEl, {device: true", js)
         self.assertIn('"/lib/glossladder.js"', (ROOT / "serve.py").read_text(encoding="utf-8"))
 
+    def test_the_door_is_answered_before_settings_takes_the_path(self):
+        # driven 12-25: /settings/api/glossing below the /settings/ handler answered 404, and every card stayed empty
+        src = (ROOT / "serve.py").read_text(encoding="utf-8")
+        self.assertLess(src.index('if path == "/settings/api/glossing":'),
+                        src.index('if path == "/settings" or path.startswith("/settings/"):'))
+
     def test_the_online_switch_is_drawn_only_where_the_door_answers(self):
         js = (ROOT / "lib" / "glossladder.js").read_text(encoding="utf-8")
         self.assertIn("if (j.status !== 200 || typeof j.on !== 'boolean') return;", js)
