@@ -4144,6 +4144,24 @@ class GrammarCompounds(unittest.TestCase):
         self.assertEqual([(e or {}).get("dict") for e in self.entries], ["grammar"])     # (never "own": core reads it)
         self.assertNotIn("رسمی", [w for ws, _k in got if len(ws) > 1 for w in ws])
 
+    def test_a_compound_preposition_ending_in_a_preposition(self):
+        # (its last piece is a grammar word by construction: the own entries' edge rule refused every one, and in
+        # Catalan, Italian, French and German none became a unit; grammar lane, 2026-12-25)
+        import glossgrammar
+        rows = {"ca": [{"head": "davant de", "pieces": ["davant", "de"], "pos": "prep"}],
+                "it": [{"head": "invece di", "pieces": ["invece", "di"], "pos": "prep"}]}
+        for code, s, want in (("ca", "Ens vam trobar davant de la casa.", ["davant", "de"]),
+                              ("it", "Prese il treno invece di la macchina.", ["invece", "di"])):
+            needs_dictionaries(self, code)
+            with mock.patch.object(glossgrammar, "compounds", lambda c: rows.get(c, []), create=True), \
+                    mock.patch.object(glossunits, "GRAMMAR_COMPOUNDS", True):
+                glossunits._ENTRIES.clear()
+                try:
+                    got = [u["words"] for u in glossunits.units(code, s, analysis=False) if len(u["words"]) > 1]
+                finally:
+                    glossunits._ENTRIES.clear()
+            self.assertIn(want, got, code)
+
     def test_off_the_same(self):
         glossunits._ENTRIES.clear()
         plain = [(u["words"], u["kind"]) for u in glossunits.units("fa", self.S, analysis=False)]

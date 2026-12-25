@@ -384,7 +384,10 @@ class _Entries:
         gram = self.gram
         if pos != "verb" and all(gram.get(p, {}).get("class") in ("DET", "PRON") for p in pieces):
             return              # an article and a possessive (i suoi) are no unit, from either dictionary
-        if isinstance(eid, tuple) and _all_grammar(pieces, gram, self.place | self.aux):
+        # (a compound preposition of the grammar lane's tables is one by construction: «davant de», «invece di»,
+        # «zusammen mit» are grammar words side by side and end in one; neither rule below refuses it)
+        preposition = isinstance(eid, tuple) and eid[0] == "grammar" and pos in ("prep", "postp")
+        if isinstance(eid, tuple) and not preposition and _all_grammar(pieces, gram, self.place | self.aux):
             return              # grammar words side by side are no unit: «non essere», «i suoi», «است که»
         if self.literal_grammar and len(pieces) == 2 and _all_grammar(pieces, gram, self.place | self.aux_all) and (
                 any(p in self.place or p in self.aux_all for p in pieces) or self._article(pieces[1])):
@@ -393,8 +396,9 @@ class _Entries:
                                 # placeholder or an article (I am, je suis, be to, something to, de la, a la): what
                                 # the sentence says word by word
         markers = {lookup._fold(x, L) for x in recipe(L.code).get("object_markers") or ()}
-        if isinstance(eid, tuple) and (_edge_word(gram.get(pieces[-1])) or _edge_word(gram.get(pieces[0]), True)
-                                       or pieces[0] in markers or pieces[-1] in markers):
+        if isinstance(eid, tuple) and not preposition and (
+                _edge_word(gram.get(pieces[-1])) or _edge_word(gram.get(pieces[0]), True)
+                or pieces[0] in markers or pieces[-1] in markers):
             return              # an own entry ending in a grammar word (آید و, آدم رو, او را), or opening with a
                                 # conjunction or the object marker (رو داشتن): the edition's phrase, not a unit
         spellings = self._spellings(head, pos, pieces)
