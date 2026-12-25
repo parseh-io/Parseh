@@ -743,5 +743,49 @@ class Compounds(unittest.TestCase):
         self.assertEqual(G.compounds("yy"), [])
 
 
+class CompoundUnitGloss(unittest.TestCase):
+    """A compound preposition units joins from the grammar data (glossunits.GRAMMAR_COMPOUNDS, key ("grammar", head))
+    takes its meaning and its vocabulary entry from the grammar table's row (core's line in glossing._choose): «او به
+    صورت رسمی آمد», به صورت "in the form of", never صورت "face".  The engine's real path with the dictionary and the
+    analyzer only; skipped where the Persian dictionary or analyzer is not installed."""
+
+    S = "او به صورت رسمی آمد."
+
+    def setUp(self):
+        import glossunits, glossing
+        self.U, self.g = glossunits, glossing
+        self._sw = getattr(glossunits, "GRAMMAR_COMPOUNDS", None)
+        if self._sw is None:
+            self.skipTest("units' GRAMMAR_COMPOUNDS is not in this tree")
+        glossunits.GRAMMAR_COMPOUNDS = True
+        self._env = os.environ.get("PARSEH_GRAMMAR_VOC")
+        os.environ["PARSEH_GRAMMAR_VOC"] = "1"
+        G.clear()
+        if not glossunits.units("fa", self.S):
+            self.skipTest("no Persian dictionary installed")
+        G.clear()
+        t = G.table("fa")              # the row, made here: the test stands whether or not the table has it yet
+        row = {"word": "به صورت", "class": "preposition", "compound": {"pos": "prep", "ezafe": True},
+               "say": [{"en": ["in the form of"]}], "claims": ["in the form of"]}
+        rows = [r for r in t["rows"] if r["word"] != "به صورت"] + [row]
+        by = dict(t["by"]); by[G.fold("به صورت")] = [row]
+        G._TABLES["fa"] = dict(t, rows=rows, by=by)
+
+    def tearDown(self):
+        self.U.GRAMMAR_COMPOUNDS = self._sw
+        if self._env is None:
+            os.environ.pop("PARSEH_GRAMMAR_VOC", None)
+        else:
+            os.environ["PARSEH_GRAMMAR_VOC"] = self._env
+        G.clear()
+
+    def test_the_unit_is_glossed_by_its_row(self):
+        g = self.g.read_sentence("fa", "en", self.S, [[0, len(self.S)]], levels=["dictionary", "analyzer"])
+        c = g["chunks"][0]
+        self.assertIn("\\dw{به صورت}{} in the form of", c.get("voc") or "")
+        self.assertNotIn("face", c.get("voc") or "")
+        self.assertIn("in the form of", c["en"])
+
+
 if __name__ == "__main__":
     unittest.main()
