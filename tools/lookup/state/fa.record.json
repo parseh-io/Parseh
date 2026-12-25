@@ -3,7 +3,7 @@
  "language": "Persian",
  "default": "off",
  "choice": "a person may choose the new lookup for this language in Settings (Reading help on a computer, Languages on another device)",
- "rule": "on by default only once a fresh blind read of 60 (a new seed) finds under 1 in 20 wrong, with nothing lost against the established lookup",
+ "rule": "on by default only once a fresh blind read of 60 in sentences (a new seed, two readers) finds under 3 strict wrong, with nothing lost against the established lookup",
  "measures": [
   {
    "what": "reach: forms whose own-dictionary entries the new lookup changes (via_forms)",
@@ -43,6 +43,70 @@
    "unsure": 0,
    "passes": false,
    "checked": "the reader's verdicts as given; not checked one by one (read 2 had reader errors both ways)"
+  },
+  {
+   "what": "reach after the mends of 4faf07a1 and 64324a48 (tools/lookup/diff.py, tally.py): forms whose own-dictionary entries the new lookup changes against the established one (via_forms)",
+   "set": "the language's 2,000 running forms (tools/lookup/draw.py, seed 2412, from the Words door's pair database)",
+   "dictionaries": "own and bilingual as shipped (core/dict), analyzer installed",
+   "commit": "64324a48",
+   "date": "2026-12-25",
+   "forms": 2000,
+   "changed": 567,
+   "occurrences_pct": 12.2,
+   "gained": 553,
+   "lost": 0,
+   "other": 14
+  },
+  {
+   "what": "reach after the mends, own dictionaries rebuilt",
+   "set": "the language's 2,000 running forms (tools/lookup/draw.py, seed 2412, from the Words door's pair database)",
+   "dictionaries": "own dictionaries rebuilt (~/.cache/parseh-a087-dict/owndb-mix3), bilingual as shipped (core/dict), analyzer installed",
+   "commit": "64324a48",
+   "date": "2026-12-25",
+   "forms": 2000,
+   "changed": 579,
+   "occurrences_pct": 14.2,
+   "gained": 564,
+   "lost": 0,
+   "other": 15
+  },
+  {
+   "what": "first fresh blind read IN SENTENCES of the entries the new lookup ADDS (tools/lookup/sentences.py), two Opus 5.5 readers at low effort; wrong = strict (either reader), unsure = neither says wrong but at least one says usable",
+   "when": "after 4faf07a1, before 64324a48",
+   "set": "60 sentences of Mizan prose from the Words door's pair database (fa-en.db, xpair), forms of reads 1 and 2 skipped",
+   "dictionaries": "own and bilingual as shipped (core/dict), analyzer installed",
+   "seed": 1227,
+   "date": "2026-12-25",
+   "commit": "4faf07a1",
+   "items": 60,
+   "wrong": 8,
+   "right": 36,
+   "unsure": 16,
+   "passes": false,
+   "points": [
+    45.0,
+    44.0
+   ],
+   "checked": "both readers called the same 8 wrong; the 8 diagnosed one by one (they are development now)"
+  },
+  {
+   "what": "second fresh blind read in sentences, after the mends (tools/lookup/sentences.py), two Opus 5.5 readers at low effort; wrong = strict (either reader), unsure = neither says wrong but at least one says usable",
+   "when": "after 64324a48",
+   "set": "60 sentences of Mizan prose from the Words door's pair database (fa-en.db, xpair), forms of reads 1, 2 and seed 1227 skipped",
+   "dictionaries": "own and bilingual as shipped (core/dict), analyzer installed",
+   "seed": 1228,
+   "date": "2026-12-25",
+   "commit": "64324a48",
+   "items": 60,
+   "wrong": 13,
+   "right": 37,
+   "unsure": 10,
+   "passes": false,
+   "points": [
+    43.0,
+    42.5
+   ],
+   "checked": "reader 1 called 11 wrong, reader 2 12; 10 in common; the 13 diagnosed one by one (causes under open)"
   }
  ],
  "mends": [
@@ -55,17 +119,45 @@
    "what": "a content word before its clitics; the analyzer's part of speech first among homographs",
    "commit": "fefb90f5 (integration 3b3499a0)",
    "measured": "the new lookup on the 2,000 forms: 3 forms changed"
+  },
+  {
+   "what": "a word a step reaches written bare (the peel's stem, a bilingual form row's head) is the entry titled exactly so; the marked titles give way (lib/lang/fa.ownwiki.json bare_title_is_its_word)",
+   "commit": "4faf07a1",
+   "measured": "the new lookup on the 2,000 forms: 14 forms changed in Persian, 0 in the ten others"
+  },
+  {
+   "what": "the bilingual dictionary and the analyzer say which word: no analyzer lemma where the bilingual dictionary holds the form as a word; no present-stem form row; the analyzer's lemma chooses among several form rows; a pointer only from the entry titled as the form (lib/lang/fa.lookup.json resolve)",
+   "commit": "64324a48",
+   "measured": "the new lookup on the 2,000 forms: 33 forms changed in Persian, 0 in the ten others (Arabic's one or two are its analyzer's run-to-run difference)"
   }
  ],
  "open": [
   {
-   "cause": "after the peel, a vowelled homograph of the word left",
-   "example": "دلمان -> دُل, bucket, not دل, heart"
+   "cause": "a name of a person in a translated book, peeled into a common word (3 of the 13 of seed 1228)",
+   "example": "مارتین, Martin -> مار, snake; بواری, Bovary -> بوار"
   },
   {
-   "cause": "a form row reaching a homograph",
-   "example": "رفتم -> رُفْتَن, to sweep, not رفتن, to go"
+   "cause": "a verb's form rows lead to two verbs and the analyzer, read out of its sentence, does not choose",
+   "example": "میکنند -> کندن, to dig, beside کردن; ببری -> بریدن, to cut, beside بردن"
+  },
+  {
+   "cause": "the Persian Wiktionary as built lacks the word, and a marked title or a form row of another word answers",
+   "example": "نشد -> شِد (شدن is not in it); بی -> بِه, quince"
+  },
+  {
+   "cause": "a pointer that leads to another word, or a reading the entry lacks",
+   "example": "عده‌ای -> عدت; طرف -> طرفه; نخواهد -> خواستن without its future auxiliary"
+  },
+  {
+   "cause": "a piece of a word the corpus's tokenizer split off",
+   "example": "ین (of تونین) -> بودن; برمی (of برمی‌خاست) -> برم"
   }
  ],
- "next": "mend the open causes in this record, one commit each, red first; run tools/lookup/diff.py and tally.py (nothing lost); then a fresh read of 60 (tools/lookup/sample.py, a new seed); under 1 in 20 wrong: set new_lookup true in lib/languages.json and record the read here"
+ "next": "the row stays off (the coordinator's rule of 12-25: no third round). A later release: mend the open causes (a names list or the bilingual dictionary's names before the peel; the analyzer read in its sentence, not out of it; the missing headwords such as شدن, which are the dictionary build's), each red first with the 2,000 forms re-counted (nothing lost); then a fresh read in sentences with a new seed (tools/lookup/sentences.py, --skip every read so far: 1225, 1226, 1227, 1228), two readers, under 3 strict wrong of 60.",
+ "seeds_used": [
+  1225,
+  1226,
+  1227,
+  1228
+ ]
 }

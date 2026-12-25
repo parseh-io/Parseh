@@ -60,15 +60,18 @@ One release, one language. The steps:
    - `python3 tools/lookup/tally.py <code>` counts what changes.
    - **Lost** must be 0: no form that the established lookup answers may go unanswered.
    - Say which dictionaries were installed (shipped or rebuilt) and whether the analyzer was. The engine must be right on the shipped builds.
-5. **The read.**
-   - `python3 tools/lookup/sample.py <code> <seed>` draws 60 of the forms whose entries change, each with one entry the new lookup adds.
-   - Use a seed never used before. The record lists the seeds used: 1225 (read 1) and 1226 (read 2) so far.
-   - One blind reader (Opus 5.5, low effort) is given the items, and only these instructions: is this entry the dictionary entry of the word this form is? The content word, not its clitic. Never a homograph's entry, nor a name for a common word.
-   - Check every "wrong" yourself, and count reader errors both ways.
-6. **The bar.** Under 1 in 20 wrong (at most 2 of 60), with nothing lost:
+5. **The read.** The words are read in their sentences, where a reader can tell a homograph or a name.
+   - `python3 tools/lookup/sentences.py <code> <seed> --skip <earlier read> ...` draws sentences of prose at random from the Words door's pair database: translated books and news, never speech, never the owner's books or videos. In each sentence it takes the words whose entries the new lookup changes. It draws one of them, and one entry the new lookup adds for it, with its first senses: 60 items, one per form.
+   - `--skip` takes every earlier read's items. A read's items are development once diagnosed, so a form already read is never drawn again.
+   - The older `tools/lookup/sample.py <code> <seed>` draws from the 2,000 forms, without sentences.
+   - Use a seed never used before. The record lists the seeds used.
+   - **Two** blind readers (Opus 5.5, low effort), each given only the items file. Neither sees how an entry was found. Each judges every item: **right** (the word's lemma, with the meaning used here), **usable** (its lemma, the meaning missing or blurred, or a close relative) or **wrong** (another word: a homograph, a name, a clitic).
+   - **Strict:** an item is wrong if either reader says so. **Points:** right 1, usable ½, wrong 0, per reader.
+6. **The bar.** Under 3 strict wrong of 60, with nothing lost:
    - set `"new_lookup": true` in the language's row of `lib/languages.json`;
    - write the read into the record, with its seed, date, commit and counts.
    - `tests/test_lookup_by_language.py` refuses a row switched on without both.
+   - **3 or more:** ONE further round. The read's items are diagnosed and become development. Mend what a property explains, then make a fresh read with a new seed. Still 3 or more: stop. The row stays off, and the record says where it stands.
 7. **The record.** Whatever the outcome, update the record: the measure, the mends, the causes still open, and what to do next.
 
 ## What a record holds
@@ -82,3 +85,5 @@ One release, one language. The steps:
 - `next`: what the next release for this language does.
 
 The numbers in a0.8.7's records: the reach at `935c4be4`, and the second read (seed 1226), made **before the mends of 2026-12-25**. The mends since were counted on the 2,000 forms. They were not read again: no read was made after them.
+
+Persian was the first language taken up this way (2026-12-25). Two reads in sentences: seed 1227, 8 strict wrong of 60, after the first mend; seed 1228, 13, after the second. Its row stays off. Its record says what is still open. The seeds used so far: 1225, 1226, 1227, 1228.
