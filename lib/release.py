@@ -806,6 +806,10 @@ def read_manifest(path):
                 # the modes: install.sh would no longer run
                 problems.append("%s has lost the mode its manifest gives it (%s)" % (rel, want.get("mode")))
         problems += ["%s is in the manifest and not in the zip" % rel for rel in listed if rel not in seen]
+    # what a person runs by name, having lost its mode, is said first: a list cut at its first lines
+    # (compare) still names install.sh, however many files sort before it
+    lost = tuple("%s has lost the mode" % r for r in RUNNABLE)
+    problems.sort(key=lambda p: not p.startswith(lost))
     return manifest, problems
 
 

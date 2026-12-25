@@ -87,7 +87,11 @@ KEPT = ("clips/README.md", "exercises/README.md", "config/.gitkeep", "dict/.gitk
         "lib/fonts/OFL.txt", "lib/fonts/GUST-FONT-LICENSE.txt", "lib/mathjax/tex-svg.js",
         "LICENSE", "VERSION", "README.md", "CHANGELOG.md", "environment.yml",
         "install.bat", "serve.bat", "lib/env.sh", "lib/release.py", "lib/runtime.py",
-        "lib/changelog.py", "lib/version.py") + RUNNABLE
+        "lib/changelog.py", "lib/version.py",
+        # the written database ships (a0.8.7, release.MUST_SHIP)
+        "data/written/README.md", "data/written/fa-en.written.tsv", "data/written/ar-en.written.tsv",
+        "data/written/tr-en.written.tsv", "data/written/hi-en.written.tsv",
+        "data/written/ja-en.written.tsv") + RUNNABLE
 
 
 def whats_new(*headings):
