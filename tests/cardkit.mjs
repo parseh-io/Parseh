@@ -1,5 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 import { chromium } from 'npm:playwright-core@1.52.0';
+import { assert, sleep, done } from './lib/check.mjs';
+import { startServer } from './lib/server.mjs';
 // Run: CHROME_BIN=/path/to/chrome PARSEH_PYTHON=/path/to/python3 deno run --allow-all tests/cardkit.mjs
 //      CARDKIT_SHOTS=<dir> also saves the cut editor at desktop and phone width
 //
@@ -45,10 +47,7 @@ const PY = Deno.env.get('PARSEH_PYTHON') || 'python3';
 const SHOTS = Deno.env.get('CARDKIT_SHOTS') || '';
 const TMP = await Deno.makeTempDir({prefix: 'parseh-cardkit-'});
 const td = new TextDecoder();
-let passed = 0;
-const assert = (v, m) => { if (!v) throw Error('FAIL: ' + m); passed++; console.log('  ok', m); };
-const near = (a, b, tol) => Math.abs(a - b) <= tol;
-const sleep = ms => new Promise(r => setTimeout(r, ms));
+const within = (a, b, tol) => Math.abs(a - b) <= tol;
 
 async function run(cmd, args) {
   const o = await new Deno.Command(cmd, {args, cwd: root, stdout: 'piped', stderr: 'piped'}).output();
@@ -87,8 +86,8 @@ async function tones(path) {
 }
 // the book's clip [1.8, 3.3] as the pattern has it: tones at [0.2, 0.8] and
 // [1.2, 1.5], each start and end within `tol`
-const bookTones = (t, tol) => t.length === 2 && near(t[0][0], 0.2, tol) && near(t[0][1], 0.8, tol)
-  && near(t[1][0], 1.2, tol) && near(t[1][1], 1.5, tol);
+const bookTones = (t, tol) => t.length === 2 && within(t[0][0], 0.2, tol) && within(t[0][1], 0.8, tol)
+  && within(t[1][0], 1.2, tol) && within(t[1][1], 1.5, tol);
 const shown = t => JSON.stringify(t.map(r => r.map(x => +x.toFixed(3))));
 // How long a WAV clip cut inside a steady tone fades in and out, in ms: a
 // linear fade over n samples takes 2n/3 samples' worth of the tone's energy,
@@ -133,31 +132,11 @@ async function trayAudio(dir) {
   } catch (_) {}
   return out.sort();
 }
-function freePort() {
-  const l = Deno.listen({hostname: '127.0.0.1', port: 0});
-  const p = l.addr.port;
-  l.close();
-  return p;
-}
-function drain(stream, sink) {
-  (async () => {
-    const r = stream.pipeThrough(new TextDecoderStream()).getReader();
-    for (;;) { const {value, done} = await r.read(); if (done) break; sink.push(value); }
-  })();
-}
+// a hub through the one launcher: tests/cardkit_harness.py serve over the temporary tree, the port bound by the server
 async function hub(extra) {
-  const port = freePort(), log = [];
-  const proc = new Deno.Command(PY, {args: ['tests/cardkit_harness.py', 'serve', TMP, String(port), ...extra],
-                                     cwd: root, stdout: 'piped', stderr: 'piped'}).spawn();
-  drain(proc.stdout, log); drain(proc.stderr, log);
-  const base = `http://127.0.0.1:${port}`;
-  const until = Date.now() + 60000;
-  for (;;) {
-    try { const r = await fetch(base + '/clips/api/status'); await r.body?.cancel(); if (r.ok) break; } catch (_) {}
-    if (Date.now() > until) throw Error('the hub did not start:\n' + log.join(''));
-    await sleep(250);
-  }
-  return {proc, base, log};
+  const proc = await startServer({harness: 'tests/cardkit_harness.py', args: ['serve', TMP, '{port}', ...extra],
+                                  ready: '/clips/api/status', ms: 60000});
+  return {proc, base: proc.base};
 }
 function watch(page, errors) {
   page.on('pageerror', e => errors.push('pageerror: ' + e.message));
@@ -345,7 +324,7 @@ print(r.stdout.strip().splitlines()[-1])
   assert(v.s === s1.toFixed(2) && v.e === e1.toFixed(2), `−.1 moves the start by exactly 0.1: ${v.s}`);
   let h = await heard(page, '−.1');
   const stop1 = Math.min(e1, s1 + 1.5);
-  assert(near(h.from, s1, 0.12), `…and plays from the start (${h.from.toFixed(3)} for ${s1})`);
+  assert(within(h.from, s1, 0.12), `…and plays from the start (${h.from.toFixed(3)} for ${s1})`);
   assert(h.to >= stop1 - 0.02 && h.to <= stop1 + 0.06, `…and stops at ${stop1.toFixed(2)}, the end of the first 1.5 s or of the clip (${h.to.toFixed(3)})`);
   late.push(h.to - stop1);
 
@@ -360,9 +339,9 @@ print(r.stdout.strip().splitlines()[-1])
   await page.mouse.up();
   v = await vals(page);
   const want = e1 + 60 * (geo.v1 - geo.v0) / geo.width;
-  assert(near(+v.e, want, 0.02), `dragging the end edge 60 px moves the end to ${v.e} (≈ ${want.toFixed(2)})`);
+  assert(within(+v.e, want, 0.02), `dragging the end edge 60 px moves the end to ${v.e} (≈ ${want.toFixed(2)})`);
   h = await heard(page, 'the dragged edge');
-  assert(near(h.to, +v.e, 0.06) && near(h.from, Math.max(s1, +v.e - 1.5), 0.12),
+  assert(within(h.to, +v.e, 0.06) && within(h.from, Math.max(s1, +v.e - 1.5), 0.12),
          `…and plays its last 1.5 s: ${h.from.toFixed(2)}–${h.to.toFixed(3)}`);
   late.push(h.to - +v.e);
 
@@ -371,13 +350,13 @@ print(r.stdout.strip().splitlines()[-1])
   const cx = geo.left + (2.2 - geo.v0) / (geo.v1 - geo.v0) * geo.width;
   await page.mouse.click(cx, geo.top + geo.height / 2);
   const at = await page.evaluate(() => document.querySelector('.pc-root .pc-play').currentTime);
-  assert(near(at, 2.2, 0.02), `a click on the strip moves the playhead (${at.toFixed(3)})`);
+  assert(within(at, 2.2, 0.02), `a click on the strip moves the playhead (${at.toFixed(3)})`);
   await page.click('.pc-cut [data-e="sh"]');
   v = await vals(page);
   assert(v.s === (Math.round(at * 100) / 100).toFixed(2), `◉ sets the start to the playhead: ${v.s}`);
   h = await heard(page, '◉');
   const stop3 = Math.min(+v.e, +v.s + 1.5);
-  assert(near(h.from, +v.s, 0.12) && near(h.to, stop3, 0.06), `…and plays from there to ${stop3.toFixed(2)} (${h.from.toFixed(2)}–${h.to.toFixed(3)})`);
+  assert(within(h.from, +v.s, 0.12) && within(h.to, stop3, 0.06), `…and plays from there to ${stop3.toFixed(2)} (${h.from.toFixed(2)}–${h.to.toFixed(3)})`);
   late.push(h.to - stop3);
   assert(Math.max(...late) <= 0.025 && Math.min(...late) >= -0.02,
          `every preview stopped within 25 ms of its end (${late.map(x => (x * 1000).toFixed(0) + ' ms').join(', ')})`);
@@ -396,7 +375,7 @@ print(r.stdout.strip().splitlines()[-1])
          `an end held past the strip stops at its end and the strip holds still: ${v.e} on ${held.v0}–${held.v1} (was ${strip0.v0}–${strip0.v1})`);
   await page.mouse.up();
   held = await stripGeom(page);
-  assert(held.v0 === strip0.v0 && near(held.v1, +v.e + 1, 0.001),
+  assert(held.v0 === strip0.v0 && within(held.v1, +v.e + 1, 0.001),
          `let go, the strip reaches a second past the edge: ${held.v0}–${held.v1}`);
   await page.click('.pc-cut [data-e="rv"]');
   v = await vals(page);
@@ -455,11 +434,11 @@ print(r.stdout.strip().splitlines()[-1])
   await page.click('.pc-cut [data-e="p"]');
   ps = await playState();
   assert(!ps.paused && ps.label === '‖' && ps.title === 'stop the clip' && ps.aria === 'Stop the clip'
-         && near(ps.w, restW, 0.5) && near(ps.dur, restDur, 0.5),
+         && within(ps.w, restW, 0.5) && within(ps.dur, restDur, 0.5),
          `▶ plays the clip and shows ‖ “${ps.title}”, as wide as ▶ (${ps.w.toFixed(1)} / ${restW.toFixed(1)} px)`);
   h = await heard(page, '▶');
   ps = await playState();
-  assert(near(h.from, 1, 0.12) && near(h.to, 3.4, 0.06) && ps.paused && ps.label === '▶',
+  assert(within(h.from, 1, 0.12) && within(h.to, 3.4, 0.06) && ps.paused && ps.label === '▶',
          `…from 1.00 to 3.40 (${h.from.toFixed(2)}–${h.to.toFixed(3)}), and is ▶ again when it ends (${ps.label})`);
   await page.click('.pc-cut [data-e="e-"]');
   await sleep(150);
@@ -476,7 +455,7 @@ print(r.stdout.strip().splitlines()[-1])
   const pauses = await page.evaluate(() => window.__plays.filter(x => x[0] === 'pause').map(x => x[1]));
   // (a stop BEFORE the end is what this says it does not have: the pause at the end may be reported twice a few
   // milliseconds apart -- 3.304 and 3.309 on a computer with a hundred things to do -- and is still one stop at the end)
-  assert(pauses.length >= 1 && pauses.every(t => near(t, 3.3, 0.06)),
+  assert(pauses.length >= 1 && pauses.every(t => within(t, 3.3, 0.06)),
          `…through to its end, 3.30, without a stop on the way (stopped at ${pauses.map(x => x.toFixed(3))})`);
   await page.click('.pc-cut [data-e="p"]');
   await sleep(300);
@@ -497,12 +476,12 @@ print(r.stdout.strip().splitlines()[-1])
   assert(ed.x1 - ed.x0 < 24 && /pc-edge1/.test(ed.onStartKnob),
          `(the two hit areas overlap: lines ${(ed.x1 - ed.x0).toFixed(1)} px apart, the end's area over the start's knob)`);
   v = await drag(page, ed.x0 + 4, ed.top + 7, -40);
-  assert(v.e === '2.08' && near(+v.s, 2 - 40 / ed.pps, 0.015),
+  assert(v.e === '2.08' && within(+v.s, 2 - 40 / ed.pps, 0.015),
          `the start's knob, grabbed 4 px beside the line, drags the start 40 px left: ${v.s} (≈ ${(2 - 40 / ed.pps).toFixed(2)}) – ${v.e}`);
   await typeTimes(page, '2.00', '2.08');
   ed = await edges(page);
   v = await drag(page, ed.x1, ed.bottom - 7, 40);
-  assert(v.s === '2.00' && near(+v.e, 2.08 + 40 / ed.pps, 0.015), `the end's knob drags the end: ${v.s} – ${v.e}`);
+  assert(v.s === '2.00' && within(+v.e, 2.08 + 40 / ed.pps, 0.015), `the end's knob drags the end: ${v.s} – ${v.e}`);
   await typeTimes(page, '2.00', '2.08');
   ed = await edges(page);
   v = await drag(page, ed.x0 - 1, ed.mid, -30);
@@ -535,9 +514,9 @@ print(r.stdout.strip().splitlines()[-1])
   let tray = await trayAudio(TRAY);
   assert(tray.length === 1 && /^wound-[0-9a-f]{6}\.mp3$/.test(tray[0]), `save clip puts one recording in the tray: ${tray}`);
   const d1 = await duration(`${TRAY}/${tray[0]}`);
-  assert(near(d1, 1.5, 0.06), `its length is the clip's, 1.50 s (ffprobe ${d1.toFixed(3)})`);
+  assert(within(d1, 1.5, 0.06), `its length is the clip's, 1.50 s (ffprobe ${d1.toFixed(3)})`);
   let t = await tones(`${TRAY}/${tray[0]}`);
-  assert(t.length === 2 && near(t[0][0], 0.2, 0.04) && near(t[0][1], 0.8, 0.04) && near(t[1][0], 1.2, 0.04),
+  assert(t.length === 2 && within(t[0][0], 0.2, 0.04) && within(t[0][1], 0.8, 0.04) && within(t[1][0], 1.2, 0.04),
          `its tones are where the recording has them: ${JSON.stringify(t.map(r => r.map(x => +x.toFixed(3))))} (want [0.2,0.8],[1.2,1.5])`);
   assert((await page.textContent('.pc-name')).startsWith(tray[0]), 'the editor names the saved clip');
   await page.waitForFunction(() => document.querySelector('.pc-saved-audio').readyState >= 1, null, {timeout: 30000});
@@ -601,7 +580,7 @@ print(r.stdout.strip().splitlines()[-1])
   assert(res2 && res2.name !== firstCut[0] && tray.includes(res2.name) && !tray.includes(firstCut[0]) && tray.length === 2,
          `use this clip cuts the moved clip again and the superseded one leaves the tray: ${tray}`);
   const d2 = await duration(`${TRAY}/${res2.name}`);
-  assert(near(d2, 1.6, 0.06), `…and the clip used is 1.60 s long (${d2.toFixed(3)})`);
+  assert(within(d2, 1.6, 0.06), `…and the clip used is 1.60 s long (${d2.toFixed(3)})`);
   // saved, then cancelled: the clip nobody wanted is not kept
   await openCut(page, 'book');
   await page.click('.pc-cut .pc-save');
@@ -622,7 +601,7 @@ print(r.stdout.strip().splitlines()[-1])
     ParsehCards.guess([5, 6], 10, 9, 10, 1),
     ParsehCards.guess([4, 6], 0, 0, 0),
   ]);
-  const same = (a, b) => a.length === b.length && a.every((x, i) => near(x, b[i], 1e-9));
+  const same = (a, b) => a.length === b.length && a.every((x, i) => within(x, b[i], 1e-9));
   assert(same(gs[0], [12.38, 15.12]), `guess: its share of the text, padded by 0.12 → ${gs[0]}`);
   assert(same(gs[1], [0, 0.31]), `guess: never before 0 → ${gs[1]}`);
   assert(same(gs[2], [5.05, 5.25]), `guess: at least 0.2 s long → ${gs[2]}`);
@@ -917,7 +896,7 @@ print(json.dumps(out))
   assert(fresh.length === 1 && /^market-[0-9a-f]{6}\.mp3$/.test(fresh[0]), `the film's clip is in the tray: ${fresh}`);
   const d3 = await duration(`${TRAY}/${fresh[0]}`);
   t = await tones(`${TRAY}/${fresh[0]}`);
-  assert(near(d3, 0.8, 0.06) && t.length === 1 && near(t[0][0], 0.1, 0.05) && near(t[0][1], 0.7, 0.05),
+  assert(within(d3, 0.8, 0.06) && t.length === 1 && within(t[0][0], 0.1, 0.05) && within(t[0][1], 0.7, 0.05),
          `…0.80 s long (${d3.toFixed(3)}), its tone at ${JSON.stringify(t.map(r => r.map(x => +x.toFixed(3))))} (want [0.1,0.7])`);
   await film.click('.pc-cut .pc-use');
   await film.waitForFunction(() => window.__done, null, {timeout: 5000});
@@ -961,7 +940,7 @@ print(json.dumps(out))
   assert(uploads.length === 1 && uploads[0][0].includes('kind=audio') && uploads[0][1] === 'audio/wav',
          'it was sent to /clips/api/upload?kind=audio as a WAV');
   const d4 = await duration(`${TRAYB}/${trayB[0]}`);
-  assert(near(d4, 1.5, 0.15), `the recording is the clip's length, 1.50 s (ffprobe ${d4.toFixed(3)})`);
+  assert(within(d4, 1.5, 0.15), `the recording is the clip's length, 1.50 s (ffprobe ${d4.toFixed(3)})`);
   t = await tones(`${TRAYB}/${trayB[0]}`);
   console.log('     tones in the browser recording:', JSON.stringify(t.map(r => r.map(x => +x.toFixed(3)))));
   assert(bookTones(t, 0.06), `its tones are within 60 ms of [0.2, 0.8] and [1.2, 1.5], where the recording has them: ${shown(t)}`);
@@ -987,7 +966,7 @@ print(json.dumps(out))
   const d5 = await duration(`${TRAYB}/${res.name}`);
   t = await tones(`${TRAYB}/${res.name}`);
   console.log('     tones in the film recording:', JSON.stringify(t.map(r => r.map(x => +x.toFixed(3)))));
-  assert(near(d5, 0.8, 0.15) && t.length === 1 && near(t[0][0], 0.1, 0.06), `…0.80 s long (${d5.toFixed(3)}), its tone within 60 ms of 0.1 s`);
+  assert(within(d5, 0.8, 0.15) && t.length === 1 && within(t[0][0], 0.1, 0.06), `…0.80 s long (${d5.toFixed(3)}), its tone within 60 ms of 0.1 s`);
   await nf.close();
 
   // A recording that stops in the middle of the clip -- here it is paused
@@ -1024,7 +1003,7 @@ print(json.dumps(out))
   let said = await ni.evaluate(() => window.__said);
   t = freshB.length === 1 ? await tones(`${TRAYB}/${freshB[0]}`) : [];
   console.log('     tones in the interrupted recording:', JSON.stringify(t.map(r => r.map(x => +x.toFixed(3)))));
-  assert(freshB.length === 1 && near(await duration(`${TRAYB}/${freshB[0]}`), 1.5, 0.15) && bookTones(t, 0.06),
+  assert(freshB.length === 1 && within(await duration(`${TRAYB}/${freshB[0]}`), 1.5, 0.15) && bookTones(t, 0.06),
          `the clip kept is the one played through: 1.50 s, its tones within 60 ms of [0.2, 0.8] and [1.2, 1.5]: ${shown(t)}`);
   assert(await ni.evaluate(() => window.__cuts) === 1 && said.some(x => /again, 2 of 3/.test(x)),
          `the interrupted pass was played again: “${said.find(x => /again/.test(x)) || said.slice(-3).join(' / ')}”`);
@@ -1049,7 +1028,7 @@ print(json.dumps(out))
   said = await ni.evaluate(() => window.__said);
   t = freshB.length === 1 ? await tones(`${TRAYB}/${freshB[0]}`) : [];
   console.log('     tones in the throttled recording:', JSON.stringify(t.map(r => r.map(x => +x.toFixed(3)))));
-  assert(freshB.length === 1 && near(await duration(`${TRAYB}/${freshB[0]}`), 1.5, 0.15) && bookTones(t, 0.06),
+  assert(freshB.length === 1 && within(await duration(`${TRAYB}/${freshB[0]}`), 1.5, 0.15) && bookTones(t, 0.06),
          `the clip recorded over the slow connection is 1.50 s, its tones within 60 ms of [0.2, 0.8] and [1.2, 1.5]: ${shown(t)}`);
   assert(said.some(x => /^loading the recording/.test(x)), `it waited for the stretch to load: “${said.find(x => /^loading/.test(x))}”`);
   await ni.click('.pc-cut .pc-use');
@@ -1114,10 +1093,10 @@ print(json.dumps(out))
 
   assert(errors.length === 0, 'no page error and no failed request of the kit: ' + errors.join(' | '));
   for (const [name, h] of [['hub', hubA], ['hub without ffmpeg', hubB]])
-    assert(!/Traceback/.test(h.log.join('')), `the ${name} logged no traceback`);
-  console.log(`cardkit: ${passed} checks passed`);
+    assert(!/Traceback/.test(h.proc.log()), `the ${name} logged no traceback`);
 } finally {
   for (const b of [browser, browserB]) if (b) await b.close().catch(() => {});
-  for (const h of [hubA, hubB]) if (h) { try { h.proc.kill('SIGTERM'); await h.proc.status; } catch (_) {} }
+  for (const h of [hubA, hubB]) if (h) await h.proc.stop();
   await Deno.remove(TMP, {recursive: true}).catch(() => {});
 }
+done();
