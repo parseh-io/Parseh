@@ -637,6 +637,19 @@ written as a dictionary writes it (the infinitive «دست کردن», a preposi
 چیزی for any one word), so `glossunits` joins it as it joins any entry. Read by `written.entries(code, gloss,
 head)`, the whole table by `written.heads(code, gloss)` (for the joiner): empty when the switch is off or there is no file. `tests/test_written.py`.
 
+**A written sense beside sourced ones (the written-senses database, OFF: `written.BESIDE_SOURCES`, under
+`WRITTEN_ENTRIES`).** What the pilot found missing is mostly a sense of a word the stores already know, an expression
+or a form, so with this switch on a head's written entries are read even where a source gave it English. Its file
+has the database's fourteen columns, read by the header's names: `head kind parts pos form_of meanings when
+own_sense proof tag teach example rank batch` (form_of, proof and example are JSON cells), and a file of the first
+seven still reads. Each row is a sense of origin `written`, last, entry `<pair>:<batch>`, its `when` the gov, its tag
+the labels, its checked example the example; where `own_sense` names an own sense the word holds, its meanings go
+to that sense instead. Each meaning is an equivalent of trust 8 with one proof of kind `written`, ref `<proof.ref>
+<check>[:<checker>]` (`written:claude-sonnet-5-6:tr-b01 mended:claude-opus-5-5`). A unit is found from any of its
+parts by `written.units(code, gloss, word)`. The stamp's `written=` holds the file's name, time and size, `+beside`
+and the batches read, so a new band compiles that pair's heads again. Off, every gloss is as it was (core's 180,
+both lines, byte-equal). `tests/test_written.py`, `tests/test_glosslexicon.py`.
+
 ### C. The compiled lexicon (`core`)
 
 `lib/glosslexicon.py`, `tests/test_glosslexicon.py`. The learned equivalent is not a rung: A word the translation and the chunk alone both give is used for that chunk's `en` (the chunk weak, `en.learned` naming the words) and is NEVER written into the lexicon, never shown by the vocabulary tools as an equivalent, never reused for another chunk from memory (the owner: "Keep it out").
