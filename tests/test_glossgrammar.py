@@ -989,6 +989,18 @@ class ClassConditions(unittest.TestCase):
                 ("你", "你", None, "r", {}, None, None), ("谈谈", "谈谈", None, "v", {}, None, None), ("。", "。", None, "w", {}, None, None)]
         self.assertEqual(self._voc("zh", "我想与你谈谈。", rows, "与"), "with")
 
+    def test_and_after_a_noun_with_elsewhere(self):
+        # the conditions' measure (condcmp1, both readers, 8 of 8): a noun before 与 joins two nouns, "and", whatever
+        # the word after is tagged; a pronoun or anything else before it, "with"
+        rows = [("勇气", "勇气", None, "n", {}, None, None), ("与", "与", None, "c", {}, None, None),
+                ("坚持", "坚持", None, "v", {}, None, None), ("很", "很", None, "d", {}, None, None),
+                ("重要", "重要", None, "a", {}, None, None), ("。", "。", None, "w", {}, None, None)]
+        self.assertEqual(self._voc("zh", "勇气与坚持很重要。", rows, "与"), "and")
+        rows = [("这里", "这里", None, "r", {}, None, None), ("与", "与", None, "p", {}, None, None),
+                ("北京", "北京", None, "ns", {}, None, None), ("联系", "联系", None, "v", {}, None, None),
+                ("很多", "很多", None, "m", {}, None, None), ("。", "。", None, "w", {}, None, None)]
+        self.assertEqual(self._voc("zh", "这里与北京联系很多。", rows, "与"), "with")
+
     def test_hindi_aspect_units_have_their_entry(self):
         # units' auxiliary after a verb's stem (glossunits.HI_AUXILIARIES), reached by its own lemma, whatever its form
         self.assertEqual(G.vocabulary("hi", "en", "रहे", "रहा (progressive)", "AUX", {})["gloss"],
