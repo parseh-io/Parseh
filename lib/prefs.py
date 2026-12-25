@@ -85,6 +85,11 @@ LEVEL_KEY = re.compile(r"bk_lvl:[a-z]{2,3}:[a-z][a-z0-9_]{0,15}")
 # languages.LEVEL_NAME_MAX, which a test holds this to), and EMPTY IS A VALUE:
 # it means "the registry's own name again", and it is kept so that the device
 # which cleared it is not undone by one that still has the old name
+# THE DICTIONARY LOOKUP A PERSON CHOSE FOR A LANGUAGE (a0.8.7, the owner's ruling of 12-25): dict_lookup:<code>,
+# "established" (owndict's present reader) or "new" (through lib/resolve.py, still being improved).  No key: the
+# language's default, its registry row's "new_lookup" (off for every language in a0.8.7; docs/lookup-by-language.md)
+LOOKUP_KEY = re.compile(r"dict_lookup:[a-z]{2,3}")
+LOOKUP_VALUES = ("established", "new")
 MAX_LEVEL_NAME = 12
 MAX_LEVEL_KEYS = 300     # eleven languages of five levels is 55: a ceiling, not a count
 MAX_VALUE = 200          # a setting is a number or a word, never a document
@@ -200,6 +205,15 @@ def places():
     return _read()["places"]
 
 
+def lookup_choice(code):
+    """The dictionary lookup this person chose for `code`: "established", "new", or "" (none chosen: the default)."""
+    try:
+        v = (settings().get("dict_lookup:%s" % code) or {}).get("v") or ""
+    except Exception:           # noqa: BLE001  a store that cannot be read: no choice
+        return ""
+    return v if v in LOOKUP_VALUES else ""
+
+
 def _clean(s, limit=MAX_VALUE):
     s = "" if s is None else str(s)
     s = s.replace("\n", " ").replace("\r", " ").strip()
@@ -209,7 +223,8 @@ def _clean(s, limit=MAX_VALUE):
 def follows(key):
     """Is this a setting that follows a person?  The exact keys of KEYS, and
     the level names (LEVEL_KEY); any other is the browser's own business."""
-    return isinstance(key, str) and (key in KEYS or LEVEL_KEY.fullmatch(key) is not None)
+    return isinstance(key, str) and (key in KEYS or LEVEL_KEY.fullmatch(key) is not None
+                                     or LOOKUP_KEY.fullmatch(key) is not None)
 
 
 def _value(key, raw):
@@ -220,6 +235,8 @@ def _value(key, raw):
         return v if len(v) <= MAX_LEVEL_NAME else None
     if key == "bk_cont":
         return v if v in ("0", "1") else None
+    if LOOKUP_KEY.fullmatch(key):
+        return v if v in LOOKUP_VALUES else None
     return v
 
 

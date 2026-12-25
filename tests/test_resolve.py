@@ -221,7 +221,7 @@ class Persian(Own):
         self.assertEqual(resolve.find("fa", ""), [])
 
     def test_the_present_reader_is_unchanged_while_the_switch_is_off(self):
-        self.assertFalse(resolve.OWN_READER)
+        self.assertFalse(resolve.new_lookup("fa"))
         self.assertEqual([e["headword"] for e in owndict.entries("fa", "کتاب" + ZW + "ها")], [])
         with mock.patch.object(resolve, "OWN_READER", True):
             self.assertEqual([(e["headword"], e["via"]) for e in owndict.entries("fa", "کتاب" + ZW + "ها")],
@@ -449,6 +449,65 @@ class AContentWordBeforeItsClitics(Own):
     def test_the_analyzers_part_of_speech_first(self):
         self.assertEqual(self.found("datemi", [("dare", "VERB"), ("mi", "PRON")]), [("dare", "verb")])
         self.assertEqual(self.found("glielo", [("gli", "PRON"), ("lo", "PRON")]), [("gli", "pron")])
+
+
+class TheLookupIsChosenPerLanguage(Own):
+    """The new lookup is a person's choice, per language (the owner's ruling of 12-25): Settings stores
+    dict_lookup:<code> = "established" | "new" (lib/prefs.py); with none chosen, the language's registry row's
+    "new_lookup" decides (off for every language in a0.8.7).  A language switched on takes the resolver; its
+    neighbour does not."""
+
+    def setUp(self):
+        super().setUp()
+        import tempfile
+        import prefs
+        import analyzer
+        p = mock.patch.object(analyzer, "available", return_value=False)
+        p.start()
+        self.addCleanup(p.stop)
+        d = tempfile.mkdtemp()
+        self.addCleanup(__import__("shutil").rmtree, d, True)
+        p = mock.patch.object(prefs, "STORE", os.path.join(d, "prefs.json"))
+        p.start()
+        self.addCleanup(p.stop)
+        for code, word in (("fa", "کتاب"), ("ar", "كِتَاب")):
+            w = owndict.Writer(owndict.path_for("%s.wiktionary" % code), code)
+            w.add({"word": word, "pos": "noun", "senses": [sense("نوشته.")]})
+            w.close({"name": "Wiktionary", "rules": "3", "language": code})
+
+    def heads(self, code, form):
+        return [(e["headword"], e["via"]) for e in owndict.entries(code, form)]
+
+    def test_every_language_is_off_by_default(self):
+        import languages
+        for code, L in languages.LANGS.items():
+            self.assertFalse(L.new_lookup, code)
+            self.assertFalse(resolve.new_lookup(code), code)
+
+    def test_a_language_switched_on_takes_the_resolver_and_its_neighbour_does_not(self):
+        import prefs
+        self.assertEqual(self.heads("fa", "کتاب" + ZW + "ها"), [])
+        prefs.set_settings({"dict_lookup:fa": {"v": "new"}}, "test")
+        self.assertTrue(resolve.new_lookup("fa"))
+        self.assertEqual(self.heads("fa", "کتاب" + ZW + "ها"), [("کتاب", "peel")])
+        self.assertFalse(resolve.new_lookup("ar"))
+        self.assertEqual(self.heads("ar", "الكتاب"), [])          # the established reader: no peel of ال‑
+        prefs.set_settings({"dict_lookup:fa": {"v": "established"}}, "test")
+        self.assertEqual(self.heads("fa", "کتاب" + ZW + "ها"), [])
+
+    def test_the_registry_row_is_the_default_and_a_choice_overrules_it(self):
+        import languages
+        import prefs
+        with mock.patch.object(languages.LANGS["ar"], "new_lookup", True):
+            self.assertTrue(resolve.new_lookup("ar"))
+            prefs.set_settings({"dict_lookup:ar": {"v": "established"}}, "test")
+            self.assertFalse(resolve.new_lookup("ar"))
+
+    def test_only_the_two_values_are_kept(self):
+        import prefs
+        prefs.set_settings({"dict_lookup:fa": {"v": "maybe"}, "dict_lookup:fa:x": {"v": "new"}}, "test")
+        self.assertEqual(prefs.lookup_choice("fa"), "")
+        self.assertNotIn("dict_lookup:fa:x", prefs.settings())
 
 
 if __name__ == "__main__":

@@ -44,9 +44,48 @@ try:                            # lib/letters.py is core's; until it lands the f
 except ImportError:             # pragma: no cover
     letters = None
 
-# owndict.entries through find() (off): the present reader stays byte for byte until the change it makes is counted
-# per language and read (the coordinator's rule for a change of vocabulary entries).
-OWN_READER = False
+# WHICH LOOKUP owndict.entries takes, PER LANGUAGE (the owner's ruling of 12-25: the new one is a person's choice,
+# so nothing is lost either way): the person's choice in Settings (prefs dict_lookup:<code>), else the language's
+# default (its registry row's "new_lookup", off for every language in a0.8.7).  OWN_READER forces it for every
+# language -- True or False, for a test or a tool -- and None (the default) leaves it to the language.
+OWN_READER = None
+_FORCED = {}
+
+
+def new_lookup(code):
+    """Does owndict.entries take the new lookup (through find) for `code`?  (See OWN_READER.)"""
+    base = (code or "").split("-")[0].split(".")[0]
+    if base in _FORCED:
+        return _FORCED[base]
+    if OWN_READER is not None:
+        return bool(OWN_READER)
+    try:
+        import prefs
+        chose = prefs.lookup_choice(base)
+    except Exception:           # noqa: BLE001
+        chose = ""
+    if chose:
+        return chose == "new"
+    L = languages.LANGS.get(base)
+    return bool(L is not None and getattr(L, "new_lookup", False))
+
+
+class reader:
+    """with resolve.reader("fa", True): the new lookup for that language alone, whatever is chosen (the tools)."""
+
+    def __init__(self, code, on):
+        self.code, self.on = (code or "").split("-")[0], bool(on)
+
+    def __enter__(self):
+        self.was = _FORCED.get(self.code, None)
+        _FORCED[self.code] = self.on
+        return self
+
+    def __exit__(self, *exc):
+        if self.was is None:
+            _FORCED.pop(self.code, None)
+        else:
+            _FORCED[self.code] = self.was
 
 AS_WRITTEN, VARIANT, FORM, ANALYZER, PEEL = 0, 1, 2, 3, 4
 HERE = os.path.dirname(os.path.abspath(__file__))

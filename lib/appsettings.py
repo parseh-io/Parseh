@@ -320,6 +320,22 @@ def summary(now=None, wait=None):
 
 
 # ------------------------------------------------------------------------------------------------ the levels
+def _own_sources(code):
+    try:
+        import owndict
+        return owndict.sources(code)
+    except Exception:                                   # noqa: BLE001
+        return []
+
+
+def _new_lookup(code):
+    try:
+        import resolve
+        return resolve.new_lookup(code)
+    except Exception:                                   # noqa: BLE001
+        return False
+
+
 def levels():
     """Every language, its levels (pass keys) with the default name and the person's, and how much of it is here."""
     import languages
@@ -340,7 +356,10 @@ def levels():
             rows.append({"key": key, "pass": p["key"], "default": p.get("name") or p["key"],
                          "name": str(have.get(key) or "").strip(), "title": p.get("title") or ""})
         out.append({"code": L.code, "name": L.name, "native": L.native, "dir": L.dir,
-                    "levels": rows, "here": counts.get(L.code, {})})
+                    "levels": rows, "here": counts.get(L.code, {}),
+                    # a0.8.7: the dictionary lookup chosen for the language, where it has dictionaries of its own
+                    "own": bool(_own_sources(L.code)),
+                    "lookup": "new" if _new_lookup(L.code) else "established"})
     return {"ok": True, "languages": out, "max": languages.LEVEL_NAME_MAX}
 
 

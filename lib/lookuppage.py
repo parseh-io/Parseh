@@ -596,7 +596,10 @@ def view(state=None, jobs=None, queues=None):
             # a0.8.5: the lists of sounds it can have (lib/soundlist.py), each with what it is and an example
             "sounds": sound_lists(L.code),
             # a0.8.7: the dictionaries in its own language (lib/owndict.py), each with what it holds and an example
-            "own": own_dicts(L.code)})
+            "own": own_dicts(L.code),
+            # a0.8.7: which dictionary lookup the language's own dictionaries are read by -- the person's choice
+            # (prefs dict_lookup:<code>), else the language's default (docs/lookup-by-language.md)
+            "lookup": "new" if __import__("resolve").new_lookup(L.code) else "established"})
     kept = sum(d["size"] + sum(v["size"] for v in d.get("varieties") or []) for d in dicts.values())
     kept += sum(r["size"] for c in corp.values() for r in c["have"])
     kept += sum(r["size"] for c in corp.values() for v in c["varieties"] for r in v["have"])
@@ -1469,7 +1472,16 @@ SCRIPT = r"""
       '<span class="sp"></span><div class="ltot">' + st + (kept ? '<span>' + MB(kept) + ' kept</span>' : '') +
       (q ? '' : said + btn) + (closable ? '<button class="plain" type="button" data-close="' + L.code + '">Close</button>' : '') +
       '</div>' + (q ? ask(q, 'all:' + L.code) : '') + '</div>' +
-      rows.map(row).join('') + '</section>';
+      lookupLine(L) + rows.map(row).join('') + '</section>';
+  }
+  // THE DICTIONARY LOOKUP, a person's choice per language (a0.8.7): where the language has dictionaries of its own
+  function lookupLine(L) {
+    if (!L.own || !L.own.length) return '';
+    var o = function (v, t) { return '<option value="' + v + '"' + (L.lookup === v ? ' selected' : '') + '>' + t + '</option>'; };
+    return '<div class="note" data-lookup-line="' + L.code + '"><label>Dictionary lookup for ' + esc(L.name) + ': ' +
+      '<select data-lookup="' + L.code + '">' + o('established', 'the established one') +
+      o('new', 'the new one (still being improved: finds more inflected and variant forms, and sometimes the wrong entry)') +
+      '</select></label></div>';
   }
   function sizeLabel(r) {
     // a translator's size names it (the review's fault 22: "translation model 60 MB · translation model 539 MB")
@@ -1741,6 +1753,15 @@ SCRIPT = r"""
       q.leave[tick.getAttribute('data-rh-coll')] = !tick.checked;
       var dl = corpusDl(q);
       row.querySelectorAll('[data-rh-dl], [data-rh-go]').forEach(function (x) { x.textContent = MB(dl); });
+      return;
+    }
+    var lk = e.target.closest('[data-lookup]');
+    if (lk) {
+      var ch = {};
+      ch['dict_lookup:' + lk.getAttribute('data-lookup')] = {v: lk.value, at: Date.now() / 1000};
+      fetch('/__prefs', {method: 'POST', headers: {'Content-Type': 'application/json'},
+                         body: JSON.stringify({settings: ch, by: 'settings'})})
+        .then(function () { return refresh(); }).catch(function () {});
       return;
     }
     var sel = e.target.closest('[data-gloss]');
