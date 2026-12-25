@@ -677,6 +677,21 @@ def _work(t):
 DEVICE_BROWSER_STRETCH = True
 
 NAMES_KEPT = True       # the book's own list of names: made once, kept in glossing.json, handed to every batch
+# THE LIST'S VERSION (core, 12-25): the names pass still takes common words for names (Turkish ve "We", ne "Now"), so
+# no list is kept for good.  A list made by another version of the pass is made again at the next gloss; only a
+# spelling the person gave by hand (its "by_hand") is kept.  Core says which version a mended pass makes: raise this.
+NAMES_V = 1
+
+
+def _names_current(kept):
+    """The kept list if this version of the pass made it, else only what the person spelt by hand."""
+    kept = kept if isinstance(kept, dict) else {}
+    hand = dict(kept.get("by_hand") or {})
+    if kept.get("v") == NAMES_V:
+        spelt = dict(kept.get("book_names") or {})
+        spelt.update(hand)
+        return {"names": list(kept.get("names") or ()), "book_names": spelt, "by_hand": hand}
+    return {"names": sorted(hand), "book_names": dict(hand), "by_hand": hand}
 
 
 _NAMES_TO_KEEP = {}     # task id -> the list to keep with that job's next landing
@@ -686,10 +701,13 @@ def _keep_names(tid, where, doc):
     """The job's grown list into the record being written (with the lock held)."""
     got = _NAMES_TO_KEEP.pop(tid, None)
     if got is not None:
-        old = doc.get("names") or {}
+        old = _names_current(doc.get("names"))
         spelt = dict(got["book_names"])
         spelt.update(old.get("book_names") or {})          # a spelling kept meanwhile wins: never changed
-        doc["names"] = {"names": sorted(set(got["names"]) | set(old.get("names") or ())), "book_names": spelt}
+        doc["names"] = {"v": NAMES_V, "names": sorted(set(got["names"]) | set(old.get("names") or ())),
+                        "book_names": spelt}
+        if old["by_hand"]:
+            doc["names"]["by_hand"] = old["by_hand"]
 
 
 def book_names_kept(surface, where, code, gloss, variety, units, tid=None):
@@ -703,7 +721,8 @@ def book_names_kept(surface, where, code, gloss, variety, units, tid=None):
     a re-gloss writes nothing before it is confirmed."""
     import glossing
     with pathlock.held(where):
-        kept = read_record(where).get("names") or {}
+        stored = read_record(where).get("names") or {}
+    kept = _names_current(stored)
     names = set(kept.get("names") or ())
     spelt = dict(kept.get("book_names") or {})
     try:
@@ -719,8 +738,8 @@ def book_names_kept(surface, where, code, gloss, variety, units, tid=None):
     except Exception:                   # noqa: BLE001 -- no list grows: the one kept is used as it is
         traceback.print_exc()
     got = {"names": sorted(names), "book_names": spelt}
-    if tid is not None and got != {"names": sorted(kept.get("names") or ()),
-                                   "book_names": dict(kept.get("book_names") or {})}:
+    if tid is not None and (stored.get("v") != NAMES_V or got != {"names": sorted(kept.get("names") or ()),
+                                                                 "book_names": dict(kept.get("book_names") or {})}):
         _NAMES_TO_KEEP[tid] = got       # kept with the job's first landing: nothing is written before (a re-gloss)
     out = {}
     if got["names"]:

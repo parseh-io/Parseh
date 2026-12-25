@@ -375,7 +375,7 @@ class Names(unittest.TestCase):
     def test_a_later_job_reuses_the_list_and_grows_it(self):
         first, last = self.blank()
         doc = glossjob.read_record(self.d)
-        doc["names"] = {"names": ["هری"], "book_names": {"هری": "Harry"}}
+        doc["names"] = {"v": glossjob.NAMES_V, "names": ["هری"], "book_names": {"هری": "Harry"}}
         glossjob._write_record(self.d, doc)
         with mock.patch.object(glossing, "_repeated_names", lambda *a: ["رون"]), \
                 mock.patch.object(glossing, "_units_book_names", lambda *a: []), \
@@ -390,7 +390,7 @@ class Names(unittest.TestCase):
     def test_without_a_translator_the_kept_spellings_still_go_to_every_batch(self):
         first, last = self.blank()
         doc = glossjob.read_record(self.d)
-        doc["names"] = {"names": ["هری"], "book_names": {"هری": "Harry"}}
+        doc["names"] = {"v": glossjob.NAMES_V, "names": ["هری"], "book_names": {"هری": "Harry"}}
         glossjob._write_record(self.d, doc)
         with mock.patch.object(glossing, "_repeated_names", lambda *a: []), \
                 mock.patch.object(glossing, "_units_book_names", lambda *a: []), \
@@ -398,6 +398,28 @@ class Names(unittest.TestCase):
             self.wait(glossjob.start("book", self.d, first, last, "fill"))
         self.assertTrue(self.contexts)
         self.assertTrue(all(c["book_names"] == {"هری": "Harry"} for c in self.contexts))
+
+
+    def test_a_list_of_another_version_is_made_again_and_only_a_hand_spelling_stays(self):
+        # core, 12-25: the names pass takes common words for names (ve "We", ne "Now"); until it is mended a book
+        # must not keep its list for good -- a list from another version of the pass is rebuilt at the next gloss
+        first, last = self.blank()
+        doc = glossjob.read_record(self.d)
+        doc["names"] = {"names": ["هری", "و"], "book_names": {"هری": "Hairy", "و": "We"},
+                        "by_hand": {"هری": "Harry"}}
+        glossjob._write_record(self.d, doc)
+        with mock.patch.object(glossing, "_repeated_names", lambda *a: ["رون"]), \
+                mock.patch.object(glossing, "_units_book_names", lambda *a: []), \
+                mock.patch.object(glossing, "_levels", lambda *a: (None, {"dictionary", "translator"})), \
+                mock.patch.object(glossing, "book_names", lambda *a: {"رون": "Ron"}):
+            self.wait(glossjob.start("book", self.d, first, last, "fill"))
+        for c in self.contexts:
+            self.assertEqual(c["names"], ["رون", "هری"], "the old pass's names are gone, the hand-spelt one stays")
+            self.assertEqual(c["book_names"], {"هری": "Harry", "رون": "Ron"})
+        kept = glossjob.read_record(self.d)["names"]
+        self.assertEqual(kept["v"], glossjob.NAMES_V)
+        self.assertEqual(kept["by_hand"], {"هری": "Harry"})
+        self.assertNotIn("و", kept["names"])
 
 
 class Carried(unittest.TestCase):
