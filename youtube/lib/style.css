@@ -1211,8 +1211,11 @@ html:not([data-mode=mobile]) body.rgpicking .seg .en-line{cursor:crosshair}
   #rgpanel .rgslot{flex-basis:120px}
 }
 /* the phone's page writes nothing (lib/mobile.css): a panel left open in the
-   browser mode is hidden there, not closed, as the sheets are */
-html.m-player[data-mode=mobile] #rgpanel{display:none!important}
+   browser mode is hidden there, not closed, as the sheets are -- but for the
+   one exception, Parseh's own way, which the computer allows by its one switch
+   (glossjob.DEVICE_BROWSER_STRETCH -> .m-gloss-own; lib/mobile.css, "THE ONE
+   EXCEPTION") */
+html.m-player[data-mode=mobile]:not(.m-gloss-own) #rgpanel{display:none!important}
 
 /* --- the seam between two captions, and the notes that sit in it ---------
    A transcript is a text and its gloss and has nowhere to say the other

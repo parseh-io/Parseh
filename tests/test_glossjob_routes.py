@@ -17,6 +17,7 @@ import sys
 import tempfile
 import time
 import unittest
+from unittest import mock
 import urllib.error
 import urllib.request
 from pathlib import Path
@@ -279,6 +280,59 @@ class Doors(unittest.TestCase):
         self.assertEqual((st, j["ok"]), (200, True), j)
         st, j = self.ask("/youtube/api/glossdoubt", {"video": "nope"})
         self.assertEqual(st, 404)
+
+
+class DeviceBrowser(unittest.TestCase):
+    """A device's browser (the mobile layer of a page a computer serves) may have the computer gloss a stretch,
+    Parseh's own way only (the owner, 2026-12-25: "I think you can follow the recommendation, if I later decide
+    it's too strong we can always change this").  ONE switch, glossjob.DEVICE_BROWSER_STRETCH: the state says it to
+    the page, and with it off a start or an act sent from the mobile layer is refused; the computer's own browser is
+    never touched by it.  The open state and the shut one, side by side."""
+
+    def handler(self, body):
+        import serve
+        said = []
+        h = object.__new__(serve.Handler)
+        h.send_json = lambda obj, status=200: said.append((status, obj))
+        h.query = {}
+        return h, said
+
+    def answer(self, what, body, on):
+        import glossjob
+        import test_glossregion as T
+        where = os.path.join(T.FIX, "books", "persian", "mini-fa")
+        h, said = self.handler(body)
+        with mock.patch.object(glossjob, "DEVICE_BROWSER_STRETCH", on), \
+                mock.patch.object(glossjob, "start", lambda *a, **k: "t" * 16), \
+                mock.patch.object(glossjob, "act", lambda tid, do: (200, {"ok": True})), \
+                mock.patch.object(glossjob, "state", lambda surface, where: None):
+            h._glossjob_answer("book", where, what, body, "first", "last")
+        return said[-1]
+
+    def test_open_the_state_says_so_and_a_start_from_the_mobile_layer_goes(self):
+        st, j = self.answer("state", {}, True)
+        self.assertEqual(st, 200, j)
+        self.assertIs(j["mobile_stretch"], True)
+        st, j = self.answer("start", {"first": 0, "last": 1, "layer": "mobile"}, True)
+        self.assertEqual(st, 200, j)
+        st, j = self.answer("act", {"task": "t" * 16, "do": "stop", "layer": "mobile"}, True)
+        self.assertEqual(st, 200, j)
+
+    def test_shut_the_state_says_so_and_the_mobile_layer_is_refused(self):
+        st, j = self.answer("state", {}, False)
+        self.assertEqual(st, 200, j)
+        self.assertIs(j["mobile_stretch"], False)
+        for what, body in (("start", {"first": 0, "last": 1, "layer": "mobile"}),
+                           ("act", {"task": "t" * 16, "do": "stop", "layer": "mobile"})):
+            st, j = self.answer(what, body, False)
+            self.assertEqual(st, 403, (what, j))
+            self.assertTrue(j.get("shut"), j)
+            self.assertIn("computer", j["error"])
+        # the computer's own browser: never touched by the switch
+        st, j = self.answer("start", {"first": 0, "last": 1}, False)
+        self.assertEqual(st, 200, j)
+        st, j = self.answer("start", {"first": 0, "last": 1, "layer": "browser"}, False)
+        self.assertEqual(st, 200, j)
 
 
 class Device(unittest.TestCase):

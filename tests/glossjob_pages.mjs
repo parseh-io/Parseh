@@ -3,7 +3,7 @@ import { chromium } from 'npm:playwright-core@1.52.0';
 // Run: CHROME_BIN=/path/to/chrome PARSEH_PYTHON=/path/to/python3 deno run --allow-all tests/glossjob_pages.mjs
 //      GLOSSJOB_URL=http://127.0.0.1:<port> GLOSSJOB_BOOK=/books/<lang>/<slug> GLOSSJOB_VIDEO=<id>
 //      GLOSSJOB_FIRST=<n> GLOSSJOB_LAST=<n> GLOSSJOB_SHOTS=<dir> drive a server already running (a real install)
-//      instead of the stand-in one this script boots.  GLOSSJOB_ONLY=book|video|add|addbook|panel|app (vocab: the list, after a run of book) runs one part.
+//      instead of the stand-in one this script boots.  GLOSSJOB_ONLY=book|video|add|addbook|panel|app|device (vocab: the list, after a run of book) runs one part.
 //
 // "PARSEH ITSELF" AND THE VOCABULARY TOOLS ON THE PAGES (a0.8.7, workstream I; docs/glossing.md "I. The pages").
 // Booted alone, the real serve.main over a temporary tree (tests/glossjob_harness.py --fake: a stand-in seam that
@@ -804,6 +804,133 @@ async function appPart() {
   }
 }
 
+/* ---------------- h) a device's browser: the stretch sheet, Parseh's way only, one switch ----------------
+   The owner, 2026-12-25 ("I think you can follow the recommendation, if I later decide it's too strong we can always
+   change this"): a device's browser (the mobile layer of a page a computer serves) offers "gloss a stretch" with
+   Parseh's own way only; the job runs on the serving computer; the LLM's copy-and-paste way and every other writing
+   door stay shut.  ONE switch (glossjob.DEVICE_BROWSER_STRETCH, said by the state as mobile_stretch): the open state,
+   and beside it the shut one, the state answered with the switch off. */
+async function devicePage(width, dark, shut) {
+  const ctx = await browser.newContext({viewport: {width, height: 844}, colorScheme: dark ? 'dark' : 'light',
+                                        hasTouch: true, isMobile: true});
+  await ctx.addCookies([{name: 'parseh_mode', value: 'mobile', url: BASE}]);
+  await ctx.route(/^https?:\/\/(?!127\.0\.0\.1[:/])/, route => {
+    if (route.request().url() === 'https://www.youtube.com/iframe_api')
+      return route.fulfill({contentType: 'text/javascript', body: FAKE_YT});
+    return route.abort();
+  });
+  const sent = [];
+  await ctx.route(/__glossjob\/|\/youtube\/api\/glossjob\//, async route => {
+    const req = route.request();
+    if (/\/(start|act)$/.test(req.url())) sent.push(JSON.parse(req.postData() || '{}'));
+    if (shut && /\/state$/.test(req.url())) {
+      const r = await route.fetch();
+      const j = await r.json();
+      j.mobile_stretch = false;
+      return route.fulfill({response: r, json: j});
+    }
+    return route.continue();
+  });
+  const page = await ctx.newPage();
+  await page.addLocatorHandler(page.locator('.pf-bar .pf-stay'), async l => { await l.click(); });
+  page.on('pageerror', e => errors.push('pageerror: ' + e.message));
+  await page.addInitScript(t => { try { localStorage.setItem('parseh_theme', t); } catch (_e) { /* */ } }, dark ? 'dark' : 'light');
+  page.on('load', () => page.evaluate(t => { try { localStorage.setItem('parseh_theme', t);
+    if (window.ParsehPrefs) ParsehPrefs.themeChanged(t); if (window.Parseh && Parseh.theme) Parseh.theme.apply(); } catch (_e) { /* */ } },
+    dark ? 'dark' : 'light').catch(() => {}));
+  return {page, ctx, sent};
+}
+async function deviceBrowserPart() {
+  for (const dark of [false, true]) {
+    const tag = `device-390-${dark ? 'dark' : 'light'}`;
+    // the reader, open
+    {
+      const {page, ctx, sent} = await devicePage(390, dark, false);
+      await page.goto(BASE + BOOK + '/reader/');
+      await until(page, () => page.evaluate(() => document.documentElement.dataset.mode === 'mobile' &&
+                                            typeof RGOWN === 'object' && RGOWN.on), 'the page in the mobile layer, the state read');
+      assert(await page.isVisible('#rgn'), tag + ' reader: "gloss a stretch" is in the header');
+      await page.tap('#rgn');
+      await page.waitForSelector('#rgbox', {state: 'visible'});
+      assert(!(await page.isVisible('#rgwayrow')) && await page.isVisible('#rgownrow') &&
+             !(await page.isVisible('#rgpromptrow')) && !(await page.isVisible('#rgansrow')),
+             tag + ' reader: the sheet has Parseh\'s way alone, no prompt, no answer, no choice of way');
+      const w = await wordsOf(page, '#rgbox');
+      assert(!LLM_WORDS.test(w), tag + ' reader: no line of it speaks of a prompt or an answer');
+      const wide = await page.evaluate(() => document.documentElement.scrollWidth);
+      assert(wide <= 390, `${tag} reader: nothing sideways (${wide})`);
+      const ch = await openOutline(page);
+      const ss = ch.locator('li.ol-s');
+      await ss.nth(0).locator(':scope > .olr').click();
+      await ss.nth(Math.min(1, (await ss.count()) - 1)).locator(':scope > .olr').click({modifiers: ['Shift']});
+      if (await page.isVisible('#rgregloss')) await page.check('#rgregloss');
+      await until(page, async () => !(await page.isDisabled('#rgowngo')), 'a stretch picked');
+      await shot(page, tag + '-reader-sheet');
+      await page.tap('#rgowngo');
+      await until(page, async () => { const j = await jobOf(page); return j && (j.done >= 1 || j.state !== 'running'); },
+                  'the job on the computer under way');
+      assert(sent.some(b => b.layer === 'mobile'), tag + ' reader: the start says it came from the mobile layer');
+      await shot(page, tag + '-reader-job');
+      if (await page.isVisible('#rgownconfirm')) await page.tap('#rgownclose').catch(() => {});
+      else if (await page.isVisible('#rgownstop')) await page.tap('#rgownstop');
+      await until(page, async () => { const j = await jobOf(page); return !j || j.state !== 'running'; }, 'the job stopped');
+      if (await page.isVisible('#rgownclose')) await page.tap('#rgownclose');
+      // the other writing doors stay shut
+      assert(!(await page.isVisible('#chpen')) && !(await page.isVisible('#narr')) && !(await page.isVisible('#fold')),
+             tag + ' reader: every other writing door stays shut');
+      await ctx.unrouteAll({behavior: 'ignoreErrors'}); await ctx.close();
+    }
+    // the reader, shut: the state says the switch is off
+    {
+      const {page, ctx} = await devicePage(390, dark, true);
+      await page.goto(BASE + BOOK + '/reader/');
+      await until(page, () => page.evaluate(() => typeof RGOWN === 'object' && RGOWN.on), 'the state read');
+      await sleep(300);
+      assert(!(await page.isVisible('#rgn')), tag + ' reader, shut: no "gloss a stretch"');
+      await page.evaluate(() => rgOpen(true));
+      assert(!(await page.isVisible('#rgbox')), tag + ' reader, shut: the sheet does not show even when opened');
+      await ctx.unrouteAll({behavior: 'ignoreErrors'}); await ctx.close();
+    }
+    // the player, open
+    {
+      const {page, ctx, sent} = await devicePage(390, dark, false);
+      await page.goto(BASE + '/youtube/v/' + VIDEO + '/');
+      await page.waitForSelector('#segs .seg');
+      await until(page, () => page.evaluate(() => typeof OWN === 'object' ? OWN.on : document.querySelector('#rgwayrow') &&
+                                            document.documentElement.classList.contains('m-gloss-own')), 'the player\'s state read');
+      assert(await page.isVisible('#rgn'), tag + ' player: "gloss a stretch" is in the header');
+      await page.tap('#rgn');
+      await page.waitForSelector('#rgpanel', {state: 'visible'});
+      assert(!(await page.isVisible('#rgwayrow')) && await page.isVisible('#rgownpart') && !(await page.isVisible('#rgllmpart')),
+             tag + ' player: the panel has Parseh\'s way alone');
+      const wide = await page.evaluate(() => document.documentElement.scrollWidth);
+      assert(wide <= 390, `${tag} player: nothing sideways (${wide})`);
+      await pickCaption(page, 0);
+      await pickCaption(page, 1);
+      await until(page, async () => !(await page.isDisabled('#rgowngo')), 'two captions picked');
+      await shot(page, tag + '-player-panel');
+      await page.tap('#rgowngo');
+      await until(page, async () => sent.length > 0, 'the press sent to the computer');
+      await until(page, async () => /Starting|Glossing|Done|Stopped|replace/i.test(await page.textContent('#rgownline')), 'the job under way');
+      assert(sent.some(b => b.layer === 'mobile'), tag + ' player: the start says it came from the mobile layer');
+      await shot(page, tag + '-player-job');
+      if (await page.isVisible('#rgownstop')) await page.tap('#rgownstop');
+      await sleep(500);
+      if (await page.isVisible('#rgownclose')) await page.tap('#rgownclose');
+      await ctx.unrouteAll({behavior: 'ignoreErrors'}); await ctx.close();
+    }
+    // the player, shut
+    {
+      const {page, ctx} = await devicePage(390, dark, true);
+      await page.goto(BASE + '/youtube/v/' + VIDEO + '/');
+      await page.waitForSelector('#segs .seg');
+      await sleep(1500);
+      assert(!(await page.isVisible('#rgn')), tag + ' player, shut: no "gloss a stretch"');
+      await ctx.unrouteAll({behavior: 'ignoreErrors'}); await ctx.close();
+    }
+  }
+}
+
 try {
   if (!ONLY || ONLY === 'app') {
     console.log('g) a device in the app mode');
@@ -834,6 +961,10 @@ try {
   if (!ONLY || ONLY === 'book' || ONLY === 'vocab') {
     console.log('f) the Vocabulary list');
     await vocabPart();
+  }
+  if (!ONLY || ONLY === 'device') {
+    console.log("h) a device's browser");
+    await deviceBrowserPart();
   }
   const bad = errors.filter(e => !/favicon|__offline|sw\.js/.test(e));
   assert(!bad.length, 'no page threw or logged an error' + (bad.length ? ': ' + bad.join(' | ') : ''));

@@ -9194,6 +9194,7 @@ function rgOpen(on, at, playing) {
     else if (had) pk.set(had.lo, had.hi);
     else if (cur >= 0 && cur < SUBS.length) pk.set(cur, cur);
     rgState();
+    if (rgDevice()) rgWay('own', true);
     rgOwnLoad();
     pk.focus();
   } else {
@@ -9223,16 +9224,21 @@ $('#rgans').addEventListener('input', rgDisarm);
    offered: the sheet is the LLM's alone, as before. */
 var RGOWN = {way: 'llm', on: false, can: false, job: null, timer: null, painted: {}, seen: false};
 try { if (localStorage.getItem('parseh.glossway') === 'own') RGOWN.way = 'own'; } catch (e) {}
+// a device's browser: the mobile layer of a page the computer serves (lib/parseh.js puts it on <html>)
+const rgDevice = () => document.documentElement.dataset.mode === 'mobile';
 async function rgOwnPost(what, body) {
   try {
     const r = await fetch('__glossjob/' + what, {method: 'POST',
-      headers: {'Content-Type': 'application/json'}, body: JSON.stringify(body || {})});
+      headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify(Object.assign({}, body || {}, {layer: rgDevice() ? 'mobile' : 'browser'}))});
     return await r.json();
   } catch (err) {
     return {ok: false, error: 'the server did not answer (' + (err.message || err) + ')', gone: true};
   }
 }
 function rgWay(w, keep) {
+  // a device's browser has Parseh's way alone (the one switch: glossjob.DEVICE_BROWSER_STRETCH), and chooses nothing
+  if (rgDevice() && RGOWN.on) { w = 'own'; keep = true; }
   RGOWN.way = w === 'own' && RGOWN.on ? 'own' : 'llm';
   if (!keep) try { localStorage.setItem('parseh.glossway', RGOWN.way); } catch (e) {}
   const own = RGOWN.way === 'own';
@@ -9296,6 +9302,8 @@ async function rgOwnLoad() {
   }
   RGOWN.on = true;
   $('#rgwayrow').hidden = false;
+  // what the computer allows a device's browser: the class lib/mobile.css's one exception reads
+  document.documentElement.classList.toggle('m-gloss-own', !!j.mobile_stretch);
   RGOWN.can = !!(j.installed && j.installed.can);
   rgOwnSay(j.installed || {});
   rgWay(RGOWN.way, true);

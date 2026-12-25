@@ -668,6 +668,14 @@ def _work(t):
                                                                     L.get("replaced", 0))}
 
 
+# THE ONE SWITCH FOR A DEVICE'S BROWSER (the owner, 2026-12-25: "I think you can follow the recommendation, if I later
+# decide it's too strong we can always change this").  A device's browser -- the mobile layer of a page this computer
+# serves -- may have this computer gloss a stretch, Parseh's own way only; the LLM's copy-and-paste way and every
+# other writing door stay shut there (lib/mobile.css, "THE PAGE'S WRITING DOORS, SHUT").  The state tells the page
+# (mobile_stretch), the page draws the door only then (lib/mobile.css, "THE ONE EXCEPTION"), and with it False a start
+# or an act sent from the mobile layer is refused (serve.py, _glossjob_answer).  False shuts it again, everywhere.
+DEVICE_BROWSER_STRETCH = True
+
 NAMES_KEPT = True       # the book's own list of names: made once, kept in glossing.json, handed to every batch
 
 

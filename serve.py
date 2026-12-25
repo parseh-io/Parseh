@@ -8353,6 +8353,11 @@ class Handler(SimpleHTTPRequestHandler):
 
     def _glossjob_answer(self, surface, where, what, body, first_key, last_key):
         """state | start | act for a book or a video found already."""
+        if (what in ("start", "act") and body.get("layer") == "mobile" and not appmode.on()
+                and not glossjob.DEVICE_BROWSER_STRETCH):
+            # a device's browser: shut by the one switch (glossjob.DEVICE_BROWSER_STRETCH)
+            return self.send_json({"ok": False, "shut": True, "error": "glossing a stretch is done from the "
+                                   "computer's own browser: a device's browser here only reads"}, 403)
         if what == "state":
             code, gloss, variety = glossjob.language_of(surface, where)
             try:
@@ -8360,7 +8365,8 @@ class Handler(SimpleHTTPRequestHandler):
             except (OSError, ValueError, texwrite.Refused):
                 whole = None
             return self.send_json({"ok": True, "installed": self._glossjob_more(glossjob.installed(code, gloss, variety)),
-                                   "job": glossjob.state(surface, where), "whole": whole})
+                                   "job": glossjob.state(surface, where), "whole": whole,
+                                   "mobile_stretch": bool(glossjob.DEVICE_BROWSER_STRETCH)})
         if what in ("start", "estimate"):
             first, last = body.get(first_key), body.get(last_key)
             if body.get("whole") is True:

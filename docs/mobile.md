@@ -457,6 +457,27 @@ mobile mode:
   a seam's *+* for a note and the note viewer's *edit*, the naming of chapters
   and sections in the contents, and every sheet they open. A sheet left open
   in the browser mode is hidden, not closed, so going back finds it as it was.
+* **The one exception: Parseh glosses a stretch** (a0.8.7). On another
+  device's browser the reader and the player offer *gloss a stretch* with
+  Parseh's own way only. The computer serving the page runs the job; the device
+  writes nothing itself. The LLM's way (a prompt to copy, an answer to paste)
+  is not offered there, and every other writing door above stays shut. The
+  owner, 2026-12-25: "I think you can follow the recommendation, if I later
+  decide it's too strong we can always change this." So it is ONE switch on
+  the computer, `glossjob.DEVICE_BROWSER_STRETCH`:
+  - The page hears it in the job's state (`mobile_stretch`) and puts
+    `.m-gloss-own` on `<html>`.
+  - `lib/mobile.css` ("THE ONE EXCEPTION") draws the door and the sheet only
+    with that class. The player's panel is hidden by `youtube/lib/style.css`
+    without the class.
+  - `serve.py` refuses a start or an act sent from the mobile layer while the
+    switch is off.
+
+  To shut it again, set `DEVICE_BROWSER_STRETCH = False` in `lib/glossjob.py`.
+  The tests of both states stand side by side: `tests/glossjob_pages.mjs`
+  part h) and `tests/test_glossjob_routes.py` `DeviceBrowser`. The app mode
+  is not this exception: there a device has its own Parseh, glosses nothing,
+  and sends the work to a computer.
 * **The gestures that write are refused**, in the capture phase before the
   reader's own listeners hear them: a modifier-click on a word (a card) and E
   (the chunk's editor). A plain click, a tap and a shift-click (a copy) are the

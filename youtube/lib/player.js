@@ -6829,8 +6829,11 @@
   }());
 
   // picking happens only with the panel open, and never in the phone's
-  // mode, whose page writes nothing (lib/mobile.css hides the panel there)
-  function rgPicking() { return rgOn && !mobileMode(); }
+  // mode, whose page writes nothing (lib/mobile.css hides the panel there) --
+  // but for the one exception the computer allows, Parseh's own way
+  // (glossjob.DEVICE_BROWSER_STRETCH -> .m-gloss-own on <html>)
+  function rgDeviceOwn() { return mobileMode() && document.documentElement.classList.contains('m-gloss-own'); }
+  function rgPicking() { return rgOn && (!mobileMode() || rgDeviceOwn()); }
   // the stretch as [first, last], or null before a caption is picked
   function rgRange() {
     if (rgFrom === null) return null;
@@ -7200,7 +7203,10 @@
     });
     box.appendChild(ul);
   }
-  RG.btn.onclick = function () { if (rgOn) rgShut(); else { rgOpen(); ownLoad(); } };
+  RG.btn.onclick = function () {
+    if (rgOn) rgShut();
+    else { rgOpen(); if (mobileMode() && OWN.on) ownWay('own', true); ownLoad(); }
+  };
   /* PARSEH ITSELF (a0.8.7, workstream I; lib/glossjob.py, docs/glossing.md "I. The pages").  The panel's second way:
      the stretch picked and the two boxes go to /youtube/api/glossjob/start, where a JOB on the computer glosses
      the captions a few at a time and lands each batch through glossregion's rules -- so written, kept, dropped and
@@ -7214,6 +7220,8 @@
   function ownAsk(what, body) {
     body = body || {};
     body.video = CFG.id;
+    // a device's browser says so: the computer's one switch may refuse it (glossjob.DEVICE_BROWSER_STRETCH)
+    body.layer = mobileMode() ? 'mobile' : 'browser';
     return pAsk('/youtube/api/glossjob/' + what, {
       method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body)
     }).then(function (r) {
@@ -7221,6 +7229,8 @@
     }, function (e) { return { ok: false, error: rgWhy(e, what !== 'state'), gone: true }; });
   }
   function ownWay(w, keep) {
+    // a device's browser has Parseh's way alone, and chooses nothing
+    if (mobileMode() && OWN.on) { w = 'own'; keep = true; }
     OWN.way = w === 'own' && OWN.on ? 'own' : 'llm';
     if (!keep) try { localStorage.setItem('parseh.glossway', OWN.way); } catch (e) {}
     var own = OWN.way === 'own';
@@ -7291,6 +7301,8 @@
       }
       OWN.on = true;
       $('#rgwayrow').hidden = false;
+      // what the computer allows a device's browser: the class lib/mobile.css's one exception reads
+      document.documentElement.classList.toggle('m-gloss-own', !!j.mobile_stretch);
       OWN.can = !!(j.installed && j.installed.can);
       ownSay(j.installed || {});
       ownWay(OWN.way, true);
