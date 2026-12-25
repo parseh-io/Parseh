@@ -2576,10 +2576,13 @@ class OnTheInstalledDictionary(unittest.TestCase):
         asked = []
         kept = [None]
         keep = (glosstranslate.translate, glosstranslate.others, glossunits.clauses, glossscore.segmented,
-                glossscore.keeps, G.POOL_SEGMENTED)
+                glossscore.keeps, G.POOL_SEGMENTED, glossscore.providers)
         glosstranslate.translate = lambda c, g, ss, provider=None, **k: [said.get(x, "") for x in ss]
         glosstranslate.others = lambda c, g, besides=None: []
         glossunits.clauses = lambda c, t, cuts=None, **k: None
+        # the translators installed for the pair, as the registry gives them: the member asks the one whose own sign
+        # between chunks is the slash (quickmt's descriptor), never a name of its own
+        glossscore.providers = lambda code, gloss: ["quickmt"]
         glossscore.segmented = lambda code, gloss, sentence, cuts, provider=None, sign=None, cancel=None: (
             asked.append((provider, sign, cuts)), ["I opened the door", "and I saw the cat."])[1]
         glossscore.keeps = lambda code, gloss, sentence, translation, reshaped, provider=None, cancel=None: {
@@ -2593,7 +2596,7 @@ class OnTheInstalledDictionary(unittest.TestCase):
             on = read()
         finally:
             (glosstranslate.translate, glosstranslate.others, glossunits.clauses, glossscore.segmented,
-             glossscore.keeps, G.POOL_SEGMENTED) = keep
+             glossscore.keeps, G.POOL_SEGMENTED, glossscore.providers) = keep
         self.assertNotEqual(none["evidence"]["en"].get("translator"), "quickmt:segmented")
         self.assertEqual((on["en"], on["evidence"]["en"]["translator"]), ("and I saw the cat.", "quickmt:segmented"))
         self.assertEqual(asked[0][:2], ("quickmt", "slash"))
@@ -2682,12 +2685,28 @@ class OnTheInstalledDictionary(unittest.TestCase):
         self.assertEqual(self.chunks("tr", "Kapıyı açarken onu gördüm.", [[0, 14], [15, 26]],
                                      "While opening the door, I saw him.")[0][0], "while opening the door")
 
+    def test_a_writing_that_drops_the_subordinator_is_refused(self):
+        # the writer's check, with NOTHING installed (no dictionary, no model): a writing whose words do not say the
+        # subordinator the composed gloss opens with (SUB_WORDS, the span rule's own test, glossing._says_sub) is
+        # refused; one that says it, or a composed gloss that opens with none, is not refused for it
+        t = "While opening the door, I saw him."
+        self.assertEqual(G._written_keeps("en", "opening the door", "while opening the door", [], t),
+                         "the subordinator the composed gloss opens with not said")
+        self.assertIsNone(G._written_keeps("en", "While opening the door", "while opening the door", [], t))
+        self.assertIsNone(G._written_keeps("en", "opening the door", "opening the door", [], t))
+        self.assertEqual(G._written_keeps("it", "aprendo la porta", "mentre apriva la porta", [],
+                                          "Mentre apriva la porta, lo vide."),
+                         "the subordinator the composed gloss opens with not said")
+
     def test_a_writing_never_drops_the_subordinator_the_composed_gloss_says(self):
         # the Python release run of 69dc18a3, full set-up with a writer that earned write for tr-en: Kapıyı açarken,
         # composed "while opening the door", was written "opening the door" and kept, the converb's subordinator
         # lost.  A writing is refused by the span rule's own test (a subordinator the composed gloss opens with, said
-        # by the words): the composed gloss stands.  SET-UP: the dictionaries en and tr; a fixture writer
-        # (glossmodel.compose answers a set text, "writing" among the levels in use), whatever model is installed
+        # by the words): the composed gloss stands.  SET-UP: the dictionaries en and tr and the analyzer (without it
+        # the converb is not read and the chunk is a span: no writer is asked); a fixture writer (glossmodel.compose
+        # answers a set text, "writing" among the levels in use), whatever model is installed.  The refusal itself,
+        # with nothing installed: test_a_writing_that_drops_the_subordinator_is_refused
+        needs_installed(self, "analysis")
         needs_dictionaries(self, "en", "tr")
         import glossmodel
         real = G._levels
