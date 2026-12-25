@@ -2671,6 +2671,22 @@ class DoubtStored(unittest.TestCase):
                          (["door"], [], ["has not spoken"]))
         self.assertNotIn("orphan", G.doubt_stored(self.SHARE, [3, 5])["share"])   # absent: not known when written
 
+    def test_the_words_said_by_a_written_sense_alone_are_kept_by_their_place(self):
+        # dict 49380a57: written_sense, the words whose chosen equivalent's only proof is a written sense, keyed like
+        # certainty by the place in the words kept; absent: not known when written, [] none
+        mem = json.loads(json.dumps(self.SHARE, ensure_ascii=False))
+        mem["written_sense"] = [5, 9]
+        self.assertEqual(G.doubt_stored(mem, [3, 5])["written_sense"], [1])
+        mem["written_sense"] = []
+        self.assertEqual(G.doubt_stored(mem, [3, 5])["written_sense"], [])
+        self.assertNotIn("written_sense", G.doubt_stored(self.SHARE, [3, 5]))
+        words = [{"unit": {}, "evidence": {"proofs": p}} for p in (["written"], ["dictionary", "written"], [])]
+        import written
+        with mock.patch.object(written, "BESIDE_SOURCES", True):
+            self.assertEqual(G._written_sense(words, [0, 1, 2]), [0])
+        with mock.patch.object(written, "BESIDE_SOURCES", False):
+            self.assertIsNone(G._written_sense(words, [0, 1, 2]))
+
     def test_a_chunk_that_fell_back_and_one_the_division_did_not_make(self):
         d = G.doubt_stored({"joint": "fell back: no division"}, [])
         self.assertEqual(d, {"dv": 1, "joint": "fell back", "fell": "no division"})

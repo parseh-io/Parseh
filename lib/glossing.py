@@ -448,6 +448,9 @@ def _joint_chunk(code, gloss, sentence, j, s, e, words, mine, joint, en, en_from
               if j < len(d.get("chunks") or ())}
     doubt = {"share": prop, "by": prop.get("provider"),
              "certainty": {i: words[i]["unit"].get("certainty") for i in mine if words[i]["unit"].get("certainty")}}
+    ws = _written_sense(words, mine)
+    if ws is not None:
+        doubt["written_sense"] = ws
     judge = globals().get("judge")
     if not prop.get("unexpressed"):
         line = None
@@ -486,6 +489,19 @@ def _joint_chunk(code, gloss, sentence, j, s, e, words, mine, joint, en, en_from
         return en, "written", doubt
     doubt["spoke"] = "composed"
     return composed_en, composed_from, doubt
+
+
+def _written_sense(words, mine):
+    """The chunk's words whose chosen equivalent's only proof is a written sense (dict 49380a57, written.py beside
+    the sourced senses): their sentence indexes, [] none; None while written.BESIDE_SOURCES is off (not known, and
+    the stored doubt is as before)."""
+    try:
+        import written
+    except ImportError:
+        return None
+    if not getattr(written, "BESIDE_SOURCES", False):
+        return None
+    return [i for i in mine if set(((words[i].get("evidence") or {}).get("proofs")) or ()) == {"written"}]
 
 
 DOUBT_V = 1             # the stored doubt's contract version (TODOs/a0.8.7-lanes/SEAM-joint-division.md)
@@ -532,9 +548,11 @@ def doubt_stored(doubt, words_kept):
         out["own"] = {k: doubt["own"][k] for k in ("way", "by", "strength") if k in doubt["own"]}
     if doubt.get("links"):
         out["links"] = [dict(x) for x in doubt["links"]]
+    place = {int(i): n for n, i in enumerate(words_kept or ())}
+    if isinstance(doubt.get("written_sense"), list):      # dict 49380a57: by the place in the words kept, as certainty
+        out["written_sense"] = [place[int(i)] for i in doubt["written_sense"] if int(i) in place]
     cert = doubt.get("certainty") or {}
     if cert:
-        place = {int(i): n for n, i in enumerate(words_kept or ())}
         out["certainty"] = {str(place[int(i)]): c for i, c in cert.items() if int(i) in place and c}
     return out
 
