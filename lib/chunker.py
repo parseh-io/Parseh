@@ -1012,7 +1012,8 @@ def _held(got, k, R):
     hold = R.get("hold") or []
     if not hold or k < 2:
         return False
-    if len(a[1]) != 1 or list(a[1][0][1])[:1] != ["助詞"] or not b[1]:
+    ppos = R.get("hold_pos") or ""
+    if not ppos or len(a[1]) != 1 or list(a[1][0][1])[:1] != [ppos] or not b[1]:
         return False
     said = a[0]
     neg = set(R.get("negation") or [])
@@ -1033,7 +1034,7 @@ def _held(got, k, R):
             continue
         if "after_lemma" in h:
             j = k - 2
-            while j >= 0 and len(got[j][1]) == 1 and list(got[j][1][0][1])[:1] == ["助詞"]:
+            while j >= 0 and len(got[j][1]) == 1 and list(got[j][1][0][1])[:1] == [ppos]:
                 j -= 1
             if j < 0 or got[j][1][-1][2] not in h["after_lemma"]:
                 continue

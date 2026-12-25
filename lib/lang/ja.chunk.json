@@ -116,5 +116,7 @@
       "助動詞語幹"
     ]
   ],
-  "_binds_back": "Parts of speech (the analyzer's first two fields) that attach to the word before them as an auxiliary does, whatever that word is: the stem of そうだ / ようだ, which SudachiPy calls a 形状詞 and so was a seam of its own (生きて行け | そうもない)."
+  "_binds_back": "Parts of speech (the analyzer's first two fields) that attach to the word before them as an auxiliary does, whatever that word is: the stem of そうだ / ようだ, which SudachiPy calls a 形状詞 and so was a seam of its own (生きて行け | そうもない).",
+  "hold_pos": "助詞",
+  "_hold_pos": "The analyzer's name for a particle, the first field of its part of speech: the hold's left side is one such word. A language whose analyzer names it otherwise (pkuseg: u, p) says so in its own file."
 }
