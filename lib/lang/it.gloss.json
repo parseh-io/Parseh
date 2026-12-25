@@ -196,6 +196,9 @@
   {"word": "pel", "class": "contraction", "forms": ["pei"], "say": [{"en": ["for the"]}], "claims": ["for the"]},
   {"word": "com'", "class": "interrogative", "say": [{"en": ["how", "as"]}], "claims": ["how", "as", "like"]},
   {"word": "dov'", "class": "interrogative", "say": [{"en": ["where"]}], "claims": ["where"]},
-  {"word": "anch'", "class": "adverb", "say": [{"en": ["also", "even"]}], "claims": ["also", "even", "too"]}
+  {"word": "anch'", "class": "adverb", "say": [{"en": ["also", "even"]}], "claims": ["also", "even", "too"]},
+  {"word": "invece di", "class": "preposition", "compound": {"pos": "prep"}, "say": [{"en": ["instead of"]}], "claims": ["instead of"], "note": "a compound preposition, after L. Serianni, Grammatica italiana (1989), le locuzioni preposizionali, from the lane's knowledge, not checked against the pages; measured on cpdraw1 by two blind readers, its own gloss right in every item (a0.8.7 grammar lane)"},
+  {"word": "lontano da", "class": "preposition", "compound": {"pos": "prep"}, "say": [{"en": ["far from"]}], "claims": ["far from"], "note": "a compound preposition, after L. Serianni, Grammatica italiana (1989), le locuzioni preposizionali, from the lane's knowledge, not checked against the pages; measured on cpdraw1 by two blind readers, its own gloss right in every item (a0.8.7 grammar lane)"},
+  {"word": "dopo di", "class": "preposition", "compound": {"pos": "prep"}, "say": [{"en": ["after"]}], "claims": ["after"], "note": "a compound preposition, after L. Serianni, Grammatica italiana (1989), le locuzioni preposizionali, from the lane's knowledge, not checked against the pages; measured on cpdraw1 by two blind readers, its own gloss right in every item (a0.8.7 grammar lane)"}
  ]
 }

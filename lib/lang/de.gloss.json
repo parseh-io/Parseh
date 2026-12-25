@@ -272,6 +272,8 @@
   {"word": "zweite", "class": "numeral", "say": [{"en": ["second"]}], "claims": ["second"]},
   {"word": "dritte", "class": "numeral", "say": [{"en": ["third"]}], "claims": ["third"]},
   {"word": "dergleichen", "class": "indefinite", "say": [{"when": {"prev": ["nichts"]}, "en": ["of the kind"]}, {"en": ["such", "of the kind"]}], "claims": ["such", "of the kind", "like that", "the like"]},
-  {"word": "inmitten", "class": "preposition", "say": [{"en": ["in the midst of"], "entry": "in the midst of (+ gen.)"}], "claims": ["in the midst of", "amid", "among", "in the middle of"]}
+  {"word": "inmitten", "class": "preposition", "say": [{"en": ["in the midst of"], "entry": "in the midst of (+ gen.)"}], "claims": ["in the midst of", "amid", "among", "in the middle of"]},
+  {"word": "im Laufe", "class": "preposition", "compound": {"pos": "prep"}, "say": [{"en": ["in the course of"]}], "claims": ["in the course of"], "note": "a compound preposition, after Duden, Die Grammatik (9th ed. 2016), sekundäre Präpositionen / präpositionale Wortgruppen, from the lane's knowledge, not checked against the pages; measured on cpdraw1 by two blind readers, its own gloss right in every item (a0.8.7 grammar lane)"},
+  {"word": "zu Gunsten", "class": "preposition", "compound": {"pos": "prep"}, "say": [{"en": ["in favour of"]}], "claims": ["in favour of"], "note": "a compound preposition, after Duden, Die Grammatik (9th ed. 2016), sekundäre Präpositionen / präpositionale Wortgruppen, from the lane's knowledge, not checked against the pages; measured on cpdraw1 by two blind readers, its own gloss right in every item (a0.8.7 grammar lane)"}
  ]
 }

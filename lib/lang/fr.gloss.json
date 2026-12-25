@@ -230,6 +230,9 @@
   {"word": "second", "class": "numeral", "say": [{"en": ["second"]}], "claims": ["second"]},
   {"word": "cent", "class": "numeral", "upos": ["NUM"], "say": [{"en": ["hundred"]}], "claims": ["hundred"]},
   {"word": "mille", "class": "numeral", "upos": ["NUM"], "say": [{"en": ["thousand"]}], "claims": ["thousand"]},
-  {"word": "premier", "class": "numeral", "say": [{"en": ["first"]}], "claims": ["first"]}
+  {"word": "premier", "class": "numeral", "say": [{"en": ["first"]}], "claims": ["first"]},
+  {"word": "loin de", "class": "preposition", "compound": {"pos": "prep"}, "say": [{"en": ["far from"]}], "claims": ["far from"], "note": "a compound preposition, after M. Grevisse & A. Goosse, Le Bon Usage (16th ed. 2016), les locutions prépositives, from the lane's knowledge, not checked against the pages; measured on cpdraw1 by two blind readers, its own gloss right in every item (a0.8.7 grammar lane)"},
+  {"word": "au-dessous de", "class": "preposition", "compound": {"pos": "prep"}, "say": [{"en": ["below"]}], "claims": ["below"], "note": "a compound preposition, after M. Grevisse & A. Goosse, Le Bon Usage (16th ed. 2016), les locutions prépositives, from the lane's knowledge, not checked against the pages; measured on cpdraw1 by two blind readers, its own gloss right in every item (a0.8.7 grammar lane)"},
+  {"word": "autour de", "class": "preposition", "compound": {"pos": "prep"}, "say": [{"en": ["around"]}], "claims": ["around"], "note": "a compound preposition, after M. Grevisse & A. Goosse, Le Bon Usage (16th ed. 2016), les locutions prépositives, from the lane's knowledge, not checked against the pages; measured on cpdraw1 by two blind readers, its own gloss right in every item (a0.8.7 grammar lane)"}
  ]
 }
