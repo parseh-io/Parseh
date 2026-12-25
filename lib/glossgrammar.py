@@ -153,6 +153,40 @@ def table(code):
 def clear():
     with _LOCK:
         _TABLES.clear()
+        _COMPOUNDS.clear()
+
+
+_COMPOUNDS = {}
+
+
+def compounds(code):
+    """The language's compound prepositions and postpositions as its table's rows give them (a row with "compound":
+    {"pos": "prep" | "postp", "ezafe": the last piece takes the ezafe before its object (fa), "governs": the case the
+    word before must take (tr Dat)}), for units, which reads them as entries of several words where no dictionary
+    has the same pieces -> [{"head", "pieces": the words as the text writes them (no placeholder: the object is not
+    part of it), "pos", "gloss": the row's entry or first English reading, "ezafe", "governs"}]; [] where there are
+    none or no table.  Cached; never raises."""
+    base = (code or "").split(".")[0]
+    with _LOCK:
+        if base in _COMPOUNDS:
+            return list(_COMPOUNDS[base])
+    out = []
+    try:
+        for r in table(base)["rows"]:
+            c = r.get("compound")
+            if not isinstance(c, dict):
+                continue
+            pieces = [p for p in r["word"].split() if p and p != "\u2026"]
+            say = [x for x in r.get("say") or () if isinstance(x, dict)]
+            first = next((x for x in say if not x.get("when")), say[0] if say else {})
+            gloss = first.get("entry") or ((first.get("en") or [None])[0])
+            out.append({"head": " ".join(pieces), "pieces": pieces, "pos": c.get("pos") or "prep", "gloss": gloss,
+                        "ezafe": bool(c.get("ezafe")), "governs": c.get("governs")})
+    except Exception:           # noqa: BLE001 -- a broken table is no table: units reads nothing from it
+        out = []
+    with _LOCK:
+        _COMPOUNDS[base] = out
+    return list(out)
 
 
 # ------------------------------------------------------------------ the parse around a word
@@ -548,6 +582,35 @@ def _voc(row, rd, word, ctx):
         {"base": inf.get("base") or row["word"], "label": inf.get("label", "")}
 
 
+def _entry(row, rd, word):
+    """THE ENTRY: what the word's vocabulary line says where that is not what the meaning line says -- a reading rightly
+    unsaid in the line still has a job a learner is told (zh 个 "measure word, the general one", 把 "puts the object
+    before the verb", 着 "the state goes on": docs/lang/zh.md).  The reading's own `entry`, else the row's, for an unsaid
+    or wordless reading; a string, or {form: text, "": the rest} for a row of several forms (个's measure words).  -> ""."""
+    e = rd.get("entry")
+    if e is None and (rd.get("unsaid") or not (rd.get("en") or [""])[0]):
+        e = row.get("entry")
+    if isinstance(e, dict):
+        f = fold(word)
+        e = e.get(f) or e.get(_twin(f)) or e.get("") or ""
+    return e or ""
+
+
+_TS = {}
+
+
+def _twin(word):
+    """A Chinese word's simplified twin (lib/lang/zh.simplified.json, the cutter's own map: 們 们, 個 个); else the word."""
+    if "chars" not in _TS:
+        try:
+            with open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "lang", "zh.simplified.json"), encoding="utf-8") as f:
+                _TS["chars"] = json.load(f).get("chars") or {}
+        except (OSError, ValueError):
+            _TS["chars"] = {}
+    ts = _TS["chars"]
+    return "".join(ts.get(c, c) for c in word or "")
+
+
 def _frame_claims(row, rd, en, unsaid):
     """The English words THIS frame may be said by (the division's vote: which translation words say the unit): the
     reading's own "claims" where written, else its English words; an unsaid frame claims nothing (English says no word
@@ -569,7 +632,7 @@ def reading(code, word, lemma=None, upos=None, ctx=None):
     return _read(code, word, lemma, upos, ctx)[0]
 
 
-def _read(code, word, lemma=None, upos=None, ctx=None):
+def _read(code, word, lemma=None, upos=None, ctx=None, default=False):
     """The reading the table gives the word in its use -> {"say": English or "", "en": [...], "unsaid": bool,
     "label", "note", "voc", "claims" (this frame's: see _frame_claims), "row_claims" (the row's, over all its frames), "row",
     "class", "negates", "frame"}, or None where no row holds it.  The surface's rows first,
@@ -584,7 +647,7 @@ def _read(code, word, lemma=None, upos=None, ctx=None):
     for row in _rows_for(code, word, lemma, upos or (ctx or {}).get("upos"), ):
         say = row.get("say") or ()
         for k, rd in enumerate(say):
-            if sure and k == len(say) - 1 and not rd.get("when") and (k > 0 or row.get("class") in FRAMED):
+            if sure and not default and k == len(say) - 1 and not rd.get("when") and (k > 0 or row.get("class") in FRAMED):
                 break                   # "sure": a row of several readings, or of one in a FRAMED class, speaks only in a frame it names
             if not _holds(rd.get("when"), ctx, tab):
                 continue
@@ -598,6 +661,7 @@ def _read(code, word, lemma=None, upos=None, ctx=None):
             if neg is None and row.get("class") == "negation":
                 neg = True
             return ({"say": say, "en": en, "unsaid": unsaid, "label": rd.get("label"), "note": rd.get("note") or "",
+                    "entry": _entry(row, rd, word),
                     "voc": _voc(row, rd, word, ctx), "claims": _frame_claims(row, rd, en, unsaid),
                     "row_claims": list(row.get("claims") or en), "row": row["word"],
                     "class": row.get("class") or "", "negates": neg, "frame": rd.get("frame") or ""}, "")
@@ -647,6 +711,23 @@ def never_gloss(code):
     return _NEVER[code]
 
 
+_DETACHED = {}
+
+
+def detached(code):
+    """The language's endings and prefixes written apart, as its data names them (glossunits' recipe: `apart`,
+    `prefix_apart`; fa های, ترین, می) -> frozenset of folded forms.  Only fa has them today."""
+    base = code.split(".")[0]
+    if base not in _DETACHED:
+        try:
+            import glossunits
+            r = glossunits.RECIPES.get(base) or {}
+            _DETACHED[base] = frozenset(fold(x) for x in tuple(r.get("apart") or ()) + tuple(r.get("prefix_apart") or ()))
+        except (ImportError, AttributeError):
+            _DETACHED[base] = frozenset()
+    return _DETACHED[base]
+
+
 def vocabulary(code, gloss, word, lemma=None, upos=None, ctx=None):
     """THE VOCABULARY RULE (docs/book-method/fields.md; docs/lang/<code>.md "## Never gloss"): a grammar word gets no
     entry if and only if it is on its language's Never gloss list, by its surface or its lemma (j' is je, فيها is في,
@@ -657,13 +738,19 @@ def vocabulary(code, gloss, word, lemma=None, upos=None, ctx=None):
     ng = never_gloss(code)
     if fold(word) in ng or (lemma and fold(lemma) in ng):
         return None
+    if code.split(".")[0] == "zh" and (_twin(fold(word)) in ng or (lemma and _twin(fold(lemma)) in ng)):
+        return None                     # a listed word written in traditional characters (們 是 们)
+    if fold(word) in detached(code):
+        return None                     # an ending written apart (fa های): the word it belongs to names it
     out = {"gloss": None, "base": None, "label": ""}
     if gloss != "en":
         return out
-    rd = reading(code, word, lemma, upos, ctx)
-    if rd is None:
+    rd = _read(code, word, lemma, upos, ctx, default=True)[0]   # a row's default reading speaks for the entry: "sure"
+    if rd is None:                                          # keeps it from the LINE only (the dictionary's sense the exception)
         return out
-    if not rd["unsaid"] and rd["say"] and not rd["say"].startswith("("):
+    if rd.get("entry"):
+        out["gloss"] = rd["entry"]      # the reading's own entry (an unsaid word's job: 个 measure word)
+    elif not rd["unsaid"] and rd["say"] and not rd["say"].startswith("("):
         out["gloss"] = rd["say"]
     v = rd.get("voc")
     if isinstance(v, dict):

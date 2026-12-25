@@ -35,6 +35,7 @@ The seam (PROPOSED to the coordinator, not built here): where `glossphrase.agree
 verb with its parse and the learner-language lemma chosen for it, it asks `finite(g, lemma, en_features(pw, P,
 kids))`; where an English preposition is left unsaid and a noun follows, `noun(g, lemma, {"case": ...})`."""
 import functools
+import os
 import re
 import sqlite3
 import unicodedata
@@ -84,11 +85,48 @@ def _db(code):
         return None
 
 
+# THE DICTIONARY AS IT IS NOW.  Five caches below hold what was read from dict/<code>.db (_ENTRY_CACHE, _FORMS_CACHE,
+# _FORMSET_CACHE, _own_senses, _fa_zwnj_headword), keyed by language and not by file.  A glossing job is a thread of
+# the server, and a person can fetch a dictionary again from Settings while it runs: a new file os.replace'd in, its
+# entry ids renumbered, so an id kept from the old file would serve another word's forms.  Each way in takes the
+# file's stamp (name, size, mtime, inode) and, where it changed since that language was last read, empties what
+# those caches hold for that language.  All five are filled lazily; nothing built at import is emptied.
+_DB_STAMPS = {}
+_UNSEEN = object()
+
+
+def _db_stamp(code):
+    try:
+        import lookup
+        p = lookup.path_for(code)
+        st = os.stat(p)
+        return (os.path.basename(p), st.st_size, st.st_mtime_ns, st.st_ino)
+    except Exception:                   # noqa: BLE001  no file (or no lookup): a stamp of its own
+        return None
+
+
+def _fresh(code):
+    stamp = _db_stamp(code)
+    was = _DB_STAMPS.get(code, _UNSEEN)
+    if was is stamp or was == stamp:
+        return
+    _DB_STAMPS[code] = stamp
+    if was is _UNSEEN:
+        return
+    for cache in (_ENTRY_CACHE, _FORMS_CACHE, _FORMSET_CACHE):
+        for k in [k for k in list(cache) if k[0] == code]:
+            cache.pop(k, None)
+    _own_senses_read.cache_clear()
+    if code == "fa":
+        _fa_zwnj_headword_read.cache_clear()
+
+
 _ENTRY_CACHE = {}
 
 
 def _entries(code, lemma, pos):
     """[(entry id, head JSON)] of `lemma` with part of speech `pos` in dict/<code>.db, the dictionary's order."""
+    _fresh(code)
     key = (code, lemma, pos)
     if key in _ENTRY_CACHE:
         return _ENTRY_CACHE[key]
@@ -111,6 +149,7 @@ _FORMS_CACHE = {}
 
 
 def _rows(code, eid):
+    _fresh(code)
     key = (code, eid)
     if key not in _FORMS_CACHE:
         c = _db(code)
@@ -165,6 +204,7 @@ _FORMSET_CACHE = {}
 
 def _formset(code, lemma, pos):
     """Every form the dictionary has for `lemma` (any of its entries of `pos`), without the joiners."""
+    _fresh(code)
     key = (code, lemma, pos)
     if key not in _FORMSET_CACHE:
         if len(_FORMSET_CACHE) > 20000:
@@ -1000,8 +1040,14 @@ def _fa_joiners(text):
     return " ".join(out)
 
 
-@functools.lru_cache(maxsize=4096)
 def _fa_zwnj_headword(piece):
+    _fresh("fa")
+    return _fa_zwnj_headword_read(piece)
+
+
+
+@functools.lru_cache(maxsize=4096)
+def _fa_zwnj_headword_read(piece):
     db = _db("fa")
     if db is None:
         return None
@@ -1988,8 +2034,15 @@ def senses(code, english):
     return frozenset(x for x in out if x not in _LIGHT.get(code, ()) and _LEMMA_LIKE.match(x))
 
 
-@functools.lru_cache(maxsize=16)
 def _own_senses(code):
+    """English verb -> {own verbs} of dict/<code>.db as it is now (_own_senses_read)."""
+    _fresh(code)
+    return _own_senses_read(code)
+
+
+
+@functools.lru_cache(maxsize=16)
+def _own_senses_read(code):
     """English verb -> {own verbs} from dict/<code>.db's verb senses: each "to X, Y; to Z" item of one or two
     words, its first word the English verb (to shout, yell suddenly: shout, yell)."""
     out = {}

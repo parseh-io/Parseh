@@ -37,6 +37,8 @@ for folder in ("markdown/exlex", "markdown/app", "youtube/lib", "lib", "."):
         sys.path.insert(0, str(ROOT / folder))
 import changelog  # noqa: E402
 import version    # noqa: E402
+sys.path.insert(0, str(ROOT / "tests"))
+from installed import needs_git  # noqa: E402
 
 V = version.VERSION
 OLD = ROOT / "tests" / "fixtures" / "bundles"
@@ -247,6 +249,7 @@ class EverythingSaysIt(unittest.TestCase):
         # release ever had; a string like it anywhere in the code is the same
         # mistake coming back.  Every such stamp is made from version.VERSION.
         # Strings only -- a comment or a docstring may say what used to be.
+        needs_git(self)
         hand = re.compile(r"(?:Parseh|exlex-studio)/[ab]?[0-9]")
         found = []
         for rel in sources():
@@ -352,6 +355,7 @@ class DataFormats(unittest.TestCase):
             self.assertTrue(version.what(fmt))
 
     def test_every_stamp_written_anywhere_has_its_row(self):
+        needs_git(self)
         stamp = re.compile(r"""["'](parseh-[a-z-]+)/(\d+)["']""")
         got, found = version.formats(), {}
         for rel in sources():
@@ -371,6 +375,7 @@ class DataFormats(unittest.TestCase):
         # a file joined onto "config" -- os.path.join(..., "config", "x.json")
         # or a Path's / "config" / "x.json" -- is a store the updater keeps,
         # and an older Parseh may read it wrong: it needs a number
+        needs_git(self)
         kept = re.compile(r"""["']config["']\s*[,/]\s*["']([\w.-]+)["']""")
         said = " ".join(version.what(f) for f in version.FORMATS)
         found = {}

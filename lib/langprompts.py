@@ -206,7 +206,7 @@ def prompt(code, piece, like=None):
         raise Refused("%r is not a language of this Parseh" % like)
     model = _model(piece, like)
     if not model:
-        # A RELATIVE WITHOUT THIS FILE (Spanish has no lookup rules: its dictionary needs none) lends the
+        # A RELATIVE WITHOUT THIS FILE (English has no lookup rules: its dictionary needs none) lends the
         # nearest language that has one, and the prompt says whose it is
         for other in ("it", "fr", "es", "de", "ar", "fa", "ja"):
             if other != code and languages.LANGS.get(other) and _model(piece, other):

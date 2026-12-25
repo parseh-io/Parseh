@@ -303,12 +303,15 @@ def _fa_two_way(L, word, head):
     past = head[:-1]
     if not (w.startswith("می") and w[2:] == past):
         return None
-    if head not in _FA_PRESENT_STEMS:
+    # (keyed by the dictionary file's stamp too, as lookup's connections are: a dictionary fetched again from
+    # Settings while the server runs is read at once; tests-py, test_caches_see_a_changed_file)
+    key = (head, lookup._stamp(lookup.path_for(L.code)))
+    if key not in _FA_PRESENT_STEMS:
         c = lookup._conn(L.code)
-        _FA_PRESENT_STEMS[head] = {r[0] for r in c.execute(
+        _FA_PRESENT_STEMS[key] = {r[0] for r in c.execute(
             "SELECT f.form FROM form f JOIN entry e ON e.id = f.entry_id WHERE e.headword = ? AND e.pos = 'verb' "
             "AND f.note LIKE '%present%stem%' AND f.note NOT LIKE '%past%'", (head,))} if c else set()
-    pres = _FA_PRESENT_STEMS[head]
+    pres = _FA_PRESENT_STEMS[key]
     if any(p + "د" == past for p in pres):
         return "3sg"
     if any(p + "ید" == past for p in pres):
@@ -1851,7 +1854,10 @@ def _place(word, pieces, prefixes):
     return where
 
 
-def endings(code, gloss, unit, analysis=None, sentence=None, variety=None):
+_names_table = names    # (endings() takes names=, the names heard, which hides names() inside it)
+
+
+def endings(code, gloss, unit, analysis=None, sentence=None, variety=None, register=None, names=None):
     """THE ENDINGS OF A UNIT, named in the learner's language (docs/glossing.md).  `unit` is one of
     glossunits.units(); its sentence is found among the last ones read, or given (`sentence`, or the analysis's
     text).  -> [Ending], in the order the words stand:
@@ -1860,14 +1866,19 @@ def endings(code, gloss, unit, analysis=None, sentence=None, variety=None):
     whatever the learner's language: plural, my, from, past, form, parts ...) and "label" (as a gloss writes it:
     -hā, ler, where it differs from the piece as spelled).  A piece the word does not spell (a verb's person and
     tense, the ezafe a reading edition does not write) spans the whole word, with "piece" "".  A grammar word's
-    ending is named too (ona: o + to); [] for a never-gloss word or a word as the dictionary has it."""
+    ending is named too (ona: o + to); [] for a never-gloss word or a word as the dictionary has it.
+
+    `names` and `register` are the ones units() was given for this sentence: the words are taken from the read
+    made with them (none given: the read with none), so a name the read was told of has no ending, whatever was
+    read before."""
     import glossunits
+    heard, names = names, _names_table     # (the parameter is the names heard; names() the table, below)
     if unit.get("sort") == "as soon as":
         table, _n = names(gloss)
         return [{"span": list(unit["span"]), "piece": "", "name": table["as soon as"], "feature": "",
                  "key": "as soon as"}]
     out = []
-    at_words = glossunits._words_at(code, unit, analysis, sentence, variety)
+    at_words = glossunits._words_at(code, unit, analysis, sentence, variety, register, heard)
     heads = (unit.get("lemma") or "").split()
     verbal = len(at_words) > 1 and len(heads) == len(at_words) and \
         (unit.get("kind") in ("compound-verb", "idiom") or (unit.get("entry") or {}).get("pos") == "verb")

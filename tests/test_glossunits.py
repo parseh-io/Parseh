@@ -25,6 +25,10 @@ import glossunits                                   # noqa: E402
 import lookup                                       # noqa: E402
 from test_wordpack import make_dict                 # noqa: E402
 
+
+from installed import needs_dictionaries      # noqa: E402  one helper for every suite (tests/installed.py)
+
+
 FA = [(1, "فکر", "noun", "thought", []),
       (2, "کردن", "verb", "to do", ["میکنم", "نمیکنم", "کرد"]),
       (3, "فکر کردن", "verb", "to think", ["فکر میکنم", "فکر کرد"]),
@@ -290,10 +294,7 @@ class Base(unittest.TestCase):
                   mock.patch.object(glossunits, "pack_compounds", lambda code: set())):    # no pack
             p.start()
             self.addCleanup(p.stop)
-        for cache in (glossunits._ENTRIES, glossunits._LOOKED, glossunits._STRESSED, glossunits._LEMMA_INDEX,
-                      glossunits._PACKS, getattr(glossunits, "_READS", {}), glossunits._COMPOUND_OF):
-            cache.clear()
-        lookup._CONNS.__dict__.clear()
+        self.clear_caches()
         make_dict(lookup.path_for("fa"), FA)
         make_dict(lookup.path_for("it"), IT)
         make_dict(lookup.path_for("tr"), TR)
@@ -334,6 +335,16 @@ class Base(unittest.TestCase):
             db.execute("UPDATE form SET note = ? WHERE form = ?", (note, form))
         db.commit()
         db.close()
+
+    @staticmethod
+    def clear_caches():
+        """Every cache that holds a read of a dictionary, emptied before the fixture is made.  (Never after it: a
+        test that runs next on the installed dictionaries must find them read as they are by the engine itself,
+        ADictionaryChangedUnderTheProcess.)"""
+        for cache in (glossunits._ENTRIES, glossunits._LOOKED, glossunits._STRESSED, glossunits._LEMMA_INDEX,
+                      glossunits._PACKS, getattr(glossunits, "_READS", {}), glossunits._COMPOUND_OF):
+            cache.clear()
+        lookup._CONNS.__dict__.clear()
 
     def read(self, code, text):
         got = glossunits.read(code, text, analysis=False)
@@ -439,6 +450,60 @@ class Endings(Base):
         glossunits._LOOKED.clear()
         got = self.read("fa", "می‌کنم")
         self.assertEqual(got["words"][0]["endings"]["form"], "I, present")
+
+
+class ADictionaryChangedUnderTheProcess(unittest.TestCase):
+    """ONE LONG PROCESS (the server) reads a sentence by the dictionary as it is NOW: a dictionary built or rebuilt
+    while it runs (the Settings door, a new edition) is never read through the entry lists, look-ups and kept reads
+    made from the file before.  (Found by the suite: after Contract's fixture, PrefixApartInACompound still read the
+    fixture's eight rows: no پیشرفت کردن.)  No cache is emptied between the two reads here."""
+
+    def setUp(self):
+        self.tmp = tempfile.mkdtemp(prefix="glossunits-dict-")
+        self.addCleanup(shutil.rmtree, self.tmp, True)
+        p = mock.patch.object(lookup, "DICT_DIR", self.tmp)
+        p.start()
+        self.addCleanup(p.stop)
+        Base.clear_caches()             # (a fresh fixture: nothing of another test's dictionaries)
+
+    def compounds(self, s):
+        return [u["lemma"] for u in glossunits.units("fa", s, analysis=False) if len(u["words"]) > 1]
+
+    def test_a_rebuilt_dictionary_is_read_as_rebuilt(self):
+        s = "من فکر میکنم"
+        make_dict(lookup.path_for("fa"), [r for r in FA if r[1] != "فکر کردن"])
+        self.assertEqual(self.compounds(s), [])
+        os.remove(lookup.path_for("fa"))
+        make_dict(lookup.path_for("fa"), FA)
+        self.assertEqual(self.compounds(s), ["فکر کردن"])
+        os.remove(lookup.path_for("fa"))
+        make_dict(lookup.path_for("fa"), [r for r in FA if r[1] != "فکر کردن"])
+        self.assertEqual(self.compounds(s), [])
+
+
+class AnAnalyzerInstalledUnderTheProcess(unittest.TestCase):
+    """A read kept with analysis="auto" is the installed analyzer's AS IT IS NOW: installed or updated from Settings
+    while the server runs, the next read of the same sentence is its, never the kept read of before (core, 2026-12-25:
+    the key was id("auto"), the same for ever)."""
+
+    def setUp(self):
+        needs_dictionaries(self, "fa")
+        if not analyzer.available("fa", syntax=True):
+            self.skipTest("needs the Persian analyzer")
+        glossunits._READS.clear()
+        self.addCleanup(glossunits._READS.clear)
+
+    def lemma(self, s):
+        return [u["lemma"] for u in glossunits.units("fa", s, analysis="auto") if u["words"] == ["کاری"]]
+
+    def test_installed_after_a_read(self):
+        s = "او چنین کاری نکرد."
+        none = {"language": "fa", "morphology": None, "syntax": None}
+        with mock.patch.object(analyzer, "available", lambda *a, **k: False), \
+                mock.patch.object(analyzer, "about", lambda *a, **k: none), \
+                mock.patch.object(analyzer, "analyze", lambda *a, **k: None):
+            before = self.lemma(s)
+        self.assertEqual(self.lemma(s), ["کار"], before)
 
 
 class Contract(Base):
@@ -622,7 +687,7 @@ class WrittenPage(Base):
         self.assertNotIn("colloquial", [e["key"] for e in glossendings.endings(
             "fa", "en", glossunits.units("fa", s)[0], sentence=s)])
         self.assertIn("colloquial", [e["key"] for e in glossendings.endings(
-            "fa", "en", glossunits.units("fa", s, register="spoken")[0], sentence=s)])
+            "fa", "en", glossunits.units("fa", s, register="spoken")[0], sentence=s, register="spoken")])
 
     def test_a_grammar_word_with_its_clitic_is_no_name(self):
         self.assertNotEqual([u["kind"] for u in glossunits.units("fa", "خودش")], ["name"])
@@ -1369,6 +1434,7 @@ class Certainty(unittest.TestCase):
     senses_one."""
 
     def test_the_grades(self):
+        needs_dictionaries(self, "es", "fa")
         s = "Nos vemos el fin de semana y me di cuenta de todo."
         u = {x["lemma"]: x for x in glossunits.units("es", s, analysis=None)}
         self.assertEqual(u["fin de semana"]["certainty"], "exact")
@@ -1409,18 +1475,22 @@ class SurfaceRule(unittest.TestCase):
     ]
 
     def test_refused(self):
+        needs_dictionaries(self, *sorted({code for code, _, _ in self.REFUSED}))
         for code, s, head in self.REFUSED:
             with self.subTest(head=head):
                 self.assertNotIn(head, [u["lemma"] for u in glossunits.units(code, s, analysis=None)])
 
+    KEPT = (("fr", "Il est parti à cause du bruit.", "à cause de"),
+            ("es", "Me di cuenta de que llovía.", "darse cuenta"),
+            ("es", "Nos vemos el fin de semana.", "fin de semana"),
+            ("es", "Por supuesto que sí.", "por supuesto"),
+            ("de", "Er kam zum Glück rechtzeitig.", "zum Glück"),
+            ("en", "By the way, I saw him.", "by the way"),
+            ("es", "De repente se fue.", "de repente"))
+
     def test_kept(self):
-        for code, s, head in (("fr", "Il est parti à cause du bruit.", "à cause de"),
-                              ("es", "Me di cuenta de que llovía.", "darse cuenta"),
-                              ("es", "Nos vemos el fin de semana.", "fin de semana"),
-                              ("es", "Por supuesto que sí.", "por supuesto"),
-                              ("de", "Er kam zum Glück rechtzeitig.", "zum Glück"),
-                              ("en", "By the way, I saw him.", "by the way"),
-                              ("es", "De repente se fue.", "de repente")):
+        needs_dictionaries(self, *sorted({code for code, _, _ in self.KEPT}))
+        for code, s, head in self.KEPT:
             with self.subTest(head=head):
                 self.assertIn(head, [u["lemma"] for u in glossunits.units(code, s, analysis=None)])
 
@@ -1428,6 +1498,9 @@ class SurfaceRule(unittest.TestCase):
 class DayNames(unittest.TestCase):
     """S-day-names: a capital the dictionary gives a common meaning first (a day, a month, a language, a people, a
     festival) is a word with its meaning, not a name; a person or a place stays a name, and the book's list wins."""
+
+    def setUp(self):
+        needs_dictionaries(self, "en", "es", "it")
 
     def kinds(self, code, s, names=None):
         us = glossunits.units(code, s, analysis=glossunits._analysis(code, s, "auto"), names=names)
@@ -1672,6 +1745,7 @@ class PackNeverBeatsTheWord(unittest.TestCase):
         self.assertTrue(glossunits._attested("give up", {"give up"}, [w], [0], L))
 
     def test_in_the_sentence(self):
+        needs_dictionaries(self, "fa")
         old = glossunits.pack_compounds
         glossunits.pack_compounds = lambda code: {"شنا کردن"}
         try:
@@ -1740,6 +1814,7 @@ class TranslationNameHeard(unittest.TestCase):
 
     def test_hagrid_heard(self):
         self.assertTrue(glossunits._heard("هاگرید", "Hagrid"))
+        needs_dictionaries(self, "fa")
         u = [x for x in glossunits.units("fa", "آنگاه به سوی پروفسور مک‌گونگال و هاگرید بازگشت.",
                                           names=["Hagrid", "McGonagall", "Professor"]) if x["words"] == ["هاگرید"]]
         self.assertEqual((u[0]["kind"], u[0].get("name_by")), ("name", "names"))
@@ -2243,8 +2318,6 @@ class SpellingOfSeveralPages(Base):
         self.assertEqual(self.heads("发")[:2], ["發", "髮"])
 
 
-if __name__ == "__main__":
-    unittest.main()
 
 
 class OtherLanguagesFromTheReview(Base):
@@ -3933,8 +4006,7 @@ class FormsNoDictionaryLists(unittest.TestCase):
     lib/lang/<code>.lookup.json), after every other reading; and `voice` where the word is a passive."""
 
     def one(self, code, s, word):
-        if not os.path.exists(lookup.path_for(code)):
-            self.skipTest("no %s dictionary here" % code)
+        needs_dictionaries(self, code)
         a = analyzer.analyze(code, s, syntax=True)
         return next(u for u in glossunits.units(code, s, analysis=a) if word in u["words"])
 
@@ -3971,3 +4043,156 @@ class FormsNoDictionaryLists(unittest.TestCase):
     def test_a_language_whose_parse_passive_was_measured_wrong(self):
         # (Italian: passive_parse false in it.lookup.json; «dicevo» came out passive)
         self.assertIsNone(self.one("it", "La casa fu costruita nel 1900.", "costruita").get("voice"))
+
+
+class SplitVerbHeadword(unittest.TestCase):
+    """A separable verb the parse joins (compound:prt) is looked up under the headword its language's dictionary
+    writes (German: the particle and the infinitive joined, anfauchen; "split_verb" in lib/lang/<code>.lookup.json),
+    and where the parse itself gives the particle to its verb, no count of words between parts them (the span lane's
+    class B4 and D: fauchte … an found no entry; gab … zurück six words apart made no unit)."""
+
+    def one(self, s, word):
+        needs_dictionaries(self, "de")
+        if not analyzer.available("de", syntax=True):
+            self.skipTest("no German analyzer here")
+        a = analyzer.analyze("de", s, syntax=True)
+        return next(u for u in glossunits.units("de", s, analysis=a) if word in u["words"])
+
+    def test_the_particle_and_the_infinitive_joined(self):
+        for s, verb, prt, head in (
+                ("Erst als Czentovic wieder endlos überlegte, fauchte er ihn plötzlich an.", "fauchte", "an",
+                 "anfauchen"),
+                ("Er gab mir das Buch zurück.", "gab", "zurück", "zurückgeben")):
+            with self.subTest(head=head):
+                u = self.one(s, verb)
+                self.assertEqual((u["kind"], u["lemma"], (u.get("entry") or {}).get("headword")),
+                                 ("split-verb", head, head))
+                self.assertIn(prt, u["words"])
+
+    def test_no_count_of_words_parts_what_the_parse_joins(self):
+        s = ("Gerade die Regelmäßigkeit meiner Exerzitien gab meiner Denkfähigkeit die schon erschütterte "
+             "Sicherheit zurück.")
+        u = self.one(s, "gab")
+        self.assertEqual((u["lemma"], u["words"]), ("zurückgeben", ["gab", "zurück"]))
+
+class EndingsReadTheSameRead(unittest.TestCase):
+    """endings() takes a word from the read of the sentence made with ITS names and register, never the last read
+    kept whatever its names: a sentence read twice in one process ends the same both times (core, fa 1442.0, where
+    تام had «-am my» on a first read and none on every later one)."""
+
+    S = "پلیسها ساعتها اقامتگاه تام را گشتند، امّا نتوانستند چیزی بیابند."
+
+    def setUp(self):
+        needs_dictionaries(self, "fa")
+        with glossunits._READS_LOCK:
+            glossunits._READS.clear()
+
+    def tam(self, names=None):
+        return [u for u in glossunits.units("fa", self.S, names=names) if u.get("words") == ["تام"]][0]
+
+    def keys(self, u, **kw):
+        return [e["key"] for e in glossendings.endings("fa", "en", u, sentence=self.S, **kw)]
+
+    def test_a_name_has_no_ending_whatever_was_read_before(self):
+        plain, named = self.tam(), self.tam(("Tom",))
+        self.assertEqual(self.keys(named, names=("Tom",)), [])
+        self.assertEqual(self.keys(plain, names=()), ["my"])   # read without the name, the word peels as before
+        self.assertEqual(self.keys(named, names=("Tom",)), [])
+
+    def test_the_same_answer_first_and_after(self):
+        u = self.tam()
+        first = self.keys(u)
+        glossunits.units("fa", self.S, names=("Tom",))         # a read with the name kept after it (unit_links)
+        self.assertEqual(self.keys(u), first)                   # names not given: the read with none, not the last
+        self.assertEqual(self.keys(u, names=()), first)
+        self.assertEqual(self.keys(u, names=(), register=""), first)
+
+    def test_no_sentence_given_the_read_with_these_names(self):
+        u = self.tam()
+        glossunits.units("fa", self.S, names=("Tom",))         # the last read kept has the name
+        keys = lambda **kw: [e["key"] for e in glossendings.endings("fa", "en", u, **kw)]
+        self.assertEqual(keys(), ["my"])
+        self.assertEqual(keys(names=("Tom",)), [])
+
+
+class GrammarCompounds(unittest.TestCase):
+    """The grammar lane's compound prepositions (glossgrammar.compounds) are one more list of heads behind
+    GRAMMAR_COMPOUNDS: on, «به صورت» before its object is one unit and its object stays out; off, nothing changes."""
+
+    ROWS = [{"head": "به صورت", "pieces": ["به", "صورت"], "pos": "prep", "gloss": "in the form of", "ezafe": True,
+             "governs": None}]
+    S = "او به صورت رسمی آمد."
+
+    def setUp(self):
+        needs_dictionaries(self, "fa")
+
+    def units(self, on):
+        import glossgrammar
+        with mock.patch.object(glossgrammar, "compounds", lambda code: self.ROWS if code == "fa" else [], create=True), \
+                mock.patch.object(glossunits, "GRAMMAR_COMPOUNDS", on):
+            glossunits._ENTRIES.clear()
+            try:
+                us = glossunits.units("fa", self.S, analysis=False)
+                self.entries = [u.get("entry") for u in us if len(u["words"]) > 1]
+                return [(u["words"], u["kind"]) for u in us]
+            finally:
+                glossunits._ENTRIES.clear()
+
+    def test_on(self):
+        got = self.units(True)
+        self.assertIn((["به", "صورت"], "phrase"), got)
+        self.assertEqual([(e or {}).get("dict") for e in self.entries], ["grammar"])     # (never "own": core reads it)
+        self.assertNotIn("رسمی", [w for ws, _k in got if len(ws) > 1 for w in ws])
+
+    def test_off_the_same(self):
+        glossunits._ENTRIES.clear()
+        plain = [(u["words"], u["kind"]) for u in glossunits.units("fa", self.S, analysis=False)]
+        self.assertEqual(self.units(False), plain)
+        self.assertNotIn((["به", "صورت"], "phrase"), plain)
+
+
+class NounUnderAVerbForm(unittest.TestCase):
+    """A Persian noun or adjective + ی that the form table reads as a verb form (کاری: کشتن's «you kill»), where the
+    parse says noun or adjective, is that noun with its ending: کار + the indefinite (core's کتاب page, 2026-12-25);
+    a verb the parse reads as one stays its verb (بدهی: دادن)."""
+
+    def setUp(self):
+        needs_dictionaries(self, "fa")
+        if not analyzer.available("fa", syntax=True):
+            self.skipTest("needs the Persian analyzer")
+
+    def read(self, s):
+        A = analyzer.analyze("fa", s, syntax=True)
+        return [(u["words"][0], u["lemma"], [e["key"] for e in glossendings.endings("fa", "en", u, analysis=A, sentence=s)])
+                for u in glossunits.units("fa", s, analysis=A) if u["words"][-1].endswith("ی") and u["kind"] != "grammar"]
+
+    def test_the_noun_and_its_indefinite(self):
+        self.assertEqual(self.read("او چنین کاری نکرد."), [("کاری", "کار", ["indefinite"])])
+        self.assertEqual(self.read("بخشی از کتاب گم شد."), [("بخشی", "بخش", ["indefinite"])])
+        self.assertEqual([x[1] for x in self.read("این کتاب چاپی است.")], ["چاپ"])
+
+    def test_a_verb_stays(self):
+        self.assertEqual([x[1] for x in self.read("تو به من پول بدهی.")], ["دادن"])
+
+
+class PrefixApartInACompound(unittest.TestCase):
+    """می / نمی written apart from the light verb is no gap in the compound: «تلاش می کنی» is تلاش کردن as «تلاش
+    می‌کنی» is, whether or not the form table lists the whole form (core, 2026-12-25: four misses of 56)."""
+
+    def setUp(self):
+        needs_dictionaries(self, "fa")
+
+    def test_space_or_joiner_the_same(self):
+        for s, head in (("تو خیلی پیشرفت می کنی.", "پیشرفت کردن"), ("تو تلاش می کنی.", "تلاش کردن"),
+                        ("او فکر نمی کرد که بیاید.", "فکر کردن"), ("ما را دعوت نمی کرد.", "دعوت کردن")):
+            for an in (False, "auto"):
+                got = [(u["lemma"], u["kind"]) for u in glossunits.units("fa", s, analysis=an) if u["lemma"] == head]
+                self.assertEqual(got, [(head, "compound-verb")], (s, an))
+
+    def test_the_prefix_alone_is_still_its_verbs(self):
+        us = glossunits.units("fa", "او نمی داند.", analysis=False)
+        self.assertEqual([(u["words"], u["lemma"]) for u in us if "داند" in u["words"]], [(["نمی", "داند"], "دانستن")])
+
+
+if __name__ == "__main__":
+    unittest.main()

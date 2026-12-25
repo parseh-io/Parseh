@@ -121,6 +121,40 @@ class Schema(unittest.TestCase):
         finally:
             shutil.rmtree(d)
 
+    def test_the_stamp_moves_with_the_compile_code_itself(self):
+        # the coordinator, 12-25: a grown lexicon kept heads compiled by older code under an unchanged rules=27 (en-fa
+        # «he»: نر, نَام on noun senses today's code compiles empty). The stamp reads the compile code, so no number
+        # needs remembering: glosslexicon.py and every lib module it imports
+        import tempfile, shutil
+        from unittest import mock
+        d = tempfile.mkdtemp()
+        try:
+            for f in os.listdir(LX.CODE_DIR):
+                if f.endswith(".py"):
+                    shutil.copy(os.path.join(LX.CODE_DIR, f), d)
+            with mock.patch.object(LX, "CODE_DIR", d):
+                LX._code_digest.cache_clear()
+                before = LX.sources_stamp("fa", "en")
+                self.assertIn("code=", before)
+                read = LX.compile_code()
+                for m in ("glosslexicon.py", "glossline.py", "lookup.py", "owndict.py", "glossunits.py"):
+                    self.assertIn(m, read)
+                for m in ("glossline.py", "glosslexicon.py"):
+                    with open(os.path.join(d, m), "a") as f:
+                        f.write("\n# a change\n")
+                    LX._code_digest.cache_clear()
+                    after = LX.sources_stamp("fa", "en")
+                    self.assertNotEqual(before, after, m)
+                    before = after
+                other = next(f for f in sorted(os.listdir(d)) if f.endswith(".py") and f not in read)
+                with open(os.path.join(d, other), "a") as f:              # a module the compile never imports
+                    f.write("\n# a change\n")
+                LX._code_digest.cache_clear()
+                self.assertEqual(LX.sources_stamp("fa", "en"), before, other)
+        finally:
+            shutil.rmtree(d)
+            LX._code_digest.cache_clear()
+
     def test_a_head_by_its_text_and_a_senses_neighbours_are_read_by_an_index(self):
         # dict, 2026-12-24 (CORE-ORDER 26): "SELECT compiled, kind FROM head WHERE text = ?" (once per word compiled)
         # and "... FROM neighbour WHERE sense_id = ?" (once per sense read) scanned the whole table, which grows with
@@ -464,6 +498,21 @@ class Compile(unittest.TestCase):
         self.assertEqual(len(set(keys)), 10)                       # one question a word
         self.assertGreaterEqual(sum(k.startswith("r") for k in keys), 3)    # the rare band asked too
         self.assertEqual(got, again)
+
+    def test_an_english_dictionary_rebuilt_under_the_process_is_read_again(self):
+        # units' f490f5da found its caches keyed by language, never by the file; the English rows and the genders
+        # read from en.db are the same class here: rows added to en.db while the process runs are seen at once
+        self.assertEqual(LX._en_rows("trust", "it"), [])
+        self.assertIsNone(LX.gender("it", "fiducia"))
+        c = sqlite3.connect(os.path.join(lookup.DICT_DIR, "en.db"))
+        c.execute("INSERT INTO entry (id, headword, pos, sense) VALUES (30, 'trust', 'noun', 'confidence')")
+        c.execute("INSERT INTO translation (entry_id, line, heading, sense, lang, word, folded, tags) "
+                  "VALUES (30, 0, 0, 'confidence', 'it', 'fiducia', 'fiducia', 'feminine')")
+        c.commit()
+        c.close()
+        os.utime(os.path.join(lookup.DICT_DIR, "en.db"), ns=(1, 1))      # a rebuilt file: another stamp
+        self.assertEqual([r[3] for r in LX._en_rows("trust", "it")], ["fiducia"])
+        self.assertEqual(LX.gender("it", "fiducia"), "f")
 
     def test_a_verb_pivots_through_the_verbs_tables(self):
         # "to trust" goes into Italian by trust's verb rows (fidarsi), never the noun's (fiducia)

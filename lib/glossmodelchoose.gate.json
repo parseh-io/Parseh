@@ -1,0 +1,4 @@
+{
+  "about": "THE CHOOSER'S GATE (lib/glossmodelchoose.py): per pair (\"<text>-<gloss>\"), the model is asked only where the gap between the two shares' strengths is under this number. A pair not listed is asked wherever its shares differ. Empty until the gating curve is read (coordinator, 2026-12-25).",
+  "gap_under": {}
+}

@@ -84,7 +84,8 @@ def variants(code, word):
                     out.append((v, r["why"]))
     prov = b.get("provider") or ()
     for name in ([prov] if isinstance(prov, str) else prov):
-        fn = {"bilingual_forms": _bilingual_pairs, "unihan": _unihan}.get(name)
+        fn = {"bilingual_forms": _bilingual_pairs, "unihan": _unihan,
+              "accents": lambda c, w: _accented(c.split("-")[0].split(".")[0], w)}.get(name)
         for v, why in (fn(code, base) if fn else ()):
             if v not in seen:
                 seen.add(v)
@@ -200,3 +201,130 @@ def _bilingual_forms(code, word):
         _PAIRS.clear()
     _PAIRS[k] = [g for i, g in enumerate(got) if g[0] != word and g[0] not in [x[0] for x in got[:i]]]
     return _PAIRS[k]
+
+
+# THE ACCENTS (es, it, ca; the forms lane, 12-25; French read and left out: its landings were foreign words).  A form with an accent left off or mistyped (frances, perche,
+# cafe, perchè) is offered the headwords of the language's dictionaries -- the bilingual dict/<code>.db and every own
+# source -- whose letters agree once the vowels' accents are set aside, why "accent".  ONLY where the form as written
+# is in no dictionary of the language (a headword, a form row, an own entry, form or redirect): many accent pairs are
+# two words (a / à, mes / més, si / sí, e / è), and a word a dictionary holds is never offered as another.  ç and ñ
+# are letters, not accents.  The index holds only the accented headwords (and is built again when a file changed:
+# its stamp is each file's name, size, mtime and inode).
+_PLAIN = str.maketrans("àáâäèéêëìíîïòóôöùúûüÿ", "aaaaeeeeiiiioooouuuuy")
+_ACCENT_INDEX = {}
+
+
+def _plain(word):
+    return (word or "").casefold().translate(_PLAIN)
+
+
+def _accent_sources(code):
+    """[(path, kind, connection)]: the language's bilingual dictionary and its own sources, as installed."""
+    out = []
+    try:
+        import lookup
+        if lookup.available(code):
+            out.append((lookup.path_for(code), "engine", lookup._conn(code)))
+    except Exception:            # noqa: BLE001  no bilingual dictionary
+        pass
+    try:
+        import owndict
+        for x, c in owndict._open(code):
+            out.append((x.get("path") or owndict.path_for("%s.%s" % (code, x["key"])), "own", c))
+    except Exception:            # noqa: BLE001  no own source
+        pass
+    return [s for s in out if s[2] is not None]
+
+
+def _stamp(paths):
+    out = []
+    for p in paths:
+        try:
+            st = os.stat(p)
+            out.append((os.path.basename(p), st.st_size, st.st_mtime_ns, st.st_ino))
+        except (OSError, TypeError):
+            out.append((str(p), None))
+    return tuple(out)
+
+
+def _held(code, srcs, word):
+    """Is `word`, as written, in any dictionary of the language?"""
+    try:
+        import owndict
+        f = owndict.fold(word, code)
+    except Exception:            # noqa: BLE001
+        f = word.casefold()
+    for _p, kind, c in srcs:
+        try:
+            if kind == "engine":
+                if c.execute("SELECT 1 FROM entry WHERE headword = ? LIMIT 1", (word,)).fetchone() or \
+                        c.execute("SELECT 1 FROM form WHERE form = ? LIMIT 1", (word,)).fetchone():
+                    return True
+            elif any(c.execute("SELECT 1 FROM %s WHERE folded = ? LIMIT 1" % t, (f,)).fetchone()
+                     for t in ("entry", "form", "redirect")):
+                return True
+        except Exception:        # noqa: BLE001  a table it does not have
+            continue
+    return False
+
+
+def _index(code, srcs):
+    stamp = _stamp([p for p, _k, _c in srcs])
+    got = _ACCENT_INDEX.get(code)
+    if got is not None and got[0] == stamp:
+        return got[1]
+    idx = {}
+    for _p, kind, c in srcs:
+        sql = "SELECT headword FROM entry ORDER BY id" if kind == "engine" else "SELECT word FROM entry ORDER BY id"
+        try:
+            for (h,) in c.execute(sql):
+                k = _plain(h)
+                if k != (h or "").casefold():
+                    lst = idx.setdefault(k, [])
+                    if h not in lst:
+                        lst.append(h)
+        except Exception:        # noqa: BLE001
+            continue
+    _ACCENT_INDEX[code] = (stamp, idx)
+    return idx
+
+
+_RETYPE = set("àáèéìíòóùú")
+ACCENT_MIN = 4          # a shorter form is as often another language's word (ke, che, jim) as an accent lost
+
+
+def _keeps(word, head, umlaut_after=None):
+    """Every accent `word` is written with is on the same vowel of `head` (any accent: perchè is perché), none is
+    added to a form written with accents, and `head` is no name.  An accent written is meant: battè, appellé,
+    eclipsé are their verbs' forms, never batte, appelle, éclipse."""
+    w, h = word.casefold(), head.casefold()
+    if len(w) != len(h):
+        return False
+    if word[:1].isupper():
+        return False             # a capital: a name as often as a first word (Eugènie, Catón, Supermán)
+    # written with accents, or with a capital (a name as often as a sentence's first word: Irene, Allen, Angela):
+    # the accents written may be retyped, none added
+    marked = w != w.translate(_PLAIN) or word[:1].isupper()
+    for a, b in zip(w, h):
+        if a != a.translate(_PLAIN) and b == b.translate(_PLAIN):
+            return False
+        if a != b and a != a.translate(_PLAIN) and not (a in _RETYPE and b in _RETYPE):
+            return False         # only the acute and the grave are typed for each other (perchè); ü is not ú
+        if marked and a == a.translate(_PLAIN) and b != b.translate(_PLAIN):
+            return False         # pénétre is not pénétré
+    if umlaut_after is not None:
+        for i, (a, b) in enumerate(zip(w, h)):
+            if b == "ü" and a != b and (i == 0 or h[i - 1] not in umlaut_after):
+                return False     # the language writes ü only there (es güe, güi; ca also qü): freqüentemente is not
+    return not head[:1].isupper()        # a name keeps its own spelling (Neville, Romeo): never offered
+
+
+def _accented(code, word):
+    """[(headword, "accent")] for `word` with its accents set aside, where no dictionary holds `word` as written."""
+    if len(word or "") < ACCENT_MIN:
+        return []
+    srcs = _accent_sources(code)
+    if not srcs or _held(code, srcs, word):
+        return []
+    after = _block(code).get("umlaut_after")
+    return [(h, "accent") for h in _index(code, srcs).get(_plain(word), ()) if h != word and _keeps(word, h, after)]

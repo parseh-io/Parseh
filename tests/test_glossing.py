@@ -25,6 +25,7 @@ for _p in (os.path.join(ROOT, "lib"), os.path.join(ROOT, "tests")):
 import corpus                 # noqa: E402
 import glosslevels            # noqa: E402
 import glosslexicon as LX     # noqa: E402
+from installed import needs_dictionaries, needs_git, needs_lexicon, needs_writer      # noqa: E402
 import glossing as G          # noqa: E402
 import lookup                 # noqa: E402
 import wordpack               # noqa: E402
@@ -424,6 +425,7 @@ class OnTheInstalledDictionary(unittest.TestCase):
         # units name نمی‌خورد, می‌رسید "he, she, present or past continuous" where no verb beside settles it; the
         # sentence's translation does (fa-en 118 "It seemed difficult": the note was "you (pl.), present or he, she,
         # past continuous"): the note, the composed gloss and the model's question take the one form it reads
+        needs_dictionaries(self, "en", "fa")
         def note(s, t, lemma):
             r = G.read_sentence("fa", "en", s, [[0, len(s)]], levels=["dictionary", "analyzer"],
                                 context={"translation": t} if t is not None else None)
@@ -455,6 +457,7 @@ class OnTheInstalledDictionary(unittest.TestCase):
         # dict's translation-table heads joined wrongly (نمایش دادن "flaunt" in "was screened"): a table head is kept
         # only where a translation of the sentence holds every word of one of its meanings, by lemma ("seemed":
         # seem); else it is read as its words; with no translation at all it is never joined
+        needs_dictionaries(self, "en", "fa")
         import tableheads
         keep = tableheads.TABLE_HEADS
         tableheads.TABLE_HEADS = True
@@ -480,6 +483,7 @@ class OnTheInstalledDictionary(unittest.TestCase):
     def test_a_table_meaning_is_matched_through_hyphens_possessives_and_contractions(self):
         # dict's German run: three refusals were the matcher's (nonrenewable / non-renewable, eat one's fill / ate his
         # fill, can't wait / couldn't wait)
+        needs_dictionaries(self, "de", "en")
         from unittest import mock
         for m, t in (("nonrenewable", "It is a non-renewable resource."), ("eat one's fill", "He ate his fill."),
                      ("can't wait", "She couldn't wait any longer."), ("to look after oneself", "He looks after himself."),
@@ -494,6 +498,7 @@ class OnTheInstalledDictionary(unittest.TestCase):
         # «آنگاه به سوی پروفسور مک‌گونگال و هاگرید بازگشت.»: a name of a sign stands in its own sound (Mekgungāl, by
         # its title); since the ruling of 2026-12-24 (SOUND_NEVER_MEANING) a word nothing explains and no sign
         # makes a name says nothing ("porofosor" is no meaning), and a name the translation says is heard (Hagrid)
+        needs_dictionaries(self, "en", "fa")
         s = "آنگاه به سوی پروفسور مک‌گونگال و هاگرید بازگشت."
         en = G.read_sentence("fa", "en", s, [[0, len(s)]], levels=["dictionary", "analyzer"])["chunks"][0]["en"]
         self.assertIn("Mekgungāl", en)
@@ -507,6 +512,7 @@ class OnTheInstalledDictionary(unittest.TestCase):
         # the owner, 2026-12-24: "a book should keep a own list of names and reuse it across that book" -- the
         # translator wrote Hagrid twice and Haggard once (fa-en 108): Hagrid everywhere in that book, with no
         # translation too; a word the book repeats and no dictionary has is a name by that sign
+        needs_dictionaries(self, "en", "fa")
         units = [{"key": "k%d" % n, "address": {}, "sentence": s, "chunks": [{"j": 0, "fa": s, "span": [0, len(s)],
                                                                           "todo": True}]}
                  for n, s in enumerate(("هاگرید آمد.", "هاگرید رفت.", "هاگرید خندید."))]
@@ -534,6 +540,7 @@ class OnTheInstalledDictionary(unittest.TestCase):
     def test_a_grammar_word_takes_the_meaning_the_translation_confirms_before_the_lists_word(self):
         # fa-en 87 «بعد با حالت» "after with the state", the translation "And then I'd say it": glossphrase's one
         # word (بعد after, دیگر other) is a fallback; a listed meaning the translation confirms comes first
+        needs_dictionaries(self, "en", "fa")
         s = "بعد با حالت شمرده و بلند می‌گفتم"
         r = G.read_sentence("fa", "en", s, [[0, len(s)]], levels=["dictionary", "analyzer"],
                             context={"translation": "And then I'd say it out loud"})
@@ -582,6 +589,7 @@ class OnTheInstalledDictionary(unittest.TestCase):
         # fa-en 24 «اصلا به‌کلی» "not at all completely", the translation "I had completely forgotten": nothing
         # negates the sentence, so "not at all" gives way to "at all"; دیگر beside a negated verb (نمی‌کرد, the
         # endings' negative) is "anymore", where it stands alone "other"
+        needs_dictionaries(self, "en", "fa")
         s = "من اصلا به‌کلی فراموش کرده بودم."
         r = G.read_sentence("fa", "en", s, [[0, len(s)]], levels=["dictionary", "analyzer"],
                             context={"translation": "I had completely forgotten."})
@@ -596,6 +604,7 @@ class OnTheInstalledDictionary(unittest.TestCase):
     def test_the_parses_part_of_speech_beats_a_sense_with_none_and_the_line_gives_a_missing_sound(self):
         # fa-en 95 «دایم چشم به‌راه» "permanent waited": the own dictionary's first line of دایم has no part of
         # speech ("permanent"), the parse says ADV, and the adverb's "always" is listed; its head sound is under دائم
+        needs_dictionaries(self, "en", "fa")
         s = "دراین اطاق که هردم برای من تنگ‌تر و تاریک‌تر از قبر می‌شد دایم چشم به‌راه زنم بودم؛ ولی او هرگز نمی‌آمد."
         r = G.read_sentence("fa", "en", s, None, levels=["dictionary", "analyzer"])
         self.assertEqual(next(w for w in r["words"] if w["lemma"] == "دایم")["equivalent"], "always")
@@ -604,6 +613,7 @@ class OnTheInstalledDictionary(unittest.TestCase):
     def test_the_pieces_of_a_join_no_dictionary_lists_are_marked_one_unit(self):
         # fa-en 119 «دست کردم»: units join دست + کردن, no dictionary has دست کردن; its pieces are read alone and
         # marked `joined`, for the writer to be told they are one unit with no listed meaning
+        needs_dictionaries(self, "en", "fa")
         s = "دست کردم جیبم کرایۀ کالسکه‌چی را بپردازم، دوقران و یک‌عباسی بیشتر توی جیبم نبود."
         r = G.read_sentence("fa", "en", s, [[0, 8], [9, len(s)]], levels=["dictionary", "analyzer"])
         self.assertEqual([w.get("joined") for w in r["words"][:3]], ["دست کردن", "دست کردن", None])
@@ -611,6 +621,7 @@ class OnTheInstalledDictionary(unittest.TestCase):
     def test_a_composed_gloss_has_no_label_of_ours_and_keeps_a_compound_nouns_plural(self):
         # fa-en 45, 74 "… self (obj.)"; 103 «چوب‌دستی‌های» "walking stick": the label is no English, the endings'
         # plural is said on the compound's last word
+        needs_dictionaries(self, "en", "fa")
         r = G.read_sentence("fa", "en", "او کتاب را خواند.", None, levels=["dictionary", "analyzer"])
         self.assertNotIn("(obj.)", r["chunks"][0]["en"])
         r = G.read_sentence("fa", "en", "وسط همه‌ی چوب‌دستی‌های اولیواندر", None, levels=["dictionary", "analyzer"])
@@ -619,6 +630,7 @@ class OnTheInstalledDictionary(unittest.TestCase):
     def test_a_pronoun_the_object_marker_follows_is_said_as_an_object_and_the_marker_takes_no_sense(self):
         # fa-en 89 «دیگر او را»: "him", never "he" (the marker unsaid in the meaning line still marks the object);
         # 50, 102: را is a label of ours, never its dictionary sense "about"
+        needs_dictionaries(self, "en", "fa")
         r = G.read_sentence("fa", "en", "دیگر او را زندانی نمی‌کردند.", None, levels=["dictionary", "analyzer"],
                             context={"translation": "They no longer imprisoned him."})
         self.assertRegex(r["chunks"][0]["en"], r"\bhim\b")
@@ -630,6 +642,8 @@ class OnTheInstalledDictionary(unittest.TestCase):
     def test_an_unconfirmed_grammar_word_is_offered_to_the_writer_with_its_senses(self):
         # fa-en 129 «دیگر همه‌چیز»: nothing confirms a sense of دیگر; the arm says no word of ours ("other") and
         # gives the writer the listed senses
+        needs_dictionaries(self, "en", "fa")
+        needs_writer(self)
         with mock.patch.object(G, "GRAMMAR_TO_WRITER", True), mock.patch.object(G, "_ask_writing",
                                                                                lambda *a: (a[4], a[5])):
             r = G.read_sentence("fa", "en", "دیگر همه‌چیز تمام شد.", None,
@@ -643,6 +657,7 @@ class OnTheInstalledDictionary(unittest.TestCase):
     def test_a_gloss_against_the_verbs_endings_is_composed_from_the_chunks_own_words(self):
         # fa-en 25 «انداخته اند؟» (they, perfect): never the translation's "have we been thrown?" nor its borrowed
         # "been thrown", whether a span or a composed gloss carries it
+        needs_dictionaries(self, "en", "fa")
         s = "چرا ما را به این زندان مرگ انداخته اند؟"
         i = s.index("انداخته")
         tr = "Why have we been thrown into this prison of death?"
@@ -686,6 +701,7 @@ class OnTheInstalledDictionary(unittest.TestCase):
     def test_a_dictionary_word_the_books_translations_spell_as_one_name_is_a_name_of_that_book(self):
         # fa-en 134 ران: "thigh" in the dictionary, Ron in harry-potter-1; at least 3 sentences, 2 in 3 of its
         # uses, and once capitalised away from a sentence's start
+        needs_dictionaries(self, "en", "fa")
         S = ["ران گفت نه.", "هری و ران رفتند.", "ران خندید.", "ران خسته بود.", "ران آمد.", "پای ران درد می‌کرد."]
         T = ["Ron said no.", "Harry and Ron went.", "Ron laughed.", "Ron was tired.", "Ron came.", "His thigh hurt."]
         units = [{"sentence": x, "key": str(i), "chunks": []} for i, x in enumerate(S)]
@@ -725,6 +741,126 @@ class OnTheInstalledDictionary(unittest.TestCase):
         self.assertEqual(G.book_names("fa", "en", [{"sentence": x, "key": str(i), "chunks": []} for i, x in
                                                    enumerate(S3)], translation=dict(zip(S3, T3)), region=[]).get("رون"),
                          "Ron")
+
+    def test_the_grammar_rule_never_gives_a_name_an_entry(self):
+        # grammar's NameNoEntry (ca «si en Tom»: en + Tom tagged a function word took "tome" under GRAMMAR_VOC): the
+        # rule is never asked for a word the engine calls a name; a function word that is no name keeps it
+        u = {"kind": "word", "lemma": "Tom", "words": ["en", "Tom"], "span": [9, 15]}
+        w = lambda chose: {"unit": u, "lemma": "Tom", "upos": "DET", "equivalent": "", "endings": [], "sound": "",
+                           "senses_any": [{"text": "tome"}], "voc_rule": {"gloss": None, "base": None, "label": ""},
+                           "evidence": {"chose": chose}}
+        self.assertEqual(G._voc("ca", w("name"), ""), "")
+        self.assertEqual(G._voc("ca", w("none"), ""), "\\dw{Tom}{} tome")
+
+    def test_a_number_stays_in_the_line_as_written_and_gets_no_entry(self):
+        # the names measure (2026-12-25): with NAMES_BY_SIGN a digit is no name any more, and «如果一个人有11只羊» lost
+        # its 11 ("be but caprine"; both readers: wrong); a number is said as written, with no vocabulary entry
+        needs_dictionaries(self, "zh", "en")
+        for s in ("如果一个人有11只羊。", "预定于 11 月 6 日推出。"):
+            c = G.read_sentence("zh", "en", s, [[0, len(s)]], levels=["dictionary"])["chunks"][0]
+            self.assertIn("11", c["en"], s)
+            self.assertNotIn("\\dw{11}", c["voc"], s)
+        # its edges (the coordinator): Persian or Arabic digits into English as 12; a time or a date with its
+        # separators kept whole; a number with a letter glued on (2006م) or written in characters (十一) is no number
+        number = lambda code, s: [s[w["span"][0]:w["span"][1]] for w in G.read_sentence(
+            code, "en", s, [[0, len(s)]], levels=["dictionary"])["words"] if w["evidence"]["chose"] == "number"]
+        needs_dictionaries(self, "fa", "en")
+        s = "او ۱۲ کتاب دارد."
+        self.assertIn("12", G.read_sentence("fa", "en", s, [[0, len(s)]], levels=["dictionary"])["chunks"][0]["en"])
+        self.assertEqual(number("fa", "ساعت 10:30 است."), ["10:30"])
+        self.assertEqual(number("zh", "他有十一只羊。"), [])
+        needs_dictionaries(self, "ar", "en")
+        self.assertEqual(number("ar", "وُلد في 2006م."), [])
+
+    def test_a_chosen_sense_says_where_in_which_dictionary_it_stands(self):
+        # pages' keep-list (2026-12-25): a stored word keeps its sense by source, entry and line -- the id is this
+        # lexicon's row, renumbered when a head is compiled again and different on every install
+        needs_dictionaries(self, "fa", "en")
+        import glosslexicon
+        w = G.read_sentence("fa", "en", "کتاب خوبی است.", [[0, 14]], levels=["dictionary"])["words"][0]
+        row = next(s for s in glosslexicon.senses("fa", "en", w["lemma"]) if s["id"] == w["sense"]["id"])
+        self.assertEqual((w["sense"]["source"], w["sense"]["entry"], w["sense"]["line"]),
+                         (row["origin"], row["entry"], row["line"]))
+
+    def test_a_grammar_word_a_digit_or_a_common_word_is_no_name_of_the_book_by_repetition(self):
+        # the coordinator, 2026-12-25: repetition is no name's evidence on its own.  A grammar word of the language is
+        # never a name of the book, whether a name of several words holds it (Catalan «en Tom»: the article) or the
+        # dictionary has no entry for it (Spanish «tus»); a digit never (Chinese 9); a word with a common meaning is
+        # no name on units' guess and repetition alone (دیگران «others»); a list handed in keeps none of them
+        needs_dictionaries(self, "ca", "es", "zh", "fa")
+
+        def units(S):
+            return [{"key": "s%d" % k, "address": {}, "sentence": s,
+                     "chunks": [{"j": 0, "fa": s, "span": [0, len(s)], "todo": True}]} for k, s in enumerate(S)]
+        S = ["En Tom va arribar tard.", "Ahir vaig parlar amb en Tom.", "La Maria i en Tom són amics."]
+        ca = G._repeated_names("ca", None, units(S))
+        self.assertIn("Tom", ca)
+        self.assertFalse({"en", "la"} & {x.casefold() for x in ca}, ca)
+        self.assertNotIn("En", G.book_names("ca", "en", units(S), translation=dict.fromkeys(S, ""),
+                                            region=["En", "Tom"]))
+        self.assertNotIn("tus", G._repeated_names("es", None, units(["Dame tus libros.", "¿Dónde están tus llaves?"])))
+        self.assertNotIn("9", G._repeated_names("zh", None, units(["我有9个苹果。", "他有9本书。"])))
+        self.assertNotIn("دیگران", G._repeated_names("fa", None, units(["دیگران آمدند.", "دیگران رفتند.",
+                                                                          "او با دیگران حرف زد."])))
+
+    def test_a_true_name_that_is_also_a_common_word_stays_a_name_on_a_sure_sign(self):
+        # تام (تا + م by the dictionary) is Tom where the translation says Tom; Rose, a flower, is a name where it
+        # stands capitalised inside the sentence
+        needs_dictionaries(self, "fa", "en")
+
+        def units(S):
+            return [{"key": "s%d" % k, "address": {}, "sentence": s,
+                     "chunks": [{"j": 0, "fa": s, "span": [0, len(s)], "todo": True}]} for k, s in enumerate(S)]
+        S = ["تام به خانه آمد.", "من تام را دیدم."]
+        T = ["Tom came home.", "I saw Tom."]
+        self.assertIn("تام", G._repeated_names("fa", None, units(S), dict(zip(S, T)), "en"))
+        self.assertIn("Rose", G._repeated_names("en", None, units(["Then Rose said hello.", "We saw Rose today."]),
+                                                None, "fa"))
+
+    def test_a_book_spells_a_name_only_by_a_close_sound_a_capital_inside_and_a_second_witness(self):
+        # the coordinator, 2026-12-25 (Persian lists held عیسی "Israel", قرون "Charlemagne"): a spelling holds the
+        # name's consonants and adds at most max(1, half their number) of its own (isā is no Israel; lī is Lee); a
+        # capital first in its sentence is no witness unless the book writes it capitalised inside a sentence too;
+        # a spelling given once is kept only where the second translator gives it too, else none
+        needs_dictionaries(self, "fa", "en")
+
+        def units(S):
+            return [{"key": "s%d" % k, "address": {}, "sentence": s,
+                     "chunks": [{"j": 0, "fa": s, "span": [0, len(s)], "todo": True}]} for k, s in enumerate(S)]
+        with mock.patch.object(G, "_second_spellings", lambda *a: {}):
+            S = ["عیسی آمد.", "او عیسی را دید."]
+            self.assertNotIn("عیسی", G.book_names("fa", "en", units(S), translation=dict(zip(S, [
+                "Israel came.", "He saw Israel."])), region=["عیسی"]))
+            S = ["لی آمد.", "او لی را دید."]
+            self.assertEqual(G.book_names("fa", "en", units(S), translation=dict(zip(S, [
+                "Lee came.", "He saw Lee."])), region=["لی"]).get("لی"), "Lee")
+            S = ["زرتپرت آمد.", "زرتپرت رفت."]
+            self.assertNotIn("زرتپرت", G.book_names("fa", "en", units(S), translation=dict(zip(S, [
+                "Zartopart came.", "He left."])), region=["زرتپرت"]), "a capital only at a sentence's head")
+            S = ["زرتپرت آمد.", "او زرتپرت را دید."]
+            T = dict(zip(S, ["He came.", "He saw Zartopart."]))
+            self.assertNotIn("زرتپرت", G.book_names("fa", "en", units(S), translation=T, region=["زرتپرت"]),
+                             "given once, by one translator")
+        with mock.patch.object(G, "_second_spellings", lambda c, g, u, names, L: dict(names)):
+            self.assertEqual(G.book_names("fa", "en", units(S), translation=T, region=["زرتپرت"]).get("زرتپرت"),
+                             "Zartopart", "given once, and the second translator gives it too")
+
+    def test_with_no_dictionary_of_the_language_repetition_names_nothing(self):
+        # eval-a's tool read Turkish as Persian: every word found no entry, so every repeated word was a "name" (ve
+        # "We", ile "Ali"); with no dictionary of the language installed the pass makes no list by repetition, and
+        # in a cased script a word written small is no name in any case
+        needs_dictionaries(self, "fa")
+        import lookup
+        S = ["Bu sene onu gördüm ve ona dair bir şey söyledim.", "Ali ile geldim ve onu gördüm.",
+             "Bu sene ne dedi ve ne yaptı?"]
+        units = [{"key": "s%d" % k, "address": {}, "sentence": s,
+                  "chunks": [{"j": 0, "fa": s, "span": [0, len(s)], "todo": True}]} for k, s in enumerate(S)]
+        got = G._repeated_names("fa", None, units)
+        self.assertFalse({"ve", "onu", "sene", "bu"} & {x.casefold() for x in got}, got)
+        import glosslevels
+        with mock.patch.dict(glosslevels.PROBES, bilingual=lambda *a: False, own=lambda *a: False):
+            self.assertFalse(G._has_dictionary("fa"))
+            self.assertEqual(G._repeated_names("fa", None, units), [])
 
     def test_the_parses_features_decide_a_pronouns_meaning_before_any_count(self):
         # de-en 3.3 «fragte er ihn» "ask it it" -> he asked him; 147.0 «Er trug» "it wore"; 78.1 «hatte sich»
@@ -842,6 +978,7 @@ class OnTheInstalledDictionary(unittest.TestCase):
     def test_a_word_standing_as_itself_in_a_gloss_of_its_own_script_is_spelt_not_sounded(self):
         # en-tr 67 «ˈbruərz çok anlatmak mektubu», 97 «ˈwɑrən smɪθ»: English into Turkish shares its script, so
         # a word that stands as itself stands by its spelling, never by its sound in IPA
+        needs_dictionaries(self, "en", "tr")
         for s, c, t, want in (("Brewer’s very generously worded letter.", "Brewer’s very generously worded letter.",
                                "Brewer'ın mektubu çok cömertçe yazılmış.", "Brewer"),
                               ("Warren Smith,” he said, “where we will teach you to rest.”", "Warren Smith,”",
@@ -858,6 +995,7 @@ class OnTheInstalledDictionary(unittest.TestCase):
     def test_an_english_auxiliary_of_several_words_takes_its_table_word(self):
         # entext's periphrastic(): "used to" is one auxiliary, its table word «eskiden» final -- never the vote's
         # «alışkın» (accustomed) that the translation happens to hold (en-tr 9, 138: «kalkış» for "going to")
+        needs_dictionaries(self, "en", "tr")
         import glossphrase
         if not hasattr(glossphrase, "periphrastic"):
             self.skipTest("no periphrastic() in glossphrase")
@@ -906,6 +1044,7 @@ class OnTheInstalledDictionary(unittest.TestCase):
         # de-en (58eb337a -> b875b8a4) four spans lost to a part: 23.2 «alle» "all and sundry" (WHOLE_MEANING),
         # nachlaufen's one sense "to run after" said as "follow" (ONLY_SENSE), 120.0 sein "to be" claimed by
         # nothing, its "be" a small word (VERB_CLAIMED)
+        needs_dictionaries(self, "de", "en")
         for s, c, t, want in (
                 ("Ich werde nicht müde werden, Ihnen auf allen Ihren Wegen nachzulaufen.",
                  "Ihnen auf allen Ihren Wegen nachzulaufen.",
@@ -941,6 +1080,7 @@ class OnTheInstalledDictionary(unittest.TestCase):
     def test_an_x_shodan_without_its_own_entry_is_its_x_kardan_made_passive(self):
         # units 96634926: مجبور شدن, no entry of its own, beside مجبور کردن «to force» (passive_of): "was forced",
         # never مجبور "forced" + شدن "became" nor the کردن headword's active "to force"
+        needs_dictionaries(self, "en", "fa")
         self.assertEqual(G._passive("to turn off"), "to be turned off")
         self.assertIsNone(G._passive("silent"))
         r = G.read_sentence("fa", "en", "او مجبور شد برود.", None, levels=["dictionary", "analyzer"])
@@ -953,6 +1093,7 @@ class OnTheInstalledDictionary(unittest.TestCase):
     def test_english_into_another_script_spells_a_word_standing_as_itself_never_its_ipa(self):
         # en-fa 97 «ˈwɑrən smɪθ مذکور نه»: a name with no equivalent stood in by its IPA; in Persian, Arabic,
         # Hindi letters too it is written as the English writes it (Warren Smith), never ˈwɑrən
+        needs_dictionaries(self, "en", "fa")
         s = "Warren Smith,” he said, “where we will teach you to rest.”"
         c = "Warren Smith,”"
         r = G.read_sentence("en", "fa", s, [[0, len(c)], [len(c), len(s)]],
@@ -962,6 +1103,7 @@ class OnTheInstalledDictionary(unittest.TestCase):
 
     def test_english_into_another_script_takes_the_translations_spelling_of_a_name(self):
         # (a) en-fa 97: with a translation, the name is the translation's own Persian spelling, matched by sound
+        needs_dictionaries(self, "en", "fa")
         s = "Warren Smith,” he said, “where we will teach you to rest.”"
         c = "Warren Smith,”"
         r = G.read_sentence("en", "fa", s, [[0, len(c)], [len(c), len(s)]], levels=["dictionary", "analyzer"],
@@ -996,6 +1138,7 @@ class OnTheInstalledDictionary(unittest.TestCase):
     def test_a_closed_lists_word_the_translation_confirms_stays_a_meaning(self):
         # en-fr 75 «she said.» → «dit.», 95 «For there was» → «il y avait», 0 «my curiosity.» → «curiosité.»: the
         # list's word equal to the confirmed sense became a bare marker, and the span lost «elle», «Car», «ma»
+        needs_dictionaries(self, "en", "fr")
         for s, c, t, want in (
                 ("But he did not mean it, she said.", "she said.", "Mais il ne le pensait pas, dit-elle.", "elle"),
                 ("For there was in him a natural respect.", "For there was",
@@ -1022,6 +1165,7 @@ class OnTheInstalledDictionary(unittest.TestCase):
     def test_every_word_carries_its_language_and_every_candidate_for_the_span_rules(self):
         # the span lane's seams: w["code"], w["senses_any"] uncapped and as written (a grammar word returned with a
         # marker keeps its candidates: en-fr «my» mon / ma / mes), w["span_word"] on the vocabulary line
+        needs_dictionaries(self, "en", "fr")
         r = G.read_sentence("en", "fr", "my curiosity.", None, levels=["dictionary", "analyzer"])
         my = next(w for w in r["words"] if w["lemma"].casefold() == "my")
         self.assertEqual(my["code"], "en")
@@ -1048,6 +1192,7 @@ class OnTheInstalledDictionary(unittest.TestCase):
     def test_an_english_texts_words_reach_the_forms_lanes_apply_after_agree(self):
         # forms 2c701aca: agree stands down for there is / was where glossforms.apply serves the gloss language
         # (FORMS, APPLY), so apply must be called, once per sentence, after agree, with the page's chunks
+        needs_dictionaries(self, "en", "fr")
         import glossforms
         from unittest import mock
         seen = []
@@ -1126,7 +1271,7 @@ class OnTheInstalledDictionary(unittest.TestCase):
         got = [G.evidence_stored(c["evidence"])["en"].get("doubt") for c in r["chunks"]]
         if any(d is None or d.get("joint") != "whole" for d in got):
             self.skipTest("no division here (no translator)")
-        self.assertEqual([[x["with"] for x in d.get("links") or () if x["lemma"].startswith("rufen")] for d in got],
+        self.assertEqual([[x["with"] for x in d.get("links") or () if "rufen" in x["lemma"]] for d in got],   # rufen, or anrufen (units b98d8042)
                          [[[1]], [[0]]])
 
     def test_a_grammar_words_vocabulary_line_follows_the_never_gloss_list(self):
@@ -1140,12 +1285,14 @@ class OnTheInstalledDictionary(unittest.TestCase):
         import analyzer
         if not (analyzer.available("ca", syntax=True) and analyzer.available("de", syntax=True)):
             self.skipTest("no parse here")
-        self.assertFalse(G.GLOSSGRAMMAR or G.GRAMMAR_VOC, "both off by default")
+        self.assertFalse(G.GLOSSGRAMMAR, "the tables' marks off by default")
+        self.assertTrue(G.GRAMMAR_VOC, "the vocabulary rule on by default (the coordinator, 12-25)")
         voc = lambda code, s: G.read_sentence(code, "en", s, [[0, len(s)]], levels=["dictionary", "analyzer"])[
             "chunks"][0]["voc"]
         ca, de = "Quan arribis, no diguis res.", "Niemand kam, falls er nicht rief."
-        with mock.patch.object(G, "GLOSSGRAMMAR", True):
+        with mock.patch.object(G, "GLOSSGRAMMAR", True), mock.patch.object(G, "GRAMMAR_VOC", False):
             self.assertNotIn("\\dw{quan}", voc("ca", ca))            # the tables alone: no entry, as before
+        with mock.patch.object(G, "GLOSSGRAMMAR", True):
             with mock.patch.object(G, "GRAMMAR_VOC", True):
                 v_ca, v_de = voc("ca", ca), voc("de", de)
         self.assertIn("\\dw{quan}{} when", v_ca)
@@ -1155,10 +1302,28 @@ class OnTheInstalledDictionary(unittest.TestCase):
         self.assertNotIn("\\dw{er}", v_de)
         self.assertNotIn("\\dw{und}", v_de)
 
+    def test_the_vocabulary_rule_speaks_for_a_function_word_only_and_keeps_its_endings(self):
+        # the grammar lane's sample at 035c2122 (coordinator 12-24): the GRAMMAR_VOC line dropped the named endings and
+        # reached content words whose unit holds a clitic (ar جريمة with ب, fa دانستن with نمی): 24 entries, the old
+        # one better.  A content word's entry is built as before; a function word's keeps what was stripped
+        ends = [{"label": "ـها", "name": "plural", "key": "pl"}]
+        content = {"unit": {"kind": "word"}, "lemma": "دانستن", "equivalent": "to know", "endings": [
+            {"label": "نمی", "name": "negative present", "key": "neg"}],
+                   "voc_rule": {"gloss": None, "base": None, "label": ""}}
+        before = dict(content); before.pop("voc_rule")
+        self.assertEqual(G._voc("fa", content, "dānestan"), G._voc("fa", before, "dānestan"))
+        self.assertIn("\\textit{-نمی} negative present", G._voc("fa", content, "dānestan"))
+        function = {"unit": {"kind": "grammar"}, "lemma": "بعضی", "equivalent": "", "endings": ends,
+                    "voc_rule": {"gloss": "some", "base": None, "label": ""}}
+        self.assertEqual(G._voc("fa", function, "ba'zi"), "\\dw{بعضی}{ba'zi} some; \\textit{-ـها} plural")
+        self.assertEqual(G._voc("fa", dict(function, voc_rule=None), "ba'zi"), "")     # on the Never gloss list
+        self.assertEqual(G._voc("fa", {k: v for k, v in function.items() if k != "voc_rule"}, "ba'zi"), "")  # off
+
     def test_a_form_of_a_headword_with_marks_is_the_same_word(self):
         # a04284d9 (core): _same unaccented the headword BEFORE reading its forms, so «açmak» was asked as "acmak"
         # and none of its 977 forms were read (the span lane, 12-24); glossagree._is_form had the same order.  Now
         # one function, _form_of, reads the forms by the word as written first, then by the unaccented key
+        needs_dictionaries(self, "ca", "de", "es", "fr", "hi", "it", "tr")
         import glossagree
         rows = [("tr", "açmak", "açtı"), ("de", "öffnen", "öffnete"), ("fr", "écrire", "écrivit"),
                 ("es", "señalar", "señaló"), ("ca", "començar", "començà"), ("hi", "पढ़ना", "पढ़ा")]
@@ -1170,6 +1335,24 @@ class OnTheInstalledDictionary(unittest.TestCase):
             self.assertTrue(glossagree._is_form(g, a, b), (g, a, b))
             self.assertTrue(G._form_of(g, a, b), (g, a, b))
         self.assertTrue(G._same("it", "dire", "dìssi") or G._same("it", "dire", "dissi"))   # unaccented key kept
+
+    def test_a_sentence_read_twice_in_one_process_reads_the_same_and_a_name_has_no_ending(self):
+        # the grammar lane, fa 1442 (12-25): «-am my» after تام on the first read only. The endings read the sentence's
+        # words before units had kept the read that knows the translation's names (Tom), and found the name only
+        # on a later read of the same sentence
+        needs_dictionaries(self, "fa", "en")
+        import analyzer
+        if not analyzer.available("fa", syntax=True):
+            self.skipTest("no Persian parse here")
+        s = "پلیسها ساعتها اقامتگاه تام را گشتند، امّا نتوانستند چیزی بیابند."
+        c0 = "پلیسها ساعتها اقامتگاه تام را گشتند،"
+        spans = [[0, len(c0)], [len(c0) + 1, len(s)]]
+        ctx = {"translation": "The police searched Tom's residence for hours, but they couldn't find anything."}
+        read = lambda: G.read_sentence("fa", "en", s, spans, levels=["dictionary", "analyzer"], context=ctx)
+        first, second = read(), read()
+        tom = lambda r: [w.get("endings") for w in r["words"] if s[w["span"][0]:w["span"][1]] == "تام"]
+        self.assertEqual(tom(first), [[]], "a name has no ending (تام is Tom: no تا + -am)")
+        self.assertEqual(first["chunks"], second["chunks"])
 
     def test_every_language_with_marks_finds_its_headwords_forms(self):
         # the standing red for this class: per language whose headwords carry a mark before the last letter, a
@@ -1240,9 +1423,11 @@ class OnTheInstalledDictionary(unittest.TestCase):
             off = line(s, g, whole, t, forms=False)
             self.assertEqual(off[1], "span", (g, off))
             self.assertEqual(line(s, g, whole, t), off, g)
-        fa = line(s, "fa", whole, "ما توي آشپزخونه منتظرش بوديم")         # a composed line keeps the formed verb
-        self.assertEqual(fa[1], "composed")
-        self.assertIn("منتظر بودیم", fa[0])
+        fa_t = "ما توي آشپزخونه منتظرش بوديم"
+        fa = line(s, "fa", whole, fa_t)
+        self.assertEqual(fa[1], line(s, "fa", whole, fa_t, forms=False)[1], fa)   # the forms never move the source
+        if fa[1] == "composed":         # (which source the lexicon's state gives: composed on a grown lexicon, a
+            self.assertIn("منتظر بودیم", fa[0])     # span on a fresh one) a composed line keeps the formed verb
         self.assertEqual(line(s, "tr", whole, "Onu mutfakta bekledik.")[1],
                          line(s, "tr", whole, "Onu mutfakta bekledik.", forms=False)[1])
         ex = "There was a cat in the garden."                              # the existential stands, every line
@@ -1279,6 +1464,8 @@ class OnTheInstalledDictionary(unittest.TestCase):
     def test_under_joint_the_writer_is_asked_only_where_the_line_needs_it(self):
         # eval-a 12-24: with JOINT on the writer was asked for 325 chunks and one line of 150 was its answer; it is
         # asked now only where the share and the own step leave the chunk (unexpressed, refused), same lines
+        needs_dictionaries(self, "en", "fa")
+        needs_writer(self)
         import sys, types
         from unittest import mock
         s = "Most of the remaining women were quarrelling."
@@ -1350,6 +1537,7 @@ class OnTheInstalledDictionary(unittest.TestCase):
 
     def test_a_closed_class_takes_no_plural_ending(self):
         # de-en 23.2 «Ihren Wegen» "yous your ways", 90.6 «deren» "for whos": the endings' plural on a pronoun
+        needs_dictionaries(self, "en")
         for core in ("you", "who"):
             w = {"equivalent": core, "endings": [{"span": [0, 1], "piece": "", "name": "plural", "key": "plural"}],
                  "unit": {"kind": "word"}, "lemma": core, "upos": "PRON"}
@@ -1374,6 +1562,7 @@ class OnTheInstalledDictionary(unittest.TestCase):
     def test_a_span_says_the_chunks_verb_as_its_endings_name_it(self):
         # fa-en 25 «انداخته اند؟» "have we been thrown?" (they, active, perfect); 121 «دوست دارن» "loves" (they);
         # 49 «راه می‌افته» "has started" (a present)
+        needs_dictionaries(self, "en")
         def verb(*endings):
             return {"lemma": "x", "unit": {"kind": "word", "words": ["x"]}, "equivalent": "to x", "aux": None,
                     "endings": [{"key": k, "name": n} for k, n in endings], "evidence": {"chose": "sense"},
@@ -1393,6 +1582,7 @@ class OnTheInstalledDictionary(unittest.TestCase):
     def test_a_name_is_a_capitalised_translation_word_whose_consonants_agree_with_its_sound(self):
         # fa-en 40 «از خانواده‌های مشنگ» "from Ming families.": مشنگ (dumb; the book's Muggle) was made a name by its
         # letters being like "Ming"; a name's consonants agree with its sound (hāgrid ~ Hagrid), not merely near
+        needs_dictionaries(self, "en", "fa")
         for said, word in (("hāgrid", "Hagrid"), ("makgonagāl", "McGonagall"), ("flitvik", "Fleetwick"),
                            ("dādli", "Dudley"), ("suren", "Soren"), ("hermyun", "Hermione")):
             self.assertTrue(G._sound_agrees(said, word), (said, word))
@@ -1421,6 +1611,7 @@ class OnTheInstalledDictionary(unittest.TestCase):
     def test_how_never_contradicts_the_choice(self):
         # بود "to be (past)" was "nothing in the dictionaries": a grammar word or an auxiliary says it is one, a meaning
         # chosen by nothing but the dictionary says so in a reader's words
+        needs_dictionaries(self, "en", "fa")
         s = "هری آنجا بود."
         w = G.choose_at("fa", "en", s, [s.index("بود"), len(s) - 1], levels=["dictionary"])
         self.assertEqual(w["equivalent"], "to be")
@@ -1438,6 +1629,7 @@ class OnTheInstalledDictionary(unittest.TestCase):
     def test_the_word_as_written_before_a_peel(self):
         # چای "tea" never چا with no meaning; درود the greeting, never "to reap" by its verb; a verb's living form stays
         # the verb (کرد: did, never Kurd), and the translation still decides where it speaks
+        needs_dictionaries(self, "en", "fa")
         def at(s, word, lv=("dictionary",), ctx=None):
             return G.choose_at("fa", "en", s, [s.index(word), s.index(word) + len(word)], levels=list(lv), context=ctx)
         self.assertEqual(at("چای را خورد.", "چای")["equivalent"], "tea")
@@ -1454,6 +1646,7 @@ class OnTheInstalledDictionary(unittest.TestCase):
     def test_a_possessive_compound_in_the_learners_order(self):
         # the ezafe's name keeps its "of" and its head "the" (the book of Parviz, never "book Parviz"); a pronoun in
         # an ezafe is the head's possessive (my house); Turkish's owner said after what it owns, the case first
+        needs_dictionaries(self, "en", "fa", "tr")
         self.assertEqual(self.en("fa", "کتابِ پرویز")["en"], "the book of Parviz")
         self.assertEqual(self.en("fa", "خانه‌ی من")["en"], "my house")
         self.assertEqual(self.en("tr", "evin kapısına")["en"], "to the door of the house")
@@ -1461,6 +1654,7 @@ class OnTheInstalledDictionary(unittest.TestCase):
 
     def test_a_pronoun_in_its_object_form_and_the_reflexive(self):
         # after a preposition, or marked as the object: with us, from them; خودت yourself, never "self"
+        needs_dictionaries(self, "en", "fa")
         self.assertIn("with us", self.en("fa", "او با ما آمد.")["en"])
         self.assertEqual(self.en("fa", "برای شما و از آنها")["en"], "for you and from them")
         self.assertEqual(self.en("fa", "به خودت")["en"], "to yourself")
@@ -1469,10 +1663,12 @@ class OnTheInstalledDictionary(unittest.TestCase):
     def test_one_possessive_over_a_coordination(self):
         # پدر و مادرش: his father and mother, composed or with the translation's words (the borrowed "his
         # father" is never dropped beside the composed "his mother")
+        needs_dictionaries(self, "en", "fa")
         self.assertEqual(self.en("fa", "پدر و مادرش")["en"], "his father and mother")
         self.assertIn("father", self.en("fa", "به پدر و مادرش", "He wrote a letter to his father and mother.")["en"])
 
     def test_a_word_nothing_reads_is_left_out_and_the_chunk_weak(self):
+        needs_dictionaries(self, "en", "fa")
         c = self.en("fa", "او گلبپخ را دید.")
         self.assertEqual(re.findall(r"\b[A-Z]\w+", c["en"]), [])     # never its letters ("Gelbepx") as English
         self.assertTrue(c["evidence"]["weak"])
@@ -1480,6 +1676,7 @@ class OnTheInstalledDictionary(unittest.TestCase):
 
     def test_the_verb_never_lost_and_an_adverb_before_it(self):
         # a verb whose borrowed words would be only its person (they) keeps its own meaning
+        needs_dictionaries(self, "en", "fa", "tr")
         c = self.en("fa", "از مدرسه خارج شدند.", "Then they came out of the school.")
         self.assertRegex(c["en"], r"\b(came|exit|exited|left|went)\b")
         self.assertEqual(self.en("fa", "حالا باید")["en"], "now must")
@@ -1490,6 +1687,7 @@ class OnTheInstalledDictionary(unittest.TestCase):
 
     def test_the_catalan_past_as_the_units_name_it_now(self):
         # the merged units name va "3sg past" (the periphrasis known): still one past verb, never "went died"
+        needs_dictionaries(self, "ca", "en")
         en = self.en("ca", "La nena va trencar el got.")["en"]
         self.assertIn("broke", en)
         self.assertNotIn("went", en)
@@ -1497,6 +1695,7 @@ class OnTheInstalledDictionary(unittest.TestCase):
     def test_the_article_english_wants(self):
         # a bare subject, or an object marked as one (-I, را), is a known one; a name, a word with its own
         # possessive or determiner, and "something" take none
+        needs_dictionaries(self, "en", "fa", "tr")
         self.assertEqual(self.en("tr", "Doktor geldi.")["en"], "the doctor came.")
         self.assertEqual(self.en("tr", "Kapıyı açtım.")["en"], "I opened the door.")
         self.assertEqual(self.en("fa", "پسر آمد.")["en"], "the boy came.")
@@ -1506,6 +1705,7 @@ class OnTheInstalledDictionary(unittest.TestCase):
     def test_a_character_row_gives_no_sound(self):
         # ja.db's character rows hold "First grade kyōiku kanji" where a sound goes: never a sound; the lemma's other
         # entries say it (君 kimi, 庭 niwa, 猫 neko); a sound that is no reading is none
+        needs_dictionaries(self, "en", "ja")
         for lemma, sound in (("君", "kimi"), ("庭", "niwa"), ("猫", "neko")):
             self.assertEqual(G._head_sound("ja", lemma), sound)
         self.assertEqual(G._head_sound("ja", "車"), "kuruma")
@@ -1523,6 +1723,7 @@ class OnTheInstalledDictionary(unittest.TestCase):
     def test_the_working_samples_regressions(self):
         # #113: a modal with its verb a few words on (نمی‌تونن نقشه یا تابلو بخونن: cannot … read), never "does not
         # can"; #14: a participle units read as its own lemma before بود is the pluperfect (had stood up / got up)
+        needs_dictionaries(self, "en", "fa", "tr")
         def en(s, spans=None, lv=("dictionary", "analyzer")):
             return G.read_sentence("fa", "en", s, spans or [[0, len(s)]], levels=list(lv))["chunks"]
         got = en("گربه‌ها نمی‌تونن نقشه یا تابلو بخونن.")[0]["en"]
@@ -1549,6 +1750,7 @@ class OnTheInstalledDictionary(unittest.TestCase):
     def test_the_voc_line_says_what_its_meaning_is(self):
         # a compound verb's head has its sound, made of its words' own (گردن زدن gardan zadan); a verb's form is
         # never named beside a noun's meaning (درود "greeting", never "greeting (he, she, past)")
+        needs_dictionaries(self, "en", "fa")
         def voc(s):
             return G.read_sentence("fa", "en", s, [[0, len(s)]], levels=["dictionary"])["chunks"][0]["voc"]
         got = voc("او را گردن زدند.")
@@ -1653,6 +1855,7 @@ class OnTheInstalledDictionary(unittest.TestCase):
 
     def test_a_meaning_vulgar_in_every_sense_is_never_chosen_unless_the_translation_says_it(self):
         # آمدن: a bilingual source lists "to arrive / cum / to come"; the vocabulary line said "cum" (two readers)
+        needs_dictionaries(self, "en", "fa")
         s = "انگار همین دیروز بود که مامانت برای خریدن اولین چوب‌دستیش به اینجا اومده بود."
         t = "It seems like only yesterday that your mother came here to buy her first wand."
         w = G.choose_at("fa", "en", s, [s.index("اومده"), s.index("اومده") + len("اومده")],
@@ -1662,6 +1865,7 @@ class OnTheInstalledDictionary(unittest.TestCase):
 
     def test_the_writers_forms_on_the_installed_dictionaries(self):
         # units name the group on its participle (شده بود: he, she, pluperfect) and the progressive's verb
+        needs_dictionaries(self, "en", "fa", "it", "tr")
         self.assertEqual(self.en("fa", "ما نامه را نوشته بودیم.")["en"],         # (8): no label of ours inside
                          "we had written the letter." if G.COMPOSED_CLEAN else "we had written the letter (obj.).")
         from unittest import mock
@@ -1709,6 +1913,7 @@ class OnTheInstalledDictionary(unittest.TestCase):
 
     def test_a_span_takes_the_small_word_its_chunk_carries(self):
         # onu (him, its object ending), او را (him): the translation's pronoun just after the span goes with it
+        needs_dictionaries(self, "fa", "tr")
         self.assertEqual(self.chunks("tr", "Kapıyı açarken onu gördüm.", [[0, 14], [15, 26]],
                                      "While opening the door, I saw him.")[1], ("I saw him.", "span"))
         self.assertEqual(self.chunks("fa", "وقتی او را دیدم خندیدم.", [[0, 15], [16, 23]],
@@ -1719,6 +1924,7 @@ class OnTheInstalledDictionary(unittest.TestCase):
         # twice (came … came) goes to the chunk it completes, where chunk by chunk the first chunk's window swallowed
         # the second's; at dictionary level, with no sentence model's links; on by default since the ruling after
         # turn 11 (window mode); no translation, nothing
+        needs_dictionaries(self, "en", "tr")
         self.assertTrue(G.DIVIDE)
         self.assertEqual(G.DIVIDE_MODE, "window")
         keep = G.DIVIDE
@@ -1744,6 +1950,7 @@ class OnTheInstalledDictionary(unittest.TestCase):
         # 6.M.3: "volume" is no listed equivalent of kitap; the translator's own attribution (a plug-in aligner) and
         # the chunk translated alone both give it to Kitabı: two kinds, the piece is written and says why; one kind
         # alone (the attribution, the chunk alone saying something else) is not enough
+        needs_dictionaries(self, "en", "tr")
         import sys
         import types
         import glosstranslate
@@ -1816,6 +2023,7 @@ class OnTheInstalledDictionary(unittest.TestCase):
     def test_a_page_asks_each_translator_once(self):
         # the owner's speed item (2026-12-23): a page's sentences go to the second translator in one call, as to the
         # first, never one call a sentence; what each sentence reads is the same
+        needs_dictionaries(self, "en", "fa")
         import glosstranslate
         import translators
         asked = []
@@ -1838,6 +2046,8 @@ class OnTheInstalledDictionary(unittest.TestCase):
         # 6.L: glossmodel.compose writes a chunk still composed (where the writing model earned it); the written gloss
         # is kept only where every word of meaning in it is one the composed gloss, a unit's meanings or the
         # translation say ("opened the door" kept; "slammed the door" thrown, counted in WRITE_THROWN)
+        needs_dictionaries(self, "en", "tr")
+        needs_writer(self)
         import glossmodel
         said = []
         keep = (glossmodel.compose, G.WRITE)
@@ -2017,6 +2227,7 @@ class OnTheInstalledDictionary(unittest.TestCase):
     def test_a_second_translation_s_span_is_completed_too(self):
         # A2 needs no translation: a span the second translator gave is completed like the first's (fa-en 104: "the
         # mysteries" from quickmt lost its "to")
+        needs_dictionaries(self, "en", "tr")
         import glosstranslate
         keep = (glosstranslate.translate, glosstranslate.others, G.COMPLETE, G._complete_span)
         self.addCleanup(lambda: (setattr(glosstranslate, "translate", keep[0]), setattr(glosstranslate, "others", keep[1]),
@@ -2036,6 +2247,7 @@ class OnTheInstalledDictionary(unittest.TestCase):
     def test_an_idiom_keeps_its_own_entry_s_form_of_the_word_the_collections_chose(self):
         # fa-en 95 «دایم چشم به‌راه»: the collections' "waited" (a word as it stood in another sentence) beat the own
         # entry's "waiting"; the same English word, so the idiom's own entry gives its form. Another word stands.
+        needs_dictionaries(self, "fa")
         c = lambda t, w: {"eq": {"text": t}, "witnesses": w, "sense": {"n": 0}}
         best, own = c("waited", [("frequency", 2.0)]), c("waiting", [("unit", 1.0)])
         self.assertEqual(G._own_form({"kind": "idiom"}, best, [best, own])["eq"]["text"], "waiting")
@@ -2063,6 +2275,7 @@ class OnTheInstalledDictionary(unittest.TestCase):
     def test_a_sentence_reads_with_the_span_switches_on(self):
         # the first fa-en pass with A1's guards failed on every chunk (a loop name took the chunk's end): read a
         # sentence with every span switch on and keep each chunk's own text
+        needs_dictionaries(self, "en", "tr")
         import glosstranslate
         keep = (glosstranslate.translate, glosstranslate.others, G.EDGE_GROW, G.COMPLETE)
         self.addCleanup(lambda: (setattr(glosstranslate, "translate", keep[0]), setattr(glosstranslate, "others", keep[1]),
@@ -2139,6 +2352,7 @@ class OnTheInstalledDictionary(unittest.TestCase):
         # the written gloss spells otherwise is refused (the composed gloss stands).  B2: «بدعنق، written "Fuck," from
         # the translator's own "Fuck, I'm serious" where the chunk's unit means peeves: a word the learner's
         # dictionary labels vulgar in every sense is never written, spanned or offered unless a unit means it
+        needs_dictionaries(self, "en")
         tr = "Percy said angrily, \"Fuck, I'm serious. Hagrid and Hermione Granger know it.\""
         g = lambda w, us=(): G._written_guards("en", w, "", list(us), set(), None, "", tr)
         self.assertIn("a name", g("every Granjer"))
@@ -2190,6 +2404,7 @@ class OnTheInstalledDictionary(unittest.TestCase):
     def test_glossagree_s_kinds_confirm_a_piece(self):
         # 6.M.3 with pages' glossagree: "volume" agrees with kitap's listed "book" by `same` (alone enough), or by
         # two kinds of its own (defined and synonym); `defined` alone with nothing else is not enough
+        needs_dictionaries(self, "en", "tr")
         import glossagree
         import glosstranslate
         s = "Kitabı aldım."
@@ -2220,6 +2435,7 @@ class OnTheInstalledDictionary(unittest.TestCase):
         # 6.M.2: glossmodel.divide's answer ({"pieces", "left", "words", "chunk_of"}) read as an aligner: with the
         # chunk translated alone it is the second kind that writes "the volume"; an empty line is no evidence, and a
         # division not earned for the language is not asked
+        needs_dictionaries(self, "en", "tr")
         import glossmodel
         import glosstranslate
         s = "Kitabı aldım."
@@ -2272,6 +2488,7 @@ class OnTheInstalledDictionary(unittest.TestCase):
         # 6.M.1: the whole sentence's translation merges the chunk's verb away; translated clause by clause (units'
         # clauses, cut only at the chunks' boundaries) it says it, and the chunk takes its piece from there, naming
         # how it was made; with the pool off, it stays composed
+        needs_dictionaries(self, "en", "tr")
         import glosstranslate
         import glossunits
         s = "Kapıyı açtım ve kediyi gördüm."
@@ -2300,6 +2517,7 @@ class OnTheInstalledDictionary(unittest.TestCase):
     def test_the_pool_takes_sound_s_segmented_translation_only_where_its_meaning_is_kept(self):
         # step 5: glossscore.segmented (quickmt, the slash) as a pool member, kept only where glossscore.keeps says
         # ok; with no sentence model keeps answers ok None, and nothing is kept
+        needs_dictionaries(self, "en", "tr")
         import glossscore
         import glosstranslate
         import glossunits
@@ -2334,6 +2552,7 @@ class OnTheInstalledDictionary(unittest.TestCase):
     def test_a_second_translator_is_a_spans_witness(self):
         # the first translation merges the chunk's word away (no "him"); another translator's has it: the chunk takes
         # its span from that one, and says which; a span the two say alike is marked agreed
+        needs_dictionaries(self, "en", "tr")
         import glosstranslate
         said = {None: "While opening the door, I saw.", "quickmt": "While opening the door, I saw him."}
         keep = glosstranslate.translate, glosstranslate.others
@@ -2356,6 +2575,7 @@ class OnTheInstalledDictionary(unittest.TestCase):
     def test_the_translations_names_go_to_units(self):
         # units hears a Latin name of the translation in the sentence (Tom: تام): without it تام mid-sentence is
         # تا + م, "until my"
+        needs_dictionaries(self, "en", "fa", "tr")
         for s, t in (("دیروز تام آمد.", "Yesterday Tom came."), ("کتاب تام را خواندم.", "I read Tom's book.")):
             r = G.read_sentence("fa", "en", s, [[0, len(s)]], context={"translation": t},
                                 levels=["dictionary", "analyzer"])
@@ -2374,6 +2594,7 @@ class OnTheInstalledDictionary(unittest.TestCase):
     def test_a_grammar_word_says_its_name_never_a_sense(self):
         # units names the grammar words of Chinese and Japanese by what they do (的 of, 's; 了 done; は (topic));
         # the writer says that name, never a dictionary's sense (的 "bright", 了 "to end", は "what about")
+        needs_dictionaries(self, "en", "it", "ja", "zh")
         def en(c, s, g="en"):
             return G.read_sentence(c, g, s, [[0, len(s)]], levels=["dictionary"])["chunks"][0]["en"]
         for c, s, bad in (("zh", "我的书在桌子上。", "bright"), ("zh", "他吃了饭。", "end"), ("zh", "书被他拿走了。", "bedding"),
@@ -2386,6 +2607,7 @@ class OnTheInstalledDictionary(unittest.TestCase):
     def test_the_noun_making_endings(self):
         # Persian's ی that makes a noun of an adjective (key ness): smallness, never "the small"; a word whose own
         # entry is the noun keeps it (بلندی height); Italian says it "l'essere …"
+        needs_dictionaries(self, "en", "fa", "it")
         def en(s, g="en"):
             w = s.split()[0]
             got = G.read_sentence("fa", g, s, [[0, len(w)], [len(w) + 1, len(s)]],
@@ -2398,6 +2620,7 @@ class OnTheInstalledDictionary(unittest.TestCase):
         self.assertEqual(en("کوچکی او را دیدم.", "it"), "l'essere piccolo")
 
     def test_a_converb_says_its_subordinator(self):
+        needs_dictionaries(self, "en", "tr")
         self.assertEqual(self.en("tr", "Kapıyı sormadan açtı.")["en"], "opened the door without asking.")
         self.assertIn("while sleeping", self.en("tr", "Kediyi uyurken gördüm.")["en"])
         got = G.read_sentence("tr", "en", "Annem uyurken ben geldim.", [[0, 13], [14, 25]],
@@ -2407,6 +2630,7 @@ class OnTheInstalledDictionary(unittest.TestCase):
                                      "While opening the door, I saw him.")[0][0], "while opening the door")
 
     def test_a_turkish_pronoun_in_its_case_after_its_verb(self):
+        needs_dictionaries(self, "en", "tr")
         self.assertEqual(self.en("tr", "O geldi.")["en"], "he/she came.")
         self.assertEqual(self.en("tr", "Onu gördüm.")["en"], "I saw him/her.")
         self.assertEqual(self.en("tr", "Ona verdim.")["en"], "I gave to him/her.")
@@ -2416,6 +2640,7 @@ class OnTheInstalledDictionary(unittest.TestCase):
         # the borrowed words say a split word once (کرم‌خورده: worm-eaten, never "he has eaten … worm-eaten"); a
         # borrowed article stands alone (never "this these"); a borrowing of small words only never stands for a
         # word with a meaning (kuzu gibi "obediently", never "like")
+        needs_dictionaries(self, "fa", "tr")
         self.assertEqual(self.chunks("fa", "سه سیب کرم‌خورده", None, "three worm-eaten apples")[0][0],
                          "three worm-eaten apples")
         self.assertNotIn("this these", self.chunks("fa", "روی این صندلی‌های قرمز", None, "on these red chairs")[0][0])
@@ -2424,6 +2649,7 @@ class OnTheInstalledDictionary(unittest.TestCase):
 
     def test_the_verb_first_where_the_chunk_has_no_subject(self):
         # the object before the rest (filling grass into the feeders); a converb is no second verb
+        needs_dictionaries(self, "en", "tr")
         got = G.read_sentence("tr", "en", "Kutulara kitap koymak zor.", [[0, 20], [21, 25]],
                               levels=["dictionary", "analyzer"])["chunks"][0]["en"]
         self.assertTrue(got.startswith("to put book"), got)
@@ -2440,6 +2666,7 @@ class OnTheInstalledDictionary(unittest.TestCase):
     def test_a_unit_split_over_two_chunks_leaves_neither_empty(self):
         # گردن … زد over two chunks: the unit's meaning on its first chunk ("beheaded"), the verb's own form on the
         # second ("struck"), as an LLM writes it; never a chunk of a to-do sentence with no en
+        needs_dictionaries(self, "en", "fa")
         import glossunits
         s = "جلاد وزیر را گردن زد."
         a, b = s.index("گردن"), s.index("زد")
@@ -2493,6 +2720,31 @@ class DoubtStored(unittest.TestCase):
         flat = json.dumps(d, ensure_ascii=False)
         for gone in ("the door", "meanings", "per", "blamed", "text"):
             self.assertNotIn('"%s"' % gone, flat)
+
+    def test_the_shares_orphan_and_doubled_words_are_kept(self):
+        # lane A eb0db457: a chunk with an orphan is wrong or missing a word in 50 % of the reads (21 % without)
+        mem = json.loads(json.dumps(self.SHARE, ensure_ascii=False))
+        mem["share"]["doubt"].update(orphan=["door"], doubled=[], hidden=["has not spoken"])
+        d = G.doubt_stored(mem, [3, 5])
+        self.assertEqual((d["share"]["orphan"], d["share"]["doubled"], d["share"]["hidden"]),
+                         (["door"], [], ["has not spoken"]))
+        self.assertNotIn("orphan", G.doubt_stored(self.SHARE, [3, 5])["share"])   # absent: not known when written
+
+    def test_the_words_said_by_a_written_sense_alone_are_kept_by_their_place(self):
+        # dict 49380a57: written_sense, the words whose chosen equivalent's only proof is a written sense, keyed like
+        # certainty by the place in the words kept; absent: not known when written, [] none
+        mem = json.loads(json.dumps(self.SHARE, ensure_ascii=False))
+        mem["written_sense"] = [5, 9]
+        self.assertEqual(G.doubt_stored(mem, [3, 5])["written_sense"], [1])
+        mem["written_sense"] = []
+        self.assertEqual(G.doubt_stored(mem, [3, 5])["written_sense"], [])
+        self.assertNotIn("written_sense", G.doubt_stored(self.SHARE, [3, 5]))
+        words = [{"unit": {}, "evidence": {"proofs": p}} for p in (["written"], ["dictionary", "written"], [])]
+        import written
+        with mock.patch.object(written, "BESIDE_SOURCES", True):
+            self.assertEqual(G._written_sense(words, [0, 1, 2]), [0])
+        with mock.patch.object(written, "BESIDE_SOURCES", False):
+            self.assertIsNone(G._written_sense(words, [0, 1, 2]))
 
     def test_a_chunk_that_fell_back_and_one_the_division_did_not_make(self):
         d = G.doubt_stored({"joint": "fell back: no division"}, [])
@@ -2586,6 +2838,7 @@ class WritersForms(unittest.TestCase):
     def test_the_keys_that_are_no_form_are_said(self):
         # units' keys that name no verb form but a word's job: each is said by the composition, in every learner's
         # language the endings name (ness: smallness, l'essere piccolo; with: "with him"; grammar: its own name)
+        needs_dictionaries(self, "en", "it", "tr", "zh")
         import glossendings as E
         for g in ("en", "it"):
             for k in ("ness", "with"):
@@ -2604,6 +2857,7 @@ class WritersForms(unittest.TestCase):
         self.assertIn("with him/her", got)
 
     def test_the_writers_forms_in_english(self):
+        needs_dictionaries(self, "en")
         import glossphrase as P
 
         def say(name, base, gloss="en"):
@@ -2782,6 +3036,7 @@ class Phrase(unittest.TestCase):
     def test_a_learned_word_never_reaches_the_lexicon(self):
         # the owner, on the learned equivalent: "Keep it out". The word the translation and the chunk alone both give is
         # that chunk's en only: no lexicon row, no sense of the word, nothing a later chunk could take from memory
+        needs_dictionaries(self, "en", "fa")
         import glosslexicon
         real = G._learn_claims
 
@@ -2863,6 +3118,7 @@ class Phrase(unittest.TestCase):
 
     def test_units_and_groups_keep_inside_the_pages_chunks(self):
         # «portare a casa» across the page's cut: units and groups are given the chunks as bounds, no chunk is empty
+        needs_dictionaries(self, "en", "it")
         import glossunits
         s = "Puoi portare a casa il gioco da tavolo?"
         a, b = s.index("a casa"), s.index("il gioco")
@@ -3014,6 +3270,7 @@ class Phrase(unittest.TestCase):
 
     def test_a_negated_modal_can_is_cannot(self):
         # Mary non può essere: "cannot be", never "does not can be"
+        needs_dictionaries(self, "en", "it")
         w = self._rw
         words = [w("non", "", upos="ADV", kind="grammar", marker="not"),
                  w("potere", "to be able", ["3sg pres."], upos="AUX", surface="può"),
@@ -3113,6 +3370,7 @@ class Phrase(unittest.TestCase):
         self.assertEqual(G._english_order("fa", "en", [0, 1, 2, 3], words, parts), [0, 1, 2, 3], "no parse")
 
     def test_a_person_ending_of_its_own_says_the_subject(self):
+        needs_dictionaries(self, "en")
         self.assertEqual(G._phrase("en", self.w("to put", [("past", "past"), ("I", "I")], "VERB")), "I put")
         self.assertEqual(G._phrase("en", self.w("to put", [("past", "past"), ("I", "I")], "VERB", has_subject=True)),
                          "put", "a sentence that says its subject does not get it twice")

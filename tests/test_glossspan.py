@@ -405,10 +405,6 @@ class GrammarExplains(unittest.TestCase):
         self.assertFalse(ws[0].get("span_blamed"))
 
 
-if __name__ == "__main__":
-    unittest.main()
-
-
 class JudgeUnnamed(unittest.TestCase):
     """judge()'s doubt record: the content units no word of the share names, with their dictionary meanings
     (bilingual first, an own dictionary's definitions last), and "silent" where the share names none of them."""
@@ -427,3 +423,7 @@ class JudgeUnnamed(unittest.TestCase):
         self.assertEqual(got["unnamed"], [{"lemma": "kaşağı", "upos": "NOUN", "certainty": "parse",
                                            "meanings": [{"text": "currycomb", "source": "bilingual"},
                                                         {"text": "at kaşağısı", "source": "own"}]}])
+
+
+if __name__ == "__main__":
+    unittest.main()

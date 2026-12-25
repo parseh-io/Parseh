@@ -2267,5 +2267,232 @@ class WritingForReal(unittest.TestCase):
             self.assertTrue(set(line.split(":", 1)[1].split()) <= words, line)
 
 
+class Chooser(unittest.TestCase):
+    """THE CHOOSER (lib/glossmodelchoose.py): under JOINT, the measured model asked in both orders which share says a
+    chunk better.  No model runs: the model's file is a sparse stand-in of its pinned size on the memory disk, and the
+    letter it would give is a function of the question."""
+    S = "Most of the remaining women were quarrelling."
+    TR = "zzz qqq"
+
+    def setUp(self):
+        import glosslexicon
+        import glossing
+        import glossmodelchoose
+        self.G, self.C = glossing, glossmodelchoose
+        self.d = tempfile.mkdtemp(dir="/dev/shm" if os.path.isdir("/dev/shm") else None)
+        self.addCleanup(shutil.rmtree, self.d, True)
+        self.addCleanup(glossmodelchoose.close_all)
+        pin = glossmodelchoose.MEASURED[glossmodelchoose.DEFAULT]
+        os.makedirs(os.path.join(self.d, "glossmodel", "writing"))
+        self.model = os.path.join(self.d, "glossmodel", "writing", pin["file"])
+        with open(self.model, "wb") as f:
+            f.truncate(pin["size"])         # sparse: no room taken
+        for target, name, value in ((glosslexicon, "LEXICON_DIR", os.path.join(self.d, "lexicon")),
+                                    (glossmodel, "FOLDER", os.path.join(self.d, "glossmodel"))):
+            p = mock.patch.object(target, name, value)
+            p.start()
+            self.addCleanup(p.stop)
+        env = mock.patch.dict(os.environ, {"PARSEH_CHOOSE_MODEL": ""})
+        env.start()
+        self.addCleanup(env.stop)
+        self.asked = []
+
+    def letters(self, want):
+        """The stand-in model: the letter of the share `want` names (a share's text), or "A" always (want None)."""
+        def ask(path, text):
+            self.asked.append(text)
+            if want is None:
+                return "A"
+            a = text.split("\nA: \u201c", 1)[1].split("\u201d", 1)[0]
+            return "A" if a == want else "B"
+        return mock.patch.object(self.C, "_ask_letter", ask)
+
+    def read(self, nllb="the remaining women", quickmt="the other women", judge=None):
+        import sys as _sys
+        import types
+        fake = types.ModuleType("glossdistribute")
+        sh = lambda t, st: {"text": t, "stretches": [[0, len(t)]], "strength": st, "unexpressed": False,
+                            "texts": t.split()}
+        fake.distribute = lambda *x, **k: {"per": {"nllb": {"chunks": [sh(nllb, 0.8)]},
+                                                   "quickmt": {"chunks": [sh(quickmt, 0.6)]}},
+                                           "proposals": [{"provider": "nllb", "text": nllb, "stretches": [[0, 3]],
+                                                          "strength": 0.8, "agreed": False, "unexpressed": False}]}
+        patches = [mock.patch.dict(_sys.modules, {"glossdistribute": fake}), mock.patch.object(self.G, "JOINT", True),
+                   mock.patch.object(self.G, "JUDGE", judge is not None)]
+        if judge is not None:
+            patches.append(mock.patch.dict(self.G.__dict__, {"judge": judge}))
+        for p in patches:
+            p.start()
+        try:
+            c = self.G.read_sentence("en", "fa", self.S, [[0, len(self.S)]],
+                                     levels=["dictionary", "analyzer", "translator"],
+                                     context={"translation": self.TR})["chunks"][0]
+        finally:
+            for p in reversed(patches):
+                p.stop()
+        return c["en"].rstrip("."), self.G.doubt_stored(c["evidence"]["en"].get("doubt"),
+                                                       c["evidence"].get("words") or ())
+
+    def on(self):
+        return mock.patch.object(self.G, "CHOOSER", True)
+
+    def test_off_by_default_and_off_changes_nothing(self):
+        self.assertFalse(self.G.CHOOSER)
+        with self.letters("the other women"):
+            line, doubt = self.read()
+        self.assertEqual(line, "the remaining women")
+        self.assertNotIn("chooser", doubt["share"])
+        self.assertEqual(self.asked, [])
+
+    def test_off_the_stored_doubt_is_todays_byte_for_byte(self):
+        # core 12-25: with CHOOSER off no "chooser" key, and the stored doubt is the one the engine stored before the
+        # chooser existed (its module not even importable)
+        import sys as _sys
+        with self.letters("the other women"):
+            off = self.read()
+            with mock.patch.dict(_sys.modules, {"glossmodelchoose": None}):
+                before = self.read()
+        self.assertEqual(json.dumps(off, sort_keys=True, ensure_ascii=False),
+                         json.dumps(before, sort_keys=True, ensure_ascii=False))
+        self.assertNotIn("chooser", json.dumps(off[1]))
+
+    def test_the_gate_asks_only_where_the_strengths_are_close(self):
+        self.assertEqual(json.load(open(self.C.GATE))["gap_under"], {}, "asked everywhere until the curve is read")
+        g = os.path.join(self.d, "gate.json")
+        for x, asked in ((0.1, False), (0.3, True)):     # the two shares' strengths: 0.8 and 0.6
+            with open(g, "w") as f:
+                json.dump({"gap_under": {"en-fa": x}}, f)
+            self.C.close_all()
+            if os.path.exists(self.C.path_for("en", "fa")):
+                os.unlink(self.C.path_for("en", "fa"))
+            self.asked.clear()
+            with self.on(), mock.patch.dict(os.environ, {"PARSEH_CHOOSE_GATE": g}), self.letters("the other women"):
+                line, doubt = self.read()
+            self.assertEqual(bool(self.asked), asked, x)
+            self.assertEqual(doubt["share"]["chooser"]["asked"], asked, x)
+            self.assertEqual(line, "the other women" if asked else "the remaining women", x)
+
+    def test_one_order_asks_once_with_the_strengths_share_first(self):
+        with self.on(), mock.patch.dict(os.environ, {"PARSEH_CHOOSE_ORDERS": "1"}), self.letters("the other women"):
+            line, doubt = self.read()
+        self.assertEqual(len(self.asked), 1)
+        self.assertIn("\nA: \u201cthe remaining women\u201d", self.asked[0], "the strength's share listed first")
+        self.assertEqual(line, "the other women")
+        self.assertEqual(doubt["share"]["chooser"],
+                         {"asked": True, "agreed": None, "pick": "quickmt", "strength_pick": "nllb"})
+
+    def test_the_shares_last_prompt_is_a_setting_and_keeps_its_own_answers(self):
+        with self.on(), self.letters("the other women"):
+            self.read()
+        with self.on(), mock.patch.dict(os.environ, {"PARSEH_CHOOSE_PROMPT": "2"}), self.letters("the other women"):
+            self.asked.clear()
+            line = self.read()[0]
+        self.assertEqual(len(self.asked), 2, "a new question: asked again")
+        self.assertEqual(line, "the other women")
+        q = self.asked[0]
+        self.assertLess(q.index("The dictionary, word by word"), q.index("\nA: \u201c"), "the shares last")
+
+    def test_the_stored_keys_have_their_types(self):
+        d = self.G.doubt_stored({"joint": "whole", "spoke": "share", "share": {"provider": "nllb", "strength": 0.8},
+                                 "chooser": {"asked": 1, "agreed": 0, "pick": None, "strength_pick": "nllb",
+                                             "stray": object()}}, [])
+        self.assertEqual(d["share"]["chooser"], {"asked": True, "agreed": False, "pick": None, "strength_pick": "nllb"})
+        one = self.G.doubt_stored({"joint": "whole", "spoke": "share", "share": {"provider": "nllb", "strength": 0.8},
+                                   "chooser": {"asked": True, "agreed": None, "pick": "x", "strength_pick": "nllb"}}, [])
+        self.assertEqual(one["share"]["chooser"], {"asked": True, "agreed": None, "pick": "x", "strength_pick": "nllb"},
+                         "one order: agreed stays null")
+
+    def test_agreeing_orders_give_the_models_share(self):
+        with self.on(), self.letters("the other women"):
+            line, doubt = self.read()
+        self.assertEqual(line, "the other women")
+        self.assertEqual(doubt["share"]["chooser"],
+                         {"asked": True, "agreed": True, "pick": "quickmt", "strength_pick": "nllb"})
+        self.assertEqual(doubt["share"]["by"], "quickmt")
+        self.assertEqual(len(self.asked), 2)
+        firsts = [q.split("\nA: \u201c", 1)[1].split("\u201d", 1)[0] for q in self.asked]
+        self.assertEqual(sorted(firsts), ["the other women", "the remaining women"], "both orders asked")
+
+    def test_the_environment_turns_it_on(self):
+        with mock.patch.dict(os.environ, {"PARSEH_CHOOSER": "1"}), self.letters("the other women"):
+            self.assertEqual(self.read()[0], "the other women")
+
+    def test_orders_that_disagree_keep_the_strengths_share(self):
+        with self.on(), self.letters(None):
+            line, doubt = self.read()
+        self.assertEqual(line, "the remaining women")
+        self.assertEqual(doubt["share"]["chooser"],
+                         {"asked": True, "agreed": False, "pick": None, "strength_pick": "nllb"})
+
+    def test_the_model_agreeing_with_the_strength_changes_no_line(self):
+        with self.letters("x"):
+            off = self.read()
+        with self.on(), self.letters("the remaining women"):
+            line, doubt = self.read()
+        self.assertEqual(line, off[0])
+        self.assertEqual(doubt["share"]["chooser"]["pick"], "nllb")
+
+    def test_shares_alike_after_normalising_are_not_asked(self):
+        with self.on(), self.letters("the other women"):
+            line, doubt = self.read(quickmt="The remaining women,")
+        self.assertEqual(self.asked, [])
+        self.assertEqual(line, "the remaining women")
+        self.assertEqual(doubt["share"]["chooser"],
+                         {"asked": False, "agreed": None, "pick": None, "strength_pick": "nllb"})
+
+    def test_a_second_run_asks_nothing(self):
+        with self.on(), self.letters("the other women"):
+            first = self.read()
+            self.asked.clear()
+            second = self.read()
+        self.assertEqual(self.asked, [])
+        self.assertEqual(first, second)
+        self.assertEqual(len(self.C.rows("en", "fa")), 2)
+        self.assertTrue(self.C.path_for("en", "fa").endswith("en-fa.choose.db"), self.C.path_for("en", "fa"))
+
+    def test_no_model_or_another_model_does_nothing(self):
+        with self.letters("x"):
+            off = self.read()
+        os.unlink(self.model)
+        with self.on(), self.letters("the other women"):
+            self.assertEqual(self.read(), off, "no model here")
+            with open(os.path.join(self.d, "Qwen3-1.7B-Q6_K.gguf"), "wb") as f:
+                f.truncate(1000)
+            for named in ("small", "medium", "large", os.path.join(self.d, "Qwen3-1.7B-Q6_K.gguf")):
+                with mock.patch.dict(os.environ, {"PARSEH_CHOOSE_MODEL": named}):
+                    self.assertEqual(self.read(), off, named)
+        self.assertEqual(self.asked, [])
+
+    def test_judge_is_given_the_picked_share_alone(self):
+        given = []
+
+        def judge(code, gloss, chunk, words, shares, translations):
+            given.append(sorted(shares))
+            best = max(shares.values(), key=lambda x: x["strength"])
+            return {"line": best["text"], "outcome": "stand"}
+        with self.on(), self.letters("the other women"):
+            self.assertEqual(self.read(judge=judge)[0], "the other women")
+        self.C.close_all()
+        os.unlink(self.C.path_for("en", "fa"))      # the kept answers gone: the model is asked again
+        with self.on(), self.letters("the remaining women"):
+            self.assertEqual(self.read(judge=judge)[0], "the remaining women")
+        self.assertEqual(given, [["quickmt"], ["nllb", "quickmt"]])
+
+    def test_the_question_is_the_measured_one(self):
+        q = self.C.prompt(self.C.question("it", "en", "Non ricordava.", "Non ricordava", "went", "had happened",
+                                          "  Non\n    NOT IN ANY DICTIONARY"))
+        self.assertEqual(q, (
+            "<|im_start|>system\nYou check a language learner's gloss: the words that say what one chunk of a "
+            "sentence means, in this sentence, close to its words. You answer with one letter.<|im_end|>\n"
+            "<|im_start|>user\nLanguage of the text: Italian. The gloss is in English.\nSentence: Non ricordava.\n"
+            "Chunk: Non ricordava\n\nTwo translators' glosses for this chunk (each one's share of its translation "
+            "of the sentence):\nA: \u201cwent\u201d\nB: \u201chad happened\u201d\n\nThe dictionary, word by "
+            "word, every sense it holds (\"definition only\" marks a sense that explains the word rather than "
+            "translating it: weaker evidence; a lookup by form can also show an unrelated look-alike word, and a "
+            "guessed entry may be the wrong word):\n  Non\n    NOT IN ANY DICTIONARY\n\nWhich gloss says better "
+            "what this chunk means in this sentence, for a learner: A or B? Answer with the letter alone.<|im_end|>\n"
+            "<|im_start|>assistant\n<think>\n\n</think>\n\n"))
+
+
 if __name__ == "__main__":
     unittest.main()
