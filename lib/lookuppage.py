@@ -966,7 +966,7 @@ SCRIPT = r"""
       rows.push({kind: 'own', key: x.key, name: x.what + ' · ' + x.name, lang: L.code, norebuild: !x.older,
                  'for': 'The senses, idioms, compound verbs and proverbs of ' + L.name + ' words, explained in ' + L.name +
                         ', with their examples and synonyms: what Parseh chooses a word\u2019s meaning from, beside the dictionary above.' + eg,
-                 have: x.have, older: x.older, olderWhy: x.older ? 'Built by an older Parseh: Get it again.' : '',
+                 have: x.have, older: x.older, olderWhy: x.older ? 'Built by an older Parseh, which read its source differently: Rebuild to have this version’s. The download is taken again; the old one stays until the new one is whole.' : '',
                  credit: lic['own:' + x.key],
                  facts: x.have ? num(x.entries) + ' entries · ' + num(x.senses) + ' senses · ' + num(x.idioms) + ' idioms and proverbs · ' +
                                  MB(x.size) + ' · ' + built(x.built) : '',
@@ -1007,7 +1007,7 @@ SCRIPT = r"""
       var eg = x.example && x.example.length > 1 ? ' For example \u2068' + x.example[0] + '\u2069 is said ' + x.example[1] + '.' : '';
       rows.push({kind: 'sounds', key: x.key, name: x.what + ' · ' + x.name, lang: L.code, norebuild: !x.older,
                  'for': 'How ' + L.name + ' words are said, for the words its dictionary gives no sound: in a book\u2019s and a video\u2019s dictionary panel, the Vocabulary list and the Words door\u2019s line. Sounds only, no meanings; each is said to be ' + x.name + '\u2019s.' + eg,
-                 have: x.have, older: x.older, olderWhy: x.older ? 'A newer copy of ' + x.name + ' is pinned: Get it again.' : '',
+                 have: x.have, older: x.older, olderWhy: x.older ? 'A newer copy of ' + x.name + ' comes with this Parseh: Rebuild gets it.' : '',
                  credit: lic['sounds:' + x.key],
                  facts: x.have ? num(x.words) + ' words · ' + MB(x.size) + ' · ' + built(x.built) : '',
                  kept: x.size, get: 'getsounds', drop: 'dropsounds', body: {code: L.code, key: x.key}});
@@ -1508,7 +1508,7 @@ SCRIPT = r"""
         'Parseh writes, a practice pack and a link take one: the default.'
       : 'Words are looked up by ' + (now === 'new' ? 'the new one' : 'the established one') + '.';
     s += ' The choice acts in the Dictionary, in a word\u2019s meaning in a book\u2019s or a video\u2019s panel, and in ' +
-         'Parseh\u2019s own glossing; under an answer it changes, \u201cWhat the other lookup finds\u201d shows the other one\u2019s.';
+         'Parseh\u2019s own glossing.' + (now === 'both' ? '' : ' Under an answer, \u201cWhat the other lookup finds\u201d shows what the other one would have found.');
     if (r.rule === 'on' || r.rule === 'with analyzer')
       s += ' The new lookup for ' + esc(L.name) + ' is complete' + (r.rule === 'on' ? ': it is the default (' + dflt + ' here)' : '') +
            (L.lookup_panel === 'established' ? '; for a word you tap in a book or a video, the established one answers unless you choose \u201cnew\u201d or \u201cboth\u201d here, whatever its default elsewhere.' : '.');

@@ -147,6 +147,18 @@ try {
   const trAfter = (await trRow.innerText()).replace(/\s+/g, ' ');
   assert(/Get/.test(trAfter) && !/Remove/.test(trAfter), 'cancelled: nothing downloaded, the row still offers Get', trAfter);
 
+  // THE DOOR'S LINKS LAND WHERE THEY SAY (the UI review of a0.8.7): a language with nothing here, from the door to its
+  // own card of Reading help, opened; and a pair's glossing card, asked for by the address, with nothing on the shelf
+  await page.goto(dev.base + '/dictionary/', {timeout: 60000});
+  await page.locator('[data-dd-lang="fr"] a.dd-primary').click();
+  await page.waitForFunction(() => { const c = document.querySelector('[data-lang-card="fr"]'); const r = c && c.getBoundingClientRect();
+    return r && c.open && r.top >= 0 && r.top < innerHeight / 2; }, null, {timeout: 30000, polling: 200});
+  assert(true, 'Get a dictionary in French… lands on French\'s card of the device\'s Reading help, open');
+  await page.goto('about:blank');
+  await page.goto(dev.base + '/m/settings/reading/#glossing-it-en', {timeout: 60000});
+  await page.waitForSelector('[data-gl-pair="it-en"]', {timeout: 30000});
+  assert(true, 'the pair\'s glossing card is drawn on a device with nothing on its shelf');
+
   const pc = await dev.browser.newContext({ignoreHTTPSErrors: true, viewport: {width: 1280, height: 900}});
   const cp = await pc.newPage();
   await cp.goto('http://localhost:' + dev.partnerPort + '/dictionary/it/?q=casa', {timeout: 60000});

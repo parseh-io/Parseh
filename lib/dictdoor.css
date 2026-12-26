@@ -86,11 +86,6 @@
 .dd-src-line{color:var(--dim,#6b5f65);font-size:12.5px;margin-top:18px}
 .dd-computers{margin:6px 0}
 .dd-computers label{display:block;margin:4px 0}
-@media (pointer:coarse){.dd-btn,.dd-search input,.dd-search button{min-height:44px}.dd-hits li{padding:10px 2px}
-  .dd-chip{min-height:44px;align-items:center;border-radius:22px}.dd-chips{gap:8px}
-  .dd-dict>summary{padding:10px 0}.dd-tools select{min-height:44px}
-  .dd-lang h2 .dd-native,.dd-card-tools a.dd-small,.dd-switch label,.dd-older{display:inline-flex;align-items:center;min-height:44px}
-  .dd-switch input{width:20px;height:20px;margin-inline-end:8px}}
 /* links and the language picker in the theme's own colours (the browser's blue could not be read in dark) */
 .dd-main a{color:var(--accent,#be3455)}
 .dd-main a.dd-chip,.dd-hits a.dd-head{color:var(--ink,#241e21)}
@@ -116,3 +111,10 @@ html[data-dd-framed] .dk-bar{display:none!important}
 .dd-card-tools{gap:6px 10px;flex-wrap:wrap;align-items:center;margin:4px 0}
 .dd-card-tools .dd-said{margin:0;flex-basis:100%}
 .dd-cites{display:block;margin:.2em 0 0;font-size:.92em;color:var(--dim,#666)}
+/* a finger's height under a coarse pointer: last, over the rules above */
+@media (pointer:coarse){.dd-btn,.dd-search input,.dd-search button{min-height:44px}
+  .dd-chip{min-height:44px;align-items:center;border-radius:22px}.dd-chips{gap:8px}
+  .dd-dict>summary{padding:10px 0}.dd-tools select{min-height:44px}
+  .dd-lang h2 .dd-native,.dd-card-tools a.dd-small,.dd-switch label,.dd-older{display:inline-flex;align-items:center;min-height:44px}
+  .dd-switch input{width:20px;height:20px;margin-inline-end:8px}
+  .dd-hits a.dd-head,.dd-rel a{display:inline-flex;align-items:center;min-height:44px}.dd-dict>summary{min-height:24px}.dd-hits li{padding:2px}}
