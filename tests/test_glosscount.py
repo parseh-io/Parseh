@@ -17,7 +17,8 @@ import glosscorpus      # noqa: E402
 import glosscount       # noqa: E402
 import tasks            # noqa: E402
 # its tasks in a folder of its own for the whole module, so tearDown's restore never points the checkout's config/tasks/
-tasks.STORE = os.path.join(tempfile.mkdtemp(prefix="parseh-tasks-"), "tasks")
+import modtemp                     # noqa: E402  its own stores, removed when it ends
+tasks.STORE = os.path.join(modtemp.folder("parseh-tasks-"), "tasks")
 
 
 def wait(tid, states=("done", "stopped", "failed"), secs=20):
@@ -33,6 +34,7 @@ def wait(tid, states=("done", "stopped", "failed"), secs=20):
 class Count(unittest.TestCase):
     def setUp(self):
         self.td = tempfile.mkdtemp(dir=os.environ.get("TMPDIR"))
+        self.addCleanup(__import__("shutil").rmtree, self.td, True)
         self.old = (tasks.STORE, glosscorpus.CORPUS_DIR, glosscorpus.LEXICON_DIR, glosscorpus.compile)
         tasks.STORE = os.path.join(self.td, "tasks")
         glosscorpus.CORPUS_DIR = os.path.join(self.td, "corpus")

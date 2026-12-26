@@ -189,12 +189,30 @@ def _one(job, a, rundir, logs, pycache):
                      % "\n".join("  " + x for x in outside))
         if status in ("pass", "partial", "skip"):
             status, code = "fail", 1
+    left = _left_in_tmp(sb.root)
+    if left:
+        # a folder or file the module made in its TMPDIR and never removed: in a plain run it stays in /tmp, a small
+        # memory disk, for good (329 such folders in a day, a0.8.7); a module's own temporary store is
+        # tests/modtemp.py folder(), removed when the module's process ends
+        with open(log, "a", encoding="utf-8") as fh:
+            fh.write("\nrun.py: the module left in its TMPDIR, never removed:\n%s\n" % "\n".join("  " + x for x in left))
+        if status in ("pass", "partial", "skip"):
+            status, code = "fail", 1
     shutil.rmtree(sb.root, True)
     result.unlink(missing_ok=True)
     got = got or {}
     return {"path": path, "tier": mtier, "parts": parts, "copy": copy, "status": status, "exit": code,
             "seconds": seconds, "counts": got.get("counts"), "skips": got.get("skips") or [],
-            "left_out": got.get("left_out") or [], "log": str(log), "outside": outside}
+            "left_out": got.get("left_out") or [], "log": str(log), "outside": outside,
+            "left_tmp": left}
+
+
+def _left_in_tmp(root):
+    """What a module left in its sandbox's TMPDIR when its process group had ended -> sorted names."""
+    try:
+        return sorted(p.name for p in (Path(root) / "tmp").iterdir())
+    except OSError:
+        return []
 
 
 def main(argv=None):
@@ -290,6 +308,8 @@ def main(argv=None):
                 print("%s        left in the checkout: %s" % (tag, line), flush=True)
             for line in r.get("outside") or []:
                 print("%s        REACHED OUTSIDE, refused: %s" % (tag, line), flush=True)
+            for line in r.get("left_tmp") or []:
+                print("%s        LEFT IN ITS TMPDIR: %s" % (tag, line), flush=True)
             if r["status"] in testrecord.RED:
                 print("%s        log: %s" % (tag, r["log"]), flush=True)
         return r

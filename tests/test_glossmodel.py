@@ -732,6 +732,7 @@ class Writing(unittest.TestCase):
         import lookup
         import sentmodelpage
         d = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, d, True)
         os.makedirs(os.path.join(d, "dict")); os.makedirs(os.path.join(d, "corpus"))
         for c in ("fa", "fr", "en"):
             open(os.path.join(d, "dict", "%s.db" % c), "w").close()

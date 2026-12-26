@@ -354,7 +354,9 @@ class Device(unittest.TestCase):
             h._glossjob_video("estimate")
             h._glossjob_installed()
             h._choose("fa", "en", None, "book", {"text": "کتاب"})
-            h._glossdoubt("book", tempfile.mkdtemp(prefix="parseh-dz-"))   # the mark reads what sync brought
+            dz = tempfile.mkdtemp(prefix="parseh-dz-")
+            self.addCleanup(__import__("shutil").rmtree, dz, True)
+            h._glossdoubt("book", dz)                                       # the mark reads what sync brought
         finally:
             appmode.on = was
         self.assertEqual([s for s, _o in said], [409, 409, 200, 200, 200])

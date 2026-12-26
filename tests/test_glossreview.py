@@ -28,8 +28,9 @@ import tasks                      # noqa: E402
 import texts                      # noqa: E402
 import test_glossdoubt as D       # noqa: E402
 
-glossjob.PACE_STORE = os.path.join(tempfile.mkdtemp(prefix="parseh-pace-"), "glosspace.json")
-tasks.STORE = os.path.join(tempfile.mkdtemp(prefix="parseh-tasks-"), "tasks")
+import modtemp                     # noqa: E402  its own stores, removed when it ends
+glossjob.PACE_STORE = os.path.join(modtemp.folder("parseh-pace-"), "glosspace.json")
+tasks.STORE = os.path.join(modtemp.folder("parseh-tasks-"), "tasks")
 
 
 def answers(where_surface, lines):
