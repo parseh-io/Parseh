@@ -221,6 +221,21 @@ class TheSignedFile(unittest.TestCase):
         Path(bad).write_bytes(b"not a zip")
         self.assertIsNone(L.signed_file(bad))
 
+    def test_the_committed_file_is_this_version_signed(self):
+        """The file a release carries is the folder's own version, signed by Mozilla: a version raised in
+        manifest.json without the owner's signing (sign.sh) leaves the doors offering the old one."""
+        f = self.linkext.signed_file()
+        self.assertIsNotNone(f, "a signed file of this extension is committed at " + self.linkext.SIGNED)
+        self.assertEqual(f["version"], self.man["version"], "the signed file is the manifest's version")
+        with zipfile.ZipFile(f["path"]) as z:
+            names = set(z.namelist())
+            self.assertTrue({"META-INF/mozilla.rsa", "META-INF/cose.sig"} <= names, "Mozilla's signature is in it")
+            self.assertEqual(json.loads(z.read("manifest.json")), self.man, "its manifest is the folder's, as JSON")
+            for n in sorted(names):
+                if n.startswith("META-INF/") or n.endswith("/") or n == "manifest.json":
+                    continue
+                self.assertEqual(z.read(n), (EXT / n).read_bytes(), n + " is the folder's file, byte for byte")
+
     def test_the_server_answers_the_address_with_the_installable_type(self):
         src = (ROOT / "serve.py").read_text(encoding="utf-8")
         self.assertIn("if path == linkext.URL:", src)
