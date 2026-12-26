@@ -181,12 +181,20 @@ def _one(job, a, rundir, logs, pycache):
         status, code = {0: "pass", 1: "fail", 77: "skip"}[rc], rc
         if status == "skip" and (got.get("passed") or 0) > 0:
             status = "partial"                           # some passed, some skipped: never green
+    outside = sandbox.reached(sb.root)
+    if outside:
+        # it tried to reach outside the computer or to install (tests/sandbox.py): refused there, and never green
+        with open(log, "a", encoding="utf-8") as fh:
+            fh.write("\nrun.py: the module tried to reach outside the computer or to install, refused:\n%s\n"
+                     % "\n".join("  " + x for x in outside))
+        if status in ("pass", "partial", "skip"):
+            status, code = "fail", 1
     shutil.rmtree(sb.root, True)
     result.unlink(missing_ok=True)
     got = got or {}
     return {"path": path, "tier": mtier, "parts": parts, "copy": copy, "status": status, "exit": code,
             "seconds": seconds, "counts": got.get("counts"), "skips": got.get("skips") or [],
-            "left_out": got.get("left_out") or [], "log": str(log)}
+            "left_out": got.get("left_out") or [], "log": str(log), "outside": outside}
 
 
 def main(argv=None):
@@ -280,6 +288,8 @@ def main(argv=None):
                                           ("  copy %d" % r["copy"]) if a.copies > 1 else ""), flush=True)
             for line in r.get("checkout") or []:
                 print("%s        left in the checkout: %s" % (tag, line), flush=True)
+            for line in r.get("outside") or []:
+                print("%s        REACHED OUTSIDE, refused: %s" % (tag, line), flush=True)
             if r["status"] in testrecord.RED:
                 print("%s        log: %s" % (tag, r["log"]), flush=True)
         return r

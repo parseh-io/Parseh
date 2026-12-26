@@ -15,6 +15,16 @@ through tests/sandboxsite/sitecustomize.py on PYTHONPATH, which hands on to the 
   install(root)       the hook, and what was imported before it repointed
   tracked(), classify(rel, known), repoint(value, root, known), paths_in(value)
   place(rel)          -> where a test finds a data place: the sandbox's under one, the checkout's in a plain run
+  reached(root)       -> what a process of this sandbox tried to reach outside the computer, refused (see below)
+
+NOTHING OUTSIDE THE COMPUTER, AND NO INSTALLER (a0.8.7, after test_settings_risk in a full tree): a release's tests
+download nothing, so a test's stand-in for a downloader must not be the only thing between it and the network.  In
+every process of a sandbox, a socket may connect only to this computer (a loopback address, a Unix socket), and no
+pip is started (`-m pip`, a pip program, ensurepip).  Each refusal is said in plain words to the code that tried
+(an OSError, which the downloaders turn into their own error) AND written to <sandbox>/REACHED_OUTSIDE.log, so that a
+product that swallows the error still leaves the test red: the runner fails a module that left a line there.  That
+is what fails closed: the full set-up's installed translator preferences once ordered the real NLLB before the
+test's stand-in, and its build installed the speech program with pip from the network.
 
 What it does not reach:  a script run as __main__ (python serve.py; its own globals are not imported), a child that
 replaces PYTHONPATH, a path the product makes inside a function rather than keeps in a global (seen on a fresh
@@ -24,6 +34,7 @@ a book under ROOT/books is moved by the migration, P5).  The runner's checkout g
 what they write.
 """
 import atexit
+import re
 import importlib.abc
 import importlib.machinery
 import importlib.util
@@ -217,6 +228,7 @@ def install(root):
     _installed = _Finder(root)
     sys.meta_path.insert(0, _installed)
     _quiet_sqlite(root)
+    _nothing_outside(root)
     known = tracked()
     for m in list(sys.modules.values()):
         if type(m) is _LAZY:
@@ -224,6 +236,120 @@ def install(root):
         if _is_product(getattr(m, "__file__", None)):
             _repoint_module(m, root, known)
     return root
+
+
+REACHED = "REACHED_OUTSIDE.log"
+
+
+def _local_host(host):
+    """Is `host` this computer: a loopback address or name, or an address of its own?"""
+    import ipaddress
+    host = str(host or "").strip("[]").split("%")[0]
+    if host in ("", "localhost", "0.0.0.0", "::") or host.endswith(".localhost"):
+        return True
+    try:
+        ip = ipaddress.ip_address(host)
+    except ValueError:
+        return False                    # a name: resolving it would already have gone out
+    if ip.is_loopback or (getattr(ip, "ipv4_mapped", None) is not None and ip.ipv4_mapped.is_loopback):
+        return True
+    return host in _own_addresses()
+
+
+_OWN = []
+
+
+def _own_addresses():
+    """This computer's own addresses (a test of the network doors connects to them), read once without the network."""
+    if not _OWN:
+        import socket
+        got = {"127.0.0.1"}
+        try:
+            for info in socket.getaddrinfo(socket.gethostname(), None):
+                got.add(info[4][0])
+        except OSError:
+            pass
+        _OWN.append(got)
+    return _OWN[0]
+
+
+def _refuse(root, what):
+    """Say a refusal where the runner reads it -> the OSError to raise."""
+    line = "%s  (pid %d)" % (what, os.getpid())
+    try:
+        with open(os.path.join(str(root), REACHED), "a", encoding="utf-8") as fh:
+            fh.write(line + "\n")
+    except OSError:
+        pass
+    return OSError(101, "The test sandbox refuses this: %s. A release's tests download and install nothing "
+                        "(tests/sandbox.py)." % what)
+
+
+def _pip_argv(args):
+    """Does this command line start pip -> the words for it, or ""."""
+    if isinstance(args, (str, bytes)):
+        import shlex
+        try:
+            args = shlex.split(os.fsdecode(args))
+        except ValueError:
+            args = os.fsdecode(args).split()
+    try:
+        argv = [os.fsdecode(a) for a in args]
+    except TypeError:
+        return ""
+    for i, a in enumerate(argv):
+        base = os.path.basename(a).lower()
+        if base in ("pip", "pip3", "pip.exe", "pip3.exe") or re.fullmatch(r"pip3\.\d+(\.exe)?", base):
+            return "a pip program (%s)" % " ".join(argv[:6])
+        if a == "-m" and i + 1 < len(argv) and argv[i + 1] in ("pip", "ensurepip"):
+            return "pip (%s)" % " ".join(argv[:8])
+    return ""
+
+
+def _nothing_outside(root):
+    """The guard of the module's docstring: sockets to this computer only, no pip."""
+    import socket
+    import subprocess
+    if getattr(socket.socket.connect, "_parseh_guard", False):
+        return
+    real_connect, real_connect_ex = socket.socket.connect, socket.socket.connect_ex
+
+    def outside(sock, address):
+        if sock.family in (socket.AF_INET, socket.AF_INET6) and isinstance(address, tuple) and address:
+            return not _local_host(address[0])
+        return False
+
+    def connect(self, address):
+        if outside(self, address):
+            raise _refuse(root, "a connection to %s:%s, outside this computer" % (address[0], address[1]))
+        return real_connect(self, address)
+
+    def connect_ex(self, address):
+        if outside(self, address):
+            _refuse(root, "a connection to %s:%s, outside this computer" % (address[0], address[1]))
+            return 101
+        return real_connect_ex(self, address)
+
+    connect._parseh_guard = True
+    socket.socket.connect, socket.socket.connect_ex = connect, connect_ex
+    real_init = subprocess.Popen.__init__
+
+    def init(self, args, *a, **kw):
+        said = _pip_argv(args)
+        if said:
+            raise _refuse(root, "starting " + said)
+        return real_init(self, args, *a, **kw)
+
+    subprocess.Popen.__init__ = init
+
+
+def reached(root):
+    """What the processes of the sandbox at `root` tried to reach and were refused -> [line]."""
+    try:
+        with open(os.path.join(str(root), REACHED), encoding="utf-8") as fh:
+            return [line.rstrip("\n") for line in fh if line.strip()]
+    except OSError:
+        return []
 
 
 def _quiet_sqlite(root):
