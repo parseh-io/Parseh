@@ -123,7 +123,7 @@ class DictionaryDoor(unittest.TestCase):
         # in another dictionary find it as before (the dict lane's 149730d9, core's and the coordinator's ruling)
         import owndict
         real = owndict._all
-        with mock.patch.object(owndict, "_all", lambda code: [dict(x, derive=False) for x in real(code)]):
+        with mock.patch.object(owndict, "_all", lambda code, *a, **k: [dict(x, derive=False) for x in real(code, *a, **k)]):
             self.assertEqual(owndict.entries("fa", "دست"), [], "the stand-in did not mark the source never derived from")
             r = dictdoor.search("fa", "دست")
             self.assertEqual(self.heads(r), [("دست", "")])

@@ -64,6 +64,40 @@ def fixture(d):
     print(d)
 
 
+def bilingual_fixture(d):
+    """The languages' bilingual dictionaries (dict/fa.db, dict/it.db, lookup.create's tables, as lib/getdict.py
+    builds them), for the door's bilingual section: Persian شدن and ساختن, which the own fixture has not (as the
+    real fa.own.wiktionary lacks them, 12-26); دست, which both have; آوردن, whose form آوردم only this file lists;
+    Italian lungo, which the own fixture has not, and casa, which both have."""
+    import lookup
+    d = Path(d)
+    d.mkdir(parents=True, exist_ok=True)
+    rows = {"fa": [(1, "شدن", "verb", "to become\nto happen", ["شد", "شدم"],
+                    [(1, 0, "خسته شدم.", "I got tired.", "")]),
+                   (2, "ساختن", "verb", "to build, to make", ["ساخت"], []),
+                   (3, "دست", "noun", "hand", ["دستها"], []),
+                   (4, "آوردن", "verb", "to bring", ["آوردم"], [])],
+            "it": [(1, "lungo", "adj", "long", ["lunga", "lunghi"], [(1, 0, "Un viaggio lungo.", "A long journey.", "")]),
+                   (2, "casa", "noun", "house\nhome", ["case"], [])]}
+    for code, entries in rows.items():
+        p = d / ("%s.db" % code)
+        if p.exists():
+            p.unlink()
+        c = lookup.create(str(p))
+        for eid, head, pos, sense, forms, examples in entries:
+            c.execute("INSERT INTO entry (id, headword, pos, sense) VALUES (?,?,?,?)", (eid, head, pos, sense))
+            for f in [head] + forms:
+                c.execute("INSERT INTO form (form, entry_id) VALUES (?,?)", (f, eid))
+            for x in examples:
+                c.execute("INSERT INTO example (entry_id, sense, text, trans, ref) VALUES (?,?,?,?,?)", x)
+        for k, v in {"licence": "CC BY-SA 4.0", "built": "2026-12-26", "entries": str(len(entries)),
+                     "source": "Wiktionary, extracted by kaikki.org (wiktextract)"}.items():
+            c.execute("INSERT INTO meta VALUES (?,?)", (k, v))
+        c.commit()
+        c.close()
+    print(d)
+
+
 def serve(tmp, port, dicts=None):
     tmp = Path(tmp)
     for d in ("dict", "config", "root/books", "root/youtube/videos", "library", "exercises", "anki", "tray"):

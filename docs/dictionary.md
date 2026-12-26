@@ -114,6 +114,29 @@ within the software itself"* — every source is another dictionary, never a fal
   `elsewhere: [{"source", "name", "licence", "entries"}]`.
 - Driven on Turkish *ev* and *evler*, in Wiktionary and KeNet: `TODOs/a0.8.7-dictdoor/shots/sources/`.
 
+### The bilingual dictionary, a dictionary of its own
+
+The owner, 2026-12-26, asked whether the door should show the bilingual dictionary's entry where the own-language
+dictionary has no definition: *"Yes, show it"*. The language's bilingual dictionary (`dict/<code>.db`, the one
+Reading help's **Dictionary** row fetches) is one of its dictionaries at the door, for every language that has one
+installed, a variety's too. It has the id `<code>.bilingual` and the name *English Wiktionary: Persian*, with its
+credit and licence (`getdict.SOURCE`, CC BY-SA 4.0). The door asks owndict for it by one keyword (`dictdoor.BILINGUAL`),
+which is the door's alone: glossing, the packs and the units read the own-language dictionaries only, as before.
+
+- **The word in both**: the own-language sections first, then the bilingual one, each in its own right.
+- **Only in the bilingual one** (Persian شدن, ساختن; Italian casa, lungo, pages the own extract drops): its section
+  is what answers. Nothing is "not found".
+- **A form whose lemma only the bilingual dictionary has** (آوردم): found through that dictionary's own form rows,
+  by the same resolver, and shown as "a form of آوردن".
+- **Another `to` language than its own**: the senses are given as the dictionary writes them, in English, under
+  the name that says so. **Translate** and **Gloss with Parseh** on its entry page work as on any entry.
+- **A device in app mode** shows the dictionaries it holds, the bilingual one included where it holds it. It asks
+  no paired computer for a search, as for every other dictionary.
+- **A language still on the established lookup** (`new_lookup` off): its section stands beside the temporary
+  way "the dictionary's look-up reads it as …". That way finds the OWN dictionary's entry of the lemma the
+  bilingual look-up gives (رفتم → the own entry رفتن), which the bilingual section does not replace. The bilingual
+  section shows the bilingual dictionary's own entry.
+
 ## Online dictionaries
 
 The owner, 2026-12-25, verbatim: *"I have decided also how to fix the dehkhoda usage within dictdoor; instead of
