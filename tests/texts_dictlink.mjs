@@ -10,37 +10,27 @@
 //   * no page error, nothing asked off this computer.
 //     CHROME_BIN=… PARSEH_PYTHON=… deno run --allow-all tests/texts_dictlink.mjs
 import { chromium } from 'npm:playwright-core@1.52.0';
+import { check, helper, onPage, done } from './lib/check.mjs';
+import { startServer } from './lib/server.mjs';
 
 const ROOT = await Deno.realPath(new URL('..', import.meta.url));
 Deno.chdir(ROOT);
 const PY = Deno.env.get('PARSEH_PYTHON') || 'python3';
 const KEY = 'glossjob-test-key-0123456789abcdefghij';
-const td = new TextDecoder(), sleep = ms => new Promise(r => setTimeout(r, ms));
-let passed = 0, failed = 0;
-const ok = (c, m, d) => { if (c) passed++; else failed++; console.log(`${c ? 'ok  ' : 'FAIL'} ${m}${c || !d ? '' : '  ' + d}`); };
-async function run(args) {
-  const o = await new Deno.Command(PY, {args, stdout: 'piped', stderr: 'piped'}).output();
-  if (!o.success) throw Error(td.decode(o.stderr).slice(-800));
-  return td.decode(o.stdout);
-}
+// a soft check, as the suite's own ok() was: a failure is said with what was seen and the suite goes on
+const ok = (c, m, d) => check(c, m, c || !d ? undefined : d);
 
 const TMP = await Deno.makeTempDir({prefix: 'parseh-txdl-'});
-await run(['tests/glossjob_harness.py', 'build', TMP]);
-// two servers over the one tree: the computer's, and the app's (--app answers the app alone)
-async function up(app) {
-  const l = Deno.listen({hostname: '127.0.0.1', port: 0}); const port = l.addr.port; l.close();
-  const hub = new Deno.Command(PY, {args: ['tests/glossjob_harness.py', 'serve', TMP, String(port)].concat(app ? ['--app'] : []),
-                                    stdout: 'null', stderr: 'null'}).spawn();
-  const B = `http://127.0.0.1:${port}`;
-  for (let i = 0; i < 300; i++) { try { await (await fetch(B + '/', app ? {headers: {Cookie: 'parseh_app_key=' + KEY}} : {})).text(); break; } catch (_e) { await sleep(300); } }
-  return {hub, B};
-}
+await helper('the tree built (tests/glossjob_harness.py build)', PY, ['tests/glossjob_harness.py', 'build', TMP]);
+// two servers over the one tree, through the one launcher: the computer's, and the app's (--app answers the app alone)
+const up = app => startServer({harness: 'tests/glossjob_harness.py', args: ['serve', TMP, '{port}'].concat(app ? ['--app'] : []),
+                               ready: '/', stdout: 'null'}).then(hub => ({hub, B: hub.base}));
 const HUBS = {computer: await up(false), app: await up(true)};
 const B = HUBS.computer.B;
 const nt = await (await fetch(B + '/texts/api/new', {method: 'POST', headers: {'Content-Type': 'application/json'},
   body: JSON.stringify({text: 'Il gatto dorme. Il cane abbaia.', code: 'it', gloss: 'en', title: 'Gatto'})})).json();
 ok(nt.ok, 'a text kept on the shelf through its own door');
-await run(['-c', String.raw`
+await helper("the text's two sentences kept in the tree's store", PY, ['-c', String.raw`
 import sys
 sys.path[:0] = ['lib', 'tests']
 import texts
@@ -68,16 +58,20 @@ try {
     await p.goto(BB + PATH0);
     await p.evaluate(x => { try { localStorage.setItem('parseh_theme', x); if (window.ParsehPrefs) ParsehPrefs.themeChanged(x);
       if (window.Parseh && Parseh.theme) Parseh.theme.apply(); } catch (_e) {} }, t);
-    await p.waitForFunction(x => document.documentElement.getAttribute('data-theme') === x, t, {timeout: 8000}).catch(() => {});
+    // a timeout here is the check's red: the check below says it, with the theme the page wore
+    const late = await onPage(p, x => document.documentElement.getAttribute('data-theme') === x, t, `${tag}: the page wearing ${t}`,
+                              {ms: 8000}).then(() => '', e => e.message);
     const drawn = await p.evaluate(() => [document.documentElement.getAttribute('data-theme'), getComputedStyle(document.body).backgroundColor]);
     const lum = (drawn[1].match(/\d+/g) || [255, 255, 255]).slice(0, 3).reduce((a, b) => a + +b, 0) / 3;
-    ok(drawn[0] === t && (lum < 100) === (t === 'dark'), `${tag}: drawn ${t} (${drawn.join(', ')})`);
-    await p.waitForFunction(() => window.ParsehDictLink && document.querySelector('.tx-c'), null, {timeout: 15000}).catch(() => {});
+    ok(drawn[0] === t && (lum < 100) === (t === 'dark'), `${tag}: drawn ${t} (${drawn.join(', ')})`, late);
+    // the text drawn and the link's file loaded: a timeout is the check below's red (no control in the sheet)
+    const unread = await onPage(p, () => !!(window.ParsehDictLink && document.querySelector('.tx-c')), null,
+                                `${tag}: the text drawn and lib/dictlink.js loaded`, {ms: 15000}).then(() => '', e => e.message);
     const c = p.locator('.tx-c', {hasText: 'dorme.'}).first();
     if (app) await c.tap(); else await c.click();
     const link = p.locator('.tx-sheet:not([hidden]) .pz-dictlink').first();
-    await link.waitFor({timeout: 10000}).catch(() => {});
-    ok(await link.count() === 1, `${tag}: the chunk's sheet has "Open in the Dictionary"`);
+    const none = await link.waitFor({timeout: 10000}).then(() => '', e => String(e.message).split('\n')[0]);
+    ok(await link.count() === 1, `${tag}: the chunk's sheet has "Open in the Dictionary"`, [unread, none].filter(Boolean).join('; '));
     if (!(await link.count())) { await ctx.close(); continue; }
     const href = await link.getAttribute('href'), u = new URL(href, BB);
     ok(u.pathname === '/dictionary/it/' && u.searchParams.get('q') === 'dorme' && u.searchParams.get('s') === 'Il gatto dorme.' &&
@@ -86,13 +80,15 @@ try {
       ok(await link.getAttribute('target') === '_blank', `${tag}: a new tab on a computer`);
     } else {
       await link.tap();
-      await p.locator('.pz-dlsheet iframe').waitFor({timeout: 10000}).catch(() => {});
-      const src = await p.locator('.pz-dlsheet iframe').getAttribute('src').catch(() => '');
-      ok(src === href + '&frame=sheet', `${tag}: the Dictionary in the sheet, frame=sheet in its address`, src);
-      await p.locator('.pz-dlsheet [data-pz-dlback]').tap().catch(() => {});
-      await sleep(300);
+      const noFrame = await p.locator('.pz-dlsheet iframe').waitFor({timeout: 10000}).then(() => '', e => String(e.message).split('\n')[0]);
+      const src = noFrame ? '' : await p.locator('.pz-dlsheet iframe').getAttribute('src');
+      ok(src === href + '&frame=sheet', `${tag}: the Dictionary in the sheet, frame=sheet in its address`, src || noFrame);
+      const noBack = await p.locator('.pz-dlsheet [data-pz-dlback]').tap({timeout: 10000}).then(() => '', e => String(e.message).split('\n')[0]);
+      // the sheet gone is the state the old 300 ms waited for; a timeout is the check's red
+      const stays = noBack || await onPage(p, () => !document.querySelector('.pz-dlsheet'), null, `${tag}: the Dictionary's sheet closed`,
+                                           {ms: 5000}).then(() => '', e => e.message);
       ok(!(await p.locator('.pz-dlsheet').count()) && await p.locator('.tx-sheet:not([hidden])').count() === 1,
-         `${tag}: "← Back to the text" closes it, the chunk's sheet still open`);
+         `${tag}: "← Back to the text" closes it, the chunk's sheet still open`, stays);
     }
     await ctx.close();
   }
@@ -100,9 +96,7 @@ try {
   ok(!away.length, 'nothing asked off this computer', away.slice(0, 3).join(' '));
 } finally {
   await br.close();
-  for (const h of Object.values(HUBS)) { try { h.hub.kill('SIGTERM'); } catch (_e) {} await h.hub.status; }
+  for (const h of Object.values(HUBS)) await h.hub.stop();
   await Deno.remove(TMP, {recursive: true}).catch(() => {});
 }
-console.log(`\ntexts_dictlink: ${passed} checks passed${failed ? ', ' + failed + ' FAILED' : ''}`);
-console.log('COUNTS ' + JSON.stringify({passed, failed, skipped: 0}));
-Deno.exit(failed ? 1 : 0);
+done();

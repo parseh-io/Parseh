@@ -1,30 +1,28 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
+// Needs: dict:fa
 // "OPEN IN THE DICTIONARY" IN A BOOK BUILT BEFORE a0.8.7, WITHOUT A REBUILD (lib/dictlink.js, loaded from Parseh at view
 // time).  The fixture book's reader is built by a0.8.6's own tex2html (git archive of the tag a0.8.6: lib/ and
 // markdown/), then served by this tree; a word of its dictionary panel, on a computer at 1280 and in the phone's sheet at
 // 390, light and dark, must have the link, its address naming the word as the row heads it (q), the sentence the chunk
 // stands in (s) and where the word is found there (at).  And a reader built by this tree has exactly one link a row (its
 // own dictFill's; the loaded file adds none).
-//     CHROME_BIN=… PARSEH_PYTHON=… CLOUD_DATA=<dir with dict/> deno run --allow-all tests/dictlink_old_reader.mjs
+//     CHROME_BIN=… PARSEH_PYTHON=… [CLOUD_DATA=<dir with dict/>] deno run --allow-all tests/dictlink_old_reader.mjs
+//     (the dictionaries: CLOUD_DATA's, else the checkout's own dict/ -- the full set-up's)
 import { chromium } from 'npm:playwright-core@1.52.0';
+import { check, helper, onPage, still, skip, until, done } from './lib/check.mjs';
+import { startServer } from './lib/server.mjs';
 
 const ROOT = await Deno.realPath(new URL('..', import.meta.url));
 Deno.chdir(ROOT);
 const PY = Deno.env.get('PARSEH_PYTHON') || 'python3';
-const DATA = Deno.env.get('CLOUD_DATA') || '/home/bruno/.cache/parseh-a087-core';
+const isFile = f => { try { return Deno.statSync(f).isFile; } catch (_e) { return false; } };
+const DATA = Deno.env.get('CLOUD_DATA') || (isFile(ROOT + '/dict/fa.db') ? ROOT : '');
 const SHOTS = Deno.env.get('SHOTS') || '';
 const OLD_TAG = Deno.env.get('OLD_TAG') || 'a0.8.6';
-const td = new TextDecoder(), sleep = ms => new Promise(r => setTimeout(r, ms));
-let passed = 0, failed = 0;
-const ok = (c, m, d) => { if (c) passed++; else failed++; console.log(`${c ? 'ok  ' : 'FAIL'} ${m}${c || !d ? '' : '  ' + d}`); };
-try { Deno.statSync(DATA + '/dict'); } catch (_e) {
-  console.log(`skipped: no dictionaries at ${DATA}/dict`); console.log('COUNTS ' + JSON.stringify({passed: 0, failed: 0, skipped: 1})); Deno.exit(77);
-}
-const run = async (cmd, args, opt = {}) => {
-  const o = await new Deno.Command(cmd, {args, stdout: 'piped', stderr: 'piped', ...opt}).output();
-  if (!o.success) throw Error(`${cmd} ${args.join(' ').slice(0, 80)}: ${td.decode(o.stderr)}`);
-  return td.decode(o.stdout);
-};
+// a soft check, as the suite's own ok() was: a failure is said with what was seen and the suite goes on
+const ok = (c, m, d) => check(c, m, c || !d ? undefined : d);
+if (!DATA) skip('no Persian dictionary here (dict/fa.db, the full set-up\'s), and CLOUD_DATA unset');
+const run = async (cmd, args) => (await helper(`${cmd} ${args.join(' ').slice(0, 60)}`, cmd, args)).out;
 const TMP = await Deno.makeTempDir({prefix: 'parseh-dictlink-old-'});
 // a0.8.6's builder, from the tag
 const OLD = TMP + '/old';
@@ -48,20 +46,20 @@ climb = os.path.relpath(repo, str(b / 'reader')).replace(os.sep, '/') + '/'
 for page in (b / 'reader').glob('*.html'):
     page.write_text(page.read_text(encoding='utf-8').replace(climb, '/'), encoding='utf-8')
 `, MADE.book_dir, which === 'old' ? OLD : ROOT]);
-const l = Deno.listen({hostname: '127.0.0.1', port: 0}); const port = l.addr.port; l.close();
-const hub = new Deno.Command(PY, {args: ['tests/glossjob_harness.py', 'serve', TMP + '/tree', String(port), '--data', DATA, '--dict-only'],
-                                  stdout: 'null', stderr: 'null'}).spawn();
-const B = `http://127.0.0.1:${port}`;
-for (let i = 0; i < 300; i++) { try { await (await fetch(B + '/')).text(); break; } catch (_e) { await sleep(300); } }
+const hub = await startServer({harness: 'tests/glossjob_harness.py', args: ['serve', TMP + '/tree', '{port}', '--data', DATA, '--dict-only'],
+                               ready: '/', stdout: 'null'});
+const B = hub.base;
 const br = await chromium.launch({executablePath: Deno.env.get('CHROME_BIN'), headless: true});
 const errs = [], away = [];
 async function theme(p, t) {
   await p.evaluate(x => { try { localStorage.setItem('parseh_theme', x); if (window.ParsehPrefs) ParsehPrefs.themeChanged(x);
     if (window.Parseh && Parseh.theme) Parseh.theme.apply(); } catch (_e) {} }, t);
-  await p.waitForFunction(x => document.documentElement.getAttribute('data-theme') === x, t, {timeout: 8000}).catch(() => {});
+  // a timeout here is the check's red: the caller's check says it, with the theme the page wore
+  const late = await onPage(p, x => document.documentElement.getAttribute('data-theme') === x, t, `the page wearing ${t}`,
+                            {ms: 8000}).then(() => '', e => e.message);
   const d = await p.evaluate(() => [document.documentElement.getAttribute('data-theme'), getComputedStyle(document.body).backgroundColor]);
   const lum = (d[1].match(/\d+/g) || [255, 255, 255]).slice(0, 3).reduce((a, b) => a + +b, 0) / 3;
-  return d[0] === t && (lum < 100) === (t === 'dark');
+  return [d[0] === t && (lum < 100) === (t === 'dark'), late || d.join(', ')];
 }
 try {
   for (const which of ['old', 'new']) {
@@ -76,22 +74,29 @@ try {
       const p = await ctx.newPage();
       p.on('pageerror', e => errs.push(`${tag}: ${e.message}`));
       await p.goto(`${B}${MADE.book}/reader/`);
-      ok(await theme(p, t), `${tag}: drawn ${t}`);
-      await p.waitForFunction(() => typeof DICT === 'object' && DICT.ready && DICT.words, null, {timeout: 30000}).catch(() => {});
+      const [worn, seen] = await theme(p, t);
+      ok(worn, `${tag}: drawn ${t}`, seen);
+      // the dictionary loaded: a timeout is the row checks' red, said with them
+      const unread = await onPage(p, () => !!(typeof DICT === 'object' && DICT.ready && DICT.words), null, `${tag}: the dictionary loaded`,
+                                  {ms: 30000}).then(() => '', e => e.message);
       await p.evaluate(() => { try { setHover(true); dictSwitch(DICT, dictBtn, 'dict', true); } catch (_e) {} });
       const n = await p.evaluate(() => { for (let n = 0; n < SRC.length; n++) if ((SRC[n] || [])[1] && document.querySelector(`.p1 [data-c="${n}"]`)) return n; return -1; });
       const x = p.locator(`.p1 [data-c="${n}"]`).first();
       await x.scrollIntoViewIfNeeded();
       if (phone) await x.tap(); else await x.hover();
-      await p.waitForSelector('#cloud .ddict .dw, .m-dsheet .ddict .dw', {timeout: 30000}).catch(() => {});
-      await sleep(1200);
-      const rows = await p.evaluate(() => [...document.querySelectorAll('#cloud .ddict > .dw:not(.dcpd), .m-dsheet .ddict > .dw:not(.dcpd)')]
+      // the panel's rows drawn and standing still (the old 1.2 s after the first row: the panel fills a row at a time,
+      // and the link's file adds its links after); a timeout is the row checks' red, said with them
+      const readRows = () => p.evaluate(() => [...document.querySelectorAll('#cloud .ddict > .dw:not(.dcpd), .m-dsheet .ddict > .dw:not(.dcpd)')]
         .filter(r => r.getClientRects().length).map(r => {
           const a = r.querySelectorAll('.pz-dictlink'), h = r.querySelector('.dwd');
           return {links: a.length, href: a[0] ? a[0].getAttribute('href') : '', head: h && h.firstChild ? h.firstChild.textContent.trim() : ''};
         }));
+      let why = unread;
+      const rows = await until(async () => (await readRows()).length, `${tag}: the panel's first word row`, {ms: 30000})
+        .then(() => still(readRows, `${tag}: the panel's word rows standing still`, {quiet: 600, ms: 15000}))
+        .catch(async e => { why = [why, e.message].filter(Boolean).join('; '); return await readRows(); });
       const sentence = await p.evaluate(n => chunkCtx(n).sentence, n);
-      ok(rows.length > 0, `${tag}: the panel's word rows (${rows.length})`);
+      ok(rows.length > 0, `${tag}: the panel's word rows (${rows.length})`, why);
       ok(rows.length && rows.every(r => r.links === 1), `${tag}: each has one "Open in the Dictionary"`, JSON.stringify(rows.map(r => r.links)));
       const r0 = rows.find(r => r.href);
       if (r0) {
@@ -108,10 +113,7 @@ try {
   ok(!away.length, 'nothing asked off the computer', away.join(' | '));
 } finally {
   await br.close();
-  try { hub.kill('SIGTERM'); } catch (_e) {}
-  await hub.status;
+  await hub.stop();
   await Deno.remove(TMP, {recursive: true}).catch(() => {});
 }
-console.log(`\ndictlink_old_reader: ${passed} checks passed${failed ? ', ' + failed + ' FAILED' : ''}`);
-console.log('COUNTS ' + JSON.stringify({passed, failed, skipped: 0}));
-Deno.exit(failed ? 1 : 0);
+done();
