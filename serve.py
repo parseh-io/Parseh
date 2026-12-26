@@ -659,6 +659,7 @@ STATIC_FILES = {"/lib/words.js", "/lib/words.css",  # the Words door's pages (li
                 # the vocabulary of a chapter, a book or a video as a list (lib/vocab.js,
                 # lib/vocab.css; the reader's side, lib/vocab-reader.js)
                 "/lib/vocab.js", "/lib/vocab.css", "/lib/vocab-reader.js",
+                "/lib/written.js",   # the written database's entries, drawn apart (a0.8.7, lane written-use)
                 # keeping a thing on the phone, and saying when the computer
                 # cannot be reached (lib/keep.js, TO-DO §19.2, §19.5)
                 "/lib/keep.js", "/lib/shelfcounts.js",
@@ -5815,6 +5816,12 @@ class Handler(SimpleHTTPRequestHandler):
                                  lambda a: {"words": a["words"]} if "words" in a else None, within=lookupboth.panel)
 
     def _lookup_one(self, code, body, gloss="en", variety=None):
+        def _has_written(c):
+            try:
+                import lookupwritten
+                return lookupwritten.available(c, gloss)
+            except Exception:           # noqa: BLE001  no written entries: the answer as before
+                return False
         have = lookup.available(code)
         # A TEXT IN A VARIETY (Arabic's dialects) reads the variety's own translated sentences first, then the
         # standard language's; `corpus_variety` says what the variety has, for the panel's plain line
@@ -5825,7 +5832,9 @@ class Handler(SimpleHTTPRequestHandler):
                "corpus_available": has_corpus,
                # is there anything at all behind the switch, so the reader
                # can draw a button nobody presses in vain
-               "help": bool(have or has_corpus),
+               "help": bool(have or has_corpus or _has_written(code)),
+               # THE WRITTEN DATABASE (lib/lookupwritten.py): shipped, so here with no download at all
+               "written_available": _has_written(code),
                # WHETHER ITS SENSES ARE DEFINITIONS: a dictionary explaining
                # its words in their own language -- English's -- whose senses
                # both readers keep behind a switch of their own
@@ -5838,6 +5847,40 @@ class Handler(SimpleHTTPRequestHandler):
             # A0.8.5 (more Persian sounds): a Vocabulary list's words with no sound in their line, asked at once (lib/vocab.js);
             # the dictionary's sound for each, else a list of sounds' (lookup.sounds_of)
             out["sounds"] = lookup.sounds_of(code, body["sounds"], variety=variety) if have else {}
+            return out
+        if isinstance(body.get("written"), list):
+            # THE WRITTEN DATABASE FOR A VOCABULARY LIST (a0.8.7, lane written-use; lib/lookupwritten.py): the list's
+            # words at once, {word: [entry]}, with the one credit; shipped data, so asked whatever is installed
+            try:
+                import lookupwritten
+                out["written"] = lookupwritten.words(code, gloss, body["written"])
+                said = body.get("written_said")
+                if isinstance(said, dict) and said and out["written"]:
+                    # A ROW SAYS ONLY WHAT IS NEW (the coordinator's order of 12-26): a written meaning the row's
+                    # own meaning already names (wordsense.line_names, as the Words builder weighs them) is left out
+                    # of the row, an entry with nothing left is not given; the panel asks without this and keeps
+                    # every entry whole
+                    import wordsense
+                    gx = wordsense.GlossIndex(gloss)
+                    names = lambda t: (lambda g: set(g[0]) | set(g[1]))(wordsense.line_names(t, gx, None, True))
+                    for w in list(out["written"]):
+                        if not isinstance(said.get(w), str) or not said[w].strip():
+                            continue
+                        known, keep = names(said[w]), []
+                        for e in out["written"][w]:
+                            new = [x.strip() for x in (e.get("meaning") or "").split(";")
+                                   if x.strip() and not (names(x.strip()) & known)]
+                            if new:
+                                keep.append(dict(e, meaning="; ".join(new)))
+                        if keep:
+                            out["written"][w] = keep
+                        else:
+                            del out["written"][w]
+                if out["written"]:
+                    out["written_source"] = lookupwritten.writtensource.credit()
+            except Exception:           # the written entries may cost their own lines, never the answer
+                traceback.print_exc()
+                out["written"] = {}
             return out
         text = (body.get("text") or "")[:LOOKUP_TEXT]
         if not body.get("about") and text.strip():
@@ -5934,7 +5977,29 @@ class Handler(SimpleHTTPRequestHandler):
                 # `senses`, which stay what they were for all that reads them
                 if body.get("senses") == "all" and r:
                     lookup.more_senses(r)
+                # THE WRITTEN DATABASE, A DICTIONARY OF ITS OWN (a0.8.7, lane written-use; lib/lookupwritten.py):
+                # `written_rows` beside `words`, which do not change, and `written_source`, the one credit; the page
+                # draws them as a block of their own (lib/written.js)
+                try:
+                    import lookupwritten
+                    wr = lookupwritten.rows(code, gloss, r, text, sentence)
+                    if wr:
+                        out["written_rows"] = wr
+                        out["written_source"] = lookupwritten.writtensource.credit()
+                except Exception:               # the written entries may cost their own lines, never the lookup
+                    traceback.print_exc()
                 out["words"] = (r or {}).get("words") or []
+            elif not corpus_only and _has_written(code):
+                # NO DICTIONARY, THE WRITTEN DATABASE ALONE: a row for each word it has entries for, nothing else
+                try:
+                    import lookupwritten
+                    sentence = body.get("sentence")
+                    wr = lookupwritten.rows_alone(code, gloss, text, sentence if isinstance(sentence, str) else "")
+                    if wr:
+                        out["written_rows"] = wr
+                        out["written_source"] = lookupwritten.writtensource.credit()
+                except Exception:
+                    traceback.print_exc()
             # AND WHAT SOMEBODY HAS ALREADY TRANSLATED.  The dictionary says
             # what a word can mean and cannot say which; a sentence a person
             # translated, holding the same rare words, can -- so it rides

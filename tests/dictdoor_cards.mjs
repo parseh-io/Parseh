@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
 // THE RESULT PAGE'S CARDS (the owner, 2026-12-26: "the whole dict is only showing the entry itself ... it should have
 // also shown upon request the translation and glossing of the entry"), driven in a browser on the fixtures
 // (tests/dictdoor_harness.py fixture --bilingual), computer and phone width:

@@ -90,7 +90,9 @@ KEPT = ("clips/README.md", "exercises/README.md", "config/.gitkeep", "dict/.gitk
         # the written database ships (a0.8.7, release.MUST_SHIP)
         "data/written/README.md", "data/written/fa-en.written.tsv", "data/written/ar-en.written.tsv",
         "data/written/tr-en.written.tsv", "data/written/hi-en.written.tsv",
-        "data/written/ja-en.written.tsv") + RUNNABLE
+        "data/written/ja-en.written.tsv",
+        # and the record of what it is, credited as a source of its own (a0.8.7, lane written-use)
+        "data/written/source.json") + RUNNABLE
 
 
 def whats_new(*headings):

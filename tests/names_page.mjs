@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
 // tests/names_page.mjs -- a book's list of names, its page (a0.8.7; lib/namespage.py, lib/names.js, lib/booknames.py;
 // the owner 2026-12-26: "Do also create the page for the list of names").  Driven on the real server
 // (tests/glossjob_harness.py: every store in a temporary tree; --fake: the seam's stand-in writes made-up glosses, no

@@ -43,7 +43,7 @@ _WORD = re.compile(r"[^\W_]+(?:['’][^\W_]+)?", re.UNICODE)
 def server_providers(code, gloss):
     """THE TRANSLATORS THAT COUNT for code -> gloss (one source: translator(), others(), glossing.line_for and
     glossquality.needs read it): the server-run providers that translate the pair, in translators' order, each
-    {"id", "have"} (installed on this computer).  A page-run one (Mozilla in the browser) is never asked by the engine."""
+    {"id", "have"} (installed on this computer).  A page-run one (the translator inside the browser) is never asked by the engine."""
     out = []
     try:
         import translators

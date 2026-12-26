@@ -99,6 +99,13 @@ to see*.
 A word written in a plain line and the same word written with the buttons
 are one row.
 
+**Written entries.** In Persian, Arabic, Turkish, Hindi and Japanese, a row
+whose word has a [written entry](../lookup-and-languages/dictionaries.md#written-entries)
+gets a dimmed line under its meaning, marked **AI**: the entry's meaning
+in English, an AI model's and checked by a second, not a published
+dictionary's (point at **AI** for the whole credit). It is there to compare
+with, and never goes into what **Copy**, **TSV** or the cards take.
+
 **What Parseh chose here.** On a computer, a row whose word stands in a
 chunk has a small button, **what Parseh chose here**. Pressed, it shows under
 the row what Parseh itself chooses for that word in its sentence — the unit,
