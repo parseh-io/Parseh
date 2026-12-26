@@ -145,6 +145,9 @@ html[data-mode=mobile] .wd-also{display:inline-flex;align-items:center;min-heigh
    them, so that in a dark theme the sheet is dark too (parseh.css's --card is not on this page) */
 body[data-page=words-study] :is(.wd-sheet-back,.wd-toast,.wd-line-pop,.wd-sound-switch,.wd-wt-change,.wd-widen,.wd-earlier){--card:var(--sheet-bg);--bg:var(--sheet-bg);--dim:var(--graytx);
   --rule:var(--rulec)}
+/* the dictionary's block after an answer and in a tapped word's cloud: its rules in the page's own colour too (the
+   light one's drew a near-white frame in the dark theme) */
+body[data-page=words-study] :is(.wd-dicts-after,.wd-cloud){--rule:var(--rulec)}
 
 /* the study page: the hint, under the exercise */
 /* a harder word of the sentence, tapped for its meaning (words.js markHelp): one word in the sentence's own run */
@@ -405,6 +408,8 @@ select.wd-in{-webkit-appearance:none;appearance:none;padding-right:30px;
 /* "RIGHT, BUT ANOTHER WORD IS WANTED" AND THE SPOKEN TWIN ARE NO MISS (the phase-2 review's A 2): a second try, in the
    text's own colour, never the error's red */
 .dk-result.near{color:var(--ink,#241e21)}
+/* "Right." on the page's own ground: --ok alone is 4.43:1 there in the app's light theme */
+body[data-page=words-study] .dk-result.ok{color:color-mix(in srgb,var(--ok,#2e7d4f) 90%,var(--ink,#241e21))}
 /* A FINGER'S SIZE FOR THE EXERCISE'S OWN SMALL BUTTONS on touch (the phase-2 review's A 8, B 29): the renderer's Hint
    and Hide transliterations were 20-23 px tall beside the 44 px copy buttons */
 html[data-mode=mobile] body[data-page=words-study] :is(.ex-hint,.ex-translit-switch),
@@ -544,6 +549,14 @@ html.ab-wordpair .wd-main h1.idx a.wd-up{min-height:0;min-width:0}
 .wd-dicts-more > summary{cursor:pointer;color:var(--accent,#be3455);margin:2px 0 8px;min-height:32px;display:flex;align-items:center}
 html:is([data-mode=mobile],[data-app]) .wd-dicts-more > summary{min-height:44px}
 .wd-dicts .wd-dict-src{font-size:12.5px;margin:6px 0 0}
+/* the written entries (a0.8.7): an example's two sentences on a line each, each in its own direction, as the page's
+   sentences stand; their Licences link in the accent (the study page's own link colour is 3.9:1 on white), with a tap
+   of 44 px on a phone and in the app that makes its line no taller (as lib/dictlink.js does) */
+.wd-went-ex{margin:2px 0 6px}
+.wd-went-ex > span{display:block}
+.wd-dicts .wd-dict-src a{color:var(--accent,#be3455);position:relative}
+html:is([data-mode=mobile],[data-app]) .wd-dicts .wd-dict-src a::after{content:"";position:absolute;inset:-14px -6px}
+html:is([data-mode=mobile],[data-app]) .wd-cloud .lkb-ask{min-height:44px}
 /* inside a tapped word's cloud: under the short entry, a rule apart */
 .wd-cloud .wd-dicts{border-top:1px solid var(--rule,#e3d9dd);padding-top:8px}
 .wd-cloud .wd-dicts:first-child{border-top:0;padding-top:0}
