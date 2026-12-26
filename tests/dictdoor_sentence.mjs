@@ -58,11 +58,25 @@ try {
     check(`${form}: tu parti reads partire first, marked, parte kept`,
       JSON.stringify(await hits('it.bilingual')) === '["partire*","parte"]', JSON.stringify(await hits('it.bilingual')));
     check(`${form}: the page says what the sentence read it as`,
-      /reads it as partire, a verb/.test(await p.locator('[data-dd-sentence-said]').innerText()));
+      /The analyzer reads it in your sentence as partire, a verb: its entries come first, marked/.test(await p.locator('[data-dd-sentence-said]').innerText()));
     s = 'Conosco le parti del libro.';
     await p.goto(url('it', 'parti', s, cp(s, 'parti'))); await ready();
     check(`${form}: le parti reads parte first`, JSON.stringify(await hits('it.bilingual')) === '["parte*","partire"]',
       JSON.stringify(await hits('it.bilingual')));
+    // a reading no entry has (the real UDPipe: "tu parti" as parte, a verb): said so, nothing marked, nothing moved
+    const alone = async () => { await p.goto(url('it', 'parti')); await ready(); return JSON.stringify(await hits('it.bilingual')); };
+    const typed = await alone();
+    s = 'Domani voi parti presto.';
+    await p.goto(url('it', 'parti', s, cp(s, 'parti'))); await ready();
+    const line = await p.locator('[data-dd-sentence-said]').innerText();
+    check(`${form}: a reading no entry has is the analyzer's, said so, and nothing moves`,
+      /The analyzer reads it in your sentence as parte, a verb: no entry here has that reading/.test(line) &&
+      JSON.stringify(await hits('it.bilingual')) === typed, JSON.stringify([line, await hits('it.bilingual'), typed]));
+    // the word at the start of its sentence, capitalised there
+    s = 'Parti domani per Roma.';
+    await p.goto(url('it', 'parti', s, 0)); await ready();
+    check(`${form}: a sentence that starts with the word keeps it`,
+      await p.locator('[data-dd-sentence] mark').innerText().catch(() => '') === 'Parti', await p.locator('[data-dd-sentence]').count() + '');
     // nothing of the sentence leaves: the online dictionaries' links hold the word alone
     const outward = await p.evaluate(() => [...document.querySelectorAll('a[href], [data-dd-online] [href], form[action]')]
       .map(a => a.href || a.action).filter(h => !h.startsWith(location.origin)));

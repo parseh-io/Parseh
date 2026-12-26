@@ -328,8 +328,15 @@ def sentence(q, s, at):
         at = int(at)
     except (TypeError, ValueError):
         at = -1
+    given = at
     if not (0 <= at and s[at:at + len(q)] == q):
         at = s.find(q)
+    if at < 0:
+        # the word as it stands in its sentence, whatever its case: "Yüz kişi geldi." holds yüz (driven 12-26),
+        # compared letter by letter so the places stay the sentence's own
+        low = q.lower()
+        same = [i for i in range(len(s) - len(q) + 1) if s[i:i + len(q)].lower() == low]
+        at = given if given in same else (same[0] if same else -1)
         if at < 0:
             return None
     if len(s) > SENTENCE_MAX:
@@ -545,6 +552,9 @@ def search(code, q, s=None, at=None, variety=None, pieces=None):
     # dictionary that has no entry for it.  The page's top line names them in this order too
     if reading:
         _by_the_sentence(code, q, reading, out, entries_of)
+        # how many entries carry the analyzer's reading: none (a reading no entry has, as UDPipe's "parte, a verb"
+        # for tu parti) and the page says so, every entry standing where the word alone puts it
+        out["sentence"]["marked"] = sum(1 for g in out["groups"] for e in g["entries"] if e.get("in_sentence"))
     mine = {x["id"] for x in ss if variety and _of_variety(dict(x, key=x["id"].split(".", 1)[-1]), variety)}
     out["groups"].sort(key=lambda g: (not g["entries"], not (g["entries"] and g["source"] in mine)))
     out["units_more"] = sum(g["units_more"] for g in out["groups"])
@@ -570,7 +580,7 @@ def _by_the_sentence(code, q, reading, out, entries_of):
             g = next((g for g in out["groups"] if g["source"] == _src_of(e)), None)
             if g is not None and e.get("via") == "" and e["id"] not in {x["id"] for x in g["entries"]}:
                 b = _brief(e)
-                b.update(source=g["source"], via="lemma", how="your sentence reads it as %s" % reading["lemma"])
+                b.update(source=g["source"], via="lemma", how="the analyzer reads it in your sentence as %s" % reading["lemma"])
                 g["entries"].append(b)
     for g in out["groups"]:
         first = [e for e in g["entries"] if fits(e)]

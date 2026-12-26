@@ -140,7 +140,9 @@ class StandIn:
 
 # the stand-in's Italian: "parti" is partire after tu, parte after le; "lunghissimo" is lungo only in a sentence (after
 # a word), so the word typed alone -- read bare by the door's analyzer way -- does not reach it
-SENTENCE_RULES = {"parti": lambda prev: ("partire", "VERB") if prev.lower() == "tu" else ("parte", "NOUN"),
+# "voi parti": the reading a real analyzer gave "tu parti" (UDPipe, 12-26: parte, a verb), which no entry has
+SENTENCE_RULES = {"parti": lambda prev: ("partire", "VERB") if prev.lower() == "tu" else
+                  ("parte", "VERB") if prev.lower() == "voi" else ("parte", "NOUN"),
                   "lunghissimo": lambda prev: ("lungo", "ADJ") if prev else ("lunghissimo", "X")}
 
 

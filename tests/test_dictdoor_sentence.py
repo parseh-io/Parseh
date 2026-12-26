@@ -64,6 +64,26 @@ class WordWithItsSentence(unittest.TestCase):
         self.assertEqual(r["groups"], alone["groups"])
         self.assertNotIn("sentence", alone)
 
+    def test_the_word_at_the_start_of_its_sentence(self):
+        # driven 12-26: tr yüz in "Yüz kişi toplantıya geldi." lost its sentence to the capital letter
+        r = self.search("it", "parti", "Parti domani per Roma.", 0)
+        self.assertEqual({k: r["sentence"][k] for k in ("text", "at", "len")},
+                         {"text": "Parti domani per Roma.", "at": 0, "len": 5})
+        r = self.search("it", "parti", "Parti domani per Roma.", 7)            # a wrong at: the first place, any case
+        self.assertEqual(r["sentence"]["at"], 0)
+
+    def test_a_reading_no_entry_has_marks_nothing_and_moves_nothing(self):
+        # the real UDPipe read "tu parti" as parte, a verb (12-26): nothing is marked, every entry stays where the
+        # word alone puts it, and the page is told so (marked: 0)
+        alone = self.search("it", "parti")
+        r = self.search("it", "parti", "Domani voi parti presto.", 15)
+        self.assertEqual((r["sentence"]["used"], r["sentence"]["lemma"], r["sentence"]["upos"], r["sentence"]["marked"]),
+                         (True, "parte", "VERB", 0))
+        self.assertEqual([[e["id"] for e in g["entries"]] for g in r["groups"]],
+                         [[e["id"] for e in g["entries"]] for g in alone["groups"]])
+        self.assertFalse(any(e.get("in_sentence") for g in r["groups"] for e in g["entries"]))
+        self.assertGreater(self.search("it", "parti", "Domani tu parti presto.", 10)["sentence"]["marked"], 0)
+
     def test_a_long_sentence_is_trimmed_around_the_word(self):
         s = "a " * 900 + "tu parti" + " b" * 900
         r = self.search("it", "parti", s, s.index("parti"))

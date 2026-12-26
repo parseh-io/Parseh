@@ -18,14 +18,15 @@ under the search box with the word marked, so the door can tell *tu parti*
 ("you leave") from *le parti* ("the parts").
 
 - **The reading in your sentence.** Where the computer has the language's
-  [linguistic analyzer](linguistic-analysis.md), the door reads the word in
-  its sentence. The line under the sentence says what it read the word as.
-  In every dictionary's section, the entries of that reading come first,
-  marked **the reading in your sentence**. Every other entry stays below
-  them, so nothing is taken away.
-- **A word the sentence explains.** When the sentence reads the word as one
-  that the word alone does not reach, that entry is shown first, with *your
-  sentence reads it as …*.
+  [linguistic analyzer](linguistic-analysis.md), the analyzer reads the word
+  in its sentence. The line under the sentence says what the analyzer read
+  the word as, and an analyzer can be wrong. In every dictionary's section,
+  the entries of that reading come first, marked **the reading in your
+  sentence**. Every other entry stays below them, so nothing is taken away.
+  Where no entry has that reading, the line says so and nothing moves.
+- **A word the sentence explains.** When the analyzer reads the word as one
+  that the word alone does not reach, that entry is shown first, with *the
+  analyzer reads it in your sentence as …*.
 - **No analyzer here.** The sentence is still shown, the answer is the one
   for the word alone, and one line says why the sentence was not used. On a
   computer, that line links to **Linguistic analysis…**, where the analyzer

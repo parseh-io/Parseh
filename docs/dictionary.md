@@ -181,7 +181,7 @@ reader's panel uses.
   sentence's come first. Each bears the mark *the reading in your sentence* (`in_sentence`). Every other entry stays
   below, in its order. *tu parti* puts partire first, *le parti* puts parte first.
 - **A lemma the word alone did not reach** is asked of every dictionary as written (`owndict.entries`, the same call
-  the search makes). It is shown first, marked, with the line *your sentence reads it as …*. Under the new lookup
+  the search makes). It is shown first, marked, with the line *the analyzer reads it in your sentence as …*. Under the new lookup
   the resolver has usually reached it already through the token. The second ask is then not made.
 - **An answering section still comes first**, as without a sentence. The online dictionaries' section stays last.
 
