@@ -812,6 +812,30 @@ def _names_current(kept):
             "not_names": sorted(offs)}
 
 
+def names_block(names, surface, gloss_name):
+    """THE NAMES BLOCK an outside AI is handed (a0.8.7, TODOs/a0.8.7-reuse-2/REPORT.md 3.2): from _names_current's
+    answer, each name as the text writes it with its spelling where one is kept, and the words the person took off
+    the list (`not_names`) as not names of this book or video.  The one writer of it: the gloss request for an outside
+    LLM (lib/glossregion.py _about, and so the skill parseh-gloss's request) and the review folder's REVIEW.md
+    (lib/glossreview.py _review_md).  -> its lines, [] for a text with no list (nothing is added)."""
+    names = names if isinstance(names, dict) else {}
+    spelt = {k: v for k, v in (names.get("book_names") or {}).items() if isinstance(k, str) and isinstance(v, str)}
+    nm = [n for n in (names.get("names") or ()) if isinstance(n, str) and n]
+    off = sorted({n for n in (names.get("not_names") or ()) if isinstance(n, str) and n} - set(nm) - set(spelt))
+    noun = "book" if surface == "book" else "video" if surface == "video" else "text"
+    if not (nm or spelt or off):
+        return []
+    lines = ["## The names of this %s" % noun]
+    if nm or spelt:
+        lines.append("Each name as the text writes it, and its spelling in %s where Parseh keeps one:" % gloss_name)
+        for x in sorted(set(nm) | set(spelt)):
+            lines.append("- %s%s" % (x, " = " + spelt[x] if spelt.get(x) else ""))
+    if off:
+        lines.append("Not names in this %s (the person took them off the list): %s." % (noun, ", ".join(off)))
+    lines.append("Spell a name as it is listed here; gloss a word listed as not a name as an ordinary word.")
+    return lines
+
+
 _NAMES_TO_KEEP = {}     # task id -> the list to keep with that job's next landing
 
 
