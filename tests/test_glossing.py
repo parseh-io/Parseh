@@ -3662,6 +3662,16 @@ class ASilentShareDoesNotStand(unittest.TestCase):
         self.assertEqual(self.chunk("narrow", s, ws, [0, 1, 2, 3], 0, len(s))[1], "span")
         self.assertEqual(self.chunk("broad", s, ws, [0, 1, 2, 3], 0, len(s))[1], "composed")
 
+    def test_narrow_wants_the_sentence_written_as_its_headword(self):
+        # the coordinator's ruling, 12-26: the class is a dictionary's own forms; a line of dialogue inflects them
+        # ("— İyi olmayacak.": the entry iyi olmak, judged worse when refused)
+        head = {"kind": "compound", "words": ["iyi", "olmak"], "lemma": "iyi olmak"}
+        s = "iyi olmak."
+        ws = [self.word("iyi", "to get well", head, "ADJ"), self.word("olmak", "to get well", head)]
+        self.assertEqual(self.chunk("narrow", s, ws, [0, 1], 0, len(s))[1], "composed", "a headword sentence")
+        s = "— iyi olmayacak."
+        self.assertEqual(self.chunk("narrow", s, ws, [0, 1], 0, len(s))[1], "span", "an inflected line keeps its share")
+
     def test_a_chunk_with_no_dictionary_meaning_keeps_its_share(self):
         s = "زرپلوک."
         ws = [self.word("زرپلوک", "", {"lemma": "زرپلوک"}, "NOUN")]

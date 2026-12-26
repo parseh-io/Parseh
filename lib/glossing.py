@@ -610,7 +610,7 @@ def _joint_chunk(code, gloss, sentence, j, s, e, words, mine, joint, en, en_from
                 got = {"outcome": "refuse", "why": ["judge failed: %s" % type(x).__name__]}
             doubt["judgement"] = {k: v for k, v in got.items() if k != "line"}
             line = got.get("line")
-            if line and got.get("silent") and _silent_refused(sentence, s, e, words, mine):
+            if line and got.get("silent") and _silent_refused(sentence, s, e, words, mine, code):
                 doubt["judgement"]["silent_refused"] = SILENT_SHARE
                 line = None
         elif JOINT_RAW_SHARE:
@@ -642,7 +642,7 @@ def _joint_chunk(code, gloss, sentence, j, s, e, words, mine, joint, en, en_from
     return composed_en, composed_from, doubt
 
 
-def _silent_refused(sentence, s, e, words, mine):
+def _silent_refused(sentence, s, e, words, mine, code="en"):
     """SILENT_SHARE: is a silent share refused for this chunk?  Only where a content unit of it has a dictionary
     meaning (its equivalent); "narrow" also wants the chunk to be the whole sentence and its content words one unit."""
     mode = os.environ.get("PARSEH_SILENT_SHARE") or SILENT_SHARE      # a run's override, else the shipped default
@@ -657,7 +657,14 @@ def _silent_refused(sentence, s, e, words, mine):
         return False                    # the chunk is not the whole sentence (an end mark may stay outside it)
     keys = {json.dumps([(words[i].get("unit") or {}).get("lemma") or words[i].get("lemma"),
                         (words[i].get("unit") or {}).get("words")], ensure_ascii=False) for i in content}
-    return len(keys) == 1
+    if len(keys) != 1:
+        return False
+    # and the sentence AS WRITTEN is the entry's headword (the coordinator, 12-26): a dictionary's own forms (a
+    # headword, a synonym), never a line of dialogue that inflects them ("— İyi olmayacak.": the entry iyi olmak)
+    L = languages.get_or_default(code)
+    head = (words[content[0]].get("unit") or {}).get("lemma") or words[content[0]].get("lemma") or ""
+    said = re.sub(r"^[\W_]+|[\W_]+$", "", sentence[s:e])
+    return bool(head) and lookup_fold(said, L) == lookup_fold(head, L)
 
 
 def _written_sense(words, mine):
