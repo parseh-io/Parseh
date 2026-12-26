@@ -25,14 +25,13 @@
 //   CHROME_BIN=... PARSEH_PYTHON=python3 deno run --allow-all tests/flashcard_sides.mjs
 //   SHOTS=<dir> saves screenshots
 import {chromium} from 'npm:playwright-core@1.52.0';
+import { assert, still, sleep, onPage, done } from './lib/check.mjs';
+import { startServer } from './lib/server.mjs';
 
 const root = await Deno.realPath(new URL('..', import.meta.url));
 const python = Deno.env.get('PARSEH_PYTHON') || 'python3';
 const SHOTS = Deno.env.get('SHOTS') || '';
 const TMP = await Deno.makeTempDir({prefix: 'parseh-flashcard-sides-'});
-let passed = 0;
-const assert = (v, m) => { if (!v) throw Error('FAIL: ' + m); passed++; console.log('  ok', m); };
-const sleep = ms => new Promise(r => setTimeout(r, ms));
 const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 
 // every card says what it is in its fields: the word, the meaning, and the three extras
@@ -57,23 +56,19 @@ const DOCS = {
   ja: doc('ja', ['card-type: vocab\ntarget: [猫]{tl}\nreading: ねこ\nmeaning: cat\ncontext: 猫が好きです。\nnotes: a pet\nsource: Jisho\ndirection: reverse']),
 };
 
-async function startHarness() {
-  const proc = new Deno.Command(python, {args: [root + '/tests/decks_harness.py', 'studio'], cwd: root,
-                                         stdout: 'piped', stderr: 'inherit'}).spawn();
-  const reader = proc.stdout.pipeThrough(new TextDecoderStream()).getReader();
-  let buf = '', info = null;
-  while (!info) {
-    const {value, done} = await reader.read();
-    if (done) throw Error('harness exited before READY:\n' + buf);
-    buf += value;
-    const m = buf.match(/READY (\{.*\})\n/);
-    if (m) info = JSON.parse(m[1]);
-  }
-  (async () => { for (;;) { const r = await reader.read(); if (r.done) break; } })();
-  return {proc, info};
-}
+// the harness through the one launcher: it binds its own port and says READY {json}
+const startHarness = () => startServer({harness: 'tests/decks_harness.py', args: ['studio'], ready: 'READY'});
 
-const {proc, info} = await startHarness();
+const proc = await startHarness(), info = proc.info;
+// THE SHEET IS DRAWN by the editor from the source: POST /api/preview once at load, and 350 ms after each change
+// (markdown/app/static/editor.js, debouncedPreview), the cards bound as it is put in.  At load: its status says
+// "rendered".  After a save: every exercise of the sheet before it replaced (a tap in between lands on a sheet that is
+// about to go, and opens nothing)
+const sheetAtLoad = page => onPage(page, () => /rendered/.test((document.querySelector('#pv-status') || {}).textContent || '') &&
+  !!document.querySelector('#sheet .exercise'), null, 'the sheet drawn at load (the status says rendered)');
+const markSheet = page => page.evaluate(() => document.querySelectorAll('#sheet .exercise').forEach(e => { e.dataset.tOld = '1'; }));
+const sheetRedrawn = page => onPage(page, () => !!document.querySelector('#sheet .exercise') && !document.querySelector('#sheet [data-t-old]'),
+  null, 'the sheet drawn again from the saved source');
 const B = `http://127.0.0.1:${info.port}`;
 const send = (method, path, body) => fetch(B + path, {method, headers: {'Content-Type': 'application/json'}, body});
 const ids = {};
@@ -445,7 +440,7 @@ try {
     page.on('pageerror', e => errors.push(e.message));
     await page.goto(`${B}/doc/${ids.en}/edit`);
     await page.waitForSelector('#sheet .ex-flashcard');
-    await sleep(600);
+    await sheetAtLoad(page);
     const cards = page.locator('#sheet .ex-flashcard');
     let h = await halves(cards.nth(idx.random));
     assert(h.flipped && same(h.first.fields, ['wound', 'waund']) && same(h.second.fields, ['turned a key', 'she wound the clock', 'past of wind', 'Oxford']),
@@ -515,6 +510,7 @@ try {
     assert(await words.locator('input').isChecked(), 'Space on the focused box ticks it');
     const sourced = {first: ['wall', 'of stone', 'Merriam'], second: ['a barrier', 'a high wall']};
     assert(same(await settled(sourced), sourced), 'and Source after it');
+    await markSheet(page);
     await page.click(`${FORM} [data-x="save"]`);
     await page.waitForSelector(FORM, {state: 'detached'});
     let src = await page.evaluate(() => document.querySelector('#src').value);
@@ -522,7 +518,7 @@ try {
     assert(/\nnotes-side: question\n/.test(saved) && /\nsource-side: question\n/.test(saved) && !/context-side/.test(saved),
            'saved, the source says notes-side: question and source-side: question, and nothing of the context: ' + JSON.stringify(saved));
     // and unticked it is written no more
-    await sleep(700);
+    await sheetRedrawn(page);
     await openForm(page, 'forward');
     const boxes = await page.evaluate(F => [...document.querySelectorAll(F + ' .ex-side-toggle input')].map(i => i.checked), FORM);
     assert(same(boxes, [false, true, true]), 'reopened, the form shows what the card says: ' + JSON.stringify(boxes));
@@ -530,12 +526,13 @@ try {
     await fieldBox(page, 'Source').locator('summary').click();
     await fieldBox(page, 'Notes').locator('.ex-side-toggle input').uncheck();
     await fieldBox(page, 'Source').locator('.ex-side-toggle input').uncheck();
+    await markSheet(page);
     await page.click(`${FORM} [data-x="save"]`);
     await page.waitForSelector(FORM, {state: 'detached'});
     src = await page.evaluate(() => document.querySelector('#src').value);
     assert(!/-side/.test(src.slice(src.indexOf('target: [wall]{tl}'), src.indexOf('target: [wall]{tl}') + 260)),
            'unticked again, no `-side` line is left in the source');
-    await sleep(900);
+    await sheetRedrawn(page);
 
     // `answer` said out is the default said out: the form reads it as unticked and writes nothing
     const rt = await page.evaluate(() => {
@@ -570,7 +567,7 @@ try {
     const page = await ctx.newPage();
     await page.goto(`${B}/doc/${bad.meta.id}/edit`);
     await page.waitForSelector('#sheet .exercise');
-    await sleep(600);
+    await sheetAtLoad(page);
     assert((await page.locator('#sheet .ex-invalid').textContent()).includes('notes-side must be answer or question'),
            'the card shows the parser\'s sentence on the page');
     await page.locator('#sheet .exercise').first().locator('.ex-edit').click();
@@ -600,14 +597,14 @@ try {
       const page = await ctx.newPage();
       await page.goto(`${B}/doc/${ids.en}/edit`);
       await page.waitForSelector('#sheet .ex-flashcard');
-      await sleep(500);
+      await sheetAtLoad(page);
       await page.locator('#sheet .exercise').nth(idx.reverse).locator('.ex-edit').click();
       await page.waitForSelector(FORM);
       await fieldBox(page, 'Notes').locator('summary').click();
       await fieldBox(page, 'Notes').locator('.ex-side-toggle input').check();
       const box = fieldBox(page, 'Notes').locator('.ex-side-toggle');
       await box.scrollIntoViewIfNeeded();
-      await sleep(500);
+      await still(() => box.boundingBox(), 'the Notes toggle stands still after the scroll', {quiet: 300});
       const m = await page.evaluate(F => {
         const t = document.querySelector(F + ' details[open] .ex-side-toggle'), i = t.querySelector('input');
         const modal = document.querySelector(F), mr = modal.getBoundingClientRect(), r = t.getBoundingClientRect(), ir = i.getBoundingClientRect();
@@ -762,9 +759,9 @@ try {
       await ctx.close();
     }
   }
-  console.log(`flashcard_sides: ${passed} checks passed`);
 } finally {
   await browser.close();
-  proc.kill('SIGTERM');
+  await proc.stop();
   await Deno.remove(TMP, {recursive: true}).catch(() => {});
 }
+done();

@@ -20,7 +20,6 @@
  "decks": "moved, it was red where its old self is green: the hub's Decks door never said '0 decks' after the Persian chip in the end-to-end part (serve.py through the launcher); not mended in a0.8.7",
  "devices_sync_outcome": "its own server logic: a second computer B started by tests/app_device.py partner with APPDEV_PARENT and a scrubbed env, SIGSTOPped and SIGCONTed; startDevice has no second partner",
  "fa_colloquial_panel": "moved, it was red where its old self is green: with its lexicon/ kept in its own tree (the launcher's checkout guard caught the old one writing the checkout's lexicon/), the small-row check fails; not mended in a0.8.7",
- "flashcard_sides": "moved, it was red where its old self is green: the form modal never opened after the new settle wait; not mended in a0.8.7",
  "gear_player": "moved, it was red where its old self is green: with its lexicon/ kept in its own tree (the old one writes the checkout's lexicon/en-en.db), the first line carries an extra 'rgn' control; not mended in a0.8.7",
  "gear_reader": "its own reasoned waits: after each load and after a rename (2.2 s) it waits for the person's keys to go to and come back from the computer (/__prefs), a state it cannot read on the page",
  "glosscount_page": "its own server logic: on --lan it reads the let-in code from the harness's stdout, and otherwise must not pipe stdout (a count hung with it piped, per its comment); the launcher always pipes",
