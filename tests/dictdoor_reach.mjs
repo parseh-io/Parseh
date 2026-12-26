@@ -14,11 +14,11 @@
 //   deno run --allow-all tests/dictdoor_reach.mjs        (CHROME_BIN, PARSEH_PYTHON; SHOTS=<dir>)
 import { chromium } from 'npm:playwright-core@1.52.0';
 import { check, done } from './lib/check.mjs';
+import { startServer } from './lib/server.mjs';
 
 const ROOT = await Deno.realPath(new URL('..', import.meta.url));
 const PY = Deno.env.get('PARSEH_PYTHON') || 'python3', SHOTS = Deno.env.get('SHOTS') || '';
 const TMP = await Deno.makeTempDir({prefix: 'ddr-'});
-const l = Deno.listen({hostname: '127.0.0.1', port: 0}); const PORT = l.addr.port; l.close();
 const made = await new Deno.Command(PY, {cwd: ROOT, stdout: 'piped', stderr: 'piped', args: ['-c', `
 import sys
 sys.path[:0] = ["tests"]
@@ -36,10 +36,9 @@ for i in range(4):
 w.close(H._meta("fa.wiktionary", "Persian Wiktionary"))
 `, TMP + '/dicts']}).output();
 if (!made.success) throw Error(new TextDecoder().decode(made.stderr));
-const server = new Deno.Command(PY, {args: ['tests/dictdoor_harness.py', 'serve', TMP + '/tree', String(PORT), TMP + '/dicts'],
-  cwd: ROOT, env: {DD_STAND_IN: 'none', PARSEH_NO_BROWSER: '1'}, stdout: 'null', stderr: 'null'}).spawn();
-const base = `http://127.0.0.1:${PORT}`, FA = encodeURIComponent('دست');
-for (let i = 0; i < 200; i++) { try { if ((await fetch(base + '/dictionary/')).ok) break; } catch (_e) { /* not yet */ } await new Promise(r => setTimeout(r, 250)); }
+const server = await startServer({harness: 'tests/dictdoor_harness.py', args: ['serve', '{tree}', '{port}', TMP + '/dicts'],
+  ready: '/dictionary/', env: {DD_STAND_IN: 'none', PARSEH_NO_BROWSER: '1'}});
+const base = server.base, FA = encodeURIComponent('دست');
 const b = await chromium.launch({executablePath: Deno.env.get('CHROME_BIN'), headless: true});
 const errs = [], off = [];
 const flat = s => s.replace(/\s+/g, ' ');
@@ -124,7 +123,7 @@ try {
   check(!errs.length, 'no page error', errs.join(' | '));
   check(!off.length, 'nothing asked of any site', off.join(' '));
 } finally {
-  await b.close(); try { server.kill(); } catch (_e) { /* ended */ } await server.status;
+  await b.close(); await server.stop();
   await Deno.remove(TMP, {recursive: true}).catch(() => {});
 }
 done();

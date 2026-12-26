@@ -245,7 +245,7 @@ class APackSaysWhatItReadAndFallsBehind(MadeUp):
             self.assertIn("enlarged or changed", wordjobs._written_behind("de", "en", meta))
             self.assertIn("came with Parseh", wordjobs._written_behind("de", "en", {"has": "{}"}))
             self.assertEqual(wordjobs._written_behind("fr", "en", {"has": "{}"}), "")
-        with mock.patch.object(wordpack, "RULE_WRITTEN_SENSES", False):
+        with mock.patch.multiple(wordpack, RULE_WRITTEN_SENSES=False, RULE_WRITTEN_UNITS=False):
             self.assertEqual(wordjobs._written_behind("de", "en", {"has": "{}"}), "")
 
 

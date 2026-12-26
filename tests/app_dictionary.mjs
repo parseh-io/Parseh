@@ -169,15 +169,16 @@ try {
   await page.locator('[data-dd-lang="fr"] a.dd-primary').click();
   await page.waitForFunction(() => { const c = document.querySelector('[data-lang-card="fr"]'); const r = c && c.getBoundingClientRect();
     return r && c.open && r.top >= 0 && r.top < innerHeight / 2; }, null, {timeout: 30000, polling: 200});
-  assert(true, 'Get a dictionary in French… lands on French\'s card of the device\'s Reading help, open');
+  const card = await page.evaluate(() => ({at: location.pathname, open: document.querySelector('[data-lang-card="fr"]').open}));
+  assert(card.at === '/m/settings/reading/' && card.open, 'Get a dictionary in French… lands on French\'s card of the device\'s Reading help, open', JSON.stringify(card));
   await page.goto('about:blank');
   await page.goto(dev.base + '/m/settings/reading/#glossing-it-en', {timeout: 60000});
   await page.waitForSelector('[data-gl-pair="it-en"]', {timeout: 30000});
   assert(true, 'the pair\'s glossing card is drawn on a device with nothing on its shelf');
 
-  const lacks = await nobody('lacks');
-  assert(lacks.why === 'lacks' && lacks.says.includes(PC) && /no sentences people translated for this pair: get them there/.test(lacks.says),
-        'the paired computer has not the pair\'s sentences: named, with where they are got: ' + JSON.stringify(lacks));
+  const noPairs = await nobody('lacks');
+  assert(noPairs.why === 'lacks' && noPairs.says.includes(PC) && /no sentences people translated for this pair: get them there/.test(noPairs.says),
+        'the paired computer has not the pair\'s sentences: named, with where they are got: ' + JSON.stringify(noPairs));
 
   const pc = await dev.browser.newContext({ignoreHTTPSErrors: true, viewport: {width: 1280, height: 900}});
   const cp = await pc.newPage();

@@ -60,7 +60,9 @@ GHATAN_WRITTEN = {"head": "قطعا", "kind": "word", "parts": "قطعا", "pos"
 class WrittenInThePack(Tree):
     def setUp(self):
         super().setUp()
-        on = patch.object(wordpack, "RULE_WRITTEN_SENSES", True)     # off by default until its measure passes
+        # the meanings' rule alone (off by default until its measure passes); the units' rule, on by default, is asked
+        # for by name in its own tests
+        on = patch.multiple(wordpack, RULE_WRITTEN_SENSES=True, RULE_WRITTEN_UNITS=False)
         on.start()
         self.addCleanup(on.stop)
         shutil.copy(SHIPPED_RECORD, os.path.join(self.dirs["written"], "source.json"))
