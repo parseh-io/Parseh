@@ -109,14 +109,14 @@ try {
     // the written database
     await p.goto(`${base}/dictionary/fa/?q=${encodeURIComponent('دست')}`); await ready();
     const secs = await p.locator('[data-dd-dict]').evaluateAll(ds => ds.map(d => d.getAttribute('data-dd-dict')));
-    check(`${form}: written: its section after the bilingual one`, secs.includes('fa.written') &&
-      secs.indexOf('fa.bilingual') < secs.indexOf('fa.written'), JSON.stringify(secs));
-    const wsec = p.locator('[data-dd-dict="fa.written"]');
+    check(`${form}: written: its section after the bilingual one`, secs.includes('fa.written-en') &&
+      secs.indexOf('fa.bilingual') < secs.indexOf('fa.written-en'), JSON.stringify(secs));
+    const wsec = p.locator('[data-dd-dict="fa.written-en"]');
     const wtext = await wsec.innerText().catch(() => '');
     check(`${form}: written: named, and its credit whole`, /Written entries \(AI model\)/.test(await p.content()) &&
       /AI model \(Claude Sonnet\)/.test(wtext) && /Not a published dictionary/.test(wtext), wtext.slice(0, 400));
     const whref = await wsec.locator('a.dd-head').first().getAttribute('href').catch(() => '');
-    check(`${form}: written: its entry links to its own page`, /\/dictionary\/fa\/e\/fa\.written(%3A|:)\d+/.test(whref || ''), whref);
+    check(`${form}: written: its entry links to its own page`, /\/dictionary\/fa\/e\/fa\.written(-en)?(%3A|:)\d+/.test(whref || ''), whref);
     if (whref) {
       await p.goto(base + whref); await p.locator('ol.dd-senses').waitFor({timeout: 60000}); await p.waitForTimeout(800);
       const def = p.locator('ol.dd-senses .dd-def').first();
