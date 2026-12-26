@@ -101,6 +101,20 @@ async function rect(sel) {
 // a finger's tap on the target's middle, through the toolbox (it waits for the target to stand still, scrolled into
 // view, and refuses one that something covers)
 const tap = sel => fingerTap(p, sel, 'a tap on ' + sel);
+/* THE PREVIEW DRAWN FROM THE TEXT AS IT IS: the editor draws it again 350 ms after the last change (a POST to
+   /api/preview), puts the new blocks in and lines the panes up -- which scrolls the preview and takes a block's mark
+   away.  Its own record of what it drew is private (editor.js appDrawn), so the requests are counted here: none on
+   its way, and none set out for 600 ms (longer than the editor's 350 ms), then the page at rest. */
+const previewAsks = {sent: 0, back: 0};
+p.on('request', r => { if (/\/api\/preview$/.test(new URL(r.url()).pathname)) previewAsks.sent++; });
+const previewBack = r => { if (/\/api\/preview$/.test(new URL(r.url()).pathname)) previewAsks.back++; };
+p.on('requestfinished', previewBack);
+p.on('requestfailed', previewBack);
+async function previewDrawn() {
+  await still(() => previewAsks.sent + '/' + previewAsks.back, 'the preview\'s requests', {quiet: 600, ms: 20000});
+  await until(() => previewAsks.sent === previewAsks.back, 'the preview drawn (no request on its way)', {ms: 20000});
+  await rest('the preview drawn and lined up');
+}
 // a tap where the target IS, the page not scrolled to it first: the ✎ goes with any scroll of the preview (the kit
 // clears the mark on its scroller's scroll), so a target half off the screen is tapped at the middle of what is seen
 async function tapInPlace(sel) {
@@ -338,6 +352,7 @@ async function forms() {
       await shot(`${f}--04-preview`, 'the preview, the same words in view');
     }
     // a tap on a block: marked, a 48 px ✎ at its corner; the ✎ opens the block's sheet (decision 5)
+    await previewDrawn();
     await p.evaluate(() => { const b = [...document.querySelectorAll('#sheet > [data-src-line]')].find(x => /bookshop is a good place/.test(x.textContent)); b.scrollIntoView({block: 'center'}); });
     await rest('the block scrolled to the middle');
     const br = await p.evaluate(() => { const b = [...document.querySelectorAll('#sheet > [data-src-line]')].find(x => /bookshop is a good place/.test(x.textContent));
@@ -661,6 +676,7 @@ async function backOrder() {
   await openEditor(DOC);
   await tap('#ae-switch');
   await waitFor(() => __appEdit.P.shown() === 'b', null, 5000, 'the preview shown');
+  await previewDrawn();
   const br = await p.evaluate(() => { const b = [...document.querySelectorAll('#sheet > [data-src-line]')][3]; b.scrollIntoView({block: 'center'});
     const r = b.getBoundingClientRect(); return {x: r.left + 20, y: r.top + 8}; });
   await rest('the block scrolled to the middle');
