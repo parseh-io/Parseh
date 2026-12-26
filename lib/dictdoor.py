@@ -921,7 +921,7 @@ def store_gloss(code, to, e):
                 for why in texts.better(lang, to, r, None, now[lang]):
                     if why not in better:
                         better.append(why)
-            if not measured and now[lang][2]:
+            if not measured and now[lang][2] and not on_device():
                 if lang not in joint:
                     joint[lang] = _joint(lang, to)
                 if joint[lang]:
