@@ -301,6 +301,19 @@ class APagesSingleWord(unittest.TestCase):
             self.choose(code, v)
             self.assertEqual(self.dump(lookup.look_up(code, text, whole=True)), today, v)
 
+    def test_outside_a_page_the_new_lookup_costs_one_flag(self):
+        # the glossing engine and the Words builder call look_up tens of thousands of times with no page: the new
+        # lookup's branch reads the thread's flag and touches neither its data nor the person's choice
+        code, text = "fa", fixture_chunks("fa")[0]
+        with mock.patch.object(lookupboth, "has_new", wraps=lookupboth.has_new) as has, \
+                mock.patch.object(prefs, "lookup_choice", wraps=prefs.lookup_choice) as chose, \
+                mock.patch.object(resolve, "panel_new", wraps=resolve.panel_new) as pn:
+            lookup.look_up(code, text, whole=True)
+            self.assertEqual((has.call_count, chose.call_count, pn.call_count), (0, 0, 0))
+            with lookupboth.panel():
+                lookup.look_up(code, text, whole=True)
+            self.assertGreater(has.call_count, 0)              # the counting sees a page's answer
+
     def test_the_rows_default_for_a_page_is_data(self):
         import languages
         self.assertTrue(all(not languages.LANGS[c].new_lookup_panel for c in ROW_ON))

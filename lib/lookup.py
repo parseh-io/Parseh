@@ -2331,6 +2331,9 @@ def _by_resolver(c, raw, w, L):
     form's note stays, else by the entry's headword).  None: the established reading below, untouched -- always for
     the glossing engine and the builder, for a variety, for a language with no new lookup data, and inside the
     resolver's own look-ups (its spoken step asks look_up: never twice through here)."""
+    rs = sys.modules.get("resolve")           # the cheap test first: the thread's page flag (lookupboth.panel), and
+    if rs is None or not getattr(rs._ASKED, "panel", False):   # no page (the engine, the builder): nothing more
+        return None
     if getattr(_IN_RESOLVER, "on", False) or getattr(L, "variety", None):
         return None
     try:
