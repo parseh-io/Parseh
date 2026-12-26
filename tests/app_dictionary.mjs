@@ -49,6 +49,22 @@ async function shoot(page, name) {
   }
 }
 try {
+  // THE COUNT'S ROW SAYS WHAT TO DO (the UI review of a0.8.7), for whatever is missing: it said only that no paired
+  // computer accepting jobs had the pair's sentences, with no way on.  Not paired yet; and below, paired with one that has not the sentences (one that takes no jobs: tests/test_glosscount.py)
+  const nobody = async why => {
+    const p = await dev.newPage('phone');
+    await p.goto(dev.base + '/m/settings/reading/', {timeout: 60000});
+    await p.waitForSelector('[data-gc="it-en"] [data-gc-nobody="' + why + '"]', {state: 'attached', timeout: 30000}).catch(() => {});
+    const got = await p.evaluate(() => { const n = document.querySelector('[data-gc="it-en"] [data-gc-nobody]'), a = n && n.querySelector('a');
+      return {why: n && n.getAttribute('data-gc-nobody'), says: (n || document.querySelector('[data-gc="it-en"]') || {}).textContent, to: a && a.getAttribute('href')}; });
+    if (SHOTS) { await p.evaluate(() => { for (let e = document.querySelector('[data-gc="it-en"]'); e; e = e.parentElement) if (e.tagName === 'DETAILS') e.open = true;
+      document.querySelector('[data-gc="it-en"]').scrollIntoView({block: 'center'}); }); await p.screenshot({path: SHOTS + '/count-' + why + '.png'}); }
+    await p.close();
+    return got;
+  };
+  const alone = await nobody('pair');
+  assert(alone.why === 'pair' && alone.to === '/m/settings/devices/', 'no computer paired: the count\'s row says so and links to where one is paired: ' + JSON.stringify(alone));
+
   assert((await dev.pair()).body.ok, 'the device is paired with the computer, through the real pairing');
   const PC = (await dev.partnerPost('/settings/api/devices/state')).body.this.name;
   const page = dev.page = await dev.newPage('phone');
@@ -76,7 +92,7 @@ try {
   await page.waitForSelector('.dd-senses', {timeout: 30000});
   const body = await text(page);
   assert(/Edificio destinato ad abitazione/.test(body) && /Torno a casa/.test(body), 'the entry shows its definition and its example in Italian');
-  assert(/2 sentences/.test(body), 'the page counts what it can translate or gloss: 2 sentences');
+  assert(/2 passages/.test(body), 'the page counts what it can translate or gloss: 2 passages');
 
   await page.locator('[data-dd-translate]').click();
   const send = page.locator('[data-dd-send] [data-pc]').first();
@@ -158,6 +174,10 @@ try {
   await page.goto(dev.base + '/m/settings/reading/#glossing-it-en', {timeout: 60000});
   await page.waitForSelector('[data-gl-pair="it-en"]', {timeout: 30000});
   assert(true, 'the pair\'s glossing card is drawn on a device with nothing on its shelf');
+
+  const lacks = await nobody('lacks');
+  assert(lacks.why === 'lacks' && lacks.says.includes(PC) && /no sentences people translated for this pair: get them there/.test(lacks.says),
+        'the paired computer has not the pair\'s sentences: named, with where they are got: ' + JSON.stringify(lacks));
 
   const pc = await dev.browser.newContext({ignoreHTTPSErrors: true, viewport: {width: 1280, height: 900}});
   const cp = await pc.newPage();

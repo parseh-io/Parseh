@@ -8570,8 +8570,12 @@ class Handler(SimpleHTTPRequestHandler):
         got = glosscount.state(code, gloss, device=device)
         if appmode.on():
             # a device: the computers it may send the count to, and the count it sent
-            got["sends"] = ([p["name"] for p in syncjobs.who_can("gloss-count", {"code": code, "gloss": gloss})
-                             if p.get("can")] if syncjobs.switches()["send"] else [])
+            who = syncjobs.who_can("gloss-count", {"code": code, "gloss": gloss}) if syncjobs.switches()["send"] else []
+            got["sends"] = [p["name"] for p in who if p.get("can")]
+            if not got["sends"]:            # what to do about it, never only that nobody can
+                got["nobody"] = syncjobs.why_nobody(
+                    "On %s there are no sentences people translated for this pair: get them there, in Settings "
+                    "\u2192 Reading help.", who)
             got["sent"] = syncjobs.latest_asked("gloss-count", code=code, gloss=gloss)
         return self.send_json({"ok": True, "count": got})
 
