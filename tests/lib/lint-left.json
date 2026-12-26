@@ -1,6 +1,5 @@
 {
  "_what": "The browser suites LEFT on their old parts in a0.8.7 (the tests rework, B5): each does not move onto tests/lib/check.mjs and tests/lib/server.mjs mechanically, and the owner's decision 1 is that the suites are not rebuilt in this release. tests/lib/browserlint.py does not lint them; each line says why. Moving them is a0.8.8's.",
- "add_part_pages": "written in a0.8.7 in a lane without the toolbox (placed with claude/a087-integration 1d560f8f); to move (the coordinator, 12-26: after the suites in lane 2's hands, before the three largest)",
  "app_add": "not reached in a0.8.7",
  "app_back_home": "not reached in a0.8.7",
  "app_changed_notice": "not reached in a0.8.7",
