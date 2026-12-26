@@ -6,8 +6,8 @@ and opened -- lib/owndict.py's files, dict/<code>.own.<key>.db, and for English 
 The door reads them and nothing else; it never changes what a file holds.  An entry's page adds three things, each
 its own button: the translation of its definitions and examples (the page's seam, lib/mt.js; on a device without a
 translator for the pair, a paired computer's through the jobs of lib/syncjobs.py), Parseh's own gloss of them
-(lib/glossing.py, on a computer; sent from a device), and the review of that gloss by an LLM (REVIEW_SKILL, off: the
-skill is not built in a0.8.7).
+(lib/glossing.py, on a computer; sent from a device), and the review of that gloss by an AI assistant where Parseh was
+unsure of some of it (lib/glossreview.py's surface "entry"; POST review/<state|prepare|open|take|remove|back>).
 
 KEPT.  A translation and a gloss, once made, are kept by entry and by a hash of the sentence: one JSON file an entry
 under STORE/<code>/, {"id", "headword", "translation": {"<to>": {hash: {...}}}, "gloss": {"<to>": {hash: {...}}}}.
@@ -29,7 +29,9 @@ The doors, under /dictionary/api/:
     POST keep    {lang, id, to, kind: "translation", items: [{hash, text, by}]}
     POST gloss   {lang, id, to, keys?} -> {"task", "gloss": {hash: {...}}, "translation", "left": n}; on a device
                                           the gloss job (409 with jobs.send, then 202 with the job: lib/jobs.js)
-    GET  glossed ?lang&id&to&task      -> {"state", "line", "gloss", "translation"}: from the sentence store
+    GET  glossed ?lang&id&to&task      -> {"state", "line", "done", "total", "left_say", "gloss", "translation"}
+    GET  gloss-estimate ?lang&id&to&keys&again -> {"sentences", "seconds", "ask", "say"}: the time, before a press
+    POST gloss-stop {lang, id, task}   -> {"state"}: Stop, the sentences glossed kept
     GET  where   ?lang&to              -> the paired computers and whether each can (as the Words door's)
     POST send    {lang, id, to, kind: "translate", computer, keys?} -> {"jobs": [{hash, job}]}
     GET  follow  ?jobs=<id,...>&lang&id&to -> {"jobs": [{job, hash, state, say, reason}], "kept"}
@@ -54,10 +56,17 @@ import languages                                               # noqa: E402
 BASE = "/dictionary"
 STORE = None            # where the kept translations and glosses are: <the server's root>/dictionary, unless set
 _AT = {"root": ROOT}    # the server's root, as serve.py hands it on each request (a harness moves serve.ROOT)
-GLOSS_MAX = 40          # sentences glossed (or sent) a press; the page offers the rest after
+GLOSS_MAX = 40          # texts sent a press to a paired computer (a job has a deadline); the page offers the rest
+# A PRESS OF GLOSS WITH PARSEH ON A COMPUTER IS ON THE MEASURED PACE (the coordinator, 12-26: the two translators' line
+# takes ~5.5 s a sentence here, Dehkhoda's ساختن 921 sentences): no cap of texts, but the time said before it starts
+# (gloss_estimate, from the reader's own kept pace, glossjob.pace_kept), the sentences counted as they are done with
+# the time left, and Stop keeping what is done -- the reader's "gloss a stretch" in the door.  A press asks first where
+# it would take longer than ASK_ABOVE seconds, or where the time is not known yet; the result card's one sense is
+# the cheap first press, and times the pair where nothing has.
+ASK_ABOVE = 120
 STARTING_MAX = 20       # suggestions: headwords that begin with what was typed
 UNITS_MAX = 60          # the longer entries a word belongs to, on the search's page
-REVIEW_SKILL = False    # THE LLM'S REVIEW: drawn only once the review skill of a0.8.7 exists (not built)
+SENTENCE_MAX = 600      # a word's sentence, in code points, trimmed around the word (the contract with the pages)
 _LOCK = threading.RLock()
 
 
@@ -86,12 +95,22 @@ def base_code(code):
     return L.code.split("-")[0]
 
 
+# THE LANGUAGE'S BILINGUAL DICTIONARY IS ONE OF ITS DICTIONARIES HERE (the owner, 2026-12-26: "Yes, show it"): every
+# owndict call of the door asks for it as a source of its own ("<code>.bilingual", "English Wiktionary: Persian"),
+# its section after the own-language ones, wherever it has the word; found by the same resolver.  Only the door asks:
+# glossing, packs and units read the own-language dictionaries alone, as before.
+# THE WRITTEN DATABASE TOO (the owner, 2026-12-26: "it's additional dictionary entries no?"): data/written's entries,
+# "Written entries (AI model)", as one more source after the bilingual one, where the language has a file
+# (lib/writtensource.py, owndict's written=True); a language with none shows no section at all.
+DOOR_SOURCES = {"bilingual": True, "written": True}
+
+
 def sources(code):
     """The language's own dictionaries as the door names them: [{"id", "name", "what", "licence", "url", "by",
     "installed", "entries", "download", "size", "older"}], in the order declared."""
     od = _owndict()
     out = []
-    for x in od.sources(code):
+    for x in od.sources(code, **DOOR_SOURCES):
         a = od.about(x["id"]) if x.get("format") != "bilingual" else {}
         inst = od.installed(x["id"]) and (x.get("format") != "bilingual" or bool(od._conn(od.path_for(x["id"]))))
         size = a.get("size") or 0
@@ -151,7 +170,40 @@ def _brief(e):
     return {"id": e["id"], "headword": e.get("headword") or "", "pos": e.get("pos") or "", "kind": e.get("kind") or "",
             "via": e.get("via") or "", "of": e.get("of") or "", "tags": e.get("tags") or [],
             "how": e.get("how") or "", "source": e.get("source") or "", "pron": e.get("pron") or "",
-            "first": first[:300], "senses": len(e.get("senses") or ())}
+            "first": first[:300], "senses": len(e.get("senses") or ()), "explained_in": explained_in(e),
+            "first_langs": _first_langs(e)}
+
+
+def _first_langs(e):
+    """The languages the texts of the entry's first sense (its result card's) are written in: where every one is the
+    reader's, the card offers neither Translate nor Gloss (the coordinator, 12-26, shot w4)."""
+    ss = e.get("senses") or ()
+    if not ss:
+        return []
+    code = _src_of(e).split(".")[0]
+    out = []
+    if ss[0].get("definition"):
+        out.append(explained_in(e) or code)
+    if any(x.get("text") for x in ss[0].get("cited") or ()) and code not in out:
+        out.append(code)
+    return out
+
+
+def explained_in(e):
+    """The language an entry's senses are written in, which the page gives them as lang and dir: what the entry, or
+    else its source, says (the written database's "en", data/written/source.json); English for a bilingual
+    dictionary's (lib/getdict.py glosses in English), the language itself for its own dictionaries'."""
+    if e.get("explained_in") in languages.LANGS:
+        return e["explained_in"]
+    src = _src_of(e)
+    with contextlib.suppress(Exception):
+        x = _owndict().declared(src)[1] or {}
+        if x.get("explained_in") in languages.LANGS:
+            return x["explained_in"]
+        if x.get("format") == "bilingual":
+            return "en"
+    c = src.split(".")[0]
+    return c if c in languages.LANGS else ""          # "": the page's own language (an online dictionary's entry)
 
 
 def _analyzer_lemmas(code, word):
@@ -250,12 +302,12 @@ def starting(code, text, limit=STARTING_MAX):
     """Headwords that begin with `text`, folded, shortest first (owndict.starting once the dict lane has it)."""
     od = _owndict()
     if hasattr(od, "starting"):
-        return list(od.starting(code, text, limit=limit))
+        return list(od.starting(code, text, limit=limit, **DOOR_SOURCES))
     f = od.fold(text, code)
     if not f:
         return []
     out, seen = [], set()
-    for x, c in od._open(code):                 # TEMPORARY, until owndict.starting: the entry_folded index, a range
+    for x, c in od._open(code, **DOOR_SOURCES):    # TEMPORARY, until owndict.starting: the entry_folded index, a range
         if x.get("format") == "bilingual":
             rows = c.execute("SELECT id, headword, pos FROM entry WHERE headword >= ? AND headword < ? "
                              "ORDER BY length(headword), headword LIMIT ?", (text, text + "\uffff", limit * 3))
@@ -293,10 +345,126 @@ def _resolved(code):
 
 
 def _src_of(e):
-    return e.get("source") or str(e.get("id") or "").split(":")[0]
+    src = e.get("source")
+    if isinstance(src, dict):          # an entry as entry() gives it: its source drawn for the page
+        src = src.get("id")
+    return src or str(e.get("id") or "").split(":")[0]
 
 
-def search(code, q):
+def sentence(q, s, at):
+    """The word's sentence as the door keeps it, {"text", "at", "len"} in code points, or None: `s` must hold `q` at
+    `at`; where it does not, the first place `q` stands in it; where it is nowhere, the sentence is dropped without a
+    word.  A sentence longer than SENTENCE_MAX is trimmed around the word."""
+    if not s or not q:
+        return None
+    s = unicodedata.normalize("NFC", str(s))
+    try:
+        at = int(at)
+    except (TypeError, ValueError):
+        at = -1
+    given = at
+    if not (0 <= at and s[at:at + len(q)] == q):
+        at = s.find(q)
+    if at < 0:
+        # the word as it stands in its sentence, whatever its case: "Yüz kişi geldi." holds yüz (driven 12-26),
+        # compared letter by letter so the places stay the sentence's own
+        low = q.lower()
+        same = [i for i in range(len(s) - len(q) + 1) if s[i:i + len(q)].lower() == low]
+        at = given if given in same else (same[0] if same else -1)
+        if at < 0:
+            return None
+    if len(s) > SENTENCE_MAX:
+        a = max(0, min(at - (SENTENCE_MAX - len(q)) // 2, len(s) - SENTENCE_MAX))
+        s, at = s[a:a + SENTENCE_MAX], at - a
+    return {"text": s, "at": at, "len": len(q)}
+
+
+PIECES_MAX = 8          # a compound's pieces in its sentence (the coordinator's contract, 12-26)
+
+
+def given_pieces(s, pieces):
+    """A COMPOUND THE PAGE ALREADY RESOLVED (هیچ جایِ -> هیچ‌جا, rufe ... an -> anrufen): the sentence with the
+    places of its pieces, "<at>:<len>,..." in code points of `s` as sent -- 1 to PIECES_MAX, in order, not
+    overlapping, each inside s -- as {"text", "pieces", "as_given"}, or None where the list is malformed (the
+    sentence dropped silently).  q is then taken as given: never looked for in s, never read by the analyzer."""
+    if not s:
+        return None
+    s = str(s)
+    got = []
+    try:
+        for part in str(pieces).split(","):
+            a, n = part.split(":")
+            got.append([int(a), int(n)])
+    except ValueError:
+        return None
+    if not 1 <= len(got) <= PIECES_MAX:
+        return None
+    end = 0
+    for a, n in got:
+        if a < end or n < 1 or a + n > len(s):
+            return None
+        end = a + n
+    if len(s) > SENTENCE_MAX:                   # trimmed around the pieces, where they fit
+        first, last = got[0][0], got[-1][0] + got[-1][1]
+        if last - first > SENTENCE_MAX:
+            return None
+        cut = max(0, min(first - (SENTENCE_MAX - (last - first)) // 2, len(s) - SENTENCE_MAX))
+        s, got = s[cut:cut + SENTENCE_MAX], [[a - cut, n] for a, n in got]
+    return {"text": s, "pieces": got, "as_given": True}
+
+
+def read_in(code, sent):
+    """The word read in its sentence by the computer's analyzer: ({"lemma", "upos"}, None, token) for the token over
+    the word -- the first whose span meets the word's, as the reader's panel takes it (glossunits._attach) -- or
+    (None, {"what", "why"}, None) saying in words why the sentence was not used."""
+    import analyzer
+    code = base_code(code)                      # a variety is read by its language's analyzer
+    name = languages.get_or_default(code).name
+    if not (languages.get_or_default(code).analysis or {}).get("morphology"):
+        return None, {"what": "none", "why": "The sentence was not used: Parseh has no linguistic analyzer for %s, "
+                      "so the word is answered as typed alone." % name}, None
+    if not analyzer.available(code):
+        return None, {"what": "analyzer", "why": "The sentence was not used: no linguistic analyzer for %s is "
+                      "installed, so the word is answered as typed alone." % name}, None
+    with contextlib.suppress(Exception):
+        r = analyzer.analyze(code, sent["text"])
+        t = next((t for t in r.tokens or () if t.start < sent["at"] + sent["len"] and t.end > sent["at"]), None)
+        if t is not None:
+            w = t.words[0] if t.words else None
+            lemma = (t.selection.lemma if t.selection and t.selection.lemma else None) or (w.lemma if w else None)
+            if lemma:
+                # the token as the analyzer's plain record (resolve.in_sentence takes it so), which copies cleanly
+                plain = analyzer.to_plain(r)["tokens"][list(r.tokens).index(t)]
+                return {"lemma": lemma, "upos": (w.upos if w else None) or ""}, None, plain
+            # READINGS AND NO CHOICE (a morphological analyzer without a tagger: Starlang's Turkish gave "Yüz kişi
+            # geldi." yüz as an adjective, a noun, a number and yüzmek as a verb, 12-26): said as it is
+            got = {}
+            for c in getattr(t, "candidates", None) or ():
+                if getattr(c, "lemma", None):
+                    got.setdefault(c.lemma, [])
+                    u = UPOS_WORDS.get(getattr(c, "upos", "") or "")
+                    if u and u not in got[c.lemma]:
+                        got[c.lemma].append(u)
+            if got:
+                said = ", ".join("%s (%s)" % (k, ", ".join(v)) if v else k for k, v in list(got.items())[:4])
+                return None, {"what": "unchosen", "why": "The sentence was not used: the analyzer gives readings of "
+                              "this word here, %s, and chooses none, so it is answered as typed alone." % said}, None
+    return None, {"what": "unread", "why": "The sentence was not used: the analyzer did not read this word in it, "
+                  "so it is answered as typed alone."}, None
+
+
+# a part of speech in words (the page's UPOS_WORD, lib/dictdoor.js)
+UPOS_WORDS = {"NOUN": "a noun", "PROPN": "a name", "VERB": "a verb", "AUX": "a verb", "ADJ": "an adjective",
+              "ADV": "an adverb", "PRON": "a pronoun", "ADP": "a preposition", "NUM": "a number", "DET": "a determiner",
+              "CCONJ": "a conjunction", "SCONJ": "a conjunction", "PART": "a particle", "INTJ": "an interjection"}
+
+
+def _of_variety(src, variety):
+    """Is this dictionary the variety's own: one that declares it, or a variety's bilingual ("bilingual-egy")."""
+    return src.get("variety") == variety or str(src.get("key") or "").endswith("-" + variety)
+
+
+def search(code, q, s=None, at=None, variety=None, pieces=None):
     """What the door finds for `q` in the language's own dictionaries (docs/dictionary.md "Finding a word").
 
     EVERY DICTIONARY IN ITS OWN RIGHT (the owner, 2026-12-25): each installed dictionary is searched for itself,
@@ -308,11 +476,23 @@ def search(code, q):
     code = base_code(code)
     q = unicodedata.normalize("NFC", (q or "").strip())[:120]
     ss = sources(code)
-    out = {"ok": True, "lang": code, "q": q, "entries": [], "units": [], "starting": [], "sources": ss,
+    out = {"ok": True, "lang": code, "q": q, "to": default_to(code), "entries": [], "units": [], "starting": [], "sources": ss,
            "tried": [], "missing": [], "groups": [], "notice": notice(code)}
     if not q:
         return out
+    sent = sentence(q, s, at) if pieces is None else given_pieces(s, pieces)
+    reading, why, token = None, None, None
+    # THE TEXT'S VARIETY (variety=<key>, lib/languages.json): among the sections that answer, its own come first;
+    # nothing hidden, no choice to make, an unknown key ignored
+    keys = [v["key"] for v in languages.get_or_default(code).varieties or ()]
+    variety = variety if variety in keys else None
+    if variety:
+        out["variety"] = variety
     have = [x for x in ss if x["installed"]]
+    if sent is not None:
+        reading, why, token = (None, {"what": "given", "why": ""}, None) if sent.get("as_given") else \
+            read_in(code, sent) if have else (None, {"what": "dictionary", "why": ""}, None)
+        out["sentence"] = dict(sent, used=reading is not None, **(reading or {}), **(why or {}))
     if not have:
         out["missing"].append({"what": "dictionary", "why": "No dictionary in %s is here yet."
                                % languages.get_or_default(code).name})
@@ -348,13 +528,18 @@ def search(code, q):
 
     def entries_of(form):
         if form not in found:
-            found[form] = od.entries(code, form, usual_first=False, quoted=True)   # shown whole, credited
+            # shown whole, credited; the word itself read as its sentence reads it where it came with one (the
+            # resolver's own in_sentence, under the new lookup: the token changes nothing under the established)
+            found[form] = od.entries(code, form, usual_first=False, quoted=True, token=token if form == q else None,
+                                     **DOOR_SOURCES)
         return found[form]
 
     as_written = entries_of(q)
+    # the words a dictionary holds as written: the endings are guessed in another only where they land on one of them
+    known = {od.fold(e["headword"], code) for e in as_written if e.get("via") == ""}
     out["tried"].append("as written")
     resolved = _resolved(code)
-    all_units = od.units(code, q)
+    all_units = od.units(code, q, **DOOR_SOURCES)
     all_starting = starting(code, q, limit=STARTING_MAX * max(1, len(have)))
     for src in have:
         sid = src["id"]
@@ -392,6 +577,8 @@ def search(code, q):
                     out["tried"].append(name)
                 found_at = None
                 for form, how, depth in routes_of(name, get):
+                    if name == "endings" and known and od.fold(form, code) not in known:
+                        continue        # a guess off a word another dictionary holds as written (the resolver's M40)
                     if found_at is not None and depth > found_at:
                         break           # the fewest endings taken off that find anything, as the readers' look-up
                     n = len(g["entries"])
@@ -402,7 +589,7 @@ def search(code, q):
                     break
         us = [u for u in all_units if u["source"] == sid]
         if not us and g["entries"]:
-            us = [u for u in od.units(code, g["entries"][0]["headword"]) if u["source"] == sid]
+            us = [u for u in od.units(code, g["entries"][0]["headword"], **DOOR_SOURCES) if u["source"] == sid]
         us = _one_each(us)
         g["units"] = [{"id": u["id"], "headword": u["headword"], "kind": u["kind"], "pos": u.get("pos") or "",
                        "source": u["source"]} for u in us[:UNITS_MAX]]
@@ -413,11 +600,50 @@ def search(code, q):
         out["entries"] += g["entries"]
         out["units"] += g["units"]
         out["starting"] += g["starting"]
+    # THE SECTIONS THAT ANSWER COME FIRST (the coordinator, 12-26): those with an entry for the word, in their order,
+    # then those without, in theirs -- a person who types ساختن reads "to make" before thirty longer entries of a
+    # dictionary that has no entry for it.  The page's top line names them in this order too
+    if reading:
+        _by_the_sentence(code, q, reading, out, entries_of)
+        # how many entries carry the analyzer's reading: none (a reading no entry has, as UDPipe's "parte, a verb"
+        # for tu parti) and the page says so, every entry standing where the word alone puts it
+        out["sentence"]["marked"] = sum(1 for g in out["groups"] for e in g["entries"] if e.get("in_sentence"))
+    mine = {x["id"] for x in ss if variety and _of_variety(dict(x, key=x["id"].split(".", 1)[-1]), variety)}
+    out["groups"].sort(key=lambda g: (not g["entries"], not (g["entries"] and g["source"] in mine)))
     out["units_more"] = sum(g["units_more"] for g in out["groups"])
     if not out["entries"]:
         out["nowhere"] = forms_nowhere(code, q)
         out["missing"] = missing(code)
     return out
+
+
+def _by_the_sentence(code, q, reading, out, entries_of):
+    """A WORD READ IN ITS SENTENCE ORDERS AND MARKS, AND REMOVES NOTHING: in each dictionary's section the entries
+    whose headword and part of speech are the sentence's reading come first, marked `in_sentence`; a lemma the word
+    alone did not reach is asked of every dictionary as written and shown first, marked.  The others stay, in order.
+    Under the new lookup the resolver already reads the word as that lemma (owndict.entries' token), so the second ask
+    is made only where nothing reached it: the established lookup, which reads no token."""
+    import glossing
+    od = _owndict()
+    lf, want = od.fold(reading["lemma"], code), glossing.UPOS.get(reading.get("upos") or "", ())
+    same = lambda e: od.fold(e["headword"], code) == lf
+    fits = lambda e: same(e) and (not want or not e.get("pos") or e["pos"].lower() in want)
+    if reading["lemma"] != q and not any(same(e) for g in out["groups"] for e in g["entries"]):
+        for e in entries_of(reading["lemma"]):
+            g = next((g for g in out["groups"] if g["source"] == _src_of(e)), None)
+            if g is not None and e.get("via") == "" and e["id"] not in {x["id"] for x in g["entries"]}:
+                b = _brief(e)
+                b.update(source=g["source"], via="lemma", how="the analyzer reads it in your sentence as %s" % reading["lemma"])
+                g["entries"].append(b)
+    for g in out["groups"]:
+        first = [e for e in g["entries"] if fits(e)]
+        for e in first:
+            e["in_sentence"] = True
+        g["entries"] = first + [e for e in g["entries"] if not fits(e)]
+    out["entries"] = [e for g in out["groups"] for e in g["entries"]]
+    if out["entries"]:
+        out.pop("nowhere", None)
+        out["missing"] = []
 
 
 def forms_nowhere(code, q):
@@ -470,18 +696,34 @@ def missing(code):
 
 # ---------------------------------------------------------------- an entry
 
-def _sentences(e):
-    """Every text of the entry that can be translated or glossed, in the page's order."""
+def _sentences(e, code=None):
+    """Every text of the entry that can be translated or glossed, in the page's order, each with the language it is
+    written in (`lang`): a definition in the one its dictionary explains in (explained_in: English for a bilingual
+    dictionary's), an example in the headword's.  Translate, Gloss with Parseh, the word links and the review act
+    on each text in its own language; a text in the reader's language needs neither (_work)."""
+    code = base_code(code or e.get("lang") or _src_of(e).split(".")[0])
+    defs = explained_in(e) or code
     out = []
     for s in e.get("senses") or ():
         if s.get("definition"):
-            out.append({"key": "s%d" % s["n"], "text": s["definition"]})
+            out.append({"key": "s%d" % s["n"], "text": s["definition"], "lang": defs})
+        if s.get("citations"):          # a sense's citations after its opening run: given on request (`cite`)
+            out.append({"key": "s%d.c" % s["n"], "text": s["citations"], "lang": defs, "cite": True})
         for m, x in enumerate(s.get("cited") or ()):
             if x.get("text"):
-                out.append({"key": "s%d.e%d" % (s["n"], m), "text": x["text"]})
+                out.append({"key": "s%d.e%d" % (s["n"], m), "text": x["text"], "lang": code})
     for x in out:
         x["hash"] = _hash(x["text"])
     return out
+
+
+def _work(e, code, to, keys=None, cites=False):
+    """The texts a Translate or a Gloss with Parseh acts on: those not written in the reader's language, the
+    headword's language first (then the others, in the page's order), only `keys` where given; a sense's citations
+    after its opening run only on request (`cites`, or named in `keys`)."""
+    got = [x for x in _sentences(e, code) if x["lang"] != to and (not keys or x["key"] in keys)
+           and (not x.get("cite") or cites or (keys and x["key"] in keys))]
+    return [x for x in got if x["lang"] == base_code(code)] + [x for x in got if x["lang"] != base_code(code)]
 
 
 def entry(code, eid, to=""):
@@ -494,10 +736,14 @@ def entry(code, eid, to=""):
     e["ok"] = True
     e["lang"] = code
     e["to"] = to or default_to(code)
+    e["explained_in"] = explained_in(e)
     sid = e.get("source") or _src_of(e)
+    # WHO TRANSLATED AN EXAMPLE: a dictionary's own, or (the written database) a person's, in the collection its
+    # ref names ("CoVoST 2, covost:xpair:49063"): the page says which
+    e["trans_by"] = "person" if (od.declared(sid)[1] or {}).get("format") == "written" else "dictionary"
     e["units"] = [{"id": u["id"], "headword": u["headword"], "kind": u["kind"], "source": u["source"]}
-                  for u in _one_each(od.units(code, e["headword"])) if u["id"] != eid and u["source"] == sid][:UNITS_MAX]
-    e["sentences"] = _sentences(e)
+                  for u in _one_each(od.units(code, e["headword"], **DOOR_SOURCES)) if u["id"] != eid and u["source"] == sid][:UNITS_MAX]
+    e["sentences"] = _sentences(e, code)
     ss = sources(code)
     if e.get("online"):                # an online dictionary's entry: its source, its link and the day it was asked
         o = e["online"]
@@ -509,7 +755,7 @@ def entry(code, eid, to=""):
     e["elsewhere"] = elsewhere(code, e["headword"], eid, ss)
     gl, tr = store_gloss(code, e["to"], e)
     e["kept"] = {"translation": _with_mine(code, eid, e["to"], tr), "gloss": gl}
-    e["review"] = review_state(e) if REVIEW_SKILL else None
+    e["review"] = review_state(code, e["to"], eid)
     return e
 
 
@@ -532,7 +778,7 @@ def elsewhere(code, headword, eid, ss=None):
     other pages), in the registry's order: [{"source", "name", "licence", "entries": [brief]}] -- each dictionary in
     its own right, none merged; each entry opened on its own page, where its Translate and Gloss are its own."""
     od = _owndict()
-    hits = [x for x in od.entries(code, headword, usual_first=False, quoted=True) if x.get("via") == "" and x["id"] != eid]
+    hits = [x for x in od.entries(code, headword, usual_first=False, quoted=True, **DOOR_SOURCES) if x.get("via") == "" and x["id"] != eid]
     out = []
     for src in (ss if ss is not None else sources(code)):
         if not src["installed"]:
@@ -590,7 +836,7 @@ def keep(code, eid, to, kind, items):
     e = any_entry(code, eid)
     if e is None:
         raise DoorError("No such entry here: %s" % eid, 404)
-    hashes = {x["hash"] for x in _sentences(e)}
+    hashes = {x["hash"] for x in _sentences(e, code)}
     with _LOCK:
         d = _read(code, eid)
         d.update(id=eid, headword=e["headword"], lang=code)
@@ -631,27 +877,41 @@ def _source(eid):
 
 
 def store_gloss(code, to, e):
-    """The entry's texts as the sentence store holds them -> ({hash: {"chunks", "made", "alone", "better"}},
-    {hash: {"text", "by"}}): a text counts as glossed when every one of its sentences has chunks."""
+    """The entry's texts as the sentence store holds them -> ({hash: {"chunks", "made", "alone", "measured",
+    "better"}}, {hash: {"text", "by"}}): a text counts as glossed when every one of its sentences has chunks.
+
+    WHICH WAY A GLOSS WAS MADE (the coordinator, 12-26, on the look server's 697 records): `alone`, no translator
+    at all; `measured`, every sentence made by the two translators' line (glossing.line_for joint), which writes each
+    chunk's doubt record (texts._record_of) -- "translator" among the levels does not say it: the old word-by-word
+    line has it too.  A gloss not `measured` is never shown as the full gloss, and Gloss again is offered where this
+    install now runs the line."""
     import texts
-    c = texts.code_of(code)
     gl, tr = {}, {}
     names = {}
-    now = None
-    for s in _sentences(e):
+    now = {}
+    joint = {}
+    for s in _work(e, code, to, cites=True):        # each text in the store of its own language
+        lang = s["lang"]
+        c = texts.code_of(lang)
         recs = [texts.sentence(c, to, x) for x in _parts(s["text"])]
         if recs and all(r and r.get("chunks") for r in recs):
             made = [r.get("made") for r in recs]
             alone = any(not m or "translator" not in (m.get("levels") or ()) for m in made)
-            if now is None:
-                now = texts.here(code, to)          # asked once for the entry's records
+            measured = all(r.get("by") == "person" or any("doubt" in ch for ch in r["chunks"]) for r in recs)
+            if lang not in now:
+                now[lang] = texts.here(lang, to)    # asked once per language for the entry's records
             better = []
             for r in recs:
-                for why in texts.better(code, to, r, None, now):
+                for why in texts.better(lang, to, r, None, now[lang]):
                     if why not in better:
                         better.append(why)
+            if not measured and now[lang][2]:
+                if lang not in joint:
+                    joint[lang] = _joint(lang, to)
+                if joint[lang]:
+                    better.append("both translators, installed since it was glossed")
             gl[s["hash"]] = {"chunks": [ch for r in recs for ch in r["chunks"]], "by": recs[0].get("by") or "parseh",
-                             "made": made[0], "alone": alone, "better": better}
+                             "made": made[0], "alone": alone, "measured": measured, "better": better}
         if recs and all(r and (r.get("translation") or {}).get("text") for r in recs):
             pid = recs[0]["translation"].get("by") or ""
             if pid not in names:
@@ -659,6 +919,18 @@ def store_gloss(code, to, e):
             tr[s["hash"]] = {"text": " ".join(r["translation"]["text"] for r in recs),
                              "by": {"id": pid, "name": names[pid]}}
     return gl, tr
+
+
+def _joint(lang, to):
+    """Does this install read the pair by the two translators' line now (glossing.line_for)?"""
+    with contextlib.suppress(Exception):
+        import glossing
+        return bool(glossing.line_for(texts_code(lang), to).get("joint"))
+    return False
+
+
+def texts_code(lang):
+    return languages.get_or_default(lang).code.split(".")[0]
 
 
 def _translator_name(pid):
@@ -670,7 +942,7 @@ def _translator_name(pid):
         return pid
 
 
-def gloss(code, eid, to, keys=None, h=None, body=None, again=False):
+def gloss(code, eid, to, keys=None, h=None, body=None, again=False, cites=False):
     """Gloss with Parseh the entry's texts not glossed yet, through the sentence store: on a computer the store's
     task (followed at GET glossed); on a device, where the store raises ValueError, the gloss job to a paired
     computer (the pages lane's surface "sentences"), whose records come back by sync."""
@@ -679,16 +951,14 @@ def gloss(code, eid, to, keys=None, h=None, body=None, again=False):
     e = any_entry(code, eid)
     if e is None:
         raise DoorError("No such entry here: %s" % eid, 404)
-    have, _ = store_gloss(code, to, e)
-    if again:                   # Gloss again: the texts this install could now gloss better (texts.better)
-        todo = [s for s in _sentences(e) if (have.get(s["hash"]) or {}).get("better") and (not keys or s["key"] in keys)]
-    else:
-        todo = [s for s in _sentences(e) if s["hash"] not in have and (not keys or s["key"] in keys)]
-    left = len(todo) - GLOSS_MAX
-    todo = todo[:GLOSS_MAX]
-    sentences = [x for s in todo for x in _parts(s["text"])]
-    out = {"ok": True, "left": max(0, left), "task": None}
-    lend = {"surface": "sentences", "code": code, "gloss": to, "variety": None, "sentences": sentences,
+    out = {"ok": True, "left": 0, "task": None}
+    running = None if on_device() else _running(eid)
+    if running:                 # ONE PRESS AT A TIME for an entry: a second press follows the one that runs
+        got, tr = store_gloss(code, to, e)
+        return dict(out, task=running, gloss=got, translation=_with_mine(code, eid, to, tr))
+    lang, sentences, left = _gloss_todo(e, code, to, keys, again, cap=GLOSS_MAX if on_device() else None, cites=cites)
+    out["left"] = max(0, left)
+    lend = {"surface": "sentences", "code": lang, "gloss": to, "variety": None, "sentences": sentences,
             "source": _source(eid)}
     if again:
         lend["again"] = True
@@ -699,7 +969,9 @@ def gloss(code, eid, to, keys=None, h=None, body=None, again=False):
         return ("lend", lend, "Parseh glosses on a computer: send these sentences to a paired computer.")
     if sentences:
         try:
-            out["task"] = texts.gloss_sentences(code, to, sentences, _source(eid), None, again=bool(again))
+            out["task"] = texts.gloss_sentences(lang, to, sentences, _source(eid), None, again=bool(again))
+            if out["task"]:
+                _press_kept(out["task"], _words(_fresh(lang, to, sentences)[0]))
         except ValueError as x:
             if h is None:
                 raise DoorError(str(x), 409)
@@ -709,20 +981,242 @@ def gloss(code, eid, to, keys=None, h=None, body=None, again=False):
     return out
 
 
-def glossed(code, eid, to, task=None):
-    """A gloss followed: its task's state, and what the store holds now."""
+def _gloss_todo(e, code, to, keys=None, again=False, cap=None, cites=False):
+    """What a press of Gloss with Parseh glosses -> (lang, sentences, texts left for the next press).  ONE LANGUAGE A
+    PRESS (one task of the store, followed by the page): the headword's first; the texts in another language (a
+    bilingual dictionary's English definitions, for a reader of Italian) at the next press; `cap` texts at most."""
+    have, _ = store_gloss(code, to, e)
+    if again:                   # Gloss again: the texts this install could now gloss better (texts.better)
+        todo = [s for s in _work(e, code, to, keys, cites) if (have.get(s["hash"]) or {}).get("better")]
+    else:
+        todo = [s for s in _work(e, code, to, keys, cites) if s["hash"] not in have]
+    lang = todo[0]["lang"] if todo else code
+    first = [s for s in todo if s["lang"] == lang]
+    if cap:
+        first = first[:cap]
+    return lang, [x for s in first for x in _parts(s["text"])], len(todo) - len(first)
+
+
+def _already(e, code, to, keys, again, cites, lang):
+    """The sentences of a press's scope (its language's texts) glossed already and not glossed again by it: a press
+    counts and times only those still to gloss, and says how many it leaves (the coordinator, 12-26)."""
+    have, _ = store_gloss(code, to, e)
+    n = 0
+    for s_ in _work(e, code, to, keys, cites):
+        g = have.get(s_["hash"])
+        if s_["lang"] == lang and g and not (again and g.get("better")):
+            n += len(_parts(s_["text"]))
+    return n
+
+
+QUICK_S = 0.25             # a sentence glossed again with the same translators (driven 12-26: 263 in 54 s)
+
+
+def _fresh(lang, to, sentences):
+    """-> (the sentences a press glosses for the first time with what is installed, how many it glosses AGAIN with the
+    same translators).  Those last are quick (the engine has them at hand: 263 in 54 s, against 4.4 s a fresh one on
+    the look server, 12-26): they are neither timed as fresh nor counted in a pace."""
+    import texts
+    c, sig = texts_code(lang), _sig(lang, to)
+    fresh, same = [], 0
+    for x in sentences:
+        made = (texts.sentence(c, to, x) or {}).get("made") or {}
+        if isinstance(made, dict) and made.get("line") == sig:
+            same += 1
+        else:
+            fresh.append(x)
+    return fresh, same
+
+
+def _presses_file():
+    return os.path.join(STORE or os.path.join(_AT["root"], "dictionary"), "presses.json")
+
+
+def _presses():
+    try:
+        with open(_presses_file(), encoding="utf-8") as f:
+            d = json.load(f)
+        return d if isinstance(d, dict) else {}
+    except (OSError, ValueError):
+        return {}
+
+
+def _press_kept(task, fresh_words):
+    """A press's fresh words, kept by its task's id, for the pace it leaves (the newest 50)."""
+    with contextlib.suppress(OSError):
+        d = _presses()
+        d[task] = {"fresh_words": int(fresh_words), "at": time.time()}
+        d = dict(sorted(d.items(), key=lambda kv: -float(kv[1].get("at") or 0))[:50])
+        p = _presses_file()
+        os.makedirs(os.path.dirname(p), exist_ok=True)
+        with open(p + ".tmp", "w", encoding="utf-8") as f:
+            json.dump(d, f, sort_keys=True)
+        os.replace(p + ".tmp", p)
+
+
+def _words(sentences):
+    return sum(len(x.split()) for x in sentences)        # as glossjob._words counts a chunk's
+
+
+def _sig(lang, to):
+    import glossjob
+    return glossjob._signature(languages.get_or_default(lang).code, to, None)
+
+
+def gloss_estimate(code, eid, to, keys=None, again=False, cites=False):
+    """How long a press would take here, said before it starts -> {"sentences", "words", "seconds" (None: not timed
+    yet), "basis": "earlier" | "none", "ask": whether the page asks before starting, "say"}.  Nothing is glossed."""
+    import glossjob
     code = base_code(code)
     e = any_entry(code, eid)
     if e is None:
         raise DoorError("No such entry here: %s" % eid, 404)
-    state, line = "done", ""
+    lang, sentences, left = _gloss_todo(e, code, to, keys, again, cites=cites)
+    fresh, same = _fresh(lang, to, sentences)
+    n, words = len(sentences), _words(fresh)
+    already = _already(e, code, to, keys, again, cites, lang)
+    out = {"ok": True, "sentences": n, "words": words, "left": left, "already": already, "same": same}
+    if not n:
+        return dict(out, seconds=0, basis="none", ask=False, say="Nothing here needs glossing.")
+    noun = "sentence" if n == 1 else "sentences"
+    # TWO LINES (the coordinator, 12-26): what a person needs first -- the time, the sentences, what is left out --
+    # then, quieter (`say_more`), how it was reckoned
+    also = (" %d %s already glossed and not counted." % (already, "is" if already == 1 else "are")) if already else ""
+    quick = ("%d of them %s glossed again with the same translators, which is quick. " % (
+        same, "is" if same == 1 else "are")) if same else ""
+    _pace_from_presses(lang, to)
+    kept = glossjob.pace_kept(_sig(lang, to))
+    if not fresh:                       # all glossed again with the same translators: quick, whatever the pace
+        seconds = QUICK_S * same
+        return dict(out, seconds=round(seconds, 1), basis="same", ask=seconds > ASK_ABOVE, say=(
+            "%s for %d %s on this computer.%s" % (glossjob.duration(seconds).capitalize(), n, noun, also)),
+            say_more="They are glossed again with the same translators, which is quick.")
+    if not kept:
+        return dict(out, seconds=None, basis="none", ask=True, say=(
+            "Parseh has not timed glossing %s into %s on this computer yet: %d %s.%s" % (
+                languages.get_or_default(lang).name, languages.get_or_default(to).name, n, noun, also)),
+            say_more=quick + "The time left is said once the first are glossed.")
+    seconds = kept["s_per_word"] * words
+    per = glossjob.write_cost(languages.get_or_default(lang).code, to)
+    if per:
+        seconds = max(seconds, per * len(fresh))   # a writing model's own seconds, at least once a sentence
+    seconds += QUICK_S * same
+    return dict(out, seconds=round(seconds, 1), basis="earlier", ask=seconds > ASK_ABOVE, say=(
+        "%s for %d %s on this computer.%s" % (glossjob.duration(seconds).capitalize(), n, noun, also)),
+        say_more=quick + "Reckoned from the last gloss, with what is installed.")
+
+
+_PACED = set()
+_SEEN = {}                  # task -> [(when, sentences done)], as the page asked: this press's own pace, lately
+OWN_LEAST_S = 90            # this press's own pace only once it has timed this long ...
+OWN_LEAST_N = 8             # ... and this many sentences; the pair's kept pace before
+WINDOW_S = 240              # ... over its last minutes, never its average since the start
+
+
+def _seconds_left(task, done, total, ss, sig, began=None):
+    """THE TIME LEFT OF A PRESS (the coordinator, 12-26: "6, 10, 13, 15, 17 minutes left" reads as broken): the pair's
+    kept pace (glossjob's, a word's seconds), and once this press has timed enough of itself its own pace over its
+    last minutes where that is SLOWER -- a fast start never makes a promise the rest breaks; by the words still to
+    gloss (the press's sentences' mean).  With neither, the press's average since it began; None before that."""
+    import glossjob
+    now = time.time()
+    seen = _SEEN.setdefault(task, [])
+    if not seen or seen[-1][1] != done:
+        seen.append((now, done))
+    while len(seen) > 2 and now - seen[1][0] > WINDOW_S:
+        seen.pop(0)
+    left = total - done
+    own = kept_ = None
+    if len(seen) >= 2:
+        (t0, d0), (t1, d1) = seen[0], seen[-1]
+        if t1 - t0 >= OWN_LEAST_S and d1 - d0 >= OWN_LEAST_N:
+            own = (t1 - t0) / float(d1 - d0)
+    kept = glossjob.pace_kept(sig)
+    if kept and ss:
+        kept_ = kept["s_per_word"] * _words(ss) / float(len(ss))
+    per_sentence = max(x for x in (own, kept_) if x) if (own or kept_) else None
+    if per_sentence is None and began and done:
+        per_sentence = (now - began) / float(done)
+    return per_sentence * left if per_sentence else None
+
+
+def _pace_from_presses(lang, to):
+    """THE PACE FROM THE PRESSES THEMSELVES (driven 12-26: a press of 277 sentences ended with no page watching, and
+    the next estimate said "not timed yet"): the newest press of sentences into this pair that ended, whole or
+    stopped with some done, newer than the pace kept, is kept -- from its task record, whoever watched it."""
+    import glossjob
+    import tasks
+    sig = _sig(lang, to)
+    kept = glossjob.pace_kept(sig) or {}
+    best = None
+    with contextlib.suppress(Exception):
+        for t in tasks.find(code=lang, gloss=to):
+            r = t.get("resume") or {}
+            ss, done, total = r.get("sentences") or (), int(t.get("done") or 0), int(t.get("total") or 0)
+            if r.get("kind") != "textgloss" or t.get("state") not in ("done", "stopped") or not t.get("ended") \
+                    or not ss or done <= 0 or not total or t["ended"] <= float(kept.get("at") or 0):
+                continue
+            kept_w = (_presses().get(t["id"]) or {}).get("fresh_words")
+            if kept_w is None and r.get("again"):
+                continue                # Gloss again with its fresh words unknown: maybe quick, never a pace
+            words = (_words(ss) if kept_w is None else kept_w) * min(1.0, done / float(total))
+            if words > 0 and (best is None or t["ended"] > best[0]):
+                best = (t["ended"], (t["ended"] - t["at"]) / words)
+    if best and best[1] > 0:
+        glossjob._pace_keep(sig, {"s_per_word": best[1], "at": best[0]})
+
+
+def glossed(code, eid, to, task=None):
+    """A gloss followed: its task's state, the sentences done of how many with the time left, and what the store
+    holds now.  A press that ended whole keeps its pace (glossjob's, as a reader's stretch keeps it)."""
+    import glossjob
+    code = base_code(code)
+    e = any_entry(code, eid)
+    if e is None:
+        raise DoorError("No such entry here: %s" % eid, 404)
+    state, line, done, total, left_say = "done", "", 0, 0, ""
     if task:
         import tasks
         t = tasks.get(task)
         if t:
             state, line = t.get("state") or "", t.get("line") or ""
+            done, total = int(t.get("done") or 0), int(t.get("total") or 0)
+            began = t.get("at") or 0
+            ss = (t.get("resume") or {}).get("sentences") or ()
+            if state in ("running", "queued", "starting") and total > done:
+                a = t.get("resume") or {}
+                s_left = _seconds_left(task, done, total, ss, _sig(a.get("code") or code, a.get("gloss") or to), began)
+                if s_left is not None:
+                    left_say = glossjob.duration(s_left)
+            if state in ("done", "stopped") and task not in _PACED and t.get("ended") and ss:
+                _PACED.add(task)            # one way for every press: by its fresh words (_pace_from_presses)
+                with contextlib.suppress(Exception):
+                    a = t.get("resume") or {}
+                    _pace_from_presses(a.get("code") or code, a.get("gloss") or to)
     got, tr = store_gloss(code, to, e)
-    return {"ok": True, "state": state, "line": line, "gloss": got, "translation": _with_mine(code, eid, to, tr)}
+    return {"ok": True, "state": state, "line": line, "done": done, "total": total, "left_say": left_say,
+            "gloss": got, "translation": _with_mine(code, eid, to, tr)}
+
+
+def _running(eid):
+    """The id of a press of Gloss with Parseh of this entry's that runs now, or None."""
+    with contextlib.suppress(Exception):
+        import tasks
+        for t in tasks.live():
+            if (t.get("resume") or {}).get("source") == _source(eid):
+                return t["id"]
+    return None
+
+
+def gloss_stop(code, eid, task):
+    """Stop a press of Gloss with Parseh -> its state; the sentences glossed are kept (tasks.stop).  Only a task of
+    this entry's (its source)."""
+    import tasks
+    t = tasks.get(task) if task else None
+    if not t or (t.get("resume") or {}).get("source") != _source(eid):
+        raise DoorError("No such gloss of this entry is running.", 404)
+    got = tasks.stop(task)
+    return {"ok": True, "state": (got or t).get("state") or ""}
 
 
 def _with_mine(code, eid, to, tr):
@@ -731,15 +1225,28 @@ def _with_mine(code, eid, to, tr):
     return dict(tr, **mine)
 
 
-# ---------------------------------------------------------------- the review (hidden: REVIEW_SKILL)
+# ---------------------------------------------------------------- the review by an AI assistant (lib/glossreview.py)
 
-def review_state(e):
-    """How many kept chunks of the entry's gloss a review would read (glossing.review_pending)."""
-    import glossing
-    n = 0
-    for g in (e.get("kept") or {}).get("gloss", {}).values():
-        n += sum(1 for c in g.get("chunks") or () if glossing.review_pending(c))
-    return {"pending": n}
+def review_where(code, to, eid):
+    """The entry as glossreview's surface "entry": "<code>/<gloss>/<entry id>"."""
+    return "%s/%s/%s" % (base_code(code), to, eid)
+
+
+def review_state(code, to, eid):
+    """{"chunks": how many doubtful chunks of the entry's gloss glossreview.select finds, "changes": the review's changes
+    not taken back} -- 0 where none is, or where
+    the dictionary is never derived from ("derive": false).  On a device the button is drawn as on a computer, from
+    the records sync brought, and its dialog says it is done on the computer (serve.py REVIEW_ON_A_COMPUTER), as a
+    book's and a video's do."""
+    import glossreview
+    w = review_where(code, to, eid)
+    try:
+        n = len(glossreview.select("entry", w)["chunks"])
+        # the changes made, while one can still be taken back: the dialog that lists them stays reachable
+        back = sum(1 for x in glossreview.state("entry", w)["applied"] if not x.get("undone"))
+        return {"chunks": n, "changes": back}
+    except Exception:                                   # noqa: BLE001 -- nothing to review is no fault of the page
+        return {"chunks": 0}
 
 
 # ---------------------------------------------------------------- sending (a device)
@@ -751,23 +1258,23 @@ def where(code, to):
 
 def send(code, eid, to, kind, computer, keys=None):
     """Each sentence not yet translated becomes a `translate` job offered to `computer` (the Words door's way)."""
-    if kind != "translate":
-        raise DoorError("Only translating is sent from here yet: glossing waits for the gloss job.", 409)
+    if kind != "translate":       # a gloss goes to a computer as the gloss job (POST gloss lends it), not from here
+        raise DoorError("Only translating is sent from here: Gloss with Parseh sends its own job.", 409)
     import wordsafter
     code = base_code(code)
     e = any_entry(code, eid)
     if e is None:
         raise DoorError("No such entry here: %s" % eid, 404)
     have = (_read(code, eid).get("translation") or {}).get(to, {})
-    todo = [s for s in _sentences(e) if s["hash"] not in have and (not keys or s["key"] in keys)][:GLOSS_MAX]
+    todo = [s for s in _work(e, code, to, keys) if s["hash"] not in have][:GLOSS_MAX]
     jobs = []
     for s in todo:
         try:
-            got = wordsafter.ask({"code": code, "gloss": to, "text": s["text"][:2000], "to": computer})
+            got = wordsafter.ask({"code": s["lang"], "gloss": to, "text": s["text"][:2000], "to": computer})
         except wordsafter.DoorError as x:
             raise DoorError(str(x), x.status)
         jobs.append({"hash": s["hash"], "job": got["job"], "name": got.get("name") or ""})
-    return {"ok": True, "jobs": jobs, "left": max(0, len([s for s in _sentences(e) if s["hash"] not in have]) - len(jobs))}
+    return {"ok": True, "jobs": jobs, "left": max(0, len([s for s in _work(e, code, to) if s["hash"] not in have]) - len(jobs))}
 
 
 def follow(code, eid, to, jobs):
@@ -815,9 +1322,14 @@ def _shell(title, body, attrs=""):
 <link rel="stylesheet" href="/lib/dictdoor.css">
 <script src="/lib/parseh.js"></script>
 <script>%(sizejs)s</script>
+<script>/* SHOWN IN A SHEET of the app (the pages lane's sheet over a text, under its own bar "<- Back to the text"): the
+   sheet says so by the address, frame=sheet, never guessed; the door then draws no app bar of its own, so there is
+   one way back (lib/dictdoor.css html[data-dd-framed]), and its own links keep the word (lib/dictdoor.js FRAME) */
+if (new URLSearchParams(location.search).get('frame') === 'sheet') document.documentElement.setAttribute('data-dd-framed', '');</script>
 <script src="/lib/mt.js" defer></script>
 <script src="/lib/jobs.js" defer></script>
 <script src="/lib/vocline.js" defer></script>
+<script src="/lib/glossreview.js" defer></script>
 <script src="/lib/dictdoor.js" defer></script>
 </head><body class="index dd-page" data-mobile-page%(attrs)s>
 <div class="parseh-bar" data-layout="browser">
@@ -859,9 +1371,12 @@ def search_page(code, q=""):
    placeholder="A word in %(name)s" aria-label="A word in %(name)s">
   <button type="submit" class="btn">Find</button>
 </form>
-<div id="dd-root" data-dd-page="search" data-code="%(code)s" data-dir="%(dir)s" data-name="%(name)s"></div>""" % {
+<div id="dd-root" data-dd-page="search" data-code="%(code)s" data-dir="%(dir)s" data-name="%(name)s"
+ data-lang="%(lang)s"></div>""" % {
         "base": BASE, "code": esc(L.code), "dir": esc(L.dir), "native": esc(L.native), "name": esc(L.name),
-        "q": esc(q)})
+        "q": esc(q),
+        # a result card draws a gloss as the entry's page does: its vocabulary line by lib/vocline.js and this record
+        "lang": esc(json.dumps(L.as_json(), ensure_ascii=False))})
 
 
 def entry_page(code, eid):
@@ -874,9 +1389,9 @@ def entry_page(code, eid):
   <button type="submit" class="btn">Find</button>
 </form>
 <div id="dd-root" data-dd-page="entry" data-code="%(code)s" data-dir="%(dir)s" data-name="%(name)s"
- data-id="%(id)s" data-review="%(review)s" data-device="%(device)s" data-lang="%(lang)s"><p class="dd-dim">Loading&hellip;</p></div>""" % {
+ data-id="%(id)s" data-device="%(device)s" data-lang="%(lang)s"><p class="dd-dim">Loading&hellip;</p></div>""" % {
         "base": BASE, "code": esc(L.code), "dir": esc(L.dir), "native": esc(L.native), "name": esc(L.name),
-        "id": esc(eid), "review": "1" if REVIEW_SKILL else "", "device": "1" if on_device() else "",
+        "id": esc(eid), "device": "1" if on_device() else "",
         # the registry record lib/vocline.js draws a gloss's vocabulary line by (a \vb's labels, the words' direction)
         "lang": esc(json.dumps(L.as_json(), ensure_ascii=False))})
 
@@ -898,7 +1413,7 @@ def route(h, method, path, glossed=None, root=None):
         if path == BASE:
             return h._redirect(BASE + "/")
         if path.startswith(BASE + "/api/"):
-            return _api(h, method, path[len(BASE) + 5:], glossed)
+            return _api(h, method, path[len(BASE) + 5:], glossed)        # the books' glossing languages
         if method != "GET":
             return h._method_not_allowed()
         if path in (BASE + "/", BASE + "/index.html"):
@@ -927,11 +1442,23 @@ def _q(h):
     return {k: v[0] for k, v in parse_qs(urlsplit(h.path).query).items()}
 
 
-GETS = ("langs", "search", "entry", "where", "follow", "copies", "copying", "online", "glossed")
-POSTS = ("keep", "gloss", "send", "cancel", "copy", "stop", "ask", "online-switch", "captured")
+GETS = ("langs", "search", "entry", "where", "follow", "copies", "copying", "online", "glossed", "gloss-estimate")
+POSTS = ("keep", "gloss", "send", "cancel", "copy", "stop", "ask", "online-switch", "captured", "gloss-stop")
 
 
-def _api(h, method, what, glossed):
+def _api(h, method, what, glossed_in):
+    # `glossed_in` (serve.py _glossed_in: {code: gloss}) is never named `glossed`, the door's own function below
+    if what.startswith("review/") and method == "POST":     # the review by an AI assistant, as a text's
+        try:
+            body = h._json_body()
+        except ValueError:
+            body = {}
+        body = body if isinstance(body, dict) else {}
+        lang, eid = str(body.get("lang") or ""), str(body.get("id") or "")
+        if lang not in languages.LANGS or any_entry(base_code(lang), eid) is None:
+            return h.send_json({"ok": False, "error": "no such entry"}, 404)
+        to = str(body.get("to") or "") or default_to(lang, glossed_in())
+        return h._review("entry", review_where(lang, to, eid), what[len("review/"):], body)
     if what not in GETS + POSTS:
         return h.send_json({"ok": False, "error": "no such door"}, 404)
     if (method == "GET") != (what in GETS):
@@ -947,9 +1474,9 @@ def _api(h, method, what, glossed):
             body = {}
     a = body if method == "POST" else q
     lang = str(a.get("lang") or "")
-    to = str(a.get("to") or "") or (default_to(lang, glossed()) if lang in languages.LANGS else "en")
+    to = str(a.get("to") or "") or (default_to(lang, glossed_in()) if lang in languages.LANGS else "en")
     if what == "langs":
-        return h.send_json({"ok": True, "langs": langs(glossed()), "device": on_device()})
+        return h.send_json({"ok": True, "langs": langs(glossed_in()), "device": on_device()})
     # online dictionaries (lib/onlinedict.py, docs/dictionary.md "Online dictionaries"): asked on a press only
     if what == "online-switch":
         import onlinedict
@@ -1021,7 +1548,7 @@ def _api(h, method, what, glossed):
         return h.send_json({"ok": True, "keys": owncopy.copies(base_code(lang)), "copying": owncopy.states(),
                             "free": room})
     if what == "search":
-        return h.send_json(search(lang, q.get("q", "")))
+        return h.send_json(search(lang, q.get("q", ""), q.get("s"), q.get("at"), q.get("variety"), q.get("pieces")))
     eid = str(a.get("id") or "")
     if what == "entry":
         e = entry(lang, eid, to)
@@ -1032,7 +1559,7 @@ def _api(h, method, what, glossed):
                  for x in body.get("items") or () if isinstance(x, dict) and x.get("text")}
         return h.send_json({"ok": True, "kept": keep(lang, eid, to, str(body.get("kind") or ""), items)})
     if what == "gloss":
-        got = gloss(lang, eid, to, body.get("keys"), h, body, body.get("again") is True)
+        got = gloss(lang, eid, to, body.get("keys"), h, body, body.get("again") is True, body.get("cites") is True)
         if isinstance(got, tuple):                 # a device: the gloss job to a paired computer (lib/jobs.js)
             _, args, why = got
             return h._lend("gloss", args, why, "Gloss %d sentence%s of %s" % (
@@ -1040,6 +1567,11 @@ def _api(h, method, what, glossed):
         return h.send_json(got)
     if what == "glossed":
         return h.send_json(glossed(lang, eid, to, str(q.get("task") or "") or None))
+    if what == "gloss-estimate":
+        keys = [k for k in str(q.get("keys") or "").split(",") if k] or None
+        return h.send_json(gloss_estimate(lang, eid, to, keys, q.get("again") == "1", q.get("cites") == "1"))
+    if what == "gloss-stop":
+        return h.send_json(gloss_stop(lang, eid, str(body.get("task") or "")))
     if what == "where":
         return h.send_json(where(lang, to))
     if what == "send":

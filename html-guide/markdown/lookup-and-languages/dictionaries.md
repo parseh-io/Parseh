@@ -44,8 +44,12 @@ a0.8.7 a language can also have **its own dictionary**: its words explained
 in the language itself, by the Wiktionary written in it — the Persian
 Wiktionary for Persian, the Turkish one for Turkish, and so for Arabic,
 Italian, Japanese, French, German, Hindi, Spanish, Chinese and Catalan.
-Turkish has a second, **KeNet**, the Turkish WordNet, and Arabic a second,
-**Wikidata's Arabic lexemes**. English needs nothing more: its dictionary
+Turkish has a second, **KeNet**, the Turkish WordNet; Arabic a second,
+**Wikidata's Arabic lexemes**; and Chinese a second, the **Revised Mandarin
+Chinese Dictionary** of Taiwan's Ministry of Education, in traditional
+characters. The Ministry's licence (CC BY-ND 3.0 TW) lets its entries be
+shown only whole and credited, so Parseh shows them as the Ministry wrote
+them and never cuts, rewords or translates them. English needs nothing more: its dictionary
 is already written in English. Each is a row of its own in the language's
 card on [Reading help](reading-help.md), after the dictionary.
 
@@ -65,10 +69,13 @@ card on [Reading help](reading-help.md), after the dictionary.
   **Stop** keeps what came, **Remove…** takes it away.
 - **Whose work it is.** Each row and the licences page name it: the
   Wiktionaries under CC BY-SA, KeNet under its own, Wikidata's lexemes
-  under CC0.
+  under CC0, the Ministry's dictionary under CC BY-ND 3.0 TW.
 
-The app's own settings do not show it: a device does none of the glossing,
-and receives what the computer wrote by sync.
+The app has the same rows, in its own **Reading help**: "In Persian ·
+Persian Wiktionary" and so on, each with its size, Get and Remove. A
+device needs its own copy for the [Dictionary door](dictionary-door.md),
+which reads it with nothing else reachable. Its glossing it still leaves to
+the computer, and receives by sync what the computer wrote.
 
 ## The switch
 
