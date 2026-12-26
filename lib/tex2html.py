@@ -5176,6 +5176,8 @@ function dictFill(box, j) {
     box.appendChild(dd);
     defsInto(dd);
   }
+  // the written entries (lib/written.js), after the dictionary's credit, or alone where no dictionary answers
+  if (window.ParsehWritten) ParsehWritten.attach(box.querySelector('.ddict') || box, j, LANG);
   MT.variety = j.corpus_variety || null;     // a dialect's text goes to the standard language's model: mtShow says so
   mtInto(box, cloudC, j.text || '', j.words || []);
   pairsInto(box, j);

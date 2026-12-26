@@ -5808,12 +5808,6 @@ class Handler(SimpleHTTPRequestHandler):
         return self.send_json(self._lookup_answer(code, body, gloss, variety))
 
     def _lookup_answer(self, code, body, gloss="en", variety=None):
-        def _has_written(c):
-            try:
-                import lookupwritten
-                return lookupwritten.available(c)
-            except Exception:           # noqa: BLE001  no written entries: the answer as before
-                return False
         """_lookup's answer as a dict: the readers' door, which the Words study page asks too once an exercise
         is answered (lib/wordsafter.py), for a word its practice pack has no entry for.  BY ONE LOOKUP, THE OTHER
         OR BOTH (lib/lookupboth.py): `"lookup": "other"` in the body, or the choice "both", adds `also`."""
@@ -5822,6 +5816,12 @@ class Handler(SimpleHTTPRequestHandler):
                                  lambda a: {"words": a["words"]} if "words" in a else None, within=lookupboth.panel)
 
     def _lookup_one(self, code, body, gloss="en", variety=None):
+        def _has_written(c):
+            try:
+                import lookupwritten
+                return lookupwritten.available(c)
+            except Exception:           # noqa: BLE001  no written entries: the answer as before
+                return False
         have = lookup.available(code)
         # A TEXT IN A VARIETY (Arabic's dialects) reads the variety's own translated sentences first, then the
         # standard language's; `corpus_variety` says what the variety has, for the panel's plain line
@@ -5854,6 +5854,28 @@ class Handler(SimpleHTTPRequestHandler):
             try:
                 import lookupwritten
                 out["written"] = lookupwritten.words(code, body["written"])
+                said = body.get("written_said")
+                if isinstance(said, dict) and said and out["written"]:
+                    # A ROW SAYS ONLY WHAT IS NEW (the coordinator's order of 12-26): a written meaning the row's
+                    # own meaning already names (wordsense.line_names, as the Words builder weighs them) is left out
+                    # of the row, an entry with nothing left is not given; the panel asks without this and keeps
+                    # every entry whole
+                    import wordsense
+                    gx = wordsense.GlossIndex(gloss)
+                    names = lambda t: (lambda g: set(g[0]) | set(g[1]))(wordsense.line_names(t, gx, None, True))
+                    for w in list(out["written"]):
+                        if not isinstance(said.get(w), str) or not said[w].strip():
+                            continue
+                        known, keep = names(said[w]), []
+                        for e in out["written"][w]:
+                            new = [x.strip() for x in (e.get("meaning") or "").split(";")
+                                   if x.strip() and not (names(x.strip()) & known)]
+                            if new:
+                                keep.append(dict(e, meaning="; ".join(new)))
+                        if keep:
+                            out["written"][w] = keep
+                        else:
+                            del out["written"][w]
                 if out["written"]:
                     out["written_source"] = lookupwritten.writtensource.credit()
             except Exception:           # the written entries may cost their own lines, never the answer
