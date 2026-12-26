@@ -106,17 +106,21 @@ _POINTERS = {}
 
 
 def pointers(code):
-    """The language's pointer patterns, [(compiled, why, whole)], from lib/lang/<code>.ownwiki.json's "pointers": each
+    """The language's pointer patterns, [(compiled, why, whole)], from lib/lang/<code>.ownwiki.json's and
+    <code>.lookup.json's "pointers": each
     a regular expression with a group `to` naming the entry pointed at, matched at the start of a sense;
     `whole`: only where every sense of the entry is a pointer."""
     base = code.split("-")[0]
     if base not in _POINTERS:
         out = []
-        p = os.path.join(HERE, "lang", "%s.ownwiki.json" % base)
-        if os.path.exists(p):
-            with open(p, encoding="utf-8") as fh:
-                for r in json.load(fh).get("pointers") or ():
-                    out.append((re.compile(r["pattern"]), r["why"], bool(r.get("whole"))))
+        # the recipe's (a dictionary built from the dump) and the language's lookup rules' (M43: Turkish, whose
+        # Wiktionary comes from kaikki and has no recipe: "geçme sözcüğünün ayrılma tekil çekimi")
+        for name in ("%s.ownwiki.json" % base, "%s.lookup.json" % base):
+            p = os.path.join(HERE, "lang", name)
+            if os.path.exists(p):
+                with open(p, encoding="utf-8") as fh:
+                    for r in json.load(fh).get("pointers") or ():
+                        out.append((re.compile(r["pattern"]), r["why"], bool(r.get("whole"))))
         _POINTERS[base] = out
     return _POINTERS[base]
 
