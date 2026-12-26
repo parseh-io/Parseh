@@ -10,20 +10,19 @@
 // the video's first caption's chunks and its last caption's.
 //     CHROME_BIN=… PARSEH_PYTHON=… deno run --allow-all tests/review_part_pages.mjs
 import { chromium } from 'npm:playwright-core@1.52.0';
+import { check, helper, onPage, until, done } from './lib/check.mjs';
+import { startServer } from './lib/server.mjs';
 
 const ROOT = await Deno.realPath(new URL('..', import.meta.url));
 Deno.chdir(ROOT);
 const PY = Deno.env.get('PARSEH_PYTHON') || 'python3';
-const td = new TextDecoder(), sleep = ms => new Promise(r => setTimeout(r, ms));
 const SHOTS = Deno.env.get('SHOTS') || '';
 async function shot(p, name) { if (!SHOTS) return; await Deno.mkdir(SHOTS, {recursive: true}); await p.screenshot({path: `${SHOTS}/${name}.png`}); console.log('  shot ' + SHOTS + '/' + name + '.png'); }
-let passed = 0, failed = 0;
-const ok = (c, m, d) => { if (c) passed++; else failed++; console.log(`${c ? 'ok  ' : 'FAIL'} ${m}${c || !d ? '' : '  ' + d}`); };
-async function run(args) {
-  const o = await new Deno.Command(PY, {args, stdout: 'piped', stderr: 'piped'}).output();
-  if (!o.success) throw Error(td.decode(o.stderr).slice(-800));
-  return td.decode(o.stdout);
-}
+// a soft check, as the suite's own ok() was: a failure is said with what was seen and the suite goes on
+const ok = (c, m, d) => check(c, m, c || !d ? undefined : d);
+const run = async args => (await helper(`${PY} ${args[0]}`, PY, args)).out;
+// a wait whose timeout is its check's red: '' when it came, else what it saw (said with the check)
+const came = w => w.then(() => '', e => String(e.message).split('\n')[0]);
 
 const TMP = await Deno.makeTempDir({prefix: 'parseh-review-part-'});
 const made = JSON.parse((await run(['tests/glossjob_harness.py', 'build', TMP])).trim().split('\n').pop());
@@ -49,15 +48,11 @@ for surface, where in (("book", sys.argv[1]), ("video", sys.argv[2])):
         json.dump(doc, f, ensure_ascii=False)
 print(json.dumps(out, ensure_ascii=False))
 `, made.book_dir, made.video_dir])).trim().split('\n').pop());
-const l = Deno.listen({hostname: '127.0.0.1', port: 0}); const port = l.addr.port; l.close();
-const hub = new Deno.Command(PY, {args: ['tests/glossjob_harness.py', 'serve', TMP, String(port)], stdout: 'null', stderr: 'null'}).spawn();
-const B = `http://127.0.0.1:${port}`;
-for (let i = 0; i < 300; i++) { try { await (await fetch(B + '/')).text(); break; } catch (_e) { await sleep(300); } }
+const hub = await startServer({harness: 'tests/glossjob_harness.py', args: ['serve', TMP, '{port}'], ready: '/', stdout: 'null'});
+const B = hub.base;
 // the app's own server over the same tree (a device: the review is refused there, in words)
-const l2 = Deno.listen({hostname: '127.0.0.1', port: 0}); const port2 = l2.addr.port; l2.close();
-const hubApp = new Deno.Command(PY, {args: ['tests/glossjob_harness.py', 'serve', TMP, String(port2), '--app'], stdout: 'null', stderr: 'null'}).spawn();
-const A = `http://127.0.0.1:${port2}`;
-for (let i = 0; i < 300; i++) { try { await (await fetch(A + '/')).text(); break; } catch (_e) { await sleep(300); } }
+const hubApp = await startServer({harness: 'tests/glossjob_harness.py', args: ['serve', TMP, '{port}', '--app'], ready: '/', stdout: 'null'});
+const A = hubApp.base;
 
 const br = await chromium.launch({executablePath: Deno.env.get('CHROME_BIN'), headless: true});
 const errs = [];
@@ -74,10 +69,10 @@ async function page(t, w = 1280, h = 900, app = false) {
   return p;
 }
 async function drawn(p, t, tag) {
-  await p.waitForFunction(x => document.documentElement.getAttribute('data-theme') === x, t, {timeout: 8000}).catch(() => {});
+  const late = await came(onPage(p, x => document.documentElement.getAttribute('data-theme') === x, t, `${tag}: the page wearing ${t}`, {ms: 8000}));
   const d = await p.evaluate(() => [document.documentElement.getAttribute('data-theme'), getComputedStyle(document.body).backgroundColor]);
   const lum = (d[1].match(/\d+/g) || [255, 255, 255]).slice(0, 3).reduce((a, b) => a + +b, 0) / 3;
-  ok(d[0] === t && (lum < 100) === (t === 'dark'), `${tag}: drawn ${t} (${d.join(', ')})`);
+  ok(d[0] === t && (lum < 100) === (t === 'dark'), `${tag}: drawn ${t} (${d.join(', ')})`, late);
 }
 const numbers = p => p.evaluate(() => {
   const m = /Parseh was unsure of (\d+) of its (\d+) glosses/.exec(document.querySelector('.pr-box').textContent);
@@ -126,34 +121,39 @@ async function dialog(p, tag, inside, outside, said) {
   await shot(p, `${tag.replace(' ', '-')}-dialog`);
   const part = await numbers(p);
   await p.check('#pr-pwhole');
-  await p.waitForFunction(n => { const m = /unsure of (\d+) of its (\d+)/.exec(document.querySelector('.pr-box').textContent);
-    return m && +m[2] !== n; }, part && part[1], {timeout: 15000}).catch(() => {});
+  const noWhole = await came(onPage(p, n => { const m = /unsure of (\d+) of its (\d+)/.exec(document.querySelector('.pr-box').textContent);
+    return !!m && +m[2] !== n; }, part && part[1], `${tag}: the whole's numbers drawn`, {ms: 15000}));
   const whole = await numbers(p);
   ok(part && whole && part[0] === inside.length && whole[0] === inside.length + outside.length && part[1] < whole[1],
-     `${tag}: the stretch's numbers (${part}), the whole's (${whole})`);
+     `${tag}: the stretch's numbers (${part}), the whole's (${whole})`, noWhole);
   await p.check('#pr-ppart');
-  await p.waitForFunction(n => /unsure of (\d+)/.exec(document.querySelector('.pr-box').textContent)[1] === String(n), inside.length, {timeout: 15000}).catch(() => {});
+  const noPart = await came(onPage(p, n => { const m = /unsure of (\d+)/.exec(document.querySelector('.pr-box').textContent); return !!m && m[1] === String(n); },
+                                   inside.length, `${tag}: the stretch's numbers back`, {ms: 15000}));
   await p.click('.pr-box button:has-text("Prepare the folder")');
   await p.waitForSelector('.pr-box .pr-path', {timeout: 20000});
   const folder = (await p.textContent('.pr-box .pr-path')).trim();
   // the path is said as soon as the folder is named; its passages are written by the Prepare just pressed
-  for (let i = 0; i < 100 && !(await Deno.stat(folder + '/chunks.jsonl').then(() => true, () => false)); i++) await sleep(200);
+  await until(() => Deno.stat(folder + '/chunks.jsonl').then(st => st.size > 0, () => false), `${tag}: chunks.jsonl written in the folder`, {ms: 20000, every: 200});
   const asked = (await Deno.readTextFile(folder + '/chunks.jsonl')).trim().split('\n').filter(Boolean).map(x => JSON.parse(x).fa);
   // the dialog's budget asks some of them (its own default); none outside the stretch, ever
   ok(asked.length && asked.every(x => inside.includes(x)) && !asked.some(x => outside.includes(x)),
-     `${tag}: chunks.jsonl holds the stretch's doubtful chunks only (${asked.length} of ${inside.length}: ${asked.join(' | ')})`);
+     `${tag}: chunks.jsonl holds the stretch's doubtful chunks only (${asked.length} of ${inside.length}: ${asked.join(' | ')})`, noPart);
   const md = await Deno.readTextFile(folder + '/REVIEW.md');
   ok(/^Part of the (book|video) asked: /m.test(md) && !/asked: the whole/.test(md), `${tag}: REVIEW.md names the part (${(md.match(/^Part of.*$/m) || [''])[0]})`);
   // the whole now, while the stretch's folder waits: refused in words, the folder as it was
   await p.check('#pr-pwhole');
-  await sleep(600);
+  // the old 600 ms: the whole's numbers drawn again, the choice taken in, before the press
+  const unchosen = await came(onPage(p, n => { const m = /unsure of (\d+) of its (\d+)/.exec(document.querySelector('.pr-box').textContent);
+    return !!m && +m[2] === n; }, whole && whole[1], `${tag}: the whole chosen again, its numbers drawn`, {ms: 15000}));
   await p.click('.pr-box button:has-text("Prepare the folder again")');
-  await p.waitForFunction(() => /still open/.test(document.querySelector('.pr-box').textContent), null, {timeout: 10000}).catch(() => {});
+  const unsaid = await came(onPage(p, () => /still open/.test(document.querySelector('.pr-box').textContent), null, `${tag}: the refusal said`, {ms: 10000}));
   await shot(p, `${tag.replace(' ', '-')}-refused`);
-  ok(/still open/.test(await p.textContent('.pr-box')), `${tag}: another part while one is open is refused, in words`);
+  ok(/still open/.test(await p.textContent('.pr-box')), `${tag}: another part while one is open is refused, in words`,
+     [unchosen, unsaid].filter(Boolean).join('; '));
   ok((await Deno.readTextFile(folder + '/chunks.jsonl')).trim().split('\n').length === asked.length, `${tag}: the stretch's folder as it was`);
-  await p.click('.pr-box button:has-text("Remove this review folder")').catch(() => {});
-  await sleep(500);
+  await p.click('.pr-box button:has-text("Remove this review folder")');
+  // the old 500 ms: the folder gone from the tree, so the next part may be asked (the same tree serves them all)
+  await until(() => Deno.stat(folder).then(() => false, () => true), `${tag}: the review folder removed`, {ms: 15000, every: 100});
 }
 
 try {
@@ -183,7 +183,8 @@ try {
     await drawn(p, t, `player ${t}`);
     await p.waitForSelector('#rgn');
     await p.evaluate(() => document.querySelector('#rgn').click());
-    await sleep(500);
+    // the old 500 ms: the stretch's panel open, its time fields there
+    await p.waitForSelector('#rgfromt', {state: 'visible', timeout: 15000});
     const i0 = FIX.video[0].i;
     await p.locator(`#segs .seg[data-i="${i0}"] .fa`).first().scrollIntoViewIfNeeded();
     await p.locator(`#segs .seg[data-i="${i0}"] .fa`).first().click();
@@ -218,12 +219,14 @@ try {
       await btn.scrollIntoViewIfNeeded(); await btn.tap();
       await p.waitForSelector('.pr-box', {timeout: 15000});
       if (app) {
-        await p.waitForFunction(() => /on the computer Parseh runs on/.test(document.querySelector('.pr-box').textContent), null, {timeout: 15000}).catch(() => {});
-        ok(/on the computer Parseh runs on/.test(await p.textContent('.pr-box')), `${tag}: a device is told where the review is done`);
+        const untold = await came(onPage(p, () => /on the computer Parseh runs on/.test(document.querySelector('.pr-box').textContent), null,
+                                         `${tag}: the device told`, {ms: 15000}));
+        ok(/on the computer Parseh runs on/.test(await p.textContent('.pr-box')), `${tag}: a device is told where the review is done`, untold);
       } else {
-        await p.waitForFunction(() => /Parseh was unsure of/.test(document.querySelector('.pr-box').textContent), null, {timeout: 20000}).catch(() => {});
-        ok(await p.waitForSelector('.pr-box button.primary', {timeout: 20000}).then(() => true, () => false),
-           `${tag}: the dialog's state is in (its button that goes on drawn)`);
+        const unsure = await came(onPage(p, () => /Parseh was unsure of/.test(document.querySelector('.pr-box').textContent), null,
+                                         `${tag}: the dialog's numbers`, {ms: 20000}));
+        ok(!unsure && await p.waitForSelector('.pr-box button.primary', {timeout: 20000}).then(() => true, () => false),
+           `${tag}: the dialog's state is in (its button that goes on drawn)`, unsure || undefined);
       }
       await looks(p, tag);
       const close = await p.locator('.pr-box button:has-text("Close")').boundingBox();
@@ -235,11 +238,7 @@ try {
   ok(!errs.length, 'no page error', errs.join(' | '));
 } finally {
   await br.close();
-  try { hub.kill('SIGTERM'); } catch (_e) {}
-  try { hubApp.kill('SIGTERM'); } catch (_e) {}
-  await hub.status; await hubApp.status;
+  await hub.stop(); await hubApp.stop();
   await Deno.remove(TMP, {recursive: true}).catch(() => {});
 }
-console.log(`\nreview_part_pages: ${passed} checks passed${failed ? ', ' + failed + ' FAILED' : ''}`);
-console.log('COUNTS ' + JSON.stringify({passed, failed, skipped: 0}));
-Deno.exit(failed ? 1 : 0);
+done();
