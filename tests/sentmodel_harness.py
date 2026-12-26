@@ -80,6 +80,10 @@ BIG = "/m/model.safetensors"
 if REAL:
     getsentmodel.FOLDER = REAL
 else:
+    import glossmodel      # a fresh computer: the door's other two models (light, writing) absent too (a0.8.7)
+    import glossmodelsent
+    glossmodel.FOLDER = glossmodelsent.FOLDER = str(tmp / "glossmodel")
+    glossmodel.WRITING = str(tmp / "glossmodel" / "writing.json")
     import sentmodelfake
     fake = sentmodelfake.Server({})
     # a big file the bar can be seen moving through, and Stop pressed in

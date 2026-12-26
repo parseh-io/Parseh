@@ -399,6 +399,9 @@ try {
     await gearClose(page);
 
     // ---- Looking a word up: the link is always there; the switches where the page draws them
+    // both set-ups lay dictionaries in the copy's dict/ (the harness serves it): the page is put in the state of a
+    // book with none, as the dictionary found is put just below
+    await page.evaluate(() => { DICT.ready = false; DICT.defines = false; document.getElementById('dictmode').hidden = true; });
     await gearOpen(page, 'looking');
     const look = await page.evaluate(() => [...document.querySelectorAll('.pg-panel [data-pg-group=looking] [data-pg-row]')].filter(r => !r.hidden).map(r => r.dataset.pgRow));
     eq(look, ['lookupset'], 'a book with no dictionary installed: just the way to get one');

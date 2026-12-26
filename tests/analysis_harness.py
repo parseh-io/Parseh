@@ -64,6 +64,9 @@ languages.PERSONAL = newlang.PERSONAL = str(tmp / "config" / "languages.json")
 speechconfig.CONFIG = tmp / "config" / "speech.json"
 analysisconfig.STORE = str(tmp / "config" / "analysis.json")
 getanalysis.FOLDER = REAL or str(tmp / "analysis")
+if not REAL:   # a fresh computer: no speech program either, whose onnxruntime the vocaliser would share
+    import getstt                     # (lib/getanalysis.py vocaliser_program: 5 MB with it, 145 MB without)
+    getstt.STT_DIR = str(tmp / "stt")
 serve.Handler.log_request = lambda self, *a, **k: None
 serve.Handler.log_message = lambda self, *a: None
 if AS_PHONE:
