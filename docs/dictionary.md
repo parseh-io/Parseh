@@ -132,7 +132,7 @@ within the software itself"* — every source is another dictionary, never a fal
 - The answer: `search` gives `groups: [{"source", "name", "licence", "url", "entries", "units", "starting",
   "tried"}]`, and `entries`, `units`, `starting` are the groups' rows one after another. `entry` gives
   `elsewhere: [{"source", "name", "licence", "entries"}]`.
-- Driven on Turkish *ev* and *evler*, in Wiktionary and KeNet: `TODOs/a0.8.7-dictdoor/shots/sources/`.
+- Driven on Turkish *ev* and *evler*, in Wiktionary and KeNet.
 
 ### The bilingual dictionary, a dictionary of its own
 

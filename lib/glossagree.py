@@ -47,7 +47,7 @@ THE KINDS, each from a source independent of the translator, each answering alon
               "glance" and of "look").  Rows of more than one word do not count.
     near      the sentence model (glossmodel.sentence, where one is installed) puts the word and the equivalent's
               content words close, each read alone: their cosine at least NEAR[learner's language].  Measured on
-              core's working samples (TODOs/a0.8.7-pages/m3/): the translation with the word replaced by the
+              core's working samples: the translation with the word replaced by the
               equivalent does NOT separate (pairs from another chunk passed 29-69 % at 0.95-0.98), the bare words do.
               English 0.55 (a form of the equivalent passes 47-62 %, another chunk's equivalent 2-6 %); Italian 0.85
               (the model's Italian words lie closer: another chunk's passes 1 % there, 39 % at 0.55); a learner's
@@ -76,7 +76,7 @@ SHARED_LANGS = 2
 SHARED_HEADS = 2
 # for another learner's language, the rows are asked with the word's lemmas too, as its own dictionary gives them
 # (aspettavo is aspettare's, and the rows hold aspettare).  Measured for an Italian learner on core's refused fa-it
-# pieces with blind readers (TODOs/a0.8.7-pages/m3/italian.md): the new agreements read right and no control passed
+# pieces with blind readers: the new agreements read right and no control passed
 # wrongly.  Measured there and left out: one English headword of the same part of speech instead of two, and two
 # words en.db gives for one English sense -- each let controls through.
 HEADS_BY_LEMMA = True

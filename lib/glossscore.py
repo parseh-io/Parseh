@@ -43,8 +43,8 @@ if HERE not in sys.path:
 import languages                                                # noqa: E402
 
 BATCH = 64                      # (source, target) pairs per ask of the worker
-# WHERE IT EARNED ITS PLACE (measured 2026-12-23 on core's working samples, the readers on the changed chunks only;
-# TODOs/IMPLEMENTED-a0.8.7-sound.md, turns 11 and 12): use (b) in its cheaper form (weak units only, their FIRST
+# WHERE IT EARNED ITS PLACE (measured 2026-12-23 on core's working samples, the readers on the changed chunks
+# only): use (b) in its cheaper form (weak units only, their FIRST
 # candidates, one ask a sentence, a change kept at the pair's KEEP_MARGIN), a word's candidates put into the
 # sentence's own translation at the place the sentence model links it to, scored by NLLB.  tr-en and it-en kept their
 # gain (3 and 2 fewer wrong of 150 chunks) for about a tenth of the translator's own time; fa-it kept too little of its
@@ -530,7 +530,7 @@ def keeps(code, gloss, sentence, translation, reshaped, provider=None, cancel=No
 # The chunks are core's spans [[start, end]] of the sentence; the words those glosstranslate.words gives (tspans).
 # With no translator that scores here: None.
 
-# Measured on core's working samples at 60d8f1e5 (TODOs/IMPLEMENTED-a0.8.7-sound.md turn 13 (2)): the filler and
+# Measured on core's working samples at 60d8f1e5: the filler and
 # the relative fall agree with a span's content words most often (or within one chunk of the best) in every pair.
 ATTRIBUTE_FALL = 1.0            # the least fall (log-probability, summed over a word's pieces) that makes a word anyone's
 ATTRIBUTE_STRONG = 0.5          # the strength from which a word is the chunk's (core's ALIGN_STRONG)
@@ -666,7 +666,7 @@ def attribute(code, gloss, sentence, chunks, translation, tspans=None, provider=
 # programme on the atoms' own claims, the best single move (join two chunks, split one, move a boundary by an atom)
 # while one gains.  `provider` a list (both translators): clean only where every one gives the chunk the same clean
 # run.  What it returns ("clean", "pieces") is attribute's answer for the chosen chunks, as chunks.
-# MEASURED (TODOs/IMPLEMENTED-a0.8.7-sound.md turn 14), books only, quickmt: the share of words in clean chunks
+# MEASURED, books only, quickmt: the share of words in clean chunks
 # rises from the shelf's cut to this one (fa-en 57 -> 90 %, tr-en 62 -> 94 %, the mean length held), but read blind
 # the pieces of chunks cut to be clean are wrong 30 % (fa-en) and 20 % (tr-en), against 10 % and 15 % for clean
 # chunks of the shelf's cut: choosing the cut fits the signal, and clean stops meaning right.  At its best (turn
@@ -888,7 +888,7 @@ def cuts(code, gloss, sentence, units, translation, provider=None, tspans=None, 
 # THE PIECE.  The chunk's words in the swapped translation by attribute (the run from the first to the last word of
 # strength >= 0.5), the dictionary's word among them: the dictionary and the translator then agree.
 
-# MEASURED (TODOs/IMPLEMENTED-a0.8.7-sound.md turn 13 (3)), on the chunks composed without a writing model: the
+# MEASURED on the chunks composed without a writing model: the
 # swap's piece reads WORSE than the composed gloss in fa-en and tr-en and worse than the translation's own words
 # (attribute's piece) everywhere: not to be wired.  Kept for a better form-and-place finder.
 SWAP_MARGIN = 0.15

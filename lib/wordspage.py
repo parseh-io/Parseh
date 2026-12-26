@@ -1358,7 +1358,7 @@ DICT_SHOWN = 3            # entries drawn whole; the fourth and after behind "N 
 
 
 def dictionary_view(code, gloss, key, card=None, c=None):
-    """"IN THE DICTIONARY" (a0.8.5, TODOs/PROMPT-a0.8.5-words-meanings.md H; docs/words.md "The dictionary's
+    """"IN THE DICTIONARY" (a0.8.5; docs/words.md "The dictionary's
     entries on the pages"): every dictionary entry of a word as the pack keeps it (`wordgen.entries`, the builder's
     `dentry` and `meaning`), each line marked by what the pack teaches with it.
 
@@ -1479,7 +1479,10 @@ def dictionary_view(code, gloss, key, card=None, c=None):
         notin.sort(key=lambda x: not x["this"])
     import getdict
     v = {"key": key, "entries": out, "notin": notin, "pics_else": pics_else, "source": getdict.SOURCE,
-         "licence": getdict.LICENCE, "written": wout}
+         "licence": getdict.LICENCE, "written": wout,
+         # A WORD THE WRITTEN ENTRIES BROUGHT (a0.8.7, lane written-words, wordpack.RULE_WRITTEN_UNITS): no entry of
+         # the dictionary's, its own written ones: the word itself is said to come from them, not only its meaning
+         "word_written": not out and bool(wout)}
     if wout:
         import writtensource
         v["written_credit"] = writtensource.credit()
@@ -1521,6 +1524,10 @@ def dictionary_html(v, code, gloss, page=False, shown=DICT_SHOWN, studio_base="/
     parts = ['<section class="wd-dicts%s" data-wd-dicts data-key="%s">' % (" wd-dicts-page" if page else "", esc(v["key"])),
              '<h2 class="wd-h2 wd-dicts-head">In the dictionary</h2>' if page else
              '<h3 class="wd-dicts-head">In the dictionary</h3>']
+    if v.get("word_written"):
+        parts.append('<p class="wd-dicts-notin" data-wd-dicts-word-written>Not in the dictionary: this word comes from '
+                     'the written entries (an AI model&rsquo;s, checked by another) &mdash; not a published '
+                     'dictionary.</p>')
     for x in v["notin"]:
         parts.append('<p class="wd-dicts-notin%s" data-wd-dicts-notin>Not in the dictionary: %s comes from %s.</p>'
                      % (" wd-dl-this" if x["this"] else "",
@@ -1644,8 +1651,8 @@ def look_word(code, gloss, text, closed="", key="", compound="", sentence="", at
     entry of that word and nothing else, so a piece of the card's compound opens the compound (دوست داشتن, "to
     love"), not the piece's own word.
 
-    A WORD TAPPED IN A SENTENCE OPENS THE COMPOUND IT STANDS IN, FIRST, AND THEN THE WORD ALONE (a0.8.5,
-    TODOs/PROMPT-a0.8.5-words-compound-gloss.md; docs/words.md "A compound in a sentence"), before the answer as
+    A WORD TAPPED IN A SENTENCE OPENS THE COMPOUND IT STANDS IN, FIRST, AND THEN THE WORD ALONE (a0.8.5;
+    docs/words.md "A compound in a sentence"), before the answer as
     after it:
     - `compound`: the key of the compound the pack's `compound` rows put the tapped piece in (the page sends it for a
       piece it marked): its entry first, the word alone under it (`alone`);
@@ -1766,7 +1773,7 @@ def look_word(code, gloss, text, closed="", key="", compound="", sentence="", at
                     if h:
                         e["translit"] = e["translit"] or h.get("translit") or ""
                         e["pos"] = e["pos"] or h.get("pos") or ""
-        # WHAT THE PACK FILED HERE (a0.8.5, TODOs/PROMPT-a0.8.5-words-function-words.md C and D): the pack's sentence
+        # WHAT THE PACK FILED HERE (a0.8.5): the pack's sentence
         # row whose form covers the tapped word.  A piece written apart («می دانم», «گربه ای») is filed whole under its
         # word: a tap on either piece opens that word first, both pieces lit, the word alone under it
         here = _filed_here(c, sentence, at) if (c is not None and sentence and at is not None) else None
@@ -1810,7 +1817,7 @@ def look_word(code, gloss, text, closed="", key="", compound="", sentence="", at
                 for x in cents:
                     x.pop("_with", None)
                 entries = cents
-        # ELSE THE SENTENCE'S UNITS (a0.8.7, TODOs/a0.8.7-reuse-2/REPORT.md 3.1): where neither the pack nor `around`
+        # ELSE THE SENTENCE'S UNITS (a0.8.7): where neither the pack nor `around`
         # gave an entry of several words, the units the book's panel shows (lib/lookupunits.py), read once a sentence
         if sentence and at is not None and dictionary and not also \
                 and not any(len(x["head"].split()) > 1 for x in entries):
@@ -1843,7 +1850,7 @@ def look_word(code, gloss, text, closed="", key="", compound="", sentence="", at
             heads = {x["head"] for x in entries}
             alone = [x for x in alone if x["head"] not in heads]
         if also:
-            # AN ENTRY UNDER `also` WITH THE WORD'S OWN HEADWORD (3.9 of TODOs/a0.8.7-reuse-2/REPORT.md: «شده» in «بهتر
+            # AN ENTRY UNDER `also` WITH THE WORD'S OWN HEADWORD («شده» in «بهتر
             # شده است», a verb group of شدن) is the word's own entry: the word alone keeps it, and it leaves `also`
             # (it once took the word alone away and the tap said "none" while it held the entry)
             own = {x["head"] for x in alone}

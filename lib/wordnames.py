@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
-"""NAMES READ FROM THE OTHER SIDE (a0.8.5, TODOs/PROMPT-a0.8.5-seven-line-persian-sounds.md, Part 2): the last
+"""NAMES READ FROM THE OTHER SIDE (a0.8.5): the last
 thing the Words door's transliteration line tries for a word nothing else reads, in Arabic and Persian.
 
 A word the dictionary, the rules and the hand lists leave a gap is read as a NAME when its consonants are those of a

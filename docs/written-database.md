@@ -221,16 +221,38 @@ of the language) or `written="<gloss>"` (the one pair's file), and draws it apar
   `lib/languages.json`), the written heads are also found in the text itself, longest first, so a phrase the
   dictionary cuts in two is still found. With no dictionary installed, an inflected form finds nothing: it is the
   dictionary that reads it as its headword.
-- **The Words door** (`lib/wordpack.py` RULE_WRITTEN_SENSES, pack rules 7; **off** until its measure passes, so a pack built today has none of this). From the file of the pack's own pair (`fa-en`
-  for a Persian pack glossed in English; a pair with no file has none of this), a word's written entries are candidate meanings beside its dictionary lines,
-  earned by the same rule (`wordsense.find`: found at the word's place in its sentences, one sentence weak). A
-  meaning one of them names is stored as the sentences' (`trans.dict_sense` -1, so an older Parseh says "not in
-  the dictionary", which is true), as kind `written` in `meaning`, the entry whole in `wentry` and the link in
-  `wmeaning`; the word's gloss stays the dictionary's. The Words pages draw them under their own heading and
-  credit, after the dictionary's entries. A pack already built is unchanged until it is rebuilt. An older Parseh
-  (a0.8.6) and the Android app read such a pack as before: they never read the new tables or `meaning.kind`.
+- **The Words door: meanings** (`lib/wordpack.py` RULE_WRITTEN_SENSES, pack rules 7; **off**: its measure did not
+  pass, so a pack built today has none of this). From the file of the pack's own pair (`fa-en` for a Persian pack glossed in English; a pair with no
+  file has none of this), a word's written entries are candidate meanings beside its dictionary lines, earned by the same rule
+  (`wordsense.find`: found at the word's place in its sentences, one sentence weak). A meaning one of them names is
+  stored as the sentences' (`trans.dict_sense` -1, so an older Parseh says "not in the dictionary", which is true), as
+  kind `written` in `meaning`, the entry whole in `wentry` and the link in `wmeaning`; the word's gloss stays the
+  dictionary's. The measure (fa-en, two blind draws of 30 changed heads, one reader each): before right 49, usable
+  11, wrong 0; after right 50, usable 9, wrong 1; per head better 10, same 41, worse 9. The bar (no more wrong, better
+  at least twice worse) was not met.
+- **The Words door: new units** (RULE_WRITTEN_UNITS, **off**). A written head the dictionary has no headword for
+  becomes an entry of its own (an id below `WRITTEN_ENTRY`, never a dictionary's), so the pack's own doors take it in
+  or leave it out by their own rules: a single word as a headword the sentences write (`load_words`), a compound verb,
+  phrase or idiom as the dictionary's expressions are found (`expression_list`, `multis`), every level, cap and
+  sentence rule theirs. Its meanings are the written entry's, earned by the sentences, kind `written`; `meta.has.
+  written.units` counts them by kind. A head the dictionary has stays the dictionary's. Measured on fa-en (the
+  measure's two-level build): 1,097 units more (282 compound verbs, 14 idioms, 271 phrases, 530 words), the deck
+  10,793 -> 11,891 words, 2 words fewer; nothing is capped out, but sentences move: 15 words that are pieces of a new
+  compound verb fell under three sentences. One blind reader, 30 new units against 30 of the pack's compounds: wrong
+  0 and 0, right 14 against 25 (most of the rest "usable": an inflected form or a piece shown as the meaning).
+- **Where they are shown.** The Words pages draw written entries under their own heading and credit, after the
+  dictionary's; a meaning one names says so ("a written entry (AI model) names it"), and a word they brought says
+  "Not in the dictionary: this word comes from the written entries (an AI model's, checked by another)"
+  (`lib/wordspage.py` dictionary_view `word_written`; `tests/words_written.mjs`).
+- **The pack knows its file.** A pack built while either rule reads the files records its pair's file
+  (`meta.has.written`: rows and digest, `writtensource.stamp`). A file enlarged, changed, come with Parseh or taken
+  away since makes the pack behind, in the words the pair's page uses for a pack that can be built again
+  (`lib/wordjobs.py` `_written_behind`). A pack built with both rules off records nothing and is never behind for it.
+- **Every language, no code.** The builder names no language: a file `data/written/<code>-<gloss>.written.tsv` is all a
+  pair needs (`tests/test_written_languages.py`: the real files of ar, tr, hi, ja; made-up ones for de and zh; a
+  language with no file builds the same pack, meta and all, with the rules on and off).
+- **Older readers.** An older Parseh (a0.8.6) and the Android app (pinned to a0.8.6's code) read such a pack as
+  format 3 and never refuse one of newer rules. They ignore `wentry`, `wmeaning` and `meaning.kind`. A new unit
+  appears there as an ordinary word, and its meaning as the sentences' ("not in the dictionary"), with no credit.
 - **Traceable.** Every entry carries its `rank`, in the count named in the ledger, and its `batch`, the band.
   Through the ledger it also carries its gap count.
-- **Not yet.** A written compound the pack lacks does not become a unit of its own: the pack's units come from the
-  dictionary and the corpus. That needs the builder to take the written heads as candidate units (the compound
-  step that finds a dictionary's multi-word entries in the sentences), and their meaning from the entry alone.

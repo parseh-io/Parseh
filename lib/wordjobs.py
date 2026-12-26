@@ -110,7 +110,7 @@ def assembled(meta, path):
 
 def _written_behind(code, gloss, meta):
     """Why the pair's written file makes a pack built here behind, or ""."""
-    if not wordpack.RULE_WRITTEN_SENSES:
+    if not (wordpack.RULE_WRITTEN_SENSES or wordpack.RULE_WRITTEN_UNITS):
         return ""
     try:
         import writtensource
@@ -118,7 +118,10 @@ def _written_behind(code, gloss, meta):
         was = (json.loads(meta.get("has") or "{}") or {}).get("written") or {}
     except Exception:                                   # noqa: BLE001 -- nothing to compare
         return ""
-    if not now or was.get("digest") == now["digest"]:
+    if not now:
+        # the file taken away (a0.8.7, lane written-words): a pack built with it still teaches what it gave
+        return "the written entries (an AI model's) were taken away after the pack was built" if was.get("digest") else ""
+    if was.get("digest") == now["digest"]:
         return ""
     if was.get("digest"):
         return "the written entries (an AI model's) were enlarged or changed after the pack was built"

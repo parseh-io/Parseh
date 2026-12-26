@@ -89,6 +89,20 @@ A file that changes a gloss or an answer is **measured before it ships**. The ba
 
 One release can so take up one language alone: its files, its row in the pages, its measure. Nobody else's change.
 
+## Words compiled for the glosses
+
+The glossing compiles each word once from the dictionaries, by the rules in these files, and keeps it in `lexicon/`. When one of the
+files marked `compiled` in `kinds.json` changes, the words of that language are compiled again (`lib/langstamp.py`); a test holds
+the mark and the program together, so a new kind must say which it is.
+
+- **What counts is the data.** A key that begins with `_`, a comment line, the order of the keys: changing them changes nothing. In
+  the conventions only the *Never gloss* list counts; in `letters.json` and `languages.json` only the language's own part.
+- **When.** At the next start of Parseh: the program keeps the files in memory while it runs.
+- **What it costs.** Each word is compiled again the next time a text asks for it, never all at once. For Persian into English, 250 different
+  words, about a page's, took 7 seconds (2026-12-26, one computer, all the dictionaries installed); the second time, nothing.
+- **What else happens.** A text glossed before keeps its glosses, and its page offers *Gloss again*. Nothing a person wrote, chose or
+  corrected is touched, and what a language model wrote is kept.
+
 ## The checks
 
 - `python3 -m unittest tests.test_language_data_docs`: every file of language data has a kind and a page, every key of a
@@ -101,7 +115,7 @@ One release can so take up one language alone: its files, its row in the pages, 
 ## Adding a new kind
 
 Give it an entry in `docs/language-data/kinds.json` (its files, its readers, whether a file alone is enough, what a
-language without it gets), write its page with the six parts, add a probe for it in
+language without it gets, and in `compiled` those of its files a word of the glosses is compiled from, or `[]`), write its page with the six parts, add a probe for it in
 `tests/test_language_data_docs.py` (the answer with no file, the answer with a made-up one), and run
 `tools/langdata/tables.py`. Read the file by the language's code (`"%s.<kind>.json" % code`), answer
 "nothing" where it is not there, and keep no list of languages in the code.

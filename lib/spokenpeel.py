@@ -5,7 +5,7 @@
     peeler = spokenpeel.Peeler(rules)            # lib/spoken.py's Rules, which owns the tables
     peeler.read(lk, c, L, word, ctx, i)          # -> [Cand] of the word, or []
 
-THE ORDER IS THE NOTE'S (TODOs/NOTE-fa-colloquial-normaliser.md, section 12): the endings that stand outside the
+THE ORDER: the endings that stand outside the
 clitics come off first (the emphatic -ā, the vocative, the enclitic هم, the object marker), then the verb's clitic,
 the copula or the verb's personal ending, then the pronominal clitics, then the definite -e and the plural.  A rule
 takes one thing off the end of the word and says what it stands for in formal Persian; what is left is taken apart

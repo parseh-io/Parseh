@@ -584,7 +584,7 @@ when it explains. It decides by what the line says it is, then by its grammar (`
 coordination read, each piece judged alone, a clause after the comma makes an explanation), then by dict/en.db, which
 refuses a contradiction only (a verb's bare word must be a verb); without dict/en.db the first two still read.
 Unsure is an explanation. The lexicon (lane core) calls it; measured blind on 2,400 bilingual lines and 1,100 own
-definitions in TODOs/a0.8.7-dict/.
+definitions.
 
 **How common each sense is, from the sentences on the computer** (`lib/glosscorpus.py`, lever L2 of section 6.L;
 the owner, 2026-12-23: "actually add all five"). `compile(code, gloss, say, cancel)` reads every pair of the
@@ -707,7 +707,8 @@ both lines, byte-equal). `tests/test_written.py`, `tests/test_glosslexicon.py`.
 Built as the contract's schema says; `origin` has one more value,
 `en`: a sense only the English dictionary's tables give (its heading is the definition). `lexicon/` is in
 `.gitignore`, in `lib/updater.py` PERSONAL and `lib/release.py` CONTENT: never shipped, never synced, made again when
-its format or a source changes (`sources_stamp`: the bilingual, English, own and pack files' stamps and `RULES`).
+its format or a source changes (`sources_stamp`: the bilingual, English, own and pack files' stamps, `RULES`, the code, and the data files of the
+text's language and the learner's, `lib/langstamp.py`).
 
 How each rung is read, for one headword (a word, or a unit's lemma):
 
@@ -2001,7 +2002,7 @@ meaning for every unit (`1`) changed 19 with the large model and was better 7, w
 for measuring. The value in force is in the kept writings' stamp, so each model's kept writings stay its own.
 
 **Into a learner's language other than English.** Two things kept English as the text from being earned and from
-being written well (eval-c, `TODOs/a0.8.7-eval/en-AS-THE-TEXT.md` E and J). (a) The earning took a word's meanings in
+being written well. (a) The earning took a word's meanings in
 the learner's language only from a Words pack of the pair; without one it now reads the compiled lexicon
 (`glosslexicon.senses`), which holds them, while into English the dictionary serves as before. (b) The write question
 had a worked example and its letters for English and Italian only; into Persian and Hindi the large model wrote the
@@ -2211,6 +2212,5 @@ a book, a video and a short text (`lib/glossreview.py`, the page script `lib/glo
   `{folder, id}`, with `what` = `state` (`share` or `count`: how many passages and about how many tokens), `prepare`,
   `open`, `take`, `remove`, `back` `{n}`. An app on a device, or another device's browser, is answered `device: true` with the
   sentence that it is done on the computer.
-- **Tokens**: the skill and REVIEW.md once, then each line, from UTF-8 bytes at `BYTES_PER_TOKEN`; what the real
-  run measured is in `TODOs/IMPLEMENTED-a0.8.7-review.md`.
+- **Tokens**: the skill and REVIEW.md once, then each line, from UTF-8 bytes at `BYTES_PER_TOKEN`.
 - **Not in a0.8.7**: the surprise of a local model over the glosses as a second signal, any launch of an agent.

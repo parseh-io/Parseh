@@ -148,8 +148,8 @@ downloaded.
   the **Vocabulary** list, as a dimmed line marked **AI** under a word's
   meaning, with only the meanings that line does not already give (never
   in what Copy, TSV or cards take). A book built before a0.8.7 shows them
-  too, with no rebuild. And in the Words door
-  (below, [Words](../words/practice-pack.md)).
+  too, with no rebuild. And, where a pack is built with them, in the Words
+  door ([Written entries in the pack](../words/practice-pack.md#written-entries)).
 - **With no dictionary installed.** For these five languages the
   **dictionary** switch is there even before you get a dictionary: turned
   on, its panel shows the written entries alone. They do not stand in for

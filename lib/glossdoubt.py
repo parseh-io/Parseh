@@ -3,7 +3,7 @@
 "Yes, mark them").
 
 A book's or a video's glossing.json keeps, for each chunk Parseh wrote, its evidence; with the joint division on,
-`evidence.en.doubt` in its STORED form (glossing.doubt_stored, dv 1: TODOs/a0.8.7-lanes/SEAM-joint-division.md,
+`evidence.en.doubt` in its STORED form (glossing.doubt_stored, dv 1,
 "THE STORED FORM OF THE DOUBT RECORD").  This module reads that record, and only that, to say which chunks of the
 page carry the quiet mark:
 

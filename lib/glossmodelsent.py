@@ -43,8 +43,7 @@ MAX_LINE = 1 << 28
 DISK_MARGIN = 300 * 1000 * 1000
 URL = "https://huggingface.co/%(repo)s/resolve/%(revision)s/%(file)s"
 
-# THE MODEL (chosen 2026-12-22 by trying the open multilingual ones on Persian and Turkish:
-# TODOs/IMPLEMENTED-a0.8.7-models.md has the trial).  Filled by the trial; `files` maps the name it is kept under to
+# THE MODEL (chosen 2026-12-22 by trying the open multilingual ones on Persian and Turkish).  Filled by the trial; `files` maps the name it is kept under to
 # (the file in the repository, size, SHA-256).
 PIN = {
     "id": "mpnet-4328cf26390c",
@@ -78,7 +77,7 @@ PIN = {
     "languages": ("ar", "bg", "ca", "cs", "da", "de", "el", "en", "es", "et", "fa", "fi", "fr", "gl", "gu", "he", "hi",
                   "hr", "hu", "hy", "id", "it", "ja", "ka", "ko", "ku", "lt", "lv", "mk", "mn", "mr", "ms", "my", "nb",
                   "nl", "pl", "pt", "ro", "ru", "sk", "sl", "sq", "sr", "sv", "th", "tr", "uk", "ur", "vi", "zh"),
-    # measured 2026-12-22 on an i9-12900K, 8 threads, through this program (TODOs/IMPLEMENTED-a0.8.7-models.md)
+    # measured 2026-12-22 on an i9-12900K, 8 threads, through this program
     "measured": {
         "memory": "About 700 MB while it is used; nothing at any other time.",
         "page": "About 6 seconds on the computer it was measured on (8 threads of an i9-12900K): each sentence of "

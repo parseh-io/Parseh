@@ -1,5 +1,5 @@
 {
- "_comment": "The closed classes, which the dictionary is the wrong authority on, counted from the analyzer's tags (UDPipe; for ja SudachiPy's, for zh jieba's) over the dictionary's example sentences and the prose on this computer, a word kept where its tokens carry the class at least 70% of the time and four times or more, then read and struck by hand (TODOs/a0.8.7-units/function-words). Read by glossunits.grammar_words alone, never by the chunker (whose closed classes are <code>.chunk.json's function_words): the cut of every book stays as it was.",
+ "_comment": "The closed classes, which the dictionary is the wrong authority on, counted from the analyzer's tags (UDPipe; for ja SudachiPy's, for zh jieba's) over the dictionary's example sentences and the prose on this computer, a word kept where its tokens carry the class at least 70% of the time and four times or more, then read and struck by hand. Read by glossunits.grammar_words alone, never by the chunker (whose closed classes are <code>.chunk.json's function_words): the cut of every book stays as it was.",
  "grammar_words": {
   "AUX": [
    "est",

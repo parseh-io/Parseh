@@ -43,8 +43,8 @@ THE RULE, over the Seraji treebank's relations (checked on the model's own parse
   A fresh reader then found 28 wrong of 186 on 100 new lines: still over one in ten, so a0.8.4 keeps the table in
   the pack and the line does not say it (wordgen.RULE_TRANSLIT_EZAFE_SAID = False).
 
-The parse is a machine's, and wrong at times: what the builder keeps is its guess, which a reader checks
-(TODOs/PROMPT-a0.8.4-words-persian-ezafe.md, D).  Persian and its varieties only; Arabic's construct state has no
+The parse is a machine's, and wrong at times: what the builder keeps is its guess, which a reader checks.
+Persian and its varieties only; Arabic's construct state has no
 linking sound in the line's convention.
 """
 import re
@@ -423,7 +423,7 @@ def parsed_links(code, text):
 
 
 # a0.8.7 (the sound lane, turn 2): GUARDS BY THE DICTIONARY on the parse's ezafe, each from a line the yardstick's
-# reader counted wrong (TODOs/a0.8.7-yardstick, 600 chunks: 45 ezafes added where none is said, with the analyzer).
+# reader counted wrong (600 chunks: 45 ezafes added where none is said, with the analyzer).
 # The parse reads a colloquial verb written without its ZWNJ (میخوان, میبرن) or a run-on subtitle's verb as a noun;
 # the dictionary knows better.  No ezafe:
 #   - ON A VERB: a word the dictionary knows only as a verb, or the verb prefix written on (fahmidam-e, mi-xān-e);

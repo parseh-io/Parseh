@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 """WHICH OF A WORD'S EQUIVALENTS A TRANSLATION USES, matched by the gloss language's lemma, not by the written form.
 
-English as the text glossed in Persian (TODOs/a0.8.7-eval/en-fa, group B): the machine translation had the right
+English as the text glossed in Persian: the machine translation had the right
 word in 14 of 16 wrong senses, written otherwise than the dictionary's equivalent --
 
     «طول کشيد»          for طول کشیدن      Arabic yeh, a past stem

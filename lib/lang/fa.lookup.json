@@ -895,7 +895,7 @@
   }
  ],
  "spoken": {
-  "_comment": "THE SPOKEN PASS (lib/spoken.py; the specification is TODOs/NOTE-fa-colloquial-normaliser.md, the design TODOs/DESIGN-fa-colloquial-normaliser.md). Written Persian of speech, chat and subtitles, read back to the formal word the dictionary has. EVERYTHING HERE ONLY ADDS LOOKUP ROUTES: a word the dictionary knows keeps its answer, a rule's result counts only where it lands on a real entry (or on a table row the file names), and what the pass found is marked `spoken` on the hit, with the reason in words, so that nobody takes a guess for an entry. Layers 1 and 2 of the note's section 12 live in this section: the writing level and the whole-word tables.",
+  "_comment": "THE SPOKEN PASS (lib/spoken.py; how the rules were made and what each family holds: docs/language-data/spoken.md). Written Persian of speech, chat and subtitles, read back to the formal word the dictionary has. EVERYTHING HERE ONLY ADDS LOOKUP ROUTES: a word the dictionary knows keeps its answer, a rule's result counts only where it lands on a real entry (or on a table row the file names), and what the pass found is marked `spoken` on the hit, with the reason in words, so that nobody takes a guess for an entry. Layers 1 and 2 of the note's section 12 live in this section: the writing level and the whole-word tables.",
   "tables": [
    "fa.spoken.words.tsv"
   ],

@@ -25,7 +25,7 @@ A recipe alone does nothing. The language's row in `lib/languages.json` must nam
 names. No pointer is followed, unless its lookup rules have some. Everything else works. **Varieties** have none of their own: a text in
 Egyptian Arabic uses the Arabic dictionary.
 
-**When a change is seen.** A change to the two keys of the lookup: at the next start. A change to anything else: only when the dictionary is
+**When a change is seen.** A change to the two keys of the lookup: at the next start; the words already compiled for the glosses are then compiled again ([what that costs](README.md#words-compiled-for-the-glosses)). A change to anything else: only when the dictionary is
 built again. The program does not notice it. To mark every dictionary already built as older, raise the number of
 `wikimedia-dump` in `FORMAT_RULES`, in `lib/owndict.py`.
 
