@@ -107,8 +107,9 @@ The button is under the dictionary's answer in a book's word panel and in a
 video's, on a computer and in the app's sheet; under each search of the
 [Dictionary door](dictionary-door.md); and in the Words door's cloud after
 an answer. A language with no new lookup at all, English, has no button:
-there is nothing to compare. A book built before a0.8.7 shows the button once
-it is rebuilt.
+there is nothing to compare. A book built before a0.8.7 has the button in its
+word panel too, with no rebuild; the dictionary block of its gloss-writing
+help ("sources") gets it only once you press **rebuild the reader**.
 
 ## The switch
 
