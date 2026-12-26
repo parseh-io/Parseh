@@ -96,8 +96,10 @@ RULES_LACKED = {
     5: "before Parseh's a0.8.5 rules for sentences and meanings",
     6: "before Parseh read more of the Persian transliteration line, its ezafe, and studied a word's noun and verb "
        "apart",
-    7: "before Parseh read the written entries (an AI model's, checked) as meanings its sentences may earn",
+    7: "before Parseh read the written entries (an AI model's, checked) for meanings and words its sentences may earn",
 }
+# a rules number that changes a pack only in some cases: {number: f(meta) -> does building it again change it?}
+RULES_GATED = {7: lambda meta: _written_would_change(meta)}
 
 # THE SOURCES OF A SENTENCE, `sent.source`, most trusted first (wordgen.SOURCES names them, the learner's
 # "lowest source" caps them).  The word alone, with its dictionary meaning or a pictogram, is no sentence
@@ -353,6 +355,32 @@ RULE_PACK_ENTRIES = True
 # dictionary's.  Rules 7.
 RULE_WRITTEN_SENSES = False       # off until its measure passes (the coordinator, 2026-12-26); a test forces it on
 WRITTEN_LINE = 1000000       # a written entry's line in `find`'s numbering: after every dictionary line
+# a0.8.7, lane written-words (the owner, 2026-12-26: "this should also increase the number of words in the deck no?
+# Because these were words that we did not have before"): A WRITTEN HEAD THE DICTIONARY HAS NO ENTRY FOR IS AN ENTRY
+# OF ITS OWN, a headword like the dictionary's, so the pack's own doors take it in or leave it out by their own rules:
+# a single word as load_words takes a headword the sentences write, a compound verb, phrase or idiom as the
+# dictionary's expressions (expression_list, multis), with every cap, level and sentence rule theirs.  Its entry id
+# is below WRITTEN_ENTRY (never a dictionary's); its meanings are the written entry's, earned by the sentences as
+# RULE_WRITTEN_SENSES earns them, kind "written", the entry whole in `wentry`.  A head the dictionary has stays the
+# dictionary's (RULE_WRITTEN_SENSES's business).  ON since a0.8.7: the blind measure of 2026-12-26 (seed 20261229, 30
+# cards per group) found new words wrong 1 against 2 among existing words of the last level, new expressions wrong 0
+# against 1 among the existing compounds; a kind failing a later measure is taken out of WRITTEN_UNIT_KINDS.
+RULE_WRITTEN_UNITS = True
+# THE KINDS A WRITTEN HEAD MAY ENTER AS (data, not code: a kind ships or stays out by its own measure, and a file that
+# grows needs nothing more): the file's `kind` column.  A kind not named here (proverb) never enters.
+WRITTEN_UNIT_KINDS = frozenset(("word", "compound-verb", "phrase", "idiom"))
+WRITTEN_ENTRY = -1000000     # a written head's own entry id is WRITTEN_ENTRY - n: no dictionary id is negative
+# a written row's kind and part of speech -> the part of speech of its entry, as the dictionary's are named
+_WRITTEN_KIND_POS = {"compound-verb": "verb", "phrase": "phrase", "idiom": "phrase", "proverb": "phrase"}
+_WRITTEN_POS = {"NOUN": "noun", "PROPN": "name", "VERB": "verb", "AUX": "verb", "ADJ": "adj", "ADV": "adv",
+                "ADP": "prep", "SCONJ": "conj", "CCONJ": "conj", "PRON": "pron", "DET": "det", "NUM": "num",
+                "INTJ": "intj", "PART": "particle"}
+
+
+
+def written_unit(w):
+    """Is this word a written head the dictionary has no entry for (RULE_WRITTEN_UNITS)?"""
+    return bool(w.entries) and all(e <= WRITTEN_ENTRY for e in w.entries)
 SENT_MIN_WORDS, SENT_MAX_WORDS = 6, 15
 SENT_SHORT_WORDS = 4         # 4-5 words: kept, scored lower, only for a word short of three
 SENT_MID = (7, 10)           # the middling lengths the score prefers
@@ -1002,13 +1030,28 @@ def rules_of(meta):
         return 0
 
 
+def _written_would_change(meta):
+    """Rules 7 matter to a pack only where building it again would change it: a written rule that reads the files is
+    on, and its pair has a file (a0.8.7, the coordinator's ruling of 2026-12-26: a French deck, or any deck while both
+    rules are off, is not behind for them)."""
+    if not (RULE_WRITTEN_SENSES or RULE_WRITTEN_UNITS):
+        return False
+    try:
+        import writtensource                                  # noqa: E402
+        return bool(writtensource.path_for((meta or {}).get("lang") or "", (meta or {}).get("gloss") or "en"))
+    except Exception:                                         # noqa: BLE001 -- no source: nothing to change
+        return False
+
+
 def rules_lacked(meta):
     """"" for a pack built by this version's rules, else why it is old, in words: "it was built before Parseh
     kept each sentence to the meaning its translation gives, and before Parseh's a0.8.3 rules for ..." --
     one clause per rules number it lacks (RULES_LACKED).  Read from the pack's own meta, so a pack carried by
     sync (wordjobs.install keeps the maker's meta) says it as well as the one built here."""
     have = rules_of(meta)
-    lack = [RULES_LACKED[n] for n in sorted(RULES_LACKED) if have < n <= PACK_RULES]
+    # (a rules number whose rule changes a pack only in some cases says so only there: RULES_GATED)
+    lack = [RULES_LACKED[n] for n in sorted(RULES_LACKED) if have < n <= PACK_RULES
+            and (n not in RULES_GATED or RULES_GATED[n](meta))]
     return ("it was built " + ", and ".join(lack)) if lack else ""
 
 
@@ -1763,6 +1806,7 @@ class _Builder:
                 fh = self.fold_head(head)
                 if fh:
                     by_head.setdefault(fh, []).append(eid)
+            self.written_heads(entries, by_head)
             at(0.3)
             self.entries, self.by_head = entries, by_head
             self.spelled = sp = self.spelling_pages()
@@ -1784,6 +1828,14 @@ class _Builder:
                 if f in df and eid in entries and not _ABBREV_NOTE.search(note or "") \
                         and not _a_symbol(f, entries[eid][0], note):
                     cands.setdefault(f, []).append((sp.get(eid, eid), note or ""))
+            if getattr(self, "written_units_of", None):
+                # (b) A WRITTEN WORD ENTERS ONLY WHERE THE DICTIONARY HAS NEITHER ITS HEADWORD NOR IT AS A FORM: a
+                # form of a dictionary's entry stays that entry's, by the pack's own rules
+                for f, opts in cands.items():
+                    if any(e > WRITTEN_ENTRY for e, _n in opts) and any(e <= WRITTEN_ENTRY for e, _n in opts):
+                        cands[f] = [(e, n) for e, n in opts if e > WRITTEN_ENTRY]
+                        self.written_units_of.pop(f, None)
+                        self.rule_counts["written head: a dictionary's form"] += 1
             at(0.8)
             self._form_cands = cands              # (leave_out_interjections' fallback, fixes.md 21; dropped there)
             head_df = self.head_df
@@ -4456,7 +4508,7 @@ class _Builder:
         if got is not None:
             return got
         self._written = {}
-        if not RULE_WRITTEN_SENSES:
+        if not (RULE_WRITTEN_SENSES or RULE_WRITTEN_UNITS):
             return self._written
         try:
             import writtensource                              # noqa: E402
@@ -4467,6 +4519,9 @@ class _Builder:
         if not x or c is None:
             return self._written
         code = self.L.code.split("-")[0]
+        kinds = {}
+        for r in writtensource.rows(self.L.code, self.G.code):
+            kinds.setdefault(r["head"], r.get("kind") or "word")
         for eid, word, pos in c.execute("SELECT id, word, pos FROM entry ORDER BY id"):
             rows = c.execute("SELECT gloss, labels, gov, id FROM sense WHERE entry_id = ? ORDER BY n", (eid,)).fetchall()
             for gloss, labels, gov, sid in rows:
@@ -4474,6 +4529,7 @@ class _Builder:
                                (sid,)).fetchone()
                 self._written.setdefault(writtensource.fold(word, self.L.code), []).append(
                     {"wid": "%s.%s:%d" % (code, x["key"], eid), "head": word, "pos": pos or "", "meaning": gloss,
+                     "kind": kinds.get(word, ""),
                      "note": gov or "", "labels": labels or "[]",
                      "example": json.dumps({"text": ex[0], "ref": ex[1], "trans": ex[2]}, ensure_ascii=False)
                      if ex else ""})
@@ -4482,6 +4538,35 @@ class _Builder:
                                "entries": c.execute("SELECT COUNT(*) FROM entry").fetchone()[0],
                                "rows": st.get("rows", 0), "digest": st.get("digest", "")}
         return self._written
+
+    def written_heads(self, entries, by_head):
+        """RULE_WRITTEN_UNITS: each written head the dictionary has no headword for -> an entry of its own in
+        `entries` (id WRITTEN_ENTRY - n, its part of speech from its kind and pos) and `by_head`; counted in has
+        written.units by kind.  Nothing where the rule is off or the language has no file."""
+        self.written_units_of = {}
+        if not RULE_WRITTEN_UNITS:
+            return
+        table = self.written_table()
+        n = 0
+        for fh, rows in sorted(table.items()):
+            head = rows[0]["head"]
+            fh = self.fold_head(head)
+            if not fh or fh in by_head:
+                continue
+            kind = rows[0].get("kind") or "word"
+            if kind not in WRITTEN_UNIT_KINDS:
+                continue
+            pos = _WRITTEN_KIND_POS.get(kind) or _WRITTEN_POS.get((rows[0].get("pos") or "").upper(), "") or \
+                ("phrase" if " " in fh else "noun")
+            if pos == "name":
+                continue                    # a written entry is never a name of the pack's
+            n += 1
+            eid = WRITTEN_ENTRY - n
+            entries[eid] = (head, pos)
+            by_head[fh] = [eid]
+            self.written_units_of[fh] = kind
+        if table:
+            self.has["written"]["heads_offered"] = n
 
     def written_of(self, w):
         import writtensource                                  # noqa: E402
@@ -4496,6 +4581,8 @@ class _Builder:
         entry beside the lines changed what find made of them: "law; rule" put the dictionary's two meanings of
         قانون on one line, and its "rule" was lost (a fa-en draw of 2026-12-26: 167 dictionary meanings gone)."""
         lines, ids = [], {}
+        if not RULE_WRITTEN_SENSES and not written_unit(w):
+            return lines, ids               # RULE_WRITTEN_UNITS alone: a dictionary word keeps its dictionary's lines
         mine = self.written_of(w)
         if not mine:
             return lines, ids
@@ -4522,6 +4609,8 @@ class _Builder:
 
     def written_rows(self, w):
         """The word's written entries, whole: rows of `wentry`."""
+        if not RULE_WRITTEN_SENSES and not written_unit(w):
+            return []
         return [(w.key, e["wid"], nth, e["head"], e["pos"], e["meaning"], e["note"], e["labels"], e["example"])
                 for nth, e in enumerate(self.written_of(w))]
 
@@ -6871,6 +6960,11 @@ class _Builder:
                                                      -(pmeant.get(p, ("", 0))[1] == PICT_OTHER), p))
             rows_entry.extend(self.entry_rows(w))
             rows_wentry.extend(self.written_rows(w))
+            if written_unit(w):
+                # a unit the written database brought, by its kind (RULE_WRITTEN_UNITS)
+                u = self.has["written"].setdefault("units", {})
+                k = self.written_units_of.get(w.key) or self.written_units_of.get(self.fold_head(w.head)) or "word"
+                u[k] = u.get(k, 0) + 1
             if RULE_REGISTER_TAGS:
                 tags, every = self.register_of(self.dict, w.head)
                 if tags:
