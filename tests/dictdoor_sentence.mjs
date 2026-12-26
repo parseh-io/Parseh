@@ -150,6 +150,27 @@ try {
     const need = await p.locator('[data-dd-need]').first().innerText().catch(() => '');
     check(`${form}: a site Firefox does not grant: the line is true whether never granted or taken away, and says where`,
       /^Firefox does not let the Parseh link extension read .+: allow it on Firefox’s Add-ons page \(about:addons\) → Parseh link → Permissions\.$/.test(need), need);
+    // AN OLDER EXTENSION THAN THIS PARSEH SHIPS (the extension lane, 12-26: 0.8.7 installed was never offered
+    // 0.8.7.1): a quiet line wherever the installed one is older; the needed step only where it cannot read
+    await p.route(/\/dictionary\/api\/online\?/, async r => {
+      const res = await r.fetch(); const j = await res.json();
+      j.link_xpi = {version: '0.8.7.1', url: '/extensions/parseh-link.xpi'};
+      await r.fulfill({response: res, json: j});
+    });
+    const extSays = async version => {
+      await p.goto(url('fa', 'شیر', s, 0)); await ready();
+      await p.evaluate(v => window.postMessage({from: 'parseh-link', kind: 'hello', v: 1, version: v, access: true,
+        dict: v === '0.8.3' ? null : {v: 1, sites: ['dehkhoda'], access: true}}, location.origin), version);
+      await p.waitForTimeout(600);
+      return [await p.locator('[data-dd-ext-update]').allInnerTexts(), await p.locator('[data-dd-need]').allInnerTexts()];
+    };
+    const older = await extSays('0.8.7'), same = await extSays('0.8.7.1'), old = await extSays('0.8.3');
+    await p.unroute(/\/dictionary\/api\/online\?/);
+    check(`${form}: an extension older than the one shipped (0.8.7 < 0.8.7.1): a quiet line offers the update`,
+      older[0].length === 1 && /Update the extension \(0\.8\.7\.1\)/.test(older[0][0]) && older[1].length === 0, JSON.stringify(older));
+    check(`${form}: the same version: nothing offered`, same[0].length === 0 && same[1].length === 0, JSON.stringify(same));
+    check(`${form}: one that cannot read dictionaries (0.8.3): the needed step, as before`,
+      old[0].length === 0 && old[1].some(x => /Update the extension \(0\.8\.7\.1\)/.test(x)), JSON.stringify(old));
 
     // THE TEXT'S VARIETY (variety=<key>): its own section first among those that answer, kept on the door's links
     await p.goto(`${base}/dictionary/ar/?q=${encodeURIComponent('بيت')}`); await ready();

@@ -1079,30 +1079,31 @@ def gloss_estimate(code, eid, to, keys=None, again=False, cites=False):
     if not n:
         return dict(out, seconds=0, basis="none", ask=False, say="Nothing here needs glossing.")
     noun = "sentence" if n == 1 else "sentences"
-    also = "; ".join(x for x in (
-        "%d already glossed, not counted" % already if already else "",
-        "%d glossed again with the same translators, quick" % same if same else "") if x)
-    also = " (%s)" % also if also else ""
+    # TWO LINES (the coordinator, 12-26): what a person needs first -- the time, the sentences, what is left out --
+    # then, quieter (`say_more`), how it was reckoned
+    also = (" %d %s already glossed and not counted." % (already, "is" if already == 1 else "are")) if already else ""
+    quick = ("%d of them %s glossed again with the same translators, which is quick. " % (
+        same, "is" if same == 1 else "are")) if same else ""
     _pace_from_presses(lang, to)
     kept = glossjob.pace_kept(_sig(lang, to))
     if not fresh:                       # all glossed again with the same translators: quick, whatever the pace
         seconds = QUICK_S * same
         return dict(out, seconds=round(seconds, 1), basis="same", ask=seconds > ASK_ABOVE, say=(
-            "%s for %d %s on this computer: glossed again with the same translators." % (
-                glossjob.duration(seconds).capitalize(), n, noun)))
+            "%s for %d %s on this computer.%s" % (glossjob.duration(seconds).capitalize(), n, noun, also)),
+            say_more="They are glossed again with the same translators, which is quick.")
     if not kept:
         return dict(out, seconds=None, basis="none", ask=True, say=(
-            "Parseh has not timed glossing %s into %s on this computer yet: %d %s, and the time left is said once "
-            "the first are glossed." % (languages.get_or_default(lang).name, languages.get_or_default(to).name, n,
-                                     noun + also)))
+            "Parseh has not timed glossing %s into %s on this computer yet: %d %s.%s" % (
+                languages.get_or_default(lang).name, languages.get_or_default(to).name, n, noun, also)),
+            say_more=quick + "The time left is said once the first are glossed.")
     seconds = kept["s_per_word"] * words
     per = glossjob.write_cost(languages.get_or_default(lang).code, to)
     if per:
         seconds = max(seconds, per * len(fresh))   # a writing model's own seconds, at least once a sentence
     seconds += QUICK_S * same
     return dict(out, seconds=round(seconds, 1), basis="earlier", ask=seconds > ASK_ABOVE, say=(
-        "%s for %d %s%s on this computer, with what is installed (as the last gloss went)." % (
-            glossjob.duration(seconds).capitalize(), n, noun, also)))
+        "%s for %d %s on this computer.%s" % (glossjob.duration(seconds).capitalize(), n, noun, also)),
+        say_more=quick + "Reckoned from the last gloss, with what is installed.")
 
 
 _PACED = set()
