@@ -40,39 +40,34 @@ _MODEL = {}                     # the open sentence model per language and proce
 _WORD = re.compile(r"[^\W_]+(?:['’][^\W_]+)?", re.UNICODE)
 
 
-def translator(code, gloss):
-    """The id of a translator that translates code -> gloss on this computer, or None."""
+def server_providers(code, gloss):
+    """THE TRANSLATORS THAT COUNT for code -> gloss (one source: translator(), others(), glossing.line_for and
+    glossquality.needs read it): the server-run providers that translate the pair, in translators' order, each
+    {"id", "have"} (installed on this computer).  A page-run one (Mozilla in the browser) is never asked by the engine."""
+    out = []
     try:
         import translators
-        L = languages.get_or_default(code)
-        a = L.code.split(".")[0]
+        a = languages.get_or_default(code).code.split(".")[0]
         for p in translators._ordered(a, gloss):
-            if p.PROVIDER.get("runs", "page") != "server":
+            if p.PROVIDER.get("runs", "page") != "server" or not translators._safe(p.can, a, gloss):
                 continue
-            if translators._safe(p.can, a, gloss) and translators._safe(p.available, a, gloss):
-                return p.PROVIDER["id"]
+            out.append({"id": p.PROVIDER["id"], "have": bool(translators._safe(p.available, a, gloss))})
     except Exception:                   # noqa: BLE001  no translator is not a fault
-        return None
-    return None
+        return []
+    return out
+
+
+def translator(code, gloss):
+    """The id of a translator that translates code -> gloss on this computer, or None."""
+    return next((p["id"] for p in server_providers(code, gloss) if p["have"]), None)
 
 
 def others(code, gloss, besides=None):
     """The ids of the OTHER translators that translate code -> gloss on this computer, after `besides` (the one
     asked first): the second witnesses a chunk may take its span from (docs/glossing.md "A second translation")."""
-    out = []
-    try:
-        import translators
-        a = languages.get_or_default(code).code.split(".")[0]
-        first = besides or translator(code, gloss)
-        for p in translators._ordered(a, gloss):
-            pid = p.PROVIDER["id"]
-            if pid == first or p.PROVIDER.get("runs", "page") != "server":
-                continue
-            if translators._safe(p.can, a, gloss) and translators._safe(p.available, a, gloss):
-                out.append(pid)
-    except Exception:                   # noqa: BLE001  no other translator is not a fault
-        return []
-    return out
+    here = [p["id"] for p in server_providers(code, gloss) if p["have"]]
+    first = besides or (here[0] if here else None)
+    return [p for p in here if p != first]
 
 
 def path_for(code, gloss):
