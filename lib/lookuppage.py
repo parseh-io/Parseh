@@ -643,7 +643,7 @@ def page(state=None, jobs=None, queues=None):
     v = view(state, jobs, queues)
     # the bar of Settings' doors first and the page's own name under it, as on
     # every page of Settings (the owner, 2026-09-25)
-    main = ('<main class="settings rh">\n%s\n<h1 class="idx">reading help</h1>\n'
+    main = ('<main class="settings rh rh-holding">\n%s\n<h1 class="idx">reading help</h1>\n'
             '<div id="rh-band" class="band"></div>\n'
             # a0.7.5 (P4.6): downloads that went on after a restart, wait for Wi-Fi, or stopped (lib/tasklist.js)
             '<div id="rh-left" data-tasks-left hidden></div>\n'
@@ -676,9 +676,14 @@ def page(state=None, jobs=None, queues=None):
               '  var S = JSON.parse(document.getElementById("rh-state").textContent);\n'
               '  var mine = S.languages.filter(function (L) { return L.books + L.videos > 0; })\n'
               '    .sort(function (a, b) { return (b.books + b.videos) - (a.books + a.videos); });\n'
-              '  ParsehGlossLadder.mount(document.getElementById("rh-gloss"),\n'
-              '    {pairs: mine.map(function (L) { return L.code + "-" + L.gloss; })});\n'
-              '  ParsehOnlineDicts.mount(document.getElementById("rh-online"), {lang: (mine[0] || {}).code || "fa"});\n'
+              # the cards under them shown once both are in place: nothing under a finger moves when they fill
+              '  Promise.all([ParsehGlossLadder.mount(document.getElementById("rh-gloss"),\n'
+              '    {pairs: mine.map(function (L) { return L.code + "-" + L.gloss; })}).ready,\n'
+              '    ParsehOnlineDicts.mount(document.getElementById("rh-online"), {lang: (mine[0] || {}).code || "fa"}).ready])\n'
+              '    .then(function () { document.querySelector("main.rh").classList.remove("rh-holding");\n'
+              # a link that lands on a row (#translators-fa-en): to it again, now that what is above it is in place
+              '      var h = location.hash && document.getElementById(decodeURIComponent(location.hash.slice(1)));\n'
+              '      if (h) h.scrollIntoView({block: "start"}); });\n'
               '})();</script>'
               % (json.dumps(v, ensure_ascii=False).replace("</", "<\\/"), SCRIPT))
     return settingspage.frame(
@@ -793,6 +798,7 @@ body.index main.settings.rh{max-width:60rem;padding:22px 16px 60px}
 .rh .foot a{color:var(--dim)}
 .rh .foot code{font-family:ui-monospace,Menlo,monospace;font-size:12px}
 .rh .rh-wait{color:var(--dim)}
+.rh-holding #rh,.rh-holding .foot{visibility:hidden}
 .rh [lang=ja],.rh [lang=zh]{font-family:'Hiragino Sans','Noto Sans CJK JP','IPAexGothic','Droid Sans Fallback',sans-serif}
 /* narrow: one column everywhere, buttons under the words, empty cells take no room */
 @media (max-width:620px){
