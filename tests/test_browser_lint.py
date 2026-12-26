@@ -135,6 +135,15 @@ class EachRule(unittest.TestCase):
                   "import { done } from './lib/check.mjs';\nconst port = freePort();\n",
                   "import { done } from './lib/check.mjs';\n// own child: ffmpeg writing the clip, no server\nconst p = new Deno.Command('ffmpeg', {args}).spawn();\n", 2)
 
+    def test_a_helper_s_result_is_read(self):
+        # app_restart's backup (the old lane, a0.8.7): the helper failed and nothing looked
+        self.pair("helper-unread",
+                  "import { done } from './lib/check.mjs';\nawait new Deno.Command(PY, {args: ['-c', MAKE, zip]}).output();\n",
+                  "import { done, helper } from './lib/check.mjs';\nawait helper('the backup file', PY, ['-c', MAKE, zip], {makes: zip});\n", 2)
+        self.pair("helper-unread",
+                  "import { done } from './lib/check.mjs';\n// own child: a recorder\nconst rec = new Deno.Command('arecord', {args}).spawn();\nrec.kill();\n",
+                  "import { done } from './lib/check.mjs';\n// own child: a recorder\nconst rec = new Deno.Command('arecord', {args}).spawn();\nrec.kill();\nconst st = await rec.status;\n", 3)
+
     def test_the_tiers_name_suites_once(self):
         import json, tempfile
         with tempfile.TemporaryDirectory() as d:
