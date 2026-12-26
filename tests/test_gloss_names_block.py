@@ -16,12 +16,9 @@ Driven first on names-fa, as the evaluation drove it: {names: [سارا, بار�
 import io
 import json
 import os
-import sys
 import tempfile
 import unittest
 
-HERE = os.path.dirname(os.path.abspath(__file__))
-sys.path.insert(0, HERE)
 import test_glossregion as T                        # noqa: E402
 import glossjob                                     # noqa: E402
 import glossregion as GR                            # noqa: E402
