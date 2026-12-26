@@ -153,6 +153,21 @@ def _behind(code, gloss, meta, pack_time):
         return "the frequency list was fetched again after the pack was built"
     if t is None and had:
         return "the frequency list was removed after the pack was built"
+    # THE WRITTEN ENTRIES MOVED (a0.8.7): a pack built with the written database's file records which (meta
+    # `written_file`, wordpack.written_stamp); a file changed, added or taken away since changes what it may teach.
+    # A pack built while no rule read the files records nothing, and nothing is said
+    if meta.get("written_file"):
+        try:
+            had = json.loads(meta["written_file"]) or {}
+        except (ValueError, TypeError):
+            had = {}
+        now = wordpack.written_stamp(code)
+        if had.get("stamp", "") != now["stamp"]:
+            if not had.get("stamp"):
+                return "entries written by an AI model were added after the pack was built"
+            if not now["stamp"]:
+                return "the entries written by an AI model were taken away after the pack was built"
+            return "the entries written by an AI model changed after the pack was built"
     # YOUR BOOKS AND VIDEOS MOVED (a0.8.5, own books first A4): a book or video glossed, changed or removed after the
     # build gives the pack no new sentence until it is built again -- the pack records what it read (meta
     # shelf_read), and the shelf is read again to compare; one the pair leaves out of the build does not count

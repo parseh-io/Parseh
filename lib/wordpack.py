@@ -353,6 +353,26 @@ RULE_PACK_ENTRIES = True
 # dictionary's.  Rules 7.
 RULE_WRITTEN_SENSES = False       # off until its measure passes (the coordinator, 2026-12-26); a test forces it on
 WRITTEN_LINE = 1000000       # a written entry's line in `find`'s numbering: after every dictionary line
+
+
+def written_stamp(code):
+    """THE WRITTEN FILE A PACK WAS BUILT WITH (meta `written_file`): {"file": its name, "stamp": the first 16 hex of
+    the sha256 of its bytes}, or {"file": "", "stamp": ""} where the language has none.  A pack whose stamp is not the
+    file's now is behind (lib/wordjobs.py _behind): one file more, changed or taken away changes what it may teach."""
+    try:
+        import writtensource                                  # noqa: E402
+        p = writtensource.path_for(code)
+    except Exception:                                         # noqa: BLE001 -- no source: no file
+        p = None
+    if not p:
+        return {"file": "", "stamp": ""}
+    with builtins.open(p, "rb") as fh:
+        return {"file": os.path.basename(p), "stamp": hashlib.sha256(fh.read()).hexdigest()[:16]}
+
+
+def written_read(gloss):
+    """Does a build of this gloss language read the written files (a rule that uses them is on)?"""
+    return RULE_WRITTEN_SENSES and (gloss or "").split("-")[0] == "en"
 SENT_MIN_WORDS, SENT_MAX_WORDS = 6, 15
 SENT_SHORT_WORDS = 4         # 4-5 words: kept, scored lower, only for a word short of three
 SENT_MID = (7, 10)           # the middling lengths the score prefers
@@ -8751,7 +8771,9 @@ class _Builder:
                 (("model", json.dumps(self.model_meta_final(), ensure_ascii=False, sort_keys=True)),)
                 if getattr(self, "model_meta", None) is not None else ()) + (
                 (("bridge", json.dumps(self.bridge_meta, ensure_ascii=False, sort_keys=True)),)
-                if self.through_english() else ()):
+                if self.through_english() else ()) + (
+                (("written_file", json.dumps(written_stamp(self.L.code), sort_keys=True)),)
+                if written_read(self.G.code) else ()):
             o.execute("INSERT OR REPLACE INTO meta VALUES (?,?)", (k, v))
 
 

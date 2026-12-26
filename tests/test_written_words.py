@@ -161,6 +161,42 @@ class WrittenInThePack(Tree):
         v = wordspage.dictionary_view("fa", "en", "کار", c=c)
         self.assertNotIn("data-wd-written", wordspage.dictionary_html(v, "fa", "en", page=True))
 
+    def test_the_pack_knows_its_written_file_and_a_changed_file_asks_for_a_rebuild(self):
+        import wordjobs
+        self.written([KAR_WRITTEN])
+        c = self.built()
+        meta = dict(c.execute("SELECT key, value FROM meta"))
+        had = json.loads(meta["written_file"])
+        self.assertEqual(had, wordpack.written_stamp("fa"))
+        self.assertEqual((had["file"], len(had["stamp"])), ("fa-en.written.tsv", 16))
+        c.close()
+        st = wordjobs.pack_state("fa", "en")
+        self.assertEqual((st["state"], st["why"]), ("current", ""), st)
+        self.written([KAR_WRITTEN, dict(KAR_WRITTEN, head="شهر", parts="شهر", meanings="town")])
+        st = wordjobs.pack_state("fa", "en")
+        self.assertEqual((st["state"], st["action"]), ("behind", "build"), st)
+        self.assertEqual(st["why"], "the entries written by an AI model changed after the pack was built")
+        os.remove(os.path.join(self.dirs["written"], "fa-en.written.tsv"))
+        self.assertEqual(wordjobs.pack_state("fa", "en")["why"],
+                         "the entries written by an AI model were taken away after the pack was built")
+
+    def test_a_file_that_comes_after_the_pack_asks_for_a_rebuild(self):
+        import wordjobs
+        self.built().close()                                  # no file yet: the language had none
+        self.assertEqual(wordjobs.pack_state("fa", "en")["why"], "")
+        self.written([KAR_WRITTEN])
+        self.assertEqual(wordjobs.pack_state("fa", "en")["why"],
+                         "entries written by an AI model were added after the pack was built")
+
+    def test_a_pack_built_with_no_rule_reading_the_files_records_none_and_says_nothing(self):
+        import wordjobs
+        self.written([KAR_WRITTEN])
+        c = self.built(rule=False)
+        self.assertNotIn("written_file", dict(c.execute("SELECT key, value FROM meta")))
+        c.close()
+        self.written([dict(KAR_WRITTEN, meanings="task")])
+        self.assertEqual(wordjobs.pack_state("fa", "en")["why"], "")
+
     def test_the_pack_says_rules_seven(self):
         self.assertEqual(wordpack.PACK_RULES, 7)
         self.assertIn(7, wordpack.RULES_LACKED)
