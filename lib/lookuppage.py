@@ -1491,7 +1491,19 @@ SCRIPT = r"""
     return '<div class="note" data-lookup-line="' + L.code + '"><label>Dictionary lookup for ' + esc(L.name) + ': ' +
       '<select data-lookup="' + L.code + '">' + o('established', 'the established one') +
       o('new', 'the new one (still being improved: finds more inflected and variant forms, and sometimes the wrong entry)') +
-      '</select></label></div>';
+      '</select></label>' + ruleSaid(L) + '</div>';
+  }
+  // A ROW "WITH ANALYZER" (a0.8.7): the language's default is the new lookup only where its word analyzer is
+  // installed; one line says so, whether it is on this computer, and the way to it where it is not.  The person's
+  // own choice above still wins either way.  Any language with that rule, its name from the registry.
+  function ruleSaid(L) {
+    var r = L.lookup_rule || {};
+    if (r.rule !== 'with analyzer') return '';
+    return '<p class="note" style="margin:4px 0 0" data-lookup-rule="' + L.code + '">By default ' + esc(L.name) + ' uses the new lookup where ' +
+      'its word analyzer is installed. ' + (r['default'] === 'new'
+        ? 'It is installed on this computer.'
+        : 'It is not installed on this computer: <a style="color:var(--accent)" href="/settings/analysis/">Settings → Linguistic analysis</a> installs it.') +
+      ' The choice above, once made, wins either way.</p>';
   }
   function sizeLabel(r) {
     // a translator's size names it (the review's fault 22: "translation model 60 MB · translation model 539 MB")
