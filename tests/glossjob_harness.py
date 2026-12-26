@@ -201,6 +201,8 @@ def serve(tmp, port, fake=None, data=None, dict_only=False, lexicon=None, senten
     newbook.ROOT = str(Path(tmp) / "root")
     newbook.all_books = lambda: books.all_books(books.BOOKS_DIR)
     import cardkit_harness
+    # the folders given here stay where they were given (the full set-up's corpus/ is inside its copy)
+    cardkit_harness.KEEP.update((["corpus"] if sentences else []) + (["lexicon"] if lexicon else []))
     cardkit_harness.serve_it(tmp, port, True, "tray")
 
 

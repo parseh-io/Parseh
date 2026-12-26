@@ -139,6 +139,9 @@ def point_mt(tmp):
         getsyn.OUT = os.path.join(getsyn.MT_DIR, "synonyms.en.json")
 
 
+# the stores a caller of serve_it pointed itself ('corpus', 'lexicon', 'texts'): left where it pointed them
+KEEP = set()
+
 def serve_it(tmp, port, no_ffmpeg, tray):
     import audiofile
     import clips
@@ -169,12 +172,12 @@ def serve_it(tmp, port, no_ffmpeg, tray):
     tasks.STORE = str(tmp / "config" / "tasks")    # the tasks left open (a0.8.7: a constant the check sees)
     # the glossing doors' and the texts door's data folders (a0.8.7): this tree's, never the checkout's
     import glosscorpus, glosslexicon, texts  # noqa: E401,E402
-    # only a store still on the checkout is moved: one its caller already pointed (glossjob_harness's --sentences,
-    # which calls this last) is kept
+    # only a store still on the checkout is moved; one its caller pointed itself is kept: named in KEEP (glossjob_harness's
+    # --sentences and --lexicon, which may be the set-up copy's own corpus/, inside the checkout), or pointed outside it
     _repo = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
     def _tree(now, there):
         inside = os.path.abspath(str(now)) == _repo or os.path.abspath(str(now)).startswith(_repo + os.sep)
-        return os.path.join(str(tmp), there) if inside else now
+        return os.path.join(str(tmp), there) if inside and there not in KEEP else now
     glosscorpus.CORPUS_DIR = _tree(glosscorpus.CORPUS_DIR, 'corpus')
     glosscorpus.LEXICON_DIR = _tree(glosscorpus.LEXICON_DIR, 'lexicon')
     glosslexicon.LEXICON_DIR = _tree(glosslexicon.LEXICON_DIR, 'lexicon')
