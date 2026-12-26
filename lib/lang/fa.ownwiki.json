@@ -59,6 +59,8 @@
   "_etym": "Under an etymology heading the edition writes its etymology with * lines; a # line there is a definition the page put under no part of speech (1,941 pages of the 2026-12-01 dump, most pasted from Moin with its part of speech abbreviated above them: (اِمف.), (ص نسب.), (ق مر.)).",
   "etym_definitions": true,
   "_synonym_lines": "M23 (round three): a bare line of links under a part of speech with no numbered definition is the sense, by synonyms ([[گرامی]]، [[نازنین]] on عزیز); every link in the script, never a category.",
+  "_bold_headword_related": "M39 (round four): a bold line under a part of speech names the entry only where it is a spelling of the page's word (the one holds the other, or they share 45% of their letters in order); a stray bold line (آوردن's «می ایستد») or a label in bold (فیزیک on شم) leaves the entry the page's word.",
+  "bold_headword_related": true,
   "synonym_lines": true,
   "_abbreviation": "Moin's abbreviation of a part of speech, a line of its own: its first word read through `abbreviations` (a part of speech, or a label where it names a register: (عا.) is colloquial).",
   "abbreviation": "^\\(\\s*([^()]{1,30}\\.)\\s*\\)\\s*$",

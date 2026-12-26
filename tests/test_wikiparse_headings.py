@@ -301,3 +301,24 @@ class ACatalanDefinitionThatMentionsAWord(unittest.TestCase):
         got = senses("ca", "pel", "== {{-ca-}} ==\n=== Contracció ===\n{{entrada|ca|contracció|g=m|plural|pels}}\n\n"
                                   "# {{def-meta|Contracció entre la preposició {{m|ca|per}} i l'article {{m|ca|el}}.}}\n")
         self.assertEqual(got, [("adp", ["Contracció entre la preposició per i l'article el."])])
+
+
+class APersianBoldLineThatIsNoSpellingOfThePage(unittest.TestCase):
+    """M39 (round four, point 2: آوردن, a page of seven numbered definitions, was built as «می ایستد», a stray bold
+    line under its part of speech; 36 such entries, فیزیک for شم, عربی for مغلوط): a bold line under a part of
+    speech names the entry only where it is a spelling of the page's word (the one holds the other, or they share
+    45% of their letters in order: آلوده‌کردن on آلودگی‌کردن, آکادمی on آدکامی); otherwise the entry is the page's word (rules' bold_headword_related)."""
+
+    def heads(self, title, body):
+        rx = wikiparse.load_recipe("fa.ownwiki.json")
+        pg = wikiparse.parse_page(title, "==فارسی==\n" + body + "\n", rx)
+        return [(e["word"], e["pos"]) for e in pg.entries]
+
+    def test_the_pages_word(self):
+        self.assertEqual(self.heads("آوردن", "===مصدر فعل متعدی===\n'''می ایستد'''\n\n#کسی یا چیزی را آوردن.\n"),
+                         [("آوردن", "verb")])
+
+    def test_a_spelling_of_it(self):
+        self.assertEqual(self.heads("آلودگی‌کردن", "===مصدر===\n'''آلوده‌کردن'''\n#آلوده ساختن.\n"),
+                         [("آلوده‌کردن", "verb")])
+        self.assertEqual(self.heads("آدکامی", "===اسم===\n'''آکادمی'''\n#فرهنگستان.\n"), [("آکادمی", "noun")])

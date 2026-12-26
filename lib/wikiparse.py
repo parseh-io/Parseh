@@ -92,6 +92,7 @@ class Recipe:
         self.seps = re.compile(d.get("list_seps") or r"[,;]")
         self.etym_defs = bool(d.get("etym_definitions"))
         self.synonym_lines = bool(d.get("synonym_lines"))
+        self.bold_headword_related = bool(d.get("bold_headword_related"))
         # AN EDITION THAT WRITES A DEFINITION AS PROSE (ar: "كم هو اسم استفهام ..."): on a page of the language
         # with no numbered definition, the first sentence of its first line of text is the sense, labelled PROSE
         self.prose_defs = bool(d.get("prose_definitions"))
@@ -322,6 +323,19 @@ def _label_of(gloss, rx):
             labels.append(rx.fig_label)
             gloss = gloss[m.end():].strip()
     return gloss, labels
+
+
+_SAME_LETTER = str.maketrans({"ي": "ی", "ك": "ک", "ؤ": "و", "أ": "ا", "إ": "ا", "آ": "ا", "ة": "ه"})
+
+
+def _spelling_of(hw, title, rx):
+    """M39: is the bold line `hw` a spelling of the page's word `title` (letters only, the Arabic letters as the
+    Persian): the one holds the other, or they share at least 45% of their letters in order (difflib's ratio):
+    آموختن on آمختن, آکادمی on آدکامی and a misspelt title alike; «می ایستد» on آوردن, فیزیک on شم are not."""
+    import difflib
+    a = re.sub(r"\W", "", _bare(hw, rx)).translate(_SAME_LETTER)
+    b = re.sub(r"\W", "", _bare(title, rx)).translate(_SAME_LETTER)
+    return bool(a and b and (a in b or b in a or difflib.SequenceMatcher(None, a, b).ratio() >= 0.45))
 
 
 def _fold(s):
@@ -868,6 +882,10 @@ def _parse_page(title, text, rx, whole=False):
                 if cur.senses:
                     new(title, cur.pos, cur.kind_given)
                 cur.hint = cur.hint or hw
+                continue
+            if hw and rx.script.search(hw) and rx.bold_headword_related and not _spelling_of(hw, title, rx):
+                # M39: a bold line that is no spelling of the page's word (آوردن's «می ایستد», شم's فیزیک, a label in
+                # bold): the entry stays the page's word
                 continue
             if hw and rx.script.search(hw):
                 if cur.senses:
