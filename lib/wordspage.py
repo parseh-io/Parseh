@@ -1659,7 +1659,8 @@ def look_word(code, gloss, text, closed="", key="", compound="", sentence="", at
         if c is not None:
             pack_entry(c, wordstore._pack_key(c, text, code), alone)
         try:
-            res = (lookup.look_up(code, text) or {}) if dictionary else {}
+            with __import__("lookupboth").panel():             # a page's answer: the lookup chosen (lib/lookupboth.py)
+                res = (lookup.look_up(code, text) or {}) if dictionary else {}
         except Exception:                                     # noqa: BLE001
             res = {}
         for w in res.get("words") or ():
@@ -2527,6 +2528,7 @@ STUDY = """<!DOCTYPE html>
 <script src="/lib/roundtrip.js"></script>
 <script src="/lib/glosspage.js"></script>
 <script src="/lib/dictlink.js"></script>
+<script src="/lib/lookupboth.js"></script>
 <script src="/lib/words.js"></script>
 <script src="/lib/wordsafter.js"></script>
 </body>

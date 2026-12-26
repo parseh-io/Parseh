@@ -102,6 +102,16 @@ app's **Settings → Languages**. It follows you to your other devices.
 - **What the other lookup finds.** Under any answer, whatever you chose, a
   small button asks the other lookup for the same words there and then. It
   says what that one finds, or that it finds the same. Nothing is kept.
+- **Where the choice acts.** In the Dictionary door, in a word's meaning in
+  a book's or a video's panel (and the app's sheet), and in Parseh's own
+  glossing. A gloss Parseh writes and a practice pack are not changed by
+  "both". For French, Catalan, Italian, German and Turkish, a word you tap
+  in a book or a video is answered by the established one unless you choose
+  "new" or "both", whatever the language's default elsewhere: the two differ
+  there in too few words to change the default.
+- **No button where it cannot matter.** An answer that neither lookup was
+  asked for, such as a phrase the dictionary has whole, has no button: it
+  could only say "the same".
 
 The button is under the dictionary's answer in a book's word panel and in a
 video's, on a computer and in the app's sheet; under each search of the

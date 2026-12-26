@@ -602,6 +602,8 @@ def view(state=None, jobs=None, queues=None):
             "lookup": "new" if __import__("resolve").new_lookup(L.code) else "established",
             # the choice kept, of three ("established", "new", "both"); "" none: the row's default
             "lookup_choice": __import__("prefs").lookup_choice(L.code),
+            # the default of a word's meaning in a book's or a video's panel (resolve.panel_default)
+            "lookup_panel": __import__("resolve").panel_default(L.code),
             # the language's default by its row ("on", "off", "with analyzer": on only where its analyzer is
             # installed) and what that default is here, now
             "lookup_rule": {"rule": __import__("resolve").default_rule(L.code),
@@ -1501,12 +1503,15 @@ SCRIPT = r"""
   function stateSaid(L, now) {
     var r = L.lookup_rule || {}, dflt = r['default'] === 'new' ? 'the new one' : 'the established one';
     var s = now === 'both'
-      ? 'Wherever a word is looked up, both answers are shown where they differ, ' + dflt + ' first. A gloss Parseh writes, ' +
-        'a practice pack and a link take one: ' + dflt + ', the default.'
-      : 'Words are looked up by ' + (now === 'new' ? 'the new one' : 'the established one') + '; under any answer, ' +
-        '\u201cWhat the other lookup finds\u201d shows the other one\u2019s.';
-    if (r.rule === 'on') s += ' The new lookup for ' + esc(L.name) + ' is complete: it is the default.';
-    else if (r.rule === 'off') s += ' The new lookup for ' + esc(L.name) + ' is not finished yet: the established one is the default.';
+      ? 'Wherever a word is looked up and shown, both answers are given where they differ, the default one first. A gloss ' +
+        'Parseh writes, a practice pack and a link take one: the default.'
+      : 'Words are looked up by ' + (now === 'new' ? 'the new one' : 'the established one') + '.';
+    s += ' The choice acts in the Dictionary, in a word\u2019s meaning in a book\u2019s or a video\u2019s panel, and in ' +
+         'Parseh\u2019s own glossing; under an answer it changes, \u201cWhat the other lookup finds\u201d shows the other one\u2019s.';
+    if (r.rule === 'on' || r.rule === 'with analyzer')
+      s += ' The new lookup for ' + esc(L.name) + ' is complete' + (r.rule === 'on' ? ': it is the default (' + dflt + ' here)' : '') +
+           (L.lookup_panel === 'established' ? '; for a word you tap in a book or a video, the established one answers unless you choose \u201cnew\u201d or \u201cboth\u201d here, whatever its default elsewhere.' : '.');
+    else s += ' The new lookup for ' + esc(L.name) + ' is not finished yet: the established one is the default.';
     return '<p class="note" style="margin:4px 0 0" data-lookup-said="' + L.code + '">' + s + '</p>';
   }
   // A ROW "WITH ANALYZER" (a0.8.7): the language's default is the new lookup only where its word analyzer is

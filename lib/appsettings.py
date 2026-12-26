@@ -344,6 +344,14 @@ def _lookup_choice(code):
         return ""
 
 
+def _lookup_panel(code):
+    try:
+        import resolve
+        return resolve.panel_default(code)
+    except Exception:                                   # noqa: BLE001
+        return "established"
+
+
 def _lookup_rule(code):
     try:
         import resolve
@@ -378,6 +386,8 @@ def levels():
                     "lookup": "new" if _new_lookup(L.code) else "established",
                     # the choice kept ("established", "new", "both"; "" none: the row's default), as Reading help's
                     "lookup_choice": _lookup_choice(L.code),
+                    # the default of a word's meaning in a book's or a video's panel (resolve.panel_default)
+                    "lookup_panel": _lookup_panel(L.code),
                     # the language's default by its row: "on", "off", or "with analyzer" (on only where its
                     # analyzer is installed), and what that default is here, now
                     "lookup_rule": _lookup_rule(L.code)})

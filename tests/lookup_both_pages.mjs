@@ -9,8 +9,9 @@
 //      established one", the control asks the other lookup there and then and draws what it finds, or "finds the
 //      same"; under "both", the other's entries beside where they differ and nothing more where they agree; English
 //      (no new lookup data at all) has no control;
-//   c) a book's word panel and a video's, under "both" and under "the established one" (the control), and the app's
-//      sheet on a tap.
+//   c) a book's word panel and a video's (the app's sheet on a tap), under each of the three states: a chunk whose
+//      single-word answers differ and one where they agree; the answer is the chosen lookup's, the control asks the
+//      other, "both" draws the new one's under the established one only where they differ.
 // THE TEST DATA is found by a search of the real dictionaries through the server, never written here: a word whose two
 // answers differ and one whose answers agree (the door: from a list of common forms; the panels: every chunk of the
 // fixture book and video in its sentence).  Shots into SHOTS (default ~/.cache/parseh-a087-lookup-both/shots).
@@ -73,6 +74,14 @@ const choose = async (B, code, v, cookie) => {
     body: JSON.stringify({settings: {['dict_lookup:' + code]: {v, at: Date.now() / 1000}}, by: 'test'})});
   await r.text();
 };
+// the theme is a synced setting (the app seeds its own palette): each light and dark pass sets it on both servers
+const themeTo = async t => {
+  for (const [B, cookie] of [[S.B, ''], [A.B, 'parseh_app_key=' + KEY]]) {
+    const r = await fetch(B + '/__prefs', {method: 'POST', headers: {'Content-Type': 'application/json', ...(cookie ? {cookie} : {})},
+      body: JSON.stringify({settings: {parseh_theme: {v: t, at: Date.now() / 1000}}, by: 'test'})});
+    await r.text();
+  }
+};
 const prefOf = async (B, code, cookie) => {
   const j = await (await fetch(B + '/__prefs', {headers: cookie ? {cookie} : {}})).json().catch(() => ({}));
   return ((j.settings || {})['dict_lookup:' + code] || {}).v || '';
@@ -86,6 +95,8 @@ const page = async (w, t, app) => {
                                    ...(w < 600 ? {isMobile: true, hasTouch: true} : {})});
   await ctx.route(/^https?:\/\/(?!127\.0\.0\.1[:/])/, r => r.abort());
   if (app) await ctx.addCookies([{name: 'parseh_app_key', value: KEY, url: A.B}]);
+  await themeTo(t);
+  await ctx.addInitScript(th => { try { localStorage.setItem('parseh_theme', th); } catch (_e) { /* */ } }, t);
   const p = await ctx.newPage();
   p.on('pageerror', e => errors.push(`${w} ${t}${app ? ' app' : ''}: ` + e.message));
   return p;
@@ -149,7 +160,7 @@ try {
         await p.locator('select[data-lookup="fa"]').waitFor({timeout: 30000});
         ok(await p.locator('select[data-lookup="fa"]').inputValue() === v, `computer ${t}: "${v}" shown as chosen after a reload`);
         said = (await p.locator('[data-lookup-said="fa"]').innerText()).replace(/\s+/g, ' ');
-        ok(v === 'both' ? /both answers are shown where they differ, the established one first/.test(said) && /take one: the established one, the default/.test(said)
+        ok(v === 'both' ? /both answers are given where they differ, the default one first/.test(said) && /take one: the default\./.test(said) && /a word\u2019s meaning in a book\u2019s or a video\u2019s panel/.test(said)
                         : new RegExp('looked up by the ' + (v === 'new' ? 'new' : 'established') + ' one').test(said) && /What the other lookup finds/.test(said),
            `computer ${t}: "${v}" said in one sentence: ${said}`);
         if (v === 'both') {
@@ -163,7 +174,8 @@ try {
       if (await fo.count()) await fo.click();
       const frs = p.locator('[data-lookup-said="fr"]');
       if (await frs.waitFor({timeout: 10000}).then(() => true, () => false))
-        ok(/The new lookup for French is complete: it is the default/.test(await frs.innerText()), `computer ${t}: French's new lookup said complete`);
+        ok(/The new lookup for French is complete: it is the default \(the new one here\); for a word you tap in a book or a video, the established one answers unless you choose \u201cnew\u201d or \u201cboth\u201d here, whatever its default elsewhere\./.test(await frs.innerText()),
+           `computer ${t}: French's new lookup said complete, its panels held back: ${await frs.innerText()}`);
       else ok(false, `computer ${t}: French's lookup line is there`);
       ok(await p.locator('[data-lookup-rule="tr"]').count() <= 1, `computer ${t}: the "with analyzer" line is kept`);
       await p.context().close();
@@ -181,7 +193,7 @@ try {
         await p.waitForFunction(v2 => { const c = document.querySelector(`[data-lookup-set="fa:${v2}"]`); return c && c.getAttribute('aria-checked') === 'true'; }, v, {timeout: 15000});
         ok(await prefOf(A.B, 'fa', COOKIE) === v, `app ${t}: "${v}" kept (${await prefOf(A.B, 'fa', COOKIE)})`);
         const said = (await p.locator('[data-lookup-said="fa"]').innerText()).replace(/\s+/g, ' ');
-        ok(v === 'both' ? /both answers are shown where they differ/.test(said) : new RegExp('looked up by the ' + (v === 'new' ? 'new' : 'established') + ' one').test(said),
+        ok(v === 'both' ? /both answers are given where they differ/.test(said) : new RegExp('looked up by the ' + (v === 'new' ? 'new' : 'established') + ' one').test(said),
            `app ${t}: "${v}" shown as chosen, said: ${said}`);
         if (v === 'both') {
           await readable(p, '[data-lookup-said="fa"]', `app ${t}: the sentence`);
@@ -257,10 +269,49 @@ try {
     }
   }
 
-  // ================ c) THE WORD PANELS: a book's and a video's, 1280 and the app at 390
-  // the panels' data: every chunk of the fixture book in its sentence, asked both ways through the server
+  // ================ c) THE WORD PANELS: a book's and a video's, 1280 and the app at 390, under each of the three states
+  // the panels' single-word answer takes the lookup chosen (the owner's ruling of 12-26, "Look at it now"): a chunk
+  // whose two lookups answer otherwise, and one where they agree, found by asking the server both ways
+  const shot = (kind, w, t, app, what) => `${SHOTS}/${kind}-panel-${app ? 'app-390' : 'computer-1280'}-${t}-${what}.png`;
+  // one panel, opened under one state: what it must show
+  const check = async (p, kind, where, state, differs, file) => {
+    const got = await panel(p);
+    ok(got, `${kind} ${where} "${state}": the word panel drawn`);
+    if (!got) return;
+    const used = state === 'new' ? 'new' : 'established', other = used === 'new' ? 'established' : 'new';
+    const wrap = p.locator('.ddict [data-lookup-both]').first();
+    if (state !== 'both' || differs) ok(await wrap.waitFor({timeout: 20000}).then(() => true, () => false) && await wrap.getAttribute('data-lookup-both') === used,
+       `${kind} ${where} "${state}": the answer is the ${used} lookup's`);
+    if (state === 'both') {
+      if (differs) {
+        ok(await p.locator('.ddict .lkb[data-lookup-also="new"] .lkb-head').waitFor({timeout: 20000}).then(() => true, () => false),
+           `${kind} ${where} "both": where they differ, the new lookup's answer under the established one`);
+        await readable(p, '.ddict .lkb-head', `${kind} ${where} "both": the other's label`);
+      } else {
+        await sleep(300);
+        ok(await p.locator('.ddict .lkb-head, .ddict .lkb-same').count() === 0, `${kind} ${where} "both": they agree, nothing more`);
+      }
+    } else {
+      const ask = p.locator('.ddict .lkb-ask').first();
+      const has = await ask.waitFor({timeout: 20000}).then(() => true, () => false);
+      ok(has, `${kind} ${where} "${state}": "What the other lookup finds" under the answer`);
+      if (has) {
+        await readable(p, '.ddict .lkb-ask', `${kind} ${where} "${state}": the control`);
+        await ask.click();
+        await p.locator('.ddict .lkb-same, .ddict .lkb-head').first().waitFor({timeout: 60000}).catch(() => {});
+        const cap = other === 'new' ? 'The new lookup' : 'The established lookup';
+        if (differs) ok(await p.locator('.ddict .lkb-head').first().innerText().catch(() => '') === cap + ' finds:',
+                        `${kind} ${where} "${state}": pressed, "${cap} finds:" and its rows`);
+        else ok(await p.locator('.ddict .lkb-same').first().innerText().catch(() => '') === cap + ' finds the same.',
+                `${kind} ${where} "${state}": pressed, "${cap} finds the same."`);
+        await readable(p, differs ? '.ddict .lkb-head' : '.ddict .lkb-same', `${kind} ${where} "${state}": the answer`);
+      }
+    }
+    await p.locator('.ddict .lkb').first().scrollIntoViewIfNeeded().catch(() => {});
+    await p.screenshot({path: file});
+  };
   const pickBook = async p => p.evaluate(async () => {
-    const out = {differ: -1, agree: -1, asked: 0};
+    const out = {differ: -1, agree: -1, asked: 0, text: ''};
     for (const el of document.querySelectorAll('.p1 [data-c]')) {
       const n = +el.dataset.c, s = SRC[n] || [];
       if (!s[1] || s[4]) continue;               // a chunk nobody has written a vocabulary line for: its cloud is the dictionary's
@@ -268,7 +319,7 @@ try {
       const j = await (await fetch('__lookup', {method: 'POST', headers: {'Content-Type': 'application/json'},
         body: JSON.stringify({text: s[1], sentence: chunkCtx(n).sentence || '', lookup: 'other'})})).json();
       if (!j.also || !(j.words || []).some(w => (w.hits || []).length)) continue;
-      if (!j.also.same && out.differ < 0) out.differ = n;
+      if (!j.also.same && out.differ < 0) { out.differ = n; out.text = s[1]; }
       if (j.also.same && out.agree < 0) out.agree = n;
       if (out.differ >= 0 && out.agree >= 0) break;
     }
@@ -282,8 +333,7 @@ try {
     await p.waitForFunction(() => typeof DICT === 'object' && DICT.ready, null, {timeout: 60000});
     P = await pickBook(p);
     console.log(`the book's data: ${P.asked} chunks asked; differ ${P.differ}, agree ${P.agree}`);
-    ok(P.agree >= 0, 'the book: a chunk whose two lookups agree, found by a search');
-    if (P.differ < 0) console.log('NOT DRIVEN: no chunk of the fixture book whose two lookups differ in the panel (the panel reads the bilingual dictionary; the choice reaches it only through the sentence\'s units)');
+    ok(P.agree >= 0 && P.differ >= 0, 'the book: a chunk whose two lookups differ and one where they agree, found by a search');
     await p.context().close();
   }
   const bookPanel = async (w, t, app, n) => {
@@ -295,70 +345,98 @@ try {
     const x = p.locator(`.p1 [data-c="${n}"]`);
     await x.scrollIntoViewIfNeeded();
     if (app) await x.tap(); else await x.hover();
-    const got = await panel(p);
-    return {p, got};
+    return p;
   };
   for (const t of ['light', 'dark']) {
     for (const [w, app] of [[1280, false], [390, true]]) {
       const B = app ? A.B : S.B, cookie = app ? COOKIE : '', where = `${app ? 'app' : 'computer'} ${w} ${t}`;
-      // the established lookup chosen (Persian's default): the control, pressed
-      await choose(B, 'fa', 'established', cookie);
-      {
-        const {p, got} = await bookPanel(w, t, app, P.agree);
-        ok(got, `book ${where}: the word panel drawn`);
-        const ask = p.locator('.ddict .lkb-ask').first();
-        const has = await ask.waitFor({timeout: 20000}).then(() => true, () => false);
-        ok(has, `book ${where}: "What the other lookup finds" under the dictionary's answer`);
-        if (!has) { await p.context().close(); continue; }
-        await readable(p, '.ddict .lkb-ask', `book ${where}: the control`);
-        await p.locator('.ddict .lkb').first().scrollIntoViewIfNeeded().catch(() => {});
-        await p.screenshot({path: `${SHOTS}/book-panel-${app ? 'app-390' : 'computer-1280'}-${t}-established-control.png`});
-        await ask.click();
-        await p.locator('.ddict .lkb-same, .ddict .lkb-head').first().waitFor({timeout: 60000}).catch(() => {});
-        ok(/^The new lookup finds the same\.$/.test(await p.locator('.ddict .lkb-same').first().innerText().catch(() => '')),
-           `book ${where}: pressed, "The new lookup finds the same." for chunk ${P.agree}`);
-        await readable(p, '.ddict .lkb-same', `book ${where}: the answer`);
-        await p.locator('.ddict .lkb').first().scrollIntoViewIfNeeded().catch(() => {});
-        await p.screenshot({path: `${SHOTS}/book-panel-${app ? 'app-390' : 'computer-1280'}-${t}-established-asked-same.png`});
-        await p.context().close();
-      }
-      // both chosen: where they agree, one answer and nothing more; where they differ, the other beside
-      await choose(B, 'fa', 'both', cookie);
-      {
-        const {p, got} = await bookPanel(w, t, app, P.agree);
-        ok(got && await p.locator('.ddict .lkb').count() === 0, `book ${where}: "both", chunk ${P.agree}: they agree, no extra block`);
-        await p.locator('.ddict .lkb').first().scrollIntoViewIfNeeded().catch(() => {});
-        await p.screenshot({path: `${SHOTS}/book-panel-${app ? 'app-390' : 'computer-1280'}-${t}-both-same.png`});
-        await p.context().close();
-      }
-      if (P.differ >= 0) {
-        const {p} = await bookPanel(w, t, app, P.differ);
-        ok(await p.locator('.ddict .lkb[data-lookup-also="new"] .lkb-head').waitFor({timeout: 20000}).then(() => true, () => false),
-           `book ${where}: "both", chunk ${P.differ}: the new lookup's answer beside`);
-        await p.locator('.ddict .lkb').first().scrollIntoViewIfNeeded().catch(() => {});
-        await p.screenshot({path: `${SHOTS}/book-panel-${app ? 'app-390' : 'computer-1280'}-${t}-both-differ.png`});
-        await p.context().close();
+      for (const state of ['established', 'new', 'both']) {
+        await choose(B, 'fa', state, cookie);
+        for (const [n, differs] of [[P.differ, true], [P.agree, false]]) {
+          if (n < 0) continue;
+          const p = await bookPanel(w, t, app, n);
+          await check(p, 'book', where, state, differs, shot('book', w, t, app, `${state}-${differs ? 'differ' : 'same'}`));
+          await p.context().close();
+        }
       }
       await choose(B, 'fa', 'established', cookie);
     }
   }
+  // the app's edit sheet: ✎, the chunk's sheet, More…, Look it up… -- the computer's lookup in a sheet, its answer
+  // drawn by the same code under the same rule (lib/appmedia.js)
+  const inSheet = async (p, label) => {
+    const id = await p.evaluate(([l]) => { const all = [...document.querySelectorAll('.dk-sheet.dk-in')]; const sh = all[all.length - 1]; if (!sh) return null;
+      const b = [...sh.querySelectorAll('button')].find(x => x.textContent.trim().startsWith(l)); if (!b) return null;
+      b.id = b.id || 'lkb-' + Math.random().toString(36).slice(2); return b.id; }, [label]);
+    if (!id) return false;
+    await p.locator('#' + id).tap(); return true;
+  };
+  for (const t of ['light', 'dark']) {
+    if (P.differ < 0) break;
+    for (const state of ['established', 'both']) {
+      await choose(A.B, 'fa', state, COOKIE);
+      const p = await page(390, t, true), where = `app 390 ${t}`;
+      await p.goto(A.B + MADE.book + '/reader/');
+      const on = await p.waitForFunction(() => window.ParsehAppMedia && document.querySelector('#am-edit'), null, {timeout: 30000}).then(() => true, () => false);
+      ok(on, `edit sheet ${where}: the app's ✎ is there`);
+      if (!on) { await p.context().close(); continue; }
+      await p.evaluate(n => { document.querySelector('#am-edit').click(); ParsehAppMedia.openChunk(n); }, P.differ);
+      const opened = await p.waitForSelector('.am-chunk.dk-in', {timeout: 15000}).then(() => true, () => false)
+        && await sleep(400).then(() => inSheet(p, 'More…')) && await sleep(400).then(() => inSheet(p, 'Look it up'));
+      ok(opened, `edit sheet ${where} "${state}": the chunk's sheet, More…, Look it up…`);
+      const sh = p.locator('.am-lookup.dk-in');
+      const drawn = opened && await sh.locator('[data-lookup-both]').first().waitFor({timeout: 30000}).then(() => true, () => false);
+      ok(drawn && await sh.locator('[data-lookup-both]').first().getAttribute('data-lookup-both') === 'established',
+         `edit sheet ${where} "${state}": the answer is the established lookup's`);
+      if (drawn && state === 'both') {
+        ok(await sh.locator('.lkb[data-lookup-also="new"] .lkb-head').count() === 1, `edit sheet ${where} "both": the new lookup's answer under it`);
+        await readable(p, '.am-lookup.dk-in .lkb-head', `edit sheet ${where} "both": the other's label`);
+      } else if (drawn) {
+        const ask = sh.locator('.lkb-ask').first();
+        ok(await ask.count() === 1, `edit sheet ${where} "established": "What the other lookup finds"`);
+        await readable(p, '.am-lookup.dk-in .lkb-ask', `edit sheet ${where}: the control`);
+        await ask.tap();
+        ok(await sh.locator('.lkb-head').first().waitFor({timeout: 30000}).then(() => true, () => false) &&
+           await sh.locator('.lkb-head').first().innerText() === 'The new lookup finds:', `edit sheet ${where}: pressed, "The new lookup finds:"`);
+        // its rows are English lines around the word: left to right, the word isolated (never a line turned round by it)
+        const dirs = await sh.locator('.lkb-row > div:not(.lkb-hw):not(.lkb-dim)').evaluateAll(es => es.map(e => getComputedStyle(e).direction + ':' + !!e.querySelector('bdi')));
+        ok(dirs.length > 0 && dirs.every(d => d === 'ltr:true'), `edit sheet ${where}: the other's rows read left to right, the word in its own (${dirs.join(' ')})`);
+      }
+      await sh.locator('.lkb').first().scrollIntoViewIfNeeded().catch(() => {});
+      await p.screenshot({path: `${SHOTS}/edit-sheet-app-390-${t}-${state}.png`});
+      await p.context().close();
+    }
+    await choose(A.B, 'fa', 'established', COOKIE);
+  }
   // the player: its captions' phrases asked both ways through the server
   {
+    // the fixture video's phrases are all answered alike by the two lookups: the copy in the tree is given, as its
+    // second segment's first phrase, the book's chunk the search found answered otherwise (the player reads its
+    // annotations as it is served)
+    if (P.text) {
+      const f = `${MADE.video_dir}/annotations.json`, ann = JSON.parse(await Deno.readTextFile(f));
+      Object.assign(ann.segments[1].chunks[0], {fa: P.text, tr: '', en: '', voc: ''});
+      await Deno.writeTextFile(f, JSON.stringify(ann));
+    }
     await choose(S.B, 'fa', 'established', '');
-    const open = async (w, t, app) => {
+    const open = async (w, t, app, at) => {
       const B = app ? A.B : S.B;
       const p = await page(w, t, app);
       await p.addInitScript(() => { try { localStorage.setItem('yt_dict', '1'); } catch (_e) { /* */ } });
       await p.goto(B + '/youtube/v/' + MADE.video + '/');
       await p.waitForSelector('#segs .seg .w', {timeout: 60000});
+      if (at) {
+        const x = p.locator(`#segs .seg[data-i="${at[0]}"] .w[data-j="${at[1]}"]`).first();
+        await x.scrollIntoViewIfNeeded();
+        if (app) await x.tap(); else await x.hover();
+      }
       return p;
     };
     const p0 = await open(1280, 'light', false);
     const V = await p0.evaluate(async id => {
       const out = {differ: null, agree: null, asked: 0};
       for (const seg of document.querySelectorAll('#segs .seg')) {
-        const ws = [...seg.querySelectorAll('.w[data-j]')];
-        for (const w of ws) {
+        for (const w of seg.querySelectorAll('.w[data-j]')) {
           const text = (w.querySelector('.fa') || w).textContent.trim();
           if (!text) continue;
           out.asked++;
@@ -370,47 +448,25 @@ try {
           if (j.also.same && !out.agree) out.agree = at;
         }
         if (out.differ && out.agree) break;
-        if (out.asked > 200) break;
+        if (out.asked > 400) break;
       }
       return out;
     }, MADE.video);
     await p0.context().close();
     console.log(`the video's data: ${V.asked} phrases asked; differ ${V.differ}, agree ${V.agree}`);
-    ok(!!V.agree, 'the video: a phrase whose two lookups agree, found by a search');
-    if (!V.differ) console.log('NOT DRIVEN: no phrase of the fixture video whose two lookups differ in the panel');
+    ok(!!V.agree && !!V.differ, 'the video: a phrase whose two lookups differ and one where they agree, found by a search');
     for (const t of ['light', 'dark']) {
       for (const [w, app] of [[1280, false], [390, true]]) {
         const B = app ? A.B : S.B, cookie = app ? COOKIE : '', where = `${app ? 'app' : 'computer'} ${w} ${t}`;
-        if (!V.agree) break;
-        await choose(B, 'fa', 'established', cookie);
-        const p = await open(w, t, app);
-        const x = p.locator(`#segs .seg[data-i="${V.agree[0]}"] .w[data-j="${V.agree[1]}"]`).first();
-        await x.scrollIntoViewIfNeeded();
-        if (app) await x.tap(); else await x.hover();
-        const got = await panel(p);
-        ok(got, `player ${where}: the word panel drawn`);
-        const ask = p.locator('.ddict .lkb-ask').first();
-        const has = await ask.waitFor({timeout: 20000}).then(() => true, () => false);
-        ok(has, `player ${where}: "What the other lookup finds" under the dictionary's answer`);
-        if (!has) { await p.context().close(); continue; }
-        await readable(p, '.ddict .lkb-ask', `player ${where}: the control`);
-        await ask.click();
-        await p.locator('.ddict .lkb-same, .ddict .lkb-head').first().waitFor({timeout: 60000}).catch(() => {});
-        ok(/^The new lookup finds the same\.$/.test(await p.locator('.ddict .lkb-same').first().innerText().catch(() => '')),
-           `player ${where}: pressed, "The new lookup finds the same."`);
-        await p.locator('.ddict .lkb').first().scrollIntoViewIfNeeded().catch(() => {});
-        await p.screenshot({path: `${SHOTS}/player-panel-${app ? 'app-390' : 'computer-1280'}-${t}-established-asked-same.png`});
-        await p.context().close();
-        await choose(B, 'fa', 'both', cookie);
-        const q = await open(w, t, app);
-        const y = q.locator(`#segs .seg[data-i="${V.agree[0]}"] .w[data-j="${V.agree[1]}"]`).first();
-        await y.scrollIntoViewIfNeeded();
-        if (app) await y.tap(); else await y.hover();
-        const got2 = await panel(q);
-        await sleep(300);
-        ok(got2 && await q.locator('.ddict .lkb').count() === 0, `player ${where}: "both": they agree, no extra block`);
-        await q.screenshot({path: `${SHOTS}/player-panel-${app ? 'app-390' : 'computer-1280'}-${t}-both-same.png`});
-        await q.context().close();
+        for (const state of ['established', 'new', 'both']) {
+          await choose(B, 'fa', state, cookie);
+          for (const [at, differs] of [[V.differ, true], [V.agree, false]]) {
+            if (!at) continue;
+            const p = await open(w, t, app, at);
+            await check(p, 'player', where, state, differs, shot('player', w, t, app, `${state}-${differs ? 'differ' : 'same'}`));
+            await p.context().close();
+          }
+        }
         await choose(B, 'fa', 'established', cookie);
       }
     }

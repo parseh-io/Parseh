@@ -5808,7 +5808,7 @@ class Handler(SimpleHTTPRequestHandler):
         OR BOTH (lib/lookupboth.py): `"lookup": "other"` in the body, or the choice "both", adds `also`."""
         import lookupboth
         return lookupboth.answer(code, body.get("lookup"), lambda: self._lookup_one(code, body, gloss, variety),
-                                 lambda a: {"words": a["words"]} if "words" in a else None)
+                                 lambda a: {"words": a["words"]} if "words" in a else None, within=lookupboth.panel)
 
     def _lookup_one(self, code, body, gloss="en", variety=None):
         have = lookup.available(code)

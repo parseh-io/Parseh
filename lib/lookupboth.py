@@ -70,40 +70,70 @@ def asked(code, which):
             codes.pop(base, None)
 
 
-def state(code):
+@contextlib.contextmanager
+def panel():
+    """with lookupboth.panel(): a page's answer -- the translation dictionary's look-up of one word takes the lookup
+    chosen (resolve.panel_new); outside it, that look-up stays as it always was (the engine, the builder)."""
+    was = getattr(resolve._ASKED, "panel", False)
+    resolve._ASKED.panel = True
+    try:
+        yield
+    finally:
+        resolve._ASKED.panel = was
+
+
+def state(code, within=None):
     """What a page needs to draw the control: the choice, the default, the lookup an answer is given by now, the
-    other one and their names; `has` false where the language has no new lookup to compare."""
+    other one and their names; `has` false where the language has no new lookup to compare.  `within`: the answer's
+    own frame (panel: a page's single word takes resolve.panel_new, whose default a row may hold back)."""
     import prefs
     base = _base(code)
     try:
         choice = prefs.lookup_choice(base)
     except Exception:           # noqa: BLE001
         choice = ""
-    used = "new" if resolve.new_lookup(base) else "established"
+    if within is not None:
+        keep = getattr(resolve._ASKED, "read", False)
+        with within():
+            used = "new" if resolve.panel_new(base) else "established"
+        resolve._ASKED.read = keep
+    else:
+        used = "new" if resolve.new_lookup(base) else "established"
     other = "established" if used == "new" else "new"
     return {"has": has_new(base), "choice": choice, "default": resolve.default_lookup(base),
             "used": used, "used_name": NAMES[used], "other": other, "other_name": NAMES[other]}
 
 
-def answer(code, ask, run, part, found=words_found):
+def answer(code, ask, run, part, found=words_found, within=None):
     """The answer `run()` gives as chosen, with `lookups` (state) and -- where the choice is "both" or the page
     asked {"lookup": "other"} -- `also`: the other lookup's `part` of it, {"lookup", "name", "same", <the part>}.
     `ask` may also be "established" or "new": the answer is then that lookup's alone (a test, a tool).
     `part(answer)` is a dict of what the lookup decides (a panel's `words`, the door's `groups` ...): it is what
     is what `also` carries; `found(part)` what is compared (words_found, entries_found).  A language with no new lookup data gets `lookups` and nothing else."""
+    if within is not None:
+        bare = run
+
+        def run():
+            with within():
+                return bare()
     if ask in WAYS:
         with asked(code, ask):
             out = run()
         if isinstance(out, dict):
-            out["lookups"] = dict(state(code), used=ask, used_name=NAMES[ask],
+            out["lookups"] = dict(state(code, within), used=ask, used_name=NAMES[ask],
                                   other=WAYS[ask == "established"], other_name=NAMES[WAYS[ask == "established"]])
         return out
+    resolve._ASKED.read = False
     out = run()
+    read = bool(getattr(resolve._ASKED, "read", False))
     if not isinstance(out, dict):
         return out
-    st = state(code)
+    st = state(code, within)
+    # A CONTROL THAT COULD ONLY SAY "THE SAME" IS NOT DRAWN (the coordinator's ruling of 12-26): `reads` says whether
+    # this answer read the choice at all; where it did not, no control and nothing under "both"
+    st["reads"] = read
     out["lookups"] = st
-    if not st["has"] or not (ask == "other" or st["choice"] == "both"):
+    if not st["has"] or not read or not (ask == "other" or st["choice"] == "both"):
         return out
     mine = part(out)
     if mine is None:                   # nothing the lookup decides in this answer (a question about what is here)

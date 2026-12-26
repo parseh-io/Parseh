@@ -6,6 +6,7 @@ established; none = the language's row.  Where one reading is taken (the glossin
 link), "both" is the row's default, byte for byte; where an answer is shown, the other lookup's is given beside it
 (`also`), or on demand with {"lookup": "other"}; a language with no new lookup data gets no `also`."""
 import json
+import pathlib
 import os
 import shutil
 import sys
@@ -204,6 +205,139 @@ class TheAnswerAskedEachWay(Base):
         got = dictdoor.SEARCH_PART({"q": "x", "groups": [1], "entries": [], "units": [], "starting": []})
         self.assertEqual(sorted(got), ["entries", "groups", "sentence", "starting", "units"])
         self.assertIsNone(dictdoor.SEARCH_PART({"q": ""}))
+
+
+CORE_DICT = os.path.expanduser("~/.cache/parseh-a087-core/dict")
+FIXTURES = os.path.join(os.path.dirname(os.path.abspath(__file__)), "fixtures", "books")
+ROW_ON = ("fr", "ca", "it", "de", "tr")
+
+
+def fixture_chunks(code):
+    """Every chunk's text of the language's fixture book (development text in the repository)."""
+    import glob
+    import re
+    import languages
+    folder = [d for d in glob.glob(os.path.join(FIXTURES, "*", "*")) if os.path.basename(d).endswith("-" + code)]
+    out = []
+    for f in sorted(glob.glob(os.path.join(folder[0], "*.tex"))) if folder else ():
+        out += [c for c in re.findall(r"\\ch\{[^}]*\}\{([^}]*)\}", pathlib.Path(f).read_text(encoding="utf-8")) if c.strip()]
+    return out
+
+
+@unittest.skipUnless(os.path.isdir(CORE_DICT), "no dictionaries at ~/.cache/parseh-a087-core/dict")
+class APagesSingleWord(unittest.TestCase):
+    """The owner's ruling of 12-26 ("Look at it now"): the single-word answer of a page (lookup._resolve within
+    lookupboth.panel) takes the lookup chosen; the engine and the builder (no panel) never move."""
+
+    def setUp(self):
+        import analyzer
+        self.tmp = tempfile.mkdtemp(prefix="lookupboth-")
+        self.addCleanup(shutil.rmtree, self.tmp, True)
+        for p in (mock.patch.object(lookup, "DICT_DIR", CORE_DICT),
+                  mock.patch.object(analyzer, "available", return_value=False),
+                  mock.patch.object(prefs, "STORE", os.path.join(self.tmp, "prefs.json"))):
+            p.start()
+            self.addCleanup(p.stop)
+
+    def choose(self, code, v):
+        prefs.set_settings({"dict_lookup:%s" % code: {"v": v}}, "test")
+
+    def differing(self):
+        # the first fixture chunk whose single words the two lookups answer otherwise
+        for code in ROW_ON + ("fa",):
+            for text in fixture_chunks(code):
+                got = []
+                for way in ("established", "new"):
+                    with lookupboth.panel(), lookupboth.asked(code, way):
+                        got.append(lookupboth.words_found(lookup.look_up(code, text, whole=True)))
+                if got[0] != got[1]:
+                    return code, text
+        self.fail("no fixture chunk is answered otherwise")
+
+    def dump(self, r):
+        return json.dumps(r, ensure_ascii=False, sort_keys=True, default=str)
+
+    def test_established_is_todays_answer_byte_for_byte_over_the_fixtures(self):
+        n = 0
+        for code in ROW_ON + ("fa",):
+            for text in fixture_chunks(code):
+                today = self.dump(lookup.look_up(code, text, whole=True))
+                with lookupboth.panel(), lookupboth.asked(code, "established"):
+                    self.assertEqual(self.dump(lookup.look_up(code, text, whole=True)), today, (code, text))
+                n += 1
+        self.assertGreater(n, 300)
+
+    def test_new_answers_through_the_new_lookup(self):
+        # over the fixtures, some single words are answered otherwise by the new lookup; each such answer
+        # holds exactly the entries the new lookup finds, in its order
+        differ = checked = 0
+        for code in ROW_ON + ("fa",):
+            for text in fixture_chunks(code):
+                with lookupboth.panel(), lookupboth.asked(code, "established"):
+                    est = lookupboth.words_found(lookup.look_up(code, text, whole=True))
+                with lookupboth.panel(), lookupboth.asked(code, "new"):
+                    got = lookup.look_up(code, text, whole=True)
+                if lookupboth.words_found(got) == est:
+                    continue
+                differ += 1
+                for w in got["words"]:
+                    if not w.get("hits") or len(w.get("tried") or ()) != 1:
+                        continue        # a phrase joined by the established reading around the new answers
+                    checked += 1
+                    with lookupboth.asked(code, "new"):
+                        ids = [c["id"] for c in resolve.find(code, w["tried"][0], sources=[code])
+                               if c.get("source") == code]
+                    ids = list(dict.fromkeys(ids))
+                    self.assertEqual([h["entry"] for h in w["hits"]], [i for i in ids if i in
+                                     {h["entry"] for h in w["hits"]}], (code, text, w["word"]))
+        self.assertGreater(differ, 0)
+        self.assertGreater(checked, 0)
+
+    def test_outside_a_page_nothing_moves_whatever_is_chosen(self):
+        # the glossing engine and the Words builder ask look_up with no panel: the choice never reaches them
+        code, text = self.differing()
+        today = self.dump(lookup.look_up(code, text, whole=True))
+        for v in ("new", "both", "established"):
+            self.choose(code, v)
+            self.assertEqual(self.dump(lookup.look_up(code, text, whole=True)), today, v)
+
+    def test_the_rows_default_for_a_page_is_data(self):
+        import languages
+        self.assertTrue(all(not languages.LANGS[c].new_lookup_panel for c in ROW_ON))
+        with lookupboth.panel():
+            self.assertFalse(resolve.panel_new("fr"))                 # held back by its row
+            self.choose("fr", "both")
+            self.assertFalse(resolve.panel_new("fr"))                 # "both": the page's default first
+            self.choose("fr", "new")
+            self.assertTrue(resolve.panel_new("fr"))
+        self.assertFalse(resolve.panel_new("fr"))                     # no page: never
+        self.assertEqual(resolve.panel_default("fr"), "established")
+        self.assertEqual(resolve.default_lookup("fr"), "new")         # the engine's and the Dictionary's default stays
+
+    def test_an_answer_that_never_read_the_choice_carries_no_control(self):
+        part = lambda a: {"words": a["words"]}
+        a = lookupboth.answer("fr", "other", lambda: {"words": [{"word": "x", "hits": []}]}, part)
+        self.assertFalse(a["lookups"]["reads"])
+        self.assertNotIn("also", a)
+        code, text = self.differing()
+        b = lookupboth.answer(code, "other", lambda: {"words": lookup.look_up(code, text, whole=True)["words"]},
+                              part, within=lookupboth.panel)
+        self.assertTrue(b["lookups"]["reads"])
+        self.assertEqual((b["also"]["lookup"], b["also"]["same"]), ("new", False))
+
+    def test_a_pages_answer_names_the_lookup_its_word_took(self):
+        # a row holding its panels back: the page's answer says established, the Dictionary's state says the row's
+        part = lambda a: {"words": a["words"]}
+        for code in ROW_ON:
+            text = fixture_chunks(code)[0]
+            a = lookupboth.answer(code, None, lambda: {"words": lookup.look_up(code, text, whole=True)["words"]},
+                                  part, within=lookupboth.panel)
+            self.assertEqual((a["lookups"]["used"], a["lookups"]["other"]), ("established", "new"), code)
+            self.assertEqual(lookupboth.state(code)["used"], "new" if resolve.new_lookup(code) else "established")
+            self.choose(code, "new")
+            a = lookupboth.answer(code, None, lambda: {"words": lookup.look_up(code, text, whole=True)["words"]},
+                                  part, within=lookupboth.panel)
+            self.assertEqual(a["lookups"]["used"], "new", code)
 
 
 if __name__ == "__main__":
