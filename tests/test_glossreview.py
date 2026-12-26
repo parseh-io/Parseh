@@ -375,6 +375,12 @@ class Entry(_Store):
         self.assertEqual(rec["chunks"][1]["en"], "for a dwelling")
         self.assertIn("doubt", rec["chunks"][1])
 
+    def test_on_a_device_the_button_is_drawn_and_its_dialog_says_the_computer(self):
+        # as a book's and a video's pages: the button from the records sync brought, the dialog the server's words
+        import dictdoor
+        with mock.patch.object(dictdoor, "on_device", lambda: True):
+            self.assertEqual(dictdoor.review_state("it", "en", self.eid)["chunks"], 1)
+
     def test_an_entry_of_a_dictionary_never_derived_from_is_not_reviewed(self):
         import owndict
         with mock.patch.object(owndict, "whole_only", return_value=True):

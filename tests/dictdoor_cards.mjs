@@ -7,6 +7,10 @@
 //     Settings -> Reading help
 //   - one store: a translation kept from the entry's page shows on the card, and one kept from the card shows on
 //     the entry's page
+//   - EACH TEXT IN ITS OWN LANGUAGE (the coordinator's reader, 12-26): on the bilingual شدن (English definitions, a
+//     Persian example) a stub translator records what the page sends -- a reader of English: the Persian example
+//     alone, from Persian; a reader of Italian: the Persian first, then the English definitions from English; the
+//     definition's words lead to the English search
 //   - THE REVIEW BY AN AI ASSISTANT at the door (a second server, casa's gloss seeded with one doubtful chunk,
 //     DD_SEED_REVIEW): Have an LLM review it on the entry's page, the folder prepared, a canned answers.jsonl taken
 //     in, the change shown on the page, and taken back
@@ -86,6 +90,38 @@ try {
     check(`${form}: and the entry's page shows the same translation`, onPage.includes('KEPT ON THE ENTRY PAGE ' + form), onPage);
     const width = await p.evaluate(() => [document.documentElement.scrollWidth, innerWidth]);
     check(`${form}: nothing wider than the page`, width[0] <= width[1], JSON.stringify(width));
+    await ctx.close();
+  }
+  for (const to of ['en', 'it']) {
+    const ctx = await b.newContext({viewport: {width: 1280, height: 900}});
+    await ctx.route(u => !/^(127\.0\.0\.1|localhost)$/.test(new URL(u).hostname), r => { off.push(r.request().url()); r.abort(); });
+    // the stub translator: what it is asked to translate, from which language
+    await ctx.route(/\/lib\/mt\.js$/, r => r.fulfill({contentType: 'application/javascript', body:
+      'window.__asked = []; window.ParsehMT = {has: function () { return Promise.resolve({id: "stub"}); },' +
+      ' reading: function (f, t, xs) { window.__asked.push([f, t, xs]); return Promise.resolve({text: xs.map(function (x) { return "T:" + x; }), by: {name: "stub"}}); }};'}));
+    await ctx.addInitScript(t => localStorage.setItem('parseh_dict_to_fa', t), to);
+    const p = await ctx.newPage(); p.on('pageerror', e => errs.push(e.message));
+    const g = (await (await fetch(`${base}/dictionary/api/search?lang=fa&q=${encodeURIComponent('شدن')}`)).json()).groups.find(x => x.source === 'fa.bilingual');
+    await p.goto(`${base}/dictionary/fa/e/${encodeURIComponent(g.entries[0].id)}`);
+    await p.locator('ol.dd-senses').waitFor({timeout: 60000});
+    const link = await p.locator('.dd-def .dd-w', {hasText: 'become'}).first().getAttribute('data-l');
+    check(`a reader of ${to}: the English definition's words lead to the English search`, link === 'en', String(link));
+    await p.locator('[data-dd-translate]').click();
+    await p.waitForFunction(() => (window.__asked || []).length >= 1, null, {timeout: 30000}).catch(() => {});
+    await p.waitForTimeout(1500);
+    if (to === 'it') {
+      await p.locator('[data-dd-translate]').click().catch(() => {});
+      await p.waitForFunction(() => (window.__asked || []).length >= 2, null, {timeout: 30000}).catch(() => {});
+    }
+    const asked = await p.evaluate(() => window.__asked || []);
+    const want = to === 'en' ? [['fa', 'en', ['خسته شدم.']]]
+      : [['fa', 'it', ['خسته شدم.']], ['en', 'it', ['to become', 'to happen']]];
+    check(`a reader of ${to}: each text is translated from the language it is written in`,
+      JSON.stringify(asked) === JSON.stringify(want), JSON.stringify(asked));
+    if (to === 'en') {
+      const said = await p.locator('[data-dd-said]').innerText();
+      check('a reader of en: the English definitions are not offered for translation', !/T:to become/.test(await p.locator('ol.dd-senses').innerText()), said);
+    }
     await ctx.close();
   }
   {

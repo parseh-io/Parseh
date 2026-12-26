@@ -122,6 +122,39 @@ class BilingualSection(unittest.TestCase):
         own = dictdoor.entry("fa", r["groups"][0]["entries"][0]["id"])
         self.assertEqual([x["explained_in"] for g in own["elsewhere"] for x in g["entries"]], ["en"])
 
+    def test_each_text_is_translated_and_glossed_in_the_language_it_is_written_in(self):
+        # the coordinator's reader, 12-26: a bilingual entry's definitions are English, its examples the headword's
+        # language; the English definitions went to a Persian->English translator and were glossed as Persian
+        import texts
+        import wordsafter
+        r = self.search("fa", "شدن", False)
+        eid = self.group(r, "fa.bilingual")["entries"][0]["id"]
+        e = dictdoor.entry("fa", eid, "en")
+        self.assertEqual([(x["key"], x["lang"]) for x in e["sentences"]], [("s0", "en"), ("s0.e0", "fa"), ("s1", "en")])
+        glossed, asked, read = [], [], []
+        with mock.patch.object(texts, "gloss_sentences", lambda c, to, ss, *a, **k: glossed.append((c, to, list(ss))) or "t"), \
+                mock.patch.object(texts, "sentence", lambda c, to, x: read.append((c, to, x))), \
+                mock.patch.object(dictdoor, "on_device", lambda: False), \
+                mock.patch.object(wordsafter, "ask", lambda a: asked.append((a["code"], a["gloss"], a["text"])) or {"job": "j"}):
+            # a reader of English: the English definitions need nothing, the Persian example is glossed as Persian
+            got = dictdoor.gloss("fa", eid, "en")
+            self.assertEqual(glossed, [("fa", "en", ["خسته شدم."])])
+            self.assertEqual(got["left"], 0)
+            self.assertNotIn(("fa", "en", "to become"), read, "an English text is never read as Persian")
+            dictdoor.send("fa", eid, "en", "translate", "pc")
+            self.assertEqual(asked, [("fa", "en", "خسته شدم.")])
+            # a reader of Italian: the Persian example first, then the English definitions, as English
+            del glossed[:], asked[:]
+            got = dictdoor.gloss("fa", eid, "it")
+            self.assertEqual(glossed, [("fa", "it", ["خسته شدم."])])
+            self.assertEqual(got["left"], 2)
+            del glossed[:]
+            dictdoor.gloss("fa", eid, "it", ["s0", "s1"])
+            self.assertEqual(glossed, [("en", "it", ["to become", "to happen"])])
+            dictdoor.send("fa", eid, "it", "translate", "pc")
+            self.assertEqual(sorted(asked), [("en", "it", "to become"), ("en", "it", "to happen"), ("fa", "it", "خسته شدم.")])
+            self.assertIn(("en", "it", "to become"), read)
+
     def test_its_entry_page(self):
         r = self.search("fa", "شدن", False)
         e = dictdoor.entry("fa", self.group(r, "fa.bilingual")["entries"][0]["id"])

@@ -99,8 +99,8 @@ def _entry_where(where):
 
 
 def _entry_sentences(where):
-    """A dictionary entry's texts as the sentence store holds them (lib/dictdoor.py: what its Gloss with Parseh
-    glossed) -> (code, gloss, [sentence, ...]).  A dictionary marked "derive": false is never reviewed."""
+    """A dictionary entry's texts in its headword's language, as the sentence store holds them (lib/dictdoor.py: what
+    its Gloss with Parseh glossed) -> (code, gloss, [sentence, ...]).  A dictionary marked "derive": false is never reviewed."""
     import dictdoor
     import owndict
     code, gloss, eid = _entry_where(where)
@@ -111,7 +111,10 @@ def _entry_sentences(where):
     src = src.get("id") if isinstance(src, dict) else src
     if src and owndict.whole_only(str(src)):
         raise Refused("this dictionary's entries are given whole, with their credit: they are not reviewed")
-    out = [x for t in dictdoor._sentences(e) for x in dictdoor._parts(t["text"])]
+    # the texts written in the headword's language (a bilingual dictionary's English definitions are not this
+    # surface's: they are glossed, where a reader asks, as English)
+    lang = dictdoor.base_code(code)
+    out = [x for t in dictdoor._work(e, code, gloss) if t["lang"] == lang for x in dictdoor._parts(t["text"])]
     return code, gloss, list(dict.fromkeys(out))
 
 

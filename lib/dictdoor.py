@@ -311,7 +311,10 @@ def _resolved(code):
 
 
 def _src_of(e):
-    return e.get("source") or str(e.get("id") or "").split(":")[0]
+    src = e.get("source")
+    if isinstance(src, dict):          # an entry as entry() gives it: its source drawn for the page
+        src = src.get("id")
+    return src or str(e.get("id") or "").split(":")[0]
 
 
 def sentence(q, s, at):
@@ -630,18 +633,30 @@ def missing(code):
 
 # ---------------------------------------------------------------- an entry
 
-def _sentences(e):
-    """Every text of the entry that can be translated or glossed, in the page's order."""
+def _sentences(e, code=None):
+    """Every text of the entry that can be translated or glossed, in the page's order, each with the language it is
+    written in (`lang`): a definition in the one its dictionary explains in (explained_in: English for a bilingual
+    dictionary's), an example in the headword's.  Translate, Gloss with Parseh, the word links and the review act
+    on each text in its own language; a text in the reader's language needs neither (_work)."""
+    code = base_code(code or e.get("lang") or _src_of(e).split(".")[0])
+    defs = explained_in(e) or code
     out = []
     for s in e.get("senses") or ():
         if s.get("definition"):
-            out.append({"key": "s%d" % s["n"], "text": s["definition"]})
+            out.append({"key": "s%d" % s["n"], "text": s["definition"], "lang": defs})
         for m, x in enumerate(s.get("cited") or ()):
             if x.get("text"):
-                out.append({"key": "s%d.e%d" % (s["n"], m), "text": x["text"]})
+                out.append({"key": "s%d.e%d" % (s["n"], m), "text": x["text"], "lang": code})
     for x in out:
         x["hash"] = _hash(x["text"])
     return out
+
+
+def _work(e, code, to, keys=None):
+    """The texts a Translate or a Gloss with Parseh acts on: those not written in the reader's language, the
+    headword's language first (then the others, in the page's order), only `keys` where given."""
+    got = [x for x in _sentences(e, code) if x["lang"] != to and (not keys or x["key"] in keys)]
+    return [x for x in got if x["lang"] == base_code(code)] + [x for x in got if x["lang"] != base_code(code)]
 
 
 def entry(code, eid, to=""):
@@ -658,7 +673,7 @@ def entry(code, eid, to=""):
     sid = e.get("source") or _src_of(e)
     e["units"] = [{"id": u["id"], "headword": u["headword"], "kind": u["kind"], "source": u["source"]}
                   for u in _one_each(od.units(code, e["headword"], **BILINGUAL)) if u["id"] != eid and u["source"] == sid][:UNITS_MAX]
-    e["sentences"] = _sentences(e)
+    e["sentences"] = _sentences(e, code)
     ss = sources(code)
     if e.get("online"):                # an online dictionary's entry: its source, its link and the day it was asked
         o = e["online"]
@@ -751,7 +766,7 @@ def keep(code, eid, to, kind, items):
     e = any_entry(code, eid)
     if e is None:
         raise DoorError("No such entry here: %s" % eid, 404)
-    hashes = {x["hash"] for x in _sentences(e)}
+    hashes = {x["hash"] for x in _sentences(e, code)}
     with _LOCK:
         d = _read(code, eid)
         d.update(id=eid, headword=e["headword"], lang=code)
@@ -795,20 +810,21 @@ def store_gloss(code, to, e):
     """The entry's texts as the sentence store holds them -> ({hash: {"chunks", "made", "alone", "better"}},
     {hash: {"text", "by"}}): a text counts as glossed when every one of its sentences has chunks."""
     import texts
-    c = texts.code_of(code)
     gl, tr = {}, {}
     names = {}
-    now = None
-    for s in _sentences(e):
+    now = {}
+    for s in _work(e, code, to):                    # each text in the store of its own language
+        lang = s["lang"]
+        c = texts.code_of(lang)
         recs = [texts.sentence(c, to, x) for x in _parts(s["text"])]
         if recs and all(r and r.get("chunks") for r in recs):
             made = [r.get("made") for r in recs]
             alone = any(not m or "translator" not in (m.get("levels") or ()) for m in made)
-            if now is None:
-                now = texts.here(code, to)          # asked once for the entry's records
+            if lang not in now:
+                now[lang] = texts.here(lang, to)    # asked once per language for the entry's records
             better = []
             for r in recs:
-                for why in texts.better(code, to, r, None, now):
+                for why in texts.better(lang, to, r, None, now[lang]):
                     if why not in better:
                         better.append(why)
             gl[s["hash"]] = {"chunks": [ch for r in recs for ch in r["chunks"]], "by": recs[0].get("by") or "parseh",
@@ -842,14 +858,17 @@ def gloss(code, eid, to, keys=None, h=None, body=None, again=False):
         raise DoorError("No such entry here: %s" % eid, 404)
     have, _ = store_gloss(code, to, e)
     if again:                   # Gloss again: the texts this install could now gloss better (texts.better)
-        todo = [s for s in _sentences(e) if (have.get(s["hash"]) or {}).get("better") and (not keys or s["key"] in keys)]
+        todo = [s for s in _work(e, code, to, keys) if (have.get(s["hash"]) or {}).get("better")]
     else:
-        todo = [s for s in _sentences(e) if s["hash"] not in have and (not keys or s["key"] in keys)]
-    left = len(todo) - GLOSS_MAX
-    todo = todo[:GLOSS_MAX]
-    sentences = [x for s in todo for x in _parts(s["text"])]
+        todo = [s for s in _work(e, code, to, keys) if s["hash"] not in have]
+    # ONE LANGUAGE A PRESS (one task of the store, followed by the page): the headword's first; the texts in
+    # another language (a bilingual dictionary's English definitions, for a reader of Italian) at the next press
+    lang = todo[0]["lang"] if todo else code
+    first = [s for s in todo if s["lang"] == lang][:GLOSS_MAX]
+    left = len(todo) - len(first)
+    sentences = [x for s in first for x in _parts(s["text"])]
     out = {"ok": True, "left": max(0, left), "task": None}
-    lend = {"surface": "sentences", "code": code, "gloss": to, "variety": None, "sentences": sentences,
+    lend = {"surface": "sentences", "code": lang, "gloss": to, "variety": None, "sentences": sentences,
             "source": _source(eid)}
     if again:
         lend["again"] = True
@@ -860,7 +879,7 @@ def gloss(code, eid, to, keys=None, h=None, body=None, again=False):
         return ("lend", lend, "Parseh glosses on a computer: send these sentences to a paired computer.")
     if sentences:
         try:
-            out["task"] = texts.gloss_sentences(code, to, sentences, _source(eid), None, again=bool(again))
+            out["task"] = texts.gloss_sentences(lang, to, sentences, _source(eid), None, again=bool(again))
         except ValueError as x:
             if h is None:
                 raise DoorError(str(x), 409)
@@ -901,10 +920,10 @@ def review_where(code, to, eid):
 
 def review_state(code, to, eid):
     """{"chunks": how many doubtful chunks of the entry's gloss glossreview.select finds, "changes": the review's changes
-    not taken back} -- 0 where none is, where
-    the dictionary is never derived from ("derive": false), or on a device (the folder is made on a computer)."""
-    if on_device():
-        return {"chunks": 0}
+    not taken back} -- 0 where none is, or where
+    the dictionary is never derived from ("derive": false).  On a device the button is drawn as on a computer, from
+    the records sync brought, and its dialog says it is done on the computer (serve.py REVIEW_ON_A_COMPUTER), as a
+    book's and a video's do."""
     import glossreview
     w = review_where(code, to, eid)
     try:
@@ -925,23 +944,23 @@ def where(code, to):
 
 def send(code, eid, to, kind, computer, keys=None):
     """Each sentence not yet translated becomes a `translate` job offered to `computer` (the Words door's way)."""
-    if kind != "translate":
-        raise DoorError("Only translating is sent from here yet: glossing waits for the gloss job.", 409)
+    if kind != "translate":       # a gloss goes to a computer as the gloss job (POST gloss lends it), not from here
+        raise DoorError("Only translating is sent from here: Gloss with Parseh sends its own job.", 409)
     import wordsafter
     code = base_code(code)
     e = any_entry(code, eid)
     if e is None:
         raise DoorError("No such entry here: %s" % eid, 404)
     have = (_read(code, eid).get("translation") or {}).get(to, {})
-    todo = [s for s in _sentences(e) if s["hash"] not in have and (not keys or s["key"] in keys)][:GLOSS_MAX]
+    todo = [s for s in _work(e, code, to, keys) if s["hash"] not in have][:GLOSS_MAX]
     jobs = []
     for s in todo:
         try:
-            got = wordsafter.ask({"code": code, "gloss": to, "text": s["text"][:2000], "to": computer})
+            got = wordsafter.ask({"code": s["lang"], "gloss": to, "text": s["text"][:2000], "to": computer})
         except wordsafter.DoorError as x:
             raise DoorError(str(x), x.status)
         jobs.append({"hash": s["hash"], "job": got["job"], "name": got.get("name") or ""})
-    return {"ok": True, "jobs": jobs, "left": max(0, len([s for s in _sentences(e) if s["hash"] not in have]) - len(jobs))}
+    return {"ok": True, "jobs": jobs, "left": max(0, len([s for s in _work(e, code, to) if s["hash"] not in have]) - len(jobs))}
 
 
 def follow(code, eid, to, jobs):
