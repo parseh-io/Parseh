@@ -1227,6 +1227,8 @@
      ruled off, tinted, labelled, and the source and its licence are printed
      under it -- an entry with no provenance is a rumour.                  */
   function dictText(ch) { return (ch && ch.fa) || ''; }
+  // the door opened over the page in the app mode (lib/parseh.js dictLink): the video stops where it is
+  window.addEventListener('parseh:dictlink', function () { if (player && ready && player.pauseVideo) player.pauseVideo(); });
 
   // what an analyzer read the word as (lib/lookupassist.py), where somebody chose to see that
   function posChip(w) {
@@ -1444,13 +1446,27 @@
         h += dictLine({ word: c.written, hits: [c.hit], tried: [] }, null).replace('<div class="dw">', '<div class="dw dcpd">');
       });
       if (cps.length) h += '<div class="dalone">each word alone</div>';
-      words.forEach(function (w0) {
+      // OPEN IN THE DICTIONARY (a0.8.7, lib/parseh.js dictLink): each word as the caption writes it, found in the
+      // caption in order from where its chunk starts there
+      var DL = window.ParsehDictLink, sentence = (sg && sg.text) || '';
+      var written = words.map(function (w) { var p = pairs && typeof w.i === 'number' ? pairs[w.i] : null; return p ? p[0] : w.word; });
+      var places = [];
+      if (DL && sentence) {
+        var chs = (sg && sg.chunks) || [], ci = chs.indexOf(ch);
+        var starts = DL.seek(sentence, chs.map(function (c) { return dictText(c); }), 0);
+        places = DL.seek(sentence, written, ci >= 0 && starts[ci] >= 0 ? starts[ci] : 0);
+      }
+      words.forEach(function (w0, k) {
         var w = w0;
         if (cps.length) {
           w = Object.assign({}, w0, { hits: (w0.hits || []).filter(function (x) { return !shown[cpdKey(x)]; }) });
           if (w0.hits && w0.hits.length && !w.hits.length) return;   // a word that was only the compound
         }
-        h += dictLine(w, pairs && typeof w.i === 'number' ? pairs[w.i] || null : null);
+        var row = dictLine(w, pairs && typeof w.i === 'number' ? pairs[w.i] || null : null);
+        if (DL && written[k])
+          row = row.replace(/<\/div>$/, DL.html({ code: L.code, word: written[k], sentence: sentence, at: places[k],
+                                                    variety: (j.corpus_variety || {}).key || '' }) + '</div>');
+        h += row;
       });
       // the definitions off, their switch never touched: the one moment to
       // say there are any, since without them the entry looks as if not

@@ -665,6 +665,7 @@ STATIC_FILES = {"/lib/words.js", "/lib/words.css",  # the Words door's pages (li
                 # finding things on a shelf: the one find bar of every shelf (a0.7.3, lib/shelffind.py)
                 "/lib/shelffind.js", "/lib/shelffind.css",
                 "/lib/appbridge.js",   # the app mode's page side (a0.7.1): ParsehBridge, ParsehPage
+                "/lib/dictlink.js",    # "Open in the Dictionary" (a0.8.7): the readers, the player, the Words study page
                 # the device kit (a0.7.1, docs/app-ui.md "6. The kit, as built"): its
                 # sheet and script, which parseh.js and the studio's MODE_SCRIPT
                 # load in the app mode only

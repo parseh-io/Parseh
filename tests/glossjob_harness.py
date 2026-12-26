@@ -136,6 +136,11 @@ def serve(tmp, port, fake=None, data=None, dict_only=False, lexicon=None, senten
     # THE REVIEW BY AN AI ASSISTANT (lib/glossreview.py): its folders and its record, the tree's own
     import glossreview
     glossreview.STORE = str(tmp / "review")
+    # THE ONLINE DICTIONARIES (lib/onlinedict.py): their switch and what they kept, the tree's own -- never the
+    # checkout's config/online-dictionaries.json or dictionary/online/
+    import onlinedict
+    onlinedict.STORE = str(tmp / "dictionary" / "online")
+    onlinedict.SWITCH = str(tmp / "config" / "online-dictionaries.json")
     import getanalysis
     import getsentmodel
     for d in ("dict", "corpus", "analysis", "sentmodel", "root/mt"):

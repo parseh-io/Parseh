@@ -5134,10 +5134,18 @@ function dictFill(box, j) {
       dd.appendChild(a);
     }
     const shown = new Set(cps.map(c => c.key));
-    for (const w0 of words) {
+    // OPEN IN THE DICTIONARY (a0.8.7, lib/parseh.js dictLink): each word as the text writes it, found in its sentence
+    // in order from where the chunk starts there
+    const DL = window.ParsehDictLink;
+    const written = words.map(w => { const p = pairs && typeof w.i === 'number' ? pairs[w.i] : null; return p ? p[0] : w.word; });
+    const places = DL && j.sentence ? DL.seek(j.sentence, written, j.start >= 0 ? j.start : 0) : [];
+    for (const [k, w0] of words.entries()) {
       const w = shown.size ? Object.assign({}, w0, {hits: (w0.hits || []).filter(h => !shown.has(cpdKey(h)))}) : w0;
       if (w0.hits && w0.hits.length && !w.hits.length) continue;   // a word that was only the compound
-      dd.appendChild(dictLine(w, pairs && typeof w.i === 'number' ? pairs[w.i] || null : null));
+      const row = dictLine(w, pairs && typeof w.i === 'number' ? pairs[w.i] || null : null);
+      if (DL && written[k]) row.appendChild(DL.el({code: LANG.code, word: written[k], sentence: j.sentence || '',
+                                                   at: places[k], variety: (j.corpus_variety || {}).key || ''}));
+      dd.appendChild(row);
     }
     // the definitions off, their switch never touched: the one moment to say
     // there are any, since without them the entry looks as if there were not
@@ -5426,12 +5434,12 @@ function dictInto(box, n, text) {
   const w = document.createElement('div');
   w.className = 'dwait'; w.textContent = 'looking it up…';
   box.appendChild(w);
-  const sentence = (chunkCtx(n) || {}).sentence || '';
+  const ctx0 = chunkCtx(n) || {}, sentence = ctx0.sentence || '';
   pAsk('__lookup', {method: 'POST', headers: {'Content-Type': 'application/json'},
                      body: JSON.stringify(withSenses(withLine({text: text, sentence: sentence}, line)))})
     .then(r => r.json()).then(j => {
       if (!j || !j.ok) throw new Error('refused');
-      j.text = text; j.sentence = sentence; j.key = key; j.line = line;
+      j.text = text; j.sentence = sentence; j.start = ctx0.start; j.key = key; j.line = line;
       DICT.cache.set(key, j);
       // the cloud was placed at the size of "looking it up…" (placeCloud)
       if (cloudC === n) { dictFill(box, j); refitCloud(box); }
@@ -5453,7 +5461,11 @@ function chunkCtx(n) {
   if (!sub) return out;
   const rows = [...sub.querySelectorAll('.pass.p2 .row')];
   const sep = LANG.word_sep === '' ? '' : ' ';
-  out.sentence = rows.map(r => (SRC[+r.dataset.c] || [])[1] || '').join(sep);
+  const texts = rows.map(r => (SRC[+r.dataset.c] || [])[1] || '');
+  out.sentence = texts.join(sep);
+  // where the chunk starts in it (UTF-16), for the Dictionary's address (lib/dictlink.js)
+  const k = rows.indexOf(row);
+  out.start = k < 0 ? -1 : texts.slice(0, k).reduce((a, t) => a + t.length + sep.length, 0);
   return out;
 }
 
@@ -5566,7 +5578,7 @@ function preOne(t) {
     body: JSON.stringify(body)}).then(r => r.json());
   return post('__lookup', withSenses(withLine({text: text, sentence: ctx.sentence}, line)))
            .then(j => { if (j && j.ok) {
-             j.text = text; j.sentence = ctx.sentence; j.key = key; j.line = line;
+             j.text = text; j.sentence = ctx.sentence; j.start = ctx.start; j.key = key; j.line = line;
              DICT.cache.set(key, j); } })
            .catch(() => {});
 }
