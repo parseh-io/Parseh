@@ -108,6 +108,56 @@ class GlossThroughTheStore(unittest.TestCase):
         self.assertTrue(g["measured"])
         self.assertEqual(g["better"], [])
 
+    def test_the_time_is_said_before_a_press(self):
+        # the coordinator, 12-26: the two translators' line takes ~5.5 s a sentence; the press says its time first,
+        # from the reader's own kept pace, and asks where it is long or not timed yet
+        import glossjob
+        n = sum(len(dictdoor._parts(s["text"])) for s in dictdoor._sentences(self.e))
+        with mock.patch.object(glossjob, "pace_kept", lambda sig: None):
+            est = dictdoor.gloss_estimate("fa", self.e["id"], "en")
+        self.assertEqual((est["sentences"], est["seconds"], est["ask"]), (n, None, True))
+        self.assertIn("not timed", est["say"])
+        with mock.patch.object(glossjob, "pace_kept", lambda sig: {"s_per_word": 100.0, "at": 0}), \
+                mock.patch.object(glossjob, "write_cost", lambda c, g: None):
+            est = dictdoor.gloss_estimate("fa", self.e["id"], "en")
+        self.assertEqual(est["seconds"], 100.0 * est["words"])
+        self.assertTrue(est["ask"])
+        self.assertIn("on this computer", est["say"])
+        self.assertTrue(est["say"].startswith("About"), est["say"])
+        with mock.patch.object(glossjob, "pace_kept", lambda sig: {"s_per_word": 0.01, "at": 0}), \
+                mock.patch.object(glossjob, "write_cost", lambda c, g: None):
+            self.assertFalse(dictdoor.gloss_estimate("fa", self.e["id"], "en")["ask"])
+
+    def test_a_press_on_a_computer_glosses_every_text_of_its_language(self):
+        # no cap of texts on a computer (Stop keeps what is done); a device sends GLOSS_MAX a job
+        with mock.patch.object(dictdoor, "GLOSS_MAX", 1):
+            got, _ = self.press()
+        self.assertEqual(got["left"], 0)
+        self.assertEqual(len(self.handed[0][2]), sum(len(dictdoor._parts(s["text"])) for s in dictdoor._sentences(self.e)))
+
+    def test_stop_and_the_pace_a_press_keeps(self):
+        import glossjob
+        import tasks
+        src = "dictionary:" + self.e["id"]
+        rec = {"id": "T1", "state": "running", "done": 3, "total": 9, "at": 1000.0, "line": "Glossing",
+               "resume": {"source": src, "code": "fa", "gloss": "en", "sentences": ["a b", "c d e"]}}
+        with mock.patch.object(tasks, "get", lambda tid: dict(rec) if tid == "T1" else None), \
+                mock.patch.object(tasks, "stop", lambda tid: dict(rec, state="stopped")) as _st, \
+                mock.patch.object(dictdoor.time, "time", lambda: 1030.0):
+            g = dictdoor.glossed("fa", self.e["id"], "en", "T1")
+            self.assertEqual((g["done"], g["total"], g["left_say"]), (3, 9, "about a minute"))   # 10 s a sentence
+            self.assertEqual(dictdoor.gloss_stop("fa", self.e["id"], "T1")["state"], "stopped")
+            with self.assertRaises(dictdoor.DoorError):
+                dictdoor.gloss_stop("fa", "fa.wiktionary:999999", "T1")                         # another entry's
+        kept = []
+        done = dict(rec, state="done", done=9, total=9, ended=1050.0)
+        with mock.patch.object(tasks, "get", lambda tid: dict(done)), \
+                mock.patch.object(glossjob, "_pace_keep", lambda sig, r: kept.append((sig, r))):
+            dictdoor.glossed("fa", self.e["id"], "en", "T1")
+            dictdoor.glossed("fa", self.e["id"], "en", "T1")                                     # kept once
+        self.assertEqual(len(kept), 1)
+        self.assertEqual(kept[0][1]["s_per_word"], 50.0 / 5)
+
     def test_gloss_again_offered_where_this_install_does_better_and_done_by_the_store(self):
         self.press()
         with mock.patch.object(texts, "here", lambda c, g, v=None: (["dictionary", "translator"], "S2", True)):

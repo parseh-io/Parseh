@@ -29,7 +29,9 @@ The doors, under /dictionary/api/:
     POST keep    {lang, id, to, kind: "translation", items: [{hash, text, by}]}
     POST gloss   {lang, id, to, keys?} -> {"task", "gloss": {hash: {...}}, "translation", "left": n}; on a device
                                           the gloss job (409 with jobs.send, then 202 with the job: lib/jobs.js)
-    GET  glossed ?lang&id&to&task      -> {"state", "line", "gloss", "translation"}: from the sentence store
+    GET  glossed ?lang&id&to&task      -> {"state", "line", "done", "total", "left_say", "gloss", "translation"}
+    GET  gloss-estimate ?lang&id&to&keys&again -> {"sentences", "seconds", "ask", "say"}: the time, before a press
+    POST gloss-stop {lang, id, task}   -> {"state"}: Stop, the sentences glossed kept
     GET  where   ?lang&to              -> the paired computers and whether each can (as the Words door's)
     POST send    {lang, id, to, kind: "translate", computer, keys?} -> {"jobs": [{hash, job}]}
     GET  follow  ?jobs=<id,...>&lang&id&to -> {"jobs": [{job, hash, state, say, reason}], "kept"}
@@ -54,7 +56,14 @@ import languages                                               # noqa: E402
 BASE = "/dictionary"
 STORE = None            # where the kept translations and glosses are: <the server's root>/dictionary, unless set
 _AT = {"root": ROOT}    # the server's root, as serve.py hands it on each request (a harness moves serve.ROOT)
-GLOSS_MAX = 40          # sentences glossed (or sent) a press; the page offers the rest after
+GLOSS_MAX = 40          # texts sent a press to a paired computer (a job has a deadline); the page offers the rest
+# A PRESS OF GLOSS WITH PARSEH ON A COMPUTER IS ON THE MEASURED PACE (the coordinator, 12-26: the two translators' line
+# takes ~5.5 s a sentence here, Dehkhoda's ساختن 921 sentences): no cap of texts, but the time said before it starts
+# (gloss_estimate, from the reader's own kept pace, glossjob.pace_kept), the sentences counted as they are done with
+# the time left, and Stop keeping what is done -- the reader's "gloss a stretch" in the door.  A press asks first where
+# it would take longer than ASK_ABOVE seconds, or where the time is not known yet; the result card's one sense is
+# the cheap first press, and times the pair where nothing has.
+ASK_ABOVE = 120
 STARTING_MAX = 20       # suggestions: headwords that begin with what was typed
 UNITS_MAX = 60          # the longer entries a word belongs to, on the search's page
 SENTENCE_MAX = 600      # a word's sentence, in code points, trimmed around the word (the contract with the pages)
@@ -938,17 +947,7 @@ def gloss(code, eid, to, keys=None, h=None, body=None, again=False):
     e = any_entry(code, eid)
     if e is None:
         raise DoorError("No such entry here: %s" % eid, 404)
-    have, _ = store_gloss(code, to, e)
-    if again:                   # Gloss again: the texts this install could now gloss better (texts.better)
-        todo = [s for s in _work(e, code, to, keys) if (have.get(s["hash"]) or {}).get("better")]
-    else:
-        todo = [s for s in _work(e, code, to, keys) if s["hash"] not in have]
-    # ONE LANGUAGE A PRESS (one task of the store, followed by the page): the headword's first; the texts in
-    # another language (a bilingual dictionary's English definitions, for a reader of Italian) at the next press
-    lang = todo[0]["lang"] if todo else code
-    first = [s for s in todo if s["lang"] == lang][:GLOSS_MAX]
-    left = len(todo) - len(first)
-    sentences = [x for s in first for x in _parts(s["text"])]
+    lang, sentences, left = _gloss_todo(e, code, to, keys, again, cap=GLOSS_MAX if on_device() else None)
     out = {"ok": True, "left": max(0, left), "task": None}
     lend = {"surface": "sentences", "code": lang, "gloss": to, "variety": None, "sentences": sentences,
             "source": _source(eid)}
@@ -971,20 +970,101 @@ def gloss(code, eid, to, keys=None, h=None, body=None, again=False):
     return out
 
 
-def glossed(code, eid, to, task=None):
-    """A gloss followed: its task's state, and what the store holds now."""
+def _gloss_todo(e, code, to, keys=None, again=False, cap=None):
+    """What a press of Gloss with Parseh glosses -> (lang, sentences, texts left for the next press).  ONE LANGUAGE A
+    PRESS (one task of the store, followed by the page): the headword's first; the texts in another language (a
+    bilingual dictionary's English definitions, for a reader of Italian) at the next press; `cap` texts at most."""
+    have, _ = store_gloss(code, to, e)
+    if again:                   # Gloss again: the texts this install could now gloss better (texts.better)
+        todo = [s for s in _work(e, code, to, keys) if (have.get(s["hash"]) or {}).get("better")]
+    else:
+        todo = [s for s in _work(e, code, to, keys) if s["hash"] not in have]
+    lang = todo[0]["lang"] if todo else code
+    first = [s for s in todo if s["lang"] == lang]
+    if cap:
+        first = first[:cap]
+    return lang, [x for s in first for x in _parts(s["text"])], len(todo) - len(first)
+
+
+def _words(sentences):
+    return sum(len(x.split()) for x in sentences)        # as glossjob._words counts a chunk's
+
+
+def _sig(lang, to):
+    import glossjob
+    return glossjob._signature(languages.get_or_default(lang).code, to, None)
+
+
+def gloss_estimate(code, eid, to, keys=None, again=False):
+    """How long a press would take here, said before it starts -> {"sentences", "words", "seconds" (None: not timed
+    yet), "basis": "earlier" | "none", "ask": whether the page asks before starting, "say"}.  Nothing is glossed."""
+    import glossjob
     code = base_code(code)
     e = any_entry(code, eid)
     if e is None:
         raise DoorError("No such entry here: %s" % eid, 404)
-    state, line = "done", ""
+    lang, sentences, left = _gloss_todo(e, code, to, keys, again)
+    n, words = len(sentences), _words(sentences)
+    out = {"ok": True, "sentences": n, "words": words, "left": left}
+    if not n:
+        return dict(out, seconds=0, basis="none", ask=False, say="Nothing here needs glossing.")
+    noun = "sentence" if n == 1 else "sentences"
+    kept = glossjob.pace_kept(_sig(lang, to))
+    if not kept:
+        return dict(out, seconds=None, basis="none", ask=True, say=(
+            "Parseh has not timed glossing %s into %s on this computer yet: %d %s, and the time left is said once "
+            "the first are glossed." % (languages.get_or_default(lang).name, languages.get_or_default(to).name, n, noun)))
+    seconds = kept["s_per_word"] * words
+    per = glossjob.write_cost(languages.get_or_default(lang).code, to)
+    if per:
+        seconds = max(seconds, per * n)        # a writing model's own seconds, at least once a sentence
+    return dict(out, seconds=round(seconds, 1), basis="earlier", ask=seconds > ASK_ABOVE, say=(
+        "%s for %d %s on this computer, with what is installed (as the last gloss went)." % (
+            glossjob.duration(seconds).capitalize(), n, noun)))
+
+
+_PACED = set()
+
+
+def glossed(code, eid, to, task=None):
+    """A gloss followed: its task's state, the sentences done of how many with the time left, and what the store
+    holds now.  A press that ended whole keeps its pace (glossjob's, as a reader's stretch keeps it)."""
+    import glossjob
+    code = base_code(code)
+    e = any_entry(code, eid)
+    if e is None:
+        raise DoorError("No such entry here: %s" % eid, 404)
+    state, line, done, total, left_say = "done", "", 0, 0, ""
     if task:
         import tasks
         t = tasks.get(task)
         if t:
             state, line = t.get("state") or "", t.get("line") or ""
+            done, total = int(t.get("done") or 0), int(t.get("total") or 0)
+            began = t.get("at") or 0
+            if state in ("running", "queued", "starting") and done and total > done and began:
+                left_say = glossjob.duration((time.time() - began) / done * (total - done))
+            ss = (t.get("resume") or {}).get("sentences") or ()
+            if state == "done" and total and done == total and task not in _PACED and t.get("ended") and ss:
+                _PACED.add(task)
+                with contextlib.suppress(Exception):
+                    a = t.get("resume") or {}
+                    glossjob._pace_keep(_sig(a.get("code") or code, a.get("gloss") or to),
+                                        {"s_per_word": (t["ended"] - began) / max(1, _words(ss)), "at": time.time()})
     got, tr = store_gloss(code, to, e)
-    return {"ok": True, "state": state, "line": line, "gloss": got, "translation": _with_mine(code, eid, to, tr)}
+    return {"ok": True, "state": state, "line": line, "done": done, "total": total, "left_say": left_say,
+            "gloss": got, "translation": _with_mine(code, eid, to, tr)}
+
+
+def gloss_stop(code, eid, task):
+    """Stop a press of Gloss with Parseh -> its state; the sentences glossed are kept (tasks.stop).  Only a task of
+    this entry's (its source)."""
+    import tasks
+    t = tasks.get(task) if task else None
+    if not t or (t.get("resume") or {}).get("source") != _source(eid):
+        raise DoorError("No such gloss of this entry is running.", 404)
+    got = tasks.stop(task)
+    return {"ok": True, "state": (got or t).get("state") or ""}
 
 
 def _with_mine(code, eid, to, tr):
@@ -1210,8 +1290,8 @@ def _q(h):
     return {k: v[0] for k, v in parse_qs(urlsplit(h.path).query).items()}
 
 
-GETS = ("langs", "search", "entry", "where", "follow", "copies", "copying", "online", "glossed")
-POSTS = ("keep", "gloss", "send", "cancel", "copy", "stop", "ask", "online-switch", "captured")
+GETS = ("langs", "search", "entry", "where", "follow", "copies", "copying", "online", "glossed", "gloss-estimate")
+POSTS = ("keep", "gloss", "send", "cancel", "copy", "stop", "ask", "online-switch", "captured", "gloss-stop")
 
 
 def _api(h, method, what, glossed_in):
@@ -1335,6 +1415,11 @@ def _api(h, method, what, glossed_in):
         return h.send_json(got)
     if what == "glossed":
         return h.send_json(glossed(lang, eid, to, str(q.get("task") or "") or None))
+    if what == "gloss-estimate":
+        keys = [k for k in str(q.get("keys") or "").split(",") if k] or None
+        return h.send_json(gloss_estimate(lang, eid, to, keys, q.get("again") == "1"))
+    if what == "gloss-stop":
+        return h.send_json(gloss_stop(lang, eid, str(body.get("task") or "")))
     if what == "where":
         return h.send_json(where(lang, to))
     if what == "send":

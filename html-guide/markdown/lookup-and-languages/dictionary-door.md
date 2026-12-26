@@ -60,8 +60,14 @@ way round.
   [Parseh's own engine](../books/glossing-with-parseh.md), chunk by chunk,
   as a book is. Nothing is glossed before you press. A gloss is kept, and
   **Gloss again** appears where what is installed now would do better.
-- **A press does at most 40.** A long entry is done over several presses:
-  the button says how many are left.
+- **The time, before it starts.** A long entry takes a while: Parseh
+  glosses a sentence in a few seconds. Before a long press the page says
+  how long it will take on this computer and asks you to **Start**. While
+  it runs it counts the sentences and says the time left. **Stop** keeps
+  what is done, and the next press goes on from there.
+- **Word by word.** A gloss made before this computer had both of its
+  translators says it was glossed word by word and may be hard to follow,
+  and offers **Gloss again**.
 - **On another device.** A device with no translator for the pair offers
   **Send to** a paired computer: the translations come back to the page.
   **Gloss with Parseh** always sends the work to a paired computer, and the

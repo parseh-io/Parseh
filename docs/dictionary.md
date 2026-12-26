@@ -465,7 +465,23 @@ on a computer and the words "on a computer" on another device.
 ## Glossing
 
 `POST /dictionary/api/gloss {"lang", "to", "id", "keys"?}` glosses the sentences not yet glossed (all of the entry's,
-or `keys`), at most `GLOSS_MAX` (40) texts a press. The page offers **Gloss the rest** after that.
+or `keys`) in one language a press. On a computer a press takes every such text; a device sends at most `GLOSS_MAX`
+(40) texts a job.
+
+- **On the measured pace** (the coordinator, 2026-12-26: the two translators' line takes about 5.5 s a sentence on
+  the owner's set-up; Dehkhoda's ساختن has 921 sentences). Before a press the page asks `GET gloss-estimate`, which
+  says the time from the pace the reader's own glossing keeps for the pair and what is installed (`glossjob.pace_kept`,
+  the signature `glossjob._signature`), floored by a writing model's seconds a sentence. A press longer than
+  `ASK_ABOVE` (120 s), or one not timed yet ("Parseh has not timed glossing Persian into English on this computer
+  yet…"), asks first with **Start** and **Not now**. The result card's one sense starts at once: the cheap first press,
+  which times the pair. While it runs the page says "Glossing 12 of 589 sentences with Parseh · about 50 minutes
+  left" (from the press's own pace so far) with **Stop** (`POST gloss-stop`, `tasks.stop`): the sentences glossed are
+  kept, and the next press goes on from there. A press that ends whole keeps its pace for the next estimate.
+- **Which way it was made** (`store_gloss`): `alone`, no translator at all; `measured`, every sentence made by the two
+  translators' line (`glossing.line_for` joint), which writes each chunk's doubt record. "translator" among the
+  record's levels does not say it: the old word-by-word line has it too. A gloss not measured says "Glossed word by
+  word: the two translators' line did not run for this pair when it was glossed, so this gloss may be hard to
+  follow.", and where this install now runs the line, **Gloss again** offers it.
 
 - **Through the sentence store** (the pages lane's `lib/texts.py`, docs/texts.md): each definition and example is
   split into its sentences by `texts.split` and handed to `texts.gloss_sentences(code, to, sentences,

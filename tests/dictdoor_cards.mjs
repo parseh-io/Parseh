@@ -18,6 +18,7 @@
 //     DD_WRITTEN): its section after the bilingual one under "Written entries (AI model)" with its credit whole, its
 //     entry a link to its own page, explained in English, its example's translation said as a person's; Italian
 //     (no file) shows nothing of it
+//   - THE TIME BEFORE A PRESS: a pair never timed here says so and asks (Start / Not now)
 //   deno run --allow-all tests/dictdoor_cards.mjs        (CHROME_BIN, PARSEH_PYTHON)
 import { chromium } from 'npm:playwright-core@1.52.0';
 
@@ -194,6 +195,19 @@ try {
       check(`${form}: written: Translate and Gloss on its page`, await p.locator('[data-dd-translate]').count() > 0 &&
         await p.locator('[data-dd-gloss]').count() > 0);
     }
+    // THE TIME SAID BEFORE A PRESS (the coordinator, 12-26): this computer never timed the pair, so the entry page
+    // says so and asks; Not now leaves everything as it was
+    const cid = (await api('search', {lang: 'it', q: 'casa'})).groups.find(g => g.source === 'it.wiktionary').entries[0].id;
+    await p.goto(`${base}/dictionary/it/e/${encodeURIComponent(cid)}`); await p.locator('ol.dd-senses').waitFor({timeout: 60000});
+    await p.locator('[data-dd-gloss]').click();
+    await p.locator('[data-dd-gloss-start]').waitFor({timeout: 30000}).catch(() => {});
+    const ask = await p.locator('[data-dd-said]').innerText().catch(() => '');
+    check(`${form}: a press not timed yet says so before it starts, with Start and Not now`,
+      /has not timed glossing Italian into English on this computer yet/.test(ask) &&
+      await p.locator('[data-dd-gloss-start]').count() === 1 && await p.locator('[data-dd-gloss-not]').count() === 1, ask);
+    await p.locator('[data-dd-gloss-not]').click().catch(() => {});
+    check(`${form}: Not now: nothing started, the button back`, !(await p.locator('[data-dd-gloss]').isDisabled()) &&
+      (await p.locator('[data-dd-said]').innerText()).trim() === '');
     await p.goto(`${base}/dictionary/it/?q=casa`); await ready();
     check(`${form}: written: a language with no file shows nothing of it`,
       await p.locator('[data-dd-dict$=".written"]').count() === 0 && !/Written entries/.test(await p.content()));
