@@ -76,6 +76,7 @@ class Schema(unittest.TestCase):
         self.addCleanup(setattr, translators, "translate", keep_tr)
         self.addCleanup(setattr, LX, "LEXICON_DIR", keep_dir)
         LX.LEXICON_DIR = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, LX.LEXICON_DIR, True)
         said = []
 
         def fake(provider, a, gloss, part):
@@ -355,6 +356,7 @@ class Compile(unittest.TestCase):
         # as its own source class "written" below every other; off, nothing changes (the stamp neither)
         import written
         wd = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, wd, True)
         self.addCleanup(setattr, written, "DIR", written.DIR)
         self.addCleanup(setattr, written, "WRITTEN_ENTRIES", written.WRITTEN_ENTRIES)
         with open(os.path.join(wd, "fa-en.written.tsv"), "w", encoding="utf-8") as fh:
@@ -383,6 +385,7 @@ class Compile(unittest.TestCase):
         import written
         self.own()
         wd = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, wd, True)
         for k in ("DIR", "WRITTEN_ENTRIES", "BESIDE_SOURCES"):
             self.addCleanup(setattr, written, k, getattr(written, k, False))
         proof = {"ref": "written:w-model:fa-b01", "check": "kept", "checker": "c-model"}

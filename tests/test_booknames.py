@@ -26,8 +26,9 @@ import tasks                      # noqa: E402
 import test_glossregion as T      # noqa: E402,F401  (the paths of lib/ and youtube/lib/)
 import booknames                  # noqa: E402
 
-glossjob.PACE_STORE = os.path.join(tempfile.mkdtemp(prefix="parseh-pace-"), "glosspace.json")
-tasks.STORE = os.path.join(tempfile.mkdtemp(prefix="parseh-tasks-"), "tasks")
+import modtemp                     # noqa: E402  its own stores, removed when it ends
+glossjob.PACE_STORE = os.path.join(modtemp.folder("parseh-pace-"), "glosspace.json")
+tasks.STORE = os.path.join(modtemp.folder("parseh-tasks-"), "tasks")
 BOOK = os.path.join(ROOT, "tests", "fixtures", "books", "persian", "names-fa")
 BOOK_IT = os.path.join(ROOT, "tests", "fixtures", "books", "italian", "names-it")
 SARA, TA = "سارا", "تا"
