@@ -1215,6 +1215,56 @@ class TheLookupIsChosenPerLanguage(Own):
         self.assertNotIn("dict_lookup:fa:x", prefs.settings())
 
 
+class WhereNoOwnSourceAnswersTheBilingualsWord(Own):
+    """M42 (the coordinator's ruling of 12-26, the count without the analyzer): the door asks the own sources alone;
+    the bilingual dictionary's form row (nedir, a form of ne) stops their peel all the same, so the word it reaches is
+    asked of them: Turkish Wiktionary's ne.  Only where no own source answers (the bilingual's paradigm tables make
+    German ich a "form" of er), never its peel, never the pieces it cuts a form into."""
+
+    def setUp(self):
+        super().setUp()
+        import analyzer
+        import sqlite3
+        p = mock.patch.object(analyzer, "available", return_value=False)
+        p.start()
+        self.addCleanup(p.stop)
+        resolve._LEMMAS.clear()
+        w = owndict.Writer(owndict.path_for("tr.wiktionary"), "tr")
+        # the own dictionary's ne an adverb, the bilingual's a pronoun: its form-row step refuses another part of
+        # speech (Arabic's noun and verb), so only the word asked as written answers
+        for word, pos in (("ne", "adv"), ("ben", "pron"), ("biz", "pron"), ("ev", "noun")):
+            w.add({"word": word, "pos": pos, "senses": [sense("Bir söz.")]})
+        w.close({"name": "Turkish Wiktionary", "rules": "3", "language": "tr"})
+        self.engine = sqlite3.connect(":memory:")
+        self.engine.executescript(
+            "CREATE TABLE entry (id INTEGER PRIMARY KEY, headword TEXT, pos TEXT);"
+            "CREATE TABLE form (form TEXT, entry_id INTEGER, note TEXT);"
+            "INSERT INTO entry VALUES (1, 'ne', 'pron'), (2, 'biz', 'pron'), (3, 'ev', 'noun');"
+            "INSERT INTO form VALUES ('nedir', 1, 'singular third-person'), ('qqne', 1, 'a made-up form'), ('ben', 2, 'singular');")
+        own = [s for s in resolve._sources("tr", None) if s[1] == "own"]
+        q = mock.patch.object(resolve, "_sources", side_effect=lambda code, sources: [
+            s for s in [("tr", "engine", None, self.engine)] + own if sources is None or s[0] in sources])
+        q.start()
+        self.addCleanup(q.stop)
+
+    def heads(self, form, cands):
+        with mock.patch.object(resolve, "_engine_whole", return_value=cands, create=True), \
+                mock.patch.object(resolve, "_engine", return_value=cands):
+            return [c["headword"] for c in resolve.find("tr", form, sources=["tr.wiktionary"])]
+
+    def test_the_bilinguals_form_row_names_the_word(self):
+        self.assertEqual(self.heads("qqne", [resolve._cand("tr", 1, "ne", [resolve._step("form-row", "")], 2)]),
+                         ["ne"])
+
+    def test_never_where_an_own_source_answers(self):
+        self.assertEqual(self.heads("ben", [resolve._cand("tr", 2, "biz", [resolve._step("form-row", "")], 2)]),
+                         ["ben"])
+
+    def test_never_its_peel(self):
+        self.assertEqual(self.heads("qqev", [resolve._cand("tr", 3, "ev", [resolve._step("peel", "")], 4)]),
+                         [])
+
+
 if __name__ == "__main__":
     unittest.main()
 

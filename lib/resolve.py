@@ -1030,6 +1030,16 @@ def _engine(code, form, variety):
     return out
 
 
+def _engine_whole(code, form, variety):
+    """The engine's candidates (_engine) where its look-up read `form` as one word, else [] (M42: a form it cuts
+    into several, Japanese 紙持 into 紙 and 持, is no form of the first piece)."""
+    try:
+        ws = lookup.look_up(code, form, variety=variety).get("words") or []
+    except Exception:           # noqa: BLE001  no dictionary, a refused word: nothing
+        return []
+    return _engine(code, form, variety) if len(ws) == 1 else []
+
+
 def _affix_routes(form, L):
     return [r for r in lookup._routes(form, L) if r.kind != "surface"]
 
@@ -1334,7 +1344,7 @@ def _find(code, form, *, sources=None, variety=None, analyze=True, forms_too=Fal
         if not best.get(key) and kind == "own" and rules(code).get("spoken_step") and \
                 not getattr(_SENT, "spoken", False):
             best[key] = _spoken(code, key, form, analyze)
-    _shared(code, srcs, best, stopped)
+    _shared(code, srcs, best, stopped, (lambda: _engine_whole(code, raw, variety)) if engine is not None else None)
     got = [cd for key, _kind, _x, _c in srcs for cd in best.get(key, ())]
     if analyze and _named_in_sentence(lc, form):
         # A NAME IN ITS SENTENCE: where the word's sentence reads it as a name of its own (PROPN, its lemma the word),
@@ -1345,22 +1355,33 @@ def _find(code, form, *, sources=None, variety=None, analyze=True, forms_too=Fal
     return got
 
 
-def _shared(code, srcs, best, stopped):
+def _shared(code, srcs, best, stopped, engine_cands=None):
     """M41, EVERY DICTIONARY IN ITS OWN RIGHT (the owner, 12-25; the coordinator's ruling of 12-26 on the dictdoor
     lane's red, Turkish evler): a word any dictionary of the language reached for the form, by any step, is asked of
     EVERY other dictionary too, as that dictionary writes its words -- the word itself, written exactly so (a capital
     is a name), or the entries its own form rows of that word lead to -- after its own answers: Wiktionary lists evler
     as a form of ev, KeNet holds ev and no form rows, and shows its ev.  Not a source whose analyzer reading stopped it
     (the class it lacks), nor the engine (the bilingual dictionary of the reader, not a door source); the bilingual
-    dictionary read as a door source (owndict's bilingual=True) takes part as any other."""
+    dictionary read as a door source (owndict's bilingual=True) takes part as any other.  WHERE NO OWN SOURCE
+    ANSWERS, the engine's words (M42): its form rows stop the own sources' peel all the same (the stop rule), so the
+    words they reach are asked of the own sources (Turkish nedir, a form of ne in the bilingual dictionary: KeNet's
+    and Wiktionary's ne), the engine asked where the caller leaves it out (the door, engine_cands).  Never where an
+    own source answers (the engine's form rows carry its paradigm tables: German ich, a "form" of er and du), and
+    never the engine's peel, its guess."""
     heads = []
     for key, kind, _x, _c in srcs:
-        if kind == "engine":
-            continue
-        for cd in best.get(key, ()):
+        for cd in best.get(key, ()) if kind != "engine" else ():
             if cd["headword"] not in [h for h, _d in heads]:
                 heads.append((cd["headword"], cd["depth"]))
-
+    if not heads and engine_cands:
+        # NO OWN SOURCE ANSWERS: then the engine's words (its as-written and its form rows, never its peel), where its
+        # look-up read the form as ONE word (never the pieces it cuts a Japanese アハハハ or 紙持 into).  Only then: a
+        # source that answers holds the word in its own right, and the engine's form rows carry its paradigm tables
+        # (German ich, a "form" of er and du)
+        heads = [(h, FORM) for h in dict.fromkeys(cd["headword"] for cd in engine_cands() if cd["depth"] <= FORM)]
+        bilingual = True
+    else:
+        bilingual = False
     if not heads:
         return
     for key, kind, x, c in srcs:
@@ -1373,7 +1394,9 @@ def _shared(code, srcs, best, stopped):
             if h in have:
                 continue
             got = [cd for cd in _written(code, key, kind, x, c, h, []) if cd["headword"] == h]
-            if not got and kind == "own":
+            if not got and kind == "own" and not bilingual:
+                # the bilingual's word as written only: never through this source's form rows of it, where the
+                # bilingual's part of speech no longer holds (Arabic الحرب: حرب, the noun, is a form row of حَرَّبَ)
                 got = _own_form_rows(code, key, x, c, h, [], set())
             for cd in got:
                 if cd["id"] not in ids:
