@@ -19,7 +19,6 @@
  "chatbot_round_trip": "its own server logic: the computer's port is written into its config/network.json and given on argv (appmode_harness), and its sleeps before killBySystem wait for the page's own state save",
  "decks": "moved, it was red where its old self is green: the hub's Decks door never said '0 decks' after the Persian chip in the end-to-end part (serve.py through the launcher); not mended in a0.8.7",
  "devices_sync_outcome": "its own server logic: a second computer B started by tests/app_device.py partner with APPDEV_PARENT and a scrubbed env, SIGSTOPped and SIGCONTed; startDevice has no second partner",
- "exercises": "moved, it was red where its old self is green: the keyboard step's wait (still on the field) ended before the page scrolled the sentence above the keyboard; not mended in a0.8.7",
  "fa_colloquial_panel": "moved, it was red where its old self is green: with its lexicon/ kept in its own tree (the launcher's checkout guard caught the old one writing the checkout's lexicon/), the small-row check fails; not mended in a0.8.7",
  "flashcard_sides": "moved, it was red where its old self is green: the form modal never opened after the new settle wait; not mended in a0.8.7",
  "gear_player": "moved, it was red where its old self is green: with its lexicon/ kept in its own tree (the old one writes the checkout's lexicon/en-en.db), the first line carries an extra 'rgn' control; not mended in a0.8.7",
