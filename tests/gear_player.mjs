@@ -1355,7 +1355,9 @@ async function partJ() {
   await shot(page, 'j-sideways');
   const first = await page.evaluate(() => [...document.querySelector('header').children].filter(e => getComputedStyle(e).display !== 'none' && e.getClientRects().length)
     .sort((a, b) => a.getBoundingClientRect().left - b.getBoundingClientRect().left).map(e => e.className || e.id));
-  assert(first[first.length - 1].includes('pg-gear') && first.some(c => String(c).includes('m-vfull')) && first.includes('typo'), 'sideways the first line is ... Aa ⛶ ? ⚙: ' + JSON.stringify(first));
+  // a0.8.7 (pages 68ff6ace): "gloss a stretch" (#rgn) follows the gear where the computer offers it
+  const tail = first[first.length - 1] === 'rgn' ? first[first.length - 2] : first[first.length - 1];
+  assert(String(tail).includes('pg-gear') && first.some(c => String(c).includes('m-vfull')) && first.includes('typo'), 'sideways the first line is ... Aa ⛶ ? ⚙ (then "gloss a stretch" where offered): ' + JSON.stringify(first));
   await tap(page, 'button.pg-gear');
   await page.waitForFunction(() => ParsehGear.mounted().isOpen());
   await sleep(300);
