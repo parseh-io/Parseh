@@ -44,6 +44,7 @@ import re
 import sys
 import sqlite3
 import threading
+import unicodedata
 import urllib.parse
 
 HERE = os.path.dirname(os.path.realpath(__file__))
@@ -1799,10 +1800,44 @@ def look_word(code, gloss, text, closed="", key="", compound="", sentence="", at
                 for x in cents:
                     x.pop("_with", None)
                 entries = cents
+        # ELSE THE SENTENCE'S UNITS (a0.8.7, TODOs/a0.8.7-reuse-2/REPORT.md 3.1): where neither the pack nor `around`
+        # gave an entry of several words, the units the book's panel shows (lib/lookupunits.py), read once a sentence
+        if sentence and at is not None and dictionary and not also \
+                and not any(len(x["head"].split()) > 1 for x in entries):
+            units = _units_here(code, sentence, at, len(text))
+            cents = []
+            for u in units:
+                pieces = [sentence[a:b] for a, b in u["pieces"]]
+                if asks_closed("", pieces) or asks_closed("", u.get("words") or ()):
+                    continue          # a piece of it is the word asked: never before the answer
+                e = hit_entry(c, u["hit"], cents, set())
+                if e is None:
+                    continue
+                if any(x["head"] == e["head"] for x in cents[:-1]) or any(x["head"] == e["head"] for x in entries):
+                    cents.pop()
+                    continue
+                e["pieces"] = [[a, b - a] for a, b in u["pieces"]]
+                e["_with"] = " ".join(x for x in pieces if x != text) or " ".join(pieces)
+            cents = cents[:LOOK_ENTRIES]
+            if cents and read and any(x["from"] == "pack" for x in cents):
+                # the pack read this sentence and refused it, as `around`'s: the word first, the unit under it
+                for x in cents:
+                    also.append({"with": x.pop("_with"), "entry": x})
+            elif cents:
+                for x in cents:
+                    x.pop("_with", None)
+                # the word the pack filed here stays, under the unit (the word alone after it, as for a compound)
+                alone = entries + [x for x in alone if x["head"] not in {y["head"] for y in entries}]
+                entries = cents
         if entries:
             heads = {x["head"] for x in entries}
             alone = [x for x in alone if x["head"] not in heads]
         if also:
+            # AN ENTRY UNDER `also` WITH THE WORD'S OWN HEADWORD (3.9 of TODOs/a0.8.7-reuse-2/REPORT.md: «شده» in «بهتر
+            # شده است», a verb group of شدن) is the word's own entry: the word alone keeps it, and it leaves `also`
+            # (it once took the word alone away and the tap said "none" while it held the entry)
+            own = {x["head"] for x in alone}
+            also = [x for x in also if x["entry"]["head"] not in own]
             heads = {x["entry"]["head"] for x in also}
             alone = [x for x in alone if x["head"] not in heads]
         if c is not None and sentence and at is not None:
@@ -1830,6 +1865,35 @@ def look_word(code, gloss, text, closed="", key="", compound="", sentence="", at
                          "from": listed["source"]["name"]}
     if no_own:
         out["no_own"] = no_own
+    return out
+
+
+def _units_here(code, sentence, at, n):
+    """The sentence's SURE units of several words that cover the tapped word, as the book's panel reads them
+    (lib/lookupunits.py: one reading a sentence, cached there), each with its bilingual dictionary hit:
+    [{"hit", "pieces": [(a, b)], "words"}].  Only a unit units is sure of (`sure` not False: the panel's surface
+    reading of an unsure Persian unit is not taken here) and with its OWN entry: a unit carrying `passive_of` (X شدن
+    read from the X کردن entry: «خاموش شد» is "went out", never خاموش کردن "turn off") is left out, as is a name.
+    Nothing where units cannot read (no dictionary): the tap as before."""
+    try:
+        import lookupunits
+        if not lookupunits.ON:
+            return []
+        units = lookupunits._units(code, unicodedata.normalize("NFC", sentence), None, None) or []
+    except Exception:                                         # noqa: BLE001 -- a help, never a fault
+        return []
+    a, b = at, at + max(1, n)
+    out = []
+    for u in units:
+        if u.get("kind") not in lookupunits.MULTI or len(u.get("pieces") or ()) < 2 or u.get("sure") is False \
+                or not u.get("entry") or u.get("passive_of") or not lookupunits._overlaps(u["pieces"], a, b):
+            continue
+        try:
+            hit = lookupunits._hit(code, u["entry"])
+        except Exception:                                     # noqa: BLE001
+            hit = None
+        if hit:
+            out.append({"hit": hit, "pieces": [tuple(x) for x in u["pieces"]], "words": list(u.get("words") or ())})
     return out
 
 
