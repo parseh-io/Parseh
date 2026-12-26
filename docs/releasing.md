@@ -167,6 +167,20 @@ script already holds. The script is for one suite by hand (`suite-run.sh deno ru
 - step 1 below, and any run on the integrated branch or in the main checkout.
 
 A suite that is red only when four run at once still has a cause: find it as *Flaky tests* says.
+
+**Parallel lanes share three run locks** in one folder (the coordinator's ruling of 2026-12-26; on the owner's
+computer `~/.cache/parseh-tests-tmp/s3/`). Each lets one run at a time, in the form
+`flock -w 21600 <folder>/<lock> nice -n 19 <command>`, taken per run, never around a batch:
+
+| lock | for |
+|---|---|
+| `py-run.lock` | a Python unit module in the bare set-up that loads no translator and no model (the runners' and the toolbox's own unit tests) |
+| `product-run.lock` | the product lanes' browser suites and drives |
+| `family-run.lock` | the tests lanes' runs, and anyone's heavy run |
+
+A timing-tier run takes all three, in the order family, product, py, so it runs alone. `tests/run_browser.py --tier
+timing` takes them itself when `PARSEH_RUN_LOCKS` names the folder; such a run is never wrapped in `flock` too (it
+would wait on itself).
 `PARSEH_SUITE_SLOTS=2` brings the script back to two slots if the computer is busy with something else.
 
 ## The known-red baseline

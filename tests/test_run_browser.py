@@ -342,6 +342,32 @@ class Needs(unittest.TestCase):
         self.assertEqual((run, len(left), red), (["plain"], 3, {}))
 
 
+class RunLocks(unittest.TestCase):
+    """A timing run takes the lanes' three run locks itself, in order, and lets them go at its end."""
+
+    def test_a_timing_run_holds_the_three(self):
+        import fcntl
+        sys.path.insert(0, str(HERE))
+        import run_browser
+        d = Path(tempfile.mkdtemp(prefix="locks-", dir=os.environ.get("TMPDIR") or None))
+        self.addCleanup(shutil.rmtree, d, True)
+
+        def free(n):
+            with open(d / n, "a+") as f:
+                try:
+                    fcntl.flock(f, fcntl.LOCK_EX | fcntl.LOCK_NB)
+                    return True
+                except BlockingIOError:
+                    return False
+        env = {"PARSEH_RUN_LOCKS": str(d), "PARSEH_LOCK_DIR": str(d)}
+        with mock.patch.dict(os.environ, env):
+            with run_browser.slot_lock(True, 1):
+                self.assertEqual([free(n) for n in run_browser.RUN_LOCKS], [False, False, False])
+            self.assertEqual([free(n) for n in run_browser.RUN_LOCKS], [True, True, True])
+            with run_browser.slot_lock(False, 1):           # the full tier: none of the three
+                self.assertEqual([free(n) for n in run_browser.RUN_LOCKS], [True, True, True])
+
+
 class SuiteRun(unittest.TestCase):
     """tests/suite-run.sh: the script of ~/.cache/parseh-tests-tmp, brought into the repository, its locks shared."""
 
