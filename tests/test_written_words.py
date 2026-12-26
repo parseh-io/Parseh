@@ -255,6 +255,59 @@ class WrittenInThePack(Tree):
         self.assertFalse(v["word_written"])
         self.assertNotIn("data-wd-dicts-word-written", wordspage.dictionary_html(v, "fa", "en", page=True))
 
+    def test_the_kinds_that_enter_are_data(self):
+        with patch.object(wordpack, "WRITTEN_UNIT_KINDS", frozenset(("phrase",))):
+            c = self.units()
+        self.assertIsNotNone(c.execute("SELECT 1 FROM word WHERE key = 'با استفاده از'").fetchone())
+        self.assertIsNone(c.execute("SELECT 1 FROM word WHERE key = 'قطعا'").fetchone())
+        has = json.loads(dict(c.execute("SELECT key, value FROM meta"))["has"])
+        self.assertEqual(has["written"]["units"], {"phrase": 1})
+
+    def test_a_written_word_that_is_a_dictionary_s_form_stays_the_dictionary_s(self):
+        # (b): قطعا is listed as a form of the dictionary's قطع: it is that entry's, never a written unit
+        self.written([KAR_WRITTEN, BA_WRITTEN, GHATAN_WRITTEN])
+        self.corpus("fa", "en", KAR + FA + BA + GHATAN)
+        self.dictionary("fa", KAR_DICT + [(60, "قطع", "noun", "cutting; severance", ["قطعا"])])
+        with patch.object(wordpack, "RULE_WRITTEN_UNITS", True), patch.object(wordpack, "RULE_WRITTEN_SENSES", False):
+            c = self.build("fa", "en")
+        has = json.loads(dict(c.execute("SELECT key, value FROM meta"))["has"])
+        self.assertEqual(has["written"]["units"], {"phrase": 1})
+        self.assertEqual(c.execute("SELECT COUNT(*) FROM wentry WHERE key = 'قطعا'").fetchone()[0], 0)
+
+    def test_a_deck_of_older_rules_is_behind_for_the_written_rules_only_where_a_rebuild_would_change_it(self):
+        import wordjobs
+        self.written([KAR_WRITTEN])
+        self.corpus("fa", "en", KAR + FA)
+        self.dictionary("fa", KAR_DICT)
+        with patch.object(wordpack, "RULE_WRITTEN_SENSES", False):
+            c = self.build("fa", "en")
+        c.close()
+        p = wordpack.path_for("fa", "en")
+        w = sqlite3.connect(p)
+        w.execute("UPDATE meta SET value = '6' WHERE key = 'rules'")    # as a0.8.6 built it
+        w.commit()
+        w.close()
+        off = patch.multiple(wordpack, RULE_WRITTEN_SENSES=False, RULE_WRITTEN_UNITS=False)
+        with off:
+            self.assertEqual(wordjobs.pack_state("fa", "en")["why"], "", "both rules off: nothing new")
+        with patch.multiple(wordpack, RULE_WRITTEN_SENSES=False, RULE_WRITTEN_UNITS=True):
+            self.assertIn("before Parseh read the written entries", wordjobs.pack_state("fa", "en")["why"])
+            # a French deck, no written file for its pair: nothing new, the rule on or off
+            self.assertEqual(wordpack.rules_lacked({"rules": "6", "lang": "fr", "gloss": "en"}), "")
+            self.assertEqual(wordpack.rules_lacked({"rules": "5", "lang": "fr", "gloss": "en"}),
+                             "it was built " + wordpack.RULES_LACKED[6])
+
+    def test_a_file_that_comes_after_the_pack_asks_for_a_rebuild_under_the_rule_for_units(self):
+        import wordjobs
+        self.corpus("fa", "en", KAR + FA)
+        self.dictionary("fa", KAR_DICT)
+        with patch.multiple(wordpack, RULE_WRITTEN_SENSES=False, RULE_WRITTEN_UNITS=True):
+            self.build("fa", "en").close()
+            self.assertEqual(wordjobs.pack_state("fa", "en")["why"], "")
+            self.written([KAR_WRITTEN])
+            self.assertEqual(wordjobs.pack_state("fa", "en")["why"],
+                             "written entries (an AI model's) came with Parseh after the pack was built")
+
     def test_with_the_rule_for_units_off_no_written_head_enters(self):
         c = self.units(units=False)
         for key in ("با استفاده از", "قطعا"):
