@@ -319,50 +319,66 @@ def _keeps(word, head, umlaut_after=None):
     return not head[:1].isupper()        # a name keeps its own spelling (Neville, Romeo): never offered
 
 
-_FORM_INDEX = {}
+_ACCENTS_OF = {"a": "àáâä", "e": "èéêë", "i": "ìíîï", "o": "òóôö", "u": "ùúûü", "y": "ÿ"}
 
 
-def _plain_of(code, word):
-    """_plain, with the letters the language's block names besides ("plain": Turkish ı ş ç ğ typed i s c g)."""
-    extra = _block(code).get("plain") or {}
-    w = _plain(word)
-    return "".join(extra.get(ch, ch) for ch in w) if extra else w
+def _with_accents(code, word, most=2):
+    """Every spelling of `word` with one or two of its plain letters written with an accent (or, by the block's
+    "plain" table, as the letter it stands for: Turkish i as ı), each once."""
+    back = {}
+    for k, v in _ACCENTS_OF.items():
+        back.setdefault(k, []).extend(v)
+    for k, v in (_block(code).get("plain") or {}).items():
+        back.setdefault(v, []).append(k)
+    w = (word or "").casefold()
+    spots = [(i, back[ch]) for i, ch in enumerate(w) if ch in back]
+    out = []
+    for a in range(len(spots)):
+        i, alts = spots[a]
+        for x in alts:
+            one = w[:i] + x + w[i + 1:]
+            out.append(one)
+            if most > 1:
+                for b in range(a + 1, len(spots)):
+                    k, alts2 = spots[b]
+                    out.extend(one[:k] + y + one[k + 1:] for y in alts2)
+    return list(dict.fromkeys(out))
 
 
 def accented_forms(code, word):
     """M36 (the dict lane, round four): [(form, "accent")]: the FORM ROWS of the language's own sources and of its
-    bilingual dictionary (problèmes, sabéis, avrò, ışığa) whose letters agree with `word` once the accents (and the
-    block's "plain" letters) are set aside, on the same terms as the headwords' (_keeps); where the block names a
-    provider of accents, a "plain" table or "accent_forms" (French: the form rows only, its headwords' accents left
-    out by the forms lane), and no dictionary holds `word` as written."""
+    bilingual dictionary (problèmes, sabéis, avrò, ışığa) written as `word` with one or two of its letters accented
+    (or, by the block's "plain" table, the letter it stands for: Turkish i as ı), on the same terms as the
+    headwords' (_keeps); where the block names a provider of accents, a "plain" table or "accent_forms" (French: the
+    form rows only, its headwords' accents left out by the forms lane), and no dictionary holds `word` as written.
+    Each spelling is asked of a table's index: no table is scanned."""
     b = _block(code)
     if len(word or "") < ACCENT_MIN or not (b.get("provider") == "accents" or b.get("plain") or b.get("accent_forms")):
         return []
     srcs = _accent_sources(code)
     if not srcs or _held(code, srcs, word):
         return []
-    stamp = _stamp([p for p, _k, _c in srcs])
-    got = _FORM_INDEX.get(code)
-    if got is None or got[0] != stamp:
-        idx = {}
-        for _p, kind, c in srcs:
-            try:
-                for (f,) in c.execute("SELECT DISTINCT form FROM form"):
-                    k = _plain_of(code, f)
-                    if k != (f or "").casefold():
-                        lst = idx.setdefault(k, [])
-                        if f not in lst:
-                            lst.append(f)
-            except Exception:    # noqa: BLE001  a source with no form table
-                continue
-        got = _FORM_INDEX[code] = (stamp, idx)
+    try:
+        import owndict
+        fold = lambda t: owndict.fold(t, code)
+    except Exception:            # noqa: BLE001
+        fold = lambda t: t.casefold()
     after = b.get("umlaut_after")
     extra = b.get("plain") or {}
     out = []
-    for f in got[1].get(_plain_of(code, word), ()):
-        g = "".join(extra.get(ch, ch) for ch in f.casefold())
-        if f != word and _keeps(word, g if extra else f, after) and f not in out:
-            out.append(f)
+    for v in _with_accents(code, word):
+        g = "".join(extra.get(ch, ch) for ch in v)
+        if not _keeps(word, g if extra else v, after):
+            continue
+        for _p, kind, c in srcs:
+            try:
+                hit = c.execute("SELECT form FROM form WHERE form = ? LIMIT 1", (v,)).fetchone() if kind == "engine" \
+                    else c.execute("SELECT form FROM form WHERE folded = ? LIMIT 1", (fold(v),)).fetchone()
+            except Exception:    # noqa: BLE001  a source with no form table
+                continue
+            if hit and v not in out:
+                out.append(v)
+                break
     return [(f, "accent") for f in out]
 
 

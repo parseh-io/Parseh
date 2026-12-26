@@ -1913,7 +1913,6 @@ class AFormRowTypedWithoutItsAccents(Own):
         p = mock.patch.object(analyzer, "available", return_value=False)
         p.start()
         self.addCleanup(p.stop)
-        letters._FORM_INDEX.clear()
         resolve._LEMMAS.clear()
         for code, words, forms in (("fr", ("problème",), (("problèmes", "problème"),)),
                                    ("tr", ("ışık", "bakmak"), (("ışığa", "ışık"), ("bakalım", "bakmak")))):
