@@ -909,7 +909,7 @@ def store_gloss(code, to, e):
                 if lang not in joint:
                     joint[lang] = _joint(lang, to)
                 if joint[lang]:
-                    better.append("the two translators' line, which this install now runs")
+                    better.append("both translators, installed since it was glossed")
             gl[s["hash"]] = {"chunks": [ch for r in recs for ch in r["chunks"]], "by": recs[0].get("by") or "parseh",
                              "made": made[0], "alone": alone, "measured": measured, "better": better}
         if recs and all(r and (r.get("translation") or {}).get("text") for r in recs):
@@ -995,6 +995,18 @@ def _gloss_todo(e, code, to, keys=None, again=False, cap=None, cites=False):
     return lang, [x for s in first for x in _parts(s["text"])], len(todo) - len(first)
 
 
+def _already(e, code, to, keys, again, cites, lang):
+    """The sentences of a press's scope (its language's texts) glossed already and not glossed again by it: a press
+    counts and times only those still to gloss, and says how many it leaves (the coordinator, 12-26)."""
+    have, _ = store_gloss(code, to, e)
+    n = 0
+    for s_ in _work(e, code, to, keys, cites):
+        g = have.get(s_["hash"])
+        if s_["lang"] == lang and g and not (again and g.get("better")):
+            n += len(_parts(s_["text"]))
+    return n
+
+
 def _words(sentences):
     return sum(len(x.split()) for x in sentences)        # as glossjob._words counts a chunk's
 
@@ -1014,26 +1026,60 @@ def gloss_estimate(code, eid, to, keys=None, again=False, cites=False):
         raise DoorError("No such entry here: %s" % eid, 404)
     lang, sentences, left = _gloss_todo(e, code, to, keys, again, cites=cites)
     n, words = len(sentences), _words(sentences)
-    out = {"ok": True, "sentences": n, "words": words, "left": left}
+    already = _already(e, code, to, keys, again, cites, lang)
+    out = {"ok": True, "sentences": n, "words": words, "left": left, "already": already}
     if not n:
         return dict(out, seconds=0, basis="none", ask=False, say="Nothing here needs glossing.")
     noun = "sentence" if n == 1 else "sentences"
+    also = " (%d already glossed, not counted)" % already if already else ""
     _pace_from_presses(lang, to)
     kept = glossjob.pace_kept(_sig(lang, to))
     if not kept:
         return dict(out, seconds=None, basis="none", ask=True, say=(
             "Parseh has not timed glossing %s into %s on this computer yet: %d %s, and the time left is said once "
-            "the first are glossed." % (languages.get_or_default(lang).name, languages.get_or_default(to).name, n, noun)))
+            "the first are glossed%s." % (languages.get_or_default(lang).name, languages.get_or_default(to).name, n, noun,
+                                       also)))
     seconds = kept["s_per_word"] * words
     per = glossjob.write_cost(languages.get_or_default(lang).code, to)
     if per:
         seconds = max(seconds, per * n)        # a writing model's own seconds, at least once a sentence
     return dict(out, seconds=round(seconds, 1), basis="earlier", ask=seconds > ASK_ABOVE, say=(
-        "%s for %d %s on this computer, with what is installed (as the last gloss went)." % (
-            glossjob.duration(seconds).capitalize(), n, noun)))
+        "%s for %d %s on this computer, with what is installed (as the last gloss went)%s." % (
+            glossjob.duration(seconds).capitalize(), n, noun, also)))
 
 
 _PACED = set()
+_SEEN = {}                  # task -> [(when, sentences done)], as the page asked: this press's own pace, lately
+OWN_LEAST_S = 90            # this press's own pace only once it has timed this long ...
+OWN_LEAST_N = 8             # ... and this many sentences; the pair's kept pace before
+WINDOW_S = 240              # ... over its last minutes, never its average since the start
+
+
+def _seconds_left(task, done, total, ss, sig, began=None):
+    """THE TIME LEFT OF A PRESS (the coordinator, 12-26: "6, 10, 13, 15, 17 minutes left" reads as broken): the pair's
+    kept pace (glossjob's, a word's seconds), and once this press has timed enough of itself its own pace over its
+    last minutes where that is SLOWER -- a fast start never makes a promise the rest breaks; by the words still to
+    gloss (the press's sentences' mean).  With neither, the press's average since it began; None before that."""
+    import glossjob
+    now = time.time()
+    seen = _SEEN.setdefault(task, [])
+    if not seen or seen[-1][1] != done:
+        seen.append((now, done))
+    while len(seen) > 2 and now - seen[1][0] > WINDOW_S:
+        seen.pop(0)
+    left = total - done
+    own = kept_ = None
+    if len(seen) >= 2:
+        (t0, d0), (t1, d1) = seen[0], seen[-1]
+        if t1 - t0 >= OWN_LEAST_S and d1 - d0 >= OWN_LEAST_N:
+            own = (t1 - t0) / float(d1 - d0)
+    kept = glossjob.pace_kept(sig)
+    if kept and ss:
+        kept_ = kept["s_per_word"] * _words(ss) / float(len(ss))
+    per_sentence = max(x for x in (own, kept_) if x) if (own or kept_) else None
+    if per_sentence is None and began and done:
+        per_sentence = (now - began) / float(done)
+    return per_sentence * left if per_sentence else None
 
 
 def _pace_from_presses(lang, to):
@@ -1075,9 +1121,12 @@ def glossed(code, eid, to, task=None):
             state, line = t.get("state") or "", t.get("line") or ""
             done, total = int(t.get("done") or 0), int(t.get("total") or 0)
             began = t.get("at") or 0
-            if state in ("running", "queued", "starting") and done and total > done and began:
-                left_say = glossjob.duration((time.time() - began) / done * (total - done))
             ss = (t.get("resume") or {}).get("sentences") or ()
+            if state in ("running", "queued", "starting") and total > done:
+                a = t.get("resume") or {}
+                s_left = _seconds_left(task, done, total, ss, _sig(a.get("code") or code, a.get("gloss") or to), began)
+                if s_left is not None:
+                    left_say = glossjob.duration(s_left)
             if state == "done" and total and done == total and task not in _PACED and t.get("ended") and ss:
                 _PACED.add(task)
                 with contextlib.suppress(Exception):

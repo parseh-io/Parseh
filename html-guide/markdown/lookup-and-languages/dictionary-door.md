@@ -66,12 +66,13 @@ way round.
   want them.
 - **The time, before it starts.** A long entry takes a while: Parseh
   glosses a sentence in a few seconds. Before a long press the page says
-  how long it will take on this computer and asks you to **Start**. While
+  how long it will take on this computer and asks you to **Start**; the
+  sentences glossed already are not counted, and it says how many. While
   it runs it counts the sentences and says the time left. **Stop** keeps
   what is done, and the next press goes on from there.
 - **Word by word.** A gloss made before this computer had both of its
-  translators says it was glossed word by word and may be hard to follow,
-  and offers **Gloss again**.
+  translators says it was glossed word by word from the dictionaries and
+  may be hard to follow, and offers **Gloss again**.
 - **On another device.** A device with no translator for the pair offers
   **Send to** a paired computer: the translations come back to the page.
   **Gloss with Parseh** always sends the work to a paired computer, and the

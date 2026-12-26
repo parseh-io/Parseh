@@ -96,7 +96,8 @@ class GlossThroughTheStore(unittest.TestCase):
                 g = next(iter(dictdoor.entry("fa", self.e["id"], "en")["kept"]["gloss"].values()))
             self.assertFalse(g["alone"])
             self.assertFalse(g["measured"], "a gloss made without the two translators' line shown as the full gloss")
-            self.assertEqual(any("two translators" in w for w in g["better"]), joint, (joint, g["better"]))
+            self.assertEqual(any("both translators, installed since" in w for w in g["better"]), joint, g["better"])
+            self.assertFalse(any("line" in w for w in g["better"]), g["better"])      # our word, not the reader's
         self.doubt = True               # Gloss again, now that the line runs here
         with mock.patch.object(glossing, "line_for", lambda c, g: {"joint": True, "similar": False}):
             self.handed = []
@@ -127,6 +128,38 @@ class GlossThroughTheStore(unittest.TestCase):
         with mock.patch.object(glossjob, "pace_kept", lambda sig: {"s_per_word": 0.01, "at": 0}), \
                 mock.patch.object(glossjob, "write_cost", lambda c, g: None):
             self.assertFalse(dictdoor.gloss_estimate("fa", self.e["id"], "en")["ask"])
+
+    def test_the_time_left_never_grows_from_a_fast_start(self):
+        # driven 12-26: 145 sentences in the first minute, then 3.5 s each; the average since the start said
+        # "about 6, 10, 13, 15, 17 minutes left".  The pair's kept pace first, then this press's own, lately
+        import glossjob
+        ss = ["یک دو"] * 900                                   # 2 words a sentence
+        clock = [1000.0]
+        with mock.patch.object(dictdoor.time, "time", lambda: clock[0]), \
+                mock.patch.object(glossjob, "pace_kept", lambda sig: {"s_per_word": 2.0, "at": 0}):
+            said = []
+            for t, done in ((0, 0), (60, 145), (120, 160), (180, 177), (240, 194), (300, 211), (360, 228)):
+                clock[0] = 1000.0 + t
+                said.append(dictdoor._seconds_left("T1", done, 900, ss, "sig"))
+        self.assertEqual(said[0], 4.0 * 900)                    # the kept pace: 2 words at 2 s
+        self.assertEqual(said[1], 4.0 * (900 - 145))           # 60 s timed is not enough of this press
+        later = said[2:]
+        self.assertTrue(all(b <= a for a, b in zip(later, later[1:])), later)
+        self.assertGreater(later[-1], 3.0 * (900 - 228))       # about 3.5 s a sentence, not the fast start's 0.4
+        clock[0] = 2000.0                                       # slower than the kept pace: this press's own
+        with mock.patch.object(dictdoor.time, "time", lambda: clock[0]), \
+                mock.patch.object(glossjob, "pace_kept", lambda sig: {"s_per_word": 0.5, "at": 0}):
+            for t, done in ((0, 0), (120, 12), (240, 24)):
+                clock[0] = 2000.0 + t
+                last = dictdoor._seconds_left("T2", done, 100, ss, "sig")
+        self.assertEqual(last, 10.0 * 76)
+
+    def test_a_press_says_what_it_leaves_already_glossed(self):
+        self.press()                                            # every sentence in the store
+        texts_ = dictdoor._sentences(self.e)
+        n = sum(len(dictdoor._parts(s["text"])) for s in texts_)
+        est = dictdoor.gloss_estimate("fa", self.e["id"], "en")
+        self.assertEqual((est["sentences"], est["already"]), (0, n))
 
     def test_a_press_on_a_computer_glosses_every_text_of_its_language(self):
         # no cap of texts on a computer (Stop keeps what is done); a device sends GLOSS_MAX a job
