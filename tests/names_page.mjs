@@ -28,7 +28,7 @@ const serve = async app => {
                                         stdout: 'piped', stderr: 'piped'}).output();
   if (!b.success) throw Error(td.decode(b.stderr));
   const l = Deno.listen({hostname: '127.0.0.1', port: 0}); const port = l.addr.port; l.close();
-  const hub = new Deno.Command(PY, {args: ['tests/glossjob_harness.py', 'serve', TMP, String(port), '--fake=0.05', ...(app ? ['--app'] : [])],
+  const hub = new Deno.Command(PY, {args: ['tests/glossjob_harness.py', 'serve', TMP, String(port), app ? '--fake=0.05' : '--fake=2', ...(app ? ['--app'] : [])],
                                     stdout: 'null', stderr: 'null'}).spawn();
   const B = `http://127.0.0.1:${port}`;
   let up = false;
@@ -147,6 +147,7 @@ try {
         ok(/In a gloss: Sara/.test(rt) && /Met in 3 passages; 2 of them are glossed\./.test(rt), `${tag}: the row: ${rt}`);
         const first = row.locator('a.nm-at');
         ok(await first.getAttribute('href') === '/books/persian/names-fa/reader/#parseh-chunk-0', `${tag}: where it was first met links into the reader (${await first.getAttribute('href')})`);
+        ok(await first.innerText() === 'passage 1.1', `${tag}: the passage's number as the reader prints it beside the passage (${await first.innerText()})`);
         if (APP) {
           ok(await p.locator('#nm-again').count() === 0 && /This device glosses nothing itself/.test(said) && /gloss a stretch/.test(said),
              `${tag}: the app says where glossing again is done, and offers no button that cannot work here`);
@@ -178,6 +179,17 @@ try {
           ok(await tex(S.TMP) === before, `${tag}: nothing written by saying the time`);
           await shot(p, `names-again-time-${t}`);
           await p.click('#nm-start');
+          // STOP, pressed while it glosses: the job stops, the page says what was replaced (nothing: a re-gloss
+          // writes only on "Replace N glosses"), and Go on goes on from there
+          const stop = p.locator('#nm-stop');
+          ok(await stop.waitFor({timeout: 30000}).then(() => true, () => false), `${tag}: the running job has Stop: ${await text(p, '#nm-job-line')}`);
+          await stop.click();
+          const stopped = await p.locator('#nm-goon').waitFor({timeout: 60000}).then(() => true, () => false);
+          ok(stopped, `${tag}: Stop stops it, with Go on: ${await text(p, '#nm-job')}`);
+          ok(/^Nothing was replaced so far\.$/.test(await text(p, '#nm-job-landed')), `${tag}: and the page says how many were replaced: ${await text(p, '#nm-job-landed')}`);
+          ok(await tex(S.TMP) === before, `${tag}: nothing written by the stopped job`);
+          await shot(p, `names-again-stopped-${t}`);
+          await p.click('#nm-goon');
           const conf = p.locator('#nm-confirm');
           ok(await conf.waitFor({timeout: 60000}).then(() => true, () => false), `${tag}: the job asks before it replaces a gloss: ${await text(p, '#nm-job')}`);
           ok(/^Replace \d+ gloss(es)?$/.test(await conf.innerText()), `${tag}: with the job's own button: ${await conf.innerText()}`);
@@ -186,6 +198,7 @@ try {
           await conf.click();
           const done = await p.waitForFunction(() => /^Done/.test((document.querySelector('#nm-job-line') || {}).textContent || ''), null, {timeout: 60000}).then(() => true, () => false);
           ok(done, `${tag}: the job is followed to its end: ${await text(p, '#nm-job-line')}`);
+          ok(/^4 glosses were replaced\.$/.test(await text(p, '#nm-job-landed')), `${tag}: the page says how many were replaced: ${await text(p, '#nm-job-landed')}`);
           const after = await tex(S.TMP);
           const cut = s => s.slice(s.indexOf('\\parnum{۱.۳}'));
           ok(after !== before && cut(after) === cut(before), `${tag}: the two passages are glossed again, the third left as it was`);
@@ -204,13 +217,15 @@ try {
         await off.locator('.nm-back').click();
         ok(await p.locator(`#nm-list .nm-row[data-name="${SARA}"]`).waitFor({timeout: 15000}).then(() => true, () => false), `${tag}: "Put it back as a name" puts it back`);
 
-        // ---- A VIDEO: the same page, by the same code (the computer, each theme)
-        if (!APP) {
+        // ---- A VIDEO: the same page, by the same code (the computer and the app, each theme)
+        {
           const VID = 'fA6bK2mQ8sT';
           await p.goto(`${S.B}/youtube/v/${VID}/`);
-          const vdoor = p.locator('#nmdoor');
-          ok(await vdoor.waitFor({timeout: 30000}).then(() => true, () => false) && await vdoor.getAttribute('href') === `/names/video/${VID}/`,
-             `${tag}: the player's header has «names», to this video's list`);
+          if (!APP) {
+            const vdoor = p.locator('#nmdoor');
+            ok(await vdoor.waitFor({timeout: 30000}).then(() => true, () => false) && await vdoor.getAttribute('href') === `/names/video/${VID}/`,
+               `${tag}: the player's header has «names», to this video's list`);
+          }
           await p.goto(`${S.B}/names/video/${VID}/`);
           ok(await p.locator('#nm-empty').waitFor({timeout: 20000}).then(() => true, () => false) &&
              /while glossing this video/.test(await text(p, '#nm-empty')), `${tag} video: the empty list says what it is: ${await text(p, '#nm-empty')}`);
@@ -226,13 +241,19 @@ print(booknames._passages("video", d)[0][0]["text"].split()[0])`, S.TMP, VID], s
           ok(await vr.waitFor({timeout: 15000}).then(() => true, () => false), `${tag} video: a word added is on its list (${w})`);
           ok(/#t=\d+$/.test(await vr.locator('a.nm-at').getAttribute('href') || ''), `${tag} video: its first place links to a moment of the video (${await vr.locator('a.nm-at').getAttribute('href')})`);
           ok(/caption/.test(await text(p, '.nm-row .nm-met')), `${tag} video: it counts captions: ${await text(p, '.nm-row .nm-met')}`);
-          await shot(p, `names-video-computer-${t}`);
+          if (APP) {
+            const outside = await p.evaluate(() => [...document.querySelectorAll('#nm *')].filter(e => { const r = e.getBoundingClientRect(); return r.width && (r.left < -1 || r.right > innerWidth + 1); }).length);
+            ok(!outside && /This device glosses nothing itself/.test(await text(p, '#nm-notice')), `${tag} video: inside the window, and where glossing again is done`);
+          }
+          await shot(p, `names-video-${APP ? 'app' : 'computer'}-${t}`);
         }
 
         // ---- the first place, in the reader
         await p.goto(S.B + '/books/persian/names-fa/reader/#parseh-chunk-2');
         const went = await p.waitForFunction(() => document.documentElement.getAttribute('data-names-went') === '2', null, {timeout: 20000}).then(() => true, () => false);
         ok(went, `${tag}: a place link goes to that chunk of the reader`);
+        const printed = await p.evaluate(() => [...document.querySelectorAll('body *')].filter(e => !e.children.length && e.getClientRects().length && /^\s*[0-9۰-۹]+\.[0-9۰-۹]+\s*$/.test(e.textContent)).map(e => e.textContent.trim()).slice(0, 3));
+        ok(printed.includes('1.1'), `${tag}: the reader prints that passage's number so beside it (${printed.join(', ')})`);
         await ctx.close();
       } finally { await S.stop(); }
     }

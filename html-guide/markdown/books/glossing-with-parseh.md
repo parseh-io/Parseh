@@ -147,7 +147,10 @@ before it replaces anything (**Replace N glosses**), as a re-gloss does.
 **On another device** the list is changed the same way, and the change
 reaches your other installs by sync with the book. A device glosses nothing
 itself: to gloss those passages again there, open the book and send them to
-a computer from **gloss a stretch**.
+a computer from **gloss a stretch**. If the list was changed on two devices
+while they could not reach each other, the newer change wins for the whole
+book; the other device keeps its own version for a day, under **Settings →
+Devices → Settled by sync**, where it can be put back.
 
 ## When a book is added
 

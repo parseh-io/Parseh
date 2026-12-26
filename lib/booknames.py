@@ -72,7 +72,8 @@ def _passages(surface, where):
         text = L.word_sep.join(c["fa"] for c in chunks)
         glossed = any((c.get("vals") or {}).get("en", "").strip() for c in chunks)
         if surface == "book":
-            place = {"n": chunks[0].get("n"), "label": u.get("label") or u.get("at")}
+            # its number as the reader prints it beside the passage: Latin digits (texparse.latin_digits), ۱.۱ -> 1.1
+            place = {"n": chunks[0].get("n"), "label": languages.any_to_latin_digits(str(u.get("label") or u.get("at")))}
         else:
             place = {"i": u.get("i"), "start": u.get("start")}
         out.append({"key": str(u["key"]), "text": text, "glossed": glossed, "place": place})
@@ -178,7 +179,7 @@ def change(surface, where, do, name, shown=None):
                 kept.pop(k, None)
         doc["names"] = kept
         glossjob._write_record(where, doc)
-    return listing(surface, where)
+    return dict(listing(surface, where), name=name)     # the name as kept: without the punctuation typed around it
 
 
 def passages_holding(surface, where, name):

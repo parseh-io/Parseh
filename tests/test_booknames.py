@@ -95,7 +95,7 @@ class See(Base):
         got = booknames.listing("book", self.d)
         r = self.row(got, SARA)
         self.assertEqual(r["shown"], "Sara")
-        self.assertEqual(r["first"], {"n": 0, "label": "۱.۱"}, "its first passage, by the reader's chunk number")
+        self.assertEqual(r["first"], {"n": 0, "label": "1.1"}, "its first passage, by the reader's chunk number")
         self.assertEqual((r["met"], r["glossed"]), (3, 2), "three passages hold it, two of them glossed")
         self.assertEqual(self.row(got, TA)["first"]["n"], 2)
 
@@ -128,6 +128,7 @@ class Change(Base):
         self.assertEqual(sorted(r["name"] for r in got["names"]), sorted([SARA, TA]))
         self.assertEqual(got["off"], [])
         got = booknames.change("book", self.d, "add", "«مریم»،", "Maryam")    # the punctuation around it is no part of it
+        self.assertEqual(got["name"], "مریم", "the answer names it as kept")
         r = self.row(got, "مریم")
         self.assertEqual((r["shown"], r["added"], r["met"], r["first"]), ("Maryam", True, 0, None))
         self.assertEqual(self.tex(), before, "no gloss is rewritten by a change of the list")
@@ -212,26 +213,71 @@ class NoEditNoChange(Base):
 
 
 class TheEngineGlossesItAsAWord(unittest.TestCase):
-    """CORE'S DOOR (asked by the coordinator 12-26): context["not_names"], words never taken for names by any path of
-    lib/glossing.py (the parse, a capital, the translation's names).  Skipped until glossing.py reads it, never
-    passing falsely; and where no dictionary is installed (the bare set-up), since the old line needs one."""
+    """THROUGH THE REAL PATH, with core's door (context["not_names"], dd732064) and a real dictionary: the page's door
+    takes سارا off -> glossing.json -> a glossing job -> the real glossing.gloss_units.  Beside it the same job on the
+    list as it was, where سارا is a name.  Skipped, naming why, until lib/glossing.py reads not_names, and where no
+    Persian dictionary is given (PARSEH_TEST_DICT=<a folder holding fa.db>, default core's cache, read only)."""
 
-    def test_a_word_taken_off_is_glossed_as_an_ordinary_word(self):
+    def setUp(self):
         src = open(os.path.join(ROOT, "lib", "glossing.py"), encoding="utf-8").read()
         if "not_names" not in src:
             self.skipTest("waiting for core's commit: lib/glossing.py does not read context['not_names'] yet")
-        if not glossjob.installed("en", "it")["can"]:
-            self.skipTest("no English dictionary in this set-up: the old line glosses with a dictionary")
-        unit = {"key": "s1", "address": {"at": "s1"}, "sentence": "Rose went home.",
-                "chunks": [{"j": 0, "fa": "Rose went home.", "words": "", "span": [0, 15], "todo": True,
-                            "vals": {"kana": "", "tr": "", "voc": "", "en": ""}}]}
+        given = os.environ.get("PARSEH_TEST_DICT") or os.path.expanduser("~/.cache/parseh-a087-core/dict")
+        if not os.path.isfile(os.path.join(given, "fa.db")):
+            self.skipTest("no Persian dictionary given (PARSEH_TEST_DICT=<a folder holding fa.db>)")
+        import lookup
+        td = tempfile.TemporaryDirectory()
+        self.addCleanup(td.cleanup)
+        self.td = td.name
+        dicts = os.path.join(self.td, "dict")
+        os.makedirs(dicts)
+        os.symlink(os.path.join(given, "fa.db"), os.path.join(dicts, "fa.db"))      # read only, linked
+        old = (lookup.DICT_DIR, tasks.STORE, glossjob.REBUILD, glossing.gloss_units)
+        lookup.DICT_DIR = dicts
+        tasks.STORE = os.path.join(self.td, "tasks")
+        glossjob.REBUILD = lambda d: {"ok": True}
+        real, self.got = glossing.gloss_units, []
 
-        def name_of(context):
-            got = glossing.gloss_units("en", "it", [dict(unit)], context=dict(context))
-            words = [w for g in got for w in (g.get("words") or [])]
-            return [w for w in words if (w.get("kind") if isinstance(w, dict) else getattr(w, "kind", None)) == "name"]
-        self.assertTrue(name_of({"names": ["Rose"]}), "with the list, Rose is a name")
-        self.assertFalse(name_of({"names": ["Rose"], "not_names": ["Rose"]}), "taken off, Rose is a word")
+        def spy(*a, **k):                       # the real engine, its answer kept to read
+            out = real(*a, **k)
+            self.got.extend(out)
+            return out
+        glossing.gloss_units = spy
+
+        def back():
+            lookup.DICT_DIR, tasks.STORE, glossjob.REBUILD, glossing.gloss_units = old
+        self.addCleanup(back)
+        if not glossjob.installed("fa", "en")["can"]:
+            self.skipTest("the Persian dictionary given does not gloss here: " + glossjob.installed("fa", "en")["say"])
+
+    def gloss(self, off):
+        d = os.path.join(self.td, "off" if off else "kept", "names-fa")
+        shutil.copytree(BOOK, d)
+        doc = glossjob.read_record(d)
+        doc["names"] = {"v": glossjob.NAMES_V, "names": [SARA], "book_names": {SARA: "Sara"}}
+        glossjob._write_record(d, doc)
+        if off:
+            booknames.change("book", d, "off", SARA)            # the page's own door
+        self.got[:] = []
+        first, last = glossjob.whole("book", d)
+        end = time.time() + 600
+        tid = glossjob.start("book", d, first, last, "fill")    # passage 1.3 is blank: «سارا خندید.»
+        while time.time() < end and (tasks.get(tid) or {}).get("state") not in ("done", "stopped", "failed"):
+            time.sleep(0.05)
+        t = tasks.get(tid)
+        self.assertEqual(t["state"], "done", t)
+        words = []
+        for u in self.got:                      # a word by its span in its sentence (the chunks joined by a space)
+            at = " ".join(c["fa"] for c in u["chunks"]).find(SARA)
+            words += [w for w in (u.get("words") or []) if at >= 0 and (w.get("span") or [None])[0] == at]
+        self.assertTrue(words, "the engine read سارا (%d units)" % len(self.got))
+        return words
+
+    def test_a_word_taken_off_on_the_page_is_glossed_as_an_ordinary_word(self):
+        kept = self.gloss(off=False)
+        self.assertTrue(any(glossing._name_said(w) for w in kept), ("on the list, سارا is a name", kept))
+        off = self.gloss(off=True)
+        self.assertFalse(any(glossing._name_said(w) for w in off), ("taken off, سارا is no name", off))
 
 
 class GlossThoseAgain(Base):

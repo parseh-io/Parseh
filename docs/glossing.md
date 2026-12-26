@@ -2126,7 +2126,13 @@ and reuse it across that book"). Texts keep none: a text is no gloss job's surfa
   the page points to the reader's **gloss a stretch**.
 - **Sync.** `glossing.json` is one of the book's or the video's files. An edit is a change of that unit on this side:
   it reaches the other installs, and their older list does not bring a removed name back
-  (`tests/test_booknames_sync.py`). The app edits its own copy, offline too, and sync carries it.
+  (`tests/test_booknames_sync.py`). The app edits its own copy, offline too, and sync carries it. **Changed on both
+  sides while apart** (the list on one, the list or any gloss on the other: a gloss landing rewrites `glossing.json`
+  too), sync decides for the whole book, never name by name (docs/sync.md, the rule "choice"). The newer change wins on
+  both, so a name taken off on one side can be back. The replaced copy is kept for a day on the side that lost, with
+  one line under Settings → Devices → **Settled by sync**. Putting that version back there brings that side's list
+  back, its removals with it, and they go to the other side. It puts back that side's whole copy of the book,
+  its glosses with its list.
 
 ## The review by an AI assistant (a0.8.7)
 
