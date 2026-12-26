@@ -1,5 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 import { chromium } from 'npm:playwright-core@1.52.0';
+import { assert, until, sleep, skip, done } from './lib/check.mjs';
+import { startServer } from './lib/server.mjs';
 // Run: CHROME_BIN=/path/to/chrome PARSEH_PYTHON=/path/to/python3 GLOSSCOUNT_DATA=<dir with dict/> \
 //      GLOSSCOUNT_SENTENCES=<dir with fa-en.db> deno run --allow-all tests/glosscount_page.mjs
 //
@@ -14,28 +16,17 @@ const root = await Deno.realPath(new URL('..', import.meta.url));
 Deno.chdir(root);
 const PY = Deno.env.get('PARSEH_PYTHON') || 'python3';
 // unset, the copy's own: its dict/ (both set-ups lay it) and its corpus/ (the full set-up's sentence collections)
-const has = f => { try { return Deno.statSync(f).isFile; } catch (_) { return false; } };
-const DATA = Deno.env.get('GLOSSCOUNT_DATA') || (has(root + '/dict/fa.db') ? root : '');
-const SENT = Deno.env.get('GLOSSCOUNT_SENTENCES') || (has(root + '/corpus/fa-en.db') ? root + '/corpus' : '');
+const isFile = f => { try { return Deno.statSync(f).isFile; } catch (_) { return false; } };
+const DATA = Deno.env.get('GLOSSCOUNT_DATA') || (isFile(root + '/dict/fa.db') ? root : '');
+const SENT = Deno.env.get('GLOSSCOUNT_SENTENCES') || (isFile(root + '/corpus/fa-en.db') ? root + '/corpus' : '');
 const SHOTS = Deno.env.get('GLOSSCOUNT_SHOTS') || '';
 const td = new TextDecoder();
-let passed = 0;
-const assert = (v, m) => { if (!v) throw Error('FAIL: ' + m); passed++; console.log('  ok', m); };
-const sleep = ms => new Promise(r => setTimeout(r, ms));
-if (!DATA || !SENT) {     // the part is absent on this computer: skipped whole, saying so (exit 77)
-  console.log('SKIP: no ' + (DATA ? 'sentence collection (corpus/fa-en.db, the full set-up\'s)' : 'dictionary (dict/fa.db)') +
-              ' here, and GLOSSCOUNT_DATA / GLOSSCOUNT_SENTENCES unset');
-  Deno.exit(77);
-}
+if (!DATA || !SENT)      // the part is absent on this computer: skipped whole, saying so (exit 77)
+  skip('no ' + (DATA ? 'sentence collection (corpus/fa-en.db, the full set-up\'s)' : 'dictionary (dict/fa.db)') +
+       ' here, and GLOSSCOUNT_DATA / GLOSSCOUNT_SENTENCES unset');
 async function run(cmd, args) {
   const o = await new Deno.Command(cmd, {args, cwd: root, stdout: 'piped', stderr: 'piped'}).output();
   return {code: o.code, out: td.decode(o.stdout), err: td.decode(o.stderr)};
-}
-function freePort() {
-  const l = Deno.listen({hostname: '127.0.0.1', port: 0});
-  const p = l.addr.port;
-  l.close();
-  return p;
 }
 async function shot(page, name) {
   if (!SHOTS) return;
@@ -46,27 +37,18 @@ async function shot(page, name) {
 const TMP = await Deno.makeTempDir({prefix: 'parseh-glosscount-', dir: Deno.env.get('TMPDIR') || undefined});
 const b = await run(PY, ['tests/glossjob_harness.py', 'build', TMP]);
 if (b.code) throw Error(b.err);
+// the computer over the tree built above (TMP, kept across its three starts), through the one launcher
 async function boot(extra) {
-  const port = freePort();
-  const p = new Deno.Command(PY, {args: ['-u', 'tests/glossjob_harness.py', 'serve', TMP, String(port), '--data', DATA,
-    '--dict-only', '--sentences', SENT, ...extra], cwd: root, stderr: 'null',
-    // only a device on the network needs what it prints (the code); a computer's run prints into nothing: with
-    // its output piped here, the count hung after Go on twice (by hand, into a file, it finished; cause not found)
-    stdout: extra.includes('--lan') ? 'piped' : 'null'}).spawn();
-  const base = `http://127.0.0.1:${port}`;
+  const lan = extra.includes('--lan');
+  const srv = await startServer({harness: 'tests/glossjob_harness.py',
+    args: ['serve', TMP, '{port}', '--data', DATA, '--dict-only', '--sentences', SENT, ...extra], ready: '/__version',
+    // only a device on the network needs what it prints (the code); a computer's run prints into nothing (with its
+    // output piped and never read, the count once hung after Go on)
+    stdout: lan ? 'piped' : 'null', env: lan ? {PYTHONUNBUFFERED: '1'} : {}});
   // what it prints, read as it comes: a device on the network is let in with the code it shows
-  let said = '';
-  if (extra.includes('--lan')) {
-    (async () => { for await (const ch of p.stdout) said += td.decode(ch); })();
-    for (let i = 0; i < 200 && !/code:\s+[A-Z0-9]+-[A-Z0-9]+/.test(said); i++) await sleep(150);
-    return {p, base, code: (said.match(/code:\s+([A-Z0-9]+-[A-Z0-9]+)/) || [])[1]};
-  }
-  for (let i = 0; i < 200; i++) {
-    try { const r = await fetch(base + '/__version', {headers: {Cookie: 'parseh_app_key=glossjob-test-key-0123456789abcdefghij'}}); await r.body?.cancel(); if (r.ok) return {p, base}; }
-    catch (_e) { /* not up yet */ }
-    await sleep(150);
-  }
-  throw Error('the server did not come up');
+  if (lan) srv.code = await until(() => (srv.log().match(/code:\s+([A-Z0-9]+-[A-Z0-9]+)/) || [])[1],
+                                  'the let-in code the computer prints', {ms: 30000});
+  return srv;
 }
 const browser = await chromium.launch({executablePath: Deno.env.get('CHROME_BIN')});
 const errors = [];
@@ -88,7 +70,7 @@ async function phoneRow(page, state, what) {
   assert(true, what);
 }
 const row = (page, pair) => page.locator(`[data-gc="${pair}"]`);
-async function until(page, pair, pred, secs, what) {
+async function rowState(page, pair, pred, secs, what) {
   const end = Date.now() + secs * 1000;
   let st = '';
   while (Date.now() < end) {
@@ -110,26 +92,26 @@ try {
   console.log('computer');
   let {ctx, page} = await open(srv.base, 1280, 'light');
   await row(page, 'fa-en').waitFor();
-  await until(page, 'fa-en', s => s === 'ready', 15, 'the Persian row reads ready');
+  await rowState(page, 'fa-en', s => s === 'ready', 15, 'the Persian row reads ready');
   const said = await row(page, 'fa-en').innerText();
   assert(/How common each meaning is/.test(said) && /usually/.test(said), 'the row says what it is');
   assert(/About \d+ minutes?/.test(said) && /GB of memory/.test(said), 'how long and how much memory');
   assert(/only when you press Count/.test(said), 'it says it runs only on a press');
-  await sleep(1500);
+  await sleep(1500);   // the thing held: a second and a half after the load, nothing has started by itself
   assert(await row(page, 'fa-en').getAttribute('data-gc-state') === 'ready', 'nothing started by itself on a load');
   await shot(page, 'count-ready-1280-light');
   // a language with no sentences: the first whose <code>-en.db the sentences folder given lacks (Turkish in the
   // small collection; the full set-up's corpus/ holds tr-en.db), with a dictionary in DATA so its card is drawn
-  const NONE = ['tr', 'de', 'es', 'ca', 'hi', 'zh', 'ja', 'ar', 'fr', 'it'].find(c => !has(`${SENT}/${c}-en.db`) && has(`${DATA}/dict/${c}.db`));
+  const NONE = ['tr', 'de', 'es', 'ca', 'hi', 'zh', 'ja', 'ar', 'fr', 'it'].find(c => !isFile(`${SENT}/${c}-en.db`) && isFile(`${DATA}/dict/${c}.db`));
   assert(!!NONE, 'a language with a dictionary and no sentences is there to be refused');
   await addCard(page, NONE);
   await row(page, NONE + '-en').waitFor();
-  await until(page, NONE + '-en', s => s === 'refused', 15, `${NONE} (no sentences) is refused`);
+  await rowState(page, NONE + '-en', s => s === 'refused', 15, `${NONE} (no sentences) is refused`);
   assert(/Sentences people translated/.test(await row(page, NONE + '-en').innerText()), 'the refusal names the row that fetches them');
   assert(await row(page, NONE + '-en').locator('button').count() === 0, 'no button where nothing can be counted');
 
   await row(page, 'fa-en').getByRole('button', {name: 'Count'}).click();
-  await until(page, 'fa-en', s => s === 'running', 15, 'the count runs');
+  await rowState(page, 'fa-en', s => s === 'running', 15, 'the count runs');
   await page.waitForFunction(() => /Reading the sentences|Pairing|Counting|Asking/.test(document.querySelector('[data-gc="fa-en"]').innerText), null, {timeout: 60000});
   assert(await row(page, 'fa-en').locator('.gc-bar').count() === 1, 'a progress bar while it runs');
   await shot(page, 'count-running-1280-light');
@@ -137,20 +119,20 @@ try {
   await page.waitForFunction(() => /Stopping/.test(document.querySelector('[data-gc="fa-en"]').innerText), null, {timeout: 10000});
   assert(await row(page, 'fa-en').getByRole('button', {name: 'Stop'}).count() === 0, 'after the press it says it is stopping, with no second Stop');
   await shot(page, 'count-stopping-1280-light');
-  await until(page, 'fa-en', s => s === 'stopped', 180, 'Stop stops it');
+  await rowState(page, 'fa-en', s => s === 'stopped', 180, 'Stop stops it');
   assert(/what was read is kept/.test(await row(page, 'fa-en').innerText()), 'stopped: what was read is kept');
   await shot(page, 'count-stopped-1280-light');
   await page.reload();
-  await until(page, 'fa-en', s => s === 'stopped', 15, 'still stopped after a reload (never restarted by a load)');
+  await rowState(page, 'fa-en', s => s === 'stopped', 15, 'still stopped after a reload (never restarted by a load)');
   await row(page, 'fa-en').getByRole('button', {name: 'Go on'}).click();
-  await until(page, 'fa-en', s => s === 'done', 1500, 'Go on finishes it');
+  await rowState(page, 'fa-en', s => s === 'done', 1500, 'Go on finishes it');
   const done = await row(page, 'fa-en').innerText();
   assert(/Counted on \d+ \w+ 20\d\d/.test(done), 'done with the date: ' + done.split('\n').find(l => /Counted/.test(l)));
   await shot(page, 'count-done-1280-light');
   await ctx.close();
   for (const [w, scheme] of [[390, 'dark'], [1280, 'dark'], [390, 'light']]) {
     ({ctx, page} = await open(srv.base, w, scheme));
-    await until(page, 'fa-en', s => s === 'done', 15, `done at ${w} ${scheme}`);
+    await rowState(page, 'fa-en', s => s === 'done', 15, `done at ${w} ${scheme}`);
     const box = await row(page, 'fa-en').boundingBox();
     const sec = await page.locator('section.lang[data-lang-card="fa"]').boundingBox();
     assert(box && sec && box.x >= sec.x - 1 && box.x + box.width <= sec.x + sec.width + 1, `the row inside its card at ${w} ${scheme}`);
@@ -159,8 +141,7 @@ try {
     await ctx.close();
   }
 } finally {
-  srv.p.kill('SIGTERM');
-  await srv.p.status;
+  await srv.stop();
 }
 
 srv = await boot(['--lan']);
@@ -176,7 +157,7 @@ try {
   assert(r.ok, 'let in with the code');
   await page.goto(srv.base + '/settings/reading-help/');
   await row(page, 'fa-en').waitFor({timeout: 30000});
-  await until(page, 'fa-en', s => s === 'done', 15, 'the device sees the count done');
+  await rowState(page, 'fa-en', s => s === 'done', 15, 'the device sees the count done');
   const t = await row(page, 'fa-en').innerText();
   assert(/Counted on/.test(t) && /runs on the computer/.test(t), 'it reads the count, and says it runs on the computer');
   assert(await row(page, 'fa-en').locator('button').count() === 0, 'no Count again on another device');
@@ -188,8 +169,7 @@ try {
   await shot(page, 'count-letin-390-light');
   await ctx.close();
 } finally {
-  srv.p.kill('SIGTERM');
-  await srv.p.status;
+  await srv.stop();
 }
 
 srv = await boot(['--app']);
@@ -206,9 +186,9 @@ try {
   await shot(page, 'count-app-390-light');
   await ctx.close();
 } finally {
-  srv.p.kill('SIGTERM');
-  await srv.p.status;
+  await srv.stop();
 }
 await browser.close();
 assert(errors.length === 0, 'no page errors ' + errors.join(' | '));
-console.log(passed + ' passed');
+await Deno.remove(TMP, {recursive: true}).catch(() => {});
+done();

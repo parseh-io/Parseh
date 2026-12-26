@@ -20,24 +20,16 @@
 //      player vars and nothing about where it is, no play of its own, commands obeyed with their seq
 //      acknowledged, reports while it plays, a bad id refused, and "failed" when YouTube's script is not there.
 import {chromium} from 'npm:playwright-core@1.52.0';
+import { assert, eq, until, still, sleep, done } from './lib/check.mjs';
+import { startServer } from './lib/server.mjs';
 
 const root = await Deno.realPath(new URL('..', import.meta.url));
 const PY = Deno.env.get('PARSEH_PYTHON') || 'python3';
-const sleep = ms => new Promise(r => setTimeout(r, ms));
 const SHOTS = Deno.env.get('SHOTS') || '';
 const shot = async (page, name) => { if (SHOTS) await page.screenshot({path: `${SHOTS}/${name}.png`}); };
-let passed = 0;
 const errors = [];
-const assert = (v, m) => { if (!v) throw new Error('FAIL: ' + m); passed++; console.log('  ok', m); };
-const eq = (got, want, m) => assert(JSON.stringify(got) === JSON.stringify(want),
-  m + (JSON.stringify(got) === JSON.stringify(want) ? '' : ': got ' + JSON.stringify(got) + ' want ' + JSON.stringify(want)));
-async function until(fn, what, ms = 10000) {
-  const t = Date.now();
-  for (;;) { if (await fn()) return; if (Date.now() - t > ms) throw new Error('timed out: ' + what); await sleep(60); }
-}
 
 const ID = 'AbCdEfGhIjK', FILM = 'film-loc-a1b2c3', APP_HOST = 'io.parseh.app';
-const WORK = await Deno.makeTempDir({prefix: 'parseh-app-player-'});
 const SERVE = String.raw`
 import json, os, sys, wave
 from pathlib import Path
@@ -65,17 +57,9 @@ with wave.open(str(root / 'youtube' / 'videos' / 'english' / sys.argv[4] / 'medi
 import cardkit_harness
 cardkit_harness.serve_it(tmp, port, False, 'tray')
 `;
-function freePort() { const l = Deno.listen({hostname: '127.0.0.1', port: 0}); const p = l.addr.port; l.close(); return p; }
-const port = freePort();
-const log = [];
-const hub = new Deno.Command(PY, {args: ['-c', SERVE, WORK, String(port), ID, FILM], cwd: root, stdout: 'piped', stderr: 'piped'}).spawn();
-for (const s of [hub.stdout, hub.stderr]) (async () => { for await (const c of s.pipeThrough(new TextDecoderStream())) log.push(c); })();
-const B = `http://127.0.0.1:${port}`;
-for (const t = Date.now();;) {
-  try { const r = await fetch(B + '/'); await r.body?.cancel(); if (r.ok) break; } catch (_) {}
-  if (Date.now() - t > 90000) throw Error('the hub did not start:\n' + log.join(''));
-  await sleep(250);
-}
+// the hub: the inline program over the launcher's tree, on a port it binds itself
+const hub = await startServer({program: SERVE, args: ['{tree}', '{port}', ID, FILM], ready: '/', ms: 90000});
+const WORK = hub.tree, B = hub.base;
 
 // YouTube's IFrame API, as far as a player needs it: records how it was made
 const FAKE_YT = `window.__ytMade = (window.__ytMade || []);
@@ -255,7 +239,10 @@ try {
   await until(() => A(page, () => window.__app.opened.length === 1), 'opened');
   await A(page, s => window.__app.tell({kind: 'ready', snap: s}), snap({}));
   await A(page, () => ParsehPlayer.seek(16));
-  await sleep(600);
+  // what the page keeps after the seek (its place saved), once it has stopped writing
+  await still(() => A(page, () => [localStorage.length, sessionStorage.length, document.cookie,
+                                   ...Object.keys(localStorage).map(k => localStorage.getItem(k))].join('|')),
+              'what the page keeps after the seek', {quiet: 500, ms: 10000});
   const kept = await A(page, async () => {
     const all = [];
     for (let i = 0; i < localStorage.length; i++) all.push(localStorage.key(i), localStorage.getItem(localStorage.key(i)));
@@ -326,7 +313,7 @@ try {
   assert(requests.every(u => u.startsWith('https://') && !/127\.0\.0\.1|localhost/.test(u)), 'every request absolute and off the loopback');
   await p.evaluate(id => window.__host.send({cmd: 'load', id, fs: 1}), ID);
   eq(await p.evaluate(() => window.__ytMade.length), 1, 'a second load is ignored');
-  await sleep(500);
+  await sleep(500);   // the thing held: nothing is played, sought or changed in half a second left alone
   eq(await p.evaluate(() => window.__yt.calls), [], 'it never plays, seeks or changes anything by itself');
   eq((await p.evaluate(() => window.__host.said.find(m => m.kind === 'ready'))).snap, {ack: 0, t: 0, d: 45, state: 5, rate: 1, muted: false, volume: 100, rates: [0.5, 1, 1.5, 2]},
      'the ready report carries the whole snapshot');
@@ -334,7 +321,10 @@ try {
     s({cmd: 'volume', v: 40, seq: 4}); s({cmd: 'unmute', seq: 5}); s({cmd: 'play', seq: 6}); s({cmd: 'eval', seq: 7}); });
   eq(await p.evaluate(() => window.__yt.calls), ['seekTo:16', 'setPlaybackRate:1.5', 'mute', 'setVolume:40', 'unMute', 'playVideo'],
      'the commands, carried out; an unknown one ignored');
-  await sleep(450);
+  // reports while it plays (every 100 ms): waited for until three of them are there, the last carrying the last command
+  await until(() => p.evaluate(() => { const r = window.__host.said.filter(m => m.kind === 'state');
+    return r.filter(m => m.snap.state === 1).length >= 3 && r.at(-1).snap.ack === 6; }), 'three reports while it plays, the last acknowledging 6', {ms: 5000})
+    .catch(() => {});   // not there in 5 s: the checks below are the red, with what was said
   const reports = await p.evaluate(() => window.__host.said.filter(m => m.kind === 'state'));
   eq(reports.at(-1).snap.ack, 6, 'the report acknowledges the last command carried out');
   assert(reports.filter(m => m.snap.state === 1).length >= 3, 'reported about every 100 ms while it plays');
@@ -371,8 +361,6 @@ try {
   eq(errors, [], 'no page error');
 } finally {
   await browser.close();
-  try { hub.kill('SIGTERM'); } catch (_) {}
-  try { await hub.status; } catch (_) {}
-  try { await Deno.remove(WORK, {recursive: true}); } catch (_) {}
+  await hub.stop();
 }
-console.log(`\napp_player_door: ${passed} checks passed`);
+done();
