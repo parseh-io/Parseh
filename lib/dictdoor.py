@@ -158,7 +158,18 @@ def _brief(e):
     return {"id": e["id"], "headword": e.get("headword") or "", "pos": e.get("pos") or "", "kind": e.get("kind") or "",
             "via": e.get("via") or "", "of": e.get("of") or "", "tags": e.get("tags") or [],
             "how": e.get("how") or "", "source": e.get("source") or "", "pron": e.get("pron") or "",
-            "first": first[:300], "senses": len(e.get("senses") or ())}
+            "first": first[:300], "senses": len(e.get("senses") or ()), "explained_in": explained_in(e)}
+
+
+def explained_in(e):
+    """The language an entry's senses are written in, which the page gives them as lang and dir: English for a
+    bilingual dictionary's (lib/getdict.py glosses in English), the language itself for its own dictionaries'."""
+    src = _src_of(e)
+    with contextlib.suppress(Exception):
+        if (_owndict().declared(src)[1] or {}).get("format") == "bilingual":
+            return "en"
+    c = src.split(".")[0]
+    return c if c in languages.LANGS else ""          # "": the page's own language (an online dictionary's entry)
 
 
 def _analyzer_lemmas(code, word):
@@ -505,6 +516,7 @@ def entry(code, eid, to=""):
     e["ok"] = True
     e["lang"] = code
     e["to"] = to or default_to(code)
+    e["explained_in"] = explained_in(e)
     sid = e.get("source") or _src_of(e)
     e["units"] = [{"id": u["id"], "headword": u["headword"], "kind": u["kind"], "source": u["source"]}
                   for u in _one_each(od.units(code, e["headword"], **BILINGUAL)) if u["id"] != eid and u["source"] == sid][:UNITS_MAX]

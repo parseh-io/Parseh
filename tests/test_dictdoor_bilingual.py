@@ -95,6 +95,17 @@ class BilingualSection(unittest.TestCase):
             self.assertEqual(dict(self.groups(self.search("fa", "کتابن", False))).get("fa.wiktionary"),
                              [("کتاب", "lemma")], "where no dictionary holds the word as written, the endings still answer")
 
+    def test_each_entry_says_the_language_its_senses_are_written_in(self):
+        # the page sets the senses' lang and dir from it: a Persian page's bilingual senses are English, left to
+        # right (driven 12-26: "hand" stood at the right edge, ".to become" lost its full stop to the front)
+        r = self.search("fa", "دست", False)
+        self.assertEqual([(g["source"], [e["explained_in"] for e in g["entries"]]) for g in r["groups"] if g["entries"]],
+                         [("fa.wiktionary", ["fa"]), ("fa.bilingual", ["en"])])
+        self.assertEqual(dictdoor.entry("fa", r["groups"][-1]["entries"][0]["id"])["explained_in"], "en")
+        self.assertEqual(dictdoor.entry("fa", r["groups"][0]["entries"][0]["id"])["explained_in"], "fa")
+        own = dictdoor.entry("fa", r["groups"][0]["entries"][0]["id"])
+        self.assertEqual([x["explained_in"] for g in own["elsewhere"] for x in g["entries"]], ["en"])
+
     def test_its_entry_page(self):
         r = self.search("fa", "شدن", False)
         e = dictdoor.entry("fa", r["groups"][-1]["entries"][0]["id"])
