@@ -495,7 +495,7 @@ or `keys`) in one language a press. On a computer a press takes every such text;
   sentences of itself, its own pace over its last 4 minutes where that is slower: a fast start (sentences that pass
   in no time) never promises what the rest breaks, so the time said does not grow from 6 to 17 minutes as the
   average since the start did (driven 2026-12-26). A press counts and times only the sentences still to gloss, and the
-  estimate says how many it leaves ("(12 already glossed, not counted)"). Every press that ended, whole or stopped,
+  estimate says how many it leaves ("About 17 minutes for 263 sentences (50 already glossed, not counted) on this computer…"). Every press that ended, whole or stopped,
   keeps its pace from its own task record, whether or not a page watched it (`_pace_from_presses`).
 - **Which way it was made** (`store_gloss`): `alone`, no translator at all; `measured`, every sentence made by the two
   translators' line (`glossing.line_for` joint), which writes each chunk's doubt record. "translator" among the

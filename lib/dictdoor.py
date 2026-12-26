@@ -1037,14 +1037,14 @@ def gloss_estimate(code, eid, to, keys=None, again=False, cites=False):
     if not kept:
         return dict(out, seconds=None, basis="none", ask=True, say=(
             "Parseh has not timed glossing %s into %s on this computer yet: %d %s, and the time left is said once "
-            "the first are glossed%s." % (languages.get_or_default(lang).name, languages.get_or_default(to).name, n, noun,
-                                       also)))
+            "the first are glossed." % (languages.get_or_default(lang).name, languages.get_or_default(to).name, n,
+                                     noun + also)))
     seconds = kept["s_per_word"] * words
     per = glossjob.write_cost(languages.get_or_default(lang).code, to)
     if per:
         seconds = max(seconds, per * n)        # a writing model's own seconds, at least once a sentence
     return dict(out, seconds=round(seconds, 1), basis="earlier", ask=seconds > ASK_ABOVE, say=(
-        "%s for %d %s on this computer, with what is installed (as the last gloss went)%s." % (
+        "%s for %d %s%s on this computer, with what is installed (as the last gloss went)." % (
             glossjob.duration(seconds).capitalize(), n, noun, also)))
 
 
