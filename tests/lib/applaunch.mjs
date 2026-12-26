@@ -20,6 +20,7 @@
      await dev.pair()            paired with the partner by its payload (needs partner: true)
      dev.setFree(bytes)          what ParsehApp.freeSpace() answers (16 GB by default)
      dev.partnerAway() / dev.partnerBack()  SIGSTOP / SIGCONT
+     await dev.addComputer('computer-b')  another computer beside the partner (b.port, b.post, b.away, b.back, b.stop)
      dev.limitsLog()             what the device's server ran or was refused (tests/app_limits.py)
      dev.calls                   every call made to the bridge stand-in, in order
      await dev.close()           everything stopped, and the run's folder removed unless keep: true
@@ -190,24 +191,42 @@ export async function startDevice(opts = {}) {
   say('starting the device on ' + dev.base + (o.limits ? ', under a device\'s limits' : ', limits OFF'));
   await dev.server.start();
 
-  // the partner: a computer, over TLS, send and accept on
+  // A COMPUTER beside the device (tests/app_device.py partner), over TLS, send and accept on, in <run>/<name>/, with
+  // the environment of a computer (no app mode, no device limits); `env` adds to it
+  const computers = [];
+  async function computer(name, label, env = {}) {
+    const cenv = {...Deno.env.toObject()};
+    for (const k of Object.keys(cenv)) if (/^(PARSEH_APP|APPDEV_)/.test(k)) delete cenv[k];
+    delete cenv.PARSEH_LAUNCHER;
+    Object.assign(cenv, env);
+    const port = freePort(), folder = run + '/' + name;
+    const post = async (route, body = {}) =>
+      JSON.parse(await py(['tests/app_device.py', 'post', 'https', String(port), route, JSON.stringify(body)]));
+    const server = new Server(label, ['tests/app_device.py', 'partner', folder, String(port)], cenv, run + '/' + name + '.log',
+                              async () => (await post('/settings/api/devices/state')).status === 200);
+    say('starting ' + label + ' (a computer) on https://127.0.0.1:' + port);
+    await server.start();
+    computers.push(server);
+    return {name, port, base: 'https://127.0.0.1:' + port, tree: folder, server, post,
+            away: () => server.signal('SIGSTOP'), back: () => server.signal('SIGCONT'), stop: sig => server.stop(sig)};
+  }
+  // the partner: the first such computer (partnerEnv: its own environment, as a suite needs it)
   if (o.partner) {
-    const penv = {...Deno.env.toObject()};
-    for (const k of Object.keys(penv)) if (/^(PARSEH_APP|APPDEV_)/.test(k)) delete penv[k];
-    delete penv.PARSEH_LAUNCHER;
-    if (o.partnerEnv) Object.assign(penv, o.partnerEnv);   // the computer's own environment, as a suite needs it
-    dev.partnerPort = freePort();
-    dev.partner = new Server('the partner', ['tests/app_device.py', 'partner', run + '/partner',
-                             String(dev.partnerPort)], penv, run + '/partner.log',
-                             async () => (await partnerPost('/settings/api/devices/state')).status === 200);
-    say('starting the partner (a computer) on https://127.0.0.1:' + dev.partnerPort);
-    await dev.partner.start();
+    const c = await computer('partner', 'the partner', o.partnerEnv || {});
+    dev.partner = c.server;
+    dev.partnerPort = c.port;
+    dev.partnerPost = c.post;
   }
-  async function partnerPost(route, body = {}) {
-    return JSON.parse(await py(['tests/app_device.py', 'post', 'https', String(dev.partnerPort), route,
-                                JSON.stringify(body)]));
-  }
-  dev.partnerPost = partnerPost;
+  const partnerPost = (route, body = {}) => dev.partnerPost(route, body);
+  /* ANOTHER COMPUTER, a second partner (tests/devices_sync_outcome.mjs: computer B beside A):
+       const b = await dev.addComputer('computer-b', {env})   b.port, b.base, b.tree, await b.post(route, body)
+       b.away() / b.back()   SIGSTOP / SIGCONT        await b.stop()   (dev.close() stops it too)
+     Not paired with anything: the suite pairs it, as a person would. */
+  dev.addComputer = (name, {env = {}} = {}) => {
+    if (!/^[a-z0-9-]+$/.test(name) || ['device', 'partner', 'downloads'].includes(name))
+      throw Error('addComputer: a plain folder name of its own, not ' + JSON.stringify(name));
+    return computer(name, name, env);
+  };
   dev.devicePost = async (route, body = {}) => {
     const r = await fetch(dev.base + route, {method: 'POST', body: JSON.stringify(body),
       headers: {'Content-Type': 'application/json', Cookie: 'parseh_app_key=' + dev.key}});
@@ -532,7 +551,7 @@ export async function startDevice(opts = {}) {
   dev.close = async () => {
     try { if (dev.ownBrowser) await dev.browser.close(); else await dev.page.context().close(); } catch (_) {}
     await dev.server.stop();
-    if (dev.partner) await dev.partner.stop();
+    for (const c of computers) await c.stop();
     if (!o.keep) await Deno.remove(run, {recursive: true}).catch(() => {});
   };
   return dev;

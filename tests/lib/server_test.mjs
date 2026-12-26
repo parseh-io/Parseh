@@ -201,4 +201,139 @@ Deno.test('the real hub: tests/cardkit_harness.py on a port it bound itself', as
   } finally { await s.stop(); }
 });
 
+// ---- lane 2 (a0.8.7 tests rework): a given port, a restart on the same port, pause/resume, stdout not piped, a program
+const getText = async (base, path = '/') => (await (await fetch(base + path)).text());
+
+Deno.test('a restart starts the server again on the SAME port, over the same tree, the log kept', async () => {
+  const s = await S.startServer({harness: PLAIN, args: ['{tree}', '{port}'], guard: false});
+  try {
+    const port = s.port, pid = s.proc.pid;
+    await Deno.writeTextFile(s.tree + '/kept.txt', 'k');
+    await s.restart();
+    assertEquals(s.port, port, 'the same port');
+    assertEquals(s.proc.pid !== pid, true, 'a new process');
+    assertEquals(await getText(s.base), `tree=${s.tree} port=${port}`, 'it answers, over the same tree, on the same port');
+    assertEquals(await exists(s.tree + '/kept.txt'), true, 'what the suite wrote in the tree is kept');
+    await s.restart({signal: 'SIGKILL'});
+    assertEquals([s.port, await getText(s.base)], [port, `tree=${s.tree} port=${port}`], 'after a SIGKILL too');
+    assertMatch(s.log(), /restarted on \d+ after SIGKILL/);
+  } finally { await s.stop(); }
+  assertEquals(await exists(s.tree), false, 'the tree removed at the end');
+});
+
+Deno.test('a READY harness cannot be restarted on its port: said, not tried', async () => {
+  const s = await S.startServer({harness: READYH, ready: 'READY', guard: false});
+  try { await assertRejects(() => s.restart(), /READY harness binds its own port/); }
+  finally { await s.stop(); }
+});
+
+Deno.test('a given port: the server binds that port; the owner\'s and the low ones are refused before anything starts', async () => {
+  // a port the system chose a moment ago, let go: the closest a test can come to "a port the suite knows is free"
+  const a = await S.startServer({harness: PLAIN, args: ['{tree}', '{port}'], guard: false});
+  const p = a.port;
+  await a.stop();
+  const s = await S.startServer({harness: PLAIN, args: ['{tree}', '{port}'], guard: false, port: p});
+  try { assertEquals([s.port, await getText(s.base)], [p, `tree=${s.tree} port=${p}`], 'bound on the port given'); }
+  finally { await s.stop(); }
+  for (const bad of [7654, 7655, 80, 0, 70000])
+    await assertRejects(() => S.startServer({harness: PLAIN, args: ['{tree}', '{port}'], guard: false, port: bad}), /not a port a test server may be given/);
+});
+
+Deno.test('a given port already taken: a clear failure, with the log', async () => {
+  const a = await S.startServer({harness: PLAIN, args: ['{tree}', '{port}'], guard: false});
+  try {
+    await assertRejects(() => S.startServer({harness: PLAIN, args: ['{tree}', '{port}'], guard: false, port: a.port, ms: 10000}),
+                        new RegExp(`ended \\(code \\d+\\) before it bound port ${a.port}[\\s\\S]*Address already in use`));
+  } finally { await a.stop(); }
+});
+
+Deno.test('pause and resume: a paused server answers nothing; back, it answers; stop() ends a paused one', async () => {
+  const s = await S.startServer({harness: PLAIN, args: ['{tree}', '{port}'], guard: false});
+  try {
+    s.pause();
+    const c = new AbortController(), t = setTimeout(() => c.abort(), 700);
+    const r = await fetch(s.base + '/', {signal: c.signal}).then(x => x.text(), e => 'no answer: ' + e.name);
+    clearTimeout(t);
+    assertEquals(r, 'no answer: AbortError', 'paused: no answer in 0.7 s');
+    s.resume();
+    assertEquals(await getText(s.base), `tree=${s.tree} port=${s.port}`, 'resumed: it answers');
+    s.pause();
+  } finally {
+    const t0 = Date.now();
+    await s.stop();
+    assertEquals(Date.now() - t0 < 4500, true, 'stop() of a paused server lets it go and ends it with SIGTERM, not the 5-s SIGKILL');
+  }
+});
+
+Deno.test("stdout 'null': the server's stdout is not piped, its stderr still in the log; a READY harness refuses it", async () => {
+  const LOUD = HERE + '/loud_harness.py';
+  await Deno.writeTextFile(LOUD, `import http.server, sys
+port = int(sys.argv[1])
+class H(http.server.BaseHTTPRequestHandler):
+    def do_GET(self):
+        sys.stdout.write('x' * 100000); sys.stdout.flush()      # more than a pipe holds: piped and unread, this would hang
+        self.send_response(200); self.send_header('Content-Length', '2'); self.end_headers(); self.wfile.write(b'ok')
+    def log_message(self, *a): pass
+print('to stderr', file=sys.stderr, flush=True)
+http.server.ThreadingHTTPServer(('127.0.0.1', port), H).serve_forever()
+`);
+  const s = await S.startServer({harness: LOUD, args: ['{port}'], guard: false, stdout: 'null'});
+  try {
+    let piped = true;
+    try { s.proc.stdout; } catch (_) { piped = false; }   // Deno throws on a stdout it was told not to pipe
+    assertEquals(piped, false, 'no stdout pipe');
+    for (let i = 0; i < 3; i++) assertEquals(await getText(s.base), 'ok', 'it answers, its stdout going nowhere');
+    assertMatch(s.log(), /to stderr/);
+    assertEquals(/xxxx/.test(s.log()), false, 'nothing of its stdout in the log');
+  } finally { await s.stop(); }
+  await assertRejects(() => S.startServer({harness: READYH, ready: 'READY', guard: false, stdout: 'null'}), /cannot be 'null'/);
+  await assertRejects(() => S.startServer({harness: PLAIN, guard: false, stdout: 'inherit'}), /stdout is 'piped' or 'null'/);
+});
+
+Deno.test('a program given as its source runs as a harness: "{tree}" and "{port}" filled, its file in the work folder', async () => {
+  const src = await Deno.readTextFile(PLAIN);
+  const s = await S.startServer({program: src, args: ['{tree}', '{port}'], guard: false});
+  try {
+    assertEquals(await getText(s.base), `tree=${s.tree} port=${s.port}`, 'the inline program serves');
+    assertEquals(await exists(s.tree + '/made-here.txt'), true, 'over the tree');
+    await s.restart();
+    assertEquals(await getText(s.base), `tree=${s.tree} port=${s.port}`, 'and restarts like a harness');
+  } finally { await s.stop(); }
+  await assertRejects(() => S.startServer({guard: false}), /a harness or a program/);
+  await assertRejects(() => S.startServer({harness: PLAIN, program: src, guard: false}), /a harness or a program/);
+});
+
+Deno.test('the app launcher: a second computer beside the partner, its own folder and port, away and back, stopped by close()', async () => {
+  const { startDevice } = await import('./applaunch.mjs');
+  const dev = await startDevice({tree: 'empty', partner: true, form: 'phone', headless: true});
+  let b = null;
+  try {
+    b = await dev.addComputer('computer-b');
+    assertEquals(b.port !== dev.partnerPort && b.port !== dev.port, true, 'a port of its own');
+    assertEquals(b.tree, dev.run + '/computer-b', 'its folder in the run');
+    assertEquals((await b.post('/settings/api/devices/state')).status, 200, 'it answers as a computer');
+    assertEquals((await dev.partnerPost('/settings/api/devices/state')).status, 200, 'the partner still answers');
+    // what comes back on its port to a line of plain text (a TLS server answers it at once: an alert, or it closes)
+    const reply = async () => {
+      const conn = await Deno.connect({hostname: '127.0.0.1', port: b.port});
+      try {
+        await conn.write(new TextEncoder().encode('GET / HTTP/1.0\r\n\r\n'));
+        let t;
+        const got = await Promise.race([conn.read(new Uint8Array(64)).then(n => n === null ? 'closed' : 'answered', () => 'closed'),
+                                        new Promise(r => { t = setTimeout(() => r('nothing'), 1500); })]);
+        clearTimeout(t);
+        return got;
+      } finally { try { conn.close(); } catch (_) { /* closed */ } }
+    };
+    assertEquals((await reply()) !== 'nothing', true, 'there: its port answers at once');
+    b.away();
+    assertEquals(await reply(), 'nothing', 'away (SIGSTOP): nothing comes back in 1.5 s');
+    b.back();
+    assertEquals((await b.post('/settings/api/devices/state')).status, 200, 'back (SIGCONT): it answers');
+    for (const bad of ['partner', 'device', '../x', 'B'])
+      await assertRejects(() => Promise.resolve().then(() => dev.addComputer(bad)), /a plain folder name/);
+  } finally { await dev.close(); }
+  assertEquals(b && b.server.exited, true, 'close() stopped the second computer too');
+});
+
 Deno.test('cleanup', async () => { await Deno.remove(HERE, {recursive: true}); });
