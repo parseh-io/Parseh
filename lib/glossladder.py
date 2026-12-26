@@ -161,11 +161,7 @@ def wanted(code, gloss, variety, have, steps):
     # THE SERVER TRANSLATORS TO GET, BY NAME (needs' translators.fetch, in its order, as many as are short): one
     # getmodel each; their names and sizes are the translators' own rows.  Never counted any other way.
     t = n.get("translators") or {}
-    fetch = list(t.get("fetch") or [])
-    # a row measured WITH a translator on the line that wants none beside it (ca->en: the old line, one translator):
-    # needs' fetch is empty, its parts say the translator is missing; the first of needs' own providers is got
-    if not fetch and not t.get("have") and any(p["part"] == "translator" and not p.get("have") for p in n.get("parts") or []):
-        fetch = list(t.get("providers") or [])[:1]
+    fetch = list(t.get("fetch") or [])        # on the old line too, where the row names a translator (core 78a44f4e)
     for pid in fetch:
         name, size = _translator_said(code, gloss, pid)
         get.append({"level": "translator", "label": "the translator %s" % name, "size": size, "provider": pid,
