@@ -2,7 +2,7 @@
 title: The Dictionary door
 linkTitle: Dictionary door
 weight: 2
-description: The Dictionary door on the home page — every dictionary installed for a language, searched each in its own right; and a word opened with its sentence, read as the sentence reads it.
+description: The Dictionary door on the home page — every dictionary installed for a language, searched each in its own right; an entry translated and glossed by Parseh on request; a word opened with its sentence, read as the sentence reads it; and online dictionaries, asked only when you press.
 ---
 
 The **Dictionary** door on the home page opens the dictionaries this
@@ -37,3 +37,54 @@ under the search box with the word marked, so the door can tell *tu parti*
 
 Nothing of the sentence leaves your computer. An online dictionary, such
 as Dehkhoda, is opened with the word alone.
+
+## Translating and glossing an entry
+
+Every entry has two buttons, each with a job of its own. You find them on
+the entry's page and on its card in the results. A card works on the sense
+it shows, and **All 56 senses** (or however many there are) opens the whole
+entry. What you do on a card is shown on the entry's page, and the other
+way round.
+
+![The Persian Wiktionary's کتاب on the result page, its first sense translated and glossed by Parseh in place, with All 3 senses beside the two buttons](shots/dictionary-door-card.png)
+
+- **Translate.** Each definition and example is translated by a translator
+  installed for the pair, and shown under the original as a machine's
+  translation, with the translator's name. Each text is translated from the
+  language it is written in. The English definitions of the
+  English–Persian dictionary are translated from English, or not at all
+  when you read English. Where no translator is installed, the button says
+  so and leads to [Reading help](reading-help.md).
+- **Gloss with Parseh.** Each definition and example is glossed by
+  [Parseh's own engine](../books/glossing-with-parseh.md), chunk by chunk,
+  as a book is. Nothing is glossed before you press. A gloss is kept, and
+  **Gloss again** appears where what is installed now would do better.
+- **A press does at most 40.** A long entry is done over several presses:
+  the button says how many are left.
+- **On another device.** A device with no translator for the pair offers
+  **Send to** a paired computer: the translations come back to the page.
+  **Gloss with Parseh** always sends the work to a paired computer, and the
+  glosses arrive with the next sync. **Settings → Devices** pairs a computer
+  and turns on the sending of jobs.
+
+## Have an LLM review it
+
+Where Parseh was not sure of some of an entry's gloss, its page offers
+**Have an LLM review it**. The dialog is the one a book, a video and a short
+text have. Parseh prepares a folder of the doubtful passages for an AI
+assistant of yours, and never starts the assistant itself. When the
+assistant has written its answers, **Take the answers in** checks each and
+lists every change it made, each with **Take back**. It is done on the
+computer: on another device the dialog says so. An entry of a dictionary
+that may only be shown whole (the Chinese Ministry's) is never reviewed.
+
+## Online dictionaries
+
+The switch **Look words up in online dictionaries**, on the door's home
+page, is on unless you turn it off. Each online dictionary of the language
+is then a section of its own, after the installed ones. Nothing is asked
+before you press **Look up … in …** (the word and the dictionary), and what came back is kept on this
+computer, with the day it was asked. Persian's
+[Dehkhoda](../videos/firefox-link.md#dehkhoda-pages-for-the-dictionary-door)
+is read in your own browser, through the Parseh link extension. Off, no
+online section is shown, and nothing leaves your computer.
