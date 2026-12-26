@@ -1174,10 +1174,24 @@ class TheLookupIsChosenPerLanguage(Own):
         # a0.8.7: French, German, Italian and Turkish, by the four-way reads of 12-25 (Turkish by seed 1232); Spanish and
         # Catalan by the read of seed 1233 (tools/lookup/state/<code>.record.json;
         # tests/test_lookup_by_language.py holds each row to its record); every other language off
+        # Turkish ON ONLY WHERE ITS ANALYZER IS INSTALLED (the coordinator's ruling of 12-26: without it the new
+        # lookup loses KeNet's sen for senin, ben for benim, which the established one gave)
+        import analyzer
         import languages
         for code, L in languages.LANGS.items():
             self.assertEqual(L.new_lookup, code in ("fr", "de", "it", "tr", "es", "ca"), code)
-            self.assertEqual(resolve.new_lookup(code), code in ("fr", "de", "it", "tr", "es", "ca"), code)
+            self.assertEqual(resolve.new_lookup(code), code in ("fr", "de", "it", "es", "ca"), code)   # no analyzer
+            self.assertEqual(resolve.default_rule(code), "with analyzer" if code == "tr" else
+                             "on" if code in ("fr", "de", "it", "es", "ca") else "off", code)
+        with mock.patch.object(analyzer, "available", side_effect=lambda code, *a, **k: code == "tr"):
+            self.assertTrue(resolve.new_lookup("tr"))
+            self.assertEqual(resolve.default_lookup("tr"), "new")
+
+    def test_a_choice_overrules_the_analyzer_rule(self):
+        import prefs
+        self.assertFalse(resolve.new_lookup("tr"))                 # no analyzer here
+        prefs.set_settings({"dict_lookup:tr": {"v": "new"}}, "test")
+        self.assertTrue(resolve.new_lookup("tr"))
 
     def test_a_language_switched_on_takes_the_resolver_and_its_neighbour_does_not(self):
         import prefs
@@ -1207,6 +1221,10 @@ class TheLookupIsChosenPerLanguage(Own):
         self.assertEqual(got["fa"], (True, "new"))
         self.assertEqual(got["ar"], (True, "established"))
         self.assertEqual(got["en"], (False, "established"))
+        rule = {L["code"]: L["lookup_rule"] for L in appsettings.levels()["languages"]}
+        self.assertEqual(rule["tr"], {"rule": "with analyzer", "default": "established"})    # no analyzer here
+        self.assertEqual(rule["fr"], {"rule": "on", "default": "new"})
+        self.assertEqual(rule["fa"], {"rule": "off", "default": "established"})
 
     def test_only_the_two_values_are_kept(self):
         import prefs

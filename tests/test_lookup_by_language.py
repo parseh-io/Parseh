@@ -18,6 +18,10 @@ import json
 import os
 import unittest
 
+# a row's "new_lookup": true (on), "with analyzer" (on only where the language's analyzer is installed: the
+# coordinator's ruling of 12-26, a language whose new lookup is weaker without its analyzer), else off
+DEFAULT = {True: "on", "with analyzer": "with analyzer"}
+ON = (True, "with analyzer")
 ROOT = os.path.dirname(os.path.dirname(os.path.realpath(__file__)))
 STATE = os.path.join(ROOT, "tools", "lookup", "state")
 
@@ -39,7 +43,7 @@ class EveryLanguageHasARecord(unittest.TestCase):
             self.assertTrue(os.path.exists(os.path.join(STATE, "%s.record.json" % code)), code)
             r = record(code)
             self.assertEqual(r["code"], code)
-            self.assertEqual(r["default"], "on" if row.get("new_lookup") is True else "off", code)
+            self.assertEqual(r["default"], DEFAULT.get(row.get("new_lookup"), "off"), code)
             for k in ("choice", "rule", "next"):
                 self.assertTrue(r.get(k), (code, k))
 
@@ -82,7 +86,7 @@ class EveryLanguageHasARecord(unittest.TestCase):
 
     def test_a_language_on_by_default_has_a_passing_measure(self):
         for code, row in self.rows.items():
-            if row.get("new_lookup") is not True:
+            if row.get("new_lookup") not in ON:
                 continue
             r = record(code)
             ms = r["measures"]
@@ -103,7 +107,7 @@ class EveryLanguageHasARecord(unittest.TestCase):
         for code, row in self.rows.items():
             four = [m for m in record(code)["measures"] if "paths" in m]
             if four and not four[-1]["passes"]:
-                self.assertIsNot(row.get("new_lookup"), True, code)
+                self.assertNotIn(row.get("new_lookup"), ON, code)
 
 
 if __name__ == "__main__":

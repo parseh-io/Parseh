@@ -248,7 +248,10 @@ class Lang:
         # (the word line), or nothing -- a language added without the key has none
         # the new dictionary lookup (lib/resolve.py) by DEFAULT for this language: off unless its row says so, and a
         # person may choose either in Settings (prefs dict_lookup:<code>; docs/lookup-by-language.md)
-        self.new_lookup = d.get("new_lookup") is True
+        # "with analyzer": on only where the language's analyzer is installed (the coordinator's ruling of 12-26: a
+        # language whose new lookup is weaker without its analyzer than the established one; resolve.new_lookup)
+        self.new_lookup = d.get("new_lookup") is True or d.get("new_lookup") == "with analyzer"
+        self.new_lookup_needs_analyzer = d.get("new_lookup") == "with analyzer"
         an = d.get("analysis") or {}
         self.analysis = {"morphology": an.get("morphology") or None, "syntax": an.get("syntax") or None}
         # one example per kind, in the language itself: what a row of the lookup

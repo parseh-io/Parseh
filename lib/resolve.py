@@ -68,8 +68,31 @@ def new_lookup(code):
         chose = ""
     if chose:
         return chose == "new"
+    return default_lookup(base) == "new"
+
+
+def default_lookup(code):
+    """The language's default, by its row: "new", "established", or -- a row "with analyzer" whose analyzer is not
+    installed -- "established" too.  default_rule(code) says which rule it is ("on", "off", "with analyzer")."""
+    base = (code or "").split("-")[0].split(".")[0]
     L = languages.LANGS.get(base)
-    return bool(L is not None and getattr(L, "new_lookup", False))
+    if L is None or not getattr(L, "new_lookup", False):
+        return "established"
+    if getattr(L, "new_lookup_needs_analyzer", False):
+        try:
+            import analyzer
+            return "new" if analyzer.available(base) else "established"
+        except Exception:       # noqa: BLE001
+            return "established"
+    return "new"
+
+
+def default_rule(code):
+    """The rule of the language's row: "on", "off", or "with analyzer" (on only where its analyzer is installed)."""
+    L = languages.LANGS.get((code or "").split("-")[0].split(".")[0])
+    if L is None or not getattr(L, "new_lookup", False):
+        return "off"
+    return "with analyzer" if getattr(L, "new_lookup_needs_analyzer", False) else "on"
 
 
 class reader:
