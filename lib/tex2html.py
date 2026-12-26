@@ -1312,7 +1312,8 @@ header #lookupset{font:inherit;font-size:12.5px;color:var(--dim);
   text-decoration:none;border:1px dashed var(--rule);border-radius:7px;
   padding:4px 9px;white-space:nowrap}
 header #lookupset:hover{color:var(--accent);border-color:var(--accent)}
-#cloud .dict{max-height:44vh;overflow-y:auto}
+/* THE PANEL GROWS TO THE WINDOW, THEN SCROLLS (a0.8.7, the browser-tests lane's mt_choice): a fixed 44vh held the panel short of the room it had, so whatever a0.8.7 added above the machine's reading pushed the reading and its credit past the panel's scroll edge at 1280x900.  The placing (placeCloud) cuts the panel to the room on its side; this is only the backstop for a cloud not placed yet. */
+#cloud .dict{max-height:calc(100vh - 32px);overflow-y:auto}
 #cloud .dwait{color:var(--faint);font-style:italic}
 #cloud .mkrow{margin-top:6px;padding-top:6px;border-top:1px solid var(--rule)}
 #cloud .mkcard,#cloud .mkcopy,#cloud .mkedit{font:inherit;font-size:11.5px;color:var(--dim);
@@ -5763,6 +5764,14 @@ function scheduleClose() {
   clearTimeout(hideTimer);
   hideTimer = setTimeout(closeCloud, 120);
 }
+// ESCAPE CLOSES THE WORD'S CLOUD (a0.8.7): its panel grows to the window and may cover the top bars; a sheet or a
+// dialog over the page takes the key first (each prevents it), and a field being typed in keeps it
+document.addEventListener('keydown', e => {
+  if (e.key !== 'Escape' || e.defaultPrevented || cloud.hidden) return;
+  const t = e.target;
+  if (t && (t.isContentEditable || /^(input|textarea|select)$/i.test(t.tagName || ''))) return;
+  e.preventDefault(); closeCloud();
+});
 cloud.addEventListener('mouseenter', () => clearTimeout(hideTimer));
 // the close is the mouse's, as the open is: after a finger's tap a browser puts the mouse back where it last was and
 // sends a mouseout from there, which once closed the finger's cloud 120 ms after it opened (a0.8.7)

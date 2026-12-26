@@ -3254,6 +3254,14 @@
     if (!cloudFor || !cloudCtx || editing || dsheet) return;
     fillCloud(cloudCtx.ch); placeCloud(cloudFor);
   }
+  // ESCAPE CLOSES THE WORD'S CLOUD (a0.8.7): its panel grows to the window and may cover the top bars; a sheet or a
+  // dialog over the page takes the key first (each prevents it), a phrase being written keeps its own Esc (closeEditor)
+  document.addEventListener('keydown', function (e) {
+    if (e.key !== 'Escape' || e.defaultPrevented || cloud.hidden || editing) return;
+    var t = e.target;
+    if (t && (t.isContentEditable || /^(input|textarea|select)$/i.test(t.tagName || ''))) return;
+    e.preventDefault(); closeCloud();
+  });
   function closeCloud() {
     // while a phrase is being written only ✕ and Esc close the cloud: a
     // pointer wandering off the form, or a click on the video, must not
