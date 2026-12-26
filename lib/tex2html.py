@@ -1882,10 +1882,11 @@ li:focus-visible > .olr{outline:2px solid var(--accent);outline-offset:-2px}
 #rgbox .nrow button[hidden]{display:none}
 /* the count sits on the button's corner, outside the row's width: inside, it sent the header to a third row and the
    page down with it, at every job's start and end */
+#rgn .rgnjob{font-size:11px;color:var(--accent);margin-inline-start:4px}
 html:not([data-mode=mobile]) header #rgn{position:relative}
-html:not([data-mode=mobile]) #rgn .rgnjob{position:absolute;top:-8px;right:-4px;font-size:11px;line-height:1.3;padding:0 5px;
+html:not([data-mode=mobile]) #rgn .rgnjob{position:absolute;top:-8px;right:-4px;margin:0;line-height:1.3;padding:0 5px;
   border-radius:8px;background:var(--accent);color:var(--accent-fg);pointer-events:none}
-#rgn .rgnjob:empty{display:none}
+#rgn .rgnjob:empty,#editmsg:empty{display:none}   /* an empty message is no gap in a full row either */
 #rgoutrow{margin-top:6px}
 /* the report: the three counts, then a list for each thing that did not go
    in as asked, each folded to its heading once it is long */
@@ -9461,6 +9462,7 @@ function rgOwnDraw() {
     : RGOWN.nothing ? 'nothing in this stretch needs glossing: tick re-gloss to have it glossed again'
     : !RGOWN.here ? 'sent to a computer of yours that has what this language needs' : '';
   $('#rgowngo').textContent = RGOWN.here || !RGOWN.sends ? 'gloss with Parseh' : 'send to a computer…';
+  if ($('#rgowngoname')) $('#rgowngoname').textContent = $('#rgowngo').textContent;
   // THE LEAD SAYS WHO GLOSSES (a0.8.7), as the player's does (rgownnote): a device sends the stretch to a computer of
   // its owner's, and the sheet said "Parseh writes the glosses itself, on this computer" there
   const lead = $('#rgownlead');
@@ -9587,7 +9589,8 @@ $('#rgownclose').onclick = () => rgOwnAct('close');
 rgOwnLoad().then(() => {
   if (location.hash !== '#parseh-gloss') return;
   history.replaceState(null, '', location.pathname + location.search);
-  if (!RGOWN.on || !$('#rgn') || $('#rgn').offsetParent === null) return;
+  // (in the app the door is the ⚙'s row and the header's button is not drawn: lib/parseh.js, lib/mobile.css)
+  if (!RGOWN.on || !$('#rgn') || (rgDevice() ? !document.documentElement.classList.contains('m-gloss-own') : $('#rgn').offsetParent === null)) return;
   RGOWN.asked = 'own';
   rgOpen(true, null, false);
   rgWay('own', true);
@@ -11417,8 +11420,8 @@ def chunk_editor(dir_attrs):
         out, and listed.</div>
       <div class="anote rg-own" hidden>Whole sentences are glossed, each divided into its chunks as
         it is now: Parseh fills them and does not cut or join them. A paragraph folded away
-        is left out. What is glossed is the stretch picked <b>when you press gloss with
-        Parseh</b>.</div>
+        is left out. What is glossed is the stretch picked <b>when you press
+        <span id="rgowngoname">gloss with Parseh</span></b>.</div>
     </div></div>
   <div class="arow"><span class="alab">what</span>
     <div class="actl">

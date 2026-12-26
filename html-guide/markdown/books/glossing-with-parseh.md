@@ -61,6 +61,10 @@ and the two checkboxes mean the same
 ([The two checkboxes](glossing-with-an-llm.md#the-two-checkboxes)): with
 neither ticked it fills only the chunks nobody has glossed.
 
+In the app the sheet is **Gloss a stretch** in the ⚙'s first theme, beside
+**Names**, where a paired computer can gloss the language: its button is
+**send to a computer…**, and the same stretch sent twice is one job.
+
 ![The sheet gloss a stretch on Parseh itself: a stretch of 16 subparagraphs picked, re-gloss ticked, the sentence that says what Parseh has for Persian → English with links to Reading help, Linguistic analysis and Models, and the estimate “About a minute for 16 sentences on this computer”](shots/glossing-parseh-sheet.png)
 
 **How long, before it starts.** Once a stretch is picked, the sheet says

@@ -8803,6 +8803,10 @@ class Handler(SimpleHTTPRequestHandler):
                 if not syncjobs.switches()["send"]:
                     return self.send_json({"ok": False, "error": why}, 409)
                 unit = syncjobs.book_unit(where) if surface == "book" else syncjobs.video_unit(where)
+                # the same stretch, sent already and not ended: that job, never a second one doing the same work
+                was = syncjobs.latest_asked("gloss", **args)
+                if was and was.get("unit") == unit and was.get("state") in syncjobs.OPEN:
+                    return self.send_json({"ok": True, "lent": True, "job": was}, 202)
                 return self._lend("gloss", args, why, self._glossjob_title(surface, where, first, last), unit, body)
             try:
                 tid = glossjob.start(surface, where, first, last, mode)

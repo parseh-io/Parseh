@@ -11,6 +11,8 @@ import { startServer } from './lib/server.mjs';
 //  b) the names page: a change that cannot be made is said in its row; the question found again after a reload
 //     says nothing false
 //  c) the review dialog: a number typed chooses its own way; a part can be had, said where none is picked
+//  e) the app, a paired computer that can gloss (--partner): "gloss a stretch" a row of the ⚙ and the bar one line; the
+//     same stretch never sent twice; the player's panel clear of the captions, upright and sideways
 //  d) with real dictionaries (READUI_DATA, a folder holding dict/; skipped without): the written entries in the
 //     reader's and the player's chunk editor and in the app's "Look it up"; the panel over the page's first line
 const ROOT = Deno.env.get('UIREAD_ROOT') || await Deno.realPath(new URL('..', import.meta.url));
@@ -31,8 +33,8 @@ const build = (book, video, blank) => async tree => {
 };
 const browser = await chromium.launch({executablePath: Deno.env.get('CHROME_BIN') || undefined});
 const errors = [];
-async function open(base, path, {w = 1280, dark = false, app = false} = {}) {
-  const ctx = await browser.newContext({viewport: {width: w, height: w < 600 ? 844 : 900}, colorScheme: dark ? 'dark' : 'light', serviceWorkers: 'block',
+async function open(base, path, {w = 1280, h, dark = false, app = false} = {}) {
+  const ctx = await browser.newContext({viewport: {width: w, height: h || (w < 600 ? 844 : 900)}, colorScheme: dark ? 'dark' : 'light', serviceWorkers: 'block',
                                         ...(w < 600 ? {isMobile: true, hasTouch: true} : {})});
   await ctx.route(/^https?:\/\/(?!127\.0\.0\.1[:/])/, r => r.abort());
   if (app) await ctx.addCookies([{name: 'parseh_app_key', value: KEY, url: base}]);
@@ -112,6 +114,49 @@ async function namesPart() {
 // one after another where they share the tree: a book has one job
 await Promise.all([part('the book', () => jobPart('book').then(() => part('the names page', namesPart))), part('the video', () => jobPart('video'))]);
 await S.stop();
+
+// e) a device that sends the job
+const P = await startServer({root: ROOT, harness: ROOT + '/tests/glossjob_harness.py', ready: '/__version', args: ['serve', '{tree}', '{port}', '--fake=0.4', '--app', '--partner'], guard: false,
+  build: async t => { await build('persian/names-fa', 'persian/fA6bK2mQ8sT')(t); await Deno.mkdir(t + '/config', {recursive: true});
+                      await Deno.writeTextFile(t + '/config/fake-partner.json', JSON.stringify([{name: 'Study computer', can: true, levels: ['dictionary']}])); }});
+async function appJob(kind, w, h) {
+  const p = await open(P.base, kind === 'book' ? BOOK + '/reader/' : '/youtube/v/fA6bK2mQ8sT/', {w, h, app: true, dark: w < 600});
+  const t = `app ${w} ${kind}`;
+  await onPage(p, () => document.documentElement.classList.contains('m-gloss-own') && document.querySelector('.dk-bar-gear'), null, t + ': a computer of the person\'s can gloss it');
+  check(await headH(p) <= 61, `${t}: the header is one line (${await headH(p)})`);
+  await p.click('.dk-bar-gear');
+  const row = p.getByRole('button', {name: 'Gloss a stretch', exact: true}).filter({visible: true}).first(), theme = p.getByText(/^(Levels|Watching) & reading$/).filter({visible: true}).first();
+  await theme.waitFor();
+  if (!(await row.isVisible())) await theme.click();
+  await row.click();
+  if (kind === 'book') await p.locator('#rgbox .oltree > li.ol-ch > .olr').first().click();
+  else {
+    await p.waitForSelector('#rgpanel:not([hidden])');
+    // the page at its end, the last caption is clear of the panel: beside it, or above it
+    const clear = async () => { await p.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight)); return await p.evaluate(() => {
+      const r = document.querySelector('#rgpanel').getBoundingClientRect(), b = [...document.querySelectorAll('#segs .seg')].pop().getBoundingClientRect();
+      return b.left >= r.right || b.bottom <= r.top; }); };
+    check(await until(clear, t + ': the last caption clear of the panel').then(() => true, () => false), `${t}: no caption has to stay under the panel`);
+    await p.evaluate(() => window.scrollTo(0, 0));
+    const s = p.locator('#segs .seg'); await s.nth(0).click({position: {x: 5, y: 5}}); await s.nth(1).click({position: {x: 5, y: 5}});
+    check(await p.evaluate(() => { const e = document.querySelector('#rgto'); return e.scrollWidth <= e.clientWidth; }), t + ': the caption picked is said whole');
+  }
+  if (kind === 'book') eq(await label(p, '#rgowngoname'), await label(p, '#rgowngo'), t + ': its help names the button by its name here');
+  await p.click('#rgowngo');
+  const send = p.getByRole('button', {name: /send to study computer/i});
+  if (w < 600) { await send.click(); }
+  await until(async () => /^Sent/.test(await p.textContent('#rgownline')), t + ': sent, and said');
+  if (w < 600) { await p.click('#rgowngo'); await until(async () => /^Sent/.test(await p.textContent('#rgownline')), t + ': pressed again');  }
+  await shot(p, `app-${w}-${kind}`);
+  await p.context().close();
+}
+await Promise.all([part('the book in the app', async () => { await appJob('book', 390); await appJob('book', 844, 390); }),
+                   part('the video in the app', async () => { await appJob('video', 390); for (const [w, h] of [[844, 390], [820, 1180], [1180, 820]]) await appJob('video', w, h); })]);
+{
+  const all = Object.values(JSON.parse(await Deno.readTextFile(P.tree + '/config/sync/jobs.json')).asked).map(j => `${j.unit} ${j.args.first}-${j.args.last}`).sort();
+  eq(all.length, new Set(all).size, 'the app: the same stretch pressed again, and from another size, is one job each: ' + all.join(', '));
+}
+await P.stop();
 
 let dict = false;
 try { dict = [...Deno.readDirSync(DATA + '/dict')].some(f => f.name === 'hi.db'); } catch (_e) { /* none */ }
