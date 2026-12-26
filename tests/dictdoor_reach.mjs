@@ -93,6 +93,15 @@ try {
       check(await see('[data-gl-pair="tr-en"]'), T('and with no pair asked for, a language can be chosen there'));
     }
 
+    // two glosses made the same way: how they were made is said once, above the senses, and reads left to right
+    await p.route('**/dictionary/api/entry?*', async r => { const x = await (await r.fetch()).json(); x.kept.gloss = {};
+      x.sentences.forEach(s => { x.kept.gloss[s.hash] = {alone: true, chunks: [{fa: s.text, en: 'made up'}]}; }); return r.fulfill({json: x}); });
+    await p.goto(`${base}/dictionary/fa/?q=${FA}`); await see('.dd-jump');
+    await p.goto(new URL(await sec.locator('a.dd-head').first().getAttribute('href'), base).href); await see('.dd-gl');
+    check(await p.locator('.dd-gl').count() === 2 && await p.locator('[data-dd-made]').count() === 1 &&
+      await p.locator('[data-dd-made]').evaluate(e => getComputedStyle(e).direction) === 'ltr', T('how two glosses were made is said once'), await p.locator('[data-dd-made]').count());
+    await p.unroute('**/dictionary/api/entry?*');
+
     // a gloss sent to a paired computer: the server's answers stubbed, the page's own following real
     await p.route('**/dictionary/api/gloss', r => r.fulfill({json: {ok: true, job: {id: 'j1'}}}));
     await p.route('**/__jobs/state?*', r => r.fulfill({json: {state: 'waiting', say: 'Waiting for the desktop'}}));
