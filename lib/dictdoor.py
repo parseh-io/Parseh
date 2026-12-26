@@ -65,7 +65,7 @@ GLOSS_MAX = 40          # texts sent a press to a paired computer (a job has a d
 # the cheap first press, and times the pair where nothing has.
 ASK_ABOVE = 120
 STARTING_MAX = 20       # suggestions: headwords that begin with what was typed
-UNITS_MAX = 60          # the longer entries a word belongs to, on the search's page
+UNITS_MAX = 600         # the longer entries a word belongs to: the page shows the first few, then all on a press
 SENTENCE_MAX = 600      # a word's sentence, in code points, trimmed around the word (the contract with the pages)
 _LOCK = threading.RLock()
 
@@ -130,13 +130,16 @@ def sources(code):
 
 def langs(glossed=None):
     """Every language of the registry: those with a dictionary here first, each with its sources."""
+    import onlinedict
+    on = onlinedict.switched_on()
     rows = []
     for L in languages.LANGS.values():
         if "-" in L.code:
             continue
         ss = sources(L.code)
         rows.append({"code": L.code, "name": L.name, "native": L.native, "dir": L.dir, "sources": ss,
-                     "installed": any(s["installed"] for s in ss), "to": default_to(L.code, glossed)})
+                     "installed": any(s["installed"] for s in ss), "to": default_to(L.code, glossed),
+                     "online": [{k: r[k] for k in ("key", "name", "by")} for r in onlinedict.rows(L.code)] if on else []})
     rows.sort(key=lambda r: not r["installed"])
     return rows
 
@@ -599,8 +602,9 @@ def search(code, q, s=None, at=None, variety=None, pieces=None):
         g["units"] = [{"id": u["id"], "headword": u["headword"], "kind": u["kind"], "pos": u.get("pos") or "",
                        "source": u["source"]} for u in us[:UNITS_MAX]]
         g["units_more"] = max(0, len(us) - UNITS_MAX)
-        g["starting"] = [x for x in all_starting if _src_of(x) == sid and x["id"] not in seen
-                         and x["headword"] != q][:STARTING_MAX]
+        # once a headword (a dictionary with four entries evç has one page of them): the entry's page names the others
+        g["starting"] = _one_each([x for x in all_starting if _src_of(x) == sid and x["id"] not in seen
+                                   and x["headword"] != q])[:STARTING_MAX]
         out["groups"].append(g)
         out["entries"] += g["entries"]
         out["units"] += g["units"]
@@ -1068,6 +1072,19 @@ def _sig(lang, to):
     return glossjob._signature(languages.get_or_default(lang).code, to, None)
 
 
+def _needs(lang, to):
+    """What a person is told BEFORE a gloss where this install lacks the translators the pair's quality was measured
+    with (glossladder.wanted, the install card's own answer): the gloss would be word by word.  "" where it does not."""
+    with contextlib.suppress(Exception):
+        import glossladder
+        p = glossladder.ladder(texts_code(lang), to)
+        if p["runs"] == "old" and any(g["level"] == "translator" for g in p["get"]):
+            return ("The translators for %s into %s are not all installed, so Parseh would gloss word by word from the "
+                    "dictionaries, which may be hard to follow." % (languages.get_or_default(lang).name,
+                                                                   languages.get_or_default(to).name))
+    return ""
+
+
 def gloss_estimate(code, eid, to, keys=None, again=False, cites=False):
     """How long a press would take here, said before it starts -> {"sentences", "words", "seconds" (None: not timed
     yet), "basis": "earlier" | "none", "ask": whether the page asks before starting, "say"}.  Nothing is glossed."""
@@ -1080,7 +1097,8 @@ def gloss_estimate(code, eid, to, keys=None, again=False, cites=False):
     fresh, same = _fresh(lang, to, sentences)
     n, words = len(sentences), _words(fresh)
     already = _already(e, code, to, keys, again, cites, lang)
-    out = {"ok": True, "sentences": n, "words": words, "left": left, "already": already, "same": same}
+    out = {"ok": True, "sentences": n, "words": words, "left": left, "already": already, "same": same, "lang": lang,
+           "needs": _needs(lang, to) if n else ""}
     if not n:
         return dict(out, seconds=0, basis="none", ask=False, say="Nothing here needs glossing.")
     noun = "sentence" if n == 1 else "sentences"

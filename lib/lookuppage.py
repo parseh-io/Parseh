@@ -686,7 +686,8 @@ def page(state=None, jobs=None, queues=None):
               '    .sort(function (a, b) { return (b.books + b.videos) - (a.books + a.videos); });\n'
               # the cards under them shown once both are in place: nothing under a finger moves when they fill
               '  Promise.all([ParsehGlossLadder.mount(document.getElementById("rh-gloss"),\n'
-              '    {pairs: mine.map(function (L) { return L.code + "-" + L.gloss; })}).ready,\n'
+              '    {pairs: mine.map(function (L) { return L.code + "-" + L.gloss; }),\n'
+              '     all: S.languages.map(function (L) { return {key: L.code + "-" + L.gloss, name: L.name}; })}).ready,\n'
               '    ParsehOnlineDicts.mount(document.getElementById("rh-online"), {lang: (mine[0] || {}).code || "fa"}).ready])\n'
               '    .then(function () { document.querySelector("main.rh").classList.remove("rh-holding");\n'
               # a link that lands on a row (#translators-fa-en): to it again, now that what is above it is in place
@@ -1898,6 +1899,9 @@ SCRIPT = r"""
     gloss[SL.code] = seAsked[3];
     if (!mine(SL)) opened[SL.code] = true;
   }
+  // A LANGUAGE'S CARD (#lang-fa, the Dictionary door's links): opened if it is one line
+  var laAsked = /^#lang-([a-z]{2,3})$/.exec(location.hash);
+  if (laAsked && langOf(laAsked[1]) && !mine(langOf(laAsked[1]))) opened[laAsked[1]] = true;
   draw();
   if (location.hash) {
     var at = anchorRow ? root.querySelector('[data-row="' + anchorRow + '"]')
