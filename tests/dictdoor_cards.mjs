@@ -185,6 +185,9 @@ try {
     const g = (await (await fetch(`${base2}/dictionary/api/search?lang=it&q=casa`)).json()).groups.find(x => x.source === 'it.wiktionary');
     await p.goto(`${base2}/dictionary/it/e/${encodeURIComponent(g.entries[0].id)}`);
     await p.locator('ol.dd-senses').waitFor({timeout: 60000});
+    const marked = await p.locator('.dd-doubt').evaluateAll(l => l.map(e => e.querySelector('.dd-fa').textContent + ' | ' + e.title));
+    check('unsure: marked by the reader\'s decision, with its reason, and not a chunk that only has a record',
+      marked.length === 1 && /^destinato ad abitazione\. \| .*name none of its words/.test(marked[0]), JSON.stringify(marked));
     // a gloss that ends offers the review at once: the page kept the answer from before the gloss till a reload
     await p.route('**/dictionary/api/entry?*', async r => { const x = await (await r.fetch()).json(); x.review = {chunks: 0}; return r.fulfill({json: x}); });
     await p.route('**/dictionary/api/gloss', r => r.fulfill({json: {ok: true, task: 'ended'}}));

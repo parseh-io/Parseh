@@ -2264,6 +2264,12 @@ def _collect(rec, pid, ans):
             # docs/texts.md), not the text's: the whole pull brings them, the unchanged rows costing nothing
             with contextlib.suppress(Exception):
                 syncexchange.sync_from(pid, why="a text's glosses")
+    elif rec["kind"] == "gloss" and (rec.get("args") or {}).get("surface") == "sentences":
+        # sentences with a source (a dictionary entry's) are of no unit, and their glosses are textsent units too:
+        # nothing pulled them, so the page that asked waited for a sync that came whenever the next one did
+        import syncexchange
+        with contextlib.suppress(Exception):
+            syncexchange.sync_from(pid, why="an entry's glosses")
     if rec["kind"] in APPLY:
         try:
             APPLY[rec["kind"]](rec, staged, ans.get("result"))

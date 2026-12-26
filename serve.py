@@ -2881,7 +2881,8 @@ tasks.resumer("analysis-install", lambda t: __import__("getanalysis")._again(t))
 tasks.resumer("sentmodel-install", lambda t: __import__("getsentmodel")._again(t))
 # a film a device sent for its words is let go when its job ends (lib/jobsdoors.py, a0.7.5 P4.2)
 syncjobs.ON_ENDED.append(lambda rec: __import__("jobsdoors").film_job_ended(rec)
-                         if ((rec.get("args") or {}).get("source") or {}).get("kind") == "film" else None)
+                         if (lambda s: isinstance(s, dict) and s.get("kind") == "film")(
+                             (rec.get("args") or {}).get("source")) else None)     # a gloss's source is a text ("dictionary:…")
 # the queue of heavy files a device fetches from its computers (lib/syncheavy.py, a0.7.5 P4.3)
 tasks.resumer("fetch-queue", lambda t: __import__("syncheavy").resume(t))
 
@@ -8807,6 +8808,10 @@ class Handler(SimpleHTTPRequestHandler):
                 if not syncjobs.switches()["send"]:
                     return self.send_json({"ok": False, "error": why}, 409)
                 unit = syncjobs.book_unit(where) if surface == "book" else syncjobs.video_unit(where)
+                # the same stretch, sent already and not ended: that job, never a second one doing the same work
+                was = syncjobs.latest_asked("gloss", **args)
+                if was and was.get("unit") == unit and was.get("state") in syncjobs.OPEN:
+                    return self.send_json({"ok": True, "lent": True, "job": was}, 202)
                 return self._lend("gloss", args, why, self._glossjob_title(surface, where, first, last), unit, body)
             try:
                 tid = glossjob.start(surface, where, first, last, mode)

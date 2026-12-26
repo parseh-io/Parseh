@@ -91,6 +91,24 @@ def _fifth(strengths):
     return xs[max(0, int(len(xs) * FIFTH) - 1)]
 
 
+def unsure(texts_chunks):
+    """The sentence store's chunks of one text (a Texts page's, a dictionary entry's), a list a sentence, each chunk
+    Parseh was not sure of with `unsure`, its reasons: marks()'s decision for a page answered from the store, where a
+    chunk's `doubt` and `reviewed` lie side by side.  A doubt record alone is no mark (a sure chunk has one too), nor
+    is a reviewed chunk's; the weakest fifth is drawn over all of them.  Copies: the chunks given are not changed."""
+    def live(c):
+        d = c.get("doubt") if isinstance(c, dict) and "reviewed" not in c else None
+        return d if isinstance(d, dict) else None
+    cut = _fifth(d["share"].get("strength") for cs in texts_chunks for d in map(live, cs)
+                 if d and d.get("joint") == "whole" and isinstance(d.get("share"), dict)
+                 and not d["share"].get("unexpressed"))
+    out = []
+    for cs in texts_chunks:
+        why = [reasons(d, cut) if d else [] for d in map(live, cs)]
+        out.append([dict(c, unsure=w) if w else c for c, w in zip(cs, why)])
+    return out
+
+
 def _page_id(surface, u, ch):
     return ch["n"] if surface == "book" else "%d:%d" % (u["i"], ch["j"])
 

@@ -80,6 +80,11 @@ def text_view(folder, tid):
             glossed += 1 if (rec or {}).get("chunks") else 0
             again += 1 if b else 0
         paras.append(row)
+    # which chunks Parseh was not sure of, decided here by the reader's rule: the page marked every doubt record
+    import glossdoubt
+    had = [x for row in paras for x in row if (x["record"] or {}).get("chunks")]
+    for x, marked in zip(had, glossdoubt.unsure([x["record"]["chunks"] for x in had])):
+        x["record"] = dict(x["record"], chunks=marked)
     return {"text": dict(t, folder=folder), "paras": paras, "count": n, "glossed": glossed, "again": again,
             "here": can, "levels": levels}
 

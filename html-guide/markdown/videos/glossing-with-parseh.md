@@ -34,6 +34,10 @@ the page; **stop**, **go on** and **close the job** do what they do in a
 book, and a caption is written whole or not at all. The captions it writes
 are drawn again in the player as they land.
 
+In the app the panel opens from **Gloss a stretch** in the ⚙'s first theme.
+It lies under the captions, or over the video when the device is held
+sideways, so that the captions stay free to be pressed.
+
 ## A review by an AI assistant
 
 Where Parseh glossed a video's captions itself, it notes the passages it was unsure of.
