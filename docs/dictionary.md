@@ -51,8 +51,11 @@ measured on the dict lane's builds of 2026-12-22 (rules 2):
 | Catalan | Catalan Wiktionary | 52 MB | 40 MB | 44,974 |
 
 A variety (Arabic's `ar-eg`, ...) reads its base language's dictionaries. A language with nothing installed shows
-its declared sources, each with its size and licence and a **Get** button that runs the same download as Settings →
-Reading help.
+its declared sources, each with its size and licence, and **Get a dictionary in <language>…**, which opens that
+language's card in Settings → Reading help (`#lang-<code>`). The door's first page also names each language's online
+dictionaries beside the installed ones, "asked only when you press its button" (`langs`: `online`, empty where the
+switch is off). A language with an online dictionary has its search box even with nothing installed. A dictionary
+built by an older Parseh says so with a link to its Update.
 
 ## Finding a word
 
@@ -121,6 +124,8 @@ within the software itself"* — every source is another dictionary, never a fal
 - **An entry's page** names the same word in every other dictionary that has it, and its own other pages, in a
   block each. An entry opens on its own page, so its **Translate** and **Gloss with Parseh** are its own, kept per
   entry and so per dictionary.
+- **Every longer entry can be reached.** The first twelve are shown, then **Show all 113**, on a search and on an
+  entry's page alike; a headword is listed once among the words that begin with the text.
 - **Every block folds.** With one dictionary there is one block. With more, a line at the top names them all and
   what each found, as links to the blocks. With four, there are four blocks in the registry's order, each open where
   it found something, each folded with a tap, and a block that found nothing says so in one line.
@@ -266,7 +271,9 @@ the door. The section "Dehkhoda: the seam" below is the contract between the doo
   `lib/onlinedict.py` has one reader per kind of answer: `json` (TDK), `page` (the entry in the page, or in a JSON
   state inside it: TLFi, DCVB), `list` (an entry, or a list of matching entries each with its own address: Doha).
 - **Another dictionary, never a fallback.** A search shows a block for each online dictionary of the language beside
-  the installed ones, always, whether or not they have the word: "Look up <word> in <name>".
+  the installed ones, always, whether or not they have the word: "Look up <word> in <name>". The search's top line
+  names them with the others. An entry's page shows the same blocks for its headword (its vowel marks taken off), under
+  the entry and outside it, so a translation that draws the entry again leaves them alone.
 - **Asked only on the press**: one request for that word. Nothing is asked before a press, by a search, an entry
   page, a translation or a gloss, and never in a loop, for a list, from the engine, the Words door or a build. A
   list's match is asked only when it is pressed.
@@ -511,6 +518,11 @@ or `keys`) in one language a press. On a computer a press takes every such text;
   translators (its record's `made.line` is this install's signature) is quick -- 263 in 54 s on the look server, against
   4.4 s a fresh one -- so it is timed at `QUICK_S` (0.25 s), said apart on the quieter line ("12 of them are glossed again with the same
   translators, which is quick."), and never counted in a pace; a Gloss again whose fresh words were not kept leaves no pace.
+- **What is missing, before the press.** Where the translators the pair's quality was measured with are not all
+  installed (`glossladder.ladder`, the install card's own answer), the estimate's `needs` says that the gloss would be
+  word by word, with **Install what this pair needs**: `/settings/reading-help/#glossing-fa-en` (on a device
+  `/m/settings/reading/#glossing-fa-en`), the pair's card drawn first whether or not the shelf has a book of it. With
+  no pair on the shelf and none asked for, Settings' "Glossing by Parseh" offers a language to choose.
 - **Which way it was made** (`store_gloss`): `alone`, no translator at all; `measured`, every sentence made by the two
   translators' line (`glossing.line_for` joint), which writes each chunk's doubt record. "translator" among the
   record's levels does not say it: the old word-by-word line has it too. A gloss not measured says "Glossed word by

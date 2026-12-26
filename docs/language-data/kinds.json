@@ -1,0 +1,421 @@
+{
+ "_": "The kinds of per-language data (docs/language-data/README.md). Per kind: its page, the files that belong to it (a pattern whose group `code` is the language or its variety), the code that reads them (file or file:function), how the languages it covers are counted (`by`), whether a file alone is enough for a new language (`alone`), and what a language without one gets (`absent`). Read by tools/langdata/tables.py and tests/test_language_data_docs.py, never by Parseh.",
+ "roots": [
+  "lib/lang/",
+  "data/written/",
+  "docs/lang/",
+  "markdown/exlex/starters/"
+ ],
+ "engine": [
+  "lib/verbs/__init__.py"
+ ],
+ "kinds": [
+  {
+   "key": "chunk",
+   "title": "Chunking rules and grammar-word classes",
+   "page": "chunk.md",
+   "files": [
+    "lib/lang/(?P<code>[a-z]{2,3}(?:\\.[a-z]+)?)\\.chunk\\.json"
+   ],
+   "readers": [
+    "lib/chunker.py:rules",
+    "lib/glossunits.py:grammar_words",
+    "lib/glossunits.py:_light_verbs",
+    "youtube/lib/tidy.py:_rules",
+    "lib/glossown.py:small_words"
+   ],
+   "by": "name",
+   "alone": true,
+   "absent": "with a dictionary the text is cut by its parts of speech as if adjectives came before the noun and postpositions after; without one, at its punctuation"
+  },
+  {
+   "key": "lookup",
+   "title": "Lookup rules",
+   "page": "lookup.md",
+   "files": [
+    "lib/lang/(?P<code>[a-z]{2,3}(?:\\.[a-z]+)?)\\.lookup\\.json"
+   ],
+   "readers": [
+    "lib/lookup.py:rules",
+    "lib/resolve.py:rules",
+    "lib/resolve.py:pointers",
+    "lib/resolve.py:derived",
+    "lib/dictdoor.py",
+    "lib/lookupboth.py",
+    "lib/glosslexicon.py"
+   ],
+   "by": "name",
+   "alone": true,
+   "absent": "a word is looked up as written and by the dictionary's own form rows, and no new lookup is offered"
+  },
+  {
+   "key": "gloss",
+   "title": "Grammar tables of the glosses",
+   "page": "gloss.md",
+   "files": [
+    "lib/lang/(?P<code>[a-z]{2,3}(?:\\.[a-z]+)?)\\.gloss\\.json"
+   ],
+   "readers": [
+    "lib/glossgrammar.py:table"
+   ],
+   "by": "name",
+   "alone": true,
+   "absent": "a grammar word's vocabulary entry is the dictionary's sense; the Never gloss list still holds"
+  },
+  {
+   "key": "grammar",
+   "title": "Extra grammar words",
+   "page": "grammar.md",
+   "files": [
+    "lib/lang/(?P<code>[a-z]{2,3}(?:\\.[a-z]+)?)\\.grammar\\.json"
+   ],
+   "readers": [
+    "lib/glossunits.py:grammar_words"
+   ],
+   "by": "name",
+   "alone": true,
+   "absent": "only the chunk file's, the lookup file's and the Never gloss list's grammar words are known"
+  },
+  {
+   "key": "forms",
+   "title": "Closed classes for composing the glosses of English texts",
+   "page": "forms.md",
+   "files": [
+    "lib/lang/(?P<code>[a-z]{2,3}(?:\\.[a-z]+)?)\\.forms\\.json"
+   ],
+   "readers": [
+    "lib/glossforms.py:_class"
+   ],
+   "by": "name",
+   "alone": false,
+   "absent": "an empty class"
+  },
+  {
+   "key": "names",
+   "title": "Names of grammar in a gloss language",
+   "page": "names.md",
+   "files": [
+    "lib/lang/(?P<code>[a-z]{2,3}(?:\\.[a-z]+)?)\\.names\\.json"
+   ],
+   "readers": [
+    "lib/glossendings.py:_load_names"
+   ],
+   "by": "name",
+   "alone": true,
+   "absent": "the grammar names are written in English"
+  },
+  {
+   "key": "ipa",
+   "title": "Pronunciation rules",
+   "page": "ipa.md",
+   "files": [
+    "lib/lang/(?P<code>[a-z]{2,3}(?:\\.[a-z]+)?)\\.ipa\\.json"
+   ],
+   "readers": [
+    "lib/translit.py:ipa_rules",
+    "lib/getdict.py:_ipa"
+   ],
+   "by": "name",
+   "alone": true,
+   "absent": "the dictionary's romanisation is shown as it writes it; its IPA is stored but not turned into letters"
+  },
+  {
+   "key": "verbs",
+   "title": "Verb recipes and their hand tables",
+   "page": "verbs.md",
+   "files": [
+    "lib/lang/(?P<code>[a-z]{2,3}(?:\\.[a-z]+)?)\\.verbs\\.json",
+    "lib/verbs/(?P<code>[a-z]{2,3})\\.py"
+   ],
+   "readers": [
+    "lib/verbs/__init__.py"
+   ],
+   "by": "name",
+   "alone": false,
+   "absent": "a verb is offered as a plain word"
+  },
+  {
+   "key": "ownwiki",
+   "title": "Recipes for a language's own Wiktionary",
+   "page": "ownwiki.md",
+   "files": [
+    "lib/lang/(?P<code>[a-z]{2,3}(?:\\.[a-z]+)?)\\.ownwiki\\.json"
+   ],
+   "readers": [
+    "lib/wikiparse.py:load_recipe",
+    "lib/resolve.py:pointers",
+    "lib/resolve.py:written_so",
+    "lib/owndict.py:build"
+   ],
+   "by": "name",
+   "alone": false,
+   "absent": "no own Wiktionary is built from its dump; pointers are followed only if the lookup rules have some"
+  },
+  {
+   "key": "words",
+   "title": "Word lines of the unspaced languages",
+   "page": "words.md",
+   "files": [
+    "lib/lang/(?P<code>[a-z]{2,3}(?:\\.[a-z]+)?)\\.words\\.json"
+   ],
+   "readers": [
+    "lib/words.py:rules",
+    "lib/chunker.py:_by_words",
+    "lib/lookup.py:_cutter_words",
+    "lib/glosssound.py:composed_head"
+   ],
+   "by": "name",
+   "alone": false,
+   "absent": "no word line is proposed"
+  },
+  {
+   "key": "romaji",
+   "title": "Romanisation of a reading in kana",
+   "page": "romaji.md",
+   "files": [
+    "lib/lang/(?P<code>[a-z]{2,3}(?:\\.[a-z]+)?)\\.romaji\\.json"
+   ],
+   "readers": [
+    "lib/translit.py:romaji_rules"
+   ],
+   "by": "name",
+   "alone": true,
+   "absent": "the transliteration is left empty"
+  },
+  {
+   "key": "chinese-scripts",
+   "title": "Traditional and simplified characters",
+   "page": "chinese-scripts.md",
+   "files": [
+    "lib/lang/(?P<code>[a-z]{2,3}(?:\\.[a-z]+)?)\\.simplified\\.json",
+    "lib/lang/(?P<code>[a-z]{2,3}(?:\\.[a-z]+)?)\\.simplified\\.OPENCC-LICENSE\\.txt",
+    "lib/lang/(?P<code>[a-z]{2,3}(?:\\.[a-z]+)?)\\.unihan\\.json",
+    "lib/lang/(?P<code>[a-z]{2,3}(?:\\.[a-z]+)?)\\.unihan\\.UNICODE-LICENSE\\.txt"
+   ],
+   "readers": [
+    "lib/letters.py:_unihan_table",
+    "lib/words.py:_zh_ts",
+    "lib/glossgrammar.py:_twin"
+   ],
+   "by": "name",
+   "alone": false,
+   "absent": "nothing: the tables are Chinese's alone"
+  },
+  {
+   "key": "concepts",
+   "title": "The first meanings of a practice pack",
+   "page": "concepts.md",
+   "files": [
+    "lib/lang/(?P<code>[a-z]{2,3}(?:\\.[a-z]+)?)\\.concepts\\.json"
+   ],
+   "readers": [
+    "lib/wordpack.py"
+   ],
+   "by": "name",
+   "alone": false,
+   "absent": "nothing: one list, in English, serves every language"
+  },
+  {
+   "key": "spoken",
+   "title": "Spoken Persian",
+   "page": "spoken.md",
+   "files": [
+    "lib/lang/(?P<code>[a-z]{2,3}(?:\\.[a-z]+)?)\\.spoken\\.say\\.json",
+    "lib/lang/(?P<code>[a-z]{2,3}(?:\\.[a-z]+)?)\\.spoken\\.(?:words|verbs)\\.tsv",
+    "lib/lang/(?P<code>[a-z]{2,3}(?:\\.[a-z]+)?)\\.spoken\\.HAZM-LICENSE\\.txt"
+   ],
+   "readers": [
+    "lib/spoken.py",
+    "lib/lookup.py",
+    "lib/spokenverb.py",
+    "lib/wordsound.py:_say_table",
+    "lib/wordgen.py",
+    "lib/glossendings.py"
+   ],
+   "by": "name",
+   "alone": false,
+   "absent": "text is read as written and no spoken sound is offered"
+  },
+  {
+   "key": "tex",
+   "title": "Printed books",
+   "page": "tex.md",
+   "files": [
+    "lib/lang/(?P<code>[a-z]{2,3}(?:\\.[a-z]+)?)\\.tex",
+    "lib/lang/_template\\.tex"
+   ],
+   "readers": [
+    "lib/frank-preamble.tex",
+    "lib/newlang.py"
+   ],
+   "by": "name",
+   "alone": true,
+   "absent": "a book in the language cannot be printed"
+  },
+  {
+   "key": "conventions",
+   "title": "Conventions and starter documents",
+   "page": "conventions.md",
+   "files": [
+    "docs/lang/(?P<code>[a-z]{2,3})\\.md",
+    "docs/lang/_template\\.md",
+    "markdown/exlex/starters/(?P<code>[a-z]{2,3})\\.md",
+    "markdown/exlex/starters/assets/.+"
+   ],
+   "readers": [
+    "lib/promptkit.py",
+    "lib/making.py",
+    "lib/glossunits.py:_never_gloss_block"
+   ],
+   "by": "name",
+   "alone": true,
+   "absent": "the prompts name no conventions, and the studio opens a short generic document"
+  },
+  {
+   "key": "written",
+   "title": "The written database",
+   "page": "written.md",
+   "files": [
+    "data/written/(?P<code>[a-z]{2,3})-[a-z]{2,3}\\.written\\.tsv",
+    "data/written/source\\.json",
+    "data/written/README\\.md"
+   ],
+   "readers": [
+    "lib/writtensource.py",
+    "lib/written.py"
+   ],
+   "by": "name",
+   "alone": true,
+   "absent": "no written source, no rows, no request"
+  },
+  {
+   "key": "letters",
+   "title": "Letters and spelling variants",
+   "page": "letters.md",
+   "files": [
+    "lib/letters\\.json"
+   ],
+   "readers": [
+    "lib/letters.py:_block"
+   ],
+   "by": "keys",
+   "alone": true,
+   "absent": "no letter is folded and no other spelling is tried"
+  },
+  {
+   "key": "registry",
+   "title": "The language's row",
+   "page": "registry.md",
+   "files": [
+    "lib/languages\\.json"
+   ],
+   "readers": [
+    "lib/languages.py:_load"
+   ],
+   "by": "keys",
+   "alone": true,
+   "absent": "there is no such language"
+  },
+  {
+   "key": "pairs",
+   "title": "The glossing engine's tables per pair",
+   "page": "pairs.md",
+   "files": [
+    "lib/glosspairs\\.json",
+    "lib/glossquality\\.json",
+    "lib/glossmodelchoose\\.gate\\.json"
+   ],
+   "readers": [
+    "lib/glossing.py:line_for",
+    "lib/glossquality.py",
+    "lib/glossmodelchoose.py",
+    "lib/glossreview.py",
+    "lib/glossladder.py",
+    "lib/glossjob.py",
+    "lib/dictdoor.py"
+   ],
+   "by": "pairs",
+   "alone": true,
+   "absent": "the pair keeps the old line, and nothing is said of its quality"
+  },
+  {
+   "key": "onlinedicts",
+   "title": "Online dictionaries",
+   "page": "onlinedicts.md",
+   "files": [
+    "lib/onlinedicts\\.json"
+   ],
+   "readers": [
+    "lib/onlinedict.py:rows"
+   ],
+   "by": "rows",
+   "alone": false,
+   "absent": "no online dictionary is offered"
+  },
+  {
+   "key": "speechmodels",
+   "title": "Speech models",
+   "page": "speechmodels.md",
+   "files": [
+    "lib/speechmodels\\.json",
+    "lib/speechmodel-assets/.+"
+   ],
+   "readers": [
+    "lib/speechmodels.py"
+   ],
+   "by": "models",
+   "alone": false,
+   "absent": "the general Whisper models are offered, where Whisper knows the language"
+  },
+  {
+   "key": "blocked",
+   "title": "Sentences never used",
+   "page": "blocked.md",
+   "files": [
+    "lib/words-blocked\\.json"
+   ],
+   "readers": [
+    "lib/wordpack.py:blocked_key"
+   ],
+   "by": "rows",
+   "alone": true,
+   "absent": "no sentence is left out by name"
+  },
+  {
+   "key": "collections",
+   "title": "Collections of translated sentences",
+   "page": "collections.md",
+   "files": [
+    "lib/outside/[a-z_]+_files\\.json",
+    "lib/outside/mizan-keep\\.gz"
+   ],
+   "readers": [
+    "lib/outside/covost.py",
+    "lib/outside/globalvoices.py",
+    "lib/outside/mizan.py",
+    "lib/outside/collect.py"
+   ],
+   "by": "outside",
+   "alone": false,
+   "absent": "the collection is not offered for the language"
+  },
+  {
+   "key": "pins",
+   "title": "Pinned models of the analyzers, the aligner and the translators",
+   "page": "pins.md",
+   "files": [
+    "lib/(?:analysis|aligner|opusmt|sentmodel)pins\\.py"
+   ],
+   "readers": [
+    "lib/getanalysis.py",
+    "lib/langfeatures.py:_pins",
+    "lib/getstt.py",
+    "lib/getopusmt.py",
+    "lib/getsentmodel.py"
+   ],
+   "by": "pins",
+   "alone": false,
+   "absent": "the tool is not offered for the language"
+  }
+ ]
+}
