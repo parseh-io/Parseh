@@ -218,6 +218,136 @@
    "fair": [],
    "readings_lost": 0,
    "notes_lost": 0
+  },
+  {
+   "what": "lost at the Dictionary door (tools/lookup/lost.py): a form the established lookup answers that the new one answers with nothing, or without a headword the established one gives",
+   "tool": "tools/lookup/lost.py",
+   "set": "the language's 2,000 running forms (the reach's)",
+   "dictionaries": "own rebuilt (~/.cache/parseh-a087-dict3/owndb), bilingual as core ships it, analyzer installed",
+   "analyzer": "installed",
+   "page": false,
+   "commit": "feb4abe5",
+   "date": "2026-12-26",
+   "forms": 2000,
+   "answered": 1296,
+   "lost": 0,
+   "unfair": 0,
+   "fair": []
+  },
+  {
+   "what": "lost for a DICTIONARY on the page (tools/lookup/lost.py --page, dictdoor.search): a form where the established page showed a dictionary's entry and the new page shows none of that dictionary",
+   "tool": "tools/lookup/lost.py",
+   "set": "the language's 2,000 running forms (the reach's)",
+   "dictionaries": "own rebuilt (~/.cache/parseh-a087-dict3/owndb), bilingual as core ships it, analyzer installed",
+   "analyzer": "installed",
+   "page": true,
+   "commit": "feb4abe5",
+   "date": "2026-12-26",
+   "forms": 2000,
+   "answered": 1296,
+   "lost": 7,
+   "unfair": 0,
+   "fair": [
+    {
+     "form": "mı",
+     "class": "the established answer was wrong (a guess the new lookup no longer makes)"
+    },
+    {
+     "form": "mısın",
+     "class": "the established answer was wrong (a guess the new lookup no longer makes)"
+    },
+    {
+     "form": "siyaset\"i",
+     "class": "a typing slip, a quote mark inside the word (typos are not built: the coordinator's ruling 4)"
+    },
+    {
+     "form": "yayınlanmamış",
+     "class": "KeNet keeps the right word, yayınlanmak; Wiktionary's guesses (yayın, yay, yayımlamak) were other words"
+    },
+    {
+     "form": "musun",
+     "class": "the established answer was wrong (a guess the new lookup no longer makes)"
+    },
+    {
+     "form": "mıyım",
+     "class": "the established answer was wrong (a guess the new lookup no longer makes)"
+    },
+    {
+     "form": "mıyız",
+     "class": "the established answer was wrong (a guess the new lookup no longer makes)"
+    }
+   ],
+   "by_source": {
+    "tr.wiktionary": 7,
+    "tr.kenet": 1
+   }
+  },
+  {
+   "what": "lost at the Dictionary door (tools/lookup/lost.py): a form the established lookup answers that the new one answers with nothing, or without a headword the established one gives",
+   "tool": "tools/lookup/lost.py",
+   "set": "the language's 2,000 running forms (the reach's)",
+   "dictionaries": "own rebuilt (~/.cache/parseh-a087-dict3/owndb), bilingual as core ships it, analyzer absent (a copy of the checkout without analysis/: analyzer.available is False)",
+   "analyzer": "absent",
+   "page": false,
+   "commit": "feb4abe5",
+   "date": "2026-12-26",
+   "forms": 2000,
+   "answered": 1296,
+   "lost": 0,
+   "unfair": 0,
+   "fair": []
+  },
+  {
+   "what": "lost for a DICTIONARY on the page (tools/lookup/lost.py --page, dictdoor.search): a form where the established page showed a dictionary's entry and the new page shows none of that dictionary",
+   "tool": "tools/lookup/lost.py",
+   "set": "the language's 2,000 running forms (the reach's)",
+   "dictionaries": "own rebuilt (~/.cache/parseh-a087-dict3/owndb), bilingual as core ships it, analyzer absent (a copy of the checkout without analysis/: analyzer.available is False)",
+   "analyzer": "absent",
+   "page": true,
+   "commit": "feb4abe5",
+   "date": "2026-12-26",
+   "forms": 2000,
+   "answered": 1296,
+   "lost": 23,
+   "unfair": 15,
+   "fair": [
+    {
+     "form": "mı",
+     "class": "the established answer was wrong (a guess the new lookup no longer makes)"
+    },
+    {
+     "form": "mısın",
+     "class": "the established answer was wrong (a guess the new lookup no longer makes)"
+    },
+    {
+     "form": "zorundayım",
+     "class": "the established answer was wrong (a guess the new lookup no longer makes)"
+    },
+    {
+     "form": "zorunda",
+     "class": "the established answer was wrong (a guess the new lookup no longer makes)"
+    },
+    {
+     "form": "musun",
+     "class": "the established answer was wrong (a guess the new lookup no longer makes)"
+    },
+    {
+     "form": "mıyım",
+     "class": "the established answer was wrong (a guess the new lookup no longer makes)"
+    },
+    {
+     "form": "mıyız",
+     "class": "the established answer was wrong (a guess the new lookup no longer makes)"
+    },
+    {
+     "form": "zorundayız",
+     "class": "the established answer was wrong (a guess the new lookup no longer makes)"
+    }
+   ],
+   "by_source": {
+    "tr.kenet": 15,
+    "tr.wiktionary": 14
+   }
   }
  ],
  "mends": [
@@ -311,6 +441,10 @@
   {
    "cause": "a name read as a common word by the glossing (a0.8.8's first item)",
    "example": "Sisi -> sis"
+  },
+  {
+   "cause": "WITHOUT THE ANALYZER (why the row is \"with analyzer\"): Turkish Wiktionary holds a pronoun's or a plural's form as a word of its own (\"Sana ait\"), so the stop rule allows no peel, and KeNet's word is not reached; 15 forms of the 2,000 on the page (lost.py --page, absent, feb4abe5)",
+   "example": "senin (KeNet sen), benim, bizim, sizin, onların, kendim, gençler, devletleri'nde, kulesi'ni, gerekeni, fazladan, hepimiz, sence, kazandırdı, şakır"
   }
  ],
  "next": "on by default (complete), the lookup closed for a0.8.7: the read of seed 1232 passes the rule in both paths, and nothing is lost on the 2,000 forms (tools/lookup/lost.py). The open causes are the glossing's (a0.8.8's first item) or the dictionary's data.",

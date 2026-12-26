@@ -4,7 +4,9 @@ record (tools/lookup/state/<code>.record.json) that says what is on, the measure
 date and commit, and its counts), the mends since, the causes still open with an example, and what to do next.
 A language whose row turns the new lookup on by default ("new_lookup": true) must have, in its record, a count of
 what is LOST (tools/lookup/lost.py, the 2,000 forms at the door: a form left with no answer OR a headword the
-established lookup gives that the new one does not) at 0, or every loss named fair by its class, and a four-way read (tools/lookup/fourway.py: 60 words of prose, each answered on the reader's path and
+established lookup gives that the new one does not; and --page, a dictionary's entry the established page showed
+that the new one does not) at 0, or every loss named fair by its class, with the analyzer installed AND absent
+(a row "with analyzer" is held to it only where the analyzer is installed), and a four-way read (tools/lookup/fourway.py: 60 words of prose, each answered on the reader's path and
 the Dictionary door's, under the established lookup and the new) that passes THE RULE OF 12-25 in each path: the new
 lookup's strict wrong does not rise against the established one's, and among the answers that differ, better >= 2x
 worse (a path where nothing differs passes).  Its word: "complete" under 3 strict wrong of 60 in both paths, else
@@ -93,7 +95,16 @@ class EveryLanguageHasARecord(unittest.TestCase):
             four = [m for m in ms if "paths" in m]
             self.assertTrue(four and four[-1]["passes"], code)          # the latest four-way read decides
             lost = [m for m in ms if m.get("tool") == "tools/lookup/lost.py"]
-            self.assertTrue(lost and lost[-1]["unfair"] == 0, code)       # nothing lost but what is named fair
+            self.assertTrue(lost and lost[-1]["unfair"] == 0 or row.get("new_lookup") == "with analyzer", code)
+            # IN BOTH STATES (the coordinator's ruling of 12-26): lost.py per headword and per dictionary (--page),
+            # with the analyzer installed and with it absent, each its latest; nothing lost but what is named fair --
+            # except, for a row on only where its analyzer is installed, with it absent (why the row says so)
+            for state in ("installed", "absent"):
+                for page in (False, True):
+                    got = [m for m in lost if m.get("analyzer", "installed") == state and bool(m.get("page")) == page]
+                    self.assertTrue(got, (code, state, page))
+                    if state == "installed" or row.get("new_lookup") is True:
+                        self.assertEqual(got[-1]["unfair"], 0, (code, state, page))
             if four[-1]["word"] != "complete":
                 self.assertTrue(r["open"], code)                         # the causes, named
 

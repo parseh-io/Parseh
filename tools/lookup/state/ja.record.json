@@ -45,6 +45,41 @@
    "fair": [],
    "readings_lost": 0,
    "notes_lost": 0
+  },
+  {
+   "what": "lost at the Dictionary door (tools/lookup/lost.py): a form the established lookup answers that the new one answers with nothing, or without a headword the established one gives",
+   "tool": "tools/lookup/lost.py",
+   "set": "the language's 2,000 running forms (the reach's)",
+   "dictionaries": "own rebuilt (~/.cache/parseh-a087-dict3/owndb), bilingual as core ships it, analyzer installed",
+   "analyzer": "installed",
+   "page": false,
+   "commit": "feb4abe5",
+   "date": "2026-12-26",
+   "forms": 2000,
+   "answered": 1427,
+   "lost": 0,
+   "unfair": 0,
+   "fair": [],
+   "note": "the row is off: counted, not classed"
+  },
+  {
+   "what": "lost for a DICTIONARY on the page (tools/lookup/lost.py --page, dictdoor.search): a form where the established page showed a dictionary's entry and the new page shows none of that dictionary",
+   "tool": "tools/lookup/lost.py",
+   "set": "the language's 2,000 running forms (the reach's)",
+   "dictionaries": "own rebuilt (~/.cache/parseh-a087-dict3/owndb), bilingual as core ships it, analyzer installed",
+   "analyzer": "installed",
+   "page": true,
+   "commit": "feb4abe5",
+   "date": "2026-12-26",
+   "forms": 2000,
+   "answered": 1427,
+   "lost": 365,
+   "unfair": 365,
+   "fair": [],
+   "by_source": {
+    "ja.wiktionary": 365
+   },
+   "note": "the row is off: counted, not classed"
   }
  ],
  "mends": [
