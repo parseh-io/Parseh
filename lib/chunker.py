@@ -130,7 +130,7 @@ CLASS = {
 JOIN, LEAN, CUT = 0, 45, 100      # how willing the gap is to be a boundary
 HOLD = 1                          # a unit's inside, a negation and its verb: never a boundary, whatever the size
                                   # (a split there once a chunk ran past `max` parted weit und breit, नहीं हो सकता:
-                                  # reverted, TODOs/a0.8.7-units/split-rule)
+                                  # reverted)
 CUT_AT = 55                       # a gap at least this willing becomes one
 FIRM = 70                         # unspaced: a seam only a last short piece crosses
 

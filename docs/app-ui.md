@@ -956,7 +956,7 @@ bar, built at once, the same control in the same words and place in every door t
   stand apart, each under a rule.
 * **The finger**: every chip, heading and button 48 px or more, the Take all task's *Stop* and *Start again* under
   the bar too (the bar's rule outweighs the download piece's 44 px floor); *Take all* keeps the gesture bar's inset below it.
-* **Decided with the owner (2026-12-11)**, his answers to the phase-2 review's questions (`TODOs/phase2/`):
+* **Decided with the owner (2026-12-11)**, his answers to the phase-2 review's questions:
   1. **The studio's own 🔍 stays** beside the bar's search field (T1): the bar finds titles and languages, the 🔍
      the studio's server search, *in the text too*.
   2. **"Take all N shown" keeps his wording** (T2), with the count line beside it saying the same number (*14 of
@@ -1125,7 +1125,7 @@ for what is ticked. Before a0.8.3 the fold had one pair (English studied gave En
 and the pictograms were English only. `tests/app_reading_pairs.mjs` compares the two pages' lists, every language
 by every gloss, and the pictograms' languages and sizes.
 
-**As a person reads it (a0.8.3 phase 2, `TODOs/phase2/review-settings.md`).** A sheet's or a dialog's title keeps the
+**As a person reads it (a0.8.3 phase 2).** A sheet's or a dialog's title keeps the
 names' capitals (*Get translated sentences · English–Italian*: only a first common word is lowered). A row's *· 55 MB*
 or *· No model* never leaves its dot at the end of a line. Chinese's *Word models*, once here, have their **Remove**
 (`/lookup/api/dropwords`, `lib/getwords.py remove`, the app mode only: there the analyzer does nothing without them,

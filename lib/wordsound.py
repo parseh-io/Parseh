@@ -3,7 +3,7 @@
 """THE SOUND OF A WORD ON THE WORDS DOOR'S TRANSLITERATION LINE: the one shown, the others, the one said
 (a0.8.3, a0.8.5).
 
-A0.8.5: THE MOST PLAUSIBLE SOUND, THE OTHERS ON THE WORD (TODOs/PROMPT-a0.8.5-words-transliteration.md; docs/words.md,
+A0.8.5: THE MOST PLAUSIBLE SOUND, THE OTHERS ON THE WORD (docs/words.md,
 "The transliteration line").  The owner reversed the rule below, "its own sound or nothing": a word whose form
 has several sounds of its own (کنارت kenārat, konārat) is no longer a gap.  lib/wordgen.py word_choice gathers
 every sound of that very form; `choose` takes, in order, the studied entry, the analyzer's by the sentence, the
@@ -562,7 +562,7 @@ def analyzer_readings(code, text, unread, first=None):
 
 # ---------------------------------------------------------------- several sounds: the most plausible, the others kept
 #
-# a0.8.5 (TODOs/PROMPT-a0.8.5-words-transliteration.md, A): a word with more than one sound OF ITS OWN FORM -- the
+# a0.8.5: a word with more than one sound OF ITS OWN FORM -- the
 # dictionary's own for several entries, the table's compositions through several entries (کنارت: kenārat through
 # "side", "next to", "aside", konārat through "the jujube tree") -- shows the most plausible, and the others are kept
 # for the line's popover.  Never the sound of another form: the guards of wordgen.own_sound stay (نکرد is never kard).
@@ -1064,7 +1064,7 @@ def analyzer_choices(code, text, res):
             first = tok.candidates[sel.analysis]
             cands = [first] + [c for c in cands if c is not first]
         else:
-            # a0.8.5 (TODOs/PROMPT-a0.8.5-seven-line-arabic.md, 6): Farahidi chooses the lemma only; among its
+            # a0.8.5: Farahidi chooses the lemma only; among its
             # analyses, the person, voice and mood the sentence shows (lib/wordarabic.py rank_analyses)
             import wordarabic                                    # noqa: E402
             cands = wordarabic.rank_analyses(text, tok, cands)

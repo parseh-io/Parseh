@@ -2904,7 +2904,7 @@ the same thing.
      `translators.RELIABILITY_UNKNOWN`, which claims nothing of how often it
      is wrong. Say only what is known: the first translator's "often
      wrong" is the Words evaluation's figure for the models of 2026-12 (about
-     one reading in three misleads, `TODOs/words-evaluation/`, warning 24);
+     one reading in three misleads);
      a translator nobody measured says that a machine made the line and that
      no person checked it, and nothing about measuring (the owner, 2026-12-11:
      "remove the "and Parseh has not measured how often is wrong" as well as
@@ -3096,8 +3096,8 @@ the same thing.
   synthetic archive and checks the mutual-first-sense rule on its own, and
   runs `lib/mt.js`'s `stem` under deno against `getsyn.stem` on its words).
 
-  **A SHORT WORD KEEPS ITS e** (decided with the owner, 2026-12-11, W1 of
-  `TODOs/phase2/QUESTIONS-for-owner.md`: "mend it in a0.8.3"). The stem took
+  **A SHORT WORD KEEPS ITS e** (decided with the owner, 2026-12-11, his words:
+  "mend it in a0.8.3"). The stem took
   the e off every word longer than three letters, so care, caring, cares and
   cared were `car`, filed with car and cars (dare/dar, share/shar,
   scare/scar, bare/bar, fare/far, hate/hat, note/not, the same). Now, as in

@@ -123,7 +123,7 @@ _BOOLS = ("build_sentence", "full_sentence", "typed", "pictures", "cram_met", "s
 
 RESULTS = ("right", "hint", "wrong", "typo", "near", "self")
 TOPIC_MIN = 20                 # words with sentences for a topic to be offered
-# THE NEXT WORD IS DRAWN (a0.8.5, TODOs/PROMPT-a0.8.5-words-own-books-first.md C; the owner: "Random, commoner
+# THE NEXT WORD IS DRAWN (a0.8.5; the owner: "Random, commoner
 # likelier"): the lowest level's waiting words in the order of their rank, the one at place i with weight
 # 1 / (i + NEW_SPREAD) -- the commonest about twice as likely as the twentieth, every word of the level possible; a
 # review drawn among those due, each as likely; the draw seeded from the pair's state (draw_seed)

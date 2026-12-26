@@ -1,12 +1,12 @@
 {
- "_passive_parse": "the parser's passive is not trusted: it calls था, थे, है aux:pass on active progressives (1 right of 12 on unseen text, two readers: TODOs/a0.8.7-units/forms-unseen)",
+ "_passive_parse": "the parser's passive is not trusted: it calls था, थे, है aux:pass on active progressives (1 right of 12 on unseen text, two readers)",
  "passive_parse": false,
  "_text_marks": "the nukta both ways (lookup.text_marks_off, only after the spelling as written finds nothing): one the dictionary does not write comes off, and a bare spelling is tried with the nukta the dictionary writes (a text's फैशन is the dictionary's फ़ैशन; 72,623 form rows carry one)",
  "text_marks": {
   "drop": "\\u093c",
   "restore": true
  },
- "_comment": "Hindi's optional lookup rules (lib/lookup.py rules).  Only the table of affix sounds (a0.8.5, TODOs/PROMPT-a0.8.5-words-transliteration.md D): Hindi's dictionary is in Devanagari already and needs no fold; nothing here changes what the lookup finds.",
+ "_comment": "Hindi's optional lookup rules (lib/lookup.py rules).  Only the table of affix sounds (a0.8.5): Hindi's dictionary is in Devanagari already and needs no fold; nothing here changes what the lookup finds.",
  "_affix_sounds": "The sound of a word the dictionary does not hold, from one it does: the endings of the adjectives and possessives in -ā (तुम्हारे, हमारी from तुम्हारा, हमारा), of the perfective गया (गए, गई), the plural endings -eṁ, -oṁ, -iyoṁ, -iyāṁ, and the anusvara written where the dictionary writes the candrabindu (वहां for वहाँ: the stem's own sound, unchanged).  Measured on 2,000 Tatoeba sentences: 363 of the line's 1,035 gaps were these; the rest are names (टॉम Tom alone 227).  A rule's `drop` is taken off the stem's sound and its `sound` put on; `after_vowel` null: the rule does not say a stem that ends in a vowel.  a0.8.5 (the seven points, the other languages, A2 and A4): the endings in the line's own notation, ṁ for a nasal vowel as the dictionary's sounds are written (garīboṁ, never garībõ beside pairoṁ), and `syncope` drops the stem's last schwa before the ending where a vowel, one consonant, a and one consonant end it (बहनें bahneṁ, सड़कों saṛkoṁ; lib/translit.py hi_syncope).",
  "affix_sounds": [
   {

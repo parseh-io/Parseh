@@ -218,7 +218,7 @@ def _may_reword(i, words, editable):
     return editable is not None and i in editable and w["evidence"].get("chose") != "name" and not w.get("named") \
         and w["unit"].get("kind") != "name"
 
-# Each behind its own switch, OFF until the A/B on its languages says it is better (TODOs/IMPLEMENTED-a0.8.7-order.md).
+# Each behind its own switch, OFF until the A/B on its languages says it is better.
 
 LEFTOVERS_BY_HEAD = True    # (a) a case word that follows its noun said before it, never doubled beside the span's own
 #                             preposition (tr 43 "would rub against the animal onto")

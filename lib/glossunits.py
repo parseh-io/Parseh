@@ -5907,7 +5907,7 @@ def _passive(w, words, L):
     costruita», German «wurde gebaut», French «se vend»); else by the text's own writing where the language's data
     says how it shows (`passive_written` in lib/lang/<code>.lookup.json: Arabic's vowelled فُعِلَ / يُفْعَل,
     اسْتُطِيرَ), on a word the parse does not call a name, pronoun or particle.  A language whose parser's passive was
-    measured wrong says `"passive_parse": false` (Hindi, Italian, Arabic: TODOs/a0.8.7-units/forms-unseen) and
+    measured wrong says `"passive_parse": false` (Hindi, Italian, Arabic) and
     is read by its writing alone.  An auxiliary is never the passive word."""
     mine = list(w.get("_parse") or ())
     if mine and all((pw.upos or "") == "AUX" for pw in mine if pw.surface):
