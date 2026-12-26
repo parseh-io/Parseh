@@ -119,11 +119,22 @@ def _clean(s, what):
     return s
 
 
+def _bare(name):
+    """A name without the punctuation typed or copied around it (سلام، «Sara»): a text's punctuation is no part of a
+    name."""
+    i, j = 0, len(name)
+    while i < j and unicodedata.category(name[i])[0] in "PZ":
+        i += 1
+    while j > i and unicodedata.category(name[j - 1])[0] in "PZ":
+        j -= 1
+    return name[i:j]
+
+
 def change(surface, where, do, name, shown=None):
     """One edit of the list -> the list as it now is.  Nothing else is written: no gloss is touched."""
     if do not in DOES:
         raise Refused("no such change %r (the changes: %s)" % (do, ", ".join(DOES)))
-    name = _clean(name, "A name")
+    name = _bare(_clean(name, "A name"))
     if not name:
         raise Refused("Type the name as the text writes it")
     shown = _clean(shown, "How it is shown") if shown is not None else None
@@ -173,7 +184,7 @@ def change(surface, where, do, name, shown=None):
 def passages_holding(surface, where, name):
     """(first, last, keys) of the glossed passages that hold the word, for "Gloss those passages again"."""
     passages, spaced = _passages(surface, where)
-    rx = _holder(_clean(name, "A name"), spaced)
+    rx = _holder(_bare(_clean(name, "A name")), spaced)
     keys = [p["key"] for p in passages if p["glossed"] and rx.search(_fold(p["text"]))]
     first, last = glossjob.whole(surface, where)
     return first, last, keys

@@ -204,6 +204,31 @@ try {
         await off.locator('.nm-back').click();
         ok(await p.locator(`#nm-list .nm-row[data-name="${SARA}"]`).waitFor({timeout: 15000}).then(() => true, () => false), `${tag}: "Put it back as a name" puts it back`);
 
+        // ---- A VIDEO: the same page, by the same code (the computer, each theme)
+        if (!APP) {
+          const VID = 'fA6bK2mQ8sT';
+          await p.goto(`${S.B}/youtube/v/${VID}/`);
+          const vdoor = p.locator('#nmdoor');
+          ok(await vdoor.waitFor({timeout: 30000}).then(() => true, () => false) && await vdoor.getAttribute('href') === `/names/video/${VID}/`,
+             `${tag}: the player's header has «names», to this video's list`);
+          await p.goto(`${S.B}/names/video/${VID}/`);
+          ok(await p.locator('#nm-empty').waitFor({timeout: 20000}).then(() => true, () => false) &&
+             /while glossing this video/.test(await text(p, '#nm-empty')), `${tag} video: the empty list says what it is: ${await text(p, '#nm-empty')}`);
+          const w = (await (await fetch(`${S.B}/youtube/v/${VID}/`)).text()) && await new Deno.Command(PY, {args: ['-c', `
+import sys, glob
+sys.path[:0] = ['lib', 'youtube/lib']
+import booknames
+d = glob.glob(sys.argv[1] + '/root/youtube/videos/*/' + sys.argv[2])[0]
+print(booknames._passages("video", d)[0][0]["text"].split()[0])`, S.TMP, VID], stdout: 'piped'}).output().then(o => td.decode(o.stdout).trim());
+          await p.fill('#nm-add-name', w);
+          await p.click('#nm-add button[type=submit]');
+          const vr = p.locator('.nm-row').first();
+          ok(await vr.waitFor({timeout: 15000}).then(() => true, () => false), `${tag} video: a word added is on its list (${w})`);
+          ok(/#t=\d+$/.test(await vr.locator('a.nm-at').getAttribute('href') || ''), `${tag} video: its first place links to a moment of the video (${await vr.locator('a.nm-at').getAttribute('href')})`);
+          ok(/caption/.test(await text(p, '.nm-row .nm-met')), `${tag} video: it counts captions: ${await text(p, '.nm-row .nm-met')}`);
+          await shot(p, `names-video-computer-${t}`);
+        }
+
         // ---- the first place, in the reader
         await p.goto(S.B + '/books/persian/names-fa/reader/#parseh-chunk-2');
         const went = await p.waitForFunction(() => document.documentElement.getAttribute('data-names-went') === '2', null, {timeout: 20000}).then(() => true, () => false);

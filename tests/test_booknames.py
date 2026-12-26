@@ -127,7 +127,7 @@ class Change(Base):
         got = booknames.change("book", self.d, "back", TA)
         self.assertEqual(sorted(r["name"] for r in got["names"]), sorted([SARA, TA]))
         self.assertEqual(got["off"], [])
-        got = booknames.change("book", self.d, "add", "مریم", "Maryam")
+        got = booknames.change("book", self.d, "add", "«مریم»،", "Maryam")    # the punctuation around it is no part of it
         r = self.row(got, "مریم")
         self.assertEqual((r["shown"], r["added"], r["met"], r["first"]), ("Maryam", True, 0, None))
         self.assertEqual(self.tex(), before, "no gloss is rewritten by a change of the list")
@@ -145,7 +145,7 @@ class Change(Base):
         self.assertGreater(got["passages"], 0)
         word = booknames._passages("video", d)[0][0]["text"].split()[0]
         got = booknames.change("video", d, "add", word, "Word")
-        r = self.row(got, word)
+        r = self.row(got, booknames._bare(word))        # the caption's punctuation after it is no part of it
         self.assertIn("start", r["first"])
         self.assertGreaterEqual(r["met"], 1)
 
@@ -191,6 +191,47 @@ class TheEngineReadsIt(Base):
         for c in self.contexts:
             self.assertEqual(c["names"], ["مادرش"])
             self.assertEqual(c["not_names"], [TA])
+
+
+class NoEditNoChange(Base):
+    """A book nobody edited the list of: the job hands the engine what it handed before (no not_names key), and the
+    list kept carries no key of the page's."""
+
+    def test_the_context_and_the_record_as_before(self):
+        self.keep({"names": [SARA], "book_names": {SARA: "Sara"}})
+        with mock.patch.object(glossing, "_repeated_names", lambda *a: [SARA]), \
+                mock.patch.object(glossing, "_units_book_names", lambda *a: []), \
+                mock.patch.object(glossing, "_levels", lambda *a: (None, {"dictionary"})):
+            first, last = glossjob.whole("book", self.d)
+            self.wait(glossjob.start("book", self.d, first, last, "fill"))
+        for c in self.contexts:
+            self.assertNotIn("not_names", c)
+            self.assertEqual((c["names"], c["book_names"]), ([SARA], {SARA: "Sara"}))
+        kept = glossjob.read_record(self.d)["names"]
+        self.assertEqual(sorted(kept), ["book_names", "names", "v"])
+
+
+class TheEngineGlossesItAsAWord(unittest.TestCase):
+    """CORE'S DOOR (asked by the coordinator 12-26): context["not_names"], words never taken for names by any path of
+    lib/glossing.py (the parse, a capital, the translation's names).  Skipped until glossing.py reads it, never
+    passing falsely; and where no dictionary is installed (the bare set-up), since the old line needs one."""
+
+    def test_a_word_taken_off_is_glossed_as_an_ordinary_word(self):
+        src = open(os.path.join(ROOT, "lib", "glossing.py"), encoding="utf-8").read()
+        if "not_names" not in src:
+            self.skipTest("waiting for core's commit: lib/glossing.py does not read context['not_names'] yet")
+        if not glossjob.installed("en", "it")["can"]:
+            self.skipTest("no English dictionary in this set-up: the old line glosses with a dictionary")
+        unit = {"key": "s1", "address": {"at": "s1"}, "sentence": "Rose went home.",
+                "chunks": [{"j": 0, "fa": "Rose went home.", "words": "", "span": [0, 15], "todo": True,
+                            "vals": {"kana": "", "tr": "", "voc": "", "en": ""}}]}
+
+        def name_of(context):
+            got = glossing.gloss_units("en", "it", [dict(unit)], context=dict(context))
+            words = [w for g in got for w in (g.get("words") or [])]
+            return [w for w in words if (w.get("kind") if isinstance(w, dict) else getattr(w, "kind", None)) == "name"]
+        self.assertTrue(name_of({"names": ["Rose"]}), "with the list, Rose is a name")
+        self.assertFalse(name_of({"names": ["Rose"], "not_names": ["Rose"]}), "taken off, Rose is a word")
 
 
 class GlossThoseAgain(Base):
