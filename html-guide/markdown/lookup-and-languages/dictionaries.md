@@ -146,8 +146,9 @@ downloaded.
   *Written entries (AI model) — not a published dictionary*: a compound
   verb is shown only when all its words are in the chunk's sentence. In
   the **Vocabulary** list, as a dimmed line marked **AI** under a word's
-  meaning (never in what Copy, TSV or cards take). And in the Words door
-  (below, [Words](../words/practice-pack.md)).
+  meaning (never in what Copy, TSV or cards take). And, where a pack is
+  built with them, in the Words door
+  ([Written entries in the pack](../words/practice-pack.md#written-entries)).
 - **With no dictionary installed.** For these five languages the
   **dictionary** switch is there even before you get a dictionary: turned
   on, its panel shows the written entries alone.
