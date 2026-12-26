@@ -34,6 +34,7 @@ import syncid                                   # noqa: E402
 import synclog                                  # noqa: E402
 import syncpeer                                 # noqa: E402
 import syncroutes                               # noqa: E402
+from wait import until                          # noqa: E402  the shared wait (tests/wait.py)
 from test_sync_pairing import Install, free_port, _die_with_parent  # noqa: E402
 
 
@@ -247,12 +248,19 @@ class Installs(unittest.TestCase):
         self.assertEqual(syncpeer.partner(self.b["install"])["device"],
                          {"send_only": True, "holds_little": True, "calls_only": False},
                          "heard in the answer's header")
-        # A changes its mind after pairing (as a phone may): B hears it at A's next call
+        # A changes its mind after pairing (as a phone may): B hears it at A's next call.  A's own server is stopped
+        # first (test_2 starts it again): it syncs with B in the background after pairing, and a call reads what A says
+        # before it connects, so one begun before the change could land after this test's and say the old thing again
+        # (a0.8.7, once in a loaded run); stopped, only this test speaks for A, and B can hear it from the header alone
+        self.A.stop()
         syncid.set_device(holds_little=True)
         try:
-            syncpeer.call(self.b["install"], "echo", {}, timeout=10)
-            pb = self.B.dev("state")[1]["partners"]
-            self.assertEqual(pb[0]["device"], {"send_only": False, "holds_little": True, "calls_only": False})
+            want = {"send_only": False, "holds_little": True, "calls_only": False}
+
+            def heard():
+                syncpeer.call(self.b["install"], "echo", {}, timeout=10)
+                return self.B.dev("state")[1]["partners"][0]["device"] == want
+            until(heard, "B hearing what A now says of itself, at A's next calls", ceiling=30)
         finally:
             syncid.set_device(holds_little=False)
 

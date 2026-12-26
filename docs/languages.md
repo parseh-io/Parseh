@@ -1240,6 +1240,11 @@ therefore reach every LLM that glosses in it, and only the part it needs.
 
 One command, and the two pieces of prose it cannot write.
 
+**What to do after that command, step by step, is [Language data](language-data/README.md)**: a page for each kind of
+file a language may have (chunking, look-up, grammar tables, verbs, sound…), saying what the file is, how the
+existing ones were made and where they stopped, how to make one for a new language, how to enlarge one, and which languages have
+it. This section is the command and the design behind it.
+
 ```sh
 python3 lib/newlang.py                 # what it needs, and the languages there are
 python3 lib/newlang.py --check         # every entry validated, every file it needs present
@@ -1317,9 +1322,9 @@ it now names the recipe, the hand table, the command line that tries one
 and the fixture file. For a language with marks to strip it also names
 **`vb_video_bare`**, which goes in the row by hand — there is no flag — for
 a language whose videos are written without the marks its dictionary keeps
-(§3). The other files a language may have beside its `.tex` —
-`<code>.lookup.json`, `<code>.ipa.json`, `<code>.chunk.json` — are read only
-where they exist (§12), and a language starts without them.
+(§3). The other files a language may have beside its `.tex` are read only
+where they exist, and a language starts without them: [Language data](language-data/README.md) lists every kind, in the
+order worth making them.
 
 Then `python3 lib/newlang.py --check` (non-zero when anything is missing; it
 walks every language of both halves, not only the new one, marks the ones

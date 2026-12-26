@@ -11,6 +11,9 @@ This page is the developer's runbook. It says what was done once for every langu
 steps to make one language's database larger, in a release that does only that. Parseh calls no model
 itself: an agent session writes the entries, following this page. No button does it.
 
+It is one kind of per-language data among many. The others have a page each, in the same spirit:
+[Language data](language-data/README.md).
+
 Everything a step needs is in the repository:
 
 | what | where | shipped |
