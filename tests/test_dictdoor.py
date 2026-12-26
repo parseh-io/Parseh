@@ -181,3 +181,41 @@ class DictionaryDoor(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class TheDoorUnderTheNewLookup(unittest.TestCase):
+    """Round three of the dict lane (the coordinator's point 5): under the new lookup (the language's "new_lookup",
+    lib/resolve.py) the door's own temporary ways (variants, another dictionary's form rows, the analyzer's lemma,
+    the bilingual look-up, the endings) are steps of the one resolver, under its guards: a form the resolver leaves
+    unanswered is shown unanswered, never a way's unguarded guess; the ways are still named as tried.  Under the
+    established lookup they still run."""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.tmp = tempfile.mkdtemp(prefix="ddn-")
+        cls.dicts = os.path.join(cls.tmp, "dict")
+        dictdoor_harness.fixture(cls.dicts)
+        cls.was = (lookup.DICT_DIR, dictdoor.STORE)
+        lookup.DICT_DIR = cls.dicts
+        dictdoor.STORE = os.path.join(cls.tmp, "kept")
+
+    @classmethod
+    def tearDownClass(cls):
+        lookup.DICT_DIR, dictdoor.STORE = cls.was
+        shutil.rmtree(cls.tmp, ignore_errors=True)
+
+    def search(self, new):
+        import resolve
+        with resolve.reader("fa", new), \
+                mock.patch.object(dictdoor, "_has_analyzer", lambda c: True), \
+                mock.patch.object(dictdoor, "_analyzer_lemmas", lambda c, w: ["دست"] if w == "دسزز" else []), \
+                mock.patch.object(resolve, "_lemmas", return_value=[]):
+            return dictdoor.search("fa", "دسزز")
+
+    def test_no_way_of_its_own(self):
+        r = self.search(True)
+        self.assertEqual(r["entries"], [])
+        self.assertIn("analyzer", r["tried"])
+
+    def test_the_ways_under_the_established_lookup(self):
+        self.assertEqual([e["headword"] for e in self.search(False)["entries"]], ["دست"])
