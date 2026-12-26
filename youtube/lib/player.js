@@ -1012,10 +1012,32 @@
                                                (c.note ? ' (' + c.note + ')' : '')));
     });
   }
+  // ASKED ONCE PER DRAWING THAT CHANGED WHAT IS SHOWN: at once for the page's first drawing; then a moment after a
+  // draw, only where the captions' words and glosses differ from those of the last ask (an edit, a landing, a gloss
+  // written); a toggle (notes, readings) or a walk draws the same captions again and asks nothing
+  // (tests/player_note.mjs: a walk costs no request).  The marks of a caption drawn again with new objects for the
+  // same words are mapped again here, without asking.
+  function dzSig() {
+    return segs.map(function (sg) { return JSON.stringify(sg && sg.chunks || null); }).join('\n');
+  }
   function dzSoon() {
     if (DZ.painting) return;
+    // the page's first drawing asks at once: a moment later fell after a person's first toggle or walk
+    if (DZ.sig === undefined && segs.length) { DZ.sig = dzSig(); dzLoad(); return; }
     clearTimeout(DZ.timer);
-    DZ.timer = setTimeout(dzLoad, 400);
+    DZ.timer = setTimeout(function () {
+      var sig = dzSig();
+      if (sig !== DZ.sig) { DZ.sig = sig; dzLoad(); return; }
+      var lost = {};
+      Object.keys(DZ.at).forEach(function (k) {
+        var p = k.split(':'), sg = segs[+p[0]], c = sg && sg.chunks && sg.chunks[+p[1]];
+        if (c && typeof c === 'object' && DZ.at[k] && DZ.at[k].why && !DZ.map.has(c)) lost[p[0]] = 1;
+      });
+      if (!Object.keys(lost).length) return;
+      dzIndex();
+      DZ.painting = true;
+      try { Object.keys(lost).forEach(function (i) { redrawSeg(+i); }); } finally { DZ.painting = false; }
+    }, 400);
   }
   DZ.first = true;
   function fillCloud(ch) {
