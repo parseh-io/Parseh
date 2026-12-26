@@ -1339,6 +1339,49 @@ class TheBaseOfADerivedWord(Own):
         self.assertEqual(self.heads("شوروی"), [])        # شورو: a word the bilingual does not know
 
 
+class TheJoinedWordsReadAsTwo(Own):
+    """M47 (the coordinator's ruling (3) of 12-26): where no dictionary answers the typed form by any step, the form
+    split in two where both parts answer in their own right: a punctuation mark the language does not write inside a
+    word first, else the leftmost-longest first part, each part of at least three letters, the language's linking
+    elements between them; a language without "split" in its rules never does."""
+
+    def setUp(self):
+        super().setUp()
+        import analyzer
+        p = mock.patch.object(analyzer, "available", return_value=False)
+        p.start()
+        self.addCleanup(p.stop)
+        resolve._LEMMAS.clear()
+        w = owndict.Writer(owndict.path_for("de.wiktionary"), "de")
+        for word, pos in (("Land", "noun"), ("Erlaubnis", "noun"), ("Haus", "noun"), ("Tür", "noun"),
+                          ("ich", "pron"), ("komme", "verb")):
+            w.add({"word": word, "pos": pos, "senses": [sense("Wort.")]})
+        w.close({"name": "German Wiktionary", "rules": "2", "language": "de"})
+        e = mock.patch.object(resolve, "_engine", return_value=[])
+        e.start()
+        self.addCleanup(e.stop)
+        real = resolve.rules
+        r = mock.patch.object(resolve, "rules", side_effect=lambda code: dict(
+            real(code), split={"links": ["s", "es", "n", "en"], "min": 3}))
+        r.start()
+        self.addCleanup(r.stop)
+
+    def two(self, form):
+        return resolve.read_as_two("de", form, sources=["de.wiktionary"])
+
+    def test_two_words_with_a_link(self):
+        self.assertEqual(self.two("Landeserlaubnis"), ["Land", "erlaubnis"])     # each part as typed
+        self.assertEqual(self.two("Haustür"), ["Haus", "tür"])
+
+    def test_a_mark_the_writer_left(self):
+        self.assertEqual(self.two("ich,komme"), ["ich", "komme"])
+
+    def test_never_where_a_dictionary_answers_nor_a_short_part(self):
+        self.assertIsNone(self.two("Haus"))
+        self.assertIsNone(self.two("Hausüb"))           # a part of three letters at least
+        self.assertIsNone(self.two("Hausqqq"))
+
+
 if __name__ == "__main__":
     unittest.main()
 

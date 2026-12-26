@@ -1091,6 +1091,55 @@ def _edges(code, form):
     return form[i:j]
 
 
+def read_as_two(code, form, *, sources=None, variety=None):
+    """M47, THE JOINED WORDS READ AS TWO (the coordinator's ruling (3) of 12-26): where NO dictionary answers the
+    typed form by any step, the form split in two where both parts answer in their own right: [first, second] (the
+    page shows each part as a word, under one line that says the form was read as two), else None.
+
+    The language's rules say it does this (rules' "split": {"links": [...], "inside": "...", "min": 3}; a language
+    without "split" never does):
+    - a character that is no letter, mark or digit and that the language does not write inside a word ("inside")
+      splits first: ببخشید،من as ببخشید + من (the writer marked the cut: a part of any length); more than two
+      pieces is no reading;
+    - else the leftmost-longest first part that leaves an answered second part, each of at least "min" letters
+      (three), the language's linking elements ("links": German -s-, -es-, -n-, -en-) between them: landeerlaubnis
+      as lande + erlaubnis;
+    - a part answers where a dictionary writes it, or reaches it by the language's own form steps (as written, a
+      variant, a form row: never the analyzer's lemma or a peel, which would read anything as anything)."""
+    sp = rules(code).get("split")
+    form = _edges(code, (form or "").strip())
+    if not sp or not form or find(code, form, sources=sources, variety=variety):
+        return None
+    n, inside = int(sp.get("min") or 3), sp.get("inside") or ""
+    seen = {}
+
+    def answers(part, short=False):
+        if part not in seen:
+            seen[part] = any(cd["depth"] <= FORM
+                             for cd in find(code, part, sources=sources, variety=variety, analyze=False))
+        return seen[part] and (short or len(part) >= n)
+    word_ch = lambda ch: unicodedata.category(ch)[0] in "LMN" or ch in inside
+    if not all(word_ch(ch) for ch in form):
+        pieces, cur = [], ""
+        for ch in form + " ":
+            if word_ch(ch) and ch != " ":
+                cur += ch
+            elif cur:
+                pieces.append(cur)
+                cur = ""
+        # the writer marked the cut: no length guard here (ببخشید،من: من, I)
+        return pieces if len(pieces) == 2 and all(answers(p, short=True) for p in pieces) else None
+    links = [""] + sorted(sp.get("links") or (), key=len, reverse=True)
+    for i in range(len(form) - n, n - 1, -1):
+        first, rest = form[:i], form[i:]
+        if not answers(first):
+            continue
+        for link in links:
+            if rest.startswith(link) and answers(rest[len(link):]):
+                return [first, rest[len(link):]]
+    return None
+
+
 def find(code, form, *, sources=None, variety=None, analyze=True, forms_too=False):
     """[Candidate] of `form` (see _find); where nothing answers it as typed, the form without what is not a letter
     at its edges (M34: ben- as ben)."""

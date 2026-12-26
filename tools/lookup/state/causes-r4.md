@@ -110,3 +110,32 @@ Scripts are in `~/.cache/parseh-a087-dict3/scripts/`. The Persian database befor
 3. The joined-words split, two-reader read per language.
 4. Not built: typos, names, Latin script, Kurdish, نمی typed alone.
 - **Order:** M43, M44, then those three, then the final counts in both states, the row rule, the final tip, the last read in three parts, the stopping statements.
+
+### M43–M46 (12-26 night), as accepted by the coordinator
+- **M43** f606372d: Turkish pointers. Accepted.
+- **M44** 294bff1b: the analyzer's first lemma, through a form row. Accepted.
+  - Refused: a version that followed every candidate lemma (Arabic وقع → قَعَا, يوشك → آشَى).
+- **M45: MEASURED AND REFUSED.** Never try it again blind.
+  - The rule tried: an entry with no part of speech passes a rule's part-of-speech check.
+  - On all eleven languages (2,000 forms each) it moved only 4 Persian forms:
+    - right: متنفریم and متنفرند → متنفر;
+    - wrong: نباید (×15) and نبايد → نبا, reached by a verb-ending peel.
+  - 2 right against 2 wrong, and the wrong one is a frequent word: it fails the rule.
+  - A missing part of speech is not neutral on a verb-ending peel.
+  - Not narrowed by a guard: four forms are too few to tune one on.
+- **M46** e9559b34: the base of a derived word (Persian -ی, -یت).
+  - Measured on the 2,000 Persian forms of tools/lookup/draw.py (seed 2412): 12 of them gain an entry, 12 right by two blind readers.
+  - Before the "bilingual knows the base" guard it was 13, with شوروی → شورو wrong.
+  - The rule does not read the analyzer, so the same in both states.
+  - The row promises only that measure.
+- **M47, the joined words read as two** (`resolve.read_as_two`, the coordinator's ruling 3).
+  - **Measured and OFF in every language.** No `split` in any lookup.json.
+  - **What it does:** where no dictionary answers the form by any step, the form is split in two.
+    - A mark the writer left splits first (any length).
+    - Else the leftmost-longest first part, each part at least 3 letters, both answered as written or by a form row, the links as data (German s/es/n/en).
+  - **The read:** the unanswered sample of the page, seeds 1234 and 4321, 60 forms each, seven languages. 103 forms split.
+    - Two blind readers, in full agreement: 6 right, 97 wrong.
+    - de 3/15 right (landeerlaubnis, außenteam, ich-ich); fa 3/30 (سوءتفاهم, بسیارخوب, همونجور); it 0/4, es 0/11, fr 0/28, tr 0/6, ca 0/9.
+    - The wrong ones are almost all names cut into words (christie = chris + tie, آریزونا = آری + زونا, skywalker = sky + walker).
+  - Nowhere near under 1 in 20. A guard on part length or part of speech does not separate names from compounds in these lists.
+  - What would: knowing that the form is a name. No dictionary on the machine says so for an unknown form; a gazetteer or name list would be a new source, the owner's decision.
