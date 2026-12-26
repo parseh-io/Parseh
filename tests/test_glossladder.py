@@ -54,7 +54,11 @@ class Ladder(unittest.TestCase):
         # the list is the engine's (glossquality.needs), its sizes the doors' own
         need = {"row": {"parts": ["dictionary", "corpus", "sentence", "analyzer"], "line": "joint", "set": "s",
                         "chunks": 1, "right": 1, "usable": 0, "wrong": 0, "default": True},
-                "parts": ["dictionary", "corpus", "sentence", "analyzer"], "translators": 0, "own": [], "ready": False}
+                "line": "joint",
+                "parts": [{"part": x, "have": False, "choice": x == "analyzer"} for x in ("dictionary", "corpus", "sentence", "analyzer")],
+                "translators": {"want": 0, "providers": [], "have": [], "fetch": [], "reachable": True},
+                "own_dictionaries": [], "ready": False, "measured": True, "complete": False,
+                "runs": {"line": "old", "row": None}}
         with mock.patch.object(glossjob, "installed", _installed([], can=False)), \
                 mock.patch("glossquality.needs", lambda *a, **k: dict(need)):
             got = glossladder.ladder("fa", "en")
@@ -121,18 +125,19 @@ class CompleteMeansTheLine(unittest.TestCase):
             json.dump({"v": 1, "rows": self.ROWS}, fh)
         self.here = set()
         here = self.here
-        server = ("getquickmt", "getnllb")
+        self.server = ("getquickmt", "getnllb")
 
         def installed(code, gloss, variety=None):
             lv = [x for x in glossladder.STEPS if x in here or (x == "translator" and any(h.startswith("mt:") for h in here))]
             return {"can": "dictionary" in lv, "levels": lv, "have": [], "missing": [], "say": "stand-in",
                     "pair": "%s-%s" % (code, gloss), "measured": "", "measures": [], "way": None}
-        srv = lambda: [p for p in server if "mt:" + p in here]
         for p in (mock.patch.object(glossquality, "FILE", f), mock.patch.object(glossing, "JOINT", None),
                   mock.patch.dict(os.environ, {"PARSEH_JOINT": ""}),
                   mock.patch.object(glossjob, "installed", installed),
-                  mock.patch.object(glosstranslate, "translator", lambda c, g: (srv() or [None])[0]),
-                  mock.patch.object(glosstranslate, "others", lambda c, g, besides=None: srv()[1:]),
+                  # core's one source of the translators that count (a7b66e17): translator(), others(), line_for and
+                  # needs all read it
+                  mock.patch.object(glosstranslate, "server_providers",
+                                    lambda c, g: [{"id": x, "have": "mt:" + x in here} for x in self.server]),
                   mock.patch.object(glossquality, "own_missing", lambda c, g: [x for x in (c,) if "own:" + x not in here]),
                   mock.patch.object(glossladder, "_own_sources", lambda c: [{"key": "kaikki", "name": "Wiktionary"}], create=True),
                   mock.patch.object(glossladder, "_plan_size", lambda kind, key: 1),
@@ -195,13 +200,28 @@ class CompleteMeansTheLine(unittest.TestCase):
         self.assertIn(glossladder.ladder("fa", "en").get("runs"), ("old", "joint"), "a dictionary installed")
 
     def test_the_card_never_says_complete_short_of_its_line(self):
-        # every press made; a translator the engine has not named is said missing, and complete is not said
+        # only ONE server translator exists for fa->en, whose measure wants two (needs: reachable false): every press
+        # made, the card fetches the one there is, never says complete, and says what no install gives
+        self.server = ("getquickmt",)
         got = self.pressed_until_complete("fa", "en")
-        import glossing
-        if not glossing.line_for("fa", "en")["joint"]:
-            self.assertFalse(got.get("complete", got["can"] and not got.get("needs")),
-                             "the card says complete while the pair runs the old line")
-            self.assertGreater(got.get("short", 0), 0, "and says what is missing")
+        self.assertIn("mt:getquickmt", self.here, "the one translator there is was fetched")
+        self.assertFalse(got["complete"], "the card says complete while the pair cannot reach its measured line")
+        self.assertEqual((got["want"], got["short"]), (2, 1), "and says how many the measure wants and how many exist")
+
+    def test_the_translators_are_fetched_by_name_in_the_same_press(self):
+        # the coordinator's point 2: Install fetches the translators the line is short of in the same press as the
+        # rest, each by its id (one getmodel each), in needs' order
+        got = glossladder.ladder("fa", "en")
+        t = [g for g in got["get"] if g["level"] == "translator"]
+        self.assertEqual([g["install"]["body"]["provider"] for g in t], ["getquickmt", "getnllb"])
+        self.assertTrue(all(g["install"]["post"] == "/lookup/api/getmodel" for g in t))
+        self.assertEqual(got["get"][0]["level"], "dictionary", "the dictionary first, which the others need")
+
+    def test_a_pair_with_no_row_is_never_complete(self):
+        # core's needs: measured false (no default row) -> what runs is said, nothing claimed
+        got = self.pressed_until_complete("it", "en")
+        self.assertFalse(got["has_row"])
+        self.assertFalse(got["complete"], "a pair with nothing measured is never said complete")
 
 
 class Pages(unittest.TestCase):

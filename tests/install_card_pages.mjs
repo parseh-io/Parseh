@@ -26,10 +26,14 @@ import json, sys
 sys.path[:0] = ['lib']
 import glossquality, glossladder
 r = [x for x in glossquality.rows() if x["pair"] == "fa-en" and x["default"]][0]
-print(json.dumps({"said": glossquality.said(r, glossladder.NAMES), "row": r}))`], stdout: 'piped', stderr: 'piped'}).output();
+n = glossquality.needs("fa", "en", None, [])
+t = n["translators"]
+names = [glossladder._translator_said("fa", "en", x)[0] for x in t["fetch"]]
+print(json.dumps({"said": glossquality.said(r, glossladder.NAMES), "row": r, "fetch": names, "want": t["want"], "reachable": t["reachable"]}))`], stdout: 'piped', stderr: 'piped'}).output();
 if (!SHIPPED.success) throw Error(td.decode(SHIPPED.stderr));
 const FA = JSON.parse(td.decode(SHIPPED.stdout).trim());
 console.log('  the shipped fa-en row: ' + FA.said);
+console.log(`  core's needs: ${FA.want} translators wanted, to fetch here by name: ${FA.fetch.join(', ') || 'none'} (reachable ${FA.reachable})`);
 const l = Deno.listen({hostname: '127.0.0.1', port: 0}); const port = l.addr.port; l.close();
 const hub = new Deno.Command(PY, {args: ['tests/glossjob_harness.py', 'serve', TMP, String(port)], stdout: 'null', stderr: 'null'}).spawn();
 const B = `http://127.0.0.1:${port}`;
@@ -64,7 +68,9 @@ try {
        `${tag}: the line it runs and the measure aimed at: ${await txt(card + ' [data-gl-runs]')}`);
     const miss = await txt(card + ' [data-gl-missing]');
     const an = await p.getAttribute(card + ' [data-gl-missing] a', 'href').catch(() => null);
-    ok(/2 translators that run on this computer, still to install/.test(miss) && !/more translator/.test(miss) && /word analyzer/i.test(miss) && an === '/settings/analysis/',
+    // the translators to fetch are the button's, by name; only those no install gives here are said as missing
+    ok((FA.reachable ? !/translator/.test(miss) : /the measure was made with \d translators that run on this computer, and only/.test(miss)) &&
+       !/more translator|still to install/.test(miss) && /word analyzer/i.test(miss) && an === '/settings/analysis/',
        `${tag}: what else the measure needs, the analyzer with its own page: ${miss} (${an})`);
     const ratio = await p.evaluate(sel => {
       const lum = c => { const v = c.match(/[\d.]+/g).slice(0, 3).map(x => { x /= 255; return x <= 0.03928 ? x / 12.92 : ((x + 0.055) / 1.055) ** 2.4; });
@@ -80,10 +86,12 @@ try {
     await p.waitForSelector(card + ' .gl-total');
     const total = await txt(card + ' .gl-total');
     // what the shipped row asks and Install gets: the dictionary first, the sentences people translated where the row has
-    // them, the sentence model; never a translator the engine names no door for, nor the analyzer (its own page)
+    // them, the sentence model, and the server translators core's needs fetches, BY NAME in the same press; never the
+    // page's translator (Mozilla), nor the analyzer (its own page)
     ok(/^This gets a dictionary/.test(total) && /the sentence model/.test(total) === FA.row.parts.includes('sentence') &&
-       /sentences people translated/.test(total) === FA.row.parts.includes('corpus') && !/translator|analyzer/.test(total),
-       `${tag}: the total names what the button installs, never the page's translator nor the analyzer: ${total}`);
+       /sentences people translated/.test(total) === FA.row.parts.includes('corpus') && !/analyzer|Mozilla/.test(total) &&
+       FA.fetch.every(n => total.includes(n)),
+       `${tag}: the total names what the button installs, the translators by name (${FA.fetch.join(', ')}), never the page's translator nor the analyzer: ${total}`);
     if (SHOTS) { await Deno.mkdir(SHOTS, {recursive: true}); await p.locator(card).screenshot({path: `${SHOTS}/install-card-${w}-${t}.png`}); console.log(`  shot ${SHOTS}/install-card-${w}-${t}.png`); }
     await p.click(card + ' [data-gl-notnow]');
     ok(await p.isVisible(card + ' [data-gl-all]:not([data-gl-go])'), `${tag}: "Not now" puts the button back`);
