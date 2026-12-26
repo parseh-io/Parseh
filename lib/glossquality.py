@@ -66,11 +66,6 @@ def own_missing(code, gloss):
     return out
 
 
-def _measured_here(code, gloss, r):
-    """The row's line applies here, and the own dictionaries it was measured with are installed."""
-    return _on_its_line(code, gloss, r) and not ("dictionary" in r["parts"] and own_missing(code, gloss))
-
-
 def _clean(r):
     """A row as it is used, or None for one that cannot be (a hand edit, a newer Parseh's field is only ignored)."""
     if not isinstance(r, dict) or not isinstance(r.get("pair"), str) or "-" not in r["pair"]:
@@ -118,20 +113,56 @@ def of_pair(code, gloss, variety=None):
     return sorted(mine, key=lambda r: (len(r["parts"]), r["parts"]))
 
 
-def reached(code, gloss, installed, variety=None):
-    """The measure that speaks for what is installed: of the rows every part of which is installed, the one with the
-    most parts -> the row, or None (nothing measured that this install reaches)."""
+def missing_for(code, gloss, r, installed):
+    """What the row `r` was measured with that is not here -> {"parts": [the row's parts not installed],
+    "translators": how many server translators the joint line is short of (0 where the row is not of that line, or
+    the line applies), "own": [the pair's languages lacking their own dictionary, where the row names "dictionary"]}.
+    Nothing missing in all three: the row is reached.  THE ONE ANSWER: reached(), way() and needs() all read it."""
     have = set(installed or ())
-    got = [r for r in of_pair(code, gloss, variety) if set(r["parts"]) <= have and _measured_here(code, gloss, r)]
+    short = 0
+    if r.get("line") == "joint" and not _on_its_line(code, gloss, r):
+        try:                            # the joint line counts SERVER translators (glossing.line_for)
+            import glossing
+            import glosstranslate
+            prow = glossing._pair_rows().get("%s-%s" % (code, gloss)) or {}
+            here = (1 if glosstranslate.translator(code, gloss) else 0) + len(glosstranslate.others(code, gloss))
+            short = max(1, int(prow.get("translators") or 2) - here)
+        except Exception:               # noqa: BLE001  no answer: one more at least
+            short = 1
+    return {"parts": [p for p in r["parts"] if p not in have], "translators": short,
+            "own": own_missing(code, gloss) if "dictionary" in r["parts"] else []}
+
+
+def _met(m):
+    return not (m["parts"] or m["translators"] or m["own"])
+
+
+def reached(code, gloss, installed, variety=None):
+    """The measure that speaks for what is installed: of the rows nothing of which is missing here (missing_for), the
+    one with the most parts -> the row, or None (nothing measured that this install reaches)."""
+    got = [r for r in of_pair(code, gloss, variety) if _met(missing_for(code, gloss, r, installed))]
     return got[-1] if got else None
 
 
 def way(code, gloss, installed, variety=None):
     """The default way of glossing for the pair: "own" (Parseh itself) where what is installed reaches a row marked
     default, "llm" elsewhere."""
-    have = set(installed or ())
-    return "own" if any(r["default"] and set(r["parts"]) <= have and _measured_here(code, gloss, r)
+    return "own" if any(r["default"] and _met(missing_for(code, gloss, r, installed))
                         for r in of_pair(code, gloss, variety)) else "llm"
+
+
+def needs(code, gloss, installed, variety=None):
+    """WHAT THIS PAIR NEEDS TO BE GLOSSED BY PARSEH AS MEASURED (a0.8.7: the reading-help card "Install what this pair
+    needs" takes its list from here and from nowhere else): the default row aimed at, and what of it is missing.
+    -> {"row": the row (a reached default one, else the default one with the least missing; None: no default row,
+    nothing measured to aim at), "parts": [...], "translators": n, "own": [codes] (missing_for's), "ready": bool:
+    way() says "own"}."""
+    rows_ = [r for r in of_pair(code, gloss, variety) if r["default"]]
+    if not rows_:
+        return {"row": None, "parts": [], "translators": 0, "own": [], "ready": False}
+    got = [(r, missing_for(code, gloss, r, installed)) for r in rows_]
+    r, m = min(got, key=lambda x: (not _met(x[1]), len(x[1]["parts"]) + x[1]["translators"] + len(x[1]["own"])))
+    return dict(m, row=r, ready=_met(m))
 
 
 def said(row, words=None):
