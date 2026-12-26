@@ -489,8 +489,8 @@ html.m-reader[data-mode=mobile].m-gloss-own header > .hrow > #rgn{display:inline
 html.m-player[data-mode=mobile].m-gloss-own header > #rgn{display:inline-flex!important;order:30}
 /* IN THE APP THE DOOR IS A ROW OF THE ⚙'S FIRST THEME, beside Names (lib/parseh.js): the app's bar fills the header's
    one line, so the button stood on a second line of its own, with the ✎ the bar's Edit already wears */
-html[data-app].m-reader[data-mode=mobile].m-gloss-own header > .hrow > #rgn,
-html[data-app].m-player[data-mode=mobile].m-gloss-own header > #rgn{display:none!important}
+html.m-reader[data-app][data-mode=mobile].m-gloss-own header > .hrow > #rgn,
+html.m-player[data-app][data-mode=mobile].m-gloss-own header > #rgn{display:none!important}
 html:is(.m-reader,.m-player)[data-mode=mobile] :is(#rgbox,#rgpanel) #rgwayrow{display:none!important}
 /* AND IT KEEPS THE HEADER ONE LINE (a0.8.7, the coordinator's bar): with "gloss a stretch" offered the reader's
    header holds seven controls, the player's six beside its title.  Where its word does not fit, the button is an
