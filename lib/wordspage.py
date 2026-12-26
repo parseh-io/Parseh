@@ -109,6 +109,14 @@ def helps(has, code="", lengths=None):
         out.append("senses split by translation from the sentences alone (%s)"
                    % ("no dictionary of the language is installed" if has.get("dictionary") is False
                       else "the dictionary names its meanings in another language"))
+    # THE WORDS THE WRITTEN ENTRIES BROUGHT (a0.8.7; the owner: "this should also increase the number of words in the deck
+    # no?"): how many, counted by the build (meta has.written.units, by kind)
+    w = has.get("written")
+    units = w.get("units") if isinstance(w, dict) else None
+    n = sum(int(x or 0) for x in units.values()) if isinstance(units, dict) else 0
+    if n:
+        out.append("%s from the written entries (an AI model's, checked by another)"
+                   % ("1 word or expression" if n == 1 else "{:,} words and expressions".format(n)))
     if tb is not None:
         named = [said for key, said in TOPIC_SOURCES if tb.get(key)]
         if named:
@@ -1571,8 +1579,10 @@ def dictionary_html(v, code, gloss, page=False, shown=DICT_SHOWN, studio_base="/
     for x in (v.get("pics_else") or []) if page else []:
         parts.append('<p class="wd-dicts-pics-else">Pictures of &ldquo;%s&rdquo;: %s</p>' % (esc(x["shown"]),
                                                                                          pics(x["pics"], x["shown"])))
-    parts.append('<p class="wd-dim wd-dict-src" data-wd-dicts-src>%s &middot; <span class="wd-nowrap">%s</span></p>'
-                 % (esc(v["source"]), esc(v["licence"])))
+    # (a word only the written entries have: their credit alone, no dictionary's under it)
+    if v["entries"] or not v.get("written"):
+        parts.append('<p class="wd-dim wd-dict-src" data-wd-dicts-src>%s &middot; <span class="wd-nowrap">%s</span></p>'
+                     % (esc(v["source"]), esc(v["licence"])))
     if drew:
         parts.append('<p class="wd-dim wd-dict-src" data-wd-dicts-pics-credit>%s</p>' % esc(wordgen.CREDIT_SHORT))
     parts.append("</section>")
@@ -1581,8 +1591,9 @@ def dictionary_html(v, code, gloss, page=False, shown=DICT_SHOWN, studio_base="/
 
 def written_html(v, tl, page=False):
     """The written entries of `dictionary_view` (a0.8.7, lane written-use): under their own heading, never among the
-    dictionary's entries, each with the mark of the meaning the pack teaches with it, and the source's credit whole:
-    an AI model's entry is never shown as if a dictionary had it."""
+    dictionary's entries, each with the mark of the meaning the pack teaches with it, and the source's credit --
+    whole on the word's page (`page`), one line after an answer and in a tapped word's cloud, the Licences beside it: an
+    AI model's entry is never shown as if a dictionary had it."""
     cr = v.get("written_credit") or {}
     h = ['<div class="wd-written" data-wd-written>',
          '<p class="wd-dicts-head wd-written-head" data-wd-written-head>%s &mdash; not a published dictionary</p>'
@@ -1599,13 +1610,11 @@ def written_html(v, tl, page=False):
                  % (tl, esc(x["head"])))
         if x["pos"]:
             h.append(' <span class="wd-dent-pos">%s</span>' % esc(x["pos"]))
-        h.append('</p><ol class="wd-dent-lines" lang="en" dir="ltr"><li class="%s"%s>%s<span class="wd-dl-t">%s</span>%s'
+        h.append('</p><ol class="wd-dent-lines" lang="en" dir="ltr"><li class="%s"%s>%s<span class="wd-dl-t">%s</span>%s%s</li></ol>'
                  % (cls, ' data-wd-dl="%s"' % x["mark"] if x["mark"] else "",
                     '<span class="wd-dl-tags">(%s)</span> ' % esc(", ".join(x["labels"])) if x["labels"] else "",
-                    esc(x["meaning"]), mark))
-        if x["note"]:
-            h.append('<span class="wd-dim wd-went-note"> &mdash; %s</span>' % esc(x["note"]))
-        h.append("</li></ol>")
+                    esc(x["meaning"]),
+                    ' <span class="wd-dim wd-went-note">(%s)</span>' % esc(x["note"]) if x["note"] else "", mark))
         ex = x.get("example")
         if page and ex and ex.get("text"):
             h.append('<p class="wd-went-ex"><span %s>%s</span>%s</p>'
@@ -1613,7 +1622,8 @@ def written_html(v, tl, page=False):
                                               % (esc(ex.get("ref") or ""), esc(ex["trans"]))) if ex.get("trans") else ""))
         h.append("</div>")
     h.append('<p class="wd-dim wd-dict-src" data-wd-written-src>%s &middot; <span class="wd-nowrap">%s</span>%s</p>'
-             % (esc(cr.get("by") or ""), esc(cr.get("licence") or ""),
+             % (esc(cr.get("by") or "") if page else "Written by an AI model and checked by a second",
+                esc(cr.get("licence") or ""),
                 (' &middot; <a href="%s">Licences</a>' % esc(cr["home"])) if cr.get("home") else ""))
     h.append("</div>")
     return "".join(h)

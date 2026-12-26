@@ -101,7 +101,9 @@ A build stopped by a restart starts again on its own. When it is done the
 card says **Ready, built** and the day (*Ready, built 4 Dec 2026*), and what its words really have —
 Tatoeba's sentence numbers and authors, Wiktionary's example sentences,
 senses split by translation *with the dictionary's help* or *from the
-sentences alone*, topics and where they come from (Wiktionary's labels,
+sentences alone*, how many words and expressions the
+[written entries](../lookup-and-languages/dictionaries.md#written-entries)
+brought, topics and where they come from (Wiktionary's labels,
 WordNet, ARASAAC, your books and videos), ARASAAC's pictograms, sentences
 through a third language, your own glossed chunks, sentences with no
 translation and how many words had too few translated ones — so you can
