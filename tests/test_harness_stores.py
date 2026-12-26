@@ -499,6 +499,22 @@ def serve_it(tmp):
             self.assertEqual(got["prefs.STORE"], td + "/config/prefs.json")
             self.assertEqual(lexicon, td + "/lexicon")
 
+    def test_a_store_whose_folder_is_a_link_out_of_the_checkout_is_pointed_all_the_same(self):
+        # a laid copy's corpus/ is a link to the kept install (tests/setups.py): resolved, it looked "outside the
+        # checkout" and was left, so a page would have written the install (red so in the full set-up, 12-26)
+        sys_path = str(TESTS / "lib")
+        import sys
+        sys.path.insert(0, sys_path)
+        self.addCleanup(sys.path.remove, sys_path)
+        import stores
+        with tempfile.TemporaryDirectory() as td:
+            root, away = Path(td) / "root", Path(td) / "away"
+            away.mkdir()
+            root.mkdir()
+            (root / "corpus").symlink_to(away)
+            self.assertEqual(stores._under(root / "corpus" / "x.db", root), "corpus/x.db")
+            self.assertTrue(stores._under(away / "x.db", root).startswith(".."), "the install itself is outside")
+
     def test_the_lexicon_is_pointed_by_its_variable_too(self):
         stores = {("glosslexicon", "LEXICON_DIR"), ("glosscorpus", "LEXICON_DIR"), ("prefs", "STORE")}
         for line in ("os.environ['PARSEH_LEXICON_DIR'] = 'x'", "os.environ.setdefault('PARSEH_LEXICON_DIR', 'x')",

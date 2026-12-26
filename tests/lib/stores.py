@@ -30,10 +30,21 @@ for _p in ("lib", "markdown/exlex", "markdown/app", "youtube/lib", "tests"):
 
 
 def _under(value, root):
-    try:
-        return os.path.relpath(os.path.realpath(str(value)), os.path.realpath(str(root)))
-    except ValueError:
-        return None
+    """Where `value` stands to `root` -> a relative path ("..." when outside), or None.  The PATH is asked, not where
+    a link in it leads: an installed folder of a laid copy (corpus/ -> the kept copy) is the checkout's store all the
+    same, and a page writing it would write the install.  The root is taken as written and resolved, so a checkout
+    reached through a link of its own is found either way."""
+    v = os.path.abspath(str(value))
+    best = None
+    for r in {os.path.abspath(str(root)), os.path.realpath(str(root))}:
+        try:
+            rel = os.path.relpath(v, r)
+        except ValueError:
+            continue
+        if not (rel == ".." or rel.startswith(".." + os.sep)):
+            return rel
+        best = rel
+    return best
 
 
 def point(tmp, root=ROOT):
