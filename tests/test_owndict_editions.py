@@ -8,6 +8,7 @@ import os
 import sqlite3
 import sys
 import unittest
+from unittest import mock
 
 HERE = os.path.dirname(os.path.realpath(__file__))
 import owndict
@@ -609,6 +610,16 @@ class ReadThree(Own):
         self.assertEqual([s["definition"] for s in owndict.entries("fa", "شاید")[0]["senses"]],
                          ["ممکن است، احتمال دارد."])
 
+    @unittest.skipUnless(__import__("analyzer").available("it"), "needs the Italian analyzer installed")
+    def test_kaikki_editions_with_the_analyzer(self):
+        # the new lookup with the analyzer installed: its reading of piace (a verb) chooses the verb whose form it is
+        owndict.build("it.wiktionary", src=self.write("it.jsonl.gz", kaikki(IT_READ3)), say=lambda *a: None)
+        import resolve
+        resolve._LEMMAS.clear()     # a reading made with the analyzer hidden (test_kaikki_editions) is not this one
+        with resolve.reader("it", True):
+            self.assertEqual([(x["headword"], x["pos"], x["via"]) for x in owndict.entries("it", "piace")],
+                             [("piacere", "verb", "form")])
+
     def test_kaikki_editions(self):
         owndict.build("it.wiktionary", src=self.write("it.jsonl.gz", kaikki(IT_READ3)), say=lambda *a: None)
         # Italian's "terza persona ... di piacere" without its form_of: a form of piacere, not a sense of its own
@@ -618,9 +629,12 @@ class ReadThree(Own):
         with resolve.reader("it", False):
             self.assertEqual([(x["headword"], x["pos"], x["via"]) for x in owndict.entries("it", "piace")],
                              [("piacere", "noun", "form"), ("piacere", "verb", "form")])
-        with resolve.reader("it", True):
+        import analyzer
+        with resolve.reader("it", True), mock.patch.object(analyzer, "available", return_value=False):
+            # WITHOUT the analyzer (a bare install): the new lookup gives what the established one gives; only the
+            # analyzer's reading chooses the verb (test_kaikki_editions_with_the_analyzer)
             self.assertEqual([(x["headword"], x["pos"], x["via"]) for x in owndict.entries("it", "piace")],
-                             [("piacere", "verb", "form")])
+                             [("piacere", "noun", "form"), ("piacere", "verb", "form")])
         # pronunciations: placeholders and markup out, a slash missing put back
         self.assertEqual([x["pron"] for x in owndict.entries("it", "po")], ["/pɔ/"])
         self.assertEqual([x["pron"] for x in owndict.entries("it", "sempre", via_forms=False)], ["/ˈsɛmpre/"])
