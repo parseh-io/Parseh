@@ -1415,7 +1415,7 @@
         var ws = c.words || [], ps = c.pieces || [], written = ws[0] || c.head;
         for (var k = 1; k < ws.length; k++)
           written += (ps[k] && ps[k - 1] && ps[k][0] > ps[k - 1][0] + ps[k - 1][1] + 1 ? ' … ' : ' ') + ws[k];
-        out.push({ key: cpdKey(c.hit), hit: c.hit, written: written });
+        out.push({ key: cpdKey(c.hit), hit: c.hit, written: written, head: c.hit.headword || c.head, pieces: ps });
       });
     });
     return out;
@@ -1441,9 +1441,15 @@
       // several words once, headed as the sentence writes it, then each word alone -- whose own hits do not say
       // the compound again (as the book's cloud and the gloss sidebar)
       var cps = cloudCompounds(words), shown = {};
+      var DLc = window.ParsehDictLink;
       cps.forEach(function (c) {
         shown[c.key] = true;
-        h += dictLine({ word: c.written, hits: [c.hit], tried: [] }, null).replace('<div class="dw">', '<div class="dw dcpd">');
+        var crow = dictLine({ word: c.written, hits: [c.hit], tried: [] }, null).replace('<div class="dw">', '<div class="dw dcpd">');
+        // OPEN IN THE DICTIONARY for the compound itself: its headword, the caption, where its words stand there
+        if (DLc && c.head && c.pieces.length)
+          crow = crow.replace(/<\/div>$/, DLc.html({ code: L.code, word: c.head, sentence: (sg && sg.text) || '', pieces: c.pieces,
+                                                          variety: (j.corpus_variety || {}).key || '' }) + '</div>');
+        h += crow;
       });
       if (cps.length) h += '<div class="dalone">each word alone</div>';
       // OPEN IN THE DICTIONARY (a0.8.7, lib/parseh.js dictLink): each word as the caption writes it, found in the

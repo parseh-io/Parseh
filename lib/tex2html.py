@@ -5097,7 +5097,7 @@ function cloudCompounds(words) {
     let written = ws[0] || c.head;
     for (let k = 1; k < ws.length; k++)
       written += (ps[k] && ps[k - 1] && ps[k][0] > ps[k - 1][0] + ps[k - 1][1] + 1 ? ' … ' : ' ') + ws[k];
-    out.push({key: cpdKey(c.hit), hit: c.hit, written});
+    out.push({key: cpdKey(c.hit), hit: c.hit, written, head: c.hit.headword || c.head, pieces: ps});
   }
   return out;
 }
@@ -5126,6 +5126,11 @@ function dictFill(box, j) {
     for (const c of cps) {
       const line = dictLine({word: c.written, hits: [c.hit], tried: []}, null);
       line.classList.add('dcpd');
+      // OPEN IN THE DICTIONARY for the compound itself: its headword, the sentence, where its words stand there
+      const DLc = window.ParsehDictLink;
+      if (DLc && c.head && c.pieces.length)
+        line.appendChild(DLc.el({code: LANG.code, word: c.head, sentence: j.sentence || '', pieces: c.pieces,
+                                 variety: (j.corpus_variety || {}).key || ''}));
       dd.appendChild(line);
     }
     if (cps.length) {
