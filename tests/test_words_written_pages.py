@@ -4,11 +4,8 @@ dictionary_html, written_html), over views made by hand: no pack, no server.
 
     python3 -m unittest tests.test_words_written_pages
 """
-import os
-import sys
 import unittest
 
-sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import paths                             # noqa: E402,F401
 import wordspage                         # noqa: E402
 import writtensource                     # noqa: E402
