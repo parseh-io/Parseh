@@ -103,7 +103,7 @@ async function tap(p, sel) {
 // A SHEET'S BUTTON, TAPPED WHERE IT STANDS: a sheet slides in, and on a busy computer its slide is long; a button
 // measured while it moves is tapped where it was (a finger that comes down ends the slide at once, devkit's "a tap
 // while it slides in", and the sheet is then elsewhere under it).  Measured once it has stood still for six frames
-async function still(p, sel) {
+async function stoodStill(p, sel) {
   // (page.evaluate awaits the page's promise; a waitForFunction given one would take the promise itself for a yes)
   const ok = await p.evaluate(sel => new Promise(done => {
     const at = () => { const e = document.querySelector(sel); if (!e) return ''; const b = e.getBoundingClientRect();
@@ -117,7 +117,7 @@ async function still(p, sel) {
 }
 async function tapStill(p, sel) {
   await (await p.$(sel)).evaluate(scrollTopIntoView);
-  await still(p, sel);
+  await stoodStill(p, sel);
   await tap(p, sel);
 }
 // the Load of a backup's sheet tapped, and the load seen asked for (its answer), not trusted to have landed
@@ -342,7 +342,7 @@ try {
     await dev.page.waitForSelector(`.as-jobrow[data-job="${id}"]`, {timeout: 20000});
     await tap(dev.page, `.as-jobrow[data-job="${id}"]`);
     await dev.page.waitForSelector('.dk-sheet.dk-in', {timeout: 10000});
-    await still(dev.page, '.dk-sheet.dk-in');
+    await stoodStill(dev.page, '.dk-sheet.dk-in');
     return dev.page.evaluate(() => { const s = document.querySelector('.dk-sheet.dk-in');
       return {said: (s.querySelector('[data-job-resumed]') || {}).textContent || '',
               buttons: [...s.querySelectorAll('button')].map(b => b.textContent.trim())}; });
