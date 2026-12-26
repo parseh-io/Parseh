@@ -262,6 +262,9 @@ class WhatAPairNeeds(unittest.TestCase):
                     try:
                         got = glossquality.needs(code, gloss, variety, installed=have)
                         self.assertFalse(got["ready"] or got["complete"], (kind, what))
+                        if kind == "translator" or (kind == "part" and what == "translator"):
+                            self.assertTrue(got["translators"]["fetch"] or got["translators"]["have"],
+                                            "a translator the row names is fetchable by name")
                         if kind == "translator":
                             self.assertEqual(len(got["translators"]["fetch"]), 1, "the one short, named")
                         self.assertEqual(glossquality.way(code, gloss, have, variety), "llm", (kind, what))
@@ -318,6 +321,26 @@ class WhatAPairNeeds(unittest.TestCase):
         finally:
             self.stop(ps)
         self.assertEqual((t["want"], t["fetch"], t["reachable"]), (2, ["p1"], False))
+
+    def test_a_row_with_a_translator_on_the_old_line_fetches_one(self):
+        # pages, 12-26: ca->en is measured with a translator on the old line (want 0): fetch named nothing while
+        # the parts said the translator was missing, so the card could never complete it
+        row = {"pair": "ca-en", "variety": None, "parts": ["dictionary", "translator"], "set": "s", "chunks": 10,
+               "right": 9, "usable": 1, "wrong": 0, "default": True, "line": None}
+        with mock.patch.object(glossquality, "rows", lambda: [row]):
+            ps = self.install(["p1", "p2"], [])
+            try:
+                got = glossquality.needs("ca", "en", installed=["dictionary"])
+            finally:
+                self.stop(ps)
+            self.assertEqual((got["line"], got["translators"]["want"], got["translators"]["fetch"], got["complete"]),
+                             ("old", 0, ["p1"], False))
+            ps = self.install(["p1", "p2"], ["p1"])
+            try:
+                got = glossquality.needs("ca", "en", installed=["dictionary", "translator"])
+            finally:
+                self.stop(ps)
+            self.assertEqual((got["translators"]["fetch"], got["complete"], got["runs"]["line"]), ([], True, "old"))
 
     def test_a_pair_absent_from_the_file_claims_nothing_but_what_runs(self):
         with mock.patch.object(glossquality, "rows", lambda: []):

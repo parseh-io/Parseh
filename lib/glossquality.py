@@ -185,7 +185,9 @@ def needs(code, gloss, variety=None, installed=None):
     want = glossing.translators_wanted(code, gloss)
     line = (row.get("line") or "old") if row else ("joint" if want else "old")
     want = want if line == "joint" else 0
-    short = max(0, want - sum(p["have"] for p in provs))
+    # what is fetched: as many server translators as the line wants, and at least one where the row's parts name a
+    # translator (ca->en: measured with one, on the old line), so the card can always complete what the row names
+    short = max(0, max(want, 1 if row and "translator" in row["parts"] else 0) - sum(p["have"] for p in provs))
     return {"row": row, "line": line,
             "translators": {"want": want, "providers": [p["id"] for p in provs],
                             "have": [p["id"] for p in provs if p["have"]],
