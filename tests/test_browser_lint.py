@@ -156,6 +156,23 @@ class EachRule(unittest.TestCase):
             got = [(f.rule, f.text) for f in browserlint.lint_files([Path(d) / "tests" / "a.mjs"], d)]
             self.assertEqual(got, [("tiers", "gone is not a suite of tests/")])
 
+    def test_a_tool_is_no_suite_and_is_not_linted(self):
+        import json, tempfile
+        with tempfile.TemporaryDirectory() as d:
+            (Path(d) / "tests" / "lib").mkdir(parents=True)
+            # a picture-taking tool: fixed pauses and no checks, which in a suite would be findings
+            (Path(d) / "tests" / "shots.mjs").write_text("await new Promise(r => setTimeout(r, 900));\nawait run();\n")
+            (Path(d) / "tests" / "a.mjs").write_text("")
+            tiers = Path(d) / "tests" / "lib" / "tiers.json"
+            tiers.write_text(json.dumps({"gate": [], "timing": [], "installed": [], "tools": {"shots": "takes the pictures"}}))
+            self.assertEqual(browserlint.lint_files([Path(d) / "tests" / "shots.mjs"], d), [])
+            # the list itself: a tool that is not there, says no reason, or stands in a tier too is said
+            tiers.write_text(json.dumps({"gate": [], "timing": ["shots"], "installed": [],
+                                         "tools": {"shots": "takes the pictures", "gone": "x", "a": ""}}))
+            got = sorted(f.text for f in browserlint.lint_tiers(d, set()))
+            self.assertEqual(got, ["timing: shots is a tool, not a suite", "tools: a says no reason",
+                                   "tools: gone is not a program of tests/"])
+
 
 class Report(unittest.TestCase):
     """Today's suites: no finding, but in the suites tests/lib/lint-left.json names."""

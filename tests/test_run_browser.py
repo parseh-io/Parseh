@@ -289,6 +289,19 @@ class Runner(unittest.TestCase):
         self.assertIn("green", p.stdout)
         self.assertNotIn("measures", p.stdout.split("left out")[0])
 
+    def test_a_tool_is_never_run_as_a_check(self):
+        t = self.repo / "tests" / "lib" / "tiers.json"
+        t.write_text(json.dumps(dict(json.loads(t.read_text()), tools={"green": "takes pictures"})))
+        subprocess.run(["git", "commit", "-qam", "a tool"], cwd=self.repo, check=True, env=GIT_ENV)
+        p, _ = self.run_tier("--tier", "full", "--list")
+        run, left = p.stdout.split("left out")
+        self.assertNotIn("green", run)
+        self.assertIn("green: a tool, not a suite", left)
+        p, rec = self.run_tier("--tier", "full", "--only", "green")
+        self.assertNotEqual(p.returncode, 0)
+        self.assertIn("green is a tool, not a suite", p.stdout + p.stderr)
+        self.assertEqual(rec[1:], [], "nothing ran, nothing counted")
+
 
 class SuiteRun(unittest.TestCase):
     """tests/suite-run.sh: the script of ~/.cache/parseh-tests-tmp, brought into the repository, its locks shared."""

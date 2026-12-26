@@ -127,9 +127,18 @@ def choose(root, tier, only=None):
     lint = load_lint(root)
     files = sorted((root / "tests").glob("*.mjs"))
     modules = {f.path for f in lint.lint_files(files, root) if f.rule == "no-checks"}
+    tools = tiers.get("tools", {})
+    # a tool (tiers.json "tools": guide_shots, which takes the guide's pictures) is never run as a check
+    asked = sorted(set(only or ()) & set(tools))
+    if asked:
+        raise SystemExit("--only: " + ", ".join(f"{n} is a tool, not a suite ({tools[n]})" for n in asked) +
+                         "; run it yourself with deno, it is never counted as a check")
     suites, left = [], []
     for f in files:
         name, rel = f.stem, f"tests/{f.name}"
+        if name in tools:
+            left.append(f"{name}: a tool, not a suite (tests/lib/tiers.json tools)")
+            continue
         head = "\n".join(f.read_text(encoding="utf-8", errors="replace").split("\n")[:14])
         if "Not a suite" in head:
             left.append(f"{name}: Not a suite")

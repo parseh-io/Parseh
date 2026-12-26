@@ -204,7 +204,9 @@ def lint_files(files, root):
     found = []
     texts = {}
     left = load_left(root)
-    files = [f for f in files if not (Path(f).parent.name == "tests" and Path(f).stem in left)]
+    tools = load_tools(root)
+    # a suite still on the old parts (lint-left.json), or a tool that is no suite (tiers.json "tools"), is not linted
+    files = [f for f in files if not (Path(f).parent.name == "tests" and (Path(f).stem in left or Path(f).stem in tools))]
     for f in files:
         f = Path(f)
         texts[f.resolve()] = f.read_text(encoding="utf-8", errors="replace")
@@ -232,6 +234,15 @@ def load_left(root):
     return {k: v for k, v in json.loads(p.read_text(encoding="utf-8")).items() if not k.startswith("_")}
 
 
+def load_tools(root):
+    """tests/lib/tiers.json's "tools": programs of tests/ that are no suites (the guide's pictures), with their reason."""
+    p = Path(root) / "tests" / "lib" / "tiers.json"
+    if not p.exists():
+        return {}
+    import json
+    return json.loads(p.read_text(encoding="utf-8")).get("tools", {})
+
+
 def lint_tiers(root, linted):
     """tests/lib/tiers.json against the suites: every name it gives is a suite of tests/, and no suite is in two of
     the tiers that leave the full one (timing, installed); the gate is chosen among the full tier's suites."""
@@ -250,6 +261,17 @@ def lint_tiers(root, linted):
         for n in t.get(tier, []):
             if n not in have:
                 out.append(Finding("tiers", rel, 1, f"{tier}: {n} is not a suite of tests/"))
+    tools = t.get("tools", {})
+    for n, why in tools.items():
+        if n not in have:
+            out.append(Finding("tiers", rel, 1, f"tools: {n} is not a program of tests/"))
+        if not (isinstance(why, str) and why.strip()):
+            out.append(Finding("tiers", rel, 1, f"tools: {n} says no reason"))
+        for tier in ("gate", "timing", "installed", "slow"):
+            if n in t.get(tier, []):
+                out.append(Finding("tiers", rel, 1, f"{tier}: {n} is a tool, not a suite"))
+        if n in load_left(root):
+            out.append(Finding("tiers", "tests/lib/lint-left.json", 1, f"{n} is a tool: it is not left, it is no suite"))
     timing, installed = set(t.get("timing", [])), set(t.get("installed", []))
     for n in sorted(timing & installed):
         out.append(Finding("tiers", rel, 1, f"{n} is in two tiers: timing and installed"))
