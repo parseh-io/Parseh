@@ -362,8 +362,10 @@ WRITTEN_LINE = 1000000       # a written entry's line in `find`'s numbering: aft
 # dictionary's expressions (expression_list, multis), with every cap, level and sentence rule theirs.  Its entry id
 # is below WRITTEN_ENTRY (never a dictionary's); its meanings are the written entry's, earned by the sentences as
 # RULE_WRITTEN_SENSES earns them, kind "written", the entry whole in `wentry`.  A head the dictionary has stays the
-# dictionary's (RULE_WRITTEN_SENSES's business).  Off until its measure passes; a test forces it on.
-RULE_WRITTEN_UNITS = False
+# dictionary's (RULE_WRITTEN_SENSES's business).  ON since a0.8.7: the blind measure of 2026-12-26 (seed 20261229, 30
+# cards per group) found new words wrong 1 against 2 among existing words of the last level, new expressions wrong 0
+# against 1 among the existing compounds; a kind failing a later measure is taken out of WRITTEN_UNIT_KINDS.
+RULE_WRITTEN_UNITS = True
 # THE KINDS A WRITTEN HEAD MAY ENTER AS (data, not code: a kind ships or stays out by its own measure, and a file that
 # grows needs nothing more): the file's `kind` column.  A kind not named here (proverb) never enters.
 WRITTEN_UNIT_KINDS = frozenset(("word", "compound-verb", "phrase", "idiom"))
