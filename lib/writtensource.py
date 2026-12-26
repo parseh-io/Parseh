@@ -160,11 +160,12 @@ def entry_id(r):
 
 
 def credit():
-    """{"name", "by", "licence", "home"}: the one credit, the same wherever an entry of this source is shown."""
+    """{"name", "by", "short", "licence", "home"}: the one credit, the same wherever an entry of this source is shown;
+    `by` whole where a person goes to read it (the Dictionary's section, Licences), `short` its one line for a panel."""
     r = record()
     c = r.get("credit") or {}
-    return {"name": r.get("name") or "", "by": c.get("by") or "", "licence": c.get("licence") or "",
-            "home": c.get("home") or ""}
+    return {"name": r.get("name") or "", "by": c.get("by") or "", "short": c.get("short") or "",
+            "licence": c.get("licence") or "", "home": c.get("home") or ""}
 
 
 def rows(code, gloss, dropped=None):

@@ -106,6 +106,9 @@ class EveryLanguage(Door):
         self.assertEqual([(e["headword"], e["meaning"]) for r in got["written_rows"] for e in r["written"]],
                          [("Fernweh", "wanderlust; longing for far places")])
         self.assertEqual(got["written_source"]["name"], "Written entries (AI model)")
+        # the panel's note is one line; the whole statement is kept beside it for the places a person reads it
+        self.assertEqual(got["written_source"]["short"], "Written by an AI model, checked by a second")
+        self.assertIn("Not a published dictionary", got["written_source"]["by"])
         lst = self.h._lookup_answer("de", {"written": ["Fernweh"], "written_said": {"Fernweh": "wanderlust"}}, "en")
         self.assertEqual([e["meaning"] for e in lst["written"]["Fernweh"]], ["longing for far places"])
 
@@ -122,6 +125,36 @@ class TheInstallHintStays(Door):
             inst = glossjob.installed(code, "en", None)
             self.assertFalse(inst["can"], code)
             self.assertIn("no dictionary is installed", inst["say"], code)
+
+
+CORE_DICT = os.path.expanduser("~/.cache/parseh-a087-core/dict")
+
+
+@unittest.skipUnless(os.path.isdir(CORE_DICT), "no dictionaries at ~/.cache/parseh-a087-core/dict")
+class TheExtractorsOwnNote(unittest.TestCase):
+    """A tag that begins "error-" is the extractor's note about itself (Wiktionary's error-unrecognized-form): never
+    in what a panel draws, for any language (a0.8.6 showed it under است: "error-unrecognized-form, present, ...")."""
+
+    def test_no_hit_says_error_over_every_fixture_book(self):
+        import glob
+        import re
+        p = mock.patch.object(lookup, "DICT_DIR", CORE_DICT)
+        p.start()
+        self.addCleanup(p.stop)
+        seen = bad = 0
+        for book in sorted(glob.glob(os.path.join(os.path.dirname(os.path.abspath(__file__)), "fixtures", "books", "*", "mini-*"))):
+            code = book.rsplit("-", 1)[1]
+            for f in sorted(glob.glob(os.path.join(book, "*.tex"))):
+                for text in re.findall(r"\\ch\{[^}]*\}\{([^}]*)\}", open(f, encoding="utf-8").read()):
+                    for w in (lookup.look_up(code, text) or {}).get("words", []):
+                        for h in w.get("hits", []):
+                            seen += 1
+                            if re.search(r"(^|[ ,])error-", h.get("note") or ""):
+                                bad += 1
+                                if bad <= 3:
+                                    print("error tag:", code, h["headword"], h["note"])
+        self.assertGreater(seen, 100)
+        self.assertEqual(bad, 0)
 
 
 if __name__ == "__main__":

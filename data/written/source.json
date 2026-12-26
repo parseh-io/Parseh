@@ -6,6 +6,7 @@
   "what": "%s words, phrases, compound verbs and idioms explained by an AI model, where the dictionaries on the computer lack the meaning",
   "credit": {
     "by": "Written for Parseh by an AI model (Claude Sonnet) and checked by a second (Claude Opus), which kept an entry only where it judged it right, adding a meaning the dictionaries on the computer lack, and inventing nothing; some it mended. Not a published dictionary. Example sentences: their collections' licences, credited in Licences.",
+    "short": "Written by an AI model, checked by a second",
     "licence": "GPL-3.0-or-later (part of Parseh)",
     "home": "/licences/"
   },

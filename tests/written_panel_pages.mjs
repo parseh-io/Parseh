@@ -132,6 +132,8 @@ async function check(p, where, w, t, file) {
   if (!f.n) return;
   ok(f.afterDict && f.afterOther, `${where}: after the dictionary's answer, its credit and the other lookup's block`);
   ok(f.ids > 0 && f.credit, `${where}: its entries (${f.ids}) and its credit`);
+  const note = await p.locator('[data-written-credit]').first().innerText().catch(() => '');
+  ok(note.trim() === 'Written by an AI model, checked by a second · Licences', `${where}: the note is one line: ${note.trim()}`);
   ok(f.inside && f.scrolls, `${where}: the panel stays in the window and scrolls (${f.over ? 'more than it holds' : 'all of it in view'})`);
   await p.locator('[data-written-credit]').first().scrollIntoViewIfNeeded().catch(() => {});
   ok(await p.locator('[data-written-credit]').first().isVisible().catch(() => false), `${where}: the credit reached by scrolling`);
