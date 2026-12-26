@@ -146,6 +146,14 @@ class AnIdSurvivesGrowth(MadeUp):
         e = owndict.entry("de", old)
         self.assertEqual((e["headword"], e["senses"][0]["definition"]), ("Feierabend", "the end of the working day"))
 
+    def test_one_head_of_two_kinds_has_two_ids(self):
+        write(self.data, "de-en.written.tsv", [row("Feierabend", "the end of the working day", 10, "de-b01"),
+                                               row("Feierabend", "time to stop!", 10, "de-b01", kind="phrase",
+                                                   pos="INTJ")])
+        got = owndict.entries("de", "Feierabend", written="en")
+        self.assertEqual(sorted(e["kind"] for e in got), ["phrase", "word"])
+        self.assertEqual(len({e["id"] for e in got}), 2)
+
     def test_no_two_entries_of_a_shipped_file_share_an_id(self):
         with mock.patch.object(writtensource, "SHIPPED", SHIPPED):
             for code in writtensource.languages_with():
