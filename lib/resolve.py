@@ -1031,7 +1031,31 @@ def _label(route):
 
 # ---------------------------------------------------------------- the answer
 
+def _edges(code, form):
+    """M34: the form without what is not a letter, a mark or a digit at its edges (ben-, «ben», ben.), except the
+    characters the language writes at a word's edge (rules' edge_keep: the apostrophe of Italian po', French l')."""
+    keep = rules(code).get("edge_keep") or ""
+    ok = lambda ch: unicodedata.category(ch)[0] in "LMN" or ch in keep
+    i, j = 0, len(form)
+    while i < j and not ok(form[i]):
+        i += 1
+    while j > i and not ok(form[j - 1]):
+        j -= 1
+    return form[i:j]
+
+
 def find(code, form, *, sources=None, variety=None, analyze=True, forms_too=False):
+    """[Candidate] of `form` (see _find); where nothing answers it as typed, the form without what is not a letter
+    at its edges (M34: ben- as ben)."""
+    got = _find(code, form, sources=sources, variety=variety, analyze=analyze, forms_too=forms_too)
+    if not got:
+        core = _edges(code, (form or "").strip())
+        if core and core != (form or "").strip():
+            got = _find(code, core, sources=sources, variety=variety, analyze=analyze, forms_too=forms_too)
+    return got
+
+
+def _find(code, form, *, sources=None, variety=None, analyze=True, forms_too=False):
     """[Candidate] of `form` in every dictionary of `code` (see the module's head for the steps and the stop rule).
     forms_too: an own source that holds the form as written (or by a variant) gives its own form rows beside it --
     French est the word AND a form of être, as owndict.entries' via_forms has always given; a form row is the

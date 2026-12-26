@@ -1833,3 +1833,36 @@ class ALemmaThatMeetsNoEntry(Own):
 
     def test_after_the_peel(self):
         self.assertEqual(self.heads("scrematelo", ["scremato"])[:1], ["scremare"])
+
+
+class AFormCleanedAtItsEdges(Own):
+    """M34 (round four, point 1b; the read of the page, seed 1234: ben- lost ben): a typed form that nothing
+    answers as typed is looked up again without what is not a letter at its edges (a hyphen, a full stop, a
+    quote), except what the language writes at a word's edge (rules' edge_keep: the apostrophe of Italian po',
+    French l'): ba' is no ba."""
+
+    def setUp(self):
+        super().setUp()
+        import analyzer
+        p = mock.patch.object(analyzer, "available", return_value=False)
+        p.start()
+        self.addCleanup(p.stop)
+        resolve._LEMMAS.clear()
+        for code, words in (("tr", ("ben", "-ben")), ("fr", ("ba", "l'"))):
+            w = owndict.Writer(owndict.path_for("%s.wiktionary" % code), code)
+            for word in words:
+                w.add({"word": word, "pos": "noun", "senses": [sense("Sens.")]})
+            w.close({"name": "Wiktionary", "rules": "3", "language": code})
+
+    def heads(self, code, form):
+        with mock.patch.object(resolve, "_engine", return_value=[]):
+            return [c["headword"] for c in resolve.find(code, form, sources=["%s.wiktionary" % code])]
+
+    def test_cleaned(self):
+        self.assertEqual(self.heads("tr", "ben-"), ["ben"])
+        self.assertEqual(self.heads("tr", "«ben»"), ["ben"])
+        self.assertEqual(self.heads("tr", "-ben"), ["-ben"])          # as typed first
+
+    def test_kept(self):
+        self.assertEqual(self.heads("fr", "ba'"), [])
+        self.assertEqual(self.heads("fr", "l'"), ["l'"])
