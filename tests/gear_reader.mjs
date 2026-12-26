@@ -267,7 +267,7 @@ async function back(page) {
 const serverHas = (want, what) => until(async () => {
   const k = await serverPrefs();
   return Object.entries(want).every(([key, v]) => (k[key] || {}).v === v) && k;
-}, what, {ms: 15000, show: async () => JSON.stringify(Object.fromEntries(Object.keys(want).map(key => [key, (await serverPrefs())[key]])))});
+}, what, {ms: 15000, show: async () => { const now = await serverPrefs(); return JSON.stringify(Object.fromEntries(Object.keys(want).map(key => [key, now[key]]))); }});
 const shot = async (page, name) => { if (SHOTS) await page.screenshot({path: `${SHOTS}/${name}.png`}); };
 const isDrawn = (page, sel) => page.evaluate(sel => [...document.querySelectorAll(sel)]
   .some(e => e.getClientRects().length > 0 && getComputedStyle(e).visibility !== 'hidden'), sel);
