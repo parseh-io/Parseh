@@ -26,7 +26,6 @@
  "mobile_pages": "stops and restarts the hub on the SAME port (the phone's pages and service worker keep the origin): the launcher binds a new port each start",
  "phone_clouds": "62 fixed sleeps of 0.5-3.7 s with no reason (animations, history navigation): each would need its own wait, a rewrite",
  "reach": "stops and restarts its own hub on the same port (hubStart/hubStop, SIGSTOP/SIGCONT of its pid): startServer cannot restart on a port",
- "words_sentence": "red after the move (the checkout's lexicon/ written while it ran, the launcher's guard) though green in the baseline; its pre-move run not made: back on its old parts",
  "words_ui_review": "not reached in a0.8.7: its hub is a python -c script with its own patches (wordlist._partners, syncexchange), which the launcher (a harness file) cannot take",
  "youtube_capture": "not reached in a0.8.7: a python -c serve.py boot, two in-process fake servers on ports of its own, and timed waits (timing tier)",
  "youtube_tab_door": "not reached in a0.8.7: its hub is a python -c script that builds its own tree, which the launcher (a harness file) cannot take; its long sleeps are 'nothing happens' checks"
