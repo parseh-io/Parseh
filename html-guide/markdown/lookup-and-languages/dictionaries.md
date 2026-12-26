@@ -70,6 +70,39 @@ card on [Reading help](reading-help.md), after the dictionary.
 The app's own settings do not show it: a device does none of the glossing,
 and receives what the computer wrote by sync.
 
+## Written entries (an AI model's) {#written-entries}
+
+Persian, Arabic, Turkish, Hindi and Japanese come with a few thousand
+**written entries** between them (Persian about 2,600, Arabic 2,200,
+Turkish 1,000, Hindi 500, Japanese 350): meanings in English of words,
+phrases, compound verbs and idioms that real sentences use and the
+dictionaries on the computer do not give. They ship with Parseh; nothing is
+downloaded.
+
+- **Whose work it is.** An AI model (Claude Sonnet) wrote them for Parseh,
+  from pairs of sentences people translated, and a second (Claude Opus)
+  checked each one, keeping it only where it judged it right and adding a
+  meaning the dictionaries lack. **They are not a published dictionary**,
+  and Parseh never shows one as if a dictionary had it: wherever they
+  appear they stand apart, under their own name, **Written entries (AI
+  model)**, with that credit beside them. They are Parseh's own, under its
+  licence; each quotes one example sentence, whose collection the
+  [licences page](../reference/licences.md) credits.
+- **Where you see them.** In the Dictionary door, as a source of their own
+  after the dictionary in the language's own words and before the
+  dictionaries online. In a book reader's or a video player's dictionary
+  panel, as a block of their own under the dictionary's, headed
+  *Written entries (AI model) — not a published dictionary*: a compound
+  verb is shown only when all its words are in the chunk's sentence. In
+  the **Vocabulary** list, as a dimmed line marked **AI** under a word's
+  meaning (never in what Copy, TSV or cards take). And in the Words door
+  (below, [Words](../words/practice-pack.md)).
+- **With no dictionary installed.** For these five languages the
+  **dictionary** switch is there even before you get a dictionary: turned
+  on, its panel shows the written entries alone.
+- **What they do not do.** They never gloss a chunk. Parseh's own glossing
+  does not read them.
+
 ## The switch
 
 ![A book reader's header: the glosses switch, hover, and the dictionary switch turned on](shots/reader-switch.png)
@@ -83,7 +116,8 @@ where **Look words up in a dictionary** is this very switch. Three rules govern 
 - **It is there only when something is behind it.** A reader asks the
   server once, when it opens, whether this language has a dictionary or a
   corpus for its gloss language, and checks whether a translation model is
-  installed for the pair. With none of the three, there is no switch and no
+  installed for the pair (or, in Persian, Arabic, Turkish, Hindi and
+  Japanese, has [written entries](#written-entries)). With none of these, there is no switch and no
   further request. With any one of them, the switch appears, and its
   tooltip names what it will do: *look the words up, show a sentence
   somebody translated, translate the line — where nothing is glossed*,
