@@ -23,7 +23,7 @@ Read from a deck of my own: the Words lane's 847a4d77, its small fixture pack ma
 | 7 | ROUGH | the note after the mark | fixed 52ae7acd |
 | 8 | ROUGH | an example's two languages on one line | fixed 52ae7acd |
 | 9 | ROUGH | "shows … only where" read as cut off | fixed 52ae7acd |
-| 10 | ROUGH | the whole credit says "the dictionaries on the computer" on a device | open: data/written/source.json, shared by three areas |
+| 10 | ROUGH | the whole credit says "the dictionaries on the computer" on a device | fixed by the dictdoor lane (618d187e) |
 | 11 | ROUGH | "Right." 4.43:1 in the app, light | fixed 52ae7acd |
 | 12 | ROUGH | "What Parseh chose" repeats the pack's meaning under it | left: J1's design |
 
@@ -32,11 +32,12 @@ the compound under it.
 
 ## Chosen without asking
 
-- The credit in one line after an answer ("Written by an AI model and checked by a second", the licence, Licences): a
+- The credit in one line after an answer (the source record's own `short`, the licence, Licences): a
   cloud must fit a phone. The other way: the whole credit everywhere, as it was.
 - The count is one number, words and expressions together. The other way: a number for each kind.
 
 ## Not driven
 
-- The checks for 4 and for 5's sizes are my drives, not a suite: they need the Words lane's harness, not placed yet.
+- tests/app_words_written.mjs (4 and 5, 15 checks; red without the fixes, at 4) waits in my cache for the Words lane's
+  harness: it goes in when that lane is placed.
 - it-en in the app beyond the cram pictures; the browser dark at 1000; a real deck.

@@ -1622,7 +1622,7 @@ def written_html(v, tl, page=False):
                                               % (esc(ex.get("ref") or ""), esc(ex["trans"]))) if ex.get("trans") else ""))
         h.append("</div>")
     h.append('<p class="wd-dim wd-dict-src" data-wd-written-src>%s &middot; <span class="wd-nowrap">%s</span>%s</p>'
-             % (esc(cr.get("by") or "") if page else "Written by an AI model and checked by a second",
+             % (esc((not page and cr.get("short")) or cr.get("by") or ""),
                 esc(cr.get("licence") or ""),
                 (' &middot; <a href="%s">Licences</a>' % esc(cr["home"])) if cr.get("home") else ""))
     h.append("</div>")

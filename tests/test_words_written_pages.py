@@ -37,7 +37,8 @@ class TheCredit(unittest.TestCase):
         self.assertIn(whole, html([DICT], [WROTE], page=True))
         h = html([DICT], [WROTE])
         self.assertNotIn(whole, h)
-        self.assertIn("Written by an AI model and checked by a second", h)
+        self.assertTrue(writtensource.credit()["short"])
+        self.assertIn(wordspage.esc(writtensource.credit()["short"]), h)
         self.assertIn("GPL-3.0-or-later (part of Parseh)", h)
         self.assertIn('href="/licences/"', h)
 
