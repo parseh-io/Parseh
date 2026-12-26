@@ -2955,7 +2955,7 @@ async function endToEnd(browser) {
     // the count follows the chips: one tag per door saying what the picked
     // language has, in place of a grey tag per language beside it
     const saysDecks = (t) => page.waitForFunction(
-      want => document.querySelectorAll('.hub .doors > a.door')[3].querySelector('.tag').textContent === want, t);
+      want => document.querySelector('.hub .doors > a.door[href="/exercises/"] .tag').textContent === want, t);
     await page.click('.parseh-langs .chip[data-pick="fa"]');
     await saysDecks('0 decks');
     assert((await deckTags()).join(', ') === '0 decks, 0 due', 'pick Persian and it says Persian has no deck');
@@ -2985,7 +2985,8 @@ async function endToEnd(browser) {
            'the Persian chip: “Download 1 shown”');
     await page.click('.parseh-langs .chip[data-pick="it"]');
     await dlShows('Download 2 shown');
-    assert(true, 'the Italian chip: “Download 2 shown”');
+    assert(await page.locator('#btn-download-shown').getAttribute('title') === 'Download the 2 documents shown',
+           'the Italian chip: “Download 2 shown”');
     const shownIds = await page.locator('#cards .card:not([hidden])').evaluateAll(cs => cs.map(c => c.dataset.id));
     // the .md shape, from the menu the button now opens
     await page.click('#btn-download-shown');

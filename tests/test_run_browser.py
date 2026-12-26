@@ -14,11 +14,16 @@ import sys
 import tempfile
 import time
 import unittest
+from unittest import mock
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 RUNNER = HERE / "run_browser.py"
 SUITE_RUN = HERE / "suite-run.sh"
+# what a full set-up holds, as tests/setups.py (the file --setup loads) says; its older form named three folders
+import setups  # noqa: E402  (tests/ is on the path as for every test module: tests/paths.py)
+FULL_FOLDERS = getattr(setups, "FULL_FOLDERS", ("analysis", "sentmodel", "mt"))
+FULL_DICTIONARIES = setups.full_dictionaries() if hasattr(setups, "full_dictionaries") else []
 DENO = shutil.which("deno")
 GIT_ENV = dict(os.environ, GIT_AUTHOR_NAME="t", GIT_AUTHOR_EMAIL="t@t", GIT_COMMITTER_NAME="t", GIT_COMMITTER_EMAIL="t@t")
 
@@ -61,7 +66,8 @@ def shape_problems(doc):
         for n in (i.get("numbers") or {}).values():
             if "value" not in n or "bound" not in n:
                 said.append(i.get("name", "?") + ".numbers")
-    v = os.environ.get("PARSEH_TESTRECORD")
+    # tests-py's own validator: the one beside this file, else the one PARSEH_TESTRECORD names
+    v = str(HERE / "testrecord.py") if (HERE / "testrecord.py").is_file() else os.environ.get("PARSEH_TESTRECORD")
     if v:
         tmp = Path(tempfile.mkdtemp(dir=os.environ.get("TMPDIR") or None)) / "r.json"
         tmp.write_text(json.dumps(doc))
@@ -121,10 +127,26 @@ class Runner(unittest.TestCase):
         p, rec = self.run_tier("--tier", "full", "--only", "socketpath", "--slots", "1")
         self.assertEqual(rec[1]["status"], "pass", Path(rec[1]["log"]).read_text())
 
+    def test_a_deep_tmpdir_still_gives_each_suite_a_short_tmpdir(self):
+        # under tests/run.py the runner's own TMPDIR is the module's sandbox, deep by design (tests-py, 12-25):
+        # a TMPDIR too deep for the socket is not trusted, the suite's folder goes under $HOME/.cache/pb
+        (self.repo / "tests" / "socketpath.mjs").write_text(
+            "const p = Deno.env.get('TMPDIR') + '/org.chromium.Chromium.XXXXXX/SingletonSocket';\n"
+            "if (p.length > 100) throw new Error('FAIL: ' + p.length + ' bytes: ' + p);\nconsole.log('  ok ' + p.length);\n")
+        subprocess.run(["git", "add", "-A"], cwd=self.repo, check=True, env=GIT_ENV)
+        subprocess.run(["git", "commit", "-qm", "two"], cwd=self.repo, check=True, env=GIT_ENV)
+        deep = self.tmp / ("a-deep-tmpdir-" * 6)
+        deep.mkdir(parents=True)
+        with mock.patch.dict(os.environ, TMPDIR=str(deep)):
+            p, rec = self.run_tier("--tier", "full", "--only", "socketpath", "--slots", "1")
+        self.assertEqual(rec[1]["status"], "pass", Path(rec[1]["log"]).read_text())
+
     def lay(self, *folders):
-        """The checkout laid as a set-up: a dictionary in dict/ and each named installed folder with a file in it."""
+        """The checkout laid as a set-up: dict/xx.db, every dictionary tests/setups.py counts in a full set-up
+        (full_dictionaries(), where it has one), each named installed folder with a file in it, and lib/ stubs that
+        answer setups.writer() (a write job, a runtime)."""
         with open(self.repo / ".gitignore", "a") as f:
-            f.write("dict/*.db\nanalysis/\nsentmodel/\nmt/\n")
+            f.write("dict/*.db\n" + "".join(d + "/\n" for d in FULL_FOLDERS))
         (self.repo / "dict").mkdir(exist_ok=True)
         (self.repo / "dict" / ".gitkeep").write_text("")
         (self.repo / "tests" / "seesparts.mjs").write_text(
@@ -132,9 +154,18 @@ class Runner(unittest.TestCase):
             "if (t !== 'the dictionary') throw new Error('FAIL: ' + t);\n"
             "for (const d of Deno.args.length ? [] : ['analysis']) { try { Deno.statSync(d + '/m'); } catch { console.log('SKIP: no ' + d); Deno.exit(77); } }\n"
             "console.log('  ok the parts are here');\n")
+        # the copy's own code answers tests/setups.py's writer(): a writing record that earns a write job, a runtime
+        (self.repo / "lib").mkdir(exist_ok=True)
+        (self.repo / "lib" / "glossmodel.py").write_text(
+            "def writing_record():\n    return {'name': 'm'}\n\n\n"
+            "def earned_jobs(code, variety, rec):\n    return ['write']\n")
+        (self.repo / "lib" / "glossmodelwrite.py").write_text("def runtime_python():\n    return 'python3'\n")
+        (self.repo / "lib" / "languages.py").write_text("LANGS = {'xx': None}\n")
         subprocess.run(["git", "add", "-A"], cwd=self.repo, check=True, env=GIT_ENV)
         subprocess.run(["git", "commit", "-qm", "laid"], cwd=self.repo, check=True, env=GIT_ENV)
         (self.repo / "dict" / "xx.db").write_text("the dictionary")
+        for name in FULL_DICTIONARIES:
+            (self.repo / "dict" / (name + ".db")).write_text("a dictionary")
         for d in folders:
             (self.repo / d).mkdir()
             (self.repo / d / "m").write_text("a model")
@@ -152,12 +183,12 @@ class Runner(unittest.TestCase):
         self.assertEqual(p.returncode, 2, "--parts is no second set-up beside --setup")
 
     def test_a_declared_setup_is_linked_into_every_copy_and_recorded(self):
-        self.lay("analysis", "sentmodel", "mt")
+        self.lay(*FULL_FOLDERS)
         p, rec = self.run_tier("--tier", "full", "--only", "seesparts", "--setup", "full", "--slots", "1")
         self.assertEqual(p.returncode, 0, p.stdout + p.stderr)
         self.assertEqual(rec[1]["status"], "pass", Path(rec[1]["log"]).read_text())
         self.assertEqual(rec[0]["setup"]["name"], "full")
-        self.assertEqual(rec[0]["setup"]["probe"]["kinds"]["dict"], ["xx"])
+        self.assertIn("xx", rec[0]["setup"]["probe"]["kinds"]["dict"])
         self.assertTrue(all(l.startswith("[full] ") for l in p.stdout.splitlines() if l.strip()), p.stdout)
         self.assertEqual(rec[1]["checkout"], [], "the links are the set-up's, never what a suite left")
         self.assertEqual((self.repo / "dict" / "xx.db").read_text(), "the dictionary")

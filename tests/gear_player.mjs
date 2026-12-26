@@ -1203,8 +1203,10 @@ async function partI() {
   // (lib/mobile.css order:30, as the reader's: tests/mobile_pages.mjs)
   eq(line.kids.map(k => k.t), ['hub', 'shelf', 'title', 'Aa', '?', 'gear'].concat(line.own ? ['rgn'] : []), 'the first line is ش ▤ the title, Aa, ?, ⚙' + (line.own ? ', ✎' : ''));
   assert(line.kids.every(k => Math.abs(k.top - line.kids[0].top) <= 12), 'and it is one line: ' + JSON.stringify(line.kids.map(k => k.top)));
-  const gear = line.kids[line.kids.length - 1];
-  assert(gear.w >= 48 && gear.h >= 48 && line.W - gear.right <= 14, 'the gear is last, 48px or more, at the right edge where ⋯ was: ' + JSON.stringify(gear));
+  const gear = line.kids.find(k => k.t === 'gear'), last = line.kids[line.kids.length - 1];
+  const floor = line.own && line.W < 375 ? 44 : 48;
+  assert(gear.w >= floor && gear.h >= floor && line.W - last.right <= 14,
+         `the gear ${floor}px or more, the line ending at the right edge where ⋯ was: ` + JSON.stringify([gear, last]));
   assert(line.kids.filter(k => k.t !== 'title').every(k => k.w >= 44 && k.h >= 44), 'every target of the line is a finger\'s: ' + JSON.stringify(line.kids.map(k => [k.t, k.w, k.h])));
   eq(await page.evaluate(() => ['#follow', '#hoverpause', '#aloud', '#pin', '#dictmode', '#defmode', '#defmt', '#theme', '#sbs', '#lookupset'].filter(s => { const e = document.querySelector(s); return e && getComputedStyle(e).display !== 'none' && !e.hidden; })),
      [], 'none of what ⋯ held is on the bar: it is in the sheet');

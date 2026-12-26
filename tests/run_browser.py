@@ -288,11 +288,27 @@ class Copy:
 
 # ---------------------------------------------------------------- one suite
 
+# the suite's own folder ("pb-" and 8 letters) and what Chromium puts in it, after the root
+SOCKET_TAIL = len("/pb-XXXXXXXX/org.chromium.Chromium.XXXXXX/SingletonSocket")
+
+
+def short_tmp_root():
+    """The runner's TMPDIR when a suite's socket path fits under it in 100 bytes; else $HOME/.cache/pb, the runner's
+    own short root (a deep TMPDIR, such as the Python runner's sandbox, is not trusted).  Never /tmp unless TMPDIR is
+    unset: /tmp is a small memory disk."""
+    root = os.environ.get("TMPDIR") or "/tmp"
+    if len(root) + SOCKET_TAIL <= 100:
+        return root
+    short = Path.home() / ".cache" / "pb"
+    short.mkdir(parents=True, exist_ok=True)
+    return str(short)
+
+
 def run_one(copy, name, tier, timeout, out, slot=1):
     copy.reset()
-    # the suite's TMPDIR is SHORT, under the runner's own TMPDIR and never under --out: Chromium puts its
-    # SingletonSocket there, and a unix socket's path is at most 107 bytes ("Socket path too long", then abort)
-    tmp = Path(tempfile.mkdtemp(prefix="pb-", dir=os.environ.get("TMPDIR") or "/tmp"))
+    # the suite's TMPDIR is SHORT, under the runner's own TMPDIR (or its own short root) and never under --out:
+    # Chromium puts its SingletonSocket there, and a unix socket's path is at most 107 bytes ("Socket path too long", then abort)
+    tmp = Path(tempfile.mkdtemp(prefix="pb-", dir=short_tmp_root()))
     numbers = out / "numbers" / f"{name}.jsonl"
     numbers.parent.mkdir(parents=True, exist_ok=True)
     log = out / "logs" / f"{name}.log"
@@ -454,7 +470,9 @@ def main(argv=None):
            "host": {"cpus": os.cpu_count(), "load": load, "system": platform.system()},
            "started": datetime.datetime.now().astimezone().isoformat(timespec="seconds"), "seconds": None,
            "checkout": None, "left_out": [left_entry(t) for t in left], "items": [],
-           "alone": alone, "slots": slots, "parts": part_names}
+           "alone": alone, "slots": slots}
+    if part_names:                  # tests-py's schema: {part: {"from", "at", "sha256"}}, the copies the suites ran on
+        rec["parts"] = {n: {k: str(have[n].get(k) or "") for k in ("from", "at", "sha256")} for n in part_names}
     if a.setup:                     # tests-py's schema: a "setup" is a declared one, with its name and probe
         rec["setup"] = {"name": a.setup, "probe": probed}
     # the checkout the run was started from, compared whole: the suites run in copies, so it must not change at all

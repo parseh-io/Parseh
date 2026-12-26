@@ -24,6 +24,7 @@
         stopped by a kill on Settings → Linguistic analysis (a computer's page: a device installs none): the plain
         sentence, Start again (a stand-in that installs nothing: APPTEST_FAKE_ANALYSIS), and Cancel on another */
 import { startDevice, freePort, ROOT, PY } from './lib/applaunch.mjs';
+import { scrollTopIntoView } from './lib/check.mjs';
 import { chromium } from 'npm:playwright-core@1.52.0';
 
 const sleep = ms => new Promise(r => setTimeout(r, ms));
@@ -100,10 +101,13 @@ async function until(fn, what, ms = 60000) {
 
 /* ---------------- touch ---------------- */
 async function tap(p, sel) {
-  const r = await p.evaluate(s => { const e = document.querySelector(s); if (!e) return null;
-    e.scrollIntoView({block: 'center'}); const b = e.getBoundingClientRect(); return {x: b.x, y: b.y, w: b.width, h: b.height}; }, sel);
-  if (!r || !r.w) throw Error('nothing to tap: ' + sel);
+  // scrollIntoView moves nothing in the emulated app form: the shared scrollTop way (tests/lib/check.mjs)
+  const el = await p.$(sel);
+  if (!el) throw Error('nothing to tap: ' + sel);
+  await el.evaluate(scrollTopIntoView);
   await sleep(120);
+  const r = await el.evaluate(e => { const b = e.getBoundingClientRect(); return {x: b.x, y: b.y, w: b.width, h: b.height}; });
+  if (!r || !r.w) throw Error('nothing to tap: ' + sel);
   await p.touchscreen.tap(r.x + r.w / 2, r.y + r.h / 2);
   await sleep(200);
 }
@@ -123,7 +127,7 @@ async function still(p, sel) {
   if (!ok) throw Error('never stood still: ' + sel);
 }
 async function tapStill(p, sel) {
-  await p.evaluate(s => document.querySelector(s).scrollIntoView({block: 'center'}), sel);
+  await (await p.$(sel)).evaluate(scrollTopIntoView);
   await still(p, sel);
   await tap(p, sel);
 }
@@ -259,8 +263,11 @@ try {
   // ------------------------------------------------------------------------------------------- B
   console.log('B  a backup load, its file taken away');
   const zip = dev.run + '/everything.zip';
-  await new Deno.Command(PY, {args: ['-c', 'import sys; sys.path.insert(0, "tests"); from test_restart_resume import everything_zip; ' +
-    'open(sys.argv[1], "wb").write(everything_zip())', zip], cwd: ROOT}).output();
+  // the tests' modules need tests/paths.py's path (tests-py bb0284a0); a backup that could not be made is said, not tapped on
+  const made = await new Deno.Command(PY, {args: ['-c', 'import sys; sys.path.insert(0, "tests"); import paths; paths.put(); ' +
+    'from test_restart_resume import everything_zip; open(sys.argv[1], "wb").write(everything_zip())', zip], cwd: ROOT,
+    stdout: 'piped', stderr: 'piped'}).output();
+  if (!made.success) throw Error('the backup file could not be made: ' + new TextDecoder().decode(made.stderr).trim().split('\n').pop());
   async function startLoad() {
     await section('backups');
     dev.queueFiles([zip]);

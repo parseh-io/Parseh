@@ -1,5 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 import { chromium } from 'npm:playwright-core@1.52.0';
+import { assert, done, sleep } from './lib/check.mjs';
+import { startServer } from './lib/server.mjs';
 // Run: CHROME_BIN=/path/to/chrome PARSEH_PYTHON=/path/to/python3 deno run --allow-all tests/glossreview_pages.mjs
 //
 // THE REVIEW BY AN AI ASSISTANT ON THE PAGES (a0.8.7; lib/glossreview.py, lib/glossreview.js, docs/glossing.md
@@ -15,19 +17,18 @@ const root = await Deno.realPath(new URL('..', import.meta.url));
 Deno.chdir(root);
 const PY = Deno.env.get('PARSEH_PYTHON') || 'python3';
 const td = new TextDecoder();
-let passed = 0;
-const assert = (v, m) => { if (!v) throw Error('FAIL: ' + m); passed++; console.log('  ok', m); };
-const sleep = ms => new Promise(r => setTimeout(r, ms));
 async function run(cmd, args) {
   const o = await new Deno.Command(cmd, {args, cwd: root, stdout: 'piped', stderr: 'piped'}).output();
   return {code: o.code, out: td.decode(o.stdout), err: td.decode(o.stderr)};
 }
-function freePort() { const l = Deno.listen({hostname: '127.0.0.1', port: 0}); const p = l.addr.port; l.close(); return p; }
 
-const TMP = await Deno.makeTempDir({prefix: 'parseh-review-pages-'});
+let made = null, TMP = null;
+// the tree built by the harness, then the doubt records written into it, before the server reads it
+async function build(tree) {
+TMP = tree;
 const b = await run(PY, ['tests/glossjob_harness.py', 'build', TMP]);
 if (b.code) throw Error(b.err);
-const made = JSON.parse(b.out.trim().split('\n').pop());
+made = JSON.parse(b.out.trim().split('\n').pop());
 // the doubt records: three doubtful chunks of the book, two of the video (test_glossdoubt's stored form)
 const rec = await run(PY, ['-c', String.raw`
 import json, os, sys
@@ -44,17 +45,9 @@ for surface, where, n in (("book", sys.argv[1], 3), ("video", sys.argv[2], 2)):
 print("ok")
 `, made.book_dir, made.video_dir]);
 if (rec.code) throw Error(rec.err);
-const port = freePort();
-const BASE = `http://127.0.0.1:${port}`;
-const proc = new Deno.Command(PY, {args: ['tests/glossjob_harness.py', 'serve', TMP, String(port)], cwd: root,
-                                   stdout: 'piped', stderr: 'piped'}).spawn();
-const sink = [];
-(async () => { for await (const c of proc.stderr.pipeThrough(new TextDecoderStream())) sink.push(c); })();
-(async () => { for await (const c of proc.stdout.pipeThrough(new TextDecoderStream())) sink.push(c); })();
-for (let i = 0; i < 150; i++) {
-  try { const r = await fetch(BASE + '/__version'); await r.body?.cancel(); if (r.ok) break; } catch (_e) { /* not yet */ }
-  await sleep(200);
 }
+const proc = await startServer({harness: 'tests/glossjob_harness.py', build, args: ['serve', '{tree}', '{port}'], ready: '/__version'});
+const BASE = proc.base;
 // a text kept on the shelf through its own door; its glossed sentences written into the tree's store
 const nt = await (await fetch(BASE + '/texts/api/new', {method: 'POST', headers: {'Content-Type': 'application/json'},
   body: JSON.stringify({text: 'Il gatto dorme. Il cane abbaia.', code: 'it', gloss: 'en', title: 'Gatto'})})).json();
@@ -130,7 +123,7 @@ async function takeBack(page, what) {
                              null, {timeout: 15000});
   const said = await page.locator('.pr-box li .pr-said').count() ? await page.textContent('.pr-box li .pr-said') : '';
   assert(!said, what + ': taken back without a fault' + (said ? ': ' + said : ''));
-  assert(true, what + ': Take back pressed, the list is empty');
+  assert(await page.locator('.pr-box li button').count() === 0, what + ': Take back pressed, the list is empty');
 }
 try {
   console.log('a) the reader');
@@ -181,13 +174,11 @@ try {
 
   const bad = errors.filter(e => !/favicon|__offline|sw\.js/.test(e));
   assert(!bad.length, 'no page threw or logged an error' + (bad.length ? ': ' + bad.join(' | ') : ''));
-  console.log(`\n${passed} checks passed`);
 } catch (e) {
-  console.log(sink.join('').slice(-3000));
+  console.log(proc.log().slice(-3000));
   throw e;
 } finally {
   await browser.close();
-  try { proc.kill('SIGTERM'); } catch (_e) { /* gone */ }
-  await proc.status;
-  if (!Deno.env.get('PARSEH_KEEP')) await Deno.remove(TMP, {recursive: true}).catch(() => {});
+  await proc.stop();
 }
+done();

@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 import { chromium } from 'npm:playwright-core@1.52.0';
-import { assert, counts, done, eq, failed, sleep } from './lib/check.mjs';
+import { assert, counts, done, eq, failed, fmt, sleep } from './lib/check.mjs';
 import { startServer } from './lib/server.mjs';
+const same = (a, b) => fmt(a) === fmt(b);
 // Run: CHROME_BIN=/path/to/chrome PARSEH_PYTHON=/path/to/python3 deno run --allow-all tests/player_note.mjs
 //      PARSEH_KEEP=1 keeps the temporary tree, to read what was written
 //      NOTE_SHOTS=<dir> saves the form, the cloud and the transcript with ✱ notes on, in the three themes
@@ -151,6 +152,7 @@ ytpages.VIDEOS = str(tmp / 'root' / 'youtube' / 'videos')
 serve.ANKI = ytpages.ANKI = str(tmp / 'anki')
 ytpages.INBOX = str(tmp / 'anki' / 'inbox')
 sys.argv = ['serve.py', '--http', '--local', port]
+import os as _o, sys as _s; _s.path.insert(0, _o.path.join(_o.path.dirname(_o.path.abspath(serve.__file__)), 'tests', 'lib')); import stores; stores.point(__import__("pathlib").Path(str(tmp)))  # every store in the tree (tests/lib/stores.py)
 serve.main()
 `;
 // the owner's own files, which nothing here may touch

@@ -80,6 +80,7 @@ def fake_seam(fake):
     dictionary said to be there (tests/sync_harness.py's SYNC_JOBS_FAKE \"gloss\" too)."""
     import glossing
     import glossjob
+    import os as _os, sys as _sys; _sys.path.insert(0, _os.path.dirname(_os.path.abspath(__file__))); import paths; paths.put()  # noqa: E401,E702  (lib/ as for every test: tests/paths.py)
     import test_glossjob
 
     class Slow(test_glossjob.FakeSeam):
@@ -200,6 +201,8 @@ def serve(tmp, port, fake=None, data=None, dict_only=False, lexicon=None, senten
     newbook.ROOT = str(Path(tmp) / "root")
     newbook.all_books = lambda: books.all_books(books.BOOKS_DIR)
     import cardkit_harness
+    # the folders given here stay where they were given (the full set-up's corpus/ is inside its copy)
+    cardkit_harness.KEEP.update((["corpus"] if sentences else []) + (["lexicon"] if lexicon else []))
     cardkit_harness.serve_it(tmp, port, True, "tray")
 
 

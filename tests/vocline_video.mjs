@@ -217,6 +217,10 @@ lookup.DICT_DIR = str(tmp / 'nodict')
 corpus.CORPUS_DIR = str(tmp / 'nocorpus')
 getmt.MT_DIR = str(tmp / 'nomt')
 getmt.ENGINE_DIR = str(tmp / 'nomt' / 'engine')
+import translators, getsyn          # no translator: every module that names mt/ points at nomt
+translators.MT_DIR = str(tmp / 'nomt')
+getsyn.MT_DIR = str(tmp / 'nomt')
+getsyn.OUT = str(tmp / 'nomt' / 'synonyms.en.json')
 import clips, decks, store
 clips.set_dir(tmp / 'tray')
 import serve, ytpages
@@ -231,6 +235,7 @@ ytpages.VIDEOS = str(tmp / 'root' / 'youtube' / 'videos')
 serve.ANKI = ytpages.ANKI = str(tmp / 'anki')
 ytpages.INBOX = str(tmp / 'anki' / 'inbox')
 sys.argv = ['serve.py', '--http', '--local', port]
+import os as _o, sys as _s; _s.path.insert(0, _o.path.join(_o.path.dirname(_o.path.abspath(serve.__file__)), 'tests', 'lib')); import stores; stores.point(__import__("pathlib").Path(str(tmp)))  # every store in the tree (tests/lib/stores.py)
 serve.main()
 `;
 // the owner's own files, which nothing here may touch

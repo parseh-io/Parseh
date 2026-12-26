@@ -167,7 +167,12 @@ serve._AtRoot.directory = str(tmp / 'root')
 ytpages.VIDEOS = str(tmp / 'root' / 'youtube' / 'videos')
 serve.ANKI = ytpages.ANKI = str(tmp / 'anki')
 ytpages.INBOX = str(tmp / 'anki' / 'inbox')
+import getmt, translators, getsyn    # no translator here: every module that names mt/ points at the tree's nomt
+getmt.MT_DIR = translators.MT_DIR = getsyn.MT_DIR = str(tmp / 'nomt')
+getmt.ENGINE_DIR = str(tmp / 'nomt' / 'engine')
+getsyn.OUT = str(tmp / 'nomt' / 'synonyms.en.json')
 sys.argv = ['serve.py', '--http', '--local', port]
+import os as _o, sys as _s; _s.path.insert(0, _o.path.join(_o.path.dirname(_o.path.abspath(serve.__file__)), 'tests', 'lib')); import stores; stores.point(__import__("pathlib").Path(str(tmp)))  # every store in the tree (tests/lib/stores.py)
 serve.main()
 `;
 // every chunk of a chapter file as texwrite reads it
@@ -274,6 +279,10 @@ try {
   const B = hub.base;
   browser = await chromium.launch({executablePath: Deno.env.get('CHROME_BIN'), headless: true});
   let context = await browser.newContext({viewport: {width: 1280, height: 900}});
+  // the LLM's way chosen, as a reader who chose it: where Parseh glosses the pair itself (the full set-up's writing
+  // model, a0.8.7 pages 0563366f) the stretch sheet starts on Parseh's way, with no prompt to copy
+  const llmWay = () => { try { localStorage.setItem('parseh.glossway', 'llm'); } catch (_) {} };
+  await context.addInitScript(llmWay);
   // the clipboard, both ways: the page writes the prompt, the test reads it;
   // the test writes the answer, and Ctrl+V pastes it into the answer box
   await context.grantPermissions(['clipboard-read', 'clipboard-write'], {origin: B});
@@ -846,6 +855,7 @@ try {
     const dir = B0.ja, path = dir + '/ch1.tex';
     await py(RELINK, dir);
     const phone = await browser.newContext({viewport: {width: 390, height: 844}, isMobile: true, hasTouch: true});
+    await phone.addInitScript(llmWay);
     await phone.grantPermissions(['clipboard-read', 'clipboard-write'], {origin: B});
     const saved = context;
     context = phone;

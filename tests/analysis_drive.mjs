@@ -111,6 +111,7 @@ sys.path.insert(0, 'tests')
 import toolchild
 toolchild.second_python(tmp)
 sys.argv = ['serve.py', '--http', '--local', port]
+import os as _o, sys as _s; _s.path.insert(0, _o.path.join(_o.path.dirname(_o.path.abspath(serve.__file__)), 'tests', 'lib')); import stores; stores.point(__import__("pathlib").Path(str(tmp)))  # every store in the tree (tests/lib/stores.py)
 serve.main()
 `;
 const CHUNKS = String.raw`
@@ -146,6 +147,9 @@ try {
   const asked = async () => (await Deno.readTextFile(TMP + '/asked.log').catch(() => '')).split('\n').filter(Boolean);
   browser = await chromium.launch({executablePath: Deno.env.get('CHROME_BIN'), headless: true, args: ['--no-sandbox']});
   const context = await browser.newContext({viewport: {width: 1280, height: 900}});
+  // the LLM's way chosen, as a reader who chose it: where Parseh glosses the pair itself (the full set-up's writing
+  // model) the stretch sheet starts on Parseh's way once the server has answered, with no prompt to copy
+  await context.addInitScript(() => { try { localStorage.setItem('parseh.glossway', 'llm'); } catch (_) {} });
   await context.grantPermissions(['clipboard-read', 'clipboard-write'], {origin: B});
   const page = await context.newPage();
   const errors = [];
@@ -274,7 +278,7 @@ try {
   const panel = async () => {
     await page.goto(`${B}/books/italian/mini-it/reader/`);
     await page.waitForSelector('.pass.p2 .row');
-    await page.waitForFunction(() => DICT.ready);
+    await page.waitForFunction(() => typeof DICT === 'object' && DICT.ready);
     await page.evaluate(() => { DICT.cache.clear(); if (!DICT.on) dictSwitch(DICT, dictBtn, 'dict', true); });
     await page.evaluate(() => { const w = document.querySelector('.p1 .w[data-c="2"]') || document.querySelector('.p1 .w[data-c]');
                                 w.scrollIntoView({block: 'center'}); openCloud(w); });

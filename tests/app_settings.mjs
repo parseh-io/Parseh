@@ -638,15 +638,19 @@ async function words(broken = '') {
     return {n: cards.length, mine, folded: cards.every(c => c.tagName === 'DETAILS' && !c.open),
             rows: shown.map(c => c.querySelector('summary').innerText.replace(/\s+/g, ' ').trim()),
             otherClosed: !document.querySelector('#as-reading [data-other]').open,
+            faItems: document.querySelectorAll('#as-reading [data-lang-card="fa"] [data-item]').length,
             // a closed <details> keeps its content's boxes (content-visibility): checkVisibility says whether it shows
             hidden: !(document.querySelector('[data-item="dict:fa"] [data-get]') || {checkVisibility: () => false}).checkVisibility()};
   });
   check('H3: every language is one folded row, the others under "Other languages", closed',
     rd.n >= 11 && rd.folded && rd.otherClosed && rd.hidden && rd.rows.length === rd.mine.length, JSON.stringify(rd));
   const fa = rd.rows.find(r => /Persian/.test(r)) || '';
-  // five helps for Persian since a0.8.5: KaamelDict, its list of sounds
-  check('H3: this device\'s languages first, Persian among them, its row "Persian · n of 5 · … MB" (a size where one is known)',
-    rd.mine.includes('fa') && /Persian [0-5] of 5 · .*\d+ MB/.test(fa) && !/unknown/.test(fa), fa + ' | mine ' + rd.mine.join(','));
+  // "n of N": N is the reading helps the server lists for Persian (five in a0.8.5, six with a0.8.7's own dictionary),
+  // read from the card's own rows, never pinned
+  const of = fa.match(/Persian (\d+) of (\d+) · .*\d+ MB/);
+  check('H3: this device\'s languages first, Persian among them, its row "Persian · n of N · … MB", N its helps (a size where one is known)',
+    rd.mine.includes('fa') && !!of && +of[2] === rd.faItems && +of[1] <= +of[2] && !/unknown/.test(fa),
+    fa + ' | helps listed ' + rd.faItems + ' | mine ' + rd.mine.join(','));
   // review mend P11: a language whose own name is its English one is named once ("English", not "English · English")
   const twice = await dev.page.evaluate(() => [...document.querySelectorAll('#as-reading .as-langname')].map(n => n.textContent.trim())
     .filter(t => { const [a, b] = t.split(' · '); return b !== undefined && a.trim().toLowerCase() === b.trim().toLowerCase(); }));

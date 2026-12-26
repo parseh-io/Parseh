@@ -564,7 +564,13 @@ console.log('i) the phase-2 mends (a0.8.3): what the rows, the reader and the Wo
   // model; the source line names no "<from>-<to>"
   const q = rows['model:it-en~quickmt'];
   if (q && q.buttons.includes('Get it')) {
-    assert(/the program that runs it, got with the first model that needs it/.test(q.text), 'quickmt\'s size says the program\'s share: ' + q.text);
+    // the share is said while the program is still to come: the full set-up has it already (ct2translate: (0, 0)
+    // where it is ready), so there the size names no program
+    const prog = await p.evaluate(() => { try { return ((JSON.parse(document.getElementById('rh-state').textContent).sizes || {})
+      ['model:it-en~quickmt'] || {}).program || 0; } catch (_e) { return -1; } });
+    assert(prog >= 0, 'the page\'s own state says the program\'s share (#rh-state)');
+    if (prog > 0) assert(/the program that runs it, got with the first model that needs it/.test(q.text), 'quickmt\'s size says the program\'s share: ' + q.text);
+    else assert(!/the program that runs it/.test(q.text), 'the program already here: quickmt\'s size names no share of it: ' + q.text);
     assert(!/<from>|<to>/.test(q.text), 'quickmt\'s source line names no placeholder: ' + q.text);
   }
   // THE SOURCE AND LICENCE LINE READABLE (fault 10), light and dark

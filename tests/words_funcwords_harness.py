@@ -30,6 +30,7 @@ APART = [("من خوب می دانم که دفتر اینجاست.", "I know wel
 def make_pack(corpus_path, dict_path):
     import analyzer
     import wordpack
+    import os as _os, sys as _sys; _sys.path.insert(0, _os.path.dirname(_os.path.abspath(__file__))); import paths; paths.put()  # noqa: E401,E702  (lib/ as for every test: tests/paths.py)
     from test_wordpack import FA, FakeAnalyzer, make_corpus, make_dict
     import test_words_function_words as T
     make_corpus(corpus_path, "fa", T.DAR + T.VA_SENTS + FA + T.RA + APART)

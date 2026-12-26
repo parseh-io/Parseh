@@ -300,7 +300,7 @@ async function readerCloud(ctx, label, phone) {
   const reader = await open(ctx, `/books/${BOOK}/reader/`, label);
   await reader.waitForFunction(() => typeof DICT !== 'undefined' && typeof ParsehMT !== 'undefined', null, {timeout: 15000});
   await reader.evaluate(() => ParsehMT.has(LANG.code, GLOSS.code).catch(() => null));
-  await reader.waitForFunction(() => MT.ready, null, {timeout: 10000});
+  await reader.waitForFunction(() => typeof MT === 'object' && MT.ready, null, {timeout: 10000});
   await reader.evaluate(() => { setHover(true); dictSwitch(DICT, dictBtn, 'dict', true); });
   const c = reader.locator('.p1 [data-c="0"]').first();
   if (!phone) {

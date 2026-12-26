@@ -211,9 +211,9 @@ try {
         // B2: the line chooses Forgotten recently, and the word is in view
         await page.evaluate(() => scrollTo(0, 0));
         await page.locator('[data-wl-forgotten-line] button').tap();
-        await page.waitForFunction(() => { const s = document.querySelector('[data-wl-forgotten]'); if (!s || s.hidden) return false;
-          const r = s.getBoundingClientRect(); return r.top >= 0 && r.top < innerHeight - 40; }, null, {timeout: 8000});
-        assert(true, `${at} Your words: B2 Forgotten recently in view from the top of the list`);
+        const inView = await page.waitForFunction(() => { const s = document.querySelector('[data-wl-forgotten]'); if (!s || s.hidden) return false;
+          const r = s.getBoundingClientRect(); return r.top >= 0 && r.top < innerHeight - 40; }, null, {timeout: 8000}).then(() => true, () => false);
+        assert(inView, `${at} Your words: B2 Forgotten recently in view from the top of the list`);
       });
 
       await step(`${at} word`, async () => {

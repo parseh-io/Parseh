@@ -158,6 +158,7 @@ import bookbuild
 bookbuild.command = lambda book_dir, what: [sys.executable, '-c',
     'import time; print("building", flush=True); time.sleep(3)']
 sys.argv = ['serve.py', '--http', '--local', port]
+import os as _o, sys as _s; _s.path.insert(0, _o.path.join(_o.path.dirname(_o.path.abspath(serve.__file__)), 'tests', 'lib')); import stores; stores.point(__import__("pathlib").Path(str(tmp)))  # every store in the tree (tests/lib/stores.py)
 serve.main()
 `;
 
@@ -420,7 +421,8 @@ try {
         return look('#parseh-activity .pa-pill');
       }, [btn, shownIn.toString()]);
       check(first.ok && first.text === named, `the reader's ${btn} names the book at the click: ` + JSON.stringify(first.text));
-      check(await waitIn(reader, says, [PILL, '^Done: ' + want], 12000, btn + ' done'), 'and says "Done" when it is built');
+      // a real rebuild: seconds alone, past 12 s with three other suites beside it (the release run's full gate, 12-26)
+      check(await waitIn(reader, says, [PILL, '^Done: ' + want], 90000, btn + ' done'), 'and says "Done" when it is built');
       const diary = [first.text, ...await reader.evaluate(() => { clearInterval(window.__diaryTimer); return window.__diary; })];
       const working = diary.filter(t => /^Working:/.test(t));
       check(working.length >= 10 && working.every(t => t === named) && !diary.some(t => /of the (PDF|reader)\b/.test(t)),

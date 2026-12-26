@@ -127,7 +127,8 @@ async function getFromRow(dev, page, code, gloss, id) {
   return said;
 }
 // the job of a model's get, as the device's server has it, once it has ended
-async function jobEnd(dev, key, ms = 120000) {
+// 300 s: alone a direction is got in seconds; with three suites beside it the 120 s once ran out (12-26)
+async function jobEnd(dev, key, ms = 300000) {
   const until = Date.now() + ms;
   while (Date.now() < until) {
     const st = await dev.devicePost('/lookup/api/status', {});

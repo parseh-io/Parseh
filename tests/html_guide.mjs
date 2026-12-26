@@ -838,6 +838,7 @@ _command = guidebuild.command
 guidebuild.command = lambda guide=None: [sys.executable, '-c',
     'import subprocess, sys, time; time.sleep(2); sys.exit(subprocess.call(sys.argv[1:]))'] + _command(guide)
 sys.argv = ['serve.py', '--http', '--local', port]
+import os as _o, sys as _s; _s.path.insert(0, _o.path.join(_o.path.dirname(_o.path.abspath(serve.__file__)), 'tests', 'lib')); import stores; stores.point(__import__("pathlib").Path(str(tmp)))  # every store in the tree (tests/lib/stores.py)
 serve.main()
 `;
   // the boot code is run from a file of it (python -c before), with the same arguments after it

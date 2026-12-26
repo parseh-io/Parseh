@@ -7,20 +7,26 @@ import { chromium } from 'npm:playwright-core@1.52.0';
 // serve.main over a temporary tree (tests/glossjob_harness.py), its dictionaries linked from GLOSSCOUNT_DATA and the
 // count reading GLOSSCOUNT_SENTENCES (a small real collection: the real lib/glosscorpus.compile runs).  Every action
 // the page's own: the Persian card's row says what the count is and how long, Count starts it, its progress shows,
-// Stop stops it with what was read kept, Go on finishes it, and the row says "Counted on <date>"; Turkish (no
+// Stop stops it with what was read kept, Go on finishes it, and the row says "Counted on <date>"; a language (no
 // sentences) is refused with the row that fetches them; nothing starts by itself on a load; light and dark, 1280 and
 // 390.  Then the same tree as a device in the app mode: the row only reads, with no button.
 const root = await Deno.realPath(new URL('..', import.meta.url));
 Deno.chdir(root);
 const PY = Deno.env.get('PARSEH_PYTHON') || 'python3';
-const DATA = Deno.env.get('GLOSSCOUNT_DATA') || '';
-const SENT = Deno.env.get('GLOSSCOUNT_SENTENCES') || '';
+// unset, the copy's own: its dict/ (both set-ups lay it) and its corpus/ (the full set-up's sentence collections)
+const has = f => { try { return Deno.statSync(f).isFile; } catch (_) { return false; } };
+const DATA = Deno.env.get('GLOSSCOUNT_DATA') || (has(root + '/dict/fa.db') ? root : '');
+const SENT = Deno.env.get('GLOSSCOUNT_SENTENCES') || (has(root + '/corpus/fa-en.db') ? root + '/corpus' : '');
 const SHOTS = Deno.env.get('GLOSSCOUNT_SHOTS') || '';
 const td = new TextDecoder();
 let passed = 0;
 const assert = (v, m) => { if (!v) throw Error('FAIL: ' + m); passed++; console.log('  ok', m); };
 const sleep = ms => new Promise(r => setTimeout(r, ms));
-if (!DATA || !SENT) throw Error('GLOSSCOUNT_DATA and GLOSSCOUNT_SENTENCES are needed');
+if (!DATA || !SENT) {     // the part is absent on this computer: skipped whole, saying so (exit 77)
+  console.log('SKIP: no ' + (DATA ? 'sentence collection (corpus/fa-en.db, the full set-up\'s)' : 'dictionary (dict/fa.db)') +
+              ' here, and GLOSSCOUNT_DATA / GLOSSCOUNT_SENTENCES unset');
+  Deno.exit(77);
+}
 async function run(cmd, args) {
   const o = await new Deno.Command(cmd, {args, cwd: root, stdout: 'piped', stderr: 'piped'}).output();
   return {code: o.code, out: td.decode(o.stdout), err: td.decode(o.stderr)};
@@ -112,11 +118,15 @@ try {
   await sleep(1500);
   assert(await row(page, 'fa-en').getAttribute('data-gc-state') === 'ready', 'nothing started by itself on a load');
   await shot(page, 'count-ready-1280-light');
-  await addCard(page, 'tr');
-  await row(page, 'tr-en').waitFor();
-  await until(page, 'tr-en', s => s === 'refused', 15, 'Turkish is refused');
-  assert(/Sentences people translated/.test(await row(page, 'tr-en').innerText()), 'the refusal names the row that fetches them');
-  assert(await row(page, 'tr-en').locator('button').count() === 0, 'no button where nothing can be counted');
+  // a language with no sentences: the first whose <code>-en.db the sentences folder given lacks (Turkish in the
+  // small collection; the full set-up's corpus/ holds tr-en.db), with a dictionary in DATA so its card is drawn
+  const NONE = ['tr', 'de', 'es', 'ca', 'hi', 'zh', 'ja', 'ar', 'fr', 'it'].find(c => !has(`${SENT}/${c}-en.db`) && has(`${DATA}/dict/${c}.db`));
+  assert(!!NONE, 'a language with a dictionary and no sentences is there to be refused');
+  await addCard(page, NONE);
+  await row(page, NONE + '-en').waitFor();
+  await until(page, NONE + '-en', s => s === 'refused', 15, `${NONE} (no sentences) is refused`);
+  assert(/Sentences people translated/.test(await row(page, NONE + '-en').innerText()), 'the refusal names the row that fetches them');
+  assert(await row(page, NONE + '-en').locator('button').count() === 0, 'no button where nothing can be counted');
 
   await row(page, 'fa-en').getByRole('button', {name: 'Count'}).click();
   await until(page, 'fa-en', s => s === 'running', 15, 'the count runs');

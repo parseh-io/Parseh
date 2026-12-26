@@ -60,6 +60,7 @@ def fixture(tree):
     import tempfile
     from unittest import mock
     sys.path.insert(0, str(HERE))
+    import os as _os, sys as _sys; _sys.path.insert(0, _os.path.dirname(_os.path.abspath(__file__))); import paths; paths.put()  # noqa: E401,E702  (lib/ as for every test: tests/paths.py)
     import test_wordpack as TW                                     # noqa: E402  (puts lib/ on the path)
     import corpus
     import lookup
