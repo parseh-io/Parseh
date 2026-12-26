@@ -1081,7 +1081,8 @@ def _choose_word(code, gloss, variety, u, ctx):
     endings = []
     try:
         endings = glossendings.endings(code, gloss, u, analysis=analysis, sentence=sentence, variety=variety,
-                                       register=ctx.get("register"), names=ctx.get("names")) or []
+                                       register=ctx.get("register"), names=ctx.get("names"),
+                                       bounds=ctx.get("bounds")) or []
     except Exception:                   # noqa: BLE001  an ending not named is no fault
         endings = []
     upos = _upos_at(analysis, u["span"])
@@ -3283,7 +3284,8 @@ def _negated(code, gloss, variety, ctx):
         for u in ctx.get("units") or ():
             try:
                 es = glossendings.endings(code, gloss, u, analysis=a, sentence=ctx["sentence"], variety=variety,
-                                          register=ctx.get("register"), names=ctx.get("names")) or []
+                                          register=ctx.get("register"), names=ctx.get("names"),
+                                          bounds=ctx.get("bounds")) or []
             except Exception:           # noqa: BLE001  a unit the endings cannot read says nothing
                 continue
             if any(e.get("key") == "negative" for e in es):
@@ -4031,7 +4033,8 @@ def _read_bare(code, gloss, sentence, chunks, variety, context, levels, earlier,
            "earlier": earlier if earlier is not None else {},
            "region": {lookup_fold(n, languages.get_or_default(code)) for n in context.get("names") or ()},
            "frequent": {lookup_fold(n, languages.get_or_default(code)) for n in context.get("book_names") or ()},
-           "units": us, "names": names or None, "register": register}   # as units() got them, for endings()
+           "units": us, "names": names or None, "register": register, "bounds": bounds}   # as units() got them, for
+    #                                                                                    endings()
     words, of_unit = [], []
     table_ts = None
     for u in us:
