@@ -10,6 +10,7 @@
 //   - a compound the page resolved (pieces=<at>:<len>,...) is answered as given, its pieces marked
 //   - the text's variety (variety=<key>) puts its own sections first among those that answer, kept on the links
 //   - in a frame, ParsehBridge.app() (lib/appbridge.js) gives a same-origin parent's app object
+//   - with no extension, the Dehkhoda block offers its install in Firefox (and says it is for Firefox elsewhere)
 //   - NOTHING OF THE SENTENCE LEAVES THE COMPUTER: no request off the computer, and no link the page offers to an
 //     online dictionary holds a word of the sentence other than the word itself
 //   deno run --allow-all tests/dictdoor_sentence.mjs        (CHROME_BIN, PARSEH_PYTHON)
@@ -165,6 +166,29 @@ try {
     const width = await p.evaluate(() => [document.documentElement.scrollWidth, innerWidth]);
     check(`${form}: nothing wider than the page`, width[0] <= width[1], JSON.stringify(width));
     await ctx.close();
+  }
+  // NO EXTENSION ANSWERED (a Firefox that never had it): the Dehkhoda block offers the install itself where this
+  // Parseh carries the signed file, and its guide link leads to a page; another browser is told it is for Firefox
+  {
+    const xpi = (await (await fetch(`${base}/dictionary/api/online?lang=fa&q=x`)).json()).link_xpi;
+    for (const [who, ua] of [['Firefox', 'Mozilla/5.0 (X11; Linux x86_64; rv:140.0) Gecko/20100101 Firefox/140.0'], ['Chromium', null]]) {
+      const ctx = await b.newContext(ua ? {userAgent: ua} : {});
+      await ctx.route(u => !/^(127\.0\.0\.1|localhost)$/.test(new URL(u).hostname), r => { off.push(r.request().url()); r.abort(); });
+      const p = await ctx.newPage(); p.on('pageerror', e => errs.push(e.message));
+      await p.goto(`${base}/dictionary/fa/?q=${encodeURIComponent('دست')}`);
+      await p.locator('[data-dd-need]').first().waitFor({timeout: 60000});
+      const got = await p.evaluate(() => ({
+        install: (document.querySelector('[data-dd-need] [data-dd-install]') || {}).getAttribute?.('href') || null,
+        guide: (document.querySelector('[data-dd-need] [data-dd-guide]') || {}).getAttribute?.('href') || null,
+        text: (document.querySelector('[data-dd-need]') || {}).innerText || ''}));
+      if (who === 'Firefox')
+        check('Firefox with no extension: the block offers the install (the xpi\'s own address) and says to reload; the guide link is under /guide/site/',
+          !!xpi && got.install === xpi.url && /then reload this page/.test(got.text) && /^\/guide\/site\//.test(got.guide || ''), JSON.stringify([xpi, got]));
+      else
+        check('another browser: the extension is said to be for Firefox, no install offered, the guide link under /guide/site/',
+          got.install === null && /for Firefox/.test(got.text) && /^\/guide\/site\//.test(got.guide || ''), JSON.stringify(got));
+      await ctx.close();
+    }
   }
   check('no page error', errs.length === 0, JSON.stringify(errs));
   check('no request off the computer', off.length === 0, JSON.stringify(off));

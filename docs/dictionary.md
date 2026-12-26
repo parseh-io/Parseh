@@ -284,8 +284,14 @@ no query; the owner's address bar, 2026-12-25). `onlinedict.ask` refuses a `capt
    A `hello` with no `dict`, or one without `dehkhoda`, is an extension too old: the update is offered as on the
    video page (`lib/linkext.py`'s `offer()`, carried to the page as the door's `link_xpi`).
 3. **Neither** (another browser, a device's browser, no extension, the access taken away): the control is a link
-   that opens the word's page on the site in a new tab (`target="_blank" rel="noopener noreferrer"`), with one line:
-   "Reading this entry into Parseh needs the Parseh link extension in Firefox." and a link to its guide page.
+   that opens the word's page on the site in a new tab (`target="_blank" rel="noopener noreferrer"`), with one line.
+   The line says what the reading needs. Its guide link leads to
+   `/guide/site/videos/firefox-link.html#dehkhoda-pages-for-the-dictionary-door`, and `tests/test_guide_addresses.py`
+   holds every guide address the code writes to a page and its heading. Where NO extension answered:
+   - **Firefox on this computer, with the signed file in this Parseh** (`link_xpi`; the player's test,
+     `youtube/lib/ytlink.js` `offer()`): **Install the Parseh link extension (<version>)**, "then reload this page",
+     and "how it works".
+   - **Another browser:** the extension is for Firefox on this computer, with "how it works" and no install.
    Nothing else: the door does not ask the site.
 
 **The capture** (one shape from the extension and the app, so the door has one reader):
