@@ -937,10 +937,8 @@ def store_gloss(code, to, e):
     # WHICH CHUNKS PARSEH WAS NOT SURE OF, by the reader's own decision (lib/glossdoubt.py): a doubt record is kept for
     # a sure chunk too, and the page marked every one that had it.  Copies: the store's chunks are not touched
     import glossdoubt
-    whole = [g for g in gl.values()]
-    why = iter(glossdoubt.unsure([ch.get("doubt") for g in whole for ch in g["chunks"]]))
-    for g in whole:
-        g["chunks"] = [dict(ch, unsure=w) if w else ch for ch, w in ((ch, next(why)) for ch in g["chunks"])]
+    for g, marked in zip(gl.values(), glossdoubt.unsure([g["chunks"] for g in gl.values()])):
+        g["chunks"] = marked
     return gl, tr
 
 
