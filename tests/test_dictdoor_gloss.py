@@ -135,6 +135,17 @@ class GlossThroughTheStore(unittest.TestCase):
         self.assertEqual(got["left"], 0)
         self.assertEqual(len(self.handed[0][2]), sum(len(dictdoor._parts(s["text"])) for s in dictdoor._sentences(self.e)))
 
+    def test_one_press_at_a_time(self):
+        # driven 12-26: a second press while one ran; the door follows the running one instead of starting another
+        import tasks
+        live = [{"id": "T9", "state": "running", "resume": {"source": "dictionary:" + self.e["id"]}}]
+        with mock.patch.object(tasks, "live", lambda: live):
+            got, _ = self.press()
+        self.assertEqual((got["task"], self.handed), ("T9", []))
+        with mock.patch.object(tasks, "live", lambda: [dict(live[0], resume={"source": "dictionary:another"})]):
+            got, _ = self.press()
+        self.assertEqual(got["task"], "task-1")
+
     def test_stop_and_the_pace_a_press_keeps(self):
         import glossjob
         import tasks

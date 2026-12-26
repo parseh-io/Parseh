@@ -951,8 +951,13 @@ def gloss(code, eid, to, keys=None, h=None, body=None, again=False, cites=False)
     e = any_entry(code, eid)
     if e is None:
         raise DoorError("No such entry here: %s" % eid, 404)
+    out = {"ok": True, "left": 0, "task": None}
+    running = None if on_device() else _running(eid)
+    if running:                 # ONE PRESS AT A TIME for an entry: a second press follows the one that runs
+        got, tr = store_gloss(code, to, e)
+        return dict(out, task=running, gloss=got, translation=_with_mine(code, eid, to, tr))
     lang, sentences, left = _gloss_todo(e, code, to, keys, again, cap=GLOSS_MAX if on_device() else None, cites=cites)
-    out = {"ok": True, "left": max(0, left), "task": None}
+    out["left"] = max(0, left)
     lend = {"surface": "sentences", "code": lang, "gloss": to, "variety": None, "sentences": sentences,
             "source": _source(eid)}
     if again:
@@ -1058,6 +1063,16 @@ def glossed(code, eid, to, task=None):
     got, tr = store_gloss(code, to, e)
     return {"ok": True, "state": state, "line": line, "done": done, "total": total, "left_say": left_say,
             "gloss": got, "translation": _with_mine(code, eid, to, tr)}
+
+
+def _running(eid):
+    """The id of a press of Gloss with Parseh of this entry's that runs now, or None."""
+    with contextlib.suppress(Exception):
+        import tasks
+        for t in tasks.live():
+            if (t.get("resume") or {}).get("source") == _source(eid):
+                return t["id"]
+    return None
 
 
 def gloss_stop(code, eid, task):
