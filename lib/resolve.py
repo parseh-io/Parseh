@@ -796,6 +796,22 @@ def _spoken(code, key, form, analyze):
     return exact + other
 
 
+def _reduced(code, key, kind, x, c, lemma):
+    """M33: an analyzer lemma that meets NO entry (candelina, rosat), reduced by the language's derivational endings
+    (rules' lemma_reduce: [ending, replacement, [part of speech, ...]], a closed class, tried in order) to the first
+    word that has an entry of a part of speech the rule names (candela, rosar), written so."""
+    for end, rep, pos in rules(code)["lemma_reduce"]:
+        if not lemma.endswith(end) or len(lemma) < len(end) + 3:
+            continue
+        w = lemma[:len(lemma) - len(end)] + rep
+        got = [dict(cd, depth=ANALYZER, how=[_step("analyzer", "lemma %s, the word %s" % (lemma, w))] + cd["how"][1:])
+               for cd in _written(code, key, kind, x, c, w, [])
+               if _fold(code, cd["headword"]) == _fold(code, w) and (_pos_of(kind, c, cd, None) or "") in pos]
+        if got:
+            return got
+    return []
+
+
 def _compound(code, key, kind, x, c, form, engine):
     """M31, the last step of an own source that nothing else answered: the bilingual dictionary's own statement that
     the form is a compound of a form of a word (rules' bilingual_compound; Italian mettila: "compound of metti, the
@@ -1215,6 +1231,14 @@ def find(code, form, *, sources=None, variety=None, analyze=True, forms_too=Fals
                 if got:
                     best[key] = _peeled(code, key, kind, x, c, r, got)
                     break
+        if not best.get(key) and kind == "own" and analyze and rules(code).get("lemma_reduce") and \
+                key not in stopped:
+            # M33, after the peel (lanciategli: lanciare by the peel, never lanciato by a reduced lemma)
+            for lemma in _lemmas(lc, form):
+                if not _written(code, key, kind, x, c, lemma, []):
+                    best[key] = _reduced(code, key, kind, x, c, lemma)
+                    if best[key]:
+                        break
         if not best.get(key) and kind == "own" and engine is not None and rules(code).get("bilingual_compound"):
             best[key] = _compound(code, key, kind, x, c, form, engine)
         if not best.get(key) and kind == "own" and rules(code).get("spoken_step") and \

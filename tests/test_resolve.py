@@ -1796,3 +1796,40 @@ class ThePersianAdverbialEnding(Own):
         self.assertEqual(self.heads("جوانمردانه")[:1], ["جوانمرد"])
         self.assertEqual(self.heads("غمگینانه")[:1], ["غمگین"])
         self.assertEqual(self.heads("خانه"), ["خانه"])
+
+
+class ALemmaThatMeetsNoEntry(Own):
+    """M33 (round four, point 1a; the read of the page, seed 1234: candeline lost candela, rosats lost rosar): an
+    analyzer lemma that meets NO entry is reduced by the language's derivational endings, a closed class as data
+    (rules' lemma_reduce: Italian diminutives -ina -> -a, a participle -ato -> -are; Catalan -at -> -ar), to a word
+    that has an entry of the part of speech the rule names; a lemma that meets an entry, or a reduction to no such
+    entry (kate, the analyzer's kata), gives nothing new."""
+
+    def setUp(self):
+        super().setUp()
+        import analyzer
+        p = mock.patch.object(analyzer, "available", return_value=False)
+        p.start()
+        self.addCleanup(p.stop)
+        resolve._LEMMAS.clear()
+        w = owndict.Writer(owndict.path_for("it.wiktionary"), "it")
+        for word, pos in (("candela", "noun"), ("scremare", "verb"), ("casino", "noun"), ("caso", "noun"),
+                          ("kat", "noun")):
+            w.add({"word": word, "pos": pos, "senses": [sense("Senso.")]})
+        w.close({"name": "Italian Wiktionary", "rules": "3", "language": "it"})
+
+    def heads(self, form, lemmas):
+        with mock.patch.object(resolve, "_engine", return_value=[]), \
+                mock.patch.object(resolve, "_lemmas", return_value=lemmas):
+            return [c["headword"] for c in resolve.find("it", form, sources=["it.wiktionary"])]
+
+    def test_reduced_to_the_word_with_an_entry(self):
+        self.assertEqual(self.heads("candeline", ["candelina"]), ["candela"])
+        self.assertEqual(self.heads("scremati", ["scremato"]), ["scremare"])
+
+    def test_nothing_new(self):
+        self.assertEqual(self.heads("casini", ["casino"]), ["casino"])      # its lemma has an entry: never caso
+        self.assertEqual(self.heads("kate", ["kata"]), [])
+
+    def test_after_the_peel(self):
+        self.assertEqual(self.heads("scrematelo", ["scremato"])[:1], ["scremare"])
