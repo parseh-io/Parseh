@@ -921,7 +921,7 @@ def store_gloss(code, to, e):
                 for why in texts.better(lang, to, r, None, now[lang]):
                     if why not in better:
                         better.append(why)
-            if not measured and now[lang][2]:
+            if not measured and now[lang][2] and not on_device():
                 if lang not in joint:
                     joint[lang] = _joint(lang, to)
                 if joint[lang]:
@@ -934,6 +934,13 @@ def store_gloss(code, to, e):
                 names[pid] = _translator_name(pid) if pid else ""
             tr[s["hash"]] = {"text": " ".join(r["translation"]["text"] for r in recs),
                              "by": {"id": pid, "name": names[pid]}}
+    # WHICH CHUNKS PARSEH WAS NOT SURE OF, by the reader's own decision (lib/glossdoubt.py): a doubt record is kept for
+    # a sure chunk too, and the page marked every one that had it.  Copies: the store's chunks are not touched
+    import glossdoubt
+    whole = [g for g in gl.values()]
+    why = iter(glossdoubt.unsure([ch.get("doubt") for g in whole for ch in g["chunks"]]))
+    for g in whole:
+        g["chunks"] = [dict(ch, unsure=w) if w else ch for ch, w in ((ch, next(why)) for ch in g["chunks"])]
     return gl, tr
 
 

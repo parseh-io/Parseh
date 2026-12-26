@@ -263,6 +263,22 @@ class Lending(Jobs):
         self.assertEqual(len(st["result"]["pieces"]), 2)
 
 
+class SentencesBack(unittest.TestCase):
+    def test_an_entrys_glosses_are_pulled_as_its_job_ends(self):
+        # driven 2026-12-26: the computer glossed a dictionary entry's sentence, the job said done, and the glosses
+        # never reached the device that asked: a job of no unit pulled nothing
+        import tempfile
+        from unittest import mock
+        rec = {"id": "j1", "kind": "gloss", "unit": None, "drops": [], "state": "taken",
+               "args": {"surface": "sentences", "source": "dictionary:fa.wiktionary:4"}}
+        pulled = []
+        with tempfile.TemporaryDirectory() as t, mock.patch.object(J, "_files_dir", lambda i: t), \
+                mock.patch.object(J, "_set", lambda r, **k: r.update(k)), \
+                mock.patch.object(X, "sync_from", lambda pid, **k: pulled.append(pid)):
+            J._collect(rec, "computer", {"outputs": [], "result": {}})
+        self.assertEqual((pulled, rec["state"]), (["computer"], "done"))
+
+
 class OneTakes(Jobs):
     names = ("A", "B", "C")
 
