@@ -2301,3 +2301,35 @@ class AFormKnownInOneDictionaryIsPeeledInAnother(Own):
     def test_never_another_word(self):
         self.build(["evle"])
         self.assertEqual(self.heads("evler"), [("tr.wiktionary", "ev")])
+
+
+class ALonePronounKeepsItsAdjective(unittest.TestCase):
+    """M50 (the four-way read of seed 1235): a word typed alone that the analyzer reads as a pronoun keeps the same
+    word's adjective -- the determiner, as these dictionaries write it -- in its dictionary place, where the
+    language's rules say so (Spanish, French, Catalan); elsewhere the pronoun leads, as before."""
+
+    ENTRIES = [{"headword": "aquest", "pos": "adj", "senses": [{"definition": "Demostratiu"}]},
+               {"headword": "aquest", "pos": "pron", "senses": [{"definition": "Aquesta cosa."}]}]
+
+    def shown(self, rule):
+        with mock.patch.object(resolve, "_lemmas", return_value=["aquest"]), \
+             mock.patch.object(resolve, "_upos", return_value="PRON"), \
+             mock.patch.object(resolve, "rules", return_value={"lone_pronoun_keeps_adjective": True} if rule else {}):
+            return [e["pos"] for e in resolve.shown_order("ca", "aquest", [dict(e) for e in self.ENTRIES])]
+
+    def test_the_adjective_keeps_its_place(self):
+        self.assertEqual(self.shown(True), ["adj", "pron"])
+
+    def test_without_the_rule_the_pronoun_leads(self):
+        self.assertEqual(self.shown(False), ["pron", "adj"])
+
+    def test_a_word_with_no_pronoun_entry_is_not_reordered(self):
+        es = [{"headword": "prune", "pos": "noun", "senses": []}, {"headword": "prune", "pos": "adj", "senses": []}]
+        with mock.patch.object(resolve, "_lemmas", return_value=["prune"]), \
+             mock.patch.object(resolve, "_upos", return_value="PRON"), \
+             mock.patch.object(resolve, "rules", return_value={"lone_pronoun_keeps_adjective": True}):
+            self.assertEqual([e["pos"] for e in resolve.shown_order("fr", "prunes", es)], ["noun", "adj"])
+
+    def test_the_languages_that_take_it(self):
+        self.assertEqual(sorted(c for c in ("ar", "ca", "de", "es", "fa", "fr", "hi", "it", "ja", "tr", "zh")
+                                if resolve.rules(c).get("lone_pronoun_keeps_adjective")), ["ca", "es", "fr"])

@@ -285,6 +285,8 @@ _RESOLVE = {}
 
 def rules(code):
     """The language's rules for this module, lib/lang/<code>.lookup.json's "resolve" ({} where it says none):
+    "lone_pronoun_keeps_adjective"  M50: a word typed alone that the analyzer reads as a pronoun keeps the same
+                            word's adjective (determiner) entry beside the pronoun's (shown_order, analyzer_chooses);
     "peel_per_dictionary"   M49: where another dictionary holds the form as a word, this one is still peeled beyond
                             the safe rules, onto a base whose bilingual senses share a word with the form's (find);
     "bilingual_word_stops"  the bilingual dictionary holding the form as a word of its own: no analyzer lemma answers
@@ -996,8 +998,14 @@ def _analyzer_choice(code, lc, kind, c, word, cands, analyze=True, itself=False)
     if not up:
         return cands
     pos = {id(cd): _pos_of(kind, c, cd, None) for cd in cands}
+    # M50: alone, a reading as a pronoun keeps the same word's adjective (the determiner) beside it (shown_order),
+    # where the word has a pronoun's entry of its own (never French prunes, read alone as a pronoun)
+    lone = {n(cd["headword"]) for cd in cands if pos[id(cd)] == "pron"} \
+        if getattr(_SENT, "alone", False) and rules(code).get("lone_pronoun_keeps_adjective") else ()
     fits = lambda cd: n(cd["headword"]) in up and (pos[id(cd)] == up[n(cd["headword"])] or
-                                                   {pos[id(cd)], up[n(cd["headword"])]} <= {"verb", "aux"})
+                                                   {pos[id(cd)], up[n(cd["headword"])]} <= {"verb", "aux"} or
+                                                   n(cd["headword"]) in lone and up[n(cd["headword"])] == "pron" and
+                                                   pos[id(cd)] in ("adj", "det"))
     pick = [cd for cd in cands if fits(cd)]
     if pick:
         return _chosen(pick, cands)
@@ -1582,7 +1590,15 @@ def shown_order(code, form, entries):
     for l in lemmas:
         u = (_upos(code, form, l) or "").lower()
         if u in _CLOSED:
-            closed.append((_fold(code, l), _CLOSED[u]))
+            ps = _CLOSED[u]
+            if u == "pron" and rules(code).get("lone_pronoun_keeps_adjective") and any(_fold(code, e.get("headword") or "") == _fold(code, l) and
+                                   (e.get("pos") or "").lower() == "pron" for e in entries):
+                # M50, where the rules say "lone_pronoun_keeps_adjective" (Spanish, French, Catalan, as measured;
+                # never Italian, 10 better and 7 worse, nor German): a lone word read as a pronoun is as often its
+                # determiner, which these dictionaries write as the same word's adjective (Catalan aquest, Spanish
+                # mucho): that entry keeps its dictionary place beside the pronoun's, never after it
+                ps = ps + ("adj", "det")
+            closed.append((_fold(code, l), ps))
 
     named = rules(code).get("letter_name")
 
