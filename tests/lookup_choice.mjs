@@ -1,5 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 import { chromium } from 'npm:playwright-core@1.52.0';
+import { assert, done, sleep } from './lib/check.mjs';
+import { startServer } from './lib/server.mjs';
 // Run: CHROME_BIN=/path/to/chrome PARSEH_PYTHON=/path/to/python3 deno run --allow-all tests/lookup_choice.mjs
 //
 // THE DICTIONARY LOOKUP IS A PERSON'S CHOICE, PER LANGUAGE (a0.8.7, the owner's ruling of 12-25;
@@ -19,39 +21,13 @@ import { chromium } from 'npm:playwright-core@1.52.0';
 //  e) no page threw; the server printed no traceback
 // In this small fixture the door's own steps reach every form either way, so what changes is WHO answers (`via`),
 // not whether a form is found.
-const root = await Deno.realPath(new URL('..', import.meta.url));
-Deno.chdir(root);
-const PY = Deno.env.get('PARSEH_PYTHON') || 'python3';
-const TMP = await Deno.makeTempDir({prefix: 'parseh-lookup-choice-'});
-const td = new TextDecoder();
-let passed = 0;
-const assert = (v, m) => { if (!v) throw Error('FAIL: ' + m); passed++; console.log('  ok', m); };
-function freePort() {
-  const l = Deno.listen({hostname: '127.0.0.1', port: 0});
-  const p = l.addr.port;
-  l.close();
-  return p;
-}
-function drain(stream, sink) {
-  (async () => {
-    const r = stream.pipeThrough(new TextDecoderStream()).getReader();
-    for (;;) { const {value, done} = await r.read(); if (done) break; sink.push(value); }
-  })();
-}
-const errors = [], log = [];
+const errors = [];
 let hub = null, browser = null;
 try {
-  const fix = await new Deno.Command(PY, {args: ['tests/dictdoor_harness.py', 'fixture', TMP + '/fixture'], stdout: 'piped', stderr: 'piped'}).output();
-  if (!fix.success) throw Error(td.decode(fix.stderr));
-  const port = freePort();
-  hub = new Deno.Command(PY, {args: ['tests/dictdoor_harness.py', 'serve', TMP + '/tree', String(port), TMP + '/fixture'],
-    stdout: 'piped', stderr: 'piped'}).spawn();
-  drain(hub.stdout, log); drain(hub.stderr, log);
-  const B = `http://127.0.0.1:${port}`;
-  for (let i = 0; i < 300; i++) {
-    try { const r = await fetch(B + '/settings/reading-help/'); await r.body?.cancel(); if (r.ok) break; } catch (_) {}
-    await new Promise(r => setTimeout(r, 150));
-  }
+  // the door's small dictionaries made first, then the real server on the launcher's tree
+  hub = await startServer({harness: 'tests/dictdoor_harness.py', build: ['fixture', '{tree}/fixture'],
+                           args: ['serve', '{tree}/tree', '{port}', '{tree}/fixture'], ready: '/settings/reading-help/'});
+  const B = hub.base;
   const search = async (lang, q) => {
     const j = await (await fetch(B + '/dictionary/api/search?lang=' + lang + '&q=' + encodeURIComponent(q))).json();
     return (j.entries || []).map(e => e.headword + ':' + (e.via || ''));
@@ -89,7 +65,7 @@ try {
   let saved = page.waitForResponse(r => r.url().endsWith('/__prefs') && r.request().method() === 'POST');
   await fa.selectOption('new');
   assert((await saved).ok(), 'b) the choice is saved through /__prefs');
-  const store = JSON.parse(await Deno.readTextFile(TMP + '/tree/config/prefs.json'));
+  const store = JSON.parse(await Deno.readTextFile(hub.tree + '/tree/config/prefs.json'));
   assert((store.settings['dict_lookup:fa'] || {}).v === 'new' && !store.settings['dict_lookup:it'],
          'b) the tree\'s prefs.json holds dict_lookup:fa = new, and nothing for Italian');
   const on = {fa: await search('fa', 'کتاب‌ها'), it: await search('it', "l'casa")};
@@ -106,12 +82,11 @@ try {
   await fa.selectOption('established');
   await saved;
   assert(JSON.stringify(await search('fa', 'کتاب‌ها')) === JSON.stringify(before.fa), 'd) the established one answers again');
-  await new Promise(r => setTimeout(r, 300));
+  await sleep(300);  // a late page error: nothing to wait for but time
   assert(!errors.length, 'e) no page threw: ' + errors.join(' | '));
-  assert(!/Traceback/.test(log.join('')), 'e) the server printed no traceback');
-  console.log(`lookup_choice: ${passed} passed`);
+  assert(!/Traceback/.test(hub.log()), 'e) the server printed no traceback');
 } finally {
   if (browser) await browser.close();
-  if (hub) { try { hub.kill('SIGTERM'); } catch (_) {} await hub.status; }
-  await Deno.remove(TMP, {recursive: true}).catch(() => {});
+  if (hub) await hub.stop();
 }
+done();

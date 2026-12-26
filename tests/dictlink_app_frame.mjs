@@ -15,33 +15,32 @@
 //   - no request leaves the computer; no page error.
 //   deno run --allow-all tests/dictlink_app_frame.mjs     (CHROME_BIN, PARSEH_PYTHON; DICTLINK_DATA: the dictionaries)
 import { chromium } from 'npm:playwright-core@1.52.0';
+import { check, done, skip, sleep } from './lib/check.mjs';
+import { startServer } from './lib/server.mjs';
 
 const ROOT = await Deno.realPath(new URL('..', import.meta.url));
 Deno.chdir(ROOT);
 const PY = Deno.env.get('PARSEH_PYTHON') || 'python3';
-const DATA = Deno.env.get('DICTLINK_DATA') || '';
+// the dictionaries: DICTLINK_DATA's, else the checkout's own where it has a Persian one (the runner's copies do)
+const hasFa = d => { try { return [...Deno.readDirSync(d + '/dict')].some(f => /^fa\b.*\.db$/.test(f.name)); } catch (_e) { return false; } };
+const DATA = Deno.env.get('DICTLINK_DATA') || (hasFa(ROOT) ? ROOT : '');
 const KEY = 'glossjob-test-key-0123456789abcdefghij';
-const td = new TextDecoder(), sleep = ms => new Promise(r => setTimeout(r, ms));
-let passed = 0, failed = 0;
-const ok = (c, m, d) => { if (c) passed++; else failed++; console.log(`${c ? 'ok  ' : 'FAIL'} ${m}${c || !d ? '' : '  ' + d}`); };
-const counts = skipped => console.log('COUNTS ' + JSON.stringify({passed, failed, skipped}));
+const td = new TextDecoder();
 
 const bridge = await Deno.readTextFile('lib/appbridge.js');
 if (!/\bapp: app\b/.test(bridge) || !(await Deno.stat('lib/dictlink.js').catch(() => null))) {
-  console.log('SKIP: this tree lacks ParsehBridge.app() (lib/appbridge.js, the dictdoor lane 449af020) or lib/dictlink.js ' +
-              '(the pages lane): the check needs both lanes placed together');
-  counts(1);
-  Deno.exit(77);
+  skip('this tree lacks ParsehBridge.app() (lib/appbridge.js, the dictdoor lane 449af020) or lib/dictlink.js ' +
+       '(the pages lane): the check needs both lanes placed together');
 }
 if (!DATA) {
-  console.log('SKIP: DICTLINK_DATA names no folder with dict/*.db (a Persian dictionary is needed for the panel)');
-  counts(1);
-  Deno.exit(77);
+  skip('neither DICTLINK_DATA nor this checkout has a Persian dict/fa*.db (the panel needs one)');
 }
-const TMP = await Deno.makeTempDir({prefix: 'parseh-dlframe-'});
+let MADE = null;
+// the harness's tree, then the book's glosses taken out and the online dictionaries switched on, before it serves
+async function build(TMP) {
 const out = await new Deno.Command(PY, {args: ['tests/glossjob_harness.py', 'build', TMP], stdout: 'piped', stderr: 'piped'}).output();
 if (!out.success) throw Error(td.decode(out.stderr));
-const MADE = JSON.parse(td.decode(out.stdout).trim().split('\n').pop());
+MADE = JSON.parse(td.decode(out.stdout).trim().split('\n').pop());
 // the book's glosses taken out (the panel is for a chunk nobody glossed); the online dictionaries switched on
 const prep = await new Deno.Command(PY, {args: ['-c', `
 import json, os, sys
@@ -57,11 +56,10 @@ c = Path(sys.argv[2]) / 'config'; c.mkdir(parents=True, exist_ok=True)
 (c / 'online-dictionaries.json').write_text(json.dumps({'on': True}))
 `, MADE.book_dir, TMP], stdout: 'piped', stderr: 'piped'}).output();
 if (!prep.success) throw Error(td.decode(prep.stderr));
-const l = Deno.listen({hostname: '127.0.0.1', port: 0}); const port = l.addr.port; l.close();
-const hub = new Deno.Command(PY, {args: ['tests/glossjob_harness.py', 'serve', TMP, String(port), '--data', DATA, '--dict-only', '--app'],
-                                  stdout: 'null', stderr: 'piped'}).spawn();
-const B = `http://127.0.0.1:${port}`;
-for (let i = 0; i < 300; i++) { try { await (await fetch(B + '/')).text(); break; } catch (_e) { await sleep(300); } }
+}
+const hub = await startServer({harness: 'tests/glossjob_harness.py', build,
+                               args: ['serve', '{tree}', '{port}', '--data', DATA, '--dict-only', '--app'], ready: '/'});
+const B = hub.base;
 const br = await chromium.launch({executablePath: Deno.env.get('CHROME_BIN'), headless: true});
 const errs = [], away = [];
 try {
@@ -76,7 +74,7 @@ try {
     p.on('pageerror', e => errs.push(`${tag}: ${e.message}`));
     await p.goto(`${B}${MADE.book}/reader/`);
     await p.waitForFunction(x => document.documentElement.getAttribute('data-theme') === x, t, {timeout: 10000}).catch(() => {});
-    ok(await p.evaluate(() => document.documentElement.getAttribute('data-theme')) === t, `${tag}: drawn ${t}`);
+    check(await p.evaluate(() => document.documentElement.getAttribute('data-theme')) === t, `${tag}: drawn ${t}`);
     await p.waitForFunction(() => typeof DICT === 'object' && DICT.ready && DICT.words, null, {timeout: 30000}).catch(() => {});
     // the app's object, on the reader's window only
     await p.evaluate(() => {
@@ -91,48 +89,44 @@ try {
     await x.tap();
     const link = p.locator('#cloud .pz-dictlink:visible, .m-dsheet .pz-dictlink:visible').first();
     await link.waitFor({timeout: 30000}).catch(() => {});
-    ok(await link.count() > 0, `${tag}: "Open in the Dictionary" under a word of the panel`);
+    check(await link.count() > 0, `${tag}: "Open in the Dictionary" under a word of the panel`);
     if (!(await link.count())) { await ctx.close(); continue; }
     const href = await link.getAttribute('href'), q = new URL(href, B).searchParams.get('q');
     await link.tap();
     await p.locator('.pz-dlsheet iframe').waitFor({timeout: 10000}).catch(() => {});
     const src = await p.locator('.pz-dlsheet iframe').getAttribute('src').catch(() => '');
-    ok(src === href + '&frame=sheet', `${tag}: the door in the sheet, frame=sheet in its address`, src);
+    check(src === href + '&frame=sheet', `${tag}: the door in the sheet, frame=sheet in its address`, src);
     let fr = null;
     for (let i = 0; i < 100 && !fr; i++) { fr = p.frames().find(f => f.url().includes('/dictionary/fa/')); if (!fr) await sleep(100); }
-    ok(!!fr, `${tag}: the door's page is in the frame`);
+    check(!!fr, `${tag}: the door's page is in the frame`);
     if (!fr) { await ctx.close(); continue; }
     await fr.waitForLoadState('domcontentloaded');
     const seen = await fr.evaluate(() => [Object.prototype.hasOwnProperty.call(window, 'ParsehApp') ? typeof window.ParsehApp : 'none',
       !!(window.ParsehBridge && window.ParsehBridge.app && window.ParsehBridge.app() && window.ParsehBridge.app().mark === "the reader's")]);
-    ok(seen[0] === 'none' && seen[1], `${tag}: the frame has no app object of its own; ParsehBridge.app() gives the reader's`, JSON.stringify(seen));
+    check(seen[0] === 'none' && seen[1], `${tag}: the frame has no app object of its own; ParsehBridge.app() gives the reader's`, JSON.stringify(seen));
     const row = fr.locator('[data-dd-online="dehkhoda"]');
     await row.waitFor({timeout: 20000}).catch(() => {});
-    ok(await row.count() > 0, `${tag}: Dehkhoda's row is in the framed door (the online dictionaries on)`);
+    check(await row.count() > 0, `${tag}: Dehkhoda's row is in the framed door (the online dictionaries on)`);
     if (await row.count()) {
       const need = await row.locator('[data-dd-need]').count();
-      ok(need === 0, `${tag}: it offers the app's way, no "needs the extension" or "a newer app"`,
+      check(need === 0, `${tag}: it offers the app's way, no "needs the extension" or "a newer app"`,
          need ? await row.locator('[data-dd-need]').textContent() : '');
       const ask = row.locator('[data-dd-ask]').first();
       await ask.waitFor({timeout: 5000}).catch(() => {});
       if (await ask.count()) await ask.tap();
-      await sleep(800);
+      await p.waitForFunction(() => (window.__asked || []).length > 0, null, {timeout: 5000}).catch(() => {});
       const asked = await p.evaluate(() => window.__asked);
-      ok(asked.length === 1 && asked[0][0] === 'dehkhoda' && asked[0][1] === q, `${tag}: its press asks the reader's app object for ${q}`, JSON.stringify(asked));
-      ok(/was closed before its entry was read/.test(await row.textContent()), `${tag}: the fixture's "closed" said in the row`);
+      check(asked.length === 1 && asked[0][0] === 'dehkhoda' && asked[0][1] === q, `${tag}: its press asks the reader's app object for ${q}`, JSON.stringify(asked));
+      check(/was closed before its entry was read/.test(await row.textContent()), `${tag}: the fixture's "closed" said in the row`);
     }
     await p.locator('.pz-dlsheet [data-pz-dlback]').tap();
-    ok(!(await p.locator('.pz-dlsheet').count()), `${tag}: ← closes the sheet`);
+    check(!(await p.locator('.pz-dlsheet').count()), `${tag}: ← closes the sheet`);
     await ctx.close();
   }
-  ok(!errs.length, 'no page error', errs.join(' | '));
-  ok(!away.length, 'no request left the computer', away.slice(0, 3).join(' '));
+  check(!errs.length, 'no page error', errs.join(' | '));
+  check(!away.length, 'no request left the computer', away.slice(0, 3).join(' '));
 } finally {
   await br.close();
-  try { hub.kill('SIGTERM'); } catch (_e) {}
-  await hub.status;
-  await Deno.remove(TMP, {recursive: true}).catch(() => {});
+  await hub.stop();
 }
-console.log(`${passed} checks passed, ${failed} failed`);
-counts(0);
-Deno.exit(failed ? 1 : 0);
+done();
