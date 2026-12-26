@@ -1351,6 +1351,8 @@ def _find(code, form, *, sources=None, variety=None, analyze=True, forms_too=Fal
                                  if cd["headword"] == stem and (_pos_of(kind, c, cd, None) or "").lower() in _ABBREV]
                     if best[key]:
                         break
+        if not best.get(key) and kind == "own" and key not in stopped and rules(code).get("derived_endings"):
+            best[key] = _base_of_derived(code, key, kind, x, c, form, engine)
         if not best.get(key) and kind == "own" and engine is not None and rules(code).get("bilingual_compound"):
             best[key] = _compound(code, key, kind, x, c, form, engine)
         if not best.get(key) and kind == "own" and rules(code).get("spoken_step") and \
@@ -1365,6 +1367,32 @@ def _find(code, form, *, sources=None, variety=None, analyze=True, forms_too=Fal
         # where the caller gives the sentence (in_sentence): the bare word is read as before
         got = [cd for cd in got if (cd["how"] or [{}])[-1].get("step") in ("as-written", "spelling", "redirect")]
     return got
+
+
+def _base_of_derived(code, key, kind, x, c, form, engine):
+    """M46, THE BASE OF A DERIVED WORD (the coordinator's ruling of 12-26): where this source has no entry for the
+    form, an ending of the language's closed list of derivational endings (rules' "derived_endings": [[ending,
+    [part of speech, ...]], ...]) taken off leaves a base WRITTEN EXACTLY here, of at least three letters and of one
+    of the parts of speech the ending makes words from: that entry, as the base of a derived word (Persian چوبی,
+    "wooden": چوب; موفقیت: موفق) -- whether or not another dictionary holds the form as a word of its own.  Where the
+    language has a bilingual dictionary, the base must be a word of it too: شوروی, Soviet, is no derived word of
+    شورو, a kid's hide, which the bilingual does not know (the two-reader read of 12-26)."""
+    for end, poss in rules(code)["derived_endings"]:
+        base = form[:len(form) - len(end)]
+        if not form.endswith(end) or len(base) < 3:
+            continue
+        if engine is not None:
+            try:
+                if not engine.execute("SELECT 1 FROM entry WHERE headword = ? LIMIT 1", (base,)).fetchone():
+                    continue
+            except sqlite3.Error:
+                continue
+        got = [cd for cd in _written(code, key, kind, x, c, base, [])
+               if cd["headword"] == base and (_pos_of(kind, c, cd, None) or "").lower() in poss]
+        if got:
+            return [dict(cd, depth=PEEL, how=[_step("base", "the base of %s, with -%s taken off" % (form, end))]
+                         + cd["how"][1:]) for cd in got]
+    return []
 
 
 def _shared(code, srcs, best, stopped, engine_cands=None):

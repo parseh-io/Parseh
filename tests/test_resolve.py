@@ -1293,6 +1293,52 @@ class TheAnalyzersLemmaThatIsAFormRow(Own):
         self.assertEqual(self.heads("qqzz", ["xyz", "beg"]), [])
 
 
+class TheBaseOfADerivedWord(Own):
+    """M46 (the coordinator's ruling of 12-26): where a source has no entry for the form, an ending of the language's
+    derivational list (Persian -ی, -یت) taken off leaves a base written exactly there, of at least three letters and
+    of a part of speech the ending makes words from: shown as the base of the derived word."""
+
+    def setUp(self):
+        super().setUp()
+        import analyzer
+        p = mock.patch.object(analyzer, "available", return_value=False)
+        p.start()
+        self.addCleanup(p.stop)
+        resolve._LEMMAS.clear()
+        w = owndict.Writer(owndict.path_for("fa.wiktionary"), "fa")
+        for word, pos in (("چوب", "noun"), ("موفق", "adj"), ("رو", "noun"), ("رفتن", "verb"), ("شورو", "noun")):
+            w.add({"word": word, "pos": pos, "senses": [sense("معنی.")]})
+        w.close({"name": "Persian Wiktionary", "rules": "2", "language": "fa"})
+        import sqlite3
+        # the bilingual holds each typed form as a word of its own: the stop rule refuses the ordinary peel
+        self.engine = sqlite3.connect(":memory:")
+        self.engine.executescript(
+            "CREATE TABLE entry (id INTEGER PRIMARY KEY, headword TEXT, pos TEXT, sense TEXT);"
+            "CREATE TABLE form (form TEXT, entry_id INTEGER, note TEXT);"
+            "INSERT INTO entry VALUES (1, 'چوبی', 'adj', 'wooden'), (2, 'موفقیت', 'noun', 'success'),"
+            " (3, 'روی', 'noun', 'face'), (4, 'رفتنی', 'adj', 'going'), (5, 'چوب', 'noun', 'wood'),"
+            " (6, 'موفق', 'adj', 'successful'), (7, 'شوروی', 'name', 'Soviet');")
+        own = [s for s in resolve._sources("fa", None) if s[1] == "own"]
+        q = mock.patch.object(resolve, "_sources", side_effect=lambda code, sources: [
+            s for s in [("fa", "engine", None, self.engine)] + own if sources is None or s[0] in sources])
+        q.start()
+        self.addCleanup(q.stop)
+
+    def heads(self, form):
+        with mock.patch.object(resolve, "_engine", return_value=[]), \
+                mock.patch.object(resolve, "_engine_whole", return_value=[]):
+            return [(c["headword"], c["how"][0]["step"]) for c in resolve.find("fa", form, sources=["fa.wiktionary"])]
+
+    def test_the_base(self):
+        self.assertEqual(self.heads("چوبی"), [("چوب", "base")])
+        self.assertEqual(self.heads("موفقیت"), [("موفق", "base")])
+
+    def test_never_a_short_base_nor_another_class(self):
+        self.assertEqual(self.heads("روی"), [])          # رو: two letters
+        self.assertEqual(self.heads("رفتنی"), [])        # a verb is no base of -ی here
+        self.assertEqual(self.heads("شوروی"), [])        # شورو: a word the bilingual does not know
+
+
 if __name__ == "__main__":
     unittest.main()
 
@@ -1699,7 +1745,11 @@ class AWordOfTheBilingualThatMeansItsLemma(Own):
 
     def test_a_word_that_does_not(self):
         self.assertEqual(self.heads("کمان", ["کم"]), [])
-        self.assertEqual(self.heads("جهانی", ["جهان"]), [])      # a given name is no meaning shared
+        # a given name is no meaning shared: never the analyzer's lemma; since M46 (the coordinator's ruling of
+        # 12-26) the base of a derived word in -ی, shown as such, whether or not the bilingual holds the form
+        with mock.patch.object(resolve, "_lemmas", return_value=["جهان"]):
+            got = resolve.find("fa", "جهانی", analyze=True, sources=["fa.wiktionary"])
+        self.assertEqual([(c["headword"], c["how"][0]["step"]) for c in got], [("جهان", "base")])
         self.assertEqual(self.heads("کمی", ["کم"]), [])          # nor the commonest words (bit, the, one)
 
 
