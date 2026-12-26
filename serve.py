@@ -666,6 +666,7 @@ STATIC_FILES = {"/lib/words.js", "/lib/words.css",  # the Words door's pages (li
                 "/lib/shelffind.js", "/lib/shelffind.css",
                 "/lib/appbridge.js",   # the app mode's page side (a0.7.1): ParsehBridge, ParsehPage
                 "/lib/dictlink.js",    # "Open in the Dictionary" (a0.8.7): the readers, the player, the Words study page
+                "/lib/lookupboth.js",  # "What the other lookup finds" (a0.8.7): loaded by parseh.js
                 # the device kit (a0.7.1, docs/app-ui.md "6. The kit, as built"): its
                 # sheet and script, which parseh.js and the studio's MODE_SCRIPT
                 # load in the app mode only
@@ -5803,7 +5804,13 @@ class Handler(SimpleHTTPRequestHandler):
 
     def _lookup_answer(self, code, body, gloss="en", variety=None):
         """_lookup's answer as a dict: the readers' door, which the Words study page asks too once an exercise
-        is answered (lib/wordsafter.py), for a word its practice pack has no entry for."""
+        is answered (lib/wordsafter.py), for a word its practice pack has no entry for.  BY ONE LOOKUP, THE OTHER
+        OR BOTH (lib/lookupboth.py): `"lookup": "other"` in the body, or the choice "both", adds `also`."""
+        import lookupboth
+        return lookupboth.answer(code, body.get("lookup"), lambda: self._lookup_one(code, body, gloss, variety),
+                                 lambda a: {"words": a["words"]} if "words" in a else None)
+
+    def _lookup_one(self, code, body, gloss="en", variety=None):
         have = lookup.available(code)
         # A TEXT IN A VARIETY (Arabic's dialects) reads the variety's own translated sentences first, then the
         # standard language's; `corpus_variety` says what the variety has, for the panel's plain line

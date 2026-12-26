@@ -1490,6 +1490,12 @@
     box.removeAttribute('data-fill');
     wireDefs(box);
     defsInto(box);
+    // BOTH LOOKUPS AT HAND (a0.8.7, lib/lookupboth.js): the other lookup's answer, beside or on demand
+    if (window.ParsehLookupBoth && box.querySelector('.ddict')) ParsehLookupBoth.add(box.querySelector('.ddict'), j, {
+      line: function (w) { return dictLine(w, null); }, after: function () { if (box.isConnected) settleCloud(); },
+      ask: function (x) { return pAsk('/youtube/api/lookup', { method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(Object.assign(withSenses(withLine({ video: CFG.id, text: dictText(ch), sentence: (sg && sg.text) || '' }, ch)), x))
+      }).then(function (r) { return r.json(); }); } });
     MT.variety = j.corpus_variety || null;   // a dialect's text goes to the standard language's model: mtHTML says so
     mtInto(box, ch, sg, words);
     pairsInto(box, j, ch, sg);
@@ -2830,6 +2836,10 @@
         });
       });
       if (opts.defsMt && DICT.defines && MT.ready) defsRead(dict, '.sdef', null, srcDefPut);
+      // BOTH LOOKUPS AT HAND (a0.8.7, lib/lookupboth.js)
+      if (window.ParsehLookupBoth) ParsehLookupBoth.add(dict, j, { ask: function (x) { return pAsk('/youtube/api/lookup', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(Object.assign(withLine({
+          video: CFG.id, text: text, sentence: (sg && sg.text) || '' }, at.ch), x)) }).then(function (r) { return r.json(); }); } });
       srcPairs(pairs, j);
       srcLLM(llm, at, text, j || {}, gen);
     }).catch(function () {

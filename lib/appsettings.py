@@ -336,6 +336,14 @@ def _new_lookup(code):
         return False
 
 
+def _lookup_choice(code):
+    try:
+        import prefs
+        return prefs.lookup_choice(code)
+    except Exception:                                   # noqa: BLE001
+        return ""
+
+
 def _lookup_rule(code):
     try:
         import resolve
@@ -368,6 +376,8 @@ def levels():
                     # a0.8.7: the dictionary lookup chosen for the language, where it has dictionaries of its own
                     "own": bool(_own_sources(L.code)),
                     "lookup": "new" if _new_lookup(L.code) else "established",
+                    # the choice kept ("established", "new", "both"; "" none: the row's default), as Reading help's
+                    "lookup_choice": _lookup_choice(L.code),
                     # the language's default by its row: "on", "off", or "with analyzer" (on only where its
                     # analyzer is installed), and what that default is here, now
                     "lookup_rule": _lookup_rule(L.code)})

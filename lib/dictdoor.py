@@ -336,6 +336,11 @@ def _one_each(us):
     return out
 
 
+def SEARCH_PART(a):
+    """What a lookup decides in the door's answer (lib/lookupboth.answer): compared, and carried as `also`."""
+    return {k: a.get(k) for k in ("groups", "entries", "units", "starting", "sentence")} if a.get("q") else None
+
+
 def _resolved(code):
     """Does the door's look-up go through the one resolver (lib/resolve.py, the language's "new_lookup")?"""
     with contextlib.suppress(Exception):
@@ -1547,7 +1552,11 @@ def _api(h, method, what, glossed_in):
         return h.send_json({"ok": True, "keys": owncopy.copies(base_code(lang)), "copying": owncopy.states(),
                             "free": room})
     if what == "search":
-        return h.send_json(search(lang, q.get("q", ""), q.get("s"), q.get("at"), q.get("variety"), q.get("pieces")))
+        # by one lookup, the other or both (lib/lookupboth.py): ?lookup=other, or the choice "both", adds `also`
+        import lookupboth
+        return h.send_json(lookupboth.answer(lang, q.get("lookup"), lambda: search(
+            lang, q.get("q", ""), q.get("s"), q.get("at"), q.get("variety"), q.get("pieces")), SEARCH_PART,
+            lookupboth.entries_found))
     eid = str(a.get("id") or "")
     if what == "entry":
         e = entry(lang, eid, to)

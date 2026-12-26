@@ -5,12 +5,16 @@
 - **The established one** is owndict's own reader. It finds the word as written, its fold, its redirect, and its form rows.
 - **The new one** is `lib/resolve.py`. It also finds spelling variants, the bilingual dictionary's form rows, the analyzer's lemma, and the affix rules' peel, which is its one guess.
 
-In a0.8.7, French, Catalan, Italian and German are on the new one by default; Turkish is on it only where its analyzer is installed (its row says "with analyzer"); Spanish, Persian, Arabic, Hindi, Chinese and Japanese are on the established one. A person may choose either one per language:
+In a0.8.7, French, Catalan, Italian and German are on the new one by default; Turkish is on it only where its analyzer is installed (its row says "with analyzer"); Spanish, Persian, Arabic, Hindi, Chinese and Japanese are on the established one. A person chooses one of THREE per language (the owner, 2026-12-26):
 
 - on a computer, in Settings → Reading help, on the language's card: "Dictionary lookup for ‹language›";
 - on another device, in Settings → Languages.
 
-The choice is an ordinary setting (`dict_lookup:<code>` in `lib/prefs.py`). It follows the person and syncs. `owndict.entries` reads it, so the definitions in the language's own dictionaries and the Dictionary door both follow it. Nothing is lost either way: a person can always go back.
+The choice is an ordinary setting (`dict_lookup:<code>` in `lib/prefs.py`): `"established"`, `"new"` or `"both"`. A value kept as `true` / `false` is read as new / established; no value is the language's row, "with analyzer" included (`resolve.default_lookup`). It follows the person and syncs. `owndict.entries` reads it through `resolve.new_lookup`, so the definitions in the language's own dictionaries and the Dictionary door both follow it. Nothing is lost either way: a person can always go back.
+
+**What "both" takes where ONE reading is needed.** The glossing engine writing a gloss, the Words pack builder, a link's target: the language's default. `resolve.new_lookup(code)` under "both" answers as with no choice made, so their output is byte for byte what the default gives (`tests/test_lookup_both.py`).
+
+**Both lookups at hand, wherever a lookup answers** (`lib/lookupboth.py`, `lib/lookupboth.js`). Where an answer is SHOWN, `lookupboth.answer` is the one place that asks one lookup, the other or both: the answer as chosen, its `lookups` (the choice, the default, the lookup used and the other, their names, `has`), and `also`, the other lookup's answer or `"same": true`, where the choice is "both" or the page asked `{"lookup": "other"}`. The same means the same entries found, in the same order; how a lookup reached one is not a difference. The other lookup is asked by an override held by the request's own thread (`resolve._ASKED`), never by `resolve.reader`, so a gloss written meanwhile on another thread reads the choice as ever. `serve.py` `_lookup_answer` (a book's `__lookup`, the player's `/youtube/api/lookup`, the Words door's `/words/api/dict`) and the Dictionary door's `search` go through it. One drawing, `ParsehLookupBoth.add`, loaded by `lib/parseh.js` at view time, draws under each answer either the other's entries where they differ ("both") or the control "What the other lookup finds". A language with no `lib/lang/<code>.lookup.json` (English) has no new lookup: `has` is false and nothing is drawn. The panel's call is in the book's own page script, so a book built before it shows the control once rebuilt.
 
 **The default.** A language's default is its row in `lib/languages.json`: `"new_lookup": true` makes the new lookup that language's default. A language becomes on by default only by the rule under "The bar". Each later release takes up one language at a time, as the written database does (`docs/written-database.md`).
 
@@ -21,9 +25,10 @@ Everything a step needs is in the repository:
 | the lookup | `lib/resolve.py`, `lib/owndict.py`, `lib/letters.py` with `lib/letters.json` | yes |
 | the default per language | `lib/languages.json`, `"new_lookup"` | yes |
 | the person's choice | `lib/prefs.py` (`dict_lookup:<code>`), Reading help (`lib/lookuppage.py`), the device's Settings (`lib/appsettings.js`) | yes |
+| both lookups at hand | `lib/lookupboth.py`, `lib/lookupboth.js` | yes |
 | the record per language | `tools/lookup/state/<code>.record.json` | no |
 | the tools | `tools/lookup/*.py` | no |
-| the checks | `tests/test_resolve.py`, `tests/test_lookup_by_language.py`, `tests/lookup_choice.mjs` | no |
+| the checks | `tests/test_resolve.py`, `tests/test_lookup_by_language.py`, `tests/lookup_choice.mjs`, `tests/test_lookup_both.py`, `tests/lookup_both_pages.mjs` | no |
 
 `tools/` and `tests/` are in git but never in a release. Work files go to `~/.cache/parseh-lookup/`, or to the folder `PARSEH_LOOKUP_WORK` names (`tools/lookup/common.py` lists the other folders).
 

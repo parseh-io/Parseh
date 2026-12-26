@@ -77,6 +77,39 @@ device needs its own copy for the [Dictionary door](dictionary-door.md),
 which reads it with nothing else reachable. Its glossing it still leaves to
 the computer, and receives by sync what the computer wrote.
 
+### The lookup: the established one, the new one, or both {#the-lookup}
+
+Two lookups bring a word as written back to its entry in the language's own
+dictionaries. **The established one** finds the word as written, its
+redirect and the dictionary's own form rows. **The new one**, still being
+improved, also finds spelling variants, the forms the bilingual dictionary
+lists, the analyzer's base form and the endings taken off: it finds more
+inflected and variant forms, and sometimes the wrong entry. Each language
+has a default: French, Catalan, Italian and German take the new one, whose
+work for them is complete; Turkish takes it where its word analyzer is
+installed; every other language takes the established one, its new lookup
+not finished yet. The choice is made per language on the language's card
+in [Reading help](reading-help.md), "Dictionary lookup for …", and in the
+app's **Settings → Languages**. It follows you to your other devices.
+
+- **The established one.** Every word is looked up by it.
+- **The new one.** Every word is looked up by it.
+- **Both.** Wherever a word is looked up and shown to you, both answers are
+  given where they find different entries: the language's default first,
+  the other under its own name. Where they find the same, you see one answer.
+  What takes one reading to act, a gloss Parseh writes, a practice pack, a
+  link, takes the language's default.
+- **What the other lookup finds.** Under any answer, whatever you chose, a
+  small button asks the other lookup for the same words there and then. It
+  says what that one finds, or that it finds the same. Nothing is kept.
+
+The button is under the dictionary's answer in a book's word panel and in a
+video's, on a computer and in the app's sheet; under each search of the
+[Dictionary door](dictionary-door.md); and in the Words door's cloud after
+an answer. A language with no new lookup at all, English, has no button:
+there is nothing to compare. A book built before a0.8.7 shows the button once
+it is rebuilt.
+
 ## The switch
 
 ![A book reader's header: the glosses switch, hover, and the dictionary switch turned on](shots/reader-switch.png)

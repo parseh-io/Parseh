@@ -53,11 +53,16 @@ except ImportError:             # pragma: no cover
 # language -- True or False, for a test or a tool -- and None (the default) leaves it to the language.
 OWN_READER = None
 _FORCED = {}
+# ONE REQUEST'S OWN ASK (lib/lookupboth.asked): a page that asks what the other lookup finds, for its own thread
+# alone -- never _FORCED's, which every thread reads, so a gloss written meanwhile reads the choice as ever
+_ASKED = threading.local()
 
 
 def new_lookup(code):
     """Does owndict.entries take the new lookup (through find) for `code`?  (See OWN_READER.)"""
     base = (code or "").split("-")[0].split(".")[0]
+    if base in getattr(_ASKED, "codes", {}):
+        return _ASKED.codes[base]
     if base in _FORCED:
         return _FORCED[base]
     if OWN_READER is not None:
@@ -67,9 +72,9 @@ def new_lookup(code):
         chose = prefs.lookup_choice(base)
     except Exception:           # noqa: BLE001
         chose = ""
-    if chose:
+    if chose in ("new", "established"):
         return chose == "new"
-    return default_lookup(base) == "new"
+    return default_lookup(base) == "new"          # none chosen, or "both": one reading is the row's default
 
 
 def default_lookup(code):
