@@ -1,30 +1,39 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
-"""A VERB PHRASE IN ITS CITATION FORM THAT NOTHING ON THIS COMPUTER KNOWS (a0.8.7; the owner, 2026-12-26: "The
-Dictionary's two-word verb phrases are still wrong after integration and can we fix that?").
+"""A VERB PHRASE IN ITS CITATION FORM (a0.8.7; the owner, 2026-12-26: "The Dictionary's two-word verb phrases are
+still wrong after integration and can we fix that?").
 
 A text given to the glosser as a whole sentence that is only a verb in its citation form with its words (a
-dictionary's item: پی افکندن, teveccüh etmek, aimer la vie, to lay a foundation) is often answered by a translator
-with a sentence it invents ("They'll find out."), and no source here has the phrase to say so.  This module moves no
-gloss.  It says where the line is not to be trusted, and the chunk's doubt keeps it (doubt["phrase"]), so the page
-marks it (lib/glossdoubt.py) and the review by an AI assistant reads it first (lib/glossreview.py).
+dictionary's item: شکایت کردن, teveccüh etmek, aimer la vie, to lay a foundation) is often answered by a translator
+with a sentence it invents ("They complained."), or with half of it.  It is glossed as ONE verb phrase where a source
+knows it, and marked as doubtful where none does:
 
-    unknown(code, gloss, text, word_of, translations) -> {"verb": ...} or None
+    gloss_item(code, gloss, text, word_of, ask) -> (line, {"verb", "way", "by"}) or None
+  1. "entry": the phrase is itself a verb headword of the installed dictionary or of the pair's written file: its
+     first meaning;
+  2. "translators": two translators, each asked for the phrase inside its language's carrier («برای {}», for), both
+     answer with a citation-form verb phrase of the GLOSS language (the same test, the gloss language's data) that
+     names one of the item's words, and agree: the same verb, half of their content words or more shared;
+     None: the line stays as it was made (putting it together from its words' meanings was measured, and was worse).
 
-None: the text is no such phrase, or one of two sources knows it:
-  - the phrase is itself a verb headword of the installed dictionary or of the pair's written file;
-  - two translations of it agree, each a citation-form verb phrase of the GLOSS language (the same test, the gloss
-    language's data) that names the item's content (a sense of one of its words).  A finite sentence with a subject
-    answering a citation form is itself the sign of an invented one: it never counts.
+    unknown(code, gloss, text, word_of, translations) -> {"verb"} or None
+  the same phrase where no entry has it and the sentence's own translations do not agree either: the chunk's doubt
+  keeps it (doubt["phrase"]), the page marks it (lib/glossdoubt.py) and the review by an AI assistant reads it first
+  (lib/glossreview.py).  A finite sentence with a subject is itself the sign of an invented one: it never counts.
 
 ONE mechanism; the languages differ by data only, the row's "verb_phrase" in lib/languages.json:
   {"verb": "last" | "first", "mark": ["to"] (words that open the citation form: English), "same_as_finite": true
    (the infinitive is also a finite form, German spielen: only an analyzer's VerbForm=Inf lets it stand),
    "ends": a pattern the citation form's spelling ends in (Persian -دن / -تن: a headword نبود or باید is no
-   infinitive), "lead": a gloss language's words before its mark that an answer may begin with ("in order" to)}
-A language without the key is never marked by this.  (Glossing the phrase as one unit was built and measured in
-a0.8.7 and did not earn its place: docs/glossing.md.)"""
+   infinitive), "carrier": the words around the item, "{}" its place, in which the language's infinitive is natural
+   (the translators then answer "to build a mansion", not "They built a mansion"), "lead": a gloss language's words before its mark that an answer may begin with ("in order" to)}
+A language without the key is unchanged and never marked.
+
+VERB_PHRASE ships "on"; PARSEH_VERB_PHRASE=off turns the glossing off for a run (the mark stays).  docs/glossing.md,
+"A verb phrase in its citation form"."""
+import os
 import re
 
+VERB_PHRASE = "on"
 MAX_WORDS = 5           # an item of a dictionary entry: a verb and a few words around it, never a clause
 _END = re.compile(r"[\s.!?؟。…]+$")
 _INSIDE = re.compile(r"[,;:!?؟،؛()\[\]«»\"“”]")      # a clause mark inside: no item of one verb
@@ -33,6 +42,10 @@ _WORD = re.compile(r"[^\W\d_]+", re.UNICODE)
 _RULES = {}
 _SMALL = {"to", "a", "an", "the", "of", "in", "on", "at", "for", "with", "by", "from", "up", "out", "off", "into",
           "one", "one's", "someone", "something", "oneself", "be", "do"}
+
+
+def on():
+    return (os.environ.get("PARSEH_VERB_PHRASE") or VERB_PHRASE) == "on"
 
 
 def rule(code):
@@ -47,6 +60,12 @@ def rule(code):
             r = None
         _RULES[base] = r if isinstance(r, dict) and r.get("verb") in ("first", "last") else None
     return _RULES[base]
+
+
+def carried(code, item):
+    """The item inside its language's carrier, or the item itself where the language has none."""
+    c = (rule(code) or {}).get("carrier")
+    return c.replace("{}", item) if c and "{}" in c else item
 
 
 def as_gloss(gloss, text):
@@ -216,6 +235,72 @@ def agree(gloss, a, b):
     if not p or not q:
         return False
     return 2 * len(p & q) >= len(p | q)
+
+
+def _bare_verb(gloss, meaning):
+    """A verb's meaning without the gloss language's mark ("to throw" -> "throw")."""
+    m = _first_meaning(meaning)
+    for mark in (rule(gloss) or {}).get("mark") or ():
+        if m.casefold().startswith(mark.casefold() + " "):
+            return m[len(mark) + 1:].strip()
+    return m
+
+
+def shaped(gloss, verb, complement=""):
+    """The gloss language's infinitive phrase: its mark, the verb and the complement in its order."""
+    r = rule(gloss) or {"verb": "first"}
+    verb = _bare_verb(gloss, verb)
+    if not verb:
+        return ""
+    if r["verb"] == "last":
+        core = (complement + " " + verb).strip()
+    else:
+        core = (verb + " " + complement).strip()
+    marks = r.get("mark") or ()
+    return (marks[0] + " " + core) if marks else core
+
+
+def _lower_mark(gloss, a):
+    for mark in (rule(gloss) or {}).get("mark") or ():
+        if a[:len(mark)].casefold() == mark.casefold() and a[:len(mark)] != mark:
+            return mark + a[len(mark):]
+    return a
+
+
+def gloss_item(code, gloss, text, word_of, ask=None):
+    """The line of a citation-form verb phrase, or None where `text` is not one.  -> (line, record).
+    `word_of`: token index -> the engine's word record or None.  `ask(text)`: every translator's answer to one text, or
+    None."""
+    if not on():
+        return None
+    found = citation(code, text, lambda i: (word_of(i) or {}).get("feats"))
+    if not found or not rule(gloss):
+        return None
+    toks, v = found["tokens"], found["verb"]
+    rest = [i for i in range(len(toks)) if i != v and i not in found["mark"]]
+    phrase = " ".join(toks[i] for i in range(len(toks)) if i not in found["mark"])
+    rec = {"verb": toks[v]}
+    got = _entry_meaning(code, gloss, phrase)
+    if got:
+        rec.update(way="entry", by=got[1])
+        m = got[0]
+        line = m if (rule(gloss) or {}).get("mark") and m.casefold().startswith(
+            ((rule(gloss) or {}).get("mark") or [""])[0].casefold() + " ") else shaped(gloss, m)
+        return line, rec
+    senses = {i: _senses_of(code, toks[i], word_of(i)) for i in rest}
+    # way 2: the translators asked for the phrase in its language's carrier, two of them agreeing
+    asked = []
+    if ask is not None:
+        try:
+            asked = [x for x in (ask(carried(code, bare(text))) or ()) if x]
+        except Exception:   # noqa: BLE001
+            asked = []
+    good = [t for t in asked if accepted(code, gloss, found, t, senses)]
+    for n, t in enumerate(good):
+        if any(agree(gloss, t, o) for o in good[n + 1:]):
+            rec.update(way="translators", by="agreed")
+            return _lower_mark(gloss, as_gloss(gloss, t)), rec
+    return None             # nothing on this computer knows the phrase: the line stays as it was made
 
 
 def unknown(code, gloss, text, word_of, translations=()):

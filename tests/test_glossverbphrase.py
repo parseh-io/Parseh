@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
-"""A VERB PHRASE IN ITS CITATION FORM THAT NOTHING HERE KNOWS (lib/glossverbphrase.py, docs/glossing.md): recognised,
-kept in the doubt, marked on the page and read first by the review; no gloss moves.  The dictionary is a stand-in here (a few verbs of this file's own invention), so
+"""A VERB PHRASE IN ITS CITATION FORM (lib/glossverbphrase.py, docs/glossing.md): glossed as one where an entry has it
+or two translators agree, else kept in the doubt, marked on the page and read first by the review.  The dictionary is a stand-in here (a few verbs of this file's own invention), so
 the module's rules are read alone; the phrases are written for these tests."""
 import json
 import os
@@ -96,6 +96,60 @@ class WhatIsACitationForm(Stand):
         self.assertEqual(have["fa"]["verb"], "last")
 
 
+class TheTwoWays(Stand):
+    def word_of(self, eqs):
+        return lambda i: None if i is None or i >= len(eqs) else eqs[i]
+
+    def test_a_sentence_translation_with_a_subject_does_not_stand(self):
+        w = self.word_of([{"equivalent": "letter", "alts": []}, {"equivalent": "to write"}])
+        self.assertIsNone(vp.gloss_item("fa", "en", "نامه نوشتن.", w, ask=lambda t: ["They wrote a letter."] * 2))
+
+    def test_two_translators_that_agree(self):
+        w = self.word_of([{"equivalent": "letter", "alts": []}, {"equivalent": "to write"}])
+        line, rec = vp.gloss_item("fa", "en", "نامه نوشتن.", w, ask=lambda t: ["To write a letter", "to write the letter."])
+        self.assertEqual((line, rec["way"], rec["by"]), ("to write a letter", "translators", "agreed"))
+
+    def test_one_alone_or_two_that_differ_do_not_stand(self):
+        w = self.word_of([{"equivalent": "letter", "alts": []}, {"equivalent": "to write"}])
+        for said in (["To write a letter"], ["To write a letter", "They wrote."], ["To write a letter", "to send a letter"]):
+            self.assertIsNone(vp.gloss_item("fa", "en", "نامه نوشتن.", w, ask=lambda t: said), said)
+
+    def test_an_agreed_infinitive_that_names_nothing_of_it_does_not_stand(self):
+        w = self.word_of([{"equivalent": "stone", "alts": []}, {"equivalent": "to hit"}])
+        self.assertIsNone(vp.gloss_item("fa", "en", "سنگ زدن.", w, ask=lambda t: ["to lay down"] * 2))
+
+    def test_the_phrase_as_a_verb_entry_comes_first(self):
+        DICT["fa"]["سنگ زدن"] = ("verb", ["to throw stones, to stone"])
+        try:
+            w = self.word_of([{"equivalent": "stone", "alts": []}, {"equivalent": "to hit"}])
+            line, rec = vp.gloss_item("fa", "en", "سنگ زدن.", w, ask=None)
+        finally:
+            DICT["fa"]["سنگ زدن"] = None
+        self.assertEqual((line, rec["way"], rec["by"]), ("to throw stones", "entry", "dictionary"))
+
+    def test_the_gloss_languages_order(self):
+        self.assertEqual(vp.shaped("fa", "نوشتن", "نامه"), "نامه نوشتن")
+        self.assertEqual(vp.shaped("en", "to write", "a letter"), "to write a letter")
+        self.assertEqual(vp.shaped("fr", "écrire", "une lettre"), "écrire une lettre")
+
+    def test_the_carrier_and_the_answer_trimmed(self):
+        self.assertEqual(vp.carried("fa", "نامه نوشتن"), "برای نامه نوشتن")
+        self.assertEqual(vp.carried("de", "einen Brief schreiben"), "einen Brief schreiben")   # no carrier
+        self.assertEqual(vp.as_gloss("en", "In order to write a letter."), "to write a letter")
+        self.assertEqual(vp.as_gloss("en", "To write the"), "To write")
+        w = self.word_of([{"equivalent": "letter", "alts": []}, {"equivalent": "to write"}])
+        asked = []
+        line, rec = vp.gloss_item("fa", "en", "نامه نوشتن.", w,
+                                  ask=lambda t: asked.append(t) or ["to write a letter.", "In order to write a letter"])
+        self.assertEqual(asked, ["برای نامه نوشتن"])
+        self.assertEqual((line, rec["way"]), ("to write a letter", "translators"))
+
+    def test_off_for_a_run(self):
+        os.environ["PARSEH_VERB_PHRASE"] = "off"
+        self.addCleanup(os.environ.pop, "PARSEH_VERB_PHRASE", None)
+        self.assertIsNone(vp.gloss_item("fa", "en", "نامه نوشتن.", lambda i: None))
+
+
 class Unknown(Stand):
     def word_of(self, eqs):
         return lambda i: None if i is None or i >= len(eqs) else eqs[i]
@@ -135,6 +189,19 @@ class TheRecord(Stand):
         self.assertIsNone(glossing._phrase_unknown("fa", "en", "نامه نوشتن و رفت.", 0, 10, self.WORDS, [0, 1], tl))
         self.assertEqual(glossing._phrase_unknown("fa", "en", "نامه نوشتن.", 0, 11, self.WORDS, [0, 1], tl),
                          {"verb": "نوشتن"})
+
+    def test_the_line_and_its_record(self):
+        DICT["fa"]["نامه نوشتن"] = ("verb", ["to correspond"])
+        try:
+            got = glossing._verb_phrase("fa", "en", "نامه نوشتن.", 0, 11, self.WORDS, [0, 1])
+            self.assertEqual(got, ("to correspond", {"verb": "نوشتن", "way": "entry", "by": "dictionary"}))
+            self.assertIsNone(glossing._verb_phrase("fa", "en", "نامه نوشتن و رفت.", 0, 10, self.WORDS, [0, 1]))
+        finally:
+            DICT["fa"].pop("نامه نوشتن")
+        import glossdoubt
+        d = glossing.doubt_stored({"joint": "whole", "spoke": "verbphrase", "verb_phrase": got[1]}, [])
+        self.assertEqual((d["spoke"], d["verb_phrase"]["way"]), ("verbphrase", "entry"))
+        self.assertEqual(glossdoubt.reasons(d, None), [], "a line an entry gave is not marked")
 
     def test_stored_marked_and_read_first(self):
         import glossdoubt

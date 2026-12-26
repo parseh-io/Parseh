@@ -1849,15 +1849,25 @@ item of several words that is no dictionary unit (پی افکندن, منعقد 
 and they answer with an invented one ("They'll find out."). A probe on 122 such items found neither the broad form
 nor the item sent without its full stop plainly better, so nothing ships for it.
 
-**A verb phrase in its citation form that nothing here knows** (`lib/glossverbphrase.py`). Glossing such an item as one
-unit, "to …", was built and read blind on fresh items: 13 better, 16 worse, so it does not ship. What ships is the
-record. Where the whole sentence is a verb in its dictionary form with its words (the row's `verb_phrase` in
-`lib/languages.json` says where the verb stands and how the form ends), the phrase is no verb headword of the
-dictionary or of the pair's written file, and no two translations of it agree on an infinitive phrase that names one of
-its words, the chunk's doubt keeps `phrase: {"verb"}`. The gloss is as it was made. The page marks it ("no dictionary here
-has this verb phrase, and no two translations agree on it"), also where the division fell back, and the review by an AI
-assistant reads it before every other doubt. A pair on the old line keeps no doubt record, so nothing is said there.
-Arabic, Japanese and Chinese have no `verb_phrase`: their dictionary form is a finite one, or has no mark of its own.
+**A verb phrase in its citation form** (`lib/glossverbphrase.py`). Where the whole sentence is a verb in its dictionary
+form with its words (a dictionary's item: شکایت کردن, *parler dans sa barbe*; the row's `verb_phrase` in
+`lib/languages.json` says where the verb stands and how the form ends), it is glossed as one verb phrase if
+
+1. the phrase is itself a verb headword of the dictionary or of the pair's written file: its first meaning; or
+2. two translators, each asked for it inside the language's carrier («برای {}», "for …"), both answer with an infinitive
+   phrase that names one of its words, and agree on the verb and on half of their content words or more.
+
+"They complained." is then "to complain". Read blind on 400 fresh items of dictionary text (20 changed): 15 better,
+none worse, 5 the same, wrong 4 → 0. Two forms measured before it, which also put the phrase together from its words'
+meanings, failed (the second: 13 better, 16 worse), so nothing is put together. `PARSEH_VERB_PHRASE=off` turns it off
+for a run. The record says `spoke: "verbphrase"` and `verb_phrase: {"verb", "way", "by"}`.
+
+Where neither knows the phrase and the sentence's own translations do not agree either (پی افکندن), the line is as it
+was made and the doubt keeps `phrase: {"verb"}`. The page marks it ("no dictionary here has this verb phrase, and no two
+translations agree on it"), also where the division fell back, and the review by an AI assistant reads it before every
+other doubt. A right gloss can be marked so (نامه نوشتن, "Writing letters."). A pair on the old line keeps no doubt
+record, so nothing is marked there. Arabic, Japanese and Chinese have no `verb_phrase`: their dictionary form is a
+finite one, or has no mark of its own.
 
 ### I. The pages (`pages`)
 
