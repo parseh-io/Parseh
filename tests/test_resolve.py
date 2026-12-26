@@ -148,6 +148,23 @@ class Persian(Own):
                 got = resolve.find("fa", "کتابها", analyze=False)
             self.assertEqual([(c["headword"], c.get("label")) for c in got], want)
 
+    def test_a_rule_listed_unsafe_and_safe_is_safe(self):
+        # M8 (round one of the owner's order, 12-25 evening): a language may list the same ending twice, once in its
+        # unsafe group and once in its safe one (Italian -mi, -lo, -vi); the routes keep the first rule that makes a
+        # form, so the safe one was never seen and trovarmi found nothing where the bilingual dictionary holds it
+        def rules(L):
+            r = {"suffix": "ها", "note": "the plural ها taken off", "label": "{stem}, with {affix}"}
+            return {"affixes": [dict(r, safe=False), dict(r, safe=True)]}
+        with mock.patch.object(resolve, "_sources", side_effect=lambda code, s: [
+                 ("fa", "engine", None, mock.MagicMock())] + [
+                 ("fa." + x["key"], "own", x, c) for x, c in owndict._open("fa")]), \
+             mock.patch.object(resolve, "_engine", return_value=[]), \
+             mock.patch.object(resolve, "_engine_heads", return_value=[(1, "کتابها")]), \
+             mock.patch.object(resolve, "_engine_form_heads", return_value=[]), \
+             mock.patch.object(resolve.lookup, "rules", side_effect=rules):
+            got = resolve.find("fa", "کتابها", analyze=False)
+        self.assertEqual([(c["headword"], c.get("label")) for c in got], [("کتاب", "کتاب, with ها")])
+
     def test_a_spelling_that_is_one_of_several_is_a_guess_and_says_so(self):
         # a variant whose why says "one of several" (a merged Chinese character) sits at the peel's depth, labelled
         with mock.patch.object(resolve, "_variants",
@@ -548,8 +565,9 @@ class TheAnalyzersReadingChoosesAmongHomographs(Own):
                 ("es", (("mi", "noun"), ("fría", "noun"), ("frío", "adj")), (("fría", "frío"),)),
                 ("tr", (("yemek", "noun"), ("yemek", "verb"), ("yeme", "noun")), (("yemem", "yemek"), ("yemem", "yeme")))):
             w = owndict.Writer(owndict.path_for("%s.wiktionary" % code), code)
-            for word, pos in rows:
-                w.add({"word": word, "pos": pos, "senses": [sense("%s, %s." % (word, pos))]})
+            for row in rows:
+                word, pos = row[:2]
+                w.add({"word": word, "pos": pos, "senses": [sense(row[2] if len(row) > 2 else "%s, %s." % (word, pos))]})
             for f, lemma in forms:
                 w.form(f, lemma, [])
             w.close({"name": "Wiktionary", "rules": "2", "language": code})
@@ -663,8 +681,9 @@ class TheAnalyzersReadingOfTheWordAsItselfChooses(Own):
             self.addCleanup(p.stop)
         for code, rows, forms in self.ROWS:
             w = owndict.Writer(owndict.path_for("%s.wiktionary" % code), code)
-            for word, pos in rows:
-                w.add({"word": word, "pos": pos, "senses": [sense("%s, %s." % (word, pos))]})
+            for row in rows:
+                word, pos = row[:2]
+                w.add({"word": word, "pos": pos, "senses": [sense(row[2] if len(row) > 2 else "%s, %s." % (word, pos))]})
             for f, lemma in forms:
                 w.form(f, lemma, [])
             w.close({"name": "Wiktionary", "rules": "2", "language": code})
@@ -771,7 +790,8 @@ class TheDoorShowsTheWordAsItsClassReadsIt(TheAnalyzersReadingOfTheWordAsItselfC
     ROWS = (("es", (("y", "sym"), ("y", "cconj"), ("y", "adv")), ()),
             ("it", (("sono", "noun"), ("essere", "noun"), ("essere", "verb"), ("sapere", "noun"), ("sapere", "verb")),
              (("sono", "essere"),)),
-            ("fa", (("آز", "noun"), ("از", "adp"), ("اگر", "sym"), ("آگر", "noun")), ()),
+            ("fa", (("آز", "noun"), ("از", "adp"), ("اگر", "sym"), ("آگر", "noun"), ("آما", "noun"), ("امّا", "sym")),
+             ()),
             ("de", (("Schule", "noun"), ("schulen", "verb")), (("schule", "schulen"),)))
 
     def door(self, code, form, on=True, quoted=True):
@@ -786,6 +806,11 @@ class TheDoorShowsTheWordAsItsClassReadsIt(TheAnalyzersReadingOfTheWordAsItselfC
 
     def test_as_written_before_a_spelling(self):
         self.assertEqual(self.door("fa", "از"), [("از", "adp"), ("آز", "noun")])
+
+    def test_a_spelling_of_marks_alone_before_one_that_changes_a_letter(self):
+        # M17 (the read of seed 1233): اما typed alone, امّا (the same letters, a shadda added) before آما (the madda
+        # fold: another letter)
+        self.assertEqual(self.door("fa", "اما"), [("امّا", "sym"), ("آما", "noun")])
 
     def test_a_capital_is_no_spelling_the_door_can_tell(self):
         # schule typed in lower case: Schule (its capital folded) keeps its place before a form row
@@ -808,6 +833,32 @@ class TheDoorShowsTheWordAsItsClassReadsIt(TheAnalyzersReadingOfTheWordAsItselfC
 
     test_the_word_read_as_itself = test_the_word_read_as_another_lemma = None
     test_never_after_a_pronoun_after_a_hyphen = test_without_the_analyzer_nothing_changes = None
+
+
+class AnAbbreviationOrALettersNameAfterEveryWord(TheDoorShowsTheWordAsItsClassReadsIt):
+    """M12 (round one of the owner's order, 12-25 evening): typed alone, Italian ha showed the hectare's symbol before
+    avere, Spanish ve the letter's name before ir and ver.  An abbreviation's entry, and one whose first sense the
+    language's data names a letter's name (rules' "letter_name"), go after every word's, as a letter's already did."""
+
+    READ = {}
+    ROWS = (("it", (("ha", "abbrev"), ("avere", "verb")), (("ha", "avere"),)),
+            ("es", (("ve", "noun", "Nombre de la letra v."), ("ir", "verb"), ("ver", "verb")),
+             (("ve", "ir"), ("ve", "ver"))))
+
+    def test_the_abbreviation_after_the_verb(self):
+        self.assertEqual(self.door("it", "ha"), [("avere", "verb"), ("ha", "abbrev")])
+
+    def test_the_letters_name_after_the_verbs(self):
+        self.assertEqual(self.door("es", "ve"), [("ir", "verb"), ("ver", "verb"), ("ve", "noun")])
+
+    def test_nothing_is_lost(self):
+        for code, w in (("it", "ha"), ("es", "ve")):
+            self.assertEqual(sorted(self.door(code, w)), sorted(self.door(code, w, quoted=False)))
+
+    test_a_conjunction_before_the_letter = test_an_auxiliary_by_its_verb = test_as_written_before_a_spelling = None
+    test_a_capital_is_no_spelling_the_door_can_tell = test_a_word_tagged_as_a_symbol_is_no_letter = None
+    test_a_spelling_of_marks_alone_before_one_that_changes_a_letter = None
+    test_a_content_word_keeps_the_dictionarys_order = test_the_lexicon_and_the_established_lookup_keep_the_order = None
 
 
 class AWordTypedAloneLosesNoReading(TheAnalyzersReadingOfTheWordAsItselfChooses):
@@ -1120,12 +1171,27 @@ class TheLookupIsChosenPerLanguage(Own):
         return [(e["headword"], e["via"]) for e in owndict.entries(code, form)]
 
     def test_on_by_default_only_where_its_record_says(self):
-        # a0.8.7: French, German, Italian and Turkish, by the four-way reads of 12-25 (Turkish by seed 1232) (tools/lookup/state/<code>.record.json;
+        # a0.8.7: French, German, Italian and Turkish, by the four-way reads of 12-25 (Turkish by seed 1232); Spanish and
+        # Catalan by the read of seed 1233 (tools/lookup/state/<code>.record.json;
         # tests/test_lookup_by_language.py holds each row to its record); every other language off
+        # Turkish ON ONLY WHERE ITS ANALYZER IS INSTALLED (the coordinator's ruling of 12-26: without it the new
+        # lookup loses KeNet's sen for senin, ben for benim, which the established one gave)
+        import analyzer
         import languages
         for code, L in languages.LANGS.items():
-            self.assertEqual(L.new_lookup, code in ("fr", "de", "it", "tr"), code)
-            self.assertEqual(resolve.new_lookup(code), code in ("fr", "de", "it", "tr"), code)
+            self.assertEqual(L.new_lookup, code in ("fr", "de", "it", "tr", "ca"), code)
+            self.assertEqual(resolve.new_lookup(code), code in ("fr", "de", "it", "ca"), code)   # no analyzer
+            self.assertEqual(resolve.default_rule(code), "with analyzer" if code == "tr" else
+                             "on" if code in ("fr", "de", "it", "ca") else "off", code)
+        with mock.patch.object(analyzer, "available", side_effect=lambda code, *a, **k: code == "tr"):
+            self.assertTrue(resolve.new_lookup("tr"))
+            self.assertEqual(resolve.default_lookup("tr"), "new")
+
+    def test_a_choice_overrules_the_analyzer_rule(self):
+        import prefs
+        self.assertFalse(resolve.new_lookup("tr"))                 # no analyzer here
+        prefs.set_settings({"dict_lookup:tr": {"v": "new"}}, "test")
+        self.assertTrue(resolve.new_lookup("tr"))
 
     def test_a_language_switched_on_takes_the_resolver_and_its_neighbour_does_not(self):
         import prefs
@@ -1155,6 +1221,10 @@ class TheLookupIsChosenPerLanguage(Own):
         self.assertEqual(got["fa"], (True, "new"))
         self.assertEqual(got["ar"], (True, "established"))
         self.assertEqual(got["en"], (False, "established"))
+        rule = {L["code"]: L["lookup_rule"] for L in appsettings.levels()["languages"]}
+        self.assertEqual(rule["tr"], {"rule": "with analyzer", "default": "established"})    # no analyzer here
+        self.assertEqual(rule["fr"], {"rule": "on", "default": "new"})
+        self.assertEqual(rule["fa"], {"rule": "off", "default": "established"})
 
     def test_only_the_two_values_are_kept(self):
         import prefs
@@ -1163,5 +1233,1103 @@ class TheLookupIsChosenPerLanguage(Own):
         self.assertNotIn("dict_lookup:fa:x", prefs.settings())
 
 
+class WhereNoOwnSourceAnswersTheBilingualsWord(Own):
+    """M42 (the coordinator's ruling of 12-26, the count without the analyzer): the door asks the own sources alone;
+    the bilingual dictionary's form row (nedir, a form of ne) stops their peel all the same, so the word it reaches is
+    asked of them: Turkish Wiktionary's ne.  Only where no own source answers (the bilingual's paradigm tables make
+    German ich a "form" of er), never its peel, never the pieces it cuts a form into."""
+
+    def setUp(self):
+        super().setUp()
+        import analyzer
+        import sqlite3
+        p = mock.patch.object(analyzer, "available", return_value=False)
+        p.start()
+        self.addCleanup(p.stop)
+        resolve._LEMMAS.clear()
+        w = owndict.Writer(owndict.path_for("tr.wiktionary"), "tr")
+        # the own dictionary's ne an adverb, the bilingual's a pronoun: its form-row step refuses another part of
+        # speech (Arabic's noun and verb), so only the word asked as written answers
+        for word, pos in (("ne", "adv"), ("ben", "pron"), ("biz", "pron"), ("ev", "noun")):
+            w.add({"word": word, "pos": pos, "senses": [sense("Bir söz.")]})
+        w.close({"name": "Turkish Wiktionary", "rules": "3", "language": "tr"})
+        self.engine = sqlite3.connect(":memory:")
+        self.engine.executescript(
+            "CREATE TABLE entry (id INTEGER PRIMARY KEY, headword TEXT, pos TEXT);"
+            "CREATE TABLE form (form TEXT, entry_id INTEGER, note TEXT);"
+            "INSERT INTO entry VALUES (1, 'ne', 'pron'), (2, 'biz', 'pron'), (3, 'ev', 'noun');"
+            "INSERT INTO form VALUES ('nedir', 1, 'singular third-person'), ('qqne', 1, 'a made-up form'), ('ben', 2, 'singular');")
+        own = [s for s in resolve._sources("tr", None) if s[1] == "own"]
+        q = mock.patch.object(resolve, "_sources", side_effect=lambda code, sources: [
+            s for s in [("tr", "engine", None, self.engine)] + own if sources is None or s[0] in sources])
+        q.start()
+        self.addCleanup(q.stop)
+
+    def heads(self, form, cands):
+        with mock.patch.object(resolve, "_engine_whole", return_value=cands, create=True), \
+                mock.patch.object(resolve, "_engine", return_value=cands):
+            return [c["headword"] for c in resolve.find("tr", form, sources=["tr.wiktionary"])]
+
+    def test_the_bilinguals_form_row_names_the_word(self):
+        self.assertEqual(self.heads("qqne", [resolve._cand("tr", 1, "ne", [resolve._step("form-row", "")], 2)]),
+                         ["ne"])
+
+    def test_never_where_an_own_source_answers(self):
+        self.assertEqual(self.heads("ben", [resolve._cand("tr", 2, "biz", [resolve._step("form-row", "")], 2)]),
+                         ["ben"])
+
+    def test_never_its_peel(self):
+        self.assertEqual(self.heads("qqev", [resolve._cand("tr", 3, "ev", [resolve._step("peel", "")], 4)]),
+                         [])
+
+
+class TheAnalyzersLemmaThatIsAFormRow(Own):
+    """M44 (the count with the analyzer, 12-26): UDPipe reads Catalan menjem as menj, which Catalan Wiktionary holds
+    only as a form row of menjar; the established door followed it, the new lookup asked menj as written only.  The
+    analyzer's FIRST lemma, held only as a form row, answers by the source's own row; a later reading's never
+    (Arabic's candidate lemmas)."""
+
+    def setUp(self):
+        super().setUp()
+        resolve._LEMMAS.clear()
+        w = owndict.Writer(owndict.path_for("ca.wiktionary"), "ca")
+        for word in ("menjar", "beure"):
+            w.add({"word": word, "pos": "verb", "senses": [sense("Ingerir.")]})
+        w.form("menj", "menjar", ["dialectal"])
+        w.form("beg", "beure", ["dialectal"])
+        w.close({"name": "Catalan Wiktionary", "rules": "3", "language": "ca"})
+
+    def heads(self, form, lemmas):
+        with mock.patch.object(resolve, "_lemmas", return_value=lemmas), \
+                mock.patch.object(resolve, "_engine", return_value=[]):
+            return [c["headword"] for c in resolve.find("ca", form, sources=["ca.wiktionary"])]
+
+    def test_the_first_lemma_by_its_form_row(self):
+        self.assertEqual(self.heads("menjem", ["menj"]), ["menjar"])
+
+    def test_never_a_later_reading(self):
+        self.assertEqual(self.heads("qqzz", ["xyz", "beg"]), [])
+
+
+class TheBaseOfADerivedWord(Own):
+    """M46 (the coordinator's ruling of 12-26): where a source has no entry for the form, an ending of the language's
+    derivational list (Persian -ی, -یت) taken off leaves a base written exactly there, of at least three letters and
+    of a part of speech the ending makes words from: shown as the base of the derived word."""
+
+    def setUp(self):
+        super().setUp()
+        import analyzer
+        p = mock.patch.object(analyzer, "available", return_value=False)
+        p.start()
+        self.addCleanup(p.stop)
+        resolve._LEMMAS.clear()
+        w = owndict.Writer(owndict.path_for("fa.wiktionary"), "fa")
+        for word, pos in (("چوب", "noun"), ("موفق", "adj"), ("رو", "noun"), ("رفتن", "verb"), ("شورو", "noun")):
+            w.add({"word": word, "pos": pos, "senses": [sense("معنی.")]})
+        w.close({"name": "Persian Wiktionary", "rules": "2", "language": "fa"})
+        import sqlite3
+        # the bilingual holds each typed form as a word of its own: the stop rule refuses the ordinary peel
+        self.engine = sqlite3.connect(":memory:")
+        self.engine.executescript(
+            "CREATE TABLE entry (id INTEGER PRIMARY KEY, headword TEXT, pos TEXT, sense TEXT);"
+            "CREATE TABLE form (form TEXT, entry_id INTEGER, note TEXT);"
+            "INSERT INTO entry VALUES (1, 'چوبی', 'adj', 'wooden'), (2, 'موفقیت', 'noun', 'success'),"
+            " (3, 'روی', 'noun', 'face'), (4, 'رفتنی', 'adj', 'going'), (5, 'چوب', 'noun', 'wood'),"
+            " (6, 'موفق', 'adj', 'successful'), (7, 'شوروی', 'name', 'Soviet');")
+        own = [s for s in resolve._sources("fa", None) if s[1] == "own"]
+        q = mock.patch.object(resolve, "_sources", side_effect=lambda code, sources: [
+            s for s in [("fa", "engine", None, self.engine)] + own if sources is None or s[0] in sources])
+        q.start()
+        self.addCleanup(q.stop)
+
+    def heads(self, form):
+        with mock.patch.object(resolve, "_engine", return_value=[]), \
+                mock.patch.object(resolve, "_engine_whole", return_value=[]):
+            return [(c["headword"], c["how"][0]["step"]) for c in resolve.find("fa", form, sources=["fa.wiktionary"])]
+
+    def test_the_base(self):
+        self.assertEqual(self.heads("چوبی"), [("چوب", "base")])
+        self.assertEqual(self.heads("موفقیت"), [("موفق", "base")])
+
+    def test_never_a_short_base_nor_another_class(self):
+        self.assertEqual(self.heads("روی"), [])          # رو: two letters
+        self.assertEqual(self.heads("رفتنی"), [])        # a verb is no base of -ی here
+        self.assertEqual(self.heads("شوروی"), [])        # شورو: a word the bilingual does not know
+
+
+class TheJoinedWordsReadAsTwo(Own):
+    """M47 (the coordinator's ruling (3) of 12-26): where no dictionary answers the typed form by any step, the form
+    split in two where both parts answer in their own right: a punctuation mark the language does not write inside a
+    word first, else the leftmost-longest first part, each part of at least three letters, the language's linking
+    elements between them; a language without "split" in its rules never does."""
+
+    def setUp(self):
+        super().setUp()
+        import analyzer
+        p = mock.patch.object(analyzer, "available", return_value=False)
+        p.start()
+        self.addCleanup(p.stop)
+        resolve._LEMMAS.clear()
+        w = owndict.Writer(owndict.path_for("de.wiktionary"), "de")
+        for word, pos in (("Land", "noun"), ("Erlaubnis", "noun"), ("Haus", "noun"), ("Tür", "noun"),
+                          ("ich", "pron"), ("komme", "verb")):
+            w.add({"word": word, "pos": pos, "senses": [sense("Wort.")]})
+        w.close({"name": "German Wiktionary", "rules": "2", "language": "de"})
+        e = mock.patch.object(resolve, "_engine", return_value=[])
+        e.start()
+        self.addCleanup(e.stop)
+        real = resolve.rules
+        r = mock.patch.object(resolve, "rules", side_effect=lambda code: dict(
+            real(code), split={"links": ["s", "es", "n", "en"], "min": 3}))
+        r.start()
+        self.addCleanup(r.stop)
+
+    def two(self, form):
+        return resolve.read_as_two("de", form, sources=["de.wiktionary"])
+
+    def test_two_words_with_a_link(self):
+        self.assertEqual(self.two("Landeserlaubnis"), ["Land", "erlaubnis"])     # each part as typed
+        self.assertEqual(self.two("Haustür"), ["Haus", "tür"])
+
+    def test_a_mark_the_writer_left(self):
+        self.assertEqual(self.two("ich,komme"), ["ich", "komme"])
+
+    def test_never_where_a_dictionary_answers_nor_a_short_part(self):
+        self.assertIsNone(self.two("Haus"))
+        self.assertIsNone(self.two("Hausüb"))           # a part of three letters at least
+        self.assertIsNone(self.two("Hausqqq"))
+
+
+class AWordOneDictionaryNamesIsAskedOfTheOthers(Own):
+    """M48 (Turkish without the analyzer, 12-26): Turkish Wiktionary's page endişelendiriyor says only "endişelendirmek
+    fiilinin ... şahıs ... çekimi", and Wiktionary has no endişelendirmek; KeNet has it.  A word a dictionary names
+    by its pointer, where it lacks the word itself, is asked of the others; never one it does not name."""
+
+    def setUp(self):
+        super().setUp()
+        import analyzer
+        p = mock.patch.object(analyzer, "available", return_value=False)
+        p.start()
+        self.addCleanup(p.stop)
+        resolve._LEMMAS.clear()
+        w = owndict.Writer(owndict.path_for("tr.wiktionary"), "tr")
+        w.add({"word": "endişelendiriyor", "pos": "verb",
+               "senses": [sense("endişelendirmek fiilinin bildirme kipi şimdiki zaman 3. teklik şahıs olumlu çekimi")]})
+        w.add({"word": "güzel", "pos": "adj", "senses": [sense("Hoş olan.")]})
+        w.close({"name": "Turkish Wiktionary", "rules": "3", "language": "tr"})
+        w = owndict.Writer(owndict.path_for("tr.kenet"), "tr")
+        for word in ("endişelendirmek", "hoş"):
+            w.add({"word": word, "pos": "verb", "senses": [sense("Bir şey.")]})
+        w.close({"name": "KeNet", "rules": "3", "language": "tr"})
+
+    def heads(self, form):
+        with mock.patch.object(resolve, "_engine", return_value=[]):
+            return [(c["source"], c["headword"]) for c in resolve.find("tr", form, sources=["tr.wiktionary", "tr.kenet"])]
+
+    def test_the_named_word_in_the_other(self):
+        got = self.heads("endişelendiriyor")
+        self.assertIn(("tr.kenet", "endişelendirmek"), got)
+        self.assertEqual(got[0], ("tr.wiktionary", "endişelendiriyor"))
+
+    def test_never_a_word_not_named(self):
+        self.assertEqual(self.heads("güzel"), [("tr.wiktionary", "güzel")])
+
+
+class TheStopRulePerDictionary(Own):
+    """M49 (the coordinator's ruling of 12-26): where the bilingual holds the form as a word of its own, a dictionary
+    that does not is still peeled -- the safe routes first, then the others, each only onto a base whose bilingual
+    senses share a word with the form's (متشکرم "thanks": متشکر "thankful"; never ایده "idea": آید, eternal)."""
+
+    def setUp(self):
+        super().setUp()
+        import analyzer
+        import sqlite3
+        p = mock.patch.object(analyzer, "available", return_value=False)
+        p.start()
+        self.addCleanup(p.stop)
+        resolve._LEMMAS.clear()
+        w = owndict.Writer(owndict.path_for("fa.wiktionary"), "fa")
+        for word, pos in (("متشکر", "adj"), ("آید", "adj")):
+            w.add({"word": word, "pos": pos, "senses": [sense("معنی.")]})
+        w.close({"name": "Persian Wiktionary", "rules": "2", "language": "fa"})
+        self.engine = sqlite3.connect(":memory:")
+        self.engine.executescript(
+            "CREATE TABLE entry (id INTEGER PRIMARY KEY, headword TEXT, pos TEXT, sense TEXT);"
+            "CREATE TABLE form (form TEXT, entry_id INTEGER, note TEXT);"
+            "INSERT INTO entry VALUES (1, 'متشکرم', 'intj', 'thanks, thank you'), (2, 'متشکر', 'adj', 'thankful'),"
+            " (3, 'ایده', 'noun', 'idea'), (4, 'آید', 'adj', 'eternal\nperpetual');")
+        own = [s for s in resolve._sources("fa", None) if s[1] == "own"]
+        q = mock.patch.object(resolve, "_sources", side_effect=lambda code, sources: [
+            s for s in [("fa", "engine", None, self.engine)] + own if sources is None or s[0] in sources])
+        q.start()
+        self.addCleanup(q.stop)
+
+    def heads(self, form):
+        with mock.patch.object(resolve, "_engine", return_value=[]), \
+                mock.patch.object(resolve, "_engine_whole", return_value=[]):
+            return [c["headword"] for c in resolve.find("fa", form, sources=["fa.wiktionary"])]
+
+    def test_a_base_that_shares_the_meaning(self):
+        self.assertEqual(self.heads("متشکرم"), ["متشکر"])
+
+    def test_never_a_base_of_another_meaning(self):
+        self.assertEqual(self.heads("ایده"), [])
+
+
 if __name__ == "__main__":
     unittest.main()
+
+
+class TheElidedWordsOfItalian(unittest.TestCase):
+    """M9 (round one of the owner's order, 12-25 evening): an elided word before a form of essere or avere (dov'è,
+    com'è, cos'hai, dev'essere) had no answer at the door where the bilingual dictionary holds the whole form.  The
+    word typed is the elided one: it gets its vowel back, as Italian's rules already did before erano; a closed
+    class (the forms of essere and avere that follow the apostrophe), marked safe."""
+
+    def routes(self, form):
+        import languages
+        return [r.form for r in resolve._safe_routes(form, languages.get_or_default("it"))]
+
+    def test_the_elided_word_with_its_vowel_back(self):
+        for form, word in (("dov'è", "dove"), ("com’è", "come"), ("cos'hai", "cosa"), ("dev'essere", "deve"),
+                           ("quand'era", "quando"), ("dov'ero", "dove")):
+            self.assertIn(word, self.routes(form), form)
+
+    def test_no_word_without_the_apostrophe_is_taken_apart(self):
+        self.assertEqual(self.routes("dove"), [])
+
+
+class AFormRowOfTheWordAsWrittenBeforeASpelling(Own):
+    """M10 (round one of the owner's order, 12-25 evening): اون is written as it is said; the bilingual dictionary
+    lists it as a form of آن, the own dictionary holds only آون (an oven), reached through the madda fold.  The
+    dictionary's statement about the word as written comes first, the spelling after it; nothing is taken away."""
+
+    def setUp(self):
+        super().setUp()
+        import analyzer
+        p = mock.patch.object(analyzer, "available", return_value=False)
+        p.start()
+        self.addCleanup(p.stop)
+        resolve._LEMMAS.clear()
+        w = owndict.Writer(owndict.path_for("fa.wiktionary"), "fa")
+        w.add({"word": "آون", "pos": "noun", "senses": [sense("تنور.")]})
+        w.add({"word": "آن", "pos": "pron", "senses": [sense("اشاره به دور.")]})
+        w.close({"name": "Persian Wiktionary", "rules": "2", "language": "fa"})
+
+    def found(self, form, rows, pos=None):
+        engine = mock.MagicMock()
+        engine.execute.side_effect = lambda q, a=(): mock.MagicMock(
+            fetchone=mock.MagicMock(return_value=((pos or {}).get(a[0] if a else None, "pron"),)))
+        with mock.patch.object(resolve, "_sources", side_effect=lambda code, s: [
+                 ("fa", "engine", None, engine)] + [
+                 ("fa." + x["key"], "own", x, c) for x, c in owndict._open("fa")]), \
+             mock.patch.object(resolve, "_engine", return_value=[]), \
+             mock.patch.object(resolve, "_engine_heads", return_value=[]), \
+             mock.patch.object(resolve, "_engine_form_heads", side_effect=lambda c, f: rows.get(f, [])):
+            return [(c["headword"], c["how"][0]["step"]) for c in resolve.find("fa", form, analyze=False)]
+
+    def test_the_form_row_first_the_spelling_after(self):
+        self.assertEqual(self.found("اون", {"اون": [(7, "آن", "colloquial")]}),
+                         [("آن", "bilingual-form"), ("آون", "spelling")])
+
+    def test_a_language_whose_rules_say_nothing_keeps_the_spelling_alone(self):
+        # Arabic: the unvowelled form is the word as written, its "spelling" only the marks
+        with mock.patch.object(resolve, "rules", return_value={}):
+            self.assertEqual(self.found("اون", {"اون": [(7, "آن", "colloquial")]}), [("آون", "spelling")])
+
+    def test_without_a_form_row_the_spelling_alone(self):
+        self.assertEqual(self.found("اون", {}), [("آون", "spelling")])
+
+    def test_a_word_of_the_bilingual_dictionary_keeps_its_spelling_first(self):
+        # آخر is a word of the bilingual dictionary AND a form of آخور there: the spelling here is that word
+        engine = mock.MagicMock()
+        engine.execute.return_value.fetchone.return_value = ("pron",)
+        with mock.patch.object(resolve, "_sources", side_effect=lambda code, s: [
+                 ("fa", "engine", None, engine)] + [
+                 ("fa." + x["key"], "own", x, c) for x, c in owndict._open("fa")]), \
+             mock.patch.object(resolve, "_engine", return_value=[]), \
+             mock.patch.object(resolve, "_engine_heads", side_effect=lambda c, f: [(3, f)] if f == "اون" else []), \
+             mock.patch.object(resolve, "_engine_form_heads",
+                               side_effect=lambda c, f: [(7, "آن", "colloquial")] if f == "اون" else []):
+            got = [(c["headword"], c["how"][0]["step"]) for c in resolve.find("fa", "اون", analyze=False)]
+        self.assertEqual(got, [("آون", "spelling")])
+
+    def test_a_word_as_written_takes_no_form_row(self):
+        self.assertEqual(self.found("آون", {"آون": [(7, "آن", "")]}), [("آون", "as-written")])
+
+    def test_a_row_that_names_another_spelling_is_no_form(self):
+        # آشکار: آشکارا, "alternative": a spelling of the word, and the spelling here is as good
+        for note in ("alternative", "alternative spelling", "", "canonical"):
+            self.assertEqual(self.found("اون", {"اون": [(7, "آن", note)]}), [("آون", "spelling")], note)
+
+    def test_rows_that_lead_to_the_spellings_own_entry_keep_it_first(self):
+        # آنها: the rows lead to آن‌ها, which the spelling reached, and to آن (plural): the spelling stands
+        self.assertEqual(self.found("اون", {"اون": [(5, "آون", "colloquial"), (7, "آن", "plural")]},
+                                    pos={5: "noun"}), [("آون", "spelling")])
+
+
+class TheComparativeOfAnAdjective(Own):
+    """M20 (the read of seed 1233 and its 2,000 forms): Persian -تر and -ترین come off an adjective or an adverb only:
+    پیتر (Peter) is no comparative of پی, a noun, nor جتر of ج, a letter; بدتر is بد's and بدترین too."""
+
+    def setUp(self):
+        super().setUp()
+        import analyzer
+        p = mock.patch.object(analyzer, "available", return_value=False)
+        p.start()
+        self.addCleanup(p.stop)
+        resolve._LEMMAS.clear()
+        w = owndict.Writer(owndict.path_for("fa.wiktionary"), "fa")
+        for word, pos in (("پی", "noun"), ("ج", "sym"), ("بد", "adj"), ("کم", "adv")):
+            w.add({"word": word, "pos": pos, "senses": [sense("معنی.")]})
+        w.close({"name": "Persian Wiktionary", "rules": "2", "language": "fa"})
+
+    def heads(self, form):
+        with mock.patch.object(resolve, "_engine", return_value=[]):
+            return [c["headword"] for c in resolve.find("fa", form, sources=["fa.wiktionary"])]
+
+    def test_no_comparative_of_a_noun_or_a_letter(self):
+        self.assertEqual(self.heads("پیتر"), [])
+        self.assertEqual(self.heads("جتر"), [])
+
+    def test_the_comparative_and_superlative_of_an_adjective_or_an_adverb(self):
+        self.assertEqual(self.heads("بدتر"), ["بد"])
+        self.assertEqual(self.heads("بدترین"), ["بد"])
+        self.assertEqual(self.heads("کمتر"), ["کم"])
+
+
+class TheShortImperativesOfItalian(Own):
+    """M22 (the fresh unanswered sample of seed 1233): Italian da', di', fa', sta', va' double the consonant of the
+    clitic they take, and the doubled clitic comes off with the verb put back: dille dire, dacci dare, fattene fare,
+    stammi stare, vattene andare (through va', a form row).  A word written so that is a word of its own is found as
+    itself first: dalle, valle."""
+
+    def setUp(self):
+        super().setUp()
+        import analyzer
+        p = mock.patch.object(analyzer, "available", return_value=False)
+        p.start()
+        self.addCleanup(p.stop)
+        resolve._LEMMAS.clear()
+        w = owndict.Writer(owndict.path_for("it.wiktionary"), "it")
+        for word, pos in (("dire", "verb"), ("dare", "noun"), ("dare", "verb"), ("fare", "noun"), ("fare", "verb"), ("stare", "verb"),
+                          ("andare", "verb"), ("dalle", "adp"), ("valle", "noun")):
+            w.add({"word": word, "pos": pos, "senses": [sense("Senso.")]})
+        w.form("va'", "andare", ["imperative"])
+        w.close({"name": "Italian Wiktionary", "rules": "3", "language": "it"})
+
+    def heads(self, form):
+        with mock.patch.object(resolve, "_engine", return_value=[]):
+            return [c["headword"] for c in resolve.find("it", form, sources=["it.wiktionary"])][:1]
+
+    def test_the_verb_not_its_homograph_noun(self):
+        # dare and fare are nouns too (il dare e l'avere): the imperative's clitic leaves the verb only
+        with mock.patch.object(resolve, "_engine", return_value=[]):
+            got = [resolve._pos_of("own", owndict._open("it")[0][1], c, None)
+                   for c in resolve.find("it", "dacci", sources=["it.wiktionary"])]
+        self.assertEqual(set(got), {"verb"})
+
+    def test_the_doubled_clitic_off_and_the_verb_back(self):
+        for form, verb in (("dille", "dire"), ("dacci", "dare"), ("fattene", "fare"), ("stammi", "stare"),
+                           ("vattene", "andare"), ("digli", "dire"), ("fallo", "fare")):
+            self.assertEqual(self.heads(form), [verb], form)
+
+    def test_a_word_of_its_own_first(self):
+        self.assertEqual(self.heads("dalle"), ["dalle"])
+        self.assertEqual(self.heads("valle"), ["valle"])
+
+
+class APrefixWrittenApartIsNotPeeled(Own):
+    """M25 (round three: the peels the frequency pass listed): Persian نمی, typed alone, is the negative continuous
+    prefix written apart from its verb (نمی دانم; the language's join_next); the peel read it as نم + the indefinite
+    ی, the noun damp (220 occurrences of the 2,000 forms).  A word the language joins to the next is not peeled."""
+
+    def setUp(self):
+        super().setUp()
+        import analyzer
+        p = mock.patch.object(analyzer, "available", return_value=False)
+        p.start()
+        self.addCleanup(p.stop)
+        resolve._LEMMAS.clear()
+        w = owndict.Writer(owndict.path_for("fa.wiktionary"), "fa")
+        for word in ("نم", "کتاب"):
+            w.add({"word": word, "pos": "noun", "senses": [sense("معنی.")]})
+        w.close({"name": "Persian Wiktionary", "rules": "2", "language": "fa"})
+
+    def heads(self, form):
+        with mock.patch.object(resolve, "_engine", return_value=[]):
+            return [c["headword"] for c in resolve.find("fa", form, sources=["fa.wiktionary"])]
+
+    def test_the_prefix_alone_is_not_peeled(self):
+        self.assertEqual(self.heads("نمی"), [])
+
+    def test_another_word_is(self):
+        self.assertEqual(self.heads("کتابی"), ["کتاب"])
+
+
+class ALowerCaseWordByHowTheCorpusWritesIt(Own):
+    """M18 (round three, the coordinator's point 3): German typed in lower case.  neue is a form of neu, and Neue, the
+    noun, is reached through the capital; schule is Schule, and also a form of schulen.  What tells them apart is how
+    the language's own sentences write the word in the middle of a sentence: neue with a small letter (0 of 298 in
+    the Words door's German sentences), schule with a capital (301 of 301).  Where a pair database of the language
+    is installed and the language's rules say case_by_corpus, a word typed in lower case that the sentences write in
+    lower case more often than not shows its lower-case headwords first; else, and with no database, as before."""
+
+    def setUp(self):
+        super().setUp()
+        import analyzer, corpus, sqlite3, tempfile
+        p = mock.patch.object(analyzer, "available", return_value=False)
+        p.start()
+        self.addCleanup(p.stop)
+        resolve._LEMMAS.clear()
+        resolve._CASE.clear()
+        self.corpus = tempfile.mkdtemp(prefix="corpus-", dir=self.tmp)
+        q = mock.patch.object(corpus, "CORPUS_DIR", self.corpus)
+        q.start()
+        self.addCleanup(q.stop)
+        w = owndict.Writer(owndict.path_for("de.wiktionary"), "de")
+        for word, pos in (("Neue", "noun"), ("neu", "adj"), ("Schule", "noun"), ("schulen", "verb")):
+            w.add({"word": word, "pos": pos, "senses": [sense("Sinn.")]})
+        w.form("neue", "neu", ["feminine"])
+        w.form("schule", "schulen", ["imperative"])
+        w.close({"name": "German Wiktionary", "rules": "3", "language": "de"})
+
+    def install(self):
+        import sqlite3
+        db = sqlite3.connect(os.path.join(self.corpus, "de-en.db"))
+        db.execute("CREATE TABLE pair (id INTEGER PRIMARY KEY, src TEXT NOT NULL, dst TEXT NOT NULL)")
+        db.execute("CREATE TABLE tok (word TEXT NOT NULL, pair_id INTEGER NOT NULL)")
+        for i, (s, ws) in enumerate((("Das ist eine neue Idee.", ("das", "ist", "eine", "neue", "idee")),
+                                     ("Wir haben eine neue Wohnung.", ("wir", "haben", "eine", "neue", "wohnung")),
+                                     ("Ich gehe in die Schule.", ("ich", "gehe", "in", "die", "schule")),
+                                     ("Die Kinder sind in der Schule.", ("die", "kinder", "sind", "in", "der", "schule")),
+                                     ("Neue Schule!", ("neue", "schule"))), 1):
+            db.execute("INSERT INTO pair VALUES (?, ?, '')", (i, s))
+            db.executemany("INSERT INTO tok VALUES (?, ?)", [(x, i) for x in ws])
+        db.commit()
+        db.close()
+
+    def heads(self, form):
+        resolve._CASE.clear()
+        with mock.patch.object(resolve, "_engine", return_value=[]), resolve.reader("de", True):
+            return [e["headword"] for e in owndict.entries("de", form, quoted=True)][:2]
+
+    def test_no_corpus_as_before(self):
+        self.assertEqual(self.heads("neue")[0], "Neue")
+        self.assertEqual(self.heads("schule")[0], "Schule")
+
+    def test_the_corpus_says_how_the_word_is_written(self):
+        self.install()
+        self.assertEqual(self.heads("neue")[0], "neu")
+        self.assertEqual(self.heads("schule")[0], "Schule")
+
+    def test_a_word_typed_with_its_capital_is_left_as_it_is(self):
+        self.install()
+        self.assertEqual(self.heads("Neue")[0], "Neue")
+
+
+class AVerbLemmaThatMeetsNoVerb(Own):
+    """M26 (round three, the coordinator's point 4; M16 reverted): Turkish alınmıştır, the analyzer's lemma alın (a
+    VERB: the passive stem), met only alın, the forehead.  A verb lemma that meets no verb entry and ends in one of
+    the language's voice endings (rules' verb_voice: the passive -ıl/-ın, the causative -dır/-t, the reciprocal -ış)
+    is the derived verb with its infinitive (alınmak) where an entry has it, then its base less the ending (almak).
+    vardır (var, existence, read as a verb) ends in none: it stays var, never varmak."""
+
+    def setUp(self):
+        super().setUp()
+        w = owndict.Writer(owndict.path_for("tr.wiktionary"), "tr")
+        for word, pos in (("alın", "noun"), ("alınmak", "verb"), ("almak", "verb"), ("var", "adj"), ("varmak", "verb"),
+                          ("yazdır", "noun"), ("yazmak", "verb"), ("yayın", "noun"), ("yayınlanmak", "verb"),
+                          ("yaymak", "verb"), ("için", "adp"), ("içmek", "verb"), ("tanımak", "verb"),
+                          ("tanıtmak", "verb")):
+            w.add({"word": word, "pos": pos, "senses": [sense("Anlam.")]})
+        w.close({"name": "Turkish Wiktionary", "rules": "3", "language": "tr"})
+
+    def found(self, form, lemma):
+        import analyzer
+        resolve._LEMMAS.clear()
+        resolve._UPOS.clear()
+        tok = {"selection": None, "candidates": [], "words": [{"lemma": lemma, "upos": "VERB"}]}
+        with mock.patch.object(analyzer, "available", return_value=True), \
+             mock.patch.object(analyzer, "analyze", return_value=None), \
+             mock.patch.object(analyzer, "to_plain", return_value={"tokens": [tok]}), \
+             mock.patch.object(resolve, "_engine", return_value=[]), \
+             mock.patch.object(resolve, "_engine_form_heads", return_value=[]):
+            return list(dict.fromkeys(c["headword"] for c in resolve.find("tr", form, sources=["tr.wiktionary"])))
+
+    def test_the_derived_verb_then_its_base(self):
+        self.assertEqual(self.found("alınmıştır", "alın")[:2], ["alınmak", "almak"])
+
+    def test_only_its_base_where_the_derived_has_no_entry(self):
+        self.assertEqual(self.found("yazdırılmış", "yazdır")[:1], ["yazmak"])
+
+    def test_a_lemma_of_no_voice_ending_stays(self):
+        self.assertEqual(self.found("vardır", "var"), ["var"])
+
+    def test_a_later_lemma_that_meets_a_verb_answers_first(self):
+        import analyzer
+        resolve._LEMMAS.clear()
+        resolve._UPOS.clear()
+        tok = {"selection": None, "candidates": [], "words": [{"lemma": "yayın", "upos": "VERB"}]}
+        with mock.patch.object(analyzer, "available", return_value=True), \
+             mock.patch.object(analyzer, "analyze", return_value=None), \
+             mock.patch.object(analyzer, "to_plain", return_value={"tokens": [tok]}), \
+             mock.patch.object(resolve, "_lemmas", return_value=["yayın", "yayınlanmak"]), \
+             mock.patch.object(resolve, "_upos", return_value="verb"), \
+             mock.patch.object(resolve, "_engine", return_value=[]), \
+             mock.patch.object(resolve, "_engine_form_heads", return_value=[]):
+            got = [c["headword"] for c in resolve.find("tr", "yayınlanmamış", sources=["tr.wiktionary"])]
+        self.assertEqual(got[:1], ["yayınlanmak"])
+
+    def test_a_closed_class_lemma_stays(self):
+        self.assertEqual(self.found("içinse", "için"), ["için"])
+
+    def test_the_derived_verb_the_form_begins_with_leads(self):
+        import analyzer
+        resolve._LEMMAS.clear()
+        resolve._UPOS.clear()
+        tok = {"selection": None, "candidates": [], "words": [{"lemma": "tanımak", "upos": "NOUN"}]}
+        with mock.patch.object(analyzer, "available", return_value=True), \
+             mock.patch.object(analyzer, "analyze", return_value=None), \
+             mock.patch.object(analyzer, "to_plain", return_value={"tokens": [tok]}), \
+             mock.patch.object(resolve, "_engine", return_value=[]), \
+             mock.patch.object(resolve, "_engine_form_heads", return_value=[]):
+            got = list(dict.fromkeys(c["headword"] for c in resolve.find("tr", "tanıtmakla", sources=["tr.wiktionary"])))
+        self.assertEqual(got[:2], ["tanıtmak", "tanımak"])
+
+
+class AnAbbreviationTypedWithoutItsFullStop(Own):
+    """M27 (round three; the read of seed 1233: Ud, usted's abbreviation, answered by ud, the oud): a word typed with
+    its capital that no entry writes so, whose spelling with a full stop is an abbreviation's entry (Ud.), shows that
+    abbreviation first; a word an entry writes exactly as typed (Japan) adds none."""
+
+    def setUp(self):
+        super().setUp()
+        import analyzer
+        p = mock.patch.object(analyzer, "available", return_value=False)
+        p.start()
+        self.addCleanup(p.stop)
+        resolve._LEMMAS.clear()
+        w = owndict.Writer(owndict.path_for("es.wiktionary"), "es")
+        for word, pos in (("ud", "noun"), ("Ud.", "abbrev"), ("Sr.", "abbrev"), ("Sol", "propn"), ("Sol.", "abbrev"),
+                          ("de", "adp"), ("de.", "abbrev")):
+            w.add({"word": word, "pos": pos, "senses": [sense("Sentido.")]})
+        w.close({"name": "Spanish Wiktionary", "rules": "3", "language": "es"})
+
+    def heads(self, form):
+        with mock.patch.object(resolve, "_engine", return_value=[]):
+            return [c["headword"] for c in resolve.find("es", form, sources=["es.wiktionary"])]
+
+    def test_the_abbreviation_first(self):
+        self.assertEqual(self.heads("Ud")[:2], ["Ud.", "ud"])
+        self.assertEqual(self.heads("Sr"), ["Sr."])
+
+    def test_at_the_door_too(self):
+        with mock.patch.object(resolve, "_engine", return_value=[]), resolve.reader("es", True):
+            self.assertEqual([e["headword"] for e in owndict.entries("es", "Ud", quoted=True)][:1], ["Ud."])
+
+    def test_none_where_an_entry_writes_the_word_so(self):
+        self.assertNotIn("Sol.", self.heads("Sol"))
+        self.assertNotIn("de.", self.heads("de"))
+
+
+class AWordOfTheBilingualThatMeansItsLemma(Own):
+    """M28 (round three, the coordinator's point 5: the door's own ways answered چیزی چیز, بعدی بعد, the lookup
+    nothing): where the bilingual dictionary holds the form as a word of its own (bilingual_word_stops: کمان, bow, is
+    no form of کم, little), the analyzer's lemma still answers when the bilingual's senses of the two share a word
+    (چیزی "something" and چیز "thing, something"; معلمی "teaching" and معلم "teacher": an English word's first four
+    letters, a word of four or more, the common ones aside)."""
+
+    def setUp(self):
+        super().setUp()
+        import analyzer
+        import sqlite3
+        p = mock.patch.object(analyzer, "available", return_value=False)
+        p.start()
+        self.addCleanup(p.stop)
+        resolve._LEMMAS.clear()
+        w = owndict.Writer(owndict.path_for("fa.wiktionary"), "fa")
+        for word, pos in (("چیز", "noun"), ("کم", "adj"), ("معلم", "noun"), ("جهان", "noun"), ("کلید", "noun")):
+            w.add({"word": word, "pos": pos, "senses": [sense("معنی.")]})
+        w.close({"name": "Persian Wiktionary", "rules": "2", "language": "fa"})
+        self.engine = sqlite3.connect(":memory:")
+        self.engine.executescript(
+            "CREATE TABLE entry (id INTEGER PRIMARY KEY, headword TEXT, pos TEXT, sense TEXT);"
+            "CREATE TABLE form (form TEXT, entry_id INTEGER, note TEXT);"
+            "INSERT INTO entry VALUES (1, 'چیزی', 'pron', 'something'), (2, 'چیز', 'noun', 'thing\nmatter\nsomething'),"
+            " (3, 'کمان', 'noun', 'bow\narch\narc'), (4, 'کم', 'adj', 'few, little\nscarce, rare, lacking'),"
+            " (5, 'معلمی', 'noun', 'tutorship\nteaching'), (6, 'معلم', 'noun', 'teacher'),"
+            " (7, 'جهانی', 'adj', 'a male or female given name'), (8, 'جهان', 'noun', 'world\na male given name'),"
+            " (9, 'کلیدی', 'adj', 'key (important, critical)'), (10, 'کلید', 'noun', 'key\nclef'),"
+            " (11, 'کمی', 'adv', 'a bit, the one'), (12, 'کمک', 'noun', 'help, the one');")
+        own = [s for s in resolve._sources("fa", None) if s[1] == "own"]
+        q = mock.patch.object(resolve, "_sources", side_effect=lambda code, sources: [
+            s for s in [("fa", "engine", None, self.engine)] + own if sources is None or s[0] in sources])
+        q.start()
+        self.addCleanup(q.stop)
+        e = mock.patch.object(resolve, "_engine", return_value=[])
+        e.start()
+        self.addCleanup(e.stop)
+
+    def heads(self, form, lemmas):
+        with mock.patch.object(resolve, "_lemmas", return_value=lemmas):
+            return [c["headword"] for c in resolve.find("fa", form, analyze=True, sources=["fa.wiktionary"])]
+
+    def test_a_word_that_means_its_lemma(self):
+        self.assertEqual(self.heads("چیزی", ["چیز"])[:1], ["چیز"])
+        self.assertEqual(self.heads("معلمی", ["معلم"])[:1], ["معلم"])
+        self.assertEqual(self.heads("کلیدی", ["کلید"])[:1], ["کلید"])       # a word of three letters, key
+
+    def test_a_word_that_does_not(self):
+        self.assertEqual(self.heads("کمان", ["کم"]), [])
+        # a given name is no meaning shared: never the analyzer's lemma; since M46 (the coordinator's ruling of
+        # 12-26) the base of a derived word in -ی, shown as such, whether or not the bilingual holds the form
+        with mock.patch.object(resolve, "_lemmas", return_value=["جهان"]):
+            got = resolve.find("fa", "جهانی", analyze=True, sources=["fa.wiktionary"])
+        self.assertEqual([(c["headword"], c["how"][0]["step"]) for c in got], [("جهان", "base")])
+        self.assertEqual(self.heads("کمی", ["کم"]), [])          # nor the commonest words (bit, the, one)
+
+
+class PersianTypedWithTheArabicLetters(Own):
+    """M29 (round three, the fresh page sample of seed 1234: 9 of 60 Persian forms the lookup left unanswered were
+    typed with the Arabic ي and ك, as an Arabic keyboard writes them: دزديدين, ميرفتي, مامورين): the form is read in
+    the language's own letters (lib/letters.json "same": ي is ی, ك is ک) before any step, so that the bilingual
+    dictionary's form rows (written in Persian letters, never folded) and the endings meet it as they meet دزدیدین."""
+
+    def setUp(self):
+        super().setUp()
+        import analyzer
+        import sqlite3
+        p = mock.patch.object(analyzer, "available", return_value=False)
+        p.start()
+        self.addCleanup(p.stop)
+        resolve._LEMMAS.clear()
+        w = owndict.Writer(owndict.path_for("fa.wiktionary"), "fa")
+        for word, pos in (("دزدیدن", "verb"), ("کارمند", "noun")):
+            w.add({"word": word, "pos": pos, "senses": [sense("معنی.")]})
+        w.close({"name": "Persian Wiktionary", "rules": "2", "language": "fa"})
+        self.engine = sqlite3.connect(":memory:")
+        self.engine.executescript(
+            "CREATE TABLE entry (id INTEGER PRIMARY KEY, headword TEXT, pos TEXT);"
+            "CREATE TABLE form (form TEXT, entry_id INTEGER, note TEXT);"
+            "INSERT INTO entry VALUES (1, 'دزدیدن', 'verb');"
+            "INSERT INTO form VALUES ('دزدیدین', 1, 'indicative past plural second-person');")
+        own = [s for s in resolve._sources("fa", None) if s[1] == "own"]
+        q = mock.patch.object(resolve, "_sources", side_effect=lambda code, sources: [
+            s for s in [("fa", "engine", None, self.engine)] + own if sources is None or s[0] in sources])
+        q.start()
+        self.addCleanup(q.stop)
+
+    def heads(self, form):
+        with mock.patch.object(resolve, "_engine", return_value=[]):
+            return [c["headword"] for c in resolve.find("fa", form, sources=["fa.wiktionary"])]
+
+    def test_the_arabic_letters_read_as_persian(self):
+        self.assertEqual(self.heads("دزدیدین")[:1], ["دزدیدن"])
+        self.assertEqual(self.heads("دزديدين")[:1], ["دزدیدن"])
+        self.assertEqual(self.heads("كارمندها")[:1], ["کارمند"])
+
+
+class AnItalianCompoundTheBilingualStates(Own):
+    """M31 (round three, the fresh page sample of seed 1234: mettila, bevilo, ditele, which only the door's own
+    temporary ways answered): the bilingual dictionary's own statement that a form is "compound of metti, the
+    second-person singular imperative form of mettere, with la" (rules' bilingual_compound, it.lookup.json) is a
+    form row like any other: the own entry of mettere, a verb, answers; a word the own source holds as written
+    (aprile, April, which the bilingual also gives as apri + le) is never so read."""
+
+    def setUp(self):
+        super().setUp()
+        import analyzer
+        import sqlite3
+        p = mock.patch.object(analyzer, "available", return_value=False)
+        p.start()
+        self.addCleanup(p.stop)
+        resolve._LEMMAS.clear()
+        w = owndict.Writer(owndict.path_for("it.wiktionary"), "it")
+        for word, pos in (("mettere", "verb"), ("aprile", "noun"), ("aprire", "verb"), ("bere", "noun"), ("bere", "verb")):
+            w.add({"word": word, "pos": pos, "senses": [sense("Senso.")]})
+        w.close({"name": "Italian Wiktionary", "rules": "3", "language": "it"})
+        self.engine = sqlite3.connect(":memory:")
+        self.engine.executescript(
+            "CREATE TABLE entry (id INTEGER PRIMARY KEY, headword TEXT, pos TEXT, sense TEXT);"
+            "CREATE TABLE form (form TEXT, entry_id INTEGER, note TEXT);"
+            "INSERT INTO entry VALUES (1, 'mettila', 'verb', 'compound of metti, the second-person singular imperative"
+            " form of mettere, with la'), (2, 'aprile', 'verb', 'compound of apri, the second-person singular"
+            " imperative form of aprire, with le'), (3, 'bevilo', 'verb', 'compound of bevi, the second-person"
+            " singular imperative form of bere, with lo');")
+        own = [s for s in resolve._sources("it", None) if s[1] == "own"]
+        q = mock.patch.object(resolve, "_sources", side_effect=lambda code, sources: [
+            s for s in [("it", "engine", None, self.engine)] + own if sources is None or s[0] in sources])
+        q.start()
+        self.addCleanup(q.stop)
+
+    def heads(self, form):
+        with mock.patch.object(resolve, "_engine", return_value=[]):
+            return [(c["headword"], c.get("pos") or "") for c in resolve.find("it", form, sources=["it.wiktionary"])]
+
+    def test_the_compounds_verb(self):
+        self.assertEqual([h for h, _p in self.heads("mettila")], ["mettere"])
+        self.assertEqual([h for h, _p in self.heads("bevilo")], ["bere"])      # the verb only, not the noun
+
+    def test_a_word_held_as_written(self):
+        self.assertEqual([h for h, _p in self.heads("aprile")], ["aprile"])
+
+
+class ThePersianSpokenReading(Own):
+    """M30 (round three, the coordinator's point 5: مگه مگر stays): the spoken pass (lib/spoken.py, reached through
+    the bilingual dictionary's look-up) is the own source's last step: its formal word, or the words a join is
+    written for (اینکه: این, که), or the host its clitics were taken off (چطوره: چطور), each looked for in the own
+    source.  A reading of the pass's table or of the dictionary's own colloquial page is taken; one of its rules
+    only where no other reading of the form competes; one the rules' "refuse" names a guess ("every piece is a
+    word": استراحتی is no است را حتی) never."""
+
+    def setUp(self):
+        super().setUp()
+        import analyzer
+        p = mock.patch.object(analyzer, "available", return_value=False)
+        p.start()
+        self.addCleanup(p.stop)
+        resolve._LEMMAS.clear()
+        w = owndict.Writer(owndict.path_for("fa.wiktionary"), "fa")
+        for word, pos in (("مگر", "conj"), ("این", "pron"), ("که", "conj"), ("چطور", "adv"), ("است", "verb"),
+                          ("را", "part"), ("حتی", "adv"), ("گرچ", "noun"), ("فراوان", "adj"), ("ی", "letter"),
+                          ("بَه", "intj"), ("به", "adp"), ("عنوان", "noun")):
+            w.add({"word": word, "pos": pos, "senses": [sense("معنی.")]})
+        w.close({"name": "Persian Wiktionary", "rules": "2", "language": "fa"})
+        said = {
+            "مگه": [{"headword": "مگر", "spoken": {"kind": "table", "as": "مگر", "why": "spoken for مگر"}},
+                    {"headword": "مگ"}],
+            "اینکه": [{"headword": "این", "spoken": {"kind": "rule", "as": "این که", "why": "این که written together",
+                                                     "parts": ["این", "که"]}}],
+            "چطوره": [{"headword": "چطور", "spoken": {"kind": "rule", "as": "چطور است", "parts": ["چطور", "است"],
+                                                      "pieces": [{"text": "ه", "role": "copula"}],
+                                                      "why": "spoken -ه for است: the copula"}}],
+            "استراحتی": [{"headword": "است", "spoken": {"kind": "rule", "as": "است را حتی", "parts": ["است", "را", "حتی"],
+                                                        "why": "است را حتی written together: every piece is a word"}}],
+            "گرچه": [{"headword": "گرچ", "spoken": {"kind": "rule", "as": "گرچ است", "parts": ["گرچ", "است"],
+                                                    "pieces": [{"text": "ه", "role": "copula"}],
+                                                    "why": "spoken -ه for است: the copula"}},
+                     {"headword": "اگرچه"}],
+            "فراونی": [{"headword": "فراوان", "spoken": {"kind": "rule", "as": "فراوانی", "parts": ["فراوان", "ی"],
+                                                        "why": "spoken for فراوان (ā said u before a nasal)"}}],
+            "بعنوان": [{"headword": "به عنوان", "spoken": {"kind": "rule", "as": "به عنوان",
+                                                          "why": "به عنوان written together"}}],
+        }
+        q = mock.patch.object(resolve, "_spoken_look_up", side_effect=lambda code, form: said.get(form, []))
+        q.start()
+        self.addCleanup(q.stop)
+
+    def heads(self, form):
+        with mock.patch.object(resolve, "_engine", return_value=[]):
+            return list(dict.fromkeys(c["headword"] for c in resolve.find("fa", form, sources=["fa.wiktionary"])))
+
+    def test_a_reading_taken(self):
+        self.assertEqual(self.heads("مگه"), ["مگر"])
+        self.assertEqual(self.heads("اینکه"), ["این", "که"])
+        self.assertEqual(self.heads("چطوره"), ["چطور"])
+        self.assertEqual(self.heads("فراونی"), ["فراوان"])          # never the letter ی
+        self.assertEqual(self.heads("بعنوان"), ["به", "عنوان", "بَه"])   # each word's own spelling first
+
+    def test_a_reading_refused(self):
+        self.assertEqual(self.heads("استراحتی"), [])
+        with mock.patch.object(resolve, "_affix_routes", return_value=[]):     # the copula's peel aside
+            self.assertEqual(self.heads("گرچه"), [])     # a rule's reading, another reading beside it
+
+
+class ThePersianAdverbialEnding(Own):
+    """M32 (round three, the read of the page, seed 1234: جوانمردانه lost جوانمرد when the door's unguarded ways
+    went): the adverbial and adjectival -انه (-āne: جوانمردانه, غمگینانه, دوستانه) is a rule of the language's
+    endings (lib/lang/fa.lookup.json), its stem an adjective or a noun; a word the source holds as written stays."""
+
+    def setUp(self):
+        super().setUp()
+        import analyzer
+        p = mock.patch.object(analyzer, "available", return_value=False)
+        p.start()
+        self.addCleanup(p.stop)
+        resolve._LEMMAS.clear()
+        w = owndict.Writer(owndict.path_for("fa.wiktionary"), "fa")
+        for word, pos in (("جوانمرد", "adj"), ("غمگین", "adj"), ("خانه", "noun"), ("خ", "letter")):
+            w.add({"word": word, "pos": pos, "senses": [sense("معنی.")]})
+        w.close({"name": "Persian Wiktionary", "rules": "2", "language": "fa"})
+
+    def heads(self, form):
+        with mock.patch.object(resolve, "_engine", return_value=[]):
+            return [c["headword"] for c in resolve.find("fa", form, sources=["fa.wiktionary"])]
+
+    def test_the_stem(self):
+        self.assertEqual(self.heads("جوانمردانه")[:1], ["جوانمرد"])
+        self.assertEqual(self.heads("غمگینانه")[:1], ["غمگین"])
+        self.assertEqual(self.heads("خانه"), ["خانه"])
+
+
+class ALemmaThatMeetsNoEntry(Own):
+    """M33 (round four, point 1a; the read of the page, seed 1234: candeline lost candela, rosats lost rosar): an
+    analyzer lemma that meets NO entry is reduced by the language's derivational endings, a closed class as data
+    (rules' lemma_reduce: Italian diminutives -ina -> -a, a participle -ato -> -are; Catalan -at -> -ar), to a word
+    that has an entry of the part of speech the rule names; a lemma that meets an entry, or a reduction to no such
+    entry (kate, the analyzer's kata), gives nothing new."""
+
+    def setUp(self):
+        super().setUp()
+        import analyzer
+        p = mock.patch.object(analyzer, "available", return_value=False)
+        p.start()
+        self.addCleanup(p.stop)
+        resolve._LEMMAS.clear()
+        w = owndict.Writer(owndict.path_for("it.wiktionary"), "it")
+        for word, pos in (("candela", "noun"), ("scremare", "verb"), ("casino", "noun"), ("caso", "noun"),
+                          ("kat", "noun")):
+            w.add({"word": word, "pos": pos, "senses": [sense("Senso.")]})
+        w.close({"name": "Italian Wiktionary", "rules": "3", "language": "it"})
+
+    def heads(self, form, lemmas):
+        with mock.patch.object(resolve, "_engine", return_value=[]), \
+                mock.patch.object(resolve, "_lemmas", return_value=lemmas):
+            return [c["headword"] for c in resolve.find("it", form, sources=["it.wiktionary"])]
+
+    def test_reduced_to_the_word_with_an_entry(self):
+        self.assertEqual(self.heads("candeline", ["candelina"]), ["candela"])
+        self.assertEqual(self.heads("scremati", ["scremato"]), ["scremare"])
+
+    def test_nothing_new(self):
+        self.assertEqual(self.heads("casini", ["casino"]), ["casino"])      # its lemma has an entry: never caso
+        self.assertEqual(self.heads("kate", ["kata"]), [])
+
+    def test_after_the_peel(self):
+        self.assertEqual(self.heads("scrematelo", ["scremato"])[:1], ["scremare"])
+
+
+class AFormCleanedAtItsEdges(Own):
+    """M34 (round four, point 1b; the read of the page, seed 1234: ben- lost ben): a typed form that nothing
+    answers as typed is looked up again without what is not a letter at its edges (a hyphen, a full stop, a
+    quote), except what the language writes at a word's edge (rules' edge_keep: the apostrophe of Italian po',
+    French l'): ba' is no ba."""
+
+    def setUp(self):
+        super().setUp()
+        import analyzer
+        p = mock.patch.object(analyzer, "available", return_value=False)
+        p.start()
+        self.addCleanup(p.stop)
+        resolve._LEMMAS.clear()
+        for code, words in (("tr", ("ben", "-ben")), ("fr", ("ba", "l'"))):
+            w = owndict.Writer(owndict.path_for("%s.wiktionary" % code), code)
+            for word in words:
+                w.add({"word": word, "pos": "noun", "senses": [sense("Sens.")]})
+            w.close({"name": "Wiktionary", "rules": "3", "language": code})
+
+    def heads(self, code, form):
+        with mock.patch.object(resolve, "_engine", return_value=[]):
+            return [c["headword"] for c in resolve.find(code, form, sources=["%s.wiktionary" % code])]
+
+    def test_cleaned(self):
+        self.assertEqual(self.heads("tr", "ben-"), ["ben"])
+        self.assertEqual(self.heads("tr", "«ben»"), ["ben"])
+        self.assertEqual(self.heads("tr", "-ben"), ["-ben"])          # as typed first
+
+    def test_kept(self):
+        self.assertEqual(self.heads("fr", "ba'"), [])
+        self.assertEqual(self.heads("fr", "l'"), ["l'"])
+
+
+class AnAbbreviationsPlural(Own):
+    """M35 (round four, point 1c; the read of the page, seed 1234: cds lost CD): where nothing else answers, a form
+    whose stem before the language's plural ending of an abbreviation (rules' abbrev_plural: -s), written in
+    capitals, is an all-capital abbreviation's headword (cds: CD, dvds: DVD) is answered by it; a stem of one
+    letter, or a headword not all capitals, never."""
+
+    def setUp(self):
+        super().setUp()
+        import analyzer
+        p = mock.patch.object(analyzer, "available", return_value=False)
+        p.start()
+        self.addCleanup(p.stop)
+        resolve._LEMMAS.clear()
+        w = owndict.Writer(owndict.path_for("es.wiktionary"), "es")
+        for word, pos in (("CD", "abbrev"), ("DVD", "abbrev"), ("A", "abbrev"), ("Kd", "abbrev")):
+            w.add({"word": word, "pos": pos, "senses": [sense("Sentido.")]})
+        w.close({"name": "Spanish Wiktionary", "rules": "3", "language": "es"})
+
+    def heads(self, form):
+        with mock.patch.object(resolve, "_engine", return_value=[]):
+            return [c["headword"] for c in resolve.find("es", form, sources=["es.wiktionary"])]
+
+    def test_the_plural(self):
+        self.assertEqual(self.heads("cds"), ["CD"])
+        self.assertEqual(self.heads("DVDs"), ["DVD"])
+
+    def test_never(self):
+        self.assertEqual(self.heads("as"), [])
+        self.assertEqual(self.heads("kds"), [])
+
+
+class AFormRowTypedWithoutItsAccents(Own):
+    """M36 (round four, point 2: the page's "an entry exists" forms sorted against the raw records: numero,
+    problemes, avro, sabeis, işığa, bakalim have no record as typed; the form written with its accents is a form row
+    the source holds): where nothing else answers, a form row of the language's sources whose letters agree once
+    the accents are set aside (lib/letters.py accented_forms; Turkish also ı ş ç ğ ö ü typed i s c g o u) answers by
+    its lemma."""
+
+    def setUp(self):
+        super().setUp()
+        import analyzer
+        import letters
+        p = mock.patch.object(analyzer, "available", return_value=False)
+        p.start()
+        self.addCleanup(p.stop)
+        resolve._LEMMAS.clear()
+        for code, words, forms in (("fr", ("problème",), (("problèmes", "problème"),)),
+                                   ("tr", ("ışık", "bakmak"), (("ışığa", "ışık"), ("bakalım", "bakmak")))):
+            w = owndict.Writer(owndict.path_for("%s.wiktionary" % code), code)
+            for word in words:
+                w.add({"word": word, "pos": "noun" if code == "fr" or word == "ışık" else "verb",
+                       "senses": [sense("Sens.")]})
+            for f, l in forms:
+                w.form(f, l, [])
+            w.close({"name": "Wiktionary", "rules": "3", "language": code})
+
+    def heads(self, code, form):
+        with mock.patch.object(resolve, "_engine", return_value=[]):
+            return [c["headword"] for c in resolve.find(code, form, sources=["%s.wiktionary" % code])]
+
+    def test_the_accents(self):
+        self.assertEqual(self.heads("fr", "problemes"), ["problème"])
+        self.assertEqual(self.heads("tr", "işığa"), ["ışık"])
+        self.assertEqual(self.heads("tr", "bakalim"), ["bakmak"])
+
+
+class AWordTypedWithoutItsEdgeMark(Own):
+    """M37 (round four, point 2: dra and dell have no record as typed; dra., an abbreviation, and dell', an elided
+    preposition, have): where nothing else answers, the entry written as the form with a full stop (an
+    abbreviation's) or with the apostrophe the language writes at a word's edge (rules' edge_keep), answers."""
+
+    def setUp(self):
+        super().setUp()
+        import analyzer
+        p = mock.patch.object(analyzer, "available", return_value=False)
+        p.start()
+        self.addCleanup(p.stop)
+        resolve._LEMMAS.clear()
+        for code, words in (("es", (("dra.", "abbrev"), ("casa.", "noun"))), ("it", (("dell'", "prep"),))):
+            w = owndict.Writer(owndict.path_for("%s.wiktionary" % code), code)
+            for word, pos in words:
+                w.add({"word": word, "pos": pos, "senses": [sense("Senso.")]})
+            w.close({"name": "Wiktionary", "rules": "3", "language": code})
+
+    def heads(self, code, form):
+        with mock.patch.object(resolve, "_engine", return_value=[]):
+            return [c["headword"] for c in resolve.find(code, form, sources=["%s.wiktionary" % code])]
+
+    def test_the_mark(self):
+        self.assertEqual(self.heads("es", "dra"), ["dra."])
+        self.assertEqual(self.heads("it", "dell"), ["dell'"])
+
+    def test_not_an_abbreviation(self):
+        self.assertEqual(self.heads("es", "casa"), [])
+        self.assertEqual(self.heads("es", "dell"), [])          # Spanish keeps no apostrophe at an edge
+
+
+class AVerbWithItsEnclitics(Own):
+    """M38 (round four, point 2: decírtelo, dármelo, déme have no record as typed; decir, dar have): where nothing
+    else answers, one or two enclitic pronouns are taken off the end (rules' enclitics: Spanish with no joiner, the
+    stem's written accent then set aside; Catalan after a hyphen), and the stem answers where it reaches a VERB, as
+    written or by its form rows; a stem that reaches no verb (calle: no verb cal) gives nothing."""
+
+    def setUp(self):
+        super().setUp()
+        import analyzer
+        p = mock.patch.object(analyzer, "available", return_value=False)
+        p.start()
+        self.addCleanup(p.stop)
+        resolve._LEMMAS.clear()
+        w = owndict.Writer(owndict.path_for("es.wiktionary"), "es")
+        for word, pos in (("decir", "verb"), ("dar", "verb"), ("cal", "noun")):
+            w.add({"word": word, "pos": pos, "senses": [sense("Sentido.")]})
+        w.form("dé", "dar", [])
+        w.close({"name": "Spanish Wiktionary", "rules": "3", "language": "es"})
+        w = owndict.Writer(owndict.path_for("ca.wiktionary"), "ca")
+        w.add({"word": "etiquetar", "pos": "verb", "senses": [sense("Sentit.")]})
+        w.close({"name": "Catalan Wiktionary", "rules": "3", "language": "ca"})
+
+    def heads(self, code, form):
+        with mock.patch.object(resolve, "_engine", return_value=[]):
+            return [c["headword"] for c in resolve.find(code, form, sources=["%s.wiktionary" % code])]
+
+    def test_the_verb(self):
+        self.assertEqual(self.heads("es", "decírtelo"), ["decir"])
+        self.assertEqual(self.heads("es", "dármelo"), ["dar"])
+        self.assertEqual(self.heads("es", "déme"), ["dar"])
+        self.assertEqual(self.heads("ca", "etiquetar-hi"), ["etiquetar"])
+
+    def test_no_verb(self):
+        self.assertEqual(self.heads("es", "calle"), [])
+
+
+class AFormKnownInOneDictionaryIsPeeledInAnother(Own):
+    """M41 (the dictdoor lane, 2026-12-26: test_dictdoor_sources' evler, red without the Turkish analyzer; the
+    coordinator's ruling: every dictionary in its own right): Wiktionary lists evler as a form of ev; KeNet has ev and
+    no form rows.  The form being known, the stop rule peeled KeNet by the safe rules only, so KeNet answered nothing.
+    A word any dictionary reached for the form is asked of every other (ev in KeNet); a word none reached is not."""
+
+    def setUp(self):
+        super().setUp()
+        import analyzer
+        p = mock.patch.object(analyzer, "available", return_value=False)
+        p.start()
+        self.addCleanup(p.stop)
+        resolve._LEMMAS.clear()
+
+    def build(self, kenet):
+        w = owndict.Writer(owndict.path_for("tr.wiktionary"), "tr")
+        w.add({"word": "ev", "pos": "noun", "senses": [sense("İçinde oturulan yapı.")]})
+        w.form("evler", "ev", ["plural"])
+        w.close({"name": "Turkish Wiktionary", "rules": "3", "language": "tr"})
+        w = owndict.Writer(owndict.path_for("tr.kenet"), "tr")
+        for word in kenet:
+            w.add({"word": word, "pos": "noun", "senses": [sense("Bir yer.")]})
+        w.close({"name": "KeNet", "rules": "3", "language": "tr"})
+
+    def heads(self, form):
+        with mock.patch.object(resolve, "_engine", return_value=[]):
+            return [(c["source"], c["headword"]) for c in resolve.find("tr", form, sources=["tr.wiktionary", "tr.kenet"])]
+
+    def test_the_same_word_in_the_other(self):
+        self.build(["ev"])
+        self.assertEqual(sorted(self.heads("evler")), [("tr.kenet", "ev"), ("tr.wiktionary", "ev")])
+
+    def test_never_another_word(self):
+        self.build(["evle"])
+        self.assertEqual(self.heads("evler"), [("tr.wiktionary", "ev")])
+
+
+class ALonePronounKeepsItsAdjective(unittest.TestCase):
+    """M50 (the four-way read of seed 1235): a word typed alone that the analyzer reads as a pronoun keeps the same
+    word's adjective -- the determiner, as these dictionaries write it -- in its dictionary place, where the
+    language's rules say so (Spanish, French, Catalan); elsewhere the pronoun leads, as before."""
+
+    ENTRIES = [{"headword": "aquest", "pos": "adj", "senses": [{"definition": "Demostratiu"}]},
+               {"headword": "aquest", "pos": "pron", "senses": [{"definition": "Aquesta cosa."}]}]
+
+    def shown(self, rule):
+        with mock.patch.object(resolve, "_lemmas", return_value=["aquest"]), \
+             mock.patch.object(resolve, "_upos", return_value="PRON"), \
+             mock.patch.object(resolve, "rules", return_value={"lone_pronoun_keeps_adjective": True} if rule else {}):
+            return [e["pos"] for e in resolve.shown_order("ca", "aquest", [dict(e) for e in self.ENTRIES])]
+
+    def test_the_adjective_keeps_its_place(self):
+        self.assertEqual(self.shown(True), ["adj", "pron"])
+
+    def test_without_the_rule_the_pronoun_leads(self):
+        self.assertEqual(self.shown(False), ["pron", "adj"])
+
+    def test_a_word_with_no_pronoun_entry_is_not_reordered(self):
+        es = [{"headword": "prune", "pos": "noun", "senses": []}, {"headword": "prune", "pos": "adj", "senses": []}]
+        with mock.patch.object(resolve, "_lemmas", return_value=["prune"]), \
+             mock.patch.object(resolve, "_upos", return_value="PRON"), \
+             mock.patch.object(resolve, "rules", return_value={"lone_pronoun_keeps_adjective": True}):
+            self.assertEqual([e["pos"] for e in resolve.shown_order("fr", "prunes", es)], ["noun", "adj"])
+
+    def test_the_languages_that_take_it(self):
+        self.assertEqual(sorted(c for c in ("ar", "ca", "de", "es", "fa", "fr", "hi", "it", "ja", "tr", "zh")
+                                if resolve.rules(c).get("lone_pronoun_keeps_adjective")), ["ca", "es", "fr"])

@@ -229,6 +229,580 @@
     "sentences": 60
    },
    "checked": "the strict wrong of each path listed by word, the pairs with both readers' votes (fa/work/read/fa.1232.*); tools/lookup/state/read-1232.md"
+  },
+  {
+   "what": "four-way read (tools/lookup/fourway.py), round two of the owner's order of 2026-12-25 evening, the method of seed 1232: the reader's path the page's own answer; the door's the word TYPED ALONE, first five entries in order (decides); 'door_sentence' the first entry against the sentence, beside. Two Opus 5.5 readers at low effort, blind; strict wrong = either reader; better/worse only where both agree; the 2 Persian door items M17 and M19 changed judged again by two fresh readers",
+   "when": "at 6a0a8ca4 (M7 M8 M9 M10 M12), the Persian items again after fb608a10 (M17, M19)",
+   "set": "60 sentences of prose from the Words door's pair database (core corpus fa-en.db), one word drawn in each, every earlier read's forms skipped",
+   "dictionaries": "own rebuilt (~/.cache/parseh-a087-dict3/owndb: Persian with M7 and M19, the others owndb-mix3, KeNet for Turkish), bilingual as core ships it, analyzer installed",
+   "seed": 1233,
+   "date": "2026-12-26",
+   "commit": "fb608a10",
+   "items": 60,
+   "paths": {
+    "reader": {
+     "established_wrong": 5,
+     "new_wrong": 5,
+     "new_right": 36,
+     "differ": 0,
+     "better": 0,
+     "same": 0,
+     "worse": 0,
+     "passes": true
+    },
+    "door": {
+     "established_wrong": 0,
+     "new_wrong": 1,
+     "differ": 19,
+     "better": 18,
+     "same": 0,
+     "worse": 1,
+     "present_not_first": {
+      "established": 2,
+      "new": 0
+     },
+     "items_judged_again_after_m17_m19": 2,
+     "passes": false
+    }
+   },
+   "door_sentence": {
+    "established_wrong": 10,
+    "new_wrong": 13,
+    "new_right": 25,
+    "differ": 17,
+    "better": 13,
+    "same": 1,
+    "worse": 3,
+    "passes": false
+   },
+   "passes": false,
+   "word": "off",
+   "unanswered_sample": {
+    "what": "the forms of the 2,000 the door answers with nothing, after round one's top 60, the next 30 by frequency, judged in the same blind file",
+    "items": 30,
+    "an_entry_exists": 27,
+    "rightly_none": 3
+   },
+   "checked": "every strict wrong and present-not-first item listed by word with both readers' verdicts, every 'an entry exists' item looked up in the sources Parseh has: tools/lookup/state/read-1233.md"
+  },
+  {
+   "what": "lost at the Dictionary door (tools/lookup/lost.py): a form the established lookup answers that the new one answers with nothing, or without a headword the established one gives; apart, a part of speech of a kept headword and a form row's grammar note left out",
+   "tool": "tools/lookup/lost.py",
+   "set": "the language's 2,000 running forms (the reach's)",
+   "dictionaries": "own rebuilt (~/.cache/parseh-a087-dict3/owndb), bilingual as core ships it, analyzer installed",
+   "commit": "5a6acd17",
+   "date": "2026-12-26",
+   "forms": 2000,
+   "answered": 1208,
+   "lost": 0,
+   "unfair": 0,
+   "fair": [],
+   "readings_lost": 0,
+   "notes_lost": 0
+  },
+  {
+   "what": "lost at the Dictionary door (tools/lookup/lost.py): a form the established lookup answers that the new one answers with nothing, or without a headword the established one gives",
+   "tool": "tools/lookup/lost.py",
+   "set": "the language's 2,000 running forms (the reach's)",
+   "dictionaries": "own rebuilt (~/.cache/parseh-a087-dict3/owndb), bilingual as core ships it, analyzer installed",
+   "analyzer": "installed",
+   "page": false,
+   "commit": "feb4abe5",
+   "date": "2026-12-26",
+   "forms": 2000,
+   "answered": 1210,
+   "lost": 0,
+   "unfair": 0,
+   "fair": []
+  },
+  {
+   "what": "lost for a DICTIONARY on the page (tools/lookup/lost.py --page, dictdoor.search): a form where the established page showed a dictionary's entry and the new page shows none of that dictionary",
+   "tool": "tools/lookup/lost.py",
+   "set": "the language's 2,000 running forms (the reach's)",
+   "dictionaries": "own rebuilt (~/.cache/parseh-a087-dict3/owndb), bilingual as core ships it, analyzer installed",
+   "analyzer": "installed",
+   "page": true,
+   "commit": "feb4abe5",
+   "date": "2026-12-26",
+   "forms": 2000,
+   "answered": 1210,
+   "lost": 40,
+   "unfair": 16,
+   "fair": [
+    {
+     "form": "نمی",
+     "class": "نمی typed alone: the negation's prefix, no word (M25)"
+    },
+    {
+     "form": "ببارد",
+     "class": "the established answer was wrong (a guess the new lookup no longer makes)"
+    },
+    {
+     "form": "همانند",
+     "class": "the established answer was wrong (a guess the new lookup no longer makes)"
+    },
+    {
+     "form": "نسبت",
+     "class": "the established answer was wrong (a guess the new lookup no longer makes)"
+    },
+    {
+     "form": "اناقش",
+     "class": "the established answer was wrong (a guess the new lookup no longer makes)"
+    },
+    {
+     "form": "اتاقش",
+     "class": "the established answer was wrong (a guess the new lookup no longer makes)"
+    },
+    {
+     "form": "شوروی",
+     "class": "the established answer was wrong (a guess the new lookup no longer makes)"
+    },
+    {
+     "form": "متنفرند",
+     "class": "the established answer was wrong (a guess the new lookup no longer makes)"
+    },
+    {
+     "form": "بقیه",
+     "class": "the established answer was wrong (a guess the new lookup no longer makes)"
+    },
+    {
+     "form": "برآیند",
+     "class": "the established answer was wrong (a guess the new lookup no longer makes)"
+    },
+    {
+     "form": "بشینم",
+     "class": "the established answer was wrong (a guess the new lookup no longer makes)"
+    },
+    {
+     "form": "ایده",
+     "class": "the established answer was wrong (a guess the new lookup no longer makes)"
+    },
+    {
+     "form": "شام",
+     "class": "the established answer was wrong (a guess the new lookup no longer makes)"
+    },
+    {
+     "form": "خوشوقتم",
+     "class": "the established answer was wrong (a guess the new lookup no longer makes)"
+    },
+    {
+     "form": "آسانتر",
+     "class": "the established answer was wrong (a guess the new lookup no longer makes)"
+    },
+    {
+     "form": "جنگید",
+     "class": "the established answer was wrong (a guess the new lookup no longer makes)"
+    },
+    {
+     "form": "باور",
+     "class": "the established answer was wrong (a guess the new lookup no longer makes)"
+    },
+    {
+     "form": "لندن",
+     "class": "the established answer was wrong (a guess the new lookup no longer makes)"
+    },
+    {
+     "form": "بشر",
+     "class": "the established answer was wrong (a guess the new lookup no longer makes)"
+    },
+    {
+     "form": "نمیدانم",
+     "class": "the established answer was wrong (a guess the new lookup no longer makes)"
+    },
+    {
+     "form": "میکشاند",
+     "class": "the established answer was wrong (a guess the new lookup no longer makes)"
+    },
+    {
+     "form": "راحتی",
+     "class": "the established answer was wrong (a guess the new lookup no longer makes)"
+    },
+    {
+     "form": "راحتتر",
+     "class": "the established answer was wrong (a guess the new lookup no longer makes)"
+    },
+    {
+     "form": "بسازید",
+     "class": "the established answer was wrong (a guess the new lookup no longer makes)"
+    }
+   ],
+   "by_source": {
+    "fa.wiktionary": 40
+   }
+  },
+  {
+   "what": "lost at the Dictionary door (tools/lookup/lost.py): a form the established lookup answers that the new one answers with nothing, or without a headword the established one gives",
+   "tool": "tools/lookup/lost.py",
+   "set": "the language's 2,000 running forms (the reach's)",
+   "dictionaries": "own rebuilt (~/.cache/parseh-a087-dict3/owndb), bilingual as core ships it, analyzer absent (a copy of the checkout without analysis/: analyzer.available is False)",
+   "analyzer": "absent",
+   "page": false,
+   "commit": "feb4abe5",
+   "date": "2026-12-26",
+   "forms": 2000,
+   "answered": 1210,
+   "lost": 0,
+   "unfair": 0,
+   "fair": []
+  },
+  {
+   "what": "lost for a DICTIONARY on the page (tools/lookup/lost.py --page, dictdoor.search): a form where the established page showed a dictionary's entry and the new page shows none of that dictionary",
+   "tool": "tools/lookup/lost.py",
+   "set": "the language's 2,000 running forms (the reach's)",
+   "dictionaries": "own rebuilt (~/.cache/parseh-a087-dict3/owndb), bilingual as core ships it, analyzer absent (a copy of the checkout without analysis/: analyzer.available is False)",
+   "analyzer": "absent",
+   "page": true,
+   "commit": "feb4abe5",
+   "date": "2026-12-26",
+   "forms": 2000,
+   "answered": 1210,
+   "lost": 39,
+   "unfair": 17,
+   "fair": [
+    {
+     "form": "نمی",
+     "class": "نمی typed alone: the negation's prefix, no word (M25)"
+    },
+    {
+     "form": "ببارد",
+     "class": "the established answer was wrong (a guess the new lookup no longer makes)"
+    },
+    {
+     "form": "همانند",
+     "class": "the established answer was wrong (a guess the new lookup no longer makes)"
+    },
+    {
+     "form": "نسبت",
+     "class": "the established answer was wrong (a guess the new lookup no longer makes)"
+    },
+    {
+     "form": "شوروی",
+     "class": "the established answer was wrong (a guess the new lookup no longer makes)"
+    },
+    {
+     "form": "ات",
+     "class": "the established answer was wrong (a guess the new lookup no longer makes)"
+    },
+    {
+     "form": "متنفرند",
+     "class": "the established answer was wrong (a guess the new lookup no longer makes)"
+    },
+    {
+     "form": "بقیه",
+     "class": "the established answer was wrong (a guess the new lookup no longer makes)"
+    },
+    {
+     "form": "برآیند",
+     "class": "the established answer was wrong (a guess the new lookup no longer makes)"
+    },
+    {
+     "form": "بشینم",
+     "class": "the established answer was wrong (a guess the new lookup no longer makes)"
+    },
+    {
+     "form": "ایده",
+     "class": "the established answer was wrong (a guess the new lookup no longer makes)"
+    },
+    {
+     "form": "شام",
+     "class": "the established answer was wrong (a guess the new lookup no longer makes)"
+    },
+    {
+     "form": "آسانتر",
+     "class": "the established answer was wrong (a guess the new lookup no longer makes)"
+    },
+    {
+     "form": "جنگید",
+     "class": "the established answer was wrong (a guess the new lookup no longer makes)"
+    },
+    {
+     "form": "باور",
+     "class": "the established answer was wrong (a guess the new lookup no longer makes)"
+    },
+    {
+     "form": "لندن",
+     "class": "the established answer was wrong (a guess the new lookup no longer makes)"
+    },
+    {
+     "form": "بشر",
+     "class": "the established answer was wrong (a guess the new lookup no longer makes)"
+    },
+    {
+     "form": "نمیدانم",
+     "class": "the established answer was wrong (a guess the new lookup no longer makes)"
+    },
+    {
+     "form": "میکشاند",
+     "class": "the established answer was wrong (a guess the new lookup no longer makes)"
+    },
+    {
+     "form": "راحتی",
+     "class": "the established answer was wrong (a guess the new lookup no longer makes)"
+    },
+    {
+     "form": "راحتتر",
+     "class": "the established answer was wrong (a guess the new lookup no longer makes)"
+    },
+    {
+     "form": "بسازید",
+     "class": "the established answer was wrong (a guess the new lookup no longer makes)"
+    }
+   ],
+   "by_source": {
+    "fa.wiktionary": 39
+   }
+  },
+  {
+   "what": "lost at the Dictionary door (tools/lookup/lost.py): a form the established lookup answers that the new one answers with nothing, or without a headword the established one gives",
+   "tool": "tools/lookup/lost.py",
+   "set": "the language's 2,000 running forms (the reach's)",
+   "dictionaries": "own rebuilt (~/.cache/parseh-a087-dict3/owndb), bilingual as core ships it, analyzer installed",
+   "analyzer": "installed",
+   "page": false,
+   "commit": "c5d30ae3",
+   "date": "2026-12-26",
+   "forms": 2000,
+   "answered": 1210,
+   "lost": 0,
+   "unfair": 0,
+   "fair": []
+  },
+  {
+   "what": "lost for a DICTIONARY on the page (tools/lookup/lost.py --page, dictdoor.search): a form where the established page showed a dictionary's entry and the new page shows none of that dictionary",
+   "tool": "tools/lookup/lost.py",
+   "set": "the language's 2,000 running forms (the reach's)",
+   "dictionaries": "own rebuilt (~/.cache/parseh-a087-dict3/owndb), bilingual as core ships it, analyzer installed",
+   "analyzer": "installed",
+   "page": true,
+   "commit": "c5d30ae3",
+   "date": "2026-12-26",
+   "forms": 2000,
+   "answered": 1210,
+   "lost": 37,
+   "unfair": 13,
+   "fair": [
+    {
+     "form": "نمی",
+     "class": "نمی typed alone: the negation's prefix, no word (M25)"
+    },
+    {
+     "form": "ببارد",
+     "class": "the established answer was wrong (a guess the new lookup no longer makes)"
+    },
+    {
+     "form": "همانند",
+     "class": "the established answer was wrong (a guess the new lookup no longer makes)"
+    },
+    {
+     "form": "نسبت",
+     "class": "the established answer was wrong (a guess the new lookup no longer makes)"
+    },
+    {
+     "form": "اناقش",
+     "class": "the established answer was wrong (a guess the new lookup no longer makes)"
+    },
+    {
+     "form": "اتاقش",
+     "class": "the established answer was wrong (a guess the new lookup no longer makes)"
+    },
+    {
+     "form": "شوروی",
+     "class": "the established answer was wrong (a guess the new lookup no longer makes)"
+    },
+    {
+     "form": "متنفرند",
+     "class": "the established answer was wrong (a guess the new lookup no longer makes)"
+    },
+    {
+     "form": "بقیه",
+     "class": "the established answer was wrong (a guess the new lookup no longer makes)"
+    },
+    {
+     "form": "برآیند",
+     "class": "the established answer was wrong (a guess the new lookup no longer makes)"
+    },
+    {
+     "form": "بشینم",
+     "class": "the established answer was wrong (a guess the new lookup no longer makes)"
+    },
+    {
+     "form": "ایده",
+     "class": "the established answer was wrong (a guess the new lookup no longer makes)"
+    },
+    {
+     "form": "شام",
+     "class": "the established answer was wrong (a guess the new lookup no longer makes)"
+    },
+    {
+     "form": "خوشوقتم",
+     "class": "the established answer was wrong (a guess the new lookup no longer makes)"
+    },
+    {
+     "form": "آسانتر",
+     "class": "the established answer was wrong (a guess the new lookup no longer makes)"
+    },
+    {
+     "form": "جنگید",
+     "class": "the established answer was wrong (a guess the new lookup no longer makes)"
+    },
+    {
+     "form": "باور",
+     "class": "the established answer was wrong (a guess the new lookup no longer makes)"
+    },
+    {
+     "form": "لندن",
+     "class": "the established answer was wrong (a guess the new lookup no longer makes)"
+    },
+    {
+     "form": "بشر",
+     "class": "the established answer was wrong (a guess the new lookup no longer makes)"
+    },
+    {
+     "form": "نمیدانم",
+     "class": "the established answer was wrong (a guess the new lookup no longer makes)"
+    },
+    {
+     "form": "میکشاند",
+     "class": "the established answer was wrong (a guess the new lookup no longer makes)"
+    },
+    {
+     "form": "راحتی",
+     "class": "the established answer was wrong (a guess the new lookup no longer makes)"
+    },
+    {
+     "form": "راحتتر",
+     "class": "the established answer was wrong (a guess the new lookup no longer makes)"
+    },
+    {
+     "form": "بسازید",
+     "class": "the established answer was wrong (a guess the new lookup no longer makes)"
+    }
+   ],
+   "by_source": {
+    "fa.wiktionary": 37
+   }
+  },
+  {
+   "what": "lost at the Dictionary door (tools/lookup/lost.py): a form the established lookup answers that the new one answers with nothing, or without a headword the established one gives",
+   "tool": "tools/lookup/lost.py",
+   "set": "the language's 2,000 running forms (the reach's)",
+   "dictionaries": "own rebuilt (~/.cache/parseh-a087-dict3/owndb), bilingual as core ships it, analyzer absent (a copy of the checkout without analysis/: analyzer.available is False)",
+   "analyzer": "absent",
+   "page": false,
+   "commit": "c5d30ae3",
+   "date": "2026-12-26",
+   "forms": 2000,
+   "answered": 1210,
+   "lost": 0,
+   "unfair": 0,
+   "fair": []
+  },
+  {
+   "what": "lost for a DICTIONARY on the page (tools/lookup/lost.py --page, dictdoor.search): a form where the established page showed a dictionary's entry and the new page shows none of that dictionary",
+   "tool": "tools/lookup/lost.py",
+   "set": "the language's 2,000 running forms (the reach's)",
+   "dictionaries": "own rebuilt (~/.cache/parseh-a087-dict3/owndb), bilingual as core ships it, analyzer absent (a copy of the checkout without analysis/: analyzer.available is False)",
+   "analyzer": "absent",
+   "page": true,
+   "commit": "c5d30ae3",
+   "date": "2026-12-26",
+   "forms": 2000,
+   "answered": 1210,
+   "lost": 35,
+   "unfair": 13,
+   "fair": [
+    {
+     "form": "نمی",
+     "class": "نمی typed alone: the negation's prefix, no word (M25)"
+    },
+    {
+     "form": "ببارد",
+     "class": "the established answer was wrong (a guess the new lookup no longer makes)"
+    },
+    {
+     "form": "همانند",
+     "class": "the established answer was wrong (a guess the new lookup no longer makes)"
+    },
+    {
+     "form": "نسبت",
+     "class": "the established answer was wrong (a guess the new lookup no longer makes)"
+    },
+    {
+     "form": "شوروی",
+     "class": "the established answer was wrong (a guess the new lookup no longer makes)"
+    },
+    {
+     "form": "ات",
+     "class": "the established answer was wrong (a guess the new lookup no longer makes)"
+    },
+    {
+     "form": "متنفرند",
+     "class": "the established answer was wrong (a guess the new lookup no longer makes)"
+    },
+    {
+     "form": "بقیه",
+     "class": "the established answer was wrong (a guess the new lookup no longer makes)"
+    },
+    {
+     "form": "برآیند",
+     "class": "the established answer was wrong (a guess the new lookup no longer makes)"
+    },
+    {
+     "form": "بشینم",
+     "class": "the established answer was wrong (a guess the new lookup no longer makes)"
+    },
+    {
+     "form": "ایده",
+     "class": "the established answer was wrong (a guess the new lookup no longer makes)"
+    },
+    {
+     "form": "شام",
+     "class": "the established answer was wrong (a guess the new lookup no longer makes)"
+    },
+    {
+     "form": "آسانتر",
+     "class": "the established answer was wrong (a guess the new lookup no longer makes)"
+    },
+    {
+     "form": "جنگید",
+     "class": "the established answer was wrong (a guess the new lookup no longer makes)"
+    },
+    {
+     "form": "باور",
+     "class": "the established answer was wrong (a guess the new lookup no longer makes)"
+    },
+    {
+     "form": "لندن",
+     "class": "the established answer was wrong (a guess the new lookup no longer makes)"
+    },
+    {
+     "form": "بشر",
+     "class": "the established answer was wrong (a guess the new lookup no longer makes)"
+    },
+    {
+     "form": "نمیدانم",
+     "class": "the established answer was wrong (a guess the new lookup no longer makes)"
+    },
+    {
+     "form": "میکشاند",
+     "class": "the established answer was wrong (a guess the new lookup no longer makes)"
+    },
+    {
+     "form": "راحتی",
+     "class": "the established answer was wrong (a guess the new lookup no longer makes)"
+    },
+    {
+     "form": "راحتتر",
+     "class": "the established answer was wrong (a guess the new lookup no longer makes)"
+    },
+    {
+     "form": "بسازید",
+     "class": "the established answer was wrong (a guess the new lookup no longer makes)"
+    }
+   ],
+   "by_source": {
+    "fa.wiktionary": 35
+   }
   }
  ],
  "mends": [
@@ -271,6 +845,101 @@
    "what": "M6: a word typed alone at the door loses no reading (the analyzer's guess on the bare word orders, never removes)",
    "commit": "88c8200f",
    "measured": "tools/lookup/lost.py on the 2,000 forms: lost 0 in all eleven (before: fr 89, es 157, it 72, ca 42, de 45, tr 3 forms lost a headword); readings of a kept headword lost: 0; a form row's grammar note kept at 885b6efa (French: 17 forms lost one before, 0 after; all eleven 0)"
+  },
+  {
+   "what": "M7 (round one of the owner's order of 2026-12-25 evening): Persian Wiktionary pages whose definitions stand outside their Persian part (Moin's lines under another language's heading, a page with no language heading) read whole; a sense that is no definition dropped (gloss_drop)",
+   "commit": "47ba8264",
+   "measured": "the 2,000 forms: unanswered 246 -> 219, 41 moved, all checked; lost 0"
+  },
+  {
+   "what": "M10 (round one of the owner's order of 2026-12-25 evening): Persian (rules' form_before_spelling): where the own source holds a form only through a spelling that changes it, the word the bilingual dictionary says the form as written is a form of first (اون -> آن before آون)",
+   "commit": "6a0a8ca4",
+   "measured": "the 2,000 forms: Persian 6 first entries moved, all better; Arabic off (its unvowelled spelling is the word as written); lost 0"
+  },
+  {
+   "what": "M17 (round one of the owner's order of 2026-12-25 evening): the door's order: a spelling of marks alone before one that changes a letter (اما: امّا before آما)",
+   "commit": "84d18e2c",
+   "measured": "the 2,000 forms: Persian 2 first entries better, Arabic 21 moved (11 clearly better, 2 or 3 worse); lost 0"
+  },
+  {
+   "what": "M19 (round one of the owner's order of 2026-12-25 evening): Persian Wiktionary: a bold line that vowels the title less its last letter is no headword (تُ on تو, بِ on به)",
+   "commit": "fb608a10",
+   "measured": "the 2,000 forms: Persian 5 first entries better (تو the pronoun, به); Catalan, Arabic, Hindi rebuilt: no entry differs; lost 0"
+  },
+  {
+   "what": "M20 (round one of the owner's order of 2026-12-25 evening): Persian -تر and -ترین off an adjective or an adverb only (جتر is no comparative of ج)",
+   "commit": "5a6acd17",
+   "measured": "the 2,000 forms: Persian 4 moved (2 better, 1 worse, 1 wrong before and after); lost 0"
+  },
+  {
+   "what": "M23 (round three): Persian Wiktionary, a line of synonyms under a part of speech with no numbered definition (wikiparse synonym_lines)",
+   "commit": "dc1ae974",
+   "measured": "the 2,000 forms: عزیز, عدد answered; unanswered 221 -> 219; lost 0"
+  },
+  {
+   "what": "M25: a word the language writes apart from the next (join_next: نمی) is never peeled",
+   "commit": "13586305",
+   "measured": "نمی 220 occurrences: نم -> no answer; lost 0"
+  },
+  {
+   "what": "M28/M28b: a word of the bilingual dictionary answers through the analyzer's lemma where their bilingual senses share a word (چیزی چیز, بعدی بعد, کلیدی کلید)",
+   "commit": "13e4971d 3247a5fa",
+   "measured": "8 move, all from no answer to the right lemma; unanswered 220 -> 212; lost 0"
+  },
+  {
+   "what": "M29: Persian typed with the Arabic ي ك read in its own letters before any step",
+   "commit": "48d66534",
+   "measured": "2,000 forms: nothing moves (written in Persian letters); the page sample of seed 1234: 9 of 60 so typed; lost 0"
+  },
+  {
+   "what": "M30: the spoken pass's reading (lib/spoken.py) as the Wiktionary's last step, its guesses refused by data",
+   "commit": "0c6d2c5d",
+   "measured": "21 move, all from no answer (اینکه این که 59, مگه مگر, چطوره چطور); unanswered 212 -> 191; lost 0"
+  },
+  {
+   "what": "M32: the adverbial ending -انه",
+   "commit": "4309d807",
+   "measured": "5 move, all better; unanswered 191 -> 188; lost 0"
+  },
+  {
+   "what": "The Dictionary door runs no temporary way of its own under the new lookup (round three, point 5)",
+   "commit": "91ecf84d",
+   "measured": "the read of the PAGE, seed 1234, in tools/lookup/state/read-page-1234.md"
+  },
+  {
+   "what": "M33 (round four): an analyzer lemma that meets no entry, reduced by the language's derivational endings (rules' lemma_reduce)",
+   "commit": "a9ecb01a",
+   "measured": "nothing moves; lost 0"
+  },
+  {
+   "what": "M34 (round four): a typed form cleaned of what is not a letter at its edges, where nothing answers it as typed (rules' edge_keep keeps the apostrophe)",
+   "commit": "ab12d327",
+   "measured": "nothing else moves; lost 0"
+  },
+  {
+   "what": "M35 (round four): an abbreviation's plural, its stem in capitals an all-capital abbreviation's headword (rules' abbrev_plural)",
+   "commit": "6c961fe8",
+   "measured": "nothing moves; lost 0"
+  },
+  {
+   "what": "M36/M36b/M36c (round four): a form row typed without its accents (lib/letters.py accented_forms; Turkish i s c g o u for ı ş ç ğ ö ü), the own rows then the bilingual dictionary's",
+   "commit": "8eeb6234, 7cdf1229, 25b9ccd5",
+   "measured": "nothing moves; lost 0"
+  },
+  {
+   "what": "M37 (round four): a word typed without its edge mark: an abbreviation's full stop (dra: dra.), an elision's apostrophe (dell: dell')",
+   "commit": "c4cdf89b",
+   "measured": "nothing moves; lost 0"
+  },
+  {
+   "what": "M38 (round four): a verb with its enclitics, where nothing else answers (rules' enclitics)",
+   "commit": "9fa47236",
+   "measured": "nothing moves; lost 0"
+  },
+  {
+   "what": "M39 (round four): a bold line that is no spelling of the page leaves the entry the page's word (the Persian own dictionary REBUILT)",
+   "commit": "e6c490b3",
+   "measured": "21 entries renamed (آوردن was «می ایستد»); the 2,000: بیاورم, بیاورید, میآورند آوردن; page 1234: بياريم آوردن first; lost 0"
   }
  ],
  "open": [
@@ -285,6 +954,10 @@
   {
    "cause": "the glossing's lemma or sense on the page (a0.8.8's first item)",
    "example": "نسب -> نصب, دار -> داشتن"
+  },
+  {
+   "cause": "the page per dictionary, at c5d30ae3 (after M49): 13 real losses with the analyzer, 13 without (آمریکاییهای too, چیست reached). Mostly the stop rule where the bilingual's senses share no word with the base (M49's guard), and Persian Wiktionary's parts of speech (باید, رفتار tagged adj; M45 and the adjective copula as data were measured and refused)",
+   "example": "نباید باید, رفتارهای رفتار, بخاطر خاطر, نترس ترسیدن, برابراند برابر, بیکاری بی کار, جهانی جهان, متنفریم متنفر"
   }
  ],
  "next": "off, the lookup closed for a0.8.7; the row is the owner's to decide (the coordinator puts it to him): on the door's path, typed alone, strict wrong 3 -> 4 (the one more: پدرم -> پدِر, one reader), among the 20 answers that differ 19 better, 0 worse; beside it, judged against the sentence, wrong 11 -> 10, 16 better, 0 worse; the reader's path 5 -> 5, nothing differs. A person may choose the new lookup in Settings.",
@@ -294,6 +967,9 @@
   1227,
   1228,
   1231,
-  1232
+  1232,
+  1233,
+  "1234 (page)",
+  "1233 (page, round four)"
  ]
 }

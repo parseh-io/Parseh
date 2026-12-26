@@ -52,6 +52,7 @@ import gzip
 import hashlib
 import io
 import contextlib
+import contextvars
 import json
 import os
 import re
@@ -124,9 +125,63 @@ _BILINGUAL_OWN = {"en": {"key": "bilingual", "name": "English Wiktionary", "form
                                     "home": "https://kaikki.org/dictionary/English/", "licence": "CC BY-SA 4.0"}}}
 
 
-def _all(code):
-    """Every source of `code`: those it declares, then the bilingual dictionary where it is the language's own."""
-    return _declared(code) + ([_BILINGUAL_OWN[code]] if code in _BILINGUAL_OWN else [])
+# THE BILINGUAL DICTIONARY AS A DICTIONARY OF ITS OWN AT THE DOOR (the owner, 2026-12-26: "Yes, show it"; the
+# dictdoor lane builds the section, this file and lib/resolve.py the finding).  For every language whose dict/<code>.db
+# is installed, and for each of its varieties' files (dict/ar.egy.db), the door may ask for that file as one more
+# source after the declared ones: format "bilingual", key "bilingual" (a variety's "bilingual-<variety>"), read as
+# English's own is.  ONLY a caller that says bilingual=True gets it (sources, entries, units, starting): every other
+# caller -- the glossing, the packs, the units lane -- sees the declared sources exactly as before.  Within such a
+# call the flag holds for everything it reaches (_all through _open, resolve's own sources), by a context variable.
+_WITH_BILINGUAL = contextvars.ContextVar("owndict_with_bilingual", default=False)
+
+
+@contextlib.contextmanager
+def _bilingual_too(on):
+    tok = _WITH_BILINGUAL.set(bool(on) or _WITH_BILINGUAL.get())
+    try:
+        yield
+    finally:
+        _WITH_BILINGUAL.reset(tok)
+
+
+def _bilingual_sources(code):
+    """The language's bilingual dictionary, and each of its varieties', as door sources: [] for English (its own is
+    _BILINGUAL_OWN already) and for a language with no such file installed."""
+    if code in _BILINGUAL_OWN or code not in languages.LANGS:
+        return []
+    import getdict
+    import lookup
+    L = languages.LANGS[code]
+    out = []
+    for key, LV, name in [("bilingual", L, L.name)] + [
+            ("bilingual-%s" % v["key"], L.with_variety(v["key"]), v.get("name") or v["key"]) for v in L.varieties]:
+        f = code if key == "bilingual" else "%s.%s" % (code, key[len("bilingual-"):])
+        if not os.path.isfile(_bilingual_path(f)):
+            continue
+        try:
+            home = getdict.home_for(LV)
+        except Exception:        # noqa: BLE001  a credit without its page is still the credit
+            home = ""
+        out.append({"key": key, "file": f, "format": "bilingual", "name": "English Wiktionary: %s" % name,
+                    "what": "%s words explained in English" % name,
+                    "credit": {"by": getdict.SOURCE, "home": home, "licence": getdict.LICENCE}})
+    return out
+
+
+def _bilingual_path(f):
+    """The bilingual dictionary's own file, where Reading help keeps it (lib/lookup.py's DICT_DIR): dict/fa.db, a
+    variety's dict/ar.egy.db.  The same folder as the own sources' in Parseh; a tool may point them apart."""
+    import lookup
+    return os.path.join(lookup.DICT_DIR, "%s.db" % f)
+
+
+def _all(code, bilingual=None):
+    """Every source of `code`: those it declares, then the bilingual dictionary where it is the language's own; with
+    bilingual (or within a call that said bilingual=True), the bilingual dictionary of any other language too."""
+    if bilingual is None:
+        bilingual = _WITH_BILINGUAL.get()
+    return _declared(code) + ([_BILINGUAL_OWN[code]] if code in _BILINGUAL_OWN else []) + \
+        (_bilingual_sources(code) if bilingual else [])
 
 
 def fetched(code):
@@ -134,13 +189,14 @@ def fetched(code):
     return [x for x in sources(code) if x.get("format") != "bilingual"]
 
 
-def sources(code):
+def sources(code, bilingual=False):
     """The dictionaries in its own language `code` can have, as declared ([] for a language with none yet), each
     with the contract's {"id" ("fa.wiktionary"), "name", "licence", "url", "pages", "entries", "yield"} -- pages,
     entries and yield those of the installed file (0, 0, {} where it is not here) -- beside what lib/languages.json
-    declares of it ("key", "format", "revision", "credit", ...)."""
+    declares of it ("key", "format", "revision", "credit", ...).  bilingual: the language's bilingual dictionary
+    too, as the door shows it (_bilingual_sources)."""
     out = []
-    for x in _all(code):
+    for x in (_all(code, True) if bilingual else _all(code)):
         y = dict(x, id="%s.%s" % (code, x["key"]), licence=(x.get("credit") or {}).get("licence", ""),
                  url=x.get("url") or (x.get("credit") or {}).get("home", ""), pages=0, entries=0)
         y["yield"] = {}
@@ -164,7 +220,7 @@ def declared(key):
     """(the language's code, its source) for a page key "fa.wiktionary" -- or "fa", its first source -- or
     (code, None)."""
     code, _, name = (key or "").partition(".")
-    for x in _all(code):
+    for x in (_all(code, True) if name.startswith("bilingual") else _all(code)):
         if not name or x["key"] == name:
             return code, x
     return code, None
@@ -199,7 +255,7 @@ def _dict_dir():
 def path_for(key):
     code, x = declared(key)
     if (x or {}).get("format") == "bilingual":
-        return os.path.join(_dict_dir(), "%s.db" % code)
+        return _bilingual_path(x.get("file") or code)
     return os.path.join(_dict_dir(), "%s.own.%s.db" % (code, (x or {}).get("key", "")))
 
 
@@ -1120,10 +1176,10 @@ def _prons(c, eid):
     return list(got[2].get(eid, ()))
 
 
-def _open(code):
-    """[(source, connection)] of every installed source of `code`, in the order declared."""
+def _open(code, bilingual=None):
+    """[(source, connection)] of every installed source of `code`, in the order declared (bilingual as in _all)."""
     out = []
-    for x in _all(code):
+    for x in (_all(code) if bilingual is None else _all(code, bilingual)):
         c = _conn(path_for("%s.%s" % (code, x["key"])))
         if c is not None:
             out.append((x, c))
@@ -1252,7 +1308,25 @@ def _usual_order(es, word):
     return out
 
 
-def entries(code, word, *, via_forms=True, usual_first=False, quoted=False, token=None):
+def entries(code, word, *, via_forms=True, usual_first=False, quoted=False, token=None, bilingual=False):
+    """See _entries_of; bilingual: the language's bilingual dictionary as one more source, after the declared ones
+    (the Dictionary door's alone), its entries in its source's place, ids "<code>.bilingual:<row>"."""
+    own = _entries_of(code, word, via_forms=via_forms, usual_first=usual_first, quoted=quoted, token=token)
+    if not bilingual:
+        return own
+    # the declared sources' entries exactly as without the flag (an order made over the whole list would move them),
+    # then the bilingual dictionary's, found by the same resolver with it among the sources
+    with _bilingual_too(True):
+        bil = [e for e in _entries_of(code, word, via_forms=via_forms, usual_first=usual_first, quoted=quoted,
+                                      token=token) if _is_bilingual_door_source(code, e.get("source"))]
+    return own + bil
+
+
+def _is_bilingual_door_source(code, src):
+    return any("%s.%s" % (code, x["key"]) == src for x in _bilingual_sources(code))
+
+
+def _entries_of(code, word, *, via_forms=True, usual_first=False, quoted=False, token=None):
     """WHAT THE LANGUAGE'S OWN DICTIONARIES SAY OF `word`: [Entry] whose headword folds to `word`; where none, those
     of the page it redirects to; then, with via_forms, the lemmas `word` is a written form of.  Each carries `via`
     ("" : the word itself; "redirect"; "form", with `of` naming the lemma and `tags` the form's).  Every installed
@@ -1372,14 +1446,15 @@ def _form_heads(c, lemma):
 
 
 def entry(code, eid, *, usual_first=False):
-    """The Entry of id "fa.wiktionary:1234" (as entries and multiword give it), or None; usual_first as in entries."""
+    """The Entry of id "fa.wiktionary:1234" (as entries and multiword give it), or None; usual_first as in entries.
+    An id of the bilingual dictionary read as a door source ("fa.bilingual:12") is read too."""
     if usual_first:
         return _usual_first(entry(code, eid))
     src, _, row = (eid or "").rpartition(":")
     c_, _, key = src.partition(".")
     if not row.isdigit() or c_ not in (code, code.split("-")[0]):
         return None
-    for x, c in _open(c_):
+    for x, c in _open(c_, key.startswith("bilingual") or None):
         if x["key"] == key and x.get("format") == "bilingual":
             r = c.execute("SELECT %s FROM entry WHERE id = ?" % _BI_COLS, (int(row),)).fetchone()
             return dict(_bi_entry(c, r, c_, x), via="") if r else None
@@ -1416,7 +1491,18 @@ def multiword(code):
             yield _id(code, x, eid), word, kind
 
 
-def starting(code, text, limit=20):
+def starting(code, text, limit=20, bilingual=False):
+    """See _starting_of; bilingual as in entries."""
+    own = _starting_of(code, text, limit)
+    if not bilingual:
+        return own
+    # the declared sources' headwords as without the flag, then the bilingual dictionary's (at most `limit`)
+    with _bilingual_too(True):
+        return own + [x for x in _starting_of(code, text, limit * 2 + len(own))
+                      if _is_bilingual_door_source(code, x.get("source"))][:limit]
+
+
+def _starting_of(code, text, limit=20):
     """The headwords whose folded form begins with `text` folded (the Dictionary door's search), over every installed
     source in the order declared, shortest first (among a window of the index's first matches): [{"id", "headword", "kind", "pos", "source"}], at most `limit`.  A
     source read as bilingual (format "bilingual") is matched on its headword as written."""
@@ -1448,7 +1534,14 @@ def starting(code, text, limit=20):
     return [t[4] for t in got[:limit]]
 
 
-def units(code, word):
+def units(code, word, bilingual=False):
+    """See _units_of; bilingual as in entries (the bilingual dictionary's file has no index of words: it adds
+    nothing here, multiword() lists its entries of several words)."""
+    with _bilingual_too(bilingual):
+        return _units_of(code, word)
+
+
+def _units_of(code, word):
     """Every entry of more than one word that holds `word` (folded), in every installed source: [{"id", "headword",
     "kind", "pos", "n" (where the word stands in it), "source"}]."""
     out = []

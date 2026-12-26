@@ -34,6 +34,7 @@ step 1 puts around the loop of browser suites (tests/configguard.py save and
 check): a look at what changed, where this is a look at what was written.
 """
 import ast
+import re
 import tempfile
 import unittest
 from pathlib import Path
@@ -238,10 +239,85 @@ def serving_scripts(tests=TESTS):
         serving |= more
 
 
+# A STORE POINTED BY THE VARIABLE ITS MODULE READS AT IMPORT (lib/glosslexicon.py, lib/glosscorpus.py:
+# `LEXICON_DIR = os.environ.get("PARSEH_LEXICON_DIR") or ...`): a program that sets the variable before it imports
+# them has pointed both.  tests/lib/server.mjs sets it for every harness FILE it starts; a program a suite spawns
+# itself inherits nothing of it.
+BY_VARIABLE = {"PARSEH_LEXICON_DIR": {("glosslexicon", "LEXICON_DIR"), ("glosscorpus", "LEXICON_DIR")}}
+
+
+def by_variable(source):
+    """The stores a program points by setting their variable: `os.environ["X"] = ...`, `os.environ.setdefault("X",
+    ...)`, `os.environ.update(X=...)` -> {(module, NAME)}."""
+    names = set()
+    for node in ast.walk(ast.parse(source)):
+        if isinstance(node, ast.Assign):
+            for t in node.targets:
+                if (isinstance(t, ast.Subscript) and isinstance(t.value, ast.Attribute) and t.value.attr == "environ"
+                        and isinstance(t.slice, ast.Constant)):
+                    names.add(t.slice.value)
+        elif (isinstance(node, ast.Call) and isinstance(node.func, ast.Attribute)
+              and isinstance(node.func.value, ast.Attribute) and node.func.value.attr == "environ"):
+            if node.func.attr == "setdefault" and node.args and isinstance(node.args[0], ast.Constant):
+                names.add(node.args[0].value)
+            elif node.func.attr == "update":
+                names |= {k.arg for k in node.keywords if k.arg}
+    return set().union(*(BY_VARIABLE.get(n, set()) for n in names))
+
+
+def points_all(source):
+    """Does the script call tests/lib/stores.py's point(), which points every store of stores_of()?"""
+    if not imports(source, "stores"):
+        return False
+    return any(isinstance(n, ast.Call) and isinstance(n.func, ast.Attribute) and n.func.attr == "point"
+               and isinstance(n.func.value, ast.Name) and n.func.value.id == "stores" for n in ast.walk(ast.parse(source)))
+
+
 def missing_from(source, stores):
     """What a script has not pointed elsewhere -> ["module.NAME", ...]."""
-    got = redirected(source)
+    if points_all(source):
+        return []
+    got = redirected(source) | by_variable(source)
     return sorted("%s.%s" % pair for pair in stores if pair not in got)
+
+
+# PROGRAMS INSIDE THE SUITES (a0.8.7): a browser suite (tests/*.mjs) may keep the Python that starts serve.py in a
+# template literal and spawn it itself (`const SERVE = String.raw\`...\``): a harness as much as a file of HARNESSES,
+# that no list names.  The release run of a0.8.7 found three of them writing the checkout (tests/gloss_llm_book.mjs
+# and tests/analysis_drive.mjs config/glosspace.json, tests/fa_colloquial_panel.mjs lexicon/fa-en.db).  They are
+# FOUND, by what they do: a program that imports serve or assigns serve.ROOT.
+_TEMPLATE = re.compile(r"(?:(?:const|let|var)\s+([A-Za-z_$][\w$]*)\s*=\s*)?(?:String\.raw)?`((?:[^`\\]|\\.)*)`", re.S)
+_SERVES = re.compile(r"^\s*(?:import\s+(?:[\w.]+\s*,\s*)*serve\b|from\s+serve\s+import|serve\.ROOT\s*=)", re.M)
+
+
+def _parse_program(text):
+    """A template literal's text as Python, its `${...}` stand-ins replaced by a name -> ast or None."""
+    try:
+        return ast.parse(re.sub(r"\$\{[^}]*\}", "_js_", text))
+    except (SyntaxError, ValueError):
+        return None
+
+
+def serving_programs(tests=TESTS):
+    """Every Python program a browser suite keeps in a template literal and that starts the server -> [(where,
+    text or None)], where = "file.mjs NAME" (or "file.mjs line N"); text None: it looks like one (it says `import
+    serve` or `serve.ROOT =` at the start of a line) and does not parse as Python."""
+    found = []
+    for path in sorted(list(Path(tests).glob("*.mjs")) + list(Path(tests).glob("lib/*.mjs"))):
+        js = path.read_text(encoding="utf-8")
+        for m in _TEMPLATE.finditer(js):
+            body = m.group(2)
+            if not _SERVES.search(body):
+                continue
+            where = "%s %s" % (path.relative_to(tests), m.group(1) or "line %d" % (js.count("\n", 0, m.start()) + 1))
+            tree = _parse_program(body)
+            if tree is None:
+                found.append((where, None))
+                continue
+            serves = imports(ast.unparse(tree), "serve") or ("serve", "ROOT") in redirected(ast.unparse(tree))
+            if serves:
+                found.append((where, ast.unparse(tree)))
+    return found
 
 
 class TheStoresAreFound(unittest.TestCase):
@@ -291,6 +367,27 @@ class TheHarnesses(unittest.TestCase):
                 self.assertNotIn(how, seen, "tests/%s hands the serving round in a circle: %s" % (name, " -> ".join(seen + [how])))
                 seen.append(how)
                 how = HARNESSES[how]
+
+
+class TheProgramsInTheSuites(unittest.TestCase):
+    def test_the_search_finds_the_programs_that_serve(self):
+        # a search that found nothing would pass every suite for good: held to three known to start serve.py
+        where = [w for w, _ in serving_programs()]
+        for known in ("gloss_llm_book.mjs SERVE", "analysis_drive.mjs SERVE", "fa_colloquial_panel.mjs SERVE"):
+            self.assertIn(known, where, "%s starts serve.py and the search did not find it" % known)
+
+    def test_a_program_in_a_suite_that_serves_points_every_store_at_its_temporary_tree(self):
+        stores = stores_of()
+        said = []
+        for where, text in serving_programs():
+            if text is None:
+                said.append("tests/%s looks like a program that starts serve.py and is not Python this check can read"
+                            % where)
+                continue
+            lacks = missing_from(text, stores)
+            if lacks:
+                said.append("tests/%s starts serve.py and does not point %s at its temporary tree" % (where, ", ".join(lacks)))
+        self.assertEqual(said, [], "\n".join(said))
 
 
 class TheCheckItself(unittest.TestCase):
@@ -357,6 +454,74 @@ def serve_it(tmp):
         self.assertEqual(redirected(redirecting_source("boot.py", "redirects in SERVE_BOOT", tests)), {("prefs", "STORE")})
         self.assertEqual(program_in((Path(tests) / "boot.py").read_text(encoding="utf-8"), "NOT_THERE"), "",
                          "a constant that is not there says nothing")
+
+    def test_a_program_in_a_suite_is_found_by_what_it_does(self):
+        tests = self.lib({
+            "a.mjs": "const SERVE = String.raw`\nimport sys\nimport prefs, serve\nprefs.STORE = 'x'\nserve.main()\n`;\n"
+                     "const ROOTED = `\nimport serve as s\nserve.ROOT = '${tmp}'\n`;\n"
+                     "const BUILD = String.raw`\nimport books\nbooks.make()\n`;\n"          # serves nothing
+                     "const PROSE = 'import serve';\n"                                      # not a template
+                     "const BROKEN = String.raw`\nimport serve\nif x\n`;\n",             # says it and is no Python
+        })
+        got = dict(serving_programs(tests))
+        self.assertEqual(sorted(got), ["a.mjs BROKEN", "a.mjs ROOTED", "a.mjs SERVE"])
+        self.assertIsNone(got["a.mjs BROKEN"])
+        self.assertEqual(missing_from(got["a.mjs SERVE"], {("prefs", "STORE"), ("network", "STORE")}), ["network.STORE"])
+
+    def test_a_call_to_the_shared_helper_points_every_store(self):
+        stores = {("prefs", "STORE"), ("glossjob", "PACE_STORE")}
+        self.assertEqual(missing_from("import stores\nstores.point(tmp)\n", stores), [])
+        self.assertEqual(missing_from("import stores\n", stores), ["glossjob.PACE_STORE", "prefs.STORE"], "imported, not called")
+        self.assertEqual(missing_from("point(tmp)\n", stores), ["glossjob.PACE_STORE", "prefs.STORE"], "another point()")
+
+    def test_the_shared_helper_points_every_store_at_the_tree_and_none_at_the_checkout(self):
+        # driven: tests/lib/stores.py in a child of its own, then every store read back from its module, glossjob
+        # (which serve.py imports only on a request) among them
+        import json
+        import subprocess
+        import sys
+        with tempfile.TemporaryDirectory() as td:
+            code = ("import sys, json, importlib; sys.path.insert(0, %r); import stores; done = stores.point(%r)\n"
+                    "got = {k: str(getattr(importlib.import_module(k.split('.')[0]), k.split('.')[1])) for k in done}\n"
+                    "import os; print(json.dumps([got, os.environ['PARSEH_LEXICON_DIR']]))" % (str(TESTS / "lib"), td))
+            # the child as a fresh program runs it, outside the runner's sandbox: there tests/sandboxsite has already
+            # moved every store out of the checkout, and the helper rightly leaves a store that is already outside
+            env = {k: v for k, v in __import__("os").environ.items()
+                   if k not in ("PARSEH_LEXICON_DIR", "PARSEH_SANDBOX", "PARSEH_SANDBOX_TRACKED", "PYTHONPATH")}
+            r = subprocess.run([sys.executable, "-c", code], cwd=str(ROOT), capture_output=True, text=True, env=env, timeout=120)
+            self.assertEqual(r.returncode, 0, r.stderr)
+            got, lexicon = json.loads(r.stdout.strip().splitlines()[-1])
+            wanted = {"%s.%s" % p for p in stores_of()}
+            self.assertEqual(set(got), wanted, "every store found is pointed")
+            for k, v in got.items():
+                self.assertTrue(v.startswith(td + "/"), "%s = %s, not in the tree" % (k, v))
+            self.assertEqual(got["glossjob.PACE_STORE"], td + "/config/glosspace.json")
+            self.assertEqual(got["prefs.STORE"], td + "/config/prefs.json")
+            self.assertEqual(lexicon, td + "/lexicon")
+
+    def test_a_store_whose_folder_is_a_link_out_of_the_checkout_is_pointed_all_the_same(self):
+        # a laid copy's corpus/ is a link to the kept install (tests/setups.py): resolved, it looked "outside the
+        # checkout" and was left, so a page would have written the install (red so in the full set-up, 12-26)
+        sys_path = str(TESTS / "lib")
+        import sys
+        sys.path.insert(0, sys_path)
+        self.addCleanup(sys.path.remove, sys_path)
+        import stores
+        with tempfile.TemporaryDirectory() as td:
+            root, away = Path(td) / "root", Path(td) / "away"
+            away.mkdir()
+            root.mkdir()
+            (root / "corpus").symlink_to(away)
+            self.assertEqual(stores._under(root / "corpus" / "x.db", root), "corpus/x.db")
+            self.assertTrue(stores._under(away / "x.db", root).startswith(".."), "the install itself is outside")
+
+    def test_the_lexicon_is_pointed_by_its_variable_too(self):
+        stores = {("glosslexicon", "LEXICON_DIR"), ("glosscorpus", "LEXICON_DIR"), ("prefs", "STORE")}
+        for line in ("os.environ['PARSEH_LEXICON_DIR'] = 'x'", "os.environ.setdefault('PARSEH_LEXICON_DIR', 'x')",
+                     "os.environ.update(PARSEH_LEXICON_DIR='x')"):
+            self.assertEqual(missing_from("import os\n%s\n" % line, stores), ["prefs.STORE"], line)
+        self.assertEqual(missing_from("import os\nos.environ['OTHER'] = 'x'\n", stores),
+                         ["glosscorpus.LEXICON_DIR", "glosslexicon.LEXICON_DIR", "prefs.STORE"])
 
     def test_the_scripts_that_start_the_server_are_found_and_the_unit_modules_are_left_to_their_own_guard(self):
         tests = self.lib({

@@ -148,8 +148,7 @@ whose `fa` no longer matches is stale and ignored. **The word kept** is what the
 `line`; `source` and `definition` for a sense without them, never the lexicon's row id), `unit` {`kind`,
 `certainty`, `entry` with its headword} and `evidence` {`chose`, `weak`} (`glossjob.slim_word`). Everything else is
 read anew from the dictionaries and may differ after an update. A file written before is still read, and slimmed at
-its next write. Whether sync carries the file with the book is lane I's, with
-`lib/syncunits.py`.
+its next write. Sync carries the file with the book (`lib/syncunits.py`).
 
 ## The compiled lexicon (C)
 
@@ -1881,8 +1880,9 @@ writes is not marked differently on the page.
 **The record.**  Each landing writes `glossing.json` beside `reading.json` / `annotations.json`, under the book's or
 video's own lock: per chapter (a book) or caption (a video) which way and which level wrote it, and per chunk Parseh
 wrote its evidence and words (the newest 400 chunks kept); the LLM's door writes the same record with `"by": "llm"`.
-It is never shown.  **It does not travel with sync**: `lib/syncunits.py` lists it with the derived files
-(`_DERIVED_TOP`), as a computer's own working evidence; the glosses it describes travel as always, in the text.
+It is never shown.  **It travels with sync**, with the book or the video, as `reading.json` does (`lib/syncunits.py`
+does not list it in `_DERIVED_TOP`): another device shows the quiet mark on the glosses Parseh was not sure of, a later
+review skips what was reviewed, and chapters added on another computer are glossed with the book's same names.
 
 **The vocabulary tools.**  `lib/glosspage.choices(code, gloss, sentence, text, at)` finds the chunk in its sentence,
 asks `glossing.choose_at` for each of its words, and gives each unit once: the written form (pieces side by side
@@ -1914,9 +1914,11 @@ nothing; the pack's stored gloss stays the answer on a device.
 **Closing a job.**  `glossjob.state` reads the newest job, closed ones included, and answers none when that one was
 closed: an older job, finished and never closed, does not come back when a newer one is closed.
 
-**A device.**  The app runs none of it: the job doors answer 409 there, the add pages and the sheets offer the LLM
-alone, the vocabulary tools show the bare look-up (`data-app` hides the Vocabulary list's button).  What a computer
-wrote shows on the device as any gloss does.
+**A device.**  The app runs none of it: the job doors answer 409 there, and the vocabulary tools show the bare look-up
+(`data-app` hides the Vocabulary list's button).  The add pages offer the LLM; the reader's and the player's reading-help
+sheet offers "send to a computer…" in place of "gloss with Parseh" where a computer of the person's can take the job
+(the job sent through sync, `lib/syncjobs.py`), the LLM otherwise.  What a computer wrote shows on the device as any
+gloss does.
 
 **Writing a chunk's gloss (6.L).** `glossmodel.write(code, gloss, sentence, translation, chunk, units)` asks the
 writing model for one chunk's gloss, in the GGUF file's own chat format (read from its `tokenizer.chat_template`:

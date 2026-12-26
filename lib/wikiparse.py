@@ -91,6 +91,8 @@ class Recipe:
         self.joined_min = int(d.get("joined_light_verb_min") or 3)
         self.seps = re.compile(d.get("list_seps") or r"[,;]")
         self.etym_defs = bool(d.get("etym_definitions"))
+        self.synonym_lines = bool(d.get("synonym_lines"))
+        self.bold_headword_related = bool(d.get("bold_headword_related"))
         # AN EDITION THAT WRITES A DEFINITION AS PROSE (ar: "كم هو اسم استفهام ..."): on a page of the language
         # with no numbered definition, the first sentence of its first line of text is the sense, labelled PROSE
         self.prose_defs = bool(d.get("prose_definitions"))
@@ -321,6 +323,19 @@ def _label_of(gloss, rx):
             labels.append(rx.fig_label)
             gloss = gloss[m.end():].strip()
     return gloss, labels
+
+
+_SAME_LETTER = str.maketrans({"ي": "ی", "ك": "ک", "ؤ": "و", "أ": "ا", "إ": "ا", "آ": "ا", "ة": "ه"})
+
+
+def _spelling_of(hw, title, rx):
+    """M39: is the bold line `hw` a spelling of the page's word `title` (letters only, the Arabic letters as the
+    Persian): the one holds the other, or they share at least 45% of their letters in order (difflib's ratio):
+    آموختن on آمختن, آکادمی on آدکامی and a misspelt title alike; «می ایستد» on آوردن, فیزیک on شم are not."""
+    import difflib
+    a = re.sub(r"\W", "", _bare(hw, rx)).translate(_SAME_LETTER)
+    b = re.sub(r"\W", "", _bare(title, rx)).translate(_SAME_LETTER)
+    return bool(a and b and (a in b or b in a or difflib.SequenceMatcher(None, a, b).ratio() >= 0.45))
 
 
 def _fold(s):
@@ -656,8 +671,37 @@ def _reads_as_text(body, rx):
     return sum(1 for x in words if len(x) >= 2 and rx.script.search(x)) >= 3
 
 
+_SYN_LINE = re.compile(r"\s*(?:\[\[[^\]]+\]\]\s*[،,؛]?\s*)+")
+
+
 def parse_page(title, text, rx):
-    """One page's wikitext -> Page.  outcome: redirect | not_language | excluded | no_definition | understood."""
+    """One page's wikitext -> Page.  outcome: redirect | not_language | excluded | no_definition | understood.
+
+    A PAGE WITHOUT ITS OWN PART (M7, round one of the owner's order, 2026-12-25 evening).  Where the language's part
+    gives no definition (or there is none), an edition may still hold the word's definitions outside it: Persian
+    pages with Moin's lines pasted under the heading of the language the word came from (==عربی==, ==سنسکریت==)
+    beside a Persian part that holds only the etymology, and pages with no language heading at all.  The recipe's
+    `orphan` says when the whole page is read instead: {"dictionaries": a pattern of the language's own dictionaries'
+    names, one of which the page must name, "level": a page with no heading of this level or above needs none}; the
+    title must be in the language's script, and the page's categories are asked as before."""
+    pg = _parse_page(title, text, rx)
+    o = rx.d.get("orphan")
+    if o and pg.outcome in ("not_language", "no_definition") and rx.script.search(title or ""):
+        level = int(o.get("level") or 0)
+        no_lang = level and not any(len(m.group(1)) <= level for m in
+                                    (_HEADING.match(x.strip()) for x in (text or "").splitlines()) if m)
+        names = o.get("dictionaries") and re.search(o["dictionaries"], text or "")
+        if no_lang or names:
+            whole = _parse_page(title, text, rx, whole=True)
+            if whole.outcome in ("understood", "excluded"):
+                # its definitions are a guess about pasted text, its form rows are not kept: ذخیره's page lists
+                # پول under its plural heading
+                whole.orphan, whole.forms = True, []
+                return whole
+    return pg
+
+
+def _parse_page(title, text, rx, whole=False):
     pg = Page()
     if rx.redirect.match(text or ""):
         pg.outcome = "redirect"
@@ -683,6 +727,8 @@ def parse_page(title, text, rx):
             continue
         if inside:
             part.append(line)
+    if whole:
+        part = list(lines)                   # the whole page (parse_page says when)
     if not part:
         pg.outcome = "not_language"
         return pg
@@ -721,8 +767,14 @@ def parse_page(title, text, rx):
     last_idiom = None
     records = []                         # the pasted dictionary's lines, a line or two per word
 
+    def settle(e):
+        if not e.senses and getattr(e, "syn_line", None) is not None:
+            e.senses.append(e.syn_line)
+            pg.lines_read["synonym_line"] = pg.lines_read.get("synonym_line", 0) + 1
+
     def new(word, pos="", kind="", labels=()):
         nonlocal cur
+        settle(cur)
         if cur.senses or cur.related:
             entries.append(cur)
         e = _Entry(word, pos, kind, list(labels) + field, page=title)
@@ -749,6 +801,7 @@ def parse_page(title, text, rx):
                 pg.unknown = getattr(pg, "unknown", []) + [heading_text(m.group(2))]
             if what == "pos":
                 new(title, pos, kind, [lab] if lab else [])
+                cur.under_heading = True              # M23: a line of synonyms is read only under a heading of its own
                 section = "pos"
                 seen_pos = True
             elif what == "skip":
@@ -821,6 +874,18 @@ def parse_page(title, text, rx):
                 # a section's name written in bold ('ریشه‌شناسی', 'گونه‌های دیگر نوشتاری'): not the headword (the
                 # lines after it are read as they were; a page whose own word is such a name, ترجمه, or holds it,
                 # क्रियाधार on क्रियाधार (Substrate), keeps it)
+                continue
+            if hw and rx.script.search(hw) and rx.marks.search(hw) and len(_bare(title, rx)) >= 2 \
+                    and _bare(hw, rx) == _bare(title, rx)[:-1]:
+                # the title's vowelling, its last letter left out (the bold line تُ on تو, بِ on به, زَندِ on زنده: M19,
+                # the read of seed 1233): the entry is the title's, the bold line its hint
+                if cur.senses:
+                    new(title, cur.pos, cur.kind_given)
+                cur.hint = cur.hint or hw
+                continue
+            if hw and rx.script.search(hw) and rx.bold_headword_related and not _spelling_of(hw, title, rx):
+                # M39: a bold line that is no spelling of the page's word (آوردن's «می ایستد», شم's فیزیک, a label in
+                # bold): the entry stays the page's word
                 continue
             if hw and rx.script.search(hw):
                 if cur.senses:
@@ -899,6 +964,17 @@ def parse_page(title, text, rx):
                 pg.lines_read["compound_verbs"] = pg.lines_read.get("compound_verbs", 0) + 1
                 continue
         if not s.startswith("#"):
+            if rx.synonym_lines and section == "pos" and cur is not None and not cur.senses \
+                    and getattr(cur, "under_heading", False) \
+                    and _SYN_LINE.fullmatch(s):
+                # M23: a bare line of links under a part of speech with no numbered definition ([[گرامی]]، [[نازنین]]
+                # on عزیز): the sense, by synonyms; every link a word of the language's script, never a category
+                ws = [plain(w).strip() for w in re.findall(r"\[\[([^\]]+)\]\]", s)]
+                if ws and all(":" not in w and rx.script.search(w) and not re.search(r"[A-Za-z]", w) for w in ws):
+                    # kept aside: it is the sense only if the entry ends with no numbered definition (a link line
+                    # above one, [[عاشق]] on عشق, is no sense)
+                    if getattr(cur, "syn_line", None) is None:
+                        cur.syn_line = {"gloss": "، ".join(ws), "labels": [], "examples": [], "gov": "", "syn": ws}
             continue
         marker = re.match(r"#+[:*]*", s).group(0)
         raw, got = templates_of(s[len(marker):], rx)
@@ -1008,6 +1084,7 @@ def parse_page(title, text, rx):
             gm = rx.gov.search(gloss) if rx.gov is not None else None
             cur.senses.append({"gloss": gloss, "labels": labels, "examples": [],
                                "gov": gm.group(1).strip() if gm else ""})
+    settle(cur)
     if cur.senses or cur.related:
         entries.append(cur)
     for rec in records:

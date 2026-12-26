@@ -46,7 +46,8 @@
     "forma-a": {"form": ["form"], "arg": 2}, "forma-decl": {"form": ["form"], "arg": 2},
     "forma-dim": {"form": ["diminutive"], "arg": 2}, "forma-super": {"form": ["superlative"], "arg": 2},
     "ex-us": {"text": "{2}"}, "e": {"text": "{2}"}, "q": {"text": "({1})"}, "sinònim": {"text": "{2}", "see": "syn", "arg": 2},
-    "grafia": {"form": ["spelling"], "arg": 3}, "sense accepcions": {"text": ""}, "def-meta": {"text": "{1}"}
+    "grafia": {"form": ["spelling"], "arg": 3}, "sense accepcions": {"text": ""}, "def-meta": {"text": "{1}"},
+    "m": {"text": "{2}"}, "w": {"text": "{1}"}
   },
   "idiom_bullets": true,
   "idiom_needs_head": false,

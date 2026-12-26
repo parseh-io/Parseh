@@ -599,7 +599,11 @@ def view(state=None, jobs=None, queues=None):
             "own": own_dicts(L.code),
             # a0.8.7: which dictionary lookup the language's own dictionaries are read by -- the person's choice
             # (prefs dict_lookup:<code>), else the language's default (docs/lookup-by-language.md)
-            "lookup": "new" if __import__("resolve").new_lookup(L.code) else "established"})
+            "lookup": "new" if __import__("resolve").new_lookup(L.code) else "established",
+            # the language's default by its row ("on", "off", "with analyzer": on only where its analyzer is
+            # installed) and what that default is here, now
+            "lookup_rule": {"rule": __import__("resolve").default_rule(L.code),
+                            "default": __import__("resolve").default_lookup(L.code)}})
     kept = sum(d["size"] + sum(v["size"] for v in d.get("varieties") or []) for d in dicts.values())
     kept += sum(r["size"] for c in corp.values() for r in c["have"])
     kept += sum(r["size"] for c in corp.values() for v in c["varieties"] for r in v["have"])

@@ -194,3 +194,84 @@ class ARowNeedsTheOwnDictionariesItWasMeasuredWith(unittest.TestCase):
         # English's one declared source is its bilingual dictionary itself (format "bilingual"), nothing of its own
         self.assertEqual([x for x in owndict.sources("en") if x.get("format") != "bilingual"], [])
         self.assertTrue([x for x in owndict.sources("fr") if x.get("format") != "bilingual"])
+
+
+class WhatAPairNeeds(unittest.TestCase):
+    """glossquality.needs: ONE answer to "what does this pair need to run the line its default row was measured on,
+    and which of it is missing here" -- the parts the row names, the server translators the joint line counts
+    (lib/glosspairs.json "translators", absent 2: glosstranslate.translator and others, never a page's own), and each
+    side's own dictionary (own_missing).  way() and reached() say yes exactly where it says nothing is missing; the
+    reading-help card ("Install what this pair needs") takes its list from it and from nowhere else."""
+
+    PARTS = ["dictionary", "analyzer", "translator", "sentence"]
+
+    def setUp(self):
+        d = tempfile.mkdtemp()
+        self.addCleanup(__import__("shutil").rmtree, d, True)
+        f = os.path.join(d, "q.json")
+        rows = [{"pair": "en-fr", "parts": self.PARTS, "set": "s", "chunks": 150, "right": 101, "usable": 32,
+                 "wrong": 17, "default": True, "line": "joint"},
+                {"pair": "en-fr", "parts": ["dictionary"], "set": "s", "chunks": 150, "right": 40, "usable": 30,
+                 "wrong": 80, "default": False}]
+        with open(f, "w", encoding="utf-8") as fh:
+            json.dump({"v": 1, "rows": rows}, fh)
+        import glossing
+        for p in (mock.patch.object(glossquality, "FILE", f), mock.patch.object(glossing, "JOINT", None),
+                  mock.patch.dict(os.environ, {"PARSEH_JOINT": ""})):
+            p.start()
+            self.addCleanup(p.stop)
+        glossquality._CACHE.clear()
+        self.addCleanup(glossquality._CACHE.clear)
+
+    def here(self, others, own):
+        import glosstranslate
+        for p in (mock.patch.object(glosstranslate, "translator", return_value="nllb"),
+                  mock.patch.object(glosstranslate, "others", return_value=others),
+                  mock.patch.object(glossquality, "own_missing", lambda code, gloss: [c for c in ("fr",) if c not in own])):
+            p.start()
+            self.addCleanup(p.stop)
+
+    def test_what_is_missing_named_part_by_part(self):
+        self.here([], set())
+        got = glossquality.needs("en", "fr", ["dictionary", "translator"])
+        self.assertEqual(got["row"]["right"], 101, "the default row is the one aimed at")
+        self.assertEqual((got["parts"], got["translators"], got["own"], got["ready"]),
+                         (["analyzer", "sentence"], 1, ["fr"], False))
+        self.assertEqual(glossquality.way("en", "fr", ["dictionary", "translator"]), "llm")
+
+    def test_one_translator_short_is_still_missing_with_every_part_here(self):
+        self.here([], {"fr"})
+        got = glossquality.needs("en", "fr", self.PARTS)
+        self.assertEqual((got["parts"], got["translators"], got["own"], got["ready"]), ([], 1, [], False))
+        self.assertEqual(glossquality.way("en", "fr", self.PARTS), "llm")
+
+    def test_all_here_nothing_missing_and_parseh_the_default(self):
+        self.here(["quickmt"], {"fr"})
+        got = glossquality.needs("en", "fr", self.PARTS)
+        self.assertEqual((got["parts"], got["translators"], got["own"], got["ready"]), ([], 0, [], True))
+        self.assertEqual(glossquality.way("en", "fr", self.PARTS), "own")
+        self.assertEqual(glossquality.reached("en", "fr", self.PARTS)["right"], 101)
+
+    def test_a_pair_never_measured_needs_nothing_said(self):
+        self.here([], set())
+        got = glossquality.needs("de", "en", ["dictionary"])
+        self.assertEqual((got["row"], got["ready"]), (None, False))
+
+    def test_way_says_own_exactly_where_needs_says_ready(self):
+        import itertools
+        for others, own, n in itertools.product(([], ["quickmt"]), (set(), {"fr"}), range(len(self.PARTS) + 1)):
+            with self.subTest(others=others, own=own, n=n):
+                glossquality._CACHE.clear()
+                ps = [mock.patch("glosstranslate.translator", return_value="nllb"),
+                      mock.patch("glosstranslate.others", return_value=others),
+                      mock.patch.object(glossquality, "own_missing",
+                                        lambda code, gloss, own=own: [c for c in ("fr",) if c not in own])]
+                for p in ps:
+                    p.start()
+                try:
+                    have = self.PARTS[:n]
+                    self.assertEqual(glossquality.way("en", "fr", have) == "own",
+                                     glossquality.needs("en", "fr", have)["ready"])
+                finally:
+                    for p in ps:
+                        p.stop()

@@ -336,6 +336,14 @@ def _new_lookup(code):
         return False
 
 
+def _lookup_rule(code):
+    try:
+        import resolve
+        return {"rule": resolve.default_rule(code), "default": resolve.default_lookup(code)}
+    except Exception:                                   # noqa: BLE001
+        return {"rule": "off", "default": "established"}
+
+
 def levels():
     """Every language, its levels (pass keys) with the default name and the person's, and how much of it is here."""
     import languages
@@ -359,7 +367,10 @@ def levels():
                     "levels": rows, "here": counts.get(L.code, {}),
                     # a0.8.7: the dictionary lookup chosen for the language, where it has dictionaries of its own
                     "own": bool(_own_sources(L.code)),
-                    "lookup": "new" if _new_lookup(L.code) else "established"})
+                    "lookup": "new" if _new_lookup(L.code) else "established",
+                    # the language's default by its row: "on", "off", or "with analyzer" (on only where its
+                    # analyzer is installed), and what that default is here, now
+                    "lookup_rule": _lookup_rule(L.code)})
     return {"ok": True, "languages": out, "max": languages.LEVEL_NAME_MAX}
 
 
