@@ -597,8 +597,6 @@ def _review_md(surface, where, code, gloss, variety, names, n, part=None):
         head = request(surface, where, code, gloss, variety)
     except Exception:                                   # noqa: BLE001 -- the folder still says what to do
         head = "Parseh request · parseh-review"
-    spelt = (names or {}).get("book_names") or {}
-    nm = list((names or {}).get("names") or ())
     lines = [head, "", "# Review of the doubtful passages of %s" % WHAT[surface], "",
              "Language: %s (%s), glossed in %s (%s)%s." % (L.name, code, G.name, gloss,
                                                           ", variety %s" % variety if variety else ""),
@@ -607,11 +605,9 @@ def _review_md(surface, where, code, gloss, variety, names, n, part=None):
              "Passages to review: %d, in chunks.jsonl, one JSON object a line." % n,
              "Follow skill/SKILL.md. Write your answers into answers.jsonl, one JSON object a line, then say so to "
              "the person: they take the answers in from Parseh's page.", ""]
-    if nm or spelt:
-        lines.append("## The names of this %s" % ("book" if surface == "book" else "text"))
-        lines.append("Each name as the text writes it, and its spelling in %s where Parseh keeps one:" % G.name)
-        for x in sorted(set(nm) | set(spelt)):
-            lines.append("- %s%s" % (x, " = " + spelt[x] if spelt.get(x) else ""))
+    block = glossjob.names_block(names, "book" if surface == "book" else "text", G.name)
+    if block:
+        lines.extend(block)                             # the one writer, as the outside AI's gloss request has it
     else:
         lines.append("No names are kept for this %s." % ("book" if surface == "book" else "text"))
     return "\n".join(lines) + "\n"
