@@ -745,6 +745,54 @@ def _same_meaning(engine, form, lemma):
     return bool(a & b)
 
 
+def _spoken_look_up(code, form):
+    """The hits of the bilingual dictionary's look-up of the typed word (its first word), where the spoken pass
+    (lib/spoken.py) runs: [] where that dictionary is not installed."""
+    try:
+        if not lookup.available(code):
+            return []
+        r = lookup.look_up(code, form)
+    except Exception:           # noqa: BLE001  a look-up that breaks answers nothing here
+        return []
+    words = (r or {}).get("words") or ()
+    return list(words[0].get("hits") or ()) if words else []
+
+
+def _spoken(code, key, form, analyze):
+    """M30, an own source's last step where nothing else answered (rules' spoken_step): the spoken pass's reading of
+    the form, its formal word, the words a join is written for (اینکه: این, که), or the host its clitics were taken
+    off (چطوره: چطور), each looked for in this source by the steps above.  A reading of the pass's table or of the
+    dictionary's own colloquial page ("table", "entry") is taken; one of its rules only where every hit of the
+    look-up is of the spoken pass (گرچه: اگرچه beside it); never one the rules' "refuse" names a guess."""
+    hits = _spoken_look_up(code, form)
+    sp = next((h["spoken"] for h in hits if h.get("spoken")), None)
+    if not sp or not sp.get("as"):
+        return []
+    conf = rules(code)["spoken_step"]
+    if conf.get("refuse") and re.search(conf["refuse"], sp.get("why") or ""):
+        return []
+    if sp.get("kind") not in ("table", "entry") and not all(h.get("spoken") for h in hits):
+        return []
+    parts = sp.get("parts") or sp["as"].split()
+    words = parts[:1] if sp.get("pieces") else parts
+    exact, other, seen = [], [], set()
+    _SENT.spoken = True
+    try:
+        for w in words:
+            if len(w) < 2:
+                continue            # a single letter is a piece, never a word looked for alone (فراونی: no ی)
+            for cd in find(code, w, sources=[key], analyze=analyze):
+                if cd["id"] not in seen:
+                    seen.add(cd["id"])
+                    # each word's entries written exactly as it first, of every word in turn (اینکه: این, که,
+                    # then آین; به, the preposition, before بَه, bah): an order only
+                    (exact if cd["headword"] == w else other).append(
+                        dict(cd, depth=PEEL, how=[_step("spoken", sp.get("why") or "")] + cd["how"]))
+    finally:
+        _SENT.spoken = False
+    return exact + other
+
+
 def _compound(code, key, kind, x, c, form, engine):
     """M31, the last step of an own source that nothing else answered: the bilingual dictionary's own statement that
     the form is a compound of a form of a word (rules' bilingual_compound; Italian mettila: "compound of metti, the
@@ -1166,6 +1214,9 @@ def find(code, form, *, sources=None, variety=None, analyze=True, forms_too=Fals
                     break
         if not best.get(key) and kind == "own" and engine is not None and rules(code).get("bilingual_compound"):
             best[key] = _compound(code, key, kind, x, c, form, engine)
+        if not best.get(key) and kind == "own" and rules(code).get("spoken_step") and \
+                not getattr(_SENT, "spoken", False):
+            best[key] = _spoken(code, key, form, analyze)
     got = [cd for key, _kind, _x, _c in srcs for cd in best.get(key, ())]
     if analyze and _named_in_sentence(lc, form):
         # A NAME IN ITS SENTENCE: where the word's sentence reads it as a name of its own (PROPN, its lemma the word),

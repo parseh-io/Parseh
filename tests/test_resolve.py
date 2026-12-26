@@ -1704,3 +1704,64 @@ class AnItalianCompoundTheBilingualStates(Own):
 
     def test_a_word_held_as_written(self):
         self.assertEqual([h for h, _p in self.heads("aprile")], ["aprile"])
+
+
+class ThePersianSpokenReading(Own):
+    """M30 (round three, the coordinator's point 5: مگه مگر stays): the spoken pass (lib/spoken.py, reached through
+    the bilingual dictionary's look-up) is the own source's last step: its formal word, or the words a join is
+    written for (اینکه: این, که), or the host its clitics were taken off (چطوره: چطور), each looked for in the own
+    source.  A reading of the pass's table or of the dictionary's own colloquial page is taken; one of its rules
+    only where no other reading of the form competes; one the rules' "refuse" names a guess ("every piece is a
+    word": استراحتی is no است را حتی) never."""
+
+    def setUp(self):
+        super().setUp()
+        import analyzer
+        p = mock.patch.object(analyzer, "available", return_value=False)
+        p.start()
+        self.addCleanup(p.stop)
+        resolve._LEMMAS.clear()
+        w = owndict.Writer(owndict.path_for("fa.wiktionary"), "fa")
+        for word, pos in (("مگر", "conj"), ("این", "pron"), ("که", "conj"), ("چطور", "adv"), ("است", "verb"),
+                          ("را", "part"), ("حتی", "adv"), ("گرچ", "noun"), ("فراوان", "adj"), ("ی", "letter"),
+                          ("بَه", "intj"), ("به", "adp"), ("عنوان", "noun")):
+            w.add({"word": word, "pos": pos, "senses": [sense("معنی.")]})
+        w.close({"name": "Persian Wiktionary", "rules": "2", "language": "fa"})
+        said = {
+            "مگه": [{"headword": "مگر", "spoken": {"kind": "table", "as": "مگر", "why": "spoken for مگر"}},
+                    {"headword": "مگ"}],
+            "اینکه": [{"headword": "این", "spoken": {"kind": "rule", "as": "این که", "why": "این که written together",
+                                                     "parts": ["این", "که"]}}],
+            "چطوره": [{"headword": "چطور", "spoken": {"kind": "rule", "as": "چطور است", "parts": ["چطور", "است"],
+                                                      "pieces": [{"text": "ه", "role": "copula"}],
+                                                      "why": "spoken -ه for است: the copula"}}],
+            "استراحتی": [{"headword": "است", "spoken": {"kind": "rule", "as": "است را حتی", "parts": ["است", "را", "حتی"],
+                                                        "why": "است را حتی written together: every piece is a word"}}],
+            "گرچه": [{"headword": "گرچ", "spoken": {"kind": "rule", "as": "گرچ است", "parts": ["گرچ", "است"],
+                                                    "pieces": [{"text": "ه", "role": "copula"}],
+                                                    "why": "spoken -ه for است: the copula"}},
+                     {"headword": "اگرچه"}],
+            "فراونی": [{"headword": "فراوان", "spoken": {"kind": "rule", "as": "فراوانی", "parts": ["فراوان", "ی"],
+                                                        "why": "spoken for فراوان (ā said u before a nasal)"}}],
+            "بعنوان": [{"headword": "به عنوان", "spoken": {"kind": "rule", "as": "به عنوان",
+                                                          "why": "به عنوان written together"}}],
+        }
+        q = mock.patch.object(resolve, "_spoken_look_up", side_effect=lambda code, form: said.get(form, []))
+        q.start()
+        self.addCleanup(q.stop)
+
+    def heads(self, form):
+        with mock.patch.object(resolve, "_engine", return_value=[]):
+            return list(dict.fromkeys(c["headword"] for c in resolve.find("fa", form, sources=["fa.wiktionary"])))
+
+    def test_a_reading_taken(self):
+        self.assertEqual(self.heads("مگه"), ["مگر"])
+        self.assertEqual(self.heads("اینکه"), ["این", "که"])
+        self.assertEqual(self.heads("چطوره"), ["چطور"])
+        self.assertEqual(self.heads("فراونی"), ["فراوان"])          # never the letter ی
+        self.assertEqual(self.heads("بعنوان"), ["به", "عنوان", "بَه"])   # each word's own spelling first
+
+    def test_a_reading_refused(self):
+        self.assertEqual(self.heads("استراحتی"), [])
+        with mock.patch.object(resolve, "_affix_routes", return_value=[]):     # the copula's peel aside
+            self.assertEqual(self.heads("گرچه"), [])     # a rule's reading, another reading beside it
