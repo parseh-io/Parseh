@@ -1,5 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 import { chromium } from 'npm:playwright-core@1.52.0';
+import { assert, eq, until, sleep, done } from './lib/check.mjs';
+import { startServer } from './lib/server.mjs';
 // Run: CHROME_BIN=/path/to/chrome PARSEH_PYTHON=/path/to/python3 deno run --allow-all tests/fa_colloquial_panel.mjs
 //      PARSEH_KEEP=1 keeps the temporary tree, to read what was written
 //      FA_PANEL_SHOTS=<dir> saves the cloud of every case, in the reader and in the player
@@ -29,22 +31,8 @@ const TMP = await Deno.makeTempDir({prefix: 'parseh-fa-panel-'});
 const SHOTS = Deno.env.get('FA_PANEL_SHOTS') || '';
 const GUIDE = !!Deno.env.get('FA_PANEL_GUIDE');
 const td = new TextDecoder();
-let passed = 0;
-const assert = (v, m) => { if (!v) throw Error('FAIL: ' + m); passed++; console.log('  ok', m); };
 const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
-const eq = (got, want, m) => assert(same(got, want),
-  m + (same(got, want) ? '' : ': got ' + JSON.stringify(got) + ' want ' + JSON.stringify(want)));
-const sleep = ms => new Promise(r => setTimeout(r, ms));
 const norm = s => String(s || '').replace(/[‌‍]/g, '').replace(/\s+/g, ' ').trim();
-async function until(fn, what, ms = 15000) {
-  const t = Date.now();
-  for (;;) {
-    const v = await fn();
-    if (v) return v;
-    if (Date.now() - t > ms) throw Error('FAIL: timed out: ' + what);
-    await sleep(60);
-  }
-}
 async function run(cmd, args) {
   const o = await new Deno.Command(cmd, {args, cwd: root, stdout: 'piped', stderr: 'piped'}).output();
   return {code: o.code, out: td.decode(o.stdout), err: td.decode(o.stderr)};
@@ -53,18 +41,6 @@ async function py(code, ...args) {
   const r = await run(PY, ['-c', code, ...args]);
   if (r.code) throw Error(r.err || r.out);
   return r.out;
-}
-function freePort() {
-  const l = Deno.listen({hostname: '127.0.0.1', port: 0});
-  const p = l.addr.port;
-  l.close();
-  return p;
-}
-function drain(stream, sink) {
-  (async () => {
-    const r = stream.pipeThrough(new TextDecoderStream()).getReader();
-    for (;;) { const {value, done} = await r.read(); if (done) break; sink.push(value); }
-  })();
 }
 
 /* ---------------- the cases: panel.json, each with the sentence of its row ---------------- */
@@ -159,6 +135,8 @@ latexdraw.DRAWN = str(tmp / 'latex-drawn')
 texpackages.TREE = str(tmp / 'texmf')
 offline.DIGESTS = str(tmp / 'config' / 'digests.json')
 offline.WHERES = str(tmp / 'config' / 'wheres.json')
+import glosslexicon, glosscorpus
+glosslexicon.LEXICON_DIR = glosscorpus.LEXICON_DIR = str(tmp / 'lexicon')   # never the checkout's lexicon/
 import lookup, corpus, getmt
 lookup.DICT_DIR = str(tmp / 'dict')
 corpus.CORPUS_DIR = str(tmp / 'nocorpus')
@@ -261,7 +239,7 @@ const READ = ([word]) => {
           dnoneAll: [...dw.querySelectorAll('.dnone')].map(x => x.textContent)};
 };
 // the case's `shows`, held against what was read
-function check(surface, c, got) {
+function checkShows(surface, c, got) {
   const s = c.shows, at = `${surface}: ${c.id} (${c.word})`;
   if (s.cards === 0) {
     assert(!got.found || got.cards.length === 0, `${at}: no card for a word that is not looked up (${s.note})`);
@@ -315,22 +293,14 @@ function check(surface, c, got) {
 
 const errors = [];
 let hub = null, browser = null;
-const log = [];
 try {
   const B0 = JSON.parse((await py(BUILD, TMP, JSON.stringify(CASES))).trim().split('\n').pop());
   eq(B0.video.errors, [], 'the copy of the video, as set up, is one the checker has nothing against');
-  const port = freePort();
-  hub = new Deno.Command(PY, {args: ['-c', SERVE, TMP, String(port)], cwd: root, stdout: 'piped', stderr: 'piped'}).spawn();
-  drain(hub.stdout, log); drain(hub.stderr, log);
-  const B = `http://127.0.0.1:${port}`;
-  {
-    const t = Date.now();
-    for (;;) {
-      try { const r = await fetch(B + '/clips/api/status'); await r.body?.cancel(); if (r.ok) break; } catch (_) {}
-      if (Date.now() - t > 60000) throw Error('the hub did not start:\n' + log.join(''));
-      await sleep(250);
-    }
-  }
+  // the hub through the one launcher: its server script in the temporary tree, the port bound by the server
+  await Deno.writeTextFile(TMP + '/hub.py', SERVE);
+  hub = await startServer({harness: TMP + '/hub.py', args: [TMP, '{port}'], ready: '/clips/api/status'});
+  const port = hub.port;
+  const B = hub.base;
   browser = await chromium.launch({executablePath: Deno.env.get('CHROME_BIN'), headless: true});
   const newContext = async (opts = {}, mode = '') => {
     const ctx = await browser.newContext(Object.assign({viewport: {width: 1280, height: 900}, serviceWorkers: 'block'}, opts));
@@ -392,7 +362,7 @@ try {
     await reader.waitForFunction(n => cloudC === n && !document.querySelector('#cloud').hidden, c.chunk);
     await waitLooked(reader);
     const got = await reader.evaluate(READ, [c.word]);
-    check('reader', c, got);
+    checkShows('reader', c, got);
     if (c.shows.small_in === 'reader') {
       await reader.locator('#cloud .dsmall .dsline').first().click();
       assert(await reader.evaluate(() => { const h = document.querySelector('#cloud .dsmall .dhead2'); return getComputedStyle(h).display !== 'none'; }),
@@ -453,7 +423,7 @@ try {
     }, sel);
     await waitLooked(player);
     const got = await player.evaluate(READ, [c.word]);
-    check('player', c, got);
+    checkShows('player', c, got);
     await shot(player, `player-${c.id}`);
   }
   const asked = sent.player.filter(b => !b.about && b.text);
@@ -509,15 +479,15 @@ try {
   /* ---------------- e) ---------------- */
   console.log('\ne) what the pages and the hub said');
   assert(!errors.length, 'no page threw, logged an error or had a request refused: ' + errors.join('; '));
-  assert(!/Traceback/.test(log.join('')), 'no traceback in the hub\'s log');
+  assert(!/Traceback/.test(hub.log()), 'no traceback in the hub\'s log');
   const ownAfter = JSON.parse(await py(OWN, TMP));
   eq(ownAfter.leaks, [], 'nothing of this run\'s tree was remembered in the owner\'s config/digests.json or wheres.json');
   eq(ownAfter.digests, ownBefore.digests, 'the owner\'s config/, books/, youtube/videos/ and the fixtures are untouched');
-  console.log(`\nfa_colloquial_panel: ${passed} checks passed`);
 } finally {
   if (errors.length) console.log('what the pages said:\n  ' + errors.join('\n  '));
   if (browser) await browser.close();
-  if (hub) { try { hub.kill('SIGTERM'); await hub.status; } catch (_) {} }
+  if (hub) await hub.stop();
   if (!Deno.env.get('PARSEH_KEEP')) await Deno.remove(TMP, {recursive: true}).catch(() => {});
   else console.log('kept ' + TMP);
 }
+done();
