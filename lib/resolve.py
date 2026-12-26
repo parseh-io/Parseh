@@ -745,6 +745,30 @@ def _same_meaning(engine, form, lemma):
     return bool(a & b)
 
 
+def _compound(code, key, kind, x, c, form, engine):
+    """M31, the last step of an own source that nothing else answered: the bilingual dictionary's own statement that
+    the form is a compound of a form of a word (rules' bilingual_compound; Italian mettila: "compound of metti, the
+    ... imperative form of mettere, with la"): the own entry of that word, of the part of speech the bilingual gives
+    the compound.  Last, so that a peel the own source answers comes first (divertiti: divertirsi, not divertire)."""
+    try:
+        rows = engine.execute("SELECT pos, sense FROM entry WHERE headword = ?", (form,)).fetchall()
+    except sqlite3.Error:
+        return []
+    out, seen = [], set()
+    for hp, sense in rows:
+        m = re.match(rules(code)["bilingual_compound"], sense or "")
+        if not m:
+            continue
+        for cnd in _written_so(code, kind, m.group(1), [
+                cd for cd in _written(code, key, kind, x, c, m.group(1), [])
+                if _pos_of(kind, c, cd, None) in ("", hp or "")]):
+            if cnd["id"] not in seen:
+                seen.add(cnd["id"])
+                out.append(dict(cnd, depth=PEEL, how=[_step("bilingual-form", "%s: %s" % (
+                    form, (sense or "").split("\n")[0]))] + cnd["how"][1:]))
+    return out
+
+
 def _derived_verb(code, key, kind, x, c, form, lemma, got):
     """M26, the converse: `got` (the base's entries, a verb among them) with, before them, the entries of the derived
     verb whose stem (the base's stem and a voice ending, rules' verb_voice "voice" and "derive") begins the form and
@@ -1140,6 +1164,8 @@ def find(code, form, *, sources=None, variety=None, analyze=True, forms_too=Fals
                 if got:
                     best[key] = _peeled(code, key, kind, x, c, r, got)
                     break
+        if not best.get(key) and kind == "own" and engine is not None and rules(code).get("bilingual_compound"):
+            best[key] = _compound(code, key, kind, x, c, form, engine)
     got = [cd for key, _kind, _x, _c in srcs for cd in best.get(key, ())]
     if analyze and _named_in_sentence(lc, form):
         # A NAME IN ITS SENTENCE: where the word's sentence reads it as a name of its own (PROPN, its lemma the word),

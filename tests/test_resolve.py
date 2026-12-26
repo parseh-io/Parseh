@@ -1659,3 +1659,48 @@ class PersianTypedWithTheArabicLetters(Own):
         self.assertEqual(self.heads("دزدیدین")[:1], ["دزدیدن"])
         self.assertEqual(self.heads("دزديدين")[:1], ["دزدیدن"])
         self.assertEqual(self.heads("كارمندها")[:1], ["کارمند"])
+
+
+class AnItalianCompoundTheBilingualStates(Own):
+    """M31 (round three, the fresh page sample of seed 1234: mettila, bevilo, ditele, which only the door's own
+    temporary ways answered): the bilingual dictionary's own statement that a form is "compound of metti, the
+    second-person singular imperative form of mettere, with la" (rules' bilingual_compound, it.lookup.json) is a
+    form row like any other: the own entry of mettere, a verb, answers; a word the own source holds as written
+    (aprile, April, which the bilingual also gives as apri + le) is never so read."""
+
+    def setUp(self):
+        super().setUp()
+        import analyzer
+        import sqlite3
+        p = mock.patch.object(analyzer, "available", return_value=False)
+        p.start()
+        self.addCleanup(p.stop)
+        resolve._LEMMAS.clear()
+        w = owndict.Writer(owndict.path_for("it.wiktionary"), "it")
+        for word, pos in (("mettere", "verb"), ("aprile", "noun"), ("aprire", "verb"), ("bere", "noun"), ("bere", "verb")):
+            w.add({"word": word, "pos": pos, "senses": [sense("Senso.")]})
+        w.close({"name": "Italian Wiktionary", "rules": "3", "language": "it"})
+        self.engine = sqlite3.connect(":memory:")
+        self.engine.executescript(
+            "CREATE TABLE entry (id INTEGER PRIMARY KEY, headword TEXT, pos TEXT, sense TEXT);"
+            "CREATE TABLE form (form TEXT, entry_id INTEGER, note TEXT);"
+            "INSERT INTO entry VALUES (1, 'mettila', 'verb', 'compound of metti, the second-person singular imperative"
+            " form of mettere, with la'), (2, 'aprile', 'verb', 'compound of apri, the second-person singular"
+            " imperative form of aprire, with le'), (3, 'bevilo', 'verb', 'compound of bevi, the second-person"
+            " singular imperative form of bere, with lo');")
+        own = [s for s in resolve._sources("it", None) if s[1] == "own"]
+        q = mock.patch.object(resolve, "_sources", side_effect=lambda code, sources: [
+            s for s in [("it", "engine", None, self.engine)] + own if sources is None or s[0] in sources])
+        q.start()
+        self.addCleanup(q.stop)
+
+    def heads(self, form):
+        with mock.patch.object(resolve, "_engine", return_value=[]):
+            return [(c["headword"], c.get("pos") or "") for c in resolve.find("it", form, sources=["it.wiktionary"])]
+
+    def test_the_compounds_verb(self):
+        self.assertEqual([h for h, _p in self.heads("mettila")], ["mettere"])
+        self.assertEqual([h for h, _p in self.heads("bevilo")], ["bere"])      # the verb only, not the noun
+
+    def test_a_word_held_as_written(self):
+        self.assertEqual([h for h, _p in self.heads("aprile")], ["aprile"])
