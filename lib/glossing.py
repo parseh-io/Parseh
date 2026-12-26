@@ -408,8 +408,9 @@ JUDGE = True            # the span lane's judge() (glossspan.py) is asked for a 
 # units ("silent"; the Dictionary's پی افکندن read "They'll find out").  "broad": a silent share does not stand where
 # the chunk has a content unit with a dictionary meaning; "narrow": only where the whole sentence is one such unit
 # (a headword, a list item, a title); "off": it stands, as before.  Refused, the chunk falls to glossown.own, then
-# the composed line.  The default is set by the measure (TODOs/a0.8.7-diagnosis, core's silent-share record).
-SILENT_SHARE = "off"
+# the composed line.  Measured 12-26 (~/.cache/parseh-a087-core/silent/, a blind reader on every changed chunk):
+# "narrow" 16 better, 3 worse, wrong 18 -> 5; "broad" 25 better, 17 worse (on prose 9 / 16): "narrow" ships.
+SILENT_SHARE = "narrow"
 #                         switches, all off since span e9bd4a97 (it then returns lane A's proposal as given); False = never asked
 
 
@@ -644,7 +645,7 @@ def _joint_chunk(code, gloss, sentence, j, s, e, words, mine, joint, en, en_from
 def _silent_refused(sentence, s, e, words, mine):
     """SILENT_SHARE: is a silent share refused for this chunk?  Only where a content unit of it has a dictionary
     meaning (its equivalent); "narrow" also wants the chunk to be the whole sentence and its content words one unit."""
-    mode = SILENT_SHARE if SILENT_SHARE in ("broad", "narrow") else os.environ.get("PARSEH_SILENT_SHARE", "off")
+    mode = os.environ.get("PARSEH_SILENT_SHARE") or SILENT_SHARE      # a run's override, else the shipped default
     if mode not in ("broad", "narrow"):
         return False
     content = [i for i in mine if words[i].get("upos") not in JUDGE_SMALL_POS]
