@@ -168,8 +168,12 @@ await p.evaluate(() => {
   const old = window.ParsehApp; let held = '';
   window.ParsehApp = Object.assign({}, old, {copyText: t => { held = t.slice(0, Math.floor(t.length / 2)); return true; }, pasteText: () => held});
 });
+// what the page says aloud, read before the tap: its line about the copy comes a moment after the button's mark
+const liveSaid = () => p.evaluate(() => [...document.querySelectorAll('[aria-live]')].map(x => x.textContent).join(' | '));
+const before = await liveSaid();
 await tap('#prompt-copy .af-copyparts li:nth-child(2) .af-copy');
 await waitFor(() => document.querySelector('#prompt-copy .af-copyparts li:nth-child(2) .af-copy:is(.af-copied, .af-copyfail)'), null, 10000, 'part 2 copied or refused').catch(log);
+await until(async () => (await liveSaid()) !== before, 'the page saying what the copy did', {ms: 10000}).catch(log);
 const honest = await p.evaluate(() => { const b = document.querySelector('#prompt-copy .af-copyparts li:nth-child(2) .af-copy');
   return {ticked: b.classList.contains('af-copied'), failed: b.classList.contains('af-copyfail'), said: document.querySelector('.dk-live, [aria-live]') ? [...document.querySelectorAll('[aria-live]')].map(x => x.textContent).join(' | ') : ''}; });
 said('device: a copy cut by the clipboard is NOT ticked', !honest.ticked && honest.failed, JSON.stringify(honest));
