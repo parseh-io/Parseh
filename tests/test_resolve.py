@@ -1964,3 +1964,39 @@ class AWordTypedWithoutItsEdgeMark(Own):
     def test_not_an_abbreviation(self):
         self.assertEqual(self.heads("es", "casa"), [])
         self.assertEqual(self.heads("es", "dell"), [])          # Spanish keeps no apostrophe at an edge
+
+
+class AVerbWithItsEnclitics(Own):
+    """M38 (round four, point 2: decírtelo, dármelo, déme have no record as typed; decir, dar have): where nothing
+    else answers, one or two enclitic pronouns are taken off the end (rules' enclitics: Spanish with no joiner, the
+    stem's written accent then set aside; Catalan after a hyphen), and the stem answers where it reaches a VERB, as
+    written or by its form rows; a stem that reaches no verb (calle: no verb cal) gives nothing."""
+
+    def setUp(self):
+        super().setUp()
+        import analyzer
+        p = mock.patch.object(analyzer, "available", return_value=False)
+        p.start()
+        self.addCleanup(p.stop)
+        resolve._LEMMAS.clear()
+        w = owndict.Writer(owndict.path_for("es.wiktionary"), "es")
+        for word, pos in (("decir", "verb"), ("dar", "verb"), ("cal", "noun")):
+            w.add({"word": word, "pos": pos, "senses": [sense("Sentido.")]})
+        w.form("dé", "dar", [])
+        w.close({"name": "Spanish Wiktionary", "rules": "3", "language": "es"})
+        w = owndict.Writer(owndict.path_for("ca.wiktionary"), "ca")
+        w.add({"word": "etiquetar", "pos": "verb", "senses": [sense("Sentit.")]})
+        w.close({"name": "Catalan Wiktionary", "rules": "3", "language": "ca"})
+
+    def heads(self, code, form):
+        with mock.patch.object(resolve, "_engine", return_value=[]):
+            return [c["headword"] for c in resolve.find(code, form, sources=["%s.wiktionary" % code])]
+
+    def test_the_verb(self):
+        self.assertEqual(self.heads("es", "decírtelo"), ["decir"])
+        self.assertEqual(self.heads("es", "dármelo"), ["dar"])
+        self.assertEqual(self.heads("es", "déme"), ["dar"])
+        self.assertEqual(self.heads("ca", "etiquetar-hi"), ["etiquetar"])
+
+    def test_no_verb(self):
+        self.assertEqual(self.heads("es", "calle"), [])

@@ -812,6 +812,39 @@ def _reduced(code, key, kind, x, c, lemma):
     return []
 
 
+_ACUTE = str.maketrans("áéíóú", "aeiou")
+
+
+def _enclitic(code, key, kind, x, c, form):
+    """M38: one or two enclitic pronouns off the end of the form (rules' enclitics: "pronouns", "max", "joiner",
+    "unaccent"), fewest first; the stem as written, then (unaccent) with its acute accents set aside (decír: decir),
+    answers where it reaches a verb, as written or by its own form rows (dé: dar)."""
+    conf = rules(code)["enclitics"]
+    prons = sorted(conf.get("pronouns") or (), key=len, reverse=True)
+    j = conf.get("joiner") or ""
+    frontier, stems = [(form, [])], []
+    for _ in range(conf.get("max") or 2):
+        nxt = []
+        for f, off in frontier:
+            for p in prons:
+                tail = j + p
+                if f.lower().endswith(tail) and len(f) - len(tail) >= 2:
+                    nxt.append((f[:len(f) - len(tail)], [p] + off))
+        stems += nxt
+        frontier = nxt
+    for s, off in stems:
+        for t in dict.fromkeys([s] + ([s.translate(_ACUTE)] if conf.get("unaccent") else [])):
+            seen, got = set(), []
+            for cd in _written(code, key, kind, x, c, t, []) + _own_form_rows(code, key, x, c, t, [], set()):
+                if cd["id"] not in seen and _VERBAL.get(_pos_of(kind, c, cd, None) or ""):
+                    seen.add(cd["id"])
+                    got.append(dict(cd, depth=PEEL, how=[_step("peel", "the enclitic %s taken off" % "-".join(off))]
+                                    + cd["how"]))
+            if got:
+                return got
+    return []
+
+
 def _compound(code, key, kind, x, c, form, engine):
     """M31, the last step of an own source that nothing else answered: the bilingual dictionary's own statement that
     the form is a compound of a form of a word (rules' bilingual_compound; Italian mettila: "compound of metti, the
@@ -1282,6 +1315,8 @@ def _find(code, form, *, sources=None, variety=None, analyze=True, forms_too=Fal
                 if got:
                     best[key] = got
                     break
+        if not best.get(key) and kind == "own" and rules(code).get("enclitics"):
+            best[key] = _enclitic(code, key, kind, x, c, form)
         if not best.get(key) and kind == "own" and rules(code).get("abbrev_plural"):
             # M35: an abbreviation's plural (cds: CD), its stem in capitals an all-capital abbreviation's headword
             for end in rules(code)["abbrev_plural"]:
