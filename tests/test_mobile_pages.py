@@ -145,8 +145,10 @@ class ShelfTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         import books
-        cls.books = books.all_books(str(FIXTURES))
-        cls.html = shelf()
+        # a shelf of the languages' own fixture books, mini-<code>, one a language (tests/fixtures/books holds the
+        # names list's books too, names-it and names-fa)
+        cls.books = [b for b in books.all_books(str(FIXTURES)) if b.slug.startswith("mini-")]
+        cls.html = shelf(found=lambda: list(cls.books))
         cls.page = parse(cls.html)
 
     def cards(self):

@@ -58,7 +58,9 @@ import reading                    # noqa: E402
 import texwrite as X              # noqa: E402
 
 FIX = os.path.join(ROOT, "tests", "fixtures")
-BOOKS = sorted(glob.glob(os.path.join(FIX, "books", "*", "*", "book.json")))
+# the language's own fixture book, mini-<code>: tests/fixtures/books holds other books too (names-it, names-fa: the
+# names list's sentences), which are not a language's whole test text
+BOOKS = sorted(glob.glob(os.path.join(FIX, "books", "*", "mini-*", "book.json")))
 VIDEOS = sorted(glob.glob(os.path.join(FIX, "videos", "*", "*", "video.json")))
 GLOSS = ("kana", "tr", "voc", "en")
 # json_blocks' own words for an answer it cannot read at all
