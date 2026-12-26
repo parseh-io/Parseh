@@ -686,7 +686,8 @@ def page(state=None, jobs=None, queues=None):
               '    .sort(function (a, b) { return (b.books + b.videos) - (a.books + a.videos); });\n'
               # the cards under them shown once both are in place: nothing under a finger moves when they fill
               '  Promise.all([ParsehGlossLadder.mount(document.getElementById("rh-gloss"),\n'
-              '    {pairs: mine.map(function (L) { return L.code + "-" + L.gloss; })}).ready,\n'
+              '    {pairs: mine.map(function (L) { return L.code + "-" + L.gloss; }),\n'
+              '     all: S.languages.map(function (L) { return {key: L.code + "-" + L.gloss, name: L.name}; })}).ready,\n'
               '    ParsehOnlineDicts.mount(document.getElementById("rh-online"), {lang: (mine[0] || {}).code || "fa"}).ready])\n'
               '    .then(function () { document.querySelector("main.rh").classList.remove("rh-holding");\n'
               # a link that lands on a row (#translators-fa-en): to it again, now that what is above it is in place
@@ -715,7 +716,7 @@ body.index main.settings.rh{max-width:60rem;padding:22px 16px 60px}
   .rh .band{grid-template-columns:1fr 1fr}
   .rh .band .who{grid-column:1/-1;border:0;border-top:1px solid var(--rule);padding:8px 0 0}
 }
-.rh h2.part{font:400 13px/1.3 inherit;letter-spacing:.14em;text-transform:uppercase;color:var(--faint);
+.rh h2.part{font:400 13px/1.3 inherit;letter-spacing:.14em;text-transform:uppercase;color:var(--dim);
   margin:26px 0 10px;display:flex;align-items:baseline;gap:10px;flex-wrap:wrap;border:0;padding:0}
 .rh h2.part .aside{letter-spacing:0;text-transform:none;font-size:12.5px}
 .rh section.lang,.rh section.shared{background:var(--card);border:1px solid var(--rule);border-radius:14px;
@@ -742,7 +743,7 @@ body.index main.settings.rh{max-width:60rem;padding:22px 16px 60px}
 .rh .it-name{font-weight:600;font-size:15px}
 .rh .it-for{color:var(--dim);font-size:13px;margin-top:1px}
 .rh .it-facts{font-size:13px;margin-top:4px;font-variant-numeric:tabular-nums}
-.rh .it-facts .q{color:var(--faint)}
+.rh .it-facts .q{color:var(--dim)}
 .rh .it-lic{font-size:12px;color:var(--dim);margin-top:2px}
 .rh .it-lic a{color:var(--dim);white-space:nowrap}
 .rh .nw{white-space:nowrap}
@@ -775,7 +776,7 @@ body.index main.settings.rh{max-width:60rem;padding:22px 16px 60px}
 .rh .st.bad{color:var(--danger)}
 .rh .st.not{color:var(--dim);border-style:dashed;background:none}
 .rh .st.part{color:var(--dim)}
-.rh .st.na{color:var(--faint);border-style:dotted;background:none}
+.rh .st.na{color:var(--dim);border-style:dotted;background:none}
 .rh .bar{height:6px;background:var(--rule);border-radius:3px;overflow:hidden;margin-top:7px;max-width:28rem}
 .rh .bar i{display:block;height:100%;background:var(--accent);border-radius:3px;transition:width .6s}
 .rh .bar.loose i{width:30%;animation:rh-slide 1.4s ease-in-out infinite}
@@ -783,14 +784,14 @@ body.index main.settings.rh{max-width:60rem;padding:22px 16px 60px}
 /* what it adds, shown: a small cloud in the reader's own manner */
 .rh .vig{margin:0;width:15.5rem;max-width:100%;background:var(--boxbg);border:1px solid var(--rule);
   border-radius:10px;padding:8px 10px 9px;font-size:12.5px;line-height:1.45;align-self:start}
-.rh .vig .lab{font-size:10.5px;letter-spacing:.12em;text-transform:uppercase;color:var(--faint);margin-bottom:3px}
+.rh .vig .lab{font-size:10.5px;letter-spacing:.12em;text-transform:uppercase;color:var(--dim);margin-bottom:3px}
 .rh .vig .t{font-size:17px;color:var(--ink)}
-.rh .vig .rd{color:var(--faint);font-size:12px;margin-inline-start:6px}
+.rh .vig .rd{color:var(--dim);font-size:12px;margin-inline-start:6px}
 .rh .vig ol{margin:2px 0 0;padding-inline-start:1.2em;color:var(--dim)}
 .rh .vig .tr{color:var(--dim)}
 .rh .vig mark{background:var(--hl);color:inherit;border-radius:3px;padding:0 2px;
   box-shadow:inset 0 -2px 0 var(--accentlt)}
-.rh .vig .mach{font-style:italic;color:var(--faint);font-size:11px}
+.rh .vig .mach{font-style:italic;color:var(--dim);font-size:11px}
 .rh .vig .tree{display:flex;align-items:center;gap:6px;flex-wrap:wrap;font-size:18px}
 .rh .vig .tree .op{color:var(--faint);font-size:13px}
 .rh .vig .tree .sub{font-size:14px;color:var(--dim)}
@@ -802,7 +803,7 @@ body.index main.settings.rh{max-width:60rem;padding:22px 16px 60px}
 .rh .orow .on1{font-weight:600;display:flex;gap:8px;align-items:baseline;flex-wrap:wrap}
 .rh .orow .on1 .nat{font-weight:400;color:var(--dim)}
 .rh .orow .sum{color:var(--dim);font-size:12.5px}
-.rh .foot{color:var(--faint);font-size:12.5px;line-height:1.7;margin-top:22px}
+.rh .foot{color:var(--dim);font-size:12.5px;line-height:1.7;margin-top:22px}
 .rh .foot a{color:var(--dim)}
 .rh .foot code{font-family:ui-monospace,Menlo,monospace;font-size:12px}
 .rh .rh-wait{color:var(--dim)}
@@ -965,7 +966,7 @@ SCRIPT = r"""
       rows.push({kind: 'own', key: x.key, name: x.what + ' · ' + x.name, lang: L.code, norebuild: !x.older,
                  'for': 'The senses, idioms, compound verbs and proverbs of ' + L.name + ' words, explained in ' + L.name +
                         ', with their examples and synonyms: what Parseh chooses a word\u2019s meaning from, beside the dictionary above.' + eg,
-                 have: x.have, older: x.older, olderWhy: x.older ? 'Built by an older Parseh: Get it again.' : '',
+                 have: x.have, older: x.older, olderWhy: x.older ? 'Built by an older Parseh, which read its source differently: Rebuild to have this version’s. The download is taken again; the old one stays until the new one is whole.' : '',
                  credit: lic['own:' + x.key],
                  facts: x.have ? num(x.entries) + ' entries · ' + num(x.senses) + ' senses · ' + num(x.idioms) + ' idioms and proverbs · ' +
                                  MB(x.size) + ' · ' + built(x.built) : '',
@@ -1006,7 +1007,7 @@ SCRIPT = r"""
       var eg = x.example && x.example.length > 1 ? ' For example \u2068' + x.example[0] + '\u2069 is said ' + x.example[1] + '.' : '';
       rows.push({kind: 'sounds', key: x.key, name: x.what + ' · ' + x.name, lang: L.code, norebuild: !x.older,
                  'for': 'How ' + L.name + ' words are said, for the words its dictionary gives no sound: in a book\u2019s and a video\u2019s dictionary panel, the Vocabulary list and the Words door\u2019s line. Sounds only, no meanings; each is said to be ' + x.name + '\u2019s.' + eg,
-                 have: x.have, older: x.older, olderWhy: x.older ? 'A newer copy of ' + x.name + ' is pinned: Get it again.' : '',
+                 have: x.have, older: x.older, olderWhy: x.older ? 'A newer copy of ' + x.name + ' comes with this Parseh: Rebuild gets it.' : '',
                  credit: lic['sounds:' + x.key],
                  facts: x.have ? num(x.words) + ' words · ' + MB(x.size) + ' · ' + built(x.built) : '',
                  kept: x.size, get: 'getsounds', drop: 'dropsounds', body: {code: L.code, key: x.key}});
@@ -1507,7 +1508,7 @@ SCRIPT = r"""
         'Parseh writes, a practice pack and a link take one: the default.'
       : 'Words are looked up by ' + (now === 'new' ? 'the new one' : 'the established one') + '.';
     s += ' The choice acts in the Dictionary, in a word\u2019s meaning in a book\u2019s or a video\u2019s panel, and in ' +
-         'Parseh\u2019s own glossing; under an answer it changes, \u201cWhat the other lookup finds\u201d shows the other one\u2019s.';
+         'Parseh\u2019s own glossing.' + (now === 'both' ? '' : ' Under an answer, \u201cWhat the other lookup finds\u201d shows what the other one would have found.');
     if (r.rule === 'on' || r.rule === 'with analyzer')
       s += ' The new lookup for ' + esc(L.name) + ' is complete' + (r.rule === 'on' ? ': it is the default (' + dflt + ' here)' : '') +
            (L.lookup_panel === 'established' ? '; for a word you tap in a book or a video, the established one answers unless you choose \u201cnew\u201d or \u201cboth\u201d here, whatever its default elsewhere.' : '.');
@@ -1898,6 +1899,9 @@ SCRIPT = r"""
     gloss[SL.code] = seAsked[3];
     if (!mine(SL)) opened[SL.code] = true;
   }
+  // A LANGUAGE'S CARD (#lang-fa, the Dictionary door's links): opened if it is one line
+  var laAsked = /^#lang-([a-z]{2,3})$/.exec(location.hash);
+  if (laAsked && langOf(laAsked[1]) && !mine(langOf(laAsked[1]))) opened[laAsked[1]] = true;
   draw();
   if (location.hash) {
     var at = anchorRow ? root.querySelector('[data-row="' + anchorRow + '"]')

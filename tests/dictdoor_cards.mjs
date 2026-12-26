@@ -109,14 +109,14 @@ try {
     // the written database
     await p.goto(`${base}/dictionary/fa/?q=${encodeURIComponent('دست')}`); await ready();
     const secs = await p.locator('[data-dd-dict]').evaluateAll(ds => ds.map(d => d.getAttribute('data-dd-dict')));
-    check(`${form}: written: its section after the bilingual one`, secs.includes('fa.written') &&
-      secs.indexOf('fa.bilingual') < secs.indexOf('fa.written'), JSON.stringify(secs));
-    const wsec = p.locator('[data-dd-dict="fa.written"]');
+    check(`${form}: written: its section after the bilingual one`, secs.includes('fa.written-en') &&
+      secs.indexOf('fa.bilingual') < secs.indexOf('fa.written-en'), JSON.stringify(secs));
+    const wsec = p.locator('[data-dd-dict="fa.written-en"]');
     const wtext = await wsec.innerText().catch(() => '');
     check(`${form}: written: named, and its credit whole`, /Written entries \(AI model\)/.test(await p.content()) &&
       /AI model \(Claude Sonnet\)/.test(wtext) && /Not a published dictionary/.test(wtext), wtext.slice(0, 400));
     const whref = await wsec.locator('a.dd-head').first().getAttribute('href').catch(() => '');
-    check(`${form}: written: its entry links to its own page`, /\/dictionary\/fa\/e\/fa\.written(%3A|:)\d+/.test(whref || ''), whref);
+    check(`${form}: written: its entry links to its own page`, /\/dictionary\/fa\/e\/fa\.written(-en)?(%3A|:)\d+/.test(whref || ''), whref);
     if (whref) {
       await p.goto(base + whref); await p.locator('ol.dd-senses').waitFor({timeout: 60000}); await p.waitForTimeout(800);
       const def = p.locator('ol.dd-senses .dd-def').first();
@@ -190,6 +190,12 @@ try {
       await rb.count() === 1 && (await rb.innerText()).trim() === 'Have an LLM review it', String(await rb.count()));
     if (await rb.count()) {
       await rb.click();
+      await p.getByRole('button', {name: 'Prepare the folder'}).waitFor();
+      await p.setViewportSize({width: 390, height: 844});
+      const ys = await p.evaluate(() => ['pr-kshare', 'pr-kcount'].map(id => { const c = e => { const r = e.getBoundingClientRect(); return r.top + r.height / 2; };
+        return Math.round(Math.abs(c(document.getElementById(id)) - c(document.querySelector(`label[for=${id}]`)))); }));
+      check('review: at 390 px each choice\'s button stands on its own words\' line', Math.max(...ys) < 12, 'px apart: ' + ys);
+      await p.setViewportSize({width: 1280, height: 900});
       await p.getByRole('button', {name: 'Prepare the folder'}).click();
       const path = (await p.locator('.pr-path').first().innerText({timeout: 30000})).trim();
       const line = JSON.parse((await Deno.readTextFile(path + '/chunks.jsonl')).split('\n')[0]);

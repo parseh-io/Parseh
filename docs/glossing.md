@@ -1843,8 +1843,8 @@ answer, so about 50 s a chunk the first time.
 share that names none of the chunk's content units, yet `judge()` lets it stand. Narrow refuses it in one case only:
 the chunk is the whole sentence, its content words are one unit with a dictionary equivalent, and the sentence as
 written folds to that unit's headword. The chunk then falls to the own dictionary's line, then to the composed line,
-and the doubt record says `judgement.silent_refused`. Measured blind on 75 development pairs: 16 better, 3 worse,
-wrong 18 → 5. The broad form (every silent share refused) failed on prose. What narrow does not cover: an entry's
+and the doubt record says `judgement.silent_refused`. Measured blind on 75 development pairs and recounted under the
+headword condition: 15 better, 1 worse, 5 the same, wrong 17 → 4. The broad form (every silent share refused) failed on prose. What narrow does not cover: an entry's
 item of several words that is no dictionary unit (پی افکندن, منعقد داشتن) still goes to the translators as a sentence,
 and they answer with an invented one ("They'll find out."). A probe on 122 such items found neither the broad form
 nor the item sent without its full stop plainly better, so nothing ships for it. In a0.8.8 a verb phrase in its

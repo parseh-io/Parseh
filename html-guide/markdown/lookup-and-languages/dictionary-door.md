@@ -8,8 +8,14 @@ description: The Dictionary door on the home page — every dictionary installed
 The **Dictionary** door on the home page opens the dictionaries this
 computer holds, one language at a time. Type a word and press **Find**.
 Each dictionary answers in a section of its own, under its own name and
-credit. The sections that have an entry for the word come first, and
-**Open** in an online dictionary comes last.
+credit. The sections that have an entry for the word come first, and the
+online dictionaries come last.
+
+The door's first page lists what each language has: its installed
+dictionaries, the ones you can download with their sizes, and its online
+ones. **Get a dictionary in …** opens that language's part of
+[Reading help](reading-help.md). A word with many idioms and compound
+verbs shows the first few; **Show all** opens the rest.
 
 ## A word with its sentence
 
@@ -67,7 +73,11 @@ way round.
 - **The time, before it starts.** A long entry takes a while: Parseh
   glosses a sentence in a few seconds. Before a long press the page says
   how long it will take on this computer and asks you to **Start**; the
-  sentences glossed already are not counted, and it says how many. While
+  sentences glossed already are not counted, and it says how many. Where
+  the translators for the pair are not installed, it says first that the
+  gloss would be word by word, and **Install what this pair needs** opens
+  the pair's card in [Reading help](reading-help.md), with the sizes and
+  one button. While
   it runs it counts the sentences and says the time left. **Stop** keeps
   what is done, and the next press goes on from there.
 - **Word by word.** A gloss made before this computer had both of its
@@ -112,7 +122,8 @@ so in full.
 
 The switch **Look words up in online dictionaries**, on the door's home
 page, is on unless you turn it off. Each online dictionary of the language
-is then a section of its own, after the installed ones. Nothing is asked
+is then a section of its own, after the installed ones, on a search and on
+an entry's page. Nothing is asked
 before you press **Look up … in …** (the word and the dictionary), and what came back is kept on this
 computer, with the day it was asked. Persian's
 [Dehkhoda](../videos/firefox-link.md#dehkhoda-pages-for-the-dictionary-door)
