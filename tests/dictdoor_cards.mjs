@@ -76,7 +76,8 @@ try {
     // bilingual one is translated below, through the store)
     const bi = p.locator('[data-dd-dict="it.wiktionary"] li').first();
     await bi.locator('[data-dd-card-act="translate"], [data-dd-translate]').first().click();
-    await bi.locator('[data-dd-said]').filter({hasText: /translator/}).waitFor({timeout: 30000}).catch(() => {});
+    // the answer, not "Looking for a translator…" before it (a race seen under load, 12-26)
+    await bi.locator('[data-dd-said]').filter({hasText: /No translator/}).waitFor({timeout: 30000}).catch(() => {});
     const why = await bi.locator('[data-dd-said]').innerText().catch(() => '');
     check(`${form}: with no translator here the card says why and the way to Reading help; its buttons stay`,
       /No translator/.test(why) && /Reading help/.test(why) && await bi.locator('[data-dd-translate]').count() === 1 &&
