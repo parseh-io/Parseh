@@ -668,7 +668,11 @@ try {
     await open(page, 'en');
     await page.waitForSelector('.px-ask', {state: 'visible', timeout: 8000});       // lib/explain.js comes a moment after the page
     const first = await firstLine(page);
-    eq(first.map(x => x.n), ['hub', 'shelf', 'toc', 'typo', 'gear', 'px-ask'], 'the first line: the hub, the shelf, the contents, Aa, the gear and the ? -- no \u22ef');
+    // a0.8.7 (pages, 68ff6ace): where the computer offers "gloss a stretch" for the pair (.m-gloss-own), its button
+    // follows on the same line
+    const own = await page.evaluate(() => document.documentElement.classList.contains('m-gloss-own'));
+    eq(first.map(x => x.n), ['hub', 'shelf', 'toc', 'typo', 'gear', 'px-ask'].concat(own ? ['rgn'] : []),
+       'the first line: the hub, the shelf, the contents, Aa, the gear and the ?' + (own ? ', then "gloss a stretch"' : '') + ' -- no \u22ef');
     assert(new Set(first.map(x => x.t)).size === 1, 'all on one line');
     eq(await page.evaluate(() => [!!document.querySelector('.m-rmore'), !!document.querySelector('.m-rlab'), !!document.querySelector('header .parseh-mode')]), [false, false, false],
        'and nothing of the old menu is in the page: no \u22ef, no group lines, no Browser | Mobile switch');

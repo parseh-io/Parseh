@@ -41,6 +41,8 @@ async function wire(page) {
     const url = new URL(route.request().url());
     if (url.hostname !== 'parseh.test') return route.abort();
     if (url.pathname === '/setup') return route.fulfill({body:setupHTML,contentType:'text/html'});
+    // a0.8.7 (pages d739a022): Reading help draws Parseh's glossing card from GET /settings/api/glossing; no pair here
+    if (url.pathname === '/settings/api/glossing') return route.fulfill({json:{ok:true,pairs:[]}});
     if (url.pathname.startsWith('/lookup/api/')) {
       const what = url.pathname.split('/').pop(), body = route.request().postDataJSON() || {};
       let payload = {ok:true};
