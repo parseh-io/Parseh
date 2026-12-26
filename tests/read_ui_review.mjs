@@ -153,8 +153,8 @@ async function appJob(kind, w, h) {
 await Promise.all([part('the book in the app', async () => { await appJob('book', 390); await appJob('book', 844, 390); }),
                    part('the video in the app', async () => { await appJob('video', 390); for (const [w, h] of [[844, 390], [820, 1180], [1180, 820]]) await appJob('video', w, h); })]);
 {
-  const all = Object.values(JSON.parse(await Deno.readTextFile(P.tree + '/config/sync/jobs.json')).asked).map(j => `${j.unit} ${j.args.first}-${j.args.last}`).sort();
-  eq(all.length, new Set(all).size, 'the app: the same stretch pressed again, and from another size, is one job each: ' + all.join(', '));
+  const all = Object.values(JSON.parse(await Deno.readTextFile(P.tree + '/config/sync/jobs.json').catch(() => '{"asked":{}}')).asked).map(j => `${j.unit} ${j.args.first}-${j.args.last}`).sort();
+  check(all.length === 2 && all[0] !== all[1], 'the app: the same stretch pressed again, and from another size, is one job each: ' + all.join(', '));
 }
 await P.stop();
 
