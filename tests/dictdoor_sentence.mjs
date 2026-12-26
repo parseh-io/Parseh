@@ -7,6 +7,7 @@
 //   - an entry page reached from it keeps the way back to the search with its sentence
 //   - shown in a sheet of the app (frame=sheet in the address, never guessed), it draws no app bar of its own, and
 //     its links keep frame=sheet
+//   - a compound the page resolved (pieces=<at>:<len>,...) is answered as given, its pieces marked
 //   - the text's variety (variety=<key>) puts its own sections first among those that answer, kept on the links
 //   - in a frame, ParsehBridge.app() (lib/appbridge.js) gives a same-origin parent's app object
 //   - NOTHING OF THE SENTENCE LEAVES THE COMPUTER: no request off the computer, and no link the page offers to an
@@ -78,6 +79,17 @@ try {
     check(`${form}: "Without the sentence" drops it from the page and the address`,
       !u.searchParams.has('s') && !u.searchParams.has('at') && u.searchParams.get('q') === 'parti' &&
       await p.locator('[data-dd-sentence]').count() === 0 && await p.locator('[data-dd-in-sentence]').count() === 0, p.url());
+
+    // A COMPOUND THE PAGE RESOLVED (pieces=<at>:<len>,...): q taken as given, its pieces marked, no reading claimed
+    await p.goto(`${base}/dictionary/it/?q=casa&s=${encodeURIComponent('Ich rufe dich morgen an.')}&pieces=4:4,21:2`); await ready();
+    const pm = await p.locator('[data-dd-sentence] mark').allInnerTexts();
+    check(`${form}: pieces mark the compound's pieces, q is answered as given, no reading claimed`,
+      JSON.stringify(pm) === '["rufe","an"]' && await p.locator('[data-dd-in-sentence]').count() === 0 &&
+      (await hits('it.bilingual')).includes('casa'), JSON.stringify([pm, await hits('it.bilingual')]));
+    await p.locator('[data-dd-dict="it.bilingual"] a.dd-head').first().click();
+    await p.locator('[data-dd-back] a').click(); await ready();
+    check(`${form}: pieces are kept on the way back from the entry`,
+      new URL(p.url()).searchParams.get('pieces') === '4:4,21:2' && (await p.locator('[data-dd-sentence] mark').count()) === 2, p.url());
 
     // a sentence without the word: dropped, without a word
     await p.goto(url('it', 'parti', 'Una frase qualunque.', 2)); await ready();

@@ -96,6 +96,28 @@ class WordWithItsSentence(unittest.TestCase):
         self.assertIn("lungo", e["how"])
         self.assertEqual(r["missing"], [])
 
+    # ---------------------------------------------------------------- a compound the page already resolved
+    def test_pieces_take_the_headword_as_given(self):
+        # rufe ... an -> anrufen: q is the dictionary's headword, not what the sentence writes; pieces mark where it is
+        s = "Ich rufe dich morgen an."
+        r = dictdoor.search("it", "casa", s, None, pieces="4:4,21:2")
+        self.assertEqual(r["sentence"]["pieces"], [[4, 4], [21, 2]])
+        self.assertEqual(r["sentence"]["text"], s)
+        self.assertFalse(r["sentence"]["used"])
+        self.assertEqual(r["sentence"]["what"], "given")
+        self.assertEqual(r["groups"], dictdoor.search("it", "casa")["groups"], "q looked up as typed alone")
+        # a ZWNJ in q (هیچ‌جا), the sentence writing هیچ جایِ: q is never looked for in s
+        fa = "به هیچ جایی نرفتم."
+        r = dictdoor.search("fa", "هیچ\u200cجا", fa, 99, pieces="3:3,7:4")
+        self.assertEqual(r["q"], "هیچ\u200cجا")
+        self.assertEqual(r["sentence"]["pieces"], [[3, 3], [7, 4]])
+        self.assertNotIn("at", r["sentence"])
+        # malformed: overlapping, out of order, outside s, empty, too many, not numbers -- dropped silently
+        for bad in ("7:4,3:3", "3:5,5:2", "3:99", "", "x:y", "3:0", ",".join("%d:1" % i for i in range(0, 18, 2))):
+            with self.subTest(pieces=bad):
+                r = dictdoor.search("fa", "هیچ\u200cجا", fa, None, pieces=bad)
+                self.assertNotIn("sentence", r)
+
     # ---------------------------------------------------------------- the text's variety
     def test_the_texts_variety_answers_first(self):
         ids = lambda r: [(g["source"], bool(g["entries"])) for g in r["groups"]]

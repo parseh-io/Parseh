@@ -148,6 +148,14 @@ now"*. The link is the pages lane's (the reader, the player, the Words door); th
 Unicode code points. A word of an Arabic variety is opened at `/dictionary/ar/`: the path is the language, and the
 variety's own bilingual dictionary is a section of that page where it is installed.
 
+**A compound the page already resolved** (the reader's and the player's panel: هیچ جایِ → هیچ‌جا, تماس گرفتم →
+تماس گرفتن, rufe … an → anrufen) is opened with `pieces=<at>:<len>,<at>:<len>…` in place of `at`. Offsets and
+lengths are in code points of `s` as sent; there are 1 to 8 pieces, in order, not overlapping, each inside `s`
+(`dictdoor.given_pieces`). Then the door takes `q`, the headword as the dictionary heads it, AS GIVEN. It looks
+`q` up as a word typed alone, does not look for `q` in `s`, does not ask the analyzer, and claims no "reading in
+your sentence". It shows the sentence with the pieces marked, and **Without the sentence** as before. `at` is
+ignored, and a malformed list drops the sentence silently. `pieces` is kept on the door's links like `s`.
+
 **The door checks the sentence** (`dictdoor.sentence`). `s` must hold `q` at `at`. If it does not, the door takes
 the first place `q` stands in `s`. If `q` is nowhere in `s`, the door drops the sentence without a word, answers as
 typed alone, and takes `s` and `at` off the address. A longer sentence is trimmed to 600 code points around the word.

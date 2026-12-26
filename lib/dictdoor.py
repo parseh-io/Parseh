@@ -336,6 +336,40 @@ def sentence(q, s, at):
     return {"text": s, "at": at, "len": len(q)}
 
 
+PIECES_MAX = 8          # a compound's pieces in its sentence (the coordinator's contract, 12-26)
+
+
+def given_pieces(s, pieces):
+    """A COMPOUND THE PAGE ALREADY RESOLVED (هیچ جایِ -> هیچ‌جا, rufe ... an -> anrufen): the sentence with the
+    places of its pieces, "<at>:<len>,..." in code points of `s` as sent -- 1 to PIECES_MAX, in order, not
+    overlapping, each inside s -- as {"text", "pieces", "as_given"}, or None where the list is malformed (the
+    sentence dropped silently).  q is then taken as given: never looked for in s, never read by the analyzer."""
+    if not s:
+        return None
+    s = str(s)
+    got = []
+    try:
+        for part in str(pieces).split(","):
+            a, n = part.split(":")
+            got.append([int(a), int(n)])
+    except ValueError:
+        return None
+    if not 1 <= len(got) <= PIECES_MAX:
+        return None
+    end = 0
+    for a, n in got:
+        if a < end or n < 1 or a + n > len(s):
+            return None
+        end = a + n
+    if len(s) > SENTENCE_MAX:                   # trimmed around the pieces, where they fit
+        first, last = got[0][0], got[-1][0] + got[-1][1]
+        if last - first > SENTENCE_MAX:
+            return None
+        cut = max(0, min(first - (SENTENCE_MAX - (last - first)) // 2, len(s) - SENTENCE_MAX))
+        s, got = s[cut:cut + SENTENCE_MAX], [[a - cut, n] for a, n in got]
+    return {"text": s, "pieces": got, "as_given": True}
+
+
 def read_in(code, sent):
     """The word read in its sentence by the computer's analyzer: ({"lemma", "upos"}, None, token) for the token over
     the word -- the first whose span meets the word's, as the reader's panel takes it (glossunits._attach) -- or
@@ -368,7 +402,7 @@ def _of_variety(src, variety):
     return src.get("variety") == variety or str(src.get("key") or "").endswith("-" + variety)
 
 
-def search(code, q, s=None, at=None, variety=None):
+def search(code, q, s=None, at=None, variety=None, pieces=None):
     """What the door finds for `q` in the language's own dictionaries (docs/dictionary.md "Finding a word").
 
     EVERY DICTIONARY IN ITS OWN RIGHT (the owner, 2026-12-25): each installed dictionary is searched for itself,
@@ -384,7 +418,8 @@ def search(code, q, s=None, at=None, variety=None):
            "tried": [], "missing": [], "groups": [], "notice": notice(code)}
     if not q:
         return out
-    sent, reading, why, token = sentence(q, s, at), None, None, None
+    sent = sentence(q, s, at) if pieces is None else given_pieces(s, pieces)
+    reading, why, token = None, None, None
     # THE TEXT'S VARIETY (variety=<key>, lib/languages.json): among the sections that answer, its own come first;
     # nothing hidden, no choice to make, an unknown key ignored
     keys = [v["key"] for v in languages.get_or_default(code).varieties or ()]
@@ -393,7 +428,8 @@ def search(code, q, s=None, at=None, variety=None):
         out["variety"] = variety
     have = [x for x in ss if x["installed"]]
     if sent is not None:
-        reading, why, token = read_in(code, sent) if have else (None, {"what": "dictionary", "why": ""}, None)
+        reading, why, token = (None, {"what": "given", "why": ""}, None) if sent.get("as_given") else \
+            read_in(code, sent) if have else (None, {"what": "dictionary", "why": ""}, None)
         out["sentence"] = dict(sent, used=reading is not None, **(reading or {}), **(why or {}))
     if not have:
         out["missing"].append({"what": "dictionary", "why": "No dictionary in %s is here yet."
@@ -1151,7 +1187,7 @@ def _api(h, method, what, glossed):
         return h.send_json({"ok": True, "keys": owncopy.copies(base_code(lang)), "copying": owncopy.states(),
                             "free": room})
     if what == "search":
-        return h.send_json(search(lang, q.get("q", ""), q.get("s"), q.get("at"), q.get("variety")))
+        return h.send_json(search(lang, q.get("q", ""), q.get("s"), q.get("at"), q.get("variety"), q.get("pieces")))
     eid = str(a.get("id") or "")
     if what == "entry":
         e = entry(lang, eid, to)
