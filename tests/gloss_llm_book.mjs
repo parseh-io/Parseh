@@ -275,6 +275,10 @@ try {
   const B = hub.base;
   browser = await chromium.launch({executablePath: Deno.env.get('CHROME_BIN'), headless: true});
   let context = await browser.newContext({viewport: {width: 1280, height: 900}});
+  // the LLM's way chosen, as a reader who chose it: where Parseh glosses the pair itself (the full set-up's writing
+  // model, a0.8.7 pages 0563366f) the stretch sheet starts on Parseh's way, with no prompt to copy
+  const llmWay = () => { try { localStorage.setItem('parseh.glossway', 'llm'); } catch (_) {} };
+  await context.addInitScript(llmWay);
   // the clipboard, both ways: the page writes the prompt, the test reads it;
   // the test writes the answer, and Ctrl+V pastes it into the answer box
   await context.grantPermissions(['clipboard-read', 'clipboard-write'], {origin: B});
@@ -847,6 +851,7 @@ try {
     const dir = B0.ja, path = dir + '/ch1.tex';
     await py(RELINK, dir);
     const phone = await browser.newContext({viewport: {width: 390, height: 844}, isMobile: true, hasTouch: true});
+    await phone.addInitScript(llmWay);
     await phone.grantPermissions(['clipboard-read', 'clipboard-write'], {origin: B});
     const saved = context;
     context = phone;
