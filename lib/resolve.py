@@ -948,18 +948,24 @@ def find(code, form, *, sources=None, variety=None, analyze=True, forms_too=Fals
     form = (form or "").strip()
     if not form:
         return []
+    raw = form
+    if letters is not None:
+        # M29: the form in the language's own letters before any step (lib/letters.json "same", "drop": Persian ي
+        # is ی, ك is ک, as an Arabic keyboard types them), so that the endings, written in those letters, come off
+        # (دزديدين as دزدیدین); the bilingual dictionary's own look-up reads the form as typed, as it always has
+        form = letters.fold(code, form) or form
     lc = variety or code
     srcs = _sources(code, sources)
     engine = next((c for k, kind, _x, c in _sources(code, None) if kind == "engine"), None)
     best, known, stopped = {}, False, set()
     for key, kind, x, c in srcs:
         if kind == "engine":
-            got = _engine(code, form, variety)
+            got = _engine(code, raw, variety)
             if got:
                 known = known or min(cd["depth"] for cd in got) <= FORM
                 best[key] = got
             continue
-        got = _written(code, key, kind, x, c, form, [])
+        got = _written(code, key, kind, x, c, raw, [])      # as typed: its how says where the spelling differs
         if kind == "own" and form[:1].isupper() and not form.endswith(".") and \
                 not any(cd["headword"] == form for cd in got):
             # M27: a word typed with its capital that no entry writes so (Ud, which the fold gives as ud, the oud),

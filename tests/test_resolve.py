@@ -1619,3 +1619,43 @@ class AWordOfTheBilingualThatMeansItsLemma(Own):
     def test_a_word_that_does_not(self):
         self.assertEqual(self.heads("کمان", ["کم"]), [])
         self.assertEqual(self.heads("جهانی", ["جهان"]), [])      # a given name is no meaning shared
+
+
+class PersianTypedWithTheArabicLetters(Own):
+    """M29 (round three, the fresh page sample of seed 1234: 9 of 60 Persian forms the lookup left unanswered were
+    typed with the Arabic ي and ك, as an Arabic keyboard writes them: دزديدين, ميرفتي, مامورين): the form is read in
+    the language's own letters (lib/letters.json "same": ي is ی, ك is ک) before any step, so that the bilingual
+    dictionary's form rows (written in Persian letters, never folded) and the endings meet it as they meet دزدیدین."""
+
+    def setUp(self):
+        super().setUp()
+        import analyzer
+        import sqlite3
+        p = mock.patch.object(analyzer, "available", return_value=False)
+        p.start()
+        self.addCleanup(p.stop)
+        resolve._LEMMAS.clear()
+        w = owndict.Writer(owndict.path_for("fa.wiktionary"), "fa")
+        for word, pos in (("دزدیدن", "verb"), ("کارمند", "noun")):
+            w.add({"word": word, "pos": pos, "senses": [sense("معنی.")]})
+        w.close({"name": "Persian Wiktionary", "rules": "2", "language": "fa"})
+        self.engine = sqlite3.connect(":memory:")
+        self.engine.executescript(
+            "CREATE TABLE entry (id INTEGER PRIMARY KEY, headword TEXT, pos TEXT);"
+            "CREATE TABLE form (form TEXT, entry_id INTEGER, note TEXT);"
+            "INSERT INTO entry VALUES (1, 'دزدیدن', 'verb');"
+            "INSERT INTO form VALUES ('دزدیدین', 1, 'indicative past plural second-person');")
+        own = [s for s in resolve._sources("fa", None) if s[1] == "own"]
+        q = mock.patch.object(resolve, "_sources", side_effect=lambda code, sources: [
+            s for s in [("fa", "engine", None, self.engine)] + own if sources is None or s[0] in sources])
+        q.start()
+        self.addCleanup(q.stop)
+
+    def heads(self, form):
+        with mock.patch.object(resolve, "_engine", return_value=[]):
+            return [c["headword"] for c in resolve.find("fa", form, sources=["fa.wiktionary"])]
+
+    def test_the_arabic_letters_read_as_persian(self):
+        self.assertEqual(self.heads("دزدیدین")[:1], ["دزدیدن"])
+        self.assertEqual(self.heads("دزديدين")[:1], ["دزدیدن"])
+        self.assertEqual(self.heads("كارمندها")[:1], ["کارمند"])
