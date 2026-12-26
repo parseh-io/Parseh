@@ -39,7 +39,8 @@ class TheCredit(unittest.TestCase):
         self.assertNotIn(whole, h)
         self.assertTrue(writtensource.credit()["short"])
         self.assertIn(wordspage.esc(writtensource.credit()["short"]), h)
-        self.assertIn("GPL-3.0-or-later (part of Parseh)", h)
+        self.assertNotIn("GPL-3.0-or-later", h)                 # the readers' line, word for word (lib/written.js)
+        self.assertIn("GPL-3.0-or-later (part of Parseh)", html([DICT], [WROTE], page=True))
         self.assertIn('href="/licences/"', h)
 
 
