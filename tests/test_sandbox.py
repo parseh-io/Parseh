@@ -65,6 +65,84 @@ def child(code, sb, cwd=None, extra=None, timeout=300):
     return json.loads(r.stdout.strip().splitlines()[-1])
 
 
+class NothingOutside(unittest.TestCase):
+    """In every process of a sandbox a socket connects to this computer only and no pip starts; each refusal is said
+    to the code that tried and written where the runner reads it (tests/sandbox.py, after test_settings_risk in a full
+    tree installed the speech program from the network)."""
+
+    def setUp(self):
+        self.tmp = Path(tempfile.mkdtemp(prefix="sandbox-test-", dir=os.environ.get("TMPDIR")))
+        self.addCleanup(shutil.rmtree, self.tmp, True)
+        self.sb = sandbox.make(self.tmp / "root")
+
+    def test_a_connection_outside_the_computer_is_refused_in_words_and_written_down(self):
+        got = child("""
+            import json, socket, threading
+            out = {}
+            s = socket.socket()
+            try:
+                s.connect(("192.0.2.1", 9))           # TEST-NET-1: outside, and never answered
+                out["outside"] = "connected"
+            except OSError as e:
+                out["outside"] = str(e)
+            out["outside_ex"] = socket.socket().connect_ex(("198.51.100.7", 80))
+            srv = socket.socket(); srv.bind(("127.0.0.1", 0)); srv.listen(1)
+            c = socket.create_connection(srv.getsockname(), timeout=5)
+            out["loopback"] = "ok"; c.close(); srv.close()
+            import urllib.request
+            try:
+                urllib.request.urlopen("http://203.0.113.5/x", timeout=5)
+            except OSError as e:
+                out["urlopen"] = str(e)
+            print(json.dumps(out))
+        """, self.sb)
+        self.assertIn("The test sandbox refuses this: a connection to 192.0.2.1:9, outside this computer", got["outside"])
+        self.assertEqual(got["outside_ex"], 101)
+        self.assertEqual(got["loopback"], "ok", "this computer is always reachable")
+        self.assertIn("203.0.113.5:80", got["urlopen"])
+        said = sandbox.reached(self.sb.root)
+        self.assertEqual(len(said), 3, said)
+        self.assertTrue(all("outside this computer" in x for x in said), said)
+
+    def test_pip_is_not_started_and_another_program_is(self):
+        got = child("""
+            import json, subprocess, sys
+            out = {}
+            for name, argv in (("m", [sys.executable, "-m", "pip", "--version"]), ("prog", ["pip3", "install", "x"]),
+                               ("ensure", [sys.executable, "-m", "ensurepip"]), ("shell", "pip install x")):
+                try:
+                    subprocess.run(argv, capture_output=True, shell=isinstance(argv, str))
+                    out[name] = "started"
+                except OSError as e:
+                    out[name] = str(e)
+            out["other"] = subprocess.run([sys.executable, "-c", "print('fine')"], capture_output=True,
+                                          text=True).stdout.strip()
+            print(json.dumps(out))
+        """, self.sb)
+        for name in ("m", "prog", "ensure", "shell"):
+            self.assertIn("The test sandbox refuses this: starting", got[name], name)
+        self.assertEqual(got["other"], "fine", "a program that is not pip runs (tests/test_download's fake pip is one)")
+        self.assertEqual(len(sandbox.reached(self.sb.root)), 4)
+
+    def test_a_child_of_the_child_is_guarded_and_writes_to_the_same_place(self):
+        got = child("""
+            import json, subprocess, sys
+            code = "import socket\\ntry:\\n    socket.socket().connect(('192.0.2.2', 9))\\nexcept OSError as e:\\n    print(e)"
+            print(json.dumps(subprocess.run([sys.executable, "-c", code], capture_output=True, text=True).stdout))
+        """, self.sb)
+        self.assertIn("refuses", got)
+        self.assertEqual(len(sandbox.reached(self.sb.root)), 1)
+
+    def test_without_a_sandbox_nothing_is_refused(self):
+        # a plain run (no runner) keeps its own ways: the guard is the sandbox's
+        got = child("""
+            import json, subprocess, sys
+            print(json.dumps(subprocess.run([sys.executable, "-m", "pip", "--version"], capture_output=True,
+                                            text=True).returncode))
+        """, None)
+        self.assertIsInstance(got, int)
+
+
 class Place(unittest.TestCase):
     """sandbox.place(rel): where a test finds a data place -- the sandbox's under one, the checkout's in a plain run --
     so that a migrated test still runs plainly (P5)."""
