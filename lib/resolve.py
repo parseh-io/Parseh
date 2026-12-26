@@ -1239,12 +1239,6 @@ def _find(code, form, *, sources=None, variety=None, analyze=True, forms_too=Fal
     if not known and engine is not None:
         known = bool(_engine_heads(engine, form) or _engine_form_heads(engine, form))
     L = languages.get_or_default(lc)
-    # M40: the words the dictionaries that know the form reached (depths 0-2) and the bilingual dictionary's own
-    # reading of it: a peel by any rule that lands on one of them is that word, confirmed (KeNet's ev for evler,
-    # which Wiktionary lists as a form of ev), not a guess; see the peel below
-    confirmed = {cd["headword"] for cds in best.values() for cd in cds if cd["depth"] <= FORM}
-    if known and engine is not None:
-        confirmed |= {h for _e, h, _n in _engine_form_heads(engine, form)}
     for key, kind, x, c in srcs:
         if key in best or key in stopped or kind == "engine":
             continue
@@ -1294,18 +1288,6 @@ def _find(code, form, *, sources=None, variety=None, analyze=True, forms_too=Fal
                 if got:
                     best[key] = _peeled(code, key, kind, x, c, r, got)
                     break
-        if not best.get(key) and known and confirmed:
-            # M40: the form known elsewhere, this source peeled by every rule, kept only where it lands on a word the
-            # knowing dictionaries reached, written exactly so (a capital is a name: musun never Mu for mu): each
-            # dictionary in its own right (the owner, 12-25)
-            for r in _affix_routes(form, L):
-                ok = _pos_check(r, kind, c, engine)
-                seen = _written(code, key, kind, x, c, r.form, [])
-                got = [cd for cd in (_written_so(code, kind, r.form, ok(seen)) if seen else [])
-                       if cd["headword"] in confirmed]
-                if got:
-                    best[key] = _peeled(code, key, kind, x, c, r, got)
-                    break
         if not best.get(key) and kind == "own" and analyze and rules(code).get("lemma_reduce") and \
                 key not in stopped:
             # M33, after the peel (lanciategli: lanciare by the peel, never lanciato by a reduced lemma)
@@ -1352,6 +1334,7 @@ def _find(code, form, *, sources=None, variety=None, analyze=True, forms_too=Fal
         if not best.get(key) and kind == "own" and rules(code).get("spoken_step") and \
                 not getattr(_SENT, "spoken", False):
             best[key] = _spoken(code, key, form, analyze)
+    _shared(code, srcs, best, stopped)
     got = [cd for key, _kind, _x, _c in srcs for cd in best.get(key, ())]
     if analyze and _named_in_sentence(lc, form):
         # A NAME IN ITS SENTENCE: where the word's sentence reads it as a name of its own (PROPN, its lemma the word),
@@ -1360,6 +1343,46 @@ def _find(code, form, *, sources=None, variety=None, analyze=True, forms_too=Fal
         # where the caller gives the sentence (in_sentence): the bare word is read as before
         got = [cd for cd in got if (cd["how"] or [{}])[-1].get("step") in ("as-written", "spelling", "redirect")]
     return got
+
+
+def _shared(code, srcs, best, stopped):
+    """M41, EVERY DICTIONARY IN ITS OWN RIGHT (the owner, 12-25; the coordinator's ruling of 12-26 on the dictdoor
+    lane's red, Turkish evler): a word any dictionary of the language reached for the form, by any step, is asked of
+    EVERY other dictionary too, as that dictionary writes its words -- the word itself, written exactly so (a capital
+    is a name), or the entries its own form rows of that word lead to -- after its own answers: Wiktionary lists evler
+    as a form of ev, KeNet holds ev and no form rows, and shows its ev.  Not a source whose analyzer reading stopped it
+    (the class it lacks), nor the engine (the bilingual dictionary of the reader, not a door source); the bilingual
+    dictionary read as a door source (owndict's bilingual=True) takes part as any other."""
+    heads = []
+    for key, kind, _x, _c in srcs:
+        if kind == "engine":
+            continue
+        for cd in best.get(key, ()):
+            if cd["headword"] not in [h for h, _d in heads]:
+                heads.append((cd["headword"], cd["depth"]))
+
+    if not heads:
+        return
+    for key, kind, x, c in srcs:
+        if kind == "engine" or key in stopped:
+            continue
+        mine = list(best.get(key, ()))
+        ids, have = {cd["id"] for cd in mine}, {cd["headword"] for cd in mine}
+        add = []
+        for h, depth in heads:
+            if h in have:
+                continue
+            got = [cd for cd in _written(code, key, kind, x, c, h, []) if cd["headword"] == h]
+            if not got and kind == "own":
+                got = _own_form_rows(code, key, x, c, h, [], set())
+            for cd in got:
+                if cd["id"] not in ids:
+                    ids.add(cd["id"])
+                    add.append(dict(cd, depth=max(depth, cd["depth"]),
+                                    how=[_step("shared", "%s, which another dictionary of the language reached" % h)]
+                                    + cd["how"]))
+        if add:
+            best[key] = mine + add
 
 
 # THE ORDER THE DICTIONARY DOOR SHOWS (a0.8.7, the read of seed 1231): the analyzer's part of speech of a CLOSED class,

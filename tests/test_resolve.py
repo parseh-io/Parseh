@@ -2002,11 +2002,10 @@ class AVerbWithItsEnclitics(Own):
 
 
 class AFormKnownInOneDictionaryIsPeeledInAnother(Own):
-    """M40 (the dictdoor lane, 2026-12-26: test_dictdoor_sources' evler, red without the Turkish analyzer): Wiktionary
-    lists evler as a form of ev; KeNet has ev and no form rows.  The form being known, the stop rule peels KeNet by
-    the safe rules only, so KeNet answered nothing.  A peel by any rule still answers there where it lands on a word
-    the dictionaries that know the form reached (ev): the same word, confirmed, never a guess; a landing on another
-    word stays refused."""
+    """M41 (the dictdoor lane, 2026-12-26: test_dictdoor_sources' evler, red without the Turkish analyzer; the
+    coordinator's ruling: every dictionary in its own right): Wiktionary lists evler as a form of ev; KeNet has ev and
+    no form rows.  The form being known, the stop rule peeled KeNet by the safe rules only, so KeNet answered nothing.
+    A word any dictionary reached for the form is asked of every other (ev in KeNet); a word none reached is not."""
 
     def setUp(self):
         super().setUp()
