@@ -328,6 +328,75 @@
    "unfair": 0,
    "fair": [],
    "by_source": {}
+  },
+  {
+   "what": "lost at the Dictionary door (tools/lookup/lost.py): a form the established lookup answers that the new one answers with nothing, or without a headword the established one gives",
+   "tool": "tools/lookup/lost.py",
+   "set": "the language's 2,000 running forms (the reach's)",
+   "dictionaries": "own rebuilt (~/.cache/parseh-a087-dict3/owndb), bilingual as core ships it, analyzer installed",
+   "analyzer": "installed",
+   "page": false,
+   "commit": "c5d30ae3",
+   "date": "2026-12-26",
+   "forms": 2000,
+   "answered": 1730,
+   "lost": 0,
+   "unfair": 0,
+   "fair": []
+  },
+  {
+   "what": "lost for a DICTIONARY on the page (tools/lookup/lost.py --page, dictdoor.search): a form where the established page showed a dictionary's entry and the new page shows none of that dictionary",
+   "tool": "tools/lookup/lost.py",
+   "set": "the language's 2,000 running forms (the reach's)",
+   "dictionaries": "own rebuilt (~/.cache/parseh-a087-dict3/owndb), bilingual as core ships it, analyzer installed",
+   "analyzer": "installed",
+   "page": true,
+   "commit": "c5d30ae3",
+   "date": "2026-12-26",
+   "forms": 2000,
+   "answered": 1730,
+   "lost": 1,
+   "unfair": 0,
+   "fair": [
+    {
+     "form": "égoutons-le",
+     "class": "a form the analyzer cuts into several words: no piece's lemma is its own (the read of 12-25)"
+    }
+   ],
+   "by_source": {
+    "fr.wiktionary": 1
+   }
+  },
+  {
+   "what": "lost at the Dictionary door (tools/lookup/lost.py): a form the established lookup answers that the new one answers with nothing, or without a headword the established one gives",
+   "tool": "tools/lookup/lost.py",
+   "set": "the language's 2,000 running forms (the reach's)",
+   "dictionaries": "own rebuilt (~/.cache/parseh-a087-dict3/owndb), bilingual as core ships it, analyzer absent (a copy of the checkout without analysis/: analyzer.available is False)",
+   "analyzer": "absent",
+   "page": false,
+   "commit": "c5d30ae3",
+   "date": "2026-12-26",
+   "forms": 2000,
+   "answered": 1730,
+   "lost": 0,
+   "unfair": 0,
+   "fair": []
+  },
+  {
+   "what": "lost for a DICTIONARY on the page (tools/lookup/lost.py --page, dictdoor.search): a form where the established page showed a dictionary's entry and the new page shows none of that dictionary",
+   "tool": "tools/lookup/lost.py",
+   "set": "the language's 2,000 running forms (the reach's)",
+   "dictionaries": "own rebuilt (~/.cache/parseh-a087-dict3/owndb), bilingual as core ships it, analyzer absent (a copy of the checkout without analysis/: analyzer.available is False)",
+   "analyzer": "absent",
+   "page": true,
+   "commit": "c5d30ae3",
+   "date": "2026-12-26",
+   "forms": 2000,
+   "answered": 1730,
+   "lost": 0,
+   "unfair": 0,
+   "fair": [],
+   "by_source": {}
   }
  ],
  "mends": [
