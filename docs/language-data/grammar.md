@@ -40,9 +40,9 @@ refuses a dictionary's entry made only of grammar words uses `files=False`, so *
 **A language without the file** has the other three lists. If it has none of them, only the analyzer's tags tell a
 grammar word.
 
-**Varieties get nothing from it.** The file is opened by the full key: `ar.egy` looks for a file of its own name, finds
-none, and does not fall back on `ar.grammar.json`. The same holds for the chunk file. The Never gloss list and the
-look-up rules do come from the base language.
+**A variety** has its language's words. `ar.egy` reads a file of its own name first, if there is one (none is there today), and
+`ar.grammar.json` after it; the chunk file goes the same way. The join is the chunker's (`lib/chunker.py`, `variety_first`): where
+both hold a word, the variety's class is the one kept. The Never gloss list is the language's.
 
 **When a change takes effect.** After a restart: the joined list is kept in memory. The words already compiled for the glosses are compiled again as they are next asked for ([what that costs](README.md#words-compiled-for-the-glosses)).
 
@@ -145,8 +145,7 @@ or a switch per language. Watch the entries of several words: they are what a lo
 
 - **All eight:** the reading that decides the switch; then, as a later question, whether some of these words should steer
   the cut and move to the chunk file.
-- **Arabic:** the varieties (`ar.egy` and the others) get none of these words. Mend in `grammar_words`: fall back on the
-  base language's file. The joined forms are few (فلما, وهي, فهل): others may be missing. وَمَا أَدْرَاكَ, above.
+- **Arabic:** the varieties have the standard language's words since a0.8.7, and no list of their own. The joined forms are few (فلما, وهي, فهل): others may be missing. وَمَا أَدْرَاكَ, above.
 - **Catalan:** counted on dictionary examples alone, with no prose.
 - **German, Spanish:** German's PRON and Spanish's AUX stand at the cap of 60, so rarer forms were probably cut.
 - **French:** the pieces after a hyphen (-ce, -toi, -moi) are listed; whether every one is met is not recorded.
@@ -156,7 +155,8 @@ or a switch per language. Watch the entries of several words: they are what a lo
 ## 6. Which languages have it
 
 Eight languages have the file. Persian, Turkish, Italian and English have none, and that is not a gap: their chunk files
-already hold full `function_words` lists, which the eight others lack. The varieties of Arabic have none.
+already hold full `function_words` lists, which the eight others lack. The varieties of Arabic have no file
+of their own and use `ar.grammar.json`.
 
 <!-- languages:begin -->
 | language | key | has |

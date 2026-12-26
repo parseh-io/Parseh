@@ -920,7 +920,7 @@ def _compile(code, gloss, text):
     pk = _pack_path(code, gloss)
     if pk:
         import glossunits
-        gram = glossunits.grammar_words(L.code)
+        gram = glossunits.grammar_words(L.key)
         try:
             p = sqlite3.connect("file:%s?mode=ro" % pk, uri=True)
             meaning = {(r[0]): (r[1], r[2]) for r in p.execute(
