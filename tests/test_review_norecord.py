@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
 """NOTHING RECORDED IS NOT NOTHING DOUBTFUL (a0.8.7, lib/glossreview.py line_said, lib/glossreview.js): the old line
 keeps no doubt, so a text glossed on it gives the review nothing and the quiet mark nothing.  The review's state says
 how many glossed chunks hold a doubt the joint line kept, and whether the pair's row has the joint line at all, so the

@@ -147,8 +147,8 @@ which is the door's alone: glossing, the packs and the units read the own-langua
 ### The written database, a dictionary of its own
 
 The owner, 2026-12-26: the written database's entries are *"additional dictionary entries"*. Where the language has a
-shipped file (`data/written/<code>-en.written.tsv`: Arabic, Persian, Hindi, Japanese, Turkish today), the door shows
-it as one more source, `<code>.written`, read through owndict's `written=True` (`lib/writtensource.py`), the
+shipped file (`data/written/<code>-<gloss>.written.tsv`: into English for Arabic, Persian, Hindi, Japanese, Turkish today), the door shows
+it as one more source, `<code>.written-<gloss>`, read through owndict's `written=True` (`lib/writtensource.py`), the
 door's second keyword in `dictdoor.DOOR_SOURCES`. The glossing engine never asks for it.
 
 - **Its section** comes after the bilingual one and before the online dictionaries, under the record's name

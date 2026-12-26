@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
 // A WORD OPENED WITH ITS SENTENCE at the Dictionary door (docs/dictionary.md "A word with its sentence"), driven in a
 // browser: /dictionary/<code>/?q=<word>&s=<sentence>&at=<offset>.  On the fixtures (tests/dictdoor_harness.py
 // fixture --bilingual) and the harness's stand-in analyzer for Italian (DD_STAND_IN=it); Persian has no analyzer here.

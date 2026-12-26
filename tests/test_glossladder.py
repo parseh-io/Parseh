@@ -34,6 +34,7 @@ class Ladder(unittest.TestCase):
         self.sent.start()
         self.addCleanup(self.sent.stop)
         tmp = tempfile.mkdtemp()
+        self.addCleanup(__import__("shutil").rmtree, tmp, True)
         self.store = mock.patch.object(glossjob, "PACE_STORE", os.path.join(tmp, "config", "glosspace.json"))
         self.store.start()
         self.addCleanup(self.store.stop)
