@@ -1,7 +1,9 @@
 {
- "_resolve": "THE NEW LOOKUP'S RULES FOR PERSIAN (lib/resolve.py, rules), from the fresh read in sentences of 2026-12-25 (seed 1227). bilingual_word_stops: where the bilingual dictionary holds the form as a word of its own (کمان, bow) and the Persian Wiktionary lacks it, the analyzer's lemma of another word (کم) does not answer for it in the Wiktionary; its form rows still do. form_note_refused: a bilingual form row that is no word written alone, a verb's present stem (سرش -> سرشتن), is not followed; the past stem is also the third person's past (رفت), and its own row says so. analyzer_chooses_form_rows: where the form rows lead to several words (کشید: کشتن and کشیدن), the analyzer's lemma keeps the one it names, and a lemma that names none of them changes nothing (out of a sentence, UDPipe reads شوند as کرد#کن). analyzer_lemma: UDPipe writes a Persian verb's lemma as its past and present stems joined by # (کرد#کن); the dictionaries head a verb by its infinitive, the past stem with -ن (کردن). The analyzer's lemma is so derived before any step looks for it (نکن, می‌کردم, برگشتم -> کردن, برگشتن). stems_in_form: the lemma is taken only where the form holds its past stem (نکردم: کرد), or its present stem where the bilingual dictionary's form rows name that stem as the head's present stem (نکن: کن, a present stem of کردن). Otherwise it is the analyzer's misreading of the word out of its sentence (شوند read as کرد#کن, نکشید as نوشید#نكش, بذارید as داشت#بذار) and gives nothing.",
- "resolve": {
+ "_resolve": "THE NEW LOOKUP'S RULES FOR PERSIAN (lib/resolve.py, rules), from the fresh read in sentences of 2026-12-25 (seed 1227). bilingual_word_stops: where the bilingual dictionary holds the form as a word of its own (کمان, bow) and the Persian Wiktionary lacks it, the analyzer's lemma of another word (کم) does not answer for it in the Wiktionary; its form rows still do. form_note_refused: a bilingual form row that is no word written alone, a verb's present stem (سرش -> سرشتن), is not followed; the past stem is also the third person's past (رفت), and its own row says so. analyzer_chooses_form_rows: where the form rows lead to several words (کشید: کشتن and کشیدن), the analyzer's lemma keeps the one it names, and a lemma that names none of them changes nothing (out of a sentence, UDPipe reads شوند as کرد#کن). analyzer_lemma: UDPipe writes a Persian verb's lemma as its past and present stems joined by # (کرد#کن); the dictionaries head a verb by its infinitive, the past stem with -ن (کردن). The analyzer's lemma is so derived before any step looks for it (نکن, می‌کردم, برگشتم -> کردن, برگشتن). stems_in_form: the lemma is taken only where the form holds its past stem (نکردم: کرد), or its present stem where the bilingual dictionary's form rows name that stem as the head's present stem (نکن: کن, a present stem of کردن). Otherwise it is the analyzer's misreading of the word out of its sentence (شوند read as کرد#کن, نکشید as نوشید#نكش, بذارید as داشت#بذار) and gives nothing. spoken_step (M30, round three): the spoken pass's reading (lib/spoken.py, through the bilingual dictionary's look-up) is the Persian Wiktionary's last step: its formal word, the words a join is written for, or the host of its clitics; a reading of its table or the dictionary's colloquial page is taken, one of its rules only where no other reading competes, never one whose why matches refuse (its guesses: every piece a word, a keyboard letter, a vowel said between consonants, a letter held long, an ending with no formal word).",
+ "resolve": {"peel_per_dictionary": true, "derived_endings": [["یت", ["adj", "noun"]], ["ی", ["noun", "adj"]]], 
+  "spoken_step": {"refuse": "every piece is a word|a keyboard without Persian letters|said between two consonants|held long for emphasis|has no formal word"},
   "bilingual_word_stops": true,
+  "form_before_spelling": true,
   "form_note_refused": "^present stem$",
   "analyzer_chooses_form_rows": true,
   "analyzer_lemma": [
@@ -313,6 +315,7 @@
   {
    "suffix": "ترین",
    "note": "superlative, -tarin taken off",
+   "pos": ["adj", "adv"],
    "class": "comparative",
    "safe": false,
    "label": "{stem}, with -ترین taken off"
@@ -320,6 +323,7 @@
   {
    "suffix": "تر",
    "note": "comparative, -tar taken off",
+   "pos": ["adj", "adv"],
    "class": "comparative",
    "safe": false,
    "label": "{stem}, with -تر taken off"
@@ -875,6 +879,18 @@
    "class": "adjectival",
    "safe": false,
    "label": "an adjective of {stem}",
+   "min_stem_length": 3
+  },
+  {
+   "suffix": "انه",
+   "pos": [
+    "adj",
+    "noun"
+   ],
+   "note": "the adverbial -āne taken off",
+   "class": "adjectival",
+   "safe": false,
+   "label": "{stem}, with -انه taken off",
    "min_stem_length": 3
   }
  ],

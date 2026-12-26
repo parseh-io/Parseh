@@ -284,6 +284,14 @@ def _one_each(us):
     return out
 
 
+def _resolved(code):
+    """Does the door's look-up go through the one resolver (lib/resolve.py, the language's "new_lookup")?"""
+    with contextlib.suppress(Exception):
+        import resolve
+        return bool(resolve.new_lookup(code))
+    return False
+
+
 def _src_of(e):
     return e.get("source") or str(e.get("id") or "").split(":")[0]
 
@@ -327,8 +335,8 @@ def search(code, q):
             ("bilingual", _has_bilingual(code), lambda: [(w, "the dictionary's look-up reads it as %s" % w)
                                                          for w in _dictionary_lemmas(code, q)]),
             ("endings", _has_rules(code), lambda: _ending_routes(code, q)))
-    # TEMPORARY, these four ways: the dict lane's one resolver "a written form -> the entries it may belong to"
-    # replaces them all once it is named (the owner's order of 2026-12-25); the door then keeps no look-up of its own
+    # TEMPORARY, these ways, for a language still on the established lookup: under the new lookup ("new_lookup",
+    # lib/resolve.py) each is a step of the one resolver, under its guards, and the door runs none of its own
     routes = {}                                  # each way's readings, asked once for every dictionary
 
     def routes_of(name, get):
@@ -345,6 +353,7 @@ def search(code, q):
 
     as_written = entries_of(q)
     out["tried"].append("as written")
+    resolved = _resolved(code)
     all_units = od.units(code, q)
     all_starting = starting(code, q, limit=STARTING_MAX * max(1, len(have)))
     for src in have:
@@ -365,7 +374,16 @@ def search(code, q):
                 g["entries"].append(b)
 
         add(as_written)
-        if not g["entries"]:
+        if not g["entries"] and resolved:
+            # under the new lookup each of these ways is a step of the one resolver, under its guards (variants,
+            # form rows and the bilingual dictionary's, the analyzer's lemma, the endings, the spoken pass): the
+            # entries above are what it found by them, and the door looks up nothing of its own (round three)
+            for name, ok, _get in ways:
+                if ok:
+                    g["tried"].append(name)
+                    if name not in out["tried"]:
+                        out["tried"].append(name)
+        elif not g["entries"]:
             for name, ok, get in ways:
                 if not ok:
                     continue

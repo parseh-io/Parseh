@@ -68,8 +68,31 @@ def new_lookup(code):
         chose = ""
     if chose:
         return chose == "new"
+    return default_lookup(base) == "new"
+
+
+def default_lookup(code):
+    """The language's default, by its row: "new", "established", or -- a row "with analyzer" whose analyzer is not
+    installed -- "established" too.  default_rule(code) says which rule it is ("on", "off", "with analyzer")."""
+    base = (code or "").split("-")[0].split(".")[0]
     L = languages.LANGS.get(base)
-    return bool(L is not None and getattr(L, "new_lookup", False))
+    if L is None or not getattr(L, "new_lookup", False):
+        return "established"
+    if getattr(L, "new_lookup_needs_analyzer", False):
+        try:
+            import analyzer
+            return "new" if analyzer.available(base) else "established"
+        except Exception:       # noqa: BLE001
+            return "established"
+    return "new"
+
+
+def default_rule(code):
+    """The rule of the language's row: "on", "off", or "with analyzer" (on only where its analyzer is installed)."""
+    L = languages.LANGS.get((code or "").split("-")[0].split(".")[0])
+    if L is None or not getattr(L, "new_lookup", False):
+        return "off"
+    return "with analyzer" if getattr(L, "new_lookup_needs_analyzer", False) else "on"
 
 
 class reader:
@@ -106,17 +129,21 @@ _POINTERS = {}
 
 
 def pointers(code):
-    """The language's pointer patterns, [(compiled, why, whole)], from lib/lang/<code>.ownwiki.json's "pointers": each
+    """The language's pointer patterns, [(compiled, why, whole)], from lib/lang/<code>.ownwiki.json's and
+    <code>.lookup.json's "pointers": each
     a regular expression with a group `to` naming the entry pointed at, matched at the start of a sense;
     `whole`: only where every sense of the entry is a pointer."""
     base = code.split("-")[0]
     if base not in _POINTERS:
         out = []
-        p = os.path.join(HERE, "lang", "%s.ownwiki.json" % base)
-        if os.path.exists(p):
-            with open(p, encoding="utf-8") as fh:
-                for r in json.load(fh).get("pointers") or ():
-                    out.append((re.compile(r["pattern"]), r["why"], bool(r.get("whole"))))
+        # the recipe's (a dictionary built from the dump) and the language's lookup rules' (M43: Turkish, whose
+        # Wiktionary comes from kaikki and has no recipe: "geçme sözcüğünün ayrılma tekil çekimi")
+        for name in ("%s.ownwiki.json" % base, "%s.lookup.json" % base):
+            p = os.path.join(HERE, "lang", name)
+            if os.path.exists(p):
+                with open(p, encoding="utf-8") as fh:
+                    for r in json.load(fh).get("pointers") or ():
+                        out.append((re.compile(r["pattern"]), r["why"], bool(r.get("whole"))))
         _POINTERS[base] = out
     return _POINTERS[base]
 
@@ -186,6 +213,9 @@ def _engine_heads(c, word):
     return [(eid, h) for eid, h in c.execute("SELECT id, headword FROM entry WHERE headword = ? ORDER BY id", (word,))]
 
 
+_ONLY_A_SPELLING = r"(?i)(?:|canonical|alternative(?: spelling| form)?)"     # a bilingual form row's note: no form
+
+
 def _engine_form_heads(c, word):
     return [(eid, h, note) for eid, h, note in c.execute(
         "SELECT e.id, e.headword, x.note FROM form x JOIN entry e ON e.id = x.entry_id WHERE x.form = ? "
@@ -227,6 +257,13 @@ def _pos_check(r, kind, c, engine):
     return lambda cds: [cd for cd in cds if lookup.pos_allowed(r.rule, _pos_of(kind, c, cd, engine))]
 
 
+def _meant(ok, engine, form):
+    """M49: a peel beyond the safe rules where another dictionary holds the form as a word lands only on a base whose
+    bilingual senses share a word with the form's (M28's property: متشکرم "thanks", متشکر "thankful"); none where
+    the language has no bilingual dictionary."""
+    return lambda cds: [cd for cd in ok(cds) if engine is not None and _same_meaning(engine, form, cd["headword"])]
+
+
 def _peeled(code, key, kind, x, c, r, got):
     label = _label(r)
     return _derived(code, key, kind, x, c, _pointed(code, key, kind, x, c, [
@@ -248,8 +285,15 @@ _RESOLVE = {}
 
 def rules(code):
     """The language's rules for this module, lib/lang/<code>.lookup.json's "resolve" ({} where it says none):
+    "peel_per_dictionary"   M49: where another dictionary holds the form as a word, this one is still peeled beyond
+                            the safe rules, onto a base whose bilingual senses share a word with the form's (find);
     "bilingual_word_stops"  the bilingual dictionary holding the form as a word of its own: no analyzer lemma answers
                             for it in an own source (find);
+    "form_before_spelling"  where an own source holds the form only through a spelling that changes it (Persian
+                            اون: آون), the word the bilingual dictionary says the form AS WRITTEN is a form of comes
+                            first (find, M10; never Arabic, whose unvowelled spelling is the word as written);
+    "letter_name"           a regular expression: an entry whose first sense matches is a letter's name, shown after
+                            every word's at the door (shown_order: Spanish ve after ir and ver);
     "form_note_refused"     a regular expression: a bilingual form row whose note matches is no word written alone
                             and is not followed (_forms);
     "analyzer_longest_stem" {"strip": the infinitive's ending}: the analyzer's lemma whose stem covers most of the
@@ -669,6 +713,224 @@ _CONTENT = {"verb", "noun", "adj", "adv", "propn", "num"}
 _FUNCTION = {"pron", "det", "adp", "cconj", "sconj", "part", "aux"}
 
 
+_CLOSED_POS = {"adp", "prep", "postp", "cconj", "sconj", "conj", "pron", "det", "part", "particle", "aux"}
+
+
+def _voice_ending(code, lemma):
+    """The language's voice endings (rules' verb_voice) the lemma ends in, a letter or more left before them."""
+    vv = rules(code).get("verb_voice") or {}
+    return [v for v in vv.get("voice") or () if lemma.endswith(v) and len(lemma) > len(v) + 1]
+
+
+def _voiced(code, key, kind, x, c, lemma):
+    """M26: a verb lemma of the analyzer that meets no verb entry (Turkish alın, the passive stem of alınmıştır, meets
+    the forehead) and ends in one of the language's voice endings (rules' verb_voice: "voice", the passive, causative,
+    reciprocal and reflexive endings; "infinitive", the dictionary form's endings): the derived verb with its
+    infinitive (alınmak) where an entry has it, then the base less the ending (almak).  [] where none: the lemma's
+    own entries stay."""
+    vv = rules(code).get("verb_voice")
+    if not vv:
+        return []
+    infs = vv.get("infinitive") or ()
+    ends = _voice_ending(code, lemma)
+    if not ends:
+        return []
+    out, seen = [], set()
+    for stem in [lemma] + [lemma[:-len(v)] for v in sorted(ends, key=len)]:
+        for inf in infs:
+            for cd in _written(code, key, kind, x, c, stem + inf, []):
+                if cd["id"] not in seen and _VERBAL.get(_pos_of(kind, c, cd, None)) and \
+                        _fold(code, cd["headword"]) == _fold(code, stem + inf):
+                    seen.add(cd["id"])
+                    out.append(dict(cd, depth=ANALYZER, how=[_step("analyzer", "lemma %s, the verb %s" % (
+                        lemma, stem + inf))] + cd["how"][1:]))
+    return out
+
+
+_COMMON_EN = {"used", "with", "that", "this", "from", "which", "word", "form", "given", "name", "male", "female",
+              "person", "thing", "something", "someone", "having", "being", "made", "make", "also", "other", "into",
+              "without", "about", "more", "most", "like", "kind", "sort", "part", "state", "quality", "relating",
+              "the", "and", "for", "one", "any", "who", "its", "his", "her", "not", "but", "are", "was", "has", "had",
+              "all", "can", "out", "way", "use", "act", "get", "put", "set", "see", "him", "she", "you", "our", "may",
+              "too", "two", "own", "new", "old", "per", "via", "etc", "bit", "lot"}
+
+
+def _meaning_stems(engine, head):
+    try:
+        rows = engine.execute("SELECT sense FROM entry WHERE headword = ?", (head,)).fetchall()
+    except sqlite3.Error:
+        return set()
+    words = re.findall(r"[a-z]{3,}", " ".join((r[0] or "") for r in rows).lower())
+    return {w[:4] for w in words if w not in _COMMON_EN}
+
+
+def _same_meaning(engine, form, lemma):
+    """M28: do the bilingual dictionary's senses of the form and of the lemma share a word (its first four letters,
+    a word of three or more, the commonest of the senses' own words aside: کلیدی and کلید share key)?  چیزی "something" and چیز "thing,
+    something" share none by that (both common), so "something" counts only where it is all the form says."""
+    a, b = _meaning_stems(engine, form), _meaning_stems(engine, lemma)
+    if not a:
+        try:
+            rows = engine.execute("SELECT sense FROM entry WHERE headword = ?", (form,)).fetchall()
+        except sqlite3.Error:
+            rows = []
+        alone = {re.sub(r"[^a-z ]", "", (r[0] or "").lower()).strip() for r in rows}
+        try:
+            lrows = engine.execute("SELECT sense FROM entry WHERE headword = ?", (lemma,)).fetchall()
+        except sqlite3.Error:
+            lrows = []
+        lw = set(re.findall(r"[a-z]{3,}", " ".join((r[0] or "") for r in lrows).lower()))
+        return bool(alone and all(t and set(t.split()) <= lw for t in alone))
+    return bool(a & b)
+
+
+def _spoken_look_up(code, form):
+    """The hits of the bilingual dictionary's look-up of the typed word (its first word), where the spoken pass
+    (lib/spoken.py) runs: [] where that dictionary is not installed."""
+    try:
+        if not lookup.available(code):
+            return []
+        r = lookup.look_up(code, form)
+    except Exception:           # noqa: BLE001  a look-up that breaks answers nothing here
+        return []
+    words = (r or {}).get("words") or ()
+    return list(words[0].get("hits") or ()) if words else []
+
+
+def _spoken(code, key, form, analyze):
+    """M30, an own source's last step where nothing else answered (rules' spoken_step): the spoken pass's reading of
+    the form, its formal word, the words a join is written for (اینکه: این, که), or the host its clitics were taken
+    off (چطوره: چطور), each looked for in this source by the steps above.  A reading of the pass's table or of the
+    dictionary's own colloquial page ("table", "entry") is taken; one of its rules only where every hit of the
+    look-up is of the spoken pass (گرچه: اگرچه beside it); never one the rules' "refuse" names a guess."""
+    hits = _spoken_look_up(code, form)
+    sp = next((h["spoken"] for h in hits if h.get("spoken")), None)
+    if not sp or not sp.get("as"):
+        return []
+    conf = rules(code)["spoken_step"]
+    if conf.get("refuse") and re.search(conf["refuse"], sp.get("why") or ""):
+        return []
+    if sp.get("kind") not in ("table", "entry") and not all(h.get("spoken") for h in hits):
+        return []
+    parts = sp.get("parts") or sp["as"].split()
+    words = parts[:1] if sp.get("pieces") else parts
+    exact, other, seen = [], [], set()
+    _SENT.spoken = True
+    try:
+        for w in words:
+            if len(w) < 2:
+                continue            # a single letter is a piece, never a word looked for alone (فراونی: no ی)
+            for cd in find(code, w, sources=[key], analyze=analyze):
+                if cd["id"] not in seen:
+                    seen.add(cd["id"])
+                    # each word's entries written exactly as it first, of every word in turn (اینکه: این, که,
+                    # then آین; به, the preposition, before بَه, bah): an order only
+                    (exact if cd["headword"] == w else other).append(
+                        dict(cd, depth=PEEL, how=[_step("spoken", sp.get("why") or "")] + cd["how"]))
+    finally:
+        _SENT.spoken = False
+    return exact + other
+
+
+def _reduced(code, key, kind, x, c, lemma):
+    """M33: an analyzer lemma that meets NO entry (candelina, rosat), reduced by the language's derivational endings
+    (rules' lemma_reduce: [ending, replacement, [part of speech, ...]], a closed class, tried in order) to the first
+    word that has an entry of a part of speech the rule names (candela, rosar), written so."""
+    for end, rep, pos in rules(code)["lemma_reduce"]:
+        if not lemma.endswith(end) or len(lemma) < len(end) + 3:
+            continue
+        w = lemma[:len(lemma) - len(end)] + rep
+        got = [dict(cd, depth=ANALYZER, how=[_step("analyzer", "lemma %s, the word %s" % (lemma, w))] + cd["how"][1:])
+               for cd in _written(code, key, kind, x, c, w, [])
+               if _fold(code, cd["headword"]) == _fold(code, w) and (_pos_of(kind, c, cd, None) or "") in pos]
+        if got:
+            return got
+    return []
+
+
+_ACUTE = str.maketrans("áéíóú", "aeiou")
+
+
+def _enclitic(code, key, kind, x, c, form):
+    """M38: one or two enclitic pronouns off the end of the form (rules' enclitics: "pronouns", "max", "joiner",
+    "unaccent"), fewest first; the stem as written, then (unaccent) with its acute accents set aside (decír: decir),
+    answers where it reaches a verb, as written or by its own form rows (dé: dar)."""
+    conf = rules(code)["enclitics"]
+    prons = sorted(conf.get("pronouns") or (), key=len, reverse=True)
+    j = conf.get("joiner") or ""
+    frontier, stems = [(form, [])], []
+    for _ in range(conf.get("max") or 2):
+        nxt = []
+        for f, off in frontier:
+            for p in prons:
+                tail = j + p
+                if f.lower().endswith(tail) and len(f) - len(tail) >= 2:
+                    nxt.append((f[:len(f) - len(tail)], [p] + off))
+        stems += nxt
+        frontier = nxt
+    for s, off in stems:
+        for t in dict.fromkeys([s] + ([s.translate(_ACUTE)] if conf.get("unaccent") else [])):
+            seen, got = set(), []
+            for cd in _written(code, key, kind, x, c, t, []) + _own_form_rows(code, key, x, c, t, [], set()):
+                if cd["id"] not in seen and _VERBAL.get(_pos_of(kind, c, cd, None) or ""):
+                    seen.add(cd["id"])
+                    got.append(dict(cd, depth=PEEL, how=[_step("peel", "the enclitic %s taken off" % "-".join(off))]
+                                    + cd["how"]))
+            if got:
+                return got
+    return []
+
+
+def _compound(code, key, kind, x, c, form, engine):
+    """M31, the last step of an own source that nothing else answered: the bilingual dictionary's own statement that
+    the form is a compound of a form of a word (rules' bilingual_compound; Italian mettila: "compound of metti, the
+    ... imperative form of mettere, with la"): the own entry of that word, of the part of speech the bilingual gives
+    the compound.  Last, so that a peel the own source answers comes first (divertiti: divertirsi, not divertire)."""
+    try:
+        rows = engine.execute("SELECT pos, sense FROM entry WHERE headword = ?", (form,)).fetchall()
+    except sqlite3.Error:
+        return []
+    out, seen = [], set()
+    for hp, sense in rows:
+        m = re.match(rules(code)["bilingual_compound"], sense or "")
+        if not m:
+            continue
+        for cnd in _written_so(code, kind, m.group(1), [
+                cd for cd in _written(code, key, kind, x, c, m.group(1), [])
+                if _pos_of(kind, c, cd, None) in ("", hp or "")]):
+            if cnd["id"] not in seen:
+                seen.add(cnd["id"])
+                out.append(dict(cnd, depth=PEEL, how=[_step("bilingual-form", "%s: %s" % (
+                    form, (sense or "").split("\n")[0]))] + cnd["how"][1:]))
+    return out
+
+
+def _derived_verb(code, key, kind, x, c, form, lemma, got):
+    """M26, the converse: `got` (the base's entries, a verb among them) with, before them, the entries of the derived
+    verb whose stem (the base's stem and a voice ending, rules' verb_voice "voice" and "derive") begins the form and
+    that the dictionary has as a verb: tanıtmakla, the analyzer's tanımak -> tanıtmak first."""
+    vv = rules(code).get("verb_voice")
+    if not vv or not any(_VERBAL.get(_pos_of(kind, c, cd, None)) for cd in got):
+        return got
+    low = form.casefold()
+    for inf in vv.get("infinitive") or ():
+        if not lemma.casefold().endswith(inf):
+            continue
+        stem = lemma[:-len(inf)]
+        for v in sorted(set((vv.get("voice") or []) + (vv.get("derive") or [])), key=len, reverse=True):
+            d = stem + v
+            if not low.startswith(d.casefold()):
+                continue
+            lead = [dict(cd, depth=ANALYZER, how=[_step("analyzer", "lemma %s, the verb %s" % (lemma, d + inf))]
+                         + cd["how"][1:])
+                    for cd in _written(code, key, kind, x, c, d + inf, [])
+                    if _VERBAL.get(_pos_of(kind, c, cd, None)) and _fold(code, cd["headword"]) == _fold(code, d + inf)]
+            if lead:
+                ids = {cd["id"] for cd in lead}
+                return lead + [cd for cd in got if cd["id"] not in ids]
+    return got
+
+
 def _as_analyzed(kind, c, lemma, upos, cands):
     """The candidates the analyzer's lemma meets, as the analyzer wrote it.  An entry written EXACTLY as the lemma
     (its marks, its case: Arabic بَاب, Turkish olmak) is the analyzer's word, and where there is one only it answers;
@@ -769,7 +1031,12 @@ def _pointed(code, key, kind, x, c, cands):
                 m = rx.match(gloss)
                 if not m or (whole and not only):
                     continue
-                for to in _written(code, key, kind, x, c, m.group("to"), []):
+                tos = _written(code, key, kind, x, c, m.group("to"), [])
+                if not tos:
+                    # M48: the word this source names, where it lacks the word: asked of the other dictionaries of
+                    # the language (_shared: Turkish Wiktionary's endişelendiriyor names endişelendirmek, KeNet's)
+                    cd["named"] = list(cd.get("named") or ()) + [m.group("to")]
+                for to in tos:
                     if to["id"] not in seen:
                         seen.add(to["id"])
                         to["how"] = cd["how"] + [_step("pointer", "%s %s" % (why, m.group("to")))]
@@ -804,6 +1071,16 @@ def _engine(code, form, variety):
     return out
 
 
+def _engine_whole(code, form, variety):
+    """The engine's candidates (_engine) where its look-up read `form` as one word, else [] (M42: a form it cuts
+    into several, Japanese 紙持 into 紙 and 持, is no form of the first piece)."""
+    try:
+        ws = lookup.look_up(code, form, variety=variety).get("words") or []
+    except Exception:           # noqa: BLE001  no dictionary, a refused word: nothing
+        return []
+    return _engine(code, form, variety) if len(ws) == 1 else []
+
+
 def _affix_routes(form, L):
     return [r for r in lookup._routes(form, L) if r.kind != "surface"]
 
@@ -813,12 +1090,17 @@ def _safe_routes(form, L):
     route it was peeled from is the one whose form the same rule turns into it), so _routes itself is not changed."""
     routes = lookup._routes(form, L)
     safe, out = {r.form for r in routes if r.kind == "surface"}, []
+    # a language may list one ending twice, unsafe and safe (Italian -mi, -lo, -vi): _routes keeps the first rule
+    # that makes a form, so the route is safe where ANY safe rule makes it from a safe form (M8, round one)
+    marked = [a for a in (lookup.rules(L).get("affixes") or ()) if a.get("safe")]
     for r in routes:
-        if r.kind == "surface" or not (r.rule or {}).get("safe"):
+        if r.kind == "surface":
             continue
-        if any(lookup._peel(p, r.rule) == r.form for p in safe):
+        rule = next((a for a in ([r.rule] if (r.rule or {}).get("safe") else []) + marked
+                     if any(lookup._peel(p, a) == r.form for p in safe)), None)
+        if rule is not None:
             safe.add(r.form)
-            out.append(r)
+            out.append(r if rule is r.rule else r._replace(rule=rule))
     return out
 
 
@@ -833,7 +1115,82 @@ def _label(route):
 
 # ---------------------------------------------------------------- the answer
 
+def _edges(code, form):
+    """M34: the form without what is not a letter, a mark or a digit at its edges (ben-, «ben», ben.), except the
+    characters the language writes at a word's edge (rules' edge_keep: the apostrophe of Italian po', French l')."""
+    keep = rules(code).get("edge_keep") or ""
+    ok = lambda ch: unicodedata.category(ch)[0] in "LMN" or ch in keep
+    i, j = 0, len(form)
+    while i < j and not ok(form[i]):
+        i += 1
+    while j > i and not ok(form[j - 1]):
+        j -= 1
+    return form[i:j]
+
+
+def read_as_two(code, form, *, sources=None, variety=None):
+    """M47, THE JOINED WORDS READ AS TWO (the coordinator's ruling (3) of 12-26): where NO dictionary answers the
+    typed form by any step, the form split in two where both parts answer in their own right: [first, second] (the
+    page shows each part as a word, under one line that says the form was read as two), else None.
+
+    The language's rules say it does this (rules' "split": {"links": [...], "inside": "...", "min": 3}; a language
+    without "split" never does):
+    - a character that is no letter, mark or digit and that the language does not write inside a word ("inside")
+      splits first: ببخشید،من as ببخشید + من (the writer marked the cut: a part of any length); more than two
+      pieces is no reading;
+    - else the leftmost-longest first part that leaves an answered second part, each of at least "min" letters
+      (three), the language's linking elements ("links": German -s-, -es-, -n-, -en-) between them: landeerlaubnis
+      as lande + erlaubnis;
+    - a part answers where a dictionary writes it, or reaches it by the language's own form steps (as written, a
+      variant, a form row: never the analyzer's lemma or a peel, which would read anything as anything)."""
+    sp = rules(code).get("split")
+    form = _edges(code, (form or "").strip())
+    if not sp or not form or find(code, form, sources=sources, variety=variety):
+        return None
+    n, inside = int(sp.get("min") or 3), sp.get("inside") or ""
+    seen = {}
+
+    def answers(part, short=False):
+        if part not in seen:
+            seen[part] = any(cd["depth"] <= FORM
+                             for cd in find(code, part, sources=sources, variety=variety, analyze=False))
+        return seen[part] and (short or len(part) >= n)
+    word_ch = lambda ch: unicodedata.category(ch)[0] in "LMN" or ch in inside
+    if not all(word_ch(ch) for ch in form):
+        pieces, cur = [], ""
+        for ch in form + " ":
+            if word_ch(ch) and ch != " ":
+                cur += ch
+            elif cur:
+                pieces.append(cur)
+                cur = ""
+        # the writer marked the cut: no length guard here (ببخشید،من: من, I)
+        return pieces if len(pieces) == 2 and all(answers(p, short=True) for p in pieces) else None
+    links = [""] + sorted(sp.get("links") or (), key=len, reverse=True)
+    for i in range(len(form) - n, n - 1, -1):
+        first, rest = form[:i], form[i:]
+        if not answers(first):
+            continue
+        for link in links:
+            if rest.startswith(link) and answers(rest[len(link):]):
+                return [first, rest[len(link):]]
+    return None
+
+
 def find(code, form, *, sources=None, variety=None, analyze=True, forms_too=False):
+    """[Candidate] of `form` (see _find); where nothing answers it as typed, the form without what is not a letter
+    at its edges (M34: ben- as ben)."""
+    got = _find(code, form, sources=sources, variety=variety, analyze=analyze, forms_too=forms_too)
+    if not got:
+        core = _edges(code, (form or "").strip())
+        if core and core != (form or "").strip():
+            got = _find(code, core, sources=sources, variety=variety, analyze=analyze, forms_too=forms_too)
+    for cd in got:
+        cd.pop("named", None)       # M48's note for _shared, never the callers'
+    return got
+
+
+def _find(code, form, *, sources=None, variety=None, analyze=True, forms_too=False):
     """[Candidate] of `form` in every dictionary of `code` (see the module's head for the steps and the stop rule).
     forms_too: an own source that holds the form as written (or by a variant) gives its own form rows beside it --
     French est the word AND a form of être, as owndict.entries' via_forms has always given; a form row is the
@@ -841,18 +1198,52 @@ def find(code, form, *, sources=None, variety=None, analyze=True, forms_too=Fals
     form = (form or "").strip()
     if not form:
         return []
+    raw = form
+    if letters is not None:
+        # M29: the form in the language's own letters before any step (lib/letters.json "same", "drop": Persian ي
+        # is ی, ك is ک, as an Arabic keyboard types them), so that the endings, written in those letters, come off
+        # (دزديدين as دزدیدین); the bilingual dictionary's own look-up reads the form as typed, as it always has
+        form = letters.fold(code, form) or form
     lc = variety or code
     srcs = _sources(code, sources)
     engine = next((c for k, kind, _x, c in _sources(code, None) if kind == "engine"), None)
     best, known, stopped = {}, False, set()
     for key, kind, x, c in srcs:
         if kind == "engine":
-            got = _engine(code, form, variety)
+            got = _engine(code, raw, variety)
             if got:
                 known = known or min(cd["depth"] for cd in got) <= FORM
                 best[key] = got
             continue
-        got = _written(code, key, kind, x, c, form, [])
+        got = _written(code, key, kind, x, c, raw, [])      # as typed: its how says where the spelling differs
+        if kind == "own" and form[:1].isupper() and not form.endswith(".") and \
+                not any(cd["headword"] == form for cd in got):
+            # M27: a word typed with its capital that no entry writes so (Ud, which the fold gives as ud, the oud),
+            # whose spelling with a full stop is an abbreviation's entry (Ud., usted): that abbreviation first
+            ab = [dict(cd, how=[_step("as-written", "with its full stop")] + cd["how"][1:])
+                  for cd in _written(code, key, kind, x, c, form + ".", [])
+                  if cd["headword"] == form + "." and (_pos_of(kind, c, cd, None) or "").lower() in _ABBREV]
+            if ab:
+                ids = {cd["id"] for cd in ab}
+                got = ab + [cd for cd in got if cd["id"] not in ids]
+        if got and kind == "own" and engine is not None and rules(code).get("form_before_spelling") \
+                and not _engine_heads(engine, form) and all(
+                (cd["how"] or [{}])[-1].get("step") == "spelling"
+                and cd["headword"].casefold() != form.casefold() for cd in got):
+            # M10 (round one, 12-25 evening): this source holds the form only through a spelling that changes it
+            # (Persian اون: آون, an oven, by the madda fold); the bilingual dictionary says what the form AS WRITTEN
+            # is a form of (آن), and holds no word written so itself (آخر, کره, علی are words there, and the spelling
+            # here is that word).  That word's entries here come first, the spelling after: nothing is taken away.
+            # Not where the bilingual rows lead to the spelling's own entry too (آنها: آن‌ها, which the spelling
+            # reached), nor through a row that says only that the form is another spelling of a word (آشکار:
+            # آشکارا, "alternative"): a spelling, not a form, and the spelling here is as good
+            ids = {cd["id"] for cd in got}
+            bil = [cd for cd in _forms(code, key, kind, x, c, form, engine, [])
+                   if (cd["how"] or [{}])[-1].get("step") == "bilingual-form"]
+            heads = {_fold(code, h) for _e, h, note in _engine_form_heads(engine, form)
+                     if not re.fullmatch(_ONLY_A_SPELLING, (note or "").strip())}
+            if not any(cd["id"] in ids for cd in bil):
+                got = [cd for cd in bil if _fold(code, cd["headword"]) in heads] + got
         read = None             # the word whose analyzer reading chose among this source's candidates
         if not got:
             guesses = []
@@ -895,17 +1286,28 @@ def find(code, form, *, sources=None, variety=None, analyze=True, forms_too=Fals
             # word are its conjugation tables' auxiliaries (German haben, a "form" of 8,466 verbs) and pronouns
             ids = {cd["id"] for cd in got}
             got = got + [cd for cd in _own_form_rows(code, key, x, c, form, [], set()) if cd["id"] not in ids]
-        if not got and analyze and kind == "own" and engine is not None and rules(code).get("bilingual_word_stops") \
-                and _engine_heads(engine, form):
+        stops = not got and analyze and kind == "own" and engine is not None and \
+            rules(code).get("bilingual_word_stops") and _engine_heads(engine, form)
+        if stops:
             # the bilingual dictionary holds the form as a word of its own (کمان, bow): this source lacks that word,
-            # and the analyzer's lemma of another (کم) does not answer for it; the peel below, the form being known,
-            # tries only the rules marked safe
-            pass
-        elif not got and analyze and key not in stopped:
-            for lemma in _lemmas(lc, form):
+            # and the analyzer's lemma of another (کم) does not answer for it, unless the bilingual's senses of the
+            # two share a word (M28: چیزی "something", چیز "thing, something"); the peel below, the form being
+            # known, tries only the rules marked safe
+            lems = [l for l in _lemmas(lc, form) if _same_meaning(engine, form, l)]
+        if not got and analyze and key not in stopped and (not stops or lems):
+            lems = lems if stops else _lemmas(lc, form)
+            for li, lemma in enumerate(lems):
+                seen = _written(code, key, kind, x, c, lemma, [])
+                if not seen and kind == "own" and lemma != form and li == 0:
+                    # M44: the analyzer's FIRST lemma, where this source holds it only as a form row of its word
+                    # (UDPipe reads Catalan menjem as menj, which Catalan Wiktionary lists as a form of menjar): that
+                    # word, by the source's own row -- never a later reading's (Arabic's candidate lemmas: يوشك's
+                    # fourth, أَوْشَى, is a form row of آشَى)
+                    seen = _own_form_rows(code, key, x, c, lemma, [], set())
+                    if len({cd["headword"] for cd in seen}) > 1:
+                        seen = []   # rows leading to several words say nothing of which (Arabic's unvowelled lemmas)
                 got = [dict(cd, depth=ANALYZER, how=[_step("analyzer", "lemma %s" % lemma)] + cd["how"][1:])
-                       for cd in _as_analyzed(kind, c, lemma, _upos(lc, form, lemma),
-                                              _written(code, key, kind, x, c, lemma, []))]
+                       for cd in _as_analyzed(kind, c, lemma, _upos(lc, form, lemma), seen)]
                 if got and rules(code).get("analyzer_name_is_itself") and \
                         unicodedata.normalize("NFC", lemma).casefold() != unicodedata.normalize("NFC", form).casefold():
                     # a NAME is its own lemma: a lemma the analyzer reads as a name answers nothing for another form,
@@ -917,6 +1319,24 @@ def find(code, form, *, sources=None, variety=None, analyze=True, forms_too=Fals
                         unicodedata.normalize("NFC", lemma).casefold() != unicodedata.normalize("NFC", form).casefold():
                     # a word that never inflects is no lemma of another form (_UNINFLECTED)
                     got = [cd for cd in got if _pos_of(kind, c, cd, None) not in _UNINFLECTED]
+                if got and _VERBAL.get(_upos(lc, form, lemma) or "") and _voice_ending(code, lemma) and \
+                        not any(_VERBAL.get(_pos_of(kind, c, cd, None)) for cd in got):
+                    # M26: a verb lemma in a voice ending that meets no verb (alın, the forehead, for alınmıştır):
+                    # another lemma of the analyzer that meets a verb in any own source answers (yayın ->
+                    # yayınlanmak, in KeNet); else the derived
+                    # verb or its base (alınmak, almak); a lemma of a closed class (için, for) stays as it is
+                    other = any(_VERBAL.get(_pos_of(k2, c2, cd, None))
+                                for k_, k2, x2, c2 in srcs if k2 == "own"
+                                for l2 in lems if l2 != lemma for cd in _written(code, k_, k2, x2, c2, l2, []))
+                    if other:
+                        got = []
+                        continue
+                    if not any(_pos_of(kind, c, cd, None) in _CLOSED_POS for cd in got):
+                        got = _voiced(code, key, kind, x, c, lemma) or got
+                elif got and rules(code).get("verb_voice"):
+                    # the converse: the analyzer's lemma is the base (tanımak) of a form that begins with a derived
+                    # verb's stem the dictionary has (tanıtmakla: tanıtmak); the derived verb leads, the base follows
+                    got = _derived_verb(code, key, kind, x, c, form, lemma, got)
                 if got:
                     break
         if got:
@@ -944,9 +1364,27 @@ def find(code, form, *, sources=None, variety=None, analyze=True, forms_too=Fals
             # a name's ending is written after an apostrophe (Turkish İstanbul'da): a capital with none, that no
             # dictionary holds, is a name it lacks, never a common word with an ending (Kabila: no kabil)
             continue
+        jn = lookup._join_rule(L)
+        if jn and lookup._fold(form, L) in jn[0]:
+            # M25: a word the language writes apart from the word it belongs to (join_next: Persian نمی, the
+            # negative continuous prefix of نمی دانم), typed alone, is that prefix: never peeled (نمی is no نم + ی)
+            continue
         refused = []
-        for r in (_safe_routes(form, L) if known else _affix_routes(form, L)):
+        # M49, THE STOP RULE PER DICTIONARY (the coordinator's ruling of 12-26; where the language's rules say
+        # "peel_per_dictionary", as measured: Persian and Turkish, never Arabic, لو -> و): where another dictionary holds the
+        # form as a word of its own, this one -- which does not -- is still asked for the base a peel reaches: the safe
+        # routes first, as before; then the others, each onto a base whose bilingual senses share a word with the
+        # form's (_meant: متشکرم "thanks", متشکر "thankful"; never ایده "idea" onto آید, never شام "dinner" onto شا)
+        safe = {r.form for r in _safe_routes(form, L)} if known else set()
+        # the base of a derived word is M46's to show, as such (چوبی: چوب, "the base of", never a peel's)
+        based = {form[:len(form) - len(e)] for e, _p in rules(code).get("derived_endings") or () if form.endswith(e)}
+        routes = _affix_routes(form, L) if not known else _safe_routes(form, L) + (
+            [r for r in _affix_routes(form, L) if r.form not in safe and r.form not in based]
+            if rules(code).get("peel_per_dictionary") else [])
+        for r in routes:
             ok = _pos_check(r, kind, c, engine)
+            if known and r.form not in safe:
+                ok = _meant(ok, engine, form)
             seen = _written(code, key, kind, x, c, r.form, [])
             # a rule of a class the language names (rules' "peel_as_written": Turkish "name", the ending after a
             # name's apostrophe) leaves a word that is itself the entry, never a form of another (Sisi'ye: no sis)
@@ -973,6 +1411,55 @@ def find(code, form, *, sources=None, variety=None, analyze=True, forms_too=Fals
                 if got:
                     best[key] = _peeled(code, key, kind, x, c, r, got)
                     break
+        if not best.get(key) and kind == "own" and analyze and rules(code).get("lemma_reduce") and \
+                key not in stopped:
+            # M33, after the peel (lanciategli: lanciare by the peel, never lanciato by a reduced lemma)
+            for lemma in _lemmas(lc, form):
+                if not _written(code, key, kind, x, c, lemma, []):
+                    best[key] = _reduced(code, key, kind, x, c, lemma)
+                    if best[key]:
+                        break
+        if not best.get(key) and kind == "own" and letters is not None:
+            # M36: a form with its accents left off, of a FORM ROW (problemes: problèmes, a form of problème;
+            # sabeis: sabéis; Turkish işığa: ışığa), which the letters' accents of headwords never offer; the own
+            # source's rows, then the bilingual dictionary's (bakalim: bakalım, a form of bakmak there; M36c)
+            for v, _why in letters.accented_forms(lc, form):
+                best[key] = [dict(cd, depth=PEEL, how=[_step("variant", "accent: %s" % v)] + cd["how"])
+                             for cd in _forms(code, key, kind, x, c, v, engine, [])]
+                if best[key]:
+                    break
+        if not best.get(key) and kind == "own" and len(form) >= 2 and form[-1:].isalpha():
+            # M37: the entry written as the form with its edge mark: an abbreviation's full stop (dra: dra.), or the
+            # apostrophe the language writes at a word's edge (Italian dell: dell', rules' edge_keep)
+            for mark in "." + (rules(code).get("edge_keep") or ""):
+                got = [dict(cd, how=[_step("as-written", "with %s" % mark)] + cd["how"][1:])
+                       for cd in _written(code, key, kind, x, c, form + mark, [])
+                       if _fold(code, cd["headword"]) == _fold(code, form + mark) and cd["headword"].endswith(mark)
+                       and (mark != "." or (_pos_of(kind, c, cd, None) or "").lower() in _ABBREV)]
+                if got:
+                    best[key] = got
+                    break
+        if not best.get(key) and kind == "own" and rules(code).get("enclitics"):
+            best[key] = _enclitic(code, key, kind, x, c, form)
+        if not best.get(key) and kind == "own" and rules(code).get("abbrev_plural"):
+            # M35: an abbreviation's plural (cds: CD), its stem in capitals an all-capital abbreviation's headword
+            for end in rules(code)["abbrev_plural"]:
+                stem = form[:len(form) - len(end)].upper()
+                if form.lower().endswith(end) and len(stem) >= 2 and stem.isupper():
+                    best[key] = [dict(cd, depth=PEEL, how=[_step("peel", "the plural -%s of %s" % (end, stem))]
+                                      + cd["how"][1:])
+                                 for cd in _written(code, key, kind, x, c, stem, [])
+                                 if cd["headword"] == stem and (_pos_of(kind, c, cd, None) or "").lower() in _ABBREV]
+                    if best[key]:
+                        break
+        if not best.get(key) and kind == "own" and key not in stopped and rules(code).get("derived_endings"):
+            best[key] = _base_of_derived(code, key, kind, x, c, form, engine)
+        if not best.get(key) and kind == "own" and engine is not None and rules(code).get("bilingual_compound"):
+            best[key] = _compound(code, key, kind, x, c, form, engine)
+        if not best.get(key) and kind == "own" and rules(code).get("spoken_step") and \
+                not getattr(_SENT, "spoken", False):
+            best[key] = _spoken(code, key, form, analyze)
+    _shared(code, srcs, best, stopped, (lambda: _engine_whole(code, raw, variety)) if engine is not None else None)
     got = [cd for key, _kind, _x, _c in srcs for cd in best.get(key, ())]
     if analyze and _named_in_sentence(lc, form):
         # A NAME IN ITS SENTENCE: where the word's sentence reads it as a name of its own (PROPN, its lemma the word),
@@ -983,12 +1470,94 @@ def find(code, form, *, sources=None, variety=None, analyze=True, forms_too=Fals
     return got
 
 
+def _base_of_derived(code, key, kind, x, c, form, engine):
+    """M46, THE BASE OF A DERIVED WORD (the coordinator's ruling of 12-26): where this source has no entry for the
+    form, an ending of the language's closed list of derivational endings (rules' "derived_endings": [[ending,
+    [part of speech, ...]], ...]) taken off leaves a base WRITTEN EXACTLY here, of at least three letters and of one
+    of the parts of speech the ending makes words from: that entry, as the base of a derived word (Persian چوبی,
+    "wooden": چوب; موفقیت: موفق) -- whether or not another dictionary holds the form as a word of its own.  Where the
+    language has a bilingual dictionary, the base must be a word of it too: شوروی, Soviet, is no derived word of
+    شورو, a kid's hide, which the bilingual does not know (the two-reader read of 12-26)."""
+    for end, poss in rules(code)["derived_endings"]:
+        base = form[:len(form) - len(end)]
+        if not form.endswith(end) or len(base) < 3:
+            continue
+        if engine is not None:
+            try:
+                if not engine.execute("SELECT 1 FROM entry WHERE headword = ? LIMIT 1", (base,)).fetchone():
+                    continue
+            except sqlite3.Error:
+                continue
+        got = [cd for cd in _written(code, key, kind, x, c, base, [])
+               if cd["headword"] == base and (_pos_of(kind, c, cd, None) or "").lower() in poss]
+        if got:
+            return [dict(cd, depth=PEEL, how=[_step("base", "the base of %s, with -%s taken off" % (form, end))]
+                         + cd["how"][1:]) for cd in got]
+    return []
+
+
+def _shared(code, srcs, best, stopped, engine_cands=None):
+    """M41, EVERY DICTIONARY IN ITS OWN RIGHT (the owner, 12-25; the coordinator's ruling of 12-26 on the dictdoor
+    lane's red, Turkish evler): a word any dictionary of the language reached for the form, by any step, is asked of
+    EVERY other dictionary too, as that dictionary writes its words -- the word itself, written exactly so (a capital
+    is a name), or the entries its own form rows of that word lead to -- after its own answers: Wiktionary lists evler
+    as a form of ev, KeNet holds ev and no form rows, and shows its ev; and a word a dictionary NAMES as the form's
+    word where it lacks that word itself (M48: a pointer with nowhere to go in its own source).  Not a source whose analyzer reading stopped it
+    (the class it lacks), nor the engine (the bilingual dictionary of the reader, not a door source); the bilingual
+    dictionary read as a door source (owndict's bilingual=True) takes part as any other.  WHERE NO OWN SOURCE
+    ANSWERS, the engine's words (M42): its form rows stop the own sources' peel all the same (the stop rule), so the
+    words they reach are asked of the own sources (Turkish nedir, a form of ne in the bilingual dictionary: KeNet's
+    and Wiktionary's ne), the engine asked where the caller leaves it out (the door, engine_cands).  Never where an
+    own source answers (the engine's form rows carry its paradigm tables: German ich, a "form" of er and du), and
+    never the engine's peel, its guess."""
+    heads = []
+    for key, kind, _x, _c in srcs:
+        for cd in best.get(key, ()) if kind != "engine" else ():
+            for h in [cd["headword"]] + list(cd.get("named") or ()):
+                if h not in [h2 for h2, _d in heads]:
+                    heads.append((h, cd["depth"]))
+    if not heads and engine_cands:
+        # NO OWN SOURCE ANSWERS: then the engine's words (its as-written and its form rows, never its peel), where its
+        # look-up read the form as ONE word (never the pieces it cuts a Japanese アハハハ or 紙持 into).  Only then: a
+        # source that answers holds the word in its own right, and the engine's form rows carry its paradigm tables
+        # (German ich, a "form" of er and du)
+        heads = [(h, FORM) for h in dict.fromkeys(cd["headword"] for cd in engine_cands() if cd["depth"] <= FORM)]
+        bilingual = True
+    else:
+        bilingual = False
+    if not heads:
+        return
+    for key, kind, x, c in srcs:
+        if kind == "engine" or key in stopped:
+            continue
+        mine = list(best.get(key, ()))
+        ids, have = {cd["id"] for cd in mine}, {cd["headword"] for cd in mine}
+        add = []
+        for h, depth in heads:
+            if h in have:
+                continue
+            got = [cd for cd in _written(code, key, kind, x, c, h, []) if cd["headword"] == h]
+            if not got and kind == "own" and not bilingual:
+                # the bilingual's word as written only: never through this source's form rows of it, where the
+                # bilingual's part of speech no longer holds (Arabic الحرب: حرب, the noun, is a form row of حَرَّبَ)
+                got = _own_form_rows(code, key, x, c, h, [], set())
+            for cd in got:
+                if cd["id"] not in ids:
+                    ids.add(cd["id"])
+                    add.append(dict(cd, depth=max(depth, cd["depth"]),
+                                    how=[_step("shared", "%s, which another dictionary of the language reached" % h)]
+                                    + cd["how"]))
+        if add:
+            best[key] = mine + add
+
+
 # THE ORDER THE DICTIONARY DOOR SHOWS (a0.8.7, the read of seed 1231): the analyzer's part of speech of a CLOSED class,
 # in the entries' words (an auxiliary is its verb's entry); a letter's or a symbol's entry is no word's
 _CLOSED = {"adp": ("adp", "prep", "postp", "contraction"), "cconj": ("cconj", "sconj", "conj"),
            "sconj": ("cconj", "sconj", "conj"), "det": ("det", "article"), "pron": ("pron",),
            "aux": ("verb", "aux"), "part": ("part", "particle")}
 _LETTER = frozenset(("sym", "symbol", "letter", "character"))
+_ABBREV = frozenset(("abbrev", "abbreviation", "initialism", "acronym", "contraction symbol"))
 
 
 def shown_order(code, form, entries):
@@ -998,7 +1567,10 @@ def shown_order(code, form, entries):
     an article, a pronoun, an auxiliary, a particle), the entries of that lemma and class first (Spanish y, the
     conjunction before the letter; Italian sono, essere the verb before sono the noun); (2) a letter's entry (one
     character) after every word's; (3) an entry written as the word before one reached through a spelling that
-    changes more than its capitals (Persian از before آز), the two trading places only with each other.  Otherwise
+    changes more than its capitals (Persian از before آز), the two trading places only with each other, and a
+    spelling of marks alone before one that changes a letter (امّا before آما).  An
+    abbreviation's entry, and a letter's name where the language's rules say how one reads ("letter_name"), go with
+    the letters (M12).  Otherwise
     the order find gave."""
     if len(entries) < 2:
         return entries
@@ -1012,9 +1584,20 @@ def shown_order(code, form, entries):
         if u in _CLOSED:
             closed.append((_fold(code, l), _CLOSED[u]))
 
+    named = rules(code).get("letter_name")
+
     def letter(e):
-        # a letter's entry: of a letter's part of speech AND one character (Persian tags حرف, its function words, sym)
-        return (e.get("pos") or "").lower() in _LETTER and len(e.get("headword") or "") == 1
+        # a letter's entry: of a letter's part of speech AND one character (Persian tags حرف, its function words, sym);
+        # an abbreviation's (Italian ha, the hectare's symbol, after avere); one whose first sense the language's data
+        # names a letter's name (rules' "letter_name": Spanish ve, the letter, after ir and ver)
+        pos = (e.get("pos") or "").lower()
+        if (e.get("headword") or "") == form + ".":
+            return False            # M27: the abbreviation the word typed without its full stop is (Ud: Ud.)
+        if pos in _LETTER and len(e.get("headword") or "") == 1 or pos in _ABBREV:
+            return True
+        s0 = (e.get("senses") or [{}])[0] or {}
+        first = s0.get("definition") or s0.get("gloss") or ""
+        return bool(named and re.search(named, first))
 
     def rank(e):
         pos = (e.get("pos") or "").lower()
@@ -1028,13 +1611,80 @@ def shown_order(code, form, entries):
         if "spelling" not in steps:
             return None if "as-written" not in steps or len(steps) > 1 else 0
         hw = e.get("headword") or ""
-        return None if hw.casefold() == form.casefold() else 1
+        if hw.casefold() == form.casefold():
+            return None
+        # a spelling that only adds or takes off marks (Persian امّا for اما) before one that changes a letter (آما,
+        # the madda fold: M17, the read of seed 1233)
+        bare = lambda t: "".join(ch for ch in unicodedata.normalize("NFC", t) if unicodedata.category(ch) != "Mn")
+        return 0.5 if bare(hw).casefold() == bare(form).casefold() else 1
     for group in dict.fromkeys(rank(e) for e in got):       # within one rank only: (1) and (2) come first
         slots = [k for k, e in enumerate(got) if rank(e) == group and spelled(e) is not None]
         part = sorted((got[k] for k in slots), key=spelled)
         for k, e in zip(slots, part):
             got[k] = e
-    return got
+    return _case_by_corpus(code, form, got)
+
+
+_CASE = {}
+
+
+def _capital_share(code, form):
+    """How the language's own sentences write `form` in the middle of a sentence: the share with a capital, of up to
+    300 sentences of an installed pair database (corpus/<key>-*.db, the language the source side, or *-<key>.db the
+    target), the first word of a sentence left out; None where none is installed or none holds the word."""
+    k = (code, form)
+    if k in _CASE:
+        return _CASE[k]
+    import corpus
+    key = languages.get_or_default(code).key
+    share = None
+    try:
+        names = sorted(os.listdir(corpus.CORPUS_DIR))
+    except OSError:
+        names = []
+    dbs = [(n, "src") for n in names if n.startswith(key + "-") and n.endswith(".db") and n.count(".") == 1] + \
+          [(n, "dst") for n in names if n.endswith("-%s.db" % key) and n.count(".") == 1]
+    for name, side in dbs:
+        try:
+            c = sqlite3.connect("file:%s?mode=ro" % os.path.join(corpus.CORPUS_DIR, name), uri=True)
+            ids = [r[0] for r in c.execute("SELECT pair_id FROM tok WHERE word = ? LIMIT 300", (form.casefold(),))]
+            cap = low = 0
+            if ids:
+                rx = re.compile(r"(?<!\w)(%s)(?!\w)" % re.escape(form), re.I)
+                for (t,) in c.execute("SELECT %s FROM pair WHERE id IN (%s)" % (side, ",".join(map(str, ids)))):
+                    for m in rx.finditer(t or ""):
+                        before = t[:m.start()].rstrip()
+                        if not before or before[-1] in ".!?:\"\u201e\u00ab\u00bb\u2013-":
+                            continue
+                        if m.group(1)[:1].isupper():
+                            cap += 1
+                        else:
+                            low += 1
+            c.close()
+        except sqlite3.Error:
+            continue
+        if cap + low:
+            share = cap / (cap + low)
+            break
+    _CASE[k] = share
+    return share
+
+
+def _case_by_corpus(code, form, got):
+    """M18 (round three): a word typed in lower case in a language whose rules say case_by_corpus (German, where a
+    noun is written with its capital): where the language's sentences write it in lower case more often than not
+    (neue, jemanden), its lower-case headwords go first, before the nouns its capital reaches (Neue, Jemand); where
+    they write it with a capital (schule), or no database is installed, the order as it was."""
+    if not rules(code).get("case_by_corpus") or len(got) < 2 or form != form.lower():
+        return got
+    low = [e for e in got if (e.get("headword") or "")[:1].islower()]
+    if not low or (got[0].get("headword") or "")[:1].islower():
+        return got
+    share = _capital_share(code, form)
+    if share is None or share >= 0.5:
+        return got
+    ids = {id(e) for e in low}
+    return low + [e for e in got if id(e) not in ids]
 
 
 def _named_in_sentence(code, form):

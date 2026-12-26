@@ -1,7 +1,7 @@
 {
  "code": "ca",
  "language": "Catalan",
- "default": "off",
+ "default": "on",
  "choice": "a person may choose the new lookup for this language in Settings (Reading help on a computer, Languages on another device)",
  "rule": "on by default where a fresh four-way read (tools/lookup/fourway.py: 60 words of prose, each answered on the reader's path and on the Dictionary door's, under the established lookup and under the new, two blind readers) finds, in EACH path, the new lookup's strict wrong not above the established one's, and among the answers that differ, better at least twice worse (a path where nothing differs passes); with nothing lost against the established lookup on the 2,000 forms. Its word: complete under 3 strict wrong of 60 in both paths, else the default, with open causes (the coordinator's rule of 12-25)",
  "measures": [
@@ -171,6 +171,269 @@
     "sentences": 60
    },
    "checked": "the strict wrong of each path listed by word, the pairs with both readers' votes (fa/work/read/ca.1232.*); tools/lookup/state/read-1232.md"
+  },
+  {
+   "what": "four-way read (tools/lookup/fourway.py), round two of the owner's order of 2026-12-25 evening, the method of seed 1232: the reader's path the page's own answer; the door's the word TYPED ALONE, first five entries in order (decides); 'door_sentence' the first entry against the sentence, beside. Two Opus 5.5 readers at low effort, blind; strict wrong = either reader; better/worse only where both agree",
+   "when": "at 6a0a8ca4 (M7 M8 M9 M10 M12)",
+   "set": "60 sentences of prose from the Words door's pair database (corpus-all ca-en.db), one word drawn in each, every earlier read's forms skipped",
+   "dictionaries": "own rebuilt (~/.cache/parseh-a087-dict3/owndb: Persian with M7, the others owndb-mix3, KeNet for Turkish), bilingual as core ships it, analyzer installed",
+   "seed": 1233,
+   "date": "2026-12-26",
+   "commit": "6a0a8ca4",
+   "items": 60,
+   "paths": {
+    "reader": {
+     "established_wrong": 1,
+     "new_wrong": 1,
+     "new_right": 44,
+     "differ": 0,
+     "better": 0,
+     "same": 0,
+     "worse": 0,
+     "passes": true
+    },
+    "door": {
+     "established_wrong": 0,
+     "new_wrong": 0,
+     "differ": 7,
+     "better": 7,
+     "same": 0,
+     "worse": 0,
+     "present_not_first": {
+      "established": 3,
+      "new": 1
+     },
+     "passes": true
+    }
+   },
+   "door_sentence": {
+    "established_wrong": 8,
+    "new_wrong": 3,
+    "new_right": 43,
+    "differ": 7,
+    "better": 7,
+    "same": 0,
+    "worse": 0,
+    "passes": true
+   },
+   "passes": true,
+   "word": "complete",
+   "unanswered_sample": {
+    "what": "the forms of the 2,000 the door answers with nothing, after round one's top 60, the next 30 by frequency, judged in the same blind file",
+    "items": 30,
+    "an_entry_exists": 13,
+    "rightly_none": 17
+   },
+   "checked": "every strict wrong and present-not-first item listed by word with both readers' verdicts, every 'an entry exists' item looked up in the sources Parseh has: tools/lookup/state/read-1233.md"
+  },
+  {
+   "what": "lost at the Dictionary door (tools/lookup/lost.py): a form the established lookup answers that the new one answers with nothing, or without a headword the established one gives; apart, a part of speech of a kept headword and a form row's grammar note left out",
+   "tool": "tools/lookup/lost.py",
+   "set": "the language's 2,000 running forms (the reach's)",
+   "dictionaries": "own rebuilt (~/.cache/parseh-a087-dict3/owndb), bilingual as core ships it, analyzer installed",
+   "commit": "84d18e2c",
+   "date": "2026-12-26",
+   "forms": 2000,
+   "answered": 1657,
+   "lost": 0,
+   "unfair": 0,
+   "fair": [],
+   "readings_lost": 0,
+   "notes_lost": 0
+  },
+  {
+   "what": "lost at the Dictionary door (tools/lookup/lost.py): a form the established lookup answers that the new one answers with nothing, or without a headword the established one gives",
+   "tool": "tools/lookup/lost.py",
+   "set": "the language's 2,000 running forms (the reach's)",
+   "dictionaries": "own rebuilt (~/.cache/parseh-a087-dict3/owndb), bilingual as core ships it, analyzer installed",
+   "analyzer": "installed",
+   "page": false,
+   "commit": "feb4abe5",
+   "date": "2026-12-26",
+   "forms": 2000,
+   "answered": 1659,
+   "lost": 0,
+   "unfair": 0,
+   "fair": []
+  },
+  {
+   "what": "lost for a DICTIONARY on the page (tools/lookup/lost.py --page, dictdoor.search): a form where the established page showed a dictionary's entry and the new page shows none of that dictionary",
+   "tool": "tools/lookup/lost.py",
+   "set": "the language's 2,000 running forms (the reach's)",
+   "dictionaries": "own rebuilt (~/.cache/parseh-a087-dict3/owndb), bilingual as core ships it, analyzer installed",
+   "analyzer": "installed",
+   "page": true,
+   "commit": "feb4abe5",
+   "date": "2026-12-26",
+   "forms": 2000,
+   "answered": 1659,
+   "lost": 8,
+   "unfair": 0,
+   "fair": [
+    {
+     "form": "l'horitzont",
+     "class": "a form the analyzer cuts into several words: no piece's lemma is its own (the read of 12-25)"
+    },
+    {
+     "form": "l'amazig",
+     "class": "a form the analyzer cuts into several words: no piece's lemma is its own (the read of 12-25)"
+    },
+    {
+     "form": "l'homofòbia",
+     "class": "a form the analyzer cuts into several words: no piece's lemma is its own (the read of 12-25)"
+    },
+    {
+     "form": "sami",
+     "class": "the established answer was wrong (a guess the new lookup no longer makes)"
+    },
+    {
+     "form": "d'èsser",
+     "class": "a form the analyzer cuts into several words: no piece's lemma is its own (the read of 12-25)"
+    },
+    {
+     "form": "etiquetar-hi",
+     "class": "a form the analyzer cuts into several words: no piece's lemma is its own (the read of 12-25)"
+    },
+    {
+     "form": "l'starcraft",
+     "class": "a form the analyzer cuts into several words: no piece's lemma is its own (the read of 12-25)"
+    },
+    {
+     "form": "l'esther",
+     "class": "a form the analyzer cuts into several words: no piece's lemma is its own (the read of 12-25)"
+    }
+   ],
+   "by_source": {
+    "ca.wiktionary": 8
+   }
+  },
+  {
+   "what": "lost at the Dictionary door (tools/lookup/lost.py): a form the established lookup answers that the new one answers with nothing, or without a headword the established one gives",
+   "tool": "tools/lookup/lost.py",
+   "set": "the language's 2,000 running forms (the reach's)",
+   "dictionaries": "own rebuilt (~/.cache/parseh-a087-dict3/owndb), bilingual as core ships it, analyzer absent (a copy of the checkout without analysis/: analyzer.available is False)",
+   "analyzer": "absent",
+   "page": false,
+   "commit": "feb4abe5",
+   "date": "2026-12-26",
+   "forms": 2000,
+   "answered": 1659,
+   "lost": 0,
+   "unfair": 0,
+   "fair": []
+  },
+  {
+   "what": "lost for a DICTIONARY on the page (tools/lookup/lost.py --page, dictdoor.search): a form where the established page showed a dictionary's entry and the new page shows none of that dictionary",
+   "tool": "tools/lookup/lost.py",
+   "set": "the language's 2,000 running forms (the reach's)",
+   "dictionaries": "own rebuilt (~/.cache/parseh-a087-dict3/owndb), bilingual as core ships it, analyzer absent (a copy of the checkout without analysis/: analyzer.available is False)",
+   "analyzer": "absent",
+   "page": true,
+   "commit": "feb4abe5",
+   "date": "2026-12-26",
+   "forms": 2000,
+   "answered": 1659,
+   "lost": 0,
+   "unfair": 0,
+   "fair": [],
+   "by_source": {}
+  },
+  {
+   "what": "lost at the Dictionary door (tools/lookup/lost.py): a form the established lookup answers that the new one answers with nothing, or without a headword the established one gives",
+   "tool": "tools/lookup/lost.py",
+   "set": "the language's 2,000 running forms (the reach's)",
+   "dictionaries": "own rebuilt (~/.cache/parseh-a087-dict3/owndb), bilingual as core ships it, analyzer installed",
+   "analyzer": "installed",
+   "page": false,
+   "commit": "c5d30ae3",
+   "date": "2026-12-26",
+   "forms": 2000,
+   "answered": 1659,
+   "lost": 0,
+   "unfair": 0,
+   "fair": []
+  },
+  {
+   "what": "lost for a DICTIONARY on the page (tools/lookup/lost.py --page, dictdoor.search): a form where the established page showed a dictionary's entry and the new page shows none of that dictionary",
+   "tool": "tools/lookup/lost.py",
+   "set": "the language's 2,000 running forms (the reach's)",
+   "dictionaries": "own rebuilt (~/.cache/parseh-a087-dict3/owndb), bilingual as core ships it, analyzer installed",
+   "analyzer": "installed",
+   "page": true,
+   "commit": "c5d30ae3",
+   "date": "2026-12-26",
+   "forms": 2000,
+   "answered": 1659,
+   "lost": 8,
+   "unfair": 0,
+   "fair": [
+    {
+     "form": "l'horitzont",
+     "class": "a form the analyzer cuts into several words: no piece's lemma is its own (the read of 12-25)"
+    },
+    {
+     "form": "l'amazig",
+     "class": "a form the analyzer cuts into several words: no piece's lemma is its own (the read of 12-25)"
+    },
+    {
+     "form": "l'homofòbia",
+     "class": "a form the analyzer cuts into several words: no piece's lemma is its own (the read of 12-25)"
+    },
+    {
+     "form": "sami",
+     "class": "the established answer was wrong (a guess the new lookup no longer makes)"
+    },
+    {
+     "form": "d'èsser",
+     "class": "a form the analyzer cuts into several words: no piece's lemma is its own (the read of 12-25)"
+    },
+    {
+     "form": "etiquetar-hi",
+     "class": "a form the analyzer cuts into several words: no piece's lemma is its own (the read of 12-25)"
+    },
+    {
+     "form": "l'starcraft",
+     "class": "a form the analyzer cuts into several words: no piece's lemma is its own (the read of 12-25)"
+    },
+    {
+     "form": "l'esther",
+     "class": "a form the analyzer cuts into several words: no piece's lemma is its own (the read of 12-25)"
+    }
+   ],
+   "by_source": {
+    "ca.wiktionary": 8
+   }
+  },
+  {
+   "what": "lost at the Dictionary door (tools/lookup/lost.py): a form the established lookup answers that the new one answers with nothing, or without a headword the established one gives",
+   "tool": "tools/lookup/lost.py",
+   "set": "the language's 2,000 running forms (the reach's)",
+   "dictionaries": "own rebuilt (~/.cache/parseh-a087-dict3/owndb), bilingual as core ships it, analyzer absent (a copy of the checkout without analysis/: analyzer.available is False)",
+   "analyzer": "absent",
+   "page": false,
+   "commit": "c5d30ae3",
+   "date": "2026-12-26",
+   "forms": 2000,
+   "answered": 1659,
+   "lost": 0,
+   "unfair": 0,
+   "fair": []
+  },
+  {
+   "what": "lost for a DICTIONARY on the page (tools/lookup/lost.py --page, dictdoor.search): a form where the established page showed a dictionary's entry and the new page shows none of that dictionary",
+   "tool": "tools/lookup/lost.py",
+   "set": "the language's 2,000 running forms (the reach's)",
+   "dictionaries": "own rebuilt (~/.cache/parseh-a087-dict3/owndb), bilingual as core ships it, analyzer absent (a copy of the checkout without analysis/: analyzer.available is False)",
+   "analyzer": "absent",
+   "page": true,
+   "commit": "c5d30ae3",
+   "date": "2026-12-26",
+   "forms": 2000,
+   "answered": 1659,
+   "lost": 0,
+   "unfair": 0,
+   "fair": [],
+   "by_source": {}
   }
  ],
  "mends": [
@@ -198,6 +461,56 @@
    "what": "M6: a word typed alone at the door loses no reading (the analyzer's guess on the bare word orders, never removes)",
    "commit": "88c8200f",
    "measured": "tools/lookup/lost.py on the 2,000 forms: lost 0 in all eleven (before: fr 89, es 157, it 72, ca 42, de 45, tr 3 forms lost a headword); readings of a kept headword lost: 0; a form row's grammar note kept at 885b6efa (French: 17 forms lost one before, 0 after; all eleven 0)"
+  },
+  {
+   "what": "M12 (round one of the owner's order of 2026-12-25 evening): the door's order: an abbreviation's entry, and a letter's name (rules' letter_name: es, ca, fr, it), after every word's",
+   "commit": "6a0a8ca4",
+   "measured": "the 2,000 forms: it ha avere, sta stare, so sapere; es te, da dar, ve ir; ca ve venir; de es, bat bitten; tr mü before MÜ; none worse; lost 0"
+  },
+  {
+   "what": "M24 (round three): Catalan Wiktionary, a word mentioned inside a definition ({{m|ca|X}}, {{w|X}})",
+   "commit": "22df9f22",
+   "measured": "45,075 entries (+86); 6 forms move, all better (pel, des, bon, ben, pels, mitjans); unanswered 117 -> 116; lost 0"
+  },
+  {
+   "what": "The Dictionary door runs no temporary way of its own under the new lookup (round three, point 5)",
+   "commit": "91ecf84d",
+   "measured": "the read of the PAGE, seed 1234, in tools/lookup/state/read-page-1234.md"
+  },
+  {
+   "what": "M33 (round four): an analyzer lemma that meets no entry, reduced by the language's derivational endings (rules' lemma_reduce)",
+   "commit": "a9ecb01a",
+   "measured": "page 1234: rosats rosar; the 2,000: completas complet; lost 0"
+  },
+  {
+   "what": "M34 (round four): a typed form cleaned of what is not a letter at its edges, where nothing answers it as typed (rules' edge_keep keeps the apostrophe)",
+   "commit": "ab12d327",
+   "measured": "nothing else moves; lost 0"
+  },
+  {
+   "what": "M35 (round four): an abbreviation's plural, its stem in capitals an all-capital abbreviation's headword (rules' abbrev_plural)",
+   "commit": "6c961fe8",
+   "measured": "nothing moves; lost 0"
+  },
+  {
+   "what": "M36/M36b/M36c (round four): a form row typed without its accents (lib/letters.py accented_forms; Turkish i s c g o u for ı ş ç ğ ö ü), the own rows then the bilingual dictionary's",
+   "commit": "8eeb6234, 7cdf1229, 25b9ccd5",
+   "measured": "the 2,000: podriem, pogui poder; berlin Berlín, kiev Kíiv; lost 0"
+  },
+  {
+   "what": "M37 (round four): a word typed without its edge mark: an abbreviation's full stop (dra: dra.), an elision's apostrophe (dell: dell')",
+   "commit": "c4cdf89b",
+   "measured": "nothing moves; lost 0"
+  },
+  {
+   "what": "M38 (round four): a verb with its enclitics, where nothing else answers (rules' enclitics)",
+   "commit": "9fa47236",
+   "measured": "the 2,000: nothing moves; lost 0"
+  },
+  {
+   "what": "M39 (round four): a bold line that is no spelling of the page leaves the entry the page's word (the Persian own dictionary REBUILT)",
+   "commit": "e6c490b3",
+   "measured": "nothing moves; lost 0"
   }
  ],
  "open": [
@@ -212,6 +525,9 @@
   1226,
   1229,
   1231,
-  1232
+  1232,
+  1233,
+  "1234 (page)",
+  "1233 (page, round four)"
  ]
 }

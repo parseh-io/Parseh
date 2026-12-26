@@ -539,7 +539,7 @@
     "chapter_words": [
       "bölüm"
     ],
-    "new_lookup": true,
+    "new_lookup": "with analyzer",
     "analysis": {"morphology": "starlang", "syntax": "udpipe"},
     "_own_dicts": "THE DICTIONARY IN ITS OWN LANGUAGE (a0.8.7, lib/owndict.py): the language's words explained in the language, the inventory of senses, idioms and compound verbs the glossing chooses from; fetched on Settings > Reading help, kept as dict/<code>.own.<key>.db. More than one source per language may be declared. `format` kaikki-native (a ready extract of the edition, not pinned: kaikki rebuilds it weekly) or wikimedia-dump (the edition's dump, pinned by `revision`, `size`, `sha256`, read by lib/wikiparse.py with `recipe`); `example` is [a headword, one of its senses] as the row shows it; `credit` is the licences page's entry.",
     "own_dicts": [
@@ -838,7 +838,7 @@
     },
     "duration_units": ["segundo", "segundos", "minuto", "minutos", "hora", "horas"],
     "chapter_words": ["capítulo"],
-    "new_lookup": false,
+    "new_lookup": true,
     "analysis": {"morphology": "udpipe", "syntax": "udpipe"},
     "own_dicts": [
       {"key": "wiktionary", "name": "Spanish Wiktionary",
@@ -1063,7 +1063,7 @@
       "capítol"
     ],
     "like": "es",
-    "new_lookup": false,
+    "new_lookup": true,
     "analysis": {
       "morphology": "udpipe",
       "syntax": "udpipe"

@@ -455,3 +455,63 @@ class Declared(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class TheBilingualDictionaryAtTheDoor(Own):
+    """The owner, 2026-12-26 ("Yes, show it"): the Dictionary door shows the language's bilingual dictionary
+    (dict/<code>.db) as a dictionary of its own, after the declared ones, wherever it has the word, found by the same
+    resolver (رفتم: a form of رفتن there only).  ONLY a caller that says bilingual=True gets it: every other caller
+    (the glossing, the packs, the units lane) sees the declared sources exactly as before."""
+
+    def setUp(self):
+        super().setUp()
+        import analyzer
+        import resolve
+        p = mock.patch.object(analyzer, "available", return_value=False)
+        p.start()
+        self.addCleanup(p.stop)
+        resolve._LEMMAS.clear()
+        self.src = self.write("fa.xml.bz2", dump(PAGES))
+        owndict.build("fa.wiktionary", src=self.src, say=lambda *a: None)
+        c = sqlite3.connect(os.path.join(lookup.DICT_DIR, "fa.db"))
+        c.executescript(
+            "CREATE TABLE meta (key TEXT PRIMARY KEY, value TEXT NOT NULL);"
+            "CREATE TABLE entry (id INTEGER PRIMARY KEY, headword TEXT NOT NULL, translit TEXT NOT NULL DEFAULT '',"
+            " ipa TEXT NOT NULL DEFAULT '', reading TEXT NOT NULL DEFAULT '', pos TEXT NOT NULL DEFAULT '',"
+            " sense TEXT NOT NULL DEFAULT '', sense_tags TEXT NOT NULL DEFAULT '', head TEXT NOT NULL DEFAULT '');"
+            "CREATE TABLE form (form TEXT NOT NULL, entry_id INTEGER NOT NULL, note TEXT NOT NULL DEFAULT '',"
+            " roman TEXT NOT NULL DEFAULT '', ipa TEXT NOT NULL DEFAULT '');"
+            "CREATE TABLE example (entry_id INTEGER, sense INTEGER, text TEXT, ref TEXT, trans TEXT);"
+            "CREATE INDEX entry_ix ON entry(headword);"
+            "INSERT INTO meta VALUES ('entries', '1');"
+            "INSERT INTO entry (id, headword, pos, sense) VALUES (7, 'رفتن', 'verb', 'to go');"
+            "INSERT INTO form (form, entry_id, note) VALUES ('رفتم', 7, 'first-person singular past');")
+        c.commit()
+        c.close()
+
+    def test_a_source_only_when_asked(self):
+        self.assertNotIn("fa.bilingual", [x["id"] for x in owndict.sources("fa")])
+        last = owndict.sources("fa", bilingual=True)[-1]
+        self.assertEqual((last["id"], last["format"], last["name"]), ("fa.bilingual", "bilingual",
+                                                                     "English Wiktionary: Persian"))
+        self.assertEqual(last["licence"], "CC BY-SA 4.0")
+
+    def test_the_door_reaches_a_form_only_the_bilingual_has(self):
+        import resolve
+        for on in (True, False):                # the new lookup and the established one
+            with resolve.reader("fa", on):
+                self.assertEqual(owndict.entries("fa", "رفتم", quoted=True), [])
+                got = owndict.entries("fa", "رفتم", quoted=True, bilingual=True)
+                self.assertEqual([(e["headword"], e["source"]) for e in got], [("رفتن", "fa.bilingual")])
+                self.assertTrue(got[0]["id"].startswith("fa.bilingual:"))
+                self.assertEqual(owndict.entry("fa", got[0]["id"])["senses"][0]["definition"], "to go")
+        # the own entries stay as they were, the bilingual's after them
+        with resolve.reader("fa", True):
+            own = [e["id"] for e in owndict.entries("fa", "دست", quoted=True)]
+            both = [e["id"] for e in owndict.entries("fa", "دست", quoted=True, bilingual=True)]
+        self.assertEqual(both[:len(own)], own)
+
+    def test_starting_and_units_with_the_flag(self):
+        self.assertNotIn("رفتن", [x["headword"] for x in owndict.starting("fa", "رف")])
+        self.assertIn("رفتن", [x["headword"] for x in owndict.starting("fa", "رف", bilingual=True)])
+        self.assertEqual(owndict.units("fa", "رفتن", bilingual=True), owndict.units("fa", "رفتن"))

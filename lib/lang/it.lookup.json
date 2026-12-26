@@ -1,6 +1,6 @@
 {
- "_resolve": "THE NEW LOOKUP'S RULES (lib/resolve.py, rules), from the reads of 2026-12-25. analyzer_chooses: where a step reaches several homographs (a form row's head, the word left after an elision or a clitic, a variant's entry and its form rows), the analyzer's reading of that word keeps the entries of the lemma it names, of its part of speech; an entry of that lemma of the other class (a function word against a content word, a verb against a non-verb) gives way; where it names nothing that fits, nothing changes. analyzer_itself_after: after an elided article, preposition or pronoun (the rules of class elision), the analyzer reading the word left as itself chooses too: l'équipe is équipe the noun, never équiper, whose form it also is (the read of seed 1229). analyzer_name_is_itself: a name is its own lemma: a lemma the analyzer reads as a name, or an entry that is a name, answers only for the form itself (Jane -> Jan, Line -> Lina, Times -> Tim: the read of seed 1229).",
- "resolve": {"analyzer_name_is_itself": true, "analyzer_chooses": true, "analyzer_itself_after": ["elision"]},
+ "_resolve": "THE NEW LOOKUP'S RULES (lib/resolve.py, rules), from the reads of 2026-12-25. analyzer_chooses: where a step reaches several homographs (a form row's head, the word left after an elision or a clitic, a variant's entry and its form rows), the analyzer's reading of that word keeps the entries of the lemma it names, of its part of speech; an entry of that lemma of the other class (a function word against a content word, a verb against a non-verb) gives way; where it names nothing that fits, nothing changes. analyzer_itself_after: after an elided article, preposition or pronoun (the rules of class elision), the analyzer reading the word left as itself chooses too: l'équipe is équipe the noun, never équiper, whose form it also is (the read of seed 1229). analyzer_name_is_itself: a name is its own lemma: a lemma the analyzer reads as a name, or an entry that is a name, answers only for the form itself (Jane -> Jan, Line -> Lina, Times -> Tim: the read of seed 1229). bilingual_compound (M31, round three): the bilingual dictionary's own statement that a form is a compound of a form of a word (mettila: 'compound of metti, the second-person singular imperative form of mettere, with la'; 1,960 such entries) is read as a form row: the own entry of that word, of the compound's part of speech. lemma_reduce (M33, round four): an analyzer lemma that meets no entry is reduced by these derivational endings, a closed class tried in order (a diminutive to its noun, a participle to its verb, a feminine to its masculine), to the first word with an entry of the part of speech named. edge_keep (M34, round four): the characters this language writes at a word's edge, kept when a typed form is cleaned of what is not a letter at its edges (the apostrophe: po', l').",
+ "resolve": {"edge_keep": "'’", "lemma_reduce": [["ina", "a", ["noun"]], ["ino", "o", ["noun"]], ["etta", "a", ["noun"]], ["etto", "o", ["noun"]], ["ella", "a", ["noun"]], ["ello", "o", ["noun"]], ["ato", "are", ["verb"]], ["ito", "ire", ["verb"]], ["uto", "ere", ["verb"]], ["a", "o", ["adj"]]], "analyzer_name_is_itself": true, "analyzer_chooses": true, "letter_name": "^\\S+ lettera dell'\\s?alfabeto", "analyzer_itself_after": ["elision"], "bilingual_compound": "^compound of [^,]+, the [^,]* form of (\\S+), with "},
  "_passive_parse": "the parser's passive is not trusted: dicevo, decisi, si ricorda came out passive (0 right of 5 on unseen text, two readers: TODOs/a0.8.7-units/forms-unseen)",
  "passive_parse": false,
  "_unlisted": "A WORD NO DICTIONARY LISTS (glossunits._unlisted, after every other reading): as Spanish: a feminine or plural on a base listed only as itself",
@@ -2806,6 +2806,492 @@
    "label": "{stem}, with -gli taken off"
   },
   {
+   "suffix": "'è",
+   "add": "e",
+   "note": "the elided word before è, its -e back",
+   "class": "elision",
+   "safe": true,
+   "label": "{stem}, before è",
+   "terminal": true
+  },
+  {
+   "suffix": "'è",
+   "add": "a",
+   "note": "the elided word before è, its -a back",
+   "class": "elision",
+   "safe": true,
+   "label": "{stem}, before è",
+   "terminal": true
+  },
+  {
+   "suffix": "'è",
+   "add": "o",
+   "note": "the elided word before è, its -o back",
+   "class": "elision",
+   "safe": true,
+   "label": "{stem}, before è",
+   "terminal": true
+  },
+  {
+   "suffix": "’è",
+   "add": "e",
+   "note": "the elided word before è, its -e back",
+   "class": "elision",
+   "safe": true,
+   "label": "{stem}, before è",
+   "terminal": true
+  },
+  {
+   "suffix": "’è",
+   "add": "a",
+   "note": "the elided word before è, its -a back",
+   "class": "elision",
+   "safe": true,
+   "label": "{stem}, before è",
+   "terminal": true
+  },
+  {
+   "suffix": "’è",
+   "add": "o",
+   "note": "the elided word before è, its -o back",
+   "class": "elision",
+   "safe": true,
+   "label": "{stem}, before è",
+   "terminal": true
+  },
+  {
+   "suffix": "'era",
+   "add": "e",
+   "note": "the elided word before era, its -e back",
+   "class": "elision",
+   "safe": true,
+   "label": "{stem}, before era",
+   "terminal": true
+  },
+  {
+   "suffix": "'era",
+   "add": "a",
+   "note": "the elided word before era, its -a back",
+   "class": "elision",
+   "safe": true,
+   "label": "{stem}, before era",
+   "terminal": true
+  },
+  {
+   "suffix": "'era",
+   "add": "o",
+   "note": "the elided word before era, its -o back",
+   "class": "elision",
+   "safe": true,
+   "label": "{stem}, before era",
+   "terminal": true
+  },
+  {
+   "suffix": "’era",
+   "add": "e",
+   "note": "the elided word before era, its -e back",
+   "class": "elision",
+   "safe": true,
+   "label": "{stem}, before era",
+   "terminal": true
+  },
+  {
+   "suffix": "’era",
+   "add": "a",
+   "note": "the elided word before era, its -a back",
+   "class": "elision",
+   "safe": true,
+   "label": "{stem}, before era",
+   "terminal": true
+  },
+  {
+   "suffix": "’era",
+   "add": "o",
+   "note": "the elided word before era, its -o back",
+   "class": "elision",
+   "safe": true,
+   "label": "{stem}, before era",
+   "terminal": true
+  },
+  {
+   "suffix": "'ero",
+   "add": "e",
+   "note": "the elided word before ero, its -e back",
+   "class": "elision",
+   "safe": true,
+   "label": "{stem}, before ero",
+   "terminal": true
+  },
+  {
+   "suffix": "'ero",
+   "add": "a",
+   "note": "the elided word before ero, its -a back",
+   "class": "elision",
+   "safe": true,
+   "label": "{stem}, before ero",
+   "terminal": true
+  },
+  {
+   "suffix": "'ero",
+   "add": "o",
+   "note": "the elided word before ero, its -o back",
+   "class": "elision",
+   "safe": true,
+   "label": "{stem}, before ero",
+   "terminal": true
+  },
+  {
+   "suffix": "’ero",
+   "add": "e",
+   "note": "the elided word before ero, its -e back",
+   "class": "elision",
+   "safe": true,
+   "label": "{stem}, before ero",
+   "terminal": true
+  },
+  {
+   "suffix": "’ero",
+   "add": "a",
+   "note": "the elided word before ero, its -a back",
+   "class": "elision",
+   "safe": true,
+   "label": "{stem}, before ero",
+   "terminal": true
+  },
+  {
+   "suffix": "’ero",
+   "add": "o",
+   "note": "the elided word before ero, its -o back",
+   "class": "elision",
+   "safe": true,
+   "label": "{stem}, before ero",
+   "terminal": true
+  },
+  {
+   "suffix": "'eri",
+   "add": "e",
+   "note": "the elided word before eri, its -e back",
+   "class": "elision",
+   "safe": true,
+   "label": "{stem}, before eri",
+   "terminal": true
+  },
+  {
+   "suffix": "'eri",
+   "add": "a",
+   "note": "the elided word before eri, its -a back",
+   "class": "elision",
+   "safe": true,
+   "label": "{stem}, before eri",
+   "terminal": true
+  },
+  {
+   "suffix": "'eri",
+   "add": "o",
+   "note": "the elided word before eri, its -o back",
+   "class": "elision",
+   "safe": true,
+   "label": "{stem}, before eri",
+   "terminal": true
+  },
+  {
+   "suffix": "’eri",
+   "add": "e",
+   "note": "the elided word before eri, its -e back",
+   "class": "elision",
+   "safe": true,
+   "label": "{stem}, before eri",
+   "terminal": true
+  },
+  {
+   "suffix": "’eri",
+   "add": "a",
+   "note": "the elided word before eri, its -a back",
+   "class": "elision",
+   "safe": true,
+   "label": "{stem}, before eri",
+   "terminal": true
+  },
+  {
+   "suffix": "’eri",
+   "add": "o",
+   "note": "the elided word before eri, its -o back",
+   "class": "elision",
+   "safe": true,
+   "label": "{stem}, before eri",
+   "terminal": true
+  },
+  {
+   "suffix": "'hai",
+   "add": "e",
+   "note": "the elided word before hai, its -e back",
+   "class": "elision",
+   "safe": true,
+   "label": "{stem}, before hai",
+   "terminal": true
+  },
+  {
+   "suffix": "'hai",
+   "add": "a",
+   "note": "the elided word before hai, its -a back",
+   "class": "elision",
+   "safe": true,
+   "label": "{stem}, before hai",
+   "terminal": true
+  },
+  {
+   "suffix": "'hai",
+   "add": "o",
+   "note": "the elided word before hai, its -o back",
+   "class": "elision",
+   "safe": true,
+   "label": "{stem}, before hai",
+   "terminal": true
+  },
+  {
+   "suffix": "’hai",
+   "add": "e",
+   "note": "the elided word before hai, its -e back",
+   "class": "elision",
+   "safe": true,
+   "label": "{stem}, before hai",
+   "terminal": true
+  },
+  {
+   "suffix": "’hai",
+   "add": "a",
+   "note": "the elided word before hai, its -a back",
+   "class": "elision",
+   "safe": true,
+   "label": "{stem}, before hai",
+   "terminal": true
+  },
+  {
+   "suffix": "’hai",
+   "add": "o",
+   "note": "the elided word before hai, its -o back",
+   "class": "elision",
+   "safe": true,
+   "label": "{stem}, before hai",
+   "terminal": true
+  },
+  {
+   "suffix": "'ha",
+   "add": "e",
+   "note": "the elided word before ha, its -e back",
+   "class": "elision",
+   "safe": true,
+   "label": "{stem}, before ha",
+   "terminal": true
+  },
+  {
+   "suffix": "'ha",
+   "add": "a",
+   "note": "the elided word before ha, its -a back",
+   "class": "elision",
+   "safe": true,
+   "label": "{stem}, before ha",
+   "terminal": true
+  },
+  {
+   "suffix": "'ha",
+   "add": "o",
+   "note": "the elided word before ha, its -o back",
+   "class": "elision",
+   "safe": true,
+   "label": "{stem}, before ha",
+   "terminal": true
+  },
+  {
+   "suffix": "’ha",
+   "add": "e",
+   "note": "the elided word before ha, its -e back",
+   "class": "elision",
+   "safe": true,
+   "label": "{stem}, before ha",
+   "terminal": true
+  },
+  {
+   "suffix": "’ha",
+   "add": "a",
+   "note": "the elided word before ha, its -a back",
+   "class": "elision",
+   "safe": true,
+   "label": "{stem}, before ha",
+   "terminal": true
+  },
+  {
+   "suffix": "’ha",
+   "add": "o",
+   "note": "the elided word before ha, its -o back",
+   "class": "elision",
+   "safe": true,
+   "label": "{stem}, before ha",
+   "terminal": true
+  },
+  {
+   "suffix": "'ho",
+   "add": "e",
+   "note": "the elided word before ho, its -e back",
+   "class": "elision",
+   "safe": true,
+   "label": "{stem}, before ho",
+   "terminal": true
+  },
+  {
+   "suffix": "'ho",
+   "add": "a",
+   "note": "the elided word before ho, its -a back",
+   "class": "elision",
+   "safe": true,
+   "label": "{stem}, before ho",
+   "terminal": true
+  },
+  {
+   "suffix": "'ho",
+   "add": "o",
+   "note": "the elided word before ho, its -o back",
+   "class": "elision",
+   "safe": true,
+   "label": "{stem}, before ho",
+   "terminal": true
+  },
+  {
+   "suffix": "’ho",
+   "add": "e",
+   "note": "the elided word before ho, its -e back",
+   "class": "elision",
+   "safe": true,
+   "label": "{stem}, before ho",
+   "terminal": true
+  },
+  {
+   "suffix": "’ho",
+   "add": "a",
+   "note": "the elided word before ho, its -a back",
+   "class": "elision",
+   "safe": true,
+   "label": "{stem}, before ho",
+   "terminal": true
+  },
+  {
+   "suffix": "’ho",
+   "add": "o",
+   "note": "the elided word before ho, its -o back",
+   "class": "elision",
+   "safe": true,
+   "label": "{stem}, before ho",
+   "terminal": true
+  },
+  {
+   "suffix": "'essere",
+   "add": "e",
+   "note": "the elided word before essere, its -e back",
+   "class": "elision",
+   "safe": true,
+   "label": "{stem}, before essere",
+   "terminal": true
+  },
+  {
+   "suffix": "'essere",
+   "add": "a",
+   "note": "the elided word before essere, its -a back",
+   "class": "elision",
+   "safe": true,
+   "label": "{stem}, before essere",
+   "terminal": true
+  },
+  {
+   "suffix": "'essere",
+   "add": "o",
+   "note": "the elided word before essere, its -o back",
+   "class": "elision",
+   "safe": true,
+   "label": "{stem}, before essere",
+   "terminal": true
+  },
+  {
+   "suffix": "’essere",
+   "add": "e",
+   "note": "the elided word before essere, its -e back",
+   "class": "elision",
+   "safe": true,
+   "label": "{stem}, before essere",
+   "terminal": true
+  },
+  {
+   "suffix": "’essere",
+   "add": "a",
+   "note": "the elided word before essere, its -a back",
+   "class": "elision",
+   "safe": true,
+   "label": "{stem}, before essere",
+   "terminal": true
+  },
+  {
+   "suffix": "’essere",
+   "add": "o",
+   "note": "the elided word before essere, its -o back",
+   "class": "elision",
+   "safe": true,
+   "label": "{stem}, before essere",
+   "terminal": true
+  },
+  {
+   "suffix": "'avere",
+   "add": "e",
+   "note": "the elided word before avere, its -e back",
+   "class": "elision",
+   "safe": true,
+   "label": "{stem}, before avere",
+   "terminal": true
+  },
+  {
+   "suffix": "'avere",
+   "add": "a",
+   "note": "the elided word before avere, its -a back",
+   "class": "elision",
+   "safe": true,
+   "label": "{stem}, before avere",
+   "terminal": true
+  },
+  {
+   "suffix": "'avere",
+   "add": "o",
+   "note": "the elided word before avere, its -o back",
+   "class": "elision",
+   "safe": true,
+   "label": "{stem}, before avere",
+   "terminal": true
+  },
+  {
+   "suffix": "’avere",
+   "add": "e",
+   "note": "the elided word before avere, its -e back",
+   "class": "elision",
+   "safe": true,
+   "label": "{stem}, before avere",
+   "terminal": true
+  },
+  {
+   "suffix": "’avere",
+   "add": "a",
+   "note": "the elided word before avere, its -a back",
+   "class": "elision",
+   "safe": true,
+   "label": "{stem}, before avere",
+   "terminal": true
+  },
+  {
+   "suffix": "’avere",
+   "add": "o",
+   "note": "the elided word before avere, its -o back",
+   "class": "elision",
+   "safe": true,
+   "label": "{stem}, before avere",
+   "terminal": true
+  },
+  {
    "suffix": "'erano",
    "add": "a",
    "note": "the elided word before erano, its -a back",
@@ -4138,6 +4624,1137 @@
    "after": [
     "ndo"
    ]
+  },
+  {
+   "suffix": "mmi",
+   "begins": [
+    "da",
+    "di",
+    "fa",
+    "sta"
+   ],
+   "after": [
+    "da",
+    "di",
+    "fa",
+    "sta"
+   ],
+   "add": "re",
+   "pos": [
+    "verb"
+   ],
+   "terminal": true,
+   "note": "the clitic of a short imperative (da', di', fa', sta') taken off, the infinitive's -re put back",
+   "class": "other",
+   "safe": true,
+   "label": "{stem}, with -mmi taken off"
+  },
+  {
+   "suffix": "mmi",
+   "begins": [
+    "va"
+   ],
+   "after": [
+    "va"
+   ],
+   "add": "'",
+   "terminal": true,
+   "note": "the clitic of the short imperative va' taken off, its apostrophe put back",
+   "class": "other",
+   "safe": true,
+   "label": "{stem}, with -mmi taken off"
+  },
+  {
+   "suffix": "tti",
+   "begins": [
+    "da",
+    "di",
+    "fa",
+    "sta"
+   ],
+   "after": [
+    "da",
+    "di",
+    "fa",
+    "sta"
+   ],
+   "add": "re",
+   "pos": [
+    "verb"
+   ],
+   "terminal": true,
+   "note": "the clitic of a short imperative (da', di', fa', sta') taken off, the infinitive's -re put back",
+   "class": "other",
+   "safe": true,
+   "label": "{stem}, with -tti taken off"
+  },
+  {
+   "suffix": "tti",
+   "begins": [
+    "va"
+   ],
+   "after": [
+    "va"
+   ],
+   "add": "'",
+   "terminal": true,
+   "note": "the clitic of the short imperative va' taken off, its apostrophe put back",
+   "class": "other",
+   "safe": true,
+   "label": "{stem}, with -tti taken off"
+  },
+  {
+   "suffix": "cci",
+   "begins": [
+    "da",
+    "di",
+    "fa",
+    "sta"
+   ],
+   "after": [
+    "da",
+    "di",
+    "fa",
+    "sta"
+   ],
+   "add": "re",
+   "pos": [
+    "verb"
+   ],
+   "terminal": true,
+   "note": "the clitic of a short imperative (da', di', fa', sta') taken off, the infinitive's -re put back",
+   "class": "other",
+   "safe": true,
+   "label": "{stem}, with -cci taken off"
+  },
+  {
+   "suffix": "cci",
+   "begins": [
+    "va"
+   ],
+   "after": [
+    "va"
+   ],
+   "add": "'",
+   "terminal": true,
+   "note": "the clitic of the short imperative va' taken off, its apostrophe put back",
+   "class": "other",
+   "safe": true,
+   "label": "{stem}, with -cci taken off"
+  },
+  {
+   "suffix": "vvi",
+   "begins": [
+    "da",
+    "di",
+    "fa",
+    "sta"
+   ],
+   "after": [
+    "da",
+    "di",
+    "fa",
+    "sta"
+   ],
+   "add": "re",
+   "pos": [
+    "verb"
+   ],
+   "terminal": true,
+   "note": "the clitic of a short imperative (da', di', fa', sta') taken off, the infinitive's -re put back",
+   "class": "other",
+   "safe": true,
+   "label": "{stem}, with -vvi taken off"
+  },
+  {
+   "suffix": "vvi",
+   "begins": [
+    "va"
+   ],
+   "after": [
+    "va"
+   ],
+   "add": "'",
+   "terminal": true,
+   "note": "the clitic of the short imperative va' taken off, its apostrophe put back",
+   "class": "other",
+   "safe": true,
+   "label": "{stem}, with -vvi taken off"
+  },
+  {
+   "suffix": "lla",
+   "begins": [
+    "da",
+    "di",
+    "fa",
+    "sta"
+   ],
+   "after": [
+    "da",
+    "di",
+    "fa",
+    "sta"
+   ],
+   "add": "re",
+   "pos": [
+    "verb"
+   ],
+   "terminal": true,
+   "note": "the clitic of a short imperative (da', di', fa', sta') taken off, the infinitive's -re put back",
+   "class": "other",
+   "safe": true,
+   "label": "{stem}, with -lla taken off"
+  },
+  {
+   "suffix": "lla",
+   "begins": [
+    "va"
+   ],
+   "after": [
+    "va"
+   ],
+   "add": "'",
+   "terminal": true,
+   "note": "the clitic of the short imperative va' taken off, its apostrophe put back",
+   "class": "other",
+   "safe": true,
+   "label": "{stem}, with -lla taken off"
+  },
+  {
+   "suffix": "llo",
+   "begins": [
+    "da",
+    "di",
+    "fa",
+    "sta"
+   ],
+   "after": [
+    "da",
+    "di",
+    "fa",
+    "sta"
+   ],
+   "add": "re",
+   "pos": [
+    "verb"
+   ],
+   "terminal": true,
+   "note": "the clitic of a short imperative (da', di', fa', sta') taken off, the infinitive's -re put back",
+   "class": "other",
+   "safe": true,
+   "label": "{stem}, with -llo taken off"
+  },
+  {
+   "suffix": "llo",
+   "begins": [
+    "va"
+   ],
+   "after": [
+    "va"
+   ],
+   "add": "'",
+   "terminal": true,
+   "note": "the clitic of the short imperative va' taken off, its apostrophe put back",
+   "class": "other",
+   "safe": true,
+   "label": "{stem}, with -llo taken off"
+  },
+  {
+   "suffix": "lli",
+   "begins": [
+    "da",
+    "di",
+    "fa",
+    "sta"
+   ],
+   "after": [
+    "da",
+    "di",
+    "fa",
+    "sta"
+   ],
+   "add": "re",
+   "pos": [
+    "verb"
+   ],
+   "terminal": true,
+   "note": "the clitic of a short imperative (da', di', fa', sta') taken off, the infinitive's -re put back",
+   "class": "other",
+   "safe": true,
+   "label": "{stem}, with -lli taken off"
+  },
+  {
+   "suffix": "lli",
+   "begins": [
+    "va"
+   ],
+   "after": [
+    "va"
+   ],
+   "add": "'",
+   "terminal": true,
+   "note": "the clitic of the short imperative va' taken off, its apostrophe put back",
+   "class": "other",
+   "safe": true,
+   "label": "{stem}, with -lli taken off"
+  },
+  {
+   "suffix": "lle",
+   "begins": [
+    "da",
+    "di",
+    "fa",
+    "sta"
+   ],
+   "after": [
+    "da",
+    "di",
+    "fa",
+    "sta"
+   ],
+   "add": "re",
+   "pos": [
+    "verb"
+   ],
+   "terminal": true,
+   "note": "the clitic of a short imperative (da', di', fa', sta') taken off, the infinitive's -re put back",
+   "class": "other",
+   "safe": true,
+   "label": "{stem}, with -lle taken off"
+  },
+  {
+   "suffix": "lle",
+   "begins": [
+    "va"
+   ],
+   "after": [
+    "va"
+   ],
+   "add": "'",
+   "terminal": true,
+   "note": "the clitic of the short imperative va' taken off, its apostrophe put back",
+   "class": "other",
+   "safe": true,
+   "label": "{stem}, with -lle taken off"
+  },
+  {
+   "suffix": "nne",
+   "begins": [
+    "da",
+    "di",
+    "fa",
+    "sta"
+   ],
+   "after": [
+    "da",
+    "di",
+    "fa",
+    "sta"
+   ],
+   "add": "re",
+   "pos": [
+    "verb"
+   ],
+   "terminal": true,
+   "note": "the clitic of a short imperative (da', di', fa', sta') taken off, the infinitive's -re put back",
+   "class": "other",
+   "safe": true,
+   "label": "{stem}, with -nne taken off"
+  },
+  {
+   "suffix": "nne",
+   "begins": [
+    "va"
+   ],
+   "after": [
+    "va"
+   ],
+   "add": "'",
+   "terminal": true,
+   "note": "the clitic of the short imperative va' taken off, its apostrophe put back",
+   "class": "other",
+   "safe": true,
+   "label": "{stem}, with -nne taken off"
+  },
+  {
+   "suffix": "gli",
+   "begins": [
+    "da",
+    "di",
+    "fa",
+    "sta"
+   ],
+   "after": [
+    "da",
+    "di",
+    "fa",
+    "sta"
+   ],
+   "add": "re",
+   "pos": [
+    "verb"
+   ],
+   "terminal": true,
+   "note": "the clitic of a short imperative (da', di', fa', sta') taken off, the infinitive's -re put back",
+   "class": "other",
+   "safe": true,
+   "label": "{stem}, with -gli taken off"
+  },
+  {
+   "suffix": "gli",
+   "begins": [
+    "va"
+   ],
+   "after": [
+    "va"
+   ],
+   "add": "'",
+   "terminal": true,
+   "note": "the clitic of the short imperative va' taken off, its apostrophe put back",
+   "class": "other",
+   "safe": true,
+   "label": "{stem}, with -gli taken off"
+  },
+  {
+   "suffix": "ttene",
+   "begins": [
+    "da",
+    "di",
+    "fa",
+    "sta"
+   ],
+   "after": [
+    "da",
+    "di",
+    "fa",
+    "sta"
+   ],
+   "add": "re",
+   "pos": [
+    "verb"
+   ],
+   "terminal": true,
+   "note": "the clitic of a short imperative (da', di', fa', sta') taken off, the infinitive's -re put back",
+   "class": "other",
+   "safe": true,
+   "label": "{stem}, with -ttene taken off"
+  },
+  {
+   "suffix": "ttene",
+   "begins": [
+    "va"
+   ],
+   "after": [
+    "va"
+   ],
+   "add": "'",
+   "terminal": true,
+   "note": "the clitic of the short imperative va' taken off, its apostrophe put back",
+   "class": "other",
+   "safe": true,
+   "label": "{stem}, with -ttene taken off"
+  },
+  {
+   "suffix": "ccene",
+   "begins": [
+    "da",
+    "di",
+    "fa",
+    "sta"
+   ],
+   "after": [
+    "da",
+    "di",
+    "fa",
+    "sta"
+   ],
+   "add": "re",
+   "pos": [
+    "verb"
+   ],
+   "terminal": true,
+   "note": "the clitic of a short imperative (da', di', fa', sta') taken off, the infinitive's -re put back",
+   "class": "other",
+   "safe": true,
+   "label": "{stem}, with -ccene taken off"
+  },
+  {
+   "suffix": "ccene",
+   "begins": [
+    "va"
+   ],
+   "after": [
+    "va"
+   ],
+   "add": "'",
+   "terminal": true,
+   "note": "the clitic of the short imperative va' taken off, its apostrophe put back",
+   "class": "other",
+   "safe": true,
+   "label": "{stem}, with -ccene taken off"
+  },
+  {
+   "suffix": "mmene",
+   "begins": [
+    "da",
+    "di",
+    "fa",
+    "sta"
+   ],
+   "after": [
+    "da",
+    "di",
+    "fa",
+    "sta"
+   ],
+   "add": "re",
+   "pos": [
+    "verb"
+   ],
+   "terminal": true,
+   "note": "the clitic of a short imperative (da', di', fa', sta') taken off, the infinitive's -re put back",
+   "class": "other",
+   "safe": true,
+   "label": "{stem}, with -mmene taken off"
+  },
+  {
+   "suffix": "mmene",
+   "begins": [
+    "va"
+   ],
+   "after": [
+    "va"
+   ],
+   "add": "'",
+   "terminal": true,
+   "note": "the clitic of the short imperative va' taken off, its apostrophe put back",
+   "class": "other",
+   "safe": true,
+   "label": "{stem}, with -mmene taken off"
+  },
+  {
+   "suffix": "vvene",
+   "begins": [
+    "da",
+    "di",
+    "fa",
+    "sta"
+   ],
+   "after": [
+    "da",
+    "di",
+    "fa",
+    "sta"
+   ],
+   "add": "re",
+   "pos": [
+    "verb"
+   ],
+   "terminal": true,
+   "note": "the clitic of a short imperative (da', di', fa', sta') taken off, the infinitive's -re put back",
+   "class": "other",
+   "safe": true,
+   "label": "{stem}, with -vvene taken off"
+  },
+  {
+   "suffix": "vvene",
+   "begins": [
+    "va"
+   ],
+   "after": [
+    "va"
+   ],
+   "add": "'",
+   "terminal": true,
+   "note": "the clitic of the short imperative va' taken off, its apostrophe put back",
+   "class": "other",
+   "safe": true,
+   "label": "{stem}, with -vvene taken off"
+  },
+  {
+   "suffix": "mmelo",
+   "begins": [
+    "da",
+    "di",
+    "fa",
+    "sta"
+   ],
+   "after": [
+    "da",
+    "di",
+    "fa",
+    "sta"
+   ],
+   "add": "re",
+   "pos": [
+    "verb"
+   ],
+   "terminal": true,
+   "note": "the clitic of a short imperative (da', di', fa', sta') taken off, the infinitive's -re put back",
+   "class": "other",
+   "safe": true,
+   "label": "{stem}, with -mmelo taken off"
+  },
+  {
+   "suffix": "mmelo",
+   "begins": [
+    "va"
+   ],
+   "after": [
+    "va"
+   ],
+   "add": "'",
+   "terminal": true,
+   "note": "the clitic of the short imperative va' taken off, its apostrophe put back",
+   "class": "other",
+   "safe": true,
+   "label": "{stem}, with -mmelo taken off"
+  },
+  {
+   "suffix": "mmela",
+   "begins": [
+    "da",
+    "di",
+    "fa",
+    "sta"
+   ],
+   "after": [
+    "da",
+    "di",
+    "fa",
+    "sta"
+   ],
+   "add": "re",
+   "pos": [
+    "verb"
+   ],
+   "terminal": true,
+   "note": "the clitic of a short imperative (da', di', fa', sta') taken off, the infinitive's -re put back",
+   "class": "other",
+   "safe": true,
+   "label": "{stem}, with -mmela taken off"
+  },
+  {
+   "suffix": "mmela",
+   "begins": [
+    "va"
+   ],
+   "after": [
+    "va"
+   ],
+   "add": "'",
+   "terminal": true,
+   "note": "the clitic of the short imperative va' taken off, its apostrophe put back",
+   "class": "other",
+   "safe": true,
+   "label": "{stem}, with -mmela taken off"
+  },
+  {
+   "suffix": "mmeli",
+   "begins": [
+    "da",
+    "di",
+    "fa",
+    "sta"
+   ],
+   "after": [
+    "da",
+    "di",
+    "fa",
+    "sta"
+   ],
+   "add": "re",
+   "pos": [
+    "verb"
+   ],
+   "terminal": true,
+   "note": "the clitic of a short imperative (da', di', fa', sta') taken off, the infinitive's -re put back",
+   "class": "other",
+   "safe": true,
+   "label": "{stem}, with -mmeli taken off"
+  },
+  {
+   "suffix": "mmeli",
+   "begins": [
+    "va"
+   ],
+   "after": [
+    "va"
+   ],
+   "add": "'",
+   "terminal": true,
+   "note": "the clitic of the short imperative va' taken off, its apostrophe put back",
+   "class": "other",
+   "safe": true,
+   "label": "{stem}, with -mmeli taken off"
+  },
+  {
+   "suffix": "mmele",
+   "begins": [
+    "da",
+    "di",
+    "fa",
+    "sta"
+   ],
+   "after": [
+    "da",
+    "di",
+    "fa",
+    "sta"
+   ],
+   "add": "re",
+   "pos": [
+    "verb"
+   ],
+   "terminal": true,
+   "note": "the clitic of a short imperative (da', di', fa', sta') taken off, the infinitive's -re put back",
+   "class": "other",
+   "safe": true,
+   "label": "{stem}, with -mmele taken off"
+  },
+  {
+   "suffix": "mmele",
+   "begins": [
+    "va"
+   ],
+   "after": [
+    "va"
+   ],
+   "add": "'",
+   "terminal": true,
+   "note": "the clitic of the short imperative va' taken off, its apostrophe put back",
+   "class": "other",
+   "safe": true,
+   "label": "{stem}, with -mmele taken off"
+  },
+  {
+   "suffix": "ttelo",
+   "begins": [
+    "da",
+    "di",
+    "fa",
+    "sta"
+   ],
+   "after": [
+    "da",
+    "di",
+    "fa",
+    "sta"
+   ],
+   "add": "re",
+   "pos": [
+    "verb"
+   ],
+   "terminal": true,
+   "note": "the clitic of a short imperative (da', di', fa', sta') taken off, the infinitive's -re put back",
+   "class": "other",
+   "safe": true,
+   "label": "{stem}, with -ttelo taken off"
+  },
+  {
+   "suffix": "ttelo",
+   "begins": [
+    "va"
+   ],
+   "after": [
+    "va"
+   ],
+   "add": "'",
+   "terminal": true,
+   "note": "the clitic of the short imperative va' taken off, its apostrophe put back",
+   "class": "other",
+   "safe": true,
+   "label": "{stem}, with -ttelo taken off"
+  },
+  {
+   "suffix": "ttela",
+   "begins": [
+    "da",
+    "di",
+    "fa",
+    "sta"
+   ],
+   "after": [
+    "da",
+    "di",
+    "fa",
+    "sta"
+   ],
+   "add": "re",
+   "pos": [
+    "verb"
+   ],
+   "terminal": true,
+   "note": "the clitic of a short imperative (da', di', fa', sta') taken off, the infinitive's -re put back",
+   "class": "other",
+   "safe": true,
+   "label": "{stem}, with -ttela taken off"
+  },
+  {
+   "suffix": "ttela",
+   "begins": [
+    "va"
+   ],
+   "after": [
+    "va"
+   ],
+   "add": "'",
+   "terminal": true,
+   "note": "the clitic of the short imperative va' taken off, its apostrophe put back",
+   "class": "other",
+   "safe": true,
+   "label": "{stem}, with -ttela taken off"
+  },
+  {
+   "suffix": "tteli",
+   "begins": [
+    "da",
+    "di",
+    "fa",
+    "sta"
+   ],
+   "after": [
+    "da",
+    "di",
+    "fa",
+    "sta"
+   ],
+   "add": "re",
+   "pos": [
+    "verb"
+   ],
+   "terminal": true,
+   "note": "the clitic of a short imperative (da', di', fa', sta') taken off, the infinitive's -re put back",
+   "class": "other",
+   "safe": true,
+   "label": "{stem}, with -tteli taken off"
+  },
+  {
+   "suffix": "tteli",
+   "begins": [
+    "va"
+   ],
+   "after": [
+    "va"
+   ],
+   "add": "'",
+   "terminal": true,
+   "note": "the clitic of the short imperative va' taken off, its apostrophe put back",
+   "class": "other",
+   "safe": true,
+   "label": "{stem}, with -tteli taken off"
+  },
+  {
+   "suffix": "ttele",
+   "begins": [
+    "da",
+    "di",
+    "fa",
+    "sta"
+   ],
+   "after": [
+    "da",
+    "di",
+    "fa",
+    "sta"
+   ],
+   "add": "re",
+   "pos": [
+    "verb"
+   ],
+   "terminal": true,
+   "note": "the clitic of a short imperative (da', di', fa', sta') taken off, the infinitive's -re put back",
+   "class": "other",
+   "safe": true,
+   "label": "{stem}, with -ttele taken off"
+  },
+  {
+   "suffix": "ttele",
+   "begins": [
+    "va"
+   ],
+   "after": [
+    "va"
+   ],
+   "add": "'",
+   "terminal": true,
+   "note": "the clitic of the short imperative va' taken off, its apostrophe put back",
+   "class": "other",
+   "safe": true,
+   "label": "{stem}, with -ttele taken off"
+  },
+  {
+   "suffix": "ccelo",
+   "begins": [
+    "da",
+    "di",
+    "fa",
+    "sta"
+   ],
+   "after": [
+    "da",
+    "di",
+    "fa",
+    "sta"
+   ],
+   "add": "re",
+   "pos": [
+    "verb"
+   ],
+   "terminal": true,
+   "note": "the clitic of a short imperative (da', di', fa', sta') taken off, the infinitive's -re put back",
+   "class": "other",
+   "safe": true,
+   "label": "{stem}, with -ccelo taken off"
+  },
+  {
+   "suffix": "ccelo",
+   "begins": [
+    "va"
+   ],
+   "after": [
+    "va"
+   ],
+   "add": "'",
+   "terminal": true,
+   "note": "the clitic of the short imperative va' taken off, its apostrophe put back",
+   "class": "other",
+   "safe": true,
+   "label": "{stem}, with -ccelo taken off"
+  },
+  {
+   "suffix": "ccela",
+   "begins": [
+    "da",
+    "di",
+    "fa",
+    "sta"
+   ],
+   "after": [
+    "da",
+    "di",
+    "fa",
+    "sta"
+   ],
+   "add": "re",
+   "pos": [
+    "verb"
+   ],
+   "terminal": true,
+   "note": "the clitic of a short imperative (da', di', fa', sta') taken off, the infinitive's -re put back",
+   "class": "other",
+   "safe": true,
+   "label": "{stem}, with -ccela taken off"
+  },
+  {
+   "suffix": "ccela",
+   "begins": [
+    "va"
+   ],
+   "after": [
+    "va"
+   ],
+   "add": "'",
+   "terminal": true,
+   "note": "the clitic of the short imperative va' taken off, its apostrophe put back",
+   "class": "other",
+   "safe": true,
+   "label": "{stem}, with -ccela taken off"
+  },
+  {
+   "suffix": "glielo",
+   "begins": [
+    "da",
+    "di",
+    "fa",
+    "sta"
+   ],
+   "after": [
+    "da",
+    "di",
+    "fa",
+    "sta"
+   ],
+   "add": "re",
+   "pos": [
+    "verb"
+   ],
+   "terminal": true,
+   "note": "the clitic of a short imperative (da', di', fa', sta') taken off, the infinitive's -re put back",
+   "class": "other",
+   "safe": true,
+   "label": "{stem}, with -glielo taken off"
+  },
+  {
+   "suffix": "glielo",
+   "begins": [
+    "va"
+   ],
+   "after": [
+    "va"
+   ],
+   "add": "'",
+   "terminal": true,
+   "note": "the clitic of the short imperative va' taken off, its apostrophe put back",
+   "class": "other",
+   "safe": true,
+   "label": "{stem}, with -glielo taken off"
+  },
+  {
+   "suffix": "gliela",
+   "begins": [
+    "da",
+    "di",
+    "fa",
+    "sta"
+   ],
+   "after": [
+    "da",
+    "di",
+    "fa",
+    "sta"
+   ],
+   "add": "re",
+   "pos": [
+    "verb"
+   ],
+   "terminal": true,
+   "note": "the clitic of a short imperative (da', di', fa', sta') taken off, the infinitive's -re put back",
+   "class": "other",
+   "safe": true,
+   "label": "{stem}, with -gliela taken off"
+  },
+  {
+   "suffix": "gliela",
+   "begins": [
+    "va"
+   ],
+   "after": [
+    "va"
+   ],
+   "add": "'",
+   "terminal": true,
+   "note": "the clitic of the short imperative va' taken off, its apostrophe put back",
+   "class": "other",
+   "safe": true,
+   "label": "{stem}, with -gliela taken off"
+  },
+  {
+   "suffix": "glieli",
+   "begins": [
+    "da",
+    "di",
+    "fa",
+    "sta"
+   ],
+   "after": [
+    "da",
+    "di",
+    "fa",
+    "sta"
+   ],
+   "add": "re",
+   "pos": [
+    "verb"
+   ],
+   "terminal": true,
+   "note": "the clitic of a short imperative (da', di', fa', sta') taken off, the infinitive's -re put back",
+   "class": "other",
+   "safe": true,
+   "label": "{stem}, with -glieli taken off"
+  },
+  {
+   "suffix": "glieli",
+   "begins": [
+    "va"
+   ],
+   "after": [
+    "va"
+   ],
+   "add": "'",
+   "terminal": true,
+   "note": "the clitic of the short imperative va' taken off, its apostrophe put back",
+   "class": "other",
+   "safe": true,
+   "label": "{stem}, with -glieli taken off"
+  },
+  {
+   "suffix": "gliele",
+   "begins": [
+    "da",
+    "di",
+    "fa",
+    "sta"
+   ],
+   "after": [
+    "da",
+    "di",
+    "fa",
+    "sta"
+   ],
+   "add": "re",
+   "pos": [
+    "verb"
+   ],
+   "terminal": true,
+   "note": "the clitic of a short imperative (da', di', fa', sta') taken off, the infinitive's -re put back",
+   "class": "other",
+   "safe": true,
+   "label": "{stem}, with -gliele taken off"
+  },
+  {
+   "suffix": "gliele",
+   "begins": [
+    "va"
+   ],
+   "after": [
+    "va"
+   ],
+   "add": "'",
+   "terminal": true,
+   "note": "the clitic of the short imperative va' taken off, its apostrophe put back",
+   "class": "other",
+   "safe": true,
+   "label": "{stem}, with -gliele taken off"
+  },
+  {
+   "suffix": "gliene",
+   "begins": [
+    "da",
+    "di",
+    "fa",
+    "sta"
+   ],
+   "after": [
+    "da",
+    "di",
+    "fa",
+    "sta"
+   ],
+   "add": "re",
+   "pos": [
+    "verb"
+   ],
+   "terminal": true,
+   "note": "the clitic of a short imperative (da', di', fa', sta') taken off, the infinitive's -re put back",
+   "class": "other",
+   "safe": true,
+   "label": "{stem}, with -gliene taken off"
+  },
+  {
+   "suffix": "gliene",
+   "begins": [
+    "va"
+   ],
+   "after": [
+    "va"
+   ],
+   "add": "'",
+   "terminal": true,
+   "note": "the clitic of the short imperative va' taken off, its apostrophe put back",
+   "class": "other",
+   "safe": true,
+   "label": "{stem}, with -gliene taken off"
   }
  ],
  "_reduce": "Each affix carries class, safe (a source may reduce by it where another source holds the word), label (shown, {stem}) and, where it matters, slot (forms lane, 12-25): the present rules kept as they behave, safe only where the forms lane's read rule behaves the same; the clitic classes added.",

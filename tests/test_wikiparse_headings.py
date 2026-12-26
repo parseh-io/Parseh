@@ -178,3 +178,147 @@ class TheInventedDialect(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class APersianPageWithoutItsOwnPart(unittest.TestCase):
+    """M7 (round one of the owner's order, 2026-12-25 evening): Persian Wiktionary pages whose definitions stand
+    outside the language's part -- Moin's lines pasted under the heading of the language the word came from, beside a
+    Persian part that holds only its etymology, or a page with no language heading at all.  Read as the language's
+    where its own part gives no definition and the page names one of the language's dictionaries, or has no heading
+    of the level a language's takes; everything else stays as it was."""
+
+    def outcome(self, title, text):
+        pg = wikiparse.parse_page(title, text, wikiparse.load_recipe("fa.ownwiki.json"))
+        return pg.outcome, [(e["pos"], [s["gloss"] for s in e["senses"]]) for e in pg.entries]
+
+    def test_definitions_under_the_origins_heading_beside_an_empty_persian_part(self):
+        got = self.outcome("قرمز", "(قِ مِ)\n\n==سنسکریت==\n\n===صفت===\n# سرخ، یکی از رنگ‌های سه گانة اصلی.\n"
+                                   "====منابع====\n* فرهنگ لغت معین\n\n==فارسی==\n'''ریشه‌شناسی'''\n\nپهلوی\n")
+        self.assertEqual(got, ("understood", [("adj", ["سرخ، یکی از رنگ‌های سه گانة اصلی."])]))
+
+    def test_a_page_with_no_language_heading(self):
+        got = self.outcome("نظر", "(نَ ظَ)\n\n* [[عربی]]\n\n===اسم===\n# فکر، اندیشه، رأی.\n#جهت، جنبه.\n"
+                                  "====برگردان‌ها====\n*{{انگلیسی}}:[[thought]]\n")
+        self.assertEqual(got, ("understood", [("noun", ["فکر، اندیشه، رأی.", "جهت، جنبه."])]))
+
+    def test_a_page_read_whole_gives_no_form_rows(self):
+        # ذخیره's page lists پول under its plural heading: read whole, such a row made پول a plural of ذخیره (12-25)
+        pg = wikiparse.parse_page("ذخیره", "===اسم===\n# پس انداز، اندوخته.\n===جمع===\n# پول\n",
+                                  wikiparse.load_recipe("fa.ownwiki.json"))
+        self.assertEqual((pg.outcome, pg.forms), ("understood", []))
+
+    def test_a_persian_part_with_its_own_definition_is_read_alone(self):
+        got = self.outcome("دست", "==عربی==\n===اسم===\n# تعریف دیگر.\n====منابع====\n* فرهنگ لغت معین\n"
+                                  "==فارسی==\n===اسم===\n# عضوی از بدن.\n")
+        self.assertEqual(got, ("understood", [("noun", ["عضوی از بدن."])]))
+
+    def test_another_languages_entry_that_names_no_persian_dictionary_stays_out(self):
+        got = self.outcome("شک", "==عربی==\n===اسم===\n# تردید.\n==لارستانی==\n===اسم===\n# چیز دیگر.\n")
+        self.assertEqual(got[0], "not_language")
+
+    def test_translations_only_stay_without_a_definition(self):
+        got = self.outcome("چقدر", "==فارسی==\n====برگردان‌ها====\n;{{ایتالیایی}}:[[quanto]]\n;{{انگلیسی}}: [[what]]\n")
+        self.assertEqual(got, ("no_definition", []))
+
+    def test_a_page_the_categories_leave_out_stays_out(self):
+        got = self.outcome("بور", "===اسم===\n# سرخ.\n* فرهنگ لغت معین\n[[رده:زبان بهاری]]\n")
+        self.assertEqual(got[0], "excluded")
+
+
+class APersianSenseThatIsNoDefinition(unittest.TestCase):
+    """M7's read (60 pages it lets in, two readers): a sense cut to a letter or a pointer to one (خ, نک ز), or one
+    written without a Persian letter (Cousin, CABIN , CABANA) is no definition.  The recipe's gloss_drop, on every
+    page at the build; a two-letter synonym (سر) stays."""
+
+    def kept(self, glosses):
+        rx = wikiparse.load_recipe("fa.ownwiki.json")
+        e = {"senses": [{"gloss": g} for g in glosses]}
+        wikiparse._clean_glosses(e, rx, {})
+        return [s["gloss"] for s in e["senses"]]
+
+    def test_dropped(self):
+        self.assertEqual(self.kept(["خ", "نک ز", "نک خ", "Cousin", "CABIN , CABANA", "ز."]), [])
+
+    def test_kept(self):
+        self.assertEqual(self.kept(["سر", "فکر، اندیشه، رأی.", "نک عاطفت.", "حریص، طما"]),
+                         ["سر", "فکر، اندیشه، رأی.", "نک عاطفت.", "حریص، طما"])
+
+
+class APersianBoldLineThatVowelsTheTitle(unittest.TestCase):
+    """M19 (the read of seed 1233, typed alone: تو showed the verb, never the pronoun): the تو page writes its pronoun
+    under ===ضمیر=== with the bold line '''تُ''', the word's vowel without its last letter, as به writes '''بِ''' and
+    زنده '''زَندِ'''.  A bold line that carries marks and is the title less its last letter is the title's vowelling:
+    the entry is the title's, the bold line its hint.  A bold line of no marks (انگلیس on انگلیسی) or the whole word
+    (دست‌افشاندن under دست) stays the headword."""
+
+    PAGE = ("==فارسی==\n===ضمیر===\n'''%s'''\n#ضمیر شخصی منفصل، دوم شخص مفرد.\n"
+            "===مصدر لازم===\n#پر ریختن مرغ در فصل معینی از سال.\n[[رده:واژه‌های فارسی]]\n")
+
+    def words(self, title, bold):
+        rx = wikiparse.load_recipe("fa.ownwiki.json")
+        pg = wikiparse.parse_page(title, self.PAGE % bold, rx)
+        return [(e["word"], e["pos"]) for e in pg.entries]
+
+    def test_the_vowelled_start_is_the_title(self):
+        self.assertEqual(self.words("تو", "تُ"), [("تو", "pron"), ("تو", "verb")])
+
+    def test_a_bold_line_of_no_marks_stays(self):
+        self.assertEqual(self.words("انگلیسی", "انگلیس")[0], ("انگلیس", "pron"))
+
+    def test_the_whole_word_vowelled_stays(self):
+        self.assertEqual(self.words("تو", "تُو")[0], ("تُو", "pron"))
+
+
+class APersianLineOfSynonymsUnderItsPartOfSpeech(unittest.TestCase):
+    """M23 (round three, the raw pages of the no_definition class): عزیز writes under ===صفت=== the line
+    [[گرامی]]، [[نازنین]]، [[دوست‌داشتنی]] with no #, عدد under ===نام=== [[شمار]] ،[[شماره]]: a definition by
+    synonyms.  A bare line of links in the language's script under a part of speech that has no numbered definition is
+    that sense; a category link, a link in another script, or a line after a numbered definition is not."""
+
+    def senses(self, title, body):
+        rx = wikiparse.load_recipe("fa.ownwiki.json")
+        pg = wikiparse.parse_page(title, "==فارسی==\n" + body + "\n====برگردان‌ها====\n* {{انگلیسی}}: [[dear]]\n", rx)
+        return [(e["pos"], [s["gloss"] for s in e["senses"]]) for e in pg.entries]
+
+    def test_a_line_of_synonyms_is_the_sense(self):
+        self.assertEqual(self.senses("عزیز", "===صفت===\n\n[[گرامی]]، [[نازنین]]، [[دوست‌داشتنی]]\n"),
+                         [("adj", ["گرامی، نازنین، دوست‌داشتنی"])])
+        self.assertEqual(self.senses("عدد", "===نام===\n[[شمار]] ،[[شماره]]\n\n[[ماره]]\n"),
+                         [("propn", ["شمار، شماره"])])          # the recipe reads نام as a name
+
+    def test_not_a_category_another_script_or_after_a_definition(self):
+        self.assertEqual(self.senses("حبشه", "===اسم===\n[[رده:اسم‌های فارسی]]\n"), [])
+        self.assertEqual(self.senses("علامت", "===اسم===\n[[segnale]]\n"), [])
+        self.assertEqual(self.senses("کاکه", "===اسم===\n# جوانمرد.\n[[راد]]\n"), [("noun", ["جوانمرد."])])
+
+
+class ACatalanDefinitionThatMentionsAWord(unittest.TestCase):
+    """M24 (round three, the raw pages of the no_definition class): pel and pels, the contractions of per with el and
+    els, define themselves in {{def-meta|Contracció entre la preposició {{m|ca|per}} i l'article {{m|ca|el}}.}}: the
+    mention {{m|ca|X}} inside is the word X, and the definition is read (113 such definitions in the dump)."""
+
+    def test_the_mention_inside_a_definition(self):
+        got = senses("ca", "pel", "== {{-ca-}} ==\n=== Contracció ===\n{{entrada|ca|contracció|g=m|plural|pels}}\n\n"
+                                  "# {{def-meta|Contracció entre la preposició {{m|ca|per}} i l'article {{m|ca|el}}.}}\n")
+        self.assertEqual(got, [("adp", ["Contracció entre la preposició per i l'article el."])])
+
+
+class APersianBoldLineThatIsNoSpellingOfThePage(unittest.TestCase):
+    """M39 (round four, point 2: آوردن, a page of seven numbered definitions, was built as «می ایستد», a stray bold
+    line under its part of speech; 36 such entries, فیزیک for شم, عربی for مغلوط): a bold line under a part of
+    speech names the entry only where it is a spelling of the page's word (the one holds the other, or they share
+    45% of their letters in order: آلوده‌کردن on آلودگی‌کردن, آکادمی on آدکامی); otherwise the entry is the page's word (rules' bold_headword_related)."""
+
+    def heads(self, title, body):
+        rx = wikiparse.load_recipe("fa.ownwiki.json")
+        pg = wikiparse.parse_page(title, "==فارسی==\n" + body + "\n", rx)
+        return [(e["word"], e["pos"]) for e in pg.entries]
+
+    def test_the_pages_word(self):
+        self.assertEqual(self.heads("آوردن", "===مصدر فعل متعدی===\n'''می ایستد'''\n\n#کسی یا چیزی را آوردن.\n"),
+                         [("آوردن", "verb")])
+
+    def test_a_spelling_of_it(self):
+        self.assertEqual(self.heads("آلودگی‌کردن", "===مصدر===\n'''آلوده‌کردن'''\n#آلوده ساختن.\n"),
+                         [("آلوده‌کردن", "verb")])
+        self.assertEqual(self.heads("آدکامی", "===اسم===\n'''آکادمی'''\n#فرهنگستان.\n"), [("آکادمی", "noun")])
