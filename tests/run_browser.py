@@ -402,11 +402,20 @@ def outlived(pgid, *folders):
     """The processes still alive once a suite has ended: of its own process group, or working in its copy or its TMPDIR
     (a server that left the group still works there) -> [(pid, its command line)].  Linux's /proc; elsewhere []."""
     roots = [str(Path(f)) for f in folders]
+    # never this process nor one it runs under (the flock and the shell that started the runner may work in the
+    # same folder: they are not the suite's)
+    mine_up, pid = set(), os.getpid()
+    while pid > 1 and pid not in mine_up:
+        mine_up.add(pid)
+        try:
+            pid = int(Path(f"/proc/{pid}/stat").read_text().rsplit(")", 1)[1].split()[1])
+        except (OSError, ValueError, IndexError):
+            break
     left = []
     for d in Path("/proc").glob("[0-9]*"):
         try:
             pid = int(d.name)
-            if pid == os.getpid():
+            if pid in mine_up:
                 continue
             mine = os.getpgid(pid) == pgid
             if not mine:

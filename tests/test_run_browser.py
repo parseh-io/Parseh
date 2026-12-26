@@ -304,6 +304,16 @@ class Runner(unittest.TestCase):
         for o in item["outlived"]:                       # and they are gone
             self.assertFalse(Path(f"/proc/{o['pid']}").exists(), o)
 
+    def test_the_processes_a_run_works_under_are_never_taken_for_leftovers(self):
+        # 12-26: a wrapper given its parent's folder stopped the shell and the flock it ran under
+        import run_browser as rb
+        here = Path.cwd()
+        sh = subprocess.Popen([sys.executable, "-c", "import os, sys, run_browser as rb; "
+                               "print([p for p, _ in rb.outlived(os.getpgid(0), os.getcwd())])"],
+                              cwd=here, env=dict(os.environ, PYTHONPATH=str(RUNNER.parent)), stdout=subprocess.PIPE, text=True)
+        out, _ = sh.communicate(timeout=60)
+        self.assertNotIn(os.getpid(), eval(out), "the test itself, working in the same folder, is the run's ancestor")
+
     def test_list_says_what_would_run(self):
         p, _ = self.run_tier("--tier", "full", "--list")
         self.assertIn("green", p.stdout)
