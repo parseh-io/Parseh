@@ -33,8 +33,8 @@ import { startServer } from './lib/server.mjs';
 import { check, done, onPage, still, tap as tapAt, until } from './lib/check.mjs';
 import { chromium } from 'npm:playwright-core@1.52.0';
 
-// the old form's said(name, ok, detail): the toolbox's soft check, every failure still listed at the end
-const said = (name, ok, detail = '') => said(!!ok, name, detail);
+// the old form's check(name, ok, detail): the toolbox's soft check, every failure still listed at the end
+const said = (name, ok, detail = '') => check(!!ok, name, detail);
 const RUN = await Deno.makeTempDir({prefix: 'chatbot-round-trip-'});
 
 /* ---------------- the 300-caption video and its answers */
