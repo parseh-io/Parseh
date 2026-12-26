@@ -1647,8 +1647,8 @@ HUB_DOORS = {
     <a class="door" href="/dictionary/">
       <div class="dfa" lang="fa" data-lang="fa">&#x641;&#x631;&#x647;&#x646;&#x6AF;</div>
       <div class="dname">Dictionary</div>
-      <div class="dwhat">Look a word up in the dictionaries here, and, when you press a button, in an
-      online one.</div>
+      <div class="dwhat">Look a word up in dictionaries written in the language you read, and have an
+      entry translated or glossed; online dictionaries too, when you press.</div>
     </a>
 """, """\
       <a class="m-door" href="/dictionary/">
