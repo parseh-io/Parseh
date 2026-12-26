@@ -1,0 +1,129 @@
+// A WORD OPENED WITH ITS SENTENCE at the Dictionary door (docs/dictionary.md "A word with its sentence"), driven in a
+// browser: /dictionary/<code>/?q=<word>&s=<sentence>&at=<offset>.  On the fixtures (tests/dictdoor_harness.py
+// fixture --bilingual) and the harness's stand-in analyzer for Italian (DD_STAND_IN=it); Persian has no analyzer here.
+//   - the sentence is shown under the box, the word marked, with "Without the sentence", which drops it from the address
+//   - the reading in the sentence comes first, marked (tu parti: partire; le parti: parte), nothing removed
+//   - a language with no analyzer here shows the sentence and says in one line it was not used
+//   - an entry page reached from it keeps the way back to the search with its sentence
+//   - shown in a sheet of the app (frame=sheet in the address, never guessed), it draws no app bar of its own, and
+//     its links keep frame=sheet
+//   - NOTHING OF THE SENTENCE LEAVES THE COMPUTER: no request off the computer, and no link the page offers to an
+//     online dictionary holds a word of the sentence other than the word itself
+//   deno run --allow-all tests/dictdoor_sentence.mjs        (CHROME_BIN, PARSEH_PYTHON)
+import { chromium } from 'npm:playwright-core@1.52.0';
+
+const ROOT = await Deno.realPath(new URL('..', import.meta.url));
+const PY = Deno.env.get('PARSEH_PYTHON') || 'python3';
+const TMP = await Deno.makeTempDir({prefix: 'dds-'});
+const PORT = 20000 + Math.floor(Math.random() * 20000);
+let passed = 0, failed = 0;
+function check(name, ok, detail) {
+  if (ok) { passed++; console.log('ok   ' + name); } else { failed++; console.log('FAIL ' + name + (detail ? '  ' + detail : '')); }
+}
+const run = async args => {
+  const r = await new Deno.Command(PY, {args, cwd: ROOT, stdout: 'piped', stderr: 'piped'}).output();
+  if (!r.success) throw new Error(new TextDecoder().decode(r.stderr));
+};
+await run(['tests/dictdoor_harness.py', 'fixture', TMP + '/dicts', '--bilingual']);
+const server = new Deno.Command(PY, {args: ['tests/dictdoor_harness.py', 'serve', TMP + '/tree', String(PORT), TMP + '/dicts'],
+  cwd: ROOT, env: {DD_STAND_IN: 'it', PARSEH_NO_BROWSER: '1'}, stdout: 'null', stderr: 'piped'}).spawn();
+const base = `http://127.0.0.1:${PORT}`;
+for (let i = 0; i < 120; i++) {
+  try { if ((await fetch(base + '/dictionary/')).ok) break; } catch (_e) { /* not yet */ }
+  await new Promise(r => setTimeout(r, 500));
+}
+const b = await chromium.launch({executablePath: Deno.env.get('CHROME_BIN'), headless: true});
+const errs = [], off = [];
+const url = (c, q, s, at) => `${base}/dictionary/${c}/?q=${encodeURIComponent(q)}` + (s == null ? '' : `&s=${encodeURIComponent(s)}&at=${at}`);
+const cp = (s, w) => Array.from(s.slice(0, s.indexOf(w))).length;
+try {
+  for (const [form, vp] of [['computer', {width: 1280, height: 900}], ['phone width', {width: 390, height: 844}]]) {
+    const ctx = await b.newContext({viewport: vp});
+    await ctx.route(u => !/^(127\.0\.0\.1|localhost)$/.test(new URL(u).hostname), r => { off.push(r.request().url()); r.abort(); });
+    const p = await ctx.newPage(); p.on('pageerror', e => errs.push(e.message));
+    const hits = async src => p.locator(`[data-dd-dict="${src}"] li`).evaluateAll(ls => ls.map(l =>
+      l.querySelector('.dd-head').textContent + (l.querySelector('[data-dd-in-sentence]') ? '*' : '')));
+    const ready = async () => { await p.locator('[data-dd-dict], .dd-why').first().waitFor({timeout: 60000}); await p.waitForTimeout(300); };
+
+    // Italian, read in its sentence
+    let s = 'Domani tu parti presto.';
+    await p.goto(url('it', 'parti', s, cp(s, 'parti'))); await ready();
+    const shown = await p.locator('[data-dd-sentence] .dd-sent-text').innerText().catch(() => '');
+    const marked = await p.locator('[data-dd-sentence] mark').innerText().catch(() => '');
+    check(`${form}: the sentence is shown, the word marked`, shown === s && marked === 'parti', JSON.stringify([shown, marked]));
+    check(`${form}: tu parti reads partire first, marked, parte kept`,
+      JSON.stringify(await hits('it.bilingual')) === '["partire*","parte"]', JSON.stringify(await hits('it.bilingual')));
+    check(`${form}: the page says what the sentence read it as`,
+      /reads it as partire, a verb/.test(await p.locator('[data-dd-sentence-said]').innerText()));
+    s = 'Conosco le parti del libro.';
+    await p.goto(url('it', 'parti', s, cp(s, 'parti'))); await ready();
+    check(`${form}: le parti reads parte first`, JSON.stringify(await hits('it.bilingual')) === '["parte*","partire"]',
+      JSON.stringify(await hits('it.bilingual')));
+    // nothing of the sentence leaves: the online dictionaries' links hold the word alone
+    const outward = await p.evaluate(() => [...document.querySelectorAll('a[href], [data-dd-online] [href], form[action]')]
+      .map(a => a.href || a.action).filter(h => !h.startsWith(location.origin)));
+    check(`${form}: no outward link holds the sentence`, !outward.some(h => /Conosco|libro|[?&]s=/.test(decodeURIComponent(h))),
+      JSON.stringify(outward));
+    // the entry page keeps the way back
+    await p.locator('[data-dd-dict="it.bilingual"] a.dd-head').first().click();
+    await p.locator('[data-dd-back] a').waitFor({timeout: 30000});
+    await p.locator('[data-dd-back] a').click(); await ready();
+    check(`${form}: the entry page leads back to the search with its sentence`,
+      new URL(p.url()).searchParams.get('s') === s && await p.locator('[data-dd-sentence]').count() === 1, p.url());
+    // without the sentence
+    await p.locator('[data-dd-drop-sentence]').click(); await ready();
+    const u = new URL(p.url());
+    check(`${form}: "Without the sentence" drops it from the page and the address`,
+      !u.searchParams.has('s') && !u.searchParams.has('at') && u.searchParams.get('q') === 'parti' &&
+      await p.locator('[data-dd-sentence]').count() === 0 && await p.locator('[data-dd-in-sentence]').count() === 0, p.url());
+
+    // a sentence without the word: dropped, without a word
+    await p.goto(url('it', 'parti', 'Una frase qualunque.', 2)); await ready();
+    check(`${form}: a sentence that does not hold the word is dropped silently`,
+      await p.locator('[data-dd-sentence]').count() === 0 && !new URL(p.url()).searchParams.has('s'), p.url());
+
+    // Persian, no analyzer here: shown, not used, said why
+    s = 'شیر را در لیوان ریختم.';
+    await p.goto(url('fa', 'شیر', s, 0)); await ready();
+    const why = await p.locator('[data-dd-sentence-said]').innerText().catch(() => '');
+    check(`${form}: Persian without an analyzer shows the sentence and says it was not used`,
+      await p.locator('[data-dd-sentence] mark').innerText() === 'شیر' && /not used/.test(why) &&
+      await p.locator('[data-dd-in-sentence]').count() === 0, why);
+    const outFa = await p.evaluate(() => [...document.querySelectorAll('a[href], form[action]')]
+      .map(a => a.href || a.action).filter(h => !h.startsWith(location.origin)));
+    check(`${form}: the online dictionaries are offered with the word alone`,
+      outFa.length > 0 && !outFa.some(h => /لیوان|ریختم|[?&]s=/.test(decodeURIComponent(h))), JSON.stringify(outFa));
+    check(`${form}: the right-to-left sentence reads right to left`,
+      await p.locator('.dd-sent-text').evaluate(e => getComputedStyle(e).direction) === 'rtl');
+    // SHOWN IN A SHEET of the app: the sheet says so by the address (frame=sheet), never guessed from a frame; the
+    // door then draws no app bar of its own, and its links keep the word
+    await p.evaluate(src => { const f = document.createElement('iframe'); f.id = 'ddf'; f.src = src; document.body.appendChild(f); },
+      url('it', 'parti', 'Domani tu parti presto.', 10));
+    let fr = await (await p.waitForSelector('#ddf')).contentFrame();
+    await fr.waitForSelector('[data-dd-sentence]', {timeout: 60000});
+    check(`${form}: in a frame without frame=sheet, the door is as it is`,
+      await fr.evaluate(() => document.documentElement.hasAttribute('data-dd-framed')) === false);
+    await p.goto(url('it', 'parti', 'Domani tu parti presto.', 10) + '&frame=sheet'); await ready();
+    check(`${form}: with frame=sheet the door marks itself, so the app's bar is put away`,
+      await p.evaluate(() => document.documentElement.hasAttribute('data-dd-framed')));
+    await p.locator('[data-dd-dict="it.bilingual"] a.dd-head').first().click();
+    await p.locator('[data-dd-back] a').waitFor({timeout: 30000});
+    const onEntry = await p.evaluate(() => [new URLSearchParams(location.search).get('frame'), document.documentElement.hasAttribute('data-dd-framed')]);
+    await p.locator('[data-dd-back] a').click(); await ready();
+    check(`${form}: frame=sheet is kept on the entry page and on the way back`,
+      onEntry[0] === 'sheet' && onEntry[1] && new URL(p.url()).searchParams.get('frame') === 'sheet', JSON.stringify(onEntry) + ' ' + p.url());
+    await p.goto(url('fa', 'شیر', s, 0)); await ready();
+    const width = await p.evaluate(() => [document.documentElement.scrollWidth, innerWidth]);
+    check(`${form}: nothing wider than the page`, width[0] <= width[1], JSON.stringify(width));
+    await ctx.close();
+  }
+  check('no page error', errs.length === 0, JSON.stringify(errs));
+  check('no request off the computer', off.length === 0, JSON.stringify(off));
+} finally {
+  await b.close();
+  try { server.kill('SIGTERM'); await server.status; } catch (_e) { /* gone */ }
+  await Deno.remove(TMP, {recursive: true});
+}
+console.log(`${passed} checks passed, ${failed} failed`);
+console.log('COUNTS ' + JSON.stringify({passed, failed, skipped: 0}));
+Deno.exit(failed ? 1 : 0);

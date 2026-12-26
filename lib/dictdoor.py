@@ -57,6 +57,7 @@ _AT = {"root": ROOT}    # the server's root, as serve.py hands it on each reques
 GLOSS_MAX = 40          # sentences glossed (or sent) a press; the page offers the rest after
 STARTING_MAX = 20       # suggestions: headwords that begin with what was typed
 UNITS_MAX = 60          # the longer entries a word belongs to, on the search's page
+SENTENCE_MAX = 600      # a word's sentence, in code points, trimmed around the word (the contract with the pages)
 REVIEW_SKILL = False    # THE LLM'S REVIEW: drawn only once the review skill of a0.8.7 exists (not built)
 _LOCK = threading.RLock()
 
@@ -314,7 +315,55 @@ def _src_of(e):
     return e.get("source") or str(e.get("id") or "").split(":")[0]
 
 
-def search(code, q):
+def sentence(q, s, at):
+    """The word's sentence as the door keeps it, {"text", "at", "len"} in code points, or None: `s` must hold `q` at
+    `at`; where it does not, the first place `q` stands in it; where it is nowhere, the sentence is dropped without a
+    word.  A sentence longer than SENTENCE_MAX is trimmed around the word."""
+    if not s or not q:
+        return None
+    s = unicodedata.normalize("NFC", str(s))
+    try:
+        at = int(at)
+    except (TypeError, ValueError):
+        at = -1
+    if not (0 <= at and s[at:at + len(q)] == q):
+        at = s.find(q)
+        if at < 0:
+            return None
+    if len(s) > SENTENCE_MAX:
+        a = max(0, min(at - (SENTENCE_MAX - len(q)) // 2, len(s) - SENTENCE_MAX))
+        s, at = s[a:a + SENTENCE_MAX], at - a
+    return {"text": s, "at": at, "len": len(q)}
+
+
+def read_in(code, sent):
+    """The word read in its sentence by the computer's analyzer: ({"lemma", "upos"}, None, token) for the token over
+    the word -- the first whose span meets the word's, as the reader's panel takes it (glossunits._attach) -- or
+    (None, {"what", "why"}, None) saying in words why the sentence was not used."""
+    import analyzer
+    code = base_code(code)                      # a variety is read by its language's analyzer
+    name = languages.get_or_default(code).name
+    if not (languages.get_or_default(code).analysis or {}).get("morphology"):
+        return None, {"what": "none", "why": "The sentence was not used: Parseh has no linguistic analyzer for %s, "
+                      "so the word is answered as typed alone." % name}, None
+    if not analyzer.available(code):
+        return None, {"what": "analyzer", "why": "The sentence was not used: no linguistic analyzer for %s is "
+                      "installed, so the word is answered as typed alone." % name}, None
+    with contextlib.suppress(Exception):
+        r = analyzer.analyze(code, sent["text"])
+        t = next((t for t in r.tokens or () if t.start < sent["at"] + sent["len"] and t.end > sent["at"]), None)
+        if t is not None:
+            w = t.words[0] if t.words else None
+            lemma = (t.selection.lemma if t.selection and t.selection.lemma else None) or (w.lemma if w else None)
+            if lemma:
+                # the token as the analyzer's plain record (resolve.in_sentence takes it so), which copies cleanly
+                plain = analyzer.to_plain(r)["tokens"][list(r.tokens).index(t)]
+                return {"lemma": lemma, "upos": (w.upos if w else None) or ""}, None, plain
+    return None, {"what": "unread", "why": "The sentence was not used: the analyzer did not read this word in it, "
+                  "so it is answered as typed alone."}, None
+
+
+def search(code, q, s=None, at=None):
     """What the door finds for `q` in the language's own dictionaries (docs/dictionary.md "Finding a word").
 
     EVERY DICTIONARY IN ITS OWN RIGHT (the owner, 2026-12-25): each installed dictionary is searched for itself,
@@ -330,7 +379,11 @@ def search(code, q):
            "tried": [], "missing": [], "groups": [], "notice": notice(code)}
     if not q:
         return out
+    sent, reading, why, token = sentence(q, s, at), None, None, None
     have = [x for x in ss if x["installed"]]
+    if sent is not None:
+        reading, why, token = read_in(code, sent) if have else (None, {"what": "dictionary", "why": ""}, None)
+        out["sentence"] = dict(sent, used=reading is not None, **(reading or {}), **(why or {}))
     if not have:
         out["missing"].append({"what": "dictionary", "why": "No dictionary in %s is here yet."
                                % languages.get_or_default(code).name})
@@ -366,7 +419,10 @@ def search(code, q):
 
     def entries_of(form):
         if form not in found:
-            found[form] = od.entries(code, form, usual_first=False, quoted=True, **BILINGUAL)   # shown whole, credited
+            # shown whole, credited; the word itself read as its sentence reads it where it came with one (the
+            # resolver's own in_sentence, under the new lookup: the token changes nothing under the established)
+            found[form] = od.entries(code, form, usual_first=False, quoted=True, token=token if form == q else None,
+                                     **BILINGUAL)
         return found[form]
 
     as_written = entries_of(q)
@@ -438,12 +494,43 @@ def search(code, q):
     # THE SECTIONS THAT ANSWER COME FIRST (the coordinator, 12-26): those with an entry for the word, in their order,
     # then those without, in theirs -- a person who types ساختن reads "to make" before thirty longer entries of a
     # dictionary that has no entry for it.  The page's top line names them in this order too
+    if reading:
+        _by_the_sentence(code, q, reading, out, entries_of)
     out["groups"].sort(key=lambda g: not g["entries"])
     out["units_more"] = sum(g["units_more"] for g in out["groups"])
     if not out["entries"]:
         out["nowhere"] = forms_nowhere(code, q)
         out["missing"] = missing(code)
     return out
+
+
+def _by_the_sentence(code, q, reading, out, entries_of):
+    """A WORD READ IN ITS SENTENCE ORDERS AND MARKS, AND REMOVES NOTHING: in each dictionary's section the entries
+    whose headword and part of speech are the sentence's reading come first, marked `in_sentence`; a lemma the word
+    alone did not reach is asked of every dictionary as written and shown first, marked.  The others stay, in order.
+    Under the new lookup the resolver already reads the word as that lemma (owndict.entries' token), so the second ask
+    is made only where nothing reached it: the established lookup, which reads no token."""
+    import glossing
+    od = _owndict()
+    lf, want = od.fold(reading["lemma"], code), glossing.UPOS.get(reading.get("upos") or "", ())
+    same = lambda e: od.fold(e["headword"], code) == lf
+    fits = lambda e: same(e) and (not want or not e.get("pos") or e["pos"].lower() in want)
+    if reading["lemma"] != q and not any(same(e) for g in out["groups"] for e in g["entries"]):
+        for e in entries_of(reading["lemma"]):
+            g = next((g for g in out["groups"] if g["source"] == _src_of(e)), None)
+            if g is not None and e.get("via") == "" and e["id"] not in {x["id"] for x in g["entries"]}:
+                b = _brief(e)
+                b.update(source=g["source"], via="lemma", how="your sentence reads it as %s" % reading["lemma"])
+                g["entries"].append(b)
+    for g in out["groups"]:
+        first = [e for e in g["entries"] if fits(e)]
+        for e in first:
+            e["in_sentence"] = True
+        g["entries"] = first + [e for e in g["entries"] if not fits(e)]
+    out["entries"] = [e for g in out["groups"] for e in g["entries"]]
+    if out["entries"]:
+        out.pop("nowhere", None)
+        out["missing"] = []
 
 
 def forms_nowhere(code, q):
@@ -842,6 +929,10 @@ def _shell(title, body, attrs=""):
 <link rel="stylesheet" href="/lib/dictdoor.css">
 <script src="/lib/parseh.js"></script>
 <script>%(sizejs)s</script>
+<script>/* SHOWN IN A SHEET of the app (the pages lane's sheet over a text, under its own bar "<- Back to the text"): the
+   sheet says so by the address, frame=sheet, never guessed; the door then draws no app bar of its own, so there is
+   one way back (lib/dictdoor.css html[data-dd-framed]), and its own links keep the word (lib/dictdoor.js FRAME) */
+if (new URLSearchParams(location.search).get('frame') === 'sheet') document.documentElement.setAttribute('data-dd-framed', '');</script>
 <script src="/lib/mt.js" defer></script>
 <script src="/lib/jobs.js" defer></script>
 <script src="/lib/vocline.js" defer></script>
@@ -1048,7 +1139,7 @@ def _api(h, method, what, glossed):
         return h.send_json({"ok": True, "keys": owncopy.copies(base_code(lang)), "copying": owncopy.states(),
                             "free": room})
     if what == "search":
-        return h.send_json(search(lang, q.get("q", "")))
+        return h.send_json(search(lang, q.get("q", ""), q.get("s"), q.get("at")))
     eid = str(a.get("id") or "")
     if what == "entry":
         e = entry(lang, eid, to)

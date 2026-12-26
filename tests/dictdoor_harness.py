@@ -2,8 +2,8 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 """The Dictionary door's harness (a0.8.7, lib/dictdoor.py, docs/dictionary.md).
 
-    python3 tests/dictdoor_harness.py fixture <dict dir>         small own-language dictionaries, fa and it
-    python3 tests/dictdoor_harness.py serve <tmp> <port> [<dict dir>]
+    python3 tests/dictdoor_harness.py fixture <dict dir> [--bilingual]   small dictionaries, fa and it (and their bilingual)
+    python3 tests/dictdoor_harness.py serve <tmp> <port> [<dict dir>]   (DD_STAND_IN=it: Italian read by StandIn)
                                         the real serve.main in a temporary tree (tests/cardkit_harness.py serve_it),
                                         its dict/ the given folder's files linked in (read only); the door's kept
                                         store is the tree's (root/dictionary), never the checkout's
@@ -68,7 +68,8 @@ def bilingual_fixture(d):
     """The languages' bilingual dictionaries (dict/fa.db, dict/it.db, lookup.create's tables, as lib/getdict.py
     builds them), for the door's bilingual section: Persian شدن and ساختن, which the own fixture has not (as the
     real fa.own.wiktionary lacks them, 12-26); دست, which both have; آوردن, whose form آوردم only this file lists;
-    Italian lungo, which the own fixture has not, and casa, which both have."""
+    Italian lungo, which the own fixture has not, and casa, which both have; parte and partire, which share the
+    written form parti."""
     import lookup
     d = Path(d)
     d.mkdir(parents=True, exist_ok=True)
@@ -78,7 +79,10 @@ def bilingual_fixture(d):
                    (3, "دست", "noun", "hand", ["دستها"], []),
                    (4, "آوردن", "verb", "to bring", ["آوردم"], [])],
             "it": [(1, "lungo", "adj", "long", ["lunga", "lunghi"], [(1, 0, "Un viaggio lungo.", "A long journey.", "")]),
-                   (2, "casa", "noun", "house\nhome", ["case"], [])]}
+                   (2, "casa", "noun", "house\nhome", ["case"], []),
+                   # one written form, two words: tu parti (partire), le parti (parte) -- the sentence tells them apart
+                   (3, "parte", "noun", "part", ["parti"], []),
+                   (4, "partire", "verb", "to leave", ["parti", "parto"], [])]}
     for code, entries in rows.items():
         p = d / ("%s.db" % code)
         if p.exists():
@@ -98,6 +102,43 @@ def bilingual_fixture(d):
     print(d)
 
 
+class StandIn:
+    """A stand-in analyzer on lib/analyzer.py's backend interface, answering by `rules` {form: f(previous word) ->
+    (lemma, upos)}; every other word is its own lemma.  tests/test_dictdoor_sentence and tests/dictdoor_sentence.mjs
+    read a word in its sentence by it."""
+    name = "udpipe"
+
+    def __init__(self, codes, rules):
+        self.codes, self.rules = tuple(codes), rules
+
+    def languages(self):
+        return self.codes
+
+    def status(self, code):
+        return {"package": True, "resource": True, "usable": True, "loaded": True, "version": "stand-in",
+                "resource_id": "stand-in", "why": ""}
+
+    def analyze(self, code, text, syntax=False, context=""):
+        import analyzer
+        spans = analyzer.source_tokens(text)
+        tokens = []
+        for i, (a, b) in enumerate(spans):
+            surface = text[a:b]
+            prev = text[spans[i - 1][0]:spans[i - 1][1]] if i else ""
+            lemma, upos = self.rules.get(surface.lower(), lambda _p: (surface.lower(), "X"))(prev)
+            word = analyzer.Word(id="s0.w%d" % (i + 1), token="t%d" % i, source="udpipe", status=analyzer.CONTEXTUAL,
+                                 lemma=lemma, upos=upos, start=a, end=b, surface=surface)
+            tokens.append(analyzer.Token(id="t%d" % i, start=a, end=b, surface=surface, sentence="s0", words=(word,)))
+        return analyzer.Result(language=code, text=text, outcome=analyzer.OK, backend="udpipe",
+                               sentences=(("s0", 0, len(text)),), tokens=tuple(tokens))
+
+
+# the stand-in's Italian: "parti" is partire after tu, parte after le; "lunghissimo" is lungo only in a sentence (after
+# a word), so the word typed alone -- read bare by the door's analyzer way -- does not reach it
+SENTENCE_RULES = {"parti": lambda prev: ("partire", "VERB") if prev.lower() == "tu" else ("parte", "NOUN"),
+                  "lunghissimo": lambda prev: ("lungo", "ADJ") if prev else ("lunghissimo", "X")}
+
+
 def serve(tmp, port, dicts=None):
     tmp = Path(tmp)
     for d in ("dict", "config", "root/books", "root/youtube/videos", "library", "exercises", "anki", "tray"):
@@ -108,6 +149,9 @@ def serve(tmp, port, dicts=None):
         for name in os.listdir(dicts):
             if name.endswith(".db") and not (tmp / "dict" / name).exists():
                 os.symlink(os.path.realpath(os.path.join(dicts, name)), str(tmp / "dict" / name))
+    if os.environ.get("DD_STAND_IN"):           # Italian read in its sentence by StandIn, and no other analyzer
+        import analyzer
+        analyzer.reset((StandIn(("it",), SENTENCE_RULES),) if os.environ["DD_STAND_IN"] == "it" else ())
     import cardkit_harness
     cardkit_harness.serve_it(tmp, int(port), True, "tray")
 
@@ -115,6 +159,8 @@ def serve(tmp, port, dicts=None):
 if __name__ == "__main__":
     if len(sys.argv) >= 3 and sys.argv[1] == "fixture":
         fixture(sys.argv[2])
+        if "--bilingual" in sys.argv:
+            bilingual_fixture(sys.argv[2])
     elif len(sys.argv) >= 4 and sys.argv[1] == "serve":
         serve(sys.argv[2], sys.argv[3], sys.argv[4] if len(sys.argv) > 4 else None)
     else:

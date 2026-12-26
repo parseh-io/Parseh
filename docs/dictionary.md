@@ -137,6 +137,55 @@ which is the door's alone: glossing, the packs and the units read the own-langua
   bilingual look-up gives (رفتم → the own entry رفتن), which the bilingual section does not replace. The bilingual
   section shows the bilingual dictionary's own entry.
 
+## A word with its sentence
+
+The owner, 2026-12-26, on a link from a word in a text to the door that carries its sentence: *"I like this, do it
+now"*. The link is the pages lane's (the reader, the player, the Words door); the door's side is this.
+
+**The address** is `/dictionary/<code>/?q=<the word as written>&s=<its sentence>&at=<offset>`, and the search route
+`/dictionary/api/search` takes the same `s` and `at`. `s` is plain text of at most 600 code points
+(`dictdoor.SENTENCE_MAX`), trimmed around the word. `at` is the offset of the word's first character in `s`, in
+Unicode code points. A word of an Arabic variety is opened at `/dictionary/ar/`: the path is the language, and the
+variety's own bilingual dictionary is a section of that page where it is installed.
+
+**The door checks the sentence** (`dictdoor.sentence`). `s` must hold `q` at `at`. If it does not, the door takes
+the first place `q` stands in `s`. If `q` is nowhere in `s`, the door drops the sentence without a word, answers as
+typed alone, and takes `s` and `at` off the address. A longer sentence is trimmed to 600 code points around the word.
+
+**It reads the word in its sentence** with what the computer has (`dictdoor.read_in`): the language's analyzer
+(`analyzer.analyze`) on the whole sentence. The first token whose span meets the word's is taken, as the reader's
+panel takes it (`glossunits._attach`). Its selection gives the lemma, else its first word's, and its first word
+gives the part of speech. The token goes to the search's own call, `owndict.entries(code, q, token=…)`, so that
+under the new lookup the resolver reads the word as the sentence does (`resolve.in_sentence`). The door writes no
+look-up logic of its own. The part of speech is matched to the dictionaries' by `glossing.UPOS`, the table the
+reader's panel uses.
+
+**With that reading it orders and marks, and removes nothing** (`dictdoor._by_the_sentence`):
+
+- In each dictionary's section, the entries whose headword is the sentence's lemma and whose part of speech is the
+  sentence's come first. Each bears the mark *the reading in your sentence* (`in_sentence`). Every other entry stays
+  below, in its order. *tu parti* puts partire first, *le parti* puts parte first.
+- **A lemma the word alone did not reach** is asked of every dictionary as written (`owndict.entries`, the same call
+  the search makes). It is shown first, marked, with the line *your sentence reads it as …*. Under the new lookup
+  the resolver has usually reached it already through the token. The second ask is then not made.
+- **An answering section still comes first**, as without a sentence. The online dictionaries' section stays last.
+
+**No analyzer installed, or a language without one, or a device that holds none:** the sentence is shown, the answer
+is the typed-alone one, and the page says in one quiet line that the sentence was not used and why. On a computer
+the line links to **Linguistic analysis…**, where the analyzer is fetched.
+
+**The page** (`lib/dictdoor.js` `sentenceBlock`) shows the sentence under the search box, with the word marked, in
+the language's direction. Under it are what the sentence read the word as, or why it was not used, and a control of
+its own, **Without the sentence**. That control opens the same word without `s` and `at`, read as typed alone.
+Typing a new word in the box drops the sentence too, since the box sends `q` only. An entry page reached from such
+a search carries `back` (this door's own search address, nothing else), and its first line leads **Back to … in
+your sentence**.
+
+**Nothing of the sentence ever leaves the computer.** The online dictionaries' sections (Dehkhoda and the others)
+are opened and asked with the word alone, as before. `tests/dictdoor_sentence.mjs` proves that no outward link the
+page offers holds a word of the sentence, and that no request leaves the computer. `tests/test_dictdoor_sentence.py`
+covers the rest on the fixtures with the harness's stand-in analyzer (`dictdoor_harness.StandIn`).
+
 ## Online dictionaries
 
 The owner, 2026-12-25, verbatim: *"I have decided also how to fix the dehkhoda usage within dictdoor; instead of
