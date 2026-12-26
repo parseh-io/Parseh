@@ -201,7 +201,8 @@ try {
   // the harness's device shares the computer's tree, so it finds the count made: it shows it, and only shows it
   await phoneRow(page, 'device|done', 'the app’s Reading help draws the row');
   const tx = await page.locator('[data-gc="fa-en"]').innerText();
-  assert(/runs on the computer/.test(tx) && await page.locator('[data-gc="fa-en"] button').count() === 0, 'no button in the app');
+  const btns = await page.locator('[data-gc="fa-en"] button').allInnerTexts();
+  assert(/runs on the computer/.test(tx) && btns.length === 0, `no button in the app (the row: ${JSON.stringify(tx)}, its buttons: ${JSON.stringify(btns)})`);
   await page.locator('[data-gc="fa-en"]').scrollIntoViewIfNeeded();
   await shot(page, 'count-app-390-light');
   await ctx.close();
