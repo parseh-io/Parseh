@@ -490,6 +490,7 @@ async function trip() {
   await shot('phone--15-title', 'Title and languages');
   await p.evaluate(() => { const i = document.querySelector('#ae-t-title'); i.value = 'Persian at the bookstall'; });
   await tap('.ae-titlesheet.dk-in .dk-primary');
+  await seen(() => /^title: Persian at the bookstall$/m.test(document.querySelector('#src').value) && !document.querySelector('.ae-titlesheet'), null, 5000, 'the header written, the sheet gone');
   verdict('Title and languages writes the header line in the text', await p.evaluate(() => /^title: Persian at the bookstall$/m.test(document.querySelector('#src').value)));
   await tap('#ae-save');
   await seenHere(async () => JSON.stringify((await get('/studio/api/docs')).json).includes('Persian at the bookstall'), 'the renamed document in the library');

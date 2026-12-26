@@ -170,7 +170,12 @@ async function field(label) {
   if (!id) throw Error('no field ' + label);
   return '#' + id;
 }
-async function typeInto(sel, text) { await tap(sel); await p.keyboard.insertText(text); await rest('the field after typing'); }
+// a field tapped: the focus in it (what the typing goes into)
+async function tapField(sel) {
+  await tap(sel);
+  await waitFor(s => document.activeElement === document.querySelector(s), sel, 5000, 'the focus in ' + sel);
+}
+async function typeInto(sel, text) { await tapField(sel); await p.keyboard.insertText(text); await rest('the field after typing'); }
 
 /* ---------------- measured on every screen: rules 3.1, 3.12 */
 async function measure(label) {
@@ -259,7 +264,7 @@ async function forms() {
     await shot(`${f}--04-form`, 'the form (a vocabulary card, empty)');
     // the keyboard up on the meaning: in view, above the bar; the sheet the height of what is left
     const m = await field('Meaning');
-    await tap(m);
+    await tapField(m);
     await dev.keyboard(true);
     // the kit has seen the keyboard (data-keyboard) and shows the bar above it; the field kept in view in the sheet
     await waitFor(() => document.documentElement.getAttribute('data-keyboard') === 'up' && [...document.querySelectorAll('.dk-keybar')].some(x => !x.hidden),
@@ -583,7 +588,7 @@ async function latex() {
   await tap('.exa-tile[data-type="flashcard:jolly"]'); await waitFor(() => document.querySelector('.exa-sheet.dk-in'), null, 15000, 'the form in');
   await rest('the form in its place');
   const f = await p.evaluate(() => { const t = document.querySelector('.exa-sheet textarea.ex-jolly-text'); t.id = 'jolly1'; return '#jolly1'; });
-  await tap(f);
+  await tapField(f);
   await p.keyboard.insertText(':::::latex\n\\tikz \\draw (0,0) circle (1);\n:::::');
   // the field's note, and the preview drawn again with the drawing (static/exform.js: 180 ms after the last key, then
   // the server's answer; its status line says when it is drawn)
@@ -694,7 +699,7 @@ async function studying() {
     // a card is turned (Show answer), an exercise answered and checked (Check)
     if (await vis('#btn-show')) await tap('#btn-show');
     else {
-      if (await vis('#study-stage .ex-option')) await tap('#study-stage .ex-option');
+      if (await vis('#study-stage .ex-option')) { await tap('#study-stage .ex-option'); await rest('the option chosen'); }
       await tap('#btn-check');
     }
     await waitFor(() => !document.querySelector('#study-solution').hidden || document.querySelector('#rating-bar:not([hidden]), #btn-next:not([hidden]), #btn-step:not([hidden])'),
@@ -725,7 +730,7 @@ async function studying() {
     // follow-up shown (Next step)
     if (await vis('#cram-show')) await tap('#cram-show');
     else {
-      if (await vis('#cram-stage .ex-option')) await tap('#cram-stage .ex-option');
+      if (await vis('#cram-stage .ex-option')) { await tap('#cram-stage .ex-option'); await rest('the option chosen'); }
       await tap('#cram-check');
     }
     await waitFor(() => document.querySelector('#cram-correct:not([hidden]), #cram-next:not([hidden]), #cram-wrong:not([hidden]), #cram-step:not([hidden])'),
