@@ -285,6 +285,8 @@ _RESOLVE = {}
 
 def rules(code):
     """The language's rules for this module, lib/lang/<code>.lookup.json's "resolve" ({} where it says none):
+    "peel_per_dictionary"   M49: where another dictionary holds the form as a word, this one is still peeled beyond
+                            the safe rules, onto a base whose bilingual senses share a word with the form's (find);
     "bilingual_word_stops"  the bilingual dictionary holding the form as a word of its own: no analyzer lemma answers
                             for it in an own source (find);
     "form_before_spelling"  where an own source holds the form only through a spelling that changes it (Persian
@@ -1368,15 +1370,17 @@ def _find(code, form, *, sources=None, variety=None, analyze=True, forms_too=Fal
             # negative continuous prefix of نمی دانم), typed alone, is that prefix: never peeled (نمی is no نم + ی)
             continue
         refused = []
-        # M49, THE STOP RULE PER DICTIONARY (the coordinator's ruling of 12-26): where another dictionary holds the
+        # M49, THE STOP RULE PER DICTIONARY (the coordinator's ruling of 12-26; where the language's rules say
+        # "peel_per_dictionary", as measured: Persian and Turkish, never Arabic, لو -> و): where another dictionary holds the
         # form as a word of its own, this one -- which does not -- is still asked for the base a peel reaches: the safe
         # routes first, as before; then the others, each onto a base whose bilingual senses share a word with the
         # form's (_meant: متشکرم "thanks", متشکر "thankful"; never ایده "idea" onto آید, never شام "dinner" onto شا)
         safe = {r.form for r in _safe_routes(form, L)} if known else set()
         # the base of a derived word is M46's to show, as such (چوبی: چوب, "the base of", never a peel's)
         based = {form[:len(form) - len(e)] for e, _p in rules(code).get("derived_endings") or () if form.endswith(e)}
-        routes = _affix_routes(form, L) if not known else \
-            _safe_routes(form, L) + [r for r in _affix_routes(form, L) if r.form not in safe and r.form not in based]
+        routes = _affix_routes(form, L) if not known else _safe_routes(form, L) + (
+            [r for r in _affix_routes(form, L) if r.form not in safe and r.form not in based]
+            if rules(code).get("peel_per_dictionary") else [])
         for r in routes:
             ok = _pos_check(r, kind, c, engine)
             if known and r.form not in safe:

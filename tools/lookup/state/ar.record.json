@@ -117,6 +117,42 @@
     "ar.wiktionary": 130
    },
    "note": "the row is off: counted, not classed"
+  },
+  {
+   "what": "lost at the Dictionary door (tools/lookup/lost.py): a form the established lookup answers that the new one answers with nothing, or without a headword the established one gives",
+   "tool": "tools/lookup/lost.py",
+   "set": "the language's 2,000 running forms (the reach's)",
+   "dictionaries": "own rebuilt (~/.cache/parseh-a087-dict3/owndb), bilingual as core ships it, analyzer installed",
+   "analyzer": "installed",
+   "page": false,
+   "commit": "M49 off for Arabic (this commit)",
+   "date": "2026-12-26",
+   "forms": 2000,
+   "answered": 806,
+   "lost": 0,
+   "unfair": 0,
+   "fair": [],
+   "note": "the row is off: counted, not classed"
+  },
+  {
+   "what": "lost for a DICTIONARY on the page (tools/lookup/lost.py --page, dictdoor.search): a form where the established page showed a dictionary's entry and the new page shows none of that dictionary",
+   "tool": "tools/lookup/lost.py",
+   "set": "the language's 2,000 running forms (the reach's)",
+   "dictionaries": "own rebuilt (~/.cache/parseh-a087-dict3/owndb), bilingual as core ships it, analyzer installed",
+   "analyzer": "installed",
+   "page": true,
+   "commit": "M49 off for Arabic (this commit)",
+   "date": "2026-12-26",
+   "forms": 2000,
+   "answered": 806,
+   "lost": 225,
+   "unfair": 225,
+   "fair": [],
+   "by_source": {
+    "ar.wikidata": 164,
+    "ar.wiktionary": 131
+   },
+   "note": "the row is off: counted, not classed"
   }
  ],
  "mends": [
@@ -169,6 +205,10 @@
    "what": "M39 (round four): a bold line that is no spelling of the page leaves the entry the page's word (the Persian own dictionary REBUILT)",
    "commit": "e6c490b3",
    "measured": "nothing moves; lost 0"
+  },
+  {
+   "commit": "M49 as data (peel_per_dictionary)",
+   "measured": "M49 off for Arabic: it moved 3 forms, لكي gains ل (right), لو و from no answer (wrong, both readers): Arabic's strict wrong rose; off by data, as before M49"
   }
  ],
  "open": [

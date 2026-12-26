@@ -152,3 +152,9 @@ Scripts are in `~/.cache/parseh-a087-dict3/scripts/`. The Persian database befor
   - Placed at the end: 2 right against 3 worse (گوهرند, پستاندارند, نشاید); the page per dictionary 37 → 39.
   - The cause: lookup._routes keeps the first rule that makes a stem, so a rule for the same ending shadows the noun's. That is the engine's code (lib/lookup.py), not this lane's.
   - What would reopen it: _routes keeping every rule that makes a stem, its pos lists joined. Engine code: core's decision, with the 180 sentences.
+- **M49 as data** (the coordinator's ruling of 12-26 night): the rules' "peel_per_dictionary".
+  - ON for Persian (3 right) and Turkish: without the analyzer sizin → siz, right; nothing moved with it.
+  - OFF for Arabic: لو → و wrong, so its strict wrong rose.
+  - OFF for it, es, fr, de, ca, hi, zh, ja, where it moved nothing in the 2,000 forms. The rule: M49 is on only where it was measured to help.
+  - At this tip the ten other languages are byte-identical to c5d30ae3 (doorsig); Arabic is as before M49.
+- **(b), the adjective copula as data: CLOSED for a0.8.7.** Persian's next: the engine's route list (lib/lookup.py _routes) keeping every rule that makes a stem, its pos lists joined. That is core's code, with the 180 sentences' proof.
