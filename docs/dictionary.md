@@ -17,9 +17,16 @@ An entry is shown as the dictionary has it. Three controls, each its own button,
   original, marked as a machine's translation with the translator's credit.
 - **Gloss with Parseh.** Each definition and example glossed by Parseh's own engine (`lib/glossing.py`), drawn as the
   reader draws a glossed line. Nothing is glossed before the press. A gloss, once made, is kept and reused.
-- **Have an LLM review it.** The review of the gloss by the review skill of a0.8.7. That skill is not built: the
-  control is drawn only where `dictdoor.REVIEW_SKILL` is on (off in a0.8.7). It reads the stored doubt record
-  (`glossing.review_pending`, `glossing.reviewed`; the contract `TODOs/a0.8.7-lanes/SEAM-joint-division.md`).
+- **Have an LLM review it.** On the entry's page, where Parseh was unsure of some of the gloss (below, "The review by
+  an AI assistant").
+
+The result page draws each entry it lists as a card: its own dictionaries', the bilingual section's and a kept online
+entry's (Dehkhoda's) alike. A card carries **Translate** and **Gloss with Parseh**, which act in place on the senses
+the card shows (the entry's first, with its examples). Where the entry has more, a plain link says so: "All 56
+senses". One drawing serves the entry's page and the card (`EntryView` in `lib/dictdoor.js`). Both go through the
+same routes and stores, so what is done on one is shown on the other: the first twelve cards draw what is kept for
+them as the page opens. Where nothing can do the work, the button stays and its press says why, with the way to
+Settings → Reading help.
 
 ## The languages
 
@@ -456,11 +463,17 @@ The page draws a glossed sentence as the reader's glossed line: each chunk with 
 where the language gives one, and the vocabulary line. A chunk whose stored doubt says Parseh was not sure carries
 the pages lane's quiet mark.
 
-## The review (hidden in a0.8.7)
+## The review by an AI assistant
 
-Where `REVIEW_SKILL` is on, an entry with kept glosses whose chunks `glossing.review_pending` names shows **Have an
-LLM review it**. It writes the request the review skill reads. Each chunk the review answers is stored through
-`glossing.reviewed(chunk, by, outcome)`. Nothing else of the review is built in a0.8.7.
+An entry's glossed texts are a surface of `lib/glossreview.py` like a short text's: `"entry"`, where
+`"<code>/<gloss>/<entry id>"`. Its sentences are the ones Gloss with Parseh kept in the sentence store under the
+source `dictionary:<entry id>`. The entry's page shows **Have an LLM review it** where `glossreview.select` finds
+doubtful chunks, and while a change of the review can still be taken back (`entry`'s `review`: `{"chunks",
+"changes"}`; never on a device, where the folder cannot be made). It opens the dialog a book, a video and a text
+open (`lib/glossreview.js`), through `POST /dictionary/api/review/<state|prepare|open|take|remove|back>` with `{lang,
+id, to}`. Parseh hands over the folder and never launches the agent. It takes the answers back, and each change is
+listed with Take back. An entry of a dictionary marked `"derive": false` (`owndict.whole_only`) is refused, never
+reviewed.
 
 ## On a device (app mode)
 

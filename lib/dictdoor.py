@@ -6,8 +6,8 @@ and opened -- lib/owndict.py's files, dict/<code>.own.<key>.db, and for English 
 The door reads them and nothing else; it never changes what a file holds.  An entry's page adds three things, each
 its own button: the translation of its definitions and examples (the page's seam, lib/mt.js; on a device without a
 translator for the pair, a paired computer's through the jobs of lib/syncjobs.py), Parseh's own gloss of them
-(lib/glossing.py, on a computer; sent from a device), and the review of that gloss by an LLM (REVIEW_SKILL, off: the
-skill is not built in a0.8.7).
+(lib/glossing.py, on a computer; sent from a device), and the review of that gloss by an AI assistant where Parseh was
+unsure of some of it (lib/glossreview.py's surface "entry"; POST review/<state|prepare|open|take|remove|back>).
 
 KEPT.  A translation and a gloss, once made, are kept by entry and by a hash of the sentence: one JSON file an entry
 under STORE/<code>/, {"id", "headword", "translation": {"<to>": {hash: {...}}}, "gloss": {"<to>": {hash: {...}}}}.
@@ -58,7 +58,6 @@ GLOSS_MAX = 40          # sentences glossed (or sent) a press; the page offers t
 STARTING_MAX = 20       # suggestions: headwords that begin with what was typed
 UNITS_MAX = 60          # the longer entries a word belongs to, on the search's page
 SENTENCE_MAX = 600      # a word's sentence, in code points, trimmed around the word (the contract with the pages)
-REVIEW_SKILL = False    # THE LLM'S REVIEW: drawn only once the review skill of a0.8.7 exists (not built)
 _LOCK = threading.RLock()
 
 
@@ -671,7 +670,7 @@ def entry(code, eid, to=""):
     e["elsewhere"] = elsewhere(code, e["headword"], eid, ss)
     gl, tr = store_gloss(code, e["to"], e)
     e["kept"] = {"translation": _with_mine(code, eid, e["to"], tr), "gloss": gl}
-    e["review"] = review_state(e) if REVIEW_SKILL else None
+    e["review"] = review_state(code, e["to"], eid)
     return e
 
 
@@ -893,15 +892,28 @@ def _with_mine(code, eid, to, tr):
     return dict(tr, **mine)
 
 
-# ---------------------------------------------------------------- the review (hidden: REVIEW_SKILL)
+# ---------------------------------------------------------------- the review by an AI assistant (lib/glossreview.py)
 
-def review_state(e):
-    """How many kept chunks of the entry's gloss a review would read (glossing.review_pending)."""
-    import glossing
-    n = 0
-    for g in (e.get("kept") or {}).get("gloss", {}).values():
-        n += sum(1 for c in g.get("chunks") or () if glossing.review_pending(c))
-    return {"pending": n}
+def review_where(code, to, eid):
+    """The entry as glossreview's surface "entry": "<code>/<gloss>/<entry id>"."""
+    return "%s/%s/%s" % (base_code(code), to, eid)
+
+
+def review_state(code, to, eid):
+    """{"chunks": how many doubtful chunks of the entry's gloss glossreview.select finds, "changes": the review's changes
+    not taken back} -- 0 where none is, where
+    the dictionary is never derived from ("derive": false), or on a device (the folder is made on a computer)."""
+    if on_device():
+        return {"chunks": 0}
+    import glossreview
+    w = review_where(code, to, eid)
+    try:
+        n = len(glossreview.select("entry", w)["chunks"])
+        # the changes made, while one can still be taken back: the dialog that lists them stays reachable
+        back = sum(1 for x in glossreview.state("entry", w)["applied"] if not x.get("undone"))
+        return {"chunks": n, "changes": back}
+    except Exception:                                   # noqa: BLE001 -- nothing to review is no fault of the page
+        return {"chunks": 0}
 
 
 # ---------------------------------------------------------------- sending (a device)
@@ -984,6 +996,7 @@ if (new URLSearchParams(location.search).get('frame') === 'sheet') document.docu
 <script src="/lib/mt.js" defer></script>
 <script src="/lib/jobs.js" defer></script>
 <script src="/lib/vocline.js" defer></script>
+<script src="/lib/glossreview.js" defer></script>
 <script src="/lib/dictdoor.js" defer></script>
 </head><body class="index dd-page" data-mobile-page%(attrs)s>
 <div class="parseh-bar" data-layout="browser">
@@ -1040,9 +1053,9 @@ def entry_page(code, eid):
   <button type="submit" class="btn">Find</button>
 </form>
 <div id="dd-root" data-dd-page="entry" data-code="%(code)s" data-dir="%(dir)s" data-name="%(name)s"
- data-id="%(id)s" data-review="%(review)s" data-device="%(device)s" data-lang="%(lang)s"><p class="dd-dim">Loading&hellip;</p></div>""" % {
+ data-id="%(id)s" data-device="%(device)s" data-lang="%(lang)s"><p class="dd-dim">Loading&hellip;</p></div>""" % {
         "base": BASE, "code": esc(L.code), "dir": esc(L.dir), "native": esc(L.native), "name": esc(L.name),
-        "id": esc(eid), "review": "1" if REVIEW_SKILL else "", "device": "1" if on_device() else "",
+        "id": esc(eid), "device": "1" if on_device() else "",
         # the registry record lib/vocline.js draws a gloss's vocabulary line by (a \vb's labels, the words' direction)
         "lang": esc(json.dumps(L.as_json(), ensure_ascii=False))})
 
@@ -1098,6 +1111,17 @@ POSTS = ("keep", "gloss", "send", "cancel", "copy", "stop", "ask", "online-switc
 
 
 def _api(h, method, what, glossed):
+    if what.startswith("review/") and method == "POST":     # the review by an AI assistant, as a text's
+        try:
+            body = h._json_body()
+        except ValueError:
+            body = {}
+        body = body if isinstance(body, dict) else {}
+        lang, eid = str(body.get("lang") or ""), str(body.get("id") or "")
+        if lang not in languages.LANGS or any_entry(base_code(lang), eid) is None:
+            return h.send_json({"ok": False, "error": "no such entry"}, 404)
+        to = str(body.get("to") or "") or default_to(lang, glossed())
+        return h._review("entry", review_where(lang, to, eid), what[len("review/"):], body)
     if what not in GETS + POSTS:
         return h.send_json({"ok": False, "error": "no such door"}, 404)
     if (method == "GET") != (what in GETS):

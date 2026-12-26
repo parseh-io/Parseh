@@ -157,8 +157,33 @@ def serve(tmp, port, dicts=None):
     if os.environ.get("DD_STAND_IN"):           # Italian read in its sentence by StandIn, and no other analyzer
         import analyzer
         analyzer.reset((StandIn(("it",), SENTENCE_RULES),) if os.environ["DD_STAND_IN"] == "it" else ())
+    import glossreview
+    glossreview.STORE = str(tmp / "review")     # the review's folders in the tree, never the checkout's review/
+    if os.environ.get("DD_SEED_REVIEW"):        # casa's definition glossed with one chunk Parseh was unsure of
+        seed_review(tmp)
     import cardkit_harness
     cardkit_harness.serve_it(tmp, int(port), True, "tray")
+
+
+def seed_review(tmp):
+    """The Italian Wiktionary's casa, its definition glossed into the sentence store (the door's source
+    "dictionary:<entry id>") with its second chunk marked doubtful (glossing.doubt_stored's form), so the entry's
+    page offers Have an LLM review it.  The store is the one cardkit_harness.serve_it points texts at."""
+    import dictdoor
+    import lookup
+    import texts
+    import test_glossdoubt
+    lookup.DICT_DIR = str(Path(tmp) / "dict")
+    texts.STORE = os.path.join(str(tmp), "texts")
+    os.makedirs(texts.STORE, exist_ok=True)
+    eid = next(g for g in dictdoor.search("it", "casa")["groups"] if g["source"] == "it.wiktionary")["entries"][0]["id"]
+    texts.keep_sentence("it", "en", "Edificio destinato ad abitazione.", {
+        "chunks": [{"fa": "Edificio", "en": "building"},
+                   {"fa": "destinato ad abitazione.", "en": "for a dwelling", "doubt": test_glossdoubt.doubt(silent=True)}],
+        "by": "parseh", "made": {"levels": ["dictionary"]}}, "dictionary:%s" % eid)
+    texts.keep_sentence("it", "en", "Torno a casa.", {
+        "chunks": [{"fa": "Torno", "en": "I go back"}, {"fa": "a casa.", "en": "home"}], "by": "parseh"},
+        "dictionary:%s" % eid)
 
 
 if __name__ == "__main__":

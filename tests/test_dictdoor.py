@@ -158,10 +158,12 @@ class DictionaryDoor(unittest.TestCase):
         self.assertTrue(os.path.isfile(dictdoor._file("fa", eid)))
         self.assertTrue(dictdoor._file("fa", eid).startswith(self.tmp))
 
-    def test_the_review_is_hidden(self):
-        self.assertFalse(dictdoor.REVIEW_SKILL)
+    def test_the_review_is_offered_only_where_parseh_was_unsure(self):
+        # no gloss kept, nothing doubtful: the entry's page offers no review (lib/glossreview.py's surface "entry",
+        # whose own round trip is tests/test_glossreview.Entry; the page's, tests/dictdoor_cards.mjs)
+        self.assertFalse(hasattr(dictdoor, "REVIEW_SKILL"))
         eid = dictdoor.search("fa", "دست")["entries"][0]["id"]
-        self.assertIsNone(dictdoor.entry("fa", eid)["review"])
+        self.assertEqual(dictdoor.entry("fa", eid)["review"]["chunks"], 0)
 
     def test_the_entry_page_carries_what_draws_a_vocabulary_line(self):
         # a gloss's vocabulary line is in the books' macros (\dw ...): the page draws it by lib/vocline.js and the

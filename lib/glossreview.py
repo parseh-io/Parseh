@@ -10,8 +10,9 @@ review by an AI assistant").
     glossreview.state(surface, where) -> {"folder", "asked", "waiting", "applied": [...]}
     glossreview.held(surface, where, glossed, before)   # an engine re-gloss keeps a reviewed chunk as it stands
 
-`surface` is "book" (where: the book's folder), "video" (the video's folder) or "text" (where: "<folder>/<id>" of a
-text on the Texts shelf).  ONE MECHANISM FOR ALL THREE: each is read as units (a sentence or a caption) of chunks,
+`surface` is "book" (where: the book's folder), "video" (the video's folder), "text" (where: "<folder>/<id>" of a
+text on the Texts shelf) or "entry" (where: "<code>/<gloss>/<entry id>", a dictionary entry at the Dictionary door,
+its texts glossed into the same sentence store under the source "dictionary:<entry id>"; a0.8.7).  ONE MECHANISM: each is read as units (a sentence or a caption) of chunks,
 each chunk with its fields and its stored record (glossing.json's chunks for a book or a video; the sentence store's
 chunk for a text), and everything below works on that.
 
@@ -58,7 +59,8 @@ import languages                                                # noqa: E402
 STORE = os.path.join(ROOT, "review")        # review/<name>/{state.json, folder/}: a harness points it at its own tree
 STATE_V = 1
 FIELDS = ("kana", "tr", "voc", "en")
-SURFACES = ("book", "video", "text")
+SURFACES = ("book", "video", "text", "entry")
+STORED = ("text", "entry")                  # the surfaces whose chunks live in the sentence store (lib/texts.py)
 BY = "an AI assistant"                      # the reviewed mark's `by`
 SHARE_DEFAULT = 0.10                        # a tenth of the glossed chunks, at most the doubtful ones
 COUNT_MOST = 400                            # never more chunks than this in one folder
@@ -90,8 +92,34 @@ def _text_where(where):
     return folder, tid
 
 
+def _entry_where(where):
+    code, _s, rest = str(where or "").partition("/")
+    gloss, _s, eid = rest.partition("/")
+    return code, gloss, eid
+
+
+def _entry_sentences(where):
+    """A dictionary entry's texts as the sentence store holds them (lib/dictdoor.py: what its Gloss with Parseh
+    glossed) -> (code, gloss, [sentence, ...]).  A dictionary marked "derive": false is never reviewed."""
+    import dictdoor
+    import owndict
+    code, gloss, eid = _entry_where(where)
+    e = dictdoor.any_entry(code, eid) if code and gloss and eid else None
+    if e is None:
+        raise Refused("no such entry")
+    src = e.get("source")
+    src = src.get("id") if isinstance(src, dict) else src
+    if src and owndict.whole_only(str(src)):
+        raise Refused("this dictionary's entries are given whole, with their credit: they are not reviewed")
+    out = [x for t in dictdoor._sentences(e) for x in dictdoor._parts(t["text"])]
+    return code, gloss, list(dict.fromkeys(out))
+
+
 def language(surface, where):
     """-> (code, gloss, variety)."""
+    if surface == "entry":
+        code, gloss, _eid = _entry_where(where)
+        return code, gloss, None
     if surface == "text":
         import texts
         t = texts.read_text(*_text_where(where))
@@ -107,6 +135,8 @@ def units(surface, where):
     "words"}), and the names: -> (units, records, names)."""
     if surface == "text":
         return _text_units(where)
+    if surface == "entry":
+        return _entry_units(where)
     if surface not in SURFACES:
         raise Refused("no surface %r" % surface)
     import glossland
@@ -130,11 +160,33 @@ def _text_units(where):
     t = texts.read_text(*_text_where(where))
     if t is None:
         raise Refused("no such text")
-    c = texts.code_of(t["code"], t.get("variety"))
+    return _store_units(texts.code_of(t["code"], t.get("variety")), t["gloss"], texts.text_sentences(t))
+
+
+def _entry_units(where):
+    import texts
+    code, gloss, sentences = _entry_sentences(where)
+    c = texts.code_of(code)
+    return _store_units(c, gloss, [(texts.sentence_hash(c, gloss, s), s) for s in sentences])
+
+
+def _store_of(surface, where):
+    """The sentence store's pair of a stored surface -> (code as the store keys it, gloss)."""
+    import texts
+    if surface == "entry":
+        code, gloss, _eid = _entry_where(where)
+        return texts.code_of(code), gloss
+    t = texts.read_text(*_text_where(where))
+    return texts.code_of(t["code"], t.get("variety")), t["gloss"]
+
+
+def _store_units(c, gloss, pairs):
+    """Units of sentences the sentence store holds, [(key, sentence)] -> (units, records, names)."""
+    import texts
     L = languages.get_or_default(c)
     out, recs = [], {}
-    for h, s in texts.text_sentences(t):
-        rec = texts.sentence(c, t["gloss"], s) or {}
+    for h, s in pairs:
+        rec = texts.sentence(c, gloss, s) or {}
         chunks = []
         for j, ch in enumerate(rec.get("chunks") or ()):
             vals = {f: ch.get(f) or "" for f in FIELDS}
@@ -395,7 +447,7 @@ def _dict_lines(code, gloss, variety, words, fa, L):
 # ------------------------------------------------------------------------------------------- the folder
 def name_of(surface, where):
     """review/<this>: the surface and a short name, and a hash of where it is, so two never meet."""
-    real = where if surface == "text" else os.path.realpath(where)
+    real = where if surface in STORED else os.path.realpath(where)
     base = re.sub(r"[^A-Za-z0-9_-]+", "-", os.path.basename(str(real).rstrip("/")))[:40].strip("-") or "text"
     return "%s-%s-%s" % (surface, base, hashlib.sha1(str(real).encode("utf-8")).hexdigest()[:6])
 
@@ -432,7 +484,7 @@ def _write_state(surface, where, st):
     os.replace(tmp, p)
 
 
-WHAT = {"book": "a book", "video": "a video", "text": "a short text"}
+WHAT = {"book": "a book", "video": "a video", "text": "a short text", "entry": "a dictionary entry"}
 
 
 def request(surface, where, code, gloss, variety):
@@ -440,7 +492,9 @@ def request(surface, where, code, gloss, variety):
     import skills
     sk = skills.build("parseh-review")
     fields = ([("variety", variety)] if variety else []) + [("folder", folder_of(surface, where))]
-    return skills.render_header(sk.name, sk.version, sk.hash, skills.WHAT[surface + "-review"], (code, gloss),
+    # an entry is read as a short text is (skills.WHAT has no wording of its own for it)
+    what = skills.WHAT.get(surface + "-review") or skills.WHAT["text-review"]
+    return skills.render_header(sk.name, sk.version, sk.hash, what, (code, gloss),
                                 fields=fields, note=False)
 
 
@@ -618,6 +672,8 @@ def take(surface, where):
     st = _read_state(surface, where)
     if not st.get("asked"):
         raise Refused("no folder was prepared for this %s" % ("text" if surface == "text" else surface))
+    if surface == "entry":
+        _entry_sentences(where)                     # an entry gone, or a dictionary never derived from: refused
     lines, bad = _answer_lines(surface, where)
     if not lines and not bad:
         raise Refused("answers.jsonl is empty: the AI assistant has not written its answers yet")
@@ -637,7 +693,7 @@ def take(surface, where):
         if a["id"] in taken:
             continue
         seen[a["id"]] = a                               # a later line about the same passage wins
-    lock = pathlock.held(where) if surface != "text" else _text_lock()
+    lock = pathlock.held(where) if surface not in STORED else _text_lock()
     with lock:
         us, recs, _names = units(surface, where)
         live = {"%s#%s" % (u["key"], c["j"]): (u, c) for u in us for c in u["chunks"]}
@@ -695,8 +751,8 @@ class _text_lock(object):
 
 def _write(surface, where, items, recs):
     """One sentence's answers written -> (done [(rid, q, u, c, changes or None, a, the record before)], dropped)."""
-    if surface == "text":
-        return _write_text(where, items)
+    if surface in STORED:
+        return _write_text(surface, where, items)
     import glossregion as GR
     u = items[0][2]
     vals = {c["j"]: dict(c["vals"]) for c in u["chunks"]}
@@ -741,14 +797,13 @@ def _write(surface, where, items, recs):
     return done, dropped
 
 
-def _write_text(where, items):
+def _write_text(surface, where, items):
     import texts
     import check_annotations as CA
-    t = texts.read_text(*_text_where(where))
-    c_ = texts.code_of(t["code"], t.get("variety"))
+    c_, gloss = _store_of(surface, where)
     L = languages.get_or_default(c_)
     u = items[0][2]
-    p = os.path.join(texts._pair_dir(c_, t["gloss"]), texts.sentence_hash(c_, t["gloss"], u["s"]) + ".json")
+    p = os.path.join(texts._pair_dir(c_, gloss), texts.sentence_hash(c_, gloss, u["s"]) + ".json")
     rec = texts._read(p) or {}
     chs = [dict(x) for x in rec.get("chunks") or ()]
     done, dropped = [], []
@@ -794,7 +849,7 @@ def take_back(surface, where, n):
         raise Refused("no such change")
     if x.get("undone"):
         raise Refused("that change was taken back already")
-    lock = pathlock.held(where) if surface != "text" else _text_lock()
+    lock = pathlock.held(where) if surface not in STORED else _text_lock()
     with lock:
         us, recs, _names = units(surface, where)
         live = {"%s#%s" % (u["key"], c["j"]): (u, c) for u in us for c in u["chunks"]}
@@ -803,8 +858,8 @@ def take_back(surface, where, n):
             raise Refused("the passage is not in the text as it was")
         if any(_norm(c["vals"].get(f)) != _norm(v) for f, v in x["after"].items()):
             raise Refused("the gloss was changed again since: it is left as it is now")
-        if surface == "text":
-            _back_text(where, u, c, x)
+        if surface in STORED:
+            _back_text(surface, where, u, c, x)
         else:
             _back_surface(surface, where, u, c, x)
         x["undone"] = time.time()
@@ -840,11 +895,10 @@ def _back_surface(surface, where, u, c, x):
     glossjob._write_record(where, doc)
 
 
-def _back_text(where, u, c, x):
+def _back_text(surface, where, u, c, x):
     import texts
-    t = texts.read_text(*_text_where(where))
-    c_ = texts.code_of(t["code"], t.get("variety"))
-    p = os.path.join(texts._pair_dir(c_, t["gloss"]), texts.sentence_hash(c_, t["gloss"], u["s"]) + ".json")
+    c_, gloss = _store_of(surface, where)
+    p = os.path.join(texts._pair_dir(c_, gloss), texts.sentence_hash(c_, gloss, u["s"]) + ".json")
     rec = texts._read(p) or {}
     chs = [dict(k) for k in rec.get("chunks") or ()]
     chs[c["j"]] = dict(x["record"])

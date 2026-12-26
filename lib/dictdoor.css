@@ -103,3 +103,8 @@
 .dd-in-sent{display:inline-block;font-size:12px;color:var(--accent,#be3455);border:1px solid currentColor;border-radius:10px;padding:0 7px;margin:2px 0}
 /* framed by a page of the app (its sheet over a text draws the way back): the app's bar is not drawn twice */
 html[data-dd-framed] .dk-bar{display:none!important}
+/* a result card's Translate and Gloss with Parseh, and what they made, under the entry's first line */
+.dd-card-x{margin:4px 0 2px}
+.dd-card-x .dd-senses{margin:4px 0;padding-inline-start:1.4em}
+.dd-card-tools{gap:6px 10px;flex-wrap:wrap;align-items:center;margin:4px 0}
+.dd-card-tools .dd-said{margin:0;flex-basis:100%}
