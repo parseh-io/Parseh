@@ -113,7 +113,7 @@ try {
     await page.reload();
     await page.waitForSelector('[data-pack-state="behind"]', {timeout: 10000});
     const why = (await page.locator('[data-pack-state="behind"]').textContent()).replace(/\s+/g, ' ');
-    assert(why.includes('the entries written by an AI model changed after the pack was built'), `the file changed: said (${why})`);
+    assert(why.includes("the written entries (an AI model's) were enlarged or changed after the pack was built"), `the file changed: said (${why})`);
     assert(/build it again/.test(why), 'with the page\'s own words for a pack that can be built again');
     const button = page.locator('button', {hasText: /^Build the practice pack again|^Build it again|^Build again/});
     assert(await button.count() >= 1 && await button.first().isVisible(), 'its build button there');

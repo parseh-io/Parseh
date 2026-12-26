@@ -370,25 +370,6 @@ _WRITTEN_POS = {"NOUN": "noun", "PROPN": "name", "VERB": "verb", "AUX": "verb", 
                 "INTJ": "intj", "PART": "particle"}
 
 
-def written_stamp(code):
-    """THE WRITTEN FILE A PACK WAS BUILT WITH (meta `written_file`): {"file": its name, "stamp": the first 16 hex of
-    the sha256 of its bytes}, or {"file": "", "stamp": ""} where the language has none.  A pack whose stamp is not the
-    file's now is behind (lib/wordjobs.py _behind): one file more, changed or taken away changes what it may teach."""
-    try:
-        import writtensource                                  # noqa: E402
-        p = writtensource.path_for(code)
-    except Exception:                                         # noqa: BLE001 -- no source: no file
-        p = None
-    if not p:
-        return {"file": "", "stamp": ""}
-    with builtins.open(p, "rb") as fh:
-        return {"file": os.path.basename(p), "stamp": hashlib.sha256(fh.read()).hexdigest()[:16]}
-
-
-def written_read(gloss):
-    """Does a build of this gloss language read the written files (a rule that uses them is on)?"""
-    return (RULE_WRITTEN_SENSES or RULE_WRITTEN_UNITS) and (gloss or "").split("-")[0] == "en"
-
 
 def written_unit(w):
     """Is this word a written head the dictionary has no entry for (RULE_WRITTEN_UNITS)?"""
@@ -4489,39 +4470,43 @@ class _Builder:
 
     # -- a0.8.7, lane written-use: the written database's entries (RULE_WRITTEN_SENSES)
     def written_table(self):
-        """{folded head: [entry rows]} of the language's written database, read once a build; {} where the rule is
-        off, the pair is not glossed in English, its dictionary is not written in English, or there is no file."""
+        """{folded head: [entry rows]} of the pair's written file (lib/writtensource.py: the file is the whole
+        declaration, its gloss language in its name), read once a build; {} where the rule is off or the pair has no
+        file.  The pack records the file's stamp (has.written: digest, rows), so a larger file shipped later makes
+        the pack behind (wordjobs._written_behind) and the next build takes it in."""
         got = getattr(self, "_written", None)
         if got is not None:
             return got
         self._written = {}
-        if not written_read(self.G.code) or not self.dict or (dict(self.dict.execute(
-                "SELECT key, value FROM meta")).get("senses_lang") or "en").strip().lower() != self.G.code:
+        if not (RULE_WRITTEN_SENSES or RULE_WRITTEN_UNITS):
             return self._written
         try:
             import writtensource                              # noqa: E402
-            import owndict                                    # noqa: E402
         except Exception:                                     # noqa: BLE001 -- a help, never a fault
             return self._written
-        if not writtensource.path_for(self.L.code):
+        x = writtensource.source(self.L.code, self.G.code)
+        c = writtensource.connection(self.L.code, self.G.code)
+        if not x or c is None:
             return self._written
-        c = writtensource.connection(self.L.code)
+        code = self.L.code.split("-")[0]
         kinds = {}
-        for r in writtensource.rows(self.L.code):
+        for r in writtensource.rows(self.L.code, self.G.code):
             kinds.setdefault(r["head"], r.get("kind") or "word")
         for eid, word, pos in c.execute("SELECT id, word, pos FROM entry ORDER BY id"):
             rows = c.execute("SELECT gloss, labels, gov, id FROM sense WHERE entry_id = ? ORDER BY n", (eid,)).fetchall()
             for gloss, labels, gov, sid in rows:
                 ex = c.execute("SELECT text, ref, trans FROM example WHERE sense_id = ? ORDER BY n LIMIT 1",
                                (sid,)).fetchone()
-                self._written.setdefault(owndict.fold(word, self.L.code), []).append(
-                    {"wid": "%s.written:%d" % (self.L.code, eid), "head": word, "pos": pos or "", "meaning": gloss,
+                self._written.setdefault(writtensource.fold(word, self.L.code), []).append(
+                    {"wid": "%s.%s:%d" % (code, x["key"], eid), "head": word, "pos": pos or "", "meaning": gloss,
                      "kind": kinds.get(word, ""),
                      "note": gov or "", "labels": labels or "[]",
                      "example": json.dumps({"text": ex[0], "ref": ex[1], "trans": ex[2]}, ensure_ascii=False)
                      if ex else ""})
-        self.has["written"] = {"source": writtensource.record().get("name") or "", "entries": c.execute(
-            "SELECT COUNT(*) FROM entry").fetchone()[0]}
+        st = writtensource.stamp(self.L.code, self.G.code) or {}
+        self.has["written"] = {"source": x.get("name") or "", "key": x["key"],
+                               "entries": c.execute("SELECT COUNT(*) FROM entry").fetchone()[0],
+                               "rows": st.get("rows", 0), "digest": st.get("digest", "")}
         return self._written
 
     def written_heads(self, entries, by_head):
@@ -4552,8 +4537,8 @@ class _Builder:
             self.has["written"]["heads_offered"] = n
 
     def written_of(self, w):
-        import owndict                                        # noqa: E402
-        return self.written_table().get(owndict.fold(w.key, self.L.code), []) if self.written_table() else []
+        import writtensource                                  # noqa: E402
+        return self.written_table().get(writtensource.fold(w.key, self.L.code), []) if self.written_table() else []
 
     def written_senses(self, w, named=()):
         """([(line, text)], {line: wid}): the word's written entries as `find` reads a dictionary's lines, numbered
@@ -6692,6 +6677,7 @@ class _Builder:
         rows_register = []
         rows_meaning, rows_entry = [], []
         rows_wentry, rows_wmeaning = [], []
+        self.written_table()             # read once, and its stamp recorded, whatever the words reach
         self.trans_of = {}
         # WHAT THE PACK ENDED UP WITH, not what was installed: a dictionary's example table is there
         # whatever the gloss, a pivot table may be empty, and a topic source may name no word of
@@ -8833,9 +8819,7 @@ class _Builder:
                 (("model", json.dumps(self.model_meta_final(), ensure_ascii=False, sort_keys=True)),)
                 if getattr(self, "model_meta", None) is not None else ()) + (
                 (("bridge", json.dumps(self.bridge_meta, ensure_ascii=False, sort_keys=True)),)
-                if self.through_english() else ()) + (
-                (("written_file", json.dumps(written_stamp(self.L.code), sort_keys=True)),)
-                if written_read(self.G.code) else ()):
+                if self.through_english() else ()):
             o.execute("INSERT OR REPLACE INTO meta VALUES (?,?)", (k, v))
 
 

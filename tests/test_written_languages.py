@@ -6,8 +6,8 @@
 One mechanism, no language named in the code: a language gains the written meanings by its file alone.
 - THE REAL FILES of Arabic, Turkish, Hindi and Japanese (data/written/<code>-en.written.tsv, copied whole into the
   tree): a small build of sentences written for the test, where the dictionary lacks the meaning a real entry gives.
-- A LANGUAGE WITH NO FILE: its pack is the same with the rule on and off, table by table and row by row; the meta
-  differs only by `written_file`, which records that there was none (so a file that comes later asks for a rebuild).
+- A LANGUAGE WITH NO FILE: its pack is the same with the rules on and off, table by table, row by row and in its
+  meta (a file that comes later still asks for a rebuild: wordjobs._written_behind, tests/test_written_words.py).
 - A MADE-UP FILE for German and Chinese, which ship none: the same build gains the meaning from the file alone.
 Built in a temporary tree (tests/test_wordpack.py's Tree): nothing downloaded, no real corpus read.
 """
@@ -89,7 +89,7 @@ class EveryLanguage(Tree):
             "WHERE m.key = ?", (key,))}
 
     def built(self, code, rule):
-        with patch.object(wordpack, "RULE_WRITTEN_SENSES", rule):
+        with patch.object(wordpack, "RULE_WRITTEN_SENSES", rule), patch.object(wordpack, "RULE_WRITTEN_UNITS", rule):
             return self.build(code, "en")
 
     def earned(self, code, head, want):
@@ -99,7 +99,7 @@ class EveryLanguage(Tree):
         got = self.written(c, key[0])
         self.assertTrue(any(k == "written" and want in t for t, k in got.items()), (code, head, got))
         self.assertTrue(c.execute("SELECT COUNT(*) FROM wmeaning WHERE key = ?", key).fetchone()[0], (code, got))
-        self.assertTrue(json.loads(dict(c.execute("SELECT key, value FROM meta"))["written_file"])["stamp"])
+        self.assertTrue(json.loads(dict(c.execute("SELECT key, value FROM meta"))["has"])["written"]["digest"])
         c.close()
         c = self.built(code, False)
         self.assertNotIn("written", self.written(c, key[0]).values(), (code, "the rule off"))
@@ -136,8 +136,6 @@ class EveryLanguage(Tree):
         off_meta, off = dump(self.built(code, False))
         on_meta, on = dump(self.built(code, True))
         self.assertEqual(on, off)
-        self.assertEqual(json.loads(on_meta.pop("written_file")), {"file": "", "stamp": ""})
-        self.assertNotIn("written_file", off_meta)
         self.assertEqual(on_meta, off_meta)
 
 

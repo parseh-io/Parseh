@@ -44,7 +44,7 @@ class WrittenSection(unittest.TestCase):
     def test_a_source_of_its_own_after_the_bilingual_with_its_credit_whole(self):
         ss = dictdoor.sources("fa")
         ids = [s["id"] for s in ss]
-        self.assertEqual(ids[-2:], ["fa.bilingual", "fa.written"])
+        self.assertEqual(ids[-2:], ["fa.bilingual", "fa.written-en"])
         w = ss[-1]
         self.assertEqual(w["name"], "Written entries (AI model)")
         self.assertEqual(w["by"], writtensource.credit()["by"])          # never shortened
@@ -56,28 +56,28 @@ class WrittenSection(unittest.TestCase):
         for new in (False, True):
             r = self.search("fa", "دست", new)
             order = [g["source"] for g in r["groups"] if g["entries"]]
-            self.assertIn("fa.written", order, new)
-            self.assertLess(order.index("fa.bilingual"), order.index("fa.written"), new)
-            g = next(g for g in r["groups"] if g["source"] == "fa.written")
+            self.assertIn("fa.written-en", order, new)
+            self.assertLess(order.index("fa.bilingual"), order.index("fa.written-en"), new)
+            g = next(g for g in r["groups"] if g["source"] == "fa.written-en")
             self.assertEqual([e["headword"] for e in g["entries"]], ["دست"], new)
             self.assertIn("دست زدن", [u["headword"] for u in g["units"]], new)
 
     def test_a_head_only_it_has(self):
         r = self.search("fa", "دست زدن")
-        self.assertEqual([g["source"] for g in r["groups"] if g["entries"]], ["fa.written"])
+        self.assertEqual([g["source"] for g in r["groups"] if g["entries"]], ["fa.written-en"])
 
     def test_a_language_with_no_file_shows_nothing_of_it(self):
-        self.assertNotIn("it.written", [s["id"] for s in dictdoor.sources("it")])
+        self.assertNotIn("it.written-en", [s["id"] for s in dictdoor.sources("it")])
         r = self.search("it", "casa")
         self.assertFalse([g for g in r["groups"] if "written" in g["source"]])
         self.assertNotIn("Written entries", json.dumps(r, ensure_ascii=False))
 
     def test_its_entry_page_explained_in_english_its_example_a_persons_translation(self):
-        g = next(g for g in self.search("fa", "دست")["groups"] if g["source"] == "fa.written")
+        g = next(g for g in self.search("fa", "دست")["groups"] if g["source"] == "fa.written-en")
         eid = g["entries"][0]["id"]
-        self.assertTrue(eid.startswith("fa.written:"), eid)
+        self.assertTrue(eid.startswith("fa.written-en:"), eid)
         e = dictdoor.entry("fa", eid, to="en")
-        self.assertEqual((e["explained_in"], e["trans_by"], e["source"]["id"]), ("en", "person", "fa.written"))
+        self.assertEqual((e["explained_in"], e["trans_by"], e["source"]["id"]), ("en", "person", "fa.written-en"))
         self.assertEqual(e["source"]["by"], writtensource.credit()["by"])
         self.assertEqual([(s["key"], s["lang"]) for s in e["sentences"]], [("s0", "en"), ("s0.e0", "fa")])
         # a reader of English: only the Persian example is to translate and gloss; a reader of Italian: both
