@@ -9,11 +9,9 @@ import html
 import json
 import os
 import re
-import sys
 import unittest
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-sys.path.insert(0, os.path.join(ROOT, "lib"))
 # as tests/app_frame.mjs, and "this computer" (false on a device), which "this computer or device" is not
 BAD = re.compile(r"\b(the computer|on a computer|needs the computer|this computer(?! or device)|phones?)\b", re.I)
 # the one true line the owner kept (2026-12-24), as app_frame.mjs's KEPT: that model is fetched on a computer only
