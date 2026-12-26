@@ -130,7 +130,7 @@ async function takeBack(page, what) {
                              null, {timeout: 15000});
   const said = await page.locator('.pr-box li .pr-said').count() ? await page.textContent('.pr-box li .pr-said') : '';
   assert(!said, what + ': taken back without a fault' + (said ? ': ' + said : ''));
-  assert(true, what + ': Take back pressed, the list is empty');
+  assert(await page.locator('.pr-box li button').count() === 0, what + ': Take back pressed, the list is empty');
 }
 try {
   console.log('a) the reader');

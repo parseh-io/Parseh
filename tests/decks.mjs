@@ -2985,7 +2985,8 @@ async function endToEnd(browser) {
            'the Persian chip: “Download 1 shown”');
     await page.click('.parseh-langs .chip[data-pick="it"]');
     await dlShows('Download 2 shown');
-    assert(true, 'the Italian chip: “Download 2 shown”');
+    assert(await page.locator('#btn-download-shown').getAttribute('title') === 'Download the 2 documents shown',
+           'the Italian chip: “Download 2 shown”');
     const shownIds = await page.locator('#cards .card:not([hidden])').evaluateAll(cs => cs.map(c => c.dataset.id));
     // the .md shape, from the menu the button now opens
     await page.click('#btn-download-shown');

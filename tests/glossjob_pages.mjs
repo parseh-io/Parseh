@@ -384,7 +384,7 @@ async function playerPart() {
     await until(page, async () => await page.isVisible('#rgowngoon') || /^Done/.test(await page.textContent('#rgownline')), 'stopped');
     if (await page.isVisible('#rgowngoon')) {
       await shot(page, PN + '-stopped');
-      assert(true, 'the video\'s job stopped, "go on" offered');
+      assert(await page.isEnabled('#rgowngoon') && !(await page.isVisible('#rgownstop')), 'the video\'s job stopped, "go on" offered');
       // the page opened again finds it
       await page.goto(BASE + '/youtube/v/' + VIDEO + '/');
       await page.waitForSelector('#segs .seg');
@@ -425,7 +425,8 @@ async function playerPart() {
       await p.click('#rgwayown');
     }
     await shot(p, name + (vis ? '-panel' : ''));
-    assert(true, `${name}: ${vis ? 'the panel with Parseh itself' : 'no "gloss a stretch" here (the phone\'s form writes nothing)'}`);
+    assert(vis ? await p.isVisible('#rgwayrow') : !(await p.isVisible('#rgwayrow')),
+           `${name}: ${vis ? 'the panel with Parseh itself' : 'no "gloss a stretch" here (the phone\'s form writes nothing)'}`);
     await p.context().close();
   }
 }
@@ -500,7 +501,7 @@ async function addBookPart() {
   await page.waitForURL(/\/reader\/(#parseh-gloss)?$/, {timeout: 120000})
     .catch(async e => { throw Error(e.message + ' -- the page said: ' + await page.textContent('#eresult')); });
   const reader = page.url().replace(/#.*$/, '');
-  assert(true, 'drafted, the reader opened: ' + reader);
+  assert(await page.locator('#reader, .reader, main').count() > 0 && /\/reader\/$/.test(reader), 'drafted, the reader opened: ' + reader);
   await page.waitForSelector('#rgownrow:not([hidden])', {timeout: 30000}).catch(async e => {
     throw Error(e.message + ' -- ' + JSON.stringify(await page.evaluate(() => ({on: typeof RGOWN === 'object' && RGOWN.on,
       rgn: !!document.querySelector('#rgn'), shown: !!(document.querySelector('#rgn') || {}).offsetParent,
@@ -720,7 +721,7 @@ async function vocabListCheck(page, open, name) {
     const x = document.querySelector('.vocab-wrap .vr .vr-pchoice, .vocab-wrap .vr .vr-pchnone');
     return {kind: x.className, text: x.innerText, row: x.closest('.vr').querySelector('.vr-go').innerText};
   });
-  assert(true, `${name}: pressed, for «${said.row.replace(/\n/g, ' ')}» it says: ${said.text.replace(/\n/g, ' / ').slice(0, 200)}`);
+  assert(/vr-pch(oice|none)/.test(said.kind) && said.text.trim().length > 0, `${name}: pressed, for «${said.row.replace(/\n/g, ' ')}» it says: ${said.text.replace(/\n/g, ' / ').slice(0, 200)}`);
   await shot(page, name);
   return said;
 }
