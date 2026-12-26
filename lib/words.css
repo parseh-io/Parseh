@@ -145,6 +145,9 @@ html[data-mode=mobile] .wd-also{display:inline-flex;align-items:center;min-heigh
    them, so that in a dark theme the sheet is dark too (parseh.css's --card is not on this page) */
 body[data-page=words-study] :is(.wd-sheet-back,.wd-toast,.wd-line-pop,.wd-sound-switch,.wd-wt-change,.wd-widen,.wd-earlier){--card:var(--sheet-bg);--bg:var(--sheet-bg);--dim:var(--graytx);
   --rule:var(--rulec)}
+/* the dictionary's block after an answer and in a tapped word's cloud: its rules in the page's own colour too (the
+   light one's drew a near-white frame in the dark theme) */
+body[data-page=words-study] :is(.wd-dicts-after,.wd-cloud){--rule:var(--rulec)}
 
 /* the study page: the hint, under the exercise */
 /* a harder word of the sentence, tapped for its meaning (words.js markHelp): one word in the sentence's own run */

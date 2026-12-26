@@ -49,6 +49,29 @@ class TheEntry(unittest.TestCase):
         self.assertLess(h.index("a paid position"), h.index('data-wd-dl-mark="this"'))
 
 
+class AWordTheyBrought(unittest.TestCase):
+    """No dictionary has it: said once, and its meaning's line says only where the meaning comes from."""
+
+    def said(self, this):
+        v = dict(view([], [WROTE]), word_written=True,
+                 notin=[{"shown": "certainly", "n": 4, "this": this, "pics": [], "written": True}])
+        return wordspage.dictionary_html(v, "fa", "en", page=not this)
+
+    def test_not_in_the_dictionary_is_said_once(self):
+        for this in (True, False):
+            h = self.said(this)
+            self.assertEqual(h.count("Not in the dictionary:"), 1, h)
+            self.assertNotIn("also taught", h)
+        self.assertIn("Its meaning, &ldquo;certainly&rdquo;, comes from 4 translated sentences, and a written entry "
+                      "(AI model) names it.", self.said(False))
+        self.assertIn("This card&rsquo;s meaning, &ldquo;certainly&rdquo;, comes from", self.said(True))
+
+    def test_a_dictionary_s_word_is_said_as_before(self):
+        v = dict(view([DICT], [WROTE]), notin=[{"shown": "job", "n": 5, "this": False, "pics": [], "written": True}])
+        self.assertIn("Not in the dictionary: &ldquo;job&rdquo;, also taught, comes from 5 translated sentences",
+                      wordspage.dictionary_html(v, "fa", "en"))
+
+
 class ThePairPage(unittest.TestCase):
     def test_it_says_how_many_words_they_brought(self):
         has = {"written": {"units": {"word": 1530, "compound-verb": 282, "phrase": 1}}}

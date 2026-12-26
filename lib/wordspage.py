@@ -1526,13 +1526,14 @@ def dictionary_html(v, code, gloss, page=False, shown=DICT_SHOWN, studio_base="/
              '<h3 class="wd-dicts-head">In the dictionary</h3>']
     if v.get("word_written"):
         parts.append('<p class="wd-dicts-notin" data-wd-dicts-word-written>Not in the dictionary: this word comes from '
-                     'the written entries (an AI model&rsquo;s, checked by another) &mdash; not a published '
-                     'dictionary.</p>')
+                     'the written entries (an AI model&rsquo;s, checked by another).</p>')
+    # (a word they brought is said to be in no dictionary once, above: its meanings then say only where they come from)
+    said_not = "" if v.get("word_written") else "Not in the dictionary: "
     for x in v["notin"]:
-        parts.append('<p class="wd-dicts-notin%s" data-wd-dicts-notin>Not in the dictionary: %s comes from %s.</p>'
-                     % (" wd-dl-this" if x["this"] else "",
-                        "this card&rsquo;s meaning, &ldquo;%s&rdquo;," % esc(x["shown"]) if x["this"] else
-                        "&ldquo;%s&rdquo;, also taught," % esc(x["shown"]),
+        whose = ("this card&rsquo;s meaning, &ldquo;%s&rdquo;," if x["this"] else
+                 "its meaning, &ldquo;%s&rdquo;," if not said_not else "&ldquo;%s&rdquo;, also taught,") % esc(x["shown"])
+        parts.append('<p class="wd-dicts-notin%s" data-wd-dicts-notin>%s%s comes from %s.</p>'
+                     % (" wd-dl-this" if x["this"] else "", said_not, whose if said_not else whose[0].upper() + whose[1:],
                         ("%d translated sentence%s" % (x["n"], "" if x["n"] == 1 else "s") if x["n"] else
                          "the translated sentences") + (", and a written entry (AI model) names it" if x.get("written")
                                                         else "")))

@@ -63,7 +63,7 @@ async function pages(page, at, base) {
   await page.goto(`${base}/words/fa-en/word/${encodeURIComponent(KEY)}`);
   await page.waitForSelector('[data-wd-dicts]');
   const word = (await page.locator('[data-wd-dicts-word-written]').textContent()).replace(/\s+/g, ' ');
-  eq(word, 'Not in the dictionary: this word comes from the written entries (an AI model’s, checked by another) — not a published dictionary.',
+  eq(word, 'Not in the dictionary: this word comes from the written entries (an AI model’s, checked by another).',
      `${at}: ${KEY}'s page says the word comes from the written entries`);
   const notin = (await page.locator('[data-wd-dicts-notin]').allTextContents()).map(x => x.replace(/\s+/g, ' '));
   assert(notin.some(x => /“certainly”.*a written entry \(AI model\) names it/.test(x)), `${at}: its meaning credited (${JSON.stringify(notin)})`);
@@ -96,6 +96,11 @@ try {
     console.log(`\n== ${at}`);
     const ctx = await browser.newContext({viewport: {width: 1280, height: 800}, colorScheme: theme});
     await ctx.addInitScript(t => { try { localStorage.setItem('parseh_theme', t); } catch (e) {} }, theme);
+    // the theme is the server's too (lib/prefs.js): what the pass before left there would win over localStorage
+    const kept = await fetch(srv.base + '/__prefs', {method: 'POST', headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify({by: 'words_written', settings: {parseh_theme: {v: theme, at: Math.floor(Date.now() / 1000) + 5}}})});
+    assert(kept.ok, `${at}: the theme kept on the server`);
+    await kept.body?.cancel();
     const page = await ctx.newPage();
     watch(page, at);
     await pages(page, at, srv.base);
