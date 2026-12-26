@@ -5719,11 +5719,14 @@ function placeCloud(target, again) {
   // fault 1: at 1280x900 the filled cloud kept to the 200px above the
   // first chunk, its panel cut, and the machine's reading at the panel's
   // end, with its translator's name, never showed)
-  if (again && least <= (was ? down : up) &&
-      (chh <= (was ? down : up) || chh > (was ? up : down))) below = was;
+  // -- nor where neither side holds it and the other has more than twice the room (a0.8.7: a panel with its units,
+  // the other lookup and the written entries is longer than both, and over the page's first lines it kept to a slit
+  // of 150px above the word with 600 free under it)
+  const own = was ? down : up, other = was ? up : down;
+  if (again && least <= own && (chh <= own || (chh > other && other <= 2 * own))) below = was;
   else if (chh <= up) below = false;
   else if (chh <= down) below = true;
-  else if (least <= up) below = false;
+  else if (least <= up && down <= 2 * up) below = false;
   else if (least <= down) below = true;
   else below = down > up;
   const room = below ? down : up;
@@ -5732,6 +5735,7 @@ function placeCloud(target, again) {
     panel.style.maxHeight = Math.max(Math.min(PANEL_LEAST / 2, h), h - (chh - room)) + 'px';
     chh = cloud.offsetHeight;
   }
+  else if (least <= up) below = false;
   // a window too short for it on either side: inside the window, over the
   // chunk, rather than beside the chunk and out of reach
   const top = Math.max(8, Math.min(below ? r.bottom + 10 : r.top - chh - 10, vh - chh - 8));
