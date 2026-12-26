@@ -713,7 +713,10 @@ def _voiced(code, key, kind, x, c, lemma):
 
 _COMMON_EN = {"used", "with", "that", "this", "from", "which", "word", "form", "given", "name", "male", "female",
               "person", "thing", "something", "someone", "having", "being", "made", "make", "also", "other", "into",
-              "without", "about", "more", "most", "like", "kind", "sort", "part", "state", "quality", "relating"}
+              "without", "about", "more", "most", "like", "kind", "sort", "part", "state", "quality", "relating",
+              "the", "and", "for", "one", "any", "who", "its", "his", "her", "not", "but", "are", "was", "has", "had",
+              "all", "can", "out", "way", "use", "act", "get", "put", "set", "see", "him", "she", "you", "our", "may",
+              "too", "two", "own", "new", "old", "per", "via", "etc", "bit", "lot"}
 
 
 def _meaning_stems(engine, head):
@@ -721,13 +724,13 @@ def _meaning_stems(engine, head):
         rows = engine.execute("SELECT sense FROM entry WHERE headword = ?", (head,)).fetchall()
     except sqlite3.Error:
         return set()
-    words = re.findall(r"[a-z]{4,}", " ".join((r[0] or "") for r in rows).lower())
+    words = re.findall(r"[a-z]{3,}", " ".join((r[0] or "") for r in rows).lower())
     return {w[:4] for w in words if w not in _COMMON_EN}
 
 
 def _same_meaning(engine, form, lemma):
     """M28: do the bilingual dictionary's senses of the form and of the lemma share a word (its first four letters,
-    a word of four or more, the commonest of the senses' own words aside)?  چیزی "something" and چیز "thing,
+    a word of three or more, the commonest of the senses' own words aside: کلیدی and کلید share key)?  چیزی "something" and چیز "thing,
     something" share none by that (both common), so "something" counts only where it is all the form says."""
     a, b = _meaning_stems(engine, form), _meaning_stems(engine, lemma)
     if not a:
@@ -740,7 +743,7 @@ def _same_meaning(engine, form, lemma):
             lrows = engine.execute("SELECT sense FROM entry WHERE headword = ?", (lemma,)).fetchall()
         except sqlite3.Error:
             lrows = []
-        lw = set(re.findall(r"[a-z]{4,}", " ".join((r[0] or "") for r in lrows).lower()))
+        lw = set(re.findall(r"[a-z]{3,}", " ".join((r[0] or "") for r in lrows).lower()))
         return bool(alone and all(t and set(t.split()) <= lw for t in alone))
     return bool(a & b)
 

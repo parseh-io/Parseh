@@ -1588,7 +1588,7 @@ class AWordOfTheBilingualThatMeansItsLemma(Own):
         self.addCleanup(p.stop)
         resolve._LEMMAS.clear()
         w = owndict.Writer(owndict.path_for("fa.wiktionary"), "fa")
-        for word, pos in (("چیز", "noun"), ("کم", "adj"), ("معلم", "noun"), ("جهان", "noun")):
+        for word, pos in (("چیز", "noun"), ("کم", "adj"), ("معلم", "noun"), ("جهان", "noun"), ("کلید", "noun")):
             w.add({"word": word, "pos": pos, "senses": [sense("معنی.")]})
         w.close({"name": "Persian Wiktionary", "rules": "2", "language": "fa"})
         self.engine = sqlite3.connect(":memory:")
@@ -1598,7 +1598,9 @@ class AWordOfTheBilingualThatMeansItsLemma(Own):
             "INSERT INTO entry VALUES (1, 'چیزی', 'pron', 'something'), (2, 'چیز', 'noun', 'thing\nmatter\nsomething'),"
             " (3, 'کمان', 'noun', 'bow\narch\narc'), (4, 'کم', 'adj', 'few, little\nscarce, rare, lacking'),"
             " (5, 'معلمی', 'noun', 'tutorship\nteaching'), (6, 'معلم', 'noun', 'teacher'),"
-            " (7, 'جهانی', 'adj', 'a male or female given name'), (8, 'جهان', 'noun', 'world\na male given name');")
+            " (7, 'جهانی', 'adj', 'a male or female given name'), (8, 'جهان', 'noun', 'world\na male given name'),"
+            " (9, 'کلیدی', 'adj', 'key (important, critical)'), (10, 'کلید', 'noun', 'key\nclef'),"
+            " (11, 'کمی', 'adv', 'a bit, the one'), (12, 'کمک', 'noun', 'help, the one');")
         own = [s for s in resolve._sources("fa", None) if s[1] == "own"]
         q = mock.patch.object(resolve, "_sources", side_effect=lambda code, sources: [
             s for s in [("fa", "engine", None, self.engine)] + own if sources is None or s[0] in sources])
@@ -1615,10 +1617,12 @@ class AWordOfTheBilingualThatMeansItsLemma(Own):
     def test_a_word_that_means_its_lemma(self):
         self.assertEqual(self.heads("چیزی", ["چیز"])[:1], ["چیز"])
         self.assertEqual(self.heads("معلمی", ["معلم"])[:1], ["معلم"])
+        self.assertEqual(self.heads("کلیدی", ["کلید"])[:1], ["کلید"])       # a word of three letters, key
 
     def test_a_word_that_does_not(self):
         self.assertEqual(self.heads("کمان", ["کم"]), [])
         self.assertEqual(self.heads("جهانی", ["جهان"]), [])      # a given name is no meaning shared
+        self.assertEqual(self.heads("کمی", ["کم"]), [])          # nor the commonest words (bit, the, one)
 
 
 class PersianTypedWithTheArabicLetters(Own):
