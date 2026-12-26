@@ -359,6 +359,8 @@ def search(code, q):
         return found[form]
 
     as_written = entries_of(q)
+    # the words a dictionary holds as written: the endings are guessed in another only where they land on one of them
+    known = {od.fold(e["headword"], code) for e in as_written if e.get("via") == ""}
     out["tried"].append("as written")
     resolved = _resolved(code)
     all_units = od.units(code, q, **BILINGUAL)
@@ -399,6 +401,8 @@ def search(code, q):
                     out["tried"].append(name)
                 found_at = None
                 for form, how, depth in routes_of(name, get):
+                    if name == "endings" and known and od.fold(form, code) not in known:
+                        continue        # a guess off a word another dictionary holds as written (the resolver's M40)
                     if found_at is not None and depth > found_at:
                         break           # the fewest endings taken off that find anything, as the readers' look-up
                     n = len(g["entries"])

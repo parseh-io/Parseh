@@ -84,6 +84,17 @@ class BilingualSection(unittest.TestCase):
                 g = dict(self.groups(self.search("fa", "آوردم", new)))
                 self.assertEqual(g.get("fa.bilingual"), [("آوردن", "form")])
 
+    def test_no_ending_guessed_off_a_word_another_dictionary_holds_as_written(self):
+        # the established lookup's endings way (TEMPORARY, the door's): on the real fa.own.wiktionary it took the
+        # infinitive's ن off as the copula ending (شدن -> شد "to fasten", ساختن -> ساخ, a Kassite god) while the
+        # bilingual dictionary holds شدن as written -- the new lookup's rule (M40): a guess in another dictionary is
+        # kept only where it lands on a word the knowing dictionaries reached, written exactly so
+        land = lambda code, q: [("کتاب", "the copula ending ن taken off", 1)]
+        with mock.patch.object(dictdoor, "_ending_routes", land):
+            self.assertEqual(self.groups(self.search("fa", "شدن", False)), [("fa.bilingual", [("شدن", "")])])
+            self.assertEqual(dict(self.groups(self.search("fa", "کتابن", False))).get("fa.wiktionary"),
+                             [("کتاب", "lemma")], "where no dictionary holds the word as written, the endings still answer")
+
     def test_its_entry_page(self):
         r = self.search("fa", "شدن", False)
         e = dictdoor.entry("fa", r["groups"][-1]["entries"][0]["id"])
