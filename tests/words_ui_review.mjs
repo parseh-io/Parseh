@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 import { chromium, webkit } from 'npm:playwright-core@1.52.0';
 import { launch as firefoxLaunch } from './lib/firefox_webdriver.mjs';
+import { checks, still, until } from './lib/check.mjs';
+import { startServer } from './lib/server.mjs';
 // Run: CHROME_BIN=/path/to/chrome PARSEH_PYTHON=/path/to/python3 deno run --allow-all tests/words_ui_review.mjs
 //      ENGINES=chromium,firefox,webkit for the layout part (default: chromium and firefox, and webkit where
 //      PLAYWRIGHT_BROWSERS_PATH holds Playwright's WebKit -- the line says so when it does not)
@@ -37,38 +39,37 @@ const PY = Deno.env.get('PARSEH_PYTHON') || 'python3';
 const SHOTS = Deno.env.get('WORDS_SHOTS') || '';
 const ONLY = (Deno.env.get('ONLY') || '').split(',').filter(Boolean);
 const want = k => !ONLY.length || ONLY.includes(k);
-const TMP = await Deno.makeTempDir({prefix: 'parseh-words-ui-'});
+let TMP = '';   // the launcher's tree, once built
 const td = new TextDecoder();
 const ANDROID = 'Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/151.0.0.0 Mobile Safari/537.36';
-let passed = 0;
-const failures = [], errors = [];
-const sleep = ms => new Promise(r => setTimeout(r, ms));
-// a check that fails is written down and the step goes on (only a thrown error ends a step)
+const errors = [];
+// a check that fails is written down and the step goes on (only a thrown error ends a step): the toolbox's soft
+// check, each failure named with its section
+const T = checks('words_ui_review');
 let CUR = '';
-function failed(m) { failures.push(CUR + ' -- ' + m); console.log('  !! FAIL: ' + m.split('\n').join('\n     ')); }
-const assert = (v, m) => { if (!v) return failed(m); passed++; console.log('  ok', m); };
-const eq = (a, b, m) => {
-  if (JSON.stringify(a) !== JSON.stringify(b)) return failed(`${m}\n     got  ${JSON.stringify(a)}\n     want ${JSON.stringify(b)}`);
-  passed++; console.log('  ok', m);
+const soft = (v, m) => { if (v) T.check(!!v, m); else T.failed(CUR + ' -- ' + m); };
+const softEq = (a, b, m) => {
+  const ok = JSON.stringify(a) === JSON.stringify(b);
+  if (ok) T.check(ok, m); else T.failed(`${CUR} -- ${m}\n     got  ${JSON.stringify(a)}\n     want ${JSON.stringify(b)}`);
 };
 async function section(name, fn) {
   CUR = name;
   try { await fn(); } catch (e) {
-    const said = String(e && e.message || e).split('\n').slice(0, 6).join('\n     ');
-    failures.push(name + ' -- ' + said);
-    console.log('  !! ' + said);
+    T.failed(name + ' -- ' + String(e && e.message || e).split('\n').slice(0, 6).join('\n     '));
   }
 }
+// the page laid out: the place and width of what is drawn, stood still (fonts in, sheets and scrolls ended)
+const LAID = `return [...document.querySelectorAll('main *, header *, .wd-sheet *')].filter(e => e.getClientRects().length).slice(0, 600)
+  .map(e => { const r = e.getBoundingClientRect(); return Math.round(r.top) + ':' + Math.round(r.left) + ':' + Math.round(r.width); }).join(',');`;
+const laidOut = (read, what) => still(read, what + ' laid out', {quiet: 300, ms: 15000});
+const pageLaid = (page, what) => laidOut(() => page.evaluate(new Function(LAID)), what);
 async function run(args) {
   const o = await new Deno.Command(PY, {args, cwd: root, stdout: 'piped', stderr: 'piped'}).output();
   return {code: o.code, out: td.decode(o.stdout), err: td.decode(o.stderr)};
 }
-function freePort() { const l = Deno.listen({hostname: '127.0.0.1', port: 0}); const p = l.addr.port; l.close(); return p; }
 const OWN = 'import sys,hashlib;sys.path.insert(0,"tests");import configguard;s=configguard.snapshot();print(hashlib.sha1(repr(sorted(s.items())).encode()).hexdigest())';
 const configBefore = (await run(['-c', OWN])).out;
 
-const built = await run(['tests/words_list_harness.py', 'build', TMP]);
-if (built.code) throw Error('the tree could not be built:\n' + built.err + built.out);
 // two sets of long names holding three studied words; a word answered once and one answered five times (A4)
 const PREP = String.raw`
 import glob, json, os, sys
@@ -93,9 +94,7 @@ for f, j in (one, five):
     wordstore._write_json(f, j)
 print(json.dumps({'sets': [a, b], 'in_sets': studied[0][1]['head'], 'one': one[1]['head'], 'five': five[1]['head']}))
 `;
-const prep = await run(['-c', PREP, TMP]);
-if (prep.code) throw Error('the sets could not be made:\n' + prep.err);
-const MADE = JSON.parse(prep.out.trim().split('\n').pop());
+let MADE = null;
 
 // the hub, with as many made-up partners as partners.json says at each question (wordlist._partners)
 const SERVE = String.raw`
@@ -121,18 +120,19 @@ const NAMES = ['Pixel 8', 'the kitchen tablet', 'the office laptop'];
 async function partners(n) {
   await Deno.writeTextFile(`${TMP}/partners.json`, JSON.stringify(NAMES.slice(0, n).map((x, k) => ({id: '0123456789abcde' + k, name: x}))));
 }
-await partners(0);
-const log = [];
-const PORT = freePort();
-const hub = new Deno.Command(PY, {args: ['-c', SERVE, TMP, String(PORT), root], cwd: root, stdout: 'piped', stderr: 'piped'}).spawn();
-(async () => { for await (const c of hub.stdout.pipeThrough(new TextDecoderStream())) log.push(c); })();
-(async () => { for await (const c of hub.stderr.pipeThrough(new TextDecoderStream())) log.push(c); })();
-const B = `http://127.0.0.1:${PORT}`;
-for (const t = Date.now();;) {
-  try { const r = await fetch(B + '/__activity'); await r.body?.cancel(); if (r.ok) break; } catch (_) {}
-  if (Date.now() - t > 90000) throw Error('the hub did not start:\n' + log.join(''));
-  await sleep(250);
-}
+// the hub: the inline program over the launcher's tree, which the suite builds before the start (the Italian
+// pack, the sets, no partner)
+const hub = await startServer({program: SERVE, args: ['{tree}', '{port}', root], ready: '/__activity', ms: 90000,
+  build: async tree => {
+    TMP = tree;
+    const built = await run(['tests/words_list_harness.py', 'build', TMP]);
+    if (built.code) throw Error('the tree could not be built:\n' + built.err + built.out);
+    const prep = await run(['-c', PREP, TMP]);
+    if (prep.code) throw Error('the sets could not be made:\n' + prep.err);
+    MADE = JSON.parse(prep.out.trim().split('\n').pop());
+    await partners(0);
+  }});
+const B = hub.base;
 const post = async (path, body) => (await fetch(B + path, {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify(body)})).json();
 const get = async path => (await fetch(B + path)).json();
 // one word forgotten (B2)
@@ -152,7 +152,7 @@ const PAGE_IN = `return {wide: document.scrollingElement.scrollWidth, client: do
 const CLOSE = `const x = [...document.querySelectorAll('.wd-sheet .wd-x, [role=dialog] .wd-x')].find(e => e.getClientRects().length);
   if (x) x.click(); else document.dispatchEvent(new KeyboardEvent('keydown', {key: 'Escape', bubbles: true})); return true;`;
 const click = sel => `const e = document.querySelector(${JSON.stringify(sel)}); if (!e) return false; e.scrollIntoView({block: 'center'}); e.click(); return true;`;
-const has = sel => `return !!document.querySelector(${JSON.stringify(sel)}) && [...document.querySelectorAll(${JSON.stringify(sel)})].some(e => e.getClientRects().length);`;
+const shownJs = sel => `return !!document.querySelector(${JSON.stringify(sel)}) && [...document.querySelectorAll(${JSON.stringify(sel)})].some(e => e.getClientRects().length);`;
 const SHEETS = {
   door: [],
   pair: [['the reset sheet', `const d = document.querySelector('details.wd-settings'); if (d) d.open = true; ` + click('[data-wd-reset]').replace('return true;', '') + ' return !!document.querySelector("[data-wd-reset]");'],
@@ -204,29 +204,28 @@ async function layout(engine, face) {
     await face.go(B + '/words/?all');
     const inner = await face.js('return innerWidth;');
     await section(`${engine} ${w} px`, async () => {
-      eq(inner, w, `${engine}: the window is ${w} px wide`);
+      softEq(inner, w, `${engine}: the window is ${w} px wide`);
       for (const [name, path, ready] of PAGES) {
         await face.go(B + path);
-        await face.until(has(ready), `${name} at ${w} px`);
-        await sleep(400);
-        const p = await face.js(PAGE_IN);
-        assert(p.wide <= p.client, `${engine} ${w} px ${name}: no wider than the screen (${p.wide} <= ${p.client})` + (p.widest.length ? ' ' + p.widest.join('; ') : ''));
+        await face.until(shownJs(ready), `${name} at ${w} px`);
+        const p = await laidOut(() => face.js(PAGE_IN), `${engine} ${w} px ${name}`);
+        soft(p.wide <= p.client, `${engine} ${w} px ${name}: no wider than the screen (${p.wide} <= ${p.client})` + (p.widest.length ? ' ' + p.widest.join('; ') : ''));
         for (const [sname, open] of SHEETS[name] || []) {
           const did = await face.js(open);
           if (!did) throw Error(`FAIL: ${engine} ${w} px ${name}: could not open ${sname}`);
           await face.until(`return [...document.querySelectorAll('.wd-sheet, [role=dialog]')].some(e => e.getClientRects().length);`, sname);
-          await sleep(300);
+          await laidOut(() => face.js(LAID), `${engine} ${w} px ${name}, ${sname}`);
           const s = await face.js(SHEET_IN);
-          assert(s.open && !s.out.length && s.wide <= s.client, `${engine} ${w} px ${name}, ${sname}: inside the screen (${s.out.join(' ') || 'in'}; page ${s.wide} <= ${s.client})`);
+          soft(s.open && !s.out.length && s.wide <= s.client, `${engine} ${w} px ${name}, ${sname}: inside the screen (${s.out.join(' ') || 'in'}; page ${s.wide} <= ${s.client})`);
           await face.js(CLOSE);
-          await sleep(250);
+          await face.until(`return ![...document.querySelectorAll('.wd-sheet, .m-dsheet, [role=dialog]')].some(e => e.getClientRects().length);`, sname + ' closed');
         }
         if (name === 'study') {
           const bar = await face.js(BAR);
           await face.go(B + '/words/it-en/');
-          await face.until(has('[data-wd-levels-card]'), 'the pair again');
+          await face.until(shownJs('[data-wd-levels-card]'), 'the pair again');
           const other = await face.js(BAR);
-          assert(bar && bar.spread <= 6 && bar.h <= other.h + 4 && bar.right <= w,
+          soft(bar && bar.spread <= 6 && bar.h <= other.h + 4 && bar.right <= w,
                  `${engine} ${w} px: the study page's bar is one line, as tall as the pair page's (${bar && bar.h} px against ${other.h}; ` +
                  `its controls ${bar && bar.spread} px apart in height: ${bar && bar.kids.join(' | ')})`);
         }
@@ -239,15 +238,15 @@ async function layout(engine, face) {
     await face.at(w);
     await section(`${engine} ${w} px B1`, async () => {
       await face.go(`${B}/words/it-en/word/${WORD}`);
-      await face.until(has('[data-wl-forget]'), 'the word page');
+      await face.until(shownJs('[data-wl-forget]'), 'the word page');
       await face.js(click('[data-wl-forget]'));
-      await face.until(has('.wd-sheet [data-wl-where]'), 'the forget sheet with a partner');
-      await sleep(300);
+      await face.until(shownJs('.wd-sheet [data-wl-where]'), 'the forget sheet with a partner');
+      await laidOut(() => face.js(LAID), `${engine} ${w} px B1: the forget sheet`);
       const c = await face.js(CHOICES);
-      assert(c && c.n === 2 && Math.max(...c.widths) - Math.min(...c.widths) <= 1 && Math.max(...c.lefts) - Math.min(...c.lefts) <= 1,
+      soft(c && c.n === 2 && Math.max(...c.widths) - Math.min(...c.widths) <= 1 && Math.max(...c.lefts) - Math.min(...c.lefts) <= 1,
              `${engine} ${w} px B1: the two choices one under the other, of one width (${c && c.widths.join(', ')}; left ${c && c.lefts.join(', ')})`);
-      eq(c.notes, ['inside', 'inside'], `${engine} ${w} px B1: each choice's note inside its own button`);
-      assert(c.cancel && c.cancel.h <= c.cancel.normal + 1 && c.cancel.below && c.cancel.end,
+      softEq(c.notes, ['inside', 'inside'], `${engine} ${w} px B1: each choice's note inside its own button`);
+      soft(c.cancel && c.cancel.h <= c.cancel.normal + 1 && c.cancel.below && c.cancel.end,
              `${engine} ${w} px B1: Cancel apart at the foot, at the end, its normal height (${JSON.stringify(c.cancel)})`);
       if (SHOTS && engine === 'chromium') await face.shot(`${SHOTS}/b1-${engine}-${w}.png`);
       await face.js(CLOSE);
@@ -322,7 +321,7 @@ async function a4() {
     await page.click('[data-wl-forget]');
     await page.waitForSelector('.wd-sheet [data-wl-where=here]');
     const t = await sheetText(page);
-    assert(t.includes(`${others} ${n === 1 ? 'keeps' : 'keep'} it; it comes back here when you study it there.`),
+    soft(t.includes(`${others} ${n === 1 ? 'keeps' : 'keep'} it; it comes back here when you study it there.`),
            `${n} partner${n > 1 ? 's' : ''}, forget: "${others} ${n === 1 ? 'keeps' : 'keep'} it; …" -- ${t.slice(0, 400)}`);
     await page.keyboard.press('Escape');
     await page.goto(B + '/words/it-en/');
@@ -331,7 +330,7 @@ async function a4() {
     await page.click('[data-wd-reset]');
     await page.waitForSelector('.wd-sheet [data-wl-where=here]');
     const r = await sheetText(page);
-    assert(r.includes(`${others} ${n === 1 ? 'keeps' : 'keep'} ${n === 1 ? 'its' : 'their'} progress`),
+    soft(r.includes(`${others} ${n === 1 ? 'keeps' : 'keep'} ${n === 1 ? 'its' : 'their'} progress`),
            `${n} partner${n > 1 ? 's' : ''}, reset: "${others} ${n === 1 ? 'keeps its' : 'keep their'} progress" -- ${r.slice(0, 500)}`);
     await page.keyboard.press('Escape');
     await page.context().close();
@@ -347,7 +346,7 @@ async function a4() {
     else await page.click(`[data-wl-set="${MADE.sets[0]}"] [data-wl-set-delete]`);
     await page.waitForSelector('.wd-sheet [data-wl-where=here]');
     const d = await sheetText(page);
-    assert(d.includes(`${others} ${n === 1 ? 'keeps' : 'keep'} the set`),
+    soft(d.includes(`${others} ${n === 1 ? 'keeps' : 'keep'} the set`),
            `${n} partner${n > 1 ? 's' : ''}, delete a set: "${others} ${n === 1 ? 'keeps' : 'keep'} the set" -- ${d.slice(0, 400)}`);
     if (n === 2) await shot(page, 'a4-delete-set-2-partners');
     await page.context().close();
@@ -358,7 +357,7 @@ async function a4() {
     await page.click('[data-wl-forget]');
     await page.waitForSelector('.wd-sheet [data-wl-where]');
     const t = await sheetText(page);
-    assert(t.includes(said), `forget ${key}: "${said}" -- ${t.slice(0, 200)}`);
+    soft(t.includes(said), `forget ${key}: "${said}" -- ${t.slice(0, 200)}`);
     await page.context().close();
   }
   // set names: in quotes in running text, "sets:" in the list
@@ -367,7 +366,7 @@ async function a4() {
   await page.click('[data-wl-set-open]');
   await page.waitForSelector('[data-wl-set-sheet]');
   const t = await sheetText(page);
-  assert(t.includes(`${WORD} is in “In the kitchen” and “Colours and shapes for the weekend trip to the sea”.`) ||
+  soft(t.includes(`${WORD} is in “In the kitchen” and “Colours and shapes for the weekend trip to the sea”.`) ||
          t.includes(`${WORD} is in “Colours and shapes for the weekend trip to the sea” and “In the kitchen”.`),
          `the add-to-set sheet names the sets in quotes -- ${t.slice(0, 200)}`);
   await page.goto(`${B}/words/it-en/list?q=${WORD}`);
@@ -375,7 +374,7 @@ async function a4() {
   await page.fill('[data-wl-q]', WORD);
   await page.waitForFunction(w => document.querySelectorAll('[data-wl-row]').length === 1 && document.querySelector('[data-wl-row]').textContent.includes(w), WORD);
   const far = await page.$eval('[data-wl-row] .wl-far', e => e.textContent);
-  assert(/ · sets: (In the kitchen, Colours and shapes for the weekend trip to the sea|Colours and shapes for the weekend trip to the sea, In the kitchen)$/.test(far),
+  soft(/ · sets: (In the kitchen, Colours and shapes for the weekend trip to the sea|Colours and shapes for the weekend trip to the sea, In the kitchen)$/.test(far),
          `Your words: "· sets: …", never "in In the kitchen" -- ${far}`);
   await page.context().close();
 }
@@ -385,19 +384,19 @@ async function b2() {
   const page = await pageOf('computer', '/words/it-en/list');
   await listReady(page);
   const line = page.locator('[data-wl-forgotten-line]');
-  assert(await line.count() && /^1 word forgotten recently · Show (it|them)$/.test((await line.textContent()).trim().replace(/\s+/g, ' ')),
+  soft(await line.count() && /^1 word forgotten recently · Show (it|them)$/.test((await line.textContent()).trim().replace(/\s+/g, ' ')),
          'a line under the counts: "1 word forgotten recently · Show it" -- ' + (await line.count() ? await line.textContent() : 'none'));
   const opts = await page.$$eval('select[data-wl-stage] option', os => os.map(o => o.textContent));
-  assert(opts.includes('Forgotten recently'), 'How far offers "Forgotten recently": ' + opts.join(', '));
+  soft(opts.includes('Forgotten recently'), 'How far offers "Forgotten recently": ' + opts.join(', '));
   await page.click('[data-wl-forgotten-line] button');
   await page.waitForFunction(() => { const s = document.querySelector('[data-wl-forgotten]'); if (!s || s.hidden) return false;
     const r = s.getBoundingClientRect(); return r.top >= 0 && r.top < innerHeight - 40; }, null, {timeout: 8000});
-  eq(await page.$eval('select[data-wl-stage]', s => s.value), 'forgotten', '"Show it" chooses How far: Forgotten recently');
-  assert(await page.$eval('[data-wl-forgotten]', s => s.textContent.includes('parola030')), 'and the forgotten word is in view, with no row to scroll past');
+  softEq(await page.$eval('select[data-wl-stage]', s => s.value), 'forgotten', '"Show it" chooses How far: Forgotten recently');
+  soft(await page.$eval('[data-wl-forgotten]', s => s.textContent.includes('parola030')), 'and the forgotten word is in view, with no row to scroll past');
   await shot(page, 'b2-forgotten');
   await page.selectOption('select[data-wl-stage]', '');
   await listReady(page);
-  assert(await page.locator('[data-wl-row]').count() >= 50, 'Every stage again: the rows are back');
+  soft(await page.locator('[data-wl-row]').count() >= 50, 'Every stage again: the rows are back');
   await page.context().close();
 }
 
@@ -406,12 +405,12 @@ async function c12h5() {
   const page = await pageOf('computer', '/words/it-en/list');
   await listReady(page);
   await page.evaluate(() => scrollTo(0, 1600));
-  await sleep(500);
+  await pageLaid(page, 'C1: Your words scrolled');
   const c1 = await page.evaluate(() => {
     const bar = document.querySelector('.wl-bar').getBoundingClientRect(), th = document.querySelector('[data-wl-table] thead th').getBoundingClientRect();
     return {bar: Math.round(bar.bottom), th: Math.round(th.top), seen: th.bottom > 0 && th.top >= 0};
   });
-  assert(c1.seen && c1.th >= c1.bar - 1 && c1.th <= c1.bar + 12, `C1: scrolled, the headers stay under the bar (${JSON.stringify(c1)})`);
+  soft(c1.seen && c1.th >= c1.bar - 1 && c1.th <= c1.bar + 12, `C1: scrolled, the headers stay under the bar (${JSON.stringify(c1)})`);
   await shot(page, 'c1-headers-scrolled');
   await page.evaluate(() => scrollTo(0, 0));
   const c2 = await page.evaluate(() => {
@@ -425,7 +424,7 @@ async function c12h5() {
     }
     return out;
   });
-  assert(c2.length && Math.max(...c2) <= 3, `C2: a row's word and its buttons' words on one line (${c2.join(', ')} px apart)`);
+  soft(c2.length && Math.max(...c2) <= 3, `C2: a row's word and its buttons' words on one line (${c2.join(', ')} px apart)`);
   for (const kind of ['computer', 'phone']) {
     const p = kind === 'phone' ? await pageOf('phone', '/words/it-en/list') : page;
     if (kind === 'phone') await listReady(p);
@@ -435,7 +434,7 @@ async function c12h5() {
       return {accent, rows: rows.map(r => [...r.querySelectorAll('*')].filter(e => e.children.length === 0 && e.textContent.trim() &&
         !e.closest('button, .wl-word, .wl-w') && getComputedStyle(e).color === accent).map(e => e.className || e.tagName))};
     });
-    assert(h5.rows.length && h5.rows.every(x => x.length === 1 && /wl-due/.test(x[0])),
+    soft(h5.rows.length && h5.rows.every(x => x.length === 1 && /wl-due/.test(x[0])),
            `H5 ${kind}: a due word's row has one coloured thing, its time (${JSON.stringify(h5.rows.slice(0, 3))})`);
     if (kind === 'phone') { await shot(p, 'h5-phone-rows'); await p.context().close(); }
   }
@@ -453,7 +452,7 @@ async function pair() {
   for (const kind of ['computer', 'phone']) {
     const page = await pageOf(kind, '/words/it-en/');
     await pairReady(page);
-    await sleep(600);
+    await pageLaid(page, `D ${kind}: the pair page`);
     const d = await page.evaluate(() => {
       const top = s => { const e = document.querySelector(s); return e ? Math.round(e.getBoundingClientRect().top + scrollY) : null; };
       const study = document.querySelector('[data-study]');
@@ -482,21 +481,21 @@ async function pair() {
                                 return bs.length ? [new Set(bs.map(b => Math.round(b.top))).size, new Set(bs.map(b => Math.round(b.height))).size,
                                                     Math.round(r.right - bs[bs.length - 1].right), Math.round(bs[0].height)].join(',') : ''; })()}))};
     });
-    assert(d.order.study < d.order.mine && d.order.mine < d.order.levels, `D1 ${kind}: Study, then Your words and sets, then Levels (${JSON.stringify(d.order)})`);
-    eq(d.filled, behindOther ? ['Study', 'Build it again'] : ['Study'],
+    soft(d.order.study < d.order.mine && d.order.mine < d.order.levels, `D1 ${kind}: Study, then Your words and sets, then Levels (${JSON.stringify(d.order)})`);
+    softEq(d.filled, behindOther ? ['Study', 'Build it again'] : ['Study'],
        `D2 ${kind}: one filled button on the page${behindOther ? ', and the build of a pack that is behind' : ''}`);
-    assert(d.sources && !d.sources.open && d.machine && !d.machine.open, `D3 ${kind}: the explanation cards folded (${JSON.stringify([d.sources, d.machine])})`);
-    assert(/ · Get the frequency list/.test(d.sources.summary), `D3 ${kind}: the folded card says what it offers: ${d.sources.summary}`);
-    assert(d.sets.length === 2 && d.sets.every(s => s.link && JSON.stringify(s.buttons) === JSON.stringify(['Study', 'Cram…', 'More…'])) && d.sets[0].shape === d.sets[1].shape && /^1,1,/.test(d.sets[0].shape),
+    soft(d.sources && !d.sources.open && d.machine && !d.machine.open, `D3 ${kind}: the explanation cards folded (${JSON.stringify([d.sources, d.machine])})`);
+    soft(/ · Get the frequency list/.test(d.sources.summary), `D3 ${kind}: the folded card says what it offers: ${d.sources.summary}`);
+    soft(d.sets.length === 2 && d.sets.every(s => s.link && JSON.stringify(s.buttons) === JSON.stringify(['Study', 'Cram…', 'More…'])) && d.sets[0].shape === d.sets[1].shape && /^1,1,/.test(d.sets[0].shape),
            `D4 ${kind}: each set's row: its name the link to its words, Study, Cram… and More…, one shape (${JSON.stringify(d.sets)})`);
-    assert(d.del && d.del.danger && d.del.last && d.del.oneLine, `D5 ${kind}: Delete the practice pack… in the danger style, last in its group, on its line (${JSON.stringify(d.del)})`);
-    eq([d.h1.toLowerCase(), d.h1case], ['words · italiano (italian)', 'uppercase'], `D6 ${kind}: the title, "WORDS · ITALIANO (ITALIAN)"`);
-    assert(d.getAgain && d.build === behindOther && d.buildToo, `X2 ${kind}: Get the sentences again…, ${behindOther ? 'with Build it again beside it (behind for another reason)' : 'not Build it again beside it'}, and a line that it builds the pack again (${JSON.stringify([d.getAgain, d.build, d.buildToo])})`);
+    soft(d.del && d.del.danger && d.del.last && d.del.oneLine, `D5 ${kind}: Delete the practice pack… in the danger style, last in its group, on its line (${JSON.stringify(d.del)})`);
+    softEq([d.h1.toLowerCase(), d.h1case], ['words · italiano (italian)', 'uppercase'], `D6 ${kind}: the title, "WORDS · ITALIANO (ITALIAN)"`);
+    soft(d.getAgain && d.build === behindOther && d.buildToo, `X2 ${kind}: Get the sentences again…, ${behindOther ? 'with Build it again beside it (behind for another reason)' : 'not Build it again beside it'}, and a line that it builds the pack again (${JSON.stringify([d.getAgain, d.build, d.buildToo])})`);
     await shot(page, `pair-${kind}`, true);
     // D4: More… opens Rename… and Delete…
     await page.click(`[data-wl-set="${MADE.sets[1]}"] [data-wl-set-more]`);
     await page.waitForSelector('.wd-sheet [data-wl-set-rename]');
-    eq(await page.$$eval('.wd-sheet .wd-sheet-acts button', bs => bs.map(b => b.textContent.trim())), ['Rename…', 'Delete…', 'Cancel'],
+    softEq(await page.$$eval('.wd-sheet .wd-sheet-acts button', bs => bs.map(b => b.textContent.trim())), ['Rename…', 'Delete…', 'Cancel'],
        `D4 ${kind}: More… holds Rename… and Delete…`);
     await page.context().close();
   }
@@ -529,24 +528,24 @@ async function wordPage() {
               h1line: parseFloat(getComputedStyle(h1).lineHeight) || parseFloat(getComputedStyle(h1).fontSize) * 1.25,
               back: back ? [back.textContent.trim(), back.getAttribute('href')] : null};
     });
-    assert(e.forgetLast, `E1 ${kind}: Forget this word at the foot, after Topics, in the danger style`);
-    assert(e.form1 === true, `E2 ${kind}: the typing choice's button on its own line under its sentence (${e.form1})`);
-    assert(e.sets.length === 2 && e.sets[1] > e.sets[0] && e.addBelow && e.removes.every(x => x === 'Remove'),
+    soft(e.forgetLast, `E1 ${kind}: Forget this word at the foot, after Topics, in the danger style`);
+    soft(e.form1 === true, `E2 ${kind}: the typing choice's button on its own line under its sentence (${e.form1})`);
+    soft(e.sets.length === 2 && e.sets[1] > e.sets[0] && e.addBelow && e.removes.every(x => x === 'Remove'),
            `E3 ${kind}: one set a line, each with "Remove", then Add to a set… on its own line (${JSON.stringify([e.sets, e.addBelow, e.removes])})`);
-    eq(e.iso, null, `E4 ${kind}: no date written 2026-12-16 on the word's page`);
-    eq(e.wordCase, 'none', `F1 ${kind}: the word in the heading keeps its case`);
-    if (kind === 'phone') assert(e.h1h <= 2 * e.h1line + 2, `F1 phone: the heading holds on two short lines at most (${e.h1h} px, a line ${e.h1line})`);
-    eq(e.back, ['← Italian', '/words/it-en/'], `F2 ${kind}: a way back to the pair on a word's page opened directly`);
+    softEq(e.iso, null, `E4 ${kind}: no date written 2026-12-16 on the word's page`);
+    softEq(e.wordCase, 'none', `F1 ${kind}: the word in the heading keeps its case`);
+    if (kind === 'phone') soft(e.h1h <= 2 * e.h1line + 2, `F1 phone: the heading holds on two short lines at most (${e.h1h} px, a line ${e.h1line})`);
+    softEq(e.back, ['← Italian', '/words/it-en/'], `F2 ${kind}: a way back to the pair on a word's page opened directly`);
     await shot(page, `word-${kind}`, true);
     // F2 from Your words: "← Your words"; and on Your words "← Italian"
     await page.goto(B + '/words/it-en/list');
     await listReady(page);
     const lb = await page.evaluate(() => { const b = [...document.querySelectorAll('.wd-back')].find(x => x.getClientRects().length); return b ? [b.textContent.trim(), b.getAttribute('href')] : null; });
-    eq(lb, ['← Italian', '/words/it-en/'], `F2 ${kind}: Your words has "← Italian"`);
+    softEq(lb, ['← Italian', '/words/it-en/'], `F2 ${kind}: Your words has "← Italian"`);
     await page.click(`[data-wl-row] a[href*="/word/"]`);
     await page.waitForSelector('[data-wl-sets]');
     const wb = await page.evaluate(() => { const b = [...document.querySelectorAll('.wd-back')].find(x => x.getClientRects().length); return b ? [b.textContent.trim(), b.getAttribute('href')] : null; });
-    eq(wb, ['← Your words', '/words/it-en/list'], `F2 ${kind}: a word opened from Your words goes back to it`);
+    softEq(wb, ['← Your words', '/words/it-en/list'], `F2 ${kind}: a word opened from Your words goes back to it`);
     await page.context().close();
   }
 }
@@ -562,14 +561,14 @@ async function studyPage() {
       const blank = page.locator('#study-stage .ex-blank[data-answer]');
       if (sub === 'fill-blanks' && await blank.count() === 1 && await page.locator('#study-stage .ex-bank .ex-item').count()) {
         const note = await page.evaluate(() => (document.querySelector('#study-stage .footnotes, #study-stage .fncloud') || {}).textContent || '');
-        eq((note.match(/\b\d{4}-\d{2}-\d{2}\b/) || [null])[0], null, `E4 ${kind}: the study page's Note writes no date as 2026-12-15`);
+        softEq((note.match(/\b\d{4}-\d{2}-\d{2}\b/) || [null])[0], null, `E4 ${kind}: the study page's Note writes no date as 2026-12-15`);
         const ans = await blank.getAttribute('data-answer');
         const right = (await page.locator(`#study-stage .ex-item[data-item="${ans}"]`).textContent()).trim();
         await blank.click();
         await page.locator(`.ex-cloud [data-pick]:not([data-pick="${ans}"])`).first().click();
         await page.click('#btn-check');
         await page.waitForSelector('#study-result:not([hidden])');
-        await sleep(500);
+        await pageLaid(page, `G1 ${kind}: the answer`);
         const g = await page.evaluate(([right, ans]) => {
           const b = document.querySelector('#study-stage .ex-blank[data-answer]');
           const res = document.querySelector('#study-result');
@@ -583,26 +582,31 @@ async function studyPage() {
                   wrongMarked: items.filter(i => i.classList.contains('wd-item-wrong')).length, rightMarked: items.filter(i => i.classList.contains('wd-item-right') && i.dataset.item === ans).length,
                   lines, said: res.textContent.replace(/\s+/g, ' ').trim()};
         }, [right, ans]);
-        eq([g.blank, g.blankRight], [right, true], `G1 ${kind}: after a wrong choice the blank holds the right word, marked right`);
-        eq([g.wrongMarked, g.rightMarked], [1, 1], `G1 ${kind}: in the bank the chosen word is marked wrong, the right one right`);
-        assert(g.lines === 1, `G1 ${kind}: "Not quite. The answer: …" on one line (${g.lines} lines: ${g.said})`);
+        softEq([g.blank, g.blankRight], [right, true], `G1 ${kind}: after a wrong choice the blank holds the right word, marked right`);
+        softEq([g.wrongMarked, g.rightMarked], [1, 1], `G1 ${kind}: in the bank the chosen word is marked wrong, the right one right`);
+        soft(g.lines === 1, `G1 ${kind}: "Not quite. The answer: …" on one line (${g.lines} lines: ${g.said})`);
         const fonts = await page.evaluate(() => {
           const f = e => e ? getComputedStyle(e).fontFamily : null;
           return {copy: f(document.querySelector('[data-wd-copy]')), next: f(document.querySelector('#btn-next')), over: f(document.querySelector('#btn-override'))};
         });
-        assert(fonts.copy && fonts.copy === fonts.next && fonts.next === fonts.over, `G2 ${kind}: one type for every control (${JSON.stringify(fonts)})`);
+        soft(fonts.copy && fonts.copy === fonts.next && fonts.next === fonts.over, `G2 ${kind}: one type for every control (${JSON.stringify(fonts)})`);
         const none = await page.evaluate(() => { const n = document.querySelector('[data-wd-live-none]'); return n ? getComputedStyle(n).textAlign : 'absent'; });
-        assert(none !== 'justify', `G3 ${kind}: the "No translator" line is never justified (${none})`);
+        soft(none !== 'justify', `G3 ${kind}: the "No translator" line is never justified (${none})`);
         await shot(page, `g1-${kind}`, true);
         seen++;
       } else {
         // not the exercise asked for: Skip it
         const skip = page.locator('#btn-skip');
-        if (await skip.isVisible()) await skip.click(); else break;
-        await sleep(600);
+        if (!(await skip.isVisible())) break;
+        // the next exercise drawn in place of the skipped one
+        const stage = () => page.evaluate(() => (document.querySelector('#study-stage') || {}).innerHTML);
+        const was = await stage();
+        await skip.click();
+        await until(async () => (await stage()) !== was, `G ${kind}: the next exercise after Skip`, {ms: 15000});
+        await pageLaid(page, `G ${kind}: the next exercise`);
       }
     }
-    assert(seen === 1, `G1 ${kind}: a "choose the missing word" exercise was met`);
+    soft(seen === 1, `G1 ${kind}: a "choose the missing word" exercise was met`);
     await page.context().close();
   }
 }
@@ -615,18 +619,18 @@ async function x3() {
   await page.waitForSelector(`[data-wl-set="${made.id}"]`);
   // the sync deletes it behind the page's back
   const gone = await post('/words/api/set-delete', {code: 'it', gloss: 'en', id: made.id, where: 'everywhere'});
-  eq(gone.ok, true, 'deleted by "another device"');
+  softEq(gone.ok, true, 'deleted by "another device"');
   const again = await (await fetch(B + '/words/api/set-delete', {method: 'POST', headers: {'Content-Type': 'application/json'},
     body: JSON.stringify({code: 'it', gloss: 'en', id: made.id, where: 'everywhere'})})).json().catch(() => ({}));
-  assert(again.ok === true && again.gone === true && typeof again.said === 'string' && /already deleted/.test(again.said),
+  soft(again.ok === true && again.gone === true && typeof again.said === 'string' && /already deleted/.test(again.said),
          'the door answers {ok, gone, said} for a set already gone: ' + JSON.stringify(again));
   const plan = await get(`/words/api/set-plan?code=it&gloss=en&id=${made.id}`);
-  assert(plan.ok === true && plan.gone === true && /already deleted/.test(plan.said || ''), 'and its plan too: ' + JSON.stringify(plan));
+  soft(plan.ok === true && plan.gone === true && /already deleted/.test(plan.said || ''), 'and its plan too: ' + JSON.stringify(plan));
   await page.click(`[data-wl-set="${made.id}"] [data-wl-set-more]`);
   await page.click('.wd-sheet [data-wl-set-delete]');
   await page.waitForFunction(id => !document.querySelector(`[data-wl-set="${id}"]`), made.id, {timeout: 8000});
   const toast = await page.$eval('.wd-toast', t => [t.textContent, t.classList.contains('wd-bad')]);
-  assert(/already deleted/.test(toast[0]) && !toast[1], 'the page says it was already deleted, as news, not an error: ' + toast[0]);
+  soft(/already deleted/.test(toast[0]) && !toast[1], 'the page says it was already deleted, as news, not an error: ' + toast[0]);
   await page.context().close();
 }
 
@@ -651,15 +655,14 @@ try {
   }
 } finally {
   if (browser) await browser.close();
-  try { hub.kill('SIGTERM'); await hub.status; } catch (_) {}
+  await hub.stop();
 }
 console.log('\n== nothing went wrong');
 await section('end', async () => {
-  eq(errors, [], 'no page threw');
-  assert(!/Traceback/.test(log.join('')), 'the server printed no traceback' + (/Traceback/.test(log.join('')) ? ': ' + log.join('').slice(log.join('').indexOf('Traceback'), log.join('').indexOf('Traceback') + 800) : ''));
-  eq((await run(['-c', OWN])).out, configBefore, 'the checkout\'s config/ is as it was');
+  softEq(errors, [], 'no page threw');
+  const said = hub.log();
+  soft(!/Traceback/.test(said), 'the server printed no traceback' + (/Traceback/.test(said) ? ': ' + said.slice(said.indexOf('Traceback'), said.indexOf('Traceback') + 800) : ''));
+  softEq((await run(['-c', OWN])).out, configBefore, 'the checkout\'s config/ is as it was');
 });
-await Deno.remove(TMP, {recursive: true}).catch(() => {});
-console.log(`\nwords_ui_review: ${passed} passed, ${failures.length} failed (${engines.join(', ')})`);
-if (failures.length) console.log('\nFAILED:\n  ' + failures.join('\n  '));
-Deno.exit(failures.length ? 1 : 0);
+console.log(`\nwords_ui_review: the layout part in ${engines.join(', ')}`);
+T.done();
