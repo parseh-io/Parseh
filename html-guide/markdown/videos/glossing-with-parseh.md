@@ -34,6 +34,24 @@ the page; **stop**, **go on** and **close the job** do what they do in a
 book, and a caption is written whole or not at all. The captions it writes
 are drawn again in the player as they land.
 
+## A review by an AI assistant
+
+Where Parseh glossed a video's captions itself, it notes the passages it was unsure of.
+In the player's **gloss a stretch** panel, **Have an AI assistant review the doubtful
+passages…** prepares a folder of those passages for an assistant that works
+in a folder (Claude Code, Cowork or another), and takes its answers back in,
+each checked first ([A review of the doubtful passages](../studio/skills.md#a-review-of-the-doubtful-passages)).
+Picked from a stretch, the review is of that stretch alone, so only what you
+are reading costs tokens; **the whole video** is the other choice.
+
+Parseh notes a doubt only where two translators read the whole sentence. A
+video glossed with each meaning taken from the dictionaries alone has nothing
+noted: the review says so, and links to **Settings → Reading help**, which
+says what the pair is missing. For a pair whose quality was measured best
+from the dictionaries alone, it says that Parseh records no doubt for this
+pair yet. Either way a gloss without a mark is not one Parseh is sure of.
+The review is done on the computer Parseh runs on.
+
 ## When a video is added
 
 On **Add a video**, the step that asks how it will be glossed has a third

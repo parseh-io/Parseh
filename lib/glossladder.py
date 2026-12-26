@@ -139,47 +139,69 @@ def _own_sources(code):
 
 
 def wanted(code, gloss, variety, have, steps):
-    """What the pair needs, from glossquality.needs alone, as the card draws and installs it -> {"get": [{"level",
-    "label", "size", "install"}...] (the button's, in order, the dictionary first), "choose": [steps chosen on their
-    own page], "short": server translators still missing with no door named for them, "complete", "runs": "joint" |
-    "old" | "none" (no dictionary: nothing is glossed), "aim": the row aimed at, in words}."""
-    import glossing
+    """What the pair needs, from glossquality.needs alone (core's contract, a7b66e17), as the card draws and installs
+    it -> {"get": [{"level", "label", "size", "install"}...] (the button's, in order, the dictionary first), "choose":
+    [steps chosen on their own page], "short": server translators the measured way wants that no install here gives
+    (`reachable` false), "complete" (needs' own: measured and ready -- the only state the card says all is here),
+    "has_row" (needs' measured: a default row exists for the pair), "runs": "joint" | "old" (needs' runs.line) | "none" (no dictionary: nothing is glossed), "aim": the
+    row aimed at, in words}."""
     import glossquality
-    n = glossquality.needs(code, gloss, sorted(have), variety)
+    n = glossquality.needs(code, gloss, variety, sorted(have))
     by = {s["level"]: s for s in steps}
     get, choose = [], []
-    for part in n.get("parts") or []:
+    for p in n.get("parts") or []:
+        part = p["part"]
+        if p.get("have"):
+            continue
         s = by.get(part)
-        if part in CHOICE:
+        if p.get("choice"):
             choose.append({"level": part, "href": s["href"] if s else "", "what": s["what"] if s else ""})
         elif part != "translator" and s and s.get("install"):
             get.append({"level": part, "label": NAMES.get(part, part), "size": s["size"], "install": s["install"]})
-    # the server translators, by name, as the engine says them (core's "providers"); one the engine does not name
-    # is said as missing, never guessed: the page's translator is not one of them
-    provs = list(n.get("providers") or [])
-    for pv in provs:
-        get.append({"level": "translator", "label": pv.get("name") or pv.get("provider"), "size": pv.get("size"),
-                    "install": {"post": "/lookup/api/getmodel",
-                                "body": {"code": code, "gloss": gloss, "provider": pv.get("provider")}}})
-    short = max(0, int(n.get("translators") or 0) - len(provs))
-    if "translator" in (n.get("parts") or []) and not provs and not short:
-        short = 1
-    for c in n.get("own") or []:
+    # THE SERVER TRANSLATORS TO GET, BY NAME (needs' translators.fetch, in its order, as many as are short): one
+    # getmodel each; their names and sizes are the translators' own rows.  Never counted any other way.
+    t = n.get("translators") or {}
+    fetch = list(t.get("fetch") or [])
+    # a row measured WITH a translator on the line that wants none beside it (ca->en: the old line, one translator):
+    # needs' fetch is empty, its parts say the translator is missing; the first of needs' own providers is got
+    if not fetch and not t.get("have") and any(p["part"] == "translator" and not p.get("have") for p in n.get("parts") or []):
+        fetch = list(t.get("providers") or [])[:1]
+    for pid in fetch:
+        name, size = _translator_said(code, gloss, pid)
+        get.append({"level": "translator", "label": "the translator %s" % name, "size": size, "provider": pid,
+                    "install": {"post": "/lookup/api/getmodel", "body": {"code": code, "gloss": gloss, "provider": pid}}})
+    short = 0 if t.get("reachable", True) else max(0, int(t.get("want") or 0) - len(t.get("have") or []) - len(fetch))
+    for c in n.get("own_dictionaries") or []:
         for src in _own_sources(c):
             get.append({"level": "own", "label": "the own dictionary %s" % (src.get("name") or src.get("key")),
                         "size": src.get("size") if isinstance(src.get("size"), (int, float)) else None,
                         "install": {"post": "/lookup/api/getown", "body": {"code": c, "key": src.get("key")}}})
     get.sort(key=lambda g: g["level"] != "dictionary")
-    # how the pair is glossed NOW, from what is installed now: with no dictionary, not at all
-    try:
-        runs = "joint" if glossing.line_for(code, gloss)["joint"] else "old"
-    except Exception:                   # noqa: BLE001
-        runs = "old"
+    # how the pair is glossed NOW (needs' runs.line), from what is installed now: with no dictionary, not at all
+    runs = (n.get("runs") or {}).get("line") or "old"
     if "dictionary" not in have:
         runs = "none"
-    return {"get": get, "choose": choose, "short": short, "complete": bool(n.get("complete", n.get("ready"))),
-            "runs": runs, "aim": glossquality.said(n.get("row"), NAMES) if n.get("row") else "",
-            "aim_line": (n.get("row") or {}).get("line") or ""}
+    return {"get": get, "choose": choose, "short": short, "want": int(t.get("want") or 0),
+            "complete": bool(n.get("complete")), "has_row": bool(n.get("measured")), "runs": runs,
+            "aim": glossquality.said(n.get("row"), NAMES) if n.get("row") else "", "aim_line": n.get("line") or ""}
+
+
+def _translator_said(code, gloss, pid):
+    """A server translator's name and its download's size for the pair (lib/translators.py's own rows), or its id."""
+    try:
+        import translators
+        a = languages_code(code)
+        p = translators.get(pid)
+        name = (p.PROVIDER.get("name") if p else None) or pid
+        size = next((r.get("size") for r in translators.rows(a, gloss) if r.get("provider") == pid), None)
+        return name, size if isinstance(size, (int, float)) and size else None
+    except Exception:                   # noqa: BLE001
+        return pid, None
+
+
+def languages_code(code):
+    import languages
+    return languages.get_or_default(code).code.split(".")[0]
 
 
 NAMES = {"dictionary": "a dictionary", "analyzer": "the analyzer", "corpus": "sentences people translated",

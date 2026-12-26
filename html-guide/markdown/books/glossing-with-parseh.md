@@ -105,6 +105,24 @@ before that, nothing has been replaced.
 any others, in the same fields. The book keeps, out of sight, which way and
 which level wrote each chapter.
 
+## A review by an AI assistant
+
+Where Parseh glossed a book itself, it notes the passages it was unsure of.
+In **gloss a stretch**, **Have an AI assistant review the doubtful
+passages…** prepares a folder of those passages for an assistant that works
+in a folder (Claude Code, Cowork or another), and takes its answers back in,
+each checked first ([A review of the doubtful passages](../studio/skills.md#a-review-of-the-doubtful-passages)).
+Picked from a stretch, the review is of that stretch alone, so only what you
+are reading costs tokens; **the whole book** is the other choice.
+
+Parseh notes a doubt only where two translators read the whole sentence. A
+book glossed with each meaning taken from the dictionaries alone has nothing
+noted: the review says so, and links to **Settings → Reading help**, which
+says what the pair is missing. For a pair whose quality was measured best
+from the dictionaries alone, it says that Parseh records no doubt for this
+pair yet. Either way a gloss without a mark is not one Parseh is sure of.
+The review is done on the computer Parseh runs on.
+
 ## When a book is added
 
 On **Add a book**, after the text, **Make it, and have Parseh gloss it**
