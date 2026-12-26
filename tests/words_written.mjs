@@ -10,6 +10,7 @@
      c) THE PACK KNOWS ITS WRITTEN FILE (the computer): the pair's page says nothing while the file is the one the pack
         was built with; the file changed, it says "the entries written by an AI model changed after the pack was
         built" beside the page's own build button;
+     e) A DECK OF OLDER RULES (6): the Italian deck, no written file, says nothing of them; the Persian deck does;
      d) every line of a) and b) reads: 4.5 : 1 or more against what is behind it; no page error.
 
      CHROME_BIN=… PARSEH_PYTHON=… deno run --allow-all tests/words_written.mjs      SHOTS=<dir>  THEMES=light,dark */
@@ -118,6 +119,22 @@ try {
     const button = page.locator('button', {hasText: /^Build the practice pack again|^Build it again|^Build again/});
     assert(await button.count() >= 1 && await button.first().isVisible(), 'its build button there');
     if (SHOTS) await page.screenshot({path: `${SHOTS}/written-behind-computer.png`});
+    // e) A DECK OF OLDER RULES (rules 6, as a0.8.6 built it): behind for the written rules only where a rebuild would
+    //    change it.  The Italian deck (no written file for its pair) says nothing of them; the Persian deck does
+    await page.goto(`${srv.base}/words/it-en/`);
+    await until(() => page.locator('[data-pack-state], [data-wd-pack]').count(), 'the Italian pack line', {ms: 10000});
+    const it = (await page.locator('[data-pack-state="behind"]').allTextContents()).join(' ');
+    console.log('  raw, the Italian deck of rules 6: ' + JSON.stringify(it));
+    assert(!/written entries/.test(it), 'the Italian deck of rules 6 says nothing of the written entries');
+    await Deno.writeTextFile(f, (await Deno.readTextFile(f)).split('\n').filter(l => !l.startsWith('شهر\t')).join('\n'));
+    await run(['tests/words_written_harness.py', 'rules', `${TMP}/corpus/fa-en.words.db`, '6']);
+    await page.goto(`${srv.base}/words/fa-en/`);
+    await page.waitForSelector('[data-pack-state="behind"]', {timeout: 10000});
+    const fa = (await page.locator('[data-pack-state="behind"]').textContent()).replace(/\s+/g, ' ');
+    console.log('  raw, the Persian deck of rules 6: ' + JSON.stringify(fa));
+    assert(fa.includes('before Parseh read the written entries (an AI model\'s, checked) for meanings and words its sentences may earn'),
+           'the Persian deck of rules 6 is behind for them, the written rules being on');
+    if (SHOTS) await page.screenshot({path: `${SHOTS}/written-rules6-persian.png`});
     await page.close();
   }
   // the app's frame at 390: a device holding the same pack

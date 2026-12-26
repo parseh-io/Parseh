@@ -11,6 +11,7 @@ entries in the tree's own written/:
     python3 tests/words_written_harness.py build <tmp>
     python3 tests/words_written_harness.py serve <tmp> <port>     (writtensource reads the tree's written/)
     python3 tests/words_written_harness.py pack <file>            (the same pack alone, for a device's tree)
+    python3 tests/words_written_harness.py rules <pack file> <n>  (the pack's rules number, as an older Parseh built it)
 
 Never touches the checkout's words/, corpus/, dict/, config/ or data/written/ (words_harness.point)."""
 import json
@@ -64,6 +65,19 @@ if __name__ == "__main__":
         tmp = Path(sys.argv[2])
         words_harness.build(tmp)
         make(tmp)
+        # the Italian deck as a0.8.6 built it (rules 6): Italian has no written file, so nothing new is said of it
+        import sqlite3
+        import wordpack
+        c = sqlite3.connect(wordpack.path_for("it", "en"))
+        c.execute("INSERT OR REPLACE INTO meta VALUES ('rules', '6')")
+        c.commit()
+        c.close()
+    elif what == "rules":
+        import sqlite3
+        c = sqlite3.connect(sys.argv[2])
+        c.execute("INSERT OR REPLACE INTO meta VALUES ('rules', ?)", (sys.argv[3],))
+        c.commit()
+        c.close()
     elif what == "pack":
         with tempfile.TemporaryDirectory(prefix="parseh-wwritten-") as t:
             words_harness.point(Path(t))
