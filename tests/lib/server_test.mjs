@@ -221,9 +221,30 @@ Deno.test('a restart starts the server again on the SAME port, over the same tre
   assertEquals(await exists(s.tree), false, 'the tree removed at the end');
 });
 
+Deno.test('down and up: the port refuses while it is down, for as long as the suite wants; up, it answers on the same port', async () => {
+  const s = await S.startServer({harness: PLAIN, args: ['{tree}', '{port}'], guard: false});
+  try {
+    const port = s.port;
+    await assertRejects(() => s.up(), /not down/);
+    await s.down();
+    assertEquals(s.isDown(), true, 'it says it is down');
+    let refused = false;
+    try { await fetch(s.base + '/', {signal: AbortSignal.timeout(2000)}); } catch (e) { refused = !/timed? ?out|abort/i.test(String(e)); }
+    assertEquals(refused, true, 'the port refuses at once (switched off, not silent)');
+    await assertRejects(() => s.down(), /down already/);
+    await assertRejects(() => s.restart(), /up\(\) starts it again/);
+    assertEquals(await exists(s.tree), true, 'the tree is kept while it is down');
+    await s.up();
+    assertEquals([s.isDown(), s.port, await getText(s.base)], [false, port, `tree=${s.tree} port=${port}`], 'up again: the same port, the same tree');
+    await s.down({signal: 'SIGKILL'});
+    assertMatch(s.log(), /down on \d+ after SIGKILL/);
+  } finally { await s.stop(); }
+  assertEquals(await exists(s.tree), false, 'stop() ends a down one too, its tree removed');
+});
+
 Deno.test('a READY harness cannot be restarted on its port: said, not tried', async () => {
   const s = await S.startServer({harness: READYH, ready: 'READY', guard: false});
-  try { await assertRejects(() => s.restart(), /READY harness binds its own port/); }
+  try { await assertRejects(() => s.restart(), /READY harness binds its own port/); await assertRejects(() => s.down(), /READY harness binds its own port/); }
   finally { await s.stop(); }
 });
 

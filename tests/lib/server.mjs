@@ -31,6 +31,9 @@
                                   PORT over the same tree, the guard's snapshot and the log kept: a page that keeps its
                                   origin (a service worker, a phone's pages, a port written into config/network.json
                                   after the first start) meets its computer back.  Not for a READY harness.
+     await srv.down({signal})     the process ended the same way and NOT started again: the port refuses (a computer
+     await srv.up()               switched off) for as long as the suite wants; up() starts it on the same port, over
+                                  the same tree.  srv.isDown() says which.  stop() ends a down one as well
      srv.pause() / srv.resume()   SIGSTOP / SIGCONT: a computer that answers nothing (silence, not refusal), and back;
                                   stop() lets a paused one go first
      stdout: 'null'               the server's stdout not piped (stderr still in the log); not for a READY harness
@@ -224,21 +227,45 @@ export async function startServer({harness = null, program = null, args = [], bu
     return got.length > 3 ? JSON.parse(got.slice(3)) : null;
   };
   // SIGSTOP / SIGCONT: a computer that answers nothing (docs: silence, not refusal), and back
-  srv.pause = () => { run.proc.kill('SIGSTOP'); };
+  srv.pause = () => { if (isDown) throw new Error('pause: the server is down'); run.proc.kill('SIGSTOP'); };
   srv.resume = () => { run.proc.kill('SIGCONT'); };
   // the server ended (SIGTERM, or `signal`: 'SIGKILL' for a crash) and started again ON THE SAME PORT, over the same
   // tree: what a page that keeps its origin (a service worker, a phone's pages) meets when its computer restarts.
   // The port is free between the two runs; a READY harness binds its own and cannot be given one.
-  srv.restart = async ({signal = 'SIGTERM'} = {}) => {
-    if (stopped) throw new Error('restart: the server was stopped');
-    if (lines) throw new Error('restart: a READY harness binds its own port; it cannot be started on the same one');
-    const was = srv.port;
-    await end(run, signal);
-    log.push(`\n-- restarted on ${was} after ${signal} --\n`);
+  // down() and up() are the same two halves with the computer off in between, for as long as the suite wants: the
+  // process gone and the port refusing (switched off, not unreachable: that is pause()), the tree kept.
+  let isDown = false;
+  const refuse = who => {
+    if (stopped) throw new Error(`${who}: the server was stopped`);
+    if (lines) throw new Error(`${who}: a READY harness binds its own port; it cannot be started on the same one`);
+  };
+  const again = async (was, note) => {
+    log.push(note);
     try { await launch(was); }
     catch (e) { await srv.stop().catch(() => {}); throw e; }
-    if (srv.port !== was) throw new Error(`FAIL: restarted on ${srv.port}, not on ${was}`);
+    if (srv.port !== was) throw new Error(`FAIL: started again on ${srv.port}, not on ${was}`);
   };
+  srv.restart = async ({signal = 'SIGTERM'} = {}) => {
+    refuse('restart');
+    if (isDown) throw new Error('restart: the server is down; up() starts it again');
+    const was = srv.port;
+    await end(run, signal);
+    await again(was, `\n-- restarted on ${was} after ${signal} --\n`);
+  };
+  srv.down = async ({signal = 'SIGTERM'} = {}) => {
+    refuse('down');
+    if (isDown) throw new Error('down: the server is down already');
+    await end(run, signal);
+    isDown = true;
+    log.push(`\n-- down on ${srv.port} after ${signal} --\n`);
+  };
+  srv.up = async () => {
+    refuse('up');
+    if (!isDown) throw new Error('up: the server is not down');
+    isDown = false;
+    await again(srv.port, `\n-- up again on ${srv.port} --\n`);
+  };
+  srv.isDown = () => isDown;
   srv.stop = async () => {
     if (stopped) return {checkout: guarded ? 'same' : 'unguarded', said: notes};
     stopped = true;
