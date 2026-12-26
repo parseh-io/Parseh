@@ -1126,6 +1126,9 @@ body.sbs #vid iframe,body.sbs #vid video,body.sbs.nopin #vid iframe,body.sbs.nop
 /* the two ends of the stretch, each a caption's number and its time -- in the
    monospace the time labels use, so the digits never fall into a script's */
 #rgpanel .rgslots{display:flex;gap:8px;flex-wrap:wrap;margin:0 0 10px}
+#rgpanel .rgtime{width:6.2em;font:inherit;font-size:13px;padding:3px 6px;border:1px solid var(--rule);border-radius:5px;
+  background:var(--bg);color:var(--ink);font-variant-numeric:tabular-nums}
+#rgpanel .rgtime[aria-invalid=true]{border-color:var(--accent);outline:1px solid var(--accent)}
 #rgpanel .rgslot{flex:1 1 150px;min-width:0;display:flex;align-items:baseline;gap:8px;
   border:1px solid var(--rule);border-radius:8px;padding:5px 9px;background:var(--bg)}
 #rgpanel .rgslab{color:var(--faint);font-size:11px;letter-spacing:.08em;

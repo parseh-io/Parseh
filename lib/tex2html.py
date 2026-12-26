@@ -9437,6 +9437,16 @@ function rgOwnDraw() {
     : live ? 'Parseh is glossing already: stop it first' : !picked ? 'pick a stretch of the book first'
     : !RGOWN.here ? 'sent to a computer of yours that has what this language needs' : '';
   $('#rgowngo').textContent = RGOWN.here || !RGOWN.sends ? 'gloss with Parseh' : 'send to a computer…';
+  // THE LEAD SAYS WHO GLOSSES (a0.8.7), as the player's does (rgownnote): a device sends the stretch to a computer of
+  // its owner's, and the sheet said "Parseh writes the glosses itself, on this computer" there
+  const lead = $('#rgownlead');
+  if (lead) {
+    if (!lead.dataset.here) lead.dataset.here = lead.innerHTML;
+    lead.innerHTML = RGOWN.here || !RGOWN.sends ? lead.dataset.here
+      : 'Pick a stretch of the book and press <b>send to a computer…</b>: a computer of yours writes the glosses, by ' +
+        'the same rules as an LLM\'s answer, and they come back into the book here by themselves. It goes on if you ' +
+        'close this sheet or the page.';
+  }
   $('#rgownstop').hidden = !live;
   $('#rgowngoon').hidden = !offers.includes('go-on');
   const conf = offers.includes('confirm');

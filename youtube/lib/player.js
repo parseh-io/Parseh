@@ -6855,7 +6855,7 @@
      and the undo memory all stay as they were, which a reload would lose. */
   var RG = {
     panel: $('#rgpanel'), btn: $('#rgn'), close: $('#rgclose'),
-    from: $('#rgfrom'), to: $('#rgto'),
+    from: $('#rgfrom'), to: $('#rgto'), fromT: $('#rgfromt'), toT: $('#rgtot'),
     regloss: $('#rgregloss'), perfield: $('#rgperfield'),
     sum: $('#rgsum'),
     ans: $('#rgans'), fill: $('#rgfill'), report: $('#rgreport')
@@ -6930,10 +6930,16 @@
       el.classList.toggle('rgpick', !!r && k >= r[0] && k <= r[1]);
     });
     document.body.classList.toggle('rgpicking', rgPicking());
-    [[RG.from, rgFrom], [RG.to, rgTo]].forEach(function (p) {
+    [[RG.from, rgFrom, RG.fromT], [RG.to, rgTo, RG.toT]].forEach(function (p) {
       var set = p[1] !== null && p[1] < segs.length;
       p[0].textContent = set ? rgName(p[1]) : 'click a caption';
       p[0].classList.toggle('set', set);
+      // the time field says the caption's time, unless the person is typing in it
+      // a time refused stays as typed, marked, until it is typed again
+      if (p[2] && document.activeElement !== p[2] && p[2].getAttribute('aria-invalid') !== 'true') {
+        p[2].value = set ? fmt(+segs[p[1]].start || 0) : '';
+        p[2].removeAttribute('aria-invalid');
+      }
     });
     var none = rgFrom === null;
     RG.fill.disabled = none || rgBusy;
@@ -6966,6 +6972,48 @@
     rgPaint();
     return true;
   }
+  /* A STRETCH BY TYPED TIMES (a0.8.7, the owner 2026-12-26: "work only on what we are actually interested in"): from
+     and to typed as m:ss or h:mm:ss (a bare number is minutes), each snapped to the caption that holds that time --
+     the last caption starting at or before it -- and marked as a click marks it.  The clicks fill the same fields. */
+  function rgTime(v) {
+    v = String(v || '').trim();
+    if (!v) return null;
+    if (/^\d+(\.\d+)?$/.test(v)) return parseFloat(v) * 60;
+    var m = /^(?:(\d+):)?(\d{1,3}):(\d{1,2}(?:\.\d+)?)$/.exec(v);
+    if (!m || +m[3] >= 60 || (m[1] !== undefined && +m[2] >= 60)) return NaN;
+    return (+(m[1] || 0)) * 3600 + (+m[2]) * 60 + parseFloat(m[3]);
+  }
+  function rgAtTime(t) {
+    var k = 0;
+    for (var i = 0; i < segs.length; i++) if ((+segs[i].start || 0) <= t + 1e-6) k = i; else break;
+    return k;
+  }
+  function rgTyped(which) {
+    var box = which === 'from' ? RG.fromT : RG.toT, t = rgTime(box.value);
+    if (t === null) {                                   // emptied: that end goes
+      if (which === 'from') { rgFrom = rgTo; rgTo = null; } else rgTo = null;
+    } else if (isNaN(t) || !segs.length) {
+      box.setAttribute('aria-invalid', 'true');
+      rgSay(RG.sum, 'A time is m:ss or h:mm:ss, such as 10:00 or 1:05:30.', true);
+      return;
+    } else {
+      var i = rgAtTime(t);
+      if (which === 'from') rgFrom = i; else { rgTo = i; if (rgFrom === null) rgFrom = i; }
+      if (rgTo !== null && rgTo < rgFrom) { var x = rgTo; rgTo = rgFrom; rgFrom = x; }
+    }
+    box.removeAttribute('aria-invalid');
+    rgDisarm();
+    rgSay(RG.sum, '');
+    rgRow.invalidate();
+    rgPaint();
+  }
+  [['from', RG.fromT], ['to', RG.toT]].forEach(function (p) {
+    if (!p[1]) return;
+    p[1].addEventListener('change', function () { rgTyped(p[0]); });
+    p[1].addEventListener('input', function () { p[1].removeAttribute('aria-invalid'); });
+    p[1].addEventListener('keydown', function (e) { if (e.key === 'Enter') { e.preventDefault(); p[1].blur(); } });
+    p[1].addEventListener('blur', function () { rgPaint(); });
+  });
   function rgSay(el, text, bad) {
     el.textContent = '';
     if (!text) return;
@@ -7565,7 +7613,8 @@
   // "Parseh itself" opens on the panel, on Parseh's way (the add page sends it here with #parseh-gloss)
   if (/^https?:$/.test(location.protocol)) {
     ownLoad().then(function () {
-      if (location.hash !== '#parseh-gloss' || !OWN.on || mobileMode()) return;
+      // a device whose pair a computer glosses opens the same sheet ("only a part" from its add page)
+      if (location.hash !== '#parseh-gloss' || !OWN.on || (mobileMode() && !rgDeviceOwn())) return;
       try { history.replaceState(null, '', location.pathname + location.search); } catch (e) {}
       rgOpen();
       ownWay('own', true);

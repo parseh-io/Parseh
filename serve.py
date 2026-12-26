@@ -8658,9 +8658,21 @@ class Handler(SimpleHTTPRequestHandler):
             # "not reached yet"): a door that could only answer "nobody can" is not drawn on a device
             sends = (bool(syncjobs.switches()["send"]) and not inst.get("can")
                      and any(p.get("can") is not False for p in syncjobs.who_can("gloss", args)))
-            return self.send_json({"ok": True, "installed": inst, "job": job, "whole": whole,
-                                   "sends": sends, "lent": self._glossjob_lent(surface, where),
-                                   "mobile_stretch": bool(glossjob.DEVICE_BROWSER_STRETCH or appmode.on())})
+            out = {"ok": True, "installed": inst, "job": job, "whole": whole,
+                   "sends": sends, "lent": self._glossjob_lent(surface, where),
+                   "mobile_stretch": bool(glossjob.DEVICE_BROWSER_STRETCH or appmode.on())}
+            if body.get("todo") and whole:
+                # asked, never polled: how many chunks are still blank, and who of the paired computers would gloss
+                # them (a device's add page, a0.8.7 "only a part": its Ready step offers all of it or a part)
+                try:
+                    import glossland
+                    out["todo"] = sum(1 for u in glossland.region(surface, where, whole[0], whole[1], "fill")
+                                      for c in u["chunks"] if c.get("todo"))
+                except Exception:                               # noqa: BLE001 -- the count is a hint
+                    out["todo"] = None
+                out["to"] = [p["name"] for p in syncjobs.who_can("gloss", args) if p.get("can")] \
+                    if appmode.on() and syncjobs.switches()["send"] else []
+            return self.send_json(out)
         if what in ("start", "estimate"):
             first, last = body.get(first_key), body.get(last_key)
             if body.get("whole") is True:
@@ -8728,6 +8740,14 @@ class Handler(SimpleHTTPRequestHandler):
             return self.send_json(answer, status)
         return self.send_json({"ok": False, "error": "no such door"}, 404)
 
+    def _state_body(self):
+        """A book's state is asked with no body, or a device's add page POSTs `todo` with it: read it, never refuse it."""
+        try:
+            got = self._json_body() if self.command == "POST" else {}
+        except Exception:                                        # noqa: BLE001 -- a state is asked, never refused
+            return {}
+        return got if isinstance(got, dict) else {}
+
     def _glossjob_book(self, what):
         if appmode.on() and what not in ("state", "start"):
             # a device glosses nothing itself; its state and its start are a computer's work, sent (part A)
@@ -8736,7 +8756,7 @@ class Handler(SimpleHTTPRequestHandler):
         if not book:
             return self.send_json({"ok": False, "error": "no book here"}, 404)
         try:
-            body = self._json_body() if what != "state" else {}
+            body = self._json_body() if what != "state" else self._state_body()
         except Exception:                                        # noqa: BLE001
             return self.send_json({"ok": False, "error": "the request will not read"}, 400)
         return self._glossjob_answer("book", book, what, body, "first", "last")
