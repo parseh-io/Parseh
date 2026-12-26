@@ -1066,7 +1066,7 @@
         h += '<div class="dict"><div class="dnone">A dictionary can look ' +
              'these words up, a corpus can show a sentence somebody ' +
              'translated, and a model can read the line. ' +
-             '<a href="/settings/reading-help/">Set any of them up</a> — it takes a couple ' +
+             '<a href="' + setUpDoor() + '">Set any of them up</a> — it takes a couple ' +
              'of minutes.</div></div>';
     }
     // The dictionary goes BELOW that line and never in place of it: it is
@@ -1125,6 +1125,9 @@
     var p = window.Parseh;
     return !!(p && p.mode && p.mode.isMobile && p.mode.isMobile());
   }
+  // where a dictionary is set up: the computer's page, or in the app this device's own (lib/appbridge.js strips a
+  // link to a page the app does not open)
+  function setUpDoor() { return document.documentElement.getAttribute('data-app') ? '/m/settings/reading/' : '/settings/reading-help/'; }
   /* The dictionary's entry for a phrase, asked for with the cloud's own
      button (fillCloud, the mobile interface): the same entry an unglossed
      phrase shows, filled the same way, in the dictionary's sheet.  Where
@@ -1136,10 +1139,20 @@
     box.className = 'dict m-dict';
     btn.setAttribute('aria-expanded', 'true');
     openSheet(box);
-    if (DICT.ready || MT.ready) dictInto(box, cloudCtx.ch);
-    else box.innerHTML = '<div class="dnone">Nothing is set up to look ' + esc(L.name) +
+    // IS ANYTHING SET UP (a0.8.7): a dictionary, a corpus or a translator; the written entries that ship with Parseh
+    // (DICT.ready counts them, the server's `help`) are none, so the line is said at once, as before they came, and
+    // the phrase's written block, where it has one, is asked for and put under it (lib/written.js attach, once)
+    if (DICT.words || DICT.pairs || MT.ready) { dictInto(box, cloudCtx.ch); return; }
+    box.innerHTML = '<div class="dnone" data-set-up>Nothing is set up to look ' + esc(L.name) +
       ' words up: a dictionary, a corpus of translated sentences or a model. ' +
-      '<a href="/settings/reading-help/">Set any of them up</a> — it takes a couple of minutes.</div>';
+      '<a href="' + setUpDoor() + '">Set any of them up</a> — it takes a couple of minutes.</div>';
+    var ch = cloudCtx.ch, sg = cloudCtx.sg, text = dictText(ch);
+    if (DICT.ready && text && window.ParsehWritten)
+      pAsk('/youtube/api/lookup', {method: 'POST', headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify({video: CFG.id, text: text, sentence: (sg && sg.text) || ''})
+      }).then(function (r) { return r.json(); }).then(function (j) {
+        if (j && j.ok && box.isConnected) ParsehWritten.attach(box, j, CFG.lang, {mt: false, name: L.name});
+      }).catch(function () {});
   }
   /* THE DICTIONARY'S SHEET (TO-DO §4.18; Parseh.dictSheet, lib/parseh.js).
      On a phone an entry is read in a sheet from the foot of the screen, not
@@ -1496,7 +1509,7 @@
       ask: function (x) { return pAsk('/youtube/api/lookup', { method: 'POST', headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(Object.assign(withSenses(withLine({ video: CFG.id, text: dictText(ch), sentence: (sg && sg.text) || '' }, ch)), x))
       }).then(function (r) { return r.json(); }); } });
-    if (window.ParsehWritten) ParsehWritten.attach(box.querySelector('.ddict') || box, j, CFG.lang);   // the written entries (lib/written.js)
+    if (window.ParsehWritten) ParsehWritten.attach(box.querySelector('.ddict') || box, j, CFG.lang, {mt: MT.ready, name: L.name});   // the written entries (lib/written.js)
     MT.variety = j.corpus_variety || null;   // a dialect's text goes to the standard language's model: mtHTML says so
     mtInto(box, ch, sg, words);
     pairsInto(box, j, ch, sg);
