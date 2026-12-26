@@ -353,6 +353,21 @@ RULE_PACK_ENTRIES = True
 # dictionary's.  Rules 7.
 RULE_WRITTEN_SENSES = False       # off until its measure passes (the coordinator, 2026-12-26); a test forces it on
 WRITTEN_LINE = 1000000       # a written entry's line in `find`'s numbering: after every dictionary line
+# a0.8.7, lane written-words (the owner, 2026-12-26: "this should also increase the number of words in the deck no?
+# Because these were words that we did not have before"): A WRITTEN HEAD THE DICTIONARY HAS NO ENTRY FOR IS AN ENTRY
+# OF ITS OWN, a headword like the dictionary's, so the pack's own doors take it in or leave it out by their own rules:
+# a single word as load_words takes a headword the sentences write, a compound verb, phrase or idiom as the
+# dictionary's expressions (expression_list, multis), with every cap, level and sentence rule theirs.  Its entry id
+# is below WRITTEN_ENTRY (never a dictionary's); its meanings are the written entry's, earned by the sentences as
+# RULE_WRITTEN_SENSES earns them, kind "written", the entry whole in `wentry`.  A head the dictionary has stays the
+# dictionary's (RULE_WRITTEN_SENSES's business).  Off until its measure passes; a test forces it on.
+RULE_WRITTEN_UNITS = False
+WRITTEN_ENTRY = -1000000     # a written head's own entry id is WRITTEN_ENTRY - n: no dictionary id is negative
+# a written row's kind and part of speech -> the part of speech of its entry, as the dictionary's are named
+_WRITTEN_KIND_POS = {"compound-verb": "verb", "phrase": "phrase", "idiom": "phrase", "proverb": "phrase"}
+_WRITTEN_POS = {"NOUN": "noun", "PROPN": "name", "VERB": "verb", "AUX": "verb", "ADJ": "adj", "ADV": "adv",
+                "ADP": "prep", "SCONJ": "conj", "CCONJ": "conj", "PRON": "pron", "DET": "det", "NUM": "num",
+                "INTJ": "intj", "PART": "particle"}
 
 
 def written_stamp(code):
@@ -372,7 +387,12 @@ def written_stamp(code):
 
 def written_read(gloss):
     """Does a build of this gloss language read the written files (a rule that uses them is on)?"""
-    return RULE_WRITTEN_SENSES and (gloss or "").split("-")[0] == "en"
+    return (RULE_WRITTEN_SENSES or RULE_WRITTEN_UNITS) and (gloss or "").split("-")[0] == "en"
+
+
+def written_unit(w):
+    """Is this word a written head the dictionary has no entry for (RULE_WRITTEN_UNITS)?"""
+    return bool(w.entries) and all(e <= WRITTEN_ENTRY for e in w.entries)
 SENT_MIN_WORDS, SENT_MAX_WORDS = 6, 15
 SENT_SHORT_WORDS = 4         # 4-5 words: kept, scored lower, only for a word short of three
 SENT_MID = (7, 10)           # the middling lengths the score prefers
@@ -1783,6 +1803,7 @@ class _Builder:
                 fh = self.fold_head(head)
                 if fh:
                     by_head.setdefault(fh, []).append(eid)
+            self.written_heads(entries, by_head)
             at(0.3)
             self.entries, self.by_head = entries, by_head
             self.spelled = sp = self.spelling_pages()
@@ -4474,7 +4495,8 @@ class _Builder:
         if got is not None:
             return got
         self._written = {}
-        if not RULE_WRITTEN_SENSES or self.G.code != "en" or not self.dict_gloss:
+        if not written_read(self.G.code) or not self.dict or (dict(self.dict.execute(
+                "SELECT key, value FROM meta")).get("senses_lang") or "en").strip().lower() != self.G.code:
             return self._written
         try:
             import writtensource                              # noqa: E402
@@ -4484,6 +4506,9 @@ class _Builder:
         if not writtensource.path_for(self.L.code):
             return self._written
         c = writtensource.connection(self.L.code)
+        kinds = {}
+        for r in writtensource.rows(self.L.code):
+            kinds.setdefault(r["head"], r.get("kind") or "word")
         for eid, word, pos in c.execute("SELECT id, word, pos FROM entry ORDER BY id"):
             rows = c.execute("SELECT gloss, labels, gov, id FROM sense WHERE entry_id = ? ORDER BY n", (eid,)).fetchall()
             for gloss, labels, gov, sid in rows:
@@ -4491,12 +4516,40 @@ class _Builder:
                                (sid,)).fetchone()
                 self._written.setdefault(owndict.fold(word, self.L.code), []).append(
                     {"wid": "%s.written:%d" % (self.L.code, eid), "head": word, "pos": pos or "", "meaning": gloss,
+                     "kind": kinds.get(word, ""),
                      "note": gov or "", "labels": labels or "[]",
                      "example": json.dumps({"text": ex[0], "ref": ex[1], "trans": ex[2]}, ensure_ascii=False)
                      if ex else ""})
         self.has["written"] = {"source": writtensource.record().get("name") or "", "entries": c.execute(
             "SELECT COUNT(*) FROM entry").fetchone()[0]}
         return self._written
+
+    def written_heads(self, entries, by_head):
+        """RULE_WRITTEN_UNITS: each written head the dictionary has no headword for -> an entry of its own in
+        `entries` (id WRITTEN_ENTRY - n, its part of speech from its kind and pos) and `by_head`; counted in has
+        written.units by kind.  Nothing where the rule is off or the language has no file."""
+        self.written_units_of = {}
+        if not RULE_WRITTEN_UNITS:
+            return
+        table = self.written_table()
+        n = 0
+        for fh, rows in sorted(table.items()):
+            head = rows[0]["head"]
+            fh = self.fold_head(head)
+            if not fh or fh in by_head:
+                continue
+            kind = rows[0].get("kind") or "word"
+            pos = _WRITTEN_KIND_POS.get(kind) or _WRITTEN_POS.get((rows[0].get("pos") or "").upper(), "") or \
+                ("phrase" if " " in fh else "noun")
+            if pos == "name":
+                continue                    # a written entry is never a name of the pack's
+            n += 1
+            eid = WRITTEN_ENTRY - n
+            entries[eid] = (head, pos)
+            by_head[fh] = [eid]
+            self.written_units_of[fh] = kind
+        if table:
+            self.has["written"]["heads_offered"] = n
 
     def written_of(self, w):
         import owndict                                        # noqa: E402
@@ -4511,6 +4564,8 @@ class _Builder:
         entry beside the lines changed what find made of them: "law; rule" put the dictionary's two meanings of
         قانون on one line, and its "rule" was lost (a fa-en draw of 2026-12-26: 167 dictionary meanings gone)."""
         lines, ids = [], {}
+        if not RULE_WRITTEN_SENSES and not written_unit(w):
+            return lines, ids               # RULE_WRITTEN_UNITS alone: a dictionary word keeps its dictionary's lines
         mine = self.written_of(w)
         if not mine:
             return lines, ids
@@ -4537,6 +4592,8 @@ class _Builder:
 
     def written_rows(self, w):
         """The word's written entries, whole: rows of `wentry`."""
+        if not RULE_WRITTEN_SENSES and not written_unit(w):
+            return []
         return [(w.key, e["wid"], nth, e["head"], e["pos"], e["meaning"], e["note"], e["labels"], e["example"])
                 for nth, e in enumerate(self.written_of(w))]
 
@@ -6885,6 +6942,11 @@ class _Builder:
                                                      -(pmeant.get(p, ("", 0))[1] == PICT_OTHER), p))
             rows_entry.extend(self.entry_rows(w))
             rows_wentry.extend(self.written_rows(w))
+            if written_unit(w):
+                # a unit the written database brought, by its kind (RULE_WRITTEN_UNITS)
+                u = self.has["written"].setdefault("units", {})
+                k = self.written_units_of.get(w.key) or self.written_units_of.get(self.fold_head(w.head)) or "word"
+                u[k] = u.get(k, 0) + 1
             if RULE_REGISTER_TAGS:
                 tags, every = self.register_of(self.dict, w.head)
                 if tags:

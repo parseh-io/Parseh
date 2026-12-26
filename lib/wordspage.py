@@ -1470,7 +1470,10 @@ def dictionary_view(code, gloss, key, card=None, c=None):
         notin.sort(key=lambda x: not x["this"])
     import getdict
     v = {"key": key, "entries": out, "notin": notin, "pics_else": pics_else, "source": getdict.SOURCE,
-         "licence": getdict.LICENCE, "written": wout}
+         "licence": getdict.LICENCE, "written": wout,
+         # A WORD THE WRITTEN ENTRIES BROUGHT (a0.8.7, lane written-words, wordpack.RULE_WRITTEN_UNITS): no entry of
+         # the dictionary's, its own written ones: the word itself is said to come from them, not only its meaning
+         "word_written": not out and bool(wout)}
     if wout:
         import writtensource
         v["written_credit"] = writtensource.credit()
@@ -1512,6 +1515,10 @@ def dictionary_html(v, code, gloss, page=False, shown=DICT_SHOWN, studio_base="/
     parts = ['<section class="wd-dicts%s" data-wd-dicts data-key="%s">' % (" wd-dicts-page" if page else "", esc(v["key"])),
              '<h2 class="wd-h2 wd-dicts-head">In the dictionary</h2>' if page else
              '<h3 class="wd-dicts-head">In the dictionary</h3>']
+    if v.get("word_written"):
+        parts.append('<p class="wd-dicts-notin" data-wd-dicts-word-written>Not in the dictionary: this word comes from '
+                     'the written entries (an AI model&rsquo;s, checked by another) &mdash; not a published '
+                     'dictionary.</p>')
     for x in v["notin"]:
         parts.append('<p class="wd-dicts-notin%s" data-wd-dicts-notin>Not in the dictionary: %s comes from %s.</p>'
                      % (" wd-dl-this" if x["this"] else "",

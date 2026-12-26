@@ -42,6 +42,21 @@ KAR_WRITTEN = {"head": "کار", "kind": "word", "parts": "کار", "pos": "NOUN
                "example": json.dumps({"id": "tatoeba:1", "text": KAR[0][0], "trans": KAR[0][1]}, ensure_ascii=False)}
 
 
+# heads the dictionary has no entry for: a phrase and a word, each in four sentences written for the test
+BA = [("او با استفاده از یک چاقو نان را برید.", "He cut the bread using a knife."),
+      ("ما با استفاده از نقشه راه خانه را پیدا کردیم.", "We found the way home using a map."),
+      ("من با استفاده از این کتاب فارسی یاد گرفتم.", "I learned Persian using this book."),
+      ("آنها خانه را با استفاده از چوب ساختند.", "They built the house using wood.")]
+GHATAN = [("من قطعا فردا به خانه تو می‌آیم.", "I will certainly come to your house tomorrow."),
+          ("او قطعا این کار را فردا تمام می‌کند.", "He will certainly finish this job tomorrow."),
+          ("این قطعا بهترین کتاب من در خانه است.", "This is certainly the best book in my house."),
+          ("ما قطعا در این شهر بزرگ می‌مانیم.", "We will certainly stay in this big city.")]
+BA_WRITTEN = {"head": "با استفاده از", "kind": "phrase", "parts": "با استفاده از", "pos": "ADP",
+              "meanings": "using ; by means of", "proof": PROOF, "teach": "using"}
+GHATAN_WRITTEN = {"head": "قطعا", "kind": "word", "parts": "قطعا", "pos": "ADV", "meanings": "certainly ; surely",
+                  "proof": PROOF, "teach": "certainly"}
+
+
 class WrittenInThePack(Tree):
     def setUp(self):
         super().setUp()
@@ -196,6 +211,62 @@ class WrittenInThePack(Tree):
         c.close()
         self.written([dict(KAR_WRITTEN, meanings="task")])
         self.assertEqual(wordjobs.pack_state("fa", "en")["why"], "")
+
+    def shown(self, c, key):
+        return {r[0]: (r[1], r[2]) for r in c.execute(
+            "SELECT t.shown, m.kind, t.dict_sense FROM meaning m JOIN trans t ON t.key = m.key AND t.trans = m.trans "
+            "WHERE m.key = ?", (key,))}
+
+    def units(self, units=True, senses=False):
+        self.written([KAR_WRITTEN, BA_WRITTEN, GHATAN_WRITTEN])
+        self.corpus("fa", "en", KAR + FA + BA + GHATAN)
+        self.dictionary("fa", KAR_DICT)
+        with patch.object(wordpack, "RULE_WRITTEN_SENSES", senses), patch.object(wordpack, "RULE_WRITTEN_UNITS", units):
+            return self.build("fa", "en")
+
+    def test_a_written_head_the_dictionary_lacks_enters_the_deck_by_the_pack_s_own_door(self):
+        c = self.units()
+        rows = {r[0]: tuple(r[1:]) for r in c.execute("SELECT key, multi, pos FROM word")}
+        self.assertEqual(rows.get("با استفاده از"), (1, "phrase"), rows)      # as the dictionary's expressions enter
+        self.assertEqual(rows.get("قطعا"), (0, "adv"), rows)                  # as a headword the sentences write
+        for key, want in (("با استفاده از", "using"), ("قطعا", "certainly")):
+            got = self.shown(c, key)
+            self.assertEqual(got.get(want), ("written", -1), (key, got))
+            self.assertEqual(c.execute("SELECT COUNT(*) FROM wentry WHERE key = ?", (key,)).fetchone()[0], 1)
+            self.assertEqual(c.execute("SELECT COUNT(*) FROM dentry WHERE key = ?", (key,)).fetchone()[0], 0)
+            self.assertEqual(len(c.execute("SELECT trans FROM wmeaning WHERE key = ?", (key,)).fetchall()), 1)
+            self.assertTrue(c.execute("SELECT COUNT(*) FROM sent WHERE key = ?", (key,)).fetchone()[0] >= 3)
+        has = json.loads(dict(c.execute("SELECT key, value FROM meta"))["has"])
+        self.assertEqual(has["written"]["units"], {"phrase": 1, "word": 1})
+        # the rule for units alone leaves a dictionary word's meanings to its dictionary: کار is not taught "job"
+        self.assertNotIn("written", {k for k, _d in self.meanings(c, "کار").values()})
+        self.assertEqual(c.execute("SELECT COUNT(*) FROM wentry WHERE key = 'کار'").fetchone()[0], 0)
+
+    def test_the_pages_say_a_written_unit_comes_from_the_written_entries(self):
+        import wordspage
+        c = self.units()
+        v = wordspage.dictionary_view("fa", "en", "قطعا", card="certainly", c=c)
+        self.assertEqual((v["entries"], v["word_written"]), ([], True))
+        h = wordspage.dictionary_html(v, "fa", "en", page=True)
+        self.assertIn("data-wd-dicts-word-written", h)
+        self.assertIn("this word comes from the written entries", h)
+        self.assertIn("a written entry (AI model) names it", h)
+        self.assertIn("data-wd-written", h)
+        # a dictionary's word says nothing of the kind
+        v = wordspage.dictionary_view("fa", "en", "کار", c=c)
+        self.assertFalse(v["word_written"])
+        self.assertNotIn("data-wd-dicts-word-written", wordspage.dictionary_html(v, "fa", "en", page=True))
+
+    def test_with_the_rule_for_units_off_no_written_head_enters(self):
+        c = self.units(units=False)
+        for key in ("با استفاده از", "قطعا"):
+            self.assertIsNone(c.execute("SELECT 1 FROM word WHERE key = ?", (key,)).fetchone(), key)
+        self.assertEqual(c.execute("SELECT COUNT(*) FROM wentry").fetchone()[0], 0)
+
+    def test_both_rules_on_together(self):
+        c = self.units(senses=True)
+        self.assertEqual(self.meanings(c, "کار").get("job"), ("written", -1))
+        self.assertEqual(self.shown(c, "قطعا").get("certainly"), ("written", -1))
 
     def test_the_pack_says_rules_seven(self):
         self.assertEqual(wordpack.PACK_RULES, 7)
