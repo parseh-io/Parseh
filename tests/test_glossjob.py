@@ -30,11 +30,12 @@ import tasks                      # noqa: E402
 import texwrite as X              # noqa: E402
 import test_glossregion as T      # noqa: E402
 # how long glossing took is kept in config/glosspace.json (a0.8.7): this module glosses, so its own temporary file
-glossjob.PACE_STORE = os.path.join(tempfile.mkdtemp(prefix="parseh-pace-"), "glosspace.json")
+import modtemp                     # noqa: E402  its own stores, removed when it ends
+glossjob.PACE_STORE = os.path.join(modtemp.folder("parseh-pace-"), "glosspace.json")
 # the tasks it starts are kept in a folder of its own for the whole module: setUp points tasks.STORE per test and
 # tearDown puts THIS back, so a job still writing its last line after a test lands here, never in the checkout's
 # config/tasks/ (a0.8.7: records of 12-23 to 12-25 were found there)
-tasks.STORE = os.path.join(tempfile.mkdtemp(prefix="parseh-tasks-"), "tasks")
+tasks.STORE = os.path.join(modtemp.folder("parseh-tasks-"), "tasks")
 
 
 def _no_pace():

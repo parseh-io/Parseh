@@ -28,9 +28,10 @@ const KEY = 'glossjob-test-key-0123456789abcdefghij';
 const td = new TextDecoder();
 
 const bridge = await Deno.readTextFile('lib/appbridge.js');
-if (!/\bapp: app\b/.test(bridge) || !(await Deno.stat('lib/dictlink.js').catch(() => null))) {
-  skip('this tree lacks ParsehBridge.app() (lib/appbridge.js, the dictdoor lane 449af020) or lib/dictlink.js ' +
-       '(the pages lane): the check needs both lanes placed together');
+const door = await Deno.readTextFile('lib/dictdoor.py').catch(() => '');
+if (!/\bapp: app\b/.test(bridge) || !/def given_pieces\(/.test(door) || !(await Deno.stat('lib/dictlink.js').catch(() => null))) {
+  skip('this tree lacks ParsehBridge.app() (lib/appbridge.js, the dictdoor lane 449af020), a compound\'s pieces ' +
+              '(lib/dictdoor.py, 19b2d6bd) or lib/dictlink.js (the pages lane): the check needs both lanes placed together');
 }
 if (!DATA) {
   skip('neither DICTLINK_DATA nor this checkout has a Persian dict/fa*.db (the panel needs one)');
@@ -121,6 +122,29 @@ try {
     }
     await p.locator('.pz-dlsheet [data-pz-dlback]').tap();
     check(!(await p.locator('.pz-dlsheet').count()), `${tag}: ← closes the sheet`);
+    // A COMPOUND'S ROW (هیچ جایِ → هیچ‌جا): its own control, its headword and pieces; the framed door marks every piece
+    const clink = p.locator('#cloud .dcpd .pz-dictlink:visible, .m-dsheet .dcpd .pz-dictlink:visible').first();
+    if (!(await clink.count())) { await x.tap(); await clink.waitFor({timeout: 15000}).catch(() => {}); }
+    check(await clink.count() > 0, `${tag}: the compound's row has its own "Open in the Dictionary"`);
+    if (await clink.count()) {
+      const ch = await clink.getAttribute('href'), sp = new URL(ch, B).searchParams;
+      const S = Array.from(sp.get('s') || '');
+      const want = (sp.get('pieces') || '').split(',').filter(Boolean).map(z => z.split(':').map(Number))
+        .map(([a, n]) => S.slice(a, a + n).join(''));
+      check(want.length >= 1 && !sp.has('at'), `${tag}: the compound's address: q ${sp.get('q')}, pieces ${sp.get('pieces')}, no at`);
+      await clink.tap();
+      await p.locator('.pz-dlsheet iframe').waitFor({timeout: 10000}).catch(() => {});
+      const csrc = await p.locator('.pz-dlsheet iframe').getAttribute('src').catch(() => '');
+      check(csrc === ch + '&frame=sheet', `${tag}: the compound's door in the sheet, frame=sheet`, csrc);
+      let cf = null;
+      for (let i = 0; i < 100 && !cf; i++) { cf = p.frames().find(f => f.url().includes('pieces=')); if (!cf) await sleep(100); }
+      if (cf) await cf.waitForFunction(() => document.querySelector('[data-dd-sentence] mark'), null, {timeout: 20000}).catch(() => {});
+      const marks = cf ? await cf.evaluate(() => [...document.querySelectorAll('[data-dd-sentence] mark')].map(m => m.textContent)) : [];
+      check(JSON.stringify(marks) === JSON.stringify(want), `${tag}: the door marks every piece of it in the sentence (${marks.join(' | ')})`,
+         JSON.stringify(want));
+      await p.locator('.pz-dlsheet [data-pz-dlback]').tap();
+      check(!(await p.locator('.pz-dlsheet').count()), `${tag}: ← closes the compound's sheet`);
+    }
     await ctx.close();
   }
   check(!errs.length, 'no page error', errs.join(' | '));

@@ -76,6 +76,7 @@ class Schema(unittest.TestCase):
         self.addCleanup(setattr, translators, "translate", keep_tr)
         self.addCleanup(setattr, LX, "LEXICON_DIR", keep_dir)
         LX.LEXICON_DIR = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, LX.LEXICON_DIR, True)
         said = []
 
         def fake(provider, a, gloss, part):
@@ -140,16 +141,42 @@ class Schema(unittest.TestCase):
                     self.assertIn(m, read)
                 for m in ("glossline.py", "glosslexicon.py"):
                     with open(os.path.join(d, m), "a") as f:
-                        f.write("\n# a change\n")
+                        f.write("\n_A_CHANGE = 1\n")
                     LX._code_digest.cache_clear()
                     after = LX.sources_stamp("fa", "en")
                     self.assertNotEqual(before, after, m)
                     before = after
                 other = next(f for f in sorted(os.listdir(d)) if f.endswith(".py") and f not in read)
                 with open(os.path.join(d, other), "a") as f:              # a module the compile never imports
-                    f.write("\n# a change\n")
+                    f.write("\n_A_CHANGE = 1\n")
                 LX._code_digest.cache_clear()
                 self.assertEqual(LX.sources_stamp("fa", "en"), before, other)
+        finally:
+            shutil.rmtree(d)
+            LX._code_digest.cache_clear()
+
+    def test_a_comment_or_a_docstring_moves_no_stamp(self):
+        # dictdoor, 12-26: a comment in lib/written.py's head (442d5903) changed the digest, and every sentence of
+        # the Texts store was offered "Gloss again: the dictionaries changed". The digest reads the code, not its words
+        import tempfile, shutil
+        from unittest import mock
+        d = tempfile.mkdtemp()
+        try:
+            for f in os.listdir(LX.CODE_DIR):
+                if f.endswith(".py"):
+                    shutil.copy(os.path.join(LX.CODE_DIR, f), d)
+            with mock.patch.object(LX, "CODE_DIR", d):
+                LX._code_digest.cache_clear()
+                before = LX.sources_stamp("fa", "en")
+                p = os.path.join(d, "written.py")
+                with open(p, encoding="utf-8") as f:
+                    text = f.read()
+                self.assertIn("written.py", LX.compile_code())
+                head = text.index('"""', text.index('"""') + 3)
+                with open(p, "w", encoding="utf-8") as f:     # a word in the module's docstring, a comment, a blank
+                    f.write(text[:head] + " One more word." + text[head:] + "\n# a comment\n\n")
+                LX._code_digest.cache_clear()
+                self.assertEqual(LX.sources_stamp("fa", "en"), before)
         finally:
             shutil.rmtree(d)
             LX._code_digest.cache_clear()
@@ -329,6 +356,7 @@ class Compile(unittest.TestCase):
         # as its own source class "written" below every other; off, nothing changes (the stamp neither)
         import written
         wd = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, wd, True)
         self.addCleanup(setattr, written, "DIR", written.DIR)
         self.addCleanup(setattr, written, "WRITTEN_ENTRIES", written.WRITTEN_ENTRIES)
         with open(os.path.join(wd, "fa-en.written.tsv"), "w", encoding="utf-8") as fh:
@@ -357,6 +385,7 @@ class Compile(unittest.TestCase):
         import written
         self.own()
         wd = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, wd, True)
         for k in ("DIR", "WRITTEN_ENTRIES", "BESIDE_SOURCES"):
             self.addCleanup(setattr, written, k, getattr(written, k, False))
         proof = {"ref": "written:w-model:fa-b01", "check": "kept", "checker": "c-model"}

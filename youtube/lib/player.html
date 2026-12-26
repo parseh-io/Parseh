@@ -252,8 +252,12 @@
       title="Parseh writes the glosses itself, on this computer, from what is installed for the language">Parseh itself</button>
   </div>
   <div class="rgslots">
-    <div class="rgslot"><span class="rgslab">from</span><span id="rgfrom" class="rgval">click a caption</span></div>
-    <div class="rgslot"><span class="rgslab">to</span><span id="rgto" class="rgval">click a caption</span></div>
+    <div class="rgslot"><span class="rgslab">from</span><input id="rgfromt" class="rgtime" inputmode="numeric" autocomplete="off"
+      spellcheck="false" placeholder="m:ss" aria-label="from, a time in the video (m:ss or h:mm:ss)"
+      title="a time in the video, m:ss or h:mm:ss: the caption that holds it is where the stretch starts"><span id="rgfrom" class="rgval">click a caption</span></div>
+    <div class="rgslot"><span class="rgslab">to</span><input id="rgtot" class="rgtime" inputmode="numeric" autocomplete="off"
+      spellcheck="false" placeholder="m:ss" aria-label="to, a time in the video (m:ss or h:mm:ss)"
+      title="a time in the video, m:ss or h:mm:ss: the caption that holds it is where the stretch ends"><span id="rgto" class="rgval">click a caption</span></div>
   </div>
   <label class="rgchk"><input type="checkbox" id="rgregloss"> re-gloss what is already glossed</label>
   <div class="anote rgcnote rg-llm">its glosses are not sent, and the answer replaces them</div>

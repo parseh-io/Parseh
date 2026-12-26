@@ -546,9 +546,10 @@ class FixtureProvenance(unittest.TestCase):
     def test_every_fixture_book_says_where_its_text_comes_from(self):
         readme = (ROOT / "tests" / "fixtures" / "README.md").read_text(encoding="utf-8")
         books = sorted(p.name for p in (ROOT / "tests" / "fixtures" / "books").glob("*/*") if p.is_dir())
-        # one fixture book per language Parseh ships (tests/smoke.py builds each)
+        # a mini book for every language Parseh ships (tests/smoke.py builds each); other fixture books (names-it,
+        # names-fa: the list of names) may sit beside them, each with its own line below
         shipped = json.loads((ROOT / "lib" / "languages.json").read_text(encoding="utf-8"))["_shipped"]
-        self.assertEqual(len(books), len(shipped))
+        self.assertEqual(sorted(b for b in books if b.startswith("mini-")), sorted("mini-" + c for c in shipped))
         for slug in books:
             self.assertIn("| `%s` |" % slug, readme, slug)
         for part in ("verbs/", "align/cases.json", "wordline.json", "Videos", "Anki decks", "Studio documents"):

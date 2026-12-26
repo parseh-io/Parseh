@@ -600,6 +600,10 @@ def view(state=None, jobs=None, queues=None):
             # a0.8.7: which dictionary lookup the language's own dictionaries are read by -- the person's choice
             # (prefs dict_lookup:<code>), else the language's default (docs/lookup-by-language.md)
             "lookup": "new" if __import__("resolve").new_lookup(L.code) else "established",
+            # the choice kept, of three ("established", "new", "both"); "" none: the row's default
+            "lookup_choice": __import__("prefs").lookup_choice(L.code),
+            # the default of a word's meaning in a book's or a video's panel (resolve.panel_default)
+            "lookup_panel": __import__("resolve").panel_default(L.code),
             # the language's default by its row ("on", "off", "with analyzer": on only where its analyzer is
             # installed) and what that default is here, now
             "lookup_rule": {"rule": __import__("resolve").default_rule(L.code),
@@ -647,7 +651,7 @@ def page(state=None, jobs=None, queues=None):
     v = view(state, jobs, queues)
     # the bar of Settings' doors first and the page's own name under it, as on
     # every page of Settings (the owner, 2026-09-25)
-    main = ('<main class="settings rh">\n%s\n<h1 class="idx">reading help</h1>\n'
+    main = ('<main class="settings rh rh-holding">\n%s\n<h1 class="idx">reading help</h1>\n'
             '<div id="rh-band" class="band"></div>\n'
             # a0.7.5 (P4.6): downloads that went on after a restart, wait for Wi-Fi, or stopped (lib/tasklist.js)
             '<div id="rh-left" data-tasks-left hidden></div>\n'
@@ -680,9 +684,14 @@ def page(state=None, jobs=None, queues=None):
               '  var S = JSON.parse(document.getElementById("rh-state").textContent);\n'
               '  var mine = S.languages.filter(function (L) { return L.books + L.videos > 0; })\n'
               '    .sort(function (a, b) { return (b.books + b.videos) - (a.books + a.videos); });\n'
-              '  ParsehGlossLadder.mount(document.getElementById("rh-gloss"),\n'
-              '    {pairs: mine.map(function (L) { return L.code + "-" + L.gloss; })});\n'
-              '  ParsehOnlineDicts.mount(document.getElementById("rh-online"), {lang: (mine[0] || {}).code || "fa"});\n'
+              # the cards under them shown once both are in place: nothing under a finger moves when they fill
+              '  Promise.all([ParsehGlossLadder.mount(document.getElementById("rh-gloss"),\n'
+              '    {pairs: mine.map(function (L) { return L.code + "-" + L.gloss; })}).ready,\n'
+              '    ParsehOnlineDicts.mount(document.getElementById("rh-online"), {lang: (mine[0] || {}).code || "fa"}).ready])\n'
+              '    .then(function () { document.querySelector("main.rh").classList.remove("rh-holding");\n'
+              # a link that lands on a row (#translators-fa-en): to it again, now that what is above it is in place
+              '      var h = location.hash && document.getElementById(decodeURIComponent(location.hash.slice(1)));\n'
+              '      if (h) h.scrollIntoView({block: "start"}); });\n'
               '})();</script>'
               % (json.dumps(v, ensure_ascii=False).replace("</", "<\\/"), SCRIPT))
     return settingspage.frame(
@@ -797,6 +806,7 @@ body.index main.settings.rh{max-width:60rem;padding:22px 16px 60px}
 .rh .foot a{color:var(--dim)}
 .rh .foot code{font-family:ui-monospace,Menlo,monospace;font-size:12px}
 .rh .rh-wait{color:var(--dim)}
+.rh-holding #rh,.rh-holding .foot{visibility:hidden}
 .rh [lang=ja],.rh [lang=zh]{font-family:'Hiragino Sans','Noto Sans CJK JP','IPAexGothic','Droid Sans Fallback',sans-serif}
 /* narrow: one column everywhere, buttons under the words, empty cells take no room */
 @media (max-width:620px){
@@ -1481,11 +1491,40 @@ SCRIPT = r"""
   // THE DICTIONARY LOOKUP, a person's choice per language (a0.8.7): where the language has dictionaries of its own
   function lookupLine(L) {
     if (!L.own || !L.own.length) return '';
-    var o = function (v, t) { return '<option value="' + v + '"' + (L.lookup === v ? ' selected' : '') + '>' + t + '</option>'; };
+    // THREE STATES (the owner, 12-26): the one kept, else the default here, is the one selected
+    var now = L.lookup_choice || L.lookup;
+    var o = function (v, t) { return '<option value="' + v + '"' + (now === v ? ' selected' : '') + '>' + t + '</option>'; };
     return '<div class="note" data-lookup-line="' + L.code + '"><label>Dictionary lookup for ' + esc(L.name) + ': ' +
       '<select data-lookup="' + L.code + '">' + o('established', 'the established one') +
       o('new', 'the new one (still being improved: finds more inflected and variant forms, and sometimes the wrong entry)') +
-      '</select></label></div>';
+      o('both', 'both') + '</select></label>' + stateSaid(L, now) + ruleSaid(L) + '</div>';
+  }
+  // ONE PLAIN SENTENCE PER STATE, and whether the language's new lookup is finished (its row on by default)
+  function stateSaid(L, now) {
+    var r = L.lookup_rule || {}, dflt = r['default'] === 'new' ? 'the new one' : 'the established one';
+    var s = now === 'both'
+      ? 'Wherever a word is looked up and shown, both answers are given where they differ, the default one first. A gloss ' +
+        'Parseh writes, a practice pack and a link take one: the default.'
+      : 'Words are looked up by ' + (now === 'new' ? 'the new one' : 'the established one') + '.';
+    s += ' The choice acts in the Dictionary, in a word\u2019s meaning in a book\u2019s or a video\u2019s panel, and in ' +
+         'Parseh\u2019s own glossing; under an answer it changes, \u201cWhat the other lookup finds\u201d shows the other one\u2019s.';
+    if (r.rule === 'on' || r.rule === 'with analyzer')
+      s += ' The new lookup for ' + esc(L.name) + ' is complete' + (r.rule === 'on' ? ': it is the default (' + dflt + ' here)' : '') +
+           (L.lookup_panel === 'established' ? '; for a word you tap in a book or a video, the established one answers unless you choose \u201cnew\u201d or \u201cboth\u201d here, whatever its default elsewhere.' : '.');
+    else s += ' The new lookup for ' + esc(L.name) + ' is not finished yet: the established one is the default.';
+    return '<p class="note" style="margin:4px 0 0" data-lookup-said="' + L.code + '">' + s + '</p>';
+  }
+  // A ROW "WITH ANALYZER" (a0.8.7): the language's default is the new lookup only where its word analyzer is
+  // installed; one line says so, whether it is on this computer, and the way to it where it is not.  The person's
+  // own choice above still wins either way.  Any language with that rule, its name from the registry.
+  function ruleSaid(L) {
+    var r = L.lookup_rule || {};
+    if (r.rule !== 'with analyzer') return '';
+    return '<p class="note" style="margin:4px 0 0" data-lookup-rule="' + L.code + '">By default ' + esc(L.name) + ' uses the new lookup where ' +
+      'its word analyzer is installed. ' + (r['default'] === 'new'
+        ? 'It is installed on this computer.'
+        : 'It is not installed on this computer: <a style="color:var(--accent)" href="/settings/analysis/">Settings → Linguistic analysis</a> installs it.') +
+      ' The choice above, once made, wins either way.</p>';
   }
   function sizeLabel(r) {
     // a translator's size names it (the review's fault 22: "translation model 60 MB · translation model 539 MB")

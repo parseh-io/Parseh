@@ -92,7 +92,7 @@
     <ul class="af-ways" id="gl">
       <li><button type="button" class="af-way" data-v="chatbot"><span class="ic">&#128172;</span><div><b>A chatbot</b><span class="sub">Copy a prompt into your chatbot app, paste its answer back here.</span></div></button></li>
       <li id="gl-parseh-li" hidden><button type="button" class="af-way" data-v="parseh"><span class="ic">&#128187;</span><div><b>Parseh, on a computer of yours</b><span class="sub" id="gl-parseh-sub">A paired computer glosses it with its dictionaries; the glosses come back here.</span></div></button></li>
-      <li><button type="button" class="af-way" data-v="none"><span class="ic">&#9634;</span><div><b>Nobody yet</b><span class="sub">The captions cut into chunks, every gloss blank, to fill in the player.</span></div></button></li>
+      <li><button type="button" class="af-way" data-v="none"><span class="ic">&#9634;</span><div><b>Nobody yet</b><span class="sub">The captions cut into chunks, every gloss blank, to fill in the player. A part can be glossed by Parseh later there: gloss a stretch.</span></div></button></li>
     </ul>
   </section>
 
@@ -137,6 +137,15 @@
 
   <!-- PARSEH ITSELF, ON A COMPUTER (a0.8.7, part A): the video is started empty here, then the glossing is sent to a
        paired computer that has the pair's dictionaries, as a job of a0.7.0; the glosses come back by sync -->
+  <!-- ONLY A PART (a0.8.7, the owner 2026-12-26): started empty, then the player opens on "gloss a stretch"; no job -->
+  <section data-step data-choice data-title="How much" data-when="gl=parseh" id="s-much">
+    <h2>How much of it?</h2>
+    <ul class="af-ways" id="much">
+      <li><button type="button" class="af-way" data-v="all"><span class="ic">&#9635;</span><div><b>All of it</b><span class="sub">The glossing goes to the computer as soon as the video is here.</span></div></button></li>
+      <li><button type="button" class="af-way" data-v="part"><span class="ic">&#9998;</span><div><b>Only a part</b><span class="sub">The video is started empty; in the player you pick the minutes to gloss (gloss a stretch).</span></div></button></li>
+    </ul>
+  </section>
+
   <section data-step data-title="Parseh glosses it" data-when="gl=parseh" data-next="Start it" id="s-own">
     <h2>Parseh glosses it on a computer</h2>
     <p class="af-lead" id="own-say">The video is started here with every gloss blank; then a computer of yours glosses
@@ -180,6 +189,7 @@
                              'Paste the transcript, or choose a .srt or .vtt' : 'Have the computer make it, or paste the transcript');
         case 's-lang': return $('#v-lang').value ? true : 'Choose the language the video teaches';
         case 's-gl': ownWho(); return F.state.gl ? true : 'Choose who glosses it';
+        case 's-much': return F.state.much ? true : 'Choose how much of it';
         case 's-prompt': return prepared ? true : 'The prompt is being made';
         case 's-ans': return $('#v-ans').value.trim() ? true : 'Paste the chatbot’s answer';
       }
@@ -187,6 +197,7 @@
     },
     onStep: function (i, el, restoring) {
       if (el.id === 's-tr') askWho();
+      if (el.id === 's-own') ownSay();
       if (el.id === 's-prompt') prepare();
       if (el.id === 's-ans') { checkSoon(0); }
       if (el.id === 's-adding') start();
@@ -201,8 +212,17 @@
   if (!F.state.back) F.state.back = 'file';
   AF.tiles($('#src'), 'src', F, function () { AF.goOn(F); });       // decision 7: the card is the answer
   AF.tiles($('#gl'), 'gl', F, function () { AF.goOn(F); });
+  AF.tiles($('#much'), 'much', F, function () { AF.goOn(F); });
   // who would gloss it with Parseh: a paired computer that has the pair (its capabilities); the way is drawn only then
-  var ownAsked = '';
+  var ownAsked = '', ownName = '';
+  function ownSay() {
+    var who = ownName || 'a computer of yours';
+    $('#own-say').textContent = F.state.much === 'part'
+      ? 'The video is started here with every gloss blank; the player then opens on gloss a stretch, where you pick ' +
+        'the minutes ' + who + ' glosses with Parseh\'s own dictionaries. Nothing is sent before you pick them.'
+      : 'The video is started here with every gloss blank; then ' + who + ' glosses all of it ' +
+        "with Parseh's own dictionaries, and the glosses come back here by themselves. The player shows how far it is.";
+  }
   function ownWho() {
     var q = 'lang=' + encodeURIComponent($('#v-lang').value || '') + '&gloss=' + encodeURIComponent($('#v-gloss').value || 'en');
     if (q === ownAsked) return;
@@ -216,8 +236,8 @@
         if (who.length) {
           var w = who[0], lv = (w.levels || []).join(', ');
           $('#gl-parseh-sub').textContent = w.name + ' glosses it' + (lv ? ' (with ' + lv + ')' : '') + '; the glosses come back here.';
-          $('#own-say').textContent = 'The video is started here with every gloss blank; then ' + w.name + ' glosses all of it ' +
-            "with Parseh's own dictionaries, and the glosses come back here by themselves. The player shows how far it is.";
+          ownName = w.name;
+          ownSay();
         } else if (F.state.gl === 'parseh') { F.state.gl = ''; F.save(); }
       }, function () { ownAsked = ''; });
   }
@@ -763,6 +783,7 @@
                            notes: (a.problems || []).filter(function (p) { return /^note:/.test(p); })};
           F.save();
           if (F.state.gl !== 'parseh') { F.st.next(); return; }
+          if (F.state.much === 'part') { F.data.result.part = true; F.save(); F.st.next(); return; }
           // the glossing sent: "Send to <computer>" (lib/jobs.js), then the Ready step says where it is
           line.textContent = 'Sending the glossing to a computer…';
           var ask = {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({video: id, whole: true})};
@@ -790,7 +811,9 @@
     if (r.job) say.textContent = 'Every gloss is blank for now: ' + (r.job.name || 'a computer of yours') +
       ' is glossing it, and the glosses come back here by themselves. The player shows how far it is.';
     else if (r.jobError) say.textContent = 'It is on your shelf with every gloss blank, but the glossing was not sent: ' + r.jobError + '.';
-    var href = r.href || '/youtube/v/' + encodeURIComponent(r.id || r.name || '') + '/';
+    else if (r.part) say.textContent = 'Every gloss is blank: in the player, pick the minutes to gloss (gloss a stretch), and a ' +
+      'computer of yours glosses them.';
+    var href = (r.href || '/youtube/v/' + encodeURIComponent(r.id || r.name || '') + '/') + (r.part ? '#parseh-gloss' : '');
     ways.insertAdjacentHTML('beforeend', '<li><a class="af-way" id="r-open" href="' + AF.esc(href) +
       '"><span class="ic">&#9654;</span><div><b>Open it in the player</b><span class="sub">' + AF.esc(F.name || '') + '</span></div></a></li>');
     ways.querySelectorAll('a').forEach(function (a) { a.addEventListener('click', function (e) { e.preventDefault(); F.done(a.getAttribute('href')); }); });

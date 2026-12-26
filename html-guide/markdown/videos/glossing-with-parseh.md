@@ -20,7 +20,10 @@ this page says only what differs in the player.
 **gloss a stretch**, in the player's bar, opens the panel; its row **who
 glosses** chooses **an LLM** or **Parseh itself**. A click on a caption sets
 **from**, a second sets **to**, as for an LLM
-([Picking the captions](glossing-with-an-llm.md#picking-the-captions)). The
+([Picking the captions](glossing-with-an-llm.md#picking-the-captions)).
+Beside each is its time, which you can also type: **from** 10:00 and **to**
+15:00 picks the captions that hold those times, the way to take minutes 10
+to 15 of a long video without scrolling to them (m:ss, or h:mm:ss). The
 panel then says what is installed for the video's language and how long the
 captions picked will take on this computer:
 
@@ -31,11 +34,43 @@ the page; **stop**, **go on** and **close the job** do what they do in a
 book, and a caption is written whole or not at all. The captions it writes
 are drawn again in the player as they land.
 
+## A review by an AI assistant
+
+Where Parseh glossed a video's captions itself, it notes the passages it was unsure of.
+In the player's **gloss a stretch** panel, **Have an AI assistant review the doubtful
+passages…** prepares a folder of those passages for an assistant that works
+in a folder (Claude Code, Cowork or another), and takes its answers back in,
+each checked first ([A review of the doubtful passages](../studio/skills.md#a-review-of-the-doubtful-passages)).
+Picked from a stretch, the review is of that stretch alone, so only what you
+are reading costs tokens; **the whole video** is the other choice.
+
+Parseh notes a doubt only where two translators read the whole sentence. A
+video glossed with each meaning taken from the dictionaries alone has nothing
+noted: the review says so, and links to **Settings → Reading help**, which
+says what the pair is missing. For a pair whose quality was measured best
+from the dictionaries alone, it says that Parseh records no doubt for this
+pair yet. Either way a gloss without a mark is not one Parseh is sure of.
+The review is done on the computer Parseh runs on.
+
+## The names of a video
+
+A video keeps its own list of names as a book does, made while Parseh
+glosses its captions. **names** in the player's header, or **Names** in the
+⚙'s first theme on a phone and in the app, opens it: add a name, correct
+how a gloss shows it, or take a word off with **Not a name**; the place a
+name was first met links to that moment of the video. Nothing already
+glossed is rewritten; **Gloss those captions again** does that, on the
+computer ([The names of a book](../books/glossing-with-parseh.md#the-names-of-a-book)).
+
 ## When a video is added
 
 On **Add a video**, the step that asks how it will be glossed has a third
 choice, **Parseh itself — on this computer**: every caption is cut into
 chunks, and **Start it, and have Parseh gloss it** adds the video and starts
-the job, which the player shows ([Adding a video](adding-a-video.md)). In
-the app the choice is not offered: the computer glosses, and the device
-receives the glosses by sync.
+the job, which the player shows ([Adding a video](adding-a-video.md)).
+**Start it, and pick a part for Parseh** adds it with nothing glossed and
+opens the player on **gloss a stretch**, on Parseh's way, where you pick the
+minutes you want; nothing starts before you do. On a device whose paired
+computer can gloss the language, **Parseh, on a computer of yours** asks
+**How much of it?** in the same way: **All of it**, or **Only a part**, picked
+in the player and then sent to the computer; the glosses come back by sync.

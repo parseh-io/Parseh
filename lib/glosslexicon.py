@@ -201,6 +201,24 @@ def compile_code():
     return sorted(names)
 
 
+def _code_of(raw):
+    """A module's CODE, without its words: the parsed tree with every docstring taken out, positions left out, so a
+    comment, a docstring, a blank line or a Windows line end changes nothing (dictdoor, 12-26: a comment in
+    lib/written.py's head offered every stored sentence "Gloss again").  A file that does not parse: its bytes."""
+    import ast
+    try:
+        tree = ast.parse(raw.replace(b"\r\n", b"\n"))
+    except (SyntaxError, ValueError):
+        return raw.replace(b"\r\n", b"\n")
+    for node in ast.walk(tree):
+        body = getattr(node, "body", None)
+        if (isinstance(node, (ast.Module, ast.ClassDef, ast.FunctionDef, ast.AsyncFunctionDef)) and body
+                and isinstance(body[0], ast.Expr) and isinstance(body[0].value, ast.Constant)
+                and isinstance(body[0].value.value, str)):
+            node.body = body[1:] or [ast.Pass()]
+    return ast.dump(tree, include_attributes=False).encode()
+
+
 @functools.lru_cache(maxsize=None)
 def _code_digest():
     import hashlib
@@ -208,7 +226,7 @@ def _code_digest():
     for f in compile_code():
         h.update(f.encode() + b"\0")
         with open(os.path.join(CODE_DIR, f), "rb") as fh:
-            h.update(fh.read().replace(b"\r\n", b"\n") + b"\0")     # a Windows checkout's line ends, the same code
+            h.update(_code_of(fh.read()) + b"\0")
     return h.hexdigest()[:16]
 
 

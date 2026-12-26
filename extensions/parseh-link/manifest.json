@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "Parseh link",
-  "version": "0.8.7",
+  "version": "0.8.7.1",
   "description": "It reads and talks to Parseh's own pages on this computer, the video's page on YouTube that Parseh's transcript follows and drives, and a dictionary page that Parseh's Dictionary door opened, read once into Parseh. Nothing else.",
   "homepage_url": "https://parseh.io/guide/site/videos/firefox-link.html",
   "author": "Parseh",

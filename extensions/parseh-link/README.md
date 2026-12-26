@@ -19,7 +19,7 @@ Plain JavaScript, no bundler, no minifier, no remote code: what is in this folde
 
 | File | What it does |
 |---|---|
-| `manifest.json` | Manifest V3, Gecko id `link@parseh.io`, a plain numeric version (`0.8.7` for a0.8.7) |
+| `manifest.json` | Manifest V3, Gecko id `link@parseh.io`, a plain numeric version (`0.8.7.1` for a0.8.7: 0.8.7 and its mend) |
 | `common.js` | the protocol's version, the four commands and the checks every message passes (loaded first everywhere) |
 | `sites.js` | the dictionary sites it may read, as data (one row: Dehkhoda), and the one reading of such a page |
 | `background.js` | the wire: pairs one Parseh tab with one YouTube tab, carries commands and reports between them; opens the dictionary tab a press asks for and carries its one reading back |
@@ -150,6 +150,10 @@ git commit -m "[yt-firefox-link] Parseh link: the signed extension"
 committed), and Parseh serves it at `/extensions/parseh-link.xpi` as `application/x-xpinstall` — only when it
 is there, signed and of this extension (`lib/linkext.py`); otherwise that address is a 404 and nothing offers
 an install.
+
+"Signature has expired" from the signing service of addons.mozilla.org (an "Unauthorized" upload) means this
+computer's clock is wrong: set it right (synchronised) and sign again; nothing was uploaded, so the version is not
+used up.
 
 ## Later, for Chrome
 

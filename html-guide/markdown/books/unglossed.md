@@ -68,6 +68,9 @@ principal parts. A word it cannot find says what it tried: *not found
 (tried …)*. At the foot, the source and its licence. **Open in the Dictionary**
 under a word opens that word in Parseh's Dictionary with its sentence, so it can
 tell which word it is: a new tab on a computer, a sheet over the book in the app.
+A book made before Parseh a0.8.7 has it too, with no new reader made; only the
+row of a word group (a compound such as *تماس گرفتن*) has it only after
+**rebuild the reader**, in the bar at the top of the book.
 
 **a machine's reading of the sentence — not a gloss.** The whole sentence
 the chunk sits in, translated by the model on this machine. A chunk is a

@@ -105,12 +105,63 @@ before that, nothing has been replaced.
 any others, in the same fields. The book keeps, out of sight, which way and
 which level wrote each chapter.
 
+## A review by an AI assistant
+
+Where Parseh glossed a book itself, it notes the passages it was unsure of.
+In **gloss a stretch**, **Have an AI assistant review the doubtful
+passages…** prepares a folder of those passages for an assistant that works
+in a folder (Claude Code, Cowork or another), and takes its answers back in,
+each checked first ([A review of the doubtful passages](../studio/skills.md#a-review-of-the-doubtful-passages)).
+Picked from a stretch, the review is of that stretch alone, so only what you
+are reading costs tokens; **the whole book** is the other choice.
+
+Parseh notes a doubt only where two translators read the whole sentence. A
+book glossed with each meaning taken from the dictionaries alone has nothing
+noted: the review says so, and links to **Settings → Reading help**, which
+says what the pair is missing. For a pair whose quality was measured best
+from the dictionaries alone, it says that Parseh records no doubt for this
+pair yet. Either way a gloss without a mark is not one Parseh is sure of.
+The review is done on the computer Parseh runs on.
+
+## The names of a book
+
+A name is glossed as a name, never as an ordinary word: سارا is Sara, not
+a word looked up in the dictionary. **Parseh keeps its own list of the
+names it meets** while glossing a book, and glosses each of them the same
+way across the whole book, on every computer and device that has it.
+
+**names** in the reader's header, or **Names** in the ⚙'s first theme on a
+phone and in the app, opens that list. Each name is shown as the text
+writes it, with how a gloss shows it and where it was first met: the link
+goes to that passage in the reader.
+
+- **Add a name.** Type it as the text writes it, and how a gloss should show it, or leave that empty for its own sound. Do it before glossing, so the book is glossed with it from the start, or after.
+- **Correct how it is shown.** Changes the spelling a gloss uses for that name.
+- **Not a name.** The word is glossed as an ordinary word from the next glossing on, and Parseh does not put it back on the list. It stays under **Taken off**, with **Put it back as a name**.
+
+**A change never rewrites a gloss already made.** The page says how many
+glossed passages hold the word and offers **Gloss those passages again**:
+it says how long that takes first, glosses those passages alone, and asks
+before it replaces anything (**Replace N glosses**), as a re-gloss does.
+
+**On another device** the list is changed the same way, and the change
+reaches your other installs by sync with the book. A device glosses nothing
+itself: to gloss those passages again there, open the book and send them to
+a computer from **gloss a stretch**. If the list was changed on two devices
+while they could not reach each other, the newer change wins for the whole
+book; the other device keeps its own version for a day, under **Settings →
+Devices → Settled by sync**, where it can be put back.
+
 ## When a book is added
 
 On **Add a book**, after the text, **Make it, and have Parseh gloss it**
 makes the draft and starts Parseh on its chapter at once; the reader opens
-on its progress ([Adding a book](adding.md)). A video has the same choice
-when it is added ([Glossing captions with Parseh itself](../videos/glossing-with-parseh.md)).
+on its progress ([Adding a book](adding.md)). **Make it, and pick a part for
+Parseh** makes the same draft with nothing glossed and opens the reader on
+**gloss a stretch**, on Parseh's way, where you pick the chapters or
+paragraphs you want; nothing starts before you do. A book made with nothing
+glossed can always have a part glossed later the same way. A video has the
+same choices when it is added ([Glossing captions with Parseh itself](../videos/glossing-with-parseh.md)).
 
 ## In the app
 

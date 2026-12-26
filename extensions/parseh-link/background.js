@@ -234,8 +234,9 @@
   /* SITE ACCESS.  In Manifest V3 the sites an extension may read are the person's to grant and to take
      back (Firefox grants the ones asked for at install, and its add-ons page can withdraw them).  The
      extension never goes on without saying so: a Parseh page asks here, its hello carries the answer, and
-     the door says what is missing; and where YouTube's access is gone at install or at the browser's
-     start, the extension's own page opens with the button that asks for it again. */
+     the door says what is missing; and where a site is missing at an install or an update (any of them: an
+     update's new site is not granted by Firefox), or YouTube's at the browser's start, the extension's own
+     page opens with the button that asks for it again. */
   function access(origins) {
     return api.permissions.contains({origins: origins || YT_ORIGINS}).catch(function () { return false; });
   }
@@ -244,11 +245,13 @@
     if (!m || m.kind !== 'access' || !sender || !C.isLoopback(sender.url)) return undefined;
     return Promise.all([access(), access(DICT_ORIGINS)]).then(function (ok) { return {access: !!ok[0], dict: !!ok[1]}; });
   });
-  function checkAccess() {
-    access(ALL_ORIGINS).then(function (ok) {
+  function checkAccess(origins) {
+    access(origins).then(function (ok) {
       if (!ok) api.runtime.openOptionsPage().catch(function () {});
     });
   }
-  api.runtime.onInstalled.addListener(checkAccess);
-  api.runtime.onStartup.addListener(checkAccess);
+  // an install or an update (Firefox does not grant a site an update adds): every site, the dictionary's too;
+  // a browser's start: YouTube's and Parseh's only (a dictionary site taken back on purpose is said by the door)
+  api.runtime.onInstalled.addListener(function () { checkAccess(ALL_ORIGINS.concat(DICT_ORIGINS)); });
+  api.runtime.onStartup.addListener(function () { checkAccess(ALL_ORIGINS); });
 })();

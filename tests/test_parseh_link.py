@@ -178,6 +178,22 @@ class TheDictionaryTab(unittest.TestCase):
         look = p[p.index("kind === 'lookup'"):]
         self.assertLess(look.index("pressed()"), look.index("postMessage"), "the press is asked before anything is sent")
 
+    def test_an_install_or_update_without_the_dictionary_site_opens_the_access_page(self):
+        """0.8.7.1: updated from 0.8.3 by Firefox, the extension had dehkhoda.ut.ac.ir listed and not granted, and
+        its own page did not open (driven 2026-12-26: signed 0.8.3 then the signed 0.8.7 in Firefox 162).  At an
+        install or an update the extension's page opens where any of its sites is missing, the dictionary's
+        too; at a browser's start only YouTube's and Parseh's, so a dictionary site taken back on purpose is
+        not asked for at every start (the door says it)."""
+        bg = read("background.js")
+        body = bg[bg.index("function checkAccess"):]
+        body = body[:body.index("})();")]
+        self.assertRegex(body, r"onInstalled\.addListener\(function \(\) \{ checkAccess\(ALL_ORIGINS\.concat\(DICT_ORIGINS\)\); \}\)",
+                         "an install or an update asks for every site, the dictionary's too")
+        self.assertRegex(body, r"onStartup\.addListener\(function \(\) \{ checkAccess\(ALL_ORIGINS\); \}\)",
+                         "a start asks only for YouTube's and Parseh's")
+        self.assertIn("function checkAccess(origins)", body)
+        self.assertIn("access(origins)", body)
+
     def test_the_door_is_told_what_the_extension_reads(self):
         p = code("parseh.js")
         self.assertIn("dict:", p, "the hello says which dictionary sites it reads")
@@ -220,6 +236,21 @@ class TheSignedFile(unittest.TestCase):
         bad = os.path.join(self.tmp.name, "e.xpi")
         Path(bad).write_bytes(b"not a zip")
         self.assertIsNone(L.signed_file(bad))
+
+    def test_the_committed_file_is_this_version_signed(self):
+        """The file a release carries is the folder's own version, signed by Mozilla: a version raised in
+        manifest.json without the owner's signing (sign.sh) leaves the doors offering the old one."""
+        f = self.linkext.signed_file()
+        self.assertIsNotNone(f, "a signed file of this extension is committed at " + self.linkext.SIGNED)
+        self.assertEqual(f["version"], self.man["version"], "the signed file is the manifest's version")
+        with zipfile.ZipFile(f["path"]) as z:
+            names = set(z.namelist())
+            self.assertTrue({"META-INF/mozilla.rsa", "META-INF/cose.sig"} <= names, "Mozilla's signature is in it")
+            self.assertEqual(json.loads(z.read("manifest.json")), self.man, "its manifest is the folder's, as JSON")
+            for n in sorted(names):
+                if n.startswith("META-INF/") or n.endswith("/") or n == "manifest.json":
+                    continue
+                self.assertEqual(z.read(n), (EXT / n).read_bytes(), n + " is the folder's file, byte for byte")
 
     def test_the_server_answers_the_address_with_the_installable_type(self):
         src = (ROOT / "serve.py").read_text(encoding="utf-8")

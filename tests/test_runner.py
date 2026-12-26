@@ -83,12 +83,34 @@ MODULES = {
                            "helper": helper_here.X, "prepared": os.environ.get("PARSEH_TEST_PREPARED")},
                           open(out, "w"))
     """,
+    "test_m_leaves_tmp.py": """
+        import os, tempfile, unittest
+        STORE = os.path.join(tempfile.mkdtemp(prefix="parseh-tasks-"), "tasks")      # made at import, never removed
+        class L(unittest.TestCase):
+            def test_green(self):
+                self.assertTrue(STORE)
+    """,
+    "test_m_modtemp.py": """
+        import os, sys, unittest
+        sys.path.insert(0, os.environ["RUNNER_TEST_HELPERS"])
+        import modtemp
+        STORE = os.path.join(modtemp.folder("parseh-tasks-"), "tasks")
+        class T(unittest.TestCase):
+            def test_its_store_is_under_its_tmpdir(self):
+                self.assertTrue(STORE.startswith(os.environ["TMPDIR"]), STORE)
+    """,
     "helper_here.py": "X = 'found'\n",
     "smoke_like.py": """
         import os, sys
         print("  ok    one")
         print("  --    the player checks: no ffmpeg here")
         print("  ok    two")
+        if os.environ.get("SMOKE_LIKE_OUTSIDE"):
+            import socket
+            try:
+                socket.create_connection(("192.0.2.1", 9), timeout=2)     # a product that swallows the failure
+            except OSError:
+                pass
         bad = os.environ.get("SMOKE_LIKE_FAIL")
         if bad:
             print("  FAIL  three: " + bad)
@@ -168,7 +190,8 @@ class Runner(unittest.TestCase):
     def run_runner(self, *args, timeout=300, parts_folder=None):
         out = Path(tempfile.mkdtemp(prefix="out-", dir=str(self.tmp)))
         rec = out / "record.json"
-        env = dict(os.environ, RUNNER_TEST_OUT=str(out), RUNNER_TEST_CHECKOUT=str(self.checkout))
+        env = dict(os.environ, RUNNER_TEST_OUT=str(out), RUNNER_TEST_CHECKOUT=str(self.checkout),
+                   RUNNER_TEST_HELPERS=str(HERE))
         env.pop("PARSEH_TEST_PARTS", None)
         if parts_folder:
             env["PARSEH_TEST_PARTS"] = str(parts_folder)
@@ -347,6 +370,32 @@ class Runner(unittest.TestCase):
         it = self.item(doc, "smoke_like.py")
         self.assertEqual(it["status"], "fail")
         self.assertEqual(it["counts"]["failures"], 1)
+
+    def test_a_module_that_reached_outside_the_computer_is_red_whatever_it_said(self):
+        # tests/sandbox.py refuses it and writes it down; the code that tried swallowed the refusal and the script
+        # says nothing failed: the runner reads the sandbox's line and fails it (a release's tests download nothing)
+        os.environ["SMOKE_LIKE_OUTSIDE"] = "1"
+        self.addCleanup(os.environ.pop, "SMOKE_LIKE_OUTSIDE", None)
+        r, doc, _ = self.run_runner("--script", str(self.tests / "smoke_like.py"))
+        self.assertEqual(r.returncode, 1, r.stdout + r.stderr)
+        it = self.item(doc, "smoke_like.py")
+        self.assertEqual(it["status"], "fail")
+        self.assertIn("REACHED OUTSIDE, refused: a connection to 192.0.2.1:9, outside this computer", r.stdout)
+        self.assertIn("tried to reach outside the computer or to install", Path(it["log"]).read_text(encoding="utf-8"))
+
+    def test_a_module_that_leaves_a_folder_in_its_tmpdir_is_red_and_one_kept_by_modtemp_is_not(self):
+        # a folder made at import and never removed stays in /tmp for good in a plain run (329 in a day, a0.8.7): the
+        # runner fails it by name; tests/modtemp.py folder() gives one removed when the module's process ends
+        r, doc, _ = self.run_runner("test_m_leaves_tmp.py", "test_m_modtemp.py")
+        self.assertEqual(r.returncode, 1, r.stdout + r.stderr)
+        left = self.item(doc, "test_m_leaves_tmp.py")
+        self.assertEqual(left["status"], "fail")
+        self.assertEqual(r.stdout.count("LEFT IN ITS TMPDIR: parseh-tasks-"), 1, r.stdout)
+        self.assertIn("left in its TMPDIR, never removed:\n  parseh-tasks-",
+                      Path(left["log"]).read_text(encoding="utf-8"))
+        kept = self.item(doc, "test_m_modtemp.py")
+        self.assertEqual(kept["status"], "pass", kept)
+        self.assertNotIn("left in its TMPDIR", Path(kept["log"]).read_text(encoding="utf-8"))
 
     def test_listing_says_each_module_s_tier_and_where_it_came_from(self):
         r = subprocess.run([sys.executable, str(HERE / "run.py"), "--tests-dir", str(self.tests), "--list"],

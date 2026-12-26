@@ -66,11 +66,6 @@ def own_missing(code, gloss):
     return out
 
 
-def _measured_here(code, gloss, r):
-    """The row's line applies here, and the own dictionaries it was measured with are installed."""
-    return _on_its_line(code, gloss, r) and not ("dictionary" in r["parts"] and own_missing(code, gloss))
-
-
 def _clean(r):
     """A row as it is used, or None for one that cannot be (a hand edit, a newer Parseh's field is only ignored)."""
     if not isinstance(r, dict) or not isinstance(r.get("pair"), str) or "-" not in r["pair"]:
@@ -118,20 +113,91 @@ def of_pair(code, gloss, variety=None):
     return sorted(mine, key=lambda r: (len(r["parts"]), r["parts"]))
 
 
-def reached(code, gloss, installed, variety=None):
-    """The measure that speaks for what is installed: of the rows every part of which is installed, the one with the
-    most parts -> the row, or None (nothing measured that this install reaches)."""
+def missing_for(code, gloss, r, installed):
+    """What the row `r` was measured with that is not here -> {"parts": [the row's parts not installed],
+    "translators": how many server translators the joint line is short of (0 where the row is not of that line, or
+    the line applies), "own": [the pair's languages lacking their own dictionary, where the row names "dictionary"]}.
+    Nothing missing in all three: the row is reached.  THE ONE ANSWER: reached(), way() and needs() all read it."""
     have = set(installed or ())
-    got = [r for r in of_pair(code, gloss, variety) if set(r["parts"]) <= have and _measured_here(code, gloss, r)]
+    short = 0
+    if r.get("line") == "joint" and not _on_its_line(code, gloss, r):
+        try:                            # the joint line counts SERVER translators (glossing.line_for's own sources)
+            import glossing
+            import glosstranslate
+            want = glossing.translators_wanted(code, gloss) or 2
+            short = max(1, want - sum(p["have"] for p in glosstranslate.server_providers(code, gloss)))
+        except Exception:               # noqa: BLE001  no answer: one more at least
+            short = 1
+    return {"parts": [p for p in r["parts"] if p not in have], "translators": short,
+            "own": own_missing(code, gloss) if "dictionary" in r["parts"] else []}
+
+
+def _met(m):
+    return not (m["parts"] or m["translators"] or m["own"])
+
+
+def reached(code, gloss, installed, variety=None):
+    """The measure that speaks for what is installed: of the rows nothing of which is missing here (missing_for), the
+    one with the most parts -> the row, or None (nothing measured that this install reaches)."""
+    got = [r for r in of_pair(code, gloss, variety) if _met(missing_for(code, gloss, r, installed))]
     return got[-1] if got else None
 
 
 def way(code, gloss, installed, variety=None):
     """The default way of glossing for the pair: "own" (Parseh itself) where what is installed reaches a row marked
     default, "llm" elsewhere."""
-    have = set(installed or ())
-    return "own" if any(r["default"] and set(r["parts"]) <= have and _measured_here(code, gloss, r)
+    return "own" if any(r["default"] and _met(missing_for(code, gloss, r, installed))
                         for r in of_pair(code, gloss, variety)) else "llm"
+
+
+CHOICE_PARTS = ("analyzer", "writing")     # parts with a page of their own, where a person chooses one
+
+
+def needs(code, gloss, variety=None, installed=None):
+    """WHAT THIS PAIR NEEDS TO BE GLOSSED BY PARSEH AS MEASURED, and what of it is here (a0.8.7: the reading-help card
+    "Install what this pair needs" takes its list from here and from nowhere else).  From the code the engine and the
+    default way use: glossing.line_for / translators_wanted, glosstranslate.server_providers, own_missing,
+    missing_for.  `installed`: the parts' names (None: glosslevels.installed here).
+    -> {"row": the pair's default row aimed at (None: nothing measured; Parseh is not the default way),
+        "line": "joint" | "old", the line that row was measured on (no row: the pair's own, lib/glosspairs.json),
+        "translators": {"want": n, "providers": [the server-run ids that count, in order], "have": [those installed],
+                        "fetch": [the providers to get, in that order, as many as are short: one getmodel each],
+                        "reachable": as many providers exist for the pair as the line wants (false: no install
+                        reaches the row's line here, however much is fetched)},
+        "parts": [{"part", "have", "choice"}] the row's parts,
+        "own_dictionaries": own_missing's codes (where the row names "dictionary"),
+        "ready": every one of them here (way() says "own" exactly then),
+        "measured": a row exists to aim at (false: the pair has no default row in lib/glossquality.json, or the file
+                    is absent; then nothing is claimed but "runs"),
+        "complete": measured and ready -- the only state in which a page may say everything the pair needs is here,
+        "runs": {"line": the line the engine reads the pair by now, "row": the row reached now or None}}."""
+    import glossing
+    import glosstranslate
+    if installed is None:
+        import glosslevels
+        installed = list(glosslevels.installed(code, gloss, variety).names())
+    have = set(installed)
+    provs = glosstranslate.server_providers(code, gloss)
+    defaults = [r for r in of_pair(code, gloss, variety) if r["default"]]
+    got = [(r, missing_for(code, gloss, r, have)) for r in defaults]
+    row, m = (min(got, key=lambda x: (not _met(x[1]), len(x[1]["parts"]) + x[1]["translators"] + len(x[1]["own"])))
+              if got else (None, None))
+    want = glossing.translators_wanted(code, gloss)
+    line = (row.get("line") or "old") if row else ("joint" if want else "old")
+    want = want if line == "joint" else 0
+    # what is fetched: as many server translators as the line wants, and at least one where the row's parts name a
+    # translator (ca->en: measured with one, on the old line), so the card can always complete what the row names
+    short = max(0, max(want, 1 if row and "translator" in row["parts"] else 0) - sum(p["have"] for p in provs))
+    return {"row": row, "line": line,
+            "translators": {"want": want, "providers": [p["id"] for p in provs],
+                            "have": [p["id"] for p in provs if p["have"]],
+                            "fetch": [p["id"] for p in provs if not p["have"]][:short],
+                            "reachable": len(provs) >= want},
+            "parts": [{"part": p, "have": p in have, "choice": p in CHOICE_PARTS} for p in (row["parts"] if row else ())],
+            "own_dictionaries": m["own"] if m else [],
+            "ready": bool(m) and _met(m), "measured": row is not None, "complete": row is not None and bool(m) and _met(m),
+            "runs": {"line": "joint" if glossing.line_for(code, gloss)["joint"] else "old",
+                     "row": reached(code, gloss, have, variety)}}
 
 
 def said(row, words=None):

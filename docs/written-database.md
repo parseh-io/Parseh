@@ -1,8 +1,11 @@
 # The written database: how it was made, and how to enlarge one language
 
-**The switch.** The written entries reach the reading glosses only while `written.WRITTEN_ENTRIES`
-(`lib/written.py`) is on, and it is **off**. It is turned on per language only after the measure under
-"Before the switch" has passed for that language. Until then, the data files ship and nothing reads them.
+**Two uses, kept apart.** *Shown as a source* (since a0.8.7): the entries are a dictionary source of their own,
+`lib/writtensource.py`, credited as an AI model's and never shown as a dictionary's, in the Dictionary door, the
+readers' dictionary panel and Vocabulary list, and, once its rule is on, the Words door ("Where they are shown", below). *Used by the
+glossing engine*: the entries reach the reading glosses only while `written.WRITTEN_ENTRIES` (`lib/written.py`) is
+on, and it is **off**. It is turned on per language only after the measure under "Before the switch" has passed
+for that language. No module of the engine imports `writtensource` (`tests/test_written_source.py`).
 
 This page is the developer's runbook. It says what was done once for every language. It gives the
 steps to make one language's database larger, in a release that does only that. Parseh calls no model
@@ -12,7 +15,7 @@ Everything a step needs is in the repository:
 
 | what | where | shipped |
 |---|---|---|
-| the entries | `data/written/<code>-en.written.tsv` | yes |
+| the entries | `data/written/<code>-<gloss>.written.tsv` (the file is the whole declaration: its name says the language and the language its meanings are written in) | yes |
 | sources, licences, credit | `data/written/README.md` | yes |
 | the record: method, rule, counts, bands, where it stopped, totals | `tools/written/state/<code>-en.record.json` | no |
 | the counts: each count's identity and the gaps at every 300th head | `tools/written/state/<code>-en.counts.json` | no |
@@ -151,9 +154,28 @@ A release that enlarges one language (say Persian) touches only that language's 
 8. **Release it.** Version, changelog and What's new go as [docs/releasing.md](releasing.md) says. That
    page's checklist is followed as for any release; only its suites step is narrowed, as below.
    - **What the release writes:** `data/written/fa-en.written.tsv`; the `tools/written/state/fa-en.*` files; one CHANGELOG line ("Persian written database: N more entries"); the What's new line; and `data/written/README.md` only if a collection was added.
-   - **Nothing in `lib/` changes.** The entries are read by their file name, and only while the switch is on.
+   - **Nothing in `lib/` changes.** The entries are read by their file name. A file for a language that had none, or for a new gloss language (`fa-it.written.tsv`), is taken the same way: no list of languages names it.
    - **The suites to run:** `tests/test_written_database.py`, and the unit modules that import a reader of `lib/written.py`. These are the modules under `tests/` that import `written`, `glosslexicon`, `glossing`, `glossunits`, `glossagree`, `making`, `texparse` or `getdict`, the eight files of `lib/` that import `written`. Find them with `grep -lE "import (written|glosslexicon|glossing|glossunits|glossagree|making|texparse|getdict)\b" tests/test_*.py`. On 2026-12-25 that was 53 modules. Run under an audit hook on `open`, none of them opened a file under `data/written/`, because the switch is off.
    - **A Words pack built before the release** keeps what it was built with.
+
+9. **What each place does by itself, once the file has grown.** Nothing to press, except for a Words pack:
+   - **The Dictionary door, the readers' panel and the Vocabulary list** read the file afresh the first time they are asked after it changed (`lib/writtensource.py` compiles it again when its size or time differs). The new entries are there at once.
+   - **An entry already shown keeps its id** (`fa.written-en:<number>`). The number comes from what the row is (its head, kind, part of speech, band and rank), never from its place in the file. So a link to an entry, a kept gloss at the door or a pack's `wentry` still finds it after rows are added, sorted again or a meaning mended (`tests/test_written_modular.py`).
+   - **A Words pack** records the file it read (`has.written`: the digest of its bytes and its rows). Once the Words use is on, a pack built from an older file is *behind*. The Words door says why ("the written entries were enlarged or changed after the pack was built") and offers **Rebuild**, as for a newer dictionary or sentence collection. Until the person presses it, the pack keeps what it was built with.
+
+### Examples left out, and what a later band must give
+
+An example is shown only when it quotes a collection named in `data/written/source.json` `examples_from`. In the shipped files, these rows have an example that is left out (counted 2026-12-26, rows whose example has a text and whose collection is not named):
+
+| language | rows | left out | pilot:prose | pilot:tatoeba | `<code>:pair` | `<code>:xpair` |
+|---|---|---|---|---|---|---|
+| fa | 2,574 | 52 | 9 | 3 | 6 | 34 |
+| ar | 2,247 | 9 | 2 | 1 | 6 | 0 |
+| hi | 493 | 19 | 9 | 2 | 7 | 1 |
+| tr | 999 | 55 | 28 | 1 | 26 | 0 |
+| ja | 355 | 0 | 0 | 0 | 0 | 0 |
+
+A later band's example must name, in its `id`, a collection of `examples_from` and its own number there (`tatoeba:12345`, `covost:xpair:49063`). An example from the work files (`pilot:`, `<code>:pair`) is never quoted. Its row is shown without it.
 
 ## Before the switch
 
@@ -170,8 +192,42 @@ What a0.8.7 measured. The switch ships off for every language:
 - **Arabic, its own 60 development sentences.** 2 changed (في الغالب "mostly", إنتاج ضخم "mass production"). Both readers preferred the entries in both, and *wrong* fell from 2 to 0 for each. On the Arabic prose row, 0 meaning lines and 1 vocabulary entry changed in 1,181 chunks.
 - **The finding.** An entry acts today only where no source gave any English (trust 8). So it cannot correct the misfit it was written for, where a source gave a wrong English. This is the first thing a0.8.8 must change before the switch is measured again.
 
-## For the Words door
+## Where they are shown
 
-- **Traceable.** Every entry carries its `rank`, in the count named in the ledger, and its `batch`, the band. Through the ledger it also carries its gap count.
-- **Who would read it.** The Words door reads none of it today: no `lib/word*.py` imports `written`. The reader would be the pack builder's meanings step in `lib/wordpack.py`. It collects a head's senses from `dict/<code>.db` and `wordsense.find` matches sentences against them. The written entries would be one more source of senses there. A head's rank and gaps could feed `wordpack.level_of`.
-- **What a pack would gain.** Cards for heads whose sentences no dictionary sense explains (compound verbs, idioms, a word's sense in context), with the meaning a learner met. A pack already built is unchanged until it is rebuilt.
+**Exactly two readers of the files.** `lib/writtensource.py` is the reader for everything that *shows* an entry: the Dictionary door, the panel, the Vocabulary list and the Words packs all ask `lib/owndict.py` for the source, and owndict asks writtensource. None of them opens a file. `lib/written.py` is the glossing engine's own reader, kept apart and unchanged. It reads the entries only while `WRITTEN_ENTRIES` is on. They are two because the uses are different: showing an entry, credited, is safe for every language at once. Changing the glosses is measured per language first ("Before the switch"). One switch must never turn on the other.
+
+One record says what the source is: `data/written/source.json` (its name, *Written entries (AI model)*; its
+credit, word for word; its licence, GPL-3.0-or-later as part of Parseh; the collections whose sentences the
+examples quote; `placeholders`, the words of a head that stand for any word, per language). `lib/writtensource.py` reads it and each file, and compiles the file in memory into
+the schema of the own dictionaries (`lib/owndict.py`): one entry per row, one sense holding its meanings, its
+`when` as the sense's note, its example only when it quotes a named collection. Each file is one source,
+`<code>.written-<gloss>`. A row the compiler cannot take is never dropped silently: `writtensource.dropped()` names it
+with its line and reason (none in the shipped files). Every place below asks for it with `written=True` (every file
+of the language) or `written="<gloss>"` (the one pair's file), and draws it apart under its own name and credit.
+
+- **The Dictionary door.** A source of its own per file, after the bilingual dictionary and before the dictionaries
+  online; its entries say `explained_in` the file's gloss language (`lib/dictdoor.py` passes `written=True`).
+- **The readers' panel and Vocabulary.** `serve.py _lookup_answer` adds `written_rows` beside the dictionary's
+  `words`, which it never changes (the app reads `words`), from the file of the reader's gloss language only:
+  `lib/lookupwritten.py` gives each word of the chunk its
+  entries -- the word as written, the headword the dictionary found it under, and a phrase or compound verb only
+  when all its words are in the sentence. `lib/written.js` draws them, one renderer for the book, the video and
+  the app: a block under the dictionary's in the panel, a dimmed line marked **AI** under a meaning in the
+  Vocabulary list (`{"written": [...]}`), never in its Copy, TSV or cards. A language with written entries and no
+  dictionary has the panel all the same. In a language written without spaces (Japanese, Chinese: `spaced` false in
+  `lib/languages.json`), the written heads are also found in the text itself, longest first, so a phrase the
+  dictionary cuts in two is still found. With no dictionary installed, an inflected form finds nothing: it is the
+  dictionary that reads it as its headword.
+- **The Words door** (`lib/wordpack.py` RULE_WRITTEN_SENSES, pack rules 7; **off** until its measure passes, so a pack built today has none of this). From the file of the pack's own pair (`fa-en`
+  for a Persian pack glossed in English; a pair with no file has none of this), a word's written entries are candidate meanings beside its dictionary lines,
+  earned by the same rule (`wordsense.find`: found at the word's place in its sentences, one sentence weak). A
+  meaning one of them names is stored as the sentences' (`trans.dict_sense` -1, so an older Parseh says "not in
+  the dictionary", which is true), as kind `written` in `meaning`, the entry whole in `wentry` and the link in
+  `wmeaning`; the word's gloss stays the dictionary's. The Words pages draw them under their own heading and
+  credit, after the dictionary's entries. A pack already built is unchanged until it is rebuilt. An older Parseh
+  (a0.8.6) and the Android app read such a pack as before: they never read the new tables or `meaning.kind`.
+- **Traceable.** Every entry carries its `rank`, in the count named in the ledger, and its `batch`, the band.
+  Through the ledger it also carries its gap count.
+- **Not yet.** A written compound the pack lacks does not become a unit of its own: the pack's units come from the
+  dictionary and the corpus. That needs the builder to take the written heads as candidate units (the compound
+  step that finds a dictionary's multi-word entries in the sentences), and their meaning from the entry alone.

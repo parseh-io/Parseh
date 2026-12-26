@@ -549,8 +549,8 @@ async function partB() {
      'the groups, in the plan\'s order: watching, looking a word up, playback, text, (zoom,) colours, this video (a0.7.3: its language), interface');
   eq((Object.fromEntries(got.map(g => [g[0], g[2]]))).thisvideo, ['language'], 'This video: its language, changed afterwards (a0.7.3)');
   const rows = Object.fromEntries(got.map(g => [g[0], g[2]]));
-  eq(rows.watching, ['vocab', 'follow', 'hoverpause', 'below', 'flow', 'reflow', 'sbs', 'pin', 'size'],
-     'Watching & reading on a computer: the vocabulary list first (a0.8.5), keep in view, pause, glosses below the line, how its phrases are laid out, move text between lines, beside the text, keep the video, its size -- no reading, no marks, no lines');
+  eq(rows.watching, ['names', 'vocab', 'follow', 'hoverpause', 'below', 'flow', 'reflow', 'sbs', 'pin', 'size'],
+     'Watching & reading on a computer: the names list (a0.8.7) and the vocabulary list first (a0.8.5), keep in view, pause, glosses below the line, how its phrases are laid out, move text between lines, beside the text, keep the video, its size -- no reading, no marks, no lines');
   eq(rows.looking, ['dict', 'defs', 'defsmt', 'help'], 'Looking a word up: the dictionary, its definitions, their translation, the link');
   eq(rows.playback, ['skip'], 'Playback on a computer: the skip distance alone (the page has no speed control of its own)');
   eq(rows.text, ['fa', 'gl', 'width', 'lead', 'reset'], 'Text: the language, the glosses, the width, the spacing, the way back (no subtitles: that is the phone\'s)');
@@ -611,7 +611,7 @@ async function partB() {
   await open(ja, JA);
   await openGear(ja);
   const jaRows = await drawnGroups(ja);
-  eq(jaRows.find(g => g[0] === 'watching')[2], ['vocab', 'follow', 'hoverpause', 'below', 'flow', 'reflow', 'aloud', 'sbs', 'pin', 'size'], 'a Japanese video: the reading-only row is there');
+  eq(jaRows.find(g => g[0] === 'watching')[2], ['names', 'vocab', 'follow', 'hoverpause', 'below', 'flow', 'reflow', 'aloud', 'sbs', 'pin', 'size'], 'a Japanese video: the reading-only row is there');
   eq(jaRows.find(g => g[0] === 'text')[2], ['fa', 'gl', 'width', 'lead', 'cjkSpace', 'kanaContrast', 'kanaSize', 'reset'],
      'a Japanese video: space between characters, furigana contrast and furigana size');
   eq(await ja.evaluate(() => document.querySelector('#aloud').textContent), 'kana only', 'and its button is «kana only»');
@@ -1199,10 +1199,9 @@ async function partI() {
             own: document.documentElement.classList.contains('m-gloss-own')};
   });
   eq([line.more, line.labs, line.sw], [false, 0, false], '⋯, the lines that named its groups and the Browser | Mobile switch are not built where there is a gear');
-  // a0.8.7 (pages, 68ff6ace): where the computer offers "gloss a stretch" for the pair (.m-gloss-own), its button
-  // follows the gear on the same line, as an icon where its word does not fit
-  eq(line.kids.map(k => k.t), ['hub', 'shelf', 'title', 'Aa', '?', 'gear'].concat(line.own ? ['rgn'] : []),
-     'the first line is ش ▤ the title, Aa, ?, ⚙' + (line.own ? ', then "gloss a stretch"' : ''));
+  // a0.8.7: where the video's pair offers "gloss a stretch" on a device (m-gloss-own), its ✎ (#rgn) ends the line, after ⚙
+  // (lib/mobile.css order:30, as the reader's: tests/mobile_pages.mjs)
+  eq(line.kids.map(k => k.t), ['hub', 'shelf', 'title', 'Aa', '?', 'gear'].concat(line.own ? ['rgn'] : []), 'the first line is ش ▤ the title, Aa, ?, ⚙' + (line.own ? ', ✎' : ''));
   assert(line.kids.every(k => Math.abs(k.top - line.kids[0].top) <= 12), 'and it is one line: ' + JSON.stringify(line.kids.map(k => k.top)));
   const gear = line.kids.find(k => k.t === 'gear'), last = line.kids[line.kids.length - 1];
   const floor = line.own && line.W < 375 ? 44 : 48;
@@ -1244,7 +1243,7 @@ async function partI() {
   // a0.8.1: where lib/keep.js keeps the video, the gear ends with its group On this device, as the app's does
   eq(groups.map(g => g[1]), ['Watching & reading', 'Looking a word up', 'Playback', 'Text'].concat(zoom ? ['Zoom'] : [], ['Colours', 'This video', kp ? 'On this device' : 'Interface']), 'the same groups, in the same order');
   const rows = Object.fromEntries(groups.map(g => [g[0], g[2]]));
-  eq(rows.watching, ['vocab', 'follow', 'hoverpause', 'below', 'flow', 'sbs', 'pin', 'size', 'lines'], 'Watching & reading on a phone: the vocabulary list first (a0.8.5), gains «show the lines around», and has the glosses below the line and how its phrases are laid out');
+  eq(rows.watching, ['names', 'vocab', 'follow', 'hoverpause', 'below', 'flow', 'sbs', 'pin', 'size', 'lines'], 'Watching & reading on a phone: the vocabulary list first (a0.8.5), gains «show the lines around», and has the glosses below the line and how its phrases are laid out');
   eq(rows.playback, ['skip', 'speed'], 'Playback gains the speed: the page has a control of its own for it, the dock');
   eq(rows.text, ['fa', 'sub', 'gl', 'width', 'lead', 'reset'], 'Text gains the subtitles\' size');
   if (kp) eq(rows.interface.slice(0, 3), ['ondevice', 'keep', 'mode'], 'On this device holds what is kept here, the Keep buttons and the Browser | Mobile choice: ' + JSON.stringify(rows.interface));
@@ -1355,9 +1354,10 @@ async function partJ() {
   await shot(page, 'j-sideways');
   const first = await page.evaluate(() => [...document.querySelector('header').children].filter(e => getComputedStyle(e).display !== 'none' && e.getClientRects().length)
     .sort((a, b) => a.getBoundingClientRect().left - b.getBoundingClientRect().left).map(e => e.className || e.id));
-  // a0.8.7 (pages 68ff6ace): "gloss a stretch" (#rgn) follows the gear where the computer offers it
-  const tail = first[first.length - 1] === 'rgn' ? first[first.length - 2] : first[first.length - 1];
-  assert(String(tail).includes('pg-gear') && first.some(c => String(c).includes('m-vfull')) && first.includes('typo'), 'sideways the first line is ... Aa ⛶ ? ⚙ (then "gloss a stretch" where offered): ' + JSON.stringify(first));
+  const own = await page.evaluate(() => document.documentElement.classList.contains('m-gloss-own'));
+  const end = own ? first.slice(0, -1) : first;         // a0.8.7: "gloss a stretch" (#rgn) ends the line where it is offered
+  assert((!own || first[first.length - 1] === 'rgn') && end[end.length - 1].includes('pg-gear') && first.some(c => String(c).includes('m-vfull')) && first.includes('typo'),
+         'sideways the first line is ... Aa ⛶ ? ⚙' + (own ? ' ✎' : '') + ': ' + JSON.stringify(first));
   await tap(page, 'button.pg-gear');
   await page.waitForFunction(() => ParsehGear.mounted().isOpen());
   await sleep(300);

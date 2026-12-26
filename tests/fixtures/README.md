@@ -25,6 +25,8 @@ Two paragraphs each, chunked and glossed. Each `book.json` says in its
 | `mini-it` | *Il pezzo di legno* | the first two sentences are the opening of Carlo Collodi's *Le avventure di Pinocchio* (1883), word for word; the second paragraph retells what follows, in simpler words. Collodi died in 1890: public domain. |
 | `mini-fa` | *فارسی شکر است* | the first two paragraphs, about 1,050 words, of Mohammad-Ali Jamalzadeh's story *Farsi shekar ast* (*Persian is sugar*), from *Yeki bud, yeki nabud* (Berlin, 1921) — taken from the edition that used to sit at `books/persian/farsi-shakar-ast` |
 | `mini-ca` | *El pescador i la gata* | written for the tests |
+| `names-it` | *Rosa e la pioggia* | written for the tests of a book's list of names (a0.8.7): Rosa a name and also a word |
+| `names-fa` | *سارا و باران* | written for the tests of a book's list of names (a0.8.7) |
 
 **`mini-fa` is not free everywhere.** It was published in 1921, so it is in
 the public domain in the United States. Jamalzadeh died in 1997, so it is

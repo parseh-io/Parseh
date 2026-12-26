@@ -86,6 +86,7 @@ SHARED = (
     "/lib/parseh.css", "/lib/langs.css", "/lib/mobile.css", "/lib/parseh.js",
     "/lib/appbridge.js",    # loaded by parseh.js and the studio's templates (a0.7.1; does nothing outside the app)
     "/lib/dictlink.js",     # "Open in the Dictionary" (a0.8.7): loaded by parseh.js and the Words study page
+    "/lib/lookupboth.js",   # "What the other lookup finds" (a0.8.7): loaded by parseh.js and the Words study page
     "/lib/narrctl.js", "/lib/mobilereader.js", "/lib/mobileplayer.js",
     "/lib/wordtouch.js", "/lib/explain.js", "/lib/prefs.js", "/lib/activity.js",
     "/lib/guidelink.js", "/lib/syncpage.js", "/lib/jobs.js",
@@ -108,6 +109,7 @@ SHARED = (
     # the vocabulary list: the list and its sheet, and what a reader gives it (parseh.js
     # loads them into every reader; the player's page loads lib/vocab.js itself)
     "/lib/vocab.js", "/lib/vocab.css", "/lib/vocab-reader.js",
+    "/lib/written.js",   # the written database's entries, drawn apart (a0.8.7, lane written-use)
     # what a reader of a book an agent is making adds to itself (parseh.js loads it
     # into every reader; it asks one question and does nothing for any other book)
     "/lib/making.js",

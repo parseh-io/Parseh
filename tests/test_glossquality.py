@@ -114,8 +114,9 @@ class ARowIsReachedOnlyOnItsLine(unittest.TestCase):
 
     def install(self, others):
         import glossing, glosstranslate
-        ps = [mock.patch.object(glosstranslate, "translator", return_value="nllb"),
-              mock.patch.object(glosstranslate, "others", return_value=others),
+        # the installed server translators, nllb first: the one source translator(), others() and line_for read
+        ps = [mock.patch.object(glosstranslate, "server_providers",
+                                lambda code, gloss: [{"id": i, "have": True} for i in ["nllb"] + list(others)]),
               mock.patch.object(glossing, "JOINT", None),
               mock.patch.dict(os.environ, {"PARSEH_JOINT": ""})]
         for p in ps:
@@ -194,3 +195,159 @@ class ARowNeedsTheOwnDictionariesItWasMeasuredWith(unittest.TestCase):
         # English's one declared source is its bilingual dictionary itself (format "bilingual"), nothing of its own
         self.assertEqual([x for x in owndict.sources("en") if x.get("format") != "bilingual"], [])
         self.assertTrue([x for x in owndict.sources("fr") if x.get("format") != "bilingual"])
+
+
+
+class WhatAPairNeeds(unittest.TestCase):
+    """glossquality.needs: ONE answer to "what does this pair need to run the line its default row was measured on,
+    and which of it is missing here", read from the engine's own sources (glossing.translators_wanted and line_for,
+    glosstranslate.server_providers, own_missing).  THE PROPERTY, over every pair the shipped files measure: an
+    install that has everything needs names runs that line, and way() says Parseh; lacking any one named thing, it
+    does not.  So the reading-help card can never say "complete" while the engine runs another line."""
+
+    def setUp(self):
+        import glossing
+        for p in (mock.patch.object(glossing, "JOINT", None), mock.patch.dict(os.environ, {"PARSEH_JOINT": ""})):
+            p.start()
+            self.addCleanup(p.stop)
+        glossquality._CACHE.clear()
+        self.addCleanup(glossquality._CACHE.clear)
+
+    def install(self, ids, have, own_missing=()):
+        ps = [mock.patch("glosstranslate.server_providers",
+                         lambda code, gloss: [{"id": i, "have": i in have} for i in ids]),
+              mock.patch.object(glossquality, "own_missing", lambda code, gloss: list(own_missing))]
+        for p in ps:
+            p.start()
+        return ps
+
+    @staticmethod
+    def stop(ps):
+        for p in ps:
+            p.stop()
+
+    def pairs(self):
+        got = sorted({(r["pair"], r["variety"]) for r in glossquality.rows() if r["default"]}, key=str)
+        self.assertTrue(got, "the shipped lib/glossquality.json measures some pairs")
+        return got
+
+    def test_everything_named_runs_the_line_and_anything_lacking_does_not(self):
+        ids = ["p1", "p2", "p3"]
+        for pair, variety in self.pairs():
+            code, gloss = pair.split("-")
+            with self.subTest(pair=pair, variety=variety):
+                ps = self.install(ids, ids)
+                try:
+                    full = glossquality.needs(code, gloss, variety, installed=list(__import__("glosslevels").LEVELS))
+                finally:
+                    self.stop(ps)
+                want = full["translators"]["want"]
+                named = [p["part"] for p in full["parts"]]
+                self.assertTrue(named and full["row"], pair)
+                # exactly what needs names: its parts, `want` of the providers, every own dictionary
+                ps = self.install(ids, ids[:want])
+                try:
+                    got = glossquality.needs(code, gloss, variety, installed=named)
+                    self.assertTrue(got["ready"] and got["complete"] and not got["translators"]["fetch"], got)
+                    self.assertEqual(got["runs"]["line"], got["line"], "the engine runs the line needs says")
+                    self.assertEqual(glossquality.way(code, gloss, named, variety), "own")
+                    self.assertEqual(got["runs"]["row"], got["row"])
+                finally:
+                    self.stop(ps)
+                lacking = [("part", p) for p in named] + [("translator", None)] * bool(want) + [("own", code)]
+                for kind, what in lacking:
+                    have = [p for p in named if p != what] if kind == "part" else named
+                    ps = self.install(ids, ids[:want - 1] if kind == "translator" else ids[:want],
+                                      [code] if kind == "own" else ())
+                    try:
+                        got = glossquality.needs(code, gloss, variety, installed=have)
+                        self.assertFalse(got["ready"] or got["complete"], (kind, what))
+                        if kind == "translator" or (kind == "part" and what == "translator"):
+                            self.assertTrue(got["translators"]["fetch"] or got["translators"]["have"],
+                                            "a translator the row names is fetchable by name")
+                        if kind == "translator":
+                            self.assertEqual(len(got["translators"]["fetch"]), 1, "the one short, named")
+                        self.assertEqual(glossquality.way(code, gloss, have, variety), "llm", (kind, what))
+                        if kind == "translator":
+                            self.assertEqual(got["runs"]["line"], "old", "one translator short: the old line")
+                    finally:
+                        self.stop(ps)
+
+    def test_a_page_translator_never_counts(self):
+        # Mozilla runs in the page: glosstranslate never asks it, so it is not among the providers at all
+        import glosstranslate
+        import translators
+        fake = mock.Mock(PROVIDER={"id": "mozilla", "runs": "page"}, can=lambda a, g: True,
+                         available=lambda a, g: True)
+        with mock.patch.object(translators, "_ordered", lambda a, g: [fake]):
+            self.assertEqual(glosstranslate.server_providers("en", "fr"), [])
+            self.assertIsNone(glosstranslate.translator("en", "fr"))
+
+    def test_the_shape(self):
+        ps = self.install(["p1", "p2"], ["p1"], ["fr"])
+        try:
+            got = glossquality.needs("en", "fr", installed=["dictionary", "translator"])
+        finally:
+            self.stop(ps)
+        self.assertEqual(got["line"], "joint")
+        self.assertEqual(got["translators"], {"want": 2, "providers": ["p1", "p2"], "have": ["p1"], "fetch": ["p2"],
+                                              "reachable": True})
+        self.assertEqual(got["parts"], [{"part": "dictionary", "have": True, "choice": False},
+                                        {"part": "analyzer", "have": False, "choice": True},
+                                        {"part": "translator", "have": True, "choice": False},
+                                        {"part": "sentence", "have": False, "choice": False}])
+        self.assertEqual((got["own_dictionaries"], got["ready"], got["runs"]), (["fr"], False,
+                                                                                 {"line": "old", "row": None}))
+
+    def test_a_pair_that_keeps_the_old_line(self):
+        ps = self.install(["p1", "p2"], [])
+        try:
+            got = glossquality.needs("en", "ja", installed=["dictionary"])
+        finally:
+            self.stop(ps)
+        self.assertEqual((got["row"], got["line"], got["translators"]["want"], got["ready"]), (None, "old", 0, False))
+        self.assertEqual((got["measured"], got["complete"]), (False, False), "no row: never complete")
+
+    def test_which_translators_to_fetch_in_order_and_a_row_out_of_reach(self):
+        ps = self.install(["p1", "p2", "p3"], ["p2"])
+        try:
+            t = glossquality.needs("en", "fr", installed=["dictionary"])["translators"]
+        finally:
+            self.stop(ps)
+        self.assertEqual((t["fetch"], t["reachable"]), (["p1"], True), "one short: the first not installed")
+        ps = self.install(["p1"], [])
+        try:
+            t = glossquality.needs("en", "fr", installed=["dictionary"])["translators"]
+        finally:
+            self.stop(ps)
+        self.assertEqual((t["want"], t["fetch"], t["reachable"]), (2, ["p1"], False))
+
+    def test_a_row_with_a_translator_on_the_old_line_fetches_one(self):
+        # pages, 12-26: ca->en is measured with a translator on the old line (want 0): fetch named nothing while
+        # the parts said the translator was missing, so the card could never complete it
+        row = {"pair": "ca-en", "variety": None, "parts": ["dictionary", "translator"], "set": "s", "chunks": 10,
+               "right": 9, "usable": 1, "wrong": 0, "default": True, "line": None}
+        with mock.patch.object(glossquality, "rows", lambda: [row]):
+            ps = self.install(["p1", "p2"], [])
+            try:
+                got = glossquality.needs("ca", "en", installed=["dictionary"])
+            finally:
+                self.stop(ps)
+            self.assertEqual((got["line"], got["translators"]["want"], got["translators"]["fetch"], got["complete"]),
+                             ("old", 0, ["p1"], False))
+            ps = self.install(["p1", "p2"], ["p1"])
+            try:
+                got = glossquality.needs("ca", "en", installed=["dictionary", "translator"])
+            finally:
+                self.stop(ps)
+            self.assertEqual((got["translators"]["fetch"], got["complete"], got["runs"]["line"]), ([], True, "old"))
+
+    def test_a_pair_absent_from_the_file_claims_nothing_but_what_runs(self):
+        with mock.patch.object(glossquality, "rows", lambda: []):
+            ps = self.install(["p1", "p2"], ["p1", "p2"])
+            try:
+                got = glossquality.needs("fr", "en", installed=list(__import__("glosslevels").LEVELS))
+            finally:
+                self.stop(ps)
+        self.assertEqual((got["measured"], got["complete"], got["row"], got["parts"]), (False, False, None, []))
+        self.assertEqual((got["line"], got["runs"]["line"]), ("joint", "joint"), "it says which line runs here")

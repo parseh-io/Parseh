@@ -47,6 +47,11 @@ its script, its fonts, its passes, its transliteration.
 And, separately, [linguistic analysis](linguistic-analysis.md): optional analyzers
 on your computer, for the dictionary panel, new phrases and the gloss prompts.
 
+On the home page, [the Dictionary door](dictionary-door.md) opens every
+dictionary this computer holds for a language. A word opened from a text
+comes with its sentence, and the door reads the word as the sentence
+reads it.
+
 ## Languages
 
 7. [The languages](languages.md) — codes, scripts, directions,

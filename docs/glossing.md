@@ -148,8 +148,7 @@ whose `fa` no longer matches is stale and ignored. **The word kept** is what the
 `line`; `source` and `definition` for a sense without them, never the lexicon's row id), `unit` {`kind`,
 `certainty`, `entry` with its headword} and `evidence` {`chose`, `weak`} (`glossjob.slim_word`). Everything else is
 read anew from the dictionaries and may differ after an update. A file written before is still read, and slimmed at
-its next write. Whether sync carries the file with the book is lane I's, with
-`lib/syncunits.py`.
+its next write. Sync carries the file with the book (`lib/syncunits.py`).
 
 ## The compiled lexicon (C)
 
@@ -1840,6 +1839,17 @@ second run asks nothing. Measured on 736 development chunks of eleven pairs (no 
 129 to 84 (the ceiling, both shares wrong, is 45), with wrong falling in ten pairs and flat in de-en. About 25 s an
 answer, so about 50 s a chunk the first time.
 
+**A silent share** (`glossing.SILENT_SHARE`, a0.8.7, ships `"narrow"`; `PARSEH_SILENT_SHARE` sets it for a run) is a
+share that names none of the chunk's content units, yet `judge()` lets it stand. Narrow refuses it in one case only:
+the chunk is the whole sentence, its content words are one unit with a dictionary equivalent, and the sentence as
+written folds to that unit's headword. The chunk then falls to the own dictionary's line, then to the composed line,
+and the doubt record says `judgement.silent_refused`. Measured blind on 75 development pairs: 16 better, 3 worse,
+wrong 18 → 5. The broad form (every silent share refused) failed on prose. What narrow does not cover: an entry's
+item of several words that is no dictionary unit (پی افکندن, منعقد داشتن) still goes to the translators as a sentence,
+and they answer with an invented one ("They'll find out."). A probe on 122 such items found neither the broad form
+nor the item sent without its full stop plainly better, so nothing ships for it. In a0.8.8 a verb phrase in its
+citation form becomes one unit, glossed "to …".
+
 ### I. The pages (`pages`)
 
 The pages call the seam and nothing below it: `glossing.gloss_units`, `glossing.choose_at`, `glosslevels.installed`,
@@ -1881,8 +1891,9 @@ writes is not marked differently on the page.
 **The record.**  Each landing writes `glossing.json` beside `reading.json` / `annotations.json`, under the book's or
 video's own lock: per chapter (a book) or caption (a video) which way and which level wrote it, and per chunk Parseh
 wrote its evidence and words (the newest 400 chunks kept); the LLM's door writes the same record with `"by": "llm"`.
-It is never shown.  **It does not travel with sync**: `lib/syncunits.py` lists it with the derived files
-(`_DERIVED_TOP`), as a computer's own working evidence; the glosses it describes travel as always, in the text.
+It is never shown.  **It travels with sync**, with the book or the video, as `reading.json` does (`lib/syncunits.py`
+does not list it in `_DERIVED_TOP`): another device shows the quiet mark on the glosses Parseh was not sure of, a later
+review skips what was reviewed, and chapters added on another computer are glossed with the book's same names.
 
 **The vocabulary tools.**  `lib/glosspage.choices(code, gloss, sentence, text, at)` finds the chunk in its sentence,
 asks `glossing.choose_at` for each of its words, and gives each unit once: the written form (pieces side by side
@@ -1914,9 +1925,11 @@ nothing; the pack's stored gloss stays the answer on a device.
 **Closing a job.**  `glossjob.state` reads the newest job, closed ones included, and answers none when that one was
 closed: an older job, finished and never closed, does not come back when a newer one is closed.
 
-**A device.**  The app runs none of it: the job doors answer 409 there, the add pages and the sheets offer the LLM
-alone, the vocabulary tools show the bare look-up (`data-app` hides the Vocabulary list's button).  What a computer
-wrote shows on the device as any gloss does.
+**A device.**  The app runs none of it: the job doors answer 409 there, and the vocabulary tools show the bare look-up
+(`data-app` hides the Vocabulary list's button).  The add pages offer the LLM; the reader's and the player's reading-help
+sheet offers "send to a computer…" in place of "gloss with Parseh" where a computer of the person's can take the job
+(the job sent through sync, `lib/syncjobs.py`), the LLM otherwise.  What a computer wrote shows on the device as any
+gloss does.
 
 **Writing a chunk's gloss (6.L).** `glossmodel.write(code, gloss, sentence, translation, chunk, units)` asks the
 writing model for one chunk's gloss, in the GGUF file's own chat format (read from its `tokenizer.chat_template`:
@@ -2093,6 +2106,44 @@ Settings → Reading help opens on **Glossing by Parseh**, one card per pair the
 - **The online dictionaries' switch** (the Dictionary door's, `lib/onlinedict.py`) is a row under the cards. It reads
   `GET /dictionary/api/online` and writes `POST /dictionary/api/online-switch`, and is drawn only where that route
   answers.
+
+## The list of names and its page (a0.8.7)
+
+Each book and each video keeps its own list of names (the owner, 2026-12-24: "a book should keep a own list of names
+and reuse it across that book"). Texts keep none: a text is no gloss job's surface.
+
+- **Where it lives.** In the book's or the video's `glossing.json`, key `names`: `{"v": the names pass's version,
+  "names": [as the text writes them], "book_names": {name: spelling}, "by_hand": {name: the person's spelling},
+  "added": [names the person typed], "not_names": [words the person took off]}`. `lib/glossjob.py` grows it at each
+  job (`book_names_kept`) and keeps it with the job's first landing (`_keep_names`). A list made by another version of
+  the pass is made again, but what the person did (`by_hand`, `added`, `not_names`) is kept whatever the version
+  (`_names_current`).
+- **What a job hands the engine.** `context["names"]` is the list less `not_names` (a word found again by the pass is
+  never put back) plus `added`; `context["book_names"]` the spellings, the person's winning; `context["not_names"]`
+  the words taken off, for the engine to never take as names by another path (the parse, a capital, the
+  translation). Until `lib/glossing.py` reads `not_names`, only the list handed in leaves them out. With every name
+  taken off, the list handed in is empty, and the engine makes its own list as it does with none.
+- **The page.** `/names/book/<path under /books/>/` and `/names/video/<id>/` (`lib/namespage.py`, `lib/names.js`,
+  `lib/names.css`; the edits in `lib/booknames.py`). The doors are `GET /names/api/list`, and `POST /names/api/change`
+  with `{book | video, do: add | off | back | spell, name, shown?}`. Where a name was first met is not stored: it is
+  read from the text, the first passage holding the word as a whole word (vowel marks and case set aside), linked as
+  `<reader>/#parseh-chunk-<n>` or `<player>#t=<s>`. It is reached from `lib/names-reader.js`, which `lib/parseh.js`
+  loads into every reader and player: «names» beside «gloss a stretch» on a computer, and a row of the ⚙'s first
+  theme, registered by `lib/parseh.js` before any gear mounts (`window.ParsehGearGroups`, `takes`: added later it would remount the gear).
+- **What an edit does.** It changes the next glossing and writes no gloss. The page says how many glossed passages
+  hold the word. **Gloss those passages again** (`POST /names/api/again`: without `start` the time from
+  `glossjob.estimate`, with it the job) is `glossjob.start(..., "regloss", only=[the passages' keys])`. That job
+  re-glosses those passages alone and asks **Replace N glosses** before it writes. A device glosses nothing: there
+  the page points to the reader's **gloss a stretch**.
+- **Sync.** `glossing.json` is one of the book's or the video's files. An edit is a change of that unit on this side:
+  it reaches the other installs, and their older list does not bring a removed name back
+  (`tests/test_booknames_sync.py`). The app edits its own copy, offline too, and sync carries it. **Changed on both
+  sides while apart** (the list on one, the list or any gloss on the other: a gloss landing rewrites `glossing.json`
+  too), sync decides for the whole book, never name by name (docs/sync.md, the rule "choice"). The newer change wins on
+  both, so a name taken off on one side can be back. The replaced copy is kept for a day on the side that lost, with
+  one line under Settings → Devices → **Settled by sync**. Putting that version back there brings that side's list
+  back, its removals with it, and they go to the other side. It puts back that side's whole copy of the book,
+  its glosses with its list.
 
 ## The review by an AI assistant (a0.8.7)
 
