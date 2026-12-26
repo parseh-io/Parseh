@@ -1,9 +1,12 @@
 # Written entries
 
-`<code>-en.written.tsv`: for each language, meanings in English that a model wrote, and a second model
+`<code>-<gloss>.written.tsv` (today `<code>-en`: Arabic, Persian, Hindi, Japanese, Turkish): for each language, meanings in the gloss language that a model wrote, and a second model
 checked, for words and phrases whose meaning in real sentences the dictionaries on the computer do not
-give. Parseh reads them only while `written.WRITTEN_ENTRIES` (`lib/written.py`) is on, and it is off.
-How they were made, and how one language is enlarged: `docs/written-database.md` in the repository.
+give. Parseh shows them as a source of their own, *Written entries (AI model)*, credited as an AI model's
+and never as a dictionary's (`source.json`, `lib/writtensource.py`): in the Dictionary door, the readers'
+dictionary panel and Vocabulary list (the Words door's use is built and off). Its glossing reads them only while
+`written.WRITTEN_ENTRIES` (`lib/written.py`) is on, and it is off. How they were made, where they are shown, and
+how one language is enlarged: `docs/written-database.md` in the repository.
 
 Columns: head · kind · parts · pos · form_of · meanings · when · own_sense · proof · tag · teach ·
 example · rank · batch. `rank` is the head's place in the count it was drawn from; `batch` is its band.

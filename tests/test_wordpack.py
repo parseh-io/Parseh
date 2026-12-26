@@ -32,6 +32,7 @@ import analyzer  # noqa: E402
 import wordpack      # noqa: E402
 import wordsense     # noqa: E402
 import wordstore     # noqa: E402
+import writtensource  # noqa: E402
 import ytpages       # noqa: E402
 
 FILLER_IT = [
@@ -161,7 +162,8 @@ class Tree(unittest.TestCase):
         self.tmp = tempfile.TemporaryDirectory(prefix="parseh-wordpack-")
         self.addCleanup(self.tmp.cleanup)        # even when setUp or tearDown fails part-way
         t = self.tmp.name
-        self.dirs = {k: os.path.join(t, k) for k in ("corpus", "dict", "arasaac", "mt", "books", "videos", "words")}
+        self.dirs = {k: os.path.join(t, k) for k in ("corpus", "dict", "arasaac", "mt", "books", "videos", "words",
+                                                           "written")}
         for d in self.dirs.values():
             os.makedirs(d)
         self.patches = [patch.object(corpus, "CORPUS_DIR", self.dirs["corpus"]),
@@ -178,7 +180,10 @@ class Tree(unittest.TestCase):
                         # the analyzers' folder too: the Arabic vocaliser (lib/glosssound.py _vocalise) is reached
                         # through it, not through analyzer's backends, and where it is installed it read every word
                         # of test_an_arabic_pack_differs_only_by_the_analyzer_s_readings' "without" build
-                        patch.object(getanalysis, "FOLDER", os.path.join(t, "analysis"))]
+                        patch.object(getanalysis, "FOLDER", os.path.join(t, "analysis")),
+                        # the written database (lib/writtensource.py, a0.8.7): the tree's own folder, empty unless a
+                        # test writes a file there; the shipped files would otherwise be read by every Persian build
+                        patch.object(writtensource, "SHIPPED", self.dirs["written"])]
         for p in self.patches:
             p.start()
         self.analyzer_before = (dict(analyzer._BACKENDS), analyzer._defaults_loaded)

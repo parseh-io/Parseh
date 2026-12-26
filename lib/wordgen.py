@@ -1065,6 +1065,30 @@ def entries(pack, key):
             continue                    # (a pairing the dictionary tags vulgar, offensive or a slur: fixes.md 29)
         out["meanings"].append({"trans": trans, "shown": t["shown"], "entry": eid, "line": line, "via": via,
                                 "unit": unit, "kind": kind, "n": t["n"], "pictures": pics.get(trans, [])})
+    # THE WRITTEN ENTRIES (a0.8.7, lane written-use; wordpack RULE_WRITTEN_SENSES): an AI model's, checked, kept
+    # apart from the dictionary's -- {"written": [{"wid", "head", "pos", "meaning", "note", "labels", "example"}]},
+    # and each meaning one of them named carries its "written" wid.  [] for a pack built before (no table)
+    out["written"] = []
+    try:
+        wrows = pack.execute("SELECT wid, head, pos, meaning, note, labels, example FROM wentry WHERE key = ? "
+                             "ORDER BY nth", (key,)).fetchall()
+        wnamed = {t: w for t, w in pack.execute("SELECT trans, wid FROM wmeaning WHERE key = ?", (key,))}
+    except Exception:                                          # noqa: BLE001 -- a pack built before a0.8.7
+        return out
+    for wid, head, pos, meaning, note, labels, example in wrows:
+        try:
+            labels = json.loads(labels or "[]")
+        except ValueError:
+            labels = []
+        try:
+            example = json.loads(example) if example else None
+        except ValueError:
+            example = None
+        out["written"].append({"wid": wid, "head": head, "pos": pos, "meaning": meaning, "note": note,
+                               "labels": labels if isinstance(labels, list) else [], "example": example})
+    for m in out["meanings"]:
+        if wnamed.get(m["trans"]):
+            m["written"] = wnamed[m["trans"]]
     return out
 
 
