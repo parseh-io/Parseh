@@ -17,7 +17,7 @@ One file a language, `lib/lang/<code>.lookup.json`. Every key is optional, and s
 | `lib/resolve.py`, `rules`, `pointers`, `derived` | `resolve`, `pointers`, `derived`, and the affixes' `safe` and `label`: the new lookup |
 | `lib/dictdoor.py`, `_has_rules`, `_inflects`, `_ending_routes` | the endings, for a word typed at the Dictionary door |
 | `lib/lookupboth.py`, `has_new` | only whether the file is there: with it, a page offers "What the other lookup finds" |
-| `lib/glosslexicon.py`, `_lookup_rules_digest` | a digest of the file: a word already compiled for the glosses is compiled again when it changes |
+| `lib/langstamp.py`, `digest` | a digest of the data, notes left out: a word already compiled for the glosses is compiled again when it changes |
 | `lib/glossunits.py`, `_unlisted`, `_passive`, `_split_verb_spec`, `grammar_words` | `unlisted`, `passive_parse`, `passive_written`, `split_verb`, `grammar` |
 | `lib/glossendings.py`, `of_word`; `lib/glossing.py` | the names in `grammar` |
 | `lib/chunker.py`, `_marked_verb` | an affix marked `verb` |

@@ -27,9 +27,9 @@ One JSON file for a language, `lib/lang/<code>.chunk.json`. No code has to chang
 - No word gets a class from this file. The other lists `grammar_words` reads still count: [grammar.md](grammar.md), [lookup.md](lookup.md), and the "Never gloss" list of the [conventions](conventions.md).
 - An unpunctuated transcript gets full stops and no question marks.
 
-**A variety** (Egyptian, `ar.egy`) has a file of its own. `rules` reads it first and the language's after it: `function_words` are joined under the same headings, other lists are put in front of the language's, and any other key of the variety replaces the language's. `grammar_words` and `_light_verbs` read the variety's file *alone*; today that loses nothing, because `ar.chunk.json` has neither list.
+**A variety** (Egyptian, `ar.egy`) has a file of its own. `rules` reads it first and the language's after it: `function_words` are joined under the same headings, other lists are put in front of the language's, and any other key of the variety replaces the language's. `grammar_words` and `_light_verbs` get the same joined rules. The join is one function, `variety_first`, which [the extra grammar words](grammar.md) use too.
 
-**When a change takes effect.** Each reader keeps the file in memory, so restart Parseh. Text already cut is never cut again: a change shows only in new text. No Words pack is made stale by it. The glossing's store of compiled words (`lib/glosslexicon.py`, `sources_stamp`) does not look at this file either: a word compiled before the change keeps its old class there until its stamp changes for another reason; a release that changes `function_words` should raise `RULES` in that file.
+**When a change takes effect.** Each reader keeps the file in memory, so restart Parseh. Text already cut is never cut again: a change shows only in new text. No Words pack is made stale by it. The words already compiled for the glosses are compiled again as they are next asked for ([what that costs](README.md#words-compiled-for-the-glosses)).
 
 ## 2. The form, field by field
 

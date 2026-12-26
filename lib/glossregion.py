@@ -722,7 +722,7 @@ def _about(ctx, counts):
 
 
 def _names(ctx):
-    """THE BOOK'S OR THE VIDEO'S NAMES (a0.8.7, TODOs/a0.8.7-reuse-2/REPORT.md 3.2), as Parseh's own glossing keeps
+    """THE BOOK'S OR THE VIDEO'S NAMES (a0.8.7), as Parseh's own glossing keeps
     them in glossing.json: the block lib/glossjob.py names_block writes, [] where it keeps none."""
     try:
         import glossjob

@@ -71,6 +71,7 @@ LANG_DIR = os.path.join(LIB, "lang")
 
 sys.path.insert(0, LIB)
 import languages                                               # noqa: E402
+import langstamp   # noqa: E402,F401  before any language file is read: how each stands as this run begins
 import translit                                                # noqa: E402
 
 # fixes.md 3 translit (a): a form is said by its own rows unless it IS the headword (spelt so), not whenever one of
@@ -1249,7 +1250,7 @@ def _hits_for(c, form, prefer=(), geminate=False):
     return hits
 
 
-# a0.8.5 (TODOs/PROMPT-a0.8.5-seven-line-arabic.md, 6): an Arabic form's rows each say one person, voice or mood
+# a0.8.5: an Arabic form's rows each say one person, voice or mood
 # (رصدت: raṣadtu, raṣadta, raṣadti, raṣadat, ruṣidtu ...), and the hit kept only the first row's sound -- the line
 # always said the 1st person.  Every distinct sound is kept beside it, with the rows' notes, for the line to choose
 # among by the sentence (lib/wordarabic.py) and the word's sheet to list.
@@ -2564,7 +2565,7 @@ def _resolve(c, raw, alts, L, from_model, initial=False):
 
 
 # ------------------------------------------------------ a word in its sentence
-# (a0.8.5, TODOs/PROMPT-a0.8.5-words-compound-gloss.md parts E and F; docs/words.md "A compound in a sentence")
+# (a0.8.5; docs/words.md "A compound in a sentence")
 
 # A COMPOUND IS OFFERED ONLY WHERE IT STANDS.  A conjugation table's cell that lost its first word (اندازه گرفتن's
 # first-person past written bare, گرفتم: 39 of the 927 two-word verbs of a Persian Wiktionary extract have one)

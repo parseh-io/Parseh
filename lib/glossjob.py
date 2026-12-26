@@ -813,7 +813,7 @@ def _names_current(kept):
 
 
 def names_block(names, surface, gloss_name):
-    """THE NAMES BLOCK an outside AI is handed (a0.8.7, TODOs/a0.8.7-reuse-2/REPORT.md 3.2): from _names_current's
+    """THE NAMES BLOCK an outside AI is handed (a0.8.7): from _names_current's
     answer, each name as the text writes it with its spelling where one is kept, and the words the person took off
     the list (`not_names`) as not names of this book or video.  The one writer of it: the gloss request for an outside
     LLM (lib/glossregion.py _about, and so the skill parseh-gloss's request) and the review folder's REVIEW.md

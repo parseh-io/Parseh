@@ -21,8 +21,7 @@ ask one of its three functions:
 **A language with no block** keeps its words as they are, and no other spelling is tried. **A variety** (`ar.egy`) uses its language's
 block unless it has one of its own; then only its own is read, and nothing is added from the language's.
 
-**When a change is seen**: at the next start. No dictionary or practice pack is built from this file. A word already compiled for the
-glosses is not compiled again for a change here alone.
+**When a change is seen**: at the next start. No dictionary or practice pack is built from this file. The words already compiled for the glosses are compiled again as they are next asked for ([what that costs](README.md#words-compiled-for-the-glosses)).
 
 Three things about letters are kept elsewhere: the vowel marks that come off (`strip` in [the language's row](registry.md)), the marks a
 text may carry (`text_marks` in [the lookup rules](lookup.md)), and the characters of the two Chinese scripts

@@ -22,7 +22,7 @@ Three places call `rules` themselves: `lib/chunker.py` (`_by_words`) and `lib/lo
 
 **The chunk's own reading comes first.** Where a chunk already has its kana or pinyin, each word gets its stretch of that, and the readings of this file only help to choose where to cut it.
 
-**When a change takes effect.** The file is kept in memory: restart Parseh. Word lines already saved in books and videos do not change, because a person may have corrected them; `python3 lib/fill_words.py` fills only the chunks that have none. No dictionary has to be built again.
+**When a change takes effect.** The file is kept in memory: restart Parseh. Word lines already saved in books and videos do not change, because a person may have corrected them; `python3 lib/fill_words.py` fills only the chunks that have none. No dictionary has to be built again. The words already compiled for the glosses are compiled again as they are next asked for ([what that costs](README.md#words-compiled-for-the-glosses)).
 
 ## 2. The form, field by field
 

@@ -450,6 +450,38 @@ class Endings(Base):
         self.assertEqual(got["words"][0]["endings"]["form"], "I, present")
 
 
+class AVarietyHasItsLanguagesGrammarWords(unittest.TestCase):
+    """docs/languages.md "Varieties": a variety's file is read first and its language's after it.  grammar_words read
+    the variety's alone, so Egyptian had none of lib/lang/ar.grammar.json."""
+
+    def test_the_variety_first_then_the_language(self):
+        ar = glossunits.grammar_words("ar")
+        for v in ("egy", "lev", "gulf", "mor"):
+            got = glossunits.grammar_words("ar." + v)
+            self.assertEqual(sorted(set(ar) - set(got)), [], v)
+            import chunker
+            L = glossunits.languages.get_or_default("ar")
+            first = {}
+            for cls, ws in (chunker._read_rules("ar." + v).get("function_words") or {}).items():
+                for w in ws if isinstance(ws, list) else ():
+                    first.setdefault(lookup._fold(w, L), cls)
+            self.assertTrue(first, v)
+            self.assertEqual({w: got[w]["class"] for w in first}, first, v)      # its own word, its own class
+
+    def test_without_the_grammar_files_none_of_them(self):
+        w = lookup._fold("إنما", glossunits.languages.get_or_default("ar"))       # (no variety's own word)
+        self.assertIn(w, glossunits.grammar_words("ar.egy"))
+        self.assertNotIn(w, glossunits.grammar_words("ar.egy", files=False))
+
+    def test_the_light_verbs_too(self):
+        import chunker
+        with mock.patch.dict(chunker._RULES, clear=True), mock.patch.dict(glossunits._LIGHT, clear=True), \
+                mock.patch.object(chunker, "_read_rules", lambda k: {"ar": {"light_verbs": ["^b"]},
+                                                                     "ar.egy": {"light_verbs": ["^a"]}}.get(k, {})):
+            L = glossunits.languages.get_or_default("ar.egy")
+            self.assertEqual([p.pattern for p in glossunits._light_verbs(L)], ["^a", "^b"])
+
+
 class ADictionaryChangedUnderTheProcess(unittest.TestCase):
     """ONE LONG PROCESS (the server) reads a sentence by the dictionary as it is NOW: a dictionary built or rebuilt
     while it runs (the Settings door, a new edition) is never read through the entry lists, look-ups and kept reads

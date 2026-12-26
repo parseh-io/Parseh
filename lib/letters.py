@@ -18,6 +18,8 @@ Unihan table (lib/lang/zh.unihan.json; see _unihan for why it is a guess)."""
 import json
 import os
 
+import langstamp   # noqa: F401  before the table is read: how each language file stands as this run begins
+
 HERE = os.path.dirname(os.path.abspath(__file__))
 PATH = os.path.join(HERE, "letters.json")
 MAX_VARIANTS = 40           # a guard: variants() answers at most this many, the rest cut without a word (a long

@@ -47,8 +47,7 @@ CONTEXT = 1024
 SEQUENCES = 65             # the question and 64 candidates side by side in one cache (glossmodelwriteworker)
 BATCH_TOKENS = 512
 
-# THE THREE SIZES (chosen 2026-12-22 by trying open models on this processor; TODOs/IMPLEMENTED-a0.8.7-models.md has
-# the trial).  Each pinned by repository, revision, file, size and SHA-256; each under a licence that does not
+# THE THREE SIZES (chosen 2026-12-22 by trying open models on this processor).  Each pinned by repository, revision, file, size and SHA-256; each under a licence that does not
 # restrict use.
 SIZES = {
     "small": {
@@ -920,7 +919,7 @@ class Writer:
 
     def _pick_scores(self, code, gloss, sentence, span, options):
         # each meaning's whole log-probability after the sentence.  Taking away its likelihood without the sentence
-        # (`base`, PMI) was tried and lost on every model and pair (TODOs/IMPLEMENTED-a0.8.7-models.md): 0.50-0.60
+        # (`base`, PMI) was tried and lost on every model and pair: 0.50-0.60
         # right against 0.65-0.77, at twice the cost
         prefix, _base, texts = pick_question(code, gloss, sentence, span, options)
         return [a for a, _n in self.weigh(prefix, texts)]

@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: GPL-3.0-or-later
-"""THE TRANSLATION DISTRIBUTED OVER THE CHUNKS (a0.8.7, lane A; TODOs/PROMPT-a0.8.7-the-solution.md section 5).
+"""THE TRANSLATION DISTRIBUTED OVER THE CHUNKS (a0.8.7, lane A).
 
     glossdistribute.divide(code, gloss, sentence, chunks, translation, provider)      # one translator's division
     glossdistribute.distribute(code, gloss, sentence, chunks, translations)          # both, one proposal per chunk
@@ -47,7 +47,7 @@ DISTRIBUTE = False              # the switch: off until measured (section 5 "swi
 
 # The search's numbers.  DEFAULT holds for every pair; the crossing cost is per pair, from CROSSING (DATA: the pair's
 # confident attributions counted, never a list of languages).  Measured on the development reference spans (the
-# diagnosed 150 of it, tr, fr, de, es into English; IMPLEMENTED-a0.8.7-distribute.md tables 2-3): the shares agreeing
+# diagnosed 150 of it, tr, fr, de, es into English): the shares agreeing
 # with the reader's copy (identical or the same content words), both translators, 1498 shares: the translator's
 # falls alone 1206, the sentence model's links alone 1137, both 1252; the other translator's division as a voter
 # 1249 against 1253 (nothing earned: w_agree 0); every other number moves the count by 1 % or less.

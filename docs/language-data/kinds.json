@@ -1,5 +1,5 @@
 {
- "_": "The kinds of per-language data (docs/language-data/README.md). Per kind: its page, the files that belong to it (a pattern whose group `code` is the language or its variety), the code that reads them (file or file:function), how the languages it covers are counted (`by`), whether a file alone is enough for a new language (`alone`), and what a language without one gets (`absent`). Read by tools/langdata/tables.py and tests/test_language_data_docs.py, never by Parseh.",
+ "_": "The kinds of per-language data (docs/language-data/README.md). Per kind: its page, the files that belong to it (a pattern whose group `code` is the language or its variety), the code that reads them (file or file:function), how the languages it covers are counted (`by`), whether a file alone is enough for a new language (`alone`), what a language without one gets (`absent`), and which of its files a word of the glossing is compiled from (`compiled`, [] for none: lib/langstamp.py's digest moves with them, and tests/test_glosslexicon.py holds the two together). Read by tools/langdata/tables.py and tests/test_language_data_docs.py, never by Parseh.",
  "roots": [
   "lib/lang/",
   "data/written/",
@@ -26,7 +26,10 @@
    ],
    "by": "name",
    "alone": true,
-   "absent": "with a dictionary the text is cut by its parts of speech as if adjectives came before the noun and postpositions after; without one, at its punctuation"
+   "absent": "with a dictionary the text is cut by its parts of speech as if adjectives came before the noun and postpositions after; without one, at its punctuation",
+   "compiled": [
+    "lib/lang/(?P<code>[a-z]{2,3}(?:\\.[a-z]+)?)\\.chunk\\.json"
+   ]
   },
   {
    "key": "lookup",
@@ -42,11 +45,14 @@
     "lib/resolve.py:derived",
     "lib/dictdoor.py",
     "lib/lookupboth.py",
-    "lib/glosslexicon.py"
+    "lib/langstamp.py:digest"
    ],
    "by": "name",
    "alone": true,
-   "absent": "a word is looked up as written and by the dictionary's own form rows, and no new lookup is offered"
+   "absent": "a word is looked up as written and by the dictionary's own form rows, and no new lookup is offered",
+   "compiled": [
+    "lib/lang/(?P<code>[a-z]{2,3}(?:\\.[a-z]+)?)\\.lookup\\.json"
+   ]
   },
   {
    "key": "gloss",
@@ -60,7 +66,8 @@
    ],
    "by": "name",
    "alone": true,
-   "absent": "a grammar word's vocabulary entry is the dictionary's sense; the Never gloss list still holds"
+   "absent": "a grammar word's vocabulary entry is the dictionary's sense; the Never gloss list still holds",
+   "compiled": []
   },
   {
    "key": "grammar",
@@ -74,7 +81,10 @@
    ],
    "by": "name",
    "alone": true,
-   "absent": "only the chunk file's, the lookup file's and the Never gloss list's grammar words are known"
+   "absent": "only the chunk file's, the lookup file's and the Never gloss list's grammar words are known",
+   "compiled": [
+    "lib/lang/(?P<code>[a-z]{2,3}(?:\\.[a-z]+)?)\\.grammar\\.json"
+   ]
   },
   {
    "key": "forms",
@@ -88,7 +98,8 @@
    ],
    "by": "name",
    "alone": false,
-   "absent": "an empty class"
+   "absent": "an empty class",
+   "compiled": []
   },
   {
    "key": "names",
@@ -102,7 +113,8 @@
    ],
    "by": "name",
    "alone": true,
-   "absent": "the grammar names are written in English"
+   "absent": "the grammar names are written in English",
+   "compiled": []
   },
   {
    "key": "ipa",
@@ -117,7 +129,10 @@
    ],
    "by": "name",
    "alone": true,
-   "absent": "the dictionary's romanisation is shown as it writes it; its IPA is stored but not turned into letters"
+   "absent": "the dictionary's romanisation is shown as it writes it; its IPA is stored but not turned into letters",
+   "compiled": [
+    "lib/lang/(?P<code>[a-z]{2,3}(?:\\.[a-z]+)?)\\.ipa\\.json"
+   ]
   },
   {
    "key": "verbs",
@@ -132,7 +147,8 @@
    ],
    "by": "name",
    "alone": false,
-   "absent": "a verb is offered as a plain word"
+   "absent": "a verb is offered as a plain word",
+   "compiled": []
   },
   {
    "key": "ownwiki",
@@ -149,7 +165,10 @@
    ],
    "by": "name",
    "alone": false,
-   "absent": "no own Wiktionary is built from its dump; pointers are followed only if the lookup rules have some"
+   "absent": "no own Wiktionary is built from its dump; pointers are followed only if the lookup rules have some",
+   "compiled": [
+    "lib/lang/(?P<code>[a-z]{2,3}(?:\\.[a-z]+)?)\\.ownwiki\\.json"
+   ]
   },
   {
    "key": "words",
@@ -166,7 +185,10 @@
    ],
    "by": "name",
    "alone": false,
-   "absent": "no word line is proposed"
+   "absent": "no word line is proposed",
+   "compiled": [
+    "lib/lang/(?P<code>[a-z]{2,3}(?:\\.[a-z]+)?)\\.words\\.json"
+   ]
   },
   {
    "key": "romaji",
@@ -180,7 +202,10 @@
    ],
    "by": "name",
    "alone": true,
-   "absent": "the transliteration is left empty"
+   "absent": "the transliteration is left empty",
+   "compiled": [
+    "lib/lang/(?P<code>[a-z]{2,3}(?:\\.[a-z]+)?)\\.romaji\\.json"
+   ]
   },
   {
    "key": "chinese-scripts",
@@ -199,7 +224,11 @@
    ],
    "by": "name",
    "alone": false,
-   "absent": "nothing: the tables are Chinese's alone"
+   "absent": "nothing: the tables are Chinese's alone",
+   "compiled": [
+    "lib/lang/(?P<code>[a-z]{2,3}(?:\\.[a-z]+)?)\\.simplified\\.json",
+    "lib/lang/(?P<code>[a-z]{2,3}(?:\\.[a-z]+)?)\\.unihan\\.json"
+   ]
   },
   {
    "key": "concepts",
@@ -213,7 +242,8 @@
    ],
    "by": "name",
    "alone": false,
-   "absent": "nothing: one list, in English, serves every language"
+   "absent": "nothing: one list, in English, serves every language",
+   "compiled": []
   },
   {
    "key": "spoken",
@@ -234,7 +264,10 @@
    ],
    "by": "name",
    "alone": false,
-   "absent": "text is read as written and no spoken sound is offered"
+   "absent": "text is read as written and no spoken sound is offered",
+   "compiled": [
+    "lib/lang/(?P<code>[a-z]{2,3}(?:\\.[a-z]+)?)\\.spoken\\.(?:words|verbs)\\.tsv"
+   ]
   },
   {
    "key": "tex",
@@ -250,7 +283,8 @@
    ],
    "by": "name",
    "alone": true,
-   "absent": "a book in the language cannot be printed"
+   "absent": "a book in the language cannot be printed",
+   "compiled": []
   },
   {
    "key": "conventions",
@@ -269,7 +303,10 @@
    ],
    "by": "name",
    "alone": true,
-   "absent": "the prompts name no conventions, and the studio opens a short generic document"
+   "absent": "the prompts name no conventions, and the studio opens a short generic document",
+   "compiled": [
+    "docs/lang/(?P<code>[a-z]{2,3})\\.md"
+   ]
   },
   {
    "key": "written",
@@ -286,7 +323,10 @@
    ],
    "by": "name",
    "alone": true,
-   "absent": "no written source, no rows, no request"
+   "absent": "no written source, no rows, no request",
+   "compiled": [
+    "data/written/(?P<code>[a-z]{2,3})-[a-z]{2,3}\\.written\\.tsv"
+   ]
   },
   {
    "key": "letters",
@@ -300,7 +340,10 @@
    ],
    "by": "keys",
    "alone": true,
-   "absent": "no letter is folded and no other spelling is tried"
+   "absent": "no letter is folded and no other spelling is tried",
+   "compiled": [
+    "lib/letters\\.json"
+   ]
   },
   {
    "key": "registry",
@@ -314,7 +357,10 @@
    ],
    "by": "keys",
    "alone": true,
-   "absent": "there is no such language"
+   "absent": "there is no such language",
+   "compiled": [
+    "lib/languages\\.json"
+   ]
   },
   {
    "key": "pairs",
@@ -336,7 +382,8 @@
    ],
    "by": "pairs",
    "alone": true,
-   "absent": "the pair keeps the old line, and nothing is said of its quality"
+   "absent": "the pair keeps the old line, and nothing is said of its quality",
+   "compiled": []
   },
   {
    "key": "onlinedicts",
@@ -350,7 +397,8 @@
    ],
    "by": "rows",
    "alone": false,
-   "absent": "no online dictionary is offered"
+   "absent": "no online dictionary is offered",
+   "compiled": []
   },
   {
    "key": "speechmodels",
@@ -365,7 +413,8 @@
    ],
    "by": "models",
    "alone": false,
-   "absent": "the general Whisper models are offered, where Whisper knows the language"
+   "absent": "the general Whisper models are offered, where Whisper knows the language",
+   "compiled": []
   },
   {
    "key": "blocked",
@@ -379,7 +428,8 @@
    ],
    "by": "rows",
    "alone": true,
-   "absent": "no sentence is left out by name"
+   "absent": "no sentence is left out by name",
+   "compiled": []
   },
   {
    "key": "collections",
@@ -397,7 +447,8 @@
    ],
    "by": "outside",
    "alone": false,
-   "absent": "the collection is not offered for the language"
+   "absent": "the collection is not offered for the language",
+   "compiled": []
   },
   {
    "key": "pins",
@@ -415,7 +466,8 @@
    ],
    "by": "pins",
    "alone": false,
-   "absent": "the tool is not offered for the language"
+   "absent": "the tool is not offered for the language",
+   "compiled": []
   }
  ]
 }

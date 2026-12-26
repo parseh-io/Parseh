@@ -138,6 +138,15 @@ class Pages(unittest.TestCase):
         stale = [os.path.relpath(p, REPO) for p, old, new in tables.pages() if old != new]
         self.assertEqual(stale, [], "run: python3 tools/langdata/tables.py")
 
+    def test_no_public_file_points_into_the_planning_folder(self):
+        # TODOs/ is on one computer and in no copy of Parseh: a file that sends its reader there sends them nowhere
+        got = subprocess.run(["git", "grep", "-nF", "TODOs" + "/", "--", "lib", "docs", "html-guide", "data"], cwd=REPO,
+                             capture_output=True, text=True)
+        if got.returncode > 1:
+            self.skipTest("no git here")
+        self.assertEqual([ln[:160] for ln in got.stdout.splitlines()], [],
+                         "say the thing itself, or name a file of the repository")
+
     def test_the_links_lead_somewhere(self):
         for name in sorted(os.listdir(DOCS)):
             if not name.endswith(".md"):

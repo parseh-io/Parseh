@@ -1,5 +1,5 @@
 {
- "_comment": "Ending names for a Persian-speaking learner (glossendings.NAMES['fa']). Each name is a word of English Wiktionary's translation tables for the key's English term (dict/en.db) or of the language's own Wiktionary as installed, chosen by a reader among them and checked against the dictionary's definition; a key not here keeps its English name (glossendings.ENGLISH_KEPT). Method and reads: TODOs/a0.8.7-units/names.",
+ "_comment": "Ending names for a Persian-speaking learner (glossendings.NAMES['fa']). Each name is a word of English Wiktionary's translation tables for the key's English term (dict/en.db) or of the language's own Wiktionary as installed, chosen by a reader among them and checked against the dictionary's definition; a key not here keeps its English name (glossendings.ENGLISH_KEPT). Method: docs/language-data/names.md.",
  "names": {
   "I": "من",
   "adverb": "قید",
