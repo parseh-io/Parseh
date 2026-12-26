@@ -16,6 +16,14 @@ copy-ignored.txt give, no dictionary, analyzer or model, and a suite that needs 
 way to give the copies parts (each named part of tests/parts.py's kept copies, PARSEH_TEST_PARTS, copied in); it is
 not a set-up of its own and is refused beside --setup.
 
+WHAT A SUITE NEEDS OF ITS SET-UP (the coordinator, 12-26; as tests/installed.py's needs_dictionaries for Python): a
+line `// Needs: dict:fa, corpus:fa-en.db` in a suite's first 14 lines, each part named as tests/setups.py's probe
+names it (a kind alone, or kind:what).  Before anything runs: in a set-up that lacks a part BY DESIGN (the bare one:
+no analyzer, corpus, translator, models, and only the dictionaries it was laid with; no --setup: nothing but git's),
+the suite is left out, "not in this set-up", with what it needs; in a set-up that should hold the part (the full one
+holds every part) and does not, it is a RED of the set-up, not run.  A suite whose needs are held and that still
+skips is red too: a part it needs was missing where the set-up says it is there.  A skip is never green.
+
 Its tests: tests/test_run_browser.py.  The tiers (TODOs/PROMPT-a0.8.7-tests-rework.md, section 4; tests/lib/tiers.json):
   lint       tests/lib/browserlint.py over tests/*.mjs (seconds); red on any finding
   gate       the suites tiers.json names "gate": one per page x form, a person's main path (about 15 minutes)
@@ -159,6 +167,64 @@ def choose(root, tier, only=None):
         want = set(only)
         suites = [s for s in suites if s in want]
     return suites, left
+
+
+# ---------------------------------------------------------------- what a suite needs of its set-up
+
+# A suite says what it needs of the set-up in its first 14 lines, as a Python test says it with tests/installed.py:
+#     // Needs: dict:fa, dict:fa.sounds.kaamel, corpus, mt
+# each a part as tests/setups.py's probe names it: a kind alone (its folder holds something: analysis, corpus, mt,
+# sentmodel, glossmodel, stt) or kind:what (dict:<name> is dict/<name>.db; corpus:fa-en.db a file of corpus/).
+NEEDS = re.compile(r"^\s*//\s*Needs:\s*(.+?)\s*$")
+# what a set-up lacks BY DESIGN (tests/setups.py SETUPS): there a suite that needs it is "not in this set-up", listed
+# before anything runs.  A part a set-up should hold and does not is the SET-UP's red.  The full set-up holds every
+# part (setups.problems: every folder, every dictionary Parseh can install); the bare one dictionaries only, and of
+# those the ones it was laid with.  Without --setup the copies hold only what git tracks: every part is lacking.
+ABSENT_BY_DESIGN = {"bare": {"analysis", "sentmodel", "glossmodel", "corpus", "mt", "stt", "dict"}, "full": set()}
+
+
+def needs_of(path):
+    """The parts a suite says it needs (its `// Needs:` line), in order."""
+    try:
+        head = Path(path).read_text(encoding="utf-8", errors="replace").split("\n")[:14]
+    except OSError:
+        return []
+    out = []
+    for line in head:
+        m = NEEDS.match(line)
+        if m:
+            out += [n.strip() for n in m.group(1).split(",") if n.strip()]
+    return out
+
+
+def lacking(needs, kinds):
+    """The needs the set-up's probe (its "kinds": {kind: [what, ...]}) does not hold."""
+    out = []
+    for n in needs:
+        kind, _sep, what = n.partition(":")
+        have = kinds.get(kind) or []
+        if not have or (what and what not in have):
+            out.append(n)
+    return out
+
+
+def sort_by_setup(root, suites, setup, kinds):
+    """(the suites that run, [left-out lines: not in this set-up], {suite: why it is the set-up's red})."""
+    run, left, red = [], [], {}
+    for name in suites:
+        lacks = lacking(needs_of(Path(root) / "tests" / f"{name}.mjs"), kinds)
+        if not lacks:
+            run.append(name)
+            continue
+        if setup is None:
+            left.append(f"{name}: not in this set-up (it needs {', '.join(lacks)}; no --setup: the copies hold only "
+                        "what git tracks)")
+        elif all(n.partition(":")[0] in ABSENT_BY_DESIGN[setup] for n in lacks):
+            left.append(f"{name}: not in this set-up (it needs {', '.join(lacks)}; the {setup} set-up has none by design)")
+        else:
+            red[name] = (f"the {setup} set-up lacks what this suite needs and the set-up should hold: {', '.join(lacks)} "
+                         "(the set-up's red: lay it again)")
+    return run, left, red
 
 
 def _imported(name, files):
@@ -417,8 +483,13 @@ def main(argv=None):
 
     suites, left = choose(root, a.tier, [s for s in a.only.split(",") if s])
     tiers = json.loads((root / "tests" / "lib" / "tiers.json").read_text(encoding="utf-8"))
+    kinds = load_setups(root).probe_checkout(root)["kinds"] if a.setup else {}
+    suites, not_here, setup_red = sort_by_setup(root, suites, a.setup, kinds)
+    left += not_here
     if a.list:
         print(f"{a.tier}: {len(suites)} suites\n  " + "\n  ".join(suites))
+        if setup_red:
+            print(f"red of the set-up: {len(setup_red)}\n  " + "\n  ".join(f"{n}: {w}" for n, w in sorted(setup_red.items())))
         print(f"left out: {len(left)}\n  " + "\n  ".join(left))
         return 0
 
@@ -510,6 +581,14 @@ def main(argv=None):
     for s in suites:
         todo.put(s)
     rows, lock = [], threading.Lock()
+    for name, why in sorted(setup_red.items()):
+        row = {"name": f"tests/{name}.mjs", "short": name, "tier": a.tier, "parts": [], "status": "fail", "exit": 1,
+               "seconds": 0.0, "copy": 0, "counts": {"run": 1, "failures": 1, "errors": 0, "skipped": 0},
+               "skips": [], "left_out": [], "checkout": None, "numbers": {}, "log": "", "old_skip": False,
+               "tmp_left": 0, "why": why}
+        rows.append(row)
+        rec["items"].append(row)
+        print(f"{tag}fail        0.0s  {name}  ({why})", flush=True)
     copies = []
 
     def worker(n):
@@ -528,6 +607,13 @@ def main(argv=None):
                     t = a.timeout * float(tiers.get("slow", {}).get(name, 1))
                     row = run_one(copy, name, a.tier, t, out, n)
                     row["parts"] = list(part_names)
+                    need = needs_of(root / "tests" / f"{name}.mjs")
+                    if need and row["status"] in ("skip", "partial"):
+                        # it says what it needs and the set-up holds it: a part it still found missing is a red
+                        row["why"] = (f"it needs {', '.join(need)}, which this set-up holds, and still skipped: "
+                                      + "; ".join(k["reason"] for k in row["skips"]))
+                        row["status"] = "fail"
+                        row["counts"]["failures"] += 1
                 with lock:
                     rows.append(row)
                     rec["items"].append(row)
@@ -572,7 +658,7 @@ def main(argv=None):
     count = lambda *v: sum(1 for r in rows if r["status"] in v)
     names = lambda *v: ", ".join(sorted(r["short"] for r in rows if r["status"] in v))
     four = lambda label, n, *v: f"{label}: {n}" + (f"  {names(*v)}" if n else "")
-    why = [f"  {r['short']}: " + ("; ".join(k["reason"] for k in r["skips"]) if r["skips"] else r["status"]) +
+    why = [f"  {r['short']}: " + (r["why"] if r.get("why") else "; ".join(k["reason"] for k in r["skips"]) if r["skips"] else r["status"]) +
            (" -- skipped the old way (SKIP, then exit 0)" if r["old_skip"] else "") +
            (f" -- checkout: {'; '.join(r['checkout'])}" if r["checkout"] else "")
            for r in sorted(rows, key=lambda r: r["short"]) if r["status"] != "pass"]

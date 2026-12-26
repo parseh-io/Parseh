@@ -1,4 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
+// Needs: dict:fa, corpus:fa-en.db
+//   (what the set-up must hold: tests/run_browser.py reads it)
 import { chromium } from 'npm:playwright-core@1.52.0';
 import { assert, until, sleep, skip, done } from './lib/check.mjs';
 import { startServer } from './lib/server.mjs';

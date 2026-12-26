@@ -1,4 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
+// Needs: dict:fa
+//   (what the set-up must hold: tests/run_browser.py reads it; the panel needs a Persian dictionary)
 // THE DOOR IN THE APP'S SHEET REACHES THE APP (a0.8.7): a JOINT check of two lanes' work, the pages lane's
 // "Open in the Dictionary" sheet (lib/dictlink.js) and the dictdoor lane's ParsehBridge.app() (lib/appbridge.js,
 // 449af020).  NEEDS BOTH: on a tree without ParsehBridge.app() it says so and is skipped (exit 77).

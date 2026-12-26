@@ -303,6 +303,45 @@ class Runner(unittest.TestCase):
         self.assertEqual(rec[1:], [], "nothing ran, nothing counted")
 
 
+class Needs(unittest.TestCase):
+    """A suite's `// Needs:` line (what it needs of the set-up) read and held against the set-up's probe."""
+
+    def setUp(self):
+        sys.path.insert(0, str(HERE))
+        import run_browser
+        self.rb = run_browser
+        self.d = Path(tempfile.mkdtemp(prefix="needs-", dir=os.environ.get("TMPDIR") or None))
+        self.addCleanup(shutil.rmtree, self.d, True)
+        (self.d / "tests").mkdir()
+        for n, head in (("plain", "// SPDX\n"), ("fa", "// SPDX\n// Needs: dict:fa\n"),
+                        ("both", "// SPDX\n// Needs: dict:fa, corpus:fa-en.db\n//   (why)\n"),
+                        ("model", "// SPDX\n// Needs: glossmodel\n"),
+                        ("late", "\n" * 14 + "// Needs: dict:fa\n")):
+            (self.d / "tests" / f"{n}.mjs").write_text(head + "await run();\n")
+
+    def test_the_line_is_read_in_the_first_14_lines_only(self):
+        self.assertEqual(self.rb.needs_of(self.d / "tests" / "both.mjs"), ["dict:fa", "corpus:fa-en.db"])
+        self.assertEqual(self.rb.needs_of(self.d / "tests" / "late.mjs"), [])
+        self.assertEqual(self.rb.lacking(["dict:fa", "corpus", "mt:x"], {"dict": ["fa"], "corpus": ["fa-en.db"]}), ["mt:x"])
+
+    def test_each_set_up_sorts_the_suites(self):
+        names = ["plain", "fa", "both", "model"]
+        full = {"dict": ["fa"], "corpus": ["fa-en.db"], "glossmodel": ["writing"]}
+        self.assertEqual(self.rb.sort_by_setup(self.d, names, "full", full), (names, [], {}))
+        # the full set-up holds every part: one it lacks is the set-up's red, the suite not run
+        run, left, red = self.rb.sort_by_setup(self.d, names, "full", {"dict": ["fa"]})
+        self.assertEqual((run, left, sorted(red)), (["plain", "fa"], [], ["both", "model"]))
+        self.assertIn("corpus:fa-en.db", red["both"])
+        # the bare set-up has no corpus and no writing model by design: those suites are not in it, listed
+        run, left, red = self.rb.sort_by_setup(self.d, names, "bare", {"dict": ["fa"]})
+        self.assertEqual((run, red), (["plain", "fa"], {}))
+        self.assertEqual([l.split(":")[0] for l in left], ["both", "model"])
+        self.assertTrue(all("not in this set-up" in l for l in left))
+        # no set-up declared: the copies hold only git's, every suite with a need is left out, said so
+        run, left, red = self.rb.sort_by_setup(self.d, names, None, {})
+        self.assertEqual((run, len(left), red), (["plain"], 3, {}))
+
+
 class SuiteRun(unittest.TestCase):
     """tests/suite-run.sh: the script of ~/.cache/parseh-tests-tmp, brought into the repository, its locks shared."""
 
