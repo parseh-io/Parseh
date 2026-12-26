@@ -5,7 +5,6 @@
  "app_exercises": "not reached in a0.8.7",
  "app_exform_fix": "not reached in a0.8.7",
  "app_frame": "not reached in a0.8.7",
- "app_holds": "not reached in a0.8.7",
  "app_jobs": "not reached in a0.8.7",
  "app_kit": "not reached in a0.8.7",
  "app_words_ui_review": "moved, it was red where its old self is green: the Reset this pair… tap timed out in one form (the page still drawing itself); not mended in a0.8.7",
