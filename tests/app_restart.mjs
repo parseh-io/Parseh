@@ -87,7 +87,6 @@ Deno.env.set('SYNC_JOBS_FAKE', JSON.stringify({stt: {runtime: true, models: ['la
 async function size(path) { try { return (await Deno.stat(path)).size; } catch (_) { return 0; } }
 // the toolbox's wait (it throws on its timeout), this suite's 60 s by default
 const waitFor = (fn, what, ms = 60000) => until(fn, what, {ms});
-}
 
 /* ---------------- touch ---------------- */
 async function tap(p, sel) {
