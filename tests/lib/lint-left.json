@@ -13,7 +13,6 @@
  "app_kit": "not reached in a0.8.7",
  "app_media_edit": "27 unexplained settle sleeps (90 in all) between gestures, each needing its own thing to wait for: a redesign of its waits",
  "app_settings": "its own proof runs the checks against broken files and takes their verdicts back (results.splice), which the toolbox's record cannot; and an own until that answers on its timeout",
- "app_takebar": "18 unexplained settle sleeps between gestures, each needing its own thing to wait for, and an own until whose timeout is used as a value: a redesign of its waits",
  "app_words_ui_review": "moved, it was red where its old self is green: the Reset this pair… tap timed out in one form (the page still drawing itself); not mended in a0.8.7",
  "chatbot_round_trip": "moved (c941de46), red on the PAGE's fault, reported to the coordinator 12-26: on the phone the activity pill's \"Done: Preparing the prompt for a video\" (lib/activity.js:76 FLASH_MS 3 s, fixed at the bottom right :830, taking taps :836) covers the add flow's Next button at (303, 787), so a tap on Next in those 3 s lands on the pill",
  "cloud_reach": "written in a0.8.7 in a lane without the toolbox (placed with claude/a087-integration 1d560f8f); to move (the coordinator, 12-26: after the suites in lane 2's hands, before the three largest)",
