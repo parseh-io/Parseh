@@ -16,7 +16,6 @@ import unittest
 from unittest import mock
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-sys.path[:0] = [os.path.join(HERE, "..", "lib"), HERE]
 
 import getanalysis  # noqa: E402
 from installed import needs_analyzer  # noqa: E402
