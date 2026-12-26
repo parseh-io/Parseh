@@ -95,6 +95,8 @@ HARNESSES = {
     "words_guess_harness.py": "words_harness.py",
     "words_otherlines_harness.py": "words_harness.py",
     "words_sounds_harness.py": "words_harness.py",
+    # a0.8.7: the words the written entries brought, on the pages (its pack built in the tree words_harness points)
+    "words_written_harness.py": "words_harness.py",
     # a0.8.0 6.8: the outside collections' fake server and a Spanish-English tree (tests/words_outside.mjs)
     "outside_harness.py": "cardkit_harness.py",
     "decks_harness.py": "redirects",

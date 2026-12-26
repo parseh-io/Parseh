@@ -49,6 +49,7 @@ for p in ("markdown/exlex", "markdown/app", "lib", "youtube/lib", ".", "tests"):
 import network                                                 # noqa: E402
 import download                                                # noqa: E402
 import getarasaac                                              # noqa: E402
+import langstamp                                               # noqa: E402
 import languages                                               # noqa: E402
 import latexthemes                                             # noqa: E402
 import newlang                                                 # noqa: E402
@@ -86,7 +87,7 @@ offline.DIGESTS = str(tmp / "config" / "digests.json")
 offline.WHERES = str(tmp / "config" / "wheres.json")
 prompts.STORE = str(tmp / "config" / "prompts.json")
 latexthemes.STORE = str(tmp / "config" / "latex.json")
-languages.PERSONAL = newlang.PERSONAL = str(tmp / "config" / "languages.json")
+languages.PERSONAL = newlang.PERSONAL = langstamp.PERSONAL = str(tmp / "config" / "languages.json")
 speechconfig.CONFIG = tmp / "config" / "speech.json"
 getarasaac.ARASAAC_DIR = str(tmp / "arasaac")
 import wordpack                                                # noqa: E402  (a0.8.0: the Words packs live in corpus/)

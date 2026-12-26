@@ -77,8 +77,8 @@ texmf_fixture.pretend_got(texpackages, latexthemes)
 import offline                                # noqa: E402
 offline.DIGESTS = str(tmp / "config" / "digests.json")
 offline.WHERES = str(tmp / "config" / "wheres.json")
-import languages, newlang, speechconfig       # noqa: E402,E401
-languages.PERSONAL = newlang.PERSONAL = str(tmp / "config" / "languages.json")
+import langstamp, languages, newlang, speechconfig       # noqa: E402,E401
+languages.PERSONAL = newlang.PERSONAL = langstamp.PERSONAL = str(tmp / "config" / "languages.json")
 speechconfig.CONFIG = tmp / "config" / "speech.json"
 store.LIB.mkdir()
 store.set_clips_dir(tmp / "clips")
