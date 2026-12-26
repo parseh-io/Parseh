@@ -383,8 +383,13 @@ belongs under), `senses` (each `n`, `definition`, `labels`, `gov`, `examples`, `
 - `units`: the longer entries that hold the headword (as in search, part 3);
 - `source`: as in search's `sources`;
 - `sentences`: every text of the page that can be translated or glossed, in the page's order, each
-  `{"key": "s<sense n>" | "s<n>.e<m>", "text", "hash"}`. `hash` is the SHA-256 (hex, first 16) of the text after
-  NFC and trimming. The translations and glosses are keyed by it.
+  `{"key": "s<sense n>" | "s<n>.e<m>", "text", "hash", "lang"}`. `hash` is the SHA-256 (hex, first 16) of the text
+  after NFC and trimming. The translations and glosses are keyed by it. `lang` is the language the text is written
+  in: a definition's is the one its dictionary explains in (`explained_in`: English for a bilingual dictionary's),
+  an example's is the headword's. Translate, Gloss with Parseh, sending to a computer, the word links and the
+  review act on each text in its own language, and never on a text in the reader's language (`dictdoor._work`). A
+  press works one language at a time, the headword's first. A press where every text is in the reader's language
+  says so, and its buttons never read as done.
 - `kept`: what is already kept for these sentences, `{"translation": {hash: {...}}, "gloss": {hash: {...}}}`
   (below), so that a revisit draws them at once.
 
