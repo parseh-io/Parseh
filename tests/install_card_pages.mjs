@@ -8,20 +8,18 @@
 // installs, and the page's own translator is not among them.  Nothing is installed: "Not now" is pressed.
 //     CHROME_BIN=… PARSEH_PYTHON=… deno run --allow-all tests/install_card_pages.mjs
 import { chromium } from 'npm:playwright-core@1.52.0';
+import { check, click, helper, onPage, done } from './lib/check.mjs';
+import { startServer } from './lib/server.mjs';
 
 const ROOT = await Deno.realPath(new URL('..', import.meta.url));
 Deno.chdir(ROOT);
 const PY = Deno.env.get('PARSEH_PYTHON') || 'python3';
-const td = new TextDecoder(), sleep = ms => new Promise(r => setTimeout(r, ms));
 const SHOTS = Deno.env.get('SHOTS') || '';
-let passed = 0, failed = 0;
-const ok = (c, m, d) => { if (c) passed++; else failed++; console.log(`${c ? 'ok  ' : 'FAIL'} ${m}${c || !d ? '' : '  ' + d}`); };
-const TMP = await Deno.makeTempDir({prefix: 'parseh-install-card-'});
-const o = await new Deno.Command(PY, {args: ['tests/glossjob_harness.py', 'build', TMP], stdout: 'piped', stderr: 'piped'}).output();
-if (!o.success) throw Error(td.decode(o.stderr));
+// a soft check, as the suite's own ok() was: a failure is said with what was seen and the suite goes on
+const ok = (c, m, d) => check(c, m, c || !d ? undefined : d);
 // THE SHIPPED MEASURE (lib/glossquality.json, never a made-up row): the card must say fa-en's row exactly, in the
 // engine's own words for it (glossquality.said, with the card's names for the parts)
-const SHIPPED = await new Deno.Command(PY, {args: ['-c', `
+const SHIPPED = await helper("the engine's own answer for fa-en (glossquality, glossladder)", PY, ['-c', `
 import json, sys
 sys.path[:0] = ['lib']
 import glossquality, glossladder
@@ -29,15 +27,14 @@ r = [x for x in glossquality.rows() if x["pair"] == "fa-en" and x["default"]][0]
 n = glossquality.needs("fa", "en", None, [])
 t = n["translators"]
 names = [glossladder._translator_said("fa", "en", x)[0] for x in t["fetch"]]
-print(json.dumps({"said": glossquality.said(r, glossladder.NAMES), "row": r, "fetch": names, "want": t["want"], "reachable": t["reachable"]}))`], stdout: 'piped', stderr: 'piped'}).output();
-if (!SHIPPED.success) throw Error(td.decode(SHIPPED.stderr));
-const FA = JSON.parse(td.decode(SHIPPED.stdout).trim());
+print(json.dumps({"said": glossquality.said(r, glossladder.NAMES), "row": r, "fetch": names, "want": t["want"], "reachable": t["reachable"]}))`]);
+const FA = JSON.parse(SHIPPED.out.trim());
 console.log('  the shipped fa-en row: ' + FA.said);
 console.log(`  core's needs: ${FA.want} translators wanted, to fetch here by name: ${FA.fetch.join(', ') || 'none'} (reachable ${FA.reachable})`);
-const l = Deno.listen({hostname: '127.0.0.1', port: 0}); const port = l.addr.port; l.close();
-const hub = new Deno.Command(PY, {args: ['tests/glossjob_harness.py', 'serve', TMP, String(port)], stdout: 'null', stderr: 'null'}).spawn();
-const B = `http://127.0.0.1:${port}`;
-for (let i = 0; i < 300; i++) { try { await (await fetch(B + '/')).text(); break; } catch (_e) { await sleep(300); } }
+// a fresh tree (nothing installed), built and served by the harness through the one launcher
+const hub = await startServer({harness: 'tests/glossjob_harness.py', build: ['build', '{tree}'], args: ['serve', '{tree}', '{port}'],
+                               ready: '/', stdout: 'null'});
+const B = hub.base;
 const br = await chromium.launch({executablePath: Deno.env.get('CHROME_BIN'), headless: true});
 const errs = [], posts = [];
 try {
@@ -51,10 +48,12 @@ try {
     await p.goto(`${B}/settings/reading-help/`);
     await p.evaluate(x => { try { localStorage.setItem('parseh_theme', x); if (window.ParsehPrefs) ParsehPrefs.themeChanged(x);
       if (window.Parseh && Parseh.theme) Parseh.theme.apply(); } catch (_e) {} }, t);
-    await p.waitForFunction(x => document.documentElement.getAttribute('data-theme') === x, t, {timeout: 8000}).catch(() => {});
+    // a timeout here is the check's red: the check below says it, with the theme the page wore
+    const late = await onPage(p, x => document.documentElement.getAttribute('data-theme') === x, t, `${tag}: the page wearing ${t}`,
+                              {ms: 8000}).then(() => '', e => e.message);
     const d = await p.evaluate(() => [document.documentElement.getAttribute('data-theme'), getComputedStyle(document.body).backgroundColor]);
     const lum = (d[1].match(/\d+/g) || [255, 255, 255]).slice(0, 3).reduce((a, b) => a + +b, 0) / 3;
-    ok(d[0] === t && (lum < 100) === (t === 'dark'), `${tag}: drawn ${t} (${d.join(', ')})`);
+    ok(d[0] === t && (lum < 100) === (t === 'dark'), `${tag}: drawn ${t} (${d.join(', ')})`, late);
     const card = '[data-gl-pair="fa-en"]';
     const there = await p.waitForSelector(card, {timeout: 30000}).then(() => true, () => false);
     ok(there, `${tag}: the Persian → English card`);
@@ -82,7 +81,7 @@ try {
       return Math.round((Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05) * 10) / 10;
     }, card + ' [data-gl-missing] a');
     ok(ratio >= 4.5, `${tag}: the analyzer's link reads on its ground (${ratio}:1)`);
-    await p.click(card + ' [data-gl-all]');
+    await click(p, card + ' [data-gl-all]', `${tag}: the card's Install button`);
     await p.waitForSelector(card + ' .gl-total');
     const total = await txt(card + ' .gl-total');
     // what the shipped row asks and Install gets: the dictionary first, the sentences people translated where the row has
@@ -93,7 +92,7 @@ try {
        FA.fetch.every(n => total.includes(n)),
        `${tag}: the total names what the button installs, the translators by name (${FA.fetch.join(', ')}), never the page's translator nor the analyzer: ${total}`);
     if (SHOTS) { await Deno.mkdir(SHOTS, {recursive: true}); await p.locator(card).screenshot({path: `${SHOTS}/install-card-${w}-${t}.png`}); console.log(`  shot ${SHOTS}/install-card-${w}-${t}.png`); }
-    await p.click(card + ' [data-gl-notnow]');
+    await click(p, card + ' [data-gl-notnow]', `${tag}: "Not now"`);
     ok(await p.isVisible(card + ' [data-gl-all]:not([data-gl-go])'), `${tag}: "Not now" puts the button back`);
     await ctx.close();
   }
@@ -101,10 +100,6 @@ try {
   ok(!errs.length, 'no page error', errs.join(' | '));
 } finally {
   await br.close();
-  try { hub.kill('SIGTERM'); } catch (_e) {}
-  await hub.status;
-  await Deno.remove(TMP, {recursive: true}).catch(() => {});
+  await hub.stop();
 }
-console.log(`\ninstall_card_pages: ${passed} checks passed${failed ? ', ' + failed + ' FAILED' : ''}`);
-console.log('COUNTS ' + JSON.stringify({passed, failed, skipped: 0}));
-Deno.exit(failed ? 1 : 0);
+done();
