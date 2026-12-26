@@ -127,7 +127,7 @@ The owner, 2026-12-26, asked whether the door should show the bilingual dictiona
 dictionary has no definition: *"Yes, show it"*. The language's bilingual dictionary (`dict/<code>.db`, the one
 Reading help's **Dictionary** row fetches) is one of its dictionaries at the door, for every language that has one
 installed, a variety's too. It has the id `<code>.bilingual` and the name *English Wiktionary: Persian*, with its
-credit and licence (`getdict.SOURCE`, CC BY-SA 4.0). The door asks owndict for it by one keyword (`dictdoor.BILINGUAL`),
+credit and licence (`getdict.SOURCE`, CC BY-SA 4.0). The door asks owndict for it by one keyword (`bilingual`, in `dictdoor.DOOR_SOURCES`),
 which is the door's alone: glossing, the packs and the units read the own-language dictionaries only, as before.
 
 - **The word in both**: the own-language sections first, then the bilingual one, each in its own right.
@@ -143,6 +143,25 @@ which is the door's alone: glossing, the packs and the units read the own-langua
   way "the dictionary's look-up reads it as …". That way finds the OWN dictionary's entry of the lemma the
   bilingual look-up gives (رفتم → the own entry رفتن), which the bilingual section does not replace. The bilingual
   section shows the bilingual dictionary's own entry.
+
+### The written database, a dictionary of its own
+
+The owner, 2026-12-26: the written database's entries are *"additional dictionary entries"*. Where the language has a
+shipped file (`data/written/<code>-en.written.tsv`: Arabic, Persian, Hindi, Japanese, Turkish today), the door shows
+it as one more source, `<code>.written`, read through owndict's `written=True` (`lib/writtensource.py`), the
+door's second keyword in `dictdoor.DOOR_SOURCES`. The glossing engine never asks for it.
+
+- **Its section** comes after the bilingual one and before the online dictionaries, under the record's name
+  *Written entries (AI model)*, with its credit (`data/written/source.json`'s `by`) whole: it says an AI model wrote
+  the entries and a second checked them, and that it is not a published dictionary.
+- **A language with no file** shows nothing of it: no section, no name, no line.
+- **Its entries open on their own page** (`<code>.written:<row>`), with Translate, Gloss with Parseh and the review,
+  as every entry's.
+- **Explained in English**: `explained_in` believes the entry, then its source's record (`"en"`), so the meanings
+  are drawn left to right and, like the bilingual dictionary's definitions, are translated and glossed from English,
+  or not at all for a reader of English.
+- **Its example** is a collection's sentence with a person's translation. The page says *(a person's translation,
+  CoVoST 2)* where a dictionary's own example says *(the dictionary's)* (`trans_by`).
 
 ## A word with its sentence
 

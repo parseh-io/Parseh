@@ -79,6 +79,24 @@ lists every change it made, each with **Take back**. It is done on the
 computer: on another device the dialog says so. An entry of a dictionary
 that may only be shown whole (the Chinese Ministry's) is never reviewed.
 
+## Written entries (AI model)
+
+For Arabic, Persian, Hindi, Japanese and Turkish, the door has one more
+section after the English Wiktionary's: **Written entries (AI model)**.
+Its entries were written for Parseh by an AI model and checked by a
+second one, for words, phrases and compound verbs whose meaning the other
+dictionaries lack. It is not a published dictionary, and its section says
+so in full.
+
+- **Explained in English.** Its meanings are in English, so you read them
+  as written, and they are translated and glossed from English when you
+  read another language.
+- **A person's translation.** Its example sentences come from published
+  collections, each with a person's translation. The line under each
+  example names the collection.
+- **Its own page.** Each entry opens on its own page, with Translate and
+  Gloss with Parseh, as any entry.
+
 ## Online dictionaries
 
 The switch **Look words up in online dictionaries**, on the door's home
