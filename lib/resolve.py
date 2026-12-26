@@ -1209,9 +1209,17 @@ def _find(code, form, *, sources=None, variety=None, analyze=True, forms_too=Fal
         if not got and analyze and key not in stopped and (not stops or lems):
             lems = lems if stops else _lemmas(lc, form)
             for li, lemma in enumerate(lems):
+                seen = _written(code, key, kind, x, c, lemma, [])
+                if not seen and kind == "own" and lemma != form and li == 0:
+                    # M44: the analyzer's FIRST lemma, where this source holds it only as a form row of its word
+                    # (UDPipe reads Catalan menjem as menj, which Catalan Wiktionary lists as a form of menjar): that
+                    # word, by the source's own row -- never a later reading's (Arabic's candidate lemmas: يوشك's
+                    # fourth, أَوْشَى, is a form row of آشَى)
+                    seen = _own_form_rows(code, key, x, c, lemma, [], set())
+                    if len({cd["headword"] for cd in seen}) > 1:
+                        seen = []   # rows leading to several words say nothing of which (Arabic's unvowelled lemmas)
                 got = [dict(cd, depth=ANALYZER, how=[_step("analyzer", "lemma %s" % lemma)] + cd["how"][1:])
-                       for cd in _as_analyzed(kind, c, lemma, _upos(lc, form, lemma),
-                                              _written(code, key, kind, x, c, lemma, []))]
+                       for cd in _as_analyzed(kind, c, lemma, _upos(lc, form, lemma), seen)]
                 if got and rules(code).get("analyzer_name_is_itself") and \
                         unicodedata.normalize("NFC", lemma).casefold() != unicodedata.normalize("NFC", form).casefold():
                     # a NAME is its own lemma: a lemma the analyzer reads as a name answers nothing for another form,

@@ -1265,6 +1265,34 @@ class WhereNoOwnSourceAnswersTheBilingualsWord(Own):
                          [])
 
 
+class TheAnalyzersLemmaThatIsAFormRow(Own):
+    """M44 (the count with the analyzer, 12-26): UDPipe reads Catalan menjem as menj, which Catalan Wiktionary holds
+    only as a form row of menjar; the established door followed it, the new lookup asked menj as written only.  The
+    analyzer's FIRST lemma, held only as a form row, answers by the source's own row; a later reading's never
+    (Arabic's candidate lemmas)."""
+
+    def setUp(self):
+        super().setUp()
+        resolve._LEMMAS.clear()
+        w = owndict.Writer(owndict.path_for("ca.wiktionary"), "ca")
+        for word in ("menjar", "beure"):
+            w.add({"word": word, "pos": "verb", "senses": [sense("Ingerir.")]})
+        w.form("menj", "menjar", ["dialectal"])
+        w.form("beg", "beure", ["dialectal"])
+        w.close({"name": "Catalan Wiktionary", "rules": "3", "language": "ca"})
+
+    def heads(self, form, lemmas):
+        with mock.patch.object(resolve, "_lemmas", return_value=lemmas), \
+                mock.patch.object(resolve, "_engine", return_value=[]):
+            return [c["headword"] for c in resolve.find("ca", form, sources=["ca.wiktionary"])]
+
+    def test_the_first_lemma_by_its_form_row(self):
+        self.assertEqual(self.heads("menjem", ["menj"]), ["menjar"])
+
+    def test_never_a_later_reading(self):
+        self.assertEqual(self.heads("qqzz", ["xyz", "beg"]), [])
+
+
 if __name__ == "__main__":
     unittest.main()
 

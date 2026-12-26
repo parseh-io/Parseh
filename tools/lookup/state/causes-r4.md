@@ -68,3 +68,45 @@ Scripts are in `~/.cache/parseh-a087-dict3/scripts/`. The Persian database befor
 - **The mend:** where the form is known, another source is still peeled by every rule, but kept only where the landing is a word the knowing dictionaries reached, written exactly so.
 - **Measured:** lost 0 in all 11. it bentornata → bentornato; Arabic second entries only.
 - **Told:** the lane has the new tip, 5cb672f9.
+
+## The per-dictionary count, with and without the analyzer (12-26 night)
+
+- **lost.py --page.** The page (dictdoor.search) under the established lookup against the new one, per DICTIONARY: a form is lost for a source where the established page showed an entry of it and the new page shows none.
+- **Without the analyzer.** A copy of the checkout in `~/.cache/parseh-a087-dict3/bare-<rev>`, without the `analysis/` folder: `analyzer.available` is False for every language. No file of the checkout moved.
+- **A first count was wrong.** It ran in a copy made with git archive, which lacks VERSION and analysis/. Its numbers were in fact the bare count.
+- Forms that lost a dictionary's entry, 2,000 forms:
+
+| | with the analyzer | | | without | | |
+|---|---|---|---|---|---|---|
+| lang | before M41 | M42 | M43 | before M41 | M42 | M43 |
+| tr | 9 | 7 | 7 | 74 | 33 | 26 |
+| fa | 61 | 52 | | 71 | 58 | |
+| it | 4 | 4 | | 4 | 1 | |
+| de | 2 | 2 | | 2 | 0 | |
+| fr | 1 | 1 | | 0 | 0 | |
+| es | 0 | 0 | | 0 | 0 | |
+| ca | 9 | 9 | | 0 | 0 | |
+| ar | 299 | 227 | | | | |
+| hi | 7 | 3 | | | | |
+| zh | 134 | 132 | | | | |
+| ja | 376 | 372 | | | | |
+
+- **M41** (ceca88d3): a word one dictionary reaches is asked of every other.
+- **M42** (a81ae3a3): where no own dictionary answers, the bilingual's word is asked of them, as written.
+  - A first version moved 15–337 first entries a language (the bilingual's paradigm tables: ich → er, du). It was refused.
+- **M43** (f606372d): Turkish Wiktionary's form pages point to their word (geçmeden → geçme → geçmek).
+- **M44** (being measured): the analyzer's lemma, where the source holds it only as a form row (UDPipe ca menjem → menj, a form of menjar).
+
+### Classes left
+- **With the analyzer:**
+  - a form the analyzer cuts into several words: no piece's lemma is its own (the read of 12-25): it cinquant'anni, dell'unione, fuorviatemi; de pipi-fetisch; ca l'horitzont → el, d'èsser, etiquetar-hi; fr égoutons-le;
+  - Wiktionary's wrong m/Mu/mi for Turkish mı/mısın/musun, now gone: fair.
+- **Without the analyzer, Turkish:** the stop rule where Wiktionary holds the pronoun form as its own word ("Sana ait"): KeNet's sen for senin is not reached; its on for onu and ben for bizim were wrong.
+- **Persian:** sent to the coordinator. 31 the bilingual holds as its own word; 11 the bilingual's form row, where Persian Wiktionary lacks the lemma (آسان, ساختن, راحت); 19 with no bilingual word, ~8 of them refused by the source's part of speech (باید adj; 38,980 entries have none).
+
+### The coordinator's rulings (12-26)
+1. The derived-word rule: a base written exactly, shown as the base of a derived word; a two-reader read, wrong under 1 in 20.
+2. No part of speech is no refusal.
+3. The joined-words split, two-reader read per language.
+4. Not built: typos, names, Latin script, Kurdish, نمی typed alone.
+- **Order:** M43, M44, then those three, then the final counts in both states, the row rule, the final tip, the last read in three parts, the stopping statements.
