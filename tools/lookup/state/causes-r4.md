@@ -158,3 +158,24 @@ Scripts are in `~/.cache/parseh-a087-dict3/scripts/`. The Persian database befor
   - OFF for it, es, fr, de, ca, hi, zh, ja, where it moved nothing in the 2,000 forms. The rule: M49 is on only where it was measured to help.
   - At this tip the ten other languages are byte-identical to c5d30ae3 (doorsig); Arabic is as before M49.
 - **(b), the adjective copula as data: CLOSED for a0.8.7.** Persian's next: the engine's route list (lib/lookup.py _routes) keeping every rule that makes a stem, its pos lists joined. That is core's code, with the 180 sentences' proof.
+
+## M50, a lone pronoun keeps its adjective (the last read, seed 1235)
+- Cause: the four-way read at 7935d3e2 failed es (3 better / 3 worse) and ca (3/2) on the door's path.
+  - Each loss was the same entries reordered: a word typed alone that the analyzer reads as a pronoun put the pronoun entry before the same word's adjective (the determiner, as es/ca/it Wiktionary write it).
+  - Over the five reads, that move was 5 worse (aquest ×3, muchas, tutto) against 3 better.
+- Mend: the rules' "lone_pronoun_keeps_adjective". In shown_order and in analyzer_chooses under alone(), the adjective (or det) entry keeps its place beside the pronoun's.
+  - Only where the word has a pronoun entry of its own (never fr prunes).
+  - Door-only: the engine never sets alone() nor asks quoted=True.
+- Measured on the forms whose first entry moves, two blind readers each ("typed alone, which first entry serves a learner better"):
+
+| lang | better | worse | split | verdict |
+|---|---|---|---|---|
+| ca | 20 | 0 | 1 | ON |
+| es | 16 | 4 | 1 | ON |
+| fr | 7 | 2 | 0 | ON |
+| it | 10 | 7 | 2 | OFF: fails 2× |
+| de | 0 | 1 (paar) | 0 | OFF |
+
+  - ar, hi, zh, ja, fa and tr: it moved nothing.
+- Arabic's door answers change from run to run (خيمته, بلدتك), in HEAD too and under one hash seed: the analyzer's readings differ between runs. This is for core; the off row's counts wobble by a form or two.
+- The noun/adj order of a lone plural (indonesios, ambulants) is the analyzer's guess: 7 better / 5 worse over five reads. No clear cause; left as is.
