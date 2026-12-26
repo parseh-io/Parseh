@@ -7,6 +7,8 @@
 //   - an entry page reached from it keeps the way back to the search with its sentence
 //   - shown in a sheet of the app (frame=sheet in the address, never guessed), it draws no app bar of its own, and
 //     its links keep frame=sheet
+//   - the text's variety (variety=<key>) puts its own sections first among those that answer, kept on the links
+//   - in a frame, ParsehBridge.app() (lib/appbridge.js) gives a same-origin parent's app object
 //   - NOTHING OF THE SENTENCE LEAVES THE COMPUTER: no request off the computer, and no link the page offers to an
 //     online dictionary holds a word of the sentence other than the word itself
 //   deno run --allow-all tests/dictdoor_sentence.mjs        (CHROME_BIN, PARSEH_PYTHON)
@@ -112,7 +114,42 @@ try {
     await p.locator('[data-dd-back] a').click(); await ready();
     check(`${form}: frame=sheet is kept on the entry page and on the way back`,
       onEntry[0] === 'sheet' && onEntry[1] && new URL(p.url()).searchParams.get('frame') === 'sheet', JSON.stringify(onEntry) + ' ' + p.url());
+    // THE EXTENSION WITHOUT THE SITE (never granted, as after an update from 0.8.3, or taken away): the line is true
+    // in both cases and says where to allow it
     await p.goto(url('fa', 'شیر', s, 0)); await ready();
+    await p.evaluate(() => window.postMessage({from: 'parseh-link', kind: 'hello', v: 1, version: '0.8.7', access: true,
+      dict: {v: 1, sites: ['dehkhoda'], access: false}}, location.origin));
+    await p.waitForTimeout(500);
+    const need = await p.locator('[data-dd-need]').first().innerText().catch(() => '');
+    check(`${form}: a site Firefox does not grant: the line is true whether never granted or taken away, and says where`,
+      /^Firefox does not let the Parseh link extension read .+: allow it on Firefox’s Add-ons page \(about:addons\) → Parseh link → Permissions\.$/.test(need), need);
+
+    // THE TEXT'S VARIETY (variety=<key>): its own section first among those that answer, kept on the door's links
+    await p.goto(`${base}/dictionary/ar/?q=${encodeURIComponent('بيت')}`); await ready();
+    const order0 = await p.locator('[data-dd-dict]').evaluateAll(bs => bs.map(b => b.getAttribute('data-dd-dict')));
+    await p.goto(`${base}/dictionary/ar/?q=${encodeURIComponent('بيت')}&variety=egy`); await ready();
+    const order1 = await p.locator('[data-dd-dict]').evaluateAll(bs => bs.map(b => b.getAttribute('data-dd-dict')));
+    await p.locator('[data-dd-dict="ar.bilingual-egy"] a.dd-head').first().click();
+    await p.waitForURL(/\/e\//);
+    const entryVariety = new URL(p.url()).searchParams.get('variety');
+    check(`${form}: variety=egy puts the Egyptian section first, hides nothing, and is kept on the entry's address`,
+      order0[0] === 'ar.bilingual' && order1[0] === 'ar.bilingual-egy' && order1.length === order0.length &&
+      entryVariety === 'egy', JSON.stringify([order0, order1, entryVariety]));
+
+    // THE APP'S BRIDGE IN A FRAME: the app's object on the parent only (a same-origin page of Parseh's); the door
+    // in the frame reaches it through ParsehBridge.app()
+    await p.goto(`${base}/dictionary/`); await p.waitForTimeout(300);
+    await p.evaluate(src => {
+      window.ParsehApp = {mark: 'the parent\'s', onlineDictionary: {lookUp: () => Promise.resolve({state: 'closed'})}};
+      const f = document.createElement('iframe'); f.id = 'ddb'; f.src = src; document.body.appendChild(f);
+    }, url('fa', 'شیر', s, 0) + '&frame=sheet');
+    const fb = await (await p.waitForSelector('#ddb')).contentFrame();
+    await fb.waitForSelector('[data-dd-sentence]', {timeout: 60000});
+    const bridge = await fb.evaluate(() => [typeof window.ParsehApp, window.ParsehBridge && window.ParsehBridge.app() && window.ParsehBridge.app().mark]);
+    await p.goto(url('fa', 'شیر', s, 0)); await ready();
+    const alone = await p.evaluate(() => window.ParsehBridge && window.ParsehBridge.app());
+    check(`${form}: in a frame, the bridge gives the parent's app object; alone, none`,
+      bridge[0] === 'undefined' && bridge[1] === "the parent's" && alone === null, JSON.stringify([bridge, alone]));
     const width = await p.evaluate(() => [document.documentElement.scrollWidth, innerWidth]);
     check(`${form}: nothing wider than the page`, width[0] <= width[1], JSON.stringify(width));
     await ctx.close();

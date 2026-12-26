@@ -69,7 +69,8 @@ def bilingual_fixture(d):
     builds them), for the door's bilingual section: Persian شدن and ساختن, which the own fixture has not (as the
     real fa.own.wiktionary lacks them, 12-26); دست, which both have; آوردن, whose form آوردم only this file lists;
     Italian lungo, which the own fixture has not, and casa, which both have; parte and partire, which share the
-    written form parti."""
+    written form parti; Arabic بيت in the language's file and in the Egyptian variety's (dict/ar.egy.db), the
+    Levantine one (dict/ar.lev.db) without it."""
     import lookup
     d = Path(d)
     d.mkdir(parents=True, exist_ok=True)
@@ -82,7 +83,11 @@ def bilingual_fixture(d):
                    (2, "casa", "noun", "house\nhome", ["case"], []),
                    # one written form, two words: tu parti (partire), le parti (parte) -- the sentence tells them apart
                    (3, "parte", "noun", "part", ["parti"], []),
-                   (4, "partire", "verb", "to leave", ["parti", "parto"], [])]}
+                   (4, "partire", "verb", "to leave", ["parti", "parto"], [])],
+            # Arabic and two of its varieties: بيت in the language's and in the Egyptian, nothing in the Levantine
+            "ar": [(1, "بيت", "noun", "house", ["بيوت"], [])],
+            "ar.egy": [(1, "بيت", "noun", "house, home (Egyptian)", [], [])],
+            "ar.lev": [(1, "كتير", "adv", "a lot", [], [])]}
     for code, entries in rows.items():
         p = d / ("%s.db" % code)
         if p.exists():

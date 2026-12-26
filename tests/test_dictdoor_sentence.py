@@ -96,6 +96,20 @@ class WordWithItsSentence(unittest.TestCase):
         self.assertIn("lungo", e["how"])
         self.assertEqual(r["missing"], [])
 
+    # ---------------------------------------------------------------- the text's variety
+    def test_the_texts_variety_answers_first(self):
+        ids = lambda r: [(g["source"], bool(g["entries"])) for g in r["groups"]]
+        alone = self.search("ar", "بيت")
+        self.assertEqual(ids(alone), [("ar.bilingual", True), ("ar.bilingual-egy", True), ("ar.bilingual-lev", False)])
+        r = dictdoor.search("ar", "بيت", variety="egy")
+        self.assertEqual(ids(r), [("ar.bilingual-egy", True), ("ar.bilingual", True), ("ar.bilingual-lev", False)])
+        self.assertEqual(r["variety"], "egy")
+        r = dictdoor.search("ar", "بيت", variety="lev")       # its section has no entry: an answering one stays first
+        self.assertEqual(ids(r), ids(alone))
+        r = dictdoor.search("ar", "بيت", variety="xyz")       # unknown: ignored
+        self.assertEqual(ids(r), ids(alone))
+        self.assertNotIn("variety", r)
+
     # ---------------------------------------------------------------- no analyzer
     def test_no_analyzer_shows_the_sentence_and_answers_as_typed_alone(self):
         analyzer.reset(())

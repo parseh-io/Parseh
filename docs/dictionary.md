@@ -270,7 +270,9 @@ no query; the owner's address bar, 2026-12-25). `onlinedict.ask` refuses a `capt
      earlier tab is never read).
    - `dict-refused {id, why}` (`press`, `site`, `word`, `access`, `open`) → for `open` "Firefox would not open the
      Dehkhoda tab." and the button again; otherwise the line of point 3, or for `access` "Firefox
-     no longer lets the Parseh link extension read Dehkhoda: allow it in the extension's settings."
+     does not let the Parseh link extension read Dehkhoda: allow it on Firefox's Add-ons page (about:addons) →
+     Parseh link → Permissions." That is true whether the site was never granted (an update from 0.8.3) or was
+     taken away.
    A `hello` with no `dict`, or one without `dehkhoda`, is an extension too old: the update is offered as on the
    video page (`lib/linkext.py`'s `offer()`, carried to the page as the door's `link_xpi`).
 3. **Neither** (another browser, a device's browser, no extension, the access taken away): the control is a link
@@ -329,12 +331,26 @@ page's address and the day; on this install only, in no pack, export, copy or sy
 
 **The app's part** (the Android repository builds it; nothing of it is in Parseh's pages but the call above):
 `ParsehApp.onlineDictionary.lookUp(site, word)` opens a full-screen view of the site's own page for that word only,
-with its own bar ("Dehkhoda · <word>", ✕); it follows no link the person taps and allows only the site's own
-same-host redirects (the check); it loads nothing from loopback or the app's host, opens no window, offers no
-download; its web data (cookies, storage, cache) is its own and wiped when the view opens and when it closes. As soon
-as the container holds entries or "No results found." it captures once, in the shape above, closes the view and
-resolves; the page then posts it to the route. The app's download of dictionaries needs nothing new from the app:
-the device fetches the same files through its own serve.py, as in "On a device" below.
+with its own bar ("Dehkhoda · <word>", ✕). It loads nothing from loopback or the app's host, opens no window and
+offers no download. It does not change how it presents itself to the site: it sends the System WebView's own user
+agent.
+
+- **Where it goes.** The top page stays on the site's own host, whatever the request's method. Once the list is
+  shown, it stays on the word's own page only, and follows no link the person taps.
+- **Frames.** A check's widget may come in a frame from a host of its own. That frame loads, takes touches and the
+  keyboard, and may move on a tap, from any public http(s) host. The view's own cookie store takes third-party
+  cookies, which such a widget may need. Parseh's own WebView never takes them.
+- **Its web data.** The view's cookies and storage are kept from one view to the next while the app runs, so a
+  check passed once is not met again at every word. They are wiped when the app is started again, and when the
+  last view closed more than 24 hours ago. The cache, form data, history and HTTP authentication go at every close.
+  The store is the view's own: nothing of it reaches Parseh's pages or the device's Parseh.
+- **The deadline.** The open counts as the person's first touch. If neither the list nor "No results found." is
+  there 90 seconds after the person's last touch or key in the view, the view gives up, and it never waits more
+  than 5 minutes after the open. The press then answers unreadable.
+
+As soon as the container holds entries or "No results found.", the view captures once, in the shape above, closes,
+and resolves. The page then posts the capture to the route. The app's download of dictionaries needs nothing new
+from the app: the device fetches the same files through its own serve.py, as in "On a device" below.
 
 ## An entry
 

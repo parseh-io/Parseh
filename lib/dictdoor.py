@@ -363,7 +363,12 @@ def read_in(code, sent):
                   "so it is answered as typed alone."}, None
 
 
-def search(code, q, s=None, at=None):
+def _of_variety(src, variety):
+    """Is this dictionary the variety's own: one that declares it, or a variety's bilingual ("bilingual-egy")."""
+    return src.get("variety") == variety or str(src.get("key") or "").endswith("-" + variety)
+
+
+def search(code, q, s=None, at=None, variety=None):
     """What the door finds for `q` in the language's own dictionaries (docs/dictionary.md "Finding a word").
 
     EVERY DICTIONARY IN ITS OWN RIGHT (the owner, 2026-12-25): each installed dictionary is searched for itself,
@@ -380,6 +385,12 @@ def search(code, q, s=None, at=None):
     if not q:
         return out
     sent, reading, why, token = sentence(q, s, at), None, None, None
+    # THE TEXT'S VARIETY (variety=<key>, lib/languages.json): among the sections that answer, its own come first;
+    # nothing hidden, no choice to make, an unknown key ignored
+    keys = [v["key"] for v in languages.get_or_default(code).varieties or ()]
+    variety = variety if variety in keys else None
+    if variety:
+        out["variety"] = variety
     have = [x for x in ss if x["installed"]]
     if sent is not None:
         reading, why, token = read_in(code, sent) if have else (None, {"what": "dictionary", "why": ""}, None)
@@ -496,7 +507,8 @@ def search(code, q, s=None, at=None):
     # dictionary that has no entry for it.  The page's top line names them in this order too
     if reading:
         _by_the_sentence(code, q, reading, out, entries_of)
-    out["groups"].sort(key=lambda g: not g["entries"])
+    mine = {x["id"] for x in ss if variety and _of_variety(dict(x, key=x["id"].split(".", 1)[-1]), variety)}
+    out["groups"].sort(key=lambda g: (not g["entries"], not (g["entries"] and g["source"] in mine)))
     out["units_more"] = sum(g["units_more"] for g in out["groups"])
     if not out["entries"]:
         out["nowhere"] = forms_nowhere(code, q)
@@ -1139,7 +1151,7 @@ def _api(h, method, what, glossed):
         return h.send_json({"ok": True, "keys": owncopy.copies(base_code(lang)), "copying": owncopy.states(),
                             "free": room})
     if what == "search":
-        return h.send_json(search(lang, q.get("q", ""), q.get("s"), q.get("at")))
+        return h.send_json(search(lang, q.get("q", ""), q.get("s"), q.get("at"), q.get("variety")))
     eid = str(a.get("id") or "")
     if what == "entry":
         e = entry(lang, eid, to)
