@@ -11,7 +11,6 @@
  "app_jobs": "not reached in a0.8.7",
  "app_kit": "not reached in a0.8.7",
  "app_media_edit": "27 unexplained settle sleeps (90 in all) between gestures, each needing its own thing to wait for: a redesign of its waits",
- "app_opusmt": "moved, then red where its baseline is green (a6: Get not offered again after the remove, the files kept): reverted, its waits to be read again in a0.8.8",
  "app_player_door": "its own server: an inline `python -c` program (cardkit_harness.serve_it over a tree it writes) with freePort, which startServer cannot take",
  "app_restart": "its own computer server: the port written into config/network.json first, SIGKILLed and started again on the same port, which startServer cannot do",
  "app_settings": "its own proof runs the checks against broken files and takes their verdicts back (results.splice), which the toolbox's record cannot; and an own until that answers on its timeout",
