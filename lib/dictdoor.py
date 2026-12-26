@@ -1096,7 +1096,7 @@ def route(h, method, path, glossed=None, root=None):
         if path == BASE:
             return h._redirect(BASE + "/")
         if path.startswith(BASE + "/api/"):
-            return _api(h, method, path[len(BASE) + 5:], glossed)
+            return _api(h, method, path[len(BASE) + 5:], glossed)        # the books' glossing languages
         if method != "GET":
             return h._method_not_allowed()
         if path in (BASE + "/", BASE + "/index.html"):
@@ -1129,7 +1129,8 @@ GETS = ("langs", "search", "entry", "where", "follow", "copies", "copying", "onl
 POSTS = ("keep", "gloss", "send", "cancel", "copy", "stop", "ask", "online-switch", "captured")
 
 
-def _api(h, method, what, glossed):
+def _api(h, method, what, glossed_in):
+    # `glossed_in` (serve.py _glossed_in: {code: gloss}) is never named `glossed`, the door's own function below
     if what.startswith("review/") and method == "POST":     # the review by an AI assistant, as a text's
         try:
             body = h._json_body()
@@ -1139,7 +1140,7 @@ def _api(h, method, what, glossed):
         lang, eid = str(body.get("lang") or ""), str(body.get("id") or "")
         if lang not in languages.LANGS or any_entry(base_code(lang), eid) is None:
             return h.send_json({"ok": False, "error": "no such entry"}, 404)
-        to = str(body.get("to") or "") or default_to(lang, glossed())
+        to = str(body.get("to") or "") or default_to(lang, glossed_in())
         return h._review("entry", review_where(lang, to, eid), what[len("review/"):], body)
     if what not in GETS + POSTS:
         return h.send_json({"ok": False, "error": "no such door"}, 404)
@@ -1156,9 +1157,9 @@ def _api(h, method, what, glossed):
             body = {}
     a = body if method == "POST" else q
     lang = str(a.get("lang") or "")
-    to = str(a.get("to") or "") or (default_to(lang, glossed()) if lang in languages.LANGS else "en")
+    to = str(a.get("to") or "") or (default_to(lang, glossed_in()) if lang in languages.LANGS else "en")
     if what == "langs":
-        return h.send_json({"ok": True, "langs": langs(glossed()), "device": on_device()})
+        return h.send_json({"ok": True, "langs": langs(glossed_in()), "device": on_device()})
     # online dictionaries (lib/onlinedict.py, docs/dictionary.md "Online dictionaries"): asked on a press only
     if what == "online-switch":
         import onlinedict

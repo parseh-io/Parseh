@@ -107,6 +107,27 @@ class GlossThroughTheStore(unittest.TestCase):
         g = entry["kept"]["gloss"][s["hash"]]
         self.assertFalse(g["alone"])
 
+    def test_the_page_follows_a_gloss_through_the_door(self):
+        # driven 12-26 on the look server: GET glossed answered 500 ("_glossed_in() takes 0 positional arguments"),
+        # _api's argument of the same name standing where the door's own glossed() was meant, so a gloss the page
+        # followed on a computer never showed its end
+        from urllib.parse import quote
+        got = {}
+
+        class H:
+            path = "/dictionary/api/glossed?lang=fa&id=%s&to=en&task=t" % quote(self.e["id"])
+
+            def send_json(self, d, status=200):
+                got.update(d, status=status)
+        dictdoor.route(H(), "GET", "/dictionary/api/glossed", glossed=lambda: {})
+        self.assertEqual((got.get("status"), got.get("ok")), (200, True), got)
+        self.assertIn("gloss", got)
+        got.clear()
+        H.path = "/dictionary/api/langs"
+        dictdoor.route(H(), "GET", "/dictionary/api/langs", glossed=lambda: {"fa": "it"})
+        self.assertEqual((got.get("status"), got.get("ok")), (200, True), got)
+        self.assertEqual(next(x for x in got["langs"] if x["code"] == "fa")["to"], "it", "the books' language reaches it")
+
     def test_a_computer_that_cannot_gloss_the_pair_sends_the_gloss_job(self):
         def cannot(*a, **k):
             raise ValueError("Parseh cannot gloss this pair on this computer")
