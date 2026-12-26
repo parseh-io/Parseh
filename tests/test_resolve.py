@@ -1999,3 +1999,41 @@ class AVerbWithItsEnclitics(Own):
 
     def test_no_verb(self):
         self.assertEqual(self.heads("es", "calle"), [])
+
+
+class AFormKnownInOneDictionaryIsPeeledInAnother(Own):
+    """M40 (the dictdoor lane, 2026-12-26: test_dictdoor_sources' evler, red without the Turkish analyzer): Wiktionary
+    lists evler as a form of ev; KeNet has ev and no form rows.  The form being known, the stop rule peels KeNet by
+    the safe rules only, so KeNet answered nothing.  A peel by any rule still answers there where it lands on a word
+    the dictionaries that know the form reached (ev): the same word, confirmed, never a guess; a landing on another
+    word stays refused."""
+
+    def setUp(self):
+        super().setUp()
+        import analyzer
+        p = mock.patch.object(analyzer, "available", return_value=False)
+        p.start()
+        self.addCleanup(p.stop)
+        resolve._LEMMAS.clear()
+
+    def build(self, kenet):
+        w = owndict.Writer(owndict.path_for("tr.wiktionary"), "tr")
+        w.add({"word": "ev", "pos": "noun", "senses": [sense("İçinde oturulan yapı.")]})
+        w.form("evler", "ev", ["plural"])
+        w.close({"name": "Turkish Wiktionary", "rules": "3", "language": "tr"})
+        w = owndict.Writer(owndict.path_for("tr.kenet"), "tr")
+        for word in kenet:
+            w.add({"word": word, "pos": "noun", "senses": [sense("Bir yer.")]})
+        w.close({"name": "KeNet", "rules": "3", "language": "tr"})
+
+    def heads(self, form):
+        with mock.patch.object(resolve, "_engine", return_value=[]):
+            return [(c["source"], c["headword"]) for c in resolve.find("tr", form, sources=["tr.wiktionary", "tr.kenet"])]
+
+    def test_the_same_word_in_the_other(self):
+        self.build(["ev"])
+        self.assertEqual(sorted(self.heads("evler")), [("tr.kenet", "ev"), ("tr.wiktionary", "ev")])
+
+    def test_never_another_word(self):
+        self.build(["evle"])
+        self.assertEqual(self.heads("evler"), [("tr.wiktionary", "ev")])

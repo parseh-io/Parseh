@@ -1239,6 +1239,12 @@ def _find(code, form, *, sources=None, variety=None, analyze=True, forms_too=Fal
     if not known and engine is not None:
         known = bool(_engine_heads(engine, form) or _engine_form_heads(engine, form))
     L = languages.get_or_default(lc)
+    # M40: the words the dictionaries that know the form reached (depths 0-2) and the bilingual dictionary's own
+    # reading of it: a peel by any rule that lands on one of them is that word, confirmed (KeNet's ev for evler,
+    # which Wiktionary lists as a form of ev), not a guess; see the peel below
+    confirmed = {cd["headword"] for cds in best.values() for cd in cds if cd["depth"] <= FORM}
+    if known and engine is not None:
+        confirmed |= {h for _e, h, _n in _engine_form_heads(engine, form)}
     for key, kind, x, c in srcs:
         if key in best or key in stopped or kind == "engine":
             continue
@@ -1285,6 +1291,18 @@ def _find(code, form, *, sources=None, variety=None, analyze=True, forms_too=Fal
         else:
             for r, ok in refused:
                 got = ok(_forms(code, key, kind, x, c, r.form, engine, []))
+                if got:
+                    best[key] = _peeled(code, key, kind, x, c, r, got)
+                    break
+        if not best.get(key) and known and confirmed:
+            # M40: the form known elsewhere, this source peeled by every rule, kept only where it lands on a word the
+            # knowing dictionaries reached, written exactly so (a capital is a name: musun never Mu for mu): each
+            # dictionary in its own right (the owner, 12-25)
+            for r in _affix_routes(form, L):
+                ok = _pos_check(r, kind, c, engine)
+                seen = _written(code, key, kind, x, c, r.form, [])
+                got = [cd for cd in (_written_so(code, kind, r.form, ok(seen)) if seen else [])
+                       if cd["headword"] in confirmed]
                 if got:
                     best[key] = _peeled(code, key, kind, x, c, r, got)
                     break
