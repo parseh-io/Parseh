@@ -359,13 +359,18 @@ class RunLocks(unittest.TestCase):
                     return True
                 except BlockingIOError:
                     return False
-        env = {"PARSEH_RUN_LOCKS": str(d), "PARSEH_LOCK_DIR": str(d)}
+        names = ["family-run.lock", "product-run.lock", "py-run.lock", "sweep-run.lock"]
+        for n in names:
+            (d / n).touch()
+        (d / "slots").mkdir()                                # the suite lock and slots: another folder
+        env = {"PARSEH_RUN_LOCKS": str(d), "PARSEH_LOCK_DIR": str(d / "slots")}
+        self.assertEqual([p.name for p in run_browser.run_locks(d)], names, "every *.lock, in name order")
         with mock.patch.dict(os.environ, env):
             with run_browser.slot_lock(True, 1):
-                self.assertEqual([free(n) for n in run_browser.RUN_LOCKS], [False, False, False])
-            self.assertEqual([free(n) for n in run_browser.RUN_LOCKS], [True, True, True])
+                self.assertEqual([free(n) for n in names], [False] * 4)
+            self.assertEqual([free(n) for n in names], [True] * 4)
             with run_browser.slot_lock(False, 1):           # the full tier: none of the three
-                self.assertEqual([free(n) for n in run_browser.RUN_LOCKS], [True, True, True])
+                self.assertEqual([free(n) for n in names], [True] * 4)
 
 
 class SuiteRun(unittest.TestCase):

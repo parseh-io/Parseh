@@ -30,7 +30,8 @@ computer `~/.cache/parseh-tests-tmp/s3/`). Each lets one run at a time, in the f
 | `product-run.lock` | the product lanes' browser suites and drives |
 | `family-run.lock` | the tests lanes' runs, and anyone's heavy run |
 
-A timing-tier run takes all three, in the order family, product, py, so it runs alone. `tests/run_browser.py --tier
+A timing-tier run takes every `*.lock` in that folder, in name order (family, product, py, and any other lock
+of the release's work such as `sweep-run.lock`), so it runs alone. `tests/run_browser.py --tier
 timing` takes them itself when `PARSEH_RUN_LOCKS` names the folder; such a run is never wrapped in `flock` too (it
 would wait on itself).
 

@@ -41,8 +41,7 @@ this run made.  Uncommitted changes are NOT in the copies: the run says so.
 
 THE SLOTS are suite-run.sh's (the same lock files in PARSEH_LOCK_DIR, default ~/.cache): a slot each, the suite lock
 shared; the timing tier takes it whole (--alone), so nothing else runs beside it.  Before those, with PARSEH_RUN_LOCKS naming the parallel lanes'
-lock folder, the timing tier takes the three run locks there (family-run, product-run, py-run, in that order;
-tests/README.md): it is not wrapped in flock as well.
+lock folder, the timing tier takes every *.lock there, in name order (tests/README.md): it is not wrapped in flock as well.
 
 VERDICTS.  exit 0 green; 77 skipped (the line `SKIP: <reason>`); exit 0 with a SKIP line is skipped too, never green
 (the old way; the lint names those suites); a timeout (tiers.json "slow" multiplies it per suite) or any other exit is
@@ -236,20 +235,21 @@ def _imported(name, files):
 
 # ---------------------------------------------------------------- the slots
 
-# the run locks of the parallel lanes (the coordinator, 12-26): one run at a time on each, and a timing run takes all
-# three, in this order, so that nothing else runs beside it
-RUN_LOCKS = ("family-run.lock", "product-run.lock", "py-run.lock")
+# the run locks of the parallel lanes (the coordinator, 12-26): one run at a time on each, and a timing run takes
+# every *.lock in their folder, in name order (family-run, product-run, py-run, sweep-run, ...), so nothing runs beside it
+def run_locks(folder):
+    return sorted(Path(folder).glob("*.lock"))
 
 
 @contextlib.contextmanager
 def slot_lock(alone, slots):
     """suite-run.sh's locks: the suite lock (shared, or whole when alone) and, when not alone, a free slot.  Alone (the
-    timing tier) and with PARSEH_RUN_LOCKS naming the lanes' lock folder: first the three run locks there, in order."""
+    timing tier) and with PARSEH_RUN_LOCKS naming the lanes' lock folder: first every *.lock there, in name order."""
     d = Path(os.environ.get("PARSEH_LOCK_DIR") or Path.home() / ".cache")
     held = []
     if alone and os.environ.get("PARSEH_RUN_LOCKS"):
-        for n in RUN_LOCKS:
-            f = open(Path(os.environ["PARSEH_RUN_LOCKS"]) / n, "a+")
+        for n in run_locks(os.environ["PARSEH_RUN_LOCKS"]):
+            f = open(n, "a+")
             print(f"timing tier: waiting for {f.name}", flush=True)
             fcntl.flock(f, fcntl.LOCK_EX)
             held.append(f)
