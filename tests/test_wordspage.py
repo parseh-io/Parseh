@@ -52,6 +52,7 @@ class Served(unittest.TestCase):
         import decks
         import getarasaac
         import lookup
+        import writtensource
         import analysisconfig
         import latexthemes
         import prompts
@@ -74,6 +75,8 @@ class Served(unittest.TestCase):
             patch.object(corpus, "CORPUS_DIR", str(tmp / "corpus")),
             patch.object(wordstore, "WORDS_DIR", str(tmp / "words")),
             patch.object(lookup, "DICT_DIR", str(tmp / "dict")),
+            # the written database: none here (this class's packs are made by hand, with no stamp of the file)
+            patch.object(writtensource, "SHIPPED", str(tmp / "written")),
             patch.object(getarasaac, "ARASAAC_DIR", str(tmp / "arasaac")),
             # every other store a request may write, at the temporary tree too (never the checkout's config/)
             patch.object(analysisconfig, "STORE", str(tmp / "config" / "analysis.json")),

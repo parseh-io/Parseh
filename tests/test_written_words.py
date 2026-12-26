@@ -257,6 +257,38 @@ class WrittenInThePack(Tree):
         self.assertFalse(v["word_written"])
         self.assertNotIn("data-wd-dicts-word-written", wordspage.dictionary_html(v, "fa", "en", page=True))
 
+    def test_a_written_unit_has_a_meaning_to_show_also_where_no_sentence_says_one(self):
+        # its translations never say the entry's meaning: a dictionary's word would show its gloss, and so does this
+        dst = ["He cut the bread, a knife in hand.", "The map took us home.", "This book taught me Persian.",
+               "Their house is all wood."]
+        self.written([KAR_WRITTEN, BA_WRITTEN])
+        self.corpus("fa", "en", KAR + FA + [(a, d) for (a, _b), d in zip(BA, dst)])
+        self.dictionary("fa", KAR_DICT)
+        with patch.object(wordpack, "RULE_WRITTEN_UNITS", True), patch.object(wordpack, "RULE_WRITTEN_SENSES", False):
+            c = self.build("fa", "en")
+        self.assertEqual(c.execute("SELECT gloss FROM word WHERE key = 'با استفاده از'").fetchone()[0], "using")
+        self.assertEqual(c.execute("SELECT COUNT(*) FROM sent WHERE key = 'با استفاده از'").fetchone()[0], 4)
+
+    def test_a_rare_written_unit_is_not_dropped_after_taking_a_word_s_sentences(self):
+        # two sentences, neither saying the entry's meaning: the unit is found in both, so its pieces are no longer
+        # asked there; dropped for having no meaning it left them with neither (لغو lost its 18 sentences to لغو شدن)
+        self.written([KAR_WRITTEN, BA_WRITTEN])
+        self.corpus("fa", "en", KAR + FA + [(BA[0][0], "He cut the bread, a knife in hand."),
+                                            (BA[1][0], "The map took us home.")])
+        self.dictionary("fa", KAR_DICT)
+        with patch.object(wordpack, "RULE_WRITTEN_UNITS", True), patch.object(wordpack, "RULE_WRITTEN_SENSES", False):
+            c = self.build("fa", "en")
+        self.assertEqual([tuple(r) for r in c.execute("SELECT gloss, nsent FROM word WHERE key = 'با استفاده از'")],
+                         [("using", 2)])
+
+    def test_a_pack_just_built_is_never_behind_for_its_file_also_without_a_dictionary(self):
+        import wordjobs
+        self.written([KAR_WRITTEN, BA_WRITTEN])
+        self.corpus("fa", "en", KAR + FA + BA)
+        with patch.object(wordpack, "RULE_WRITTEN_UNITS", True), patch.object(wordpack, "RULE_WRITTEN_SENSES", False):
+            self.build("fa", "en").close()
+            self.assertEqual(wordjobs.pack_state("fa", "en")["why"], "")
+
     def test_the_kinds_that_enter_are_data(self):
         with patch.object(wordpack, "WRITTEN_UNIT_KINDS", frozenset(("phrase",))):
             c = self.units()

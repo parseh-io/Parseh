@@ -6897,6 +6897,12 @@ class _Builder:
                 continue
             cands = self.helpable(cands + solos, w.key)
             kept = self.choose(cands, w)
+            if not gloss and written_unit(w):
+                # a written unit's gloss is its entry's first meaning, as a dictionary's word has its dictionary's:
+                # without it a card had no meaning to show, or the unit was dropped here after its pieces' words had
+                # left it their sentences (piece_here).  Only now, the meanings settled: earlier it would pass for a
+                # dictionary's line (dict_sense 0) and take the credit of what the entry earned
+                gloss = next((x.strip() for e in self.written_of(w) for x in e["meaning"].split(";") if x.strip()), "")
             if RULE_NO_MEANING_FEW and not gloss and lead is None and len(kept) < 3 \
                     and not any(t.n for t in trs):
                 # fixes.md 28: a word with no meaning to show and fewer than three sentences teaches nothing (en-fa:

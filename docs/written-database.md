@@ -230,16 +230,24 @@ of the language) or `written="<gloss>"` (the one pair's file), and draws it apar
   dictionary's. The measure (fa-en, two blind draws of 30 changed heads, one reader each): before right 49, usable
   11, wrong 0; after right 50, usable 9, wrong 1; per head better 10, same 41, worse 9. The bar (no more wrong, better
   at least twice worse) was not met.
-- **The Words door: new units** (RULE_WRITTEN_UNITS, **off**). A written head the dictionary has no headword for
-  becomes an entry of its own (an id below `WRITTEN_ENTRY`, never a dictionary's), so the pack's own doors take it in
-  or leave it out by their own rules: a single word as a headword the sentences write (`load_words`), a compound verb,
-  phrase or idiom as the dictionary's expressions are found (`expression_list`, `multis`), every level, cap and
-  sentence rule theirs. Its meanings are the written entry's, earned by the sentences, kind `written`; `meta.has.
-  written.units` counts them by kind. A head the dictionary has stays the dictionary's. Measured on fa-en (the
-  measure's two-level build): 1,097 units more (282 compound verbs, 14 idioms, 271 phrases, 530 words), the deck
-  10,793 -> 11,891 words, 2 words fewer; nothing is capped out, but sentences move: 15 words that are pieces of a new
-  compound verb fell under three sentences. One blind reader, 30 new units against 30 of the pack's compounds: wrong
-  0 and 0, right 14 against 25 (most of the rest "usable": an inflected form or a piece shown as the meaning).
+- **The Words door: new units** (RULE_WRITTEN_UNITS, **on** since a0.8.7). A written head the dictionary has neither
+  as a headword nor as a form becomes an entry of its own (an id below `WRITTEN_ENTRY`, never a dictionary's), so
+  the pack's own doors take it in or leave it out by their own rules: a single word as a headword the sentences write
+  (`load_words`), a compound verb, phrase or idiom as the dictionary's expressions are found (`expression_list`,
+  `multis`), every level, cap and sentence rule theirs. The kinds that may enter are data, `WRITTEN_UNIT_KINDS`
+  (word, compound-verb, phrase, idiom; a proverb never): a kind a later measure fails is taken out there, and a file
+  that grows needs no code. Its meanings are the written entry's, earned by the sentences, kind `written`, and its gloss
+  the entry's first meaning (a card always has one to show); `meta.has.written.units` counts them by kind. Measured on fa-en (the measure's two-level build, 813 s; 6,819 s
+  with the analyzer's sentence steps): 1,135 units more (321 compound verbs, 19 idioms, 294 phrases, 501 words), the
+  deck 10,793 -> 11,929 words, 2 words fewer; no cap pushed one out, but sentences move between words (sentence rows 87,383 -> 96,510; 20 words fall
+  under three, 8 to none: a word whose sentences are all a new compound's, آرامی in به آرامی). One blind reader, one
+  sheet of 120 cards (seed 20261229): new words right 24, usable 5, wrong 1 against existing words of the last level
+  25/3/2; new expressions 17/13/0 against the pack's existing compounds 21/8/1. Both kinds pass (wrong not higher). The
+  cards whose sentences name no meaning, shown by the entry's gloss alone (96; 30 drawn, seed 20261231): 25/5/0 against
+  9/17/4 for existing words shown by their dictionary's gloss alone.
+- **Older decks.** `PACK_RULES` 7 is the written rules; a deck of older rules is called behind for it only where
+  building it again would change it (`RULES_GATED`: a rule that reads the files is on and its pair has a file), so a
+  French or Italian deck says nothing new.
 - **Where they are shown.** The Words pages draw written entries under their own heading and credit, after the
   dictionary's; a meaning one names says so ("a written entry (AI model) names it"), and a word they brought says
   "Not in the dictionary: this word comes from the written entries (an AI model's, checked by another)"
@@ -251,7 +259,7 @@ of the language) or `written="<gloss>"` (the one pair's file), and draws it apar
 - **Every language, no code.** The builder names no language: a file `data/written/<code>-<gloss>.written.tsv` is all a
   pair needs (`tests/test_written_languages.py`: the real files of ar, tr, hi, ja; made-up ones for de and zh; a
   language with no file builds the same pack, meta and all, with the rules on and off).
-- **Older readers.** An older Parseh (a0.8.6) and the Android app (pinned to a0.8.6's code) read such a pack as
+- **Older readers** (they lose the credit and break nothing). An older Parseh (a0.8.6) and the Android app (pinned to a0.8.6's code) read such a pack as
   format 3 and never refuse one of newer rules. They ignore `wentry`, `wmeaning` and `meaning.kind`. A new unit
   appears there as an ordinary word, and its meaning as the sentences' ("not in the dictionary"), with no credit.
 - **Traceable.** Every entry carries its `rank`, in the count named in the ledger, and its `batch`, the band.
