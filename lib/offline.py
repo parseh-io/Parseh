@@ -108,6 +108,7 @@ SHARED = (
     # the vocabulary list: the list and its sheet, and what a reader gives it (parseh.js
     # loads them into every reader; the player's page loads lib/vocab.js itself)
     "/lib/vocab.js", "/lib/vocab.css", "/lib/vocab-reader.js",
+    "/lib/written.js",   # the written database's entries, drawn apart (a0.8.7, lane written-use)
     # what a reader of a book an agent is making adds to itself (parseh.js loads it
     # into every reader; it asks one question and does nothing for any other book)
     "/lib/making.js",

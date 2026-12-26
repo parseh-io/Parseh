@@ -136,3 +136,77 @@ class TheEngineSeesNothing(Sandbox):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class TheReadersDoor(Sandbox):
+    """serve.py _lookup_answer, as a book's panel, a video's and the Vocabulary list ask it (lib/lookupwritten.py):
+    `written_rows` and `written_source` beside `words`, which do not change."""
+
+    def door(self):
+        import serve
+        return serve.Handler.__new__(serve.Handler)
+
+    def test_no_dictionary_the_written_database_alone(self):
+        h = self.door()
+        with mock.patch.object(serve_corpus(), "available", return_value=False):
+            got = h._lookup_answer("fa", {"text": "شما خیلی جرئت دارید."}, "en")
+        self.assertFalse(got["available"])
+        self.assertTrue(got["help"] and got["written_available"])
+        self.assertNotIn("words", got)
+        rows = {r["word"]: r for r in got["written_rows"]}
+        self.assertIn("جرئت", rows)
+        self.assertTrue(all(e["id"].startswith("fa.written:") for r in got["written_rows"] for e in r["written"]))
+        self.assertEqual(got["written_source"]["name"], "Written entries (AI model)")
+        self.assertIn("Not a published dictionary", got["written_source"]["by"])
+
+    def test_a_language_without_a_file_is_answered_as_before(self):
+        h = self.door()
+        with mock.patch.object(serve_corpus(), "available", return_value=False):
+            got = h._lookup_answer("it", {"text": "la casa"}, "en")
+        self.assertFalse(got["help"])
+        self.assertNotIn("written_rows", got)
+        self.assertFalse(got["written_available"])
+
+    def test_the_vocabulary_lists_words(self):
+        h = self.door()
+        got = h._lookup_answer("fa", {"written": ["جرئت داشتن", "تا حدی", "نیستان‌نیست"]}, "en")
+        self.assertEqual(sorted(got["written"]), ["تا حدی", "جرئت داشتن"])
+        self.assertEqual(got["written"]["تا حدی"][0]["meaning"], "to some extent; to a certain degree; partly")
+        self.assertEqual(got["written_source"]["licence"], "GPL-3.0-or-later (part of Parseh)")
+
+
+class TheReadersDoorWithTheDictionary(unittest.TestCase):
+    """With the real Persian dictionary (the kept copy, PARSEH_TEST_PARTS): the unit جرئت داشتن found from its
+    sentence (دارید read as داشتن by the dictionary), and `words` byte-equal with and without the written rows."""
+
+    def setUp(self):
+        parts = os.environ.get("PARSEH_TEST_PARTS")
+        d = os.path.join(parts or "", "dict")
+        if not parts or not os.path.isfile(os.path.join(d, "fa.db")):
+            raise unittest.SkipTest("needs the installed part dict:fa (PARSEH_TEST_PARTS)")
+        self.dirs = mock.patch.object(lookup, "DICT_DIR", d)
+        self.dirs.start()
+        self.addCleanup(self.dirs.stop)
+
+    def test_the_unit_and_the_words_unchanged(self):
+        import json
+        import serve
+        import lookupwritten
+        h = serve.Handler.__new__(serve.Handler)
+        body = {"text": "شما خیلی جرئت دارید که مردم را متهم می کنید.",
+                "sentence": "شما خیلی جرئت دارید که مردم را متهم می کنید."}
+        with mock.patch.object(serve_corpus(), "available", return_value=False):
+            got = h._lookup_answer("fa", dict(body), "en")
+            with mock.patch.object(lookupwritten, "rows", return_value=[]):
+                bare = h._lookup_answer("fa", dict(body), "en")
+        self.assertEqual(json.dumps(got["words"], ensure_ascii=False, sort_keys=True),
+                         json.dumps(bare["words"], ensure_ascii=False, sort_keys=True))
+        self.assertNotIn("written_rows", bare)
+        heads = [e["headword"] for r in got["written_rows"] for e in r["written"]]
+        self.assertIn("جرئت داشتن", heads)
+        self.assertEqual(len(heads), len(set(heads)))        # a unit once, under its first word
+
+
+def serve_corpus():
+    import serve
+    return serve.corpus
