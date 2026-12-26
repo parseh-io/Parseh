@@ -27,7 +27,7 @@ class Door(unittest.TestCase):
     def heads(self, code):
         # two written heads of the shipped file whose meanings have two parts or more, found, never named here
         out = []
-        for r in writtensource.rows(code):
+        for r in writtensource.rows(code, "en"):
             parts = [x.strip() for x in (r.get("meanings") or r.get("meaning") or "").split(";") if x.strip()]
             if len(parts) >= 2 and r.get("head"):
                 out.append((r["head"], parts))
@@ -61,6 +61,67 @@ class AVocabularyRowSaysOnlyWhatIsNew(Door):
         got = self.h._lookup_answer("fa", {"text": a}, "en")
         meanings = [e["meaning"] for r in got.get("written_rows", []) for e in r["written"]]
         self.assertTrue(any(all(x in m for x in pa) for m in meanings), meanings)
+
+
+class EveryLanguage(Door):
+    """One mechanism for every language: a language with no file is answered as before, byte for byte; a file for a
+    language nobody wrote one for yet is read with no change of code."""
+
+    def shipped(self, where):
+        p = mock.patch.object(writtensource, "SHIPPED", where)
+        p.start()
+        self.addCleanup(p.stop)
+
+    def dump(self, code, body):
+        return json.dumps(self.h._lookup_answer(code, dict(body), "en"), sort_keys=True, ensure_ascii=False)
+
+    def test_a_language_with_no_file_byte_for_byte(self):
+        none = os.path.join(self.tmp, "none")
+        os.makedirs(none)
+        shutil.copy(os.path.join(writtensource.SHIPPED, writtensource.RECORD), none)
+        for code, body in (("it", {"text": "la casa è grande"}), ("de", {"text": "das Haus"}),
+                           ("it", {"written": ["casa"]})):
+            self.assertFalse(writtensource.path_for(code, "en"), code)
+            today = self.dump(code, body)
+            self.shipped(none)
+            self.assertEqual(self.dump(code, body), today, code)
+            mock.patch.stopall()
+            self.setUp()
+
+    def test_a_made_up_german_file_with_no_code_change(self):
+        made = os.path.join(self.tmp, "written")
+        os.makedirs(made)
+        shutil.copy(os.path.join(writtensource.SHIPPED, writtensource.RECORD), made)
+        head = open(writtensource.path_for("fa", "en"), encoding="utf-8").readline()
+        names = head.rstrip("\n").split("\t")
+        row = dict.fromkeys(names, "")
+        row.update(head="Fernweh", kind="word", parts="Fernweh", pos="NOUN", meanings="wanderlust ; longing for far places",
+                   teach="wanderlust", rank="1", batch="de-b01")
+        with open(os.path.join(made, "de-en.written.tsv"), "w", encoding="utf-8") as fh:
+            fh.write(head + "\t".join(row[k] for k in names) + "\n")
+        self.shipped(made)
+        self.assertIn("de", writtensource.languages_with())
+        got = self.h._lookup_answer("de", {"text": "Fernweh"}, "en")
+        self.assertTrue(got["written_available"])
+        self.assertEqual([(e["headword"], e["meaning"]) for r in got["written_rows"] for e in r["written"]],
+                         [("Fernweh", "wanderlust; longing for far places")])
+        self.assertEqual(got["written_source"]["name"], "Written entries (AI model)")
+        lst = self.h._lookup_answer("de", {"written": ["Fernweh"], "written_said": {"Fernweh": "wanderlust"}}, "en")
+        self.assertEqual([e["meaning"] for e in lst["written"]["Fernweh"]], ["longing for far places"])
+
+
+class TheInstallHintStays(Door):
+    """The "dictionary" switch now shows for a language with written entries and no dictionary (they ship with
+    Parseh): nothing that tells a person to install a dictionary goes quiet because of it."""
+
+    def test_a_written_language_with_no_dictionary_still_says_so(self):
+        import glossjob
+        for code in writtensource.languages_with():
+            got = self.h._lookup_answer(code, {"about": 1}, "en")
+            self.assertEqual((got["help"], got["written_available"], got["available"]), (True, True, False), code)
+            inst = glossjob.installed(code, "en", None)
+            self.assertFalse(inst["can"], code)
+            self.assertIn("no dictionary is installed", inst["say"], code)
 
 
 if __name__ == "__main__":
