@@ -366,6 +366,41 @@
    "what": "M20 (round one of the owner's order of 2026-12-25 evening): Persian -تر and -ترین off an adjective or an adverb only (جتر is no comparative of ج)",
    "commit": "5a6acd17",
    "measured": "the 2,000 forms: Persian 4 moved (2 better, 1 worse, 1 wrong before and after); lost 0"
+  },
+  {
+   "what": "M23 (round three): Persian Wiktionary, a line of synonyms under a part of speech with no numbered definition (wikiparse synonym_lines)",
+   "commit": "dc1ae974",
+   "measured": "the 2,000 forms: عزیز, عدد answered; unanswered 221 -> 219; lost 0"
+  },
+  {
+   "what": "M25: a word the language writes apart from the next (join_next: نمی) is never peeled",
+   "commit": "13586305",
+   "measured": "نمی 220 occurrences: نم -> no answer; lost 0"
+  },
+  {
+   "what": "M28/M28b: a word of the bilingual dictionary answers through the analyzer's lemma where their bilingual senses share a word (چیزی چیز, بعدی بعد, کلیدی کلید)",
+   "commit": "13e4971d 3247a5fa",
+   "measured": "8 move, all from no answer to the right lemma; unanswered 220 -> 212; lost 0"
+  },
+  {
+   "what": "M29: Persian typed with the Arabic ي ك read in its own letters before any step",
+   "commit": "48d66534",
+   "measured": "2,000 forms: nothing moves (written in Persian letters); the page sample of seed 1234: 9 of 60 so typed; lost 0"
+  },
+  {
+   "what": "M30: the spoken pass's reading (lib/spoken.py) as the Wiktionary's last step, its guesses refused by data",
+   "commit": "0c6d2c5d",
+   "measured": "21 move, all from no answer (اینکه این که 59, مگه مگر, چطوره چطور); unanswered 212 -> 191; lost 0"
+  },
+  {
+   "what": "M32: the adverbial ending -انه",
+   "commit": "4309d807",
+   "measured": "5 move, all better; unanswered 191 -> 188; lost 0"
+  },
+  {
+   "what": "The Dictionary door runs no temporary way of its own under the new lookup (round three, point 5)",
+   "commit": "91ecf84d",
+   "measured": "the read of the PAGE, seed 1234, in tools/lookup/state/read-page-1234.md"
   }
  ],
  "open": [
@@ -390,6 +425,7 @@
   1228,
   1231,
   1232,
-  1233
+  1233,
+  "1234 (page)"
  ]
 }

@@ -296,6 +296,16 @@
    "what": "M12 (round one of the owner's order of 2026-12-25 evening): the door's order: an abbreviation's entry, and a letter's name (rules' letter_name: es, ca, fr, it), after every word's",
    "commit": "6a0a8ca4",
    "measured": "the 2,000 forms: it ha avere, sta stare, so sapere; es te, da dar, ve ir; ca ve venir; de es, bat bitten; tr mü before MÜ; none worse; lost 0"
+  },
+  {
+   "what": "M18 (round three): a word typed in lower case shows the headwords as the language's sentences write it (case_by_corpus, from an installed pair database)",
+   "commit": "2089951a",
+   "measured": "83 forms move (114,174 occurrences), almost all better (habe haben, neue neu); berühmte berühmen doubtful; needs a German pair database installed, which the measured door had not; lost 0"
+  },
+  {
+   "what": "The Dictionary door runs no temporary way of its own under the new lookup (round three, point 5)",
+   "commit": "91ecf84d",
+   "measured": "the read of the PAGE, seed 1234, in tools/lookup/state/read-page-1234.md"
   }
  ],
  "open": [
@@ -312,6 +322,7 @@
   1230,
   1231,
   1232,
-  1233
+  1233,
+  "1234 (page)"
  ]
 }

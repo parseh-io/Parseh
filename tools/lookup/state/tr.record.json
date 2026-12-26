@@ -260,6 +260,16 @@
    "what": "M12 (round one of the owner's order of 2026-12-25 evening): the door's order: an abbreviation's entry, and a letter's name (rules' letter_name: es, ca, fr, it), after every word's",
    "commit": "6a0a8ca4",
    "measured": "the 2,000 forms: it ha avere, sta stare, so sapere; es te, da dar, ve ir; ca ve venir; de es, bat bitten; tr mü before MÜ; none worse; lost 0"
+  },
+  {
+   "what": "M26 (round three): a verb lemma that meets no verb, by the voice endings; the derived verb the form begins with leads (alınmıştır alınmak, then almak; tanıtmakla tanıtmak, then tanımak)",
+   "commit": "ab750a4e",
+   "measured": "2 move, both better (yıkattı yıkatmak, yayınlanmamış yayınlanmak); vardır, musun, nedir unchanged; lost 0"
+  },
+  {
+   "what": "The Dictionary door runs no temporary way of its own under the new lookup (round three, point 5)",
+   "commit": "91ecf84d",
+   "measured": "the read of the PAGE, seed 1234, in tools/lookup/state/read-page-1234.md"
   }
  ],
  "open": [
@@ -276,7 +286,8 @@
   1230,
   1231,
   1232,
-  1233
+  1233,
+  "1234 (page)"
  ],
  "reported_read_1233": {
   "what": "four-way read (tools/lookup/fourway.py), round two of the owner's order of 2026-12-25 evening, the method of seed 1232: the reader's path the page's own answer; the door's the word TYPED ALONE, first five entries in order (decides); 'door_sentence' the first entry against the sentence, beside. Two Opus 5.5 readers at low effort, blind; strict wrong = either reader; better/worse only where both agree",
