@@ -74,5 +74,8 @@ if __name__ == "__main__":
         tmp = Path(sys.argv[2])
         written_dir(tmp) if not (tmp / "written").is_dir() else None
         import writtensource
+        import wordpack
         writtensource.SHIPPED = str(tmp / "written")
+        # the server's Parseh as the build's: both rules read the files (a pack is behind for its file only then)
+        wordpack.RULE_WRITTEN_SENSES = wordpack.RULE_WRITTEN_UNITS = True
         words_harness.serve_it(tmp, int(sys.argv[3]))
