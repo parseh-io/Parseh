@@ -65,7 +65,9 @@ When the word on the page is not the headword, a line says how it was
 reached (*found without the marks and the case*, for instance), which is
 the line that teaches. A verb carries a line of its
 principal parts. A word it cannot find says what it tried: *not found
-(tried …)*. At the foot, the source and its licence.
+(tried …)*. At the foot, the source and its licence. **Open in the Dictionary**
+under a word opens that word in Parseh's Dictionary with its sentence, so it can
+tell which word it is: a new tab on a computer, a sheet over the book in the app.
 
 **a machine's reading of the sentence — not a gloss.** The whole sentence
 the chunk sits in, translated by the model on this machine. A chunk is a

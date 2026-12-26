@@ -85,6 +85,7 @@ import books as booklib                                      # noqa: E402
 SHARED = (
     "/lib/parseh.css", "/lib/langs.css", "/lib/mobile.css", "/lib/parseh.js",
     "/lib/appbridge.js",    # loaded by parseh.js and the studio's templates (a0.7.1; does nothing outside the app)
+    "/lib/dictlink.js",     # "Open in the Dictionary" (a0.8.7): loaded by parseh.js and the Words study page
     "/lib/narrctl.js", "/lib/mobilereader.js", "/lib/mobileplayer.js",
     "/lib/wordtouch.js", "/lib/explain.js", "/lib/prefs.js", "/lib/activity.js",
     "/lib/guidelink.js", "/lib/syncpage.js", "/lib/jobs.js",
