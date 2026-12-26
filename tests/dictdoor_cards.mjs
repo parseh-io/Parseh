@@ -190,6 +190,12 @@ try {
       await rb.count() === 1 && (await rb.innerText()).trim() === 'Have an LLM review it', String(await rb.count()));
     if (await rb.count()) {
       await rb.click();
+      await p.getByRole('button', {name: 'Prepare the folder'}).waitFor();
+      await p.setViewportSize({width: 390, height: 844});
+      const ys = await p.evaluate(() => ['pr-kshare', 'pr-kcount'].map(id => { const c = e => { const r = e.getBoundingClientRect(); return r.top + r.height / 2; };
+        return Math.round(Math.abs(c(document.getElementById(id)) - c(document.querySelector(`label[for=${id}]`)))); }));
+      check('review: at 390 px each choice\'s button stands on its own words\' line', Math.max(...ys) < 12, 'px apart: ' + ys);
+      await p.setViewportSize({width: 1280, height: 900});
       await p.getByRole('button', {name: 'Prepare the folder'}).click();
       const path = (await p.locator('.pr-path').first().innerText({timeout: 30000})).trim();
       const line = JSON.parse((await Deno.readTextFile(path + '/chunks.jsonl')).split('\n')[0]);
