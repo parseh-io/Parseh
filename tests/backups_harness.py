@@ -37,6 +37,7 @@ import books            # noqa: E402
 import bundle           # noqa: E402
 import clips            # noqa: E402
 import langprompts      # noqa: E402
+import langstamp        # noqa: E402
 import languages        # noqa: E402
 import later            # noqa: E402
 import latexthemes      # noqa: E402
@@ -73,7 +74,7 @@ offline.DIGESTS = str(CFG / "digests.json")
 offline.WHERES = str(CFG / "wheres.json")
 prompts.STORE = str(CFG / "prompts.json")
 latexthemes.STORE = str(CFG / "latex.json")
-languages.PERSONAL = newlang.PERSONAL = str(CFG / "languages.json")
+languages.PERSONAL = newlang.PERSONAL = langstamp.PERSONAL = str(CFG / "languages.json")
 speechconfig.CONFIG = CFG / "speech.json"
 analysisconfig.STORE = str(CFG / "analysis.json")
 LANG, DOCS, STARTERS = tmp / "lib-lang", tmp / "docs-lang", tmp / "starters"

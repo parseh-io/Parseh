@@ -27,6 +27,7 @@ import analysisconfig   # noqa: E402
 import analysispins     # noqa: E402
 import analyzer         # noqa: E402
 import getanalysis      # noqa: E402
+import langstamp        # noqa: E402
 import languages        # noqa: E402
 import latexthemes      # noqa: E402
 import network          # noqa: E402
@@ -60,7 +61,7 @@ offline.DIGESTS = str(tmp / "config" / "digests.json")
 offline.WHERES = str(tmp / "config" / "wheres.json")
 prompts.STORE = str(tmp / "config" / "prompts.json")
 latexthemes.STORE = str(tmp / "config" / "latex.json")
-languages.PERSONAL = newlang.PERSONAL = str(tmp / "config" / "languages.json")
+languages.PERSONAL = newlang.PERSONAL = langstamp.PERSONAL = str(tmp / "config" / "languages.json")
 speechconfig.CONFIG = tmp / "config" / "speech.json"
 analysisconfig.STORE = str(tmp / "config" / "analysis.json")
 getanalysis.FOLDER = REAL or str(tmp / "analysis")

@@ -38,6 +38,7 @@ ROOT = Path(__file__).resolve().parents[1]
 os.chdir(ROOT)
 for p in ("markdown/exlex", "markdown/app", "lib", "youtube/lib", "."):
     sys.path.insert(0, str(ROOT / p))
+import langstamp                                               # noqa: E402
 import languages                                               # noqa: E402
 import latexthemes                                             # noqa: E402
 import network                                                 # noqa: E402
@@ -76,7 +77,7 @@ analysisconfig.STORE = str(tmp / "config" / "analysis.json")
 offline.DIGESTS = str(tmp / "config" / "digests.json")
 offline.WHERES = str(tmp / "config" / "wheres.json")
 latexthemes.STORE = str(tmp / "config" / "latex.json")
-languages.PERSONAL = newlang.PERSONAL = str(tmp / "config" / "languages.json")
+languages.PERSONAL = newlang.PERSONAL = langstamp.PERSONAL = str(tmp / "config" / "languages.json")
 speechconfig.CONFIG = tmp / "config" / "speech.json"
 store.LIB = tmp / "library"
 serve.Handler.log_request = lambda self, *a, **k: None

@@ -27,6 +27,7 @@ for p in ("markdown/exlex", "markdown/app", "lib", "youtube/lib", ".", "tests"):
 import analysisconfig   # noqa: E402
 import langfeatures     # noqa: E402
 import langprompts      # noqa: E402
+import langstamp        # noqa: E402
 import languages        # noqa: E402
 import latexthemes      # noqa: E402
 import network          # noqa: E402
@@ -59,7 +60,7 @@ offline.DIGESTS = str(tmp / "config" / "digests.json")
 offline.WHERES = str(tmp / "config" / "wheres.json")
 prompts.STORE = str(tmp / "config" / "prompts.json")
 latexthemes.STORE = str(tmp / "config" / "latex.json")
-languages.PERSONAL = newlang.PERSONAL = str(tmp / "config" / "languages.json")
+languages.PERSONAL = newlang.PERSONAL = langstamp.PERSONAL = str(tmp / "config" / "languages.json")
 speechconfig.CONFIG = tmp / "config" / "speech.json"
 analysisconfig.STORE = str(tmp / "config" / "analysis.json")
 # the language files: copies, so that a new language is written beside Parseh's own and Parseh's own are read
