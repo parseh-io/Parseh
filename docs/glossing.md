@@ -1839,6 +1839,17 @@ second run asks nothing. Measured on 736 development chunks of eleven pairs (no 
 129 to 84 (the ceiling, both shares wrong, is 45), with wrong falling in ten pairs and flat in de-en. About 25 s an
 answer, so about 50 s a chunk the first time.
 
+**A silent share** (`glossing.SILENT_SHARE`, a0.8.7, ships `"narrow"`; `PARSEH_SILENT_SHARE` sets it for a run) is a
+share that names none of the chunk's content units, yet `judge()` lets it stand. Narrow refuses it in one case only:
+the chunk is the whole sentence, its content words are one unit with a dictionary equivalent, and the sentence as
+written folds to that unit's headword. The chunk then falls to the own dictionary's line, then to the composed line,
+and the doubt record says `judgement.silent_refused`. Measured blind on 75 development pairs: 16 better, 3 worse,
+wrong 18 → 5. The broad form (every silent share refused) failed on prose. What narrow does not cover: an entry's
+item of several words that is no dictionary unit (پی افکندن, منعقد داشتن) still goes to the translators as a sentence,
+and they answer with an invented one ("They'll find out."). A probe on 122 such items found neither the broad form
+nor the item sent without its full stop plainly better, so nothing ships for it. In a0.8.8 a verb phrase in its
+citation form becomes one unit, glossed "to …".
+
 ### I. The pages (`pages`)
 
 The pages call the seam and nothing below it: `glossing.gloss_units`, `glossing.choose_at`, `glosslevels.installed`,
