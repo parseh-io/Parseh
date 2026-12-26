@@ -1179,10 +1179,10 @@ class TheLookupIsChosenPerLanguage(Own):
         import analyzer
         import languages
         for code, L in languages.LANGS.items():
-            self.assertEqual(L.new_lookup, code in ("fr", "de", "it", "tr", "es", "ca"), code)
-            self.assertEqual(resolve.new_lookup(code), code in ("fr", "de", "it", "es", "ca"), code)   # no analyzer
+            self.assertEqual(L.new_lookup, code in ("fr", "de", "it", "tr", "ca"), code)
+            self.assertEqual(resolve.new_lookup(code), code in ("fr", "de", "it", "ca"), code)   # no analyzer
             self.assertEqual(resolve.default_rule(code), "with analyzer" if code == "tr" else
-                             "on" if code in ("fr", "de", "it", "es", "ca") else "off", code)
+                             "on" if code in ("fr", "de", "it", "ca") else "off", code)
         with mock.patch.object(analyzer, "available", side_effect=lambda code, *a, **k: code == "tr"):
             self.assertTrue(resolve.new_lookup("tr"))
             self.assertEqual(resolve.default_lookup("tr"), "new")
