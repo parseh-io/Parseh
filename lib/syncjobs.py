@@ -1349,10 +1349,31 @@ def who_can(kind, args):
         can = None if got is None else bool(k and got["caps"].get("accepts") and k["need"](got["caps"], args or {}))
         row = {"id": p["id"], "name": p.get("name") or (got or {}).get("name") or p["id"],
                "reachable": p.get("reachable"), "can": can}
+        if got is not None:
+            row["accepts"] = bool(got["caps"].get("accepts"))
         if kind == "gloss" and got is not None:
             row["levels"] = gloss_levels(got["caps"], args or {})
         out.append(row)
     return out
+
+
+def why_nobody(lacks, rows):
+    """Why no paired computer can take a job (`rows`: who_can's, none of them "can"): {"why", "say"}, what a person
+    does next, in the words the Dictionary door uses.  `why` is "pair" (none is paired: mended on this device, in
+    Settings -> Devices, which the page links), "accept", "lacks" (`lacks`: the sentence that says what they have not,
+    %s their names) or "away" (none has said).  The app always sends (switches(): it has no such switch)."""
+    if not rows:
+        return {"why": "pair", "say": "No computer is paired with this device."}
+    names = lambda rs: " and ".join(r["name"] for r in rs)
+    ready = [r for r in rows if r.get("accepts")]
+    if ready:
+        return {"why": "lacks", "say": lacks % names(ready)}
+    shut = [r for r in rows if r.get("accepts") is False]
+    if shut:
+        return {"why": "accept", "say": "%s %s not accept jobs: there, in Settings \u2192 Devices, turn on "
+                "\u201cAccept jobs from paired devices\u201d." % (names(shut), "does" if len(shut) == 1 else "do")}
+    return {"why": "away", "say": "%s %s not answered yet, so this device does not know if it can be done there."
+            % (names(rows), "has" if len(rows) == 1 else "have")}
 
 
 # ------------------------------------------------------------------ the transport
@@ -2243,6 +2264,12 @@ def _collect(rec, pid, ans):
             # docs/texts.md), not the text's: the whole pull brings them, the unchanged rows costing nothing
             with contextlib.suppress(Exception):
                 syncexchange.sync_from(pid, why="a text's glosses")
+    elif rec["kind"] == "gloss" and (rec.get("args") or {}).get("surface") == "sentences":
+        # sentences with a source (a dictionary entry's) are of no unit, and their glosses are textsent units too:
+        # nothing pulled them, so the page that asked waited for a sync that came whenever the next one did
+        import syncexchange
+        with contextlib.suppress(Exception):
+            syncexchange.sync_from(pid, why="an entry's glosses")
     if rec["kind"] in APPLY:
         try:
             APPLY[rec["kind"]](rec, staged, ans.get("result"))

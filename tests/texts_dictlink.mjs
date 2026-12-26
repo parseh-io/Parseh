@@ -44,11 +44,12 @@ await run(['-c', String.raw`
 import sys
 sys.path[:0] = ['lib', 'tests']
 import texts
+from test_glossdoubt import doubt
 texts.STORE = sys.argv[1]
 texts.keep_sentence("it", "en", "Il gatto dorme.", {"chunks": [{"fa": "Il gatto", "en": "the cat"},
-    {"fa": "dorme.", "en": "is asleep"}], "by": "parseh"}, None)
-texts.keep_sentence("it", "en", "Il cane abbaia.", {"chunks": [{"fa": "Il cane", "en": "the dog"},
-    {"fa": "abbaia.", "en": "barks"}], "by": "parseh"}, None)
+    {"fa": "dorme.", "en": "is asleep", "doubt": doubt(silent=True)}], "by": "parseh"}, None)
+texts.keep_sentence("it", "en", "Il cane abbaia.", {"chunks": [{"fa": "Il cane", "en": "the dog", "doubt": doubt()},
+    {"fa": "abbaia.", "en": "barks", "doubt": doubt(silent=True), "reviewed": {"by": "x", "outcome": "kept", "dv": 1}}], "by": "parseh"}, None)
 `, TMP + '/texts']);
 const PATH0 = `/texts/${nt.text.folder}/${nt.text.id}/`;
 
@@ -73,6 +74,9 @@ try {
     const lum = (drawn[1].match(/\d+/g) || [255, 255, 255]).slice(0, 3).reduce((a, b) => a + +b, 0) / 3;
     ok(drawn[0] === t && (lum < 100) === (t === 'dark'), `${tag}: drawn ${t} (${drawn.join(', ')})`);
     await p.waitForFunction(() => window.ParsehDictLink && document.querySelector('.tx-c'), null, {timeout: 15000}).catch(() => {});
+    // the reader's decision (lib/glossdoubt.py unsure): a sure chunk's record and a reviewed one's are no mark
+    const unsure = await p.locator('.tx-doubt').evaluateAll(l => l.map(e => e.querySelector('.tx-fa').textContent + ' | ' + e.title));
+    ok(unsure.length === 1 && /^dorme\. \| .*name none of its words/.test(unsure[0]), `${tag}: only the chunk Parseh was not sure of is marked, with its reason (${JSON.stringify(unsure)})`);
     const c = p.locator('.tx-c', {hasText: 'dorme.'}).first();
     if (app) await c.tap(); else await c.click();
     const link = p.locator('.tx-sheet:not([hidden]) .pz-dictlink').first();

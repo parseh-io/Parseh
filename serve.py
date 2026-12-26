@@ -2881,7 +2881,8 @@ tasks.resumer("analysis-install", lambda t: __import__("getanalysis")._again(t))
 tasks.resumer("sentmodel-install", lambda t: __import__("getsentmodel")._again(t))
 # a film a device sent for its words is let go when its job ends (lib/jobsdoors.py, a0.7.5 P4.2)
 syncjobs.ON_ENDED.append(lambda rec: __import__("jobsdoors").film_job_ended(rec)
-                         if ((rec.get("args") or {}).get("source") or {}).get("kind") == "film" else None)
+                         if (lambda s: isinstance(s, dict) and s.get("kind") == "film")(
+                             (rec.get("args") or {}).get("source")) else None)     # a gloss's source is a text ("dictionary:…")
 # the queue of heavy files a device fetches from its computers (lib/syncheavy.py, a0.7.5 P4.3)
 tasks.resumer("fetch-queue", lambda t: __import__("syncheavy").resume(t))
 
@@ -8570,8 +8571,12 @@ class Handler(SimpleHTTPRequestHandler):
         got = glosscount.state(code, gloss, device=device)
         if appmode.on():
             # a device: the computers it may send the count to, and the count it sent
-            got["sends"] = ([p["name"] for p in syncjobs.who_can("gloss-count", {"code": code, "gloss": gloss})
-                             if p.get("can")] if syncjobs.switches()["send"] else [])
+            who = syncjobs.who_can("gloss-count", {"code": code, "gloss": gloss}) if syncjobs.switches()["send"] else []
+            got["sends"] = [p["name"] for p in who if p.get("can")]
+            if not got["sends"]:            # what to do about it, never only that nobody can
+                got["nobody"] = syncjobs.why_nobody(
+                    "On %s there are no sentences people translated for this pair: get them there, in Settings "
+                    "\u2192 Reading help.", who)
             got["sent"] = syncjobs.latest_asked("gloss-count", code=code, gloss=gloss)
         return self.send_json({"ok": True, "count": got})
 

@@ -78,7 +78,8 @@ way round.
   gloss would be word by word, and **Install what this pair needs** opens
   the pair's card in [Reading help](reading-help.md), with the sizes and
   one button. While
-  it runs it counts the sentences and says the time left. **Stop** keeps
+  it runs it counts the sentences and says the time left (the line above
+  counts passages: a definition or an example, of one sentence or more). **Stop** keeps
   what is done, and the next press goes on from there.
 - **Word by word.** A gloss made before this computer had both of its
   translators says it was glossed word by word from the dictionaries and
