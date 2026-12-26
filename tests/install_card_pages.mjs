@@ -2,7 +2,7 @@
 // "INSTALL WHAT THIS PAIR NEEDS", DRAWN FROM THE ENGINE'S OWN ANSWER (a0.8.7, the coordinator's finding 1; lib/glossladder.py
 // wanted, from glossquality.needs alone), on the computer's Settings -> Reading help at 1280 and 390, light and dark, each
 // theme checked drawn.  A fresh tree (nothing installed), a fixture measure for Persian -> English on the joint line with
-// the analyzer among its parts (glossjob_harness serve --quality): the card says the line the pair runs now (the old one)
+// the analyzer among its parts (the shipped lib/glossquality.json): the card says how the pair is glossed now (nothing: no dictionary) and how its measure was made, never by a "line"
 // and the measure aimed at, never "Everything this pair needs is installed"; the analyzer is named with a link to its own
 // page; the server translators the line is short of are said; the total before the button lists what the button
 // installs, and the page's own translator is not among them.  Nothing is installed: "Not now" is pressed.
@@ -19,11 +19,19 @@ const ok = (c, m, d) => { if (c) passed++; else failed++; console.log(`${c ? 'ok
 const TMP = await Deno.makeTempDir({prefix: 'parseh-install-card-'});
 const o = await new Deno.Command(PY, {args: ['tests/glossjob_harness.py', 'build', TMP], stdout: 'piped', stderr: 'piped'}).output();
 if (!o.success) throw Error(td.decode(o.stderr));
-const Q = TMP + '/quality.json';
-Deno.writeTextFileSync(Q, JSON.stringify({v: 1, rows: [{pair: 'fa-en', parts: ['dictionary', 'analyzer', 'corpus', 'translator', 'sentence'],
-  set: 'sentences of books', chunks: 150, right: 101, usable: 32, wrong: 17, default: true, line: 'joint'}]}));
+// THE SHIPPED MEASURE (lib/glossquality.json, never a made-up row): the card must say fa-en's row exactly, in the
+// engine's own words for it (glossquality.said, with the card's names for the parts)
+const SHIPPED = await new Deno.Command(PY, {args: ['-c', `
+import json, sys
+sys.path[:0] = ['lib']
+import glossquality, glossladder
+r = [x for x in glossquality.rows() if x["pair"] == "fa-en" and x["default"]][0]
+print(json.dumps({"said": glossquality.said(r, glossladder.NAMES), "row": r}))`], stdout: 'piped', stderr: 'piped'}).output();
+if (!SHIPPED.success) throw Error(td.decode(SHIPPED.stderr));
+const FA = JSON.parse(td.decode(SHIPPED.stdout).trim());
+console.log('  the shipped fa-en row: ' + FA.said);
 const l = Deno.listen({hostname: '127.0.0.1', port: 0}); const port = l.addr.port; l.close();
-const hub = new Deno.Command(PY, {args: ['tests/glossjob_harness.py', 'serve', TMP, String(port), '--quality', Q], stdout: 'null', stderr: 'null'}).spawn();
+const hub = new Deno.Command(PY, {args: ['tests/glossjob_harness.py', 'serve', TMP, String(port)], stdout: 'null', stderr: 'null'}).spawn();
 const B = `http://127.0.0.1:${port}`;
 for (let i = 0; i < 300; i++) { try { await (await fetch(B + '/')).text(); break; } catch (_e) { await sleep(300); } }
 const br = await chromium.launch({executablePath: Deno.env.get('CHROME_BIN'), headless: true});
@@ -50,8 +58,9 @@ try {
     const txt = s => p.evaluate(x => { const e = document.querySelector(x); return e ? e.textContent.replace(/\s+/g, ' ').trim() : ''; }, s);
     ok(!(await p.$(card + ' [data-gl-complete]')) && !/Everything this pair needs is installed/.test(await txt(card)),
        `${tag}: never "Everything this pair needs is installed" on a fresh tree`);
-    ok(await p.getAttribute(card + ' [data-gl-runs]', 'data-gl-runs') === 'old' && /Glossed now on the old line/.test(await txt(card + ' [data-gl-runs]')) &&
-       /Measured on the new line( \([^)]*\))?: On 150 chunks/.test(await txt(card + ' [data-gl-runs]')),
+    const runs = await txt(card + ' [data-gl-runs]');
+    ok(await p.getAttribute(card + ' [data-gl-runs]', 'data-gl-runs') === 'none' && /^Nothing is installed for this pair yet: without a dictionary Parseh glosses nothing\./.test(runs) &&
+       runs.includes('The quality measured with two translators reading the whole sentence: ' + FA.said) && FA.row.chunks === 450 && !/\b(old|new|joint) line\b/.test(await txt(card)),
        `${tag}: the line it runs and the measure aimed at: ${await txt(card + ' [data-gl-runs]')}`);
     const miss = await txt(card + ' [data-gl-missing]');
     const an = await p.getAttribute(card + ' [data-gl-missing] a', 'href').catch(() => null);
@@ -70,7 +79,10 @@ try {
     await p.click(card + ' [data-gl-all]');
     await p.waitForSelector(card + ' .gl-total');
     const total = await txt(card + ' .gl-total');
-    ok(/^This gets a dictionary.*sentences people translated.*the sentence model/.test(total) && !/translator|analyzer/.test(total),
+    // what the shipped row asks and Install gets: the dictionary first, the sentences people translated where the row has
+    // them, the sentence model; never a translator the engine names no door for, nor the analyzer (its own page)
+    ok(/^This gets a dictionary/.test(total) && /the sentence model/.test(total) === FA.row.parts.includes('sentence') &&
+       /sentences people translated/.test(total) === FA.row.parts.includes('corpus') && !/translator|analyzer/.test(total),
        `${tag}: the total names what the button installs, never the page's translator nor the analyzer: ${total}`);
     if (SHOTS) { await Deno.mkdir(SHOTS, {recursive: true}); await p.locator(card).screenshot({path: `${SHOTS}/install-card-${w}-${t}.png`}); console.log(`  shot ${SHOTS}/install-card-${w}-${t}.png`); }
     await p.click(card + ' [data-gl-notnow]');

@@ -142,7 +142,7 @@ def wanted(code, gloss, variety, have, steps):
     """What the pair needs, from glossquality.needs alone, as the card draws and installs it -> {"get": [{"level",
     "label", "size", "install"}...] (the button's, in order, the dictionary first), "choose": [steps chosen on their
     own page], "short": server translators still missing with no door named for them, "complete", "runs": "joint" |
-    "old", "aim": the row aimed at, in words}."""
+    "old" | "none" (no dictionary: nothing is glossed), "aim": the row aimed at, in words}."""
     import glossing
     import glossquality
     n = glossquality.needs(code, gloss, sorted(have), variety)
@@ -170,10 +170,13 @@ def wanted(code, gloss, variety, have, steps):
                         "size": src.get("size") if isinstance(src.get("size"), (int, float)) else None,
                         "install": {"post": "/lookup/api/getown", "body": {"code": c, "key": src.get("key")}}})
     get.sort(key=lambda g: g["level"] != "dictionary")
+    # how the pair is glossed NOW, from what is installed now: with no dictionary, not at all
     try:
         runs = "joint" if glossing.line_for(code, gloss)["joint"] else "old"
     except Exception:                   # noqa: BLE001
         runs = "old"
+    if "dictionary" not in have:
+        runs = "none"
     return {"get": get, "choose": choose, "short": short, "complete": bool(n.get("complete", n.get("ready"))),
             "runs": runs, "aim": glossquality.said(n.get("row"), NAMES) if n.get("row") else "",
             "aim_line": (n.get("row") or {}).get("line") or ""}

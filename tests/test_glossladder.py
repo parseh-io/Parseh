@@ -185,6 +185,15 @@ class CompleteMeansTheLine(unittest.TestCase):
     def test_ca_en_complete_is_its_measured_old_line(self):
         self.check("ca", "en", "old")
 
+    def test_nothing_installed_is_said_as_nothing_glossed(self):
+        # the card's sentence about NOW follows what is installed: no dictionary, nothing glossed (the coordinator,
+        # 2026-12-26: it said "glossed now on the old line" with nothing installed); one press of the dictionary,
+        # the meanings from the dictionaries alone
+        got = glossladder.ladder("fa", "en")
+        self.assertEqual(got.get("runs"), "none", "nothing installed: %r" % got.get("runs"))
+        self.press([g for g in got["get"] if g["level"] == "dictionary"][0])
+        self.assertIn(glossladder.ladder("fa", "en").get("runs"), ("old", "joint"), "a dictionary installed")
+
     def test_the_card_never_says_complete_short_of_its_line(self):
         # every press made; a translator the engine has not named is said missing, and complete is not said
         got = self.pressed_until_complete("fa", "en")
