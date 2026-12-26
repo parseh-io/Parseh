@@ -170,7 +170,8 @@ A suite that is red only when four run at once still has a cause: find it as *Fl
 
 **Parallel lanes share three run locks** in one folder (the coordinator's ruling of 2026-12-26; on the owner's
 computer `~/.cache/parseh-tests-tmp/s3/`). Each lets one run at a time, in the form
-`flock -w 21600 <folder>/<lock> nice -n 19 <command>`, taken per run, never around a batch:
+`flock -o -w 21600 <folder>/<lock> nice -n 19 <command>`, taken per run, never around a batch (`-o`: the
+lock's descriptor is closed in the command, so a server the command leaves behind can never hold the lock):
 
 | lock | for |
 |---|---|

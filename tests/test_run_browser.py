@@ -284,6 +284,26 @@ class Runner(unittest.TestCase):
         self.assertIn("(Parseh's xelatex probe, not the suite's)", p.stdout)
         self.assertEqual(p.returncode, 1)
 
+    def test_a_process_that_outlives_its_suite_is_red_and_stopped(self):
+        # 12-26: a server a suite started outlived it for an hour, holding the lanes' run lock it inherited
+        (self.repo / "tests" / "leaves.mjs").write_text(
+            "// one child in the suite's own group, one that left it and works in its TMPDIR, as a harness server does\n"
+            "const t = Deno.env.get('TMPDIR');\n"
+            "new Deno.Command('sleep', {args: ['600'], stdout: 'null', stderr: 'null'}).spawn();\n"
+            "new Deno.Command('python3', {args: ['-c', 'import os,time; os.setsid(); time.sleep(600)'], cwd: t, stdout: 'null', stderr: 'null'}).spawn();\n"
+            "await new Promise(r => setTimeout(r, 500));\n"
+            "console.log('  ok it started two'); console.log('COUNTS {\"passed\":1,\"failed\":0,\"skipped\":0}');\n"
+            "Deno.exit(0);\n")
+        subprocess.run(["git", "add", "-A"], cwd=self.repo, check=True, env=GIT_ENV)
+        subprocess.run(["git", "commit", "-qm", "two"], cwd=self.repo, check=True, env=GIT_ENV)
+        p, rec = self.run_tier("--tier", "full", "--only", "leaves", "--slots", "1")
+        item = rec[1]
+        self.assertEqual(item["status"], "fail", p.stdout)
+        self.assertEqual(sorted(Path(a["args"].split()[0]).name for a in item["outlived"]), ["python3", "sleep"], item["outlived"])
+        self.assertIn("outlived the suite", p.stdout)
+        for o in item["outlived"]:                       # and they are gone
+            self.assertFalse(Path(f"/proc/{o['pid']}").exists(), o)
+
     def test_list_says_what_would_run(self):
         p, _ = self.run_tier("--tier", "full", "--list")
         self.assertIn("green", p.stdout)
@@ -368,6 +388,9 @@ class RunLocks(unittest.TestCase):
         with mock.patch.dict(os.environ, env):
             with run_browser.slot_lock(True, 1):
                 self.assertEqual([free(n) for n in names], [False] * 4)
+                # no child the run starts inherits a lock (the shell's `flock -o`)
+                held = [l for l in os.listdir("/proc/self/fd") if os.path.realpath("/proc/self/fd/" + l).endswith(".lock")]
+                self.assertTrue(held and not any(os.get_inheritable(int(l)) for l in held), held)
             self.assertEqual([free(n) for n in names], [True] * 4)
             with run_browser.slot_lock(False, 1):           # the full tier: none of the three
                 self.assertEqual([free(n) for n in names], [True] * 4)

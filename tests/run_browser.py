@@ -247,6 +247,8 @@ def slot_lock(alone, slots):
     timing tier) and with PARSEH_RUN_LOCKS naming the lanes' lock folder: first every *.lock there, in name order."""
     d = Path(os.environ.get("PARSEH_LOCK_DIR") or Path.home() / ".cache")
     held = []
+    # (Python opens these files non-inheritable, PEP 446: a suite or a server it starts never holds a lock -- the
+    # runner's own form of `flock -o`)
     if alone and os.environ.get("PARSEH_RUN_LOCKS"):
         for n in run_locks(os.environ["PARSEH_RUN_LOCKS"]):
             f = open(n, "a+")
@@ -396,6 +398,36 @@ def short_tmp_root():
     return str(short)
 
 
+def outlived(pgid, *folders):
+    """The processes still alive once a suite has ended: of its own process group, or working in its copy or its TMPDIR
+    (a server that left the group still works there) -> [(pid, its command line)].  Linux's /proc; elsewhere []."""
+    roots = [str(Path(f)) for f in folders]
+    left = []
+    for d in Path("/proc").glob("[0-9]*"):
+        try:
+            pid = int(d.name)
+            if pid == os.getpid():
+                continue
+            mine = os.getpgid(pid) == pgid
+            if not mine:
+                cwd = os.readlink(d / "cwd").replace(" (deleted)", "")
+                mine = any(cwd == r or cwd.startswith(r + "/") for r in roots)
+            if mine:
+                args = (d / "cmdline").read_bytes().replace(b"\0", b" ").decode("utf-8", "replace").strip()
+                left.append((pid, args[:160]))
+        except (OSError, ValueError):
+            continue
+    return left
+
+
+def stop_all(procs):
+    for sig in (signal.SIGTERM, signal.SIGKILL):
+        for pid, _ in procs:
+            with contextlib.suppress(OSError):
+                os.kill(pid, sig)
+        time.sleep(1)
+
+
 def run_one(copy, name, tier, timeout, out, slot=1):
     copy.reset()
     # the suite's TMPDIR is SHORT, under the runner's own TMPDIR (or its own short root) and never under --out:
@@ -427,6 +459,11 @@ def run_one(copy, name, tier, timeout, out, slot=1):
                 except subprocess.TimeoutExpired:
                     continue
             code = p.returncode if p.returncode is not None else -9
+    # A SERVER THAT OUTLIVES ITS SUITE is red, and stopped here: an orphan of a run once held the lanes' run lock for
+    # an hour (12-26; tests/lib/server.mjs reaps its own on every exit, a suite's own spawn may not)
+    stray = outlived(p.pid, copy.path, tmp)
+    if stray:
+        stop_all(stray)
     seconds = round(time.time() - t0, 1)
     text = log.read_text(encoding="utf-8", errors="replace")
     skips = [l[5:].strip() for l in text.splitlines() if l.startswith("SKIP:")]
@@ -448,6 +485,8 @@ def run_one(copy, name, tier, timeout, out, slot=1):
     checkout = copy.guard_check(how, before)
     if checkout and verdict in ("green", "skipped"):
         verdict = "red"
+    if stray and verdict in ("green", "skipped"):
+        verdict = "red"
     nums = []
     if numbers.exists():
         nums = [json.loads(l) for l in numbers.read_text().splitlines() if l.strip()]
@@ -467,6 +506,7 @@ def run_one(copy, name, tier, timeout, out, slot=1):
             "skips": ([{"test": None, "reason": r} for r in skips] or [{"test": None, "reason": "exit 77 without a SKIP line"}])
                      if status in ("skip", "partial") else [],
             "left_out": [], "checkout": checkout,
+            "outlived": [{"pid": pid, "args": a} for pid, a in stray],
             "numbers": {n["name"]: {k: n.get(k) for k in ("value", "bound", "unit")} for n in nums},
             "log": str(log), "old_skip": bool(code == 0 and skip), "tmp_left": left}
 
@@ -636,7 +676,9 @@ def main(argv=None):
                     rec["items"].append(row)
                     print(f"{tag}{row['status']:8} {row['seconds']:7.1f}s  {name}" +
                           (f"  ({row['skips'][0]['reason']})" if row["skips"] else "") +
-                          (f"  checkout: {'; '.join(row['checkout'])}" if row["checkout"] else ""), flush=True)
+                          (f"  checkout: {'; '.join(row['checkout'])}" if row["checkout"] else "") +
+                          (f"  OUTLIVED its suite, stopped: {'; '.join(f'{o['pid']} {o['args']}' for o in row['outlived'])}"
+                           if row.get("outlived") else ""), flush=True)
         finally:
             pass
 
@@ -677,7 +719,9 @@ def main(argv=None):
     four = lambda label, n, *v: f"{label}: {n}" + (f"  {names(*v)}" if n else "")
     why = [f"  {r['short']}: " + (r["why"] if r.get("why") else "; ".join(k["reason"] for k in r["skips"]) if r["skips"] else r["status"]) +
            (" -- skipped the old way (SKIP, then exit 0)" if r["old_skip"] else "") +
-           (f" -- checkout: {'; '.join(r['checkout'])}" if r["checkout"] else "")
+           (f" -- checkout: {'; '.join(r['checkout'])}" if r["checkout"] else "") +
+           (f" -- {len(r['outlived'])} process(es) outlived the suite and were stopped: {r['outlived'][0]['args'][:80]}"
+            if r.get("outlived") else "")
            for r in sorted(rows, key=lambda r: r["short"]) if r["status"] != "pass"]
     lines = [f"{a.tier}: {len(rows)} suites, {sum(r['seconds'] for r in rows):.0f} s of suites; record {record_file}",
              f"green: {count('pass')} (everything ran)",
