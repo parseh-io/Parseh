@@ -151,8 +151,9 @@ committed), and Parseh serves it at `/extensions/parseh-link.xpi` as `applicatio
 is there, signed and of this extension (`lib/linkext.py`); otherwise that address is a 404 and nothing offers
 an install.
 
-"Signature has expired" from Mozilla (an "Unauthorized" upload) means this computer's clock is wrong: set it
-right (synchronised) and sign again; nothing was uploaded, so the version is not used up.
+"Signature has expired" from the signing service of addons.mozilla.org (an "Unauthorized" upload) means this
+computer's clock is wrong: set it right (synchronised) and sign again; nothing was uploaded, so the version is not
+used up.
 
 ## Later, for Chrome
 
