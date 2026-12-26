@@ -1195,13 +1195,19 @@ async function partI() {
       .map(e => { const r = e.getBoundingClientRect(); return {t: what(e), top: Math.round(r.top), left: Math.round(r.left), right: Math.round(r.right), h: Math.round(r.height), w: Math.round(r.width)}; })
       .sort((a, b) => a.left - b.left);              // as it is drawn, left to right: the stylesheet orders the line
     return {kids, more: !!document.querySelector('.m-rmore'), labs: document.querySelectorAll('.m-rlab').length, sw: !!h.querySelector('.parseh-mode'),
-            moreCls: h.classList.contains('m-more'), W: innerWidth, hh: Math.round(h.getBoundingClientRect().height)};
+            moreCls: h.classList.contains('m-more'), W: innerWidth, hh: Math.round(h.getBoundingClientRect().height),
+            own: document.documentElement.classList.contains('m-gloss-own')};
   });
   eq([line.more, line.labs, line.sw], [false, 0, false], '⋯, the lines that named its groups and the Browser | Mobile switch are not built where there is a gear');
-  eq(line.kids.map(k => k.t), ['hub', 'shelf', 'title', 'Aa', '?', 'gear'], 'the first line is ش ▤ the title, Aa, ?, ⚙');
+  // a0.8.7 (pages, 68ff6ace): where the computer offers "gloss a stretch" for the pair (.m-gloss-own), its button
+  // follows the gear on the same line, as an icon where its word does not fit
+  eq(line.kids.map(k => k.t), ['hub', 'shelf', 'title', 'Aa', '?', 'gear'].concat(line.own ? ['rgn'] : []),
+     'the first line is ش ▤ the title, Aa, ?, ⚙' + (line.own ? ', then "gloss a stretch"' : ''));
   assert(line.kids.every(k => Math.abs(k.top - line.kids[0].top) <= 12), 'and it is one line: ' + JSON.stringify(line.kids.map(k => k.top)));
-  const gear = line.kids[line.kids.length - 1];
-  assert(gear.w >= 48 && gear.h >= 48 && line.W - gear.right <= 14, 'the gear is last, 48px or more, at the right edge where ⋯ was: ' + JSON.stringify(gear));
+  const gear = line.kids.find(k => k.t === 'gear'), last = line.kids[line.kids.length - 1];
+  const floor = line.own && line.W < 375 ? 44 : 48;
+  assert(gear.w >= floor && gear.h >= floor && line.W - last.right <= 14,
+         `the gear ${floor}px or more, the line ending at the right edge where ⋯ was: ` + JSON.stringify([gear, last]));
   assert(line.kids.filter(k => k.t !== 'title').every(k => k.w >= 44 && k.h >= 44), 'every target of the line is a finger\'s: ' + JSON.stringify(line.kids.map(k => [k.t, k.w, k.h])));
   eq(await page.evaluate(() => ['#follow', '#hoverpause', '#aloud', '#pin', '#dictmode', '#defmode', '#defmt', '#theme', '#sbs', '#lookupset'].filter(s => { const e = document.querySelector(s); return e && getComputedStyle(e).display !== 'none' && !e.hidden; })),
      [], 'none of what ⋯ held is on the bar: it is in the sheet');
