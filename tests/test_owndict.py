@@ -159,6 +159,14 @@ class Persian(Own):
         self.assertEqual((e["pos"], e["kind"], e["pron"], e["under"]), ("noun", "word", "دَست", None))
         self.assertEqual(owndict.entry("fa", e["id"])["headword"], "دست")
 
+    def test_a_switch_of_the_wiki_software_is_no_word_of_a_definition(self):
+        o = {"word": "\u66f8", "lang_code": "zh", "pos": "noun", "senses": [
+            {"glosses": ["__NOTITLECONVERT__ \u6210\u518a\u7684\u8457\u4f5c"], "examples": [{"text": "\u8b80 _____ \u66f8"}]}]}
+        got = owndict._kaikki_entry(o, "zh")
+        self.assertIn("\u6210\u518a\u7684\u8457\u4f5c", repr(got))
+        self.assertNotIn("NOTITLECONVERT", repr(got))
+        self.assertIn("_____", repr(got), "a blank to fill in is the dictionary's own")
+
     def test_a_second_headword_on_the_page_is_its_own_entry(self):
         e = owndict.entries("fa", "دست" + ZW + "افشاندن")
         self.assertEqual([(x["headword"], x["pos"], x["senses"][0]["definition"]) for x in e],

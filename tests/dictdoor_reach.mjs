@@ -110,7 +110,7 @@ try {
     await p.locator('[data-dd-gloss]').click(); await p.locator('[data-dd-gloss-start]').click();
     await p.waitForFunction(() => /desktop|not defined/.test(document.querySelector('[data-dd-said]').textContent)).catch(() => {});
     const sent = await p.locator('[data-dd-said]').innerText();
-    check(/Waiting for the desktop: 2 sentences to gloss/.test(sent), T('a gloss sent to a computer: the page says where it is'), sent);
+    check(/Waiting for the desktop: 2 passages to gloss/.test(sent), T('a gloss sent to a computer: the page says where it is'), sent);
 
     await p.goto(`${base}/dictionary/fr/?q=mot`); await see('.dd-why');
     const none = flat(await p.locator('main').innerText());
