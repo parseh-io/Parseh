@@ -880,6 +880,18 @@
    "safe": false,
    "label": "an adjective of {stem}",
    "min_stem_length": 3
+  },
+  {
+   "suffix": "انه",
+   "pos": [
+    "adj",
+    "noun"
+   ],
+   "note": "the adverbial -āne taken off",
+   "class": "adjectival",
+   "safe": false,
+   "label": "{stem}, with -انه taken off",
+   "min_stem_length": 3
   }
  ],
  "spoken": {

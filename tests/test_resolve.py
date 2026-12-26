@@ -1769,3 +1769,30 @@ class ThePersianSpokenReading(Own):
         self.assertEqual(self.heads("استراحتی"), [])
         with mock.patch.object(resolve, "_affix_routes", return_value=[]):     # the copula's peel aside
             self.assertEqual(self.heads("گرچه"), [])     # a rule's reading, another reading beside it
+
+
+class ThePersianAdverbialEnding(Own):
+    """M32 (round three, the read of the page, seed 1234: جوانمردانه lost جوانمرد when the door's unguarded ways
+    went): the adverbial and adjectival -انه (-āne: جوانمردانه, غمگینانه, دوستانه) is a rule of the language's
+    endings (lib/lang/fa.lookup.json), its stem an adjective or a noun; a word the source holds as written stays."""
+
+    def setUp(self):
+        super().setUp()
+        import analyzer
+        p = mock.patch.object(analyzer, "available", return_value=False)
+        p.start()
+        self.addCleanup(p.stop)
+        resolve._LEMMAS.clear()
+        w = owndict.Writer(owndict.path_for("fa.wiktionary"), "fa")
+        for word, pos in (("جوانمرد", "adj"), ("غمگین", "adj"), ("خانه", "noun"), ("خ", "letter")):
+            w.add({"word": word, "pos": pos, "senses": [sense("معنی.")]})
+        w.close({"name": "Persian Wiktionary", "rules": "2", "language": "fa"})
+
+    def heads(self, form):
+        with mock.patch.object(resolve, "_engine", return_value=[]):
+            return [c["headword"] for c in resolve.find("fa", form, sources=["fa.wiktionary"])]
+
+    def test_the_stem(self):
+        self.assertEqual(self.heads("جوانمردانه")[:1], ["جوانمرد"])
+        self.assertEqual(self.heads("غمگینانه")[:1], ["غمگین"])
+        self.assertEqual(self.heads("خانه"), ["خانه"])
