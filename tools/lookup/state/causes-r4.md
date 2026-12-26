@@ -61,3 +61,10 @@ Scripts are in `~/.cache/parseh-a087-dict3/scripts/`. The Persian database befor
   - French headword accents.
 - **The counted languages,** one line each, for the owner's page. Unanswered forms the section now answers: ar 423 of 513, hi 108 of 296, zh 165 of 166, ja 78 of 456.
 - **Machine:** until the coordinator says the timing run has ended, only subagent readers and a single light process.
+
+## M40 (5cb672f9), for the dictdoor lane's red
+
+- **The red:** `test_dictdoor_sources` evler, red whenever the Turkish analyzer is missing.
+- **The mend:** where the form is known, another source is still peeled by every rule, but kept only where the landing is a word the knowing dictionaries reached, written exactly so.
+- **Measured:** lost 0 in all 11. it bentornata → bentornato; Arabic second entries only.
+- **Told:** the lane has the new tip, 5cb672f9.
