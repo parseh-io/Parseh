@@ -1847,8 +1847,17 @@ and the doubt record says `judgement.silent_refused`. Measured blind on 75 devel
 headword condition: 15 better, 1 worse, 5 the same, wrong 17 → 4. The broad form (every silent share refused) failed on prose. What narrow does not cover: an entry's
 item of several words that is no dictionary unit (پی افکندن, منعقد داشتن) still goes to the translators as a sentence,
 and they answer with an invented one ("They'll find out."). A probe on 122 such items found neither the broad form
-nor the item sent without its full stop plainly better, so nothing ships for it. In a0.8.8 a verb phrase in its
-citation form becomes one unit, glossed "to …".
+nor the item sent without its full stop plainly better, so nothing ships for it.
+
+**A verb phrase in its citation form that nothing here knows** (`lib/glossverbphrase.py`). Glossing such an item as one
+unit, "to …", was built and read blind on fresh items: 13 better, 16 worse, so it does not ship. What ships is the
+record. Where the whole sentence is a verb in its dictionary form with its words (the row's `verb_phrase` in
+`lib/languages.json` says where the verb stands and how the form ends), the phrase is no verb headword of the
+dictionary or of the pair's written file, and no two translations of it agree on an infinitive phrase that names one of
+its words, the chunk's doubt keeps `phrase: {"verb"}`. The gloss is as it was made. The page marks it ("no dictionary here
+has this verb phrase, and no two translations agree on it"), also where the division fell back, and the review by an AI
+assistant reads it before every other doubt. A pair on the old line keeps no doubt record, so nothing is said there.
+Arabic, Japanese and Chinese have no `verb_phrase`: their dictionary form is a finite one, or has no mark of its own.
 
 ### I. The pages (`pages`)
 

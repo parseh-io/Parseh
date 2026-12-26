@@ -1,0 +1,237 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+"""A VERB PHRASE IN ITS CITATION FORM THAT NOTHING ON THIS COMPUTER KNOWS (a0.8.7; the owner, 2026-12-26: "The
+Dictionary's two-word verb phrases are still wrong after integration and can we fix that?").
+
+A text given to the glosser as a whole sentence that is only a verb in its citation form with its words (a
+dictionary's item: پی افکندن, teveccüh etmek, aimer la vie, to lay a foundation) is often answered by a translator
+with a sentence it invents ("They'll find out."), and no source here has the phrase to say so.  This module moves no
+gloss.  It says where the line is not to be trusted, and the chunk's doubt keeps it (doubt["phrase"]), so the page
+marks it (lib/glossdoubt.py) and the review by an AI assistant reads it first (lib/glossreview.py).
+
+    unknown(code, gloss, text, word_of, translations) -> {"verb": ...} or None
+
+None: the text is no such phrase, or one of two sources knows it:
+  - the phrase is itself a verb headword of the installed dictionary or of the pair's written file;
+  - two translations of it agree, each a citation-form verb phrase of the GLOSS language (the same test, the gloss
+    language's data) that names the item's content (a sense of one of its words).  A finite sentence with a subject
+    answering a citation form is itself the sign of an invented one: it never counts.
+
+ONE mechanism; the languages differ by data only, the row's "verb_phrase" in lib/languages.json:
+  {"verb": "last" | "first", "mark": ["to"] (words that open the citation form: English), "same_as_finite": true
+   (the infinitive is also a finite form, German spielen: only an analyzer's VerbForm=Inf lets it stand),
+   "ends": a pattern the citation form's spelling ends in (Persian -دن / -تن: a headword نبود or باید is no
+   infinitive), "lead": a gloss language's words before its mark that an answer may begin with ("in order" to)}
+A language without the key is never marked by this.  (Glossing the phrase as one unit was built and measured in
+a0.8.7 and did not earn its place: docs/glossing.md.)"""
+import re
+
+MAX_WORDS = 5           # an item of a dictionary entry: a verb and a few words around it, never a clause
+_END = re.compile(r"[\s.!?؟。…]+$")
+_INSIDE = re.compile(r"[,;:!?؟،؛()\[\]«»\"“”]")      # a clause mark inside: no item of one verb
+_DIALOGUE = re.compile(r"^[-–—―]")      # a line of dialogue is somebody's sentence
+_WORD = re.compile(r"[^\W\d_]+", re.UNICODE)
+_RULES = {}
+_SMALL = {"to", "a", "an", "the", "of", "in", "on", "at", "for", "with", "by", "from", "up", "out", "off", "into",
+          "one", "one's", "someone", "something", "oneself", "be", "do"}
+
+
+def rule(code):
+    """The row's "verb_phrase" data, or None (a language without it is unchanged)."""
+    base = (code or "").split(".")[0]
+    if base not in _RULES:
+        try:
+            import languages
+            rows = languages.read_rows()[0]
+            r = (rows.get(base) or {}).get("verb_phrase")
+        except Exception:   # noqa: BLE001
+            r = None
+        _RULES[base] = r if isinstance(r, dict) and r.get("verb") in ("first", "last") else None
+    return _RULES[base]
+
+
+def as_gloss(gloss, text):
+    """A translator's answer as a gloss: its closing mark, a lead word before the mark ("in order" to) and a function
+    word left dangling at its end ("To lay down the": a translator stopped short) taken off."""
+    a = bare(text)
+    r = rule(gloss) or {}
+    for lead in r.get("lead") or ():
+        if a.casefold().startswith(lead.casefold() + " "):
+            a = a[len(lead) + 1:]
+    toks = a.split()
+    while len(toks) > 2 and toks[-1].casefold() in _SMALL:
+        toks.pop()
+    return " ".join(toks)
+
+
+def bare(text):
+    """The item without its closing sentence mark(s) and spaces (what the translators are asked again)."""
+    return _END.sub("", (text or "").strip()).strip()
+
+
+def _verb_entry(code, word):
+    try:
+        import lookup
+        h = lookup.entry_of(code, word)
+    except Exception:       # noqa: BLE001
+        return None
+    return h if h and (h.get("pos") or "").lower().startswith("verb") else None
+
+
+def citation(code, text, feats_of=None):
+    """Is `text` (a whole item) a citation-form verb phrase of `code`?  -> {"tokens", "verb" (its index), "mark"
+    (indexes of the mark words), "entry" (the verb's dictionary hit)} or None.  `feats_of(i)`: the analyzer's
+    features of token i where known (None: not known)."""
+    r = rule(code)
+    if not r:
+        return None
+    b = bare(text)
+    if not b or _INSIDE.search(b) or _DIALOGUE.match(b):
+        return None
+    toks = b.split()
+    marks = [m.casefold() for m in (r.get("mark") or ())]
+    if not 1 <= len(toks) <= MAX_WORDS:
+        return None
+    mk = []
+    if r["verb"] == "first":
+        v = 0
+        if marks:
+            if toks[0].casefold() not in marks or len(toks) < 2:
+                return None
+            mk, v = [0], 1
+    else:
+        v = len(toks) - 1
+    if len(toks) - len(mk) < 2 and not mk:
+        return None             # one word alone is a word, the engine's ordinary unit
+    for i in range(len(toks)):  # an analyzer that reads any of its words as a finite verb: a sentence ("To err is
+        f = (feats_of(i) if callable(feats_of) else None) or {}     # human.", "Sie spielen.")
+        if str(f.get("VerbForm") or "") == "Fin" or (i == v and f.get("Person")):
+            return None
+    feats = (feats_of(v) if callable(feats_of) else None) or {}
+    if r.get("same_as_finite") and str(feats.get("VerbForm") or "") != "Inf":
+        return None             # the infinitive is also a finite form here: only a reading as Inf lets it stand
+    if r.get("ends") and not re.search(r["ends"], toks[v]):
+        return None             # a verb headword that is not the citation form (Persian نبود, باید: no infinitive)
+    h = _verb_entry(code, toks[v])
+    if not h:
+        return None
+    return {"tokens": toks, "verb": v, "mark": mk, "entry": h}
+
+
+def _first_meaning(text):
+    """A sense line's first meaning: up to its first comma or semicolon, its parentheses dropped."""
+    t = re.sub(r"\([^)]*\)", "", text or "")
+    t = re.split(r"[;,\n]", t)[0]
+    return re.sub(r"\s+", " ", t).strip(" .")
+
+
+def _entry_meaning(code, gloss, phrase):
+    """Way 1: the phrase as one verb headword: of the installed dictionary (its meanings are English: only for an
+    English gloss), else of the pair's written file.  -> (meaning, by) or None."""
+    if gloss == "en":
+        h = _verb_entry(code, phrase)
+        if h and h.get("senses"):
+            m = _first_meaning(h["senses"][0])
+            if m:
+                return m, "dictionary"
+    try:
+        import owndict
+        for e in owndict.entries(code, phrase, written=gloss, via_forms=False):
+            if not str(e.get("source") or "").startswith("%s.written" % code.split(".")[0]):
+                continue
+            if e.get("headword") != phrase or not str(e.get("pos") or "").upper().startswith("VERB"):
+                continue
+            for s in e.get("senses") or ():
+                m = _first_meaning((s or {}).get("definition") or "")
+                if m:
+                    return m, "written"
+    except Exception:       # noqa: BLE001
+        pass
+    return None
+
+
+def _stems(text):
+    return {w.casefold() for w in _WORD.findall(text or "") if len(w) >= 3}
+
+
+def _names(a, b):
+    """Does a word of `a` name a word of `b`?  The same word, or (both of four letters or more) a shared start of
+    five letters, or the whole of the shorter (found / foundation, play / playing)."""
+    for x in a:
+        for y in b:
+            if x == y:
+                return True
+            if len(x) >= 4 and len(y) >= 4:
+                k = min(len(x), len(y), 5)
+                if x[:k] == y[:k]:
+                    return True
+    return False
+
+
+def _senses_of(code, word, w=None):
+    """Every meaning the engine and the dictionary hold for one word: the chosen equivalent, its alternatives, the
+    dictionary entry's senses."""
+    out = []
+    if w:
+        out += [w.get("equivalent") or ""] + [a.get("equivalent") or "" for a in w.get("alts") or ()]
+    try:
+        import lookup
+        h = lookup.entry_of(code, word)
+        if h:
+            out += list(h.get("senses") or ())
+    except Exception:       # noqa: BLE001
+        pass
+    return [x for x in out if x and x.strip()]
+
+
+def accepted(code, gloss, found, answer, senses):
+    """Way 2's test: the answer is a citation-form verb phrase of the gloss language and names the item's content.
+    `senses`: {token index: [meanings]} of the item's complement words."""
+    a = as_gloss(gloss, answer)
+    if not a or not citation(gloss, a):
+        return False
+    said = _stems(a) - _SMALL
+    if gloss == "en":                   # and their English lemmas (feet: foot, built: build)
+        try:
+            import glosslexicon
+            said |= {x.casefold() for x in (glosslexicon._corpus_lemma("en", t, ("verb", "noun", "adj"))
+                                            for t in list(said)) if x}
+        except Exception:   # noqa: BLE001
+            pass
+    comp = [i for i in senses if senses[i]]
+    if comp:
+        return any(_names(said, _stems(" ".join(senses[i])) - _SMALL) for i in comp)
+    return _names(said, _stems(" ".join(found["entry"].get("senses") or ())) - _SMALL)
+
+
+def agree(gloss, a, b):
+    """Do two translators' answers say the same?  The same verb (or its first five letters) and at least half of all
+    their content words shared."""
+    v, w = citation(gloss, as_gloss(gloss, a)), citation(gloss, as_gloss(gloss, b))
+    if not v or not w:
+        return False
+    x, y = v["tokens"][v["verb"]], w["tokens"][w["verb"]]
+    if not _names({x.casefold()}, {y.casefold()}):
+        return False
+    p, q = _stems(as_gloss(gloss, a)) - _SMALL, _stems(as_gloss(gloss, b)) - _SMALL
+    if not p or not q:
+        return False
+    return 2 * len(p & q) >= len(p | q)
+
+
+def unknown(code, gloss, text, word_of, translations=()):
+    """Is `text` a citation-form verb phrase that neither an entry nor two agreeing translations know?  -> {"verb"}
+    or None.  `word_of`: token index -> the engine's word record or None."""
+    if not rule(code) or not rule(gloss):
+        return None
+    found = citation(code, text, lambda i: (word_of(i) or {}).get("feats"))
+    if not found:
+        return None
+    toks, v = found["tokens"], found["verb"]
+    if _entry_meaning(code, gloss, " ".join(t for i, t in enumerate(toks) if i not in found["mark"])):
+        return None
+    senses = {i: _senses_of(code, toks[i], word_of(i)) for i in range(len(toks))
+              if i != v and i not in found["mark"]}
+    good = [t for t in translations if t and accepted(code, gloss, found, t, senses)]
+    if any(agree(gloss, a, b) for n, a in enumerate(good) for b in good[n + 1:]):
+        return None
+    return {"verb": toks[v]}

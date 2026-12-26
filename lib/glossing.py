@@ -667,6 +667,29 @@ def _silent_refused(sentence, s, e, words, mine, code="en"):
     return bool(head) and lookup_fold(said, L) == lookup_fold(head, L)
 
 
+def _phrase_unknown(code, gloss, sentence, s, e, words, mine, translations):
+    """Where the chunk is the whole sentence and that is a verb phrase in its citation form nothing here knows
+    (lib/glossverbphrase.py): {"verb"} for the chunk's doubt, else None.  A record: the line is as it was made."""
+    if sentence[:s].strip() or re.sub(r"[\W_]+", "", sentence[e:]):
+        return None
+    try:
+        import glossverbphrase
+        toks, at, text = [], 0, sentence[s:e]
+        for t in glossverbphrase.bare(text).split():
+            k = text.find(t, at)
+            toks.append((s + k, s + k + len(t)))
+            at = k + len(t)
+
+        def word_of(i):
+            a, b = toks[i] if i < len(toks) else (0, 0)
+            return next((words[m] for m in mine if (words[m].get("span") or (None,))[0] is not None
+                         and a <= words[m]["span"][0] < b), None)
+        return glossverbphrase.unknown(code, gloss, text, word_of,
+                                       [t for t in (translations or {}).values() if isinstance(t, str)])
+    except Exception:                   # noqa: BLE001  a mark not made is no fault of the gloss
+        return None
+
+
 def _written_sense(words, mine):
     """The chunk's words whose chosen equivalent's only proof is a written sense (dict 49380a57, written.py beside
     the sourced senses): their sentence indexes, [] none; None while written.BESIDE_SOURCES is off (not known, and
@@ -746,6 +769,8 @@ def doubt_stored(doubt, words_kept):
         out["own"] = {k: doubt["own"][k] for k in ("way", "by", "strength") if k in doubt["own"]}
     if doubt.get("links"):
         out["links"] = [dict(x) for x in doubt["links"]]
+    if isinstance(doubt.get("phrase"), dict):   # a citation-form verb phrase nothing here knows: {"verb"}
+        out["phrase"] = {"verb": str(doubt["phrase"].get("verb") or "")}
     place = {int(i): n for n, i in enumerate(words_kept or ())}
     if isinstance(doubt.get("written_sense"), list):      # dict 49380a57: by the place in the words kept, as certainty
         out["written_sense"] = [place[int(i)] for i in doubt["written_sense"] if int(i) in place]
@@ -4429,6 +4454,9 @@ def _read_bare(code, gloss, sentence, chunks, variety, context, levels, earlier,
                 doubt["links"] = _links_of(joint.get("links"), j)
             else:
                 doubt = {"joint": joint["joint"]}
+            ph = _phrase_unknown(code, gloss, sentence, s, e, words, mine, joint.get("translations")) if en else None
+            if ph:
+                doubt["phrase"] = ph
         if formed_aside and any(i in formed_aside for i in mine):
             for i in mine:              # the forms, now that the line's source is chosen: the vocabulary takes
                 if i in formed_aside:   # them, and a composed or part line is said again with them

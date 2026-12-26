@@ -1350,7 +1350,10 @@ shows for a dictionary, a corpus and a model, and `macros`, what each gloss
 button writes), `compounds` (`"parts"` where a compound is glossed as a
 whole with its parts, else a light verb), `noun_capitals` (true where every
 noun is written with a capital, German's: the Words door's pack then takes no
-such word for a name, and tells Macht from macht sentence by sentence), `like`
+such word for a name, and tells Macht from macht sentence by sentence),
+`verb_phrase` (where the verb stands in a phrase in its dictionary form and how
+that form ends: lib/glossverbphrase.py marks such a phrase as doubtful where
+nothing here knows it; leave it out where the form is a finite one), `like`
 (the related language it was started from). The pages learn a language's name from `/lib/langs.css`
 (`--tl-name`, beside `--tl-dir`). Two tables of the browser stay, FROZEN at
 the eleven of a0.6.0 because readers built before the record carried the
