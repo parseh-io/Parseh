@@ -1018,6 +1018,7 @@ def gloss_estimate(code, eid, to, keys=None, again=False, cites=False):
     if not n:
         return dict(out, seconds=0, basis="none", ask=False, say="Nothing here needs glossing.")
     noun = "sentence" if n == 1 else "sentences"
+    _pace_from_presses(lang, to)
     kept = glossjob.pace_kept(_sig(lang, to))
     if not kept:
         return dict(out, seconds=None, basis="none", ask=True, say=(
@@ -1033,6 +1034,29 @@ def gloss_estimate(code, eid, to, keys=None, again=False, cites=False):
 
 
 _PACED = set()
+
+
+def _pace_from_presses(lang, to):
+    """THE PACE FROM THE PRESSES THEMSELVES (driven 12-26: a press of 277 sentences ended with no page watching, and
+    the next estimate said "not timed yet"): the newest press of sentences into this pair that ended, whole or
+    stopped with some done, newer than the pace kept, is kept -- from its task record, whoever watched it."""
+    import glossjob
+    import tasks
+    sig = _sig(lang, to)
+    kept = glossjob.pace_kept(sig) or {}
+    best = None
+    with contextlib.suppress(Exception):
+        for t in tasks.find(code=lang, gloss=to):
+            r = t.get("resume") or {}
+            ss, done, total = r.get("sentences") or (), int(t.get("done") or 0), int(t.get("total") or 0)
+            if r.get("kind") != "textgloss" or t.get("state") not in ("done", "stopped") or not t.get("ended") \
+                    or not ss or done <= 0 or not total or t["ended"] <= float(kept.get("at") or 0):
+                continue
+            words = _words(ss) * min(1.0, done / float(total))
+            if words > 0 and (best is None or t["ended"] > best[0]):
+                best = (t["ended"], (t["ended"] - t["at"]) / words)
+    if best and best[1] > 0:
+        glossjob._pace_keep(sig, {"s_per_word": best[1], "at": best[0]})
 
 
 def glossed(code, eid, to, task=None):

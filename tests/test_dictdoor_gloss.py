@@ -135,6 +135,25 @@ class GlossThroughTheStore(unittest.TestCase):
         self.assertEqual(got["left"], 0)
         self.assertEqual(len(self.handed[0][2]), sum(len(dictdoor._parts(s["text"])) for s in dictdoor._sentences(self.e)))
 
+    def test_a_press_no_page_watched_still_times_the_next(self):
+        # driven 12-26: 277 sentences ended with no page polling; the next estimate said "not timed yet"
+        import glossjob
+        import tasks
+        kept = {}
+        rec = {"id": "T1", "state": "done", "at": 1000.0, "ended": 1100.0, "done": 4, "total": 4, "code": "fa",
+               "gloss": "en", "resume": {"kind": "textgloss", "sentences": ["یک دو", "سه چهار", "پنج", "شش"]}}
+        with mock.patch.object(tasks, "find", lambda **f: [rec]), \
+                mock.patch.object(glossjob, "pace_kept", lambda sig: kept.get(sig)), \
+                mock.patch.object(glossjob, "_pace_keep", lambda sig, r: kept.__setitem__(sig, r)):
+            dictdoor._pace_from_presses("fa", "en")
+            self.assertEqual(list(kept.values()), [{"s_per_word": 100.0 / 6, "at": 1100.0}])
+            kept.clear()
+            dictdoor._pace_from_presses("fa", "en")             # a stopped press: its sentences done, by share
+            rec.update(state="stopped", done=2)
+            kept.clear()
+            dictdoor._pace_from_presses("fa", "en")
+            self.assertEqual(list(kept.values())[0]["s_per_word"], 100.0 / 3)
+
     def test_one_press_at_a_time(self):
         # driven 12-26: a second press while one ran; the door follows the running one instead of starting another
         import tasks
