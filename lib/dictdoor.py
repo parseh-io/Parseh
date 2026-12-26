@@ -90,7 +90,10 @@ def base_code(code):
 # owndict call of the door asks for it as a source of its own ("<code>.bilingual", "English Wiktionary: Persian"),
 # its section after the own-language ones, wherever it has the word; found by the same resolver.  Only the door asks:
 # glossing, packs and units read the own-language dictionaries alone, as before.
-BILINGUAL = {"bilingual": True}
+# THE WRITTEN DATABASE TOO (the owner, 2026-12-26: "it's additional dictionary entries no?"): data/written's entries,
+# "Written entries (AI model)", as one more source after the bilingual one, where the language has a file
+# (lib/writtensource.py, owndict's written=True); a language with none shows no section at all.
+DOOR_SOURCES = {"bilingual": True, "written": True}
 
 
 def sources(code):
@@ -98,7 +101,7 @@ def sources(code):
     "installed", "entries", "download", "size", "older"}], in the order declared."""
     od = _owndict()
     out = []
-    for x in od.sources(code, **BILINGUAL):
+    for x in od.sources(code, **DOOR_SOURCES):
         a = od.about(x["id"]) if x.get("format") != "bilingual" else {}
         inst = od.installed(x["id"]) and (x.get("format") != "bilingual" or bool(od._conn(od.path_for(x["id"]))))
         size = a.get("size") or 0
@@ -162,11 +165,17 @@ def _brief(e):
 
 
 def explained_in(e):
-    """The language an entry's senses are written in, which the page gives them as lang and dir: English for a
-    bilingual dictionary's (lib/getdict.py glosses in English), the language itself for its own dictionaries'."""
+    """The language an entry's senses are written in, which the page gives them as lang and dir: what the entry, or
+    else its source, says (the written database's "en", data/written/source.json); English for a bilingual
+    dictionary's (lib/getdict.py glosses in English), the language itself for its own dictionaries'."""
+    if e.get("explained_in") in languages.LANGS:
+        return e["explained_in"]
     src = _src_of(e)
     with contextlib.suppress(Exception):
-        if (_owndict().declared(src)[1] or {}).get("format") == "bilingual":
+        x = _owndict().declared(src)[1] or {}
+        if x.get("explained_in") in languages.LANGS:
+            return x["explained_in"]
+        if x.get("format") == "bilingual":
             return "en"
     c = src.split(".")[0]
     return c if c in languages.LANGS else ""          # "": the page's own language (an online dictionary's entry)
@@ -268,12 +277,12 @@ def starting(code, text, limit=STARTING_MAX):
     """Headwords that begin with `text`, folded, shortest first (owndict.starting once the dict lane has it)."""
     od = _owndict()
     if hasattr(od, "starting"):
-        return list(od.starting(code, text, limit=limit, **BILINGUAL))
+        return list(od.starting(code, text, limit=limit, **DOOR_SOURCES))
     f = od.fold(text, code)
     if not f:
         return []
     out, seen = [], set()
-    for x, c in od._open(code, **BILINGUAL):    # TEMPORARY, until owndict.starting: the entry_folded index, a range
+    for x, c in od._open(code, **DOOR_SOURCES):    # TEMPORARY, until owndict.starting: the entry_folded index, a range
         if x.get("format") == "bilingual":
             rows = c.execute("SELECT id, headword, pos FROM entry WHERE headword >= ? AND headword < ? "
                              "ORDER BY length(headword), headword LIMIT ?", (text, text + "\uffff", limit * 3))
@@ -497,7 +506,7 @@ def search(code, q, s=None, at=None, variety=None, pieces=None):
             # shown whole, credited; the word itself read as its sentence reads it where it came with one (the
             # resolver's own in_sentence, under the new lookup: the token changes nothing under the established)
             found[form] = od.entries(code, form, usual_first=False, quoted=True, token=token if form == q else None,
-                                     **BILINGUAL)
+                                     **DOOR_SOURCES)
         return found[form]
 
     as_written = entries_of(q)
@@ -505,7 +514,7 @@ def search(code, q, s=None, at=None, variety=None, pieces=None):
     known = {od.fold(e["headword"], code) for e in as_written if e.get("via") == ""}
     out["tried"].append("as written")
     resolved = _resolved(code)
-    all_units = od.units(code, q, **BILINGUAL)
+    all_units = od.units(code, q, **DOOR_SOURCES)
     all_starting = starting(code, q, limit=STARTING_MAX * max(1, len(have)))
     for src in have:
         sid = src["id"]
@@ -555,7 +564,7 @@ def search(code, q, s=None, at=None, variety=None, pieces=None):
                     break
         us = [u for u in all_units if u["source"] == sid]
         if not us and g["entries"]:
-            us = [u for u in od.units(code, g["entries"][0]["headword"], **BILINGUAL) if u["source"] == sid]
+            us = [u for u in od.units(code, g["entries"][0]["headword"], **DOOR_SOURCES) if u["source"] == sid]
         us = _one_each(us)
         g["units"] = [{"id": u["id"], "headword": u["headword"], "kind": u["kind"], "pos": u.get("pos") or "",
                        "source": u["source"]} for u in us[:UNITS_MAX]]
@@ -700,8 +709,11 @@ def entry(code, eid, to=""):
     e["to"] = to or default_to(code)
     e["explained_in"] = explained_in(e)
     sid = e.get("source") or _src_of(e)
+    # WHO TRANSLATED AN EXAMPLE: a dictionary's own, or (the written database) a person's, in the collection its
+    # ref names ("CoVoST 2, covost:xpair:49063"): the page says which
+    e["trans_by"] = "person" if (od.declared(sid)[1] or {}).get("format") == "written" else "dictionary"
     e["units"] = [{"id": u["id"], "headword": u["headword"], "kind": u["kind"], "source": u["source"]}
-                  for u in _one_each(od.units(code, e["headword"], **BILINGUAL)) if u["id"] != eid and u["source"] == sid][:UNITS_MAX]
+                  for u in _one_each(od.units(code, e["headword"], **DOOR_SOURCES)) if u["id"] != eid and u["source"] == sid][:UNITS_MAX]
     e["sentences"] = _sentences(e, code)
     ss = sources(code)
     if e.get("online"):                # an online dictionary's entry: its source, its link and the day it was asked
@@ -737,7 +749,7 @@ def elsewhere(code, headword, eid, ss=None):
     other pages), in the registry's order: [{"source", "name", "licence", "entries": [brief]}] -- each dictionary in
     its own right, none merged; each entry opened on its own page, where its Translate and Gloss are its own."""
     od = _owndict()
-    hits = [x for x in od.entries(code, headword, usual_first=False, quoted=True, **BILINGUAL) if x.get("via") == "" and x["id"] != eid]
+    hits = [x for x in od.entries(code, headword, usual_first=False, quoted=True, **DOOR_SOURCES) if x.get("via") == "" and x["id"] != eid]
     out = []
     for src in (ss if ss is not None else sources(code)):
         if not src["installed"]:

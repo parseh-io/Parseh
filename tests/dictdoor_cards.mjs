@@ -14,6 +14,10 @@
 //   - THE REVIEW BY AN AI ASSISTANT at the door (a second server, casa's gloss seeded with one doubtful chunk,
 //     DD_SEED_REVIEW): Have an LLM review it on the entry's page, the folder prepared, a canned answers.jsonl taken
 //     in, the change shown on the page, and taken back
+//   - THE WRITTEN DATABASE (the owner, 12-26: "additional dictionary entries"; a Persian file of two rows,
+//     DD_WRITTEN): its section after the bilingual one under "Written entries (AI model)" with its credit whole, its
+//     entry a link to its own page, explained in English, its example's translation said as a person's; Italian
+//     (no file) shows nothing of it
 //   deno run --allow-all tests/dictdoor_cards.mjs        (CHROME_BIN, PARSEH_PYTHON)
 import { chromium } from 'npm:playwright-core@1.52.0';
 
@@ -38,7 +42,7 @@ const up = async at => {
     await new Promise(r => setTimeout(r, 500));
   }
 };
-const server = spawn('tree', PORT);
+const server = spawn('tree', PORT, {DD_WRITTEN: '1'});
 const server2 = spawn('tree2', PORT + 1, {DD_SEED_REVIEW: '1'});
 const base = `http://127.0.0.1:${PORT}`, base2 = `http://127.0.0.1:${PORT + 1}`;
 await up(base); await up(base2);
@@ -170,6 +174,30 @@ try {
       const gl2 = await p.locator('ol.dd-senses').innerText();
       check('review: a change is taken back, the gloss as it was', gl2.includes('for a dwelling') && !gl2.includes('meant to be lived in'), gl2.slice(0, 300));
     }
+    // the written database
+    await p.goto(`${base}/dictionary/fa/?q=${encodeURIComponent('دست')}`); await ready();
+    const secs = await p.locator('[data-dd-dict]').evaluateAll(ds => ds.map(d => d.getAttribute('data-dd-dict')));
+    check(`${form}: written: its section after the bilingual one`, secs.includes('fa.written') &&
+      secs.indexOf('fa.bilingual') < secs.indexOf('fa.written'), JSON.stringify(secs));
+    const wsec = p.locator('[data-dd-dict="fa.written"]');
+    const wtext = await wsec.innerText().catch(() => '');
+    check(`${form}: written: named, and its credit whole`, /Written entries \(AI model\)/.test(await p.content()) &&
+      /AI model \(Claude Sonnet\)/.test(wtext) && /Not a published dictionary/.test(wtext), wtext.slice(0, 400));
+    const whref = await wsec.locator('a.dd-head').first().getAttribute('href').catch(() => '');
+    check(`${form}: written: its entry links to its own page`, /\/dictionary\/fa\/e\/fa\.written(%3A|:)\d+/.test(whref || ''), whref);
+    if (whref) {
+      await p.goto(base + whref); await p.locator('ol.dd-senses').waitFor({timeout: 60000}); await p.waitForTimeout(800);
+      const def = p.locator('ol.dd-senses .dd-def').first();
+      check(`${form}: written: its page, explained in English`, (await def.getAttribute('lang')) === 'en' &&
+        /hand/.test(await def.innerText()), await def.evaluate(d => d.outerHTML.slice(0, 200)));
+      const by = await p.locator('.dd-ex .dd-by').first().innerText().catch(() => '');
+      check(`${form}: written: its example's translation is a person's`, by === '(a person’s translation, CoVoST 2)', by);
+      check(`${form}: written: Translate and Gloss on its page`, await p.locator('[data-dd-translate]').count() > 0 &&
+        await p.locator('[data-dd-gloss]').count() > 0);
+    }
+    await p.goto(`${base}/dictionary/it/?q=casa`); await ready();
+    check(`${form}: written: a language with no file shows nothing of it`,
+      await p.locator('[data-dd-dict$=".written"]').count() === 0 && !/Written entries/.test(await p.content()));
     await ctx.close();
   }
   check('no page error', errs.length === 0, JSON.stringify(errs));

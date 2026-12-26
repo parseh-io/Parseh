@@ -21,6 +21,37 @@ REPO = Path(__file__).resolve().parents[1]
 for folder in ("markdown/exlex", "markdown/app", "youtube/lib", "lib", "tests", "."):
     sys.path.insert(0, str(REPO / folder))
 
+import json                                     # noqa: E402
+import shutil                                   # noqa: E402
+import writtensource                            # noqa: E402
+
+# THE FIXTURES' COMPUTER SHIPS NO WRITTEN DATABASE (data/written, lib/writtensource.py) unless a test lays one
+# (written_fixture; DD_WRITTEN for serve): the door's sections are the fixture's dictionaries, as each test names them.
+# A folder that never exists: no file is read, none can be made there.
+writtensource.SHIPPED = os.path.join(os.devnull, "written")
+
+WRITTEN_COLS = ["head", "kind", "parts", "pos", "form_of", "meanings", "when", "own_sense", "proof", "tag", "teach",
+                "example", "rank", "batch"]
+WRITTEN_ROWS = [
+    {"head": "دست", "kind": "word", "parts": "دست", "pos": "NOUN", "meanings": "hand ; side (of a game)",
+     "example": json.dumps({"id": "covost:xpair:7", "text": "دستت را بده.", "trans": "Give me your hand."},
+                           ensure_ascii=False)},
+    {"head": "دست زدن", "kind": "compound-verb", "parts": "دست زدن", "pos": "VERB", "meanings": "to touch ; to clap",
+     "when": "followed by به"},
+]
+
+
+def written_fixture(d):
+    """A Persian written database of two rows in `d` (with the shipped record, data/written/source.json), and
+    writtensource.SHIPPED pointed at it."""
+    os.makedirs(d, exist_ok=True)
+    shutil.copy(str(REPO / "data" / "written" / "source.json"), d)
+    with open(os.path.join(d, "fa-en.written.tsv"), "w", encoding="utf-8") as f:
+        f.write("\t".join(WRITTEN_COLS) + "\n")
+        for r in WRITTEN_ROWS:
+            f.write("\t".join(r.get(c, "") for c in WRITTEN_COLS) + "\n")
+    writtensource.SHIPPED = d
+
 
 def _meta(key, name, rules=None):
     """The meta a real build writes (lib/owndict.py build): the source as lib/languages.json declares it."""
@@ -159,6 +190,8 @@ def serve(tmp, port, dicts=None):
     if os.environ.get("DD_STAND_IN"):           # Italian read in its sentence by StandIn, and no other analyzer
         import analyzer
         analyzer.reset((StandIn(("it",), SENTENCE_RULES),) if os.environ["DD_STAND_IN"] == "it" else ())
+    if os.environ.get("DD_WRITTEN"):            # the Persian written database of two rows (written_fixture)
+        written_fixture(str(tmp / "written"))
     import glossreview
     glossreview.STORE = str(tmp / "review")     # the review's folders in the tree, never the checkout's review/
     if os.environ.get("DD_SEED_REVIEW"):        # casa's definition glossed with one chunk Parseh was unsure of
