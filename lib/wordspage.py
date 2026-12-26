@@ -1629,10 +1629,13 @@ def written_html(v, tl, page=False):
                      % (tl, esc(ex["text"]), (' <span class="wd-dim" lang="en" dir="ltr" title="%s">&ldquo;%s&rdquo;</span>'
                                               % (esc(ex.get("ref") or ""), esc(ex["trans"]))) if ex.get("trans") else ""))
         h.append("</div>")
-    h.append('<p class="wd-dim wd-dict-src" data-wd-written-src>%s &middot; <span class="wd-nowrap">%s</span>%s</p>'
-             % (esc((not page and cr.get("short")) or cr.get("by") or ""),
-                esc(cr.get("licence") or ""),
-                (' &middot; <a href="%s">Licences</a>' % esc(cr["home"])) if cr.get("home") else ""))
+    # off the word's page, the readers' one line and no other (lib/written.js creditEl): who wrote, who checked, Licences
+    short = "" if page else cr.get("short") or ""
+    said = [esc(short)] if short else [esc(cr.get("by") or ""),
+                                       '<span class="wd-nowrap">%s</span>' % esc(cr.get("licence") or "")]
+    if cr.get("home"):
+        said.append('<a href="%s">Licences</a>' % esc(cr["home"]))
+    h.append('<p class="wd-dim wd-dict-src" data-wd-written-src>%s</p>' % " &middot; ".join(said))
     h.append("</div>")
     return "".join(h)
 

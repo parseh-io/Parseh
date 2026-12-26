@@ -43,7 +43,7 @@ try {
         if (w === KEY) {
           wrote = true;
           eq((await p.locator('[data-wd-cloud] [data-wd-written-src]').textContent()).replace(/\s+/g, ' ').trim(),
-             'Written by an AI model, checked by a second · GPL-3.0-or-later (part of Parseh) · Licences', `${theme}: the credit in one line`);
+             'Written by an AI model, checked by a second · Licences', `${theme}: the credit in one line`);
           eq(await p.locator('[data-wd-cloud] [data-wd-dicts-src]').count(), 0, `${theme}: no dictionary credited for a word it has not`);
           const got = await p.evaluate(() => {
             const a = document.querySelector('[data-wd-cloud] [data-wd-written-src] a');

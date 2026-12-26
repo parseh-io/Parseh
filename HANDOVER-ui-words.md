@@ -34,7 +34,7 @@ the compound under it.
 
 ## Chosen without asking
 
-- The credit in one line after an answer (the source record's own `short`, the licence, Licences): a
+- The credit in one line after an answer (the readers' own line, lib/written.js: "Written by an AI model, checked by a second · Licences"): a
   cloud must fit a phone. The other way: the whole credit everywhere, as it was.
 - The count is one number, words and expressions together. The other way: a number for each kind.
 

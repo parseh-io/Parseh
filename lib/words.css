@@ -556,7 +556,6 @@ html:is([data-mode=mobile],[data-app]) .wd-dicts-more > summary{min-height:44px}
 .wd-went-ex > span{display:block}
 .wd-dicts .wd-dict-src a{color:var(--accent,#be3455);position:relative}
 html:is([data-mode=mobile],[data-app]) .wd-dicts .wd-dict-src a::after{content:"";position:absolute;inset:-14px -6px}
-html:is([data-mode=mobile],[data-app]) .wd-cloud .lkb-ask{min-height:44px}
 /* inside a tapped word's cloud: under the short entry, a rule apart */
 .wd-cloud .wd-dicts{border-top:1px solid var(--rule,#e3d9dd);padding-top:8px}
 .wd-cloud .wd-dicts:first-child{border-top:0;padding-top:0}
