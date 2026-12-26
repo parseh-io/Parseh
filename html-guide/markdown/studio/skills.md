@@ -110,6 +110,11 @@ read only those passages and correct the wrong ones, at a small cost in tokens:
    text, and press **Have an AI assistant review the doubtful passages…**. The page
    says how many passages Parseh was unsure of and, for the share of the text or the
    number of passages you set, about how many tokens the assistant will read.
+   Opened from a stretch you picked in the sheet or the panel (chapters,
+   paragraphs, or captions by click or by typed times), the review is of that
+   stretch alone, with **the whole book** (or video) as the other choice; its
+   counts and its folder are then the stretch's. One review is open at a time:
+   take its answers in, or remove its folder, before preparing another part.
 2. Press **Prepare the folder**. The page shows its path, with **Open the folder** and
    **Copy the path**. The folder holds the passages, everything Parseh knows about each
    (the sentence, the neighbouring glosses, why it was unsure, the two machine

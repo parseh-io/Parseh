@@ -2321,6 +2321,51 @@ def pos_allowed(rule, pos):
     return not want or pos in want
 
 
+_IN_RESOLVER = threading.local()
+
+
+def _by_resolver(c, raw, w, L):
+    """ONE WORD THROUGH THE NEW LOOKUP (a0.8.7, the owner's ruling of 12-26): where resolve.panel_new says a page's
+    answer takes it, the word is brought to its entries of this dictionary by lib/resolve.py (find, the engine source
+    alone), in its order, each hit drawn as ever (_hits_for: by the word as written where that names the entry, so its
+    form's note stays, else by the entry's headword).  None: the established reading below, untouched -- always for
+    the glossing engine and the builder, for a variety, for a language with no new lookup data, and inside the
+    resolver's own look-ups (its spoken step asks look_up: never twice through here)."""
+    rs = sys.modules.get("resolve")           # the cheap test first: the thread's page flag (lookupboth.panel), and
+    if rs is None or not getattr(rs._ASKED, "panel", False):   # no page (the engine, the builder): nothing more
+        return None
+    if getattr(_IN_RESOLVER, "on", False) or getattr(L, "variety", None):
+        return None
+    try:
+        import resolve
+        import lookupboth
+        if not (lookupboth.has_new(L.code) and resolve.panel_new(L.code)):
+            return None
+        _IN_RESOLVER.on = True
+        try:
+            cands = [cd for cd in resolve.find(L.code, w, sources=[L.code]) if cd.get("source") == L.code]
+        finally:
+            _IN_RESOLVER.on = False
+    except Exception:           # noqa: BLE001  the new lookup may cost its answer, never the page's
+        return None
+    ids = []
+    for cd in cands:
+        if cd.get("id") not in ids:
+            ids.append(cd.get("id"))
+    hits, seen = [], set()
+    for form in [w] + [cd.get("headword") or "" for cd in cands]:
+        if len(seen) == len(ids) or not form:
+            break
+        for h in _hits_for(c, form):
+            if h.get("entry") in ids and h["entry"] not in seen:
+                seen.add(h["entry"])
+                hits.append(h)
+    hits.sort(key=lambda h: ids.index(h["entry"]))
+    how = (cands[0].get("how") or [{}])[0] if cands else {}
+    via = "" if not how or how.get("step") == "as-written" else (how.get("detail") or how.get("step") or "")
+    return [{"word": raw, "hits": hits, "via": via, "tried": [w], "kind": "", "_rule": None}]
+
+
 def _resolve(c, raw, alts, L, from_model, initial=False):
     """One piece of the text, looked up: itself, then the spellings offered
     with it, and only then -- for a piece a model proposed and nothing
@@ -2339,6 +2384,9 @@ def _resolve(c, raw, alts, L, from_model, initial=False):
     w = _bare(raw, L)
     if not w:
         return []
+    got = _by_resolver(c, raw, w, L)          # the new lookup, where a page's answer is to take it (resolve.panel_new)
+    if got is not None:
+        return got
     hits, tried, via, kind = [], [], "", ""
     # the rule the answering route took an affix off with: the spoken pass (lib/spoken.py) reads it, to tell a
     # guess of one letter from an ending the language knows (taken off the answer again by look_up)

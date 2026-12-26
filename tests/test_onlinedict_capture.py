@@ -106,6 +106,37 @@ class Capture(unittest.TestCase):
         self.assertEqual(len(x["senses"]), 3)
         self.assertEqual(x["source"]["via"], "your browser", "the entry page would say 'asked'")
 
+    def test_a_senses_opening_run_first_its_citations_on_request(self):
+        # the coordinator, 12-26 (the proposal from Dehkhoda's ساختن): a row whose senses open with a run of short
+        # items followed by citations (its senses_open, data) gives each sense its run as the definition and the rest
+        # as its citations, which Translate and Gloss take only on request.  Invented text, never Dehkhoda's.
+        body = ("[ قَ لَ مَ ] (اِ مصغر) خامه. کلک. نی کلک. چیزی ساختگی که شاعری ساختگی در بیتی ساختگی گفته "
+                "است و بس. شاعرساختگی. || هر چیز باریک و دراز.")
+        status, d = self.post({"lang": "fa", "key": "dehkhoda", "capture": capture([block("900002", body)])})
+        self.assertEqual(status, 200)
+        x = dictdoor.entry("fa", d["ids"][0], "en")
+        self.assertEqual([(s["definition"], s["citations"]) for s in x["senses"]],
+                         [("خامه. کلک. نی کلک.", "چیزی ساختگی که شاعری ساختگی در بیتی ساختگی گفته است و بس. شاعرساختگی"),
+                          ("هر چیز باریک و دراز", "")])
+        self.assertEqual([(s["key"], bool(s.get("cite"))) for s in x["sentences"]],
+                         [("s1", False), ("s1.c", True), ("s2", False)])
+        self.assertEqual([s["key"] for s in dictdoor._work(x, "fa", "en")], ["s1", "s2"])
+        self.assertEqual([s["key"] for s in dictdoor._work(x, "fa", "en", cites=True)], ["s1", "s1.c", "s2"])
+        self.assertEqual([s["key"] for s in dictdoor._work(x, "fa", "en", keys=["s1.c"])], ["s1.c"])
+
+    def test_the_opening_run_is_cut_only_before_a_citation(self):
+        rule = onlinedict.row("fa", "dehkhoda")["senses_open"]
+        cut = onlinedict.opening_run
+        self.assertEqual(cut("الف. ب پ. ت ث ج.", rule), ("الف. ب پ. ت ث ج.", ""), "no citation: whole")
+        self.assertEqual(cut("یک دو سه چهار پنج. الف. " + "واژه " * 9 + "تمام.", rule)[1], "", "no run: whole")
+        self.assertEqual(cut("الف. ب. " + "واژه " * 9 + "تمام.", rule), ("الف. ب.", ("واژه " * 9 + "تمام.")))
+        self.assertEqual(cut("الف. ب.", None), ("الف. ب.", ""))
+        import json
+        with open(os.path.join(os.path.dirname(HERE), "lib", "onlinedicts.json"), encoding="utf-8") as f:
+            rows = json.load(f)["dicts"]
+        for r in rows:                                                  # the data, per row: Dehkhoda's alone
+            self.assertEqual(bool(r.get("senses_open")), r["key"] == "dehkhoda", r["key"])
+
     def test_homographs_and_other_dictionaries(self):
         c = capture([block("1", "معنی یکم ساختگی."), block("2", "معنی دوم ساختگی."),
                      block("3", "از فرهنگی دیگر.", dictionary="فرهنگ ساختگی دیگر")], summary={"shown": 3, "total": 7})

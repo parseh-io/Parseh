@@ -89,6 +89,12 @@ MODULES = {
         print("  ok    one")
         print("  --    the player checks: no ffmpeg here")
         print("  ok    two")
+        if os.environ.get("SMOKE_LIKE_OUTSIDE"):
+            import socket
+            try:
+                socket.create_connection(("192.0.2.1", 9), timeout=2)     # a product that swallows the failure
+            except OSError:
+                pass
         bad = os.environ.get("SMOKE_LIKE_FAIL")
         if bad:
             print("  FAIL  three: " + bad)
@@ -347,6 +353,18 @@ class Runner(unittest.TestCase):
         it = self.item(doc, "smoke_like.py")
         self.assertEqual(it["status"], "fail")
         self.assertEqual(it["counts"]["failures"], 1)
+
+    def test_a_module_that_reached_outside_the_computer_is_red_whatever_it_said(self):
+        # tests/sandbox.py refuses it and writes it down; the code that tried swallowed the refusal and the script
+        # says nothing failed: the runner reads the sandbox's line and fails it (a release's tests download nothing)
+        os.environ["SMOKE_LIKE_OUTSIDE"] = "1"
+        self.addCleanup(os.environ.pop, "SMOKE_LIKE_OUTSIDE", None)
+        r, doc, _ = self.run_runner("--script", str(self.tests / "smoke_like.py"))
+        self.assertEqual(r.returncode, 1, r.stdout + r.stderr)
+        it = self.item(doc, "smoke_like.py")
+        self.assertEqual(it["status"], "fail")
+        self.assertIn("REACHED OUTSIDE, refused: a connection to 192.0.2.1:9, outside this computer", r.stdout)
+        self.assertIn("tried to reach outside the computer or to install", Path(it["log"]).read_text(encoding="utf-8"))
 
     def test_listing_says_each_module_s_tier_and_where_it_came_from(self):
         r = subprocess.run([sys.executable, str(HERE / "run.py"), "--tests-dir", str(self.tests), "--list"],

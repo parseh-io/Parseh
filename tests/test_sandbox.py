@@ -65,6 +65,142 @@ def child(code, sb, cwd=None, extra=None, timeout=300):
     return json.loads(r.stdout.strip().splitlines()[-1])
 
 
+class NothingOutside(unittest.TestCase):
+    """In every process of a sandbox a socket connects to this computer only and no pip starts; each refusal is said
+    to the code that tried and written where the runner reads it (tests/sandbox.py, after test_settings_risk in a full
+    tree installed the speech program from the network)."""
+
+    def setUp(self):
+        self.tmp = Path(tempfile.mkdtemp(prefix="sandbox-test-", dir=os.environ.get("TMPDIR")))
+        self.addCleanup(shutil.rmtree, self.tmp, True)
+        self.sb = sandbox.make(self.tmp / "root")
+
+    def test_a_connection_outside_the_computer_is_refused_in_words_and_written_down(self):
+        got = child("""
+            import json, socket, threading
+            out = {}
+            s = socket.socket()
+            try:
+                s.connect(("192.0.2.1", 9))           # TEST-NET-1: outside, and never answered
+                out["outside"] = "connected"
+            except OSError as e:
+                out["outside"] = str(e)
+            out["outside_ex"] = socket.socket().connect_ex(("198.51.100.7", 80))
+            srv = socket.socket(); srv.bind(("127.0.0.1", 0)); srv.listen(1)
+            c = socket.create_connection(srv.getsockname(), timeout=5)
+            out["loopback"] = "ok"; c.close(); srv.close()
+            import urllib.request
+            try:
+                urllib.request.urlopen("http://203.0.113.5/x", timeout=5)
+            except OSError as e:
+                out["urlopen"] = str(e)
+            print(json.dumps(out))
+        """, self.sb)
+        self.assertIn("The test sandbox refuses this: a connection to 192.0.2.1:9, outside this computer", got["outside"])
+        self.assertEqual(got["outside_ex"], 101)
+        self.assertEqual(got["loopback"], "ok", "this computer is always reachable")
+        self.assertIn("203.0.113.5:80", got["urlopen"])
+        said = sandbox.reached(self.sb.root)
+        self.assertEqual(len(said), 3, said)
+        self.assertTrue(all("outside this computer" in x for x in said), said)
+
+    def test_pip_that_may_fetch_is_not_started_and_another_program_is(self):
+        got = child("""
+            import json, subprocess, sys
+            sys.path.insert(0, "lib")
+            import getstt
+            out = {}
+            for name, argv in (("m", [sys.executable, "-m", "pip", "--version"]), ("prog", ["pip3", "install", "x"]),
+                               ("shell", "pip install x"), ("speech", getstt.pip_command("/nowhere")),
+                               ("ensure", [sys.executable, "-m", "ensurepip", "--version"]),
+                               ("noindex", [sys.executable, "-m", "pip", "--no-index", "--version"])):
+                try:
+                    subprocess.run(argv, capture_output=True, shell=isinstance(argv, str))
+                    out[name] = "started"
+                except OSError as e:
+                    out[name] = str(e)
+            out["other"] = subprocess.run([sys.executable, "-c", "print('fine')"], capture_output=True,
+                                          text=True).stdout.strip()
+            print(json.dumps(out))
+        """, self.sb)
+        for name in ("m", "prog", "shell", "speech"):
+            self.assertIn("The test sandbox refuses this: starting", got[name], name)
+        # ensurepip installs the pip Python carries, and --no-index reads only the files it is given: neither fetches
+        # (the sentence model's installer makes its environment so, test_sentmodel, from a made-up local download)
+        self.assertEqual(got["ensure"], "started")
+        self.assertEqual(got["noindex"], "started")
+        self.assertEqual(got["other"], "fine", "a program that is not pip runs (tests/test_download's fake pip is one)")
+        self.assertEqual(len(sandbox.reached(self.sb.root)), 4)
+
+    def test_a_datagram_socket_connects_anywhere_and_sends_to_this_computer_only(self):
+        got = child("""
+            import json, socket
+            out = {}
+            s = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+            try:
+                s.connect(("192.0.2.1", 9))             # sends nothing: how a test learns its own address
+                out["connected"] = "yes"
+            except OSError as e:                        # a computer with no route out says so itself
+                out["connected"] = str(e)
+            calls = [("sendto", lambda: socket.socket(socket.AF_INET, socket.SOCK_DGRAM).sendto(
+                         b"x", ("198.51.100.7", 53))),
+                     ("sendmsg", lambda: socket.socket(socket.AF_INET, socket.SOCK_DGRAM).sendmsg(
+                         [b"x"], [], 0, ("203.0.113.9", 53)))]
+            if out["connected"] == "yes":
+                calls += [("send", lambda: s.send(b"x")), ("sendall", lambda: s.sendall(b"x")),
+                          ("sendmsg_connected", lambda: s.sendmsg([b"x"]))]
+            for name, call in calls:
+                try:
+                    call()
+                    out[name] = "sent"
+                except OSError as e:
+                    out[name] = str(e)
+            here = socket.socket(socket.AF_INET, socket.SOCK_DGRAM); here.bind(("127.0.0.1", 0))
+            socket.socket(socket.AF_INET, socket.SOCK_DGRAM).sendto(b"hi", here.getsockname())
+            out["loopback"] = here.recv(10).decode()
+            print(json.dumps(out))
+        """, self.sb)
+        self.assertNotIn("refuses", got["connected"], "a datagram socket's connect is let through")
+        self.assertIn("sendto", got, "a sendto to a documentation address is always tried")
+        sent = [n for n in ("sendto", "sendmsg", "send", "sendall", "sendmsg_connected") if n in got]
+        for name in sent:
+            self.assertIn("The test sandbox refuses this: a datagram to", got[name], name)
+        self.assertEqual(got["loopback"], "hi")
+        self.assertEqual(len(sandbox.reached(self.sb.root)), len(sent))
+
+    def test_an_address_of_one_of_this_computers_interfaces_is_this_computer(self):
+        # the sync calls its own server at the addresses serve.py addresses() finds (a docker bridge, a tailnet
+        # address): they are this computer's, read from its interfaces, and another address of the same network is not
+        import unittest.mock
+        was = list(sandbox._OWN)
+        sandbox._OWN[:] = []
+        self.addCleanup(lambda: sandbox._OWN.__setitem__(slice(None), was))
+        said = subprocess.CompletedProcess(["hostname", "-I"], 0, stdout="10.169.253.54 172.18.0.1 100.86.243.109 \n")
+        with unittest.mock.patch("subprocess.run", return_value=said):
+            for ip in ("172.18.0.1", "100.86.243.109", "10.169.253.54", "127.0.0.1", "::1"):
+                self.assertTrue(sandbox._local_host(ip), ip)
+            for ip in ("172.18.0.2", "100.86.243.110", "192.0.2.1"):
+                self.assertFalse(sandbox._local_host(ip), ip)
+
+    def test_a_child_of_the_child_is_guarded_and_writes_to_the_same_place(self):
+        got = child("""
+            import json, subprocess, sys
+            code = "import socket\\ntry:\\n    socket.socket().connect(('192.0.2.2', 9))\\nexcept OSError as e:\\n    print(e)"
+            print(json.dumps(subprocess.run([sys.executable, "-c", code], capture_output=True, text=True).stdout))
+        """, self.sb)
+        self.assertIn("refuses", got)
+        self.assertEqual(len(sandbox.reached(self.sb.root)), 1)
+
+    def test_without_a_sandbox_nothing_is_refused(self):
+        # a plain run (no runner) keeps its own ways: the guard is the sandbox's
+        got = child("""
+            import json, subprocess, sys
+            print(json.dumps(subprocess.run([sys.executable, "-m", "pip", "--version"], capture_output=True,
+                                            text=True).returncode))
+        """, None)
+        self.assertIsInstance(got, int)
+
+
 class Place(unittest.TestCase):
     """sandbox.place(rel): where a test finds a data place -- the sandbox's under one, the checkout's in a plain run --
     so that a migrated test still runs plainly (P5)."""

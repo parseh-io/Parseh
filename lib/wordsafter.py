@@ -76,7 +76,7 @@ def dictionary(h, q):
     sentence = q.get("sentence")
     if isinstance(sentence, str) and sentence.strip():
         body["sentence"] = sentence[:1000]
-    for k in ("corpus_only", "corpus_offset", "corpus_limit"):
+    for k in ("corpus_only", "corpus_offset", "corpus_limit", "lookup"):    # lookup: the other's too (lib/lookupboth.py)
         if k in q:
             body[k] = q[k]
     variety = L.key.split(".", 1)[1] if "." in L.key else None
@@ -86,7 +86,7 @@ def dictionary(h, q):
     # EACH ENTRY'S MEANINGS IN THE GLOSS LANGUAGE where the dictionary's translation tables have them (the door's
     # tap does the same): Wiktionary explains every language in English, and a learner of Italian glossed in
     # Persian reads Persian
-    for w in out.get("words") or []:
+    for w in (out.get("words") or []) + ((out.get("also") or {}).get("words") or []):
         for hit in w.get("hits") or []:
             try:
                 meanings, said_in = wordspage._dictionary_meanings(L.code, G.code, hit)

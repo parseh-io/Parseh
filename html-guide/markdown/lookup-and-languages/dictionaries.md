@@ -44,8 +44,12 @@ a0.8.7 a language can also have **its own dictionary**: its words explained
 in the language itself, by the Wiktionary written in it — the Persian
 Wiktionary for Persian, the Turkish one for Turkish, and so for Arabic,
 Italian, Japanese, French, German, Hindi, Spanish, Chinese and Catalan.
-Turkish has a second, **KeNet**, the Turkish WordNet, and Arabic a second,
-**Wikidata's Arabic lexemes**. English needs nothing more: its dictionary
+Turkish has a second, **KeNet**, the Turkish WordNet; Arabic a second,
+**Wikidata's Arabic lexemes**; and Chinese a second, the **Revised Mandarin
+Chinese Dictionary** of Taiwan's Ministry of Education, in traditional
+characters. The Ministry's licence (CC BY-ND 3.0 TW) lets its entries be
+shown only whole and credited, so Parseh shows them as the Ministry wrote
+them and never cuts, rewords or translates them. English needs nothing more: its dictionary
 is already written in English. Each is a row of its own in the language's
 card on [Reading help](reading-help.md), after the dictionary.
 
@@ -65,10 +69,57 @@ card on [Reading help](reading-help.md), after the dictionary.
   **Stop** keeps what came, **Remove…** takes it away.
 - **Whose work it is.** Each row and the licences page name it: the
   Wiktionaries under CC BY-SA, KeNet under its own, Wikidata's lexemes
-  under CC0.
+  under CC0, the Ministry's dictionary under CC BY-ND 3.0 TW.
 
-The app's own settings do not show it: a device does none of the glossing,
-and receives what the computer wrote by sync.
+The app has the same rows, in its own **Reading help**: "In Persian ·
+Persian Wiktionary" and so on, each with its size, Get and Remove. A
+device needs its own copy for the [Dictionary door](dictionary-door.md),
+which reads it with nothing else reachable. Its glossing it still leaves to
+the computer, and receives by sync what the computer wrote.
+
+### The lookup: the established one, the new one, or both {#the-lookup}
+
+Two lookups bring a word as written back to its entry in the language's own
+dictionaries. **The established one** finds the word as written, its
+redirect and the dictionary's own form rows. **The new one**, still being
+improved, also finds spelling variants, the forms the bilingual dictionary
+lists, the analyzer's base form and the endings taken off: it finds more
+inflected and variant forms, and sometimes the wrong entry. Each language
+has a default: French, Catalan, Italian and German take the new one, whose
+work for them is complete; Turkish takes it where its word analyzer is
+installed; every other language takes the established one, its new lookup
+not finished yet. The choice is made per language on the language's card
+in [Reading help](reading-help.md), "Dictionary lookup for …", and in the
+app's **Settings → Languages**. It follows you to your other devices.
+
+- **The established one.** Every word is looked up by it.
+- **The new one.** Every word is looked up by it.
+- **Both.** Wherever a word is looked up and shown to you, both answers are
+  given where they find different entries: the language's default first,
+  the other under its own name. Where they find the same, you see one answer.
+  What takes one reading to act, a gloss Parseh writes, a practice pack, a
+  link, takes the language's default.
+- **What the other lookup finds.** Under any answer, whatever you chose, a
+  small button asks the other lookup for the same words there and then. It
+  says what that one finds, or that it finds the same. Nothing is kept.
+- **Where the choice acts.** In the Dictionary door, in a word's meaning in
+  a book's or a video's panel (and the app's sheet), and in Parseh's own
+  glossing. A gloss Parseh writes and a practice pack are not changed by
+  "both". For French, Catalan, Italian, German and Turkish, a word you tap
+  in a book or a video is answered by the established one unless you choose
+  "new" or "both", whatever the language's default elsewhere: the two differ
+  there in too few words to change the default.
+- **No button where it cannot matter.** An answer that neither lookup was
+  asked for, such as a phrase the dictionary has whole, has no button: it
+  could only say "the same".
+
+The button is under the dictionary's answer in a book's word panel and in a
+video's, on a computer and in the app's sheet; under each search of the
+[Dictionary door](dictionary-door.md); and in the Words door's cloud after
+an answer. A language with no new lookup at all, English, has no button:
+there is nothing to compare. A book built before a0.8.7 has the button in its
+word panel too, with no rebuild; the dictionary block of its gloss-writing
+help ("sources") gets it only once you press **rebuild the reader**.
 
 ## Written entries (an AI model's) {#written-entries}
 

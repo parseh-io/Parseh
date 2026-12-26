@@ -667,6 +667,7 @@ STATIC_FILES = {"/lib/words.js", "/lib/words.css",  # the Words door's pages (li
                 "/lib/shelffind.js", "/lib/shelffind.css",
                 "/lib/appbridge.js",   # the app mode's page side (a0.7.1): ParsehBridge, ParsehPage
                 "/lib/dictlink.js",    # "Open in the Dictionary" (a0.8.7): the readers, the player, the Words study page
+                "/lib/lookupboth.js",  # "What the other lookup finds" (a0.8.7): loaded by parseh.js
                 # the device kit (a0.7.1, docs/app-ui.md "6. The kit, as built"): its
                 # sheet and script, which parseh.js and the studio's MODE_SCRIPT
                 # load in the app mode only
@@ -733,6 +734,7 @@ STATIC_FILES |= {"/lib/appholds.js", "/lib/appholds.css", "/lib/syncprogress.js"
 STATIC_FILES |= {"/lib/vidlang.js"}
 # what Parseh chose in this sentence, drawn by the vocabulary tools (lib/glosspage.js, a0.8.7)
 STATIC_FILES |= {"/lib/glosspage.js"}
+STATIC_FILES |= {"/lib/names-reader.js"}   # the door to a book's or a video's list of names (a0.8.7)
 STATIC_FILES |= {"/lib/glosscount.js"}   # how common each meaning is: the Reading help's row (a0.8.7)
 STATIC_FILES |= {"/lib/dictdoor.js", "/lib/dictdoor.css"}   # the Dictionary door's pages (lib/dictdoor.py, a0.8.7)
 STATIC_FILES |= {"/lib/owncopy.js"}   # "Get it from <computer>" on the Reading help pages (lib/owncopy.py, a0.8.7)
@@ -4981,6 +4983,9 @@ class Handler(SimpleHTTPRequestHandler):
         if path == "/texts" or path.startswith("/texts/"):
             import textspage
             return textspage.route(self, method, path, lend=self._lend)
+        if path.startswith("/names/"):        # A BOOK'S OR A VIDEO'S LIST OF NAMES (a0.8.7, lib/namespage.py)
+            import namespage
+            return namespage.route(self, method, path, book_dir, video_dir)
         if path == "/words" or path.startswith("/words/"):
             if wordsentences.handles(path):     # YOUR OWN SENTENCES (a0.8.5, lib/wordsentences.py)
                 return wordsentences.route(self, method, path)
@@ -5810,7 +5815,13 @@ class Handler(SimpleHTTPRequestHandler):
             except Exception:           # noqa: BLE001  no written entries: the answer as before
                 return False
         """_lookup's answer as a dict: the readers' door, which the Words study page asks too once an exercise
-        is answered (lib/wordsafter.py), for a word its practice pack has no entry for."""
+        is answered (lib/wordsafter.py), for a word its practice pack has no entry for.  BY ONE LOOKUP, THE OTHER
+        OR BOTH (lib/lookupboth.py): `"lookup": "other"` in the body, or the choice "both", adds `also`."""
+        import lookupboth
+        return lookupboth.answer(code, body.get("lookup"), lambda: self._lookup_one(code, body, gloss, variety),
+                                 lambda a: {"words": a["words"]} if "words" in a else None, within=lookupboth.panel)
+
+    def _lookup_one(self, code, body, gloss="en", variety=None):
         have = lookup.available(code)
         # A TEXT IN A VARIETY (Arabic's dialects) reads the variety's own translated sentences first, then the
         # standard language's; `corpus_variety` says what the variety has, for the panel's plain line
@@ -8559,15 +8570,18 @@ class Handler(SimpleHTTPRequestHandler):
         body = body if isinstance(body, dict) else {}
         share = body.get("share")
         count = body.get("count")
+        part = body.get("part")                          # a stretch {first, last, said}, or the whole text
         try:
             if what == "state":
                 st = glossreview.state(surface, where)
-                got = glossreview.select(surface, where, share, count)
+                got = glossreview.select(surface, where, share, count, part)
                 st.update(chunks=len(got["chunks"]), glossed=got["glossed"], doubtful=got["doubtful"],
-                          tokens=got["tokens"])
+                          tokens=got["tokens"], part=glossreview.part_said(surface, part),
+                          **glossreview.line_said(surface, where, part=part))
                 return self.send_json(st)
             if what == "prepare":
-                return self.send_json(glossreview.prepare(surface, where, share, count, bool(body.get("replace"))))
+                return self.send_json(glossreview.prepare(surface, where, share, count, bool(body.get("replace")),
+                                                          part))
             if what == "open":
                 d = glossreview.folder_of(surface, where)
                 err = making.open_folder(d)
@@ -8698,9 +8712,21 @@ class Handler(SimpleHTTPRequestHandler):
             # "not reached yet"): a door that could only answer "nobody can" is not drawn on a device
             sends = (bool(syncjobs.switches()["send"]) and not inst.get("can")
                      and any(p.get("can") is not False for p in syncjobs.who_can("gloss", args)))
-            return self.send_json({"ok": True, "installed": inst, "job": job, "whole": whole,
-                                   "sends": sends, "lent": self._glossjob_lent(surface, where),
-                                   "mobile_stretch": bool(glossjob.DEVICE_BROWSER_STRETCH or appmode.on())})
+            out = {"ok": True, "installed": inst, "job": job, "whole": whole,
+                   "sends": sends, "lent": self._glossjob_lent(surface, where),
+                   "mobile_stretch": bool(glossjob.DEVICE_BROWSER_STRETCH or appmode.on())}
+            if body.get("todo") and whole:
+                # asked, never polled: how many chunks are still blank, and who of the paired computers would gloss
+                # them (a device's add page, a0.8.7 "only a part": its Ready step offers all of it or a part)
+                try:
+                    import glossland
+                    out["todo"] = sum(1 for u in glossland.region(surface, where, whole[0], whole[1], "fill")
+                                      for c in u["chunks"] if c.get("todo"))
+                except Exception:                               # noqa: BLE001 -- the count is a hint
+                    out["todo"] = None
+                out["to"] = [p["name"] for p in syncjobs.who_can("gloss", args) if p.get("can")] \
+                    if appmode.on() and syncjobs.switches()["send"] else []
+            return self.send_json(out)
         if what in ("start", "estimate"):
             first, last = body.get(first_key), body.get(last_key)
             if body.get("whole") is True:
@@ -8768,6 +8794,14 @@ class Handler(SimpleHTTPRequestHandler):
             return self.send_json(answer, status)
         return self.send_json({"ok": False, "error": "no such door"}, 404)
 
+    def _state_body(self):
+        """A book's state is asked with no body, or a device's add page POSTs `todo` with it: read it, never refuse it."""
+        try:
+            got = self._json_body() if self.command == "POST" else {}
+        except Exception:                                        # noqa: BLE001 -- a state is asked, never refused
+            return {}
+        return got if isinstance(got, dict) else {}
+
     def _glossjob_book(self, what):
         if appmode.on() and what not in ("state", "start"):
             # a device glosses nothing itself; its state and its start are a computer's work, sent (part A)
@@ -8776,7 +8810,7 @@ class Handler(SimpleHTTPRequestHandler):
         if not book:
             return self.send_json({"ok": False, "error": "no book here"}, 404)
         try:
-            body = self._json_body() if what != "state" else {}
+            body = self._json_body() if what != "state" else self._state_body()
         except Exception:                                        # noqa: BLE001
             return self.send_json({"ok": False, "error": "the request will not read"}, 400)
         return self._glossjob_answer("book", book, what, body, "first", "last")

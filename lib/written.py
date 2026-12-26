@@ -14,7 +14,15 @@ unwritten, کسی / چیزی standing for any one word); `tag` colloquial | vulg
 dictionary defines in its own language only, b = a pair no source lists; `agreement` how the two writers agreed
 ("same first" or "first among"); `batch`, optional, the run that wrote the row (a file of six columns, and a row with
 none, is `enum`, the first: the enumerated heads; `stage1` the Persian-definition batch), so a run can switch one
-batch on alone (BATCHES)."""
+batch on alone (BATCHES).
+
+THE STATE IN a0.8.7 -- OFF, AND NOT A ONE-LINE SWITCH.  Measured, and kept off: WRITTEN_ENTRIES False, DIR None,
+BESIDE_SOURCES False, and no product code sets any of the three (only tests and the trial's tools do).  The files
+ship (data/written/: ar, fa, hi, ja, tr into English; lib/release.py MUST_SHIP), but DIR names no folder, so even with
+WRITTEN_ENTRIES True this module reads nothing.  Switching them on needs all three: DIR set to that folder (the
+checkout's data/written/), WRITTEN_ENTRIES True (BESIDE_SOURCES too only if written senses beside sourced ones are
+wanted), and the measurement of docs/glossing.md B "Written entries" passed on those files for each pair turned on --
+the measure that kept it off in a0.8.7."""
 import json
 import os
 

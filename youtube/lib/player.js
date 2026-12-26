@@ -1415,7 +1415,7 @@
         var ws = c.words || [], ps = c.pieces || [], written = ws[0] || c.head;
         for (var k = 1; k < ws.length; k++)
           written += (ps[k] && ps[k - 1] && ps[k][0] > ps[k - 1][0] + ps[k - 1][1] + 1 ? ' … ' : ' ') + ws[k];
-        out.push({ key: cpdKey(c.hit), hit: c.hit, written: written });
+        out.push({ key: cpdKey(c.hit), hit: c.hit, written: written, head: c.hit.headword || c.head, pieces: ps });
       });
     });
     return out;
@@ -1441,9 +1441,15 @@
       // several words once, headed as the sentence writes it, then each word alone -- whose own hits do not say
       // the compound again (as the book's cloud and the gloss sidebar)
       var cps = cloudCompounds(words), shown = {};
+      var DLc = window.ParsehDictLink;
       cps.forEach(function (c) {
         shown[c.key] = true;
-        h += dictLine({ word: c.written, hits: [c.hit], tried: [] }, null).replace('<div class="dw">', '<div class="dw dcpd">');
+        var crow = dictLine({ word: c.written, hits: [c.hit], tried: [] }, null).replace('<div class="dw">', '<div class="dw dcpd">');
+        // OPEN IN THE DICTIONARY for the compound itself: its headword, the caption, where its words stand there
+        if (DLc && c.head && c.pieces.length)
+          crow = crow.replace(/<\/div>$/, DLc.html({ code: L.code, word: c.head, sentence: (sg && sg.text) || '', pieces: c.pieces,
+                                                          variety: (j.corpus_variety || {}).key || '' }) + '</div>');
+        h += crow;
       });
       if (cps.length) h += '<div class="dalone">each word alone</div>';
       // OPEN IN THE DICTIONARY (a0.8.7, lib/parseh.js dictLink): each word as the caption writes it, found in the
@@ -1484,6 +1490,12 @@
     box.removeAttribute('data-fill');
     wireDefs(box);
     defsInto(box);
+    // BOTH LOOKUPS AT HAND (a0.8.7, lib/lookupboth.js): the other lookup's answer, beside or on demand
+    if (window.ParsehLookupBoth && box.querySelector('.ddict')) ParsehLookupBoth.add(box.querySelector('.ddict'), j, {
+      line: function (w) { return dictLine(w, null); }, after: function () { if (box.isConnected) settleCloud(); },
+      ask: function (x) { return pAsk('/youtube/api/lookup', { method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(Object.assign(withSenses(withLine({ video: CFG.id, text: dictText(ch), sentence: (sg && sg.text) || '' }, ch)), x))
+      }).then(function (r) { return r.json(); }); } });
     MT.variety = j.corpus_variety || null;   // a dialect's text goes to the standard language's model: mtHTML says so
     mtInto(box, ch, sg, words);
     pairsInto(box, j, ch, sg);
@@ -2824,6 +2836,10 @@
         });
       });
       if (opts.defsMt && DICT.defines && MT.ready) defsRead(dict, '.sdef', null, srcDefPut);
+      // BOTH LOOKUPS AT HAND (a0.8.7, lib/lookupboth.js)
+      if (window.ParsehLookupBoth) ParsehLookupBoth.add(dict, j, { ask: function (x) { return pAsk('/youtube/api/lookup', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(Object.assign(withLine({
+          video: CFG.id, text: text, sentence: (sg && sg.text) || '' }, at.ch), x)) }).then(function (r) { return r.json(); }); } });
       srcPairs(pairs, j);
       srcLLM(llm, at, text, j || {}, gen);
     }).catch(function () {
@@ -3248,6 +3264,14 @@
     if (!cloudFor || !cloudCtx || editing || dsheet) return;
     fillCloud(cloudCtx.ch); placeCloud(cloudFor);
   }
+  // ESCAPE CLOSES THE WORD'S CLOUD (a0.8.7): its panel grows to the window and may cover the top bars; a sheet or a
+  // dialog over the page takes the key first (each prevents it), a phrase being written keeps its own Esc (closeEditor)
+  document.addEventListener('keydown', function (e) {
+    if (e.key !== 'Escape' || e.defaultPrevented || cloud.hidden || editing) return;
+    var t = e.target;
+    if (t && (t.isContentEditable || /^(input|textarea|select)$/i.test(t.tagName || ''))) return;
+    e.preventDefault(); closeCloud();
+  });
   function closeCloud() {
     // while a phrase is being written only ✕ and Esc close the cloud: a
     // pointer wandering off the form, or a click on the video, must not
@@ -6841,7 +6865,7 @@
      and the undo memory all stay as they were, which a reload would lose. */
   var RG = {
     panel: $('#rgpanel'), btn: $('#rgn'), close: $('#rgclose'),
-    from: $('#rgfrom'), to: $('#rgto'),
+    from: $('#rgfrom'), to: $('#rgto'), fromT: $('#rgfromt'), toT: $('#rgtot'),
     regloss: $('#rgregloss'), perfield: $('#rgperfield'),
     sum: $('#rgsum'),
     ans: $('#rgans'), fill: $('#rgfill'), report: $('#rgreport')
@@ -6916,10 +6940,16 @@
       el.classList.toggle('rgpick', !!r && k >= r[0] && k <= r[1]);
     });
     document.body.classList.toggle('rgpicking', rgPicking());
-    [[RG.from, rgFrom], [RG.to, rgTo]].forEach(function (p) {
+    [[RG.from, rgFrom, RG.fromT], [RG.to, rgTo, RG.toT]].forEach(function (p) {
       var set = p[1] !== null && p[1] < segs.length;
       p[0].textContent = set ? rgName(p[1]) : 'click a caption';
       p[0].classList.toggle('set', set);
+      // the time field says the caption's time, unless the person is typing in it
+      // a time refused stays as typed, marked, until it is typed again
+      if (p[2] && document.activeElement !== p[2] && p[2].getAttribute('aria-invalid') !== 'true') {
+        p[2].value = set ? fmt(+segs[p[1]].start || 0) : '';
+        p[2].removeAttribute('aria-invalid');
+      }
     });
     var none = rgFrom === null;
     RG.fill.disabled = none || rgBusy;
@@ -6952,6 +6982,48 @@
     rgPaint();
     return true;
   }
+  /* A STRETCH BY TYPED TIMES (a0.8.7, the owner 2026-12-26: "work only on what we are actually interested in"): from
+     and to typed as m:ss or h:mm:ss (a bare number is minutes), each snapped to the caption that holds that time --
+     the last caption starting at or before it -- and marked as a click marks it.  The clicks fill the same fields. */
+  function rgTime(v) {
+    v = String(v || '').trim();
+    if (!v) return null;
+    if (/^\d+(\.\d+)?$/.test(v)) return parseFloat(v) * 60;
+    var m = /^(?:(\d+):)?(\d{1,3}):(\d{1,2}(?:\.\d+)?)$/.exec(v);
+    if (!m || +m[3] >= 60 || (m[1] !== undefined && +m[2] >= 60)) return NaN;
+    return (+(m[1] || 0)) * 3600 + (+m[2]) * 60 + parseFloat(m[3]);
+  }
+  function rgAtTime(t) {
+    var k = 0;
+    for (var i = 0; i < segs.length; i++) if ((+segs[i].start || 0) <= t + 1e-6) k = i; else break;
+    return k;
+  }
+  function rgTyped(which) {
+    var box = which === 'from' ? RG.fromT : RG.toT, t = rgTime(box.value);
+    if (t === null) {                                   // emptied: that end goes
+      if (which === 'from') { rgFrom = rgTo; rgTo = null; } else rgTo = null;
+    } else if (isNaN(t) || !segs.length) {
+      box.setAttribute('aria-invalid', 'true');
+      rgSay(RG.sum, 'A time is m:ss or h:mm:ss, such as 10:00 or 1:05:30.', true);
+      return;
+    } else {
+      var i = rgAtTime(t);
+      if (which === 'from') rgFrom = i; else { rgTo = i; if (rgFrom === null) rgFrom = i; }
+      if (rgTo !== null && rgTo < rgFrom) { var x = rgTo; rgTo = rgFrom; rgFrom = x; }
+    }
+    box.removeAttribute('aria-invalid');
+    rgDisarm();
+    rgSay(RG.sum, '');
+    rgRow.invalidate();
+    rgPaint();
+  }
+  [['from', RG.fromT], ['to', RG.toT]].forEach(function (p) {
+    if (!p[1]) return;
+    p[1].addEventListener('change', function () { rgTyped(p[0]); });
+    p[1].addEventListener('input', function () { p[1].removeAttribute('aria-invalid'); });
+    p[1].addEventListener('keydown', function (e) { if (e.key === 'Enter') { e.preventDefault(); p[1].blur(); } });
+    p[1].addEventListener('blur', function () { rgPaint(); });
+  });
   function rgSay(el, text, bad) {
     el.textContent = '';
     if (!text) return;
@@ -7282,8 +7354,12 @@
   var OWN = {way: 'llm', on: false, can: false, job: null, timer: 0, seen: {}, first: true};
   // THE REVIEW BY AN AI ASSISTANT (lib/glossreview.js, lib/glossreview.py): the doubtful passages to a folder, and back
   if ($('#rgreview')) $('#rgreview').onclick = function () {
+    // ON A PART (the owner, 2026-12-26): the captions picked in this panel, beside the whole video
+    var r = rgRange();
     if (window.ParsehReview) ParsehReview.open({url: function (w) { return '/youtube/api/review/' + w; }, body: {video: CFG.id},
-                                                after: function () { location.reload(); }});
+                                                noun: 'video', after: function () { location.reload(); },
+                                                part: r ? {first: r[0], last: r[1], said: r[0] === r[1] ? rgName(r[0]) :
+                                                           rgName(r[0]) + ' to ' + rgName(r[1])} : null});
   };
   // a person's own choice stands; with none, the default the server says for the pair (lib/glossquality.py, a0.8.7)
   try { var gw = localStorage.getItem('parseh.glossway'); if (gw === 'own' || gw === 'llm') { OWN.way = gw; OWN.chose = true; } } catch (e) {}
@@ -7547,7 +7623,8 @@
   // "Parseh itself" opens on the panel, on Parseh's way (the add page sends it here with #parseh-gloss)
   if (/^https?:$/.test(location.protocol)) {
     ownLoad().then(function () {
-      if (location.hash !== '#parseh-gloss' || !OWN.on || mobileMode()) return;
+      // a device whose pair a computer glosses opens the same sheet ("only a part" from its add page)
+      if (location.hash !== '#parseh-gloss' || !OWN.on || (mobileMode() && !rgDeviceOwn())) return;
       try { history.replaceState(null, '', location.pathname + location.search); } catch (e) {}
       rgOpen();
       ownWay('own', true);
