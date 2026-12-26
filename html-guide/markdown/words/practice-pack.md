@@ -244,8 +244,9 @@ For Persian, Arabic, Turkish, Hindi and Japanese, Parseh has
 [written entries](../lookup-and-languages/dictionaries.md#written-entries):
 meanings an AI model wrote and a second one checked, for words whose
 meaning in real sentences the dictionary does not give. A pack can be
-built with them in two ways, and both are **off** in this version: what
-they gave was measured and was not yet good enough.
+built with them in two ways: a word they bring is **on**, a meaning they
+name for a word the dictionary has is **off** (measured, it added nothing a
+learner would notice).
 
 - **A meaning they name.** A word's sentences may teach a meaning only a
   written entry names. The word's page and the dictionary block after an
@@ -253,7 +254,8 @@ they gave was measured and was not yet good enough.
   sentences, and a written entry (AI model) names it*.
 - **A word they bring.** A word, compound verb or phrase that no dictionary
   has may become a card of its own, if the sentences hold it often enough
-  for the pack's usual rules. Its page says *Not in the dictionary: this
+  for the pack's usual rules. A Persian pack has about a thousand more
+  cards this way. Its page says *Not in the dictionary: this
   word comes from the written entries (an AI model's, checked by another)*.
 
 Either way the entries themselves are shown under their own heading,
