@@ -86,6 +86,17 @@ def _fifth(strengths):
     return xs[max(0, int(len(xs) * FIFTH) - 1)]
 
 
+def unsure(doubts):
+    """The reasons each stored doubt of one text is marked, in the order given ([] where it is not: no doubt, reviewed,
+    or a record of a chunk Parseh was sure of): marks()'s decision for a page that holds the doubts themselves (the
+    Dictionary door's entries), the weakest fifth drawn over all of them."""
+    live = [d if isinstance(d, dict) and not d.get("reviewed") else None for d in doubts]
+    cut = _fifth(d["share"].get("strength") for d in live
+                 if d and d.get("joint") == "whole" and isinstance(d.get("share"), dict)
+                 and not d["share"].get("unexpressed"))
+    return [reasons(d, cut) if d else [] for d in live]
+
+
 def _page_id(surface, u, ch):
     return ch["n"] if surface == "book" else "%d:%d" % (u["i"], ch["j"])
 
