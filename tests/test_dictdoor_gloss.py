@@ -78,7 +78,10 @@ class GlossThroughTheStore(unittest.TestCase):
         self.assertIn("dictionary:" + self.e["id"], ix["sources"], "the entry does not name its sentences")
 
     def test_made_with_the_dictionary_alone_is_said(self):
-        _, entry = self.press()
+        # an install with no translator, on any computer: both answers mocked, the levels (press) and the line
+        import glossing
+        with mock.patch.object(glossing, "line_for", lambda c, g: {"joint": False, "similar": False}):
+            _, entry = self.press()
         g = next(iter(entry["kept"]["gloss"].values()))
         self.assertTrue(g["alone"], "a gloss made with no translator not marked")
         self.assertEqual(g["better"], [])
