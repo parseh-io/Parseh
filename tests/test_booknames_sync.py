@@ -26,7 +26,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 from test_sync_pairing import Install                       # noqa: E402
 from test_sync_end_to_end import ask, until, synced, rules, logged, freeze, thaw   # noqa: E402
 
-BOOK = os.path.join(HERE, "fixtures", "names", "persian", "names-fa")
+BOOK = os.path.join(HERE, "fixtures", "books", "persian", "names-fa")
 REL = os.path.join("root", "books", "persian", "names-fa")
 SARA = "سارا"
 

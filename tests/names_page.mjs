@@ -1,7 +1,7 @@
 // tests/names_page.mjs -- a book's list of names, its page (a0.8.7; lib/namespage.py, lib/names.js, lib/booknames.py;
 // the owner 2026-12-26: "Do also create the page for the list of names").  Driven on the real server
 // (tests/glossjob_harness.py: every store in a temporary tree; --fake: the seam's stand-in writes made-up glosses, no
-// model) with tests/fixtures/names/persian/names-fa, a few sentences written for these tests (سارا in three passages,
+// model) with tests/fixtures/books/persian/names-fa, a few sentences written for these tests (سارا in three passages,
 // two of them glossed).  On the computer at 1280 and in the app at 390 (glossjob_harness --app), light and dark:
 //   the door from the reader (the header's «names»; in the app the gear's row «Names»), the empty list and what it
 //   says, adding a name with its spelling, the sentence of what happens to glosses already made with its TRUE count
@@ -24,7 +24,7 @@ const errors = [];
 
 const serve = async app => {
   const TMP = await Deno.makeTempDir({prefix: 'parseh-names-page-'});
-  const b = await new Deno.Command(PY, {args: ['tests/glossjob_harness.py', 'build', TMP, '--book', 'tests/fixtures/names/persian/names-fa'],
+  const b = await new Deno.Command(PY, {args: ['tests/glossjob_harness.py', 'build', TMP, '--book', 'tests/fixtures/books/persian/names-fa'],
                                         stdout: 'piped', stderr: 'piped'}).output();
   if (!b.success) throw Error(td.decode(b.stderr));
   const l = Deno.listen({hostname: '127.0.0.1', port: 0}); const port = l.addr.port; l.close();

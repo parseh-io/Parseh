@@ -4,7 +4,7 @@
 
     python3 -m unittest discover -s tests -p test_booknames.py
 
-On a scratch copy of tests/fixtures/names/persian/names-fa (a few sentences written for these tests: the name سارا
+On a scratch copy of tests/fixtures/books/persian/names-fa (a few sentences written for these tests: the name سارا
 in three passages, two of them glossed, and تا, a word that is no name): the list seen (each name, how a gloss shows
 it, where it was first met, how many glossed passages hold it), a name taken off, added, put back, its spelling
 corrected; no gloss touched by any change; every later glossing job hands the engine the list as the person left it
@@ -28,8 +28,8 @@ import booknames                  # noqa: E402
 
 glossjob.PACE_STORE = os.path.join(tempfile.mkdtemp(prefix="parseh-pace-"), "glosspace.json")
 tasks.STORE = os.path.join(tempfile.mkdtemp(prefix="parseh-tasks-"), "tasks")
-BOOK = os.path.join(ROOT, "tests", "fixtures", "names", "persian", "names-fa")
-BOOK_IT = os.path.join(ROOT, "tests", "fixtures", "names", "italian", "names-it")
+BOOK = os.path.join(ROOT, "tests", "fixtures", "books", "persian", "names-fa")
+BOOK_IT = os.path.join(ROOT, "tests", "fixtures", "books", "italian", "names-it")
 SARA, TA = "سارا", "تا"
 
 
