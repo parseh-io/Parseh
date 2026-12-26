@@ -600,6 +600,10 @@ def view(state=None, jobs=None, queues=None):
             # a0.8.7: which dictionary lookup the language's own dictionaries are read by -- the person's choice
             # (prefs dict_lookup:<code>), else the language's default (docs/lookup-by-language.md)
             "lookup": "new" if __import__("resolve").new_lookup(L.code) else "established",
+            # the choice kept, of three ("established", "new", "both"); "" none: the row's default
+            "lookup_choice": __import__("prefs").lookup_choice(L.code),
+            # the default of a word's meaning in a book's or a video's panel (resolve.panel_default)
+            "lookup_panel": __import__("resolve").panel_default(L.code),
             # the language's default by its row ("on", "off", "with analyzer": on only where its analyzer is
             # installed) and what that default is here, now
             "lookup_rule": {"rule": __import__("resolve").default_rule(L.code),
@@ -1487,11 +1491,28 @@ SCRIPT = r"""
   // THE DICTIONARY LOOKUP, a person's choice per language (a0.8.7): where the language has dictionaries of its own
   function lookupLine(L) {
     if (!L.own || !L.own.length) return '';
-    var o = function (v, t) { return '<option value="' + v + '"' + (L.lookup === v ? ' selected' : '') + '>' + t + '</option>'; };
+    // THREE STATES (the owner, 12-26): the one kept, else the default here, is the one selected
+    var now = L.lookup_choice || L.lookup;
+    var o = function (v, t) { return '<option value="' + v + '"' + (now === v ? ' selected' : '') + '>' + t + '</option>'; };
     return '<div class="note" data-lookup-line="' + L.code + '"><label>Dictionary lookup for ' + esc(L.name) + ': ' +
       '<select data-lookup="' + L.code + '">' + o('established', 'the established one') +
       o('new', 'the new one (still being improved: finds more inflected and variant forms, and sometimes the wrong entry)') +
-      '</select></label>' + ruleSaid(L) + '</div>';
+      o('both', 'both') + '</select></label>' + stateSaid(L, now) + ruleSaid(L) + '</div>';
+  }
+  // ONE PLAIN SENTENCE PER STATE, and whether the language's new lookup is finished (its row on by default)
+  function stateSaid(L, now) {
+    var r = L.lookup_rule || {}, dflt = r['default'] === 'new' ? 'the new one' : 'the established one';
+    var s = now === 'both'
+      ? 'Wherever a word is looked up and shown, both answers are given where they differ, the default one first. A gloss ' +
+        'Parseh writes, a practice pack and a link take one: the default.'
+      : 'Words are looked up by ' + (now === 'new' ? 'the new one' : 'the established one') + '.';
+    s += ' The choice acts in the Dictionary, in a word\u2019s meaning in a book\u2019s or a video\u2019s panel, and in ' +
+         'Parseh\u2019s own glossing; under an answer it changes, \u201cWhat the other lookup finds\u201d shows the other one\u2019s.';
+    if (r.rule === 'on' || r.rule === 'with analyzer')
+      s += ' The new lookup for ' + esc(L.name) + ' is complete' + (r.rule === 'on' ? ': it is the default (' + dflt + ' here)' : '') +
+           (L.lookup_panel === 'established' ? '; for a word you tap in a book or a video, the established one answers unless you choose \u201cnew\u201d or \u201cboth\u201d here, whatever its default elsewhere.' : '.');
+    else s += ' The new lookup for ' + esc(L.name) + ' is not finished yet: the established one is the default.';
+    return '<p class="note" style="margin:4px 0 0" data-lookup-said="' + L.code + '">' + s + '</p>';
   }
   // A ROW "WITH ANALYZER" (a0.8.7): the language's default is the new lookup only where its word analyzer is
   // installed; one line says so, whether it is on this computer, and the way to it where it is not.  The person's

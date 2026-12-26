@@ -5162,6 +5162,10 @@ function dictFill(box, j) {
                       ': “Show the dictionary\'s definitions”, in the ⚙ panel, shows what it says';
       dd.appendChild(n);
     }
+    // BOTH LOOKUPS AT HAND (a0.8.7, lib/lookupboth.js): the other lookup's answer, beside or on demand
+    if (window.ParsehLookupBoth) ParsehLookupBoth.add(dd, j, {line: w => dictLine(w, null), after: () => refitCloud(box),
+      ask: x => pAsk('__lookup', {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify(
+        Object.assign(withSenses(withLine({text: j.text, sentence: j.sentence}, j.line)), x))}).then(r => r.json())});
     const src = document.createElement('div');
     src.className = 'dsrc';
     src.textContent = (j.source && j.source.source ? j.source.source : 'a dictionary') +
@@ -10247,6 +10251,10 @@ function sideFill(n) {
         }
       }
       if (DICT.defsMt && DICT.defines && MT.ready) defsRead(dict, '.sdef', null, sideDefPut);
+      // BOTH LOOKUPS AT HAND (a0.8.7, lib/lookupboth.js)
+      if (window.ParsehLookupBoth) ParsehLookupBoth.add(dict, j, {ask: x => pAsk('__lookup', {method: 'POST',
+        headers: {'Content-Type': 'application/json'}, body: JSON.stringify(Object.assign(withLine({text: text,
+        sentence: ctx.sentence}, line), x))}).then(r => r.json())});
       sidePairs(pairs, j);
       sideLLM(llm, n, text, ctx, j || {}, live);
     }).catch(() => {
