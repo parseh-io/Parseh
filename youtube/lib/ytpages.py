@@ -2739,7 +2739,7 @@ ADD_PAGE_HEAD = r'''
   <button type="button" class="path" role="radio" aria-checked="false" tabindex="-1" data-by="empty">
     <b>Nobody &mdash; I gloss it in the player</b>
     <span>Every caption is cut into chunks with the meanings left blank, and the player opens
-      on it.</span>
+      on it. A part can be glossed by Parseh later, in the player: <b>gloss a stretch</b>.</span>
     <em>one step more: start it empty</em>
   </button>
   <!-- a0.8.7, workstream I: Parseh writes the glosses itself, on this computer, as a job the player shows -->
@@ -2974,6 +2974,9 @@ ADD_PAGE_HEAD = r'''
     &mdash; either way you can re-cut any chunk in the player.</span>
   <div class="row">
     <button type="button" class="wbtn" id="empty">Start it empty</button>
+    <!-- a0.8.7, the owner 2026-12-26: ONLY A PART -- started empty, then the player on "gloss a stretch", no job -->
+    <button type="button" class="wbtn" id="emptypart" hidden
+      title="start it empty, then pick in the player the minutes Parseh glosses">Start it, and pick a part for Parseh</button>
     <span id="estat" class="stat"></span>
   </div>
   <span class="fieldnote" id="emptynote" hidden>The film or the sound is linked beside the
@@ -3591,12 +3594,14 @@ ADD_PAGE_JS = r'''
   // chunks, to gloss in the player.  WHICH DOOR is the answer to question 1
   // -- a film goes down the road that puts the film beside the transcript --
   // instead of being decided by whether a box was left empty.
-  $('empty').onclick = function () {
+  $('emptypart').onclick = function () { startIt(true); };
+  $('empty').onclick = function () { startIt(false); };
+  function startIt(part) {
     var w = who();
     if (!w) return;
     if (!needTranscript()) return;
     var ov = overrides();
-    $('estat').textContent = 'drafting…'; $('empty').disabled = true;
+    $('estat').textContent = 'drafting…'; $('empty').disabled = $('emptypart').disabled = true;
     var res = $('eresult'); res.hidden = true;
     var body = {url: w.url, path: w.path, id: w.id,
                 lang: val('lang'), gloss: val('gloss'), variety: val('variety'),
@@ -3611,7 +3616,7 @@ ADD_PAGE_JS = r'''
     if (heldWords) body.wordtimes = heldWords;
     post(SRC === 'film' ? '/api/local' : '/api/empty', body)
       .then(function (j) {
-        $('empty').disabled = false; $('estat').textContent = ''; res.hidden = false;
+        $('empty').disabled = $('emptypart').disabled = false; $('estat').textContent = ''; res.hidden = false;
         if (!j.ok) {
           // the endpoint's own sentence, which says what is wrong with the
           // transcript or the language -- never "failed"
@@ -3638,6 +3643,13 @@ ADD_PAGE_JS = r'''
           (j.fetch_note ? '<div class="note warn" id="fetchnote">' + esc(j.fetch_note) + '</div>' : '');
         try { localStorage.removeItem(KEY); } catch (e) {}
         if (stt) stt.videoAdded();
+        if (BY === 'own' && part) {
+          // ONLY A PART: no job; the player opens its panel on Parseh's way, where the stretch is picked
+          if (!j.cut_note && !j.fetch_note) location.href = href + '#parseh-gloss';
+          else res.innerHTML += '<div class="note good" id="partnote">Pick the part Parseh glosses: <a href="' +
+            esc(href) + '#parseh-gloss">gloss a stretch in the player &rarr;</a></div>';
+          return;
+        }
         if (BY === 'own') {
           // PARSEH ITSELF: the job on the whole video, then the player, which shows it (#parseh-gloss)
           return post('/api/glossjob/start', {video: j.id, whole: true}).then(function (g) {
@@ -3652,9 +3664,9 @@ ADD_PAGE_JS = r'''
           });
         }
         if (!j.cut_note && !j.fetch_note) location.href = href;          // the glossing is done there, not here
-      }).catch(function (e) { $('empty').disabled = false; $('estat').textContent = '';
+      }).catch(function (e) { $('empty').disabled = $('emptypart').disabled = false; $('estat').textContent = '';
         Parseh.toast(String(e), true); });
-  };
+  }
   // PARSEH ITSELF on adding (a0.8.7, workstream I): the step that starts the video empty starts it, then the job;
   // it says what is installed for the language chosen, and where to get more (lib/glossjob.py installed)
   var ownAsked = '';
@@ -3662,6 +3674,7 @@ ADD_PAGE_JS = r'''
     var own = BY === 'own';
     $('emptyhead').textContent = own ? 'Start it, and Parseh glosses it' : 'Start it empty';
     $('empty').textContent = own ? 'Start it, and have Parseh gloss it' : 'Start it empty';
+    $('emptypart').hidden = !own;
     var say = $('ownsay');
     say.hidden = !own;
     // what speaks of a prompt, or of glosses left for you to write, has its own words when Parseh writes them
@@ -3684,7 +3697,7 @@ ADD_PAGE_JS = r'''
           a.textContent = m.label; say.appendChild(a);
         });
         if ((inst.more || []).length) say.appendChild(document.createTextNode('.'));
-        $('empty').disabled = !inst.can;
+        $('empty').disabled = $('emptypart').disabled = !inst.can;
         say.className = 'note' + (inst.can ? '' : ' warn');
       }, function () { say.textContent = 'What is installed could not be asked.'; ownAsked = ''; });
   }

@@ -638,8 +638,28 @@ def read_list(text, rd):
 READERS = {"json": read_json, "page": read_page, "list": read_list}
 
 
+def opening_run(text, rule):
+    """A SENSE'S OPENING RUN (the coordinator, 12-26, on the proposal from Dehkhoda's ساختن): where the row's
+    `senses_open` says its senses open with a run of short items followed by citations -> (the run, the rest), else
+    (text, "").  The items are cut at the rule's `sep`; the run is the leading items of at most `short_most` words,
+    and it is cut off only where an item of at least `citation_least` words follows it.  Nothing names a dictionary."""
+    if not rule or not text:
+        return text, ""
+    sep = rule.get("sep") or "."
+    most, least = int(rule.get("short_most") or 0), int(rule.get("citation_least") or 0)
+    parts = [x for x in re.split(r"(?<=%s)\s+" % re.escape(sep), text.strip()) if x]
+    words = [len(x.split()) for x in parts]
+    run = 0
+    while run < len(parts) and words[run] <= most:
+        run += 1
+    if not run or run == len(parts) or not any(w >= least for w in words[run:]):
+        return text, ""
+    return " ".join(parts[:run]), " ".join(parts[run:])
+
+
 def as_entry(code, key, d, k=0):
-    """Entry `k` of a fetched answer as the door's Entry (owndict's shape), for the entry page, Translate and Gloss."""
+    """Entry `k` of a fetched answer as the door's Entry (owndict's shape), for the entry page, Translate and Gloss.
+    Where the row declares `senses_open`, each sense's definition is its opening run and `citations` the rest."""
     r = row(code, key) or {}
     senses, n = [], 0
     es = d.get("entries") or []
@@ -647,7 +667,8 @@ def as_entry(code, key, d, k=0):
     for e in [first] if first else ():
         for s in e["senses"]:
             n += 1
-            senses.append({"n": n, "definition": s["definition"], "labels": s.get("labels") or [], "gov": "",
+            run, rest = opening_run(s["definition"], r.get("senses_open"))
+            senses.append({"n": n, "definition": run, "citations": rest, "labels": s.get("labels") or [], "gov": "",
                            "examples": s.get("examples") or [],
                            "cited": [{"text": x, "ref": "", "trans": ""} for x in s.get("examples") or ()],
                            "synonyms": [], "antonyms": []})

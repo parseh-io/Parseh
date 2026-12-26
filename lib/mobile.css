@@ -479,6 +479,12 @@ html.m-reader[data-mode=mobile] :is(#chpen,#anki,#ankiback,#bmbox,#bmback,#chbox
    which the page hears in its state and puts on <html> as .m-gloss-own; without the class the sheet and its
    button are shut exactly as before (and a start sent anyway is refused by the server). */
 html.m-reader[data-mode=mobile]:not(.m-gloss-own) :is(#rgbox,#rgback){display:none!important}
+/* ON A PHONE THE STRETCH SHEET STARTS UNDER THE HEADER (a0.8.7): centred and 90vh tall it began at 5vh, over the
+   header's foot, and covered a two-line title's second line; the contents, the sections and the downloads sheets
+   start at --headh (the header as measured) the same way */
+html.m-reader[data-mode=mobile].m-gloss-own #rgbox{top:calc(var(--headh, 57px) + 8px);transform:translateX(-50%);
+  max-height:calc(100vh - var(--headh, 57px) - 16px);max-height:calc(100dvh - var(--headh, 57px) - 16px)}
+html.m-reader[data-mode=mobile].m-gloss-own #rgback{top:var(--headh, 57px)}
 html.m-reader[data-mode=mobile].m-gloss-own header > .hrow > #rgn{display:inline-flex!important;order:30}
 html.m-player[data-mode=mobile].m-gloss-own header > #rgn{display:inline-flex!important;order:30}
 html:is(.m-reader,.m-player)[data-mode=mobile] :is(#rgbox,#rgpanel) #rgwayrow{display:none!important}

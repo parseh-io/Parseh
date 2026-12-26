@@ -491,10 +491,15 @@ a.wbtn{display:inline-block;text-decoration:none;color:var(--accent-fg)}
     <button type="button" class="wbtn" id="mkempty">Make the draft</button>
     <!-- a0.8.7, workstream I: the same draft, then Parseh writes its glosses itself, as a job the reader shows -->
     <button type="button" class="wbtn" id="mkown" hidden>Make it, and have Parseh gloss it</button>
+    <!-- a0.8.7, the owner 2026-12-26: ONLY A PART -- the draft, then the reader on "gloss a stretch", no job -->
+    <button type="button" class="wbtn" id="mkpart" hidden
+      title="make the draft, then pick in the reader the chapters or paragraphs Parseh glosses">Make it, and pick a part for Parseh</button>
     <span class="stat" id="estat"></span>
   </div>
   <span class="fieldnote whysmall" id="mkwhy"></span>
   <span class="fieldnote ownsay" id="mkownsay" hidden></span>
+  <span class="fieldnote" id="mkpartsay">Made with nothing glossed, a part of it can be glossed by Parseh later:
+    in the reader, <b>gloss a stretch</b>, then the chapters or paragraphs.</span>
   <div id="eresult" aria-live="polite" hidden></div>
   <button type="button" class="hbtn" aria-expanded="false" aria-controls="how-new">how this works</button>
   <div class="hbox" id="how-new" hidden>
@@ -1084,8 +1089,10 @@ a.wbtn{display:inline-block;text-decoration:none;color:var(--accent-fg)}
     }
     // Parseh itself: the same gate, and what is installed for the language must allow it
     if (typeof OWN === 'undefined' || !OWN) return;               // before the line that sets it up
-    $('mkown').disabled = !!why || !OWN.make;
+    $('mkown').disabled = $('mkpart').disabled = !!why || !OWN.make;
     $('mkown').title = why || (OWN.make ? '' : 'nothing installed for this language lets Parseh gloss it');
+    if (why || !OWN.make) $('mkpart').title = $('mkown').title;
+    else $('mkpart').title = 'make the draft, then pick in the reader the chapters or paragraphs Parseh glosses';
     if ($('addown')) {
       $('addown').disabled = !!awhy || !OWN.add;
       $('addown').title = awhy || (OWN.add ? '' : 'nothing installed for this book\'s language lets Parseh gloss it');
@@ -1114,7 +1121,7 @@ a.wbtn{display:inline-block;text-decoration:none;color:var(--accent-fg)}
       .then(function (j) {
         var inst = (j && j.installed) || {};
         if (OWN.asked.make !== q) return;
-        $('mkown').hidden = $('mkownsay').hidden = !!inst.device;
+        $('mkown').hidden = $('mkownsay').hidden = $('mkpart').hidden = $('mkpartsay').hidden = !!inst.device;
         OWN.make = !!inst.can;
         ownLine($('mkownsay'), inst);
         gate();
@@ -1206,12 +1213,13 @@ a.wbtn{display:inline-block;text-decoration:none;color:var(--accent-fg)}
   // already taken, a paragraph LaTeX cannot set -- never "failed".
   $('mkempty').onclick = function () { makeDraft(false); };
   $('mkown').onclick = function () { makeDraft(true); };
+  $('mkpart').onclick = function () { makeDraft('part'); };
   function makeDraft(own) {
     var text = val('chtext');
     if (!val('title').trim()) { Parseh.toast('the title comes first', true); $('title').focus(); return; }
     if (!text.trim()) { Parseh.toast('paste the chapter first', true); $('chtext').focus(); return; }
     var res = $('eresult'); res.hidden = true;
-    $('estat').textContent = 'drafting…'; $('mkempty').disabled = $('mkown').disabled = true;
+    $('estat').textContent = 'drafting…'; $('mkempty').disabled = $('mkown').disabled = $('mkpart').disabled = true;
     var act = working('Writing the book ' + val('title').trim());
     fetch(act.url('/books/__empty'), {method: 'POST', headers: {'Content-Type': 'application/json'},
       body: JSON.stringify({lang: val('lang'), gloss: val('gloss'), variety: val('variety'),
@@ -1246,6 +1254,13 @@ a.wbtn{display:inline-block;text-decoration:none;color:var(--accent-fg)}
         // ...unless the cut was not the one asked for: then the page stays to say so (6.11)
         var stay = !((!j.reader || j.reader.ok) && !j.cut_note);
         if (!own) { if (!stay) location.href = href; return; }
+        // ONLY A PART: no job; the reader opens its sheet on Parseh's way, where the part is picked
+        if (own === 'part') {
+          if (!stay) location.href = href + '#parseh-gloss';
+          else res.innerHTML += '<div class="note good" id="partnote">Pick the part Parseh glosses: <a href="' + esc(href) +
+            '#parseh-gloss">gloss a stretch in the reader &rarr;</a></div>';
+          return;
+        }
         return ownStart(href, {whole: true}, res).then(function (ok) {
           if (!ok) return;
           if (!stay) location.href = href + '#parseh-gloss';
