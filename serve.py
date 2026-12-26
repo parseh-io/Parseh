@@ -5812,8 +5812,10 @@ class Handler(SimpleHTTPRequestHandler):
         is answered (lib/wordsafter.py), for a word its practice pack has no entry for.  BY ONE LOOKUP, THE OTHER
         OR BOTH (lib/lookupboth.py): `"lookup": "other"` in the body, or the choice "both", adds `also`."""
         import lookupboth
-        return lookupboth.answer(code, body.get("lookup"), lambda: self._lookup_one(code, body, gloss, variety),
-                                 lambda a: {"words": a["words"]} if "words" in a else None, within=lookupboth.panel)
+        # for_page: a hit's note as a page draws it (an extractor's "error-" tag out); the engine's hits stay raw
+        return lookup.for_page(
+            lookupboth.answer(code, body.get("lookup"), lambda: self._lookup_one(code, body, gloss, variety),
+                              lambda a: {"words": a["words"]} if "words" in a else None, within=lookupboth.panel))
 
     def _lookup_one(self, code, body, gloss="en", variety=None):
         def _has_written(c):
