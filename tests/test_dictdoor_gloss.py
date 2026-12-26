@@ -182,6 +182,10 @@ class GlossThroughTheStore(unittest.TestCase):
                 mock.patch.object(glossjob, "_pace_keep", lambda s_, r: kept.__setitem__(s_, r)):
             dictdoor._pace_from_presses("fa", "en")
             self.assertEqual(kept, {})
+            with mock.patch.object(tasks, "get", lambda tid: dict(rec)), \
+                    mock.patch.object(glossjob, "_pace_keep", lambda s_, r: kept.__setitem__("by the page", r)):
+                dictdoor.glossed("fa", self.e["id"], "en", "T7")        # the page watching it end: no pace either
+            self.assertEqual(kept, {})
             dictdoor._press_kept("T7", 100)                     # 100 fresh words: the pace is theirs
             dictdoor._pace_from_presses("fa", "en")
             self.assertEqual(kept[sig]["s_per_word"], 54.0 / 100)
@@ -227,8 +231,9 @@ class GlossThroughTheStore(unittest.TestCase):
         import glossjob
         import tasks
         src = "dictionary:" + self.e["id"]
-        rec = {"id": "T1", "state": "running", "done": 3, "total": 9, "at": 1000.0, "line": "Glossing",
-               "resume": {"source": src, "code": "fa", "gloss": "en", "sentences": ["a b", "c d e"]}}
+        rec = {"id": "T1", "state": "running", "done": 3, "total": 9, "at": 1000.0, "line": "Glossing", "code": "fa",
+               "gloss": "en", "resume": {"kind": "textgloss", "source": src, "code": "fa", "gloss": "en",
+                                         "sentences": ["a b", "c d e"]}}
         with mock.patch.object(tasks, "get", lambda tid: dict(rec) if tid == "T1" else None), \
                 mock.patch.object(tasks, "stop", lambda tid: dict(rec, state="stopped")) as _st, \
                 mock.patch.object(dictdoor.time, "time", lambda: 1030.0):
@@ -240,6 +245,8 @@ class GlossThroughTheStore(unittest.TestCase):
         kept = []
         done = dict(rec, state="done", done=9, total=9, ended=1050.0)
         with mock.patch.object(tasks, "get", lambda tid: dict(done)), \
+                mock.patch.object(tasks, "find", lambda **f: [dict(done)]), \
+                mock.patch.object(glossjob, "pace_kept", lambda sig: kept[-1][1] if kept else None), \
                 mock.patch.object(glossjob, "_pace_keep", lambda sig, r: kept.append((sig, r))):
             dictdoor.glossed("fa", self.e["id"], "en", "T1")
             dictdoor.glossed("fa", self.e["id"], "en", "T1")                                     # kept once

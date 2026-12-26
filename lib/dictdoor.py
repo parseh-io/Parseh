@@ -1187,12 +1187,11 @@ def glossed(code, eid, to, task=None):
                 s_left = _seconds_left(task, done, total, ss, _sig(a.get("code") or code, a.get("gloss") or to), began)
                 if s_left is not None:
                     left_say = glossjob.duration(s_left)
-            if state == "done" and total and done == total and task not in _PACED and t.get("ended") and ss:
-                _PACED.add(task)
+            if state in ("done", "stopped") and task not in _PACED and t.get("ended") and ss:
+                _PACED.add(task)            # one way for every press: by its fresh words (_pace_from_presses)
                 with contextlib.suppress(Exception):
                     a = t.get("resume") or {}
-                    glossjob._pace_keep(_sig(a.get("code") or code, a.get("gloss") or to),
-                                        {"s_per_word": (t["ended"] - began) / max(1, _words(ss)), "at": time.time()})
+                    _pace_from_presses(a.get("code") or code, a.get("gloss") or to)
     got, tr = store_gloss(code, to, e)
     return {"ok": True, "state": state, "line": line, "done": done, "total": total, "left_say": left_say,
             "gloss": got, "translation": _with_mine(code, eid, to, tr)}
