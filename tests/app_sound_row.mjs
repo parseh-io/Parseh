@@ -10,13 +10,15 @@
        size and a Remove; Remove asks first, then takes it away, and the row is to get again.
    On the computer's Reading help page (app mode off) the same row with the real file, before and after.
 
-     CHROME_BIN=… PARSEH_PYTHON=… SOUND_LIST_DB=<a built fa.sounds.kaamel.db> deno run --allow-all tests/app_sound_row.mjs
+     CHROME_BIN=… PARSEH_PYTHON=… [SOUND_LIST_DB=<a built fa.sounds.kaamel.db>, else dict/'s own] deno run --allow-all tests/app_sound_row.mjs
      (SHOTS=<dir> for the pictures) */
 import { startDevice, ROOT, PY } from './lib/applaunch.mjs';
 import { check, until, sleep, skip, done } from './lib/check.mjs';
 
 const SHOTS = Deno.env.get('SHOTS') || '';
-const REAL = Deno.env.get('SOUND_LIST_DB') || '';
+// SOUND_LIST_DB, else the copy's own built list (both set-ups lay dict/fa.sounds.kaamel.db)
+const OWN = `${ROOT}/dict/fa.sounds.kaamel.db`;
+const REAL = Deno.env.get('SOUND_LIST_DB') || (() => { try { return Deno.statSync(OWN).isFile ? OWN : ''; } catch (_) { return ''; } })();
 const TMPD = Deno.env.get('TMPDIR') || '/tmp';
 async function waitFor(p, fn, arg, ms = 15000) {
   try { await p.waitForFunction(fn, arg, {timeout: ms}); return true; } catch (_) { return false; }
