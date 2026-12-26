@@ -402,8 +402,27 @@ def read_in(code, sent):
                 # the token as the analyzer's plain record (resolve.in_sentence takes it so), which copies cleanly
                 plain = analyzer.to_plain(r)["tokens"][list(r.tokens).index(t)]
                 return {"lemma": lemma, "upos": (w.upos if w else None) or ""}, None, plain
+            # READINGS AND NO CHOICE (a morphological analyzer without a tagger: Starlang's Turkish gave "Yüz kişi
+            # geldi." yüz as an adjective, a noun, a number and yüzmek as a verb, 12-26): said as it is
+            got = {}
+            for c in getattr(t, "candidates", None) or ():
+                if getattr(c, "lemma", None):
+                    got.setdefault(c.lemma, [])
+                    u = UPOS_WORDS.get(getattr(c, "upos", "") or "")
+                    if u and u not in got[c.lemma]:
+                        got[c.lemma].append(u)
+            if got:
+                said = ", ".join("%s (%s)" % (k, ", ".join(v)) if v else k for k, v in list(got.items())[:4])
+                return None, {"what": "unchosen", "why": "The sentence was not used: the analyzer gives readings of "
+                              "this word here, %s, and chooses none, so it is answered as typed alone." % said}, None
     return None, {"what": "unread", "why": "The sentence was not used: the analyzer did not read this word in it, "
                   "so it is answered as typed alone."}, None
+
+
+# a part of speech in words (the page's UPOS_WORD, lib/dictdoor.js)
+UPOS_WORDS = {"NOUN": "a noun", "PROPN": "a name", "VERB": "a verb", "AUX": "a verb", "ADJ": "an adjective",
+              "ADV": "an adverb", "PRON": "a pronoun", "ADP": "a preposition", "NUM": "a number", "DET": "a determiner",
+              "CCONJ": "a conjunction", "SCONJ": "a conjunction", "PART": "a particle", "INTJ": "an interjection"}
 
 
 def _of_variety(src, variety):

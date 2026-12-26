@@ -84,6 +84,22 @@ class WordWithItsSentence(unittest.TestCase):
         self.assertFalse(any(e.get("in_sentence") for g in r["groups"] for e in g["entries"]))
         self.assertGreater(self.search("it", "parti", "Domani tu parti presto.", 10)["sentence"]["marked"], 0)
 
+    def test_an_analyzer_that_gives_readings_and_chooses_none_says_so(self):
+        # driven 12-26: Starlang (Turkish) gave "Yüz kişi toplantıya geldi." five candidates (yüz ADJ, NOUN, NUM;
+        # yüzmek VERB) and no selection; the page said the analyzer "did not read this word"
+        import analyzer
+        from types import SimpleNamespace as N
+        cands = [N(lemma="yüz", upos="ADJ"), N(lemma="yüz", upos="NOUN"), N(lemma="yüz", upos="NUM"),
+                 N(lemma="yüzmek", upos="VERB")]
+        tok = N(start=0, end=3, words=(), selection=None, candidates=cands)
+        with mock.patch.object(analyzer, "available", lambda c: True), \
+                mock.patch.object(analyzer, "analyze", lambda c, t: N(tokens=(tok,))):
+            reading, why, token = dictdoor.read_in("tr", {"text": "Yüz kişi toplantıya geldi.", "at": 0, "len": 3})
+        self.assertIsNone(reading)
+        self.assertEqual(why["what"], "unchosen")
+        self.assertIn("yüz (an adjective, a noun, a number), yüzmek (a verb)", why["why"])
+        self.assertIn("chooses none", why["why"])
+
     def test_a_long_sentence_is_trimmed_around_the_word(self):
         s = "a " * 900 + "tu parti" + " b" * 900
         r = self.search("it", "parti", s, s.index("parti"))

@@ -164,7 +164,7 @@ your sentence". It shows the sentence with the pieces marked, and **Without the 
 ignored, and a malformed list drops the sentence silently. `pieces` is kept on the door's links like `s`.
 
 **The door checks the sentence** (`dictdoor.sentence`). `s` must hold `q` at `at`. If it does not, the door takes
-the first place `q` stands in `s`. If `q` is nowhere in `s`, the door drops the sentence without a word, answers as
+the first place `q` stands in `s`, else the first place it stands whatever its case ("Yüz kişi geldi." holds yüz). If `q` is nowhere in `s`, the door drops the sentence without a word, answers as
 typed alone, and takes `s` and `at` off the address. A longer sentence is trimmed to 600 code points around the word.
 
 **It reads the word in its sentence** with what the computer has (`dictdoor.read_in`): the language's analyzer
@@ -184,6 +184,13 @@ reader's panel uses.
   the search makes). It is shown first, marked, with the line *the analyzer reads it in your sentence as …*. Under the new lookup
   the resolver has usually reached it already through the token. The second ask is then not made.
 - **An answering section still comes first**, as without a sentence. The online dictionaries' section stays last.
+- **The reading is the analyzer's, and said so**: "The analyzer reads it in your sentence as …". An analyzer can be
+  wrong: UDPipe reads *Domani tu parti per Roma.* as parte, a verb. Where no entry has the reading (`sentence`'s
+  `marked`: 0), the line says "no entry here has that reading, so the entries stand as for the word alone", and
+  nothing moves.
+- **Readings and no choice**: a morphological analyzer without a tagger (Starlang's Turkish) gives the token's
+  candidates and selects none. The sentence is then not used, and the line names the readings: "the analyzer gives
+  readings of this word here, yüz (an adjective, a noun, a number), yüzmek (a verb), and chooses none".
 
 **No analyzer installed, or a language without one, or a device that holds none:** the sentence is shown, the answer
 is the typed-alone one, and the page says in one quiet line that the sentence was not used and why. On a computer
