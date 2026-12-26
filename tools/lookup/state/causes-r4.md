@@ -181,6 +181,8 @@ Scripts are in `~/.cache/parseh-a087-dict3/scripts/`. The Persian database befor
 - The noun/adj order of a lone plural (indonesios, ambulants) is the analyzer's guess: 7 better / 5 worse over five reads. No clear cause; left as is.
 
 ## M53, the French particle after a hyphen (the unanswered sample, seed 1236)
+
+**TAKEN OUT (12-26):** core's proof on French text found livre-ci → Livre, the proper-name entry, before the noun livre, where the row said nothing before; soir-là and gens-là were better. It reopens when a peeled stem keeps its own case, so a lower-case stem never takes a capitalised name entry: the lemma pick after a peel, core's code. The measures below stand as measured.
 - Cause: French "ce jour-là", "ce mois-ci" written as one token went unanswered (coup-là, jour-là in the sample).
   - These forms are frequent in the corpus: jour-là 5,433, moment-là 4,200, nuit-là, soir-là, gens-là.
 - Mend: two safe peel rows in lib/lang/fr.lookup.json, -là and -ci (class "particle"). A word written with the particle as its own entry stays itself, as written (celui-là, jusque-là, là-bas).

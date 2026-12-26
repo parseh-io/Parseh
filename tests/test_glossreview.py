@@ -256,6 +256,69 @@ class Book(_Store):
         self.assertEqual(got, {"lines": [], "whole": []})                           # no credit: not at all
 
 
+class Part(Book):
+    """A PART (the owner, 2026-12-26): the review counts, ranks and budgets inside the stretch asked, never outside;
+    one part at a time in the folder."""
+    def part(self, a, b, said=""):
+        return {"first": self.chunks[a][1]["n"], "last": self.chunks[b][1]["n"], "said": said}
+
+    def test_a_part_s_selection_never_names_a_chunk_outside_it(self):
+        whole = glossreview.select("book", self.d, count=50)
+        got = glossreview.select("book", self.d, count=50, part=self.part(0, 1))
+        ch = self.chunks
+        self.assertEqual({c["chunk"]["fa"] for c in got["chunks"]}, {ch[0][1]["fa"], ch[1][1]["fa"]})
+        self.assertEqual(got["doubtful"], 2)
+        lo, hi = ch[0][1]["n"], ch[1][1]["n"]
+        self.assertTrue(all(lo <= c["chunk"]["n"] <= hi for c in got["chunks"]))
+        # the part's sentences are read whole (the context), its own chunks alone counted
+        us = glossreview.units("book", self.d, self.part(0, 1))[0]
+        inside = [c for u in us for c in u["chunks"] if c["inside"]]
+        self.assertTrue(inside and all(lo <= c["n"] <= hi for c in inside))
+        self.assertEqual(got["glossed"], sum(1 for c in inside if c["vals"].get("en", "").strip()))
+        self.assertLessEqual(got["glossed"], hi - lo + 1, "the glossed chunks are the part's")
+        self.assertLess(got["glossed"], whole["glossed"])
+        self.assertLess(got["tokens"], whole["tokens"], "the tokens are the part's")
+        # the share is a share of the part
+        one = glossreview.select("book", self.d, share=0.5, part=self.part(0, 1))
+        self.assertEqual(len(one["chunks"]), min(2, max(1, round(one["glossed"] * 0.5))))
+        # a part holding none of the doubtful: nothing, and said so by prepare
+        self.assertEqual(glossreview.select("book", self.d, count=50, part=self.part(2, 2))["chunks"], [])
+        with self.assertRaises(glossreview.Refused):
+            glossreview.select("book", self.d, part={"first": 5, "last": 2})
+
+    def test_two_parts_in_turn(self):
+        r = glossreview.prepare("book", self.d, count=50, part=self.part(0, 1, "chapter 1"))
+        self.assertEqual(r["chunks"], 2)
+        md = open(os.path.join(r["folder"], "REVIEW.md"), encoding="utf-8").read()
+        self.assertIn("Part of the book asked: chapter 1 (chunks", md)
+        asked = [json.loads(l) for l in open(os.path.join(r["folder"], "chunks.jsonl"), encoding="utf-8")]
+        self.assertEqual({a["fa"] for a in asked}, {self.chunks[0][1]["fa"], self.chunks[1][1]["fa"]})
+        # another part while this one waits: refused in words, the first part's folder as it was
+        with self.assertRaises(glossreview.Refused) as e:
+            glossreview.prepare("book", self.d, count=50, part=self.part(4, 5, "chapter 2"), replace=True)
+        self.assertIn("chapter 1", str(e.exception))
+        self.assertIn("chapter 2", str(e.exception))
+        self.assertEqual(len(open(os.path.join(r["folder"], "chunks.jsonl"), encoding="utf-8").readlines()), 2)
+        # the same part again: allowed, as before
+        glossreview.prepare("book", self.d, count=50, part=self.part(0, 1, "chapter 1"))
+        # its answers taken in: the next part may be prepared, and the changes made stay listed
+        asked = [json.loads(l) for l in open(os.path.join(r["folder"], "chunks.jsonl"), encoding="utf-8")]
+        answers(self.S, [{"id": a["id"], "keep": True} for a in asked])
+        glossreview.take("book", self.d)
+        r2 = glossreview.prepare("book", self.d, count=50, part=self.part(4, 5, "chapter 2"))
+        asked2 = [json.loads(l) for l in open(os.path.join(r2["folder"], "chunks.jsonl"), encoding="utf-8")]
+        self.assertEqual({a["fa"] for a in asked2}, {self.chunks[4][1]["fa"], self.chunks[5][1]["fa"]})
+        self.assertEqual(glossreview.state("book", self.d)["asked_part"].split(" (")[0], "chapter 2")
+        # the first part's chunks, kept by the review, are never offered again
+        again = glossreview.select("book", self.d, count=50, part=self.part(0, 1))
+        self.assertEqual(again["chunks"], [])
+
+    def test_removing_the_folder_lets_another_part_in(self):
+        glossreview.prepare("book", self.d, count=50, part=self.part(0, 1))
+        glossreview.remove("book", self.d)
+        self.assertEqual(glossreview.prepare("book", self.d, count=50, part=self.part(4, 5))["chunks"], 2)
+
+
 class Video(_Store):
     def setUp(self):
         super().setUp()
@@ -305,6 +368,12 @@ class Text(_Store):
         texts.keep_sentence("it", "en", "Il cane abbaia.", {
             "chunks": [{"fa": "Il cane", "en": "the dog"}, {"fa": "abbaia.", "en": "barks"}], "by": "parseh"}, None)
 
+    def test_a_text_s_part_is_its_sentences(self):
+        self.assertEqual(glossreview.select("text", self.where, count=5, part={"first": 1, "last": 1})["chunks"], [])
+        got = glossreview.select("text", self.where, count=5, part={"first": 0, "last": 0})
+        self.assertEqual([c["chunk"]["fa"] for c in got["chunks"]], ["dorme."])
+        self.assertEqual(glossreview.part_said("text", {"first": 0, "last": 1}), "sentences 1 to 2")
+
     def test_a_text_round_trip_and_gloss_again_leaves_it(self):
         r = glossreview.prepare("text", self.where, count=5)
         self.assertEqual(r["chunks"], 1)
@@ -326,6 +395,81 @@ class Text(_Store):
         rec = texts.sentence("it", "en", "Il gatto dorme.")
         self.assertEqual(rec["chunks"][1]["en"], "is asleep")
         self.assertIn("doubt", rec["chunks"][1])
+
+
+class Entry(_Store):
+    """A DICTIONARY ENTRY at the Dictionary door (a0.8.7, the coordinator's order of 12-26): its texts glossed into the
+    sentence store under "dictionary:<entry id>" are a surface like a text's -- the folder, the way back, take back."""
+    def setUp(self):
+        super().setUp()
+        import dictdoor
+        import dictdoor_harness
+        import lookup
+        p = mock.patch.object(texts, "STORE", os.path.join(self.td, "texts"))
+        p.start()
+        self.addCleanup(p.stop)
+        dictdoor_harness.fixture(os.path.join(self.td, "dict"))
+        for mod, name, val in ((lookup, "DICT_DIR", os.path.join(self.td, "dict")),
+                               (dictdoor, "STORE", os.path.join(self.td, "kept"))):
+            q = mock.patch.object(mod, name, val)
+            q.start()
+            self.addCleanup(q.stop)
+        self.eid = next(g for g in dictdoor.search("it", "casa")["groups"] if g["source"] == "it.wiktionary")["entries"][0]["id"]
+        self.where = "it/en/%s" % self.eid
+        d = D.doubt(silent=True)
+        texts.keep_sentence("it", "en", "Edificio destinato ad abitazione.", {
+            "chunks": [{"fa": "Edificio", "en": "building"}, {"fa": "destinato ad abitazione.", "en": "for a dwelling",
+                                                              "doubt": d}],
+            "by": "parseh", "made": {"levels": ["dictionary"]}}, "dictionary:%s" % self.eid)
+        texts.keep_sentence("it", "en", "Torno a casa.", {
+            "chunks": [{"fa": "Torno", "en": "I go back"}, {"fa": "a casa.", "en": "home"}], "by": "parseh"},
+            "dictionary:%s" % self.eid)
+
+    def test_an_entry_round_trip(self):
+        r = glossreview.prepare("entry", self.where, count=5)
+        self.assertEqual(r["chunks"], 1)
+        line = json.loads(open(os.path.join(r["folder"], "chunks.jsonl"), encoding="utf-8").readline())
+        self.assertEqual(line["fa"], "destinato ad abitazione.")
+        answers(("entry", self.where), [{"id": line["id"], "fa": "destinato ad abitazione.", "en": "meant to be lived in",
+                                         "class": "free"}])
+        got = glossreview.take("entry", self.where)
+        self.assertEqual(len(got["changed"]), 1, got)
+        rec = texts.sentence("it", "en", "Edificio destinato ad abitazione.")
+        self.assertEqual(rec["chunks"][1]["en"], "meant to be lived in")
+        self.assertEqual(rec["chunks"][1]["reviewed"]["outcome"], "changed")
+        self.assertEqual(glossreview.select("entry", self.where, count=5)["chunks"], [])
+        self.assertEqual([x["n"] for x in glossreview.state("entry", self.where)["applied"]], [1])
+        glossreview.take_back("entry", self.where, got["changed"][0]["n"])
+        rec = texts.sentence("it", "en", "Edificio destinato ad abitazione.")
+        self.assertEqual(rec["chunks"][1]["en"], "for a dwelling")
+        self.assertIn("doubt", rec["chunks"][1])
+
+    def test_an_entry_is_one_more_surface_of_the_part(self):
+        # the merge with pages' part (12-26): an entry's part is a stretch of its sentences, counted from 0, as a text's
+        import dictdoor
+        sents = glossreview._entry_sentences(self.where)[2]
+        k = sents.index("Edificio destinato ad abitazione.")
+        self.assertEqual(glossreview.select("entry", self.where, count=5, part={"first": k, "last": k})["doubtful"], 1)
+        other = 0 if k else 1
+        self.assertEqual(glossreview.select("entry", self.where, count=5, part={"first": other, "last": other})["doubtful"], 0)
+        self.assertEqual(glossreview.part_said("entry", None), "the whole entry")
+        self.assertEqual(glossreview.part_said("entry", {"first": 0, "last": 1}), "sentences 1 to 2")
+        r = glossreview.prepare("entry", self.where, count=5, part={"first": k, "last": k, "said": "the first sense"})
+        self.assertIn("Part of the entry asked: the first sense", open(os.path.join(r["folder"], "REVIEW.md"), encoding="utf-8").read())
+        self.assertEqual(glossreview.state("entry", self.where)["asked_part"], "the first sense (sentence %d)" % (k + 1))
+        self.assertIn("recorded", glossreview.line_said("entry", self.where))
+
+    def test_on_a_device_the_button_is_drawn_and_its_dialog_says_the_computer(self):
+        # as a book's and a video's pages: the button from the records sync brought, the dialog the server's words
+        import dictdoor
+        with mock.patch.object(dictdoor, "on_device", lambda: True):
+            self.assertEqual(dictdoor.review_state("it", "en", self.eid)["chunks"], 1)
+
+    def test_an_entry_of_a_dictionary_never_derived_from_is_not_reviewed(self):
+        import owndict
+        with mock.patch.object(owndict, "whole_only", return_value=True):
+            with self.assertRaises(glossreview.Refused):
+                glossreview.prepare("entry", self.where, count=5)
 
 
 class StoredDoubt(unittest.TestCase):

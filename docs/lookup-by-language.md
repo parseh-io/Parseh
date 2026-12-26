@@ -5,7 +5,7 @@
 - **The established one** is owndict's own reader. It finds the word as written, its fold, its redirect, and its form rows.
 - **The new one** is `lib/resolve.py`. It also finds spelling variants, the bilingual dictionary's form rows, the analyzer's lemma, and the affix rules' peel, which is its one guess.
 
-In a0.8.7, French, German and Italian are on the new one by default; every other language is on the established one. A person may choose either one per language:
+In a0.8.7, French, Catalan, Italian and German are on the new one by default; Turkish is on it only where its analyzer is installed (its row says "with analyzer"); Spanish, Persian, Arabic, Hindi, Chinese and Japanese are on the established one. A person may choose either one per language:
 
 - on a computer, in Settings → Reading help, on the language's card: "Dictionary lookup for ‹language›";
 - on another device, in Settings → Languages.

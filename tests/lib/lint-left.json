@@ -1,5 +1,6 @@
 {
  "_what": "The browser suites LEFT on their old parts in a0.8.7 (the tests rework, B5): each does not move onto tests/lib/check.mjs and tests/lib/server.mjs mechanically, and the owner's decision 1 is that the suites are not rebuilt in this release. tests/lib/browserlint.py does not lint them; each line says why. Moving them is a0.8.8's.",
+ "add_part_pages": "written in a0.8.7 in a lane without the toolbox (placed with claude/a087-integration 1d560f8f); to move (the coordinator, 12-26: after the suites in lane 2's hands, before the three largest)",
  "app_add": "not reached in a0.8.7",
  "app_back_home": "not reached in a0.8.7",
  "app_changed_notice": "not reached in a0.8.7",
@@ -15,8 +16,17 @@
  "app_takebar": "18 unexplained settle sleeps between gestures, each needing its own thing to wait for, and an own until whose timeout is used as a value: a redesign of its waits",
  "app_words_ui_review": "moved, it was red where its old self is green: the Reset this pair… tap timed out in one form (the page still drawing itself); not mended in a0.8.7",
  "chatbot_round_trip": "moved (c941de46), red on the PAGE's fault, reported to the coordinator 12-26: on the phone the activity pill's \"Done: Preparing the prompt for a video\" (lib/activity.js:76 FLASH_MS 3 s, fixed at the bottom right :830, taking taps :836) covers the add flow's Next button at (303, 787), so a tap on Next in those 3 s lands on the pill",
+ "cloud_reach": "written in a0.8.7 in a lane without the toolbox (placed with claude/a087-integration 1d560f8f); to move (the coordinator, 12-26: after the suites in lane 2's hands, before the three largest)",
  "decks": "moved, it was red where its old self is green: the hub's Decks door never said '0 decks' after the Persian chip in the end-to-end part (serve.py through the launcher); not mended in a0.8.7",
+ "dictdoor_cards": "written in a0.8.7 in a lane without the toolbox (placed with claude/a087-integration 1d560f8f); to move (the coordinator, 12-26: after the suites in lane 2's hands, before the three largest)",
+ "dictdoor_sentence": "written in a0.8.7 in a lane without the toolbox (placed with claude/a087-integration 1d560f8f); to move (the coordinator, 12-26: after the suites in lane 2's hands, before the three largest)",
+ "dictlink_old_reader": "written in a0.8.7 in a lane without the toolbox (placed with claude/a087-integration 1d560f8f); to move (the coordinator, 12-26: after the suites in lane 2's hands, before the three largest)",
  "gear_reader": "its own reasoned waits: after each load and after a rename (2.2 s) it waits for the person's keys to go to and come back from the computer (/__prefs), a state it cannot read on the page",
+ "install_card_pages": "written in a0.8.7 in a lane without the toolbox (placed with claude/a087-integration 1d560f8f); to move (the coordinator, 12-26: after the suites in lane 2's hands, before the three largest)",
+ "lookup_rule_pages": "written in a0.8.7 in a lane without the toolbox (placed with claude/a087-integration 1d560f8f); to move (the coordinator, 12-26: after the suites in lane 2's hands, before the three largest)",
  "mobile_pages": "stops and restarts the hub on the SAME port (the phone's pages and service worker keep the origin): the launcher binds a new port each start",
- "phone_clouds": "moved (9530dc0c, lint 0) but STOPPED: red at 'room enough between the pinned video and a short sheet' (word 408-427, sheet top 311, ceiling 308: covered, not clear), and its old form at af38df86 is red at the same check with the same numbers; the English entry for 'The market' is now 533 px tall (a 'The: not found' hit and the definitions note), leaving no room above it -- the page's, for the lane to rule on"
+ "phone_clouds": "moved (9530dc0c, lint 0) but STOPPED: red at 'room enough between the pinned video and a short sheet' (word 408-427, sheet top 311, ceiling 308: covered, not clear), and its old form at af38df86 is red at the same check with the same numbers; the English entry for 'The market' is now 533 px tall (a 'The: not found' hit and the definitions note), leaving no room above it -- the page's, for the lane to rule on",
+ "reading_help_steady": "written in a0.8.7 in a lane without the toolbox (placed with claude/a087-integration 1d560f8f); to move (the coordinator, 12-26: after the suites in lane 2's hands, before the three largest)",
+ "review_part_pages": "written in a0.8.7 in a lane without the toolbox (placed with claude/a087-integration 1d560f8f); to move (the coordinator, 12-26: after the suites in lane 2's hands, before the three largest)",
+ "texts_dictlink": "written in a0.8.7 in a lane without the toolbox (placed with claude/a087-integration 1d560f8f); to move (the coordinator, 12-26: after the suites in lane 2's hands, before the three largest)"
 }

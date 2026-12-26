@@ -144,6 +144,60 @@ class TheAddress(unittest.TestCase):
         self.assertEqual(read(msa), ("/dictionary/ar/", {"q": "البيت", "s": s, "at": str(at)}), "no variety: none said")
 
 
+class ACompound(unittest.TestCase):
+    """An entry of several words (lookup.in_context's compounds): q its headword, s the sentence, pieces=<at>:<len>,...
+    in code points of s as sent, and no at (the coordinator's contract, 12-26)."""
+    def test_one_piece(self):
+        s = "هیچ جای دنیا"
+        (href,) = run([{"code": "fa", "word": "هیچ‌جا", "sentence": s, "pieces": [[0, 7]]}])
+        _, q = read(href)
+        self.assertEqual(q, {"q": "هیچ‌جا", "s": s, "pieces": "0:7"}, "a headword with a ZWNJ, as the dictionary heads it")
+
+    def test_two_pieces_apart(self):
+        s = "Ich rufe dich morgen an."
+        (href,) = run([{"code": "de", "word": "anrufen", "sentence": s, "pieces": [[4, 4], [21, 2]]}])
+        path, q = read(href)
+        self.assertEqual(path, "/dictionary/de/")
+        self.assertEqual(q, {"q": "anrufen", "s": s, "pieces": "4:4,21:2"})
+        self.assertEqual([s[4:8], s[21:23]], ["rufe", "an"])
+
+    def test_code_points_not_utf16(self):
+        s = "\U0001F600 تماس گرفتم"
+        (href,) = run([{"code": "fa", "word": "تماس گرفتن", "sentence": s, "pieces": [[2, 4], [7, 5]]}])
+        _, q = read(href)
+        self.assertEqual(q["pieces"], "2:4,7:5")
+        self.assertEqual([q["s"][2:6], q["s"][7:12]], ["تماس", "گرفتم"])
+
+    def test_a_long_sentence_trimmed_keeps_every_piece(self):
+        s = ("word " * 150) + "Ich rufe dich an. " + ("more " * 150)
+        a1, a2 = s.index("rufe"), s.index("an.")
+        (href,) = run([{"code": "de", "word": "anrufen", "sentence": s, "pieces": [[a1, 4], [a2, 2]]}])
+        _, q = read(href)
+        self.assertLessEqual(len(q["s"]), 600)
+        ps = [tuple(int(x) for x in p.split(":")) for p in q["pieces"].split(",")]
+        self.assertEqual([q["s"][a:a + n] for a, n in ps], ["rufe", "an"], "the pieces inside the part sent, moved with it")
+        self.assertNotIn("at", q)
+
+    def test_pieces_spanning_more_than_600_send_no_sentence(self):
+        s = "Ich rufe " + ("dich " * 130) + "an."
+        (href,) = run([{"code": "de", "word": "anrufen", "sentence": s, "pieces": [[4, 4], [s.index("an."), 2]]}])
+        self.assertEqual(read(href)[1], {"q": "anrufen"})
+
+    def test_the_door_s_malformed_lists_never_sent(self):
+        s = "Ich rufe dich morgen an."
+        for ps in ([[4, 4], [6, 2]], [[21, 2], [4, 4]], [[4, 4], [23, 5]], [["a", 4]], [[4, 0]], [[i, 1] for i in range(0, 18, 2)],
+                   [[4.5, 2]], [[-1, 2]]):
+            (href,) = run([{"code": "de", "word": "anrufen", "sentence": s, "pieces": ps}])
+            self.assertEqual(read(href)[1], {"q": "anrufen"}, ps)
+
+    def test_bad_pieces_send_no_sentence(self):
+        s = "Ich rufe dich an."
+        got = run([{"code": "de", "word": "anrufen", "sentence": s, "pieces": [[10, 2], [4, 4]]},
+                   {"code": "de", "word": "anrufen", "sentence": s, "pieces": [[4, 40]]}])
+        for href in got:
+            self.assertEqual(read(href)[1], {"q": "anrufen"}, "out of order or past the end: the headword alone")
+
+
 class ThePanels(unittest.TestCase):
     """Every panel makes the control through lib/dictlink.js's one piece, never a copy of its own."""
 
@@ -160,10 +214,27 @@ class ThePanels(unittest.TestCase):
                 self.assertIn("variety: (j.corpus_variety || {}).key", f.read(), p)
 
     def test_the_reader_the_player_and_the_words_door(self):
-        for rel in ("lib/tex2html.py", "youtube/lib/player.js", "lib/words.js", "lib/wordsafter.js"):
+        for rel in ("lib/tex2html.py", "youtube/lib/player.js", "lib/words.js", "lib/wordsafter.js", "lib/texts.js"):
             src = _src(rel)
             self.assertIn("window.ParsehDictLink", src, rel + " makes the control through window.ParsehDictLink")
             self.assertNotIn("/dictionary/' + ", src, rel + " builds no address itself")
+
+    def test_a_compound_row_has_its_own_control_with_its_pieces(self):
+        # the readers' compound rows (dcpd) and the Words cloud's compounds: the headword and pieces, never an at
+        for rel in ("lib/tex2html.py", "youtube/lib/player.js"):
+            src = _src(rel)
+            i = src.index("classList.add('dcpd')" if rel.endswith(".py") else "'<div class=\"dw dcpd\">'")
+            self.assertIn("pieces: c.pieces", src[i:i + 900], rel)
+        words = _src("lib/words.js")
+        self.assertIn("function cardWordLink", words)
+        self.assertIn("pieces: lit.slice()", words, "the dictionary's compound around the word")
+        self.assertIn("pieces: ms.map(function (m) { return cpSpan(sv.text, m); })", words, "the card's own word, its marks")
+
+    def test_a_text_s_chunk_sheet_has_the_control(self):
+        src = _src("lib/texts.js")
+        i = src.index("function chunkSheet")
+        self.assertIn("ParsehDictLink.el({code: t.code, word: c.fa", src[i:])
+        self.assertIn("<script src=\"/lib/parseh.js\"></script>", _src("lib/textspage.py"), "parseh.js loads dictlink.js beside it")
 
     def test_the_control_says_what_it_does(self):
         self.assertIn("var DL_TEXT = 'Open in the Dictionary';", _src("lib/dictlink.js"))

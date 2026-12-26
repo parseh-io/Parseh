@@ -168,6 +168,45 @@ def _bilingual_sources(code):
     return out
 
 
+# THE WRITTEN DATABASE AS A DICTIONARY OF ITS OWN (lane written-use, the owner 2026-12-26: "words must use the
+# database ... it's additional dictionary entries no?"): for every language with a shipped data/written/<code>-en
+# file, one more source, format "written", key "written", compiled into this file's schema in memory by
+# lib/writtensource.py and credited as what it is (data/written/source.json).  ONLY a caller that says written=True
+# gets it (sources, entries, units, starting, entry of its ids): the Dictionary door, the word panel and Vocabulary,
+# the Words door's pack builder.  Every other caller -- the glossing engine above all -- sees the sources exactly as
+# before; the engine's own use of the file is lib/written.py's WRITTEN_ENTRIES, a separate switch, off.
+# within a call that asks for the written database's own part (entries, starting, units with written=True): every
+# other source is left out, so its part is read once, by itself, and the others' as without the flag
+_ONLY_WRITTEN = contextvars.ContextVar("owndict_only_written", default=False)
+
+
+@contextlib.contextmanager
+def _written_alone():
+    tok = _ONLY_WRITTEN.set(True)
+    try:
+        yield
+    finally:
+        _ONLY_WRITTEN.reset(tok)
+
+
+def _written_sources(code):
+    import writtensource
+    x = writtensource.source(code)
+    return [x] if x else []
+
+
+def _is_written(x):
+    return (x or {}).get("format") == "written"
+
+
+def _source_conn(code, x):
+    """The connection of one source: the written one compiled in memory, any other its file's."""
+    if _is_written(x):
+        import writtensource
+        return writtensource.connection(code)
+    return _conn(path_for("%s.%s" % (code, x["key"])))
+
+
 def _bilingual_path(f):
     """The bilingual dictionary's own file, where Reading help keeps it (lib/lookup.py's DICT_DIR): dict/fa.db, a
     variety's dict/ar.egy.db.  The same folder as the own sources' in Parseh; a tool may point them apart."""
@@ -175,13 +214,16 @@ def _bilingual_path(f):
     return os.path.join(lookup.DICT_DIR, "%s.db" % f)
 
 
-def _all(code, bilingual=None):
+def _all(code, bilingual=None, written=None):
     """Every source of `code`: those it declares, then the bilingual dictionary where it is the language's own; with
-    bilingual (or within a call that said bilingual=True), the bilingual dictionary of any other language too."""
+    bilingual (or within a call that said bilingual=True), the bilingual dictionary of any other language too; with
+    written, the written database last; within _written_alone, the written database alone."""
     if bilingual is None:
         bilingual = _WITH_BILINGUAL.get()
+    if _ONLY_WRITTEN.get():
+        return _written_sources(code)
     return _declared(code) + ([_BILINGUAL_OWN[code]] if code in _BILINGUAL_OWN else []) + \
-        (_bilingual_sources(code) if bilingual else [])
+        (_bilingual_sources(code) if bilingual else []) + (_written_sources(code) if written else [])
 
 
 def fetched(code):
@@ -189,19 +231,21 @@ def fetched(code):
     return [x for x in sources(code) if x.get("format") != "bilingual"]
 
 
-def sources(code, bilingual=False):
+def sources(code, bilingual=False, written=False):
     """The dictionaries in its own language `code` can have, as declared ([] for a language with none yet), each
     with the contract's {"id" ("fa.wiktionary"), "name", "licence", "url", "pages", "entries", "yield"} -- pages,
     entries and yield those of the installed file (0, 0, {} where it is not here) -- beside what lib/languages.json
     declares of it ("key", "format", "revision", "credit", ...).  bilingual: the language's bilingual dictionary
-    too, as the door shows it (_bilingual_sources)."""
+    too, as the door shows it (_bilingual_sources); written: the written database too (_written_sources)."""
     out = []
-    for x in (_all(code, True) if bilingual else _all(code)):
+    for x in _all(code, True if bilingual else None, True if written else None):
         y = dict(x, id="%s.%s" % (code, x["key"]), licence=(x.get("credit") or {}).get("licence", ""),
                  url=x.get("url") or (x.get("credit") or {}).get("home", ""), pages=0, entries=0)
         y["yield"] = {}
-        c = _conn(path_for(y["id"]))
-        if c is not None and x.get("format") == "bilingual":
+        c = _source_conn(code, x)
+        if c is not None and _is_written(x):
+            y["entries"] = y["pages"] = int(dict(c.execute("SELECT key, value FROM meta")).get("entries") or 0)
+        elif c is not None and x.get("format") == "bilingual":
             y["entries"] = y["pages"] = int(dict(c.execute("SELECT key, value FROM meta")).get("entries") or 0)
         elif c is not None:
             meta = dict(c.execute("SELECT key, value FROM meta"))
@@ -220,7 +264,7 @@ def declared(key):
     """(the language's code, its source) for a page key "fa.wiktionary" -- or "fa", its first source -- or
     (code, None)."""
     code, _, name = (key or "").partition(".")
-    for x in (_all(code, True) if name.startswith("bilingual") else _all(code)):
+    for x in _all(code, True if name.startswith("bilingual") else None, True if name == "written" else None):
         if not name or x["key"] == name:
             return code, x
     return code, None
@@ -256,6 +300,8 @@ def path_for(key):
     code, x = declared(key)
     if (x or {}).get("format") == "bilingual":
         return _bilingual_path(x.get("file") or code)
+    if _is_written(x):
+        return x.get("file") or ""
     return os.path.join(_dict_dir(), "%s.own.%s.db" % (code, (x or {}).get("key", "")))
 
 
@@ -276,8 +322,8 @@ def _download(key):
 
 
 def installed(key):
-    if (declared(key)[1] or {}).get("format") == "bilingual":
-        return True                      # fetched as the dictionary, on its row: nothing of its own to get
+    if (declared(key)[1] or {}).get("format") in ("bilingual", "written"):
+        return True                      # fetched as the dictionary, on its row, or shipped: nothing of its own to get
     return os.path.isfile(path_for(key))
 
 
@@ -462,7 +508,8 @@ class Writer:
             self.c.execute("INSERT INTO redirect VALUES (?,?,?)", (page, fold(page, self.code), target))
             self.count["redirects"] += 1
 
-    def close(self, meta):
+    def close(self, meta, keep=False):
+        """Finish the file; keep: an in-memory one (lib/writtensource.py) is left open, unvacuumed, and returned."""
         self.c.execute("INSERT INTO form SELECT form, folded, lemma, json_group_array(tag) FILTER (WHERE tag != '') "
                        "FROM (SELECT DISTINCT form, folded, lemma, tag FROM form_raw) GROUP BY folded, lemma, form")
         self.c.execute("DROP TABLE form_raw")
@@ -473,6 +520,8 @@ class Writer:
         for k, v in dict(meta, **{k: str(v) for k, v in self.count.items()}).items():
             self.c.execute("INSERT OR REPLACE INTO meta VALUES (?, ?)", (k, str(v)))
         self.c.commit()
+        if keep:
+            return self.c
         self.c.execute("VACUUM")
         self.c.close()
 
@@ -1150,7 +1199,8 @@ def _entry(c, row, code, x):
     return {"id": _id(code, x, eid), "source": "%s.%s" % (code, x["key"]), "source_name": x.get("name") or x["key"],
             "headword": word, "pron": sound, "prons": prons, "hint": hint, "pos": pos, "kind": kind,
             "under": _under(c, code, x, eid, folded, kind), "labels": tags(json.loads(labels)), "page": page,
-            "senses": senses, "related": related}
+            "senses": senses, "related": related, **({"explained_in": x["explained_in"]} if x.get("explained_in")
+                                                     else {})}
 
 
 _PRONS = {}
@@ -1176,11 +1226,12 @@ def _prons(c, eid):
     return list(got[2].get(eid, ()))
 
 
-def _open(code, bilingual=None):
-    """[(source, connection)] of every installed source of `code`, in the order declared (bilingual as in _all)."""
+def _open(code, bilingual=None, written=None):
+    """[(source, connection)] of every installed source of `code`, in the order declared (bilingual, written as in
+    _all)."""
     out = []
-    for x in (_all(code) if bilingual is None else _all(code, bilingual)):
-        c = _conn(path_for("%s.%s" % (code, x["key"])))
+    for x in _all(code, bilingual, written):
+        c = _source_conn(code, x)
         if c is not None:
             out.append((x, c))
     return out
@@ -1308,18 +1359,32 @@ def _usual_order(es, word):
     return out
 
 
-def entries(code, word, *, via_forms=True, usual_first=False, quoted=False, token=None, bilingual=False):
+def entries(code, word, *, via_forms=True, usual_first=False, quoted=False, token=None, bilingual=False,
+            written=False):
     """See _entries_of; bilingual: the language's bilingual dictionary as one more source, after the declared ones
-    (the Dictionary door's alone), its entries in its source's place, ids "<code>.bilingual:<row>"."""
+    (the Dictionary door's alone), its entries in its source's place, ids "<code>.bilingual:<row>"; written: the
+    written database after those, ids "<code>.written:<row>" (_written_sources)."""
     own = _entries_of(code, word, via_forms=via_forms, usual_first=usual_first, quoted=quoted, token=token)
-    if not bilingual:
-        return own
+    if bilingual:
+        own = own + _bilingual_entries(code, word, via_forms, usual_first, quoted, token)
+    if written:
+        # the others exactly as without the flag, then the written database's, found by the same resolver
+        with _written_alone():
+            own = own + _entries_of(code, word, via_forms=via_forms, usual_first=usual_first, quoted=quoted,
+                                    token=token)
+    return own
+
+
+def _written_id(code):
+    return "%s.written" % code
+
+
+def _bilingual_entries(code, word, via_forms, usual_first, quoted, token):
     # the declared sources' entries exactly as without the flag (an order made over the whole list would move them),
     # then the bilingual dictionary's, found by the same resolver with it among the sources
     with _bilingual_too(True):
-        bil = [e for e in _entries_of(code, word, via_forms=via_forms, usual_first=usual_first, quoted=quoted,
-                                      token=token) if _is_bilingual_door_source(code, e.get("source"))]
-    return own + bil
+        return [e for e in _entries_of(code, word, via_forms=via_forms, usual_first=usual_first, quoted=quoted,
+                                       token=token) if _is_bilingual_door_source(code, e.get("source"))]
 
 
 def _is_bilingual_door_source(code, src):
@@ -1454,7 +1519,7 @@ def entry(code, eid, *, usual_first=False):
     c_, _, key = src.partition(".")
     if not row.isdigit() or c_ not in (code, code.split("-")[0]):
         return None
-    for x, c in _open(c_, key.startswith("bilingual") or None):
+    for x, c in _open(c_, key.startswith("bilingual") or None, key == "written" or None):
         if x["key"] == key and x.get("format") == "bilingual":
             r = c.execute("SELECT %s FROM entry WHERE id = ?" % _BI_COLS, (int(row),)).fetchone()
             return dict(_bi_entry(c, r, c_, x), via="") if r else None
@@ -1491,15 +1556,18 @@ def multiword(code):
             yield _id(code, x, eid), word, kind
 
 
-def starting(code, text, limit=20, bilingual=False):
-    """See _starting_of; bilingual as in entries."""
+def starting(code, text, limit=20, bilingual=False, written=False):
+    """See _starting_of; bilingual, written as in entries."""
     own = _starting_of(code, text, limit)
-    if not bilingual:
-        return own
-    # the declared sources' headwords as without the flag, then the bilingual dictionary's (at most `limit`)
-    with _bilingual_too(True):
-        return own + [x for x in _starting_of(code, text, limit * 2 + len(own))
-                      if _is_bilingual_door_source(code, x.get("source"))][:limit]
+    if bilingual:
+        # the declared sources' headwords as without the flag, then the bilingual dictionary's (at most `limit`)
+        with _bilingual_too(True):
+            own = own + [x for x in _starting_of(code, text, limit * 2 + len(own))
+                         if _is_bilingual_door_source(code, x.get("source"))][:limit]
+    if written:
+        with _written_alone():
+            own = own + _starting_of(code, text, limit)
+    return own
 
 
 def _starting_of(code, text, limit=20):
@@ -1534,11 +1602,16 @@ def _starting_of(code, text, limit=20):
     return [t[4] for t in got[:limit]]
 
 
-def units(code, word, bilingual=False):
+def units(code, word, bilingual=False, written=False):
     """See _units_of; bilingual as in entries (the bilingual dictionary's file has no index of words: it adds
-    nothing here, multiword() lists its entries of several words)."""
+    nothing here, multiword() lists its entries of several words); written as in entries: its units after the
+    others'."""
     with _bilingual_too(bilingual):
-        return _units_of(code, word)
+        own = _units_of(code, word)
+    if written:
+        with _written_alone():
+            own = own + _units_of(code, word)
+    return own
 
 
 def _units_of(code, word):
@@ -1633,7 +1706,7 @@ def about(key):
     out = {"have": False, "available": True, "name": x.get("name") or x["key"], "what": x.get("what") or "",
            "key": "%s.%s" % (code, x["key"]), "download": x.get("size") or 0}
     p = path_for(key)
-    c = _conn(p)
+    c = _source_conn(code, x) if _is_written(x) else _conn(p)
     if c is None:
         return out
     meta = dict(c.execute("SELECT key, value FROM meta").fetchall())

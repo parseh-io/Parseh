@@ -1,0 +1,120 @@
+---
+title: The Dictionary door
+linkTitle: Dictionary door
+weight: 2
+description: The Dictionary door on the home page — every dictionary installed for a language, searched each in its own right; an entry translated and glossed by Parseh on request; a word opened with its sentence, read as the sentence reads it; and online dictionaries, asked only when you press.
+---
+
+The **Dictionary** door on the home page opens the dictionaries this
+computer holds, one language at a time. Type a word and press **Find**.
+Each dictionary answers in a section of its own, under its own name and
+credit. The sections that have an entry for the word come first, and
+**Open** in an online dictionary comes last.
+
+## A word with its sentence
+
+A word you open from a text arrives with its sentence. The sentence stands
+under the search box with the word marked, so the door can tell *tu parti*
+("you leave") from *le parti* ("the parts").
+
+- **The reading in your sentence.** Where the computer has the language's
+  [linguistic analyzer](linguistic-analysis.md), the analyzer reads the word
+  in its sentence. The line under the sentence says what the analyzer read
+  the word as, and an analyzer can be wrong. In every dictionary's section,
+  the entries of that reading come first, marked **the reading in your
+  sentence**. Every other entry stays below them, so nothing is taken away.
+  Where no entry has that reading, the line says so and nothing moves.
+- **A word the sentence explains.** When the analyzer reads the word as one
+  that the word alone does not reach, that entry is shown first, with *the
+  analyzer reads it in your sentence as …*.
+- **No analyzer here.** The sentence is still shown, the answer is the one
+  for the word alone, and one line says why the sentence was not used. On a
+  computer, that line links to **Linguistic analysis…**, where the analyzer
+  is fetched.
+- **Without the sentence.** This button beside the sentence reads the word
+  as if you had typed it alone. Typing a new word in the box does the same.
+- **Back to your sentence.** An entry page you open from such a search
+  starts with **Back to … in your sentence**.
+
+Nothing of the sentence leaves your computer. An online dictionary, such
+as Dehkhoda, is opened with the word alone.
+
+## Translating and glossing an entry
+
+Every entry has two buttons, each with a job of its own. You find them on
+the entry's page and on its card in the results. A card works on the sense
+it shows, and **All 56 senses** (or however many there are) opens the whole
+entry. What you do on a card is shown on the entry's page, and the other
+way round.
+
+![The Persian Wiktionary's کتاب on the result page, its first sense translated and glossed by Parseh in place, with All 3 senses beside the two buttons](shots/dictionary-door-card.png)
+
+- **Translate.** Each definition and example is translated by a translator
+  installed for the pair, and shown under the original as a machine's
+  translation, with the translator's name. Each text is translated from the
+  language it is written in. The English definitions of the
+  English–Persian dictionary are translated from English, or not at all
+  when you read English. Where no translator is installed, the button says
+  so and leads to [Reading help](reading-help.md).
+- **Gloss with Parseh.** Each definition and example is glossed by
+  [Parseh's own engine](../books/glossing-with-parseh.md), chunk by chunk,
+  as a book is. Nothing is glossed before you press. A gloss is kept, and
+  **Gloss again** appears where what is installed now would do better.
+- **The citations too.** Some dictionaries open each sense with a short
+  run of synonyms, then quote poets. Translate and Gloss with Parseh work
+  on the runs first. **The citations too** adds the quotations when you
+  want them.
+- **The time, before it starts.** A long entry takes a while: Parseh
+  glosses a sentence in a few seconds. Before a long press the page says
+  how long it will take on this computer and asks you to **Start**; the
+  sentences glossed already are not counted, and it says how many. While
+  it runs it counts the sentences and says the time left. **Stop** keeps
+  what is done, and the next press goes on from there.
+- **Word by word.** A gloss made before this computer had both of its
+  translators says it was glossed word by word from the dictionaries and
+  may be hard to follow, and offers **Gloss again**.
+- **On another device.** A device with no translator for the pair offers
+  **Send to** a paired computer: the translations come back to the page.
+  **Gloss with Parseh** always sends the work to a paired computer, and the
+  glosses arrive with the next sync. **Settings → Devices** pairs a computer
+  and turns on the sending of jobs.
+
+## Have an LLM review it
+
+Where Parseh was not sure of some of an entry's gloss, its page offers
+**Have an LLM review it**. The dialog is the one a book, a video and a short
+text have. Parseh prepares a folder of the doubtful passages for an AI
+assistant of yours, and never starts the assistant itself. When the
+assistant has written its answers, **Take the answers in** checks each and
+lists every change it made, each with **Take back**. It is done on the
+computer: on another device the dialog says so. An entry of a dictionary
+that may only be shown whole (the Chinese Ministry's) is never reviewed.
+
+## Written entries (AI model)
+
+For Arabic, Persian, Hindi, Japanese and Turkish, the door has one more
+section after the English Wiktionary's: **Written entries (AI model)**.
+Its entries were written for Parseh by an AI model and checked by a
+second one, for words, phrases and compound verbs whose meaning the other
+dictionaries lack. It is not a published dictionary, and its section says
+so in full.
+
+- **Explained in English.** Its meanings are in English, so you read them
+  as written, and they are translated and glossed from English when you
+  read another language.
+- **A person's translation.** Its example sentences come from published
+  collections, each with a person's translation. The line under each
+  example names the collection.
+- **Its own page.** Each entry opens on its own page, with Translate and
+  Gloss with Parseh, as any entry.
+
+## Online dictionaries
+
+The switch **Look words up in online dictionaries**, on the door's home
+page, is on unless you turn it off. Each online dictionary of the language
+is then a section of its own, after the installed ones. Nothing is asked
+before you press **Look up … in …** (the word and the dictionary), and what came back is kept on this
+computer, with the day it was asked. Persian's
+[Dehkhoda](../videos/firefox-link.md#dehkhoda-pages-for-the-dictionary-door)
+is read in your own browser, through the Parseh link extension. Off, no
+online section is shown, and nothing leaves your computer.

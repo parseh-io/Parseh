@@ -17,9 +17,16 @@ An entry is shown as the dictionary has it. Three controls, each its own button,
   original, marked as a machine's translation with the translator's credit.
 - **Gloss with Parseh.** Each definition and example glossed by Parseh's own engine (`lib/glossing.py`), drawn as the
   reader draws a glossed line. Nothing is glossed before the press. A gloss, once made, is kept and reused.
-- **Have an LLM review it.** The review of the gloss by the review skill of a0.8.7. That skill is not built: the
-  control is drawn only where `dictdoor.REVIEW_SKILL` is on (off in a0.8.7). It reads the stored doubt record
-  (`glossing.review_pending`, `glossing.reviewed`; the contract `TODOs/a0.8.7-lanes/SEAM-joint-division.md`).
+- **Have an LLM review it.** On the entry's page, where Parseh was unsure of some of the gloss (below, "The review by
+  an AI assistant").
+
+The result page draws each entry it lists as a card: its own dictionaries', the bilingual section's and a kept online
+entry's (Dehkhoda's) alike. A card carries **Translate** and **Gloss with Parseh**, which act in place on the senses
+the card shows (the entry's first, with its examples). Where the entry has more, a plain link says so: "All 56
+senses". One drawing serves the entry's page and the card (`EntryView` in `lib/dictdoor.js`). Both go through the
+same routes and stores, so what is done on one is shown on the other: the first twelve cards draw what is kept for
+them as the page opens. Where nothing can do the work, the button stays and its press says why, with the way to
+Settings → Reading help.
 
 ## The languages
 
@@ -114,6 +121,112 @@ within the software itself"* — every source is another dictionary, never a fal
   `elsewhere: [{"source", "name", "licence", "entries"}]`.
 - Driven on Turkish *ev* and *evler*, in Wiktionary and KeNet: `TODOs/a0.8.7-dictdoor/shots/sources/`.
 
+### The bilingual dictionary, a dictionary of its own
+
+The owner, 2026-12-26, asked whether the door should show the bilingual dictionary's entry where the own-language
+dictionary has no definition: *"Yes, show it"*. The language's bilingual dictionary (`dict/<code>.db`, the one
+Reading help's **Dictionary** row fetches) is one of its dictionaries at the door, for every language that has one
+installed, a variety's too. It has the id `<code>.bilingual` and the name *English Wiktionary: Persian*, with its
+credit and licence (`getdict.SOURCE`, CC BY-SA 4.0). The door asks owndict for it by one keyword (`bilingual`, in `dictdoor.DOOR_SOURCES`),
+which is the door's alone: glossing, the packs and the units read the own-language dictionaries only, as before.
+
+- **The word in both**: the own-language sections first, then the bilingual one, each in its own right.
+- **Only in the bilingual one** (Persian شدن, ساختن; Italian casa, lungo, pages the own extract drops): its section
+  is what answers. Nothing is "not found".
+- **A form whose lemma only the bilingual dictionary has** (آوردم): found through that dictionary's own form rows,
+  by the same resolver, and shown as "a form of آوردن".
+- **Another `to` language than its own**: the senses are given as the dictionary writes them, in English, under
+  the name that says so. **Translate** and **Gloss with Parseh** on its entry page work as on any entry.
+- **A device in app mode** shows the dictionaries it holds, the bilingual one included where it holds it. It asks
+  no paired computer for a search, as for every other dictionary.
+- **A language still on the established lookup** (`new_lookup` off): its section stands beside the temporary
+  way "the dictionary's look-up reads it as …". That way finds the OWN dictionary's entry of the lemma the
+  bilingual look-up gives (رفتم → the own entry رفتن), which the bilingual section does not replace. The bilingual
+  section shows the bilingual dictionary's own entry.
+
+### The written database, a dictionary of its own
+
+The owner, 2026-12-26: the written database's entries are *"additional dictionary entries"*. Where the language has a
+shipped file (`data/written/<code>-en.written.tsv`: Arabic, Persian, Hindi, Japanese, Turkish today), the door shows
+it as one more source, `<code>.written`, read through owndict's `written=True` (`lib/writtensource.py`), the
+door's second keyword in `dictdoor.DOOR_SOURCES`. The glossing engine never asks for it.
+
+- **Its section** comes after the bilingual one and before the online dictionaries, under the record's name
+  *Written entries (AI model)*, with its credit (`data/written/source.json`'s `by`) whole: it says an AI model wrote
+  the entries and a second checked them, and that it is not a published dictionary.
+- **A language with no file** shows nothing of it: no section, no name, no line.
+- **Its entries open on their own page** (`<code>.written:<row>`), with Translate, Gloss with Parseh and the review,
+  as every entry's.
+- **Explained in English**: `explained_in` believes the entry, then its source's record (`"en"`), so the meanings
+  are drawn left to right and, like the bilingual dictionary's definitions, are translated and glossed from English,
+  or not at all for a reader of English.
+- **Its example** is a collection's sentence with a person's translation. The page says *(a person's translation,
+  CoVoST 2)* where a dictionary's own example says *(the dictionary's)* (`trans_by`).
+
+## A word with its sentence
+
+The owner, 2026-12-26, on a link from a word in a text to the door that carries its sentence: *"I like this, do it
+now"*. The link is the pages lane's (the reader, the player, the Words door); the door's side is this.
+
+**The address** is `/dictionary/<code>/?q=<the word as written>&s=<its sentence>&at=<offset>`, and the search route
+`/dictionary/api/search` takes the same `s` and `at`. `s` is plain text of at most 600 code points
+(`dictdoor.SENTENCE_MAX`), trimmed around the word. `at` is the offset of the word's first character in `s`, in
+Unicode code points. A word of an Arabic variety is opened at `/dictionary/ar/`: the path is the language, and the
+variety's own bilingual dictionary is a section of that page where it is installed.
+
+**A compound the page already resolved** (the reader's and the player's panel: هیچ جایِ → هیچ‌جا, تماس گرفتم →
+تماس گرفتن, rufe … an → anrufen) is opened with `pieces=<at>:<len>,<at>:<len>…` in place of `at`. Offsets and
+lengths are in code points of `s` as sent; there are 1 to 8 pieces, in order, not overlapping, each inside `s`
+(`dictdoor.given_pieces`). Then the door takes `q`, the headword as the dictionary heads it, AS GIVEN. It looks
+`q` up as a word typed alone, does not look for `q` in `s`, does not ask the analyzer, and claims no "reading in
+your sentence". It shows the sentence with the pieces marked, and **Without the sentence** as before. `at` is
+ignored, and a malformed list drops the sentence silently. `pieces` is kept on the door's links like `s`.
+
+**The door checks the sentence** (`dictdoor.sentence`). `s` must hold `q` at `at`. If it does not, the door takes
+the first place `q` stands in `s`, else the first place it stands whatever its case ("Yüz kişi geldi." holds yüz). If `q` is nowhere in `s`, the door drops the sentence without a word, answers as
+typed alone, and takes `s` and `at` off the address. A longer sentence is trimmed to 600 code points around the word.
+
+**It reads the word in its sentence** with what the computer has (`dictdoor.read_in`): the language's analyzer
+(`analyzer.analyze`) on the whole sentence. The first token whose span meets the word's is taken, as the reader's
+panel takes it (`glossunits._attach`). Its selection gives the lemma, else its first word's, and its first word
+gives the part of speech. The token goes to the search's own call, `owndict.entries(code, q, token=…)`, so that
+under the new lookup the resolver reads the word as the sentence does (`resolve.in_sentence`). The door writes no
+look-up logic of its own. The part of speech is matched to the dictionaries' by `glossing.UPOS`, the table the
+reader's panel uses.
+
+**With that reading it orders and marks, and removes nothing** (`dictdoor._by_the_sentence`):
+
+- In each dictionary's section, the entries whose headword is the sentence's lemma and whose part of speech is the
+  sentence's come first. Each bears the mark *the reading in your sentence* (`in_sentence`). Every other entry stays
+  below, in its order. *tu parti* puts partire first, *le parti* puts parte first.
+- **A lemma the word alone did not reach** is asked of every dictionary as written (`owndict.entries`, the same call
+  the search makes). It is shown first, marked, with the line *the analyzer reads it in your sentence as …*. Under the new lookup
+  the resolver has usually reached it already through the token. The second ask is then not made.
+- **An answering section still comes first**, as without a sentence. The online dictionaries' section stays last.
+- **The reading is the analyzer's, and said so**: "The analyzer reads it in your sentence as …". An analyzer can be
+  wrong: UDPipe reads *Domani tu parti per Roma.* as parte, a verb. Where no entry has the reading (`sentence`'s
+  `marked`: 0), the line says "no entry here has that reading, so the entries stand as for the word alone", and
+  nothing moves.
+- **Readings and no choice**: a morphological analyzer without a tagger (Starlang's Turkish) gives the token's
+  candidates and selects none. The sentence is then not used, and the line names the readings: "the analyzer gives
+  readings of this word here, yüz (an adjective, a noun, a number), yüzmek (a verb), and chooses none".
+
+**No analyzer installed, or a language without one, or a device that holds none:** the sentence is shown, the answer
+is the typed-alone one, and the page says in one quiet line that the sentence was not used and why. On a computer
+the line links to **Linguistic analysis…**, where the analyzer is fetched.
+
+**The page** (`lib/dictdoor.js` `sentenceBlock`) shows the sentence under the search box, with the word marked, in
+the language's direction. Under it are what the sentence read the word as, or why it was not used, and a control of
+its own, **Without the sentence**. That control opens the same word without `s` and `at`, read as typed alone.
+Typing a new word in the box drops the sentence too, since the box sends `q` only. An entry page reached from such
+a search carries `back` (this door's own search address, nothing else), and its first line leads **Back to … in
+your sentence**.
+
+**Nothing of the sentence ever leaves the computer.** The online dictionaries' sections (Dehkhoda and the others)
+are opened and asked with the word alone, as before. `tests/dictdoor_sentence.mjs` proves that no outward link the
+page offers holds a word of the sentence, and that no request leaves the computer. `tests/test_dictdoor_sentence.py`
+covers the rest on the fixtures with the harness's stand-in analyzer (`dictdoor_harness.StandIn`).
+
 ## Online dictionaries
 
 The owner, 2026-12-25, verbatim: *"I have decided also how to fix the dehkhoda usage within dictdoor; instead of
@@ -166,6 +279,21 @@ the door. The section "Dehkhoda: the seam" below is the contract between the doo
   `POST /dictionary/api/ask {"lang", "key", "word", "path"?, "again"?}` → the answer (`state` entry | list | absent |
   unreadable | offline | off); `POST /dictionary/api/online-switch {"on"}`.
 
+### A sense's opening run
+
+The coordinator, 2026-12-26, accepting the finding on Dehkhoda's ساختن: a sense there is a run of synonyms followed by
+poets' citations, and the whole sense translated as one text comes out muddled, while its run glosses clearly. A row
+of `lib/onlinedicts.json` may declare its senses' shape as data, `senses_open` (`sep`, `short_most`,
+`citation_least`); nothing in the code names a dictionary. `onlinedict.opening_run` cuts each sense's items at `sep`;
+the run is the leading items of at most `short_most` words, cut off only where an item of at least
+`citation_least` words follows. A sense with no such run stays whole. Dehkhoda's row: `.`, 4, 8 (measured on its 56
+senses of ساختن: every run is of items of 1 to 4 words, every citation of 8 or more).
+
+- **The entry** (`as_entry`): each sense's `definition` is its run, its `citations` the rest, shown under it.
+- **Translate and Gloss with Parseh** act on the runs (`_work` leaves a text with `cite` out). **The citations too
+  (N senses)** on the entry page adds them on request (`cites`); the result card never takes them. Verse glosses
+  poorly: the gloss's own line says how it was made, and nothing more is claimed.
+
 ## Dehkhoda: the seam
 
 Fixed 2026-12-25 for the three lanes that build it: the door (this file, `lib/onlinedict.py`, `lib/dictdoor.js`),
@@ -198,12 +326,20 @@ no query; the owner's address bar, 2026-12-25). `onlinedict.ask` refuses a `capt
      earlier tab is never read).
    - `dict-refused {id, why}` (`press`, `site`, `word`, `access`, `open`) → for `open` "Firefox would not open the
      Dehkhoda tab." and the button again; otherwise the line of point 3, or for `access` "Firefox
-     no longer lets the Parseh link extension read Dehkhoda: allow it in the extension's settings."
+     does not let the Parseh link extension read Dehkhoda: allow it on Firefox's Add-ons page (about:addons) →
+     Parseh link → Permissions." That is true whether the site was never granted (an update from 0.8.3) or was
+     taken away.
    A `hello` with no `dict`, or one without `dehkhoda`, is an extension too old: the update is offered as on the
    video page (`lib/linkext.py`'s `offer()`, carried to the page as the door's `link_xpi`).
 3. **Neither** (another browser, a device's browser, no extension, the access taken away): the control is a link
-   that opens the word's page on the site in a new tab (`target="_blank" rel="noopener noreferrer"`), with one line:
-   "Reading this entry into Parseh needs the Parseh link extension in Firefox." and a link to its guide page.
+   that opens the word's page on the site in a new tab (`target="_blank" rel="noopener noreferrer"`), with one line.
+   The line says what the reading needs. Its guide link leads to
+   `/guide/site/videos/firefox-link.html#dehkhoda-pages-for-the-dictionary-door`, and `tests/test_guide_addresses.py`
+   holds every guide address the code writes to a page and its heading. Where NO extension answered:
+   - **Firefox on this computer, with the signed file in this Parseh** (`link_xpi`; the player's test,
+     `youtube/lib/ytlink.js` `offer()`): **Install the Parseh link extension (<version>)**, "then reload this page",
+     and "how it works".
+   - **Another browser:** the extension is for Firefox on this computer, with "how it works" and no install.
    Nothing else: the door does not ask the site.
 
 **The capture** (one shape from the extension and the app, so the door has one reader):
@@ -257,12 +393,26 @@ page's address and the day; on this install only, in no pack, export, copy or sy
 
 **The app's part** (the Android repository builds it; nothing of it is in Parseh's pages but the call above):
 `ParsehApp.onlineDictionary.lookUp(site, word)` opens a full-screen view of the site's own page for that word only,
-with its own bar ("Dehkhoda · <word>", ✕); it follows no link the person taps and allows only the site's own
-same-host redirects (the check); it loads nothing from loopback or the app's host, opens no window, offers no
-download; its web data (cookies, storage, cache) is its own and wiped when the view opens and when it closes. As soon
-as the container holds entries or "No results found." it captures once, in the shape above, closes the view and
-resolves; the page then posts it to the route. The app's download of dictionaries needs nothing new from the app:
-the device fetches the same files through its own serve.py, as in "On a device" below.
+with its own bar ("Dehkhoda · <word>", ✕). It loads nothing from loopback or the app's host, opens no window and
+offers no download. It does not change how it presents itself to the site: it sends the System WebView's own user
+agent.
+
+- **Where it goes.** The top page stays on the site's own host, whatever the request's method. Once the list is
+  shown, it stays on the word's own page only, and follows no link the person taps.
+- **Frames.** A check's widget may come in a frame from a host of its own. That frame loads, takes touches and the
+  keyboard, and may move on a tap, from any public http(s) host. The view's own cookie store takes third-party
+  cookies, which such a widget may need. Parseh's own WebView never takes them.
+- **Its web data.** The view's cookies and storage are kept from one view to the next while the app runs, so a
+  check passed once is not met again at every word. They are wiped when the app is started again, and when the
+  last view closed more than 24 hours ago. The cache, form data, history and HTTP authentication go at every close.
+  The store is the view's own: nothing of it reaches Parseh's pages or the device's Parseh.
+- **The deadline.** The open counts as the person's first touch. If neither the list nor "No results found." is
+  there 90 seconds after the person's last touch or key in the view, the view gives up, and it never waits more
+  than 5 minutes after the open. The press then answers unreadable.
+
+As soon as the container holds entries or "No results found.", the view captures once, in the shape above, closes,
+and resolves. The page then posts the capture to the route. The app's download of dictionaries needs nothing new
+from the app: the device fetches the same files through its own serve.py, as in "On a device" below.
 
 ## An entry
 
@@ -274,8 +424,13 @@ belongs under), `senses` (each `n`, `definition`, `labels`, `gov`, `examples`, `
 - `units`: the longer entries that hold the headword (as in search, part 3);
 - `source`: as in search's `sources`;
 - `sentences`: every text of the page that can be translated or glossed, in the page's order, each
-  `{"key": "s<sense n>" | "s<n>.e<m>", "text", "hash"}`. `hash` is the SHA-256 (hex, first 16) of the text after
-  NFC and trimming. The translations and glosses are keyed by it.
+  `{"key": "s<sense n>" | "s<n>.e<m>", "text", "hash", "lang"}`. `hash` is the SHA-256 (hex, first 16) of the text
+  after NFC and trimming. The translations and glosses are keyed by it. `lang` is the language the text is written
+  in: a definition's is the one its dictionary explains in (`explained_in`: English for a bilingual dictionary's),
+  an example's is the headword's. Translate, Gloss with Parseh, sending to a computer, the word links and the
+  review act on each text in its own language, and never on a text in the reader's language (`dictdoor._work`). A
+  press works one language at a time, the headword's first. A press where every text is in the reader's language
+  says so, and its buttons never read as done.
 - `kept`: what is already kept for these sentences, `{"translation": {hash: {...}}, "gloss": {hash: {...}}}`
   (below), so that a revisit draws them at once.
 
@@ -325,7 +480,35 @@ on a computer and the words "on a computer" on another device.
 ## Glossing
 
 `POST /dictionary/api/gloss {"lang", "to", "id", "keys"?}` glosses the sentences not yet glossed (all of the entry's,
-or `keys`), at most `GLOSS_MAX` (40) texts a press. The page offers **Gloss the rest** after that.
+or `keys`) in one language a press. On a computer a press takes every such text; a device sends at most `GLOSS_MAX`
+(40) texts a job.
+
+- **On the measured pace** (the coordinator, 2026-12-26: the two translators' line takes about 5.5 s a sentence on
+  the owner's set-up; Dehkhoda's ساختن has 921 sentences). Before a press the page asks `GET gloss-estimate`, which
+  says the time from the pace the reader's own glossing keeps for the pair and what is installed (`glossjob.pace_kept`,
+  the signature `glossjob._signature`), floored by a writing model's seconds a sentence. A press longer than
+  `ASK_ABOVE` (120 s), or one not timed yet ("Parseh has not timed glossing Persian into English on this computer
+  yet…"), asks first with **Start** and **Not now**. The result card's one sense starts at once: the cheap first press,
+  which times the pair. While it runs the page says "Glossing 12 of 589 sentences with Parseh · about 50 minutes
+  left" with **Stop** (`POST gloss-stop`, `tasks.stop`): the sentences glossed are kept, and the next press goes on
+  from there. The time left (`_seconds_left`) is the pair's kept pace, and once the press has timed 90 s and 8
+  sentences of itself, its own pace over its last 4 minutes where that is slower: a fast start (sentences that pass
+  in no time) never promises what the rest breaks, so the time said does not grow from 6 to 17 minutes as the
+  average since the start did (driven 2026-12-26). A press counts and times only the sentences still to gloss, and the
+  estimate says how many it leaves, in two lines: "About 17 minutes for 263 sentences on this computer. 50 are
+  already glossed and not counted.", then quieter (`say_more`) how it was reckoned ("Reckoned from the last gloss,
+  with what is installed."), with the quick ones there too. Every press that ended, whole or stopped,
+  keeps its pace from its own task record, whether or not a page watched it (`_pace_from_presses`), by its FRESH
+  words only (`_press_kept`, `presses.json` beside the kept glosses): a sentence glossed again with the same
+  translators (its record's `made.line` is this install's signature) is quick -- 263 in 54 s on the look server, against
+  4.4 s a fresh one -- so it is timed at `QUICK_S` (0.25 s), said apart on the quieter line ("12 of them are glossed again with the same
+  translators, which is quick."), and never counted in a pace; a Gloss again whose fresh words were not kept leaves no pace.
+- **Which way it was made** (`store_gloss`): `alone`, no translator at all; `measured`, every sentence made by the two
+  translators' line (`glossing.line_for` joint), which writes each chunk's doubt record. "translator" among the
+  record's levels does not say it: the old word-by-word line has it too. A gloss not measured says "Glossed word by
+  word from the dictionaries: the two translators were not installed when it was glossed, so it may be hard to
+  follow.", and where this install now runs the line, **Gloss again** offers it with the reason "both translators,
+  installed since it was glossed" (the page never says "line": the word is ours, not the reader's).
 
 - **Through the sentence store** (the pages lane's `lib/texts.py`, docs/texts.md): each definition and example is
   split into its sentences by `texts.split` and handed to `texts.gloss_sentences(code, to, sentences,
@@ -354,11 +537,17 @@ The page draws a glossed sentence as the reader's glossed line: each chunk with 
 where the language gives one, and the vocabulary line. A chunk whose stored doubt says Parseh was not sure carries
 the pages lane's quiet mark.
 
-## The review (hidden in a0.8.7)
+## The review by an AI assistant
 
-Where `REVIEW_SKILL` is on, an entry with kept glosses whose chunks `glossing.review_pending` names shows **Have an
-LLM review it**. It writes the request the review skill reads. Each chunk the review answers is stored through
-`glossing.reviewed(chunk, by, outcome)`. Nothing else of the review is built in a0.8.7.
+An entry's glossed texts are a surface of `lib/glossreview.py` like a short text's: `"entry"`, where
+`"<code>/<gloss>/<entry id>"`. Its sentences are the ones Gloss with Parseh kept in the sentence store under the
+source `dictionary:<entry id>`. The entry's page shows **Have an LLM review it** where `glossreview.select` finds
+doubtful chunks, and while a change of the review can still be taken back (`entry`'s `review`: `{"chunks",
+"changes"}`; never on a device, where the folder cannot be made). It opens the dialog a book, a video and a text
+open (`lib/glossreview.js`), through `POST /dictionary/api/review/<state|prepare|open|take|remove|back>` with `{lang,
+id, to}`. Parseh hands over the folder and never launches the agent. It takes the answers back, and each change is
+listed with Take back. An entry of a dictionary marked `"derive": false` (`owndict.whole_only`) is refused, never
+reviewed.
 
 ## On a device (app mode)
 

@@ -268,6 +268,50 @@ class Joining(unittest.TestCase):
 
 # ---------------------------------------------------------------- the three doors, through a running serve.py
 
+class SpokenReading(unittest.TestCase):
+    """A word read as a spoken form (Persian's colloquial readings, lib/spoken.py) on a page that does not say it is
+    speech: the panel draws that reading as a small closed row after the entry (tests/fa_colloquial_panel.mjs,
+    small-row), so B's lemma reorder never puts it first.  خون از زخم جاری شد: خون is blood, not خواندن."""
+    def setUp(self):
+        self.tmp = tempfile.mkdtemp(prefix="lookupunits-spoken-")
+        self.addCleanup(shutil.rmtree, self.tmp, True)
+        p = mock.patch.object(lookup, "DICT_DIR", self.tmp)
+        p.start()
+        self.addCleanup(p.stop)
+        lookup._CONNS.__dict__.clear()
+        glossunits._READS.clear()
+        lookupunits.forget()
+        sys.path.insert(0, HERE)
+        import fa_colloquial_dict
+        fa_colloquial_dict.build(os.path.join(self.tmp, "fa.db"))
+        a = mock.patch.object(lookupunits, "_analysis", lambda code, sentence, variety=None: None)
+        a.start()
+        self.addCleanup(a.stop)
+
+    def order(self, text, word):
+        r = lookupunits.once(lookup.look_up("fa", text, whole=lookupunits.WHOLE))
+        lookup.in_context("fa", r, text, text)
+        before = [h.get("headword") for h in [x for x in r["words"] if x.get("word") == word][0]["hits"]]
+        lookupunits.apply("fa", r, text, text)
+        after = [h.get("headword") for h in [x for x in r["words"] if x.get("word") == word][0]["hits"]]
+        return before, after
+
+    def test_the_written_entry_stays_first(self):
+        before, after = self.order("خون از زخم جاری شد", "خون")
+        self.assertEqual(before[0], "خون", "look_up's own order: the written entry first")
+        self.assertEqual(after, before, "B leaves it: blood, not the units' خواندن")
+
+    def test_a_spoken_reading_stays_first(self):
+        before, after = self.order("اون خونه خیلی بزرگه", "خونه")
+        self.assertEqual(before[0], "خانه")
+        self.assertEqual(after, before, "خونه read as خانه, first")
+
+    def test_the_dictionary_s_own_colloquial_page(self):
+        before, after = self.order("اینجوری نمیشه", "اینجوری")
+        self.assertEqual(before[0], "این\u200cطور")
+        self.assertEqual(after, before, "its formal entry first")
+
+
 BOOT = """
 import os, runpy, sys, tempfile, atexit, shutil
 sys.path.insert(0, os.path.join(os.getcwd(), "lib"))

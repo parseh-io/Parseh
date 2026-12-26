@@ -87,7 +87,8 @@ LEVEL_KEY = re.compile(r"bk_lvl:[a-z]{2,3}:[a-z][a-z0-9_]{0,15}")
 # which cleared it is not undone by one that still has the old name
 # THE DICTIONARY LOOKUP A PERSON CHOSE FOR A LANGUAGE (a0.8.7, the owner's ruling of 12-25): dict_lookup:<code>,
 # "established" (owndict's present reader) or "new" (through lib/resolve.py, still being improved).  No key: the
-# language's default, its registry row's "new_lookup" (off for every language in a0.8.7; docs/lookup-by-language.md)
+# language's default, its registry row's "new_lookup" (in a0.8.7 fr, ca, it, de on, tr "with analyzer",
+# es, fa, ar, hi, zh, ja off; docs/lookup-by-language.md)
 LOOKUP_KEY = re.compile(r"dict_lookup:[a-z]{2,3}")
 LOOKUP_VALUES = ("established", "new")
 MAX_LEVEL_NAME = 12
