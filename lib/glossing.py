@@ -1157,7 +1157,7 @@ def _choose_word(code, gloss, variety, u, ctx):
     sign = None
     frequent = NAMES and NAME_FREQUENT and u["kind"] == "word" and ctx.get("frequent") and \
         lookup_fold(surface, languages.get_or_default(code)) in ctx["frequent"]     # part 2: Ron, not "thigh"
-    if u.get("sort") == "name" or (upos == "PROPN" and u["kind"] == "word") or frequent:
+    if not u.get("not_name") and (u.get("sort") == "name" or (upos == "PROPN" and u["kind"] == "word") or frequent):
         sign = _name_sign(code, gloss, u, upos, ctx, surface) if NAMES and NAME_STRICT else "units"
         if sign:
             w = _word(u, None, [], "name", endings, upos)
@@ -3927,10 +3927,47 @@ def _settle_two_tenses(gloss, words, translation):
             e["name"] = ", ".join(pick[0])
 
 
+def _not_names(code, context):
+    """context["not_names"] folded: the words as written the person took off the book's list of names."""
+    L = languages.get_or_default(code)
+    return {lookup_fold(str(x), L) for x in (context or {}).get("not_names") or () if str(x).strip()}
+
+
+def _without_not_names(code, context):
+    """NOT A NAME (a0.8.7, the names page): the context without the words taken off the list, in the names handed in
+    and the book's names; the very context where there are none."""
+    nn = _not_names(code, context)
+    if not nn:
+        return context
+    L = languages.get_or_default(code)
+    keep = dict(context)
+    if "names" in context:
+        keep["names"] = [n for n in context.get("names") or () if lookup_fold(n, L) not in nn]
+    if isinstance(context.get("book_names"), dict):
+        keep["book_names"] = {k: v for k, v in context["book_names"].items() if lookup_fold(k, L) not in nn}
+    return keep
+
+
+def _mark_not_names(code, units_, nn):
+    """A unit written as a word taken off the list is an ordinary word: never kind or sort "name", and `not_name`,
+    so neither the parse's PROPN nor a capital nor a sign makes it one again (_choose_unit)."""
+    if not nn:
+        return
+    L = languages.get_or_default(code)
+    for u in units_:
+        if lookup_fold(" ".join(u.get("words") or ()), L) in nn:
+            u["not_name"] = True
+            if u.get("kind") == "name":
+                u["kind"] = "word"
+            if u.get("sort") == "name":
+                u.pop("sort")
+
+
 def _read_bare(code, gloss, sentence, chunks, variety, context, levels, earlier, written=None):
     import glossunits
     import glosssound
-    context = context or {}
+    context = _without_not_names(code, context or {})
+    not_names = _not_names(code, context)
     got, use = _levels(code, gloss, variety, levels)
     analysis = _analysis(code, sentence, use)
     names = sorted((context.get("names") or ()))
@@ -3943,7 +3980,10 @@ def _read_bare(code, gloss, sentence, chunks, variety, context, levels, earlier,
         import glosstranslate
         translation = glosstranslate.translate(code, gloss, [sentence])[0]
     names = sorted(set(names) | _latin_names(gloss, translation, code, sentence))   # units hears them in the sentence (Tom: تام)
+    if not_names:                       # nor the translation's names
+        names = [n for n in names if lookup_fold(n, languages.get_or_default(code)) not in not_names]
     us, wa = _units_as_written(code, sentence, analysis, variety, written, names or None, register, bounds)
+    _mark_not_names(code, us, not_names)
     spans = chunks or [[0, len(sentence)]]
     try:
         text, to_text = (sentence, None) if written is None else (written[0], written[2])
@@ -3965,6 +4005,7 @@ def _read_bare(code, gloss, sentence, chunks, variety, context, levels, earlier,
             text, to_bare, to_text = written
             wus = glossunits.units(code, text, analysis=wa, variety=variety, names=names or None,
                                    register=register, bounds=_bounds_on(bounds, to_text), translation_guard=True) or []
+            _mark_not_names(code, wus, not_names)
             line = glosssound.line(code, text, units=wus, analysis=wa, variety=variety,
                                    chunks=[[to_text[s], to_text[e]] for s, e in spans], names=spelt or None,
                                    register=register, english=english)

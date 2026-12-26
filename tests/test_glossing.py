@@ -3666,3 +3666,35 @@ class ASilentShareDoesNotStand(unittest.TestCase):
         s = "زرپلوک."
         ws = [self.word("زرپلوک", "", {"lemma": "زرپلوک"}, "NOUN")]
         self.assertEqual(self.chunk("broad", s, ws, [0], 0, len(s))[1], "span")
+
+
+class AWordTakenOffTheNamesIsNoName(unittest.TestCase):
+    """context["not_names"] (a0.8.7, the names page): the words as written the person took off a book's list of
+    names.  None is taken as a name by any path -- the list handed in, the book's names, the translation's names, the
+    parse's PROPN, the capital -- and each is glossed as an ordinary word.  Empty or absent: nothing changes."""
+
+    def test_the_lists_handed_in_lose_them(self):
+        ctx = {"names": ["Rose", "Tom"], "book_names": {"Rose": "Rose", "Tom": "Tom"}, "not_names": ["rose"]}
+        got = G._without_not_names("en", ctx)
+        self.assertEqual((got["names"], got["book_names"]), (["Tom"], {"Tom": "Tom"}))
+        same = {"names": ["Rose"]}
+        self.assertIs(G._without_not_names("en", same), same, "absent: the very context, untouched")
+
+    def test_a_unit_named_so_becomes_an_ordinary_word(self):
+        us = [{"kind": "name", "words": ["Rose"], "sort": "name"}, {"kind": "word", "words": ["bought"]}]
+        G._mark_not_names("en", us, G._not_names("en", {"not_names": ["Rose"]}))
+        self.assertEqual(us[0]["kind"], "word")
+        self.assertNotIn("sort", us[0])
+        self.assertTrue(us[0]["not_name"])
+        self.assertNotIn("not_name", us[1])
+
+    def test_the_parse_and_the_capital_never_make_it_a_name(self):
+        needs_dictionaries(self, "en", "fr")
+        s = "Rose bought a rose."
+        plain = G.read_sentence("en", "fr", s, None, levels=["dictionary", "analyzer"], context={"names": ["Rose"]})
+        off = G.read_sentence("en", "fr", s, None, levels=["dictionary", "analyzer"],
+                              context={"names": ["Rose"], "not_names": ["Rose"]})
+        first = [w for w in off["words"] if w["span"][0] == 0][0]
+        self.assertTrue(any(w["span"][0] == 0 and G._name_said(w) for w in plain["words"]), "a name before")
+        self.assertFalse(G._name_said(first), first)
+        self.assertTrue(first.get("equivalent"), "glossed as the ordinary word")
