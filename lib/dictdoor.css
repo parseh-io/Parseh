@@ -82,6 +82,7 @@
 /* THE QUIET MARK on a chunk Parseh was not sure of: a dotted underline in the gloss's own colour (lane pages) */
 .dd-ch.dd-doubt .dd-en{text-decoration:underline dotted;text-underline-offset:3px}
 .dd-voc{color:var(--dim,#6b5f65);font-size:12.5px;direction:ltr;text-align:left;margin:0 0 4px}
+.dd-made{direction:ltr;text-align:left;margin:4px 0;font-size:13.5px}
 .dd-wait{color:var(--dim,#6b5f65);font-size:13.5px}
 .dd-src-line{color:var(--dim,#6b5f65);font-size:12.5px;margin-top:18px}
 .dd-computers{margin:6px 0}

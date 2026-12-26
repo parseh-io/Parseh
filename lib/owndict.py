@@ -626,6 +626,11 @@ def _no_gloss(gloss, word):
     return not rest or rest.casefold() == word.casefold()
 
 
+# A page's switches to the wiki software, left in kaikki's text (the Chinese edition's "__NOTITLECONVERT__", 1,894
+# definitions of 2026-12): no word of the dictionary's.  A blank to fill in ("_____") is not one.
+_WIKI_SWITCH = re.compile(r"__[A-Z]{3,}__")
+
+
 def _clean_word(w):
     """A synonym as the extract gives it, or "" where it is a piece of a sentence the extract cut at a comma
     ("(per es. palazzo d'abitazione", "industriale)")."""
@@ -666,7 +671,7 @@ def _kaikki_entry(o, code):
         gl = [g for g in (s.get("glosses") or []) if g and g.strip()]
         if not gl or "no-gloss" in tags:
             continue
-        gloss = unpoint(re.sub(r"\s+", " ", gl[-1]).strip())
+        gloss = unpoint(re.sub(r"\s+", " ", _WIKI_SWITCH.sub(" ", gl[-1])).strip())
         if not gloss or _no_gloss(gloss, word):
             continue
         fm = _FORM_GLOSS.get(code) and _FORM_GLOSS[code].match(gloss)
@@ -676,7 +681,7 @@ def _kaikki_entry(o, code):
         labels = [t for t in tags if t not in _FORM_TAGS] + list(s.get("raw_tags") or []) + list(s.get("topics") or [])
         ex = []
         for x in s.get("examples") or ():
-            t = re.sub(r"\s+", " ", (x.get("text") or "")).strip()
+            t = re.sub(r"\s+", " ", _WIKI_SWITCH.sub(" ", x.get("text") or "")).strip()
             if t and all(t != y["text"] for y in ex):
                 ex.append({"text": t, "ref": (x.get("ref") or "").strip(),
                            "trans": (x.get("translation") or x.get("english") or "").strip()})

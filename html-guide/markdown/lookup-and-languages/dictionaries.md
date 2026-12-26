@@ -127,7 +127,7 @@ Persian, Arabic, Turkish, Hindi and Japanese come with a few thousand
 **written entries** between them (Persian about 2,600, Arabic 2,200,
 Turkish 1,000, Hindi 500, Japanese 350): meanings in English of words,
 phrases, compound verbs and idioms that real sentences use and the
-dictionaries on the computer do not give. They ship with Parseh; nothing is
+dictionaries installed do not give. They ship with Parseh; nothing is
 downloaded.
 
 - **Whose work it is.** An AI model (Claude Sonnet) wrote them for Parseh,

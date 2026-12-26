@@ -629,7 +629,7 @@ class Said(unittest.TestCase):
         page = notices.fetched() if hasattr(notices, "fetched") else ""
         self.assertIn("mt/nllb/", page)
         self.assertIn("One for every pair of languages it translates", page)
-        self.assertIn("On this computer, in a program of its own", page)
+        self.assertIn("In a program of its own, beside Parseh", page)
         guide = (REPO / "html-guide" / "markdown" / "reference" / "licences.md").read_text(encoding="utf-8")
         self.assertIn("translator-quickmt.md", guide)
         self.assertIn("translator-nllb.md", guide)

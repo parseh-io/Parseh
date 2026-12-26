@@ -4294,6 +4294,23 @@ class EndingsReadTheSameRead(unittest.TestCase):
         self.assertEqual(keys(), ["my"])
         self.assertEqual(keys(names=("Tom",)), [])
 
+    def test_the_chunks_it_was_read_with(self):
+        # an ezafe is put on a word by its group, and no group crosses a chunk: a read of the whole sentence kept in
+        # between (unit_links, a re-gloss) gave the chunk's last word an «-e of» it had not the first time
+        s = "کتابِ علی گم شد."
+        cut = [(0, 5), (6, len(s))]
+        keys = lambda u, **kw: [e["key"] for e in glossendings.endings("fa", "en", u, sentence=s, **kw)]
+        u = glossunits.units("fa", s, bounds=cut)[0]
+        self.assertEqual(u["words"], ["کتابِ"])
+        first = keys(u, bounds=cut)
+        self.assertNotIn("ezafe", first)
+        whole = glossunits.units("fa", s)[0]
+        self.assertIn("ezafe", keys(whole))                     # the whole sentence's read has it
+        self.assertEqual(keys(u, bounds=cut), first)            # and the chunks' read is still the one asked
+        other = [(0, 9), (10, len(s))]                          # the same sentence cut elsewhere
+        self.assertIn("ezafe", keys(glossunits.units("fa", s, bounds=other)[0], bounds=other))
+        self.assertEqual(keys(u, bounds=cut), first)
+
 
 class ParseNameNeverACommonWord(unittest.TestCase):
     """A parse's PROPN is a name's witness only where neither the word nor any lemma the look-up gives it (the form
