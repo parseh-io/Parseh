@@ -194,6 +194,11 @@ def serve_it(tmp, port):
     # THE TEXTS SHELF AND ITS SENTENCE STORE (a0.8.7, lib/texts.py): the tree's own -- never the checkout's texts/
     import texts
     texts.STORE = str(tmp / "texts")
+    # A COMPUTER WITH NO DICTIONARY, where a suite asks it (PARSEH_TEST_NODICT): both set-ups lay dict/ in the copy
+    if os.environ.get("PARSEH_TEST_NODICT"):
+        import lookup
+        lookup.DICT_DIR = str(tmp / "nodict")
+        os.makedirs(lookup.DICT_DIR, exist_ok=True)
     import books
     import make_index
     here = str(tmp / "root" / "books")

@@ -61,6 +61,8 @@ async function wire(page) {
       else if (what === 'corpora') payload = {ok:true,corpora:[],jobs:{}};
       else if (what === 'models') payload = {ok:true,models:[],jobs:{}};
       else if (what === 'syn') payload = {ok:true,syn:{have:false},job:{}};
+      // a0.8.7 (pages d1df0182): Reading help's "how common each meaning is" asks its state; nothing counted here
+      else if (what === 'countstate' || what === 'count') payload = {ok:false,error:'nothing counted in this fixture'};
       else if (what === 'status') {
         payload = structuredClone(setupState); payload.ok = true;
         Object.assign(payload.packs.kanjivg, {have:installed, entries:installed?3:0, size:installed?1000:0});
