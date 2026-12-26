@@ -1271,6 +1271,17 @@ def _find(code, form, *, sources=None, variety=None, analyze=True, forms_too=Fal
                              for cd in _own_form_rows(code, key, x, c, v, [], set())]
                 if best[key]:
                     break
+        if not best.get(key) and kind == "own" and len(form) >= 2 and form[-1:].isalpha():
+            # M37: the entry written as the form with its edge mark: an abbreviation's full stop (dra: dra.), or the
+            # apostrophe the language writes at a word's edge (Italian dell: dell', rules' edge_keep)
+            for mark in "." + (rules(code).get("edge_keep") or ""):
+                got = [dict(cd, how=[_step("as-written", "with %s" % mark)] + cd["how"][1:])
+                       for cd in _written(code, key, kind, x, c, form + mark, [])
+                       if _fold(code, cd["headword"]) == _fold(code, form + mark) and cd["headword"].endswith(mark)
+                       and (mark != "." or (_pos_of(kind, c, cd, None) or "").lower() in _ABBREV)]
+                if got:
+                    best[key] = got
+                    break
         if not best.get(key) and kind == "own" and rules(code).get("abbrev_plural"):
             # M35: an abbreviation's plural (cds: CD), its stem in capitals an all-capital abbreviation's headword
             for end in rules(code)["abbrev_plural"]:

@@ -1933,3 +1933,34 @@ class AFormRowTypedWithoutItsAccents(Own):
         self.assertEqual(self.heads("fr", "problemes"), ["problème"])
         self.assertEqual(self.heads("tr", "işığa"), ["ışık"])
         self.assertEqual(self.heads("tr", "bakalim"), ["bakmak"])
+
+
+class AWordTypedWithoutItsEdgeMark(Own):
+    """M37 (round four, point 2: dra and dell have no record as typed; dra., an abbreviation, and dell', an elided
+    preposition, have): where nothing else answers, the entry written as the form with a full stop (an
+    abbreviation's) or with the apostrophe the language writes at a word's edge (rules' edge_keep), answers."""
+
+    def setUp(self):
+        super().setUp()
+        import analyzer
+        p = mock.patch.object(analyzer, "available", return_value=False)
+        p.start()
+        self.addCleanup(p.stop)
+        resolve._LEMMAS.clear()
+        for code, words in (("es", (("dra.", "abbrev"), ("casa.", "noun"))), ("it", (("dell'", "prep"),))):
+            w = owndict.Writer(owndict.path_for("%s.wiktionary" % code), code)
+            for word, pos in words:
+                w.add({"word": word, "pos": pos, "senses": [sense("Senso.")]})
+            w.close({"name": "Wiktionary", "rules": "3", "language": code})
+
+    def heads(self, code, form):
+        with mock.patch.object(resolve, "_engine", return_value=[]):
+            return [c["headword"] for c in resolve.find(code, form, sources=["%s.wiktionary" % code])]
+
+    def test_the_mark(self):
+        self.assertEqual(self.heads("es", "dra"), ["dra."])
+        self.assertEqual(self.heads("it", "dell"), ["dell'"])
+
+    def test_not_an_abbreviation(self):
+        self.assertEqual(self.heads("es", "casa"), [])
+        self.assertEqual(self.heads("es", "dell"), [])          # Spanish keeps no apostrophe at an edge
