@@ -179,6 +179,11 @@ class DictionaryDoor(unittest.TestCase):
         rec = json.loads(H.unescape(re.search(r'data-lang="([^"]*)"', page).group(1)))
         self.assertEqual((rec["code"], rec["dir"]), ("fa", "rtl"))
         self.assertEqual(len(rec["vb_labels"]), 2)
+        # and the result page, whose cards draw a gloss too (driven 12-26: کتاب's card showed "\dw{مجموعه}{majmu'e}")
+        page = dictdoor.search_page("fa", "دست")
+        self.assertIn('<script src="/lib/vocline.js"', page)
+        rec = json.loads(H.unescape(re.search(r'data-lang="([^"]*)"', page).group(1)))
+        self.assertEqual((rec["code"], rec["dir"]), ("fa", "rtl"))
 
 
 if __name__ == "__main__":

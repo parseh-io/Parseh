@@ -1057,9 +1057,12 @@ def search_page(code, q=""):
    placeholder="A word in %(name)s" aria-label="A word in %(name)s">
   <button type="submit" class="btn">Find</button>
 </form>
-<div id="dd-root" data-dd-page="search" data-code="%(code)s" data-dir="%(dir)s" data-name="%(name)s"></div>""" % {
+<div id="dd-root" data-dd-page="search" data-code="%(code)s" data-dir="%(dir)s" data-name="%(name)s"
+ data-lang="%(lang)s"></div>""" % {
         "base": BASE, "code": esc(L.code), "dir": esc(L.dir), "native": esc(L.native), "name": esc(L.name),
-        "q": esc(q)})
+        "q": esc(q),
+        # a result card draws a gloss as the entry's page does: its vocabulary line by lib/vocline.js and this record
+        "lang": esc(json.dumps(L.as_json(), ensure_ascii=False))})
 
 
 def entry_page(code, eid):

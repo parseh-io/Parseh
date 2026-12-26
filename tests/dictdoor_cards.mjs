@@ -76,15 +76,25 @@ try {
       /No translator/.test(why) && /Reading help/.test(why) && await bi.locator('[data-dd-translate]').count() === 1 &&
       await bi.locator('[data-dd-gloss]').count() === 1, why);
 
+    // the bilingual card: its senses are English, the reader's language -- its buttons are never drawn "done"
+    const bil = p.locator('[data-dd-dict="it.bilingual"] li').first();
+    await bil.locator('[data-dd-card-act="translate"]').click();
+    await bil.locator('[data-dd-said]').filter({hasText: 'Written in'}).waitFor({timeout: 30000}).catch(() => {});
+    const bilSaid = await bil.locator('[data-dd-said]').innerText().catch(() => '');
+    const bilBtns = [await bil.locator('[data-dd-translate]').innerText().catch(() => ''), await bil.locator('[data-dd-gloss]').innerText().catch(() => '')];
+    check(`${form}: English senses for a reader of English: nothing to do, said so, and no button reads "done"`,
+      /Written in English, the language you read/.test(bilSaid) && bilBtns[0] === 'Translate' && bilBtns[1] === 'Gloss with Parseh',
+      JSON.stringify([bilSaid, bilBtns]));
+
     // one store: kept from the entry's page (here through its own route), shown on the card; and the reverse
-    const id = (await api('search', {lang: 'it', q: 'casa'})).groups.find(g => g.source === 'it.bilingual').entries[0].id;
+    const id = (await api('search', {lang: 'it', q: 'casa'})).groups.find(g => g.source === 'it.wiktionary').entries[0].id;
     const e = await api('entry', {lang: 'it', id, to: 'en'});
     const first = e.sentences.find(s => s.key === 's' + e.senses[0].n);
     await post('keep', {lang: 'it', id, to: 'en', kind: 'translation', items: [{hash: first.hash, text: 'KEPT ON THE ENTRY PAGE ' + form, by: {name: 'a test'}}]});
     await p.goto(`${base}/dictionary/it/?q=casa`); await ready();
-    const onCard = await p.locator('[data-dd-dict="it.bilingual"] li').first().locator('[data-dd-mt]').innerText().catch(() => '');
+    const onCard = await p.locator('[data-dd-dict="it.wiktionary"] li').first().locator('[data-dd-mt]').first().innerText().catch(() => '');
     check(`${form}: a translation kept for the entry shows on its result card`, onCard.includes('KEPT ON THE ENTRY PAGE ' + form), onCard);
-    await p.locator('[data-dd-dict="it.bilingual"] li a.dd-head').first().click();
+    await p.locator('[data-dd-dict="it.wiktionary"] li a.dd-head').first().click();
     await p.locator('ol.dd-senses').waitFor({timeout: 30000});
     const onPage = await p.locator('[data-dd-mt]').first().innerText().catch(() => '');
     check(`${form}: and the entry's page shows the same translation`, onPage.includes('KEPT ON THE ENTRY PAGE ' + form), onPage);
