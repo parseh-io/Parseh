@@ -7296,8 +7296,12 @@
   var OWN = {way: 'llm', on: false, can: false, job: null, timer: 0, seen: {}, first: true};
   // THE REVIEW BY AN AI ASSISTANT (lib/glossreview.js, lib/glossreview.py): the doubtful passages to a folder, and back
   if ($('#rgreview')) $('#rgreview').onclick = function () {
+    // ON A PART (the owner, 2026-12-26): the captions picked in this panel, beside the whole video
+    var r = rgRange();
     if (window.ParsehReview) ParsehReview.open({url: function (w) { return '/youtube/api/review/' + w; }, body: {video: CFG.id},
-                                                after: function () { location.reload(); }});
+                                                noun: 'video', after: function () { location.reload(); },
+                                                part: r ? {first: r[0], last: r[1], said: r[0] === r[1] ? rgName(r[0]) :
+                                                           rgName(r[0]) + ' to ' + rgName(r[1])} : null});
   };
   // a person's own choice stands; with none, the default the server says for the pair (lib/glossquality.py, a0.8.7)
   try { var gw = localStorage.getItem('parseh.glossway'); if (gw === 'own' || gw === 'llm') { OWN.way = gw; OWN.chose = true; } } catch (e) {}

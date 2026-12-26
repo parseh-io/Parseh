@@ -8516,15 +8516,18 @@ class Handler(SimpleHTTPRequestHandler):
         body = body if isinstance(body, dict) else {}
         share = body.get("share")
         count = body.get("count")
+        part = body.get("part")                          # a stretch {first, last, said}, or the whole text
         try:
             if what == "state":
                 st = glossreview.state(surface, where)
-                got = glossreview.select(surface, where, share, count)
+                got = glossreview.select(surface, where, share, count, part)
                 st.update(chunks=len(got["chunks"]), glossed=got["glossed"], doubtful=got["doubtful"],
-                          tokens=got["tokens"])
+                          tokens=got["tokens"], part=glossreview.part_said(surface, part),
+                          **glossreview.line_said(surface, where, part=part))
                 return self.send_json(st)
             if what == "prepare":
-                return self.send_json(glossreview.prepare(surface, where, share, count, bool(body.get("replace"))))
+                return self.send_json(glossreview.prepare(surface, where, share, count, bool(body.get("replace")),
+                                                          part))
             if what == "open":
                 d = glossreview.folder_of(surface, where)
                 err = making.open_folder(d)

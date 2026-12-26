@@ -9269,8 +9269,13 @@ $('#rgclose').onclick = () => rgOpen(false);
 $('#rgback').onclick = () => rgOpen(false);
 $('#rgfill').onclick = () => rgFill();
 // THE REVIEW BY AN AI ASSISTANT (lib/glossreview.js, lib/glossreview.py): the doubtful passages to a folder, and back
-$('#rgreview').onclick = () => window.ParsehReview && ParsehReview.open({url: w => '__review/' + w, body: {},
-                                                                        after: () => location.reload()});
+// ON A PART (the owner, 2026-12-26): the stretch picked in this sheet, said in the picker's own words, beside the whole
+$('#rgreview').onclick = async () => {
+  if (!window.ParsehReview) return;
+  const r = await rgRange().catch(() => null), say = rgPicker && rgPicker.el.querySelector('.olsay');
+  ParsehReview.open({url: w => '__review/' + w, body: {}, noun: 'book', after: () => location.reload(),
+                     part: r ? {first: r.first, last: r.last, said: (say && say.textContent.trim()) || ''} : null});
+};
 $('#rgregloss').addEventListener('change', rgState);
 $('#rgperfield').addEventListener('change', rgState);
 $('#rgans').addEventListener('input', rgDisarm);
