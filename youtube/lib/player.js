@@ -1066,7 +1066,7 @@
         h += '<div class="dict"><div class="dnone">A dictionary can look ' +
              'these words up, a corpus can show a sentence somebody ' +
              'translated, and a model can read the line. ' +
-             '<a href="/settings/reading-help/">Set any of them up</a> — it takes a couple ' +
+             '<a href="' + setUpDoor() + '">Set any of them up</a> — it takes a couple ' +
              'of minutes.</div></div>';
     }
     // The dictionary goes BELOW that line and never in place of it: it is
@@ -1125,6 +1125,9 @@
     var p = window.Parseh;
     return !!(p && p.mode && p.mode.isMobile && p.mode.isMobile());
   }
+  // where a dictionary is set up: the computer's page, or in the app this device's own (lib/appbridge.js strips a
+  // link to a page the app does not open)
+  function setUpDoor() { return document.documentElement.getAttribute('data-app') ? '/m/settings/reading/' : '/settings/reading-help/'; }
   /* The dictionary's entry for a phrase, asked for with the cloud's own
      button (fillCloud, the mobile interface): the same entry an unglossed
      phrase shows, filled the same way, in the dictionary's sheet.  Where
@@ -1136,10 +1139,20 @@
     box.className = 'dict m-dict';
     btn.setAttribute('aria-expanded', 'true');
     openSheet(box);
-    if (DICT.ready || MT.ready) dictInto(box, cloudCtx.ch);
-    else box.innerHTML = '<div class="dnone">Nothing is set up to look ' + esc(L.name) +
+    // IS ANYTHING SET UP (a0.8.7): a dictionary, a corpus or a translator; the written entries that ship with Parseh
+    // (DICT.ready counts them, the server's `help`) are none, so the line is said at once, as before they came, and
+    // the phrase's written block, where it has one, is asked for and put under it (lib/written.js attach, once)
+    if (DICT.words || DICT.pairs || MT.ready) { dictInto(box, cloudCtx.ch); return; }
+    box.innerHTML = '<div class="dnone" data-set-up>Nothing is set up to look ' + esc(L.name) +
       ' words up: a dictionary, a corpus of translated sentences or a model. ' +
-      '<a href="/settings/reading-help/">Set any of them up</a> — it takes a couple of minutes.</div>';
+      '<a href="' + setUpDoor() + '">Set any of them up</a> — it takes a couple of minutes.</div>';
+    var ch = cloudCtx.ch, sg = cloudCtx.sg, text = dictText(ch);
+    if (DICT.ready && text && window.ParsehWritten)
+      pAsk('/youtube/api/lookup', {method: 'POST', headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify({video: CFG.id, text: text, sentence: (sg && sg.text) || ''})
+      }).then(function (r) { return r.json(); }).then(function (j) {
+        if (j && j.ok && box.isConnected) ParsehWritten.attach(box, j, CFG.lang, {mt: false, name: L.name});
+      }).catch(function () {});
   }
   /* THE DICTIONARY'S SHEET (TO-DO §4.18; Parseh.dictSheet, lib/parseh.js).
      On a phone an entry is read in a sheet from the foot of the screen, not
@@ -1496,7 +1509,7 @@
       ask: function (x) { return pAsk('/youtube/api/lookup', { method: 'POST', headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(Object.assign(withSenses(withLine({ video: CFG.id, text: dictText(ch), sentence: (sg && sg.text) || '' }, ch)), x))
       }).then(function (r) { return r.json(); }); } });
-    if (window.ParsehWritten) ParsehWritten.attach(box.querySelector('.ddict') || box, j, CFG.lang);   // the written entries (lib/written.js)
+    if (window.ParsehWritten) ParsehWritten.attach(box.querySelector('.ddict') || box, j, CFG.lang, {mt: MT.ready, name: L.name});   // the written entries (lib/written.js)
     MT.variety = j.corpus_variety || null;   // a dialect's text goes to the standard language's model: mtHTML says so
     mtInto(box, ch, sg, words);
     pairsInto(box, j, ch, sg);
@@ -2841,6 +2854,7 @@
       if (window.ParsehLookupBoth) ParsehLookupBoth.add(dict, j, { ask: function (x) { return pAsk('/youtube/api/lookup', {
         method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(Object.assign(withLine({
           video: CFG.id, text: text, sentence: (sg && sg.text) || '' }, at.ch), x)) }).then(function (r) { return r.json(); }); } });
+      if (window.ParsehWritten) ParsehWritten.attach(dict, j || {}, CFG.lang);   // the written entries, as the panel's
       srcPairs(pairs, j);
       srcLLM(llm, at, text, j || {}, gen);
     }).catch(function () {
@@ -7440,6 +7454,7 @@
       clearTimeout(OWN.estT); OWN.estSeq = (OWN.estSeq || 0) + 1;
       el.textContent = ''; OWN.estKey = ''; return;
     }
+    if (key !== OWN.estKey && OWN.nothing) { OWN.nothing = false; ownDraw(); }
     if (key === OWN.estKey) return;              // drawn again for something else: the same stretch, the same answer
     clearTimeout(OWN.estT);
     var seq = OWN.estSeq = (OWN.estSeq || 0) + 1;
@@ -7453,6 +7468,9 @@
           if (seq !== OWN.estSeq) return;
           el.textContent = j && j.ok ? j.say : '';
           if (!(j && j.ok)) OWN.estKey = '';
+          // nothing there to gloss: the button is not offered, as in a book's reader
+          OWN.nothing = !!(j && j.ok && j.sentences === 0);
+          if (OWN.nothing) ownDraw();
         });
     }, 700);
   }
@@ -7493,6 +7511,7 @@
   }
   function ownLive(job) { return !!job && (job.state === 'running' || job.state === 'waiting'); }
   function ownTake(job) {
+    var ended = ownLive(OWN.job) && !ownLive(job);
     OWN.job = job || null;
     // the captions written since the page last looked, drawn again in place (none at the first look: the page
     // was read after them)
@@ -7506,6 +7525,7 @@
     OWN.first = false;
     if (any) rgRedraw(fresh);
     ownDraw();
+    if (ended) ownEstimate();        // what is left of the stretch, now
     clearTimeout(OWN.timer);
     if (ownLive(job)) OWN.timer = setTimeout(ownPoll, 1000);
   }
@@ -7513,9 +7533,10 @@
     if (!OWN || !$('#rgownpart')) return;
     var job = OWN.job, live = ownLive(job), offers = (job && job.offers) || [];
     var picked = rgFrom !== null;
-    $('#rgowngo').disabled = !picked || !OWN.can || live;
+    $('#rgowngo').disabled = !picked || !OWN.can || live || !!OWN.nothing;
     $('#rgowngo').title = !OWN.can ? 'nothing is installed for this language to gloss with'
       : live ? 'Parseh is glossing already: stop it first' : !picked ? 'click a caption first: the stretch starts there'
+      : OWN.nothing ? 'nothing in this stretch needs glossing: tick re-gloss to have it glossed again'
       : !OWN.here ? 'sent to a computer of yours that has what this language needs' : '';
     $('#rgowngo').textContent = OWN.here || !OWN.sends ? 'gloss with Parseh' : 'send to a computer…';
     $('#rgownstop').hidden = !live;
@@ -7524,6 +7545,10 @@
     $('#rgownconfirm').hidden = !conf;
     if (conf) $('#rgownconfirm').textContent = 'replace ' + plural(+job.replace || 0, 'gloss', 'glosses');
     $('#rgownclose').hidden = offers.indexOf('close') < 0;
+    // at "replace N glosses" the same press throws the new glosses away: it says so (a book's reader too)
+    $('#rgownclose').textContent = conf ? 'keep the old glosses' : 'close the job';
+    $('#rgownclose').title = conf ? 'replace nothing: the new glosses are thrown away'
+      : 'put this job away; what it wrote stays in the video';
     var bar = $('#rgownbar');
     bar.hidden = !job || !job.total;
     if (job && job.total) { bar.max = job.total; bar.value = job.done || 0; }
@@ -7534,7 +7559,7 @@
         : job.state === 'stopped' && !conf ? 'Stopped after ' + far + (job.mode === 'regloss'
         ? ': nothing is replaced until you confirm, at the end; go on when you want'
         : ': what is written stays; go on when you want')
-        : job.state === 'done' ? 'Done — the last stretch, ' + far : job.line || '';
+        : job.state === 'done' ? 'Done — ' + far : job.line || '';
       var L = job.landed || {};
       if (L.filled || L.completed || L.replaced)
         line += '\nfilled ' + (L.filled || 0) + ' · completed ' + (L.completed || 0) + ' · replaced ' + (L.replaced || 0) +
@@ -7639,7 +7664,8 @@
   // half-glossed chunks to fill -- so one kept for the copy by hand is no
   // longer the prompt these boxes ask for (rgForget)
   [RG.regloss, RG.perfield].forEach(function (b) {
-    b.addEventListener('change', function () { if (rgArmed) rgDisarm(); rgForget(); });
+    b.addEventListener('change', function () { ownEstimate();   // the time, and whether there is anything to do, for the boxes as they are now
+      if (rgArmed) rgDisarm(); rgForget(); });
   });
   RG.ans.addEventListener('input', function () { if (rgArmed) rgDisarm(); });
   // THE ANSWER FROM A FILE (a0.7.3): chosen, or dropped on the box; either is added under what is there

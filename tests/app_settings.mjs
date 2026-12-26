@@ -638,6 +638,7 @@ async function words(broken = '') {
     return {n: cards.length, mine, folded: cards.every(c => c.tagName === 'DETAILS' && !c.open),
             rows: shown.map(c => c.querySelector('summary').innerText.replace(/\s+/g, ' ').trim()),
             otherClosed: !document.querySelector('#as-reading [data-other]').open,
+            // every item of the card: "How common each meaning is" is a count, no download, and is none (data-gc only)
             faItems: document.querySelectorAll('#as-reading [data-lang-card="fa"] [data-item]').length,
             // a closed <details> keeps its content's boxes (content-visibility): checkVisibility says whether it shows
             hidden: !(document.querySelector('[data-item="dict:fa"] [data-get]') || {checkVisibility: () => false}).checkVisibility()};

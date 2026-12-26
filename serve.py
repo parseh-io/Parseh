@@ -1647,8 +1647,8 @@ HUB_DOORS = {
     <a class="door" href="/dictionary/">
       <div class="dfa" lang="fa" data-lang="fa">&#x641;&#x631;&#x647;&#x646;&#x6AF;</div>
       <div class="dname">Dictionary</div>
-      <div class="dwhat">Look a word up in the dictionaries here, and, when you press a button, in an
-      online one.</div>
+      <div class="dwhat">Look a word up in dictionaries written in the language you read, and have an
+      entry translated or glossed; online dictionaries too, when you press.</div>
     </a>
 """, """\
       <a class="m-door" href="/dictionary/">
@@ -2881,7 +2881,8 @@ tasks.resumer("analysis-install", lambda t: __import__("getanalysis")._again(t))
 tasks.resumer("sentmodel-install", lambda t: __import__("getsentmodel")._again(t))
 # a film a device sent for its words is let go when its job ends (lib/jobsdoors.py, a0.7.5 P4.2)
 syncjobs.ON_ENDED.append(lambda rec: __import__("jobsdoors").film_job_ended(rec)
-                         if ((rec.get("args") or {}).get("source") or {}).get("kind") == "film" else None)
+                         if (lambda s: isinstance(s, dict) and s.get("kind") == "film")(
+                             (rec.get("args") or {}).get("source")) else None)     # a gloss's source is a text ("dictionary:…")
 # the queue of heavy files a device fetches from its computers (lib/syncheavy.py, a0.7.5 P4.3)
 tasks.resumer("fetch-queue", lambda t: __import__("syncheavy").resume(t))
 
@@ -8570,8 +8571,12 @@ class Handler(SimpleHTTPRequestHandler):
         got = glosscount.state(code, gloss, device=device)
         if appmode.on():
             # a device: the computers it may send the count to, and the count it sent
-            got["sends"] = ([p["name"] for p in syncjobs.who_can("gloss-count", {"code": code, "gloss": gloss})
-                             if p.get("can")] if syncjobs.switches()["send"] else [])
+            who = syncjobs.who_can("gloss-count", {"code": code, "gloss": gloss}) if syncjobs.switches()["send"] else []
+            got["sends"] = [p["name"] for p in who if p.get("can")]
+            if not got["sends"]:            # what to do about it, never only that nobody can
+                got["nobody"] = syncjobs.why_nobody(
+                    "On %s there are no sentences people translated for this pair: get them there, in Settings "
+                    "\u2192 Reading help.", who)
             got["sent"] = syncjobs.latest_asked("gloss-count", code=code, gloss=gloss)
         return self.send_json({"ok": True, "count": got})
 
@@ -8803,6 +8808,10 @@ class Handler(SimpleHTTPRequestHandler):
                 if not syncjobs.switches()["send"]:
                     return self.send_json({"ok": False, "error": why}, 409)
                 unit = syncjobs.book_unit(where) if surface == "book" else syncjobs.video_unit(where)
+                # the same stretch, sent already and not ended: that job, never a second one doing the same work
+                was = syncjobs.latest_asked("gloss", **args)
+                if was and was.get("unit") == unit and was.get("state") in syncjobs.OPEN:
+                    return self.send_json({"ok": True, "lent": True, "job": was}, 202)
                 return self._lend("gloss", args, why, self._glossjob_title(surface, where, first, last), unit, body)
             try:
                 tid = glossjob.start(surface, where, first, last, mode)

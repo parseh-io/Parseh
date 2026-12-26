@@ -17,6 +17,8 @@ weakest fifth of the shares; plus the two outcomes that need no measure):
 - the check refused the translation's words for it (judge.outcome "refuse");
 - the translation's words for it name none of its words (judge.silent, the stored form of that flag);
 - the translations do not say it (share.unexpressed);
+- it is a verb phrase in its dictionary form (پی افکندن) that no dictionary here has and no two translations agree on
+  ("phrase", lib/glossverbphrase.py): marked also where the division fell back;
 - its share is among the weakest fifth of this book's or video's shares (share.strength, a NUMBER the contract lets a
   page threshold), counted only where there are five shares or more.
 
@@ -43,6 +45,7 @@ SAY = {
     "refuse": "the translation's words for it did not pass the check",
     "silent": "the translation's words for it name none of its words",
     "unexpressed": "the translations do not say it",
+    "phrase": "no dictionary here has this verb phrase, and no two translations agree on it",
     "weak": "its words are among the least certain fifth here",
 }
 
@@ -62,9 +65,11 @@ def belongs(rec, fa, en):
 def reasons(doubt, cut):
     """The reasons one stored doubt is marked, in SAY's words: [] where it is not.  `cut` the weakest fifth's
     strength (None: no fifth here)."""
-    if not isinstance(doubt, dict) or doubt.get("joint") != "whole":
+    if not isinstance(doubt, dict):
         return []
-    out = []
+    out = [SAY["phrase"]] if isinstance(doubt.get("phrase"), dict) else []
+    if doubt.get("joint") != "whole":
+        return out
     judge = doubt.get("judge") if isinstance(doubt.get("judge"), dict) else {}
     share = doubt.get("share") if isinstance(doubt.get("share"), dict) else {}
     if judge.get("outcome") == "refuse":
@@ -84,6 +89,24 @@ def _fifth(strengths):
     if len(xs) < FIFTH_LEAST:
         return None
     return xs[max(0, int(len(xs) * FIFTH) - 1)]
+
+
+def unsure(texts_chunks):
+    """The sentence store's chunks of one text (a Texts page's, a dictionary entry's), a list a sentence, each chunk
+    Parseh was not sure of with `unsure`, its reasons: marks()'s decision for a page answered from the store, where a
+    chunk's `doubt` and `reviewed` lie side by side.  A doubt record alone is no mark (a sure chunk has one too), nor
+    is a reviewed chunk's; the weakest fifth is drawn over all of them.  Copies: the chunks given are not changed."""
+    def live(c):
+        d = c.get("doubt") if isinstance(c, dict) and "reviewed" not in c else None
+        return d if isinstance(d, dict) else None
+    cut = _fifth(d["share"].get("strength") for cs in texts_chunks for d in map(live, cs)
+                 if d and d.get("joint") == "whole" and isinstance(d.get("share"), dict)
+                 and not d["share"].get("unexpressed"))
+    out = []
+    for cs in texts_chunks:
+        why = [reasons(d, cut) if d else [] for d in map(live, cs)]
+        out.append([dict(c, unsure=w) if w else c for c, w in zip(cs, why)])
+    return out
 
 
 def _page_id(surface, u, ch):

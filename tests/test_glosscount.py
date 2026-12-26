@@ -171,6 +171,18 @@ class Routes(unittest.TestCase):
         self.assertTrue(said[1][1]["count"]["device"])
         self.assertFalse(said[1][1]["count"]["can"])
 
+    def test_why_no_computer_can_take_it_says_what_to_do(self):
+        # the app's row said "No paired computer that accepts jobs has sentences for this pair." whatever was missing
+        import syncjobs
+        self.assertEqual(syncjobs.why_nobody("On %s none.", [])["why"], "pair")
+        got = syncjobs.why_nobody("On %s none.", [{"name": "Desk", "accepts": False, "can": False}])
+        self.assertEqual(got["why"], "accept")
+        self.assertIn("Desk does not accept jobs", got["say"])
+        self.assertEqual(syncjobs.why_nobody("On %s none.", [
+            {"name": "Desk", "accepts": True, "can": False}, {"name": "Lap", "accepts": False, "can": False}]),
+            {"why": "lacks", "say": "On Desk none."})
+        self.assertEqual(syncjobs.why_nobody("On %s none.", [{"name": "Desk", "can": None}])["why"], "away")
+
     def test_the_table_gates_the_count_not_the_read(self):
         import settingspage
         self.assertEqual(settingspage.ROUTES["/lookup/api/countstate"], settingspage.READ)

@@ -198,10 +198,14 @@ try {
   const {ctx, page} = await open(srv.base, 390, 'light', 'glossjob-test-key-0123456789abcdefghij');
   const html = await page.content();
   await page.goto(srv.base + '/m/settings/reading/');
-  // the harness's device shares the computer's tree, so it finds the count made: it shows it, and only shows it
+  // the app's row: since a0.8.7 part A it sends the count to a paired computer, never reads this tree's
   await phoneRow(page, 'device|done', 'the app’s Reading help draws the row');
   const tx = await page.locator('[data-gc="fa-en"]').innerText();
-  assert(/runs on the computer/.test(tx) && await page.locator('[data-gc="fa-en"] button').count() === 0, 'no button in the app');
+  const btns = await page.locator('[data-gc="fa-en"] button').allInnerTexts();
+  // a0.8.7 part A (pages 2c6db7db): the app SENDS the count to a paired computer with the pair's sentences, as a job;
+  // with none that accepts jobs (this harness pairs none) the row says so, counts nothing here and offers no button
+  assert(/not counted here/.test(tx) && /No computer is paired with this device/.test(tx) && btns.length === 0,
+         `no button in the app, and the row says no paired computer can count it (the row: ${JSON.stringify(tx)}, its buttons: ${JSON.stringify(btns)})`);
   await page.locator('[data-gc="fa-en"]').scrollIntoViewIfNeeded();
   await shot(page, 'count-app-390-light');
   await ctx.close();

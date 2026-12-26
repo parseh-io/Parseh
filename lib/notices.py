@@ -516,8 +516,7 @@ def _translator_works(who):
         folder = "<code>mt/</code>" if first else "<code>mt/%s/</code>" % esc(P["id"])
         each = ("One for every pair of languages it translates" if P.get("shared")
                 else "One per pair of languages")
-        runs = ("in the Parseh app" if P.get("needs") == "app" else
-                "on the computer Parseh runs on" if P.get("runs") == "server" else "inside the page")
+        runs = "in the Parseh app" if P.get("needs") == "app" else "inside the page"
         # the title is escaped by work(): the name goes in as it is written (it was escaped twice, and read
         # "&middot;" and an escaped apostrophe on the page, once there were two translators)
         own = getattr(p, "licences", None)
@@ -531,7 +530,7 @@ def _translator_works(who):
                         "%s, in %s: what translates a chunk, or a sentence of the Words door nobody "
                         "translated, when you ask." % (each, folder), *who["model:" + P["id"]]))
         if "engine:" + P["id"] in who:
-            said = ("On this computer, in a program of its own: what runs the models." if P.get("runs") == "server"
+            said = ("In a program of its own, beside Parseh: what runs the models." if P.get("runs") == "server"
                     and P.get("needs") != "app" else "In %s: what runs the models, %s." % (folder, runs))
             out.append(work("The translation engine" + (" \u00b7 %s" % P["name"] if many else ""),
                             said, *who["engine:" + P["id"]]))

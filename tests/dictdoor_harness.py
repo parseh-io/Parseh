@@ -217,7 +217,8 @@ def seed_review(tmp):
                    {"fa": "destinato ad abitazione.", "en": "for a dwelling", "doubt": test_glossdoubt.doubt(silent=True)}],
         "by": "parseh", "made": {"levels": ["dictionary"]}}, "dictionary:%s" % eid)
     texts.keep_sentence("it", "en", "Torno a casa.", {
-        "chunks": [{"fa": "Torno", "en": "I go back"}, {"fa": "a casa.", "en": "home"}], "by": "parseh"},
+        # a doubt record is kept for a chunk Parseh was sure of too: no mark on it
+        "chunks": [{"fa": "Torno", "en": "I go back"}, {"fa": "a casa.", "en": "home", "doubt": test_glossdoubt.doubt()}], "by": "parseh"},
         "dictionary:%s" % eid)
 
 

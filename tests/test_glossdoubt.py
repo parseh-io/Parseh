@@ -479,5 +479,16 @@ class Carried(unittest.TestCase):
             self.assertIn("glossing.json", left)
 
 
+
+class FromTheStore(unittest.TestCase):
+    def test_a_record_alone_and_a_reviewed_chunk_are_no_mark(self):
+        import glossdoubt
+        cs = [[{"fa": "a", "doubt": doubt()}, {"fa": "b", "doubt": doubt(silent=True)}],
+              [{"fa": "c", "doubt": doubt(silent=True), "reviewed": {"by": "x", "outcome": "kept", "dv": 1}}, {"fa": "d"}]]
+        got = glossdoubt.unsure(cs)
+        self.assertEqual([[c.get("unsure") for c in x] for x in got], [[None, [glossdoubt.SAY["silent"]]], [None, None]])
+        self.assertNotIn("unsure", cs[0][1], "the store's own chunks are not changed")
+
+
 if __name__ == "__main__":
     unittest.main()

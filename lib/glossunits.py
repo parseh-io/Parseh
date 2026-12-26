@@ -6293,15 +6293,17 @@ def groups(code, sentence, analysis=None, variety=None, register=None, names=Non
     return out
 
 
-def _words_at(code, unit, analysis=None, sentence=None, variety=None, register=None, names=None):
+def _words_at(code, unit, analysis=None, sentence=None, variety=None, register=None, names=None, bounds=None):
     """The kept words of read() standing at a unit's pieces: from the sentence's read when it is known (given, the
     analysis's text, or one of the last reads holding these words there), else each piece read alone.
 
     The sentence's read is the one made with THESE names and register (none given: none), never the last one kept
     whatever its names: a name the read was told of has no ending, the same word read without it may peel one
     (تام: تا + م), and which of the two was kept last is an accident of the order units(), groups() and
-    unit_links() ran in.  Among reads with these names and register, the one without bounds or guard first (the
-    words are the same; only the units differ)."""
+    unit_links() ran in.  So with the chunks' `bounds` too: an ezafe is put on a word by its GROUP, and a group
+    never crosses a chunk, so the read without bounds has an «-e of» at the end of a chunk that the read with them
+    has not, and a sentence read a second time ended differently (a0.8.7).  The read made with THESE bounds first;
+    then, as where none are given, the one without bounds or guard."""
     _fresh_dictionaries()
     want = [tuple(p) for p in unit.get("pieces") or [unit["span"]]]
     texts = unit.get("words") or []
@@ -6310,16 +6312,17 @@ def _words_at(code, unit, analysis=None, sentence=None, variety=None, register=N
     reads = []
     key = _key_of(code, variety)
     reg, nm = register or "", tuple(sorted(names)) if names else ()
+    want_b = tuple(tuple(int(x) for x in b) for b in bounds or ())
     if sentence is not None:
         norm = unicodedata.normalize("NFC", sentence)
         aid = _analysis_key(code, analysis)
         with _READS_LOCK:
-            found = sorted(((bool(b) or g), n) for n, ((k, s_, a_, r_, n_, b, g, kinds), r)
+            found = sorted((b != want_b, (bool(b) or g), n) for n, ((k, s_, a_, r_, n_, b, g, kinds), r)
                            in enumerate(_READS.items())
                            if (k, s_, a_, r_, n_, kinds) == (key, norm, aid, reg, nm,
                                                             (GRAMMAR_FILE_KINDS, GRAMMAR_COMPOUNDS)))
             items = list(_READS.values())
-            reads = [items[n] for _bg, n in found[:1]]
+            reads = [items[n] for *_order, n in found[:1]]
         if not reads:
             got = _kept(code, sentence, analysis, variety, register, names)
             reads = [got] if got else []
