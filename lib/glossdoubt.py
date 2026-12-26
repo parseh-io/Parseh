@@ -17,6 +17,8 @@ weakest fifth of the shares; plus the two outcomes that need no measure):
 - the check refused the translation's words for it (judge.outcome "refuse");
 - the translation's words for it name none of its words (judge.silent, the stored form of that flag);
 - the translations do not say it (share.unexpressed);
+- it is a verb phrase in its dictionary form (پی افکندن) that no dictionary here has and no two translations agree on
+  ("phrase", lib/glossverbphrase.py): marked also where the division fell back;
 - its share is among the weakest fifth of this book's or video's shares (share.strength, a NUMBER the contract lets a
   page threshold), counted only where there are five shares or more.
 
@@ -43,6 +45,7 @@ SAY = {
     "refuse": "the translation's words for it did not pass the check",
     "silent": "the translation's words for it name none of its words",
     "unexpressed": "the translations do not say it",
+    "phrase": "no dictionary here has this verb phrase, and no two translations agree on it",
     "weak": "its words are among the least certain fifth here",
 }
 
@@ -62,9 +65,11 @@ def belongs(rec, fa, en):
 def reasons(doubt, cut):
     """The reasons one stored doubt is marked, in SAY's words: [] where it is not.  `cut` the weakest fifth's
     strength (None: no fifth here)."""
-    if not isinstance(doubt, dict) or doubt.get("joint") != "whole":
+    if not isinstance(doubt, dict):
         return []
-    out = []
+    out = [SAY["phrase"]] if isinstance(doubt.get("phrase"), dict) else []
+    if doubt.get("joint") != "whole":
+        return out
     judge = doubt.get("judge") if isinstance(doubt.get("judge"), dict) else {}
     share = doubt.get("share") if isinstance(doubt.get("share"), dict) else {}
     if judge.get("outcome") == "refuse":
