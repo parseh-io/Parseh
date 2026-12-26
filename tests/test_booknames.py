@@ -29,6 +29,7 @@ import booknames                  # noqa: E402
 glossjob.PACE_STORE = os.path.join(tempfile.mkdtemp(prefix="parseh-pace-"), "glosspace.json")
 tasks.STORE = os.path.join(tempfile.mkdtemp(prefix="parseh-tasks-"), "tasks")
 BOOK = os.path.join(ROOT, "tests", "fixtures", "books", "persian", "names-fa")
+BOOK_IT = os.path.join(ROOT, "tests", "fixtures", "books", "italian", "names-it")
 SARA, TA = "سارا", "تا"
 
 
@@ -214,24 +215,26 @@ class NoEditNoChange(Base):
 
 class TheEngineGlossesItAsAWord(unittest.TestCase):
     """THROUGH THE REAL PATH, with core's door (context["not_names"], dd732064) and a real dictionary: the page's door
-    takes سارا off -> glossing.json -> a glossing job -> the real glossing.gloss_units.  Beside it the same job on the
-    list as it was, where سارا is a name.  Skipped, naming why, until lib/glossing.py reads not_names, and where no
-    Persian dictionary is given (PARSEH_TEST_DICT=<a folder holding fa.db>, default core's cache, read only)."""
+    takes a name off -> glossing.json -> a glossing job -> the real glossing.gloss_units.  Beside it the same job on the
+    list as it was, where the word is a name.  Persian (سارا: the list alone makes it a name) and Italian (Rosa, a
+    capital mid-sentence: the capital alone would make it a name again, which only core's door prevents).  Skipped,
+    naming why, until lib/glossing.py reads not_names, and where no dictionary is given (PARSEH_TEST_DICT=<a folder
+    holding fa.db and it.db>, default core's cache, read only)."""
 
-    def setUp(self):
+    def ready(self, code):
         src = open(os.path.join(ROOT, "lib", "glossing.py"), encoding="utf-8").read()
         if "not_names" not in src:
             self.skipTest("waiting for core's commit: lib/glossing.py does not read context['not_names'] yet")
         given = os.environ.get("PARSEH_TEST_DICT") or os.path.expanduser("~/.cache/parseh-a087-core/dict")
-        if not os.path.isfile(os.path.join(given, "fa.db")):
-            self.skipTest("no Persian dictionary given (PARSEH_TEST_DICT=<a folder holding fa.db>)")
+        if not os.path.isfile(os.path.join(given, code + ".db")):
+            self.skipTest("no %s dictionary given (PARSEH_TEST_DICT=<a folder holding %s.db>)" % (code, code))
         import lookup
         td = tempfile.TemporaryDirectory()
         self.addCleanup(td.cleanup)
         self.td = td.name
         dicts = os.path.join(self.td, "dict")
         os.makedirs(dicts)
-        os.symlink(os.path.join(given, "fa.db"), os.path.join(dicts, "fa.db"))      # read only, linked
+        os.symlink(os.path.join(given, code + ".db"), os.path.join(dicts, code + ".db"))      # read only, linked
         old = (lookup.DICT_DIR, tasks.STORE, glossjob.REBUILD, glossing.gloss_units)
         lookup.DICT_DIR = dicts
         tasks.STORE = os.path.join(self.td, "tasks")
@@ -247,37 +250,46 @@ class TheEngineGlossesItAsAWord(unittest.TestCase):
         def back():
             lookup.DICT_DIR, tasks.STORE, glossjob.REBUILD, glossing.gloss_units = old
         self.addCleanup(back)
-        if not glossjob.installed("fa", "en")["can"]:
-            self.skipTest("the Persian dictionary given does not gloss here: " + glossjob.installed("fa", "en")["say"])
+        if not glossjob.installed(code, "en")["can"]:
+            self.skipTest("the %s dictionary given does not gloss here: %s" % (code, glossjob.installed(code, "en")["say"]))
 
-    def gloss(self, off):
-        d = os.path.join(self.td, "off" if off else "kept", "names-fa")
-        shutil.copytree(BOOK, d)
+    def gloss(self, book, word, spelt, off):
+        d = os.path.join(self.td, "off" if off else "kept", os.path.basename(book))
+        shutil.copytree(book, d)
         doc = glossjob.read_record(d)
-        doc["names"] = {"v": glossjob.NAMES_V, "names": [SARA], "book_names": {SARA: "Sara"}}
+        doc["names"] = {"v": glossjob.NAMES_V, "names": [word], "book_names": {word: spelt}}
         glossjob._write_record(d, doc)
         if off:
-            booknames.change("book", d, "off", SARA)            # the page's own door
+            booknames.change("book", d, "off", word)            # the page's own door
         self.got[:] = []
         first, last = glossjob.whole("book", d)
         end = time.time() + 600
-        tid = glossjob.start("book", d, first, last, "fill")    # passage 1.3 is blank: «سارا خندید.»
+        tid = glossjob.start("book", d, first, last, "fill")    # the blank passage holds the word
         while time.time() < end and (tasks.get(tid) or {}).get("state") not in ("done", "stopped", "failed"):
             time.sleep(0.05)
         t = tasks.get(tid)
         self.assertEqual(t["state"], "done", t)
         words = []
         for u in self.got:                      # a word by its span in its sentence (the chunks joined by a space)
-            at = " ".join(c["fa"] for c in u["chunks"]).find(SARA)
+            src = " ".join(c.get("fa") or c.get("src") or "" for c in u["chunks"])
+            at = src.find(word)
             words += [w for w in (u.get("words") or []) if at >= 0 and (w.get("span") or [None])[0] == at]
-        self.assertTrue(words, "the engine read سارا (%d units)" % len(self.got))
+        self.assertTrue(words, "the engine read %s (%d units)" % (word, len(self.got)))
         return words
 
+    def both(self, book, word, spelt):
+        kept = self.gloss(book, word, spelt, off=False)
+        self.assertTrue(any(glossing._name_said(w) for w in kept), ("on the list, %s is a name" % word, kept))
+        off = self.gloss(book, word, spelt, off=True)
+        self.assertFalse(any(glossing._name_said(w) for w in off), ("taken off, %s is no name" % word, off))
+
     def test_a_word_taken_off_on_the_page_is_glossed_as_an_ordinary_word(self):
-        kept = self.gloss(off=False)
-        self.assertTrue(any(glossing._name_said(w) for w in kept), ("on the list, سارا is a name", kept))
-        off = self.gloss(off=True)
-        self.assertFalse(any(glossing._name_said(w) for w in off), ("taken off, سارا is no name", off))
+        self.ready("fa")
+        self.both(BOOK, SARA, "Sara")
+
+    def test_a_capital_mid_sentence_taken_off_is_glossed_as_an_ordinary_word(self):
+        self.ready("it")
+        self.both(BOOK_IT, "Rosa", "Rosa")
 
 
 class GlossThoseAgain(Base):
