@@ -468,7 +468,8 @@ class MendAtBuild(Tree):
         self.assertTrue([r for r in c.execute("SELECT src FROM sent WHERE key = 'کتاب'") if "کتاب\u200cها" in r[0]])
         # می ناب stays wine and pure: no verb after it
         self.assertTrue([r for r in c.execute("SELECT src FROM sent WHERE src LIKE '%می ناب%'")])
-        self.assertEqual(json.loads(c.execute("SELECT value FROM meta WHERE key = 'rules'").fetchone()[0]), 6)
+        self.assertEqual(json.loads(c.execute("SELECT value FROM meta WHERE key = 'rules'").fetchone()[0]),
+                         wordpack.PACK_RULES)
 
 
 if __name__ == "__main__":

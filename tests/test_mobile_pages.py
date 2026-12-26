@@ -428,10 +428,15 @@ class RegistryTests(unittest.TestCase):
         mark = player[player.index('  function markGlossed() {'):]
         self.assertIn('if (ch && hasGloss(ch)) gl.push(w);', mark[:mark.index('\n  }\n')])
         # "Set any of them up": Settings, Reading help, wherever a phone's
-        # cloud or sheet says nothing is set up
-        self.assertIn("to.href = '/settings/reading-help/';", layer)
+        # cloud or sheet says nothing is set up; in the app, the device's
+        # own page of it, never the computer's (d00351ec)
+        self.assertIn("to.href = document.documentElement.getAttribute('data-app') ? "
+                      "'/m/settings/reading/' : '/settings/reading-help/';", layer)
         self.assertNotIn("'/lookup/'", layer)
-        self.assertEqual(player.count('<a href="/settings/reading-help/">Set any of them up</a>'), 2)
+        self.assertEqual(player.count('''<a href="' + setUpDoor() + '">Set any of them up</a>'''), 2)
+        self.assertEqual(player.count('Set any of them up</a>'), 2, "no such link past the door")
+        self.assertIn("function setUpDoor() { return document.documentElement.getAttribute('data-app') ? "
+                      "'/m/settings/reading/' : '/settings/reading-help/'; }", player)
         self.assertNotIn('<a href="/lookup/">', player)
 
     def test_the_sheet_is_as_tall_as_its_entry_whatever_is_pinned(self):

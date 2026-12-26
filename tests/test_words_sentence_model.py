@@ -47,8 +47,9 @@ def meta_of(c):
 # a table a0.8.5 adds that is empty in a pack built without an analyzer: the transliteration line's choices by the
 # sentence (TODOs/PROMPT-a0.8.5-words-transliteration.md A, wordpack `choices`)
 # and the list of sounds' tables (a0.8.5, KaamelDict: `listed`, the line's sounds; `dsound`, whose sound "In the
-# dictionary" shows), written whatever the model
-SINCE_A084 = ("choice", "role", "dsound", "listed")
+# dictionary" shows), written whatever the model; and a0.8.7's written entries (`wentry`, `wmeaning`), empty where the
+# pair has no written file
+SINCE_A084 = ("choice", "role", "dsound", "listed", "wentry", "wmeaning")
 
 class FaIt(Tree):
     """fa-it built with a made-up model: every pair scores 0.85 but those named."""
