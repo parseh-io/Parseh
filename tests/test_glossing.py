@@ -3613,3 +3613,56 @@ class TheLinePerPairIsData(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class ASilentShareDoesNotStand(unittest.TestCase):
+    """SILENT_SHARE (a0.8.7, the coordinator 12-26): the judge lets a share stand that names none of the chunk's
+    content units ("silent": the Dictionary's پی افکندن read "They'll find out", بناکردن "Build it up.").  "broad": a
+    silent share never stands where the chunk has a content unit with a dictionary meaning; "narrow": only where the
+    whole sentence is that one unit; "off": as before.  Refused, the chunk falls to glossown.own, then the composed
+    line, as any refused share.  Nothing installed: the judge, glossown and the words are stand-ins."""
+
+    def chunk(self, mode, sentence, words, mine, s, e):
+        import glossown
+        joint = {"proposals": [{"provider": "nllb", "text": "They'll find out"}],
+                 "per": {"nllb": {"chunks": [{"text": "They'll find out", "strength": 0.9}]}}, "translations": {}}
+        judged = {"line": "They'll find out", "outcome": "stand", "silent": True, "why": ["no unit of the chunk named"]}
+        with mock.patch.object(G, "SILENT_SHARE", mode), mock.patch.object(G, "JUDGE", True), \
+                mock.patch.object(G, "judge", lambda *a, **k: dict(judged), create=True), \
+                mock.patch.object(G, "_similar_wanted", lambda c, g: False), mock.patch.object(G, "CHOOSER", False), \
+                mock.patch.object(glossown, "own", lambda *a, **k: {}, create=True):
+            return G._joint_chunk("fa", "en", sentence, 0, s, e, words, mine, joint, "", "", "to lay a foundation",
+                                  "composed")
+
+    @staticmethod
+    def word(lemma, eq, unit, upos="VERB"):
+        return {"lemma": lemma, "equivalent": eq, "upos": upos, "unit": dict(unit)}
+
+    def one_unit(self):
+        u = {"kind": "compound", "words": ["پی", "افکندن"], "lemma": "پی افکندن"}
+        return "پی افکندن.", [self.word("پی افکندن", "to lay a foundation", u), self.word("پی افکندن", "to lay a foundation", u)]
+
+    def test_off_the_silent_share_stands_as_before(self):
+        s, ws = self.one_unit()
+        en, by, doubt = self.chunk("off", s, ws, [0, 1], 0, len(s))
+        self.assertEqual((en, by), ("They'll find out", "span"))
+
+    def test_narrow_and_broad_refuse_it_where_the_sentence_is_one_unit(self):
+        s, ws = self.one_unit()
+        for mode in ("narrow", "broad"):
+            with self.subTest(mode=mode):
+                en, by, doubt = self.chunk(mode, s, ws, [0, 1], 0, len(s))
+                self.assertEqual((en, by), ("to lay a foundation", "composed"))
+                self.assertEqual(doubt["judgement"].get("silent_refused"), mode)
+
+    def test_narrow_keeps_a_silent_share_of_a_longer_sentence_broad_does_not(self):
+        s = "او خانه را ساخت."
+        ws = [self.word("او", "he", {"lemma": "او"}, "PRON"), self.word("خانه", "house", {"lemma": "خانه"}, "NOUN"),
+              self.word("را", "", {"lemma": "را"}, "ADP"), self.word("ساختن", "to build", {"lemma": "ساختن"})]
+        self.assertEqual(self.chunk("narrow", s, ws, [0, 1, 2, 3], 0, len(s))[1], "span")
+        self.assertEqual(self.chunk("broad", s, ws, [0, 1, 2, 3], 0, len(s))[1], "composed")
+
+    def test_a_chunk_with_no_dictionary_meaning_keeps_its_share(self):
+        s = "زرپلوک."
+        ws = [self.word("زرپلوک", "", {"lemma": "زرپلوک"}, "NOUN")]
+        self.assertEqual(self.chunk("broad", s, ws, [0], 0, len(s))[1], "span")

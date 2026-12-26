@@ -404,6 +404,12 @@ def JOINT_WRITE_FOR(joint, j, doubt):
 
 
 JUDGE = True            # the span lane's judge() (glossspan.py) is asked for a share under JOINT; its rules are its own
+# A SILENT SHARE (a0.8.7, the coordinator 12-26): the judge lets a share stand that names none of the chunk's content
+# units ("silent"; the Dictionary's پی افکندن read "They'll find out").  "broad": a silent share does not stand where
+# the chunk has a content unit with a dictionary meaning; "narrow": only where the whole sentence is one such unit
+# (a headword, a list item, a title); "off": it stands, as before.  Refused, the chunk falls to glossown.own, then
+# the composed line.  The default is set by the measure (TODOs/a0.8.7-diagnosis, core's silent-share record).
+SILENT_SHARE = "off"
 #                         switches, all off since span e9bd4a97 (it then returns lane A's proposal as given); False = never asked
 
 
@@ -603,6 +609,9 @@ def _joint_chunk(code, gloss, sentence, j, s, e, words, mine, joint, en, en_from
                 got = {"outcome": "refuse", "why": ["judge failed: %s" % type(x).__name__]}
             doubt["judgement"] = {k: v for k, v in got.items() if k != "line"}
             line = got.get("line")
+            if line and got.get("silent") and _silent_refused(sentence, s, e, words, mine):
+                doubt["judgement"]["silent_refused"] = SILENT_SHARE
+                line = None
         elif JOINT_RAW_SHARE:
             line = prop.get("text") or None
         line = _no_end_mark(line)
@@ -630,6 +639,24 @@ def _joint_chunk(code, gloss, sentence, j, s, e, words, mine, joint, en, en_from
         return en, "written", doubt
     doubt["spoke"] = "composed"
     return composed_en, composed_from, doubt
+
+
+def _silent_refused(sentence, s, e, words, mine):
+    """SILENT_SHARE: is a silent share refused for this chunk?  Only where a content unit of it has a dictionary
+    meaning (its equivalent); "narrow" also wants the chunk to be the whole sentence and its content words one unit."""
+    mode = SILENT_SHARE if SILENT_SHARE in ("broad", "narrow") else os.environ.get("PARSEH_SILENT_SHARE", "off")
+    if mode not in ("broad", "narrow"):
+        return False
+    content = [i for i in mine if words[i].get("upos") not in JUDGE_SMALL_POS]
+    if not any((words[i].get("equivalent") or "").strip() for i in content):
+        return False
+    if mode == "broad":
+        return True
+    if sentence[:s].strip() or re.sub(r"[\W_]+", "", sentence[e:]):
+        return False                    # the chunk is not the whole sentence (an end mark may stay outside it)
+    keys = {json.dumps([(words[i].get("unit") or {}).get("lemma") or words[i].get("lemma"),
+                        (words[i].get("unit") or {}).get("words")], ensure_ascii=False) for i in content}
+    return len(keys) == 1
 
 
 def _written_sense(words, mine):
