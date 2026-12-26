@@ -154,6 +154,20 @@ class GlossThroughTheStore(unittest.TestCase):
                 last = dictdoor._seconds_left("T2", done, 100, ss, "sig")
         self.assertEqual(last, 10.0 * 76)
 
+    def test_the_time_said_in_two_lines(self):
+        # the coordinator, 12-26: "About 44 minutes for 460 sentences on this computer. 461 are already glossed and
+        # not counted." first; how it was reckoned on a second, quieter line
+        import glossjob
+        with mock.patch.object(dictdoor, "_already", lambda *a: 461), \
+                mock.patch.object(glossjob, "pace_kept", lambda sig: {"s_per_word": 100.0, "at": 0}), \
+                mock.patch.object(glossjob, "write_cost", lambda c, g: None):
+            est = dictdoor.gloss_estimate("fa", self.e["id"], "en")
+        n = est["sentences"]
+        self.assertRegex(est["say"], r"^About .+ for %d sentences on this computer\. 461 are already glossed and not "
+                                     r"counted\.$" % n)
+        self.assertNotIn("(", est["say"])
+        self.assertEqual(est["say_more"], "Reckoned from the last gloss, with what is installed.")
+
     def test_a_press_says_what_it_leaves_already_glossed(self):
         self.press()                                            # every sentence in the store
         texts_ = dictdoor._sentences(self.e)
