@@ -13,7 +13,7 @@
      CHROME_BIN=… PARSEH_PYTHON=… [SOUND_LIST_DB=<a built fa.sounds.kaamel.db>, else dict/'s own] deno run --allow-all tests/app_sound_row.mjs
      (SHOTS=<dir> for the pictures) */
 import { startDevice, ROOT, PY } from './lib/applaunch.mjs';
-import { check, until, sleep, skip, done } from './lib/check.mjs';
+import { check, until, sleep, skip, done, scrollTopIntoView } from './lib/check.mjs';
 
 const SHOTS = Deno.env.get('SHOTS') || '';
 // SOUND_LIST_DB, else the copy's own built list (both set-ups lay dict/fa.sounds.kaamel.db)
@@ -24,10 +24,13 @@ async function waitFor(p, fn, arg, ms = 15000) {
   try { await p.waitForFunction(fn, arg, {timeout: ms}); return true; } catch (_) { return false; }
 }
 async function tap(p, sel) {
-  const r = await p.evaluate(s => { const e = document.querySelector(s); if (!e) return null;
-    e.scrollIntoView({block: 'center'}); const b = e.getBoundingClientRect(); return {x: b.x, y: b.y, w: b.width, h: b.height}; }, sel);
-  if (!r || !r.w) throw Error('nothing to tap: ' + sel);
+  // scrollIntoView moves nothing in the emulated app form: the shared scrollTop way (tests/lib/check.mjs)
+  const el = await p.$(sel);
+  if (!el) throw Error('nothing to tap: ' + sel);
+  await el.evaluate(scrollTopIntoView);
   await sleep(80);
+  const r = await el.evaluate(e => { const b = e.getBoundingClientRect(); return {x: b.x, y: b.y, w: b.width, h: b.height}; });
+  if (!r || !r.w) throw Error('nothing to tap: ' + sel);
   await p.touchscreen.tap(r.x + r.w / 2, r.y + r.h / 2);
   await sleep(300);
 }
@@ -102,6 +105,10 @@ for (const form of ['phone', 'tablet']) {
     for (const dark of [false, true]) { await themed(dev.page, dark); await rowShot(dev.page, ROW, `app-${form}-${dark ? 'dark' : 'light'}-toget`); }
     await themed(dev.page, false);
     await tap(dev.page, ROW + ' [data-get]');
+    // the sheet opens once its room() request is answered: its button waited for, up to 5 s
+    const sheetBtn = () => { const b = [...document.querySelectorAll('.dk-sheet button, [role=dialog] button')]
+      .find(x => /^(Get|Download|Start)/.test(x.textContent.trim()) && x.offsetParent); return !!b; };
+    await waitFor(dev.page, sheetBtn, null, 5000);
     const go = await dev.page.evaluate(() => { const b = [...document.querySelectorAll('.dk-sheet button, [role=dialog] button')]
       .find(x => /^(Get|Download|Start)/.test(x.textContent.trim()) && x.offsetParent); if (b) { b.click(); return b.textContent.trim(); } return ''; });
     try { await until(() => asked.length, 'the server asked for the list', {ms: 5000}); }

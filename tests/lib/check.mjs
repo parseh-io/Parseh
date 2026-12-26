@@ -236,6 +236,19 @@ function describe(d) {
          (d.text ? ` ${fmt(d.text)}` : '');
 }
 
+// run in the page: el's scrolling ancestors moved by scrollTop until it stands in the window's middle (where it
+// already stands inside the window, nothing moves)
+export function scrollTopIntoView(el) {
+  const inside = () => { const b = el.getBoundingClientRect(); return b.top >= 0 && b.bottom <= innerHeight; };
+  for (let p = el.parentElement; p && !inside(); p = p.parentElement) {
+    const st = getComputedStyle(p);
+    if (!/(auto|scroll)/.test(st.overflowY) || p.scrollHeight <= p.clientHeight) continue;
+    const b = el.getBoundingClientRect(), pb = p.getBoundingClientRect();
+    p.scrollTop += (b.top + b.height / 2) - (pb.top + pb.height / 2);
+  }
+  if (!inside()) document.scrollingElement.scrollTop += el.getBoundingClientRect().top - innerHeight / 2;
+}
+
 async function aim(page, target, what, {ms = 10000} = {}) {
   needWhat(what, 'a gesture');
   const loc = typeof target === 'string' ? page.locator(target).first() : target;
@@ -248,6 +261,9 @@ async function aim(page, target, what, {ms = 10000} = {}) {
   await loc.scrollIntoViewIfNeeded({timeout: Math.max(1000, end - Date.now())}).catch(e => {
     throw new Error(`FAIL: ${what}: ${name} could not be scrolled into view: ${String(e).split('\n')[0]}`);
   });
+  // in the emulated app form scrollIntoView moves nothing (pages, 12-26): a target still outside the window is
+  // brought to its middle by each scrolling ancestor's scrollTop, nearest first
+  await loc.evaluate(scrollTopIntoView).catch(() => {});
   const box = await still(() => loc.boundingBox(), `${what}: ${name} to stand still`, {quiet: 120, ms: Math.max(500, end - Date.now()), every: 40});
   if (!box || box.width < 1 || box.height < 1) throw new Error(`FAIL: ${what}: ${name} has no size on the screen (${fmt(box)})`);
   const x = box.x + box.width / 2, y = box.y + box.height / 2;
