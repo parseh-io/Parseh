@@ -51,7 +51,7 @@ Its sources and its tools:
 
 | key | what it is, and its default |
 |---|---|
-| `own_dicts` | the dictionaries of the language in itself: address, size, format, credit, an example. A row makes it appear on Settings → Reading help; a new *format* needs code ([own Wiktionary](ownwiki.md)) |
+| `own_dicts` | the dictionaries of the language in itself: address, size, format, credit, an example. A row makes it appear on Settings → Reading help, but only in Parseh's own file: one in `config/languages.json` is not seen (`_registry` in `lib/owndict.py`); a new *format* needs code ([own Wiktionary](ownwiki.md)) |
 | `sound_lists` | lists that say only how words sound, pinned to one version |
 | `analysis` | which program reads its words (`morphology`) and its sentences (`syntax`), `null` for none |
 | `new_lookup`, `new_lookup_panel` | is the new look-up its default (`true`, `false`, `with analyzer`); `false` keeps the panels on the established one ([how it is decided](../lookup-by-language.md)) |
@@ -89,8 +89,8 @@ when each of the first eleven rows was written is not recorded.
 | `own_dicts` | a0.8.7 | eleven languages; the sources and licences are in the rows |
 | `new_lookup` | a0.8.7 | by each language's own blind reading: [the record](../lookup-by-language.md) |
 
-English has no dictionary in itself among `own_dicts`: its bilingual dictionary explains it in English already. The reason
-is not recorded in the file.
+English has no row in `own_dicts` on purpose: Parseh's dictionary of English already explains English in English, so nothing more is to
+be fetched (`_BILINGUAL_OWN` in `lib/owndict.py`).
 
 ## 4. Making one for a new language
 

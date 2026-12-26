@@ -34,6 +34,7 @@
    ],
    "readers": [
     "lib/lookup.py:rules",
+    "lib/resolve.py:rules",
     "lib/resolve.py:pointers",
     "lib/resolve.py:derived",
     "lib/dictdoor.py",
@@ -42,7 +43,7 @@
    ],
    "by": "name",
    "alone": true,
-   "absent": "a word is looked up as written and by the dictionary's own form rows"
+   "absent": "a word is looked up as written and by the dictionary's own form rows, and no new lookup is offered"
   },
   {
    "key": "gloss",
@@ -139,11 +140,12 @@
    "readers": [
     "lib/wikiparse.py:load_recipe",
     "lib/resolve.py:pointers",
-    "lib/resolve.py:written_so"
+    "lib/resolve.py:written_so",
+    "lib/owndict.py:build"
    ],
    "by": "name",
    "alone": false,
-   "absent": "no own Wiktionary is built from its dump, and no pointer is followed"
+   "absent": "no own Wiktionary is built from its dump; pointers are followed only if the lookup rules have some"
   },
   {
    "key": "words",
