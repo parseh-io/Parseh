@@ -16,6 +16,8 @@ import { chromium } from 'npm:playwright-core@1.52.0';
 //     glosses") and writes only on that press.  Light and dark, 1280 and 390.
 //  b) the player: the same in the video's "gloss with an LLM" panel.
 //  c) the dictionary panel: a tapped word shows the tool's choice under the bare look-up (see glossjob_panel.mjs).
+// what Parseh chose, drawn: a glossing on a real server, seconds alone, past 60 s with three suites beside it (12-26)
+const CHOSEN_MS = 180000;
 const root = await Deno.realPath(new URL('..', import.meta.url));
 Deno.chdir(root);
 const PY = Deno.env.get('PARSEH_PYTHON') || 'python3';
@@ -677,7 +679,7 @@ async function panelPart() {
     const x = q.locator(`.p1 [data-c="${c}"]`);
     await x.scrollIntoViewIfNeeded();
     if (wd < 600) await x.click(); else await x.hover();
-    const got = await q.waitForSelector('#cloud .pchoice, .m-dsheet .pchoice', {timeout: 60000}).then(() => true, () => false);
+    const got = await q.waitForSelector('#cloud .pchoice, .m-dsheet .pchoice', {timeout: CHOSEN_MS}).then(() => true, () => false);
     await shot(q, name);
     assert(got, `${name}: what Parseh chose is drawn`);
     await q.context().close();
@@ -692,7 +694,7 @@ async function panelPart() {
     await x.scrollIntoViewIfNeeded();
     // a browser at a phone's width with a mouse: the phrase's cloud opens on a hover (a click seeks there)
     await x.hover();
-    const got = await q.waitForSelector('#cloud .pchoice, .m-dsheet .pchoice', {timeout: 60000}).then(() => true, () => false);
+    const got = await q.waitForSelector('#cloud .pchoice, .m-dsheet .pchoice', {timeout: CHOSEN_MS}).then(() => true, () => false);
     await shot(q, 'panel-player-390-dark');
     assert(got, 'panel-player-390-dark: what Parseh chose is drawn in the cloud on a phone\'s width, dark');
     await q.context().close();

@@ -147,6 +147,9 @@ try {
   const asked = async () => (await Deno.readTextFile(TMP + '/asked.log').catch(() => '')).split('\n').filter(Boolean);
   browser = await chromium.launch({executablePath: Deno.env.get('CHROME_BIN'), headless: true, args: ['--no-sandbox']});
   const context = await browser.newContext({viewport: {width: 1280, height: 900}});
+  // the LLM's way chosen, as a reader who chose it: where Parseh glosses the pair itself (the full set-up's writing
+  // model) the stretch sheet starts on Parseh's way once the server has answered, with no prompt to copy
+  await context.addInitScript(() => { try { localStorage.setItem('parseh.glossway', 'llm'); } catch (_) {} });
   await context.grantPermissions(['clipboard-read', 'clipboard-write'], {origin: B});
   const page = await context.newPage();
   const errors = [];
