@@ -270,6 +270,41 @@
    "what": "The Dictionary door runs no temporary way of its own under the new lookup (round three, point 5)",
    "commit": "91ecf84d",
    "measured": "the read of the PAGE, seed 1234, in tools/lookup/state/read-page-1234.md"
+  },
+  {
+   "what": "M33 (round four): an analyzer lemma that meets no entry, reduced by the language's derivational endings (rules' lemma_reduce)",
+   "commit": "a9ecb01a",
+   "measured": "nothing moves; lost 0"
+  },
+  {
+   "what": "M34 (round four): a typed form cleaned of what is not a letter at its edges, where nothing answers it as typed (rules' edge_keep keeps the apostrophe)",
+   "commit": "ab12d327",
+   "measured": "page 1234: ben- ben; lost 0"
+  },
+  {
+   "what": "M35 (round four): an abbreviation's plural, its stem in capitals an all-capital abbreviation's headword (rules' abbrev_plural)",
+   "commit": "6c961fe8",
+   "measured": "nothing moves; lost 0"
+  },
+  {
+   "what": "M36/M36b/M36c (round four): a form row typed without its accents (lib/letters.py accented_forms; Turkish i s c g o u for ı ş ç ğ ö ü), the own rows then the bilingual dictionary's",
+   "commit": "8eeb6234, 7cdf1229, 25b9ccd5",
+   "measured": "page 1234: işığa ışık, bakalim bakmak; lost 0"
+  },
+  {
+   "what": "M37 (round four): a word typed without its edge mark: an abbreviation's full stop (dra: dra.), an elision's apostrophe (dell: dell')",
+   "commit": "c4cdf89b",
+   "measured": "nothing moves; lost 0"
+  },
+  {
+   "what": "M38 (round four): a verb with its enclitics, where nothing else answers (rules' enclitics)",
+   "commit": "9fa47236",
+   "measured": "nothing moves; lost 0"
+  },
+  {
+   "what": "M39 (round four): a bold line that is no spelling of the page leaves the entry the page's word (the Persian own dictionary REBUILT)",
+   "commit": "e6c490b3",
+   "measured": "nothing moves; lost 0"
   }
  ],
  "open": [
@@ -287,7 +322,8 @@
   1231,
   1232,
   1233,
-  "1234 (page)"
+  "1234 (page)",
+  "1233 (page, round four)"
  ],
  "reported_read_1233": {
   "what": "four-way read (tools/lookup/fourway.py), round two of the owner's order of 2026-12-25 evening, the method of seed 1232: the reader's path the page's own answer; the door's the word TYPED ALONE, first five entries in order (decides); 'door_sentence' the first entry against the sentence, beside. Two Opus 5.5 readers at low effort, blind; strict wrong = either reader; better/worse only where both agree",

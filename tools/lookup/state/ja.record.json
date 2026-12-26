@@ -47,7 +47,43 @@
    "notes_lost": 0
   }
  ],
- "mends": [],
+ "mends": [
+  {
+   "what": "M33 (round four): an analyzer lemma that meets no entry, reduced by the language's derivational endings (rules' lemma_reduce)",
+   "commit": "a9ecb01a",
+   "measured": "nothing moves; lost 0"
+  },
+  {
+   "what": "M34 (round four): a typed form cleaned of what is not a letter at its edges, where nothing answers it as typed (rules' edge_keep keeps the apostrophe)",
+   "commit": "ab12d327",
+   "measured": "the 2,000: four forms answered (メ〜〜 妹 doubtful); lost 0"
+  },
+  {
+   "what": "M35 (round four): an abbreviation's plural, its stem in capitals an all-capital abbreviation's headword (rules' abbrev_plural)",
+   "commit": "6c961fe8",
+   "measured": "nothing moves; lost 0"
+  },
+  {
+   "what": "M36/M36b/M36c (round four): a form row typed without its accents (lib/letters.py accented_forms; Turkish i s c g o u for ı ş ç ğ ö ü), the own rows then the bilingual dictionary's",
+   "commit": "8eeb6234, 7cdf1229, 25b9ccd5",
+   "measured": "nothing moves; lost 0"
+  },
+  {
+   "what": "M37 (round four): a word typed without its edge mark: an abbreviation's full stop (dra: dra.), an elision's apostrophe (dell: dell')",
+   "commit": "c4cdf89b",
+   "measured": "nothing moves; lost 0"
+  },
+  {
+   "what": "M38 (round four): a verb with its enclitics, where nothing else answers (rules' enclitics)",
+   "commit": "9fa47236",
+   "measured": "nothing moves; lost 0"
+  },
+  {
+   "what": "M39 (round four): a bold line that is no spelling of the page leaves the entry the page's word (the Persian own dictionary REBUILT)",
+   "commit": "e6c490b3",
+   "measured": "nothing moves; lost 0"
+  }
+ ],
  "open": [
   {
    "cause": "a form row lands on a homograph written in kana, not the form's kanji",
