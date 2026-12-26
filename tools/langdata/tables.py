@@ -82,26 +82,29 @@ def _pins():
         add(c, "UDPipe model")
     for c in alignerpins.ALIGN_PINS:
         add(c, "aligner")
-    for k in opusmtpins.PINS:
-        for c in re.split(r"[-_]", k):
-            if c != "en" and len(c) in (2, 3):
-                add(c, "OPUS-MT `%s`" % k)
+    opus = {}                                           # one model may serve several directions
+    for d in sorted(d for pin in opusmtpins.PINS.values() for d in pin["directions"]):
+        for c in d.split("-"):
+            opus.setdefault(c, []).append("`%s`" % d)
+    for c, ds in opus.items():
+        add(c, "OPUS-MT " + ", ".join(ds))
     for c in sentmodelpins.LANGUAGES:
         add(c, "sentence model")
     return out
 
 
 def _outside():
+    """What lib/outside/collect.py offers each language: asked of the program, since some collections are in the code
+    and not in a file.  English is asked with every other language on the other side."""
+    sys.path.insert(0, os.path.join(ROOT, "lib"))
+    from outside import collect
     out = {}
-    names = {"covost_files.json": "CoVoST 2", "globalvoices_files.json": "Global Voices"}
-    for f, name in names.items():
-        for k in _json("lib/outside/" + f):
-            for c in re.findall(r"[a-z]{2,3}(?![a-z])", re.sub(r"\.(xml|zip|gz)", "", k)):
-                c = {"jp": "ja", "zhs": "zh", "zht": "zh"}.get(c, c)          # Global Voices' own names
-                if c != "en" or f != "covost_files.json":
-                    out.setdefault(c, set()).add(name)
-    out.setdefault("fa", set()).add("Mizan")
-    return {c: sorted(v) for c, v in out.items()}
+    for c in registry():
+        for o in ([x for x in registry() if x != "en"] if c == "en" else ["en"]):
+            for e in collect.offered(c, o):
+                if e["name"] not in out.setdefault(c, []):
+                    out[c].append(e["name"])
+    return out
 
 
 def cover(kind, names=None):

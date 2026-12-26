@@ -219,7 +219,10 @@
    ],
    "readers": [
     "lib/spoken.py",
+    "lib/lookup.py",
+    "lib/spokenverb.py",
     "lib/wordsound.py:_say_table",
+    "lib/wordgen.py",
     "lib/glossendings.py"
    ],
    "by": "name",
@@ -235,6 +238,7 @@
     "lib/lang/_template\\.tex"
    ],
    "readers": [
+    "lib/frank-preamble.tex",
     "lib/newlang.py"
    ],
    "by": "name",
@@ -253,7 +257,8 @@
    ],
    "readers": [
     "lib/promptkit.py",
-    "lib/making.py"
+    "lib/making.py",
+    "lib/glossunits.py:_never_gloss_block"
    ],
    "by": "name",
    "alone": true,
@@ -316,7 +321,11 @@
    "readers": [
     "lib/glossing.py:line_for",
     "lib/glossquality.py",
-    "lib/glossmodelchoose.py"
+    "lib/glossmodelchoose.py",
+    "lib/glossreview.py",
+    "lib/glossladder.py",
+    "lib/glossjob.py",
+    "lib/dictdoor.py"
    ],
    "by": "pairs",
    "alone": true,
@@ -349,7 +358,7 @@
    ],
    "by": "models",
    "alone": false,
-   "absent": "the general Whisper models are offered"
+   "absent": "the general Whisper models are offered, where Whisper knows the language"
   },
   {
    "key": "blocked",
@@ -376,7 +385,8 @@
    "readers": [
     "lib/outside/covost.py",
     "lib/outside/globalvoices.py",
-    "lib/outside/mizan.py"
+    "lib/outside/mizan.py",
+    "lib/outside/collect.py"
    ],
    "by": "outside",
    "alone": false,
@@ -391,7 +401,10 @@
    ],
    "readers": [
     "lib/getanalysis.py",
-    "lib/langfeatures.py:_pins"
+    "lib/langfeatures.py:_pins",
+    "lib/getstt.py",
+    "lib/getopusmt.py",
+    "lib/getsentmodel.py"
    ],
    "by": "pins",
    "alone": false,
