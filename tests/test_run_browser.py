@@ -67,7 +67,8 @@ def shape_problems(doc):
         for n in (i.get("numbers") or {}).values():
             if "value" not in n or "bound" not in n:
                 said.append(i.get("name", "?") + ".numbers")
-    v = os.environ.get("PARSEH_TESTRECORD")
+    # tests-py's own validator: the one beside this file, else the one PARSEH_TESTRECORD names
+    v = str(HERE / "testrecord.py") if (HERE / "testrecord.py").is_file() else os.environ.get("PARSEH_TESTRECORD")
     if v:
         tmp = Path(tempfile.mkdtemp(dir=os.environ.get("TMPDIR") or None)) / "r.json"
         tmp.write_text(json.dumps(doc))

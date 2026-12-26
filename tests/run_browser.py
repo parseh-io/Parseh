@@ -470,7 +470,9 @@ def main(argv=None):
            "host": {"cpus": os.cpu_count(), "load": load, "system": platform.system()},
            "started": datetime.datetime.now().astimezone().isoformat(timespec="seconds"), "seconds": None,
            "checkout": None, "left_out": [left_entry(t) for t in left], "items": [],
-           "alone": alone, "slots": slots, "parts": part_names}
+           "alone": alone, "slots": slots}
+    if part_names:                  # tests-py's schema: {part: {"from", "at", "sha256"}}, the copies the suites ran on
+        rec["parts"] = {n: {k: str(have[n].get(k) or "") for k in ("from", "at", "sha256")} for n in part_names}
     if a.setup:                     # tests-py's schema: a "setup" is a declared one, with its name and probe
         rec["setup"] = {"name": a.setup, "probe": probed}
     # the checkout the run was started from, compared whole: the suites run in copies, so it must not change at all
