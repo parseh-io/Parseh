@@ -265,8 +265,18 @@ def by_variable(source):
     return set().union(*(BY_VARIABLE.get(n, set()) for n in names))
 
 
+def points_all(source):
+    """Does the script call tests/lib/stores.py's point(), which points every store of stores_of()?"""
+    if not imports(source, "stores"):
+        return False
+    return any(isinstance(n, ast.Call) and isinstance(n.func, ast.Attribute) and n.func.attr == "point"
+               and isinstance(n.func.value, ast.Name) and n.func.value.id == "stores" for n in ast.walk(ast.parse(source)))
+
+
 def missing_from(source, stores):
     """What a script has not pointed elsewhere -> ["module.NAME", ...]."""
+    if points_all(source):
+        return []
     got = redirected(source) | by_variable(source)
     return sorted("%s.%s" % pair for pair in stores if pair not in got)
 
@@ -457,6 +467,34 @@ def serve_it(tmp):
         self.assertEqual(sorted(got), ["a.mjs BROKEN", "a.mjs ROOTED", "a.mjs SERVE"])
         self.assertIsNone(got["a.mjs BROKEN"])
         self.assertEqual(missing_from(got["a.mjs SERVE"], {("prefs", "STORE"), ("network", "STORE")}), ["network.STORE"])
+
+    def test_a_call_to_the_shared_helper_points_every_store(self):
+        stores = {("prefs", "STORE"), ("glossjob", "PACE_STORE")}
+        self.assertEqual(missing_from("import stores\nstores.point(tmp)\n", stores), [])
+        self.assertEqual(missing_from("import stores\n", stores), ["glossjob.PACE_STORE", "prefs.STORE"], "imported, not called")
+        self.assertEqual(missing_from("point(tmp)\n", stores), ["glossjob.PACE_STORE", "prefs.STORE"], "another point()")
+
+    def test_the_shared_helper_points_every_store_at_the_tree_and_none_at_the_checkout(self):
+        # driven: tests/lib/stores.py in a child of its own, then every store read back from its module, glossjob
+        # (which serve.py imports only on a request) among them
+        import json
+        import subprocess
+        import sys
+        with tempfile.TemporaryDirectory() as td:
+            code = ("import sys, json, importlib; sys.path.insert(0, %r); import stores; done = stores.point(%r)\n"
+                    "got = {k: str(getattr(importlib.import_module(k.split('.')[0]), k.split('.')[1])) for k in done}\n"
+                    "import os; print(json.dumps([got, os.environ['PARSEH_LEXICON_DIR']]))" % (str(TESTS / "lib"), td))
+            env = {k: v for k, v in __import__("os").environ.items() if k != "PARSEH_LEXICON_DIR"}
+            r = subprocess.run([sys.executable, "-c", code], cwd=str(ROOT), capture_output=True, text=True, env=env, timeout=120)
+            self.assertEqual(r.returncode, 0, r.stderr)
+            got, lexicon = json.loads(r.stdout.strip().splitlines()[-1])
+            wanted = {"%s.%s" % p for p in stores_of()}
+            self.assertEqual(set(got), wanted, "every store found is pointed")
+            for k, v in got.items():
+                self.assertTrue(v.startswith(td + "/"), "%s = %s, not in the tree" % (k, v))
+            self.assertEqual(got["glossjob.PACE_STORE"], td + "/config/glosspace.json")
+            self.assertEqual(got["prefs.STORE"], td + "/config/prefs.json")
+            self.assertEqual(lexicon, td + "/lexicon")
 
     def test_the_lexicon_is_pointed_by_its_variable_too(self):
         stores = {("glosslexicon", "LEXICON_DIR"), ("glosscorpus", "LEXICON_DIR"), ("prefs", "STORE")}
