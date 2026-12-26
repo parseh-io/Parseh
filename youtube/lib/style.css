@@ -1105,6 +1105,7 @@ body.sbs #vid iframe,body.sbs #vid video,body.sbs.nopin #vid iframe,body.sbs.nop
 #rgpanel #rgowngo{background:var(--accent);color:var(--accent-fg);border-color:var(--accent)}
 #rgpanel #rgownconfirm{background:var(--danger);border-color:var(--danger);color:var(--danger-fg);white-space:normal}
 #rgpanel .rgact button[hidden]{display:none}
+#rgpanel .anote,#rgpanel .rgslab,#rgpanel .rglab,#rgpanel .rgval:not(.set){color:var(--dim)}   /* --faint is 2.9:1 */
 #rgpanel #rgownsay{margin:10px 0 0;color:var(--ink)}
 #rgpanel #rgownsay a{color:var(--accent)}
 #rgpanel #rgownbar{display:block;width:100%;height:8px;margin:8px 0 2px;accent-color:var(--accent)}
@@ -1112,7 +1113,10 @@ body.sbs #vid iframe,body.sbs #vid video,body.sbs.nopin #vid iframe,body.sbs.nop
 #rgpanel #rgownline{white-space:pre-line;font-size:12.5px;color:var(--ink)}
 #rgpanel #rgownest{margin-top:6px;color:var(--ink)}
 #rgpanel #rgownest:empty{display:none}
-#rgn .rgnjob{font-size:11px;margin-inline-start:4px}
+/* the count on the button's corner, outside the row's width: the header does not wrap when a job starts */
+html:not([data-mode=mobile]) header #rgn{position:relative}
+html:not([data-mode=mobile]) #rgn .rgnjob{position:absolute;top:-8px;right:-4px;font-size:11px;line-height:1.3;padding:0 5px;
+  border-radius:8px;background:var(--accent);color:var(--accent-fg);pointer-events:none}
 #rgn .rgnjob:empty{display:none}
 #rgpanel:focus{outline:none}
 #rgpanel .ahead{margin-bottom:6px}

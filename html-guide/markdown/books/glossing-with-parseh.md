@@ -70,7 +70,9 @@ It finds out by glossing the stretch's first sentences and writing nothing,
 so the first time it takes a few seconds (*Timing the first sentences on
 this computer…*), and the next stretch is said at once, from how the last
 one went. A writing model makes it much slower; the time is this computer's
-own, never a fixed figure.
+own, never a fixed figure. Where everything in the stretch is glossed
+already, it says that nothing needs glossing, and **gloss with Parseh**
+waits until you tick **re-gloss** or pick another stretch.
 
 ## The job
 
@@ -98,8 +100,9 @@ never written with a chunk left out.
 
 **A re-gloss asks first.** With **re-gloss what is already glossed** ticked,
 it glosses the whole stretch first and writes nothing; then it says how many
-glosses it would replace, and **Replace N glosses** writes them. Stopped
-before that, nothing has been replaced.
+glosses it would replace, and **Replace N glosses** writes them; **leave
+them as they are** throws the new ones away. Stopped before that, nothing
+has been replaced.
 
 **What it writes is not marked differently.** Its glosses are glosses like
 any others, in the same fields. The book keeps, out of sight, which way and

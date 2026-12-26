@@ -7441,6 +7441,7 @@
       clearTimeout(OWN.estT); OWN.estSeq = (OWN.estSeq || 0) + 1;
       el.textContent = ''; OWN.estKey = ''; return;
     }
+    if (key !== OWN.estKey && OWN.nothing) { OWN.nothing = false; ownDraw(); }
     if (key === OWN.estKey) return;              // drawn again for something else: the same stretch, the same answer
     clearTimeout(OWN.estT);
     var seq = OWN.estSeq = (OWN.estSeq || 0) + 1;
@@ -7454,6 +7455,9 @@
           if (seq !== OWN.estSeq) return;
           el.textContent = j && j.ok ? j.say : '';
           if (!(j && j.ok)) OWN.estKey = '';
+          // nothing there to gloss: the button is not offered, as in a book's reader
+          OWN.nothing = !!(j && j.ok && j.sentences === 0);
+          if (OWN.nothing) ownDraw();
         });
     }, 700);
   }
@@ -7494,6 +7498,7 @@
   }
   function ownLive(job) { return !!job && (job.state === 'running' || job.state === 'waiting'); }
   function ownTake(job) {
+    var ended = ownLive(OWN.job) && !ownLive(job);
     OWN.job = job || null;
     // the captions written since the page last looked, drawn again in place (none at the first look: the page
     // was read after them)
@@ -7507,6 +7512,7 @@
     OWN.first = false;
     if (any) rgRedraw(fresh);
     ownDraw();
+    if (ended) ownEstimate();        // what is left of the stretch, now
     clearTimeout(OWN.timer);
     if (ownLive(job)) OWN.timer = setTimeout(ownPoll, 1000);
   }
@@ -7514,9 +7520,10 @@
     if (!OWN || !$('#rgownpart')) return;
     var job = OWN.job, live = ownLive(job), offers = (job && job.offers) || [];
     var picked = rgFrom !== null;
-    $('#rgowngo').disabled = !picked || !OWN.can || live;
+    $('#rgowngo').disabled = !picked || !OWN.can || live || !!OWN.nothing;
     $('#rgowngo').title = !OWN.can ? 'nothing is installed for this language to gloss with'
       : live ? 'Parseh is glossing already: stop it first' : !picked ? 'click a caption first: the stretch starts there'
+      : OWN.nothing ? 'nothing in this stretch needs glossing: tick re-gloss to have it glossed again'
       : !OWN.here ? 'sent to a computer of yours that has what this language needs' : '';
     $('#rgowngo').textContent = OWN.here || !OWN.sends ? 'gloss with Parseh' : 'send to a computer…';
     $('#rgownstop').hidden = !live;
@@ -7525,6 +7532,10 @@
     $('#rgownconfirm').hidden = !conf;
     if (conf) $('#rgownconfirm').textContent = 'replace ' + plural(+job.replace || 0, 'gloss', 'glosses');
     $('#rgownclose').hidden = offers.indexOf('close') < 0;
+    // at "replace N glosses" the same press throws the new glosses away: it says so (a book's reader too)
+    $('#rgownclose').textContent = conf ? 'leave them as they are' : 'close the job';
+    $('#rgownclose').title = conf ? 'replace nothing: the new glosses are thrown away'
+      : 'put this job away; what it wrote stays in the video';
     var bar = $('#rgownbar');
     bar.hidden = !job || !job.total;
     if (job && job.total) { bar.max = job.total; bar.value = job.done || 0; }
@@ -7535,7 +7546,7 @@
         : job.state === 'stopped' && !conf ? 'Stopped after ' + far + (job.mode === 'regloss'
         ? ': nothing is replaced until you confirm, at the end; go on when you want'
         : ': what is written stays; go on when you want')
-        : job.state === 'done' ? 'Done — the last stretch, ' + far : job.line || '';
+        : job.state === 'done' ? 'Done — ' + far : job.line || '';
       var L = job.landed || {};
       if (L.filled || L.completed || L.replaced)
         line += '\nfilled ' + (L.filled || 0) + ' · completed ' + (L.completed || 0) + ' · replaced ' + (L.replaced || 0) +
@@ -7640,7 +7651,8 @@
   // half-glossed chunks to fill -- so one kept for the copy by hand is no
   // longer the prompt these boxes ask for (rgForget)
   [RG.regloss, RG.perfield].forEach(function (b) {
-    b.addEventListener('change', function () { if (rgArmed) rgDisarm(); rgForget(); });
+    b.addEventListener('change', function () { ownEstimate();   // the time, and whether there is anything to do, for the boxes as they are now
+      if (rgArmed) rgDisarm(); rgForget(); });
   });
   RG.ans.addEventListener('input', function () { if (rgArmed) rgDisarm(); });
   // THE ANSWER FROM A FILE (a0.7.3): chosen, or dropped on the box; either is added under what is there

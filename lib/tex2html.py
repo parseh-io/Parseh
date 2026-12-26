@@ -1868,16 +1868,23 @@ li:focus-visible > .olr{outline:2px solid var(--accent);outline-offset:-2px}
    of the way not chosen are hidden; the stretch and the two boxes are the same for both. */
 #rgbox .arow[hidden]{display:none}
 #rgbox .atarget button.on{background:var(--accent);color:var(--accent-fg);border-color:var(--accent)}
-#rgbox #rgownsay{color:var(--ink)}
+#rgbox #rgownsay{color:var(--ink);margin-bottom:8px}
+/* the sheet's help and labels are read, not only seen: --faint is 2.9:1 on the light ground */
+#rgbox .anote,#rgbox .olhint,#rgbox .alab{color:var(--dim)}
+#rgbox .anote#rgownsay,#rgbox .anote#rgownest{color:var(--ink)}
 #rgbox #rgownsay a{color:var(--accent)}
 #rgbox #rgownbar{width:100%;height:8px;margin:6px 0 2px;accent-color:var(--accent)}
 #rgbox #rgownbar[hidden],#rgbox #rgownline:empty{display:none}
 #rgbox #rgownline{white-space:pre-line}
-#rgbox #rgownest{margin-top:6px;color:var(--ink)}
+#rgbox #rgownest{margin:6px 0 8px;color:var(--ink)}
 #rgbox #rgownest:empty,#rgbox #rgownest[hidden]{display:none}
 #rgbox #rgownconfirm{background:var(--danger);border-color:var(--danger);color:var(--danger-fg);white-space:normal}
 #rgbox .nrow button[hidden]{display:none}
-#rgn .rgnjob{font-size:11px;color:var(--accent);margin-inline-start:4px}
+/* the count sits on the button's corner, outside the row's width: inside, it sent the header to a third row and the
+   page down with it, at every job's start and end */
+html:not([data-mode=mobile]) header #rgn{position:relative}
+html:not([data-mode=mobile]) #rgn .rgnjob{position:absolute;top:-8px;right:-4px;font-size:11px;line-height:1.3;padding:0 5px;
+  border-radius:8px;background:var(--accent);color:var(--accent-fg);pointer-events:none}
 #rgn .rgnjob:empty{display:none}
 #rgoutrow{margin-top:6px}
 /* the report: the three counts, then a list for each thing that did not go
@@ -5728,6 +5735,7 @@ function placeCloud(target, again) {
   else if (chh <= down) below = true;
   else if (least <= up && down <= 2 * up) below = false;
   else if (least <= down) below = true;
+  else if (least <= up) below = false;
   else below = down > up;
   const room = below ? down : up;
   if (panel && chh > room) {
@@ -5735,7 +5743,6 @@ function placeCloud(target, again) {
     panel.style.maxHeight = Math.max(Math.min(PANEL_LEAST / 2, h), h - (chh - room)) + 'px';
     chh = cloud.offsetHeight;
   }
-  else if (least <= up) below = false;
   // a window too short for it on either side: inside the window, over the
   // chunk, rather than beside the chunk and out of reach
   const top = Math.max(8, Math.min(below ? r.bottom + 10 : r.top - chh - 10, vh - chh - 8));
@@ -9375,6 +9382,7 @@ async function rgOwnEstimate() {
   if (!el) return;
   const seq = RGOWN.estSeq = (RGOWN.estSeq || 0) + 1;
   el.textContent = '';
+  if (RGOWN.nothing) { RGOWN.nothing = false; rgOwnDraw(); }
   if (!RGOWN.on || RGOWN.way !== 'own' || !RGOWN.here || rgOwnLive(RGOWN.job) || !(rgPicker && rgPicker.get())) return;
   RGOWN.estT = setTimeout(async () => {
     const range = await rgRange();
@@ -9382,7 +9390,10 @@ async function rgOwnEstimate() {
     el.textContent = 'Timing the first sentences on this computer…';
     const j = await rgOwnPost('estimate', Object.assign(range, rgFlags()));
     if (seq !== RGOWN.estSeq) return;
-    el.textContent = j && j.ok ? j.say : (j && j.busy ? '' : '');
+    el.textContent = j && j.ok ? j.say : '';
+    // nothing there to gloss: the button is not offered (it started a job over nothing, that said it was done)
+    RGOWN.nothing = !!(j && j.ok && j.sentences === 0);
+    if (RGOWN.nothing) rgOwnDraw();
   }, 700);
 }
 async function rgOwnLoad() {
@@ -9421,6 +9432,7 @@ async function rgOwnPoll() {
 }
 function rgOwnLive(job) { return !!job && (job.state === 'running' || job.state === 'waiting'); }
 function rgOwnTake(job) {
+  const ended = rgOwnLive(RGOWN.job) && !rgOwnLive(job);
   RGOWN.job = job || null;
   // the chunks written since the page last looked, painted where they stand (none at the first look: the page
   // was built after them)
@@ -9435,6 +9447,7 @@ function rgOwnTake(job) {
   RGOWN.seen = true;
   if (ns.length) repaintChunks(ns);
   rgOwnDraw();
+  if (ended) rgOwnEstimate();        // what is left of the stretch, now
   clearTimeout(RGOWN.timer);
   if (rgOwnLive(job)) RGOWN.timer = setTimeout(rgOwnPoll, 1000);
 }
@@ -9442,9 +9455,10 @@ function rgOwnDraw() {
   if (!$('#rgownrow')) return;
   const job = RGOWN.job, live = rgOwnLive(job), offers = (job && job.offers) || [];
   const picked = !!(rgPicker && rgPicker.get());
-  $('#rgowngo').disabled = !picked || !RGOWN.can || live;
+  $('#rgowngo').disabled = !picked || !RGOWN.can || live || RGOWN.nothing;
   $('#rgowngo').title = !RGOWN.can ? 'nothing is installed for this language to gloss with'
     : live ? 'Parseh is glossing already: stop it first' : !picked ? 'pick a stretch of the book first'
+    : RGOWN.nothing ? 'nothing in this stretch needs glossing: tick re-gloss to have it glossed again'
     : !RGOWN.here ? 'sent to a computer of yours that has what this language needs' : '';
   $('#rgowngo').textContent = RGOWN.here || !RGOWN.sends ? 'gloss with Parseh' : 'send to a computer…';
   // THE LEAD SAYS WHO GLOSSES (a0.8.7), as the player's does (rgownnote): a device sends the stretch to a computer of
@@ -9463,6 +9477,10 @@ function rgOwnDraw() {
   $('#rgownconfirm').hidden = !conf;
   if (conf) $('#rgownconfirm').textContent = 'replace ' + (job.replace === 1 ? '1 gloss' : (job.replace || 0) + ' glosses');
   $('#rgownclose').hidden = !offers.includes('close');
+  // at "replace N glosses" the same press throws the new glosses away: it says so, as the names page's does
+  $('#rgownclose').textContent = conf ? 'leave them as they are' : 'close the job';
+  $('#rgownclose').title = conf ? 'replace nothing: the new glosses are thrown away'
+    : 'put this job away; what it wrote stays in the book';
   const bar = $('#rgownbar');
   bar.hidden = !job || !job.total;
   if (job && job.total) { bar.max = job.total; bar.value = job.done || 0; }
@@ -9474,7 +9492,7 @@ function rgOwnDraw() {
       : job.state === 'stopped' && !conf ? 'Stopped after ' + far + (job.mode === 'regloss'
         ? ': nothing is replaced until you confirm, at the end; go on when you want'
         : ': what is written stays; go on when you want')
-      : job.state === 'done' ? 'Done — the last stretch, ' + far : job.line || '';
+      : job.state === 'done' ? 'Done — ' + far : job.line || '';
     if (L.filled || L.completed || L.replaced)
       line += '\nfilled ' + (L.filled || 0) + ' · completed ' + (L.completed || 0) + ' · replaced ' + (L.replaced || 0) +
         (L.kept ? ' · kept ' + L.kept : '') + (L.dropped ? ' · dropped ' + L.dropped : '');
@@ -10261,6 +10279,7 @@ function sideFill(n) {
       if (window.ParsehLookupBoth) ParsehLookupBoth.add(dict, j, {ask: x => pAsk('__lookup', {method: 'POST',
         headers: {'Content-Type': 'application/json'}, body: JSON.stringify(Object.assign(withLine({text: text,
         sentence: ctx.sentence}, line), x))}).then(r => r.json())});
+      if (window.ParsehWritten) ParsehWritten.attach(dict, j || {}, LANG);   // the written entries, as the panel's
       sidePairs(pairs, j);
       sideLLM(llm, n, text, ctx, j || {}, live);
     }).catch(() => {
@@ -10283,7 +10302,6 @@ function sideFill(n) {
       if (want.length > 1) MT.probe.set(text, got[1] || '');
       if (!live()) return;
       const whole = got[0] || '', probe = want.length > 1 ? (got[1] || '') : '';
-      if (window.ParsehWritten) ParsehWritten.attach(dict, j || {}, LANG);   // the written entries, as the panel's
       sideTranslation(mt, whole, probe, (j && j.words) || [], text, want[0]);
     }).catch(err => {
       if (!live()) return;
