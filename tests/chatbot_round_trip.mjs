@@ -152,7 +152,9 @@ said('device: a part copied is ticked', await p.$eval('#prompt-copy .af-copypart
 const clip1 = await p.evaluate(() => navigator.clipboard.readText());
 said('device: the clipboard holds part 1', clip1.startsWith('[Part 1 of ') && clip1.length <= 10000, clip1.slice(0, 80));
 // the kill comes once the draft holds what is checked after it: part 1 copied, the parts open
-await draftHolds(t => /"copied":\[1\]/.test(t) && /"parts":true/.test(t), 'holds part 1 copied and the parts open').catch(log);
+// (read as JSON: the server writes it with Python's own separators, `"copied": [1]`)
+const keptParts = t => { try { return JSON.stringify(JSON.parse(t)); } catch (_) { return ''; } };
+await draftHolds(t => /"copied":\[1\]/.test(keptParts(t)) && /"parts":true/.test(keptParts(t)), 'holds part 1 copied and the parts open').catch(log);
 const before = prepares.length;
 await dev.killBySystem(); await settle(p, 2000);
 said('device: killed and restored: the same step', await waitStep('s-prompt', 60000));
