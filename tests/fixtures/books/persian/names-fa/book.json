@@ -1,0 +1,14 @@
+{
+  "slug": "names-fa",
+  "language": "fa",
+  "title": "سارا و باران",
+  "title_latin": "Sara va baran",
+  "title_en": "Sara and the Rain",
+  "author": "Parseh",
+  "author_latin": "Parseh",
+  "year": "2026",
+  "blurb": "A fixture for the tests of the book's list of names: a few sentences written for them, with one name (Sara) and a word that is no name.",
+  "main": "main.tex",
+  "audio": null,
+  "transcript": null
+}

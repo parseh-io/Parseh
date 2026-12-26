@@ -343,7 +343,7 @@ def duration(seconds):
     return "about %d hour%s" % (h, "" if h == 1 else "s") + (" %d minutes" % m if m else "")
 
 
-def estimate(surface, where, first, last, mode="fill", cancel=None):
+def estimate(surface, where, first, last, mode="fill", cancel=None, only=None):
     """How long gloss this stretch would take here, before it starts -> {"sentences", "words", "seconds", "timed",
     "basis": "measured" (its own first sentences, glossed now and written nowhere) | "earlier" (the newest measure
     for this language with what is installed), "say"}.  Nothing is written."""
@@ -354,7 +354,8 @@ def estimate(surface, where, first, last, mode="fill", cancel=None):
     code, gloss, variety = language_of(surface, where)
     if not installed(code, gloss, variety)["can"]:
         raise Refused(installed(code, gloss, variety)["say"])
-    todo = [u for u in glossland.region(surface, where, first, last, mode) if any(c["todo"] for c in u["chunks"])]
+    todo = [u for u in _only(glossland.region(surface, where, first, last, mode), only)
+            if any(c["todo"] for c in u["chunks"])]
     words = _words(todo)
     out = {"sentences": len(todo), "words": words, "timed": 0}
     if not todo:
@@ -655,8 +656,18 @@ def _live_for(surface, where):
     return None
 
 
-def start(surface, where, first, last, mode="fill", label=None):
-    """A job glossing this stretch -> its task id.  Refused while another runs on the same book or video."""
+def _only(units, only):
+    """The units of a stretch, or only those whose key is in `only` (the names page's "Gloss those passages again":
+    the passages that hold a word, lib/booknames.py), in the stretch's order."""
+    if only is None:
+        return units
+    keep = {str(k) for k in only}
+    return [u for u in units if str(u["key"]) in keep]
+
+
+def start(surface, where, first, last, mode="fill", label=None, only=None):
+    """A job glossing this stretch -> its task id.  Refused while another runs on the same book or video.  With
+    `only` (a list of passage keys) the job glosses those passages of the stretch alone."""
     if surface not in SURFACES:
         raise Refused("no surface %r" % surface)
     if mode not in MODES:
@@ -672,6 +683,8 @@ def start(surface, where, first, last, mode="fill", label=None):
             raise Refused("Parseh is already glossing this %s: stop that first" % surface)
         recipe = {"kind": KIND, "surface": surface, "where": os.path.realpath(where), "first": first,
                   "last": min(last, first + 10 ** 7), "mode": mode}
+        if only is not None:
+            recipe["only"] = sorted({str(k) for k in only})
         name = label or (WHO(surface, where) if WHO else "Glossing with Parseh")
         return tasks.start(KIND, "Starting", _work, resume=recipe, label=name, act="build", unit="items",
                            same=_same(surface, where), surface=surface, where=os.path.realpath(where),
@@ -692,7 +705,7 @@ def _work(t):
     t.update(level=level, code=code, gloss=gloss)
     context = {"surface": surface, "dir": where}
 
-    units = glossland.region(surface, where, a["first"], a["last"], mode)
+    units = _only(glossland.region(surface, where, a["first"], a["last"], mode), a.get("only"))
     kept = _side_read(t.id)
     done_keys = {str(k["key"]) for k in kept}
     todo = [u for u in units if any(c["todo"] for c in u["chunks"])]
@@ -779,14 +792,24 @@ NAMES_V = 1
 
 
 def _names_current(kept):
-    """The kept list if this version of the pass made it, else only what the person spelt by hand."""
+    """The kept list if this version of the pass made it, else only what the person spelt by hand.  What the person
+    did on the names page (lib/booknames.py) is kept whatever the version: a name they added ("added"), a spelling
+    they gave ("by_hand"), a word they took off ("not_names": never a name of this list again, found or not)."""
     kept = kept if isinstance(kept, dict) else {}
-    hand = dict(kept.get("by_hand") or {})
+    hand = {k: v for k, v in (kept.get("by_hand") or {}).items() if isinstance(k, str) and isinstance(v, str)}
+    added = [n for n in (kept.get("added") or ()) if isinstance(n, str) and n]
+    off = [n for n in (kept.get("not_names") or ()) if isinstance(n, str) and n]
+    offs = set(off)
     if kept.get("v") == NAMES_V:
+        names = set(kept.get("names") or ())
         spelt = dict(kept.get("book_names") or {})
-        spelt.update(hand)
-        return {"names": list(kept.get("names") or ()), "book_names": spelt, "by_hand": hand}
-    return {"names": sorted(hand), "book_names": dict(hand), "by_hand": hand}
+    else:
+        names, spelt = set(hand), {}
+    names = (names | set(added)) - offs
+    spelt.update(hand)
+    spelt = {k: v for k, v in spelt.items() if k not in offs}
+    return {"names": sorted(names), "book_names": spelt, "by_hand": hand, "added": sorted(set(added) - offs),
+            "not_names": sorted(offs)}
 
 
 _NAMES_TO_KEEP = {}     # task id -> the list to keep with that job's next landing
@@ -799,10 +822,12 @@ def _keep_names(tid, where, doc):
         old = _names_current(doc.get("names"))
         spelt = dict(got["book_names"])
         spelt.update(old.get("book_names") or {})          # a spelling kept meanwhile wins: never changed
-        doc["names"] = {"v": NAMES_V, "names": sorted(set(got["names"]) | set(old.get("names") or ())),
-                        "book_names": spelt}
-        if old["by_hand"]:
-            doc["names"]["by_hand"] = old["by_hand"]
+        off = set(old["not_names"])
+        doc["names"] = {"v": NAMES_V, "names": sorted((set(got["names"]) | set(old.get("names") or ())) - off),
+                        "book_names": {k: v for k, v in spelt.items() if k not in off}}
+        for k in ("by_hand", "added", "not_names"):     # what the person did on the names page, as it was
+            if old[k]:
+                doc["names"][k] = old[k]
 
 
 def book_names_kept(surface, where, code, gloss, variety, units, tid=None):
@@ -826,10 +851,12 @@ def book_names_kept(surface, where, code, gloss, variety, units, tid=None):
         if getattr(glossing, "BOOK_NAMES_UNITS", False):
             region |= set(glossing._units_book_names(code, gloss, units, use, {}))
         names |= region
+        names -= set(kept["not_names"])             # a word the person took off is never put back
         if getattr(glossing, "NAMES", False) and getattr(glossing, "NAME_BOOK", False) and "translator" in use:
             new = glossing.book_names(code, gloss, units, variety, None, sorted(names))
             for n, sp in (new or {}).items():
-                spelt.setdefault(n, sp)
+                if n in names:
+                    spelt.setdefault(n, sp)
     except Exception:                   # noqa: BLE001 -- no list grows: the one kept is used as it is
         traceback.print_exc()
     got = {"names": sorted(names), "book_names": spelt}
@@ -841,6 +868,10 @@ def book_names_kept(surface, where, code, gloss, variety, units, tid=None):
         out["names"] = got["names"]
     if got["book_names"]:
         out["book_names"] = got["book_names"]
+    if kept["not_names"]:
+        # for the engine: words never to take for names by any path (the parse, a capital, the translation).
+        # Core's door (context["not_names"]); until glossing reads it, the list handed in leaves them out
+        out["not_names"] = list(kept["not_names"])
     return out
 
 

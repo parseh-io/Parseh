@@ -53,11 +53,17 @@ except ImportError:             # pragma: no cover
 # language -- True or False, for a test or a tool -- and None (the default) leaves it to the language.
 OWN_READER = None
 _FORCED = {}
+# ONE REQUEST'S OWN ASK (lib/lookupboth.asked): a page that asks what the other lookup finds, for its own thread
+# alone -- never _FORCED's, which every thread reads, so a gloss written meanwhile reads the choice as ever
+_ASKED = threading.local()
 
 
 def new_lookup(code):
     """Does owndict.entries take the new lookup (through find) for `code`?  (See OWN_READER.)"""
     base = (code or "").split("-")[0].split(".")[0]
+    _ASKED.read = True               # this answer read the choice (lib/lookupboth.answer)
+    if base in getattr(_ASKED, "codes", {}):
+        return _ASKED.codes[base]
     if base in _FORCED:
         return _FORCED[base]
     if OWN_READER is not None:
@@ -67,9 +73,39 @@ def new_lookup(code):
         chose = prefs.lookup_choice(base)
     except Exception:           # noqa: BLE001
         chose = ""
-    if chose:
+    if chose in ("new", "established"):
         return chose == "new"
-    return default_lookup(base) == "new"
+    return default_lookup(base) == "new"          # none chosen, or "both": one reading is the row's default
+
+
+def panel_new(code):
+    """Does the translation dictionary's look-up of ONE WORD (lookup._resolve) take the new lookup here?  Only within
+    a page's answer (lookupboth.panel: a book's and a video's panel, the app's sheet, the Words door) -- never for the
+    glossing engine or the Words builder, whose reading of that dictionary stays as it was -- and by the same choice:
+    the person's, else the row's default, which a row may hold back for this answer ("new_lookup_panel": false)."""
+    if not getattr(_ASKED, "panel", False):
+        return False
+    base = (code or "").split("-")[0].split(".")[0]
+    _ASKED.read = True
+    if base in getattr(_ASKED, "codes", {}):
+        return _ASKED.codes[base]
+    try:
+        import prefs
+        chose = prefs.lookup_choice(base)
+    except Exception:           # noqa: BLE001
+        chose = ""
+    if chose in ("new", "established"):
+        return chose == "new"
+    return panel_default(base) == "new"
+
+
+def panel_default(code):
+    """The default of a page's single-word answer (panel_new with none chosen, or "both"): the row's, unless the row
+    holds it back ("new_lookup_panel": false) -> "established"."""
+    L = languages.LANGS.get((code or "").split("-")[0].split(".")[0])
+    if L is not None and not getattr(L, "new_lookup_panel", True):
+        return "established"
+    return default_lookup(code)
 
 
 def default_lookup(code):

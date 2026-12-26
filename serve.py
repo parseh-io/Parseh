@@ -666,6 +666,7 @@ STATIC_FILES = {"/lib/words.js", "/lib/words.css",  # the Words door's pages (li
                 "/lib/shelffind.js", "/lib/shelffind.css",
                 "/lib/appbridge.js",   # the app mode's page side (a0.7.1): ParsehBridge, ParsehPage
                 "/lib/dictlink.js",    # "Open in the Dictionary" (a0.8.7): the readers, the player, the Words study page
+                "/lib/lookupboth.js",  # "What the other lookup finds" (a0.8.7): loaded by parseh.js
                 # the device kit (a0.7.1, docs/app-ui.md "6. The kit, as built"): its
                 # sheet and script, which parseh.js and the studio's MODE_SCRIPT
                 # load in the app mode only
@@ -732,6 +733,7 @@ STATIC_FILES |= {"/lib/appholds.js", "/lib/appholds.css", "/lib/syncprogress.js"
 STATIC_FILES |= {"/lib/vidlang.js"}
 # what Parseh chose in this sentence, drawn by the vocabulary tools (lib/glosspage.js, a0.8.7)
 STATIC_FILES |= {"/lib/glosspage.js"}
+STATIC_FILES |= {"/lib/names-reader.js"}   # the door to a book's or a video's list of names (a0.8.7)
 STATIC_FILES |= {"/lib/glosscount.js"}   # how common each meaning is: the Reading help's row (a0.8.7)
 STATIC_FILES |= {"/lib/dictdoor.js", "/lib/dictdoor.css"}   # the Dictionary door's pages (lib/dictdoor.py, a0.8.7)
 STATIC_FILES |= {"/lib/owncopy.js"}   # "Get it from <computer>" on the Reading help pages (lib/owncopy.py, a0.8.7)
@@ -4980,6 +4982,9 @@ class Handler(SimpleHTTPRequestHandler):
         if path == "/texts" or path.startswith("/texts/"):
             import textspage
             return textspage.route(self, method, path, lend=self._lend)
+        if path.startswith("/names/"):        # A BOOK'S OR A VIDEO'S LIST OF NAMES (a0.8.7, lib/namespage.py)
+            import namespage
+            return namespage.route(self, method, path, book_dir, video_dir)
         if path == "/words" or path.startswith("/words/"):
             if wordsentences.handles(path):     # YOUR OWN SENTENCES (a0.8.5, lib/wordsentences.py)
                 return wordsentences.route(self, method, path)
@@ -5803,7 +5808,13 @@ class Handler(SimpleHTTPRequestHandler):
 
     def _lookup_answer(self, code, body, gloss="en", variety=None):
         """_lookup's answer as a dict: the readers' door, which the Words study page asks too once an exercise
-        is answered (lib/wordsafter.py), for a word its practice pack has no entry for."""
+        is answered (lib/wordsafter.py), for a word its practice pack has no entry for.  BY ONE LOOKUP, THE OTHER
+        OR BOTH (lib/lookupboth.py): `"lookup": "other"` in the body, or the choice "both", adds `also`."""
+        import lookupboth
+        return lookupboth.answer(code, body.get("lookup"), lambda: self._lookup_one(code, body, gloss, variety),
+                                 lambda a: {"words": a["words"]} if "words" in a else None, within=lookupboth.panel)
+
+    def _lookup_one(self, code, body, gloss="en", variety=None):
         have = lookup.available(code)
         # A TEXT IN A VARIETY (Arabic's dialects) reads the variety's own translated sentences first, then the
         # standard language's; `corpus_variety` says what the variety has, for the panel's plain line

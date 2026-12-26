@@ -252,6 +252,9 @@ class Lang:
         # language whose new lookup is weaker without its analyzer than the established one; resolve.new_lookup)
         self.new_lookup = d.get("new_lookup") is True or d.get("new_lookup") == "with analyzer"
         self.new_lookup_needs_analyzer = d.get("new_lookup") == "with analyzer"
+        # a row on whose single-word answer in a page (lookup._resolve under lookupboth.panel) keeps the established
+        # lookup by default: "new_lookup_panel": false (a0.8.7, where a blind read did not show the new one better)
+        self.new_lookup_panel = d.get("new_lookup_panel", True) is not False
         an = d.get("analysis") or {}
         self.analysis = {"morphology": an.get("morphology") or None, "syntax": an.get("syntax") or None}
         # one example per kind, in the language itself: what a row of the lookup

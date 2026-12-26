@@ -86,11 +86,15 @@ LEVEL_KEY = re.compile(r"bk_lvl:[a-z]{2,3}:[a-z][a-z0-9_]{0,15}")
 # it means "the registry's own name again", and it is kept so that the device
 # which cleared it is not undone by one that still has the old name
 # THE DICTIONARY LOOKUP A PERSON CHOSE FOR A LANGUAGE (a0.8.7, the owner's ruling of 12-25): dict_lookup:<code>,
-# "established" (owndict's present reader) or "new" (through lib/resolve.py, still being improved).  No key: the
+# "established" (owndict's present reader), "new" (through lib/resolve.py, still being improved) or "both" (the
+# owner, 12-26: every place that SHOWS a lookup's answer gives both where they differ; anything that takes ONE
+# reading -- the glossing engine, the Words pack, a link -- takes the language's default; lib/lookupboth.py).
+# A value kept before as true / false is read as "new" / "established".  No key: the
 # language's default, its registry row's "new_lookup" (in a0.8.7 fr, ca, it, de on, tr "with analyzer",
 # es, fa, ar, hi, zh, ja off; docs/lookup-by-language.md)
 LOOKUP_KEY = re.compile(r"dict_lookup:[a-z]{2,3}")
-LOOKUP_VALUES = ("established", "new")
+LOOKUP_VALUES = ("established", "new", "both")
+LOOKUP_OLD = {"true": "new", "false": "established"}     # a choice kept as a yes or a no
 MAX_LEVEL_NAME = 12
 MAX_LEVEL_KEYS = 300     # eleven languages of five levels is 55: a ceiling, not a count
 MAX_VALUE = 200          # a setting is a number or a word, never a document
@@ -207,11 +211,13 @@ def places():
 
 
 def lookup_choice(code):
-    """The dictionary lookup this person chose for `code`: "established", "new", or "" (none chosen: the default)."""
+    """The dictionary lookup this person chose for `code`: "established", "new", "both", or "" (none chosen: the
+    default).  A choice kept as true / false is "new" / "established"."""
     try:
-        v = (settings().get("dict_lookup:%s" % code) or {}).get("v") or ""
+        v = (settings().get("dict_lookup:%s" % code) or {}).get("v")
     except Exception:           # noqa: BLE001  a store that cannot be read: no choice
         return ""
+    v = LOOKUP_OLD.get(str(v).strip().lower(), v) if v is not None else ""
     return v if v in LOOKUP_VALUES else ""
 
 
@@ -237,6 +243,7 @@ def _value(key, raw):
     if key == "bk_cont":
         return v if v in ("0", "1") else None
     if LOOKUP_KEY.fullmatch(key):
+        v = LOOKUP_OLD.get(v.lower(), v)
         return v if v in LOOKUP_VALUES else None
     return v
 
