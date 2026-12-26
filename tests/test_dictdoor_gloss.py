@@ -161,6 +161,31 @@ class GlossThroughTheStore(unittest.TestCase):
         est = dictdoor.gloss_estimate("fa", self.e["id"], "en")
         self.assertEqual((est["sentences"], est["already"]), (0, n))
 
+    def test_glossed_again_with_the_same_translators_is_quick_and_leaves_no_pace(self):
+        # driven 12-26: 263 sentences glossed again on the same translators took 54 s (17 minutes were said), and
+        # that press's pace would have promised the next fresh one far too little
+        import glossjob
+        import tasks
+        sig = dictdoor._sig("fa", "en")
+        ss = [x for s_ in dictdoor._sentences(self.e) for x in dictdoor._parts(s_["text"])]
+        recs = {x: {"chunks": [{"fa": x, "en": "e"}], "by": "parseh", "made": {"line": sig, "levels": ["dictionary"]}}
+                for x in ss[:2]}
+        with mock.patch.object(texts, "sentence", lambda c, g, x: recs.get(x)):
+            fresh, same = dictdoor._fresh("fa", "en", ss)
+        self.assertEqual((len(fresh), same), (len(ss) - 2, 2))
+        kept = {}
+        dictdoor._press_kept("T7", 0)                           # a press with no fresh sentence: no pace from it
+        rec = {"id": "T7", "state": "done", "at": 1000.0, "ended": 1054.0, "done": 263, "total": 263, "code": "fa",
+               "gloss": "en", "resume": {"kind": "textgloss", "sentences": ["یک دو"] * 263}}
+        with mock.patch.object(tasks, "find", lambda **f: [rec]), \
+                mock.patch.object(glossjob, "pace_kept", lambda s_: kept.get(s_)), \
+                mock.patch.object(glossjob, "_pace_keep", lambda s_, r: kept.__setitem__(s_, r)):
+            dictdoor._pace_from_presses("fa", "en")
+            self.assertEqual(kept, {})
+            dictdoor._press_kept("T7", 100)                     # 100 fresh words: the pace is theirs
+            dictdoor._pace_from_presses("fa", "en")
+            self.assertEqual(kept[sig]["s_per_word"], 54.0 / 100)
+
     def test_a_press_on_a_computer_glosses_every_text_of_its_language(self):
         # no cap of texts on a computer (Stop keeps what is done); a device sends GLOSS_MAX a job
         with mock.patch.object(dictdoor, "GLOSS_MAX", 1):

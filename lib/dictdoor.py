@@ -970,6 +970,8 @@ def gloss(code, eid, to, keys=None, h=None, body=None, again=False, cites=False)
     if sentences:
         try:
             out["task"] = texts.gloss_sentences(lang, to, sentences, _source(eid), None, again=bool(again))
+            if out["task"]:
+                _press_kept(out["task"], _words(_fresh(lang, to, sentences)[0]))
         except ValueError as x:
             if h is None:
                 raise DoorError(str(x), 409)
@@ -1007,6 +1009,51 @@ def _already(e, code, to, keys, again, cites, lang):
     return n
 
 
+QUICK_S = 0.25             # a sentence glossed again with the same translators (driven 12-26: 263 in 54 s)
+
+
+def _fresh(lang, to, sentences):
+    """-> (the sentences a press glosses for the first time with what is installed, how many it glosses AGAIN with the
+    same translators).  Those last are quick (the engine has them at hand: 263 in 54 s, against 4.4 s a fresh one on
+    the look server, 12-26): they are neither timed as fresh nor counted in a pace."""
+    import texts
+    c, sig = texts_code(lang), _sig(lang, to)
+    fresh, same = [], 0
+    for x in sentences:
+        made = (texts.sentence(c, to, x) or {}).get("made") or {}
+        if isinstance(made, dict) and made.get("line") == sig:
+            same += 1
+        else:
+            fresh.append(x)
+    return fresh, same
+
+
+def _presses_file():
+    return os.path.join(STORE or os.path.join(_AT["root"], "dictionary"), "presses.json")
+
+
+def _presses():
+    try:
+        with open(_presses_file(), encoding="utf-8") as f:
+            d = json.load(f)
+        return d if isinstance(d, dict) else {}
+    except (OSError, ValueError):
+        return {}
+
+
+def _press_kept(task, fresh_words):
+    """A press's fresh words, kept by its task's id, for the pace it leaves (the newest 50)."""
+    with contextlib.suppress(OSError):
+        d = _presses()
+        d[task] = {"fresh_words": int(fresh_words), "at": time.time()}
+        d = dict(sorted(d.items(), key=lambda kv: -float(kv[1].get("at") or 0))[:50])
+        p = _presses_file()
+        os.makedirs(os.path.dirname(p), exist_ok=True)
+        with open(p + ".tmp", "w", encoding="utf-8") as f:
+            json.dump(d, f, sort_keys=True)
+        os.replace(p + ".tmp", p)
+
+
 def _words(sentences):
     return sum(len(x.split()) for x in sentences)        # as glossjob._words counts a chunk's
 
@@ -1025,15 +1072,24 @@ def gloss_estimate(code, eid, to, keys=None, again=False, cites=False):
     if e is None:
         raise DoorError("No such entry here: %s" % eid, 404)
     lang, sentences, left = _gloss_todo(e, code, to, keys, again, cites=cites)
-    n, words = len(sentences), _words(sentences)
+    fresh, same = _fresh(lang, to, sentences)
+    n, words = len(sentences), _words(fresh)
     already = _already(e, code, to, keys, again, cites, lang)
-    out = {"ok": True, "sentences": n, "words": words, "left": left, "already": already}
+    out = {"ok": True, "sentences": n, "words": words, "left": left, "already": already, "same": same}
     if not n:
         return dict(out, seconds=0, basis="none", ask=False, say="Nothing here needs glossing.")
     noun = "sentence" if n == 1 else "sentences"
-    also = " (%d already glossed, not counted)" % already if already else ""
+    also = "; ".join(x for x in (
+        "%d already glossed, not counted" % already if already else "",
+        "%d glossed again with the same translators, quick" % same if same else "") if x)
+    also = " (%s)" % also if also else ""
     _pace_from_presses(lang, to)
     kept = glossjob.pace_kept(_sig(lang, to))
+    if not fresh:                       # all glossed again with the same translators: quick, whatever the pace
+        seconds = QUICK_S * same
+        return dict(out, seconds=round(seconds, 1), basis="same", ask=seconds > ASK_ABOVE, say=(
+            "%s for %d %s on this computer: glossed again with the same translators." % (
+                glossjob.duration(seconds).capitalize(), n, noun)))
     if not kept:
         return dict(out, seconds=None, basis="none", ask=True, say=(
             "Parseh has not timed glossing %s into %s on this computer yet: %d %s, and the time left is said once "
@@ -1042,7 +1098,8 @@ def gloss_estimate(code, eid, to, keys=None, again=False, cites=False):
     seconds = kept["s_per_word"] * words
     per = glossjob.write_cost(languages.get_or_default(lang).code, to)
     if per:
-        seconds = max(seconds, per * n)        # a writing model's own seconds, at least once a sentence
+        seconds = max(seconds, per * len(fresh))   # a writing model's own seconds, at least once a sentence
+    seconds += QUICK_S * same
     return dict(out, seconds=round(seconds, 1), basis="earlier", ask=seconds > ASK_ABOVE, say=(
         "%s for %d %s%s on this computer, with what is installed (as the last gloss went)." % (
             glossjob.duration(seconds).capitalize(), n, noun, also)))
@@ -1098,7 +1155,10 @@ def _pace_from_presses(lang, to):
             if r.get("kind") != "textgloss" or t.get("state") not in ("done", "stopped") or not t.get("ended") \
                     or not ss or done <= 0 or not total or t["ended"] <= float(kept.get("at") or 0):
                 continue
-            words = _words(ss) * min(1.0, done / float(total))
+            kept_w = (_presses().get(t["id"]) or {}).get("fresh_words")
+            if kept_w is None and r.get("again"):
+                continue                # Gloss again with its fresh words unknown: maybe quick, never a pace
+            words = (_words(ss) if kept_w is None else kept_w) * min(1.0, done / float(total))
             if words > 0 and (best is None or t["ended"] > best[0]):
                 best = (t["ended"], (t["ended"] - t["at"]) / words)
     if best and best[1] > 0:

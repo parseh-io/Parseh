@@ -496,7 +496,11 @@ or `keys`) in one language a press. On a computer a press takes every such text;
   in no time) never promises what the rest breaks, so the time said does not grow from 6 to 17 minutes as the
   average since the start did (driven 2026-12-26). A press counts and times only the sentences still to gloss, and the
   estimate says how many it leaves ("About 17 minutes for 263 sentences (50 already glossed, not counted) on this computer…"). Every press that ended, whole or stopped,
-  keeps its pace from its own task record, whether or not a page watched it (`_pace_from_presses`).
+  keeps its pace from its own task record, whether or not a page watched it (`_pace_from_presses`), by its FRESH
+  words only (`_press_kept`, `presses.json` beside the kept glosses): a sentence glossed again with the same
+  translators (its record's `made.line` is this install's signature) is quick -- 263 in 54 s on the look server, against
+  4.4 s a fresh one -- so it is timed at `QUICK_S` (0.25 s), said apart ("12 glossed again with the same translators,
+  quick"), and never counted in a pace; a Gloss again whose fresh words were not kept leaves no pace.
 - **Which way it was made** (`store_gloss`): `alone`, no translator at all; `measured`, every sentence made by the two
   translators' line (`glossing.line_for` joint), which writes each chunk's doubt record. "translator" among the
   record's levels does not say it: the old word-by-word line has it too. A gloss not measured says "Glossed word by
