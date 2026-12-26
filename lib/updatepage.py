@@ -77,7 +77,7 @@ STYLE = """
 .upd .said{min-height:1.3rem;margin:.5rem 0}
 .upd .said.bad{color:var(--danger)}
 .upd .tech{display:block;font-family:ui-monospace,Menlo,monospace;font-size:11.5px;line-height:1.45;
-  color:var(--faint);font-weight:400;margin:.25rem 0 .5rem;overflow-wrap:anywhere}
+  color:var(--dim);font-weight:400;margin:.25rem 0 .5rem;overflow-wrap:anywhere}
 .upd .said .tech{margin:.2rem 0 0}
 .upd .notes{white-space:pre-wrap;font-size:13px;background:var(--boxbg);border:1px solid var(--rule);
   border-radius:8px;padding:8px 10px;max-height:18rem;overflow:auto}
@@ -88,7 +88,7 @@ STYLE = """
 .upd .report.ok{border-color:var(--ok)}
 .upd .report.bad{border-color:var(--danger)}
 .upd .copies .copy{border-top:1px solid var(--rule);padding-top:.5rem;margin-top:.6rem}
-.upd .foot{color:var(--faint);font-size:12.5px;line-height:1.7;margin-top:22px}
+.upd .foot{color:var(--dim);font-size:12.5px;line-height:1.7;margin-top:22px}
 .upd .foot a{color:var(--dim)}
 .upd input[type=file]{font:inherit;font-size:13px;max-width:100%}
 .upd code{font-size:12.5px;overflow-wrap:anywhere}

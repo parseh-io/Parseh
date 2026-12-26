@@ -603,7 +603,7 @@ main.settings { max-width: 58rem; margin: 0 auto; padding: 1rem 1rem 4rem; }
 .settings .sdoor small { display: block; color: var(--dim); font-size: 12.5px; line-height: 1.35; }
 .settings .sdoor .gate { margin-top: 5px; }
 /* the line under a page of Settings: where its things are kept, and the guide */
-.settings .foot { color: var(--faint); font-size: 12.5px; line-height: 1.7; margin-top: 22px; }
+.settings .foot { color: var(--dim); font-size: 12.5px; line-height: 1.7; margin-top: 22px; }
 .settings .foot a { color: var(--dim); }
 """
 

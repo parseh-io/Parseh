@@ -716,7 +716,7 @@ body.index main.settings.rh{max-width:60rem;padding:22px 16px 60px}
   .rh .band{grid-template-columns:1fr 1fr}
   .rh .band .who{grid-column:1/-1;border:0;border-top:1px solid var(--rule);padding:8px 0 0}
 }
-.rh h2.part{font:400 13px/1.3 inherit;letter-spacing:.14em;text-transform:uppercase;color:var(--faint);
+.rh h2.part{font:400 13px/1.3 inherit;letter-spacing:.14em;text-transform:uppercase;color:var(--dim);
   margin:26px 0 10px;display:flex;align-items:baseline;gap:10px;flex-wrap:wrap;border:0;padding:0}
 .rh h2.part .aside{letter-spacing:0;text-transform:none;font-size:12.5px}
 .rh section.lang,.rh section.shared{background:var(--card);border:1px solid var(--rule);border-radius:14px;
@@ -743,7 +743,7 @@ body.index main.settings.rh{max-width:60rem;padding:22px 16px 60px}
 .rh .it-name{font-weight:600;font-size:15px}
 .rh .it-for{color:var(--dim);font-size:13px;margin-top:1px}
 .rh .it-facts{font-size:13px;margin-top:4px;font-variant-numeric:tabular-nums}
-.rh .it-facts .q{color:var(--faint)}
+.rh .it-facts .q{color:var(--dim)}
 .rh .it-lic{font-size:12px;color:var(--dim);margin-top:2px}
 .rh .it-lic a{color:var(--dim);white-space:nowrap}
 .rh .nw{white-space:nowrap}
@@ -776,7 +776,7 @@ body.index main.settings.rh{max-width:60rem;padding:22px 16px 60px}
 .rh .st.bad{color:var(--danger)}
 .rh .st.not{color:var(--dim);border-style:dashed;background:none}
 .rh .st.part{color:var(--dim)}
-.rh .st.na{color:var(--faint);border-style:dotted;background:none}
+.rh .st.na{color:var(--dim);border-style:dotted;background:none}
 .rh .bar{height:6px;background:var(--rule);border-radius:3px;overflow:hidden;margin-top:7px;max-width:28rem}
 .rh .bar i{display:block;height:100%;background:var(--accent);border-radius:3px;transition:width .6s}
 .rh .bar.loose i{width:30%;animation:rh-slide 1.4s ease-in-out infinite}
@@ -784,14 +784,14 @@ body.index main.settings.rh{max-width:60rem;padding:22px 16px 60px}
 /* what it adds, shown: a small cloud in the reader's own manner */
 .rh .vig{margin:0;width:15.5rem;max-width:100%;background:var(--boxbg);border:1px solid var(--rule);
   border-radius:10px;padding:8px 10px 9px;font-size:12.5px;line-height:1.45;align-self:start}
-.rh .vig .lab{font-size:10.5px;letter-spacing:.12em;text-transform:uppercase;color:var(--faint);margin-bottom:3px}
+.rh .vig .lab{font-size:10.5px;letter-spacing:.12em;text-transform:uppercase;color:var(--dim);margin-bottom:3px}
 .rh .vig .t{font-size:17px;color:var(--ink)}
-.rh .vig .rd{color:var(--faint);font-size:12px;margin-inline-start:6px}
+.rh .vig .rd{color:var(--dim);font-size:12px;margin-inline-start:6px}
 .rh .vig ol{margin:2px 0 0;padding-inline-start:1.2em;color:var(--dim)}
 .rh .vig .tr{color:var(--dim)}
 .rh .vig mark{background:var(--hl);color:inherit;border-radius:3px;padding:0 2px;
   box-shadow:inset 0 -2px 0 var(--accentlt)}
-.rh .vig .mach{font-style:italic;color:var(--faint);font-size:11px}
+.rh .vig .mach{font-style:italic;color:var(--dim);font-size:11px}
 .rh .vig .tree{display:flex;align-items:center;gap:6px;flex-wrap:wrap;font-size:18px}
 .rh .vig .tree .op{color:var(--faint);font-size:13px}
 .rh .vig .tree .sub{font-size:14px;color:var(--dim)}
@@ -803,7 +803,7 @@ body.index main.settings.rh{max-width:60rem;padding:22px 16px 60px}
 .rh .orow .on1{font-weight:600;display:flex;gap:8px;align-items:baseline;flex-wrap:wrap}
 .rh .orow .on1 .nat{font-weight:400;color:var(--dim)}
 .rh .orow .sum{color:var(--dim);font-size:12.5px}
-.rh .foot{color:var(--faint);font-size:12.5px;line-height:1.7;margin-top:22px}
+.rh .foot{color:var(--dim);font-size:12.5px;line-height:1.7;margin-top:22px}
 .rh .foot a{color:var(--dim)}
 .rh .foot code{font-family:ui-monospace,Menlo,monospace;font-size:12px}
 .rh .rh-wait{color:var(--dim)}

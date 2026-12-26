@@ -103,5 +103,16 @@ class TheFilesAPageNames(unittest.TestCase):
             self.assertIn(guide, names(self.get(page)[1]), page)
 
 
+    def test_a_part_heading_and_a_foot_are_read_in_dim(self):
+        # --faint is 2.55 : 1 on the light paper (lib/parseh.css, h1.idx: the a0.8.0 UX review's finding 18): Reading
+        # help's "Glossing by Parseh" and the feet of the pages were written in it
+        low = []
+        for f in sorted((Path(settingspage.__file__).parent).glob("*page.py")):
+            for line in f.read_text(encoding="utf-8").splitlines():
+                if re.match(r"\s*\.[\w-]+ (h2\.part|\.foot)\s*\{", line) and "color:var(--faint)" in line.replace(" ", ""):
+                    low.append("%s: %s" % (f.name, line.strip()[:60]))
+        self.assertEqual(low, [])
+
+
 if __name__ == "__main__":
     unittest.main()
