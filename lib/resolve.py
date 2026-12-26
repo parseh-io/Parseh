@@ -351,6 +351,7 @@ def rules(code):
                             form and its first part as words, is not followed (_forms);
     "analyzer_chooses_form_rows"  where the form rows lead to several words, the analyzer's lemma keeps the one it
                             names (find);
+    "commoner_first"        false: a page leaves several lemmas' order as the dictionary gives it (commoner_first);
     "analyzer_lemma"        [{"pattern", "head", "stems_in_form"}]: the analyzer's lemma as the dictionaries head
                             the word, before any step looks for it (as_written_lemmas)."""
     base = code.split("-")[0]
@@ -1676,6 +1677,111 @@ def shown_order(code, form, entries):
         for k, e in zip(slots, part):
             got[k] = e
     return _case_by_corpus(code, form, got)
+
+
+# THE COMMONER WORD FIRST (a0.8.7, the UI review's می‌روم: رُفتن "to sweep" shown before رفتن "to go").
+# The short vowels a headword's marks write, and the letters a romanisation writes them with.
+_MARK_VOWEL = {"\u064e": "a", "\u0650": "i", "\u064f": "u"}
+_SOUND_VOWEL = {"a": "a", "e": "i", "i": "i", "o": "u", "u": "u"}
+
+
+def _marks_deny(headword, sound):
+    """Do the vowel marks `headword` writes contradict the romanisation `sound`: its short vowels, in order, are not
+    among the sound's vowels (رُفْتَن against raftan)?  A headword with no such mark contradicts nothing."""
+    t = "".join(ch for ch in unicodedata.normalize("NFD", sound.lower()) if unicodedata.category(ch) != "Mn")
+    # ey and ow are the diphthongs a mark writes as fatha (وَی: vey, دَور: dowr) as well as by their own letter
+    heard = iter([{_SOUND_VOWEL[ch]} | ({"a"} if t[i + 1:i + 2] in ("y", "w") else set())
+                  for i, ch in enumerate(t) if ch in _SOUND_VOWEL])
+    return any(not any(_MARK_VOWEL[ch] in v for v in heard) for ch in unicodedata.normalize("NFC", headword) if ch in _MARK_VOWEL)
+
+
+def witnesses(code, form):
+    """(the analyzer's lemmas, the bilingual dictionary's lemmas) for `form` standing
+    alone, each in its source's own order; a source that is not installed, or that reads the form as several words,
+    says nothing."""
+    read, told = [], []
+    with contextlib.suppress(Exception):
+        import analyzer
+        r = analyzer.analyze(code, form) if analyzer.available(code) else None
+        if r is not None and r.ok and len(r.tokens) == 1:
+            read = [l for l in r.tokens[0].lemmas() if l]
+    with contextlib.suppress(Exception):
+        import lookup
+        r = lookup.look_up(code, form) if lookup.available(code) else None
+        ws = [w for w in (r or {}).get("words") or () if w.get("hits")]
+        if len(ws) == 1:
+            told = [h.get("headword") or "" for h in ws[0]["hits"] if h.get("headword")]
+    return read, told
+
+
+def _sounds(code, headword):
+    """The romanisations of the bilingual dictionary's entries of `headword` as a page writes it, without marks, in
+    the dictionary's order (رفتن: raftan, ruftan; "" where an entry gives none)."""
+    with contextlib.suppress(Exception):
+        import lookup
+        c = lookup._conn(code)
+        bare = "".join(ch for ch in unicodedata.normalize("NFC", headword) if unicodedata.category(ch) != "Mn")
+        return [r[0] or "" for r in c.execute("SELECT translit FROM entry WHERE headword = ? ORDER BY id", (bare,))]
+    return []
+
+
+# How many times commoner than a lemma its written form may be before the form is some other word (garten, against
+# garen): the 287 judged moves of 2026-12-26 went from 237 better and 24 worse to 217 and 9
+_RARER = 3
+
+
+def _too_rare(code, form, lemma):
+    """Does the installed frequency list put `lemma` more than _RARER times rarer than `form`?  False with no list,
+    or where the list has not the form."""
+    with contextlib.suppress(Exception):
+        import glossing
+        at = glossing._rank(code, form) or glossing._rank(code, form.lower())
+        return bool(at) and (glossing._rank(code, lemma) or glossing._rank(code, lemma.lower()) or 10 ** 9) > _RARER * at
+    return False
+
+
+def commoner_first(code, form, entries, said=None):
+    """THE ORDER A PAGE SHOWS one dictionary's `entries` in where the written word `form`, alone, leads to several
+    lemmas: the commoner lemma's entries first, the others in the order given; the same entries, nothing added or
+    lost.  One rule for every language, by what is installed:
+      (1) the analyzer and the bilingual dictionary, each reading the word alone in its own order, name the same
+          one of these lemmas first: that one (either alone is wrong too often), but never past the word itself where
+          the installed frequency list shows that lemma far rarer than the word (_too_rare: garten, garen);
+      (2) lemmas that differ only in marks (رُفْتَن, رفتن), which neither can tell apart: the first whose marks do
+          not contradict the sound of the bilingual dictionary's first entry (raftan), unless two entries or more bear
+          out the marks shown (کُل, "all", beside کَل, "bald").
+    With no evidence, or where the language's rules say "commoner_first": false (Hindi: 6 of 8 moves wrong), the
+    order given.  `said`: witnesses(code, form), asked once by a caller with several
+    dictionaries.  FOR A PAGE ONLY (lib/dictdoor.py's search): never in find or
+    owndict.entries, whose order the glossing engine reads."""
+    heads = list(dict.fromkeys(e.get("headword") or "" for e in entries))
+    if len(heads) < 2 or rules(code).get("commoner_first") is False:
+        return entries
+    kin = lambda l: [h for h in heads if _fold(code, h) == _fold(code, l)]
+    marked = lambda l: any(ch in _MARK_VOWEL for ch in unicodedata.normalize("NFC", l))
+
+    def named(lemmas):          # the first of a source's lemmas that is among these: itself where it says its vowels
+        for l in lemmas:
+            k = kin(l)
+            if k:
+                return [l] if l in k and marked(l) else k
+        return []
+    read, told = said if said is not None else witnesses(code, form)
+    a, b = named(read), named(told)
+    both = [h for h in a if h in b]
+    first = heads[0] if not both or heads[0] in both else both[0]
+    if first != heads[0] and heads[0].casefold() == form.casefold() and _too_rare(code, form, first):
+        return entries
+    twins = [first] + [h for h in kin(first) if h != first]
+    if len(twins) > 1 and any(marked(h) for h in twins):
+        sounds = _sounds(code, first)
+        if sounds and sounds[0] and not (len(both) == 1 and marked(both[0])) and \
+                sum(1 for x in sounds if x and not _marks_deny(first, x)) < 2:
+            first = next((h for h in twins if not _marks_deny(h, sounds[0])), first)
+    if first == heads[0]:
+        return entries
+    return [e for e in entries if (e.get("headword") or "") == first] + \
+           [e for e in entries if (e.get("headword") or "") != first]
 
 
 _CASE = {}

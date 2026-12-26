@@ -1476,6 +1476,62 @@ class TheStopRulePerDictionary(Own):
         self.assertEqual(self.heads("ایده"), [])
 
 
+class TheCommonerWordFirst(unittest.TestCase):
+    """The UI review of 2026-12-26: Persian می‌روم listed رُفتن (to sweep) before رفتن (to go).  A page shows the
+    commoner of several lemmas first, by what two installed readings agree on and, between twins that differ only in
+    marks, by the sound of the bilingual dictionary's first entry (resolve.commoner_first)."""
+
+    def order(self, code, form, heads, read=(), told=(), sounds=(), rank=None):
+        import glossing
+        with mock.patch.object(resolve, "_sounds", lambda c, h: list(sounds)), \
+                mock.patch.object(glossing, "_rank", lambda c, w: (rank or {}).get(w)):
+            got = resolve.commoner_first(code, form, [{"headword": h, "n": n} for n, h in enumerate(heads)],
+                                         (list(read), list(told)))
+        self.assertEqual(sorted(e["n"] for e in got), list(range(len(heads))), "an entry was added or lost")
+        return [e["headword"] for e in got]
+
+    def test_to_go_before_to_sweep(self):
+        self.assertEqual(self.order("fa", "می‌روم", ["رُفْتَن", "رفتن"], told=["رفتن"], sounds=["raftan", "ruftan"]),
+                         ["رفتن", "رُفْتَن"])
+
+    def test_marks_the_sound_bears_out_stay_first(self):
+        self.assertEqual(self.order("fa", "وی", ["وَی", "وی"], ["وی"], ["وی"], ["vey", "vi"]), ["وَی", "وی"])
+        self.assertEqual(self.order("fa", "زر", ["زِر", "زَر", "زر"], ["زر"], ["زر"], ["zar"]), ["زَر", "زِر", "زر"])
+
+        # "all", which four entries bear out, not the bald man the dictionary happens to list first
+        self.assertEqual(self.order("fa", "کل", ["کُل", "کل"], ["کل"], ["کل"], ["kal", "kull", "kull", "kull"]),
+                         ["کُل", "کل"])
+
+    def test_a_lemma_far_rarer_than_the_word_never_passes_the_word_itself(self):
+        heads = ["Garten", "garen"]
+        self.assertEqual(self.order("de", "garten", heads, ["garen"], ["garen"], rank={"garten": 1878}), heads)
+        self.assertEqual(self.order("de", "hast", ["Hast", "haben"], ["haben"], ["haben"],
+                                    rank={"hast": 49, "haben": 60}), ["haben", "Hast"])
+
+    def test_two_readings_that_agree(self):
+        self.assertEqual(self.order("tr", "geldi", ["geldi", "gelmek"], ["gelmek"], ["gelmek"]), ["gelmek", "geldi"])
+        self.assertEqual(self.order("fr", "aimes", ["Aimes", "aime", "aimer"], ["aimer"], ["aimer"]),
+                         ["aimer", "Aimes", "aime"])
+        # Arabic: the analyzer writes the vowels, the bilingual dictionary does not
+        self.assertEqual(self.order("ar", "يمرضون", ["أَمْرَضَ", "مَرَّضَ", "مَرِضَ"], ["مَرِضَ", "مَرَّضَ"], ["مرض"]),
+                         ["مَرِضَ", "أَمْرَضَ", "مَرَّضَ"])
+
+    def test_one_reading_alone_or_two_that_differ_move_nothing(self):
+        heads = ["gioco", "giocare"]
+        self.assertEqual(self.order("it", "gioco", heads), heads)
+        self.assertEqual(self.order("it", "gioco", heads, ["giocare"]), heads)
+        self.assertEqual(self.order("it", "gioco", heads, ["giocare"], ["gioco", "giocare"]), heads)
+
+    def test_a_language_whose_rules_say_no(self):
+        self.assertEqual(self.order("hi", "करो", ["करना", "कर"], ["कर"], ["कर"]), ["करना", "कर"])
+
+    def test_the_engines_order_never_asks(self):
+        with mock.patch.object(resolve, "commoner_first", side_effect=AssertionError("a page's order, asked by the engine")):
+            owndict.entries("fa", "می‌روم")
+            owndict.entries("fa", "می‌روم", quoted=True)
+            resolve.find("fa", "می‌روم")
+
+
 if __name__ == "__main__":
     unittest.main()
 

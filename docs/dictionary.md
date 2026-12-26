@@ -72,6 +72,14 @@ built by an older Parseh says so with a link to its Update.
    - the language's **own endings** (`lib/lang/<code>.lookup.json`, the affix rules of `lookup._routes`), which need
      no other file: the means of a device that holds only the own-language dictionary. The shallowest change that
      finds an entry wins (Japanese 食べた → 食べる, Persian کتاب‌ها → کتاب). Hindi has no such rules.
+
+   **Several lemmas for one written word: the commoner first** (`resolve.commoner_first`, on each dictionary's
+   section; nothing added or removed). The order moves only on evidence installed here: the analyzer and the
+   bilingual dictionary, each reading the word alone, name the same lemma first (never past the word itself where the
+   frequency list shows that lemma more than three times rarer: *garten* keeps Garten before garen); or, between
+   headwords that differ only in vowel marks, the marks contradict the sound of the bilingual dictionary's first
+   entry (رفتن, raftan, "to go", before رُفتن, "to sweep"). With neither, the order is the dictionary's. This is the
+   page's order alone: `owndict.entries` and `resolve.find`, which the glossing engine reads, are as they were.
 3. **The longer entries the word belongs to**: idioms, compound verbs, proverbs (`owndict.units`).
 4. **Headwords that begin with the text**, as suggestions (at most 20).
 
