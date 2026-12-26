@@ -1,5 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 import { chromium } from 'npm:playwright-core@1.52.0';
+import { assert, eq, until, still, sleep, failed, done } from './lib/check.mjs';
+import { startServer } from './lib/server.mjs';
 // Run: CHROME_BIN=/path/to/chrome PARSEH_PYTHON=/path/to/python3 deno run --allow-all tests/youtube_capture.mjs
 //      CHROME_BIN must be the FULL chrome binary (chrome-linux64/chrome): the
 //      headless shell cannot capture a tab.
@@ -93,23 +95,11 @@ Deno.chdir(root);
 const PY = Deno.env.get('PARSEH_PYTHON') || 'python3';
 const SHOTS = Deno.env.get('YOUTUBE_CAPTURE_SHOTS') || '';
 const REAL = Deno.env.get('YT_REAL') === '1';
-const TMP = await Deno.makeTempDir({prefix: 'parseh-youtube-capture-'});
+let TMP = '';   // the launcher's tree (below, "the tree and the hub"): every path of the run's own lies in it
 const td = new TextDecoder();
-let passed = 0;
-const assert = (v, m) => { if (!v) throw Error('FAIL: ' + m); passed++; console.log('  ok', m); };
-const eq = (got, want, m) => assert(JSON.stringify(got) === JSON.stringify(want),
-                                    m + (JSON.stringify(got) === JSON.stringify(want) ? '' : ': got ' + JSON.stringify(got) + ' want ' + JSON.stringify(want)));
-const near = (a, b, tol) => Math.abs(a - b) <= tol;
-const sleep = ms => new Promise(r => setTimeout(r, ms));
-async function until(fn, what, ms = 20000) {
-  const t = Date.now();
-  for (;;) {
-    const v = await fn();
-    if (v) return v;
-    if (Date.now() - t > ms) throw Error('FAIL: timed out: ' + what);
-    await sleep(80);
-  }
-}
+const within = (a, b, tol) => Math.abs(a - b) <= tol;
+// the old form's waitUntil(fn, what, ms): the toolbox's, which throws on its time
+const waitUntil = (fn, what, ms = 20000) => until(fn, what, {ms});
 async function run(cmd, args) {
   const o = await new Deno.Command(cmd, {args, cwd: root, stdout: 'piped', stderr: 'piped'}).output();
   return {code: o.code, out: td.decode(o.stdout), err: td.decode(o.stderr)};
@@ -125,17 +115,11 @@ async function names(dir, re = /./) {
   return out.sort();
 }
 const readJson = async p => JSON.parse(await Deno.readTextFile(p));
-function freePort() {
-  const l = Deno.listen({hostname: '127.0.0.1', port: 0});
-  const p = l.addr.port;
-  l.close();
-  return p;
-}
 
 /* ---------------------------------------------------------------- the tones */
 // 42 s, 48 kHz mono: second k a tone of 300 + 50k Hz over [k, k + 0.5)
-const FAKE = TMP + '/fake';
-await Deno.mkdir(FAKE, {recursive: true});
+// the tones are the fake frame's, served by its own small server: a folder of their own, outside the tree
+const FAKE = await Deno.makeTempDir({prefix: 'parseh-youtube-capture-tones-'});
 await ff('-f', 'lavfi', '-i', "aevalsrc='if(lt(mod(t\\,1)\\,0.5)\\,0.5*sin(2*PI*(300+50*floor(t))*t)\\,0)':s=48000:d=42",
          '-ac', '1', '-c:a', 'pcm_s16le', FAKE + '/tones.wav');
 // and its first 12 s, for the checks that only need a video to end
@@ -188,9 +172,9 @@ async function clipIsExact(path, s, e, what) {
   const m = await measure(path), want = expectedTones(s, e);
   const got = m.runs.filter(r => r[1] - r[0] >= 0.015);
   const show = x => JSON.stringify(x.map(r => [+r[0].toFixed(3), +r[1].toFixed(3), r[2]]));
-  assert(near(m.duration, e - s, 0.03), `${what}: the clip lasts ${m.duration.toFixed(3)} s for ${s.toFixed(2)}–${e.toFixed(2)}`);
-  assert(got.length === want.length && want.every((w, i) => near(got[i][0], w[0], 0.025) && near(got[i][1], w[1], 0.025)
-                                                    && (w[1] - w[0] < 0.1 || near(got[i][2], w[2], 25))),
+  assert(within(m.duration, e - s, 0.03), `${what}: the clip lasts ${m.duration.toFixed(3)} s for ${s.toFixed(2)}–${e.toFixed(2)}`);
+  assert(got.length === want.length && want.every((w, i) => within(got[i][0], w[0], 0.025) && within(got[i][1], w[1], 0.025)
+                                                    && (w[1] - w[0] < 0.1 || within(got[i][2], w[2], 25))),
          `${what}: its tones start and end within 25 ms of where the edges put them, and are the right ones: ` +
          `got ${show(got)} want ${show(want)}`);
   return m;
@@ -302,7 +286,6 @@ const fakeApi = (child, query) => `(function () {
   window.YT = {Player: Player, PlayerState: {UNSTARTED: -1, ENDED: 0, PLAYING: 1, PAUSED: 2, BUFFERING: 3, CUED: 5}};
   setTimeout(function () { if (window.onYouTubeIframeAPIReady) window.onYouTubeIframeAPIReady(); }, 0);
 })();`;
-const P2 = freePort();
 const TYPES = {html: 'text/html; charset=utf-8', wav: 'audio/wav'};
 async function serveFake(req) {
   const u = new URL(req.url), name = u.pathname.replace(/^\/+/, '');
@@ -320,15 +303,15 @@ async function serveFake(req) {
   return new Response(data, {headers: h});
 }
 const fakeServers = new AbortController();
-Deno.serve({hostname: '127.0.0.1', port: P2, signal: fakeServers.signal, onListen() {}}, serveFake);
+// on a port the system chooses as it binds (port 0), and the same port on ::1 where it can be had
+const P2 = Deno.serve({hostname: '127.0.0.1', port: 0, signal: fakeServers.signal, onListen() {}}, serveFake).addr.port;
 try { Deno.serve({hostname: '::1', port: P2, signal: fakeServers.signal, onListen() {}}, serveFake); } catch (_) {}
 const CHILD = `http://localhost:${P2}`;
 
 /* ---------------------------------------------------------------- the tree and the hub */
 const IT_FIX = 'tests/fixtures/videos/italian/kL9mN1oP3qR';
 const YT = 'kL9mN1oP3qR', REAL_ID = 'jNQXAC9IVRw', ZERO = 'zR0aB1cD2eF';
-const ROOT = TMP + '/root', VIDEOS = ROOT + '/youtube/videos';
-const TRAY = TMP + '/tray', EXERCISES = TMP + '/exercises', ANKI = TMP + '/anki';
+let ROOT = '', VIDEOS = '', TRAY = '', EXERCISES = '', ANKI = '', STTF = '';   // in the tree, once it is made
 async function copyVideo(id, edit) {
   const d = `${VIDEOS}/italian/${id}`;
   await Deno.mkdir(d + '/parts', {recursive: true});
@@ -341,16 +324,23 @@ async function copyVideo(id, edit) {
   if (edit) edit(ann);
   await Deno.writeTextFile(d + '/annotations.json', JSON.stringify(ann, null, 1));
 }
-await Deno.mkdir(ROOT + '/youtube', {recursive: true});
-await Deno.symlink(root + '/lib', ROOT + '/lib');
-await Deno.symlink(root + '/youtube/lib', ROOT + '/youtube/lib');
-for (const d of [TRAY, EXERCISES, ANKI, TMP + '/library']) await Deno.mkdir(d, {recursive: true});
-await copyVideo(YT);
 // the first caption with words at 0.4 s, so that its stretch starts at 0
 const fromZero = ann => { ann.segments.splice(0, 1); ann.segments[0].start = 0.4; };
-await copyVideo(ZERO, fromZero);
-// the real "Me at the zoo" is 19 s: its captions end before that
-if (REAL) await copyVideo(REAL_ID, ann => { ann.segments = ann.segments.filter(s => s.start < 15); fromZero(ann); });
+// the tree, written before the hub starts (the launcher's build:)
+async function makeTree(tree) {
+  TMP = tree;
+  ROOT = TMP + '/root'; VIDEOS = ROOT + '/youtube/videos';
+  TRAY = TMP + '/tray'; EXERCISES = TMP + '/exercises'; ANKI = TMP + '/anki';
+  STTF = TMP + '/sttfake';               // the computer's speech to text, as files (section n)
+  await Deno.mkdir(ROOT + '/youtube', {recursive: true});
+  await Deno.symlink(root + '/lib', ROOT + '/lib');
+  await Deno.symlink(root + '/youtube/lib', ROOT + '/youtube/lib');
+  for (const d of [TRAY, EXERCISES, ANKI, TMP + '/library', STTF]) await Deno.mkdir(d, {recursive: true});
+  await copyVideo(YT);
+  await copyVideo(ZERO, fromZero);
+  // the real "Me at the zoo" is 19 s: its captions end before that
+  if (REAL) await copyVideo(REAL_ID, ann => { ann.segments = ann.segments.filter(s => s.start < 15); fromZero(ann); });
+}
 
 const BOOT = `
 import os, sys
@@ -364,7 +354,7 @@ os.chdir(str(REPO))
 # machine has installed never matters, and nothing is fetched
 if os.environ.get("ADD_STT_FAKE"):
     import addstt_fakes
-    sys.modules["getstt"] = addstt_fakes.make(os.environ["ADD_STT_FAKE"])
+    sys.modules["getstt"] = addstt_fakes.make(str(tmp / "sttfake"))
     import speechconfig
     speechconfig.CONFIG = tmp / "config" / "speech.json"
     sys.modules["getstt"].preferences_file = speechconfig.CONFIG
@@ -409,22 +399,12 @@ sys.argv = ["serve.py", "--http", "--local", port]
 import os as _o, sys as _s; _s.path.insert(0, _o.path.join(_o.path.dirname(_o.path.abspath(serve.__file__)), 'tests', 'lib')); import stores; stores.point(__import__("pathlib").Path(str(tmp)))  # every store in the tree (tests/lib/stores.py)
 serve.main()
 `;
-const port = freePort(), log = [];
-const STTF = TMP + '/sttfake';               // the computer's speech to text, as files (section n)
-await Deno.mkdir(STTF, {recursive: true});
-const hub = new Deno.Command(PY, {args: ['-c', BOOT, root, TMP, String(port)], cwd: root,
-                                  env: {ADD_STT_FAKE: STTF}, stdout: 'piped', stderr: 'piped'}).spawn();
-for (const s of [hub.stdout, hub.stderr])
-  (async () => { for await (const chunk of s.pipeThrough(new TextDecoderStream())) log.push(chunk); })();
-const BASE = `http://127.0.0.1:${port}`;
-{
-  const t = Date.now();
-  for (;;) {
-    try { const r = await fetch(BASE + '/clips/api/status'); const j = await r.json(); if (r.ok && j.ffmpeg) break; } catch (_) {}
-    if (Date.now() - t > 60000) throw Error('the hub did not start:\n' + log.join(''));
-    await sleep(250);
-  }
-}
+// the hub: the inline program over the launcher's tree, on a port it binds itself; ADD_STT_FAKE says the
+// computer's speech to text is the tree's sttfake/ (tests/addstt_fakes.py)
+const hub = await startServer({program: BOOT, args: [root, '{tree}', '{port}'], env: {ADD_STT_FAKE: '1'},
+                               build: makeTree, ready: '/clips/api/status', ms: 60000});
+const port = hub.port, BASE = hub.base;
+await waitUntil(async () => (await (await fetch(BASE + '/clips/api/status')).json()).ffmpeg, 'the hub says ffmpeg is there', 60000);
 
 /* ---------------------------------------------------------------- the browsers */
 const ARGS = ['--autoplay-policy=no-user-gesture-required', '--disable-audio-output'];
@@ -579,12 +559,12 @@ const childState = page => childFrame(page).evaluate(() => {
 async function openVideo(page, id = YT) {
   await page.goto(`${BASE}/youtube/v/${id}/`);
   await page.waitForSelector('.seg .fa .w');
-  await until(() => page.evaluate(() => window.__fakeYT && __fakeYT[0] && __fakeYT[0].getDuration() > 40), 'the fake player is ready');
+  await waitUntil(() => page.evaluate(() => window.__fakeYT && __fakeYT[0] && __fakeYT[0].getDuration() > 40), 'the fake player is ready');
 }
 async function altClick(page, sel) {
   await page.mouse.move(2, 2);
   await page.locator(sel).click({modifiers: ['Alt']});
-  await until(() => page.evaluate(() => !document.querySelector('#anki').hidden), 'the card sheet opens');
+  await waitUntil(() => page.evaluate(() => !document.querySelector('#anki').hidden), 'the card sheet opens');
 }
 // the editor's record step, then the recording: resolves once the editor
 // holds a recording, with the status it says
@@ -593,7 +573,7 @@ async function recordIn(page, what, {click = true} = {}) {
     assert(await onScreen(page, '.pc-cut .pc-record'), what + ': the record button is on screen');
     await page.click('.pc-cut .pc-record');
   }
-  await until(async () => {
+  await waitUntil(async () => {
     // a recording that failed says so at once, in what it said
     if (await page.evaluate(() => document.querySelector('.pc-stat').classList.contains('pc-bad')))
       throw Error('FAIL: ' + what + ': the stretch is not recorded: ' + await stat(page));
@@ -624,14 +604,14 @@ async function saveAndUse(page, what, video = YT) {
   const s = +(await value(page, '.pc-cut input.e0')), e = +(await value(page, '.pc-cut input.e1'));
   const before = await names(TRAY, /\.(mp3|m4a|wav)$/);
   await page.click('.pc-cut .pc-save');
-  await until(async () => /saved to the clip tray/.test(await stat(page)), what + ': the clip is saved', 20000);
+  await waitUntil(async () => /saved to the clip tray/.test(await stat(page)), what + ': the clip is saved', 20000);
   const fresh = (await names(TRAY, /\.(mp3|m4a|wav)$/)).filter(n => !before.includes(n));
   assert(fresh.length === 1, `${what}: one new file in the tray: ${fresh}`);
   const meta = await readJson(`${TRAY}/${fresh[0]}.json`);
-  assert(meta.source && meta.source.kind === 'youtube' && meta.source.video === video && near(meta.source.start, s, 0.001),
+  assert(meta.source && meta.source.kind === 'youtube' && meta.source.video === video && within(meta.source.start, s, 0.001),
          `${what}: the tray says where it was cut from: ${JSON.stringify(meta.source)}`);
   await page.click('.pc-cut .pc-use');
-  await until(() => page.evaluate(() => !document.querySelector('.pc-root') && !document.querySelector('#asndprev').hidden), what + ': the editor closes on the clip');
+  await waitUntil(() => page.evaluate(() => !document.querySelector('.pc-root') && !document.querySelector('#asndprev').hidden), what + ': the editor closes on the clip');
   eq(await page.evaluate(() => document.querySelector('#asndname').textContent.split(' · ')[0]), fresh[0], what + ': the sheet shows the clip');
   return {name: fresh[0], s, e};
 }
@@ -647,16 +627,16 @@ eq(await page.evaluate(() => [!!document.querySelector('#film'), document.queryS
    [false, 'IFRAME', true, ''], 'a YouTube video: no film, the player\'s frame of another origin, and this Chrome can record the tab');
 // the person's own player settings, which the recording must leave as they were
 await page.evaluate(() => { __fakeYT[0].setVolume(40); __fakeYT[0].setPlaybackRate(1.25); __fakeYT[0].seekTo(16.2, true); });
-await until(async () => { const c = await childState(page); return near(c.volume, 0.4, 0.01) && c.rate === 1.25 && near(c.t, 16.2, 0.05); }, 'the player set up');
+await waitUntil(async () => { const c = await childState(page); return within(c.volume, 0.4, 0.01) && c.rate === 1.25 && within(c.t, 16.2, 0.05); }, 'the player set up');
 await altClick(page, '.seg[data-i="3"] .w[data-j="1"] .wd >> nth=1');
 eq(await page.evaluate(() => { const b = document.querySelector('#asnd'); return [document.querySelector('#afa').value, b.disabled, b.title, document.querySelector('#asndwhy').getClientRects().length > 0]; }),
    ['chilo', false, 'record this tab while the video plays the stretch this card is about, cut the clip out of it by ear, and put it on the card', false],
    'the sheet on "chilo": "cut the audio…" enabled on a YouTube video, saying what it does');
 await page.click('#atdeck');
-await until(() => page.evaluate(() => document.querySelector('#asavelab').textContent === 'add to deck'), 'the exercise deck destination');
+await waitUntil(() => page.evaluate(() => document.querySelector('#asavelab').textContent === 'add to deck'), 'the exercise deck destination');
 await page.fill('#adecknew', 'Dal video');
 await page.click('#asnd');
-await until(() => shown(page, '.pc-cut .pc-take'), 'the editor opens on its record step');
+await waitUntil(() => shown(page, '.pc-cut .pc-take'), 'the editor opens on its record step');
 const step = await page.evaluate(() => ({text: document.querySelector('.pc-take-text').textContent,
   drawn: ['.pc-strip', '.pc-scale', '.pc-rows', '.pc-save', '.pc-use', '.pc-again', '.pc-hint'].map(s => document.querySelector('.pc-cut ' + s).getClientRects().length > 0),
   record: getComputedStyle(document.querySelector('.pc-cut .pc-record')).backgroundColor,
@@ -672,7 +652,7 @@ await recordIn(page, '"chilo"');
 const asked = await page.evaluate(() => window.__asked.map(o => ({audio: !!o.audio, preferCurrentTab: o.preferCurrentTab, video: o.video})));
 eq(asked, [{audio: true, preferCurrentTab: true, video: true}], 'Chrome was asked once, for this tab with its sound');
 const after1 = await childState(page);
-assert(after1.paused && near(after1.t, 16.2, 0.1) && near(after1.volume, 0.4, 0.01) && after1.rate === 1.25 && !after1.muted,
+assert(after1.paused && within(after1.t, 16.2, 0.1) && within(after1.volume, 0.4, 0.01) && after1.rate === 1.25 && !after1.muted,
        'the player is put back as it was: paused at its place, its volume and its speed: ' + JSON.stringify(after1));
 eq(await page.evaluate(() => window.__toSpeakers), 0, 'nothing of the recording was connected to the speakers');
 const v1 = await page.evaluate(() => [document.querySelector('.pc-cut input.e0').value, document.querySelector('.pc-cut input.e1').value,
@@ -687,7 +667,7 @@ await shot(page, 'recorded-desktop');
 // by ear: the start half a second earlier, the end a tenth later; each nudge
 // plays from the recording
 await page.click('.pc-cut [data-e="s-5"]');
-await until(() => page.evaluate(() => { const p = document.querySelector('.pc-play'); return !p.paused && p.currentTime > 0.1; }), 'the start nudge plays');
+await waitUntil(() => page.evaluate(() => { const p = document.querySelector('.pc-play'); return !p.paused && p.currentTime > 0.1; }), 'the start nudge plays');
 const heard = await page.evaluate(() => { const p = document.querySelector('.pc-play'); return [p.src.slice(0, 5), p.readyState]; });
 assert(heard[0] === 'blob:' && heard[1] >= 2, 'the nudge is played from the recording itself: ' + heard);
 await page.click('.pc-cut [data-e="e+"]');
@@ -696,7 +676,7 @@ const clipA = await saveAndUse(page, '"chilo"');
 await clipIsExact(`${TRAY}/${clipA.name}`, clipA.s, clipA.e, '"chilo"');
 await page.locator('#adirfwd:visible').click({timeout: 1500}).catch(() => {});   // the sheet's default is a pair; this is about the recording
 await page.click('#asave');
-await until(() => page.evaluate(() => /^added ✓/.test(document.querySelector('#astat').textContent)), 'the card goes into the deck', 20000);
+await waitUntil(() => page.evaluate(() => /^added ✓/.test(document.querySelector('#astat').textContent)), 'the card goes into the deck', 20000);
 {
   let slug = '';
   for await (const e of Deno.readDir(EXERCISES + '/italian')) if (e.isDirectory && !e.name.startsWith('.')) slug = e.name;
@@ -710,17 +690,17 @@ await until(() => page.evaluate(() => /^added ✓/.test(document.querySelector('
 /* ================================================================ b) the frame, and Anki */
 console.log('b) the frame capture shares the tab; Anki');
 await page.click('#ashot');
-await until(() => page.evaluate(() => { const i = document.querySelector('#ashotimg'); return !document.querySelector('#ashotprev').hidden && i.naturalWidth > 100; }),
+await waitUntil(() => page.evaluate(() => { const i = document.querySelector('#ashotimg'); return !document.querySelector('#ashotprev').hidden && i.naturalWidth > 100; }),
             'the frame is captured', 40000).catch(async e => { throw Error(e.message + ': ' + await text(page, '#astat')); });
 eq(await page.evaluate(() => window.__asked.length), 1, 'the frame is taken off the same share: Chrome was not asked again');
 await page.keyboard.press('Escape');
-await until(() => page.evaluate(() => document.querySelector('#anki').hidden), 'the sheet closes');
+await waitUntil(() => page.evaluate(() => document.querySelector('#anki').hidden), 'the sheet closes');
 // the person had muted the player: it is unmuted for the recording and muted again
 await page.evaluate(() => __fakeYT[0].mute());
-await until(async () => (await childState(page)).muted, 'the player muted');
+await waitUntil(async () => (await childState(page)).muted, 'the player muted');
 await altClick(page, '.seg[data-i="2"] .w[data-j="1"] .wd >> nth=1');
 await page.click('#atanki');
-await until(() => page.evaluate(() => document.querySelector('#asavelab').textContent === 'save card'), 'Anki');
+await waitUntil(() => page.evaluate(() => document.querySelector('#asavelab').textContent === 'save card'), 'Anki');
 await page.fill('#adecknew', 'Italiano::YouTube');
 // a sound of the page's own: it must not be heard in the tab's recording
 await page.evaluate(name => {
@@ -730,7 +710,7 @@ await page.evaluate(name => {
   return a.play();
 }, clipA.name);
 await page.click('#asnd');
-const during = await until(() => page.evaluate(() => {
+const during = await waitUntil(() => page.evaluate(() => {
   const s = document.querySelector('.pc-stat'), a = document.querySelector('#pagesound');
   return s && /^recording .*: \d/.test(s.textContent) ? {muted: a.muted, paused: a.paused, stat: s.textContent, record: document.querySelector('.pc-take').getClientRects().length > 0} : null;
 }), 'the recording starts by itself: the tab is shared already');
@@ -739,14 +719,14 @@ const childDuring = await childState(page);
 assert(!childDuring.muted && childDuring.volume === 1 && childDuring.rate === 1, 'the player plays unmuted, at full volume and normal speed while it records: ' + JSON.stringify(childDuring));
 await recordIn(page, '"mele"', {click: false});
 const after2 = await childState(page);
-assert(after2.muted && near(after2.volume, 0.4, 0.01) && after2.rate === 1.25 && after2.paused,
+assert(after2.muted && within(after2.volume, 0.4, 0.01) && after2.rate === 1.25 && after2.paused,
        'the muted player is muted again after it: ' + JSON.stringify(after2));
 eq(await page.evaluate(() => [window.__asked.length, document.querySelector('#pagesound').muted]), [1, false], 'still one question from Chrome, and the page\'s audio is unmuted again');
 await page.evaluate(() => document.querySelector('#pagesound').remove());
 const clipB = await saveAndUse(page, '"mele"');
 await clipIsExact(`${TRAY}/${clipB.name}`, clipB.s, clipB.e, '"mele"');
 await page.click('#asave');
-await until(() => page.evaluate(() => document.querySelector('#anki').hidden), 'the Anki card is saved and the sheet closes', 20000);
+await waitUntil(() => page.evaluate(() => document.querySelector('#anki').hidden), 'the Anki card is saved and the sheet closes', 20000);
 {
   let slug = '';
   for await (const e of Deno.readDir(ANKI + '/italian')) if (e.isDirectory) slug = e.name;
@@ -772,7 +752,7 @@ console.log('c) no track processor: an AudioWorklet');
   await openVideo(pw);
   await altClick(pw, '.seg[data-i="5"] .w[data-j="1"] .wd');
   await pw.click('#asnd');
-  await until(() => shown(pw, '.pc-cut .pc-record'), 'the record step');
+  await waitUntil(() => shown(pw, '.pc-cut .pc-record'), 'the record step');
   await recordIn(pw, 'the worklet');
   eq(await pw.evaluate(() => [typeof MediaStreamTrackProcessor, window.__worklets, window.__toSpeakers]), ['undefined', 1, 0],
      'recorded through an AudioWorklet, which is connected to no speaker');
@@ -790,13 +770,13 @@ console.log('d) a player that stops to load; the phone');
   await pp.evaluate(() => document.querySelector('.seg[data-i="3"]').scrollIntoView({block: 'center'}));
   await altClick(pp, '.seg[data-i="3"] .w[data-j="1"] .wd >> nth=1');
   await pp.click('#asnd');
-  await until(() => shown(pp, '.pc-cut .pc-record'), 'the record step on the phone');
+  await waitUntil(() => shown(pp, '.pc-cut .pc-record'), 'the record step on the phone');
   assert(await onScreen(pp, '.pc-cut .pc-take') && await pp.evaluate(() => document.querySelector('.pc-cut').scrollWidth <= document.querySelector('.pc-cut').clientWidth),
          'at 400 px the record step is on screen, nothing wider than the editor');
   await shot(pp, 'record-step-phone');
   await pp.click('.pc-cut .pc-record');
-  await until(async () => /once more/.test(await stat(pp)), 'the stall is noticed and the stretch played once more', 30000);
-  assert(true, 'the player stopped to load: ' + await stat(pp));
+  const stalled = await waitUntil(async () => { const t = await stat(pp); return /once more/.test(t) && t; }, 'the stall is noticed and the stretch played once more', 30000);
+  assert(/once more/.test(stalled), 'the player stopped to load: ' + stalled);
   await recordIn(pp, 'after the stall', {click: false});
   for (const sel of ['.pc-strip', '.pc-cut [data-e="s-1"]', '.pc-cut [data-e="e+1"]', '.pc-cut [data-e="rv"]',
                      '.pc-cut input.pc-r0', '.pc-cut input.pc-r1',
@@ -856,7 +836,7 @@ browserNo = await launch(ARGS);
   await altClick(p1, '.seg[data-i="3"] .w[data-j="1"] .wd >> nth=1');
   await p1.click('#asnd');
   await p1.click('.pc-cut .pc-record');
-  await until(async () => /press “Allow”/.test(await stat(p1)), 'the refusal is said');
+  await waitUntil(async () => /press “Allow”/.test(await stat(p1)), 'the refusal is said');
   const r1 = await p1.evaluate(() => ({stat: document.querySelector('.pc-stat').textContent, bad: document.querySelector('.pc-stat').classList.contains('pc-bad'),
                                        again: !document.querySelector('.pc-take').hidden && document.querySelector('.pc-record').getAttribute('aria-disabled') === 'false',
                                        strip: document.querySelector('.pc-strip').getClientRects().length === 0 &&
@@ -880,7 +860,7 @@ browserNo = await launch(ARGS);
   await altClick(p2, '.seg[data-i="3"] .w[data-j="1"] .wd >> nth=1');
   await p2.click('#asnd');
   await p2.click('.pc-cut .pc-record');
-  await until(async () => /Also allow tab audio/.test(await stat(p2)), 'the missing sound is said');
+  await waitUntil(async () => /Also allow tab audio/.test(await stat(p2)), 'the missing sound is said');
   eq(await stat(p2), 'the tab was shared without its sound: press “record” and, when Chrome asks, leave “Also allow tab audio” turned on',
      'no sound in the share: it says to leave "Also allow tab audio" on');
   await c2.close();
@@ -892,7 +872,7 @@ browserNo = await launch(ARGS);
   await altClick(p3, '.seg[data-i="2"] .w[data-j="1"] .wd >> nth=1');
   await p3.click('#asnd');
   await p3.click('.pc-cut .pc-record');
-  await until(async () => /no sound was captured/.test(await stat(p3)), 'the silence is said', 40000);
+  await waitUntil(async () => /no sound was captured/.test(await stat(p3)), 'the silence is said', 40000);
   eq(await stat(p3), 'no sound was captured — is the video muted? Turn its sound on and record again', 'silence: it asks whether the video is muted');
   assert(await p3.evaluate(() => document.querySelector('.pc-strip').getClientRects().length === 0 && document.querySelector('.pc-rows').getClientRects().length === 0) &&
          await rendered(p3, '.pc-cut .pc-record'),
@@ -916,14 +896,14 @@ console.log('f) a frame off a share without its sound, then a cut');
   const frame = async what => {
     await pf.evaluate(() => document.querySelector('#ashotimg').removeAttribute('src'));
     await pf.click('#ashot');
-    await until(() => pf.evaluate(() => { const i = document.querySelector('#ashotimg'); return !document.querySelector('#ashotprev').hidden && i.naturalWidth > 100; }),
+    await waitUntil(() => pf.evaluate(() => { const i = document.querySelector('#ashotimg'); return !document.querySelector('#ashotprev').hidden && i.naturalWidth > 100; }),
                 what, 40000).catch(async e => { throw Error(e.message + ': ' + await text(pf, '#astat')); });
   };
   await frame('the frame is captured off a share without sound');
   eq(await pf.evaluate(() => __shares.map(s => s.getTracks().map(t => t.kind + ':' + t.readyState).sort().join())), ['video:live'],
      'the frame came off a share with no sound in it');
   await pf.click('#asnd');
-  await until(() => shown(pf, '.pc-cut .pc-take'), 'the record step');
+  await waitUntil(() => shown(pf, '.pc-cut .pc-take'), 'the record step');
   assert(/Chrome asks first/.test(await text(pf, '.pc-take-text')) && !/^recording/.test(await stat(pf)),
          'the share has no sound: the editor says Chrome will ask, and waits for "record"');
   await recordIn(pf, 'after a frame off a share without sound');
@@ -946,11 +926,11 @@ console.log('g) "record again" after "save clip"');
   await openVideo(pg);
   await altClick(pg, '.seg[data-i="3"] .w[data-j="1"] .wd >> nth=1');
   await pg.click('#asnd');
-  await until(() => shown(pg, '.pc-cut .pc-record'), 'the record step');
+  await waitUntil(() => shown(pg, '.pc-cut .pc-record'), 'the record step');
   await recordIn(pg, 'the first recording');
   const quiet = await drawnAt(pg, [[16.5, 17]]);
   await pg.click('.pc-cut .pc-save');
-  await until(async () => /saved to the clip tray/.test(await stat(pg)), 'the first clip is saved', 20000);
+  await waitUntil(async () => /saved to the clip tray/.test(await stat(pg)), 'the first clip is saved', 20000);
   const first = (await text(pg, '.pc-cut .pc-name')).split(' · ')[0];
   assert(await exists(`${TRAY}/${first}`) && uploads.length === 1 && quiet[0] < 0.05, 'the first recording\'s clip is in the tray: ' + first);
   // the video's sound is now one steady 1000 Hz tone, as if the first take had caught something else
@@ -966,8 +946,8 @@ console.log('g) "record again" after "save clip"');
     return new Promise(r => a.addEventListener('loadedmetadata', r, {once: true}));
   });
   await pg.click('.pc-cut .pc-again');
-  await until(async () => /^recording /.test(await stat(pg)), 'recording again');
-  await until(() => pg.evaluate(() => !document.querySelector('.pc-cut').classList.contains('pc-busy')), 'the second recording is made', 40000);
+  await waitUntil(async () => /^recording /.test(await stat(pg)), 'recording again');
+  await waitUntil(() => pg.evaluate(() => !document.querySelector('.pc-cut').classList.contains('pc-busy')), 'the second recording is made', 40000);
   const loud = await drawnAt(pg, [[16.5, 17]]);
   const ed = await pg.evaluate(() => ({stat: document.querySelector('.pc-stat').textContent,
                                        stale: document.querySelector('.pc-saved').classList.contains('pc-stale'),
@@ -977,12 +957,12 @@ console.log('g) "record again" after "save clip"');
      'the clip saved before is dimmed, and said to be the old recording\'s');
   await shot(pg, 'record-again-after-save');
   await pg.click('.pc-cut .pc-use');
-  await until(() => pg.evaluate(() => !document.querySelector('.pc-root') && !document.querySelector('#asndprev').hidden), 'the editor closes on the clip', 20000);
+  await waitUntil(() => pg.evaluate(() => !document.querySelector('.pc-root') && !document.querySelector('#asndprev').hidden), 'the editor closes on the clip', 20000);
   const used = (await text(pg, '#asndname')).split(' · ')[0];
   assert(used !== first && uploads.length === 2 && await exists(`${TRAY}/${used}`) && !(await exists(`${TRAY}/${first}`)),
          `"use this clip" cut a new clip (${used}) off the new recording, and the old one (${first}) left the tray`);
   const m = await measure(`${TRAY}/${used}`);
-  assert(m.runs.length === 1 && near(m.runs[0][0], 0, 0.025) && near(m.runs[0][1], m.duration, 0.025) && near(m.runs[0][2], 1000, 25),
+  assert(m.runs.length === 1 && within(m.runs[0][0], 0, 0.025) && within(m.runs[0][1], m.duration, 0.025) && within(m.runs[0][2], 1000, 25),
          'the card\'s clip is the new sound, one steady 1000 Hz tone end to end: ' + JSON.stringify(m.runs));
   await cg.close();
 }
@@ -1000,7 +980,7 @@ console.log('h) the first caption, from 0 s, on a player that says PLAYING late'
   });
   await altClick(ph, '.seg[data-i="0"] .w[data-j="0"] .wd >> nth=0');
   await ph.click('#asnd');
-  await until(() => shown(ph, '.pc-cut .pc-record'), 'the record step');
+  await waitUntil(() => shown(ph, '.pc-cut .pc-record'), 'the record step');
   assert(/the stretch 0\.00–/.test(await text(ph, '.pc-take-text')), 'the stretch starts at the start of the video: ' + await text(ph, '.pc-take-text'));
   const r = await recordIn(ph, 'from 0 s');
   const firstPlaying = await ph.evaluate(() => window.__firstPlaying);
@@ -1024,10 +1004,10 @@ if (REAL) {
     await pr.goto(`${BASE}/youtube/v/${REAL_ID}/`);
     await pr.waitForSelector('.seg .fa .w');
     await altClick(pr, `.seg[data-i="${seg}"] .w[data-j="0"] .wd >> nth=0`);
-    await until(() => pr.evaluate(() => !document.querySelector('#asnd').disabled), 'the YouTube player is ready', 30000);
+    await waitUntil(() => pr.evaluate(() => !document.querySelector('#asnd').disabled), 'the YouTube player is ready', 30000);
     await pr.click('#asnd');
     await pr.click('.pc-cut .pc-record');
-    await until(async () => /^recorded /.test(await stat(pr)) || await pr.evaluate(() => document.querySelector('.pc-stat').classList.contains('pc-bad')),
+    await waitUntil(async () => /^recorded /.test(await stat(pr)) || await pr.evaluate(() => document.querySelector('.pc-stat').classList.contains('pc-bad')),
                 'the real embed is recorded', 90000);
     const r = await stat(pr);
     assert(/^recorded /.test(r), `${where} of a real YouTube video is recorded: ${r}`);
@@ -1041,10 +1021,10 @@ if (REAL) {
     const before = await names(TRAY, /\.(mp3|m4a|wav)$/);
     const s = +(await value(pr, '.pc-cut input.e0')), e = +(await value(pr, '.pc-cut input.e1'));
     await pr.click('.pc-cut .pc-save');
-    await until(async () => /saved to the clip tray/.test(await stat(pr)), 'saved', 20000);
+    await waitUntil(async () => /saved to the clip tray/.test(await stat(pr)), 'saved', 20000);
     const fresh = (await names(TRAY, /\.(mp3|m4a|wav)$/)).filter(n => !before.includes(n));
     const m = await measure(`${TRAY}/${fresh[0]}`);
-    assert(fresh.length === 1 && near(m.duration, e - s, 0.03) && m.peak > 0.02,
+    assert(fresh.length === 1 && within(m.duration, e - s, 0.03) && m.peak > 0.02,
            `${where}: a real YouTube embed gives a clip of ${m.duration.toFixed(3)} s for ${s}–${e} with sound in it (peak ${m.peak.toFixed(3)})`);
     // the video's first moments are its room noise, not the silence of a
     // recording made before the video played
@@ -1061,7 +1041,7 @@ console.log('j) "reach": record again sent further back than the caption');
   await openVideo(pj);
   await altClick(pj, '.seg[data-i="3"] .w[data-j="1"] .wd >> nth=1');
   await pj.click('#asnd');
-  await until(() => shown(pj, '.pc-cut .pc-record'), 'the record step');
+  await waitUntil(() => shown(pj, '.pc-cut .pc-record'), 'the record step');
   await recordIn(pj, 'the first recording');
   const before = await viewOf(pj);
   eq(await pj.evaluate(() => {
@@ -1076,11 +1056,11 @@ console.log('j) "reach": record again sent further back than the caption');
   // before it.  Type -2 on the start and press Enter -- which records.
   await pj.fill('.pc-cut input.pc-r0', '-2');
   await pj.press('.pc-cut input.pc-r0', 'Enter');
-  await until(async () => /^recording /.test(await stat(pj)), 'Enter in the reach box records again');
-  await until(() => pj.evaluate(() => !document.querySelector('.pc-cut').classList.contains('pc-busy')),
+  await waitUntil(async () => /^recording /.test(await stat(pj)), 'Enter in the reach box records again');
+  await waitUntil(() => pj.evaluate(() => !document.querySelector('.pc-cut').classList.contains('pc-busy')),
               'the second recording is made', 40000);
   const after = await viewOf(pj);
-  assert(near(after[0], before[0] - 2, 0.1) && near(after[1], before[1], 0.1),
+  assert(within(after[0], before[0] - 2, 0.1) && within(after[1], before[1], 0.1),
          `the strip reaches two seconds further back and no further on: ${JSON.stringify(before)} -> ${JSON.stringify(after)}`);
 
   // a half second that was out of reach before: whole seconds hold the tone
@@ -1156,7 +1136,7 @@ console.log('k) the transcript edited before the video is added, a tenth of a se
 
   // and the road on from there still works, from the panel as it now is
   await pk.click('#prepare');
-  await until(async () => (await pk.textContent('#pinfo')).includes('captions'), 'the prompt is prepared', 20000);
+  await waitUntil(async () => (await pk.textContent('#pinfo')).includes('captions'), 'the prompt is prepared', 20000);
   const said = await pk.textContent('#pinfo');
   assert(/3 captions/.test(said), 'the prompt is built from the edited panel: ' + said);
   await ck.close();
@@ -1181,7 +1161,7 @@ const tlStat = page => page.evaluate(() => {
   return s ? {text: s.textContent, bad: s.classList.contains('tl-bad')} : null;
 });
 // the sheet's last word on a recording: drawn, or refused
-const tlSettled = (page, what, ms = 90000) => until(async () => {
+const tlSettled = (page, what, ms = 90000) => waitUntil(async () => {
   const s = await tlStat(page);
   return s && (s.text === 'the sound is drawn' || s.bad) ? s : null;
 }, what, ms);
@@ -1205,7 +1185,7 @@ const sha256 = async s => [...new Uint8Array(await crypto.subtle.digest('SHA-256
   await openVideo(p0);
   // the person's own speed, which the recording must give back
   await p0.evaluate(() => __fakeYT[0].setPlaybackRate(1.25));
-  await until(async () => (await childState(p0)).rate === 1.25, 'the speed is set');
+  await waitUntil(async () => (await childState(p0)).rate === 1.25, 'the speed is set');
   await openTimings(p0);
   eq(await p0.evaluate(() => { const b = document.querySelector('[data-x="wave"]'); return b && [b.hidden, b.disabled]; }), [false, false],
      'the sheet offers "draw the sound", live: this Chrome can record a tab and there is no picture yet');
@@ -1304,7 +1284,7 @@ async function goldPage(kind, {rate = 1.5} = {}) {
   const posts = watchPosts(page);
   await openVideo(page);
   await page.evaluate(r => __fakeYT[0].setPlaybackRate(r), rate);
-  await until(async () => (await childState(page)).rate === rate, 'the speed is set');
+  await waitUntil(async () => (await childState(page)).rate === rate, 'the speed is set');
   await openTimings(page);
   const g = goldRun(kind), dur = await page.evaluate(() => __fakeYT[0].getDuration());
   await page.evaluate(({levels, clocks}) => {
@@ -1315,7 +1295,7 @@ async function goldPage(kind, {rate = 1.5} = {}) {
     __fakeYT[0].getCurrentTime = () => v.clocks[v.k];
   }, g);
   await page.click('[data-x="wave"]');
-  await until(() => page.evaluate(() => __virt.timers.length === 1), 'the recorder is listening (its tick is held)', 30000);
+  await waitUntil(() => page.evaluate(() => __virt.timers.length === 1), 'the recorder is listening (its tick is held)', 30000);
   return {context, page, posts, g, dur, oracle: waveOracle(g, dur)};
 }
 {
@@ -1427,7 +1407,7 @@ async function goldPage(kind, {rate = 1.5} = {}) {
   const {context: cc, page: pc} = await newPage(browser);
   await openVideo(pc);
   await pc.evaluate(() => __fakeYT[0].setPlaybackRate(1.25));
-  await until(async () => (await childState(pc)).rate === 1.25, 'the speed is set');
+  await waitUntil(async () => (await childState(pc)).rate === 1.25, 'the speed is set');
   const before = await pc.evaluate(() => [...__intervals.keys()]);
   const start = keep => pc.evaluate(keep => {
     window.__ended = [];
@@ -1435,7 +1415,7 @@ async function goldPage(kind, {rate = 1.5} = {}) {
     window.__settled = null;
     __rec.promise.then(r => { __settled = ['ok', r.reason]; }, e => { __settled = ['no', e.message]; });
   }, keep);
-  const playing = async what => until(async () => { const c = await childState(pc); return !c.paused && c.t > 0.4 && await pc.evaluate(() => __rec.state) === 'listening'; }, what);
+  const playing = async what => waitUntil(async () => { const c = await childState(pc); return !c.paused && c.t > 0.4 && await pc.evaluate(() => __rec.state) === 'listening'; }, what);
   await start(false);
   eq(await pc.evaluate(() => [['sharing', 'listening'].includes(__rec.state), ParsehTabCapture.busy()]), [true, true],
      'asked for the share, and busy');
@@ -1478,10 +1458,9 @@ console.log('m) the tab recorded once, for the shape AND for the transcript (you
 // internet, and refuses it a frame on this machine (local network access).
 const TC_PAGE = `<!doctype html><meta charset="utf-8"><title>tab capture</title>
 <div id="box" style="width:320px;height:180px"></div><script src="${BASE}/youtube/lib/tabcapture.js"></script>`;
-const P3 = freePort();
-Deno.serve({hostname: '127.0.0.1', port: P3, signal: fakeServers.signal, onListen() {}}, req =>
+const P3 = Deno.serve({hostname: '127.0.0.1', port: 0, signal: fakeServers.signal, onListen() {}}, req =>
   new URL(req.url).pathname === '/blank.html'
-    ? new Response(TC_PAGE, {headers: {'content-type': 'text/html; charset=utf-8'}}) : new Response('404', {status: 404}));
+    ? new Response(TC_PAGE, {headers: {'content-type': 'text/html; charset=utf-8'}}) : new Response('404', {status: 404})).addr.port;
 const WAKE = () => {
   window.__wake = {asked: [], released: 0};
   Object.defineProperty(navigator, 'wakeLock', {configurable: true, value: {request: async type => {
@@ -1496,7 +1475,7 @@ async function tcPage({query = 'src=tones.wav', init = null, embed = true, minLe
     const bad = await page.evaluate(id => ParsehTabCapture.embed(document.getElementById('box'), id, {})
       .then(p => { window.__p = p; return ''; }, e => e.message), YT);
     if (bad) throw Error('FAIL: the embedded player did not come: ' + bad);
-    await until(() => page.evaluate(n => __p.getDuration() > n, minLength), 'the embedded player knows its length');
+    await waitUntil(() => page.evaluate(n => __p.getDuration() > n, minLength), 'the embedded player knows its length');
   }
   return {context, page};
 }
@@ -1514,7 +1493,7 @@ const startRec = (page, opts = {}) => page.evaluate(o => {
   }, o));
   __rec.promise.then(r => { __got.result = r; }, e => { __got.error = {message: e.message, reason: e.reason}; });
 }, opts);
-const recOver = (page, what, ms = 90000) => until(() => page.evaluate(() => !!(__got.result || __got.error)), what, ms);
+const recOver = (page, what, ms = 90000) => waitUntil(() => page.evaluate(() => !!(__got.result || __got.error)), what, ms);
 // the sound as the page collected it: 16-bit samples, and where each chunk began
 async function collected(page) {
   const r = await page.evaluate(() => {
@@ -1625,16 +1604,16 @@ const gotOf = page => page.evaluate(() => ({error: __got.error, ended: __got.end
   console.log('   m2) a video that stops to buffer, and one that is muted');
   const {context, page} = await tcPage({query: 'src=short.wav&stall=1'});
   await page.evaluate(() => { __p.mute(); __p.setVolume(40); });
-  await until(async () => { const s = await childState(page); return s.muted && near(s.volume, 0.4, 0.01); }, 'the player is muted and turned down');
+  await waitUntil(async () => { const s = await childState(page); return s.muted && within(s.volume, 0.4, 0.01); }, 'the player is muted and turned down');
   await startRec(page, {unmute: true});
-  const during = await until(async () => { const s = await childState(page); return !s.muted && s.volume === 1 && !s.paused && s.t > 0.3 ? s : null; },
+  const during = await waitUntil(async () => { const s = await childState(page); return !s.muted && s.volume === 1 && !s.paused && s.t > 0.3 ? s : null; },
                              'the muted video is unmuted and turned up while it records');
   assert(during, 'unmuted, at full volume, while it records: ' + JSON.stringify(during));
   await recOver(page, 'the short video is recorded', 40000);
   const g = await gotOf(page);
   eq([g.error, g.result.reason], [null, 'ended'], 'a video that stopped to load ends as any other');
   const after = await childState(page);
-  assert(after.muted && near(after.volume, 0.4, 0.01) && after.paused, 'muted again and turned down again, and paused: ' + JSON.stringify(after));
+  assert(after.muted && within(after.volume, 0.4, 0.01) && after.paused, 'muted again and turned down again, and paused: ' + JSON.stringify(after));
   const c = await collected(page);
   const sound = c.samples / 16000;
   assert(sound > 12.2 && sound < 13.5, `12 s of video and a stop of 0.4 s is ${sound.toFixed(3)} s of sound: the recording is longer than the video by the stop`);
@@ -1720,7 +1699,7 @@ const gotOf = page => page.evaluate(() => ({error: __got.error, ended: __got.end
      [[], ['ended,ended'], 0, false], 'nothing played, the share was let go so that the next press asks again, and not busy');
   // for the shape alone nothing has changed: it never looked
   await startRec(page, {pcm: false});
-  await until(() => page.evaluate(() => __rec.state === 'listening'), 'the shape alone is not refused for it', 8000);
+  await waitUntil(() => page.evaluate(() => __rec.state === 'listening'), 'the shape alone is not refused for it', 8000);
   await page.evaluate(() => __rec.cancel());
   await context.close();
 }
@@ -1763,7 +1742,7 @@ const gotOf = page => page.evaluate(() => ({error: __got.error, ended: __got.end
     const {context, page} = await tcPage({query: 'src=tones.wav'});
     await page.evaluate(hook);
     await startRec(page);
-    await until(async () => (await childState(page)).t > 3.3, 'the video plays', 20000);
+    await waitUntil(async () => (await childState(page)).t > 3.3, 'the video plays', 20000);
     await page.evaluate(() => __ad());
     await recOver(page, 'the ad is noticed', 8000);
     const g = await gotOf(page);
@@ -1781,10 +1760,10 @@ const gotOf = page => page.evaluate(() => ({error: __got.error, ended: __got.end
   console.log('   m8) cancelled mid-way: the sound stops, everything is let go, a second recording works');
   const {context, page} = await tcPage({query: 'src=short.wav'});
   await page.evaluate(() => __p.setPlaybackRate(1.25));
-  await until(async () => (await childState(page)).rate === 1.25, 'the speed is set');
+  await waitUntil(async () => (await childState(page)).rate === 1.25, 'the speed is set');
   const before = await page.evaluate(() => [...__intervals.keys()]);
   await startRec(page, {pcm: {chunkSeconds: 1}});
-  await until(() => page.evaluate(() => __got.chunks.length >= 2 && __got.marks.length >= 1), 'two chunks and a mark have come', 20000);
+  await waitUntil(() => page.evaluate(() => __got.chunks.length >= 2 && __got.marks.length >= 1), 'two chunks and a mark have come', 20000);
   eq(await page.evaluate(() => { const e = new Event('beforeunload', {cancelable: true}); window.dispatchEvent(e); return e.defaultPrevented; }), true,
      'while it records, leaving the page is asked about');
   const beforeCancel = await page.evaluate(() => __got.chunks.length);
@@ -1802,7 +1781,7 @@ const gotOf = page => page.evaluate(() => ({error: __got.error, ended: __got.end
      'and leaving the page is not asked about any more');
   const after = await childState(page);
   assert(after.paused && after.rate === 1.25, 'the video is paused and its speed given back: ' + JSON.stringify(after));
-  await sleep(1500);
+  await sleep(1500);   // the thing held: no chunk in 1.5 s left alone after the cancel (a timing check; this suite is in the timing tier)
   eq(await page.evaluate(() => __got.chunks.length), g.n, 'no chunk arrives after the cancel');
   eq(g.gum, 0, 'the microphone was never asked');
   // and again, to the end
@@ -1819,7 +1798,7 @@ const gotOf = page => page.evaluate(() => ({error: __got.error, ended: __got.end
   const {context, page} = await tcPage({query: 'src=short.wav'});
   const before = await page.evaluate(() => [...__intervals.keys()]);
   await startRec(page);
-  await until(async () => (await childState(page)).t > 1.2, 'the video plays', 20000);
+  await waitUntil(async () => (await childState(page)).t > 1.2, 'the video plays', 20000);
   await page.evaluate(() => __p.pauseVideo());
   await recOver(page, 'the stopped clock ends the recording', 40000);
   const g = await gotOf(page);
@@ -1828,7 +1807,7 @@ const gotOf = page => page.evaluate(() => ({error: __got.error, ended: __got.end
   eq(await page.evaluate(() => [ParsehTabCapture.busy(), __contexts.map(c => c.state).join(), __streams.map(s => s.getTracks().map(t => t.readyState).join())]),
      [false, 'closed,closed', ['ended,ended']], 'and everything is let go');
   await startRec(page);
-  await until(() => page.evaluate(() => __rec.state === 'listening' && __got.marks.length > 0), 'the second recording listens');
+  await waitUntil(() => page.evaluate(() => __rec.state === 'listening' && __got.marks.length > 0), 'the second recording listens');
   await page.evaluate(() => __streams.at(-1).getAudioTracks()[0].dispatchEvent(new Event('ended')));
   await recOver(page, 'the share ending ends the recording', 8000);
   const h = await gotOf(page);
@@ -1852,7 +1831,7 @@ const gotOf = page => page.evaluate(() => ({error: __got.error, ended: __got.end
     const g = await gotOf(page);
     eq([g.error, g.result.reason, g.ended, g.started], [null, 'ended', ['ended'], 1],
        'it ended because the video did, and not as a stall: once, and started once');
-    assert(g.result.reached > 11.9 && g.result.reached < 12.05 && near(g.result.duration, 12.6, 0.01),
+    assert(g.result.reached > 11.9 && g.result.reached < 12.05 && within(g.result.duration, 12.6, 0.01),
            `having reached ${g.result.reached.toFixed(3)} s, the video's 12 (the player's 12.6 is not a place the clock goes to)`);
     const c = await collected(page);
     assert(c.samples / 16000 > 12 && c.samples / 16000 < 14,
@@ -1880,7 +1859,7 @@ const gotOf = page => page.evaluate(() => ({error: __got.error, ended: __got.end
       })();
     });
     await recOver(page, 'the shape is drawn to the video\'s end', 40000);
-    await until(() => page.evaluate(() => __lag.ended > 0 && __lag.done > 0), 'the page has seen both the player and the recording say it', 5000);
+    await waitUntil(() => page.evaluate(() => __lag.ended > 0 && __lag.done > 0), 'the page has seen both the player and the recording say it', 5000);
     const g = await gotOf(page);
     const lag = await page.evaluate(() => __lag);
     eq([g.error, g.result.reason, g.ended], [null, 'ended', ['ended']], 'the shape alone ends as the video does, once');
@@ -1895,7 +1874,7 @@ const gotOf = page => page.evaluate(() => ({error: __got.error, ended: __got.end
     // a video that has not ended is not ended by this: paused three seconds from its end, it stalls, and says so
     const {context, page} = await tcPage({query: 'src=short.wav&over=0.6'});
     await startRec(page);
-    await until(async () => (await childState(page)).t > 9, 'the video plays to nine seconds', 30000);
+    await waitUntil(async () => (await childState(page)).t > 9, 'the video plays to nine seconds', 30000);
     await page.evaluate(() => __p.pauseVideo());
     await recOver(page, 'the stopped clock ends the recording', 40000);
     const g = await gotOf(page);
@@ -1991,7 +1970,7 @@ const gotOf = page => page.evaluate(() => ({error: __got.error, ended: __got.end
   console.log('   m10) the picture of the share stopped (dropVideo): the sound goes on');
   const {context, page} = await tcPage({query: 'src=short.wav'});
   await startRec(page, {dropVideo: true});
-  const during = await until(() => page.evaluate(() => __rec.state === 'listening' ? __streams[0].getTracks().map(t => t.kind + ':' + t.readyState).sort().join() : null),
+  const during = await waitUntil(() => page.evaluate(() => __rec.state === 'listening' ? __streams[0].getTracks().map(t => t.kind + ':' + t.readyState).sort().join() : null),
                              'the recording listens');
   eq(during, 'audio:live,video:ended', 'while it records, the picture is stopped and the sound is live');
   await recOver(page, 'the short video is recorded', 40000);
@@ -2007,14 +1986,14 @@ const gotOf = page => page.evaluate(() => ({error: __got.error, ended: __got.end
   assert(errs.length >= 8 && errs.every(e => Math.abs(e.error) <= 0.15), `and the marks put every tone where the video has it (worst ${Math.max(...errs.map(e => Math.abs(e.error))).toFixed(3)} s)`);
   // kept, the share's picture is not touched: the player's frame capture needs it
   await startRec(page, {dropVideo: true, keepShare: true});
-  await until(() => page.evaluate(() => __rec.state === 'listening'), 'the second recording listens');
+  await waitUntil(() => page.evaluate(() => __rec.state === 'listening'), 'the second recording listens');
   eq(await page.evaluate(() => __streams.at(-1).getTracks().map(t => t.kind + ':' + t.readyState).sort().join()), 'audio:live,video:live',
      'a share that is kept keeps its picture: dropVideo is for a share that will be let go');
   await page.evaluate(() => __rec.cancel());
   // and a kept share is what the next recording finds: Chrome is not asked again
   const askedBefore = await page.evaluate(() => __asked.length);
   await startRec(page, {keepShare: true});
-  await until(() => page.evaluate(() => __rec.state === 'listening'), 'the third recording listens');
+  await waitUntil(() => page.evaluate(() => __rec.state === 'listening'), 'the third recording listens');
   await page.evaluate(() => __rec.cancel());
   eq(await page.evaluate(() => [__asked.length, __streams.length]), [askedBefore, askedBefore], 'a kept share serves the next recording: Chrome is not asked again');
   await context.close();
@@ -2126,7 +2105,7 @@ console.log('n) the add page: a YouTube video recorded through the tab, and tran
     await page.screenshot({path: `${dir}/${name}.png`, fullPage: true});
   };
   const ph = page => page.evaluate(() => document.getElementById('stt').getAttribute('data-state'));
-  const inPh = (page, want, what, ms = 30000) => until(async () => (await ph(page)) === want, what, ms);
+  const inPh = (page, want, what, ms = 30000) => waitUntil(async () => (await ph(page)) === want, what, ms);
   // refusals the page is MEANT to be given are not errors of the page: the hook that
   // counts every 4xx of the job's routes is told which of them it may forget
   const forgive = (before, re, what) => {
@@ -2277,9 +2256,10 @@ console.log('n) the add page: a YouTube video recorded through the tab, and tran
     await page.click('#stt_rec');
     eq((await captured(page)).asked, 1, 'the browser was asked to share the tab, in answer to that press');
     await inPh(page, 'recording', 'recording');
-    await until(async () => /^Recording \d+:\d\d \/ 0:12…$/.test(await text(page, '#stt_say')), 'the page counts the recording against the video\'s length', 40000);
+    await waitUntil(async () => /^Recording \d+:\d\d \/ 0:12…$/.test(await text(page, '#stt_say')), 'the page counts the recording against the video\'s length', 40000);
     const bar1 = +(await page.getAttribute('#stt_bar', 'aria-valuenow'));
-    await sleep(2500);
+    // the bar waited for until it has moved on (10 s at most: else the check below is the red, with both values)
+    await waitUntil(async () => +(await page.getAttribute('#stt_bar', 'aria-valuenow')) > bar1, 'the bar to move', 10000).catch(() => {});
     const bar2 = +(await page.getAttribute('#stt_bar', 'aria-valuenow'));
     assert(bar2 > bar1, `the bar moves with the video (${bar1} -> ${bar2})`);
     eq(await page.evaluate(() => [document.getElementById('stt_go').hidden, document.getElementById('stt_cancel').hidden]), [true, false], 'no second start from here; Cancel is there');
@@ -2398,7 +2378,7 @@ console.log('n) the add page: a YouTube video recorded through the tab, and tran
     const j = await toReady(page);
     const t0 = Date.now();
     await page.click('#stt_rec');
-    await until(async () => /came without its sound/.test(await text(page, '#stt_note')), 'the missing sound is said', 8000);
+    await waitUntil(async () => /came without its sound/.test(await text(page, '#stt_note')), 'the missing sound is said', 8000);
     assert(Date.now() - t0 < 4000, `at once (${Date.now() - t0} ms), not after the video`);
     eq(await text(page, '#stt_note'), 'The share came without its sound — share this tab again and turn on “Share tab audio”.', 'in a sentence that says what to turn on');
     const c = await captured(page);
@@ -2418,7 +2398,7 @@ console.log('n) the add page: a YouTube video recorded through the tab, and tran
     const {context, page} = await addPage({init: refuse});
     await toReady(page);
     await page.click('#stt_rec');
-    await until(async () => /not allowed to record this tab/.test(await text(page, '#stt_note')), 'the refusal is said', 8000);
+    await waitUntil(async () => /not allowed to record this tab/.test(await text(page, '#stt_note')), 'the refusal is said', 8000);
     eq(await text(page, '#stt_note'), 'The browser was not allowed to record this tab. Press Start recording again, choose this tab, and press “Share”.', 'in the person\'s words');
     eq([await ph(page), (await captured(page)).calls], ['ready', []], 'and the video is untouched and waits');
     await page.click('#stt_cancel');
@@ -2432,11 +2412,13 @@ console.log('n) the add page: a YouTube video recorded through the tab, and tran
     const j = await toReady(page);
     await page.click('#stt_rec');
     await inPh(page, 'recording', 'recording');
-    await until(async () => (await names(TMPAUDIO, /\.pcm$/)).length === 1, 'the first piece of the sound has reached the computer', 40000);
+    await waitUntil(async () => (await names(TMPAUDIO, /\.pcm$/)).length === 1, 'the first piece of the sound has reached the computer', 40000);
     const before = errors.length;
     await page.click('#stt_cancel');
     await inPh(page, 'idle', 'Cancel ends it');
-    await sleep(600);
+    // what Cancel takes down, waited for (5 s at most: else the checks below are the red, with what is left)
+    await waitUntil(async () => { const c = await captured(page);
+      return c.frames === 0 && !c.busy && c.contexts.every(x => x === 'closed') && c.tracks.every(t => t.every(x => x === 'ended')); }, 'the capture taken down', 5000).catch(() => {});
     const c = await captured(page);
     assert(c.calls.includes('playVideo') && c.calls.includes('pauseVideo'), 'the video was played and then stopped: ' + c.calls);
     eq([c.frames, c.busy, c.contexts.every(x => x === 'closed'), c.tracks.every(t => t.every(x => x === 'ended'))], [0, false, true, true], 'the frame, the tab, both contexts and every track are gone');
@@ -2464,7 +2446,7 @@ console.log('n) the add page: a YouTube video recorded through the tab, and tran
     const b = await addPage();
     const before = errors.length;
     await b.page.click('#stt_go');
-    await until(async () => /Another transcription is running/.test(await text(b.page, '#stt_note')), 'the second is refused, in words');
+    await waitUntil(async () => /Another transcription is running/.test(await text(b.page, '#stt_note')), 'the second is refused, in words');
     eq(await text(b.page, '#stt_note'), 'Another transcription is running. Wait for it to finish, or stop it from the page that started it.', 'in these words');
     const cb = await captured(b.page);
     eq([await ph(b.page), cb.asked, cb.frames, await b.page.evaluate(() => !document.getElementById('stt_go').hidden)],
@@ -2474,7 +2456,8 @@ console.log('n) the add page: a YouTube video recorded through the tab, and tran
     const mark = errors.length;
     await a.page.click('#stt_cancel');
     await inPh(a.page, 'idle', 'the first is cancelled');
-    await sleep(600);
+    // what was on its way when it was cancelled: its failed requests, once no more come
+    await still(() => errors.length, 'the requests on their way', {quiet: 500, ms: 10000});
     forgive(mark, /^(409|404) POST \/youtube\/api\/transcribe\//, 'what was on its way');
     await a.context.close();
   }
@@ -2495,7 +2478,7 @@ console.log('n) the add page: a YouTube video recorded through the tab, and tran
     await shotN(page, 'n6-ready-390-rtl');
     await page.click('#stt_rec');
     await inPh(page, 'recording', 'recording');
-    await until(async () => /^Recording \d+:\d\d \/ 0:12…$/.test(await text(page, '#stt_say')), 'counting', 40000);
+    await waitUntil(async () => /^Recording \d+:\d\d \/ 0:12…$/.test(await text(page, '#stt_say')), 'counting', 40000);
     eq(await fits(page), [], 'recording: it fits');
     await shotN(page, 'n6-recording-390-rtl');
     await inReview(page, 'the words are put up for review');
@@ -2540,13 +2523,13 @@ console.log('n) the add page: a YouTube video recorded through the tab, and tran
       await page.route(/transcribe\/audio\?.*offset=80000/, route => route.fulfill({status: answer.status, contentType: 'application/json', body: JSON.stringify(answer.body)}));
       await page.click('#stt_rec');
       await inPh(page, 'recording', 'recording');
-      await until(async () => (await text(page, '#stt_note')).length > 0, `${name}: said`, 40000);
+      await waitUntil(async () => (await text(page, '#stt_note')).length > 0, `${name}: said`, 40000);
       eq(await text(page, '#stt_note'), want, `${name}: in a sentence`);
       await inPh(page, 'idle', `${name}: and idle again`);
       const c = await captured(page);
       eq([c.frames, c.busy, c.tracks.every(t => t.every(x => x === 'ended'))], [0, false, true], `${name}: the video, the tab and the tracks are let go`);
       eq(await page.inputValue('#transcript'), 'my own words', `${name}: the box is as it was`);
-      await until(async () => (await status(page, j.job)).state === 'cancelled', `${name}: the computer was told to let the job go`);
+      await waitUntil(async () => (await status(page, j.job)).state === 'cancelled', `${name}: the computer was told to let the job go`);
       eq([await names(TMPAUDIO), await names(HOLD, /\.json$/)], [[], []], `${name}: no temporary sound, no held waveform`);
       forgive(before, /^(409|507|404) POST \/youtube\/api\/transcribe\/(audio|marks|wave)$/, `${name}: the refusal that was made up for it`);
       await context.close();
@@ -2559,13 +2542,13 @@ console.log('n) the add page: a YouTube video recorded through the tab, and tran
     const j = await toReady(page);
     await page.click('#stt_rec');
     await inPh(page, 'recording', 'recording');
-    await until(async () => /^Recording 0:0[2-9]/.test(await text(page, '#stt_say')), 'a little of it is recorded', 30000);
+    await waitUntil(async () => /^Recording 0:0[2-9]/.test(await text(page, '#stt_say')), 'a little of it is recorded', 30000);
     await page.evaluate(() => __streams[0].getAudioTracks()[0].dispatchEvent(new Event('ended')));     // Chrome's "Stop sharing"
-    await until(async () => /stopped being shared/.test(await text(page, '#stt_note')), 'said', 10000);
+    await waitUntil(async () => /stopped being shared/.test(await text(page, '#stt_note')), 'said', 10000);
     eq(await text(page, '#stt_note'), 'The tab stopped being shared while its sound was being recorded.', 'in a sentence');
     await inPh(page, 'idle', 'idle again');
     eq(await page.inputValue('#transcript'), 'my own words', 'the box is as it was');
-    await until(async () => (await status(page, j.job)).state === 'cancelled', 'the computer was told to let the job go');
+    await waitUntil(async () => (await status(page, j.job)).state === 'cancelled', 'the computer was told to let the job go');
     eq([await names(TMPAUDIO), await names(HOLD, /\.json$/)], [[], []], 'nothing of it is left');
     await context.close();
   }
@@ -2576,14 +2559,14 @@ console.log('n) the add page: a YouTube video recorded through the tab, and tran
     const j = await toReady(page);
     await page.click('#stt_rec');
     await inPh(page, 'recording', 'recording');
-    await until(async () => (await names(TMPAUDIO, /\.pcm$/)).length === 1, 'the first piece of the sound is on the computer', 40000);
+    await waitUntil(async () => (await names(TMPAUDIO, /\.pcm$/)).length === 1, 'the first piece of the sound is on the computer', 40000);
     eq(await page.evaluate(() => { const e = new Event('beforeunload', {cancelable: true}); window.dispatchEvent(e); return e.defaultPrevented; }),
        true, 'the browser is asked before the page is left while it records');
     const before = errors.length;
     await page.goto('about:blank');          // leaving the page (the browser's own question is answered yes by addPage)
     const stateOf = job => fetch(`${BASE}/youtube/api/transcribe/status`, {method: 'POST', headers: {'content-type': 'application/json'},
                                                                           body: JSON.stringify({job})}).then(r => r.json()).then(j => j.state);
-    await until(async () => (await stateOf(j.job)) === 'cancelled', 'the computer was told (a beacon at pagehide)', 15000);
+    await waitUntil(async () => (await stateOf(j.job)) === 'cancelled', 'the computer was told (a beacon at pagehide)', 15000);
     eq(await names(TMPAUDIO), [], 'and the temporary sound is gone');
     forgive(before, /^(409|404) POST \/youtube\/api\/transcribe\/(audio|marks|wave)$/, 'a piece that was on its way');
     await context.close();
@@ -2596,27 +2579,27 @@ console.log('n) the add page: a YouTube video recorded through the tab, and tran
     const start = page.waitForResponse(r => /transcribe\/start$/.test(r.url()));
     await page.click('#stt_go');
     const j = await (await start).json();
-    await until(async () => /could not be fetched/.test(await text(page, '#stt_note')), 'the video that cannot be loaded is said', 30000);
+    await waitUntil(async () => /could not be fetched/.test(await text(page, '#stt_note')), 'the video that cannot be loaded is said', 30000);
     eq(await text(page, '#stt_note'), 'YouTube’s player could not be fetched — Parseh itself is answering, so it is YouTube this computer cannot reach.', 'in a sentence that says whose fault it is');
     await inPh(page, 'idle', 'and it is idle again');
-    await until(async () => (await status(page, j.job)).state === 'cancelled', 'the computer was told to let the job go');
+    await waitUntil(async () => (await status(page, j.job)).state === 'cancelled', 'the computer was told to let the job go');
     eq([await names(TMPAUDIO), (await captured(page)).frames, await page.evaluate(() => !document.getElementById('stt_go').hidden)], [[], 0, true], 'nothing is left, and Transcribe is there');
     await context.close();
   }
 }
 
 assert(errors.length === 0, 'no page error and no failed request: ' + JSON.stringify(errors));
-assert(!/Traceback/.test(log.join('')), 'no traceback in the hub\'s log');
-console.log(`\nyoutube_capture: ${passed} checks passed`);
+assert(!/Traceback/.test(hub.log()), 'no traceback in the hub\'s log');
 } catch (e) {
   console.log(e.stack || e);
   console.log('page errors:', JSON.stringify(errors));
-  console.log('hub log tail:\n' + log.join('').slice(-3000));
-  Deno.exitCode = 1;
+  console.log('hub log tail:\n' + hub.log().slice(-3000));
+  failed(String(e && e.message || e));
 } finally {
   await browser.close();
   if (browserNo) await browserNo.close();
   fakeServers.abort();
-  try { hub.kill('SIGTERM'); await hub.status; } catch (_) {}
-  await Deno.remove(TMP, {recursive: true}).catch(() => {});
+  await Deno.remove(FAKE, {recursive: true}).catch(() => {});
+  await hub.stop();
 }
+done();

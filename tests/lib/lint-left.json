@@ -20,6 +20,5 @@
  "guide_shots": "a picture-taking tool: 41 fixed pauses are its framing (each lets an animation stand before a screenshot) and it boots a second hub over a copy mid-run; moving it means rewriting it",
  "mobile_pages": "stops and restarts the hub on the SAME port (the phone's pages and service worker keep the origin): the launcher binds a new port each start",
  "phone_clouds": "62 fixed sleeps of 0.5-3.7 s with no reason (animations, history navigation): each would need its own wait, a rewrite",
- "reach": "stops and restarts its own hub on the same port (hubStart/hubStop, SIGSTOP/SIGCONT of its pid): startServer cannot restart on a port",
- "youtube_capture": "not reached in a0.8.7: a python -c serve.py boot, two in-process fake servers on ports of its own, and timed waits (timing tier)"
+ "reach": "stops and restarts its own hub on the same port (hubStart/hubStop, SIGSTOP/SIGCONT of its pid): startServer cannot restart on a port"
 }
