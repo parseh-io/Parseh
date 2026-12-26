@@ -999,7 +999,12 @@ def _pointed(code, key, kind, x, c, cands):
                 m = rx.match(gloss)
                 if not m or (whole and not only):
                     continue
-                for to in _written(code, key, kind, x, c, m.group("to"), []):
+                tos = _written(code, key, kind, x, c, m.group("to"), [])
+                if not tos:
+                    # M48: the word this source names, where it lacks the word: asked of the other dictionaries of
+                    # the language (_shared: Turkish Wiktionary's endişelendiriyor names endişelendirmek, KeNet's)
+                    cd["named"] = list(cd.get("named") or ()) + [m.group("to")]
+                for to in tos:
                     if to["id"] not in seen:
                         seen.add(to["id"])
                         to["how"] = cd["how"] + [_step("pointer", "%s %s" % (why, m.group("to")))]
@@ -1148,6 +1153,8 @@ def find(code, form, *, sources=None, variety=None, analyze=True, forms_too=Fals
         core = _edges(code, (form or "").strip())
         if core and core != (form or "").strip():
             got = _find(code, core, sources=sources, variety=variety, analyze=analyze, forms_too=forms_too)
+    for cd in got:
+        cd.pop("named", None)       # M48's note for _shared, never the callers'
     return got
 
 
@@ -1449,7 +1456,8 @@ def _shared(code, srcs, best, stopped, engine_cands=None):
     lane's red, Turkish evler): a word any dictionary of the language reached for the form, by any step, is asked of
     EVERY other dictionary too, as that dictionary writes its words -- the word itself, written exactly so (a capital
     is a name), or the entries its own form rows of that word lead to -- after its own answers: Wiktionary lists evler
-    as a form of ev, KeNet holds ev and no form rows, and shows its ev.  Not a source whose analyzer reading stopped it
+    as a form of ev, KeNet holds ev and no form rows, and shows its ev; and a word a dictionary NAMES as the form's
+    word where it lacks that word itself (M48: a pointer with nowhere to go in its own source).  Not a source whose analyzer reading stopped it
     (the class it lacks), nor the engine (the bilingual dictionary of the reader, not a door source); the bilingual
     dictionary read as a door source (owndict's bilingual=True) takes part as any other.  WHERE NO OWN SOURCE
     ANSWERS, the engine's words (M42): its form rows stop the own sources' peel all the same (the stop rule), so the
@@ -1460,8 +1468,9 @@ def _shared(code, srcs, best, stopped, engine_cands=None):
     heads = []
     for key, kind, _x, _c in srcs:
         for cd in best.get(key, ()) if kind != "engine" else ():
-            if cd["headword"] not in [h for h, _d in heads]:
-                heads.append((cd["headword"], cd["depth"]))
+            for h in [cd["headword"]] + list(cd.get("named") or ()):
+                if h not in [h2 for h2, _d in heads]:
+                    heads.append((h, cd["depth"]))
     if not heads and engine_cands:
         # NO OWN SOURCE ANSWERS: then the engine's words (its as-written and its form rows, never its peel), where its
         # look-up read the form as ONE word (never the pieces it cuts a Japanese アハハハ or 紙持 into).  Only then: a

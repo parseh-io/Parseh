@@ -1382,6 +1382,41 @@ class TheJoinedWordsReadAsTwo(Own):
         self.assertIsNone(self.two("Hausqqq"))
 
 
+class AWordOneDictionaryNamesIsAskedOfTheOthers(Own):
+    """M48 (Turkish without the analyzer, 12-26): Turkish Wiktionary's page endişelendiriyor says only "endişelendirmek
+    fiilinin ... şahıs ... çekimi", and Wiktionary has no endişelendirmek; KeNet has it.  A word a dictionary names
+    by its pointer, where it lacks the word itself, is asked of the others; never one it does not name."""
+
+    def setUp(self):
+        super().setUp()
+        import analyzer
+        p = mock.patch.object(analyzer, "available", return_value=False)
+        p.start()
+        self.addCleanup(p.stop)
+        resolve._LEMMAS.clear()
+        w = owndict.Writer(owndict.path_for("tr.wiktionary"), "tr")
+        w.add({"word": "endişelendiriyor", "pos": "verb",
+               "senses": [sense("endişelendirmek fiilinin bildirme kipi şimdiki zaman 3. teklik şahıs olumlu çekimi")]})
+        w.add({"word": "güzel", "pos": "adj", "senses": [sense("Hoş olan.")]})
+        w.close({"name": "Turkish Wiktionary", "rules": "3", "language": "tr"})
+        w = owndict.Writer(owndict.path_for("tr.kenet"), "tr")
+        for word in ("endişelendirmek", "hoş"):
+            w.add({"word": word, "pos": "verb", "senses": [sense("Bir şey.")]})
+        w.close({"name": "KeNet", "rules": "3", "language": "tr"})
+
+    def heads(self, form):
+        with mock.patch.object(resolve, "_engine", return_value=[]):
+            return [(c["source"], c["headword"]) for c in resolve.find("tr", form, sources=["tr.wiktionary", "tr.kenet"])]
+
+    def test_the_named_word_in_the_other(self):
+        got = self.heads("endişelendiriyor")
+        self.assertIn(("tr.kenet", "endişelendirmek"), got)
+        self.assertEqual(got[0], ("tr.wiktionary", "endişelendiriyor"))
+
+    def test_never_a_word_not_named(self):
+        self.assertEqual(self.heads("güzel"), [("tr.wiktionary", "güzel")])
+
+
 if __name__ == "__main__":
     unittest.main()
 

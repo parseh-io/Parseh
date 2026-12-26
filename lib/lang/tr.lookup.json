@@ -15,7 +15,7 @@
  },
  "_reduce": "The reduction rules (forms lane, 12-25), written out from the grammar by the forms lane's tr_rules.py: a peel only where no source holds the word as written. Each affix: class, safe (a source may reduce by it where another source holds the word), label (shown, {stem}), slot (its place from the word's end: a route takes rules in strictly rising slot, a case never after a case). derived: a found head in -mA whose +k is an entry of the same source gives the verb first (resolve.derived). Added 12-25: the copula and tense endings after a name's apostrophe (Ankara'ydı, Paris'ti, İstanbul'daydı, Kemal'dir), the name, asking a proper noun (pos name): read first with resolve not asking it (6 of 60 wrong: Sen'dir became sen), read again on the same sample once it does.",
  "_pointers": "M43 (12-26): Turkish Wiktionary's pages of a FORM say whose form they are -- 'geçme sözcüğünün ayrılma tekil çekimi', 'kazandırmak eyleminin bildirme kipi ...', 'Onlar zamirinin belirtme hâli', 'on sayısının tamlayanı': followed only from an entry that is nothing but such senses (whole), never from one sense among others (eğer 'if', whose page also lists it as a form of eğmek)",
- "pointers": [{"pattern": "^(?P<to>[^\\s.,;:()]+) (?:sözcüğünün|kelimesinin|eyleminin|fiilinin|zamirinin|sayısının) .*(?:çeki|şahıs|hâli|hali|tamlayan)", "why": "a form of", "whole": true}],
+ "pointers": [{"pattern": "^(?P<to>[^\\s.,;:()]+) (?:sözcüğünün|kelimesinin|eyleminin|fiilinin|zamirinin|adılının|sayısının) .*(?:çeki|şahıs|hâli|hali|tamlayan)", "why": "a form of", "whole": true}],
  "max_peel": 3,
  "affixes": [
   {
