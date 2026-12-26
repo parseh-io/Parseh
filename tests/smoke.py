@@ -4327,11 +4327,26 @@ def test_lookup():
     # ModuleNotFoundError and nothing noticed, because no test ever loaded
     # it.  A module that cannot be imported is a module that cannot be
     # tested, so this comes first.
-    for name in sorted(f[:-3] for f in os.listdir(os.path.join(ROOT, "lib"))
-                       if f.endswith(".py") and not f.startswith("_")):
-        code, out = run([sys.executable, "-c", "import " + name],
+    # A file another module RUNS in its own namespace (exec(compile(<that file>)), as glossing.py runs
+    # lib/glossspan.py, "THE SEAM") is not a module: its names are its host's, so it is checked by importing the
+    # host; found by reading the few lines before each exec(compile( (as tests/test_sandbox.py does).
+    lib_names = sorted(f[:-3] for f in os.listdir(os.path.join(ROOT, "lib"))
+                       if f.endswith(".py") and not f.startswith("_"))
+    run_by = {}
+    for host in lib_names:
+        with open(os.path.join(ROOT, "lib", host + ".py"), encoding="utf-8") as f:
+            lines = f.read().splitlines()
+        for i, ln in enumerate(lines):
+            if "exec(compile(" in ln:
+                for back in lines[max(0, i - 5):i + 1]:
+                    for name in re.findall(r'"([A-Za-z_][A-Za-z0-9_]*)\.py"', back):
+                        run_by.setdefault(name, host)
+    for name in lib_names:
+        host = run_by.get(name)
+        code, out = run([sys.executable, "-c", "import " + (host or name)],
                         cwd=os.path.join(ROOT, "lib"), timeout=60)
-        check(code == 0, "lib/%s.py imports" % name, out.strip().split("\n")[-1])
+        check(code == 0, ("lib/%s.py imports" % name) if not host else
+              ("lib/%s.py is run by lib/%s.py, which imports" % (name, host)), out.strip().split("\n")[-1])
 
     # --- THE PLAYER PAGE OF A VIDEO ON YOUTUBE, AS THE SERVER WRITES IT.
     # This block used to hold the server's `help` flag to the truth (is a

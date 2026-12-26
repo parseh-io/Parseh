@@ -36,6 +36,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 if HERE not in sys.path:
     sys.path.insert(0, HERE)
 import languages                                                # noqa: E402
+import followfile                                               # noqa: E402
 import glossorder                                               # noqa: E402
 from glossorder import (VERB_FINAL_LEAD, BEFORE_VERB, SUBJECT_KIN, CONVERB_KEYS,  # noqa: E402,F401
                         _english_order, _hangs_on, _converb, _postpositions, _verbish, _is_subject)
@@ -194,17 +195,18 @@ def _fold(code, s):
 
 
 # --------------------------------------------------------------------- the learner's language's forms
-_FORMS = {}
+_FORMS = followfile.Following()      # made from the learner's dictionary: follows the file
 
 
 def _form(gloss, lemma, pos, want, default="", avoid=()):
     """`lemma` in the form `want` (a set of the dictionary's form tags: {"past"}, {"plural"}, {"present", "third-person",
     "singular"}) by the learner's language's own dictionary, or the lemma where it lists none."""
     key = (gloss, lemma, pos, frozenset(want), frozenset(avoid))
+    import lookup
+    _FORMS.fresh(lookup.path_for(gloss))
     if key in _FORMS:
         got = _FORMS[key]
         return got if got is not None else (lemma if default == "" else default)
-    import lookup
     out = None
     c = lookup._conn(gloss)
     if c is not None and want:
@@ -247,7 +249,7 @@ def _stop(gloss):
     return STOP.get(gloss, STOP["en"])
 
 
-_VARS = {}
+_VARS = followfile.Following()       # made from the learner's dictionary: follows the file
 
 
 def _variants(gloss, word):
@@ -255,6 +257,8 @@ def _variants(gloss, word):
     regular endings."""
     word = word.casefold()
     key = (gloss, word)
+    import lookup
+    _VARS.fresh(lookup.path_for(gloss))
     if key in _VARS:
         return _VARS[key]
     out = {word}
@@ -834,11 +838,16 @@ def _passive_senses(code, gloss, variety, headword):
     return out
 
 
-_FREQ = {}
+_FREQ = followfile.Following()       # made from the frequency lists: follows each file
 
 
 def _rank(code, word):
     """The word's place in the language's installed frequency list (1 the commonest), or None."""
+    try:
+        import getfreq
+        _FREQ.fresh(getfreq.path_for(code))
+    except Exception:                   # noqa: BLE001  no list: no rank
+        pass
     if code not in _FREQ:
         _FREQ[code] = {}
         try:
@@ -1420,6 +1429,8 @@ def _second_confirms(code, gloss, sentence, spans, j, translation, tspans, tw, e
 def _written_keeps(gloss, written, composed, units, translation):
     """None where every word of meaning the written gloss says is one the composed gloss, a unit's meanings or the
     sentence's translation says too (no meaning added); else why not."""
+    if not _says_sub(gloss, composed, [written[a:b].casefold() for a, b in _tspans(written)]):
+        return "the subordinator the composed gloss opens with not said"      # Kapıyı açarken: never "opening the door"
     stop = _stop(gloss)
     said = []
     for t in [composed, translation or ""] + [m for u in units or () for m in u.get("meanings") or ()]:
@@ -1507,12 +1518,14 @@ def _guard_agree(gloss):
     return f
 
 
-_VULGAR = {}
+_VULGAR = followfile.Following()     # made from the learner's dictionary: follows the file
 
 
 def _vulgar(gloss, word):
     """The learner's dictionary labels `word` vulgar or offensive in every sense it has (fuck, shit; not bloody)."""
     k = (gloss, word.casefold())
+    import lookup
+    _VULGAR.fresh(lookup.path_for(gloss))
     if k not in _VULGAR:
         tags = []
         try:
@@ -2139,6 +2152,18 @@ def _carries(gloss, words, idxs):
 SMALL_WORDS = {"en": {"like", "as", "of", "to", "for", "from", "by", "at", "with", "about", "than", "a", "an", "the"},
                "it": {"come", "di", "a", "da", "per", "con", "su", "il", "la", "lo", "un", "una"}}
 SUB_WORDS = {"en": ("while", "by", "without", "when", "as soon as"), "it": ("mentre", "senza", "quando", "appena")}
+
+
+def _says_sub(gloss, composed, tokens):
+    """Do `tokens` (casefolded words) say the subordinator `composed` opens with (SUB_WORDS: while, without; a
+    CARRY_KEYS word of it counts)?  True where it opens with none.  The one test of the span rule (glossspan.py, "a
+    subordinator not in the span": Kapıyı açarken, never "you open the door") and of a writing (_written_keeps)."""
+    sub = next((x for x in SUB_WORDS.get(gloss, ()) if composed.casefold().startswith(x + " ")), None) \
+        if composed else None
+    if not sub:
+        return True
+    say = CARRY_KEYS.get(gloss, {}).get(sub, {sub}) | {sub}
+    return any(" ".join(tokens[k:k + len(x.split())]) == x for x in say for k in range(len(tokens)))
 SUBORDINATORS = ("while", "by", "without", "when", "as soon as")     # a converb's ending said before the verb
 def _negation(bc, words):
     """Ne touche pas, no és, non paga: the negation's words beside a finite verb make it negative and say nothing
@@ -3454,13 +3479,18 @@ def _agree_for(gloss, words, mine):
 
 
 def _segmented_member(code, gloss, sentence, translation, chunks):
-    """sound's glossscore.segmented: the sentence asked of quickmt with the chunks' boundaries marked by a slash (its
-    sign; the only one measured to come back), its pieces joined as one member; nothing where the sign did not come
-    back or quickmt is not installed for the pair."""
+    """sound's glossscore.segmented: the sentence asked, with the chunks' boundaries marked by a slash, of the installed
+    translator whose own sign between chunks is the slash (its descriptor's segment_sign, as the registry gives it: the
+    only sign measured to come back), its pieces joined as one member; nothing where the sign did not come back or no
+    such translator is installed for the pair.  Named through the registry, never by the engine's name."""
     import glossscore
-    got = glossscore.segmented(code, gloss, sentence, [list(c) for c in chunks or ()], provider="quickmt",
-                               sign="slash")
-    return [{"text": " ".join(p.strip() for p in got if p and p.strip()), "by": "quickmt", "how": "segmented"}] \
+    import translators
+    pid = next((p for p in glossscore.providers(code, gloss)
+                if ((getattr(translators.get(p), "PROVIDER", None) or {}).get("segment_sign")) == "slash"), None)
+    if not pid:
+        return []
+    got = glossscore.segmented(code, gloss, sentence, [list(c) for c in chunks or ()], provider=pid, sign="slash")
+    return [{"text": " ".join(p.strip() for p in got if p and p.strip()), "by": pid, "how": "segmented"}] \
         if got and len(got) == len(chunks or ()) else []
 
 
@@ -3620,12 +3650,14 @@ def _ness(gloss, core):
     return (core[:-1] + "i" if core.endswith("y") and len(core) > 2 and core[-2] not in "aeiou" else core) + "ness"
 
 
-_IT_ADJ = {}
+_IT_ADJ = followfile.Following()     # made from the Italian dictionary: follows the file
 
 
 def _it_adjective(word):
     """An Italian adjective as its entry heads it (piccola, gialle: piccolo, giallo), by the dictionary's form table
     where the form names one adjective only; else the word as it is."""
+    import lookup
+    _IT_ADJ.fresh(lookup.path_for("it"))
     if word not in _IT_ADJ:
         out = word
         try:
@@ -3714,13 +3746,14 @@ def _units_as_written(code, sentence, analysis, variety, written, names, registe
     return [_to_bare_spans(u, to_bare) for u in us], wa
 
 
-_EN_LEMMAS = {}
+_EN_LEMMAS = followfile.Following()  # made from the learner's dictionary: follows the file
 
 
 def _lemmas_of(gloss, text):
     """A text's words and each one's headwords by the learner's dictionary's form rows (seemed: seem; screened:
     screen), casefolded."""
     import lookup
+    _EN_LEMMAS.fresh(lookup.path_for(gloss))
     c = lookup._conn(gloss)
     out = set()
     for t in re.findall(r"[^\W\d_]+(?:['’][^\W\d_]+)?", (text or "").casefold()):

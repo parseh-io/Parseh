@@ -109,8 +109,12 @@ which level wrote each chapter.
 
 On **Add a book**, after the text, **Make it, and have Parseh gloss it**
 makes the draft and starts Parseh on its chapter at once; the reader opens
-on its progress ([Adding a book](adding.md)). A video has the same choice
-when it is added ([Glossing captions with Parseh itself](../videos/glossing-with-parseh.md)).
+on its progress ([Adding a book](adding.md)). **Make it, and pick a part for
+Parseh** makes the same draft with nothing glossed and opens the reader on
+**gloss a stretch**, on Parseh's way, where you pick the chapters or
+paragraphs you want; nothing starts before you do. A book made with nothing
+glossed can always have a part glossed later the same way. A video has the
+same choices when it is added ([Glossing captions with Parseh itself](../videos/glossing-with-parseh.md)).
 
 ## In the app
 

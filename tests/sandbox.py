@@ -216,6 +216,7 @@ def install(root):
         return _installed.root
     _installed = _Finder(root)
     sys.meta_path.insert(0, _installed)
+    _quiet_sqlite(root)
     known = tracked()
     for m in list(sys.modules.values()):
         if type(m) is _LAZY:
@@ -223,6 +224,37 @@ def install(root):
         if _is_product(getattr(m, "__file__", None)):
             _repoint_module(m, root, known)
     return root
+
+
+def _quiet_sqlite(root):
+    """A sqlite file inside the sandbox is thrown away with it: it is opened with PRAGMA synchronous=OFF, so that a
+    commit does not wait for the disk.  What a test reads and writes is the same; only the durability against a
+    power cut is given up, which a file removed at the end never needs.  (test_glossunits builds nine small
+    dictionaries in every setUp: on the main disk, busy, each commit waited for the ext4 journal, and the module ran
+    past 1800 s where it takes 50 s on a memory disk.)  Databases outside the sandbox (a set-up's dictionaries,
+    linked in) and uri= connections are opened as they ask."""
+    import sqlite3
+    real = sqlite3.connect
+    if getattr(real, "_parseh_quiet", False):
+        return
+    base = os.path.realpath(str(root)) + os.sep
+
+    def connect(database, *args, **kwargs):
+        con = real(database, *args, **kwargs)
+        if not kwargs.get("uri") and isinstance(database, (str, bytes, os.PathLike)):
+            where = os.fsdecode(database)
+            if where and where != ":memory:" and os.path.realpath(where).startswith(base):
+                try:
+                    con.execute("PRAGMA synchronous=OFF")
+                except sqlite3.Error:
+                    pass                # a database that refuses it is only slower, never different
+        return con
+
+    connect._parseh_quiet = True
+    connect.__wrapped__ = real
+    connect.__doc__ = real.__doc__
+    sqlite3.connect = connect
+    sqlite3.dbapi2.connect = connect
 
 
 def fresh_folders(known=None):

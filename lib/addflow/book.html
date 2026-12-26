@@ -39,6 +39,7 @@
     <h2 class="af-center" id="r-title">On your shelf</h2>
     <div class="af-say" id="r-say"></div>
     <ul class="af-ways" id="r-ways"></ul>
+    <div id="r-gloss" hidden><div class="af-say" id="r-gsay"></div><ul class="af-ways" id="r-gways"></ul></div>
   </section>
 </div>
 </main>
@@ -203,7 +204,39 @@
     ways.querySelectorAll('a').forEach(function (a) {
       a.addEventListener('click', function (e) { e.preventDefault(); F.done(a.getAttribute('href')); });
     });
+    if (reader && r.href) glossOffer(r.href);
     AF.finished(F, {title: r.title || F.name, href: reader && r.href ? r.href : '/m/books/'});
+  }
+  /* A BOOK WITH GLOSSES LEFT BLANK (a0.8.7, the owner 2026-12-26: "only a part"): a paired computer that can gloss the
+     pair is offered for all of it, or for a part picked in the reader (gloss a stretch, nothing sent before); with
+     none, the reader's sheet's own sentence says why nothing is offered.  A book glossed whole is left as it is. */
+  function glossOffer(href) {
+    fetch(href + '__glossjob/state', {method: 'POST', credentials: 'same-origin', headers: {'Content-Type': 'application/json'},
+                                      body: JSON.stringify({todo: true, layer: 'mobile'})})
+      .then(function (x) { return x.json(); }).then(function (j) {
+        if (!j || !j.ok || !j.todo) return;
+        var box = $('#r-gloss'), ways = $('#r-gways'), who = (j.to || [])[0];
+        box.hidden = false;
+        if (!j.sends || !who) { $('#r-gsay').textContent = (j.todo === 1 ? '1 chunk is' : j.todo + ' chunks are') +
+          ' still blank. ' + ((j.installed || {}).say || ''); ways.innerHTML = ''; return; }
+        $('#r-gsay').textContent = (j.todo === 1 ? '1 chunk is' : j.todo + ' chunks are') + ' still blank. Have ' + who + ' gloss it:';
+        ways.innerHTML = '<li><button type="button" class="af-way" id="r-gall"><span class="ic">&#9635;</span><div><b>All of it</b>' +
+          '<span class="sub">Sent now; the glosses come back here by themselves.</span></div></button></li>' +
+          '<li><a class="af-way" id="r-gpart" href="' + AF.esc(href) + '#parseh-gloss"><span class="ic">&#9998;</span><div><b>Only a part</b>' +
+          '<span class="sub">The reader opens on gloss a stretch: pick the chapters or paragraphs; nothing is sent before.</span></div></a></li>';
+        $('#r-gpart').addEventListener('click', function (e) { e.preventDefault(); F.done(this.getAttribute('href')); });
+        $('#r-gall').addEventListener('click', function () {
+          var b = this; b.disabled = true;
+          (window.ParsehJobs ? ParsehJobs.fetch : fetch)(href + '__glossjob/start', {method: 'POST', headers: {'Content-Type': 'application/json'},
+            body: JSON.stringify({whole: true, layer: 'mobile'})}, {defer: true})
+            .then(function (x) { return x.json().catch(function () { return {ok: false, error: 'the server answered ' + x.status}; }); })
+            .then(function (k) {
+              $('#r-gsay').textContent = k.ok ? 'Sent: ' + who + ' is glossing it, and the glosses come back here by themselves. ' +
+                'The reader shows how far it is.' : 'The glossing was not sent: ' + (k.error || 'it was refused') + '.';
+              if (k.ok) ways.innerHTML = ''; else b.disabled = false;
+            });
+        });
+      }, function () {});
   }
 })();
 </script>

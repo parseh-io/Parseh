@@ -260,6 +260,11 @@ class GlossJob(unittest.TestCase):
         self.assertEqual(glossjob.duration(2 * 3600), "about 2 hours")
 
     def test_the_models_in_words(self):
+        # the jobs the installed writing model earned (_write_jobs reads the installed record) are not this test's:
+        # with the full set-up's model installed "asked for writing a chunk's gloss" was said here
+        p = mock.patch.object(glossjob, "_write_jobs", lambda c, g: [])
+        p.start()
+        self.addCleanup(p.stop)
         self.assertEqual(glossjob._sentence_words({"name": "multilingual MPNet", "kind": "light"}),
                          "a light sentence model (multilingual MPNet)")
         self.assertEqual(glossjob._sentence_words({"name": "LaBSE", "kind": "labse"}), "a sentence model (LaBSE)")
@@ -438,6 +443,112 @@ class GlossJob(unittest.TestCase):
         self.assertEqual(rec["chapters"]["ch1"]["ways"]["parseh"] > 0, True)
         self.assertNotIn("%s#0" % k, rec["chunks"], "the chunk is the LLM's now")
         self.assertIn("%s#0" % before[1]["key"], rec["chunks"])
+
+
+class PaceStore(unittest.TestCase):
+    """WHERE THE PACE IS KEPT: beside prefs.STORE (one store root, which every harness points), unless PACE_STORE is
+    assigned.  In a fresh process, as a harness embedded in a .mjs runs: tests/gloss_llm_book.mjs and
+    analysis_drive.mjs point prefs.STORE and not PACE_STORE, and wrote config/glosspace.json into the checkout."""
+
+    def run_child(self, code):
+        import subprocess
+        head = "import sys; sys.path[:0] = %r\n" % [os.path.join(ROOT, "lib"), os.path.join(ROOT, "youtube", "lib")]
+        out = subprocess.run([sys.executable, "-I", "-c", head + code], capture_output=True, text=True, timeout=120,
+                             cwd=tempfile.gettempdir())
+        self.assertEqual(out.returncode, 0, out.stderr)
+        return out.stdout.strip()
+
+    def test_left_alone_it_follows_prefs_store(self):
+        tmp = tempfile.mkdtemp(prefix="parseh-pace-root-")
+        self.addCleanup(shutil.rmtree, tmp, True)
+        got = self.run_child("import prefs, glossjob\nprefs.STORE = %r\nprint(glossjob._pace_file())"
+                             % os.path.join(tmp, "config", "prefs.json"))
+        self.assertEqual(got, os.path.join(tmp, "config", "glosspace.json"))
+
+    def test_assigned_it_wins(self):
+        got = self.run_child("import prefs, glossjob\nprefs.STORE = '/nowhere/config/prefs.json'\n"
+                             "glossjob.PACE_STORE = '/else/pace.json'\nprint(glossjob._pace_file())")
+        self.assertEqual(got, "/else/pace.json")
+
+class OwnDictionaryMissing(unittest.TestCase):
+    """THE OWN DICTIONARIES A MEASURE WAS MADE WITH, NAMED WHERE THEY ARE MISSING (lib/glossquality.own_missing): a
+    row is not reached without them, so the option names each one, by the registry's names, links to the door where
+    it is fetched (Reading help, at the language's card), and, where the pair was measured with a dictionary, says
+    that what was measured was measured with it.  What is installed is stood in for: dictionaries (bilingual) and a
+    translator."""
+
+    class Got(object):
+        def names(self):
+            return ["dictionary", "translator"]
+
+        def as_json(self):
+            return {"dictionary": {"bilingual": True}}
+
+    def setUp(self):
+        import glosslevels
+        import glossquality
+        d = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, d, True)
+        self.file = os.path.join(d, "q.json")
+        self.rows([])
+        for p in (mock.patch.object(glosslevels, "installed", lambda c, g, v=None: self.Got()),
+                  mock.patch.object(glossjob, "_counts_line", lambda c, g: ""),
+                  mock.patch.object(glossquality, "FILE", self.file)):
+            p.start()
+            self.addCleanup(p.stop)
+        glossquality._CACHE.clear()
+        self.addCleanup(glossquality._CACHE.clear)
+
+    def rows(self, pairs):
+        with open(self.file, "w", encoding="utf-8") as fh:
+            json.dump({"v": 1, "rows": [{"pair": x, "parts": ["dictionary", "translator"], "set": "s", "chunks": 60,
+                                         "right": 40, "usable": 10, "wrong": 10, "default": True} for x in pairs]}, fh)
+        __import__("glossquality")._CACHE.clear()
+
+    def missing(self, codes):
+        import glossquality
+        p = mock.patch.object(glossquality, "own_missing", lambda code, gloss: list(codes))
+        p.start()
+        self.addCleanup(p.stop)
+
+    def test_the_learners_own_dictionary_is_named_and_the_measure_said_to_need_it(self):
+        self.rows(["en-fr"])
+        self.missing(["fr"])
+        got = glossjob.installed("en", "fr")
+        self.assertEqual(got["say"], "For English \u2192 French Parseh has dictionaries (bilingual) and a translator. "
+                         "Not installed: the French dictionary in French, the word analyzer, translated sentences (a "
+                         "corpus or a Words pack), a sentence model and a writing model. What was measured was "
+                         "measured with the French dictionary in French.")
+        self.assertEqual(got["own_missing"], [{"code": "fr", "name": "the French dictionary in French",
+                                               "href": "/settings/reading-help/#lang-fr"}])
+        self.assertFalse(got["measured"])
+        self.assertEqual(got["way"], "llm")
+
+    def test_both_named_and_both_said(self):
+        self.rows(["fa-fr"])
+        self.missing(["fa", "fr"])
+        got = glossjob.installed("fa", "fr")
+        self.assertIn("Not installed: the Persian dictionary in Persian, the French dictionary in French, the word "
+                      "analyzer", got["say"])
+        self.assertTrue(got["say"].endswith(" What was measured was measured with the Persian dictionary in Persian and the "
+                                         "French dictionary in French."), got["say"])
+        self.assertEqual([m["href"] for m in got["own_missing"]],
+                         ["/settings/reading-help/#lang-fa", "/settings/reading-help/#lang-fr"])
+
+    def test_never_measured_named_but_nothing_said_of_a_measure(self):
+        self.missing(["fa"])
+        got = glossjob.installed("fa", "en")
+        self.assertIn("Not installed: the Persian dictionary in Persian,", got["say"])
+        self.assertNotIn("measured", got["say"])
+
+    def test_none_missing_the_sentence_is_as_it_was(self):
+        self.rows(["en-fr"])
+        self.missing([])
+        got = glossjob.installed("en", "fr")
+        self.assertEqual(got["own_missing"], [])
+        self.assertIn("Not installed: the word analyzer,", got["say"])
+        self.assertNotIn("What was measured", got["say"])
+        self.assertEqual(got["way"], "own")
 
 
 class StoredDoubt(unittest.TestCase):

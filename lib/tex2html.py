@@ -1312,7 +1312,8 @@ header #lookupset{font:inherit;font-size:12.5px;color:var(--dim);
   text-decoration:none;border:1px dashed var(--rule);border-radius:7px;
   padding:4px 9px;white-space:nowrap}
 header #lookupset:hover{color:var(--accent);border-color:var(--accent)}
-#cloud .dict{max-height:44vh;overflow-y:auto}
+/* THE PANEL GROWS TO THE WINDOW, THEN SCROLLS (a0.8.7, the browser-tests lane's mt_choice): a fixed 44vh held the panel short of the room it had, so whatever a0.8.7 added above the machine's reading pushed the reading and its credit past the panel's scroll edge at 1280x900.  The placing (placeCloud) cuts the panel to the room on its side; this is only the backstop for a cloud not placed yet. */
+#cloud .dict{max-height:calc(100vh - 32px);overflow-y:auto}
 #cloud .dwait{color:var(--faint);font-style:italic}
 #cloud .mkrow{margin-top:6px;padding-top:6px;border-top:1px solid var(--rule)}
 #cloud .mkcard,#cloud .mkcopy,#cloud .mkedit{font:inherit;font-size:11.5px;color:var(--dim);
@@ -5097,7 +5098,7 @@ function cloudCompounds(words) {
     let written = ws[0] || c.head;
     for (let k = 1; k < ws.length; k++)
       written += (ps[k] && ps[k - 1] && ps[k][0] > ps[k - 1][0] + ps[k - 1][1] + 1 ? ' … ' : ' ') + ws[k];
-    out.push({key: cpdKey(c.hit), hit: c.hit, written});
+    out.push({key: cpdKey(c.hit), hit: c.hit, written, head: c.hit.headword || c.head, pieces: ps});
   }
   return out;
 }
@@ -5126,6 +5127,11 @@ function dictFill(box, j) {
     for (const c of cps) {
       const line = dictLine({word: c.written, hits: [c.hit], tried: []}, null);
       line.classList.add('dcpd');
+      // OPEN IN THE DICTIONARY for the compound itself: its headword, the sentence, where its words stand there
+      const DLc = window.ParsehDictLink;
+      if (DLc && c.head && c.pieces.length)
+        line.appendChild(DLc.el({code: LANG.code, word: c.head, sentence: j.sentence || '', pieces: c.pieces,
+                                 variety: (j.corpus_variety || {}).key || ''}));
       dd.appendChild(line);
     }
     if (cps.length) {
@@ -5134,10 +5140,18 @@ function dictFill(box, j) {
       dd.appendChild(a);
     }
     const shown = new Set(cps.map(c => c.key));
-    for (const w0 of words) {
+    // OPEN IN THE DICTIONARY (a0.8.7, lib/parseh.js dictLink): each word as the text writes it, found in its sentence
+    // in order from where the chunk starts there
+    const DL = window.ParsehDictLink;
+    const written = words.map(w => { const p = pairs && typeof w.i === 'number' ? pairs[w.i] : null; return p ? p[0] : w.word; });
+    const places = DL && j.sentence ? DL.seek(j.sentence, written, j.start >= 0 ? j.start : 0) : [];
+    for (const [k, w0] of words.entries()) {
       const w = shown.size ? Object.assign({}, w0, {hits: (w0.hits || []).filter(h => !shown.has(cpdKey(h)))}) : w0;
       if (w0.hits && w0.hits.length && !w.hits.length) continue;   // a word that was only the compound
-      dd.appendChild(dictLine(w, pairs && typeof w.i === 'number' ? pairs[w.i] || null : null));
+      const row = dictLine(w, pairs && typeof w.i === 'number' ? pairs[w.i] || null : null);
+      if (DL && written[k]) row.appendChild(DL.el({code: LANG.code, word: written[k], sentence: j.sentence || '',
+                                                   at: places[k], variety: (j.corpus_variety || {}).key || ''}));
+      dd.appendChild(row);
     }
     // the definitions off, their switch never touched: the one moment to say
     // there are any, since without them the entry looks as if there were not
@@ -5426,12 +5440,12 @@ function dictInto(box, n, text) {
   const w = document.createElement('div');
   w.className = 'dwait'; w.textContent = 'looking it up…';
   box.appendChild(w);
-  const sentence = (chunkCtx(n) || {}).sentence || '';
+  const ctx0 = chunkCtx(n) || {}, sentence = ctx0.sentence || '';
   pAsk('__lookup', {method: 'POST', headers: {'Content-Type': 'application/json'},
                      body: JSON.stringify(withSenses(withLine({text: text, sentence: sentence}, line)))})
     .then(r => r.json()).then(j => {
       if (!j || !j.ok) throw new Error('refused');
-      j.text = text; j.sentence = sentence; j.key = key; j.line = line;
+      j.text = text; j.sentence = sentence; j.start = ctx0.start; j.key = key; j.line = line;
       DICT.cache.set(key, j);
       // the cloud was placed at the size of "looking it up…" (placeCloud)
       if (cloudC === n) { dictFill(box, j); refitCloud(box); }
@@ -5453,7 +5467,11 @@ function chunkCtx(n) {
   if (!sub) return out;
   const rows = [...sub.querySelectorAll('.pass.p2 .row')];
   const sep = LANG.word_sep === '' ? '' : ' ';
-  out.sentence = rows.map(r => (SRC[+r.dataset.c] || [])[1] || '').join(sep);
+  const texts = rows.map(r => (SRC[+r.dataset.c] || [])[1] || '');
+  out.sentence = texts.join(sep);
+  // where the chunk starts in it (UTF-16), for the Dictionary's address (lib/dictlink.js)
+  const k = rows.indexOf(row);
+  out.start = k < 0 ? -1 : texts.slice(0, k).reduce((a, t) => a + t.length + sep.length, 0);
   return out;
 }
 
@@ -5566,7 +5584,7 @@ function preOne(t) {
     body: JSON.stringify(body)}).then(r => r.json());
   return post('__lookup', withSenses(withLine({text: text, sentence: ctx.sentence}, line)))
            .then(j => { if (j && j.ok) {
-             j.text = text; j.sentence = ctx.sentence; j.key = key; j.line = line;
+             j.text = text; j.sentence = ctx.sentence; j.start = ctx.start; j.key = key; j.line = line;
              DICT.cache.set(key, j); } })
            .catch(() => {});
 }
@@ -5746,6 +5764,14 @@ function scheduleClose() {
   clearTimeout(hideTimer);
   hideTimer = setTimeout(closeCloud, 120);
 }
+// ESCAPE CLOSES THE WORD'S CLOUD (a0.8.7): its panel grows to the window and may cover the top bars; a sheet or a
+// dialog over the page takes the key first (each prevents it), and a field being typed in keeps it
+document.addEventListener('keydown', e => {
+  if (e.key !== 'Escape' || e.defaultPrevented || cloud.hidden) return;
+  const t = e.target;
+  if (t && (t.isContentEditable || /^(input|textarea|select)$/i.test(t.tagName || ''))) return;
+  e.preventDefault(); closeCloud();
+});
 cloud.addEventListener('mouseenter', () => clearTimeout(hideTimer));
 // the close is the mouse's, as the open is: after a finger's tap a browser puts the mouse back where it last was and
 // sends a mouseout from there, which once closed the finger's cloud 120 ms after it opened (a0.8.7)
@@ -9243,8 +9269,13 @@ $('#rgclose').onclick = () => rgOpen(false);
 $('#rgback').onclick = () => rgOpen(false);
 $('#rgfill').onclick = () => rgFill();
 // THE REVIEW BY AN AI ASSISTANT (lib/glossreview.js, lib/glossreview.py): the doubtful passages to a folder, and back
-$('#rgreview').onclick = () => window.ParsehReview && ParsehReview.open({url: w => '__review/' + w, body: {},
-                                                                        after: () => location.reload()});
+// ON A PART (the owner, 2026-12-26): the stretch picked in this sheet, said in the picker's own words, beside the whole
+$('#rgreview').onclick = async () => {
+  if (!window.ParsehReview) return;
+  const r = await rgRange().catch(() => null), say = rgPicker && rgPicker.el.querySelector('.olsay');
+  ParsehReview.open({url: w => '__review/' + w, body: {}, noun: 'book', after: () => location.reload(),
+                     part: r ? {first: r.first, last: r.last, said: (say && say.textContent.trim()) || ''} : null});
+};
 $('#rgregloss').addEventListener('change', rgState);
 $('#rgperfield').addEventListener('change', rgState);
 $('#rgans').addEventListener('input', rgDisarm);
@@ -9290,6 +9321,19 @@ function rgWay(w, keep) {
   rgOwnDraw();
   rgOwnEstimate();
 }
+// each own dictionary not installed (lib/glossjob.py own_missing), its name in the sentence made the link to the
+// door it is fetched at: Reading help, at its language's card
+function rgOwnLinks(box, own) {
+  for (const m of own || []) {
+    const t = Array.from(box.childNodes).find(n => n.nodeType === 3 && n.data.indexOf(m.name) >= 0);
+    if (!t) continue;
+    const rest = t.splitText(t.data.indexOf(m.name));
+    rest.splitText(m.name.length);
+    const a = document.createElement('a');
+    a.href = m.href; a.target = '_blank'; a.rel = 'noopener'; a.textContent = m.name;
+    box.replaceChild(a, rest);
+  }
+}
 // what is installed for the book's language, in the server's words, and where to get more
 function rgOwnSay(inst) {
   const box = $('#rgownsay');
@@ -9297,6 +9341,7 @@ function rgOwnSay(inst) {
   box.textContent = (inst.say || '') + ' ' + (inst.measured ? 'Measured: ' + inst.measured + ' ' : '');
   // a device installs nothing for glossing: its computer does the work, so no door of Settings is named
   if (inst.device) return;
+  rgOwnLinks(box, inst.own_missing);
   if (!inst.can && RGOWN.sends) box.appendChild(document.createTextNode('It can be sent to a computer of yours that has it. '));
   const more = inst.more && inst.more.length ? inst.more : [{href: '/settings/reading-help/', label: 'Reading help'}];
   box.appendChild(document.createTextNode('More is in Settings → '));
@@ -9392,6 +9437,16 @@ function rgOwnDraw() {
     : live ? 'Parseh is glossing already: stop it first' : !picked ? 'pick a stretch of the book first'
     : !RGOWN.here ? 'sent to a computer of yours that has what this language needs' : '';
   $('#rgowngo').textContent = RGOWN.here || !RGOWN.sends ? 'gloss with Parseh' : 'send to a computer…';
+  // THE LEAD SAYS WHO GLOSSES (a0.8.7), as the player's does (rgownnote): a device sends the stretch to a computer of
+  // its owner's, and the sheet said "Parseh writes the glosses itself, on this computer" there
+  const lead = $('#rgownlead');
+  if (lead) {
+    if (!lead.dataset.here) lead.dataset.here = lead.innerHTML;
+    lead.innerHTML = RGOWN.here || !RGOWN.sends ? lead.dataset.here
+      : 'Pick a stretch of the book and press <b>send to a computer…</b>: a computer of yours writes the glosses, by ' +
+        'the same rules as an LLM\'s answer, and they come back into the book here by themselves. It goes on if you ' +
+        'close this sheet or the page.';
+  }
   $('#rgownstop').hidden = !live;
   $('#rgowngoon').hidden = !offers.includes('go-on');
   const conf = offers.includes('confirm');

@@ -20,7 +20,10 @@ this page says only what differs in the player.
 **gloss a stretch**, in the player's bar, opens the panel; its row **who
 glosses** chooses **an LLM** or **Parseh itself**. A click on a caption sets
 **from**, a second sets **to**, as for an LLM
-([Picking the captions](glossing-with-an-llm.md#picking-the-captions)). The
+([Picking the captions](glossing-with-an-llm.md#picking-the-captions)).
+Beside each is its time, which you can also type: **from** 10:00 and **to**
+15:00 picks the captions that hold those times, the way to take minutes 10
+to 15 of a long video without scrolling to them (m:ss, or h:mm:ss). The
 panel then says what is installed for the video's language and how long the
 captions picked will take on this computer:
 
@@ -36,6 +39,10 @@ are drawn again in the player as they land.
 On **Add a video**, the step that asks how it will be glossed has a third
 choice, **Parseh itself — on this computer**: every caption is cut into
 chunks, and **Start it, and have Parseh gloss it** adds the video and starts
-the job, which the player shows ([Adding a video](adding-a-video.md)). In
-the app the choice is not offered: the computer glosses, and the device
-receives the glosses by sync.
+the job, which the player shows ([Adding a video](adding-a-video.md)).
+**Start it, and pick a part for Parseh** adds it with nothing glossed and
+opens the player on **gloss a stretch**, on Parseh's way, where you pick the
+minutes you want; nothing starts before you do. On a device whose paired
+computer can gloss the language, **Parseh, on a computer of yours** asks
+**How much of it?** in the same way: **All of it**, or **Only a part**, picked
+in the player and then sent to the computer; the glosses come back by sync.

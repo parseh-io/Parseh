@@ -25,6 +25,7 @@ import sys
 HERE = os.path.dirname(os.path.abspath(__file__))
 if HERE not in sys.path:
     sys.path.insert(0, HERE)
+import followfile                   # noqa: E402
 
 SENSE_CHECK = False         # the check itself; off: every span is kept, as before
 SENSE_ACTION = "F"          # what follows a contradiction: "R" the word replaced by the best sense, "F" the span refused
@@ -33,12 +34,12 @@ SENSE_SYNONYMS = False      # a span word that is a WordNet first-sense synonym 
 
 CONTENT_UPOS = {"NOUN", "VERB", "ADJ", "ADV"}
 _LEADS = {"to", "a", "an", "the", "be", "become", "get", "one's", "oneself", "someone", "something", "sb", "sth"}
-_SYN = {}
+_SYN = followfile.Following()        # made from mt/synonyms.en.json: follows the file
 
 
 SENSE_LY = True             # an adverb in -ly agrees with an adjective sense (angrily: angry); derivation, not inflection
 _INFLECTION = re.compile(r"\b(?:plural|past|participle|third-person|gerund|comparative|superlative)\b")
-_HEADS = {}
+_HEADS = followfile.Following()      # made from English's dictionary: follows the file
 
 
 def _stem(word):
@@ -55,6 +56,8 @@ def _en_heads(word):
     """The English headwords `word` is an inflection of, by English's own dictionary on this computer (was: be,
     hypotheses: hypothesis); none where it is not here."""
     w = word.casefold()
+    import lookup
+    _HEADS.fresh(lookup.path_for("en"))
     if w not in _HEADS:
         out = set()
         try:
@@ -83,6 +86,11 @@ def lemmas(word):
 
 
 def _syn(stem):
+    try:
+        import getsyn
+        _SYN.fresh(os.path.join(getsyn.MT_DIR, "synonyms.en.json"))
+    except Exception:                   # noqa: BLE001  no table: no synonyms
+        pass
     if "t" not in _SYN:
         table = {}
         try:

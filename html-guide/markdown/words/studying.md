@@ -164,7 +164,9 @@ computer is away. An inflected form is found under its headword (*dorme*
 under *dormire*); a word of a Japanese or Chinese sentence is found inside
 it. **Add to my words…** in the cloud opens [Adding a word](adding-a-word.md)
 on that word. A tap elsewhere, or Esc, closes it. A tap is never an answer,
-a hint or a mistake.
+a hint or a mistake. **Open in the Dictionary** in the cloud opens the word in
+Parseh's Dictionary with its sentence; the word the exercise asks has none until
+you have answered.
 
 **The meaning the word has here comes first.** Where the practice pack
 knows which of a word's meanings a sentence uses, the cloud opens on it,

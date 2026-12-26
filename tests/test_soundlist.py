@@ -200,6 +200,14 @@ class Places(Listed):
 class Line(Listed):
     """C1, C3: the line reads the list's words; one sound is no guess and says whose it is; several is a guess."""
 
+    def setUp(self):
+        super().setUp()
+        # the list's order, not the parse: the installed analyzer is pinned off (the release's full run, 12-25: with
+        # UDPipe the line rightly takes the parse's ezafe between two nouns, sāl-e sālhā, otomobilhā-ye sāl, a guess)
+        q = mock.patch("analyzer.available", return_value=False)
+        q.start()
+        self.addCleanup(q.stop)
+
     def test_read_and_credited(self):
         ws = self.words("حیفا در اتومبیل است.")
         self.assertEqual(ws["حیفا"]["t"], "hayfā")

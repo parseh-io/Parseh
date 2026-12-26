@@ -17,8 +17,10 @@ Two things read it (the owner, 2026-12-25, questions 2 and 5):
 - THE DEFAULT WAY (`way`): Parseh itself where what is installed for the pair reaches a row marked `default`, the LLM
   elsewhere. A person's own choice on a glossing sheet always stands (the pages keep it in localStorage).
 
-A row is REACHED when every part it names is installed for the pair (more installed is fine), and, where it says
-"line": "joint", only where the joint division applies for the pair on this install (glossing.line_for). Rows are filled at
+A row is REACHED when every part it names is installed for the pair (more installed is fine), where it says
+"line": "joint", only where the joint division applies for the pair on this install (glossing.line_for), and only
+where each side of the pair that declares an own dictionary has one installed (`own_missing`: every row was measured
+with them). Rows are filled at
 integration from the final measures, and which ones count as the default is put to the owner then: until then the
 file has no rows and nothing changes for anyone.  Tests point FILE at a fixture."""
 import json
@@ -42,6 +44,26 @@ def _on_its_line(code, gloss, r):
         return bool(glossing.line_for(code, gloss)["joint"])
     except Exception:                   # noqa: BLE001  no answer: the row is not reached
         return False
+
+
+def own_missing(code, gloss):
+    """The languages of the pair (the text's, the learner's) that declare an own dictionary (lib/languages.json, a
+    source of a format other than "bilingual") and have none installed: every row was measured with them (the
+    evaluation lanes' heads), and they move the gloss line, so a row is not reached without them."""
+    try:
+        import owndict
+    except ImportError:                 # noqa: BLE001
+        return []
+    out = []
+    for c in dict.fromkeys(x.split("-")[0] for x in (code, gloss)):
+        try:
+            declared = [x for x in owndict._all(c) if x.get("format") != "bilingual"]
+            here = [x for x in owndict.installed_sources(c) if x.get("format") != "bilingual"]
+        except Exception:               # noqa: BLE001  a language the registry does not know: nothing declared
+            declared, here = [], []
+        if declared and not here:
+            out.append(c)
+    return out
 
 
 def _clean(r):
@@ -91,20 +113,56 @@ def of_pair(code, gloss, variety=None):
     return sorted(mine, key=lambda r: (len(r["parts"]), r["parts"]))
 
 
-def reached(code, gloss, installed, variety=None):
-    """The measure that speaks for what is installed: of the rows every part of which is installed, the one with the
-    most parts -> the row, or None (nothing measured that this install reaches)."""
+def missing_for(code, gloss, r, installed):
+    """What the row `r` was measured with that is not here -> {"parts": [the row's parts not installed],
+    "translators": how many server translators the joint line is short of (0 where the row is not of that line, or
+    the line applies), "own": [the pair's languages lacking their own dictionary, where the row names "dictionary"]}.
+    Nothing missing in all three: the row is reached.  THE ONE ANSWER: reached(), way() and needs() all read it."""
     have = set(installed or ())
-    got = [r for r in of_pair(code, gloss, variety) if set(r["parts"]) <= have and _on_its_line(code, gloss, r)]
+    short = 0
+    if r.get("line") == "joint" and not _on_its_line(code, gloss, r):
+        try:                            # the joint line counts SERVER translators (glossing.line_for)
+            import glossing
+            import glosstranslate
+            prow = glossing._pair_rows().get("%s-%s" % (code, gloss)) or {}
+            here = (1 if glosstranslate.translator(code, gloss) else 0) + len(glosstranslate.others(code, gloss))
+            short = max(1, int(prow.get("translators") or 2) - here)
+        except Exception:               # noqa: BLE001  no answer: one more at least
+            short = 1
+    return {"parts": [p for p in r["parts"] if p not in have], "translators": short,
+            "own": own_missing(code, gloss) if "dictionary" in r["parts"] else []}
+
+
+def _met(m):
+    return not (m["parts"] or m["translators"] or m["own"])
+
+
+def reached(code, gloss, installed, variety=None):
+    """The measure that speaks for what is installed: of the rows nothing of which is missing here (missing_for), the
+    one with the most parts -> the row, or None (nothing measured that this install reaches)."""
+    got = [r for r in of_pair(code, gloss, variety) if _met(missing_for(code, gloss, r, installed))]
     return got[-1] if got else None
 
 
 def way(code, gloss, installed, variety=None):
     """The default way of glossing for the pair: "own" (Parseh itself) where what is installed reaches a row marked
     default, "llm" elsewhere."""
-    have = set(installed or ())
-    return "own" if any(r["default"] and set(r["parts"]) <= have and _on_its_line(code, gloss, r)
+    return "own" if any(r["default"] and _met(missing_for(code, gloss, r, installed))
                         for r in of_pair(code, gloss, variety)) else "llm"
+
+
+def needs(code, gloss, installed, variety=None):
+    """WHAT THIS PAIR NEEDS TO BE GLOSSED BY PARSEH AS MEASURED (a0.8.7: the reading-help card "Install what this pair
+    needs" takes its list from here and from nowhere else): the default row aimed at, and what of it is missing.
+    -> {"row": the row (a reached default one, else the default one with the least missing; None: no default row,
+    nothing measured to aim at), "parts": [...], "translators": n, "own": [codes] (missing_for's), "ready": bool:
+    way() says "own"}."""
+    rows_ = [r for r in of_pair(code, gloss, variety) if r["default"]]
+    if not rows_:
+        return {"row": None, "parts": [], "translators": 0, "own": [], "ready": False}
+    got = [(r, missing_for(code, gloss, r, installed)) for r in rows_]
+    r, m = min(got, key=lambda x: (not _met(x[1]), len(x[1]["parts"]) + x[1]["translators"] + len(x[1]["own"])))
+    return dict(m, row=r, ready=_met(m))
 
 
 def said(row, words=None):

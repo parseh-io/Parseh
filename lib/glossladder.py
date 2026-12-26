@@ -11,13 +11,18 @@ on this computer (measured, kept per computer and per set of parts: glossjob's p
 own door (`install`: the route and body it posts), one after another.  On another device nothing is installed for
 glossing: the device's page shows what its computer has (`/__glossjob/installed`) and offers no button.
 
-RECOMMENDED is what "Install what this pair needs" installs where it is missing: the parts that need no choice of the
-person's (the analyzers are ticked on their own page; a writing model is seconds a sentence and gigabytes, chosen
-there too).  It is data, here, so the owner's change is one line."""
+WHAT "INSTALL WHAT THIS PAIR NEEDS" INSTALLS comes from ONE place, the engine's own answer (glossquality.needs: the
+default row measured for the pair, the parts of it not here, the server translators the joint line is short of, each
+side's own dictionary), never from a list of this file's (a0.8.7, the coordinator's finding 1: a list of four here
+installed the page's translator, left the pair on the old line, and then said it was all there).  Of what is missing,
+the button installs every part that needs no choice of the person's, each through its own door; a part chosen on its
+own page (CHOICE: the analyzer, a writing model) is a named step with a link to that page.  "Everything this pair
+needs is installed" is said only where needs() says the pair runs the line its row was measured on (`complete`);
+elsewhere the card says which line it runs (glossing.line_for) and what is missing."""
 import languages
 
 STEPS = ("dictionary", "analyzer", "corpus", "translator", "sentence", "writing")
-RECOMMENDED = ("dictionary", "corpus", "translator", "sentence")
+CHOICE = ("analyzer", "writing")      # chosen on their own page: named on the card, never installed by its button
 PAGE_WORDS = 250                        # "a page of a book": the words the time is said for
 
 ADDS = {
@@ -80,7 +85,7 @@ def _writing():
 def _step(name, code, gloss, variety, have):
     key = "%s.%s" % (code, variety) if variety else code
     out = {"level": name, "adds": ADDS[name], "installed": name in have, "href": WHERE[name](code, gloss, key),
-           "recommended": name in RECOMMENDED, "size": None, "install": None, "what": ""}
+           "size": None, "install": None, "what": ""}
     if name == "dictionary":
         out["size"] = _plan_size("dict", key)
         out["install"] = {"post": "/lookup/api/getdict", "body": {"code": key}}
@@ -123,20 +128,78 @@ def pace_said(code, gloss, variety):
                    % (PAGE_WORDS, glossjob.duration(seconds))}
 
 
+def _own_sources(code):
+    """The own dictionaries a language declares and has not (lib/languages.json, the getown door's body each)."""
+    try:
+        import owndict
+        here = {x.get("key") for x in owndict.installed_sources(code)}
+        return [x for x in owndict._all(code) if x.get("format") != "bilingual" and x.get("key") not in here]
+    except Exception:                   # noqa: BLE001
+        return []
+
+
+def wanted(code, gloss, variety, have, steps):
+    """What the pair needs, from glossquality.needs alone, as the card draws and installs it -> {"get": [{"level",
+    "label", "size", "install"}...] (the button's, in order, the dictionary first), "choose": [steps chosen on their
+    own page], "short": server translators still missing with no door named for them, "complete", "runs": "joint" |
+    "old" | "none" (no dictionary: nothing is glossed), "aim": the row aimed at, in words}."""
+    import glossing
+    import glossquality
+    n = glossquality.needs(code, gloss, sorted(have), variety)
+    by = {s["level"]: s for s in steps}
+    get, choose = [], []
+    for part in n.get("parts") or []:
+        s = by.get(part)
+        if part in CHOICE:
+            choose.append({"level": part, "href": s["href"] if s else "", "what": s["what"] if s else ""})
+        elif part != "translator" and s and s.get("install"):
+            get.append({"level": part, "label": NAMES.get(part, part), "size": s["size"], "install": s["install"]})
+    # the server translators, by name, as the engine says them (core's "providers"); one the engine does not name
+    # is said as missing, never guessed: the page's translator is not one of them
+    provs = list(n.get("providers") or [])
+    for pv in provs:
+        get.append({"level": "translator", "label": pv.get("name") or pv.get("provider"), "size": pv.get("size"),
+                    "install": {"post": "/lookup/api/getmodel",
+                                "body": {"code": code, "gloss": gloss, "provider": pv.get("provider")}}})
+    short = max(0, int(n.get("translators") or 0) - len(provs))
+    if "translator" in (n.get("parts") or []) and not provs and not short:
+        short = 1
+    for c in n.get("own") or []:
+        for src in _own_sources(c):
+            get.append({"level": "own", "label": "the own dictionary %s" % (src.get("name") or src.get("key")),
+                        "size": src.get("size") if isinstance(src.get("size"), (int, float)) else None,
+                        "install": {"post": "/lookup/api/getown", "body": {"code": c, "key": src.get("key")}}})
+    get.sort(key=lambda g: g["level"] != "dictionary")
+    # how the pair is glossed NOW, from what is installed now: with no dictionary, not at all
+    try:
+        runs = "joint" if glossing.line_for(code, gloss)["joint"] else "old"
+    except Exception:                   # noqa: BLE001
+        runs = "old"
+    if "dictionary" not in have:
+        runs = "none"
+    return {"get": get, "choose": choose, "short": short, "complete": bool(n.get("complete", n.get("ready"))),
+            "runs": runs, "aim": glossquality.said(n.get("row"), NAMES) if n.get("row") else "",
+            "aim_line": (n.get("row") or {}).get("line") or ""}
+
+
+NAMES = {"dictionary": "a dictionary", "analyzer": "the analyzer", "corpus": "sentences people translated",
+         "translator": "a translator", "sentence": "the sentence model", "writing": "a writing model"}
+
+
 def ladder(code, gloss, variety=None):
-    """The whole answer for one pair -> {"pair", "code", "gloss", "variety", "say", "can", "steps", "needs",
-    "needs_size", "needs_unknown", "pace", "measured", "measures", "way"}."""
+    """The whole answer for one pair -> {"pair", "code", "gloss", "variety", "say", "can", "steps", "get", "choose",
+    "short", "complete", "runs", "aim", "needs_size", "needs_unknown", "pace", "measured", "measures", "way"}."""
     import glossjob
     inst = glossjob.installed(code, gloss, variety)
     have = set(inst["levels"])
     steps = [_step(n, code, gloss, variety, have) for n in STEPS]
-    needs = [s["level"] for s in steps if s["recommended"] and not s["installed"] and s["install"]]
-    sizes = [s["size"] for s in steps if s["level"] in needs]
-    return {"pair": inst.get("pair"), "code": code, "gloss": gloss, "variety": variety, "say": inst["say"],
-            "can": inst["can"], "steps": steps, "needs": needs,
+    w = wanted(code, gloss, variety, have, steps)
+    sizes = [g["size"] for g in w["get"]]
+    return dict(w, **{"pair": inst.get("pair"), "code": code, "gloss": gloss, "variety": variety, "say": inst["say"],
+            "can": inst["can"], "steps": steps,
             "needs_size": sum(x for x in sizes if x), "needs_unknown": sum(1 for x in sizes if not x),
             "pace": pace_said(code, gloss, variety) if inst["can"] else None,
-            "measured": inst.get("measured") or "", "measures": inst.get("measures") or [], "way": inst.get("way")}
+            "measured": inst.get("measured") or "", "measures": inst.get("measures") or [], "way": inst.get("way")})
 
 
 def pair_name(code, gloss, variety=None):

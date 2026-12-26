@@ -320,8 +320,18 @@ laid once, never a worktree you work in, because the runners show the copy's ins
 that wrote there would write into the copy). Both runners, Python and browser, are run in the same two copies:
 
 - **bare**, a first install: the 20 dictionaries in `dict/` (the copies kept since 2026-12-22) and nothing optional;
-- **full**, the owner's computer: the dictionaries and everything installed from the kept copies — `analysis/`,
-  `stt/`, `sentmodel/`, `glossmodel/`, `corpus/`, `mt/`.
+- **full**, the owner's computer: EVERYTHING Parseh can install, from the kept copies. In `dict/`: every
+  language's bilingual dictionary, the Arabic varieties' (`ar.egy`, `ar.lev`, `ar.gulf`, `ar.mor`), Persian's sound
+  list (`fa.sounds.kaamel`) and every own dictionary (`ar.own.wiktionary`, `ar.own.wikidata`, `ca`, `de`, `es`,
+  `fa`, `fr`, `hi`, `it`, `ja`, `tr` `.own.wiktionary`, `tr.own.kenet`, `zh.own.wiktionary`, `zh.own.moe`); and
+  `analysis/`, `stt/`, `sentmodel/`, `glossmodel/`, `corpus/`, `mt/`; and a writer that may write, in the product's
+  own words: the writing model's record earns `write` for some language (`glossmodel.earned_jobs`, with the model
+  file it names) and the llama.cpp runtime is there to run it (`llm-scoring/runtime`). The list is the product's own registry's
+  (`tests/setups.py` `full_dictionaries()`, from `lib/languages.json` and `lib/owndict.py`), so a dictionary added
+  to Parseh joins it, and `--setup full` refuses a copy that lacks any of it, naming what it lacks. Check a laid copy
+  before the run with `python3 tests/run.py --setup full --list` (exit 2 and the list when it is not full). The
+  release run of 2026-12-25 was made in a "full" copy without eleven own dictionaries, and nothing said so;
+  a copy with the writing record but no runtime made the converb red of that run green.
 
 A copy's folders may be copied or linked in (a link file by file for `dict/`, a link for each other folder).
 `tests/parts.py` is one way to lay such a copy from the parts kept for the tests; it is not a second set-up.
@@ -370,14 +380,16 @@ Ubuntu 26.04, so `ipad_narration` and `words_ipad` skip and say so.
    cd ../parseh-run-bare && python3 tests/run_browser.py --tier lint && python3 tests/run.py --setup bare --tier gate --jobs 4 --record ../parseh-run/py-gate-bare.json
    ```
 
-4. **The full tier, in each set-up** (each about an hour for each side; the gate is in it):
+4. **The full tier, in each set-up** (each about an hour for each side; the gate is in it). The tier named beside
+   `--script` runs the tier's modules and the smoke script in one run (`--script` alone runs only the script); the
+   browser side runs after it, red or green:
 
    ```bash
-   cd ../parseh-run-bare && python3 tests/run.py --setup bare --tier full --jobs 4 --timeout 1800 --script tests/smoke.py --record ../parseh-run/py-full-bare.json && python3 tests/run_browser.py --setup bare --tier full --slots 4 --out ../parseh-run/browser-bare
+   cd ../parseh-run-bare && python3 tests/run.py --setup bare --tier full --jobs 4 --timeout 1800 --script tests/smoke.py --record ../parseh-run/py-full-bare.json; python3 tests/run_browser.py --setup bare --tier full --slots 4 --out ../parseh-run/browser-bare
    ```
 
    ```bash
-   cd ../parseh-run-full && python3 tests/run.py --setup full --tier full --jobs 4 --timeout 1800 --script tests/smoke.py --record ../parseh-run/py-full-full.json && python3 tests/run_browser.py --setup full --tier full --slots 4 --out ../parseh-run/browser-full
+   cd ../parseh-run-full && python3 tests/run.py --setup full --tier full --jobs 4 --timeout 1800 --script tests/smoke.py --record ../parseh-run/py-full-full.json; python3 tests/run_browser.py --setup full --tier full --slots 4 --out ../parseh-run/browser-full
    ```
 
 5. **The installed tier**, in the full copy, and **the timing tier, alone on the computer**, nothing else running

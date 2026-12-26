@@ -731,8 +731,10 @@ class TheStoreFollowsTheLaunchersVariable(unittest.TestCase):
                     self.assertTrue(os.path.realpath(p).startswith(os.path.realpath(d)), (p, d))
 
     def test_without_it_the_install_folder(self):
-        self.assertEqual(os.environ.get("PARSEH_LEXICON_DIR") is None and LX.LEXICON_DIR,
-                         os.environ.get("PARSEH_LEXICON_DIR") is None and os.path.join(LX.ROOT, "lexicon"))
+        import sandbox                  # the install folder's lexicon/, where the runner's sandbox shows it
+        self.assertEqual(os.environ.get("PARSEH_LEXICON_DIR") is None and os.path.realpath(LX.LEXICON_DIR),
+                         os.environ.get("PARSEH_LEXICON_DIR") is None and
+                         os.path.realpath(str(sandbox.place("lexicon"))))
 
 if __name__ == "__main__":
     unittest.main()

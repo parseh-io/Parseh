@@ -2526,6 +2526,7 @@ STUDY = """<!DOCTYPE html>
 <script src="/lib/mt.js"></script>
 <script src="/lib/roundtrip.js"></script>
 <script src="/lib/glosspage.js"></script>
+<script src="/lib/dictlink.js"></script>
 <script src="/lib/words.js"></script>
 <script src="/lib/wordsafter.js"></script>
 </body>

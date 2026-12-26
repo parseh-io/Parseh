@@ -665,16 +665,15 @@ class Served(unittest.TestCase):
                 p.stop()
 
     # ------------------------------------------------------------------ the hub
-    def test_the_hub_has_six_doors_and_the_words_door_counts_what_is_due(self):
+    def test_the_hub_has_eight_doors_and_the_words_door_counts_what_is_due(self):
+        # eight since a0.8.7 (pages' f2e5dc6c: serve.py HUB_ORDER), the doors' block styled with its rows
         st, html, _l = self.ask("GET", "/")
         browser = html[html.index('class="hub-browser"'):html.index('class="hub-mobile"')]
         mobile = html[html.index('class="hub-mobile"'):]
-        doors = re.search(r'<div class="doors">(.*?)\n  </div>\n  <div class="row2">', browser, re.S).group(1)
-        self.assertEqual(re.findall(r'<a class="door" href="([^"]+)"', doors),
-                         ["/books/", "/youtube/", "/studio/", "/exercises/", "/words/", "/later/"])
+        doors = re.search(r'<div class="doors"[^>]*>(.*?)\n  </div>\n  <div class="row2">', browser, re.S).group(1)
+        self.assertEqual(re.findall(r'<a class="door" href="([^"]+)"', doors), ["/books/", "/youtube/", "/texts/", "/words/", "/dictionary/", "/studio/", "/exercises/", "/later/"])
         nav = re.search(r'<nav class="m-doors".*?</nav>', mobile, re.S).group(0)
-        self.assertEqual(re.findall(r'<a class="m-door" href="([^"]+)"', nav),
-                         ["/books/", "/youtube/", "/studio/", "/exercises/", "/words/", "/later/"])
+        self.assertEqual(re.findall(r'<a class="m-door" href="([^"]+)"', nav), ["/books/", "/youtube/", "/texts/", "/words/", "/dictionary/", "/studio/", "/exercises/", "/later/"])
         self.assertIn('<template data-hub-count="nwdue"></template>', browser)
         self.assertIn('<template data-hub-count="nwdue"></template>', mobile)
         r = self.post("next", filter={})[1]

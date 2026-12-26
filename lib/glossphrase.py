@@ -16,6 +16,8 @@ base form with "non" for a negative, as before.
 """
 import re
 
+import followfile
+
 # -------------------------------------------------------------------- the feature bundle
 PERSONS = {"I": ("I", 1, "sg"), "you": ("you", 2, "sg"), "he, she": ("he/she", 3, "sg"), "he": ("he/she", 3, "sg"),
            "we": ("we", 1, "pl"), "you (pl.)": ("you", 2, "pl"), "you-pl": ("you", 2, "pl"),
@@ -1320,13 +1322,15 @@ def _plain(word):
 IT_KEEP_ACCENT = {"può", "più", "già", "giù", "ciò", "è", "dà", "là", "lì", "né", "sé", "sì", "tè", "dì"}
 
 
-_IT_LEMMA = {}
+_IT_LEMMA = followfile.Following()   # made from the Italian dictionary: follows the file
 
 
 def _it_lemma(word):
     """An Italian verb as the dictionary heads it: an equivalent the pack gives already conjugated (legge, gioca) is
     read back to its infinitive by the dictionary's form table -- only where the word is no verb's headword itself
     and names one verb only; else the word as it is."""
+    import lookup
+    _IT_LEMMA.fresh(lookup.path_for("it"))
     if word in _IT_LEMMA:
         return _IT_LEMMA[word]
     out = word

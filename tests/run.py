@@ -87,6 +87,41 @@ def _kill(pgid):
 _SUMMARY = re.compile(r"^(\d+) passed, (\d+) failed, (\d+) skipped\s*$", re.M)
 
 
+# THE STUDIO'S FIRST START.  The studio copies its faces into its own tree when it first starts: the bundled
+# faces of lib/fonts into markdown/exlex/assets/fonts/ (envsetup.copy_bundled_fonts) and the faces its sheets name
+# into markdown/app/static/fonts/ (server.ensure_web_fonts).  It builds those paths at run time from its own code
+# folders, so no sandbox can show a test another place for them; on a fresh copy every module that starts the
+# studio wrote 22 files into the checkout, and the guard said so.  The runner lays them first, by the product's
+# own two functions, offline, as one start of the studio would, and before its snapshot: what a test then writes
+# there is a change the guard sees.
+FIRST_START = ("markdown/exlex/assets/fonts", "markdown/app/static/fonts")
+_FIRST_START_CODE = """
+import sys
+sys.path[:0] = ["markdown/exlex", "markdown/app", "lib", "."]
+import envsetup, server
+envsetup.copy_bundled_fonts(False)
+server.ensure_web_fonts()
+"""
+
+
+def _first_start(checkout, python):
+    """Lay what the studio's first start lays -> how many files that added (0 when nothing was missing)."""
+    if not (checkout / "markdown" / "app" / "server.py").is_file():
+        return 0
+
+    def count():
+        return sum(len(files) for d in FIRST_START for _, _, files in os.walk(checkout / d))
+    was = count()
+    env = {k: v for k, v in os.environ.items() if k not in ("PARSEH_SANDBOX", "PARSEH_SANDBOX_TRACKED")}
+    env["PYTHONPATH"] = ""
+    r = subprocess.run([python, "-c", _FIRST_START_CODE], cwd=str(checkout), env=env,
+                       capture_output=True, text=True, timeout=300)
+    if r.returncode != 0:
+        print("run.py: the studio's first start could not be laid (%s): the guard will name what a module adds"
+              % (r.stderr.strip().splitlines() or ["no output"])[-1], flush=True)
+    return count() - was
+
+
 def _read_script(log, code):
     """A script of checks (tests/smoke.py) read by its own lines: '  ok    ', '  FAIL  ', '  --    ' (skipped, with
     its reason) and its last line 'N passed, M failed, K skipped'.  -> runone's result, or None when it never
@@ -157,7 +192,8 @@ def _one(job, a, rundir, logs, pycache):
 def main(argv=None):
     ap = argparse.ArgumentParser(prog="tests/run.py", description=__doc__.split("\n\n")[0])
     ap.add_argument("modules", nargs="*")
-    ap.add_argument("--tier", default="full", choices=testrecord.RUN_TIERS)
+    ap.add_argument("--tier", choices=testrecord.RUN_TIERS,
+                    help="the tier to run (default full); named beside --script, its modules run with the script")
     ap.add_argument("--jobs", type=int, default=1)
     ap.add_argument("--copies", type=int, default=1)
     ap.add_argument("--timeout", type=int, default=900)
@@ -174,8 +210,19 @@ def main(argv=None):
     a = ap.parse_args(argv)
     table = _table(a.table)
     a.scripts = [Path(x).resolve() for x in a.script]
-    mods = _modules(a.tests_dir, a.modules) if (a.modules or not a.scripts) else []
+    tier_named = a.tier is not None
+    a.tier = a.tier or "full"
+    # --script alone runs the script alone; with modules or a tier named, those run with it
+    mods = _modules(a.tests_dir, a.modules) if (a.modules or tier_named or not a.scripts) else []
     mods += a.scripts
+    if a.list and a.setup:                              # a laid copy checked before a run: the set-up first
+        probed = setups.probe(checkout=a.checkout)
+        wrong = setups.problems(a.setup, probed)
+        print("[%s] setup %s: %s" % (a.setup, a.setup, setups.say(probed)), flush=True)
+        for line in wrong:
+            print("[%s] NOT %s: %s" % (a.setup, a.setup.upper(), line), flush=True)
+        if wrong:
+            return 2
     if a.list:
         for m in mods:
             t, parts, where = tiers.of_module(m, table)
@@ -209,11 +256,15 @@ def main(argv=None):
     jobs = []
     for m in mods:
         t, parts, _ = tiers.of_module(m, table)
-        if t not in takes:
+        if t not in takes and m not in a.scripts:       # a script named runs whatever the tier
             rec["left_out"].append({"name": m.name, "tier": t})
             continue
         jobs += [(m, t, parts, c) for c in range(a.copies)]
     watch_each = a.jobs == 1
+    laid = _first_start(Path(a.checkout), a.python)
+    if laid:
+        print("%slaid as at the studio's first start: %d faces (%s)" % (tag, laid, ", ".join(FIRST_START)), flush=True)
+    rec["first_start"] = laid
     before = checkoutguard.snapshot(Path(a.checkout))
     lock = threading.Lock()
     done = []

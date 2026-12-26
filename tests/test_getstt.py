@@ -337,7 +337,10 @@ class NormalParseh(unittest.TestCase):
                     ROOT / "lib" / "ct2worker.py",
                     # a0.8.7: the Arabic vocaliser, loaded only by the analyzers' program (lib/analyzerworker.py) in
                     # its own environment, never by the server
-                    ROOT / "lib" / "vocaliser_rawi.py"}
+                    ROOT / "lib" / "vocaliser_rawi.py",
+                    # a0.8.7: the light sentence model's worker, a child of lib/glossmodelsent.py (subprocess.Popen),
+                    # in which onnxruntime is imported; never the server
+                    ROOT / "lib" / "glossmodelsentworker.py"}
         files = [ROOT / "serve.py"] + [p for d in ("lib", "youtube/lib", "markdown", "html-guide/engine")
                                        for p in sorted((ROOT / d).rglob("*.py"))]
         self.assertGreater(len(files), 100, "the scan found the server's modules")
@@ -1135,8 +1138,24 @@ class Keeping(Tree):
 # --------------------------------------------------------- git, and the folders
 @unittest.skipUnless(shutil.which("git"), "no git here")
 class GitIgnoresIt(unittest.TestCase):
+    # The rules are asked of a throwaway repository that holds the checkout's own .gitignore files: in a copy laid
+    # with stt/ linked in (the full set-up), git answers "beyond a symbolic link" for every path under it
+    @classmethod
+    def setUpClass(cls):
+        cls.repo = tempfile.mkdtemp(prefix="gitignores-")
+        subprocess.run(["git", "init", "-q", cls.repo], check=True, capture_output=True)
+        names = subprocess.run(["git", "ls-files", "-z", ".gitignore", "*/.gitignore"], cwd=str(ROOT), check=True,
+                               capture_output=True, text=True).stdout.split("\0")
+        for name in filter(None, names):
+            os.makedirs(os.path.join(cls.repo, os.path.dirname(name)), exist_ok=True)
+            shutil.copy(str(ROOT / name), os.path.join(cls.repo, name))
+
+    @classmethod
+    def tearDownClass(cls):
+        shutil.rmtree(cls.repo, True)
+
     def ignored(self, path):
-        return subprocess.run(["git", "check-ignore", "-q", path], cwd=str(ROOT),
+        return subprocess.run(["git", "check-ignore", "-q", "--no-index", path], cwd=self.repo,
                               capture_output=True).returncode == 0
 
     def test_the_program_the_models_and_the_temporary_audio_are_ignored(self):

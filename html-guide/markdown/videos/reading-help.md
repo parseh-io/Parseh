@@ -52,6 +52,9 @@ together, *stehen → aufstehen*. A word the dictionary does not have says
 what it tried (*not found (tried …)*), and a word found by another road
 says which (*found …*): so you can tell “not in the dictionary” from “the
 dictionary was never asked”. The source and its licence close the block.
+**Open in the Dictionary** under a word opens it in Parseh's Dictionary with its
+caption, so it can tell which word it is: a new tab on a computer, a sheet over
+the video in the app, the video paused where it was.
 
 **a machine's reading of the caption — not a gloss.** The model translates
 the **whole caption** holding the phrase, never the phrase alone — a

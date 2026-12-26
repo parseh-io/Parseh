@@ -123,22 +123,41 @@ def installed(code, gloss, variety=None):
     lname = getattr(L, "variety_name", None) if variety else None
     pair = "%s → %s" % (lname or L.name, G.name)
     can = "dictionary" in names
+    import glossquality
+    # the own dictionaries every measure was made with (glossquality.own_missing), named first among what is not
+    # installed, each with the door it is fetched at (the pages make the name that link)
+    own = _own_missing(L.code, gloss) if can else []
     if can:
         say = "For %s Parseh has %s." % (pair, _join(have))
-        if missing:
-            say += " Not installed: %s." % _join(missing)
+        if own or missing:
+            say += " Not installed: %s." % _join([m["name"] for m in own] + missing)
+        if own and any("dictionary" in r["parts"] for r in glossquality.of_pair(L.code, gloss, variety)):
+            say += " What was measured was measured with %s." % _join([m["name"] for m in own])
         say += _counts_line(code, gloss)
     else:
         say = "For %s no dictionary is installed, so Parseh cannot gloss it yet." % pair
     # what was measured (lib/glossquality.json, part D): said only where a row exists; the default way from it
-    import glossquality
     row = glossquality.reached(L.code, gloss, names, variety) if can else None
     return {"can": can, "levels": names, "have": _join(have), "missing": _join(missing), "say": say,
-            "pair": pair, "json": j,
+            "pair": pair, "json": j, "own_missing": own,
             "measured": glossquality.said(row, _LEVEL_WORDS),
             "measures": [dict(r, said=glossquality.said(r, _LEVEL_WORDS))
                          for r in glossquality.of_pair(L.code, gloss, variety)],
             "way": glossquality.way(L.code, gloss, names, variety) if can else "llm"}
+
+
+def _own_missing(code, gloss):
+    """The own dictionaries of the pair not installed (glossquality.own_missing), each by the registry's names and
+    the door it is fetched at: Reading help, at the language's card.
+    -> [{"code", "name": "the French dictionary in French", "href": "/settings/reading-help/#lang-fr"}]"""
+    import glossquality
+    import languages
+    out = []
+    for c in glossquality.own_missing(code, gloss):
+        name = languages.get_or_default(c).name
+        out.append({"code": c, "name": "the %s dictionary in %s" % (name, name),
+                    "href": "/settings/reading-help/#lang-%s" % c})
+    return out
 
 
 SIZE_WORDS = {"small": "small", "medium": "medium", "large": "large", "own": "a file of your own"}
@@ -242,19 +261,25 @@ def _words(units):
 
 
 # THE PACE IS KEPT (a0.8.7, part C): Settings says the time a page takes on THIS computer with what is installed, so
-# the newest measure per signature (pair and set of parts) is written to config/glosspace.json (PACE_STORE: a module
-# constant, so tests/test_harness_stores asks every harness to point it at its tree, and a unit module that glosses
-# points it too); never synced (it says this computer's speed).  The estimate still measures afresh past
+# the newest measure per signature (pair and set of parts) is written to config/glosspace.json; never synced (it says
+# this computer's speed).  WHERE: beside prefs.STORE (one store root, which every harness already points), unless
+# PACE_STORE is assigned.  063bcbb4 made it a constant of the tree's root because a unit module that glosses in
+# process (test_glossdoubt) points no prefs.STORE and so wrote the checkout's config/: those modules assign PACE_STORE,
+# and an assigned PACE_STORE still wins.  The constant alone let a harness that points prefs.STORE and not PACE_STORE
+# (the ones inside tests/gloss_llm_book.mjs and analysis_drive.mjs) write the checkout's config/glosspace.json.  The estimate still measures afresh past
 # PACE_FRESH; Settings shows the kept measure, however old, with its date.
 PACE_MAX = 200                  # signatures kept: the newest
 PACE_FORMAT = 1                 # config/glosspace.json's number (lib/version.py, parseh-glosspace)
 
 
-PACE_STORE = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "config", "glosspace.json")
+PACE_STORE = None               # assigned: the pace file; None: glosspace.json beside prefs.STORE
 
 
 def _pace_file():
-    return PACE_STORE
+    if PACE_STORE:
+        return PACE_STORE
+    import prefs
+    return os.path.join(os.path.dirname(prefs.STORE), "glosspace.json")
 
 
 def _pace_read():

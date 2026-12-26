@@ -3,8 +3,8 @@
 super simple to implement and extremely important for the functionality of this update"; docs/glossing.md "The
 review by an AI assistant").
 
-    glossreview.select(surface, where, share=None, count=None) -> {"chunks": [...], "glossed", "doubtful", "tokens"}
-    glossreview.prepare(surface, where, share=None, count=None, replace=False) -> {"folder", "chunks", "tokens", ...}
+    glossreview.select(surface, where, share=None, count=None, part=None) -> {"chunks", "glossed", "doubtful", "tokens"}
+    glossreview.prepare(surface, where, share=None, count=None, replace=False, part=None) -> {"folder", "chunks", ...}
     glossreview.take(surface, where) -> {"changed": [...], "kept": [...], "dropped": [...]}
     glossreview.take_back(surface, where, n) -> {"ok", "line"}
     glossreview.state(surface, where) -> {"folder", "asked", "waiting", "applied": [...]}
@@ -22,6 +22,13 @@ four more that only the review reads (the two translations give it different wor
 chunks; the line is the dictionary's alone; a meaning from the written entries).  Ranked by the reasons' weight and
 then the weakest share first; a chunk reviewed already (kept or changed) is never offered again.  The budget is a
 share of the text's glossed chunks or a count; never the whole text.
+
+A PART (a0.8.7, the owner 2026-12-26: "focus on part of the book instead of reviewing it all"): `part` is
+{"first", "last", "said"?}, the stretch "gloss a stretch" takes -- a book's chunks and a video's captions as
+glossjob numbers them, a text's sentences counted from 0 -- and everything is counted INSIDE it: the chunks glossed,
+the doubtful, the budget's share, the tokens.  None: the whole text.  The folder is one per text: while a review of
+one part is asked and not all taken in, another part is refused, in words (take its answers in, or remove the folder,
+first); REVIEW.md says which part was asked.
 
 THE FOLDER Parseh hands over (Parseh never launches the agent: the a0.4.2 rule): REVIEW.md (what to do, the pair, the
 text's names), chunks.jsonl (one compact line per chunk asked), answers.jsonl (empty: the agent's), skill/SKILL.md
@@ -132,23 +139,48 @@ def language(surface, where):
     return glossjob.language_of(surface, where)
 
 
-def units(surface, where):
+def _part(part):
+    """-> (first, last, said) of a part, or None for the whole text; Refused for one that is not a stretch."""
+    if part is None:
+        return None
+    if not isinstance(part, dict):
+        raise Refused("a part is a stretch: its first and its last")
+    a, b = part.get("first"), part.get("last")
+    for v in (a, b):
+        if not isinstance(v, int) or isinstance(v, bool) or v < 0:
+            raise Refused("a part's first and last are whole numbers")
+    if b < a:
+        raise Refused("a part ends after it starts")
+    said = part.get("said")
+    return a, b, (str(said).strip()[:120] if isinstance(said, str) and said.strip() else "")
+
+
+def units(surface, where, part=None):
     """The text as units: [{"key", "address", "chunks": [{"j", "fa", "vals", "glossable", "n"?}], "sentence"}], and
     the records by chunk address "<key>#<j>" (the stored chunk record: {"fa", "en"?, "evidence": {"en": {...}},
     "words"}), and the names: -> (units, records, names)."""
+    p = _part(part)
     if surface == "text":
-        return _text_units(where)
+        return _text_units(where, p)
     if surface == "entry":
-        return _entry_units(where)
+        return _entry_units(where, p)
     if surface not in SURFACES:
         raise Refused("no surface %r" % surface)
     import glossland
     first, last = glossjob.whole(surface, where)
+    if p:                                   # the stretch, inside the whole
+        first, last = max(first, p[0]), min(last, p[1])
+        if last < first:
+            raise Refused("that part is outside this %s" % surface)
     ctx, us = glossland._units(surface, where, first, last)
     out = []
     for u in us:
+        # a part's sentences are whole (the context the assistant reads), but only its own chunks are counted and
+        # offered: a book's chunk is inside by its number; a video's caption is a unit of its own
         chunks = [{"j": c["j"], "fa": c["fa"], "vals": dict(c["vals"]), "glossable": c.get("glossable", True),
-                   "n": c.get("n")} for c in u["chunks"]]
+                   "n": c.get("n"),
+                   "inside": not p or surface != "book" or not isinstance(c.get("n"), int) or p[0] <= c["n"] <= p[1]}
+                  for c in u["chunks"]]
         out.append({"key": u["key"], "address": {"at": u["at"]} if surface == "book" else
                     {"i": u["i"], "start": u["start"]}, "chunks": chunks,
                     "sentence": ctx["L"].word_sep.join(c["fa"] for c in u["chunks"]), "first": chunks[0].get("n"),
@@ -158,19 +190,25 @@ def units(surface, where):
     return out, dict(doc.get("chunks") or {}), names
 
 
-def _text_units(where):
+def _text_units(where, p=None):
     import texts
     t = texts.read_text(*_text_where(where))
     if t is None:
         raise Refused("no such text")
-    return _store_units(texts.code_of(t["code"], t.get("variety")), t["gloss"], texts.text_sentences(t))
+    return _store_units(texts.code_of(t["code"], t.get("variety")), t["gloss"], _in_part(texts.text_sentences(t), p))
 
 
-def _entry_units(where):
+def _in_part(pairs, p):
+    """A stored surface's sentences, counted from 0, inside a part (its sentences alone); all of them without one."""
+    return [x for k, x in enumerate(pairs) if not p or p[0] <= k <= p[1]]
+
+
+def _entry_units(where, p=None):
+    """An entry's part is a stretch of its sentences as its texts are glossed, counted from 0, as a short text's."""
     import texts
     code, gloss, sentences = _entry_sentences(where)
     c = texts.code_of(code)
-    return _store_units(c, gloss, [(texts.sentence_hash(c, gloss, s), s) for s in sentences])
+    return _store_units(c, gloss, _in_part([(texts.sentence_hash(c, gloss, s), s) for s in sentences], p))
 
 
 def _store_of(surface, where):
@@ -253,6 +291,8 @@ def candidates(surface, where, us=None, recs=None):
     live, glossed = [], 0
     for u in us:
         for ch in u["chunks"]:
+            if not ch.get("inside", True):          # a part's sentence's chunk outside the part
+                continue
             if ch["vals"].get("en", "").strip():
                 glossed += 1
             addr = "%s#%s" % (u["key"], ch["j"])
@@ -278,6 +318,31 @@ def candidates(surface, where, us=None, recs=None):
     return out, glossed
 
 
+def line_said(surface, where, us=None, recs=None, part=None):
+    """WHY NOTHING MAY BE MARKED (a0.8.7): the old line records no doubt, so where a text was glossed on it the review
+    has nothing to read and the quiet mark nothing to draw -> {"recorded": the chunks whose doubt the joint line kept,
+    "pair_joint": the pair's row has the joint line at all (lib/glosspairs.json; a pair kept on the old line by measure
+    has not), "pair_key": "<code>-<gloss>", the id of its card in Settings -> Reading help}."""
+    if us is None:
+        us, recs, _names = units(surface, where, part)
+    n = 0
+    for u in us:
+        for ch in u["chunks"]:
+            if not ch.get("inside", True):
+                continue
+            rec = recs.get("%s#%s" % (u["key"], ch["j"]))
+            doubt = (((rec or {}).get("evidence") or {}).get("en") or {}).get("doubt")
+            if isinstance(doubt, dict) and doubt.get("joint") == "whole":
+                n += 1
+    code, gloss, _variety = language(surface, where)
+    try:
+        import glossing
+        joint = bool((glossing._pair_rows().get("%s-%s" % (code, gloss)) or {}).get("joint"))
+    except Exception:                   # noqa: BLE001  no answer: said as a pair kept on the old line
+        joint = False
+    return {"recorded": n, "pair_joint": joint, "pair_key": "%s-%s" % (code, gloss)}
+
+
 def _budget(glossed, doubtful, share=None, count=None):
     if count is not None:
         if isinstance(count, bool) or not isinstance(count, int) or count < 1:
@@ -291,17 +356,18 @@ def _budget(glossed, doubtful, share=None, count=None):
     return max(0, min(n, doubtful, COUNT_MOST))
 
 
-def select(surface, where, share=None, count=None):
+def select(surface, where, share=None, count=None, part=None):
     """The chunks worth an AI assistant's look, within the budget -> {"chunks": [candidate], "glossed", "doubtful",
-    "tokens": about how many an agent reads}.  `tokens` counts the lines as prepare writes them."""
-    us, recs, names = units(surface, where)
+    "tokens": about how many an agent reads}.  `tokens` counts the lines as prepare writes them.  With a part, all of
+    it is the part's: its glossed chunks, its doubtful, the share of it, its tokens."""
+    us, recs, names = units(surface, where, part)
     cands, glossed = candidates(surface, where, us, recs)
     n = _budget(glossed, len(cands), share, count)
     chosen = cands[:n]
     code, gloss, variety = language(surface, where)
     lines = [_line(surface, us, recs, c, code, gloss, variety, "r%d" % (k + 1)) for k, c in enumerate(chosen)]
     return {"chunks": chosen, "lines": lines, "glossed": glossed, "doubtful": len(cands),
-            "tokens": tokens(lines, _review_md(surface, where, code, gloss, variety, names, len(lines))),
+            "tokens": tokens(lines, _review_md(surface, where, code, gloss, variety, names, len(lines), part)),
             "names": names}
 
 
@@ -488,6 +554,7 @@ def _write_state(surface, where, st):
 
 
 WHAT = {"book": "a book", "video": "a video", "text": "a short text", "entry": "a dictionary entry"}
+NOUN = {"book": "book", "video": "video", "text": "text", "entry": "entry"}
 
 
 def request(surface, where, code, gloss, variety):
@@ -512,7 +579,18 @@ def remove(surface, where):
     return {"ok": True}
 
 
-def _review_md(surface, where, code, gloss, variety, names, n):
+def part_said(surface, part):
+    """A part in words, for REVIEW.md and the page: the page's own words where it sent them."""
+    p = _part(part)
+    if not p:
+        return "the whole %s" % NOUN[surface]
+    what = {"book": ("chunk", "chunks"), "video": ("caption", "captions")}.get(surface, ("sentence", "sentences"))
+    n = "%s %d" % (what[0], p[0] + (surface in STORED)) if p[0] == p[1] else \
+        "%s %d to %d" % (what[1], p[0] + (surface in STORED), p[1] + (surface in STORED))
+    return "%s (%s)" % (p[2], n) if p[2] else n
+
+
+def _review_md(surface, where, code, gloss, variety, names, n, part=None):
     L, G = languages.get_or_default(code), languages.get_or_default(gloss)
     import skills
     try:
@@ -524,6 +602,8 @@ def _review_md(surface, where, code, gloss, variety, names, n):
     lines = [head, "", "# Review of the doubtful passages of %s" % WHAT[surface], "",
              "Language: %s (%s), glossed in %s (%s)%s." % (L.name, code, G.name, gloss,
                                                           ", variety %s" % variety if variety else ""),
+             "Part of the %s asked: %s." % (NOUN[surface],
+                                            part_said(surface, part)),
              "Passages to review: %d, in chunks.jsonl, one JSON object a line." % n,
              "Follow skill/SKILL.md. Write your answers into answers.jsonl, one JSON object a line, then say so to "
              "the person: they take the answers in from Parseh's page.", ""]
@@ -560,13 +640,26 @@ def _waiting(surface, where):
     return n
 
 
-def prepare(surface, where, share=None, count=None, replace=False):
+def _same_part(a, b):
+    pa, pb = _part(a), _part(b)
+    return (pa and pa[:2]) == (pb and pb[:2])
+
+
+def prepare(surface, where, share=None, count=None, replace=False, part=None):
     """Write the folder for the chunks select() chooses -> {"folder", "chunks", "glossed", "doubtful", "tokens"}.
-    Answers in the folder not taken in yet are not thrown away unless `replace`."""
+    Answers in the folder not taken in yet are not thrown away unless `replace`.  ANOTHER PART while one is asked and
+    not all taken in is refused, `replace` or not: the assistant may be writing that one's answers now."""
+    st0 = _read_state(surface, where)
+    open_ = [i for i in (st0.get("asked") or {}) if i not in set(st0.get("taken") or ())]
+    if open_ and os.path.isdir(folder_of(surface, where)) and not _same_part(st0.get("part"), part):
+        raise Refused("the folder holds a review of %s still open (%d passage%s asked): take its answers in, or "
+                      "remove the folder, before preparing %s" % (
+                          part_said(surface, st0.get("part")), len(open_), "" if len(open_) == 1 else "s",
+                          part_said(surface, part)))
     if not replace and _waiting(surface, where):
         raise Refused("the folder holds answers not taken in yet: take them in first, or prepare it again anyway")
     code, gloss, variety = language(surface, where)
-    got = select(surface, where, share, count)
+    got = select(surface, where, share, count, part)
     if not got["lines"]:
         raise Refused("nothing here is doubtful enough to review: every passage Parseh was unsure of has been "
                       "reviewed, or none was" if got["doubtful"] == 0 else "nothing to review")
@@ -577,7 +670,7 @@ def prepare(surface, where, share=None, count=None, replace=False):
             if os.path.isfile(p):
                 os.remove(p)
     os.makedirs(os.path.join(d, "skill"), exist_ok=True)
-    md = _review_md(surface, where, code, gloss, variety, got["names"], len(got["lines"]))
+    md = _review_md(surface, where, code, gloss, variety, got["names"], len(got["lines"]), part)
     with open(os.path.join(d, "REVIEW.md"), "w", encoding="utf-8") as f:
         f.write(md)
     with open(os.path.join(d, "chunks.jsonl"), "w", encoding="utf-8") as f:
@@ -588,13 +681,13 @@ def prepare(surface, where, share=None, count=None, replace=False):
     with open(os.path.join(d, "skill", "SKILL.md"), "w", encoding="utf-8") as f:
         f.write(_skill_text())
     st = _read_state(surface, where)
-    st.update(surface=surface, where=where, code=code, gloss=gloss, made=time.time(), taken=[],
+    st.update(surface=surface, where=where, code=code, gloss=gloss, made=time.time(), taken=[], part=part,
               asked={l["id"]: {"addr": c["addr"], "key": c["unit"]["key"], "j": c["chunk"]["j"], "fa": c["chunk"]["fa"],
                                "now": dict(c["chunk"]["vals"]), "why": [k for k, _w in c["why"]]}
                      for l, c in zip(got["lines"], got["chunks"])})
     _write_state(surface, where, st)
     return {"ok": True, "folder": d, "chunks": len(got["lines"]), "glossed": got["glossed"],
-            "doubtful": got["doubtful"], "tokens": got["tokens"]}
+            "doubtful": got["doubtful"], "tokens": got["tokens"], "part": part_said(surface, part)}
 
 
 # ------------------------------------------------------------------------------------------- the way back
@@ -920,6 +1013,7 @@ def state(surface, where):
         line = None
     return {"ok": True, "folder": d if os.path.isdir(d) else None, "request": line,
             "asked": len(st.get("asked") or {}),
+            "asked_part": part_said(surface, st.get("part")) if st.get("asked") else None,
             "waiting": _waiting(surface, where) if st.get("asked") else 0,
             "applied": [_shown(x) for x in st.get("applied") or ()]}
 

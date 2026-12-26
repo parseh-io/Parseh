@@ -265,6 +265,9 @@ ROUTES = {
     "/settings/api/forget": ("network.forget",),
     "/settings/api/mobile-data": ("network.mobile",),
     "/settings/api/tasks/state": READ,
+    # Glossing by Parseh on Reading help (a0.8.7, part C): a GET that writes nothing -- each pair's steps, their sizes,
+    # which are installed (on a device, which paired computer has them); installing goes through each step's own door
+    "/settings/api/glossing": READ,
     "/settings/api/tasks/act": ("tasks.act",),
     # Settings -> Devices (a0.7.0): pairing, the partners, this install's name -- every one the computer's alone
     "/settings/api/devices/state": ("sync.devices",),

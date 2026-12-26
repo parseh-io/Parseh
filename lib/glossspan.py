@@ -969,14 +969,9 @@ def _span_accept(gloss, words, mine, j, lo, hi, claimed, translation, tspans, tw
     if composed and NEGATION.search(composed) and not NEGATION.search(text):
         WHY_NO_SPAN["a negation not in the span"] += 1
         return None                     # Non penso: never "think"
-    sub = next((x for x in SUB_WORDS.get(gloss, ()) if composed.casefold().startswith(x + " ")), None) \
-        if composed else None
-    if sub:                             # Kapıyı açarken: never "you open the door" (a clause translated alone)
-        say = CARRY_KEYS.get(gloss, {}).get(sub, {sub}) | {sub}
-        if not any(" ".join(t.casefold() for t in tw[k:min(k + len(x.split()), hi + 1)]) == x
-                   for x in say for k in range(lo, hi + 1)):
-            WHY_NO_SPAN["a subordinator not in the span"] += 1
-            return None                 # "When" outside it: the clause alone chose its own subject
+    if not _says_sub(gloss, composed, [t.casefold() for t in tw[lo:hi + 1]]):
+        WHY_NO_SPAN["a subordinator not in the span"] += 1     # Kapıyı açarken: never "you open the door" (a
+        return None                     # clause translated alone); "When" outside it: the clause alone chose its subject
     if composed and len(text.split()) * 2 < len(composed.split()):
         WHY_NO_SPAN["much shorter"] += 1
         return None                     # the span says much less than the chunk's words
