@@ -108,8 +108,8 @@ const PARTS = (Deno.env.get('MOBILE_PARTS') || 'shelf,reader,touch,prefs,video,s
 const td = new TextDecoder();
 let passed = 0;
 const assert = (v, m) => { if (!v) throw Error('FAIL: ' + m); passed++; console.log('  ok', m); };
-// a wait's outcome as a check: true when it came, false (its reason printed) when it timed out
-const held = (p) => p.then(() => true, e => { console.log('    ' + String((e && e.message) || e).split('\n')[0]); return false; });
+// a wait's outcome as a check (came: not "held", which partOffline declares for itself): true when it came, false (its reason printed) when it timed out
+const came = (p) => p.then(() => true, e => { console.log('    ' + String((e && e.message) || e).split('\n')[0]); return false; });
 const eq = (got, want, m) => assert(JSON.stringify(got) === JSON.stringify(want),
   m + (JSON.stringify(got) === JSON.stringify(want) ? '' : ': got ' + JSON.stringify(got) + ' want ' + JSON.stringify(want)));
 const near = (a, b, tol = 2) => Math.abs(a - b) <= tol;
@@ -2865,7 +2865,7 @@ async function partOffline() {
   // than passing over "what is already there" and reporting success.
   await page.locator('.kp-row input').first().check();
   await page.locator('.kp-go').click();
-  assert(await held(until(page, async (d) => {
+  assert(await came(until(page, async (d) => {
     const r = await caches.match(d.url, {ignoreVary: true});
     if (!r) return false;
     const b = new Uint8Array(await r.arrayBuffer());
@@ -4020,7 +4020,7 @@ async function partBackground() {
       }
       assert(await cancel(page, 'text'), 'the text\'s download was there to cancel, as on its notification');
       goHub();
-      assert(await held(toasted(page, TITLE + ': stopped from the notification — nothing of it had come yet')), 'Cancel on the text\'s notification before a byte had come: "' + TITLE +
+      assert(await came(toasted(page, TITLE + ': stopped from the notification — nothing of it had come yet')), 'Cancel on the text\'s notification before a byte had come: "' + TITLE +
              ': stopped from the notification — nothing of it had come yet"');
       await page.waitForFunction(() => !(document.querySelector('.kp-keep') || {}).disabled);
       eq([(await button(page)).startsWith('Keep on this phone'), await entry(page), (await downloads(page)).length,
@@ -4040,7 +4040,7 @@ async function partBackground() {
       const had = await midway(page, 'rec');
       await cancel(page, 'rec');
       goHub();
-      assert(await held(toasted(page, TITLE + ': stopped from the notification — what had come is on this phone')), 'Cancel on the recordings\' notification with ' + had + ' bytes of it come: "' + TITLE +
+      assert(await came(toasted(page, TITLE + ': stopped from the notification — what had come is on this phone')), 'Cancel on the recordings\' notification with ' + had + ' bytes of it come: "' + TITLE +
              ': stopped from the notification — what had come is on this phone"');
       const e = await entry(page);
       eq([!!e, await inCache(page, 'parseh-kept-' + HERE, HERE) > 0, await inCache(page, 'parseh-kept-' + HERE, BIG_URL)],
@@ -4065,7 +4065,7 @@ async function partBackground() {
       let gone = false;
       try {
         await press(page);
-        gone = await held(toasted(page, TITLE + ': 1 of its files is no longer on the computer'));
+        gone = await came(toasted(page, TITLE + ': 1 of its files is no longer on the computer'));
       } finally {
         await Deno.rename(AUDIO + 'slow.wav.away', AUDIO + 'slow.wav');
       }
@@ -4088,7 +4088,7 @@ async function partBackground() {
       await sheet(page);
       await pick(page, [BIG]);
       await press(page);
-      assert(await held(toasted(page, TITLE + ': no room on this phone for 1 of its files')), 'a recording the phone has no room for: "' + TITLE + ': no room on this phone for 1 of its files"');
+      assert(await came(toasted(page, TITLE + ': no room on this phone for 1 of its files')), 'a recording the phone has no room for: "' + TITLE + ': no room on this phone for 1 of its files"');
       await page.waitForFunction(() => !(document.querySelector('.kp-keep') || {}).disabled);
       eq([!!(await entry(page)), await inCache(page, 'parseh-kept-' + HERE, HERE) > 0,
           await inCache(page, 'parseh-kept-' + HERE, BIG_URL)], [true, true, -1],
@@ -4117,7 +4117,7 @@ async function partBackground() {
              'with the browser reporting 300 MB, the sheet says so before anything is fetched: "' + room + '"');
       eq(await page.textContent('.kp-go'), 'Keep it anyway', 'and the press then reads Keep it anyway');
       await page.locator('.kp-go').click();
-      assert(await held(toasted(page, TITLE + ' is on this phone now', 180000)), 'pressed anyway, it goes ahead and arrives');
+      assert(await came(toasted(page, TITLE + ' is on this phone now', 180000)), 'pressed anyway, it goes ahead and arrives');
       await ctx.close();
     }
 
@@ -4232,7 +4232,7 @@ async function partBackground() {
       await sheet(page);
       await pick(page, ['part1.mp3']);
       await press(page);
-      assert(await held(toastedSaying(page, REFUSED, 20000)), 'the browser refuses the background download: "' + REFUSED + '"');
+      assert(await came(toastedSaying(page, REFUSED, 20000)), 'the browser refuses the background download: "' + REFUSED + '"');
       await page.waitForFunction(() => !(document.querySelector('.kp-keep') || {}).disabled);
       eq([await entry(page), (await downloads(page)).length, (await button(page)).startsWith('Keep on this phone')],
          [null, 0, true], 'and nothing is fetched or written down');
@@ -4287,7 +4287,7 @@ async function partBackground() {
         }
         await press(b);
       } finally { goHub(); }
-      assert(await held(toasted(b, TITLE + ' was already coming onto this phone — change what is kept once it is in', 120000)), 'the second tab took up the keep already coming and said so: "' + TITLE +
+      assert(await came(toasted(b, TITLE + ' was already coming onto this phone — change what is kept once it is in', 120000)), 'the second tab took up the keep already coming and said so: "' + TITLE +
              ' was already coming onto this phone — change what is kept once it is in"');
       const e = await entry(b);
       eq([e && e.media.includes(BOOK + 'audio/part1.mp3'), e && e.media.includes(BOOK + 'audio/slow.wav'),
@@ -4527,7 +4527,7 @@ async function partApp() {
   // slot says `stay`, so the line does not go out at the very moment it is
   // ready -- everywhere else it does, but here it would be answering the
   // waiting with nothing.
-  assert(await held(page.waitForFunction(() => {
+  assert(await came(page.waitForFunction(() => {
     const s = document.querySelector('[data-parseh-warm]');
     return s && !s.hidden && /^Ready:/.test(s.textContent || '');
   }, null, {timeout: 180000})), 'the install page, which asks him to stay until the app is ready, says when it is');
