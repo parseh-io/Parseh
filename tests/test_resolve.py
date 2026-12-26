@@ -1866,3 +1866,34 @@ class AFormCleanedAtItsEdges(Own):
     def test_kept(self):
         self.assertEqual(self.heads("fr", "ba'"), [])
         self.assertEqual(self.heads("fr", "l'"), ["l'"])
+
+
+class AnAbbreviationsPlural(Own):
+    """M35 (round four, point 1c; the read of the page, seed 1234: cds lost CD): where nothing else answers, a form
+    whose stem before the language's plural ending of an abbreviation (rules' abbrev_plural: -s), written in
+    capitals, is an all-capital abbreviation's headword (cds: CD, dvds: DVD) is answered by it; a stem of one
+    letter, or a headword not all capitals, never."""
+
+    def setUp(self):
+        super().setUp()
+        import analyzer
+        p = mock.patch.object(analyzer, "available", return_value=False)
+        p.start()
+        self.addCleanup(p.stop)
+        resolve._LEMMAS.clear()
+        w = owndict.Writer(owndict.path_for("es.wiktionary"), "es")
+        for word, pos in (("CD", "abbrev"), ("DVD", "abbrev"), ("A", "abbrev"), ("Kd", "abbrev")):
+            w.add({"word": word, "pos": pos, "senses": [sense("Sentido.")]})
+        w.close({"name": "Spanish Wiktionary", "rules": "3", "language": "es"})
+
+    def heads(self, form):
+        with mock.patch.object(resolve, "_engine", return_value=[]):
+            return [c["headword"] for c in resolve.find("es", form, sources=["es.wiktionary"])]
+
+    def test_the_plural(self):
+        self.assertEqual(self.heads("cds"), ["CD"])
+        self.assertEqual(self.heads("DVDs"), ["DVD"])
+
+    def test_never(self):
+        self.assertEqual(self.heads("as"), [])
+        self.assertEqual(self.heads("kds"), [])

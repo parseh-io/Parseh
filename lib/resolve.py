@@ -1263,6 +1263,17 @@ def _find(code, form, *, sources=None, variety=None, analyze=True, forms_too=Fal
                     best[key] = _reduced(code, key, kind, x, c, lemma)
                     if best[key]:
                         break
+        if not best.get(key) and kind == "own" and rules(code).get("abbrev_plural"):
+            # M35: an abbreviation's plural (cds: CD), its stem in capitals an all-capital abbreviation's headword
+            for end in rules(code)["abbrev_plural"]:
+                stem = form[:len(form) - len(end)].upper()
+                if form.lower().endswith(end) and len(stem) >= 2 and stem.isupper():
+                    best[key] = [dict(cd, depth=PEEL, how=[_step("peel", "the plural -%s of %s" % (end, stem))]
+                                      + cd["how"][1:])
+                                 for cd in _written(code, key, kind, x, c, stem, [])
+                                 if cd["headword"] == stem and (_pos_of(kind, c, cd, None) or "").lower() in _ABBREV]
+                    if best[key]:
+                        break
         if not best.get(key) and kind == "own" and engine is not None and rules(code).get("bilingual_compound"):
             best[key] = _compound(code, key, kind, x, c, form, engine)
         if not best.get(key) and kind == "own" and rules(code).get("spoken_step") and \
