@@ -213,15 +213,27 @@ ROW_ON = ("fr", "ca", "it", "de", "tr")
 
 
 def fixture_chunks(code):
-    """Every chunk's text of the language's fixture book (development text in the repository)."""
+    """Every chunk's text of the language's fixture book, mini-<code> (development text in the repository; other
+    books beside it, such as names-<code>, are left out)."""
     import glob
     import re
-    import languages
-    folder = [d for d in glob.glob(os.path.join(FIXTURES, "*", "*")) if os.path.basename(d).endswith("-" + code)]
+    folder = glob.glob(os.path.join(FIXTURES, "*", "mini-" + code))
     out = []
     for f in sorted(glob.glob(os.path.join(folder[0], "*.tex"))) if folder else ():
         out += [c for c in re.findall(r"\\ch\{[^}]*\}\{([^}]*)\}", pathlib.Path(f).read_text(encoding="utf-8")) if c.strip()]
     return out
+
+
+class FixtureBooks(unittest.TestCase):
+    def test_the_fixture_book_whatever_order_the_folders_come_in(self):
+        # glob's order is the file system's: another book beside the language's (names-<code>) must never be read
+        import glob
+        want = {c: fixture_chunks(c) for c in ROW_ON + ("fa",)}
+        real = glob.glob
+        with mock.patch.object(glob, "glob", side_effect=lambda *a, **k: sorted(real(*a, **k), reverse=True)):
+            for c, chunks in want.items():
+                self.assertGreater(len(chunks), 5, c)
+                self.assertEqual(fixture_chunks(c), chunks, c)
 
 
 @unittest.skipUnless(os.path.isdir(CORE_DICT), "no dictionaries at ~/.cache/parseh-a087-core/dict")
