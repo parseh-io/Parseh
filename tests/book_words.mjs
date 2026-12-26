@@ -367,7 +367,7 @@ console.log(await inPage(`
 `));
 
 // the dictionary
-await page.waitForFunction(() => DICT.ready);
+await page.waitForFunction(() => typeof DICT === 'object' && DICT.ready);
 await page.evaluate(() => dictSwitch(DICT, dictBtn, 'dict', true));
 await hoverChunk(24);
 await page.waitForSelector('#cloud .dict .dwd');

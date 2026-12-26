@@ -124,7 +124,7 @@ try {
     [...document.querySelectorAll('#cloud .ddef')].filter(d => !d.hidden)
       .map(d => [...d.childNodes].filter(n => !(n.classList && n.classList.contains('dtr'))).map(n => n.textContent).join('')));
   await page.goto(`http://parseh.test${TMP}/mini-en/reader/index.html`, {waitUntil: 'load'});
-  await page.waitForFunction(() => DICT.ready && MT.ready);
+  await page.waitForFunction(() => typeof DICT === 'object' && DICT.ready && typeof MT === 'object' && MT.ready);
   eq(await page.evaluate(() => [defBtn.hidden, defBtn.disabled, defBtn.classList.contains('on'),
                                 defMtBtn.hidden, defMtBtn.disabled, defMtBtn.textContent]),
      [false, true, false, false, true, 'in italian'],
@@ -207,7 +207,7 @@ try {
                                 defMtBtn.disabled, defMtBtn.classList.contains('on')]),
      [0, true, true], 'off again: no definitions, their translation greyed and still remembered');
   await page.reload({waitUntil: 'load'});
-  await page.waitForFunction(() => DICT.ready && MT.ready);
+  await page.waitForFunction(() => typeof DICT === 'object' && DICT.ready && typeof MT === 'object' && MT.ready);
   eq(await page.evaluate(() => [DICT.on, DICT.defs, DICT.defsMt, defBtn.classList.contains('on'),
                                 defMtBtn.classList.contains('on')]),
      [true, false, true, false, true], 'all three remembered for the book');
@@ -252,7 +252,7 @@ try {
   // verb alone, dashed, for whoever wants exactly that.
   COMPOUND = true;
   await page.reload({waitUntil: 'load'});
-  await page.waitForFunction(() => DICT.ready && MT.ready);
+  await page.waitForFunction(() => typeof DICT === 'object' && DICT.ready && typeof MT === 'object' && MT.ready);
   const cmp = await page.evaluate(async () => {
     // in the page, where the toolbox cannot run: the page's own wait, which throws on its timeout
     const pageUntil = async (f, m) => {
@@ -293,7 +293,7 @@ try {
 
   DEFINES = false;
   await page.reload({waitUntil: 'load'});
-  await page.waitForFunction(() => DICT.ready && MT.ready);
+  await page.waitForFunction(() => typeof DICT === 'object' && DICT.ready && typeof MT === 'object' && MT.ready);
   await page.evaluate(() => { setHover(true); defsSwitch('defs', true); });
   await hover();
   eq(await page.evaluate(() => [defBtn.hidden, defMtBtn.hidden, document.querySelectorAll('#cloud .dsense').length,

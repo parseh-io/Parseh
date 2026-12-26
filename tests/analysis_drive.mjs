@@ -278,7 +278,7 @@ try {
   const panel = async () => {
     await page.goto(`${B}/books/italian/mini-it/reader/`);
     await page.waitForSelector('.pass.p2 .row');
-    await page.waitForFunction(() => DICT.ready);
+    await page.waitForFunction(() => typeof DICT === 'object' && DICT.ready);
     await page.evaluate(() => { DICT.cache.clear(); if (!DICT.on) dictSwitch(DICT, dictBtn, 'dict', true); });
     await page.evaluate(() => { const w = document.querySelector('.p1 .w[data-c="2"]') || document.querySelector('.p1 .w[data-c]');
                                 w.scrollIntoView({block: 'center'}); openCloud(w); });

@@ -85,7 +85,7 @@ try {
         } catch (_) { return route.fulfill({body: '{}', contentType: 'application/json'}); }
       });
       await page.goto(`http://parseh.test${TMP}/mini-en/reader/index.html`, {waitUntil: 'load'});
-      await page.waitForFunction(() => DICT.ready);
+      await page.waitForFunction(() => typeof DICT === 'object' && DICT.ready);
       await page.evaluate(() => { setHover(true); dictSwitch(DICT, dictBtn, 'dict', true); });
       const w = page.locator('.p1 [data-c="0"]');
       if (touch) await w.tap(); else await w.hover();
