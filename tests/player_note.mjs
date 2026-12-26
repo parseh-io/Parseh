@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 import { chromium } from 'npm:playwright-core@1.52.0';
-import { assert, counts, done, eq, failed, sleep } from './lib/check.mjs';
+import { assert, counts, done, eq, failed, fmt, sleep } from './lib/check.mjs';
 import { startServer } from './lib/server.mjs';
+const same = (a, b) => fmt(a) === fmt(b);
 // Run: CHROME_BIN=/path/to/chrome PARSEH_PYTHON=/path/to/python3 deno run --allow-all tests/player_note.mjs
 //      PARSEH_KEEP=1 keeps the temporary tree, to read what was written
 //      NOTE_SHOTS=<dir> saves the form, the cloud and the transcript with ✱ notes on, in the three themes
