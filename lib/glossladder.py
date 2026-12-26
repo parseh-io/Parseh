@@ -190,6 +190,9 @@ def _translator_said(code, gloss, pid):
         p = translators.get(pid)
         name = (p.PROVIDER.get("name") if p else None) or pid
         size = next((r.get("size") for r in translators.rows(a, gloss) if r.get("provider") == pid), None)
+        # not here yet: what fetching it takes, as its own row on this page says it (a total of 417 MB "in all, and 2
+        # more" stood over rows of 540 MB and 1.5 GB)
+        size = size or _plan_size("model", "%s-%s~%s" % (a, gloss, pid))
         return name, size if isinstance(size, (int, float)) and size else None
     except Exception:                   # noqa: BLE001
         return pid, None

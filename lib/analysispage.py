@@ -247,7 +247,7 @@ STYLE = r"""
 .an .lkw .dhit{padding:1px 0}
 .an .lkw .dhit.fits,.an .preview .dhit.fits{padding-inline-start:7px}
 .an .lkw .same{margin:.2rem 0 0;font-size:12.5px}
-.an .lkw .dpos,.an .preview .dpos{color:var(--faint);font-style:italic}
+.an .lkw .dpos,.an .preview .dpos{color:var(--dim);font-style:italic}
 .an .preview{margin-top:8px;padding:8px 10px;border:1px dashed var(--rule);border-radius:8px;font-size:13.5px}
 .an .preview .head{color:var(--dim);font-size:12px;margin-bottom:2px}
 .an .preview .dwd{font-size:15px;margin-bottom:2px}
