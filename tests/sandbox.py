@@ -19,8 +19,11 @@ through tests/sandboxsite/sitecustomize.py on PYTHONPATH, which hands on to the 
 
 NOTHING OUTSIDE THE COMPUTER, AND NO INSTALLER (a0.8.7, after test_settings_risk in a full tree): a release's tests
 download nothing, so a test's stand-in for a downloader must not be the only thing between it and the network.  In
-every process of a sandbox, a socket may connect only to this computer (a loopback address, a Unix socket), and no
-pip is started (`-m pip`, a pip program, ensurepip).  Each refusal is said in plain words to the code that tried
+every process of a sandbox, a socket may connect only to this computer (a loopback address, an address of one of its
+interfaces, a Unix socket), a datagram is sent to it alone (send, sendto, sendmsg: a name lookup or any real datagram leaves by that door;
+a datagram socket's connect sends nothing, and test_sync_door learns its own address so), and no pip that may fetch is started (`-m pip`, a pip program; ensurepip, which installs
+the pip Python carries, and `pip ... --no-index`, which reads only the files it is given, fetch nothing: the sentence
+model's installer, test_sentmodel, makes its environment so from a made-up local download).  Each refusal is said in plain words to the code that tried
 (an OSError, which the downloaders turn into their own error) AND written to <sandbox>/REACHED_OUTSIDE.log, so that a
 product that swallows the error still leaves the test red: the runner fails a module that left a line there.  That
 is what fails closed: the full set-up's installed translator preferences once ordered the real NLLB before the
@@ -260,14 +263,22 @@ _OWN = []
 
 
 def _own_addresses():
-    """This computer's own addresses (a test of the network doors connects to them), read once without the network."""
+    """This computer's own addresses, read once and without the network: its interfaces' (`hostname -I`, which a
+    Linux computer has; a docker bridge and a tailnet address are among them, and the sync calls its own server
+    there, serve.py addresses()) and what its name resolves to.  A test of the network doors connects to them."""
     if not _OWN:
         import socket
+        import subprocess
         got = {"127.0.0.1"}
         try:
             for info in socket.getaddrinfo(socket.gethostname(), None):
-                got.add(info[4][0])
+                got.add(info[4][0].split("%")[0])
         except OSError:
+            pass
+        try:
+            out = subprocess.run(["hostname", "-I"], capture_output=True, text=True, timeout=5).stdout
+            got.update(a.split("%")[0] for a in out.split())
+        except (OSError, subprocess.SubprocessError):
             pass
         _OWN.append(got)
     return _OWN[0]
@@ -297,13 +308,15 @@ def _pip_argv(args):
         argv = [os.fsdecode(a) for a in args]
     except TypeError:
         return ""
+    if "--no-index" in argv:            # pip that may read only the files it is given fetches nothing
+        return ""
     for i, a in enumerate(argv):
         base = os.path.basename(a).lower()
         if base in ("pip", "pip3", "pip.exe", "pip3.exe") or re.fullmatch(r"pip3\.\d+(\.exe)?", base):
             return "a pip program (%s)" % " ".join(argv[:6])
-        if a == "-m" and i + 1 < len(argv) and argv[i + 1] in ("pip", "ensurepip"):
+        if a == "-m" and i + 1 < len(argv) and argv[i + 1] == "pip":
             return "pip (%s)" % " ".join(argv[:8])
-    return ""
+    return ""                           # ensurepip installs the pip Python carries, from no network
 
 
 def _nothing_outside(root):
@@ -319,19 +332,58 @@ def _nothing_outside(root):
             return not _local_host(address[0])
         return False
 
+    def stream(sock):
+        return sock.type & ~(getattr(socket, "SOCK_NONBLOCK", 0) | getattr(socket, "SOCK_CLOEXEC", 0)) != \
+            socket.SOCK_DGRAM
+
     def connect(self, address):
-        if outside(self, address):
+        if stream(self) and outside(self, address):     # a datagram's connect sends nothing: its send is watched
             raise _refuse(root, "a connection to %s:%s, outside this computer" % (address[0], address[1]))
         return real_connect(self, address)
 
     def connect_ex(self, address):
-        if outside(self, address):
+        if stream(self) and outside(self, address):
             _refuse(root, "a connection to %s:%s, outside this computer" % (address[0], address[1]))
             return 101
         return real_connect_ex(self, address)
 
+    real_sendto, real_send, real_sendall = socket.socket.sendto, socket.socket.send, socket.socket.sendall
+
+    def peer(sock):
+        try:
+            return sock.getpeername()
+        except OSError:
+            return None
+
+    def sendto(self, data, *rest):
+        address = rest[-1] if rest else None
+        if outside(self, address):
+            raise _refuse(root, "a datagram to %s:%s, outside this computer" % (address[0], address[1]))
+        return real_sendto(self, data, *rest)
+
+    def send(self, data, *rest):
+        if not stream(self) and outside(self, peer(self)):
+            raise _refuse(root, "a datagram to %s:%s, outside this computer" % peer(self)[:2])
+        return real_send(self, data, *rest)
+
+    def sendall(self, data, *rest):
+        if not stream(self) and outside(self, peer(self)):
+            raise _refuse(root, "a datagram to %s:%s, outside this computer" % peer(self)[:2])
+        return real_sendall(self, data, *rest)
+
+    real_sendmsg = getattr(socket.socket, "sendmsg", None)
+
+    def sendmsg(self, buffers, *rest):
+        address = rest[2] if len(rest) > 2 else (None if stream(self) else peer(self))
+        if address is not None and outside(self, address):
+            raise _refuse(root, "a datagram to %s:%s, outside this computer" % tuple(address[:2]))
+        return real_sendmsg(self, buffers, *rest)
+
     connect._parseh_guard = True
     socket.socket.connect, socket.socket.connect_ex = connect, connect_ex
+    socket.socket.sendto, socket.socket.send, socket.socket.sendall = sendto, send, sendall
+    if real_sendmsg is not None:                # Windows has none
+        socket.socket.sendmsg = sendmsg
     real_init = subprocess.Popen.__init__
 
     def init(self, args, *a, **kw):
