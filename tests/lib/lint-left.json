@@ -14,6 +14,7 @@
  "app_settings": "its own proof runs the checks against broken files and takes their verdicts back (results.splice), which the toolbox's record cannot; and an own until that answers on its timeout",
  "app_takebar": "18 unexplained settle sleeps between gestures, each needing its own thing to wait for, and an own until whose timeout is used as a value: a redesign of its waits",
  "app_words_ui_review": "moved, it was red where its old self is green: the Reset this pair… tap timed out in one form (the page still drawing itself); not mended in a0.8.7",
+ "chatbot_round_trip": "moved (c941de46), red on the PAGE's fault, reported to the coordinator 12-26: on the phone the activity pill's \"Done: Preparing the prompt for a video\" (lib/activity.js:76 FLASH_MS 3 s, fixed at the bottom right :830, taking taps :836) covers the add flow's Next button at (303, 787), so a tap on Next in those 3 s lands on the pill",
  "decks": "moved, it was red where its old self is green: the hub's Decks door never said '0 decks' after the Persian chip in the end-to-end part (serve.py through the launcher); not mended in a0.8.7",
  "gear_reader": "its own reasoned waits: after each load and after a rename (2.2 s) it waits for the person's keys to go to and come back from the computer (/__prefs), a state it cannot read on the page",
  "mobile_pages": "stops and restarts the hub on the SAME port (the phone's pages and service worker keep the origin): the launcher binds a new port each start",
