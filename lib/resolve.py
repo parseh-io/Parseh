@@ -1263,6 +1263,14 @@ def _find(code, form, *, sources=None, variety=None, analyze=True, forms_too=Fal
                     best[key] = _reduced(code, key, kind, x, c, lemma)
                     if best[key]:
                         break
+        if not best.get(key) and kind == "own" and letters is not None:
+            # M36: a form with its accents left off, of a FORM ROW (problemes: problèmes, a form of problème;
+            # sabeis: sabéis; Turkish işığa: ışığa), which the letters' accents of headwords never offer
+            for v, _why in letters.accented_forms(lc, form):
+                best[key] = [dict(cd, depth=PEEL, how=[_step("variant", "accent: %s" % v)] + cd["how"])
+                             for cd in _own_form_rows(code, key, x, c, v, [], set())]
+                if best[key]:
+                    break
         if not best.get(key) and kind == "own" and rules(code).get("abbrev_plural"):
             # M35: an abbreviation's plural (cds: CD), its stem in capitals an all-capital abbreviation's headword
             for end in rules(code)["abbrev_plural"]:

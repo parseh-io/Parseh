@@ -45,7 +45,8 @@
    {"from": "ं", "to": "म्", "before": "deva_labial", "both": true, "why": "the anusvara as the nasal of its stop (लंबा, लम्बा)"}
   ]
  },
- "tr": {
+ "fr": {"accent_forms": true},
+ "tr": {"plain": {"ı": "i", "ş": "s", "ç": "c", "ğ": "g", "ö": "o", "ü": "u"},
   "variants": [
    {"from": "â", "to": "a", "both": true, "why": "the circumflex left off or added (kâğıt, kağıt)"},
    {"from": "î", "to": "i", "both": true, "why": "the circumflex left off or added"},

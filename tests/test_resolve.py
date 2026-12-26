@@ -1897,3 +1897,39 @@ class AnAbbreviationsPlural(Own):
     def test_never(self):
         self.assertEqual(self.heads("as"), [])
         self.assertEqual(self.heads("kds"), [])
+
+
+class AFormRowTypedWithoutItsAccents(Own):
+    """M36 (round four, point 2: the page's "an entry exists" forms sorted against the raw records: numero,
+    problemes, avro, sabeis, işığa, bakalim have no record as typed; the form written with its accents is a form row
+    the source holds): where nothing else answers, a form row of the language's sources whose letters agree once
+    the accents are set aside (lib/letters.py accented_forms; Turkish also ı ş ç ğ ö ü typed i s c g o u) answers by
+    its lemma."""
+
+    def setUp(self):
+        super().setUp()
+        import analyzer
+        import letters
+        p = mock.patch.object(analyzer, "available", return_value=False)
+        p.start()
+        self.addCleanup(p.stop)
+        letters._FORM_INDEX.clear()
+        resolve._LEMMAS.clear()
+        for code, words, forms in (("fr", ("problème",), (("problèmes", "problème"),)),
+                                   ("tr", ("ışık", "bakmak"), (("ışığa", "ışık"), ("bakalım", "bakmak")))):
+            w = owndict.Writer(owndict.path_for("%s.wiktionary" % code), code)
+            for word in words:
+                w.add({"word": word, "pos": "noun" if code == "fr" or word == "ışık" else "verb",
+                       "senses": [sense("Sens.")]})
+            for f, l in forms:
+                w.form(f, l, [])
+            w.close({"name": "Wiktionary", "rules": "3", "language": code})
+
+    def heads(self, code, form):
+        with mock.patch.object(resolve, "_engine", return_value=[]):
+            return [c["headword"] for c in resolve.find(code, form, sources=["%s.wiktionary" % code])]
+
+    def test_the_accents(self):
+        self.assertEqual(self.heads("fr", "problemes"), ["problème"])
+        self.assertEqual(self.heads("tr", "işığa"), ["ışık"])
+        self.assertEqual(self.heads("tr", "bakalim"), ["bakmak"])

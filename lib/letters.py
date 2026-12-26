@@ -319,6 +319,53 @@ def _keeps(word, head, umlaut_after=None):
     return not head[:1].isupper()        # a name keeps its own spelling (Neville, Romeo): never offered
 
 
+_FORM_INDEX = {}
+
+
+def _plain_of(code, word):
+    """_plain, with the letters the language's block names besides ("plain": Turkish ı ş ç ğ typed i s c g)."""
+    extra = _block(code).get("plain") or {}
+    w = _plain(word)
+    return "".join(extra.get(ch, ch) for ch in w) if extra else w
+
+
+def accented_forms(code, word):
+    """M36 (the dict lane, round four): [(form, "accent")]: the FORM ROWS of the language's own sources and of its
+    bilingual dictionary (problèmes, sabéis, avrò, ışığa) whose letters agree with `word` once the accents (and the
+    block's "plain" letters) are set aside, on the same terms as the headwords' (_keeps); where the block names a
+    provider of accents, a "plain" table or "accent_forms" (French: the form rows only, its headwords' accents left
+    out by the forms lane), and no dictionary holds `word` as written."""
+    b = _block(code)
+    if len(word or "") < ACCENT_MIN or not (b.get("provider") == "accents" or b.get("plain") or b.get("accent_forms")):
+        return []
+    srcs = _accent_sources(code)
+    if not srcs or _held(code, srcs, word):
+        return []
+    stamp = _stamp([p for p, _k, _c in srcs])
+    got = _FORM_INDEX.get(code)
+    if got is None or got[0] != stamp:
+        idx = {}
+        for _p, kind, c in srcs:
+            try:
+                for (f,) in c.execute("SELECT DISTINCT form FROM form"):
+                    k = _plain_of(code, f)
+                    if k != (f or "").casefold():
+                        lst = idx.setdefault(k, [])
+                        if f not in lst:
+                            lst.append(f)
+            except Exception:    # noqa: BLE001  a source with no form table
+                continue
+        got = _FORM_INDEX[code] = (stamp, idx)
+    after = b.get("umlaut_after")
+    extra = b.get("plain") or {}
+    out = []
+    for f in got[1].get(_plain_of(code, word), ()):
+        g = "".join(extra.get(ch, ch) for ch in f.casefold())
+        if f != word and _keeps(word, g if extra else f, after) and f not in out:
+            out.append(f)
+    return [(f, "accent") for f in out]
+
+
 def _accented(code, word):
     """[(headword, "accent")] for `word` with its accents set aside, where no dictionary holds `word` as written."""
     if len(word or "") < ACCENT_MIN:
