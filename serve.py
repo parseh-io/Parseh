@@ -5819,7 +5819,7 @@ class Handler(SimpleHTTPRequestHandler):
         def _has_written(c):
             try:
                 import lookupwritten
-                return lookupwritten.available(c)
+                return lookupwritten.available(c, gloss)
             except Exception:           # noqa: BLE001  no written entries: the answer as before
                 return False
         have = lookup.available(code)
@@ -5853,7 +5853,7 @@ class Handler(SimpleHTTPRequestHandler):
             # words at once, {word: [entry]}, with the one credit; shipped data, so asked whatever is installed
             try:
                 import lookupwritten
-                out["written"] = lookupwritten.words(code, body["written"])
+                out["written"] = lookupwritten.words(code, gloss, body["written"])
                 said = body.get("written_said")
                 if isinstance(said, dict) and said and out["written"]:
                     # A ROW SAYS ONLY WHAT IS NEW (the coordinator's order of 12-26): a written meaning the row's
@@ -5982,7 +5982,7 @@ class Handler(SimpleHTTPRequestHandler):
                 # draws them as a block of their own (lib/written.js)
                 try:
                     import lookupwritten
-                    wr = lookupwritten.rows(code, r, text, sentence)
+                    wr = lookupwritten.rows(code, gloss, r, text, sentence)
                     if wr:
                         out["written_rows"] = wr
                         out["written_source"] = lookupwritten.writtensource.credit()
@@ -5994,7 +5994,7 @@ class Handler(SimpleHTTPRequestHandler):
                 try:
                     import lookupwritten
                     sentence = body.get("sentence")
-                    wr = lookupwritten.rows_alone(code, text, sentence if isinstance(sentence, str) else "")
+                    wr = lookupwritten.rows_alone(code, gloss, text, sentence if isinstance(sentence, str) else "")
                     if wr:
                         out["written_rows"] = wr
                         out["written_source"] = lookupwritten.writtensource.credit()

@@ -3,8 +3,7 @@
   "key": "written",
   "format": "written",
   "name": "Written entries (AI model)",
-  "what": "%s words, phrases, compound verbs and idioms explained in English by an AI model, where the dictionaries on the computer lack the meaning",
-  "explained_in": "en",
+  "what": "%s words, phrases, compound verbs and idioms explained by an AI model, where the dictionaries on the computer lack the meaning",
   "credit": {
     "by": "Written for Parseh by an AI model (Claude Sonnet) and checked by a second (Claude Opus), which kept an entry only where it judged it right, adding a meaning the dictionaries on the computer lack, and inventing nothing; some it mended. Not a published dictionary. Example sentences: their collections' licences, credited in Licences.",
     "licence": "GPL-3.0-or-later (part of Parseh)",
@@ -17,5 +16,26 @@
     "globalvoices": "Global Voices",
     "storybooks": "African Storybook",
     "storyweaver": "StoryWeaver"
+  },
+  "placeholders": {
+    "_": "a head's words that stand for any word (someone, something): never looked for in the sentence",
+    "fa": [
+      "کسی",
+      "چیزی",
+      "کسیرا"
+    ],
+    "hi": [
+      "किसी"
+    ],
+    "tr": [
+      "birini",
+      "birine",
+      "bir şey",
+      "birşey"
+    ],
+    "en": [
+      "someone",
+      "something"
+    ]
   }
 }

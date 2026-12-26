@@ -4448,39 +4448,44 @@ class _Builder:
 
     # -- a0.8.7, lane written-use: the written database's entries (RULE_WRITTEN_SENSES)
     def written_table(self):
-        """{folded head: [entry rows]} of the language's written database, read once a build; {} where the rule is
-        off, the pair is not glossed in English, its dictionary is not written in English, or there is no file."""
+        """{folded head: [entry rows]} of the pair's written file (lib/writtensource.py: the file is the whole
+        declaration, its gloss language in its name), read once a build; {} where the rule is off or the pair has no
+        file.  The pack records the file's stamp (has.written: digest, rows), so a larger file shipped later makes
+        the pack behind (wordjobs._written_behind) and the next build takes it in."""
         got = getattr(self, "_written", None)
         if got is not None:
             return got
         self._written = {}
-        if not RULE_WRITTEN_SENSES or self.G.code != "en" or not self.dict_gloss:
+        if not RULE_WRITTEN_SENSES:
             return self._written
         try:
             import writtensource                              # noqa: E402
-            import owndict                                    # noqa: E402
         except Exception:                                     # noqa: BLE001 -- a help, never a fault
             return self._written
-        if not writtensource.path_for(self.L.code):
+        x = writtensource.source(self.L.code, self.G.code)
+        c = writtensource.connection(self.L.code, self.G.code)
+        if not x or c is None:
             return self._written
-        c = writtensource.connection(self.L.code)
+        code = self.L.code.split("-")[0]
         for eid, word, pos in c.execute("SELECT id, word, pos FROM entry ORDER BY id"):
             rows = c.execute("SELECT gloss, labels, gov, id FROM sense WHERE entry_id = ? ORDER BY n", (eid,)).fetchall()
             for gloss, labels, gov, sid in rows:
                 ex = c.execute("SELECT text, ref, trans FROM example WHERE sense_id = ? ORDER BY n LIMIT 1",
                                (sid,)).fetchone()
-                self._written.setdefault(owndict.fold(word, self.L.code), []).append(
-                    {"wid": "%s.written:%d" % (self.L.code, eid), "head": word, "pos": pos or "", "meaning": gloss,
+                self._written.setdefault(writtensource.fold(word, self.L.code), []).append(
+                    {"wid": "%s.%s:%d" % (code, x["key"], eid), "head": word, "pos": pos or "", "meaning": gloss,
                      "note": gov or "", "labels": labels or "[]",
                      "example": json.dumps({"text": ex[0], "ref": ex[1], "trans": ex[2]}, ensure_ascii=False)
                      if ex else ""})
-        self.has["written"] = {"source": writtensource.record().get("name") or "", "entries": c.execute(
-            "SELECT COUNT(*) FROM entry").fetchone()[0]}
+        st = writtensource.stamp(self.L.code, self.G.code) or {}
+        self.has["written"] = {"source": x.get("name") or "", "key": x["key"],
+                               "entries": c.execute("SELECT COUNT(*) FROM entry").fetchone()[0],
+                               "rows": st.get("rows", 0), "digest": st.get("digest", "")}
         return self._written
 
     def written_of(self, w):
-        import owndict                                        # noqa: E402
-        return self.written_table().get(owndict.fold(w.key, self.L.code), []) if self.written_table() else []
+        import writtensource                                  # noqa: E402
+        return self.written_table().get(writtensource.fold(w.key, self.L.code), []) if self.written_table() else []
 
     def written_senses(self, w, named=()):
         """([(line, text)], {line: wid}): the word's written entries as `find` reads a dictionary's lines, numbered
@@ -6615,6 +6620,7 @@ class _Builder:
         rows_register = []
         rows_meaning, rows_entry = [], []
         rows_wentry, rows_wmeaning = [], []
+        self.written_table()             # read once, and its stamp recorded, whatever the words reach
         self.trans_of = {}
         # WHAT THE PACK ENDED UP WITH, not what was installed: a dictionary's example table is there
         # whatever the gloss, a pivot table may be empty, and a topic source may name no word of
