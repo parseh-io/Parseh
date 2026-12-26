@@ -82,7 +82,7 @@ PACK_FORMAT = 3
 # the parse's ezafe is kept apart from a two-word entry and two names (wordezafe), and a unit never holds meanings of
 # two parts of speech (wordsense.units: shop the noun and shop the verb are two cards).  Nothing is taken away: a pack
 # of rules 5 is read as it is, and called behind.
-PACK_RULES = 6
+PACK_RULES = 7
 # a0.8.5, the seven points A5: the sentences' text kept mended (mend_texts)
 RULE_MEND_TEXT = True
 # WHAT A PACK BUILT BY OLDER RULES LACKS, in the learner's words: one sentence per rules number it is below
@@ -96,6 +96,7 @@ RULES_LACKED = {
     5: "before Parseh's a0.8.5 rules for sentences and meanings",
     6: "before Parseh read more of the Persian transliteration line, its ezafe, and studied a word's noun and verb "
        "apart",
+    7: "before Parseh read the written entries (an AI model's, checked) as meanings its sentences may earn",
 }
 
 # THE SOURCES OF A SENTENCE, `sent.source`, most trusted first (wordgen.SOURCES names them, the learner's
@@ -343,6 +344,15 @@ SENSE_MIN = 3                # sentences each for a split by translation (owner,
 # a0.8.5 (the meanings brief G): the pack keeps every word's dictionary entries (`dentry`) and each meaning's source and
 # unit (`meaning`)
 RULE_PACK_ENTRIES = True
+# a0.8.7, lane written-use (the owner, 2026-12-26: "words must use the database"): THE WRITTEN DATABASE'S ENTRIES
+# (lib/writtensource.py) are candidate meanings beside the dictionary's lines, EARNED BY THE SAME RULE (wordsense.find:
+# found at the word's place in its sentences, one sentence weak), for a pair glossed in English whose dictionary is
+# written in English.  Never the word's gloss.  A meaning one of them names is stored as the sentences' (trans
+# dict_sense -1, spelled as they spell it: what an older Parseh shows, "not in the dictionary", is then true) and as
+# kind "written" in `meaning`, its entry in `wentry` and `wmeaning`: an AI model's entry is never shown as a
+# dictionary's.  Rules 7.
+RULE_WRITTEN_SENSES = False       # off until its measure passes (the coordinator, 2026-12-26); a test forces it on
+WRITTEN_LINE = 1000000       # a written entry's line in `find`'s numbering: after every dictionary line
 SENT_MIN_WORDS, SENT_MAX_WORDS = 6, 15
 SENT_SHORT_WORDS = 4         # 4-5 words: kept, scored lower, only for a word short of three
 SENT_MID = (7, 10)           # the middling lengths the score prefers
@@ -701,6 +711,16 @@ CREATE INDEX dentry_ix ON dentry(key);
 -- a0.8.5 (more Persian sounds): a dictionary entry whose sound no dictionary gives, taken from a list of sounds at the
 -- assembly (lib/soundlist.py): whose it is, so every device draws the one source mark (wordgen.entries "sound_from")
 CREATE TABLE dsound (key TEXT NOT NULL, entry INTEGER NOT NULL, source TEXT NOT NULL);
+-- a0.8.7, lane written-use (RULE_WRITTEN_SENSES): the written database's entries of each word (an AI model's, checked:
+-- lib/writtensource.py), whole, credited by meta `written`; `wid` "<code>.written:<row>", `meaning` its meanings as
+-- written, `note` its `when`, `labels` JSON, `example` JSON {"text", "ref", "trans"} or ''.  And which of the pack's
+-- meanings one of them named (`wmeaning`: key, trans, wid).  An older Parseh reads neither
+CREATE TABLE wentry (key TEXT NOT NULL, wid TEXT NOT NULL, nth INTEGER NOT NULL, head TEXT NOT NULL,
+                     pos TEXT NOT NULL DEFAULT '', meaning TEXT NOT NULL, note TEXT NOT NULL DEFAULT '',
+                     labels TEXT NOT NULL DEFAULT '[]', example TEXT NOT NULL DEFAULT '');
+CREATE INDEX wentry_ix ON wentry(key);
+CREATE TABLE wmeaning (key TEXT NOT NULL, trans TEXT NOT NULL, wid TEXT NOT NULL);
+CREATE INDEX wmeaning_ix ON wmeaning(key);
 CREATE INDEX compound_ix ON compound(sent);
 CREATE INDEX form_ix ON form(form);
 CREATE INDEX form_key_ix ON form(key);
@@ -4426,6 +4446,80 @@ class _Builder:
             return ""
         return ""
 
+    # -- a0.8.7, lane written-use: the written database's entries (RULE_WRITTEN_SENSES)
+    def written_table(self):
+        """{folded head: [entry rows]} of the language's written database, read once a build; {} where the rule is
+        off, the pair is not glossed in English, its dictionary is not written in English, or there is no file."""
+        got = getattr(self, "_written", None)
+        if got is not None:
+            return got
+        self._written = {}
+        if not RULE_WRITTEN_SENSES or self.G.code != "en" or not self.dict_gloss:
+            return self._written
+        try:
+            import writtensource                              # noqa: E402
+            import owndict                                    # noqa: E402
+        except Exception:                                     # noqa: BLE001 -- a help, never a fault
+            return self._written
+        if not writtensource.path_for(self.L.code):
+            return self._written
+        c = writtensource.connection(self.L.code)
+        for eid, word, pos in c.execute("SELECT id, word, pos FROM entry ORDER BY id"):
+            rows = c.execute("SELECT gloss, labels, gov, id FROM sense WHERE entry_id = ? ORDER BY n", (eid,)).fetchall()
+            for gloss, labels, gov, sid in rows:
+                ex = c.execute("SELECT text, ref, trans FROM example WHERE sense_id = ? ORDER BY n LIMIT 1",
+                               (sid,)).fetchone()
+                self._written.setdefault(owndict.fold(word, self.L.code), []).append(
+                    {"wid": "%s.written:%d" % (self.L.code, eid), "head": word, "pos": pos or "", "meaning": gloss,
+                     "note": gov or "", "labels": labels or "[]",
+                     "example": json.dumps({"text": ex[0], "ref": ex[1], "trans": ex[2]}, ensure_ascii=False)
+                     if ex else ""})
+        self.has["written"] = {"source": writtensource.record().get("name") or "", "entries": c.execute(
+            "SELECT COUNT(*) FROM entry").fetchone()[0]}
+        return self._written
+
+    def written_of(self, w):
+        import owndict                                        # noqa: E402
+        return self.written_table().get(owndict.fold(w.key, self.L.code), []) if self.written_table() else []
+
+    def written_senses(self, w, named=()):
+        """([(line, text)], {line: wid}): the word's written entries as `find` reads a dictionary's lines, numbered
+        from WRITTEN_LINE; ([], {}) where it has none.
+
+        ONLY WHAT THE DICTIONARY LACKS: of each entry's meanings, those no line of the word's dictionary already names
+        (by its names or their synonyms, wordsense.line_names); an entry left with none is not offered.  The whole
+        entry beside the lines changed what find made of them: "law; rule" put the dictionary's two meanings of
+        قانون on one line, and its "rule" was lost (a fa-en draw of 2026-12-26: 167 dictionary meanings gone)."""
+        lines, ids = [], {}
+        mine = self.written_of(w)
+        if not mine:
+            return lines, ids
+        gx, syn = self.gx, self.synonyms
+        said = set()
+        for _n, text in named:
+            got = self.ws.line_names(text, gx, syn, True)
+            said |= set(got[0]) | set(got[1])
+        for k, e in enumerate(mine):
+            keep = []
+            for part in e["meaning"].split(";"):
+                part = part.strip()
+                if not part:
+                    continue
+                got = self.ws.line_names(part, gx, syn, True)
+                if got[0] and not (set(got[0]) & said):
+                    keep.append(part)
+            if not keep:
+                continue
+            n = WRITTEN_LINE + k
+            lines.append((n, "; ".join(keep)))
+            ids[n] = e["wid"]
+        return lines, ids
+
+    def written_rows(self, w):
+        """The word's written entries, whole: rows of `wentry`."""
+        return [(w.key, e["wid"], nth, e["head"], e["pos"], e["meaning"], e["note"], e["labels"], e["example"])
+                for nth, e in enumerate(self.written_of(w))]
+
     def entry_rows(self, w):
         """The dictionary's entries of the word's spelling, whole (G): rows of `dentry`."""
         db = self.dict if self.dict is not None else getattr(self, "tables", None)
@@ -6520,6 +6614,7 @@ class _Builder:
         rows_span = []
         rows_register = []
         rows_meaning, rows_entry = [], []
+        rows_wentry, rows_wmeaning = [], []
         self.trans_of = {}
         # WHAT THE PACK ENDED UP WITH, not what was installed: a dictionary's example table is there
         # whatever the gloss, a pivot table may be empty, and a topic source may name no word of
@@ -6602,12 +6697,15 @@ class _Builder:
                         aligned[s["dst"]] = a
             self.model_ids = None
             confirmed = self.confirmed_keys(w) if self.tables is not None else frozenset()
-            trs = ws_mod.find([s["dst"] for s in cands], gx, named or None, self.synonyms, sample,
-                              explained=self.explained(cands, w) if named else None, base_keys=base_keys,
+            # RULE_WRITTEN_SENSES: the written entries' lines beside the dictionary's, for the earning only
+            wlines, wids = self.written_senses(w, named)
+            asked = named + wlines
+            trs = ws_mod.find([s["dst"] for s in cands], gx, asked or None, self.synonyms, sample,
+                              explained=self.explained(cands, w) if asked else None, base_keys=base_keys,
                               aligned=aligned or None, confirmed=confirmed or None,
                               at_word=bool(self.dict_gloss) and self.word_from != "bridged",
                               closed_lines=self.closed_lines(named), capital=self.gloss_capital,
-                              unmarked=frozenset(n for n, _t in named
+                              unmarked=frozenset(n for n, _t in asked
                                                  if not (getattr(self, "line_marked", None) or {}).get(n)))
             if RULE_FUNCTION_NAMED and w.pos not in _PICT_FUNCTION:
                 # E2: a function word of the gloss language is a meaning only where a dictionary line or a table
@@ -6628,6 +6726,13 @@ class _Builder:
                         else:
                             self.__dict__.setdefault("unnamed_dropped", []).append((w.key, t.trans))
                     trs = keep
+            # a meaning a written entry named: the sentences' from here on (never a dictionary line), kind "written"
+            wnamed = {}
+            for t in trs:
+                if t.dict_sense is not None and t.dict_sense >= WRITTEN_LINE:
+                    wnamed[t.trans] = wids.get(t.dict_sense, "")
+                    t.dict_sense, t.kind = -1, "written"
+                    self.rule_counts["written entry: meaning earned"] += 1
             hits = []
             for s in cands:
                 s["trans"], s["hit"] = ws_mod.assign(s["dst"], trs, gx, aligned.get(s["dst"]))
@@ -6721,6 +6826,8 @@ class _Builder:
                 place = places.get(t.dict_sense) if t.dict_sense >= 0 else None
                 rows_meaning.append((w.key, t.trans, place[0] if place else -1, place[1] if place else -1,
                                      self.meaning_via(t, place), unit_of.get(t.trans, ""), t.kind or ""))
+                if t.trans in wnamed:
+                    rows_wmeaning.append((w.key, t.trans, wnamed[t.trans]))
                 if confirmed and t.trans in confirmed:
                     self.table_confirmed.add((w.key, t.trans))
                 if t.n >= 2:            # one stray sentence makes no synonym
@@ -6757,6 +6864,7 @@ class _Builder:
                 picts = sorted(picts, key=lambda p: (-(pmeant.get(p, ("", 0))[1] >= PICT_TAUGHT),
                                                      -(pmeant.get(p, ("", 0))[1] == PICT_OTHER), p))
             rows_entry.extend(self.entry_rows(w))
+            rows_wentry.extend(self.written_rows(w))
             if RULE_REGISTER_TAGS:
                 tags, every = self.register_of(self.dict, w.head)
                 if tags:
@@ -6817,6 +6925,10 @@ class _Builder:
             self.out.executemany("INSERT INTO dentry VALUES (?,?,?,?,?,?,?,?,?,?)", rows_entry)
         if self.dsound:
             self.out.executemany("INSERT INTO dsound VALUES (?,?,?)", self.dsound)
+        if rows_wentry:
+            self.out.executemany("INSERT INTO wentry VALUES (?,?,?,?,?,?,?,?,?)", rows_wentry)
+        if rows_wmeaning:
+            self.out.executemany("INSERT INTO wmeaning VALUES (?,?,?)", rows_wmeaning)
         self.has["used"], self.has["topics_by"] = used, topics_by
         self.has["solo_words"] = solo_words
         at(1.0)

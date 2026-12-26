@@ -1390,7 +1390,8 @@ def dictionary_view(code, gloss, key, card=None, c=None):
     pm = {t: [p for p in pids if os.path.isfile(os.path.join(pdir, "%d.png" % p))][:PICS_SHOWN]
           for t, pids in pm.items()}
     entries, meanings = got.get("entries") or [], got.get("meanings") or []
-    if not entries and not meanings:
+    written = got.get("written") or []
+    if not entries and not meanings and not written:
         return None
     card = None if card is None else card.strip()
 
@@ -1449,15 +1450,31 @@ def dictionary_view(code, gloss, key, card=None, c=None):
         first = next((i for i, e in enumerate(out) if any(x["mark"] for x in e["lines"])), 0)
     if out and first:
         out.insert(0, out.pop(first))
-    notin = [{"shown": m["shown"], "n": m["n"], "this": any(m is t for t in these), "pics": pm.get(m["trans"], [])}
+    notin = [{"shown": m["shown"], "n": m["n"], "this": any(m is t for t in these), "pics": pm.get(m["trans"], []),
+              "written": bool(m.get("written"))}
              for m in meanings if m.get("entry") is None or m["entry"] < 0 or m.get("line") is None or m["line"] < 0]
+    # THE WRITTEN ENTRIES (a0.8.7, lane written-use): an AI model's, checked, drawn apart from the dictionary's and
+    # credited as what they are; each marked by the meaning the pack teaches with it, as a dictionary line is
+    wout = []
+    for x in written:
+        ms = [m for m in meanings if m.get("written") == x["wid"]]
+        mark = ("this" if any(m is t for t in these for m in ms) else
+                ("also" if mine is not None else "taught") if ms else "")
+        wout.append({"head": x.get("head") or key, "pos": x.get("pos") or "", "meaning": x.get("meaning") or "",
+                     "note": x.get("note") or "", "labels": [str(t) for t in x.get("labels") or []],
+                     "example": x.get("example") if isinstance(x.get("example"), dict) else None, "mark": mark,
+                     "n": sum(m["n"] for m in ms)})
     named = {m["trans"] for m in meanings}
     pics_else = [{"shown": t, "pics": pids} for t, pids in pm.items() if t not in named and pids]
     if mine is not None:
         notin.sort(key=lambda x: not x["this"])
     import getdict
-    return {"key": key, "entries": out, "notin": notin, "pics_else": pics_else, "source": getdict.SOURCE,
-            "licence": getdict.LICENCE}
+    v = {"key": key, "entries": out, "notin": notin, "pics_else": pics_else, "source": getdict.SOURCE,
+         "licence": getdict.LICENCE, "written": wout}
+    if wout:
+        import writtensource
+        v["written_credit"] = writtensource.credit()
+    return v
 
 
 def dict_says_all(v, meanings):
@@ -1500,8 +1517,9 @@ def dictionary_html(v, code, gloss, page=False, shown=DICT_SHOWN, studio_base="/
                      % (" wd-dl-this" if x["this"] else "",
                         "this card&rsquo;s meaning, &ldquo;%s&rdquo;," % esc(x["shown"]) if x["this"] else
                         "&ldquo;%s&rdquo;, also taught," % esc(x["shown"]),
-                        "%d translated sentence%s" % (x["n"], "" if x["n"] == 1 else "s") if x["n"] else
-                        "the translated sentences"))
+                        ("%d translated sentence%s" % (x["n"], "" if x["n"] == 1 else "s") if x["n"] else
+                         "the translated sentences") + (", and a written entry (AI model) names it" if x.get("written")
+                                                        else "")))
         parts.append(pics(x.get("pics"), x["shown"]))
 
     def entry(e, k):
@@ -1547,6 +1565,8 @@ def dictionary_html(v, code, gloss, page=False, shown=DICT_SHOWN, studio_base="/
         parts.append('<details class="wd-dicts-more" data-wd-dicts-more><summary>%d more entr%s</summary>%s</details>'
                      % (more, "y" if more == 1 else "ies",
                         "".join(entry(e, k) for k, e in enumerate(es[shown:], shown))))
+    if v.get("written"):
+        parts.append(written_html(v, tl, page))
     for x in (v.get("pics_else") or []) if page else []:
         parts.append('<p class="wd-dicts-pics-else">Pictures of &ldquo;%s&rdquo;: %s</p>' % (esc(x["shown"]),
                                                                                          pics(x["pics"], x["shown"])))
@@ -1556,6 +1576,46 @@ def dictionary_html(v, code, gloss, page=False, shown=DICT_SHOWN, studio_base="/
         parts.append('<p class="wd-dim wd-dict-src" data-wd-dicts-pics-credit>%s</p>' % esc(wordgen.CREDIT_SHORT))
     parts.append("</section>")
     return "".join(parts)
+
+
+def written_html(v, tl, page=False):
+    """The written entries of `dictionary_view` (a0.8.7, lane written-use): under their own heading, never among the
+    dictionary's entries, each with the mark of the meaning the pack teaches with it, and the source's credit whole:
+    an AI model's entry is never shown as if a dictionary had it."""
+    cr = v.get("written_credit") or {}
+    h = ['<div class="wd-written" data-wd-written>',
+         '<p class="wd-dicts-head wd-written-head" data-wd-written-head>%s &mdash; not a published dictionary</p>'
+         % esc(cr.get("name") or "Written entries (AI model)")]
+    for x in v["written"]:
+        cls = "wd-dl" + (" wd-dl-%s" % x["mark"] if x["mark"] else "")
+        mark = ""
+        if x["mark"]:
+            said_m = {"this": "this card&rsquo;s meaning", "also": "also taught", "taught": "taught"}[x["mark"]]
+            if page and x["n"]:
+                said_m += " &middot; %d sentence%s" % (x["n"], "" if x["n"] == 1 else "s")
+            mark = ' <span class="wd-dl-mark" data-wd-dl-mark="%s">%s</span>' % (x["mark"], said_m)
+        h.append('<div class="wd-dent wd-went" data-wd-went><p class="wd-dent-head"><b class="wd-dent-word" %s>%s</b>'
+                 % (tl, esc(x["head"])))
+        if x["pos"]:
+            h.append(' <span class="wd-dent-pos">%s</span>' % esc(x["pos"]))
+        h.append('</p><ol class="wd-dent-lines" lang="en" dir="ltr"><li class="%s"%s>%s<span class="wd-dl-t">%s</span>%s'
+                 % (cls, ' data-wd-dl="%s"' % x["mark"] if x["mark"] else "",
+                    '<span class="wd-dl-tags">(%s)</span> ' % esc(", ".join(x["labels"])) if x["labels"] else "",
+                    esc(x["meaning"]), mark))
+        if x["note"]:
+            h.append('<span class="wd-dim wd-went-note"> &mdash; %s</span>' % esc(x["note"]))
+        h.append("</li></ol>")
+        ex = x.get("example")
+        if page and ex and ex.get("text"):
+            h.append('<p class="wd-went-ex"><span %s>%s</span>%s</p>'
+                     % (tl, esc(ex["text"]), (' <span class="wd-dim" lang="en" dir="ltr" title="%s">&ldquo;%s&rdquo;</span>'
+                                              % (esc(ex.get("ref") or ""), esc(ex["trans"]))) if ex.get("trans") else ""))
+        h.append("</div>")
+    h.append('<p class="wd-dim wd-dict-src" data-wd-written-src>%s &middot; <span class="wd-nowrap">%s</span>%s</p>'
+             % (esc(cr.get("by") or ""), esc(cr.get("licence") or ""),
+                (' &middot; <a href="%s">Licences</a>' % esc(cr["home"])) if cr.get("home") else ""))
+    h.append("</div>")
+    return "".join(h)
 
 
 def look_word(code, gloss, text, closed="", key="", compound="", sentence="", at=None, read=False, mine=""):

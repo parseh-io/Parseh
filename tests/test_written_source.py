@@ -5,13 +5,11 @@ the release sees.  The glossing engine's own switch (lib/written.py WRITTEN_ENTR
 import builtins
 import os
 import shutil
-import sys
 import tempfile
 import unittest
 from unittest import mock
 
 HERE = os.path.dirname(os.path.realpath(__file__))
-sys.path.insert(0, os.path.join(os.path.dirname(HERE), "lib"))
 import lookup                                                  # noqa: E402
 import owndict                                                 # noqa: E402
 import written                                                 # noqa: E402
