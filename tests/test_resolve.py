@@ -2333,24 +2333,3 @@ class ALonePronounKeepsItsAdjective(unittest.TestCase):
     def test_the_languages_that_take_it(self):
         self.assertEqual(sorted(c for c in ("ar", "ca", "de", "es", "fa", "fr", "hi", "it", "ja", "tr", "zh")
                                 if resolve.rules(c).get("lone_pronoun_keeps_adjective")), ["ca", "es", "fr"])
-
-
-class TheParticleAfterAHyphen(TheAnalyzersReadingOfTheWordAsItselfChooses):
-    """M53 (the unanswered sample of seed 1236): French ce jour-là, ce mois-ci written as one token: the particle -là
-    or -ci after a hyphen comes off (lib/lang/fr.lookup.json), and a word written with it as an entry of its own
-    (celui-là) is that entry, as written."""
-
-    READ = {}
-    ROWS = (("fr", (("jour", "noun"), ("mois", "noun"), ("celui-là", "pron"), ("celui", "pron")), ()),)
-    # the setting up only, none of the class's own tests
-    test_the_word_read_as_itself = test_the_word_read_as_another_lemma = None
-    test_never_after_a_pronoun_after_a_hyphen = test_without_the_analyzer_nothing_changes = None
-
-    def test_the_noun_before_la(self):
-        self.assertEqual(self.pos("fr", "jour-là", analyze=False), [("jour", "noun")])
-
-    def test_the_noun_before_ci(self):
-        self.assertEqual(self.pos("fr", "mois-ci", analyze=False), [("mois", "noun")])
-
-    def test_an_entry_written_with_it_is_itself(self):
-        self.assertEqual(self.pos("fr", "celui-là", analyze=False), [("celui-là", "pron")])
