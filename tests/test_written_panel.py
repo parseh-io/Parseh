@@ -133,28 +133,56 @@ CORE_DICT = os.path.expanduser("~/.cache/parseh-a087-core/dict")
 @unittest.skipUnless(os.path.isdir(CORE_DICT), "no dictionaries at ~/.cache/parseh-a087-core/dict")
 class TheExtractorsOwnNote(unittest.TestCase):
     """A tag that begins "error-" is the extractor's note about itself (Wiktionary's error-unrecognized-form): never
-    in what a panel draws, for any language (a0.8.6 showed it under است: "error-unrecognized-form, present, ...")."""
+    in what a page draws, for any language (a0.8.6 showed it under است: "error-unrecognized-form, present, ...");
+    but the HIT keeps it raw, for the glossing engine reads a hit's note (lib/glossunits.py picks a form row by it)."""
 
-    def test_no_hit_says_error_over_every_fixture_book(self):
+    def setUp(self):
         import glob
         import re
         p = mock.patch.object(lookup, "DICT_DIR", CORE_DICT)
         p.start()
         self.addCleanup(p.stop)
-        seen = bad = 0
+        self.h = serve.Handler.__new__(serve.Handler)
+        self.tagged = lambda n: bool(re.search(r"(^|[ ,])error-", n or ""))
+        self.texts = []
         for book in sorted(glob.glob(os.path.join(os.path.dirname(os.path.abspath(__file__)), "fixtures", "books", "*", "mini-*"))):
             code = book.rsplit("-", 1)[1]
             for f in sorted(glob.glob(os.path.join(book, "*.tex"))):
                 for text in re.findall(r"\\ch\{[^}]*\}\{([^}]*)\}", open(f, encoding="utf-8").read()):
-                    for w in (lookup.look_up(code, text) or {}).get("words", []):
-                        for h in w.get("hits", []):
-                            seen += 1
-                            if re.search(r"(^|[ ,])error-", h.get("note") or ""):
-                                bad += 1
-                                if bad <= 3:
-                                    print("error tag:", code, h["headword"], h["note"])
+                    self.texts.append((code, text))
+
+    def notes(self, answer):
+        out = []
+
+        def walk(x, hits=False):
+            if isinstance(x, dict):
+                if hits and "note" in x:
+                    out.append(x["note"])
+                for k, v in x.items():
+                    walk(v, k == "hits")
+            elif isinstance(x, list):
+                for v in x:
+                    walk(v, hits)
+        walk(answer)
+        return out
+
+    def test_the_engines_hit_keeps_the_raw_tag(self):
+        raw = [n for code, text in self.texts for n in self.notes(lookup.look_up(code, text) or {}) if self.tagged(n)]
+        self.assertGreater(len(raw), 0)
+
+    def test_no_note_a_page_is_sent_says_error(self):
+        # THE ONE PAGE DOOR THAT SENDS HITS (serve._lookup_answer): the book's __lookup, the player's
+        # /youtube/api/lookup, the Words study page after an answer (lib/wordsafter.py), with the lookup either way
+        seen, bad = 0, []
+        for choice in (None, "other"):
+            for code, text in self.texts:
+                body = {"text": text} if choice is None else {"text": text, "lookup": choice}
+                for n in self.notes(self.h._lookup_answer(code, body, "en")):
+                    seen += 1
+                    if self.tagged(n):
+                        bad.append((code, n))
         self.assertGreater(seen, 100)
-        self.assertEqual(bad, 0)
+        self.assertEqual(bad[:3], [])
 
 
 if __name__ == "__main__":

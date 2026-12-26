@@ -1471,16 +1471,32 @@ def _hit(c, r, notes, of_form, spelled=""):
             "reading": r["reading"] or "",
             "pos": r["pos"] or "", "senses": senses, "marks": marks,
             "buried": max(0, len(all_senses) - len(senses)),
-            "note": ", ".join(_shown_notes(notes)[:4])}
+            "note": ", ".join(notes[:4])}
+
+
+def for_page(answer):
+    """An answer as it goes to a browser: a copy in which every hit's `note` is as a page draws it (_shown_notes);
+    the answer given is left as it was, for the engine and the caches that hold it."""
+    def walk(x, in_hits=False):
+        if isinstance(x, dict):
+            y = {k: walk(v, k == "hits") for k, v in x.items()}
+            if in_hits and isinstance(y.get("note"), str) and "error-" in y["note"]:
+                y["note"] = ", ".join(_shown_notes([y["note"]]))
+            return y
+        if isinstance(x, list):
+            return [walk(v, in_hits) for v in x]
+        return x
+    return walk(answer)
 
 
 _ERROR_TAG = re.compile(r"(?:(?<=^)|(?<=[ ,]))error-[\w-]+")
 
 
 def _shown_notes(notes):
-    """A form row's notes as a panel draws them: every tag that begins "error-" taken out -- the extractor's note
+    """A form row's notes as a page draws them: every tag that begins "error-" taken out -- the extractor's note
     about itself (Wiktionary's error-unrecognized-form, error-lua-exec), never the word's grammar -- for every
-    language; a note left with nothing is dropped.  Only what is shown: the rows are matched on their notes as ever."""
+    language; a note left with nothing is dropped.  NEVER IN THE HIT: the glossing engine reads a hit's `note`
+    raw (lib/glossunits.py picks a form row by "error-unrecognized" in it); only for_page, at a page's door."""
     out = []
     for n in notes or ():
         t = _ERROR_TAG.sub("", n or "")
