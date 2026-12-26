@@ -64,8 +64,8 @@ try {
     check(`${form}: le parti reads parte first`, JSON.stringify(await hits('it.bilingual')) === '["parte*","partire"]',
       JSON.stringify(await hits('it.bilingual')));
     // a reading no entry has (the real UDPipe: "tu parti" as parte, a verb): said so, nothing marked, nothing moved
-    const alone = async () => { await p.goto(url('it', 'parti')); await ready(); return JSON.stringify(await hits('it.bilingual')); };
-    const typed = await alone();
+    const typedAlone = async () => { await p.goto(url('it', 'parti')); await ready(); return JSON.stringify(await hits('it.bilingual')); };
+    const typed = await typedAlone();
     s = 'Domani voi parti presto.';
     await p.goto(url('it', 'parti', s, cp(s, 'parti'))); await ready();
     const line = await p.locator('[data-dd-sentence-said]').innerText();

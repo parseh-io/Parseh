@@ -104,6 +104,43 @@ try {
     check(`${form}: and the entry's page shows the same translation`, onPage.includes('KEPT ON THE ENTRY PAGE ' + form), onPage);
     const width = await p.evaluate(() => [document.documentElement.scrollWidth, innerWidth]);
     check(`${form}: nothing wider than the page`, width[0] <= width[1], JSON.stringify(width));
+    // the written database
+    await p.goto(`${base}/dictionary/fa/?q=${encodeURIComponent('دست')}`); await ready();
+    const secs = await p.locator('[data-dd-dict]').evaluateAll(ds => ds.map(d => d.getAttribute('data-dd-dict')));
+    check(`${form}: written: its section after the bilingual one`, secs.includes('fa.written') &&
+      secs.indexOf('fa.bilingual') < secs.indexOf('fa.written'), JSON.stringify(secs));
+    const wsec = p.locator('[data-dd-dict="fa.written"]');
+    const wtext = await wsec.innerText().catch(() => '');
+    check(`${form}: written: named, and its credit whole`, /Written entries \(AI model\)/.test(await p.content()) &&
+      /AI model \(Claude Sonnet\)/.test(wtext) && /Not a published dictionary/.test(wtext), wtext.slice(0, 400));
+    const whref = await wsec.locator('a.dd-head').first().getAttribute('href').catch(() => '');
+    check(`${form}: written: its entry links to its own page`, /\/dictionary\/fa\/e\/fa\.written(%3A|:)\d+/.test(whref || ''), whref);
+    if (whref) {
+      await p.goto(base + whref); await p.locator('ol.dd-senses').waitFor({timeout: 60000}); await p.waitForTimeout(800);
+      const def = p.locator('ol.dd-senses .dd-def').first();
+      check(`${form}: written: its page, explained in English`, (await def.getAttribute('lang')) === 'en' &&
+        /hand/.test(await def.innerText()), await def.evaluate(d => d.outerHTML.slice(0, 200)));
+      const by = await p.locator('.dd-ex .dd-by').first().innerText().catch(() => '');
+      check(`${form}: written: its example's translation is a person's`, by === '(a person’s translation, CoVoST 2)', by);
+      check(`${form}: written: Translate and Gloss on its page`, await p.locator('[data-dd-translate]').count() > 0 &&
+        await p.locator('[data-dd-gloss]').count() > 0);
+    }
+    // THE TIME SAID BEFORE A PRESS (the coordinator, 12-26): this computer never timed the pair, so the entry page
+    // says so and asks; Not now leaves everything as it was
+    const cid = (await api('search', {lang: 'it', q: 'casa'})).groups.find(g => g.source === 'it.wiktionary').entries[0].id;
+    await p.goto(`${base}/dictionary/it/e/${encodeURIComponent(cid)}`); await p.locator('ol.dd-senses').waitFor({timeout: 60000});
+    await p.locator('[data-dd-gloss]').click();
+    await p.locator('[data-dd-gloss-start]').waitFor({timeout: 30000}).catch(() => {});
+    const ask = await p.locator('[data-dd-said]').innerText().catch(() => '');
+    check(`${form}: a press not timed yet says so before it starts, with Start and Not now`,
+      /has not timed glossing Italian into English on this computer yet/.test(ask) &&
+      await p.locator('[data-dd-gloss-start]').count() === 1 && await p.locator('[data-dd-gloss-not]').count() === 1, ask);
+    await p.locator('[data-dd-gloss-not]').click().catch(() => {});
+    check(`${form}: Not now: nothing started, the button back`, !(await p.locator('[data-dd-gloss]').isDisabled()) &&
+      (await p.locator('[data-dd-said]').innerText()).trim() === '');
+    await p.goto(`${base}/dictionary/it/?q=casa`); await ready();
+    check(`${form}: written: a language with no file shows nothing of it`,
+      await p.locator('[data-dd-dict$=".written"]').count() === 0 && !/Written entries/.test(await p.content()));
     await ctx.close();
   }
   for (const to of ['en', 'it']) {
@@ -174,43 +211,6 @@ try {
       const gl2 = await p.locator('ol.dd-senses').innerText();
       check('review: a change is taken back, the gloss as it was', gl2.includes('for a dwelling') && !gl2.includes('meant to be lived in'), gl2.slice(0, 300));
     }
-    // the written database
-    await p.goto(`${base}/dictionary/fa/?q=${encodeURIComponent('دست')}`); await ready();
-    const secs = await p.locator('[data-dd-dict]').evaluateAll(ds => ds.map(d => d.getAttribute('data-dd-dict')));
-    check(`${form}: written: its section after the bilingual one`, secs.includes('fa.written') &&
-      secs.indexOf('fa.bilingual') < secs.indexOf('fa.written'), JSON.stringify(secs));
-    const wsec = p.locator('[data-dd-dict="fa.written"]');
-    const wtext = await wsec.innerText().catch(() => '');
-    check(`${form}: written: named, and its credit whole`, /Written entries \(AI model\)/.test(await p.content()) &&
-      /AI model \(Claude Sonnet\)/.test(wtext) && /Not a published dictionary/.test(wtext), wtext.slice(0, 400));
-    const whref = await wsec.locator('a.dd-head').first().getAttribute('href').catch(() => '');
-    check(`${form}: written: its entry links to its own page`, /\/dictionary\/fa\/e\/fa\.written(%3A|:)\d+/.test(whref || ''), whref);
-    if (whref) {
-      await p.goto(base + whref); await p.locator('ol.dd-senses').waitFor({timeout: 60000}); await p.waitForTimeout(800);
-      const def = p.locator('ol.dd-senses .dd-def').first();
-      check(`${form}: written: its page, explained in English`, (await def.getAttribute('lang')) === 'en' &&
-        /hand/.test(await def.innerText()), await def.evaluate(d => d.outerHTML.slice(0, 200)));
-      const by = await p.locator('.dd-ex .dd-by').first().innerText().catch(() => '');
-      check(`${form}: written: its example's translation is a person's`, by === '(a person’s translation, CoVoST 2)', by);
-      check(`${form}: written: Translate and Gloss on its page`, await p.locator('[data-dd-translate]').count() > 0 &&
-        await p.locator('[data-dd-gloss]').count() > 0);
-    }
-    // THE TIME SAID BEFORE A PRESS (the coordinator, 12-26): this computer never timed the pair, so the entry page
-    // says so and asks; Not now leaves everything as it was
-    const cid = (await api('search', {lang: 'it', q: 'casa'})).groups.find(g => g.source === 'it.wiktionary').entries[0].id;
-    await p.goto(`${base}/dictionary/it/e/${encodeURIComponent(cid)}`); await p.locator('ol.dd-senses').waitFor({timeout: 60000});
-    await p.locator('[data-dd-gloss]').click();
-    await p.locator('[data-dd-gloss-start]').waitFor({timeout: 30000}).catch(() => {});
-    const ask = await p.locator('[data-dd-said]').innerText().catch(() => '');
-    check(`${form}: a press not timed yet says so before it starts, with Start and Not now`,
-      /has not timed glossing Italian into English on this computer yet/.test(ask) &&
-      await p.locator('[data-dd-gloss-start]').count() === 1 && await p.locator('[data-dd-gloss-not]').count() === 1, ask);
-    await p.locator('[data-dd-gloss-not]').click().catch(() => {});
-    check(`${form}: Not now: nothing started, the button back`, !(await p.locator('[data-dd-gloss]').isDisabled()) &&
-      (await p.locator('[data-dd-said]').innerText()).trim() === '');
-    await p.goto(`${base}/dictionary/it/?q=casa`); await ready();
-    check(`${form}: written: a language with no file shows nothing of it`,
-      await p.locator('[data-dd-dict$=".written"]').count() === 0 && !/Written entries/.test(await p.content()));
     await ctx.close();
   }
   check('no page error', errs.length === 0, JSON.stringify(errs));
