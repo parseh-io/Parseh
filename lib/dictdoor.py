@@ -707,6 +707,8 @@ def _sentences(e, code=None):
     for s in e.get("senses") or ():
         if s.get("definition"):
             out.append({"key": "s%d" % s["n"], "text": s["definition"], "lang": defs})
+        if s.get("citations"):          # a sense's citations after its opening run: given on request (`cite`)
+            out.append({"key": "s%d.c" % s["n"], "text": s["citations"], "lang": defs, "cite": True})
         for m, x in enumerate(s.get("cited") or ()):
             if x.get("text"):
                 out.append({"key": "s%d.e%d" % (s["n"], m), "text": x["text"], "lang": code})
@@ -715,10 +717,12 @@ def _sentences(e, code=None):
     return out
 
 
-def _work(e, code, to, keys=None):
+def _work(e, code, to, keys=None, cites=False):
     """The texts a Translate or a Gloss with Parseh acts on: those not written in the reader's language, the
-    headword's language first (then the others, in the page's order), only `keys` where given."""
-    got = [x for x in _sentences(e, code) if x["lang"] != to and (not keys or x["key"] in keys)]
+    headword's language first (then the others, in the page's order), only `keys` where given; a sense's citations
+    after its opening run only on request (`cites`, or named in `keys`)."""
+    got = [x for x in _sentences(e, code) if x["lang"] != to and (not keys or x["key"] in keys)
+           and (not x.get("cite") or cites or (keys and x["key"] in keys))]
     return [x for x in got if x["lang"] == base_code(code)] + [x for x in got if x["lang"] != base_code(code)]
 
 
@@ -886,7 +890,7 @@ def store_gloss(code, to, e):
     names = {}
     now = {}
     joint = {}
-    for s in _work(e, code, to):                    # each text in the store of its own language
+    for s in _work(e, code, to, cites=True):        # each text in the store of its own language
         lang = s["lang"]
         c = texts.code_of(lang)
         recs = [texts.sentence(c, to, x) for x in _parts(s["text"])]
@@ -938,7 +942,7 @@ def _translator_name(pid):
         return pid
 
 
-def gloss(code, eid, to, keys=None, h=None, body=None, again=False):
+def gloss(code, eid, to, keys=None, h=None, body=None, again=False, cites=False):
     """Gloss with Parseh the entry's texts not glossed yet, through the sentence store: on a computer the store's
     task (followed at GET glossed); on a device, where the store raises ValueError, the gloss job to a paired
     computer (the pages lane's surface "sentences"), whose records come back by sync."""
@@ -947,7 +951,7 @@ def gloss(code, eid, to, keys=None, h=None, body=None, again=False):
     e = any_entry(code, eid)
     if e is None:
         raise DoorError("No such entry here: %s" % eid, 404)
-    lang, sentences, left = _gloss_todo(e, code, to, keys, again, cap=GLOSS_MAX if on_device() else None)
+    lang, sentences, left = _gloss_todo(e, code, to, keys, again, cap=GLOSS_MAX if on_device() else None, cites=cites)
     out = {"ok": True, "left": max(0, left), "task": None}
     lend = {"surface": "sentences", "code": lang, "gloss": to, "variety": None, "sentences": sentences,
             "source": _source(eid)}
@@ -970,15 +974,15 @@ def gloss(code, eid, to, keys=None, h=None, body=None, again=False):
     return out
 
 
-def _gloss_todo(e, code, to, keys=None, again=False, cap=None):
+def _gloss_todo(e, code, to, keys=None, again=False, cap=None, cites=False):
     """What a press of Gloss with Parseh glosses -> (lang, sentences, texts left for the next press).  ONE LANGUAGE A
     PRESS (one task of the store, followed by the page): the headword's first; the texts in another language (a
     bilingual dictionary's English definitions, for a reader of Italian) at the next press; `cap` texts at most."""
     have, _ = store_gloss(code, to, e)
     if again:                   # Gloss again: the texts this install could now gloss better (texts.better)
-        todo = [s for s in _work(e, code, to, keys) if (have.get(s["hash"]) or {}).get("better")]
+        todo = [s for s in _work(e, code, to, keys, cites) if (have.get(s["hash"]) or {}).get("better")]
     else:
-        todo = [s for s in _work(e, code, to, keys) if s["hash"] not in have]
+        todo = [s for s in _work(e, code, to, keys, cites) if s["hash"] not in have]
     lang = todo[0]["lang"] if todo else code
     first = [s for s in todo if s["lang"] == lang]
     if cap:
@@ -995,7 +999,7 @@ def _sig(lang, to):
     return glossjob._signature(languages.get_or_default(lang).code, to, None)
 
 
-def gloss_estimate(code, eid, to, keys=None, again=False):
+def gloss_estimate(code, eid, to, keys=None, again=False, cites=False):
     """How long a press would take here, said before it starts -> {"sentences", "words", "seconds" (None: not timed
     yet), "basis": "earlier" | "none", "ask": whether the page asks before starting, "say"}.  Nothing is glossed."""
     import glossjob
@@ -1003,7 +1007,7 @@ def gloss_estimate(code, eid, to, keys=None, again=False):
     e = any_entry(code, eid)
     if e is None:
         raise DoorError("No such entry here: %s" % eid, 404)
-    lang, sentences, left = _gloss_todo(e, code, to, keys, again)
+    lang, sentences, left = _gloss_todo(e, code, to, keys, again, cites=cites)
     n, words = len(sentences), _words(sentences)
     out = {"ok": True, "sentences": n, "words": words, "left": left}
     if not n:
@@ -1407,7 +1411,7 @@ def _api(h, method, what, glossed_in):
                  for x in body.get("items") or () if isinstance(x, dict) and x.get("text")}
         return h.send_json({"ok": True, "kept": keep(lang, eid, to, str(body.get("kind") or ""), items)})
     if what == "gloss":
-        got = gloss(lang, eid, to, body.get("keys"), h, body, body.get("again") is True)
+        got = gloss(lang, eid, to, body.get("keys"), h, body, body.get("again") is True, body.get("cites") is True)
         if isinstance(got, tuple):                 # a device: the gloss job to a paired computer (lib/jobs.js)
             _, args, why = got
             return h._lend("gloss", args, why, "Gloss %d sentence%s of %s" % (
@@ -1417,7 +1421,7 @@ def _api(h, method, what, glossed_in):
         return h.send_json(glossed(lang, eid, to, str(q.get("task") or "") or None))
     if what == "gloss-estimate":
         keys = [k for k in str(q.get("keys") or "").split(",") if k] or None
-        return h.send_json(gloss_estimate(lang, eid, to, keys, q.get("again") == "1"))
+        return h.send_json(gloss_estimate(lang, eid, to, keys, q.get("again") == "1", q.get("cites") == "1"))
     if what == "gloss-stop":
         return h.send_json(gloss_stop(lang, eid, str(body.get("task") or "")))
     if what == "where":

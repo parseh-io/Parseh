@@ -60,6 +60,10 @@ way round.
   [Parseh's own engine](../books/glossing-with-parseh.md), chunk by chunk,
   as a book is. Nothing is glossed before you press. A gloss is kept, and
   **Gloss again** appears where what is installed now would do better.
+- **The citations too.** Some dictionaries open each sense with a short
+  run of synonyms, then quote poets. Translate and Gloss with Parseh work
+  on the runs first. **The citations too** adds the quotations when you
+  want them.
 - **The time, before it starts.** A long entry takes a while: Parseh
   glosses a sentence in a few seconds. Before a long press the page says
   how long it will take on this computer and asks you to **Start**. While

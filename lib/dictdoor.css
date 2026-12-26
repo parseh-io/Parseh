@@ -108,3 +108,4 @@ html[data-dd-framed] .dk-bar{display:none!important}
 .dd-card-x .dd-senses{margin:4px 0;padding-inline-start:1.4em}
 .dd-card-tools{gap:6px 10px;flex-wrap:wrap;align-items:center;margin:4px 0}
 .dd-card-tools .dd-said{margin:0;flex-basis:100%}
+.dd-cites{display:block;margin:.2em 0 0;font-size:.92em;color:var(--dim,#666)}

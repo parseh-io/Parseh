@@ -279,6 +279,21 @@ the door. The section "Dehkhoda: the seam" below is the contract between the doo
   `POST /dictionary/api/ask {"lang", "key", "word", "path"?, "again"?}` → the answer (`state` entry | list | absent |
   unreadable | offline | off); `POST /dictionary/api/online-switch {"on"}`.
 
+### A sense's opening run
+
+The coordinator, 2026-12-26, accepting the finding on Dehkhoda's ساختن: a sense there is a run of synonyms followed by
+poets' citations, and the whole sense translated as one text comes out muddled, while its run glosses clearly. A row
+of `lib/onlinedicts.json` may declare its senses' shape as data, `senses_open` (`sep`, `short_most`,
+`citation_least`); nothing in the code names a dictionary. `onlinedict.opening_run` cuts each sense's items at `sep`;
+the run is the leading items of at most `short_most` words, cut off only where an item of at least
+`citation_least` words follows. A sense with no such run stays whole. Dehkhoda's row: `.`, 4, 8 (measured on its 56
+senses of ساختن: every run is of items of 1 to 4 words, every citation of 8 or more).
+
+- **The entry** (`as_entry`): each sense's `definition` is its run, its `citations` the rest, shown under it.
+- **Translate and Gloss with Parseh** act on the runs (`_work` leaves a text with `cite` out). **The citations too
+  (N senses)** on the entry page adds them on request (`cites`); the result card never takes them. Verse glosses
+  poorly: the gloss's own line says how it was made, and nothing more is claimed.
+
 ## Dehkhoda: the seam
 
 Fixed 2026-12-25 for the three lanes that build it: the door (this file, `lib/onlinedict.py`, `lib/dictdoor.js`),

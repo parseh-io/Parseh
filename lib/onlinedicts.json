@@ -1,5 +1,5 @@
 {
-  "about": "Online dictionaries the Dictionary door may ask, one word on a person's press (docs/dictionary.md \"Online dictionaries\"). The owner's choice of 2026-12-25 (\"The recommended set\"): these four, and Persian's Dehkhoda read in the person's own browser (kind capture: its site answers a program with a browser check, so Parseh never asks it; the extension or the app reads the page the person opened, docs/dictionary.md \"Dehkhoda: the seam\"). A row: key, the language, the name shown, who made it, the credit, how to ask (kind: json | page | list | capture), the address asked (ask, {word} the word, percent-encoded), the link to the word's own page (page), and what the reader looks for (read). Nothing here is fetched before a press, and nothing fetched leaves the install.",
+  "about": "Online dictionaries the Dictionary door may ask, one word on a person's press (docs/dictionary.md \"Online dictionaries\"). The owner's choice of 2026-12-25 (\"The recommended set\"): these four, and Persian's Dehkhoda read in the person's own browser (kind capture: its site answers a program with a browser check, so Parseh never asks it; the extension or the app reads the page the person opened, docs/dictionary.md \"Dehkhoda: the seam\"). A row: key, the language, the name shown, who made it, the credit, how to ask (kind: json | page | list | capture), the address asked (ask, {word} the word, percent-encoded), the link to the word's own page (page), and what the reader looks for (read). senses_open, where a dictionary's senses open with a run of short items followed by citations: the items are cut at `sep`, the run is the leading items of at most `short_most` words, cut only where an item of at least `citation_least` words follows (docs/dictionary.md \"A sense's opening run\"). Nothing here is fetched before a press, and nothing fetched leaves the install.",
   "dicts": [
     {"key": "tdk", "lang": "tr", "name": "Güncel Türkçe Sözlük", "by": "Türk Dil Kurumu",
      "credit": "Güncel Türkçe Sözlük, Türk Dil Kurumu (sozluk.gov.tr)",
@@ -32,6 +32,7 @@
     {"key": "dehkhoda", "lang": "fa", "name": "لغت‌نامهٔ دهخدا", "by": "Dehkhoda Lexicon Institute, University of Tehran",
      "credit": "Dehkhoda Dictionary, Dehkhoda Lexicon Institute, University of Tehran (dehkhoda.ut.ac.ir)",
      "kind": "capture", "page": "https://dehkhoda.ut.ac.ir/en/dictionary/{word}",
-     "read": {"dictionary": ["لغت‌نامۀ دهخدا", "لغت‌نامهٔ دهخدا", "لغت‌نامه دهخدا"], "split": "||"}}
+     "read": {"dictionary": ["لغت‌نامۀ دهخدا", "لغت‌نامهٔ دهخدا", "لغت‌نامه دهخدا"], "split": "||"},
+     "senses_open": {"what": "a run of short items (synonyms), then citations", "sep": ".", "short_most": 4, "citation_least": 8}}
   ]
 }
