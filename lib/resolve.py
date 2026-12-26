@@ -1298,10 +1298,11 @@ def _find(code, form, *, sources=None, variety=None, analyze=True, forms_too=Fal
                         break
         if not best.get(key) and kind == "own" and letters is not None:
             # M36: a form with its accents left off, of a FORM ROW (problemes: problèmes, a form of problème;
-            # sabeis: sabéis; Turkish işığa: ışığa), which the letters' accents of headwords never offer
+            # sabeis: sabéis; Turkish işığa: ışığa), which the letters' accents of headwords never offer; the own
+            # source's rows, then the bilingual dictionary's (bakalim: bakalım, a form of bakmak there; M36c)
             for v, _why in letters.accented_forms(lc, form):
                 best[key] = [dict(cd, depth=PEEL, how=[_step("variant", "accent: %s" % v)] + cd["how"])
-                             for cd in _own_form_rows(code, key, x, c, v, [], set())]
+                             for cd in _forms(code, key, kind, x, c, v, engine, [])]
                 if best[key]:
                     break
         if not best.get(key) and kind == "own" and len(form) >= 2 and form[-1:].isalpha():
