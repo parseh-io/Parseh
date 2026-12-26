@@ -16,7 +16,7 @@ import sqlite3
 import unittest
 from unittest.mock import patch
 
-from test_wordpack import FA, Tree      # noqa: E402
+from test_wordpack import FA, FILLER_IT, PIANO_FLOOR, PIANO_PLAN, Tree      # noqa: E402
 import wordpack                          # noqa: E402
 import writtensource                     # noqa: E402
 
@@ -77,7 +77,7 @@ class WrittenInThePack(Tree):
         self.assertEqual([tuple(r) for r in c.execute("SELECT key, trans FROM wmeaning")], [("کار", "job")])
         w = c.execute("SELECT wid, head, pos, meaning, note, example FROM wentry WHERE key = 'کار'").fetchall()
         self.assertEqual(len(w), 1)
-        self.assertTrue(w[0][0].startswith("fa.written:"), w[0][0])
+        self.assertTrue(w[0][0].startswith("fa.written-en:"), w[0][0])
         self.assertEqual(tuple(w[0][1:5]), ("کار", "noun", "job; task", "a paid position"))
         self.assertEqual(json.loads(w[0][5])["text"], KAR[0][0])
         # the gloss stays the dictionary's
@@ -133,7 +133,7 @@ class WrittenInThePack(Tree):
         c = self.built()
         got = wordgen.entries(c, "کار")
         self.assertEqual([w["meaning"] for w in got["written"]], ["job; task"])
-        self.assertEqual({m["trans"]: m.get("written", "")[:11] for m in got["meanings"]}.get("job"), "fa.written:")
+        self.assertEqual({m["trans"]: m.get("written", "")[:14] for m in got["meanings"]}.get("job"), "fa.written-en:")
         v = wordspage.dictionary_view("fa", "en", "کار", card="job", c=c)
         self.assertEqual([(w["meaning"], w["mark"]) for w in v["written"]], [("job; task", "this")])
         self.assertEqual([x["written"] for x in v["notin"] if x["shown"] == "job"], [True])
@@ -164,6 +164,41 @@ class WrittenInThePack(Tree):
     def test_the_pack_says_rules_seven(self):
         self.assertEqual(wordpack.PACK_RULES, 7)
         self.assertIn(7, wordpack.RULES_LACKED)
+
+
+class ALanguageWithoutAFileToday(WrittenInThePack):
+    """Italian has no written file today: a made-up one is taken by the same code; none, and the pack is as with the
+    rule off (only its rules number differs)."""
+
+    def it_written(self, rows):
+        with open(os.path.join(self.dirs["written"], "it-en.written.tsv"), "w", encoding="utf-8") as fh:
+            fh.write("\t".join(HEADER) + "\n")
+            for r in rows:
+                fh.write("\t".join(r.get(k, "") for k in HEADER) + "\n")
+
+    def build_it(self, rule=True):
+        self.corpus("it", "en", PIANO_PLAN + PIANO_FLOOR + FILLER_IT)
+        self.dictionary("it", [(1, "piano", "noun", "floor (of a building)", [])])
+        with patch.object(wordpack, "RULE_WRITTEN_SENSES", rule):
+            return self.build("it", "en")
+
+    def test_a_made_up_file_is_taken(self):
+        self.it_written([{"head": "piano", "kind": "word", "parts": "piano", "pos": "NOUN", "meanings": "plan ; scheme",
+                          "proof": PROOF, "rank": "1", "batch": "it-b01"}])
+        c = self.build_it()
+        got = self.meanings(c, "piano")
+        self.assertEqual(got.get("plan"), ("written", -1), got)
+        self.assertEqual(json.loads(dict(c.execute("SELECT key, value FROM meta"))["has"])["written"]["rows"], 1)
+
+    def test_no_file_the_same_pack_as_the_rule_off(self):
+        def content(c):
+            return (sorted(tuple(r) for r in c.execute("SELECT key, trans, shown, n, dict_sense FROM trans")),
+                    sorted(tuple(r) for r in c.execute("SELECT key, src, trans FROM sent")),
+                    sorted(tuple(r) for r in c.execute("SELECT key, trans, kind FROM meaning")))
+        off = content(self.build_it(rule=False))
+        on = self.build_it(rule=True)
+        self.assertEqual(content(on), off)
+        self.assertNotIn("written", json.loads(dict(on.execute("SELECT key, value FROM meta"))["has"]))
 
 
 if __name__ == "__main__":

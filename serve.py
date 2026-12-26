@@ -5808,12 +5808,6 @@ class Handler(SimpleHTTPRequestHandler):
         return self.send_json(self._lookup_answer(code, body, gloss, variety))
 
     def _lookup_answer(self, code, body, gloss="en", variety=None):
-        def _has_written(c):
-            try:
-                import lookupwritten
-                return lookupwritten.available(c)
-            except Exception:           # noqa: BLE001  no written entries: the answer as before
-                return False
         """_lookup's answer as a dict: the readers' door, which the Words study page asks too once an exercise
         is answered (lib/wordsafter.py), for a word its practice pack has no entry for.  BY ONE LOOKUP, THE OTHER
         OR BOTH (lib/lookupboth.py): `"lookup": "other"` in the body, or the choice "both", adds `also`."""
@@ -5822,6 +5816,12 @@ class Handler(SimpleHTTPRequestHandler):
                                  lambda a: {"words": a["words"]} if "words" in a else None, within=lookupboth.panel)
 
     def _lookup_one(self, code, body, gloss="en", variety=None):
+        def _has_written(c):
+            try:
+                import lookupwritten
+                return lookupwritten.available(c, gloss)
+            except Exception:           # noqa: BLE001  no written entries: the answer as before
+                return False
         have = lookup.available(code)
         # A TEXT IN A VARIETY (Arabic's dialects) reads the variety's own translated sentences first, then the
         # standard language's; `corpus_variety` says what the variety has, for the panel's plain line
@@ -5853,7 +5853,7 @@ class Handler(SimpleHTTPRequestHandler):
             # words at once, {word: [entry]}, with the one credit; shipped data, so asked whatever is installed
             try:
                 import lookupwritten
-                out["written"] = lookupwritten.words(code, body["written"])
+                out["written"] = lookupwritten.words(code, gloss, body["written"])
                 if out["written"]:
                     out["written_source"] = lookupwritten.writtensource.credit()
             except Exception:           # the written entries may cost their own lines, never the answer
@@ -5960,7 +5960,7 @@ class Handler(SimpleHTTPRequestHandler):
                 # draws them as a block of their own (lib/written.js)
                 try:
                     import lookupwritten
-                    wr = lookupwritten.rows(code, r, text, sentence)
+                    wr = lookupwritten.rows(code, gloss, r, text, sentence)
                     if wr:
                         out["written_rows"] = wr
                         out["written_source"] = lookupwritten.writtensource.credit()
@@ -5972,7 +5972,7 @@ class Handler(SimpleHTTPRequestHandler):
                 try:
                     import lookupwritten
                     sentence = body.get("sentence")
-                    wr = lookupwritten.rows_alone(code, text, sentence if isinstance(sentence, str) else "")
+                    wr = lookupwritten.rows_alone(code, gloss, text, sentence if isinstance(sentence, str) else "")
                     if wr:
                         out["written_rows"] = wr
                         out["written_source"] = lookupwritten.writtensource.credit()
