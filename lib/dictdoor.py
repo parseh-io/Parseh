@@ -548,6 +548,7 @@ def search(code, q, s=None, at=None, variety=None, pieces=None):
     out["tried"].append("as written")
     resolved = _resolved(code)
     all_units = od.units(code, q, **DOOR_SOURCES)
+    said = None                                  # what the installed readings say of the word, asked once
     all_starting = starting(code, q, limit=STARTING_MAX * max(1, len(have)))
     for src in have:
         sid = src["id"]
@@ -595,6 +596,12 @@ def search(code, q, s=None, at=None, variety=None, pieces=None):
                         found_at = depth
                 if g["entries"]:
                     break
+        # several lemmas for the one written word: the commoner first, by what is installed (می‌روم: رفتن, to go,
+        # before رُفتن, to sweep); the page's order alone, what the engine reads is as it was
+        if len({e["headword"] for e in g["entries"]}) > 1:
+            import resolve
+            said = said or resolve.witnesses(code, q)
+            g["entries"] = resolve.commoner_first(code, q, g["entries"], said)
         us = [u for u in all_units if u["source"] == sid]
         if not us and g["entries"]:
             us = [u for u in od.units(code, g["entries"][0]["headword"], **DOOR_SOURCES) if u["source"] == sid]
