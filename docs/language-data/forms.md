@@ -1,11 +1,11 @@
-# Closed classes for composing English forms
+# Closed classes for composing the glosses of English texts
 
 When an English text is glossed for a learner whose language is, say, Persian, Parseh writes the gloss's verbs in their
 right form. Most of that is rules. A few rules hold only for a short, closed list of words, and those lists are kept
 here. For *I remember*, Persian does not say the verb in the first person: it says یادم می‌آید, "to my memory it comes".
 The list in `fa.forms.json` says which Persian verbs behave so, and the learner reads یادم می‌آید and not یاد می‌آیم.
 
-The title is a little narrow: two of the three files list words of the *learner's* language (Persian, German); one lists
+Two of the three files list words of the *learner's* language (Persian, German); one lists
 English words, and helps to read the English text.
 
 ## 1. What it is, and who reads it

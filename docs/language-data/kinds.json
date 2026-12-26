@@ -19,11 +19,14 @@
    ],
    "readers": [
     "lib/chunker.py:rules",
-    "lib/glossunits.py:grammar_words"
+    "lib/glossunits.py:grammar_words",
+    "lib/glossunits.py:_light_verbs",
+    "youtube/lib/tidy.py:_rules",
+    "lib/glossown.py:small_words"
    ],
    "by": "name",
    "alone": true,
-   "absent": "the general rules cut the text"
+   "absent": "with a dictionary the text is cut by its parts of speech as if adjectives came before the noun and postpositions after; without one, at its punctuation"
   },
   {
    "key": "lookup",
@@ -57,7 +60,7 @@
    ],
    "by": "name",
    "alone": true,
-   "absent": "an empty table: no word is explained by its grammar row"
+   "absent": "a grammar word's vocabulary entry is the dictionary's sense; the Never gloss list still holds"
   },
   {
    "key": "grammar",
@@ -71,11 +74,11 @@
    ],
    "by": "name",
    "alone": true,
-   "absent": "the chunk file's function words are the only grammar words"
+   "absent": "only the chunk file's, the lookup file's and the Never gloss list's grammar words are known"
   },
   {
    "key": "forms",
-   "title": "Closed classes for composing English forms",
+   "title": "Closed classes for composing the glosses of English texts",
    "page": "forms.md",
    "files": [
     "lib/lang/(?P<code>[a-z]{2,3}(?:\\.[a-z]+)?)\\.forms\\.json"
@@ -109,11 +112,12 @@
     "lib/lang/(?P<code>[a-z]{2,3}(?:\\.[a-z]+)?)\\.ipa\\.json"
    ],
    "readers": [
-    "lib/translit.py:ipa_rules"
+    "lib/translit.py:ipa_rules",
+    "lib/getdict.py:_ipa"
    ],
    "by": "name",
    "alone": true,
-   "absent": "the pronunciation is shown as the dictionary gives it"
+   "absent": "the dictionary's romanisation is shown as it writes it; its IPA is stored but not turned into letters"
   },
   {
    "key": "verbs",
@@ -155,7 +159,10 @@
     "lib/lang/(?P<code>[a-z]{2,3}(?:\\.[a-z]+)?)\\.words\\.json"
    ],
    "readers": [
-    "lib/words.py:rules"
+    "lib/words.py:rules",
+    "lib/chunker.py:_by_words",
+    "lib/lookup.py:_cutter_words",
+    "lib/glosssound.py:composed_head"
    ],
    "by": "name",
    "alone": false,
@@ -186,9 +193,9 @@
     "lib/lang/(?P<code>[a-z]{2,3}(?:\\.[a-z]+)?)\\.unihan\\.UNICODE-LICENSE\\.txt"
    ],
    "readers": [
-    "lib/words.py",
-    "lib/glossgrammar.py",
-    "lib/letters.py:_unihan_table"
+    "lib/letters.py:_unihan_table",
+    "lib/words.py:_zh_ts",
+    "lib/glossgrammar.py:_twin"
    ],
    "by": "name",
    "alone": false,

@@ -30,7 +30,7 @@ The second column says whether putting the file down is all a new language needs
 | [Lookup rules](lookup.md) | yes | ● | ● | ● | ● | ● | ● | ● | · | ● | ● | ● | ● |
 | [Grammar tables of the glosses](gloss.md) | yes | ● | ● | ● | ● | ● | ● | ● | · | ● | ● | ● | ● |
 | [Extra grammar words](grammar.md) | yes | · | ● | · | ● | ● | ● | · | · | ● | ● | ● | ● |
-| [Closed classes for composing English forms](forms.md) | no | ● | · | · | · | · | ● | · | ● | · | · | · | · |
+| [Closed classes for composing the glosses of English texts](forms.md) | no | ● | · | · | · | · | ● | · | ● | · | · | · | · |
 | [Names of grammar in a gloss language](names.md) | yes | ● | · | · | · | · | · | ● | · | · | · | · | · |
 | [Pronunciation rules](ipa.md) | yes | ● | ● | · | · | ● | · | · | ● | ● | · | · | ● |
 | [Verb recipes and their hand tables](verbs.md) | no | ● | ● | ● | ● | ● | ● | ● | ● | ● | ● | ● | ● |
