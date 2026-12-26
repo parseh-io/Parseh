@@ -77,7 +77,7 @@ You need this only for a language that is written in two sets of characters that
 To renew the tables for Chinese:
 
 1. **Unicode's.** Download `Unihan.zip` from https://www.unicode.org/Public/UCD/latest/ucd/, take out `Unihan_Variants.txt`, and run `python3 lib/unihantable.py <path to Unihan_Variants.txt>`. It writes the table with the new version and date, and prints how many characters it has. If the licence text has changed, replace the file beside it. Change the version in `lib/notices.py` and in `html-guide/markdown/reference/licences.md`.
-2. **OpenCC's.** Take `data/dictionary/TSCharacters.txt` from a release, never from the moving branch. Keep the first candidate of each row. Write the release, the commit and the SHA-256 into `_source`, and the same version in `lib/notices.py` and the licences page of the guide.
+2. **OpenCC's.** Take `TSCharacters.txt`, in the dictionary folder of its data, from a release, never from the moving branch. Keep the first candidate of each row. Write the release, the commit and the SHA-256 into `_source`, and the same version in `lib/notices.py` and the licences page of the guide.
 
 To make them for another language: a source with a licence that allows it; the same two forms; the licence text beside each; an entry in `lib/notices.py`; and the code changes listed below.
 

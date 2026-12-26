@@ -64,7 +64,7 @@ All three were made for a0.8.7 by an AI model working as the lane of the compose
 | `de.forms.json` | 17 | 2026-12-25, 5db48ed0 | the model's memory of the grammars (Duden; Helbig and Buscha), not opened | none: a measure was begun and stopped | not recorded why |
 
 **Persian.** On the second draw of 150 chunks the class fired once, on the sentence that had asked for it. That is no
-proof. Seven of the 23 are not headwords of the Persian dictionary, so they can hardly be chosen at all. One member is
+proof. Seven of the 23 are not headwords of the Persian dictionary, so it seems they can hardly be chosen at all. One member is
 a known risk: خوش آمدن is also "welcome".
 
 **English.** The dictionary has 137 pairs where one verb's past is written like another verb. 14 were kept: those where

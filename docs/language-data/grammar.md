@@ -2,8 +2,9 @@
 
 A list, per language, of words that belong to the grammar and not to the vocabulary: articles, pronouns, prepositions,
 conjunctions, particles, auxiliaries. The glosser needs to know them so that it does not treat them as words of
-meaning. In German, *dass* at the start of a sentence, with its capital, must not be taken for a name because no
-dictionary entry answers for it as written: the list says it is a grammar word.
+meaning. When it looks for the names of a book, for instance, it compares the words of the text with the capitalised words
+of the translation, by sound. Arabic هل only marks a question, but it sounds like *Hal*. It is in the list, so it is never
+offered to the learner as a character's name.
 
 The file says only **that** a word is grammar. **What** it means in English, and when, is another file,
 [`<code>.gloss.json`](gloss.md). Most grammar words belong in both; the table at the top of that page says which to use.
@@ -121,8 +122,8 @@ One loss was seen: Arabic وَمَا أَدْرَاكَ, an expression no longer
 4. **Have it read** by somebody who knows the language: strike and move.
 5. **Test.** `python3 -m unittest tests.test_glossunits`. The class `FunctionWords` names its languages by hand: add
    yours. It also checks that the chunker does not see the file.
-6. **Look at it.** Restart Parseh, open a book in the language, gloss a chapter that opens sentences with grammar words, and see
-   that none of them is among the names of the book.
+6. **Look at it.** Restart Parseh, open a book in the language that has a translation, gloss a chapter, and see that no
+   grammar word is glossed as a name.
 
 *Another type of language.* **No spaces:** list the pieces the segmenter cuts; first see whether the look-up's `grammar`
 table already holds them. **Endings in place of small words** (Turkish): the list is short; endings are not words and do
@@ -148,7 +149,7 @@ or a switch per language. Watch the entries of several words: they are what a lo
 - **Arabic:** the varieties (`ar.egy` and the others) get none of these words. Mend in `grammar_words`: fall back on the
   base language's file. The joined forms are few (فلما, وهي, فهل): others may be missing. وَمَا أَدْرَاكَ, above.
 - **Catalan:** counted on dictionary examples alone, with no prose.
-- **German, Spanish:** the class PRON, and AUX, stand at the cap of 60; rarer forms were cut.
+- **German, Spanish:** German's PRON and Spanish's AUX stand at the cap of 60, so rarer forms were probably cut.
 - **French:** the pieces after a hyphen (-ce, -toi, -moi) are listed; whether every one is met is not recorded.
 - **Hindi:** two words are written twice; harmless.
 - **Japanese, Chinese:** nothing recorded beyond the switch.
