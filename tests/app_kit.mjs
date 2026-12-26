@@ -69,6 +69,16 @@ async function rect(p, sel) {
 // a finger's tap on the target's middle, through the toolbox (it waits for the target to stand still, in view, and
 // refuses one that something covers)
 const tap = (p, sel) => fingerTap(p, sel, 'a tap on ' + sel);
+// a tap where the target IS, the page not scrolled to it first: the ✎ goes with any scroll of its block's scroller
+// (the kit clears the mark then), so a target half off the screen is tapped at the middle of what is seen
+async function tapInPlace(p, sel) {
+  const box = await still(() => p.evaluate(s => { const e = document.querySelector(s); if (!e || e.hidden || !e.getClientRects().length) return null;
+    const r = e.getBoundingClientRect(), x0 = Math.max(0, r.left), x1 = Math.min(innerWidth, r.right), y0 = Math.max(0, r.top), y1 = Math.min(innerHeight, r.bottom);
+    const x = (x0 + x1) / 2, y = (y0 + y1) / 2, h = document.elementFromPoint(x, y);
+    return {x: Math.round(x), y: Math.round(y), hit: !!h && (h === e || e.contains(h))}; }, sel), sel + ' standing still', {quiet: 120, ms: 5000});
+  if (!box || !box.hit) throw new Error('FAIL: a tap on ' + sel + ': not on the screen, or covered there (' + JSON.stringify(box) + ')');
+  await p.touchscreen.tap(box.x, box.y);
+}
 // the select mode and the rows ticked: what a hold changes
 const rowsState = p => p.evaluate(() => {
   const l = document.querySelector('#decks');
@@ -1327,7 +1337,7 @@ async function additions3d(form) {
   const pen = await rect(p, '.dk-pencil:not([hidden])');
   verdict(`${form}: a tap marks the block and puts a 48 px ✎ at its corner (item 5)`, pen && pen.w >= 47.5 && pen.h >= 47.5 &&
     await p.evaluate(() => !!document.querySelector('#pv3d .dk-picked')), JSON.stringify(pen));
-  await tap(p, '.dk-pencil:not([hidden])');
+  await tapInPlace(p, '.dk-pencil:not([hidden])');
   await seen(p, () => __kit.picked3d === 31, null, 5000, 'the block handed over');
   verdict(`${form}: the ✎ hands the block over`, await p.evaluate(() => __kit.picked3d) === 31);
   await p.evaluate(() => __kit.p3d.show('a'));

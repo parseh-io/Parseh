@@ -101,6 +101,16 @@ async function rect(sel) {
 // a finger's tap on the target's middle, through the toolbox (it waits for the target to stand still, scrolled into
 // view, and refuses one that something covers)
 const tap = sel => fingerTap(p, sel, 'a tap on ' + sel);
+// a tap where the target IS, the page not scrolled to it first: the ✎ goes with any scroll of the preview (the kit
+// clears the mark on its scroller's scroll), so a target half off the screen is tapped at the middle of what is seen
+async function tapInPlace(sel) {
+  const box = await still(() => p.evaluate(s => { const e = document.querySelector(s); if (!e || e.hidden || !e.getClientRects().length) return null;
+    const r = e.getBoundingClientRect(), x0 = Math.max(0, r.left), x1 = Math.min(innerWidth, r.right), y0 = Math.max(0, r.top), y1 = Math.min(innerHeight, r.bottom);
+    const x = (x0 + x1) / 2, y = (y0 + y1) / 2, h = document.elementFromPoint(x, y);
+    return {x: Math.round(x), y: Math.round(y), hit: !!h && (h === e || e.contains(h))}; }, sel), sel + ' standing still', {quiet: 120, ms: 5000});
+  if (!box || !box.hit) throw new Error('FAIL: a tap on ' + sel + ': not on the screen, or covered there (' + JSON.stringify(box) + ')');
+  await p.touchscreen.tap(box.x, box.y);
+}
 // Layout and ＋ are in ⋯ (the review's lane C, F4; the owner's decision 1 moved the layout switch there)
 async function viaMore(id) {
   await tap('#ae-more');
@@ -339,7 +349,7 @@ async function forms() {
     const marked = await p.evaluate(() => !!document.querySelector('#sheet .dk-picked'));
     verdict(`${f}: a tap marks the block and puts a ✎ of 48 px at its corner (decision 5)`, marked && pen && pen.w >= 47.5 && pen.h >= 47.5, JSON.stringify(pen));
     await shot(`${f}--05-pencil`, 'a tap on a block: marked, its ✎');
-    await tap('#ae-pencil');
+    await tapInPlace('#ae-pencil');
     await seen(() => !!document.querySelector('.dk-sheet.dk-in.ae-blocksheet'), null, 5000, "the block's sheet in");
     await rest("the block's sheet in its place");
     verdict(`${f}: the ✎ opens the block's sheet`, await sheetIn('.ae-blocksheet'));
