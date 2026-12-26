@@ -1195,10 +1195,13 @@ async function partI() {
       .map(e => { const r = e.getBoundingClientRect(); return {t: what(e), top: Math.round(r.top), left: Math.round(r.left), right: Math.round(r.right), h: Math.round(r.height), w: Math.round(r.width)}; })
       .sort((a, b) => a.left - b.left);              // as it is drawn, left to right: the stylesheet orders the line
     return {kids, more: !!document.querySelector('.m-rmore'), labs: document.querySelectorAll('.m-rlab').length, sw: !!h.querySelector('.parseh-mode'),
-            moreCls: h.classList.contains('m-more'), W: innerWidth, hh: Math.round(h.getBoundingClientRect().height)};
+            moreCls: h.classList.contains('m-more'), W: innerWidth, hh: Math.round(h.getBoundingClientRect().height),
+            own: document.documentElement.classList.contains('m-gloss-own')};
   });
   eq([line.more, line.labs, line.sw], [false, 0, false], '⋯, the lines that named its groups and the Browser | Mobile switch are not built where there is a gear');
-  eq(line.kids.map(k => k.t), ['hub', 'shelf', 'title', 'Aa', '?', 'gear'], 'the first line is ش ▤ the title, Aa, ?, ⚙');
+  // a0.8.7: where the video's pair offers "gloss a stretch" on a device (m-gloss-own), its ✎ (#rgn) ends the line, after ⚙
+  // (lib/mobile.css order:30, as the reader's: tests/mobile_pages.mjs)
+  eq(line.kids.map(k => k.t), ['hub', 'shelf', 'title', 'Aa', '?', 'gear'].concat(line.own ? ['rgn'] : []), 'the first line is ش ▤ the title, Aa, ?, ⚙' + (line.own ? ', ✎' : ''));
   assert(line.kids.every(k => Math.abs(k.top - line.kids[0].top) <= 12), 'and it is one line: ' + JSON.stringify(line.kids.map(k => k.top)));
   const gear = line.kids[line.kids.length - 1];
   assert(gear.w >= 48 && gear.h >= 48 && line.W - gear.right <= 14, 'the gear is last, 48px or more, at the right edge where ⋯ was: ' + JSON.stringify(gear));
@@ -1349,7 +1352,10 @@ async function partJ() {
   await shot(page, 'j-sideways');
   const first = await page.evaluate(() => [...document.querySelector('header').children].filter(e => getComputedStyle(e).display !== 'none' && e.getClientRects().length)
     .sort((a, b) => a.getBoundingClientRect().left - b.getBoundingClientRect().left).map(e => e.className || e.id));
-  assert(first[first.length - 1].includes('pg-gear') && first.some(c => String(c).includes('m-vfull')) && first.includes('typo'), 'sideways the first line is ... Aa ⛶ ? ⚙: ' + JSON.stringify(first));
+  const own = await page.evaluate(() => document.documentElement.classList.contains('m-gloss-own'));
+  const end = own ? first.slice(0, -1) : first;         // a0.8.7: "gloss a stretch" (#rgn) ends the line where it is offered
+  assert((!own || first[first.length - 1] === 'rgn') && end[end.length - 1].includes('pg-gear') && first.some(c => String(c).includes('m-vfull')) && first.includes('typo'),
+         'sideways the first line is ... Aa ⛶ ? ⚙' + (own ? ' ✎' : '') + ': ' + JSON.stringify(first));
   await tap(page, 'button.pg-gear');
   await page.waitForFunction(() => ParsehGear.mounted().isOpen());
   await sleep(300);
