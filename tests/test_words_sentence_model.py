@@ -48,7 +48,7 @@ def meta_of(c):
 # sentence (TODOs/PROMPT-a0.8.5-words-transliteration.md A, wordpack `choices`)
 # and the list of sounds' tables (a0.8.5, KaamelDict: `listed`, the line's sounds; `dsound`, whose sound "In the
 # dictionary" shows), written whatever the model
-SINCE_A084 = ("choice", "role", "dsound", "listed")
+SINCE_A084 = ("choice", "role", "dsound", "listed", "wentry", "wmeaning")
 
 class FaIt(Tree):
     """fa-it built with a made-up model: every pair scores 0.85 but those named."""
