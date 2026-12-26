@@ -4,6 +4,7 @@
 
     python3 tools/langdata/tables.py            # write them into the pages and the index
     python3 tools/langdata/tables.py --check    # say which are out of date; non-zero if any is
+    python3 tools/langdata/tables.py --branches # count the comparisons with one language's code, per module (printed only)
 
 A page holds its table between `<!-- languages:begin -->` and `<!-- languages:end -->`.  Everything outside the two
 marks is written by hand.  The kinds are declared in docs/language-data/kinds.json.  Standard library only."""
@@ -215,6 +216,30 @@ def code_table(names=None):
     return "\n".join(lines)
 
 
+ASKS = {"code", "gloss", "g", "G", "lang", "bc", "key", "c", "base", "base_code", "k", "src_lang", "use_gloss", "_code", ""}
+
+
+def branches(names=None):
+    """{module: how many comparisons of a language with one named language, or a few, it makes} (code == "fa",
+    gloss in ("en", "it")): counted from the code's shape, so near the truth and not exact."""
+    codes, out = set(registry()), {}
+    for f in names if names is not None else tree():
+        if not re.fullmatch(r"(?:lib|youtube/lib)/(?:[\w-]+/)*\w+\.py", f):
+            continue
+        with open(os.path.join(ROOT, f), encoding="utf-8") as fh:
+            nodes = ast.walk(ast.parse(fh.read()))
+        for n in nodes:
+            if not (isinstance(n, ast.Compare) and len(n.ops) == 1):
+                continue
+            for a, b in ((n.left, n.comparators[0]), (n.comparators[0], n.left)):
+                held = [b.value] if isinstance(b, ast.Constant) else \
+                    _items(b) if isinstance(b, (ast.Tuple, ast.Set, ast.List)) else []
+                if held and all(isinstance(x, str) and x.split(".")[0] in codes for x in held) \
+                        and getattr(a, "id", getattr(a, "attr", "")) in ASKS:
+                    out[f] = out.get(f, 0) + 1
+    return out
+
+
 def put(text, tab):
     a, b = text.index(BEGIN) + len(BEGIN), text.index(END)
     return text[:a] + "\n" + tab + "\n" + text[b:]
@@ -235,6 +260,12 @@ def pages():
 
 
 def main():
+    if "--branches" in sys.argv:
+        got = branches()
+        for f, n in sorted(got.items(), key=lambda x: (-x[1], x[0])):
+            print("%4d  %s" % (n, f))
+        print("%4d  in %d modules" % (sum(got.values()), len(got)))
+        return 0
     stale = [(p, new) for p, old, new in pages() if old != new]
     for p, new in stale:
         print(("out of date: " if "--check" in sys.argv else "written: ") + os.path.relpath(p, ROOT))

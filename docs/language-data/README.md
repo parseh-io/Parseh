@@ -111,6 +111,37 @@ language without it gets), write its page with the six parts, add a probe for it
 - What a person's computer fetches (dictionaries, models, sentences) is not in the repository. Its addresses and pins are:
   [the row](registry.md), [pins](pins.md), [collections](collections.md).
 - Small tables that still stand in the Python code, keyed by language: [Language data still in the code](in-code.md) lists them
-  all. Parts of the program also ask which language they are in, by its code; there is no list of those places.
+  all.
 - The guide's pages for each language (`html-guide/markdown/dialect/languages/`) and the test fixtures
   (`tests/fixtures/`) are described in [Adding a language](../languages.md).
+
+## What is still written in the code for one language
+
+The rule is that a language's differences are data. It is not kept everywhere. On 2026-12-26 the Python code compared a language with
+one named language, or with a few (`code == "fa"`), in about 600 places, most of them in the glossing engine and the Words door. Some are the grammar of
+one language and would gain nothing as a file; the others are what a new language does not get by files alone. Nobody has sorted them.
+
+| module | places |
+|---|---|
+| `lib/glossforms.py` | 122 |
+| `lib/glossunits.py` | 84 |
+| `lib/glossing.py` | 65 |
+| `lib/wordpack.py` | 36 |
+| `lib/glosssound.py` | 35 |
+| `lib/wordgen.py` | 33 |
+| `lib/glossphrase.py` | 28 |
+| `lib/glosslexicon.py` | 23 |
+| `lib/glossorder.py` | 12 |
+| `lib/glossendings.py` | 11 |
+| `lib/wordnames.py` | 10 |
+| `lib/wordsound.py` | 9 |
+| `lib/glosscorpus.py` | 7 |
+| `lib/getdict.py` | 5 |
+| `lib/glossagree.py` | 5 |
+| `lib/glossgrammar.py` | 5 |
+| `lib/wavealign_lab.py` | 5 |
+| `lib/wordbridge.py` | 5 |
+| `lib/wordspage.py` | 5 |
+| 56 other modules, under 5 each | 96 |
+
+`python3 tools/langdata/tables.py --branches` counts them again. No test holds this table: it is the state of that day.
