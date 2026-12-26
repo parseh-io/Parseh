@@ -21,7 +21,6 @@
  "dictdoor_cards": "written in a0.8.7 in a lane without the toolbox (placed with claude/a087-integration 1d560f8f); to move (the coordinator, 12-26: after the suites in lane 2's hands, before the three largest)",
  "dictdoor_sentence": "written in a0.8.7 in a lane without the toolbox (placed with claude/a087-integration 1d560f8f); to move (the coordinator, 12-26: after the suites in lane 2's hands, before the three largest)",
  "dictlink_old_reader": "written in a0.8.7 in a lane without the toolbox (placed with claude/a087-integration 1d560f8f); to move (the coordinator, 12-26: after the suites in lane 2's hands, before the three largest)",
- "gear_reader": "its own reasoned waits: after each load and after a rename (2.2 s) it waits for the person's keys to go to and come back from the computer (/__prefs), a state it cannot read on the page",
  "install_card_pages": "written in a0.8.7 in a lane without the toolbox (placed with claude/a087-integration 1d560f8f); to move (the coordinator, 12-26: after the suites in lane 2's hands, before the three largest)",
  "lookup_rule_pages": "written in a0.8.7 in a lane without the toolbox (placed with claude/a087-integration 1d560f8f); to move (the coordinator, 12-26: after the suites in lane 2's hands, before the three largest)",
  "mobile_pages": "stops and restarts the hub on the SAME port (the phone's pages and service worker keep the origin): the launcher binds a new port each start",

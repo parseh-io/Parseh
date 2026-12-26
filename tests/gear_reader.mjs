@@ -1,5 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 import {chromium} from 'npm:playwright-core@1.52.0';
+import { assert, eq, until, onPage, still, watch, done } from './lib/check.mjs';
+import { startServer } from './lib/server.mjs';
 import {gearOpen, gearClose, gearUp, gearRow, gearReach} from './lib/gear_driver.mjs';
 // Run: CHROME_BIN=/path/to/chrome deno run --allow-all tests/gear_reader.mjs
 //      GEAR_READER_SHOTS=<dir>   saves the screenshots this suite looks at (the header, the gear on every group,
@@ -56,20 +58,6 @@ const ONLY = (Deno.env.get('GEAR_READER_ONLY') || '').split(',').filter(Boolean)
 const want = name => !ONLY.length || ONLY.includes(name);
 if (SHOTS) await Deno.mkdir(SHOTS, {recursive: true});
 const td = new TextDecoder();
-let passed = 0;
-const assert = (v, m) => { if (!v) throw Error('FAIL: ' + m); passed++; console.log('  ok', m); };
-const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
-const eq = (got, wanted, m) => assert(same(got, wanted),
-  `${m} -- got ${JSON.stringify(got)}${same(got, wanted) ? '' : ', wanted ' + JSON.stringify(wanted)}`);
-const sleep = ms => new Promise(r => setTimeout(r, ms));
-async function until(page, fn, arg, what, timeout = 8000) {
-  for (const t = Date.now();;) {
-    const v = await page.evaluate(fn, arg);
-    if (v) return v;
-    if (Date.now() - t > timeout) throw Error('FAIL: waited in vain for ' + what);
-    await sleep(100);
-  }
-}
 const run = async (args, opts = {}) => {
   const o = await new Deno.Command(args[0], {args: args.slice(1), stdout: 'piped', stderr: 'piped', ...opts}).output();
   if (!o.success) throw Error(td.decode(o.stderr) || td.decode(o.stdout));
@@ -78,9 +66,12 @@ const run = async (args, opts = {}) => {
 const py = (code, ...args) => run([PY, '-c', code, ...args]);
 
 /* ================================================================== the toolbox */
-const WORK = await Deno.makeTempDir({prefix: 'parseh-gear-reader-'});
-const MADE = JSON.parse((await run([PY, 'tests/mobile_harness.py', 'build', WORK])).trim().split('\n').pop());
-const BOOKS = `${WORK}/root/books`;
+// the toolbox is tests/mobile_harness.py's tree, which is the launcher's: its build (below) fills it before the hub serves it
+let WORK = '', MADE = null, BOOKS = '';
+async function buildTree(tree) {
+WORK = tree;
+MADE = JSON.parse((await run([PY, 'tests/mobile_harness.py', 'build', WORK])).trim().split('\n').pop());
+BOOKS = `${WORK}/root/books`;
 
 // A THREE-CHAPTER BOOK in each right-to-left language (the same paragraphs renumbered into chapters 2 and 3), for
 // the chapters that arrive when they are asked for (lib/tex2html.py, one_chapter_at_a_time); and the English and
@@ -171,17 +162,12 @@ for (const [slug, folder] of [['old-fa', 'persian'], ['old-en', 'english']]) {
   const p = `${BOOKS}/${folder}/${slug}/reader/index.html`;
   await Deno.writeTextFile(p, downgrade(await Deno.readTextFile(p)));
 }
-
-const port = await (async () => { const l = Deno.listen({hostname: '127.0.0.1', port: 0}); const p = l.addr.port; l.close(); return p; })();
-// a computer with no dictionary (both set-ups lay dict/ in the copy: tests/mobile_harness.py PARSEH_TEST_NODICT)
-const hub = new Deno.Command(PY, {args: ['tests/mobile_harness.py', 'serve', WORK, String(port)], stdout: 'null', stderr: 'null',
-                                  env: {PARSEH_TEST_NODICT: '1'}}).spawn();
-const B = `http://127.0.0.1:${port}`;
-for (const t = Date.now();;) {
-  try { const r = await fetch(B + '/'); await r.body?.cancel(); if (r.ok) break; } catch (_) {}
-  if (Date.now() - t > 60000) throw Error('the hub did not start');
-  await sleep(250);
 }
+
+// a computer with no dictionary (both set-ups lay dict/ in the copy: tests/mobile_harness.py PARSEH_TEST_NODICT)
+const hub = await startServer({harness: 'tests/mobile_harness.py', build: buildTree, args: ['serve', '{tree}', '{port}'],
+                               env: {PARSEH_TEST_NODICT: '1'}, stdout: 'null', ready: '/', ms: 60000});
+const B = hub.base;
 const READERS = {...MADE.readers, 'lazy-fa': '/books/persian/lazy-fa/reader/', 'lazy-ar': '/books/arabic/lazy-ar/reader/',
                  'old-fa': '/books/persian/old-fa/reader/', 'old-en': '/books/english/old-en/reader/',
                  'ruby-ja': '/books/japanese/ruby-ja/reader/', 'ruby-zh': '/books/chinese/ruby-zh/reader/'};
@@ -196,8 +182,9 @@ async function resetPrefs() {
   for (const [k, v] of Object.entries(keys)) settings[k] = {v, at};
   const r = await fetch(B + '/__prefs', {method: 'POST', headers: {'Content-Type': 'application/json'},
                                           body: JSON.stringify({by: 'the test', settings})});
-  await r.body?.cancel();
-  await sleep(60);
+  // the answer read to its end: the toolbox has written the keys by then
+  const said = await r.text();
+  if (!r.ok) throw Error('FAIL: the toolbox refused the usual keys: ' + r.status + ' ' + said);
 }
 const serverPrefs = async () => (await (await fetch(B + '/__prefs')).json()).settings || {};
 
@@ -205,8 +192,34 @@ const DESK = {viewport: {width: 1280, height: 800}};
 const PHONE = {viewport: {width: 390, height: 844}, isMobile: true, hasTouch: true, deviceScaleFactor: 2};
 const errors = [];
 const browser = await chromium.launch({executablePath: Deno.env.get('CHROME_BIN'), headless: true});
+/* WHAT THE PAGE DOES NOT SAY, COUNTED IN IT (an init script of every context, before the page's own scripts):
+   - __prefsIn: lib/prefs.js's first question to the toolbox (GET /__prefs, made by a script parseh.js adds async)
+     ANSWERED AND WORN.  prefs.js keeps that moment to itself (its `ready`); its answer is read by r.json() and worn
+     by apply() in the promise chain that follows, all of it microtasks, so a timer set when that json is read runs
+     after apply() is done: the count is the person's keys come back from the computer and on the page.
+   - __pops: the popstate events the page has had (the back gesture), heard before the page's own handler. */
+const COUNTED = () => {
+  window.__prefsIn = 0;
+  window.__pops = 0;
+  addEventListener('popstate', () => { window.__pops++; });
+  const was = window.fetch;
+  const worn = () => setTimeout(() => { window.__prefsIn++; }, 0);
+  window.fetch = function (input, init) {
+    const p = was.apply(this, arguments);
+    const url = typeof input === 'string' ? input : (input && input.url) || '';
+    const method = ((init && init.method) || (input && input.method) || 'GET').toUpperCase();
+    if (!/\/__prefs(\?|$)/.test(url) || method !== 'GET') return p;
+    return p.then(r => {
+      if (!r.ok) { worn(); return r; }
+      const json = r.json.bind(r);
+      r.json = () => json().then(v => { worn(); return v; }, e => { worn(); throw e; });
+      return r;
+    }, e => { worn(); throw e; });
+  };
+};
 async function newPage(opts, tag, init) {
   const ctx = await browser.newContext(opts);
+  await ctx.addInitScript(COUNTED);
   if (init) await ctx.addInitScript(init);
   const page = await ctx.newPage();
   page.on('pageerror', e => { errors.push(tag + ': ' + e.message); console.log('PAGE ERROR', tag, e.message); });
@@ -218,12 +231,43 @@ async function newPage(opts, tag, init) {
 }
 const MOBILE_MODE = () => { localStorage.setItem('parseh_mode', 'mobile'); document.cookie = 'parseh_mode=mobile; Path=/; SameSite=Lax; Max-Age=31536000'; };
 const tap = async (page, sel) => { const l = page.locator(sel).first(); if (page.touch) await l.tap(); else await l.click(); };
+// a page loaded: the gear's layer on it and the person's keys come back from the computer and worn (__prefsIn above)
+async function loaded(page) {
+  await page.waitForSelector('[data-parseh-gear]', {state: 'attached', timeout: 15000});
+  await onPage(page, () => window.__prefsIn > 0, null, "the toolbox's answer to the page's GET /__prefs, worn by lib/prefs.js");
+}
 async function open(page, code, {skipAsk = true} = {}) {
   await page.goto(B + READERS[code], {waitUntil: 'load'});
-  await page.waitForSelector('[data-parseh-gear]', {state: 'attached', timeout: 15000});
-  await sleep(350);
+  await loaded(page);
+  // the reading-place question is put up by that same answer (lib/prefs.js ask()), at once
   if (skipAsk && await page.$('.pf-bar')) await tap(page, '.pf-stay');
 }
+async function reload(page) {
+  await page.reload({waitUntil: 'load'});
+  await loaded(page);
+}
+// every animation of the page that ends (the sheet sliding between its stages, the popover coming up) has ended
+const calm = (page, what) => onPage(page, () => document.getAnimations().every(a => a.playState !== 'running' ||
+  !Number.isFinite(a.effect && a.effect.getComputedTiming().endTime)), null, what + ': its animations ended');
+// the gear's panel come to rest: its animations ended and its box (and its track's) standing still
+async function settled(page, what) {
+  await calm(page, what);
+  await still(() => page.evaluate(() => { const p = document.querySelector('.pg-panel'); if (!p || p.hidden) return null;
+    const t = p.querySelector('.pg-track') || p, b = (e) => { const r = e.getBoundingClientRect(); return [r.left, r.top, r.width, r.height].map(Math.round); };
+    return [b(p), b(t)]; }), what + ': the panel standing still', {quiet: 150});
+}
+// the back gesture, heard by the page (its popstate) and the sheet's slide after it ended
+async function back(page) {
+  const pops = await page.evaluate(() => window.__pops);
+  await page.goBack().catch(() => {});
+  await onPage(page, n => window.__pops > n, pops, 'the back gesture heard by the page (popstate)');
+  await calm(page, 'the back gesture');
+}
+// what the toolbox keeps, read until it holds what the page was to tell it (lib/prefs.js: 0.9 s of grace, then a POST)
+const serverHas = (want, what) => until(async () => {
+  const k = await serverPrefs();
+  return Object.entries(want).every(([key, v]) => (k[key] || {}).v === v) && k;
+}, what, {ms: 15000, show: async () => JSON.stringify(Object.fromEntries(Object.keys(want).map(key => [key, (await serverPrefs())[key]])))});
 const shot = async (page, name) => { if (SHOTS) await page.screenshot({path: `${SHOTS}/${name}.png`}); };
 const isDrawn = (page, sel) => page.evaluate(sel => [...document.querySelectorAll(sel)]
   .some(e => e.getClientRects().length > 0 && getComputedStyle(e).visibility !== 'hidden'), sel);
@@ -248,15 +292,17 @@ async function flip(page, id) {
   await gearReach(page, id);                    // on the phone's sheet the row's theme is entered first
   const sw = gearRow(page, id).locator('button.pg-switch');
   await sw.scrollIntoViewIfNeeded();
+  const w = await watch(() => sw.getAttribute('aria-checked'), `the ${id} switch`);
   if (page.touch) await sw.tap(); else await sw.click();
-  await sleep(120);
+  await w.changed();
 }
 async function pick(page, id, label) {
   await gearReach(page, id);
   const s = gearRow(page, id).locator('select.pg-select');
   await s.scrollIntoViewIfNeeded();
   await s.selectOption({label});
-  await sleep(120);
+  // selectOption dispatches input and change itself: the page's handler has run when the menu says the label
+  await until(() => s.evaluate((e, l) => !!e.selectedOptions[0] && e.selectedOptions[0].textContent === l, label), `the ${id} menu on ${label}`);
 }
 
 try {
@@ -332,32 +378,31 @@ try {
        [false, true], 'and ticking it brings the pass back');
     // a level pressed on the page: the gear follows
     await page.evaluate(() => document.querySelector('[data-toggle=no4]').click());
-    await until(page, () => !document.querySelector('.pg-panel [data-pg-level=alt] input').checked, null, 'the row following the page');
-    assert(true, 'a level turned off on the page is ticked off in the open gear');
+    assert(await onPage(page, () => !document.querySelector('.pg-panel [data-pg-level=alt] input').checked, null, 'the row following the page'), 'a level turned off on the page is ticked off in the open gear');
     await page.evaluate(() => document.querySelector('[data-toggle=no4]').click());
     // ---- the names
     const nameBox = key => page.locator(`.pg-panel [data-pg-row=levels] .pg-lv[data-pg-level=${key}] .pg-lvname`);
     await nameBox('vocal').fill('Mine');
-    await until(page, () => document.querySelector('[data-toggle=no1]').textContent === 'Mine', null, 'the button wearing the name');
+    await onPage(page, () => document.querySelector('[data-toggle=no1]').textContent === 'Mine', null, 'the button wearing the name');
     eq(await page.evaluate(() => [document.querySelector('[data-toggle=no1]').textContent, localStorage.getItem('bk_lvl:fa:vocal'),
                                   document.getElementById('hovermode').title]),
        ['Mine', 'Mine', 'the text alone (the levels Mine and Plain), the glosses in a hover cloud over it (H)'],
        'a name typed is the button\'s face, kept under bk_lvl:fa:vocal, and hover mode\'s tooltip says it');
-    await until(page, async () => (((await (await fetch('/__prefs')).json()).settings || {})['bk_lvl:fa:vocal'] || {}).v === 'Mine', null, 'the toolbox hearing it', 8000);
+    await serverHas({'bk_lvl:fa:vocal': 'Mine'}, 'the toolbox hearing the name');
     eq((await serverPrefs())['bk_lvl:fa:vocal'].v, 'Mine', 'and the toolbox keeps it for the person');
     await nameBox('chunks').fill('abcdefghijklmnop');
-    await until(page, () => document.querySelector('[data-toggle=no2]').textContent.length > 0 && localStorage.getItem('bk_lvl:fa:chunks'), null, 'the long name kept');
+    await onPage(page, () => document.querySelector('[data-toggle=no2]').textContent.length > 0 && localStorage.getItem('bk_lvl:fa:chunks'), null, 'the long name kept');
     eq(await page.evaluate(() => [document.querySelector('[data-toggle=no2]').textContent, document.querySelector('.pg-panel [data-pg-level=chunks] .pg-lvname').value]),
        ['abcdefghijkl', 'abcdefghijkl'], 'a name is twelve characters at the most');
     await nameBox('chunks').fill('');
     await page.locator('.pg-panel .pg-title').click();
-    await until(page, () => document.querySelector('[data-toggle=no2]').textContent === 'Chunks', null, 'the default back');
+    await onPage(page, () => document.querySelector('[data-toggle=no2]').textContent === 'Chunks', null, 'the default back');
     eq(await page.evaluate(() => [document.querySelector('[data-toggle=no2]').textContent, localStorage.getItem('bk_lvl:fa:chunks'),
                                   document.querySelector('.pg-panel [data-pg-level=chunks] .pg-lvname').value]),
        ['Chunks', '', 'Chunks'], 'emptied, a name is the registry\'s again');
     await nameBox('vocal').fill('');
     await page.locator('.pg-panel .pg-title').click();
-    await until(page, () => document.querySelector('[data-toggle=no1]').textContent === 'With vowels', null, 'the first default back');
+    await onPage(page, () => document.querySelector('[data-toggle=no1]').textContent === 'With vowels', null, 'the first default back');
 
     // ---- glosses, and the hover mode that rests them
     eq([await switchOn(page, 'gloss'), await switchOn(page, 'hover')], [true, false], 'Glosses on, the cloud off to begin with');
@@ -376,7 +421,7 @@ try {
        [true, 'Hover mode shows the glosses in the cloud instead.'], 'the Chunks level\'s tick rests too, saying why');
     await gearClose(page);
     await page.hover('.p1 .w[data-c="1"]');
-    await until(page, () => !document.getElementById('cloud').hidden, null, 'the cloud over a word');
+    await onPage(page, () => !document.getElementById('cloud').hidden, null, 'the cloud over a word');
     eq(await page.evaluate(() => [...document.getElementById('cloud').querySelectorAll('.tr, .en')].length > 0), true, 'a word pointed at opens the cloud with its gloss');
     await page.mouse.move(2, 2);
     await gearOpen(page);
@@ -393,11 +438,10 @@ try {
     eq(await page.evaluate(() => [document.body.classList.contains('chrome-off'), document.querySelector('header').getClientRects().length > 0]), [false, true], 'turned off in the gear, the bars are back');
     // the page's own buttons, pressed while the gear is up (a script's click does not shut it): the row follows them
     await page.evaluate(() => document.getElementById('bars').click());
-    await until(page, () => document.querySelector('.pg-panel [data-pg-row=bars] button.pg-switch').getAttribute('aria-checked') === 'true', null, 'the row following the page\'s "hide bars"');
+    await onPage(page, () => document.querySelector('.pg-panel [data-pg-row=bars] button.pg-switch').getAttribute('aria-checked') === 'true', null, 'the row following the page\'s "hide bars"');
     assert(await gearUp(page), 'the page\'s own "hide bars" button: the gear\'s row follows it, and the gear stays up');
     await page.evaluate(() => document.getElementById('barsback').click());
-    await until(page, () => document.querySelector('.pg-panel [data-pg-row=bars] button.pg-switch').getAttribute('aria-checked') === 'false', null, 'the row following the corner button');
-    assert(true, 'and the corner "show bars"');
+    assert(await onPage(page, () => document.querySelector('.pg-panel [data-pg-row=bars] button.pg-switch').getAttribute('aria-checked') === 'false', null, 'the row following the corner button'), 'and the corner "show bars"');
     await gearClose(page);
 
     // ---- Looking a word up: the link is always there; the switches where the page draws them
@@ -408,7 +452,7 @@ try {
        '/settings/reading-help/', 'which goes to Parseh\'s own reading-help settings');
     // a dictionary found: the switches appear with it, and press the page's buttons
     await page.evaluate(() => { DICT.ready = true; DICT.defines = true; MT.ready = true; document.getElementById('dictmode').hidden = false; showDefs(); });
-    await until(page, () => !!document.querySelector('.pg-panel [data-pg-row=dictmode]:not([hidden])'), null, 'the dictionary row');
+    await onPage(page, () => !!document.querySelector('.pg-panel [data-pg-row=dictmode]:not([hidden])'), null, 'the dictionary row');
     eq(await page.evaluate(() => [...document.querySelectorAll('.pg-panel [data-pg-group=looking] [data-pg-row]')].filter(r => !r.hidden).map(r => r.dataset.pgRow)),
        ['dictmode', 'defmode', 'defmt', 'lookupset'], 'a dictionary there: look up, the definitions, their translation, and the link');
     eq([await switchDisabled(page, 'defmode'), (await rowText(page, 'defmode')).why, (await rowText(page, 'defmt')).name],
@@ -433,7 +477,9 @@ try {
               ['typo-lead', 'Line spacing', 'The space between lines: 1 is the usual, more is airier.'],
               ['typo-reset', '', 'Sets every slider above back to its usual value.']],
        'Text: the sliders Parseh.typo has, named and worded as plan 6 says');
-    const slide = async (id, v) => { const i = page.locator(`.pg-panel [data-pg-row=${id}] input[type=range]`); await i.evaluate((e, v) => { e.value = v; e.dispatchEvent(new Event('input', {bubbles: true})); }, String(v)); await sleep(120); };
+    const slide = async (id, v) => { const i = page.locator(`.pg-panel [data-pg-row=${id}] input[type=range]`); await i.evaluate((e, v) => { e.value = v; e.dispatchEvent(new Event('input', {bubbles: true})); }, String(v));
+      // the page's own input handler writes bk_typo (Parseh.typo): the slider's field there holds the value
+      await onPage(page, ([k, v]) => { try { return JSON.parse(localStorage.getItem('bk_typo'))[k] === v; } catch (_) { return false; } }, [id.replace('typo-', ''), v], `bk_typo to hold ${id} at ${v}`); };
     await slide('typo-fa', 30);
     eq(await page.evaluate(() => [JSON.parse(localStorage.getItem('bk_typo')).fa, document.documentElement.style.getPropertyValue('--rd-fa'), Parseh.typo.last.get().fa,
                                   parseFloat(getComputedStyle(document.querySelector('.p1 .w')).fontSize),
@@ -448,18 +494,19 @@ try {
     await gearClose(page);
     // Aa opens the gear at Text, once and not twice
     await page.click('#typo');
-    await until(page, () => { const p = document.querySelector('.pg-panel'); return p && !p.hidden; }, null, 'the gear opening from Aa');
+    await onPage(page, () => { const p = document.querySelector('.pg-panel'); return p && !p.hidden; }, null, 'the gear opening from Aa');
     const aa = await page.evaluate(() => {
       const g = document.querySelector('.pg-panel [data-pg-group=text]').getBoundingClientRect(), b = document.querySelector('.pg-panel .pg-body').getBoundingClientRect();
       return {atTop: Math.abs(g.top - b.top) < 40, typoPanel: !document.querySelector('.parseh-typo').hidden, focus: document.activeElement.closest('[data-pg-group]') ? document.activeElement.closest('[data-pg-group]').dataset.pgGroup : null};
     });
     eq(aa, {atTop: true, typoPanel: false, focus: 'text'}, 'Aa opens the gear at Text, with the first control focused, and the old panel stays shut');
     await page.click('#typo');
-    await until(page, () => document.querySelector('.pg-panel').hidden, null, 'Aa shutting it again');
-    assert(true, 'and pressed again, with Text in view, it shuts the gear');
+    assert(await onPage(page, () => document.querySelector('.pg-panel').hidden, null, 'Aa shutting it again'), 'and pressed again, with Text in view, it shuts the gear');
     await page.click('#typo');
     await page.evaluate(() => { document.querySelector('.pg-panel .pg-body').scrollTop = 0; });
-    await sleep(100);
+    // the panel's body at its top and standing there: Text, below the first groups, is out of view
+    await still(() => page.evaluate(() => [document.querySelector('.pg-panel .pg-body').scrollTop,
+                                           Math.round(document.querySelector('.pg-panel [data-pg-group=text]').getBoundingClientRect().top)]), 'the panel scrolled to its top');
     await page.click('#typo');
     assert(await gearUp(page), 'Aa with the gear open elsewhere takes it to Text instead of shutting it');
     await page.keyboard.press('Escape');
@@ -470,14 +517,12 @@ try {
     await page.locator('.pg-panel [data-pg-row=theme] .pg-chip:text-is("Dark")').click();
     eq(await page.evaluate(() => [document.documentElement.getAttribute('data-theme'), localStorage.getItem('parseh_theme')]), ['dark', 'dark'], 'Colours: Dark is parseh_theme and the page\'s own theme');
     await page.evaluate(() => Parseh.theme.set('sepia'));
-    await until(page, () => document.querySelector('.pg-panel [data-pg-row=theme] .pg-chip[aria-checked=true]').textContent === 'Sepia', null, 'the row following ◐');
-    assert(true, 'a theme set from the page (◐) shows in the open row');
+    assert(await onPage(page, () => document.querySelector('.pg-panel [data-pg-row=theme] .pg-chip[aria-checked=true]').textContent === 'Sepia', null, 'the row following ◐'), 'a theme set from the page (◐) shows in the open row');
     await page.locator('.pg-panel [data-pg-row=theme] .pg-chip:text-is("Follow my device")').click();
     eq(await page.evaluate(() => [document.documentElement.getAttribute('data-theme'), localStorage.getItem('parseh_theme')]), [null, 'auto'], 'and Follow my device lets go of it');
     // a theme the computer brought (lib/prefs.js stores it and says so on the document): the open row follows
     await page.evaluate(() => { localStorage.setItem('parseh_theme', 'dark'); document.dispatchEvent(new CustomEvent('parseh:pref', {detail: {key: 'parseh_theme', value: 'dark'}})); });
-    await until(page, () => document.querySelector('.pg-panel [data-pg-row=theme] .pg-chip[aria-checked=true]').textContent === 'Dark', null, 'the row following the theme the computer brought');
-    assert(true, 'a theme brought by the toolbox (parseh:pref) repaints the open Colours row');
+    assert(await onPage(page, () => document.querySelector('.pg-panel [data-pg-row=theme] .pg-chip[aria-checked=true]').textContent === 'Dark', null, 'the row following the theme the computer brought'), 'a theme brought by the toolbox (parseh:pref) repaints the open Colours row');
     await page.evaluate(() => { localStorage.setItem('parseh_theme', 'auto'); document.dispatchEvent(new CustomEvent('parseh:pref', {detail: {key: 'parseh_theme', value: 'auto'}})); });
     await gearOpen(page, 'interface');
     await page.locator('.pg-panel [data-pg-row=mode] button:text-is("Mobile")').click();
@@ -513,8 +558,7 @@ try {
                                   document.querySelector('header .nc-chip').textContent]),
        ['1.5', 1.5, '1.5', 1.5, '1.5\u00d7'], 'Playback speed: the page\'s own menu, the sound, bk_rate and the header\'s chip agree');
     await page.evaluate(() => ParsehNarr.setRate(1.25));
-    await until(page, () => document.querySelector('.pg-panel [data-pg-row=speed] select').selectedOptions[0].textContent === '1.25\u00d7', null, 'the speed row following');
-    assert(true, 'a speed set elsewhere (the chip, the [ and ] keys) shows in the open row');
+    assert(await onPage(page, () => document.querySelector('.pg-panel [data-pg-row=speed] select').selectedOptions[0].textContent === '1.25\u00d7', null, 'the speed row following'), 'a speed set elsewhere (the chip, the [ and ] keys) shows in the open row');
     await pick(page, 'speed', '1\u00d7');
     // skip
     await pick(page, 'skip', '5 s');
@@ -526,8 +570,7 @@ try {
     await flip(page, 'cont');
     eq(await page.evaluate(() => [document.getElementById('cont').classList.contains('on'), cont, localStorage.getItem('bk_cont')]), [false, false, '0'], 'turned off: the page\'s own button, its state and bk_cont');
     await gearClose(page);
-    await page.reload({waitUntil: 'load'});
-    await page.waitForSelector('[data-parseh-gear]'); await sleep(300);
+    await reload(page);
     eq(await page.evaluate(() => [document.getElementById('cont').classList.contains('on'), cont]), [false, false], 'a reload: still off, on the page');
     await gearOpen(page);
     eq(await switchOn(page, 'cont'), false, 'and in the gear');
@@ -550,7 +593,7 @@ try {
     eq(await page.evaluate(() => [document.getElementById('stopbnd').classList.contains('on'), stopBound, localStorage.getItem('bk_stopbnd')]), [true, true, '1'], 'Wait at each new chapter: the page\'s own button, bk_stopbnd');
     await flip(page, 'stopbnd');
     // listen, and what only it draws
-    await until(page, () => document.getElementById('audio').readyState >= 1, null, 'the recording\'s length');
+    await onPage(page, () => document.getElementById('audio').readyState >= 1, null, 'the recording\'s length');
     eq(await page.evaluate(() => ['listenfollow', 'listenscroll', 'seekwrap'].map(id => document.getElementById(id).getClientRects().length > 0)), [false, false, false],
        'Listening off: "highlight", "keep in view" and the seek bar are not on the page');
     await flip(page, 'listen');
@@ -594,7 +637,6 @@ try {
       assert(help.startsWith('Shows ') && help.includes('Off, the text reads as it is ordinarily printed') && /\u201cPlain\u201d is the same text without the hover/.test(help) && !/level 3/.test(help),
              `${lang}: and says what it does, naming the Plain level and no number: ${help}`);
       await flip(page, 'marks');
-      await sleep(200);
       const off = await snap();
       eq([off.p1m, off.p2m, off.p3 === before.p3, off.wds, off.dataw === before.dataw, off.cls === before.cls], [false, false, true, before.wds, true, true],
          `${lang}: off: levels 1 and 2 are bare, level 3 is as it was, and no word, attribute or class has moved`);
@@ -610,7 +652,7 @@ try {
       await gearClose(page);
       await page.evaluate(() => document.getElementById('hovermode').click());
       await page.hover('.p1 .w[data-c="1"]');
-      await until(page, () => !document.getElementById('cloud').hidden && !!document.querySelector('.p1 .w.hot'), null, 'the cloud');
+      await onPage(page, () => !document.getElementById('cloud').hidden && !!document.querySelector('.p1 .w.hot'), null, 'the cloud');
       const cloud = await page.evaluate(() => ({hot: +document.querySelector('.p1 .w.hot').dataset.c, tr: (document.querySelector('#cloud .tr') || {}).textContent, en: (document.querySelector('#cloud .en') || {}).textContent,
                                               row: (document.querySelector('.row[data-c="1"] .gl .en') || {}).textContent}));
       eq([cloud.hot, !!cloud.tr, cloud.en === cloud.row], [1, true, true], `${lang}: hover mode: the cloud still opens on level 1 with the chunk's own gloss and the highlight`);
@@ -624,18 +666,17 @@ try {
       const shift = await page.evaluate(() => __said.pop());
       assert(shift === read.textOf, `${lang}: a shift-click copies the vowelled chunk too`);
       await page.locator('.p1 .wd').nth(1).click({modifiers: ['Alt']});
-      await until(page, () => !document.getElementById('anki').hidden, null, 'the card sheet');
+      await onPage(page, () => !document.getElementById('anki').hidden, null, 'the card sheet');
       const card = await page.evaluate(() => ({fa: document.getElementById('afa').value, ctx: document.getElementById('actx').value}));
       assert(new RegExp(marks).test(card.fa) && new RegExp(marks).test(card.ctx), `${lang}: a card carries the vowelled word and sentence: ${card.fa} / ${card.ctx.slice(0, 24)}`);
       await page.locator('#acancel').click();
       // a chapter fetched AFTER the switch is bare too
       await page.evaluate(() => needChapters(0));
-      await until(page, () => !document.querySelector('section.chapter[data-part]'), null, 'the chapters fetched');
+      await onPage(page, () => !document.querySelector('section.chapter[data-part]'), null, 'the chapters fetched');
       const after = await snap();
       eq([after.lazy, after.p1m, after.p2m, after.p3m], [0, false, false, false], `${lang}: chapters fetched after the switch arrive bare, level 3 untouched`);
       // a reload keeps it
-      await page.reload({waitUntil: 'load'});
-      await page.waitForSelector('[data-parseh-gear]'); await sleep(400);
+      await reload(page);
       const rel = await snap();
       eq([rel.p1m, rel.p2m, rel.p3m], [false, false, false], `${lang}: a reload keeps the marks off`);
       await gearOpen(page);
@@ -644,7 +685,6 @@ try {
       await page.evaluate(() => needChapters(0));
       const bare = await snap();
       await flip(page, 'marks');
-      await sleep(200);
       const on = await snap();
       assert(on.p1m && on.p2m && !on.p3m && on.p3 === bare.p3, `${lang}: on again: the marks are back on levels 1 and 2`);
       eq(await ls(page, 'bk_marks'), '1', `${lang}: kept as shown`);
@@ -678,28 +718,27 @@ try {
     await shot(page, 'phone-closed');
     // Aa, on a phone, opens the sheet at Text -- and not the old panel
     await tap(page, '#typo');
-    await until(page, () => !document.querySelector('.pg-panel').hidden, null, 'the sheet from Aa');
-    await sleep(300);
+    await onPage(page, () => !document.querySelector('.pg-panel').hidden, null, 'the sheet from Aa');
+    await settled(page, 'the sheet from Aa');
     eq(await page.evaluate(() => ({stage: document.querySelector('.pg-panel').getAttribute('data-pg-stage'), title: document.querySelector('.pg-title').textContent,
       first: !!document.activeElement.closest('[data-pg-group=text]'), old: !document.querySelector('.parseh-typo').hidden})),
        {stage: 'text', title: 'Text', first: true, old: false}, 'Aa opens the sheet at Text (the index underneath, its first slider focused), and the old panel stays shut');
     // a second press shuts it while Text is on stage; pressed on the index (or another theme) it brings Text back instead
     await tap(page, '#typo');
-    await until(page, () => document.querySelector('.pg-panel').hidden, null, 'Aa again shuts it');
-    assert(true, 'a second press of Aa shuts the sheet while Text is on stage');
+    assert(await onPage(page, () => document.querySelector('.pg-panel').hidden, null, 'Aa again shuts it'), 'a second press of Aa shuts the sheet while Text is on stage');
     await tap(page, '#typo');
-    await until(page, () => !document.querySelector('.pg-panel').hidden, null, 'the sheet from Aa again');
-    await sleep(300);
+    await onPage(page, () => !document.querySelector('.pg-panel').hidden, null, 'the sheet from Aa again');
+    await settled(page, 'the sheet from Aa again');
     await tap(page, '.pg-panel .pg-back');
-    await sleep(300);
+    await settled(page, '‹ on the sheet');
     eq(await page.evaluate(() => document.querySelector('.pg-panel').getAttribute('data-pg-stage')), 'index', '‹ goes back to the index');
     await tap(page, '#typo');
-    await sleep(300);
+    await settled(page, 'Aa over the index');
     eq(await page.evaluate(() => [document.querySelector('.pg-panel').hidden, document.querySelector('.pg-panel').getAttribute('data-pg-stage')]), [false, 'text'], 'Aa pressed with the index showing takes the sheet to Text and does not shut it');
     await gearClose(page);
     await tap(page, '[data-parseh-gear]');
-    await until(page, () => !document.querySelector('.pg-panel').hidden, null, 'the sheet');
-    await sleep(300);
+    await onPage(page, () => !document.querySelector('.pg-panel').hidden, null, 'the sheet');
+    await settled(page, 'the sheet');
     const sheet = await page.evaluate(() => {
       const r = document.querySelector('.pg-panel').getBoundingClientRect();
       const probe = document.elementFromPoint(200, 160);
@@ -747,7 +786,7 @@ try {
     const keep = await page.evaluate(() => { const r = document.querySelector('.pg-panel [data-pg-row=keep]'); return r ? [r.hidden, !!r.querySelector('.kp-btn'), r.querySelector('.kp-keep') ? r.querySelector('.kp-keep').textContent : null] : null; });
     eq(keep, [false, true, 'Keep on this phone'], 'the Keep buttons stand in the last theme\'s row while it is on stage');
     await tap(page, '.pg-panel .pg-back');
-    await sleep(300);
+    await settled(page, '‹ from On this device');
     eq(await page.evaluate(() => [!!document.querySelector('.pg-panel .kp-btn'), !!document.querySelector('header .hrow > .kp-btn')]), [false, true], 'and ‹ sends them home to the header');
     await gearOpen(page, 'interface');
     await gearClose(page);
@@ -757,24 +796,21 @@ try {
     await page.keyboard.press('Escape');
     assert(!(await gearUp(page)), 'Esc shuts the sheet');
     await gearOpen(page);
-    await page.goBack().catch(() => {});
-    await sleep(500);
+    await back(page);
     assert(!(await gearUp(page)), 'the back gesture shuts it (and stays on the book)');
     assert((await page.evaluate(() => location.pathname)) === READERS.en, 'on the same page');
     // from a theme the gesture goes back to the index first, and closes the sheet at the second
     await gearOpen(page, 'text');
-    await page.goBack().catch(() => {});
-    await sleep(500);
+    await back(page);
     eq(await page.evaluate(() => [document.querySelector('.pg-panel').hidden, document.querySelector('.pg-panel').getAttribute('data-pg-stage')]), [false, 'index'], 'the back gesture from a theme returns to the index');
-    await page.goBack().catch(() => {});
-    await sleep(500);
+    await back(page);
     assert(!(await gearUp(page)) && (await page.evaluate(() => location.pathname)) === READERS.en, 'and the next one closes the sheet, on the same page');
     await gearOpen(page, 'looking');
     await page.keyboard.press('Escape');
     assert(!(await gearUp(page)), 'Esc shuts the whole sheet from a theme');
-    await sleep(300);
+    await calm(page, 'the sheet shut by Esc');
     // listen on its own: the listening line
-    await until(page, () => document.getElementById('audio').readyState >= 1, null, 'the recording\'s length');
+    await onPage(page, () => document.getElementById('audio').readyState >= 1, null, 'the recording\'s length');
     await gearSwitchTouch(page, 'listen', true);
     const line = await page.evaluate(() => ['listenfollow', 'listenscroll', 'seekwrap', 'pos'].map(id => document.getElementById(id).getClientRects().length > 0));
     eq(line, [true, true, true, true], 'listening on its own draws a line under the first: the highlight, keeping it in view, the seek bar and where the recording is');
@@ -785,7 +821,7 @@ try {
     eq(await isDrawn(page, '.m-rskip'), false, 'the phone\'s "skip by" row is not drawn: Skip distance is the gear\'s');
     for (const g of ['levels', 'listening', 'looking', 'text', 'colours', 'interface']) {
       await gearOpen(page, g);
-      await sleep(120);
+      await settled(page, `the theme ${g} on stage`);
       await shot(page, `phone-${g}`);
     }
     await gearClose(page);
@@ -794,8 +830,8 @@ try {
     for (const code of ['fa', 'ja', 'zh']) {
       await open(page, code);
       await tap(page, '[data-parseh-gear]');
-      await until(page, () => !document.querySelector('.pg-panel').hidden, null, `the sheet on the ${code} book`);
-      await sleep(300);
+      await onPage(page, () => !document.querySelector('.pg-panel').hidden, null, `the sheet on the ${code} book`);
+      await settled(page, `the sheet on the ${code} book`);
       const r = await page.evaluate(() => {
         const row = document.querySelector('.pg-panel .pg-irow[data-pg-index=levels]'), sum = row.querySelector('.pg-isum'), c = getComputedStyle(sum);
         const panel = document.querySelector('.pg-panel');
@@ -821,7 +857,7 @@ try {
     const sw = gearRow(page, id).locator('button.pg-switch');
     await sw.scrollIntoViewIfNeeded();
     if (((await sw.getAttribute('aria-checked')) === 'true') !== wantOn) await sw.tap();
-    await sleep(150);
+    await until(async () => ((await sw.getAttribute('aria-checked')) === 'true') === wantOn, `the ${id} switch ${wantOn ? 'on' : 'off'}`);
     await gearClose(page);
   }
 
@@ -849,21 +885,20 @@ try {
     await A.locator('.pg-panel [data-pg-row=typo-fa] input[type=range]').evaluate(e => { e.value = '26'; e.dispatchEvent(new Event('input', {bubbles: true})); });
     await gearClose(A);
     await A.evaluate(() => localStorage.setItem('bk_marks', '0'));
-    await sleep(2200);                            // prefs.js tells the toolbox after a short grace
-    const kept = await serverPrefs();
+    // the person's keys on their way to the computer: prefs.js tells it after its grace; the toolbox read until it has them
+    const kept = await serverHas({bk_rate: '1.5', bk_skip: '15', bk_gap: '2', bk_stopbnd: '1', bk_cont: '0', parseh_theme: 'sepia', 'bk_lvl:en:vocal': 'Plainer'},
+                                 "the person's keys told to the toolbox");
     eq(['bk_rate', 'bk_skip', 'bk_gap', 'bk_stopbnd', 'bk_cont', 'parseh_theme', 'bk_lvl:en:vocal'].map(k => kept[k] && kept[k].v),
        ['1.5', '15', '2', '1', '0', 'sepia', 'Plainer'], 'the toolbox keeps the person\'s: speed, skip, the pause between repeats, wait at a change, keep going, the theme, a level\'s name');
     eq(['bk_no2', 'bk_marks', 'bk_hoverpause', 'bk_typo', 'bk_loop', 'bk_hover'].filter(k => kept[k]), [], 'and nothing of what stays on the device: the levels hidden, Diacritics, the text size, hover pause');
     // a reload of the same context: the device's own keys, and the person's, still there
-    await A.reload({waitUntil: 'load'});
-    await A.waitForSelector('[data-parseh-gear]'); await sleep(500);
+    await reload(A);
     eq(await A.evaluate(() => [document.body.classList.contains('no2'), localStorage.getItem('bk_hoverpause'), JSON.parse(localStorage.getItem('bk_typo')).fa, document.getElementById('speed').value,
                                document.getElementById('cont').classList.contains('on'), document.querySelector('[data-toggle=no1]').textContent]),
        [true, '1', 26, '1.5', false, 'Plainer'], 'a reload: the device\'s keys and the person\'s are all still worn');
     // ANOTHER BROWSER CONTEXT, one server: the person's follow, the device's do not
     const Bp = await newPage(DESK, 'keys B');
     await open(Bp, 'en');
-    await sleep(900);
     const b = await Bp.evaluate(() => ({speed: document.getElementById('speed').value, rate: document.getElementById('audio').playbackRate, skip: ParsehNarr.secs(), gap: document.getElementById('gap').value, stop: document.getElementById('stopbnd').classList.contains('on'),
                                        cont: document.getElementById('cont').classList.contains('on'), theme: document.documentElement.getAttribute('data-theme'), name: document.querySelector('[data-toggle=no1]').textContent,
                                        hidden: document.body.classList.contains('no2'), pause: localStorage.getItem('bk_hoverpause'), typo: localStorage.getItem('bk_typo'), marks: localStorage.getItem('bk_marks')}));
@@ -876,16 +911,14 @@ try {
     await gearOpen(A);
     await gearRow(A, 'levels').locator('.pg-lv[data-pg-level=vocal] .pg-lvname').fill('Again');
     await A.locator('.pg-panel .pg-title').click();
-    await sleep(2200);
-    await Bp.reload({waitUntil: 'load'});
-    await Bp.waitForSelector('[data-parseh-gear]'); await sleep(900);
+    await serverHas({'bk_lvl:en:vocal': 'Again'}, 'the rename told to the toolbox');
+    await reload(Bp);
     eq(await Bp.evaluate(() => document.querySelector('[data-toggle=no1]').textContent), 'Again', 'a rename in one context shows in the other, on its next load');
     // and a value the toolbox brings to a page that is open is worn live (prefs.js announces it)
     await Bp.evaluate(() => document.dispatchEvent(new CustomEvent('parseh:pref', {detail: {key: 'bk_lvl:en:vocal', value: 'Live'}})));
     await Bp.evaluate(() => localStorage.setItem('bk_lvl:en:vocal', 'Live'));
     await Bp.evaluate(() => document.dispatchEvent(new CustomEvent('parseh:pref', {detail: {key: 'bk_lvl:en:vocal', value: 'Live'}})));
-    await until(Bp, () => document.querySelector('[data-toggle=no1]').textContent === 'Live', null, 'the live name');
-    assert(true, 'a name announced on a page that is open (parseh:pref) is worn at once');
+    assert(await onPage(Bp, () => document.querySelector('[data-toggle=no1]').textContent === 'Live', null, 'the live name'), 'a name announced on a page that is open (parseh:pref) is worn at once');
     await A.context().close(); await Bp.context().close();
   }
 
@@ -911,11 +944,11 @@ try {
       const k = levelsOf(code)[0];
       await gearRow(page, 'levels').locator(`.pg-lv[data-pg-level=${k.key}] .pg-lvname`).fill('\u0646\u0627\u0645');
       await page.locator('.pg-panel .pg-title').click();
-      await until(page, k => document.querySelector(`[data-toggle=no${k}]`).textContent === '\u0646\u0627\u0645', NUM[k.key], 'a name in another script');
+      await onPage(page, k => document.querySelector(`[data-toggle=no${k}]`).textContent === '\u0646\u0627\u0645', NUM[k.key], 'a name in another script');
       eq(await ls(page, `bk_lvl:${code}:${k.key}`), '\u0646\u0627\u0645', `${code}: a name in any script is kept under bk_lvl:${code}:${k.key}`);
       await gearRow(page, 'levels').locator(`.pg-lv[data-pg-level=${k.key}] .pg-lvname`).fill('');
       await page.locator('.pg-panel .pg-title').click();
-      await until(page, (n) => document.querySelector(`[data-toggle=no${n[0]}]`).textContent === n[1], [NUM[k.key], k.name], 'the default again');
+      await onPage(page, (n) => document.querySelector(`[data-toggle=no${n[0]}]`).textContent === n[1], [NUM[k.key], k.name], 'the default again');
       await page.context().close();
     }
     await resetPrefs();
@@ -939,7 +972,7 @@ try {
        ['levels', 'looking', 'text', 'colours', 'interface'], 'the gear is there, with this book\'s groups');
     await gearRow(page, 'levels').locator('.pg-lv[data-pg-level=bare] .pg-lvname').fill('Bare');
     await page.locator('.pg-panel .pg-title').click();
-    await until(page, () => document.querySelector('[data-toggle=no3]').textContent === 'Bare', null, 'a rename on an old reader');
+    await onPage(page, () => document.querySelector('[data-toggle=no3]').textContent === 'Bare', null, 'a rename on an old reader');
     eq(await page.evaluate(() => document.getElementById('hovermode').title), 'the text alone (the levels With vowels and Bare), the glosses in a hover cloud over it (H)', 'and hover mode\'s tooltip says it');
     // Diacritics, with the page's own readers of text
     eq(await page.evaluate(() => [/[\u064B-\u0652]/.test([...document.querySelectorAll('.p1 .w')].map(e => e.textContent).join(''))]), [true], 'the old page has its marks');
@@ -957,8 +990,7 @@ try {
     await gearOpen(en);
     await flip(en, 'cont');
     eq(await en.evaluate(() => [cont, localStorage.getItem('bk_cont')]), [false, '0'], 'keep going off, written under bk_cont although this page\'s own script never wrote it');
-    await en.reload({waitUntil: 'load'});
-    await en.waitForSelector('[data-parseh-gear]'); await sleep(500);
+    await reload(en);
     eq(await en.evaluate(() => [cont, document.getElementById('cont').classList.contains('on')]), [false, false], 'and it is read at load: still off');
     // the phone
     const ph = await newPage(PHONE, 'old phone', MOBILE_MODE);
@@ -1027,7 +1059,8 @@ try {
       const c = gearRow(page, 'flow').locator(`.pg-chip:text-is("${label}")`);
       await c.scrollIntoViewIfNeeded();
       if (page.touch) await c.tap(); else await c.click();
-      await sleep(200);
+      // the choice is the layer's at once (lib/chunkflow.js apply): the chip chosen says it has run
+      await until(() => c.getAttribute('aria-checked').then(v => v === 'true'), `"${label}" chosen`);
     };
     const state = page => page.evaluate(() => [document.body.classList.contains('chunkflow'), localStorage.getItem('bk_flow'), ParsehFlow.get()]);
     // a browser that has the layout on already (and, for a phone, the mobile mode)
@@ -1041,10 +1074,13 @@ try {
       const fa = page.locator(`main .pass.p2 .row[data-c="${n}"] .fa`).first();
       await fa.scrollIntoViewIfNeeded();
       await page.mouse.move(2, 2);
-      await sleep(360);                               // the pencil of the chunk before has gone
+      // the pencil of the chunk before has gone (the page's 0.3 s of grace to reach it, then penOff)
+      await page.waitForSelector('#chpen', {state: 'hidden'});
       await fa.hover();
       await page.waitForSelector('#chpen', {state: 'visible'});
-      await sleep(260);
+      // placed: the pencil at its corner (penPlace, lib/chunkflow.js's room) and the flag beside it (lib/later-reader.js)
+      await still(() => page.evaluate(() => { const r = e => e && !e.hidden ? [...Object.values(e.getBoundingClientRect().toJSON())].map(Math.round) : null;
+        return [r(document.getElementById('chpen')), r(document.querySelector('.later-flag'))]; }), `the pencil and the flag at chunk ${n}`, {quiet: 150});
       return page.evaluate(n => {
         const row = document.querySelector(`main .pass.p2 .row[data-c="${n}"]`), r = row.getBoundingClientRect();
         const box = e => { const b = e.getBoundingClientRect(); return {left: b.left, top: b.top, right: b.right, bottom: b.bottom}; };
@@ -1092,8 +1128,8 @@ try {
       await page.keyboard.down('Shift');
       await page.mouse.click(x, y);
       await page.keyboard.up('Shift');
-      await sleep(300);
-      return page.evaluate(() => navigator.clipboard.readText());
+      // the page's copy (Parseh.copy, the clipboard written asynchronously) has landed
+      return until(() => page.evaluate(() => navigator.clipboard.readText()).then(t => t !== 'nothing yet' && t), 'the shift-click\'s copy in the clipboard');
     };
     // the bare places of a level: between its first two columns, and after the last column of its first line
     const bare = page => page.evaluate(() => {
@@ -1160,8 +1196,7 @@ try {
       await page.evaluate(() => document.querySelector('[data-toggle=no2]').click());
       await gearClose(page);
       // a reload keeps it, and the page arrives already laid out
-      await page.reload({waitUntil: 'load'});
-      await page.waitForSelector('[data-parseh-gear]', {state: 'attached'}); await sleep(500);
+      await reload(page);
       const again = await flowOf(page);
       eq([await state(page), again.firstLine, again.block.lines], [[true, '1', true], f.firstLine, f.block.lines], `${code}: a reload keeps the layout, and its blocks`);
       // off again: the page it was, box for box
@@ -1181,26 +1216,27 @@ try {
       await open(Bt, 'lazy-fa');
       await choose(A, 'Side by side');
       await gearClose(A);
-      await until(Bt, () => document.body.classList.contains('chunkflow') && document.querySelectorAll('.fvoc').length > 0, null, 'the other tab to follow');
-      assert(true, 'a second tab of the same browser follows: side by side, with its blocks');
+      assert(await onPage(Bt, () => document.body.classList.contains('chunkflow') && document.querySelectorAll('.fvoc').length > 0, null, 'the other tab to follow'), 'a second tab of the same browser follows: side by side, with its blocks');
       await gearOpen(Bt);
       eq(await chips(Bt).then(c => c.map(x => x[1])), ['false', 'true'], 'and its gear says so');
       await choose(Bt, 'In rows');
-      await until(A, () => !document.body.classList.contains('chunkflow') && document.querySelectorAll('.fvoc').length === 0, null, 'the first tab to follow back');
-      assert(true, 'turned off in the second, the first follows back and takes its blocks out');
+      assert(await onPage(A, () => !document.body.classList.contains('chunkflow') && document.querySelectorAll('.fvoc').length === 0, null, 'the first tab to follow back'), 'turned off in the second, the first follows back and takes its blocks out');
       await choose(Bt, 'Side by side');
       await gearClose(Bt);
-      await until(A, () => document.body.classList.contains('chunkflow'), null, 'the first tab on again');
+      await onPage(A, () => document.body.classList.contains('chunkflow'), null, 'the first tab on again');
+      // anything of the choice either tab had for the toolbox has gone to it: each page's next batch (prefs.js sends
+      // what it holds at once, after its grace) carries a marker key set after the choices, and the toolbox has both
+      await Bt.evaluate(() => localStorage.setItem('bk_lvl:fr:chunks', 'mark B'));
+      await serverHas({'bk_lvl:fr:chunks': 'mark B'}, "the second tab's batch after its choices, at the toolbox");
       await Bt.close();
-      await sleep(2200);                            // prefs.js tells the toolbox after a short grace
-      const kept = await serverPrefs();
+      await A.evaluate(() => localStorage.setItem('bk_lvl:fr:vocal', 'mark A'));
+      const kept = await serverHas({'bk_lvl:fr:vocal': 'mark A'}, "the first tab's batch after its choice, at the toolbox");
       eq(Object.keys(kept).filter(k => /flow/.test(k)), [], 'the choice stays on the device: nothing of it reaches the toolbox\'s store');
       // a chapter that is fetched when it is asked for arrives laid out, with its blocks
       const before = await A.evaluate(() => document.querySelectorAll('main .pass.p2').length);
       await A.evaluate(() => { const s = [...document.querySelectorAll('section.chapter')].pop(); s.scrollIntoView(); });
-      await until(A, n => document.querySelectorAll('main .pass.p2').length > n, before, 'a later chapter to arrive');
-      await until(A, () => [...document.querySelectorAll('main .pass.p2')].every(p => p.querySelectorAll(':scope > .fvoc').length === (p.querySelector('.row .gl .voc') ? 1 : 0)), null, 'the blocks of the chapter that arrived');
-      assert(true, 'a chapter that arrives later has its vocabulary blocks too');
+      await onPage(A, n => document.querySelectorAll('main .pass.p2').length > n, before, 'a later chapter to arrive');
+      assert(await onPage(A, () => [...document.querySelectorAll('main .pass.p2')].every(p => p.querySelectorAll(':scope > .fvoc').length === (p.querySelector('.row .gl .voc') ? 1 : 0)), null, 'the blocks of the chapter that arrived'), 'a chapter that arrives later has its vocabulary blocks too');
       // a chunk written again with the pencil: the page repaints its row, and the block follows
       await A.evaluate(() => scrollTo(0, 0));
       const n = await A.evaluate(() => document.querySelector('main .pass.p2 .row .gl .voc').closest('.row').dataset.c);
@@ -1215,8 +1251,8 @@ try {
       const said = await A.evaluate(() => document.getElementById('chvoc').value);
       await A.locator('#chvoc').fill(said + ' ; side by side');
       await A.locator('#chsave').click();
-      await until(A, n => /side by side/.test(document.querySelector(`main .pass.p2 .row[data-c="${n}"] .gl .voc`).textContent), n, 'the row to be painted again', 20000);
-      await until(A, n => /side by side/.test((document.querySelector(`main .pass.p2 .fvoc .fv[data-for="${n}"]`) || {}).textContent || ''), n, 'the block to follow the row');
+      await onPage(A, n => /side by side/.test(document.querySelector(`main .pass.p2 .row[data-c="${n}"] .gl .voc`).textContent), n, 'the row to be painted again', {ms: 20000});
+      await onPage(A, n => /side by side/.test((document.querySelector(`main .pass.p2 .fvoc .fv[data-for="${n}"]`) || {}).textContent || ''), n, 'the block to follow the row');
       eq(await A.evaluate(n => { const row = document.querySelector(`main .pass.p2 .row[data-c="${n}"]`), b = row.parentNode.querySelector(':scope > .fvoc');
                                  return [b.querySelector(`.fv[data-for="${n}"]`).textContent === row.querySelector('.gl .voc').textContent, row.parentNode.lastElementChild === b, row.parentNode.querySelectorAll(':scope > .fvoc').length]; }, n),
          [true, true, 1], 'a chunk written again with the pencil: its line in the block says the new vocabulary, and there is still one block, last');
@@ -1224,8 +1260,9 @@ try {
       await A.waitForSelector('#chbox', {state: 'hidden'});
       // a shift-click on a line of the block copies the chunk's own text, as a click on its gloss in a row does
       await A.context().grantPermissions(['clipboard-read', 'clipboard-write']);
+      await A.evaluate(() => navigator.clipboard.writeText('nothing yet'));
       await A.locator(`main .pass.p2 .fvoc .fv[data-for="${n}"]`).first().click({modifiers: ['Shift'], position: {x: 4, y: 4}});
-      await sleep(300);
+      await until(() => A.evaluate(() => navigator.clipboard.readText()).then(t => t !== 'nothing yet'), "the vocabulary line's copy in the clipboard");
       eq(await A.evaluate(n => navigator.clipboard.readText().then(t => t === textOf(document.querySelector(`main .pass.p2 .row[data-c="${n}"] .fa`))), n), true,
          'a shift-click on a vocabulary line copies the text of the chunk it is for');
       // ... and BESIDE the columns, where the click is on the level itself, the sentence: the chunks' texts and nothing else
@@ -1324,7 +1361,7 @@ try {
       // the index says it, after the levels' names
       await tap(page, '.pg-panel .pg-back');
       await page.waitForFunction(() => document.querySelector('.pg-panel').getAttribute('data-pg-stage') === 'index');
-      await sleep(240);
+      await settled(page, 'the index again');
       const sum = await page.evaluate(() => document.querySelector('.pg-panel .pg-irow[data-pg-index=levels] .pg-isum').textContent);
       const names = levelsOf(code).filter(p => NUM[p.key]).map(p => p.name).join(', ');
       assert(sum.startsWith(names) && / · side by side$/.test(sum), `phone, ${code}: the index says the levels first and then "side by side": "${sum}"`);
@@ -1354,10 +1391,13 @@ try {
       await open(page, code);
       for (const w of [320, 360, 390, 430, 600, 768, 1024, 1280]) {
         await page.setViewportSize({width: w, height: 800});
-        await sleep(300);
+        // the page laid out again at the new width: the window that wide, and the page's breadth and header standing still
+        await still(() => page.evaluate(() => [innerWidth, document.documentElement.scrollWidth,
+          ...Object.values(document.querySelector('header').getBoundingClientRect().toJSON()).map(Math.round)]).then(v => v[0] === w ? v : null),
+          `the page laid out at ${w}px`, {quiet: 150});
         const shut = await page.evaluate(() => document.documentElement.scrollWidth - innerWidth);
         await gearOpen(page);
-        await sleep(200);
+        await settled(page, `the gear open at ${w}px`);
         const up = await page.evaluate(() => [document.documentElement.scrollWidth - innerWidth, document.querySelector('.pg-panel').scrollWidth - document.querySelector('.pg-panel').clientWidth]);
         await gearClose(page);
         assert(shut <= 0 && up[0] <= 0 && up[1] <= 0, `${code}, ${mode}, ${w}px: no sideways scroll, the gear shut or open (${shut}, ${up})`);
@@ -1375,13 +1415,15 @@ try {
         const page = await newPage(opts, `look ${tag} ${theme}`, init);
         await open(page, code);
         await page.evaluate(t => Parseh.theme.set(t), theme);
-        await sleep(300);
+        // the theme is <html data-theme> at once (Parseh.theme.apply); its colours' transitions ended before the picture
+        await onPage(page, t => document.documentElement.getAttribute('data-theme') === t, theme, `the ${theme} theme on the page`);
+        await calm(page, `the ${theme} theme`);
         await shot(page, `look-${tag}-${theme}-header`);
         await gearOpen(page);
         for (const g of ['levels', 'listening', 'looking', 'text', 'colours', 'interface']) {
           if (!(await page.evaluate(g => { const e = document.querySelector(`.pg-panel [data-pg-group=${g}]`); return !!e && !e.hidden; }, g))) continue;
           await gearOpen(page, g);
-          await sleep(120);
+          await settled(page, `the group ${g}`);
           await shot(page, `look-${tag}-${theme}-${g}`);
         }
         // the sheet over the reading-place question and the Keep bar, which would otherwise be drawn on its buttons
@@ -1403,8 +1445,6 @@ try {
   assert(errors.length === 0, 'no page threw: ' + errors.join(' | '));
 } finally {
   await browser.close();
-  try { hub.kill('SIGTERM'); } catch (_) {}
-  try { await hub.status; } catch (_) {}
-  await Deno.remove(WORK, {recursive: true}).catch(() => {});
+  await hub.stop();
 }
-console.log(`\ngear_reader: ${passed} checks passed`);
+done();
