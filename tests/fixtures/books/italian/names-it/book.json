@@ -1,0 +1,14 @@
+{
+  "slug": "names-it",
+  "language": "it",
+  "title": "Rosa e la pioggia",
+  "title_latin": "Rosa e la pioggia",
+  "title_en": "Rosa and the Rain",
+  "author": "Parseh",
+  "author_latin": "Parseh",
+  "year": "2026",
+  "blurb": "A fixture for the tests of the book's list of names: a few sentences written for them, where Rosa is a name with a capital and also an ordinary word (rosa, a rose).",
+  "main": "main.tex",
+  "audio": null,
+  "transcript": null
+}

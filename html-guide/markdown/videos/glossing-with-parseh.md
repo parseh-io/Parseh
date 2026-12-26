@@ -52,6 +52,16 @@ from the dictionaries alone, it says that Parseh records no doubt for this
 pair yet. Either way a gloss without a mark is not one Parseh is sure of.
 The review is done on the computer Parseh runs on.
 
+## The names of a video
+
+A video keeps its own list of names as a book does, made while Parseh
+glosses its captions. **names** in the player's header, or **Names** in the
+⚙'s first theme on a phone and in the app, opens it: add a name, correct
+how a gloss shows it, or take a word off with **Not a name**; the place a
+name was first met links to that moment of the video. Nothing already
+glossed is rewritten; **Gloss those captions again** does that, on the
+computer ([The names of a book](../books/glossing-with-parseh.md#the-names-of-a-book)).
+
 ## When a video is added
 
 On **Add a video**, the step that asks how it will be glossed has a third
