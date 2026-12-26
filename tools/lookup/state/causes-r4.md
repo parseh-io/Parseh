@@ -179,3 +179,34 @@ Scripts are in `~/.cache/parseh-a087-dict3/scripts/`. The Persian database befor
   - ar, hi, zh, ja, fa and tr: it moved nothing.
 - Arabic's door answers change from run to run (خيمته, بلدتك), in HEAD too and under one hash seed: the analyzer's readings differ between runs. This is for core; the off row's counts wobble by a form or two.
 - The noun/adj order of a lone plural (indonesios, ambulants) is the analyzer's guess: 7 better / 5 worse over five reads. No clear cause; left as is.
+
+## M53, the French particle after a hyphen (the unanswered sample, seed 1236)
+- Cause: French "ce jour-là", "ce mois-ci" written as one token went unanswered (coup-là, jour-là in the sample).
+  - These forms are frequent in the corpus: jour-là 5,433, moment-là 4,200, nuit-là, soir-là, gens-là.
+- Mend: two safe peel rows in lib/lang/fr.lookup.json, -là and -ci (class "particle"). A word written with the particle as its own entry stays itself, as written (celui-là, jusque-là, là-bas).
+- Measured:
+  - Of the 46 "-là"/"-ci" forms in the first 30,000 ranks, 34 gain an answer. Two blind readers: 30 right, 2 usable, 2 wrong. The wrongs are viens-là → Viens (a name) and ferme-là → ferme (adj), where both should be the imperative's verb, and both had no answer before.
+  - None of the 2,000 forms moves (doorsig).
+  - lost.py fr, installed: per headword 0, per dictionary 1 (the same fair one). Bare: 0 and 0.
+
+## The rows on the pooled fresh seeds (the coordinator's stopping rule, 12-26)
+The 2,000-form door lists of it, de and es are byte-identical at 0ad2a71d, 7935d3e2 and 04e90a2e.
+
+| row | seeds | better / worse | strict wrong (est → new) | row |
+|---|---|---|---|---|
+| it | 1235 + 1236 + 1237 | 12 / 6 | 26 → 20 | ON |
+| de | 1235 + 1236 + 1237 | 6 / 2 | 21 → 16 | ON |
+| es | 1236 + 1237 | 4 / 3 | 8 → 8 | OFF |
+| fr | 1236 | 6 / 0 | 15 → 11 | ON |
+| ca | 1236 | 3 / 0 | 4 → 3 | ON |
+
+tr ("with analyzer") and fa (OFF) stand on 1235.
+
+The pooled worse forms, by class:
+- **A lone word that is truly two things**, ordered by the analyzer's guess without a sentence: es Fui, fui (ser before ir); it secondo (adp before adj), loro ×2, Altri (pron before adj); de Einem (pron before det). Irreducible typed alone; the sentence link answers it.
+- **A name that is also a form:** it Andrei (andrei, andare's conditional) and El (Spanish in an Italian text). Only a source saying a form is a name, or the sentence, would reach these.
+- **The analyzer's lone lemma choosing an archaic homograph:** de letzten → letzen.
+- **The analyzer's lemma put before the word as written:** es eso → ese, though eso is its own pronoun entry. Improvable, but found on the deciding seeds, so not built for a0.8.7. The mend: an entry written as the form, of the part of speech the analyzer reads, comes before another lemma's.
+
+## Persian خندید (part (a), seed 1235)
+Not a peel and not invented. fa.wiktionary itself has خندید as a form row of خندسن, a dialect verb of western Fars whose one sense is "خندیدن in western Fars"; fa.wiktionary has no خندیدن entry. The answer is the dictionary's own statement.

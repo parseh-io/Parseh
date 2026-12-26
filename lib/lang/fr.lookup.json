@@ -497,6 +497,22 @@
    "safe": true,
    "label": "{stem}, with -y",
    "slot": 1
+  },
+  {
+   "suffix": "-là",
+   "note": "the particle -là after a hyphen taken off (ce jour-là, ce coup-là)",
+   "class": "particle",
+   "safe": true,
+   "label": "{stem}, with -là",
+   "slot": 1
+  },
+  {
+   "suffix": "-ci",
+   "note": "the particle -ci after a hyphen taken off (ce jour-ci, celui-ci)",
+   "class": "particle",
+   "safe": true,
+   "label": "{stem}, with -ci",
+   "slot": 1
   }
  ],
  "_reduce": "Each affix carries class, safe (a source may reduce by it where another source holds the word), label (shown, {stem}) and, where it matters, slot (forms lane, 12-25): the present rules kept as they behave, safe only where the forms lane's read rule behaves the same; the clitic classes added.",

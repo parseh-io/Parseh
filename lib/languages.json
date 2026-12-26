@@ -838,7 +838,7 @@
     },
     "duration_units": ["segundo", "segundos", "minuto", "minutos", "hora", "horas"],
     "chapter_words": ["capítulo"],
-    "new_lookup": true,
+    "new_lookup": false,
     "analysis": {"morphology": "udpipe", "syntax": "udpipe"},
     "own_dicts": [
       {"key": "wiktionary", "name": "Spanish Wiktionary",

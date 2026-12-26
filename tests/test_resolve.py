@@ -1179,10 +1179,10 @@ class TheLookupIsChosenPerLanguage(Own):
         import analyzer
         import languages
         for code, L in languages.LANGS.items():
-            self.assertEqual(L.new_lookup, code in ("fr", "de", "it", "tr", "es", "ca"), code)
-            self.assertEqual(resolve.new_lookup(code), code in ("fr", "de", "it", "es", "ca"), code)   # no analyzer
+            self.assertEqual(L.new_lookup, code in ("fr", "de", "it", "tr", "ca"), code)
+            self.assertEqual(resolve.new_lookup(code), code in ("fr", "de", "it", "ca"), code)   # no analyzer
             self.assertEqual(resolve.default_rule(code), "with analyzer" if code == "tr" else
-                             "on" if code in ("fr", "de", "it", "es", "ca") else "off", code)
+                             "on" if code in ("fr", "de", "it", "ca") else "off", code)
         with mock.patch.object(analyzer, "available", side_effect=lambda code, *a, **k: code == "tr"):
             self.assertTrue(resolve.new_lookup("tr"))
             self.assertEqual(resolve.default_lookup("tr"), "new")
@@ -2333,3 +2333,24 @@ class ALonePronounKeepsItsAdjective(unittest.TestCase):
     def test_the_languages_that_take_it(self):
         self.assertEqual(sorted(c for c in ("ar", "ca", "de", "es", "fa", "fr", "hi", "it", "ja", "tr", "zh")
                                 if resolve.rules(c).get("lone_pronoun_keeps_adjective")), ["ca", "es", "fr"])
+
+
+class TheParticleAfterAHyphen(TheAnalyzersReadingOfTheWordAsItselfChooses):
+    """M53 (the unanswered sample of seed 1236): French ce jour-là, ce mois-ci written as one token: the particle -là
+    or -ci after a hyphen comes off (lib/lang/fr.lookup.json), and a word written with it as an entry of its own
+    (celui-là) is that entry, as written."""
+
+    READ = {}
+    ROWS = (("fr", (("jour", "noun"), ("mois", "noun"), ("celui-là", "pron"), ("celui", "pron")), ()),)
+    # the setting up only, none of the class's own tests
+    test_the_word_read_as_itself = test_the_word_read_as_another_lemma = None
+    test_never_after_a_pronoun_after_a_hyphen = test_without_the_analyzer_nothing_changes = None
+
+    def test_the_noun_before_la(self):
+        self.assertEqual(self.pos("fr", "jour-là", analyze=False), [("jour", "noun")])
+
+    def test_the_noun_before_ci(self):
+        self.assertEqual(self.pos("fr", "mois-ci", analyze=False), [("mois", "noun")])
+
+    def test_an_entry_written_with_it_is_itself(self):
+        self.assertEqual(self.pos("fr", "celui-là", analyze=False), [("celui-là", "pron")])
