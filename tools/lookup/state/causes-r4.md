@@ -139,3 +139,16 @@ Scripts are in `~/.cache/parseh-a087-dict3/scripts/`. The Persian database befor
     - The wrong ones are almost all names cut into words (christie = chris + tie, آریزونا = آری + زونا, skywalker = sky + walker).
   - Nowhere near under 1 in 20. A guard on part length or part of speech does not separate names from compounds in these lists.
   - What would: knowing that the form is a name. No dictionary on the machine says so for an unknown form; a gazetteer or name list would be a new source, the owner's decision.
+
+### The Persian round (the coordinator's ruling of 12-26 night), before the final tip
+- **(a) M49** c5d30ae3, the stop rule per dictionary. IN.
+  - Where the bilingual holds the form as a word, a dictionary without it is still peeled: the safe routes first, then the others, each only onto a base whose bilingual senses share a word with the form's (M28's property). Never M46's base.
+  - Unguarded it failed: ایده آید, شام شا, نسبت نسب, راحتی راح, شوروی شورو, ذلك ذَلَّ, portami porta.
+  - Guarded: Persian gains تعطیلات, متشکرم, ورقه, right by both readers. Arabic لو → و is wrong; لكي gains ل (right).
+  - The page per dictionary: fa 40 → 37 with the analyzer, 39 → 35 without.
+  - Turkish without the analyzer: 23 → 22. The bilingual has no senses of senin or benim to compare, so the guard refuses; Turkish stays "with analyzer".
+- **(b) MEASURED AND LEFT OUT:** the copula endings an adjective takes, as data (-اند -ایم -اید -یم -ید -ند, pos adj).
+  - Placed before the clitics: 3 right (مهربانند, برابراند, نگرانیم) against 6 worse: نمیداند → نمید, ندارید → ندار, نشاید → نشأ, برآیند → برا; گوهرند and پستاندارند lose their noun.
+  - Placed at the end: 2 right against 3 worse (گوهرند, پستاندارند, نشاید); the page per dictionary 37 → 39.
+  - The cause: lookup._routes keeps the first rule that makes a stem, so a rule for the same ending shadows the noun's. That is the engine's code (lib/lookup.py), not this lane's.
+  - What would reopen it: _routes keeping every rule that makes a stem, its pos lists joined. Engine code: core's decision, with the 180 sentences.
