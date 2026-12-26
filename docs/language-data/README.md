@@ -1,0 +1,116 @@
+# Language data: what each language is made of, and how to add or enlarge it
+
+Parseh knows no language in its code where it can help it. What a language needs (how its phrases are cut, what its
+endings mean, which marks a pronunciation is written in) stands in files, and every file of one **kind** has the same
+form in every language. This folder has one page per kind. Open it when you want to add a language, or to make one
+language better.
+
+Every page has the same six parts:
+
+1. what the kind is, which code reads it, and what a language without it gets;
+2. the form of the file, field by field, with a small real example;
+3. how each existing file was made, from what, on what evidence, and where it stopped. What the repository and the
+   lanes' reports could not show is said as **not recorded**;
+4. how to make one for a new language, step by step, and the checks that say it works;
+5. how to enlarge one language's file, what must be measured first, and what is left, language by language;
+6. which languages have it (a table a program writes and a test checks).
+
+A page of a kind that still needs a line of code for a new language has one part more, **Not yet a file alone**, with the
+lines.
+
+## The kinds, and who has what
+
+● has it, · has not. A language's varieties (Arabic's Egyptian, Levantine, Gulf and Moroccan) are in the pages' own tables.
+The second column says whether putting the file down is all a new language needs.
+
+<!-- languages:begin -->
+| kind | a file alone is enough | fa | ar | it | ja | fr | de | tr | en | hi | es | zh | ca |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| [Chunking rules and grammar-word classes](chunk.md) | yes | ● | ● | ● | ● | ● | ● | ● | ● | ● | ● | ● | ● |
+| [Lookup rules](lookup.md) | yes | ● | ● | ● | ● | ● | ● | ● | · | ● | ● | ● | ● |
+| [Grammar tables of the glosses](gloss.md) | yes | ● | ● | ● | ● | ● | ● | ● | · | ● | ● | ● | ● |
+| [Extra grammar words](grammar.md) | yes | · | ● | · | ● | ● | ● | · | · | ● | ● | ● | ● |
+| [Closed classes for composing English forms](forms.md) | no | ● | · | · | · | · | ● | · | ● | · | · | · | · |
+| [Names of grammar in a gloss language](names.md) | yes | ● | · | · | · | · | · | ● | · | · | · | · | · |
+| [Pronunciation rules](ipa.md) | yes | ● | ● | · | · | ● | · | · | ● | ● | · | · | ● |
+| [Verb recipes and their hand tables](verbs.md) | no | ● | ● | ● | ● | ● | ● | ● | ● | ● | ● | ● | ● |
+| [Recipes for a language's own Wiktionary](ownwiki.md) | no | ● | ● | · | · | · | · | · | · | ● | · | ● | ● |
+| [Word lines of the unspaced languages](words.md) | no | · | · | · | ● | · | · | · | · | · | · | ● | · |
+| [Romanisation of a reading in kana](romaji.md) | yes | · | · | · | ● | · | · | · | · | · | · | · | · |
+| [Traditional and simplified characters](chinese-scripts.md) | no | · | · | · | · | · | · | · | · | · | · | ● | · |
+| [The first meanings of a practice pack](concepts.md) | no | · | · | · | · | · | · | · | ● | · | · | · | · |
+| [Spoken Persian](spoken.md) | no | ● | · | · | · | · | · | · | · | · | · | · | · |
+| [Printed books](tex.md) | yes | ● | ● | ● | ● | ● | ● | ● | ● | ● | ● | ● | ● |
+| [Conventions and starter documents](conventions.md) | yes | ● | ● | ● | ● | ● | ● | ● | ● | ● | ● | ● | ● |
+| [The written database](written.md) | yes | ● | ● | · | ● | · | · | ● | · | ● | · | · | · |
+| [Letters and spelling variants](letters.md) | yes | ● | ● | ● | · | ● | ● | ● | · | ● | ● | ● | ● |
+| [The language's row](registry.md) | yes | ● | ● | ● | ● | ● | ● | ● | ● | ● | ● | ● | ● |
+| [The glossing engine's tables per pair](pairs.md) | yes | ● | ● | ● | ● | ● | ● | ● | ● | ● | ● | ● | ● |
+| [Online dictionaries](onlinedicts.md) | no | ● | ● | · | · | ● | · | ● | · | · | · | · | ● |
+| [Speech models](speechmodels.md) | no | ● | ● | ● | ● | ● | ● | ● | ● | ● | ● | ● | · |
+| [Sentences never used](blocked.md) | yes | ● | ● | ● | ● | ● | ● | ● | ● | ● | ● | ● | ● |
+| [Collections of translated sentences](collections.md) | no | ● | ● | ● | ● | ● | ● | ● | ● | ● | ● | ● | ● |
+| [Pinned models of the analyzers, the aligner and the translators](pins.md) | no | ● | ● | ● | ● | ● | ● | ● | ● | ● | ● | ● | ● |
+<!-- languages:end -->
+
+## Adding a language, in order
+
+Each step says what the learner gains. A language works from step 1 on: every later file is optional, and a missing
+one takes nothing away from the rest.
+
+1. **The row, the printed page and the conventions.** `python3 lib/newlang.py <code> …` writes [the language's
+   row](registry.md), [the printed book's file](tex.md) and [the conventions](conventions.md); the prose of the last two is
+   then written by hand or with a chatbot. Books, videos and documents can now be made in the language.
+   `python3 lib/newlang.py --features` says at any time what the language has and what it lacks.
+2. **The phrase cut**: [chunking rules](chunk.md). Start from a related language (`--like`).
+3. **The look-up**: [lookup rules](lookup.md) and [letters](letters.md), so that a word as it is written in a text finds its
+   entry; [verb recipes](verbs.md), so that a verb is offered with its forms; [pronunciation rules](ipa.md) or, for a reading in kana,
+   [its romanisation](romaji.md). A language written without spaces also needs [word lines](words.md).
+4. **The glosses**: [grammar tables](gloss.md) first (they carry most of a text's words), then [extra grammar
+   words](grammar.md), [closed classes](forms.md) where the measure asks for them, and [the pair's row](pairs.md) once the glossing has been
+   measured. [Names of grammar](names.md) serve the language as the one a learner reads *in*.
+5. **More sources**: [its own Wiktionary](ownwiki.md), [online dictionaries](onlinedicts.md), [collections of
+   translated sentences](collections.md), [pinned models](pins.md), [speech models](speechmodels.md), [the written database](written.md).
+
+6. **What is still in the code**: go through [this checklist](in-code.md) for the glossing and the Words door.
+
+Then run the checks below, and look at one book, one video, the Dictionary door and the Words door in the language.
+
+## The rule for changing what a language says
+
+A file that changes a gloss or an answer is **measured before it ships**. The bar of a0.8.7:
+
+- the new rule stands behind a switch, and the same text is answered with it off and on;
+- the text is one the rule was **not** built on. A sample you have looked into for faults is no longer a test: take a fresh one;
+- readers who do not know which answer is which judge every changed line. The rule ships when it is **better at least twice as often
+  as it is worse**, and the number of *wrong* lines does not rise;
+- what was measured, on what, and where the work stopped is written where the next person will look: in the file's own note
+  (the keys that begin with `_`) and in part 3 of the kind's page.
+
+One release can so take up one language alone: its files, its row in the pages, its measure. Nobody else's change.
+
+## The checks
+
+- `python3 -m unittest tests.test_language_data_docs`: every file of language data has a kind and a page, every key of a
+  file is explained, every table is what is on disk, and a made-up language is read from each file with no code
+  changed. A new file without a page fails here.
+- `python3 tools/langdata/tables.py` writes the tables again after a file was added.
+- `python3 lib/newlang.py --check`: every language's row and needed files are in order.
+- the kind's own tests, named on its page.
+
+## Adding a new kind
+
+Give it an entry in `docs/language-data/kinds.json` (its files, its readers, whether a file alone is enough, what a
+language without it gets), write its page with the six parts, add a probe for it in
+`tests/test_language_data_docs.py` (the answer with no file, the answer with a made-up one), and run
+`tools/langdata/tables.py`. Read the file by the language's code (`"%s.<kind>.json" % code`), answer
+"nothing" where it is not there, and keep no list of languages in the code.
+
+## Not covered here
+
+- What a person's computer fetches (dictionaries, models, sentences) is not in the repository. Its addresses and pins are:
+  [the row](registry.md), [pins](pins.md), [collections](collections.md).
+- Small tables that still stand in the Python code, keyed by language: [Language data still in the code](in-code.md) lists them
+  all. Parts of the program also ask which language they are in, by its code; there is no list of those places.
+- The guide's pages for each language (`html-guide/markdown/dialect/languages/`) and the test fixtures
+  (`tests/fixtures/`) are described in [Adding a language](../languages.md).
