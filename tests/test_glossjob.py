@@ -445,6 +445,31 @@ class GlossJob(unittest.TestCase):
         self.assertIn("%s#0" % before[1]["key"], rec["chunks"])
 
 
+class PaceStore(unittest.TestCase):
+    """WHERE THE PACE IS KEPT: beside prefs.STORE (one store root, which every harness points), unless PACE_STORE is
+    assigned.  In a fresh process, as a harness embedded in a .mjs runs: tests/gloss_llm_book.mjs and
+    analysis_drive.mjs point prefs.STORE and not PACE_STORE, and wrote config/glosspace.json into the checkout."""
+
+    def run_child(self, code):
+        import subprocess
+        head = "import sys; sys.path[:0] = %r\n" % [os.path.join(ROOT, "lib"), os.path.join(ROOT, "youtube", "lib")]
+        out = subprocess.run([sys.executable, "-I", "-c", head + code], capture_output=True, text=True, timeout=120,
+                             cwd=tempfile.gettempdir())
+        self.assertEqual(out.returncode, 0, out.stderr)
+        return out.stdout.strip()
+
+    def test_left_alone_it_follows_prefs_store(self):
+        tmp = tempfile.mkdtemp(prefix="parseh-pace-root-")
+        self.addCleanup(shutil.rmtree, tmp, True)
+        got = self.run_child("import prefs, glossjob\nprefs.STORE = %r\nprint(glossjob._pace_file())"
+                             % os.path.join(tmp, "config", "prefs.json"))
+        self.assertEqual(got, os.path.join(tmp, "config", "glosspace.json"))
+
+    def test_assigned_it_wins(self):
+        got = self.run_child("import prefs, glossjob\nprefs.STORE = '/nowhere/config/prefs.json'\n"
+                             "glossjob.PACE_STORE = '/else/pace.json'\nprint(glossjob._pace_file())")
+        self.assertEqual(got, "/else/pace.json")
+
 class OwnDictionaryMissing(unittest.TestCase):
     """THE OWN DICTIONARIES A MEASURE WAS MADE WITH, NAMED WHERE THEY ARE MISSING (lib/glossquality.own_missing): a
     row is not reached without them, so the option names each one, by the registry's names, links to the door where

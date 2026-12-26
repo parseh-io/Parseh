@@ -261,19 +261,25 @@ def _words(units):
 
 
 # THE PACE IS KEPT (a0.8.7, part C): Settings says the time a page takes on THIS computer with what is installed, so
-# the newest measure per signature (pair and set of parts) is written to config/glosspace.json (PACE_STORE: a module
-# constant, so tests/test_harness_stores asks every harness to point it at its tree, and a unit module that glosses
-# points it too); never synced (it says this computer's speed).  The estimate still measures afresh past
+# the newest measure per signature (pair and set of parts) is written to config/glosspace.json; never synced (it says
+# this computer's speed).  WHERE: beside prefs.STORE (one store root, which every harness already points), unless
+# PACE_STORE is assigned.  063bcbb4 made it a constant of the tree's root because a unit module that glosses in
+# process (test_glossdoubt) points no prefs.STORE and so wrote the checkout's config/: those modules assign PACE_STORE,
+# and an assigned PACE_STORE still wins.  The constant alone let a harness that points prefs.STORE and not PACE_STORE
+# (the ones inside tests/gloss_llm_book.mjs and analysis_drive.mjs) write the checkout's config/glosspace.json.  The estimate still measures afresh past
 # PACE_FRESH; Settings shows the kept measure, however old, with its date.
 PACE_MAX = 200                  # signatures kept: the newest
 PACE_FORMAT = 1                 # config/glosspace.json's number (lib/version.py, parseh-glosspace)
 
 
-PACE_STORE = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "config", "glosspace.json")
+PACE_STORE = None               # assigned: the pace file; None: glosspace.json beside prefs.STORE
 
 
 def _pace_file():
-    return PACE_STORE
+    if PACE_STORE:
+        return PACE_STORE
+    import prefs
+    return os.path.join(os.path.dirname(prefs.STORE), "glosspace.json")
 
 
 def _pace_read():
