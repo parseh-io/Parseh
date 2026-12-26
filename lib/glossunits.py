@@ -61,6 +61,7 @@ import threading
 import unicodedata
 
 import languages
+import langstamp
 import lookup
 
 LIB = os.path.dirname(os.path.realpath(__file__))
@@ -266,11 +267,17 @@ def _never_gloss_block(code):
             text = f.read()
     except OSError:
         return []
-    m = re.search(r"^## Never gloss\s*$(.*?)^## ", text, re.S | re.M)
-    if not m:
-        return []
-    block = re.search(r"```\s*\n(.*?)```", m.group(1), re.S)
-    return block.group(1).split() if block else []
+    return langstamp.never_gloss(text)
+
+
+def _grammar_file(key):
+    """lib/lang/<key>.grammar.json, {} where there is none."""
+    try:
+        with open(os.path.join(LIB, "lang", "%s.grammar.json" % key), encoding="utf-8") as f:
+            got = json.load(f)
+        return got if isinstance(got, dict) else {}
+    except (OSError, ValueError):
+        return {}
 
 
 def grammar_words(code, files=True):
@@ -286,19 +293,10 @@ def grammar_words(code, files=True):
         if key in _GRAMMAR:
             return _GRAMMAR[key]
     out = {}
-    path = os.path.join(LIB, "lang", "%s.chunk.json" % L.key)
-    try:
-        with open(path, encoding="utf-8") as f:
-            data = json.load(f)
-    except (OSError, ValueError):
-        data = {}
-    own = {}
-    try:
-        if files:
-            with open(os.path.join(LIB, "lang", "%s.grammar.json" % L.key), encoding="utf-8") as f:
-                own = json.load(f).get("grammar_words") or {}
-    except (OSError, ValueError):
-        pass
+    # a variety (ar.egy) has its own words first and its language's after them, as the chunker joins them
+    import chunker
+    data = chunker.rules(L.key)
+    own = (chunker.variety_first(L.key, _grammar_file).get("grammar_words") or {}) if files else {}
     for cls, words in list((data.get("function_words") or {}).items()) + list(own.items()):
         if cls.startswith("_") or not isinstance(words, list):
             continue
@@ -5241,12 +5239,8 @@ def _fa_noun_pair_verb(code, words, i, j, light, L, gram):
 def _light_verbs(L):
     """The language's light verbs, as lib/lang/<key>.chunk.json writes them for the chunker (`light_verbs`)."""
     if L.key not in _LIGHT:
-        try:
-            with open(os.path.join(LIB, "lang", "%s.chunk.json" % L.key), encoding="utf-8") as f:
-                pats = json.load(f).get("light_verbs") or []
-        except (OSError, ValueError):
-            pats = []
-        _LIGHT[L.key] = [re.compile(p) for p in pats]
+        import chunker
+        _LIGHT[L.key] = [re.compile(p) for p in chunker.rules(L.key).get("light_verbs") or []]
     return _LIGHT[L.key]
 
 
@@ -5910,7 +5904,7 @@ def _passive(w, words, L):
     costruita», German «wurde gebaut», French «se vend»); else by the text's own writing where the language's data
     says how it shows (`passive_written` in lib/lang/<code>.lookup.json: Arabic's vowelled فُعِلَ / يُفْعَل,
     اسْتُطِيرَ), on a word the parse does not call a name, pronoun or particle.  A language whose parser's passive was
-    measured wrong says `"passive_parse": false` (Hindi, Italian, Arabic: TODOs/a0.8.7-units/forms-unseen) and
+    measured wrong says `"passive_parse": false` (Hindi, Italian, Arabic) and
     is read by its writing alone.  An auxiliary is never the passive word."""
     mine = list(w.get("_parse") or ())
     if mine and all((pw.upos or "") == "AUX" for pw in mine if pw.surface):

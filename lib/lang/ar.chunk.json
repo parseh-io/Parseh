@@ -8,7 +8,7 @@
   ],
   "min": 2,
   "max": 5,
-  "_units_hold": "a unit of units() holds no seam in Arabic: in the fresh twenty of a0.8.7 (TODOs/a0.8.7-units/cut-unseen3) the hold read worse (رحمة الله عليه took حطم from بعضه بعضا); off until mended",
+  "_units_hold": "a unit of units() holds no seam in Arabic: in the fresh twenty of a0.8.7 the hold read worse (رحمة الله عليه took حطم from بعضه بعضا); off until mended",
   "units_hold": false,
   "_question_words": "The words that open a question, for tidy.py alone: an automatic transcript that carries no punctuation gets a question mark where a sentence opens (or, in a verb-final language, ends) with one of these, and a full stop otherwise. A language whose transcript IS punctuated needs none of this -- the mark is already in the text -- so only the languages YouTube leaves bare list them.",
   "question_words": [

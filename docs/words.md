@@ -1,6 +1,6 @@
 # Words: the design as built (a0.8.0)
 
-*The owner's specification is `TODOs/words_prompt_a0_8_0.md` (2 December 2026). This page is the
+*The owner's specification is of 2 December 2026. This page is the
 developer's contract that the modules below are built against: what each file holds, what each function
 takes and gives, and the numbers that were measured before anything was written. Where it and the
 specification disagree, the specification wins and this page is corrected.*
@@ -1173,7 +1173,7 @@ sentence frames ("Tom has studied French"), and it took 500 good translations wi
 Left for later: an idiom the dictionary does not list (cognizione `track` from "perdere la
 cognizione del tempo") is still taken.
 
-### A meaning is earned (a0.8.5, rules 5; `TODOs/PROMPT-a0.8.5-words-meanings.md` A to D)
+### A meaning is earned (a0.8.5, rules 5)
 
 The owner met Persian عده *edde* shown "Number, woman": "woman" came from one sentence that holds "woman" anywhere
 in its translation, the word of a dictionary line that EXPLAINS the meaning ("waiting period upon a woman after
@@ -1191,7 +1191,7 @@ her marriage has ended…"); "Number" from a sentence whose "Number One" is شم
   thing, act, place, name, kind…: "a person who is guilty of…"). The synonym table widens a gloss, never a head.
   English only: every dictionary Parseh fetches writes its senses in English, and another gloss language's
   lines come from translation tables. Chosen by reading the 177 translations of the owner's fa-en pack that came
-  out of an explanation and a sample of the gloss-led ones (the hand-over has the reading).
+  out of an explanation and a sample of the gloss-led ones.
 - **B. A dictionary meaning is found at the word's place** (`RULE_MEANING_AT_WORD`). In a sentence the alignment
   speaks of, a meaning the dictionary names counts (in `find`) and sorts the sentence (in `assign`) only where it
   is among the words the alignment gives this word, or is a phrase of the line written whole ("fountain pen").
@@ -1218,12 +1218,12 @@ her marriage has ended…"); "Number" from a sentence whose "Number One" is شم
   case in English unless it is "I" (its one sentence wrote "Number One"; a name is never such a meaning).
 
 What is left as it is: a closed-class word is no translation, so عده's "some" and "several" (عده‌ای) are not
-found and those sentences stay review-only; the owner decides from the count in the hand-over.
+found and those sentences stay review-only.
 
 Each meaning's kind is kept in the pack (`meaning.kind`, below): `gloss`, `head`, `synonym`, `corpus`, `table` or
 `name`.
 
-### A function word's own meaning (a0.8.5, rules 5; `TODOs/PROMPT-a0.8.5-words-function-words.md` A to C)
+### A function word's own meaning (a0.8.5, rules 5)
 
 The owner's fa-en taught در *door, lid* and never *in*, می *wine*, و *two* and *numbers*, جان *life, John*. a0.8.4
 made the rule that no meaning is one of the gloss language's small words (E2 below); its one exception is here.
@@ -1252,8 +1252,7 @@ made the rule that no meaning is one of the gloss language's small words (E2 bel
   word that is such a piece keeps only the sentences where it stands free («تا مِی خوریم», «ای برادر»). The forms
   decide (the two joined are a form the lookup knows, `lookup._joined`, or reach an entry, `peel`); the analyzer does
   not (below). Where the reader does not join (هوشمندانه ای: the dictionary does not know the word before), the
-  builder does not either. Turkish *mi* is left alone. Every other language of the registry was looked at; the table
-  is in the hand-over.
+  builder does not either. Turkish *mi* is left alone. Every other language of the registry was looked at.
 
 - **The second round** (after the reader's notes on the full fa-en):
   - **A closed-class usage note's gloss** (`usage_glossed`): به's lines are "Expresses the indirect object: to; for";
@@ -1275,8 +1274,6 @@ made the rule that no meaning is one of the gloss language's small words (E2 bel
   - **A compound's sentences with their joins** (`multis`, `pivoted_compound`): a sentence is kept for a compound
     when its other words are within the compound's band, read as the reader reads them (`rejoin`, `joined_words`).
     Once most نمی are joined, نمی and توانم alone counted as rare, and «نمی توانم … تحمل کنم» was lost to تحمل کردن.
-
-Measured on the owner's data: see the hand-over `TODOs/IMPLEMENTED-a0.8.5-words-function-words.md`.
 
 ### Which word went where: word alignment (2026-12-03, the owner: "by helping with the translator")
 
@@ -1482,7 +1479,7 @@ an, Italian sale, Turkish yüz; each failed on the builder before).
 
 ### Measuring the packs (`tests/words_eval/`, the evaluations of 4 December 2026 and after)
 
-The evaluations in `TODOs/a080-evaluation/` were made with these, and a later one measures with the
+The evaluations of a0.8.0 were made with these, and a later one measures with the
 same code (a changed measure is said in its report):
 
 * `tree.py` makes a throwaway tree that copies a checkout's `lib/` (the code measured: `lib/` finds
@@ -1505,7 +1502,7 @@ same code (a changed measure is said in its report):
   where the dictionary names it) and first sentence, for a person to read.
 * `compare.py` gives how many main translations word alignment changes (two packs, off and on).
 * `expect.py` checks `expect.json`: the words the improvements brief names, each with what must be
-  true after it (`TODOs/PROMPT-a0.8.0-words-improvements.md`, 0.5).
+  true after it.
 * `run.sh <tree> <out>` measures the fifteen pairs one at a time (`PAIRS` picks others;
   `--align-both` adds the comparison), then runs `expect.py`.
 
@@ -1605,7 +1602,7 @@ adds it." pyarrow is in `environment.yml`, `lib/runtime.py` PACKAGES and on the 
     kept, 17 of them broken, and left misalignment at 3.2 %. A name split in two ("کار من" for Carmen) is
     not caught.
   The lines' numbers are the file's, which its SHA-256 fixes: a new release of Mizan needs a new list
-  (the scripts that made it are kept with the planning files, TODOs/mizan-keep-tools/, not in the repository; the list's own head says how it was made).
+  (the scripts that made it are not in the repository; the list's own head says how it was made).
 * **Common Voice and treebanks.** Not in the language's script · the same sentence again. Right-to-left
   sentences that begin with their full stop are turned round.
 
@@ -1750,7 +1747,7 @@ collections `corpus.PAIR_GROUPS` names, so a pack never draws one, whatever corp
 
 ## The sentence model: the seam between the builder and the model (a0.8.5, contract)
 
-*`TODOs/PROMPT-a0.8.5-words-sentence-model.md` section 3. Two lanes build to this: the model's runtime and its
+*Two lanes build to this: the model's runtime and its
 door (A: the module below, its worker, its install), and the builder (B, C, D: `lib/wordpack.py`). The builder
 reaches the model only through what this section names; a test reaches it through a made-up scorer of the same
 shape. A change to it is a commit of its own titled `[a085-model] contract: ...`.*
@@ -2078,7 +2075,7 @@ are one family (pesce and pescare, rent's affitto and noleggiare, مشکل probl
 foreign): `units` never joins two roots whose parts of speech differ (`_POS_KINDS`: the dictionary's labels folded,
 "Verb" and "verb" one kind; a meaning with none joins either). The part of speech is the dictionary entry's, or
 for a bridged pair English's table's (`wordpack.meaning_pos`). A sentence goes to the unit of its part of
-speech. Measured (`TODOs/a0.8.5-seven-line/tools/pos_units.py`): units holding two parts of speech that both have
+speech. Measured: units holding two parts of speech that both have
 sentences, before and after -- tr-en 26 → 0, en-it 74 → 0, the owner's fa-en 28 → 0; what remains mixed has
 sentences under one part of speech only. A word already studied that the new pack splits BY PART OF SPEECH (its
 parts' kinds differ, `wordgen.unit_pos`): the part with the word's first meaning -- the translation most of its
@@ -2092,7 +2089,7 @@ answers on *last* (adj), *end* (noun) starts new; پیش keeps them on *ago* (ad
 part of speech): beside what is asked on the card, beside the part's name on the word's schedule.
 
 **What happens to a word already studied** when a rebuild changes its units (driven on a copy of the owner's
-store, the hand-over): a split the new pack no longer supports is merged back into the whole word, which takes
+store): a split the new pack no longer supports is merged back into the whole word, which takes
 the state with the newest answer, as before; a split part whose translation is now a member of another unit
 (`عدد|figur`, now in `عدد|number`'s) is merged into that unit's schedule, which takes the newer state of the two,
 the part resting `retired: "merged"` with its history kept; a word the new pack splits is split at its next
@@ -2269,8 +2266,7 @@ As built (lane D):
   words that overlap the blank are one gap (`＿＿`, `___`): the line never says the answer. A
   transliteration knowing fewer than two words in three is not given. Forms 3 and 4 have none: it would give
   the order or the answer away. **The line reads more words** (a0.8.3, the owner's answers of 2026-12-11): below.
-- **The transliteration line reads more words** (TODOs/PROMPT-a0.8.3-words-readings-and-other-answers.md, workstream
-  A; lib/wordsound.py). A word `own_sound` leaves a gap is read, in this order, by (1) the analyzer's reading the
+- **The transliteration line reads more words** (lib/wordsound.py). A word `own_sound` leaves a gap is read, in this order, by (1) the analyzer's reading the
   pack keeps for that word of that sentence (`pack_readings`, the table `reading`; `RULE_TRANSLIT_PACK_READINGS`),
   made at assembly where the language's analyzer was installed, so every install the pack reaches draws the same
   line and an exercise never waits for an analyzer; (2) **the closed table of affix sounds**
@@ -2298,8 +2294,7 @@ As built (lane D):
     candidate of the lemma it chose sounds the same; `wordsound.READING_FIRST_CANDIDATE` takes the first candidate
     instead. Persian is not read by its analyzer: UDPipe gives a lemma and features and no vowels, so a sound is
     the dictionary's stem with the affixes' sounds -- what the table does already; counted on the Persian pack, the
-    analyzer would read at most 9 % of the unread words the table leaves (the hand-over,
-    `TODOs/words-evaluation/rerun/IMPLEMENTED-2.md`).
+    analyzer would read at most 9 % of the unread words the table leaves.
   - **At assembly** (`_Builder.readings`, `wordpack.RULE_READINGS`; a language with a table of affix sounds only):
     every sentence of the pack, its words neither the dictionary nor the table reads (`wordgen.unread_words`) into
     `reading`, with the analyzer's reading where it reads one. The pair's page says, for such a pack, how many of
@@ -2313,7 +2308,7 @@ As built (lane D):
 - "Mature" is Anki's: a review interval of 21 days or more. `reading`: `cards` (on the cards), `always`
   (also after a meaning choice), `off`.
 - `judge`'s `near` holds the synonyms (`syn`) and the word's other forms: right, but another word is wanted.
-- **The ezafe** (a0.8.4; TODOs/PROMPT-a0.8.4-words-persian-ezafe.md; `wordgen.ezafe_sound`, lib/wordezafe.py). Persian
+- **The ezafe** (a0.8.4; `wordgen.ezafe_sound`, lib/wordezafe.py). Persian
   only, and its varieties. The line writes it after the word's own sound as the books' romanisation does (docs/lang/fa.md):
   `-e` after a consonant, `-ye` after a vowel (ketāb-e xub, xāne-ye man, sedā-ye mard). It has two sources, and the
   line's rule holds for both: a wrong sound is worse than a gap.
@@ -2363,8 +2358,8 @@ As built (lane D):
     pack: 160 right, 32 wrong, 31 missing (16.7 % of what the parse adds wrong). After the guards a fresh reader
     read 100 new lines of a pack assembled again: 158 right, 28 wrong, 31 missing (15.1 %). Over one in ten both
     times, so a0.8.4 ships the line without it (`RULE_TRANSLIT_EZAFE_SAID = False`); the table is still made and
-    travels in the pack. TODOs/IMPLEMENTED-words-persian-ezafe.md.
-- **The transliteration line** (a0.8.5, TODOs/PROMPT-a0.8.5-words-transliteration.md; the owner reversed "its own
+    travels in the pack.
+- **The transliteration line** (a0.8.5; the owner reversed "its own
   sound or nothing": «با این کار احساس می‌کنم کنارت هستم.» printed `… mi-konam … hastam.`, کنار having four
   entries, kenār three times and konār, the jujube tree). `RULE_TRANSLIT_CHOICE` and `RULE_TRANSLIT_SPOKEN`, on.
   - **The candidates** (`wordgen.word_choice`): every sound of THIS VERY FORM -- the dictionary's own for each
@@ -2415,9 +2410,9 @@ As built (lane D):
     (`ar.lookup.json`), the page's shadda and tanwin taken off before the table. The Arabic varieties (`ar.egy`,
     `ar.gulf`, `ar.lev`, `ar.mor`) read with the Arabic table, and with their own dictionary first where one is
     installed (since a0.8.5, below). Latin-script languages draw no line.
-  - **The Arabic line by its own rules** (a0.8.5, TODOs/PROMPT-a0.8.5-seven-line-arabic.md, lib/wordarabic.py,
-    `RULE_TRANSLIT_ARABIC` in wordgen and one `RULE_AR_*` per proposal there, all on; the investigation
-    TODOs/a0.8.5-seven-points/other-languages/ar.md found 139 of 150 lines with a word read as another). The
+  - **The Arabic line by its own rules** (a0.8.5, lib/wordarabic.py,
+    `RULE_TRANSLIT_ARABIC` in wordgen and one `RULE_AR_*` per proposal there, all on; an investigation
+    found 139 of 150 lines with a word read as another). The
     closed list in `ar.lookup.json` → `line` decides first: `particles` (لم `lam`, never *lamma* "to gather"; من
     `man` only opening a question, else `min`; أن/إن `anna`/`inna` before the article, a name or a pronoun, else
     `an`/`in`), then the page's own marks (`agrees`: a sound the harakat contradict loses, هاتِفِكِ `-ki`; a mark
@@ -2448,7 +2443,7 @@ As built (lane D):
     words it lacks (`miš fī l-bayt`). Written | Spoken: not offered for Arabic -- the line is already the pausal
     spoken form, and the only other true form, the full one with its case endings, is the analyzer's and shows in
     the popover (`full`). Tests: tests/test_words_line_arabic.py.
-  - **Names read from the other side** (a0.8.5, TODOs/PROMPT-a0.8.5-seven-line-persian-sounds.md Part 2,
+  - **Names read from the other side** (a0.8.5,
     lib/wordnames.py, `RULE_NAMES_OTHER_SIDE`, `RULE_NAMES_FA`, on). Arabic and Persian, one function, each
     language's letters in its own tables (`LETTERS`, `CLASS`, `VOWELS`). A word the line would leave a gap is read
     as a name when its consonants are those of a capitalised word of a translation of the sentence written in Latin
@@ -2504,11 +2499,11 @@ As built (lane D):
     [{"t", "s"?, "lean"?, "blank"?, "how"?, "said"?, "alts"?, "pos"?, "full"?}], "spoken": "…"}}`, the line
     word by word: `t` written, `s` spoken where it differs (a leaning word has `s` "" and `lean`: است said with the
     word before), `blank` the cloze's gap, which carries nothing else. The old strings stay.
-  - **Measured** on 2,000 sentences a language (TODOs/a0.8.5-transliteration/): words left a gap, before and after
+  - **Measured** on 2,000 sentences a language: words left a gap, before and after
     -- Persian 9.1 % > 7.3 %, Arabic 11.3 % > 6.1 %, Hindi 8.3 % > 5.6 % (the rest mostly names: Tom alone 227),
     Japanese and Chinese none either time; a low-effort reader per language read 100 alternatives and 100 spoken
-    forms (the counts in the hand-over, TODOs/IMPLEMENTED-a0.8.5-words-transliteration.md).
-- **The Persian line, read further** (a0.8.5, rules 6; TODOs/PROMPT-a0.8.5-seven-line-ezafe-pos.md A; the owner's
+    forms.
+- **The Persian line, read further** (a0.8.5, rules 6; the owner's
   three lines: «… پشت سر گذاشته‌ایم» *pošt-e sar*, «نمی شه تو خو نه پیش تو باشم؟» *nemi-še tu xune piš-e to bāšam*,
   «… بین ما هست» *beyn-e mā*, tests in tests/test_words_line_ezafe.py). Each rule is a switch in `lib/wordgen.py`, on.
   - **One function for the count and the line** (A1): `line_gaps` is the line's own gaps (`_sentence_reading`'s
@@ -2536,8 +2531,7 @@ As built (lane D):
     where `guess_end` is given, else the whole word; its sheet says "A guess:" and the reason, then the other
     readings. A line whose only mark is a guess (a Hindi word read by its letters has no other reading) is sent
     word by word all the same (`line_view`, a0.8.5: it was the plain line, the guess unseen). Italic does not show
-    in kana: in the line's face the kana of row two of the probe barely slant (TODOs/a0.8.5-otherlines/shots/
-    kana-italic-*.png); no Japanese or Chinese word is a guess today, so no line draws one. **Every word whole on its
+    in kana: in the line's face the kana of row two of the probe barely slant; no Japanese or Chinese word is a guess today, so no line draws one. **Every word whole on its
     row** (a0.8.5): each word of the line is one box (`.wd-lw`, `display:inline-block`), so the row breaks between
     words, never at a word's own hyphen (at 320 px `fī l-` | `masāʾ.` had; kār-e, mi-kardim alike); a word longer
     than the row still wraps inside its box. Tests: tests/words_arabic_line_page.mjs (red first at 320 px),
@@ -2562,11 +2556,11 @@ As built (lane D):
     second person singular. The line's choice carries `pos` "prep", so the tap opens the preposition.
   - **Measured** on a copy of the owner's fa-en pack (89,425 sentences, drawn as a device draws them): words left a
     gap 6.91 % → 4.56 %, sentences with a gap 48.9 % → 35.3 %; the count and the line disagreed on 14,443 sentences,
-    on 426 after, each a word the analyzer's reading fills, which the builder now counts as read. The ezafe sample of TODOs/a0.8.5-seven-points/2-ezafe.md (300 sentences, 854 places, 470 said by a
+    on 426 after, each a word the analyzer's reading fills, which the builder now counts as read. The ezafe sample (300 sentences, 854 places, 470 said by a
     speaker as three low-effort readers judged): right / wrong / missing 20 / 0 / 450 before, 352 / 77 / 118 after,
-    75 of the 77 wrong among the guesses. The hand-over has the rest (TODOs/IMPLEMENTED-a0.8.5-seven-line-ezafe-pos.md).
+    75 of the 77 wrong among the guesses.
 - **The line in Hindi, Chinese and Japanese, mended** (a0.8.5, the seven points: the other languages;
-  `TODOs/PROMPT-a0.8.5-seven-line-hi-zh-ja.md`; rules 6 is the Persian line lane's, nothing here raises it). Every
+  rules 6 is the Persian line lane's, nothing here raises it). Every
   language: a sound that is "or" (Hindi ओर) is no longer split as the English "or" between two sounds, which
   dropped the whole sentence's line (`wordsound._ONE_OF`).
   - **Hindi** (`wordgen.hi_line_word`, `RULE_HI_LETTERS`, `RULE_HI_SAID`, `RULE_HI_SPOKEN`): a word the
@@ -3280,7 +3274,7 @@ its six failed on 39960c32), `tests/words_compound.mjs` (the study page driven: 
 taps, the two fields, the copy, the bank's one gap; Chromium on a computer and a phone, WebKit on a phone and a
 tablet; failed on 39960c32).
 
-### A compound in a sentence (a0.8.4, rules 4; `TODOs/PROMPT-a0.8.4-words-alignment-and-compounds.md` D)
+### A compound in a sentence (a0.8.4, rules 4)
 
 One rule for every language: **a compound is one word wherever it stands**, not only on its own card (above). Here
 is the contract the builder writes and the pages read; how the builder finds them is "Compounds found in every
@@ -3307,7 +3301,7 @@ sentence" below.
   translation carries, as the alignment chooses it; where no sense names the aligned words, those words as the
   translation writes them. A harder word whose sentence gives it no meaning takes no help there (and a pair kept only
   for that help is not kept, as before).
-- **On the page** (a0.8.5, `TODOs/PROMPT-a0.8.5-words-compound-gloss.md`): **a word tapped in a sentence opens the
+- **On the page** (a0.8.5): **a word tapped in a sentence opens the
   compound it stands in, first, and then the word alone**, before the answer as after it, on a computer, a phone and
   in the app.
   - The study page is sent the sentence's compounds (`compounds`, `lib/wordpieces.py`: each piece as written, its side
@@ -3625,7 +3619,7 @@ tablet, light and dark; WebKit phone and tablet).
 ### What to study: a topic and its levels chosen together (a0.8.5, the seven points, point 5)
 
 The owner: "one must be able to select the intersection between levels and theme for studying, currently it seems
-like theme and levels are independent things" (`TODOs/PROMPT-a0.8.5-seven-study-page.md`, point 5). **Found:** the
+like theme and levels are independent things". **Found:** the
 store already crossed them (`_filter_keys`/`_filter_units`); the pages chose in three places (the Levels card's
 checkboxes and Topic select, a topic row's Study link, the Study card's plain Study), kept the choice in the
 browser's `localStorage` (not synced), counted new/learning/known but no due, and a crossing that ran out said only
@@ -3700,7 +3694,7 @@ and tablet, light and dark), over `tests/words_another_harness.py`'s packs.
 
 ### Your own books first; the sentence and the word drawn (a0.8.5)
 
-The owner (2026-12-17, `TODOs/PROMPT-a0.8.5-words-own-books-first.md`): "the own books ... should have higher priority
+The owner (2026-12-17): "the own books ... should have higher priority
 in the proposed sentences, still the given sentence is random with lower likelihood the lower one goes in the
 priority"; "the words extracted from the deck should be extracted at random", his choice "Random, commoner likelier".
 Until a0.8.4 a word's chunks were kept inside the caps and then asked only where no Tatoeba pair was, and the next
@@ -4048,8 +4042,7 @@ The list scrolls inside itself (24 em, 26 em on a phone). The smaller topics sta
 ## Your words, forgetting a word, resetting a pair (a0.8.4)
 
 The owner asked for a reset of a pair, and for a list of the words learned, how far each is learned and when it
-comes back, with a search bar and a reset for one word, worked out for the computer and the app alike (brief
-`TODOs/PROMPT-a0.8.4-words-reset-and-word-list.md`). As built: `lib/wordstore.py` (the files), `lib/wordlist.py`
+comes back, with a search bar and a reset for one word, worked out for the computer and the app alike. As built: `lib/wordstore.py` (the files), `lib/wordlist.py`
 (the doors and the page), `lib/wordlist.js` and `lib/wordlist.css` (the page's two layouts and the sheets),
 `lib/syncexchange.py` and `lib/synclog.py` ("on this device only").
 
@@ -4165,8 +4158,7 @@ GET  /words/api/list | mine | forget-plan | reset-plan       POST /words/api/for
 
 ## Sets of your own (a0.8.4)
 
-The owner asked for sets of his own, filled with Add a word and studied as a topic (brief
-`TODOs/PROMPT-a0.8.4-words-own-sets.md`). His two answers: a word put in a set comes first **"Only when I study the
+The owner asked for sets of his own, filled with Add a word and studied as a topic. His two answers: a word put in a set comes first **"Only when I study the
 set"**, and words are put in from **the Words door only** (Add a word's chooser, the word's page, Your words). As
 built: `lib/wordstore.py` (the files, the topic, the session's order), `lib/wordlist.py` (the doors),
 `lib/wordlist.js` and `lib/wordlist.css` (the pair's page's card, the word page's line, the sheets), the sync's
@@ -4218,7 +4210,7 @@ built: `lib/wordstore.py` (the files, the topic, the session's order), `lib/word
 The owner asked to "bump up" a word in the priority of the words asked, "somewhat resetting its learning
 progression without removing it", and for a "cram" on topics, his own sets included, that "ignores the learning
 level", asks on each click whether to draw only from the words met or from any of the topic, and "does not
-contribute to the learning progression" (brief `TODOs/PROMPT-a0.8.5-words-bump-and-cram.md`). As built:
+contribute to the learning progression". As built:
 `lib/wordstore.py` (the store), `lib/wordspage.py` (the doors, the study page), `lib/words.js` (the Topics card, the
 word page, the study page's cram), `lib/wordlist.js` (Your words' rows, the sets' rows, the sheet).
 
@@ -4288,8 +4280,7 @@ word page, the study page's cram), `lib/wordlist.js` (Your words' rows, the sets
 
 The owner asked to add sentences of his own to a pair, each word tied to its word or words in the translation, its
 meaning chosen (or typed), and the words of the pack it counts for chosen by him; kept apart from the pack, so no
-rebuild drops them, and drawn before every other kind (brief `TODOs/PROMPT-a0.8.5-seven-own-sentences.md`, point 6
-of seven). As built: `lib/wordsentences.py` (the store, the reading of the words, the candidates, the doors and the
+rebuild drops them, and drawn before every other kind. As built: `lib/wordsentences.py` (the store, the reading of the words, the candidates, the doors and the
 pages), `lib/wordsentences.js` and `lib/wordsentences.css` (Your sentences and the page that adds or edits one), the
 sync's `lib/syncunits.py` and `lib/syncrules.py`; serve.py hands `/words/<pair>/sentences…` and the `own-*` doors to
 `wordsentences.route` (one place).
@@ -4549,7 +4540,7 @@ pack, opened against the rules-2 pack of the same pair) and, the other way, by `
 opened against one with it off: the meaning that comes back splits the word, each part takes the word's state, one
 live card per meaning, the history and its refs kept).
 
-### The phase-2 review's mends (a0.8.3, `TODOs/phase2/mend-words.md`)
+### The phase-2 review's mends (a0.8.3)
 
 - **A press is never lost** (A 1): the answer is written by the server (`/words/api/answer`), which takes a moment on
   a big pack (1.3 s, once 6 s, measured on the evaluation's Persian pack). Meanwhile **I was right** / **I meant this
@@ -4586,8 +4577,7 @@ live card per meaning, the history and its refs kept).
 
 ### Decided with the owner, 2026-12-11 (the phase-2 questions W1 to W3)
 
-The owner's answer to all three: "Yes, all fourteen" (`TODOs/phase2/QUESTIONS-for-owner.md`; the evidence in
-`TODOs/phase2/mend-words.md`).
+The owner's answer to all three: "Yes, all fourteen".
 
 - **W1. The English stem keeps a short word's e: mended in a0.8.3.** `getsyn.stem` and `lib/mt.js`'s `stem` (the
   same rule, `SHORT_CVC`) took the e off care, caring, cares and cared, and made them `car`: in the Arabic–English

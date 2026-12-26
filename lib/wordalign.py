@@ -208,7 +208,7 @@ class Model:
         return {(fpos[i], tpos[j]) for i, j in got}
 
 
-# THROUGH A MIDDLE LANGUAGE (a0.8.4, TODOs/PROMPT-a0.8.4-words-alignment-and-compounds.md B2).  A pair with few
+# THROUGH A MIDDLE LANGUAGE (a0.8.4).  A pair with few
 # sentences of its own (Persian-Italian: 271 translated pairs) is aligned through English, which both of its
 # languages have plenty of: a model from -> English and a model English -> to, each trained on its own corpus.  A
 # sentence pair with an English sentence between them is aligned leg by leg, and a link is kept where the two chain

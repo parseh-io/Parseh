@@ -22,7 +22,7 @@ The second gives **spellings to try**. `variants` in `lib/letters.py` offers a w
 
 **A language without the files** loses nothing: they are Chinese's. If they were missing for Chinese, a traditional text would be cut and read as it stands, with more mistakes (part 3); without `zh.unihan.json` `variants` would fail with an error for Chinese, since `_unihan_table` does not expect the file to be absent.
 
-**When a change takes effect.** At the next start: both tables are kept in memory. No dictionary has to be built again. Word lines already saved in books and videos do not change.
+**When a change takes effect.** At the next start: both tables are kept in memory. No dictionary has to be built again. Word lines already saved in books and videos do not change. The words already compiled for the glosses are compiled again as they are next asked for ([what that costs](README.md#words-compiled-for-the-glosses)).
 
 ## 2. The form, field by field
 

@@ -1963,7 +1963,7 @@ def endings(code, gloss, unit, analysis=None, sentence=None, variety=None, regis
 # ------------------------------------------------------------------------------------------ the other learners' names
 # THE NAMES IN A LEARNER'S LANGUAGE BEYOND ENGLISH AND ITALIAN: lib/lang/<code>.names.json, each name a word of that
 # language's own Wiktionary as installed (owndict) or of English Wiktionary's translation tables (dict/en.db), chosen
-# by a reader among them (TODOs/a0.8.7-units/names).  A key a table does not hold keeps its English name, and
+# by a reader among them.  A key a table does not hold keeps its English name, and
 # ENGLISH_KEPT[code] says which.
 ENGLISH_KEPT = {}
 

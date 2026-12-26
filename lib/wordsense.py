@@ -490,7 +490,7 @@ RULE_EXPLANATION_HEAD = True
 RULE_MEANING_AT_WORD = True
 GLOSS_WORDS = 2
 HEAD_WORDS = 3
-# A FUNCTION WORD'S OWN MEANING (a0.8.5, TODOs/PROMPT-a0.8.5-words-function-words.md A; the owner, 2026-12-18): a part
+# A FUNCTION WORD'S OWN MEANING (a0.8.5; the owner, 2026-12-18): a part
 # that is only small words of the gloss language ("in", "and", "except for") names them where the line is a
 # closed-class entry's (a preposition, a conjunction, a pronoun...: `closed`), so Persian در earns "in" from "at, in,
 # inside, within", و "and".  A content entry's line never does: a content word is never taught "the" or "of" (a0.8.4).

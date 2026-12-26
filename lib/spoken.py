@@ -6,8 +6,8 @@ formal word the dictionary has.
     import lookup
     lookup.look_up("fa", "اونا میگن اینجوری")     # lib/lookup.py calls this module; nothing else does
 
-THE SPECIFICATION is TODOs/NOTE-fa-colloquial-normaliser.md (the families A-I, the layers of its section 12, what
-the reader is told in 13, the traps of 14) and the design TODOs/DESIGN-fa-colloquial-normaliser.md; the contract
+WHAT THE PASS KNOWS is described in docs/language-data/spoken.md, its layers in the note at the head of `spoken` in
+lib/lang/fa.lookup.json (the letters A to I here and there name the kinds of spoken change); the contract
 the code is built against is tests/fixtures/fa_colloquial/ and tests/test_fa_colloquial.py.  This file holds
 LAYERS 1 AND 2 of those: the writing level (character variants, tanwin, held letters, spacing and gluing,
 figures, hashtags, a hamza on another carrier) and the whole-word tables (the closed sets, the word pairs, the
@@ -54,7 +54,7 @@ _ONES = ["صفر", "یک", "دو", "سه", "چهار", "پنج", "شش", "هفت
 _TENS = ["", "", "بیست", "سی", "چهل", "پنجاه", "شصت", "هفتاد", "هشتاد", "نود"]
 _HUNDREDS = ["", "صد", "دویست", "سیصد", "چهارصد", "پانصد", "ششصد", "هفتصد", "هشتصد", "نهصد"]
 
-# a reading's rank: the order in which the answers of one word stand, by what they rest on (the note's section 12:
+# a reading's rank: the order in which the answers of one word stand, by what they rest on (
 # whole-word tables before rules, closed sets before the open sound changes, one rewrite before two)
 R_ENTRY, R_TABLE, R_CLEAN, R_RULE, R_LENGTH, R_SWAP = 0, 1, 2, 3, 4, 5
 FIRST, AFTER = -2.0, 20.0     # the `_tier` a spoken hit takes: before every direct one, or after (lookup._by_use keeps it)

@@ -390,7 +390,7 @@ def _no_span(before, words, mine, two):
             "blamed": sorted({words[i]["lemma"] for i in mine if words[i].get("span_blamed")})}
 
 
-JOINT = None            # THE JOINT DIVISION (TODOs/a0.8.7-lanes/SEAM-joint-division.md): the translations divided
+JOINT = None            # THE JOINT DIVISION: the translations divided
                         # among the sentence's chunks at once (glossdistribute.distribute), then per chunk: the share
                         # judged (glossspan's judge), the chunk's own line (glossown.own), the written gloss, the
                         # composed one last; off, nothing of it runs
@@ -727,7 +727,7 @@ def _written_sense(words, mine):
     return [i for i in mine if set(((words[i].get("evidence") or {}).get("proofs")) or ()) == {"written"}]
 
 
-DOUBT_V = 1             # the stored doubt's contract version (TODOs/a0.8.7-lanes/SEAM-joint-division.md)
+DOUBT_V = 1             # the stored doubt's contract version
 
 
 def doubt_stored(doubt, words_kept):

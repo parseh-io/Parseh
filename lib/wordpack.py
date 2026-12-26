@@ -49,7 +49,7 @@ PACK_FORMAT = 3
 # that is also another word's form keeps only the sentences that name its own meaning, a word standing as
 # the helper of another verb is not taught there, and a compound verb takes its sentences from its parts,
 # every piece of it written in `span`.  A pack built before has no `rules` (read as 0) and no `span` table.
-# 2 (a0.8.3, the fixes of the Words evaluation, TODOs/PROMPT-a0.8.3-words-fixes.md): a sentence is filed under a
+# 2 (a0.8.3, the fixes of the Words evaluation): a sentence is filed under a
 # meaning only where its highlighted word is that meaning's own and a meaning only the sentences gave is kept no
 # more (the RULE_SORT_* constants of lib/wordsense.py), a Persian compound verb keeps its light verb, CoVoST's
 # translated half ranks below what was written in the language, Global Voices' cut sentences and dated or
@@ -57,12 +57,12 @@ PACK_FORMAT = 3
 # its word's level, a pictogram is matched more strictly (RULE_PICT_*), the blocked sentences of the block list
 # are left out and the dictionary's vulgar, offensive and slur tags are carried (gloss `tags`).  Nothing of the
 # schema changed: a pack of rules 1 is read as it is, and called behind.
-# 3 since the owner's answers of 2026-12-11 (TODOs/PROMPT-a0.8.3-words-readings-and-other-answers.md): the sorter's
+# 3 since the owner's answers of 2026-12-11: the sorter's
 # rule B is off, so the meanings only the sentences gave come back; and a Persian or Arabic pack keeps, in its
 # `reading` table, the words of its sentences the transliteration line leaves unread, with the analyzer's reading
 # of them where the analyzer was installed (RULE_READINGS).  A pack of rules 2 has no such table and is read as it
 # is: its line has the table of affix sounds and no analyzer's readings.
-# 4 (a0.8.4, TODOs/PROMPT-a0.8.4-words-alignment-and-compounds.md): a meaning comes from its sentence and a compound is
+# 4 (a0.8.4): a meaning comes from its sentence and a compound is
 # one word wherever it stands -- every translated pair trains the alignment, a pair without English is aligned and
 # given its senses through English, the gloss language's function words come from a large source, a help shows the
 # meaning its sentence gives, and each sentence's compounds are written in `compound`, named in `others` and never
@@ -75,7 +75,7 @@ PACK_FORMAT = 3
 # `model`, check `pivots_out`); a pack built without the model is built as rules 4 built it.  The lanes built on it in
 # a0.8.5 (meanings, pictures, transliteration) build under 5 too and say there what it covers of theirs.  Nothing is
 # taken away: a pack of rules 4 is read as it is, and called behind.
-# 6 (a0.8.5, the seven points: TODOs/PROMPT-a0.8.5-seven-line-ezafe-pos.md; the owner built packs with rc1's rules 5, and
+# 6 (a0.8.5, the seven points; the owner built packs with rc1's rules 5, and
 # they must show as behind): a Persian sentence's text is kept mended one letter for one (wordgen.mend_text: ك ي ە
 # folded, the verb prefix and an ending written apart joined, a word the source split joined where sure; the text as
 # the source wrote it in `origin.as_written`), the `reading` table counts the line's own gaps (wordgen.unread_words),
@@ -152,7 +152,7 @@ RULE_NAME_PER_SENTENCE = True
 # lib/words-blocked.json (the one place a fix names sentences), are never used, whatever collection holds them and
 # however the pack is rebuilt (choose) -- RULE_BLOCK_LIST.  Always removed, never ranked.
 RULE_BLOCK_LIST = True
-# a0.8.3 readings (TODOs/PROMPT-a0.8.3-words-readings-and-other-answers.md, workstream A; the owner's decision that the
+# a0.8.3 readings (the owner's decision that the
 # builder may use the analyzer for this, and for this only): a Persian or Arabic pack keeps the words its sentences'
 # transliteration line leaves unread (the `reading` table), and the analyzer's reading of each where the language's
 # analyzer is installed and reads it (lib/wordsound.py analyzer_readings: Arabic).  Nothing else of the pack changes.
@@ -420,7 +420,7 @@ NEAR_DUP = 0.7
 RAREST_FIRST = 2.0
 KEEP_PER_SENSE = 5
 KEEP_UNSORTED = 5
-# YOUR OWN BOOKS FIRST (a0.8.5, TODOs/PROMPT-a0.8.5-words-own-books-first.md A): a word's chunks of the shelf have
+# YOUR OWN BOOKS FIRST (a0.8.5): a word's chunks of the shelf have
 # places of their own, up to OWN_KEEP, chosen apart from its collections' sentences and counted in neither cap above;
 # one of each book or video before a second of any.  Off, a0.8.1's rule: one chunk of each book first, inside the caps
 RULE_OWN_APART = True
@@ -444,7 +444,7 @@ ALIGN_MIN_FREE_MB = 1000
 ALIGN_MIN_PAIRS = 2000
 
 # a0.8.4: A MEANING COMES FROM ITS SENTENCE, AND A COMPOUND IS ONE WORD WHEREVER IT STANDS
-# (TODOs/PROMPT-a0.8.4-words-alignment-and-compounds.md; docs/words.md "A compound in a sentence", "Which word went
+# (docs/words.md "A compound in a sentence", "Which word went
 # where", "The pack checks itself").  Each rule on its own constant, its default beside it.
 # D: a compound of the pack (a word of several words, or a separable verb) is found in every sentence the pack keeps,
 # its pieces in order (seq_at), and is one word there: one key for the aligner, one key in the sentence's word list,
@@ -8530,7 +8530,7 @@ class _Builder:
         self.rule_counts["readings: seconds"] = round(time.time() - t0, 1)
 
     def ezafes(self):
-        """THE PERSIAN EZAFE BY THE PARSE (a0.8.4, TODOs/PROMPT-a0.8.4-words-persian-ezafe.md, B;
+        """THE PERSIAN EZAFE BY THE PARSE (a0.8.4;
         wordgen.RULE_TRANSLIT_EZAFE_PARSED): where the Persian analyzer is installed with its parser, each sentence of
         the pack is parsed once and the places where a word takes the ezafe (lib/wordezafe.py ezafe_ends: the end of
         the word in the sentence) are kept in `ezafe`, so every device draws the same line with no analyzer of its own.
@@ -8576,7 +8576,7 @@ class _Builder:
         self.rule_counts["ezafe: seconds"] = round(time.time() - t0, 1)
 
     def choices(self):
-        """THE ANALYZER'S CHOICE AMONG A WORD'S SOUNDS (a0.8.5, TODOs/PROMPT-a0.8.5-words-transliteration.md, A3;
+        """THE ANALYZER'S CHOICE AMONG A WORD'S SOUNDS (a0.8.5;
         wordgen.RULE_TRANSLIT_CHOICE): where the language's analyzer is installed, each sentence of the pack is read once
         and what it decides is kept in `choice`, so a device draws the same line with no analyzer of its own.
           Persian (UDPipe): its part of speech and lemma of each word keep the dictionary's entries that agree
@@ -8630,7 +8630,7 @@ class _Builder:
         self.rule_counts["choice: seconds"] = round(time.time() - t0, 1)
 
     def roles(self):
-        """THE ROLE THE ANALYZER READS A WORD IN (a0.8.5, TODOs/PROMPT-a0.8.5-words-function-words.md, the analyzer at the
+        """THE ROLE THE ANALYZER READS A WORD IN (a0.8.5, the analyzer at the
         build): where the language's analyzer is installed, each sentence of the pack is read once, and the reading is
         kept in `role` where it proved itself against the pack's own filing, so a device says the word's role (D) with
         no analyzer of its own.

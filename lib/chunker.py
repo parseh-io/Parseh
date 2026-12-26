@@ -130,7 +130,7 @@ CLASS = {
 JOIN, LEAN, CUT = 0, 45, 100      # how willing the gap is to be a boundary
 HOLD = 1                          # a unit's inside, a negation and its verb: never a boundary, whatever the size
                                   # (a split there once a chunk ran past `max` parted weit und breit, नहीं हो सकता:
-                                  # reverted, TODOs/a0.8.7-units/split-rule)
+                                  # reverted)
 CUT_AT = 55                       # a gap at least this willing becomes one
 FIRM = 70                         # unspaced: a seam only a last short piece crosses
 
@@ -165,23 +165,32 @@ def rules(code):
     come before the language's, and whatever else it does not say is the
     language's.  A language with no variety reads its own file only, as always."""
     if code not in _RULES:
-        d = _read_rules(code)
-        base, dot, _v = code.partition(".")
-        if dot:
-            own, d = d, dict(_read_rules(base))
-            for k, v in own.items():
-                if k == "function_words" and isinstance(v, dict):
-                    fw = {c: list(ws) for c, ws in (d.get(k) or {}).items() if isinstance(ws, list)}
-                    for c, ws in v.items():
-                        if isinstance(ws, list):
-                            fw[c] = list(ws) + [w for w in fw.get(c, []) if w not in ws]
-                    d[k] = fw
-                elif isinstance(v, list) and isinstance(d.get(k), list):
-                    d[k] = list(v) + [w for w in d[k] if w not in v]
-                else:
-                    d[k] = v
-        _RULES[code] = d
+        _RULES[code] = variety_first(code, _read_rules)
     return _RULES[code]
+
+
+def variety_first(code, read):
+    """THE ONE WAY A VARIETY'S FILE AND ITS LANGUAGE'S ARE JOINED, for every file of this shape (this module's rules,
+    glossunits' <code>.grammar.json): `read(key)` gives one file's data, {} where there is none.  Words under headings
+    (`function_words`, `grammar_words`) are joined heading by heading, the variety's first; a list goes in front of the
+    language's; any other key of the variety replaces the language's.  A language with no variety: its own file."""
+    d = read(code)
+    base, dot, _v = code.partition(".")
+    if not dot:
+        return d
+    own, d = d, dict(read(base))
+    for k, v in own.items():
+        if k in ("function_words", "grammar_words") and isinstance(v, dict):
+            fw = {c: list(ws) for c, ws in (d.get(k) or {}).items() if isinstance(ws, list)}
+            for c, ws in v.items():
+                if isinstance(ws, list):
+                    fw[c] = list(ws) + [w for w in fw.get(c, []) if w not in ws]
+            d[k] = fw
+        elif isinstance(v, list) and isinstance(d.get(k), list):
+            d[k] = list(v) + [w for w in d[k] if w not in v]
+        else:
+            d[k] = v
+    return d
 
 
 def _is_punct(tok):
