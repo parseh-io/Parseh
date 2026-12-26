@@ -146,11 +146,17 @@ downloaded.
   *Written entries (AI model) — not a published dictionary*: a compound
   verb is shown only when all its words are in the chunk's sentence. In
   the **Vocabulary** list, as a dimmed line marked **AI** under a word's
-  meaning (never in what Copy, TSV or cards take). And in the Words door
+  meaning, with only the meanings that line does not already give (never
+  in what Copy, TSV or cards take). A book built before a0.8.7 shows them
+  too, with no rebuild. And in the Words door
   (below, [Words](../words/practice-pack.md)).
 - **With no dictionary installed.** For these five languages the
   **dictionary** switch is there even before you get a dictionary: turned
-  on, its panel shows the written entries alone.
+  on, its panel shows the written entries alone. They do not stand in for
+  a dictionary: Parseh still says that none is installed and where to get
+  one. Without one, a word written in another form than its head (a verb
+  with its endings, a plural) finds no written entry: only a dictionary
+  brings a form back to its head.
 - **What they do not do.** They never gloss a chunk. Parseh's own glossing
   does not read them.
 

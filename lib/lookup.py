@@ -1471,7 +1471,23 @@ def _hit(c, r, notes, of_form, spelled=""):
             "reading": r["reading"] or "",
             "pos": r["pos"] or "", "senses": senses, "marks": marks,
             "buried": max(0, len(all_senses) - len(senses)),
-            "note": ", ".join(notes[:4])}
+            "note": ", ".join(_shown_notes(notes)[:4])}
+
+
+_ERROR_TAG = re.compile(r"(?:(?<=^)|(?<=[ ,]))error-[\w-]+")
+
+
+def _shown_notes(notes):
+    """A form row's notes as a panel draws them: every tag that begins "error-" taken out -- the extractor's note
+    about itself (Wiktionary's error-unrecognized-form, error-lua-exec), never the word's grammar -- for every
+    language; a note left with nothing is dropped.  Only what is shown: the rows are matched on their notes as ever."""
+    out = []
+    for n in notes or ():
+        t = _ERROR_TAG.sub("", n or "")
+        t = re.sub(r"\s*,\s*(?:,\s*)+", ", ", re.sub(r"[ ]{2,}", " ", t)).strip(" ,")
+        if t and t not in out:
+            out.append(t)
+    return out
 
 
 _HAS_IPA = {}

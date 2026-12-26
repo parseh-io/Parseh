@@ -1496,6 +1496,7 @@
       ask: function (x) { return pAsk('/youtube/api/lookup', { method: 'POST', headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(Object.assign(withSenses(withLine({ video: CFG.id, text: dictText(ch), sentence: (sg && sg.text) || '' }, ch)), x))
       }).then(function (r) { return r.json(); }); } });
+    if (window.ParsehWritten) ParsehWritten.attach(box.querySelector('.ddict') || box, j, CFG.lang);   // the written entries (lib/written.js)
     MT.variety = j.corpus_variety || null;   // a dialect's text goes to the standard language's model: mtHTML says so
     mtInto(box, ch, sg, words);
     pairsInto(box, j, ch, sg);
@@ -9326,6 +9327,13 @@
         return pAsk('/youtube/api/lookup', { method: 'POST', headers: { 'Content-Type': 'application/json' }, signal: signal,
                                              body: JSON.stringify({ video: CFG.id, sounds: words }) })
           .then(function (r) { return r.ok ? r.json() : null; }).then(function (j) { return j && j.sounds; });
+      },
+      // a0.8.7: the written entries of the list's words, each row's own meaning beside (lib/vocab.js askWritten)
+      written: function (words, signal, said) {
+        return pAsk('/youtube/api/lookup', { method: 'POST', headers: { 'Content-Type': 'application/json' }, signal: signal,
+                                             body: JSON.stringify({ video: CFG.id, written: words, written_said: said || {} }) })
+          .then(function (r) { return r.ok ? r.json() : null; })
+          .then(function (j) { return j && { written: j.written || {}, source: j.written_source || null }; });
       }
     });
     var after = laterBtn || document.querySelector('header .ttl'), hd = document.querySelector('header');
