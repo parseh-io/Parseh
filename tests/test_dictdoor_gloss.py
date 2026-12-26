@@ -34,6 +34,7 @@ class GlossThroughTheStore(unittest.TestCase):
         self.e = dictdoor._owndict().entries("fa", "دست")[0]
         self.handed = []
         self.levels = ["dictionary"]
+        self.doubt = False              # the two-translator line writes each chunk's doubt record (texts._record_of)
 
     def tearDown(self):
         lookup.DICT_DIR, dictdoor.STORE, texts.STORE = self.was
@@ -45,7 +46,8 @@ class GlossThroughTheStore(unittest.TestCase):
         self.again = again
         c = texts.code_of(code, variety)
         for x in sentences:
-            rec = {"chunks": [{"fa": x, "en": "<%s>" % x}], "by": "parseh",
+            rec = {"chunks": [dict({"fa": x, "en": "<%s>" % x}, **({"doubt": {"joint": "whole"}} if self.doubt else {}))],
+                   "by": "parseh",
                    "made": {"levels": list(self.levels), "line": "L", "sources": "S1"}}
             if "translator" in self.levels:
                 rec["translation"] = {"text": "T:" + x, "by": "fake"}
@@ -81,6 +83,30 @@ class GlossThroughTheStore(unittest.TestCase):
         self.assertTrue(g["alone"], "a gloss made with no translator not marked")
         self.assertEqual(g["better"], [])
         self.assertEqual(entry["kept"]["translation"], {})
+
+    def test_a_record_made_without_the_measured_line_is_never_shown_as_the_full_gloss(self):
+        # the look server, 12-26: 697 records made with a translator in levels, none with a doubt record -- the
+        # two-translator line had not run (its translators were not found), and "translator in levels" said nothing
+        import glossing
+        self.levels = ["dictionary", "translator"]
+        self.press(now=("dictionary", "translator"))
+        for joint in (False, True):
+            with mock.patch.object(texts, "here", lambda c, g, v=None: (["dictionary", "translator"], "S1", True)), \
+                    mock.patch.object(glossing, "line_for", lambda c, g: {"joint": joint, "similar": False}):
+                g = next(iter(dictdoor.entry("fa", self.e["id"], "en")["kept"]["gloss"].values()))
+            self.assertFalse(g["alone"])
+            self.assertFalse(g["measured"], "a gloss made without the two translators' line shown as the full gloss")
+            self.assertEqual(any("two translators" in w for w in g["better"]), joint, (joint, g["better"]))
+        self.doubt = True               # Gloss again, now that the line runs here
+        with mock.patch.object(glossing, "line_for", lambda c, g: {"joint": True, "similar": False}):
+            self.handed = []
+            self.press(now=("dictionary", "translator"), again=True)
+        self.assertTrue(self.handed, "Gloss again did not reach the store")
+        with mock.patch.object(texts, "here", lambda c, g, v=None: (["dictionary", "translator"], "S1", True)), \
+                mock.patch.object(glossing, "line_for", lambda c, g: {"joint": True, "similar": False}):
+            g = next(iter(dictdoor.entry("fa", self.e["id"], "en")["kept"]["gloss"].values()))
+        self.assertTrue(g["measured"])
+        self.assertEqual(g["better"], [])
 
     def test_gloss_again_offered_where_this_install_does_better_and_done_by_the_store(self):
         self.press()

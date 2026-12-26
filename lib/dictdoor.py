@@ -161,7 +161,23 @@ def _brief(e):
     return {"id": e["id"], "headword": e.get("headword") or "", "pos": e.get("pos") or "", "kind": e.get("kind") or "",
             "via": e.get("via") or "", "of": e.get("of") or "", "tags": e.get("tags") or [],
             "how": e.get("how") or "", "source": e.get("source") or "", "pron": e.get("pron") or "",
-            "first": first[:300], "senses": len(e.get("senses") or ()), "explained_in": explained_in(e)}
+            "first": first[:300], "senses": len(e.get("senses") or ()), "explained_in": explained_in(e),
+            "first_langs": _first_langs(e)}
+
+
+def _first_langs(e):
+    """The languages the texts of the entry's first sense (its result card's) are written in: where every one is the
+    reader's, the card offers neither Translate nor Gloss (the coordinator, 12-26, shot w4)."""
+    ss = e.get("senses") or ()
+    if not ss:
+        return []
+    code = _src_of(e).split(".")[0]
+    out = []
+    if ss[0].get("definition"):
+        out.append(explained_in(e) or code)
+    if any(x.get("text") for x in ss[0].get("cited") or ()) and code not in out:
+        out.append(code)
+    return out
 
 
 def explained_in(e):
@@ -451,7 +467,7 @@ def search(code, q, s=None, at=None, variety=None, pieces=None):
     code = base_code(code)
     q = unicodedata.normalize("NFC", (q or "").strip())[:120]
     ss = sources(code)
-    out = {"ok": True, "lang": code, "q": q, "entries": [], "units": [], "starting": [], "sources": ss,
+    out = {"ok": True, "lang": code, "q": q, "to": default_to(code), "entries": [], "units": [], "starting": [], "sources": ss,
            "tried": [], "missing": [], "groups": [], "notice": notice(code)}
     if not q:
         return out
@@ -848,12 +864,19 @@ def _source(eid):
 
 
 def store_gloss(code, to, e):
-    """The entry's texts as the sentence store holds them -> ({hash: {"chunks", "made", "alone", "better"}},
-    {hash: {"text", "by"}}): a text counts as glossed when every one of its sentences has chunks."""
+    """The entry's texts as the sentence store holds them -> ({hash: {"chunks", "made", "alone", "measured",
+    "better"}}, {hash: {"text", "by"}}): a text counts as glossed when every one of its sentences has chunks.
+
+    WHICH WAY A GLOSS WAS MADE (the coordinator, 12-26, on the look server's 697 records): `alone`, no translator
+    at all; `measured`, every sentence made by the two translators' line (glossing.line_for joint), which writes each
+    chunk's doubt record (texts._record_of) -- "translator" among the levels does not say it: the old word-by-word
+    line has it too.  A gloss not `measured` is never shown as the full gloss, and Gloss again is offered where this
+    install now runs the line."""
     import texts
     gl, tr = {}, {}
     names = {}
     now = {}
+    joint = {}
     for s in _work(e, code, to):                    # each text in the store of its own language
         lang = s["lang"]
         c = texts.code_of(lang)
@@ -861,6 +884,7 @@ def store_gloss(code, to, e):
         if recs and all(r and r.get("chunks") for r in recs):
             made = [r.get("made") for r in recs]
             alone = any(not m or "translator" not in (m.get("levels") or ()) for m in made)
+            measured = all(r.get("by") == "person" or any("doubt" in ch for ch in r["chunks"]) for r in recs)
             if lang not in now:
                 now[lang] = texts.here(lang, to)    # asked once per language for the entry's records
             better = []
@@ -868,8 +892,13 @@ def store_gloss(code, to, e):
                 for why in texts.better(lang, to, r, None, now[lang]):
                     if why not in better:
                         better.append(why)
+            if not measured and now[lang][2]:
+                if lang not in joint:
+                    joint[lang] = _joint(lang, to)
+                if joint[lang]:
+                    better.append("the two translators' line, which this install now runs")
             gl[s["hash"]] = {"chunks": [ch for r in recs for ch in r["chunks"]], "by": recs[0].get("by") or "parseh",
-                             "made": made[0], "alone": alone, "better": better}
+                             "made": made[0], "alone": alone, "measured": measured, "better": better}
         if recs and all(r and (r.get("translation") or {}).get("text") for r in recs):
             pid = recs[0]["translation"].get("by") or ""
             if pid not in names:
@@ -877,6 +906,18 @@ def store_gloss(code, to, e):
             tr[s["hash"]] = {"text": " ".join(r["translation"]["text"] for r in recs),
                              "by": {"id": pid, "name": names[pid]}}
     return gl, tr
+
+
+def _joint(lang, to):
+    """Does this install read the pair by the two translators' line now (glossing.line_for)?"""
+    with contextlib.suppress(Exception):
+        import glossing
+        return bool(glossing.line_for(texts_code(lang), to).get("joint"))
+    return False
+
+
+def texts_code(lang):
+    return languages.get_or_default(lang).code.split(".")[0]
 
 
 def _translator_name(pid):

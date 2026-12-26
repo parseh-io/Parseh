@@ -122,6 +122,14 @@ class BilingualSection(unittest.TestCase):
         own = dictdoor.entry("fa", r["groups"][0]["entries"][0]["id"])
         self.assertEqual([x["explained_in"] for g in own["elsewhere"] for x in g["entries"]], ["en"])
 
+    def test_a_card_says_the_languages_of_its_first_sense(self):
+        # the page offers a card's Translate and Gloss only where one of these is not the reader's (shot w4, 12-26)
+        r = self.search("it", "casa", True)
+        got = {g["source"]: [e["first_langs"] for e in g["entries"]] for g in r["groups"] if g["entries"]}
+        self.assertEqual(got["it.bilingual"][0], ["en"])
+        self.assertEqual(got["it.wiktionary"][0][0], "it")
+        self.assertEqual(r["to"], "en")
+
     def test_each_text_is_translated_and_glossed_in_the_language_it_is_written_in(self):
         # the coordinator's reader, 12-26: a bilingual entry's definitions are English, its examples the headword's
         # language; the English definitions went to a Persian->English translator and were glossed as Persian

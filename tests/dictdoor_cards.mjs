@@ -65,8 +65,9 @@ try {
       tr: !!l.querySelector('[data-dd-card-act="translate"], [data-dd-translate]'),
       gl: !!l.querySelector('[data-dd-card-act="gloss"], [data-dd-gloss]'),
       all: (l.querySelector('[data-dd-all]') || {}).textContent || ''})));
-    check(`${form}: every entry on the result page carries Translate and Gloss with Parseh`,
-      cards.length >= 2 && cards.every(c => c.tr && c.gl) && cards.some(c => c.src === 'it.bilingual'), JSON.stringify(cards));
+    check(`${form}: every entry with something to do on the result page carries Translate and Gloss with Parseh`,
+      cards.length >= 2 && cards.filter(c => c.src !== 'it.bilingual').every(c => c.tr && c.gl) &&
+      cards.some(c => c.src === 'it.bilingual'), JSON.stringify(cards));
     check(`${form}: a card with more senses than it shows says so ("All 2 senses")`,
       cards.some(c => c.src === 'it.bilingual' && c.all === 'All 2 senses'), JSON.stringify(cards));
 
@@ -80,15 +81,13 @@ try {
       /No translator/.test(why) && /Reading help/.test(why) && await bi.locator('[data-dd-translate]').count() === 1 &&
       await bi.locator('[data-dd-gloss]').count() === 1, why);
 
-    // the bilingual card: its senses are English, the reader's language -- its buttons are never drawn "done"
+    // the bilingual card: its senses are English, the reader's language -- nothing to do: the note alone, no button
+    // (the coordinator, 12-26, shot w4: a control with nothing to do is not offered)
     const bil = p.locator('[data-dd-dict="it.bilingual"] li').first();
-    await bil.locator('[data-dd-card-act="translate"]').click();
-    await bil.locator('[data-dd-said]').filter({hasText: 'Written in'}).waitFor({timeout: 30000}).catch(() => {});
-    const bilSaid = await bil.locator('[data-dd-said]').innerText().catch(() => '');
-    const bilBtns = [await bil.locator('[data-dd-translate]').innerText().catch(() => ''), await bil.locator('[data-dd-gloss]').innerText().catch(() => '')];
-    check(`${form}: English senses for a reader of English: nothing to do, said so, and no button reads "done"`,
-      /Written in English, the language you read/.test(bilSaid) && bilBtns[0] === 'Translate' && bilBtns[1] === 'Gloss with Parseh',
-      JSON.stringify([bilSaid, bilBtns]));
+    const bilSaid = await bil.locator('[data-dd-said]').first().innerText().catch(() => '');
+    const bilBtns = await bil.locator('[data-dd-card-act], [data-dd-translate], [data-dd-gloss]').count();
+    check(`${form}: English senses for a reader of English: nothing to do, said so, and no button offered`,
+      /Written in English, the language you read/.test(bilSaid) && bilBtns === 0, JSON.stringify([bilSaid, bilBtns]));
 
     // one store: kept from the entry's page (here through its own route), shown on the card; and the reverse
     const id = (await api('search', {lang: 'it', q: 'casa'})).groups.find(g => g.source === 'it.wiktionary').entries[0].id;
