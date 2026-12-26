@@ -26,7 +26,7 @@ One JSON file for a language, `lib/lang/<code>.ipa.json`. `lib/translit.py` read
 
 **A variety** (`ar.egy.ipa.json`) is read first and the language's file after it. A section both have, such as `roman`, is the language's with the variety's keys laid over it; anything else the variety says replaces the language's.
 
-**When a change takes effect.** The file is kept in memory: restart Parseh.
+**When a change takes effect.** The file is kept in memory: restart Parseh. The words already compiled for the glosses are compiled again as they are next asked for ([what that costs](README.md#words-compiled-for-the-glosses)).
 
 - `prefer`, `avoid` and `avoid_mode` choose what is *stored*, so the dictionary must be built again (Settings → Reading help, or `python3 lib/getdict.py <code>`).
 - The other keys act at the look-up. A few sounds are written when the dictionary is built (those of pages that only point to another word, for a language with `map` or `respell`): they need the same rebuild.

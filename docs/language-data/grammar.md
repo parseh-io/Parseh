@@ -44,8 +44,7 @@ grammar word.
 none, and does not fall back on `ar.grammar.json`. The same holds for the chunk file. The Never gloss list and the
 look-up rules do come from the base language.
 
-**When a change takes effect.** After a restart: the joined list is kept in memory. No stamp covers it. The words
-already compiled into the lexicon keep the neighbours chosen under the old list until something else compiles them again.
+**When a change takes effect.** After a restart: the joined list is kept in memory. The words already compiled for the glosses are compiled again as they are next asked for ([what that costs](README.md#words-compiled-for-the-glosses)).
 
 ## 2. The form, field by field
 

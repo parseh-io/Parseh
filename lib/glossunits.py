@@ -61,6 +61,7 @@ import threading
 import unicodedata
 
 import languages
+import langstamp
 import lookup
 
 LIB = os.path.dirname(os.path.realpath(__file__))
@@ -266,11 +267,7 @@ def _never_gloss_block(code):
             text = f.read()
     except OSError:
         return []
-    m = re.search(r"^## Never gloss\s*$(.*?)^## ", text, re.S | re.M)
-    if not m:
-        return []
-    block = re.search(r"```\s*\n(.*?)```", m.group(1), re.S)
-    return block.group(1).split() if block else []
+    return langstamp.never_gloss(text)
 
 
 def grammar_words(code, files=True):

@@ -71,6 +71,7 @@ LANG_DIR = os.path.join(LIB, "lang")
 
 sys.path.insert(0, LIB)
 import languages                                               # noqa: E402
+import langstamp   # noqa: E402,F401  before any language file is read: how each stands as this run begins
 import translit                                                # noqa: E402
 
 # fixes.md 3 translit (a): a form is said by its own rows unless it IS the headword (spelt so), not whenever one of
