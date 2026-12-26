@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 import { chromium } from 'npm:playwright-core@1.52.0';
-import { assert, done, eq, failed, sleep, until } from './lib/check.mjs';
+import { assert, click, done, eq, failed, onPage, sleep, still, until } from './lib/check.mjs';
 import { startServer } from './lib/server.mjs';
 // Run: CHROME_BIN=/path/to/chrome PARSEH_PYTHON=/path/to/python3 deno run --allow-all tests/mt_choice.mjs
 //      MT_SHOTS=<dir> saves the pictures of the computer's Reading help (a pair with one translator, with three, a
@@ -214,6 +214,22 @@ async function open(ctx, path, label) {
   watch(page, label || path);
   await page.goto(B + path);
   return page;
+}
+// THE PAIR'S MACHINE CARD, folded under its name since a0.8.5 (the UI review, D3), opened as a person opens it: once the
+// page has drawn its cards and the card stands still (its followers draw the page again as their answers come), a tap
+// on its heading; then open, and STILL open half a second on (a draw that closed a card just opened would be the
+// page's), its Remove in sight
+async function openMachineCard(page) {
+  const card = () => page.evaluate(() => { const d = document.querySelector('[data-wd-machine-card]');
+    return d ? (d.open ? 'open ' : 'closed ') + d.innerHTML.length : ''; });
+  const was = await still(card, 'the machine card drawn and standing still', {quiet: 400, ms: 20000});
+  if (!was.startsWith('open')) await click(page, '[data-wd-machine-card] > summary', "the machine card's heading");
+  await onPage(page, () => { const d = document.querySelector('[data-wd-machine-card]'); return !!(d && d.open); }, null,
+               'the machine card open');
+  const now = await still(card, 'the machine card standing still once opened', {quiet: 500, ms: 15000});
+  assert(now.startsWith('open'), 'the machine card a person opened stays open: ' + now);
+  await onPage(page, () => { const b = document.querySelector('[data-wd-mach-drop]'); return !!(b && b.offsetParent); }, null,
+               'its Remove in sight');
 }
 const cur = page => page.evaluate(() => window.ParsehWords && ParsehWords.study && ParsehWords.study.current());
 const studied = async page => {
@@ -464,9 +480,7 @@ console.log('e) the Words pair\'s Remove takes the one in use alone');
     body: JSON.stringify({from: 'it', to: 'en', provider: 'pageline'})});
   const pair = await open(desk, '/words/it-en/', 'pair it-en, remove');
   // folded under its name since a0.8.5 (the UI review, D3), as in tests/mt_seam.mjs: opened before it is used
-  { const card = pair.locator('[data-wd-machine-card]');
-    if (await card.count() && !(await card.evaluate(d => d.open))) await card.locator('summary').first().click(); }
-  await pair.waitForSelector('[data-wd-mach-drop]');
+  await openMachineCard(pair);
   await pair.locator('[data-wd-mach-drop]').click();
   const sheet = await pair.locator('.wd-sheet').innerText();
   assert(sheet.includes(PNAME) && sheet.includes(NAME + ' reads its sentences from then on'), 'the sheet names the one that goes and the one that reads after it: ' + sheet);
@@ -649,9 +663,7 @@ console.log('i) the phase-2 mends (a0.8.3): what the rows, the reader and the Wo
   // THE WORDS PAIR'S CARD NAMES ITS TRANSLATOR (fault 14), and its Remove says which
   const pair = await open(c, '/words/it-en/', 'p2 pair');
   // folded under its name since a0.8.5 (the UI review, D3), as in tests/mt_seam.mjs: opened before it is used
-  { const card = pair.locator('[data-wd-machine-card]');
-    if (await card.count() && !(await card.evaluate(d => d.open))) await card.locator('summary').first().click(); }
-  await pair.waitForSelector('[data-wd-mach-drop]');
+  await openMachineCard(pair);
   const said2 = await pair.locator('[data-wd-mach-said]').innerText(), btn = await pair.locator('[data-wd-mach-drop]').innerText();
   assert(said2.startsWith(NAME + ' reads Italian into English here'), 'the card names the translator in use: ' + said2);
   eq(btn, 'Remove ' + NAME + ' for Italian → English…', 'its Remove names what goes');
