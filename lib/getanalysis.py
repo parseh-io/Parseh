@@ -218,6 +218,25 @@ def cannot_run():
 
 # ---------------------------------------------------------------- the backends
 
+# THE PROGRAM ANSWERS THE SAME IN EVERY START (a0.8.7, core): Farahidi takes the first of its tied lemmas in an order
+# that follows Python's string hash, so with a seed drawn at each start the same Arabic word was read خَيْمَة (tent) in
+# one start and خَيَّمَ (to camp) in the next.  `-I` kept the person's environment out but ignored PYTHONHASHSEED with
+# it (-I is -E -s -P, and -E drops every PYTHON* variable); the program keeps -s (no user site) and -P (no current
+# directory or script folder made unsafe on the path) and is given its own environment: the caller's without any
+# PYTHON* variable, PYTHONHASHSEED=0 added.  tests/test_analyzer_seed.py.
+WORKER_SEED = "0"
+
+
+def worker_command():
+    return [python(), "-s", "-P", "-u", "-W", "ignore", WORKER, models_dir()]
+
+
+def worker_env():
+    env = {k: v for k, v in os.environ.items() if not k.upper().startswith("PYTHON")}
+    env["PYTHONHASHSEED"] = WORKER_SEED
+    return env
+
+
 class _Worker:
     """lib/analyzerworker.py, one for all three backends."""
     def __init__(self):
@@ -232,7 +251,7 @@ class _Worker:
 
     def _start(self):
         self.process = subprocess.Popen(
-            [python(), "-I", "-u", "-W", "ignore", WORKER, models_dir()],
+            worker_command(), env=worker_env(),
             stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
             start_new_session=os.name != "nt")
 
