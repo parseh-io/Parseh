@@ -48,7 +48,8 @@ except ImportError:             # pragma: no cover
 
 # WHICH LOOKUP owndict.entries takes, PER LANGUAGE (the owner's ruling of 12-25: the new one is a person's choice,
 # so nothing is lost either way): the person's choice in Settings (prefs dict_lookup:<code>), else the language's
-# default (its registry row's "new_lookup", off for every language in a0.8.7).  OWN_READER forces it for every
+# default (its registry row's "new_lookup": in a0.8.7 fr, ca, it, de on, tr
+# "with analyzer", es, fa, ar, hi, zh, ja off; docs/lookup-by-language.md).  OWN_READER forces it for every
 # language -- True or False, for a test or a tool -- and None (the default) leaves it to the language.
 OWN_READER = None
 _FORCED = {}
