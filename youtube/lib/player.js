@@ -7546,7 +7546,7 @@
     if (conf) $('#rgownconfirm').textContent = 'replace ' + plural(+job.replace || 0, 'gloss', 'glosses');
     $('#rgownclose').hidden = offers.indexOf('close') < 0;
     // at "replace N glosses" the same press throws the new glosses away: it says so (a book's reader too)
-    $('#rgownclose').textContent = conf ? 'leave them as they are' : 'close the job';
+    $('#rgownclose').textContent = conf ? 'keep the old glosses' : 'close the job';
     $('#rgownclose').title = conf ? 'replace nothing: the new glosses are thrown away'
       : 'put this job away; what it wrote stays in the video';
     var bar = $('#rgownbar');

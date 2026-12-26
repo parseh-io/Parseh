@@ -9480,7 +9480,7 @@ function rgOwnDraw() {
   if (conf) $('#rgownconfirm').textContent = 'replace ' + (job.replace === 1 ? '1 gloss' : (job.replace || 0) + ' glosses');
   $('#rgownclose').hidden = !offers.includes('close');
   // at "replace N glosses" the same press throws the new glosses away: it says so, as the names page's does
-  $('#rgownclose').textContent = conf ? 'leave them as they are' : 'close the job';
+  $('#rgownclose').textContent = conf ? 'keep the old glosses' : 'close the job';
   $('#rgownclose').title = conf ? 'replace nothing: the new glosses are thrown away'
     : 'put this job away; what it wrote stays in the book';
   const bar = $('#rgownbar');

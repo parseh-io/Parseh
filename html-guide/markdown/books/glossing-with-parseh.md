@@ -104,8 +104,8 @@ never written with a chunk left out.
 
 **A re-gloss asks first.** With **re-gloss what is already glossed** ticked,
 it glosses the whole stretch first and writes nothing; then it says how many
-glosses it would replace, and **Replace N glosses** writes them; **leave
-them as they are** throws the new ones away. Stopped before that, nothing
+glosses it would replace, and **Replace N glosses** writes them; **keep
+the old glosses** throws the new ones away. Stopped before that, nothing
 has been replaced.
 
 **What it writes is not marked differently.** Its glosses are glosses like

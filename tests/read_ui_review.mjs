@@ -81,7 +81,7 @@ async function jobPart(kind) {
   await until(async () => /less than|about/i.test(await p.textContent('#rgownest')) && !(await p.isDisabled('#rgowngo')), kind + ': re-gloss ticked, the button is back');
   await p.click('#rgowngo');
   await p.waitForSelector('#rgownconfirm:not([hidden])', {timeout: 60000});
-  eq(await label(p, '#rgownclose'), 'leave them as they are', `${kind}: beside "replace N glosses", what the other button does`);
+  eq(await label(p, '#rgownclose'), 'keep the old glosses', `${kind}: beside "replace N glosses", what the other button does`);
   await shot(p, 'job-' + kind);
   await p.click('#rgownclose'); await p.waitForSelector('#rgownconfirm', {state: 'hidden'});
   // the review dialog
@@ -213,6 +213,9 @@ else {
       await p.locator('button:visible', {hasText: /^More/}).first().tap(); await p.locator('.am-lookbtn').tap();
       check(await p.waitForSelector('.am-lookup ' + one, {timeout: 8000}).then(() => true, () => false), 'the app\'s "Look it up": the written entries');
       await p.locator('.am-lookup [data-written]').scrollIntoViewIfNeeded({timeout: 2000}).catch(() => {});
+      const lic = await p.evaluate(() => { const a = document.querySelector('.am-lookup [data-written-credit] a'); if (!a) return null; a.scrollIntoView({block: 'center'}); const r = a.getBoundingClientRect(), x = r.left + r.width / 2;
+        const at = y => document.elementFromPoint(x, y) === a; return {up: at(r.top - 13), down: at(r.bottom + 13), like: getComputedStyle(a).color === getComputedStyle(a.parentNode).color}; });
+      eq(lic, {up: true, down: true, like: true}, 'the note\'s Licences link: 44px of it takes a finger, in the note\'s own colour');
       await shot(p, 'app-lookup'); await p.context().close();
     }),
   ]);
