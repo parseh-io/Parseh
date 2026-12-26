@@ -1435,6 +1435,47 @@ class AWordOneDictionaryNamesIsAskedOfTheOthers(Own):
         self.assertEqual(self.heads("güzel"), [("tr.wiktionary", "güzel")])
 
 
+class TheStopRulePerDictionary(Own):
+    """M49 (the coordinator's ruling of 12-26): where the bilingual holds the form as a word of its own, a dictionary
+    that does not is still peeled -- the safe routes first, then the others, each only onto a base whose bilingual
+    senses share a word with the form's (متشکرم "thanks": متشکر "thankful"; never ایده "idea": آید, eternal)."""
+
+    def setUp(self):
+        super().setUp()
+        import analyzer
+        import sqlite3
+        p = mock.patch.object(analyzer, "available", return_value=False)
+        p.start()
+        self.addCleanup(p.stop)
+        resolve._LEMMAS.clear()
+        w = owndict.Writer(owndict.path_for("fa.wiktionary"), "fa")
+        for word, pos in (("متشکر", "adj"), ("آید", "adj")):
+            w.add({"word": word, "pos": pos, "senses": [sense("معنی.")]})
+        w.close({"name": "Persian Wiktionary", "rules": "2", "language": "fa"})
+        self.engine = sqlite3.connect(":memory:")
+        self.engine.executescript(
+            "CREATE TABLE entry (id INTEGER PRIMARY KEY, headword TEXT, pos TEXT, sense TEXT);"
+            "CREATE TABLE form (form TEXT, entry_id INTEGER, note TEXT);"
+            "INSERT INTO entry VALUES (1, 'متشکرم', 'intj', 'thanks, thank you'), (2, 'متشکر', 'adj', 'thankful'),"
+            " (3, 'ایده', 'noun', 'idea'), (4, 'آید', 'adj', 'eternal\nperpetual');")
+        own = [s for s in resolve._sources("fa", None) if s[1] == "own"]
+        q = mock.patch.object(resolve, "_sources", side_effect=lambda code, sources: [
+            s for s in [("fa", "engine", None, self.engine)] + own if sources is None or s[0] in sources])
+        q.start()
+        self.addCleanup(q.stop)
+
+    def heads(self, form):
+        with mock.patch.object(resolve, "_engine", return_value=[]), \
+                mock.patch.object(resolve, "_engine_whole", return_value=[]):
+            return [c["headword"] for c in resolve.find("fa", form, sources=["fa.wiktionary"])]
+
+    def test_a_base_that_shares_the_meaning(self):
+        self.assertEqual(self.heads("متشکرم"), ["متشکر"])
+
+    def test_never_a_base_of_another_meaning(self):
+        self.assertEqual(self.heads("ایده"), [])
+
+
 if __name__ == "__main__":
     unittest.main()
 
