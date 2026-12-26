@@ -484,7 +484,10 @@ def serve_it(tmp):
             code = ("import sys, json, importlib; sys.path.insert(0, %r); import stores; done = stores.point(%r)\n"
                     "got = {k: str(getattr(importlib.import_module(k.split('.')[0]), k.split('.')[1])) for k in done}\n"
                     "import os; print(json.dumps([got, os.environ['PARSEH_LEXICON_DIR']]))" % (str(TESTS / "lib"), td))
-            env = {k: v for k, v in __import__("os").environ.items() if k != "PARSEH_LEXICON_DIR"}
+            # the child as a fresh program runs it, outside the runner's sandbox: there tests/sandboxsite has already
+            # moved every store out of the checkout, and the helper rightly leaves a store that is already outside
+            env = {k: v for k, v in __import__("os").environ.items()
+                   if k not in ("PARSEH_LEXICON_DIR", "PARSEH_SANDBOX", "PARSEH_SANDBOX_TRACKED", "PYTHONPATH")}
             r = subprocess.run([sys.executable, "-c", code], cwd=str(ROOT), capture_output=True, text=True, env=env, timeout=120)
             self.assertEqual(r.returncode, 0, r.stderr)
             got, lexicon = json.loads(r.stdout.strip().splitlines()[-1])
