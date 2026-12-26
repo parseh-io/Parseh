@@ -1,6 +1,6 @@
 {
  "v": 1,
- "about": "What Parseh's own glossing was measured to give, a row per language pair and set of parts (docs/glossing.md, 'What was measured'). A pair with no row is said nothing about, and keeps the LLM as its default way.",
+ "about": "What Parseh's own glossing was measured to give, a row per language pair and set of parts (docs/glossing.md, 'What was measured'). A pair with no row is said nothing about, and keeps the LLM as its default way. The rows were measured before SILENT_SHARE \"narrow\" (a0.8.7, 12-26: a sentence that is one dictionary unit keeps the dictionary's meaning over a translator's share that names it not); they are not measured again: on the shipped 180 it changed 2 of 80 Turkish sentences and none of the others.",
  "rows": [
   {
    "pair": "fa-en",

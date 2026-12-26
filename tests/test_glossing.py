@@ -3613,3 +3613,88 @@ class TheLinePerPairIsData(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class ASilentShareDoesNotStand(unittest.TestCase):
+    """SILENT_SHARE (a0.8.7, the coordinator 12-26): the judge lets a share stand that names none of the chunk's
+    content units ("silent": the Dictionary's پی افکندن read "They'll find out", بناکردن "Build it up.").  "broad": a
+    silent share never stands where the chunk has a content unit with a dictionary meaning; "narrow": only where the
+    whole sentence is that one unit; "off": as before.  Refused, the chunk falls to glossown.own, then the composed
+    line, as any refused share.  Nothing installed: the judge, glossown and the words are stand-ins."""
+
+    def chunk(self, mode, sentence, words, mine, s, e):
+        import glossown
+        joint = {"proposals": [{"provider": "nllb", "text": "They'll find out"}],
+                 "per": {"nllb": {"chunks": [{"text": "They'll find out", "strength": 0.9}]}}, "translations": {}}
+        judged = {"line": "They'll find out", "outcome": "stand", "silent": True, "why": ["no unit of the chunk named"]}
+        with mock.patch.object(G, "SILENT_SHARE", mode), mock.patch.object(G, "JUDGE", True), \
+                mock.patch.object(G, "judge", lambda *a, **k: dict(judged), create=True), \
+                mock.patch.object(G, "_similar_wanted", lambda c, g: False), mock.patch.object(G, "CHOOSER", False), \
+                mock.patch.object(glossown, "own", lambda *a, **k: {}, create=True):
+            return G._joint_chunk("fa", "en", sentence, 0, s, e, words, mine, joint, "", "", "to lay a foundation",
+                                  "composed")
+
+    @staticmethod
+    def word(lemma, eq, unit, upos="VERB"):
+        return {"lemma": lemma, "equivalent": eq, "upos": upos, "unit": dict(unit)}
+
+    def one_unit(self):
+        u = {"kind": "compound", "words": ["پی", "افکندن"], "lemma": "پی افکندن"}
+        return "پی افکندن.", [self.word("پی افکندن", "to lay a foundation", u), self.word("پی افکندن", "to lay a foundation", u)]
+
+    def test_off_the_silent_share_stands_as_before(self):
+        s, ws = self.one_unit()
+        en, by, doubt = self.chunk("off", s, ws, [0, 1], 0, len(s))
+        self.assertEqual((en, by), ("They'll find out", "span"))
+
+    def test_narrow_and_broad_refuse_it_where_the_sentence_is_one_unit(self):
+        s, ws = self.one_unit()
+        for mode in ("narrow", "broad"):
+            with self.subTest(mode=mode):
+                en, by, doubt = self.chunk(mode, s, ws, [0, 1], 0, len(s))
+                self.assertEqual((en, by), ("to lay a foundation", "composed"))
+                self.assertEqual(doubt["judgement"].get("silent_refused"), mode)
+
+    def test_narrow_keeps_a_silent_share_of_a_longer_sentence_broad_does_not(self):
+        s = "او خانه را ساخت."
+        ws = [self.word("او", "he", {"lemma": "او"}, "PRON"), self.word("خانه", "house", {"lemma": "خانه"}, "NOUN"),
+              self.word("را", "", {"lemma": "را"}, "ADP"), self.word("ساختن", "to build", {"lemma": "ساختن"})]
+        self.assertEqual(self.chunk("narrow", s, ws, [0, 1, 2, 3], 0, len(s))[1], "span")
+        self.assertEqual(self.chunk("broad", s, ws, [0, 1, 2, 3], 0, len(s))[1], "composed")
+
+    def test_a_chunk_with_no_dictionary_meaning_keeps_its_share(self):
+        s = "زرپلوک."
+        ws = [self.word("زرپلوک", "", {"lemma": "زرپلوک"}, "NOUN")]
+        self.assertEqual(self.chunk("broad", s, ws, [0], 0, len(s))[1], "span")
+
+
+class AWordTakenOffTheNamesIsNoName(unittest.TestCase):
+    """context["not_names"] (a0.8.7, the names page): the words as written the person took off a book's list of
+    names.  None is taken as a name by any path -- the list handed in, the book's names, the translation's names, the
+    parse's PROPN, the capital -- and each is glossed as an ordinary word.  Empty or absent: nothing changes."""
+
+    def test_the_lists_handed_in_lose_them(self):
+        ctx = {"names": ["Rose", "Tom"], "book_names": {"Rose": "Rose", "Tom": "Tom"}, "not_names": ["rose"]}
+        got = G._without_not_names("en", ctx)
+        self.assertEqual((got["names"], got["book_names"]), (["Tom"], {"Tom": "Tom"}))
+        same = {"names": ["Rose"]}
+        self.assertIs(G._without_not_names("en", same), same, "absent: the very context, untouched")
+
+    def test_a_unit_named_so_becomes_an_ordinary_word(self):
+        us = [{"kind": "name", "words": ["Rose"], "sort": "name"}, {"kind": "word", "words": ["bought"]}]
+        G._mark_not_names("en", us, G._not_names("en", {"not_names": ["Rose"]}))
+        self.assertEqual(us[0]["kind"], "word")
+        self.assertNotIn("sort", us[0])
+        self.assertTrue(us[0]["not_name"])
+        self.assertNotIn("not_name", us[1])
+
+    def test_the_parse_and_the_capital_never_make_it_a_name(self):
+        needs_dictionaries(self, "en", "fr")
+        s = "Rose bought a rose."
+        plain = G.read_sentence("en", "fr", s, None, levels=["dictionary", "analyzer"], context={"names": ["Rose"]})
+        off = G.read_sentence("en", "fr", s, None, levels=["dictionary", "analyzer"],
+                              context={"names": ["Rose"], "not_names": ["Rose"]})
+        first = [w for w in off["words"] if w["span"][0] == 0][0]
+        self.assertTrue(any(w["span"][0] == 0 and G._name_said(w) for w in plain["words"]), "a name before")
+        self.assertFalse(G._name_said(first), first)
+        self.assertTrue(first.get("equivalent"), "glossed as the ordinary word")

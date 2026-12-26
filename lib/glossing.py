@@ -404,6 +404,13 @@ def JOINT_WRITE_FOR(joint, j, doubt):
 
 
 JUDGE = True            # the span lane's judge() (glossspan.py) is asked for a share under JOINT; its rules are its own
+# A SILENT SHARE (a0.8.7, the coordinator 12-26): the judge lets a share stand that names none of the chunk's content
+# units ("silent"; the Dictionary's پی افکندن read "They'll find out").  "broad": a silent share does not stand where
+# the chunk has a content unit with a dictionary meaning; "narrow": only where the whole sentence is one such unit
+# (a headword, a list item, a title); "off": it stands, as before.  Refused, the chunk falls to glossown.own, then
+# the composed line.  Measured 12-26 (~/.cache/parseh-a087-core/silent/, a blind reader on every changed chunk):
+# "narrow" 16 better, 3 worse, wrong 18 -> 5; "broad" 25 better, 17 worse (on prose 9 / 16): "narrow" ships.
+SILENT_SHARE = "narrow"
 #                         switches, all off since span e9bd4a97 (it then returns lane A's proposal as given); False = never asked
 
 
@@ -603,6 +610,9 @@ def _joint_chunk(code, gloss, sentence, j, s, e, words, mine, joint, en, en_from
                 got = {"outcome": "refuse", "why": ["judge failed: %s" % type(x).__name__]}
             doubt["judgement"] = {k: v for k, v in got.items() if k != "line"}
             line = got.get("line")
+            if line and got.get("silent") and _silent_refused(sentence, s, e, words, mine):
+                doubt["judgement"]["silent_refused"] = SILENT_SHARE
+                line = None
         elif JOINT_RAW_SHARE:
             line = prop.get("text") or None
         line = _no_end_mark(line)
@@ -630,6 +640,24 @@ def _joint_chunk(code, gloss, sentence, j, s, e, words, mine, joint, en, en_from
         return en, "written", doubt
     doubt["spoke"] = "composed"
     return composed_en, composed_from, doubt
+
+
+def _silent_refused(sentence, s, e, words, mine):
+    """SILENT_SHARE: is a silent share refused for this chunk?  Only where a content unit of it has a dictionary
+    meaning (its equivalent); "narrow" also wants the chunk to be the whole sentence and its content words one unit."""
+    mode = os.environ.get("PARSEH_SILENT_SHARE") or SILENT_SHARE      # a run's override, else the shipped default
+    if mode not in ("broad", "narrow"):
+        return False
+    content = [i for i in mine if words[i].get("upos") not in JUDGE_SMALL_POS]
+    if not any((words[i].get("equivalent") or "").strip() for i in content):
+        return False
+    if mode == "broad":
+        return True
+    if sentence[:s].strip() or re.sub(r"[\W_]+", "", sentence[e:]):
+        return False                    # the chunk is not the whole sentence (an end mark may stay outside it)
+    keys = {json.dumps([(words[i].get("unit") or {}).get("lemma") or words[i].get("lemma"),
+                        (words[i].get("unit") or {}).get("words")], ensure_ascii=False) for i in content}
+    return len(keys) == 1
 
 
 def _written_sense(words, mine):
@@ -1130,7 +1158,7 @@ def _choose_word(code, gloss, variety, u, ctx):
     sign = None
     frequent = NAMES and NAME_FREQUENT and u["kind"] == "word" and ctx.get("frequent") and \
         lookup_fold(surface, languages.get_or_default(code)) in ctx["frequent"]     # part 2: Ron, not "thigh"
-    if u.get("sort") == "name" or (upos == "PROPN" and u["kind"] == "word") or frequent:
+    if not u.get("not_name") and (u.get("sort") == "name" or (upos == "PROPN" and u["kind"] == "word") or frequent):
         sign = _name_sign(code, gloss, u, upos, ctx, surface) if NAMES and NAME_STRICT else "units"
         if sign:
             w = _word(u, None, [], "name", endings, upos)
@@ -3900,10 +3928,47 @@ def _settle_two_tenses(gloss, words, translation):
             e["name"] = ", ".join(pick[0])
 
 
+def _not_names(code, context):
+    """context["not_names"] folded: the words as written the person took off the book's list of names."""
+    L = languages.get_or_default(code)
+    return {lookup_fold(str(x), L) for x in (context or {}).get("not_names") or () if str(x).strip()}
+
+
+def _without_not_names(code, context):
+    """NOT A NAME (a0.8.7, the names page): the context without the words taken off the list, in the names handed in
+    and the book's names; the very context where there are none."""
+    nn = _not_names(code, context)
+    if not nn:
+        return context
+    L = languages.get_or_default(code)
+    keep = dict(context)
+    if "names" in context:
+        keep["names"] = [n for n in context.get("names") or () if lookup_fold(n, L) not in nn]
+    if isinstance(context.get("book_names"), dict):
+        keep["book_names"] = {k: v for k, v in context["book_names"].items() if lookup_fold(k, L) not in nn}
+    return keep
+
+
+def _mark_not_names(code, units_, nn):
+    """A unit written as a word taken off the list is an ordinary word: never kind or sort "name", and `not_name`,
+    so neither the parse's PROPN nor a capital nor a sign makes it one again (_choose_unit)."""
+    if not nn:
+        return
+    L = languages.get_or_default(code)
+    for u in units_:
+        if lookup_fold(" ".join(u.get("words") or ()), L) in nn:
+            u["not_name"] = True
+            if u.get("kind") == "name":
+                u["kind"] = "word"
+            if u.get("sort") == "name":
+                u.pop("sort")
+
+
 def _read_bare(code, gloss, sentence, chunks, variety, context, levels, earlier, written=None):
     import glossunits
     import glosssound
-    context = context or {}
+    context = _without_not_names(code, context or {})
+    not_names = _not_names(code, context)
     got, use = _levels(code, gloss, variety, levels)
     analysis = _analysis(code, sentence, use)
     names = sorted((context.get("names") or ()))
@@ -3916,7 +3981,10 @@ def _read_bare(code, gloss, sentence, chunks, variety, context, levels, earlier,
         import glosstranslate
         translation = glosstranslate.translate(code, gloss, [sentence])[0]
     names = sorted(set(names) | _latin_names(gloss, translation, code, sentence))   # units hears them in the sentence (Tom: تام)
+    if not_names:                       # nor the translation's names
+        names = [n for n in names if lookup_fold(n, languages.get_or_default(code)) not in not_names]
     us, wa = _units_as_written(code, sentence, analysis, variety, written, names or None, register, bounds)
+    _mark_not_names(code, us, not_names)
     spans = chunks or [[0, len(sentence)]]
     try:
         text, to_text = (sentence, None) if written is None else (written[0], written[2])
@@ -3938,6 +4006,7 @@ def _read_bare(code, gloss, sentence, chunks, variety, context, levels, earlier,
             text, to_bare, to_text = written
             wus = glossunits.units(code, text, analysis=wa, variety=variety, names=names or None,
                                    register=register, bounds=_bounds_on(bounds, to_text), translation_guard=True) or []
+            _mark_not_names(code, wus, not_names)
             line = glosssound.line(code, text, units=wus, analysis=wa, variety=variety,
                                    chunks=[[to_text[s], to_text[e]] for s, e in spans], names=spelt or None,
                                    register=register, english=english)
