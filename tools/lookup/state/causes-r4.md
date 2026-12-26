@@ -46,3 +46,18 @@ point 4, built by the dictdoor lane.
 - `fa.unans185.bil.json`, `it.dropped.bil.json`.
 
 Scripts are in `~/.cache/parseh-a087-dict3/scripts/`. The Persian database before M39 is at `owndb-m39/fa.own.wiktionary.db.pre39`.
+
+## The last read (the coordinator, after round four): waiting for the dictdoor lane
+
+- **The trigger:** the dictdoor lane says its bilingual section is committed. Then cut from its commit.
+- **(a) The row read.** A FRESH seed. 60 words of prose a language, typed alone. The page under the established lookup against the page under the new one, BOTH with the bilingual section. Each row by the rule.
+  - Persian: حواس, راستش and the like should be answered by the section on both sides.
+  - Turn Persian ON in a commit of its own if it passes; report it, with the items, if not.
+- **(b) The unanswered sample.** 60 forms a language the page still leaves unanswered, each against the closed list.
+- **Then the stopping statement per language,** in its record and in the section-1 file: what is left, why nothing more can be done with what Parseh has, and what would allow more. The four named:
+  - the Italian dump with its code;
+  - the Persian prose definitions, if a better test of a definition is found;
+  - a link from a word of a text to the door;
+  - French headword accents.
+- **The counted languages,** one line each, for the owner's page. Unanswered forms the section now answers: ar 423 of 513, hi 108 of 296, zh 165 of 166, ja 78 of 456.
+- **Machine:** until the coordinator says the timing run has ended, only subagent readers and a single light process.
