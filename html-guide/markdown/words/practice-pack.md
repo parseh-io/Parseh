@@ -197,8 +197,9 @@ in: the card says *The pack is behind*, and why, with **Build it again**.
 
 The same holds for the [written entries](../lookup-and-languages/dictionaries.md#written-entries)
 a pack was built with: if a new version of Parseh brings more of them, or
-changed ones, the card says *The pack is behind: the entries written by an
-AI model changed after the pack was built*, with **Build it again**.
+changed ones, the card says *The pack is behind: the written entries (an
+AI model's) were enlarged or changed after the pack was built*, with
+**Build it again**.
 
 **A pack built by older rules** — before a0.8.3's rules for meanings,
 sentences and pictures — still works, and is behind: the card says *The
