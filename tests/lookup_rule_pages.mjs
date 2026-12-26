@@ -5,40 +5,40 @@
 // serve: its stores in a temporary tree), the computer's Settings -> Reading help at 1280 and the app's Settings ->
 // Languages at 390, light and dark, in BOTH STATES: a server with no analyzer, and one with the analyzers of
 // LOOKUP_DATA linked in (glossjob_harness serve --data: a folder holding analysis/, as lane core's cache does); with no
-// LOOKUP_DATA the second state is said not driven.  Every other language's line is checked to say nothing of it.
+// LOOKUP_DATA, else the checkout's own analysis/ (the full set-up's), the second state is SKIPPED with its reason (never
+// green without it).  Every other language's line is checked to say nothing of it.
 //
-//   LOOKUP_DATA=<a folder with analysis/> deno run --allow-all tests/lookup_rule_pages.mjs
+//   [LOOKUP_DATA=<a folder with dict/ and analysis/>] deno run --allow-all tests/lookup_rule_pages.mjs
 import { chromium } from 'npm:playwright-core@1.52.0';
+import { check, helper, skipped, done } from './lib/check.mjs';
+import { startServer } from './lib/server.mjs';
 
-const PY = Deno.env.get('PARSEH_PYTHON') || 'python3', td = new TextDecoder(), sleep = ms => new Promise(r => setTimeout(r, ms));
+const ROOT = await Deno.realPath(new URL('..', import.meta.url));
+Deno.chdir(ROOT);
+const PY = Deno.env.get('PARSEH_PYTHON') || 'python3';
 const SHOTS = Deno.env.get('SHOTS') || '';
-let passed = 0, failed = 0;
-const ok = (c, m) => { if (c) { passed++; console.log('ok   ' + m); } else { failed++; console.log('FAIL ' + m); } };
+const ok = (c, m) => check(c, m);
+const full = d => { try { for (const _e of Deno.readDirSync(d)) return true; } catch (_e) { /* none */ } return false; };
 
-const probe = await new Deno.Command(PY, {args: ['-c', `
+const probe = await helper("the languages' default lookup rules (lib/resolve.py)", PY, ['-c', `
 import json, sys
 sys.path[:0] = ['lib']
 import languages, resolve
 rows = {c: resolve.default_rule(c) for c in languages.LANGS}
-print(json.dumps({"rules": rows, "name": languages.LANGS["tr"].name}))`], stdout: 'piped', stderr: 'piped'}).output();
-if (!probe.success) throw Error(td.decode(probe.stderr));
-const P = JSON.parse(td.decode(probe.stdout).trim().split('\n').pop());
-const NAME = P.name, DATA = Deno.env.get('LOOKUP_DATA') || '';
+print(json.dumps({"rules": rows, "name": languages.LANGS["tr"].name}))`]);
+const P = JSON.parse(probe.out.trim().split('\n').pop());
+const NAME = P.name, DATA = Deno.env.get('LOOKUP_DATA') || (full(ROOT + '/analysis') && full(ROOT + '/dict') ? ROOT : '');
 const RULED = Object.keys(P.rules).filter(c => P.rules[c] === 'with analyzer');
 console.log(`"with analyzer" rows: ${RULED.join(', ')}`);
 ok(RULED.includes('tr'), `${NAME}'s row is "with analyzer"`);
 const errors = [];
 const br = await chromium.launch({executablePath: Deno.env.get('CHROME_BIN')});
+// a server of its own tree, built and served by the harness through the one launcher
 const serve = async (data, app) => {
-  const TMP = await Deno.makeTempDir({prefix: 'parseh-lookup-rule-'});
-  const b = await new Deno.Command(PY, {args: ['tests/glossjob_harness.py', 'build', TMP], stdout: 'piped', stderr: 'piped'}).output();
-  if (!b.success) throw Error(td.decode(b.stderr));
-  const l = Deno.listen({hostname: '127.0.0.1', port: 0}); const port = l.addr.port; l.close();
-  const hub = new Deno.Command(PY, {args: ['tests/glossjob_harness.py', 'serve', TMP, String(port), ...(app ? ['--app'] : []), ...(data ? ['--data', data] : [])],
-                                    stdout: 'null', stderr: 'null'}).spawn();
-  const B = `http://127.0.0.1:${port}`;
-  for (let i = 0; i < 300; i++) { try { await (await fetch(B + '/')).text(); break; } catch (_e) { await sleep(300); } }
-  return {B, stop: async () => { hub.kill('SIGTERM'); await hub.status; await Deno.remove(TMP, {recursive: true}).catch(() => {}); }};
+  const hub = await startServer({harness: 'tests/glossjob_harness.py', build: ['build', '{tree}'],
+                                 args: ['serve', '{tree}', '{port}', ...(app ? ['--app'] : []), ...(data ? ['--data', data] : [])],
+                                 ready: '/', stdout: 'null'});
+  return {B: hub.base, stop: () => hub.stop()};
 };
 const lum = c => { const v = c.match(/[\d.]+/g).slice(0, 3).map(Number).map(x => { x /= 255; return x <= .03928 ? x / 12.92 : ((x + .055) / 1.055) ** 2.4; });
   return .2126 * v[0] + .7152 * v[1] + .0722 * v[2]; };
@@ -52,7 +52,7 @@ const inkOf = (p, sel) => p.evaluate(s => {
 }, sel);
 const said = /It is installed on this (computer|device)\./;
 const states = DATA ? [false, true] : [false];
-if (!DATA) console.log('LOOKUP_DATA not given: the state with the analyzer installed is NOT driven');
+if (!DATA) skipped(`the state with ${NAME}'s analyzer installed`, 'no analyzer here (analysis/, the full set-up\'s) and LOOKUP_DATA unset');
 try {
  for (const HAVE of states) {
   // the computer's page is a server's own; the app's is a server in the app mode (glossjob_harness --app)
@@ -137,6 +137,4 @@ try {
 } finally {
   await br.close();
 }
-console.log(`\nlookup_rule_pages (${DATA ? 'both states' : 'no analyzer only'}): ${passed} checks passed${failed ? ', ' + failed + ' FAILED' : ''}`);
-console.log('COUNTS ' + JSON.stringify({passed, failed, skipped: 0}));
-Deno.exit(failed ? 1 : 0);
+done();
