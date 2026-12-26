@@ -1,0 +1,36 @@
+/* SPDX-License-Identifier: GPL-3.0-or-later
+   THE LIST OF NAMES of a book or a video (a0.8.7; lib/names.js).  The theme's own names only (--ink, --card, --rule,
+   --accent, --muted from lib/parseh.css), as the Texts shelf's page, so light and dark both follow it; a language's
+   font and direction from lib/langs.css by data-lang. */
+.nm-main{max-width:46rem;margin:0 auto;padding:1rem 1rem 4rem;color:var(--ink,#222)}
+.nm-main h1{font-size:1.5rem;margin:.4rem 0 .6rem}
+.nm-main h2{font-size:1.1rem;margin:1.4rem 0 .5rem}
+.nm-backlink,.nm-at{color:var(--accent,#a0205a)}
+.nm-intro,.nm-met,.nm-kept,.nm-est{color:var(--dim,#6b5d62);line-height:1.5}
+.nm-word,.nm-title,.nm-label{font-family:var(--tl-font,inherit)}
+.nm-name{margin:0;font-size:1.4rem;font-weight:500}
+.nm-list{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:.6rem}
+.nm-row{padding:.7rem .9rem;border:1px solid var(--rule,#ccc);border-radius:.5rem;background:var(--card,#fff)}
+.nm-shown{margin:.2rem 0}
+.nm-lab,.nm-none,.nm-hand{color:var(--dim,#6b5d62)}
+.nm-sp{font-weight:600}
+.nm-met{margin:.2rem 0 .4rem;font-size:.95rem}
+.nm-acts{display:flex;flex-wrap:wrap;gap:.4rem;margin:.4rem 0 0}
+.nm-main button,.nm-in{font:inherit;padding:.35rem .7rem;border-radius:.4rem;border:1px solid var(--rule,#999);
+  background:transparent;color:inherit;min-height:2.4rem;box-sizing:border-box}
+.nm-main button{cursor:pointer}
+.nm-main button.nm-go{border-color:var(--accent,#a0205a);color:var(--accent,#a0205a);font-weight:600}
+.nm-in{width:100%;max-width:24rem;background:var(--bg,#fff);color:var(--ink,#222);display:block;margin:.2rem 0 .6rem}
+.nm-in-word{font-family:var(--tl-font,inherit);font-size:1.2rem}
+.nm-add,.nm-notice{margin:1.2rem 0;padding:.8rem .9rem;border:1px solid var(--rule,#ccc);border-radius:.6rem;
+  background:var(--card,#fff)}
+.nm-add h2{margin-top:0}
+.nm-add label,.nm-edit label{display:block;font-size:.95rem}
+.nm-notice{border-color:var(--accent,#a0205a)}
+.nm-said{margin:0 0 .4rem;font-weight:600}
+.nm-bad{color:var(--danger,#9b3327);margin:.3rem 0 0}
+.nm-bad:empty{display:none}
+.nm-empty{padding:.8rem .9rem;border:1px dashed var(--rule,#bbb);border-radius:.5rem;color:var(--dim,#6b5d62)}
+.nm-job{margin-top:.6rem}
+.nm-job-line{margin:0}
+@media (max-width:600px){.nm-main{padding:.6rem .8rem 3rem}.nm-in{max-width:none}}
