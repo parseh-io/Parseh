@@ -3557,8 +3557,9 @@ class TheLinePerPairIsData(unittest.TestCase):
 
     def line(self, code, gloss, two=True, **over):
         import glosstranslate
-        with mock.patch.object(glosstranslate, "translator", return_value="nllb"), \
-                mock.patch.object(glosstranslate, "others", return_value=["quickmt"] if two else []), \
+        # the installed server translators (glosstranslate.server_providers, the one source line_for reads)
+        with mock.patch.object(glosstranslate, "server_providers", lambda c, g: [
+                    {"id": "nllb", "have": True}, {"id": "quickmt", "have": two}]), \
                 mock.patch.object(G, "JOINT", over.get("joint")), \
                 mock.patch.object(G, "SIMILAR_CHOICE", over.get("similar")), \
                 mock.patch.dict(os.environ, {"PARSEH_JOINT": "", "PARSEH_SIMILAR_CHOICE": ""}):

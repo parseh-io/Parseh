@@ -448,14 +448,21 @@ def line_for(code, gloss):
         joint = True
     else:
         joint = False
-        if row.get("joint"):            # as many translators installed as the row was measured with (absent: 2)
+        want = translators_wanted(code, gloss)
+        if want:                        # as many translators installed as the row was measured with
             import glosstranslate
             try:
-                here = (1 if glosstranslate.translator(code, gloss) else 0) + len(glosstranslate.others(code, gloss))
-                joint = here >= int(row.get("translators") or 2)
+                joint = sum(p["have"] for p in glosstranslate.server_providers(code, gloss)) >= want
             except Exception:           # noqa: BLE001  no translators: the old line
                 joint = False
     return {"joint": joint, "similar": joint and _similar_wanted(code, gloss)}
+
+
+def translators_wanted(code, gloss):
+    """How many server translators the pair's joint line needs (lib/glosspairs.json: a row with "joint", its
+    "translators", absent 2); 0: the pair keeps the old line.  line_for and glossquality.needs read it."""
+    row = _pair_rows().get("%s-%s" % (code, gloss)) or {}
+    return int(row.get("translators") or 2) if row.get("joint") else 0
 
 
 def _similar_wanted(code, gloss):
