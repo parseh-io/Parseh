@@ -94,7 +94,7 @@ UDPipe's models are under CC BY-NC-SA 4.0 (not for commercial use), and the page
 
 | translator | runs | languages | licence |
 |---|---|---|---|
-| Mozilla's (`lib/getmt.py`) | in the page | to and from English, those the service lists | MPL 2.0 |
+| the page's own (`lib/getmt.py`) | in the page | to and from English, those the service lists | MPL 2.0 |
 | quickmt (`lib/getquickmt.py`, 2026-12-11) | on the computer | ten with English, both ways: all but Catalan | CC BY 4.0 |
 | NLLB-200 distilled 1.3B (`lib/getnllb.py`, 2026-12-11) | on the computer | all twelve, any two | CC BY-NC 4.0, not for commercial use |
 | OPUS-MT (`lib/getopusmt.py`) | in the Android app | ten with English, both ways: all but Japanese | CC BY 4.0 or Apache-2.0, by model |
@@ -155,7 +155,7 @@ Everything here is code. What changes for a new language:
 - UDPipe: a line in `UDPIPE_MODELS` (`lib/analysispins.py`) and `analysis` in the language's row of `lib/languages.json`. This is the smallest change. A language of a person's own cannot get one from the pages.
 - Aligner: `_ROWS` and `_PRE` in `lib/alignerpins.py`.
 - NLLB: `FLORES` in `lib/getnllb.py`. quickmt: `PINS` in `lib/getquickmt.py`. OPUS-MT: `PINS` in `lib/opusmtpins.py`, and the number of models in `tests/test_opusmt.py`.
-- Mozilla's: nothing, unless the service writes the language otherwise (`_SERVICE` in `lib/getmt.py`: Chinese is `zh-Hans`).
+- The page's own translator: nothing, unless the service writes the language otherwise (`_SERVICE` in `lib/getmt.py`: Chinese is `zh-Hans`).
 - Whisper: `WHISPER_LANGUAGES` in `lib/getstt.py`, only when the pinned program changes. Pictograms: `LOCALES` in `lib/getarasaac.py`, only when ARASAAC adds a language.
 - Sentence model: `LANGUAGES` in `lib/sentmodelpins.py`, only when the model changes.
 

@@ -206,7 +206,7 @@ finding faults, not for the row, though some rows of today are on development se
 ### What is left, language by language
 
 - **Catalan into English** is on the old line: with one translator there is nothing to choose between, and the two lines tied at 37 wrong.
-  Mend: a second Catalan translator that runs on the computer. quickmt has none; Mozilla's and OPUS-MT's have Catalan but run in the page
+  Mend: a second Catalan translator that runs on the computer. quickmt has none; the page's own translator and OPUS-MT have Catalan but run in the page
   or in the app, where the engine does not ask them. None was ordered.
 - **English into Japanese, Chinese and Italian** are on the old line: no gain was measured. No cause is recorded.
 - ***Similar* was never measured** for es-en, it-en, en-ca, en-hi, en-de and en-fr. For zh-en it is off and the file gives no figure.
