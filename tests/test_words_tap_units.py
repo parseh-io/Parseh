@@ -14,13 +14,9 @@ so around finds nothing there, as on the real dictionary, and units reads it fro
   is never خاموش کردن) or `sure: false` is not taken;
 - with no analyzer (a device), the same answer.
 """
-import os
-import sys
 import unittest
 from unittest import mock
 
-HERE = os.path.dirname(os.path.abspath(__file__))
-sys.path.insert(0, HERE)
 from test_words_cgloss import Built, THINK         # noqa: E402
 import lookup                                       # noqa: E402
 import lookupunits                                  # noqa: E402
