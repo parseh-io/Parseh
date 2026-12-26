@@ -283,6 +283,14 @@ async function deviceBook(t, zip, partner) {
   ok(await until(p, () => !!document.querySelector('#rgbox') && document.querySelector('#rgbox').getClientRects().length > 0 && getComputedStyle(document.querySelector('#rgbox')).visibility !== 'hidden', null, 30000),
      `${tag}: the reader opened its stretch sheet`);
   await p.waitForFunction(() => /send to a computer/.test((document.querySelector('#rgowngo') || {}).textContent || ''), null, {timeout: 15000}).catch(() => {});
+  // THE SHEET UNDER THE HEADER: it began over the header's foot and covered a two-line title's second line
+  const top = await p.evaluate(() => {
+    const h = document.querySelector('header').getBoundingClientRect(), b = document.querySelector('#rgbox').getBoundingClientRect();
+    const t = document.querySelector('header .dk-bar-title') || document.querySelector('header');
+    const r = t.getBoundingClientRect(), at = document.elementFromPoint(r.left + r.width / 2, r.bottom - 4);
+    return {header: Math.round(h.bottom), sheet: Math.round(b.top), sheetEnd: Math.round(b.bottom), vh: innerHeight, title: !!at && t.contains(at)};
+  });
+  ok(top.sheet >= top.header && top.sheetEnd <= top.vh && top.title, `${tag}: the sheet starts under the header, its title whole (${JSON.stringify(top)})`);
   const lead = await p.evaluate(() => (document.querySelector('#rgownlead') || {}).textContent || '');
   ok(/a computer of yours writes the glosses/.test(lead) && !/on this computer/.test(lead), `${tag}: the sheet says a computer of yours glosses it: ${lead.replace(/\s+/g, ' ').slice(0, 120)}`);
   await shot(p, `device-book-reader-${t}`);

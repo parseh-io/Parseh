@@ -64,7 +64,7 @@ try {
        `${tag}: the line it runs and the measure aimed at: ${await txt(card + ' [data-gl-runs]')}`);
     const miss = await txt(card + ' [data-gl-missing]');
     const an = await p.getAttribute(card + ' [data-gl-missing] a', 'href').catch(() => null);
-    ok(/2 more translators that run on this computer/.test(miss) && /word analyzer/i.test(miss) && an === '/settings/analysis/',
+    ok(/2 translators that run on this computer, still to install/.test(miss) && !/more translator/.test(miss) && /word analyzer/i.test(miss) && an === '/settings/analysis/',
        `${tag}: what else the measure needs, the analyzer with its own page: ${miss} (${an})`);
     const ratio = await p.evaluate(sel => {
       const lum = c => { const v = c.match(/[\d.]+/g).slice(0, 3).map(x => { x /= 255; return x <= 0.03928 ? x / 12.92 : ((x + 0.055) / 1.055) ** 2.4; });
