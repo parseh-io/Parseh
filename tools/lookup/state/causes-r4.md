@@ -1,6 +1,6 @@
 # Round four: the state of the dict lane (a087-dict3), for after a compaction
 
-Branch claude/a087-dict3. Tip at the time of writing: the commit that adds this file, whose parent is 27f5c0c3.
+Branch claude/a087-dict3. Tip: 0b979542 and after (git log).
 The numbers of round four are in `read-round4.md` (this folder).
 
 ## Done and reported
@@ -22,12 +22,18 @@ point 4, built by the dictdoor lane.
 - **Not mine:** `lib/dictdoor.py` (search) and `lib/dictdoor.js`, which belong to the dictdoor lane (local_a3fc83f1-…). I do not touch them again.
 - **Mine alone:** `lib/resolve.py`, `lib/owndict.py`, `lib/wikiparse.py`, `lib/letters.*` and the lang data.
 
-## Pending: the resolver call the dictdoor lane will ask for
+## The bilingual door source: written, 0b979542 (sent to the dictdoor lane)
 
-- The call treats the bilingual dictionary as a source: the same steps, the same guards, lost 0. I write it, red first, and give my tip's hash. I tell that lane each time the tip moves.
-- What already exists: `resolve.find(code, word, sources=[code])` runs the resolver on the engine (bilingual) source alone. It was used in `~/.cache/parseh-a087-dict3/scripts/bilcount.py`, read under `resolve.reader(code, True)` and `resolve.alone()`.
-- The call still needs a function in `owndict` that turns those candidates into the door's entry shape. That shape is the one `_bi_entries` gives for `_BILINGUAL_OWN` (English).
-- Once the lane's section is built: re-read the page sample 1234 and count the "an entry exists" forms the bilingual section answers as answered.
+- **The keyword:** `bilingual=True` on `owndict.sources`, `entries`, `units` and `starting`. Only the door passes it; it is held for the call's reach by a context variable.
+- **The source:**
+  - id `<code>.bilingual`, file `dict/<code>.db`, read from `lookup.DICT_DIR`;
+  - each variety: `<code>.bilingual-<v>`, file `dict/<code>.<v>.db`;
+  - English keeps `_BILINGUAL_OWN`, unchanged.
+- **Order:** with the flag, the declared sources' entries are exactly as without it; the bilingual's come after.
+- **Measured on the 2,000 forms:**
+  - own lists unchanged in all 11 languages, with the flag and without;
+  - the bilingual answers what the own dictionaries leave: fa 103/185, it 33/66, es 18/46, de 7/48, tr 1/43, ca 43/111, ar 423/513, hi 108/296, zh 165/166, ja 78/456, fr 0/10.
+- **Still to do:** once the lane's section is built, re-read the page sample 1234 and count the "an entry exists" forms the bilingual section answers as answered. Tell the lane each time the tip moves.
 
 ## Work files
 
