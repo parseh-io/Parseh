@@ -10279,6 +10279,7 @@ function sideFill(n) {
       if (want.length > 1) MT.probe.set(text, got[1] || '');
       if (!live()) return;
       const whole = got[0] || '', probe = want.length > 1 ? (got[1] || '') : '';
+      if (window.ParsehWritten) ParsehWritten.attach(dict, j || {}, LANG);   // the written entries, as the panel's
       sideTranslation(mt, whole, probe, (j && j.words) || [], text, want[0]);
     }).catch(err => {
       if (!live()) return;

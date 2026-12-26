@@ -2841,6 +2841,7 @@
       if (window.ParsehLookupBoth) ParsehLookupBoth.add(dict, j, { ask: function (x) { return pAsk('/youtube/api/lookup', {
         method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(Object.assign(withLine({
           video: CFG.id, text: text, sentence: (sg && sg.text) || '' }, at.ch), x)) }).then(function (r) { return r.json(); }); } });
+      if (window.ParsehWritten) ParsehWritten.attach(dict, j || {}, CFG.lang);   // the written entries, as the panel's
       srcPairs(pairs, j);
       srcLLM(llm, at, text, j || {}, gen);
     }).catch(function () {
