@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+# SPDX-License-Identifier: GPL-3.0-or-later
 """WHAT THE COMPILED WORDS OWE TO THE LANGUAGE'S OWN DATA FILES, as one short digest a language (glosslexicon's
 sources_stamp holds it, for the text's language and for the learner's).
 
