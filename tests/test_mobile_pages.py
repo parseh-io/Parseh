@@ -755,6 +755,40 @@ def parser_wants(reader):
     return out
 
 
+def scripts_named(js):
+    """The files of lib/ (scripts and sheets) a script loads by itself: every string literal of its code, its comments
+    out, that names one -- 'names-reader.js', '/lib/explain.js' -- and the bare names a `+ '.js'` completes."""
+    code = re.sub(r'/\*.*?\*/', ' ', js, flags=re.S)
+    code = re.sub(r'(^|\s)//[^\n]*', r'\1', code)
+    names = re.findall(r"""['"](?:/lib/)?([\w-]+\.(?:js|css))['"]""", code)
+    for m in re.finditer(r"""\+\s*['"]\.(js|css)['"]""", code):
+        names += [w + '.' + m.group(1) for w in re.findall(r"""['"]([\w-]+)['"]""", code[max(0, m.start() - 500):m.start()])]
+    return {'/lib/' + n for n in names if (ROOT / 'lib' / n).is_file()}
+
+
+# loaded by lib/parseh.js under <html data-app> alone: the Android app, whose own Parseh runs on the device, so there is
+# no computer to be without and no worker keeping files (the two notes in lib/parseh.js, "IN THE APP MODE ONLY")
+APP_MODE_ONLY = {'/lib/devkit.js', '/lib/devkit.css', '/lib/appbar.js', '/lib/appbar.css',
+                 '/lib/appmedia.js', '/lib/appmedia.css'}
+# and this one, kept itself, loads what it loads only there too (its `if (on())`, which also takes the worker away)
+LOADS_IN_APP_MODE_ONLY = APP_MODE_ONLY | {'/lib/appbridge.js'}
+
+
+def loaded_by(start):
+    """{address: the script or page that loads it}: `start` and everything its scripts load in their turn."""
+    found, todo = {u: 'the page' for u in start}, list(start)
+    while todo:
+        url = todo.pop()
+        path = ROOT / url.lstrip('/')
+        if not url.endswith('.js') or url in LOADS_IN_APP_MODE_ONLY or not path.is_file():
+            continue
+        for u in scripts_named(path.read_text(encoding='utf-8')):
+            if u not in found:
+                found[u] = url
+                todo.append(u)
+    return found
+
+
 def built_fixtures():
     """The fixture editions with their readers built (tests/prepared.py): the run's prepared tree under the runner,
     this process's own in a plain run -- never built into tests/fixtures/ (P5; it once needed the worktree prepared)."""
@@ -794,6 +828,31 @@ class WhatAReaderAsksForTests(unittest.TestCase):
         with patch.object(offline, 'SHARED', without):
             missed = [u for u in parser_wants(readers[0]) if u not in offline.SHARED]
         self.assertEqual(missed, ['/lib/mt.js'])
+
+
+class WhatAScriptLoadsIsKeptTooTests(unittest.TestCase):
+    """THE SAME MISTAKE BY THE OTHER DOOR (a0.8.7, 2026-12-26): lib/parseh.js began to load lib/names-reader.js into
+    every reader and player, and nothing kept it, so a kept book opened with the computer silent never finished
+    loading.  The tests above read the tags written in a reader's page; a script another script puts in has none."""
+
+    def wants(self):
+        readers = sorted(built_fixtures().glob('*/*/reader/index.html'))
+        player = (ROOT / 'youtube' / 'lib' / 'player.html').read_text(encoding='utf-8')
+        start = set(re.findall(r'(?:src|href)="(/lib/[\w-]+\.(?:js|css))"', player))
+        for r in readers:
+            start |= {u for u in parser_wants(r) if u.endswith(('.js', '.css'))}
+        self.assertIn('/lib/parseh.js', start)
+        return loaded_by(start)
+
+    def test_every_script_a_kept_page_ends_up_loading_is_kept(self):
+        import offline
+        wants = self.wants()
+        # the walk really reaches what parseh.js loads, in each of the ways it does
+        for u in ('/lib/names-reader.js', '/lib/written.js', '/lib/lookupboth.js', '/lib/mobileplayer.js',
+                  '/lib/chunkflow.js', '/lib/explain.js', '/lib/devkit.js', '/lib/roundtrip.js'):
+            self.assertIn(u, wants)
+        missing = {u: by for u, by in wants.items() if u not in offline.SHARED and u not in APP_MODE_ONLY}
+        self.assertEqual(missing, {}, 'loaded into a kept page (by) and in no list of lib/offline.py')
 
 
 class WhatTheRecordPromisesTests(unittest.TestCase):
