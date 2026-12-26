@@ -43,6 +43,9 @@ class BilingualSection(unittest.TestCase):
         with mock.patch.object(resolve, "OWN_READER", new), mock.patch.object(dictdoor, "_has_analyzer", lambda c: False):
             return dictdoor.search(code, q)
 
+    def group(self, r, source):
+        return next(g for g in r["groups"] if g["source"] == source)
+
     def groups(self, r):
         """[(source, [(headword, via)])] of the sections that have entries, in the page's order."""
         return [(g["source"], [(e["headword"], e["via"]) for e in g["entries"]]) for g in r["groups"] if g["entries"]]
@@ -63,7 +66,7 @@ class BilingualSection(unittest.TestCase):
             with self.subTest(label):
                 r = self.search("fa", "شدن", new)
                 self.assertEqual(self.groups(r), [("fa.bilingual", [("شدن", "")])])
-                e = r["groups"][-1]
+                e = self.group(r, "fa.bilingual")
                 self.assertEqual(e["name"], "English Wiktionary: Persian")
                 self.assertEqual(e["entries"][0]["first"], "to become")
                 self.assertEqual(e["entries"][0]["senses"], 2)
@@ -77,6 +80,19 @@ class BilingualSection(unittest.TestCase):
                                  [("fa.wiktionary", [("دست", "")]), ("fa.bilingual", [("دست", "")])])
                 self.assertEqual(self.groups(self.search("it", "casa", new)),
                                  [("it.wiktionary", [("casa", "")]), ("it.bilingual", [("casa", "")])])
+
+    def test_the_sections_that_answer_come_first(self):
+        # the coordinator, 12-26, from the real ساختن on a phone: "no entry" and thirty longer entries stood above the
+        # section that answers.  Those with an entry first, in their order; those without after, in theirs
+        for label, new in READERS:
+            with self.subTest(label):
+                order = lambda r: [(g["source"], bool(g["entries"])) for g in r["groups"]]
+                self.assertEqual(order(self.search("fa", "شدن", new)),
+                                 [("fa.bilingual", True), ("fa.wiktionary", False)])
+                self.assertEqual(order(self.search("it", "lungo", new)),
+                                 [("it.bilingual", True), ("it.wiktionary", False)])
+                self.assertEqual(order(self.search("fa", "دست", new)),
+                                 [("fa.wiktionary", True), ("fa.bilingual", True)], "where every one answers, nothing moves")
 
     def test_a_form_whose_lemma_only_the_bilingual_has(self):
         for label, new in READERS:
@@ -108,7 +124,7 @@ class BilingualSection(unittest.TestCase):
 
     def test_its_entry_page(self):
         r = self.search("fa", "شدن", False)
-        e = dictdoor.entry("fa", r["groups"][-1]["entries"][0]["id"])
+        e = dictdoor.entry("fa", self.group(r, "fa.bilingual")["entries"][0]["id"])
         self.assertEqual([s["definition"] for s in e["senses"]], ["to become", "to happen"])
         self.assertEqual(e["senses"][0]["examples"], ["خسته شدم."])
         self.assertEqual((e["source"]["name"], e["source"]["by"]), ("English Wiktionary: Persian", getdict.SOURCE))

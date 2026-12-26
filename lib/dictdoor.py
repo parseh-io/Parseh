@@ -435,6 +435,10 @@ def search(code, q):
         out["entries"] += g["entries"]
         out["units"] += g["units"]
         out["starting"] += g["starting"]
+    # THE SECTIONS THAT ANSWER COME FIRST (the coordinator, 12-26): those with an entry for the word, in their order,
+    # then those without, in theirs -- a person who types ساختن reads "to make" before thirty longer entries of a
+    # dictionary that has no entry for it.  The page's top line names them in this order too
+    out["groups"].sort(key=lambda g: not g["entries"])
     out["units_more"] = sum(g["units_more"] for g in out["groups"])
     if not out["entries"]:
         out["nowhere"] = forms_nowhere(code, q)
