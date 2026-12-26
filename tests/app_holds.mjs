@@ -416,10 +416,11 @@ w.close(); print('1')`, Pt);
 
   console.log('\n== the floating + Add is not drawn on an add page');
   await dev.open('/m/videos/add/');
-  // the page made: the bridge's page side in (lib/appbridge.js, which adds the shelf's Add where a shelf is), the
-  // flow's steps built, and the shelf's script, if it was added, run (html.app-shelf)
+  // the page made: the bridge's page side in (lib/appbridge.js, which adds the shelf's script where the address
+  // looks like a shelf), the flow's steps built, and that script, if it was added, run (window.__appShelf: its
+  // start runs at once on a page already loaded, and draws its + Add there or decides it is no shelf)
   await seen(() => page.evaluate(() => !!window.ParsehBridge && document.readyState === 'complete' && !!document.querySelector('#flow > [data-step].dk-current') &&
-                                       (!document.querySelector('script[data-appshelf]') || document.documentElement.classList.contains('app-shelf'))), 20000, 100);
+                                       (!document.querySelector('script[data-appshelf]') || !!window.__appShelf)), 20000, 100);
   same(await page.evaluate(() => [...document.querySelectorAll('.app-add-fab')].filter(e => e.getBoundingClientRect().height).length), 0,
      '/m/videos/add/: no floating "+ Add" over Next');
 
@@ -466,10 +467,13 @@ print(json.dumps(re.sub(r'[^a-z0-9]+','-',n.lower()).strip('-')[:60]))`, D);
     async function hold(sel) {
       const r = await page.evaluate(s => { const e = document.querySelector(s); e.scrollIntoView({block: 'center'}); const b = e.getBoundingClientRect();
         return {x: b.x + b.width / 2, y: b.y + 20}; }, sel);
+      const barNow = () => page.evaluate(() => JSON.stringify([...document.querySelectorAll('.dk-actionbar')]
+        .filter(b => !b.hidden && b.getClientRects().length).map(b => b.textContent)));
+      const before = await barNow();
       await cdp.send('Input.dispatchTouchEvent', {type: 'touchStart', touchPoints: [r]});
       // the finger held until the kit's long press has fired (lib/devkit.js: 500 ms still, then the select mode and
-      // its bar), and lifted then
-      await seen(() => page.evaluate(() => [...document.querySelectorAll('.dk-actionbar')].some(b => !b.hidden && b.getClientRects().length)), 10000, 50);
+      // its bar, or in the mode a tick): the select bar drawn otherwise than before the finger came down; lifted then
+      await seen(async () => (await barNow()) !== before, 10000, 50);
       await cdp.send('Input.dispatchTouchEvent', {type: 'touchEnd', touchPoints: []});
       await calm();
     }
