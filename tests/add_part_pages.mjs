@@ -125,7 +125,7 @@ async function computerBook(t) {
   await drawn(p, t, tag);
   await p.waitForSelector('#lane-new:not([hidden])');
   await p.selectOption('#lang', 'fa');
-  await until(p, () => /Parseh has/.test(document.querySelector('#mkownsay').textContent));
+  ok(await until(p, () => /Parseh has/.test(document.querySelector('#mkownsay').textContent)), `${tag}: the page says what Parseh has for the pair: ${await text(p, '#mkownsay')}`);
   const n = stamp();
   await p.fill('#title', 'کتاب پاره ' + n);
   await p.fill('#title_latin', 'Ketab-e pare ' + n);
@@ -165,7 +165,7 @@ async function computerVideo(t) {
   await p.click('#q2 .path[data-by="own"]');
   await p.waitForSelector('#step-empty-3:not([hidden])');
   await p.selectOption('#lang', 'fa');
-  await until(p, () => /Parseh has/.test(document.querySelector('#ownsay').textContent));
+  ok(await until(p, () => /Parseh has/.test(document.querySelector('#ownsay').textContent)), `${tag}: the page says what Parseh has for the pair: ${await text(p, '#ownsay')}`);
   const id = 'Pt' + stamp() + (t === 'dark' ? 'dk' : 'lt');
   await p.fill('#url', 'https://www.youtube.com/watch?v=' + id);
   await p.evaluate(() => { for (const [i, v] of [['ov_title', 'A part only'], ['ov_channel', 'Nobody']]) {
