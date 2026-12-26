@@ -33,6 +33,7 @@ def build(tmp):
     import corpus
     import lookup
     import wordpack
+    import os as _os, sys as _sys; _sys.path.insert(0, _os.path.dirname(_os.path.abspath(__file__))); import paths; paths.put()  # noqa: E401,E702  (lib/ as for every test: tests/paths.py)
     from test_wordpack import make_corpus, make_dict
     words_harness.build(tmp)
     books_dir, videos_dir = shelf(tmp)

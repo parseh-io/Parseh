@@ -10,6 +10,7 @@ import lmlikelihoodconfig
 import lmlikelihoodcore
 import lmlikelihoodpage
 import network
+import os as _os, sys as _sys; _sys.path.insert(0, _os.path.dirname(_os.path.abspath(__file__))); import paths; paths.put()  # noqa: E401,E702  (lib/ as for every test: tests/paths.py)
 from test_lm_likelihood import TinyModel
 
 panel = '0:00\nB x!\n'

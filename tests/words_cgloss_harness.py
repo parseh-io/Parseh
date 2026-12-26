@@ -29,6 +29,7 @@ import words_f_harness                                       # noqa: E402
 
 def persian(corpus_path, dict_path=None):
     import words_cgloss_fixture as F
+    import os as _os, sys as _sys; _sys.path.insert(0, _os.path.dirname(_os.path.abspath(__file__))); import paths; paths.put()  # noqa: E401,E702  (lib/ as for every test: tests/paths.py)
     from test_wordpack import make_corpus
     make_corpus(corpus_path, "fa", F.ROWS)
     if dict_path:

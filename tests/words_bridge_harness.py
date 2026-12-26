@@ -41,6 +41,7 @@ def build(tmp):
     words_harness.build(tmp)
     # Persian-English's pack, by the real builder, from the compound fixture, in a tree of its own
     import unittest
+    import os as _os, sys as _sys; _sys.path.insert(0, _os.path.dirname(_os.path.abspath(__file__))); import paths; paths.put()  # noqa: E401,E702  (lib/ as for every test: tests/paths.py)
     import test_words_compound_sentence as TC
     t = TC.CompoundInASentence("test_persian_sefaresh_dadan")
     t.setUp()
