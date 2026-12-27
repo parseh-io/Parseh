@@ -94,14 +94,16 @@ async function pasteInto(btn, text) {          // the clipboard holds it, the Pa
 async function open(path) { await dev.open(path); await settle(p, 1500); }
 /* THE PAGE BEFORE GONE, ITS LAST DRAFT WRITTEN: a page left sends what its drafts had not written (a keepalive PUT on
    pagehide, lib/devkit.js); the drafts the server holds are read until they stand still */
-const draftList = async () => (await get('/__drafts/')).text;
+// (what it answers but for its `now`, the server's clock, which never stands still)
+const noClock = r => { try { const j = JSON.parse(r.text); delete j.now; return JSON.stringify(j); } catch (_) { return r.text; } };
+const draftList = async () => noClock(await get('/__drafts/'));
 async function blank() {
   await p.goto('about:blank');
   await still(draftList, 'the drafts the server holds, the page before gone', {quiet: 300, ms: 15000, every: 100});
 }
 /* A DRAFT WRITTEN: Devkit.draft writes a draft at most 1 s after the last change (delay <= 1000 ms); one that has stood
    for longer than that on the server has nothing left to write */
-const draftSettled = (key, what) => still(async () => (await get('/__drafts/' + encodeURIComponent(key))).text,
+const draftSettled = (key, what) => still(async () => noClock(await get('/__drafts/' + encodeURIComponent(key))),
                                           what + ': the ' + key + ' draft written and standing', {quiet: 1100, ms: 20000, every: 100});
 // the page laid out in the form it was turned to: devkit's data-form says the form (lib/devkit.js formOf), no
 // keyboard, and the page's breadth, height and flow stand still
