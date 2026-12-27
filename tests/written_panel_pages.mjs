@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
+// Needs: dict:fa, dict:ar, dict:ja
 // THE WRITTEN ENTRIES IN THE READERS' PANELS (a0.8.7, the coordinator's order of 12-26 to lane written-panel;
 // lib/written.js, loaded from Parseh at view time).  Driven on the real server (tests/glossjob_harness.py serve, every
 // store in a temporary tree) over the SHIPPED written files and core's read-only dictionaries, at 1280 on the computer
@@ -13,23 +14,22 @@
 // The chunk and the phrase are found by asking the server (a written entry in the answer), never written here.
 //     CHROME_BIN=… PARSEH_PYTHON=… deno run --allow-all tests/written_panel_pages.mjs
 import { chromium } from 'npm:playwright-core@1.52.0';
+import { check, done, helper, skip, sleep, still } from './lib/check.mjs';
+import { startServer } from './lib/server.mjs';
 
 const ROOT = await Deno.realPath(new URL('..', import.meta.url));
 Deno.chdir(ROOT);
 const PY = Deno.env.get('PARSEH_PYTHON') || 'python3';
-const DATA = Deno.env.get('LOOKUP_DATA') || Deno.env.get('HOME') + '/.cache/parseh-a087-core';
-const SHOTS = Deno.env.get('SHOTS') || Deno.env.get('HOME') + '/.cache/parseh-a087-lookup-both/shots-written';
+const NEED = ['fa', 'ar', 'ja'];
+const holds = d => NEED.every(c => { try { return Deno.statSync(`${d}/dict/${c}.db`).isFile; } catch (_e) { return false; } });
+const DATA = Deno.env.get('LOOKUP_DATA') || (holds(ROOT) ? ROOT : '');
+const SHOTS = Deno.env.get('SHOTS') || await Deno.makeTempDir({prefix: 'parseh-shots-'});
 const OLD_TAG = Deno.env.get('OLD_TAG') || 'a0.8.6';
 const KEY = 'glossjob-test-key-0123456789abcdefghij';
-const td = new TextDecoder(), sleep = ms => new Promise(r => setTimeout(r, ms));
 await Deno.mkdir(SHOTS, {recursive: true});
-let passed = 0, failed = 0;
-const ok = (c, m, d) => { if (c) passed++; else failed++; console.log(`${c ? 'ok  ' : 'FAIL'} ${m}${c || !d ? '' : '  ' + d}`); };
-const run = async (cmd, args) => {
-  const o = await new Deno.Command(cmd, {args, stdout: 'piped', stderr: 'piped'}).output();
-  if (!o.success) throw Error(`${cmd} ${args.join(' ').slice(0, 80)}: ${td.decode(o.stderr)}`);
-  return td.decode(o.stdout);
-};
+const ok = (c, m, d) => check(!!c, m, d || undefined);
+if (!DATA) skip(`no dictionaries here (${NEED.map(c => 'dict/' + c + '.db').join(', ')}: the full set-up's), and LOOKUP_DATA unset`);
+const run = async (cmd, args) => (await helper(`${cmd} ${args[0]}`, cmd, args)).out;
 const TMP = await Deno.makeTempDir({prefix: 'parseh-written-panel-'});
 const OLD = TMP + '/old';
 await Deno.mkdir(OLD);
@@ -58,12 +58,9 @@ for page in (b / 'reader').glob('*.html'):
   return {t, made};
 }
 async function serve(t, app) {
-  const l = Deno.listen({hostname: '127.0.0.1', port: 0}); const port = l.addr.port; l.close();
-  const hub = new Deno.Command(PY, {args: ['tests/glossjob_harness.py', 'serve', t, String(port), '--data', DATA, '--dict-only',
-                                           ...(app ? ['--app'] : [])], stdout: 'null', stderr: 'null'}).spawn();
-  const B = `http://127.0.0.1:${port}`;
-  for (let i = 0; i < 300; i++) { try { await (await fetch(B + '/')).text(); break; } catch (_e) { await sleep(300); } }
-  return {B, stop: async () => { try { hub.kill('SIGTERM'); } catch (_e) { /* */ } await hub.status; }};
+  const S = await startServer({harness: 'tests/glossjob_harness.py', args: ['serve', t, '{port}', '--data', DATA, '--dict-only', ...(app ? ['--app'] : [])],
+                               stdout: 'null'});
+  return {B: S.base, stop: () => S.stop()};
 }
 const prefs = (B, settings, cookie) => fetch(B + '/__prefs', {method: 'POST', headers: {'Content-Type': 'application/json', ...(cookie ? {cookie} : {})},
   body: JSON.stringify({settings, by: 'test'})}).then(r => r.text());
@@ -107,12 +104,14 @@ async function openPanel(p) {
   return p.waitForSelector(PANEL, {timeout: 60000}).then(() => true, () => false);
 }
 // the panel's checks: the block once, its place, grow then scroll, readable
-async function check(p, where, w, t, file) {
+async function panelSays(p, where, w, t, file) {
   const got = await openPanel(p);
   ok(got, `${where}: the word panel drawn`);
   if (!got) return;
   await p.waitForSelector('[data-written]', {timeout: 20000}).catch(() => {});
-  await sleep(500);
+  // the block and the panel it grows in, at rest: the panel is measured below
+  await still(() => p.evaluate(() => [...document.querySelectorAll('#cloud [data-written], .m-dsheet [data-written]')].filter(e => e.getClientRects().length)
+    .map(e => { const r = (e.closest('.ddict') || e).getBoundingClientRect(); return [r.x, r.y, r.width, r.height]; })), `${where}: the panel at rest`, {quiet: 500});
   const f = await p.evaluate(() => {
     const vis = e => e && e.getClientRects().length;
     const blocks = [...document.querySelectorAll('#cloud [data-written], .m-dsheet [data-written]')].filter(vis);
@@ -178,7 +177,7 @@ try {
         const x = p.locator(`.p1 [data-c="${n}"]`).first();
         await x.scrollIntoViewIfNeeded();
         if (app) await x.tap(); else await x.hover();
-        await check(p, where, w, t, `${SHOTS}/book-${name}-${app ? 'app-390' : 'computer-1280'}-${t}.png`);
+        await panelSays(p, where, w, t, `${SHOTS}/book-${name}-${app ? 'app-390' : 'computer-1280'}-${t}.png`);
         await p.context().close();
       }
       if (name !== 'fa') continue;
@@ -218,7 +217,7 @@ try {
           const x = p.locator(`#segs .seg[data-i="${at[0]}"] .w[data-j="${at[1]}"]`).first();
           await x.scrollIntoViewIfNeeded();
           if (app) await x.tap(); else await x.hover();
-          await check(p, where, w, t, `${SHOTS}/video-${app ? 'app-390' : 'computer-1280'}-${t}.png`);
+          await panelSays(p, where, w, t, `${SHOTS}/video-${app ? 'app-390' : 'computer-1280'}-${t}.png`);
           await p.context().close();
         }
         // the Vocabulary list: its button where the page shows one, else the page's own handle (the app's sheet)
@@ -235,7 +234,7 @@ try {
           ai: ((li.querySelector('[data-vr-written] span[lang]') || {}).textContent || '').trim()})));
         const ai = rows.filter(r => r.ai);
         const parts = s => s.toLowerCase().split(/[;·,]/).map(x => x.trim()).filter(Boolean);
-        await sleep(1500);
+        await sleep(1500);   // THE THING HELD: the written entries are asked once, no second ask follows
         ok(rows.length > 0 && asked.length === 1 && asked[0].includes('"written_said"'),
            `vocabulary ${where}: ${rows.length} rows; the written entries asked once, each row's meaning beside (${asked.length}); ${ai.length} AI lines`);
         ok(ai.every(r => !parts(r.ai).some(x => parts(r.mean).includes(x))), `vocabulary ${where}: no AI line repeats its row's meaning`,
@@ -268,6 +267,4 @@ try {
   await br.close();
   await Deno.remove(TMP, {recursive: true}).catch(() => {});
 }
-console.log(`\nwritten_panel_pages: ${passed} checks passed${failed ? ', ' + failed + ' FAILED' : ''}`);
-console.log('COUNTS ' + JSON.stringify({passed, failed, skipped: 0}));
-Deno.exit(failed ? 1 : 0);
+done();
