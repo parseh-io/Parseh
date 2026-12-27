@@ -118,7 +118,8 @@ async function open(path) { await dev.open(path); await settle(p, 1200); }
 async function fresh(path) {
   await p.goto('about:blank');
   // the page left: its drafts' last writes (the kit's keepalive PUT on pagehide) have landed, the list standing
-  await still(async () => (await get('/__drafts')).text, 'the drafts once the page is left', {quiet: 300, ms: 10000});
+  await still(async () => (await get('/__drafts')).text.replace(/"now": ?[\d.]+/, ''),   // but for its clock, which never stands still
+              'the drafts once the page is left', {quiet: 300, ms: 10000});
   for (const k of ['add:video', 'addup:video', 'addtask:video'])
     await fetch(dev.base + '/__drafts/' + encodeURIComponent(k), {method: 'DELETE', headers: {Cookie: 'parseh_app_key=' + dev.key}});
   await open(path);
