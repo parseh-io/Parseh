@@ -10,6 +10,7 @@
     /texts/api/change             POST  {folder, id, text?, title?, code?, variety?, gloss?} -> {text}
     /texts/api/delete             POST  {folder, id}
     /texts/api/gloss              POST  {folder, id, again?} -> {task} here, or the gloss job (409 / 202 lent)
+    /texts/api/words              GET   ?code&variety&chunk -> {words}: a chunk's words as the look-up divides it
     /texts/api/task               GET   ?id -> the task glossing here
 
 One page for every way it is opened: a computer's browser, another device's browser, the app.  A device never
@@ -18,6 +19,7 @@ Open to every device let in, as the Words door is.
 """
 import json
 import os
+import unicodedata
 import re
 
 import languages
@@ -86,7 +88,24 @@ def text_view(folder, tid):
     for x, marked in zip(had, glossdoubt.unsure([x["record"]["chunks"] for x in had])):
         x["record"] = dict(x["record"], chunks=marked)
     return {"text": dict(t, folder=folder), "paras": paras, "count": n, "glossed": glossed, "again": again,
+            "lang": languages.get_or_default(t["code"]).as_json(),       # lib/vocline.js draws a chunk's words by it
             "here": can, "levels": levels}
+
+
+def chunk_words(code, chunk, variety=None):
+    """The words of a chunk as written, in order: the reader's own panel's (lookup.look_up, which reads a word written
+    apart as one and divides a language without spaces); no dictionary of the language here: its words by its spaces,
+    or the chunk."""
+    chunk = chunk[:400]
+    try:
+        import lookup
+        got = [w.get("word") for w in (lookup.look_up(code, chunk, variety=variety) or {}).get("words") or ()]
+    except Exception:                   # noqa: BLE001 -- a dictionary that cannot be read: the words by the spaces
+        got = []
+    got = [w for w in got if w] or languages.get_or_default(code).split_words(chunk)
+    # the row's name is the word, without the sentence's marks around it (never a vowel sign, a letter's own)
+    marks = "".join({x for x in chunk if unicodedata.category(x)[0] in "PSZ"})
+    return [w for w in (w.strip(marks) for w in got) if w]
 
 
 def _level_words(levels):
@@ -144,6 +163,10 @@ def route(h, method, path, lend=None):
             if got is None:
                 return h.send_json({"ok": False, "error": "no such text"}, 404)
             return h.send_json(dict(got, ok=True))
+        if method == "GET" and what == "words":
+            q = _q(h)
+            return h.send_json({"ok": True, "words": chunk_words(q.get("code") or "", q.get("chunk") or "",
+                                                                 q.get("variety") or None)})
         if method == "GET" and what == "task":
             t = tasks.get(_q(h).get("id") or "")
             if not t or t.get("kind") != texts.KIND:
@@ -234,6 +257,7 @@ def page(folder=None, tid=None):
 <script src="/lib/parseh.js"></script>
 <script src="/lib/jobs.js"></script>
 <script src="/lib/later.js"></script>
+<script src="/lib/vocline.js"></script>
 <script src="/lib/glossreview.js"></script>
 </head><body class="tx-page">
 %(bar)s
