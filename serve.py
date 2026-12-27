@@ -177,6 +177,8 @@ arasaacpage = lazymod.module("arasaacpage") # noqa: E402  Settings -> Pictograms
 arasaacsearch = lazymod.module("arasaacsearch") # noqa: E402  a word looked for among them, and a picture served (a0.5.3)
 import languages            # noqa: E402  the registry: names, folders, the CSS tokens
 import make_index           # noqa: E402  what a built reader says about itself
+import readerfiles          # noqa: E402  a reader written aside, and which Parseh built it
+import readerpass           # noqa: E402  a device's readers built again after an update
 import mobile               # noqa: E402  the mobile interface's own pages (/m/books/)
 notices = lazymod.module("notices")     # noqa: E402  the licences page: Parseh's, and its fonts' and data's
 newbook = lazymod.module("newbook")     # noqa: E402  the "add a book" recipe page
@@ -11445,6 +11447,38 @@ def shelf_housekeeping(app, check_books=None):
         with lock:
             said["over"] = True
             activity.end(said["tok"])
+    if app:
+        readers_up_to_date()
+
+
+def _readers_wait():
+    """What the readers' pass gives way to -> a word for it, or "": any work on this device but its own.  A task that
+    waits (for a Wi-Fi, for a person) and a job another computer does for this one hold nothing."""
+    try:
+        import workstate
+        for w in workstate.snapshot()["work"]:
+            if w.get("kind") == readerpass.KIND or w.get("waiting"):
+                continue
+            if w.get("what") == "job" and w.get("partner"):
+                continue
+            return w.get("what") or "work"
+    except Exception:                               # noqa: BLE001 -- not known: not now
+        return "unknown"
+    return ""
+
+
+def readers_up_to_date():
+    """The books whose reader an older Parseh built, built again (a0.8.7, lib/readerpass.py): a device's only."""
+    def build(book):
+        # half an hour: far beyond the longest book measured (300 chapters, a minute; docs/responsive.md)
+        r = inproc.run_python(os.path.join(LIB, "tex2html.py"), ["--book", book], text=True, timeout=1800)
+        return r.returncode, r.stderr or r.stdout
+    try:
+        n = readerpass.run(make_index.shelf_dir(), build, _readers_wait)
+        if n:
+            print("readers: %d built again by %s %s" % (n, NAME, version.VERSION), flush=True)
+    except Exception as e:                          # noqa: BLE001 -- never stops Parseh
+        print("!! the readers' pass: %s" % e, flush=True)
 
 
 HOUSEKEEPING_LONG = 3.0     # seconds the start's tidying runs before a device's notification says it
@@ -11584,6 +11618,12 @@ def _after_bind():
     LAUNCH["bound"] = time.monotonic()  # the launch's heavy work counts its longest wait from here (launch_settled)
     metered.bound()                     # the shell can say the network from now: its grace counts from here (a0.7.5)
     tasks.load()                        # cheap and synchronous: /__work's first answer lists the work left open
+    if appmode.on():
+        # a reader the last Parseh was moving into its place when it ended, before a page can ask for it (a0.8.7)
+        try:
+            readerfiles.finish_all(booklib.book_dirs(make_index.shelf_dir()))
+        except Exception as e:          # noqa: BLE001
+            print("!! readers: %s" % e, flush=True)
     try:
         syncjobs.at_start()             # ...and the jobs sent to a computer left open (a0.7.5 P4.1)
     except Exception as e:              # noqa: BLE001 -- the loop reads them a moment later anyway
