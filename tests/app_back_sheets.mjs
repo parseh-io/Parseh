@@ -11,6 +11,8 @@ import { startServer } from './lib/server.mjs';
 //     after a reload with the sheet open
 //  A2) "Gloss a stretch", of a book and of a video, which pushes no entry: Back closes it, and what is open over it first
 //  A3) the reason of a "not sure" mark, glosses beside the chunks, by a tap
+//  D) "Gloss a stretch" on a phone: every button of it a finger's and none under the pill or a job's panel, the pill
+//     never over the bar, its words a finger's ("tap"); the floating pencil not over a sheet; no text under the clock
 //  B) the panel of a job sent to a computer leaves the activity pill clear, and its buttons are a finger's
 //  C) "Get a dictionary for this language" in the ⚙ is a link to this device's own page
 const ROOT = Deno.env.get('UIREAD_ROOT') || await Deno.realPath(new URL('..', import.meta.url));
@@ -110,6 +112,33 @@ await Promise.all([
     check(/two dictionaries disagree/.test(await line.textContent()), 'and says the reason');
     await q.context().close();
   }),
+  ...['book', 'video'].map(k => part('D, ' + k, async () => {
+    const p = await open(k === 'book' ? BOOK : '/youtube/v/fA6bK2mQ8sT/', k === 'book'), sel = k === 'book' ? '#rgbox' : '#rgpanel';
+    await onPage(p, () => document.documentElement.classList.contains('m-gloss-own'), null, k + ': a computer can gloss it');
+    await p.evaluate(() => { document.getElementById('rgn').click(); window.act = Parseh.working('Glossing a stretch of the book'); });
+    await p.locator(sel).waitFor();
+    const words = await p.locator(sel).innerText();
+    check(/\b[Tt]ap\b/.test(words) && !/click/i.test(words), k + ': its words say tap, never click');
+    const low = await p.evaluate(s => [...document.querySelectorAll(s + ' button')].filter(b => b.getClientRects().length && b.getBoundingClientRect().height < 44).map(b => b.id || b.className || b.textContent), sel);
+    eq(low, [], k + ': every button of it is 44px high');
+    const covered = () => p.evaluate(s => { const pill = document.querySelector('#parseh-activity .pa-pill').getBoundingClientRect(), pj = document.querySelector('.pj-panel'), bar = document.querySelector('.dk-bar').getBoundingClientRect(),
+        box = document.querySelector(s).getBoundingClientRect(), hit = (a, b) => a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom;
+      return {pill: hit(pill, box), bar: hit(pill, bar), panel: !!pj && hit(pj.getBoundingClientRect(), box), tall: box.height > 200}; }, sel);
+    const none = {pill: false, bar: false, panel: false, tall: true};
+    await until(async () => JSON.stringify(await covered()) === JSON.stringify(none), k + ': the pill is over neither the sheet nor the bar');
+    await p.route('**/x-job', r => r.fulfill({status: 409, json: {ok: false, error: 'This device glosses nothing itself.', jobs: {kind: 'gloss', send: [{id: 'p', name: 'Study computer', can: true}]}}}));
+    await p.evaluate(() => { ParsehJobs.fetch('/x-job', {method: 'POST', body: '{}'}); }); await p.waitForSelector('.pj-panel');
+    await until(async () => JSON.stringify(await covered()) === JSON.stringify(none), k + ': and with a job\'s panel up, neither is');
+    if (k === 'book') {
+      await p.locator('#rgclose').evaluate(x => x.click());
+      await p.evaluate(() => { ParsehPage.setInsets({top: 30}); const f = document.getElementById('am-edit-float'); if (f) f.hidden = false; });
+      const seen = () => p.evaluate(() => { const f = document.getElementById('am-edit-float'); return !!f && f.getClientRects().length > 0; });
+      check(await seen(), 'the floating pencil shows on the page'); await sheet(p); check(!(await seen()), 'and not over the dictionary\'s sheet'); await back(p);
+      const strip = await p.evaluate(() => { const c = getComputedStyle(document.documentElement, '::before'); return [c.position, c.height, c.backgroundColor === getComputedStyle(document.body).backgroundColor]; });
+      eq(strip, ['fixed', '30px', true], 'the strip under the clock is the page\'s own colour');
+    }
+    await p.context().close();
+  })),
   part('B', async () => {
     const p = await open(BOOK, true);
     const json = (r, status, o) => r.fulfill({status, contentType: 'application/json', body: JSON.stringify(o)});
