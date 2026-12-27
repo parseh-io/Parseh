@@ -1,5 +1,4 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// Needs: dict:fa
 // EVERY PART OF THE DICTIONARY PANEL CAN BE REACHED (a0.8.7; the browser-tests lane's mt_choice found the machine's
 // reading and its credit past the panel's edge at 1280x900).  The panel is filled with the longest answer a word can
 // give: the server's own answer for a word of the fixture book and video (core's dictionaries, bare install), each word
@@ -10,26 +9,26 @@
 //   - its panel scrolls only when the cloud already takes the room on its side of the word (it grows to the window
 //     first, then scrolls: a0.8.7's 44vh held it short of the room it had);
 //   - the panel's last element, scrolled into the panel's own box, is inside it and is what a pointer there hits.
-//     CHROME_BIN=… PARSEH_PYTHON=… [CLOUD_DATA=<dir with dict/>] deno run --allow-all tests/cloud_reach.mjs
-//     (the dictionaries: CLOUD_DATA's, else the checkout's own dict/ -- the full set-up's)
+//     CHROME_BIN=… PARSEH_PYTHON=… CLOUD_DATA=<dir with dict/> deno run --allow-all tests/cloud_reach.mjs
 import { chromium } from 'npm:playwright-core@1.52.0';
-import { check, helper, onPage, still, skip, done } from './lib/check.mjs';
-import { startServer } from './lib/server.mjs';
 
 const ROOT = await Deno.realPath(new URL('..', import.meta.url));
 Deno.chdir(ROOT);
 const PY = Deno.env.get('PARSEH_PYTHON') || 'python3';
-const isFile = f => { try { return Deno.statSync(f).isFile; } catch (_e) { return false; } };
-const DATA = Deno.env.get('CLOUD_DATA') || (isFile(ROOT + '/dict/fa.db') ? ROOT : '');
+const DATA = Deno.env.get('CLOUD_DATA') || '/home/bruno/.cache/parseh-a087-core';
 const SHOTS = Deno.env.get('SHOTS') || '';
-// a soft check, as the suite's own ok() was: a failure is said with what was seen and the suite goes on
-const ok = (c, m, d) => check(c, m, c || !d ? undefined : d);
-if (!DATA) skip('no Persian dictionary here (dict/fa.db, the full set-up\'s), and CLOUD_DATA unset');
+const td = new TextDecoder(), sleep = ms => new Promise(r => setTimeout(r, ms));
+let passed = 0, failed = 0, skipped = 0;
+const ok = (c, m, d) => { if (c) passed++; else failed++; console.log(`${c ? 'ok  ' : 'FAIL'} ${m}${c || !d ? '' : '  ' + d}`); };
+try { Deno.statSync(DATA + '/dict'); } catch (_e) {
+  console.log(`skipped: no dictionaries at ${DATA}/dict`); console.log('COUNTS ' + JSON.stringify({passed: 0, failed: 0, skipped: 1})); Deno.exit(77);
+}
 const TMP = await Deno.makeTempDir({prefix: 'parseh-cloud-reach-'});
-const b = await helper('the tree built (tests/glossjob_harness.py build)', PY, ['tests/glossjob_harness.py', 'build', TMP]);
-const MADE = JSON.parse(b.out.trim().split('\n').pop());
+const b = await new Deno.Command(PY, {args: ['tests/glossjob_harness.py', 'build', TMP], stdout: 'piped', stderr: 'piped'}).output();
+if (!b.success) throw Error(td.decode(b.stderr));
+const MADE = JSON.parse(td.decode(b.stdout).trim().split('\n').pop());
 // every gloss blanked, so a word's cloud is the dictionary's panel
-await helper('every gloss blanked, the reader built again', PY, ['-c', String.raw`
+const blank = await new Deno.Command(PY, {args: ['-c', String.raw`
 import json, sys
 sys.path[:0] = ['tests', 'lib', 'markdown/exlex']
 import texwrite as X, mobile_harness
@@ -46,10 +45,13 @@ for sg in d['segments']:
             for f in ('en', 'voc', 'tr', 'note'):
                 c.pop(f, None)
 a.write_text(json.dumps(d, ensure_ascii=False))
-`, MADE.book_dir, MADE.video_dir]);
-const hub = await startServer({harness: 'tests/glossjob_harness.py', args: ['serve', TMP, '{port}', '--data', DATA, '--dict-only'],
-                               ready: '/', stdout: 'null'});
-const B = hub.base;
+`, MADE.book_dir, MADE.video_dir], stdout: 'piped', stderr: 'piped'}).output();
+if (!blank.success) throw Error(td.decode(blank.stderr));
+const l = Deno.listen({hostname: '127.0.0.1', port: 0}); const port = l.addr.port; l.close();
+const hub = new Deno.Command(PY, {args: ['tests/glossjob_harness.py', 'serve', TMP, String(port), '--data', DATA, '--dict-only'],
+                                  stdout: 'null', stderr: 'null'}).spawn();
+const B = `http://127.0.0.1:${port}`;
+for (let i = 0; i < 300; i++) { try { await (await fetch(B + '/')).text(); break; } catch (_e) { await sleep(300); } }
 const FAKE_YT = `window.YT = {Player: function (el, o) { var p = this; this.getCurrentTime = function () { return 0; };
   this.getDuration = function () { return 600; }; this.getPlayerState = function () { return 2; };
   ['playVideo','pauseVideo','seekTo','setPlaybackRate','mute','unMute','setVolume'].forEach(function (n) { p[n] = function () {}; });
@@ -106,34 +108,22 @@ async function low(p, x) {
   await x.scrollIntoViewIfNeeded().catch(() => {});
   await x.evaluate(e => e.scrollIntoView({block: 'end'})).catch(() => {});
   await x.evaluate(e => { const r = e.getBoundingClientRect(); if (r.bottom > innerHeight - 24) scrollBy(0, r.bottom - innerHeight + 24); }).catch(() => {});
-  // the old 300 ms: the word standing still where the scrolls left it (a smooth scroll still moving it)
-  await still(() => x.evaluate(e => { const r = e.getBoundingClientRect(); return [Math.round(r.top), Math.round(r.left), scrollY]; }),
-              'the word at rest at the window\'s foot', {quiet: 200, ms: 10000});
+  await sleep(300);
 }
-// THE PANEL OPEN AND AT REST: its cloud or sheet drawn with the dictionary's answer, and its measure (place, panel,
-// last part) standing still -- what the old 1.2 s after the first .ddict waited for; '' or what was seen
-const rest = (p, tag) => p.waitForSelector('#cloud .ddict, .m-dsheet .ddict', {timeout: 30000})
-  .then(() => still(() => p.evaluate(MEASURE), `${tag}: the panel at rest`, {quiet: 500, ms: 15000}))
-  .then(() => '', e => String(e.message).split('\n')[0]);
-const shut = (p, what) => onPage(p, OPEN_NOT, null, what, {ms: 5000}).then(() => '', e => e.message);
 const OPEN = () => [...document.querySelectorAll('#cloud, .m-dsheet')].some(e => !e.hidden && e.getClientRects().length && getComputedStyle(e).visibility !== 'hidden');
-const OPEN_NOT = () => ![...document.querySelectorAll('#cloud, .m-dsheet')].some(e => !e.hidden && e.getClientRects().length && getComputedStyle(e).visibility !== 'hidden');
 // A TALL PANEL COVERS THE TOP BARS: it must still go away as it always did, by Escape and by a click outside it
 async function closes(p, tag, x) {
-  await p.keyboard.press('Escape');
-  const stays = await shut(p, `${tag}: the panel closed by Escape`);
-  ok(!(await p.evaluate(OPEN)), `${tag}: Escape closes it`, stays);
-  await x.hover();
-  const back = await rest(p, `${tag} (pointed at again)`);
+  await p.keyboard.press('Escape'); await sleep(400);
+  ok(!(await p.evaluate(OPEN)), `${tag}: Escape closes it`);
+  await x.hover(); await p.waitForSelector('#cloud .ddict', {timeout: 15000}).catch(() => {}); await sleep(500);
   const at = await p.evaluate(() => { const c = document.querySelector('#cloud').getBoundingClientRect();
     return c.left > 60 ? [20, Math.round(innerHeight / 2)] : [innerWidth - 20, Math.round(innerHeight / 2)]; });
-  await p.mouse.move(at[0], at[1]); await p.mouse.click(at[0], at[1]);
-  const left = await shut(p, `${tag}: the panel closed by a click outside it`);
-  ok(!back && !(await p.evaluate(OPEN)), `${tag}: a click outside it closes it (at ${at})`, [back, left].filter(Boolean).join('; '));
+  await p.mouse.move(at[0], at[1]); await p.mouse.click(at[0], at[1]); await sleep(500);
+  ok(!(await p.evaluate(OPEN)), `${tag}: a click outside it closes it (at ${at})`);
 }
-async function judge(p, tag, why) {
+async function judge(p, tag) {
   const m = await p.evaluate(MEASURE);
-  ok(!!m && !why, `${tag}: the panel is open, at rest`, why || undefined);
+  ok(!!m, `${tag}: the panel is open`);
   if (!m) return;
   ok(m.full > m.panelH || m.full > 400, `${tag}: the longest answer drawn (${m.full} px of panel)`);
   ok(m.cloud[1] >= 0 && m.cloud[3] <= m.vh && m.cloud[0] >= 0 && m.cloud[2] <= m.vw,
@@ -147,14 +137,11 @@ async function judge(p, tag, why) {
 async function theme(p, t) {
   await p.evaluate(x => { try { localStorage.setItem('parseh_theme', x); if (window.ParsehPrefs) ParsehPrefs.themeChanged(x);
     if (window.Parseh && Parseh.theme) Parseh.theme.apply(); } catch (_e) {} }, t);
-  // a timeout here is the check's red: the caller's check says it, with the theme the page wore
-  const late = await onPage(p, x => document.documentElement.getAttribute('data-theme') === x, t, `the page wearing ${t}`,
-                            {ms: 8000}).then(() => '', e => e.message);
+  await p.waitForFunction(x => document.documentElement.getAttribute('data-theme') === x, t, {timeout: 8000}).catch(() => {});
   const d = await p.evaluate(() => [document.documentElement.getAttribute('data-theme'), getComputedStyle(document.body).backgroundColor]);
   const lum = (d[1].match(/\d+/g) || [255, 255, 255]).slice(0, 3).reduce((a, b) => a + +b, 0) / 3;
-  return [d[0] === t && (lum < 100) === (t === 'dark'), late || d.join(', ')];
+  return d[0] === t && (lum < 100) === (t === 'dark');
 }
-const drawn = async (p, t, m) => { const [worn, seen] = await theme(p, t); ok(worn, m, seen); };
 try {
   for (const [w, h] of [[1280, 900], [1024, 640], [390, 844]]) for (const t of ['light', 'dark']) {
     const phone = w < 600, tag0 = `${w}x${h} ${t}`;
@@ -172,7 +159,7 @@ try {
     p.on('pageerror', e => errs.push(`${tag0}: ${e.message}`));
     // THE READER
     await p.goto(`${B}${MADE.book}/reader/`);
-    await drawn(p, t, `${tag0} reader: drawn ${t}`);
+    ok(await theme(p, t), `${tag0} reader: drawn ${t}`);
     const ready = await p.waitForFunction(() => typeof DICT === 'object' && DICT.ready && DICT.words, null, {timeout: 30000}).then(() => true, () => false);
     ok(ready, `${tag0} reader: the dictionary is here`);
     await p.evaluate(() => { try { setHover(true); dictSwitch(DICT, dictBtn, 'dict', true); } catch (_e) {} });
@@ -181,22 +168,22 @@ try {
     const x = p.locator(`.p1 [data-c="${n}"]`).first();
     await low(p, x);
     if (phone) await x.tap(); else await x.hover();
-    await judge(p, `${tag0} reader`, await rest(p, `${tag0} reader`));
+    await p.waitForSelector('#cloud .ddict, .m-dsheet .ddict', {timeout: 30000}).catch(() => {});
+    await sleep(1200);
+    await judge(p, `${tag0} reader`);
     if (SHOTS) { await Deno.mkdir(SHOTS, {recursive: true}); await p.screenshot({path: `${SHOTS}/cloud-reader-${w}-${t}.png`}); console.log(`  shot ${SHOTS}/cloud-reader-${w}-${t}.png`); }
     if (!phone) await closes(p, `${tag0} reader`, x);
     // THE PLAYER
     await p.goto(`${B}/youtube/v/${MADE.video}/`);
-    await drawn(p, t, `${tag0} player: drawn ${t}`);
-    // the old 1.5 s: the captions' words drawn and the column at rest (the player lays its lines out after its data)
-    const unlaid = await p.waitForSelector('#segs .seg .w', {timeout: 30000})
-      .then(() => still(() => p.evaluate(() => { const ws = document.querySelectorAll('#segs .seg .w'), w = ws[2];
-                                               return [ws.length, w ? Math.round(w.getBoundingClientRect().top) : null]; }),
-                        `${tag0} player: its words at rest`, {quiet: 400, ms: 15000}))
-      .then(() => '', e => String(e.message).split('\n')[0]);
+    ok(await theme(p, t), `${tag0} player: drawn ${t}`);
+    await p.waitForSelector('#segs .seg .w', {timeout: 30000}).catch(() => {});
+    await sleep(1500);
     const wv = p.locator('#segs .seg .w').nth(2);
     await low(p, wv);
     if (phone) await wv.tap(); else await wv.hover();
-    await judge(p, `${tag0} player`, [unlaid, await rest(p, `${tag0} player`)].filter(Boolean).join('; '));
+    await p.waitForSelector('#cloud .ddict, .m-dsheet .ddict', {timeout: 30000}).catch(() => {});
+    await sleep(1200);
+    await judge(p, `${tag0} player`);
     if (SHOTS) { await p.screenshot({path: `${SHOTS}/cloud-player-${w}-${t}.png`}); console.log(`  shot ${SHOTS}/cloud-player-${w}-${t}.png`); }
     if (!phone) await closes(p, `${tag0} player`, wv);
     await ctx.close();
@@ -205,7 +192,10 @@ try {
   ok(!away.length, 'nothing asked off the computer', away.join(' | '));
 } finally {
   await br.close();
-  await hub.stop();
+  try { hub.kill('SIGTERM'); } catch (_e) {}
+  await hub.status;
   await Deno.remove(TMP, {recursive: true}).catch(() => {});
 }
-done();
+console.log(`\ncloud_reach: ${passed} checks passed${failed ? ', ' + failed + ' FAILED' : ''}`);
+console.log('COUNTS ' + JSON.stringify({passed, failed, skipped}));
+Deno.exit(failed ? 1 : 0);

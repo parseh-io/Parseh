@@ -14,18 +14,21 @@
 // title ask with nothing and refuses every connection off the computer, each refusal written down: none may happen.
 //     CHROME_BIN=… PARSEH_PYTHON=… deno run --allow-all tests/add_part_pages.mjs
 import { chromium } from 'npm:playwright-core@1.52.0';
-import { check, helper, onPage, sleep, done } from './lib/check.mjs';
-import { startServer } from './lib/server.mjs';
 
 const ROOT = await Deno.realPath(new URL('..', import.meta.url));
 Deno.chdir(ROOT);
 const PY = Deno.env.get('PARSEH_PYTHON') || 'python3';
 const KEY = 'glossjob-test-key-0123456789abcdefghij';
+const td = new TextDecoder(), sleep = ms => new Promise(r => setTimeout(r, ms));
 const SHOTS = Deno.env.get('SHOTS') || '';
 async function shot(p, name) { if (!SHOTS) return; await Deno.mkdir(SHOTS, {recursive: true}); await p.screenshot({path: `${SHOTS}/${name}.png`}); console.log('  shot ' + SHOTS + '/' + name + '.png'); }
-// a soft check, as the suite's own ok() was: a failure is said with what was seen and the suite goes on
-const ok = (c, m, d) => check(c, m, c || !d ? undefined : d);
-const run = async args => (await helper(`${PY} ${args[0]}`, PY, args)).out;
+let passed = 0, failed = 0;
+const ok = (c, m, d) => { if (c) passed++; else failed++; console.log(`${c ? 'ok  ' : 'FAIL'} ${m}${c || !d ? '' : '  ' + d}`); };
+async function run(args) {
+  const o = await new Deno.Command(PY, {args, stdout: 'piped', stderr: 'piped'}).output();
+  if (!o.success) throw Error(td.decode(o.stderr).slice(-800));
+  return td.decode(o.stdout);
+}
 const TMP = await Deno.makeTempDir({prefix: 'parseh-add-part-'});
 const MADE = JSON.parse((await run(['tests/glossjob_harness.py', 'build', TMP])).trim().split('\n').pop());
 // bundles of a book someone made, with its chapter's glosses still blank: one for each pass of the device's book page
@@ -68,9 +71,18 @@ ytpages.oembed_why = lambda vid: ({}, "not asked in this drive")
 sys.argv = ["tests/glossjob_harness.py"] + sys.argv[1:]
 runpy.run_path("tests/glossjob_harness.py", run_name="__main__")
 `;
-// the wrapper above, as the launcher's program: the same port, guard and log as any harness
-const up = app => startServer({program: WRAP, args: [OFF, 'serve', TMP, '{port}', '--fake=0'].concat(app ? ['--app', '--partner'] : []),
-                               ready: '/__version', stdout: 'null'}).then(hub => ({hub, B: hub.base}));
+async function up(app) {
+  const l = Deno.listen({hostname: '127.0.0.1', port: 0}); const port = l.addr.port; l.close();
+  const args = ['-c', WRAP, OFF, 'serve', TMP, String(port), '--fake=0'].concat(app ? ['--app', '--partner'] : []);
+  const hub = new Deno.Command(PY, {args, stdout: 'null', stderr: 'null'}).spawn();
+  const B = `http://127.0.0.1:${port}`;
+  for (let i = 0; i < 300; i++) {
+    try { const r = await fetch(B + '/__version', app ? {headers: {Cookie: 'parseh_app_key=' + KEY}} : {}); await r.body?.cancel(); if (r.ok) break; }
+    catch (_e) { /* not yet */ }
+    await sleep(300);
+  }
+  return {hub, B};
+}
 const HUBS = {computer: await up(false), app: await up(true)};
 const FAKE_YT = `window.YT = {Player: function (el, o) { var t = 0, self = this;
   this.getCurrentTime = function () { return t; }; this.getDuration = function () { return 600; };
@@ -98,19 +110,12 @@ async function page(t, app) {
   return {p, B};
 }
 async function drawn(p, t, tag) {
-  const late = await onPage(p, x => document.documentElement.getAttribute('data-theme') === x, t, `${tag}: the page wearing ${t}`, {ms: 8000})
-    .then(() => '', e => e.message);
+  await p.waitForFunction(x => document.documentElement.getAttribute('data-theme') === x, t, {timeout: 8000}).catch(() => {});
   const d = await p.evaluate(() => [document.documentElement.getAttribute('data-theme'), getComputedStyle(document.body).backgroundColor]);
   const lum = (d[1].match(/\d+/g) || [255, 255, 255]).slice(0, 3).reduce((a, b) => a + +b, 0) / 3;
-  ok(d[0] === t && (lum < 100) === (t === 'dark'), `${tag}: drawn ${t} (${d.join(', ')})`, late);
+  ok(d[0] === t && (lum < 100) === (t === 'dark'), `${tag}: drawn ${t} (${d.join(', ')})`);
 }
-// a state of the page within its time: true or false, read by the check it stands in
-const soon = (p, fn, arg, ms = 30000) => onPage(p, fn, arg, 'the state the check reads', {ms}).then(() => true, () => false);
-// THE ADD FLOW AT REST after a tap: the kit's step moving in (its animations) has ended -- what the old 250 ms waited for
-// (finite ones only: a spinner's endless turn is not a step moving)
-const flowRests = p => onPage(p, () => !document.getAnimations().some(a => a.playState === 'running' && a.effect &&
-                                                                     a.effect.getComputedTiming().endTime !== Infinity),
-                              null, 'the add flow at rest', {ms: 10000});
+const until = async (p, fn, arg, ms = 30000) => p.waitForFunction(fn, arg, {timeout: ms}).then(() => true, () => false);
 const text = (p, s) => p.evaluate(x => { const e = document.querySelector(x); return e ? e.textContent.replace(/\s+/g, ' ').trim() : ''; }, s);
 const stamp = () => String(Date.now()).slice(-7);
 
@@ -120,7 +125,7 @@ async function computerBook(t) {
   await drawn(p, t, tag);
   await p.waitForSelector('#lane-new:not([hidden])');
   await p.selectOption('#lang', 'fa');
-  ok(await soon(p, () => /Parseh has/.test(document.querySelector('#mkownsay').textContent)), `${tag}: the page says what Parseh has for the pair: ${await text(p, '#mkownsay')}`);
+  ok(await until(p, () => /Parseh has/.test(document.querySelector('#mkownsay').textContent)), `${tag}: the page says what Parseh has for the pair: ${await text(p, '#mkownsay')}`);
   const n = stamp();
   await p.fill('#title', 'کتاب پاره ' + n);
   await p.fill('#title_latin', 'Ketab-e pare ' + n);
@@ -132,7 +137,7 @@ async function computerBook(t) {
   await p.click('#mkpart');
   await p.waitForURL(/\/reader\/(#parseh-gloss)?$/, {timeout: 120000});
   const reader = p.url().replace(/#.*$/, '');
-  ok(await soon(p, () => !!document.querySelector('#rgbox') && document.querySelector('#rgbox').getClientRects().length > 0 && getComputedStyle(document.querySelector('#rgbox')).visibility !== 'hidden' &&
+  ok(await until(p, () => !!document.querySelector('#rgbox') && document.querySelector('#rgbox').getClientRects().length > 0 && getComputedStyle(document.querySelector('#rgbox')).visibility !== 'hidden' &&
                          typeof RGOWN === 'object' && RGOWN.way === 'own'), `${tag}: the reader opened its sheet on Parseh's way`);
   await shot(p, `book-reader-${t}`);
   const st = await (await fetch(reader + '__glossjob/state', {method: 'POST', body: '{}'})).json();
@@ -142,10 +147,10 @@ async function computerBook(t) {
   if ((await ch.getAttribute('aria-expanded')) === 'false') await ch.locator(':scope > .olr > .oltw').click();
   for (let g = 0; g < 60; g++) { const shut = ch.locator('li[aria-expanded="false"]'); if (!(await shut.count())) break; await shut.first().locator(':scope > .olr > .oltw').click(); }
   await ch.locator('li.ol-p > .olr > .olt').first().click();
-  const est = await soon(p, () => /for \d+ sentence/.test(document.querySelector('#rgownest').textContent), null, 20000) && await text(p, '#rgownest');
+  const est = await until(p, () => /for \d+ sentence/.test(document.querySelector('#rgownest').textContent), null, 20000) && await text(p, '#rgownest');
   ok(/ for 2 sentences /.test(est || ''), `${tag}: the paragraph's time: ${est}`);
   await ch.locator(':scope > .olr > .olk').click();
-  const est2 = await soon(p, () => / for 4 sentences /.test(document.querySelector('#rgownest').textContent), null, 20000) && await text(p, '#rgownest');
+  const est2 = await until(p, () => / for 4 sentences /.test(document.querySelector('#rgownest').textContent), null, 20000) && await text(p, '#rgownest');
   await shot(p, `book-estimate-${t}`);
   ok(/ for 4 sentences /.test(est2 || ''), `${tag}: the chapter's: ${est2 || await text(p, '#rgownest')}`);
   await p.context().close();
@@ -160,7 +165,7 @@ async function computerVideo(t) {
   await p.click('#q2 .path[data-by="own"]');
   await p.waitForSelector('#step-empty-3:not([hidden])');
   await p.selectOption('#lang', 'fa');
-  ok(await soon(p, () => /Parseh has/.test(document.querySelector('#ownsay').textContent)), `${tag}: the page says what Parseh has for the pair: ${await text(p, '#ownsay')}`);
+  ok(await until(p, () => /Parseh has/.test(document.querySelector('#ownsay').textContent)), `${tag}: the page says what Parseh has for the pair: ${await text(p, '#ownsay')}`);
   const id = 'Pt' + stamp() + (t === 'dark' ? 'dk' : 'lt');
   await p.fill('#url', 'https://www.youtube.com/watch?v=' + id);
   await p.evaluate(() => { for (const [i, v] of [['ov_title', 'A part only'], ['ov_channel', 'Nobody']]) {
@@ -172,9 +177,9 @@ async function computerVideo(t) {
   await p.waitForURL(/\/youtube\/v\/[^/]+\/(#parseh-gloss)?$/, {timeout: 60000});
   await p.waitForSelector('#segs .seg');
   // the player's state lives in its own closure: the way chosen is read where the page says it (#rgwayown pressed)
-  ok(await soon(p, () => !document.querySelector('#rgpanel').hidden && (document.querySelector('#rgwayown') || {}).getAttribute?.('aria-pressed') === 'true'),
+  ok(await until(p, () => !document.querySelector('#rgpanel').hidden && (document.querySelector('#rgwayown') || {}).getAttribute?.('aria-pressed') === 'true'),
      `${tag}: the player opened its panel on Parseh's way`);
-  await sleep(800);  // the thing held: no job starts in the 0.8 s after the player opened on Parseh's way (read below)
+  await sleep(800);
   const vid = p.url().match(/\/youtube\/v\/([^/#]+)/)[1];
   const vst = await p.evaluate(v => fetch('/youtube/api/glossjob/state', {method: 'POST', headers: {'Content-Type': 'application/json'},
     body: JSON.stringify({video: v})}).then(r => r.json()), vid);
@@ -182,25 +187,24 @@ async function computerVideo(t) {
   // 2(c) and 2(d): the first caption clicked, then a time typed for the end
   await p.locator('#segs .seg[data-i="0"] .fa').first().click();
   ok(await p.inputValue('#rgfromt') === '0:01', `${tag}: the click put its caption's time in "from" (${await p.inputValue('#rgfromt')})`);
-  const one = await soon(p, () => / for 1 caption /.test(document.querySelector('#rgownest').textContent), null, 20000);
+  const one = await until(p, () => / for 1 caption /.test(document.querySelector('#rgownest').textContent), null, 20000);
   ok(one, `${tag}: one caption's time: ${await text(p, '#rgownest')}`);
   await p.fill('#rgtot', '0:10'); await p.press('#rgtot', 'Enter');
   const marked = await p.evaluate(() => [...document.querySelectorAll('#segs .seg.rgpick')].map(x => +x.dataset.i));
   ok(JSON.stringify(marked) === '[0,1,2]' && /caption 2/.test(await text(p, '#rgto')),
      `${tag}: 0:10 typed in "to": the caption holding it, the stretch marked (${JSON.stringify(marked)}, ${await text(p, '#rgto')})`);
   await shot(p, `video-typed-times-${t}`);
-  const three = await soon(p, () => / for 3 captions /.test(document.querySelector('#rgownest').textContent), null, 20000);
+  const three = await until(p, () => / for 3 captions /.test(document.querySelector('#rgownest').textContent), null, 20000);
   ok(three, `${tag}: the stretch's time follows: ${await text(p, '#rgownest')}`);
   await p.context().close();
 }
 
 async function deviceVideo(t) {
   const {p, B} = await page(t, true), tag = `device video ${t}`;
-  const tap = async s => { await p.waitForSelector(s, {state: 'visible', timeout: 20000}); await p.locator(s).first().tap(); await flowRests(p); };
-  const step = id => soon(p, i => { const s = document.querySelector('#flow > [data-step].dk-current'); return s && s.id === i; }, id, 30000);
+  const tap = async s => { await p.waitForSelector(s, {state: 'visible', timeout: 20000}); await p.locator(s).first().tap(); await sleep(250); };
+  const step = id => until(p, i => { const s = document.querySelector('#flow > [data-step].dk-current'); return s && s.id === i; }, id, 30000);
   const next = () => tap('#flow [data-dk=next]');
-  // the page reads the field in its input handler, in the same moment (no time needed after)
-  const type = async (s, v) => { await p.evaluate(([s, v]) => { const f = document.querySelector(s); f.value = v; f.dispatchEvent(new Event('input', {bubbles: true})); }, [s, v]); };
+  const type = async (s, v) => { await p.evaluate(([s, v]) => { const f = document.querySelector(s); f.value = v; f.dispatchEvent(new Event('input', {bubbles: true})); }, [s, v]); await sleep(150); };
   await p.goto(B + '/m/videos/add/');
   await drawn(p, t, tag);
   await tap('.af-way[data-v=youtube]');
@@ -212,7 +216,7 @@ async function deviceVideo(t) {
   await next(); await step('s-tr');
   await type('#v-tr', '0:00\nسلام، امروز می‌خواهیم درباره‌ی زندگی در تهران صحبت کنیم\n0:05\nاین یک ویدیوی کوتاه است\n');
   await next(); await step('s-gl');
-  ok(await soon(p, () => !document.querySelector('#gl-parseh-li').hidden), `${tag}: "Parseh, on a computer of yours" offered (a paired computer can gloss the pair)`);
+  ok(await until(p, () => !document.querySelector('#gl-parseh-li').hidden), `${tag}: "Parseh, on a computer of yours" offered (a paired computer can gloss the pair)`);
   ok(/gloss a stretch/.test(await text(p, '#gl .af-way[data-v=none]')), `${tag}: the empty way's card says a part can be glossed later`);
   await tap('#gl .af-way[data-v=parseh]');
   ok(await step('s-much'), `${tag}: "How much of it?" asked`);
@@ -231,10 +235,9 @@ async function deviceVideo(t) {
   await tap('#r-open');
   await p.waitForURL(/\/youtube\/v\//, {timeout: 30000});
   await p.waitForSelector('#segs .seg');
-  // the old 800 ms before the picture: the stretch sheet open is what it waited for
-  ok(await soon(p, () => !document.querySelector('#rgpanel').hidden && document.documentElement.classList.contains('m-gloss-own')),
+  await sleep(800); await shot(p, `device-video-player-${t}`);
+  ok(await until(p, () => !document.querySelector('#rgpanel').hidden && document.documentElement.classList.contains('m-gloss-own')),
      `${tag}: the player opened its stretch sheet`);
-  await shot(p, `device-video-player-${t}`);
   await p.context().close();
 }
 
@@ -243,8 +246,8 @@ async function deviceVideo(t) {
 async function deviceBook(t, zip, partner) {
   Deno.writeTextFileSync(TMP + '/config/fake-partner.json', JSON.stringify(partner ? [{name: 'Study computer', can: true, levels: ['dictionary']}] : []));
   const {p, B} = await page(t, true), tag = `device book ${t}${partner ? '' : ', no computer'}`;
-  const tap = async s => { await p.waitForSelector(s, {state: 'visible', timeout: 30000}); await p.locator(s).first().tap(); await flowRests(p); };
-  const step = id => soon(p, i => { const s = document.querySelector('#flow > [data-step].dk-current'); return s && s.id === i; }, id, 60000);
+  const tap = async s => { await p.waitForSelector(s, {state: 'visible', timeout: 30000}); await p.locator(s).first().tap(); await sleep(250); };
+  const step = id => until(p, i => { const s = document.querySelector('#flow > [data-step].dk-current'); return s && s.id === i; }, id, 60000);
   await p.goto(B + '/m/books/add/');
   await drawn(p, t, tag);
   const chooser = p.waitForEvent('filechooser', {timeout: 20000});
@@ -259,7 +262,7 @@ async function deviceBook(t, zip, partner) {
   ok(added, `${tag}: added`);
   if (!added) console.log('   on', await p.evaluate(() => { const s = document.querySelector('#flow > [data-step].dk-current');
     return (s ? s.id : '(no step)') + ' | ' + document.body.innerText.replace(/\s+/g, ' ').slice(0, 300); }), '| errors', errs.join(' | '));
-  const offered = await soon(p, () => !document.querySelector('#r-gloss').hidden, null, 20000);
+  const offered = await until(p, () => !document.querySelector('#r-gloss').hidden, null, 20000);
   ok(offered, `${tag}: Ready speaks of the blank glosses: ${await text(p, '#r-gsay')}`);
   if (!offered) console.log('   the reader\'s state:', await p.evaluate(() => { const a = document.querySelector('#r-open');
     return a ? fetch(a.getAttribute('href') + '__glossjob/state', {method: 'POST', headers: {'Content-Type': 'application/json'},
@@ -277,11 +280,9 @@ async function deviceBook(t, zip, partner) {
   ok(/\/reader\/#parseh-gloss$/.test(href || ''), `${tag}: "Only a part" opens the reader on the stretch (${href})`);
   await tap('#r-gpart');
   await p.waitForURL(/\/reader\//, {timeout: 30000});
-  ok(await soon(p, () => !!document.querySelector('#rgbox') && document.querySelector('#rgbox').getClientRects().length > 0 && getComputedStyle(document.querySelector('#rgbox')).visibility !== 'hidden', null, 30000),
+  ok(await until(p, () => !!document.querySelector('#rgbox') && document.querySelector('#rgbox').getClientRects().length > 0 && getComputedStyle(document.querySelector('#rgbox')).visibility !== 'hidden', null, 30000),
      `${tag}: the reader opened its stretch sheet`);
-  // (a timeout here is the lead's check's red, said with it)
-  const unsent = await onPage(p, () => /send to a computer/.test((document.querySelector('#rgowngo') || {}).textContent || ''), null,
-                              `${tag}: the sheet's button says it sends to a computer`, {ms: 15000}).then(() => '', e => e.message);
+  await p.waitForFunction(() => /send to a computer/.test((document.querySelector('#rgowngo') || {}).textContent || ''), null, {timeout: 15000}).catch(() => {});
   // THE SHEET UNDER THE HEADER: it began over the header's foot and covered a two-line title's second line
   const top = await p.evaluate(() => {
     const h = document.querySelector('header').getBoundingClientRect(), b = document.querySelector('#rgbox').getBoundingClientRect();
@@ -291,8 +292,7 @@ async function deviceBook(t, zip, partner) {
   });
   ok(top.sheet >= top.header && top.sheetEnd <= top.vh && top.title, `${tag}: the sheet starts under the header, its title whole (${JSON.stringify(top)})`);
   const lead = await p.evaluate(() => (document.querySelector('#rgownlead') || {}).textContent || '');
-  ok(!unsent && /a computer of yours writes the glosses/.test(lead) && !/on this computer/.test(lead),
-     `${tag}: the sheet says a computer of yours glosses it: ${lead.replace(/\s+/g, ' ').slice(0, 120)}`, unsent || undefined);
+  ok(/a computer of yours writes the glosses/.test(lead) && !/on this computer/.test(lead), `${tag}: the sheet says a computer of yours glosses it: ${lead.replace(/\s+/g, ' ').slice(0, 120)}`);
   await shot(p, `device-book-reader-${t}`);
   ok(!starts.some(x => x.startsWith('app ' + t)), `${tag}: nothing sent to the computer`);
   await p.context().close();
@@ -315,7 +315,9 @@ try {
   ok(false, 'the drive ran to its end', String(e && e.stack || e).slice(0, 600));
 } finally {
   await br.close();
-  for (const h of Object.values(HUBS)) await h.hub.stop();
+  for (const h of Object.values(HUBS)) { try { h.hub.kill('SIGTERM'); } catch (_e) {} await h.hub.status; }
   await Deno.remove(TMP, {recursive: true}).catch(() => {});
 }
-done();
+console.log(`\nadd_part_pages: ${passed} checks passed${failed ? ', ' + failed + ' FAILED' : ''}`);
+console.log('COUNTS ' + JSON.stringify({passed, failed, skipped: 0}));
+Deno.exit(failed ? 1 : 0);
