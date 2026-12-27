@@ -101,9 +101,9 @@ try {
           if (state === 'both') { await sleep(300); ok(await cl.locator('.lkb-ask').count() === 0, `${what}: under "both" nothing to ask`); }
           else {
             const b = cl.locator('.lkb-ask');
-            const has = await b.waitFor({timeout: 5000}).then(() => true, () => false);
-            ok(has && await b.count() === 1, `${what}: "What the other lookup finds", once`);
-            if (has) {
+            const there = await b.waitFor({timeout: 5000}).then(() => true, () => false);
+            ok(there && await b.count() === 1, `${what}: "What the other lookup finds", once`);
+            if (there) {
               await readable(p, '[data-wd-cloud] .lkb-ask', `${what}: the control`);
               await press(b);
               ok(await cl.locator('.lkb-same, .lkb-head').first().waitFor({timeout: 20000}).then(() => true, () => false), `${what}: pressed, it says what the other finds`);
