@@ -77,6 +77,9 @@ computer's pages and start are as they were):
 - **A reader is replaced only when it is whole** (a0.8.7, `lib/readerfiles.py`, on a computer too): every file is
   written into a hidden folder beside `reader/`, then moved. A move that was cut short is finished at the next start,
   before the first page.
+- **A book held without its recording keeps its player** (a0.8.7, `lib/tex2html.py`). A recording named in the book's
+  `.held-without.json` is written into the page as if it were there: the device builds the page the computer builds,
+  and it plays once the recording is fetched. One that is simply gone is left out, as before.
 - **The launch's sync on the hub** (`lib/syncprogress.js`): a launch syncs in several short sessions, and the
   meter at the top came and went between them, moving every door, then stayed as *0 received · 0 sent · 0 waiting
   · 0 failed*. Between two sessions it now stays as it is for three seconds, and a sync that moved nothing leaves

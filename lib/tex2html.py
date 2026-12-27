@@ -60,7 +60,7 @@ import readerfiles                                             # noqa: E402
 import reading                                                 # noqa: E402
 import structure                                               # noqa: E402
 import wordline                                                # noqa: E402
-import background                                              # noqa: E402  (a0.7.5 P2)
+import syncunits                                               # noqa: E402
 from timestamp import subkey                                   # noqa: E402
 from books import find_book, FONTS, ROOT, BOOKS_DIR            # noqa: E402
 
@@ -12051,17 +12051,25 @@ def main():
     # written before this -- gets exactly one record and exactly the src it
     # always had; a book recorded in parts gets one per file and the reader
     # swaps between them.  A record whose file is not on disk is left out, so
-    # the page never offers a source that cannot play.
+    # the page never offers a source that cannot play -- but one this device
+    # holds the book WITHOUT (sync's .held-without.json) is written as if it
+    # were there (a0.8.7): the page is the one the computer builds, and plays
+    # once the recording is fetched, which builds nothing.
+    without = syncunits.absent_of(syncunits.unit("book:", book.dir))
+
+    def there(p):
+        return bool(p) and (os.path.exists(p)
+                            or os.path.relpath(p, book.dir).replace(os.sep, "/") in without)
     narr = []
     for n in book.narrations:
-        if not (n["audio"] and os.path.exists(n["audio"])):
+        if not there(n["audio"]):
             continue
         narr.append({"id": n["id"], "src": book.rel_from_reader(n["audio"]),
                      "from": n["from"], "to": n["to"]})
     # the element's own src: the scalar's file where there is one (unchanged),
     # otherwise the first recording, so a book recorded in parts starts on the
     # part that opens it
-    legacy = book.audio if (book.audio and os.path.exists(book.audio)) else None
+    legacy = book.audio if there(book.audio) else None
     audio_rel = (book.rel_from_reader(legacy) if legacy
                  else (narr[0]["src"] if narr else ""))
     book.check_placement()
@@ -12107,7 +12115,7 @@ def main():
             # three still differ and the choice is still real.  With none of
             # the three there is nothing to strip, all three give the same
             # bytes, and the header keeps its single link.
-            "narration": bool(book.has_audio or book.meta.get("audio")
+            "narration": bool(book.has_audio or narr or book.meta.get("audio")
                               or os.path.exists(book.timings)),
             # book.json's "reorders": true, a text read out of its written
             # order (kanbun), whose words the word strip does not compare

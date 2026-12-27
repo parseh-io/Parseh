@@ -65,8 +65,11 @@ def put(out, files, drop=()):
 
 
 def _move(aside, out):
-    with open(os.path.join(aside, WHOLE), encoding="utf-8") as fh:
-        whole = json.load(fh)
+    try:
+        with open(os.path.join(aside, WHOLE), encoding="utf-8") as fh:
+            whole = json.load(fh)
+    except FileNotFoundError:           # another build of this book found it whole, and moved it
+        return
     os.makedirs(out, exist_ok=True)
     for name in whole["names"]:
         try:

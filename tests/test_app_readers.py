@@ -99,6 +99,39 @@ class ARealBuild(unittest.TestCase):
         self.built()
         self.assertEqual([p.name for p in self.book.iterdir() if p.name.startswith(".reader-new")], [])
 
+    def held(self, meta, names):
+        """The page with the recordings there, then the one built where the device holds the book without them."""
+        doc = json.loads((self.book / "book.json").read_text(encoding="utf-8"))
+        (self.book / "book.json").write_text(json.dumps(dict(doc, **meta)), encoding="utf-8")
+        (self.book / "audio").mkdir()
+        for n in names:
+            (self.book / n).write_bytes(b"sound " + n.encode())
+        there = self.built()
+        page = (self.reader / "index.html").read_text(encoding="utf-8")
+        for n in names:
+            self.assertIn("../" + n, page)
+        without = {n: {"sha": hashlib.sha256((self.book / n).read_bytes()).hexdigest(), "size": 9} for n in names}
+        for n in names:
+            (self.book / n).unlink()
+        return there, without
+
+    def test_a_book_held_without_its_recording_keeps_its_player(self):
+        there, without = self.held({"audio": "audio/n.mp3"}, ["audio/n.mp3"])
+        (self.book / ".held-without.json").write_text(json.dumps({"format": 1, "files": without}))
+        self.assertEqual(self.built(), there, "the page the computer builds: it plays once the recording is fetched")
+
+    def test_a_book_recorded_in_parts_held_without_one(self):
+        parts = ["audio/a.mp3", "audio/b.mp3"]
+        there, without = self.held({"audio": None, "narrations": [
+            {"id": "a", "audio": parts[0], "to": "1:1.2"}, {"id": "b", "audio": parts[1], "from": "2:1.1"}]}, parts)
+        (self.book / ".held-without.json").write_text(json.dumps({"format": 1, "files": without}))
+        self.assertEqual(self.built(), there)
+
+    def test_a_recording_that_is_simply_gone_is_still_left_out(self):
+        there, _without = self.held({"audio": "audio/n.mp3"}, ["audio/n.mp3"])
+        self.assertNotEqual(self.built(), there)
+        self.assertIn('class="noaudio"', (self.reader / "index.html").read_text(encoding="utf-8"))
+
     def test_a_reader_says_which_version_built_it(self):
         import readerfiles
         self.built()
@@ -142,6 +175,17 @@ class Moved(unittest.TestCase):
             self.assertEqual({k: v.decode() for k, v in tree(self.reader).items()},
                              {"index.html": "new index", "ch-1.html": "new one", "other.txt": "old other.txt"})
             self.assertEqual([p.name for p in self.reader.parent.iterdir()], ["reader"])
+
+
+    def test_another_build_of_the_book_finished_the_move(self):
+        real = self.F._move
+
+        def other_first(aside, out):
+            real(aside, out)                        # the second build's `finish`, just before this one's own move
+            real(aside, out)
+        with mock.patch.object(self.F, "_move", other_first):
+            self.F.put(str(self.reader), self.new, ["ch-2.html"])
+        self.assertEqual((self.reader / "index.html").read_text(), "new index")
 
 
 class ThePass(unittest.TestCase):
