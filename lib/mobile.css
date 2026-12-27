@@ -392,7 +392,7 @@ html.m-reader[data-mode=mobile] header #audio{order:90;flex:1 1 100%;min-width:0
 html.m-reader[data-mode=mobile] header{transition:transform .18s ease}
 html.m-reader[data-mode=mobile] body.barhidden header{transform:translateY(-100%)}
 /* the bar gone, the app's page goes on under the clock: the strip there keeps the page's own colour (a0.8.7) */
-html.m-reader[data-mode=mobile][data-app]::before{content:"";position:fixed;z-index:54;top:0;left:0;right:0;
+html.m-reader[data-mode=mobile][data-app]:has(body.barhidden)::before{content:"";position:fixed;z-index:54;top:0;left:0;right:0;
   height:max(env(safe-area-inset-top,0px),var(--app-inset-top,0px));background:var(--bg);pointer-events:none}
 /* the button that brings the header back when it has been put away: a
    finger's size too */
@@ -1008,6 +1008,9 @@ html:is(.m-reader,.m-player)[data-mode=mobile] .parseh-typo button{min-width:40p
 html.m-player[data-mode=mobile] .m-subs{position:absolute;left:0;right:0;
   bottom:calc(12px + max(env(safe-area-inset-bottom,0px),var(--app-inset-bottom,0px)));z-index:5;display:flex;justify-content:center;
   padding:0 152px;pointer-events:none}
+/* held upright there is no middle between the two columns (86px of 390): the line takes the width, above the dock */
+@media (orientation:portrait){html.m-player[data-mode=mobile] .m-subs{padding:0 10px;
+  bottom:calc(134px + max(env(safe-area-inset-bottom,0px),var(--app-inset-bottom,0px)))}}
 html.m-player[data-mode=mobile] .m-subs .m-subline{pointer-events:auto;max-width:min(900px,94vw);
   padding:10px 14px;border-radius:12px;background:rgba(0,0,0,.62);color:#fff;
   line-height:1.5;text-align:center;backdrop-filter:blur(2px);
@@ -1024,6 +1027,8 @@ html.m-player[data-mode=mobile] .m-subs > .m-subline{max-height:calc(100vh - 88p
 html.m-player[data-mode=mobile] .m-subs .m-subline .fa{font-size:var(--yt-sub,20px)}
 html.m-player[data-mode=mobile] .m-subs .m-subline .fa .bare:not(.tl){font-size:calc(var(--yt-sub,20px) * .8)}
 html.m-player[data-mode=mobile] .m-subs .m-subline .en-line{font-size:calc(var(--yt-sub,20px) * .775)}
+@media (orientation:portrait){html.m-player[data-mode=mobile] .m-subs > :is(.m-subline,.m-subctx){
+  max-height:calc(100dvh - 210px - max(env(safe-area-inset-top,0px),var(--app-inset-top,0px)) - max(env(safe-area-inset-bottom,0px),var(--app-inset-bottom,0px)))}}
 /* THE COPY IS STILL THE CAPTION BEING SAID, .on-air and all, and in the
    transcript that means a pale highlight with the words in full ink.  Over
    the picture it would mean a pale block with dark words on a dark pill --
