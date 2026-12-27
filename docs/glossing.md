@@ -708,7 +708,7 @@ Built as the contract's schema says; `origin` has one more value,
 `en`: a sense only the English dictionary's tables give (its heading is the definition). `lexicon/` is in
 `.gitignore`, in `lib/updater.py` PERSONAL and `lib/release.py` CONTENT: never shipped, never synced, made again when
 its format or a source changes (`sources_stamp`: the bilingual, English, own and pack files' stamps, `RULES`, the code, and the data files of the
-text's language and the learner's, `lib/langstamp.py`).
+text's language and the learner's, `lib/langstamp.py`, and the lookup in force for the text's language: the person's choice, else its default).
 
 How each rung is read, for one headword (a word, or a unit's lemma):
 
