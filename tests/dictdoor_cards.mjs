@@ -204,6 +204,12 @@ try {
       await rb.count() === 1 && (await rb.innerText()).trim() === 'Have an LLM review it', String(await rb.count()));
     if (await rb.count()) {
       const drawn = await p.locator('.dd-doubt').count();
+      const dc = p.locator('.dd-doubt').first(), say = p.locator('.dd-doubt-say');
+      await dc.click();
+      const told = await say.count() ? await say.innerText() : '';
+      await dc.press('Enter');
+      check('a chunk Parseh was not sure of says why on a press, and puts it away on the next',
+        /not sure of this one: .*name none of its words\.$/.test(told) && await say.count() === 0, JSON.stringify(told));
       await rb.click();
       await p.getByRole('button', {name: 'Prepare the folder'}).waitFor();
       const says = (await p.locator('.pr-box').innerText()).replace(/\s+/g, ' ');
