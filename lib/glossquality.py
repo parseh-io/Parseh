@@ -169,7 +169,10 @@ def needs(code, gloss, variety=None, installed=None):
         "ready": every one of them here (way() says "own" exactly then),
         "measured": a row exists to aim at (false: the pair has no default row in lib/glossquality.json, or the file
                     is absent; then nothing is claimed but "runs"),
-        "complete": measured and ready -- the only state in which a page may say everything the pair needs is here,
+        "similar": {"want", "have"}: whether the row's joint line also holds a chunk against each translation with LaBSE
+                   (lib/glosspairs.json "similar"), and whether LaBSE is here (glosstranslate.similar_ready).  The
+                   part "sentence" is met by the light model too, which does not do this,
+        "complete": measured, ready, and LaBSE here where the pair is read with it -- the only state in which a page may say everything the pair needs is here,
         "runs": {"line": the line the engine reads the pair by now, "row": the row reached now or None}}."""
     import glossing
     import glosstranslate
@@ -188,14 +191,17 @@ def needs(code, gloss, variety=None, installed=None):
     # what is fetched: as many server translators as the line wants, and at least one where the row's parts name a
     # translator (ca->en: measured with one, on the old line), so the card can always complete what the row names
     short = max(0, max(want, 1 if row and "translator" in row["parts"] else 0) - sum(p["have"] for p in provs))
-    return {"row": row, "line": line,
+    sim = line == "joint" and glossing._similar_wanted(code, gloss)
+    similar = {"want": sim, "have": sim and glosstranslate.similar_ready(code, gloss)}
+    return {"row": row, "line": line, "similar": similar,
             "translators": {"want": want, "providers": [p["id"] for p in provs],
                             "have": [p["id"] for p in provs if p["have"]],
                             "fetch": [p["id"] for p in provs if not p["have"]][:short],
                             "reachable": len(provs) >= want},
             "parts": [{"part": p, "have": p in have, "choice": p in CHOICE_PARTS} for p in (row["parts"] if row else ())],
             "own_dictionaries": m["own"] if m else [],
-            "ready": bool(m) and _met(m), "measured": row is not None, "complete": row is not None and bool(m) and _met(m),
+            "ready": bool(m) and _met(m), "measured": row is not None, 
+            "complete": row is not None and bool(m) and _met(m) and similar["have"] == similar["want"],
             "runs": {"line": "joint" if glossing.line_for(code, gloss)["joint"] else "old",
                      "row": reached(code, gloss, have, variety)}}
 
