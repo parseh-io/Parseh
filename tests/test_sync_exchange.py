@@ -100,51 +100,6 @@ class Exchange(unittest.TestCase):
         with self.w.on(a):
             return X.sync_with(b.id)
 
-    def test_a_queued_pull_back_is_waited_for_across_a_second_step(self):
-        """B's first step nudges A, and A queues its pull back in B's session; A's own nudge asks B for a second step,
-        which nudges nobody.  Whether that ask comes before the first step's end or while the session already waits,
-        the session must wait for A's pull back after the second step, not close: closed, it showed again when the
-        pull back came (test_sync_one_record: B idle twice).  It ends when the pull back's sync.end comes."""
-        A, B, w = self.A, self.B, self.w
-        alive = threading.Event()
-        dummy = threading.Thread(target=alive.wait, daemon=True)
-        dummy.start()
-        was = X._SCHED["thread"]
-
-        def worker_settles(s):                              # as the scheduler's worker ends a step
-            waits, s.wait_partner = s.wait_partner, False
-            X._settle(s, waits)
-
-        try:
-            X._SCHED["thread"] = dummy                      # a scheduler that runs, so "asked again" counts
-            for order in ("asked before the first step's end", "asked while it waits"):
-                with w.on(B):
-                    s = X._open(A.id, "paired", started=True)
-                    try:
-                        s.wait_partner = True               # the first step nudged A, which queued its pull back
-                        if order == "asked before the first step's end":
-                            X._SCHED["wanted"][A.id] = "nudge"
-                            worker_settles(s)
-                            self.assertEqual(s.work.fields.get("phase"), "starting", order)
-                        else:
-                            worker_settles(s)
-                            self.assertEqual(s.work.fields.get("phase"), X._waiting(A.id), order)
-                            X._SCHED["wanted"][A.id] = "nudge"
-                        X._SCHED["wanted"].pop(A.id, None)  # the second step ran (the scheduler took the ask)
-                        worker_settles(s)
-                        self.assertFalse(s.closed, "%s: the session closed before the pull back it waits for" % order)
-                        self.assertEqual(s.work.fields.get("phase"), X._waiting(A.id), order)
-                        with X._LOCK:                       # A's pull back ends (sync.end, last): now it ends
-                            s.end_asked = True
-                        X._settle(s)
-                        self.assertTrue(s.closed, order)
-                    finally:
-                        X._SCHED["wanted"].pop(A.id, None)
-                        X._close(s, tell=False)
-        finally:
-            X._SCHED["thread"] = was
-            alive.set()
-
     def test_something_new_here_is_told_even_in_the_partners_own_session(self):
         """A session the partner's nudge joined nudges nobody back: this side's pull is the answer.  A build made here
         (or a change) while it is still open is another matter: the partner is told, and pulls, though it has pulled in

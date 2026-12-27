@@ -192,13 +192,16 @@ release. One that is red and then green when it is run again alone is not
 "flaky, accepted": it has a cause nobody has found yet (*Flaky tests*, below).
 
 `tests/test_sync_one_record.py`'s *"went idle once, at the end"* (2 != 1) was
-set aside from 2026-12-12 (a0.8.3) to 2026-12-27 (a0.8.7), and was the
-product's fault, twice over: a sync asked for a change that another sync had
-already brought over ran with nothing in it, and a session forgot the partner's
-pull back it was waiting for. Its mend turned up one more: a build made while
-the partner's session was open was never told to it. It was red in 14 of 20 runs
-with the trees on a fast disk and in none of 20 on a slow one: give a red the
-disk it was seen on (`TMPDIR`) before calling it gone.
+set aside from 2026-12-12 (a0.8.3) to 2026-12-27 (a0.8.7). The product was
+wrong: a sync asked for a change that another sync had already brought over ran
+with nothing in it, so the pages said a first sync over and then running again
+(14 of 20 runs with the trees on a fast disk, none of 20 on a slow one: give a
+red the disk it was seen on, `TMPDIR`, before calling it gone). **One rarer way
+to the same line is not mended**: a session that is asked for a second step can
+close before the partner's queued pull back, which then shows it again
+(2026-12-12's cause, on side B; no data is wrong). Making the session wait, as
+the unmerged branch `sessid` does, let the two sides wait for each other: 65 s
+of "waiting" after a sync of 2 s, or without an end. Do not merge it.
 
 It was not always so. Three suites were red from a0.3.0 to a0.4.3 —
 `decomposition`, `exercises` and `studio_narrow` — and were mended on
