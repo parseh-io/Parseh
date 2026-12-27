@@ -16,6 +16,7 @@ One page for every way it is opened: a computer's browser, another device's brow
 every device let in, as a book's other own pages are; the app writes its own copy of the book and sync carries it
 to the computer.  A device glosses nothing itself: there the page says where glossing again is done.
 """
+import html
 import json
 import os
 import re
@@ -140,11 +141,13 @@ def page(surface, where, at):
     L = languages.get_or_default(code)
     cfg = {"surface": surface, "book": at if surface == "book" else None, "video": at if surface == "video" else None,
            "title": title, "title_en": title_en, "code": code, "dir": L.dir, "lang_name": L.name, "app": _app(),
+           # the way back, for the page's own link and for the app's Back (parseh-up, lib/appbridge.js)
            "back": (at + "/reader/") if surface == "book" else ("/youtube/v/%s/" % at)}
     return """<!doctype html>
 <html lang="en"><head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="parseh-up" content="%(up)s">
 <title>Names &mdash; %(title)s &mdash; Parseh</title>
 %(head)s
 <link rel="stylesheet" href="/lib/parseh.css">
@@ -160,7 +163,7 @@ def page(surface, where, at):
 <script>window.NAMES = %(cfg)s;</script>
 <script src="/names/names.js"></script>
 </body></html>
-""" % {"title": _esc(title), "head": mobile.app_head(), "bar": mobile.bar("Names"),
+""" % {"title": _esc(title), "up": html.escape(cfg["back"]), "head": mobile.app_head(), "bar": mobile.bar("Names"),
        "cfg": json.dumps(cfg, ensure_ascii=False).replace("</", "<\\/")}
 
 
