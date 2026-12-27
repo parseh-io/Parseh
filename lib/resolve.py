@@ -37,6 +37,7 @@ import sys
 import unicodedata
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import langfile                 # noqa: E402
 import languages                # noqa: E402
 import lookup                   # noqa: E402
 import owndict                  # noqa: E402
@@ -177,10 +178,8 @@ def pointers(code):
         # Wiktionary comes from kaikki and has no recipe: "geçme sözcüğünün ayrılma tekil çekimi")
         for name in ("%s.ownwiki.json" % base, "%s.lookup.json" % base):
             p = os.path.join(HERE, "lang", name)
-            if os.path.exists(p):
-                with open(p, encoding="utf-8") as fh:
-                    for r in json.load(fh).get("pointers") or ():
-                        out.append((re.compile(r["pattern"]), r["why"], bool(r.get("whole"))))
+            for r in langfile.rows(langfile.read(p), "pointers", p):
+                out.append((re.compile(r["pattern"]), r["why"], bool(r.get("whole"))))
         _POINTERS[base] = out
     return _POINTERS[base]
 
@@ -196,11 +195,7 @@ def derived(code):
     base = code.split("-")[0]
     if base not in _DERIVED:
         p = os.path.join(HERE, "lang", "%s.lookup.json" % base)
-        rows = []
-        if os.path.exists(p):
-            with open(p, encoding="utf-8") as fh:
-                rows = [r for r in json.load(fh).get("derived") or () if r.get("ends") and "label" in r]
-        _DERIVED[base] = rows
+        _DERIVED[base] = langfile.rows(langfile.read(p), "derived", p)
     return _DERIVED[base]
 
 
@@ -357,11 +352,8 @@ def rules(code):
     base = code.split("-")[0]
     if base not in _RESOLVE:
         p = os.path.join(HERE, "lang", "%s.lookup.json" % base)
-        d = {}
-        if os.path.exists(p):
-            with open(p, encoding="utf-8") as fh:
-                d = json.load(fh).get("resolve") or {}
-        _RESOLVE[base] = d
+        d = langfile.read(p).get("resolve")
+        _RESOLVE[base] = d if isinstance(d, dict) else {}
     return _RESOLVE[base]
 
 
@@ -420,11 +412,7 @@ def written_so(code):
     base = code.split("-")[0]
     if base not in _WRITTEN_SO:
         p = os.path.join(HERE, "lang", "%s.ownwiki.json" % base)
-        d = {}
-        if os.path.exists(p):
-            with open(p, encoding="utf-8") as fh:
-                d = json.load(fh)
-        _WRITTEN_SO[base] = d.get("bare_title_is_its_word") is True
+        _WRITTEN_SO[base] = langfile.read(p).get("bare_title_is_its_word") is True
     return _WRITTEN_SO[base]
 
 

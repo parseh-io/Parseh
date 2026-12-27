@@ -62,7 +62,8 @@ again.
  "measured": "eval-c, development 150, one translator: strict wrong 27 -> 11; …", "translators": 1}
 ```
 
-A broken file, or a row without `pair`, puts **every** pair on the old line, without a message.
+A row that cannot be used (no `pair`, or `translators` that is no number) costs its own pair alone, which is read by the old line; a file that is no
+JSON costs every pair. The server's log says so, and `python3 lib/newlang.py --check` names the fault.
 
 ### `glossquality.json`
 

@@ -687,6 +687,30 @@ print(json.dumps([sorted(mine & counted), sorted(mine - counted)]))
         self.assertIn("letters.json", [os.path.basename(p) for p in counted])
 
 
+class TheLookupChosen(unittest.TestCase):
+    """The lookup a person chose for a language (Settings, dict_lookup:<code>) decides what its own dictionary answers
+    a compile, so it is in that language's stamp.  Before (a0.8.7, 12-27) a changed choice kept the old words."""
+
+    def test_a_changed_choice_compiles_that_language_again_and_no_other(self):
+        import prefs
+        import resolve
+        chose = {}
+        with mock.patch.object(prefs, "lookup_choice", lambda c: chose.get(c, "")), \
+                mock.patch.object(resolve, "OWN_READER", None), mock.patch.dict(resolve._FORCED, clear=True):
+            for code, other in (("fa", "it"), ("it", "fa"), ("tr", "fa")):
+                with self.subTest(code=code):
+                    chose.clear()
+                    none, apart = LX.sources_stamp(code, "en"), LX.sources_stamp(other, "en")
+                    of = {}
+                    for v in ("established", "new", "both"):
+                        chose[code] = v
+                        of[v] = LX.sources_stamp(code, "en")
+                        self.assertEqual(LX.sources_stamp(other, "en"), apart)
+                    self.assertNotEqual(of["established"], of["new"])
+                    self.assertEqual(of["both"], none, "both: a compile takes the default, as with none chosen")
+                    self.assertEqual(none, of[resolve.default_lookup(code)], "the default chosen by name: the same words")
+
+
 class TheLanguagesDataFiles(unittest.TestCase):
     """lib/langstamp.py: a word compiled before a language's data file was improved is compiled again.  Before
     (a0.8.7, 12-26) the stamp read <code>.lookup.json alone: letters, grammar words, pointers could be improved and

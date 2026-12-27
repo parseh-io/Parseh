@@ -2,7 +2,8 @@
 
 **Two uses, kept apart.** *Shown as a source* (since a0.8.7): the entries are a dictionary source of their own,
 `lib/writtensource.py`, credited as an AI model's and never shown as a dictionary's, in the Dictionary door, the
-readers' dictionary panel and Vocabulary list, and, once its rule is on, the Words door ("Where they are shown", below). *Used by the
+readers' dictionary panel and Vocabulary list, and in the Words door for words and expressions its dictionary does not have (its meanings for
+words the dictionary has are built and off; "Where they are shown", below). *Used by the
 glossing engine*: the entries reach the reading glosses only while `written.WRITTEN_ENTRIES` (`lib/written.py`) is
 on, and it is **off**. It is turned on per language only after the measure under "Before the switch" has passed
 for that language. No module of the engine imports `writtensource` (`tests/test_written_source.py`).
@@ -164,7 +165,7 @@ A release that enlarges one language (say Persian) touches only that language's 
 9. **What each place does by itself, once the file has grown.** Nothing to press, except for a Words pack:
    - **The Dictionary door, the readers' panel and the Vocabulary list** read the file afresh the first time they are asked after it changed (`lib/writtensource.py` compiles it again when its size or time differs). The new entries are there at once.
    - **An entry already shown keeps its id** (`fa.written-en:<number>`). The number comes from what the row is (its head, kind, part of speech, band and rank), never from its place in the file. So a link to an entry, a kept gloss at the door or a pack's `wentry` still finds it after rows are added, sorted again or a meaning mended (`tests/test_written_modular.py`).
-   - **A Words pack** records the file it read (`has.written`: the digest of its bytes and its rows). Once the Words use is on, a pack built from an older file is *behind*. The Words door says why ("the written entries were enlarged or changed after the pack was built") and offers **Rebuild**, as for a newer dictionary or sentence collection. Until the person presses it, the pack keeps what it was built with.
+   - **A Words pack** records the file it read (`has.written`: the digest of its bytes and its rows). A pack built from an older file is *behind*. The Words door says why ("the written entries were enlarged or changed after the pack was built") and offers **Rebuild**, as for a newer dictionary or sentence collection. Until the person presses it, the pack keeps what it was built with.
 
 ### Examples left out, and what a later band must give
 
