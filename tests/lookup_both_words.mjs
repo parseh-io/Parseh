@@ -69,10 +69,10 @@ try {
   ok(L.has === true && L.reads === true, `the cloud's answer read the choice (has ${L.has}, reads ${L.reads})`);
   const differs = !!(j && j.also && !j.also.same);
   // a word of the sentence the pack has, other than the one asked (a0.8.7, 27 December: the control on every tap);
-  // the fixture's sentences hold one pack word each, so this suite gives its own copy of the pack a second one
-  const DECK = 'divano';
+  // the fixture's sentences hold one pack word each, so this suite gives its own copy of the pack a second one (never divano: the fixture gives it a help button instead)
+  const DECK = 'rosso';
   const put = await new Deno.Command(Deno.env.get('PARSEH_PYTHON') || 'python3', {args: ['-c',
-    "import sqlite3,sys\nc=sqlite3.connect(sys.argv[1])\nc.execute(\"INSERT INTO word(key,head,pos,rank,level,gloss) VALUES('divano','divano','noun',9000,6,'sofa')\")\nc.commit()",
+    "import sqlite3,sys\nc=sqlite3.connect(sys.argv[1])\nc.execute(\"INSERT INTO word(key,head,pos,rank,level,gloss) VALUES('rosso','rosso','adj',100,1,'red')\")\nc.commit()",
     `${TMP}/corpus/it-en.words.db`]}).output();
   const dk = await api('/words/api/look', {code: 'it', gloss: 'en', text: DECK, sentence: SENT, at: SENT.indexOf(DECK), closed: 'cane'});
   ok(put.success && dk && dk.state === 'ok' && dk.entries[0].from === 'pack', `a word of the sentence the pack has: ${DECK}`);
