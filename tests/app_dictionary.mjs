@@ -204,6 +204,21 @@ try {
   await page.goto(dev.base + '/m/settings/reading/#glossing-it-en', {timeout: 60000});
   await page.waitForSelector('[data-gl-pair="it-en"]', {timeout: 30000});
   assert(true, 'the pair\'s glossing card is drawn on a device with nothing on its shelf');
+  // WORDS THAT NAME A PLACE LEAD THERE (the real app, R5): the glossing card's Devices, the door's "19 MB to download"
+  const devs = page.locator('[data-gl-pair="it-en"] a[data-gl-devices]');
+  assert(await devs.count() === 1, 'no computer glosses the pair: the card\'s "Settings → Devices" is a link: ' + (await page.locator('[data-gl-pair="it-en"]').innerText()).replace(/\s+/g, ' '));
+  await devs.click();
+  await page.waitForURL('**/m/settings/devices/', {timeout: 20000});
+  assert(await page.locator('main:visible, .as-page:visible').count() > 0, 'and opens the app\'s own Devices page');
+  for (const [from, l] of [['/dictionary/', 'tr'], ['/dictionary/fr/', 'fr']]) {
+    await page.goto(dev.base + from, {timeout: 60000});
+    const get = page.locator(`a[data-dd-get-src="${l}.wiktionary"]`);
+    await get.waitFor({timeout: 20000}).catch(() => {});
+    assert(await get.count() === 1 && /\d MB to download/.test(await get.innerText()), from + ': the size of a dictionary not here is a link: ' + (await page.locator('#dd-root').innerText()).slice(0, 500));
+    await get.click();
+    await page.waitForFunction(x => { const c = document.querySelector(`[data-lang-card="${x}"]`); return location.pathname === '/m/settings/reading/' && c && c.open; }, l, {timeout: 30000, polling: 200});
+    assert(true, from + ': and opens its language\'s card of the app\'s Reading help');
+  }
 
   const noPairs = await nobody('lacks');
   assert(noPairs.why === 'lacks' && noPairs.says.includes(PC) && /no sentences people translated for this pair: get them there/.test(noPairs.says),

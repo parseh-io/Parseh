@@ -58,6 +58,8 @@ try {
     check(/دهخدا.*\(online\)/.test(flat(await p.locator('[data-dd-lang="fa"]').innerText())), T('the door names Persian\'s online dictionary beside the installed ones'));
     check(await fr.locator('input[name="q"]').count() === 1, T('French, nothing installed but an online dictionary: a search box'));
     check(/#lang-fr$/.test(await fr.locator('a.dd-primary').getAttribute('href')), T('Get a dictionary in French… leads to French\'s own card'));
+    const sizes = await p.locator('.dd-src', {hasText: 'not here'}).evaluateAll(l => l.map(e => (e.querySelector('a[data-dd-get-src]') || {getAttribute: () => ''}).getAttribute('href')));
+    check(sizes.length > 0 && sizes.every(h => /\/(settings\/reading-help|m\/settings\/reading)\/#lang-[a-z]+$/.test(h)), T('each dictionary not here leads to its language\'s card'), sizes.slice(0, 3).join(' '));
     await shot('door');
 
     await p.goto(`${base}/dictionary/fa/?q=${FA}`); await see('.dd-jump');
