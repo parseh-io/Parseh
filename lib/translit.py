@@ -165,14 +165,14 @@ def deva_to_iast(s):
 
 # ---------------------------------------------------------------- Hindi read by its letters (a0.8.5)
 #
-# a0.8.5 (the seven points, the other languages, TODOs/PROMPT-a0.8.5-seven-line-hi-zh-ja.md A1): the Words door's line
+# a0.8.5 (the seven points, the other languages): the Words door's line
 # reads a Hindi word the dictionary does not hold BY ITS LETTERS, and says that reading is a GUESS (the word carries
 # "guess"; lib/wordgen.py hi_unread).  deva_to_iast above stays as it is, for the classical languages, where keeping
 # every inherent a is right; this one guesses which a Hindi drops, by the textbook rule, and says so.  It writes the
 # line's own notation (Wiktionary's scheme through lib/lang/hi.ipa.json): ā ī ū, ṭ ḍ ṇ, ṛ ṛh for ड़ ढ़, c ch, ś for श and
 # ष, ri for ऋ, ŏ for ऑ, q x ġ z f for the nuqta letters, ḥ, jñ, the anusvara before a stop as that stop's nasal and ṁ
 # for a nasal vowel.  Measured on the investigation's 2,000 sentences: it agrees with the dictionary on 98 % of the
-# words the line already reads (TODOs/a0.8.5-seven-points/other-languages/hi.md).
+# words the line already reads.
 
 _HI_V = {"अ": "a", "आ": "ā", "इ": "i", "ई": "ī", "उ": "u", "ऊ": "ū", "ऋ": "ri", "ए": "e", "ऐ": "ai", "ओ": "o",
          "औ": "au", "ऑ": "ŏ", "ऍ": "e", "ॲ": "e", "ऎ": "e", "ऒ": "o"}

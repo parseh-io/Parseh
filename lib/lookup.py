@@ -71,6 +71,7 @@ LANG_DIR = os.path.join(LIB, "lang")
 
 sys.path.insert(0, LIB)
 import languages                                               # noqa: E402
+import langstamp   # noqa: E402,F401  before any language file is read: how each stands as this run begins
 import translit                                                # noqa: E402
 
 # fixes.md 3 translit (a): a form is said by its own rows unless it IS the headword (spelt so), not whenever one of
@@ -1249,7 +1250,7 @@ def _hits_for(c, form, prefer=(), geminate=False):
     return hits
 
 
-# a0.8.5 (TODOs/PROMPT-a0.8.5-seven-line-arabic.md, 6): an Arabic form's rows each say one person, voice or mood
+# a0.8.5: an Arabic form's rows each say one person, voice or mood
 # (رصدت: raṣadtu, raṣadta, raṣadti, raṣadat, ruṣidtu ...), and the hit kept only the first row's sound -- the line
 # always said the 1st person.  Every distinct sound is kept beside it, with the rows' notes, for the line to choose
 # among by the sentence (lib/wordarabic.py) and the word's sheet to list.
@@ -1472,6 +1473,38 @@ def _hit(c, r, notes, of_form, spelled=""):
             "pos": r["pos"] or "", "senses": senses, "marks": marks,
             "buried": max(0, len(all_senses) - len(senses)),
             "note": ", ".join(notes[:4])}
+
+
+def for_page(answer):
+    """An answer as it goes to a browser: a copy in which every hit's `note` is as a page draws it (_shown_notes);
+    the answer given is left as it was, for the engine and the caches that hold it."""
+    def walk(x, in_hits=False):
+        if isinstance(x, dict):
+            y = {k: walk(v, k == "hits") for k, v in x.items()}
+            if in_hits and isinstance(y.get("note"), str) and "error-" in y["note"]:
+                y["note"] = ", ".join(_shown_notes([y["note"]]))
+            return y
+        if isinstance(x, list):
+            return [walk(v, in_hits) for v in x]
+        return x
+    return walk(answer)
+
+
+_ERROR_TAG = re.compile(r"(?:(?<=^)|(?<=[ ,]))error-[\w-]+")
+
+
+def _shown_notes(notes):
+    """A form row's notes as a page draws them: every tag that begins "error-" taken out -- the extractor's note
+    about itself (Wiktionary's error-unrecognized-form, error-lua-exec), never the word's grammar -- for every
+    language; a note left with nothing is dropped.  NEVER IN THE HIT: the glossing engine reads a hit's `note`
+    raw (lib/glossunits.py picks a form row by "error-unrecognized" in it); only for_page, at a page's door."""
+    out = []
+    for n in notes or ():
+        t = _ERROR_TAG.sub("", n or "")
+        t = re.sub(r"\s*,\s*(?:,\s*)+", ", ", re.sub(r"[ ]{2,}", " ", t)).strip(" ,")
+        if t and t not in out:
+            out.append(t)
+    return out
 
 
 _HAS_IPA = {}
@@ -2321,6 +2354,51 @@ def pos_allowed(rule, pos):
     return not want or pos in want
 
 
+_IN_RESOLVER = threading.local()
+
+
+def _by_resolver(c, raw, w, L):
+    """ONE WORD THROUGH THE NEW LOOKUP (a0.8.7, the owner's ruling of 12-26): where resolve.panel_new says a page's
+    answer takes it, the word is brought to its entries of this dictionary by lib/resolve.py (find, the engine source
+    alone), in its order, each hit drawn as ever (_hits_for: by the word as written where that names the entry, so its
+    form's note stays, else by the entry's headword).  None: the established reading below, untouched -- always for
+    the glossing engine and the builder, for a variety, for a language with no new lookup data, and inside the
+    resolver's own look-ups (its spoken step asks look_up: never twice through here)."""
+    rs = sys.modules.get("resolve")           # the cheap test first: the thread's page flag (lookupboth.panel), and
+    if rs is None or not getattr(rs._ASKED, "panel", False):   # no page (the engine, the builder): nothing more
+        return None
+    if getattr(_IN_RESOLVER, "on", False) or getattr(L, "variety", None):
+        return None
+    try:
+        import resolve
+        import lookupboth
+        if not (lookupboth.has_new(L.code) and resolve.panel_new(L.code)):
+            return None
+        _IN_RESOLVER.on = True
+        try:
+            cands = [cd for cd in resolve.find(L.code, w, sources=[L.code]) if cd.get("source") == L.code]
+        finally:
+            _IN_RESOLVER.on = False
+    except Exception:           # noqa: BLE001  the new lookup may cost its answer, never the page's
+        return None
+    ids = []
+    for cd in cands:
+        if cd.get("id") not in ids:
+            ids.append(cd.get("id"))
+    hits, seen = [], set()
+    for form in [w] + [cd.get("headword") or "" for cd in cands]:
+        if len(seen) == len(ids) or not form:
+            break
+        for h in _hits_for(c, form):
+            if h.get("entry") in ids and h["entry"] not in seen:
+                seen.add(h["entry"])
+                hits.append(h)
+    hits.sort(key=lambda h: ids.index(h["entry"]))
+    how = (cands[0].get("how") or [{}])[0] if cands else {}
+    via = "" if not how or how.get("step") == "as-written" else (how.get("detail") or how.get("step") or "")
+    return [{"word": raw, "hits": hits, "via": via, "tried": [w], "kind": "", "_rule": None}]
+
+
 def _resolve(c, raw, alts, L, from_model, initial=False):
     """One piece of the text, looked up: itself, then the spellings offered
     with it, and only then -- for a piece a model proposed and nothing
@@ -2339,6 +2417,9 @@ def _resolve(c, raw, alts, L, from_model, initial=False):
     w = _bare(raw, L)
     if not w:
         return []
+    got = _by_resolver(c, raw, w, L)          # the new lookup, where a page's answer is to take it (resolve.panel_new)
+    if got is not None:
+        return got
     hits, tried, via, kind = [], [], "", ""
     # the rule the answering route took an affix off with: the spoken pass (lib/spoken.py) reads it, to tell a
     # guess of one letter from an ending the language knows (taken off the answer again by look_up)
@@ -2484,7 +2565,7 @@ def _resolve(c, raw, alts, L, from_model, initial=False):
 
 
 # ------------------------------------------------------ a word in its sentence
-# (a0.8.5, TODOs/PROMPT-a0.8.5-words-compound-gloss.md parts E and F; docs/words.md "A compound in a sentence")
+# (a0.8.5; docs/words.md "A compound in a sentence")
 
 # A COMPOUND IS OFFERED ONLY WHERE IT STANDS.  A conjugation table's cell that lost its first word (اندازه گرفتن's
 # first-person past written bare, گرفتم: 39 of the 927 two-word verbs of a Persian Wiktionary extract have one)

@@ -49,6 +49,22 @@ async function shoot(page, name) {
   }
 }
 try {
+  // THE COUNT'S ROW SAYS WHAT TO DO (the UI review of a0.8.7), for whatever is missing: it said only that no paired
+  // computer accepting jobs had the pair's sentences, with no way on.  Not paired yet; and below, paired with one that has not the sentences (one that takes no jobs: tests/test_glosscount.py)
+  const nobody = async why => {
+    const p = await dev.newPage('phone');
+    await p.goto(dev.base + '/m/settings/reading/', {timeout: 60000});
+    await p.waitForSelector('[data-gc="it-en"] [data-gc-nobody="' + why + '"]', {state: 'attached', timeout: 30000}).catch(() => {});
+    const got = await p.evaluate(() => { const n = document.querySelector('[data-gc="it-en"] [data-gc-nobody]'), a = n && n.querySelector('a');
+      return {why: n && n.getAttribute('data-gc-nobody'), says: (n || document.querySelector('[data-gc="it-en"]') || {}).textContent, to: a && a.getAttribute('href')}; });
+    if (SHOTS) { await p.evaluate(() => { for (let e = document.querySelector('[data-gc="it-en"]'); e; e = e.parentElement) if (e.tagName === 'DETAILS') e.open = true;
+      document.querySelector('[data-gc="it-en"]').scrollIntoView({block: 'center'}); }); await p.screenshot({path: SHOTS + '/count-' + why + '.png'}); }
+    await p.close();
+    return got;
+  };
+  const alone = await nobody('pair');
+  assert(alone.why === 'pair' && alone.to === '/m/settings/devices/', 'no computer paired: the count\'s row says so and links to where one is paired: ' + JSON.stringify(alone));
+
   assert((await dev.pair()).body.ok, 'the device is paired with the computer, through the real pairing');
   const PC = (await dev.partnerPost('/settings/api/devices/state')).body.this.name;
   const page = dev.page = await dev.newPage('phone');
@@ -76,7 +92,7 @@ try {
   await page.waitForSelector('.dd-senses', {timeout: 30000});
   const body = await text(page);
   assert(/Edificio destinato ad abitazione/.test(body) && /Torno a casa/.test(body), 'the entry shows its definition and its example in Italian');
-  assert(/2 sentences/.test(body), 'the page counts what it can translate or gloss: 2 sentences');
+  assert(/2 passages/.test(body), 'the page counts what it can translate or gloss: 2 passages');
 
   await page.locator('[data-dd-translate]').click();
   const send = page.locator('[data-dd-send] [data-pc]').first();
@@ -146,6 +162,23 @@ try {
   await page.waitForFunction(() => !/will be downloaded/.test(document.body.innerText), null, {timeout: 10000});
   const trAfter = (await trRow.innerText()).replace(/\s+/g, ' ');
   assert(/Get/.test(trAfter) && !/Remove/.test(trAfter), 'cancelled: nothing downloaded, the row still offers Get', trAfter);
+
+  // THE DOOR'S LINKS LAND WHERE THEY SAY (the UI review of a0.8.7): a language with nothing here, from the door to its
+  // own card of Reading help, opened; and a pair's glossing card, asked for by the address, with nothing on the shelf
+  await page.goto(dev.base + '/dictionary/', {timeout: 60000});
+  await page.locator('[data-dd-lang="fr"] a.dd-primary').click();
+  await page.waitForFunction(() => { const c = document.querySelector('[data-lang-card="fr"]'); const r = c && c.getBoundingClientRect();
+    return r && c.open && r.top >= 0 && r.top < innerHeight / 2; }, null, {timeout: 30000, polling: 200});
+  const card = await page.evaluate(() => ({at: location.pathname, open: document.querySelector('[data-lang-card="fr"]').open}));
+  assert(card.at === '/m/settings/reading/' && card.open, 'Get a dictionary in French… lands on French\'s card of the device\'s Reading help, open', JSON.stringify(card));
+  await page.goto('about:blank');
+  await page.goto(dev.base + '/m/settings/reading/#glossing-it-en', {timeout: 60000});
+  await page.waitForSelector('[data-gl-pair="it-en"]', {timeout: 30000});
+  assert(true, 'the pair\'s glossing card is drawn on a device with nothing on its shelf');
+
+  const noPairs = await nobody('lacks');
+  assert(noPairs.why === 'lacks' && noPairs.says.includes(PC) && /no sentences people translated for this pair: get them there/.test(noPairs.says),
+        'the paired computer has not the pair\'s sentences: named, with where they are got: ' + JSON.stringify(noPairs));
 
   const pc = await dev.browser.newContext({ignoreHTTPSErrors: true, viewport: {width: 1280, height: 900}});
   const cp = await pc.newPage();

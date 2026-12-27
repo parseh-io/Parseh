@@ -24,6 +24,17 @@ from unittest.mock import patch
 ROOT = Path(__file__).resolve().parents[1]
 import words_fixture                                           # noqa: E402
 import wordspage                                               # noqa: E402
+import writtensource                                           # noqa: E402
+
+
+def stamp_written(c, code, gloss):
+    """The pair's written file recorded in a stand-in builder's pack (meta has.written), as the real builder records it
+    (wordpack, a0.8.7): a pack without it is behind the file that ships with Parseh (wordjobs._written_behind)."""
+    st = writtensource.stamp(code, gloss)
+    if st:
+        has = json.loads(c.execute("SELECT value FROM meta WHERE key = 'has'").fetchone()[0])
+        c.execute("UPDATE meta SET value = ? WHERE key = 'has'", (json.dumps(dict(has, written=st)),))
+        c.commit()
 
 
 class Served(unittest.TestCase):
@@ -41,6 +52,7 @@ class Served(unittest.TestCase):
         import decks
         import getarasaac
         import lookup
+        import writtensource
         import analysisconfig
         import latexthemes
         import prompts
@@ -63,6 +75,8 @@ class Served(unittest.TestCase):
             patch.object(corpus, "CORPUS_DIR", str(tmp / "corpus")),
             patch.object(wordstore, "WORDS_DIR", str(tmp / "words")),
             patch.object(lookup, "DICT_DIR", str(tmp / "dict")),
+            # the written database: none here (this class's packs are made by hand, with no stamp of the file)
+            patch.object(writtensource, "SHIPPED", str(tmp / "written")),
             patch.object(getarasaac, "ARASAAC_DIR", str(tmp / "arasaac")),
             # every other store a request may write, at the temporary tree too (never the checkout's config/)
             patch.object(analysisconfig, "STORE", str(tmp / "config" / "analysis.json")),
@@ -413,7 +427,9 @@ class Served(unittest.TestCase):
             progress(1, 2, None)
             steps.wait(10)
             path = self.wordpack.path_for(code, gloss)
-            words_fixture.japanese(path).close()
+            c = words_fixture.japanese(path)
+            stamp_written(c, code, gloss)
+            c.close()
             return path
         with patch.object(self.wordpack, "build", build, create=True):
             st, r, _l = self.post("build", code="ja")
@@ -474,6 +490,7 @@ class Served(unittest.TestCase):
             # stamped with the corpus it was made from, as the real builder stamps it
             c.execute("INSERT OR REPLACE INTO meta VALUES ('corpus_built', ?)", (corpus.about(code, gloss)["built"],))
             c.commit()
+            stamp_written(c, code, gloss)
             c.close()
             return path
 

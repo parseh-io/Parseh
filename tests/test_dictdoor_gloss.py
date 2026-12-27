@@ -78,7 +78,10 @@ class GlossThroughTheStore(unittest.TestCase):
         self.assertIn("dictionary:" + self.e["id"], ix["sources"], "the entry does not name its sentences")
 
     def test_made_with_the_dictionary_alone_is_said(self):
-        _, entry = self.press()
+        # an install with no translator, on any computer: both answers mocked, the levels (press) and the line
+        import glossing
+        with mock.patch.object(glossing, "line_for", lambda c, g: {"joint": False, "similar": False}):
+            _, entry = self.press()
         g = next(iter(entry["kept"]["gloss"].values()))
         self.assertTrue(g["alone"], "a gloss made with no translator not marked")
         self.assertEqual(g["better"], [])
@@ -266,6 +269,16 @@ class GlossThroughTheStore(unittest.TestCase):
             dictdoor.glossed("fa", self.e["id"], "en", "T1")                                     # kept once
         self.assertEqual(len(kept), 1)
         self.assertEqual(kept[0][1]["s_per_word"], 50.0 / 5)
+
+    def test_a_device_never_says_it_could_gloss_better(self):
+        import texts
+        from unittest import mock
+        import appmode
+        rec = {"chunks": [{"fa": "x", "en": "y"}], "by": "parseh", "made": {"levels": ["dictionary"], "sources": "the computer's"}}
+        now = (["dictionary"], "the device's", True)
+        self.assertEqual(texts.better("fa", "en", rec, None, now), ["the dictionaries changed"])
+        with mock.patch.object(appmode, "on", lambda: True):
+            self.assertEqual(texts.better("fa", "en", rec, None, now), [])
 
     def test_gloss_again_offered_where_this_install_does_better_and_done_by_the_store(self):
         self.press()

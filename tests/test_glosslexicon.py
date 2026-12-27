@@ -76,6 +76,7 @@ class Schema(unittest.TestCase):
         self.addCleanup(setattr, translators, "translate", keep_tr)
         self.addCleanup(setattr, LX, "LEXICON_DIR", keep_dir)
         LX.LEXICON_DIR = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, LX.LEXICON_DIR, True)
         said = []
 
         def fake(provider, a, gloss, part):
@@ -98,27 +99,6 @@ class Schema(unittest.TestCase):
                     for (t,) in c.execute("SELECT name FROM sqlite_master WHERE type = 'table'")}
             c.close()
         self.assertEqual(have, contract_tables())
-
-    def test_the_stamp_sees_the_languages_lookup_rules(self):
-        # units 05b4d46d: lookup.headwords tries the text's marks off by lib/lang/<code>.lookup.json; a store compiled
-        # before kept its empty heads (حَسْبُه), for the stamp did not see those rules
-        import tempfile, shutil, lookup
-        from unittest import mock
-        d = tempfile.mkdtemp()
-        try:
-            src = os.path.join(lookup.LANG_DIR, "ar.lookup.json")
-            shutil.copy(src, os.path.join(d, "ar.lookup.json"))
-            with mock.patch.object(lookup, "LANG_DIR", d):
-                before = LX.sources_stamp("ar", "en")
-                with open(os.path.join(d, "ar.lookup.json"), "a") as f:
-                    f.write(" ")
-                after = LX.sources_stamp("ar", "en")
-                self.assertNotEqual(before, after)
-                shutil.copy(src, os.path.join(d, "ar.egy.lookup.json"))      # a variety's own rules too
-                self.assertNotEqual(after, LX.sources_stamp("ar", "en"))
-                self.assertEqual(LX.sources_stamp("ar", "en"), LX.sources_stamp("ar", "en"))
-        finally:
-            shutil.rmtree(d)
 
     def test_the_stamp_moves_with_the_compile_code_itself(self):
         # the coordinator, 12-25: a grown lexicon kept heads compiled by older code under an unchanged rules=27 (en-fa
@@ -355,6 +335,7 @@ class Compile(unittest.TestCase):
         # as its own source class "written" below every other; off, nothing changes (the stamp neither)
         import written
         wd = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, wd, True)
         self.addCleanup(setattr, written, "DIR", written.DIR)
         self.addCleanup(setattr, written, "WRITTEN_ENTRIES", written.WRITTEN_ENTRIES)
         with open(os.path.join(wd, "fa-en.written.tsv"), "w", encoding="utf-8") as fh:
@@ -383,6 +364,7 @@ class Compile(unittest.TestCase):
         import written
         self.own()
         wd = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, wd, True)
         for k in ("DIR", "WRITTEN_ENTRIES", "BESIDE_SOURCES"):
             self.addCleanup(setattr, written, k, getattr(written, k, False))
         proof = {"ref": "written:w-model:fa-b01", "check": "kept", "checker": "c-model"}
@@ -670,6 +652,158 @@ class Compile(unittest.TestCase):
         self.assertEqual(LX.short_items("to grab, to grip; to take, to get"), ["to grab", "to grip", "to take"])
         self.assertEqual(LX.short_items("e.g. seat, bench"), ["seat", "bench"])
         self.assertEqual(LX.short_items("plural of کتاب"), [])
+
+    def test_a_compile_opens_no_language_file_the_digest_leaves_out(self):
+        # a real compile in a Python of its own (nothing kept in memory yet), with a pack (the grammar words), an own
+        # dictionary read by the new lookup (letters, pointers, the spoken tables) and a word nothing holds
+        self.pack()
+        self.own()
+        child = """
+import json, os, sys
+sys.path.insert(0, %(lib)r)
+seen = set()
+sys.addaudithook(lambda ev, a: seen.add(os.path.realpath(a[0])) if ev == "open" and isinstance(a[0], str) else None)
+import langstamp, lookup, corpus, wordpack, owndict, resolve, glosslexicon as LX
+lookup.DICT_DIR = %(d)r
+corpus.CORPUS_DIR = wordpack.CORPUS_DIR = %(cor)r
+owndict._declared = lambda c: [{"key": "wiktionary", "name": "w", "format": "kaikki"}] if c == "fa" else []
+resolve._FORCED["fa"] = True
+seen.clear()
+for w in ("شیر", "الان", "چطوره", "شیرها"):
+    LX._compile("fa", "en", w)
+    LX._compile("fa", "it", w)
+counted = {os.path.realpath(p) for c in ("fa", "en", "it") for p in langstamp.files(c)}
+counted |= {p for p in seen for c in ("fa", "en", "it") if langstamp.counts(os.path.basename(p), c)}   # one asked for, not there
+root = os.path.dirname(os.path.realpath(langstamp.LIB))
+mine = {p for p in seen if p.startswith((os.path.join(root, "lib"), os.path.join(root, "docs"))) and not p.endswith((".py", ".pyc"))}
+print(json.dumps([sorted(mine & counted), sorted(mine - counted)]))
+""" % {"lib": os.path.join(ROOT, "lib"), "d": self.d, "cor": self.cor}
+        import subprocess
+        got = subprocess.run([sys.executable, "-c", child], capture_output=True, text=True)
+        self.assertEqual(got.returncode, 0, got.stderr[-2000:])
+        counted, forgotten = json.loads(got.stdout.splitlines()[-1])
+        self.assertEqual(forgotten, [], "read by a compile, and in neither langstamp.COMPILED nor kinds.json's `compiled`")
+        self.assertIn("fa.chunk.json", [os.path.basename(p) for p in counted])      # (the compile did reach them)
+        self.assertIn("letters.json", [os.path.basename(p) for p in counted])
+
+
+class TheLanguagesDataFiles(unittest.TestCase):
+    """lib/langstamp.py: a word compiled before a language's data file was improved is compiled again.  Before
+    (a0.8.7, 12-26) the stamp read <code>.lookup.json alone: letters, grammar words, pointers could be improved and
+    the glossing kept the old words."""
+
+    def setUp(self):
+        import json
+        import langstamp
+        self.S = langstamp
+        self.root = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, self.root)
+        self.addCleanup(langstamp.begin)            # (after the paths are put back: cleanups run last first)
+        with open(os.path.join(ROOT, "docs", "language-data", "kinds.json"), encoding="utf-8") as f:
+            self.kinds = json.load(f)["kinds"]
+        for k in self.kinds:
+            for pat in k["files"]:
+                os.makedirs(os.path.dirname(self.path(pat)), exist_ok=True)
+        for name, rel in (("LANG_DIR", "lib/lang"), ("DOCS_DIR", "docs/lang"), ("LETTERS", "lib/letters.json"),
+                          ("REGISTRY", "lib/languages.json"), ("PERSONAL", "config/languages.json")):
+            p = mock.patch.object(langstamp, name, os.path.join(self.root, rel))
+            p.start()
+            self.addCleanup(p.stop)
+
+    def path(self, pattern, code="xx"):
+        """A file of a made-up language that the manifest's pattern names."""
+        rel = re.sub(r"\(\?P<code>(?:[^()]|\([^()]*\))*\)", code, pattern)
+        rel = rel.replace("[a-z]{2,3}", "en").replace("[a-z_]+", "some").replace(".+", "some")
+        rel = re.sub(r"\(\?:([^|)]*)[^)]*\)", r"\1", rel).replace("\\", "")
+        self.assertTrue(re.fullmatch(pattern, rel), (pattern, rel))
+        return os.path.join(self.root, rel)
+
+    def put(self, path, n, note="a note", code="xx"):
+        """The made-up file in its own form, holding the word `n`, with a note."""
+        import json
+        if path.endswith(".md"):
+            text = "%s\n\n## Never gloss\n\n```\nla %s\n```\n\n## Chunking\n" % (note, n)
+        elif path.endswith(".json"):
+            row = {"_why": note, "words": [n]}
+            text = json.dumps({"_comment": note, code: row} if os.path.basename(path) in (
+                "letters.json", "languages.json") else row)
+        else:
+            text = "# %s\n%s\tx\n" % (note, n)
+        with open(path, "w", encoding="utf-8") as f:
+            f.write(text)
+
+    def fresh(self, code="xx"):
+        """The digest as a Parseh started now would have it."""
+        self.S.begin()
+        return self.S.digest(code)
+
+    def test_every_kind_a_word_is_compiled_from_moves_it_and_no_other_does(self):
+        import written
+        for k in self.kinds:
+            self.assertIsInstance(k.get("compiled"), list, "%s: kinds.json does not say what is compiled from it" % k["key"])
+            self.assertLessEqual(set(k["compiled"]), set(k["files"]), k["key"])
+            for pat in k["files"]:
+                with self.subTest(kind=k["key"], file=pat):
+                    p = self.path(pat)
+                    if k["key"] == "written":        # its own part of the stamp, there while its switch is on
+                        with mock.patch.multiple(written, WRITTEN_ENTRIES=True, DIR=os.path.dirname(p)):
+                            stamp = lambda: written.stamp_part("xx", "en")    # noqa: E731
+                            self.put(p, "one")
+                            one = stamp()
+                            self.put(p, "another")
+                            (self.assertNotEqual if pat in k["compiled"] else self.assertEqual)(one, stamp())
+                        continue
+                    self.put(p, "one")
+                    one = self.fresh()
+                    self.put(p, "two")
+                    if pat in k["compiled"]:
+                        self.assertNotEqual(one, self.fresh(), "the compiled words stay old")
+                        self.put(p, "two", note="another note")
+                        two = self.fresh()
+                        self.put(p, "two")
+                        self.assertEqual(two, self.fresh(), "a note is no data")
+                    else:
+                        self.assertEqual(one, self.fresh())
+
+    def test_only_that_languages_words_go_old(self):
+        for name in ("lib/letters.json", "lib/lang/xx.chunk.json", "lib/languages.json"):
+            p = os.path.join(self.root, name)
+            self.put(p, "one")
+            mine, other = self.fresh(), self.S.digest("yy")
+            self.put(p, "two")
+            self.assertNotEqual(mine, self.fresh(), name)
+            self.assertEqual(other, self.S.digest("yy"), name)
+
+    def test_a_varietys_file_counts_for_its_language(self):
+        one = self.fresh()
+        self.put(os.path.join(self.root, "lib/lang/xx.vv.lookup.json"), "one")
+        self.assertNotEqual(one, self.fresh())
+        self.assertEqual(self.S.digest("xx"), self.S.digest("xx.vv"))
+
+    def test_the_stamp_holds_the_texts_language_and_the_learners(self):
+        for code in ("fa", "it"):
+            p = os.path.join(self.root, "lib/lang/%s.lookup.json" % code)
+            self.put(p, "one", code=code)
+            self.S.begin()
+            one = LX.sources_stamp("fa", "it")
+            self.put(p, "two", code=code)
+            self.S.begin()
+            self.assertNotEqual(one, LX.sources_stamp("fa", "it"), code)
+
+    def test_a_file_edited_while_parseh_runs_is_compiled_again_at_the_next_start(self):
+        # the modules hold the old file until the next start, so what is compiled now is compiled by the old rules:
+        # it must not carry the stamp the next start will ask for
+        p = os.path.join(self.root, "lib/lang/xx.grammar.json")
+        self.put(p, "one")
+        asked = self.fresh()                        # asked for before the edit: kept for the run
+        self.put(p, "another")
+        self.assertEqual(asked, self.S.digest("xx"))
+        self.assertNotEqual(asked, self.fresh())
+        self.put(p, "one")
+        self.S.begin()
+        self.put(p, "another")                      # edited before the digest was first asked for
+        meanwhile = self.S.digest("xx")
+        self.assertNotIn(meanwhile, (asked, self.fresh()))
 
 
 class TheBilingualDictionaryIsNamed(unittest.TestCase):

@@ -143,7 +143,7 @@ def free_memory():
     return None
 
 
-# THE MAC CHECK'S SWITCH (a0.8.4, TODOs/PROMPT-a0.8.4-translator-refusal-in-the-reader.md 3.3): while a file of
+# THE MAC CHECK'S SWITCH (a0.8.4): while a file of
 # this name is in Parseh's mt/ folder, the memory rule says in the log what it would have refused, and loads the
 # model all the same.  For the owner's one check on macOS (is vm_stat's count too low where the system would make
 # room?), made by hand in the folder; never offered on a page, and nothing in Parseh makes it.  Removed, the rule is

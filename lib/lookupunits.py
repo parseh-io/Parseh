@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
-"""THE DICTIONARY PANEL READS UNITS (a0.8.7, second round: TODOs/PROMPT-a0.8.7-panel-units.md).
+"""THE DICTIONARY PANEL READS UNITS (a0.8.7, second round).
 
 The readers' look-up door (serve.py _lookup_answer: a book's __lookup, the player's /youtube/api/lookup, the Words
 door's /words/api/dict) answers one row per word of the chunk it was sent: lookup.look_up, then lookup.in_context
@@ -37,12 +37,12 @@ import unicodedata
 import languages
 import lookup
 
-ON = True                    # B: the units in the panel (measured: TODOs/a0.8.7-pages/panel-units/)
+ON = True                    # B: the units in the panel (measured)
 WHOLE = True                 # A: every word of the text its row, a word written twice once
 # THE LEMMA REORDER, per language: a one-word unit's lemma put first only where two blind readers found it better
-# (TODOs/a0.8.7-pages/panel-units/read/: fa 2.5 : 0.5, hi 9.25 : 2.75; read2/: ca 8 : 1, fr 6 : 0, en 6 : 0, zh 9.75 :
-# 2.25; read3/: es 24.75 : 5.25 on 30 more rows; ja 16 : 14 on 30 more, it 6 : 4, ar 6 : 4, tr 3 : 2, de 3 : 3 are near a coin
-# until the units lane's mends are in: the worse rows are TODOs/a0.8.7-pages/panel-units/worse-lemma-rows.md).
+# (fa 2.5 : 0.5, hi 9.25 : 2.75; a second read: ca 8 : 1, fr 6 : 0, en 6 : 0, zh 9.75 :
+# 2.25; a third: es 24.75 : 5.25 on 30 more rows; ja 16 : 14 on 30 more, it 6 : 4, ar 6 : 4, tr 3 : 2, de 3 : 3 are near a coin
+# until the units lane's mends are in).
 # A language joins on its own read.  The compounds are added in every language.
 LEMMA_FIRST = {"fa", "hi", "ca", "fr", "en", "zh", "es"}
 
@@ -51,7 +51,7 @@ LEMMA_FIRST = {"fa", "hi", "ca", "fr", "en", "zh", "es"}
 # SURFACE on, such a unit is taken where the sentence writes it as the entry does: its pieces side by side, as many
 # written words as the headword, no placeholder in the headword (zu etwas kommen, full of oneself), the entry's
 # first sense not a form or a pointer (see full, of), and not grammar words alone (de l').  Each refusal is counted.
-# Per language, on two blind readers (TODOs/a0.8.7-pages/panel-units/read4/): fa 24.25 : 6.75 on 31 rows.  es 6 : 16,
+# Per language, on two blind readers: fa 24.25 : 6.75 on 31 rows.  es 6 : 16,
 # fr 2.75 : 5.25, en 5 : 8 lose (a phrase led or closed by a grammar word read on a lemma: «de suyo» on «de su»,
 # «histoire de» on «histoire du»); it, hi, ar, ca, de had 2 to 4 rows each, too few to decide.
 SURFACE = {"fa"}

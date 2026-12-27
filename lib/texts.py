@@ -454,7 +454,12 @@ def here(code, gloss, variety=None):
 def better(code, gloss, record, variety=None, now=None):
     """Why this install could now gloss a stored sentence better than it was glossed (docs/texts.md "Gloss again")
     -> the reasons in words, or [] for none: a person's gloss, a sentence not glossed yet, or a pair this install
-    cannot gloss has none.  `now` is here()'s answer, where the caller asked it once for many records."""
+    cannot gloss has none.  `now` is here()'s answer, where the caller asked it once for many records.  A device in the
+    app mode glosses nothing itself, and its dictionaries are not the computer's that glossed: it said "the
+    dictionaries changed" of a gloss a computer had made a second before (driven 2026-12-26)."""
+    import appmode
+    if appmode.on():
+        return []
     rec = record or {}
     if not rec.get("chunks") or rec.get("by") == "person" or _reviewed_any(rec):
         return []

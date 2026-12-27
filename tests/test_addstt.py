@@ -455,6 +455,10 @@ root = os.environ["ADDSTT_ROOT"]
 sys.path[:0] = [os.path.join(root, "lib"), os.path.join(root, "youtube", "lib")]
 import getstt
 getstt.STT_DIR = os.environ["ADDSTT_EMPTY"]          # nothing installed, whatever this machine has
+# a YouTube video's title comes from YouTube's oEmbed when it is added (ytpages.api_prepare): a test's server asks
+# no outside service, so it answers as YouTube unreachable would (the in-process tests stand oembed in the same way)
+import ytpages
+ytpages.oembed_why = lambda vid: ({}, "offline")
 sys.argv = ["serve.py", "--http", "--local", sys.argv[1]]
 runpy.run_path("serve.py", run_name="__main__")
 """

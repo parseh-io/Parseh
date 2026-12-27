@@ -17,7 +17,8 @@ import glosscorpus      # noqa: E402
 import glosscount       # noqa: E402
 import tasks            # noqa: E402
 # its tasks in a folder of its own for the whole module, so tearDown's restore never points the checkout's config/tasks/
-tasks.STORE = os.path.join(tempfile.mkdtemp(prefix="parseh-tasks-"), "tasks")
+import modtemp                     # noqa: E402  its own stores, removed when it ends
+tasks.STORE = os.path.join(modtemp.folder("parseh-tasks-"), "tasks")
 
 
 def wait(tid, states=("done", "stopped", "failed"), secs=20):
@@ -33,6 +34,7 @@ def wait(tid, states=("done", "stopped", "failed"), secs=20):
 class Count(unittest.TestCase):
     def setUp(self):
         self.td = tempfile.mkdtemp(dir=os.environ.get("TMPDIR"))
+        self.addCleanup(__import__("shutil").rmtree, self.td, True)
         self.old = (tasks.STORE, glosscorpus.CORPUS_DIR, glosscorpus.LEXICON_DIR, glosscorpus.compile)
         tasks.STORE = os.path.join(self.td, "tasks")
         glosscorpus.CORPUS_DIR = os.path.join(self.td, "corpus")
@@ -168,6 +170,18 @@ class Routes(unittest.TestCase):
         self.assertEqual(said[1][0], 200)
         self.assertTrue(said[1][1]["count"]["device"])
         self.assertFalse(said[1][1]["count"]["can"])
+
+    def test_why_no_computer_can_take_it_says_what_to_do(self):
+        # the app's row said "No paired computer that accepts jobs has sentences for this pair." whatever was missing
+        import syncjobs
+        self.assertEqual(syncjobs.why_nobody("On %s none.", [])["why"], "pair")
+        got = syncjobs.why_nobody("On %s none.", [{"name": "Desk", "accepts": False, "can": False}])
+        self.assertEqual(got["why"], "accept")
+        self.assertIn("Desk does not accept jobs", got["say"])
+        self.assertEqual(syncjobs.why_nobody("On %s none.", [
+            {"name": "Desk", "accepts": True, "can": False}, {"name": "Lap", "accepts": False, "can": False}]),
+            {"why": "lacks", "say": "On Desk none."})
+        self.assertEqual(syncjobs.why_nobody("On %s none.", [{"name": "Desk", "can": None}])["why"], "away")
 
     def test_the_table_gates_the_count_not_the_read(self):
         import settingspage

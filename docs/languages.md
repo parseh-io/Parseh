@@ -1240,6 +1240,11 @@ therefore reach every LLM that glosses in it, and only the part it needs.
 
 One command, and the two pieces of prose it cannot write.
 
+**What to do after that command, step by step, is [Language data](language-data/README.md)**: a page for each kind of
+file a language may have (chunking, look-up, grammar tables, verbs, sound…), saying what the file is, how the
+existing ones were made and where they stopped, how to make one for a new language, how to enlarge one, and which languages have
+it. This section is the command and the design behind it.
+
 ```sh
 python3 lib/newlang.py                 # what it needs, and the languages there are
 python3 lib/newlang.py --check         # every entry validated, every file it needs present
@@ -1317,9 +1322,9 @@ it now names the recipe, the hand table, the command line that tries one
 and the fixture file. For a language with marks to strip it also names
 **`vb_video_bare`**, which goes in the row by hand — there is no flag — for
 a language whose videos are written without the marks its dictionary keeps
-(§3). The other files a language may have beside its `.tex` —
-`<code>.lookup.json`, `<code>.ipa.json`, `<code>.chunk.json` — are read only
-where they exist (§12), and a language starts without them.
+(§3). The other files a language may have beside its `.tex` are read only
+where they exist, and a language starts without them: [Language data](language-data/README.md) lists every kind, in the
+order worth making them.
 
 Then `python3 lib/newlang.py --check` (non-zero when anything is missing; it
 walks every language of both halves, not only the new one, marks the ones
@@ -1345,7 +1350,10 @@ shows for a dictionary, a corpus and a model, and `macros`, what each gloss
 button writes), `compounds` (`"parts"` where a compound is glossed as a
 whole with its parts, else a light verb), `noun_capitals` (true where every
 noun is written with a capital, German's: the Words door's pack then takes no
-such word for a name, and tells Macht from macht sentence by sentence), `like`
+such word for a name, and tells Macht from macht sentence by sentence),
+`verb_phrase` (where the verb stands in a phrase in its dictionary form and how
+that form ends: lib/glossverbphrase.py glosses such a phrase as one, or marks
+it as doubtful where nothing here knows it; leave it out where the form is a finite one), `like`
 (the related language it was started from). The pages learn a language's name from `/lib/langs.css`
 (`--tl-name`, beside `--tl-dir`). Two tables of the browser stay, FROZEN at
 the eleven of a0.6.0 because readers built before the record carried the
@@ -2899,7 +2907,7 @@ the same thing.
      `translators.RELIABILITY_UNKNOWN`, which claims nothing of how often it
      is wrong. Say only what is known: the first translator's "often
      wrong" is the Words evaluation's figure for the models of 2026-12 (about
-     one reading in three misleads, `TODOs/words-evaluation/`, warning 24);
+     one reading in three misleads);
      a translator nobody measured says that a machine made the line and that
      no person checked it, and nothing about measuring (the owner, 2026-12-11:
      "remove the "and Parseh has not measured how often is wrong" as well as
@@ -3091,8 +3099,8 @@ the same thing.
   synthetic archive and checks the mutual-first-sense rule on its own, and
   runs `lib/mt.js`'s `stem` under deno against `getsyn.stem` on its words).
 
-  **A SHORT WORD KEEPS ITS e** (decided with the owner, 2026-12-11, W1 of
-  `TODOs/phase2/QUESTIONS-for-owner.md`: "mend it in a0.8.3"). The stem took
+  **A SHORT WORD KEEPS ITS e** (decided with the owner, 2026-12-11, his words:
+  "mend it in a0.8.3"). The stem took
   the e off every word longer than three letters, so care, caring, cares and
   cared were `car`, filed with car and cars (dare/dar, share/shar,
   scare/scar, bare/bar, fare/far, hate/hat, note/not, the same). Now, as in

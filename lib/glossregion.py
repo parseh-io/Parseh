@@ -715,7 +715,21 @@ def _about(ctx, counts):
                       "is" if ctx["folded"] == 1 else "are",
                       "is" if ctx["folded"] == 1 else "are",
                       "it" if ctx["folded"] == 1 else "them"))
+    names = _names(ctx)
+    if names:
+        out += [""] + names
     return "\n".join(out)
+
+
+def _names(ctx):
+    """THE BOOK'S OR THE VIDEO'S NAMES (a0.8.7), as Parseh's own glossing keeps
+    them in glossing.json: the block lib/glossjob.py names_block writes, [] where it keeps none."""
+    try:
+        import glossjob
+        kept = glossjob.read_record(ctx["dir"]).get("names")
+        return glossjob.names_block(glossjob._names_current(kept), ctx["surface"], ctx["G"].name) if kept else []
+    except Exception:                                   # noqa: BLE001 -- the names help the request, never stop it
+        return []
 
 
 def substitutions(ctx, mode):

@@ -35,6 +35,7 @@ OWN_FOLDERS = {
     "test_guide_published.py": "GUIDE",         # html-guide/
     "test_project.py": "html-guide",            # html-guide/build.py, imported in a method
     "test_licences.py": "html-guide",
+    "test_language_data_docs.py": "'langdata'",  # tools/langdata/tables.py, the pages' tables
     "test_browser_lint.py": "HERE / 'lib'",     # tests/lib/ (browserlint.py, the browser lane's), not the product's lib
 }
 

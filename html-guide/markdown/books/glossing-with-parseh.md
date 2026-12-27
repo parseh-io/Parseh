@@ -61,6 +61,10 @@ and the two checkboxes mean the same
 ([The two checkboxes](glossing-with-an-llm.md#the-two-checkboxes)): with
 neither ticked it fills only the chunks nobody has glossed.
 
+In the app the sheet is **Gloss a stretch** in the ⚙'s first theme, beside
+**Names**, where a paired computer can gloss the language: its button is
+**send to a computer…**, and the same stretch sent twice is one job.
+
 ![The sheet gloss a stretch on Parseh itself: a stretch of 16 subparagraphs picked, re-gloss ticked, the sentence that says what Parseh has for Persian → English with links to Reading help, Linguistic analysis and Models, and the estimate “About a minute for 16 sentences on this computer”](shots/glossing-parseh-sheet.png)
 
 **How long, before it starts.** Once a stretch is picked, the sheet says
@@ -70,7 +74,9 @@ It finds out by glossing the stretch's first sentences and writing nothing,
 so the first time it takes a few seconds (*Timing the first sentences on
 this computer…*), and the next stretch is said at once, from how the last
 one went. A writing model makes it much slower; the time is this computer's
-own, never a fixed figure.
+own, never a fixed figure. Where everything in the stretch is glossed
+already, it says that nothing needs glossing, and **gloss with Parseh**
+waits until you tick **re-gloss** or pick another stretch.
 
 ## The job
 
@@ -98,8 +104,9 @@ never written with a chunk left out.
 
 **A re-gloss asks first.** With **re-gloss what is already glossed** ticked,
 it glosses the whole stretch first and writes nothing; then it says how many
-glosses it would replace, and **Replace N glosses** writes them. Stopped
-before that, nothing has been replaced.
+glosses it would replace, and **Replace N glosses** writes them; **keep
+the old glosses** throws the new ones away. Stopped before that, nothing
+has been replaced.
 
 **What it writes is not marked differently.** Its glosses are glosses like
 any others, in the same fields. The book keeps, out of sight, which way and
@@ -122,6 +129,35 @@ says what the pair is missing. For a pair whose quality was measured best
 from the dictionaries alone, it says that Parseh records no doubt for this
 pair yet. Either way a gloss without a mark is not one Parseh is sure of.
 The review is done on the computer Parseh runs on.
+
+## The names of a book
+
+A name is glossed as a name, never as an ordinary word: سارا is Sara, not
+a word looked up in the dictionary. **Parseh keeps its own list of the
+names it meets** while glossing a book, and glosses each of them the same
+way across the whole book, on every computer and device that has it.
+
+**names** in the reader's header, or **Names** in the ⚙'s first theme on a
+phone and in the app, opens that list. Each name is shown as the text
+writes it, with how a gloss shows it and where it was first met: the link
+goes to that passage in the reader.
+
+- **Add a name.** Type it as the text writes it, and how a gloss should show it, or leave that empty for its own sound. Do it before glossing, so the book is glossed with it from the start, or after.
+- **Correct how it is shown.** Changes the spelling a gloss uses for that name.
+- **Not a name.** The word is glossed as an ordinary word from the next glossing on, and Parseh does not put it back on the list. It stays under **Taken off**, with **Put it back as a name**.
+
+**A change never rewrites a gloss already made.** The page says how many
+glossed passages hold the word and offers **Gloss those passages again**:
+it says how long that takes first, glosses those passages alone, and asks
+before it replaces anything (**Replace N glosses**), as a re-gloss does.
+
+**On another device** the list is changed the same way, and the change
+reaches your other installs by sync with the book. A device glosses nothing
+itself: to gloss those passages again there, open the book and send them to
+a computer from **gloss a stretch**. If the list was changed on two devices
+while they could not reach each other, the newer change wins for the whole
+book; the other device keeps its own version for a day, under **Settings →
+Devices → Settled by sync**, where it can be put back.
 
 ## When a book is added
 

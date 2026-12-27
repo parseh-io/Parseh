@@ -936,7 +936,7 @@ class Checkers(Scratch):
         both ways the add page offers: one chunk a sentence, and by phrase --
         where a chunk ends inside its sentence, at a seam an ezafe could be
         missing from once it is glossed."""
-        for bj in sorted(glob.glob(os.path.join(FIX, "books", "*", "*", "book.json"))):
+        for bj in sorted(glob.glob(os.path.join(FIX, "books", "*", "mini-*", "book.json"))):   # each language's own
             rel = os.path.relpath(os.path.dirname(bj), os.path.join(FIX, "books"))
             with io.open(bj, encoding="utf-8") as f:
                 code = json.load(f)["language"]

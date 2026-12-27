@@ -37,6 +37,7 @@
     "duration_units": ["ثانیه", "دقیقه", "ساعت"],
     "chapter_words": ["فصل"],
     "new_lookup": false,
+    "verb_phrase": {"verb": "last", "ends": "(?:دن|تن)$", "carrier": "برای {}"},
     "analysis": {"morphology": "udpipe", "syntax": "udpipe"},
     "_own_dicts": "THE DICTIONARY IN ITS OWN LANGUAGE (a0.8.7, lib/owndict.py): the language's words explained in the language, the inventory of senses, idioms and compound verbs the glossing chooses from; fetched on Settings > Reading help, kept as dict/<code>.own.<key>.db. More than one source per language may be declared. `format` kaikki-native (a ready extract of the edition, not pinned: kaikki rebuilds it weekly) or wikimedia-dump (the edition's dump, pinned by `revision`, `size`, `sha256`, read by lib/wikiparse.py with `recipe`); `example` is [a headword, one of its senses] as the row shows it; `credit` is the licences page's entry.",
     "own_dicts": [
@@ -187,6 +188,8 @@
     "duration_units": ["secondo", "secondi", "minuto", "minuti", "ora", "ore"],
     "chapter_words": ["capitolo"],
     "new_lookup": true,
+    "verb_phrase": {"verb": "first", "ends": "(?:are|ere|ire|rre)(?:si)?$"},
+    "new_lookup_panel": false,
     "analysis": {"morphology": "udpipe", "syntax": "udpipe"},
     "_own_dicts": "THE DICTIONARY IN ITS OWN LANGUAGE (a0.8.7, lib/owndict.py): the language's words explained in the language, the inventory of senses, idioms and compound verbs the glossing chooses from; fetched on Settings > Reading help, kept as dict/<code>.own.<key>.db. More than one source per language may be declared. `format` kaikki-native (a ready extract of the edition, not pinned: kaikki rebuilds it weekly) or wikimedia-dump (the edition's dump, pinned by `revision`, `size`, `sha256`, read by lib/wikiparse.py with `recipe`); `example` is [a headword, one of its senses] as the row shows it; `credit` is the licences page's entry.",
     "own_dicts": [
@@ -343,6 +346,8 @@
       "chapitre"
     ],
     "new_lookup": true,
+    "verb_phrase": {"verb": "first", "ends": "(?:er|ir|re|oir)$"},
+    "new_lookup_panel": false,
     "analysis": {"morphology": "udpipe", "syntax": "udpipe"},
     "own_dicts": [
       {"key": "wiktionary", "name": "French Wiktionary",
@@ -444,6 +449,8 @@
     "compounds": "parts",
     "noun_capitals": true,
     "new_lookup": true,
+    "verb_phrase": {"verb": "last", "same_as_finite": true, "ends": "n$"},
+    "new_lookup_panel": false,
     "analysis": {"morphology": "udpipe", "syntax": "udpipe"},
     "own_dicts": [
       {"key": "wiktionary", "name": "German Wiktionary",
@@ -540,6 +547,8 @@
       "bölüm"
     ],
     "new_lookup": "with analyzer",
+    "verb_phrase": {"verb": "last", "ends": "m[ae]k$", "carrier": "{} için"},
+    "new_lookup_panel": false,
     "analysis": {"morphology": "starlang", "syntax": "udpipe"},
     "_own_dicts": "THE DICTIONARY IN ITS OWN LANGUAGE (a0.8.7, lib/owndict.py): the language's words explained in the language, the inventory of senses, idioms and compound verbs the glossing chooses from; fetched on Settings > Reading help, kept as dict/<code>.own.<key>.db. More than one source per language may be declared. `format` kaikki-native (a ready extract of the edition, not pinned: kaikki rebuilds it weekly) or wikimedia-dump (the edition's dump, pinned by `revision`, `size`, `sha256`, read by lib/wikiparse.py with `recipe`); `example` is [a headword, one of its senses] as the row shows it; `credit` is the licences page's entry.",
     "own_dicts": [
@@ -652,6 +661,7 @@
       "chapter"
     ],
     "new_lookup": false,
+    "verb_phrase": {"verb": "first", "mark": ["to"], "lead": ["in order"]},
     "analysis": {"morphology": "udpipe", "syntax": "udpipe"},
     "examples": {
       "dict": ["bank", "", "noun", ["an institution that keeps money", "the land along a river"]],
@@ -746,6 +756,7 @@
       "भाग"
     ],
     "new_lookup": false,
+    "verb_phrase": {"verb": "last", "ends": "ना$"},
     "analysis": {"morphology": "udpipe", "syntax": "udpipe"},
     "own_dicts": [
       {"key": "wiktionary", "name": "Hindi Wiktionary",
@@ -839,6 +850,7 @@
     "duration_units": ["segundo", "segundos", "minuto", "minutos", "hora", "horas"],
     "chapter_words": ["capítulo"],
     "new_lookup": false,
+    "verb_phrase": {"verb": "first", "ends": "(?:ar|er|ir)(?:se)?$"},
     "analysis": {"morphology": "udpipe", "syntax": "udpipe"},
     "own_dicts": [
       {"key": "wiktionary", "name": "Spanish Wiktionary",
@@ -972,7 +984,7 @@
        "kept": 59645952,
        "example": ["想", "思索、思考。如：「想辦法」、「想不出所以然」。元．馬致遠〈夜行船．酒病花愁何日徹套．離亭宴煞〉：「煮酒燒紅葉，想人生有限杯，渾幾個重陽節。」"],
        "credit": {"by": "中華民國教育部（Ministry of Education, R.O.C.）。《重編國語辭典修訂本》（版本編號：2015_20260929）網址：http://dict.revised.moe.edu.tw/", "home": "http://dict.revised.moe.edu.tw/", "licence": "CC BY-ND 3.0 TW",
-                  "note": "The licence: 創用 CC－姓名標示－禁止改作 臺灣 3.0 版授權條款 (Creative Commons Attribution-NoDerivs 3.0 Taiwan, http://creativecommons.org/licenses/by-nd/3.0/tw/legalcode). The Ministry's terms of use (《重編國語辭典修訂本》公眾授權使用說明) say: 「使用者對於《重編國語辭典修訂本》個別條目的詞目、部首、筆畫、字形、音讀及釋義等內容不得為任何修改，或轉為簡化字。」 (A user may make no change to an entry's headword, radical, strokes, glyph, reading or definition, nor convert it to simplified characters.) And: 「使用者利用教育部公眾授權之《重編國語辭典修訂本》資料與素材，無論再散布與否，都必須完整保留本使用說明，並確認資料版本訊息」 (Whoever uses the data, whether they redistribute it or not, must keep these terms of use whole and state the version of the data.) The terms of use: https://language.moe.gov.tw/001/Upload/Files/site_content/M0001/respub/reviseddict_10312.pdf Parseh fetches the file from the Ministry on each computer, stores and shows each entry as written, in traditional characters, and finds it from simplified through the query's spellings only; nothing of it is carried out of the computer, and where a pack or an export ever does, it carries the whole entry with this credit or nothing (owndict.whole_only)."}}
+                  "note": "The licence: 創用 CC－姓名標示－禁止改作 臺灣 3.0 版授權條款 (Creative Commons Attribution-NoDerivs 3.0 Taiwan, http://creativecommons.org/licenses/by-nd/3.0/tw/legalcode). The Ministry's terms of use (《重編國語辭典修訂本》公眾授權使用說明) say: 「使用者對於《重編國語辭典修訂本》個別條目的詞目、部首、筆畫、字形、音讀及釋義等內容不得為任何修改，或轉為簡化字。」 (A user may make no change to an entry's headword, radical, strokes, glyph, reading or definition, nor convert it to simplified characters.) And: 「使用者利用教育部公眾授權之《重編國語辭典修訂本》資料與素材，無論再散布與否，都必須完整保留本使用說明，並確認資料版本訊息」 (Whoever uses the data, whether they redistribute it or not, must keep these terms of use whole and state the version of the data.) The terms of use: https://language.moe.gov.tw/001/Upload/Files/site_content/M0001/respub/reviseddict_10312.pdf Parseh fetches the file from the Ministry, or copies it whole from a paired computer when asked to, stores and shows each entry as written, in traditional characters, and finds it from simplified through the query's spellings only; a pack or an export that ever carries an entry carries it whole, with this credit, or not at all (owndict.whole_only)."}}
     ],
     "examples": {
       "dict": ["书", "shū", "noun", ["book", "letter, document"]],
@@ -1064,6 +1076,8 @@
     ],
     "like": "es",
     "new_lookup": true,
+    "verb_phrase": {"verb": "first", "ends": "(?:ar|er|re|ir)$"},
+    "new_lookup_panel": false,
     "analysis": {
       "morphology": "udpipe",
       "syntax": "udpipe"

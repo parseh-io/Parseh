@@ -33,6 +33,7 @@ if HERE not in sys.path:
 import glossline                                                # noqa: E402
 import pivotrank                                                # noqa: E402
 import languages                                                # noqa: E402
+import langstamp                                                # noqa: E402
 
 LEXICON_DIR = os.environ.get("PARSEH_LEXICON_DIR") or os.path.join(ROOT, "lexicon")   # a launcher's copy points it (docs/glossing.md)
 # RAISE IT when the shape changes so that the Parseh before would read a lexicon wrong.
@@ -230,23 +231,6 @@ def _code_digest():
     return h.hexdigest()[:16]
 
 
-def _lookup_rules_digest(code):
-    """A digest of lib/lang/<code>.lookup.json and its varieties' (<code>.<variety>.lookup.json), the rules
-    lookup.headwords reads a word by: "" where the language has none."""
-    import glob, hashlib, lookup
-    base = languages.get_or_default(code).code.split(".")[0]
-    files = sorted(glob.glob(os.path.join(lookup.LANG_DIR, "%s.lookup.json" % base)) +
-                   glob.glob(os.path.join(lookup.LANG_DIR, "%s.*.lookup.json" % base)))
-    if not files:
-        return ""
-    h = hashlib.sha1()
-    for f in files:
-        h.update(os.path.basename(f).encode() + b"\0")
-        with open(f, "rb") as fh:
-            h.update(fh.read() + b"\0")
-    return h.hexdigest()[:16]
-
-
 def sources_stamp(code, gloss):
     """What a word is compiled from, as one string: a word compiled from other files (a dictionary rebuilt, a pack
     made, an own dictionary added) or under other RULES is compiled again when next asked."""
@@ -261,9 +245,9 @@ def sources_stamp(code, gloss):
             parts.append("own:%s=%s" % (k, _stamp(owndict.path_for(k))))
     except ImportError:
         pass
-    marks = _lookup_rules_digest(code)      # units 05b4d46d: the text's marks headwords() tries off are lookup's data
-    if marks:
-        parts.append("lookup=" + marks)
+    # the language's own data files, the text's and the learner's (lib/langstamp.py: grammar words, lookup rules,
+    # letters, pointers ...), without their notes: a file improved compiles that language's words again
+    parts.append("data=%s,%s" % (langstamp.digest(code), langstamp.digest(languages.gloss_or_default(gloss).code)))
     pk = _pack_path(code, gloss)
     parts.append("pack=" + (_stamp(pk) if pk else ""))
     try:
@@ -936,7 +920,7 @@ def _compile(code, gloss, text):
     pk = _pack_path(code, gloss)
     if pk:
         import glossunits
-        gram = glossunits.grammar_words(L.code)
+        gram = glossunits.grammar_words(L.key)
         try:
             p = sqlite3.connect("file:%s?mode=ro" % pk, uri=True)
             meaning = {(r[0]): (r[1], r[2]) for r in p.execute(

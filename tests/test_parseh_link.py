@@ -178,6 +178,22 @@ class TheDictionaryTab(unittest.TestCase):
         look = p[p.index("kind === 'lookup'"):]
         self.assertLess(look.index("pressed()"), look.index("postMessage"), "the press is asked before anything is sent")
 
+    def test_an_install_or_update_without_the_dictionary_site_opens_the_access_page(self):
+        """0.8.7.1: updated from 0.8.3 by Firefox, the extension had dehkhoda.ut.ac.ir listed and not granted, and
+        its own page did not open (driven 2026-12-26: signed 0.8.3 then the signed 0.8.7 in Firefox 162).  At an
+        install or an update the extension's page opens where any of its sites is missing, the dictionary's
+        too; at a browser's start only YouTube's and Parseh's, so a dictionary site taken back on purpose is
+        not asked for at every start (the door says it)."""
+        bg = read("background.js")
+        body = bg[bg.index("function checkAccess"):]
+        body = body[:body.index("})();")]
+        self.assertRegex(body, r"onInstalled\.addListener\(function \(\) \{ checkAccess\(ALL_ORIGINS\.concat\(DICT_ORIGINS\)\); \}\)",
+                         "an install or an update asks for every site, the dictionary's too")
+        self.assertRegex(body, r"onStartup\.addListener\(function \(\) \{ checkAccess\(ALL_ORIGINS\); \}\)",
+                         "a start asks only for YouTube's and Parseh's")
+        self.assertIn("function checkAccess(origins)", body)
+        self.assertIn("access(origins)", body)
+
     def test_the_door_is_told_what_the_extension_reads(self):
         p = code("parseh.js")
         self.assertIn("dict:", p, "the hello says which dictionary sites it reads")

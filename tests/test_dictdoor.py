@@ -226,3 +226,16 @@ class TheDoorUnderTheNewLookup(unittest.TestCase):
 
     def test_the_ways_under_the_established_lookup(self):
         self.assertEqual([e["headword"] for e in self.search(False)["entries"]], ["دست"])
+
+    def test_of_several_lemmas_the_commoner_first(self):
+        # the UI review: می‌روم showed رُفتن (to sweep) before رفتن (to go); under both lookups, in the page's answer
+        import owndict
+        import resolve
+        two = [{"id": "fa.wiktionary:%d" % n, "headword": h, "source": "fa.wiktionary", "pos": "verb", "via": "form",
+                "senses": []} for n, h in ((1, "رُفْتَن"), (2, "رفتن"))]
+        for new in (False, True):
+            with resolve.reader("fa", new), mock.patch.object(owndict, "entries", lambda *a, **k: list(two)), \
+                    mock.patch.object(resolve, "witnesses", lambda c, w: ([], ["رفتن"])), \
+                    mock.patch.object(resolve, "_sounds", lambda c, h: ["raftan", "ruftan"]):
+                r = dictdoor.search("fa", "می‌روم")
+            self.assertEqual([e["headword"] for e in r["entries"]], ["رفتن", "رُفْتَن"])

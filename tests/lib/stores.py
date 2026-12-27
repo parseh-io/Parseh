@@ -17,6 +17,9 @@ program has: serve.py imports some of them only when a request needs them
 (lib/glossjob.py, whose config/glosspace.json leaked so in a0.8.7's release
 run), and a module imported after this call would read the checkout's path.
 PARSEH_LEXICON_DIR is set too, for a child process the server starts.
+
+A unit module that serves in its own process (tests/test_settings_risk.py) calls put_back() when it is done, so the
+modules it shares a process with in a plain run find the stores where they were.
 """
 import importlib
 import os
@@ -47,6 +50,22 @@ def _under(value, root):
     return best
 
 
+_BEFORE = []                            # (module, NAME, the value before point()), in the order they were set
+
+
+def put_back():
+    """Every store point() moved, where it was before; PARSEH_LEXICON_DIR as it was."""
+    while _BEFORE:
+        mod, name, old = _BEFORE.pop()
+        if mod is os.environ:
+            if old is None:
+                os.environ.pop(name, None)
+            else:
+                os.environ[name] = old
+        else:
+            setattr(mod, name, old)
+
+
 def point(tmp, root=ROOT):
     """Point every store at `tmp` -> {"module.NAME": new path}; a module this checkout cannot import is left out."""
     import test_harness_stores
@@ -69,8 +88,10 @@ def point(tmp, root=ROOT):
         if rel is None or rel == ".." or rel.startswith(".." + os.sep):
             continue                    # already outside the checkout
         new = tmp / rel
+        _BEFORE.append((mod, name, old))
         setattr(mod, name, new if isinstance(old, Path) else str(new))
         done["%s.%s" % (module, name)] = str(new)
     lexicon = done.get("glosslexicon.LEXICON_DIR") or os.environ.get("PARSEH_LEXICON_DIR") or str(tmp / "lexicon")
+    _BEFORE.append((os.environ, "PARSEH_LEXICON_DIR", os.environ.get("PARSEH_LEXICON_DIR")))
     os.environ["PARSEH_LEXICON_DIR"] = lexicon
     return done

@@ -95,6 +95,8 @@ HARNESSES = {
     "words_guess_harness.py": "words_harness.py",
     "words_otherlines_harness.py": "words_harness.py",
     "words_sounds_harness.py": "words_harness.py",
+    # a0.8.7: the words the written entries brought, on the pages (its pack built in the tree words_harness points)
+    "words_written_harness.py": "words_harness.py",
     # a0.8.0 6.8: the outside collections' fake server and a Spanish-English tree (tests/words_outside.mjs)
     "outside_harness.py": "cardkit_harness.py",
     "decks_harness.py": "redirects",
@@ -413,6 +415,13 @@ class TheCheckItself(unittest.TestCase):
         })
         self.assertEqual(stores_of(lib), {("alpha", "STORE"), ("beta", "CONFIG"), ("zeta", "STORE")})
 
+    def test_a_store_that_follows_another_by_default_is_none_and_a_path_put_back_is_found(self):
+        # glossjob.PACE_STORE since 46a2fe13: None, "beside prefs.STORE"; nothing to point. Someone who gives it its
+        # checkout path again makes it a store of config/, asked of every harness at once
+        self.assertEqual(stores_of(self.lib({"pace.py": 'PACE_STORE = None\n'})), set())
+        self.assertEqual(stores_of(self.lib({"pace.py": 'import os\nPACE_STORE = os.path.join(ROOT, "config", "glosspace.json")\n'})),
+                         {("pace", "PACE_STORE")})
+
     def test_a_copy_of_a_store_under_another_name_is_one_more_to_point(self):
         lib = self.lib({
             "alpha.py": 'import os\nSTORE = os.path.join(ROOT, "config", "alpha.json")\n',
@@ -483,19 +492,23 @@ def serve_it(tmp):
         with tempfile.TemporaryDirectory() as td:
             code = ("import sys, json, importlib; sys.path.insert(0, %r); import stores; done = stores.point(%r)\n"
                     "got = {k: str(getattr(importlib.import_module(k.split('.')[0]), k.split('.')[1])) for k in done}\n"
-                    "import os; print(json.dumps([got, os.environ['PARSEH_LEXICON_DIR']]))" % (str(TESTS / "lib"), td))
+                    "import glossjob; pace = glossjob._pace_file()\n"
+                    "import os; print(json.dumps([got, os.environ['PARSEH_LEXICON_DIR'], pace]))" % (str(TESTS / "lib"), td))
             # the child as a fresh program runs it, outside the runner's sandbox: there tests/sandboxsite has already
             # moved every store out of the checkout, and the helper rightly leaves a store that is already outside
             env = {k: v for k, v in __import__("os").environ.items()
                    if k not in ("PARSEH_LEXICON_DIR", "PARSEH_SANDBOX", "PARSEH_SANDBOX_TRACKED", "PYTHONPATH")}
             r = subprocess.run([sys.executable, "-c", code], cwd=str(ROOT), capture_output=True, text=True, env=env, timeout=120)
             self.assertEqual(r.returncode, 0, r.stderr)
-            got, lexicon = json.loads(r.stdout.strip().splitlines()[-1])
+            got, lexicon, pace = json.loads(r.stdout.strip().splitlines()[-1])
             wanted = {"%s.%s" % p for p in stores_of()}
             self.assertEqual(set(got), wanted, "every store found is pointed")
             for k, v in got.items():
                 self.assertTrue(v.startswith(td + "/"), "%s = %s, not in the tree" % (k, v))
-            self.assertEqual(got["glossjob.PACE_STORE"], td + "/config/glosspace.json")
+            # a file DERIVED from another store is where its root store is: since pages' 46a2fe13 the pace file lies
+            # beside prefs.STORE while glossjob.PACE_STORE is None (no store of its own then, and none to point); where
+            # it is assigned, it is a store like the others (found, pointed). Either way it is in the tree.
+            self.assertEqual(pace, td + "/config/glosspace.json")
             self.assertEqual(got["prefs.STORE"], td + "/config/prefs.json")
             self.assertEqual(lexicon, td + "/lexicon")
 

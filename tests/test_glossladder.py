@@ -34,6 +34,7 @@ class Ladder(unittest.TestCase):
         self.sent.start()
         self.addCleanup(self.sent.stop)
         tmp = tempfile.mkdtemp()
+        self.addCleanup(__import__("shutil").rmtree, tmp, True)
         self.store = mock.patch.object(glossjob, "PACE_STORE", os.path.join(tmp, "config", "glosspace.json"))
         self.store.start()
         self.addCleanup(self.store.stop)
@@ -66,6 +67,16 @@ class Ladder(unittest.TestCase):
         self.assertEqual(got["needs_size"], 40_000_000 + 9_000_000 + 50_000_000)
         self.assertEqual([c["level"] for c in got["choose"]], ["analyzer"], "the analyzer is chosen on its own page")
         self.assertFalse(got["complete"])
+
+    def test_a_translator_not_here_yet_says_its_size(self):
+        # nothing installed: the total said "417 MB in all, and 2 more whose size is asked" over rows of 540 MB and 1.5 GB
+        import translators
+        pid = "quickmt"
+        with mock.patch.object(translators, "rows", lambda *a, **k: []), \
+                mock.patch.object(glossladder, "_plan_size",
+                                  lambda kind, key: 540_000_000 if (kind, key) == ("model", "fa-en~quickmt") else None):
+            name, size = glossladder._translator_said("fa", "en", pid)
+        self.assertEqual((name, size), ("quickmt", 540_000_000))
 
     def test_a_variety_asks_its_own_dictionary_and_sentences(self):
         with mock.patch.object(glossjob, "installed", _installed([], can=False)):

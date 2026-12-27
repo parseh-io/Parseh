@@ -169,10 +169,11 @@ def _bilingual_sources(code):
 
 
 # THE WRITTEN DATABASE AS A DICTIONARY OF ITS OWN (lane written-use, the owner 2026-12-26: "words must use the
-# database ... it's additional dictionary entries no?"): for every language with a shipped data/written/<code>-en
-# file, one more source, format "written", key "written", compiled into this file's schema in memory by
+# database ... it's additional dictionary entries no?"): for every shipped data/written/<code>-<gloss> file, one more
+# source, format "written", key "written-<gloss>" (the file is the whole declaration: no list of languages), compiled into this file's schema in memory by
 # lib/writtensource.py and credited as what it is (data/written/source.json).  ONLY a caller that says written=True
-# gets it (sources, entries, units, starting, entry of its ids): the Dictionary door, the word panel and Vocabulary,
+# gets it -- written=True every file of the language, written="<gloss>" the file of that pair alone -- (sources,
+# entries, units, starting, entry of its ids): the Dictionary door, the word panel and Vocabulary,
 # the Words door's pack builder.  Every other caller -- the glossing engine above all -- sees the sources exactly as
 # before; the engine's own use of the file is lib/written.py's WRITTEN_ENTRIES, a separate switch, off.
 # within a call that asks for the written database's own part (entries, starting, units with written=True): every
@@ -181,29 +182,35 @@ _ONLY_WRITTEN = contextvars.ContextVar("owndict_only_written", default=False)
 
 
 @contextlib.contextmanager
-def _written_alone():
-    tok = _ONLY_WRITTEN.set(True)
+def _written_alone(written=True):
+    tok = _ONLY_WRITTEN.set(written or True)
     try:
         yield
     finally:
         _ONLY_WRITTEN.reset(tok)
 
 
-def _written_sources(code):
+def _written_sources(code, written=True):
+    """The written files' sources of `code`: every gloss's for True, the one pair's for a gloss code."""
     import writtensource
-    x = writtensource.source(code)
-    return [x] if x else []
+    return writtensource.sources_of(code, written if isinstance(written, str) else None)
 
 
 def _is_written(x):
     return (x or {}).get("format") == "written"
 
 
+def _written_name(name):
+    """Is a source key ("written-en") one of the written files'?"""
+    import writtensource
+    return writtensource.is_key(name)
+
+
 def _source_conn(code, x):
     """The connection of one source: the written one compiled in memory, any other its file's."""
     if _is_written(x):
         import writtensource
-        return writtensource.connection(code)
+        return writtensource.connection(code, x.get("gloss"))
     return _conn(path_for("%s.%s" % (code, x["key"])))
 
 
@@ -221,9 +228,9 @@ def _all(code, bilingual=None, written=None):
     if bilingual is None:
         bilingual = _WITH_BILINGUAL.get()
     if _ONLY_WRITTEN.get():
-        return _written_sources(code)
+        return _written_sources(code, _ONLY_WRITTEN.get())
     return _declared(code) + ([_BILINGUAL_OWN[code]] if code in _BILINGUAL_OWN else []) + \
-        (_bilingual_sources(code) if bilingual else []) + (_written_sources(code) if written else [])
+        (_bilingual_sources(code) if bilingual else []) + (_written_sources(code, written) if written else [])
 
 
 def fetched(code):
@@ -238,7 +245,7 @@ def sources(code, bilingual=False, written=False):
     declares of it ("key", "format", "revision", "credit", ...).  bilingual: the language's bilingual dictionary
     too, as the door shows it (_bilingual_sources); written: the written database too (_written_sources)."""
     out = []
-    for x in _all(code, True if bilingual else None, True if written else None):
+    for x in _all(code, True if bilingual else None, written or None):
         y = dict(x, id="%s.%s" % (code, x["key"]), licence=(x.get("credit") or {}).get("licence", ""),
                  url=x.get("url") or (x.get("credit") or {}).get("home", ""), pages=0, entries=0)
         y["yield"] = {}
@@ -264,7 +271,7 @@ def declared(key):
     """(the language's code, its source) for a page key "fa.wiktionary" -- or "fa", its first source -- or
     (code, None)."""
     code, _, name = (key or "").partition(".")
-    for x in _all(code, True if name.startswith("bilingual") else None, True if name == "written" else None):
+    for x in _all(code, True if name.startswith("bilingual") else None, True if _written_name(name) else None):
         if not name or x["key"] == name:
             return code, x
     return code, None
@@ -431,8 +438,11 @@ class Writer:
         f = fold(e["word"], self.code)
         if not f or not (e.get("senses") or e.get("lemma_only")):
             return None
-        eid = self.next_entry
-        self.next_entry += 1
+        if e.get("id"):                 # an id the source keeps whatever the file's order (lib/writtensource.py)
+            eid = int(e["id"])
+        else:
+            eid = self.next_entry
+            self.next_entry += 1
         kind = e.get("kind") or "word"
         self.c.execute("INSERT INTO entry VALUES (?,?,?,?,?,?,?,?,?)",
                        (eid, e["word"], f, e.get("pos") or "", kind, e.get("sound") or "", e.get("hint") or "",
@@ -616,6 +626,11 @@ def _no_gloss(gloss, word):
     return not rest or rest.casefold() == word.casefold()
 
 
+# A page's switches to the wiki software, left in kaikki's text (the Chinese edition's "__NOTITLECONVERT__", 1,894
+# definitions of 2026-12): no word of the dictionary's.  A blank to fill in ("_____") is not one.
+_WIKI_SWITCH = re.compile(r"__[A-Z]{3,}__")
+
+
 def _clean_word(w):
     """A synonym as the extract gives it, or "" where it is a piece of a sentence the extract cut at a comma
     ("(per es. palazzo d'abitazione", "industriale)")."""
@@ -656,7 +671,7 @@ def _kaikki_entry(o, code):
         gl = [g for g in (s.get("glosses") or []) if g and g.strip()]
         if not gl or "no-gloss" in tags:
             continue
-        gloss = unpoint(re.sub(r"\s+", " ", gl[-1]).strip())
+        gloss = unpoint(re.sub(r"\s+", " ", _WIKI_SWITCH.sub(" ", gl[-1])).strip())
         if not gloss or _no_gloss(gloss, word):
             continue
         fm = _FORM_GLOSS.get(code) and _FORM_GLOSS[code].match(gloss)
@@ -666,7 +681,7 @@ def _kaikki_entry(o, code):
         labels = [t for t in tags if t not in _FORM_TAGS] + list(s.get("raw_tags") or []) + list(s.get("topics") or [])
         ex = []
         for x in s.get("examples") or ():
-            t = re.sub(r"\s+", " ", (x.get("text") or "")).strip()
+            t = re.sub(r"\s+", " ", _WIKI_SWITCH.sub(" ", x.get("text") or "")).strip()
             if t and all(t != y["text"] for y in ex):
                 ex.append({"text": t, "ref": (x.get("ref") or "").strip(),
                            "trans": (x.get("translation") or x.get("english") or "").strip()})
@@ -1363,20 +1378,17 @@ def entries(code, word, *, via_forms=True, usual_first=False, quoted=False, toke
             written=False):
     """See _entries_of; bilingual: the language's bilingual dictionary as one more source, after the declared ones
     (the Dictionary door's alone), its entries in its source's place, ids "<code>.bilingual:<row>"; written: the
-    written database after those, ids "<code>.written:<row>" (_written_sources)."""
+    written database after those, ids "<code>.written-<gloss>:<id>", an id kept whatever the file's order
+    (_written_sources; written="<gloss>" the one pair's file)."""
     own = _entries_of(code, word, via_forms=via_forms, usual_first=usual_first, quoted=quoted, token=token)
     if bilingual:
         own = own + _bilingual_entries(code, word, via_forms, usual_first, quoted, token)
     if written:
         # the others exactly as without the flag, then the written database's, found by the same resolver
-        with _written_alone():
+        with _written_alone(written):
             own = own + _entries_of(code, word, via_forms=via_forms, usual_first=usual_first, quoted=quoted,
                                     token=token)
     return own
-
-
-def _written_id(code):
-    return "%s.written" % code
 
 
 def _bilingual_entries(code, word, via_forms, usual_first, quoted, token):
@@ -1519,7 +1531,7 @@ def entry(code, eid, *, usual_first=False):
     c_, _, key = src.partition(".")
     if not row.isdigit() or c_ not in (code, code.split("-")[0]):
         return None
-    for x, c in _open(c_, key.startswith("bilingual") or None, key == "written" or None):
+    for x, c in _open(c_, key.startswith("bilingual") or None, True if _written_name(key) else None):
         if x["key"] == key and x.get("format") == "bilingual":
             r = c.execute("SELECT %s FROM entry WHERE id = ?" % _BI_COLS, (int(row),)).fetchone()
             return dict(_bi_entry(c, r, c_, x), via="") if r else None
@@ -1565,7 +1577,7 @@ def starting(code, text, limit=20, bilingual=False, written=False):
             own = own + [x for x in _starting_of(code, text, limit * 2 + len(own))
                          if _is_bilingual_door_source(code, x.get("source"))][:limit]
     if written:
-        with _written_alone():
+        with _written_alone(written):
             own = own + _starting_of(code, text, limit)
     return own
 
@@ -1609,7 +1621,7 @@ def units(code, word, bilingual=False, written=False):
     with _bilingual_too(bilingual):
         own = _units_of(code, word)
     if written:
-        with _written_alone():
+        with _written_alone(written):
             own = own + _units_of(code, word)
     return own
 

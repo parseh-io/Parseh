@@ -27,11 +27,12 @@ import glossland                  # noqa: E402
 import tasks                      # noqa: E402
 import test_glossregion as T      # noqa: E402
 # how long glossing took is kept in config/glosspace.json (a0.8.7): this module glosses, so its own temporary file
-glossjob.PACE_STORE = os.path.join(tempfile.mkdtemp(prefix="parseh-pace-"), "glosspace.json")
+import modtemp                     # noqa: E402  its own stores, removed when it ends
+glossjob.PACE_STORE = os.path.join(modtemp.folder("parseh-pace-"), "glosspace.json")
 # the tasks it starts are kept in a folder of its own for the whole module: setUp points tasks.STORE per test and
 # tearDown puts THIS back, so a job still writing its last line after a test lands here, never in the checkout's
 # config/tasks/ (a0.8.7: records of 12-23 to 12-25 were found there)
-tasks.STORE = os.path.join(tempfile.mkdtemp(prefix="parseh-tasks-"), "tasks")
+tasks.STORE = os.path.join(modtemp.folder("parseh-tasks-"), "tasks")
 
 FA = os.path.join(T.FIX, "books", "persian", "mini-fa")
 FA_VIDEO = os.path.join(T.FIX, "videos", "persian", "fA6bK2mQ8sT")
@@ -476,6 +477,17 @@ class Carried(unittest.TestCase):
                 take, left = bundle._carried("book", d, "text")
             self.assertNotIn("glossing.json", take)
             self.assertIn("glossing.json", left)
+
+
+
+class FromTheStore(unittest.TestCase):
+    def test_a_record_alone_and_a_reviewed_chunk_are_no_mark(self):
+        import glossdoubt
+        cs = [[{"fa": "a", "doubt": doubt()}, {"fa": "b", "doubt": doubt(silent=True)}],
+              [{"fa": "c", "doubt": doubt(silent=True), "reviewed": {"by": "x", "outcome": "kept", "dv": 1}}, {"fa": "d"}]]
+        got = glossdoubt.unsure(cs)
+        self.assertEqual([[c.get("unsure") for c in x] for x in got], [[None, [glossdoubt.SAY["silent"]]], [None, None]])
+        self.assertNotIn("unsure", cs[0][1], "the store's own chunks are not changed")
 
 
 if __name__ == "__main__":

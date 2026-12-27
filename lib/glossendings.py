@@ -1867,7 +1867,7 @@ def _place(word, pieces, prefixes):
 _names_table = names    # (endings() takes names=, the names heard, which hides names() inside it)
 
 
-def endings(code, gloss, unit, analysis=None, sentence=None, variety=None, register=None, names=None):
+def endings(code, gloss, unit, analysis=None, sentence=None, variety=None, register=None, names=None, bounds=None):
     """THE ENDINGS OF A UNIT, named in the learner's language (docs/glossing.md).  `unit` is one of
     glossunits.units(); its sentence is found among the last ones read, or given (`sentence`, or the analysis's
     text).  -> [Ending], in the order the words stand:
@@ -1880,7 +1880,7 @@ def endings(code, gloss, unit, analysis=None, sentence=None, variety=None, regis
 
     `names` and `register` are the ones units() was given for this sentence: the words are taken from the read
     made with them (none given: the read with none), so a name the read was told of has no ending, whatever was
-    read before."""
+    read before.  `bounds` too: the chunks units() was given, so no ezafe crosses a chunk's end."""
     import glossunits
     heard, names = names, _names_table     # (the parameter is the names heard; names() the table, below)
     if unit.get("sort") == "as soon as":
@@ -1888,7 +1888,7 @@ def endings(code, gloss, unit, analysis=None, sentence=None, variety=None, regis
         return [{"span": list(unit["span"]), "piece": "", "name": table["as soon as"], "feature": "",
                  "key": "as soon as"}]
     out = []
-    at_words = glossunits._words_at(code, unit, analysis, sentence, variety, register, heard)
+    at_words = glossunits._words_at(code, unit, analysis, sentence, variety, register, heard, bounds)
     heads = (unit.get("lemma") or "").split()
     verbal = len(at_words) > 1 and len(heads) == len(at_words) and \
         (unit.get("kind") in ("compound-verb", "idiom") or (unit.get("entry") or {}).get("pos") == "verb")
@@ -1963,7 +1963,7 @@ def endings(code, gloss, unit, analysis=None, sentence=None, variety=None, regis
 # ------------------------------------------------------------------------------------------ the other learners' names
 # THE NAMES IN A LEARNER'S LANGUAGE BEYOND ENGLISH AND ITALIAN: lib/lang/<code>.names.json, each name a word of that
 # language's own Wiktionary as installed (owndict) or of English Wiktionary's translation tables (dict/en.db), chosen
-# by a reader among them (TODOs/a0.8.7-units/names).  A key a table does not hold keeps its English name, and
+# by a reader among them.  A key a table does not hold keeps its English name, and
 # ENGLISH_KEPT[code] says which.
 ENGLISH_KEPT = {}
 

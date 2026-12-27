@@ -21,8 +21,7 @@ HERE = Path(__file__).resolve().parent
 RUNNER = HERE / "run_browser.py"
 SUITE_RUN = HERE / "suite-run.sh"
 # what a full set-up holds, as tests/setups.py (the file --setup loads) says; its older form named three folders
-sys.path.insert(0, str(HERE))
-import setups  # noqa: E402
+import setups  # noqa: E402  (tests/ is on the path as for every test module: tests/paths.py)
 FULL_FOLDERS = getattr(setups, "FULL_FOLDERS", ("analysis", "sentmodel", "mt"))
 FULL_DICTIONARIES = setups.full_dictionaries() if hasattr(setups, "full_dictionaries") else []
 DENO = shutil.which("deno")

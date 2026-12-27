@@ -4,7 +4,7 @@ dictionary (dict/<gloss>.db, Wiktionary through kaikki, whose senses are English
 lemma -- a whole sense line or a whole item of one (split at ; and ,, "to " taken off a verb's), never a word inside
 a definition; the part of speech agreeing where both sides give one.
 
-en-fa group B (TODOs/a0.8.7-eval/en-fa): in 12 of 16 wrong senses the translation's right word was no meaning of the
+English into Persian: in 12 of 16 wrong senses the translation's right word was no meaning of the
 head at all -- en.db gave Persian only through a later, one-word sense (jerk: "To masturbate."), while fa.db has
 تکان for "jerk", جلب کردن for "to attract", گیج for "confused".
 

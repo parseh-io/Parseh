@@ -44,6 +44,7 @@ import re
 import sys
 import sqlite3
 import threading
+import unicodedata
 import urllib.parse
 
 HERE = os.path.dirname(os.path.realpath(__file__))
@@ -108,6 +109,14 @@ def helps(has, code="", lengths=None):
         out.append("senses split by translation from the sentences alone (%s)"
                    % ("no dictionary of the language is installed" if has.get("dictionary") is False
                       else "the dictionary names its meanings in another language"))
+    # THE WORDS THE WRITTEN ENTRIES BROUGHT (a0.8.7; the owner: "this should also increase the number of words in the deck
+    # no?"): how many, counted by the build (meta has.written.units, by kind)
+    w = has.get("written")
+    units = w.get("units") if isinstance(w, dict) else None
+    n = sum(int(x or 0) for x in units.values()) if isinstance(units, dict) else 0
+    if n:
+        out.append("%s from the written entries (an AI model's, checked by another)"
+                   % ("1 word or expression" if n == 1 else "{:,} words and expressions".format(n)))
     if tb is not None:
         named = [said for key, said in TOPIC_SOURCES if tb.get(key)]
         if named:
@@ -1349,7 +1358,7 @@ DICT_SHOWN = 3            # entries drawn whole; the fourth and after behind "N 
 
 
 def dictionary_view(code, gloss, key, card=None, c=None):
-    """"IN THE DICTIONARY" (a0.8.5, TODOs/PROMPT-a0.8.5-words-meanings.md H; docs/words.md "The dictionary's
+    """"IN THE DICTIONARY" (a0.8.5; docs/words.md "The dictionary's
     entries on the pages"): every dictionary entry of a word as the pack keeps it (`wordgen.entries`, the builder's
     `dentry` and `meaning`), each line marked by what the pack teaches with it.
 
@@ -1390,7 +1399,8 @@ def dictionary_view(code, gloss, key, card=None, c=None):
     pm = {t: [p for p in pids if os.path.isfile(os.path.join(pdir, "%d.png" % p))][:PICS_SHOWN]
           for t, pids in pm.items()}
     entries, meanings = got.get("entries") or [], got.get("meanings") or []
-    if not entries and not meanings:
+    written = got.get("written") or []
+    if not entries and not meanings and not written:
         return None
     card = None if card is None else card.strip()
 
@@ -1449,15 +1459,34 @@ def dictionary_view(code, gloss, key, card=None, c=None):
         first = next((i for i, e in enumerate(out) if any(x["mark"] for x in e["lines"])), 0)
     if out and first:
         out.insert(0, out.pop(first))
-    notin = [{"shown": m["shown"], "n": m["n"], "this": any(m is t for t in these), "pics": pm.get(m["trans"], [])}
+    notin = [{"shown": m["shown"], "n": m["n"], "this": any(m is t for t in these), "pics": pm.get(m["trans"], []),
+              "written": bool(m.get("written"))}
              for m in meanings if m.get("entry") is None or m["entry"] < 0 or m.get("line") is None or m["line"] < 0]
+    # THE WRITTEN ENTRIES (a0.8.7, lane written-use): an AI model's, checked, drawn apart from the dictionary's and
+    # credited as what they are; each marked by the meaning the pack teaches with it, as a dictionary line is
+    wout = []
+    for x in written:
+        ms = [m for m in meanings if m.get("written") == x["wid"]]
+        mark = ("this" if any(m is t for t in these for m in ms) else
+                ("also" if mine is not None else "taught") if ms else "")
+        wout.append({"head": x.get("head") or key, "pos": x.get("pos") or "", "meaning": x.get("meaning") or "",
+                     "note": x.get("note") or "", "labels": [str(t) for t in x.get("labels") or []],
+                     "example": x.get("example") if isinstance(x.get("example"), dict) else None, "mark": mark,
+                     "n": sum(m["n"] for m in ms)})
     named = {m["trans"] for m in meanings}
     pics_else = [{"shown": t, "pics": pids} for t, pids in pm.items() if t not in named and pids]
     if mine is not None:
         notin.sort(key=lambda x: not x["this"])
     import getdict
-    return {"key": key, "entries": out, "notin": notin, "pics_else": pics_else, "source": getdict.SOURCE,
-            "licence": getdict.LICENCE}
+    v = {"key": key, "entries": out, "notin": notin, "pics_else": pics_else, "source": getdict.SOURCE,
+         "licence": getdict.LICENCE, "written": wout,
+         # A WORD THE WRITTEN ENTRIES BROUGHT (a0.8.7, lane written-words, wordpack.RULE_WRITTEN_UNITS): no entry of
+         # the dictionary's, its own written ones: the word itself is said to come from them, not only its meaning
+         "word_written": not out and bool(wout)}
+    if wout:
+        import writtensource
+        v["written_credit"] = writtensource.credit()
+    return v
 
 
 def dict_says_all(v, meanings):
@@ -1495,13 +1524,19 @@ def dictionary_html(v, code, gloss, page=False, shown=DICT_SHOWN, studio_base="/
     parts = ['<section class="wd-dicts%s" data-wd-dicts data-key="%s">' % (" wd-dicts-page" if page else "", esc(v["key"])),
              '<h2 class="wd-h2 wd-dicts-head">In the dictionary</h2>' if page else
              '<h3 class="wd-dicts-head">In the dictionary</h3>']
+    if v.get("word_written"):
+        parts.append('<p class="wd-dicts-notin" data-wd-dicts-word-written>Not in the dictionary: this word comes from '
+                     'the written entries (an AI model&rsquo;s, checked by another).</p>')
+    # (a word they brought is said to be in no dictionary once, above: its meanings then say only where they come from)
+    said_not = "" if v.get("word_written") else "Not in the dictionary: "
     for x in v["notin"]:
-        parts.append('<p class="wd-dicts-notin%s" data-wd-dicts-notin>Not in the dictionary: %s comes from %s.</p>'
-                     % (" wd-dl-this" if x["this"] else "",
-                        "this card&rsquo;s meaning, &ldquo;%s&rdquo;," % esc(x["shown"]) if x["this"] else
-                        "&ldquo;%s&rdquo;, also taught," % esc(x["shown"]),
-                        "%d translated sentence%s" % (x["n"], "" if x["n"] == 1 else "s") if x["n"] else
-                        "the translated sentences"))
+        whose = ("this card&rsquo;s meaning, &ldquo;%s&rdquo;," if x["this"] else
+                 "its meaning, &ldquo;%s&rdquo;," if not said_not else "&ldquo;%s&rdquo;, also taught,") % esc(x["shown"])
+        parts.append('<p class="wd-dicts-notin%s" data-wd-dicts-notin>%s%s comes from %s.</p>'
+                     % (" wd-dl-this" if x["this"] else "", said_not, whose if said_not else whose[0].upper() + whose[1:],
+                        ("%d translated sentence%s" % (x["n"], "" if x["n"] == 1 else "s") if x["n"] else
+                         "the translated sentences") + (", and a written entry (AI model) names it" if x.get("written")
+                                                        else "")))
         parts.append(pics(x.get("pics"), x["shown"]))
 
     def entry(e, k):
@@ -1547,15 +1582,62 @@ def dictionary_html(v, code, gloss, page=False, shown=DICT_SHOWN, studio_base="/
         parts.append('<details class="wd-dicts-more" data-wd-dicts-more><summary>%d more entr%s</summary>%s</details>'
                      % (more, "y" if more == 1 else "ies",
                         "".join(entry(e, k) for k, e in enumerate(es[shown:], shown))))
+    if v.get("written"):
+        parts.append(written_html(v, tl, page))
     for x in (v.get("pics_else") or []) if page else []:
         parts.append('<p class="wd-dicts-pics-else">Pictures of &ldquo;%s&rdquo;: %s</p>' % (esc(x["shown"]),
                                                                                          pics(x["pics"], x["shown"])))
-    parts.append('<p class="wd-dim wd-dict-src" data-wd-dicts-src>%s &middot; <span class="wd-nowrap">%s</span></p>'
-                 % (esc(v["source"]), esc(v["licence"])))
+    # (a word only the written entries have: their credit alone, no dictionary's under it)
+    if v["entries"] or not v.get("written"):
+        parts.append('<p class="wd-dim wd-dict-src" data-wd-dicts-src>%s &middot; <span class="wd-nowrap">%s</span></p>'
+                     % (esc(v["source"]), esc(v["licence"])))
     if drew:
         parts.append('<p class="wd-dim wd-dict-src" data-wd-dicts-pics-credit>%s</p>' % esc(wordgen.CREDIT_SHORT))
     parts.append("</section>")
     return "".join(parts)
+
+
+def written_html(v, tl, page=False):
+    """The written entries of `dictionary_view` (a0.8.7, lane written-use): under their own heading, never among the
+    dictionary's entries, each with the mark of the meaning the pack teaches with it, and the source's credit --
+    whole on the word's page (`page`), one line after an answer and in a tapped word's cloud, the Licences beside it: an
+    AI model's entry is never shown as if a dictionary had it."""
+    cr = v.get("written_credit") or {}
+    h = ['<div class="wd-written" data-wd-written>',
+         '<p class="wd-dicts-head wd-written-head" data-wd-written-head>%s &mdash; not a published dictionary</p>'
+         % esc(cr.get("name") or "Written entries (AI model)")]
+    for x in v["written"]:
+        cls = "wd-dl" + (" wd-dl-%s" % x["mark"] if x["mark"] else "")
+        mark = ""
+        if x["mark"]:
+            said_m = {"this": "this card&rsquo;s meaning", "also": "also taught", "taught": "taught"}[x["mark"]]
+            if page and x["n"]:
+                said_m += " &middot; %d sentence%s" % (x["n"], "" if x["n"] == 1 else "s")
+            mark = ' <span class="wd-dl-mark" data-wd-dl-mark="%s">%s</span>' % (x["mark"], said_m)
+        h.append('<div class="wd-dent wd-went" data-wd-went><p class="wd-dent-head"><b class="wd-dent-word" %s>%s</b>'
+                 % (tl, esc(x["head"])))
+        if x["pos"]:
+            h.append(' <span class="wd-dent-pos">%s</span>' % esc(x["pos"]))
+        h.append('</p><ol class="wd-dent-lines" lang="en" dir="ltr"><li class="%s"%s>%s<span class="wd-dl-t">%s</span>%s%s</li></ol>'
+                 % (cls, ' data-wd-dl="%s"' % x["mark"] if x["mark"] else "",
+                    '<span class="wd-dl-tags">(%s)</span> ' % esc(", ".join(x["labels"])) if x["labels"] else "",
+                    esc(x["meaning"]),
+                    ' <span class="wd-dim wd-went-note">(%s)</span>' % esc(x["note"]) if x["note"] else "", mark))
+        ex = x.get("example")
+        if page and ex and ex.get("text"):
+            h.append('<p class="wd-went-ex"><span %s>%s</span>%s</p>'
+                     % (tl, esc(ex["text"]), (' <span class="wd-dim" lang="en" dir="ltr" title="%s">&ldquo;%s&rdquo;</span>'
+                                              % (esc(ex.get("ref") or ""), esc(ex["trans"]))) if ex.get("trans") else ""))
+        h.append("</div>")
+    # off the word's page, the readers' one line and no other (lib/written.js creditEl): who wrote, who checked, Licences
+    short = "" if page else cr.get("short") or ""
+    said = [esc(short)] if short else [esc(cr.get("by") or ""),
+                                       '<span class="wd-nowrap">%s</span>' % esc(cr.get("licence") or "")]
+    if cr.get("home"):
+        said.append('<a href="%s">Licences</a>' % esc(cr["home"]))
+    h.append('<p class="wd-dim wd-dict-src" data-wd-written-src>%s</p>' % " &middot; ".join(said))
+    h.append("</div>")
+    return "".join(h)
 
 
 def look_word(code, gloss, text, closed="", key="", compound="", sentence="", at=None, read=False, mine=""):
@@ -1573,8 +1655,8 @@ def look_word(code, gloss, text, closed="", key="", compound="", sentence="", at
     entry of that word and nothing else, so a piece of the card's compound opens the compound (دوست داشتن, "to
     love"), not the piece's own word.
 
-    A WORD TAPPED IN A SENTENCE OPENS THE COMPOUND IT STANDS IN, FIRST, AND THEN THE WORD ALONE (a0.8.5,
-    TODOs/PROMPT-a0.8.5-words-compound-gloss.md; docs/words.md "A compound in a sentence"), before the answer as
+    A WORD TAPPED IN A SENTENCE OPENS THE COMPOUND IT STANDS IN, FIRST, AND THEN THE WORD ALONE (a0.8.5;
+    docs/words.md "A compound in a sentence"), before the answer as
     after it:
     - `compound`: the key of the compound the pack's `compound` rows put the tapped piece in (the page sends it for a
       piece it marked): its entry first, the word alone under it (`alone`);
@@ -1659,7 +1741,8 @@ def look_word(code, gloss, text, closed="", key="", compound="", sentence="", at
         if c is not None:
             pack_entry(c, wordstore._pack_key(c, text, code), alone)
         try:
-            res = (lookup.look_up(code, text) or {}) if dictionary else {}
+            with __import__("lookupboth").panel():             # a page's answer: the lookup chosen (lib/lookupboth.py)
+                res = (lookup.look_up(code, text) or {}) if dictionary else {}
         except Exception:                                     # noqa: BLE001
             res = {}
         for w in res.get("words") or ():
@@ -1694,7 +1777,7 @@ def look_word(code, gloss, text, closed="", key="", compound="", sentence="", at
                     if h:
                         e["translit"] = e["translit"] or h.get("translit") or ""
                         e["pos"] = e["pos"] or h.get("pos") or ""
-        # WHAT THE PACK FILED HERE (a0.8.5, TODOs/PROMPT-a0.8.5-words-function-words.md C and D): the pack's sentence
+        # WHAT THE PACK FILED HERE (a0.8.5): the pack's sentence
         # row whose form covers the tapped word.  A piece written apart («می دانم», «گربه ای») is filed whole under its
         # word: a tap on either piece opens that word first, both pieces lit, the word alone under it
         here = _filed_here(c, sentence, at) if (c is not None and sentence and at is not None) else None
@@ -1738,10 +1821,44 @@ def look_word(code, gloss, text, closed="", key="", compound="", sentence="", at
                 for x in cents:
                     x.pop("_with", None)
                 entries = cents
+        # ELSE THE SENTENCE'S UNITS (a0.8.7): where neither the pack nor `around`
+        # gave an entry of several words, the units the book's panel shows (lib/lookupunits.py), read once a sentence
+        if sentence and at is not None and dictionary and not also \
+                and not any(len(x["head"].split()) > 1 for x in entries):
+            units = _units_here(code, sentence, at, len(text))
+            cents = []
+            for u in units:
+                pieces = [sentence[a:b] for a, b in u["pieces"]]
+                if asks_closed("", pieces) or asks_closed("", u.get("words") or ()):
+                    continue          # a piece of it is the word asked: never before the answer
+                e = hit_entry(c, u["hit"], cents, set())
+                if e is None:
+                    continue
+                if any(x["head"] == e["head"] for x in cents[:-1]) or any(x["head"] == e["head"] for x in entries):
+                    cents.pop()
+                    continue
+                e["pieces"] = [[a, b - a] for a, b in u["pieces"]]
+                e["_with"] = " ".join(x for x in pieces if x != text) or " ".join(pieces)
+            cents = cents[:LOOK_ENTRIES]
+            if cents and read and any(x["from"] == "pack" for x in cents):
+                # the pack read this sentence and refused it, as `around`'s: the word first, the unit under it
+                for x in cents:
+                    also.append({"with": x.pop("_with"), "entry": x})
+            elif cents:
+                for x in cents:
+                    x.pop("_with", None)
+                # the word the pack filed here stays, under the unit (the word alone after it, as for a compound)
+                alone = entries + [x for x in alone if x["head"] not in {y["head"] for y in entries}]
+                entries = cents
         if entries:
             heads = {x["head"] for x in entries}
             alone = [x for x in alone if x["head"] not in heads]
         if also:
+            # AN ENTRY UNDER `also` WITH THE WORD'S OWN HEADWORD («شده» in «بهتر
+            # شده است», a verb group of شدن) is the word's own entry: the word alone keeps it, and it leaves `also`
+            # (it once took the word alone away and the tap said "none" while it held the entry)
+            own = {x["head"] for x in alone}
+            also = [x for x in also if x["entry"]["head"] not in own]
             heads = {x["entry"]["head"] for x in also}
             alone = [x for x in alone if x["head"] not in heads]
         if c is not None and sentence and at is not None:
@@ -1769,6 +1886,35 @@ def look_word(code, gloss, text, closed="", key="", compound="", sentence="", at
                          "from": listed["source"]["name"]}
     if no_own:
         out["no_own"] = no_own
+    return out
+
+
+def _units_here(code, sentence, at, n):
+    """The sentence's SURE units of several words that cover the tapped word, as the book's panel reads them
+    (lib/lookupunits.py: one reading a sentence, cached there), each with its bilingual dictionary hit:
+    [{"hit", "pieces": [(a, b)], "words"}].  Only a unit units is sure of (`sure` not False: the panel's surface
+    reading of an unsure Persian unit is not taken here) and with its OWN entry: a unit carrying `passive_of` (X شدن
+    read from the X کردن entry: «خاموش شد» is "went out", never خاموش کردن "turn off") is left out, as is a name.
+    Nothing where units cannot read (no dictionary): the tap as before."""
+    try:
+        import lookupunits
+        if not lookupunits.ON:
+            return []
+        units = lookupunits._units(code, unicodedata.normalize("NFC", sentence), None, None) or []
+    except Exception:                                         # noqa: BLE001 -- a help, never a fault
+        return []
+    a, b = at, at + max(1, n)
+    out = []
+    for u in units:
+        if u.get("kind") not in lookupunits.MULTI or len(u.get("pieces") or ()) < 2 or u.get("sure") is False \
+                or not u.get("entry") or u.get("passive_of") or not lookupunits._overlaps(u["pieces"], a, b):
+            continue
+        try:
+            hit = lookupunits._hit(code, u["entry"])
+        except Exception:                                     # noqa: BLE001
+            hit = None
+        if hit:
+            out.append({"hit": hit, "pieces": [tuple(x) for x in u["pieces"]], "words": list(u.get("words") or ())})
     return out
 
 
@@ -2527,6 +2673,7 @@ STUDY = """<!DOCTYPE html>
 <script src="/lib/roundtrip.js"></script>
 <script src="/lib/glosspage.js"></script>
 <script src="/lib/dictlink.js"></script>
+<script src="/lib/lookupboth.js"></script>
 <script src="/lib/words.js"></script>
 <script src="/lib/wordsafter.js"></script>
 </body>

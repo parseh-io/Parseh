@@ -33,7 +33,7 @@ STEPS = {"reading": "Reading the sentences", "aligning": "Pairing their words", 
          "naming": "Asking the dictionaries", "writing": "Writing the counts", "composing": "Composing through English"}
 WHAT = ("Parseh reads the sentences people translated, word by word, and counts which meaning each word is usually "
         "given, so that a gloss it writes takes the usual meaning before a rare one.")
-# what lane dict measured (TODOs/IMPLEMENTED-a0.8.7-dict.md, Turn 9): seconds per pair read, on 8 workers; memory
+# what lane dict measured: seconds per pair read, on 8 workers; memory
 SECONDS_PER_PAIR = 1619.0 / 522961
 MEMORY = "up to 3 GB of memory while it runs"
 # a Stop is heard between two chunks of sentences: the first one, while the workers load the dictionaries, takes up to

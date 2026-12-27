@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
 // tests/lookup_rule_pages.mjs -- a language whose row is "with analyzer" (lib/languages.json "new_lookup"; Turkish
 // today) says so beside its Dictionary lookup choice (a0.8.7): by default it uses the new lookup where its word
 // analyzer is installed, whether it is installed here, and on the computer the way to the analyzer's door where it is

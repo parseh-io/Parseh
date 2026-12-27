@@ -239,6 +239,20 @@ def carried():
         "Wiktionary&rsquo;s contributors",
         "Creative Commons Attribution-ShareAlike 4.0: " + licence_link("CC BY-SA 4.0")))
     out.append(work(
+        "The written entries' example sentences",
+        "In <code>data/written/</code>: meanings in English of Persian, Arabic, Turkish, Hindi and Japanese words, "
+        "phrases and compound verbs, written for %s by an AI model (Claude Sonnet) and checked by a second (Claude "
+        "Opus); not a published dictionary. The entries are %s&rsquo;s own, under its licence. Each quotes one "
+        "example sentence, with its translation, from a collection of human translations, named in the entry and "
+        "kept under that collection&rsquo;s licence. The Dictionary door, the readers&rsquo; dictionary panel and "
+        "Vocabulary list show them as written entries, never as a dictionary&rsquo;s."
+        % (mobile.APP_NAME, mobile.APP_NAME),
+        "CoVoST 2 (Common Voice&rsquo;s contributors), Mizan (Kashefi, 2018), Tatoeba&rsquo;s contributors, Global "
+        "Voices, African Storybook, StoryWeaver",
+        licence_link("CC0") + " (CoVoST 2), " + licence_link("CC BY 4.0") + " (Mizan, StoryWeaver), "
+        + licence_link("CC BY 2.0 FR") + " (Tatoeba), " + licence_link("CC BY 3.0")
+        + " (Global Voices, African Storybook)"))
+    out.append(work(
         "Excerpts in the tests' data",
         "In <code>tests/fixtures/</code>, beside the texts written for the tests: conjugation "
         "rows cut from Wiktionary, and sentences from Tatoeba with their machine translations. "
@@ -502,8 +516,7 @@ def _translator_works(who):
         folder = "<code>mt/</code>" if first else "<code>mt/%s/</code>" % esc(P["id"])
         each = ("One for every pair of languages it translates" if P.get("shared")
                 else "One per pair of languages")
-        runs = ("in the Parseh app" if P.get("needs") == "app" else
-                "on the computer Parseh runs on" if P.get("runs") == "server" else "inside the page")
+        runs = "in the Parseh app" if P.get("needs") == "app" else "inside the page"
         # the title is escaped by work(): the name goes in as it is written (it was escaped twice, and read
         # "&middot;" and an escaped apostrophe on the page, once there were two translators)
         own = getattr(p, "licences", None)
@@ -517,7 +530,7 @@ def _translator_works(who):
                         "%s, in %s: what translates a chunk, or a sentence of the Words door nobody "
                         "translated, when you ask." % (each, folder), *who["model:" + P["id"]]))
         if "engine:" + P["id"] in who:
-            said = ("On this computer, in a program of its own: what runs the models." if P.get("runs") == "server"
+            said = ("In a program of its own, beside Parseh: what runs the models." if P.get("runs") == "server"
                     and P.get("needs") != "app" else "In %s: what runs the models, %s." % (folder, runs))
             out.append(work("The translation engine" + (" \u00b7 %s" % P["name"] if many else ""),
                             said, *who["engine:" + P["id"]]))

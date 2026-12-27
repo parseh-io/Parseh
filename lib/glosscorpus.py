@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: GPL-3.0-or-later
-"""HOW COMMON EACH SENSE IS, FROM THE SENTENCES ON THE COMPUTER (a0.8.7, lever L2; TODOs/PROMPT-a0.8.7-local-glossing.md
-section 6.L 2; the owner, 2026-12-23: "actually add all five").
+"""HOW COMMON EACH SENSE IS, FROM THE SENTENCES ON THE COMPUTER (a0.8.7, lever L2;
+the owner, 2026-12-23: "actually add all five").
 
     import glosscorpus
     glosscorpus.compile("fa", "en", say=print)          # once per pair, minutes; stoppable, resumable
@@ -100,7 +100,7 @@ KEEP_UNEARNED_WORDS = True     # a word none of whose equivalents entered is kep
 #             xx's dictionaries, en-yy's word by English's), the rest kept as counts, unearned;
 #   "named"   earned only where the pair's own dictionaries name it: the counts are the frequency witness of the senses
 #             the dictionaries hold and never open one of their own.
-# Measured on fa-it's 100 commonest lemmas, a blind reader (TODOs/a0.8.7-dict/l2-fa-it): the usual meaning first
+# Measured on fa-it's 100 commonest lemmas, a blind reader: the usual meaning first
 # shares 47, chain 48, named 62; wrong 8, 11, 6
 COMPOSED_BAR = "named"
 MAX_LEMMAS = 3                # the lemmas of a form a sentence's equivalent may go to
@@ -111,7 +111,7 @@ EXTRA_SHARE = wordsense.EXTRA_SHARE
 MIN_LIFT = wordsense.MIN_LIFT
 # PHRASES (a0.8.7, the owner's English first), OFF: read blind, fa-en's earned phrases were the phrase's meaning for 49
 # of 200, the parts' own for 54, wrong for 97 (tr-en 19 / 20 / 161): IBM Model 1's links over a sequence are too
-# loose to tell its English from its sentence's.  Kept to be measured again (TODOs/IMPLEMENTED-a0.8.7-dict.md).
+# loose to tell its English from its sentence's.  Kept to be measured again.
 PHRASES = False
 if PHRASES:
     RULES += 1                # a file with phrases is another file

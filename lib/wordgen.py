@@ -112,7 +112,7 @@ RULE_PICTURE_ORDER = True
 # answer take a pictogram of a meaning of the unit asked, and a word with none is not asked by picture; a picture of
 # another translation is kept for the word's page, under that meaning (meaning_pictures).  PICTURE_AGREE: the ways of
 # agreeing a card takes (wordpack PICT_*: 2 as written, 3 a word of a longer meaning, 4 an English synonym), chosen by
-# the reading of TODOs/a0.8.5-pictures.  A pack built before (no `agree` column) keeps a0.8.4's pictures
+# reading the pictures drawn.  A pack built before (no `agree` column) keeps a0.8.4's pictures
 RULE_PICTURE_BY_MEANING = True
 PICTURE_AGREE = (2,)
 # fixes.md 19 option-form: a meaning choice's wrong options in the right one's form (English glosses, by their ending)
@@ -186,7 +186,7 @@ RULE_TRANSLIT_PEELED_GAP = True
 # fixes.md 3 translit (b), its second half: a gap, not the lemma's sound, for a form the dictionary lists with no
 # romanisation of its own (the evaluation's class B, 22.7 % of the flagged Persian words; not in its dry run)
 RULE_TRANSLIT_LEMMA_GAP = True
-# a0.8.3 readings (TODOs/PROMPT-a0.8.3-words-readings-and-other-answers.md, workstream A): a word the dictionary leaves
+# a0.8.3 readings: a word the dictionary leaves
 # unread is read by the closed table of affix sounds (lib/wordsound.py affix_sound: می‌دهد mi-dahad, بيتها bayt-hā)
 RULE_TRANSLIT_AFFIX_SOUNDS = True
 # a0.8.7 (core's first plain read, fa-en 65): a form whose sound doubles a letter the text writes once (سرم serram, of
@@ -194,7 +194,7 @@ RULE_TRANSLIT_AFFIX_SOUNDS = True
 RULE_FA_UNWRITTEN_DOUBLE = True
 # ... and, before the table, by the reading the analyzer gave it when the pack was assembled (the pack's `reading`)
 RULE_TRANSLIT_PACK_READINGS = True
-# a0.8.4 the Persian ezafe (TODOs/PROMPT-a0.8.4-words-persian-ezafe.md, A): where the sentence writes it -- a kasra at
+# a0.8.4 the Persian ezafe: where the sentence writes it -- a kasra at
 # a word's end, ۀ, ه with the hamza above -- the line writes it after the word's own sound, -e, or -ye after a vowel
 RULE_TRANSLIT_EZAFE_WRITTEN = True
 # ... (B): and where the parser found it when the pack was assembled (the pack's `ezafe`; lib/wordezafe.py), the ی
@@ -202,22 +202,22 @@ RULE_TRANSLIT_EZAFE_WRITTEN = True
 RULE_TRANSLIT_EZAFE_PARSED = True
 # SAID: the line says what the table holds.  OFF in a0.8.4: two fresh readers found more than one in ten of what the
 # parse adds wrong (32 of 192; then, with the guards of lib/wordezafe.py, 28 of 186), so the table travels in the
-# pack and the line does not read it yet (TODOs/IMPLEMENTED-words-persian-ezafe.md).  ON in a0.8.5 (the seven points,
+# pack and the line does not read it yet.  ON in a0.8.5 (the seven points,
 # A4, the owner's yes of 2026-12-21): said AS A GUESS, the word marked "guess" for the page to draw lighter, never inside
 # a two-word dictionary entry (سیب زمینی), never between two names (wordezafe's guard at the build)
 RULE_TRANSLIT_EZAFE_SAID = True
-# a0.8.5 (TODOs/PROMPT-a0.8.5-words-transliteration.md, A, B): a word with more than one sound of its own form shows the
+# a0.8.5: a word with more than one sound of its own form shows the
 # most plausible (the studied entry's, the analyzer's by the sentence, most entries', the first entry's: wordsound
 # choose), and the others are on the word; off: the word's one sound or a gap, as before
 RULE_TRANSLIT_CHOICE = True
 # ... (C, D): the spoken layer -- how a word is said where that differs from the written line (wordsound fa_spoken,
 # ja_spoken, zh_tones; Arabic's pausal form against the full one)
 RULE_TRANSLIT_SPOKEN = True
-# a0.8.5, the seven points for Arabic (TODOs/PROMPT-a0.8.5-seven-line-arabic.md): Arabic's line by its own rules
+# a0.8.5, the seven points for Arabic: Arabic's line by its own rules
 # (lib/wordarabic.py): particles, the page's marks, names, the article and the endings, the tā' marbūṭa and the elided
 # article, every person's sound of a verb chosen by the sentence, a variety read by its own dictionary first
 RULE_TRANSLIT_ARABIC = True
-# a0.8.5, the seven points 1 and 2 (TODOs/PROMPT-a0.8.5-seven-line-ezafe-pos.md, A; the owner, 2026-12-21: "implement the
+# a0.8.5, the seven points 1 and 2 (the owner, 2026-12-21: "implement the
 # 7 recommendations"):
 # A1 a sound counts only where it is the word's own: never the sound of the word the spoken pass read it as (توی
 # printed `dar`, برایم `berān`, برنامه‌ریزی `rizi`), and the pair page counts the line's own gaps (unread_words)
@@ -1065,6 +1065,30 @@ def entries(pack, key):
             continue                    # (a pairing the dictionary tags vulgar, offensive or a slur: fixes.md 29)
         out["meanings"].append({"trans": trans, "shown": t["shown"], "entry": eid, "line": line, "via": via,
                                 "unit": unit, "kind": kind, "n": t["n"], "pictures": pics.get(trans, [])})
+    # THE WRITTEN ENTRIES (a0.8.7, lane written-use; wordpack RULE_WRITTEN_SENSES): an AI model's, checked, kept
+    # apart from the dictionary's -- {"written": [{"wid", "head", "pos", "meaning", "note", "labels", "example"}]},
+    # and each meaning one of them named carries its "written" wid.  [] for a pack built before (no table)
+    out["written"] = []
+    try:
+        wrows = pack.execute("SELECT wid, head, pos, meaning, note, labels, example FROM wentry WHERE key = ? "
+                             "ORDER BY nth", (key,)).fetchall()
+        wnamed = {t: w for t, w in pack.execute("SELECT trans, wid FROM wmeaning WHERE key = ?", (key,))}
+    except Exception:                                          # noqa: BLE001 -- a pack built before a0.8.7
+        return out
+    for wid, head, pos, meaning, note, labels, example in wrows:
+        try:
+            labels = json.loads(labels or "[]")
+        except ValueError:
+            labels = []
+        try:
+            example = json.loads(example) if example else None
+        except ValueError:
+            example = None
+        out["written"].append({"wid": wid, "head": head, "pos": pos, "meaning": meaning, "note": note,
+                               "labels": labels if isinstance(labels, list) else [], "example": example})
+    for m in out["meanings"]:
+        if wnamed.get(m["trans"]):
+            m["written"] = wnamed[m["trans"]]
     return out
 
 
@@ -1416,7 +1440,7 @@ def _known_share(s, known):
     return sum(1 for o in others if o in known) / len(others)
 
 
-# THE SENTENCE ASKED IS DRAWN ALONG ONE LIST (a0.8.5, TODOs/PROMPT-a0.8.5-words-own-books-first.md B; the owner: "the
+# THE SENTENCE ASKED IS DRAWN ALONG ONE LIST (a0.8.5; the owner: "the
 # own books ... should have higher priority in the proposed sentences, still the given sentence is random with lower
 # likelihood the lower one goes in the priority").  The list: the sentences not shown in the last RECENT answers, then
 # those shown; inside each, his books and videos (source 3), the collections a person translated (1, by their group),
@@ -2082,7 +2106,7 @@ BLANK_TRANSLIT = "___"
 
 # ---------------------------------------------------------------- Hindi's line (a0.8.5)
 #
-# a0.8.5, the seven points, the other languages (TODOs/PROMPT-a0.8.5-seven-line-hi-zh-ja.md, A; the owner, 2026-12-21:
+# a0.8.5, the seven points, the other languages (the owner, 2026-12-21:
 # "all the fixes"): a word the dictionary does not hold was a gap ("…") although Devanagari spells its sound -- 711 of
 # 12,727 words of 2,000 Tatoeba sentences, 30 % of the sentences.
 # A1 + A5 (hi_unread): a spelling the dictionary holds otherwise (a nuqta written or left out -- गलत is said ġalat, the
@@ -3153,7 +3177,7 @@ def ezafe_sound(code, word, sound, parsed=False, apart=False, _force=False):
 
 # a0.8.7 (the sound lane, turn 2): A SPOKEN FORM'S OWN SOUND.  The spoken pass (lib/spoken.py) reads خوبه as خوب است,
 # دستا as دست‌ها, براتون as برایتان, and the line left it unread (own_sound: another word's sound is never this one's) --
-# the videos' largest gap (TODOs/IMPLEMENTED-a0.8.7-sound.md: 9.6 % of video chunks).  Its sound is made from the
+# the videos' largest gap (9.6 % of video chunks).  Its sound is made from the
 # formal word's and the pieces the pass took off, said as Tehran says them (xub-e, dast-ā, in-o, barā-tun); a present
 # verb the pass leaves (می‌تونه, باشین) is read through its formal form and wordsound.fa_spoken's stems and endings
 # (mi-tavānad: mi-tune).  Said as a guess: a rule's, not the dictionary's.

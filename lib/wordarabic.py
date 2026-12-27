@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
-"""THE ARABIC TRANSLITERATION LINE'S OWN RULES (a0.8.5, TODOs/PROMPT-a0.8.5-seven-line-arabic.md): what the Words
+"""THE ARABIC TRANSLITERATION LINE'S OWN RULES (a0.8.5): what the Words
 door's line under an Arabic sentence (and a variety's) does that the shared code of lib/wordgen.py does not.
 
 Arabic is written without its short vowels, and the line used to take the dictionary's first entry and the first row
@@ -694,7 +694,7 @@ def _dictionary_tokens(code, text, readings, choice, studied, parse, english, va
 # a0.8.7 (the sound lane, turn 2): A VARIETY WRITES ة AS ه.  Egyptian, Levantine and Gulf texts end a noun or an
 # adjective in ه where the standard writes ة (حاجه ḥāga, حلوه ḥilwa), and the lookup peeled the ه as the pronoun -hu
 # (ḥājj-hu "his pilgrim").  Where the word's ة spelling is a word of the VARIETY'S OWN dictionary, that is the reading:
-# the variety's own spelling of its own word, measured on Tatoeba's Egyptian sentences (TODOs IMPLEMENTED-a0.8.7-sound).
+# the variety's own spelling of its own word, measured on Tatoeba's Egyptian sentences.
 # Never in standard Arabic, where بيته is bayt-uhu.
 RULE_AR_VARIETY_MARBUTA_H = True
 _MARBUTA = {}

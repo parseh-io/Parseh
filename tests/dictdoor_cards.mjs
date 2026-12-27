@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
 // THE RESULT PAGE'S CARDS (the owner, 2026-12-26: "the whole dict is only showing the entry itself ... it should have
 // also shown upon request the translation and glossing of the entry"), driven in a browser on the fixtures
 // (tests/dictdoor_harness.py fixture --bilingual), computer and phone width:
@@ -103,14 +104,14 @@ try {
     // the written database
     await p.goto(`${base}/dictionary/fa/?q=${encodeURIComponent('دست')}`); await ready();
     const secs = await p.locator('[data-dd-dict]').evaluateAll(ds => ds.map(d => d.getAttribute('data-dd-dict')));
-    checked(`${form}: written: its section after the bilingual one`, secs.includes('fa.written') &&
-      secs.indexOf('fa.bilingual') < secs.indexOf('fa.written'), JSON.stringify(secs));
-    const wsec = p.locator('[data-dd-dict="fa.written"]');
+    checked(`${form}: written: its section after the bilingual one`, secs.includes('fa.written-en') &&
+      secs.indexOf('fa.bilingual') < secs.indexOf('fa.written-en'), JSON.stringify(secs));
+    const wsec = p.locator('[data-dd-dict="fa.written-en"]');
     const wtext = await wsec.innerText().catch(() => '');
     checked(`${form}: written: named, and its credit whole`, /Written entries \(AI model\)/.test(await p.content()) &&
       /AI model \(Claude Sonnet\)/.test(wtext) && /Not a published dictionary/.test(wtext), wtext.slice(0, 400));
     const whref = await wsec.locator('a.dd-head').first().getAttribute('href').catch(() => '');
-    checked(`${form}: written: its entry links to its own page`, /\/dictionary\/fa\/e\/fa\.written(%3A|:)\d+/.test(whref || ''), whref);
+    checked(`${form}: written: its entry links to its own page`, /\/dictionary\/fa\/e\/fa\.written(-en)?(%3A|:)\d+/.test(whref || ''), whref);
     if (whref) {
       await p.goto(base + whref); await p.locator('ol.dd-senses').waitFor({timeout: 60000}); await atRest(p, `${form}: the written entry's page at rest`);
       const def = p.locator('ol.dd-senses .dd-def').first();
@@ -188,11 +189,31 @@ try {
     const g = (await (await fetch(`${base2}/dictionary/api/search?lang=it&q=casa`)).json()).groups.find(x => x.source === 'it.wiktionary');
     await p.goto(`${base2}/dictionary/it/e/${encodeURIComponent(g.entries[0].id)}`);
     await p.locator('ol.dd-senses').waitFor({timeout: 60000});
+    const marked = await p.locator('.dd-doubt').evaluateAll(l => l.map(e => e.querySelector('.dd-fa').textContent + ' | ' + e.title));
+    checked('unsure: marked by the reader\'s decision, with its reason, and not a chunk that only has a record',
+      marked.length === 1 && /^destinato ad abitazione\. \| .*name none of its words/.test(marked[0]), JSON.stringify(marked));
+    // a gloss that ends offers the review at once: the page kept the answer from before the gloss till a reload
+    await p.route('**/dictionary/api/entry?*', async r => { const x = await (await r.fetch()).json(); x.review = {chunks: 0}; return r.fulfill({json: x}); });
+    await p.route('**/dictionary/api/gloss', r => r.fulfill({json: {ok: true, task: 'ended'}}));
+    await p.reload(); await p.locator('ol.dd-senses').waitFor();
+    const before = await p.locator('[data-dd-review]').count();
+    await p.locator('[data-dd-again-gloss]').first().click();
+    if (await p.locator('[data-dd-gloss-start]').waitFor({timeout: 3000}).then(() => true, () => false)) await p.locator('[data-dd-gloss-start]').click();
+    checked('review: offered as soon as a gloss ends, without a reload',
+      before === 0 && await p.locator('[data-dd-review]').waitFor({timeout: 10000}).then(() => true, () => false), 'before: ' + before);
+    await p.unroute('**/dictionary/api/entry?*'); await p.unroute('**/dictionary/api/gloss');
+    await p.reload(); await p.locator('ol.dd-senses').waitFor();
     const rb = p.locator('[data-dd-review]');
     checked('review: the entry\'s page offers "Have an LLM review it" where Parseh was unsure of its gloss',
       await rb.count() === 1 && (await rb.innerText()).trim() === 'Have an LLM review it', String(await rb.count()));
     if (await rb.count()) {
       await rb.click();
+      await p.getByRole('button', {name: 'Prepare the folder'}).waitFor();
+      await p.setViewportSize({width: 390, height: 844});
+      const ys = await p.evaluate(() => ['pr-kshare', 'pr-kcount'].map(id => { const c = e => { const r = e.getBoundingClientRect(); return r.top + r.height / 2; };
+        return Math.round(Math.abs(c(document.getElementById(id)) - c(document.querySelector(`label[for=${id}]`)))); }));
+      checked('review: at 390 px each choice\'s button stands on its own words\' line', Math.max(...ys) < 12, 'px apart: ' + ys);
+      await p.setViewportSize({width: 1280, height: 900});
       await p.getByRole('button', {name: 'Prepare the folder'}).click();
       const path = (await p.locator('.pr-path').first().innerText({timeout: 30000})).trim();
       const line = JSON.parse((await Deno.readTextFile(path + '/chunks.jsonl')).split('\n')[0]);

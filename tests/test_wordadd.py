@@ -40,7 +40,7 @@ import wordline   # noqa: E402
 import words      # noqa: E402
 
 FIX = ROOT / 'tests' / 'fixtures'
-EDITIONS = sorted(glob.glob(str(FIX / 'books' / '*' / '*')))
+EDITIONS = sorted(glob.glob(str(FIX / 'books' / '*' / 'mini-*')))   # each language's own book, mini-<code>
 WORDED = {'ja': str(FIX / 'books/japanese/mini-ja'), 'zh': str(FIX / 'books/chinese/mini-zh')}
 VIDEOS = sorted(glob.glob(str(FIX / 'videos' / '*' / '*' / 'video.json')))
 ANALYZERS = words.available('ja') or words.available('zh')

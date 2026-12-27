@@ -101,7 +101,9 @@ A build stopped by a restart starts again on its own. When it is done the
 card says **Ready, built** and the day (*Ready, built 4 Dec 2026*), and what its words really have —
 Tatoeba's sentence numbers and authors, Wiktionary's example sentences,
 senses split by translation *with the dictionary's help* or *from the
-sentences alone*, topics and where they come from (Wiktionary's labels,
+sentences alone*, how many words and expressions the
+[written entries](../lookup-and-languages/dictionaries.md#written-entries)
+brought, topics and where they come from (Wiktionary's labels,
 WordNet, ARASAAC, your books and videos), ARASAAC's pictograms, sentences
 through a third language, your own glossed chunks, sentences with no
 translation and how many words had too few translated ones — so you can
@@ -195,6 +197,12 @@ pack is built again from the new sentences afterwards, as above.
 A dictionary installed or fetched again after the pack is yours to bring
 in: the card says *The pack is behind*, and why, with **Build it again**.
 
+The same holds for the [written entries](../lookup-and-languages/dictionaries.md#written-entries)
+a pack was built with: if a new version of Parseh brings more of them, or
+changed ones, the card says *The pack is behind: the written entries (an
+AI model's) were enlarged or changed after the pack was built*, with
+**Build it again**.
+
 **A pack built by older rules** — before a0.8.3's rules for meanings,
 sentences and pictures — still works, and is behind: the card says *The
 pack is behind: it was built before Parseh's a0.8.3 rules for meanings,
@@ -229,6 +237,30 @@ pack none of them. The card **Where the levels come from** says so, with
 **Fetch the dictionary again · *size*…**: a sheet says what the download
 weighs and the room left before anything is fetched, and the dictionary
 you have is used until the new one is whole. Then build the pack again.
+
+## Written entries (AI model) in the pack {#written-entries}
+
+For Persian, Arabic, Turkish, Hindi and Japanese, Parseh has
+[written entries](../lookup-and-languages/dictionaries.md#written-entries):
+meanings an AI model wrote and a second one checked, for words whose
+meaning in real sentences the dictionary does not give. A pack can be
+built with them in two ways: a word they bring is **on**, a meaning they
+name for a word the dictionary has is **off** (measured, it added nothing a
+learner would notice).
+
+- **A meaning they name.** A word's sentences may teach a meaning only a
+  written entry names. The word's page and the dictionary block after an
+  answer then say *Not in the dictionary: "job" comes from the translated
+  sentences, and a written entry (AI model) names it*.
+- **A word they bring.** A word, compound verb or phrase that no dictionary
+  has may become a card of its own, if the sentences hold it often enough
+  for the pack's usual rules. A Persian pack has about a thousand more
+  cards this way. Its page says *Not in the dictionary: this
+  word comes from the written entries (an AI model's, checked by another)*.
+
+Either way the entries themselves are shown under their own heading,
+*Written entries (AI model) — not a published dictionary*, after the
+dictionary's.
 
 ## Deleting the pack
 

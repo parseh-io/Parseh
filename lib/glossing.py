@@ -390,7 +390,7 @@ def _no_span(before, words, mine, two):
             "blamed": sorted({words[i]["lemma"] for i in mine if words[i].get("span_blamed")})}
 
 
-JOINT = None            # THE JOINT DIVISION (TODOs/a0.8.7-lanes/SEAM-joint-division.md): the translations divided
+JOINT = None            # THE JOINT DIVISION: the translations divided
                         # among the sentence's chunks at once (glossdistribute.distribute), then per chunk: the share
                         # judged (glossspan's judge), the chunk's own line (glossown.own), the written gloss, the
                         # composed one last; off, nothing of it runs
@@ -667,6 +667,53 @@ def _silent_refused(sentence, s, e, words, mine, code="en"):
     return bool(head) and lookup_fold(said, L) == lookup_fold(head, L)
 
 
+def _phrase_words(sentence, s, e, words, mine):
+    """The chunk's text and `word_of` (its token's index -> the engine's word record or None) for lib/glossverbphrase.py,
+    where the chunk is the whole sentence; else None."""
+    if sentence[:s].strip() or re.sub(r"[\W_]+", "", sentence[e:]):
+        return None
+    import glossverbphrase
+    toks, at, text = [], 0, sentence[s:e]
+    for t in glossverbphrase.bare(text).split():
+        k = text.find(t, at)
+        toks.append((s + k, s + k + len(t)))
+        at = k + len(t)
+
+    def word_of(i):
+        a, b = toks[i] if i is not None and i < len(toks) else (0, 0)
+        return next((words[m] for m in mine if (words[m].get("span") or (None,))[0] is not None
+                     and a <= words[m]["span"][0] < b), None)
+    return text, word_of
+
+
+def _verb_phrase(code, gloss, sentence, s, e, words, mine):
+    """A VERB PHRASE IN ITS CITATION FORM that is the whole sentence (lib/glossverbphrase.py) and that an entry has or
+    two translators agree on: (its line, {"verb", "way", "by"}); else None, the line as it was made."""
+    try:
+        import glossverbphrase
+        got = _phrase_words(sentence, s, e, words, mine)
+
+        def ask(item):                  # every translator on this computer, once each
+            import glosstranslate
+            return [t for p in glosstranslate.server_providers(code, gloss) if p.get("have")
+                    for t in glosstranslate.translate(code, gloss, [item], provider=p["id"])]
+        return glossverbphrase.gloss_item(code, gloss, *got, ask) if got else None
+    except Exception:                   # noqa: BLE001  the line as it was made
+        return None
+
+
+def _phrase_unknown(code, gloss, sentence, s, e, words, mine, translations):
+    """The same phrase where nothing here knows it: {"verb"} for the chunk's doubt, else None.  A record: the line is
+    as it was made."""
+    try:
+        import glossverbphrase
+        got = _phrase_words(sentence, s, e, words, mine)
+        return glossverbphrase.unknown(code, gloss, *got, [t for t in (translations or {}).values()
+                                                           if isinstance(t, str)]) if got else None
+    except Exception:                   # noqa: BLE001  a mark not made is no fault of the gloss
+        return None
+
+
 def _written_sense(words, mine):
     """The chunk's words whose chosen equivalent's only proof is a written sense (dict 49380a57, written.py beside
     the sourced senses): their sentence indexes, [] none; None while written.BESIDE_SOURCES is off (not known, and
@@ -680,7 +727,7 @@ def _written_sense(words, mine):
     return [i for i in mine if set(((words[i].get("evidence") or {}).get("proofs")) or ()) == {"written"}]
 
 
-DOUBT_V = 1             # the stored doubt's contract version (TODOs/a0.8.7-lanes/SEAM-joint-division.md)
+DOUBT_V = 1             # the stored doubt's contract version
 
 
 def doubt_stored(doubt, words_kept):
@@ -746,6 +793,11 @@ def doubt_stored(doubt, words_kept):
         out["own"] = {k: doubt["own"][k] for k in ("way", "by", "strength") if k in doubt["own"]}
     if doubt.get("links"):
         out["links"] = [dict(x) for x in doubt["links"]]
+    if isinstance(doubt.get("verb_phrase"), dict):      # the line is a verb phrase's: which way it came
+        out["verb_phrase"] = {k: str(doubt["verb_phrase"][k]) for k in ("verb", "way", "by")
+                              if doubt["verb_phrase"].get(k)}
+    if isinstance(doubt.get("phrase"), dict):   # a citation-form verb phrase nothing here knows: {"verb"}
+        out["phrase"] = {"verb": str(doubt["phrase"].get("verb") or "")}
     place = {int(i): n for n, i in enumerate(words_kept or ())}
     if isinstance(doubt.get("written_sense"), list):      # dict 49380a57: by the place in the words kept, as certainty
         out["written_sense"] = [place[int(i)] for i in doubt["written_sense"] if int(i) in place]
@@ -1081,7 +1133,8 @@ def _choose_word(code, gloss, variety, u, ctx):
     endings = []
     try:
         endings = glossendings.endings(code, gloss, u, analysis=analysis, sentence=sentence, variety=variety,
-                                       register=ctx.get("register"), names=ctx.get("names")) or []
+                                       register=ctx.get("register"), names=ctx.get("names"),
+                                       bounds=ctx.get("bounds")) or []
     except Exception:                   # noqa: BLE001  an ending not named is no fault
         endings = []
     upos = _upos_at(analysis, u["span"])
@@ -3283,7 +3336,8 @@ def _negated(code, gloss, variety, ctx):
         for u in ctx.get("units") or ():
             try:
                 es = glossendings.endings(code, gloss, u, analysis=a, sentence=ctx["sentence"], variety=variety,
-                                          register=ctx.get("register"), names=ctx.get("names")) or []
+                                          register=ctx.get("register"), names=ctx.get("names"),
+                                          bounds=ctx.get("bounds")) or []
             except Exception:           # noqa: BLE001  a unit the endings cannot read says nothing
                 continue
             if any(e.get("key") == "negative" for e in es):
@@ -4031,7 +4085,8 @@ def _read_bare(code, gloss, sentence, chunks, variety, context, levels, earlier,
            "earlier": earlier if earlier is not None else {},
            "region": {lookup_fold(n, languages.get_or_default(code)) for n in context.get("names") or ()},
            "frequent": {lookup_fold(n, languages.get_or_default(code)) for n in context.get("book_names") or ()},
-           "units": us, "names": names or None, "register": register}   # as units() got them, for endings()
+           "units": us, "names": names or None, "register": register, "bounds": bounds}   # as units() got them, for
+    #                                                                                    endings()
     words, of_unit = [], []
     table_ts = None
     for u in us:
@@ -4429,6 +4484,16 @@ def _read_bare(code, gloss, sentence, chunks, variety, context, levels, earlier,
                 doubt["links"] = _links_of(joint.get("links"), j)
             else:
                 doubt = {"joint": joint["joint"]}
+        vp = _verb_phrase(code, gloss, sentence, s, e, words, mine) if en else None
+        if vp:                          # one verb phrase in its dictionary form, known to an entry or to two translators
+            en, en_from = vp[0], "verbphrase"
+            if doubt is not None:       # what the record said of the translation's share is not said of this line
+                doubt = {"joint": doubt["joint"], "spoke": "verbphrase", "verb_phrase": vp[1],
+                         "certainty": doubt.get("certainty") or {}}
+        elif doubt is not None and en:
+            ph = _phrase_unknown(code, gloss, sentence, s, e, words, mine, joint.get("translations"))
+            if ph:
+                doubt["phrase"] = ph
         if formed_aside and any(i in formed_aside for i in mine):
             for i in mine:              # the forms, now that the line's source is chosen: the vocabulary takes
                 if i in formed_aside:   # them, and a composed or part line is said again with them
@@ -4447,7 +4512,7 @@ def _read_bare(code, gloss, sentence, chunks, variety, context, levels, earlier,
                 if fen:
                     en, en_from, parts, order, said = fen, ("part" if fchanged else "composed"), fparts, forder, fsaid
         smoothed = False
-        if "writing" in use and en and en_from not in ("span", "written", "words", "own") and \
+        if "writing" in use and en and en_from not in ("span", "written", "words", "own", "verbphrase") and \
                 _smooth_allowed(code, words, mine):
             sm = _smooth(code, gloss, en)      # a span is the translation's own words: never smoothed
             if sm and sm != en:

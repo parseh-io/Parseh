@@ -210,8 +210,8 @@ def serve_it(tmp, port, no_ffmpeg, tray):
     offline.WHERES = str(tmp / "config" / "wheres.json")
     # and the languages added on this machine (lib/newlang.py keeps a copy of
     # lib/languages.py's path) and the speech settings
-    import languages, newlang, speechconfig
-    languages.PERSONAL = newlang.PERSONAL = str(tmp / "config" / "languages.json")
+    import langstamp, languages, newlang, speechconfig
+    languages.PERSONAL = newlang.PERSONAL = langstamp.PERSONAL = str(tmp / "config" / "languages.json")
     speechconfig.CONFIG = tmp / "config" / "speech.json"
     # and the Words door's stores (a0.8.0): every hub load asks lib/wordstore.py for its count, and its pages
     # read the sentences (lib/corpus.py) and the practice packs beside them -- the tree's, never the checkout's

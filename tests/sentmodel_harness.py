@@ -30,6 +30,7 @@ os.chdir(ROOT)
 for p in ("markdown/exlex", "markdown/app", "lib", "youtube/lib", ".", "tests"):
     sys.path.insert(0, str(ROOT / p))
 import getsentmodel     # noqa: E402
+import langstamp        # noqa: E402
 import languages        # noqa: E402
 import latexthemes      # noqa: E402
 import network          # noqa: E402
@@ -64,7 +65,7 @@ offline.DIGESTS = str(tmp / "config" / "digests.json")
 offline.WHERES = str(tmp / "config" / "wheres.json")
 prompts.STORE = str(tmp / "config" / "prompts.json")
 latexthemes.STORE = str(tmp / "config" / "latex.json")
-languages.PERSONAL = newlang.PERSONAL = str(tmp / "config" / "languages.json")
+languages.PERSONAL = newlang.PERSONAL = langstamp.PERSONAL = str(tmp / "config" / "languages.json")
 speechconfig.CONFIG = tmp / "config" / "speech.json"
 analysisconfig.STORE = str(tmp / "config" / "analysis.json")
 serve.Handler.log_request = lambda self, *a, **k: None

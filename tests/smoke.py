@@ -6176,8 +6176,8 @@ texmf_fixture.pretend_got(texpackages, latexthemes)
 offline.DIGESTS = os.path.join(config, "digests.json")
 offline.WHERES = os.path.join(config, "wheres.json")
 # and the languages added on this machine (lib/newlang.py keeps a copy of the path) and the speech settings
-import languages, newlang, pathlib, speechconfig
-languages.PERSONAL = newlang.PERSONAL = os.path.join(config, "languages.json")
+import langstamp, languages, newlang, pathlib, speechconfig
+languages.PERSONAL = newlang.PERSONAL = langstamp.PERSONAL = os.path.join(config, "languages.json")
 speechconfig.CONFIG = pathlib.Path(config) / "speech.json"
 # and where it stages a temporary file (lib/scratch.py): the test's tree, never the checkout's .tmp/
 import scratch

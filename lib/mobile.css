@@ -487,6 +487,10 @@ html.m-reader[data-mode=mobile].m-gloss-own #rgbox{top:calc(var(--headh, 57px) +
 html.m-reader[data-mode=mobile].m-gloss-own #rgback{top:var(--headh, 57px)}
 html.m-reader[data-mode=mobile].m-gloss-own header > .hrow > #rgn{display:inline-flex!important;order:30}
 html.m-player[data-mode=mobile].m-gloss-own header > #rgn{display:inline-flex!important;order:30}
+/* IN THE APP THE DOOR IS A ROW OF THE ⚙'S FIRST THEME, beside Names (lib/parseh.js): the app's bar fills the header's
+   one line, so the button stood on a second line of its own, with the ✎ the bar's Edit already wears */
+html.m-reader[data-mode=mobile][data-app].m-gloss-own header > .hrow > #rgn,
+html.m-player[data-mode=mobile][data-app].m-gloss-own header > #rgn{display:none!important}
 html:is(.m-reader,.m-player)[data-mode=mobile] :is(#rgbox,#rgpanel) #rgwayrow{display:none!important}
 /* AND IT KEEPS THE HEADER ONE LINE (a0.8.7, the coordinator's bar): with "gloss a stretch" offered the reader's
    header holds seven controls, the player's six beside its title.  Where its word does not fit, the button is an
@@ -882,6 +886,19 @@ html.m-player.m-vfullon[data-kind=audio][data-mode=mobile] body #vid{width:min(9
   html.m-player[data-mode=mobile] body.sbs main{margin-left:var(--sidew,46%);max-width:none;
     padding:10px 14px calc(84px + max(env(safe-area-inset-bottom,0px),var(--app-inset-bottom,0px)))}
   html.m-player[data-mode=mobile] body.sbs main #segs{max-width:none}
+  /* "gloss a stretch" over the video's half: the stretch is picked on the captions, and on the right, where a
+     computer has it, the panel covered every one of them */
+  html.m-player[data-mode=mobile] body.sbs #rgpanel{left:8px;right:auto;top:calc(var(--headh,52px) + 8px);
+    bottom:max(8px,env(safe-area-inset-bottom,0px),var(--app-inset-bottom,0px));
+    width:calc(var(--sidew,46%) - 16px);max-height:none}
+}
+/* the app's floating ✎ (the bar gone up) lay on the panel's own words */
+html.m-player[data-mode=mobile] body.rgpicking #am-edit-float{display:none!important}
+/* upright, a tablet's too: across the foot, the captions above it whole (at its right it lay on a right-to-left line) */
+@media not all and (orientation:landscape) and (min-width:600px){
+  html.m-player[data-mode=mobile] #rgpanel{left:8px;right:8px;width:auto;max-height:45vh}
+  /* and room to bring the last captions above it */
+  html.m-player[data-mode=mobile] body.rgpicking main{padding-bottom:calc(45vh + 40px)}
 }
 /* THE WHOLE SCREEN, sideways: the video fills it and the line being said lies
    over its foot, as tappable as it is in the transcript (a tap opens the

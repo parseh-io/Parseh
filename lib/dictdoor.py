@@ -65,7 +65,7 @@ GLOSS_MAX = 40          # texts sent a press to a paired computer (a job has a d
 # the cheap first press, and times the pair where nothing has.
 ASK_ABOVE = 120
 STARTING_MAX = 20       # suggestions: headwords that begin with what was typed
-UNITS_MAX = 60          # the longer entries a word belongs to, on the search's page
+UNITS_MAX = 600         # the longer entries a word belongs to: the page shows the first few, then all on a press
 SENTENCE_MAX = 600      # a word's sentence, in code points, trimmed around the word (the contract with the pages)
 _LOCK = threading.RLock()
 
@@ -130,13 +130,16 @@ def sources(code):
 
 def langs(glossed=None):
     """Every language of the registry: those with a dictionary here first, each with its sources."""
+    import onlinedict
+    on = onlinedict.switched_on()
     rows = []
     for L in languages.LANGS.values():
         if "-" in L.code:
             continue
         ss = sources(L.code)
         rows.append({"code": L.code, "name": L.name, "native": L.native, "dir": L.dir, "sources": ss,
-                     "installed": any(s["installed"] for s in ss), "to": default_to(L.code, glossed)})
+                     "installed": any(s["installed"] for s in ss), "to": default_to(L.code, glossed),
+                     "online": [{k: r[k] for k in ("key", "name", "by")} for r in onlinedict.rows(L.code)] if on else []})
     rows.sort(key=lambda r: not r["installed"])
     return rows
 
@@ -334,6 +337,11 @@ def _one_each(us):
             seen.add((u.get("source"), u["headword"]))
             out.append(u)
     return out
+
+
+def SEARCH_PART(a):
+    """What a lookup decides in the door's answer (lib/lookupboth.answer): compared, and carried as `also`."""
+    return {k: a.get(k) for k in ("groups", "entries", "units", "starting", "sentence")} if a.get("q") else None
 
 
 def _resolved(code):
@@ -540,6 +548,7 @@ def search(code, q, s=None, at=None, variety=None, pieces=None):
     out["tried"].append("as written")
     resolved = _resolved(code)
     all_units = od.units(code, q, **DOOR_SOURCES)
+    said = None                                  # what the installed readings say of the word, asked once
     all_starting = starting(code, q, limit=STARTING_MAX * max(1, len(have)))
     for src in have:
         sid = src["id"]
@@ -587,6 +596,12 @@ def search(code, q, s=None, at=None, variety=None, pieces=None):
                         found_at = depth
                 if g["entries"]:
                     break
+        # several lemmas for the one written word: the commoner first, by what is installed (می‌روم: رفتن, to go,
+        # before رُفتن, to sweep); the page's order alone, what the engine reads is as it was
+        if len({e["headword"] for e in g["entries"]}) > 1:
+            import resolve
+            said = said or resolve.witnesses(code, q)
+            g["entries"] = resolve.commoner_first(code, q, g["entries"], said)
         us = [u for u in all_units if u["source"] == sid]
         if not us and g["entries"]:
             us = [u for u in od.units(code, g["entries"][0]["headword"], **DOOR_SOURCES) if u["source"] == sid]
@@ -594,8 +609,9 @@ def search(code, q, s=None, at=None, variety=None, pieces=None):
         g["units"] = [{"id": u["id"], "headword": u["headword"], "kind": u["kind"], "pos": u.get("pos") or "",
                        "source": u["source"]} for u in us[:UNITS_MAX]]
         g["units_more"] = max(0, len(us) - UNITS_MAX)
-        g["starting"] = [x for x in all_starting if _src_of(x) == sid and x["id"] not in seen
-                         and x["headword"] != q][:STARTING_MAX]
+        # once a headword (a dictionary with four entries evç has one page of them): the entry's page names the others
+        g["starting"] = _one_each([x for x in all_starting if _src_of(x) == sid and x["id"] not in seen
+                                   and x["headword"] != q])[:STARTING_MAX]
         out["groups"].append(g)
         out["entries"] += g["entries"]
         out["units"] += g["units"]
@@ -905,7 +921,7 @@ def store_gloss(code, to, e):
                 for why in texts.better(lang, to, r, None, now[lang]):
                     if why not in better:
                         better.append(why)
-            if not measured and now[lang][2]:
+            if not measured and now[lang][2] and not on_device():
                 if lang not in joint:
                     joint[lang] = _joint(lang, to)
                 if joint[lang]:
@@ -918,6 +934,11 @@ def store_gloss(code, to, e):
                 names[pid] = _translator_name(pid) if pid else ""
             tr[s["hash"]] = {"text": " ".join(r["translation"]["text"] for r in recs),
                              "by": {"id": pid, "name": names[pid]}}
+    # WHICH CHUNKS PARSEH WAS NOT SURE OF, by the reader's own decision (lib/glossdoubt.py): a doubt record is kept for
+    # a sure chunk too, and the page marked every one that had it.  Copies: the store's chunks are not touched
+    import glossdoubt
+    for g, marked in zip(gl.values(), glossdoubt.unsure([g["chunks"] for g in gl.values()])):
+        g["chunks"] = marked
     return gl, tr
 
 
@@ -1063,6 +1084,19 @@ def _sig(lang, to):
     return glossjob._signature(languages.get_or_default(lang).code, to, None)
 
 
+def _needs(lang, to):
+    """What a person is told BEFORE a gloss where this install lacks the translators the pair's quality was measured
+    with (glossladder.wanted, the install card's own answer): the gloss would be word by word.  "" where it does not."""
+    with contextlib.suppress(Exception):
+        import glossladder
+        p = glossladder.ladder(texts_code(lang), to)
+        if p["runs"] == "old" and any(g["level"] == "translator" for g in p["get"]):
+            return ("The translators for %s into %s are not all installed, so Parseh would gloss word by word from the "
+                    "dictionaries, which may be hard to follow." % (languages.get_or_default(lang).name,
+                                                                   languages.get_or_default(to).name))
+    return ""
+
+
 def gloss_estimate(code, eid, to, keys=None, again=False, cites=False):
     """How long a press would take here, said before it starts -> {"sentences", "words", "seconds" (None: not timed
     yet), "basis": "earlier" | "none", "ask": whether the page asks before starting, "say"}.  Nothing is glossed."""
@@ -1075,7 +1109,8 @@ def gloss_estimate(code, eid, to, keys=None, again=False, cites=False):
     fresh, same = _fresh(lang, to, sentences)
     n, words = len(sentences), _words(fresh)
     already = _already(e, code, to, keys, again, cites, lang)
-    out = {"ok": True, "sentences": n, "words": words, "left": left, "already": already, "same": same}
+    out = {"ok": True, "sentences": n, "words": words, "left": left, "already": already, "same": same, "lang": lang,
+           "needs": _needs(lang, to) if n else ""}
     if not n:
         return dict(out, seconds=0, basis="none", ask=False, say="Nothing here needs glossing.")
     noun = "sentence" if n == 1 else "sentences"
@@ -1194,8 +1229,12 @@ def glossed(code, eid, to, task=None):
                     a = t.get("resume") or {}
                     _pace_from_presses(a.get("code") or code, a.get("gloss") or to)
     got, tr = store_gloss(code, to, e)
-    return {"ok": True, "state": state, "line": line, "done": done, "total": total, "left_say": left_say,
-            "gloss": got, "translation": _with_mine(code, eid, to, tr)}
+    out = {"ok": True, "state": state, "line": line, "done": done, "total": total, "left_say": left_say,
+           "gloss": got, "translation": _with_mine(code, eid, to, tr)}
+    if state not in ("running", "queued", "starting"):
+        # ended: what of it is worth a review now (the page offered it only after a reload, though it marked the chunks)
+        out["review"] = review_state(code, to, eid)
+    return out
 
 
 def _running(eid):
@@ -1548,7 +1587,11 @@ def _api(h, method, what, glossed_in):
         return h.send_json({"ok": True, "keys": owncopy.copies(base_code(lang)), "copying": owncopy.states(),
                             "free": room})
     if what == "search":
-        return h.send_json(search(lang, q.get("q", ""), q.get("s"), q.get("at"), q.get("variety"), q.get("pieces")))
+        # by one lookup, the other or both (lib/lookupboth.py): ?lookup=other, or the choice "both", adds `also`
+        import lookupboth
+        return h.send_json(lookupboth.answer(lang, q.get("lookup"), lambda: search(
+            lang, q.get("q", ""), q.get("s"), q.get("at"), q.get("variety"), q.get("pieces")), SEARCH_PART,
+            lookupboth.entries_found))
     eid = str(a.get("id") or "")
     if what == "entry":
         e = entry(lang, eid, to)
