@@ -136,6 +136,41 @@ try {
   await page.waitForSelector('#rgn');
   await page.waitForFunction(t => document.body.textContent.includes(t), 'REVIEWED ' + lines[0].id, {timeout: 30000});
   assert(true, 'book: the reader, reloaded, shows the corrected gloss');
+  // in the app: Back closes the dialog, and it begins under the phone's clock (the Android app, 2026-12-27)
+  await page.evaluate(() => {
+    window.__backs = [];
+    window.ParsehPage = {pushBack: f => { __backs.push(f); return f; }, popBack: f => { __backs = __backs.filter(x => x !== f); }};
+    document.documentElement.style.setProperty('--app-inset-top', '40px');
+  });
+  // and as another device's browser, let in here, is answered: `on` names the computer the folder is on
+  await page.route('**/__review/state', async r => { const g = await r.fetch(); await r.fulfill({response: g, json: Object.assign(await g.json(), {on: 'Study'})}); });
+  await page.click('#rgn'); await page.click('#rgreview');
+  await page.waitForSelector('.pr-box li');
+  const top = await page.evaluate(() => document.querySelector('.pr-box').getBoundingClientRect().top);
+  assert(top >= 40, 'book: the dialog begins under the inset (' + top + ')');
+  // a long one, scrolled, stays under it too: nothing of the dialog is drawn in the clock's strip
+  const strip = await page.evaluate(() => {
+    const box = document.querySelector('.pr-box'), back = document.querySelector('.pr-back'), tall = document.createElement('div');
+    tall.style.height = '3000px'; box.appendChild(tall);
+    back.scrollTop = 1500;
+    const r = box.getBoundingClientRect(), at = y => !!document.elementFromPoint(r.left + r.width / 2, y).closest('.pr-box');
+    const got = [back.scrollTop > 1000, at(20), at(60)];
+    tall.remove(); back.scrollTop = 0;
+    return got;
+  });
+  assert(JSON.stringify(strip) === '[true,false,true]', 'book: scrolled, the dialog stays under the inset: ' + JSON.stringify(strip));
+  const there = await page.locator('.pr-box button').allTextContents();
+  assert(there.includes('Take the answers in') && !there.some(t => /Take back|Remove this|Open the folder/.test(t)),
+         'book: a let-in browser is offered no Take back, no Remove, no Open: ' + there.join(' | '));
+  // the bridge asks the newest handler and takes off one that took the Back (lib/appbridge.js onBack)
+  const backed = await page.evaluate(() => { const n = __backs.length, took = n && __backs.pop()(); return [n, took, !!document.querySelector('.pr-box')]; });
+  assert(JSON.stringify(backed) === '[1,true,false]', 'book: the app\'s Back closes the dialog: ' + JSON.stringify(backed));
+  await page.click('#rgreview');                 // the stretch panel it was opened from is still there, under it
+  await page.click('.pr-box button:has-text("Close")');
+  assert(await page.evaluate(() => __backs.length) === 0, 'book: closed by its own button, the dialog leaves no Back behind');
+  await page.click('#rgclose');
+  await page.unroute('**/__review/state');
+  await page.evaluate(() => { delete window.ParsehPage; document.documentElement.style.removeProperty('--app-inset-top'); });
   await page.click('#rgn'); await page.click('#rgreview');
   await page.waitForSelector('.pr-box li');
   await takeBack(page, 'book');

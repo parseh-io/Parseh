@@ -6895,6 +6895,11 @@
     sum: $('#rgsum'),
     ans: $('#rgans'), fill: $('#rgfill'), report: $('#rgreport')
   };
+  // a finger taps: the panel's own lines say so in the mobile interface
+  var RG_TAP = document.documentElement.getAttribute('data-mode') === 'mobile' ? 'tap' : 'click';
+  if (RG_TAP === 'tap') Array.prototype.forEach.call(RG.panel.querySelectorAll('.rghint, .rgval'), function (el) {
+    el.innerHTML = el.innerHTML.replace(/\bClick\b/g, 'Tap').replace(/\bclick\b/g, 'tap');
+  });
   var FILL_LABEL = 'fill from the answer', RG_ARM_MS = 4000;
   var rgOn = false, rgFrom = null, rgTo = null, rgWasPlaying = false;
   var rgBusy = false, rgArmed = false, rgArmTimer = 0;
@@ -6967,7 +6972,7 @@
     document.body.classList.toggle('rgpicking', rgPicking());
     [[RG.from, rgFrom, RG.fromT], [RG.to, rgTo, RG.toT]].forEach(function (p) {
       var set = p[1] !== null && p[1] < segs.length;
-      p[0].textContent = set ? rgName(p[1]) : 'click a caption';
+      p[0].textContent = set ? rgName(p[1]) : RG_TAP + ' a caption';
       p[0].classList.toggle('set', set);
       // the time field says the caption's time, unless the person is typing in it
       // a time refused stays as typed, marked, until it is typed again
@@ -6978,9 +6983,9 @@
     });
     var none = rgFrom === null;
     RG.fill.disabled = none || rgBusy;
-    RG.fill.title = none ? 'click a caption first: the stretch starts there' : '';
+    RG.fill.title = none ? RG_TAP + ' a caption first: the stretch starts there' : '';
     if (none || rgBusy)
-      rgRow.disable(none ? 'click a caption first: the stretch starts there' : 'working on it');
+      rgRow.disable(none ? RG_TAP + ' a caption first: the stretch starts there' : 'working on it');
     else rgRow.enable('copy the prompt for ' + rgWords() + ', to paste into an LLM');
     if (typeof ownDraw === 'function') { ownDraw(); ownEstimate(); }
     if (!none) {
@@ -7545,7 +7550,7 @@
     var picked = rgFrom !== null;
     $('#rgowngo').disabled = !picked || !OWN.can || live || !!OWN.nothing;
     $('#rgowngo').title = !OWN.can ? 'nothing is installed for this language to gloss with'
-      : live ? 'Parseh is glossing already: stop it first' : !picked ? 'click a caption first: the stretch starts there'
+      : live ? 'Parseh is glossing already: stop it first' : !picked ? RG_TAP + ' a caption first: the stretch starts there'
       : OWN.nothing ? 'nothing in this stretch needs glossing: tick re-gloss to have it glossed again'
       : !OWN.here ? 'sent to a computer of yours that has what this language needs' : '';
     $('#rgowngo').textContent = OWN.here || !OWN.sends ? 'gloss with Parseh' : 'send to a computer…';

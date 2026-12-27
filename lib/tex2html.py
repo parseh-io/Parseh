@@ -1027,13 +1027,14 @@ main .pz-credits{font-size:12.5px;line-height:1.5;color:var(--dim);margin:2.5em 
 main .pz-credits a{color:inherit;text-decoration:underline}
 #cloud .pz-doubtsay,.row .pz-doubtline{font-size:12px;color:var(--dim);margin:2px 0 4px;font-style:italic}
 /* where a tap opens no cloud -- a narrow window of a computer's browser, where a tap plays the line -- the reason has
-   a door of its own: "why?" beside the marked gloss opens the line under it.  The phone's pages and the app open the
-   cloud on a tap, and a wide window on a hover: there the door is not drawn. */
+   a door of its own: "why?" beside the marked gloss opens the line under it.  The phone's pages and the app have it
+   too: with the glosses beside the chunks a tap on a glossed one opens no cloud.  A wide window has the hover. */
 .row .pz-doubtwhy{display:none;font:inherit;font-size:11px;color:var(--dim);background:none;cursor:pointer;
   border:1px solid var(--rule);border-radius:4px;padding:0 6px;margin-inline-start:6px;vertical-align:1px}
 .row .pz-doubtwhy[aria-expanded=true]{color:var(--ink);border-color:var(--dim)}
 @media (max-width:640px){html:not([data-mode=mobile]) .row.pz-doubt .pz-doubtwhy{display:inline-block}}
-html[data-mode=mobile] .row .pz-doubtline{display:none}
+html[data-mode=mobile] .row.pz-doubt .pz-doubtwhy{display:inline-block;position:relative;padding:3px 10px}
+html[data-mode=mobile] .row .pz-doubtwhy::after{content:"";position:absolute;inset:-11px -6px}   /* a finger's 44px */
 .row .gl bdi.v{font-family:var(--tl-font,serif);font-size:calc(var(--rd-gl,12.5px) + 1px)}
 .w{border-radius:4px}
 .sub.on-air{background:var(--hl);box-shadow:0 0 0 6px var(--hl);border-radius:6px}
@@ -2897,12 +2898,15 @@ function outlinePicker(o) {
     const wb = wrap.querySelector('.olwhole');
     if (wb) wb.disabled = !pick;
     tree.classList.toggle('stretching', stretching);
-    wrap.querySelector('.olhint').textContent = stretching
+    // a finger taps, and has no Shift
+    const finger = document.documentElement.getAttribute('data-mode') === 'mobile';
+    const words = t => finger ? t.replace(/\bClick\b/g, 'Tap').replace(/\bclick\b/g, 'tap').replace('Shift-tap another, or “stretch it to…” and pick it,', '“Stretch it to…”, then another,') : t;
+    wrap.querySelector('.olhint').textContent = words(stretching
       ? 'Now pick where it ends: everything from what you picked to there is taken.'
       : (o.hint || (o.point ? '' :
          'Click a chapter, a section or a paragraph to take all of it — click it again to ' +
          'go inside. Shift-click another, or “stretch it to…” and pick it, to take ' +
-         'everything in between.'));
+         'everything in between.')));
   }
   function changed() { if (o.onChange) o.onChange(api.get()); }
   function choose(el, extend) {
