@@ -124,7 +124,7 @@ await Promise.all([
     eq(low, [], k + ': every button of it is 44px high');
     const covered = () => p.evaluate(s => { const pill = document.querySelector('#parseh-activity .pa-pill').getBoundingClientRect(), pj = document.querySelector('.pj-panel'), bar = document.querySelector('.dk-bar').getBoundingClientRect(),
         box = document.querySelector(s).getBoundingClientRect(), hit = (a, b) => a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom;
-      return {pill: hit(pill, box), bar: hit(pill, bar), panel: !!pj && hit(pj.getBoundingClientRect(), box), tall: box.height > 200}; }, sel);
+      return {pill: hit(pill, box) && !!document.elementFromPoint((pill.left + pill.right) / 2, (pill.top + pill.bottom) / 2)?.closest('#parseh-activity'), bar: hit(pill, bar), panel: !!pj && hit(pj.getBoundingClientRect(), box), tall: box.height > 200}; }, sel);
     await p.evaluate(() => { ParsehPage.setInsets({top: 30, bottom: 24}); window.dispatchEvent(new Event('resize')); });   // the reader measures its bar at a resize
     const none = {pill: false, bar: false, panel: false, tall: true};
     await until(async () => JSON.stringify(await covered()) === JSON.stringify(none), k + ': the pill is over neither the sheet nor the bar');
@@ -152,6 +152,15 @@ await Promise.all([
     }
     await p.context().close();
   })),
+  part('F', async () => {
+    for (const [w, h] of [[390, 844], [820, 1180]]) {
+      const p = await open('/youtube/v/fA6bK2mQ8sT/'); await p.setViewportSize({width: w, height: h});
+      await onPage(p, () => document.documentElement.classList.contains('m-gloss-own') && !!document.querySelector('.nc-dock'), null, 'F: the player'); await p.evaluate(() => document.getElementById('rgn').click()); await p.locator('#rgpanel').waitFor();
+      const top = () => p.evaluate(() => Math.round(document.querySelector('#rgpanel').getBoundingClientRect().top)), was = await top();
+      await p.evaluate(() => { window.act = Parseh.working('Glossing'); }); await onPage(p, () => !!document.documentElement.style.getPropertyValue('--pa-room'), null, 'F: the pill is up, and placed');
+      eq(await top(), was, `player ${w}: the panel stays where it was when the pill comes, off the captions`); await p.context().close();
+    }
+  }),
   part('E', async () => {
     const p = await open('/youtube/v/fA6bK2mQ8sT/'); await onPage(p, () => !!document.querySelector('.nc-dock'), null, 'E: the player');
     const r = await p.evaluate(() => { const box = document.querySelector('#vid'), s = document.createElement('div'); s.className = 'm-subs'; s.innerHTML = '<div class="m-subline"><p class="fa">one two three four five six seven eight nine ten</p></div>';
