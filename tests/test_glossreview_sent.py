@@ -1,0 +1,129 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+"""THE REVIEW BY AN AI ASSISTANT, ASKED FROM A DEVICE (a0.8.7, the owner's order of 2026-12-27; lib/syncjobs.py's job
+"review", serve.py _review_sent): the paired computer makes the folder and takes the answers in, one job for a text,
+an entry, a book and a video; an entry the computer does not have is reviewed by the sentences the job brings.  The
+fixtures are tests/test_glossreview.py's.  Between two real installs: tests/test_glossreview_e2e.py."""
+import json
+import os
+import unittest
+from unittest import mock
+
+import dictdoor
+import glossreview
+import network
+import serve
+import syncjobs
+import test_glossreview as R
+import texts
+
+JOB = {"id": "j1", "unit": None}
+
+
+def run(**args):
+    unit = args.pop("unit", None)
+    got = syncjobs._run_review({"id": "j1", "unit": unit, "args": args}, lambda s: None)
+    return got["result"]
+
+
+class Text(R.Text):
+    def test_the_computer_prepares_and_takes_in(self):
+        unit = "text:" + self.where
+        r = run(surface="text", do="prepare", unit=unit, count=5)
+        self.assertTrue(os.path.isfile(os.path.join(r["folder"], "chunks.jsonl")))
+        self.assertIn(r["folder"], r["request"])
+        self.assertEqual((r["chunks"], r["part"]), (1, "the whole text"))
+        line = json.loads(open(os.path.join(r["folder"], "chunks.jsonl"), encoding="utf-8").readline())
+        with self.assertRaisesRegex(syncjobs.JobFailed, "has not written its answers yet"):
+            run(surface="text", do="take", unit=unit)
+        R.answers(("text", self.where), [{"id": line["id"], "fa": "dorme.", "en": "sleeps", "class": "free"}])
+        with self.assertRaisesRegex(syncjobs.JobFailed, "not taken in yet"):
+            run(surface="text", do="prepare", unit=unit, count=5)
+        r = run(surface="text", do="take", unit=unit)
+        self.assertEqual([c["after"] for c in r["changed"]], [{"en": "sleeps"}])
+        self.assertEqual(texts.sentence("it", "en", "Il gatto dorme.")["chunks"][1]["en"], "sleeps")
+
+    def test_glosses_that_have_not_arrived_are_said(self):
+        with mock.patch.object(texts, "sentence", return_value=None):
+            with self.assertRaisesRegex(syncjobs.JobFailed, "have not reached .* yet"):
+                run(surface="text", do="prepare", unit="text:" + self.where, count=5)
+
+
+class Entry(R.Entry):
+    def test_an_entry_the_computer_does_not_have(self):
+        sents = glossreview.entry_sentences(self.where)
+        with mock.patch.object(dictdoor, "any_entry", return_value=None):
+            with self.assertRaisesRegex(syncjobs.JobFailed, "no such entry"):
+                run(surface="entry", do="prepare", where=self.where, count=5)
+            r = run(surface="entry", do="prepare", where=self.where, count=5, sentences=sents)
+            line = json.loads(open(os.path.join(r["folder"], "chunks.jsonl"), encoding="utf-8").readline())
+            R.answers(("entry", self.where), [{"id": line["id"], "fa": "destinato ad abitazione.",
+                                               "en": "meant to be lived in", "class": "free"}])
+            self.assertEqual(len(run(surface="entry", do="take", where=self.where, sentences=sents)["changed"]), 1)
+        self.assertEqual(texts.sentence("it", "en", "Edificio destinato ad abitazione.")["chunks"][1]["en"],
+                         "meant to be lived in")
+
+
+class DeviceDoor(R.Text):
+    """serve.py's _review in the app: counted here, prepared and taken in there."""
+    def ask(self, what, body=None, rows=(), where_=network.SELF, app=True, surface="text", where=None):
+        said, lent = [], []
+        h = mock.Mock(_where=lambda: where_, send_json=lambda d, code=200: said.append((d, code)),
+                      _lend=lambda *a: lent.append(a))
+        h._review_sent = lambda *a: serve.Handler._review_sent(h, *a)
+        with mock.patch.object(serve.appmode, "on", return_value=app), \
+                mock.patch.object(syncjobs, "who_can", return_value=list(rows)), \
+                mock.patch.object(syncjobs, "switches", return_value={"send": True, "accept": False}):
+            serve.Handler._review(h, surface, where or self.where, what, body or {})
+        return said[0][0] if said else None, lent
+
+    def test_the_state_counts_here_and_names_the_computers(self):
+        got, _ = self.ask("state", {"count": 5}, [{"id": "p", "name": "Study", "can": True}])
+        self.assertTrue(got["ok"] and got["device"], got)
+        self.assertEqual((got["chunks"], got["sends"]), (1, [{"id": "p", "name": "Study"}]))
+        self.assertNotIn("nobody", got)
+        # what the one dialog reads: every count and word of the computer's own answer is in the device's too
+        here, _ = self.ask("state", {"count": 5}, app=False)
+        folder = {"folder", "request", "asked", "asked_part", "waiting"}
+        self.assertEqual({k: v for k, v in here.items() if k not in folder}, {k: got.get(k) for k in here if k not in folder})
+        got, _ = self.ask("state")
+        self.assertEqual(got["nobody"]["why"], "pair")
+
+    def test_prepare_and_take_are_lent_and_nothing_is_made_here(self):
+        for what in ("prepare", "take"):
+            _g, lent = self.ask(what, {"send_to": "p", "count": 5})
+            (kind, args, _why, title, unit, body), = lent
+            self.assertEqual((kind, args["surface"], args["do"], unit), ("review", "text", what, "text:" + self.where))
+            self.assertNotIn("where", args, "a path of this device's sent")
+            self.assertTrue(title)
+            self.assertEqual(body["send_to"], "p")
+        self.assertFalse(os.path.exists(glossreview.folder_of("text", self.where)))
+        for what in ("open", "back", "remove"):
+            self.assertFalse(self.ask(what)[0]["ok"])
+
+    def test_another_device_s_browser_prepares_it_on_this_computer(self):
+        got, _ = self.ask("prepare", {"count": 5}, where_="lan", app=False)
+        self.assertTrue(got["ok"], got)
+        self.assertTrue(os.path.isdir(got["folder"]))
+        got, _ = self.ask("state", {"count": 5}, where_="lan", app=False)
+        self.assertTrue(got["on"], "the computer the folder is on is not named")
+        got, _ = self.ask("open", where_="lan", app=False)
+        self.assertFalse(got["ok"], "a file manager opened from another device")
+
+
+class Kind(unittest.TestCase):
+    def test_a_device_takes_no_review(self):
+        import appmode
+        with mock.patch.object(appmode, "on", lambda: True):
+            self.assertFalse(syncjobs.can_here("review", {})[0])
+        self.assertFalse(syncjobs.KINDS["review"]["need"]({}, {}))
+        self.assertTrue(syncjobs.KINDS["review"]["need"]({"reviews": True}, {}))
+
+
+# the fixtures' own tests run in their module, not again here
+for _c in (Text, Entry, DeviceDoor):
+    for _n in dir(_c):
+        if _n.startswith("test_") and _n not in _c.__dict__:
+            setattr(_c, _n, None)
+
+if __name__ == "__main__":
+    unittest.main()

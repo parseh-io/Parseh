@@ -2229,7 +2229,15 @@ a book, a video and a short text (`lib/glossreview.py`, the page script `lib/glo
   when the gloss was edited since.
 - **The doors**: `<reader>/__review/<what>`, `/youtube/api/review/<what>` `{video}`, `/texts/api/review/<what>`
   `{folder, id}`, with `what` = `state` (`share` or `count`: how many passages and about how many tokens), `prepare`,
-  `open`, `take`, `remove`, `back` `{n}`. An app on a device, or another device's browser, is answered `device: true` with the
-  sentence that it is done on the computer.
+  `open`, `take`, `remove`, `back` `{n}`. Another device's browser does all of it but `open`, and `state` names
+  the computer the folder is on (`on`).
+- **On a device, in the app** (the owner, 2026-12-27; `serve.py` `_review_sent`, tests `test_glossreview_sent.py` and
+  `test_glossreview_e2e.py`): the doubtful passages are counted on the device, from the records sync brought.
+  *Prepare the review on <computer>* sends the job `review` (`docs/sync.md`, `do`: `prepare`) to a paired computer that
+  accepts jobs; the dialog follows it and then shows the folder there and the request to send. *Take the answers in
+  on <computer>* sends the same job with `do`: `take`; the computer's own page can take them in too. The corrected
+  glosses come back as a glossing's do. *Take back* stays on the computer. An entry the computer does not have (one
+  read on the device from an online dictionary) is reviewed by the sentences the job brings, kept in the review's
+  `state.json` (`lent`).
 - **Tokens**: the skill and REVIEW.md once, then each line, from UTF-8 bytes at `BYTES_PER_TOKEN`.
 - **Not in a0.8.7**: the surprise of a local model over the glosses as a second signal, any launch of an agent.

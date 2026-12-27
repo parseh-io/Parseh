@@ -306,6 +306,7 @@ def _caps_here():
     caps["choose"] = bool(caps["gloss"])          # and says what it would choose for one word (a0.8.7, 27 December)
     caps["gloss_count"] = _count_pairs()
     caps["reads"] = _reads()
+    caps["reviews"] = _here_review({})[0]
     caps.update(CAPS_FORCE.get("*") or {})
     caps.update(CAPS_FORCE.get(syncid.install_id()) or {})
     caps["accepts"] = switches()["accept"]
@@ -921,6 +922,9 @@ def doing(jid):
 # what a finished job announces on the device (the app posts it; docs/app-ui.md "The end")
 NEWS_TITLE = {"record-transcribe": "Transcript ready", "transcribe": "Transcript ready",
               "book-build": "PDF ready", "doc-build": "PDF ready", "latex-draw": "Drawings ready"}
+# a review's two jobs end in their own words
+NEWS_REVIEW = {"prepare": ("The review is ready", "the folder is prepared on %s for your AI assistant"),
+               "take": ("Review taken in", "the corrected glosses came from %s")}
 NEWS_KIND = {"record-transcribe": "Transcript", "transcribe": "Transcript", "book-build": "PDF",
              "doc-build": "PDF", "latex-draw": "Drawings"}
 
@@ -935,6 +939,9 @@ def _news_of(rec):
         made = "drawn" if rec["kind"] == "latex-draw" else "made"
         text = "%s — %s on %s%s." % (thing, made, who, " (reviewed there)"
                                      if (rec.get("args") or {}).get("review") else "")
+        if rec["kind"] == "review":
+            title, end = NEWS_REVIEW[(rec.get("args") or {}).get("do") or "prepare"]
+            text = "%s — %s." % (thing, end % who)
         if rec["kind"] in ("record-transcribe", "transcribe"):
             text += " Tap to go on adding the video."
         elif rec["kind"] == "book-build":
@@ -1331,6 +1338,59 @@ def _run_count(rec, say):
     return {"result": {"words": res.get("words"), "pairs": res.get("pairs"), "line": res.get("line") or "Counted"}}
 
 
+# THE REVIEW BY AN AI ASSISTANT, ASKED FROM A DEVICE (the owner, 2026-12-27; lib/glossreview.py).  The assistant works in
+# a folder, so the folder is made on a computer: "prepare" makes it there and answers where it is and the request to
+# send; "take" reads its answers in, as the computer's own page does.  One kind for a book, a video, a text and an
+# entry.  The corrected glosses come back as a glossing's do: by the exchange, a book's reader as the job's files.
+def _need_review(caps, args):
+    return bool(caps.get("reviews"))
+
+
+def _here_review(args):
+    with contextlib.suppress(Exception):
+        import appmode
+        if appmode.on():
+            return False, "an AI assistant works in a folder on a computer: this device has none"
+    return True, ""
+
+
+def _run_review(rec, say):
+    import glossreview
+    a = rec["args"]
+    surface, do, part = a.get("surface"), a.get("do"), a.get("part")
+    if surface not in ("book", "video", "text", "entry") or do not in ("prepare", "take"):
+        raise JobFailed("not a review")
+    try:
+        if surface == "entry":
+            import dictdoor
+            where = str(a.get("where") or "")
+            code, _gloss, eid = glossreview._entry_where(where)
+            if a.get("sentences") and dictdoor.any_entry(code, eid) is None:
+                glossreview.keep_lent(where, a["sentences"])
+        elif surface == "text":
+            where = rec["unit"].split(":", 1)[1]
+        else:
+            where = syncunits.locate(rec["unit"]).where
+        if do == "take":
+            say("Taking the answers in…")
+            got = glossreview.take(surface, where)
+            out = {"result": {k: got[k] for k in ("changed", "kept", "dropped", "line")}}
+            if surface == "book" and got["changed"]:
+                out["outputs"] = _built_files(where, "html")
+            return out
+        say("Preparing the folder…")
+        if not glossreview.select(surface, where, a.get("share"), a.get("count"), part)["glossed"]:
+            raise JobFailed("the glosses of this %s have not reached %s yet: sync the two, then ask again"
+                            % (glossreview.NOUN[surface], syncid.name()))
+        got = glossreview.prepare(surface, where, a.get("share"), a.get("count"), bool(a.get("replace")), part)
+        got["request"] = glossreview.state(surface, where)["request"]
+        return {"result": {k: got.get(k) for k in ("folder", "request", "chunks", "tokens", "part")}}
+    except JobFailed:
+        raise
+    except Exception as e:                          # noqa: BLE001 -- glossreview.Refused, a book gone: said
+        raise JobFailed(str(e))
+
+
 KINDS = {
     "book-build": {"title": "Build a book", "need": _need_book, "here": _here_book, "run": _run_book},
     "estimate": {"title": "Estimate by the sound", "need": _need_estimate, "here": _here_estimate,
@@ -1346,6 +1406,7 @@ KINDS = {
     "gloss": {"title": "Gloss a stretch", "need": _need_gloss, "here": _here_gloss, "run": _run_gloss},
     "gloss-count": {"title": "Count how common each meaning is", "need": _need_count, "here": _here_count,
                     "run": _run_count},
+    "review": {"title": "Prepare a review", "need": _need_review, "here": _here_review, "run": _run_review},
     "translate": {"title": "Translate a sentence", "need": _need_translate, "here": _here_translate,
                   "run": _run_translate},
     "choose": {"title": "What Parseh chose for a word", "need": _need_choose, "here": _here_gloss, "run": _run_choose},
@@ -2392,7 +2453,7 @@ def _collect(rec, pid, ans):
             # docs/texts.md), not the text's: the whole pull brings them, the unchanged rows costing nothing
             with contextlib.suppress(Exception):
                 syncexchange.sync_from(pid, why="a text's glosses")
-    elif rec["kind"] == "gloss" and (rec.get("args") or {}).get("surface") == "sentences":
+    elif (rec["kind"], (rec.get("args") or {}).get("surface")) in (("gloss", "sentences"), ("review", "entry")):
         # sentences with a source (a dictionary entry's) are of no unit, and their glosses are textsent units too:
         # nothing pulled them, so the page that asked waited for a sync that came whenever the next one did
         import syncexchange

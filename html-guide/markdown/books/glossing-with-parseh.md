@@ -129,8 +129,14 @@ help**, which says what the pair is missing. Four pairs were measured no
 better that way (Catalan to English; English to Japanese, Chinese and
 Italian): there Parseh notes what it can tell without a second translator,
 such as a gloss made without the translation's words for it. Either way a
-gloss without a mark is not one Parseh is sure of. The review is done on the
-computer Parseh runs on.
+gloss without a mark is not one Parseh is sure of.
+
+The assistant works in a folder on a computer. In the app on another device,
+**Prepare the review on …** has a computer you have paired make that folder.
+The dialog then shows where the folder is and the request to send to the
+assistant. When the assistant has answered, **Take the answers in on …** brings
+the corrected glosses back to your device. The computer must accept jobs from
+paired devices: see [Jobs](../getting-started/several-computers.md#jobs).
 
 ## The names of a book
 
