@@ -174,7 +174,12 @@ function shownIn(sel) {
     }
     const inside = r.width > 20 && r.height > 10 && r.left >= 0 && r.top >= 0 &&
       r.right <= innerWidth && r.bottom <= innerHeight;
+    // what is DRAWN on top is asked, not what a tap reaches: a pill that says "Done" lets a tap through on purpose
+    // (lib/activity.js .pa-done, a0.8.7), and elementFromPoint does not see such a thing
+    const own = el.style.pointerEvents;
+    el.style.pointerEvents = 'auto';
     const hit = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
+    el.style.pointerEvents = own;
     const onTop = !!hit && (hit === el || el.contains(hit));
     return {ok: !hidden && inside && onTop, hidden, inside, onTop, text: el.textContent.replace(/\s+/g, ' ').trim(),
             rect: [Math.round(r.left), Math.round(r.top), Math.round(r.width), Math.round(r.height)],
