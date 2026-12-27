@@ -183,9 +183,53 @@ def for_word(code, gloss, sentence, at, text, hidden=(), closed="", card=None, v
     return out
 
 
+LACKS = "%s cannot read this pair: it needs the dictionary, in its Settings \u2192 Reading help."
+
+
+def here(q):
+    """What this computer chooses, for its own page or for a paired device's (the job `choose`): `q` {code, gloss,
+    variety, surface, text, sentence, at, translation} -> {"choices"}, or with `word` true (the Words door's tap, and
+    its hidden, closed, card) -> {"chose"}."""
+    code, gloss = str(q.get("code") or ""), str(q.get("gloss") or "en")
+    text, sentence = str(q.get("text") or ""), str(q.get("sentence") or "")
+    if q.get("word"):
+        hidden = [tuple(x) for x in q.get("hidden") or [] if isinstance(x, list) and len(x) == 2
+                  and all(isinstance(y, int) and not isinstance(y, bool) for y in x)]
+        return {"chose": for_word(code, gloss, sentence[:LONGEST], q.get("at"), text[:200], hidden,
+                                  str(q.get("closed") or ""), q.get("card"), variety=q.get("variety"),
+                                  translation=q.get("translation"))}
+    return {"choices": choices(code, gloss, sentence, text, q.get("at"), q.get("variety"),
+                               q.get("surface") or "book", translation=q.get("translation"))}
+
+
+def ask(q):
+    """`here`'s answer wherever the page stands: on a computer, read here; on a device in the app mode, which has no
+    analyzer and no models to read a sentence with, asked of a computer the person has paired (syncjobs.ask_now; the
+    sentence goes nowhere else and is kept nowhere) -> (the answer, None) or (None, why in words)."""
+    import appmode
+    if not appmode.on():
+        return here(q), None
+    if not str(q.get("text") or "").strip() or len(str(q.get("sentence") or "")) > LONGEST:
+        return here(dict(q, text="")), None
+    import syncjobs
+    return syncjobs.ask_now("choose", dict(q, surface=q.get("surface") or "book"), LACKS)
+
+
+def can(code, gloss):
+    """May a page offer to ask?  A computer may; a device only where a computer paired with it said it can (a device
+    never offers what it cannot get done)."""
+    import appmode
+    if not appmode.on():
+        return True
+    import syncjobs
+    return syncjobs.switches()["send"] and any(w["can"] for w in syncjobs.who_can("choose", {"code": code, "gloss": gloss}))
+
+
 def answer(code, gloss, body, variety=None, surface="book"):
     """The door's answer to a page's {"text", "sentence", "at"?}: {"ok", "choices", "ms"}."""
     t = time.time()
-    got = choices(code, gloss, str(body.get("sentence") or ""), str(body.get("text") or ""), body.get("at"),
-                  variety, surface, translation=body.get("translation"))
-    return {"ok": True, "choices": got, "ms": int((time.time() - t) * 1000)}
+    got, why = ask({"code": code, "gloss": gloss, "variety": variety, "surface": surface,
+                    "text": str(body.get("text") or ""), "sentence": str(body.get("sentence") or ""),
+                    "at": body.get("at"), "translation": body.get("translation")})
+    out = {"ok": True, "choices": (got or {}).get("choices") or [], "ms": int((time.time() - t) * 1000)}
+    return dict(out, why=why) if why else out

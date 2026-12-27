@@ -82,7 +82,7 @@ MAX_DOING = 1           # jobs this computer works on for others at once
 # A JOB THAT IS A BUTTON (a0.8.3, the Words door's sentence read by a linked computer's translator): followed every
 # QUICK_TICK while one is open, never counted against MAX_DOING, never on the activity list, Settings -> Jobs or
 # the device's notifications -- the page that asked says it, and nothing else does
-QUICK = ("translate",)
+QUICK = ("translate", "choose")
 QUICK_TICK = 0.2
 QUICK_KEEP = 600
 TRANSLATE_MAX = 2000    # the longest text a translate job carries (an exercise's sentence is far shorter)
@@ -303,6 +303,7 @@ def _caps_here():
         caps["recorder"] = bool(jobsrecord.find_chrome())
     caps["translate"] = _translate_dirs()
     caps["gloss"] = _gloss_pairs()
+    caps["choose"] = bool(caps["gloss"])          # and says what it would choose for one word (a0.8.7, 27 December)
     caps["gloss_count"] = _count_pairs()
     caps["reads"] = _reads()
     caps["reviews"] = _here_review({})[0]
@@ -1076,6 +1077,47 @@ def _run_translate(rec, say):
         raise JobFailed(memory)
     raise JobFailed("the translator failed on %s: %s" % (syncid.name(), why or "no answer"))
 
+
+# ------------------------------------------------------------------ what Parseh chose here (a0.8.7, 27 December)
+def _need_choose(caps, args):
+    return bool(caps.get("choose")) and _gloss_pair(args) in (caps.get("gloss") or {})
+
+
+def _run_choose(rec, say):
+    """What Parseh itself chooses for a chunk's words, or for one word of a Words sentence, read here for a device that
+    has no analyzer and no models (lib/glosspage.py).  Nothing of it is kept."""
+    import glosspage
+    return {"result": glosspage.here(rec.get("args") or {})}
+
+
+def ask_now(kind, args, lacks, deadline=30.0):
+    """A QUICK job asked and waited for inside the page's own request -> (its result, None), or (None, why in words):
+    the first paired computer that can do it, reachable ones first; silence is given up at `deadline` seconds.  The
+    sentence and the answer leave the record at once (forget_result).  `lacks`: why_nobody's sentence."""
+    if not switches()["send"]:
+        return None, "Sending jobs to paired computers is off here: Settings \u2192 Devices turns it on, under Jobs."
+    who = who_can(kind, args)
+    can = sorted((w for w in who if w["can"]), key=lambda w: w["reachable"] is False)
+    if not can:
+        return None, why_nobody(lacks, who)["say"]
+    jid = ask(kind, args, KINDS[kind]["title"], prefer=can[0]["id"])["id"]
+    end = time.time() + deadline
+    try:
+        while time.time() < end:
+            v = view(jid)
+            if v is None or v["state"] == "cancelled":
+                break
+            if v["state"] == "done":
+                return v.get("result"), None
+            if v["state"] == "failed":
+                return None, v.get("reason") or "%s could not do it." % can[0]["name"]
+            time.sleep(0.05)
+        return None, "%s did not answer in %d seconds." % (can[0]["name"], deadline)
+    finally:
+        cancel(jid)                    # still open: taken back first (an ended one is left as it is)
+        forget_result(jid)
+
+
 APPLY = {"latex-draw": _apply_draw}   # kind -> fn(rec, staged files, result): outputs that are not a unit's
 
 
@@ -1367,6 +1409,7 @@ KINDS = {
     "review": {"title": "Prepare a review", "need": _need_review, "here": _here_review, "run": _run_review},
     "translate": {"title": "Translate a sentence", "need": _need_translate, "here": _here_translate,
                   "run": _run_translate},
+    "choose": {"title": "What Parseh chose for a word", "need": _need_choose, "here": _here_gloss, "run": _run_choose},
 }
 # asked and answered in one call, never a job on the list: who_can reads these too
 ASKS = {"read-word": {"need": lambda caps, a: a.get("code") in (caps.get("reads") or [])}}
@@ -2562,7 +2605,7 @@ def forget_result(job_id):
             return {"ok": False, "error": "no such job"}
         if rec["state"] in OPEN:
             return cancel(job_id)
-        rec["args"] = {k: v for k, v in (rec.get("args") or {}).items() if k != "text"}
+        rec["args"] = {k: v for k, v in (rec.get("args") or {}).items() if k in ("from", "to", "code", "gloss")}
         rec["result"] = None
         rec["hidden"] = True
         _save()

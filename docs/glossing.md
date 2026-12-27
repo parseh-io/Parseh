@@ -1933,7 +1933,10 @@ with its explanation, up to six other equivalents, and a ready `voc` line (TeX `
 `texparse.voc_text` for a video).  A word for which the chooser has neither an equivalent nor a definition is left
 out.  The doors are `POST <book>/reader/__choose` and `POST /youtube/api/choose` (`{text, sentence}`; the video's
 language and gloss from `video.json`); they answer `{ok, choices, ms}`, and an empty list -- never an error -- when the
-chooser fails, and `{choices: [], device: true}` in the app mode.  The pages ask AFTER the bare look-up is drawn and
+chooser fails.  A device in the app mode has no analyzer and no models to read a sentence with: `glosspage.ask` asks a
+paired computer that accepts jobs (the quick job `choose`, docs/sync.md) and waits for it inside the page's request,
+30 s at most; with none, `choices` is empty and `why` says so in words.  The Vocabulary list, which offers a button, first asks
+the door `{can: true}` (`glosspage.can`): a device never offers what it cannot get done.  The pages ask AFTER the bare look-up is drawn and
 add the block above it: the dictionary cloud of books and videos ("what Parseh chose in this sentence", a button "copy
 the vocabulary line"), the chunk editors' sources column ("→ vocabulary" and "meaning →"), and the Vocabulary list
 ("what Parseh chose here", on a press, per word).  A word nothing chose (no meaning, or evidence `chose: none`; the
@@ -1950,8 +1953,8 @@ unit the word at `at` belongs to, with its absolute `pieces`, or `chose: null`: 
 touches a span the card hides before the answer (`hidden`, `sv.marks`), where the unit is the word the card asks
 (`closed`, or the card's key with a meaning the card's translations already give).  Never a learned equivalent:
 `choose_at`'s word equivalent carries none.  The same `ParsehChoice.block`, headed "What Parseh chose in this
-sentence", first in the cloud.  In the app mode the door answers `{chose: null, device: true}` and the page asks
-nothing; the pack's stored gloss stays the answer on a device.
+sentence", first in the cloud.  In the app mode a paired computer reads it (the same `glosspage.ask`);
+with none at hand the pack's stored gloss stays the answer.
 
 **Closing a job.**  `glossjob.state` reads the newest job, closed ones included, and answers none when that one was
 closed: an older job, finished and never closed, does not come back when a newer one is closed.
