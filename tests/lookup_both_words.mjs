@@ -68,6 +68,14 @@ try {
   const L = (j && j.lookups) || {};
   ok(L.has === true && L.reads === true, `the cloud's answer read the choice (has ${L.has}, reads ${L.reads})`);
   const differs = !!(j && j.also && !j.also.same);
+  // a word of the sentence the pack has, other than the one asked (a0.8.7, 27 December: the control on every tap);
+  // the fixture's sentences hold one pack word each, so this suite gives its own copy of the pack a second one (never divano: the fixture gives it a help button instead)
+  const DECK = 'rosso';
+  const put = await new Deno.Command(Deno.env.get('PARSEH_PYTHON') || 'python3', {args: ['-c',
+    "import sqlite3,sys\nc=sqlite3.connect(sys.argv[1])\nc.execute(\"INSERT INTO word(key,head,pos,rank,level,gloss) VALUES('rosso','rosso','adj',100,1,'red')\")\nc.commit()",
+    `${TMP}/corpus/it-en.words.db`]}).output();
+  const dk = await api('/words/api/look', {code: 'it', gloss: 'en', text: DECK, sentence: SENT, at: SENT.indexOf(DECK), closed: 'cane'});
+  ok(put.success && dk && dk.state === 'ok' && dk.entries[0].from === 'pack', `a word of the sentence the pack has: ${DECK}`);
   console.log(`the word's two answers ${differs ? 'differ' : 'agree'} (the established one: ${JSON.stringify((j.words || []).map(w => (w.hits || []).map(h => h.headword)))})`);
   for (const t of ['light', 'dark']) {
     for (const phone of [false, true]) {
@@ -87,10 +95,32 @@ try {
         await p.goto(`${B}/words/it-en/study`);
         await until(() => p.evaluate(() => window.ParsehWords && ParsehWords.study && ParsehWords.study.current()), 'the exercise', {ms: 10000});
         const press = loc => phone ? loc.tap() : loc.click();
+        // THE CONTROL ON EVERY TAP: before the answer on a word the pack has not and on one it has, after it on that one
+        const tapped = async (word, when) => {
+          await press(p.locator('#study-stage [data-wd-sentence] .wd-w', {hasText: new RegExp('^' + word + '$')}).first());
+          const cl = p.locator('[data-wd-cloud]'), what = `words ${where} "${state}" ${when}, ${word}`;
+          await cl.locator('[data-wd-entry]').first().waitFor({timeout: 8000}).catch(() => {});
+          if (state === 'both') { await sleep(300); ok(await cl.locator('.lkb-ask').count() === 0, `${what}: under "both" nothing to ask`); }
+          else {
+            const b = cl.locator('.lkb-ask');
+            const has = await b.waitFor({timeout: 5000}).then(() => true, () => false);
+            ok(has && await b.count() === 1, `${what}: "What the other lookup finds", once`);
+            if (has) {
+              await readable(p, '[data-wd-cloud] .lkb-ask', `${what}: the control`);
+              await press(b);
+              ok(await cl.locator('.lkb-same, .lkb-head').first().waitFor({timeout: 20000}).then(() => true, () => false), `${what}: pressed, it says what the other finds`);
+            }
+          }
+          await p.keyboard.press('Escape');
+          await until(() => cl.count().then(n => !n), 'the cloud closed', {ms: 4000});
+        };
+        await tapped(WORD, 'before the answer');
+        await tapped(DECK, 'before the answer');
         await press(p.locator(`#study-stage .ex-option[data-correct="0"]`).first());
         await press(p.locator('#btn-check'));
         await until(() => p.locator('#study-result').textContent().then(x => /^(Not quite|Right)/.test(x)).catch(() => false), 'the verdict', {ms: 8000});
         await p.keyboard.press('Escape').catch(() => {});
+        await tapped(DECK, 'after the answer');
         await press(p.locator('#study-stage [data-wd-sentence] .wd-w', {hasText: WORD}).first());
         const c = p.locator('[data-wd-cloud]');
         const got = await until(() => c.locator('[data-wd-dict]').count(), 'the readers\' entries', {ms: 8000}).then(() => true, () => false);
