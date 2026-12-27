@@ -9,6 +9,7 @@ import { startServer } from './lib/server.mjs';
 //  A) the app's Back (ParsehPage.onBack) closes a sheet that pushed a history entry -- the ⚙ sheet by its steps, the
 //     dictionary's, "for later" -- and leaves the page only when none is open: after a ✕, at once after a ✕, twice fast,
 //     after a reload with the sheet open
+//  B) the panel of a job sent to a computer leaves the activity pill clear, and its buttons are a finger's
 const ROOT = Deno.env.get('UIREAD_ROOT') || await Deno.realPath(new URL('..', import.meta.url));
 const PY = Deno.env.get('PARSEH_PYTHON') || 'python3', KEY = 'glossjob-test-key-0123456789abcdefghij';
 const F = ROOT + '/tests/fixtures/', BOOK = '/books/persian/names-fa/reader/';
@@ -79,6 +80,20 @@ await Promise.all([
     await sheet(p); await p.evaluate(() => { window.over = 1; ParsehPage.pushBack(() => { window.over = 0; }); });
     await back(p); eq([await p.evaluate(() => window.over), await sheets(p)], [0, 1], 'what was opened over the sheet closes first');
     await back(p); await until(async () => await sheets(p) === 0, 'then the sheet');
+    await p.context().close();
+  }),
+  part('B', async () => {
+    const p = await open(BOOK, true);
+    const json = (r, status, o) => r.fulfill({status, contentType: 'application/json', body: JSON.stringify(o)});
+    await p.route('**/x-job', r => /send_to/.test(r.request().postData() || '') ? json(r, 202, {ok: true, lent: true, job: {id: 'j1', state: 'taken'}})
+      : json(r, 409, {ok: false, error: 'This device glosses nothing itself.', jobs: {kind: 'gloss', send: [{id: 'p', name: 'Study computer', can: true}]}}));
+    await p.route('**/__jobs/state?id=j1', r => json(r, 200, {ok: true, id: 'j1', state: 'taken', say: 'on Study computer: glossing chunks 0 to 14 of the book, 3 of 15 done'}));
+    await p.evaluate(() => { window.act = Parseh.working('Glossing'); ParsehJobs.fetch('/x-job', {method: 'POST', body: '{}'}); });
+    await p.getByRole('button', {name: 'Send to Study computer'}).tap(); await p.waitForSelector('.pj-panel .pj-say:has-text("glossing chunks")'); await p.waitForSelector('#parseh-activity .pa-pill', {state: 'visible'});
+    const look = () => p.evaluate(() => { const a = document.querySelector('.pj-panel').getBoundingClientRect(), b = document.querySelector('#parseh-activity .pa-pill').getBoundingClientRect();
+      return {clear: b.bottom <= a.top || b.right <= a.left, inside: b.top >= 0 && a.right <= innerWidth - 8, low: Math.min(...[...document.querySelectorAll('.pj-panel button')].map(x => x.getBoundingClientRect().height))}; });
+    await until(async () => (await look()).clear, 'B: while the job runs, the pill is clear of its panel');
+    const l = await look(); check(l.inside && l.low >= 44, `B: on the screen, and the panel's buttons are a finger's (${l.low}px)`);
     await p.context().close();
   }),
 ]);
