@@ -15,7 +15,7 @@ change. A new version comes in from **Settings → Updating Parseh**
 ([Updating Parseh](../getting-started/updating.md)), which compiles this
 guide and rebuilds the readers by itself.
 
-## a0.8.7 — not yet released
+## a0.8.7 — 27 December 2026
 
 - **Parseh itself writes the glosses.** Beside the LLM, a book or a video can now be glossed by Parseh, on this computer, with no chatbot and nothing sent anywhere, in every language Parseh reads and for English glossed in another language. It reads each sentence with what is installed, chooses a meaning for each word and unit in that sentence, and writes the transliteration, the vocabulary line and the meaning. What it writes is a first draft, at its best for a first reading and for correcting by hand. A compound verb, an idiom or a verb split in two is read as one unit, before the single words. [Glossing with Parseh itself](../books/glossing-with-parseh.md), [in a video](../videos/glossing-with-parseh.md).
 - **Gloss a stretch.** The button that was **gloss with an LLM**, in the reader's header and the player's bar, is **gloss a stretch**, and its first row, **who glosses**, chooses **an LLM** or **Parseh itself**. Pick chapters, paragraphs or captions, or type a video's times. The sheet says about how long it will take on this computer before it starts, and the time left while it runs. The job goes on when you close the page; **stop** and **go on** when you like. A chunk somebody glossed is kept unless you tick **re-gloss**, which asks before it replaces anything. [The sheet](../books/glossing-with-parseh.md#the-sheet), [The job](../books/glossing-with-parseh.md#the-job).

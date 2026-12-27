@@ -1,4 +1,4 @@
-## [a0.8.7] - unreleased
+## [a0.8.7] - 2026-12-27
 ### Added
 - Parseh itself glosses books and videos, on the computer, every language: all of it when added, or a stretch chosen later
 - What Parseh chose in this sentence, wherever a word is looked up: the compound whole, its meaning, what chose it
