@@ -133,6 +133,9 @@ class OneRecord(unittest.TestCase):
             a = self.said(name, lines)
             self.assertEqual(len(a["idle_after"]), 1, "%s went idle once, at the end" % name)
             self.assertFalse(a["end_busy"])
+            # one small document: each side waiting for the other's session until both lapsed took 65 s (REMOTE_LAPSE
+            # is 32 s; an ordinary run is 2-4 s)
+            self.assertLess(a["idle_after"][0] - a["busy_first"], 25, "%s: over when it is over" % name)
             self.assertEqual(contiguous(lines), set(), "%s: no record's id went and came back" % name)
         # and they do not pull from each other for ever: quiet for a while after the end
         time.sleep(10)

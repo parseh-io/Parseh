@@ -2858,6 +2858,7 @@ def sync_with(partner, why="", session=None):
             work = s.work
             with _LOCK:
                 tell, s.tell = s.tell, False
+                answers = set(s.also_end)          # the partner's sessions this step's pull is the pull back of
             if calls_only_here() and not calls_only(partner) and not _removed_us(partner):
                 got = sync_from(partner, why=why, work=work)
                 if got.get("complete") and not got.get("removed_you"):
@@ -2877,12 +2878,27 @@ def sync_with(partner, why="", session=None):
                     wait_partner = bool(ans.get("ok") and ans.get("queued"))
                 except Failed as e:
                     got["nudged"] = {"ok": False, "error": str(e)}
+            if got.get("complete"):
+                _answered(s, answers)
             return got
     finally:
         if own:
             _settle(s, wait_partner)
         elif wait_partner:
             s.wait_partner = True
+
+
+def _answered(s, sids):
+    """The partner's sessions whose pull back this step was, folded into this side's own: told so now, not when this
+    session ends -- it may be waiting for the partner in its turn, and each waited for the other until both lapsed
+    (a first sync of 2 s said "waiting for the other computer" for a minute)."""
+    for sid in sorted(sids):
+        try:
+            _call(s.partner, "sync.end", {"session": sid, "last": True}, timeout=3)
+        except Exception:                          # noqa: BLE001 -- away, or older: _close tells it, or it lapses
+            return
+        with _LOCK:
+            s.also_end.discard(sid)
 
 
 def _both_ways(got):
