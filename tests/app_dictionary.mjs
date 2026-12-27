@@ -23,6 +23,7 @@ import { assert, sleep, done } from './lib/check.mjs';
 async function py(args) {
   const out = await new Deno.Command(Deno.env.get('PARSEH_PYTHON') || 'python3', {args, stdout: 'piped', stderr: 'piped'}).output();
   if (!out.success) throw Error(new TextDecoder().decode(out.stderr));
+  return new TextDecoder().decode(out.stdout);
 }
 const ROOT = await Deno.realPath(new URL('..', import.meta.url));
 const FIX = ROOT + '/tests/fixtures/translators';
@@ -88,11 +89,22 @@ try {
   assert(/casa/.test(hit) && /case is a form of casa/.test(hit), 'case is found as a form of casa: ' + hit.replace(/\s+/g, ' '));
   await shoot(page, 'search');
 
+  // ONE TITLE: the bar's, which names the language; the page's own heading said it again under a blank band
+  const heads = async where => {
+    const g = await page.evaluate(() => { const b = document.querySelector('.dk-bar'), m = document.querySelector('main.dd-main'), h = m.querySelector('h1.idx');
+      const first = [...m.children].find(e => e.getBoundingClientRect().height > 0);
+      return {bar: b ? b.innerText.replace(/\s+/g, ' ') : '', h1: !!h && h.getBoundingClientRect().height > 0, gap: Math.round(first.getBoundingClientRect().top - b.getBoundingClientRect().bottom)}; });
+    assert(/Dictionary · Italian/.test(g.bar) && !g.h1 && g.gap <= 24, where + ': one title, the bar\'s, and the page right under it: ' + JSON.stringify(g));
+  };
+  await heads('the search page');
+
   await page.locator('.dd-hits a.dd-head').first().click();
   await page.waitForSelector('.dd-senses', {timeout: 30000});
   const body = await text(page);
   assert(/Edificio destinato ad abitazione/.test(body) && /Torno a casa/.test(body), 'the entry shows its definition and its example in Italian');
   assert(/2 passages/.test(body), 'the page counts what it can translate or gloss: 2 passages');
+
+  await heads('an entry');
 
   await page.locator('[data-dd-translate]').click();
   const send = page.locator('[data-dd-send] [data-pc]').first();
@@ -107,6 +119,23 @@ try {
   const kept = [...Deno.readDirSync(dev.tree + '/root/dictionary/it')].map(e => e.name);
   assert(kept.length === 1, 'the translation is kept in the device\'s own tree: ' + kept.join(', '));
   await shoot(page, 'entry-translated');
+
+  // AN ONLINE ENTRY READ BY THE APP SAYS SO: the app's object is a stand-in answering the tests' made-up capture
+  const cap = JSON.parse(await py(['-c', 'import sys, json\nsys.path[:0] = ["lib", "tests"]\nfrom test_onlinedict_capture import ONE, WORD\nprint(json.dumps([ONE, WORD]))']));
+  const op = await dev.newPage('phone');
+  await op.route(/dehkhoda/, r => r.request().url().startsWith(dev.base) ? r.continue() : r.abort());
+  await op.addInitScript(c => { document.addEventListener('DOMContentLoaded', () => { window.ParsehBridge = Object.assign({}, window.ParsehBridge, {app: () => ({onlineDictionary: {lookUp: () => Promise.resolve(c)}})}); }); }, cap[0]);
+  await op.goto(dev.base + '/dictionary/fa/?q=' + encodeURIComponent(cap[1]), {timeout: 60000});
+  const ask = op.locator('[data-dd-online="dehkhoda"] [data-dd-ask]').first();
+  await ask.waitFor({timeout: 20000}).catch(() => {});
+  await ask.click();
+  await op.waitForSelector('[data-dd-online="dehkhoda"] .dd-hits a.dd-head', {timeout: 20000});
+  const how = (await op.locator('[data-dd-online="dehkhoda"]').innerText()).replace(/\s+/g, ' ');
+  assert(/read in the app \d{4}-/.test(how) && !/your browser/.test(how), 'an entry the app read says "read in the app": ' + how.slice(-160));
+  await op.locator('[data-dd-online="dehkhoda"] .dd-hits a.dd-head').first().click();
+  await op.waitForSelector('.dd-senses', {timeout: 20000});
+  assert(/read in the app \d{4}-/.test(await text(op)), 'and so does the entry\'s own page');
+  await op.close();
 
   // Gloss with Parseh on the device: a device never glosses itself, so the gloss job is offered (lib/jobs.js,
   // docs/dictionary.md "Glossing").  This suite's computer has a made-up translator and no glosser for it-en, so the

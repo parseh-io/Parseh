@@ -1542,7 +1542,7 @@ def _api(h, method, what, glossed_in):
         if lang not in languages.LANGS:
             return h.send_json({"ok": False, "error": "Which language?"}, 400)
         code, key = base_code(lang), str(body.get("key") or "")
-        d = onlinedict.captured(code, key, body.get("capture"))
+        d = onlinedict.captured(code, key, body.get("capture"), str(body.get("by") or ""))
         if d.get("state") == "entry":
             d["ids"] = [onlinedict.entry_id(code, key, d.get("word") or "", None, k)
                         for k in range(len(d.get("entries") or ()))]

@@ -313,8 +313,12 @@ def read_capture(c, rd):
     return {"entries": out, "others": others, "more": more}
 
 
-def captured(code, key, capture):
-    """A page the person opened in their own browser, read by the extension or the app, kept as that word's answer."""
+VIA = {"app": "the app", "ext": "your browser"}     # by whom a page was read: the app's own view, the browser's link
+
+
+def captured(code, key, capture, by=""):
+    """A page the person opened, read by the extension in their browser or by the app in its own view (`by`: "ext" |
+    "app"), kept as that word's answer, which says which (`via`)."""
     r = row(code, key)
     if r is None or r.get("kind") != "capture":
         return {"state": "unknown", "said": "No such online dictionary here."}
@@ -323,7 +327,7 @@ def captured(code, key, capture):
     base = {"source": {k: r.get(k) for k in ("key", "name", "by", "credit")},
             "link": _url(r["page"], word) if word else r["page"].replace("{word}", ""),
             "day": time.strftime("%Y-%m-%d"), "at": int(time.time()), "word": word, "path": "",
-            "via": "your browser"}
+            "via": VIA.get(by) or VIA["ext"]}
     if not switched_on():
         return dict(base, state="off", said="Online dictionaries are switched off on this install: nothing was kept.")
     if word and isinstance(capture, dict) and capture.get("state") == "unreadable" and capture.get("source") == key:
