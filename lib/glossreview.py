@@ -309,7 +309,7 @@ def candidates(surface, where, us=None, recs=None, whole=None):
         s = (doubt.get("share") or {}).get("strength")
         s = float(s) if isinstance(s, (int, float)) else 0.0
         out.append({"unit": u, "chunk": ch, "addr": addr, "why": why, "doubt": doubt, "strength": s,
-                    "marked": any(k in glossdoubt.SAY for k, _w in why),
+                    "marked": bool(glossdoubt.reasons(doubt, cut)),
                     "score": sum(WEIGHT[k] for k, _w in why) + (1.0 - min(1.0, max(0.0, s)))})
     out.sort(key=lambda c: (-c["score"], c["strength"]))
     return out, glossed

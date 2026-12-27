@@ -94,6 +94,9 @@ class LineSaid(unittest.TestCase):
             sel = glossreview.select("book", self.d, count=10)
         self.assertEqual((got["recorded"], got["pair_doubt"]), (4, True))
         self.assertEqual([[k for k, _w in c["why"]] for c in sel["chunks"]], [["unfound", "left"], ["refused"], ["thin"]])
+        # the dialog's two numbers: marked is what the page marks, the kinds kept to the review are among the "more"
+        self.assertEqual((sel["marked"], sel["doubtful"]), (len(glossdoubt.marks("book", self.d)["chunks"]), 3))
+        self.assertEqual(sel["marked"], 1)
 
     def test_the_dialog_says_which(self):
         with open(os.path.join(ROOT, "lib", "glossreview.js"), encoding="utf-8") as f:
