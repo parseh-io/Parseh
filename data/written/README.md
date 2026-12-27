@@ -4,7 +4,8 @@
 checked, for words and phrases whose meaning in real sentences the dictionaries on the computer do not
 give. Parseh shows them as a source of their own, *Written entries (AI model)*, credited as an AI model's
 and never as a dictionary's (`source.json`, `lib/writtensource.py`): in the Dictionary door, the readers'
-dictionary panel and Vocabulary list (the Words door's use is built and off). Its glossing reads them only while
+dictionary panel and Vocabulary list, and in the Words door for words and expressions its dictionary does not
+have (its meanings for words the dictionary has are built and off). Its glossing reads them only while
 `written.WRITTEN_ENTRIES` (`lib/written.py`) is on, and it is off. How they were made, where they are shown, and
 how one language is enlarged: `docs/written-database.md` in the repository.
 

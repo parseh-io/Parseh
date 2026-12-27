@@ -89,6 +89,13 @@ class Book(_Store):
         self.assertEqual(set(fas), {ch[0][1]["fa"], ch[1][1]["fa"], ch[4][1]["fa"], ch[5][1]["fa"]})
         self.assertEqual(got["doubtful"], 4)
         self.assertGreater(got["glossed"], got["doubtful"])
+        # the two numbers the dialog says: what the page marks, and what the review alone reads beside it
+        import glossdoubt
+        page = glossdoubt.marks("book", self.d)["chunks"]
+        self.assertEqual((got["marked"], len(page)), (3, 3), "the dialog's number is the page's")
+        for part in ({"first": ch[0][1]["n"], "last": ch[1][1]["n"]}, {"first": ch[4][1]["n"], "last": ch[5][1]["n"]}):
+            mine = [n for n in page if part["first"] <= int(n) <= part["last"]]
+            self.assertEqual(glossreview.select("book", self.d, count=50, part=part)["marked"], len(mine), part)
         # the disagreeing translators are a reason of the review's own
         five = next(c for c in got["chunks"] if c["chunk"]["fa"] == ch[5][1]["fa"])
         self.assertIn("disagree", [k for k, _w in five["why"]])

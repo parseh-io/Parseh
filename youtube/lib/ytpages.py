@@ -3616,7 +3616,7 @@ ADD_PAGE_JS = r'''
     if (heldWords) body.wordtimes = heldWords;
     post(SRC === 'film' ? '/api/local' : '/api/empty', body)
       .then(function (j) {
-        $('empty').disabled = $('emptypart').disabled = false; $('estat').textContent = ''; res.hidden = false;
+        ownButtons(); $('estat').textContent = ''; res.hidden = false;
         if (!j.ok) {
           // the endpoint's own sentence, which says what is wrong with the
           // transcript or the language -- never "failed"
@@ -3652,7 +3652,10 @@ ADD_PAGE_JS = r'''
         }
         if (BY === 'own') {
           // PARSEH ITSELF: the job on the whole video, then the player, which shows it (#parseh-gloss)
-          return post('/api/glossjob/start', {video: j.id, whole: true}).then(function (g) {
+          // (or, where this computer cannot and a paired one can, sent there: lib/jobs.js asks which)
+          var J = window.ParsehJobs, ask = J ? function (u, o) { return J.fetch(u, o, {defer: true}); } : fetch;
+          return ask(BASE + '/api/glossjob/start', {method: 'POST', headers: {'Content-Type': 'application/json'},
+            body: JSON.stringify({video: j.id, whole: true})}).then(function (r) { return r.json(); }).then(function (g) {
             if (!g.ok) {
               res.innerHTML += '<div class="note warn" id="ownnote">The video is added, but Parseh did not start: ' +
                 esc(why(g)) + ' <a href="' + esc(href) + '">Open the player &rarr;</a></div>';
@@ -3664,16 +3667,22 @@ ADD_PAGE_JS = r'''
           });
         }
         if (!j.cut_note && !j.fetch_note) location.href = href;          // the glossing is done there, not here
-      }).catch(function (e) { $('empty').disabled = $('emptypart').disabled = false; $('estat').textContent = '';
+      }).catch(function (e) { ownButtons(); $('estat').textContent = '';
         Parseh.toast(String(e), true); });
   }
   // PARSEH ITSELF on adding (a0.8.7, workstream I): the step that starts the video empty starts it, then the job;
   // it says what is installed for the language chosen, and where to get more (lib/glossjob.py installed)
-  var ownAsked = '';
+  var ownAsked = '', ownCan = true, ownSends = false;
+  // the step's two buttons: starting it empty needs nothing; Parseh's way, what is installed here or a paired computer
+  function ownButtons() {
+    var own = BY === 'own';
+    $('empty').textContent = !own ? 'Start it empty' : ownSends ? 'Start it, and send it to a computer to gloss…' : 'Start it, and have Parseh gloss it';
+    $('empty').disabled = $('emptypart').disabled = own && !ownCan && !ownSends;
+  }
   function ownStep() {
     var own = BY === 'own';
     $('emptyhead').textContent = own ? 'Start it, and Parseh glosses it' : 'Start it empty';
-    $('empty').textContent = own ? 'Start it, and have Parseh gloss it' : 'Start it empty';
+    ownButtons();
     $('emptypart').hidden = !own;
     var say = $('ownsay');
     say.hidden = !own;
@@ -3690,15 +3699,17 @@ ADD_PAGE_JS = r'''
     fetch('/__glossjob/installed?' + q, {credentials: 'same-origin'}).then(function (r) { return r.json(); })
       .then(function (j) {
         var inst = (j && j.installed) || {};
-        say.textContent = (inst.say || '') + ' ';
+        ownCan = !!inst.can;
+        ownSends = !inst.can && !!(inst.sends || []).length;
+        say.textContent = (inst.say || '') + ' ' + (ownSends ? 'It can be sent to a computer of yours that has it. ' : '');
         (inst.more || []).forEach(function (m, i) {
           say.appendChild(document.createTextNode(i ? (i === inst.more.length - 1 ? ' and ' : ', ') : 'More is in Settings → '));
           var a = document.createElement('a'); a.href = m.href; a.target = '_blank'; a.rel = 'noopener';
           a.textContent = m.label; say.appendChild(a);
         });
         if ((inst.more || []).length) say.appendChild(document.createTextNode('.'));
-        $('empty').disabled = $('emptypart').disabled = !inst.can;
-        say.className = 'note' + (inst.can ? '' : ' warn');
+        ownButtons();
+        say.className = 'note' + (ownCan || ownSends ? '' : ' warn');
       }, function () { say.textContent = 'What is installed could not be asked.'; ownAsked = ''; });
   }
   ['lang', 'gloss', 'variety'].forEach(function (id) { if ($(id)) $(id).addEventListener('change', ownStep); });

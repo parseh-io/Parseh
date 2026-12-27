@@ -283,5 +283,16 @@ class Doors(Tree):
         self.assertTrue(done[0]["again"])
         self.assertEqual([x for x in done[0]["sentences"] if texts._wanted(texts.sentence("fa", "en", x), True)], ["یک."])
 
+class ChunkWords(unittest.TestCase):
+    def test_a_chunk_is_its_words_as_the_look_up_divides_it(self):
+        from unittest import mock
+        import textspage
+        with mock.patch("lookup.look_up", lambda code, text, variety=None: {"words": [{"word": "نمی سوزانند"}]}):
+            self.assertEqual(textspage.chunk_words("fa", "نمی سوزانند."), ["نمی سوزانند"])
+        with mock.patch("lookup.look_up", lambda code, text, variety=None: None):      # no dictionary here
+            self.assertEqual(textspage.chunk_words("it", "Il gatto — dorme."), ["Il", "gatto", "dorme"])
+            self.assertEqual(textspage.chunk_words("ja", "本を読む"), ["本を読む"])
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -305,6 +305,7 @@ def _caps_here():
     caps["gloss"] = _gloss_pairs()
     caps["choose"] = bool(caps["gloss"])          # and says what it would choose for one word (a0.8.7, 27 December)
     caps["gloss_count"] = _count_pairs()
+    caps["reads"] = _reads()
     caps.update(CAPS_FORCE.get("*") or {})
     caps.update(CAPS_FORCE.get(syncid.install_id()) or {})
     caps["accepts"] = switches()["accept"]
@@ -1349,6 +1350,8 @@ KINDS = {
                   "run": _run_translate},
     "choose": {"title": "What Parseh chose for a word", "need": _need_choose, "here": _here_gloss, "run": _run_choose},
 }
+# asked and answered in one call, never a job on the list: who_can reads these too
+ASKS = {"read-word": {"need": lambda caps, a: a.get("code") in (caps.get("reads") or [])}}
 RUNNERS = {k: v["run"] for k, v in KINDS.items()}      # a test may put a fake runner here
 
 
@@ -1382,7 +1385,7 @@ def who_can(kind, args):
     """Every paired computer, with whether it can do this job from what it
     last said: [{"id", "name", "reachable", "can": True | False | None}]
     (None: never heard from, so not known)."""
-    k = KINDS.get(kind)
+    k = KINDS.get(kind) or ASKS.get(kind)
     out = []
     for p in _partners():
         got = _CAPS.get(p["id"])
@@ -1398,6 +1401,87 @@ def who_can(kind, args):
             row["levels"] = gloss_levels(got["caps"], args or {})
         out.append(row)
     return out
+
+
+# A WORD READ IN ITS SENTENCE, ASKED OF A PAIRED COMPUTER (the owner, 2026-12-27: the sentence picks the right word on
+# a device too): the Dictionary door's question where this install has no analyzer for the language (lib/dictdoor.py
+# read_in).  One call and its answer, no job; the sentence goes to the person's own paired computer and nowhere else,
+# and that computer keeps nothing of it.
+READ_TIMEOUT = 8.0
+READ_MAX = 1000          # code points of a sentence taken (the door trims to dictdoor.SENTENCE_MAX)
+_READ = {}               # (code, text, at, len) -> the answer, the last few of this run
+
+
+def _reads():
+    """[code, ...]: the languages whose sentences an analyzer installed here reads; none in the app."""
+    with contextlib.suppress(Exception):
+        import analyzer
+        import appmode
+        import languages
+        if not appmode.on():
+            return [c for c, L in languages.LANGS.items()
+                    if (L.analysis or {}).get("morphology") and analyzer.available(c)]
+    return []
+
+
+def op_read(partner, payload, body):
+    code, text, at, n = (payload.get(k) for k in ("code", "text", "at", "len"))
+    if not switches()["accept"]:
+        return {"ok": False, "error": "%s does not accept jobs" % syncid.name()}, None
+    if not (isinstance(code, str) and isinstance(text, str) and type(at) is int and type(n) is int
+            and 0 <= at and 0 < n and at + n <= len(text) <= READ_MAX):
+        return {"ok": False, "error": "not a word in its sentence"}, None
+    import dictdoor
+    reading, why, token = dictdoor.read_here(code, {"text": text, "at": at, "len": n})
+    return {"ok": True, "reading": reading, "why": why, "token": token, "name": syncid.name()}, None
+
+
+def read_word(code, sent):
+    """-> (reading, why, token), as dictdoor.read_here gives them, from the first paired computer that reads the
+    language, the reading's "by" its name; None where this install sends nothing (a computer that lends no work)."""
+    if not switches()["send"]:
+        return None
+    import languages
+    name = languages.get_or_default(code).name
+    key = (code, sent["text"], sent["at"], sent["len"])
+    if key in _READ:
+        return _READ[key]
+    rows = who_can("read-word", {"code": code})
+    for r in rows:
+        heard_caps(r["id"])                       # an analyzer it got since: known at the next word
+    silent = []
+    for r in rows:
+        if not r.get("can") or r.get("reachable") is False:
+            continue
+        try:
+            ans, _ = _call(r["id"], "jobs.read", {"code": code, "text": sent["text"], "at": sent["at"],
+                                                  "len": sent["len"]}, timeout=READ_TIMEOUT)
+        except _transport_errors():
+            ans = {}
+        if not ans.get("ok"):
+            silent.append(r["name"])
+            continue
+        reading, why = ans.get("reading"), ans.get("why")
+        if isinstance(reading, dict) and reading.get("lemma"):
+            got = dict(lemma=str(reading["lemma"]), upos=str(reading.get("upos") or ""), by=r["name"]), None, \
+                ans.get("token")
+        elif isinstance(why, dict):
+            got = None, {"what": str(why.get("what") or "unread"), "why": str(why.get("why") or "")}, None
+        else:
+            silent.append(r["name"])
+            continue
+        while len(_READ) >= 64:
+            _READ.pop(next(iter(_READ)), None)
+        _READ[key] = got
+        return got
+    if not silent:
+        silent = [r["name"] for r in rows if r.get("can")]
+    if silent:
+        return None, {"what": "away", "why": "The sentence was not used: %s did not answer, so the word is answered "
+                      "as typed alone." % " and ".join(silent)}, None
+    no = why_nobody("%%s has no linguistic analyzer for %s." % name, rows)
+    return None, {"what": no["why"], "why": "The sentence was not used: a computer with a linguistic analyzer for %s "
+                  "reads it. %s" % (name, no["say"])}, None
 
 
 def why_nobody(lacks, rows):
@@ -2056,7 +2140,8 @@ def _pull_inputs(rec, say):
 
 
 OPS = {"jobs.caps": op_caps, "jobs.offer": op_offer, "jobs.state": op_state, "jobs.put": op_put,
-       "jobs.blob": op_blob, "jobs.drop": op_drop, "jobs.input": op_input}
+       "jobs.blob": op_blob, "jobs.drop": op_drop, "jobs.input": op_input,
+       "jobs.read": op_read}
 
 
 def register():

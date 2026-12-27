@@ -47,7 +47,7 @@ import texts
 from test_glossdoubt import doubt
 texts.STORE = sys.argv[1]
 texts.keep_sentence("it", "en", "Il gatto dorme.", {"chunks": [{"fa": "Il gatto", "en": "the cat"},
-    {"fa": "dorme.", "en": "is asleep", "doubt": doubt(silent=True)}], "by": "parseh"}, None)
+    {"fa": "dorme.", "en": "is asleep", "voc": r"\dw{dormire}{} to sleep", "doubt": doubt(silent=True)}], "by": "parseh"}, None)
 texts.keep_sentence("it", "en", "Il cane abbaia.", {"chunks": [{"fa": "Il cane", "en": "the dog", "doubt": doubt()},
     {"fa": "abbaia.", "en": "barks", "doubt": doubt(silent=True), "reviewed": {"by": "x", "outcome": "kept", "dv": 1}}], "by": "parseh"}, None)
 `, TMP + '/texts']);
@@ -79,6 +79,9 @@ try {
     ok(unsure.length === 1 && /^dorme\. \| .*name none of its words/.test(unsure[0]), `${tag}: only the chunk Parseh was not sure of is marked, with its reason (${JSON.stringify(unsure)})`);
     const c = p.locator('.tx-c', {hasText: 'dorme.'}).first();
     if (app) await c.tap(); else await c.click();
+    const sheetSays = await p.locator('.tx-sheet:not([hidden])').innerText();
+    ok(/dormire to sleep/.test(sheetSays) && !/\\dw/.test(sheetSays), `${tag}: the sheet has the chunk's vocabulary line, drawn (${JSON.stringify(sheetSays)})`);
+    ok(/not sure of this gloss: .*name none of its words/.test(sheetSays), `${tag}: and why Parseh was not sure, in words a finger can reach`);
     const link = p.locator('.tx-sheet:not([hidden]) .pz-dictlink').first();
     await link.waitFor({timeout: 10000}).catch(() => {});
     ok(await link.count() === 1, `${tag}: the chunk's sheet has "Open in the Dictionary"`);
@@ -86,6 +89,14 @@ try {
     const href = await link.getAttribute('href'), u = new URL(href, BB);
     ok(u.pathname === '/dictionary/it/' && u.searchParams.get('q') === 'dorme' && u.searchParams.get('s') === 'Il gatto dorme.' &&
        u.searchParams.get('at') === '9', `${tag}: its address: the chunk, its sentence, its place (${decodeURIComponent(u.search)})`);
+    // a chunk of two words: a row a word, each with its own place in the sentence, never the chunk
+    const two = p.locator('.tx-c', {hasText: 'Il gatto'}).first();
+    if (app) await two.tap(); else await two.click();
+    await p.locator('.tx-sheet:not([hidden]) .pz-dictlink').first().waitFor({timeout: 10000}).catch(() => {});
+    const each = await p.locator('.tx-sheet:not([hidden]) .pz-dictlink').evaluateAll(l => l.map(a => { const u = new URL(a.href); return u.searchParams.get('q') + '@' + u.searchParams.get('at'); }));
+    ok(each.join(' ') === 'Il@0 gatto@3', `${tag}: "Il gatto": a link a word (${each.join(' ')})`);
+    if (app) await c.tap(); else await c.click();
+    await link.waitFor({timeout: 10000}).catch(() => {});
     if (!app) {
       ok(await link.getAttribute('target') === '_blank', `${tag}: a new tab on a computer`);
     } else {

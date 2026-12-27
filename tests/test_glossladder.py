@@ -43,7 +43,7 @@ class Ladder(unittest.TestCase):
     def test_every_step_in_order_with_what_it_adds(self):
         with mock.patch.object(glossjob, "installed", _installed(["dictionary"])):
             got = glossladder.ladder("fa", "en")
-        self.assertEqual([s["level"] for s in got["steps"]], list(glossladder.STEPS))
+        self.assertEqual([s["level"] for s in got["steps"] if s["level"] != "similar"], list(glossladder.STEPS))
         for s in got["steps"]:
             self.assertTrue(s["adds"])
             self.assertTrue(s["href"].startswith("/settings/"))
@@ -137,6 +137,7 @@ class CompleteMeansTheLine(unittest.TestCase):
         self.here = set()
         here = self.here
         self.server = ("getquickmt", "getnllb")
+        self.cannot = ""
 
         def installed(code, gloss, variety=None):
             lv = [x for x in glossladder.STEPS if x in here or (x == "translator" and any(h.startswith("mt:") for h in here))]
@@ -153,6 +154,8 @@ class CompleteMeansTheLine(unittest.TestCase):
                   mock.patch.object(glossladder, "_own_sources", lambda c: [{"key": "kaikki", "name": "Wiktionary"}], create=True),
                   mock.patch.object(glossladder, "_plan_size", lambda kind, key: 1),
                   mock.patch.object(glossladder, "_sentence", lambda code: ({"model": "light"}, 1, "light")),
+                  mock.patch.object(glossladder, "_labse", lambda: (2_000_000_000, self.cannot), create=True),
+                  mock.patch.object(glosstranslate, "similar_ready", lambda c, g: "similar" in here, create=True),
                   mock.patch("translators.can", lambda a, b: True)):
             p.start()
             self.addCleanup(p.stop)
@@ -197,6 +200,26 @@ class CompleteMeansTheLine(unittest.TestCase):
 
     def test_fa_en_complete_is_the_joint_line(self):
         self.check("fa", "en", "joint")
+
+    def test_the_second_sentence_model_is_named_and_installed(self):
+        # fa-en is read with LaBSE beside the light model: its own step, size and door; ca-en is not
+        got = glossladder.ladder("fa", "en")
+        step = [s for s in got["steps"] if s["level"] == "similar"][0]
+        self.assertEqual((step["size"], step["href"], step["install"]["body"]),
+                         (2_000_000_000, "/settings/sentence-model/", {}))
+        self.assertIn("LaBSE", [g["label"] for g in got["get"] if g["level"] == "similar"][0])
+        self.assertGreater(got["needs_size"], 2_000_000_000, "and it is in the total said first")
+        for g in got["get"]:
+            if g["level"] != "similar":
+                self.press(g)
+        self.assertFalse(glossladder.ladder("fa", "en")["complete"], "never complete without it")
+        self.assertEqual([s["level"] for s in glossladder.ladder("ca", "en")["steps"]], list(glossladder.STEPS))
+
+    def test_a_computer_that_cannot_run_it_says_so(self):
+        self.cannot = "No PyTorch for this Mac."
+        got = self.pressed_until_complete("fa", "en")
+        self.assertEqual([c["what"] for c in got["cannot"]], ["No PyTorch for this Mac."])
+        self.assertFalse(got["complete"])
 
     def test_ca_en_complete_is_its_measured_old_line(self):
         self.check("ca", "en", "old")

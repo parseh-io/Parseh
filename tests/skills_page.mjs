@@ -87,6 +87,22 @@ async function suite(h) {
         eq(await page.locator('main button').count(), 0, 'no button of any kind, and so no install button');
         eq((await page.locator('main').innerText()).toLowerCase().includes('install it for you'), false, 'nothing installs for the person');
         eq(await page.locator('a.sdoor[href="/settings/skills/"][aria-current="page"]').count(), 1, 'the row of Settings doors has it, marked');
+        const top = await page.locator('h1.idx').evaluate(e => Math.round(e.getBoundingClientRect().top + scrollY));
+        const up = page.locator('a.sup');
+        if (name === 'phone') {
+          assert(top < 300, `the page's heading is in the first screen (${top} px down)`);
+          assert(await up.isVisible().catch(() => false) && !(await page.locator('.sdoors').isVisible()), 'one line back to all settings in the place of the row of doors');
+          const listed = await page.locator('.sdoor').evaluateAll(l => l.map(a => a.getAttribute('href')));
+          if (await up.count()) { await up.tap(); await page.waitForURL('**/settings/'); }
+          const hub = await page.locator('a.door').evaluateAll(l => l.map(a => a.getAttribute('href')));
+          assert(listed.length > 10 && listed.every(h => hub.includes(h)), 'and it leads to every door of the row');
+          await page.setViewportSize({width: 844, height: 390}); await door();
+          const side = await page.locator('h1.idx').evaluate(e => Math.round(e.getBoundingClientRect().top + scrollY));
+          assert(side < 200, `sideways too (${side} px down)`);
+          await page.setViewportSize(d.viewport);
+        } else {
+          assert(await page.locator('.sdoors').isVisible() && !(await up.isVisible().catch(() => false)), 'the row of doors stays on a computer');
+        }
         await page.goto(d.origin + '/settings/');
         assert(await page.locator('a.door[href="/settings/skills/"]').count() === 1, 'the hub has its card');
         await shot('door');

@@ -708,7 +708,7 @@ Built as the contract's schema says; `origin` has one more value,
 `en`: a sense only the English dictionary's tables give (its heading is the definition). `lexicon/` is in
 `.gitignore`, in `lib/updater.py` PERSONAL and `lib/release.py` CONTENT: never shipped, never synced, made again when
 its format or a source changes (`sources_stamp`: the bilingual, English, own and pack files' stamps, `RULES`, the code, and the data files of the
-text's language and the learner's, `lib/langstamp.py`).
+text's language and the learner's, `lib/langstamp.py`, and the lookup in force for the text's language: the person's choice, else its default).
 
 How each rung is read, for one headword (a word, or a unit's lemma):
 
@@ -1850,6 +1850,17 @@ item of several words that is no dictionary unit (پی افکندن, منعقد 
 and they answer with an invented one ("They'll find out."). A probe on 122 such items found neither the broad form
 nor the item sent without its full stop plainly better, so nothing ships for it.
 
+**The doubt of a pair kept on the old line** (`glossing._old_doubt`; the row's `doubt` in `lib/glosspairs.json`: ca-en,
+en-ja, en-zh, en-it). No translator gives a strength there, so the record holds only what the line knows once it is
+final: `old: {"refused", "unfound", "left", "thin"}`: the translation's words for the chunk did not pass the span's
+rules; none were found for it; the words left out of the line because nothing here reads them; meanings chosen on
+little evidence. It has no `joint`. Each kind named ranks the review; on the page only
+a kind the row sets true, one seen on at most about a fifth of the chunks (84 chunks, 2026-12-27: `refused` 23 to 38 %, so
+in the review only; `unfound` 6 to 19 %, but 38 % in en-zh; `left` never; `thin` 6 to 19 %, 38 % in en-zh, kept off so that
+two kinds do not add up). The record keeps the choice (`page`), so a changed row acts on what is glossed after it. None is a
+measured chance of being wrong, and no gloss moves. The sentence's translation is kept once, on its first chunk (`tl`).
+A joint pair with too few translators here still records nothing: its page says which part is missing.
+
 **A verb phrase in its citation form** (`lib/glossverbphrase.py`). Where the whole sentence is a verb in its dictionary
 form with its words (a dictionary's item: شکایت کردن, *parler dans sa barbe*; the row's `verb_phrase` in
 `lib/languages.json` says where the verb stands and how the form ends), it is glossed as one verb phrase if
@@ -1866,8 +1877,8 @@ for a run. The record says `spoke: "verbphrase"` and `verb_phrase: {"verb", "way
 Where neither knows the phrase and the sentence's own translations do not agree either (پی افکندن), the line is as it
 was made and the doubt keeps `phrase: {"verb"}`. The page marks it ("no dictionary here has this verb phrase, and no two
 translations agree on it"), also where the division fell back, and the review by an AI assistant reads it before every
-other doubt. A right gloss can be marked so (نامه نوشتن, "Writing letters."). A pair on the old line keeps no doubt
-record, so nothing is marked there. Arabic, Japanese and Chinese have no `verb_phrase`: their dictionary form is a
+other doubt. A right gloss can be marked so (نامه نوشتن, "Writing letters."). A pair on the old line is not asked this, so
+this mark is never drawn there. Arabic, Japanese and Chinese have no `verb_phrase`: their dictionary form is a
 finite one, or has no mark of its own.
 
 ### I. The pages (`pages`)
@@ -2116,8 +2127,11 @@ Settings → Reading help opens on **Glossing by Parseh**, one card per pair the
   writing model. Each step says what it adds, its size where it is known without asking anybody
   (`lookuppage.known_plan`), and either "installed" or an Install button that posts to the part's own door. "Its row"
   links to the part's row: Reading help's card or anchor, Linguistic analysis, or Models.
-- **Install what this pair needs** installs the `RECOMMENDED` steps that are missing (dictionary, sentences,
-  translator, sentence model), one after another, the dictionary first. The total is said first, with "Install them"
+- **A second sentence model.** A pair marked `"similar"` in `lib/glosspairs.json` is also read with LaBSE
+  (`glosstranslate.similar`), which the light model does not replace. Its card has LaBSE as a step of its own, and
+  `glossquality.needs` calls the pair `complete` only with it. Where the computer cannot run it, the card says why.
+- **Install what this pair needs** installs what `glossquality.needs` says is missing and needs no choice (dictionary,
+  sentences, translators, sentence models), one after another, the dictionary first. The total is said first, with "Install them"
   and "Not now". The analyzers and a writing model are chosen on their own pages.
 - **The time a page takes** (250 words) is from glossjob's pace. The pace is measured by an estimate or a job, and is
   now kept per computer and per set of parts in `config/glosspace.json` (`parseh-glosspace`, never synced). A pair
@@ -2181,7 +2195,9 @@ a book, a video and a short text (`lib/glossreview.py`, the page script `lib/glo
   different `share.cands`), a unit cut across chunks (`links`), the line from the dictionary alone (`spoke: own`), a
   meaning from the written entries (`written_sense`). Ranked by `WEIGHT` and then the weakest share. A chunk
   `reviewed` (kept or changed), edited since, or without its line is never offered. The budget is a share of the
-  glossed chunks (default a tenth) or a count, at most the doubtful ones and `COUNT_MOST`.
+  glossed chunks (default a tenth) or a count, at most the doubtful ones and `COUNT_MOST`. The dialog says two numbers:
+  `marked`, the chunks the page marks (glossdoubt's reasons, the fifth drawn over the whole text even for a part), and
+  how many more the review can read for its own four reasons.
 - **The stored doubt keeps the review's evidence** (additive, dv stays 1): `share.cands` {translator: {text,
   strength}}, each translator's share of the chunk, on a chunk with a doubt only, and `tl` {translator: the
   sentence's translation}, once per sentence, on its first chunk (the real Persian run: +9.8 % on the stored

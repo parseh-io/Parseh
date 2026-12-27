@@ -1307,6 +1307,8 @@ computer that can, waits inside the page's own request, and empties the record a
 jobs.caps   {}                              -> {"ok", "caps", "name", "install"}
 jobs.offer  {"job": {id, kind, title, args, unit, unit_hash, asked_by_name}}
                                             -> {"ok", "taken", "name"?, "why"?, "retry"?}
+jobs.read   {"code","text","at","len"}      -> {"ok", "reading", "why", "token", "name"}: a word read in its
+                                              sentence by this computer's analyzer (docs/dictionary.md); no job
 jobs.state  {"id"}                          -> {"ok", "state": running|done|failed|cancelled|unknown,
                                                 "say", "reason", "result"?, "outputs"? [{inner, sha, size}]}
 jobs.blob   {"id", "inner", "offset", "length"} -> {"ok", "size", "chunk"}, the bytes

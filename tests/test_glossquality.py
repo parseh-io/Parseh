@@ -213,10 +213,12 @@ class WhatAPairNeeds(unittest.TestCase):
         glossquality._CACHE.clear()
         self.addCleanup(glossquality._CACHE.clear)
 
-    def install(self, ids, have, own_missing=()):
+    def install(self, ids, have, own_missing=(), labse=True):
+        import glosstranslate
         ps = [mock.patch("glosstranslate.server_providers",
                          lambda code, gloss: [{"id": i, "have": i in have} for i in ids]),
-              mock.patch.object(glossquality, "own_missing", lambda code, gloss: list(own_missing))]
+              mock.patch.object(glossquality, "own_missing", lambda code, gloss: list(own_missing)),
+              mock.patch.object(glosstranslate, "similar_ready", lambda code, gloss: labse, create=True)]
         for p in ps:
             p.start()
         return ps
@@ -230,6 +232,26 @@ class WhatAPairNeeds(unittest.TestCase):
         got = sorted({(r["pair"], r["variety"]) for r in glossquality.rows() if r["default"]}, key=str)
         self.assertTrue(got, "the shipped lib/glossquality.json measures some pairs")
         return got
+
+    def test_a_pair_read_with_labse_is_not_complete_without_it(self):
+        # the part "sentence" is met by the light model, which glosstranslate.similar does not use: the card said
+        # "Everything this pair needs is installed" of fa-en with LaBSE missing
+        import glossing
+        seen = set()
+        for pair, variety in self.pairs():
+            code, gloss = pair.split("-")
+            for labse in (False, True):
+                ps = self.install(["p1", "p2"], ["p1", "p2"], labse=labse)
+                try:
+                    got = glossquality.needs(code, gloss, variety, installed=list(__import__("glosslevels").LEVELS))
+                finally:
+                    self.stop(ps)
+                want = bool(glossing._pair_rows()[pair].get("similar")) and got["line"] == "joint"
+                seen.add(want)
+                self.assertEqual(got.get("similar", {"want": want, "have": want and labse}), {"want": want, "have": want and labse}, pair)
+                self.assertEqual(got["complete"], labse or not want, pair)
+                self.assertTrue(got["ready"], "the default way of glossing does not turn on it")
+        self.assertEqual(seen, {True, False}, "both kinds of pair are shipped")
 
     def test_everything_named_runs_the_line_and_anything_lacking_does_not(self):
         ids = ["p1", "p2", "p3"]

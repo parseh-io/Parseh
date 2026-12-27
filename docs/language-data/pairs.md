@@ -53,6 +53,7 @@ again.
 | `joint` | true: the joint line, where the translators are there |
 | `similar` | true: the sentence model has its say in the choice |
 | `translators` | how many installed translators the joint line needs; absent means 2 |
+| `doubt` | for a pair kept on the old line by measure: what that line records of a chunk's doubt, of `glossing.OLD_DOUBT` (`refused`, `unfound`, `left`, `thin`), each true (marked on the page too) or false (it ranks the review only); absent: nothing is recorded |
 | `why`, `measured` | for a person; no code reads them, a test does (part 4) |
 
 ```json
@@ -61,7 +62,8 @@ again.
  "measured": "eval-c, development 150, one translator: strict wrong 27 -> 11; …", "translators": 1}
 ```
 
-A broken file, or a row without `pair`, puts **every** pair on the old line, without a message.
+A row that cannot be used (no `pair`, or `translators` that is no number) costs its own pair alone, which is read by the old line; a file that is no
+JSON costs every pair. The server's log says so, and `python3 lib/newlang.py --check` names the fault.
 
 ### `glossquality.json`
 
