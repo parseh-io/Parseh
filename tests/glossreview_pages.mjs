@@ -154,9 +154,10 @@ try {
   // the bridge asks the newest handler and takes off one that took the Back (lib/appbridge.js onBack)
   const backed = await page.evaluate(() => { const n = __backs.length, took = n && __backs.pop()(); return [n, took, !!document.querySelector('.pr-box')]; });
   assert(JSON.stringify(backed) === '[1,true,false]', 'book: the app\'s Back closes the dialog: ' + JSON.stringify(backed));
-  await page.click('#rgn'); await page.click('#rgreview');
+  await page.click('#rgreview');                 // the stretch panel it was opened from is still there, under it
   await page.click('.pr-box button:has-text("Close")');
   assert(await page.evaluate(() => __backs.length) === 0, 'book: closed by its own button, the dialog leaves no Back behind');
+  await page.click('#rgclose');
   await page.unroute('**/__review/state');
   await page.evaluate(() => { delete window.ParsehPage; document.documentElement.style.removeProperty('--app-inset-top'); });
   await page.click('#rgn'); await page.click('#rgreview');
