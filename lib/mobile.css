@@ -490,7 +490,10 @@ html.m-reader[data-mode=mobile].m-gloss-own #rgbox{top:calc(var(--headh, 57px) +
   max-height:calc(100dvh - var(--headh, 57px) - 16px - var(--foot-room))}
 /* what a sent job's panel (lib/jobs.js) and the activity pill (lib/activity.js) take at the foot while they show: the
    sheet ends above them, so neither covers its buttons, and the pill has no need to climb over the bar */
-html:is(.m-reader,.m-player)[data-mode=mobile]{--foot-room:max(var(--pj-room,0px),var(--pa-room,0px))}
+html.m-reader[data-mode=mobile]{--foot-room:max(var(--pj-room,0px),var(--pa-room,0px))}
+/* the player's panel lies over the pill, and over the dock the pill stands clear of: it makes way for the job's panel
+   alone (for the pill it went up 173px, over the very captions the stretch is picked on) */
+html.m-player[data-mode=mobile]{--foot-room:var(--pj-room,0px)}
 /* R3: a finger's buttons in "gloss a stretch", and its rows */
 html:is(.m-reader,.m-player)[data-mode=mobile] :is(#rgbox,#rgpanel) :is(button,select,.rgtime),
 html.m-reader[data-mode=mobile] #rgbox .olwrap button{min-height:44px;min-width:44px}
@@ -913,7 +916,7 @@ html.m-player[data-mode=mobile] body.rgpicking #am-edit-float{display:none!impor
 /* upright, a tablet's too: across the foot, the captions above it whole (at its right it lay on a right-to-left line) */
 @media not all and (orientation:landscape) and (min-width:600px){
   html.m-player[data-mode=mobile] #rgpanel{left:8px;right:8px;width:auto;bottom:calc(14px + var(--foot-room));
-    max-height:min(45vh,calc(55vh - var(--foot-room)))}
+    max-height:calc(45vh - var(--foot-room))}   /* it gives way in height: its top never goes up */
   /* and room to bring the last captions above it */
   html.m-player[data-mode=mobile] body.rgpicking main{padding-bottom:calc(45vh + 40px)}
 }
