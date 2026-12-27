@@ -2229,8 +2229,10 @@ a book, a video and a short text (`lib/glossreview.py`, the page script `lib/glo
   when the gloss was edited since.
 - **The doors**: `<reader>/__review/<what>`, `/youtube/api/review/<what>` `{video}`, `/texts/api/review/<what>`
   `{folder, id}`, with `what` = `state` (`share` or `count`: how many passages and about how many tokens), `prepare`,
-  `open`, `take`, `remove`, `back` `{n}`. Another device's browser does all of it but `open`, and `state` names
-  the computer the folder is on (`on`).
+  `open`, `take`, `remove`, `back` `{n}`. A device, the app or another device's browser let in on
+  this computer, has `state`, `prepare` and `take` alone (`serve.py` `REVIEW_FROM_A_DEVICE`), and its `prepare` never
+  replaces answers not taken in; for a browser, `state` names the computer the folder is on (`on`), and by it the dialog
+  draws no *Open the folder*, *Take back* or *Remove*.
 - **On a device, in the app** (the owner, 2026-12-27; `serve.py` `_review_sent`, tests `test_glossreview_sent.py` and
   `test_glossreview_e2e.py`): the doubtful passages are counted on the device, from the records sync brought.
   *Prepare the review on <computer>* sends the job `review` (`docs/sync.md`, `do`: `prepare`) to a paired computer that

@@ -1382,7 +1382,7 @@ def _run_review(rec, say):
         if not glossreview.select(surface, where, a.get("share"), a.get("count"), part)["glossed"]:
             raise JobFailed("the glosses of this %s have not reached %s yet: sync the two, then ask again"
                             % (glossreview.NOUN[surface], syncid.name()))
-        got = glossreview.prepare(surface, where, a.get("share"), a.get("count"), bool(a.get("replace")), part)
+        got = glossreview.prepare(surface, where, a.get("share"), a.get("count"), False, part)
         got["request"] = glossreview.state(surface, where)["request"]
         return {"result": {k: got.get(k) for k in ("folder", "request", "chunks", "tokens", "part")}}
     except JobFailed:
