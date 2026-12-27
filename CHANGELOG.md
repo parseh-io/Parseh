@@ -1,5 +1,20 @@
 ## [a0.8.7] - unreleased
 ### Added
+- Parseh itself glosses books and videos, on the computer, every language: all of it when added, or a stretch chosen later
+- What Parseh chose in this sentence, wherever a word is looked up: the compound whole, its meaning, what chose it
+- Texts, a new door: something short pasted, glossed by Parseh and kept
+- Dictionary, a new door: every dictionary of a language searched at once, an entry translated or glossed on request
+- Dictionaries in each language's own words, online ones asked only when you press, and a text's word opened with its sentence
+- Written entries (AI model) in five languages, for what the dictionaries lack: in the Dictionary, Vocabulary and Words
+- A gloss Parseh was not sure of is marked, and an AI assistant can review those alone, for a part or the whole
+- Each book and video keeps its list of names, with a page to add, correct or take off one
+- Settings: what each pair needs, installed in one press with the size said first; Models, optional, for better glossing
+- The lookup, old, new or both, chosen per language, and What the other lookup finds
+- From another device, a paired computer glosses, prepares the review and says what Parseh chose
+- A page for each kind of language data: how it was made, how to make it for a new language
+### Changed
+- The transliteration line reads each word in its whole sentence; Arabic's missing vowels from an optional vocaliser
+- App: Back closes one thing at a time, and after an update the books' readers are brought up to it in the background
 
 ## [a0.8.6] - 2026-12-22
 ### Fixed
