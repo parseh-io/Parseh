@@ -2957,19 +2957,13 @@ def _api(h, method, what, studio_base, glossed, may_get, started):
                         got["entries_said"] = True
         return h.send_json(dict(got, ok=True))
     if what == "chose":
-        # WHAT PARSEH CHOSE FOR THE TAPPED WORD IN THIS SENTENCE (a0.8.7, J1), asked after the cloud is drawn: on the
-        # computer only -- a device's answer is the pack's stored gloss, and it reads nothing here
-        import appmode
+        # WHAT PARSEH CHOSE FOR THE TAPPED WORD IN THIS SENTENCE (a0.8.7, J1), asked after the cloud is drawn: read here,
+        # or on a device by a computer paired with it (glosspage.ask); with none the cloud keeps the pack's answer
         import glosspage
-        if appmode.on():
-            return h.send_json({"ok": True, "chose": None, "device": True})
-        hidden = [tuple(x) for x in body.get("hidden") or [] if isinstance(x, list) and len(x) == 2
-                  and all(isinstance(y, int) and not isinstance(y, bool) for y in x)]
         try:
-            got = glosspage.for_word(code, gloss, str(body.get("sentence") or "")[:glosspage.LONGEST],
-                                     body.get("at"), str(body.get("text") or "")[:200], hidden,
-                                     str(body.get("closed") or ""), body.get("card"),
-                                     translation=body.get("translation"))
+            q = {k: body.get(k) for k in ("text", "sentence", "at", "hidden", "closed", "card", "translation")}
+            got, _why = glosspage.ask(dict(q, word=True, code=code, gloss=gloss))
+            got = (got or {}).get("chose")
         except Exception as e:                                   # noqa: BLE001 -- the cloud keeps the pack's answer
             sys.stderr.write("words chose: %s: %s\n" % (type(e).__name__, e))
             got = None

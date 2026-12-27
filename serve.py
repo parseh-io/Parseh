@@ -8516,18 +8516,19 @@ class Handler(SimpleHTTPRequestHandler):
 
     def _choose(self, code, gloss, variety, surface, body=None):
         """What Parseh itself chose for the words of one chunk in its sentence (lib/glosspage.py): the vocabulary
-        tools' second answer, asked after the bare look-up.  A device in app mode reads nothing here and answers an
-        empty list, so its panel stays the bare look-up."""
-        if appmode.on():
-            return self.send_json({"ok": True, "choices": [], "device": True})
+        tools' second answer, asked after the bare look-up.  A device in app mode has nothing to read a sentence
+        with: glosspage asks a computer paired with it (a0.8.7, 27 December), and with none the answer is an empty
+        list and `why`, so its panel stays the bare look-up."""
         if body is None:
             try:
                 body = self._json_body()
             except Exception:                                    # noqa: BLE001
                 return self.send_json({"ok": False, "error": "the request will not read"}, 400)
+        import glosspage
+        if isinstance(body, dict) and body.get("can"):          # is there anything to press (the Vocabulary list)?
+            return self.send_json({"ok": True, "can": glosspage.can(code, gloss)})
         if not isinstance(body, dict) or not isinstance(body.get("text"), str):
             return self.send_json({"ok": False, "error": "text is the chunk's own text"}, 400)
-        import glosspage
         try:
             return self.send_json(glosspage.answer(code, gloss, body, variety, surface))
         except Exception as e:                                   # noqa: BLE001 -- the panel keeps its bare look-up

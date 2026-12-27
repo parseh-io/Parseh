@@ -28,6 +28,7 @@ import os
 import shutil
 import sys
 import time
+import unicodedata
 from pathlib import Path
 
 REPO = Path(__file__).resolve().parents[1]
@@ -101,15 +102,18 @@ def fake_seam(fake):
             return got
     glossing.gloss_units = Slow()
 
+    def letter(c):                                     # a vowel sign or a half-space is inside its word
+        return c.isalnum() or c == "\u200c" or unicodedata.category(c) == "Mn"
+
     def choose_at(code, gloss, sentence, span, variety=None, context=None, levels=None):
         """A stand-in chooser: the word under the span, its "meaning" the word in brackets."""
         s = span[0]
         if s >= len(sentence) or not sentence[s].isalnum():
             return None
         a, b = s, s
-        while a > 0 and sentence[a - 1].isalnum():
+        while a > 0 and letter(sentence[a - 1]):
             a -= 1
-        while b < len(sentence) and sentence[b].isalnum():
+        while b < len(sentence) and letter(sentence[b]):
             b += 1
         word = sentence[a:b]
         return {"span": [a, b], "unit": {"pieces": [[a, b]], "kind": "word", "lemma": word}, "lemma": word,
