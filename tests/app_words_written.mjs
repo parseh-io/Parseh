@@ -15,14 +15,18 @@ Deno.chdir(await Deno.realPath(new URL('..', import.meta.url)));
 const KEY = 'قطعا';
 let dev = null;
 try {
-  dev = await startDevice({tree: 'empty', partner: false, form: 'phone'});
-  const p = dev.page, errors = [];
-  p.on('pageerror', e => errors.push(e.message));
-  await Deno.mkdir(dev.tree + '/corpus', {recursive: true});
-  const o = await new Deno.Command(PY, {args: ['tests/words_written_harness.py', 'pack', dev.tree + '/corpus/fa-en.words.db'],
-                                        stderr: 'piped'}).output();
-  if (o.code) throw Error(new TextDecoder().decode(o.stderr));
+  const errors = [];
   for (const theme of ['light', 'dark']) {
+    // a device of its own for each theme: the pack has five words, each new once, and a theme may need all five before
+    // it has met both clouds; on one device the second theme came to "done for now"
+    if (dev) await dev.close();
+    dev = await startDevice({tree: 'empty', partner: false, form: 'phone'});
+    const p = dev.page;
+    p.on('pageerror', e => errors.push(e.message));
+    await Deno.mkdir(dev.tree + '/corpus', {recursive: true});
+    const o = await new Deno.Command(PY, {args: ['tests/words_written_harness.py', 'pack', dev.tree + '/corpus/fa-en.words.db'],
+                                          stderr: 'piped'}).output();
+    if (o.code) throw Error(new TextDecoder().decode(o.stderr));
     await dev.open('/words/fa-en/');
     await p.evaluate(t => localStorage.setItem('parseh_theme', t), theme);
     let wrote = false, none = false;

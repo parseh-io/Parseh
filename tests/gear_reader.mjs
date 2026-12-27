@@ -447,12 +447,14 @@ try {
     // ---- Looking a word up: the link is always there; the switches where the page draws them
     await gearOpen(page, 'looking');
     const look = await page.evaluate(() => [...document.querySelectorAll('.pg-panel [data-pg-group=looking] [data-pg-row]')].filter(r => !r.hidden).map(r => r.dataset.pgRow));
-    eq(look, ['lookupset'], 'a book with no dictionary installed: just the way to get one');
+    // the written entries Parseh ships are dictionary entries too (serve.py _lookup_one's `help`): the switch that looks a word up is there with
+    // no dictionary installed, and beside it the way to get one
+    eq(look, ['dictmode', 'lookupset'], 'a book with no dictionary installed: the switch for the written entries, and the way to get one');
     eq(await page.evaluate(() => document.querySelector('.pg-panel [data-pg-row=lookupset] a').getAttribute('href').replace(/^.*\/settings/, '/settings')),
        '/settings/reading-help/', 'which goes to Parseh\'s own reading-help settings');
     // a dictionary found: the switches appear with it, and press the page's buttons
     await page.evaluate(() => { DICT.ready = true; DICT.defines = true; MT.ready = true; document.getElementById('dictmode').hidden = false; showDefs(); });
-    await onPage(page, () => !!document.querySelector('.pg-panel [data-pg-row=dictmode]:not([hidden])'), null, 'the dictionary row');
+    await onPage(page, () => !!document.querySelector('.pg-panel [data-pg-row=defmt]:not([hidden])'), null, 'the rows of the definitions');
     eq(await page.evaluate(() => [...document.querySelectorAll('.pg-panel [data-pg-group=looking] [data-pg-row]')].filter(r => !r.hidden).map(r => r.dataset.pgRow)),
        ['dictmode', 'defmode', 'defmt', 'lookupset'], 'a dictionary there: look up, the definitions, their translation, and the link');
     eq([await switchDisabled(page, 'defmode'), (await rowText(page, 'defmode')).why, (await rowText(page, 'defmt')).name],
