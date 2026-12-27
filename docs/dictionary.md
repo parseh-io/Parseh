@@ -409,7 +409,8 @@ dictionaries are not read, and the entry says how many there were, with the link
 `||`; the first sense loses the leading `[ pron ]` and `(pos)` the site repeats from the block's own fields; each
 sense keeps its sources in brackets as written. Each homograph block (its own `data-key`) is an entry of its own.
 
-**Kept** like every online answer (`<root>/dictionary/online/fa/dehkhoda/`), with `"via": "your browser"`, the
+**Kept** like every online answer (`<root>/dictionary/online/fa/dehkhoda/`), with `"via"`: `"your browser"`
+(the extension) or `"the app"` (its own view; the page posts `by`), said on the entry, the
 page's address and the day; on this install only, in no pack, export, copy or sync. A kept entry shows **Read again**
 (the same press). An `absent` is remembered for a day, as for the others. The entry's id is
 `online.dehkhoda:<word>[#k]`; its Translate and Gloss with Parseh are those of any entry.

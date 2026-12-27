@@ -11,8 +11,8 @@ import { startServer } from './lib/server.mjs';
 // page's own: "Have an AI assistant review the doubtful passages…" says how many passages and about how many
 // tokens; "Prepare the folder" writes it and shows its path; a SCRIPTED AGENT (this file) reads chunks.jsonl and
 // writes answers.jsonl (one correction, one "keep"); "Take the answers in" lists the change; the page shows the new
-// gloss; "Take back" restores the old one.  Then the same in the player and on a text.  Light, 1280.  (Another
-// device told it is done on a computer: tests/test_glossreview.py, Doors.)
+// gloss; "Take back" restores the old one.  Then the same in the player and on a text.  Light, 1280.  (Asked from
+// another device: tests/test_glossreview_sent.py.)
 const root = await Deno.realPath(new URL('..', import.meta.url));
 Deno.chdir(root);
 const PY = Deno.env.get('PARSEH_PYTHON') || 'python3';

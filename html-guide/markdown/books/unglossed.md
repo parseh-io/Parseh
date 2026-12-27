@@ -98,7 +98,7 @@ words*.
 
 ## What Parseh chose in this sentence {#what-parseh-chose-in-this-sentence}
 
-On a computer, once the look-up is drawn, a block comes in above it:
+Once the look-up is drawn, a block comes in above it:
 **what Parseh chose in this sentence**. It is the choice Parseh itself makes
 when it glosses ([Glossing a stretch with Parseh itself](doc:Glossing a stretch with Parseh itself)),
 made for this chunk in its sentence with what is installed, and shown for
@@ -126,8 +126,10 @@ you to read or take. For each word or unit of the chunk:
 A word nothing chose is left out, and a chunk nothing is known about gets no
 block: the dictionary below is the answer there. It is drawn only for a
 chunk nobody has written a vocabulary line for. The computer works it out,
-so another device's browser let in to it shows it too; in the app the cloud
-is the bare look-up.
+so another device's browser let in to it shows it too. In the app a computer
+of yours works it out: one paired with the device that accepts jobs
+(Settings → Devices) is sent the sentence, and nothing of it is kept there.
+With no such computer at hand, the cloud is the bare look-up.
 
 **It gets ahead of you.** While you are not asking anything, the reader
 looks up the unglossed chunks of the next ten subparagraphs, and reads their

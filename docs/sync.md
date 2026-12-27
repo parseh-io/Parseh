@@ -1255,6 +1255,7 @@ answer (an estimate's times) comes back in `result`.
 | `latex-draw` | `blocks`: `[{tex, theme, inline, ck, compiler}]`, every drawing of one page this computer cannot make, ONE job | `compilers` holds a block's compiler | `latexdraw.draw` for each block whose content key the partner resolves to the same `ck`; each drawing's svg/pdf/json/tex/log come back as `<ck>/<name>` and are written by `syncbuilds.put_drawing` -- filed by their content key, as lane G files a drawing sync brought (lane J) |
 | `translate` | `from`, `to`, `text` (one sentence, at most `TRANSLATE_MAX` = 2000 characters); no unit, no file | `translate` lists `"from-to"`: a translator that runs on the server is installed for it (`translators.installed_for`, `runs == "server"`; one that runs in the page needs an open page and serves no job) | `translators.translate` for each such translator in the seam's order; the result is `{"text", "by": the translator's credit with `runs: "server"`, "from", "to"}` in `jobs.state`; no file (a0.8.3, the Words page after the answer: `docs/words.md`, *After the answer*) |
 | `gloss` | `surface`: book / video, or (a0.8.7, part B) text / sentences: a text's unit `text:<folder>/<id>`, or `sentences` with a `source` (`dictionary:<entry id>`) and no unit, glossed into the computer's sentence store by `texts.gloss_sentences` and back by sync as `textsent` units; `code`, `gloss`, `variety`, `first`, `last` (the stretch, as the sheet picked it on the asker's copy), `mode`: fill / perfield / regloss; the unit is the book or the video | `gloss` holds `"code-gloss"`: Parseh can gloss the pair there (`glossjob.installed`, a dictionary at the least); its value lists the levels installed (`dictionary`, `analyzer`, `chooser`, …), which `who_can` gives each partner's row as `levels` | `glossjob.start` on the computer's copy, polled every second and said as the sheet says it (*Glossing — 12 of 57 sentences*); a re-gloss is confirmed there (the asker pressed it); the glosses come back by sync with the unit (`glossing.json` with its doubt record, the `.tex` or `annotations.json`), and a book's reader as files (a0.8.7, part A) |
+| `review` | `do`: `prepare` / `take`; `surface`: book / video / text (their unit) or entry (`where`, `sentences`); `share` or `count`, `part`, `replace` | `reviews`: true on every install but the app | `glossreview.prepare` or `take` on that computer: the result is the folder, the request and the counts, or what was changed; the glosses go back by the exchange, a book's reader as the job's files (`docs/glossing.md`) |
 | `gloss-count` | `code`, `gloss`; no unit | `gloss_count` lists `"code-gloss"`: the pair's sentences people translated are there (or both halves through English are counted), by the files alone | `glosscount.start`, polled and said in its own steps; the counts **stay on that computer** (`lexicon/<key>-<gloss>.corpus.db`), where its glossing reads them; the result is `{words, pairs, line}` and nothing else (a0.8.7, part A) |
 
 **Who sends a `gloss` job (a0.8.7, part A).** The reader's sheet and the player's panel, on Parseh's way, where Parseh
@@ -1272,7 +1273,7 @@ help, the app's and the computer's) sends `gloss-count` the same way from a devi
 
 ### A button's job: `translate` (a0.8.3)
 
-The one kind a person waits for with the page open, so it is **quick** (`QUICK = ("translate",)`) and is
+The one kind a person waits for with the page open, so it is **quick** (`QUICK = ("translate", "choose")`) and is
 handled apart from the rest:
 
 - **It never makes a computer busy.** `op_offer` counts busy without the quick kinds and takes one even while it
@@ -1294,6 +1295,12 @@ handled apart from the rest:
   its copy (`jobs.drop`); an ended quick job goes from the record after `QUICK_KEEP` (10 minutes), not `KEEP_DONE`.
 - Who may ask: an install whose **send** switch is on -- always on a device in the app mode, off by default on a
   computer, as for every kind.  Only computers already linked are offered (`_partners()`): the page pairs nothing.
+
+**`choose` (a0.8.7) is the other quick kind:** what Parseh itself chose for a chunk's words, or for a word tapped in a
+Words sentence (`glosspage.here`), read for a device by a computer whose capabilities say `choose` and the pair under
+`gloss`.  The door does not hand the page a job: `syncjobs.ask_now(kind, args, lacks, deadline)` asks the first
+computer that can, waits inside the page's own request, and empties the record as it returns -> `(result, None)` or
+`(None, why in words)`.
 
 ### The ops (registered through `syncroutes.register`)
 

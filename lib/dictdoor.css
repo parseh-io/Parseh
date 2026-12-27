@@ -80,6 +80,9 @@
 .dd-ch .dd-tr{color:var(--dim,#6b5f65);font-size:12px;direction:ltr}
 .dd-ch .dd-en{color:var(--accent,#be3455);font-size:13px;direction:ltr}
 /* THE QUIET MARK on a chunk Parseh was not sure of: a dotted underline in the gloss's own colour (lane pages) */
+.dd-ch.dd-doubt{cursor:pointer;-webkit-tap-highlight-color:transparent}
+.dd-ch.dd-doubt:focus-visible{outline:2px solid var(--accent,#be3455);outline-offset:1px}
+.dd-doubt-say{flex:0 0 100%;margin:0;color:var(--dim,#6b5f65);font-size:13px;font-style:italic;direction:ltr;text-align:left}
 .dd-ch.dd-doubt .dd-en{text-decoration:underline dotted;text-underline-offset:3px}
 .dd-voc{color:var(--dim,#6b5f65);font-size:12.5px;direction:ltr;text-align:left;margin:0 0 4px}
 .dd-made{direction:ltr;text-align:left;margin:4px 0;font-size:13.5px}

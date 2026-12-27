@@ -1933,7 +1933,10 @@ with its explanation, up to six other equivalents, and a ready `voc` line (TeX `
 `texparse.voc_text` for a video).  A word for which the chooser has neither an equivalent nor a definition is left
 out.  The doors are `POST <book>/reader/__choose` and `POST /youtube/api/choose` (`{text, sentence}`; the video's
 language and gloss from `video.json`); they answer `{ok, choices, ms}`, and an empty list -- never an error -- when the
-chooser fails, and `{choices: [], device: true}` in the app mode.  The pages ask AFTER the bare look-up is drawn and
+chooser fails.  A device in the app mode has no analyzer and no models to read a sentence with: `glosspage.ask` asks a
+paired computer that accepts jobs (the quick job `choose`, docs/sync.md) and waits for it inside the page's request,
+30 s at most; with none, `choices` is empty and `why` says so in words.  The Vocabulary list, which offers a button, first asks
+the door `{can: true}` (`glosspage.can`): a device never offers what it cannot get done.  The pages ask AFTER the bare look-up is drawn and
 add the block above it: the dictionary cloud of books and videos ("what Parseh chose in this sentence", a button "copy
 the vocabulary line"), the chunk editors' sources column ("→ vocabulary" and "meaning →"), and the Vocabulary list
 ("what Parseh chose here", on a press, per word).  A word nothing chose (no meaning, or evidence `chose: none`; the
@@ -1950,8 +1953,8 @@ unit the word at `at` belongs to, with its absolute `pieces`, or `chose: null`: 
 touches a span the card hides before the answer (`hidden`, `sv.marks`), where the unit is the word the card asks
 (`closed`, or the card's key with a meaning the card's translations already give).  Never a learned equivalent:
 `choose_at`'s word equivalent carries none.  The same `ParsehChoice.block`, headed "What Parseh chose in this
-sentence", first in the cloud.  In the app mode the door answers `{chose: null, device: true}` and the page asks
-nothing; the pack's stored gloss stays the answer on a device.
+sentence", first in the cloud.  In the app mode a paired computer reads it (the same `glosspage.ask`);
+with none at hand the pack's stored gloss stays the answer.
 
 **Closing a job.**  `glossjob.state` reads the newest job, closed ones included, and answers none when that one was
 closed: an older job, finished and never closed, does not come back when a newer one is closed.
@@ -2226,7 +2229,17 @@ a book, a video and a short text (`lib/glossreview.py`, the page script `lib/glo
   when the gloss was edited since.
 - **The doors**: `<reader>/__review/<what>`, `/youtube/api/review/<what>` `{video}`, `/texts/api/review/<what>`
   `{folder, id}`, with `what` = `state` (`share` or `count`: how many passages and about how many tokens), `prepare`,
-  `open`, `take`, `remove`, `back` `{n}`. An app on a device, or another device's browser, is answered `device: true` with the
-  sentence that it is done on the computer.
+  `open`, `take`, `remove`, `back` `{n}`. A device, the app or another device's browser let in on
+  this computer, has `state`, `prepare` and `take` alone (`serve.py` `REVIEW_FROM_A_DEVICE`), and its `prepare` never
+  replaces answers not taken in; for a browser, `state` names the computer the folder is on (`on`), and by it the dialog
+  draws no *Open the folder*, *Take back* or *Remove*.
+- **On a device, in the app** (the owner, 2026-12-27; `serve.py` `_review_sent`, tests `test_glossreview_sent.py` and
+  `test_glossreview_e2e.py`): the doubtful passages are counted on the device, from the records sync brought.
+  *Prepare the review on <computer>* sends the job `review` (`docs/sync.md`, `do`: `prepare`) to a paired computer that
+  accepts jobs; the dialog follows it and then shows the folder there and the request to send. *Take the answers in
+  on <computer>* sends the same job with `do`: `take`; the computer's own page can take them in too. The corrected
+  glosses come back as a glossing's do. *Take back* stays on the computer. An entry the computer does not have (one
+  read on the device from an online dictionary) is reviewed by the sentences the job brings, kept in the review's
+  `state.json` (`lent`).
 - **Tokens**: the skill and REVIEW.md once, then each line, from UTF-8 bytes at `BYTES_PER_TOKEN`.
 - **Not in a0.8.7**: the surprise of a local model over the glosses as a second signal, any launch of an agent.

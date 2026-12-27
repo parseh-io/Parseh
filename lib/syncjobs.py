@@ -82,7 +82,7 @@ MAX_DOING = 1           # jobs this computer works on for others at once
 # A JOB THAT IS A BUTTON (a0.8.3, the Words door's sentence read by a linked computer's translator): followed every
 # QUICK_TICK while one is open, never counted against MAX_DOING, never on the activity list, Settings -> Jobs or
 # the device's notifications -- the page that asked says it, and nothing else does
-QUICK = ("translate",)
+QUICK = ("translate", "choose")
 QUICK_TICK = 0.2
 QUICK_KEEP = 600
 TRANSLATE_MAX = 2000    # the longest text a translate job carries (an exercise's sentence is far shorter)
@@ -303,8 +303,10 @@ def _caps_here():
         caps["recorder"] = bool(jobsrecord.find_chrome())
     caps["translate"] = _translate_dirs()
     caps["gloss"] = _gloss_pairs()
+    caps["choose"] = bool(caps["gloss"])          # and says what it would choose for one word (a0.8.7, 27 December)
     caps["gloss_count"] = _count_pairs()
     caps["reads"] = _reads()
+    caps["reviews"] = _here_review({})[0]
     caps.update(CAPS_FORCE.get("*") or {})
     caps.update(CAPS_FORCE.get(syncid.install_id()) or {})
     caps["accepts"] = switches()["accept"]
@@ -920,6 +922,9 @@ def doing(jid):
 # what a finished job announces on the device (the app posts it; docs/app-ui.md "The end")
 NEWS_TITLE = {"record-transcribe": "Transcript ready", "transcribe": "Transcript ready",
               "book-build": "PDF ready", "doc-build": "PDF ready", "latex-draw": "Drawings ready"}
+# a review's two jobs end in their own words
+NEWS_REVIEW = {"prepare": ("The review is ready", "the folder is prepared on %s for your AI assistant"),
+               "take": ("Review taken in", "the corrected glosses came from %s")}
 NEWS_KIND = {"record-transcribe": "Transcript", "transcribe": "Transcript", "book-build": "PDF",
              "doc-build": "PDF", "latex-draw": "Drawings"}
 
@@ -934,6 +939,9 @@ def _news_of(rec):
         made = "drawn" if rec["kind"] == "latex-draw" else "made"
         text = "%s — %s on %s%s." % (thing, made, who, " (reviewed there)"
                                      if (rec.get("args") or {}).get("review") else "")
+        if rec["kind"] == "review":
+            title, end = NEWS_REVIEW[(rec.get("args") or {}).get("do") or "prepare"]
+            text = "%s — %s." % (thing, end % who)
         if rec["kind"] in ("record-transcribe", "transcribe"):
             text += " Tap to go on adding the video."
         elif rec["kind"] == "book-build":
@@ -1068,6 +1076,47 @@ def _run_translate(rec, say):
     if memory:
         raise JobFailed(memory)
     raise JobFailed("the translator failed on %s: %s" % (syncid.name(), why or "no answer"))
+
+
+# ------------------------------------------------------------------ what Parseh chose here (a0.8.7, 27 December)
+def _need_choose(caps, args):
+    return bool(caps.get("choose")) and _gloss_pair(args) in (caps.get("gloss") or {})
+
+
+def _run_choose(rec, say):
+    """What Parseh itself chooses for a chunk's words, or for one word of a Words sentence, read here for a device that
+    has no analyzer and no models (lib/glosspage.py).  Nothing of it is kept."""
+    import glosspage
+    return {"result": glosspage.here(rec.get("args") or {})}
+
+
+def ask_now(kind, args, lacks, deadline=30.0):
+    """A QUICK job asked and waited for inside the page's own request -> (its result, None), or (None, why in words):
+    the first paired computer that can do it, reachable ones first; silence is given up at `deadline` seconds.  The
+    sentence and the answer leave the record at once (forget_result).  `lacks`: why_nobody's sentence."""
+    if not switches()["send"]:
+        return None, "Sending jobs to paired computers is off here: Settings \u2192 Devices turns it on, under Jobs."
+    who = who_can(kind, args)
+    can = sorted((w for w in who if w["can"]), key=lambda w: w["reachable"] is False)
+    if not can:
+        return None, why_nobody(lacks, who)["say"]
+    jid = ask(kind, args, KINDS[kind]["title"], prefer=can[0]["id"])["id"]
+    end = time.time() + deadline
+    try:
+        while time.time() < end:
+            v = view(jid)
+            if v is None or v["state"] == "cancelled":
+                break
+            if v["state"] == "done":
+                return v.get("result"), None
+            if v["state"] == "failed":
+                return None, v.get("reason") or "%s could not do it." % can[0]["name"]
+            time.sleep(0.05)
+        return None, "%s did not answer in %d seconds." % (can[0]["name"], deadline)
+    finally:
+        cancel(jid)                    # still open: taken back first (an ended one is left as it is)
+        forget_result(jid)
+
 
 APPLY = {"latex-draw": _apply_draw}   # kind -> fn(rec, staged files, result): outputs that are not a unit's
 
@@ -1289,6 +1338,59 @@ def _run_count(rec, say):
     return {"result": {"words": res.get("words"), "pairs": res.get("pairs"), "line": res.get("line") or "Counted"}}
 
 
+# THE REVIEW BY AN AI ASSISTANT, ASKED FROM A DEVICE (the owner, 2026-12-27; lib/glossreview.py).  The assistant works in
+# a folder, so the folder is made on a computer: "prepare" makes it there and answers where it is and the request to
+# send; "take" reads its answers in, as the computer's own page does.  One kind for a book, a video, a text and an
+# entry.  The corrected glosses come back as a glossing's do: by the exchange, a book's reader as the job's files.
+def _need_review(caps, args):
+    return bool(caps.get("reviews"))
+
+
+def _here_review(args):
+    with contextlib.suppress(Exception):
+        import appmode
+        if appmode.on():
+            return False, "an AI assistant works in a folder on a computer: this device has none"
+    return True, ""
+
+
+def _run_review(rec, say):
+    import glossreview
+    a = rec["args"]
+    surface, do, part = a.get("surface"), a.get("do"), a.get("part")
+    if surface not in ("book", "video", "text", "entry") or do not in ("prepare", "take"):
+        raise JobFailed("not a review")
+    try:
+        if surface == "entry":
+            import dictdoor
+            where = str(a.get("where") or "")
+            code, _gloss, eid = glossreview._entry_where(where)
+            if a.get("sentences") and dictdoor.any_entry(code, eid) is None:
+                glossreview.keep_lent(where, a["sentences"])
+        elif surface == "text":
+            where = rec["unit"].split(":", 1)[1]
+        else:
+            where = syncunits.locate(rec["unit"]).where
+        if do == "take":
+            say("Taking the answers in…")
+            got = glossreview.take(surface, where)
+            out = {"result": {k: got[k] for k in ("changed", "kept", "dropped", "line")}}
+            if surface == "book" and got["changed"]:
+                out["outputs"] = _built_files(where, "html")
+            return out
+        say("Preparing the folder…")
+        if not glossreview.select(surface, where, a.get("share"), a.get("count"), part)["glossed"]:
+            raise JobFailed("the glosses of this %s have not reached %s yet: sync the two, then ask again"
+                            % (glossreview.NOUN[surface], syncid.name()))
+        got = glossreview.prepare(surface, where, a.get("share"), a.get("count"), False, part)
+        got["request"] = glossreview.state(surface, where)["request"]
+        return {"result": {k: got.get(k) for k in ("folder", "request", "chunks", "tokens", "part")}}
+    except JobFailed:
+        raise
+    except Exception as e:                          # noqa: BLE001 -- glossreview.Refused, a book gone: said
+        raise JobFailed(str(e))
+
+
 KINDS = {
     "book-build": {"title": "Build a book", "need": _need_book, "here": _here_book, "run": _run_book},
     "estimate": {"title": "Estimate by the sound", "need": _need_estimate, "here": _here_estimate,
@@ -1304,8 +1406,10 @@ KINDS = {
     "gloss": {"title": "Gloss a stretch", "need": _need_gloss, "here": _here_gloss, "run": _run_gloss},
     "gloss-count": {"title": "Count how common each meaning is", "need": _need_count, "here": _here_count,
                     "run": _run_count},
+    "review": {"title": "Prepare a review", "need": _need_review, "here": _here_review, "run": _run_review},
     "translate": {"title": "Translate a sentence", "need": _need_translate, "here": _here_translate,
                   "run": _run_translate},
+    "choose": {"title": "What Parseh chose for a word", "need": _need_choose, "here": _here_gloss, "run": _run_choose},
 }
 # asked and answered in one call, never a job on the list: who_can reads these too
 ASKS = {"read-word": {"need": lambda caps, a: a.get("code") in (caps.get("reads") or [])}}
@@ -2349,7 +2453,7 @@ def _collect(rec, pid, ans):
             # docs/texts.md), not the text's: the whole pull brings them, the unchanged rows costing nothing
             with contextlib.suppress(Exception):
                 syncexchange.sync_from(pid, why="a text's glosses")
-    elif rec["kind"] == "gloss" and (rec.get("args") or {}).get("surface") == "sentences":
+    elif (rec["kind"], (rec.get("args") or {}).get("surface")) in (("gloss", "sentences"), ("review", "entry")):
         # sentences with a source (a dictionary entry's) are of no unit, and their glosses are textsent units too:
         # nothing pulled them, so the page that asked waited for a sync that came whenever the next one did
         import syncexchange
@@ -2501,7 +2605,7 @@ def forget_result(job_id):
             return {"ok": False, "error": "no such job"}
         if rec["state"] in OPEN:
             return cancel(job_id)
-        rec["args"] = {k: v for k, v in (rec.get("args") or {}).items() if k != "text"}
+        rec["args"] = {k: v for k, v in (rec.get("args") or {}).items() if k in ("from", "to", "code", "gloss")}
         rec["result"] = None
         rec["hidden"] = True
         _save()

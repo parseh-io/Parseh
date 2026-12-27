@@ -1290,7 +1290,7 @@ def review_state(code, to, eid):
     """{"chunks": how many doubtful chunks of the entry's gloss glossreview.select finds, "changes": the review's changes
     not taken back} -- 0 where none is, or where
     the dictionary is never derived from ("derive": false).  On a device the button is drawn as on a computer, from
-    the records sync brought, and its dialog says it is done on the computer (serve.py REVIEW_ON_A_COMPUTER), as a
+    the records sync brought, and its dialog has a paired computer prepare the review (serve.py _review_sent), as a
     book's and a video's do."""
     import glossreview
     w = review_where(code, to, eid)
@@ -1542,7 +1542,7 @@ def _api(h, method, what, glossed_in):
         if lang not in languages.LANGS:
             return h.send_json({"ok": False, "error": "Which language?"}, 400)
         code, key = base_code(lang), str(body.get("key") or "")
-        d = onlinedict.captured(code, key, body.get("capture"))
+        d = onlinedict.captured(code, key, body.get("capture"), str(body.get("by") or ""))
         if d.get("state") == "entry":
             d["ids"] = [onlinedict.entry_id(code, key, d.get("word") or "", None, k)
                         for k in range(len(d.get("entries") or ()))]

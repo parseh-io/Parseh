@@ -467,8 +467,8 @@ class Entry(_Store):
         self.assertEqual(glossreview.state("entry", self.where)["asked_part"], "the first sense (sentence %d)" % (k + 1))
         self.assertIn("recorded", glossreview.line_said("entry", self.where))
 
-    def test_on_a_device_the_button_is_drawn_and_its_dialog_says_the_computer(self):
-        # as a book's and a video's pages: the button from the records sync brought, the dialog the server's words
+    def test_on_a_device_the_button_is_drawn(self):
+        # as a book's and a video's pages: the button from the records sync brought (its dialog: test_glossreview_sent)
         import dictdoor
         with mock.patch.object(dictdoor, "on_device", lambda: True):
             self.assertEqual(dictdoor.review_state("it", "en", self.eid)["chunks"], 1)
@@ -504,30 +504,6 @@ class StoredDoubt(unittest.TestCase):
         u = {"key": "ch1:1.1", "chunks": [{"j": 0, "fa": "a", "vals": {"en": "x"}}, {"j": 1, "fa": "b", "vals": {"en": "y"}}]}
         recs = {"ch1:1.1#0": {"evidence": {"en": {"doubt": {"tl": {"nllb": "AB"}}}}}}
         self.assertEqual(glossreview._sentence_tl(u, recs), {"nllb": "AB"})
-
-
-class Doors(unittest.TestCase):
-    """serve.py's _review: the folder is on this computer, so an app on a device or another device's browser is told
-    so, and nothing else is done."""
-
-    def _ask(self, where_, app):
-        sys.path.insert(1, ROOT)
-        import network
-        import serve
-        said = []
-        fake = mock.Mock(_where=lambda: where_, send_json=lambda d, code=200: said.append((d, code)))
-        with mock.patch.object(serve.appmode, "on", return_value=app), \
-                mock.patch.object(glossreview, "prepare", side_effect=AssertionError("prepared")):
-            serve.Handler._review(fake, "book", "/nowhere", "prepare", {"count": 3})
-        return said[0][0], network
-
-    def test_another_device_and_the_app_are_told_it_is_done_on_a_computer(self):
-        import network
-        got, _n = self._ask("lan", False)
-        self.assertTrue(got.get("device"))
-        self.assertIn("on the computer Parseh runs on", got["error"])
-        got, _n = self._ask(network.SELF, True)
-        self.assertTrue(got.get("device"))
 
 
 class TheStore(unittest.TestCase):

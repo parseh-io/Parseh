@@ -106,13 +106,12 @@ in English, an AI model's and checked by a second, not a published
 dictionary's (point at **AI** for the whole credit). It is there to compare
 with, and never goes into what **Copy**, **TSV** or the cards take.
 
-**What Parseh chose here.** On a computer, a row whose word stands in a
-chunk has a small button, **what Parseh chose here**. Pressed, it shows under
+**What Parseh chose here.** On a computer, and in the app with a paired
+computer that accepts jobs, a row whose word stands in a chunk has a small button, **what Parseh chose here**. Pressed, it shows under
 the row what Parseh itself chooses for that word in its sentence — the unit,
 the meaning with its endings named, what chose it, the definition — with
 **copy the vocabulary line**, as the dictionary cloud shows it
 ([What Parseh chose in this sentence](unglossed.md#what-parseh-chose-in-this-sentence)).
-The app does not offer it.
 
 ## Going to a word
 
