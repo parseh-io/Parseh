@@ -60,6 +60,13 @@ print(json.dumps(sum(1 for p in ps if p["glossed"] and sys.argv[2] in p["text"])
   return JSON.parse(out.trim());
 };
 
+// the app's Back with nothing open, as the app asks for it (ParsehPage.onBack, lib/appbridge.js): up, to `want`
+const backGoes = async (p, want, m) => {
+  const took = await p.evaluate(() => window.ParsehPage.onBack());
+  const there = await p.waitForURL(u => !u.pathname.startsWith('/names/'), {timeout: 15000}).then(() => true, () => false);
+  ok(took === true && there && new URL(p.url()).pathname === want, `${m} (${new URL(p.url()).pathname})`);
+};
+
 const br = await chromium.launch({executablePath: Deno.env.get('CHROME_BIN')});
 try {
   for (const APP of [false, true]) {
@@ -122,6 +129,13 @@ try {
         ok(await p.evaluate(() => document.documentElement.getAttribute('data-theme') || ''), `${tag}: the theme is set (${await p.evaluate(() => document.documentElement.getAttribute('data-theme'))})`);
         await contrast(p, tag + ' empty', ['.nm-intro', '#nm-empty', '.nm-backlink', '#nm-add button.nm-go', '#nm-add label']);
         await shot(p, `names-empty-${APP ? 'app' : 'computer'}-${t}`);
+
+        // ---- the app's BACK is up: to the book, not the hub
+        if (APP) {
+          await backGoes(p, '/books/persian/names-fa/reader/', `${tag}: the app's Back goes to the book`);
+          await p.goto(NAMES);
+          await empty.waitFor({timeout: 20000});
+        }
 
         // ---- ADD A NAME, with how a gloss shows it
         await p.fill('#nm-add-name', SARA);
@@ -239,6 +253,7 @@ print(booknames._passages("video", d)[0][0]["text"].split()[0])`, S.TMP, VID])).
             ok(!outside && /This device glosses nothing itself/.test(await text(p, '#nm-notice')), `${tag} video: inside the window, and where glossing again is done`);
           }
           await shot(p, `names-video-${APP ? 'app' : 'computer'}-${t}`);
+          if (APP) await backGoes(p, `/youtube/v/${VID}/`, `${tag} video: the app's Back goes to the video`);
         }
 
         // ---- the first place, in the reader

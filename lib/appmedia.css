@@ -112,7 +112,8 @@ html[data-app].am-book[data-dk-side] body{padding-right:var(--dk-side-open)!impo
    sheet; and the player, like a book's reader, goes on beside a side sheet (the ⚙ sheet on a tablet or a phone held
    sideways): its body narrows by the sheet's width (the kit's html[data-dk-side], --dk-side-open), so the video and
    the transcript's lines are beside the sheet, not under it. */
-html[data-app]:is(.pg-open,[data-dk-side]) .am-editfloat,
+html[data-app]:is(.pg-open,.m-dsup,[data-dk-side]) .am-editfloat,
+html[data-app] body:has(:is(.lp-wrap,#rgbox):not([hidden])) .am-editfloat,
 html[data-app] body:has(#tocwrap:not([hidden])) .am-editfloat{display:none!important}
 html[data-app].m-player[data-dk-side]:not([data-form=short]) body{padding-right:var(--dk-side-open)!important;box-sizing:border-box}
 /* side by side (a tablet held sideways): the video's column and the transcript share what the sheet leaves, half each
