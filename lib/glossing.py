@@ -436,10 +436,9 @@ _PAIRS = {}
 
 def _pair_rows():
     if not _PAIRS:
-        try:
-            with open(PAIRS_FILE, encoding="utf-8") as f:
-                _PAIRS.update({r["pair"]: r for r in json.load(f).get("rows") or () if isinstance(r, dict)})
-        except (OSError, ValueError, KeyError):
+        import langfile                 # a row that cannot be used costs its own pair, and the log says so
+        _PAIRS.update({r["pair"]: r for r in langfile.rows(langfile.read(PAIRS_FILE), "rows", PAIRS_FILE)})
+        if not _PAIRS:
             _PAIRS[None] = None         # no file, or a broken one: the old line everywhere
     return _PAIRS
 
