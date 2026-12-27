@@ -384,7 +384,7 @@ async function questions() {
   const Dv = dev.run + '/device/library/' + folderOf(dev.run + '/device') + '/' + doc + '/source.md';
   const P = dev.run + '/partner/library/' + folderOf(dev.run + '/device') + '/' + doc + '/source.md';
   await api('/settings/api/devices/sync-now', {});
-  expect('the document reached the computer by the first sync', await until(() => exists(P), 'the document on the computer', {ms: 60000, every: 700}), P);
+  expect('the document reached the computer by the first sync', await until(() => exists(P), 'the document on the computer', {ms: 60000, every: 700}).catch(() => false), P);
   const text = await Deno.readTextFile(Dv);
   const lines = text.split('\n'), at = lines.findIndex((l, i) => i > 4 && l.trim() && !l.startsWith('#') && !l.startsWith('---'));
   const edit = (t, word) => { const ls = t.split('\n'); ls[at] = ls[at] + ' ' + word; return ls.join('\n'); };

@@ -1,11 +1,5 @@
 {
  "_what": "The browser suites LEFT on their old parts in a0.8.7 (the tests rework, B5): each does not move onto tests/lib/check.mjs and tests/lib/server.mjs mechanically, and the owner's decision 1 is that the suites are not rebuilt in this release. tests/lib/browserlint.py does not lint them; each line says why. Moving them is a0.8.8's.",
- "app_add": "not reached in a0.8.7",
- "app_editor": "not reached in a0.8.7",
- "app_exercises": "not reached in a0.8.7",
- "app_exform_fix": "not reached in a0.8.7",
- "app_frame": "not reached in a0.8.7",
- "app_kit": "not reached in a0.8.7",
  "app_words_ui_review": "moved, it was red where its old self is green: the Reset this pair… tap timed out in one form (the page still drawing itself); not mended in a0.8.7",
  "chatbot_round_trip": "moved (c941de46), red on the PAGE's fault, reported to the coordinator 12-26: on the phone the activity pill's \"Done: Preparing the prompt for a video\" (lib/activity.js:76 FLASH_MS 3 s, fixed at the bottom right :830, taking taps :836) covers the add flow's Next button at (303, 787), so a tap on Next in those 3 s lands on the pill",
  "decks": "moved, it was red where its old self is green: the hub's Decks door never said '0 decks' after the Persian chip in the end-to-end part (serve.py through the launcher); not mended in a0.8.7",
