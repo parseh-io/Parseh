@@ -35,7 +35,7 @@ answered — only the steps your two answers need come after them.
 - **Parseh itself — on this computer** — every caption is cut into phrases
   and Parseh writes the glosses itself, from what is installed for the
   language, as a job the player shows: you watch it, stop it and go on. One
-  step more: start it. In the app this choice is not offered. See [Glossing with Parseh itself](glossing-with-parseh.md).
+  step more: start it. In the app a computer you have paired does it, where it can gloss the language. See [Glossing with Parseh itself](glossing-with-parseh.md).
 - **Nobody — I gloss it in the player** — every caption is cut into phrases
   with the meanings left blank, and the player opens on it. One step more:
   start it empty.
