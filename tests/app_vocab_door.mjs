@@ -9,7 +9,7 @@
 // header's door is not on a device's bar: the list was on the page and nothing opened it.  Held, in each form, BY A
 // FINGER (taps at the middle of what is drawn, nothing opened through a script):
 //   a) the gear ⚙, its first theme (Levels & reading / Watching & reading) where the sheet has an index, the row
-//      «Vocabulary» first in it, and the list's sheet up with its words;
+//      «Vocabulary» in it, right after «Names» (first since a0.8.7's names page), and the list's sheet up with its words;
 //   b) a tap on a word takes the sheet down and lights the word's place;
 //   a2) Android's back closes the list and the page stays (a0.8.5, the seven points: on rc1 it left for the shelf);
 //   c) no Interface group anywhere in the gear (the app has none), and no page error;
@@ -98,12 +98,12 @@ for (const form of forms) {
               await sleep(450);
             }
             eq(await page.evaluate(() => document.querySelectorAll('[data-pg-group="interface"]').length), 0, `${name}: the gear has no Interface group`);
-            const first = await page.evaluate(g => {
+            const top = await page.evaluate(g => {
               const sec = document.querySelector(`[data-pg-group="${g}"]`);
               const acts = sec ? [...sec.querySelectorAll('button')].filter(b => b.getClientRects().length) : [];
-              return acts.length ? acts[0].textContent.trim().replace(/\s+/g, ' ').slice(0, 30) : '';
+              return acts.slice(0, 2).map(b => b.textContent.trim().replace(/\s+/g, ' ').slice(0, 30));
             }, sc.group);
-            assert(/^Vocabulary/.test(first), `${name}: the first thing in ${sc.theme} is «Vocabulary» (${first})`);
+            assert(/^Names/.test(top[0]) && /^Vocabulary/.test(top[1]), `${name}: ${sc.theme} begins with «Names», then «Vocabulary» (${top.join(' | ')})`);
             await tapOn(page, page.locator(`[data-pg-group="${sc.group}"] button.pg-action`, {hasText: 'Vocabulary'}).first(), `${name}: the row «Vocabulary»`);
             await page.waitForSelector('.vocab-wrap:not([hidden]) .vocab-panel', {timeout: 6000});
             await until(() => page.evaluate(n => document.querySelectorAll('.vocab-wrap .vr').length >= n, sc.words), 'the words', {ms: 8000});
