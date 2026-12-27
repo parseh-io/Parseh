@@ -41,6 +41,20 @@ texts.keep_sentence("it", "en", "Il gatto dorme.", {"chunks": [{"fa": "Il gatto"
 texts.keep_sentence("it", "en", "Il cane abbaia.", {"chunks": [{"fa": "Il cane", "en": "the dog", "doubt": doubt()},
     {"fa": "abbaia.", "en": "barks", "doubt": doubt(silent=True), "reviewed": {"by": "x", "outcome": "kept", "dv": 1}}], "by": "parseh"}, None)
 `, TMP + '/texts']);
+// a text in each right-to-left language, with a romanised line that ends in a full stop
+const RTL = [];
+for (const [code, fa, tr, en] of [['fa', 'او رفت.', 'u raft.', 'He left.'], ['ar', 'ذهب الولد.', 'dhahaba l-waladu.', 'The boy left.']]) {
+  const k = await (await fetch(B + '/texts/api/new', {method: 'POST', headers: {'Content-Type': 'application/json'},
+    body: JSON.stringify({text: fa, code, gloss: 'en', title: code})})).json();
+  await helper(`a ${code} text kept`, PY, ['-c', String.raw`
+import sys
+sys.path[:0] = ['lib']
+import texts
+texts.STORE = sys.argv[1]
+texts.keep_sentence(sys.argv[2], "en", sys.argv[3], {"chunks": [{"fa": sys.argv[3], "tr": sys.argv[4], "en": sys.argv[5]}], "by": "parseh"}, None)
+`, TMP + '/texts', code, fa, tr, en]);
+  RTL.push([code, `/texts/${k.text.folder}/${k.text.id}/`]);
+}
 const PATH0 = `/texts/${nt.text.folder}/${nt.text.id}/`;
 
 const br = await chromium.launch({executablePath: Deno.env.get('CHROME_BIN'), headless: true});
@@ -91,18 +105,32 @@ try {
     ok(each.join(' ') === 'Il@0 gatto@3', `${tag}: "Il gatto": a link a word (${each.join(' ')})`);
     if (app) await c.tap(); else await c.click();
     await link.waitFor({timeout: 10000}).catch(() => {});
+    const q = await ctx.newPage();
+    for (const [code, path] of RTL) {
+      await q.goto(BB + path);
+      await q.waitForSelector('.tx-tr', {timeout: 15000});
+      const at = await q.evaluate(() => { const n = document.querySelector('.tx-tr').firstChild, x = i => { const r = document.createRange(); r.setStart(n, i); r.setEnd(n, i + 1); return r.getBoundingClientRect().left; };
+        return [n.data, x(0), x(n.length - 1)]; });
+      check(/\.$/.test(at[0]) && at[2] > at[1], `${tag}: ${code}: the romanised line's full stop is at its right end (${at.join(', ')})`);
+    }
+    if (app) {
+      const took = await q.evaluate(() => window.ParsehPage.onBack());
+      await q.waitForURL(u => u.pathname !== RTL[1][1], {timeout: 15000}).catch(() => {});
+      check(took === true && new URL(q.url()).pathname === '/texts/', `${tag}: the app's Back from a text goes to Texts (${new URL(q.url()).pathname})`);
+    }
+    await q.close();
     if (!app) {
-      ok(await link.getAttribute('target') === '_blank', `${tag}: a new tab on a computer`);
+      check(await link.getAttribute('target') === '_blank', `${tag}: a new tab on a computer`);
     } else {
       await link.tap();
       const noFrame = await p.locator('.pz-dlsheet iframe').waitFor({timeout: 10000}).then(() => '', e => String(e.message).split('\n')[0]);
       const src = noFrame ? '' : await p.locator('.pz-dlsheet iframe').getAttribute('src');
-      ok(src === href + '&frame=sheet', `${tag}: the Dictionary in the sheet, frame=sheet in its address`, src || noFrame);
+      check(src === href + '&frame=sheet', `${tag}: the Dictionary in the sheet, frame=sheet in its address`, src || noFrame);
       const noBack = await p.locator('.pz-dlsheet [data-pz-dlback]').tap({timeout: 10000}).then(() => '', e => String(e.message).split('\n')[0]);
       // the sheet gone is the state the old 300 ms waited for; a timeout is the check's red
       const stays = noBack || await onPage(p, () => !document.querySelector('.pz-dlsheet'), null, `${tag}: the Dictionary's sheet closed`,
                                            {ms: 5000}).then(() => '', e => e.message);
-      ok(!(await p.locator('.pz-dlsheet').count()) && await p.locator('.tx-sheet:not([hidden])').count() === 1,
+      check(!(await p.locator('.pz-dlsheet').count()) && await p.locator('.tx-sheet:not([hidden])').count() === 1,
          `${tag}: "← Back to the text" closes it, the chunk's sheet still open`, stays);
     }
     await ctx.close();
