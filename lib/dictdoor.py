@@ -422,6 +422,21 @@ def given_pieces(s, pieces):
 
 
 def read_in(code, sent):
+    """The word read in its sentence (read_here), by a paired computer's analyzer where none for the language is
+    installed here (syncjobs.read_word: a device has none): the same three, the reading naming that computer ("by")."""
+    got = read_here(code, sent)
+    if got[1] and got[1]["what"] == "analyzer":
+        with contextlib.suppress(Exception):
+            import appmode
+            import syncjobs
+            lent = syncjobs.read_word(base_code(code), sent)
+            # a computer that could install its own says that, unless another one read the word
+            if lent and (lent[0] or appmode.on()):
+                return lent
+    return got
+
+
+def read_here(code, sent):
     """The word read in its sentence by the computer's analyzer: ({"lemma", "upos"}, None, token) for the token over
     the word -- the first whose span meets the word's, as the reader's panel takes it (glossunits._attach) -- or
     (None, {"what", "why"}, None) saying in words why the sentence was not used."""
