@@ -130,8 +130,15 @@ read only those passages and correct the wrong ones, at a small cost in tokens:
    the folder when you are done with it.
 
 A passage the assistant corrected or found right is not offered again, and Parseh's
-own glossing, run again, leaves it as it is; your own edit of it always wins. The folder is on the computer Parseh
-runs on, so this is done there: on another device the page says so.
+own glossing, run again, leaves it as it is; your own edit of it always wins.
+
+The folder is on a computer, and the assistant works there. From another
+device you can prepare the review and take its answers in: a browser let in
+to the computer has the same two buttons, and in the app **Prepare the review
+on …** and **Take the answers in on …** ask a computer you have paired, which
+must accept jobs ([Jobs](../getting-started/several-computers.md#jobs)).
+Taking a change back and removing the folder are done on the computer. Both
+the device and the computer need this version.
 
 ## What was not tried
 

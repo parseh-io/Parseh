@@ -185,9 +185,11 @@ same choices when it is added ([Glossing captions with Parseh itself](../videos/
 
 ## In the app
 
-Parseh itself runs on a computer. The app never runs it: there the sheet
-and the add pages offer the LLM alone, and what the computer wrote arrives
-on the device by sync, like every gloss.
+Parseh itself runs on a computer, never in the app. Where a computer you have
+paired accepts jobs and can gloss the language, the app sends it the work: a
+stretch from the sheet (**send to a computer…**), or all or part of a book or
+a video as you add it. What the computer wrote arrives on the device by sync,
+like every gloss. Both the device and the computer need this version.
 
 ## What Parseh chose, while you read
 
