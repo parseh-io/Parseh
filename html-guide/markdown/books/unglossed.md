@@ -121,6 +121,9 @@ you to read or take. For each word or unit of the chunk:
   cloud; **→ vocabulary** and **meaning →** in the chunk sheet's sources
   column, which put it in the boxes for you to correct and save.
 
+In the app a paired computer that accepts jobs works it out: the block says
+**Asking your computer…** until it answers, a few seconds for a new sentence.
+
 ![The dictionary cloud over the chunk «کِه بِه گَردَنَش»: what Parseh chose in this sentence — گردن زدن, one unit of 2 words, going on in the chunk after; to kill · his, her, its, he, she, perfect; chosen by the unit's own entry; its Persian definition; also to murder, behead; the vocabulary line and copy the vocabulary line — and under it the dictionary's own entries](shots/glossing-parseh-cloud.png)
 
 A word nothing chose is left out, and a chunk nothing is known about gets no

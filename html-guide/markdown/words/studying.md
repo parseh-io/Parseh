@@ -226,7 +226,8 @@ he, she, past*), what chose it, the definition, and the other meanings. It says
 nothing of a unit that touches the word the exercise hides before the answer,
 and nothing where the card already teaches that meaning. The computer
 works it out, so a device's browser let in to the computer shows it too.
-In the app a paired computer that accepts jobs works it out; with none at
+In the app a paired computer that accepts jobs works it out, and the block
+says **Asking your computer…** until it answers; with none at
 hand, the app shows the pack's own answer only.
 
 ![A tap on خفه in «خوب است صحبت کرد و بهتر است خفه شد.»: What Parseh chose in this sentence — خفه شد, one unit of 2 words, to shut up · he, she, past, chosen by the translation, the sentence model and the unit's own entry — above the pack's entry and The word alone](shots/words-parseh-chose.png){width=70 align=center}

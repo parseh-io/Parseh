@@ -2960,14 +2960,17 @@ def _api(h, method, what, studio_base, glossed, may_get, started):
         # WHAT PARSEH CHOSE FOR THE TAPPED WORD IN THIS SENTENCE (a0.8.7, J1), asked after the cloud is drawn: read here,
         # or on a device by a computer paired with it (glosspage.ask); with none the cloud keeps the pack's answer
         import glosspage
+        if body.get("can"):                    # on a device: may the cloud say it is asking?
+            return h.send_json({"ok": True, "can": glosspage.can(code, gloss)})
+        why = None
         try:
             q = {k: body.get(k) for k in ("text", "sentence", "at", "hidden", "closed", "card", "translation")}
-            got, _why = glosspage.ask(dict(q, word=True, code=code, gloss=gloss))
+            got, why = glosspage.ask(dict(q, word=True, code=code, gloss=gloss))
             got = (got or {}).get("chose")
         except Exception as e:                                   # noqa: BLE001 -- the cloud keeps the pack's answer
             sys.stderr.write("words chose: %s: %s\n" % (type(e).__name__, e))
             got = None
-        return h.send_json({"ok": True, "chose": got})
+        return h.send_json(dict({"ok": True, "chose": got}, **({"why": why} if why else {})))
     if what == "add":
         got = wordstore.add_word(code, gloss, str(body.get("text") or ""))
         # "IN THE DICTIONARY" ONE PRESS AWAY (a0.8.5, the meanings brief H): which found words the pack keeps entries
