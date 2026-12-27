@@ -67,7 +67,13 @@ const draftHas = (key, text) => until(async () => JSON.stringify((await get('/__
 // opening, a resume, a reload); it answers once the mark's answer is in and the notice, if any, drawn and standing
 const looks = () => {
   const got = p.waitForResponse(r => r.request().method() === 'GET' && decodeURIComponent(r.url()).includes('/__drafts/sync-seen:'), {timeout: 30000});
-  return async () => { const r = await got; await r.finished(); await frames();
+  got.catch(() => {});   // read below; the notice may come without it
+  // or the notice is up already: the page looks every 20 s by itself too, and with its notice shown it asks no more
+  // (a notice up before this, on the page about to be left, is marked and does not count)
+  p.evaluate(() => document.querySelectorAll('[data-sync-changed]').forEach(e => e.setAttribute('data-cn-before', '1'))).catch(() => {});
+  const shown = onPage(p, () => !!document.querySelector('[data-sync-changed]:not([data-cn-before])'), null, 'the page’s look or its notice', {ms: 30000});
+  shown.catch(() => {});
+  return async () => { const r = await Promise.any([got, shown.then(() => null)]); if (r) await r.finished(); await frames();
                        return await still(noticeText, 'the notice after the page’s look', {quiet: 300, ms: 10000}); };
 };
 async function filesUnder(dir, test) {
