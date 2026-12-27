@@ -392,6 +392,7 @@ left. **Back never follows history.** With nothing open on the page, the app's b
 | a document `/studio/doc/<id>` | Documents |
 | the editor (a document's) | the document |
 | a note's editor | the book's reader, the video's player |
+| a text `/texts/…` | Texts |
 | the names page `/names/…` | the book's reader, the video's player |
 | the prompt page `/studio/prompt` (on a device, the documents' add flow at its chatbot way) | Documents |
 | add a book, its recording | Books |

@@ -248,7 +248,7 @@ def page(folder=None, tid=None):
 <html lang="en"><head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>%(title)s &mdash; Parseh</title>
+%(up)s<title>%(title)s &mdash; Parseh</title>
 %(head)s
 <link rel="stylesheet" href="/lib/parseh.css">
 <link rel="stylesheet" href="/lib/langs.css">
@@ -267,6 +267,8 @@ def page(folder=None, tid=None):
 <script>window.TEXTS = %(cfg)s;</script>
 <script src="/texts/texts.js"></script>
 </body></html>
-""" % {"title": "Text" if tid else "Texts", "head": mobile.app_head(), "bar": mobile.bar(where),
+""" % {"title": "Text" if tid else "Texts",
+       # the app's Back from a text is the shelf (lib/appbridge.js); from the shelf, the hub, as from any door
+       "up": '<meta name="parseh-up" content="/texts/">\n' if tid else "", "head": mobile.app_head(), "bar": mobile.bar(where),
        "cfg": json.dumps(cfg, ensure_ascii=False).replace("</", "<\\/")}
 
