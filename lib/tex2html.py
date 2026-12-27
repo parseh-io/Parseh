@@ -56,6 +56,7 @@ LIB = os.path.dirname(os.path.realpath(__file__))
 sys.path.insert(0, LIB)
 import texparse as T                                           # noqa: E402
 import languages                                               # noqa: E402
+import readerfiles                                             # noqa: E402
 import reading                                                 # noqa: E402
 import structure                                               # noqa: E402
 import wordline                                                # noqa: E402
@@ -11581,6 +11582,7 @@ def page(body, times, subs, audio_rel, meta, tocpanel, src, narr=(), paras=(),
 <html%s data-lang="%s"><head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
+__BY__
 <title>%s &mdash; Parseh</title>
 <link rel="stylesheet" href="__LIB__/parseh.css">
 <link rel="stylesheet" href="__LIB__/langs.css">
@@ -12134,17 +12136,14 @@ def main():
                     chaps.get("paras") or [], decided["collapsed"], decided["free"],
                     chaps.get("bounds") or [])
     html_out = (html_out.replace("__FONTS__", fonts_rel).replace("__LIB__", lib_rel)
-                .replace("__HUB__", hub_rel).replace("__LIBRARY__", library_rel))
-    open(os.path.join(OUT, "index.html"), "w", encoding="utf-8").write(html_out)
-    for name, piece in chap_files:
-        background.breathe()                # run in the server's own process, a page's request goes first
-        open(os.path.join(OUT, name), "w", encoding="utf-8").write(piece)
+                .replace("__HUB__", hub_rel).replace("__LIBRARY__", library_rel)
+                .replace("__BY__", readerfiles.stamp(), 1))
     # a book that has lost a chapter since the last build must not be read
     # with yesterday's still lying beside it
     keep = {name for name, _ in chap_files}
-    for old in sorted(os.listdir(OUT)):
-        if CHAP_FILE_RE.fullmatch(old) and old not in keep:
-            os.remove(os.path.join(OUT, old))
+    # written aside and moved into place when whole: a build stopped in the middle leaves the old reader (a0.8.7)
+    readerfiles.put(OUT, [("index.html", html_out)] + chap_files,
+                    [old for old in os.listdir(OUT) if CHAP_FILE_RE.fullmatch(old) and old not in keep])
     size = os.path.getsize(os.path.join(OUT, "index.html"))
     if chap_files:
         print("reader/  %d chapter files, %.1f MB in all"

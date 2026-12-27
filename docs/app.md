@@ -66,6 +66,17 @@ computer's pages and start are as they were):
   start's steps after the bind are done, sync's walk is done, no sync is running and the pages have asked nothing
   for `LAUNCH_QUIET` (2 s; the work polls do not count), and never longer than `LAUNCH_MOST` (120 s) from the
   bind. Nothing waits for it.
+- **The books follow the update** (a0.8.7, `lib/readerpass.py`). An app's update replaces Parseh's files and leaves
+  each book's `reader/` as an older version built it; a computer's updater builds them all. After the tidying, a
+  device builds again every reader that another version built (`<meta name="parseh-by">` in its page), one at a time,
+  the smallest book first, in the `:build` process. Before each book it waits while a sync, an import or any other
+  work runs on the device. Closed halfway, the next start goes on. A build that fails leaves the old reader, says so
+  on the activity list, and is noted beside the book (`.reader-tried.json`): it is tried again by the next version or
+  when the book's text changes. A build in which the app ended three times counts as failed. One sync is asked for
+  when the pass is over. A book opened before its turn opens at once, with the reader it has.
+- **A reader is replaced only when it is whole** (a0.8.7, `lib/readerfiles.py`, on a computer too): every file is
+  written into a hidden folder beside `reader/`, then moved. A move that was cut short is finished at the next start,
+  before the first page.
 - **The launch's sync on the hub** (`lib/syncprogress.js`): a launch syncs in several short sessions, and the
   meter at the top came and went between them, moving every door, then stayed as *0 received · 0 sent · 0 waiting
   · 0 failed*. Between two sessions it now stays as it is for three seconds, and a sync that moved nothing leaves
@@ -187,8 +198,9 @@ piece of background work (`lib/workstate.py`):
   `phase: "sending"` with `bytes_done`/`bytes_total`.
 * **Work on the device itself** (`phase: "here"`, `partner: ""`, `partner_name: "this device"`): a reader built or
   rebuilt, a book, video or backup brought in, a speech pack, dictionary or the word analyzers being fetched,
-  packages being added, and the start's tidying when it takes more than three seconds. `kind` is the kind of
-  work (`build`, `install`, `restore`, `lookup`, `upload`, `tidy`, …), `title` a whole sentence ("Rebuilding the
+  packages being added, and the start's tidying or the readers built again after an update when they take more than
+  three seconds. `kind` is the kind of
+  work (`build`, `install`, `restore`, `lookup`, `upload`, `tidy`, `readers`, …), `title` a whole sentence ("Rebuilding the
   reader of …"), `stage` what it is on, `id` stable while it runs; `done`/`total` count items where the work counts
   them, `bytes_done`/`bytes_total` bytes. These are the running entries of the pages' own list of long work
   (`/__activity`, `lib/activity.py`) and of the device's Settings tasks, read at the moment of asking: a waiting
