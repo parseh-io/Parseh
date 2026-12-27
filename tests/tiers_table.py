@@ -259,7 +259,7 @@ TABLE = {
     'test_sync_jobs_stt.py': ('gate', 'hermetic by its text: no process, server, sleep, deadline, outside program or built file'),
     'test_sync_jobs_stt_end_to_end.py': ('full', 'runs a server, sleeps, asserts on elapsed time once'),
     'test_sync_log.py': ('full', 'sleeps, starts threads'),
-    'test_sync_one_record.py': ('full', "known red, set aside by the owner (2026-12-12): 'B went idle once'; branch sessid"),
+    'test_sync_one_record.py': ('full', 'starts two installs, sleeps, waits on a deadline, kills a process'),
     'test_sync_packs.py': ('full', 'sleeps, waits on a deadline'),
     'test_sync_pairing.py': ('full', 'starts a process, runs a server, sleeps, waits on a deadline, asserts on elapsed time twice'),
     'test_sync_parallel_partners.py': ('full', 'runs a server'),

@@ -187,16 +187,18 @@ would wait on itself).
 
 ## The known-red baseline
 
-**One, set aside by the owner on 2026-12-12 (a0.8.3), and none accepted as
-flaky.** `tests/test_sync_one_record.py`'s `test_1_pairing_and_the_first_sync`
-may fail with *"B went idle once, at the end"* (2 != 1) when the computer is
-heavily loaded (6 of 20 runs in four copies at once on a0.8.3; once in a plain
-unit run). Its cause is `_settle` forgetting the wait for a queued pull back
-(since a0.7.5); a partial mend is on the unmerged branch `sessid`, whose last
-commit breaks two other sync suites. That red, with that assertion, is reported
-and does not stop a release; any other red in that suite, or anywhere else, is
-new breakage and stops the release. One that is red and then green when it is run again alone is not
+**None, and none accepted as flaky.** Any red is new breakage and stops the
+release. One that is red and then green when it is run again alone is not
 "flaky, accepted": it has a cause nobody has found yet (*Flaky tests*, below).
+
+`tests/test_sync_one_record.py`'s *"went idle once, at the end"* (2 != 1) was
+set aside from 2026-12-12 (a0.8.3) to 2026-12-27 (a0.8.7), and was the
+product's fault, twice over: a sync asked for a change that another sync had
+already brought over ran with nothing in it, and a session forgot the partner's
+pull back it was waiting for. Its mend turned up one more: a build made while
+the partner's session was open was never told to it. It was red in 14 of 20 runs
+with the trees on a fast disk and in none of 20 on a slow one: give a red the
+disk it was seen on (`TMPDIR`) before calling it gone.
 
 It was not always so. Three suites were red from a0.3.0 to a0.4.3 —
 `decomposition`, `exercises` and `studio_narrow` — and were mended on
@@ -430,8 +432,7 @@ committed is not run. Exit codes, both sides: **0** green, **1** red (or the che
 or whole — a skip is never green. A module that changes the checkout makes its run red and is named.
 
 **Reading the reds.** Every red is said with its cause and its owner before the release goes on: **stop, mend it,
-and begin again at 3.** The one exception is the known red the owner set aside (*The known-red baseline*, above): `tests/test_sync_one_record.py`'s *"B went idle once, at the end"*, which is reported and does not stop a
-release; any other red in that module is new breakage. A red that is green when run again alone is not flaky, accepted:
+and begin again at 3.** A red that is green when run again alone is not flaky, accepted:
 it has a cause (*Finding the cause*, above). A module stopped at the runner's ceiling (`timeout`) says how far it got
 in its log: under load the pack-building and sync modules are slow, and the run is made on a computer doing little
 else.

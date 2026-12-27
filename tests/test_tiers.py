@@ -96,10 +96,9 @@ class Table(unittest.TestCase):
             for word in ("subprocess.", "time.sleep(", "serve_forever", "import serve\n"):
                 self.assertNotIn(word, text, "%s is in the gate and has %r" % (name, word))
 
-    def test_the_known_red_is_named_in_its_tier(self):
-        tier, why = tiers_table.TABLE["test_sync_one_record.py"]
-        self.assertEqual(tier, "full")
-        self.assertIn("known red", why)
+    def test_no_module_is_set_aside_as_a_known_red(self):
+        self.assertEqual(tiers_table.TABLE["test_sync_one_record.py"][0], "full")
+        self.assertEqual([n for n, (_, why) in tiers_table.TABLE.items() if "known red" in why], [])
 
 
 if __name__ == "__main__":

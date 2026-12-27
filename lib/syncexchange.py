@@ -1070,7 +1070,7 @@ def op_nudge(partner, payload, body):
         return {"ok": True, "queued": False, "calls_only": True}, None
     sid = _sid_of(payload)
     mine = _session_of(partner, sid) if sid else None
-    if mine is not None and mine.pulled:
+    if mine is not None and mine.pulled and payload.get("new") is not True:
         # this side has pulled in this very session already (the partner's pull back came first: a session a
         # restart opened again on the partner): nothing more to do in it
         return {"ok": True, "queued": False, "complete": True}, None
@@ -2497,7 +2497,9 @@ class Session:
         self.last_call = time.monotonic()
         self.closed = False
         self.wait_partner = False              # its step nudged the partner, which queued its pull back
+        self.pull_back = False                 # ... and that pull back has not ended yet (_settle)
         self.pulled = False                    # this side has pulled in it: a nudge in it asks nothing more
+        self.tell = False                      # asked for something new here: its next step nudges, borrowed or not
         self.end_asked = False                 # the partner said its part ended (sync.end, last)
         self.received = 0                      # what its steps received and sent, all of them: its line says the
         self.sent = 0                          # whole sync, not only its last step (a0.8.0, UX review 12)
@@ -2581,19 +2583,27 @@ def _step(s):
 
 def _settle(s, wait_partner=False):
     """After a step: the session waits for the partner (nudged), for its next step (asked again meanwhile), or
-    ends."""
+    ends.  `wait_partner`: this step's nudge queued the partner's pull back in this session.  That wait is the
+    session's (s.pull_back) until the pull back ends (sync.end with `last`: end_asked) or the session lapses: a
+    second step asked meanwhile -- the partner's own nudge, which nudges nobody -- came before or after the wait
+    began, and the session closed at its end, before the pull back, which then showed the record again (B idle
+    twice, test_sync_one_record)."""
     if s is None:
         return
     with _LOCK:
         if s.closed or s.steps:
             return
+        if s.end_asked:
+            s.pull_back = False                    # the partner's pull back has ended
+        elif wait_partner:
+            s.pull_back = True
         if s.partner in _SCHED["wanted"] and _SCHED["thread"] is not None and _SCHED["thread"].is_alive():
             s.until = time.monotonic() + START_WAIT           # asked again meanwhile: its next step, same record
             s.end_asked = False
             phase = "starting"
         elif s.end_asked:
             phase = None                           # the partner's pull back has already ended
-        elif wait_partner:
+        elif s.pull_back:
             s.until = time.monotonic() + SESSION_WAIT
             phase = _waiting(s.partner)
         else:
@@ -2846,6 +2856,8 @@ def sync_with(partner, why="", session=None):
     try:
         with _step(s):
             work = s.work
+            with _LOCK:
+                tell, s.tell = s.tell, False
             if calls_only_here() and not calls_only(partner) and not _removed_us(partner):
                 got = sync_from(partner, why=why, work=work)
                 if got.get("complete") and not got.get("removed_you"):
@@ -2856,10 +2868,10 @@ def sync_with(partner, why="", session=None):
             s.pulled = s.pulled or bool(got.get("complete"))
             if got.get("complete") and not got.get("removed_you") and calls_only_here():
                 got["sent"] = push(partner, why=why, work=work)
-            elif got.get("complete") and not got.get("removed_you") and not s.borrowed:
+            elif got.get("complete") and not got.get("removed_you") and (tell or not s.borrowed):
                 work.update(phase="asking", **_FRESH)
                 try:
-                    ans, _ = _call(partner, "sync.nudge", {})
+                    ans, _ = _call(partner, "sync.nudge", {"new": True} if tell else {})
                     got["nudged"] = ans
                     # the partner pulls back in this session: it is not over until that pull is
                     wait_partner = bool(ans.get("ok") and ans.get("queued"))
@@ -3191,6 +3203,11 @@ def _removed_us(partner):
         return False
 
 
+# What a pull by either side answers.  Any other reason is something new HERE (a build, a change, an answer), which the
+# partner must hear of though it has already pulled in the session that is open (a0.8.7: Session.tell).
+_EITHER_SIDE = ("nudge", "paired", "start", "reachable", "sync now")
+
+
 def request(partner=None, why="", session=None):
     """Ask for a sync with one partner (or every partner) soon.  Its session
     opens now (a0.7.5), not when the scheduler next wakes: /__work says it
@@ -3201,8 +3218,38 @@ def request(partner=None, why="", session=None):
             if partner and calls_only(pid):
                 continue                               # never called: it syncs when it calls
             _SCHED["wanted"].setdefault(pid, why)
-            _open(pid, why, sid=session if partner else None, borrowed=bool(session))
+            s = _open(pid, why, sid=session if partner else None, borrowed=bool(session))
+            if s is not None and why not in _EITHER_SIDE:
+                s.tell = True
     _SCHED["wake"].set()
+
+
+def _untold(since):
+    """The partners to ask because of the changes made here after `since` in the log: not one that has agreed with each
+    of them since it was made (a0.8.7).  A sync asked for something else (a pairing, Sync now, the partner's own
+    nudge) can bring a change over before its CHANGE_DEBOUNCE is out, and the sync asked for it then had nothing in
+    it: the pages said the sync over, and two seconds later running again (tests/test_sync_one_record.py).  Whatever
+    is not known to be agreed -- a deletion, a unit the partner leaves out, a log too long to read -- is asked for.
+    The shelves are looked at first, as that sync did: an edit made in another program logged nothing."""
+    ids = [p["id"] for p in _partners()]
+    if not ids:
+        return ids
+    synclog.flush()
+    synclog.scan()
+    changes = synclog.changes_since(since, limit=10000)
+    if len(changes) >= 10000:
+        return ids
+    made = {c["unit"]: c for c in changes if c["op"] not in ("adopt", "drop")}     # the last one of each unit
+    told = None
+    for uid, c in made.items():
+        row = synclog.get(uid)
+        if row is None or row.get("deleted") or not row.get("hash"):
+            return ids
+        have = {p for p, at in agreed(uid, row["hash"]) if at >= c["at"]}
+        told = have if told is None else told & have
+        if not told:
+            return ids
+    return [p for p in ids if p not in (told or ())]
 
 
 def _heard_lately(pid, within=None):
@@ -3302,7 +3349,7 @@ def start(tick=None, change_debounce=None):
         reach.clear()
         reach.update({p["id"]: bool(p.get("reachable")) for p in _partners()})
         seen = synclog.last_seq()
-        changed_at = None
+        changed_at, before = None, seen         # `before`: the log's place before the first change not told yet
         request(None, "start")
         while not stop_ev.is_set():
             if _home() != home:                       # a test moved the stores away
@@ -3317,11 +3364,14 @@ def start(tick=None, change_debounce=None):
             last = synclog.last_seq()
             if last > seen:
                 if any(c["op"] not in ("adopt", "drop") for c in synclog.changes_since(seen, limit=10000)):
+                    if changed_at is None:
+                        before = seen
                     changed_at = time.time()
                 seen = last
             if changed_at is not None and time.time() - changed_at >= debounce:
                 changed_at = None
-                request(None, "a change here")
+                for pid in _untold(before):
+                    request(pid, "a change here")
             with _LOCK:
                 # in one hold of the lock: a worker that ends meanwhile (_settle) sees it still wanted
                 wanted, _SCHED["wanted"] = _SCHED["wanted"], {}

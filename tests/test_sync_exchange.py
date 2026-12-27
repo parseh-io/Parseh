@@ -100,6 +100,89 @@ class Exchange(unittest.TestCase):
         with self.w.on(a):
             return X.sync_with(b.id)
 
+    def test_a_queued_pull_back_is_waited_for_across_a_second_step(self):
+        """B's first step nudges A, and A queues its pull back in B's session; A's own nudge asks B for a second step,
+        which nudges nobody.  Whether that ask comes before the first step's end or while the session already waits,
+        the session must wait for A's pull back after the second step, not close: closed, it showed again when the
+        pull back came (test_sync_one_record: B idle twice).  It ends when the pull back's sync.end comes."""
+        A, B, w = self.A, self.B, self.w
+        alive = threading.Event()
+        dummy = threading.Thread(target=alive.wait, daemon=True)
+        dummy.start()
+        was = X._SCHED["thread"]
+
+        def worker_settles(s):                              # as the scheduler's worker ends a step
+            waits, s.wait_partner = s.wait_partner, False
+            X._settle(s, waits)
+
+        try:
+            X._SCHED["thread"] = dummy                      # a scheduler that runs, so "asked again" counts
+            for order in ("asked before the first step's end", "asked while it waits"):
+                with w.on(B):
+                    s = X._open(A.id, "paired", started=True)
+                    try:
+                        s.wait_partner = True               # the first step nudged A, which queued its pull back
+                        if order == "asked before the first step's end":
+                            X._SCHED["wanted"][A.id] = "nudge"
+                            worker_settles(s)
+                            self.assertEqual(s.work.fields.get("phase"), "starting", order)
+                        else:
+                            worker_settles(s)
+                            self.assertEqual(s.work.fields.get("phase"), X._waiting(A.id), order)
+                            X._SCHED["wanted"][A.id] = "nudge"
+                        X._SCHED["wanted"].pop(A.id, None)  # the second step ran (the scheduler took the ask)
+                        worker_settles(s)
+                        self.assertFalse(s.closed, "%s: the session closed before the pull back it waits for" % order)
+                        self.assertEqual(s.work.fields.get("phase"), X._waiting(A.id), order)
+                        with X._LOCK:                       # A's pull back ends (sync.end, last): now it ends
+                            s.end_asked = True
+                        X._settle(s)
+                        self.assertTrue(s.closed, order)
+                    finally:
+                        X._SCHED["wanted"].pop(A.id, None)
+                        X._close(s, tell=False)
+        finally:
+            X._SCHED["thread"] = was
+            alive.set()
+
+    def test_something_new_here_is_told_even_in_the_partners_own_session(self):
+        """A session the partner's nudge joined nudges nobody back: this side's pull is the answer.  A build made here
+        (or a change) while it is still open is another matter: the partner is told, and pulls, though it has pulled in
+        that session before -- else it never heard of it (test_sync_builds_end_to_end, 150 s)."""
+        A, B, w = self.A, self.B, self.w
+        alive, asked = threading.Event(), []
+        dummy = threading.Thread(target=alive.wait, daemon=True)
+        dummy.start()
+        was, call = X._SCHED["thread"], X._call
+
+        def heard(partner, op, payload=None, *a, **kw):
+            if op == "sync.nudge":
+                asked.append(dict(payload or {}))
+                return {"ok": True, "queued": False}, None
+            return call(partner, op, payload, *a, **kw)
+        try:
+            X._SCHED["thread"] = dummy
+            X._call = heard
+            for why, told in (("nudge", 0), ("sync now", 0), ("a build made here", 1), ("a change here", 1), ("nudge", 0)):
+                with w.on(B):
+                    s = X._open(A.id, "nudge", sid="ab" * 8, borrowed=True, started=True)
+                    del asked[:]
+                    X.request(A.id, why)
+                    X._SCHED["wanted"].pop(A.id, None)
+                    self.assertTrue(X.sync_with(A.id, why=why, session=s)["complete"])
+                    self.assertEqual(len(asked), told, why)
+                    if told:                                # and a partner that has pulled in this session pulls again
+                        self.assertTrue(s.pulled)
+                        ans, _ = X.op_nudge(A.id, dict(asked[0], session=s.sid), None)
+                        self.assertTrue(ans["queued"], (why, ans))
+                        self.assertFalse(X.op_nudge(A.id, {"session": s.sid}, None)[0]["queued"])
+                        X._SCHED["wanted"].pop(A.id, None)
+        finally:
+            X._SCHED["thread"], X._call = was, call
+            alive.set()
+            with w.on(B):
+                X.close_sessions()
+
     # ---------------------------------------------------------------- one side
     def test_one_side_both_ways_and_kept_for_a_day(self):
         A, B, w = self.A, self.B, self.w
@@ -638,6 +721,54 @@ class Exchange(unittest.TestCase):
             X.sync_with = real
         self.assertEqual(most["n"], 1)
         self.assertIn((A.id, "sync now"), runs)
+
+    def test_a_change_a_sync_has_already_brought_over_asks_for_no_other(self):
+        """The scheduler asks for a sync CHANGE_DEBOUNCE after a change made here; one asked for something else (a
+        pairing) that brought it over meanwhile is enough (tests/test_sync_one_record.py: the pages said the sync
+        over, then running again with nothing in it)."""
+        A, B, w = self.A, self.B, self.w
+
+        def put(v):
+            with w.on(B):
+                seq = synclog.last_seq()
+                prefs.set_settings({"bk_gap": {"v": v, "at": time.time()}}, by="t")
+                synclog.flush()
+                return seq
+        since = put(1)
+        with w.on(B):
+            self.assertEqual(X._untold(since), [A.id], "a change A does not have")
+        self.assertTrue(self.both(B, A)["complete"])
+        self.assertTrue(self.both(B, A)["complete"])          # B sees that A holds it
+        with w.on(B):
+            self.assertEqual(X._untold(since), [], "A has it, and agreed since it was made")
+        put(2)
+        with w.on(B):
+            self.assertEqual(X._untold(since), [A.id], "a later change of the same thing")
+        with w.on(B):
+            meta = store.create("---\nlang: fa\n---\n# Doc\n\nسلام\n")
+            synclog.flush()
+        self.both(B, A)
+        self.both(B, A)
+        with w.on(B):
+            since = synclog.last_seq() - 1
+            self.assertEqual(X._untold(since), [], "the document is on A")
+            md = os.path.join(store.doc_dir(meta["id"]), "document.md")
+            with open(md, "a", encoding="utf-8") as fh:
+                fh.write("\nخداحافظ\n")
+            self.assertEqual(X._untold(since), [A.id], "an edit made in another program, which logged nothing")
+        with w.on(B):
+            since = synclog.last_seq()
+            store.delete(meta["id"])
+            synclog.flush()
+            self.assertGreater(synclog.last_seq(), since)
+            self.assertEqual(X._untold(since), [A.id], "a deletion is always asked for")
+            uid = next(u for u in units(w, B, "setting:bk_gap"))
+            h = synclog.get(uid)["hash"]
+            with X._LOCK:
+                X._db().execute("UPDATE agreed SET at=0 WHERE unit=?", (uid,))
+            self.assertEqual([p for p, _ in X.agreed(uid, h)], [A.id])
+            at = next(c["seq"] for c in reversed(synclog.changes_since(0)) if c["unit"] == uid)
+            self.assertEqual(X._untold(at - 1), [A.id], "an agreement older than the change says nothing of it")
 
 
 if __name__ == "__main__":
