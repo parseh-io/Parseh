@@ -931,8 +931,12 @@ A summary is `{"partner", "taken", "adopted", "held", "waiting", "elsewhere",
 
 A sync runs at start, when a partner becomes reachable, `CHANGE_DEBOUNCE`
 seconds after the log recorded a change made here (synclog's flush already
-waits for the writes to settle, and an `adopt` does not count), on `request`,
-and on a nudge. One lock per partner means never two syncs with the same
+waits for the writes to settle, and an `adopt` does not count; a partner that
+has agreed with every one of those changes since it was made, because another
+sync brought them over meanwhile, is not asked: `_untold`, which scans the
+shelves first), on `request`, and on a nudge. A request for something new here
+(a build, a change, an answer) always nudges the partner, with `new: true`, also
+in a session the partner opened and has already pulled in. One lock per partner means never two syncs with the same
 partner at once. A request that comes while one runs is queued behind it.
 
 ### Live progress and interrupted transfers (a0.7.2)
