@@ -1850,6 +1850,14 @@ item of several words that is no dictionary unit (پی افکندن, منعقد 
 and they answer with an invented one ("They'll find out."). A probe on 122 such items found neither the broad form
 nor the item sent without its full stop plainly better, so nothing ships for it.
 
+**The doubt of a pair kept on the old line** (`glossing._old_doubt`; the row's `doubt` in `lib/glosspairs.json`: ca-en,
+en-ja, en-zh, en-it). No translator gives a strength there, so the record holds only what the line knows once it is
+final: `old: {"refused", "unfound", "left", "thin"}`: the translation's words for the chunk did not pass the span's
+rules; none were found for it; the words left out of the line because nothing here reads them; meanings chosen on
+little evidence. It has no `joint`. The first three are marked on the page, the fourth only ranks the review. None is a
+measured chance of being wrong, and no gloss moves. The sentence's translation is kept once, on its first chunk (`tl`).
+A joint pair with too few translators here still records nothing: its page says which part is missing.
+
 **A verb phrase in its citation form** (`lib/glossverbphrase.py`). Where the whole sentence is a verb in its dictionary
 form with its words (a dictionary's item: شکایت کردن, *parler dans sa barbe*; the row's `verb_phrase` in
 `lib/languages.json` says where the verb stands and how the form ends), it is glossed as one verb phrase if
@@ -1866,8 +1874,8 @@ for a run. The record says `spoke: "verbphrase"` and `verb_phrase: {"verb", "way
 Where neither knows the phrase and the sentence's own translations do not agree either (پی افکندن), the line is as it
 was made and the doubt keeps `phrase: {"verb"}`. The page marks it ("no dictionary here has this verb phrase, and no two
 translations agree on it"), also where the division fell back, and the review by an AI assistant reads it before every
-other doubt. A right gloss can be marked so (نامه نوشتن, "Writing letters."). A pair on the old line keeps no doubt
-record, so nothing is marked there. Arabic, Japanese and Chinese have no `verb_phrase`: their dictionary form is a
+other doubt. A right gloss can be marked so (نامه نوشتن, "Writing letters."). A pair on the old line is not asked this, so
+this mark is never drawn there. Arabic, Japanese and Chinese have no `verb_phrase`: their dictionary form is a
 finite one, or has no mark of its own.
 
 ### I. The pages (`pages`)

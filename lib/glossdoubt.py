@@ -46,6 +46,9 @@ SAY = {
     "silent": "the translation's words for it name none of its words",
     "unexpressed": "the translations do not say it",
     "phrase": "no dictionary here has this verb phrase, and no two translations agree on it",
+    "refused": "the translation's words for it did not fit it, so its line was made without them",
+    "unfound": "no words of the translation were found for it, so its line was made without them",
+    "left": "a word of it is not in its line: nothing here reads it",
     "weak": "its words are among the least certain fifth here",
 }
 
@@ -68,6 +71,9 @@ def reasons(doubt, cut):
     if not isinstance(doubt, dict):
         return []
     out = [SAY["phrase"]] if isinstance(doubt.get("phrase"), dict) else []
+    old = doubt.get("old")                  # a pair kept on the old line by measure (glossing._old_doubt)
+    if isinstance(old, dict):
+        return out + [SAY[k] for k in ("refused", "unfound", "left") if old.get(k)]
     if doubt.get("joint") != "whole":
         return out
     judge = doubt.get("judge") if isinstance(doubt.get("judge"), dict) else {}

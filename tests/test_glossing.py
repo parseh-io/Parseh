@@ -3569,7 +3569,9 @@ class TheLinePerPairIsData(unittest.TestCase):
         rows = {r["pair"]: r for r in json.load(open(G.PAIRS_FILE, encoding="utf-8"))["rows"]}
         for r in rows.values():
             self.assertLessEqual({"pair", "joint", "similar", "why", "measured"}, set(r), r)
-            self.assertLessEqual(set(r), {"pair", "joint", "similar", "why", "measured", "translators"}, r)
+            self.assertLessEqual(set(r), {"pair", "joint", "similar", "why", "measured", "translators", "doubt"}, r)
+            self.assertLessEqual(set(r.get("doubt") or ()), set(G.OLD_DOUBT), r)
+            self.assertNotEqual(r["joint"], bool(r.get("doubt")), r)    # the old line's doubt, where that line is kept
         self.assertEqual(self.line("fa", "en"), {"joint": True, "similar": True})
         self.assertEqual(self.line("fr", "en"), {"joint": True, "similar": False})       # wrong rose 4 -> 5
         self.assertEqual(self.line("en", "fa"), {"joint": True, "similar": False})       # until eval-c's row

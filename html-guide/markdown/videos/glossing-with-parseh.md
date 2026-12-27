@@ -48,13 +48,15 @@ each checked first ([A review of the doubtful passages](../studio/skills.md#a-re
 Picked from a stretch, the review is of that stretch alone, so only what you
 are reading costs tokens; **the whole video** is the other choice.
 
-Parseh notes a doubt only where two translators read the whole sentence. A
-video glossed with each meaning taken from the dictionaries alone has nothing
-noted: the review says so, and links to **Settings → Reading help**, which
-says what the pair is missing. For a pair whose quality was measured best
-from the dictionaries alone, it says that Parseh records no doubt for this
-pair yet. Either way a gloss without a mark is not one Parseh is sure of.
-The review is done on the computer Parseh runs on.
+For most pairs Parseh notes a doubt only where two translators read the whole
+sentence. A video glossed with each meaning taken from the dictionaries alone
+has nothing noted: the review says so, and links to **Settings → Reading
+help**, which says what the pair is missing. Four pairs were measured no
+better that way (Catalan to English; English to Japanese, Chinese and
+Italian): there Parseh notes what it can tell without a second translator,
+such as a gloss made without the translation's words for it. Either way a
+gloss without a mark is not one Parseh is sure of. The review is done on the
+computer Parseh runs on.
 
 ## The names of a video
 

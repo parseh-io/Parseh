@@ -727,6 +727,23 @@ def _written_sense(words, mine):
     return [i for i in mine if set(((words[i].get("evidence") or {}).get("proofs")) or ()) == {"written"}]
 
 
+OLD_DOUBT = ("refused", "unfound", "left", "thin")      # what the old line can honestly know of a chunk, by kind:
+#   refused  the translation had words for it, and they did not pass the span's rules: the line was made without them
+#   unfound  no words of the translation were found for it: the line was made without them
+#   left     words of it that nothing here reads, left out of its line (their lemmas)
+#   thin     its words' meanings were chosen on little: no witness beyond the dictionary's order, or a near rival
+_NOT_FOUND = "nothing of the chunk found"
+
+
+def _old_doubt(kinds, words, mine, en_from, no_span, weak, tl):
+    """THE OLD LINE'S DOUBT for a pair kept on it by measure (its row's "doubt" in lib/glosspairs.json): {"old": {kind:
+    what it knows}} once the chunk's line is final -- a record, it moves nothing.  No strength: no translator gave one."""
+    why = set((no_span or {}).get("why") or ())
+    known = {"refused": bool(why - {_NOT_FOUND}) and en_from != "span", "unfound": why == {_NOT_FOUND},
+             "left": [words[i]["lemma"] for i in mine if words[i].get("unread") and en_from != "span"], "thin": bool(weak)}
+    return {"old": {k: known[k] for k in OLD_DOUBT if k in kinds}, **({"tl": {"translator": tl}} if tl else {})}
+
+
 DOUBT_V = 1             # the stored doubt's contract version
 
 
@@ -742,6 +759,10 @@ def doubt_stored(doubt, words_kept):
         out["joint"] = "whole"
     elif j.startswith("fell back"):
         out["joint"], out["fell"] = "fell back", j[len("fell back"):].lstrip(": ").strip() or "no division"
+    if isinstance(doubt.get("old"), dict):              # the old line's (_old_doubt): no division, so no "joint"
+        out["old"] = {k: ([str(x) for x in v] if isinstance(v, list) else bool(v)) for k, v in doubt["old"].items()}
+        if doubt.get("tl"):
+            out["tl"] = {str(p): str(t) for p, t in doubt["tl"].items()}
     if doubt.get("spoke"):
         out["spoke"] = doubt["spoke"]
     prop = doubt.get("share")
@@ -4538,6 +4559,11 @@ def _read_bare(code, gloss, sentence, chunks, variety, context, levels, earlier,
             weak = True                 # an ezafe group the parse alone gives: never written as sure
         if en_from == "span" and any(words[i].get("learned") for i in mine):
             weak = True                 # a span resting on a word two witnesses gave and no dictionary: not sure
+        no_span = _no_span(why_before, words, mine, two) if translation and en_from != "span" else None
+        if joint is None and en and mine and not vp:
+            kinds = (_pair_rows().get("%s-%s" % (code, gloss)) or {}).get("doubt")
+            if kinds:                   # a pair kept on the old line by measure: what that line knows (_old_doubt)
+                doubt = _old_doubt(kinds, words, mine, en_from, no_span, weak, translation if j == 0 else "")
         for i in mine:                  # the vocabulary line, read against the chunk's final gloss
             w = words[i]
             meaning = None
@@ -4560,8 +4586,7 @@ def _read_bare(code, gloss, sentence, chunks, variety, context, levels, earlier,
                                         **({"divided": True} if plan is not None and en_from == "span" else {}),
                                         **({"confirmed": confirmed} if confirmed and en_from == "span" and
                                            not from_two else {}),
-                                        **({"no_span": _no_span(why_before, words, mine, two)}
-                                           if NO_SPAN_RECORD and translation and en_from != "span" else {}),
+                                        **({"no_span": no_span} if NO_SPAN_RECORD and no_span else {}),
                                         **({"doubt": doubt} if doubt is not None else {}),
                                         **({"span_judgement": [words[i]["span_judgement"] for i in mine
                                                                if words[i].get("span_judgement")]}
