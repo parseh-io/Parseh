@@ -123,6 +123,9 @@ async function closes(p, tag, x) {
   await p.keyboard.press('Escape');
   const stays = await shut(p, `${tag}: the panel closed by Escape`);
   ok(!(await p.evaluate(OPEN)), `${tag}: Escape closes it`, stays);
+  // away from the word and back: the pointer still stands on it, and a hover that moves nothing opens nothing (the old
+  // form let that wait fail in silence, and its click fell outside a panel already shut)
+  await p.mouse.move(2, 2);
   await x.hover();
   const back = await rest(p, `${tag} (pointed at again)`);
   const at = await p.evaluate(() => { const c = document.querySelector('#cloud').getBoundingClientRect();
