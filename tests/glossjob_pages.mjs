@@ -784,7 +784,7 @@ async function appPart() {
     await shot(page, 'app-390-reader');
     await page.evaluate(() => window.ParsehVocabReader && ParsehVocabReader.panel && ParsehVocabReader.panel.open());
     await page.waitForSelector('.vocab-wrap .vr', {timeout: 15000}).catch(() => {});
-    assert(!(await page.$('.vocab-wrap .vr-pch')), 'the Vocabulary list: no "what Parseh chose here"');
+    assert(!(await page.$('.vocab-wrap .vr-pch')), 'the Vocabulary list: no "what Parseh chose here", with no computer to ask');
     // the player
     for (const which of ['able', 'unable', 'none']) {
       partners(which);
@@ -806,7 +806,7 @@ async function appPart() {
     }
     await page.evaluate(() => window.ParsehPlayer && ParsehPlayer.vocab.panel() && ParsehPlayer.vocab.panel().open());
     await page.waitForSelector('.vocab-wrap .vr', {timeout: 15000}).catch(() => {});
-    assert(!(await page.$('.vocab-wrap .vr-pch')), 'the player\'s Vocabulary list: no "what Parseh chose here"');
+    assert(!(await page.$('.vocab-wrap .vr-pch')), 'the player\'s Vocabulary list: no "what Parseh chose here", with no computer to ask');
     await shot(page, 'app-390-player');
     const bad = doors.filter(d => d[1] >= 500);
     assert(!bad.length, 'no door failed: ' + JSON.stringify(doors.slice(0, 8)));

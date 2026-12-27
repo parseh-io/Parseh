@@ -1272,7 +1272,7 @@ help, the app's and the computer's) sends `gloss-count` the same way from a devi
 
 ### A button's job: `translate` (a0.8.3)
 
-The one kind a person waits for with the page open, so it is **quick** (`QUICK = ("translate",)`) and is
+The one kind a person waits for with the page open, so it is **quick** (`QUICK = ("translate", "choose")`) and is
 handled apart from the rest:
 
 - **It never makes a computer busy.** `op_offer` counts busy without the quick kinds and takes one even while it
@@ -1294,6 +1294,12 @@ handled apart from the rest:
   its copy (`jobs.drop`); an ended quick job goes from the record after `QUICK_KEEP` (10 minutes), not `KEEP_DONE`.
 - Who may ask: an install whose **send** switch is on -- always on a device in the app mode, off by default on a
   computer, as for every kind.  Only computers already linked are offered (`_partners()`): the page pairs nothing.
+
+**`choose` (a0.8.7) is the other quick kind:** what Parseh itself chose for a chunk's words, or for a word tapped in a
+Words sentence (`glosspage.here`), read for a device by a computer whose capabilities say `choose` and the pair under
+`gloss`.  The door does not hand the page a job: `syncjobs.ask_now(kind, args, lacks, deadline)` asks the first
+computer that can, waits inside the page's own request, and empties the record as it returns -> `(result, None)` or
+`(None, why in words)`.
 
 ### The ops (registered through `syncroutes.register`)
 

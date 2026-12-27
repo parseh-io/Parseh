@@ -353,7 +353,11 @@ class Device(unittest.TestCase):
             h._glossjob_book("act")
             h._glossjob_video("estimate")
             h._glossjob_installed()
-            h._choose("fa", "en", None, "book", {"text": "کتاب"})
+            import syncjobs
+            from unittest import mock
+            with mock.patch.object(syncjobs, "who_can", return_value=[]), \
+                    mock.patch.object(syncjobs, "switches", return_value={"send": True, "accept": False}):
+                h._choose("fa", "en", None, "book", {"text": "کتاب"})      # asked of a paired computer: there is none
             dz = tempfile.mkdtemp(prefix="parseh-dz-")
             self.addCleanup(__import__("shutil").rmtree, dz, True)
             h._glossdoubt("book", dz)                                       # the mark reads what sync brought
@@ -361,7 +365,7 @@ class Device(unittest.TestCase):
             appmode.on = was
         self.assertEqual([s for s, _o in said], [409, 409, 200, 200, 200])
         self.assertTrue(said[4][1]["ok"], "a device shows the mark")
-        self.assertEqual((said[3][1]["choices"], said[3][1]["device"]), ([], True), "the panel keeps its bare look-up")
+        self.assertEqual((said[3][1]["choices"], said[3][1]["why"]), ([], "No computer is paired with this device."), "the panel keeps its bare look-up")
         self.assertTrue(said[0][1]["device"])
         self.assertFalse(said[2][1]["installed"]["can"])
         self.assertTrue(said[2][1]["installed"]["device"])
