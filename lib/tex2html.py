@@ -2898,12 +2898,15 @@ function outlinePicker(o) {
     const wb = wrap.querySelector('.olwhole');
     if (wb) wb.disabled = !pick;
     tree.classList.toggle('stretching', stretching);
-    wrap.querySelector('.olhint').textContent = stretching
+    // a finger taps, and has no Shift
+    const finger = document.documentElement.getAttribute('data-mode') === 'mobile';
+    const words = t => finger ? t.replace(/\bClick\b/g, 'Tap').replace(/\bclick\b/g, 'tap').replace('Shift-tap another, or “stretch it to…” and pick it,', '“Stretch it to…”, then another,') : t;
+    wrap.querySelector('.olhint').textContent = words(stretching
       ? 'Now pick where it ends: everything from what you picked to there is taken.'
       : (o.hint || (o.point ? '' :
          'Click a chapter, a section or a paragraph to take all of it — click it again to ' +
          'go inside. Shift-click another, or “stretch it to…” and pick it, to take ' +
-         'everything in between.'));
+         'everything in between.')));
   }
   function changed() { if (o.onChange) o.onChange(api.get()); }
   function choose(el, extend) {
