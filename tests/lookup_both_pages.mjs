@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
+// Needs: dict:fa, dict:fr
 // tests/lookup_both_pages.mjs -- the lookup choice in three states and both lookups at hand (a0.8.7, the owner's order
 // of 12-26; lib/lookupboth.py, lib/lookupboth.js).  Driven on the real server (tests/glossjob_harness.py serve: every
 // store in a temporary tree) with real dictionaries linked in read only (LOOKUP_DATA, default lane core's cache, its
@@ -14,20 +15,24 @@
 //      other, "both" draws the new one's under the established one only where they differ.
 // THE TEST DATA is found by a search of the real dictionaries through the server, never written here: a word whose two
 // answers differ and one whose answers agree (the door: from a list of common forms; the panels: every chunk of the
-// fixture book and video in its sentence).  Shots into SHOTS (default ~/.cache/parseh-a087-lookup-both/shots).
+// fixture book and video in its sentence).  Shots into SHOTS.
 //
 //   CHROME_BIN=<chromium> PARSEH_PYTHON=<python> deno run --allow-all tests/lookup_both_pages.mjs
 import { chromium } from 'npm:playwright-core@1.52.0';
+import { check, done, helper, skip, sleep, still, until } from './lib/check.mjs';
+import { startServer } from './lib/server.mjs';
 
 const root = await Deno.realPath(new URL('..', import.meta.url));
 Deno.chdir(root);
-const PY = Deno.env.get('PARSEH_PYTHON') || 'python3', td = new TextDecoder(), sleep = ms => new Promise(r => setTimeout(r, ms));
+const PY = Deno.env.get('PARSEH_PYTHON') || 'python3';
 const HOME = Deno.env.get('HOME');
-const SHOTS = Deno.env.get('SHOTS') || HOME + '/.cache/parseh-a087-lookup-both/shots';
-const DATA = Deno.env.get('LOOKUP_DATA') || HOME + '/.cache/parseh-a087-core';
+const SHOTS = Deno.env.get('SHOTS') || await Deno.makeTempDir({prefix: 'parseh-shots-'});
+const NEED = ['fa', 'fr'];
+const holds = d => NEED.every(c => { try { return Deno.statSync(`${d}/dict/${c}.db`).isFile; } catch (_e) { return false; } });
+const DATA = Deno.env.get('LOOKUP_DATA') || (holds(root) ? root : '');
 await Deno.mkdir(SHOTS, {recursive: true});
-let passed = 0, failed = 0;
-const ok = (c, m) => { if (c) { passed++; console.log('ok   ' + m); } else { failed++; console.log('FAIL ' + m); } };
+const ok = (c, m, d) => check(!!c, m, d || undefined);
+if (!DATA) skip(`no dictionaries here (${NEED.map(c => 'dict/' + c + '.db').join(', ')}: the full set-up's), and LOOKUP_DATA unset`);
 const KEY = 'glossjob-test-key-0123456789abcdefghij';
 const errors = [];
 
@@ -43,16 +48,12 @@ for await (const f of Deno.readDir('tests/fixtures/videos/persian/fA6bK2mQ8sT'))
   for (const g of ann.segments || []) for (const c of g.chunks || []) c.voc = '';
   await Deno.writeTextFile(`${VSRC}/annotations.json`, JSON.stringify(ann));
 }
-const b = await new Deno.Command(PY, {args: ['tests/glossjob_harness.py', 'build', TMP, '--video', VSRC], stdout: 'piped', stderr: 'piped'}).output();
-if (!b.success) throw Error(td.decode(b.stderr));
-const MADE = JSON.parse(td.decode(b.stdout).trim().split('\n').pop());
+const b = await helper('the tree built', PY, ['tests/glossjob_harness.py', 'build', TMP, '--video', VSRC]);
+const MADE = JSON.parse(b.out.trim().split('\n').pop());
 const serve = async app => {
-  const l = Deno.listen({hostname: '127.0.0.1', port: 0}); const port = l.addr.port; l.close();
-  const hub = new Deno.Command(PY, {args: ['tests/glossjob_harness.py', 'serve', TMP, String(port), '--data', DATA, '--dict-only',
-                                           ...(app ? ['--app'] : [])], stdout: 'null', stderr: 'null'}).spawn();
-  const B = `http://127.0.0.1:${port}`;
-  for (let i = 0; i < 300; i++) { try { await (await fetch(B + '/')).text(); break; } catch (_e) { await sleep(300); } }
-  return {B, stop: async () => { hub.kill('SIGTERM'); await hub.status; }};
+  const S = await startServer({harness: 'tests/glossjob_harness.py', args: ['serve', TMP, '{port}', '--data', DATA, '--dict-only', ...(app ? ['--app'] : [])],
+                               stdout: 'null'});
+  return {B: S.base, stop: () => S.stop()};
 };
 const lum = c => { const v = c.match(/[\d.]+/g).slice(0, 3).map(Number).map(x => { x /= 255; return x <= .03928 ? x / 12.92 : ((x + .055) / 1.055) ** 2.4; });
   return .2126 * v[0] + .7152 * v[1] + .0722 * v[2]; };
@@ -254,7 +255,7 @@ try {
         }
         await p.goto(`${B}/dictionary/${lang}/?q=${encodeURIComponent(D.agree)}`);
         await p.locator('.dd-dict').first().waitFor({timeout: 60000});
-        await sleep(300);
+        await sleep(300);   // THE THING HELD: the answer drawn, nothing is added under it
         ok(await p.locator('[data-dd-lookups] .lkb').count() === 0, `${name}: "both", ${D.agree}: they agree, one answer and nothing more`);
         await choose(B, lang, lang === 'fa' ? 'established' : 'new', cookie);
         await p.context().close();
@@ -274,7 +275,7 @@ try {
   // whose two lookups answer otherwise, and one where they agree, found by asking the server both ways
   const shot = (kind, w, t, app, what) => `${SHOTS}/${kind}-panel-${app ? 'app-390' : 'computer-1280'}-${t}-${what}.png`;
   // one panel, opened under one state: what it must show
-  const check = async (p, kind, where, state, differs, file) => {
+  const panelSays = async (p, kind, where, state, differs, file) => {
     const got = await panel(p);
     ok(got, `${kind} ${where} "${state}": the word panel drawn`);
     if (!got) return;
@@ -288,14 +289,14 @@ try {
            `${kind} ${where} "both": where they differ, the new lookup's answer under the established one`);
         await readable(p, '.ddict .lkb-head', `${kind} ${where} "both": the other's label`);
       } else {
-        await sleep(300);
+        await sleep(300);   // THE THING HELD: the panel drawn, nothing is added under it
         ok(await p.locator('.ddict .lkb-head, .ddict .lkb-same').count() === 0, `${kind} ${where} "both": they agree, nothing more`);
       }
     } else {
       const ask = p.locator('.ddict .lkb-ask').first();
-      const has = await ask.waitFor({timeout: 20000}).then(() => true, () => false);
-      ok(has, `${kind} ${where} "${state}": "What the other lookup finds" under the answer`);
-      if (has) {
+      const there = await ask.waitFor({timeout: 20000}).then(() => true, () => false);
+      ok(there, `${kind} ${where} "${state}": "What the other lookup finds" under the answer`);
+      if (there) {
         await readable(p, '.ddict .lkb-ask', `${kind} ${where} "${state}": the control`);
         await ask.click();
         await p.locator('.ddict .lkb-same, .ddict .lkb-head').first().waitFor({timeout: 60000}).catch(() => {});
@@ -355,7 +356,7 @@ try {
         for (const [n, differs] of [[P.differ, true], [P.agree, false]]) {
           if (n < 0) continue;
           const p = await bookPanel(w, t, app, n);
-          await check(p, 'book', where, state, differs, shot('book', w, t, app, `${state}-${differs ? 'differ' : 'same'}`));
+          await panelSays(p, 'book', where, state, differs, shot('book', w, t, app, `${state}-${differs ? 'differ' : 'same'}`));
           await p.context().close();
         }
       }
@@ -365,10 +366,13 @@ try {
   // the app's edit sheet: ✎, the chunk's sheet, More…, Look it up… -- the computer's lookup in a sheet, its answer
   // drawn by the same code under the same rule (lib/appmedia.js)
   const inSheet = async (p, label) => {
-    const id = await p.evaluate(([l]) => { const all = [...document.querySelectorAll('.dk-sheet.dk-in')]; const sh = all[all.length - 1]; if (!sh) return null;
+    const find = () => p.evaluate(([l]) => { const all = [...document.querySelectorAll('.dk-sheet.dk-in')]; const sh = all[all.length - 1]; if (!sh) return null;
       const b = [...sh.querySelectorAll('button')].find(x => x.textContent.trim().startsWith(l)); if (!b) return null;
       b.id = b.id || 'lkb-' + Math.random().toString(36).slice(2); return b.id; }, [label]);
+    // the sheet that holds it in front, and at rest: a tap on one still sliding in lands beside its button
+    const id = await until(find, `the sheet's «${label}»`, {ms: 10000}).catch(() => null);
     if (!id) return false;
+    await still(() => p.locator('#' + id).boundingBox(), `the sheet with «${label}» at rest`, {quiet: 250});
     await p.locator('#' + id).tap(); return true;
   };
   for (const t of ['light', 'dark']) {
@@ -382,7 +386,7 @@ try {
       if (!on) { await p.context().close(); continue; }
       await p.evaluate(n => { document.querySelector('#am-edit').click(); ParsehAppMedia.openChunk(n); }, P.differ);
       const opened = await p.waitForSelector('.am-chunk.dk-in', {timeout: 15000}).then(() => true, () => false)
-        && await sleep(400).then(() => inSheet(p, 'More…')) && await sleep(400).then(() => inSheet(p, 'Look it up'));
+        && await inSheet(p, 'More…') && await inSheet(p, 'Look it up');
       ok(opened, `edit sheet ${where} "${state}": the chunk's sheet, More…, Look it up…`);
       const sh = p.locator('.am-lookup.dk-in');
       const drawn = opened && await sh.locator('[data-lookup-both]').first().waitFor({timeout: 30000}).then(() => true, () => false);
@@ -463,7 +467,7 @@ try {
           for (const [at, differs] of [[V.differ, true], [V.agree, false]]) {
             if (!at) continue;
             const p = await open(w, t, app, at);
-            await check(p, 'player', where, state, differs, shot('player', w, t, app, `${state}-${differs ? 'differ' : 'same'}`));
+            await panelSays(p, 'player', where, state, differs, shot('player', w, t, app, `${state}-${differs ? 'differ' : 'same'}`));
             await p.context().close();
           }
         }
@@ -477,5 +481,4 @@ try {
   await S.stop(); await A.stop();
   await Deno.remove(TMP, {recursive: true}).catch(() => {});
 }
-console.log(`\nlookup_both_pages: ${passed} checks passed${failed ? ', ' + failed + ' FAILED' : ''}`);
-if (failed) Deno.exit(1);
+done();
