@@ -242,6 +242,23 @@ Deno.test('down and up: the port refuses while it is down, for as long as the su
   assertEquals(await exists(s.tree), false, 'stop() ends a down one too, its tree removed');
 });
 
+Deno.test('up({env}): those variables for that one run, and gone at the next', async () => {
+  const program = `import os, sys
+from http.server import BaseHTTPRequestHandler, HTTPServer
+class H(BaseHTTPRequestHandler):
+    def do_GET(self):
+        b = os.environ.get('PARSEH_TEST_VERSION', 'none').encode(); self.send_response(200); self.end_headers(); self.wfile.write(b)
+    def log_message(self, *a): pass
+HTTPServer(('127.0.0.1', int(sys.argv[1])), H).serve_forever()`;
+  const s = await S.startServer({program, args: ['{port}'], guard: false});
+  try {
+    const said = [await getText(s.base)];
+    await s.down(); await s.up({env: {PARSEH_TEST_VERSION: 'a9.9.9'}}); said.push(await getText(s.base));
+    await s.down(); await s.up(); said.push(await getText(s.base));
+    assertEquals(said, ['none', 'a9.9.9', 'none'], 'the version of each run');
+  } finally { await s.stop(); }
+});
+
 Deno.test('a READY harness cannot be restarted on its port: said, not tried', async () => {
   const s = await S.startServer({harness: READYH, ready: 'READY', guard: false});
   try { await assertRejects(() => s.restart(), /READY harness binds its own port/); await assertRejects(() => s.down(), /READY harness binds its own port/); }

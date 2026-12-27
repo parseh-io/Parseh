@@ -98,6 +98,8 @@
 //   MOBILE_PARTS=shelf,reader,touch,prefs,video,studio,export,decks,offline,checkout,background,app,update runs some of it
 //   (MOBILE_KEEP_WAY=worker: keeping the iPad's way only; see WAY below)
 import { chromium } from 'npm:playwright-core@1.52.0';
+import { assert, changed, done, eq, failed, helper, onPage, sleep, still, until } from './lib/check.mjs';
+import { startServer } from './lib/server.mjs';
 import {gearOpen, gearClose, gearUp, gearSwitch, rowDrawn} from './lib/gear_driver.mjs';
 
 const root = await Deno.realPath(new URL('..', import.meta.url));
@@ -106,55 +108,32 @@ const PY = Deno.env.get('PARSEH_PYTHON') || 'python3';
 const SHOTS = Deno.env.get('SHOTS') || '';
 const PARTS = (Deno.env.get('MOBILE_PARTS') || 'shelf,reader,touch,prefs,video,studio,export,drawings,decks,offline,checkout,background,app,update').split(',');
 const td = new TextDecoder();
-let passed = 0;
-const assert = (v, m) => { if (!v) throw Error('FAIL: ' + m); passed++; console.log('  ok', m); };
 // a wait's outcome as a check (came: not "held", which partOffline declares for itself): true when it came, false (its reason printed) when it timed out
 const came = (p) => p.then(() => true, e => { console.log('    ' + String((e && e.message) || e).split('\n')[0]); return false; });
-const eq = (got, want, m) => assert(JSON.stringify(got) === JSON.stringify(want),
-  m + (JSON.stringify(got) === JSON.stringify(want) ? '' : ': got ' + JSON.stringify(got) + ' want ' + JSON.stringify(want)));
-const near = (a, b, tol = 2) => Math.abs(a - b) <= tol;
-const sleep = ms => new Promise(r => setTimeout(r, ms));
+const close = (a, b, tol = 2) => Math.abs(a - b) <= tol;
+// the page at rest: its scroll, its header and its height standing still and no slide going on (an animation that
+// never ends, a spinner's, is not waited for)
+const atRest = (page, what, quiet = 300) => still(() => page.evaluate(() => {
+  const h = document.querySelector('header'), r = h && h.getBoundingClientRect();
+  return [Math.round(scrollY), document.documentElement.scrollHeight, innerWidth, r && Math.round(r.top), r && Math.round(r.height),
+          document.getAnimations().filter(a => a.playState === 'running' && a.effect && a.effect.getComputedTiming().endTime !== Infinity).length];
+}), what, {quiet});
 /* WHAT MUST BE AWAITED IN THE PAGE IS POLLED FROM HERE.  page.waitForFunction
    takes whatever its predicate returns for the answer, and an async predicate
    returns a Promise, which is truthy: it "passes" at once, whatever the page
    holds (driven, playwright-core 1.52: resolved after 10 ms on `async () =>
    false`).  So a wait on the caches -- which can only be asked with an await --
    is a loop out here, and it fails when it runs out. */
-async function until(page, fn, arg, timeout = 60000, every = 250) {
-  for (const t = Date.now();;) {
-    const v = await page.evaluate(fn, arg);
-    if (v) return v;
-    if (Date.now() - t > timeout)
-      throw Error('FAIL: waited ' + timeout + 'ms in vain for ' + String(fn).replace(/\s+/g, ' ').slice(0, 140));
-    await sleep(every);
-  }
-}
-function freePort() {
-  const l = Deno.listen({hostname: '127.0.0.1', port: 0});
-  const p = l.addr.port;
-  l.close();
-  return p;
-}
+const inPage = (page, fn, arg, timeout = 60000, every = 250) =>
+  until(() => page.evaluate(fn, arg), String(fn).replace(/\s+/g, ' ').slice(0, 140), {ms: timeout, every});
 
 // ---- the toolbox, and its server
-const WORK = await Deno.makeTempDir({prefix: 'parseh-mobile-pages-'});
-const built = await new Deno.Command(PY, {args: ['tests/mobile_harness.py', 'build', WORK], cwd: root,
-                                          stdout: 'piped', stderr: 'piped'}).output();
-if (!built.success) throw Error(td.decode(built.stderr) || td.decode(built.stdout));
-const MADE = JSON.parse(td.decode(built.stdout).trim().split('\n').pop());
-const port = freePort();
-const log = [];
-let hub = new Deno.Command(PY, {args: ['tests/mobile_harness.py', 'serve', WORK, String(port)], cwd: root,
-                                stdout: 'piped', stderr: 'piped'}).spawn();
-let hubUp = true;
-for (const s of [hub.stdout, hub.stderr])
-  (async () => { for await (const c of s.pipeThrough(new TextDecoderStream())) log.push(c); })();
-const B = `http://127.0.0.1:${port}`;
-for (const t = Date.now();;) {
-  try { const r = await fetch(B + '/'); await r.body?.cancel(); if (r.ok) break; } catch (_) {}
-  if (Date.now() - t > 60000) throw Error('the hub did not start:\n' + log.join(''));
-  await sleep(250);
-}
+let MADE;
+const hub = await startServer({harness: 'tests/mobile_harness.py', args: ['serve', '{tree}', '{port}'], build: async tree => {
+  const {out} = await helper('the toolbox built (tests/mobile_harness.py build)', PY, ['tests/mobile_harness.py', 'build', tree], {cwd: root});
+  MADE = JSON.parse(out.trim().split('\n').pop());
+}});
+const WORK = hub.tree, B = hub.base;
 
 /* TWO WAYS OF KEEPING, AND BOTH ARE DRIVEN ON EVERY RUN (the owner, 2026-09-23).
    A book is kept by the browser's own download where the page's registration
@@ -661,7 +640,7 @@ async function partReader() {
       // the page settled first: the header slides on a scroll, and the
       // recording's own scrolling (partSkip, just above) leaves it moving
       await page.evaluate(() => scrollTo(0, 0));
-      await sleep(500);
+      await atRest(page, `${code}: the page back at its top`);
       await reveal(page);
       await tap(page, '#toc');
       await page.waitForFunction(() => !document.querySelector('#tocwrap').hidden);
@@ -918,7 +897,7 @@ async function partSkip(page, tag) {
      ['1.5×', 1.5, 1.5, '1.5'], 'en: 1.5× chosen: the chip, the sound and what is kept agree');
   // AND IT STAYS THERE when the recording is loaded again -- the owner's bug
   await page.evaluate(() => { const a = document.getElementById('audio'); a.load(); });
-  await sleep(500);
+  await onPage(page, () => document.getElementById('audio').readyState >= 1, null, 'the recording loaded again');
   eq(await page.evaluate(() => [document.getElementById('audio').playbackRate,
                                 document.querySelector('.nc-dock .nc-chip').textContent]),
      [1.5, '1.5×'], 'en: the recording loaded again does NOT put the speed back to 1×');
@@ -931,7 +910,7 @@ async function partSkip(page, tag) {
   await page.touchscreen.tap(30, 200).catch(() => page.mouse.click(30, 200));
   await sleep(200);
   const f0 = await faint();
-  await sleep(4600);
+  await sleep(4600);   // THE THING HELD: nothing touched for longer than the dock's own delay
   const f1 = await faint();
   await page.touchscreen.tap(30, 200).catch(() => page.mouse.click(30, 200));
   await sleep(200);
@@ -951,7 +930,7 @@ async function partSkip(page, tag) {
     await page.evaluate(() => scrollBy(0, -20));
     await page.waitForFunction(() => !document.body.classList.contains('barhidden'));
     await sleep(300);
-    assert(near((await rect(page, 'header')).t, 0), 'en, sideways: a move up brings it back');
+    assert(close((await rect(page, 'header')).t, 0), 'en, sideways: a move up brings it back');
     await reveal(page);
     await gearOpen(page);
     await page.evaluate(() => scrollBy(0, 200));
@@ -1102,14 +1081,7 @@ async function partPrefs() {
   const kept = async () => (await (await fetch(B + '/__prefs')).json());
   // the toolbox is told a moment after a change (lib/prefs.js waits 900ms):
   // asked for until it knows, rather than slept at
-  const until = async (fn, ms = 8000) => {
-    for (const t = Date.now(); Date.now() - t < ms;) {
-      const v = await fn();
-      if (v !== null && v !== undefined && v !== false) return v;
-      await sleep(200);
-    }
-    return null;
-  };
+  const told = fn => until(fn, 'the toolbox to be told', {ms: 8000, every: 200}).catch(() => null);
   const READER = B + MADE.readers.en;
   const path = new URL(READER).pathname;
   // the reader's own part read this book before us, and the toolbox keeps
@@ -1130,7 +1102,7 @@ async function partPrefs() {
   await sleep(300);
   const at = await page.evaluate(() => cur);
   assert(at > 0, 'the computer reads on to subparagraph ' + at);
-  let rec = await until(async () => {
+  let rec = await told(async () => {
     const r = (await kept()).places[path];
     return r && r.i === at ? r : null;
   });
@@ -1140,7 +1112,7 @@ async function partPrefs() {
   await page.click('.nc-chip');
   await page.click('.nc-pop button:nth-child(9)');
   await page.evaluate(() => Parseh.theme.set('dark'));
-  const set = await until(async () => {
+  const set = await told(async () => {
     const j = await kept();
     return (j.settings.bk_rate || {}).v === '1.5' && j.settings.parseh_theme ? j.settings : null;
   });
@@ -1149,7 +1121,7 @@ async function partPrefs() {
      'the speed and the theme, each with the moment it was set');
   // what is SHOWN is not the toolbox's: the text size stays on the device
   await page.evaluate(() => { localStorage.setItem('parseh_typo', '{"size":22}'); });
-  await sleep(1200);
+  await sleep(1200);   // THE THING HELD: past the 900 ms lib/prefs.js waits, nothing is told
   eq(Object.keys((await kept()).settings).filter(k => /typo|p1|nogloss/.test(k)), [],
      'the text size and the passes stay with the device that shows them');
   await page.context().close();
@@ -1180,7 +1152,7 @@ async function partPrefs() {
   await sleep(300);
   const on = await page.evaluate(() => cur);
   assert(on !== at, 'the phone reads on to another subparagraph (' + on + ')');
-  rec = await until(async () => {
+  rec = await told(async () => {
     const r = (await kept()).places[path];
     return r && r.i === on ? r : null;
   });
@@ -1218,7 +1190,7 @@ async function partPrefs() {
   await setMode(page, 'mobile');
   await page.goto(B + '/m/books/');
   await page.waitForSelector('a.m-book[data-lang=en]');
-  await sleep(500);
+  await onPage(page, () => !!document.querySelector('a.m-book[data-lang=en] .m-readon'), null, 'the shelf\'s own line of how far it was read');
   const bare = await page.evaluate(() => {
     const a = document.querySelector('a.m-book[data-lang=en]');
     const t = a.querySelector('.m-readon');
@@ -1235,7 +1207,7 @@ async function partPrefs() {
   await page.evaluate(() => { window.fetch = () => Promise.reject(new Error('no toolbox')); });
   await page.locator('main .sub').nth(1).click();
   await page.evaluate(() => document.getElementById('audio').pause());
-  await sleep(1200);
+  await onPage(page, () => typeof (JSON.parse(localStorage.getItem('bk_pos:' + location.pathname)) || {}).i === 'number', null, 'the page to keep its own place');
   eq(await page.evaluate(() => { const v = JSON.parse(localStorage.getItem('bk_pos:' + location.pathname));
                                  return !!v && typeof v.i === 'number'; }), true,
      'with the toolbox unreachable the page still keeps its own place, and says nothing about it');
@@ -1367,7 +1339,7 @@ async function partVideo() {
 
   // ---- d) held sideways: the video at the left, the transcript at the right
   await page.setViewportSize(LAND.viewport);
-  await sleep(700);
+  await atRest(page, 'the player turned sideways');
   await settle(page);
   await shot(page, 'video-landscape');
   eq(await page.evaluate(() => {
@@ -1408,10 +1380,11 @@ async function partVideo() {
     seg.querySelector('.lab').click();     // plays from this caption's start
     return true;
   }), 'the fixture video has a caption with phrases to gloss');
-  await sleep(600);
+  await onPage(page, () => ParsehPlayer.time() > 0, null, 'the caption playing');
   await page.evaluate(() => ParsehPlayer.pause());
   await tap(page, '.m-vfull');
-  await sleep(700);
+  await onPage(page, () => document.documentElement.classList.contains('m-vfullon'), null, 'the video on the whole screen');
+  await atRest(page, 'the whole screen at rest');
   eq(await page.evaluate(() => [document.documentElement.classList.contains('m-vfullon'),
                                 !!document.querySelector('.m-subs .m-subline'),
                                 document.getElementById('cloud').parentNode.tagName,
@@ -1439,24 +1412,28 @@ async function partVideo() {
      'copy says which caption and which phrase it is, and the player hangs the cloud on the copy');
   // the back gesture is one of the three ways out: the entry pushed on the way in
   await page.goBack();
-  await sleep(500);
+  await onPage(page, () => !document.documentElement.classList.contains('m-vfullon'), null, 'the whole screen left');
+  await atRest(page, 'the page back at rest');
   eq(await page.evaluate(() => [document.documentElement.classList.contains('m-vfullon'),
                                 !!document.querySelector('.m-subs'),
                                 document.getElementById('cloud').parentNode.tagName]),
      [false, false, 'BODY'], 'the phone\'s back gesture leaves it, and everything goes home');
   // and the corner ⛶ itself, which is what a finger finds first
   await tap(page, '.m-vfull');
-  await sleep(600);
+  await onPage(page, () => document.documentElement.classList.contains('m-vfullon'), null, 'the video on the whole screen');
+  await atRest(page, 'the whole screen at rest');
   assert(await page.evaluate(() => document.documentElement.classList.contains('m-vfullon')),
          'in again');
   await tap(page, '#playerwrap .m-vout');
-  await sleep(500);
+  await onPage(page, () => !document.documentElement.classList.contains('m-vfullon'), null, 'the whole screen left');
+  await atRest(page, 'the page back at rest');
   eq(await page.evaluate(() => document.documentElement.classList.contains('m-vfullon')), false,
      'and the corner ⛶ leaves it too');
   // the third way: the black beside the picture, which is the box itself (the
   // video swallows the taps that land on the video)
   await tap(page, '.m-vfull');
-  await sleep(600);
+  await onPage(page, () => document.documentElement.classList.contains('m-vfullon'), null, 'the video on the whole screen');
+  await atRest(page, 'the whole screen at rest');
   eq(await page.evaluate(() => {
     document.getElementById('playerwrap').click();
     return document.documentElement.classList.contains('m-vfullon');
@@ -1507,14 +1484,16 @@ async function partVideo() {
   });
   const yt = () => page.evaluate(() => JSON.parse(localStorage.getItem('yt_typo') || '{}'));
   const enterFull = async () => {
+    const was = await page.evaluate(() => ParsehPlayer.time());
     await page.evaluate(() => {
       const seg = [...document.querySelectorAll('#segs .seg')].find(s => s.querySelector('.fa .w'));
       seg.querySelector('.lab').click();
     });
-    await sleep(500);
+    await onPage(page, t => ParsehPlayer.time() !== t, was, 'the caption playing from its start');
     await page.evaluate(() => ParsehPlayer.pause());
     await tap(page, '.m-vfull');
-    await sleep(600);
+    await onPage(page, () => document.documentElement.classList.contains('m-vfullon'), null, 'the video on the whole screen');
+    await atRest(page, 'the whole screen at rest');
   };
   const fullOn = () => page.evaluate(() => document.documentElement.classList.contains('m-vfullon'));
   const panelUp = () => page.evaluate(() => !document.querySelector('.parseh-typo').hidden);
@@ -1645,7 +1624,8 @@ async function partVideo() {
   // ⛶ with the panel open: the panel goes with the whole screen, and so does the button
   await tap(page, '.m-vtxt');
   await tap(page, '#playerwrap .m-vout');
-  await sleep(500);
+  await onPage(page, () => !document.documentElement.classList.contains('m-vfullon'), null, 'the whole screen left');
+  await atRest(page, 'the page back at rest');
   eq(await page.evaluate(() => [document.documentElement.classList.contains('m-vfullon'), !!document.querySelector('.m-vtxt'),
                                 document.querySelector('.parseh-typo').hidden]),
      [false, false, true], '⛶ with the panel open leaves the whole screen, and the panel and Aa go with it');
@@ -1654,7 +1634,8 @@ async function partVideo() {
   await tap(page, '.m-vtxt');
   assert(await panelUp(), 'in again, the panel open');
   await page.goBack();
-  await sleep(500);
+  await onPage(page, () => !document.documentElement.classList.contains('m-vfullon'), null, 'the whole screen left');
+  await atRest(page, 'the page back at rest');
   eq([await fullOn(), await panelUp()], [false, false], 'the phone\'s back gesture leaves the whole screen and the panel with it');
   // remembered: after a reload the subtitles are the size they were left,
   // the transcript its own
@@ -1711,7 +1692,7 @@ async function partVideo() {
     return document.querySelector('.nc-chip').textContent;   // read with no wait at all
   });
   eq(want, '1.25×', 'the chip says the speed the finger chose, without waiting for the player');
-  await sleep(600);
+  await onPage(page, () => ParsehPlayer.rate() === 1.25, null, 'the player at 1.25×');
   eq(await page.evaluate(() => [ParsehPlayer.rate(), document.querySelector('.nc-chip').textContent]),
      [1.25, '1.25×'], 'and the player has it a moment later, with the chip unchanged');
   eq(await page.evaluate(() => localStorage.getItem('vd_rate')), '1.25',
@@ -1724,7 +1705,7 @@ async function partVideo() {
   // what "remembers" means
   await page.reload();
   await page.waitForFunction(() => window.ParsehPlayer && ParsehPlayer.ready());
-  await sleep(700);
+  await onPage(page, () => ParsehPlayer.rate() === 1.25, null, 'the player put back to 1.25×');
   eq(await page.evaluate(() => [ParsehPlayer.rate(), document.querySelector('.nc-chip').textContent]),
      [1.25, '1.25×'], 'opened again, the video plays at the speed it was left at, and says so');
 
@@ -1909,8 +1890,8 @@ async function partExport() {
   const page = await newPage(PHONE, 'export');
   const DELAY = WORK + '/export-delay';
   // the computer suspended (SIGSTOP: a device away from it meets silence, not refusal), and let go again
-  const freeze = () => Deno.kill(hub.pid, 'SIGSTOP');
-  const thaw = () => { try { Deno.kill(hub.pid, 'SIGCONT'); } catch (_) { /* gone */ } };
+  const freeze = () => hub.pause();
+  const thaw = () => { if (!hub.isDown()) hub.resume(); };
   // one more document, under a name of its own
   const makeOne = async title => {
     const m = await (await fetch(B + '/studio/api/docs', {method: 'POST', headers: {'Content-Type': 'application/json'},
@@ -1959,7 +1940,7 @@ async function partExport() {
         eq(await page.locator('header.topbar .made-work .made-say').textContent(), 'Making the HTML page of “A page for students”…',
            'the press shows the bar at once, under the header, saying what it is making');
         await shot(page, 'export-phone-working');
-        await sleep(8000);
+        await sleep(8000);   // THE THING HELD: past the worker's own DEADLINE
         assert(await page.locator('header.topbar .made-work .bar.loose').isVisible(),
                'eight seconds on -- past the worker\'s DEADLINE -- the bar is still there');
         await stillHere('and the page is still the document');
@@ -1987,7 +1968,7 @@ async function partExport() {
     const [dl2] = await Promise.all([Promise.race([page.waitForEvent('download', {timeout: 90000}), landed]),
                                      page.evaluate(h => { location.href = h; }, href)]);
     over = true;
-    await sleep(500);
+    await sleep(500);   // the watcher's last look at the page, begun before `over`, ends before its delay file goes
     await Deno.remove(DELAY);
     const took2 = Date.now() - t1;
     assert(took2 >= 20000, `the link, followed, waited for the computer (${took2} ms) and gave a download`);
@@ -2202,7 +2183,7 @@ async function partCheckout() {
      with its own terms in it now, so a plain script that runs before the
      deferred keep.js can still read it), and an ask that has a copy to fall
      back on is not waited out. */
-  Deno.kill(hub.pid, 'SIGSTOP');
+  hub.pause();
   try {
     await page.evaluate(([key, ids]) => {
       try { sessionStorage.setItem(key, JSON.stringify(ids)); } catch (e) { /* said below */ }
@@ -2222,7 +2203,7 @@ async function partCheckout() {
            'a computer that answers nothing is not waited out: a kept deck crams anyway, in ' +
            `${took}ms — ${JSON.stringify(stage.slice(0, 50))}`);
   } finally {
-    Deno.kill(hub.pid, 'SIGCONT');
+    hub.resume();
   }
 
   await page.goto(deckPage);
@@ -2245,13 +2226,7 @@ async function partCheckout() {
      'but cramming it here is untouched: cram never schedules');
 
   // ---- d) the computer is stopped, and the phone studies
-  hub.kill('SIGTERM');
-  await hub.status;
-  hubUp = false;
-  for (let i = 0; i < 40; i++) {
-    try { const r = await fetch(B + '/', {cache: 'no-store'}); await r.body?.cancel(); await sleep(250); }
-    catch (_) { break; }
-  }
+  await hub.down();
   await page.goto(deckPage + 'study');
   await page.waitForFunction(() => !document.querySelector('#btn-show').hidden ||
                                    !document.querySelector('#btn-check').hidden, null, {timeout: 30000});
@@ -2264,7 +2239,8 @@ async function partCheckout() {
     await tap(page, primary);
     await page.waitForSelector('#rating-bar:not([hidden])', {timeout: 10000});
     await tap(page, '#rating-bar [data-rating=good]');
-    await sleep(500);
+    await onPage(page, () => document.querySelector('#rating-bar').hidden, null, 'the answer taken');
+    await atRest(page, 'what comes after the answer');
   }
   const queued = await page.evaluate(() => {
     const k = Object.keys(localStorage).find(x => x.startsWith('parseh_deck_answers:'));
@@ -2346,19 +2322,11 @@ async function partCheckout() {
          JSON.stringify(offerWorks));
 
   // ---- e) the computer comes back: the answers go home by themselves
-  hub = new Deno.Command(PY, {args: ['tests/mobile_harness.py', 'serve', WORK, String(port)], cwd: root,
-                              stdout: 'piped', stderr: 'piped'}).spawn();
-  hubUp = true;
-  for (const st of [hub.stdout, hub.stderr])
-    (async () => { for await (const c of st.pipeThrough(new TextDecoderStream())) log.push(c); })();
-  for (const t = Date.now();;) {
-    try { const r = await fetch(B + '/'); await r.body?.cancel(); if (r.ok) break; } catch (_) {}
-    if (Date.now() - t > 60000) throw Error('the hub did not start again');
-    await sleep(250);
-  }
+  await hub.up();
   await page.goto(deckPage);
   await page.waitForFunction(() => document.querySelectorAll('.dk-row').length > 0, null, {timeout: 30000});
-  await sleep(2500);
+  await until(async () => (await (await fetch(deckApi)).json()).items.filter(it => ((it.schedule || {}).state || 'new') !== 'new').length >= 2,
+              'the answers gone home', {ms: 30000});
   const after = await (await fetch(deckApi)).json();
   const scheduled = after.items.filter(it => ((it.schedule || {}).state || 'new') !== 'new').length;
   assert(scheduled >= 2, `the computer has what was answered away: ${scheduled} exercises have left "new"`);
@@ -2705,7 +2673,7 @@ async function partOffline() {
   assert(/n1/.test(narr.sub) && /1\.1/.test(narr.sub),
          'and they are still there, under it, for whoever knows the book by them: ' +
          JSON.stringify(narr.sub));
-  assert(near(narr.share, 0.8, 0.02) && narr.indent === 0 && narr.strip > 20,
+  assert(close(narr.share, 0.8, 0.02) && narr.indent === 0 && narr.strip > 20,
          'the row is four fifths of the list, against its left edge, with a clear strip down ' +
          'the right: ' + JSON.stringify({share: +narr.share.toFixed(3), indent: narr.indent,
                                          strip: narr.strip}));
@@ -2772,8 +2740,8 @@ async function partOffline() {
             apart: Math.round(b.left - a.right), sameLine: Math.abs(a.top - b.top) <= 1,
             high: Math.round(Math.min(a.height, b.height))};
   });
-  assert(pair.sameLine && near(pair.one, pair.two, 2) &&
-         near(pair.one + pair.two + pair.apart, pair.line, 2) && pair.high >= 48,
+  assert(pair.sameLine && close(pair.one, pair.two, 2) &&
+         close(pair.one + pair.two + pair.apart, pair.line, 2) && pair.high >= 48,
          'on one line, half each, and each still 48px: ' + JSON.stringify(pair));
 
   // ---- b1) Change what is kept: the recording is ticked, and unticking it
@@ -2865,7 +2833,7 @@ async function partOffline() {
   // than passing over "what is already there" and reporting success.
   await page.locator('.kp-row input').first().check();
   await page.locator('.kp-go').click();
-  assert(await came(until(page, async (d) => {
+  assert(await came(inPage(page, async (d) => {
     const r = await caches.match(d.url, {ignoreVary: true});
     if (!r) return false;
     const b = new Uint8Array(await r.arrayBuffer());
@@ -3074,13 +3042,7 @@ async function partOffline() {
 
   // ---- c) THE COMPUTER GOES AWAY.  Stopped, not "offline" in the browser:
   // a browser's offline switch does not reach a worker's own fetches.
-  hub.kill('SIGTERM');
-  await hub.status;
-  hubUp = false;
-  for (let i = 0; i < 40; i++) {
-    try { const r = await fetch(B + '/', {cache: 'no-store'}); await r.body?.cancel(); await sleep(250); }
-    catch (_) { break; }
-  }
+  await hub.down();
   await page.reload();
   await page.waitForFunction(() => typeof SUBS !== 'undefined', null, {timeout: 30000});
   assert(await page.evaluate(() => document.querySelectorAll('.sub').length > 0),
@@ -3271,17 +3233,8 @@ async function partOffline() {
   await page.context().close();
 
   // ---- d) the computer comes back, for whatever runs after this
-  hub = new Deno.Command(PY, {args: ['tests/mobile_harness.py', 'serve', WORK, String(port)], cwd: root,
-                              stdout: 'piped', stderr: 'piped'}).spawn();
-  hubUp = true;
-  for (const s of [hub.stdout, hub.stderr])
-    (async () => { for await (const c of s.pipeThrough(new TextDecoderStream())) log.push(c); })();
-  let up = false;
-  for (const t = Date.now(); Date.now() - t <= 60000;) {
-    try { const r = await fetch(B + '/'); await r.body?.cancel(); if (r.ok) { up = true; break; } } catch (_) {}
-    await sleep(250);
-  }
-  assert(up, 'the computer started again, for what comes after');
+  await hub.up();
+  assert(!hub.isDown(), 'the computer started again, for what comes after');
 }
 
 // ======== decks ========
@@ -3462,7 +3415,7 @@ async function partDecks() {
         const moved = await page.evaluate(() => scrollY);
         assert(moved > 40, 'a finger dragged up the strip scrolls the exercise (' + moved + 'px)');
         const skipNow = await rect(page, '#btn-skip');
-        assert(near(skipNow.t, skipWas.t) && near(skipNow.l, skipWas.l),
+        assert(close(skipNow.t, skipWas.t) && close(skipNow.l, skipWas.l),
                'and the buttons do not move with it');
         eq(await page.evaluate(() => {
           const b = document.querySelector('#btn-skip'), r = b.getBoundingClientRect();
@@ -3476,7 +3429,7 @@ async function partDecks() {
           await sleep(16);
         }
         await page.touch.send('Input.dispatchTouchEvent', {type: 'touchEnd', touchPoints: []});
-        await sleep(500);
+        await atRest(page, 'the page after the drag back');
         assert(await page.evaluate(() => scrollY) < moved, 'dragged the other way, it goes back');
         await page.setViewportSize(LAND.viewport);
         await sleep(400);
@@ -3491,10 +3444,10 @@ async function partDecks() {
         const box = await rect(page, '.dk-answerbar');
         const [W, H] = await page.evaluate(() => [innerWidth, innerHeight]);
         if (rail)
-          assert(near(box.r, W) && near(box.t, 0) && near(box.b, H) && box.w <= 220,
+          assert(close(box.r, W) && close(box.t, 0) && close(box.b, H) && box.w <= 220,
                  'sideways: what to do is a column down the right edge ' + JSON.stringify(box));
         else
-          assert(near(box.b, H) && near(box.l, 0) && near(box.r, W),
+          assert(close(box.b, H) && close(box.l, 0) && close(box.r, W),
                  'upright: what to do is a bar at the foot of the screen ' + JSON.stringify(box));
         if (rail) {
           const stage = await rect(page, '#study-stage');
@@ -3523,7 +3476,7 @@ async function partDecks() {
         await sleep(200);
         // Next where the answer's button was, saying what it does
         const nx = await rect(page, '#btn-next');
-        assert(near(nx.l, at.l) && near(nx.r, at.r) && near(nx.b, at.b, 4),
+        assert(close(nx.l, at.l) && close(nx.r, at.r) && close(nx.b, at.b, 4),
                'Next, in the very place of ' + primary + ' ' + JSON.stringify([at, nx]));
         const says = await page.evaluate(() => {
           const n = document.querySelector('#btn-next'), r = n.dataset.rating;
@@ -3731,19 +3684,19 @@ async function matchByCloud(page, tag) {
 async function cramAnswerBar(page, tag, rail) {
   const box = await rect(page, '#cram-actions');
   const [W, H] = await page.evaluate(() => [innerWidth, innerHeight]);
-  if (rail) assert(near(box.r, W) && near(box.t, 0) && near(box.b, H), 'cramming sideways: the column at the right');
-  else assert(near(box.b, H) && near(box.l, 0), 'cramming upright: the bar at the foot');
+  if (rail) assert(close(box.r, W) && close(box.t, 0) && close(box.b, H), 'cramming sideways: the column at the right');
+  else assert(close(box.b, H) && close(box.l, 0), 'cramming upright: the bar at the foot');
   assert(!(await isDrawn(page, '.m-topbar')), 'cramming: no bar over the exercise');
   const primary = await page.evaluate(() => !document.querySelector('#cram-check').hidden ? '#cram-check' : '#cram-show');
   allFit(await targets(page, `${primary}, #cram-skip`), 'cramming: the answer\'s button and Skip, 48px');
   const at = await rect(page, primary), sk = await rect(page, '#cram-skip');
-  if (rail) assert(sk.t < at.t && near(sk.l, box.l + 12, 4), 'sideways: Skip at the top of the column, the answer at its foot');
-  else assert(near(sk.t, at.t, 4) && sk.r < at.l, 'upright: Skip beside the answer, on its left');
+  if (rail) assert(sk.t < at.t && close(sk.l, box.l + 12, 4), 'sideways: Skip at the top of the column, the answer at its foot');
+  else assert(close(sk.t, at.t, 4) && sk.r < at.l, 'upright: Skip beside the answer, on its left');
   await tap(page, primary);
   const then = primary === '#cram-check' ? '#cram-next' : '#cram-correct';
   await page.waitForFunction(sel => !document.querySelector(sel).hidden, then);
   const nx = await rect(page, then);
-  assert(near(nx.b, at.b, 4) && near(nx.r, at.r), `cramming: ${then} where ${primary} was ` + JSON.stringify([at, nx]));
+  assert(close(nx.b, at.b, 4) && close(nx.r, at.r), `cramming: ${then} where ${primary} was ` + JSON.stringify([at, nx]));
   await shot(page, `cram-${tag}`);
   // on to the end: this one gone on from, every other one skipped
   if (then === '#cram-next') {
@@ -3811,8 +3764,8 @@ async function partBackground() {
       throw Error(e.message.split('\n')[0] + ' -- toasts seen: ' + JSON.stringify(seen));
     }
   };
-  const stopHub = () => Deno.kill(hub.pid, 'SIGSTOP');
-  const goHub = () => Deno.kill(hub.pid, 'SIGCONT');
+  const stopHub = () => hub.pause();
+  const goHub = () => hub.resume();
   async function phone(ctx) {
     ctx = ctx || await browser.newContext(PHONE);
     const page = await ctx.newPage();
@@ -3925,18 +3878,7 @@ async function partBackground() {
                 ' looks; something listed first after ' + ever + ' ms; seen ' + JSON.stringify(trail) +
                 '; the big file in the phone\'s cache: ' + kept + '; the button says ' + JSON.stringify(btn));
   }
-  async function hubAgain() {
-    hub = new Deno.Command(PY, {args: ['tests/mobile_harness.py', 'serve', WORK, String(port)], cwd: root,
-                                stdout: 'piped', stderr: 'piped'}).spawn();
-    hubUp = true;
-    for (const st of [hub.stdout, hub.stderr])
-      (async () => { for await (const c of st.pipeThrough(new TextDecoderStream())) log.push(c); })();
-    for (const t = Date.now();;) {
-      try { const r = await fetch(B + '/'); await r.body?.cancel(); if (r.ok) break; } catch (_) {}
-      if (Date.now() - t > 60000) throw Error('the hub did not start again');
-      await sleep(250);
-    }
-  }
+  const hubAgain = () => hub.up();
 
   // MOBILE_BG_ONLY=a,j runs those scenarios alone (they are lettered below)
   const ONLY = (Deno.env.get('MOBILE_BG_ONLY') || '').split(',').filter(Boolean);
@@ -3973,7 +3915,7 @@ async function partBackground() {
       await cdp.send('ServiceWorker.stopAllWorkers');
       goHub();
       await blank.goto(B + '/manifest.webmanifest');
-      await until(blank, async () => {
+      await inPage(blank, async () => {
         if (!(await caches.has('parseh-jobs'))) return false;
         return (await (await caches.open('parseh-jobs')).keys()).some(k => /\/end$/.test(new URL(k.url).pathname));
       }, null, 120000, 500);
@@ -3997,7 +3939,7 @@ async function partBackground() {
          [true, true, true, 0],
          'and writes it down as the press would have: its version, its recording; no note left behind');
       await blank.reload();
-      await sleep(2500);
+      await sleep(2500);   // THE THING HELD: nothing is said on the page opened after it
       eq(await blank.$('.kp-news'), null, 'once: the page opened after it says nothing');
       await open(blank, EN);
       assert((await button(blank)).startsWith('Change what is kept'), 'the book\'s own page: it is kept');
@@ -4336,10 +4278,8 @@ async function partBackground() {
         // computer is let go for moments short enough to be seen halfway
         const had = await midway(page, 'rec', 2, 300);
         goHub();
-        hub.kill('SIGKILL');
-        await hub.status;
-        hubUp = false;
-        await sleep(10000);
+        await hub.down({signal: 'SIGKILL'});
+        await sleep(10000);   // the computer away for ten seconds, which is what is checked
         await hubAgain();
         await page.waitForFunction(u => { try { return (JSON.parse(localStorage.getItem('parseh_kept') || '{}')[location.pathname] || {}).media.includes(u); } catch (e) { return false; } },
                                    BIG_URL, {timeout: 300000, polling: 1000});
@@ -4533,11 +4473,10 @@ async function partApp() {
   }, null, {timeout: 180000})), 'the install page, which asks him to stay until the app is ready, says when it is');
   await shot(page, 'install');
   // ---- c) the server away
-  hub.kill('SIGTERM');
-  await hub.status;
-  hubUp = false;
+  await hub.down();
   await page.goto(B + '/m/books/').catch(() => {});
-  await sleep(600);
+  const drawn = () => came(onPage(page, () => !!document.querySelector('h1'), null, 'a page with its heading', {ms: 10000}));
+  await drawn();   // the browser's own error page has none: the check below says so
   // THE USUAL PAGE, NOT AN APOLOGY (the owner's 2, 2026-09-23).  The shelf is
   // part of the way in and is installed with the app, so with the computer
   // stopped it opens from the phone's own copy -- where, before, the app put
@@ -4551,7 +4490,7 @@ async function partApp() {
   // and a page that is neither kept nor part of the way in is what /m/offline/
   // is left for
   await page.goto(B + '/books/persian/mini-fa/reader/').catch(() => {});
-  await sleep(600);
+  await drawn();
   eq(await page.evaluate(() => document.querySelector('h1') &&
                                document.querySelector('h1').textContent)
        .catch(() => 'the browser\'s own error page'),
@@ -4589,29 +4528,10 @@ async function partUpdate() {
   const CHANGED = ['parseh.js', 'mobileplayer.js'];
   const PJS = '/lib/parseh.js', MPJ = '/lib/mobileplayer.js';
   async function hubAs(version) {
-    if (hubUp) { hub.kill('SIGTERM'); await hub.status; hubUp = false; }
-    hub = new Deno.Command(PY, {args: ['tests/mobile_harness.py', 'serve', WORK, String(port)], cwd: root,
-                                env: version ? {PARSEH_TEST_VERSION: version} : {},
-                                stdout: 'piped', stderr: 'piped'}).spawn();
-    hubUp = true;
-    for (const st of [hub.stdout, hub.stderr])
-      (async () => { for await (const c of st.pipeThrough(new TextDecoderStream())) log.push(c); })();
-    for (const t = Date.now();;) {
-      try { const r = await fetch(B + '/'); await r.body?.cancel(); if (r.ok) break; } catch (_) {}
-      if (Date.now() - t > 60000) throw Error('the hub did not start:\n' + log.join('').slice(-2000));
-      await sleep(250);
-    }
+    if (!hub.isDown()) await hub.down();
+    await hub.up({env: version ? {PARSEH_TEST_VERSION: version} : {}});
   }
-  async function hubDown() {
-    if (!hubUp) return;
-    hub.kill('SIGTERM');
-    await hub.status;
-    hubUp = false;
-    for (let i = 0; i < 40; i++) {
-      try { const r = await fetch(B + '/', {cache: 'no-store'}); await r.body?.cancel(); await sleep(250); }
-      catch (_) { break; }
-    }
-  }
+  const hubDown = async () => { if (!hub.isDown()) await hub.down(); };
   // what the hub says it is, twice: in its Server header, and in its worker
   const says = async () => {
     const r = await fetch(B + '/sw.js');
@@ -4663,7 +4583,7 @@ async function partUpdate() {
                                null, {timeout: 15000});
     if (await page.$('.kp-room')) await page.locator('.kp-go').click();
   }
-  const kept = (page, id) => until(page, id => {
+  const kept = (page, id) => inPage(page, id => {
     try {
       const b = document.querySelector('.kp-keep');
       return !!JSON.parse(localStorage.getItem('parseh_kept') || '{}')[id] && !!b && !b.disabled;
@@ -4768,7 +4688,7 @@ async function partUpdate() {
     await open(page, BOOK);
     // A FIRST INSTALL IS NOT AN UPDATE: the phone writes down which release
     // it met, and says nothing
-    const first = await until(page, () => localStorage.getItem('parseh_release'), null, 30000);
+    const first = await inPage(page, () => localStorage.getItem('parseh_release'), null, 30000);
     eq([first, (await tab(page)).said],
        [was.release + (was.build ? '+' + was.build : ''), []],
        'installing the app, the phone notes the release it met and announces nothing');
@@ -4849,7 +4769,7 @@ async function partUpdate() {
       // finds the computer (lib/keep.js, releaseCheck), and Chromium holds an
       // update back until a minute after the last one it made (driven: the
       // same ask on a registration a minute old installed in 0.3 s)
-      const told = await until(page, () => {
+      const told = await inPage(page, () => {
         try {
           return JSON.parse(sessionStorage.getItem('__said') || '[]')
             .find(s => /^Parseh (was updated|went back)/.test(s)) || null;
@@ -4884,14 +4804,14 @@ async function partUpdate() {
 
       // ---- e) RENEW MENDS THE SHARED COPY ON THIS VERY VISIT -- every copy
       // of it, the way in's as well as the one kept for the book
-      const mended = await until(page, async ([url, mark]) => {
+      const mended = await inPage(page, async ([url, mark]) => {
         const r = await (await caches.open('parseh-shared')).match(url, {ignoreVary: true});
         return r && (await r.clone().text()).includes(mark) ? true : null;
       }, [PJS, MARK], 60000);
       const pjsNow = await copy(page, PJS);
       eq([mended, pjsNow.sum, pjsNow.kept], [true, neu.pjs, neu.pjs],
          'the reader\'s visit brought the new parseh.js into parseh-shared, its digest written on it');
-      const shellPjs = await until(page, async ([url, mark]) => {
+      const shellPjs = await inPage(page, async ([url, mark]) => {
         const r = await (await caches.open('parseh-shell-1')).match(url, {ignoreVary: true});
         return r && (await r.clone().text()).includes(mark) ? true : null;
       }, [PJS, MARK], 30000);
@@ -4913,13 +4833,13 @@ async function partUpdate() {
                                                               headers: head}));
       }, [PJS, old.pjs]);
       await sheet(page);
-      const check = await looked(page);
+      const seen = await looked(page);
       await shot(page, 'update-keep-check');
-      assert(/^Looked at file by file: what is ticked is whole on this phone\. 2 of its files were updated on the computer since they were kept/.test(check.line) &&
-             check.torn === 0 && !/no longer whole/.test(check.line),
+      assert(/^Looked at file by file: what is ticked is whole on this phone\. 2 of its files were updated on the computer since they were kept/.test(seen.line) &&
+             seen.torn === 0 && !/no longer whole/.test(seen.line),
              'the keep check calls the two scripts Parseh changed "updated", and not one file ' +
-             '"no longer whole": ' + JSON.stringify(check.line));
-      eq(check.sum, 'Nothing to change: what is ticked is whole on this phone.',
+             '"no longer whole": ' + JSON.stringify(seen.line));
+      eq(seen.sum, 'Nothing to change: what is ticked is whole on this phone.',
          'and Save would fetch nothing for them');
       await page.locator('.kp-no').click();
       const pjsRec = await copy(page, PJS), mpjRec = await copy(page, MPJ);
@@ -4947,7 +4867,7 @@ async function partUpdate() {
       assert(/^One file kept here is no longer whole\./.test(bad.line) && !/updated/.test(bad.line),
              'the keep check catches it, among the files an update changed: ' + JSON.stringify(bad.line));
       await press(page);
-      const fixed = await until(page, async ([url, mark]) => {
+      const fixed = await inPage(page, async ([url, mark]) => {
         const r = await (await caches.open('parseh-shared')).match(url, {ignoreVary: true});
         return r && (await r.clone().text()).includes(mark) ? true : null;
       }, [MPJ, MARK], 120000);
@@ -4959,7 +4879,7 @@ async function partUpdate() {
       // ---- h) SAID ONCE: the next page opened knows it was said
       await page.goto(B + VID);
       await page.waitForFunction(() => document.querySelectorAll('#segs .seg').length > 0, null, {timeout: 30000});
-      await sleep(3000);
+      await sleep(3000);   // THE THING HELD: the next page opened says nothing
       eq([await page.evaluate(() => window.__said.filter(s => /Parseh (was updated|went back)/.test(s))),
           (await tab(page)).said.length, await page.evaluate(() => localStorage.getItem('parseh_release'))],
          [[], 1, NEXT], 'the next page opened says nothing: the phone has written down that it was said');
@@ -4968,6 +4888,28 @@ async function partUpdate() {
       assert(vid.torn === 0 && !/no longer whole/.test(vid.line),
              'and the video\'s keep check finds nothing broken either: ' + JSON.stringify(vid.line));
       await page.locator('.kp-no').click();
+
+      // ---- h2) A KEPT VIDEO AND A KEPT BOOK OPENED WITH THE COMPUTER SILENT (it takes the call and answers nothing: an
+      // unreachable computer, not a switched-off one).  Every script and sheet comes from the phone's copy: one that is
+      // not kept (lib/names-reader.js, a0.8.7: 30 s) holds the page for the worker's whole patience
+      for (const [name, where] of [['video', VID], ['book', BOOK]]) {
+        await page.goto(B + where, {timeout: 30000});
+        await atRest(page, `the kept ${name} drawn`, 1000);
+        const open = new Map(), t0 = Date.now();
+        const put = r => open.set(r, r.resourceType() + ' ' + r.url()), cut = r => open.delete(r);
+        page.on('request', put); page.on('requestfinished', cut); page.on('requestfailed', cut);
+        hub.pause();
+        try {
+          const came1 = await came(page.reload({timeout: 60000}));
+          const took = (Date.now() - t0) / 1000, left = [...open.values()].filter(x => /^(script|stylesheet)/.test(x));
+          assert(came1 && took < 15 && !left.length, `the computer silent, the kept ${name} finishes loading from the phone (${took.toFixed(1)} s), ` +
+                 'no script or sheet waited for: ' + JSON.stringify(left));
+        } finally {
+          hub.resume();
+          page.off('request', put); page.off('requestfinished', cut); page.off('requestfailed', cut);
+        }
+        await until(async () => { const r = await fetch(B + '/'); await r.body?.cancel(); return r.ok; }, 'the computer answering again', {ms: 30000});
+      }
 
       // ---- i) THE KEPT THINGS STILL OPEN WITH THE COMPUTER AWAY
       await hubDown();
@@ -5008,11 +4950,9 @@ try {
   if (PARTS.includes('update')) await partUpdate();
 } finally {
   await browser.close();
-  if (hubUp) { hub.kill('SIGTERM'); await hub.status; }
-  await Deno.remove(WORK, {recursive: true}).catch(() => {});
+  await hub.stop();
 }
-if (errors.length) { console.log('\npage errors:\n  ' + errors.join('\n  ')); Deno.exit(1); }
-console.log(`\n${passed} passed`);
+if (errors.length) failed('no page threw: ' + errors.join(' | '));
 
 // AND THE OTHER WAY, AS ON THE IPAD: the keeping parts again, in a browser with
 // no background download at all.  Its own run -- a fresh toolbox and a fresh
@@ -5026,5 +4966,6 @@ if (!Deno.env.get('MOBILE_KEEP_WAY') && AGAIN.length) {
   const child = await new Deno.Command(Deno.execPath(), {
     args: ['run', '--allow-all', import.meta.url], cwd: root, env,
     stdout: 'inherit', stderr: 'inherit'}).output();
-  if (!child.success) Deno.exit(1);
+  if (!child.success) failed('the same keeping, the iPad\'s way (its own lines are above)');
 }
+done();
