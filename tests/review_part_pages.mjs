@@ -63,7 +63,8 @@ async function page(t, w = 1280, h = 900, app = false) {
   if (app) await ctx.addCookies([{name: 'parseh_app_key', value: 'glossjob-test-key-0123456789abcdefghij', url: A}]);
   const p = await ctx.newPage();
   p.on('pageerror', e => errs.push(`${t}: ${e.message}`));
-  p.on('dialog', d => d.dismiss());
+  // every question refused but the removal's own, which the suite presses on purpose (refused, the folder stayed)
+  p.on('dialog', d => /^Remove the folder and the answers/.test(d.message()) ? d.accept() : d.dismiss());
   p.on('load', () => p.evaluate(x => { try { localStorage.setItem('parseh_theme', x); if (window.ParsehPrefs) ParsehPrefs.themeChanged(x);
     if (window.Parseh && Parseh.theme) Parseh.theme.apply(); } catch (_e) {} }, t).catch(() => {}));
   return p;
