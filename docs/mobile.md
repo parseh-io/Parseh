@@ -368,8 +368,8 @@ mobile mode:
   it, the element having been started by one; the sheet's `narrGoOn` takes the
   same risk), and ⏸ may be drawn as a coloured emoji on Android
   (`lib/narrctl.js`, the owner's report of 2026-09-23) -- `HP_LABEL` is the one
-  place to change. Not driven headless: both are on the owner's Parseh-test
-  checklist.
+  place to change. Not driven headless, and no step of a release
+  looks at either.
 * **The speed is a chip**, saying 1.5×, and a tap opens the row: 0.5 · 0.6 ·
   0.75 · 0.9 · 1 · 1.1 · 1.25 · 1.5 · 1.75 · 2 — the reader's own menu, with
   the two speeds the owner asked for added to it. The chip *is* that menu: it

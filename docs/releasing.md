@@ -43,7 +43,7 @@ it is only ever a tag's name.
   2. [The version](#2-the-version)
   3. [The guide, compiled](#3-the-guide-compiled)
   4. [The rehearsal's commit, and its build](#4-the-rehearsals-commit-and-its-build)
-  5. [The rehearsal, on Parseh-test](#5-the-rehearsal-on-parseh-test)
+  5. [No longer done: the rehearsal on Parseh-test](#5-no-longer-done-the-rehearsal-on-parseh-test)
   6. [The rehearsal, on GitHub](#6-the-rehearsal-on-github)
   7. [The day, and the release commit](#7-the-day-and-the-release-commit)
   8. [Tag and push: GitHub's draft](#8-tag-and-push-githubs-draft)
@@ -72,9 +72,11 @@ A step a machine enforces is a step nobody can forget. These are enforced:
 
 **Not enforced — this page is the only guard:** that the suites were run
 and are no redder than the baseline (GitHub runs none: they need a browser
-and the whole toolchain, which are on your computer); the rehearsals; the
-publishing; the guide's run on GitHub Pages, launched by you (8.4);
-Parseh-mine's update from GitHub; everything under *Afterwards*.
+and the whole toolchain, which are on your computer); the rehearsal on
+GitHub (step 6); the publishing; the guide's run on GitHub Pages, launched by you (8.4);
+Parseh-mine's update from GitHub; everything under *Afterwards*. **And not
+looked at by anybody before publishing:** a real install of the previous
+release updated to this one (step 5).
 
 ## Before you start
 
@@ -114,27 +116,17 @@ Parseh-mine's update from GitHub; everything under *Afterwards*.
   mkdir -p ~/.cache/parseh-tests-tmp && export TMPDIR=~/.cache/parseh-tests-tmp
   ```
 
-- **Two installs of Parseh besides the checkout**, each made from a release's
-  zip, never a git checkout. This page calls them by the names the owner
-  keeps them under, as folders beside the checkout:
-  - **Parseh-test** — where the update is **rehearsed** before anything is
-    published: it runs the previous release, holds things to lose, and is
-    updated with the zip you built. It answers on its own port, **7655**,
-    so it can run beside the other. Nothing in it matters; it is there to be
-    broken.
-  - **Parseh-mine** — the Parseh actually used, with the real books, decks
-    and dictionaries, answering on **7654**. It is **never updated by hand,
-    never from a file you built and never from a draft**: once the release is
-    PUBLISHED, it updates from GitHub itself, through **Settings → Updating
-    Parseh → Check now → Download**, exactly as every other person's does
-    (the owner, 2026-09-25). What goes wrong there would have gone wrong for
-    everybody, so it is checked the day of publishing, before anybody else
-    has had time to update.
-  - **Never serve Parseh-test on 7654.** Each install makes its own
-    certificate authority in its own `.tls/`, and the browsers you use have
-    accepted Parseh-mine's for `localhost:7654`: a Parseh-test answering
-    there would present another certificate to them. Parseh-test is always
-    started with `./serve.sh 7655`.
+- **The owner's own install, Parseh-mine**, besides the checkout: the Parseh
+  actually used, with the real books, decks and dictionaries, answering on
+  **7654**, made from a release's zip and never a git checkout. It is **never
+  updated by hand, never from a file you built and never from a draft**: once
+  the release is PUBLISHED, it updates from GitHub itself, through **Settings →
+  Updating Parseh → Check now → Download**, exactly as every other person's does
+  (the owner, 2026-09-25). What goes wrong there would have gone wrong for
+  everybody, so it is checked the day of publishing, before anybody else
+  has had time to update.
+- **Ports 7654 and 7655 are the owner's**: no test and no lane serves
+  anything on either.
 - **No phone, no tablet.** Nothing here needs one. The promise a phone
   depends on (the app takes the new version, says so in a line, and keeps
   everything it kept) is held by `tests/mobile_pages.mjs`, whose `update`
@@ -440,7 +432,7 @@ else.
 branch comes to `main`. If `main` then holds exactly the commit that was run, that run *is* this step: keep its records
 and go on to 2. If commits came after it, run again only the modules and suites those commits reach, and say in the
 hand-over which were not run again (a narrow fix found in a rehearsal is the same: its own, a new rehearsal's name,
-and on to 5). Only a run that was itself whole and green counts: one with a red mended afterwards begins again at 3.
+and on to 6). Only a run that was itself whole and green counts: one with a red mended afterwards begins again at 3.
 
 ### 2. The version
 
@@ -526,179 +518,22 @@ A release is built from a commit, never from the working tree.
    python3 lib/release.py check <version>-rc1 --ref HEAD; python3 lib/release.py guide --ref HEAD
    ```
 
-A fault found in steps 5 and 6 costs nothing: mend it, commit, and rehearse
+A fault found in step 6 costs nothing: mend it, commit, and rehearse
 again from step 3 under the next name, `<version>-rc2`.
 
-### 5. The rehearsal, on Parseh-test
+### 5. No longer done: the rehearsal on Parseh-test
 
-Start Parseh-test, from its own folder, **always on port 7655**:
+Until a0.8.6 the update was rehearsed here by hand, on a second install
+called Parseh-test. The owner ended that on 2026-12-27, and nothing done by
+hand replaces it: go on to step 6. The rehearsal's build (step 4) and the
+rehearsal on GitHub (step 6) stay. The step keeps its number, so that the
+steps after it keep theirs.
 
-```bash
-./serve.sh 7655
-```
-
-Parseh-test is ALWAYS served on 7655, never on 7654, so that it cannot
-damage the Parseh-mine installation: Parseh-mine answers on 7654, and the
-browsers you use have accepted ITS certificate (from its own `.tls/`) for
-that address; another install there would present them another one.
-
-Your own steps, by hand, in the browser, at `http://localhost:7655/` —
-never scripted. The point is to go through what somebody updating will go
-through, and to prove that what is theirs survives it.
-
-1. **Parseh-test runs `<previous>`, as released.** The hub's foot says
-   which version it is. If it is anything else, put `<previous>` back:
-   download `parseh-<previous>.zip` from its page on
-   [GitHub's releases](https://github.com/parseh-io/Parseh/releases),
-   then **Settings → Updating Parseh → A zip of your own**, choose it, and
-   press the button (**Go back to…** or **Install … again**).
-2. **It has something to lose**, and something new since last time:
-   - a book **with its narration** — from Parseh-mine, its reader's download
-     *all of it*, then **Bring a book back** on Parseh-test's books;
-   - a video, the same way (**⤓** in the player, **Bring a video back**);
-   - an exercise deck **with answers in its schedule** — answer two or three
-     exercises now, so that some are new;
-   - a dictionary — **Settings → Reading help**, the Persian dictionary is
-     21 MB;
-   - a changed setting — the theme, and the port (7655) on
-     **Settings → Network**;
-   - a LaTeX theme of your own on **Settings → LaTeX drawings**, a document
-     with a `::::latex` block drawn with it, and one TeX package got there
-     into `texmf/` (from a0.4.0 on). A theme's packages beyond the base are
-     Parseh's own even where the computer's TeX has them all, so the
-     *chemistry* theme's are always there to get: press **Get it** on
-     `chemgreek` (7 kB), a few seconds, and draw with a theme that ticks
-     `mhchem` only once `mhchem` is got too. (The main repository is a year ahead of a
-     distribution's TeX Live, and tlmgr refuses it; Parseh then falls back,
-     by itself, to the archive of the installed TeX Live's own year.)
-   - speech to text — the program and `large-v3-turbo` on **Settings →
-     Speech to text** (from a0.4.1 on; a 1.7 GB download, a minute or two).
-     **a0.4.1 only:** Parseh-test runs a0.4.0 at step 1, which has no such page,
-     so this one is done at the end of step 5, on the rehearsal, once that
-     step's comparison has passed. Step 6's fingerprint, taken fresh, then holds
-     `stt/`, and steps 6 and 7 prove that going back and going forward leave it.
-     From a0.4.2 on it can be installed here, at the start, with the rest.
-3. **Fingerprint what is yours**, in Parseh-test's folder (the readers, the
-   library page and the phone's checksums are left out: an update rebuilds
-   the first two and the server rewrites the others as it pleases):
-
-   `stt/` is gigabytes once speech to text is installed: allow a minute for its
-   line. Nothing may be in `stt/tmp/`: a transcription that is running holds
-   audio there.
-
-   ```bash
-   find books youtube/videos youtube/anki markdown/library exercises clips dict corpus mt components texmf stt config .tls -type f -not -path '*/reader/*' -not -name index.html -not -name .reader-key -not -name digests.json -not -name wheres.json -not -name updates.json -print0 2>/dev/null | sort -z | xargs -0 sha256sum > ../parseh-test-before.txt
-   ```
-
-4. **Update to the rehearsal.** **Settings → Updating Parseh → A zip of
-   your own**, choose `dist/parseh-<version>-rc1.zip` from the checkout.
-   Before pressing anything, read **Ready to install**:
-   - it says **↑ newer**, `<previous>` → `<version>-rc1`;
-   - *Changed by hand since they were installed* lists nothing — the guide's
-     compiled pages are listed apart, and are expected;
-   - the environment line says what it will add, if `environment.yml`
-     changed, and nothing otherwise (a0.4.1 leaves `environment.yml` alone:
-     speech to text is installed by its own page into `stt/`, and is in no
-     environment);
-   - no *What may not survive going back* (that is only for going back).
-
-   Press **Update to <version>-rc1**, then **Yes**. The page shows each
-   step and comes back by itself.
-5. **Check what survived.** **The last update** stands at the top and says
-   what was written and deleted. **Settings → Updating Parseh** says
-   `<version>-rc1`; the hub's foot says `<version>` (it reads `VERSION`,
-   which never says `-rc`). Then:
-   - the fingerprint again, and compare — **no line may differ**:
-
-     ```bash
-     find books youtube/videos youtube/anki markdown/library exercises clips dict corpus mt components texmf stt config .tls -type f -not -path '*/reader/*' -not -name index.html -not -name .reader-key -not -name digests.json -not -name wheres.json -not -name updates.json -print0 2>/dev/null | sort -z | xargs -0 sha256sum > ../parseh-test-after.txt; diff ../parseh-test-before.txt ../parseh-test-after.txt && echo "all yours, untouched"
-     ```
-
-     **a0.4.0 only.** a0.3.3 has no `texmf/`, and a0.4.0 ships one, holding
-     a README, so that one line is *new*: `> … texmf/README.md`. It is the
-     release's own file, not yours, and it is the only line that may differ
-     — going back to a0.3.3 (step 6) takes it away again, and going forward
-     (step 7) brings it back. Anything else is a fault. (Checked on
-     2026-09-25 with the published a0.3.3 zip and this rehearsal's, on a
-     throwaway install: exactly that one line, each time.)
-
-   - the book opens and its narration plays in step;
-   - the deck opens, and the exercises you answered are not *new* any
-     more;
-   - a word looked up in the book answers from the dictionary;
-   - the theme is the one you set, and **Settings → Network** still says
-     port 7655 and lists every device you let in;
-   - the browser did not warn about the certificate again;
-   - the document's latex block shows its drawing, and **Settings → LaTeX
-     drawings** lists your theme and the package you got;
-   - **Settings → Speech to text**, a page a0.4.0 does not have, opens and says
-     **Not yet** of everything: it is the place the speech program and the
-     models are got, and Parseh-test has none yet. Press **Get it** on
-     **faster-whisper / large-v3-turbo** — it installs the program first, under
-     one bar — and wait for **Installed**. Then **Add a video** offers to
-     transcribe a short local film with it.
-
-     **a0.4.1 only.** a0.4.0 has no `stt/` and a0.4.1 ships none, so this step's
-     comparison has no `stt` line at all. What it installs now is what steps 6 and
-     7 keep an eye on: step 6's fingerprint holds it, and **going back to a0.4.0
-     leaves it as it is** (that version has no page to remove it), and so does
-     going forward again. After step 7, **Settings → Speech to text** still says
-     **Installed** for the program and the model — not *Built by an older
-     Parseh* — and the short film still transcribes.
-6. **Go back.** Take the fingerprint again first, into
-   `../parseh-test-before.txt` as in 5.3 — opening the book moved its
-   reading place in `config/prefs.json`. Then choose
-   `parseh-<previous>.zip` the same way: the page says
-   **↓ older — going back**, and the button **Go back to <previous>**. If
-   this version raised a data format, it also says *What may not survive
-   going back*, names it, and keeps the button off until you tick *I
-   understand*: that is expected exactly when this version's changelog says
-   it changed how something is stored, and a fault otherwise (a0.4.0 raised
-   the documents, the decks, the bundles and the shelves: going back to
-   a0.3.3 says so; speech to text adds no data-format row, so it never causes
-   that box, and going back to a0.4.0 leaves `stt/` exactly as it is). Go back, and
-   compare the fingerprint as in 5.5, before opening anything: no line may
-   differ.
-7. **Forward again, then the same version twice.** Choose
-   `dist/parseh-<version>-rc1.zip` (↑ newer), update, and compare the
-   fingerprint; then choose it once more: the page says **= the same
-   version** and **Install <version>-rc1 again**, which is accepted, not
-   refused as up to date. Install it, and compare a last time.
-
-8. **Sync, with a second install.** Sync needs two installs, and Parseh-test
-   is paired with a **temporary** one, never with Parseh-mine on 7654 unless
-   you choose to. Unzip `dist/parseh-<version>-rc1.zip` into a new folder
-   beside it, `../parseh-sync-try` (a fresh folder: a copy of Parseh-test's
-   would carry its identity, and pairing the two is refused), and start it
-   there with `./serve.sh 7656`. Then, in the browser:
-
-   - **Pair.** On Parseh-test, **Settings → Devices → Show a code**; at
-     `http://localhost:7656/settings/devices/`, type the code and the
-     address `127.0.0.1:7655`, and **Pair**. Each lists the other under
-     **Paired devices**, by its name, as *a computer · answers now*.
-   - **A document changed on one arrives on the other.** Write a short
-     document in the studio on 7656, press **Sync now**, and open it on
-     Parseh-test. Change a line there, sync, and see the line on 7656.
-   - **A choice.** Change the same line differently on both, then sync.
-     **Questions waiting** shows it on both; answer on one (**Keep this
-     computer's**): the other is answered too, the version thrown away is
-     under **Diff files**, and the document reads the same on both.
-   - **A deletion asked.** Delete the document on 7656 and sync. Parseh-test
-     asks before deleting it; delete it there too.
-   - **A job**, if this version lends jobs: turn on **Accept jobs from paired
-     devices** on 7656 and **Send heavy jobs to paired computers** on
-     Parseh-test, start a job Parseh-test offers to lend, and see it listed
-     under **Jobs** with who took it, and its result arrive through sync.
-     Turn both switches off again.
-   - **Remove.** On Parseh-test, **Remove** the temporary install: the page
-     says it was told. On 7656 its row says Parseh-test removed this
-     computer; press **Remove it here too**.
-
-   Stop the temporary install (Ctrl+C) and delete `../parseh-sync-try`.
-   Anything else than the above is a fault, as in 5.5.
-
-Parseh-test is left on `<version>-rc1`: the release itself will be ↑ newer
-to it.
+What nobody looks at before publishing, since then: a real install of
+`<previous>` taken to this version and back through its pages, and what it
+holds used afterwards. `tests/test_updater.py` holds the updater's rules on
+small made-up releases; the first real install to take the version is
+Parseh-mine, once it is published (step 11).
 
 ### 6. The rehearsal, on GitHub
 
@@ -913,8 +748,13 @@ the first to take it.
    copy.)
 2. **Download**: the zip GitHub built comes down and is checked against the
    `.sha256` published beside it.
-3. Read **Ready to install** as in step 5.4: ↑ newer, nothing changed by
-   hand but the guide's compiled pages, the environment line.
+3. Before pressing anything, read **Ready to install**:
+   - it says **↑ newer**, `<previous>` → `<version>`;
+   - *Changed by hand since they were installed* lists nothing — the guide's
+     compiled pages are listed apart, and are expected;
+   - the environment line says what it will add, if `environment.yml`
+     changed, and nothing otherwise;
+   - no *What may not survive going back* (that is only for going back).
 4. **Update to <version>**, **Yes**, and wait for the page to come back.
 5. Then use it for a few minutes as on any day: a book and its narration, a
    video, a deck, a word looked up, the page you last worked on. The hub's
@@ -929,13 +769,7 @@ releases, **Go back to <previous>**).
 ### 12. Afterwards
 
 1. **The public road, once more.** On Parseh-mine, **Check now** now says
-   *the version this Parseh already is*. On Parseh-test, go back to
-   `<previous>` with its zip, then **Check now**, **Download** and **Update
-   to <version>**: the whole road a user takes, checksum included, from the
-   other direction. (Parseh-test then runs `<version>`, ready for the next
-   rehearsal.) On a version that moved the project, Parseh-test runs the
-   previous release, which asks the OLD address: it is the same proof as
-   step 11's, made on a copy.
+   *the version this Parseh already is*.
 2. **The releases page, signed out** (a private window): the release is
    there, with the zip and its `.sha256`, and no rehearsal.
 3. **The guide is current** — the run you launched in step 8.4. GitHub,
@@ -978,8 +812,8 @@ releases, **Go back to <previous>**).
 
    `python3 -m unittest tests/test_version.py tests/test_html_guide.py`
    must be `OK`. Commit, push.
-8. **Clear up**: `dist/` (ignored by git, and made again at will), the two
-   fingerprints `../parseh-test-*.txt`, and the downloads.
+8. **Clear up**: `dist/` (ignored by git, and made again at will) and the
+   downloads.
 9. **An announcement**, if this version is one to announce, is a piece of
    work of its own, not a step of this list.
 
@@ -1081,7 +915,7 @@ the next name, `<version>-rc2`, from step 3.
 commit. The workflow runs again and its draft replaces the old one.
 
 1. Mend it on `main`, commit, build (step 7.4) and, if the mend is more
-   than a word of the notes, rehearse it (steps 5 and 6, the next `-rcN`).
+   than a word of the notes, rehearse it (step 6, the next `-rcN`).
 2. Move the tag, and push it over the old one:
 
    ```bash
@@ -1169,24 +1003,11 @@ install, saying to install afresh from a release. So, that once:
 
 - **The baseline** is the table above, taken on the a0.3.2 tree itself;
   there is no earlier tag to take it on.
-- **Parseh-test** is made fresh from the rehearsal's local build —
-  unpacked from `dist/parseh-<version>-rc1.zip` into a new folder,
-  installed with its installer, started with `./serve.sh 7655` (then the
-  port set to 7655 on **Settings → Network**). With no previous release to
-  come from or go back to, 5.1 is that fresh install, and 5.4 to 5.7 go up
-  to a throwaway *next* version built in a scratch clone and back down
-  again (to `dist/parseh-<version>-rc1.zip`):
-
-  ```bash
-  git clone -q . ../parseh-next && cd ../parseh-next && echo <next> > VERSION && git commit -qam "throwaway <next>" && python3 lib/release.py build --out ../parseh-next-dist; cd -
-  ```
-
-  That clone is never pushed; delete `../parseh-next` and
-  `../parseh-next-dist` after the rehearsal.
+- **The update** was rehearsed on a second install, Parseh-test, made fresh
+  from the rehearsal's local build. That rehearsal is no longer done
+  (step 5).
 - **Parseh-mine** is moved into a fresh install made from the PUBLISHED
   release's zip, downloaded from its page on GitHub's releases, by hand, as
   the guide's *Updating Parseh → Moving into a fresh install, once*
   describes, in place of step 11's update — then checked as step 11.5 says.
   From the next release on it updates from GitHub like everybody's.
-- **12.1's second half** (going back to `<previous>`, then the public road)
-  waits for the second release.
