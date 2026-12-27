@@ -28,8 +28,13 @@ class Asked(unittest.TestCase):
             self.addCleanup(p.stop)
 
     def answer(self, **kw):
-        """The computer's side: the job ends 0.1 s after it is asked."""
+        """The computer's side: the job ends 0.1 s after it is asked, however long the asking takes."""
+        had = len(self.doc["asked"])
+
         def end():
+            until = time.monotonic() + 20
+            while len(self.doc["asked"]) <= had and time.monotonic() < until:
+                time.sleep(0.01)
             time.sleep(0.1)
             for r in self.doc["asked"].values():
                 r.update(kw)

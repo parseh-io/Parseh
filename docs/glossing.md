@@ -1936,7 +1936,10 @@ language and gloss from `video.json`); they answer `{ok, choices, ms}`, and an e
 chooser fails.  A device in the app mode has no analyzer and no models to read a sentence with: `glosspage.ask` asks a
 paired computer that accepts jobs (the quick job `choose`, docs/sync.md) and waits for it inside the page's request,
 30 s at most; with none, `choices` is empty and `why` says so in words.  The Vocabulary list, which offers a button, first asks
-the door `{can: true}` (`glosspage.can`): a device never offers what it cannot get done.  The pages ask AFTER the bare look-up is drawn and
+the door `{can: true}` (`glosspage.can`): a device never offers what it cannot get done.  A cloud or a sheet on a
+device asks the same as its page opens, and where a computer can, `ParsehChoice.wait` says at once "Asking your computer…"
+in a place kept at the top for the answer: what does not fit is behind "show the other …", and nothing under it moves
+when the answer lands.  The pages ask AFTER the bare look-up is drawn and
 add the block above it: the dictionary cloud of books and videos ("what Parseh chose in this sentence", a button "copy
 the vocabulary line"), the chunk editors' sources column ("→ vocabulary" and "meaning →"), and the Vocabulary list
 ("what Parseh chose here", on a press, per word).  A word nothing chose (no meaning, or evidence `chose: none`; the

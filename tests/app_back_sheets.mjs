@@ -125,12 +125,18 @@ await Promise.all([
     const covered = () => p.evaluate(s => { const pill = document.querySelector('#parseh-activity .pa-pill').getBoundingClientRect(), pj = document.querySelector('.pj-panel'), bar = document.querySelector('.dk-bar').getBoundingClientRect(),
         box = document.querySelector(s).getBoundingClientRect(), hit = (a, b) => a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom;
       return {pill: hit(pill, box), bar: hit(pill, bar), panel: !!pj && hit(pj.getBoundingClientRect(), box), tall: box.height > 200}; }, sel);
-    await p.evaluate(() => ParsehPage.setInsets({top: 30, bottom: 24}));
+    await p.evaluate(() => { ParsehPage.setInsets({top: 30, bottom: 24}); window.dispatchEvent(new Event('resize')); });   // the reader measures its bar at a resize
     const none = {pill: false, bar: false, panel: false, tall: true};
     await until(async () => JSON.stringify(await covered()) === JSON.stringify(none), k + ': the pill is over neither the sheet nor the bar');
     await p.route('**/x-job', r => r.fulfill({status: 409, json: {ok: false, error: 'This device glosses nothing itself.', jobs: {kind: 'gloss', send: [{id: 'p', name: 'Study computer', can: true}]}}}));
     await p.evaluate(() => { ParsehJobs.fetch('/x-job', {method: 'POST', body: '{}'}); }); await p.waitForSelector('.pj-panel');
     await until(async () => JSON.stringify(await covered()) === JSON.stringify(none), k + ': and with a job\'s panel up, neither is');
+    if (k === 'book') {
+      const dim = on => p.evaluate(async on => { document.body.classList.toggle('barhidden', on); await new Promise(r => setTimeout(r, 400)); const b = document.querySelector('#rgback').getBoundingClientRect(), bar = document.querySelector('body > header').getBoundingClientRect();
+        return {top: Math.round(b.top), bar: Math.round(bar.height), over: document.elementFromPoint(innerWidth / 2, 5) === document.querySelector('#rgback')}; }, on);
+      const away = await dim(true); check(away.top === 0 && away.over, 'the bar away, the dim behind the sheet reaches the top of the screen');
+      const there = await dim(false); check(there.top === there.bar && !there.over, 'the bar there, it starts under it: ' + JSON.stringify(there));
+    }
     const over = await p.evaluate(async () => { document.querySelector('#rgclose').click(); const pj = document.querySelector('.pj-panel'), pill = document.querySelector('#parseh-activity');
       await new Promise(r => setTimeout(r, 700)); pj.style.width = '148px'; pj.style.left = '16px'; await new Promise(r => setTimeout(r, 700)); const narrow = pill.getBoundingClientRect().bottom > pj.getBoundingClientRect().top; pj.style.width = '330px'; pj.style.minHeight = '190px'; await new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)));
       return {narrow, grown: pill.getBoundingClientRect().bottom > pj.getBoundingClientRect().top}; });

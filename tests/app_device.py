@@ -451,6 +451,11 @@ def serve_partner(tmp, port):
     syncexchange.op_blob = slow_blob
     syncexchange.OPS["sync.blob"] = slow_blob
 
+    # A DICTIONARY OF THE TREE'S OWN (tests/app_words_chose.mjs), where the suite laid one in it
+    if (tmp / "dict").is_dir():
+        import lookup
+        lookup.DICT_DIR = str(tmp / "dict")
+
     # THE SPEECH PROGRAM'S FOLDER (stt/), where a run gets the CTranslate2 program through this computer's own
     # Settings page (tests/app_words_after.mjs with WAFTER_REAL): a disposable folder the run names, never the
     # checkout's stt/ (the program quickmt runs on, got with its first model through this computer's Reading help

@@ -30,6 +30,7 @@ The rows a partner has ride `sync.have`'s answer ("builds", "drawings"); the
 files come through `sync.blob` by sha256 (local_file below serves them), so
 nothing here opens a connection of its own.  Standard library only.
 """
+import contextlib
 import json
 import os
 import secrets
@@ -200,7 +201,32 @@ def _INVALIDATE():
         _IDX["at"] = 0.0
 
 
+_QUIET = threading.local()              # .any while this thread's builds ask for nothing
+
+
+@contextlib.contextmanager
+def quiet():
+    """Many builds in a row ask for one sync, when the last is over, and not for one each (lib/readerpass.py).  This
+    thread's only: an edit's own build asks at once, as ever.  `any` in what it gives: something was built."""
+    said = _QUIET.said = {"any": False}
+    try:
+        yield said
+    finally:
+        _QUIET.said = None
+        if said["any"]:
+            _INVALIDATE()
+            _request_sync()
+
+
 def _request_sync():
+    said = getattr(_QUIET, "said", None)
+    if said is not None:
+        said["any"] = True
+        return
+    _ask_sync()
+
+
+def _ask_sync():
     try:
         import syncexchange
         if syncexchange._SCHED["thread"] is not None and syncexchange._SCHED["thread"].is_alive():

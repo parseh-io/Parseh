@@ -8,6 +8,9 @@
      b) paired: the Vocabulary of the book and of the video, and a Words tap, show what the computer chose; the
         exercise's own word stays closed;
      c) neither install keeps the sentence;
+     e) the wait (a sentence not read yet takes the computer some seconds): the sheet of the book and of the video and
+        the cloud of Words say at once that the computer is asked, and what stands under does not move when it answers;
+        the list's button is a finger's size; the vocabulary line puts its word first, whatever its letters;
      d) the computer stops accepting jobs with the list open: said, in words, where it was pressed.
 
      CHROME_BIN=… PARSEH_PYTHON=… deno run --allow-all tests/app_words_chose.mjs */
@@ -25,10 +28,20 @@ const TMP = await Deno.makeTempDir({prefix: 'parseh-app-chose-'});
 const MADE = JSON.parse((await py(['tests/vocab_harness.py', 'build', TMP])).trim().split('\n').pop());
 await Deno.mkdir(TMP + '/corpus', {recursive: true});
 await py(['tests/words_written_harness.py', 'pack', TMP + '/corpus/fa-en.words.db']);
+await Deno.mkdir(TMP + '/dict', {recursive: true});
+await py(['-c', `
+import sys
+sys.path.insert(0, 'tests')
+import paths; paths.put()
+from test_wordpack import make_dict
+make_dict(sys.argv[1], [(i, w, 'noun', s, f) for i, (w, s, f) in enumerate([
+    ('جا', 'place', ['جای']), ('دنیا', 'world', []), ('هیچ', 'nothing', []), ('خشک', 'dry', []), ('تر', 'wet', []),
+    ('ایران', 'Iran', []), ('مثل', 'like', []), ('سال', 'year', []), ('پنج', 'five', []), ('پس', 'then', []),
+    ('بودن', 'to be', ['است'])], 1)])`, TMP + '/dict/fa.db']);
 let dev = null;
 try {
   dev = await startDevice({tree: 'copy:' + TMP, partner: true, form: 'phone',
-                           partnerEnv: {SYNC_JOBS_FAKE: JSON.stringify({gloss: 0, caps_ttl: 1, timeout: 4})}});
+                           partnerEnv: {SYNC_JOBS_FAKE: JSON.stringify({gloss: 0, caps_ttl: 1, timeout: 4}), PARSEH_FAKE_CHOOSE_S: '1.5'}});
   await Deno.mkdir(dev.tree + '/corpus', {recursive: true});
   if (!await Deno.stat(dev.tree + '/corpus/fa-en.words.db').catch(() => null))
     await Deno.copyFile(TMP + '/corpus/fa-en.words.db', dev.tree + '/corpus/fa-en.words.db');
@@ -48,6 +61,10 @@ try {
     // the list draws itself again when the sounds of its words arrive: tapped once it stands still
     await still(() => p.evaluate(() => { const e = document.querySelector('.vocab-wrap .vr-pch'); e.__n = e.__n || Math.random(); return [e.__n, e.getBoundingClientRect().y]; }), `${what}: the list drawn`, {quiet: 1500, ms: 15000});
     if (meanwhile) await meanwhile();
+    else {
+      const h = await b.first().evaluate(e => e.getBoundingClientRect().height);
+      assert(h >= 44, `${what}, Vocabulary: "what Parseh chose here" is a finger's size (${h}px)`);
+    }
     // a row's word is its dictionary form: the stand-in, which knows no forms, has something for a word the chunk writes
     // as the list does, so the rows are pressed in turn until one says what was chosen, or why nothing could be asked
     const said = p.locator('.vocab-wrap').locator('.vr-pchoice .pch-eq, .vr-pchnone');
@@ -62,7 +79,7 @@ try {
     return t;
   };
   // a tap on a word of a Words exercise the exercise does not ask -> the cloud
-  const wordsTap = async () => {
+  const wordsTap = async (before = async () => {}) => {
     await dev.open('/words/fa-en/study');
     for (let n = 0; n < 8; n++) {
       await p.goto(new URL('/words/fa-en/study', p.url()).href);
@@ -70,11 +87,50 @@ try {
       const w = p.locator('#study-stage [data-wd-sentence] .wd-w:not([data-wd-asked])');
       if (!await w.count()) continue;
       const said = (await w.last().textContent()).trim();
+      await new Promise(r => setTimeout(r, 1000));
+      await before();
       await w.last().tap();
       await until(async () => !/Looking it up/.test(await p.locator('[data-wd-cloud]').textContent()), 'the cloud', {ms: 8000});
       return said;
     }
     throw Error('no exercise with a sentence to tap');
+  };
+
+  // every frame while the answer comes: is the computer said to be asked, is its answer there, where do the entries stand
+  const watch = (root, entry) => p.evaluate(([root, entry]) => {
+    const S = window.__seen = [];
+    (function f() {
+      if (window.__seen !== S) return;
+      const c = document.querySelector(root), e = c && c.querySelector(entry);
+      if (e) S.push({asking: /Asking your computer/.test(c.textContent), chosen: !!c.querySelector('.pch'), y: Math.round(e.getBoundingClientRect().top)});
+      requestAnimationFrame(f);
+    })();
+  }, [root, entry]);
+  const waited = async what => {
+    await until(() => p.evaluate(() => __seen.some(x => x.chosen)), what + ': the answer', {ms: 40000});
+    await new Promise(r => setTimeout(r, 400));
+    const s = await p.evaluate(() => { const S = __seen; window.__seen = null; return S; });
+    const before = s.filter(x => !x.chosen).pop(), after = s.filter(x => x.chosen);
+    assert(before && before.asking, what + ': while it waits it says that the computer is asked');
+    const moved = Math.max(...after.map(x => Math.abs(x.y - (before ? before.y : 1e6))));
+    assert(moved <= 1, `${what}: nothing under it moves when the answer lands (${moved}px)`);
+  };
+  // the dictionary's sheet of a phrase with no vocabulary line
+  const sheet = async (path, what, chunk) => {
+    await dev.open(path);
+    await until(() => p.evaluate(() => typeof DICT === 'undefined' || !!DICT.words), what + ': the dictionary', {ms: 15000});
+    await new Promise(r => setTimeout(r, 1500));
+    await p.evaluate(() => { if (typeof setHover === 'function') setHover(true); });      // a tap opens the book's cloud
+    const c = await chunk();
+    await c.evaluate(e => e.scrollIntoView({block: 'center'}));
+    await new Promise(r => setTimeout(r, 300));
+    await watch('.m-dsheet', '.ddict');
+    await c.tap();
+    const b = p.locator('#cloud .mkdict');
+    await until(async () => await b.isVisible() || await p.locator('.m-dsheet').count(), what + ': the cloud', {ms: 8000});
+    if (await b.isVisible()) await b.tap();
+    await waited(what);
+    eq(await p.evaluate(() => document.querySelector('.m-dsbody').scrollTop), 0, what + ': the phrase\'s own gloss, over the answer, is still in view');
   };
 
   // a) no computer
@@ -94,7 +150,28 @@ try {
     const t = await listed(path, what);
     assert(/^\[.+\]/.test(t), `${what}, Vocabulary: what the computer chose (${t})`);
   }
-  const word = await wordsTap();
+  // e) the wait
+  await sheet(MADE.multi_fa, 'book, the sheet', async () => {
+    const n = await p.evaluate(() => [...document.querySelectorAll('.p1 [data-c]')].map(e => +e.dataset.c).find(n => SRC[n] && SRC[n][1] && !SRC[n][4]));
+    return p.locator(`.p1 [data-c="${n}"]`).first();
+  });
+  await sheet(`/youtube/v/${MADE.fa_macro}/`, 'video, the sheet', async () => p.locator('.seg .fa .w').filter({hasText: 'است'}).first());
+  for (const [voc, first, last, dir] of [['تماس گرفتن tamās gereftan to call', 'تماس', 'call', 'rtl'], ['casa kaza house', 'casa', 'house', 'ltr']]) {
+    const x = await p.evaluate(([voc, first, last, dir]) => {
+      const b = ParsehChoice.block([{word: first, lemma: first, equivalent: last, voc, voc_shown: voc, alts: []}], {lang: 'fa', dir, copy: true, kind: 'video'});
+      document.body.appendChild(b);
+      const t = b.querySelector('.pch-voc code').firstChild, at = w => {
+        const r = document.createRange(); r.setStart(t, t.data.indexOf(w)); r.setEnd(t, t.data.indexOf(w) + w.length);
+        return r.getBoundingClientRect().left;
+      };
+      const out = [at(first), at(last)];
+      b.remove();
+      return out;
+    }, [voc, first, last, dir]);
+    assert(x[0] < x[1], `the vocabulary line of a ${dir} word: the word first (${x.map(Math.round)})`);
+  }
+  const word = await wordsTap(() => watch('[data-wd-cloud]', ':scope > :not(.pchoice)'));
+  await waited('Words, the cloud');
   const eqv = p.locator('[data-wd-cloud] [data-wd-chose] .pch-eq');
   await until(() => eqv.count(), 'Words: the computer\'s choice', {ms: 40000});
   assert((await eqv.textContent()).startsWith('[' + word), `Words: what the computer chose for ${word}`);

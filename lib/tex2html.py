@@ -56,10 +56,11 @@ LIB = os.path.dirname(os.path.realpath(__file__))
 sys.path.insert(0, LIB)
 import texparse as T                                           # noqa: E402
 import languages                                               # noqa: E402
+import readerfiles                                             # noqa: E402
 import reading                                                 # noqa: E402
 import structure                                               # noqa: E402
 import wordline                                                # noqa: E402
-import background                                              # noqa: E402  (a0.7.5 P2)
+import syncunits                                               # noqa: E402
 from timestamp import subkey                                   # noqa: E402
 from books import find_book, FONTS, ROOT, BOOKS_DIR            # noqa: E402
 
@@ -5212,15 +5213,23 @@ function dictFill(box, j) {
    Asked AFTER the bare look-up is drawn, never in its place: the chooser reads the whole sentence (a few tenths of
    a second the first time), and the entries are there meanwhile.  Drawn over them, where it has something to say;
    where it has nothing -- no word settled, a device, a page opened from a file -- the panel is as it was. */
+window.addEventListener('load', () => { if (window.ParsehChoice && ParsehChoice.can && /^https?:$/.test(location.protocol)) ParsehChoice.can('__choose', {}); });
 function choiceInto(box, j) {
   if (!window.ParsehChoice || !/^https?:$/.test(location.protocol) || !j || !j.text) return;
   const n = cloudC;
   // a chunk somebody has written a vocabulary line for has its gloss over the entry already (a phone's sheet):
   // what Parseh would choose is for the chunks nobody has glossed
   if (n >= 0 && SRC[n] && SRC[n][4]) return;
+  const head = 'what Parseh chose in this sentence';
+  const slot = ParsehChoice.wait && ParsehChoice.wait(box, '__choose', {}, {head, headClass: 'dhead'});
   ParsehChoice.ask('__choose', {text: j.text, sentence: j.sentence || ''}).then(cs => {
+    if (slot) {
+      slot.done(cs.length ? ParsehChoice.block(cs, {head, headClass: 'dhead', lang: LANG.code, dir: LANG.dir, copy: true,
+                                                    kind: 'book'}) : null, cs.why);
+      return;
+    }
     if (!cs.length || !box.isConnected || cloudC !== n || box.querySelector(':scope > .pchoice')) return;
-    const b = ParsehChoice.block(cs, {head: 'what Parseh chose in this sentence', headClass: 'dhead',
+    const b = ParsehChoice.block(cs, {head, headClass: 'dhead',
                                       lang: LANG.code, dir: LANG.dir, copy: true, kind: 'book'});
     if (!b) return;
     for (const x of box.querySelectorAll(':scope > .dnone')) x.remove();
@@ -11573,6 +11582,7 @@ def page(body, times, subs, audio_rel, meta, tocpanel, src, narr=(), paras=(),
 <html%s data-lang="%s"><head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
+__BY__
 <title>%s &mdash; Parseh</title>
 <link rel="stylesheet" href="__LIB__/parseh.css">
 <link rel="stylesheet" href="__LIB__/langs.css">
@@ -12041,17 +12051,25 @@ def main():
     # written before this -- gets exactly one record and exactly the src it
     # always had; a book recorded in parts gets one per file and the reader
     # swaps between them.  A record whose file is not on disk is left out, so
-    # the page never offers a source that cannot play.
+    # the page never offers a source that cannot play -- but one this device
+    # holds the book WITHOUT (sync's .held-without.json) is written as if it
+    # were there (a0.8.7): the page is the one the computer builds, and plays
+    # once the recording is fetched, which builds nothing.
+    without = syncunits.absent_of(syncunits.unit("book:", book.dir))
+
+    def there(p):
+        return bool(p) and (os.path.exists(p)
+                            or os.path.relpath(p, book.dir).replace(os.sep, "/") in without)
     narr = []
     for n in book.narrations:
-        if not (n["audio"] and os.path.exists(n["audio"])):
+        if not there(n["audio"]):
             continue
         narr.append({"id": n["id"], "src": book.rel_from_reader(n["audio"]),
                      "from": n["from"], "to": n["to"]})
     # the element's own src: the scalar's file where there is one (unchanged),
     # otherwise the first recording, so a book recorded in parts starts on the
     # part that opens it
-    legacy = book.audio if (book.audio and os.path.exists(book.audio)) else None
+    legacy = book.audio if there(book.audio) else None
     audio_rel = (book.rel_from_reader(legacy) if legacy
                  else (narr[0]["src"] if narr else ""))
     book.check_placement()
@@ -12097,7 +12115,7 @@ def main():
             # three still differ and the choice is still real.  With none of
             # the three there is nothing to strip, all three give the same
             # bytes, and the header keeps its single link.
-            "narration": bool(book.has_audio or book.meta.get("audio")
+            "narration": bool(book.has_audio or narr or book.meta.get("audio")
                               or os.path.exists(book.timings)),
             # book.json's "reorders": true, a text read out of its written
             # order (kanbun), whose words the word strip does not compare
@@ -12126,17 +12144,14 @@ def main():
                     chaps.get("paras") or [], decided["collapsed"], decided["free"],
                     chaps.get("bounds") or [])
     html_out = (html_out.replace("__FONTS__", fonts_rel).replace("__LIB__", lib_rel)
-                .replace("__HUB__", hub_rel).replace("__LIBRARY__", library_rel))
-    open(os.path.join(OUT, "index.html"), "w", encoding="utf-8").write(html_out)
-    for name, piece in chap_files:
-        background.breathe()                # run in the server's own process, a page's request goes first
-        open(os.path.join(OUT, name), "w", encoding="utf-8").write(piece)
+                .replace("__HUB__", hub_rel).replace("__LIBRARY__", library_rel)
+                .replace("__BY__", readerfiles.stamp(), 1))
     # a book that has lost a chapter since the last build must not be read
     # with yesterday's still lying beside it
     keep = {name for name, _ in chap_files}
-    for old in sorted(os.listdir(OUT)):
-        if CHAP_FILE_RE.fullmatch(old) and old not in keep:
-            os.remove(os.path.join(OUT, old))
+    # written aside and moved into place when whole: a build stopped in the middle leaves the old reader (a0.8.7)
+    readerfiles.put(OUT, [("index.html", html_out)] + chap_files,
+                    [old for old in os.listdir(OUT) if CHAP_FILE_RE.fullmatch(old) and old not in keep])
     size = os.path.getsize(os.path.join(OUT, "index.html"))
     if chap_files:
         print("reader/  %d chapter files, %.1f MB in all"
