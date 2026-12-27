@@ -148,6 +148,17 @@ try {
   await page.waitForSelector('.pr-box li');
   const top = await page.evaluate(() => document.querySelector('.pr-box').getBoundingClientRect().top);
   assert(top >= 40, 'book: the dialog begins under the inset (' + top + ')');
+  // a long one, scrolled, stays under it too: nothing of the dialog is drawn in the clock's strip
+  const strip = await page.evaluate(() => {
+    const box = document.querySelector('.pr-box'), back = document.querySelector('.pr-back'), tall = document.createElement('div');
+    tall.style.height = '3000px'; box.appendChild(tall);
+    back.scrollTop = 1500;
+    const r = box.getBoundingClientRect(), at = y => !!document.elementFromPoint(r.left + r.width / 2, y).closest('.pr-box');
+    const got = [back.scrollTop > 1000, at(20), at(60)];
+    tall.remove(); back.scrollTop = 0;
+    return got;
+  });
+  assert(JSON.stringify(strip) === '[true,false,true]', 'book: scrolled, the dialog stays under the inset: ' + JSON.stringify(strip));
   const there = await page.locator('.pr-box button').allTextContents();
   assert(there.includes('Take the answers in') && !there.some(t => /Take back|Remove this|Open the folder/.test(t)),
          'book: a let-in browser is offered no Take back, no Remove, no Open: ' + there.join(' | '));
