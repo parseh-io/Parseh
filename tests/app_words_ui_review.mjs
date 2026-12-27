@@ -63,7 +63,13 @@ try {
   // spinner's, is not waited for): a tap on a page still drawing itself lands beside its button
   const atRest = what => still(() => page.evaluate(() => [scrollY, document.scrollingElement.scrollHeight, document.body.innerText.length,
     document.getAnimations().filter(a => a.playState === 'running' && a.effect && a.effect.getComputedTiming().endTime !== Infinity).length]), what, {quiet: 400});
-  const settle = async ready => { await page.waitForFunction(ready, null, {timeout: 30000}); await atRest('the page drawn'); };
+  // a pair's page is drawn at once as this launch last knew it, inert, and again when its server answers (data-last-known,
+  // lib/words.js faded): at rest in between, it takes no tap, and the second drawing closes a fold opened from here
+  const settle = async ready => {
+    await page.waitForFunction(ready, null, {timeout: 30000});
+    await page.waitForFunction(() => !document.querySelector('[data-last-known]'), null, {timeout: 30000});
+    await atRest('the page drawn');
+  };
   const wide = () => page.evaluate(() => [document.scrollingElement.scrollWidth, document.documentElement.clientWidth]);
   const SHEET = () => page.evaluate(() => {
     const s = [...document.querySelectorAll('.wd-sheet')].find(e => e.getClientRects().length);
