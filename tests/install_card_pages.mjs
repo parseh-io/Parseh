@@ -81,6 +81,8 @@ try {
       return Math.round((Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05) * 10) / 10;
     }, card + ' [data-gl-missing] a');
     ok(ratio >= 4.5, `${tag}: the analyzer's link reads on its ground (${ratio}:1)`);
+    const second = await p.$$eval(card + ' .gl-step', l => l.map(e => e.textContent).find(x => /LaBSE/.test(x)) || '');
+    ok(/Second sentence model/.test(second) && /after the dictionary/.test(second), `${tag}: the second sentence model is a step of its own: ${second}`);
     await click(p, card + ' [data-gl-all]', `${tag}: the card's Install button`);
     await p.waitForSelector(card + ' .gl-total');
     const total = await txt(card + ' .gl-total');
@@ -89,7 +91,7 @@ try {
     // page's translator (Mozilla), nor the analyzer (its own page)
     ok(/^This gets a dictionary/.test(total) && /the sentence model/.test(total) === FA.row.parts.includes('sentence') &&
        /sentences people translated/.test(total) === FA.row.parts.includes('corpus') && !/analyzer|Mozilla/.test(total) &&
-       FA.fetch.every(n => total.includes(n)),
+       /the second sentence model \(LaBSE\) \(\d/.test(total) && FA.fetch.every(n => total.includes(n)),
        `${tag}: the total names what the button installs, the translators by name (${FA.fetch.join(', ')}), never the page's translator nor the analyzer: ${total}`);
     if (SHOTS) { await Deno.mkdir(SHOTS, {recursive: true}); await p.locator(card).screenshot({path: `${SHOTS}/install-card-${w}-${t}.png`}); console.log(`  shot ${SHOTS}/install-card-${w}-${t}.png`); }
     await click(p, card + ' [data-gl-notnow]', `${tag}: "Not now"`);

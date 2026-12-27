@@ -351,16 +351,22 @@ def links(code, gloss, pairs):
     return out
 
 
+def similar_ready(code, gloss):
+    """Whether similar() can answer for the pair here: LaBSE installed, and knowing both languages."""
+    try:
+        import sentmodel
+        return bool(sentmodel.status().get("installed") and sentmodel.knows(code) and sentmodel.knows(gloss))
+    except Exception:                   # noqa: BLE001
+        return False
+
+
 def similar(code, gloss, pairs):
     """LaBSE's similarity of each pair [text in code, text in gloss] as wholes -> [float], or None where LaBSE is not
     installed here or does not know one of the languages (glossing.SIMILAR_CHOICE was measured with LaBSE, not the
     light model).  Kept by the two texts, so a second run asks nothing."""
-    try:
-        import sentmodel
-        if not (sentmodel.status().get("installed") and sentmodel.knows(code) and sentmodel.knows(gloss)):
-            return None
-    except Exception:                   # noqa: BLE001
+    if not similar_ready(code, gloss):
         return None
+    import sentmodel
     c = _conn(code, gloss)
     out, todo = [None] * len(pairs), []
     for k, (a, b) in enumerate(pairs):

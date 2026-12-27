@@ -207,8 +207,12 @@ try {
     checked('review: the entry\'s page offers "Have an LLM review it" where Parseh was unsure of its gloss',
       await rb.count() === 1 && (await rb.innerText()).trim() === 'Have an LLM review it', String(await rb.count()));
     if (await rb.count()) {
+      const drawn = await p.locator('.dd-doubt').count();
       await rb.click();
       await p.getByRole('button', {name: 'Prepare the folder'}).waitFor();
+      const says = (await p.locator('.pr-box').innerText()).replace(/\s+/g, ' ');
+      check('review: the dialog counts what the page marks, and says apart what else it can read',
+        drawn === 1 && /unsure of 1 of its 4 glosses here: the ones marked\./.test(says) && /can be given 1 more that is not marked/.test(says), drawn + ' marked: ' + says.slice(0, 420));
       await p.setViewportSize({width: 390, height: 844});
       const ys = await p.evaluate(() => ['pr-kshare', 'pr-kcount'].map(id => { const c = e => { const r = e.getBoundingClientRect(); return r.top + r.height / 2; };
         return Math.round(Math.abs(c(document.getElementById(id)) - c(document.querySelector(`label[for=${id}]`)))); }));

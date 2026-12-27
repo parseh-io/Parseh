@@ -228,6 +228,14 @@ reader's panel uses.
 is the typed-alone one, and the page says in one quiet line that the sentence was not used and why. On a computer
 the line links to **Linguistic analysis…**, where the analyzer is fetched.
 
+**On a device a paired computer reads it** (the owner, 2026-12-27): where `read_here` finds no analyzer, `read_in`
+asks `syncjobs.read_word`, one call of the op `jobs.read` (8 s) to the first paired computer that accepts jobs and
+lists the language in its capability `reads`. The answer is the same reading and token, so the order is the one that
+computer would give; `sentence.by` names it and the line says "The analyzer on <computer> reads it …". The last 64
+answers are kept in memory; the computer keeps nothing. With none that can, the line says why (`why_nobody`) and
+what to do. An install that is not the app and has its send switch on asks too, and keeps its own line where nobody
+reads the word.
+
 **The page** (`lib/dictdoor.js` `sentenceBlock`) shows the sentence under the search box, with the word marked, in
 the language's direction. Under it are what the sentence read the word as, or why it was not used, and a control of
 its own, **Without the sentence**. That control opens the same word without `s` and `at`, read as typed alone.
@@ -235,7 +243,7 @@ Typing a new word in the box drops the sentence too, since the box sends `q` onl
 a search carries `back` (this door's own search address, nothing else), and its first line leads **Back to … in
 your sentence**.
 
-**Nothing of the sentence ever leaves the computer.** The online dictionaries' sections (Dehkhoda and the others)
+**The sentence goes to the person's own paired computer at most, and never to an outside service.** The online dictionaries' sections (Dehkhoda and the others)
 are opened and asked with the word alone, as before. `tests/dictdoor_sentence.mjs` proves that no outward link the
 page offers holds a word of the sentence, and that no request leaves the computer. `tests/test_dictdoor_sentence.py`
 covers the rest on the fixtures with the harness's stand-in analyzer (`dictdoor_harness.StandIn`).

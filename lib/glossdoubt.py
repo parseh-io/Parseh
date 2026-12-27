@@ -46,6 +46,10 @@ SAY = {
     "silent": "the translation's words for it name none of its words",
     "unexpressed": "the translations do not say it",
     "phrase": "no dictionary here has this verb phrase, and no two translations agree on it",
+    "refused": "the translation's words for it did not fit it, so its line was made without them",
+    "unfound": "no words of the translation were found for it, so its line was made without them",
+    "left": "a word of it is not in its line: nothing here reads it",
+    "thin": "its words' meanings were chosen on little evidence",
     "weak": "its words are among the least certain fifth here",
 }
 
@@ -62,12 +66,15 @@ def belongs(rec, fa, en):
     return "en" not in rec or rec.get("en") == en
 
 
-def reasons(doubt, cut):
+def reasons(doubt, cut, page=True):
     """The reasons one stored doubt is marked, in SAY's words: [] where it is not.  `cut` the weakest fifth's
-    strength (None: no fifth here)."""
+    strength (None: no fifth here).  `page` False: the review's, which reads every kind of an old line's doubt."""
     if not isinstance(doubt, dict):
         return []
     out = [SAY["phrase"]] if isinstance(doubt.get("phrase"), dict) else []
+    old = doubt.get("old")                  # a pair kept on the old line by measure (glossing._old_doubt)
+    if isinstance(old, dict):
+        return out + [SAY[k] for k in glossing.OLD_DOUBT if old.get(k) and (not page or k in (doubt.get("page") or ()))]
     if doubt.get("joint") != "whole":
         return out
     judge = doubt.get("judge") if isinstance(doubt.get("judge"), dict) else {}

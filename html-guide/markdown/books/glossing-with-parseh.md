@@ -122,13 +122,15 @@ each checked first ([A review of the doubtful passages](../studio/skills.md#a-re
 Picked from a stretch, the review is of that stretch alone, so only what you
 are reading costs tokens; **the whole book** is the other choice.
 
-Parseh notes a doubt only where two translators read the whole sentence. A
-book glossed with each meaning taken from the dictionaries alone has nothing
-noted: the review says so, and links to **Settings → Reading help**, which
-says what the pair is missing. For a pair whose quality was measured best
-from the dictionaries alone, it says that Parseh records no doubt for this
-pair yet. Either way a gloss without a mark is not one Parseh is sure of.
-The review is done on the computer Parseh runs on.
+For most pairs Parseh notes a doubt only where two translators read the whole
+sentence. A book glossed with each meaning taken from the dictionaries alone
+has nothing noted: the review says so, and links to **Settings → Reading
+help**, which says what the pair is missing. Four pairs were measured no
+better that way (Catalan to English; English to Japanese, Chinese and
+Italian): there Parseh notes what it can tell without a second translator,
+such as a gloss made without the translation's words for it. Either way a
+gloss without a mark is not one Parseh is sure of. The review is done on the
+computer Parseh runs on.
 
 ## The names of a book
 
@@ -167,7 +169,12 @@ on its progress ([Adding a book](adding.md)). **Make it, and pick a part for
 Parseh** makes the same draft with nothing glossed and opens the reader on
 **gloss a stretch**, on Parseh's way, where you pick the chapters or
 paragraphs you want; nothing starts before you do. A book made with nothing
-glossed can always have a part glossed later the same way. A video has the
+glossed can always have a part glossed later the same way. Where this
+computer lacks what the language needs and a paired computer of yours has it
+(with **send heavy jobs to paired computers** on in **Settings → Devices**),
+the first button is **Make it, and send it to a computer to gloss…**: the
+draft is made, a small box asks which computer, and the glosses come back by
+sync. A video has the
 same choices when it is added ([Glossing captions with Parseh itself](../videos/glossing-with-parseh.md)).
 
 ## In the app

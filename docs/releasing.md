@@ -139,7 +139,7 @@ Parseh-mine's update from GitHub; everything under *Afterwards*.
   depends on (the app takes the new version, says so in a line, and keeps
   everything it kept) is held by `tests/mobile_pages.mjs`, whose `update`
   part runs in step 1.
-- **A few hours.** The full tier takes about an hour a side in each set-up, and the timing tier runs alone.
+- **A few hours.** The full tier takes about 55 minutes for Python and 80 for the browser in each set-up, and the timing tier runs alone.
 
 ## Running suites while building
 
@@ -327,7 +327,7 @@ from.
 |---|---|---|---|
 | lint | the static scan of the suites themselves | every run | seconds |
 | gate | hermetic tests, nothing installed, no clock assertion; one browser suite per page and form | before any merge | 15 minutes |
-| full | the gate, and real servers, processes, the sync pairs, every browser suite | before a release | an hour |
+| full | the gate, and real servers, processes, the sync pairs, every browser suite | before a release | 55 minutes Python and 80 browser, in each set-up |
 | installed | a test that needs a named real part | before a release | reported |
 | timing | checks that assert on seconds | before a release, **alone on the computer** | as it takes |
 
@@ -396,7 +396,7 @@ Ubuntu 26.04, so `ipad_narration` and `words_ipad` skip and say so.
    cd ../parseh-run-bare && python3 tests/run_browser.py --tier lint && python3 tests/run.py --setup bare --tier gate --jobs 4 --record ../parseh-run/py-gate-bare.json
    ```
 
-4. **The full tier, in each set-up** (each about an hour for each side; the gate is in it). The tier named beside
+4. **The full tier, in each set-up** (about 55 minutes for Python and 80 for the browser in each; the gate is in it). The tier named beside
    `--script` runs the tier's modules and the smoke script in one run (`--script` alone runs only the script); the
    browser side runs after it, red or green:
 

@@ -1889,6 +1889,36 @@ def look_word(code, gloss, text, closed="", key="", compound="", sentence="", at
     return out
 
 
+def look_both(code, gloss, text, which=None, key="", **kw):
+    """look_word's answer with BOTH LOOKUPS AT HAND (a0.8.7, the owner's order: from every place that shows a lookup;
+    lib/lookupboth.py), before the answer as after it: `both` {"lookups", "words", "also"?} is this same tap as
+    lib/lookupboth.js reads it, `which` "other" (or the choice "both") adding what the other lookup finds.  The other
+    lookup goes through look_word too, so the word the exercise asks stays closed there (`also` {"closed": true},
+    never what it found).  The card's own word is answered by its key, which asks no lookup: there the lookups are
+    asked for the word as the sentence writes it."""
+    import lookupboth
+
+    def row(e):
+        return {"headword": e["head"], "translit": e.get("translit") or "", "pos": e.get("pos") or "",
+                "meanings": e.get("meanings") or [],
+                "entry": "|".join([e["head"], e.get("pos") or ""] + list(e.get("meanings") or ()))}
+
+    def once():
+        a = look_word(code, gloss, text, **kw)
+        found = list(a.get("entries") or ()) + list(a.get("alone") or ()) + [x["entry"] for x in a.get("also") or ()]
+        return {"got": a, "words": [{"i": 0, "word": a.get("word") or text, "hits": [row(e) for e in found]}]}
+
+    def part(a):
+        return {"closed": True, "words": []} if a["got"].get("state") == "closed" else {"words": a["words"]}
+
+    b = lookupboth.answer(code, "other" if which == "other" else None, once, part, within=lookupboth.panel)
+    got = look_word(code, gloss, text, key=key, **kw) if key else b["got"]
+    st = b["lookups"]
+    if got.get("state") != "closed" and b["got"].get("state") != "closed" and st["has"] and st["reads"]:
+        got["both"] = {k: b[k] for k in ("lookups", "words", "also") if k in b}
+    return got
+
+
 def _units_here(code, sentence, at, n):
     """The sentence's SURE units of several words that cover the tapped word, as the book's panel reads them
     (lib/lookupunits.py: one reading a sentence, cached there), each with its bilingual dictionary hit:
@@ -2896,8 +2926,8 @@ def _api(h, method, what, studio_base, glossed, may_get, started):
         return h.send_json(dict(types_left_out(code, gloss, off), ok=True))
     if what == "look":
         closed = str(body.get("closed") or "")
-        got = look_word(code, gloss, str(body.get("text") or ""), closed,
-                        str(body.get("key") or ""), compound=str(body.get("compound") or ""),
+        got = look_both(code, gloss, str(body.get("text") or ""), body.get("lookup"), str(body.get("key") or ""),
+                        closed=closed, compound=str(body.get("compound") or ""),
                         sentence=str(body.get("sentence") or ""), at=body.get("at"), read=bool(body.get("read")),
                         mine=str(body.get("mine") or "")[:80])
         # THE TAPPED WORD'S DICTIONARY ENTRIES, AFTER THE ANSWER (a0.8.5, the meanings brief H): under the short entry,
