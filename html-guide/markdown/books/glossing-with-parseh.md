@@ -169,7 +169,12 @@ on its progress ([Adding a book](adding.md)). **Make it, and pick a part for
 Parseh** makes the same draft with nothing glossed and opens the reader on
 **gloss a stretch**, on Parseh's way, where you pick the chapters or
 paragraphs you want; nothing starts before you do. A book made with nothing
-glossed can always have a part glossed later the same way. A video has the
+glossed can always have a part glossed later the same way. Where this
+computer lacks what the language needs and a paired computer of yours has it
+(with **send heavy jobs to paired computers** on in **Settings → Devices**),
+the first button is **Make it, and send it to a computer to gloss…**: the
+draft is made, a small box asks which computer, and the glosses come back by
+sync. A video has the
 same choices when it is added ([Glossing captions with Parseh itself](../videos/glossing-with-parseh.md)).
 
 ## In the app

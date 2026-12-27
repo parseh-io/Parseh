@@ -1089,22 +1089,27 @@ a.wbtn{display:inline-block;text-decoration:none;color:var(--accent-fg)}
     }
     // Parseh itself: the same gate, and what is installed for the language must allow it
     if (typeof OWN === 'undefined' || !OWN) return;               // before the line that sets it up
-    $('mkown').disabled = $('mkpart').disabled = !!why || !OWN.make;
-    $('mkown').title = why || (OWN.make ? '' : 'nothing installed for this language lets Parseh gloss it');
-    if (why || !OWN.make) $('mkpart').title = $('mkown').title;
+    var make = OWN.make || OWN.makeSends, add = OWN.add || OWN.addSends;
+    $('mkown').disabled = $('mkpart').disabled = !!why || !make;
+    $('mkown').textContent = !OWN.make && OWN.makeSends ? 'Make it, and send it to a computer to gloss…' : 'Make it, and have Parseh gloss it';
+    $('mkown').title = why || (make ? '' : 'nothing installed for this language lets Parseh gloss it');
+    if (why || !make) $('mkpart').title = $('mkown').title;
     else $('mkpart').title = 'make the draft, then pick in the reader the chapters or paragraphs Parseh glosses';
     if ($('addown')) {
-      $('addown').disabled = !!awhy || !OWN.add;
-      $('addown').title = awhy || (OWN.add ? '' : 'nothing installed for this book\'s language lets Parseh gloss it');
+      $('addown').disabled = !!awhy || !add;
+      $('addown').textContent = !OWN.add && OWN.addSends ? 'Add it, and send it to a computer to gloss…' : 'Add it, and have Parseh gloss it';
+      $('addown').title = awhy || (add ? '' : 'nothing installed for this book\'s language lets Parseh gloss it');
     }
   }
   /* PARSEH ITSELF ON ADDING (a0.8.7, workstream I).  "Make the draft" and "Add it" have a second button beside
      them: the same door, then the job (lib/glossjob.py) on the whole new book or on just the text added, and the
      reader opened on its progress.  The line under it says what is installed for the language and where more is.
+     Where this computer has not what the language needs and a paired one has, the same buttons send it there
+     (lib/jobs.js asks which, once the text is in), as the reader's own sheet does.
      A device in app mode runs none of it, and is never shown the button. */
-  var OWN = {make: false, add: false, asked: {}};
-  function ownLine(el, inst) {
-    el.textContent = (inst.say || '') + ' ';
+  var OWN = {make: false, add: false, makeSends: false, addSends: false, asked: {}};
+  function ownLine(el, inst, sends) {
+    el.textContent = (inst.say || '') + ' ' + (sends ? 'It can be sent to a computer of yours that has it. ' : '');
     (inst.more || []).forEach(function (m, i) {
       el.appendChild(document.createTextNode(i ? (i === inst.more.length - 1 ? ' and ' : ', ') : 'More is in Settings \u2192 '));
       var a = document.createElement('a'); a.href = m.href; a.target = '_blank'; a.rel = 'noopener';
@@ -1123,7 +1128,8 @@ a.wbtn{display:inline-block;text-decoration:none;color:var(--accent-fg)}
         if (OWN.asked.make !== q) return;
         $('mkown').hidden = $('mkownsay').hidden = $('mkpart').hidden = $('mkpartsay').hidden = !!inst.device;
         OWN.make = !!inst.can;
-        ownLine($('mkownsay'), inst);
+        OWN.makeSends = !inst.can && !!(inst.sends || []).length;
+        ownLine($('mkownsay'), inst, OWN.makeSends);
         gate();
       }, function () { OWN.asked.make = ''; });
   }
@@ -1141,15 +1147,17 @@ a.wbtn{display:inline-block;text-decoration:none;color:var(--accent-fg)}
         OWN.device = !(j && j.ok);
         $('addown').hidden = $('addownsay').hidden = OWN.device || byAgent();
         OWN.add = !!inst.can;
-        ownLine($('addownsay'), inst);
+        OWN.addSends = !inst.can && !!(j && j.sends);
+        ownLine($('addownsay'), inst, OWN.addSends);
         gate();
       }, function () { OWN.asked.add = ''; });
   }
   window.ownAdd = ownAdd;
   // after the door wrote: the job, then the reader on it (#parseh-gloss opens its sheet on Parseh's way)
   function ownStart(reader, body, res) {
-    return fetch(reader + '__glossjob/start', {method: 'POST', headers: {'Content-Type': 'application/json'},
-                                                body: JSON.stringify(body)})
+    var J = window.ParsehJobs, ask = J ? function (u, o) { return J.fetch(u, o, {defer: true}); } : fetch;
+    return ask(reader + '__glossjob/start', {method: 'POST', headers: {'Content-Type': 'application/json'},
+                                              body: JSON.stringify(body)})
       .then(function (r) { return r.json(); })
       .then(function (g) {
         if (g.ok) return true;

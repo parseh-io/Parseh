@@ -8714,6 +8714,12 @@ class Handler(SimpleHTTPRequestHandler):
             got = self._glossjob_more(glossjob.installed(q("lang") or "fa", q("gloss") or "en", q("variety") or None))
         except (KeyError, ValueError) as e:
             return self.send_json({"ok": False, "error": str(e)}, 400)
+        if not got.get("can") and q("lang") and syncjobs.switches()["send"]:
+            # Add a book, Add a video: what this computer has not may be sent, once it is made, to a paired computer
+            # that has it, or that has not said yet (as the reader's and the player's own state says it: `sends`)
+            args = {"surface": "video", "code": q("lang"), "gloss": q("gloss") or "en", "variety": q("variety") or None}
+            got = dict(got, sends=[{"name": p["name"], "levels": p.get("levels") or []}
+                                   for p in syncjobs.who_can("gloss", args) if p.get("can") is not False])
         return self.send_json({"ok": True, "installed": got})
 
     def _glossjob_answer(self, surface, where, what, body, first_key, last_key):

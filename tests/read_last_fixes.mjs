@@ -8,6 +8,7 @@ import { startServer } from './lib/server.mjs';
 // THE LAST FIXES OF BOOKS AND VIDEOS IN a0.8.7, on the real server (tests/glossjob_harness.py):
 //  1.5) the names page's "Back" goes back to the book's or the video's own tab, still where it was
 //  1.6) on a phone and in the app, the dictionary's switch off: a tap on a chunk nobody glossed opens its cloud
+//  2.4) the computer's own Add a book and Add a video: what this computer lacks and a paired one has is sent there
 const ROOT = Deno.env.get('UIREAD_ROOT') || await Deno.realPath(new URL('..', import.meta.url));
 const PY = Deno.env.get('PARSEH_PYTHON') || 'python3', KEY = 'glossjob-test-key-0123456789abcdefghij';
 const F = ROOT + '/tests/fixtures/', td = new TextDecoder();
@@ -94,6 +95,61 @@ async function tap(dark, ready) {
 }
 await Promise.all([part('switch off', () => tap(false, true)), part('nothing set up', () => tap(true, false))]);
 await A.stop();
+}
+
+if (wants('2.4')) {
+// nothing installed here, one paired computer that can gloss, "send heavy jobs" on
+let T = '';
+const C = await up(async tree => { T = tree; await build('persian/names-fa', 'persian/fA6bK2mQ8sT')(tree);
+  await Deno.mkdir(tree + '/config/sync', {recursive: true}); await Deno.writeTextFile(tree + '/config/sync/jobs-switches.json', '{"send": true}');
+  await Deno.writeTextFile(tree + '/config/fake-partner.json', JSON.stringify([{name: 'Study computer', can: true, levels: ['dictionary']}])); }, '--partner');
+async function add(kind) {
+  const p = await open(C.base, kind === 'book' ? '/books/add/?path=new' : '/youtube/add/?src=yt', {dark: kind === 'video'});
+  const [say, go, part2] = kind === 'book' ? ['#mkownsay', '#mkown', '#mkpart'] : ['#ownsay', '#empty', '#emptypart'];
+  if (kind === 'video') await p.click('#q2 .path[data-by="own"]');
+  await p.waitForSelector(go); await p.selectOption('#lang', 'fa');
+  if (kind === 'book') {
+    await p.fill('#title', 'کتاب فرستاده'); await p.fill('#title_latin', 'Ketab-e ferestade'); await p.fill('#chtext', 'من کتاب را خواندم. او به خانه رفت.');
+  } else {
+    await p.fill('#url', 'https://www.youtube.com/watch?v=SentAway024');
+    await p.evaluate(() => { for (const i of ['ov_title', 'ov_channel']) { const e = document.getElementById(i); e.value = 'Sent'; e.dispatchEvent(new Event('input', {bubbles: true})); } });
+    await p.fill('#transcript', '0:01\nسلام دنیا\n0:05\nخداحافظ دوست من\n');
+  }
+  await onPage(p, s => /sent to a computer of yours/.test(document.querySelector(s).textContent), say, kind + ': the page says it can be sent to a paired computer');
+  check(!(await p.isDisabled(go)) && !(await p.isDisabled(part2)), kind + ': both of Parseh\'s buttons can be pressed');
+  check(/send it to a computer/.test(await p.textContent(go)), kind + ': and the first says what it does: ' + await p.textContent(go));
+  await p.click(go);
+  await p.getByRole('button', {name: 'Send to Study computer', exact: true}).click({timeout: 30000});
+  await p.waitForURL(/(\/reader\/|\/youtube\/v\/[^/]+\/)(#parseh-gloss)?$/, {timeout: 30000});
+  const jobs = JSON.stringify(await p.evaluate(k => fetch(k === 'book' ? location.pathname + '__glossjob/state' : '/youtube/api/glossjob/state', {method: 'POST', headers: {'Content-Type': 'application/json'},
+    body: JSON.stringify(k === 'book' ? {} : {video: location.pathname.split('/')[3]})}).then(r => r.json()).then(j => j.lent), kind));
+  check(/waiting|taken/.test(jobs || ''), kind + ': the job is sent, and the page it opens knows it: ' + String(jobs).slice(0, 160));
+  await p.context().close();
+}
+await Promise.all(['book', 'video'].map(k => part('add a ' + k, () => add(k))));
+await part('add to a book', async () => {
+  const p = await open(C.base, '/books/add/?path=extend');
+  await p.waitForSelector('#addinto option[value*="names-fa"]', {state: 'attached'});
+  await p.selectOption('#addinto', await p.getAttribute('#addinto option[value*="names-fa"]', 'value'));
+  await p.fill('#aptext', 'او به خانه رفت.');
+  await onPage(p, () => !document.querySelector('#addown').disabled, null, 'add to a book: the button is on');
+  check(/send it to a computer/.test(await p.textContent('#addown')), 'add to a book: and says it sends: ' + await p.textContent('#addown'));
+  await p.click('#addown'); await p.getByRole('button', {name: 'Send to Study computer', exact: true}).click({timeout: 30000});
+  check(await p.waitForSelector('#ownstarted').then(() => true, () => false), 'add to a book: what was added is sent');
+  await p.context().close();
+});
+// no paired computer: as it was, nothing to press
+await Deno.writeTextFile(T + '/config/fake-partner.json', '[]');
+await part('no paired computer', async () => {
+  const p = await open(C.base, '/youtube/add/?src=yt'); await p.click('#q2 .path[data-by="own"]'); await p.selectOption('#lang', 'fa');
+  await onPage(p, () => /\w/.test(document.querySelector('#ownsay').textContent) && !/Looking at/.test(document.querySelector('#ownsay').textContent), null, 'none: what is installed is said');
+  check(await p.isDisabled('#empty'), 'none: nothing can gloss it, the button is off');
+  await p.goto(C.base + '/youtube/add/?src=yt&by=empty'); await p.click('#q2 .path[data-by="own"]'); await p.selectOption('#lang', 'fa');
+  await onPage(p, () => document.querySelector('#empty').disabled, null, 'none: off again on Parseh\'s way'); await p.click('#q2 .path[data-by="empty"]');
+  check(!(await p.isDisabled('#empty')), 'none: "Start it empty", chosen after, can be pressed');
+  await p.context().close();
+});
+await C.stop();
 }
 
 eq([...new Set(errors)], [], 'no page error');
