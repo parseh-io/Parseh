@@ -81,6 +81,10 @@ class DeviceDoor(R.Text):
         self.assertTrue(got["ok"] and got["device"], got)
         self.assertEqual((got["chunks"], got["sends"]), (1, [{"id": "p", "name": "Study"}]))
         self.assertNotIn("nobody", got)
+        # what the one dialog reads: every count and word of the computer's own answer is in the device's too
+        here, _ = self.ask("state", {"count": 5}, app=False)
+        folder = {"folder", "request", "asked", "asked_part", "waiting"}
+        self.assertEqual({k: v for k, v in here.items() if k not in folder}, {k: got.get(k) for k in here if k not in folder})
         got, _ = self.ask("state")
         self.assertEqual(got["nobody"]["why"], "pair")
 

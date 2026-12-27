@@ -613,6 +613,7 @@ html:is(.m-reader,.m-player)[data-mode=mobile] .m-dsheet .dict{margin:0;padding:
 html:is(.m-reader,.m-player)[data-mode=mobile] .m-dsheet .dict>:is(.ddict,.dmt,.dpairs){margin:0;padding:0 0 8px}
 html:is(.m-reader,.m-player)[data-mode=mobile] .m-dsheet .dict>*+:is(.dmt,.dpairs){margin-top:10px;
   padding-top:12px;border-top:2px solid var(--faint)}
+html.m-reader[data-mode=mobile] #cloud .m-unwritten{color:var(--dim);font-style:italic}
 html:is(.m-reader,.m-player)[data-mode=mobile] .m-dsheet .dhead{font-size:12px;font-weight:600;
   letter-spacing:.08em;text-transform:uppercase;color:var(--dim);margin:0 0 8px}
 html:is(.m-reader,.m-player)[data-mode=mobile] .m-dsheet .dw{margin:0 0 12px}

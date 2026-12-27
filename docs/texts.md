@@ -130,6 +130,7 @@ open to every device let in, as the Words door's are:
 | `POST /texts/api/change` `{folder, id, text?, title?, code?, variety?, gloss?}` | a change, the language included |
 | `POST /texts/api/delete` `{folder, id}` | deletes the text, on every device |
 | `POST /texts/api/gloss` `{folder, id, again?}` | glosses here (a task), or answers 409 with the computers that can, and with `send_to` lends the `gloss` job (202) |
+| `GET /texts/api/words?code&variety&chunk` | a chunk's words as written (`lookup.look_up`'s division), for the sheet |
 | `GET /texts/api/task?id` | the task glossing here |
 
 The page draws a sentence's translation above its chunks, and the chunks in **rows** (each over its gloss, as the
@@ -138,7 +139,8 @@ unsure of carries the quiet mark.
 
 ### A chunk, and the text as a whole
 
-A chunk is tapped (or chosen with Enter) for its sheet: the chunk and its gloss, and a button for each thing that may
+A chunk is tapped (or chosen with Enter) for its sheet: the chunk and its gloss, its vocabulary line, why Parseh was
+not sure of it (where it was not), each of its words with *Open in the Dictionary*, and a button for each thing that may
 be done with it.
 
 - **Review later.** A flag of the kind `text` (`lib/later.js`, `lib/later.py`; `docs/sync.md`), kept and synced as

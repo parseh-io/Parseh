@@ -1,5 +1,5 @@
 {
- "_": "THE LINE PER PAIR (lib/glossing.py line_for; docs/glossing.md \"The line per pair\"): joint = the joint division, where as many translators are installed as the row's \"translators\" (absent: 2; else the old line); similar = the chunk held against each share by the sentence model (needs it installed; acts only under joint). A pair not named keeps the old line. A later release changes a row.",
+ "_": "THE LINE PER PAIR (lib/glossing.py line_for; docs/glossing.md \"The line per pair\"): joint = the joint division, where as many translators are installed as the row's \"translators\" (absent: 2; else the old line); similar = the chunk held against each share by the sentence model (needs it installed; acts only under joint). doubt = what the old line records of a chunk's doubt, for a pair kept on it by measure (glossing.OLD_DOUBT names each kind; every kind named ranks the review, true: it is marked on the page too, for a kind seen on at most about a fifth of the chunks; absent: nothing is recorded). A pair not named keeps the old line. A later release changes a row.",
  "format": 1,
  "rows": [
   {
@@ -118,6 +118,7 @@
   {
    "pair": "ca-en",
    "joint": false,
+   "doubt": {"refused": false, "unfound": true, "left": true, "thin": false},
    "similar": false,
    "why": "one translator: old 37 wrong, new 37",
    "measured": "the coordinator's rows, 2026-12-25"
@@ -125,6 +126,7 @@
   {
    "pair": "en-ja",
    "joint": false,
+   "doubt": {"refused": false, "unfound": true, "left": true, "thin": false},
    "similar": false,
    "why": "no gain measured",
    "measured": "the coordinator's rows, 2026-12-25"
@@ -132,6 +134,7 @@
   {
    "pair": "en-zh",
    "joint": false,
+   "doubt": {"refused": false, "unfound": false, "left": true, "thin": false},
    "similar": false,
    "why": "no gain measured",
    "measured": "the coordinator's rows, 2026-12-25"
@@ -139,6 +142,7 @@
   {
    "pair": "en-it",
    "joint": false,
+   "doubt": {"refused": false, "unfound": true, "left": true, "thin": false},
    "similar": false,
    "why": "no gain measured",
    "measured": "the coordinator's rows, 2026-12-25"

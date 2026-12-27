@@ -37,8 +37,9 @@ it lacks is the language's. `lib/resolve.py` reads the language's own file only,
 until it is built again; nothing compares the file with the pack. If old packs should be offered for rebuilding, raise
 `PACK_RULES` in `lib/wordpack.py`.
 
-**A file that is not valid JSON** is taken by `lib/lookup.py` as an empty one, without a word. `lib/resolve.py` stops with an
-error. So check the file before anything else (part 4).
+**A file with a fault** costs that fault alone. One that is not valid JSON leaves the language without these rules; a row of `affixes`,
+`pointers` or `derived` that cannot be used is left out and the others are kept. The server's log says so, and
+`python3 lib/newlang.py --check` names the fault (`lib/langfile.py`).
 
 ## 2. The form, field by field
 

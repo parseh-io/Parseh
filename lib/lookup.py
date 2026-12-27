@@ -72,6 +72,7 @@ LANG_DIR = os.path.join(LIB, "lang")
 sys.path.insert(0, LIB)
 import languages                                               # noqa: E402
 import langstamp   # noqa: E402,F401  before any language file is read: how each stands as this run begins
+import langfile                                                # noqa: E402
 import translit                                                # noqa: E402
 
 # fixes.md 3 translit (a): a form is said by its own rows unless it IS the headword (spelt so), not whenever one of
@@ -496,15 +497,9 @@ def rules(code):
     code = L.key
     if code not in _RULES:
         p = os.path.join(LANG_DIR, "%s.lookup.json" % code)
-        d = {}
-        if os.path.isfile(p):
-            try:
-                with open(p, encoding="utf-8") as f:
-                    d = json.load(f)
-            except (OSError, ValueError):
-                d = {}
+        d = langfile.read(p)            # a fault in it costs that fault, and is said in the log
         d.setdefault("fold", "")
-        d.setdefault("affixes", [])
+        d["affixes"] = langfile.rows(d, "affixes", p)
         d["affixes"] += _nominal_affixes(d.get("nominal_endings") or {})
         # A VARIETY'S RULES COME FIRST AND THE LANGUAGE'S AFTER THEM (ar.egy.lookup.json, then
         # ar.lookup.json): Egyptian takes its b- and its ma-...-sh off, and a standard prefix or ending

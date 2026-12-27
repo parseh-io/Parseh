@@ -233,7 +233,7 @@ class ThePanels(unittest.TestCase):
     def test_a_text_s_chunk_sheet_has_the_control(self):
         src = _src("lib/texts.js")
         i = src.index("function chunkSheet")
-        self.assertIn("ParsehDictLink.el({code: t.code, word: c.fa", src[i:])
+        self.assertIn("ParsehDictLink.el({code: t.code, word: w", src[i:])
         self.assertIn("<script src=\"/lib/parseh.js\"></script>", _src("lib/textspage.py"), "parseh.js loads dictlink.js beside it")
 
     def test_the_control_says_what_it_does(self):

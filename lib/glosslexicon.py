@@ -245,6 +245,10 @@ def sources_stamp(code, gloss):
             parts.append("own:%s=%s" % (k, _stamp(owndict.path_for(k))))
     except ImportError:
         pass
+    # the lookup the own dictionaries are asked by (resolve.new_lookup: the person's choice in Settings, else the
+    # language's default), the text's language alone: a changed choice compiles that language's words again
+    import resolve
+    parts.append("lookup=" + ("new" if resolve.new_lookup(code) else "established"))
     # the language's own data files, the text's and the learner's (lib/langstamp.py: grammar words, lookup rules,
     # letters, pointers ...), without their notes: a file improved compiles that language's words again
     parts.append("data=%s,%s" % (langstamp.digest(code), langstamp.digest(languages.gloss_or_default(gloss).code)))

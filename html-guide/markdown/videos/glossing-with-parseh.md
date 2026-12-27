@@ -48,12 +48,14 @@ each checked first ([A review of the doubtful passages](../studio/skills.md#a-re
 Picked from a stretch, the review is of that stretch alone, so only what you
 are reading costs tokens; **the whole video** is the other choice.
 
-Parseh notes a doubt only where two translators read the whole sentence. A
-video glossed with each meaning taken from the dictionaries alone has nothing
-noted: the review says so, and links to **Settings → Reading help**, which
-says what the pair is missing. For a pair whose quality was measured best
-from the dictionaries alone, it says that Parseh records no doubt for this
-pair yet. Either way a gloss without a mark is not one Parseh is sure of.
+For most pairs Parseh notes a doubt only where two translators read the whole
+sentence. A video glossed with each meaning taken from the dictionaries alone
+has nothing noted: the review says so, and links to **Settings → Reading
+help**, which says what the pair is missing. Four pairs were measured no
+better that way (Catalan to English; English to Japanese, Chinese and
+Italian): there Parseh notes what it can tell without a second translator,
+such as a gloss made without the translation's words for it. Either way a
+gloss without a mark is not one Parseh is sure of.
 
 The assistant works in a folder on a computer. In the app on another device,
 **Prepare the review on …** has a computer you have paired make that folder.
@@ -80,7 +82,11 @@ chunks, and **Start it, and have Parseh gloss it** adds the video and starts
 the job, which the player shows ([Adding a video](adding-a-video.md)).
 **Start it, and pick a part for Parseh** adds it with nothing glossed and
 opens the player on **gloss a stretch**, on Parseh's way, where you pick the
-minutes you want; nothing starts before you do. On a device whose paired
+minutes you want; nothing starts before you do. Where this computer lacks
+what the language needs and a paired computer of yours has it, the first
+button is **Start it, and send it to a computer to gloss…**
+([Glossing a stretch with Parseh itself](../books/glossing-with-parseh.md#when-a-book-is-added)).
+On a device whose paired
 computer can gloss the language, **Parseh, on a computer of yours** asks
 **How much of it?** in the same way: **All of it**, or **Only a part**, picked
 in the player and then sent to the computer; the glosses come back by sync.

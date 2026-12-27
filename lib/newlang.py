@@ -86,6 +86,7 @@ import sys
 LIB = os.path.dirname(os.path.realpath(__file__))
 ROOT = os.path.dirname(LIB)
 sys.path.insert(0, LIB)
+import langfile                                                # noqa: E402
 import languages                                               # noqa: E402
 
 REGISTRY = os.path.join(LIB, "languages.json")     # Parseh's own rows
@@ -1283,6 +1284,10 @@ def check(strict=False):
                                                               why))
     if left:
         print("")
+    # the data files a language is read by: the server leaves a fault out and goes on, so it is found here
+    # (lib/langfile.py)
+    for msg in langfile.faults():
+        fault("", msg)
     # _shipped says which of lib/languages.json's rows are Parseh's own, and
     # a name in it with no row behind it is a list that has drifted from the
     # table it describes
