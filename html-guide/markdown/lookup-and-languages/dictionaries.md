@@ -103,7 +103,8 @@ app's **Settings → Languages**. It follows you to your other devices.
   small button asks the other lookup for the same words there and then. It
   says what that one finds, or that it finds the same. Nothing is kept.
 - **Where the choice acts.** In the Dictionary door, in a word's meaning in
-  a book's or a video's panel (and the app's sheet), and in Parseh's own
+  a book's or a video's panel (and the app's sheet), on a word you tap in a
+  Words exercise, before the answer as after it, and in Parseh's own
   glossing. A gloss Parseh writes and a practice pack are not changed by
   "both". For French, Catalan, Italian, German and Turkish, a word you tap
   in a book or a video is answered by the established one unless you choose
