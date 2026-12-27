@@ -1059,6 +1059,11 @@ def _unknown_op(e):
     return "does not know the sync step" in m or "no such operation" in m
 
 
+def _ask_no(n):
+    """The number of an ask for a pull back (sync.nudge "ask", sync.end "answered"), or None (an older partner)."""
+    return n if isinstance(n, int) and not isinstance(n, bool) and n > 0 else None
+
+
 def op_nudge(partner, payload, body):
     """The partner has just pulled from here: pull from it in turn (never
     from a partner that only calls: it sends in its own call instead).  A
@@ -1075,7 +1080,7 @@ def op_nudge(partner, payload, body):
         # restart opened again on the partner): nothing more to do in it
         return {"ok": True, "queued": False, "complete": True}, None
     if _SCHED["thread"] is not None and _SCHED["thread"].is_alive():
-        request(partner, "nudge", session=sid)
+        request(partner, "nudge", session=sid, ask=_ask_no(payload.get("ask")))
         return {"ok": True, "queued": True}, None
     got = sync_from(partner, sid=sid)
     return {"ok": True, "queued": False, "complete": got.get("complete")}, None
@@ -1280,7 +1285,7 @@ def op_apply(partner, payload, body):
 def op_end(partner, payload, body):
     """The caller finished reading our shelf. A caller lost mid-transfer expires on its own.  With a session
     (a0.7.5): `last` ends the caller's session here (this side's own one too, when the caller's pull was part
-    of it); without `last` its record waits for the caller's next step (a device's send after its pull)."""
+    of it), unless it still waits for a pull back `answered` does not count; without `last` its record waits for the caller's next step (a device's send after its pull)."""
     received = payload.get("received")
     if isinstance(received, int) and received >= 0:
         workstate.result(partner, "%d sent" % received)
@@ -1291,8 +1296,9 @@ def op_end(partner, payload, body):
         s = _session_of(partner, sid)
         if s is not None:
             with _LOCK:
-                running = bool(s.steps)
-                s.end_asked = True                 # a step of its own still finishing ends it when it ends
+                running = bool(s.steps)            # a step of its own still finishing ends it when it ends
+                done = _ask_no(payload.get("answered"))
+                s.waits = {n for n in s.waits if done is not None and n > done}
             if not running:
                 _settle(s)                         # it ends, unless asked again meanwhile (then: its next step)
         workstate.remote_end(partner, None, session=sid)
@@ -2496,10 +2502,12 @@ class Session:
         self.until = time.monotonic() + START_WAIT   # while no step runs: when it ends, unheard
         self.last_call = time.monotonic()
         self.closed = False
-        self.wait_partner = False              # its step nudged the partner, which queued its pull back
+        self.asks = 0                          # the pulls back it asked the partner for (its nudges), numbered
+        self.waits = set()                     # ... those the partner queued and has not said done (sync.end)
+        self.owed = {}                         # {the partner's session: the last such number it asked for here}
+        self.told = {}                         # ... and the last one it was told is done
         self.pulled = False                    # this side has pulled in it: a nudge in it asks nothing more
         self.tell = False                      # asked for something new here: its next step nudges, borrowed or not
-        self.end_asked = False                 # the partner said its part ended (sync.end, last)
         self.received = 0                      # what its steps received and sent, all of them: its line says the
         self.sent = 0                          # whole sync, not only its last step (a0.8.0, UX review 12)
         self.stop = threading.Event()
@@ -2580,9 +2588,9 @@ def _step(s):
             s.steps -= 1
 
 
-def _settle(s, wait_partner=False):
-    """After a step: the session waits for the partner (nudged), for its next step (asked again meanwhile), or
-    ends."""
+def _settle(s):
+    """After a step: the session goes on with its next step (asked again meanwhile), waits for a pull back it asked
+    the partner for (s.waits: whichever of its steps asked), or ends."""
     if s is None:
         return
     with _LOCK:
@@ -2590,11 +2598,8 @@ def _settle(s, wait_partner=False):
             return
         if s.partner in _SCHED["wanted"] and _SCHED["thread"] is not None and _SCHED["thread"].is_alive():
             s.until = time.monotonic() + START_WAIT           # asked again meanwhile: its next step, same record
-            s.end_asked = False
             phase = "starting"
-        elif s.end_asked:
-            phase = None                           # the partner's pull back has already ended
-        elif wait_partner:
+        elif s.waits:
             s.until = time.monotonic() + SESSION_WAIT
             phase = _waiting(s.partner)
         else:
@@ -2603,6 +2608,31 @@ def _settle(s, wait_partner=False):
         s.work.update(phase=phase, **_FRESH)
     else:
         _close(s)
+
+
+def _end_of(s, sid):
+    """sync.end's payload for the partner's (or the shared) session `sid`: how far its asks are answered."""
+    n = s.owed.get(sid)
+    return dict({"session": sid, "last": True}, **({"answered": n} if n else {}))
+
+
+def _answer(s, owed):
+    """A step has ended: the pulls back the partner had asked for before it began (`owed`) are done, and it is told so
+    NOW, not when this session ends.  So a session waits for a pull, never for the other's session: both waiting for
+    the other's end, neither would (a0.8.7).  Asked again meanwhile, the next step says it; a session about to end says
+    it itself (_close)."""
+    with _LOCK:
+        if s.closed or s.partner in _SCHED["wanted"]:
+            return
+        say = [sid for sid, n in sorted(owed.items())
+               if s.owed.get(sid) == n and s.told.get(sid) != n and (sid != s.sid or s.waits)]
+    for sid in say:
+        try:
+            _call(s.partner, "sync.end", _end_of(s, sid), timeout=3)
+        except Exception:                          # noqa: BLE001 -- away: _close says it, or it lapses there
+            return
+        with _LOCK:
+            s.told[sid] = owed[sid]
 
 
 def _close(s, tell=True):
@@ -2617,7 +2647,7 @@ def _close(s, tell=True):
     if tell and s.called and not calls_only(s.partner):
         for sid in [s.sid] + sorted(s.also_end):
             try:
-                _call(s.partner, "sync.end", {"session": sid, "last": True}, timeout=3)
+                _call(s.partner, "sync.end", _end_of(s, sid), timeout=3)
             except Exception:                      # noqa: BLE001 -- away, or older: its record lapses there
                 break
     s.work.close()
@@ -2653,7 +2683,8 @@ def _heard(partner, payload, phase, direction, item=None, have=None, size=None, 
         elif phase and not s.steps:
             s.work.update(phase=phase)             # waiting for the partner, which says what it does meanwhile
         with _LOCK:
-            if not s.steps:
+            # a keep-alive that names no work (the partner waits too) renews nothing: two that wait both lapse
+            if not s.steps and (phase or not keep):
                 s.until = time.monotonic() + SESSION_WAIT
         return
     if sid is None:
@@ -2843,7 +2874,8 @@ def sync_with(partner, why="", session=None):
     own = s is None
     if own:
         s = _open(partner, why, started=True)
-    wait_partner = False
+    with _LOCK:
+        owed = dict(s.owed)                        # what the partner asked for before this step's pull
     try:
         with _step(s):
             work = s.work
@@ -2861,19 +2893,28 @@ def sync_with(partner, why="", session=None):
                 got["sent"] = push(partner, why=why, work=work)
             elif got.get("complete") and not got.get("removed_you") and (tell or not s.borrowed):
                 work.update(phase="asking", **_FRESH)
+                # the partner pulls back in this session: it is not over until that pull is (its end can be heard
+                # before this answer, so the wait is written first)
+                with _LOCK:
+                    s.asks += 1
+                    ask = s.asks
+                    s.waits.add(ask)
+                queued = False
                 try:
-                    ans, _ = _call(partner, "sync.nudge", {"new": True} if tell else {})
+                    ans, _ = _call(partner, "sync.nudge", dict({"ask": ask}, **({"new": True} if tell else {})))
                     got["nudged"] = ans
-                    # the partner pulls back in this session: it is not over until that pull is
-                    wait_partner = bool(ans.get("ok") and ans.get("queued"))
+                    queued = bool(ans.get("ok") and ans.get("queued"))
                 except Failed as e:
                     got["nudged"] = {"ok": False, "error": str(e)}
+                finally:
+                    if not queued:
+                        with _LOCK:
+                            s.waits.discard(ask)
             return got
     finally:
+        _answer(s, owed)
         if own:
-            _settle(s, wait_partner)
-        elif wait_partner:
-            s.wait_partner = True
+            _settle(s)
 
 
 def _both_ways(got):
@@ -3199,10 +3240,11 @@ def _removed_us(partner):
 _EITHER_SIDE = ("nudge", "paired", "start", "reachable", "sync now")
 
 
-def request(partner=None, why="", session=None):
+def request(partner=None, why="", session=None, ask=None):
     """Ask for a sync with one partner (or every partner) soon.  Its session
     opens now (a0.7.5), not when the scheduler next wakes: /__work says it
-    from this moment.  `session`: the partner's, from its nudge."""
+    from this moment.  `session`: the partner's, from its nudge, and `ask`
+    the number of the pull back it asks for in it."""
     with _LOCK:
         ids = [partner] if partner else [p["id"] for p in _partners()]
         for pid in ids:
@@ -3212,6 +3254,10 @@ def request(partner=None, why="", session=None):
             s = _open(pid, why, sid=session if partner else None, borrowed=bool(session))
             if s is not None and why not in _EITHER_SIDE:
                 s.tell = True
+            if s is not None and session:
+                s.owed[session] = max(ask or 0, s.owed.get(session, 0))
+                if not ask:                            # an older partner numbers none: each ask is answered
+                    s.told.pop(session, None)
     _SCHED["wake"].set()
 
 
@@ -3331,9 +3377,7 @@ def start(tick=None, change_debounce=None):
             _ended(pid, time.time(), "%s" % e, state="idle")
             print("!! sync with %s: %s" % (pid, e), flush=True)
         finally:
-            if s is not None:
-                waits, s.wait_partner = s.wait_partner, False
-                _settle(s, waits)
+            _settle(s)
 
     def run():
         reach = _SCHED["reach"]

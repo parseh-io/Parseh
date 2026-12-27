@@ -26,6 +26,7 @@ real modules (the studio store, the decks, the clip tray, prefs):
 """
 import json
 import os
+import random
 import sys
 import threading
 import time
@@ -41,6 +42,7 @@ import syncexchange as X        # noqa: E402
 import synckeep                 # noqa: E402
 import synclock                 # noqa: E402
 import synclog                  # noqa: E402
+import workstate                # noqa: E402
 
 PNG = b"\x89PNG\r\n\x1a\n" + b"a picture"
 FLASH = ":::exercise flashcard\nfront: [گربه]{tl}\nback: cat\n:::"
@@ -137,6 +139,119 @@ class Exchange(unittest.TestCase):
             alive.set()
             with w.on(B):
                 X.close_sessions()
+
+    # ---------------------------------------------------------------- the order two sides' steps fall in
+    def _first_sync(self, seed, older=False, build=False):
+        """Two paired sides' first sync, each asking for it at once, their steps falling in the order `seed` picks: a
+        side's step runs whole inside a call of the other's, as on two computers, but with no clock and no second
+        process -> ({side: what it showed, one change after another}, the order, as lines)."""
+        A, B, w = self.A, self.B, self.w
+        pick, other = random.Random(seed), {A: B, B: A}
+        shown, busy, order, asked, built = {A: [()], B: [()]}, set(), [], set(), []
+        homes = {}
+        for i in (A, B):
+            with w.on(i):
+                homes[i] = X._home()
+
+        def look():
+            for i in (A, B):
+                now = {s.sid for (home, _), s in list(X._SESSIONS.items()) if home == homes[i] and not s.closed}
+                now |= {f["id"] for k, (_, f) in list(workstate._remote.items()) if k[1] == other[i].id}
+                if shown[i][-1] != tuple(sorted(now)):
+                    shown[i].append(tuple(sorted(now)))
+                    order.append("%s shows %s" % (i.name, [x[:3] for x in sorted(now)]))
+
+        def ask(i, why):
+            with w.on(i):
+                X.request(other[i].id, why)
+            order.append("%s asks: %s" % (i.name, why))
+            look()
+
+        def step(i):                                        # what the scheduler's worker does
+            busy.add(i)
+            with w.on(i):
+                why = X._SCHED["wanted"].pop(other[i].id)
+                order.append("%s steps: %s" % (i.name, why))
+                s = X._open(other[i].id, why)
+                X.sync_with(other[i].id, why=why, session=s)
+                waits = [s.wait_partner] if hasattr(s, "wait_partner") else []      # as it was before
+                if waits:
+                    s.wait_partner = False
+                X._settle(s, *waits)
+            busy.discard(i)
+            look()
+
+        def wanted(i):
+            return other[i].id in X._SCHED["wanted"]
+
+        def meanwhile(caller=None, target=None, op=None, payload=None):
+            if older and payload is not None:               # an older version numbers no pull back
+                payload.pop("ask", None)
+                payload.pop("answered", None)
+            look()
+            for i in pick.sample([A, B], 2):
+                if i not in asked:
+                    asked.add(i)
+                    ask(i, "paired")
+                elif wanted(i) and i not in busy and pick.random() < .35:
+                    step(i)
+            if build and not built and shown[A][-1] and shown[B][-1] and pick.random() < .2:
+                built.append(1)
+                ask(pick.choice([A, B]), "a build made here")
+        alive = threading.Event()
+        dummy = threading.Thread(target=alive.wait, daemon=True)
+        dummy.start()
+        try:
+            X._SCHED.update(thread=dummy, wanted={})
+            w.fail = meanwhile
+            for _ in range(300):
+                meanwhile()
+                if not wanted(A) and not wanted(B):
+                    break
+        finally:
+            w.fail = None
+            X._SCHED.update(thread=None, wanted={})
+            alive.set()
+            X.close_sessions()
+            workstate._remote.clear()
+        return {i.name: v for i, v in shown.items()}, order
+
+    def test_a_first_sync_shows_once_whatever_order_its_steps_fall_in(self):
+        """A side that asked the partner for a pull back and took one more step meanwhile forgot that it had asked, and
+        closed: the pull back then showed it again (test_sync_one_record, "went idle once", 2026-12-12)."""
+        twice = []
+        for seed in range(150):
+            shown, order = self._first_sync(seed)
+            for side, seq in shown.items():
+                self.assertEqual(seq[-1], (), "%s waits for ever (order %d):\n%s" % (side, seed, "\n".join(order)))
+                if seq[1:].count(()) != 1:
+                    twice.append((len(order), seed, side, order))
+        if twice:
+            _, seed, side, order = min(twice)
+            self.fail("in %d of 150 orders a side showed it again after its end; order %d, %s:\n%s" % (
+                len({t[1] for t in twice}), seed, side, "\n".join(order)))
+
+    def test_no_order_leaves_the_two_sides_waiting_for_each_other(self):
+        """Each waits for the pull it asked for, never for the other's session to end: also with a build made
+        meanwhile, whose nudge goes in the partner's own session, and with a partner that numbers nothing."""
+        for older, build in ((False, True), (True, False), (True, True)):
+            for seed in range(100):
+                shown, order = self._first_sync(seed, older, build)
+                for side, seq in shown.items():
+                    self.assertEqual(seq[-1], (), "%s waits for ever (order %d, older %s, build %s):\n%s" % (
+                        side, seed, older, build, "\n".join(order)))
+
+    def test_a_partner_that_only_waits_does_not_keep_this_side_waiting(self):
+        """A keep-alive renews this side's wait while the partner works, not while it waits too: two that waited for
+        each other kept each other alive for ever."""
+        with self.w.on(self.B):
+            s = X._open(self.A.id, "paired", started=True)
+            s.until = 1.0
+            X.op_alive(self.A.id, {"session": s.sid, "phase": X._waiting(self.B.id)}, None)
+            self.assertEqual(s.until, 1.0)
+            X.op_alive(self.A.id, {"session": s.sid, "phase": "building"}, None)
+            self.assertGreater(s.until, 1.0)
+            X._close(s, tell=False)
 
     # ---------------------------------------------------------------- one side
     def test_one_side_both_ways_and_kept_for_a_day(self):

@@ -777,7 +777,7 @@ The ops, registered through lane A's `syncroutes.register` and called through
 sync.have   {}                           -> {"ok", "install", "rows": [{"unit","kind","hash","vv","deleted","at"}]}   ("at": a0.8.0)
 sync.unit   {"unit"}                     -> {"ok", "unit", "hash", "vv", "deleted", "files" {inner: sha} | "value", "lang_files"?}
 sync.blob   {"sha", "offset", "length"}  -> {"ok", "size", "chunk": sha256 of the bytes}, the bytes
-sync.nudge  {}                           -> {"ok", "queued"}   (the partner pulls from the caller)
+sync.nudge  {"ask"?, "new"?}            -> {"ok", "queued"}   (the partner pulls from the caller)
 sync.units  {"units": [uid]}             -> {"ok", "units": {uid: what sync.unit answers}}      (a0.8.0, at most UNITS_BATCH)
 sync.blobs  {"shas": [sha], "max"}       -> {"ok", "files": [{"sha","size","chunk"}], "big", "missing", "later"},
                                             the files' bytes one after another                  (a0.8.0)
@@ -974,6 +974,11 @@ write a crash cut off is finished, `recovering`; between the pull and the partne
 for, `waiting for the other computer` (`waiting for the other device` on a computer about a device); and `asking`,
 `receiving`, `applying` (the write itself), `building`, `sending` as it goes. It ends when its last step has
 ended: at once, or, after a nudge the partner queued, when the partner's pull back says it ended.
+A session waits for the pulls it asked for, never for the partner's session to end (two that did waited for each
+other): each nudge has a number, `ask`, and the partner's `sync.end` with `last` says `answered`, the last ask its
+pulls have answered, as soon as the step that pulled ends, also when its own session goes on. A side keeps waiting
+while an ask of its own is not answered, whatever steps it takes meanwhile. An older version sends neither: its
+`sync.end` answers every ask. A `sync.alive` whose phase says no work (the partner waits too) renews no wait.
 
 * **The id travels.** Every call to the partner carries `"session": <id>`; the partner's record of the caller's
   work is keyed by it and carries it as its `id` (`workstate.remote`), so one sync is one record on both sides
