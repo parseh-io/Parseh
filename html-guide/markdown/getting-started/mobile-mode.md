@@ -471,6 +471,10 @@ The gloss cloud is the gloss, as it always was. A glossed chunk opens its
 reading, transliteration, vocabulary and meaning beside the word, and a
 chunk nobody asks the dictionary about looks and answers exactly as before.
 
+With the dictionary switched off, a tap on a chunk nobody has glossed opens
+a small cloud that says so, with **dictionary** in it; in a book whose
+paragraph has a recording, the tap plays it, as anywhere in the paragraph.
+
 **Few glosses, and which ones.** In a book or a video where fewer than half
 of all the chunks have anything written under them, a tap does one of two
 things — a glossed chunk opens its gloss, any other, with the dictionary
