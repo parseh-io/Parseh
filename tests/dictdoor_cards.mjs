@@ -212,12 +212,12 @@ try {
       await dc.click();
       const told = await say.count() ? await say.innerText() : '';
       await dc.press('Enter');
-      check('a chunk Parseh was not sure of says why on a press, and puts it away on the next',
+      checked('a chunk Parseh was not sure of says why on a press, and puts it away on the next',
         /not sure of this one: .*name none of its words\.$/.test(told) && await say.count() === 0, JSON.stringify(told));
       await rb.click();
       await p.getByRole('button', {name: 'Prepare the folder'}).waitFor();
       const says = (await p.locator('.pr-box').innerText()).replace(/\s+/g, ' ');
-      check('review: the dialog counts what the page marks, and says apart what else it can read',
+      checked('review: the dialog counts what the page marks, and says apart what else it can read',
         drawn === 1 && /unsure of 1 of its 4 glosses here: the ones marked\./.test(says) && /can be given 1 more that is not marked/.test(says), drawn + ' marked: ' + says.slice(0, 420));
       await p.setViewportSize({width: 390, height: 844});
       const ys = await p.evaluate(() => ['pr-kshare', 'pr-kcount'].map(id => { const c = e => { const r = e.getBoundingClientRect(); return r.top + r.height / 2; };
