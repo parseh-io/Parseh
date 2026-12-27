@@ -17,7 +17,7 @@
 //   h) 390 px wide: no sideways scroll
 //   CHROME_BIN=... PARSEH_PYTHON=python3 deno run --allow-all tests/backups_door.mjs
 import {chromium} from 'npm:playwright-core@1.52.0';
-import { assert, eq, has, until, sleep, done } from './lib/check.mjs';
+import { assert, eq, has, until, sleep, done, helper } from './lib/check.mjs';
 import { startServer } from './lib/server.mjs';
 
 const root = await Deno.realPath(new URL('..', import.meta.url));
@@ -82,10 +82,10 @@ try {
     has(names, n, 'the backup of everything holds ' + n);
   assert(!names.includes('cards/build/'), "the card store's build/ is left out");
   // the books' part holds each book's `all of it` bundle, its recording inside (read raw, a zip in a zip)
-  await new Deno.Command('unzip', {args: ['-o', '-q', everythingZip.path, 'books.zip', '-d', work]}).output();
+  await helper('the books part taken out of the backup', 'unzip', ['-o', '-q', everythingZip.path, 'books.zip', '-d', work], {makes: `${work}/books.zip`});
   const shelfNames = new TextDecoder().decode(await new Deno.Command('unzip', {args: ['-Z1', `${work}/books.zip`], stdout: 'piped'}).output().then(o => o.stdout));
   has(shelfNames, 'mini-en-book-full.zip', 'the books part holds the book in its all-of-it shape');
-  await new Deno.Command('unzip', {args: ['-o', '-q', `${work}/books.zip`, 'mini-en-book-full.zip', '-d', work]}).output();
+  await helper("the book's bundle taken out of the books part", 'unzip', ['-o', '-q', `${work}/books.zip`, 'mini-en-book-full.zip', '-d', work], {makes: `${work}/mini-en-book-full.zip`});
   const bookNames = new TextDecoder().decode(await new Deno.Command('unzip', {args: ['-Z1', `${work}/mini-en-book-full.zip`], stdout: 'piped'}).output().then(o => o.stdout));
   for (const n of ['mini-en/audio/voice.mp3', 'mini-en/audio/voice.txt', 'mini-en/timings.json'])
     has(bookNames, n, "the book's bundle holds " + n);

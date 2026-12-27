@@ -20,6 +20,10 @@ The rules (TODOs/tests-audit/AUDIT-browser.md, section 3):
                    ones that cannot fail silently (B5)
   own-server       a suite that starts a child process itself (`.spawn()`) instead of through tests/lib/server.mjs or
                    tests/lib/applaunch.mjs; a child that is not a server says so beside it: `// own child: <why>`
+  helper-unread    a helper program run and its result never read (a0.8.7, the old lane's app_restart: a python -c
+                   that had failed since another lane's commit, and the suite went on with no file): a statement
+                   `await new Deno.Command(…).output()` thrown away, or a `.spawn()`ed child whose `.status` /
+                   `.output()` is never asked; check.mjs's helper() reads both and fails at once
   LEFT             tests/lib/lint-left.json {suite: reason}: the suites left on their old parts in a0.8.7 (they do
                    not move mechanically; the owner's decision 1, not rebuilt in this release): not linted, said
                    by name in the count line; a name there that is no suite is a finding of `tiers`
@@ -32,7 +36,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 RULES = ("async-wait", "skip-exit-0", "check-true", "no-checks", "discarded-until", "long-sleep", "port-range",
-         "no-toolbox", "own-helper", "own-server", "tiers")
+         "no-toolbox", "own-helper", "own-server", "helper-unread", "tiers")
 OWN_HELPER = re.compile(r"^\s*(?:(?:async\s+)?function\s+(until|eq|assert|check|has|lacks|near|freePort)\s*\(|"
                         r"(?:const|let|var)\s+(until|eq|assert|check|has|lacks|near|freePort)\s*=)")
 TOOLBOX = re.compile(r"""(?:from|import\()\s*['"]\./lib/check\.mjs['"]""")
@@ -183,6 +187,14 @@ def lint_text(name, text, resolve=None):
                     "own child:" in raw[i] or any("own child:" in raw[j] for j in range(max(0, i - 6), i))):
                 add("own-server", i)
 
+        # a helper's result thrown away: the whole statement is the await (nothing takes its value)
+        if re.match(r"\s*await\s+new\s+Deno\.Command\(", line):
+            add("helper-unread", i)
+        m = re.match(r"\s*(?:const|let|var)\s+([A-Za-z_$][\w$]*)\s*=\s*new\s+Deno\.Command\(", line)
+        if m and any(".spawn(" in code[j] for j in range(i, min(len(code), i + 4))):
+            if not re.search(r"\b%s\s*\.\s*(?:status|output)\b" % re.escape(m.group(1)), "\n".join(code)):
+                add("helper-unread", i)
+
     runs = any(TOP_LEVEL.match(l) for l in code)
     if suite and not runs:
         out.append(Finding("no-checks", name, 1, "runs nothing when run: a shared module (tests/lib/) or a 'Not a suite' line"))
@@ -204,7 +216,9 @@ def lint_files(files, root):
     found = []
     texts = {}
     left = load_left(root)
-    files = [f for f in files if not (Path(f).parent.name == "tests" and Path(f).stem in left)]
+    tools = load_tools(root)
+    # a suite still on the old parts (lint-left.json), or a tool that is no suite (tiers.json "tools"), is not linted
+    files = [f for f in files if not (Path(f).parent.name == "tests" and (Path(f).stem in left or Path(f).stem in tools))]
     for f in files:
         f = Path(f)
         texts[f.resolve()] = f.read_text(encoding="utf-8", errors="replace")
@@ -232,6 +246,15 @@ def load_left(root):
     return {k: v for k, v in json.loads(p.read_text(encoding="utf-8")).items() if not k.startswith("_")}
 
 
+def load_tools(root):
+    """tests/lib/tiers.json's "tools": programs of tests/ that are no suites (the guide's pictures), with their reason."""
+    p = Path(root) / "tests" / "lib" / "tiers.json"
+    if not p.exists():
+        return {}
+    import json
+    return json.loads(p.read_text(encoding="utf-8")).get("tools", {})
+
+
 def lint_tiers(root, linted):
     """tests/lib/tiers.json against the suites: every name it gives is a suite of tests/, and no suite is in two of
     the tiers that leave the full one (timing, installed); the gate is chosen among the full tier's suites."""
@@ -250,6 +273,17 @@ def lint_tiers(root, linted):
         for n in t.get(tier, []):
             if n not in have:
                 out.append(Finding("tiers", rel, 1, f"{tier}: {n} is not a suite of tests/"))
+    tools = t.get("tools", {})
+    for n, why in tools.items():
+        if n not in have:
+            out.append(Finding("tiers", rel, 1, f"tools: {n} is not a program of tests/"))
+        if not (isinstance(why, str) and why.strip()):
+            out.append(Finding("tiers", rel, 1, f"tools: {n} says no reason"))
+        for tier in ("gate", "timing", "installed", "slow"):
+            if n in t.get(tier, []):
+                out.append(Finding("tiers", rel, 1, f"{tier}: {n} is a tool, not a suite"))
+        if n in load_left(root):
+            out.append(Finding("tiers", "tests/lib/lint-left.json", 1, f"{n} is a tool: it is not left, it is no suite"))
     timing, installed = set(t.get("timing", [])), set(t.get("installed", []))
     for n in sorted(timing & installed):
         out.append(Finding("tiers", rel, 1, f"{n} is in two tiers: timing and installed"))

@@ -1,5 +1,5 @@
 {
-  "_what": "The browser suites' tiers (a0.8.7 tests rework B4; tests/run_browser.py). full = every suite of tests/*.mjs not listed under timing or installed (modules and 'Not a suite' files are left out by the lint). gate = one suite per page x form, a person's main path: a PROPOSAL until stage 2 times each suite alone (TODOs/tests-audit/GATE-browser.md has the table page x form -> suite); it is trimmed to about 15 minutes then.",
+  "_what": "The browser suites' tiers (a0.8.7 tests rework B4; tests/run_browser.py). full = every suite of tests/*.mjs not listed under timing or installed (modules and 'Not a suite' files are left out by the lint). gate = one suite per page x form, a person's main path: a PROPOSAL until stage 2 times each suite alone (TODOs/tests-audit/GATE-browser.md has the table page x form -> suite); it is trimmed to about 15 minutes then. tools = programs of tests/ that are not suites (a person runs them for what they make): out of every tier and of the lint, and refused by --only.",
   "gate": [
     "shelffind", "activity", "mobile_mode",
     "shelf_after_sync", "app_shelf_after_sync",
@@ -14,6 +14,7 @@
   "timing": ["app_latency", "startup_bench", "app_sheet_tap", "cardkit", "youtube_capture", "studio_narrow",
              "player_note", "reach", "review_later_core"],
   "installed": ["glossmodel_door"],
-  "slow": {"mobile_pages": 3, "decks": 3, "youtube_capture": 2, "phone_clouds": 2, "words_door": 2, "guide_shots": 2,
-           "app_add": 2, "app_kit": 2, "app_media_edit": 2}
+  "slow": {"mobile_pages": 3, "decks": 3, "youtube_capture": 2, "phone_clouds": 2, "words_door": 2,
+           "app_add": 2, "app_kit": 2, "app_media_edit": 2},
+  "tools": {"guide_shots": "the guide's pictures retaken from the real pages (html-guide/markdown/writing-this-guide/pictures.md): a person runs it to take pictures, its pauses are their framing; never run or counted as a check"}
 }

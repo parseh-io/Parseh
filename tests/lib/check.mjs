@@ -31,6 +31,12 @@
    target: a selector or a Locator.  Before pressing: the target is on the page, scrolled into view, standing still,
    and the element at its middle IS the target or inside it -- else it throws naming what covers it.
 
+   HELPERS (a python -c one-shot, a harness's build, a tool: a program the suite runs to its end)
+     const {out, err} = await helper(what, cmd, args, {cwd, env, makes})
+                       run to its end; a code other than 0, or a path of `makes` it did not make (a file empty or
+                       absent, a folder absent), throws "FAIL: <what>: ..." with the end of its stderr AT ONCE -- never
+                       a suite going on with no file and failing far away at a tap
+
    MEASURING:  await number(name, value, unit, {bound})   written into the run's record (PARSEH_NUMBERS)
 
    EXIT CODES: EXIT = {green: 0, red: 1, skipped: 77} (shared with the Python runner, tests/run.py). */
@@ -84,6 +90,19 @@ function refuseAsync(pred, who) {
   if (pred.constructor && pred.constructor.name === 'AsyncFunction' || /^\s*async\b/.test(String(pred)))
     throw new Error(`${who}: the predicate returns a Promise; in the page a Promise counts as true at once. ` +
                     'Read the server from this side with until(), or make the predicate plain');
+}
+
+export async function helper(what, cmd, args = [], {cwd, env, makes = []} = {}) {
+  needWhat(what, 'helper');
+  const o = await new Deno.Command(cmd, {args, cwd, env, stdout: 'piped', stderr: 'piped'}).output();
+  const dec = new TextDecoder(), out = dec.decode(o.stdout), err = dec.decode(o.stderr);
+  const tail = () => (err.trim() || out.trim() || '(it said nothing)').split('\n').slice(-8).join('\n     ');
+  if (!o.success) throw new Error(`FAIL: ${what}: ${cmd} ended with code ${o.code}:\n     ${tail()}`);
+  for (const p of [].concat(makes)) {
+    const there = await Deno.stat(p).then(st => st.isFile ? st.size > 0 : true, () => false);
+    if (!there) throw new Error(`FAIL: ${what}: it ended with code 0 and did not make ${p}:\n     ${tail()}`);
+  }
+  return {out, err, code: o.code};
 }
 
 export async function onPage(page, pred, arg, what, opts = {}) {

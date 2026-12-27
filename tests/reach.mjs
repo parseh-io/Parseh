@@ -46,6 +46,8 @@
    Run: CHROME_BIN=... PARSEH_PYTHON=python3 deno run --allow-all tests/reach.mjs
      REACH_PARTS=refused,silent,slow,nonet,writes,refresh,drag,nav runs some of it */
 import { chromium } from 'npm:playwright-core@1.52.0';
+import { assert, eq, onPage, sleep, failed, done } from './lib/check.mjs';
+import { startServer } from './lib/server.mjs';
 
 const root = await Deno.realPath(new URL('..', import.meta.url));
 Deno.chdir(root);
@@ -53,67 +55,32 @@ const PY = Deno.env.get('PARSEH_PYTHON') || 'python3';
 const CHROME = Deno.env.get('CHROME_BIN');
 const PARTS = (Deno.env.get('REACH_PARTS') || 'refused,silent,slow,nonet,writes,refresh,drag,nav').split(',');
 const td = new TextDecoder();
-let passed = 0;
-const assert = (v, m) => { if (!v) throw Error('FAIL: ' + m); passed++; console.log('  ok', m); };
-const eq = (got, want, m) => assert(JSON.stringify(got) === JSON.stringify(want),
-  m + (JSON.stringify(got) === JSON.stringify(want) ? '' : ': got ' + JSON.stringify(got) + ' want ' + JSON.stringify(want)));
-const sleep = ms => new Promise(r => setTimeout(r, ms));
-// polled from out here: an async predicate handed to waitForFunction "passes"
-// at once (tests/mobile_pages.mjs, `until`)
-async function until(page, fn, arg, timeout = 30000, every = 100) {
-  for (const t = Date.now();;) {
-    const v = await page.evaluate(fn, arg).catch(() => null);
-    if (v) return v;
-    if (Date.now() - t > timeout)
-      throw Error('FAIL: waited ' + timeout + 'ms in vain for ' + String(fn).replace(/\s+/g, ' ').slice(0, 160));
-    await sleep(every);
-  }
-}
-function freePort() {
-  const l = Deno.listen({hostname: '127.0.0.1', port: 0});
-  const p = l.addr.port;
-  l.close();
-  return p;
-}
+// the old form's pageUntil(page, fn, arg, timeout, every): the toolbox's onPage, polled from out here (an async predicate
+// handed to waitForFunction "passes" at once), which throws on its time
+const pageUntil = (page, fn, arg, timeout = 30000, every = 100) =>
+  onPage(page, fn, arg, String(fn).replace(/\s+/g, ' ').slice(0, 160), {ms: timeout, every});
 
 // ---- the toolbox, and its server: tests/mobile_harness.py, as tests/mobile_pages.mjs boots it
-const WORK = await Deno.makeTempDir({prefix: 'parseh-reach-'});
-const built = await new Deno.Command(PY, {args: ['tests/mobile_harness.py', 'build', WORK], cwd: root,
-                                          stdout: 'piped', stderr: 'piped'}).output();
-if (!built.success) throw Error(td.decode(built.stderr) || td.decode(built.stdout));
-const MADE = JSON.parse(td.decode(built.stdout).trim().split('\n').pop());
-const port = freePort();
-const B = `http://127.0.0.1:${port}`;
-const log = [];
-let hub = null, hubUp = false, frozen = false;
-async function hubStart() {
-  hub = new Deno.Command(PY, {args: ['tests/mobile_harness.py', 'serve', WORK, String(port)], cwd: root,
-                              stdout: 'piped', stderr: 'piped'}).spawn();
-  hubUp = true;
-  for (const s of [hub.stdout, hub.stderr])
-    (async () => { for await (const c of s.pipeThrough(new TextDecoderStream())) log.push(c); })();
-  for (const t = Date.now();;) {
-    try { const r = await fetch(B + '/'); await r.body?.cancel(); if (r.ok) return; } catch (_) {}
-    if (Date.now() - t > 60000) throw Error('the hub did not start:\n' + log.join(''));
-    await sleep(200);
-  }
-}
-// SWITCHED OFF: the process gone, and the port refusing before anything goes on
-async function hubStop() {
-  if (!hubUp) return;
-  if (frozen) thaw();
-  hub.kill('SIGTERM');
-  await hub.status;
-  hubUp = false;
-  for (let i = 0; i < 100; i++) {
-    try { const r = await fetch(B + '/', {signal: AbortSignal.timeout(500)}); await r.body?.cancel(); await sleep(100); }
-    catch (_) { return; }
-  }
-}
+let WORK = '', MADE = null;
+// the hub: tests/mobile_harness.py over the launcher's tree, which its build fills (and says what it made)
+const hub = await startServer({harness: 'tests/mobile_harness.py', args: ['serve', '{tree}', '{port}'], ready: '/', ms: 60000,
+  build: async tree => {
+    WORK = tree;
+    const built = await new Deno.Command(PY, {args: ['tests/mobile_harness.py', 'build', WORK], cwd: root,
+                                              stdout: 'piped', stderr: 'piped'}).output();
+    if (!built.success) throw Error(td.decode(built.stderr) || td.decode(built.stdout));
+    MADE = JSON.parse(td.decode(built.stdout).trim().split('\n').pop());
+  }});
+const port = hub.port;
+const B = hub.base;
+let frozen = false;
+// SWITCHED OFF: the process gone, and the port refusing before anything goes on (the launcher's down(): the port is
+// refused once the process has ended); switched on again on the same port
+const hubStop = async () => { if (hub.isDown()) return; if (frozen) thaw(); await hub.down(); };
+const hubStart = async () => { if (hub.isDown()) await hub.up(); };
 // UNREACHABLE: the port open, the socket accepted, nothing ever answered
-const freeze = () => { Deno.kill(hub.pid, 'SIGSTOP'); frozen = true; };
-const thaw = () => { Deno.kill(hub.pid, 'SIGCONT'); frozen = false; };
-await hubStart();
+const freeze = () => { hub.pause(); frozen = true; };
+const thaw = () => { hub.resume(); frozen = false; };
 
 const browser = await chromium.launch({executablePath: CHROME, headless: true});
 const errors = [];
@@ -236,7 +203,7 @@ async function app(page, at = '/?mode=mobile') {
     setTimeout(() => no(new Error('the way in was never warmed')), 120000);
   }));
   if (!(ready.of > 10)) throw Error('the way in was not kept: ' + JSON.stringify(ready));
-  await until(page, there, null, 20000);
+  await pageUntil(page, there, null, 20000);
 }
 
 // ======== refused: the computer switched off ========
@@ -248,7 +215,7 @@ async function partRefused() {
   eq([st.away, st.off, st.wait], [null, false, false], 'with the computer there the page says nothing about it');
   const t0 = Date.now(), failedBefore = page.asks.failed;
   await hubStop();
-  const said = await until(page, confirmed, null, 30000);
+  const said = await pageUntil(page, confirmed, null, 30000);
   const took = Date.now() - t0;
   st = await state(page);
   assert(took < 15000, `a computer that refuses is offline promptly: ${took} ms after it stopped`);
@@ -268,7 +235,7 @@ async function partRefused() {
   // AND IT STAYS THE OFFLINE VERSION WHILE IT IS OPEN (§19), whatever the computer does
   await hubStart();
   // an away page still asks, every fifteen seconds, for the page after it
-  await until(page, () => { try { return JSON.parse(localStorage.getItem('parseh_away')).away === false; } catch (e) { return false; } },
+  await pageUntil(page, () => { try { return JSON.parse(localStorage.getItem('parseh_away')).away === false; } catch (e) { return false; } },
               null, 30000);
   st = await state(page);
   eq([st.away, st.off], ['confirmed', true],
@@ -286,16 +253,16 @@ async function partSilent() {
   const p0 = await page.evaluate(() => performance.now());
   freeze();
   try {
-    await until(page, () => [...document.querySelectorAll('.kp-wait')].some(e => e.getClientRects().length),
+    await pageUntil(page, () => [...document.querySelectorAll('.kp-wait')].some(e => e.getClientRects().length),
                 null, 15000);
     const tWait = Date.now() - t0;
     let st = await state(page);
     assert(st.away === null && !st.off && st.reach.state === 'slow',
            `silence is not offline: ${tWait} ms in, the page says "checking…" and is online`);
-    await sleep(Math.max(0, 30000 - (Date.now() - t0)));
+    await sleep(Math.max(0, 30000 - (Date.now() - t0)));   // the thing held: half a minute of silence (the timing tier)
     st = await state(page);
     eq([st.away, st.off, st.wait], [null, false, true], 'half a minute of silence is still not offline');
-    const said = await until(page, confirmed, null, 45000);
+    const said = await pageUntil(page, confirmed, null, 45000);
     const took = Date.now() - t0;
     assert(took >= 44000 && took < 65000, `offline only after the long window: ${took} ms of silence`);
     eq(said.why, 'silent', 'and it was the silence that said so');
@@ -323,6 +290,7 @@ async function partSlow() {
      allowed here. */
   let run = true;
   const cycle = (async () => {
+    // the slow computer itself: eight seconds silent, 0.4 s answering, over and over (the timing tier)
     while (run) { freeze(); await sleep(8000); if (!run) break; thaw(); await sleep(400); }
   })();
   const t0 = Date.now();
@@ -352,7 +320,7 @@ async function partSlow() {
         throw Error('FAIL: a write on a slow computer was refused as away: ' + JSON.stringify(w) + '; the walk to the page: ' +
                     (went || 'arrived') + '; the page: ' + JSON.stringify(where) + '; frozen now: ' + frozen);
       }
-      await sleep(12000);
+      await sleep(12000);   // the person's pace: a page every twelve seconds while it is slow (the timing tier)
       const seen = await page.evaluate(() => window.__seen).catch(() => []);
       seenAll.push(...seen);
       if (seen.some(s => s[WAIT])) sawWait = true;
@@ -381,12 +349,12 @@ async function partNoNetwork() {
   await app(page);
   const t0 = Date.now();
   await page.context().setOffline(true);
-  const said = await until(page, confirmed, null, 10000, 50);
+  const said = await pageUntil(page, confirmed, null, 10000, 50);
   const took = Date.now() - t0;
   assert(took < 3000, `no network and a failed ask is offline at once: ${took} ms`);
   eq(said.why, 'no network', 'and it was the browser\'s "no network" with the ask that failed');
   await page.context().setOffline(false);
-  await sleep(1500);
+  await sleep(1500);   // the thing held: the network back for 1.5 s, the page still the offline version (the timing tier)
   eq((await state(page)).away, 'confirmed', 'the network back, the page is still the offline version it became');
   await page.context().close();
 }
@@ -428,8 +396,8 @@ async function partWrites() {
   assert(w.status && w.still === 'assumed',
          'a write pressed in that first breath goes to the computer, which answers it: ' + JSON.stringify(w));
   await page.evaluate(() => { window.__letGo = true; });
-  await until(page, () => !document.documentElement.hasAttribute('data-parseh-away'), null, 20000);
-  assert(true, 'and the question corrects the page once it is answered');
+  await pageUntil(page, () => !document.documentElement.hasAttribute('data-parseh-away'), null, 20000);
+  assert(await page.evaluate(() => !document.documentElement.hasAttribute('data-parseh-away')), 'and the question corrects the page once it is answered');
   // the studio's own pages, the same
   await page.goto(B + `/exercises/deck/${MADE.decks.en.folder}/${MADE.decks.en.slug}/`);
   const d = await page.evaluate(async () => {
@@ -459,15 +427,15 @@ async function partRefresh() {
 
   for (const at of ['/?mode=mobile', '/m/kept/']) {
     await page.goto(B + at);
-    await until(page, there, null, 20000);
+    await pageUntil(page, there, null, 20000);
     // ---- a) offline, for real
     await hubStop();
-    await until(page, confirmed, null, 30000);
+    await pageUntil(page, confirmed, null, 30000);
     // ---- b) the computer back; REFRESH
     await hubStart();
     const t0 = Date.now();
     await page.reload();
-    const back = await until(page, there, null, 15000);
+    const back = await pageUntil(page, there, null, 15000);
     const took = Date.now() - t0;
     let st = await state(page);
     const seen = await page.evaluate(() => window.__seen);
@@ -481,10 +449,10 @@ async function partRefresh() {
     eq([st.away, st.off, st.memory.away], [null, false, false], `${at}: online, and written down so`);
     // ---- c) the opposite: offline again, and REFRESHED while the computer is still gone
     await hubStop();
-    await until(page, confirmed, null, 30000);
+    await pageUntil(page, confirmed, null, 30000);
     const t1 = Date.now();
     await page.reload();
-    const again = await until(page, confirmed, null, 20000);
+    const again = await pageUntil(page, confirmed, null, 20000);
     const took2 = Date.now() - t1;
     const seen2 = await page.evaluate(() => window.__seen);
     st = await state(page);
@@ -499,25 +467,25 @@ async function partRefresh() {
 
   // ---- d) ↻ BESIDE THE CHIP: the same refresh, for a phone with no other way
   await page.goto(B + '/?mode=mobile');
-  await until(page, there, null, 20000);
+  await pageUntil(page, there, null, 20000);
   await hubStop();
-  await until(page, confirmed, null, 30000);
+  await pageUntil(page, confirmed, null, 30000);
   await hubStart();
   await Promise.all([page.waitForEvent('load'), page.locator('.kp-again').first().tap()]);
-  await until(page, there, null, 15000);
+  await pageUntil(page, there, null, 15000);
   const st = await state(page);
   eq([st.nav, st.away, st.off], ['reload', null, false], '↻ opens the page afresh, and it comes up online');
 
   // ---- e) and the silent kind: offline after the window, refreshed while still silent
   freeze();
   try {
-    await until(page, confirmed, null, 75000, 250);
+    await pageUntil(page, confirmed, null, 75000, 250);
     const t2 = Date.now();
     await page.reload({waitUntil: 'domcontentloaded', timeout: 60000});
-    await until(page, () => [...document.querySelectorAll('.kp-wait')].some(e => e.getClientRects().length),
+    await pageUntil(page, () => [...document.querySelectorAll('.kp-wait')].some(e => e.getClientRects().length),
                 null, 10000);
     const early = Date.now() - t2;
-    const said = await until(page, confirmed, null, 75000, 250);
+    const said = await pageUntil(page, confirmed, null, 75000, 250);
     const took3 = Date.now() - t2;
     const seen3 = await page.evaluate(() => window.__seen);
     assert(early < 5000 && took3 >= 44000 && said.why === 'silent',
@@ -553,7 +521,7 @@ async function drag(page, from = 200, to = 780) {
 }
 async function pulled(page, from) {
   await page.evaluate(() => { window.__before = 1; scrollTo(0, 0); });
-  await sleep(300);
+  await pageUntil(page, () => scrollY === 0, null, 5000);
   await drag(page, from);
   for (let i = 0; i < 40; i++) {
     await sleep(100);
@@ -571,19 +539,19 @@ async function partDrag() {
     await app(page);
     // ---- a) offline for real, the computer back: PULL, and it is online
     await hubStop();
-    await until(page, confirmed, null, 30000);
+    await pageUntil(page, confirmed, null, 30000);
     await hubStart();
     eq(await pulled(page), 'reload', 'a pull at the top of the page refreshes it');
-    await until(page, there, null, 15000);
+    await pageUntil(page, there, null, 15000);
     let st = await state(page);
     const seen = await page.evaluate(() => window.__seen);
     assert(!seen.some(s => s[AWAY] || s[OFF]) && st.away === null,
            'and, the computer back, it comes up online, having taken up nothing: ' + JSON.stringify(seen.slice(0, 6)));
     // ---- b) offline, the computer still gone: PULL, and "checking…" then offline
     await hubStop();
-    await until(page, confirmed, null, 30000);
+    await pageUntil(page, confirmed, null, 30000);
     eq(await pulled(page), 'reload', 'pulled again, with the computer still gone');
-    await until(page, confirmed, null, 20000);
+    await pageUntil(page, confirmed, null, 20000);
     const seen2 = await page.evaluate(() => window.__seen);
     assert(!seen2.some(s => s[KEPT_UP] && !s[AWAY] && !s[OFF] && !s[WAIT]) && !seen2.some(s => s[AWAY] === 'assumed'),
            'offline again, with "checking…" until it knew and never a moment online: ' + JSON.stringify(seen2.slice(0, 8)));
@@ -623,14 +591,15 @@ async function partDrag() {
     for (const [name, at, open, proof, size] of pages) {
       await page.setViewportSize(size || UP);
       await page.goto(B + at);
-      await until(page, there, null, 20000);
+      await pageUntil(page, there, null, 20000);
       await page.evaluate(() => new Promise(r => setTimeout(r, 300)));
       // the reading place is asked about on a device that has not read here
       if (await page.$('.pf-bar')) await page.locator('.pf-stay').first().tap().catch(() => {});
       if (open) {
         await page.evaluate(() => scrollTo(0, 0));
         await page.locator(open).first().tap().catch(() => {});
-        await sleep(600);
+        // pressed: waited for until it is so (5 s at most: else the check below is the red)
+        await pageUntil(page, proof, null, 5000).catch(() => {});
         // the survey says nothing about a state it never reached
         assert(await page.evaluate(proof), `${name}: pressed, and it is so`);
       }
@@ -702,7 +671,7 @@ async function partNav() {
   });
   await app(page);
   const worker = page.context().serviceWorkers()[0];
-  const home = async () => { await page.goto(B + '/?mode=mobile'); await until(page, there, null, 20000); };
+  const home = async () => { await page.goto(B + '/?mode=mobile'); await pageUntil(page, there, null, 20000); };
   // the worker's own question, asked directly: what the pages say, and how soon
   const probe = () => worker.evaluate(async () => {
     const t = performance.now();
@@ -764,7 +733,7 @@ async function partNav() {
   const away = await doc('Away');
   await home();
   await hubStop();
-  const judged = await until(page, confirmed, null, 30000);
+  const judged = await pageUntil(page, confirmed, null, 30000);
   eq(judged.why, 'refused', 'the computer switched off: the page has judged it away');
   const stopSilent = silentSocket();
   try {
@@ -874,25 +843,23 @@ async function partNav() {
 
 const RUN = {refused: partRefused, silent: partSilent, slow: partSlow, nonet: partNoNetwork,
              writes: partWrites, refresh: partRefresh, drag: partDrag, nav: partNav};
-let failed = null;
+let broke = null;
 try {
   for (const p of PARTS) {
     if (!RUN[p]) throw Error('no such part: ' + p);
-    if (!hubUp) await hubStart();
+    await hubStart();
     if (frozen) thaw();
     await RUN[p]();
   }
   if (errors.length) throw Error('FAIL: errors on the pages: ' + errors.slice(0, 5).join(' | '));
 } catch (e) {
-  failed = e;
+  broke = e;
 } finally {
   await browser.close();
-  if (hubUp) { if (frozen) thaw(); hub.kill('SIGTERM'); await hub.status; }
-  await Deno.remove(WORK, {recursive: true}).catch(() => {});
+  await hub.stop();
 }
-if (failed) {
-  console.log('\n' + failed.message + '\n' + (failed.stack || '').split('\n').slice(1, 4).join('\n'));
-  console.log(`\n${passed} passed, then a failure`);
-  Deno.exit(1);
+if (broke) {
+  console.log('\n' + broke.message + '\n' + (broke.stack || '').split('\n').slice(1, 4).join('\n'));
+  failed(broke.message);
 }
-console.log(`\nall ${passed} passed`);
+done();

@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 import { chromium } from 'npm:playwright-core@1.52.0';
-import { check, done } from './lib/check.mjs';
+import { check, done, helper } from './lib/check.mjs';
 import { startServer } from './lib/server.mjs';
 // Run: CHROME_BIN=/path/to/chrome PARSEH_PYTHON=python3 deno run --allow-all tests/timings.mjs
 //
@@ -117,8 +117,8 @@ const hub = await startServer({harness: 'tests/cardkit_harness.py', args: ['serv
     if (build.code !== 0) throw new Error(new TextDecoder().decode(build.stderr));
     // a YouTube video too: no film anywhere, so no waveform for free
     await Deno.mkdir(`${tree}/root/youtube/videos/persian`, {recursive: true});
-    await new Deno.Command('cp', {args: ['-r', `tests/fixtures/videos/persian/${YT}`,
-                                         `${tree}/root/youtube/videos/persian/${YT}`]}).output();
+    await helper('the YouTube video copied into the tree', 'cp', ['-r', `tests/fixtures/videos/persian/${YT}`,
+                 `${tree}/root/youtube/videos/persian/${YT}`], {makes: `${tree}/root/youtube/videos/persian/${YT}/video.json`});
   }});
 const TMP = hub.tree;
 const BASE = hub.base;

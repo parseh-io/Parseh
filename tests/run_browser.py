@@ -16,6 +16,14 @@ copy-ignored.txt give, no dictionary, analyzer or model, and a suite that needs 
 way to give the copies parts (each named part of tests/parts.py's kept copies, PARSEH_TEST_PARTS, copied in); it is
 not a set-up of its own and is refused beside --setup.
 
+WHAT A SUITE NEEDS OF ITS SET-UP (the coordinator, 12-26; as tests/installed.py's needs_dictionaries for Python): a
+line `// Needs: dict:fa, corpus:fa-en.db` in a suite's first 14 lines, each part named as tests/setups.py's probe
+names it (a kind alone, or kind:what).  Before anything runs: in a set-up that lacks a part BY DESIGN (the bare one:
+no analyzer, corpus, translator, models, and only the dictionaries it was laid with; no --setup: nothing but git's),
+the suite is left out, "not in this set-up", with what it needs; in a set-up that should hold the part (the full one
+holds every part) and does not, it is a RED of the set-up, not run.  A suite whose needs are held and that still
+skips is red too: a part it needs was missing where the set-up says it is there.  A skip is never green.
+
 Its tests: tests/test_run_browser.py.  The tiers (TODOs/PROMPT-a0.8.7-tests-rework.md, section 4; tests/lib/tiers.json):
   lint       tests/lib/browserlint.py over tests/*.mjs (seconds); red on any finding
   gate       the suites tiers.json names "gate": one per page x form, a person's main path (about 15 minutes)
@@ -32,7 +40,8 @@ __pycache__ aside) and anything it wrote is a red that names the paths.  The cop
 this run made.  Uncommitted changes are NOT in the copies: the run says so.
 
 THE SLOTS are suite-run.sh's (the same lock files in PARSEH_LOCK_DIR, default ~/.cache): a slot each, the suite lock
-shared; the timing tier takes it whole (--alone), so nothing else runs beside it.
+shared; the timing tier takes it whole (--alone), so nothing else runs beside it.  Before those, with PARSEH_RUN_LOCKS naming the parallel lanes'
+lock folder, the timing tier takes every *.lock there, in name order (tests/README.md): it is not wrapped in flock as well.
 
 VERDICTS.  exit 0 green; 77 skipped (the line `SKIP: <reason>`); exit 0 with a SKIP line is skipped too, never green
 (the old way; the lint names those suites); a timeout (tiers.json "slow" multiplies it per suite) or any other exit is
@@ -127,9 +136,18 @@ def choose(root, tier, only=None):
     lint = load_lint(root)
     files = sorted((root / "tests").glob("*.mjs"))
     modules = {f.path for f in lint.lint_files(files, root) if f.rule == "no-checks"}
+    tools = tiers.get("tools", {})
+    # a tool (tiers.json "tools": guide_shots, which takes the guide's pictures) is never run as a check
+    asked = sorted(set(only or ()) & set(tools))
+    if asked:
+        raise SystemExit("--only: " + ", ".join(f"{n} is a tool, not a suite ({tools[n]})" for n in asked) +
+                         "; run it yourself with deno, it is never counted as a check")
     suites, left = [], []
     for f in files:
         name, rel = f.stem, f"tests/{f.name}"
+        if name in tools:
+            left.append(f"{name}: a tool, not a suite (tests/lib/tiers.json tools)")
+            continue
         head = "\n".join(f.read_text(encoding="utf-8", errors="replace").split("\n")[:14])
         if "Not a suite" in head:
             left.append(f"{name}: Not a suite")
@@ -152,6 +170,64 @@ def choose(root, tier, only=None):
     return suites, left
 
 
+# ---------------------------------------------------------------- what a suite needs of its set-up
+
+# A suite says what it needs of the set-up in its first 14 lines, as a Python test says it with tests/installed.py:
+#     // Needs: dict:fa, dict:fa.sounds.kaamel, corpus, mt
+# each a part as tests/setups.py's probe names it: a kind alone (its folder holds something: analysis, corpus, mt,
+# sentmodel, glossmodel, stt) or kind:what (dict:<name> is dict/<name>.db; corpus:fa-en.db a file of corpus/).
+NEEDS = re.compile(r"^\s*//\s*Needs:\s*(.+?)\s*$")
+# what a set-up lacks BY DESIGN (tests/setups.py SETUPS): there a suite that needs it is "not in this set-up", listed
+# before anything runs.  A part a set-up should hold and does not is the SET-UP's red.  The full set-up holds every
+# part (setups.problems: every folder, every dictionary Parseh can install); the bare one dictionaries only, and of
+# those the ones it was laid with.  Without --setup the copies hold only what git tracks: every part is lacking.
+ABSENT_BY_DESIGN = {"bare": {"analysis", "sentmodel", "glossmodel", "corpus", "mt", "stt", "dict"}, "full": set()}
+
+
+def needs_of(path):
+    """The parts a suite says it needs (its `// Needs:` line), in order."""
+    try:
+        head = Path(path).read_text(encoding="utf-8", errors="replace").split("\n")[:14]
+    except OSError:
+        return []
+    out = []
+    for line in head:
+        m = NEEDS.match(line)
+        if m:
+            out += [n.strip() for n in m.group(1).split(",") if n.strip()]
+    return out
+
+
+def lacking(needs, kinds):
+    """The needs the set-up's probe (its "kinds": {kind: [what, ...]}) does not hold."""
+    out = []
+    for n in needs:
+        kind, _sep, what = n.partition(":")
+        have = kinds.get(kind) or []
+        if not have or (what and what not in have):
+            out.append(n)
+    return out
+
+
+def sort_by_setup(root, suites, setup, kinds):
+    """(the suites that run, [left-out lines: not in this set-up], {suite: why it is the set-up's red})."""
+    run, left, red = [], [], {}
+    for name in suites:
+        lacks = lacking(needs_of(Path(root) / "tests" / f"{name}.mjs"), kinds)
+        if not lacks:
+            run.append(name)
+            continue
+        if setup is None:
+            left.append(f"{name}: not in this set-up (it needs {', '.join(lacks)}; no --setup: the copies hold only "
+                        "what git tracks)")
+        elif all(n.partition(":")[0] in ABSENT_BY_DESIGN[setup] for n in lacks):
+            left.append(f"{name}: not in this set-up (it needs {', '.join(lacks)}; the {setup} set-up has none by design)")
+        else:
+            red[name] = (f"the {setup} set-up lacks what this suite needs and the set-up should hold: {', '.join(lacks)} "
+                         "(the set-up's red: lay it again)")
+    return run, left, red
+
+
 def _imported(name, files):
     pat = re.compile(r"""['"]\./%s\.mjs['"]""" % re.escape(name))
     return any(pat.search(f.read_text(encoding="utf-8", errors="replace")) for f in files if f.stem != name)
@@ -159,10 +235,26 @@ def _imported(name, files):
 
 # ---------------------------------------------------------------- the slots
 
+# the run locks of the parallel lanes (the coordinator, 12-26): one run at a time on each, and a timing run takes
+# every *.lock in their folder, in name order (family-run, product-run, py-run, sweep-run, ...), so nothing runs beside it
+def run_locks(folder):
+    return sorted(Path(folder).glob("*.lock"))
+
+
 @contextlib.contextmanager
 def slot_lock(alone, slots):
-    """suite-run.sh's locks: the suite lock (shared, or whole when alone) and, when not alone, a free slot."""
+    """suite-run.sh's locks: the suite lock (shared, or whole when alone) and, when not alone, a free slot.  Alone (the
+    timing tier) and with PARSEH_RUN_LOCKS naming the lanes' lock folder: first every *.lock there, in name order."""
     d = Path(os.environ.get("PARSEH_LOCK_DIR") or Path.home() / ".cache")
+    held = []
+    # (Python opens these files non-inheritable, PEP 446: a suite or a server it starts never holds a lock -- the
+    # runner's own form of `flock -o`)
+    if alone and os.environ.get("PARSEH_RUN_LOCKS"):
+        for n in run_locks(os.environ["PARSEH_RUN_LOCKS"]):
+            f = open(n, "a+")
+            print(f"timing tier: waiting for {f.name}", flush=True)
+            fcntl.flock(f, fcntl.LOCK_EX)
+            held.append(f)
     main = open(d / "parseh-suite.lock", "a+")
     slot = None
     try:
@@ -186,6 +278,8 @@ def slot_lock(alone, slots):
         main.close()
         if slot:
             slot.close()
+        for f in reversed(held):
+            f.close()
 
 
 class Copy:
@@ -304,6 +398,45 @@ def short_tmp_root():
     return str(short)
 
 
+def outlived(pgid, *folders):
+    """The processes still alive once a suite has ended: of its own process group, or working in its copy or its TMPDIR
+    (a server that left the group still works there) -> [(pid, its command line)].  Linux's /proc; elsewhere []."""
+    roots = [str(Path(f)) for f in folders]
+    # never this process nor one it runs under (the flock and the shell that started the runner may work in the
+    # same folder: they are not the suite's)
+    mine_up, pid = set(), os.getpid()
+    while pid > 1 and pid not in mine_up:
+        mine_up.add(pid)
+        try:
+            pid = int(Path(f"/proc/{pid}/stat").read_text().rsplit(")", 1)[1].split()[1])
+        except (OSError, ValueError, IndexError):
+            break
+    left = []
+    for d in Path("/proc").glob("[0-9]*"):
+        try:
+            pid = int(d.name)
+            if pid in mine_up:
+                continue
+            mine = os.getpgid(pid) == pgid
+            if not mine:
+                cwd = os.readlink(d / "cwd").replace(" (deleted)", "")
+                mine = any(cwd == r or cwd.startswith(r + "/") for r in roots)
+            if mine:
+                args = (d / "cmdline").read_bytes().replace(b"\0", b" ").decode("utf-8", "replace").strip()
+                left.append((pid, args[:160]))
+        except (OSError, ValueError):
+            continue
+    return left
+
+
+def stop_all(procs):
+    for sig in (signal.SIGTERM, signal.SIGKILL):
+        for pid, _ in procs:
+            with contextlib.suppress(OSError):
+                os.kill(pid, sig)
+        time.sleep(1)
+
+
 def run_one(copy, name, tier, timeout, out, slot=1):
     copy.reset()
     # the suite's TMPDIR is SHORT, under the runner's own TMPDIR (or its own short root) and never under --out:
@@ -335,6 +468,11 @@ def run_one(copy, name, tier, timeout, out, slot=1):
                 except subprocess.TimeoutExpired:
                     continue
             code = p.returncode if p.returncode is not None else -9
+    # A SERVER THAT OUTLIVES ITS SUITE is red, and stopped here: an orphan of a run once held the lanes' run lock for
+    # an hour (12-26; tests/lib/server.mjs reaps its own on every exit, a suite's own spawn may not)
+    stray = outlived(p.pid, copy.path, tmp)
+    if stray:
+        stop_all(stray)
     seconds = round(time.time() - t0, 1)
     text = log.read_text(encoding="utf-8", errors="replace")
     skips = [l[5:].strip() for l in text.splitlines() if l.startswith("SKIP:")]
@@ -356,6 +494,8 @@ def run_one(copy, name, tier, timeout, out, slot=1):
     checkout = copy.guard_check(how, before)
     if checkout and verdict in ("green", "skipped"):
         verdict = "red"
+    if stray and verdict in ("green", "skipped"):
+        verdict = "red"
     nums = []
     if numbers.exists():
         nums = [json.loads(l) for l in numbers.read_text().splitlines() if l.strip()]
@@ -375,6 +515,7 @@ def run_one(copy, name, tier, timeout, out, slot=1):
             "skips": ([{"test": None, "reason": r} for r in skips] or [{"test": None, "reason": "exit 77 without a SKIP line"}])
                      if status in ("skip", "partial") else [],
             "left_out": [], "checkout": checkout,
+            "outlived": [{"pid": pid, "args": a} for pid, a in stray],
             "numbers": {n["name"]: {k: n.get(k) for k in ("value", "bound", "unit")} for n in nums},
             "log": str(log), "old_skip": bool(code == 0 and skip), "tmp_left": left}
 
@@ -408,8 +549,13 @@ def main(argv=None):
 
     suites, left = choose(root, a.tier, [s for s in a.only.split(",") if s])
     tiers = json.loads((root / "tests" / "lib" / "tiers.json").read_text(encoding="utf-8"))
+    kinds = load_setups(root).probe_checkout(root)["kinds"] if a.setup else {}
+    suites, not_here, setup_red = sort_by_setup(root, suites, a.setup, kinds)
+    left += not_here
     if a.list:
         print(f"{a.tier}: {len(suites)} suites\n  " + "\n  ".join(suites))
+        if setup_red:
+            print(f"red of the set-up: {len(setup_red)}\n  " + "\n  ".join(f"{n}: {w}" for n, w in sorted(setup_red.items())))
         print(f"left out: {len(left)}\n  " + "\n  ".join(left))
         return 0
 
@@ -501,6 +647,14 @@ def main(argv=None):
     for s in suites:
         todo.put(s)
     rows, lock = [], threading.Lock()
+    for name, why in sorted(setup_red.items()):
+        row = {"name": f"tests/{name}.mjs", "short": name, "tier": a.tier, "parts": [], "status": "fail", "exit": 1,
+               "seconds": 0.0, "copy": 0, "counts": {"run": 1, "failures": 1, "errors": 0, "skipped": 0},
+               "skips": [], "left_out": [], "checkout": None, "numbers": {}, "log": "", "old_skip": False,
+               "tmp_left": 0, "why": why}
+        rows.append(row)
+        rec["items"].append(row)
+        print(f"{tag}fail        0.0s  {name}  ({why})", flush=True)
     copies = []
 
     def worker(n):
@@ -519,12 +673,21 @@ def main(argv=None):
                     t = a.timeout * float(tiers.get("slow", {}).get(name, 1))
                     row = run_one(copy, name, a.tier, t, out, n)
                     row["parts"] = list(part_names)
+                    need = needs_of(root / "tests" / f"{name}.mjs")
+                    if need and row["status"] in ("skip", "partial"):
+                        # it says what it needs and the set-up holds it: a part it still found missing is a red
+                        row["why"] = (f"it needs {', '.join(need)}, which this set-up holds, and still skipped: "
+                                      + "; ".join(k["reason"] for k in row["skips"]))
+                        row["status"] = "fail"
+                        row["counts"]["failures"] += 1
                 with lock:
                     rows.append(row)
                     rec["items"].append(row)
                     print(f"{tag}{row['status']:8} {row['seconds']:7.1f}s  {name}" +
                           (f"  ({row['skips'][0]['reason']})" if row["skips"] else "") +
-                          (f"  checkout: {'; '.join(row['checkout'])}" if row["checkout"] else ""), flush=True)
+                          (f"  checkout: {'; '.join(row['checkout'])}" if row["checkout"] else "") +
+                          (f"  OUTLIVED its suite, stopped: {'; '.join(f'{o['pid']} {o['args']}' for o in row['outlived'])}"
+                           if row.get("outlived") else ""), flush=True)
         finally:
             pass
 
@@ -563,9 +726,11 @@ def main(argv=None):
     count = lambda *v: sum(1 for r in rows if r["status"] in v)
     names = lambda *v: ", ".join(sorted(r["short"] for r in rows if r["status"] in v))
     four = lambda label, n, *v: f"{label}: {n}" + (f"  {names(*v)}" if n else "")
-    why = [f"  {r['short']}: " + ("; ".join(k["reason"] for k in r["skips"]) if r["skips"] else r["status"]) +
+    why = [f"  {r['short']}: " + (r["why"] if r.get("why") else "; ".join(k["reason"] for k in r["skips"]) if r["skips"] else r["status"]) +
            (" -- skipped the old way (SKIP, then exit 0)" if r["old_skip"] else "") +
-           (f" -- checkout: {'; '.join(r['checkout'])}" if r["checkout"] else "")
+           (f" -- checkout: {'; '.join(r['checkout'])}" if r["checkout"] else "") +
+           (f" -- {len(r['outlived'])} process(es) outlived the suite and were stopped: {r['outlived'][0]['args'][:80]}"
+            if r.get("outlived") else "")
            for r in sorted(rows, key=lambda r: r["short"]) if r["status"] != "pass"]
     lines = [f"{a.tier}: {len(rows)} suites, {sum(r['seconds'] for r in rows):.0f} s of suites; record {record_file}",
              f"green: {count('pass')} (everything ran)",

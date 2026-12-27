@@ -51,20 +51,20 @@
 import { AsyncLocalStorage } from 'node:async_hooks';
 import { startDevice, settle, FORMS } from './lib/applaunch.mjs';
 import { cssProblems, walkScript } from './lib/kitmark.mjs';
+import { checks, sleep, still } from './lib/check.mjs';
 
-const sleep = ms => new Promise(r => setTimeout(r, ms));
 const env = k => Deno.env.get(k) || '';
 const FORM_LIST = (env('RULES_FORMS') || Object.keys(FORMS).join(',')).split(',');
 const ONLY = env('RULES_ONLY') ? new RegExp(env('RULES_ONLY')) : null;
-const results = [];
+// the toolbox's soft checks, quiet: each verdict is said in its form's own buffer (the forms run side by side)
+const T = checks('app_rules', {quiet: true});
 const owedHits = new Map();
 // the lines of the form being measured (its own buffer while the forms run side by side), else the log at once
 const lines = new AsyncLocalStorage();
 function say(line) { const buf = lines.getStore(); if (buf) buf.push(line); else console.log(line); }
-function check(name, ok, detail = '') {
-  results.push({name, ok: !!ok, detail});
+function verdict(name, ok, detail = '') {
   say((ok ? '  ok   ' : '  FAIL ') + name + (detail && !ok ? ' -- ' + detail : ''));
-  return !!ok;
+  T.check(ok, name, detail === '' ? undefined : detail);
 }
 
 /* WHAT IS OWED BY ANOTHER LANE: [rule, a regex on the page's name, a regex on the finding, who mends it]. */
@@ -80,7 +80,7 @@ function sift(rule, page, list) {
 }
 
 const KIT = await cssProblems();
-check(`the kit's namespace: every rule of lib/devkit.css naming one of the studio's classes (${KIT.shared.join(' ')}) asks for the mark`,
+verdict(`the kit's namespace: every rule of lib/devkit.css naming one of the studio's classes (${KIT.shared.join(' ')}) asks for the mark`,
       KIT.unmarked.length === 0, KIT.unmarked.slice(0, 12).join(' | '));
 
 const dev = await startDevice({tree: 'seeded', headless: true,
@@ -96,10 +96,18 @@ async function layoutReady(p) {
   await waitFor(p, () => document.fonts.status === 'loaded' && !document.getAnimations().some(
     a => a.playState === 'running' && Number.isFinite(a.effect.getComputedTiming().endTime)));
 }
+// a sheet, a band or a bar that moves into place after a tap (a slide, then the room made for it, then the bar shown
+// again): its box and the bar's, once both have stood still -- what the checks below measure
+async function placed(p, sel) {
+  await layoutReady(p);
+  return still(() => p.evaluate(s => [s, 'header'].map(q => { const e = document.querySelector(q);
+    if (!e) return null; const r = e.getBoundingClientRect(); return [Math.round(r.top), Math.round(r.bottom), Math.round(r.left), Math.round(r.right)]; }), sel),
+    `${sel} and the bar in their places`, {quiet: 300, ms: 10000});
+}
 async function editMode(p) {
   await waitFor(p, () => window.ParsehAppMedia && ParsehAppMedia.ready && document.querySelector('#am-edit'), null, 30000);
   await p.evaluate(() => document.querySelector('#am-edit').click());
-  await sleep(700);
+  await layoutReady(p);
 }
 async function exerciseForm(p) {
   await waitFor(p, () => document.querySelector('#ad-add'));
@@ -108,7 +116,7 @@ async function exerciseForm(p) {
   await sleep(300);
   await p.evaluate(() => document.querySelector('.exa-tile[data-type="flashcard:vocab"]').click());
   await waitFor(p, () => document.querySelector('.exa-sheet.dk-in'));
-  await sleep(700);
+  await layoutReady(p);
 }
 // the reader's contents, opened as a finger opens it (review lane D, C4)
 async function contentsOpen(p) {
@@ -116,23 +124,23 @@ async function contentsOpen(p) {
   // the bar's ☰ (lane C: a proxy for the page's own #toc, which the app bar hides), or #toc where it shows
   await p.locator('#ab-toc, #toc').filter({visible: true}).first().tap({timeout: 6000});
   await waitFor(p, () => !document.querySelector('#tocwrap').hidden);
-  await sleep(500);
+  await layoutReady(p);
 }
 async function contentsAfter(p, where) {
   const st = await p.evaluate(() => {
     const dock = document.querySelector('.nc-dock');
     return {open: !document.querySelector('#tocwrap').hidden, dock: dock ? getComputedStyle(dock).display : 'absent'};
   });
-  check(`${where}: C4 the play controls are hidden while the contents is open`, st.open && st.dock === 'none', JSON.stringify(st));
+  verdict(`${where}: C4 the play controls are hidden while the contents is open`, st.open && st.dock === 'none', JSON.stringify(st));
   // review mend LT5, T8: beside the contents (every form but narrow) the reading column narrows: no line under it
   const side = await p.evaluate(sideBeside('#tocpanel'));
-  check(`${where}: decision 5 the column narrows beside the contents (every form but narrow)`, side.ok, JSON.stringify(side));
+  verdict(`${where}: decision 5 the column narrows beside the contents (every form but narrow)`, side.ok, JSON.stringify(side));
   const back = await p.evaluate(() => window.ParsehPage.onBack());
   await sleep(400);
   const shut = await p.evaluate(() => ({hidden: document.querySelector('#tocwrap').hidden, focus: (document.activeElement || {}).id || (document.activeElement || {}).tagName}));
-  check(`${where}: C4 back closes the contents`, back === true && shut.hidden, JSON.stringify({back, shut}));
+  verdict(`${where}: C4 back closes the contents`, back === true && shut.hidden, JSON.stringify({back, shut}));
   // review mend LT1: and gives the focus back to ☰, not to <body>
-  check(`${where}: LT1 the focus goes back to ☰ when the contents closes`, shut.focus === 'ab-toc', JSON.stringify(shut));
+  verdict(`${where}: LT1 the focus goes back to ☰ when the contents closes`, shut.focus === 'ab-toc', JSON.stringify(shut));
 }
 /* the ⚙ sheet's place (B5) and its last row (decision 1), measured with it open */
 const gearPlace = `(() => {
@@ -168,11 +176,12 @@ const sideBeside = sel => `(() => {
   return {form, left, under, side: document.documentElement.hasAttribute('data-dk-side'), ok: form === 'narrow' || under === 0};
 })()`;
 async function explainAfter(p, where) {
-  if (!(await openGear(p))) { check(`${where}: decision 1 the ⚙ opens`, false); return; }
+  if (!(await openGear(p))) { verdict(`${where}: decision 1 the ⚙ opens`, false); return; }
   const g = await p.evaluate(sideBeside('.pg-panel'));
-  check(`${where}: decision 5 the column narrows beside the ⚙ side sheet (a phone sideways too)`, g.ok, JSON.stringify(g));
+  verdict(`${where}: decision 5 the column narrows beside the ⚙ side sheet (a phone sideways too)`, g.ok, JSON.stringify(g));
   await p.locator('.pg-panel .pg-explain').filter({visible: true}).first().tap({timeout: 6000});
-  await sleep(600);
+  await waitFor(p, () => !!document.querySelector('.dk-band.pg-explain-band'), null, 5000).catch(() => {});   // absent: red below, with what was there
+  await placed(p, '.dk-band.pg-explain-band');
   const on = await p.evaluate(() => {
     const band = document.querySelector('.dk-band.pg-explain-band'), hdr = document.querySelector('header');
     return {on: ParsehExplain.on(), band: !!band, gearShut: document.querySelector('.pg-panel').hidden,
@@ -181,7 +190,7 @@ async function explainAfter(p, where) {
             // review integration: the same band as every other (lane E, C3): Done ✓ last, in the same words
             doneLast: !!band && band.lastElementChild.textContent.trim() === 'Done ✓'};
   });
-  check(`${where}: decision 1 Explain the buttons closes the sheet and turns the mode on under a band below the bar`,
+  verdict(`${where}: decision 1 Explain the buttons closes the sheet and turns the mode on under a band below the bar`,
         on.on && on.band && on.gearShut && on.under !== null && Math.abs(on.under) <= 1 && on.dir === 'ltr' && on.doneLast, JSON.stringify(on));
   // review mend P2: the band makes its room -- the page's first lines move down under it, nothing lies under it
   const room = await p.evaluate(() => {
@@ -190,23 +199,25 @@ async function explainAfter(p, where) {
     const first = [...document.querySelectorAll('main h1, main h2, main p, main .pass')].find(e => e.getBoundingClientRect().height);
     return {bandBottom: Math.round(r.bottom), first: first ? Math.round(first.getBoundingClientRect().top) : null};
   });
-  check(`${where}: P2 the band does not lie over the page's first lines`, room.first !== null && room.first >= room.bandBottom - 1, JSON.stringify(room));
+  verdict(`${where}: P2 the band does not lie over the page's first lines`, room.first !== null && room.first >= room.bandBottom - 1, JSON.stringify(room));
   await p.locator('#ab-toc, #toc').filter({visible: true}).first().tap({timeout: 6000});
-  await sleep(500);
+  // the tip shown or the contents opened (a tip fades away again: not waited out by layoutReady)
+  try { await waitFor(p, () => !!(document.querySelector('.px-tip') || {}).textContent || !document.querySelector('#tocwrap').hidden, null, 5000); }
+  catch (_) { /* neither in 5 s: the verdict below is the red, and says what was there */ }
   const said = await p.evaluate(() => ({tip: (document.querySelector('.px-tip') || {}).textContent || '',
                                         toc: document.querySelector('#tocwrap').hidden}));
-  check(`${where}: decision 1 a tap on ☰ says what it does instead of opening the contents`, !!said.tip && said.toc, JSON.stringify(said));
+  verdict(`${where}: decision 1 a tap on ☰ says what it does instead of opening the contents`, !!said.tip && said.toc, JSON.stringify(said));
   const back = await p.evaluate(() => window.ParsehPage.onBack());
   await sleep(400);
   const off = await p.evaluate(() => ({on: ParsehExplain.on(), band: !!document.querySelector('.dk-band.pg-explain-band')}));
-  check(`${where}: decision 1 back ends the mode and takes the band away`, back === true && !off.on && !off.band, JSON.stringify(off));
+  verdict(`${where}: decision 1 back ends the mode and takes the band away`, back === true && !off.on && !off.band, JSON.stringify(off));
 }
 /* review mend T1: studying sideways, nothing of the answer's rail lies under the bar (every button can be tapped) */
 async function studyAfter(p, where) {
   const hid = await p.evaluate(() => [...document.querySelectorAll('.dk-answerbar button, #cram-actions button')].filter(e => e.getClientRects().length)
     .map(e => { const r = e.getBoundingClientRect(); const at = document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2);
       return at && (at === e || e.contains(at)) ? null : e.textContent.trim() + ' under ' + (at ? at.className : 'nothing'); }).filter(Boolean));
-  check(`${where}: T1 every button of the answer can be tapped (none under the bar)`, hid.length === 0, hid.join(' | '));
+  verdict(`${where}: T1 every button of the answer can be tapped (none under the bar)`, hid.length === 0, hid.join(' | '));
 }
 async function makeNote(p) {
   await p.goto(dev.base + S.readers.en, {timeout: 60000});
@@ -214,7 +225,7 @@ async function makeNote(p) {
   await waitFor(p, () => document.querySelectorAll('.gap .plus').length > 2);
   await p.evaluate(() => [...document.querySelectorAll('.gap .plus')][2].click());
   await waitFor(p, () => /\/notes\/doc\/[^/]+\/edit$/.test(location.pathname), null, 30000);
-  await sleep(800);
+  await layoutReady(p);
   return new URL(p.url()).pathname;
 }
 const EN = S.decks.en, [, docEn] = S.docs;
@@ -422,7 +433,9 @@ async function axWalk(p) {
 async function openGear(p) {
   const g = p.locator('[data-parseh-gear]').filter({visible: true}).first();
   if (!(await g.count())) return false;
-  try { await g.tap({timeout: 4000}); await sleep(700); return true; } catch (_) { return false; }
+  try { await g.tap({timeout: 4000}); } catch (_) { return false; }
+  await placed(p, '.pg-panel');
+  return true;
 }
 const openDialog = `(() => {
   const d = [...document.querySelectorAll('[role=dialog],[role=alertdialog],dialog[open]')].filter(e => {
@@ -512,31 +525,31 @@ async function barWalk(p, form) {
       await layoutReady(p);
       const m = await p.evaluate(barScript);
       const hub = path === '/';
-      check(`${where}: the one app bar, in one row, nothing off the edge`, m.n === 1 && m.rows === 1 && m.over === 0,
+      verdict(`${where}: the one app bar, in one row, nothing off the edge`, m.n === 1 && m.rows === 1 && m.over === 0,
             JSON.stringify({bars: m.n, rows: m.rows, h: m.h, over: m.over, names: m.names}));
-      check(`${where}: ${hub ? 'the brand on the hub' : '← to the parent, named for TalkBack'}`,
+      verdict(`${where}: ${hub ? 'the brand on the hub' : '← to the parent, named for TalkBack'}`,
             hub ? m.brand && !m.back : m.back && /^Back to \S/.test(m.backName || ''), JSON.stringify({back: m.back, name: m.backName, brand: m.brand}));
-      check(`${where}: P7 the bar's title is not said beside the page's own heading of the same words`,
+      verdict(`${where}: P7 the bar's title is not said beside the page's own heading of the same words`,
             !(m.twice || []).length, JSON.stringify(m.twice));
-      check(`${where}: P4 the player's ⛶ is in the bar's row, not a strip under it`, !m.full, String(m.full));
-      check(`${where}: UX finding 1, no page's own Parseh bar or theme button beside the app's bar (decision 1 of 2026-12-05)`,
+      verdict(`${where}: P4 the player's ⛶ is in the bar's row, not a strip under it`, !m.full, String(m.full));
+      verdict(`${where}: UX finding 1, no page's own Parseh bar or theme button beside the app's bar (decision 1 of 2026-12-05)`,
             !m.own.length, JSON.stringify(m.own));
-      check(`${where}: UX finding 1, no second way back beside the bar's ← (the study head's ‹)`, !m.backs.length, JSON.stringify(m.backs));
+      verdict(`${where}: UX finding 1, no second way back beside the bar's ← (the study head's ‹)`, !m.backs.length, JSON.stringify(m.backs));
       /* since a0.8.5 (10b9eab6, the UI review H1, lib/appbar.js) the bar names each Words page: "Words · Italian" on a
          pair only; a word's page is titled with the word itself as its page writes it (/words/it-en/word/cane:
          "cane"), studying with "Study" (cramming "Cram"), Your words with "Your words" */
       const WT = {'the words': 'Words', 'the words, every language': 'Words', 'a pair of words': 'Words · Italian',
                   'a word': 'cane', 'studying words': 'Study', 'Your words': 'Your words'}[name];
       if (WT) {
-        check(`${where}: UX finding 1, the bar says the page's title, "${WT}", at once`, m.title === WT && m.titleShown,
+        verdict(`${where}: UX finding 1, the bar says the page's title, "${WT}", at once`, m.title === WT && m.titleShown,
               JSON.stringify({title: m.title, shown: m.titleShown}));
-        check(`${where}: UX finding 1, the bar ends with ⚙ (the theme is its Colours)`, m.gear, JSON.stringify(m.names));
+        verdict(`${where}: UX finding 1, the bar ends with ⚙ (the theme is its Colours)`, m.gear, JSON.stringify(m.names));
       }
       if (/^(the books|the videos|a channel|the decks|the documents|Review later|the licences|Not on this device)$/.test(name))
-        check(`${where}: P9 the bar ends with ⚙ (decision 1)`, m.gear, JSON.stringify(m.names));
-      check(`${where}: every h1 holds its words, and the page is the form's own width (${W} px)`,
+        verdict(`${where}: P9 the bar ends with ⚙ (decision 1)`, m.gear, JSON.stringify(m.names));
+      verdict(`${where}: every h1 holds its words, and the page is the form's own width (${W} px)`,
             m.h1.length === 0 && m.iw === W && m.sw <= W + 1, JSON.stringify({h1: m.h1, innerWidth: m.iw, scrollWidth: m.sw}));
-    } catch (e) { check(`${where}: the bar measured`, false, e.message.split('\n')[0]); }
+    } catch (e) { verdict(`${where}: the bar measured`, false, e.message.split('\n')[0]); }
   }
 }
 
@@ -569,21 +582,21 @@ async function onePage(p, form, st) {
   // ---- 3.1 at the page's own size too (review mend LT6: the 48-px walk ran only at font 2 and zoom 200 %, where the
   // study card's 21-px head buttons grew past it; a person at font 1 met them small)
   const small1 = sift('3.1', st.name, await p.evaluate(smallTargets()));
-  check(`${where}: 3.1 every tap area 48 px at font 1, zoom 100 %`, small1.length === 0, small1.join(' | '));
+  verdict(`${where}: 3.1 every tap area 48 px at font 1, zoom 100 %`, small1.length === 0, small1.join(' | '));
   const out37 = sift('3.7', st.name, await p.evaluate(insetsWalk(ins)));
-  check(`${where}: 3.7 every control of a fixed or sticky bar inside the insets`, out37.length === 0, out37.join(' | '));
+  verdict(`${where}: 3.7 every control of a fixed or sticky bar inside the insets`, out37.length === 0, out37.join(' | '));
   // ---- the kit's namespace (review A1)
   const km = await p.evaluate(walkScript, {shared: KIT.shared, studio: KIT.studio});
-  check(`${where}: no element of the studio's styled by a kit rule`, km.kitRules > 0 && km.caught.length === 0,
+  verdict(`${where}: no element of the studio's styled by a kit rule`, km.kitRules > 0 && km.caught.length === 0,
         km.kitRules ? km.caught.slice(0, 6).join(' | ') : 'lib/devkit.css not on the page');
-  check(`${where}: every kit piece with a name the studio uses carries the kit's mark`, km.unmarked.length === 0, km.unmarked.slice(0, 6).join(' | '));
-  check(`${where}: no element the kit made styled by the studio's rule of the same name`, km.reverse.length === 0, km.reverse.slice(0, 6).join(' | '));
+  verdict(`${where}: every kit piece with a name the studio uses carries the kit's mark`, km.unmarked.length === 0, km.unmarked.slice(0, 6).join(' | '));
+  verdict(`${where}: no element the kit made styled by the studio's rule of the same name`, km.reverse.length === 0, km.reverse.slice(0, 6).join(' | '));
   // ---- 3.13
   const ax = sift('3.13', st.name, await axWalk(p));
-  check(`${where}: 3.13 every control has a role and a name`, ax.length === 0, ax.join(' | '));
+  verdict(`${where}: 3.13 every control has a role and a name`, ax.length === 0, ax.join(' | '));
   if (st.sheet) {
     const dlg = await p.evaluate(openDialog);
-    check(`${where}: 3.13 the open sheet is a named dialog with the focus inside`, dlg && dlg.name && dlg.focusIn, JSON.stringify(dlg));
+    verdict(`${where}: 3.13 the open sheet is a named dialog with the focus inside`, dlg && dlg.name && dlg.focusIn, JSON.stringify(dlg));
   }
   // ---- 3.1, hover
   await sleep(600);
@@ -605,21 +618,21 @@ async function onePage(p, form, st) {
   await p.cdp.send('Input.dispatchMouseEvent', {type: 'mouseMoved', x: 1, y: vp[1] - 1});
   const fresh = [...new Set([...ids, ...viaPointer])].filter(n => !before.has(n) && !again.has(n));
   const hov = sift('3.1', st.name, fresh.length ? await p.evaluate(nameOfNew(fresh)) : []);
-  check(`${where}: 3.1 a hover shows no control a finger would not see`, hov.length === 0, hov.join(' | '));
+  verdict(`${where}: 3.1 a hover shows no control a finger would not see`, hov.length === 0, hov.join(' | '));
   await p.evaluate(hoverScript('out'));
   // ---- the ⚙ sheet: a named dialog, the focus inside, its own controls named
   if (!st.sheet && await openGear(p)) {
     const dlg = await p.evaluate(openDialog);
-    check(`${where}: 3.13 the ⚙ sheet is a named dialog with the focus inside`, dlg && dlg.name && dlg.focusIn, JSON.stringify(dlg));
+    verdict(`${where}: 3.13 the ⚙ sheet is a named dialog with the focus inside`, dlg && dlg.name && dlg.focusIn, JSON.stringify(dlg));
     const ax2 = sift('3.13', st.name, await axWalk(p));
-    check(`${where}: 3.13 with the ⚙ sheet open every control has a name`, ax2.length === 0, ax2.join(' | '));
+    verdict(`${where}: 3.13 with the ⚙ sheet open every control has a name`, ax2.length === 0, ax2.join(' | '));
     const o2 = sift('3.7', st.name, await p.evaluate(insetsWalk(ins)));
-    check(`${where}: 3.7 the ⚙ sheet's controls inside the insets`, o2.length === 0, o2.join(' | '));
+    verdict(`${where}: 3.7 the ⚙ sheet's controls inside the insets`, o2.length === 0, o2.join(' | '));
     const g = await p.evaluate(gearPlace);
-    check(`${where}: B5 the ⚙ sheet is the side sheet at the right (medium, wide, short), the bottom sheet on narrow`,
+    verdict(`${where}: B5 the ⚙ sheet is the side sheet at the right (medium, wide, short), the bottom sheet on narrow`,
           gearPlaceOk(g), JSON.stringify(g));
     if (g && g.explainOn)
-      check(`${where}: decision 1 the ⚙ sheet ends with Explain the buttons, beside the guide`, g.explain && g.guideBefore, JSON.stringify(g));
+      verdict(`${where}: decision 1 the ⚙ sheet ends with Explain the buttons, beside the guide`, g.explain && g.guideBefore, JSON.stringify(g));
   }
   // ---- what this page's own state asks besides (review lane D)
   if (st.after) {
@@ -637,11 +650,11 @@ async function onePage(p, form, st) {
     await layoutReady(p);
     const W = `${where} [font 2, zoom ${zoom}, ${theme}]`;
     const side = await p.evaluate(sideways);
-    check(`${W}: 3.12 no sideways scroll`, side <= 1, side + ' px');
+    verdict(`${W}: 3.12 no sideways scroll`, side <= 1, side + ' px');
     const cut = sift('3.12', st.name, await p.evaluate(cutText));
-    check(`${W}: 3.12 no text cut by a hidden overflow`, cut.length === 0, cut.join(' | '));
+    verdict(`${W}: 3.12 no text cut by a hidden overflow`, cut.length === 0, cut.join(' | '));
     const small = sift('3.1', st.name, await p.evaluate(smallTargets()));
-    check(`${W}: 3.12 every tap area still 48 px`, small.length === 0, small.join(' | '));
+    verdict(`${W}: 3.12 every tap area still 48 px`, small.length === 0, small.join(' | '));
     if (theme === 'light' && env('RULES_SHOTS')) {
       await Deno.mkdir(env('RULES_SHOTS'), {recursive: true});
       await p.screenshot({path: `${env('RULES_SHOTS')}/${form}--${st.name.replace(/[^a-z0-9]+/gi, '-')}--big.png`});
@@ -665,7 +678,7 @@ try {
     const p = await dev.newPage(form);
     try {
       const how = await insetsOn(p, form, true);
-      check(`${form}: the insets are given to the page (CDP)`, how === 'cdp', how);
+      verdict(`${form}: the insets are given to the page (CDP)`, how === 'cdp', how);
       if (!env('RULES_NOBAR')) {
         await insetsOn(p, form, false);
         await barWalk(p, form);
@@ -673,11 +686,11 @@ try {
       }
       for (const st of STATES) {
         try { await onePage(p, form, st); }
-        catch (e) { check(`${form} · ${st.name}: measured`, false, e.message.split('\n')[0]); }
+        catch (e) { verdict(`${form} · ${st.name}: measured`, false, e.message.split('\n')[0]); }
       }
-      check(`${form}: no error on the pages`, p.errors.length === 0, [...new Set(p.errors)].join(' | '));
+      verdict(`${form}: no error on the pages`, p.errors.length === 0, [...new Set(p.errors)].join(' | '));
     } catch (e) {
-      check(`${form}: measured to its end`, false, e.stack || e.message);
+      verdict(`${form}: measured to its end`, false, e.stack || e.message);
     } finally {
       await p.context().close().catch(() => {});
     }
@@ -704,7 +717,7 @@ try {
     }
   }));
 } catch (e) {
-  check('the suite ran to its end', false, e.stack || e.message);
+  verdict('the suite ran to its end', false, e.stack || e.message);
 } finally {
   await dev.close();
 }
@@ -715,6 +728,4 @@ if (OWED.length) {
     console.log(`  ${owedHits.get(k) ? owedHits.get(k) + ' x' : 'NOT SEEN (drop it)'}  ${o[0]} ${o[1]} ${o[2]} -- ${o[3]}`);
   }
 }
-const failed = results.filter(r => !r.ok);
-console.log(`\n${results.length - failed.length} of ${results.length} checks passed`);
-Deno.exit(failed.length ? 1 : 0);
+T.done();

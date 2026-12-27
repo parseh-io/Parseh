@@ -24,24 +24,14 @@
 //      signed file here, its "why?" ends with the way around it, in every browser, and the install link
 //      follows only in Firefox on this computer without the extension; without the file, its own words.
 import {chromium} from 'npm:playwright-core@1.52.0';
+import { assert, eq, until, onPage, still, sleep, done } from './lib/check.mjs';
+import { startServer } from './lib/server.mjs';
 
-const root = await Deno.realPath(new URL('..', import.meta.url));
-const PY = Deno.env.get('PARSEH_PYTHON') || 'python3';
-const sleep = ms => new Promise(r => setTimeout(r, ms));
 const SHOTS = Deno.env.get('SHOTS') || '';
 const shot = async (page, name) => { if (SHOTS) await page.screenshot({path: `${SHOTS}/${name}.png`}); };
-let passed = 0;
 const errors = [];
-const assert = (v, m) => { if (!v) throw new Error('FAIL: ' + m); passed++; console.log('  ok', m); };
-const eq = (got, want, m) => assert(JSON.stringify(got) === JSON.stringify(want),
-  m + (JSON.stringify(got) === JSON.stringify(want) ? '' : ': got ' + JSON.stringify(got) + ' want ' + JSON.stringify(want)));
-async function until(fn, what, ms = 10000) {
-  const t = Date.now();
-  for (;;) { if (await fn()) return; if (Date.now() - t > ms) throw new Error('timed out: ' + what); await sleep(60); }
-}
 
 const ID = 'AbCdEfGhIjK', FILM = 'film-loc-a1b2c3';
-const WORK = await Deno.makeTempDir({prefix: 'parseh-yt-tab-'});
 const SERVE = String.raw`
 import json, os, sys, wave, zipfile
 from pathlib import Path
@@ -82,17 +72,9 @@ linkext.SIGNED = str(tmp / 'signed' / 'parseh-link.xpi')
 import cardkit_harness
 cardkit_harness.serve_it(tmp, port, False, 'tray')
 `;
-function freePort() { const l = Deno.listen({hostname: '127.0.0.1', port: 0}); const p = l.addr.port; l.close(); return p; }
-const port = freePort();
-const log = [];
-const hub = new Deno.Command(PY, {args: ['-c', SERVE, WORK, String(port), ID, FILM], cwd: root, stdout: 'piped', stderr: 'piped'}).spawn();
-for (const s of [hub.stdout, hub.stderr]) (async () => { for await (const c of s.pipeThrough(new TextDecoderStream())) log.push(c); })();
-const B = `http://127.0.0.1:${port}`;
-for (const t = Date.now();;) {
-  try { const r = await fetch(B + '/'); await r.body?.cancel(); if (r.ok) break; } catch (_) {}
-  if (Date.now() - t > 90000) throw Error('the hub did not start:\n' + log.join(''));
-  await sleep(250);
-}
+// the hub: the inline program over the launcher's tree, on a port it binds itself
+const hub = await startServer({program: SERVE, args: ['{tree}', '{port}', ID, FILM], ready: '/', ms: 90000});
+const WORK = hub.tree, B = hub.base, port = hub.port;
 const SIGNED = `${WORK}/signed/parseh-link.xpi`;
 
 const FAKE_YT = `window.__ytMade = (window.__ytMade || 0);
@@ -152,7 +134,8 @@ async function open({ua = FIREFOX_UA, ext = null, video = ID, storage = {}, widt
   await page.goto(`http://${host}:${port}/youtube/v/${video}/`);
   await page.waitForFunction(() => document.querySelectorAll('#segs .seg').length === 3);
   await page.waitForFunction(() => window.ParsehPlayer && ParsehPlayer.ready(), null, {timeout: 20000});
-  await sleep(150);
+  // the door drawn once the player is ready: the page left to stand still before it is read
+  await still(() => page.evaluate(() => document.body.innerHTML), 'the page drawn', {quiet: 150, ms: 10000});
   return {ctx, page, api, popups};
 }
 const cmds = page => page.evaluate(() => window.__ext.cmds());
@@ -195,7 +178,7 @@ try {
      [12, 45, true], 'the handle answers at once, a seek reads back its target, and the length is video.json\'s until the tab says');
   // the header's clock has the length too, as every other state of the door's has (a0.8.3 review: "0:00" alone)
   await until(() => page.evaluate(() => / \/ 0:45/.test(document.getElementById('pos').textContent)), 'the clock with the length');
-  assert(true, 'the header clock shows the length before the tab has answered');
+  assert(await page.evaluate(() => / \/ 0:45/.test(document.getElementById('pos').textContent)), 'the header clock shows the length before the tab has answered');
   const href = await page.evaluate(() => { const a = document.querySelector('.ytl-open'); a.dispatchEvent(new MouseEvent('mousedown')); return a.href; });
   eq(href, `https://www.youtube.com/watch?v=${ID}&t=12s`, 'Play on YouTube opens the watch page at the place the page is at');
   eq(await page.evaluate(() => [document.querySelector('.ytl-open').target, document.querySelector('.ytl-open').rel]), ['_blank', 'noreferrer'],
@@ -219,13 +202,20 @@ try {
   eq(sent.map(c => c.cmd), ['seek', 'play'], 'a tap on a line seeks and plays the YouTube tab');
   eq(sent[0].t, 16, 'at the line\'s start');
   eq(await page.evaluate(() => ParsehPlayer.time()), 16, 'seek-then-read: the line\'s start, before any report');
-  await page.evaluate(s => __ext.state({t: 3.1, st: 'paused', ack: s - 1}), sent[0].seq);
-  await sleep(50);
+  // the stale report, then a marker after it: messages are handed out in order, so once the marker is seen the
+  // page has had the report
+  await page.evaluate(s => {
+    __ext.state({t: 3.1, st: 'paused', ack: s - 1});
+    window.__marker = false;
+    addEventListener('message', function h(e) { if (e.data && e.data.marker === 'after-stale') { window.__marker = true; removeEventListener('message', h); } });
+    postMessage({marker: 'after-stale'}, location.origin);
+  }, sent[0].seq);
+  await onPage(page, () => window.__marker, null, 'the stale report handed to the page', {ms: 5000});
   eq(await page.evaluate(() => ParsehPlayer.time()), 16, 'a report from before the seek does not undo it');
   await page.evaluate(s => __ext.state({t: 16.2, st: 'playing', ack: s}), sent[1].seq);
   await until(() => page.evaluate(() => Math.abs(ParsehPlayer.time() - 16.2) < 0.01 && !ParsehPlayer.paused()), 'following the report');
   await until(() => page.evaluate(() => document.querySelector('.seg[data-i="1"]').classList.contains('on-air')), 'the line being said');
-  assert(true, 'the report is followed: the line being said is lit');
+  assert(await page.evaluate(() => document.querySelector('.seg[data-i="1"]').classList.contains('on-air')), 'the report is followed: the line being said is lit');
   await shot(page, 'd-door-linked');
   // the speed
   await page.evaluate(() => ParsehPlayer.setRate(1.5));
@@ -240,7 +230,7 @@ try {
   await page.evaluate(() => { __ext.state({t: 17, st: 'paused', ack: 99}); __ext.reply({kind: 'refused', cmd: 'play'}); });
   await until(async () => (await panel(page)).say === 'Press play on YouTube once', 'the refused line');
   const before = (await cmds(page)).length;
-  await sleep(1200);
+  await sleep(1200);   // the thing held: no second play asked for in 1.2 s left alone
   eq((await cmds(page)).length, before, 'a refused play is not tried again by itself');
   // the whole screen is not offered (the phone's layout on this computer)
   // a lost link
@@ -248,7 +238,7 @@ try {
   await until(async () => /closed/.test((await panel(page)).say), 'the lost line');
   eq(await panel(page), {say: 'The YouTube tab was closed, so Parseh no longer follows it.', open: 'Open it again ↗', here: true, hint: true},
      'a lost link is said, with Open it again and Play here instead');
-  await sleep(800);
+  await sleep(800);   // the thing held: nothing started in 0.8 s left alone
   eq([api.length, await page.evaluate(() => document.querySelectorAll('#vid iframe').length)], [0, 0], 'and nothing starts by itself');
   await page.evaluate(() => __ext.reply({kind: 'lost', why: 'moved'}));
   await until(async () => /another video/.test((await panel(page)).say), 'moved');
@@ -320,7 +310,7 @@ try {
   await page.keyboard.press('Escape');
   await until(() => page.evaluate(() => !document.querySelector('.pc-root')), 'the cut editor closes');
   await until(() => page.evaluate(() => !document.querySelector('#vid .ytl-job') && !document.documentElement.classList.contains('ytl-lent')), 'the embed goes');
-  assert(true, 'the embed is gone afterwards, and the panel is back');
+  assert(await page.evaluate(() => !document.querySelector('#vid .ytl-job') && !document.documentElement.classList.contains('ytl-lent')), 'the embed is gone afterwards, and the panel is back');
   eq((await cmds(page)).slice(nc).map(c => c.cmd), ['pause'], 'and the YouTube tab is left where it was');
   await ctx.close();
 
@@ -426,8 +416,6 @@ try {
   eq(errors, [], 'no page error');
 } finally {
   await browser.close();
-  try { hub.kill('SIGTERM'); } catch (_) {}
-  try { await hub.status; } catch (_) {}
-  try { await Deno.remove(WORK, {recursive: true}); } catch (_) {}
+  await hub.stop();
 }
-console.log(`\nyoutube_tab_door: ${passed} checks passed`);
+done();

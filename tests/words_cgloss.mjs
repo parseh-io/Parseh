@@ -19,8 +19,9 @@
 //  e) a sentence of one's own holding تماس گرفتم: the compound through the dictionary's neighbours, both words lit;
 //     German, a sentence of one's own with «rufe … an»: anrufen, the pieces apart
 //  f) nothing went wrong: no page error, the checkout's config/ as it was
-import { assert, eq, counter, run, PY, hubUp, browserUp, ctxOf, shot, cur, verdict, until, sleep, SCHED, fileOf }
+import { run, PY, hubUp, browserUp, ctxOf, shot, cur, verdict, SCHED, fileOf }
   from './lib/words_f_common.mjs';
+import { assert, done, eq, failed, sleep, still, until } from './lib/check.mjs';
 
 const HARNESS = 'tests/words_cgloss_harness.py';
 const DARK = !!Deno.env.get('WORDS_DARK');
@@ -73,14 +74,14 @@ async function study(ctx, pair, label) {
   const page = await ctx.newPage();
   env.watch(page, label);
   await page.goto(`${B}/words/${pair}/study`);
-  await until(() => cur(page), 10000, 'the first exercise of ' + label);
+  await until(() => cur(page), 'the first exercise of ' + label, {ms: 10000});
   return page;
 }
 const tap = (page, loc, how) => how === 'touch' ? loc.tap() : how === 'key' ? loc.focus().then(() => page.keyboard.press('Enter')) : loc.click();
 const word = (page, text, n = 0) => page.locator('#study-stage [data-wd-sentence] .wd-w').filter({hasText: new RegExp('^' + text + '$')}).nth(n);
 async function cloud(page) {
   await until(() => page.locator('[data-wd-cloud] [data-wd-entry], [data-wd-cloud] [data-wd-cloud-none], [data-wd-cloud] [data-wd-cloud-closed]')
-    .first().isVisible().catch(() => false), 8000, 'the cloud');
+    .first().isVisible().catch(() => false), 'the cloud', {ms: 8000});
   return page.evaluate(() => {
     const c = document.querySelector('[data-wd-cloud]');
     const heads = sel => [...c.querySelectorAll(sel)].map(x => x.textContent.trim());
@@ -142,7 +143,7 @@ try {
       const dlg = await until(() => page.evaluate(() => {
         const t = [...document.querySelectorAll('dialog[open], [role=dialog]:not([hidden])')].map(x => x.innerText).join(' | ');
         return t.includes('تماس گرفتن') ? t : '';
-      }), 8000, 'the add dialog with تماس گرفتن');
+      }), 'the add dialog with تماس گرفتن', {ms: 8000});
       assert(/تماس گرفتن/.test(dlg), 'Add to my words… opens on تماس گرفتن');
       await shot(page, 'cgloss-owner-add');
     }
@@ -258,7 +259,12 @@ try {
       if (await opt.count()) { await opt.first().click(); await page.locator('#btn-check').click(); }
       else if (await page.locator('#btn-show').isVisible()) await page.locator('#btn-show').click();
       else { await page.locator('#study-stage .ex-typed-input').first().fill(w); await page.locator('#btn-check').click(); }
-      await sleep(500);
+      // answered as the page shows it (lib/words.js: cur.answered set, Check and Show hidden), then its sentence drawn
+      // again with every word open (current() is the card's record: it has no `answered` of the answer)
+      await until(() => page.evaluate(() => ['#btn-check', '#btn-show'].every(s => { const b = document.querySelector(s); return !b || b.hidden; })),
+                  'the card answered: Check and Show hidden', {ms: 8000});
+      await still(() => page.evaluate(() => (document.querySelector('#study-stage [data-wd-sentence]') || {}).innerHTML || ''),
+                  'the sentence drawn again after the answer', {quiet: 300});
     }
     await word(page, piece).click();
     const c = await cloud(page);
@@ -278,7 +284,6 @@ try {
 }
 if (failure) {
   console.log(env.log.join('').split('\n').slice(-30).join('\n'));
-  console.error(failure.message);
-  Deno.exit(1);
+  failed(failure.message);
 }
-console.log(`words_cgloss: ${counter.passed} passed`);
+done();

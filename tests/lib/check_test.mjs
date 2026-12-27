@@ -53,6 +53,26 @@ Deno.test('until refuses no description', async () => {
   await assertRejects(() => C.until(() => true), Error, 'says what it waits for');
 });
 
+// ---------------------------------------------------------------- helper
+
+Deno.test('helper: a program run to its end; a failure or a missing product is said AT ONCE, with its stderr', async () => {
+  const PY = Deno.env.get('PARSEH_PYTHON') || 'python3';
+  const d = await Deno.makeTempDir({prefix: 'check-helper-'});
+  try {
+    const ok = await C.helper('a file made', PY, ['-c', 'import sys; open(sys.argv[1], "w").write("x"); print("made")', d + '/f'],
+                              {makes: d + '/f'});
+    assertEquals(ok.out.trim(), 'made', 'its stdout is given back');
+    // the class the old lane met (app_restart's backup): the helper failed, and nothing looked
+    const e = await assertRejects(() => C.helper('the backup file', PY, ['-c', 'import appmode_not_here'], {makes: d + '/b.zip'}));
+    assertEquals(/FAIL: the backup file: .* ended with code 1/.test(e.message) && /No module named 'appmode_not_here'/.test(e.message),
+                 true, 'it names the helper, its code and the end of its stderr: ' + e.message);
+    // ended well, and the file it was to make is not there (or empty)
+    const e2 = await assertRejects(() => C.helper('the zip', PY, ['-c', 'open(__import__("sys").argv[1], "w")', d + '/empty'], {makes: d + '/empty'}));
+    assertEquals(/did not make .*empty/.test(e2.message), true, e2.message);
+    await assertRejects(() => C.helper('', PY, ['-c', 'pass']), Error, 'says what it');
+  } finally { await Deno.remove(d, {recursive: true}); }
+});
+
 // ---------------------------------------------------------------- changed
 
 Deno.test('changed cannot be true at once: the value read before the action is the baseline', async () => {

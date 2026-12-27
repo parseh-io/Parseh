@@ -283,10 +283,126 @@ class Runner(unittest.TestCase):
         self.assertIn("(Parseh's xelatex probe, not the suite's)", p.stdout)
         self.assertEqual(p.returncode, 1)
 
+    def test_a_process_that_outlives_its_suite_is_red_and_stopped(self):
+        # 12-26: a server a suite started outlived it for an hour, holding the lanes' run lock it inherited
+        (self.repo / "tests" / "leaves.mjs").write_text(
+            "// one child in the suite's own group, one that left it and works in its TMPDIR, as a harness server does\n"
+            "const t = Deno.env.get('TMPDIR');\n"
+            "new Deno.Command('sleep', {args: ['600'], stdout: 'null', stderr: 'null'}).spawn();\n"
+            "new Deno.Command('python3', {args: ['-c', 'import os,time; os.setsid(); time.sleep(600)'], cwd: t, stdout: 'null', stderr: 'null'}).spawn();\n"
+            "await new Promise(r => setTimeout(r, 500));\n"
+            "console.log('  ok it started two'); console.log('COUNTS {\"passed\":1,\"failed\":0,\"skipped\":0}');\n"
+            "Deno.exit(0);\n")
+        subprocess.run(["git", "add", "-A"], cwd=self.repo, check=True, env=GIT_ENV)
+        subprocess.run(["git", "commit", "-qm", "two"], cwd=self.repo, check=True, env=GIT_ENV)
+        p, rec = self.run_tier("--tier", "full", "--only", "leaves", "--slots", "1")
+        item = rec[1]
+        self.assertEqual(item["status"], "fail", p.stdout)
+        self.assertEqual(sorted(Path(a["args"].split()[0]).name for a in item["outlived"]), ["python3", "sleep"], item["outlived"])
+        self.assertIn("outlived the suite", p.stdout)
+        for o in item["outlived"]:                       # and they are gone
+            self.assertFalse(Path(f"/proc/{o['pid']}").exists(), o)
+
+    def test_the_processes_a_run_works_under_are_never_taken_for_leftovers(self):
+        # 12-26: a wrapper given its parent's folder stopped the shell and the flock it ran under
+        import run_browser as rb
+        here = Path.cwd()
+        sh = subprocess.Popen([sys.executable, "-c", "import os, sys, run_browser as rb; "
+                               "print([p for p, _ in rb.outlived(os.getpgid(0), os.getcwd())])"],
+                              cwd=here, env=dict(os.environ, PYTHONPATH=str(RUNNER.parent)), stdout=subprocess.PIPE, text=True)
+        out, _ = sh.communicate(timeout=60)
+        self.assertNotIn(os.getpid(), eval(out), "the test itself, working in the same folder, is the run's ancestor")
+
     def test_list_says_what_would_run(self):
         p, _ = self.run_tier("--tier", "full", "--list")
         self.assertIn("green", p.stdout)
         self.assertNotIn("measures", p.stdout.split("left out")[0])
+
+    def test_a_tool_is_never_run_as_a_check(self):
+        t = self.repo / "tests" / "lib" / "tiers.json"
+        t.write_text(json.dumps(dict(json.loads(t.read_text()), tools={"green": "takes pictures"})))
+        subprocess.run(["git", "commit", "-qam", "a tool"], cwd=self.repo, check=True, env=GIT_ENV)
+        p, _ = self.run_tier("--tier", "full", "--list")
+        run, left = p.stdout.split("left out")
+        self.assertNotIn("green", run)
+        self.assertIn("green: a tool, not a suite", left)
+        p, rec = self.run_tier("--tier", "full", "--only", "green")
+        self.assertNotEqual(p.returncode, 0)
+        self.assertIn("green is a tool, not a suite", p.stdout + p.stderr)
+        self.assertEqual(rec[1:], [], "nothing ran, nothing counted")
+
+
+class Needs(unittest.TestCase):
+    """A suite's `// Needs:` line (what it needs of the set-up) read and held against the set-up's probe."""
+
+    def setUp(self):
+        sys.path.insert(0, str(HERE))
+        import run_browser
+        self.rb = run_browser
+        self.d = Path(tempfile.mkdtemp(prefix="needs-", dir=os.environ.get("TMPDIR") or None))
+        self.addCleanup(shutil.rmtree, self.d, True)
+        (self.d / "tests").mkdir()
+        for n, head in (("plain", "// SPDX\n"), ("fa", "// SPDX\n// Needs: dict:fa\n"),
+                        ("both", "// SPDX\n// Needs: dict:fa, corpus:fa-en.db\n//   (why)\n"),
+                        ("model", "// SPDX\n// Needs: glossmodel\n"),
+                        ("late", "\n" * 14 + "// Needs: dict:fa\n")):
+            (self.d / "tests" / f"{n}.mjs").write_text(head + "await run();\n")
+
+    def test_the_line_is_read_in_the_first_14_lines_only(self):
+        self.assertEqual(self.rb.needs_of(self.d / "tests" / "both.mjs"), ["dict:fa", "corpus:fa-en.db"])
+        self.assertEqual(self.rb.needs_of(self.d / "tests" / "late.mjs"), [])
+        self.assertEqual(self.rb.lacking(["dict:fa", "corpus", "mt:x"], {"dict": ["fa"], "corpus": ["fa-en.db"]}), ["mt:x"])
+
+    def test_each_set_up_sorts_the_suites(self):
+        names = ["plain", "fa", "both", "model"]
+        full = {"dict": ["fa"], "corpus": ["fa-en.db"], "glossmodel": ["writing"]}
+        self.assertEqual(self.rb.sort_by_setup(self.d, names, "full", full), (names, [], {}))
+        # the full set-up holds every part: one it lacks is the set-up's red, the suite not run
+        run, left, red = self.rb.sort_by_setup(self.d, names, "full", {"dict": ["fa"]})
+        self.assertEqual((run, left, sorted(red)), (["plain", "fa"], [], ["both", "model"]))
+        self.assertIn("corpus:fa-en.db", red["both"])
+        # the bare set-up has no corpus and no writing model by design: those suites are not in it, listed
+        run, left, red = self.rb.sort_by_setup(self.d, names, "bare", {"dict": ["fa"]})
+        self.assertEqual((run, red), (["plain", "fa"], {}))
+        self.assertEqual([l.split(":")[0] for l in left], ["both", "model"])
+        self.assertTrue(all("not in this set-up" in l for l in left))
+        # no set-up declared: the copies hold only git's, every suite with a need is left out, said so
+        run, left, red = self.rb.sort_by_setup(self.d, names, None, {})
+        self.assertEqual((run, len(left), red), (["plain"], 3, {}))
+
+
+class RunLocks(unittest.TestCase):
+    """A timing run takes the lanes' three run locks itself, in order, and lets them go at its end."""
+
+    def test_a_timing_run_holds_the_three(self):
+        import fcntl
+        sys.path.insert(0, str(HERE))
+        import run_browser
+        d = Path(tempfile.mkdtemp(prefix="locks-", dir=os.environ.get("TMPDIR") or None))
+        self.addCleanup(shutil.rmtree, d, True)
+
+        def free(n):
+            with open(d / n, "a+") as f:
+                try:
+                    fcntl.flock(f, fcntl.LOCK_EX | fcntl.LOCK_NB)
+                    return True
+                except BlockingIOError:
+                    return False
+        names = ["family-run.lock", "product-run.lock", "py-run.lock", "sweep-run.lock"]
+        for n in names:
+            (d / n).touch()
+        (d / "slots").mkdir()                                # the suite lock and slots: another folder
+        env = {"PARSEH_RUN_LOCKS": str(d), "PARSEH_LOCK_DIR": str(d / "slots")}
+        self.assertEqual([p.name for p in run_browser.run_locks(d)], names, "every *.lock, in name order")
+        with mock.patch.dict(os.environ, env):
+            with run_browser.slot_lock(True, 1):
+                self.assertEqual([free(n) for n in names], [False] * 4)
+                # no child the run starts inherits a lock (the shell's `flock -o`)
+                held = [l for l in os.listdir("/proc/self/fd") if os.path.realpath("/proc/self/fd/" + l).endswith(".lock")]
+                self.assertTrue(held and not any(os.get_inheritable(int(l)) for l in held), held)
+            self.assertEqual([free(n) for n in names], [True] * 4)
+            with run_browser.slot_lock(False, 1):           # the full tier: none of the three
+                self.assertEqual([free(n) for n in names], [True] * 4)
 
 
 class SuiteRun(unittest.TestCase):

@@ -1,4 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
+// Needs: dict:fa.sounds.kaamel
+//   (what the set-up must hold: tests/run_browser.py reads it; the "here" state needs the real built list)
 /* THE LIST OF SOUNDS' ROW IN THE APP'S SETTINGS SHEET (a0.8.5, more Persian sounds): Settings → Reading help, Persian,
    "Sounds of words the dictionary lacks · KaamelDict" -- driven through the launcher's harness (tests/lib/applaunch.mjs)
    on a phone and a tablet, by touch, light and dark, in each of its states:
