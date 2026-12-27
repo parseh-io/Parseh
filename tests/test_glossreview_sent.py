@@ -88,6 +88,12 @@ class DeviceDoor(R.Text):
         got, _ = self.ask("state")
         self.assertEqual(got["nobody"]["why"], "pair")
 
+    def test_whose_glosses_a_text_s_are(self):
+        self.assertEqual(glossreview.line_said("text", self.where)["own"], 4)
+        rec = dict(texts.sentence("it", "en", "Il gatto dorme."), by="llm")
+        with mock.patch.object(texts, "sentence", return_value=rec):
+            self.assertEqual(glossreview.line_said("text", self.where)["own"], 0)
+
     def test_prepare_and_take_are_lent_and_nothing_is_made_here(self):
         for what in ("prepare", "take"):
             _g, lent = self.ask(what, {"send_to": "p", "count": 5})
