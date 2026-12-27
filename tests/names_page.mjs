@@ -14,20 +14,28 @@
 //
 //   SHOTS=<dir> deno run --allow-all tests/names_page.mjs
 import { chromium } from 'npm:playwright-core@1.52.0';
-import { check, done, helper, still } from './lib/check.mjs';
-import { startServer } from './lib/server.mjs';
 
-const PY = Deno.env.get('PARSEH_PYTHON') || 'python3';
+const PY = Deno.env.get('PARSEH_PYTHON') || 'python3', td = new TextDecoder(), sleep = ms => new Promise(r => setTimeout(r, ms));
 const SHOTS = Deno.env.get('SHOTS') || '';
 const KEY = 'glossjob-test-key-0123456789abcdefghij';
 const SARA = 'سارا';
-const ok = (c, m, d) => check(!!c, m, d || undefined);
+let passed = 0, failed = 0;
+const ok = (c, m) => { if (c) { passed++; console.log('ok   ' + m); } else { failed++; console.log('FAIL ' + m); } };
 const errors = [];
 
 const serve = async app => {
-  const S = await startServer({harness: 'tests/glossjob_harness.py', build: ['build', '{tree}', '--book', 'tests/fixtures/books/persian/names-fa'],
-    args: ['serve', '{tree}', '{port}', app ? '--fake=0.05' : '--fake=2', ...(app ? ['--app'] : [])], stdout: 'null'});
-  return {B: S.base, TMP: S.tree, stop: () => S.stop()};
+  const TMP = await Deno.makeTempDir({prefix: 'parseh-names-page-'});
+  const b = await new Deno.Command(PY, {args: ['tests/glossjob_harness.py', 'build', TMP, '--book', 'tests/fixtures/books/persian/names-fa'],
+                                        stdout: 'piped', stderr: 'piped'}).output();
+  if (!b.success) throw Error(td.decode(b.stderr));
+  const l = Deno.listen({hostname: '127.0.0.1', port: 0}); const port = l.addr.port; l.close();
+  const hub = new Deno.Command(PY, {args: ['tests/glossjob_harness.py', 'serve', TMP, String(port), app ? '--fake=0.05' : '--fake=2', ...(app ? ['--app'] : [])],
+                                    stdout: 'null', stderr: 'null'}).spawn();
+  const B = `http://127.0.0.1:${port}`;
+  let up = false;
+  for (let i = 0; i < 300 && !up; i++) { try { await (await fetch(B + '/')).text(); up = true; } catch (_e) { await sleep(300); } }
+  if (!up) throw Error('the server did not come up');
+  return {B, TMP, stop: async () => { hub.kill('SIGTERM'); await hub.status; await Deno.remove(TMP, {recursive: true}).catch(() => {}); }};
 };
 const lum = c => { const v = c.match(/[\d.]+/g).slice(0, 3).map(Number).map(x => { x /= 255; return x <= .03928 ? x / 12.92 : ((x + .055) / 1.055) ** 2.4; });
   return .2126 * v[0] + .7152 * v[1] + .0722 * v[2]; };
@@ -51,13 +59,15 @@ const shot = async (p, name) => { if (SHOTS) await p.screenshot({path: `${SHOTS}
 const tex = async TMP => await Deno.readTextFile(`${TMP}/root/books/persian/names-fa/ch1.tex`);
 // what the book itself says: the passages that hold the word and are glossed (a passage glossed = a chunk with a meaning)
 const trueCount = async TMP => {
-  const {out} = await helper('the passages that hold the name', PY, ['-c', `
+  const out = await new Deno.Command(PY, {args: ['-c', `
 import json, sys
 sys.path[:0] = ['lib', 'youtube/lib']
 import booknames
 ps, _ = booknames._passages("book", sys.argv[1])
-print(json.dumps(sum(1 for p in ps if p["glossed"] and sys.argv[2] in p["text"])))`, `${TMP}/root/books/persian/names-fa`, SARA]);
-  return JSON.parse(out.trim());
+print(json.dumps(sum(1 for p in ps if p["glossed"] and sys.argv[2] in p["text"])))`, `${TMP}/root/books/persian/names-fa`, SARA],
+                                          stdout: 'piped', stderr: 'piped'}).output();
+  if (!out.success) throw Error(td.decode(out.stderr));
+  return JSON.parse(td.decode(out.stdout).trim());
 };
 
 const br = await chromium.launch({executablePath: Deno.env.get('CHROME_BIN')});
@@ -103,9 +113,7 @@ try {
             const seen = await p.waitForFunction(() => { const b = [...document.querySelectorAll('.pg-panel [data-pg-row=names] button')].find(x => x.getClientRects().length);
               if (!b) return false; b.setAttribute('data-test-names', '1'); return true; }, null, {timeout: 10000}).then(() => true, () => false);
             ok(seen, `${tag}: the ⚙'s first theme has the row «Names»`);
-            // the sheet's slide ended: the row where it stays, so the tap below lands on it
-            if (seen) await still(() => p.evaluate(() => { const r = document.querySelector('[data-test-names]').getBoundingClientRect(); return [r.x, r.y]; }),
-                                  `${tag}: the row «Names» at rest`, {quiet: 300});
+            await sleep(800);   // the sheet's slide, ended
             await shot(p, `names-door-app-gear-${t}`);
             if (seen) {
               await Promise.all([p.waitForURL(u => String(u).includes('/names/book/'), {timeout: 15000}).catch(() => {}), tap('[data-test-names]')]);
@@ -222,12 +230,12 @@ try {
           await p.goto(`${S.B}/names/video/${VID}/`);
           ok(await p.locator('#nm-empty').waitFor({timeout: 20000}).then(() => true, () => false) &&
              /while glossing this video/.test(await text(p, '#nm-empty')), `${tag} video: the empty list says what it is: ${await text(p, '#nm-empty')}`);
-          const w = (await (await fetch(`${S.B}/youtube/v/${VID}/`)).text()) && (await helper('the first word of the video', PY, ['-c', `
+          const w = (await (await fetch(`${S.B}/youtube/v/${VID}/`)).text()) && await new Deno.Command(PY, {args: ['-c', `
 import sys, glob
 sys.path[:0] = ['lib', 'youtube/lib']
 import booknames
 d = glob.glob(sys.argv[1] + '/root/youtube/videos/*/' + sys.argv[2])[0]
-print(booknames._passages("video", d)[0][0]["text"].split()[0])`, S.TMP, VID])).out.trim();
+print(booknames._passages("video", d)[0][0]["text"].split()[0])`, S.TMP, VID], stdout: 'piped'}).output().then(o => td.decode(o.stdout).trim());
           await p.fill('#nm-add-name', w);
           await p.click('#nm-add button[type=submit]');
           const vr = p.locator('.nm-row').first();
@@ -255,4 +263,5 @@ print(booknames._passages("video", d)[0][0]["text"].split()[0])`, S.TMP, VID])).
 } finally {
   await br.close();
 }
-done();
+console.log(`\nnames_page: ${passed} checks passed${failed ? ', ' + failed + ' FAILED' : ''}`);
+if (failed) Deno.exit(1);

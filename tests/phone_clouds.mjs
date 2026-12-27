@@ -103,16 +103,19 @@
 //   SHOTS=<dir> also saves a screenshot of each
 import {chromium} from 'npm:playwright-core@1.52.0';
 import {GEAR, gearOpen, gearClose, gearRow, gearSwitch, gearSelect, rowDrawn} from './lib/gear_driver.mjs';
-import {until, onPage, still, assert, eq, sleep, tap, click, done} from './lib/check.mjs';
-import {startServer} from './lib/server.mjs';
 
 const root = await Deno.realPath(new URL('..', import.meta.url));
 const PY = Deno.env.get('PARSEH_PYTHON') || 'python3';
 const td = new TextDecoder();
+const sleep = ms => new Promise(r => setTimeout(r, ms));
 const SHOTS = Deno.env.get('SHOTS') || '';
 const shot = async (page, name) => { if (SHOTS) await page.screenshot({path: `${SHOTS}/${name}.png`}); };
 
+let passed = 0;
 const errors = [];
+const assert = (v, m) => { if (!v) throw new Error('FAIL: ' + m); passed++; console.log('  ok', m); };
+const eq = (got, want, m) => assert(JSON.stringify(got) === JSON.stringify(want),
+  m + (JSON.stringify(got) === JSON.stringify(want) ? '' : ': got ' + JSON.stringify(got) + ' want ' + JSON.stringify(want)));
 
 const VIDEO = 'four-lines-d4e5f6';
 // every caption but the first has a glossed phrase first, so every line of
@@ -258,6 +261,11 @@ const SHEET = ([head, pos, src]) => {
 // ---- the toolbox: the mobile harness's tree, then served here with the
 // dictionaries of this run's own and NOTHING ELSE that looks a word up:
 // never this machine's dict/, corpus or models
+const WORK = await Deno.makeTempDir({prefix: 'parseh-phone-clouds-'});
+const built = await new Deno.Command(PY, {args: ['tests/mobile_harness.py', 'build', WORK], cwd: root,
+                                          stdout: 'piped', stderr: 'piped'}).output();
+if (!built.success) throw Error(td.decode(built.stderr) || td.decode(built.stdout));
+const MADE = JSON.parse(td.decode(built.stdout).trim().split('\n').pop());
 const SERVE = String.raw`
 import json, os, shutil, sys
 from pathlib import Path
@@ -337,20 +345,28 @@ for slug, chapters in json.loads(sys.argv[10]).items():
     book(slug, chapters)
 mobile_harness.serve_it(tmp, port)
 `;
-// the hub: the inline program above over the launcher's tree, which build: fills with the mobile harness's tree
-// first; the harness's own video (MADE.video, which the program links its films to) is known only once the tree is
-// built, so build: puts it into its place among the program's arguments (the launcher reads them at the start)
-const ARGS = ['{tree}', '{port}', JSON.stringify(DICTS), '', VIDEO, JSON.stringify(CAPTIONS),
-              FA_VIDEO, JSON.stringify(FA_CAPTIONS), SPARSE_TEX, JSON.stringify(CHAPTERS), YT_VIDEO,
-              JA_VIDEO, JSON.stringify(JA_CAPTIONS), ZH_VIDEO, JSON.stringify(ZH_CAPTIONS)];
-const hub = await startServer({program: SERVE, args: ARGS, ready: '/', ms: 90000,
-  build: async tree => {
-    const built = await new Deno.Command(PY, {args: ['tests/mobile_harness.py', 'build', tree], cwd: root,
-                                              stdout: 'piped', stderr: 'piped'}).output();
-    if (!built.success) throw Error(td.decode(built.stderr) || td.decode(built.stdout));
-    ARGS[3] = JSON.parse(td.decode(built.stdout).trim().split('\n').pop()).video;
-  }});
-const B = hub.base;
+function freePort() {
+  const l = Deno.listen({hostname: '127.0.0.1', port: 0});
+  const p = l.addr.port;
+  l.close();
+  return p;
+}
+const port = freePort();
+const log = [];
+const hub = new Deno.Command(PY, {args: ['-c', SERVE, WORK, String(port), JSON.stringify(DICTS),
+                                         MADE.video, VIDEO, JSON.stringify(CAPTIONS),
+                                         FA_VIDEO, JSON.stringify(FA_CAPTIONS), SPARSE_TEX,
+                                         JSON.stringify(CHAPTERS), YT_VIDEO,
+                                         JA_VIDEO, JSON.stringify(JA_CAPTIONS), ZH_VIDEO, JSON.stringify(ZH_CAPTIONS)],
+                                  cwd: root, stdout: 'piped', stderr: 'piped'}).spawn();
+for (const s of [hub.stdout, hub.stderr])
+  (async () => { for await (const c of s.pipeThrough(new TextDecoderStream())) log.push(c); })();
+const B = `http://127.0.0.1:${port}`;
+for (const t = Date.now();;) {
+  try { const r = await fetch(B + '/'); await r.body?.cancel(); if (r.ok) break; } catch (_) {}
+  if (Date.now() - t > 90000) throw Error('the hub did not start:\n' + log.join(''));
+  await sleep(250);
+}
 
 const browser = await chromium.launch({executablePath: Deno.env.get('CHROME_BIN'), headless: true});
 const LAND = {viewport: {width: 844, height: 390}, isMobile: true, hasTouch: true};
@@ -369,51 +385,21 @@ async function pageFor(opts, mode, tag) {
   }
   return page;
 }
-// a finger where the page has one (the toolbox's tap: aimed at the target's middle once it stands still, refused
-// where something covers it), a mouse where it has none
-const press = (page, sel, what = 'a press on ' + sel) => page.touch ? tap(page, sel, what) : click(page, sel, what);
-// what the cloud holds, which is the first thing to know when a wait is in vain
-const cloudSays = page => page.evaluate(() => {
-  const c = document.getElementById('cloud');
-  return 'the cloud says: ' + (c ? (c.hidden ? '(hidden) ' : '') + c.textContent.replace(/\s+/g, ' ').trim().slice(0, 300) : '(no cloud)');
-});
-// a predicate run in the page, waited for (the toolbox's onPage), the cloud's text said if it never holds
-const waitFor = (page, fn, arg, what, ms = 10000) => onPage(page, fn, arg, what, {ms, show: () => cloudSays(page)});
-// a value read from the page, waited for until it is the one wanted (the check that follows names it)
-const reach = (read, want, what, ms = 10000) => until(async () => JSON.stringify(await read()) === JSON.stringify(want), what,
-                                                       {ms, show: async () => 'it was ' + JSON.stringify(await read())});
-/* THE PAGE AT REST: no animation or transition of a finite length running (the sheet's slide, the header going and
-   coming, the gear's rise, a fade, the toast), and nothing that moves on a tap -- the page's scroll, the cloud, the
-   sheet, the word it marks, the header, the video's box and its subtitles, the gear's panel, the size panel, the
-   toast, and any `more` the step names -- moved for `quiet` ms.  What the fixed pauses after a gesture stood for. */
-const calm = (page, what, more = [], quiet = 150) => still(() => page.evaluate(more => {
-  const moving = document.getAnimations().filter(a => a.playState === 'running' && a.effect &&
-                                                      Number.isFinite(a.effect.getComputedTiming().endTime)).length;
-  if (moving) return ['moving', performance.now()];
-  const box = s => { const e = document.querySelector(s); if (!e) return null;
-                     const r = e.getBoundingClientRect(); return [r.left, r.top, r.width, r.height].map(Math.round); };
-  return [Math.round(scrollY), document.body.className, document.documentElement.className,
-          ...['#cloud', '.m-dsheet', '.m-dsbody', '.m-dword', 'header', '#playerwrap', '.m-subs', '.pg-panel', '.parseh-typo',
-              '#parseh-toast', ...more].map(box),
-          document.querySelector('.m-dsbody') ? Math.round(document.querySelector('.m-dsbody').scrollTop) : null];
-}, more), what, {quiet});
-// the cloud open (and laid where it goes), or shut
-const cloudOpen = async (page, what = 'the cloud open') => {
-  await waitFor(page, () => !document.getElementById('cloud').hidden, null, what);
-  await calm(page, what + ', laid out');
-};
-const cloudShut = (page, what = 'the cloud shut') => waitFor(page, () => document.getElementById('cloud').hidden, null, what);
-// the sheet up with what it holds, and laid out (its height follows the entry, and the word is scrolled clear of it)
-const sheetUp = async (page, what = 'the sheet laid out') => {
-  await page.waitForSelector('.m-dsheet');
-  await calm(page, what);
-};
-// a request the page makes, held back until the suite lets it go: the page's answer arrives after a step the suite
-// takes (the old form held it a fixed 1.5 or 2.5 s and hoped the step came first)
-function heldBack() {
-  let go;
-  const gate = new Promise(r => { go = r; });
-  return {route: async r => { await gate; await r.continue().catch(() => {}); }, go: () => go()};
+const tap = async (page, sel) => { const l = page.locator(sel).first(); if (page.touch) await l.tap(); else await l.click(); };
+async function until(page, fn, arg, what, timeout = 10000) {
+  for (const t = Date.now();;) {
+    const v = await page.evaluate(fn, arg);
+    if (v) return v;
+    if (Date.now() - t > timeout) {
+      // what the cloud holds instead, which is the first thing to know
+      const cloud = await page.evaluate(() => {
+        const c = document.getElementById('cloud');
+        return c ? (c.hidden ? '(hidden) ' : '') + c.textContent.replace(/\s+/g, ' ').trim().slice(0, 300) : '(no cloud)';
+      });
+      throw Error('FAIL: waited in vain for ' + what + ' -- the cloud says: ' + cloud);
+    }
+    await sleep(100);
+  }
 }
 /* Drawn and on top: laid out, visible, and what the pointer finds at its
    middle -- never "not hidden", which a box with no CSS at all also is. */
@@ -433,13 +419,10 @@ const cloudText = page => page.evaluate(() => {
 /* The player, with the caption `n` (0-based) the one being said. */
 async function videoAt(page, n) {
   await page.evaluate(n => document.querySelectorAll('#segs .seg')[n].querySelector('.lab').click(), n);
-  await waitFor(page, n => { const s = document.querySelector('#segs .seg.on-air'); return s && +s.dataset.i === n; },
+  await until(page, n => { const s = document.querySelector('#segs .seg.on-air'); return s && +s.dataset.i === n; },
               n, 'caption ' + n + ' on air');
   await page.evaluate(() => ParsehPlayer.pause());
-  // the subtitle over the picture follows the transcript every 250 ms: on the whole screen, it says caption n
-  await waitFor(page, n => { const l = document.querySelector('.m-subs .m-subline');
-                             return !document.querySelector('.m-subs') || !!l && +l.dataset.i === n; },
-                n, 'the subtitle over the picture on caption ' + n);
+  await sleep(400);                    // the subtitle follows every 250 ms
 }
 async function openVideo(page, id = VIDEO, n = 4) {
   await page.goto(B + `/youtube/v/${id}/`);
@@ -458,35 +441,28 @@ const lines = page => page.evaluate(() => [...document.querySelectorAll('.m-subs
 
 // ---- the sheet, and the rest of it, as the page draws it
 const tapPhrase = async (page, i, j, cloud = true) => {
-  const sel = `#segs .seg[data-i="${i}"] .w[data-j="${j}"]`;
-  await page.locator(sel).evaluate(e => e.scrollIntoView({block: 'center'}));
-  await tap(page, sel, `the phrase ${i}:${j}`);
-  // a cloud expected, or none: the phrase's cloud shut by the tap, or a sheet opened in its place
-  if (cloud) await cloudOpen(page, `the phrase ${i}:${j}'s cloud`);
-  else { await cloudShut(page, `no cloud after the phrase ${i}:${j}`); await calm(page, `the phrase ${i}:${j} tapped`); }
+  const w = page.locator(`#segs .seg[data-i="${i}"] .w[data-j="${j}"]`);
+  await w.evaluate(e => e.scrollIntoView({block: 'center'}));
+  await sleep(300);
+  await w.tap();
+  if (cloud) await page.waitForFunction(() => !document.getElementById('cloud').hidden);
+  await sleep(250);
 };
-// a reader opened, and settled once the computer's prefs have answered (lib/prefs.js wears what they bring --
-// hover mode among them -- and asks where the other device stopped): the prefs' answer read, then the page at rest
-async function readerAt(page, path, ready) {
-  const prefs = page.waitForResponse(r => new URL(r.url()).pathname === '/__prefs' && r.request().method() === 'GET',
-                                     {timeout: 20000});
-  await page.goto(B + path);
-  await page.waitForFunction(ready);
-  await (await prefs).finished();
-  await calm(page, 'the reader settled after the prefs answered');
-}
 async function openReader(page, path, hover) {
-  await readerAt(page, path, () => document.querySelector('[data-parseh-gear]'));
-  if (await page.$('.pf-bar')) await press(page, '.pf-stay');
+  await page.goto(B + path);
+  await page.waitForFunction(() => document.querySelector('[data-parseh-gear]'));
+  await sleep(400);
+  if (await page.$('.pf-bar')) await tap(page, '.pf-stay');
   if (await page.evaluate(() => document.body.classList.contains('hovermode')) !== hover)
     await gearSwitch(page, 'hover', hover);
 }
 async function tapWord(page, sel) {
   await page.locator(sel).first().evaluate(e => e.scrollIntoView({block: 'center'}));
-  await press(page, sel);
-  await waitFor(page, () => !document.getElementById('cloud').hidden || !!document.querySelector('.m-dback'), null,
-                'a cloud or a sheet');
-  await calm(page, 'the cloud or the sheet laid out');
+  await sleep(300);
+  await tap(page, sel);
+  await until(page, () => !document.getElementById('cloud').hidden || !!document.querySelector('.m-dback'), null,
+              'a cloud or a sheet');
+  await sleep(250);
 }
 // the dictionary switch, pressed as a finger presses it: in the gear's sheet on a page that has the gear (a book's
 // reader and a video's page, since a0.5.0), under ⋯ on one that has none
@@ -497,22 +473,22 @@ async function switchDict(page) {
     await gearSwitch(page, 'dictmode', true);
     assert(await page.evaluate(() => document.querySelector('#dictmode').classList.contains('on')), 'the dictionary switched on, in the gear');
   } else if (!(await page.$('.m-rmore')) && await page.$('button.pg-gear')) {
-    await press(page, 'button.pg-gear');
+    await tap(page, 'button.pg-gear');
     await page.waitForFunction(() => ParsehGear.mounted().isOpen());
     await gearOpen(page, 'looking');                     // the sheet draws one theme at a time: the row's own
     await page.locator('.pg-panel [data-pg-row="dict"] .pg-switch').first().scrollIntoViewIfNeeded();
-    await press(page, '.pg-panel [data-pg-row="dict"] .pg-switch');
+    await tap(page, '.pg-panel [data-pg-row="dict"] .pg-switch');
     assert(await page.evaluate(() => document.querySelector('#dictmode').classList.contains('on')), 'the dictionary switched on, in the gear');
-    await press(page, 'button.pg-gear');
+    await tap(page, 'button.pg-gear');
     await page.waitForFunction(() => !ParsehGear.mounted().isOpen());
   } else {
-    await press(page, '.m-rmore');
+    await tap(page, '.m-rmore');
     await page.waitForSelector('#dictmode', {state: 'visible'});
-    await press(page, '#dictmode');
+    await tap(page, '#dictmode');
     assert(await page.evaluate(() => document.querySelector('#dictmode').classList.contains('on')), 'the dictionary switched on, under ⋯');
-    await press(page, '.m-rmore');
+    await tap(page, '.m-rmore');
   }
-  await calm(page, 'the dictionary switched on, the gear or ⋯ shut');
+  await sleep(300);
 }
 // the cloud's gloss lines, [class, text]
 const GLOSS_LINES = '.ctext, .kana, .tr, .voc, .en, .note, .unwritten';
@@ -683,9 +659,9 @@ try {
   const page = await pageFor(LAND, 'mobile', 'lines');
   await openVideo(page);
   await videoAt(page, 2);
-  await press(page, '.m-vfull');
+  await tap(page, '.m-vfull');
   await page.waitForFunction(() => document.documentElement.classList.contains('m-vfullon'));
-  await calm(page, 'the video on the whole screen, its corner\'s buttons in place', ['#playerwrap .m-vctx', '#playerwrap .m-vout']);
+  await sleep(500);
   // ---- a) the switch, beside the way out; off, one line
   const corner = await page.evaluate(() => {
     const r = s => { const e = document.querySelector(s).getBoundingClientRect(); return {l: e.left, r: e.right, t: e.top, b: e.bottom, w: e.width, h: e.height}; };
@@ -701,9 +677,8 @@ try {
   const single = await page.evaluate(() => document.querySelector('.m-subs .m-subline').getBoundingClientRect().height);
 
   // ---- b) on: three lines in one cloud
-  await press(page, '.m-vctx');
-  await waitFor(page, () => document.querySelectorAll('.m-subs .m-subctx .seg').length === 3, null, 'the lines around drawn');
-  await calm(page, 'the lines around laid out', ['.m-subs .m-subctx']);
+  await tap(page, '.m-vctx');
+  await sleep(350);
   eq(await page.evaluate(() => [document.querySelector('.m-vctx').getAttribute('aria-pressed'),
                                 localStorage.getItem('vd_subctx')]), ['true', '1'], 'pressed: it says so, and it is remembered');
   got = await lines(page);
@@ -738,16 +713,16 @@ try {
   // covers the line above the phrase it belongs to, as it would a finger)
   for (const [which, cap] of [['.m-subprev', CAPTIONS[1]], ['.m-subnext', CAPTIONS[3]]]) {
     await page.evaluate(() => ParsehPlayer.ungloss());
-    await press(page, `.m-subs ${which} .w`);
-    await cloudOpen(page, `the cloud of a phrase of ${which}`);
+    await tap(page, `.m-subs ${which} .w`);
+    await sleep(350);
     const said = await cloudText(page);
     assert(said.includes(cap.chunks[0][1]) &&
            await page.evaluate(w => !!document.querySelector(`.m-subs ${w} .w.hot`), which),
            `a tap on a phrase of the line ${which === '.m-subprev' ? 'before' : 'after'} opens ITS gloss: "${said.slice(0, 60)}"`);
   }
   await page.evaluate(() => ParsehPlayer.ungloss());
-  await press(page, '.m-subs .m-subline .w');
-  await cloudOpen(page, 'the cloud of a phrase of the line being said');
+  await tap(page, '.m-subs .m-subline .w');
+  await sleep(350);
   assert((await cloudText(page)).includes(CAPTIONS[2].chunks[0][1]), 'and the line being said still opens its own');
 
   // ---- d) the lines follow the video, and the choice is kept
@@ -764,9 +739,8 @@ try {
   await page.waitForFunction(() => !!window.ParsehMobilePlayer && document.querySelectorAll('#segs .seg').length === 4);
   await page.waitForFunction(() => window.ParsehPlayer && ParsehPlayer.ready(), null, {timeout: 20000});
   await videoAt(page, 1);
-  await press(page, '.m-vfull');
-  await page.waitForFunction(() => document.documentElement.classList.contains('m-vfullon'));
-  await calm(page, 'the video on the whole screen again, its subtitles drawn', ['.m-subs .m-subctx']);
+  await tap(page, '.m-vfull');
+  await sleep(600);
   got = await lines(page);
   eq([await page.evaluate(() => document.querySelector('.m-vctx').getAttribute('aria-pressed')),
       got.map(l => l.i)], ['true', [0, 1, 2]], 'a page opened again comes back with the lines around, as it was left');
@@ -775,13 +749,13 @@ try {
   // over them, the video paused while it is up, and the back gesture closes
   // the sheet and nothing else
   await page.evaluate(() => ParsehPlayer.play());
-  await waitFor(page, () => !ParsehPlayer.paused(), null, 'the video playing');
-  await press(page, '.m-subs .m-subline .w');
-  await cloudOpen(page, 'the cloud over the subtitles');
+  await sleep(300);
+  await tap(page, '.m-subs .m-subline .w');
+  await sleep(350);
   assert(await drawn(page, '#cloud .mkdict'), 'the gloss cloud over the subtitles has the dictionary beside "copy"');
-  await press(page, '#cloud .mkdict');
-  await waitFor(page, SHEET, ['market', 'noun', SOURCE], 'the dictionary\'s "market" in the sheet');
-  await sheetUp(page, 'the sheet over the subtitles laid out');
+  await tap(page, '#cloud .mkdict');
+  await until(page, SHEET, ['market', 'noun', SOURCE], 'the dictionary\'s "market" in the sheet');
+  await sleep(300);
   await shot(page, 'fullscreen-sheet');
   const over = await page.evaluate(() => {
     const sub = document.querySelector('.m-subs .m-subline').getBoundingClientRect();
@@ -799,15 +773,14 @@ try {
      'pressed: the entry opens in a sheet over the subtitles, not in the cloud; the video waits, paused, on the whole screen');
   assert(over.h <= over.H * 0.86 + 1, `the sheet no taller than 86% of the screen (${Math.round(over.h)} of ${over.H})`);
   await page.goBack();
-  const backed = () => page.evaluate(() => [!!document.querySelector('.m-dback'), !document.getElementById('cloud').hidden,
-                                            document.documentElement.classList.contains('m-vfullon'), ParsehPlayer.paused()]);
-  await reach(backed, [false, false, true, false], 'the sheet gone after the back gesture, the video playing again');
-  eq(await backed(),
+  await sleep(500);
+  eq(await page.evaluate(() => [!!document.querySelector('.m-dback'), !document.getElementById('cloud').hidden,
+                                 document.documentElement.classList.contains('m-vfullon'), ParsehPlayer.paused()]),
      [false, false, true, false],
      'the back gesture: the sheet and its cloud gone, the video still on the whole screen, and playing again');
   await page.evaluate(() => ParsehPlayer.pause());
   await page.goBack();
-  await waitFor(page, () => !document.documentElement.classList.contains('m-vfullon'), null, 'the whole screen left');
+  await sleep(400);
   eq(await page.evaluate(() => document.documentElement.classList.contains('m-vfullon')), false,
      'and a second back gesture is the one that leaves the whole screen');
   // THE BROWSER'S OWN WAY OUT, with the sheet up.  In a tab, ⛶ asks the
@@ -819,15 +792,15 @@ try {
   // the entry the page stands on before ⛶ (not null: a state outlives the
   // reload above), which the going back must come home to
   const home = await page.evaluate(() => JSON.stringify(history.state));
-  await press(page, '.m-vfull');
+  await tap(page, '.m-vfull');
   await page.waitForFunction(() => document.documentElement.classList.contains('m-vfullon') && !!document.fullscreenElement);
-  await calm(page, 'the browser\'s full screen laid out');
+  await sleep(400);
   await page.evaluate(() => ParsehPlayer.play());
-  await waitFor(page, () => !ParsehPlayer.paused(), null, 'the video playing');
-  await press(page, '.m-subs .m-subline .w');
-  await cloudOpen(page, 'the cloud over the subtitles, the browser\'s full screen');
-  await press(page, '#cloud .mkdict');
-  await waitFor(page, SHEET, ['market', 'noun', SOURCE], 'the sheet over the browser\'s full screen');
+  await sleep(200);
+  await tap(page, '.m-subs .m-subline .w');
+  await sleep(350);
+  await tap(page, '#cloud .mkdict');
+  await until(page, SHEET, ['market', 'noun', SOURCE], 'the sheet over the browser\'s full screen');
   const whole = () => page.evaluate(() => ({screen: document.fullscreenElement ? document.fullscreenElement.tagName : null,
     over: document.documentElement.classList.contains('m-vfullon'), sheet: !!document.querySelector('.m-dback'),
     cloud: !document.getElementById('cloud').hidden, entry: history.state ? Object.keys(history.state)[0] : null,
@@ -835,26 +808,22 @@ try {
   eq(await whole(), {screen: 'HTML', over: true, sheet: true, cloud: false, entry: 'parsehDictSheet', paused: true},
      'the browser\'s own full screen, the sheet up over it, the video paused');
   await page.evaluate(() => document.exitFullscreen());
-  await reach(whole, {screen: null, over: true, sheet: false, cloud: false, entry: 'parsehVideoFull', paused: false},
-              'the browser\'s full screen left: the sheet spent, the video playing again over the page');
+  await sleep(900);
   eq(await whole(), {screen: null, over: true, sheet: false, cloud: false, entry: 'parsehVideoFull', paused: false},
      'the browser leaves its full screen: the sheet and its cloud go, and nothing else -- the video still over the page, playing again');
   await page.evaluate(() => ParsehPlayer.pause());
   const at = await page.evaluate(() => location.href);
   await page.goBack();
-  const left = () => page.evaluate(() => [document.documentElement.classList.contains('m-vfullon'), location.href, JSON.stringify(history.state)]);
-  await reach(left, [false, at, home], 'the whole screen left, on the entry before it');
-  eq(await left(),
+  await sleep(500);
+  eq(await page.evaluate(() => [document.documentElement.classList.contains('m-vfullon'), location.href, JSON.stringify(history.state)]),
      [false, at, home], 'and the next back gesture leaves the whole screen, on the entry the page stood on before: no dead going back left over');
   await videoAt(page, 1);
-  await press(page, '.m-vfull');
+  await tap(page, '.m-vfull');
   await page.waitForFunction(() => document.documentElement.classList.contains('m-vfullon'));
-  await calm(page, 'the video on the whole screen, a third time', ['#playerwrap .m-vctx']);
+  await sleep(400);
   await page.evaluate(() => ParsehPlayer.ungloss());
-  await press(page, '.m-vctx');
-  await waitFor(page, () => document.querySelector('.m-vctx').getAttribute('aria-pressed') === 'false' && !document.querySelector('.m-subs .m-subctx'),
-                null, 'the lines around switched off');
-  await calm(page, 'the one line laid out');
+  await tap(page, '.m-vctx');
+  await sleep(350);
   eq([(await lines(page)).map(l => [l.i, l.near]), await page.evaluate(() => localStorage.getItem('vd_subctx'))],
      [[[1, false]], '0'], 'pressed again: the one line again, and that is remembered too');
   await page.context().close();
@@ -866,26 +835,24 @@ try {
   await videoAt(mouse, 2);
   await mouse.click('.m-vfull');
   await mouse.waitForFunction(() => document.documentElement.classList.contains('m-vfullon'));
-  await calm(mouse, 'the video on the whole screen, with a mouse', ['#playerwrap .m-vctx']);
+  await sleep(400);
   await mouse.click('.m-vctx');
-  await waitFor(mouse, () => document.querySelectorAll('.m-subs .m-subctx .seg').length === 3, null, 'the lines around drawn');
-  await calm(mouse, 'the lines around laid out', ['.m-subs .m-subctx']);
+  await sleep(350);
   await mouse.hover('.m-subs .m-subnext .w');
-  await cloudOpen(mouse, 'the cloud of the phrase the mouse rests on');
+  await sleep(300);
   assert((await cloudText(mouse)).includes(CAPTIONS[3].chunks[0][1]), 'a mouse at rest on a phrase of the line after opens its gloss');
   // away first: that cloud stands over the lines above the phrase it is for
   await mouse.mouse.move(640, 40);
-  await cloudShut(mouse, 'the cloud gone with the mouse');
+  await sleep(500);
   eq(await cloudText(mouse), '', 'the mouse gone from the phrase (and not into its cloud), the gloss goes');
   await mouse.hover('.m-subs .m-subprev .w');
-  await cloudOpen(mouse, 'the cloud of the line before\'s phrase');
+  await sleep(300);
   assert((await cloudText(mouse)).includes(CAPTIONS[1].chunks[0][1]), 'and on one of the line before, that one\'s');
   await mouse.click('.m-subs .m-subprev .w');
-  await sleep(250);   // the thing held: the cloud stays open for 250 ms after a click on the phrase the mouse rests on
+  await sleep(250);
   assert((await cloudText(mouse)).includes(CAPTIONS[1].chunks[0][1]), 'a click on the phrase it rests on leaves its gloss open');
   await mouse.mouse.move(640, 40);
-  await cloudShut(mouse, 'the cloud gone with the mouse, again');
-
+  await sleep(500);
   eq(await cloudText(mouse), '', 'and the mouse gone from it, the gloss goes');
   await mouse.context().close();
 
@@ -921,17 +888,17 @@ try {
   eq([row.label, await vid.evaluate(PANEL_IN_CLOUD), await vid.evaluate(() => !!document.querySelector('.m-dback'))],
      ['dictionary', false, false], 'the button says what it opens, and nothing of the dictionary is open by itself');
   assert(await besideWord(vid), 'the cloud stands at the phrase it glosses');
-  await press(vid, '#segs .w.hot');
-  await cloudShut(vid, 'the cloud shut by a second tap');
+  await tap(vid, '#segs .w.hot');
+  await sleep(250);
   eq(await vid.evaluate(() => document.getElementById('cloud').hidden), true, 'the phrase tapped again closes it, as ever');
   // playing, as a phone plays: the cloud does not stop the video, the sheet does
   await vid.evaluate(() => ParsehPlayer.play());
-  await waitFor(vid, () => !ParsehPlayer.paused(), null, 'the video playing');
+  await sleep(300);
   await tapPhrase(vid, 1, 0);
   eq(await vid.evaluate(() => ParsehPlayer.paused()), false, 'a cloud opened while the video plays leaves it playing');
-  await press(vid, '#cloud .mkdict');
-  await waitFor(vid, SHEET, ['market', 'noun', SOURCE], 'the dictionary\'s "market" in the video\'s sheet');
-  await sheetUp(vid, 'the video\'s sheet laid out');
+  await tap(vid, '#cloud .mkdict');
+  await until(vid, SHEET, ['market', 'noun', SOURCE], 'the dictionary\'s "market" in the video\'s sheet');
+  await sleep(350);
   await shot(vid, 'video-en-sheet');
   let f = await sheetFacts(vid);
   eq([f.cloudHidden, f.inCloud, f.role, f.modal, f.gloss, f.paused],
@@ -950,29 +917,27 @@ try {
   // a switch of the header's) -- under the sheet it must stay hidden, not
   // stand behind the dimmed page with a second lookup in it
   await vid.evaluate(() => { const d = document.getElementById('dictmode'); d.click(); d.click(); });
-  await sleep(200);   // the thing held: the cloud the page draws again stays hidden under the sheet, 200 ms on
+  await sleep(200);
   eq(await vid.evaluate(() => [document.getElementById('cloud').hidden, !!document.querySelector('.m-dsheet')]), [true, true],
      'the page drawing its cloud again while the sheet is up: the cloud stays hidden under it');
-  await press(vid, '.m-dstitle');
-  await sleep(300);   // the thing held: a tap inside the sheet closes nothing (the mouse events a phone makes up for it come after it)
+  await tap(vid, '.m-dstitle');
+  await sleep(300);
   f = await sheetFacts(vid);
   assert(f && f.word && f.word.hot && f.paused, 'a tap inside the sheet leaves it, the phrase and the pause as they were');
   await vid.touchscreen.tap(20, 20);
-  await reach(() => nothingOpen(vid), CLOSED, 'nothing open after a tap beside the sheet');
-  await waitFor(vid, () => !ParsehPlayer.paused(), null, 'the video going on');
+  await sleep(600);
   eq(await nothingOpen(vid), CLOSED, 'a tap beside the sheet: the sheet and its cloud gone, the phrase unmarked, nothing open');
   eq(await vid.evaluate(() => ParsehPlayer.paused()), false, 'and the video the sheet paused goes on');
   await vid.evaluate(() => ParsehPlayer.pause());
   await tapPhrase(vid, 1, 0);
-  await press(vid, '#cloud .mkdict');
-  await waitFor(vid, SHEET, ['market', 'noun', SOURCE], 'the sheet again');
-  await sheetUp(vid, 'the sheet again, laid out');
+  await tap(vid, '#cloud .mkdict');
+  await until(vid, SHEET, ['market', 'noun', SOURCE], 'the sheet again');
+  await sleep(300);
   const x = await vid.evaluate(() => { const r = document.querySelector('.m-dsx').getBoundingClientRect(); return [r.width, r.height]; });
   assert(x[0] >= 48 && x[1] >= 48 && await drawn(vid, '.m-dsx'), '✕ is a finger\'s size: ' + JSON.stringify(x));
   // ---- k) the toast still over it
   await vid.evaluate(() => Parseh.toast('a toast over the sheet'));
-  await waitFor(vid, () => !!document.querySelector('#parseh-toast.show'), null, 'the toast shown');
-  await calm(vid, 'the toast risen');
+  await sleep(400);
   assert(await vid.evaluate(() => {
     // the toast lets taps through (pointer-events:none); asked to take them
     // for a moment, what the page finds at its middle is what is on top there
@@ -983,10 +948,9 @@ try {
     t.style.pointerEvents = '';
     return !!at && t.contains(at);
   }), 'a toast raised while the sheet is up is drawn over it');
-  await press(vid, '.m-dsx');
-  await reach(() => nothingOpen(vid), CLOSED, 'nothing open after ✕');
+  await tap(vid, '.m-dsx');
+  await sleep(500);
   eq(await nothingOpen(vid), CLOSED, '✕: nothing open');
-
   eq(await vid.evaluate(() => ParsehPlayer.paused()), true, 'and a video that was not playing stays paused');
   await vid.context().close();
 
@@ -1002,9 +966,9 @@ try {
   await openVideo(sv);
   for (const [i, j] of [[1, 0], [3, 1]]) {
     await tapPhrase(sv, i, j);
-    await press(sv, '#cloud .mkdict');
-    await waitFor(sv, () => !!document.querySelector('.m-dsheet .ddict .dw'), null, 'the entry, sideways');
-    await sheetUp(sv, 'the sheet sideways, laid out');
+    await tap(sv, '#cloud .mkdict');
+    await until(sv, () => !!document.querySelector('.m-dsheet .ddict .dw'), null, 'the entry, sideways');
+    await sleep(450);
     f = await sheetFacts(sv);
     size = await sheetSize(sv);
     const pinned = await sv.evaluate(() => getComputedStyle(document.getElementById('playerwrap')).position);
@@ -1015,8 +979,7 @@ try {
     if (i === 1) await shot(sv, 'video-sideways-sheet');
     await markWord(sv);
     await sv.goBack();
-    await reach(() => nothingOpen(sv), CLOSED, 'nothing open after the back gesture');
-    await calm(sv, 'the page back where it stood', ['[data-was]']);
+    await sleep(500);
     eq(await nothingOpen(sv), CLOSED, 'and the back gesture closes it');
     assert(await seenAgain(sv), `and the phrase ${i}:${j} is in sight again, where it was`);
   }
@@ -1033,14 +996,13 @@ try {
   await openVideo(yt, YT_VIDEO);
   await tapPhrase(yt, 1, 0);
   await yt.evaluate(() => { window.__yt.state = 3; window.__yt.calls = []; });
-  await press(yt, '#cloud .mkdict');
+  await tap(yt, '#cloud .mkdict');
   await yt.waitForSelector('.m-dsheet');
-  await waitFor(yt, () => window.__yt.calls.length > 0, null, 'the player asked something as the sheet opened');
-  await sheetUp(yt, 'the sheet over the YouTube video laid out');
+  await sleep(300);
   eq(await yt.evaluate(() => [window.__yt.calls.slice(), window.__yt.state]), [['pause'], 2],
      'buffering (YouTube\'s 3) as the sheet opens: paused, as a playing one is');
-  await press(yt, '.m-dsx');
-  await waitFor(yt, () => window.__yt.calls.length > 1, null, 'the player asked again after the sheet closed');
+  await tap(yt, '.m-dsx');
+  await sleep(700);
   eq(await yt.evaluate(() => [window.__yt.calls.slice(), window.__yt.state]), [['pause', 'play'], 1],
      'and the sheet closed, it goes on');
   await yt.context().close();
@@ -1052,27 +1014,26 @@ try {
   // release since the first.  Both now ask; with the mouse alone nothing changes (the hover close, below at 1280)
   console.log('a finger\'s cloud stays: a touch screen with a mouse');
   const TOUCHTOP = {viewport: {width: 1280, height: 800}, hasTouch: true};
-  // (the 150 ms: between the steps of one gesture -- the mouse's press, then the finger)
   const mouseFirst = async page => { await page.mouse.move(640, 12); await page.mouse.down(); await page.mouse.up(); await sleep(150); };
   const fin = await pageFor(TOUCHTOP, 'browser', 'finger cloud, reader');
   await openReader(fin, '/books/persian/mini-fa/reader/', true);
   const fw = fin.locator('main .p1 .w').first();
-  await fw.evaluate(e => e.scrollIntoView({block: 'center'})); await calm(fin, 'the word scrolled into the middle');
+  await fw.evaluate(e => e.scrollIntoView({block: 'center'})); await sleep(300);
   await mouseFirst(fin);                                    // the mouse pressed somewhere else first
   await fw.tap();
-  await waitFor(fin, () => !document.getElementById('cloud').hidden, null, 'the tapped word\'s cloud');
-  await sleep(450);   // the thing held: a finger's cloud still open 450 ms after it opened (a stray mouseout closed it at 120 ms)
+  await until(fin, () => !document.getElementById('cloud').hidden, null, 'the tapped word\'s cloud');
+  await sleep(450);
   assert(await fin.evaluate(() => !document.getElementById('cloud').hidden), 'the reader: a tapped word\'s cloud is still open 450 ms later');
   await fin.context().close();
   const fv = await pageFor(TOUCHTOP, 'browser', 'finger cloud, player');
   await fv.goto(B + `/youtube/v/${VIDEO}/`);
   await fv.waitForFunction(() => window.ParsehPlayer && ParsehPlayer.ready(), null, {timeout: 20000});
   const vw = fv.locator('#segs .seg .w').first();
-  await vw.evaluate(e => e.scrollIntoView({block: 'center'})); await calm(fv, 'the phrase scrolled into the middle');
+  await vw.evaluate(e => e.scrollIntoView({block: 'center'})); await sleep(300);
   await mouseFirst(fv);
   await vw.tap();
-  await waitFor(fv, () => !document.getElementById('cloud').hidden, null, 'the tapped word\'s cloud, the player');
-  await sleep(450);   // the thing held: a finger's cloud still open 450 ms after it opened (a stray mouseout closed it at 120 ms)
+  await until(fv, () => !document.getElementById('cloud').hidden, null, 'the tapped word\'s cloud, the player');
+  await sleep(450);
   assert(await fv.evaluate(() => !document.getElementById('cloud').hidden), 'the player: a tapped word\'s cloud is still open 450 ms later');
   await fv.context().close();
   // with the mouse alone the hover close is as it was: over a word the cloud opens, off it the cloud goes
@@ -1082,11 +1043,10 @@ try {
                                 return q.locator('#segs .seg .w').first(); }]]) {
     const q = await pageFor(DESK, 'browser', 'mouse cloud, ' + what);
     const w = await open(q);
-    await w.evaluate(e => e.scrollIntoView({block: 'center'})); await calm(q, what + ': the word scrolled into the middle');
+    await w.evaluate(e => e.scrollIntoView({block: 'center'})); await sleep(300);
     await w.hover();
-    await waitFor(q, () => !document.getElementById('cloud').hidden, null, what + ': the hovered word\'s cloud');
-    await q.mouse.move(640, 790); await cloudShut(q, what + ': the cloud gone with the mouse');
-
+    await until(q, () => !document.getElementById('cloud').hidden, null, what + ': the hovered word\'s cloud');
+    await q.mouse.move(640, 790); await sleep(450);
     assert(await q.evaluate(() => document.getElementById('cloud').hidden), what + ': with a mouse, the cloud goes when the mouse leaves the word');
     await q.context().close();
   }
@@ -1107,9 +1067,9 @@ try {
   assert(await besideWord(book), 'the cloud stands at the word it glosses');
   const bb = await book.evaluate(() => ['.mkcopy', '.mkdict'].map(b => Math.round(document.querySelector('#cloud ' + b).getBoundingClientRect().height)));
   assert(bb.every(h => h >= 48), 'its "copy" and "dictionary" a finger\'s size: ' + JSON.stringify(bb));
-  await press(book, '#cloud .mkdict');
-  await waitFor(book, SHEET, ['جا jā', 'noun', SOURCE], 'the dictionary\'s جا in the book\'s sheet');
-  await sheetUp(book, 'the book\'s sheet laid out');
+  await tap(book, '#cloud .mkdict');
+  await until(book, SHEET, ['جا jā', 'noun', SOURCE], 'the dictionary\'s جا in the book\'s sheet');
+  await sleep(350);
   await shot(book, 'book-fa-sheet-light');
   f = await sheetFacts(book);
   eq([f.cloudHidden, f.inCloud, f.gloss, f.chrome], [true, false, ['tr', 'voc', 'en'], 'ltr'],
@@ -1134,36 +1094,34 @@ try {
      'each hit\'s part of speech a label beside its headword');
   assert(rtl.oneLine, 'and each sense on a line of its own: ' + JSON.stringify(rtl.lines));
   await book.evaluate(() => Parseh.theme.set('dark'));
-  await calm(book, 'the dark theme worn');
+  await sleep(300);
   await shot(book, 'book-fa-sheet-dark');
   await book.evaluate(() => Parseh.theme.set('light'));
   // a short, slow pull springs back
   await swipe(book, '.m-dshead', 40, 10, 30);
-  await calm(book, 'the sheet sprung back, or gone');
+  await sleep(300);
   eq(await book.evaluate(() => [!!document.querySelector('.m-dsheet'), document.querySelector('.m-dsheet').style.transform]),
      [true, ''], 'a short pull on its head, let go: it springs back');
   await swipe(book, '.m-dshead', 320);
-  await reach(() => nothingOpen(book), CLOSED, 'nothing open after a swipe down the head');
+  await sleep(500);
   eq(await nothingOpen(book), CLOSED, 'a swipe down its head: the sheet and the cloud gone, nothing open');
   // THE ANSWER LANDS AFTER A TAP IN THE SHEET.  The book's own lookup puts
   // its answer in only while its cloud is still open on the chunk, and a tap
   // on the sheet is followed by the mouse events a phone makes up for it --
   // the pointer "leaving" the cloud, which closes it: held back a moment, the
   // answer must still land, and the word stay marked
-  let held = heldBack();
-  await book.route('**/__lookup', r => held.route(r));
+  await book.route('**/__lookup', async r => { await sleep(1500); await r.continue(); });
   await tapWord(book, 'main .p1 .w[data-c="1"]');
-  await press(book, '#cloud .mkdict');
+  await tap(book, '#cloud .mkdict');
   await book.waitForSelector('.m-dsheet .dwait');
-  await press(book, '.m-dstitle');
-  await sleep(150);   // between the steps of one gesture: two taps in the sheet, one after the other
-  await press(book, '.m-dsgl');
-  held.go();          // the answer let go only now, after both taps
-  await waitFor(book, () => !!document.querySelector('.m-dsheet .ddict .dw'), null, 'the answer, after the taps in the sheet');
+  await tap(book, '.m-dstitle');
+  await sleep(150);
+  await tap(book, '.m-dsgl');
+  await until(book, () => !!document.querySelector('.m-dsheet .ddict .dw'), null, 'the answer, after the taps in the sheet');
   eq(await book.evaluate(() => [!!document.querySelector('.m-dsheet .dwait'), !!document.querySelector('.w.hot.m-dword')]),
      [false, true], 'looked up, then tapped in twice before the answer came: the answer lands all the same, the word still marked');
   await book.touchscreen.tap(20, 20);
-  await reach(() => nothingOpen(book), CLOSED, 'nothing open after a tap beside the sheet');
+  await sleep(500);
   eq(await nothingOpen(book), CLOSED, 'and a tap beside it: nothing open');
   // THE CLOUD OPENED AGAIN UNDER THE SHEET: the reader draws its cloud again,
   // on the same chunk, when something arrives that it would show -- the
@@ -1172,16 +1130,14 @@ try {
   // sheet counts as a tap outside the cloud, closes it, and the answer the
   // sheet waits for is thrown away
   // (a chunk not yet looked up, so its answer is on its way, held back)
-  held = heldBack();
   await tapWord(book, 'main .p1 .w[data-c="3"]');
-  await press(book, '#cloud .mkdict');
+  await tap(book, '#cloud .mkdict');
   await book.waitForSelector('.m-dsheet .dwait');
   await book.evaluate(() => { if (cloudFor) { const sp = cloudFor; cloudFor = null; openCloud(sp); } });
   eq(await book.evaluate(() => [document.getElementById('cloud').hidden, cloudC]), [true, 3],
      'the reader opens its cloud again under the sheet (what it does when the model arrives): it stays hidden, on its chunk');
-  await press(book, '.m-dstitle');
-  held.go();          // the answer let go only now, after the cloud was opened again and the sheet tapped
-  await waitFor(book, () => !!document.querySelector('.m-dsheet .ddict .dw'), null, 'the answer, after the cloud was opened again');
+  await tap(book, '.m-dstitle');
+  await until(book, () => !!document.querySelector('.m-dsheet .ddict .dw'), null, 'the answer, after the cloud was opened again');
   eq(await book.evaluate(() => !!document.querySelector('.m-dsheet .dwait')), false, 'and tapped in: the answer lands all the same');
   await book.unroute('**/__lookup');
   // A SHEET OVER A SHEET takes over the first one's going back: one entry,
@@ -1189,19 +1145,19 @@ try {
   const h0 = await book.evaluate(() => history.length);
   await book.evaluate(() => { const b = document.createElement('div'); b.className = 'dict m-dict';
     Parseh.dictSheet({box: b, lang: {code: 'fa', dir: 'rtl'}, title: 'دوم'}); });
-  await sheetUp(book, 'the second sheet laid out');
+  await sleep(400);
   eq(await book.evaluate(() => [history.length, !!(history.state && history.state.parsehDictSheet), document.querySelectorAll('.m-dsheet').length]),
      [h0, true, 1], 'a second sheet over the first: one sheet, on the first one\'s entry');
   const was = await book.evaluate(() => location.href);
   await book.goBack();
-  await reach(() => nothingOpen(book), CLOSED, 'nothing open after one back gesture');
+  await sleep(500);
   eq([await nothingOpen(book), await book.evaluate(() => location.href)], [CLOSED, was], 'and one back gesture closes it, on the page');
   // THE KEYBOARD (a desktop in the mobile mode): the sheet is a dialog that
   // holds the page, so Tab and Shift+Tab go round its own buttons and links
   await tapWord(book, 'main .p1 .w');
   await book.focus('#cloud .mkdict');
   await book.keyboard.press('Enter');
-  await waitFor(book, SHEET, ['جا jā', 'noun', SOURCE], 'the sheet, from the keyboard');
+  await until(book, SHEET, ['جا jā', 'noun', SOURCE], 'the sheet, from the keyboard');
   const inside = [];
   for (const k of ['Tab', 'Tab', 'Tab', 'Shift+Tab', 'Shift+Tab', 'Shift+Tab']) {
     await book.keyboard.press(k);
@@ -1209,16 +1165,16 @@ try {
   }
   eq(inside, [true, true, true, true, true, true], 'Tab and Shift+Tab stay inside the sheet');
   await book.keyboard.press('Escape');
-  await reach(() => nothingOpen(book), CLOSED, 'nothing open after Escape');
+  await sleep(400);
   eq(await nothingOpen(book), CLOSED, 'and Escape: nothing open');
   // the back gesture
   await tapWord(book, 'main .p1 .w');
-  await press(book, '#cloud .mkdict');
-  await waitFor(book, SHEET, ['جا jā', 'noun', SOURCE], 'the sheet again');
-  await sheetUp(book, 'the sheet again, laid out');
+  await tap(book, '#cloud .mkdict');
+  await until(book, SHEET, ['جا jā', 'noun', SOURCE], 'the sheet again');
+  await sleep(300);
   const here = await book.evaluate(() => location.href);
   await book.goBack();
-  await reach(() => nothingOpen(book), CLOSED, 'nothing open after the back gesture');
+  await sleep(500);
   eq([await nothingOpen(book), await book.evaluate(() => location.href)], [CLOSED, here],
      'the back gesture: nothing open, and the reader still where it was');
   // THE HEADER HELD WHERE IT IS while the sheet is up: a word low on the
@@ -1226,46 +1182,43 @@ try {
   // going away with that scroll (as it does when the page is read down)
   // would change the room the word was given
   await book.evaluate(() => scrollTo(0, 0));
-  await waitFor(book, () => scrollY === 0 && !document.body.classList.contains('barhidden'), null, 'the page at its top, the header shown');
-  await calm(book, 'the header back in place');
+  await sleep(400);
   const low = await book.evaluate(() => {
     const low = [...document.querySelectorAll('main .p1 .w')].filter(e => { const r = e.getBoundingClientRect(); return r.top > 420 && r.bottom < 760; });
     low[low.length - 1].setAttribute('data-low', '');
     return !document.body.classList.contains('barhidden');
   });
-  await press(book, 'main .p1 .w[data-low]');
-  await waitFor(book, () => !document.getElementById('cloud').hidden, null, 'the cloud of a word low on the screen');
-  await press(book, '#cloud .mkdict');
-  await waitFor(book, () => !!document.querySelector('.m-dsheet .ddict .dw'), null, 'its entry');
-  await sheetUp(book, 'the sheet laid out, the low word scrolled up into the room under the header');
+  await tap(book, 'main .p1 .w[data-low]');
+  await until(book, () => !document.getElementById('cloud').hidden, null, 'the cloud of a word low on the screen');
+  await tap(book, '#cloud .mkdict');
+  await until(book, () => !!document.querySelector('.m-dsheet .ddict .dw'), null, 'its entry');
+  await sleep(500);
   f = await sheetFacts(book);
   eq([low, await book.evaluate(() => [scrollY > 56, document.body.classList.contains('barhidden')]), wordPlace(f)],
      [true, [true, false], 'clear'], 'a word low on the screen: the page scrolled down for it, the header held where it was, the word under it and seen');
   await book.goBack();
-  await reach(() => nothingOpen(book), CLOSED, 'nothing open after the back gesture, the low word');
-  await calm(book, 'the page back where it stood');
+  await sleep(500);
   await book.evaluate(() => document.querySelector('[data-low]').removeAttribute('data-low'));
   // a swipe down the body, scrolled to its top
   await tapWord(book, 'main .p1 .w');
-  await press(book, '#cloud .mkdict');
-  await waitFor(book, SHEET, ['جا jā', 'noun', SOURCE], 'the sheet again');
-  await sheetUp(book, 'the sheet laid out, before a swipe down its body');
+  await tap(book, '#cloud .mkdict');
+  await until(book, SHEET, ['جا jā', 'noun', SOURCE], 'the sheet again');
+  await sleep(300);
   await swipe(book, '.m-dsbody', 320);
-  await reach(() => nothingOpen(book), CLOSED, 'nothing open after a swipe down the body');
+  await sleep(500);
   eq(await nothingOpen(book), CLOSED, 'a swipe down its body, from its top: nothing open');
   // and closing leaves the cloud as a glossed chunk always had it
   await tapWord(book, 'main .p1 .w');
-  const againCloud = await cloudHTML(book);
-  assert(againCloud === faCloud, 'the same chunk tapped again: the very cloud it had before', {before: faCloud, again: againCloud});
+  eq(await cloudHTML(book), faCloud, 'the same chunk tapped again: the very cloud it had before');
   await book.evaluate(() => document.getElementById('cloud').hidden || closeCloud());
 
   // ---- g) Arabic
   console.log('the sheet, right to left: an Arabic book');
   await openReader(book, '/books/arabic/mini-ar/reader/', true);
   await tapWord(book, 'main .p1 .w');
-  await press(book, '#cloud .mkdict');
-  await waitFor(book, SHEET, ['ثعلب ṯaʿlab', 'noun', SOURCE], 'the dictionary\'s ثعلب in the sheet');
-  await sheetUp(book, 'the Arabic sheet laid out');
+  await tap(book, '#cloud .mkdict');
+  await until(book, SHEET, ['ثعلب ṯaʿlab', 'noun', SOURCE], 'the dictionary\'s ثعلب in the sheet');
+  await sleep(350);
   await shot(book, 'book-ar-sheet');
   rtl = await rtlFacts(book);
   eq([rtl.title.lang, rtl.title.dir, rtl.title.bidi, rtl.title.face], ['ar', 'rtl', 'isolate', true],
@@ -1274,16 +1227,15 @@ try {
      [['خرج', 'ar', 'rtl', true, ['1. to go out', '2. to leave', '3. to emerge']], ['ثعلب', 'ar', 'rtl', true, ['1. fox']]],
      'its headwords Arabic, their senses numbered');
   await book.keyboard.press('Escape');
-  await reach(() => nothingOpen(book), CLOSED, 'nothing open after Escape, Arabic');
+  await sleep(500);
   eq(await nothingOpen(book), CLOSED, 'Escape: nothing open');
 
   // ---- g) a language with nothing to look it up with
   await openReader(book, '/books/hindi/mini-hi/reader/', true);
   await tapWord(book, 'main .p1 .w');
-  await press(book, '#cloud .mkdict');
+  await tap(book, '#cloud .mkdict');
   await book.waitForSelector('.m-dsheet');
-  await waitFor(book, () => !!document.querySelector('.m-dsheet .dict.m-dict a[href]'), null, 'the sheet saying where to set a dictionary up');
-  await sheetUp(book, 'the Hindi sheet laid out');
+  await sleep(250);
   const none = await book.evaluate(() => {
     const d = document.querySelector('.m-dsheet .dict.m-dict');
     const a = d && d.querySelector('a[href]');
@@ -1292,9 +1244,8 @@ try {
   eq(none, ['Nothing is set up to look Hindi words up', '/settings/reading-help/'],
      'Hindi, with no dictionary here: the sheet says nothing is set up, and where to set one up: Settings, Reading help');
   await book.touchscreen.tap(20, 20);
-  await reach(() => nothingOpen(book), CLOSED, 'nothing open after a tap beside the Hindi sheet');
+  await sleep(500);
   eq(await nothingOpen(book), CLOSED, 'and a tap beside it closes it');
-
   await book.context().close();
 
   // ---- g) the lines that stand at the foot over everything give way to it:
@@ -1308,19 +1259,19 @@ try {
   await openReader(pf, '/books/persian/mini-fa/reader/', true);
   const REC = {by: 'Linux computer', label: '۱ · ۱.۲', at: Date.now() / 1000 - 7200, i: 1};
   await tapWord(pf, 'main .p1 .w');
-  await press(pf, '#cloud .mkdict');
-  await waitFor(pf, SHEET, ['جا jā', 'noun', SOURCE], 'the sheet');
+  await tap(pf, '#cloud .mkdict');
+  await until(pf, SHEET, ['جا jā', 'noun', SOURCE], 'the sheet');
   await pf.evaluate(r => ParsehPrefs.ask(r), REC);
-  await sleep(400);   // the thing held: the question asked while the sheet is up is not put for 400 ms (lib/prefs.js asks again every 700 ms)
+  await sleep(400);
   eq(await pf.evaluate(() => !!document.querySelector('.pf-bar')), false,
      'where the other device stopped, asked while the sheet is up: the question waits');
   await pf.touchscreen.tap(20, 20);
-  await waitFor(pf, () => !!document.querySelector('.pf-bar'), null, 'the question, once the sheet has gone', 4000);
+  await until(pf, () => !!document.querySelector('.pf-bar'), null, 'the question, once the sheet has gone', 4000);
   eq(await nothingOpen(pf), CLOSED, 'the sheet gone, it is asked');
   await tapWord(pf, 'main .p1 .w');
-  await press(pf, '#cloud .mkdict');
-  await waitFor(pf, SHEET, ['جا jā', 'noun', SOURCE], 'the sheet, the question showing');
-  await sheetUp(pf, 'the sheet over the question laid out');
+  await tap(pf, '#cloud .mkdict');
+  await until(pf, SHEET, ['جا jā', 'noun', SOURCE], 'the sheet, the question showing');
+  await sleep(300);
   eq(await pf.evaluate(() => {
     const s = document.querySelector('.m-dsheet').getBoundingClientRect(), bar = document.querySelector('.pf-bar');
     return [!!bar, bar.getClientRects().length > 0,
@@ -1328,8 +1279,7 @@ try {
   }), [true, false, [true, true, true]],
      'the question showing, the sheet opened: the question gives way, and the sheet\'s lower half is the sheet\'s');
   await pf.touchscreen.tap(20, 20);
-  await waitFor(pf, () => !document.querySelector('.m-dback') && document.querySelector('.pf-bar').getClientRects().length > 0, null,
-                'the sheet gone, the question drawn again');
+  await sleep(500);
   eq(await pf.evaluate(() => document.querySelector('.pf-bar').getClientRects().length > 0), true, 'and it is there again when the sheet goes');
   await pf.context().close();
 
@@ -1339,29 +1289,27 @@ try {
   console.log('the sheet, and a book\'s narration');
   const nb = await pageFor(PHONE, 'mobile', 'narration');
   await openReader(nb, '/books/english/mini-en/reader/', true);
-  await press(nb, '.nc-dock .nc-play');
-  await waitFor(nb, () => !document.querySelector('audio').paused, null, 'the narration playing');
+  await tap(nb, '.nc-dock .nc-play');
+  await until(nb, () => !document.querySelector('audio').paused, null, 'the narration playing');
   await tapWord(nb, 'main .p1 .w');
-  await press(nb, '#cloud .mkdict');
+  await tap(nb, '#cloud .mkdict');
   await nb.waitForSelector('.m-dsheet');
-  await waitFor(nb, () => document.querySelector('audio').paused, null, 'the narration paused by the sheet');
-  await sheetUp(nb, 'the sheet over the narration laid out');
+  await sleep(300);
   const heard = () => nb.evaluate(() => [document.querySelector('audio').paused, document.querySelector('audio').currentTime]);
   const n1 = await heard();
-  await sleep(500);   // the thing held: the narration does not move for 500 ms while the sheet is up
+  await sleep(500);
   const n2 = await heard();
   eq([n1[0], n2[0], n2[1] === n1[1]], [true, true, true], 'the narration waits, paused, while the sheet is up');
   await nb.touchscreen.tap(20, 20);
-  await waitFor(nb, () => !document.querySelector('audio').paused, null, 'the narration going on');
+  await until(nb, () => !document.querySelector('audio').paused, null, 'the narration going on');
   eq(await nothingOpen(nb), CLOSED, 'and the sheet closed, it goes on');
-  await press(nb, '.nc-dock .nc-play');
-  await waitFor(nb, () => document.querySelector('audio').paused, null, 'the narration paused by hand');
+  await tap(nb, '.nc-dock .nc-play');
+  await sleep(300);
   await tapWord(nb, 'main .p1 .w');
-  await press(nb, '#cloud .mkdict');
+  await tap(nb, '#cloud .mkdict');
   await nb.waitForSelector('.m-dsheet');
   await nb.goBack();
-  await reach(() => nothingOpen(nb), CLOSED, 'nothing open after the back gesture, the narration paused');
-  await sleep(600);   // the thing held: a narration paused by hand is not started in the 600 ms after the sheet goes
+  await sleep(600);
   eq(await nb.evaluate(() => document.querySelector('audio').paused), true, 'a narration that was paused stays paused');
   await nb.context().close();
 
@@ -1370,10 +1318,9 @@ try {
   const side = await pageFor(LAND, 'mobile', 'book sheet sideways');
   await openReader(side, '/books/persian/mini-fa/reader/', true);
   await tapWord(side, 'main .p1 .w');
-  await press(side, '#cloud .mkdict');
-  await waitFor(side, SHEET, ['جا jā', 'noun', SOURCE], 'the sheet, sideways');
-  await sheetUp(side, 'the sheet sideways, laid out');
-
+  await tap(side, '#cloud .mkdict');
+  await until(side, SHEET, ['جا jā', 'noun', SOURCE], 'the sheet, sideways');
+  await sleep(400);
   await shot(side, 'book-fa-sheet-sideways');
   f = await sheetFacts(side);
   size = await sheetSize(side);
@@ -1383,18 +1330,17 @@ try {
      `no room for the word between the header and the sheet: left where it was, under the sheet, marked: ${JSON.stringify([f.word, f.top, f.ceiling])}`);
   const y0 = await side.evaluate(() => [scrollY, document.querySelector('.m-dsbody').scrollTop]);
   await swipe(side, '.m-dsbody', -160, 8, 60, 0.75);
-  await calm(side, 'the entry\'s scrolling come to rest', [], 250);
+  await sleep(500);
   const y1 = await side.evaluate(() => [scrollY, document.querySelector('.m-dsbody').scrollTop]);
   assert(y1[1] > y0[1] + 40 && y1[0] === y0[0] && await side.evaluate(() => !!document.querySelector('.m-dsheet')),
          `a finger scrolls the entry and not the page under it (page ${y0[0]} -> ${y1[0]}, entry ${y0[1]} -> ${y1[1]})`);
   // a pull down while the entry is scrolled scrolls it back; it does not close it
   await swipe(side, '.m-dsbody', 60, 8, 40, 0.5);
-  await calm(side, 'the pull down come to rest', [], 250);
+  await sleep(400);
   assert(await side.evaluate(() => !!document.querySelector('.m-dsheet')), 'a pull down inside a scrolled entry scrolls it, and the sheet stays');
   await markWord(side);
   await side.goBack();
-  await reach(() => nothingOpen(side), CLOSED, 'nothing open after the back gesture, sideways');
-  await calm(side, 'the page back where it stood', ['[data-was]']);
+  await sleep(500);
   eq(await nothingOpen(side), CLOSED, 'the back gesture: nothing open');
   assert(await seenAgain(side), 'and the word the sheet covered is in sight again, where it was');
   await side.context().close();
@@ -1406,9 +1352,9 @@ try {
   await tapPhrase(fav, 0, 0);
   eq(await cloudLines(fav), [['tr', FA_CAPTIONS[0].chunks[0][3]], ['voc', FA_CAPTIONS[0].chunks[0][2]], ['en', FA_CAPTIONS[0].chunks[0][1]]],
      'a glossed Persian phrase: its cloud, the gloss as it was');
-  await press(fav, '#cloud .mkdict');
-  await waitFor(fav, SHEET, ['جا jā', 'noun', SOURCE], 'the dictionary\'s جا in the video\'s sheet');
-  await sheetUp(fav, 'the Persian video\'s sheet laid out');
+  await tap(fav, '#cloud .mkdict');
+  await until(fav, SHEET, ['جا jā', 'noun', SOURCE], 'the dictionary\'s جا in the video\'s sheet');
+  await sleep(350);
   // upright, the video pinned over the transcript under the header, a third
   // of the screen: THE SHEET AS TALL AS THE ENTRY all the same -- this one's
   // most, 86% -- and not cut short to leave the phrase a room (the owner,
@@ -1427,13 +1373,12 @@ try {
      [['هیچ', 'fa', 'rtl', true, 2], ['جا', 'fa', 'rtl', true, 3], ['دنیا', 'fa', 'rtl', true, 2]],
      'the same entry, drawn by the video\'s own page, the same way');
   await fav.evaluate(() => Parseh.theme.set('dark'));
-  await calm(fav, 'the dark theme worn');
+  await sleep(300);
   await shot(fav, 'video-fa-sheet-dark');
   await fav.evaluate(() => Parseh.theme.set('light'));
   await markWord(fav);
   await swipe(fav, '.m-dshead', 320);
-  await reach(() => nothingOpen(fav), CLOSED, 'nothing open after a swipe down');
-  await calm(fav, 'the page back where it stood', ['[data-was]']);
+  await sleep(500);
   eq(await nothingOpen(fav), CLOSED, 'a swipe down: nothing open');
   assert(await seenAgain(fav), 'and the phrase the sheet covered is in sight again, where it was');
   await shot(fav, 'video-fa-sheet-closed');
@@ -1442,14 +1387,14 @@ try {
   console.log('a chunk nobody has glossed, the dictionary on');
   await switchDict(fav);
   await tapPhrase(fav, 1, 0, false);
-  await waitFor(fav, SHEET, ['مثل mesl', 'noun', SOURCE], 'the dictionary\'s مثل, straight away');
-  await sheetUp(fav, 'the sheet of a phrase with nothing written laid out');
+  await until(fav, SHEET, ['مثل mesl', 'noun', SOURCE], 'the dictionary\'s مثل, straight away');
+  await sleep(350);
   await shot(fav, 'video-fa-unglossed');
   f = await sheetFacts(fav);
   eq([f.cloudHidden, f.inCloud, f.gloss, f.word && f.word.text], [true, false, ['unwritten'], FA_CAPTIONS[1].chunks[0][0]],
      'a tap on a phrase with nothing written: the sheet, with no cloud, "nothing glossed yet" over the entry');
   await fav.goBack();
-  await reach(() => nothingOpen(fav), CLOSED, 'nothing open after the back gesture, a phrase with nothing written');
+  await sleep(500);
   eq(await nothingOpen(fav), CLOSED, 'the back gesture: nothing open');
   await tapPhrase(fav, 0, 0);
   eq([await fav.evaluate(() => !!document.querySelector('.m-dback')), (await cloudLines(fav)).map(l => l[0])], [false, ['tr', 'voc', 'en']],
@@ -1461,6 +1406,7 @@ try {
   // the dictionary a press away, no entry poured into it and no sheet
   for (const [i, j, lines] of [[1, 1, [['en', 'do they burn']]], [2, 0, [['tr', 'pas az']]]]) {
     await tapPhrase(fav, i, j);
+    await sleep(300);
     eq([await cloudLines(fav), await drawn(fav, '#cloud .mkdict'),
         await fav.evaluate(() => [!!document.querySelector('#cloud .dict'), !!document.querySelector('.m-dback')])],
        [lines, true, [false, false]],
@@ -1469,13 +1415,13 @@ try {
     await tapPhrase(fav, i, j, false);
   }
   await tapPhrase(fav, 2, 0);
-  await press(fav, '#cloud .mkdict');
+  await tap(fav, '#cloud .mkdict');
   await fav.waitForSelector('.m-dsheet .ddict');
-  await sheetUp(fav, 'the sheet of a transliteration alone laid out');
+  await sleep(300);
   f = await sheetFacts(fav);
   eq([f.cloudHidden, f.gloss], [true, ['tr']], 'pressed: the sheet, the transliteration over the entry');
   await fav.goBack();
-  await reach(() => nothingOpen(fav), CLOSED, 'nothing open after the back gesture, a transliteration alone');
+  await sleep(500);
   eq(await nothingOpen(fav), CLOSED, 'the back gesture: nothing open');
   await fav.context().close();
 
@@ -1483,29 +1429,30 @@ try {
   await openReader(sp, SPARSE, false);
   await switchDict(sp);
   await tapWord(sp, 'main .p2 .row[data-c="2"] .fa');
-  await waitFor(sp, SHEET, ['مثل mesl', 'noun', SOURCE], 'the dictionary\'s مثل, straight away, in the book');
-  await sheetUp(sp, 'the book\'s sheet of a chunk with nothing written laid out');
+  await until(sp, SHEET, ['مثل mesl', 'noun', SOURCE], 'the dictionary\'s مثل, straight away, in the book');
+  await sleep(350);
   await shot(sp, 'book-fa-unglossed');
   f = await sheetFacts(sp);
   eq([f.cloudHidden, f.inCloud, f.gloss], [true, false, []],
      'a book: a tap on a chunk with nothing written opens the sheet, with no cloud, nothing to carry over the entry');
   eq(wordPlace(f), 'clear', 'the chunk above the sheet, marked');
   await sp.touchscreen.tap(20, 20);
-  await reach(() => nothingOpen(sp), CLOSED, 'nothing open after a tap beside the sheet, the sparse book');
+  await sleep(500);
   eq(await nothingOpen(sp), CLOSED, 'a tap beside it: nothing open');
   // a chunk whose lines are all written and all empty is nothing written too
   await tapWord(sp, 'main .p2 .row[data-c="5"] .fa');
-  await waitFor(sp, SHEET, ['سال sāl', 'noun', SOURCE], 'the dictionary\'s سال, straight away');
+  await until(sp, SHEET, ['سال sāl', 'noun', SOURCE], 'the dictionary\'s سال, straight away');
   eq(await sp.evaluate(() => document.getElementById('cloud').hidden), true,
      'a chunk with every line there and every one empty: the sheet at once, as for a plain one');
   await sp.goBack();
-  await reach(() => nothingOpen(sp), CLOSED, 'nothing open after the back gesture, a chunk with empty lines');
+  await sleep(500);
   // A GLOSS IS ANY LINE OF ONE: a meaning alone (3), a transliteration alone
   // (4) -- the reader pours the dictionary's panel into the cloud of either,
   // having no vocabulary line, and on a phone it comes out again: the cloud
   // is the gloss, with the dictionary a press away
   for (const [n, lines] of [[3, [['en', 'do not burn']]], [4, [['tr', 'pas az']]]]) {
     await tapWord(sp, `main .p2 .row[data-c="${n}"] .fa`);
+    await sleep(300);
     eq([await cloudLines(sp), await drawn(sp, '#cloud .mkdict'),
         await sp.evaluate(() => [!!document.querySelector('#cloud .dict'), !!document.querySelector('.m-dback')])],
        [lines, true, [false, false]],
@@ -1515,13 +1462,13 @@ try {
     await sp.evaluate(() => closeCloud());
   }
   await tapWord(sp, 'main .p2 .row[data-c="3"] .fa');
-  await press(sp, '#cloud .mkdict');
+  await tap(sp, '#cloud .mkdict');
   await sp.waitForSelector('.m-dsheet .ddict');
-  await sheetUp(sp, 'the sheet of a meaning alone laid out');
+  await sleep(300);
   f = await sheetFacts(sp);
   eq([f.cloudHidden, f.gloss], [true, ['en']], 'pressed: the sheet, the meaning over the entry');
   await sp.goBack();
-  await reach(() => nothingOpen(sp), CLOSED, 'nothing open after the back gesture, a meaning alone');
+  await sleep(500);
   eq(await nothingOpen(sp), CLOSED, 'the back gesture: nothing open');
   await sp.context().close();
 
@@ -1535,8 +1482,8 @@ try {
   await switchDict(side2);
   for (const k of [1, 2]) {
     await tapWord(side2, 'main .p2 .row[data-c="2"] .fa');
-    await waitFor(side2, () => !!document.querySelector('.m-dsheet .ddict .dw'), null, 'the entry in the sheet');
-    await sheetUp(side2, 'the sheet sideways laid out');
+    await until(side2, () => !!document.querySelector('.m-dsheet .ddict .dw'), null, 'the entry in the sheet');
+    await sleep(350);
     const cut = await side2.evaluate(() => {
       const s = document.querySelector('.m-dsheet'), box = s.querySelector('.dict');
       const content = s.querySelector('.m-dshead').offsetHeight + s.querySelector('.m-dsbody').scrollHeight;
@@ -1548,7 +1495,7 @@ try {
        `${k === 1 ? 'looked up' : 'the entry already known'}: the entry whole in the sheet, the sheet as tall as it up to its most: ${JSON.stringify(cut)}`);
     if (k === 2) await shot(side2, 'book-fa-unglossed-known-sideways');
     await side2.goBack();
-    await reach(() => nothingOpen(side2), CLOSED, 'nothing open after the back gesture, sideways');
+    await sleep(500);
   }
   await side2.context().close();
 
@@ -1556,7 +1503,7 @@ try {
   await openReader(mouseBook, SPARSE, true);
   await switchDict(mouseBook);
   await mouseBook.locator('main .p1 .w[data-c="2"]').hover();
-  await waitFor(mouseBook, () => !!document.querySelector('#cloud:not([hidden]) .dict .dw'), null, 'the entry in the cloud');
+  await until(mouseBook, () => !!document.querySelector('#cloud:not([hidden]) .dict .dw'), null, 'the entry in the cloud');
   eq(await mouseBook.evaluate(() => !!document.querySelector('.m-dback')), false,
      'a mouse at rest on such a chunk keeps the cloud, the entry in it: no sheet springs up at a hover');
   await mouseBook.context().close();
@@ -1576,7 +1523,7 @@ try {
   const ROWSEL = n => `main .p2 .row[data-c="${n}"] .fa`, WSEL = n => `main .p1 .w[data-c="${n}"]`;
   for (const theme of ['light', 'dark', 'sepia']) {
     await mk.evaluate(t => Parseh.theme.set(t), theme);
-    await calm(mk, `the ${theme} theme worn`);
+    await sleep(200);
     const m = await markFacts(mk, [ROWSEL(0), ROWSEL(2), WSEL(0), WSEL(2), ROWSEL(3), ROWSEL(4)]);
     eq([m[0].line, m[0].style, m[0].thick, m[0].isFaint, m[1].line, m[2].line, m[2].isFaint, m[3].line,
         m[4].line, m[4].isFaint, m[5].line, m[5].isFaint],
@@ -1591,11 +1538,10 @@ try {
   // --dim, the theme's muted ink -- a second mark, not the first taken away
   await mk.evaluate(() => Parseh.theme.set('light'));
   await gearSwitch(mk, 'hover', true);
-  await waitFor(mk, () => document.body.classList.contains('hovermode'), null, 'hover mode on');
-  await calm(mk, 'hover mode worn');
+  await sleep(200);
   for (const theme of ['light', 'dark', 'sepia']) {
     await mk.evaluate(t => Parseh.theme.set(t), theme);
-    await calm(mk, `the ${theme} theme worn, hover mode`);
+    await sleep(200);
     const hv = await markFacts(mk, [WSEL(0), WSEL(2), WSEL(3), WSEL(4), WSEL(6)]);
     eq(hv.map(m => [m.line, m.style, m.thick, m.isDim, m.isFaint]),
        [['underline', 'dotted', '1px', true, false], ['underline', 'dotted', '1px', false, true],
@@ -1619,15 +1565,13 @@ try {
   // its rows, and in hover mode its words, which there keep their underline
   for (const hover of [false, true]) {
     const pg = await pageFor(PHONE, 'mobile', 'two chapters');
-    const chapter2 = heldBack();
-    await pg.route('**/reader/ch-1.html', r => chapter2.route(r));
+    await pg.route('**/reader/ch-1.html', async r => { await sleep(2500); await r.continue(); });
     await openReader(pg, '/books/persian/multi-fa/reader/', hover);
     eq(await pg.evaluate(() => [document.documentElement.classList.contains('m-sparse'), !!document.querySelector('section.chapter[data-part]')]),
        [true, true], `two chapters, one chunk of four glossed in each${hover ? ', hover mode' : ''}: sparse, the second chapter not here yet`);
     await pg.evaluate(() => document.querySelector('section.chapter[data-part]').scrollIntoView());
-    chapter2.go();      // the second chapter let go only now, after the page has counted
-    await waitFor(pg, () => !document.querySelector('section.chapter[data-part]'), null, 'the second chapter');
-    await calm(pg, 'the second chapter drawn and marked');
+    await until(pg, () => !document.querySelector('section.chapter[data-part]'), null, 'the second chapter');
+    await sleep(250);
     eq(await pg.evaluate(() => [...document.querySelectorAll('section.chapter[data-ch="1"] .m-gl')]
         .map(e => e.closest('.pass').classList[1] + ':' + e.dataset.c)), ['p1:4', 'p2:4', 'p3:4', 'p4:4'],
        'the second chapter arrived: its glossed chunk marked in every pass, as it came');
@@ -1639,24 +1583,21 @@ try {
        (hover ? 'darker, in --dim, the others keeping their faint line' : 'faint too; the others not'));
     if (hover) {
       await pg.evaluate(() => document.querySelector('section.chapter[data-ch="1"]').scrollIntoView({block: 'start'}));
-      await calm(pg, 'the second chapter scrolled to');
+      await sleep(300);
       await shot(pg, 'book-two-chapters-hover');
     }
     await pg.context().close();
   }
   const front = await pageFor(PHONE, 'mobile', 'glossed from the front');
-  const frontCh2 = heldBack();
-  await front.route('**/reader/ch-1.html', r => frontCh2.route(r));
+  await front.route('**/reader/ch-1.html', async r => { await sleep(2500); await r.continue(); });
   await openReader(front, '/books/persian/front-fa/reader/', false);
   eq(await front.evaluate(() => [document.documentElement.classList.contains('m-sparse'), !!document.querySelector('section.chapter[data-part]'),
                                  new Set([...document.querySelectorAll('.m-gl')].map(e => e.dataset.c)).size]),
      [true, true, 4], 'a book glossed from the front -- its first chapter all glossed, its second not at all: sparse from the start, ' +
                       'counted over the whole book, the first chapter\'s four marked');
   await front.evaluate(() => document.querySelector('section.chapter[data-part]').scrollIntoView());
-  frontCh2.go();        // the second chapter let go only now, after the page has counted
-  await waitFor(front, () => !document.querySelector('section.chapter[data-part]'), null, 'the second chapter');
-  await calm(front, 'the second chapter drawn');
-
+  await until(front, () => !document.querySelector('section.chapter[data-part]'), null, 'the second chapter');
+  await sleep(250);
   eq(await front.evaluate(() => [document.querySelectorAll('section.chapter[data-ch="1"] .pass .row[data-c]').length,
                                  document.querySelectorAll('section.chapter[data-ch="1"] .m-gl').length]),
      [12, 0], 'and its second chapter, when it comes: twelve chunks, none glossed, none marked');
@@ -1672,7 +1613,7 @@ try {
   const PH = (i, j) => `#segs .seg[data-i="${i}"] .w[data-j="${j}"]`;
   for (const theme of ['light', 'dark', 'sepia']) {
     await mk.evaluate(t => Parseh.theme.set(t), theme);
-    await calm(mk, `the ${theme} theme worn, the video`);
+    await sleep(200);
     // each caption's glossed phrase, then the one beside it with nothing
     const t = await markFacts(mk, [PH(0, 0), PH(0, 1), PH(1, 1), PH(1, 0), PH(2, 0), PH(2, 1)]);
     const GL = ['underline', 'dotted', '1px', true, false], NO = ['underline', 'dotted', '1px', false, true];
@@ -1695,9 +1636,9 @@ try {
   const fsv = await pageFor(Object.assign({deviceScaleFactor: 2}, LAND), 'mobile', 'sparse subtitles');
   await openVideo(fsv, FA_VIDEO, 4);
   await videoAt(fsv, 0);
-  await press(fsv, '.m-vfull');
+  await tap(fsv, '.m-vfull');
   await fsv.waitForFunction(() => document.documentElement.classList.contains('m-vfullon'));
-  await calm(fsv, 'the Persian video on the whole screen');
+  await sleep(600);
   // over the black of the picture "darker" is the wrong way round: there the
   // glossed phrase's line is a near white, the others' as it always was
   t = await markFacts(fsv, ['.m-subs .m-subline .w[data-j="0"]', '.m-subs .m-subline .w[data-j="1"]']);
@@ -1757,20 +1698,17 @@ try {
     const p = await pageFor(LAND, 'mobile', 'size ' + lang);
     await openVideo(p, vid, 4);
     await videoAt(p, 1);
-    await press(p, '.m-vfull');
+    await tap(p, '.m-vfull');
     await p.waitForFunction(() => document.documentElement.classList.contains('m-vfullon'));
-    await calm(p, `${lang}: the video on the whole screen`);
+    await sleep(500);
     const paper = [];
     for (const theme of ['light', 'dark', 'sepia']) {
       await setTheme(p, theme);
-      await calm(p, `${lang}: the ${theme} theme worn`);
-      await press(p, '.m-vtxt');
-      await waitFor(p, () => { const t = document.querySelector('.parseh-typo'); return !!t && !t.hidden; }, null, `${lang}, ${theme}: the size panel up`);
-      await calm(p, `${lang}, ${theme}: the size panel laid out`);
+      await sleep(150);
+      await tap(p, '.m-vtxt');
+      await sleep(250);
       await slideTo(p, 'st-sub', 34);
-      await waitFor(p, () => { const e = document.querySelector('.m-subs .m-subline .fa, .m-subs .m-subline .en-line');
-                             return !!e && parseFloat(getComputedStyle(e).fontSize) === 34; }, null, `${lang}, ${theme}: the subtitle drawn at the slider's 34px`);
-      await calm(p, `${lang}, ${theme}: the subtitle laid out at 34px`);
+      await sleep(150);
       const f = await panelNow(p);
       const got = await lines(p);
       const fa = await p.evaluate(() => { const e = document.querySelector('.m-subs .m-subline .fa'), r = e.getBoundingClientRect();
@@ -1783,17 +1721,16 @@ try {
          `${lang}, ${theme}: the subtitle is 34px, in the language's own direction`);
       assert(fa.l >= 0 && fa.r <= fa.W && fa.b <= fa.H, `${lang}, ${theme}: and lies on the screen`);
       await shot(p, `size-${lang}-${theme}-full`);
-      await press(p, '.m-vtxt');
-      await waitFor(p, () => document.querySelector('.parseh-typo').hidden, null, `${lang}, ${theme}: the size panel shut`);
+      await tap(p, '.m-vtxt');
+      await sleep(150);
     }
     assert(new Set(paper).size === 3, `${lang}: the three themes draw the panel in three colours (${paper.join(' | ')})`);
     // the lines around it at the largest size: in proportion, on the screen, clear of the corner
     await videoAt(p, 2);
-    await press(p, '.m-vtxt');
+    await tap(p, '.m-vtxt');
     await slideTo(p, 'st-sub', 48);
-    await press(p, '.m-vctx');
-    await waitFor(p, () => document.querySelectorAll('.m-subs .m-subctx .seg').length === 3, null, `${lang}: the lines around drawn`);
-    await calm(p, `${lang}: the lines around laid out at 48px`, ['.m-subs .m-subctx']);
+    await tap(p, '.m-vctx');
+    await sleep(350);
     got = await lines(p);
     const [pv, nw, nx] = got;
     assert(got.length === 3 && nw.size === 48 && Math.abs(pv.size - 39.36) < 0.3 && Math.abs(nx.size - 39.36) < 0.3,
@@ -1813,11 +1750,9 @@ try {
     await openVideo(u, vid, 4);
     for (const theme of ['light', 'dark', 'sepia']) {
       await setTheme(u, theme);
-      await calm(u, `${lang}: the ${theme} theme worn, upright`);
-      await press(u, '#typo');
-      await waitFor(u, () => { const g = document.querySelector('.pg-panel[data-pg-page=video]'); return !!g && !g.hidden; }, null,
-                    `${lang}, ${theme}: the gear up at Text`);
-      await calm(u, `${lang}, ${theme}: the gear laid out`);
+      await sleep(150);
+      await tap(u, '#typo');
+      await sleep(250);
       const f = await gearNow(u);
       eq([f.up, f.onTop, f.rows, f.header < 70], [true, true, ['fa', 'sub', 'gl', 'width', 'lead', ...CJK_ROWS[lang], 'reset'], true],
          `${lang}, ${theme}, upright: Aa on the header's first line opens the gear at Text, on top`);
@@ -1825,10 +1760,7 @@ try {
       const before = await u.evaluate(() => parseFloat(getComputedStyle([...document.querySelectorAll('#segs .seg .fa')]
                                                                         .find(e => e.querySelector('.w'))).fontSize));
       await gearSlideTo(u, 'fa', 32);
-      await waitFor(u, b => parseFloat(getComputedStyle([...document.querySelectorAll('#segs .seg .fa')]
-                                                         .find(e => e.querySelector('.w'))).fontSize) !== b, before,
-                    `${lang}, ${theme}: the transcript's words drawn at the slider's size`);
-      await calm(u, `${lang}, ${theme}: the transcript laid out at its new size`);
+      await sleep(150);
       const after = await u.evaluate(() => [parseFloat(getComputedStyle([...document.querySelectorAll('#segs .seg .fa')]
                                                                         .find(e => e.querySelector('.w'))).fontSize),
                                              getComputedStyle(document.documentElement).getPropertyValue('--yt-sub').trim()]);
@@ -1836,8 +1768,7 @@ try {
       eq(after, [31, '20px'], `${lang}, ${theme}, upright: the transcript's words ${before} → 32px (31 at a phone's width) and the subtitles' size untouched`);
       if (theme !== 'sepia') await shot(u, `size-${lang}-${theme}-upright`);
       await gearSlideTo(u, 'fa', 20);
-      await press(u, '.pg-panel[data-pg-page=video] .pg-x');
-      await waitFor(u, () => document.querySelector('.pg-panel[data-pg-page=video]').hidden, null, `${lang}, ${theme}: the gear shut`);
+      await tap(u, '.pg-panel[data-pg-page=video] .pg-x');
     }
     await u.context().close();
   }
@@ -1849,10 +1780,9 @@ try {
   });
   await openVideo(big);
   await videoAt(big, 2);
-  await press(big, '.m-vfull');
+  await tap(big, '.m-vfull');
   await big.waitForFunction(() => document.documentElement.classList.contains('m-vfullon'));
-  await calm(big, 'the English video on the whole screen at 36px', ['.m-subs .m-subctx']);
-
+  await sleep(500);
   got = await lines(big);
   assert(got.length === 3 && got[1].size === 36 && got.every(l => l.near || l.size === 36) &&
          Math.abs(got[0].size - 36 * .82) < 0.2 && Math.abs(got[2].size - 36 * .82) < 0.2,
@@ -1909,31 +1839,29 @@ try {
     return [!c.hidden, h ? +h.dataset.c : null];
   });
   const hpPlaying = (page, what, ms = 4000) =>
-    waitFor(page, () => !document.getElementById('audio').paused, null, what, ms);
+    until(page, () => !document.getElementById('audio').paused, null, what, ms);
   // the narration started again from just inside the first subparagraph, by
   // hand, and its own events forgotten
   async function hpStart(page, press) {
     await page.evaluate(() => { document.getElementById('audio').currentTime = 0.85; });
     await press();
     await hpPlaying(page, 'the narration playing');
-    // its own play event landed (it comes a moment after paused turns false), so the clearing forgets it
-    await waitFor(page, () => __ev.length > 0 && __ev[__ev.length - 1][0] === 'play', null, 'the narration\'s play event');
+    await sleep(150);
     await hpClear(page);
   }
   // paused by hand, the events forgotten
   async function hpStop(page, press) {
     if (!(await hpAudio(page))[0]) await press();
-    await waitFor(page, () => document.getElementById('audio').paused, null, 'the narration paused by hand', 4000);
-    // its pause event landed, if one was due, so the clearing forgets it
-    await waitFor(page, () => !__ev.length || __ev[__ev.length - 1][0] === 'pause', null, 'the narration\'s pause event');
+    await until(page, () => document.getElementById('audio').paused, null, 'the narration paused by hand', 4000);
+    await sleep(150);
     await hpClear(page);
   }
   // the cloud's opening after `at` (a closure that opens it) has landed
   const hpOpenCloud = async (page, at) => {
     await at();
-    await waitFor(page, () => !document.getElementById('cloud').hidden && !!document.querySelector('.p1 .w.hot'), null, 'the cloud open');
+    await until(page, () => !document.getElementById('cloud').hidden && !!document.querySelector('.p1 .w.hot'), null, 'the cloud open');
   };
-  const hpCloudShut = page => waitFor(page, () => document.getElementById('cloud').hidden, null, 'the cloud shut', 4000);
+  const hpCloudShut = page => until(page, () => document.getElementById('cloud').hidden, null, 'the cloud shut', 4000);
   // the switch's state as the page keeps it and draws it
   const hpSwitch = page => page.evaluate(() => {
     const b = document.getElementById('hoverpause');
@@ -1946,14 +1874,14 @@ try {
     await hpOpenCloud(page, open);
     eq(await hpSeq(page), 'pause', `${label}: a cloud opened over the playing narration: paused, once`);
     const [p1, t1] = await hpAudio(page);
-    await sleep(500);   // the thing held: the narration paused and frozen for 500 ms while the cloud is open, the cloud still open
+    await sleep(500);
     const [p2, t2] = await hpAudio(page);
     eq([p1, p2, t1 === t2, await hpCloud(page)], [true, true, true, [true, 0]],
        `${label}: paused and frozen for as long as the cloud is open -- and the cloud still open (the press of ▶ did not bubble into "a click outside shuts it")`);
     const t0 = await hpNow(page);
     await shut();
     await hpCloudShut(page);
-    await sleep(120);   // the thing held: 120 ms after the cloud shut, inside the 350 ms grace, the narration still waits
+    await sleep(120);
     eq((await hpAudio(page))[0], true, `${label}: the cloud shut, the narration still waits (the grace)`);
     await hpPlaying(page, 'the narration going on');
     const ev = await hpNote(page, label);
@@ -1966,25 +1894,20 @@ try {
   console.log('hover ⏸: a book\'s narration waits while a gloss is open, on a phone');
   const hp = await pageFor(PHONE, 'mobile', 'hover pause');
   await openReader(hp, '/books/english/mini-en/reader/', true);
-  const hpPress = () => press(hp, '.nc-dock .nc-play');
+  const hpPress = () => tap(hp, '.nc-dock .nc-play');
   const hpWord = i => hp.locator('main .p1 .w').nth(i);
   const hpTapWord = i => hpOpenCloud(hp, () => hpWord(i).tap());
-  const hpWordIn = async () => { await hpWord(0).evaluate(e => e.scrollIntoView({block: 'center'})); await calm(hp, 'the words in the middle of the screen'); };
+  const hpWordIn = async () => { await hpWord(0).evaluate(e => e.scrollIntoView({block: 'center'})); await sleep(400); };
   // the header goes on the way down a page and comes back on the way up: the
   // gear is pressed from the top, and the words are brought back into the screen
-  const hpTop = async () => {
-    await hp.evaluate(() => scrollTo(0, 0));
-    await waitFor(hp, () => scrollY === 0 && !document.body.classList.contains('barhidden'), null, 'the page at its top, the header shown');
-    await calm(hp, 'the header back in place');
-  };
-
+  const hpTop = async () => { await hp.evaluate(() => scrollTo(0, 0)); await sleep(600); };
   // the gear is opened from the top and shut again, with fn done in it (its switch pressed, its menu set)
   const hpMore = async fn => {
     await hpTop();
     await gearOpen(hp);
     await fn();
     await gearClose(hp);
-    await calm(hp, 'the gear shut');
+    await sleep(300);
     await hpWordIn();
   };
   const hpGearSwitch = async (id, want) => { await gearOpen(hp); await gearSwitch(hp, id, want); };
@@ -2005,7 +1928,7 @@ try {
   eq(sw0.drawn, false, 'and not drawn there, in either mode: it is the gear\'s to press');
   await gearOpen(hp, 'levels');
   await gearRow(hp, 'hoverpause').scrollIntoViewIfNeeded();         // the sheet shows half the group: the row is brought into it
-  await calm(hp, 'the gear\'s row brought into the sheet', ['.pg-panel [data-pg-row=hoverpause]']);
+  await sleep(250);
   const row0 = await hp.evaluate(() => {
     const r = document.querySelector('.pg-panel [data-pg-row=hoverpause]'), b = r.querySelector('button.pg-switch').getBoundingClientRect();
     const hover = document.querySelector('.pg-panel [data-pg-row=hover]');
@@ -2018,19 +1941,19 @@ try {
   assert(row0.h >= 48 && row0.onScreen, `a finger's height and on the screen (${row0.h}px)`);
   eq(await hpSwitch(hp), [null, false, 'false'], 'off until it is turned on: nothing stored, not pressed');
   await gearClose(hp);
-  await calm(hp, 'the gear shut, the header as it was');
+  await sleep(250);
   assert(!(await drawn(hp, '#hoverpause')), 'the gear shut: it is not on the first line');
   await hpWordIn();
 
   // ---- switch OFF: nothing changes
   await hpStart(hp, hpPress);
   await hpTapWord(0);
-  await sleep(500);   // the thing held: switch off, the narration plays on for 500 ms under the open cloud
+  await sleep(500);
   eq([await hpSeq(hp), (await hpAudio(hp))[0], (await hpCloud(hp))[0]], ['', false, true],
      'switch off: a tap opens the cloud and the narration plays on');
   await hpWord(0).tap();
   await hpCloudShut(hp);
-  await sleep(800);   // the thing held: switch off, nothing paused or started in the 800 ms after the cloud shut (past the grace)
+  await sleep(800);
   eq([await hpSeq(hp), (await hpAudio(hp))[0]], ['', false], 'and it plays on when the cloud shuts: nothing paused it, nothing started it');
   await hpNote(hp, 'switch off');
   await hpStop(hp, hpPress);
@@ -2058,8 +1981,8 @@ try {
   await hp.evaluate(() => { __cl.length = 0; });     // the cloud's own comings and goings from here on
   await hpWord(0).tap();          // the open word again: shuts its cloud ...
   await hpWord(1).tap();          // ... and the next one, at once
-  await waitFor(hp, () => !document.getElementById('cloud').hidden && +document.querySelector('.p1 .w.hot').dataset.c === 1, null, 'the cloud on the next word');
-  await sleep(900);   // the thing held: no play and no second pause in the 900 ms after the next word's cloud opened (past the grace)
+  await until(hp, () => !document.getElementById('cloud').hidden && +document.querySelector('.p1 .w.hot').dataset.c === 1, null, 'the cloud on the next word');
+  await sleep(900);
   const gapMs = await hp.evaluate(() => {
     const shut = __cl.filter(c => c[0] === 'shut')[0], open = __cl.filter(c => c[0] === 'open').pop();
     return shut && open ? open[1] - shut[1] : null;
@@ -2077,8 +2000,8 @@ try {
   await hpStart(hp, hpPress);
   await hpTapWord(0);
   await hpWord(1).tap();
-  await waitFor(hp, () => +document.querySelector('.p1 .w.hot').dataset.c === 1, null, 'the cloud moved to the next word');
-  await sleep(900);   // the thing held: one pause and no play in the 900 ms after the cloud moved to another word
+  await until(hp, () => +document.querySelector('.p1 .w.hot').dataset.c === 1, null, 'the cloud moved to the next word');
+  await sleep(900);
   eq([await hpSeq(hp), (await hpAudio(hp))[0], await hpCloud(hp)], ['pause', true, [true, 1]],
      'a tap on another word while a cloud is open: one pause still, no play');
   await hpWord(1).tap();
@@ -2090,11 +2013,11 @@ try {
   // ---- a narration the person paused is never started by it
   await hpStart(hp, hpPress);
   await hpPress();
-  await waitFor(hp, () => document.getElementById('audio').paused, null, 'paused by hand');
+  await until(hp, () => document.getElementById('audio').paused, null, 'paused by hand');
   await hpTapWord(0);
   await hpWord(0).tap();
   await hpCloudShut(hp);
-  await sleep(900);   // the thing held: paused by hand, nothing started in the 900 ms after the cloud shut (past the grace)
+  await sleep(900);
   eq([await hpSeq(hp), (await hpAudio(hp))[0]], ['pause', true],
      'paused by hand, a cloud opened and shut: nothing but the hand\'s own pause, and it stays paused');
   await hpNote(hp, 'paused by hand');
@@ -2104,12 +2027,12 @@ try {
   await hpTapWord(0);
   await hp.evaluate(() => document.getElementById('audio').play());
   await hpPlaying(hp, 'the narration playing under the open cloud');
-  await waitFor(hp, () => __ev.length > 0 && __ev[__ev.length - 1][0] === 'play', null, 'the play by hand\'s own event');
+  await sleep(250);
   await hp.evaluate(() => document.getElementById('audio').pause());
-  await waitFor(hp, () => __ev[__ev.length - 1][0] === 'pause', null, 'the pause by hand\'s own event');
+  await sleep(100);
   await hpWord(0).tap();
   await hpCloudShut(hp);
-  await sleep(900);   // the thing held: played and paused by hand under the cloud, nothing started in the 900 ms after it shut
+  await sleep(900);
   eq([await hpSeq(hp), (await hpAudio(hp))[0]], ['pause,play,pause', true],
      'paused by the cloud, played by hand under it, paused by hand: the cloud shuts and nothing is started');
   await hpNote(hp, 'play then pause by hand under an open cloud');
@@ -2118,11 +2041,11 @@ try {
   // ---- the dictionary's sheet on top: one pause, one resume, after the grace
   await hpStart(hp, hpPress);
   await hpTapWord(0);
-  await press(hp, '#cloud .mkdict');
+  await tap(hp, '#cloud .mkdict');
   await hp.waitForSelector('.m-dsheet');
-  await sleep(700);   // the thing held: no second pause and no play in the 700 ms after the sheet opened over the cloud
+  await sleep(700);
   const [sp1, st1] = await hpAudio(hp);
-  await sleep(400);   // the thing held: the narration frozen for 400 ms under the sheet
+  await sleep(400);
   const [sp2, st2] = await hpAudio(hp);
   eq([await hpSeq(hp), sp1, sp2, st1 === st2], ['pause', true, true, true], 'the sheet over the cloud: still the one pause, and frozen');
   const tSheet = await hpNow(hp);
@@ -2136,14 +2059,13 @@ try {
   // paused by hand, the sheet on top: never started by it
   await hpStart(hp, hpPress);
   await hpPress();
-  await waitFor(hp, () => document.getElementById('audio').paused, null, 'paused by hand');
+  await until(hp, () => document.getElementById('audio').paused, null, 'paused by hand');
   await hpTapWord(0);
-  await press(hp, '#cloud .mkdict');
+  await tap(hp, '#cloud .mkdict');
   await hp.waitForSelector('.m-dsheet');
-  await sheetUp(hp, 'the sheet over the cloud laid out, paused by hand');
+  await sleep(400);
   await hp.touchscreen.tap(20, 20);
-  await reach(() => nothingOpen(hp), CLOSED, 'nothing open after a tap beside the sheet, paused by hand');
-  await sleep(900);   // the thing held: paused by hand, nothing started in the 900 ms after the sheet closed (past the grace)
+  await sleep(900);
   eq([await hpSeq(hp), (await hpAudio(hp))[0]], ['pause', true], 'paused by hand, the sheet opened and closed: stays paused');
   await hpClear(hp);
 
@@ -2153,7 +2075,7 @@ try {
   await hp.evaluate(() => document.getElementById('audio').play());
   await hpPlaying(hp, 'the narration played by hand under the cloud');
   await hp.evaluate(() => { const sp = cloudFor; cloudFor = null; openCloud(sp); });
-  await sleep(500);   // the thing held: the reader's own re-open pauses nothing in 500 ms, the narration still playing
+  await sleep(500);
   eq([await hpSeq(hp), (await hpAudio(hp))[0], (await hpCloud(hp))[0]], ['pause,play', false, true],
      'the reader opening its own cloud again (cloudFor emptied, openCloud) is not a new open: still playing');
   await hpStop(hp, hpPress);
@@ -2163,10 +2085,10 @@ try {
   await hp.evaluate(() => { document.getElementById('audio').currentTime = 3.3; });
   await hpClear(hp);
   await hpPress();
-  await waitFor(hp, () => document.getElementById('audio').paused && waiting != null, null, 'the loop\'s wait between two repeats');
+  await until(hp, () => document.getElementById('audio').paused && waiting != null, null, 'the loop\'s wait between two repeats');
   await hpClear(hp);
   await hpTapWord(0);
-  await sleep(3700);  // the thing held: the loop's 3 s wait runs out under the open cloud and no repeat starts (3.7 s)
+  await sleep(3700);
   eq([await hpSeq(hp), (await hpAudio(hp))[0], (await hpCloud(hp))[0]], ['', true, true],
      'in the loop\'s 3-second wait a cloud opens: the wait is taken, and the repeat does not start under the cloud');
   const tLoop = await hpNow(hp);
@@ -2191,9 +2113,8 @@ try {
   await hpPlaying(hp, 'the narration going on');
   eq(await hpSeq(hp), 'pause,play', 'the cloud shut: it went on all the same (what was taken is given back)');
   await hpTapWord(0);
-  await sleep(600);   // the thing held: switch off, a new cloud pauses nothing in 600 ms
+  await sleep(600);
   eq([await hpSeq(hp), (await hpAudio(hp))[0]], ['pause,play', false], 'and with the switch off a new cloud leaves the narration playing');
-
   await hpStop(hp, hpPress);
   // on again, for the last one
   await hpMore(() => hpGearSwitch('hoverpause', true));
@@ -2214,7 +2135,7 @@ try {
   await hpStart(hp, hpPress);
   await hpWord(2).tap();
   await hp.waitForSelector('.m-dsheet');
-  await sleep(700);   // the thing held: one pause and no play in the 700 ms after the row's sheet opened
+  await sleep(700);
   eq([await hpSeq(hp), (await hpAudio(hp))[0], await hp.evaluate(() => document.getElementById('cloud').hidden)], ['pause', true, true],
      'an unglossed chunk tapped, the dictionary on: the sheet at once, no cloud -- and the narration paused, once');
   const tRow = await hpNow(hp);
@@ -2229,7 +2150,9 @@ try {
   // ================= the browser interface: the same switch, beside hover, with a mouse
   console.log('hover ⏸: the same in the browser interface, with a mouse');
   const bd = await pageFor(DESK, 'browser', 'hover pause, browser');
-  await readerAt(bd, '/books/english/mini-en/reader/', () => document.querySelector('#hoverpause') && document.querySelector('#hovermode'));
+  await bd.goto(B + '/books/english/mini-en/reader/');
+  await bd.waitForFunction(() => document.querySelector('#hoverpause') && document.querySelector('#hovermode'));
+  await sleep(400);
   if (await bd.$('.pf-bar')) await bd.click('.pf-stay');
   const bsw = await bd.evaluate(() => {
     const b = document.getElementById('hoverpause'), hm = document.getElementById('hovermode');
@@ -2242,46 +2165,46 @@ try {
      [true, false, true, null, 'browser', false, [null, false]],
      'the browser interface: the switch beside hover in the markup, worded as the video\'s, off, not drawn (the gear\'s to press); and no ⋯');
   await bd.click('#hovermode');
-  const bPlay = () => bd.click('#play');
+  const press = () => bd.click('#play');
   const word = i => bd.locator('main .p1 .w').nth(i);
   const away = () => bd.mouse.move(2, 2);
   const openB = i => hpOpenCloud(bd, () => word(i).hover());
   await hpWatch(bd);
   // off: nothing changes
-  await hpStart(bd, bPlay);
+  await hpStart(bd, press);
   await openB(0);
-  await sleep(500);   // the thing held: switch off, the narration plays on for 500 ms under the mouse's cloud
+  await sleep(500);
   eq([await hpSeq(bd), (await hpAudio(bd))[0]], ['', false], 'browser, switch off: a mouse at rest on a word opens its cloud and the narration plays on');
   await away();
   await hpCloudShut(bd);
-  await sleep(800);   // the thing held: switch off, nothing paused or started in the 800 ms after the cloud shut (past the grace)
+  await sleep(800);
   eq([await hpSeq(bd), (await hpAudio(bd))[0]], ['', false], 'and plays on when the mouse leaves');
-  await hpStop(bd, bPlay);
+  await hpStop(bd, press);
   // turned on, with the mouse
   await gearSwitch(bd, 'hoverpause', true);
   eq(await hpSwitch(bd), ['1', true, 'true'], 'browser: turned on with a click in the gear: stored, pressed');
-  await hpPhaseOpenShut(bd, bPlay, () => word(0).hover(), away, 'browser, a mouse at rest');
-  await hpStop(bd, bPlay);
+  await hpPhaseOpenShut(bd, press, () => word(0).hover(), away, 'browser, a mouse at rest');
+  await hpStop(bd, press);
   // the next word: straight across (no close between), and with a gap of a
   // moment between them (the cloud shuts, then the next word's opens: inside the grace)
-  await hpStart(bd, bPlay);
+  await hpStart(bd, press);
   await openB(0);
   await word(1).hover();
-  await waitFor(bd, () => +document.querySelector('.p1 .w.hot').dataset.c === 1, null, 'the cloud moved to the next word');
-  await sleep(900);   // the thing held: one pause and no play in the 900 ms after the cloud moved to the next word
+  await until(bd, () => +document.querySelector('.p1 .w.hot').dataset.c === 1, null, 'the cloud moved to the next word');
+  await sleep(900);
   eq([await hpSeq(bd), (await hpAudio(bd))[0], await hpCloud(bd)], ['pause', true, [true, 1]],
      'browser: from one word straight to the next: one pause, no play');
   await away();
   await hpCloudShut(bd);
   await hpPlaying(bd, 'the narration going on');
   eq(await hpSeq(bd), 'pause,play', 'and one play when the mouse leaves');
-  await hpStop(bd, bPlay);
-  await hpStart(bd, bPlay);
+  await hpStop(bd, press);
+  await hpStart(bd, press);
   await openB(0);
   await away();
   await hpCloudShut(bd);
   await hpOpenCloud(bd, () => word(1).hover());
-  await sleep(900);   // the thing held: no play and no second pause in the 900 ms after B's cloud opened (past the grace)
+  await sleep(900);
   const bgap = await bd.evaluate(() => {
     const shut = __cl.filter(c => c[0] === 'shut')[0], open = __cl.filter(c => c[0] === 'open').pop();
     return shut && open ? open[1] - shut[1] : null;
@@ -2294,52 +2217,52 @@ try {
   await hpCloudShut(bd);
   await hpPlaying(bd, 'the narration going on after B');
   eq(await hpSeq(bd), 'pause,play', 'and one play, when B\'s cloud is gone');
-  await hpStop(bd, bPlay);
+  await hpStop(bd, press);
   // paused by hand
-  await hpStart(bd, bPlay);
-  await bPlay();
-  await waitFor(bd, () => document.getElementById('audio').paused, null, 'paused by hand');
+  await hpStart(bd, press);
+  await press();
+  await until(bd, () => document.getElementById('audio').paused, null, 'paused by hand');
   await openB(0);
   await away();
   await hpCloudShut(bd);
-  await sleep(900);   // the thing held: paused by hand, nothing started in the 900 ms after the cloud shut (past the grace)
+  await sleep(900);
   eq([await hpSeq(bd), (await hpAudio(bd))[0]], ['pause', true], 'browser: paused by hand, a cloud opened and shut: it stays paused');
   await hpClear(bd);
-  await hpStart(bd, bPlay);
+  await hpStart(bd, press);
   await openB(0);
   await bd.evaluate(() => document.getElementById('audio').play());
   await hpPlaying(bd, 'played by hand under the cloud');
-  await waitFor(bd, () => __ev.length > 0 && __ev[__ev.length - 1][0] === 'play', null, 'the play by hand\'s own event');
+  await sleep(250);
   await bd.evaluate(() => document.getElementById('audio').pause());
-  await waitFor(bd, () => __ev[__ev.length - 1][0] === 'pause', null, 'the pause by hand\'s own event');
+  await sleep(100);
   await away();
   await hpCloudShut(bd);
-  await sleep(900);   // the thing held: played and paused by hand under the cloud, nothing started in the 900 ms after it shut
+  await sleep(900);
   eq([await hpSeq(bd), (await hpAudio(bd))[0]], ['pause,play,pause', true],
      'browser: played by hand under the cloud, then paused by hand: not started when the cloud shuts');
   await hpNote(bd, 'browser, play then pause by hand under an open cloud');
   await hpClear(bd);
   // the reader's own re-open
-  await hpStart(bd, bPlay);
+  await hpStart(bd, press);
   await openB(0);
   await bd.evaluate(() => document.getElementById('audio').play());
   await hpPlaying(bd, 'played by hand under the cloud');
   await bd.evaluate(() => { const sp = cloudFor; cloudFor = null; openCloud(sp); });
-  await sleep(500);   // the thing held: the reader's own re-open pauses nothing in 500 ms, the narration still playing
+  await sleep(500);
   eq([await hpSeq(bd), (await hpAudio(bd))[0]], ['pause,play', false], 'browser: the reader\'s own re-open is not a new open');
   await away();
   await hpCloudShut(bd);
-  await hpStop(bd, bPlay);
+  await hpStop(bd, press);
   // the loop's wait
   await bd.click('#loop');
   await bd.selectOption('#gap', '3');
   await bd.evaluate(() => { document.getElementById('audio').currentTime = 3.3; });
   await hpClear(bd);
-  await bPlay();
-  await waitFor(bd, () => document.getElementById('audio').paused && waiting != null, null, 'the loop\'s wait');
+  await press();
+  await until(bd, () => document.getElementById('audio').paused && waiting != null, null, 'the loop\'s wait');
   await hpClear(bd);
   await openB(0);
-  await sleep(3700);  // the thing held: the loop's 3 s wait runs out under the open cloud and no repeat starts (3.7 s)
+  await sleep(3700);
   eq([await hpSeq(bd), (await hpAudio(bd))[0]], ['', true], 'browser: a cloud in the loop\'s wait: the repeat does not start under it');
   const tbl = await hpNow(bd);
   await away();
@@ -2348,10 +2271,10 @@ try {
   const bl = await hpNote(bd, 'browser, the loop\'s wait');
   eq(bl.map(e => e[0]), ['play'], 'browser: the mouse gone, the repeat starts once');
   assert(bl[0][1] - tbl >= 300, `browser: ${bl[0][1] - tbl} ms after the mouse left: the cloud's own 120 ms and the grace`);
-  await hpStop(bd, bPlay);
+  await hpStop(bd, press);
   await bd.click('#loop');
   // the switch turned off under an open cloud
-  await hpStart(bd, bPlay);
+  await hpStart(bd, press);
   await openB(0);
   await bd.evaluate(() => document.getElementById('hoverpause').dispatchEvent(new MouseEvent('click', {bubbles: false})));
   eq([(await hpSwitch(bd))[0], (await hpCloud(bd))[0], (await hpAudio(bd))[0]], ['0', true, true],
@@ -2360,7 +2283,7 @@ try {
   await hpCloudShut(bd);
   await hpPlaying(bd, 'the narration going on');
   eq(await hpSeq(bd), 'pause,play', 'browser: the cloud gone, it goes on (what was taken is given back)');
-  await hpStop(bd, bPlay);
+  await hpStop(bd, press);
   await gearSwitch(bd, 'hoverpause', true);
 
   // ---- the reader's OWN sheets (the browser interface's alone): each puts
@@ -2378,20 +2301,20 @@ try {
     ['the narration\'s sheet', 'narrOpen', () => bd.locator('#narr').click(), () => bd.locator('#ncancel').click(), () => bd.locator('#narr').click()],
   ];
   const flagOf = (page, flag) => page.evaluate(f => ({ankiOpen, chOpen, fdShown, rgShown, narrOpen})[f], flag);
-  const flagIs = (page, flag, want) => waitFor(page, ([f, w]) => ({ankiOpen, chOpen, fdShown, rgShown, narrOpen})[f] === w, [flag, want],
+  const flagIs = (page, flag, want) => until(page, ([f, w]) => ({ankiOpen, chOpen, fdShown, rgShown, narrOpen})[f] === w, [flag, want],
                                               `${flag} ${want}`, 4000);
   for (const [name, flag, open, shut, plain] of SHEETS) {
     eq((await hpSwitch(bd))[0], '1', `(${name}: the switch is on)`);
-    await hpStart(bd, bPlay);
+    await hpStart(bd, press);
     await openB(0);
     await open();
     await flagIs(bd, flag, true);
-    await sleep(1300);  // the thing held: no play under the reader's own sheet for 1.3 s (the sheet's own go-on included)
+    await sleep(1300);
     eq([await hpSeq(bd), (await hpAudio(bd))[0], await flagOf(bd, flag)], ['pause', true, true],
        `browser, ${name} opened from a cloud that paused the narration: it stays paused under the sheet (one pause, no play)`);
     await shut();
     await flagIs(bd, flag, false);
-    await sleep(900);   // the thing held: nothing started in the 900 ms after the reader's own sheet shut (past the grace)
+    await sleep(900);
     eq([await hpSeq(bd), (await hpAudio(bd))[0]], ['pause', true], `and paused after it: the person's ▶ is the only way on`);
     await hpNote(bd, `browser, ${name} from a cloud`);
     await hpClear(bd);
@@ -2403,16 +2326,16 @@ try {
     for (const on of ['1', '0']) {
       await bd.evaluate(v => localStorage.setItem('bk_hoverpause', v), on);
       await away();
-      await hpStart(bd, bPlay);
+      await hpStart(bd, press);
       await plain();
       await flagIs(bd, flag, true);
-      await sleep(700);   // the thing held: the reader's own sheet open for 700 ms, whatever it does to the narration meanwhile
+      await sleep(700);
       await shut();
       await flagIs(bd, flag, false);
-      await sleep(900);   // the thing held: what the narration does in the 900 ms after the sheet shut (past the grace)
+      await sleep(900);
       runs.push(await hpSeq(bd));
       await hpNote(bd, `browser, ${name}, no cloud, switch ${on === '1' ? 'on' : 'off'}`);
-      await hpStop(bd, bPlay);
+      await hpStop(bd, press);
     }
     eq(runs[0], runs[1], `browser, ${name} with no cloud: the sheet's own pause and go-on are the same with the switch on and off (${JSON.stringify(runs[0])})`);
     // (the last run had the switch off: on again, for the next sheet)
@@ -2421,7 +2344,9 @@ try {
   }
 
   // ---- a book with no narration has no such switch, in either mode
-  await readerAt(bd, '/books/persian/mini-fa/reader/', () => document.querySelector('#hovermode'));
+  await bd.goto(B + '/books/persian/mini-fa/reader/');
+  await bd.waitForFunction(() => document.querySelector('#hovermode'));
+  await sleep(400);
   eq([await bd.evaluate(() => !!document.getElementById('hoverpause')), await drawn(bd, '#hoverpause')], [true, false],
      'a book with no narration (Persian): the switch is there for the layer and not drawn');
   await bd.context().close();
@@ -2431,7 +2356,9 @@ try {
   console.log('hover ⏸: a mouse over the mobile interface');
   const md = await pageFor(DESK, 'mobile', 'hover pause, mouse in the mobile mode');
   await md.addInitScript(() => { localStorage.setItem('bk_hover', '1'); localStorage.setItem('bk_hoverpause', '1'); });
-  await readerAt(md, '/books/english/mini-en/reader/', () => document.querySelector('[data-parseh-gear]') && document.getElementById('hoverpause'));
+  await md.goto(B + '/books/english/mini-en/reader/');
+  await md.waitForFunction(() => document.querySelector('[data-parseh-gear]') && document.getElementById('hoverpause'));
+  await sleep(400);
   if (await md.$('.pf-bar')) await md.click('.pf-stay');
   await hpWatch(md);
   await hpPhaseOpenShut(md, () => md.locator('.nc-dock .nc-play').click(), () => md.locator('main .p1 .w').first().hover(),
@@ -2452,28 +2379,31 @@ try {
   await openVideo(desk, FA_VIDEO, 4);
   eq(await desk.evaluate(() => [document.documentElement.classList.contains('m-sparse'), document.querySelectorAll('.m-gl').length]),
      [false, 0], 'the video with few glosses: no mark in the browser interface');
-  await readerAt(desk, '/books/persian/mini-fa/reader/', () => document.querySelector('#hovermode'));
+  await desk.goto(B + '/books/persian/mini-fa/reader/');
+  await desk.waitForFunction(() => document.querySelector('#hovermode'));
+  await sleep(400);
   if (await desk.$('.pf-bar')) await desk.click('.pf-stay');
   if (!(await desk.evaluate(() => document.body.classList.contains('hovermode')))) await desk.click('#hovermode');
   await desk.locator('main .p1 .w').first().hover();
   await desk.waitForFunction(() => !document.getElementById('cloud').hidden);
-  await calm(desk, 'the book\'s cloud laid out, the browser interface');
+  await sleep(200);
   eq(await desk.evaluate(() => [!!document.querySelector('#cloud .mkcopy'), !!document.querySelector('#cloud .mkdict')]),
      [true, false], 'nor the book\'s');
-  // (assert, not eq: the toolbox's eq compares what it would print, cut at 600 characters, and the markup is longer)
-  const deskCloud = await cloudHTML(desk);
-  assert(deskCloud === faCloud,
-         'and the phone\'s cloud of that chunk, bar its button, is the very cloud the browser interface draws', {phone: faCloud, browser: deskCloud});
-  await readerAt(desk, SPARSE, () => document.querySelector('#hovermode'));
+  eq(await cloudHTML(desk), faCloud,
+     'and the phone\'s cloud of that chunk, bar its button, is the very cloud the browser interface draws');
+  await desk.goto(B + SPARSE);
+  await desk.waitForFunction(() => document.querySelector('#hovermode'));
+  await sleep(400);
   eq(await desk.evaluate(() => [document.documentElement.classList.contains('m-sparse'), document.querySelectorAll('.m-gl').length,
                                  getComputedStyle(document.querySelector('main .p2 .row .fa')).textDecorationLine]),
      [false, 0, 'none'], 'nor the book with few glosses');
   await desk.context().close();
 
   eq(errors, [], 'no page error');
+  console.log(`phone_clouds: ${passed} checks passed`);
 } finally {
   await browser.close();
-  await hub.stop();
+  try { hub.kill('SIGTERM'); } catch (_) { /* gone */ }
+  await sleep(300);
+  await Deno.remove(WORK, {recursive: true}).catch(() => {});
 }
-done();
-

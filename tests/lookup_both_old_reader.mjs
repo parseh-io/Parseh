@@ -1,5 +1,4 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// Needs: dict:fa
 // "WHAT THE OTHER LOOKUP FINDS" IN A BOOK BUILT BEFORE IT, WITHOUT A REBUILD (lib/lookupboth.js, loaded from Parseh at
 // view time; the coordinator's order of 12-26, as tests/dictlink_old_reader.mjs for the link).  The fixture book's
 // reader is built by a0.8.6's own tex2html (git archive of the tag), then served by this tree; a word of its dictionary
@@ -7,20 +6,24 @@
 // it must say what the other lookup finds.  A reader built by this tree has it exactly once too (its own dictFill's).
 //     CHROME_BIN=… PARSEH_PYTHON=… CLOUD_DATA=<dir with dict/> deno run --allow-all tests/lookup_both_old_reader.mjs
 import { chromium } from 'npm:playwright-core@1.52.0';
-import { check, done, helper, skip, still, until } from './lib/check.mjs';
-import { startServer } from './lib/server.mjs';
 
 const ROOT = await Deno.realPath(new URL('..', import.meta.url));
 Deno.chdir(ROOT);
 const PY = Deno.env.get('PARSEH_PYTHON') || 'python3';
-const NEED = ['fa'];
-const holds = d => NEED.every(c => { try { return Deno.statSync(`${d}/dict/${c}.db`).isFile; } catch (_e) { return false; } });
-const DATA = Deno.env.get('CLOUD_DATA') || (holds(ROOT) ? ROOT : '');
+const DATA = Deno.env.get('CLOUD_DATA') || '/home/bruno/.cache/parseh-a087-core';
 const SHOTS = Deno.env.get('SHOTS') || '';
 const OLD_TAG = Deno.env.get('OLD_TAG') || 'a0.8.6';
-const ok = (c, m, d) => check(!!c, m, d || undefined);
-if (!DATA) skip(`no dictionaries here (${NEED.map(c => 'dict/' + c + '.db').join(', ')}: the full set-up's), and CLOUD_DATA unset`);
-const run = async (cmd, args) => (await helper(`${cmd} ${args[0]}`, cmd, args)).out;
+const td = new TextDecoder(), sleep = ms => new Promise(r => setTimeout(r, ms));
+let passed = 0, failed = 0;
+const ok = (c, m, d) => { if (c) passed++; else failed++; console.log(`${c ? 'ok  ' : 'FAIL'} ${m}${c || !d ? '' : '  ' + d}`); };
+try { Deno.statSync(DATA + '/dict'); } catch (_e) {
+  console.log(`skipped: no dictionaries at ${DATA}/dict`); console.log('COUNTS ' + JSON.stringify({passed: 0, failed: 0, skipped: 1})); Deno.exit(77);
+}
+const run = async (cmd, args, opt = {}) => {
+  const o = await new Deno.Command(cmd, {args, stdout: 'piped', stderr: 'piped', ...opt}).output();
+  if (!o.success) throw Error(`${cmd} ${args.join(' ').slice(0, 80)}: ${td.decode(o.stderr)}`);
+  return td.decode(o.stdout);
+};
 const TMP = await Deno.makeTempDir({prefix: 'parseh-lookupboth-old-'});
 // a0.8.6's builder, from the tag
 const OLD = TMP + '/old';
@@ -44,8 +47,11 @@ climb = os.path.relpath(repo, str(b / 'reader')).replace(os.sep, '/') + '/'
 for page in (b / 'reader').glob('*.html'):
     page.write_text(page.read_text(encoding='utf-8').replace(climb, '/'), encoding='utf-8')
 `, MADE.book_dir, which === 'old' ? OLD : ROOT]);
-const hub = await startServer({harness: 'tests/glossjob_harness.py', args: ['serve', TMP + '/tree', '{port}', '--data', DATA, '--dict-only'], stdout: 'null'});
-const B = hub.base;
+const l = Deno.listen({hostname: '127.0.0.1', port: 0}); const port = l.addr.port; l.close();
+const hub = new Deno.Command(PY, {args: ['tests/glossjob_harness.py', 'serve', TMP + '/tree', String(port), '--data', DATA, '--dict-only'],
+                                  stdout: 'null', stderr: 'null'}).spawn();
+const B = `http://127.0.0.1:${port}`;
+for (let i = 0; i < 300; i++) { try { await (await fetch(B + '/')).text(); break; } catch (_e) { await sleep(300); } }
 const br = await chromium.launch({executablePath: Deno.env.get('CHROME_BIN'), headless: true});
 const errs = [], away = [];
 async function theme(p, t) {
@@ -77,11 +83,9 @@ try {
       await x.scrollIntoViewIfNeeded();
       if (phone) await x.tap(); else await x.hover();
       await p.waitForSelector('#cloud .ddict .dw, .m-dsheet .ddict .dw', {timeout: 30000}).catch(() => {});
-      const count = () => p.evaluate(() => [...document.querySelectorAll('#cloud .ddict .lkb-ask, .m-dsheet .ddict .lkb-ask')]
+      await sleep(1200);
+      const asks = await p.evaluate(() => [...document.querySelectorAll('#cloud .ddict .lkb-ask, .m-dsheet .ddict .lkb-ask')]
         .filter(e => e.getClientRects().length).length);
-      await until(count, `${tag}: the control drawn`, {ms: 10000}).catch(() => 0);   // none is the check's red
-      // THE THING HELD: once, and no second one 1.2 s later (a reader of this tree draws its own, Parseh's layer another)
-      const asks = await still(count, `${tag}: the control's number`, {quiet: 1200});
       ok(asks === 1, `${tag}: "What the other lookup finds" once under the panel's answer (${asks})`);
       if (asks) {
         const b = p.locator('#cloud .ddict .lkb-ask, .m-dsheet .ddict .lkb-ask').first();
@@ -99,7 +103,10 @@ try {
   ok(!away.length, 'nothing asked off the computer', away.join(' | '));
 } finally {
   await br.close();
-  await hub.stop();
+  try { hub.kill('SIGTERM'); } catch (_e) {}
+  await hub.status;
   await Deno.remove(TMP, {recursive: true}).catch(() => {});
 }
-done();
+console.log(`\nlookup_both_old_reader: ${passed} checks passed${failed ? ', ' + failed + ' FAILED' : ''}`);
+console.log('COUNTS ' + JSON.stringify({passed, failed, skipped: 0}));
+Deno.exit(failed ? 1 : 0);
