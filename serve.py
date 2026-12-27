@@ -8605,6 +8605,7 @@ class Handler(SimpleHTTPRequestHandler):
                 st = glossreview.state(surface, where)
                 got = glossreview.select(surface, where, share, count, part)
                 st.update(chunks=len(got["chunks"]), glossed=got["glossed"], doubtful=got["doubtful"],
+                          marked=got["marked"],
                           tokens=got["tokens"], part=glossreview.part_said(surface, part),
                           **glossreview.line_said(surface, where, part=part))
                 return self.send_json(st)
