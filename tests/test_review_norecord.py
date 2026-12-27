@@ -53,7 +53,22 @@ class LineSaid(unittest.TestCase):
             got = glossreview.line_said("book", self.d)
             sel = glossreview.select("book", self.d, count=10)
         self.assertEqual(sel["doubtful"], 0)
-        self.assertEqual(got, {"recorded": 0, "pair_joint": True, "pair_doubt": False, "pair_key": "fa-en"})
+        self.assertEqual(got, {"recorded": 0, "own": 3, "pair_joint": True, "pair_doubt": False, "pair_key": "fa-en"})
+
+    def test_glosses_parseh_did_not_write_are_said_so(self):
+        # a video an AI assistant glossed was told its meanings came from the dictionaries alone (the Android app, 12-27)
+        with self.rows(True):
+            self.assertEqual(glossreview.line_said("book", self.d)["own"], 0, "no record at all")
+            self.write([None, None])
+            u, c = self.chunks[0]
+            path = os.path.join(self.d, glossjob.RECORD)
+            doc = json.load(open(path, encoding="utf-8"))
+            doc["chunks"]["%s#%s" % (u["key"], c["j"])]["en"] = "a line somebody wrote over it"
+            with open(path, "w", encoding="utf-8") as f:
+                json.dump(doc, f)
+            self.assertEqual(glossreview.line_said("book", self.d)["own"], 1)
+        with open(os.path.join(ROOT, "lib", "glossreview.js"), encoding="utf-8") as f:
+            self.assertIn("if (!st.own) {", f.read())
 
     def test_a_pair_kept_on_the_old_line_by_measure(self):
         self.write([None, None])

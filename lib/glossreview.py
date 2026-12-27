@@ -255,7 +255,7 @@ def _store_units(c, gloss, pairs):
             if isinstance(ch.get("reviewed"), dict):
                 en["reviewed"] = ch["reviewed"]
             recs["%s#%d" % (h, j)] = {"fa": ch.get("fa") or "", "en": vals["en"], "evidence": {"en": en},
-                                      "words": list(ch.get("words_kept") or ())}
+                                      "words": list(ch.get("words_kept") or ()), "by": rec.get("by") or "parseh"}
         if chunks:
             out.append({"key": h, "address": {"h": h}, "chunks": chunks, "s": s, "translation": rec.get("translation"),
                         "sentence": L.word_sep.join(x["fa"] for x in chunks)})
@@ -354,17 +354,19 @@ def _live(us, recs):
 def line_said(surface, where, us=None, recs=None, part=None):
     """WHY NOTHING MAY BE MARKED (a0.8.7): the old line records no doubt, so where a text was glossed on it the review
     has nothing to read and the quiet mark nothing to draw -> {"recorded": the chunks whose doubt the joint line kept,
+    "own": the chunks whose gloss, as it stands, Parseh itself wrote (0: an AI assistant or a person did),
     "pair_doubt": its row has the old line record what it knows (glossing.OLD_DOUBT: then a text with nothing recorded was
     not glossed by Parseh, or before that), "pair_joint": the pair's row has the joint line at all (lib/glosspairs.json; a pair kept on the old line by measure
     has not), "pair_key": "<code>-<gloss>", the id of its card in Settings -> Reading help}."""
     if us is None:
         us, recs, _names = units(surface, where, part)
-    n = 0
+    n = own = 0
     for u in us:
         for ch in u["chunks"]:
             if not ch.get("inside", True):
                 continue
             rec = recs.get("%s#%s" % (u["key"], ch["j"]))
+            own += bool(rec and _belongs(rec, ch) and rec.get("by", "parseh") == "parseh")
             doubt = (((rec or {}).get("evidence") or {}).get("en") or {}).get("doubt")
             if isinstance(doubt, dict) and (doubt.get("joint") == "whole" or isinstance(doubt.get("old"), dict)):
                 n += 1
@@ -375,7 +377,7 @@ def line_said(surface, where, us=None, recs=None, part=None):
         joint, old = bool(row.get("joint")), bool(row.get("doubt"))
     except Exception:                   # noqa: BLE001  no answer: said as a pair kept on the old line
         joint = old = False
-    return {"recorded": n, "pair_joint": joint, "pair_doubt": old, "pair_key": "%s-%s" % (code, gloss)}
+    return {"recorded": n, "own": own, "pair_joint": joint, "pair_doubt": old, "pair_key": "%s-%s" % (code, gloss)}
 
 
 def _budget(glossed, doubtful, share=None, count=None):
