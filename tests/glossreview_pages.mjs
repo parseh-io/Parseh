@@ -151,8 +151,12 @@ try {
   const there = await page.locator('.pr-box button').allTextContents();
   assert(there.includes('Take the answers in') && !there.some(t => /Take back|Remove this|Open the folder/.test(t)),
          'book: a let-in browser is offered no Take back, no Remove, no Open: ' + there.join(' | '));
-  const left = await page.evaluate(() => { const n = __backs.length; if (n) __backs[n - 1](); return [n, __backs.length, !!document.querySelector('.pr-box')]; });
-  assert(JSON.stringify(left) === '[1,0,false]', 'book: the app\'s Back closes the dialog and leaves nothing behind: ' + JSON.stringify(left));
+  // the bridge asks the newest handler and takes off one that took the Back (lib/appbridge.js onBack)
+  const backed = await page.evaluate(() => { const n = __backs.length, took = n && __backs.pop()(); return [n, took, !!document.querySelector('.pr-box')]; });
+  assert(JSON.stringify(backed) === '[1,true,false]', 'book: the app\'s Back closes the dialog: ' + JSON.stringify(backed));
+  await page.click('#rgn'); await page.click('#rgreview');
+  await page.click('.pr-box button:has-text("Close")');
+  assert(await page.evaluate(() => __backs.length) === 0, 'book: closed by its own button, the dialog leaves no Back behind');
   await page.unroute('**/__review/state');
   await page.evaluate(() => { delete window.ParsehPage; document.documentElement.style.removeProperty('--app-inset-top'); });
   await page.click('#rgn'); await page.click('#rgreview');
