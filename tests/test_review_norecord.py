@@ -53,7 +53,7 @@ class LineSaid(unittest.TestCase):
             got = glossreview.line_said("book", self.d)
             sel = glossreview.select("book", self.d, count=10)
         self.assertEqual(sel["doubtful"], 0)
-        self.assertEqual(got, {"recorded": 0, "pair_joint": True, "pair_key": "fa-en"})
+        self.assertEqual(got, {"recorded": 0, "pair_joint": True, "pair_doubt": False, "pair_key": "fa-en"})
 
     def test_a_pair_kept_on_the_old_line_by_measure(self):
         self.write([None, None])
@@ -67,6 +67,32 @@ class LineSaid(unittest.TestCase):
         self.write([D.doubt(strength=0.95), D.doubt(silent=True), None])
         with self.rows(True):
             self.assertEqual(glossreview.line_said("book", self.d)["recorded"], 2)
+
+    def test_a_pair_kept_on_the_old_line_records_what_that_line_knows(self):
+        import glossdoubt
+        kinds = glossing._pair_rows()["en-it"]["doubt"]
+        self.assertEqual({p for p, r in glossing._pair_rows().items() if r and not r["joint"] and not r.get("doubt")}, set())
+        self.assertLessEqual(set(kinds), set(glossing.OLD_DOUBT))
+        words = [{"lemma": "fond"}, {"lemma": "xyz", "unread": True}]
+
+        def stored(en_from, why, weak=False, mine=(0, 1), tl=""):
+            return glossing.doubt_stored(glossing._old_doubt(kinds, words, mine, en_from, {"why": why}, weak, tl), mine)
+        sure = stored("span", {})
+        refused = stored("composed", {"much shorter": 1, "nothing of the chunk found": 1}, mine=(0,))
+        unfound = stored("composed", {"nothing of the chunk found": 2}, tl="Era affezionato.")
+        thin = stored("span", {}, weak=True)
+        self.assertEqual(sure, {"dv": 1, "old": {"refused": False, "unfound": False, "left": [], "thin": False}})
+        self.assertEqual((unfound["old"]["left"], unfound["tl"]), (["xyz"], {"translator": "Era affezionato."}))
+        said = lambda d: glossdoubt.reasons(d, None)
+        S = glossdoubt.SAY
+        self.assertEqual([said(d) for d in (sure, refused, unfound, thin)],
+                         [[], [S["refused"]], [S["unfound"], S["left"]], []])
+        self.write([sure, refused, unfound, thin])
+        with mock.patch.object(glossing, "_pair_rows", lambda: {"fa-en": {"joint": False, "doubt": kinds}}):
+            got = glossreview.line_said("book", self.d)
+            sel = glossreview.select("book", self.d, count=10)
+        self.assertEqual((got["recorded"], got["pair_doubt"]), (4, True))
+        self.assertEqual([[k for k, _w in c["why"]] for c in sel["chunks"]], [["unfound", "left"], ["refused"], ["thin"]])
 
     def test_the_dialog_says_which(self):
         with open(os.path.join(ROOT, "lib", "glossreview.js"), encoding="utf-8") as f:

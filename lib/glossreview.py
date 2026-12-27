@@ -83,10 +83,11 @@ SAY_MORE = {
     "disagree": "the two translations give it different words",
     "cut": "a word group is cut across chunks here",
     "own": "its line comes from the dictionary alone, no translation gave it",
+    "thin": "its words' meanings were chosen on little evidence",
     "written": "a meaning comes from Parseh's written entries, not from a dictionary",
 }
 WEIGHT = {"phrase": 20.0, "refuse": 4.0, "silent": 3.0, "unexpressed": 3.0, "weak": 2.0, "disagree": 1.5, "cut": 1.0, "own": 1.0,
-          "written": 0.5}
+          "written": 0.5, "left": 4.0, "refused": 3.0, "unfound": 3.0, "thin": 1.0}
 
 
 class Refused(ValueError):
@@ -262,6 +263,8 @@ def reasons(doubt, cut):
         return []
     back = {v: k for k, v in glossdoubt.SAY.items()}
     out = [(back[w], w) for w in glossdoubt.reasons(doubt, cut)]
+    if isinstance(doubt.get("old"), dict) and doubt["old"].get("thin"):
+        out.append(("thin", SAY_MORE["thin"]))
     if doubt.get("joint") != "whole":
         return out
     share = doubt.get("share") if isinstance(doubt.get("share"), dict) else {}
@@ -323,7 +326,8 @@ def candidates(surface, where, us=None, recs=None):
 def line_said(surface, where, us=None, recs=None, part=None):
     """WHY NOTHING MAY BE MARKED (a0.8.7): the old line records no doubt, so where a text was glossed on it the review
     has nothing to read and the quiet mark nothing to draw -> {"recorded": the chunks whose doubt the joint line kept,
-    "pair_joint": the pair's row has the joint line at all (lib/glosspairs.json; a pair kept on the old line by measure
+    "pair_doubt": its row has the old line record what it knows (glossing.OLD_DOUBT: then a text with nothing recorded was
+    not glossed by Parseh, or before that), "pair_joint": the pair's row has the joint line at all (lib/glosspairs.json; a pair kept on the old line by measure
     has not), "pair_key": "<code>-<gloss>", the id of its card in Settings -> Reading help}."""
     if us is None:
         us, recs, _names = units(surface, where, part)
@@ -334,15 +338,16 @@ def line_said(surface, where, us=None, recs=None, part=None):
                 continue
             rec = recs.get("%s#%s" % (u["key"], ch["j"]))
             doubt = (((rec or {}).get("evidence") or {}).get("en") or {}).get("doubt")
-            if isinstance(doubt, dict) and doubt.get("joint") == "whole":
+            if isinstance(doubt, dict) and (doubt.get("joint") == "whole" or isinstance(doubt.get("old"), dict)):
                 n += 1
     code, gloss, _variety = language(surface, where)
     try:
         import glossing
-        joint = bool((glossing._pair_rows().get("%s-%s" % (code, gloss)) or {}).get("joint"))
+        row = glossing._pair_rows().get("%s-%s" % (code, gloss)) or {}
+        joint, old = bool(row.get("joint")), bool(row.get("doubt"))
     except Exception:                   # noqa: BLE001  no answer: said as a pair kept on the old line
-        joint = False
-    return {"recorded": n, "pair_joint": joint, "pair_key": "%s-%s" % (code, gloss)}
+        joint = old = False
+    return {"recorded": n, "pair_joint": joint, "pair_doubt": old, "pair_key": "%s-%s" % (code, gloss)}
 
 
 def _budget(glossed, doubtful, share=None, count=None):
