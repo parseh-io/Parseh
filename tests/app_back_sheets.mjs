@@ -5,11 +5,12 @@ import { startServer } from './lib/server.mjs';
 // Run: CHROME_BIN=/path/to/chrome PARSEH_PYTHON=/path/to/python3 deno run --allow-all tests/app_back_sheets.mjs
 //      UIREAD_ROOT=<another tree> runs the same checks against that tree's pages.
 //
-// FAULTS FOUND IN THE REAL ANDROID APP (a0.8.7), on the server in the app mode (tests/glossjob_harness.py --app):
+// THREE FAULTS FOUND IN THE REAL ANDROID APP (a0.8.7), on the server in the app mode (tests/glossjob_harness.py --app):
 //  A) the app's Back (ParsehPage.onBack) closes a sheet that pushed a history entry -- the ⚙ sheet by its steps, the
 //     dictionary's, "for later" -- and leaves the page only when none is open: after a ✕, at once after a ✕, twice fast,
 //     after a reload with the sheet open
 //  B) the panel of a job sent to a computer leaves the activity pill clear, and its buttons are a finger's
+//  C) "Get a dictionary for this language" in the ⚙ is a link to this device's own page
 const ROOT = Deno.env.get('UIREAD_ROOT') || await Deno.realPath(new URL('..', import.meta.url));
 const PY = Deno.env.get('PARSEH_PYTHON') || 'python3', KEY = 'glossjob-test-key-0123456789abcdefghij';
 const F = ROOT + '/tests/fixtures/', BOOK = '/books/persian/names-fa/reader/';
@@ -41,6 +42,8 @@ await Promise.all([
     await p.click('.dk-bar-gear'); await until(async () => await gear(p) === 1, 'the ⚙ sheet is open');
     await p.locator('.pg-panel').getByText(/^Looking a word up$/).filter({visible: true}).first().click();
     await onPage(p, () => /:1$/.test((history.state || {}).parsehGear || ''), null, 'a theme is on stage');
+    const link = await p.evaluate(() => { const a = [...document.querySelectorAll('.pg-panel a')].find(x => /Get a dictionary/.test(x.textContent)); return a && [a.getAttribute('href'), a.getClientRects().length > 0]; });
+    eq(link, ['/m/settings/reading/', true], 'C: "Get a dictionary for this language" is a link to this device\'s own page');
     await back(p); await onPage(p, () => /:0$/.test((history.state || {}).parsehGear || ''), null, 'Back from a theme: the index');
     check(at(p) === BOOK && await gear(p) === 1, 'and the sheet is still open, on the book');
     await back(p); await until(async () => await gear(p) === 0, 'Back from the index: the sheet is closed');
