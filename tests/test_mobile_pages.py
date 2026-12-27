@@ -337,8 +337,9 @@ class RegistryTests(unittest.TestCase):
         self.assertIn("window.addEventListener('keydown'", js)
         self.assertIn("e.key === 'e' || e.key === 'E'", js)
         # each refusal asks the mode first, and so does the dictionary's
-        # button, which is the mobile mode's alone
-        self.assertEqual(js.count('if (!mobile()'), 3, 'each refusal asks the mode first')
+        # button, which is the mobile mode's alone, and the tap that opens the
+        # cloud of a chunk nobody glossed with the dictionary switched off (a0.8.7)
+        self.assertEqual(js.count('if (!mobile()'), 4, 'each refusal asks the mode first')
         # nothing of the reader's own is rewritten: the layer only adds
         # elements it made itself -- into the header's first row (the groups'
         # lines and the Browser | Mobile switch), the dictionary's button into
@@ -356,7 +357,12 @@ class RegistryTests(unittest.TestCase):
         receivers = re.findall(r'(\w+)\.(?:appendChild|insertBefore|replaceWith|replaceChildren|remove)\(', js)
         # (a0.5.0: the ⋯ menu, its group lines and the Browser | Mobile switch left this file for the
         # gear -- lib/gear-reader.js -- so what was put into the header for them, `sw`, is gone)
-        self.assertEqual(set(receivers) - {'classList'}, {'row', 'none', 'box', 'auto'})
+        # (a0.8.7: the cloud of a chunk nobody glossed gets one line of the layer's own, "nothing glossed here yet",
+        # and in the app the link lib/appbridge.js took out of the reader's words is put back, once each)
+        self.assertEqual(set(receivers) - {'classList'}, {'row', 'none', 'box', 'auto', 'cloud'})
+        self.assertEqual(re.findall(r"\bcloud\.(?:appendChild|insertBefore|replaceWith|replaceChildren|remove)\(.*", js),
+                         ["cloud.insertBefore(el('div', 'm-unwritten', 'nothing glossed here yet'), row);"])
+        self.assertEqual(js.count('.replaceChild('), 1)
         # (the other row.insertBefore is the dictionary's button, in the CLOUD's
         # row of buttons; this one is the header's)
         hp = js[js.index('/* ---- pause on touch: hover'):js.index('/* ---- a book with few glosses')]
