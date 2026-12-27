@@ -83,10 +83,9 @@ SAY_MORE = {
     "disagree": "the two translations give it different words",
     "cut": "a word group is cut across chunks here",
     "own": "its line comes from the dictionary alone, no translation gave it",
-    "thin": "its words' meanings were chosen on little evidence",
     "written": "a meaning comes from Parseh's written entries, not from a dictionary",
 }
-WEIGHT = {"phrase": 20.0, "refuse": 4.0, "silent": 3.0, "unexpressed": 3.0, "weak": 2.0, "disagree": 1.5, "cut": 1.0, "own": 1.0,
+WEIGHT = {"phrase": 30.0, "refuse": 4.0, "silent": 3.0, "unexpressed": 3.0, "weak": 2.0, "disagree": 1.5, "cut": 1.0, "own": 1.0,
           "written": 0.5, "left": 4.0, "refused": 3.0, "unfound": 3.0, "thin": 1.0}
 
 
@@ -262,9 +261,7 @@ def reasons(doubt, cut):
     if not isinstance(doubt, dict):
         return []
     back = {v: k for k, v in glossdoubt.SAY.items()}
-    out = [(back[w], w) for w in glossdoubt.reasons(doubt, cut)]
-    if isinstance(doubt.get("old"), dict) and doubt["old"].get("thin"):
-        out.append(("thin", SAY_MORE["thin"]))
+    out = [(back[w], w) for w in glossdoubt.reasons(doubt, cut, page=False)]
     if doubt.get("joint") != "whole":
         return out
     share = doubt.get("share") if isinstance(doubt.get("share"), dict) else {}

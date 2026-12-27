@@ -53,7 +53,7 @@ again.
 | `joint` | true: the joint line, where the translators are there |
 | `similar` | true: the sentence model has its say in the choice |
 | `translators` | how many installed translators the joint line needs; absent means 2 |
-| `doubt` | for a pair kept on the old line by measure: what that line records of a chunk's doubt, of `glossing.OLD_DOUBT` (`refused`, `unfound`, `left`, `thin`); absent: nothing is recorded |
+| `doubt` | for a pair kept on the old line by measure: what that line records of a chunk's doubt, of `glossing.OLD_DOUBT` (`refused`, `unfound`, `left`, `thin`), each true (marked on the page too) or false (it ranks the review only); absent: nothing is recorded |
 | `why`, `measured` | for a person; no code reads them, a test does (part 4) |
 
 ```json

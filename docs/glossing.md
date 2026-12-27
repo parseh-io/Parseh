@@ -1854,7 +1854,10 @@ nor the item sent without its full stop plainly better, so nothing ships for it.
 en-ja, en-zh, en-it). No translator gives a strength there, so the record holds only what the line knows once it is
 final: `old: {"refused", "unfound", "left", "thin"}`: the translation's words for the chunk did not pass the span's
 rules; none were found for it; the words left out of the line because nothing here reads them; meanings chosen on
-little evidence. It has no `joint`. The first three are marked on the page, the fourth only ranks the review. None is a
+little evidence. It has no `joint`. Each kind named ranks the review; on the page only
+a kind the row sets true, one seen on at most about a fifth of the chunks (84 chunks, 2026-12-27: `refused` 23 to 38 %, so
+in the review only; `unfound` 6 to 19 %, but 38 % in en-zh; `left` never; `thin` 6 to 19 %, 38 % in en-zh, kept off so that
+two kinds do not add up). The record keeps the choice (`page`), so a changed row acts on what is glossed after it. None is a
 measured chance of being wrong, and no gloss moves. The sentence's translation is kept once, on its first chunk (`tl`).
 A joint pair with too few translators here still records nothing: its page says which part is missing.
 
