@@ -2355,7 +2355,7 @@ _IN_RESOLVER = threading.local()
 def _by_resolver(c, raw, w, L):
     """ONE WORD THROUGH THE NEW LOOKUP (a0.8.7, the owner's ruling of 12-26): where resolve.panel_new says a page's
     answer takes it, the word is brought to its entries of this dictionary by lib/resolve.py (find, the engine source
-    alone), in its order, each hit drawn as ever (_hits_for: by the word as written where that names the entry, so its
+    alone), in the order of its steps, each hit drawn as ever (_hits_for: by the word as written where that names the entry, so its
     form's note stays, else by the entry's headword).  None: the established reading below, untouched -- always for
     the glossing engine and the builder, for a variety, for a language with no new lookup data, and inside the
     resolver's own look-ups (its spoken step asks look_up: never twice through here)."""
@@ -2389,6 +2389,17 @@ def _by_resolver(c, raw, w, L):
                 seen.add(h["entry"])
                 hits.append(h)
     hits.sort(key=lambda h: ids.index(h["entry"]))
+    # the corpus's count (_by_use, after this) orders what the new lookup reached by one step (onu: o before on, two
+    # form rows) and never lifts a later step's entry over an earlier one's (گفتن, the word itself, before گفته): the
+    # step leads the hit's own tier, which was measured against whatever form drew the hit
+    step, n, last = {}, -1, None
+    for cd in cands:
+        now = ((cd.get("how") or [{}])[0] or {}).get("step")
+        if cd.get("id") not in step:
+            n, last = n + (n < 0 or now != last), now
+            step[cd.get("id")] = n
+    for h in hits:
+        h["_tier"] = 100 * step[h["entry"]] + h.get("_tier", 0)
     how = (cands[0].get("how") or [{}])[0] if cands else {}
     via = "" if not how or how.get("step") == "as-written" else (how.get("detail") or how.get("step") or "")
     return [{"word": raw, "hits": hits, "via": via, "tried": [w], "kind": "", "_rule": None}]
