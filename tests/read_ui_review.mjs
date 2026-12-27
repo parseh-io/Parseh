@@ -13,6 +13,7 @@ import { startServer } from './lib/server.mjs';
 //  c) the review dialog: a number typed chooses its own way; a part can be had, said where none is picked
 //  e) the app, a paired computer that can gloss (--partner): "gloss a stretch" a row of the ⚙ and the bar one line; the
 //     same stretch never sent twice; the player's panel clear of the captions, upright and sideways
+//  f) the ⚙ where only the written entries are there: its words name them, not a dictionary
 //  d) with real dictionaries (READUI_DATA, a folder holding dict/; skipped without): the written entries in the
 //     reader's and the player's chunk editor and in the app's "Look it up"; the panel over the page's first line
 const ROOT = Deno.env.get('UIREAD_ROOT') || await Deno.realPath(new URL('..', import.meta.url));
@@ -150,7 +151,23 @@ async function appJob(kind, w, h) {
   await shot(p, `app-${w}-${kind}`);
   await p.context().close();
 }
-await Promise.all([part('the book in the app', async () => { await appJob('book', 390); await appJob('book', 844, 390); }),
+// f) the ⚙ of a book whose language has the written entries and no dictionary: it says so, and never "the dictionary"
+async function writtenOnly() {
+  const p = await open(P.base, BOOK + '/reader/', {w: 390, app: true});
+  await p.route('**/__lookup', r => r.fulfill({json: {ok: true, help: true, available: false, corpus_available: false}}));
+  await p.reload(); await onPage(p, () => !document.querySelector('#dictmode').hidden && !!document.querySelector('.dk-bar-gear'), null, 'written only: the switch is there');
+  const said = async () => { const e = await p.locator('.pg-panel').textContent(); return [/written entries off/.test(e), /no dictionary(?! is installed)/.test(e)]; };
+  await p.evaluate(() => { if (DICT.on) document.querySelector('#dictmode').click(); });
+  await p.click('.dk-bar-gear'); await onPage(p, () => !!document.querySelector('.pg-panel [data-pg-row=dictmode]'), null, 'written only: the gear');
+  eq(await said(), [true, false], 'written only, off: the summary says the written entries are off, not "no dictionary"');
+  const help = await p.evaluate(() => document.querySelector('.pg-panel [data-pg-row=dictmode]').textContent);
+  has(help, 'the written entries (AI model) for this language. No dictionary is installed for it.', 'written only: the switch says what it looks in');
+  check(!help.includes('the dictionary installed for this language'), 'and never "the dictionary installed for this language"');
+  await p.evaluate(() => { DICT.words = true; showHelp(); document.querySelector('#dictmode').click(); document.querySelector('#dictmode').click(); });
+  await onPage(p, () => /in the dictionary installed for this language\./.test(document.querySelector('.pg-panel [data-pg-row=dictmode]').textContent), null, 'with a dictionary, its words are as they were');
+  await p.context().close();
+}
+await Promise.all([part('the written entries alone', writtenOnly), part('the book in the app', async () => { await appJob('book', 390); await appJob('book', 844, 390); }),
                    part('the video in the app', async () => { await appJob('video', 390); for (const [w, h] of [[844, 390], [820, 1180], [1180, 820]]) await appJob('video', w, h); })]);
 {
   const all = Object.values(JSON.parse(await Deno.readTextFile(P.tree + '/config/sync/jobs.json').catch(() => '{"asked":{}}')).asked).map(j => `${j.unit} ${j.args.first}-${j.args.last}`).sort();
