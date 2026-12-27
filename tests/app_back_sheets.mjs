@@ -104,11 +104,12 @@ await Promise.all([
     await p.context().close();
   })),
   part('A3', async () => {
-    const q = await open(BOOK, true, {'**/__glossdoubt': {ok: true, chunks: {0: {why: ['two dictionaries disagree']}}, pending: 0, credits: []}});
+    const q = await open(BOOK, true, {'**/__glossdoubt': {ok: true, chunks: {0: {why: ['two dictionaries disagree about the meaning of this word, and the translation has neither of the two meanings']}}, pending: 0, credits: []}});
     const why = q.locator('.row[data-c="0"] .pz-doubtwhy'); await why.waitFor();
     const r = await why.evaluate(b => { b.scrollIntoView({block: 'center'}); const c = b.getBoundingClientRect(), x = c.left + c.width / 2, y = c.top + c.height / 2; const on = d => document.elementFromPoint(x, y + d) === b; return on(-21) && on(21); });
     check(r, 'the "why?" beside a doubtful gloss takes a finger, 44px high');
-    await why.tap(); const line = q.locator('.row[data-c="0"] .pz-doubtline'); await line.waitFor();
+    const at = () => why.evaluate(b => { const g = b.parentElement.getBoundingClientRect(); return [Math.round(g.left), Math.round(g.right)]; }), was = await at();
+    await why.tap(); const line = q.locator('.row[data-c="0"] .pz-doubtline'); await line.waitFor(); eq(await at(), was, 'and the gloss stays where it was, beside its chunk');
     check(/two dictionaries disagree/.test(await line.textContent()), 'and says the reason');
     await q.context().close();
   }),
@@ -124,21 +125,34 @@ await Promise.all([
     const covered = () => p.evaluate(s => { const pill = document.querySelector('#parseh-activity .pa-pill').getBoundingClientRect(), pj = document.querySelector('.pj-panel'), bar = document.querySelector('.dk-bar').getBoundingClientRect(),
         box = document.querySelector(s).getBoundingClientRect(), hit = (a, b) => a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom;
       return {pill: hit(pill, box), bar: hit(pill, bar), panel: !!pj && hit(pj.getBoundingClientRect(), box), tall: box.height > 200}; }, sel);
+    await p.evaluate(() => ParsehPage.setInsets({top: 30, bottom: 24}));
     const none = {pill: false, bar: false, panel: false, tall: true};
     await until(async () => JSON.stringify(await covered()) === JSON.stringify(none), k + ': the pill is over neither the sheet nor the bar');
     await p.route('**/x-job', r => r.fulfill({status: 409, json: {ok: false, error: 'This device glosses nothing itself.', jobs: {kind: 'gloss', send: [{id: 'p', name: 'Study computer', can: true}]}}}));
     await p.evaluate(() => { ParsehJobs.fetch('/x-job', {method: 'POST', body: '{}'}); }); await p.waitForSelector('.pj-panel');
     await until(async () => JSON.stringify(await covered()) === JSON.stringify(none), k + ': and with a job\'s panel up, neither is');
+    const over = await p.evaluate(async () => { document.querySelector('#rgclose').click(); const pj = document.querySelector('.pj-panel'), pill = document.querySelector('#parseh-activity');
+      await new Promise(r => setTimeout(r, 700)); pj.style.width = '148px'; pj.style.left = '16px'; await new Promise(r => setTimeout(r, 700)); const narrow = pill.getBoundingClientRect().bottom > pj.getBoundingClientRect().top; pj.style.width = '330px'; pj.style.minHeight = '190px'; await new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)));
+      return {narrow, grown: pill.getBoundingClientRect().bottom > pj.getBoundingClientRect().top}; });
+    eq(over, {narrow: false, grown: false}, k + ': the pill is clear of a narrow panel, and at once of one that grows');
     if (k === 'book') {
       await p.locator('#rgclose').evaluate(x => x.click());
       await p.evaluate(() => { ParsehPage.setInsets({top: 30}); const f = document.getElementById('am-edit-float'); if (f) f.hidden = false; });
       const seen = () => p.evaluate(() => { const f = document.getElementById('am-edit-float'); return !!f && f.getClientRects().length > 0; });
       check(await seen(), 'the floating pencil shows on the page'); await sheet(p); check(!(await seen()), 'and not over the dictionary\'s sheet'); await back(p);
-      const strip = await p.evaluate(() => { const c = getComputedStyle(document.documentElement, '::before'); return [c.position, c.height, c.backgroundColor === getComputedStyle(document.body).backgroundColor]; });
-      eq(strip, ['fixed', '30px', true], 'the strip under the clock is the page\'s own colour');
+      const strip = () => p.evaluate(() => { const c = getComputedStyle(document.documentElement, '::before'); return c.content === 'none' ? 'none' : [c.position, c.height, c.backgroundColor === getComputedStyle(document.body).backgroundColor].join(' '); });
+      await p.evaluate(() => document.body.classList.remove('barhidden')); eq(await strip(), 'none', 'with the bar there, no strip of another colour over it');
+      await p.evaluate(() => document.body.classList.add('barhidden')); eq(await strip(), 'fixed 30px true', 'the bar gone, the strip under the clock is the page\'s own colour');
     }
     await p.context().close();
   })),
+  part('E', async () => {
+    const p = await open('/youtube/v/fA6bK2mQ8sT/'); await onPage(p, () => !!document.querySelector('.nc-dock'), null, 'E: the player');
+    const r = await p.evaluate(() => { const box = document.querySelector('#vid'), s = document.createElement('div'); s.className = 'm-subs'; s.innerHTML = '<div class="m-subline"><p class="fa">one two three four five six seven eight nine ten</p></div>';
+      document.documentElement.classList.add('m-vfullon'); box.appendChild(s); const l = s.firstChild.getBoundingClientRect(), d = [...document.querySelectorAll('.nc-dock button')].filter(b => b.getClientRects().length).map(b => b.getBoundingClientRect());
+      return {wide: l.width > innerWidth * .7, clear: d.length > 0 && d.every(b => b.top >= l.bottom || b.left >= l.right || b.right <= l.left)}; });
+    eq(r, {wide: true, clear: true}, 'full screen held upright: the caption takes the width, clear of the dock\'s buttons'); await p.context().close();
+  }),
   part('B', async () => {
     const p = await open(BOOK, true);
     const json = (r, status, o) => r.fulfill({status, contentType: 'application/json', body: JSON.stringify(o)});

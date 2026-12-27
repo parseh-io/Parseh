@@ -1026,6 +1026,10 @@ main .pz-credits{font-size:12.5px;line-height:1.5;color:var(--dim);margin:2.5em 
   border-top:1px solid var(--rule);text-align:left}
 main .pz-credits a{color:inherit;text-decoration:underline}
 #cloud .pz-doubtsay,.row .pz-doubtline{font-size:12px;color:var(--dim);margin:2px 0 4px;font-style:italic}
+/* the reason never moves the gloss it is about: it counts for nothing in the gloss's width (contain), and where a short
+   gloss is too narrow for it, it reaches past it, towards the page's middle in a right-to-left book too */
+.row .pz-doubtline{contain:inline-size;width:max(100%,min(14em,45vw))}
+html[dir=rtl] .row .pz-doubtline,body[dir=rtl] .row .pz-doubtline{margin-left:calc(100% - max(100%,min(14em,45vw)))}
 /* where a tap opens no cloud -- a narrow window of a computer's browser, where a tap plays the line -- the reason has
    a door of its own: "why?" beside the marked gloss opens the line under it.  The phone's pages and the app have it
    too: with the glosses beside the chunks a tap on a glossed one opens no cloud.  A wide window has the hover. */
