@@ -2124,8 +2124,11 @@ Settings → Reading help opens on **Glossing by Parseh**, one card per pair the
   writing model. Each step says what it adds, its size where it is known without asking anybody
   (`lookuppage.known_plan`), and either "installed" or an Install button that posts to the part's own door. "Its row"
   links to the part's row: Reading help's card or anchor, Linguistic analysis, or Models.
-- **Install what this pair needs** installs the `RECOMMENDED` steps that are missing (dictionary, sentences,
-  translator, sentence model), one after another, the dictionary first. The total is said first, with "Install them"
+- **A second sentence model.** A pair marked `"similar"` in `lib/glosspairs.json` is also read with LaBSE
+  (`glosstranslate.similar`), which the light model does not replace. Its card has LaBSE as a step of its own, and
+  `glossquality.needs` calls the pair `complete` only with it. Where the computer cannot run it, the card says why.
+- **Install what this pair needs** installs what `glossquality.needs` says is missing and needs no choice (dictionary,
+  sentences, translators, sentence models), one after another, the dictionary first. The total is said first, with "Install them"
   and "Not now". The analyzers and a writing model are chosen on their own pages.
 - **The time a page takes** (250 words) is from glossjob's pace. The pace is measured by an estimate or a job, and is
   now kept per computer and per set of parts in `config/glosspace.json` (`parseh-glosspace`, never synced). A pair

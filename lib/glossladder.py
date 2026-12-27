@@ -31,6 +31,7 @@ ADDS = {
     "corpus": "sentences people translated: how a word was translated in context",
     "translator": "the whole sentence translated, and the meaning that fits the translation",
     "sentence": "a sentence model: the meaning that fits the sentence, where a word has several",
+    "similar": "a second sentence model, which chooses between the two translations where they differ",
     "writing": "a writing model: natural English where the parts above hesitate (seconds a sentence)",
 }
 
@@ -41,6 +42,7 @@ WHERE = {
     "corpus": lambda code, gloss, key: READING + "#sentences-%s-%s" % (key, gloss),
     "translator": lambda code, gloss, key: READING + "#translators-%s-%s" % (code, gloss),
     "sentence": lambda code, gloss, key: "/settings/sentence-model/",
+    "similar": lambda code, gloss, key: "/settings/sentence-model/",
     "writing": lambda code, gloss, key: "/settings/sentence-model/",
 }
 
@@ -73,6 +75,15 @@ def _sentence(code):
         return {}, None, "LaBSE"
 
 
+def _labse():
+    """LaBSE as the Sentence model page installs it -> (size, why this computer cannot run it, or "")."""
+    try:
+        import getsentmodel
+        return (getsentmodel.sizes() or {}).get("download"), getsentmodel.cannot_run() or ""
+    except Exception:                   # noqa: BLE001
+        return None, ""
+
+
 def _writing():
     try:
         import glossmodelwrite
@@ -102,6 +113,10 @@ def _step(name, code, gloss, variety, have):
     elif name == "sentence":
         body, size, what = _sentence(code)
         out.update(size=size, what=what, install={"post": "/settings/api/sentence-model/get", "body": body})
+    elif name == "similar":
+        size, why = _labse()
+        out.update(size=size, what=why or "LaBSE",
+                   install=None if why else {"post": "/settings/api/sentence-model/get", "body": {}})
     elif name == "writing":
         body, size, what = _writing()
         out.update(size=size, what=what, install={"post": "/settings/api/sentence-model/get", "body": body})
@@ -141,7 +156,7 @@ def _own_sources(code):
 def wanted(code, gloss, variety, have, steps):
     """What the pair needs, from glossquality.needs alone (core's contract, a7b66e17), as the card draws and installs
     it -> {"get": [{"level", "label", "size", "install"}...] (the button's, in order, the dictionary first), "choose":
-    [steps chosen on their own page], "short": server translators the measured way wants that no install here gives
+    [steps chosen on their own page], "cannot": [a step this computer cannot run, `what` says why], "short": server translators the measured way wants that no install here gives
     (`reachable` false), "complete" (needs' own: measured and ready -- the only state the card says all is here),
     "has_row" (needs' measured: a default row exists for the pair), "runs": "joint" | "old" (needs' runs.line) | "none" (no dictionary: nothing is glossed), "aim": the
     row aimed at, in words}."""
@@ -158,6 +173,14 @@ def wanted(code, gloss, variety, have, steps):
             choose.append({"level": part, "href": s["href"] if s else "", "what": s["what"] if s else ""})
         elif part != "translator" and s and s.get("install"):
             get.append({"level": part, "label": NAMES.get(part, part), "size": s["size"], "install": s["install"]})
+    # LaBSE, which the pair's joint line asks beside the part "sentence" (the light model meets that one): its own step
+    # and its own install, unless the part "sentence" is LaBSE itself here
+    sim, cannot = by.get("similar"), []
+    if sim and not sim["installed"]:
+        if not sim["install"]:
+            cannot.append({"level": "similar", "href": sim["href"], "what": sim["what"]})
+        elif sim["install"] not in [g["install"] for g in get]:
+            get.append({"level": "similar", "label": NAMES["similar"], "size": sim["size"], "install": sim["install"]})
     # THE SERVER TRANSLATORS TO GET, BY NAME (needs' translators.fetch, in its order, as many as are short): one
     # getmodel each; their names and sizes are the translators' own rows.  Never counted any other way.
     t = n.get("translators") or {}
@@ -177,7 +200,7 @@ def wanted(code, gloss, variety, have, steps):
     runs = (n.get("runs") or {}).get("line") or "old"
     if "dictionary" not in have:
         runs = "none"
-    return {"get": get, "choose": choose, "short": short, "want": int(t.get("want") or 0),
+    return {"get": get, "choose": choose, "cannot": cannot, "short": short, "want": int(t.get("want") or 0),
             "complete": bool(n.get("complete")), "has_row": bool(n.get("measured")), "runs": runs,
             "aim": glossquality.said(n.get("row"), NAMES) if n.get("row") else "", "aim_line": n.get("line") or ""}
 
@@ -204,7 +227,7 @@ def languages_code(code):
 
 
 NAMES = {"dictionary": "a dictionary", "analyzer": "the analyzer", "corpus": "sentences people translated",
-         "translator": "a translator", "sentence": "the sentence model", "writing": "a writing model"}
+         "translator": "a translator", "sentence": "the sentence model", "similar": "the second sentence model (LaBSE)", "writing": "a writing model"}
 
 
 def ladder(code, gloss, variety=None):
@@ -214,6 +237,11 @@ def ladder(code, gloss, variety=None):
     inst = glossjob.installed(code, gloss, variety)
     have = set(inst["levels"])
     steps = [_step(n, code, gloss, variety, have) for n in STEPS]
+    import glossquality
+    sim = (glossquality.needs(code, gloss, variety, sorted(have)).get("similar") or {})
+    if sim.get("want"):                 # a step only of the pairs read with it, after the part "sentence"
+        steps.insert(STEPS.index("sentence") + 1,
+                     _step("similar", code, gloss, variety, have | ({"similar"} if sim.get("have") else set())))
     w = wanted(code, gloss, variety, have, steps)
     sizes = [g["size"] for g in w["get"]]
     return dict(w, **{"pair": inst.get("pair"), "code": code, "gloss": gloss, "variety": variety, "say": inst["say"],
