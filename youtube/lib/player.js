@@ -1523,6 +1523,9 @@
   /* ---------- what Parseh chose in this caption (a0.8.7, lib/glosspage.js) ----------------------------------
      Asked AFTER the bare look-up is drawn, never in its place, and drawn over it where the chooser has something to
      say; where it has nothing (no word settled, a device) the cloud is as it was.  The book reader's choiceInto. */
+  window.addEventListener('load', function () {
+    if (window.ParsehChoice && ParsehChoice.can && /^https?:$/.test(location.protocol)) ParsehChoice.can('/youtube/api/choose', {video: CFG.id});
+  });
   function choiceInto(box, j, ch, sg) {
     if (!window.ParsehChoice || !/^https?:$/.test(location.protocol) || !ch) return;
     // a phrase somebody has written a vocabulary line for has its gloss over the entry already (a phone's
@@ -1530,11 +1533,18 @@
     if (ch.voc) return;
     var text = dictText(ch);
     if (!text) return;
+    var head = 'what Parseh chose in this caption';
+    var slot = ParsehChoice.wait && ParsehChoice.wait(box, '/youtube/api/choose', {video: CFG.id}, {head: head, headClass: 'dhead', lay: settleCloud});
     ParsehChoice.ask('/youtube/api/choose', {video: CFG.id, text: text, sentence: (sg && sg.text) || ''})
       .then(function (cs) {
+        if (slot) {
+          slot.done(cs.length ? ParsehChoice.block(cs, {head: head, headClass: 'dhead', lang: L.code, dir: L.dir,
+                                                        copy: true, kind: 'video'}) : null, cs.why);
+          return;
+        }
         if (!cs.length || !box.isConnected || box.querySelector(':scope > .pchoice')) return;
         if (cloudCtx && cloudCtx.ch && cloudCtx.ch !== ch) return;
-        var b = ParsehChoice.block(cs, {head: 'what Parseh chose in this caption', headClass: 'dhead',
+        var b = ParsehChoice.block(cs, {head: head, headClass: 'dhead',
                                         lang: L.code, dir: L.dir, copy: true, kind: 'video'});
         if (!b) return;
         Array.prototype.forEach.call(box.querySelectorAll(':scope > .dnone'), function (x) { x.remove(); });

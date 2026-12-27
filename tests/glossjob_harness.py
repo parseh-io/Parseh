@@ -102,11 +102,16 @@ def fake_seam(fake):
             return got
     glossing.gloss_units = Slow()
 
+    READ = set()
+
     def letter(c):                                     # a vowel sign or a half-space is inside its word
         return c.isalnum() or c == "\u200c" or unicodedata.category(c) == "Mn"
 
     def choose_at(code, gloss, sentence, span, variety=None, context=None, levels=None):
         """A stand-in chooser: the word under the span, its "meaning" the word in brackets."""
+        if sentence not in READ:                       # a sentence not read yet takes its time (PARSEH_FAKE_CHOOSE_S)
+            READ.add(sentence)
+            time.sleep(float(_os.environ.get("PARSEH_FAKE_CHOOSE_S") or 0))
         s = span[0]
         if s >= len(sentence) or not sentence[s].isalnum():
             return None

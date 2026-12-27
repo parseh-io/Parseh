@@ -5204,15 +5204,23 @@ function dictFill(box, j) {
    Asked AFTER the bare look-up is drawn, never in its place: the chooser reads the whole sentence (a few tenths of
    a second the first time), and the entries are there meanwhile.  Drawn over them, where it has something to say;
    where it has nothing -- no word settled, a device, a page opened from a file -- the panel is as it was. */
+window.addEventListener('load', () => { if (window.ParsehChoice && ParsehChoice.can && /^https?:$/.test(location.protocol)) ParsehChoice.can('__choose', {}); });
 function choiceInto(box, j) {
   if (!window.ParsehChoice || !/^https?:$/.test(location.protocol) || !j || !j.text) return;
   const n = cloudC;
   // a chunk somebody has written a vocabulary line for has its gloss over the entry already (a phone's sheet):
   // what Parseh would choose is for the chunks nobody has glossed
   if (n >= 0 && SRC[n] && SRC[n][4]) return;
+  const head = 'what Parseh chose in this sentence';
+  const slot = ParsehChoice.wait && ParsehChoice.wait(box, '__choose', {}, {head, headClass: 'dhead'});
   ParsehChoice.ask('__choose', {text: j.text, sentence: j.sentence || ''}).then(cs => {
+    if (slot) {
+      slot.done(cs.length ? ParsehChoice.block(cs, {head, headClass: 'dhead', lang: LANG.code, dir: LANG.dir, copy: true,
+                                                    kind: 'book'}) : null, cs.why);
+      return;
+    }
     if (!cs.length || !box.isConnected || cloudC !== n || box.querySelector(':scope > .pchoice')) return;
-    const b = ParsehChoice.block(cs, {head: 'what Parseh chose in this sentence', headClass: 'dhead',
+    const b = ParsehChoice.block(cs, {head, headClass: 'dhead',
                                       lang: LANG.code, dir: LANG.dir, copy: true, kind: 'book'});
     if (!b) return;
     for (const x of box.querySelectorAll(':scope > .dnone')) x.remove();
