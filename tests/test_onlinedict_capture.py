@@ -106,6 +106,12 @@ class Capture(unittest.TestCase):
         self.assertEqual(len(x["senses"]), 3)
         self.assertEqual(x["source"]["via"], "your browser", "the entry page would say 'asked'")
 
+    def test_an_entry_read_in_the_app_says_so(self):
+        for by, via in (("app", "the app"), ("ext", "your browser"), ("<b>", "your browser")):
+            _status, d = self.post({"lang": "fa", "key": "dehkhoda", "capture": ONE, "by": by})
+            self.assertEqual((d["state"], d["via"]), ("entry", via))
+            self.assertEqual(dictdoor.entry("fa", d["ids"][0])["source"]["via"], via)
+
     def test_a_senses_opening_run_first_its_citations_on_request(self):
         # the coordinator, 12-26 (the proposal from Dehkhoda's ساختن): a row whose senses open with a run of short
         # items followed by citations (its senses_open, data) gives each sense its run as the definition and the rest
