@@ -37,13 +37,20 @@ under the search box with the word marked, so the door can tell *tu parti*
   for the word alone, and one line says why the sentence was not used. On a
   computer, that line links to **Linguistic analysis…**, where the analyzer
   is fetched.
+- **In the app on another device.** The device has no analyzer of its own, so
+  it asks a computer you have paired with it. The line then names that
+  computer: *The analyzer on … reads it in your sentence as …*. The computer
+  must accept jobs from paired devices, in
+  [Settings → Devices](../getting-started/several-computers.md). If none can read the
+  sentence, the line says why and what to do.
 - **Without the sentence.** This button beside the sentence reads the word
   as if you had typed it alone. Typing a new word in the box does the same.
 - **Back to your sentence.** An entry page you open from such a search
   starts with **Back to … in your sentence**.
 
-Nothing of the sentence leaves your computer. An online dictionary, such
-as Dehkhoda, is opened with the word alone.
+The sentence goes nowhere but your own paired computer, and that computer
+does not keep it. An online dictionary, such as Dehkhoda, is opened with the
+word alone.
 
 ## Translating and glossing an entry
 
