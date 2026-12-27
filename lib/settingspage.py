@@ -602,6 +602,14 @@ main.settings { max-width: 58rem; margin: 0 auto; padding: 1rem 1rem 4rem; }
 .settings .sdoor b { display: block; font-size: 14.5px; }
 .settings .sdoor small { display: block; color: var(--dim); font-size: 12.5px; line-height: 1.35; }
 .settings .sdoor .gate { margin-top: 5px; }
+/* ON A PHONE, an index and one theme on stage, as the pages' own ⚙ sheet is: /settings/ is the index, and a page of it
+   has one line back to it in the row's place.  The row stood ~2,000 px tall over each page's own heading */
+.settings .sup { display: none; }
+@media (max-width: 40rem), (max-height: 30rem) {
+  .settings .sdoors { display: none; }
+  .settings .sup { display: inline-flex; align-items: center; min-height: 44px; margin: 0 0 4px;
+    color: var(--accent); text-decoration: none; }
+}
 /* the line under a page of Settings: where its things are kept, and the guide */
 .settings .foot { color: var(--dim); font-size: 12.5px; line-height: 1.7; margin-top: 22px; }
 .settings .foot a { color: var(--dim); }
@@ -694,7 +702,7 @@ def lockline(setting, where, said=None):
 
 
 def settings_doors(here):
-    """Settings' doors as one row, the one at `here` marked."""
+    """Settings' doors as one row, the one at `here` marked; on a phone, the line back to /settings/, which lists them."""
     out = []
     for href, name, what, settings in DOORS:
         on = href == here
@@ -703,7 +711,8 @@ def settings_doors(here):
                       esc(name), esc(what), gate(settings)))
         if href in ("/settings/lm-likelihood/", "/settings/sentence-model/"):
             out[-1] = out[-1].replace('<a ', '<a data-layout="browser" ', 1)
-    return '<nav class="sdoors" aria-label="settings">%s</nav>' % "".join(out)
+    return ('<a class="sup" href="/settings/">&lsaquo;&nbsp;All settings</a>'
+            '<nav class="sdoors" aria-label="settings">%s</nav>' % "".join(out))
 
 
 def frame(title, where_html, m_where, guide, main, style="", script="", extra_head=""):

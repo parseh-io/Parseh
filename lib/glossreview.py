@@ -284,12 +284,39 @@ def _fold(s):
     return re.sub(r"\W+", " ", str(s or "").lower()).strip()
 
 
-def candidates(surface, where, us=None, recs=None):
-    """Every chunk the review could read, ranked: [{"unit", "chunk", "addr", "why": [(key, words)], "score",
-    "strength"}]; and the number of glossed chunks."""
+def _fifth(live):
+    """The weakest fifth's strength over (unit, chunk, address, doubt)s, as the page's marks draw it."""
+    import glossdoubt
+    return glossdoubt._fifth((d.get("share") or {}).get("strength") for _u, _c, _a, d in live
+                             if d.get("joint") == "whole" and isinstance(d.get("share"), dict)
+                             and not d["share"].get("unexpressed"))
+
+
+def candidates(surface, where, us=None, recs=None, whole=None):
+    """Every chunk the review could read, ranked: [{"unit", "chunk", "addr", "why": [(key, words)], "marked": the page
+    marks it (a reason of lib/glossdoubt.py's), "score", "strength"}]; and the number of glossed chunks.  `whole`: the
+    whole text's units where `us` is a part's, so its weakest fifth is the one the page marks by."""
     import glossdoubt
     if us is None:
         us, recs, _names = units(surface, where)
+    live, glossed = _live(us, recs)
+    cut = _fifth(_live(whole, recs)[0] if whole is not None else live)
+    out = []
+    for u, ch, addr, doubt in live:
+        why = reasons(doubt, cut)
+        if not why or not ch["vals"].get("en", "").strip():
+            continue
+        s = (doubt.get("share") or {}).get("strength")
+        s = float(s) if isinstance(s, (int, float)) else 0.0
+        out.append({"unit": u, "chunk": ch, "addr": addr, "why": why, "doubt": doubt, "strength": s,
+                    "marked": any(k in glossdoubt.SAY for k, _w in why),
+                    "score": sum(WEIGHT[k] for k, _w in why) + (1.0 - min(1.0, max(0.0, s)))})
+    out.sort(key=lambda c: (-c["score"], c["strength"]))
+    return out, glossed
+
+
+def _live(us, recs):
+    """([(unit, chunk, address, doubt)] of the chunks with a doubt not reviewed yet, how many chunks are glossed)."""
     live, glossed = [], 0
     for u in us:
         for ch in u["chunks"]:
@@ -304,20 +331,7 @@ def candidates(surface, where, us=None, recs=None):
             doubt = ((rec.get("evidence") or {}).get("en") or {}).get("doubt")
             if isinstance(doubt, dict):
                 live.append((u, ch, addr, doubt))
-    cut = glossdoubt._fifth((d.get("share") or {}).get("strength") for _u, _c, _a, d in live
-                            if d.get("joint") == "whole" and isinstance(d.get("share"), dict)
-                            and not d["share"].get("unexpressed"))
-    out = []
-    for u, ch, addr, doubt in live:
-        why = reasons(doubt, cut)
-        if not why or not ch["vals"].get("en", "").strip():
-            continue
-        s = (doubt.get("share") or {}).get("strength")
-        s = float(s) if isinstance(s, (int, float)) else 0.0
-        out.append({"unit": u, "chunk": ch, "addr": addr, "why": why, "doubt": doubt, "strength": s,
-                    "score": sum(WEIGHT[k] for k, _w in why) + (1.0 - min(1.0, max(0.0, s)))})
-    out.sort(key=lambda c: (-c["score"], c["strength"]))
-    return out, glossed
+    return live, glossed
 
 
 def line_said(surface, where, us=None, recs=None, part=None):
@@ -362,15 +376,16 @@ def _budget(glossed, doubtful, share=None, count=None):
 
 def select(surface, where, share=None, count=None, part=None):
     """The chunks worth an AI assistant's look, within the budget -> {"chunks": [candidate], "glossed", "doubtful",
-    "tokens": about how many an agent reads}.  `tokens` counts the lines as prepare writes them.  With a part, all of
+    "marked": those of the doubtful the page marks (the others have a reason only the review reads), "tokens": about how many an agent reads}.  `tokens` counts the lines as prepare writes them.  With a part, all of
     it is the part's: its glossed chunks, its doubtful, the share of it, its tokens."""
     us, recs, names = units(surface, where, part)
-    cands, glossed = candidates(surface, where, us, recs)
+    cands, glossed = candidates(surface, where, us, recs, units(surface, where)[0] if _part(part) else None)
     n = _budget(glossed, len(cands), share, count)
     chosen = cands[:n]
     code, gloss, variety = language(surface, where)
     lines = [_line(surface, us, recs, c, code, gloss, variety, "r%d" % (k + 1)) for k, c in enumerate(chosen)]
     return {"chunks": chosen, "lines": lines, "glossed": glossed, "doubtful": len(cands),
+            "marked": sum(1 for c in cands if c["marked"]),
             "tokens": tokens(lines, _review_md(surface, where, code, gloss, variety, names, len(lines), part)),
             "names": names}
 

@@ -2192,7 +2192,9 @@ a book, a video and a short text (`lib/glossreview.py`, the page script `lib/glo
   different `share.cands`), a unit cut across chunks (`links`), the line from the dictionary alone (`spoke: own`), a
   meaning from the written entries (`written_sense`). Ranked by `WEIGHT` and then the weakest share. A chunk
   `reviewed` (kept or changed), edited since, or without its line is never offered. The budget is a share of the
-  glossed chunks (default a tenth) or a count, at most the doubtful ones and `COUNT_MOST`.
+  glossed chunks (default a tenth) or a count, at most the doubtful ones and `COUNT_MOST`. The dialog says two numbers:
+  `marked`, the chunks the page marks (glossdoubt's reasons, the fifth drawn over the whole text even for a part), and
+  how many more the review can read for its own four reasons.
 - **The stored doubt keeps the review's evidence** (additive, dv stays 1): `share.cands` {translator: {text,
   strength}}, each translator's share of the chunk, on a chunk with a doubt only, and `tl` {translator: the
   sentence's translation}, once per sentence, on its first chunk (the real Persian run: +9.8 % on the stored
