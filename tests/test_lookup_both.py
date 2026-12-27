@@ -278,7 +278,8 @@ class APagesSingleWord(unittest.TestCase):
 
     def test_new_answers_through_the_new_lookup(self):
         # over the fixtures, some single words are answered otherwise by the new lookup; each such answer
-        # holds exactly the entries the new lookup finds, in its order
+        # holds exactly the entries the new lookup finds, in the order of its steps (entries of one step may trade
+        # places where a corpus is installed: lookup._by_use)
         differ = checked = 0
         for code in ROW_ON + ("fa",):
             for text in fixture_chunks(code):
@@ -294,13 +295,29 @@ class APagesSingleWord(unittest.TestCase):
                         continue        # a phrase joined by the established reading around the new answers
                     checked += 1
                     with lookupboth.asked(code, "new"):
-                        ids = [c["id"] for c in resolve.find(code, w["tried"][0], sources=[code])
-                               if c.get("source") == code]
-                    ids = list(dict.fromkeys(ids))
-                    self.assertEqual([h["entry"] for h in w["hits"]], [i for i in ids if i in
-                                     {h["entry"] for h in w["hits"]}], (code, text, w["word"]))
+                        found = [c for c in resolve.find(code, w["tried"][0], sources=[code])
+                                 if c.get("source") == code]
+                    place, n, last = {}, 0, None
+                    for c in found:
+                        if c["id"] not in place:
+                            now = c["how"][0]["step"]
+                            n, last = n + (now != last), now
+                            place[c["id"]] = n
+                    hits = [h["entry"] for h in w["hits"]]
+                    self.assertLessEqual(set(hits), set(place), (code, text, w["word"]))
+                    self.assertEqual([place[i] for i in hits], sorted(place[i] for i in hits), (code, text, w["word"]))
         self.assertGreater(differ, 0)
         self.assertGreater(checked, 0)
+
+    def test_the_corpuss_count_breaks_a_tie_and_never_lifts_a_later_step(self):
+        import corpus
+        n = {"گفته": 900, "گفتن": 100, "o": 900, "on": 100}
+        with mock.patch.object(corpus, "any_for", return_value="en"), \
+                mock.patch.object(corpus, "counts", lambda code, gloss, need: {k: n.get(k, 0) for k in need}):
+            for code, word, first in (("fa", "گفتن", "گفتن"), ("tr", "onu", "o")):
+                with lookupboth.panel(), lookupboth.asked(code, "new"):
+                    r = lookup.look_up(code, word, whole=True)
+                self.assertEqual(r["words"][0]["hits"][0]["headword"], first, (code, word))
 
     def test_outside_a_page_nothing_moves_whatever_is_chosen(self):
         # the glossing engine and the Words builder ask look_up with no panel: the choice never reaches them
