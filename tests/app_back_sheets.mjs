@@ -9,19 +9,23 @@ import { startServer } from './lib/server.mjs';
 //  A) the app's Back (ParsehPage.onBack) closes a sheet that pushed a history entry -- the ⚙ sheet by its steps, the
 //     dictionary's, "for later" -- and leaves the page only when none is open: after a ✕, at once after a ✕, twice fast,
 //     after a reload with the sheet open
+//  A2) "Gloss a stretch", of a book and of a video, which pushes no entry: Back closes it, and what is open over it first
+//  A3) the reason of a "not sure" mark, glosses beside the chunks, by a tap
 //  B) the panel of a job sent to a computer leaves the activity pill clear, and its buttons are a finger's
 //  C) "Get a dictionary for this language" in the ⚙ is a link to this device's own page
 const ROOT = Deno.env.get('UIREAD_ROOT') || await Deno.realPath(new URL('..', import.meta.url));
 const PY = Deno.env.get('PARSEH_PYTHON') || 'python3', KEY = 'glossjob-test-key-0123456789abcdefghij';
 const F = ROOT + '/tests/fixtures/', BOOK = '/books/persian/names-fa/reader/';
-const S = await startServer({root: ROOT, harness: ROOT + '/tests/glossjob_harness.py', ready: '/__version', args: ['serve', '{tree}', '{port}', '--fake=0', '--app'], guard: false,
+const S = await startServer({root: ROOT, harness: ROOT + '/tests/glossjob_harness.py', ready: '/__version', args: ['serve', '{tree}', '{port}', '--fake=0', '--app', '--partner'], guard: false,
   build: async tree => { const o = await new Deno.Command(PY, {cwd: ROOT, args: ['tests/glossjob_harness.py', 'build', tree, '--book', F + 'books/persian/names-fa', '--video', F + 'videos/persian/fA6bK2mQ8sT'],
-                                                          stdout: 'piped', stderr: 'piped'}).output(); if (!o.success) throw Error(new TextDecoder().decode(o.stderr)); }});
+                                                          stdout: 'piped', stderr: 'piped'}).output(); if (!o.success) throw Error(new TextDecoder().decode(o.stderr));
+    await Deno.mkdir(tree + '/config', {recursive: true}); await Deno.writeTextFile(tree + '/config/fake-partner.json', JSON.stringify([{name: 'Study computer', can: true, levels: ['dictionary']}])); }});
 const browser = await chromium.launch({executablePath: Deno.env.get('CHROME_BIN') || undefined}), errors = [];
-async function open(path, dark) {
+async function open(path, dark, answers = {}) {
   const ctx = await browser.newContext({viewport: {width: 390, height: 844}, isMobile: true, hasTouch: true, colorScheme: dark ? 'dark' : 'light', serviceWorkers: 'block'});
   await ctx.route(/^https?:\/\/(?!127\.0\.0\.1[:/])/, r => r.abort());
   await ctx.addCookies([{name: 'parseh_app_key', value: KEY, url: S.base}]);
+  for (const [u, j] of Object.entries(answers)) await ctx.route(u, r => r.fulfill({json: j}));
   const p = await ctx.newPage(); p.setDefaultTimeout(12000);
   p.on('pageerror', e => errors.push(e.message));
   await p.goto(S.base + '/m/books/'); await p.goto(S.base + path);
@@ -84,6 +88,27 @@ await Promise.all([
     await back(p); eq([await p.evaluate(() => window.over), await sheets(p)], [0, 1], 'what was opened over the sheet closes first');
     await back(p); await until(async () => await sheets(p) === 0, 'then the sheet');
     await p.context().close();
+  }),
+  ...['book', 'video'].map(k => part('A2, ' + k, async () => {
+    const p = await open(k === 'book' ? BOOK : '/youtube/v/fA6bK2mQ8sT/', k === 'video'), here = at(p), box = p.locator(k === 'book' ? '#rgbox' : '#rgpanel');
+    await onPage(p, () => document.documentElement.classList.contains('m-gloss-own'), null, k + ': a computer can gloss it');
+    const press = () => p.evaluate(() => document.getElementById('rgn').click());
+    await press(); await box.waitFor();
+    await back(p); await box.waitFor({state: 'hidden'}); check(at(p) === here, k + ': Back closes "Gloss a stretch", and the page stays');
+    await press(); await box.waitFor(); await sheet(p);
+    await back(p); await until(async () => await sheets(p) === 0, k + ': the sheet opened over it closes first'); check(await box.isVisible(), k + ': with the stretch still open under it');
+    await box.locator('#rgclose').evaluate(x => x.click()); await box.waitFor({state: 'hidden'});
+    await back(p); await until(() => at(p) !== here, k + ': closed by its own button, one Back is the shelf');
+    await p.context().close();
+  })),
+  part('A3', async () => {
+    const q = await open(BOOK, true, {'**/__glossdoubt': {ok: true, chunks: {0: {why: ['two dictionaries disagree']}}, pending: 0, credits: []}});
+    const why = q.locator('.row[data-c="0"] .pz-doubtwhy'); await why.waitFor();
+    const r = await why.evaluate(b => { b.scrollIntoView({block: 'center'}); const c = b.getBoundingClientRect(), x = c.left + c.width / 2, y = c.top + c.height / 2; const on = d => document.elementFromPoint(x, y + d) === b; return on(-21) && on(21); });
+    check(r, 'the "why?" beside a doubtful gloss takes a finger, 44px high');
+    await why.tap(); const line = q.locator('.row[data-c="0"] .pz-doubtline'); await line.waitFor();
+    check(/two dictionaries disagree/.test(await line.textContent()), 'and says the reason');
+    await q.context().close();
   }),
   part('B', async () => {
     const p = await open(BOOK, true);
