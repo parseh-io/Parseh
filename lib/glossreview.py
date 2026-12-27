@@ -689,7 +689,7 @@ def prepare(surface, where, share=None, count=None, replace=False, part=None):
                           part_said(surface, st0.get("part")), len(open_), "" if len(open_) == 1 else "s",
                           part_said(surface, part)))
     if not replace and _waiting(surface, where):
-        raise Refused("the folder holds answers not taken in yet: take them in first, or prepare it again anyway")
+        raise Refused("the folder holds answers not taken in yet: take them in first")
     code, gloss, variety = language(surface, where)
     got = select(surface, where, share, count, part)
     if not got["lines"]:

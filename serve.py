@@ -8581,6 +8581,7 @@ class Handler(SimpleHTTPRequestHandler):
             got["sent"] = syncjobs.latest_asked("gloss-count", code=code, gloss=gloss)
         return self.send_json({"ok": True, "count": got})
 
+    REVIEW_FROM_A_DEVICE = ("state", "prepare", "take")
     REVIEW_ON_A_COMPUTER = ("An AI assistant reviews the doubtful passages in a folder on a computer, so a computer "
                             "you have paired prepares it.")
 
@@ -8588,9 +8589,10 @@ class Handler(SimpleHTTPRequestHandler):
         """THE REVIEW BY AN AI ASSISTANT (lib/glossreview.py): `state`, `select` (how many passages, about how many
         tokens), `prepare` (the folder), `open` (the folder in the file manager), `take` (the answers in), `back`
         (one change taken back).  THE FOLDER IS ON A COMPUTER, and the review is asked from anywhere (the owner,
-        2026-12-27): another device's browser prepares it here, on this computer, named (only `open`, this computer's
-        file manager, is not its); an app on a device sends `prepare` and `take` to a paired computer as the job
-        "review" (lib/syncjobs.py), one way for a book, a video, a text and an entry."""
+        2026-12-27): another device's browser prepares it here, on this computer, named; an app on a device sends
+        `prepare` and `take` to a paired computer as the job "review" (lib/syncjobs.py), one way for a book, a video,
+        a text and an entry.  Either has REVIEW_FROM_A_DEVICE and no more: opening the folder, taking a change back,
+        removing the review and preparing over answers not taken in are the computer's own page's."""
         import glossreview
         if body is None:
             try:
@@ -8604,9 +8606,10 @@ class Handler(SimpleHTTPRequestHandler):
         if appmode.on():
             return self._review_sent(surface, where, what, body)
         remote = self._where() != network.SELF
-        if remote and what == "open":
+        if remote and what not in Handler.REVIEW_FROM_A_DEVICE:
             import syncid
-            return self.send_json({"ok": False, "error": "The folder is on %s: open it there." % syncid.name()})
+            return self.send_json({"ok": False, "error": "This is done on %s, the computer the review is on."
+                                   % syncid.name()}, 403)
         try:
             if what == "state":
                 st = glossreview.state(surface, where)
@@ -8620,7 +8623,8 @@ class Handler(SimpleHTTPRequestHandler):
                     st["on"] = syncid.name()
                 return self.send_json(st)
             if what == "prepare":
-                return self.send_json(glossreview.prepare(surface, where, share, count, bool(body.get("replace")),
+                return self.send_json(glossreview.prepare(surface, where, share, count,
+                                                          bool(body.get("replace")) and not remote,
                                                           part))
             if what == "open":
                 d = glossreview.folder_of(surface, where)
@@ -8665,7 +8669,7 @@ class Handler(SimpleHTTPRequestHandler):
                 if surface == "entry":
                     args.update(where=where, sentences=glossreview.entry_sentences(where))
                 if what == "prepare":
-                    args.update(share=share, count=count, part=part, replace=bool(body.get("replace")))
+                    args.update(share=share, count=count, part=part)
                 names = {"book": "the book", "video": "the video", "text": "the text", "entry": "the entry"}
                 title = ("Prepare the review of %s %s" if what == "prepare" else "Take in the review of %s %s") % (
                     names[surface], os.path.basename(str(where).rstrip("/")).split(":")[-1])

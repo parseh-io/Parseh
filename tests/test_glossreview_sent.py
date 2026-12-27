@@ -106,8 +106,23 @@ class DeviceDoor(R.Text):
         self.assertTrue(os.path.isdir(got["folder"]))
         got, _ = self.ask("state", {"count": 5}, where_="lan", app=False)
         self.assertTrue(got["on"], "the computer the folder is on is not named")
-        got, _ = self.ask("open", where_="lan", app=False)
-        self.assertFalse(got["ok"], "a file manager opened from another device")
+        # a device, the app or a browser let in here, never opens, undoes or removes, and never prepares over answers
+        for what in ("open", "back", "remove"):
+            got, _ = self.ask(what, {"n": 0}, where_="lan", app=False)
+            self.assertFalse(got["ok"], what)
+        d = glossreview.folder_of("text", self.where)
+        line = json.loads(open(os.path.join(d, "chunks.jsonl"), encoding="utf-8").readline())
+        R.answers(("text", self.where), [{"id": line["id"], "fa": "dorme.", "en": "sleeps", "class": "free"}])
+        with self.assertRaisesRegex(syncjobs.JobFailed, "not taken in yet"):
+            run(surface="text", do="prepare", unit="text:" + self.where, count=5, replace=True)
+        got, _ = self.ask("prepare", {"count": 5, "replace": True}, where_="lan", app=False)
+        self.assertIn("not taken in yet", got.get("error") or "", got)
+        got, _ = self.ask("take", where_="lan", app=False)
+        self.assertEqual([c["after"] for c in got["changed"]], [{"en": "sleeps"}])
+        n = got["changed"][0]["n"]
+        self.assertFalse(self.ask("back", {"n": n}, where_="lan", app=False)[0]["ok"])
+        self.assertEqual(texts.sentence("it", "en", "Il gatto dorme.")["chunks"][1]["en"], "sleeps")
+        self.assertTrue(self.ask("back", {"n": n}, app=False)[0]["ok"], "the computer's own page takes it back")
 
 
 class Kind(unittest.TestCase):
