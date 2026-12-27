@@ -2497,7 +2497,6 @@ class Session:
         self.last_call = time.monotonic()
         self.closed = False
         self.wait_partner = False              # its step nudged the partner, which queued its pull back
-        self.pull_back = False                 # ... and that pull back has not ended yet (_settle)
         self.pulled = False                    # this side has pulled in it: a nudge in it asks nothing more
         self.tell = False                      # asked for something new here: its next step nudges, borrowed or not
         self.end_asked = False                 # the partner said its part ended (sync.end, last)
@@ -2583,27 +2582,19 @@ def _step(s):
 
 def _settle(s, wait_partner=False):
     """After a step: the session waits for the partner (nudged), for its next step (asked again meanwhile), or
-    ends.  `wait_partner`: this step's nudge queued the partner's pull back in this session.  That wait is the
-    session's (s.pull_back) until the pull back ends (sync.end with `last`: end_asked) or the session lapses: a
-    second step asked meanwhile -- the partner's own nudge, which nudges nobody -- came before or after the wait
-    began, and the session closed at its end, before the pull back, which then showed the record again (B idle
-    twice, test_sync_one_record)."""
+    ends."""
     if s is None:
         return
     with _LOCK:
         if s.closed or s.steps:
             return
-        if s.end_asked:
-            s.pull_back = False                    # the partner's pull back has ended
-        elif wait_partner:
-            s.pull_back = True
         if s.partner in _SCHED["wanted"] and _SCHED["thread"] is not None and _SCHED["thread"].is_alive():
             s.until = time.monotonic() + START_WAIT           # asked again meanwhile: its next step, same record
             s.end_asked = False
             phase = "starting"
         elif s.end_asked:
             phase = None                           # the partner's pull back has already ended
-        elif s.pull_back:
+        elif wait_partner:
             s.until = time.monotonic() + SESSION_WAIT
             phase = _waiting(s.partner)
         else:
@@ -2858,7 +2849,6 @@ def sync_with(partner, why="", session=None):
             work = s.work
             with _LOCK:
                 tell, s.tell = s.tell, False
-                answers = set(s.also_end)          # the partner's sessions this step's pull is the pull back of
             if calls_only_here() and not calls_only(partner) and not _removed_us(partner):
                 got = sync_from(partner, why=why, work=work)
                 if got.get("complete") and not got.get("removed_you"):
@@ -2878,27 +2868,12 @@ def sync_with(partner, why="", session=None):
                     wait_partner = bool(ans.get("ok") and ans.get("queued"))
                 except Failed as e:
                     got["nudged"] = {"ok": False, "error": str(e)}
-            if got.get("complete"):
-                _answered(s, answers)
             return got
     finally:
         if own:
             _settle(s, wait_partner)
         elif wait_partner:
             s.wait_partner = True
-
-
-def _answered(s, sids):
-    """The partner's sessions whose pull back this step was, folded into this side's own: told so now, not when this
-    session ends -- it may be waiting for the partner in its turn, and each waited for the other until both lapsed
-    (a first sync of 2 s said "waiting for the other computer" for a minute)."""
-    for sid in sorted(sids):
-        try:
-            _call(s.partner, "sync.end", {"session": sid, "last": True}, timeout=3)
-        except Exception:                          # noqa: BLE001 -- away, or older: _close tells it, or it lapses
-            return
-        with _LOCK:
-            s.also_end.discard(sid)
 
 
 def _both_ways(got):
