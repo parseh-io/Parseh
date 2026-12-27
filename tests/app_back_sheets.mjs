@@ -152,6 +152,23 @@ await Promise.all([
     }
     await p.context().close();
   })),
+  ...['book', 'video'].map(k => part('G, ' + k, async () => {
+    const p = await open(k === 'book' ? BOOK : '/youtube/v/fA6bK2mQ8sT/', k === 'book'), here = at(p), cloud = p.locator('#cloud'), W = k === 'book' ? '.p1 .w' : '#segs .w';
+    const word = async () => { await p.evaluate(s => document.querySelector(s).scrollIntoView({block: 'center'}), W); await p.locator(W).first().tap(); await cloud.waitFor(); };
+    await p.locator(W).first().waitFor(); await p.evaluate(b => { if (b && !document.body.classList.contains('hovermode')) document.getElementById('hovermode').click(); }, k === 'book');   // a book's tap opens a cloud in this mode
+    await word();
+    await back(p); await cloud.waitFor({state: 'hidden'}); check(at(p) === here, k + ': Back closes a phrase\'s cloud, and the page stays');
+    await word(); await sheet(p);
+    await back(p); await until(async () => await sheets(p) === 0, k + ': a sheet opened over the cloud closes first'); eq(await cloud.isVisible(), true, k + ': and the cloud is still open under it');
+    await back(p); await cloud.waitFor({state: 'hidden'}); eq(at(p), here, k + ': then the cloud, on the page still');
+    await p.evaluate(() => document.getElementById('rgn').click()); const box = p.locator(k === 'book' ? '#rgbox' : '#rgpanel'); await box.waitFor();
+    await p.evaluate(([k, s]) => { const w = document.querySelector(s); if (k === 'book') openCloud(w); else ParsehPlayer.gloss(+w.closest('.seg').dataset.i, 0, w); }, [k, W]); await cloud.waitFor();
+    await back(p); await cloud.waitFor({state: 'hidden'}); eq(await box.isVisible(), true, k + ': a cloud over "Gloss a stretch" closes alone');
+    await back(p); await box.waitFor({state: 'hidden'});
+    await word(); await p.evaluate(() => { if (window.ParsehPlayer) ParsehPlayer.ungloss(); else closeCloud(); }); await cloud.waitFor({state: 'hidden'});
+    await back(p); await until(() => at(p) !== here, k + ': the cloud closed by itself, one Back leaves the page'); check(true, k + ': a cloud closed another way costs no Back');
+    await p.context().close();
+  })),
   part('F', async () => {
     for (const [w, h] of [[390, 844], [820, 1180]]) {
       const p = await open('/youtube/v/fA6bK2mQ8sT/'); await p.setViewportSize({width: w, height: h});
