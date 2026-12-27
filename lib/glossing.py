@@ -736,11 +736,13 @@ _NOT_FOUND = "nothing of the chunk found"
 
 def _old_doubt(kinds, words, mine, en_from, no_span, weak, tl):
     """THE OLD LINE'S DOUBT for a pair kept on it by measure (its row's "doubt" in lib/glosspairs.json): {"old": {kind:
-    what it knows}} once the chunk's line is final -- a record, it moves nothing.  No strength: no translator gave one."""
+    what it knows}} once the chunk's line is final -- a record, it moves nothing.  "page": the kinds
+    the row has marked on the page, the others only rank the review.  No strength: no translator gave one."""
     why = set((no_span or {}).get("why") or ())
     known = {"refused": bool(why - {_NOT_FOUND}) and en_from != "span", "unfound": why == {_NOT_FOUND},
              "left": [words[i]["lemma"] for i in mine if words[i].get("unread") and en_from != "span"], "thin": bool(weak)}
-    return {"old": {k: known[k] for k in OLD_DOUBT if k in kinds}, **({"tl": {"translator": tl}} if tl else {})}
+    return {"old": {k: known[k] for k in OLD_DOUBT if k in kinds}, "page": [k for k in OLD_DOUBT if kinds.get(k)],
+            **({"tl": {"translator": tl}} if tl else {})}
 
 
 DOUBT_V = 1             # the stored doubt's contract version
@@ -760,6 +762,7 @@ def doubt_stored(doubt, words_kept):
         out["joint"], out["fell"] = "fell back", j[len("fell back"):].lstrip(": ").strip() or "no division"
     if isinstance(doubt.get("old"), dict):              # the old line's (_old_doubt): no division, so no "joint"
         out["old"] = {k: ([str(x) for x in v] if isinstance(v, list) else bool(v)) for k, v in doubt["old"].items()}
+        out["page"] = list(doubt.get("page") or ())
         if doubt.get("tl"):
             out["tl"] = {str(p): str(t) for p, t in doubt["tl"].items()}
     if doubt.get("spoke"):

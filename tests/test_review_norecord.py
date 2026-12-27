@@ -81,12 +81,13 @@ class LineSaid(unittest.TestCase):
         refused = stored("composed", {"much shorter": 1, "nothing of the chunk found": 1}, mine=(0,))
         unfound = stored("composed", {"nothing of the chunk found": 2}, tl="Era affezionato.")
         thin = stored("span", {}, weak=True)
-        self.assertEqual(sure, {"dv": 1, "old": {"refused": False, "unfound": False, "left": [], "thin": False}})
+        self.assertEqual(sure, {"dv": 1, "old": {"refused": False, "unfound": False, "left": [], "thin": False},
+                                "page": ["unfound", "left"]})
         self.assertEqual((unfound["old"]["left"], unfound["tl"]), (["xyz"], {"translator": "Era affezionato."}))
         said = lambda d: glossdoubt.reasons(d, None)
         S = glossdoubt.SAY
         self.assertEqual([said(d) for d in (sure, refused, unfound, thin)],
-                         [[], [S["refused"]], [S["unfound"], S["left"]], []])
+                         [[], [], [S["unfound"], S["left"]], []], "the page: only the kinds the row sets true")
         self.write([sure, refused, unfound, thin])
         with mock.patch.object(glossing, "_pair_rows", lambda: {"fa-en": {"joint": False, "doubt": kinds}}):
             got = glossreview.line_said("book", self.d)
