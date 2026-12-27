@@ -85,6 +85,14 @@ def serve_tree(tmp, port):
     # THE TEXTS SHELF AND ITS SENTENCE STORE (a0.8.7, lib/texts.py): the tree's own -- never the checkout's texts/
     import texts
     texts.STORE = str(tmp / "texts")
+    # the review folders an AI assistant works in (lib/glossreview.py): the tree's own too
+    import glossreview
+    glossreview.STORE = str(tmp / "review")
+    # a device's key pair: an app's Python brings `cryptography`; here this computer's openssl stands in for it, as in
+    # tests/app_device.py
+    if os.environ.get("PARSEH_APP"):
+        import syncid
+        syncid.MINTER = syncid._mint_openssl
 
     import books
     books.BOOKS_DIR = str(tmp / "root" / "books")

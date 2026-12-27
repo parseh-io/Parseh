@@ -104,9 +104,10 @@ Where Parseh was not sure of some of an entry's gloss, its page offers
 text have. Parseh prepares a folder of the doubtful passages for an AI
 assistant of yours, and never starts the assistant itself. When the
 assistant has written its answers, **Take the answers in** checks each and
-lists every change it made, each with **Take back**. It is done on the
-computer: on another device the dialog says so. An entry of a dictionary
-that may only be shown whole (the Chinese Ministry's) is never reviewed.
+lists every change it made, each with **Take back**. In the app on
+another device, **Prepare the review on …** has a computer you have paired
+make the folder, and **Take the answers in on …** brings the corrected
+glosses back. An entry of a dictionary that may only be shown whole (the Chinese Ministry's) is never reviewed.
 
 ## Written entries (AI model)
 

@@ -8580,17 +8580,17 @@ class Handler(SimpleHTTPRequestHandler):
             got["sent"] = syncjobs.latest_asked("gloss-count", code=code, gloss=gloss)
         return self.send_json({"ok": True, "count": got})
 
-    REVIEW_ON_A_COMPUTER = ("An AI assistant reviews the doubtful passages in a folder on the computer Parseh runs "
-                            "on: do this there, in Parseh's page on that computer.")
+    REVIEW_ON_A_COMPUTER = ("An AI assistant reviews the doubtful passages in a folder on a computer, so a computer "
+                            "you have paired prepares it.")
 
     def _review(self, surface, where, what, body=None):
         """THE REVIEW BY AN AI ASSISTANT (lib/glossreview.py): `state`, `select` (how many passages, about how many
         tokens), `prepare` (the folder), `open` (the folder in the file manager), `take` (the answers in), `back`
-        (one change taken back).  The folder is on this computer: an app on a device, or another device's browser,
-        is told it is done here."""
+        (one change taken back).  THE FOLDER IS ON A COMPUTER, and the review is asked from anywhere (the owner,
+        2026-12-27): another device's browser prepares it here, on this computer, named (only `open`, this computer's
+        file manager, is not its); an app on a device sends `prepare` and `take` to a paired computer as the job
+        "review" (lib/syncjobs.py), one way for a book, a video, a text and an entry."""
         import glossreview
-        if appmode.on() or self._where() != network.SELF:
-            return self.send_json({"ok": False, "device": True, "error": Handler.REVIEW_ON_A_COMPUTER})
         if body is None:
             try:
                 body = self._json_body()
@@ -8600,6 +8600,12 @@ class Handler(SimpleHTTPRequestHandler):
         share = body.get("share")
         count = body.get("count")
         part = body.get("part")                          # a stretch {first, last, said}, or the whole text
+        if appmode.on():
+            return self._review_sent(surface, where, what, body)
+        remote = self._where() != network.SELF
+        if remote and what == "open":
+            import syncid
+            return self.send_json({"ok": False, "error": "The folder is on %s: open it there." % syncid.name()})
         try:
             if what == "state":
                 st = glossreview.state(surface, where)
@@ -8607,6 +8613,9 @@ class Handler(SimpleHTTPRequestHandler):
                 st.update(chunks=len(got["chunks"]), glossed=got["glossed"], doubtful=got["doubtful"],
                           tokens=got["tokens"], part=glossreview.part_said(surface, part),
                           **glossreview.line_said(surface, where, part=part))
+                if remote:
+                    import syncid
+                    st["on"] = syncid.name()
                 return self.send_json(st)
             if what == "prepare":
                 return self.send_json(glossreview.prepare(surface, where, share, count, bool(body.get("replace")),
@@ -8624,6 +8633,43 @@ class Handler(SimpleHTTPRequestHandler):
         except glossreview.Refused as e:
             return self.send_json({"ok": False, "error": str(e)}, 409)
         return self.send_json({"ok": False, "error": "no such door"}, 404)
+
+    def _review_sent(self, surface, where, what, body):
+        """The review on a device: what is doubtful counted here, from the records sync brought; `prepare` and `take`
+        sent to a paired computer (`send_to`, its id), and the newest of each as the page follows it."""
+        import glossreview
+        share, count, part = body.get("share"), body.get("count"), body.get("part")
+        unit = (syncjobs.book_unit(where) if surface == "book" else syncjobs.video_unit(where) if surface == "video"
+                else "text:%s" % where if surface == "text" else None)
+        key = unit or where
+        try:
+            code, gloss, variety = glossreview.language(surface, where)
+            if what == "state":
+                got = glossreview.select(surface, where, share, count, part)
+                st = {"ok": True, "device": True, "say": Handler.REVIEW_ON_A_COMPUTER, "applied": [],
+                      "chunks": len(got["chunks"]), "glossed": got["glossed"], "doubtful": got["doubtful"],
+                      "tokens": got["tokens"], "part": glossreview.part_said(surface, part),
+                      **glossreview.line_said(surface, where, part=part)}
+                who = syncjobs.who_can("review", {}) if syncjobs.switches()["send"] else []
+                st["sends"] = [{"id": p["id"], "name": p["name"]} for p in who if p.get("can")]
+                if not st["sends"]:
+                    st["nobody"] = syncjobs.why_nobody("%s cannot prepare a review: Parseh there is an older version.", who)
+                for k in ("prepare", "take"):
+                    st[k + "_job"] = syncjobs.latest_asked("review", key=key, do=k)
+                return self.send_json(st)
+            if what in ("prepare", "take"):
+                args = {"surface": surface, "key": key, "do": what, "code": code, "gloss": gloss, "variety": variety}
+                if surface == "entry":
+                    args.update(where=where, sentences=glossreview.entry_sentences(where))
+                if what == "prepare":
+                    args.update(share=share, count=count, part=part, replace=bool(body.get("replace")))
+                names = {"book": "the book", "video": "the video", "text": "the text", "entry": "the entry"}
+                title = ("Prepare the review of %s %s" if what == "prepare" else "Take in the review of %s %s") % (
+                    names[surface], os.path.basename(str(where).rstrip("/")).split(":")[-1])
+                return self._lend("review", args, Handler.REVIEW_ON_A_COMPUTER, title, unit, body)
+        except glossreview.Refused as e:
+            return self.send_json({"ok": False, "error": str(e)}, 409)
+        return self.send_json({"ok": False, "error": "This is done on the computer that prepared the review."}, 409)
 
     def _glossdoubt(self, surface, where):
         """THE QUIET MARK (lib/glossdoubt.py): which chunks of this book or video Parseh was not sure of, read from its

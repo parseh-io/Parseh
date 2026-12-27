@@ -113,6 +113,9 @@ def _entry_sentences(where):
     code, gloss, eid = _entry_where(where)
     e = dictdoor.any_entry(code, eid) if code and gloss and eid else None
     if e is None:
+        lent = _read_state("entry", where).get("lent") if code and gloss and eid else None
+        if lent:                        # a device's entry (keep_lent): its sentences, sent with the job
+            return code, gloss, list(lent)
         raise Refused("no such entry")
     src = e.get("source")
     src = src.get("id") if isinstance(src, dict) else src
@@ -137,6 +140,20 @@ def language(surface, where):
             raise Refused("no such text")
         return t["code"], t["gloss"], t.get("variety")
     return glossjob.language_of(surface, where)
+
+
+def entry_sentences(where):
+    """An entry's sentences as they are reviewed, for a device that sends its review to a computer; Refused for a
+    dictionary that is never reviewed."""
+    return _entry_sentences(where)[2]
+
+
+def keep_lent(where, sentences):
+    """The sentences of an entry that is on a device and not here (read there from an online dictionary), kept with
+    its review: the job brings them, as its gloss job did, so the answers can be checked when they are taken in."""
+    st = _read_state("entry", where)
+    st["lent"] = [s for s in sentences if isinstance(s, str) and s][:2000]
+    _write_state("entry", where, st)
 
 
 def _part(part):

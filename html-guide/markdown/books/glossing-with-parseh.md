@@ -128,7 +128,13 @@ noted: the review says so, and links to **Settings → Reading help**, which
 says what the pair is missing. For a pair whose quality was measured best
 from the dictionaries alone, it says that Parseh records no doubt for this
 pair yet. Either way a gloss without a mark is not one Parseh is sure of.
-The review is done on the computer Parseh runs on.
+
+The assistant works in a folder on a computer. In the app on another device,
+**Prepare the review on …** has a computer you have paired make that folder.
+The dialog then shows where the folder is and the request to send to the
+assistant. When the assistant has answered, **Take the answers in on …** brings
+the corrected glosses back to your device. The computer must accept jobs from
+paired devices: see [Jobs](../getting-started/several-computers.md#jobs).
 
 ## The names of a book
 

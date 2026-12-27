@@ -1290,7 +1290,7 @@ def review_state(code, to, eid):
     """{"chunks": how many doubtful chunks of the entry's gloss glossreview.select finds, "changes": the review's changes
     not taken back} -- 0 where none is, or where
     the dictionary is never derived from ("derive": false).  On a device the button is drawn as on a computer, from
-    the records sync brought, and its dialog says it is done on the computer (serve.py REVIEW_ON_A_COMPUTER), as a
+    the records sync brought, and its dialog has a paired computer prepare the review (serve.py _review_sent), as a
     book's and a video's do."""
     import glossreview
     w = review_where(code, to, eid)
