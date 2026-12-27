@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 import { chromium } from 'npm:playwright-core@1.52.0';
-import { check, done, eq, onPage, until } from './lib/check.mjs';
+import { check, done, eq, helper, onPage, until } from './lib/check.mjs';
 import { startServer } from './lib/server.mjs';
 // Run: CHROME_BIN=/path/to/chrome PARSEH_PYTHON=/path/to/python3 deno run --allow-all tests/read_last_fixes.mjs
 //      UIREAD_ROOT=<another tree> runs the same checks against that tree's pages.
@@ -62,7 +62,7 @@ await S.stop();
 if (wants('1.6')) {
 // the same book, its second chunk without a gloss
 const SRC = await Deno.makeTempDir() + '/persian'; await Deno.mkdir(SRC);   // the harness reads the language off the folder
-await new Deno.Command('cp', {args: ['-r', F + 'books/persian/names-fa', SRC]}).output();
+await helper('the fixture book copied', 'cp', ['-r', F + 'books/persian/names-fa', SRC], {makes: [SRC + '/names-fa/ch1.tex']});
 { const f = SRC + '/names-fa/ch1.tex', s = await Deno.readTextFile(f), l = s.split('\n'), i = l.findIndex(x => x.includes('It was raining.'));
   l[i] = l[i].replace(/^(\\ch\{\}\{[^}]*\}).*$/, '$1{}{}{}'); await Deno.writeTextFile(f, l.join('\n')); }
 const blank = async tree => {

@@ -6,20 +6,18 @@
 // cloud's answer is the chosen lookup's, "What the other lookup finds" asks the other there and then (established,
 // new), and "both" draws the other's answer under it only where they differ.  Every text readable (4.5:1).  The word
 // tapped is the one tests/words_after.mjs taps; its two answers are read from the server, never written here.
-// Shots into SHOTS (default ~/.cache/parseh-a087-lookup-both/shots).
+// Shots into SHOTS.
 //
 //   CHROME_BIN=<chromium> PARSEH_PYTHON=<python> deno run --allow-all tests/lookup_both_words.mjs
 import { chromium } from 'npm:playwright-core@1.52.0';
 import { startServer } from './lib/server.mjs';
-import { until } from './lib/check.mjs';
+import { check, done, sleep, until } from './lib/check.mjs';
 
 const root = await Deno.realPath(new URL('..', import.meta.url));
 Deno.chdir(root);
-const SHOTS = Deno.env.get('SHOTS') || Deno.env.get('HOME') + '/.cache/parseh-a087-lookup-both/shots';
+const SHOTS = Deno.env.get('SHOTS') || await Deno.makeTempDir({prefix: 'parseh-shots-'});
 await Deno.mkdir(SHOTS, {recursive: true});
-let passed = 0, failed = 0;
-const ok = (c, m) => { if (c) { passed++; console.log('ok   ' + m); } else { failed++; console.log('FAIL ' + m); } };
-const sleep = ms => new Promise(r => setTimeout(r, ms));
+const ok = (c, m, d) => check(!!c, m, d || undefined);
 const ANDROID = 'Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/151.0.0.0 Mobile Safari/537.36';
 const hub = await startServer({harness: 'tests/words_after_harness.py', build: ['build', '{tree}'],
   args: ['serve', '{tree}', '{port}'], ready: '/__activity', ms: 90000});
@@ -130,14 +128,16 @@ try {
         if (state !== 'both' || differs) ok(await wrap.waitFor({timeout: 10000}).then(() => true, () => false) && await wrap.getAttribute('data-lookup-both') === used,
            `words ${where} "${state}": the answer is the ${used} lookup's`);
         if (state === 'both') {
-          await sleep(300);
-          if (differs) ok(await c.locator('.lkb[data-lookup-also="new"] .lkb-head').count() === 1, `words ${where} "both": the new lookup's answer under it`);
-          else ok(await c.locator('.lkb-head, .lkb-same').count() === 0, `words ${where} "both": they agree, nothing more`);
+          if (differs) ok(await until(() => c.locator('.lkb[data-lookup-also="new"] .lkb-head').count().then(n => n === 1), 'the other answer', {ms: 10000}).catch(() => false), `words ${where} "both": the new lookup's answer under it`);
+          else {
+            await sleep(300);   // THE THING HELD: the entries in, nothing is added under them
+            ok(await c.locator('.lkb-head, .lkb-same').count() === 0, `words ${where} "both": they agree, nothing more`);
+          }
         } else {
           const ask = c.locator('.lkb-ask').first();
-          const has = await ask.waitFor({timeout: 10000}).then(() => true, () => false);
-          ok(has, `words ${where} "${state}": "What the other lookup finds" under the answer`);
-          if (has) {
+          const there = await ask.waitFor({timeout: 10000}).then(() => true, () => false);
+          ok(there, `words ${where} "${state}": "What the other lookup finds" under the answer`);
+          if (there) {
             await readable(p, '[data-wd-cloud] .lkb-ask', `words ${where} "${state}": the control`);
             await press(ask);
             await c.locator('.lkb-same, .lkb-head').first().waitFor({timeout: 30000}).catch(() => {});
@@ -162,5 +162,4 @@ try {
   await br.close();
   await hub.stop();
 }
-console.log(`\nlookup_both_words: ${passed} checks passed${failed ? ', ' + failed + ' FAILED' : ''}`);
-if (failed) Deno.exit(1);
+done();

@@ -25,17 +25,19 @@
 
      CHROME_BIN=… PARSEH_PYTHON=… deno run --allow-all tests/app_settings.mjs */
 import { startDevice, FORMS } from './lib/applaunch.mjs';
+import { until, onPage, still, watch, check, checks, counts, done } from './lib/check.mjs';
 
-const sleep = ms => new Promise(r => setTimeout(r, ms));
 const FIVE = ['phone', 'phone-sideways', 'tablet', 'tablet-sideways', 'split'];
 const SECTIONS = ['devices', 'jobs', 'holds', 'backups', 'reading', 'languages', 'prompts', 'about'];
 const SHOTS = Deno.env.get('SHOTS') || '';
-const results = [];
-function check(name, ok, detail = '') {
-  results.push({name, ok: !!ok, detail});
-  console.log((ok ? '  ok   ' : '  FAIL ') + name + (detail && !ok ? ' -- ' + String(detail).slice(0, 400) : ''));
+// THE SUITE'S SOFT CHECK, its name first as it always was, answering whether it held: the toolbox's check (a failure
+// counted, the suite goes on).  While the suite's own proof runs its checks against broken files (brokenRuns), they
+// are recorded in the proof's own set instead -- whose failures are the ones wanted -- never in the suite's
+let proof = null;
+const expect = (name, ok, detail = '') => {
+  (proof ? proof.check : check)(!!ok, name, detail && !ok ? String(detail).slice(0, 400) : undefined);
   return !!ok;
-}
+};
 const HOME = Deno.env.get('HOME');
 const dev = await startDevice({form: 'phone', partner: true, headless: true,
                                run: HOME + '/.cache/parseh-tests-tmp/a071-3a/settings-run', keep: !!Deno.env.get('KEEP')});
@@ -52,32 +54,56 @@ async function shot(name) {
 /* ---------------- touch ---------------- */
 async function rect(p, sel) {
   return await p.evaluate(s => { const e = document.querySelector(s); if (!e) return null;
-    e.scrollIntoView({block: 'center', inline: 'nearest'});
     const r = e.getBoundingClientRect(); return {x: r.x, y: r.y, w: r.width, h: r.height}; }, sel);
 }
+// two frames: what a change of the page's set going (a class, a transition) has started by then
+const frames = p => p.evaluate(() => new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)))).catch(() => {});
+// THE KIT AT REST: no sheet, scrim, dialog or bar of the kit's in the middle of a slide or a fade (getAnimations: the
+// CSS transitions and animations; one that repeats for ever, a spinner, is no slide)
+const KIT = '.dk-sheet, .dk-scrim, .dk-dialog, .dk-actionbar, [data-pane]';
+async function calm(p, what) {
+  await frames(p);
+  await onPage(p, sel => !document.getAnimations().some(a => a.playState === 'running' && a.effect && a.effect.getTiming().iterations !== Infinity &&
+    a.effect.target && a.effect.target.closest && a.effect.target.closest(sel)), KIT, (what || 'the page') + ': the kit at rest', {ms: 10000});
+}
 async function tap(p, sel) {
-  const r = await rect(p, sel);
+  await p.evaluate(s => { const e = document.querySelector(s); if (e) e.scrollIntoView({block: 'center', inline: 'nearest'}); }, sel);
+  // the target where it stays: scrolled to, its sheet in
+  await calm(p, 'before a tap on ' + sel);
+  const r = await still(() => rect(p, sel), sel + ' standing', {quiet: 100, ms: 10000});
   if (!r || !r.w) throw Error('nothing to tap: ' + sel);
-  await sleep(80);
   await p.touchscreen.tap(r.x + r.w / 2, r.y + r.h / 2);
-  await sleep(200);
+  // what the tap set going ended (a sheet in or out); what it leads to is waited for at each call
+  await calm(p, 'a tap on ' + sel);
 }
 async function tapText(p, scope, text) {
-  await sleep(450);                             // a sheet that has just opened is still sliding in
-  const sel = await p.evaluate(([scope, text]) => {
+  // the button there, in a sheet that has finished sliding in
+  await calm(p, 'the sheet before “' + text + '”');
+  const sel = await until(() => p.evaluate(([scope, text]) => {
     const b = [...document.querySelectorAll(scope + ' button, ' + scope + ' a')].find(e => e.textContent.trim().startsWith(text) && e.getClientRects().length);
     if (!b) return null;
     b.setAttribute('data-t-tap', '1');
     return '[data-t-tap]';
-  }, [scope, text]);
-  if (!sel) throw Error('no button "' + text + '" in ' + scope);
+  }, [scope, text]), 'a button “' + text + '” in ' + scope, {ms: 10000});
   await tap(p, sel);
-  await p.evaluate(() => document.querySelectorAll('[data-t-tap]').forEach(e => e.removeAttribute('data-t-tap')));
+  await p.evaluate(() => document.querySelectorAll('[data-t-tap]').forEach(e => e.removeAttribute('data-t-tap'))).catch(() => {});
 }
-async function waitFor(p, fn, arg, ms = 15000) {
-  try { await p.waitForFunction(fn, arg, {timeout: ms}); return true; } catch (_) { return false; }
-}
+// a predicate run in the page, waited for: the toolbox's (it throws on its timeout, saying what it last saw)
+const waitFor = (p, fn, arg, ms = 15000, what = '') => onPage(p, fn, arg, what || String(fn).replace(/\s+/g, ' ').slice(0, 100), {ms}).then(() => true);
+// what a section shows, drawn: its body's content and height standing (its cards come as their answers do)
+const drawnNow = (p, id) => p.evaluate(id => { const b = document.querySelector('#as-' + id + ' .as-body');
+  return b ? [b.innerHTML.length, Math.round(b.getBoundingClientRect().height)] : null; }, id);
+const drawn = (p, id) => still(() => drawnNow(p, id), 'the section ' + id + ' drawn', {quiet: 400, ms: 30000});
+// a draft as the server holds it (lib/devkit.js draft(): written 600 ms after the last change)
+const draftOf = async key => JSON.stringify((await api('/__drafts/' + encodeURIComponent(key))).body || {});
 const sheetSel = '.dk-sheet.dk-in';
+// back: the sheet open closed (one step of the back order), and the kit at rest after it
+async function backTo(p) {
+  const w = await watch(() => p.evaluate(() => [document.querySelectorAll('.dk-sheet.dk-in, .dk-dialog.dk-in').length, location.href]), 'what back closes');
+  await dev.back();
+  await w.changed({ms: 10000});
+  await calm(p, 'back');
+}
 
 /* ---------------- what a page is measured by ---------------- */
 const SMALL = `(() => {
@@ -130,7 +156,7 @@ async function aboutVersions() {
       const fact = page.locator('#as-about [data-appver]');
       await fact.waitFor({state: 'visible'});
       const long = await fact.innerText();
-      check('Settings list and About identify ' + (version || 'a browser'), line.endsWith(short) && long === detail,
+      expect('Settings list and About identify ' + (version || 'a browser'), line.endsWith(short) && long === detail,
             JSON.stringify({line, long}));
     } finally { await ctx.close(); }
   }
@@ -139,7 +165,8 @@ async function openSection(id) {
   await dev.open('/m/settings/' + id + '/');
   await waitFor(dev.page, id => { const s = document.querySelector('#as-' + id + '.as-open .as-body');
     return s && s.children.length > 0; }, id);
-  await sleep(700);
+  await drawn(dev.page, id);
+  await calm(dev.page, 'the section ' + id);
 }
 
 /* ================================================================ the hub, the shelves */
@@ -177,16 +204,16 @@ async function hubAndShelves() {
             warn: warning && warning.textContent, border: warning && getComputedStyle(warning).borderTopColor,
             visible: !!(d && d.getClientRects().length)};
   });
-  check('the hub: the Settings door is the first of the lower doors', hub.first && hub.visible && hub.href === '/m/settings/', JSON.stringify(hub));
-  check('the hub: the backup reminder (decision 5) is on the door, in amber',
+  expect('the hub: the Settings door is the first of the lower doors', hub.first && hub.visible && hub.href === '/m/settings/', JSON.stringify(hub));
+  expect('the hub: the backup reminder (decision 5) is on the door, in amber',
         hub.warn === 'No backup yet of what you made here' && hub.border === 'rgb(183, 121, 31)', JSON.stringify(hub));
   const after = await boxes();
-  check('the hub: every door keeps its place and size when the backup reminder arrives',
+  expect('the hub: every door keeps its place and size when the backup reminder arrives',
         JSON.stringify(before) === JSON.stringify(after), JSON.stringify({before, after}));
   await shot('hub');
   await tap(dev.page, 'a.app-settings-door');
   await waitFor(dev.page, () => location.pathname === '/m/settings/' && document.querySelector('.as-row'));
-  check('the hub: a tap on the door opens Settings', new URL(dev.page.url()).pathname === '/m/settings/', dev.page.url());
+  expect('the hub: a tap on the door opens Settings', new URL(dev.page.url()).pathname === '/m/settings/', dev.page.url());
 
   const want = {'/m/books/': '/m/books/add/', '/m/videos/': '/m/videos/add/', '/studio/': '/m/docs/add/', '/exercises/': '/m/decks/add/'};
   for (const form of ['phone', 'tablet']) {
@@ -194,7 +221,9 @@ async function hubAndShelves() {
     for (const [shelf, to] of Object.entries(want)) {
       await dev.open(shelf);
       await waitFor(dev.page, () => document.querySelector('[data-app-add]'));
-      await sleep(400);
+      // the head and its Add where they stay
+      await still(() => dev.page.evaluate(() => [...document.querySelectorAll('.app-add-fab, .app-add-side, .dk-shelfhead')]
+        .map(e => JSON.stringify(e.getBoundingClientRect()))), shelf + ': the shelf head standing', {quiet: 300, ms: 10000});
       const m = await dev.page.evaluate(() => {
         const vis = e => !!e && e.getClientRects().length > 0 && getComputedStyle(e).display !== 'none';
         const fab = document.querySelector('.app-add-fab'), side = document.querySelector('.app-add-side');
@@ -204,10 +233,10 @@ async function hubAndShelves() {
                 w: innerWidth, sideways: Math.round(document.scrollingElement.scrollWidth - innerWidth)};
       });
       if (form === 'phone')
-        check(`${form} ${shelf}: "+ Add" floats low at the right, 56 px, to ${to}`, m.fab && !m.side && m.low && m.h >= 55 && m.href === to, JSON.stringify(m));
+        expect(`${form} ${shelf}: "+ Add" floats low at the right, 56 px, to ${to}`, m.fab && !m.side && m.low && m.h >= 55 && m.href === to, JSON.stringify(m));
       else
-        check(`${form} ${shelf}: Add beside the title, no floating button, to ${to}`, m.side && !m.fab && m.href === to, JSON.stringify(m));
-      check(`${form} ${shelf}: no sideways scroll`, m.sideways <= 1, JSON.stringify(m));
+        expect(`${form} ${shelf}: Add beside the title, no floating button, to ${to}`, m.side && !m.fab && m.href === to, JSON.stringify(m));
+      expect(`${form} ${shelf}: no sideways scroll`, m.sideways <= 1, JSON.stringify(m));
       /* review lane F2 (D3): ONE SHELF HEAD from the kit: the title drawn alike on every shelf, Add with the same
          words ("+ Add" floating on a phone, named "Add a book"; "+ Add a book" beside the title on a tablet), the
          chips in one row that scrolls sideways, each 48 px */
@@ -226,21 +255,21 @@ async function hubAndShelves() {
       });
       const what = {'/m/books/': 'a book', '/m/videos/': 'a video', '/studio/': 'a document', '/exercises/': 'a deck'}[shelf];
       const title = {'/m/books/': 'Books', '/m/videos/': 'Videos', '/studio/': 'Documents', '/exercises/': 'Exercises'}[shelf];
-      check(`${form} ${shelf}: the kit's shelf head, its title "${title}" an h1`, hd.head && hd.title === title && hd.tag === 'H1', JSON.stringify(hd));
+      expect(`${form} ${shelf}: the kit's shelf head, its title "${title}" an h1`, hd.head && hd.title === title && hd.tag === 'H1', JSON.stringify(hd));
       (globalThis.__faces = globalThis.__faces || {})[form + shelf] = hd.face;
-      check(`${form} ${shelf}: the chips in one row that scrolls sideways, each 48 px`,
+      expect(`${form} ${shelf}: the chips in one row that scrolls sideways, each 48 px`,
             hd.chips >= 2 && hd.oneRow && hd.scrolls === 'auto' && hd.wrap === 'nowrap' && hd.chipMin >= 47.5, JSON.stringify(hd));
       if (form === 'phone')
-        check(`${form} ${shelf}: the floating door says "+ Add", named "Add ${what}"`, hd.fab === '+ Add' && hd.fabName === 'Add ' + what && hd.side === null, JSON.stringify(hd));
+        expect(`${form} ${shelf}: the floating door says "+ Add", named "Add ${what}"`, hd.fab === '+ Add' && hd.fabName === 'Add ' + what && hd.side === null, JSON.stringify(hd));
       else
-        check(`${form} ${shelf}: "+ Add ${what}" beside the title, no floating door`, hd.side === '+ Add ' + what && hd.sideInRow && hd.fab === null, JSON.stringify(hd));
+        expect(`${form} ${shelf}: "+ Add ${what}" beside the title, no floating door`, hd.side === '+ Add ' + what && hd.sideInRow && hd.fab === null, JSON.stringify(hd));
       // review mend T4: one h1 that says the shelf's title (the library's was drawn twice on a tablet)
       const h1s = await dev.page.evaluate(t => [...document.querySelectorAll('main h1')].filter(h => h.getClientRects().length && h.textContent.trim() === t).length, title);
-      check(`${form} ${shelf}: T4 one h1 "${title}"`, h1s === 1, String(h1s));
+      expect(`${form} ${shelf}: T4 one h1 "${title}"`, h1s === 1, String(h1s));
       if (shelf === '/m/books/') await shot('books');
     }
     const faces = new Set(Object.entries(globalThis.__faces).filter(([k]) => k.startsWith(form + '/')).map(([, v]) => v));
-    check(`${form}: the four shelves' titles in one face and size`, faces.size === 1, JSON.stringify(globalThis.__faces));
+    expect(`${form}: the four shelves' titles in one face and size`, faces.size === 1, JSON.stringify(globalThis.__faces));
   }
   /* review lane F2 (D4): the studio's library: its search behind 🔍 (the field, a 48-px switch, the order), and
      each card ONE date, said as words */
@@ -248,7 +277,8 @@ async function hubAndShelves() {
     await dev.turn(form);
     await dev.open('/studio/');
     await waitFor(dev.page, () => document.querySelector('#app-libfind') && document.querySelector('#cards .card'));
-    await sleep(500);
+    await still(() => dev.page.evaluate(() => [document.querySelectorAll('#cards .card').length, Math.round(document.querySelector('#cards').getBoundingClientRect().top)]),
+                form + ' /studio/: the library drawn', {quiet: 300, ms: 10000});
     const lib = await dev.page.evaluate(() => {
       const vis = e => !!e && e.getClientRects().length > 0 && getComputedStyle(e).display !== 'none';
       const dates = [...document.querySelectorAll('#cards .card .dates')].map(d => d.textContent.trim());
@@ -256,13 +286,15 @@ async function hubAndShelves() {
               sort: vis(document.querySelector('#sort')), first: (document.querySelector('main').innerText || '').split('\n')[0],
               dates, top: Math.round(document.querySelector('#cards').getBoundingClientRect().top)};
     });
-    check(`${form} /studio/: no search rows before the list until 🔍 (field, switch and order hidden)`,
+    expect(`${form} /studio/: no search rows before the list until 🔍 (field, switch and order hidden)`,
           !lib.field && !lib.switchOn && !lib.sort, JSON.stringify(lib));
-    check(`${form} /studio/: each card says one date, in words ("changed 3 h ago")`,
+    expect(`${form} /studio/: each card says one date, in words ("changed 3 h ago")`,
           lib.dates.length > 0 && lib.dates.every(d => /^changed (just now|\d+ min ago|\d+ h ago|yesterday|\d+ days ago|on .+)$/.test(d)),
           JSON.stringify(lib.dates));
     await tap(dev.page, '#app-libfind');
-    await sleep(400);
+    await waitFor(dev.page, () => document.querySelector('#app-libfind').getAttribute('aria-expanded') === 'true', null, 5000, '🔍 opened');
+    await still(() => dev.page.evaluate(() => [...document.querySelectorAll('#search, #intext, #sort')].map(e => JSON.stringify(e.getBoundingClientRect()))),
+                form + ' /studio/: the search rows standing', {quiet: 300, ms: 10000});
     const open = await dev.page.evaluate(() => {
       const r = s => { const e = document.querySelector(s); if (!e || !e.getClientRects().length) return null; const b = e.getBoundingClientRect(); return {h: Math.round(b.height), top: Math.round(b.top)}; };
       const sw = document.querySelector('#intext');
@@ -270,26 +302,31 @@ async function hubAndShelves() {
               label: r('label.app-libswitch'), sw: r('#intext'), role: sw && sw.getAttribute('role'), sort: r('#sort'),
               focused: document.activeElement && document.activeElement.id, inHead: !!document.querySelector('.dk-shelfhead #search')};
     });
-    check(`${form} /studio/: 🔍 opens the field in the head, "Search in the text too" a 48-px switch, then the order`,
+    expect(`${form} /studio/: 🔍 opens the field in the head, "Search in the text too" a 48-px switch, then the order`,
           open.expanded === 'true' && open.inHead && open.field && open.label && open.label.h >= 47.5 && open.sw && open.sw.h >= 47.5 &&
           open.role === 'switch' && open.sort && open.sort.h >= 47.5 && open.field.top < open.label.top && open.label.top < open.sort.top,
           JSON.stringify(open));
-    check(`${form} /studio/: the field takes the focus`, open.focused === 'search', JSON.stringify(open));
+    expect(`${form} /studio/: the field takes the focus`, open.focused === 'search', JSON.stringify(open));
+    const titles = () => dev.page.evaluate(() => [...document.querySelectorAll('#cards .card h3')].map(h => h.textContent.trim()));
+    let w = await watch(titles, 'the library’s cards');
     await dev.page.keyboard.type('phone');
-    await sleep(900);
-    const found = await dev.page.evaluate(() => [...document.querySelectorAll('#cards .card h3')].map(h => h.textContent.trim()));
-    check(`${form} /studio/: the moved field still searches (the page's own handler)`, found.length >= 1 && found.every(t => /phone/i.test(t)), JSON.stringify(found));
+    // the page's own search drawn: the cards changed, then standing
+    await w.changed({ms: 15000});
+    const found = await still(titles, form + ' /studio/: the cards found', {quiet: 300, ms: 15000});
+    expect(`${form} /studio/: the moved field still searches (the page's own handler)`, found.length >= 1 && found.every(t => /phone/i.test(t)), JSON.stringify(found));
+    w = await watch(titles, 'the library’s cards');
     await dev.page.fill('#search', '');
-    await sleep(600);
+    await w.changed({ms: 15000});
   }
   await dev.turn('tablet-sideways');
   await dev.open('/m/books/');
-  await sleep(800);
+  await still(() => dev.page.evaluate(() => [...document.querySelectorAll('.app-group')].filter(g => !g.hidden).map(g => Math.round(g.getBoundingClientRect().top))),
+              'tablet sideways /m/books/: the language groups standing', {quiet: 400, ms: 15000});
   const rows = await dev.page.evaluate(() => {
     const tops = new Set([...document.querySelectorAll('.app-group')].filter(g => !g.hidden).map(g => Math.round(g.getBoundingClientRect().top)));
     return {groups: document.querySelectorAll('.app-group').length, rows: tops.size};
   });
-  check('tablet sideways /m/books/: the language groups sit side by side as blocks', rows.groups > 3 && rows.rows < rows.groups, JSON.stringify(rows));
+  expect('tablet sideways /m/books/: the language groups sit side by side as blocks', rows.groups > 3 && rows.rows < rows.groups, JSON.stringify(rows));
   await shot('books');
 }
 
@@ -316,24 +353,24 @@ async function pairing() {
                                               document.querySelector('[data-partner]'), null, 40000);
   const after = (await api('/settings/api/devices/state', {})).body.partners;
   const wants = await dev.page.evaluate(() => window.__wants);
-  check('pairing tells the shell that notifications start to matter (parseh:wants-notifications, with its reason)',
+  expect('pairing tells the shell that notifications start to matter (parseh:wants-notifications, with its reason)',
         // the first sync may tell it first (lib/syncprogress.js, reason 'sync'): its record can come before the pairing's
         // answer does, so the pairing's own word is looked for among them, not at their head
         (w => w && /notification/.test(w.text) && w.why === w.text)(wants.find(w => w.reason === 'pairing')),
         JSON.stringify(wants.map(w => w.reason)));
-  check('pairing by a pasted payload really pairs: the partner is listed by the server and drawn',
+  expect('pairing by a pasted payload really pairs: the partner is listed by the server and drawn',
         paired && before === 0 && after.length === 1,
         JSON.stringify({before, after: after.length, said: await dev.page.evaluate(() => document.querySelector('#as-devices .as-said').textContent)}));
   // the device's name comes from the app (PARSEH_APP_NAME, which the launcher gives), never the host's "localhost"
   const me = (await api('/settings/api/devices/state', {})).body;
   const seen = ((await dev.partnerPost('/settings/api/devices/state')).body.partners || []).map(p => p.name);
-  check('the device is named by the app ("Launcher phone"), here and on the computer it paired with',
+  expect('the device is named by the app ("Launcher phone"), here and on the computer it paired with',
         (me.this || {}).name === 'Launcher phone' && seen.includes('Launcher phone'),
         JSON.stringify({me: (me.this || {}).name, seen}));
   // the section is redrawn as the first sync after pairing goes on (its overview waits for the exchange while the
   // seeded shelf is sent): wait for it rather than catch it half drawn
   const bg = await waitFor(dev.page, () => !!document.querySelector('[data-background] input[value="hourly-wifi"]'), null, 90000);
-  check('Syncing in the background is drawn once a computer is paired (the bridge offers it)', bg,
+  expect('Syncing in the background is drawn once a computer is paired (the bridge offers it)', bg,
         await dev.page.evaluate(() => (document.querySelector('#as-devices .as-said') || {}).textContent + ' | partners drawn: ' +
                                       document.querySelectorAll('[data-partner]').length));
 }
@@ -346,34 +383,36 @@ async function questions() {
   const folderOf = tree => { for (const e of Deno.readDirSync(tree + '/library')) if (e.isDirectory && exists(tree + '/library/' + e.name + '/' + doc)) return e.name; return ''; };
   const Dv = dev.run + '/device/library/' + folderOf(dev.run + '/device') + '/' + doc + '/source.md';
   const P = dev.run + '/partner/library/' + folderOf(dev.run + '/device') + '/' + doc + '/source.md';
-  const until = async (fn, ms) => { const t = Date.now(); for (;;) { const v = await fn(); if (v || Date.now() - t > ms) return v; await sleep(700); } };
   await api('/settings/api/devices/sync-now', {});
-  check('the document reached the computer by the first sync', await until(() => exists(P), 60000), P);
+  expect('the document reached the computer by the first sync', await until(() => exists(P), 'the document on the computer', {ms: 60000, every: 700}).catch(() => false), P);
   const text = await Deno.readTextFile(Dv);
   const lines = text.split('\n'), at = lines.findIndex((l, i) => i > 4 && l.trim() && !l.startsWith('#') && !l.startsWith('---'));
   const edit = (t, word) => { const ls = t.split('\n'); ls[at] = ls[at] + ' ' + word; return ls.join('\n'); };
   await Deno.writeTextFile(Dv, edit(text, 'edited on the phone'));
   await Deno.writeTextFile(P, edit(await Deno.readTextFile(P), 'edited on the computer'));
-  await sleep(1200);
-  await api('/settings/api/devices/sync-now', {});
-  const ov = await until(async () => { const b = (await api('/settings/api/devices/overview', {})).body;
-                                       return (b.settled || []).length ? b : null; }, 60000);
-  check('nothing is asked: the overview has no questions', ov && !('questions' in ov), JSON.stringify(Object.keys(ov || {})));
-  check('the same line edited on both sides is settled by sync, in one line', ov && ov.settled.length === 1 && ov.settled[0].what === 'newer',
+  // synced until the overview says it was settled: a sync asked before the device has logged its own change on its
+  // disk (lib/synclog.py, DEBOUNCE after the last touch) settles nothing, so it is asked again every 5 s
+  let asked = 0;
+  const ov = await until(async () => {
+    if (Date.now() - asked > 5000) { asked = Date.now(); await api('/settings/api/devices/sync-now', {}); }
+    const b = (await api('/settings/api/devices/overview', {})).body;
+    return (b.settled || []).length ? b : null; }, 'a change settled by sync', {ms: 60000, every: 700});
+  expect('nothing is asked: the overview has no questions', ov && !('questions' in ov), JSON.stringify(Object.keys(ov || {})));
+  expect('the same line edited on both sides is settled by sync, in one line', ov && ov.settled.length === 1 && ov.settled[0].what === 'newer',
         JSON.stringify((ov || {}).settled || []).slice(0, 300));
   await api('/settings/api/devices/sync-now', {});
-  check('and both sides hold the same version', await until(async () => (await Deno.readTextFile(Dv)) === (await Deno.readTextFile(P)), 30000));
+  expect('and both sides hold the same version', await until(async () => (await Deno.readTextFile(Dv)) === (await Deno.readTextFile(P)), 'both sides the same version', {ms: 30000, every: 700}));
   if (!ov) return;
   for (const form of ['phone', 'tablet']) {
     await dev.turn(form);
     await openSection('devices');
-    const got = await waitFor(dev.page, () => !!document.querySelector('#as-devices [data-settled-card] li[data-settled]'), null, 8000) &&
+    const got = await waitFor(dev.page, () => !!document.querySelector('#as-devices [data-settled-card] li[data-settled]'), null, 8000, 'the settled line') &&
       await dev.page.evaluate(() => ({text: document.querySelector('#as-devices [data-settled-card] li[data-settled]').textContent,
                                       sideways: Math.round(document.scrollingElement.scrollWidth - innerWidth)}));
-    check(`${form}: Settled by sync says what happened in one line`, got && /changed here and on .*(newer)/.test(got.text), JSON.stringify(got));
-    check(`${form}: no sideways scroll`, got && got.sideways <= 1, JSON.stringify(got));
+    expect(`${form}: Settled by sync says what happened in one line`, got && /changed here and on .*(newer)/.test(got.text), JSON.stringify(got));
+    expect(`${form}: no sideways scroll`, got && got.sideways <= 1, JSON.stringify(got));
     await shot('settings-devices-settled');
-    await dev.back(); await sleep(400);
+    await backTo(dev.page);
   }
   await dev.turn('phone');
 }
@@ -390,14 +429,10 @@ async function pairDraft() {
     const at = () => dev.page.evaluate(() => { const b = document.querySelector('[data-type]').getBoundingClientRect();
       return {y: Math.round(b.top), h: Math.round(b.height)}; });
     // paired by now: the overview has come back once "Syncing in the background" is drawn
-    await dev.page.waitForSelector('[data-bg] [data-background]', {timeout: 20000}).catch(() => {});
-    let before = await at();
-    for (let i = 0; i < 40; i++) {
-      await sleep(250);
-      const now = await at();
-      if (now.y === before.y) break;
-      before = now;
-    }
+    await dev.page.waitForSelector('[data-bg] [data-background]', {timeout: 20000});
+    const before = await still(at, 'Type its code standing', {quiet: 250, ms: 15000});
+    // the draft is asked of the server as the sheet opens (lib/devkit.js draft(): its GET), and put into the fields
+    const asked = dev.page.waitForResponse(r => r.request().method() === 'GET' && decodeURIComponent(r.url()).endsWith('/__drafts/settings:pair-typed'), {timeout: 15000});
     await tap(dev.page, '[data-type]');
     try { await dev.page.waitForSelector(sheetSel + ' [data-code]', {timeout: 5000}); }
     catch (e) {
@@ -409,7 +444,7 @@ async function pairDraft() {
       }, [before.y, before.h])}));
       throw e;
     }
-    await sleep(900);                                   // the draft is asked of the server as the sheet opens
+    await asked; await frames(dev.page);
   };
   const read = () => dev.page.evaluate(() => { const s = document.querySelector('.dk-sheet.dk-in');
     return {code: s.querySelector('[data-code]').value, address: s.querySelector('[data-address]').value, fp: s.querySelector('[data-fp]').value}; });
@@ -418,17 +453,19 @@ async function pairDraft() {
   await dev.page.fill(sheetSel + ' [data-code]', typed.code);
   await dev.page.fill(sheetSel + ' [data-address]', typed.address);
   await dev.page.fill(sheetSel + ' [data-fp]', typed.fp);
-  await sleep(1500);                                    // the kit sends a draft 600 ms after the last key
+  // the kit sends a draft 600 ms after the last key: on the server, as typed
+  await until(async () => (await draftOf('settings:pair-typed')).includes(typed.fp) && (await draftOf('settings:pair-typed')).includes(typed.code),
+              'the typed code as a draft on the server', {ms: 15000});
   await dev.page.reload();
   await open();
   const r1 = await read();
-  check('the typed code, address and fingerprint come back after a reload', JSON.stringify(r1) === JSON.stringify(typed), JSON.stringify(r1));
+  expect('the typed code, address and fingerprint come back after a reload', JSON.stringify(r1) === JSON.stringify(typed), JSON.stringify(r1));
   await dev.killBySystem();
   await open();
   const r2 = await read();
-  check('and after the server is killed and started again (stopped by the system)', JSON.stringify(r2) === JSON.stringify(typed), JSON.stringify(r2));
+  expect('and after the server is killed and started again (stopped by the system)', JSON.stringify(r2) === JSON.stringify(typed), JSON.stringify(r2));
   await tapText(dev.page, sheetSel, 'Cancel');
-  await sleep(300);
+  await waitFor(dev.page, () => !document.querySelector('.dk-sheet.dk-in'), null, 8000, 'the sheet closed');
 }
 
 /* ================================================================ every form */
@@ -437,14 +474,17 @@ async function forms(broken = false) {
     await dev.turn(form);
     await dev.open('/m/settings/');
     await waitFor(dev.page, () => window.__appSettings && window.__appSettings.ready);
-    await sleep(900);
+    // the list drawn: its rows and what each says standing
+    await still(() => dev.page.evaluate(() => [...document.querySelectorAll('.as-row')].map(e => e.textContent.length + ':' + Math.round(e.getBoundingClientRect().top))),
+                form + ': the list drawn', {quiet: 400, ms: 15000});
+    await calm(dev.page, form + ': the list');
     const two = await dev.page.evaluate(() => document.querySelector('#as-panes').classList.contains('dk-two'));
     const expectTwo = form === 'tablet' || form === 'tablet-sideways';
     if (!broken) {
-      check(`${form}: the list beside the section only on a tablet (720 px and more)`, two === expectTwo, String(two));
+      expect(`${form}: the list beside the section only on a tablet (720 px and more)`, two === expectTwo, String(two));
       const small = await dev.page.evaluate(SMALL);
-      check(`${form}: every tap area on the list at least 48 px`, small.length === 0, small.join(', '));
-      check(`${form}: no sideways scroll on the list`, (await dev.page.evaluate(SIDEWAYS)) <= 1);
+      expect(`${form}: every tap area on the list at least 48 px`, small.length === 0, small.join(', '));
+      expect(`${form}: no sideways scroll on the list`, (await dev.page.evaluate(SIDEWAYS)) <= 1);
       await shot('settings');
     }
     for (const id of broken ? ['backups'] : SECTIONS) {
@@ -455,20 +495,22 @@ async function forms(broken = false) {
         await tap(dev.page, `.as-row[data-go="${id}"]`);
         await waitFor(dev.page, id => { const s = document.querySelector('#as-' + id + '.as-open .as-body');
           return s && s.children.length > 0; }, id);
-        await sleep(700);
+        await drawn(dev.page, id);
+        await calm(dev.page, 'the section ' + id);
       }
       if (!broken) {
         const small = await dev.page.evaluate(SMALL);
-        check(`${form} ${id}: every tap area at least 48 px`, small.length === 0, small.join(', '));
-        check(`${form} ${id}: no sideways scroll`, (await dev.page.evaluate(SIDEWAYS)) <= 1, String(await dev.page.evaluate(SIDEWAYS)));
+        expect(`${form} ${id}: every tap area at least 48 px`, small.length === 0, small.join(', '));
+        expect(`${form} ${id}: no sideways scroll`, (await dev.page.evaluate(SIDEWAYS)) <= 1, String(await dev.page.evaluate(SIDEWAYS)));
         await shot('settings-' + id);
       }
       if (!two) {
         const res = await dev.back();
-        await sleep(400);
-        const st = await dev.page.evaluate(() => ({list: !!document.querySelector('[data-pane=a]').offsetParent,
-          sec: !!document.querySelector('[data-pane=b]').offsetParent, path: location.pathname}));
-        const ok = check(`${broken ? 'BROKEN ' : ''}${form} ${id}: back returns from the section to the list`,
+        // what back left: read once the panes stand (a kit whose back does not return leaves them as they were)
+        await calm(dev.page, 'back from ' + id);
+        const st = await still(() => dev.page.evaluate(() => ({list: !!document.querySelector('[data-pane=a]').offsetParent,
+          sec: !!document.querySelector('[data-pane=b]').offsetParent, path: location.pathname})), form + ' ' + id + ': the panes after back', {quiet: 300, ms: 10000});
+        const ok = expect(`${broken ? 'BROKEN ' : ''}${form} ${id}: back returns from the section to the list`,
                          st.list && !st.sec && st.path === '/m/settings/', JSON.stringify(st) + ' ' + res);
         if (broken) return ok;
       }
@@ -486,19 +528,21 @@ async function keyboard() {
     await tap(dev.page, sheetSel + ' [data-code]');
     const before = await dev.page.evaluate(() => document.documentElement.getAttribute('data-form'));
     await dev.keyboard(true);
-    await sleep(500);
+    // the kit hears the keyboard (html[data-keyboard=up]) and keeps the field in view: read once it stands
+    await waitFor(dev.page, () => document.documentElement.getAttribute('data-keyboard') === 'up', null, 10000, 'the keyboard heard');
+    await still(() => dev.page.evaluate(() => { const r = document.querySelector('.dk-sheet.dk-in [data-code]').getBoundingClientRect();
+      return [Math.round(r.top), Math.round(r.bottom), Math.round(visualViewport.height)]; }), form + ': the field placed', {quiet: 300, ms: 10000});
     const m = await dev.page.evaluate(() => {
       const f = document.querySelector('.dk-sheet.dk-in [data-code]'), r = f.getBoundingClientRect(), vv = visualViewport;
       return {form: document.documentElement.getAttribute('data-form'), kb: document.documentElement.getAttribute('data-keyboard'),
               focus: document.activeElement === f, top: r.top, bottom: r.bottom, edge: vv.offsetTop + vv.height};
     });
-    check(`${form}: the keyboard up in "Type its code" leaves the form ${before}, the field in view`,
+    expect(`${form}: the keyboard up in "Type its code" leaves the form ${before}, the field in view`,
           m.form === before && m.kb === 'up' && m.focus && m.top >= -1 && m.bottom <= m.edge + 1, JSON.stringify(m));
     if (form === 'phone') await shot('settings-devices-type-keyboard');
     await dev.keyboard(false);
-    await sleep(300);
-    await dev.back();
-    await sleep(300);
+    await waitFor(dev.page, () => document.documentElement.getAttribute('data-keyboard') !== 'up', null, 10000, 'the keyboard gone');
+    await backTo(dev.page);
   }
 }
 
@@ -506,7 +550,7 @@ async function keyboard() {
 async function backups() {
   await dev.turn('phone');
   const doc = dev.seeded.docs[1].id;
-  check('the studio document is here before', (await api('/studio/api/docs/' + doc)).status === 200);
+  expect('the studio document is here before', (await api('/studio/api/docs/' + doc)).status === 200);
   await openSection('backups');
   const n0 = dev.calls.length;
   await tap(dev.page, '[data-save="everything"]');
@@ -514,19 +558,19 @@ async function backups() {
   const calls = dev.calls.slice(n0).map(c => c.method);
   const call = dev.calls.slice(n0).find(c => c.method === 'saveUrl');
   const zipPath = call && JSON.parse(call.answer || '{}').path;
-  check('Save… on Everything goes out through ParsehApp.saveUrl, never save() with the bytes',
+  expect('Save… on Everything goes out through ParsehApp.saveUrl, never save() with the bytes',
         saved && calls.includes('saveUrl') && !calls.includes('save') && !!zipPath, JSON.stringify({calls, zipPath}));
   let names = '';
   try {
     names = await new Deno.Command('unzip', {args: ['-l', zipPath], stdout: 'piped'}).output().then(o => new TextDecoder().decode(o.stdout));
   } catch (_) {}
-  check('the file saved is the backup of everything', /parseh-everything\.json/.test(names) && /studio\.zip/.test(names), names.slice(0, 300));
+  expect('the file saved is the backup of everything', /parseh-everything\.json/.test(names) && /studio\.zip/.test(names), names.slice(0, 300));
   const days = (await api('/settings/api/backups/state')).body.days;
-  check('the day of the backup is written down (Settings → Backups says it)', days.everything && days.everything.at, JSON.stringify(days.everything));
+  expect('the day of the backup is written down (Settings → Backups says it)', days.everything && days.everything.at, JSON.stringify(days.everything));
 
   const del = await fetch(dev.base + '/studio/api/docs/' + doc, {method: 'DELETE', headers: {Cookie: 'parseh_app_key=' + dev.key}});
   await del.body?.cancel();
-  check('a document deleted', (await api('/studio/api/docs/' + doc)).status === 404, String(del.status));
+  expect('a document deleted', (await api('/studio/api/docs/' + doc)).status === 404, String(del.status));
 
   await dev.open('/m/settings/backups/');
   await waitFor(dev.page, () => document.querySelector('[data-load="everything"]'));
@@ -534,13 +578,13 @@ async function backups() {
   await tap(dev.page, '[data-load="everything"]');
   const looked = await waitFor(dev.page, () => /It holds/.test((document.querySelector('.dk-sheet.dk-in') || {}).textContent || ''), null, 60000);
   const holds = await dev.page.evaluate(() => (document.querySelector('.dk-sheet.dk-in [data-holds]') || {}).textContent || '');
-  check('the load sheet says what the backup holds before anything is loaded', looked && /2 documents/.test(holds) && /book/.test(holds), holds);
+  expect('the load sheet says what the backup holds before anything is loaded', looked && /2 documents/.test(holds) && /book/.test(holds), holds);
   await shot('settings-backups-load-sheet');
   await tapText(dev.page, sheetSel, 'Load ·');
   const done = await waitFor(dev.page, () => /The backup is loaded/.test(document.querySelector('#as-backups .as-said').textContent), null, 120000);
-  check('the load runs as the server\'s task and ends', done, await dev.page.evaluate(() =>
+  expect('the load runs as the server\'s task and ends', done, await dev.page.evaluate(() =>
     document.querySelector('#as-backups .as-said').textContent + ' | ' + (document.querySelector('[data-load-progress]') || {}).textContent));
-  check('A BACKUP OUT THEN IN ROUND-TRIPS: the deleted document is back', (await api('/studio/api/docs/' + doc)).status === 200);
+  expect('A BACKUP OUT THEN IN ROUND-TRIPS: the deleted document is back', (await api('/studio/api/docs/' + doc)).status === 200);
 }
 
 /* ================================================================ reading help: sizes, the room */
@@ -562,20 +606,20 @@ async function reading(broken = false) {
                   room: (s.querySelector('[data-room]') || {}).textContent,
                   get: [...s.querySelectorAll('button')].some(b => /^Get/.test(b.textContent))} : null;
     });
-    const ok = check(`${broken ? 'BROKEN ' : ''}Reading help refuses a dictionary that will not fit (freeSpace 5 MB): no Get, the room said`,
+    const ok = expect(`${broken ? 'BROKEN ' : ''}Reading help refuses a dictionary that will not fit (freeSpace 5 MB): no Get, the room said`,
                      m && m.refused && !m.get && /5 MB free/.test(m.room), JSON.stringify(m));
     if (broken) return ok;
-    check('the size is said before (the Persian dictionary, in MB)', m && /MB/.test(m.size), JSON.stringify(m));
+    expect('the size is said before (the Persian dictionary, in MB)', m && /MB/.test(m.size), JSON.stringify(m));
     await shot('settings-reading-refused');
-    await dev.back();
-    await sleep(300);
+    await backTo(dev.page);
     dev.setFree(16e9);
     await tap(dev.page, '[data-item="dict:fa"] [data-get]');
     await waitFor(dev.page, () => document.querySelector('.dk-sheet.dk-in [data-room]'), null, 5000);
     await shot('settings-reading-get-sheet');
     await tapText(dev.page, sheetSel, 'Get');
-    await sleep(800);
-    check('with room, Get asks the server for it (and nothing was asked while refused)', asked === 1, String(asked));
+    // the ask reached the server (the route above answers it)
+    await until(() => asked >= 1, 'Get asking the server for the dictionary', {ms: 10000});
+    expect('with room, Get asks the server for it (and nothing was asked while refused)', asked === 1, String(asked));
   } finally {
     await dev.page.unroute('**/lookup/api/getdict');
   }
@@ -595,20 +639,20 @@ async function words(broken = '') {
     about: document.querySelector('[data-said=about]').textContent}));
   const serverSaid = server >= 1e9 ? (server / 1e9).toFixed(1) + ' GB' : Math.round(server / 1e6) + ' MB';
   // H1: one "free" number, the bridge's, said by the list as what the section holds and what is free
-  const h1 = check(`${broken ? 'BROKEN ' : ''}H1: the list says what this device holds and the bridge's free room ("… here · 17.2 GB free"), never the server's ${serverSaid}`,
+  const h1 = expect(`${broken ? 'BROKEN ' : ''}H1: the list says what this device holds and the bridge's free room ("… here · 17.2 GB free"), never the server's ${serverSaid}`,
     /^\S+ (KB|MB|GB) here · 17\.2 GB free$/.test(list.holds) && (serverSaid === '17.2 GB' || !list.holds.includes(serverSaid)),
     JSON.stringify({holds: list.holds, serverSaid}));
   if (broken === 'h1') return h1;
   // H2 (decision 9): the sections' names; the launcher said in words
-  check('H2: the sections are called "Your computers" and "Work sent to a computer"; no "Devices", no "Jobs"',
+  expect('H2: the sections are called "Your computers" and "Work sent to a computer"; no "Devices", no "Jobs"',
     list.names[0] === 'Your computers' && list.names[1] === 'Work sent to a computer' &&
     !list.names.includes('Devices') && !list.names.includes('Jobs'), JSON.stringify(list.names));
-  check('H2: About\'s line says where Parseh runs, not "the app launcher"',
+  expect('H2: About\'s line says where Parseh runs, not "the app launcher"',
     /· in a test window$/.test(list.about) && !/launcher/.test(list.about), list.about);
   await shot('settings');
   await openSection('holds');
   const held = await dev.page.evaluate(() => document.querySelector('#as-holds .as-body').textContent);
-  check('H1: What this device holds says the same 17.2 GB free once, the server\'s number nowhere',
+  expect('H1: What this device holds says the same 17.2 GB free once, the server\'s number nowhere',
     (held.match(/17\.2 GB free/g) || []).length === 1 && (serverSaid === '17.2 GB' || !held.includes(serverSaid)),
     held.replace(/\s+/g, ' ').slice(0, 200));
   await shot('settings-holds');
@@ -616,17 +660,17 @@ async function words(broken = '') {
   const dv = await dev.page.evaluate(() => ({h: document.querySelector('#as-devices h2').textContent,
     why: (document.querySelector('#as-devices [data-sync-why]') || {}).textContent || '',
     all: document.querySelector('#as-devices').textContent}));
-  check('H2: Your computers says what sync does for the person, and no longer how it calls',
+  expect('H2: Your computers says what sync does for the person, and no longer how it calls',
     dv.h === 'Your computers' && /^Your books, videos, documents and decks stay the same here and on these computers\. Parseh brings them up to date when it opens and when you tap Sync now\.$/.test(dv.why) &&
     !/never call it/.test(dv.all), JSON.stringify({h: dv.h, why: dv.why}));
   await shot('settings-devices');
   await openSection('jobs');
-  check('H2: the jobs section is headed "Work sent to a computer"',
+  expect('H2: the jobs section is headed "Work sent to a computer"',
     await dev.page.evaluate(() => document.querySelector('#as-jobs h2').textContent) === 'Work sent to a computer');
   await shot('settings-jobs');
   await openSection('about');
   const ab = await dev.page.evaluate(() => document.querySelector('#as-about .as-body').textContent);
-  check('H2: About says "In a test window that stands in for the Android app (the launcher)", never "the app launcher" bare',
+  expect('H2: About says "In a test window that stands in for the Android app (the launcher)", never "the app launcher" bare',
     /In a test window that stands in for the Android app \(the launcher\)/.test(ab) && !/the app launcher/.test(ab), ab.replace(/\s+/g, ' ').slice(0, 200));
   await shot('settings-about');
   // H3: Reading help, this device's languages first, each folded to one row
@@ -643,28 +687,28 @@ async function words(broken = '') {
             // a closed <details> keeps its content's boxes (content-visibility): checkVisibility says whether it shows
             hidden: !(document.querySelector('[data-item="dict:fa"] [data-get]') || {checkVisibility: () => false}).checkVisibility()};
   });
-  check('H3: every language is one folded row, the others under "Other languages", closed',
+  expect('H3: every language is one folded row, the others under "Other languages", closed',
     rd.n >= 11 && rd.folded && rd.otherClosed && rd.hidden && rd.rows.length === rd.mine.length, JSON.stringify(rd));
   const fa = rd.rows.find(r => /Persian/.test(r)) || '';
   // "n of N": N is the reading helps the server lists for Persian (five in a0.8.5, six with a0.8.7's own dictionary),
   // read from the card's own rows, never pinned
   const of = fa.match(/Persian (\d+) of (\d+) · .*\d+ MB/);
-  check('H3: this device\'s languages first, Persian among them, its row "Persian · n of N · … MB", N its helps (a size where one is known)',
+  expect('H3: this device\'s languages first, Persian among them, its row "Persian · n of N · … MB", N its helps (a size where one is known)',
     rd.mine.includes('fa') && !!of && +of[2] === rd.faItems && +of[1] <= +of[2] && !/unknown/.test(fa),
     fa + ' | helps listed ' + rd.faItems + ' | mine ' + rd.mine.join(','));
   // review mend P11: a language whose own name is its English one is named once ("English", not "English · English")
   const twice = await dev.page.evaluate(() => [...document.querySelectorAll('#as-reading .as-langname')].map(n => n.textContent.trim())
     .filter(t => { const [a, b] = t.split(' · '); return b !== undefined && a.trim().toLowerCase() === b.trim().toLowerCase(); }));
-  check('P11: no language named twice in a row ("English · English")', twice.length === 0, twice.join(' | '));
+  expect('P11: no language named twice in a row ("English · English")', twice.length === 0, twice.join(' | '));
   await shot('settings-reading');
   await tap(dev.page, '[data-lang-card="fa"] > summary');
   const opened = await dev.page.evaluate(() => {
     const g = document.querySelector('[data-item="dict:fa"] [data-get]');
     return !!g && g.checkVisibility() && document.querySelector('[data-lang-card="fa"]').open;
   });
-  check('H3: a tap on the row unfolds its downloads, each with its Get', opened);
+  expect('H3: a tap on the row unfolds its downloads, each with its Get', opened);
   const small = await dev.page.evaluate(SMALL);
-  check('H3: every tap area in the unfolded Reading help at least 48 px', small.length === 0, small.join(', '));
+  expect('H3: every tap area in the unfolded Reading help at least 48 px', small.length === 0, small.join(', '));
   await shot('settings-reading-open');
   dev.setFree(16e9);
   return true;
@@ -675,7 +719,7 @@ async function prompts() {
   await dev.turn('phone');
   const made = await api('/settings/api/prompts/save', {surface: 'studio-doc', name: 'My lesson prompt', kind: 'added',
                                                          text: 'Write a short lesson with five new words.'});
-  check('a prompt of mine made (the API)', made.status === 200, JSON.stringify(made.body).slice(0, 200));
+  expect('a prompt of mine made (the API)', made.status === 200, JSON.stringify(made.body).slice(0, 200));
   const id = made.body.prompt.id;
   await openSection('prompts');
   const n0 = dev.calls.length;
@@ -685,18 +729,18 @@ async function prompts() {
   const file = share && JSON.parse(share.answer || '{}').path;
   let json = null;
   try { json = JSON.parse(await Deno.readTextFile(file)); } catch (_) {}
-  check('Share hands the prompt\'s file to ParsehApp.share', !!json && JSON.stringify(json).includes('five new words'), String(file));
+  expect('Share hands the prompt\'s file to ParsehApp.share', !!json && JSON.stringify(json).includes('five new words'), String(file));
   await tap(dev.page, `[data-prompt="${id}"] [data-delete]`);
   await dev.page.waitForSelector(sheetSel, {timeout: 5000});
   await tapText(dev.page, sheetSel, 'Delete');
   await waitFor(dev.page, id => !document.querySelector(`[data-prompt="${id}"]`), id);
   const gone = (await api('/settings/api/prompts/state', {})).body.prompts.every(p => p.name !== 'My lesson prompt');
-  check('Delete asks, then the prompt is gone', gone);
+  expect('Delete asks, then the prompt is gone', gone);
   dev.queueFiles([file]);
   await tap(dev.page, '[data-import]');
   await waitFor(dev.page, () => /is here/.test(document.querySelector('#as-prompts .as-said').textContent));
   const back = (await api('/settings/api/prompts/state', {})).body.prompts.some(p => p.name === 'My lesson prompt');
-  check('"Bring one in" through ParsehApp.pickFile brings it back', back);
+  expect('"Bring one in" through ParsehApp.pickFile brings it back', back);
 }
 
 /* ================================================================ the suite's own proof */
@@ -705,8 +749,13 @@ async function brokenRuns() {
   const bridge = await Deno.readTextFile(new URL('../lib/appbridge.js', import.meta.url));
   const noFree = bridge.replace('freeSpace: function () {', 'freeSpaceGone: function () {');
   await dev.page.route('**/lib/appbridge.js', r => r.fulfill({status: 200, contentType: 'application/javascript', body: noFree}));
-  const before = results.length, errs = dev.page.errors.length;
-  const caught1 = !(await reading(true));
+  // the broken runs' checks go into the proof's own set: what they find wrong is what is wanted; a run that throws
+  // on its way to its check has failed it as well, and says so there
+  proof = checks('proof', {quiet: true});
+  const errs = dev.page.errors.length;
+  const run = fn => fn().then(ok => !ok, e => { proof.failed('BROKEN, thrown before its check: ' + String(e.message || e).split('\n')[0]); return true; });
+  const caught1 = await run(() => reading(true));
+  const failed1 = proof.failures.length;
   await dev.page.unroute('**/lib/appbridge.js');
   // the kit's back that does not return from the section to the list
   const kit = await Deno.readTextFile(new URL('../lib/devkit.js', import.meta.url));
@@ -716,20 +765,25 @@ async function brokenRuns() {
   try {
     const save = FIVE.slice();
     FIVE.length = 0; FIVE.push('phone');
-    caught2 = !(await forms(true));
+    caught2 = await run(() => forms(true));
     FIVE.length = 0; FIVE.push(...save);
   } finally { await dev.page.unroute('**/lib/devkit.js'); }
+  const failed2 = proof.failures.length;
   // the list's line from the server's free number, as before review lane I: H1 must fail
   const js = await Deno.readTextFile(new URL('../lib/appsettings.js', import.meta.url));
   const oldFree = js.replace("B.freeSpace()]", "getJ('/m/settings/api/free').then(function (j) { return j.free; })]");
   await dev.page.route('**/lib/appsettings.js', r => r.fulfill({status: 200, contentType: 'application/javascript', body: oldFree}));
   let caught3 = false;
-  try { caught3 = !(await words('h1')); } finally { await dev.page.unroute('**/lib/appsettings.js'); dev.setFree(16e9); }
-  results.splice(before);                       // the broken runs' own lines are not the suite's
-  dev.page.errors.splice(errs);                 // nor the errors the broken files throw
-  check('the suite catches a bridge without freeSpace (the refusal check fails)', noFree !== bridge && caught1);
-  check('the suite catches a kit whose back does not return to the list', noBack !== kit && caught2);
-  check('the suite catches the list\'s free number taken from the server beside the bridge\'s (H1)', oldFree !== js && caught3);
+  try { caught3 = await run(() => words('h1')); } finally { await dev.page.unroute('**/lib/appsettings.js'); dev.setFree(16e9); }
+  const failed3 = proof.failures.length;
+  const said = proof.failures.slice();
+  proof = null;
+  PROOF_ERRORS = [errs, dev.page.errors.length];   // the errors the broken files throw are not the pages'
+  console.log('  the proof\'s own record: ' + JSON.stringify({reading: failed1, forms: failed2 - failed1, words: failed3 - failed2}) + ' failures, as wanted');
+  // each broken file made a check of its own run fail, and that failure is in the proof's own record
+  expect('the suite catches a bridge without freeSpace (the refusal check fails)', noFree !== bridge && caught1 && failed1 >= 1, said.slice(0, failed1));
+  expect('the suite catches a kit whose back does not return to the list', noBack !== kit && caught2 && failed2 > failed1, said.slice(failed1, failed2));
+  expect('the suite catches the list\'s free number taken from the server beside the bridge\'s (H1)', oldFree !== js && caught3 && failed3 > failed2, said.slice(failed2, failed3));
 }
 
 async function index() {
@@ -740,13 +794,14 @@ async function index() {
 img{max-width:300px;max-height:640px;border:1px solid #ccc;background:#fff}figcaption{font-size:12px;color:#555}</style>
 <h1>a0.7.1 lane 3A, as built: Settings in the app, the hub's door, Add on the shelves</h1>
 <p>Made by tests/app_settings.mjs (SHOTS=…) through the launcher, the seeded tree, the device's limits on, a computer paired.
-${results.filter(r => r.ok).length} checks passed, ${results.filter(r => !r.ok).length} failed.</p>
+${counts().passed} checks passed, ${counts().failed} failed.</p>
 ${names.map(n => `<h2>${n}</h2>` + shots.filter(s => s.name === n).map(s =>
   `<figure><a href="${s.file}"><img src="${s.file}" loading="lazy"></a><figcaption>${FORMS[s.form].label}</figcaption></figure>`).join('')).join('\n')}`;
   await Deno.writeTextFile(SHOTS + '/index.html', html);
 }
 
 let crashed = null;
+let PROOF_ERRORS = [0, 0];
 // ONLY=pairing,backups runs just those steps (while working on one); the full suite runs them all
 const ONLY = (Deno.env.get('ONLY') || '').split(',').filter(Boolean);
 const step = async (name, fn) => { if (!ONLY.length || ONLY.includes(name)) await fn(); };
@@ -768,10 +823,9 @@ try {
   crashed = e;
   console.log('CRASHED', e.stack || e);
 } finally {
-  const errs = dev.page.errors || [];
-  check('no error on any page', errs.length === 0, errs.join(' | '));
+  const errs = (dev.page.errors || []).filter((_, i) => !(i >= PROOF_ERRORS[0] && i < PROOF_ERRORS[1]));
+  expect('no error on any page', errs.length === 0, errs.join(' | '));
   await dev.close();
 }
-const bad = results.filter(r => !r.ok);
-console.log(`\napp_settings: ${results.length - bad.length} passed, ${bad.length} failed${crashed ? ', CRASHED' : ''}`);
-Deno.exit(bad.length || crashed ? 1 : 0);
+if (crashed) check(false, 'the suite ran to its end', String(crashed.stack || crashed).slice(0, 600));
+done();

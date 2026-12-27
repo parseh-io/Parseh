@@ -33,7 +33,8 @@
                                   after the first start) meets its computer back.  Not for a READY harness.
      await srv.down({signal})     the process ended the same way and NOT started again: the port refuses (a computer
      await srv.up()               switched off) for as long as the suite wants; up() starts it on the same port, over
-                                  the same tree.  srv.isDown() says which.  stop() ends a down one as well
+                                  the same tree; up({env}) with these variables too, for that one run (the same
+                                  computer back as another release).  srv.isDown() says which.  stop() ends a down one as well
      srv.pause() / srv.resume()   SIGSTOP / SIGCONT: a computer that answers nothing (silence, not refusal), and back;
                                   stop() lets a paused one go first
      stdout: 'null'               the server's stdout not piped (stderr still in the log); not for a READY harness
@@ -138,10 +139,10 @@ export async function startServer({harness = null, program = null, args = [], bu
   // ONE RUN of the server's process: spawned, its lines pumped, its port known and answering.  A restart is another
   // run on the port the first one bound (`given`): the tree, the guard's snapshot and the log are kept across runs.
   let run = null;
-  async function launch(given) {
+  async function launch(given, env2 = {}) {
     try { await Deno.remove(portfile); } catch (_) { /* first run */ }
     const r = {said: [], waiting: [], buf: '', exited: null, writer: null};
-    const procEnv = given === null ? envAll : {...envAll, PARSEH_BIND_PORT: String(given)};
+    const procEnv = given === null ? envAll : {...envAll, ...env2, PARSEH_BIND_PORT: String(given)};
     r.proc = new Deno.Command(py, {args: [ROOT + '/tests/lib/bindfree.py', portfile, harnessPath, ...args.map(fill)],
                                    cwd: root, env: procEnv, stdin: lines ? 'piped' : 'null',
                                    stdout: stdout, stderr: 'piped'}).spawn();
@@ -239,9 +240,9 @@ export async function startServer({harness = null, program = null, args = [], bu
     if (stopped) throw new Error(`${who}: the server was stopped`);
     if (lines) throw new Error(`${who}: a READY harness binds its own port; it cannot be started on the same one`);
   };
-  const again = async (was, note) => {
+  const again = async (was, note, env2) => {
     log.push(note);
-    try { await launch(was); }
+    try { await launch(was, env2); }
     catch (e) { await srv.stop().catch(() => {}); throw e; }
     if (srv.port !== was) throw new Error(`FAIL: started again on ${srv.port}, not on ${was}`);
   };
@@ -259,11 +260,11 @@ export async function startServer({harness = null, program = null, args = [], bu
     isDown = true;
     log.push(`\n-- down on ${srv.port} after ${signal} --\n`);
   };
-  srv.up = async () => {
+  srv.up = async ({env: env2 = {}} = {}) => {
     refuse('up');
     if (!isDown) throw new Error('up: the server is not down');
     isDown = false;
-    await again(srv.port, `\n-- up again on ${srv.port} --\n`);
+    await again(srv.port, `\n-- up again on ${srv.port} --\n`, env2);
   };
   srv.isDown = () => isDown;
   srv.stop = async () => {
