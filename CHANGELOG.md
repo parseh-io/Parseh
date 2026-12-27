@@ -1,3 +1,6 @@
+## [a0.8.8] - unreleased
+### Added
+
 ## [a0.8.7] - 2026-12-27
 ### Added
 - Parseh itself glosses books and videos, on the computer, every language: all of it when added, or a stretch chosen later

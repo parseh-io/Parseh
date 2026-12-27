@@ -15,6 +15,8 @@ change. A new version comes in from **Settings → Updating Parseh**
 ([Updating Parseh](../getting-started/updating.md)), which compiles this
 guide and rebuilds the readers by itself.
 
+## a0.8.8 — not yet released
+
 ## a0.8.7 — 27 December 2026
 
 - **Parseh itself writes the glosses.** Beside the LLM, a book or a video can now be glossed by Parseh, on this computer, with no chatbot and nothing sent anywhere, in every language Parseh reads and for English glossed in another language. It reads each sentence with what is installed, chooses a meaning for each word and unit in that sentence, and writes the transliteration, the vocabulary line and the meaning. What it writes is a first draft, at its best for a first reading and for correcting by hand. A compound verb, an idiom or a verb split in two is read as one unit, before the single words. [Glossing with Parseh itself](../books/glossing-with-parseh.md), [in a video](../videos/glossing-with-parseh.md).
