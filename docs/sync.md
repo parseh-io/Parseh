@@ -1324,6 +1324,7 @@ leaves the earlier `on` there. So `on` in that file repeats the landing's `at`, 
 
 **The doors that ask** answer 409 with `jobs.places`, and every page that presses one goes through `Parseh.lend` (`ParsehJobs.fetch`,
 waited for where `lib/jobs.js` has not arrived yet), which draws the question: no page shows it as a bare error.
+The studio's pages do not load `lib/parseh.js`: they call `ParsehJobs.fetch` themselves.
 
 **Sending off.** Nothing leaves, nothing is asked: the page says *Runs on this computer* and that a paired computer
 could be asked to do it once sending is on, with the link to the switch.
