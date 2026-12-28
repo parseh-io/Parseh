@@ -216,8 +216,58 @@ def summary(rec):
             "red: " + names(RED)]
 
 
-def read_base(path, side):
-    """The earlier record of `--against` -> (record, None), or (None, why it cannot be one)."""
+# THE RELEASE'S OWN RECORDS, kept in the repository, so that every lane's worktree has what `--against release` reads:
+# one of the full tier for each side and set-up, made by `keep` below (docs/releasing.md, step 1)
+KEPT = Path(__file__).resolve().parent / "baseline"
+
+
+def kept_path(side, setup, folder=None):
+    return Path(folder or KEPT) / ("%s-%s.json" % (side, setup or "bare"))
+
+
+def slim(rec):
+    """A record as it is kept: what a comparison reads and how long each took; no log, no path of this computer."""
+    home = str(Path.home())
+
+    def clean(x):
+        if isinstance(x, str):
+            return x.replace(home, "~")
+        if isinstance(x, dict):
+            return {k: clean(v) for k, v in x.items()}
+        return [clean(v) for v in x] if isinstance(x, list) else x
+    out = clean({k: v for k, v in rec.items() if k not in ("against", "host", "parts") and not k.startswith("_")})
+    out["host"] = {k: v for k, v in (rec.get("host") or {}).items() if k in ("cpus", "load", "system")}
+    if out.get("setup"):
+        out["setup"] = {"name": out["setup"]["name"], "probe": {}}
+    if out.get("checkout"):
+        out["checkout"]["changed"] = out["checkout"].get("changed") or []
+    for i in out["items"]:
+        i["log"] = ""
+        for k in ("numbers", "outlived", "tmp_left", "old_skip"):
+            i.pop(k, None)
+    return out
+
+
+def keep(paths, folder=None):
+    """The full-tier records of a release into tests/baseline/ -> [lines to print], refusing what is no whole run."""
+    said = []
+    for p in paths:
+        rec = json.loads(Path(p).read_text(encoding="utf-8"))
+        wrong = problems(rec)
+        if wrong or rec["tier"] != "full" or not rec.get("setup"):
+            raise ValueError("%s: %s" % (p, wrong[0] if wrong else "not a full-tier run in a declared set-up"))
+        to = kept_path(rec["side"], rec["setup"]["name"], folder)
+        write(slim(rec), to)
+        red = sum(1 for i in rec["items"] if i["status"] in RED)
+        said.append("%s: %d items, %d red, commit %s" % (to.name, len(rec["items"]), red, rec["commit"][:10]))
+    return said
+
+
+def read_base(path, side, setup=None):
+    """The earlier record of `--against` -> (record, None), or (None, why it cannot be one).  `release` is the last
+    release's own, kept in tests/baseline/."""
+    if str(path) == "release":
+        path = kept_path(side, setup)
     try:
         base = json.loads(Path(path).read_text(encoding="utf-8"))
     except (OSError, ValueError) as e:
@@ -289,8 +339,15 @@ def write(rec, path):
 
 
 def main(argv):
+    if len(argv) > 1 and argv[0] == "keep":
+        try:
+            print("\n".join(keep(argv[1:])))
+        except (OSError, ValueError) as e:
+            print("not kept: %s" % e)
+            return 1
+        return 0
     if len(argv) != 2 or argv[0] != "validate":
-        print("usage: python3 tests/testrecord.py validate FILE")
+        print("usage: python3 tests/testrecord.py validate FILE | keep FILE...   (the release's records, tests/baseline/)")
         return 2
     try:
         rec = json.loads(Path(argv[1]).read_text(encoding="utf-8"))

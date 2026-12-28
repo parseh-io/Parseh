@@ -10,6 +10,7 @@ import subprocess
 import sys
 import tempfile
 import unittest
+from unittest import mock
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
@@ -155,6 +156,25 @@ class Against(unittest.TestCase):
         now["against"] = got
         self.assertEqual(testrecord.problems(now), [])
         self.assertEqual(testrecord.exit_code(now), 1, "a red as before is still red")
+
+    def test_a_releases_record_is_kept_without_this_computers_paths_and_read_as_release(self):
+        with tempfile.TemporaryDirectory() as d:
+            rec = self.rec("full", a=("fail", 1), b=("partial", 0))
+            home = str(testrecord.Path.home())
+            rec["items"][0]["log"] = home + "/x.log"
+            rec["items"][1]["skips"][0]["reason"] = "no %s/mt" % home
+            rec["setup"]["probe"] = {"root": home}
+            p = testrecord.write(rec, testrecord.Path(d) / "r.json")
+            said = testrecord.keep([p], d)
+            self.assertEqual(said, ["py-full.json: 2 items, 1 red, commit 1111111111"])
+            text = testrecord.kept_path("py", "full", d).read_text(encoding="utf-8")
+            self.assertNotIn(home, text)
+            with mock.patch.object(testrecord, "KEPT", testrecord.Path(d)):
+                base, why = testrecord.read_base("release", "py", "full")
+                self.assertEqual((why, testrecord.against(rec, base)["before"]), (None, ["a"]))
+                self.assertIsNone(testrecord.read_base("release", "py", "bare")[0])
+            gate = testrecord.write({**rec, "tier": "gate"}, testrecord.Path(d) / "g.json")
+            self.assertRaises(ValueError, testrecord.keep, [gate], d)
 
     def test_another_set_up_is_said(self):
         now, base = self.rec("full", a=("pass", 0)), self.rec("bare", a=("pass", 0))

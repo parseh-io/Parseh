@@ -240,7 +240,7 @@ def main(argv=None):
                     help="where the modules' sandboxes are (tests/memfiles.py): in memory where the computer has it")
     ap.add_argument("--reach", action="store_true",
                     help="write down what each module runs and opens, for the map of tests/reach.py (--keep), beside the record")
-    ap.add_argument("--against", help="an earlier run's record: say which reds are new and which are as before")
+    ap.add_argument("--against", help="an earlier run's record, or `release` (the last release's, tests/baseline/): say which reds are new and which are as before")
     a = ap.parse_args(argv)
     table = _table(a.table)
     a.scripts = [Path(x).resolve() for x in a.script]
@@ -275,7 +275,7 @@ def main(argv=None):
             return 2
     earlier = None
     if a.against:
-        earlier, why = testrecord.read_base(a.against, "py")
+        earlier, why = testrecord.read_base(a.against, "py", a.setup)
         if why:
             print("%sNOT STARTED: --against: %s" % (tag, why), flush=True)
             return 2

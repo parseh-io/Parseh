@@ -563,7 +563,7 @@ def main(argv=None):
     ap.add_argument("--reach", action="store_true",
                     help="write down what each suite's server runs and opens, for the map of tests/reach.py (--keep)")
     ap.add_argument("--against", default="",
-                    help="an earlier run's record-browser.json: say which reds are new and which are as before")
+                    help="an earlier run's record-browser.json, or `release` (tests/baseline/): say which reds are new and which are as before")
     ap.add_argument("--files", choices=("auto", "memory", "disk"), default="auto",
                     help="where the copies and the suites' files are (tests/memfiles.py): in memory where the computer has it")
     a = ap.parse_args(argv)
@@ -640,7 +640,7 @@ def main(argv=None):
                 parts[rel] = folder
     earlier = None
     if a.against:
-        earlier, whynot = testrecord.read_base(a.against, "browser")
+        earlier, whynot = testrecord.read_base(a.against, "browser", a.setup)
         if whynot:
             print(f"{tag}NOT STARTED: --against: {whynot}", flush=True)
             return 2
