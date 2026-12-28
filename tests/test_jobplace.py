@@ -4,18 +4,15 @@ every door obeys.  No server and no partner: what this computer and the paired o
 choice is kept in a folder of the test's own.  The pages themselves: tests/where_pages.mjs."""
 import os
 import re
-import sys
 import tempfile
 import unittest
 from unittest import mock
 
-HERE = os.path.dirname(os.path.realpath(__file__))
-ROOT = os.path.dirname(HERE)
-sys.path.insert(0, os.path.join(ROOT, "lib"))
+import jobplace as P
+import syncid
+import syncjobs as J
 
-import jobplace as P          # noqa: E402
-import syncid                 # noqa: E402
-import syncjobs as J          # noqa: E402
+ROOT = os.path.dirname(os.path.dirname(os.path.realpath(__file__)))
 
 LINUX, OLD = "aaaa1111", "bbbb2222"
 
