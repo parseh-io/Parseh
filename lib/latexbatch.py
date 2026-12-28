@@ -503,14 +503,16 @@ def activity_entries(entry, keep, now=None):
         return []
     if over and not st["total"] and not st["error"]:
         return []                       # nothing was to be made: the page says so itself, no "Done" for it
+    import jobplace
+    on = jobplace.here_said()           # always this computer: a batch is never lent (docs/sync.md)
     asked = j.get("asked") or 0
     if st["phase"] in ("starting", "scanning", "planning"):
-        label = "Looking through %d document%s for LaTeX drawings" % (asked, "" if asked == 1 else "s")
+        label = "Looking through %d document%s for LaTeX drawings" % (asked, "" if asked == 1 else "s") + on
         done, total = (st["docs_done"], st["docs_total"] or asked) if st["phase"] != "planning" else (asked, asked)
         stage = "reading the documents" if st["phase"] != "planning" else "working out what is not made yet"
     else:
         n = st["docs"] or asked
-        label = "Making the LaTeX drawings of %d document%s" % (n, "" if n == 1 else "s")
+        label = "Making the LaTeX drawings of %d document%s" % (n, "" if n == 1 else "s") + on
         done, total = st["done"], st["total"]
         stage = ("waiting for memory" if st["waiting"] else
                  ("%d being made%s" % (st["active"], " · " + st["last"] if st["last"] else "")) if st["active"] else (st["last"] or None))

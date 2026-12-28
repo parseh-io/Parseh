@@ -6638,7 +6638,7 @@
     // may be sent to a paired computer that can estimate (lib/jobs.js, a0.7.0); once it is offered
     // for sending, the job's own state is followed ("waiting for a computer" waits as long as it
     // must), never this page's two minutes
-    return (window.ParsehJobs ? window.ParsehJobs.fetch : fetch)('/youtube/api/estimate', {
+    return Parseh.lend('/youtube/api/estimate', {
       method: 'POST', headers: {'Content-Type': 'application/json'},
       body: JSON.stringify(body), signal: ctl.signal
     }, {offered: function () { clearTimeout(timer); }}).then(function (r) {
@@ -7636,12 +7636,12 @@
     var r = rgRange();
     if (!r) return;
     $('#rgowngo').disabled = true;
-    if (OWN.sends && window.ParsehJobs) {
+    if (OWN.sends) {
       ownLent(null);
       $('#rgownline').textContent = ownAway() ? 'Sending to ' + OWN.where.name() + '…' : 'Starting…';
       var body = Object.assign({ video: CFG.id, from: r[0], to: r[1], regloss: !!RG.regloss.checked, perfield: !!RG.perfield.checked,
                                  layer: mobileMode() ? 'mobile' : 'browser' }, OWN.where ? OWN.where.body() : {});
-      ParsehJobs.fetch('/youtube/api/glossjob/start', { method: 'POST', headers: { 'Content-Type': 'application/json' },
+      Parseh.lend('/youtube/api/glossjob/start', { method: 'POST', headers: { 'Content-Type': 'application/json' },
                                                         body: JSON.stringify(body) }, { defer: true })
         .then(function (resp) { return resp.json().catch(function () { return { ok: false, error: 'the server answered ' + resp.status }; }); })
         .then(function (k) {

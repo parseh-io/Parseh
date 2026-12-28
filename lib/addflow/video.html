@@ -787,7 +787,7 @@
           // the glossing sent: "Send to <computer>" (lib/jobs.js), then the Ready step says where it is
           line.textContent = 'Sending the glossing to a computer…';
           var ask = {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({video: id, whole: true})};
-          return (window.ParsehJobs ? ParsehJobs.fetch : fetch)('/youtube/api/glossjob/start', ask, {defer: true})
+          return Parseh.lend('/youtube/api/glossjob/start', ask, {defer: true})
             .then(function (r) { return r.json().catch(function () { return {ok: false, error: 'the server answered ' + r.status}; }); })
             .then(function (k) {
               F.data.result.job = k.ok && k.job ? {id: k.job.id, name: k.job.prefer_name || k.job.taken_by_name || ''} : null;

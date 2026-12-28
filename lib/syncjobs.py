@@ -142,7 +142,7 @@ def _doc():
         for r in doc["asked"].values():
             if r.get("state") not in OPEN:
                 continue
-            if r.get("kind") == "transcribe" and not _inputs_kept(r):
+            if r.get("kind") in ("transcribe", "word-align") and not _inputs_kept(r):
                 r["drops"] = list(dict.fromkeys((r.get("drops") or []) + [
                     x for x in (r.get("taken_by"), r.get("asked_of")) if x]))
                 r.update(state="cancelled", reason="Parseh was restarted, so the recording is gone",
@@ -508,7 +508,8 @@ def _here_stt(args):
         return False, "this computer cannot transcribe: the model %s is not installed" % args["model"]
     if not args.get("model") and not capabilities().get("whisper"):
         return False, "this computer cannot transcribe: no Whisper model is installed"
-    if sttjobs.busy():
+    # `again`: the one running is this very one, waiting for another computer and chosen again (sttjobs.move)
+    if sttjobs.busy() and args.get("again") is not True:
         return False, "%s is transcribing something else" % syncid.name()
     return True, ""
 
@@ -1102,10 +1103,10 @@ def ask_now(kind, args, lacks, deadline=30.0):
     if not switches()["send"]:
         return None, "Sending jobs to paired computers is off here: Settings \u2192 Devices turns it on, under Jobs."
     who = who_can(kind, args)
-    can = sorted((w for w in who if w["can"]), key=lambda w: w["reachable"] is False)
+    can = asked_first([w for w in who if w["can"]])
     if not can:
         return None, why_nobody(lacks, who)["say"]
-    jid = ask(kind, args, KINDS[kind]["title"], prefer=can[0]["id"])["id"]
+    jid = ask(kind, args, KINDS[kind]["title"], first=can[0]["id"])["id"]
     end = time.time() + deadline
     try:
         while time.time() < end:
@@ -1113,7 +1114,8 @@ def ask_now(kind, args, lacks, deadline=30.0):
             if v is None or v["state"] == "cancelled":
                 break
             if v["state"] == "done":
-                return v.get("result"), None
+                got = v.get("result")        # and which computer answered, which the page says
+                return (dict(got, on=v.get("taken_by_name") or "") if isinstance(got, dict) else got), None
             if v["state"] == "failed":
                 return None, v.get("reason") or "%s could not do it." % can[0]["name"]
             time.sleep(0.05)
@@ -1121,6 +1123,16 @@ def ask_now(kind, args, lacks, deadline=30.0):
     finally:
         cancel(jid)                    # still open: taken back first (an ended one is left as it is)
         forget_result(jid)
+
+
+def asked_first(rows):
+    """Who is asked a one-word question, for which the page offers no choice (a0.8.8): the computer last chosen for
+    glossing where it is one of them, then the others as ever, those that answer first."""
+    last = None
+    with contextlib.suppress(Exception):
+        import jobplace
+        last = (jobplace.kept("gloss") or {}).get("place")
+    return sorted(rows, key=lambda w: (w.get("reachable") is False, w["id"] != last))
 
 
 APPLY = {"latex-draw": _apply_draw}   # kind -> fn(rec, staged files, result): outputs that are not a unit's
@@ -1428,10 +1440,23 @@ def can_here(kind, args):
     return k["here"](args or {})
 
 
+def _told_apart(partners):
+    """The paired computers, each under a name of its own (a0.8.8): a computer may be renamed to what another is called,
+    and "Desk" twice in a choice, or "waiting for Desk", would not say which.  Two of one name carry the start of their
+    ids, "Desk (3f2a)"; so does one named as this computer is."""
+    names = [p.get("name") for p in partners]
+    with contextlib.suppress(Exception):
+        import syncid
+        names.append((syncid.identity(make=False) or {}).get("name"))
+    return [dict(p, name="%s (%s)" % (p["name"], p["id"][:4])) if p.get("name") and names.count(p["name"]) > 1 else p
+            for p in partners]
+
+
 def _names():
     try:
         import syncpeer
-        return {p["id"]: p.get("name") or p["id"] for p in syncpeer.partners() if isinstance(p, dict)}
+        return {p["id"]: p.get("name") or p["id"] for p in
+                _told_apart([p for p in syncpeer.partners() if isinstance(p, dict) and p.get("id")])}
     except Exception:                                 # noqa: BLE001 -- no transport: no partner
         return {}
 
@@ -1441,8 +1466,8 @@ def _partners():
         import syncpeer
         # never a partner that removed this computer (lane H): no offer, no question, until paired again;
         # never one that only calls (a0.7.1): it takes no job, and nothing here ever calls it
-        return [p for p in syncpeer.partners() if isinstance(p, dict) and p.get("id")
-                and not p.get("removed_you") and (p.get("device") or {}).get("calls_only") is not True]
+        return _told_apart([p for p in syncpeer.partners() if isinstance(p, dict) and p.get("id") and not p.get("removed_you")
+                            and (p.get("device") or {}).get("calls_only") is not True])
     except Exception:                                 # noqa: BLE001
         return []
 
@@ -1512,7 +1537,7 @@ def read_word(code, sent):
     key = (code, sent["text"], sent["at"], sent["len"])
     if key in _READ:
         return _READ[key]
-    rows = who_can("read-word", {"code": code})
+    rows = asked_first(who_can("read-word", {"code": code}))
     for r in rows:
         heard_caps(r["id"])                       # an analyzer it got since: known at the next word
     silent = []
@@ -1612,10 +1637,11 @@ def video_unit(video_dir):
     return "video:" + rel
 
 
-def ask(kind, args, title, unit=None, prefer=None, inputs=None, deliver=None, meta=None):
+def ask(kind, args, title, unit=None, prefer=None, inputs=None, deliver=None, meta=None, first=None):
     """A new job, asked here -> its record.  It waits until a partner that can
     takes it.  `prefer` is THE COMPUTER THE PERSON CHOSE: the job is offered to that one and to no other, ever
     (a0.8.8) -- silent, busy or restarted, it is waited for, which the job says, until the person takes it back.
+    `first` is only who is asked first, where nobody chose (ask_now): refused there, the others are asked.
 
     `inputs` {inner: path}: files on THIS computer the partner needs (a tab's
     recording), which it fetches with jobs.input, by sha256, in pieces.  Or
@@ -1646,6 +1672,7 @@ def ask(kind, args, title, unit=None, prefer=None, inputs=None, deliver=None, me
            "asked_by": syncid.install_id(), "asked_by_name": syncid.name(), "state": "waiting",
            "taken_by": None, "taken_by_name": None, "reason": "", "say": _waits({"prefer": prefer}),
            "at": now, "asked_at": now, "heard": None, "asked_of": None, "prefer": prefer,
+           "first": first, "since": now,
            "drops": [], "result": None, "note": "", "inputs": files, "deliver": deliver,
            "meta": _clean_meta(meta)}
     with _LOCK:
@@ -1675,10 +1702,11 @@ def _clean_meta(meta):
     if not isinstance(meta, dict):
         return {}
     out = {}
-    link = meta.get("link")
-    if isinstance(link, str) and link.startswith("/") and not link.startswith("//") and chr(92) not in link \
-            and len(link) < 600:
-        out["link"] = link
+    for k in ("link", "asked_at"):           # `asked_at`: the page it was asked from (a0.8.8), where it is chosen again
+        link = meta.get(k)
+        if isinstance(link, str) and link.startswith("/") and not link.startswith("//") and chr(92) not in link \
+                and len(link) < 600:
+            out[k] = link
     if isinstance(meta.get("thing"), str):
         out["thing"] = meta["thing"][:200]
     return out
@@ -1694,7 +1722,7 @@ def _public(rec, mine=True):
     out["mine"] = mine
     # a0.7.1 4B: what the device's card and Settings → Jobs say (docs/app-ui.md "The waiting state")
     for k in ("stage", "progress", "waits", "heard", "asked_at", "meta", "note", "asked_of", "prefer",
-              "seen", "hidden", "sending"):
+              "seen", "hidden", "sending", "since"):
         out[k] = rec.get(k)
     out["args"] = {k: v for k, v in (rec.get("args") or {}).items() if k in _SHOWN_ARGS}
     # a0.7.5 (P4.6): a job that went on after Parseh restarted says so; one waiting for Wi-Fi offers to go on
@@ -2307,7 +2335,7 @@ def _place(rec):
         _set(rec, asked_of=None)
     partners = _partners()
     chosen = rec.get("prefer")
-    partners.sort(key=lambda p: p.get("reachable") is False)
+    partners.sort(key=lambda p: (p["id"] != rec.get("first"), p.get("reachable") is False))
     if chosen:
         # NEVER MOVED TO ANOTHER COMPUTER (a0.8.8): the place was the person's choice, and so is another one
         partners = [p for p in partners if p["id"] == chosen]
@@ -2361,7 +2389,7 @@ def _place(rec):
             _set(rec, asked_of=None, note=str(e))
             continue
         if ans.get("taken"):
-            name = ans.get("name") or names.get(pid, pid)
+            name = names.get(pid) or ans.get("name") or pid       # as every page calls it (_told_apart)
             _set(rec, state="taken", taken_by=pid, taken_by_name=name, asked_of=None, heard=time.time(),
                  at=time.time(), say="on %s" % name, note="")
             return
@@ -2387,9 +2415,22 @@ SILENT = "it does not answer"
 
 
 def _waits(rec, note=""):
-    """What a waiting job says: which computer it waits for, where the person chose one, and why it waits."""
+    """What a waiting job says: which computer it waits for, where the person chose one, since when, and why it waits:
+    "waiting for Desk since 14:20: it does not answer".  It never gives up by itself (the coordinator's ruling for
+    a0.8.8), so a job of hours or days must say how old its waiting is, wherever it is read."""
     who = _names().get(rec.get("prefer")) if rec.get("prefer") else None
-    return "waiting for %s" % (who or "a computer") + (": " + note if note else "")
+    since = " since %s" % _since(rec["since"]) if note and rec.get("since") else ""
+    return "waiting for %s%s" % (who or "a computer", since) + (": " + note if note else "")
+
+
+def _since(at):
+    """A time of day, with its day where that is not today: "14:20", "Mon 14:20", "3 Dec 14:20"."""
+    t, now = time.localtime(at), time.localtime()
+    hour = time.strftime("%H:%M", t)
+    if t[:3] == now[:3]:
+        return hour
+    return "%s %s" % (time.strftime("%a", t) if time.time() - at < 6 * 86400 else
+                      "%d %s" % (t.tm_mday, time.strftime("%b", t)), hour)
 
 
 def _wifi_wait(rec, need):
@@ -2425,7 +2466,9 @@ def _give_back(rec, why, drop=True):
     with _LOCK:
         if drop and pid and pid not in rec["drops"]:
             rec["drops"].append(pid)
-        rec.update(state="waiting", taken_by=None, taken_by_name=None, heard=None, note=why, their_say="",
+        # waited for since it was last heard, not since this look gave up on it
+        rec["since"] = rec.get("heard") or time.time()
+        rec.update(state="waiting", taken_by=None, taken_by_name=None, heard=None, note=why, their_say="", quiet=False,
                    say=_waits(rec, why), at=time.time())
         _job_work(rec)
         _save()
@@ -2691,10 +2734,27 @@ def activity_entries(entry, keep, now=None):
         if not j["mine"] and running and j["kind"] in ("record-transcribe", "transcribe"):
             out.append(_person_entry(entry, j))
             continue
-        out.append(entry("job-%s" % j["id"], "job", label, j["at"], stage=j.get("say"),
-                         page="/settings/", finished=None if running else j["at"],
-                         ok=j["state"] == "done"))
+        e = entry("job-%s" % j["id"], "job", label, j["at"], stage=None if j["mine"] else j.get("say"),      # its own label says it
+                  page="/settings/", finished=None if running else j["at"], ok=j["state"] == "done")
+        if j["mine"] and running and j["stuck"]:
+            # the computer chosen does not take it: what the person can do about it, from any page (a0.8.8)
+            e["act"] = [{"label": "Cancel", "post": "/__jobs/cancel", "id": j["id"]},
+                        {"label": "Choose again", "post": "/__jobs/cancel", "id": j["id"], "then": _asked_at(j)}]
+        out.append(e)
     return out
+
+
+def _asked_at(j):
+    """The page a job is asked from again: the one it was asked from where that is known, else its book's, video's or
+    text's, else the Jobs of Settings."""
+    import urllib.parse
+    meta = j.get("meta") or {}
+    link = meta.get("asked_at") or meta.get("link")
+    kind, _, name = str(j.get("unit") or "").partition(":")
+    name = urllib.parse.quote(name)
+    return link or {"book": "/books/%s/reader/" % name if j.get("kind") != "book-build" else "/books/",
+                    "video": "/youtube/v/%s/" % name.rsplit("/", 1)[-1], "text": "/texts/"}.get(kind) \
+        or "/settings/devices/#jobs"
 
 
 def _clock(s):

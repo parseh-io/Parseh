@@ -1174,7 +1174,7 @@ a.wbtn{display:inline-block;text-decoration:none;color:var(--accent-fg)}
   // after the door wrote: the job, then the reader on it (#parseh-gloss opens its sheet on Parseh's way)
   function ownStart(reader, body, res, w) {
     if (w) body = Object.assign(body, w.body());
-    var J = window.ParsehJobs, ask = J ? function (u, o) { return J.fetch(u, o, {defer: true}); } : fetch;
+    var ask = function (u, o) { return Parseh.lend(u, o, {defer: true}); };
     return ask(reader + '__glossjob/start', {method: 'POST', headers: {'Content-Type': 'application/json'},
                                               body: JSON.stringify(body)})
       .then(function (r) { return r.json(); })

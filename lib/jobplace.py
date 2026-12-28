@@ -90,20 +90,35 @@ def keep(kind, place, name=""):
 
 # ------------------------------------------------------------------ which computer made it, after
 def mine():
-    """This install's id, for the record of what it made ("" before it has one).  THE ID AND NOT THE NAME: a record
-    goes to every paired install by sync, where the computer may be called otherwise by then; and a copy made for
-    someone else (lib/bundle.py) carries neither."""
+    """This install's id ("" before it has one)."""
     with contextlib.suppress(Exception):
         import syncid
         return (syncid.identity(make=False) or {}).get("install") or ""
     return ""
 
 
-def on_said(ids):
-    """The computers that made something, by name: "Desk", "Desk and Mac" -- this one by its name too, since the page
-    that says it may be open in another device's browser; "" where the record names none, or where this install is
-    paired with nothing (there is one computer, and nothing to say)."""
-    ids = [i for i in dict.fromkeys(ids) if isinstance(i, str) and i]
+def stamp():
+    """What a record of something made here says of this computer: {"id", "name"}, or None before it has an id.  THE ID,
+    since a computer can be renamed and two can carry one name; AND THE NAME IT HAD, since the record outlives the
+    pairing.  A copy made for someone else (lib/bundle.py) carries neither."""
+    me = mine()
+    if not me:
+        return None
+    import syncid
+    return {"id": me, "name": syncid.name()}
+
+
+def on_said(made):
+    """The computers that made something (stamp()s, or ids), by name: "Desk", "Desk and Mac" -- by the name the computer
+    has now where it is this one or a paired one, by the name it had where it is paired no more; this one by its name
+    too, since the page that says it may be open in another device's browser; "" where the record names none, or where
+    this install is paired with nothing and made it itself (there is one computer, and nothing to say)."""
+    had = {}
+    for m in made:
+        i, n = (m.get("id"), m.get("name")) if isinstance(m, dict) else (m, "")
+        if isinstance(i, str) and i:
+            had[i] = had.get(i) or (n if isinstance(n, str) else "")
+    ids = list(had)
     if not ids:
         return ""
     names = {p["id"]: p.get("name") or p["id"][:8] for p in _sj()._partners()}
@@ -111,7 +126,7 @@ def on_said(ids):
         return ""
     import syncid
     names[mine()] = syncid.name()
-    said = list(dict.fromkeys(names.get(i) or "a computer no longer paired" for i in ids))
+    said = list(dict.fromkeys(names.get(i) or had[i] or "a computer no longer paired" for i in ids))
     return said[0] if len(said) == 1 else ", ".join(said[:-1]) + " and " + said[-1]
 
 

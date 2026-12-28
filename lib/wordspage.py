@@ -52,6 +52,7 @@ ROOT = os.path.dirname(HERE)
 for _p in (HERE, os.path.join(ROOT, "markdown", "app"), os.path.join(ROOT, "markdown", "exlex")):
     if _p not in sys.path:
         sys.path.insert(0, _p)
+import jobplace                                                     # noqa: E402
 import languages                                              # noqa: E402
 import wordgen                                                # noqa: E402
 import wordpack                                               # noqa: E402
@@ -1032,7 +1033,7 @@ def build_start(code, gloss):
             if t.get("kind") == "words" and t.get("pair") == pair:
                 return t["id"]
         L, G = languages.get(code), languages.get(gloss)
-        label = "Building the practice pack: %s glossed in %s" % (L.name, G.name)
+        label = "Building the practice pack: %s glossed in %s%s" % (L.name, G.name, jobplace.here_said())
         rel = os.path.relpath(wordpack.path_for(code, gloss), ROOT)
         return T.start("words", "Starting", lambda t: _build_work(t, code, gloss), expect=rel,
                        resume={"kind": TASK_KIND, "code": L.key, "gloss": G.code}, label=label, pair=pair)

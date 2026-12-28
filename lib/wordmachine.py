@@ -49,6 +49,7 @@ ROOT = os.path.dirname(HERE)
 if HERE not in sys.path:
     sys.path.insert(0, HERE)
 
+import jobplace             # noqa: E402
 import languages          # noqa: E402
 import wordpack           # noqa: E402
 
@@ -523,7 +524,7 @@ def start(code, gloss, after_build=False):
                 return t["id"]
             if not after_build and t.get("kind") == "words" and t.get("pair") == pair:
                 raise MachineError("The pack is being built: its machine readings are made when it is ready.")
-        label = "Making the machine’s readings: %s glossed in %s" % (L.name, G.name)
+        label = "Making the machine’s readings: %s glossed in %s%s" % (L.name, G.name, jobplace.here_said())
         return tasks.start(TASK_KIND, "Starting", lambda t: _work(t, L.key, G.code), unit="items",
                            resume={"kind": TASK_KIND, "code": L.key, "gloss": G.code}, label=label, pair=pair,
                            act="install")

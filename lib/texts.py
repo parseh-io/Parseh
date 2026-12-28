@@ -478,7 +478,8 @@ def better(code, gloss, record, variety=None, now=None):
     # never compared (it said "the dictionaries changed" of a gloss just made there); a part it had not is one this
     # computer has, not one installed since
     import jobplace
-    other = bool(made.get("on")) and made["on"] != jobplace.mine()
+    on = made.get("on")
+    other = isinstance(on, dict) and on.get("id") != jobplace.mine()
     out = [("%s, which the computer that glossed it had not" if other else "%s, installed since it was glossed")
            % words.get(n, n) for n in levels if n not in (made.get("levels") or ())]
     if other:
@@ -529,9 +530,9 @@ def _record_of(glossed, use, line, sources_):
 
 
 def _made(use, line, sources_):
-    """How a sentence was glossed, and on which of the person's computers (its id, never its name: lib/jobplace.py)."""
+    """How a sentence was glossed, and on which of the person's computers (lib/jobplace.py stamp)."""
     import jobplace
-    out, on = {"levels": sorted(use), "line": line, "sources": sources_}, jobplace.mine()
+    out, on = {"levels": sorted(use), "line": line, "sources": sources_}, jobplace.stamp()
     return dict(out, on=on) if on else out
 
 

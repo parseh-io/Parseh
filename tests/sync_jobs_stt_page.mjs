@@ -11,6 +11,9 @@ import { chromium } from 'npm:playwright-core@1.52.0';
 //   Transcribe -> the video is put in its frame and "Start recording" records
 //   it -> the pieces go to B as always -> the page says "Waiting for A…" / "On A…" ->
 //   the transcript A made is in B's USUAL review -> "Use" puts it in the box.
+// Then again with a B that has Whisper too (a0.8.8): A is chosen, whose line says the sound is recorded here; A falls silent
+// (SIGSTOP) as the recording is sent; the page and the list of tasks say since when it is waited for, also after a
+// reload; chosen again, it runs on B with the recording already made.
 // FAKED: Whisper (above), and THE TAB CAPTURE: youtube/lib/tabcapture.js is answered by a
 // stand-in whose embed() gives a player that does nothing and whose record() hands the page
 // four seconds of a tone in two pieces, a mark and the peaks, then "ended" -- the page's own
@@ -81,9 +84,12 @@ const FAKE_CAPTURE = `
 })();`;
 
 let browser, A, B;
-try {
-  A = await start('A', {runtime: true, models: [TURBO], segments: [[0.0, 1.5, ' uno due tre'], [2.0, 3.5, ' quattro cinque']]});
-  B = await start('B', {runtime: false, models: []});
+const SEG = [[0.0, 1.5, ' uno due tre'], [2.0, 3.5, ' quattro cinque']];
+for (const again of [false, true]) try {
+  browser = A = B = null;
+  if (again) console.log('chosen again:');
+  A = await start('A', {runtime: true, models: [TURBO], segments: SEG});
+  B = await start('B', again ? {runtime: true, models: [TURBO], segments: SEG} : {runtime: false, models: []});
   await up(A); await up(B);
   const offer = (await post(A, '/settings/api/devices/pair-start')).j;
   const paired = await post(B, '/settings/api/devices/pair-enter',
@@ -117,6 +123,7 @@ try {
   check(models.includes(TURBO), "the block offers A's model though B has none: " + models.join(','));
   // WHERE, before the press (a0.8.8): B says why it cannot, A what it has, and A alone is chosen
   const where = page.locator('#stt_where'), name = () => where.getAttribute('data-pj-place');
+  if (again) { await silent(page, where, ph, context); check(errors.length === 0, 'no error in the page: ' + errors.join(' / ')); continue; }
   await until(async () => (await name()) && (await name()) !== 'here', 'the one computer that can is chosen', {ms: 20000, every: 150});
   const said = (await where.innerText()).replace(/\s+/g, ' ');
   check(/This computer: .*speech to text is not installed/.test(said), 'the choice says why B cannot: ' + said);
@@ -152,5 +159,39 @@ try {
 } finally {
   if (browser) await browser.close();
   for (const i of [A, B]) if (i) await i.srv.stop().catch(e => fail(String(e && e.message || e)));
+}
+
+async function silent(page, where, ph, context) {
+  const flat = s => String(s || '').replace(/\s+/g, ' ').trim(), shots = Deno.env.get('SHOTS');
+  const shot = async name => { if (shots) { Deno.mkdirSync(shots, {recursive: true}); await page.screenshot({path: `${shots}/${name}.png`}); } };
+  const far = where.locator('label.pj-place:has(input:not([value=here]))');
+  await until(async () => await far.count() === 1 && await far.locator('input').isEnabled(), 'both can: a choice', {ms: 20000, every: 150});
+  check(/The sound is recorded on this computer as it plays; .+ transcribes it\./.test(flat(await far.innerText())), 'its line, before the press: ' + flat(await far.innerText()));
+  check(!/recorded/.test(flat(await where.locator('label.pj-place:has(input[value=here])').innerText())), 'and nothing of it in this computer\'s');
+  await far.click();
+  await shot('youtube-before');
+  await page.click('#stt_go');
+  await until(async () => (await ph()) === 'ready', 'the video in its frame', {ms: 20000, every: 150});
+  A.srv.pause();
+  await page.click('#stt_rec');
+  const line = async () => flat(await page.textContent('#stt_say'));
+  await until(async () => /^Waiting for .+ since \d\d:\d\d: it does not answer/.test(await line()), 'silent: the page says since when', {ms: 60000, every: 200, show: line});
+  await page.locator('#stt_again').waitFor({state: 'visible'});
+  check(!(await page.locator('#stt_again button').first().isEnabled()), 'the computer that is silent is not a new place');
+  await shot('youtube-silent');
+  const other = await context.newPage();
+  await other.goto(`http://localhost:${B.port}/books/`);
+  const tasks = async () => await other.evaluate(() => fetch('/__activity').then(r => r.json()).then(j => j.running));
+  const mine = (await tasks()).filter(t => /YouTube/.test(t.label));
+  check(mine.length === 1 && /Waiting for .+ since \d\d:\d\d: it does not answer/.test(mine[0].stage) &&
+        (mine[0].act || []).map(a => a.label).join() === 'Cancel,Choose again', 'the list of tasks says the same, on another page: ' + JSON.stringify(mine.map(t => [t.label, t.stage])));
+  await other.close();
+  await page.reload();
+  await until(async () => await page.locator('#stt_again').isVisible(), 'after a reload it is still waited for, and can be chosen again', {ms: 30000, every: 200, show: async () => await ph() + ' ' + await line()});
+  await page.locator('#stt_stuck label.pj-place:has(input[value=here])').click();
+  await page.locator('#stt_again button', {hasText: 'Do it here instead'}).click();
+  await until(async () => (await ph()) === 'review', 'chosen again, it is transcribed here with the recording already made', {ms: 60000, every: 200, show: async () => await ph() + ' ' + await line() + ' ' + flat(await page.textContent('#stt_note'))});
+  check(/uno/.test(await page.textContent('#stt_workspace')), 'and its transcript is in the review');
+  A.srv.resume();
 }
 done();

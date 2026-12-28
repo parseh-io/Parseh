@@ -76,8 +76,8 @@
   var SAY_YOUTUBE = 'The video plays here in real time, from its beginning, while this page records ' +
                     'its sound — an hour of video takes an hour. Your browser will ask which tab to ' +
                     'share: choose this tab, and turn on “Share tab audio”. Keep this tab in front ' +
-                    'until it is done. The sound is processed on this computer and deleted once the ' +
-                    'transcript is made.';
+                    'until it is done. ';
+  var SAY_DELETED = 'The sound is processed on this computer and deleted once the transcript is made.';
   var SAY_READY = 'The video is loaded. Press Start recording: it plays here in real time, from its ' +
                   'beginning, while this page records its sound. Your browser will ask which tab to ' +
                   'share — choose this tab, and turn on “Share tab audio”. Keep this tab in front ' +
@@ -275,6 +275,41 @@
     // WHERE IT IS TRANSCRIBED, and where the exact word times are made when this computer cannot (a0.8.8, lib/jobs.js)
     var whereEl = el('div'), whereWords = el('div'), WHERE = null, WORDSAT = null;
     whereEl.id = 'stt_where'; whereWords.id = 'stt_where_words';
+    // chosen again while the computer chosen does not take it
+    var moveRow = el('div', 'row'), moveGo = button('Send it there instead', 'stt_move'),
+        without = button('Keep Whisper\u2019s own word times', 'stt_without', 'wbtn quiet'), stuckBox = el('div');
+    moveRow.id = 'stt_again'; moveRow.hidden = true;
+    moveRow.appendChild(moveGo); moveRow.appendChild(without);
+    stuckBox.id = 'stt_stuck';
+    function placeStuck(kind) {
+      if (kind) {
+        if (stuckBox.previousSibling !== sayEl) sayEl.parentNode.insertBefore(stuckBox, sayEl.nextSibling);
+        var w = kind === 'word-align' ? whereWords : whereEl;
+        if (w.parentNode !== stuckBox) { stuckBox.appendChild(w); stuckBox.appendChild(moveRow); (kind === 'word-align' ? WORDSAT : WHERE).refresh(true); }
+        var at = (kind === 'word-align' ? WORDSAT : WHERE).place();
+        moveGo.disabled = !at || at === S.stuck.to || !!S.moving;
+      } else if (stuckBox.parentNode) {
+        form.insertBefore(whereWords, busyNote); form.insertBefore(whereEl, langNote.nextSibling);
+        stuckBox.remove();
+      }
+    }
+    moveGo.addEventListener('click', function () {
+      var W = S.stuck && S.stuck.kind === 'word-align' ? WORDSAT : WHERE, at = W && W.place(), run = S.run;
+      if (!S.stuck || !at) return;
+      S.moving = true; paint();
+      post('move', {job: S.job, send_to: at}).then(function (r) {
+        S.moving = false;
+        if (run !== S.run) return;
+        if (r.j.ok) { S.stuck = null; note(''); } else note(r.j.error, 'bad');
+        paint();
+      }, function () { S.moving = false; if (run === S.run) { note(SAY_SILENT, 'warn'); paint(); } });
+    });
+    without.addEventListener('click', function () {
+      if (!S.stuck) return;
+      without.disabled = true;
+      fetch('/__jobs/cancel', {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({id: S.stuck.job})})
+        .then(function () { without.disabled = false; }, function () { without.disabled = false; });
+    });
     var actions = el('div', 'row');
     [go, rec, cancel, reopen].forEach(function (b) { actions.appendChild(b); });
     var frame = el('div', 'stt-frame');
@@ -647,8 +682,15 @@
         // lent, the paired computer's own aligner makes the exact times when it has one
         var aligner = alignerFor(lang.code), ownAligner = !!(aligner && aligner.files_ready),
             exactReady = lending() || ownAligner || wordsAway();
-        whereWords.hidden = !idle || lentNow || ownAligner || !wordsAway() || !exactWanted;
-        whereEl.hidden = !idle;
+        // THE COMPUTER CHOSEN DOES NOT TAKE IT (a0.8.8): the choice is there again, with the recording kept
+        var stuck = S.phase === 'working' && S.stuck ? S.stuck.kind : '';
+        whereWords.hidden = stuck ? stuck !== 'word-align' : !idle || lentNow || ownAligner || !wordsAway() || !exactWanted;
+        whereEl.hidden = stuck ? stuck !== 'transcribe' : !idle;
+        moveRow.hidden = !stuck;
+        moveGo.textContent = stuck && (stuck === 'word-align' ? WORDSAT : WHERE).place() === 'here' ? 'Do it here instead' : 'Send it there instead';
+        without.hidden = stuck !== 'word-align';
+        if (WHERE && S.saidKind !== src.kind) { S.saidKind = src.kind; WHERE.draw(); }
+        placeStuck(stuck);
         exact.disabled = !exactReady;
         exact.checked = !!(exactReady && exactWanted);
         exactNote.textContent = lending()
@@ -659,7 +701,9 @@
           ? 'Optional alignment network installed — exact word times are ' + (exact.checked ? 'on.' : 'off.')
           : 'Optional — Whisper still gives approximate word times. Get exact word times for ' + lang.name + ' in Settings.';
         how.textContent = film ? SAY_FILM : S.phase === 'ready' ? SAY_READY
-          : (S.phase === 'recording' || S.phase === 'sending') ? SAY_KEEP : SAY_YOUTUBE;
+          : (S.phase === 'recording' || S.phase === 'sending') ? SAY_KEEP
+          : S.phase === 'working' && S.away ? 'The recording is done, and is kept here until the transcript is made on the computer chosen.'
+          : SAY_YOUTUBE + (lentNow ? 'It is then sent to ' + awayName() + ', which deletes it once the transcript is made.' : SAY_DELETED);
         go.hidden = !idle;
         rec.hidden = S.phase !== 'ready';
         cancel.hidden = !(S.phase === 'starting' || S.phase === 'loading' || S.phase === 'ready' || S.phase === 'recording'
@@ -875,6 +919,7 @@
       var body = {source: film ? 'film' : 'youtube', lang: lang.code, model: model,
                   processing: selProc.value, exact: !!exact.checked};
       if (film) body.path = src.value; else body.url = src.value;
+      S.stuck = null; S.away = false;
       // LENT: the same door through lib/jobs.js -- 409 "Send to <partner>", then 202
       if (jobs && WHERE) Object.assign(body, WHERE.body());
       if (jobs && !lending() && body.exact && !whereWords.hidden && WORDSAT.place() && WORDSAT.place() !== 'here') body.align_on = WORDSAT.place();
@@ -1086,6 +1131,8 @@
               }, function () {});
             }
           }
+          S.stuck = j.stuck || null;
+          S.away = !!j.away;
           say(j.say, j.pct);
           S.timer = setTimeout(tick, POLL_MS);
         }, function () {
@@ -1381,8 +1428,13 @@
     // the choice drawn once lib/jobs.js is there; a place chosen shows that computer's models
     function mountWhere() {
       if (WHERE || !window.ParsehJobs || !window.ParsehJobs.where) return;
-      function moved() { if (S.phase === 'idle' && S.slice) { fill(); paint(); } }
-      WHERE = window.ParsehJobs.where(whereEl, {kind: 'transcribe', args: function () { return {lang: o.lang().code}; }, onchange: moved});
+      function moved() { if (S.phase === 'idle' && S.slice) { fill(); paint(); } else if (S.stuck) paint(); }
+      WHERE = window.ParsehJobs.where(whereEl, {kind: 'transcribe', args: function () { return S.stuck ? {lang: o.lang().code, again: true} : {lang: o.lang().code}; }, onchange: moved,
+        // a YouTube video plays, and is recorded, HERE wherever it is transcribed: said before the press
+        says: function (p) {
+          return p.id === 'here' || S.stuck || o.source().kind === 'film' ? ''
+            : 'The sound is recorded on this computer as it plays; ' + p.name + ' transcribes it.';
+        }});
       WORDSAT = window.ParsehJobs.where(whereWords, {kind: 'word-align', args: function () { return {lang: o.lang().code}; }, onchange: moved});
     }
     mountWhere();

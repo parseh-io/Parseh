@@ -101,6 +101,8 @@ class Where(unittest.TestCase):
         self.assertEqual(P.on_said(["me"]), "Mac")
         self.assertEqual(P.on_said([LINUX, "me", LINUX]), "Linux box and Mac")
         self.assertEqual(P.on_said(["zzzz"]), "a computer no longer paired")
+        self.assertEqual(P.on_said([{"id": "zzzz", "name": "Gone"}]), "Gone", "paired no more: the name it had")
+        self.assertEqual(P.on_said([{"id": LINUX, "name": "Its old name"}]), "Linux box", "renamed: the name it has")
         self.assertEqual(P.on_said([]), "")
         self.partners.clear()
         self.assertEqual(P.on_said(["me"]), "", "paired with nothing: there is one computer")
@@ -119,11 +121,45 @@ class Where(unittest.TestCase):
             self.assertEqual(names.get(key), name)
 
 
+class TwoOfOneName(unittest.TestCase):
+    def test_they_are_told_apart(self):
+        ps = [{"id": "aaaa1111", "name": "Desk"}, {"id": "bbbb2222", "name": "Desk"}, {"id": "cccc3333", "name": "Mac"},
+              {"id": "dddd4444", "name": "Old"}]
+        with mock.patch.object(syncid, "identity", lambda make=True: {"install": "me", "name": "Mac"}):
+            self.assertEqual([p["name"] for p in J._told_apart(ps)], ["Desk (aaaa)", "Desk (bbbb)", "Mac (cccc)", "Old"])
+
+
+class WhoIsAskedFirst(unittest.TestCase):
+    def test_the_one_last_chosen_for_glossing_where_it_can(self):
+        rows = [{"id": "a", "reachable": True}, {"id": "b", "reachable": True}, {"id": "c", "reachable": False}]
+        for last, order in (("b", "bac"), ("c", "abc"), ("here", "abc"), (None, "abc")):
+            with mock.patch.object(P, "kept", lambda kind: {"place": last} if last else None):
+                self.assertEqual("".join(r["id"] for r in J.asked_first(rows)), order)
+
+
+class WhichLandingItWas(unittest.TestCase):
+    """glossing.json passes through a Parseh older than a0.8.8, which keeps the key it does not know and writes its own
+    time: its glosses are not said to be the earlier computer's."""
+    def test_a_later_landing_that_names_no_computer(self):
+        import json
+        import glossjob
+        with tempfile.TemporaryDirectory() as d, mock.patch.object(P, "stamp", lambda: {"id": "zz", "name": "Desk"}), \
+                mock.patch.object(J, "_partners", lambda: [{"id": "q", "name": "Mac"}]), \
+                mock.patch.object(P, "mine", lambda: "me"), mock.patch.object(syncid, "name", lambda: "Here"):
+            glossjob.note_landing("book", d, [("ch1:1.1", 0)], "parseh", level=["dictionary"])
+            self.assertEqual(glossjob.made_on(d), "Desk")
+            path = glossjob._record_path(d)
+            doc = json.load(open(path, encoding="utf-8"))
+            doc["chapters"]["ch1"]["at"] += 5
+            json.dump(doc, open(path, "w", encoding="utf-8"))
+            self.assertEqual(glossjob.made_on(d), "")
+
+
 class NothingLeavesWithAnExport(unittest.TestCase):
     def test_a_bundle_carries_no_computer(self):
         import json
         import bundle
-        raw = json.dumps({"v": 1, "chapters": {"1": {"by": "parseh", "on": "me"}}, "chunks": {}}).encode()
+        raw = json.dumps({"v": 1, "chapters": {"1": {"by": "parseh", "on": {"id": "me", "name": "Desk", "at": 1}}}, "chunks": {}}).encode()
         got = json.loads(bundle._no_computers(raw))
         self.assertEqual(got["chapters"]["1"], {"by": "parseh"})
 

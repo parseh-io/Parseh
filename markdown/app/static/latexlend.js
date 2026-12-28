@@ -227,8 +227,7 @@
     busy = true;
     buttons().forEach(function (b) { b.disabled = true; });
     say("");
-    var go = window.ParsehJobs ? window.ParsehJobs.fetch : fetch;
-    go(url, {method: "POST", headers: {"Content-Type": "application/json"}, body: "{}"})
+    (window.Parseh && Parseh.lend || fetch)(url, {method: "POST", headers: {"Content-Type": "application/json"}, body: "{}"})
       .then(function (r) {
         return r.json().catch(function () { return {}; }).then(function (j) { return {ok: r.ok, j: j}; });
       })

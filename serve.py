@@ -3659,7 +3659,7 @@ def activity_now():
             and (job["state"] == "running" or now - (job.get("finished") or 0) <= activity.KEEP):
         last = next((ln.strip() for ln in reversed(job["log"]) if ln.strip()), None)
         extra.append(activity.entry(
-            guide_entry(job["started"]), "compile", "Compiling the guide", job["started"],
+            guide_entry(job["started"]), "compile", "Compiling the guide" + jobplace.here_said(), job["started"],
             stage=last, page="/guide/",
             finished=job.get("finished") if job["state"] != "running" else None,
             ok=job["state"] == "done"))
@@ -7184,11 +7184,18 @@ class Handler(SimpleHTTPRequestHandler):
         can do it from what it last said (lib/jobs.js draws the buttons)."""
         to = body.get("send_to") if isinstance(body, dict) else None
         if isinstance(to, str) and to and to != jobplace.HERE:
-            rec = syncjobs.ask(kind, args, title, unit=unit, prefer=to, meta=body.get("job_meta"))
+            rec = syncjobs.ask(kind, args, title, unit=unit, prefer=to,
+                               meta=dict(body.get("job_meta") if isinstance(body.get("job_meta"), dict) else {}, asked_at=self._pressed_on()))
             return self.send_json({"ok": True, "lent": True, "job": syncjobs.view(rec["id"])}, 202)
         return self.send_json({"ok": False, "error": why,
                                "jobs": {"kind": kind, "send": syncjobs.who_can(kind, args),
                                         "places": jobplace.places(kind, args, self._where() != network.SELF)}}, 409)
+
+    def _pressed_on(self):
+        """The page of this toolbox a press came from, as a path ("" where the browser does not say): where a job sent
+        to a computer is chosen again."""
+        at = urllib.parse.urlsplit(self.headers.get("Referer") or "")
+        return at.path if at.netloc and at.netloc == (self.headers.get("Host") or "") else ""
 
     def _runs_here(self, kind, args, title, unit, body):
         """WHERE A HEAVY JOB RUNS (a0.8.8, lib/jobplace.py): True where the press asked for this computer (or no other
@@ -8256,13 +8263,14 @@ class Handler(SimpleHTTPRequestHandler):
             audio   ?job=&offset=[&last=1], a raw PCM16 body     -> {have}
             marks   {job, marks}       wave  {job, rate, peaks}
             status  {job}     cancel  {job}     result  {job}
+            move    {job, send_to}: the computer chosen does not take it, so another place is
 
         The source goes through the add flow's own validators (sttjobs.source_of
         is ytpages.one_source / video_id / local_target / posted_lang); every
         other route takes only the token the job made.  Every answer is
         {"ok": true, ...} or {"ok": false, "error": <a sentence>, "code": <a
         slug>}, and none of them is a traceback."""
-        if what not in ("start", "audio", "marks", "wave", "status", "cancel", "result", "review", "review-likelihood", "whisper-second-pass", "cancel-review", "use", "dictionary", "external-start", "external-action", "save-draft", "pending", "resume"):
+        if what not in ("start", "audio", "marks", "wave", "status", "cancel", "move", "result", "review", "review-likelihood", "whisper-second-pass", "cancel-review", "use", "dictionary", "external-start", "external-action", "save-draft", "pending", "resume"):
             return self.send_json({"ok": False, "error": "nothing to POST here",
                                    "code": "no-such-route"}, 404)
 
@@ -8384,6 +8392,8 @@ class Handler(SimpleHTTPRequestHandler):
                                        "places": jobplace.places("transcribe", {"model": body.get("model"), "lang": lang},
                                                                  self._where() != network.SELF)}
                     raise
+            if what == "move":               # a lent one its computer does not take, sent elsewhere (a0.8.8)
+                return sttjobs.move(token, body.get("send_to"))
             if what == "marks":
                 return sttjobs.marks(token, body.get("marks"))
             if what == "wave":
@@ -8624,6 +8634,7 @@ class Handler(SimpleHTTPRequestHandler):
             except KeyError as e:
                 return self.send_json({"ok": False, "error": str(e)}, 404)
         got = glosscount.state(code, gloss, device=device)
+        got["about"] = jobplace.for_viewer(got.get("about") or "", self._where() != network.SELF)
         if not appmode.on() and syncjobs.switches()["send"]:
             got["away"] = syncjobs.latest_asked("gloss-count", code=code, gloss=gloss)     # sent from here (a0.8.8)
         if appmode.on():

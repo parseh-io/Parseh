@@ -3654,7 +3654,7 @@ ADD_PAGE_JS = r'''
         if (BY === 'own') {
           // PARSEH ITSELF: the job on the whole video, then the player, which shows it (#parseh-gloss)
           // (or, where this computer cannot and a paired one can, sent there: lib/jobs.js asks which)
-          var J = window.ParsehJobs, ask = J ? function (u, o) { return J.fetch(u, o, {defer: true}); } : fetch;
+          var ask = function (u, o) { return Parseh.lend(u, o, {defer: true}); };
           return ask(BASE + '/api/glossjob/start', {method: 'POST', headers: {'Content-Type': 'application/json'},
             body: JSON.stringify(Object.assign({video: j.id, whole: true}, OWNWHERE ? OWNWHERE.body() : {}))}).then(function (r) { return r.json(); }).then(function (g) {
             if (!g.ok) {

@@ -692,7 +692,7 @@ def _text_bytes(rel, raw):
 
 
 def _no_computers(raw):
-    """glossing.json without which of the person's computers glossed each part (`on`, an install's id; a0.8.8): that
+    """glossing.json without which of the person's computers glossed each part (`on`, an install's id and name; a0.8.8): that
     is theirs, and a bundle may go to anyone.  The bytes untouched where it names none, or cannot be read."""
     try:
         doc = json.loads(raw.decode("utf-8"))
@@ -2047,6 +2047,15 @@ def install(data, replace=False, root=ROOT, as_name=None):
         with _open(data) as z:
             files, dirs, _dropped, _total = _entries(z, kind, own, mode)
             _unpack(z, files, dirs, tree)
+        # a Parseh older than a0.8.8 exports the record as it is: somebody else's computer is not named here
+        record = os.path.join(tree, GLOSSING)
+        if os.path.isfile(record):
+            with open(record, "rb") as fh:
+                raw = fh.read()
+            clean = _no_computers(raw)
+            if clean is not raw:
+                with open(record, "wb") as fh:
+                    fh.write(clean)
         notes = (_check_book(tree, name, what["language"], what["gloss"], mode)
                  if kind == "book"
                  else _check_video(tree, name, what["language"], what["gloss"]))

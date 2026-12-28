@@ -7052,7 +7052,7 @@ async function narrPost(what, body) {
   let r;
   try {
     // an alignment may run on a paired computer (lib/jobs.js, a0.8.8)
-    r = await (what === 'align' && window.ParsehJobs ? ParsehJobs.fetch : fetch)(act.url('__narration/' + what),
+    r = await (what === 'align' ? Parseh.lend : fetch)(act.url('__narration/' + what),
                     {method: 'POST', headers: {'Content-Type': 'application/json'},
                      body: JSON.stringify(body)});
   } catch (e) { act.end(false); throw e; }
@@ -7752,7 +7752,7 @@ async function narrByEar(n, where) {
             : 'the server did not answer (' + ((e && e.message) || e)
               + ') — nothing was estimated');
         };
-        return (window.ParsehJobs ? window.ParsehJobs.fetch : fetch)('__clip/estimate', {
+        return Parseh.lend('__clip/estimate', {
             method: 'POST', headers: {'Content-Type': 'application/json'},
             body: JSON.stringify({narration: n.id, ...req, where: undefined, ...(req.where || {})}), signal: ctl.signal},
             // lent (a0.7.0): from the offer on, the job's own state is followed, not these minutes
@@ -9593,11 +9593,11 @@ async function rgOwnGo() {
   const range = await rgRange();
   if (!range) return;
   $('#rgowngo').disabled = true;
-  if (RGOWN.sends && window.ParsehJobs) {
+  if (RGOWN.sends) {
     rgOwnLent(null);
     $('#rgownline').textContent = rgAway() ? 'Sending to ' + RGOWN.where.name() + '…' : 'Starting…';
     const body = Object.assign(range, rgFlags(), RGOWN.where ? RGOWN.where.body() : {}, {layer: rgDevice() ? 'mobile' : 'browser'});
-    const r = await ParsehJobs.fetch('__glossjob/start', {method: 'POST', headers: {'Content-Type': 'application/json'},
+    const r = await Parseh.lend('__glossjob/start', {method: 'POST', headers: {'Content-Type': 'application/json'},
                                                           body: JSON.stringify(body)}, {defer: true});
     const k = await r.json().catch(() => ({ok: false, error: 'the server answered ' + r.status}));
     if (k.ok && k.lent && k.job) rgOwnLent(k.job);

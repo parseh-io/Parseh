@@ -980,6 +980,12 @@ def _translator_name(pid):
         return pid
 
 
+def _word_of(code, eid):
+    """The entry's word, as a job of its is called ("Gloss 2 sentences of “casa”"); its id where it is not here."""
+    e = any_entry(base_code(code), eid)
+    return (e or {}).get("headword") or eid
+
+
 def gloss(code, eid, to, keys=None, h=None, body=None, again=False, cites=False):
     """Gloss with Parseh the entry's texts not glossed yet, through the sentence store: on a computer the store's
     task (followed at GET glossed); on a device, where the store raises ValueError, the gloss job to a paired
@@ -1635,7 +1641,7 @@ def _api(h, method, what, glossed_in):
         if isinstance(got, tuple):                 # a device: the gloss job to a paired computer (lib/jobs.js)
             _, args, why = got
             return h._lend("gloss", args, why, "Gloss %d sentence%s of %s" % (
-                len(args["sentences"]), "" if len(args["sentences"]) == 1 else "s", eid), None, body)
+                len(args["sentences"]), "" if len(args["sentences"]) == 1 else "s", "\u201c%s\u201d" % _word_of(lang, eid)), None, body)
         return h.send_json(got)
     if what == "glossed":
         return h.send_json(glossed(lang, eid, to, str(q.get("task") or "") or None))

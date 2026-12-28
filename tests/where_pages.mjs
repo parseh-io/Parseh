@@ -137,10 +137,30 @@ async function dictionaryPart() {
   box.srv.pause();
   await page.locator('[data-dd-gloss]').click();
   await until(async () => /Waiting for Linux box/.test(await look()), 'sent to a computer that is silent: it waits for that one', {ms: 25000});
-  const take = page.locator('.pj-panel button', {hasText: 'Take it back and choose again'});
+  const take = page.locator('.pj-panel button', {hasText: 'Choose again'});
   await take.waitFor({timeout: 30000});
   console.log('  silent:', await look(), '|', flat(await page.locator('.pj-panel').innerText()));
   check(!/this computer/.test(await look()), 'and never moved to this one');
+  const WAITS = /waiting for Linux box since \d\d:\d\d: it does not answer/i;
+  check(WAITS.test(flat(await page.locator('.pj-panel').innerText())), 'the panel says since when it is waited for');
+  check(await page.locator('.pj-panel button').allInnerTexts().then(t => t.join() === 'Cancel,Choose again'), 'with Cancel and Choose again');
+  // the same sentence in the list of tasks, on another page and after a restart of this computer
+  const other = await (await browser.newContext({viewport: {width: 1280, height: 860}})).newPage();
+  await other.goto(mac.base + '/books/');
+  const tasks = async () => (await (await fetch(mac.base + '/__activity')).json()).running.filter(t => /^job-/.test(t.id));
+  const pill = other.locator('.pa-pill');
+  await pill.click();
+  await until(async () => WAITS.test(flat(await other.locator('body').innerText())) && await other.locator('.pa-acts button', {hasText: 'Choose again'}).count(),
+              'the list of tasks says the same on another page, with Choose again', {show: async () => flat(await other.locator('body').innerText()).slice(-300) + JSON.stringify(await tasks())});
+  await other.screenshot(SHOTS ? {path: `${SHOTS}/tasks-silent.png`} : {});
+  // there, the job is taken back and the page it was asked from is open again
+  await other.locator('.pa-acts button', {hasText: 'Choose again'}).click();
+  await other.waitForURL(/\/dictionary\/fa\/e\//);
+  check(true, 'Choose again there opens the page it was asked from');
+  await until(async () => /Taken back/.test(await look()), 'and the job is taken back, which the first page says');
+  await other.close();
+  await page.locator('[data-dd-gloss]').click();       // sent once more, and taken back on its own page
+  await take.waitFor({timeout: 30000});
   await shoot(page, 'dictionary-silent');
   await take.click();
   await until(async () => /Taken back/.test(await look()), 'taken back by the person');
@@ -493,7 +513,38 @@ async function formsPart() {
   }
 }
 
-const PARTS_OF = {narration: [narrationPair, narrationPart], forms: [formsPair, formsPart],
+/* A PRESS BEFORE lib/jobs.js IS THERE: a door that asks "where?" is never shown as an error with nothing to choose */
+async function latePart() {
+  const id = await entry('it', 'casa'), at = `${mac.base}/dictionary/it/e/${encodeURIComponent(id)}`;
+  const gl = page.locator('[data-dd-gloss]');
+  let let_go;
+  const held = new Promise(r => { let_go = r; });
+  await page.route(/\/lib\/jobs\.js/, async r => { await held; await r.continue().catch(() => {}); });
+  await page.goto(at, {waitUntil: 'commit'});
+  // the page's own scripts wait for the deferred one: the press is parseh.js's, as a built reader's is
+  await until(() => page.evaluate(() => !!(window.Parseh && Parseh.lend)), 'the page is there and lib/jobs.js is not');
+  check(await page.evaluate(() => !window.ParsehJobs), 'lib/jobs.js has not come');
+  const ask = () => page.evaluate(id => { window.got = null;
+    Parseh.lend('/dictionary/api/gloss', {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({lang: 'it', id: id, to: 'en'})})
+      .then(r => r.json()).then(j => { window.got = j; }); }, id);
+  await ask();
+  await sleep(500);
+  check(await page.evaluate(() => window.got === null), 'the press waits for it');
+  let_go();
+  await until(async () => /choose where it runs/.test(flat(await page.locator('.pj-panel').innerText().catch(() => ''))), 'then the question is asked, with the places');
+  check((await page.locator('.pj-panel button').allInnerTexts()).join().includes('Send to Linux box'), 'the Linux box among them');
+  await shoot(page, 'late');
+  await page.unroute(/\/lib\/jobs\.js/);
+  await page.route(/\/lib\/jobs\.js/, r => r.abort());
+  await page.goto(at, {waitUntil: 'commit'});
+  await until(() => page.evaluate(() => !!(window.Parseh && Parseh.lend)), 'again, and this time it never comes');
+  await ask();
+  await until(() => page.evaluate(() => window.got && /load the page again/.test(window.got.error)), 'what to do is said in words', {ms: 15000});
+  errors.length = 0;                          // the file refused is this part's own doing
+  await page.unroute(/\/lib\/jobs\.js/);
+}
+
+const PARTS_OF = {late: [pair, latePart], narration: [narrationPair, narrationPart], forms: [formsPair, formsPart],
                   builds: [othersPair, buildsPart], estimate: [othersPair, estimatePart], studio: [othersPair, studioPart], reading: [othersPair, readingPart],
                   dictionary: [pair, dictionaryPart], reader: [shelfPair, readerPart], player: [shelfPair, playerPart],
                   texts: [shelfPair, textsPart], add: [shelfPair, addPart]};
