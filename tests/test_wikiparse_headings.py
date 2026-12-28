@@ -142,6 +142,21 @@ class TemplatesInsideALine(unittest.TestCase):
         wikiparse._clean_glosses(e, wikiparse.load_recipe("ar.ownwiki.json"), {})
         self.assertEqual([(s["gloss"], s.get("syn")) for s in e["senses"]], [("القرب والود.", ["قَرِيْب"]), ("غضب:", None)])
 
+    def test_the_word_that_announces_a_field_goes_with_the_template_only(self):
+        rx = wikiparse.load_recipe("fa.ownwiki.json")
+        for line, want in (("# حوزه: {{ورزش}}: نوعی برف‌سُره.", ("نوعی برف‌سُره.", ["ورزش"])),
+                           ("# حوزه: [پزشکی] دارویی آرام‌بخش.", ("حوزه: [پزشکی] دارویی آرام‌بخش.", []))):
+            pg, _s = self.one("fa", line, "نمونه")
+            e = pg.entries[0]
+            wikiparse._clean_glosses(e, rx, {})
+            self.assertEqual([(s["gloss"], s["labels"]) for s in e["senses"]], [want])
+
+    def test_a_headword_and_its_part_of_speech_alone_are_no_sense(self):
+        pg, _s = self.one("ar", "# أَسْوَأُ: {{اسم}}", "أَسْوَأ")
+        e = pg.entries[0]
+        wikiparse._clean_glosses(e, wikiparse.load_recipe("ar.ownwiki.json"), {})
+        self.assertEqual(e["senses"], [])
+
     def test_a_verse_is_an_example_and_its_place_alone_is_not(self):
         pg, _s = self.one("ar", "# نقبها.\n#: {{قرآن|الفجر|9|النص=جَابُوا الصَّخْرَ}}\n#: {{قرآن|الأعراف|57}}", "جَابَ")
         self.assertEqual([x["text"] for x in pg.entries[0]["senses"][0]["examples"]], ["«جَابُوا الصَّخْرَ» (الفجر: 9)"])
