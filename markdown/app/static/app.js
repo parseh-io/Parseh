@@ -5456,10 +5456,13 @@ function initDoc() {
      <partner>", follows the job ("waiting for a computer", "on <partner>")
      and hands back the build's answer as if it had been made here -- the PDF
      itself written into this computer's copy of the document by then.
-     Without lib/parseh.js (the studio run alone) it is the ordinary request. */
+     Without lib/jobs.js (the studio run alone) it is the ordinary request.  The studio's pages do not load
+     lib/parseh.js, so Parseh.lend is not here: jobs.js is a deferred script of the page, there once it has loaded. */
   async function buildRequest(path, opts) {
-    if (!(window.Parseh && Parseh.lend) || pageIsAway()) return api(path, opts);
-    const r = await Parseh.lend(BASE + path, {method: "POST",
+    if (!window.ParsehJobs && document.readyState === "loading")
+      await new Promise(done => document.addEventListener("DOMContentLoaded", done, {once: true}));
+    if (!window.ParsehJobs || pageIsAway()) return api(path, opts);
+    const r = await window.ParsehJobs.fetch(BASE + path, {method: "POST",
       headers: {"Content-Type": "application/json"}, body: JSON.stringify(opts.json)});
     let data = {};
     try { data = await r.json(); } catch (e) { /* non-JSON error page */ }

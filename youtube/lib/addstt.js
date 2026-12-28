@@ -914,7 +914,7 @@
       say('Starting…');
       // WHERE IT RUNS (a0.8.8): the place chosen goes with the press.  The workspace is a modal window and would cover
       // the question Parseh may still have ("which computer?"), so where there are several it opens once it is started
-      var jobs = !!window.ParsehJobs && S.slice && S.slice.lend, lent = !!jobs;
+      var jobs = !!(S.slice && S.slice.lend && window.Parseh && Parseh.lend), lent = jobs;
       if (!lent) openWorkspace();
       var body = {source: film ? 'film' : 'youtube', lang: lang.code, model: model,
                   processing: selProc.value, exact: !!exact.checked};
@@ -924,8 +924,8 @@
       if (jobs && WHERE) Object.assign(body, WHERE.body());
       if (jobs && !lending() && body.exact && !whereWords.hidden && WORDSAT.place() && WORDSAT.place() !== 'here') body.align_on = WORDSAT.place();
       var starting = jobs
-        ? window.ParsehJobs.fetch(route('start'), {method: 'POST', headers: {'Content-Type': 'application/json'},
-                                                   body: JSON.stringify(body)}, {defer: true})
+        ? Parseh.lend(route('start'), {method: 'POST', headers: {'Content-Type': 'application/json'},
+                                       body: JSON.stringify(body)}, {defer: true})
             .then(function (r) { return r.json().then(function (j) { return {status: r.status, j: j}; }); })
         : post('start', body);
       starting.then(function handle(r) {
