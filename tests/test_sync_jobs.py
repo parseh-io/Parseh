@@ -14,6 +14,7 @@ import sys
 import threading
 import time
 import unittest
+from unittest import mock
 
 from syncfake import World      # noqa: E402
 import syncexchange as X        # noqa: E402
@@ -142,6 +143,18 @@ class Lending(Jobs):
         self.switch(self.B, send=True)
         self.switch(self.A, accept=True)
         book(self.B)
+
+    def test_a_unit_changed_after_the_ask_does_not_keep_the_job_waiting(self):
+        # measured by the version at the ask, a book changed since then never matched the one the partner brought in,
+        # and the job waited for good; what it waits for is said
+        jid = self.ask_build()
+        with self.on(self.B):
+            book(self.B, "Una storia cambiata.\n")
+        with mock.patch.object(J, "_fetch_quietly", lambda *a: None):       # not there yet
+            self.step(self.B)
+        self.assertRegex(self.state(self.B, jid)["say"], "since .*: it is bringing in the newest version first$")
+        self.step(self.B, 3)
+        self.assertEqual(self.state(self.B, jid)["state"], "done", self.state(self.B, jid))
 
     def test_a_job_only_A_can_do_is_taken_by_A_and_its_result_arrives_on_B(self):
         jid = self.ask_build()

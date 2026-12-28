@@ -108,7 +108,8 @@ class OwnCopy(unittest.TestCase):
         rows = got["keys"]["fa.wiktionary"]["from"]
         self.assertEqual([r["id"] for r in rows], [self.a_id])
         self.assertEqual(rows[0]["size"], os.path.getsize(os.path.join(self.a_dict, FA)))
-        self.assertEqual(rows[0]["name"], self.a_name)
+        # both installs are on this machine and carry its name: the choice tells them apart by the start of the id
+        self.assertEqual(rows[0]["name"], "%s (%s)" % (self.a_name, self.a_id[:4]))
         self.assertFalse(rows[0]["refused"])
         it = self.get("/dictionary/api/copies?lang=it")["keys"]["it.wiktionary"]["from"][0]
         self.assertIn("older rules", it["refused"])

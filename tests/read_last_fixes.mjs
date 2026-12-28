@@ -105,7 +105,7 @@ const C = await up(async tree => { T = tree; await build('persian/names-fa', 'pe
   await Deno.writeTextFile(tree + '/config/fake-partner.json', JSON.stringify([{name: 'Study computer', can: true, levels: ['dictionary']}])); }, '--partner');
 async function add(kind) {
   const p = await open(C.base, kind === 'book' ? '/books/add/?path=new' : '/youtube/add/?src=yt', {dark: kind === 'video'});
-  const [say, go, part2] = kind === 'book' ? ['#mkownsay', '#mkown', '#mkpart'] : ['#ownsay', '#empty', '#emptypart'];
+  const [where, go, part2] = kind === 'book' ? ['#mkownwhere', '#mkown', '#mkpart'] : ['#ownwhere', '#empty', '#emptypart'];
   if (kind === 'video') await p.click('#q2 .path[data-by="own"]');
   await p.waitForSelector(go); await p.selectOption('#lang', 'fa');
   if (kind === 'book') {
@@ -115,11 +115,10 @@ async function add(kind) {
     await p.evaluate(() => { for (const i of ['ov_title', 'ov_channel']) { const e = document.getElementById(i); e.value = 'Sent'; e.dispatchEvent(new Event('input', {bubbles: true})); } });
     await p.fill('#transcript', '0:01\nسلام دنیا\n0:05\nخداحافظ دوست من\n');
   }
-  await onPage(p, s => /sent to a computer of yours/.test(document.querySelector(s).textContent), say, kind + ': the page says it can be sent to a paired computer');
+  await onPage(p, s => !document.querySelector(s).hidden && /Study computer/.test(document.querySelector(s).innerText), where, kind + ': where it runs is asked, the paired computer among the places (a0.8.8)');
   check(!(await p.isDisabled(go)) && !(await p.isDisabled(part2)), kind + ': both of Parseh\'s buttons can be pressed');
-  check(/send it to a computer/.test(await p.textContent(go)), kind + ': and the first says what it does: ' + await p.textContent(go));
-  await p.click(go);
-  await p.getByRole('button', {name: 'Send to Study computer', exact: true}).click({timeout: 30000});
+  check(/gloss it on Study computer/.test(await p.textContent(go)), kind + ': and the first says where: ' + await p.textContent(go));
+  await p.click(go);                       // the place is chosen above the button: nothing more is asked
   await p.waitForURL(/(\/reader\/|\/youtube\/v\/[^/]+\/)(#parseh-gloss)?$/, {timeout: 30000});
   const jobs = JSON.stringify(await p.evaluate(k => fetch(k === 'book' ? location.pathname + '__glossjob/state' : '/youtube/api/glossjob/state', {method: 'POST', headers: {'Content-Type': 'application/json'},
     body: JSON.stringify(k === 'book' ? {} : {video: location.pathname.split('/')[3]})}).then(r => r.json()).then(j => j.lent), kind));
@@ -133,8 +132,8 @@ await part('add to a book', async () => {
   await p.selectOption('#addinto', await p.getAttribute('#addinto option[value*="names-fa"]', 'value'));
   await p.fill('#aptext', 'او به خانه رفت.');
   await onPage(p, () => !document.querySelector('#addown').disabled, null, 'add to a book: the button is on');
-  check(/send it to a computer/.test(await p.textContent('#addown')), 'add to a book: and says it sends: ' + await p.textContent('#addown'));
-  await p.click('#addown'); await p.getByRole('button', {name: 'Send to Study computer', exact: true}).click({timeout: 30000});
+  check(/gloss it on Study computer/.test(await p.textContent('#addown')), 'add to a book: and says where: ' + await p.textContent('#addown'));
+  await p.click('#addown');
   check(await p.waitForSelector('#ownstarted').then(() => true, () => false), 'add to a book: what was added is sent');
   await p.context().close();
 });
