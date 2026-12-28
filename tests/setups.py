@@ -41,6 +41,10 @@ def _full(d):
     return os.path.isdir(d) and any(n != ".gitkeep" for n in os.listdir(d))
 
 
+# the bare set-up's twenty dictionaries: the copies kept since 2026-12-22 (docs/releasing.md, step 1)
+BARE_DICTIONARIES = ("ar", "ar.egy", "ar.gulf", "ar.lev", "ar.mor", "ca", "de", "en", "es", "fa", "fa.own.wiktionary",
+                     "fa.sounds.kaamel", "fr", "hi", "it", "it.own.wiktionary", "ja", "tr", "tr.own.wiktionary", "zh")
+
 # what the full set-up holds besides its dictionaries: every installed folder
 FULL_FOLDERS = ("analysis", "stt", "sentmodel", "glossmodel", "corpus", "mt")
 

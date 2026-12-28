@@ -83,6 +83,7 @@ from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
+import laysetup  # noqa: E402
 import memfiles  # noqa: E402
 
 # What a slot's files need in memory (its copy of the checkout, its suite's TMPDIR and browser profile), measured
@@ -586,6 +587,13 @@ def main(argv=None):
     dirty = [l for l in git(root, "status", "--porcelain").splitlines() if l.strip()]
     keepfile = root / "tests" / "lib" / "copy-ignored.txt"
     keep = [l.strip() for l in keepfile.read_text().splitlines() if l.strip() and not l.startswith("#")] if keepfile.exists() else []
+    # A COPY LAID WRONG IS REFUSED HERE, before the first suite: the slots copy these files from it, and without
+    # lib/langs.css a whole tier was once red for that alone (2026-12-28, an hour and a half)
+    missing = laysetup.ignored_missing(root)
+    if missing:
+        for line in laysetup.refusal(root, missing):
+            print(f"{tag}{line}", flush=True)
+        return 2
     parts, part_names = {}, [n for n in a.parts.split(",") if n]
     links, probed = {}, None
     if a.setup:

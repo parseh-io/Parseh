@@ -46,6 +46,7 @@ HERE = Path(__file__).resolve().parent
 ROOT = HERE.parent
 sys.path.insert(0, str(HERE))
 import checkoutguard  # noqa: E402
+import laysetup  # noqa: E402
 import memfiles  # noqa: E402
 import parts as testparts  # noqa: E402
 import sandbox  # noqa: E402
@@ -99,39 +100,16 @@ def _kill(pgid):
 _SUMMARY = re.compile(r"^(\d+) passed, (\d+) failed, (\d+) skipped\s*$", re.M)
 
 
-# THE STUDIO'S FIRST START.  The studio copies its faces into its own tree when it first starts: the bundled
-# faces of lib/fonts into markdown/exlex/assets/fonts/ (envsetup.copy_bundled_fonts) and the faces its sheets name
-# into markdown/app/static/fonts/ (server.ensure_web_fonts).  It builds those paths at run time from its own code
-# folders, so no sandbox can show a test another place for them; on a fresh copy every module that starts the
-# studio wrote 22 files into the checkout, and the guard said so.  The runner lays them first, by the product's
-# own two functions, offline, as one start of the studio would, and before its snapshot: what a test then writes
-# there is a change the guard sees.
-FIRST_START = ("markdown/exlex/assets/fonts", "markdown/app/static/fonts")
-_FIRST_START_CODE = """
-import sys
-sys.path[:0] = ["markdown/exlex", "markdown/app", "lib", "."]
-import envsetup, server
-envsetup.copy_bundled_fonts(False)
-server.ensure_web_fonts()
-"""
-
-
 def _first_start(checkout, python):
-    """Lay what the studio's first start lays -> how many files that added (0 when nothing was missing)."""
-    if not (checkout / "markdown" / "app" / "server.py").is_file():
+    """Lay what git ignores and Parseh's first start makes (tests/laysetup.py) -> how many files that added.  It builds
+    those paths at run time from its own code folders, so no sandbox can show a test another place for them; on a
+    fresh copy every module that starts the studio wrote 22 files into the checkout, and the guard said so.  Laid here
+    before the guard's snapshot: what a test then writes there is a change the guard sees."""
+    try:
+        return laysetup.lay_ignored(checkout, python)
+    except (RuntimeError, OSError, subprocess.SubprocessError) as e:
+        print("run.py: the studio's first start could not be laid (%s): the guard will name what a module adds" % e, flush=True)
         return 0
-
-    def count():
-        return sum(len(files) for d in FIRST_START for _, _, files in os.walk(checkout / d))
-    was = count()
-    env = {k: v for k, v in os.environ.items() if k not in ("PARSEH_SANDBOX", "PARSEH_SANDBOX_TRACKED")}
-    env["PYTHONPATH"] = ""
-    r = subprocess.run([python, "-c", _FIRST_START_CODE], cwd=str(checkout), env=env,
-                       capture_output=True, text=True, timeout=300)
-    if r.returncode != 0:
-        print("run.py: the studio's first start could not be laid (%s): the guard will name what a module adds"
-              % (r.stderr.strip().splitlines() or ["no output"])[-1], flush=True)
-    return count() - was
 
 
 def _read_script(log, code):
@@ -311,7 +289,7 @@ def main(argv=None):
     watch_each = a.jobs == 1
     laid = _first_start(Path(a.checkout), a.python)
     if laid:
-        print("%slaid as at the studio's first start: %d faces (%s)" % (tag, laid, ", ".join(FIRST_START)), flush=True)
+        print("%slaid as at Parseh's first start: %d files (tests/lib/copy-ignored.txt)" % (tag, laid), flush=True)
     rec["first_start"] = laid
     before = checkoutguard.snapshot(Path(a.checkout))
     lock = threading.Lock()
