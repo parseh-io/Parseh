@@ -227,7 +227,7 @@
         $('#r-gpart').addEventListener('click', function (e) { e.preventDefault(); F.done(this.getAttribute('href')); });
         $('#r-gall').addEventListener('click', function () {
           var b = this; b.disabled = true;
-          (window.ParsehJobs ? ParsehJobs.fetch : fetch)(href + '__glossjob/start', {method: 'POST', headers: {'Content-Type': 'application/json'},
+          Parseh.lend(href + '__glossjob/start', {method: 'POST', headers: {'Content-Type': 'application/json'},
             body: JSON.stringify({whole: true, layer: 'mobile'})}, {defer: true})
             .then(function (x) { return x.json().catch(function () { return {ok: false, error: 'the server answered ' + x.status}; }); })
             .then(function (k) {

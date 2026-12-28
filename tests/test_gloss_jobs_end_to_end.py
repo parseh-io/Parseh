@@ -12,7 +12,7 @@ say A can gloss the pair and at which levels, the offer, the exchange that bring
 in words, the glosses back on B by ordinary sync with the book's glossing.json, and the reader as the job's files.
 
   1. B's door answers 409 with "Send to A", A named as able, its levels for the pair said;
-  2. sent: the job waits ("waiting for a computer"), then A takes it and says how far it is; done, B's ch1.tex has
+  2. sent: the job waits ("waiting for <A>"), then A takes it and says how far it is; done, B's ch1.tex has
      A's glosses, B's glossing.json says they were Parseh's, and B's reader carries them.
 """
 import json
@@ -105,7 +105,7 @@ class GlossJob(unittest.TestCase):
         st, out = ask(self.B, "POST", READER + "__glossjob/start", {"first": 0, "last": last, "send_to": self.A_id})
         self.assertEqual(st, 202, out)
         jid = out["job"]["id"]
-        self.assertIn(out["job"]["say"], ("waiting for a computer",) + tuple("on " + n for n in ("A",)), out)
+        self.assertIn(out["job"]["say"], ("waiting for " + out["job"]["prefer_name"], "on " + out["job"]["prefer_name"]), out)
         said = set()
 
         def ended():

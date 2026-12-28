@@ -433,7 +433,7 @@ html[data-mode=mobile] body[data-page=index] .tagbar .tag{min-height:40px;font-s
 /* a document: the text, its contents, its glosses, what links to it, and the
    size of the text -- nothing that edits it or builds anything from it */
 html[data-mode=mobile] body[data-page=doc] :is(.topbar-actions,.metabar,#btn-stop,
-  #btn-build,#pdf-options,#btn-pdf-toggle,#btn-add-all,#btn-duplicate,#btn-delete,
+  #btn-build,#build-where,#pdf-options,#btn-pdf-toggle,#btn-add-all,#btn-duplicate,#btn-delete,
   .ex-to-deck,.audio-edit,.gloss-edit,#btn-print,.dropdown){display:none!important}
 html[data-mode=mobile] body[data-page=doc] .toolbar{position:sticky;top:0;z-index:30;
   flex-wrap:wrap;gap:8px;padding:6px 12px;background:var(--chrome-panel);

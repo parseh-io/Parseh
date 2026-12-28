@@ -474,7 +474,16 @@ def better(code, gloss, record, variety=None, now=None):
         words = glossjob._LEVEL_WORDS
     except Exception:                   # noqa: BLE001
         words = {}
-    out = ["%s, installed since it was glossed" % words.get(n, n) for n in levels if n not in (made.get("levels") or ())]
+    # GLOSSED ON ANOTHER OF THE PERSON'S COMPUTERS (a0.8.8): its dictionaries are not this one's, so their stamps are
+    # never compared (it said "the dictionaries changed" of a gloss just made there); a part it had not is one this
+    # computer has, not one installed since
+    import jobplace
+    on = made.get("on")
+    other = isinstance(on, dict) and on.get("id") != jobplace.mine()
+    out = [("%s, which the computer that glossed it had not" if other else "%s, installed since it was glossed")
+           % words.get(n, n) for n in levels if n not in (made.get("levels") or ())]
+    if other:
+        return out
     if stamp and made.get("sources") not in (None, stamp):
         out.append("the dictionaries changed")
     return out
@@ -517,7 +526,14 @@ def _record_of(glossed, use, line, sources_):
             if doubt is not None:
                 d["doubt"] = doubt
         chunks.append(d)
-    return {"chunks": chunks, "by": "parseh", "made": {"levels": sorted(use), "line": line, "sources": sources_}}
+    return {"chunks": chunks, "by": "parseh", "made": _made(use, line, sources_)}
+
+
+def _made(use, line, sources_):
+    """How a sentence was glossed, and on which of the person's computers (lib/jobplace.py stamp)."""
+    import jobplace
+    out, on = {"levels": sorted(use), "line": line, "sources": sources_}, jobplace.stamp()
+    return dict(out, on=on) if on else out
 
 
 def _work(t):
@@ -582,9 +598,11 @@ def gloss_sentences(code, gloss, sentences, source, variety=None, again=False):
     got = glossjob.installed(languages.get_or_default(code).code, gloss, variety)
     if not got.get("can"):
         raise ValueError(got.get("say") or "Parseh cannot gloss this pair on this computer")
+    import jobplace
     L = languages.get_or_default(code)
     return tasks.start(KIND, "Starting", _work, resume={"kind": KIND, "code": L.code, "gloss": gloss,
                                                         "variety": variety, "sentences": ss, "source": source,
                                                         "again": bool(again)},
-                       label="Glossing %d sentence%s with Parseh" % (len(ss), "" if len(ss) == 1 else "s"),
+                       label="Glossing %d sentence%s with Parseh%s" % (len(ss), "" if len(ss) == 1 else "s",
+                                                                      jobplace.here_said()),
                        act="build", code=L.code, gloss=gloss)

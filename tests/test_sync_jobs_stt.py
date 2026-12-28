@@ -112,7 +112,7 @@ class LentTranscription(Lent):
     def test_the_recording_travels_and_the_transcript_comes_back_into_the_review(self):
         tok, job = self.record(marks=[[0, 0.0], [16000 * 4, 4.0]])
         self.assertFalse(self.look(job))
-        self.assertEqual(self.status(tok)["say"], "Waiting for a computer…")
+        self.assertEqual(self.status(tok)["say"], "Waiting for A…")
         got_input = []
         real = J._pull_inputs
 
@@ -175,7 +175,7 @@ class LentTranscription(Lent):
         self.step(self.B, 4)
         self.assertFalse(self.look(job))
         self.assertEqual(self.status(tok)["state"], "queued")
-        self.assertTrue(self.status(tok)["say"].startswith("Waiting for a computer"))
+        self.assertTrue(self.status(tok)["say"].startswith("Waiting for A"))
         self.w.reachable[self.A.id] = True
         self.step(self.B, 3)
         self.assertTrue(self.look(job))
@@ -198,6 +198,47 @@ class LentTranscription(Lent):
         self.assertTrue(self.look(job))
         with self.on(self.B):
             self.assertEqual(J.view(job["lend"]["job"])["state"], "cancelled")
+
+    def stuck(self):
+        """A silent: the job waits for it, and says it can be moved."""
+        self.w.reachable[self.A.id] = False
+        J.DEADLINE = 0.0
+        self.step(self.B, 3)
+
+    def test_chosen_again_it_runs_here_with_the_recording_already_made(self):
+        tok, job = self.record()
+        with self.on(self.B), self.assertRaises(sttjobs.Refusal):
+            sttjobs.move(tok, "here")                  # it is not waiting for a silent computer yet
+        self.stuck()
+        self.assertFalse(self.look(job))
+        st = self.status(tok)
+        self.assertEqual(st["stuck"], {"kind": "transcribe", "job": job["lend"]["job"], "to": self.A.id})
+        self.assertRegex(st["say"], r"^Waiting for A since \d\d:\d\d: it does not answer")
+        with self.on(self.B):
+            acts = sttjobs.activity_entries(lambda *a, **k: k, 3600) and [e for e in sttjobs.activity_entries(
+                lambda *a, **k: dict(k), 3600)][0]["act"]
+            self.assertEqual([a["label"] for a in acts], ["Cancel", "Choose again"])
+            with self.assertRaises(sttjobs.Refusal):
+                sttjobs.move(tok, "nobody")
+            sttjobs.move(tok, "here")
+            self.assertTrue(sttjobs.lend_look(job))
+            self.assertIsNone(job["lend"])
+            sttjobs._run(job)
+            res = sttjobs.result(tok)
+        self.assertIn("سلام", res["text"])
+        self.assertNotIn("Transcribed on A.", res["notes"])
+
+    def test_chosen_again_it_goes_to_another_computer(self):
+        tok, job = self.record()
+        self.stuck()
+        self.assertFalse(self.look(job))
+        first = job["lend"]["job"]
+        with self.on(self.B), mock.patch.object(J, "who_can", lambda kind, args: [{"id": "ffff", "name": "Third", "can": True}]):
+            sttjobs.move(tok, "ffff")
+            self.assertFalse(sttjobs.lend_look(job), "it goes on")
+            self.assertEqual(J.view(first)["state"], "cancelled")
+            self.assertEqual(J.view(job["lend"]["job"])["prefer"], "ffff")
+            self.assertTrue(os.path.isfile(job["pcm"]), "the recording is still here")
 
     def test_a_film_on_this_computer_is_sent_whole(self):
         film = stt_fakes.write_wav(os.path.join(self.w.B.root, "talk.wav"), 4)

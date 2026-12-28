@@ -108,6 +108,7 @@
    grey of a label it read as switched off.  And a half that cannot be had
    here is faded as the row's grey buttons are, under a pointer that says
    no, with its title saying why. */
+.tl-where{align-self:center}.tl-where[hidden]{display:none}
 .tl-est{display:inline-flex;align-items:stretch;gap:4px;flex-wrap:nowrap}
 .tl-by{display:inline-flex;align-items:stretch}
 .tl-by-b{font:inherit;font-size:12px;padding:4px 8px;border:1px solid var(--tl-rule);

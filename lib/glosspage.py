@@ -212,7 +212,16 @@ def ask(q):
     if not str(q.get("text") or "").strip() or len(str(q.get("sentence") or "")) > LONGEST:
         return here(dict(q, text="")), None
     import syncjobs
-    return syncjobs.ask_now("choose", dict(q, surface=q.get("surface") or "book"), LACKS)
+    got, why = syncjobs.ask_now("choose", dict(q, surface=q.get("surface") or "book"), LACKS)
+    on = got.pop("on", "") if isinstance(got, dict) else ""
+    if on:
+        # WHICH COMPUTER ANSWERED is said (a0.8.8): the page offered no choice, so it says who was asked
+        for c in [got.get("chose")] + list(got.get("choices") or []):
+            if isinstance(c, dict):
+                c["on"] = on
+        if not got.get("chose") and not got.get("choices"):
+            why = "Parseh on %s chose nothing here: the dictionary is the answer." % on
+    return got, why
 
 
 def can(code, gloss):

@@ -23,6 +23,7 @@ import threading
 
 import activity
 import books
+import jobplace
 import readerfiles
 import syncbuilds
 import version
@@ -113,7 +114,7 @@ def _one(book, build, stage, long_after):
     def say():
         with lock:
             if not said["over"]:
-                said["tok"] = activity.begin(KIND, LABEL, stage=stage)
+                said["tok"] = activity.begin(KIND, LABEL + jobplace.here_said(), stage=stage)
     texts, old = _texts(book), _note(book)
     starts = old.get("starts", 0) if old.get("by") == version.VERSION and old.get("texts") == texts else 0
     # noted before it begins: what ends the app in the middle leaves no other trace

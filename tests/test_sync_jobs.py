@@ -297,6 +297,42 @@ class OneTakes(Jobs):
         took = [c for c in self.w.calls if c[2] == "jobs.offer"]
         self.assertEqual(len(took), 1, took)
 
+    def test_the_computer_chosen_is_waited_for_and_since_when_is_said_everywhere(self):
+        """a0.8.8: chosen and silent, the job goes to nobody else and never ends by itself; the page, the list of tasks
+        and both after a restart say since when, with Cancel and Choose again."""
+        J.CAPS_FORCE[self.C.id] = dict(CAN)
+        self.switch(self.B, send=True)
+        self.switch(self.A, accept=True)
+        self.switch(self.C, accept=True)
+        self.w.reachable[self.A.id] = False
+        J.DEADLINE = 0.0
+        with self.on(self.B):
+            jid = J.ask("book-build", {"what": "pdf"}, "Build “Storia”", unit=BOOK, prefer=self.A.id)["id"]
+            J._doc()["asked"][jid]["since"] = time.mktime(time.strptime(time.strftime("%Y-%m-%d") + " 00:00", "%Y-%m-%d %H:%M"))
+        self.step(self.B, 5)
+        with self.on(self.C):
+            self.assertEqual(J.jobs(), [], "never the other one")
+        said = "waiting for A since 00:00: it does not answer"
+        self.assertEqual(self.state(self.B, jid)["say"], said)
+
+        def tasks():
+            with self.on(self.B):
+                return [e for e in J.activity_entries(lambda i, k, label, at, **kw: dict(kw, id=i, label=label), 3600)
+                        if e["id"] == "job-" + jid]
+        for after in ("", "after a restart"):
+            if after:
+                with self.on(self.B):
+                    J._save()
+                J.forget()
+                J.register()
+            got = tasks()
+            self.assertEqual([(e["label"], e["stage"], e["finished"]) for e in got], [("Build “Storia” — " + said, None, None)], after)
+            self.assertEqual([a["label"] for a in got[0]["act"]], ["Cancel", "Choose again"], after)
+            self.assertEqual(got[0]["act"][1]["then"], "/books/")
+        self.w.reachable[self.A.id] = True
+        self.step(self.B, 4)
+        self.assertEqual((self.state(self.B, jid)["state"], self.state(self.B, jid)["taken_by"]), ("done", self.A.id))
+
 
 def fake_words(rec, say):
     """The partner's aligner stood in: each segment's words, spread evenly."""

@@ -607,8 +607,9 @@ body.links-open .linkspane { transform: none; visibility: visible; }
   .editor-livebar:not([hidden]) + .split { height: calc(100vh - 3.05rem); }
   .split.own-tab { grid-template-rows: minmax(0, 1fr); }
 }
+#build-where:empty{display:none}
 /* the page that is a preview: what acts on the SAVED document is not here, since what is on the page is not that */
-body[data-live="1"] #btn-build, body[data-live="1"] #pdf-options, body[data-live="1"] #btn-pdf-toggle,
+body[data-live="1"] #btn-build, body[data-live="1"] #build-where, body[data-live="1"] #pdf-options, body[data-live="1"] #btn-pdf-toggle,
 body[data-live="1"] #btn-add-all, body[data-live="1"] .metabar, body[data-live="1"] .topbar-actions > .dropdown,
 body[data-live="1"] .topbar-actions > a.btn[href$="/edit"], body[data-live="1"] #btn-backlinks,
 body[data-live="1"] #btn-stop { display: none; }

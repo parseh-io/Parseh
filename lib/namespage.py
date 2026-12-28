@@ -23,6 +23,8 @@ import re
 
 import booknames
 import glossjob
+import jobplace
+import network
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 STATIC = {"/names/names.js": ("names.js", "application/javascript; charset=utf-8"),
@@ -128,9 +130,15 @@ def _again(h, surface, where, args):
                             "error": "Parseh is glossing here already: wait for it, or stop it"}, 409)
     if not args.get("start"):
         est = glossjob.estimate(surface, where, first, last, "regloss", only=keys)
+        # passages scattered through the book are no stretch, and a `gloss` job is one: these are glossed here, and where
+        # another computer might have been expected the page says so (a0.8.8, docs/sync.md "Where a job runs")
+        est["say"] = jobplace.for_viewer(est.get("say"), h._where() != network.SELF)
+        if jobplace.here_said():
+            est["say"] += " These passages can only be glossed on %s: only a whole stretch can go to a paired computer." % (
+                jobplace.on_said([jobplace.mine()]))
         return h.send_json(dict(est, ok=True, passages=len(keys)))
     tid = glossjob.start(surface, where, first, last, "regloss", only=keys)
-    return h.send_json({"ok": True, "task": tid, "job": glossjob.state(surface, where)})
+    return h.send_json({"ok": True, "task": tid, "job": glossjob.state(surface, where), "on": jobplace.here_said()})
 
 
 def page(surface, where, at):

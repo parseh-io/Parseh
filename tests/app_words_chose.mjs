@@ -112,6 +112,8 @@ try {
     const s = await p.evaluate(() => { const S = __seen; window.__seen = null; return S; });
     const before = s.filter(x => !x.chosen).pop(), after = s.filter(x => x.chosen);
     assert(before && before.asking, what + ': while it waits it says that the computer is asked');
+    const how = await p.evaluate(() => (document.querySelector('.pch-how') || {}).textContent || '');
+    assert(/, on \S/.test(how) || /^read, on /.test(how), what + ': which computer answered is said (a0.8.8): ' + how);
     const moved = Math.max(...after.map(x => Math.abs(x.y - (before ? before.y : 1e6))));
     assert(moved <= 1, `${what}: nothing under it moves when the answer lands (${moved}px)`);
   };

@@ -916,6 +916,7 @@ def store_gloss(code, to, e):
     chunk's doubt record (texts._record_of) -- "translator" among the levels does not say it: the old word-by-word
     line has it too.  A gloss not `measured` is never shown as the full gloss, and Gloss again is offered where this
     install now runs the line."""
+    import jobplace
     import texts
     gl, tr = {}, {}
     names = {}
@@ -942,7 +943,8 @@ def store_gloss(code, to, e):
                 if joint[lang]:
                     better.append("both translators, installed since it was glossed")
             gl[s["hash"]] = {"chunks": [ch for r in recs for ch in r["chunks"]], "by": recs[0].get("by") or "parseh",
-                             "made": made[0], "alone": alone, "measured": measured, "better": better}
+                             "made": made[0], "on": jobplace.on_said([m.get("on") for m in made if isinstance(m, dict)]),
+                             "alone": alone, "measured": measured, "better": better}
         if recs and all(r and (r.get("translation") or {}).get("text") for r in recs):
             pid = recs[0]["translation"].get("by") or ""
             if pid not in names:
@@ -978,6 +980,12 @@ def _translator_name(pid):
         return pid
 
 
+def _word_of(code, eid):
+    """The entry's word, as a job of its is called ("Gloss 2 sentences of “casa”"); its id where it is not here."""
+    e = any_entry(base_code(code), eid)
+    return (e or {}).get("headword") or eid
+
+
 def gloss(code, eid, to, keys=None, h=None, body=None, again=False, cites=False):
     """Gloss with Parseh the entry's texts not glossed yet, through the sentence store: on a computer the store's
     task (followed at GET glossed); on a device, where the store raises ValueError, the gloss job to a paired
@@ -1003,6 +1011,14 @@ def gloss(code, eid, to, keys=None, h=None, body=None, again=False, cites=False)
         if h is None:
             raise DoorError("Parseh glosses on a computer: send it to a paired computer.", 409)
         return ("lend", lend, "Parseh glosses on a computer: send these sentences to a paired computer.")
+    if sentences and h is not None:
+        # WHERE IT RUNS IS THE PERSON'S (a0.8.8, lib/jobplace.py): here, or a paired computer, never decided here
+        import jobplace
+        what, why = jobplace.decide("gloss", lend, body if isinstance(body, dict) else {})
+        if what == "refused":
+            raise DoorError(why, 409)
+        if what != "here":
+            return ("lend", lend, why)
     if sentences:
         try:
             out["task"] = texts.gloss_sentences(lang, to, sentences, _source(eid), None, again=bool(again))
@@ -1322,6 +1338,10 @@ def send(code, eid, to, kind, computer, keys=None):
     have = (_read(code, eid).get("translation") or {}).get(to, {})
     todo = [s for s in _work(e, code, to, keys) if s["hash"] not in have][:GLOSS_MAX]
     jobs = []
+    if todo:
+        import jobplace
+        jobplace.keep("translate", str(computer), next((p["name"] for p in wordsafter.where({"code": code, "gloss": to})
+                                                        ["computers"] if p["id"] == computer), ""))
     for s in todo:
         try:
             got = wordsafter.ask({"code": s["lang"], "gloss": to, "text": s["text"][:2000], "to": computer})
@@ -1621,7 +1641,7 @@ def _api(h, method, what, glossed_in):
         if isinstance(got, tuple):                 # a device: the gloss job to a paired computer (lib/jobs.js)
             _, args, why = got
             return h._lend("gloss", args, why, "Gloss %d sentence%s of %s" % (
-                len(args["sentences"]), "" if len(args["sentences"]) == 1 else "s", eid), None, body)
+                len(args["sentences"]), "" if len(args["sentences"]) == 1 else "s", "\u201c%s\u201d" % _word_of(lang, eid)), None, body)
         return h.send_json(got)
     if what == "glossed":
         return h.send_json(glossed(lang, eid, to, str(q.get("task") or "") or None))

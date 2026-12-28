@@ -2099,17 +2099,23 @@ def _doc_unit(doc_id):
 
 
 def _lend_build(h, doc_id, args, body):
-    """The PDF this computer cannot build (no XeLaTeX), sent to a paired one:
+    """The PDF built on the paired computer the person chose, or the choice asked:
     409 with the partners that can, or -- asked with `send_to` -- 202 with the
     job (serve.py's _lend; lib/jobs.js draws "Send to <partner>").  None: build
     here, as always."""
     sj = _lending(h)
     if sj is None or current_session() is not None:
         return None
-    can, why = sj.can_here("doc-build", args)
-    unit = None if can else _doc_unit(doc_id)
-    if can or unit is None:
+    import jobplace                     # where it is built is the person's (a0.8.8)
+    unit = _doc_unit(doc_id)
+    if unit is None:
         return None
+    what, why = jobplace.decide("doc-build", args, body if isinstance(body, dict) else {})
+    if what == "here":
+        return None
+    if what == "refused":
+        h.send_json({"error": why}, 409)
+        return True
     try:
         title = store.get(doc_id)[0].get("title") or doc_id
     except Exception:                                   # noqa: BLE001

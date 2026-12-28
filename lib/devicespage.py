@@ -755,7 +755,7 @@ version is kept here for a day and as a diff file.</p>
 <p class="why">Heavy work &mdash; transcribing, building a book, estimating times &mdash; one computer can lend
 another. Both switches are off until you turn them on; a computer with both off still syncs.</p>
 <label class="door"><input type="checkbox" data-switch="send"> <b>Send heavy jobs to paired computers</b>
-<span class="said">A job this computer cannot do, or does slowly, goes to a partner that says it can.</span></label>
+<span class="said">Each heavy action then lets you choose where it runs: here, or a paired computer that accepts jobs and can do it. Nothing is sent unless you choose it.</span></label>
 <label class="door"><input type="checkbox" data-switch="accept"> <b>Accept jobs from paired devices</b>
 <span class="said">A partner's job runs here; the result goes back through sync.</span></label>
 <p class="dv-cap" data-cap></p>

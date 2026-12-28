@@ -227,7 +227,7 @@
     busy = true;
     buttons().forEach(function (b) { b.disabled = true; });
     say("");
-    var go = window.ParsehJobs ? window.ParsehJobs.fetch : fetch;
+    var go = window.ParsehJobs ? window.ParsehJobs.fetch : fetch;       // the page loads lib/jobs.js before this file
     go(url, {method: "POST", headers: {"Content-Type": "application/json"}, body: "{}"})
       .then(function (r) {
         return r.json().catch(function () { return {}; }).then(function (j) { return {ok: r.ok, j: j}; });

@@ -1216,8 +1216,10 @@ on `pagehide`.
 <!-- lane D -->
 ## Jobs: `lib/syncjobs.py` (lane D)
 
-A computer that cannot do a heavy piece of work may send it to a paired one
-that can; the result comes back. Two switches, **both off on a fresh install**,
+A heavy piece of work runs where the person chooses: on this computer, or on a
+paired one that accepts jobs and can do it (*Where a job runs*, below); the
+result comes back. (Until a0.8.7 a job left only a computer that *could not* do
+it.) Two switches, **both off on a fresh install**,
 kept in `config/sync/jobs-switches.json` (this device's, never synced):
 "send heavy jobs to paired computers" and "accept jobs from paired devices".
 
@@ -1227,7 +1229,9 @@ A job is a record in the **asking** computer's `config/sync/jobs.json`: `kind`
 and `args` (what to do), `unit` and `unit_hash` (on what, at which version, or
 the values themselves in `args`), who asked, who took it, its state, the
 reason. The asker alone decides who has it, so taking is an exchange and not a
-race: it offers the job to **one** partner at a time (`jobs.offer`), and only
+race. A job whose computer was chosen (`prefer`) is offered to that one and to
+no other, ever; one without a choice (an older install's, a quick kind) is
+offered in turn: it offers the job to **one** partner at a time (`jobs.offer`), and only
 the answer "taken" makes that partner the holder. An offer that got no answer
 is asked about (`jobs.state`) before anyone else is offered the job. A synced
 record would have made two partners that took one job a conflict for the
@@ -1235,7 +1239,7 @@ rules to settle afterwards.
 
 | state | the page says | |
 |---|---|---|
-| `waiting` | "waiting for a computer" | nobody has it; it waits whatever the silence, never failing for it |
+| `waiting` | "waiting for <the computer chosen>" ("waiting for a computer" where none was) | nobody has it; it waits whatever the silence, never failing for it and never ending by itself. `stuck` in the view: that computer does not answer or does not take it now; `say` is then "waiting for Desk since 14:20: it does not answer" (`since`: when the waiting began, the day too when that is not today), on the page, in the list of tasks and after a restart, with **Cancel** and **Choose again** |
 | `taken` | "on <partner>" | the holder answers `jobs.state`; silent for more than `DEADLINE` (120 s), the job is given back (`waiting`) and the partner told so (`jobs.drop`) when it is reached again |
 | `done` | "done" | the result is here |
 | `failed` | the reason in words | the partner said why |
@@ -1250,6 +1254,89 @@ job is done, and the scheduler anyway). What sync never carries -- a built PDF,
 a reader -- comes back as the job's **output files** (`jobs.blob`, by sha256, in
 chunks), written into the asker's copy under the book's `pathlock`. A small
 answer (an estimate's times) comes back in `result`.
+
+### Where a job runs: `lib/jobplace.py`, `lib/jobs.js` (a0.8.8)
+
+The owner's rule: *it must be clear where the operation is being performed*, and pressing a button must not decide it
+in secret. One piece of page and one answer serve every kind.
+
+**Before the press.** `ParsehJobs.where(host, {kind, args})` (`Parseh.where` waits for the script) draws this computer
+and every paired one: what each has for the job and how long it takes there, in that computer's own words; a computer
+that cannot says why. It asks `POST /__jobs/where {kind, args}`:
+
+```
+{"ok", "kind", "send", "app", "here": {id: "here", name, label, can, why, has, time} | null,
+ "computers": [{id, name, can: true|false|null, reachable, why, has, time}],
+ "chosen": "here" | id | null, "lost": why the last choice is not taken, "kept", "off", "off_link"}
+```
+
+`has` for a gloss is its parts by the names of the cards in Settings → Reading help; `time` is that computer's own
+measured pace for the pair (the capability `gloss_pace`, only what was timed with the parts installed now), and *not
+timed yet on <name>* where nothing was measured: no number is made up. Other kinds have no time. Asked from another
+device's browser, `label` is the computer's name, since "this computer" would be the wrong one there. A page with
+little room asks for the one-line form (`compact`), and `quiet` draws nothing where there is nothing to choose.
+
+**The press** carries `send_to`: `"here"` or a computer's id. `jobplace.decide(kind, args, body)` is what every door
+asks: `here` (it does the work), `send` (202 with the job), `refused`, or `ask`: 409 with `jobs.places`, which the
+panel draws as *Do it on this computer* and *Send to <name>*. A press that names no place runs here only where no other
+computer could have done it. So a button with no room for a choice (a card's **build**) asks, and nothing starts before
+the answer. An add page's transcription has two places: `send_to`, and `align_on` for the exact word times alone.
+
+**The start of the choice.** The last one of that kind (`config/sync/jobs-places.json`, this install's, never synced),
+else this computer when it can, else the one computer that can. A remembered computer that is silent, no longer accepts
+or can no longer do it is said (`lost`) and **nothing** is chosen in its place. A choice made on the page behaves the
+same: when its computer cannot any more, the choice is empty, never another computer.
+
+**Never moved, never given up.** A job sent to a computer waits for that one, however long; only the person ends the
+wait. *Choose again* in the list of tasks takes the job back and opens the page it was asked from (`meta.asked_at`, the
+press's `Referer`). A transcription is chosen again **with its recording**: `POST /youtube/api/transcribe/move {job,
+send_to}` (`sttjobs.move`) takes the job back and runs it here or on another computer, and the add page draws the choice
+again under *Waiting for Desk since 14:20…*. A lent word alignment waits in the same way (it used to give up after
+fifteen minutes); it can be sent elsewhere, or done without (*Keep Whisper's own word times*).
+
+**While it runs, and after.** The page says it beside the progress (`ParsehJobs.said`: *Glossing on Desk — 3 of 12
+sentences*), the list of tasks in its label or stage (`jobplace.here_said`), and what stays says it later: a gloss's
+record keeps `on`, `{"id", "name"}` of the install that made it (`jobplace.stamp`): the id, since a computer can be
+renamed and two can carry one name, and the name it had, since a record outlives a pairing. `jobplace.on_said` says the
+name the computer has now where it is this one or a paired one, else the name kept, and nothing where this install is
+paired with nothing. Two computers of one name are told apart by the start of their ids, *Desk (3f2a)*, wherever a job
+names one (`syncjobs._told_apart`). A book or video exported for someone else carries no `on`, and one that comes from
+an older Parseh with it loses it as it is put in (`lib/bundle.py`).
+
+**An older install at the other end.** Nothing new travels in a job: which computer was chosen, and since when it is
+waited for, are the asker's alone. `gloss_pace` is one more key of the capabilities, which an older asker keeps and does
+not read; from an older partner it is absent, and the choice says *not timed yet*. a0.8.7 keeps the keys it does not know
+in `glossing.json`, so `on` passes through it whole; but when it glosses a chapter again it writes its own `at` and
+leaves the earlier `on` there. So `on` in that file repeats the landing's `at`, and is believed only while the two agree
+(`glossjob.made_on`). A sentence's record it writes anew, without `on`.
+
+**Work that starts without a press**, and what decides its place. The list of tasks names the computer for each:
+
+| work | started by | its place |
+|---|---|---|
+| exact word times after a transcription | the transcription's end | chosen before the press (`align_on`); sent whole, a transcription has them made where it runs |
+| the reader made again after glosses land | the gloss job | the computer that glosses; its files come back with the job |
+| the machine's readings of a practice pack | the pack's end | this computer, where the pack was built (never lent) |
+| the LaTeX drawings of many documents | the person, once for all | this computer (never lent as a batch: one drawing is, from its frame) |
+| the readers an older Parseh built, made again | the start, on a device | that device |
+| glossing, counting, a pack, left open when Parseh stopped | the start | where it was running: a task goes on where it is, a sent job goes on waiting for its computer |
+| a job accepted from a paired device | that device's person | this computer, said "for <device>" |
+
+**The doors that ask** answer 409 with `jobs.places`, and every page that presses one goes through `Parseh.lend` (`ParsehJobs.fetch`,
+waited for where `lib/jobs.js` has not arrived yet), which draws the question: no page shows it as a bare error.
+The studio's pages do not load `lib/parseh.js`: they call `ParsehJobs.fetch` themselves.
+
+**Sending off.** Nothing leaves, nothing is asked: the page says *Runs on this computer* and that a paired computer
+could be asked to do it once sending is on, with the link to the switch.
+
+A kind that cannot be sent says so before it starts: **Gloss those passages again** of a book's names (passages
+scattered through the book, and a `gloss` job is one stretch).
+
+Not chosen before the press: the quick kinds (`translate` in the Words page, `choose`, a word read), which a page waits
+for and which say which computer answered (asked first: the one last chosen for glossing, where it can, then the others:
+`syncjobs.asked_first`); and a LaTeX drawing, which this computer makes by itself when it can, and
+which another one makes only from its frame's button. A YouTube recording is always made where the page is open; only
+its transcription moves, and the chosen computer's line says so before the press.
 
 ### The kinds, each an existing pipeline called as it is
 
@@ -1267,12 +1354,12 @@ answer (an estimate's times) comes back in `result`.
 | `review` | `do`: `prepare` / `take`; `surface`: book / video / text (their unit) or entry (`where`, `sentences`); `share` or `count`, `part`, `replace` | `reviews`: true on every install but the app | `glossreview.prepare` or `take` on that computer: the result is the folder, the request and the counts, or what was changed; the glosses go back by the exchange, a book's reader as the job's files (`docs/glossing.md`) |
 | `gloss-count` | `code`, `gloss`; no unit | `gloss_count` lists `"code-gloss"`: the pair's sentences people translated are there (or both halves through English are counted), by the files alone | `glosscount.start`, polled and said in its own steps; the counts **stay on that computer** (`lexicon/<key>-<gloss>.corpus.db`), where its glossing reads them; the result is `{words, pairs, line}` and nothing else (a0.8.7, part A) |
 
-**Who sends a `gloss` job (a0.8.7, part A).** The reader's sheet and the player's panel, on Parseh's way, where Parseh
-cannot gloss the pair here: a device in the app mode always (it glosses nothing itself), and a computer without the
-pair's dictionary when its send switch is on.  The same press asks the door (`__glossjob/start`,
+**Who sends a `gloss` job.** The reader's sheet and the player's panel, on Parseh's way: a device in the app mode
+always (it glosses nothing itself), and a computer whenever the person chose a paired one (a0.8.8; before, only a
+computer without the pair's dictionary).  The same press asks the door (`__glossjob/start`,
 `/youtube/api/glossjob/start`), which answers 409 with the partners that can (`ParsehJobs.fetch`, `{defer: true}`:
-*Send to <computer>*); sent, the sheet follows `/__jobs/state` in words (*Sent: waiting for a computer — it waits
-until a computer of yours can take it*, *Sent: on <computer>: Glossing — 12 of 57 sentences*, *Done on <computer>:
+*Send to <computer>*); sent, the sheet follows `/__jobs/state` in words (*Sent: waiting for <computer>*,
+*Glossing on <computer> — 12 of 57 sentences*, *Done on <computer>:
 the glosses are back here.*) and offers *show the new glosses*, which loads the page again.  The state answer says
 `sends` and, on a device, who glosses it (`installed.say`: *This device glosses nothing itself: <computer> does it
 (with dictionary, analyzer)*); a job sent from the page and not ended is followed again when the page opens.  The

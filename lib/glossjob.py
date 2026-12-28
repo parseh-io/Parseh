@@ -408,6 +408,32 @@ def read_record(where):
     return {"v": RECORD_V}
 
 
+_MADE_ON = {}           # record path -> (its time and size, the computers): the page asks once a second while a job runs
+
+
+def made_on(where):
+    """On which of the person's computers what Parseh glossed here was made, in words ("" with one computer, or for
+    what was glossed before a0.8.8)."""
+    import jobplace
+    p = _record_path(where)
+    try:
+        st = os.stat(p)
+        key = (st.st_mtime_ns, st.st_size)
+    except OSError:
+        return ""
+    if (_MADE_ON.get(p) or (None,))[0] != key:
+        doc, ids, by = read_record(where), {}, {}
+        for side in ("chapters", "captions"):
+            for o in (doc.get(side) or {}).values():
+                on = o.get("on") if isinstance(o, dict) else None
+                # of THIS landing: a Parseh older than a0.8.8 glossing the chapter again keeps the key it does not know
+                # and writes its own `at`, and the computer named would be the one before
+                if isinstance(on, dict) and on.get("id") and on.get("at") == o.get("at"):
+                    ids[on["id"]], by[on["id"]] = ids.get(on["id"], 0) + 1, on
+        _MADE_ON[p] = (key, [by[i] for i in sorted(ids, key=lambda i: -ids[i])])
+    return jobplace.on_said(_MADE_ON[p][1])
+
+
 # A WORD AS glossing.json KEEPS IT: what the engine CHOSE, and nothing that is read anew (the coordinator and core,
 # 12-25; before it, 30bf52da's looser cut).  Kept: the lemma, part of speech, span and sound; the equivalent chosen;
 # the sense by WHERE it is (its source, and core 0553492c's entry and line; until a sense carries them, its
@@ -515,9 +541,15 @@ def note_landing(surface, where, written, by, level=None, glossed=None, rules=No
         if by == "parseh":
             o["level"] = list(level or [])
             o["rules"] = rules if rules is not None else 1
+            import jobplace
+            on = jobplace.stamp()               # which of the person's computers glossed it, at this landing (made_on)
+            if on:
+                o["on"] = dict(on, at=now)
+            else:
+                o.pop("on", None)
         else:
-            o.pop("level", None)
-            o.pop("rules", None)
+            for k in ("level", "rules", "on"):
+                o.pop(k, None)
         addr = "%s#%s" % (key, j)
         u = by_key.get(str(key))
         c = None

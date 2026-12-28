@@ -6612,6 +6612,7 @@
   function capEstimate(req) {
     var body = {video: CFG.id, start: req.start, end: req.end, texts: req.texts,
                 kind: req.kind || 'point'};
+    Object.assign(body, req.where || {});                      // where it is read (a0.8.8, lib/jobs.js)
     if (!CFG.media) {
       if (!capWave || !capWave.peaks || !capWave.peaks.length)
         return Promise.reject(new Error('draw the sound first: there is no picture of ' +
@@ -6637,7 +6638,7 @@
     // may be sent to a paired computer that can estimate (lib/jobs.js, a0.7.0); once it is offered
     // for sending, the job's own state is followed ("waiting for a computer" waits as long as it
     // must), never this page's two minutes
-    return (window.ParsehJobs ? window.ParsehJobs.fetch : fetch)('/youtube/api/estimate', {
+    return Parseh.lend('/youtube/api/estimate', {
       method: 'POST', headers: {'Content-Type': 'application/json'},
       body: JSON.stringify(body), signal: ctl.signal
     }, {offered: function () { clearTimeout(timer); }}).then(function (r) {
@@ -6746,6 +6747,7 @@
       dir: L.dir, lang: L.code,
       peaks: capPeaks,
       estimate: capEstimate,
+      estimateArgs: CFG.media ? {} : {values: []},
       play: capPlay, stop: capStop, now: capNow,
       // a film on this machine has its waveform for nothing, and one already
       // recorded is on disk: the offer is for the case that has neither
@@ -7381,7 +7383,7 @@
      the page: the header's button counts, and the page opened again finds it.  The captions the job wrote are
      drawn again in place (rgRedraw), as an LLM's are.  On a device (the app mode) the server says it runs none of
      it, and the panel is the LLM's alone. */
-  var OWN = {way: 'llm', on: false, can: false, job: null, timer: 0, seen: {}, first: true};
+  var OWN = {way: 'llm', where: null, on: false, can: false, job: null, timer: 0, seen: {}, first: true};
   // THE REVIEW BY AN AI ASSISTANT (lib/glossreview.js, lib/glossreview.py): the doubtful passages to a folder, and back
   if ($('#rgreview')) $('#rgreview').onclick = function () {
     // ON A PART (the owner, 2026-12-26): the captions picked in this panel, beside the whole video
@@ -7442,7 +7444,6 @@
     // a device installs nothing for glossing: its computer does the work, so no door of Settings is named
     if (inst.device) return;
     ownLinks(box, inst.own_missing);
-    if (!inst.can && OWN.sends) box.appendChild(document.createTextNode('It can be sent to a computer of yours that has it. '));
     var more = inst.more && inst.more.length ? inst.more : [{href: '/settings/reading-help/', label: 'Reading help'}];
     box.appendChild(document.createTextNode('More is in Settings → '));
     more.forEach(function (m, i) {
@@ -7456,6 +7457,15 @@
     box.appendChild(document.createTextNode('.'));
   }
   function ownJoin(xs) { return xs.length < 2 ? xs.join('') : xs.slice(0, -1).join(', ') + ' and ' + xs[xs.length - 1]; }
+  // WHERE IT RUNS (a0.8.8, lib/jobs.js): chosen above the button, this computer or a paired one, with what each has
+  function ownPlace() { return OWN.where ? OWN.where.place() : null; }
+  function ownAway() { var p = ownPlace(); return !!p && p !== 'here'; }
+  function ownHereSaid() { var a = OWN.where && OWN.where.answer(); return a && a.here ? a.here.label : 'this computer'; }
+  function ownWhere(args) {
+    var host = $('#rgownwhere');
+    if (OWN.where || !host || !args || !window.Parseh || !Parseh.where) return;
+    OWN.where = Parseh.where(host, {kind: 'gloss', args: args, onchange: function () { ownDraw(); ownEstimate(); }});
+  }
   // HOW LONG IT WOULD TAKE, before it starts: the server times the stretch's first captions on this computer with
   // what is installed (or takes the newest measure) and writes nothing; asked a moment after the stretch or the
   // boxes change, and an answer for a stretch no longer picked is not shown
@@ -7465,7 +7475,7 @@
     if (!el) return;
     var r = rgRange();
     var key = r ? [r[0], r[1], !!RG.regloss.checked, !!RG.perfield.checked].join(':') : '';
-    if (!OWN.on || OWN.way !== 'own' || !OWN.here || ownLive(OWN.job) || !r) {
+    if (!OWN.on || OWN.way !== 'own' || !OWN.here || ownAway() || ownLive(OWN.job) || !r) {
       clearTimeout(OWN.estT); OWN.estSeq = (OWN.estSeq || 0) + 1;
       el.textContent = ''; OWN.estKey = ''; return;
     }
@@ -7477,7 +7487,7 @@
     el.textContent = '';
     OWN.estT = setTimeout(function () {
       if (seq !== OWN.estSeq) return;
-      el.textContent = 'Timing the first captions on this computer…';
+      el.textContent = 'Timing the first captions on ' + ownHereSaid() + '…';
       ownAsk('estimate', { from: r[0], to: r[1], regloss: !!RG.regloss.checked, perfield: !!RG.perfield.checked })
         .then(function (j) {
           if (seq !== OWN.estSeq) return;
@@ -7510,10 +7520,12 @@
       document.documentElement.classList.toggle('m-gloss-own', !!j.mobile_stretch && OWN.can);
       // a job sent from here and not ended yet is followed again; one that ended is not shown: the page loaded since
       if (j.lent && !OWN.lent && (j.lent.state === 'waiting' || j.lent.state === 'taken')) ownLent(j.lent);
-      if (!OWN.here && OWN.sends && $('#rgownnote'))
-        $('#rgownnote').textContent = "A computer of yours writes the glosses, by the same rules as an LLM's answer; it goes " +
-          'on if you close this panel or the page, and they come back here by themselves.';
+      if (OWN.sends && $('#rgownnote'))
+        $('#rgownnote').textContent = "The computer chosen writes the glosses, by the same rules as an LLM's answer; it goes " +
+          'on if you close this panel or the page, and they come into the captions here by themselves.';
       ownSay(j.installed || {});
+      ownWhere(j.args);
+      if ($('#rgownmade')) $('#rgownmade').textContent = j.made_on ? 'What Parseh glossed in this video was made on ' + j.made_on + '.' : '';
       ownWay(OWN.chose ? OWN.way : ((j.installed && j.installed.way) || 'llm'), true);
       ownTake(j.job);
     });
@@ -7552,8 +7564,9 @@
     $('#rgowngo').title = !OWN.can ? 'nothing is installed for this language to gloss with'
       : live ? 'Parseh is glossing already: stop it first' : !picked ? RG_TAP + ' a caption first: the stretch starts there'
       : OWN.nothing ? 'nothing in this stretch needs glossing: tick re-gloss to have it glossed again'
-      : !OWN.here ? 'sent to a computer of yours that has what this language needs' : '';
-    $('#rgowngo').textContent = OWN.here || !OWN.sends ? 'gloss with Parseh' : 'send to a computer…';
+      : ownAway() ? 'sent to ' + OWN.where.name() + '; the glosses come back here' : '';
+    $('#rgowngo').textContent = ownAway() ? 'gloss on ' + OWN.where.name() : OWN.here && ownPlace() ? 'gloss on ' + ownHereSaid()
+      : OWN.sends ? 'gloss with Parseh…' : 'gloss with Parseh';
     $('#rgownstop').hidden = !live;
     $('#rgowngoon').hidden = offers.indexOf('go-on') < 0;
     var conf = offers.indexOf('confirm') >= 0;
@@ -7570,11 +7583,11 @@
     var line = '';
     if (job) {
       var far = (job.done || 0) + ' of ' + plural(job.total || 0, 'caption');
-      line = live ? (job.total ? 'Glossing — ' + far + (job.left_say ? ' · ' + job.left_say : '') : 'Starting…')
+      line = live ? (job.total ? 'Glossing on ' + ownHereSaid() + ' — ' + far + (job.left_say ? ' · ' + job.left_say : '') : 'Starting on ' + ownHereSaid() + '…')
         : job.state === 'stopped' && !conf ? 'Stopped after ' + far + (job.mode === 'regloss'
         ? ': nothing is replaced until you confirm, at the end; go on when you want'
         : ': what is written stays; go on when you want')
-        : job.state === 'done' ? 'Done — ' + far : job.line || '';
+        : job.state === 'done' ? 'Done on ' + ownHereSaid() + ' — ' + far : job.line || '';
       var L = job.landed || {};
       if (L.filled || L.completed || L.replaced)
         line += '\nfilled ' + (L.filled || 0) + ' · completed ' + (L.completed || 0) + ' · replaced ' + (L.replaced || 0) +
@@ -7594,8 +7607,8 @@
     var who = v.taken_by_name ? ' on ' + v.taken_by_name : '';
     return v.state === 'done' ? 'Done' + who + ': the glosses are back here.'
       : v.state === 'failed' ? 'It could not be glossed' + who + ': ' + (v.reason || v.say || '')
-      : v.state === 'cancelled' ? 'The job was taken back.'
-      : 'Sent: ' + (v.say || v.state) + (v.state === 'waiting' ? ' — it waits until a computer of yours can take it.' : '');
+      : v.state === 'cancelled' ? 'The job was taken back: choose where it runs, and press again.'
+      : window.ParsehJobs && ParsehJobs.said ? ParsehJobs.said(v, 'Glossing') : 'Sent: ' + (v.say || v.state);
   }
   function ownLent(v) {
     OWN.lent = v;
@@ -7623,19 +7636,20 @@
     var r = rgRange();
     if (!r) return;
     $('#rgowngo').disabled = true;
-    if (!OWN.here && OWN.sends && window.ParsehJobs) {
+    if (OWN.sends) {
       ownLent(null);
-      $('#rgownline').textContent = 'Asking which computer can gloss it…';
-      var body = { video: CFG.id, from: r[0], to: r[1], regloss: !!RG.regloss.checked, perfield: !!RG.perfield.checked,
-                   layer: mobileMode() ? 'mobile' : 'browser' };
-      ParsehJobs.fetch('/youtube/api/glossjob/start', { method: 'POST', headers: { 'Content-Type': 'application/json' },
+      $('#rgownline').textContent = ownAway() ? 'Sending to ' + OWN.where.name() + '…' : 'Starting…';
+      var body = Object.assign({ video: CFG.id, from: r[0], to: r[1], regloss: !!RG.regloss.checked, perfield: !!RG.perfield.checked,
+                                 layer: mobileMode() ? 'mobile' : 'browser' }, OWN.where ? OWN.where.body() : {});
+      Parseh.lend('/youtube/api/glossjob/start', { method: 'POST', headers: { 'Content-Type': 'application/json' },
                                                         body: JSON.stringify(body) }, { defer: true })
         .then(function (resp) { return resp.json().catch(function () { return { ok: false, error: 'the server answered ' + resp.status }; }); })
         .then(function (k) {
-          if (k.ok && k.job) ownLent(k.job);
-          else $('#rgownline').textContent = k.error || 'it was not sent';
+          if (k.ok && k.lent && k.job) ownLent(k.job);
+          else if (k.ok && k.job) { ownTake(k.job); ownEstimate(); return; }        // on this computer, as chosen
           ownDraw();
-        });
+          if (!k.ok) $('#rgownline').textContent = k.error || 'it was not sent';
+        }, function (e) { ownDraw(); $('#rgownline').textContent = 'it was not sent: ' + (e.message || e); });
       return;
     }
     ownAsk('start', { from: r[0], to: r[1], regloss: !!RG.regloss.checked, perfield: !!RG.perfield.checked })

@@ -98,6 +98,21 @@ def serve_tree(tmp, port):
     books.BOOKS_DIR = str(tmp / "root" / "books")
     os.makedirs(books.BOOKS_DIR, exist_ok=True)
     os.environ["PARSEH_BOOKS_DIR"] = books.BOOKS_DIR          # every make_index.py this install runs: the tree's
+    # and a book the add page makes goes to the tree's shelf, its reader built with the hub's own path to lib/
+    import draft
+    draft.BOOKS_DIR = books.BOOKS_DIR
+    import newbook
+    newbook.ROOT = str(tmp / "root")
+    newbook.all_books = lambda: books.all_books(books.BOOKS_DIR)
+
+    def _reader(self, book, *a, **k):
+        import mobile_harness
+        try:
+            mobile_harness.built_reader(Path(book))
+        except SystemExit as e:
+            return {"ok": False, "error": str(e)[-400:]}
+        return {"ok": True, "error": ""}
+    serve.Handler._rebuild_reader = _reader
     real_write = getattr(serve, "books_page_write", None)
 
     def books_page_write(why=""):
@@ -252,6 +267,17 @@ def fake_jobs(serve, fake):
             fh.write("<p>the reader, built by %s</p>" % syncjobs.syncid.install_id())
         return {"result": {"what": "pdf"}, "outputs": syncjobs._built_files(d, "pdf")}
     syncjobs.RUNNERS["book-build"] = build
+
+    if fake.get("remote"):
+        # ANOTHER DEVICE LET IN, stood in: a request that carries X-Test-Remote is treated as one from the home network
+        # (serve.py _where), so what a page says there can be read without a second machine
+        import network
+        ours = serve.Handler._where
+        serve.Handler._where = lambda self: network.LAN if self.headers.get("X-Test-Remote") else ours(self)
+    if fake.get("count"):
+        # THE PARTNER'S COUNT of how common each meaning is, stood in: said, and over
+        syncjobs.KINDS["gloss-count"]["here"] = lambda args: (True, "")
+        syncjobs.RUNNERS["gloss-count"] = lambda rec, say: (say("counting"), time.sleep(1.5), {"result": {"words": 12}})[2]
 
     if fake.get("words"):
         # THE PARTNER'S ALIGNER (lane G's "word-align"), stood in: the inputs fetched from the

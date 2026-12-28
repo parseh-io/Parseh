@@ -46,10 +46,11 @@ class Asked(unittest.TestCase):
         self.assertEqual(self.doc["asked"], {})
 
     def test_a_device_asks_its_computer_and_keeps_nothing(self):
-        self.answer(state="done", result={"choices": [{"written": "خفه شد"}]})
+        self.answer(state="done", taken_by_name="Desk", result={"choices": [{"written": "خفه شد"}]})
         with mock.patch.object(appmode, "on", lambda: True), mock.patch.object(syncjobs, "who_can", return_value=[PC]):
             a = glosspage.answer("fa", "en", Q, "", "video")
         self.assertEqual([c["written"] for c in a["choices"]], ["خفه شد"])
+        self.assertEqual([c["on"] for c in a["choices"]], ["Desk"], "which computer answered is said (a0.8.8)")
         self.assertNotIn("why", a)
         (r,) = self.doc["asked"].values()
         self.assertEqual((r["kind"], r["args"], r["result"]), ("choose", {"code": "fa", "gloss": "en"}, None))

@@ -170,9 +170,10 @@ def start(code, gloss):
     t = _live(code, gloss)
     if t and t.get("state") in ("running", "waiting"):
         return t["id"]
+    import jobplace
     src, gl = _names(code, gloss)
     return tasks.start(KIND, "Starting", _work, expect=None, resume={"kind": KIND, "code": code, "gloss": gloss},
-                       label="Counting the meanings, %s → %s" % (src, gl), act="build", code=code, gloss=gloss)
+                       label="Counting the meanings, %s → %s%s" % (src, gl, jobplace.here_said()), act="build", code=code, gloss=gloss)
 
 
 def act(tid, do):

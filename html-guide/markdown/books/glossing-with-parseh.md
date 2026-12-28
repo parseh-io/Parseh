@@ -63,7 +63,7 @@ neither ticked it fills only the chunks nobody has glossed.
 
 In the app the sheet is **Gloss a stretch** in the ⚙'s first theme, beside
 **Names**, where a paired computer can gloss the language: its button is
-**send to a computer…**, and the same stretch sent twice is one job.
+**gloss on** the computer you chose, and the same stretch sent twice is one job.
 
 ![The sheet gloss a stretch on Parseh itself: a stretch of 16 subparagraphs picked, re-gloss ticked, the sentence that says what Parseh has for Persian → English with links to Reading help, Linguistic analysis and Models, and the estimate “About a minute for 16 sentences on this computer”](shots/glossing-parseh-sheet.png)
 
@@ -157,7 +157,8 @@ goes to that passage in the reader.
 **A change never rewrites a gloss already made.** The page says how many
 glossed passages hold the word and offers **Gloss those passages again**:
 it says how long that takes first, glosses those passages alone, and asks
-before it replaces anything (**Replace N glosses**), as a re-gloss does.
+before it replaces anything (**Replace N glosses**), as a re-gloss does. It
+runs on this computer: only a whole stretch can be sent to a paired one.
 
 **On another device** the list is changed the same way, and the change
 reaches your other installs by sync with the book. A device glosses nothing
@@ -167,6 +168,15 @@ while they could not reach each other, the newer change wins for the whole
 book; the other device keeps its own version for a day, under **Settings →
 Devices → Settled by sync**, where it can be put back.
 
+## Which computer does it
+
+Where a paired computer accepts jobs, **Where Parseh glosses** lists it beside
+this one, each with the parts it has for the language and how long it takes
+there, where that was measured. The button says where it will run: **gloss on
+this computer**, or **gloss on Desk**. So does the line while it works, and the
+sheet says afterwards which computer glossed the book
+([Where it runs](../getting-started/several-computers.md#where-it-runs)).
+
 ## When a book is added
 
 On **Add a book**, after the text, **Make it, and have Parseh gloss it**
@@ -175,19 +185,17 @@ on its progress ([Adding a book](adding.md)). **Make it, and pick a part for
 Parseh** makes the same draft with nothing glossed and opens the reader on
 **gloss a stretch**, on Parseh's way, where you pick the chapters or
 paragraphs you want; nothing starts before you do. A book made with nothing
-glossed can always have a part glossed later the same way. Where this
-computer lacks what the language needs and a paired computer of yours has it
-(with **send heavy jobs to paired computers** on in **Settings → Devices**),
-the first button is **Make it, and send it to a computer to gloss…**: the
-draft is made, a small box asks which computer, and the glosses come back by
-sync. A video has the
+glossed can always have a part glossed later the same way. With **send heavy
+jobs to paired computers** on in **Settings → Devices**, you choose under
+**Where Parseh glosses** which computer does it, and the first button names
+it: **Make it, and gloss it on Desk**. The glosses come back by sync. A video has the
 same choices when it is added ([Glossing captions with Parseh itself](../videos/glossing-with-parseh.md)).
 
 ## In the app
 
 Parseh itself runs on a computer, never in the app. Where a computer you have
 paired accepts jobs and can gloss the language, the app sends it the work: a
-stretch from the sheet (**send to a computer…**), or all or part of a book or
+stretch from the sheet (**gloss on** the computer you chose), or all or part of a book or
 a video as you add it. What the computer wrote arrives on the device by sync,
 like every gloss. Both the device and the computer need this version.
 

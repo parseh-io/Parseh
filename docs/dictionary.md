@@ -472,7 +472,8 @@ and it is kept per (pair, hash). `ParsehMT.has` is asked first; where it answers
 
 - **On a device with no translator for the pair** the page offers **Send to <computer>**, and each sentence becomes
   one job of the existing kind `translate` (`lib/syncjobs.py`, the Words door's way: `wordsafter.where`, `ask`,
-  `follow`, `cancel`), offered to the computer chosen.
+  `follow`, `cancel`), offered to the computer chosen. On a computer the same choice is drawn only where a paired
+  one can translate the pair too (a0.8.8).
   - Doors: `GET /dictionary/api/where?lang&to` (the paired computers and whether each can), `POST
     /dictionary/api/send {"lang", "to", "id", "kind": "translate", "computer"}` -> `{"jobs": [{"hash", "job"}]}`,
     `GET /dictionary/api/follow?jobs=<id,...>`, `POST /dictionary/api/cancel {"jobs"}`.
@@ -559,7 +560,8 @@ or `keys`) in one language a press. On a computer a press takes every such text;
 - **On a device** Parseh's engine never runs, whatever the device holds (and on a computer that cannot gloss the
   pair the store raises): the door answers as every lendable door does
   (`lib/jobs.js`): "Send to <computer>" makes one `gloss` job with surface `sentences` (the same sentences and
-  source). The computer glosses into its own store; the records come back by sync (`textsent` units), and the page
+  source). On a computer that can, the entry's **Where Parseh glosses** says before the press where it runs
+  (a0.8.8; `docs/sync.md`, *Where a job runs*), and the glosses' `on` which computer made them. The computer glosses into its own store; the records come back by sync (`textsent` units), and the page
   draws them as they arrive, saying meanwhile where the job is.
 
 The page draws a glossed sentence as the reader's glossed line: each chunk with its meaning under it, the sound

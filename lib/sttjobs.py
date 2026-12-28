@@ -417,6 +417,40 @@ def busy():
 
 
 # ------------------------------------------------------------------------ start
+def _ready_here(lang, model, processing, exact):
+    """What a transcription on this computer needs, or the Refusal that says what is missing ->
+    (getstt, Whisper's language, device, the card's name, threads, aligner)."""
+    gs = _getstt()
+    if not gs.runtime_ready():
+        raise Refusal("not-installed", "Speech to text is not installed.", 409)
+    if not gs.model_ready(model):
+        raise Refusal("no-model", "The selected model is not installed.", 409)
+    # the language Whisper listens for; a code it lacks is SpeechError
+    wlang = _speech(lambda g, c: g.whisper_code(c), lang)
+    if not isinstance(wlang, str) or not LANG_RE.match(wlang):
+        raise Refusal("unsupported-language", "Speech to text cannot listen for that "
+                      "language.", 409)
+    # the device is resolved HERE, so an explicit NVIDIA GPU that is not ready
+    # is refused at once, before anybody records an hour of sound for it
+    device, _note = _speech(lambda g, m: g.resolve(m), processing)
+    if device not in ("cpu", "cuda"):
+        raise Refusal("failed", "Transcription failed.", 500)
+    name = ""
+    if device == "cuda":
+        try:
+            name = str(gs.hardware()["cuda"].get("name") or "")
+        except Exception:                                    # noqa: BLE001
+            name = ""
+    aligner = ""
+    ready = getattr(gs, "aligner_ready", None)
+    if exact and callable(ready):
+        try:
+            aligner = lang if ready(lang) else ""
+        except Exception:  # noqa: BLE001
+            aligner = ""
+    return gs, wlang, device, name, gs.cpu_threads(), aligner
+
+
 def start(source, lang, model, processing, duration=None, exact=True, *, lend_to=None, lent_for=None,
           align_on=None):
     """A job, for a source the add flow's validators passed -> {"job", "state",
@@ -490,35 +524,7 @@ def start(source, lang, model, processing, duration=None, exact=True, *, lend_to
         gs, wlang, device, name, threads = None, lang, "lent", "", 0
         aligner = lang if exact else ""
     else:
-        gs = _getstt()
-        if not gs.runtime_ready():
-            raise Refusal("not-installed", "Speech to text is not installed.", 409)
-        if not gs.model_ready(model):
-            raise Refusal("no-model", "The selected model is not installed.", 409)
-        # the language Whisper listens for; a code it lacks is SpeechError
-        wlang = _speech(lambda g, c: g.whisper_code(c), lang)
-        if not isinstance(wlang, str) or not LANG_RE.match(wlang):
-            raise Refusal("unsupported-language", "Speech to text cannot listen for that "
-                          "language.", 409)
-        # the device is resolved HERE, so an explicit NVIDIA GPU that is not ready
-        # is refused at once, before anybody records an hour of sound for it
-        device, _note = _speech(lambda g, m: g.resolve(m), processing)
-        if device not in ("cpu", "cuda"):
-            raise Refusal("failed", "Transcription failed.", 500)
-        name = ""
-        if device == "cuda":
-            try:
-                name = str(gs.hardware()["cuda"].get("name") or "")
-            except Exception:                                    # noqa: BLE001
-                name = ""
-        threads = gs.cpu_threads()
-        aligner = ""
-        ready = getattr(gs, "aligner_ready", None)
-        if exact and callable(ready):
-            try:
-                aligner = lang if ready(lang) else ""
-            except Exception:  # noqa: BLE001
-                aligner = ""
+        gs, wlang, device, name, threads, aligner = _ready_here(lang, model, processing, exact)
         if exact and aligner:
             align_on = None                 # this computer has its own aligner
     tmp = _tmp()
@@ -714,6 +720,20 @@ def wave(token, rate, peaks):
 
 
 # ----------------------------------------------------------------- status, etc.
+def _this_name():
+    """This computer's name where it is paired with others, "" where it is the only one (lib/jobplace.py)."""
+    try:
+        import jobplace
+        return jobplace.on_said([jobplace.mine()])
+    except Exception:                                        # noqa: BLE001
+        return ""
+
+
+def _made_here(job):
+    name = "" if job.get("lend") or job.get("lent_for") else _this_name()
+    return ["Transcribed on %s." % name] if name else []
+
+
 def _say(job):
     s, model = job["state"], job["model"]
     if job.get("lend") and s in (QUEUED, PREPARING, TRANSCRIBING) and job["lend"].get("say"):
@@ -738,6 +758,8 @@ def _say(job):
         return "%sLoading %s…%s" % (fell, model, on)
     if s == TRANSCRIBING:
         where = "GPU" if job["device"] == "cuda" else "CPU"
+        name = "" if job.get("lent_for") else _this_name()      # one of several computers: said by its name (a0.8.8)
+        where = "%s (%s)" % (name, where) if name else where
         pct = _pct(job)
         return "%sTranscribing on %s…%s" % (fell, where, " %d%%" % pct if pct is not None
                                                   else "")
@@ -771,6 +793,17 @@ def _say(job):
         else "Transcription was cancelled."
 
 
+def _stuck(job):
+    """What of this transcription waits for a paired computer that does not take it: {"kind", "job", "to"} or None.  The page
+    offers to choose again (move), and for the word times to do without them."""
+    if job.get("align_stuck") and job["state"] == ALIGNING:
+        return {"kind": "word-align", "job": job["align_job"], "to": job["align_on"]}
+    lend = job.get("lend") or {}
+    if lend.get("stuck") and job["state"] == QUEUED:
+        return {"kind": "transcribe", "job": lend["job"], "to": lend["to"]}
+    return None
+
+
 def _pct(job):
     if job['state'] == SECOND_PASS:
         p = job.get('second_pass', {})
@@ -801,6 +834,10 @@ def _report(job):
         out['second_pass'] = {k: job['second_pass'][k] for k in ('done', 'total', 'failed')}
     out['model_revision'] = job.get('model_revision')
     out.update(_who(job))
+    if job.get("lend"):
+        out["away"] = True
+    if _stuck(job):
+        out["stuck"] = _stuck(job)
     if job["fell_back"]:
         out["note"] = FELL_BACK
     if job["state"] == DONE:
@@ -895,7 +932,7 @@ def result(token):
         return dict(facts, text=job["text"], lang=job["lang"], model=job["model"],
                     model_revision=job.get('model_revision'),
                     device=job["device"], fell_back=job["fell_back"],
-                    notes=list(job["notes"]), warning=job["warning"],
+                    notes=list(job["notes"]) + _made_here(job), warning=job["warning"],
                     words=dict(job["words"] or {"held": False, "count": 0}),
                     wave={"held": wavefile.held(token)},
                     review={"draft": job.get("review_draft", {}),
@@ -2223,9 +2260,6 @@ LENT_FILE = "transcript.json"
 
 
 # ------------------------------------------------------------- exact word times on a paired computer
-ALIGN_WAIT = 900.0          # seconds a lent alignment may take before Whisper's own times are kept
-
-
 def aligner_elsewhere(lang, exact):
     """Exact word times asked, and this computer has no aligner for the
     language -> True (a paired computer that has one may make them; lane G)."""
@@ -2267,10 +2301,13 @@ def _lend_alignment(job, msg):
         job["state"], job["align_say"] = ALIGNING, "sending the recording…"
         job["touched"] = _now()
     try:
-        rec = syncjobs.ask("word-align", {"lang": job["lang"], "audio": inner},
-                           "Exact word times", prefer=to, inputs={inner: audio, "segments.json": seg_path},
-                           deliver=out_dir)
-        end = time.time() + ALIGN_WAIT
+        def ask(place):
+            return syncjobs.ask("word-align", {"lang": job["lang"], "audio": inner},
+                                "Exact word times", prefer=place, inputs={inner: audio, "segments.json": seg_path},
+                                deliver=out_dir)
+        rec = ask(to)
+        # NEVER GIVEN UP BY ITSELF (a0.8.8): a computer that stays silent is waited for until the person sends the
+        # alignment to another one (move) or does without it, from the add page or the list of tasks
         while True:
             if job["cancelled"]:
                 syncjobs.cancel(rec["id"])
@@ -2278,13 +2315,20 @@ def _lend_alignment(job, msg):
             v = syncjobs.view(rec["id"]) or {"state": "failed", "reason": "the job is not known here any more"}
             with LOCK:
                 job["align_say"] = v.get("say") or v["state"]
+                job["align_job"], job["align_stuck"] = rec["id"], bool(v.get("stuck"))
                 job["touched"] = _now()
+                then = job.pop("align_next", None) if v["state"] == "cancelled" else None
+            if then:
+                job["align_on"] = then
+                rec = ask(then)
+                continue
             if v["state"] == "done":
                 break
-            if v["state"] in ("failed", "cancelled") or time.time() > end:
-                if v["state"] in OPEN_LENT:
-                    syncjobs.cancel(rec["id"])
-                why = v.get("reason") or ("it took too long" if time.time() > end else v["state"])
+            if v["state"] == "cancelled":
+                job["notes"].append("Exact word times were not made; Whisper's own times were kept.")
+                return msg
+            if v["state"] == "failed":
+                why = v.get("reason") or v["state"]
                 job["notes"].append("Exact word times could not be made on the other computer (%s); "
                                     "Whisper's own times were kept." % str(why).rstrip("."))
                 return msg
@@ -2316,11 +2360,9 @@ def _lend_alignment(job, msg):
         return msg
     finally:
         with LOCK:
-            job.pop("align_say", None)
+            for k in ("align_say", "align_job", "align_stuck", "align_next"):
+                job.pop(k, None)
         shutil.rmtree(folder, ignore_errors=True)
-
-
-OPEN_LENT = ("waiting", "taken")
 
 
 def _lend_args(job):
@@ -2340,17 +2382,56 @@ def _lend_args(job):
 def _run_lent(job):
     """The asker's side: the job lent once its sound is in, followed until the
     transcript is back (or it failed, or was cancelled), then the review."""
+    here = False
     try:
         if lend_ask(job):
             while not lend_look(job):
                 time.sleep(LENT_POLL)
+        here = job.get("lend") is None               # chosen again: this computer (move)
     except Refusal as e:
         _end(job, FAILED, e.code, e.say)
     except Exception:                                        # noqa: BLE001
         traceback.print_exc()
         _end(job, FAILED, "failed", "Transcription failed.")
     finally:
-        _lend_tidy(job)
+        if not here:
+            _lend_tidy(job)
+    if here:
+        _run(job)
+
+
+def move(token, to):
+    """WHERE A LENT TRANSCRIPTION RUNS, CHOSEN AGAIN while the computer chosen does not take it (a0.8.8): the job is taken
+    back from there and goes to `to` ("here", or a paired computer), with the recording already made -- an hour of a
+    video's sound is not asked for twice.  The same for the word times alone, where only their alignment was sent."""
+    import jobplace
+    import syncjobs
+    job = _job(token)
+    with LOCK:
+        stuck = _stuck(job)
+    if not stuck:
+        raise Refusal("not-waiting", "It is being done now, so where it runs cannot be changed: cancel it to stop it.", 409)
+    if not isinstance(to, str) or not to:
+        raise Refusal("bad-place", "Choose where it runs.")
+    there = next((p for p in syncjobs.who_can(stuck["kind"], {"lang": job["lang"], "model": job["model"]})
+                  if p["id"] == to and p["can"]), None)
+    if to != jobplace.HERE and there is None:
+        raise Refusal("bad-place", "That computer cannot do this: choose another.", 409)
+    ready = None
+    if to == jobplace.HERE:
+        if stuck["kind"] == "word-align":
+            raise Refusal("bad-place", "This computer has no aligner for this language: choose another.", 409)
+        ready = _ready_here(job["lang"], job["model"], job["mode"], bool(job.get("aligner")))
+    with LOCK:
+        if _stuck(job) != stuck:                     # taken meanwhile
+            raise Refusal("not-waiting", "It has just been taken there, so it stays where it is.", 409)
+        if stuck["kind"] == "word-align":
+            job["align_next"] = to
+        else:
+            job["lend"].update(next=to, ready=ready)
+    jobplace.keep(stuck["kind"], to, there["name"] if there else "")
+    syncjobs.cancel(stuck["job"])
+    return {"moved": True}
 
 
 def lend_ask(job):
@@ -2384,7 +2465,7 @@ def lend_look(job):
              "known here any more.")
         return True
     with LOCK:
-        job["lend"].update(say=v.get("say") or "", state=v["state"],
+        job["lend"].update(say=v.get("say") or "", state=v["state"], stuck=bool(v.get("stuck")),
                            name=v.get("taken_by_name") or job["lend"].get("name") or "")
         if v["state"] == "taken" and job["state"] == QUEUED:
             job["state"] = TRANSCRIBING
@@ -2396,6 +2477,9 @@ def lend_look(job):
              .rstrip(".") + ".")
         return True
     if v["state"] == "cancelled":
+        then = job["lend"].get("next")
+        if then and not job["cancelled"]:
+            return _moved(job, then, job["lend"].get("ready"))
         if not job["cancelled"]:
             _end(job, FAILED, "lent-cancelled", "The transcription sent to another computer "
                  "was cancelled.")
@@ -2409,6 +2493,22 @@ def lend_look(job):
         _end(job, FAILED, "lent-lost", "The transcript did not arrive from the other computer.")
         return True
     _adopt(job, record)
+    return True
+
+
+def _moved(job, to, ready):
+    """The place chosen again takes effect -> True where the lent job is over here (it runs on this computer now)."""
+    if ready is None:
+        with LOCK:
+            job["lend"] = {"to": to, "job": None, "say": "", "state": "", "name": ""}
+        return not lend_ask(job)
+    gs, wlang, device, name, threads, aligner = ready
+    with LOCK:
+        job.update(lend=None, wlang=wlang, planned=device, device_name=name, threads=threads, aligner=aligner)
+        if job.get("hold") is not None:
+            job["hold"].enter_context(_using(gs, job["model"]))
+            if aligner:
+                job["hold"].enter_context(_using(gs, "align-" + aligner))
     return True
 
 
@@ -2616,11 +2716,19 @@ def activity_entries(entry, keep, now=None):
                 continue
             what = "Transcribing a YouTube video" if job["kind"] == "youtube" \
                 else "Transcribing a film on this machine"
-            out.append(entry(
-                "stt:%s@%.3f" % (job["kind"], job["created"]), "narration", what,
+            stuck = None if over else _stuck(job)
+            e = entry(
+                "stt:%s@%.3f" % (job["kind"], job["created"]), "narration",
+                what if job.get("lend") or not _this_name() else "%s on %s" % (what, _this_name()),
                 job["created"], stage=None if over else _say(job), page=PAGE,
                 finished=job["finished"] if over else None,
-                ok=job["state"] in (DONE, REVIEW_CHOICE)))
+                ok=job["state"] in (DONE, REVIEW_CHOICE))
+            if stuck:
+                # its computer does not take it: what can be done about it, from any page (a0.8.8).  Chosen again on
+                # the add page, which has the recording's job and the choice
+                e["act"] = [{"label": "Cancel" if stuck["kind"] == "transcribe" else "Keep Whisper\u2019s own times",
+                             "post": "/__jobs/cancel", "id": stuck["job"]}, {"label": "Choose again", "href": PAGE}]
+            out.append(e)
     return out
 
 

@@ -5456,10 +5456,10 @@ function initDoc() {
      <partner>", follows the job ("waiting for a computer", "on <partner>")
      and hands back the build's answer as if it had been made here -- the PDF
      itself written into this computer's copy of the document by then.
-     Without lib/jobs.js (the studio run alone) it is the ordinary request. */
+     Without lib/parseh.js (the studio run alone) it is the ordinary request. */
   async function buildRequest(path, opts) {
-    if (!window.ParsehJobs || pageIsAway()) return api(path, opts);
-    const r = await window.ParsehJobs.fetch(BASE + path, {method: "POST",
+    if (!(window.Parseh && Parseh.lend) || pageIsAway()) return api(path, opts);
+    const r = await Parseh.lend(BASE + path, {method: "POST",
       headers: {"Content-Type": "application/json"}, body: JSON.stringify(opts.json)});
     let data = {};
     try { data = await r.json(); } catch (e) { /* non-JSON error page */ }
@@ -5472,16 +5472,31 @@ function initDoc() {
     return data;
   }
 
+  // WHERE IT IS BUILT (a0.8.8, lib/jobs.js): drawn only where a paired computer could build it too
+  let BUILD_AT = null;
+  const mountBuildAt = () => {                 // jobs.js comes after this file
+    if (!BUILD_AT && window.ParsehJobs && ParsehJobs.where)
+      BUILD_AT = ParsehJobs.where($("#build-where"), {kind: "doc-build", compact: true, quiet: true, legend: "on"});
+  };
+  mountBuildAt();
+  window.addEventListener("parseh-jobs", mountBuildAt);
+  const buildAt = () => {
+    const a = BUILD_AT && BUILD_AT.answer();
+    return a && (a.computers || []).length && BUILD_AT.place() ? " on " + BUILD_AT.name() : "";
+  };
+
   btnBuild.addEventListener("click", async () => {
     const old = btnBuild.innerHTML;
     btnBuild.disabled = true;
-    btnBuild.innerHTML = `<span class="spin"></span> Compiling…`;
+    btnBuild.innerHTML = `<span class="spin"></span> Compiling${escAttr(buildAt())}…`;
+    const at = buildAt();
     try {
       const t = getTypo();
-      const data = await working(`Building the PDF of ${meta.title || DOC_ID}`,
+      const data = await working(`Building the PDF of ${meta.title || DOC_ID}${at}`,
         act => buildRequest(act.url(`/api/docs/${DOC_ID}/build`),
                             {method: "POST", json: {scale: t.fa, size: pdfOpts.size,
-                                                    mono: pdfOpts.mono}}));
+                                                    mono: pdfOpts.mono,
+                                                    ...(BUILD_AT ? BUILD_AT.body() : {})}}));
       meta.build = data.build;
       buildError = null; buildLog = "";
       renderBuildInfo();
@@ -5490,7 +5505,7 @@ function initDoc() {
         ? "not verified (PyMuPDF missing)"
         : `${data.build.verify_ok}/${vtot} ${lang().name} strings verified`;
       const pmsg = data.build.pages != null ? `${data.build.pages} pages, ` : "";
-      toast(`PDF built: ${pmsg}${vmsg}`);
+      toast(`PDF built${at}: ${pmsg}${vmsg}`);
       refreshFrame();
     } catch (e) {
       buildError = e.message;             // keep the last good build intact

@@ -87,7 +87,10 @@ def text_view(folder, tid):
     had = [x for row in paras for x in row if (x["record"] or {}).get("chunks")]
     for x, marked in zip(had, glossdoubt.unsure([x["record"]["chunks"] for x in had])):
         x["record"] = dict(x["record"], chunks=marked)
-    return {"text": dict(t, folder=folder), "paras": paras, "count": n, "glossed": glossed, "again": again,
+    import jobplace
+    on = jobplace.on_said([((x["record"] or {}).get("made") or {}).get("on") for x in had
+                           if isinstance((x["record"] or {}).get("made"), dict)])
+    return {"text": dict(t, folder=folder), "made_on": on, "paras": paras, "count": n, "glossed": glossed, "again": again,
             "lang": languages.get_or_default(t["code"]).as_json(),       # lib/vocline.js draws a chunk's words by it
             "here": can, "levels": levels}
 
@@ -223,8 +226,17 @@ def _gloss(h, body, lend):
                                             now=now)]
     source = "text:%s/%s" % (folder, tid)
     why = ""
+    args = {"surface": "text", "code": t["code"], "gloss": t["gloss"], "variety": t.get("variety")}
+    if again:
+        args["again"] = True
     if not _app():
+        import jobplace                 # where it runs is the person's (a0.8.8)
+        what, why = jobplace.decide("gloss", args, body) if ss and lend else ("here", "")
+        if what == "refused":
+            return h.send_json({"ok": False, "error": why}, 409)
         try:
+            if what != "here":
+                raise ValueError(why)
             tk = texts.gloss_sentences(t["code"], t["gloss"], ss, source, t.get("variety"), again=again)
             return h.send_json({"ok": True, "task": tk, "done": tk is None})
         except ValueError as e:
@@ -234,8 +246,7 @@ def _gloss(h, body, lend):
     if lend is None:
         return h.send_json({"ok": False, "error": why}, 409)
     title = "Gloss the text «%s»" % t["title"]
-    return lend("gloss", {"surface": "text", "code": t["code"], "gloss": t["gloss"], "variety": t.get("variety")},
-                why, title, "text:%s/%s" % (folder, tid), body)
+    return lend("gloss", args, why, title, "text:%s/%s" % (folder, tid), body)
 
 
 def page(folder=None, tid=None):

@@ -691,6 +691,21 @@ def _text_bytes(rel, raw):
     return raw
 
 
+def _no_computers(raw):
+    """glossing.json without which of the person's computers glossed each part (`on`, an install's id and name; a0.8.8): that
+    is theirs, and a bundle may go to anyone.  The bytes untouched where it names none, or cannot be read."""
+    try:
+        doc = json.loads(raw.decode("utf-8"))
+    except ValueError:
+        return raw
+    had = False
+    for side in ("chapters", "captions"):
+        for o in ((doc.get(side) if isinstance(doc, dict) else None) or {}).values():
+            if isinstance(o, dict) and o.pop("on", None) is not None:
+                had = True
+    return json.dumps(doc, ensure_ascii=False, separators=(",", ":"), sort_keys=True).encode("utf-8") if had else raw
+
+
 def _cleaned(rel, raw):
     """_text_bytes, with a refusal in place of a traceback for a file that
     cannot be read as what it claims to be."""
@@ -926,6 +941,10 @@ def _pack(kind, directory, name, language, gloss, mode, shaped, to=None):
             if _is_media(rel) or _is_original(rel):
                 z.write(src, arc, compress_type=zipfile.ZIP_STORED)
                 continue
+            if rel == GLOSSING:
+                with open(src, "rb") as f:
+                    z.writestr(arc, _no_computers(f.read()))
+                continue
             if not clean:
                 z.write(src, arc)
                 continue
@@ -1143,6 +1162,8 @@ def _deflated(path, rel, clean):
             except BundleError:
                 pass            # the pack will refuse it; the file is what it is
             n = _deflate_len([raw])
+        elif rel == GLOSSING:
+            n = _deflate_len([_no_computers(f.read())])
         else:
             n = _deflate_len(iter(lambda: f.read(1 << 20), b""))
     if len(_DEFLATED) >= _DEFLATED_MAX:
@@ -2026,6 +2047,15 @@ def install(data, replace=False, root=ROOT, as_name=None):
         with _open(data) as z:
             files, dirs, _dropped, _total = _entries(z, kind, own, mode)
             _unpack(z, files, dirs, tree)
+        # a Parseh older than a0.8.8 exports the record as it is: somebody else's computer is not named here
+        record = os.path.join(tree, GLOSSING)
+        if os.path.isfile(record):
+            with open(record, "rb") as fh:
+                raw = fh.read()
+            clean = _no_computers(raw)
+            if clean is not raw:
+                with open(record, "wb") as fh:
+                    fh.write(clean)
         notes = (_check_book(tree, name, what["language"], what["gloss"], mode)
                  if kind == "book"
                  else _check_video(tree, name, what["language"], what["gloss"]))
