@@ -2187,27 +2187,47 @@ and reuse it across that book"). Texts keep none: a text is no gloss job's surfa
 
 ## The review by an AI assistant (a0.8.7)
 
-The owner's answer to the gap between the new line and a large LLM: an outside agent reads ONLY the passages Parseh
-was unsure of, in a folder Parseh prepares, and corrects the wrong ones. Parseh never launches it. One mechanism for
-a book, a video and a short text (`lib/glossreview.py`, the page script `lib/glossreview.js`, the skill
-`parseh-review` in `lib/skills.py`).
+The owner's answer to the gap between the new line and a large LLM: an outside agent reads Parseh's own glosses, as
+many as the person chooses, in a folder Parseh prepares, and corrects them. Parseh never launches it. One mechanism for
+a book, a video, a short text and a dictionary entry (`lib/glossreview.py`, the page script `lib/glossreview.js`, the
+skill `parseh-review` in `lib/skills.py`).
 
-- **The selection** reads the stored doubt (dv 1) and nothing else. The reasons are glossdoubt's four (the check
-  refused, the translation's words name none of the chunk's, unexpressed, the weakest fifth) and four the review
-  alone reads: the two translators disagree (`share.translators == "disagree"`, the chooser's `agreed: false`, or two
-  different `share.cands`), a unit cut across chunks (`links`), the line from the dictionary alone (`spoke: own`), a
-  meaning from the written entries (`written_sense`). Ranked by `WEIGHT` and then the weakest share. A chunk
-  `reviewed` (kept or changed), edited since, or without its line is never offered. The budget is a share of the
-  glossed chunks (default a tenth) or a count, at most the doubtful ones and `COUNT_MOST`. The dialog says two numbers:
-  `marked`, the chunks the page marks (glossdoubt's reasons, the fifth drawn over the whole text even for a part), and
-  how many more the review can read for its own four reasons.
+- **It is offered wherever Parseh glossed** (a0.8.8), doubted or not: the button is never simply absent. Until a0.8.7
+  the Dictionary page drew it only where a chunk was doubtful. A dictionary's entry has it on its own page, not on the
+  cards of a search.
+- **The level** (a0.8.8, `LEVELS`) is chosen in the dialog before the folder is made. Each level is a line with the
+  passages it would send and about how many tokens (`offer`); the lowest that finds something is ticked, one that finds
+  nothing says so, and the line names the next.
+
+  | level | shown as | what is sent | what the assistant is asked |
+  |---|---|---|---|
+  | `doubted` | Only what Parseh doubted | the chunks the page marks with dots: glossdoubt's reasons, the fifth drawn over the whole text even for a part | correct what is WRONG, keep the rest |
+  | `odd` | Also what looks odd | those, and every chunk with a smaller sign (below) | correct what is WRONG, improve what is only USABLE |
+  | `all` | Everything | every chunk Parseh glossed, in the order of the text | read each, and make it right |
+
+  RIGHT, USABLE and WRONG are defined in the skill, with examples in more than one pair.
+- **The smaller signs** of `odd`. Four are read from the stored doubt: the two translators disagree
+  (`share.translators == "disagree"`, the chooser's `agreed: false`, or two different `share.cands`), a unit cut across
+  chunks (`links`), the line from the dictionary alone (`spoke: own`), a meaning from the written entries
+  (`written_sense`). The others are read from what the engine kept of the chunk whether or not a doubt was recorded
+  (`signs`): the line put together from its words, a fallback, little evidence, a guess, words left between two chunks.
+  So a text glossed from the dictionaries alone, which records no doubt, still has an `odd` level. Whether a sign means
+  a poor gloss was not measured sign by sign.
+- **What is never offered**: a gloss a person or an assistant wrote or edited (`_own`), one a review changed, one whose
+  record no longer belongs to it, one glossed before records were kept. The dialog says how many of the glosses here are
+  Parseh's own when that is not all of them.
+- **The budget** of `doubted` and `odd`: all of them (the default), a share of the glossed chunks, or a count, ranked by
+  `WEIGHT` and then the weakest share. `all` has none: a part is how it is made smaller, and above `LARGE` tokens the
+  dialog proposes one. A folder holds at most `COUNT_MOST` passages; the rest go in another, once these are taken in.
 - **The stored doubt keeps the review's evidence** (additive, dv stays 1): `share.cands` {translator: {text,
   strength}}, each translator's share of the chunk, on a chunk with a doubt only, and `tl` {translator: the
-  sentence's translation}, once per sentence, on its first chunk (the real Persian run: +9.8 % on the stored
+  sentence's translation}, once per sentence, on its first chunk; Parseh's own line (`en`) is kept with every record,
+  doubt or none, since a review of everything holds a chunk to it (the real Persian run: +9.8 % on the stored
   glossing; Arabic +5.6 %). A record
   written before says `"shares": "not recorded"` in the folder. A text's sentence uses its own `translation`.
 - **The folder**, `review/<surface>-<name>-<hash>/folder/` (`glossreview.STORE`, a harness points it at its tree):
-  `REVIEW.md` (the request header `Parseh request · parseh-review · …`, the pair, the names list with the spellings
+  `REVIEW.md` (the request header `Parseh request · parseh-review · … · level: <its name>`, the level and what it asks
+  in full, the pair, the names list with the spellings
   kept), `chunks.jsonl` (per chunk: `id`, `fa`, `s` the sentence with the chunk in ⟦⟧, `now`, `before`/`after` the
   neighbours, `why`, `tl`, `shares`, `took`, `dict` the dictionary lines, `quoted`, `units`), `answers.jsonl`
   (empty) and `skill/SKILL.md`. The page shows the request line (`… · folder: <path>`) with its own *Copy the
@@ -2224,6 +2244,15 @@ a book, a video and a short text (`lib/glossreview.py`, the page script `lib/glo
   changed land, through texwrite's or annwrite's checks; then `glossjob.record_llm` as for any LLM answer. A text's
   sentence record is written with `by: llm` after check_annotations' check. Every chunk answered gets
   `glossing.reviewed(…, "an AI assistant", "changed" | "kept")` (a text: its chunk's `reviewed`).
+- **An older skill and a newer folder, and the reverse.** The folder carries its own skill, and `REVIEW.md` says in full
+  what its level asks. A `parseh-review` installed before a0.8.8 finds that its number differs from the folder's, says
+  so and goes on: at worst it corrects only what is wrong. A new skill on a folder made before finds no level in it and
+  works as at `doubted`.
+- **The mark keeps the level** (`reviewed.level`, a0.8.8; a mark without one is `doubted`). A chunk found right at a level
+  is offered again only at a higher one; a chunk a review changed is never offered again, unless the change is taken
+  back.
+  The weakest fifth is drawn over the reviewed chunks too (`glossdoubt.drawn`; a changed one's strength stays in its
+  mark): drawn over the rest alone, each review made the next weakest ones doubted, and the first level never ended.
 - **The reviewed mark holds**: `glossjob._land` gives a reviewed chunk back its fields as they stand
   (`glossreview.held`), so a re-gloss by the engine never overwrites it; a person's own edit or explicit re-gloss
   wins, because the record then no longer belongs to the chunk (`glossdoubt.belongs`) and the mark is gone; *Gloss again* on a text leaves a sentence
@@ -2231,18 +2260,21 @@ a book, a video and a short text (`lib/glossreview.py`, the page script `lib/glo
 - **Take back**: a change is written back as it was and its record restored (its doubt is marked again), refused
   when the gloss was edited since.
 - **The doors**: `<reader>/__review/<what>`, `/youtube/api/review/<what>` `{video}`, `/texts/api/review/<what>`
-  `{folder, id}`, with `what` = `state` (`share` or `count`: how many passages and about how many tokens), `prepare`,
+  `{folder, id}`, with `what` = `state` (`share` or `count`, `level`: `levels`, each with its passages and about how many tokens), `prepare`
+  (`level`),
   `open`, `take`, `remove`, `back` `{n}`. A device, the app or another device's browser let in on
   this computer, has `state`, `prepare` and `take` alone (`serve.py` `REVIEW_FROM_A_DEVICE`), and its `prepare` never
   replaces answers not taken in; for a browser, `state` names the computer the folder is on (`on`), and by it the dialog
   draws no *Open the folder*, *Take back* or *Remove*.
 - **On a device, in the app** (the owner, 2026-12-27; `serve.py` `_review_sent`, tests `test_glossreview_sent.py` and
-  `test_glossreview_e2e.py`): the doubtful passages are counted on the device, from the records sync brought.
+  `test_glossreview_e2e.py`): each level's passages are counted on the device, from the records sync brought.
   *Prepare the review on <computer>* sends the job `review` (`docs/sync.md`, `do`: `prepare`) to a paired computer that
-  accepts jobs; the dialog follows it and then shows the folder there and the request to send. *Take the answers in
+  accepts jobs; the dialog follows it and then shows the folder there and the request to send. The level travels in the job. A computer still at a0.8.7 knows the first level alone
+  (its capability `reviews` is `true`, not 2): the dialog says so and sends it no other. *Take the answers in
   on <computer>* sends the same job with `do`: `take`; the computer's own page can take them in too. The corrected
   glosses come back as a glossing's do. *Take back* stays on the computer. An entry the computer does not have (one
   read on the device from an online dictionary) is reviewed by the sentences the job brings, kept in the review's
   `state.json` (`lent`).
-- **Tokens**: the skill and REVIEW.md once, then each line, from UTF-8 bytes at `BYTES_PER_TOKEN`.
+- **Tokens**: the skill and REVIEW.md once, then each line, from UTF-8 bytes at `BYTES_PER_TOKEN`; a long level's from a
+  sample of its lines (`SAMPLE`). It is what the assistant reads of the folder, not what its own program adds.
 - **Not in a0.8.7**: the surprise of a local model over the glosses as a second signal, any launch of an agent.

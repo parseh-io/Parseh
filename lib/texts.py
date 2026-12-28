@@ -516,6 +516,12 @@ def _record_of(glossed, use, line, sources_):
             doubt = ((glossing.evidence_stored(ev) or {}).get("en") or {}).get("doubt")
             if doubt is not None:
                 d["doubt"] = doubt
+            # the smaller signs a book's record keeps in its evidence, for the review's higher levels (glossreview.signs)
+            en = ev.get("en") if isinstance(ev.get("en"), dict) else {}
+            signs = dict({"weak": True} if ev.get("weak") else {},
+                         **({"from": en["from"]} if en.get("from") in ("composed", "part") else {}))
+            if signs:
+                d["signs"] = signs
         chunks.append(d)
     return {"chunks": chunks, "by": "parseh", "made": {"levels": sorted(use), "line": line, "sources": sources_}}
 

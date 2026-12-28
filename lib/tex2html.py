@@ -11493,7 +11493,7 @@ def chunk_editor(dir_attrs):
         sheet afterwards.</div>
     </div></div>
   <div class="arow" id="rgrevrow"><span class="alab">review</span>
-    <div class="actl"><button type="button" id="rgreview" title="prepare a folder of the passages Parseh was unsure of, for an AI assistant of yours to correct">Have an AI assistant review the doubtful passages&hellip;</button></div></div>
+    <div class="actl"><button type="button" id="rgreview" title="prepare a folder of the glosses Parseh wrote, for an AI assistant of yours to correct: only the doubtful ones, or more">Have an AI assistant review the glosses&hellip;</button></div></div>
   <div class="arow" id="rgreprow" hidden><span class="alab">result</span>
     <div class="actl"><div id="rgreport" role="status" aria-live="polite"></div></div></div>
   <div class="arow afoot"><span class="alab"></span>

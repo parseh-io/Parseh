@@ -106,17 +106,20 @@ class LineSaid(unittest.TestCase):
         self.write([sure, refused, unfound, thin])
         with mock.patch.object(glossing, "_pair_rows", lambda: {"fa-en": {"joint": False, "doubt": kinds}}):
             got = glossreview.line_said("book", self.d)
-            sel = glossreview.select("book", self.d, count=10)
+            sel = glossreview.select("book", self.d, count=10, level="odd")
+            low = glossreview.select("book", self.d, count=10)
         self.assertEqual((got["recorded"], got["pair_doubt"]), (4, True))
-        self.assertEqual([[k for k, _w in c["why"]] for c in sel["chunks"]], [["unfound", "left"], ["refused"], ["thin"]])
-        # the dialog's two numbers: marked is what the page marks, the kinds kept to the review are among the "more"
+        self.assertEqual([[k for k, _w in c["why"]] for c in sel["chunks"]], [["refused"], ["unfound", "left"], ["thin"]],
+                         "in the text's order")
+        # the first level is what the page marks; the kinds it does not mark are a smaller sign, the second level's
+        self.assertEqual([[k for k, _w in c["why"]] for c in low["chunks"]], [["unfound", "left"]])
         self.assertEqual((sel["marked"], sel["doubtful"]), (len(glossdoubt.marks("book", self.d)["chunks"]), 3))
         self.assertEqual(sel["marked"], 1)
 
     def test_the_dialog_says_which(self):
         with open(os.path.join(ROOT, "lib", "glossreview.js"), encoding="utf-8") as f:
             js = f.read()
-        self.assertIn("if (st.glossed && !st.doubtful && st.recorded === 0) main.appendChild(noRecord(st));", js)
+        self.assertIn("if (st.glossed && !st.marked && st.recorded === 0) main.appendChild(noRecord(st));", js)
         self.assertIn("Parseh records no doubt for this pair yet", js)
         self.assertIn("glossed with each meaning taken from the dictionaries alone", js)
         # said as what happens, never by the engine's names for its ways (the coordinator, 2026-12-26)

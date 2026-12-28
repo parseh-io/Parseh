@@ -863,14 +863,24 @@ def review_pending(chunk, again=False):
     return "doubt" in en or (again and "reviewed" in en)
 
 
-def reviewed(chunk, by, outcome):
+def review_mark(en, by, outcome, level=None):
+    """The mark itself.  `en`: what held the doubt; a changed chunk's strength stays here, for the weakest fifth
+    (glossdoubt.drawn)."""
+    import glossdoubt
+    s = glossdoubt.drawn(en) if outcome == "changed" else None
+    return dict({"by": by, "outcome": outcome, "dv": DOUBT_V}, **({"level": level} if level else {}),
+                **({"strength": s} if isinstance(s, (int, float)) else {}))
+
+
+def reviewed(chunk, by, outcome, level=None):
     """The stored chunk with its review mark (the contract's evidence.en.reviewed): "kept" leaves the doubt beside
-    it, "changed" is a write and drops it.  A new record; the one given is not changed."""
+    it, "changed" is a write and drops it.  `level`: how much the review was asked to read (lib/glossreview.py LEVELS;
+    a mark without one is of the lowest).  A new record; the one given is not changed."""
     if outcome not in ("kept", "changed"):
         raise ValueError("outcome is kept or changed")
     ev = dict((chunk or {}).get("evidence") or {})
     en = {k: v for k, v in (ev.get("en") or {}).items() if not (outcome == "changed" and k == "doubt")}
-    en["reviewed"] = {"by": by, "outcome": outcome, "dv": DOUBT_V}
+    en["reviewed"] = review_mark(ev.get("en") or {}, by, outcome, level)
     ev["en"] = en
     return dict(chunk or {}, evidence=ev)
 

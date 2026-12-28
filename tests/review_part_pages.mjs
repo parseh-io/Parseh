@@ -76,7 +76,7 @@ async function drawn(p, t, tag) {
   ok(d[0] === t && (lum < 100) === (t === 'dark'), `${tag}: drawn ${t} (${d.join(', ')})`, late);
 }
 const numbers = p => p.evaluate(() => {
-  const m = /Parseh was unsure of (\d+) of its (\d+) glosses/.exec(document.querySelector('.pr-box').textContent);
+  const m = /Parseh was unsure of (\d+) of the (\d+) glosses/.exec(document.querySelector('.pr-box').textContent);
   return m ? [+m[1], +m[2]] : null;
 });
 // the dialog opened from the sheet: the stretch's numbers, the whole's, the folder of the stretch
@@ -122,7 +122,7 @@ async function dialog(p, tag, inside, outside, said) {
   await shot(p, `${tag.replace(' ', '-')}-dialog`);
   const part = await numbers(p);
   await p.check('#pr-pwhole');
-  const noWhole = await came(onPage(p, n => { const m = /unsure of (\d+) of its (\d+)/.exec(document.querySelector('.pr-box').textContent);
+  const noWhole = await came(onPage(p, n => { const m = /unsure of (\d+) of the (\d+)/.exec(document.querySelector('.pr-box').textContent);
     return !!m && +m[2] !== n; }, part && part[1], `${tag}: the whole's numbers drawn`, {ms: 15000}));
   const whole = await numbers(p);
   ok(part && whole && part[0] === inside.length && whole[0] === inside.length + outside.length && part[1] < whole[1],
@@ -144,7 +144,7 @@ async function dialog(p, tag, inside, outside, said) {
   // the whole now, while the stretch's folder waits: refused in words, the folder as it was
   await p.check('#pr-pwhole');
   // the old 600 ms: the whole's numbers drawn again, the choice taken in, before the press
-  const unchosen = await came(onPage(p, n => { const m = /unsure of (\d+) of its (\d+)/.exec(document.querySelector('.pr-box').textContent);
+  const unchosen = await came(onPage(p, n => { const m = /unsure of (\d+) of the (\d+)/.exec(document.querySelector('.pr-box').textContent);
     return !!m && +m[2] === n; }, whole && whole[1], `${tag}: the whole chosen again, its numbers drawn`, {ms: 15000}));
   await p.click('.pr-box button:has-text("Prepare the folder again")');
   const unsaid = await came(onPage(p, () => /still open/.test(document.querySelector('.pr-box').textContent), null, `${tag}: the refusal said`, {ms: 10000}));

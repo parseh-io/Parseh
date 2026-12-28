@@ -24,8 +24,8 @@ chat yourself, and **Parseh never starts anything** for you.
   with only the features you ticked.
 - **parseh-book.** The method of a book made by an agent in the book's own folder
   ([Adding a book](../books/adding.md)).
-- **parseh-review.** Reviews the passages Parseh's own glossing was unsure of, in a
-  folder Parseh prepares, and corrects only the glosses that are wrong (below).
+- **parseh-review.** Reviews the glosses Parseh itself wrote, in a folder Parseh
+  prepares: only the ones it doubted, or more, as you choose (below).
 
 Each is made **when you ask for it**, from the same parts the prompts are made of, with
 the languages this computer has — one you added included — and kept nowhere. So a skill
@@ -100,16 +100,29 @@ goes after the first line, and its name is in it. One *in place of* Parseh's can
 travel in a request, because the skill carries Parseh's instructions: the row says so
 beside the button.
 
-## A review of the doubtful passages
+## A review of Parseh's glosses
 
-When Parseh glosses a book, a video or a short text itself, it notes where it was
-unsure. An AI assistant that works in a folder (Claude Code, Cowork or another) can
-read only those passages and correct the wrong ones, at a small cost in tokens:
+Wherever Parseh glossed a book, a video, a short text or a dictionary entry itself,
+an AI assistant that works in a folder (Claude Code, Cowork or another) can read its
+glosses and correct them. You choose how much it reads:
 
-1. Open the stretch sheet of a book (**gloss a stretch**) or the video's panel, or a
-   text, and press **Have an AI assistant review the doubtful passages…**. The page
-   says how many passages Parseh was unsure of and, for the share of the text or the
-   number of passages you set, about how many tokens the assistant will read.
+- **Only what Parseh doubted.** The glosses marked with dots. The assistant corrects
+  one only where it is wrong. This costs the fewest tokens.
+- **Also what looks odd.** Those, and the ones with a smaller sign of trouble: the two
+  translators disagreed, an expression was cut in two, the meaning was put together from
+  single words. The assistant corrects what is wrong, and also improves a gloss that
+  gives the meaning but is clumsy, too literal or a near word.
+- **Everything.** Every gloss Parseh wrote here. The assistant reads each one and makes
+  it right. This costs the most, and is best done on a part.
+
+A gloss you or an assistant wrote or changed is never sent.
+
+1. Open the stretch sheet of a book (**gloss a stretch**) or the video's panel, a text,
+   or a dictionary entry's page, and press **Have an AI assistant review the
+   glosses…**. Each choice says how many passages it would send and about how many
+   tokens the assistant will read. Where Parseh doubted nothing, the page says so and
+   names the next choice. You can also set a limit: a share of the text, or a number
+   of passages.
    Opened from a stretch you picked in the sheet or the panel (chapters,
    paragraphs, or captions by click or by typed times), the review is of that
    stretch alone, with **the whole book** (or video) as the other choice; its

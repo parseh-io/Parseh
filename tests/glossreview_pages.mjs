@@ -8,7 +8,7 @@ import { startServer } from './lib/server.mjs';
 // "The review by an AI assistant").  SET-UP: no dictionary, analyzer or model (tests/glossjob_harness.py over a
 // temporary tree, every store in it); the Persian fixture book and video with glossing.json doubt records written
 // in the stored form, and a synthetic Italian text on the Texts shelf with one doubtful chunk.  Every action is the
-// page's own: "Have an AI assistant review the doubtful passages…" says how many passages and about how many
+// page's own: "Have an AI assistant review the glosses…" says how many passages and about how many
 // tokens; "Prepare the folder" writes it and shows its path; a SCRIPTED AGENT (this file) reads chunks.jsonl and
 // writes answers.jsonl (one correction, one "keep"); "Take the answers in" lists the change; the page shows the new
 // gloss; "Take back" restores the old one.  Then the same in the player and on a text.  Light, 1280.  (Asked from
@@ -84,7 +84,7 @@ async function agent(folder) {
   const lines = (await Deno.readTextFile(folder + '/chunks.jsonl')).trim().split('\n').map(l => JSON.parse(l));
   const skill = await Deno.readTextFile(folder + '/skill/SKILL.md');
   const md = await Deno.readTextFile(folder + '/REVIEW.md');
-  assert(/answers\.jsonl/.test(skill) && md.startsWith('Parseh request · parseh-review'),
+  assert(/answers\.jsonl/.test(skill) && md.startsWith('Parseh request · parseh-review') && /level: only what Parseh doubted/.test(md),
          'the folder holds the skill and REVIEW.md');
   const out = [{id: lines[0].id, fa: lines[0].fa, en: 'REVIEWED ' + lines[0].id, class: 'choice', why: 'the other share fits'}];
   if (lines[1]) out.push({id: lines[1].id, keep: true});
@@ -99,6 +99,16 @@ async function review(page, open, what) {
   await page.waitForFunction(() => /That is/.test(document.querySelector('.pr-box').textContent));
   const est = await page.textContent('.pr-box p.pr-dim[role=status]');
   assert(/That is \d+ passages?, about [\d,]+ tokens/.test(est), what + ': the page says how many passages and tokens: ' + est);
+  // the levels (a0.8.8): each with what it would send, the lowest that finds something ticked; a higher one sends more
+  const lv = () => page.evaluate(() => [...document.querySelectorAll('.pr-level')].map(r => ({id: r.dataset.prLevel,
+    on: r.querySelector('input').checked, n: +(/^(\d+) passages?, about [\d,]+ tokens$/.exec(r.querySelector('.pr-count').textContent) || [0, 0])[1]})));
+  const ls = await lv();
+  assert(ls.map(l => l.id).join() === 'doubted,odd,all' && ls[0].on && ls[0].n > 0 && ls[2].n >= ls[1].n && ls[1].n >= ls[0].n,
+         what + ': three levels, each with its passages: ' + JSON.stringify(ls));
+  await page.click('.pr-level[data-pr-level=all] label');
+  assert((await lv())[2].on && await page.locator('#pr-kshare').count() === 0, what + ': everything is chosen, and has no limit to set');
+  assert((await page.textContent('.pr-box p.pr-dim[role=status]')).startsWith('That is ' + ls[2].n + ' passage'), what + ': the line follows the level');
+  await page.click('.pr-level[data-pr-level=doubted] label');
   await page.click('.pr-box button:has-text("Prepare the folder")');
   await page.waitForSelector('.pr-box .pr-path');
   const folder = (await page.textContent('.pr-box .pr-path')).trim();
@@ -202,6 +212,19 @@ try {
   await page.click('button:has-text("Have an AI assistant review")');
   await page.waitForSelector('.pr-box li');
   await takeBack(page, 'text');
+  // EVERYTHING, on a text whose second sentence Parseh never doubted; then nothing is left at any level
+  await page.click('.pr-level[data-pr-level=all] label');
+  await page.click('.pr-box button:has-text("Prepare the folder again")');       // (the answer taken back waits: confirmed)
+  await page.waitForFunction(() => /at “Everything”/.test(document.querySelector('.pr-box').textContent));
+  const tf = (await page.textContent('.pr-box .pr-path')).trim();
+  const all = (await Deno.readTextFile(tf + '/chunks.jsonl')).trim().split('\n').map(l => JSON.parse(l));
+  assert(all.map(l => l.fa).join('|') === 'Il gatto|dorme.|Il cane|abbaia.', 'text: everything is every chunk, in order: ' + all.map(l => l.fa).join('|'));
+  await Deno.writeTextFile(tf + '/answers.jsonl', all.map(l => JSON.stringify({id: l.id, keep: true})).join('\n') + '\n');
+  await page.click('.pr-box button:has-text("Take the answers in")');
+  await page.waitForFunction(() => /0 changed, 4 found right/.test(document.querySelector('.pr-box').textContent));
+  const none = await page.evaluate(() => [...document.querySelectorAll('.pr-count')].map(e => e.textContent));
+  assert(none.join('|') === 'nothing doubted is left here|none left: a review has read them|none left: a review has read them' &&
+         await page.locator('.pr-box button:has-text("Prepare the folder again")').isDisabled(), 'text: read at the highest level, nothing is left: ' + none.join('|'));
   const tfolder = (await page.textContent('.pr-box .pr-path')).trim();
   await page.click('.pr-box button:has-text("Remove this review folder")');
   await page.waitForFunction(() => !document.querySelector('.pr-box .pr-request'));

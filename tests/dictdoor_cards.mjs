@@ -13,7 +13,7 @@
 //     alone, from Persian; a reader of Italian: the Persian first, then the English definitions from English; the
 //     definition's words lead to the English search
 //   - THE REVIEW BY AN AI ASSISTANT at the door (a second server, casa's gloss seeded with one doubtful chunk,
-//     DD_SEED_REVIEW): Have an LLM review it on the entry's page, the folder prepared, a canned answers.jsonl taken
+//     DD_SEED_REVIEW): Have an AI assistant review the glosses… on the entry's page, the folder prepared, a canned answers.jsonl taken
 //     in, the change shown on the page, and taken back
 //   - THE WRITTEN DATABASE (the owner, 12-26: "additional dictionary entries"; a Persian file of two rows,
 //     DD_WRITTEN): its section after the bilingual one under "Written entries (AI model)" with its credit whole, its
@@ -193,19 +193,20 @@ try {
     checked('unsure: marked by the reader\'s decision, with its reason, and not a chunk that only has a record',
       marked.length === 1 && /^destinato ad abitazione\. \| .*name none of its words/.test(marked[0]), JSON.stringify(marked));
     // a gloss that ends offers the review at once: the page kept the answer from before the gloss till a reload
-    await p.route('**/dictionary/api/entry?*', async r => { const x = await (await r.fetch()).json(); x.review = {chunks: 0}; return r.fulfill({json: x}); });
+    await p.route('**/dictionary/api/entry?*', async r => { const x = await (await r.fetch()).json(); x.review = {chunks: 0}; x.kept.gloss = {}; return r.fulfill({json: x}); });
     await p.route('**/dictionary/api/gloss', r => r.fulfill({json: {ok: true, task: 'ended'}}));
     await p.reload(); await p.locator('ol.dd-senses').waitFor();
+    // (a0.8.8: the button stands on every gloss, so what is measured is the entry without its gloss)
     const before = await p.locator('[data-dd-review]').count();
-    await p.locator('[data-dd-again-gloss]').first().click();
+    await p.locator('[data-dd-gloss],[data-dd-again-gloss]').first().click();
     if (await p.locator('[data-dd-gloss-start]').waitFor({timeout: 3000}).then(() => true, () => false)) await p.locator('[data-dd-gloss-start]').click();
     checked('review: offered as soon as a gloss ends, without a reload',
       before === 0 && await p.locator('[data-dd-review]').waitFor({timeout: 10000}).then(() => true, () => false), 'before: ' + before);
     await p.unroute('**/dictionary/api/entry?*'); await p.unroute('**/dictionary/api/gloss');
     await p.reload(); await p.locator('ol.dd-senses').waitFor();
     const rb = p.locator('[data-dd-review]');
-    checked('review: the entry\'s page offers "Have an LLM review it" where Parseh was unsure of its gloss',
-      await rb.count() === 1 && (await rb.innerText()).trim() === 'Have an LLM review it', String(await rb.count()));
+    checked('review: the entry\'s page offers "Have an AI assistant review the glosses…" once it is glossed',
+      await rb.count() === 1 && (await rb.innerText()).trim() === 'Have an AI assistant review the glosses…', String(await rb.count()));
     if (await rb.count()) {
       const drawn = await p.locator('.dd-doubt').count();
       const dc = p.locator('.dd-doubt').first(), say = p.locator('.dd-doubt-say');
@@ -217,8 +218,8 @@ try {
       await rb.click();
       await p.getByRole('button', {name: 'Prepare the folder'}).waitFor();
       const says = (await p.locator('.pr-box').innerText()).replace(/\s+/g, ' ');
-      checked('review: the dialog counts what the page marks, and says apart what else it can read',
-        drawn === 1 && /unsure of 1 of its 4 glosses here: the ones marked\./.test(says) && /can be given 1 more that is not marked/.test(says), drawn + ' marked: ' + says.slice(0, 420));
+      checked('review: the dialog counts what the page marks, and says what each level would send',
+        drawn === 1 && /unsure of 1 of the 4 glosses here: the ones marked\./.test(says) && /Only what Parseh doubted.*1 passage, about.*Also what looks odd.*Everything.*4 passages/.test(says), drawn + ' marked: ' + says.slice(0, 420));
       await p.setViewportSize({width: 390, height: 844});
       const ys = await p.evaluate(() => ['pr-kshare', 'pr-kcount'].map(id => { const c = e => { const r = e.getBoundingClientRect(); return r.top + r.height / 2; };
         return Math.round(Math.abs(c(document.getElementById(id)) - c(document.querySelector(`label[for=${id}]`)))); }));

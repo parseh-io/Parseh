@@ -87,6 +87,27 @@ class DeviceDoor(R.Text):
         self.assertEqual({k: v for k, v in here.items() if k not in folder}, {k: got.get(k) for k in here if k not in folder})
         got, _ = self.ask("state")
         self.assertEqual(got["nobody"]["why"], "pair")
+        self.assertEqual([(l["id"], l["chunks"]) for l in got["levels"]], [("doubted", 1), ("odd", 1), ("all", 4)])
+
+    def test_the_level_travels_and_an_older_computer_is_offered_the_first_alone(self):
+        _g, lent = self.ask("prepare", {"send_to": "p", "share": 1, "level": "all"})
+        self.assertEqual(lent[0][1]["level"], "all")
+        got, lent = self.ask("prepare", {"send_to": "p", "level": "harsh"})
+        self.assertFalse(got["ok"] or lent, "a level there is not")
+        _g, lent = self.ask("prepare", {"send_to": "p"})
+        self.assertEqual(lent[0][1]["level"], "doubted")
+        # (the computer that prepares it, by the job's arguments)
+        r = run(surface="text", do="prepare", unit="text:" + self.where, share=1, level="all")
+        self.assertEqual((r["chunks"], r["level"]), (4, "all"))
+        self.assertIn("level: everything", r["request"])
+
+        def who(kind, args):
+            return [{"id": "p", "name": "Study", "can": syncjobs._need_review({"reviews": True}, args)}]
+        with mock.patch.object(syncjobs, "who_can", who), mock.patch.object(serve.appmode, "on", return_value=True), \
+                mock.patch.object(syncjobs, "switches", return_value={"send": True, "accept": False}):
+            said = []
+            serve.Handler._review_sent(mock.Mock(send_json=lambda d, code=200: said.append(d)), "text", self.where, "state", {})
+        self.assertEqual(said[0]["sends"], [{"id": "p", "name": "Study", "doubted": True}])
 
     def test_whose_glosses_a_text_s_are(self):
         self.assertEqual(glossreview.line_said("text", self.where)["own"], 4)
@@ -137,7 +158,11 @@ class Kind(unittest.TestCase):
         with mock.patch.object(appmode, "on", lambda: True):
             self.assertFalse(syncjobs.can_here("review", {})[0])
         self.assertFalse(syncjobs.KINDS["review"]["need"]({}, {}))
-        self.assertTrue(syncjobs.KINDS["review"]["need"]({"reviews": True}, {}))
+        need = syncjobs.KINDS["review"]["need"]
+        self.assertTrue(need({"reviews": True}, {}))
+        self.assertTrue(need({"reviews": True}, {"level": "doubted"}))
+        self.assertFalse(need({"reviews": True}, {"level": "odd"}), "an older Parseh would prepare the doubtful alone")
+        self.assertTrue(need({"reviews": syncjobs.REVIEW_V}, {"level": "all"}))
 
 
 # the fixtures' own tests run in their module, not again here
