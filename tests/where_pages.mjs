@@ -1,0 +1,335 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+/* WHERE A HEAVY JOB RUNS, CHOSEN BEFORE THE PRESS AND SAID (a0.8.8; lib/jobplace.py, lib/jobs.js ParsehJobs.where,
+   docs/sync.md "Where a job runs"), driven in Chromium between two REAL installs paired through the pages' own doors
+   (tests/sync_harness.py): "Mac", which has a dictionary for the pair and sends, and "Linux box", which accepts jobs
+   and has more parts for it.  Both gloss with the stand-in seam of tests/glossjob_harness.py.
+
+     1. the Dictionary page offers both before the press, each with what it has and its time, this computer the
+        start; sent to the Linux box, it says so while it runs and after, and the glosses arrive;
+     2. the last choice is kept on this install; run here, it says "on this computer";
+     3. the chosen computer silent (SIGSTOP): said, nothing chosen in its place; a job sent to it waits, says so, and
+        is taken back by the person;
+     4. "send" off: one line, "Runs on this computer", and one that a paired computer could, with the switch's link;
+     5. the same choice in a book's reader, the Texts shelf and Add a book.
+   SHOTS=<dir>: screenshots, light and dark, a computer's width and a phone's.
+
+   WHERE_PART=dictionary|reader|player|texts|add runs one part (each its own two installs, so they can run at once).
+
+     CHROME_BIN=... PARSEH_PYTHON=... deno run --allow-all tests/where_pages.mjs */
+import { chromium } from 'npm:playwright-core@1.52.0';
+import { startServer } from './lib/server.mjs';
+import { check, done, until as waitFor, sleep } from './lib/check.mjs';
+
+Deno.chdir(await Deno.realPath(new URL('..', import.meta.url)));
+const PY = Deno.env.get('PARSEH_PYTHON') || 'python3';
+const SHOTS = Deno.env.get('SHOTS') || '';
+const PARTS = ['dictionary', 'analyzer', 'corpus', 'translator', 'sentence'];
+// each wait is a check of its own: said when it comes, a red with what the page says when it does not
+async function until(fn, what, opts) { const got = await waitFor(fn, what, {ms: 15000, show: async () => await line() + ' | ' + flat(await page.locator('.pj-panel').innerText().catch(() => '')), ...opts}); check(true, what); return got; }
+const FAKE = {deadline: 60, caps_ttl: 1, timeout: 3, gloss: 0.15};
+
+async function py(...args) {
+  const o = await new Deno.Command(PY, {args, stdout: 'null', stderr: 'piped'}).output();
+  if (!o.success) throw Error(new TextDecoder().decode(o.stderr));
+}
+// (a sentence takes the stand-in 0.15 s; the two of a dictionary entry 0.6, long enough to be seen under way)
+const PART = Deno.env.get('WHERE_PART') || '';
+async function start(name, fake, shelf) {
+  const srv = await startServer({harness: 'tests/sync_harness.py', args: ['serve', '{tree}', '{port}'],
+    build: async tree => { await py('tests/dictdoor_harness.py', 'fixture', tree + '/dict');
+      if (shelf) await shelf(tree);
+      Deno.mkdirSync(tree + '/root', {recursive: true}); try { Deno.symlinkSync(Deno.cwd() + '/lib', tree + '/root/lib'); } catch (_) { /* there */ } },
+    env: {SYNC_JOBS_FAKE: JSON.stringify({...FAKE, ...(shelf ? {} : {gloss: 0.6}), ...fake}), PARSEH_PARENT_PID: String(Deno.pid)}});
+  const inst = {name, srv, tree: srv.tree, base: `http://localhost:${srv.port}`};
+  await until(async () => { const r = await post(inst, '/settings/api/devices/state'); return r.status === 200 && r.j.this.key; },
+              name + ' to answer with its key', {ms: 90000, every: 300});
+  await post(inst, '/settings/api/devices/rename', {name});
+  return inst;
+}
+async function post(inst, route, body) {
+  const r = await fetch(inst.base + route, {method: 'POST', headers: {'Content-Type': 'application/json', Origin: inst.base},
+                                             body: JSON.stringify(body || {})});
+  return {status: r.status, j: await r.json().catch(() => ({}))};
+}
+const flat = s => String(s || '').replace(/\s+/g, ' ').trim();
+const write = (p, t) => { Deno.mkdirSync(p.replace(/\/[^/]*$/, ''), {recursive: true}); Deno.writeTextFileSync(p, t); };
+const switches = (inst, o) => write(`${inst.tree}/config/sync/jobs-switches.json`, JSON.stringify(o));
+
+const entry = async (lang, q) => (await (await fetch(`${mac.base}/dictionary/api/search?lang=${lang}&q=${encodeURIComponent(q)}`)).json()).entries[0].id;
+const errors = [];
+let n = 0;
+async function shoot(page, name) {
+  if (!SHOTS) return;
+  Deno.mkdirSync(SHOTS, {recursive: true});
+  const was = page.viewportSize(), no = String(++n).padStart(2, '0');
+  for (const [form, size] of [['computer', {width: 1280, height: 860}], ['narrow', {width: 390, height: 844}]]) {
+    await page.setViewportSize(size);
+    for (const theme of ['light', 'dark']) {
+      await page.evaluate(t => document.documentElement.setAttribute('data-theme', t), theme);
+      await sleep(80);
+      await page.screenshot({path: `${SHOTS}/${no}-${name}--${form}-${theme}.png`});
+    }
+  }
+  await page.evaluate(() => document.documentElement.setAttribute('data-theme', 'light'));
+  await page.setViewportSize(was);
+}
+
+let browser, mac, box, page;
+async function pair(shelf) {
+  mac = await start('Mac', {caps: {gloss: {'it-en': ['dictionary'], 'fa-en': ['dictionary'], 'fa-it': ['dictionary']}, gloss_pace: {}}}, shelf);
+  box = await start('Linux box', {caps: {gloss: {'it-en': PARTS, 'fa-en': PARTS, 'fa-it': PARTS}, gloss_pace: {'it-en': 0.9, 'fa-en': 0.9}}});
+  const offer = (await post(box, '/settings/api/devices/pair-start')).j;
+  const paired = await post(mac, '/settings/api/devices/pair-enter',
+    {code: offer.said, address: `127.0.0.1:${box.srv.port}`, fingerprint: offer.fingerprint});
+  check(paired.status === 200, 'the Mac is paired with the Linux box');
+  switches(mac, {send: true});
+  switches(box, {accept: true});
+  browser = await chromium.launch({executablePath: Deno.env.get('CHROME_BIN')});
+  page = await browser.newPage({viewport: {width: 1280, height: 860}});
+  page.setDefaultTimeout(12000);
+  page.on('pageerror', e => errors.push(String(e)));
+  page.on('requestfailed', r => errors.push('failed ' + r.url()));
+  page.on('response', r => { if (r.status() >= 400 && r.status() !== 409 && !/(timings|waveform)\.json$/.test(r.url())) errors.push(r.status() + ' ' + r.url()); });
+}
+
+async function dictionaryPart() {
+  const where = page.locator('[data-dd-where]');
+  /* 1 ---- the owner's own case: the Dictionary page */
+  const id = await entry('it', 'casa');
+  await page.goto(`${mac.base}/dictionary/it/e/${encodeURIComponent(id)}`);
+  await page.waitForSelector('[data-dd-where] input[type=radio]');
+  const offered = flat(await where.innerText());
+  console.log('  before the press:', offered);
+  check(/This computer: Dictionaries · not timed yet on this computer/.test(offered), 'this computer, with what it has and that it was never timed');
+  check(/Linux box: Dictionaries, Word analyzer, Translated sentences, Translator, Sentence model · less than a minute for these \d+ words/.test(offered),
+        'the Linux box, with its parts by their cards\' names and its own measured time');
+  check(await where.locator('input[value=here]').isChecked(), 'it starts on this computer');
+  await shoot(page, 'dictionary-before');
+  await where.locator('label', {hasText: 'Linux box'}).click();
+  await page.locator('[data-dd-gloss]').click();
+  const said = new Set();
+  const look = async () => { const t = flat(await page.locator('[data-dd-said]').innerText().catch(() => '')); if (t) said.add(t); return t; };
+  await until(async () => /Glossing on Linux box/.test(await look()), 'the page says "Glossing on Linux box"', {every: 60});
+  await shoot(page, 'dictionary-during');
+  await until(async () => { await look(); return await page.locator('[data-dd-gl]').count() >= 2; }, 'the glosses arrive', {ms: 60000, every: 100});
+  console.log('  the line said:', [...said].join(' | '));
+  const after = flat(await page.locator('#dd, main').first().innerText());
+  check(/Glossed on Linux box\./.test(after), 'and after, the page says where it was glossed');
+  await sleep(3000);                                   // the followed job's panel goes by itself
+  await shoot(page, 'dictionary-after');
+  /* 2 ---- the last choice is kept on this install, and run here it says so */
+  const persian = await entry('fa', 'دست');
+  await page.goto(`${mac.base}/dictionary/fa/e/${encodeURIComponent(persian)}`);
+  await page.waitForSelector('[data-dd-where] input[type=radio]');
+  check(await where.locator('label', {hasText: 'Linux box'}).locator('input').isChecked(), 'another entry starts on the Linux box: the last choice');
+  check(!Object.keys(JSON.parse(Deno.readTextFileSync(mac.tree + '/config/sync/jobs-places.json'))).includes('translate'), 'kept per kind: nothing for the others');
+  await where.locator('label', {hasText: 'This computer'}).click();
+  await page.locator('[data-dd-gloss]').click();
+  const begin = page.locator('[data-dd-gloss-start]');       // a pair never timed: the time is said, then Start
+  await until(async () => { if (await begin.count()) await begin.click().catch(() => {}); return /on this computer/.test(await look()); }, 'glossed here, the line says "on this computer"', {every: 80});
+  await until(async () => /Glossed on Mac\./.test(flat(await page.locator('main').innerText())), 'and after, by this computer\'s name', {ms: 40000});
+
+  /* 3 ---- the chosen computer silent: said, and nothing chosen in its place */
+  const fmal = await entry('fa', 'رفتن');
+  await page.goto(`${mac.base}/dictionary/fa/e/${encodeURIComponent(fmal)}`);
+  await page.waitForSelector('[data-dd-where] input[type=radio]');
+  await where.locator('label', {hasText: 'Linux box'}).click();
+  box.srv.pause();
+  await page.locator('[data-dd-gloss]').click();
+  await until(async () => /Waiting for Linux box/.test(await look()), 'sent to a computer that is silent: it waits for that one', {ms: 25000});
+  const take = page.locator('.pj-panel button', {hasText: 'Take it back and choose again'});
+  await take.waitFor({timeout: 30000});
+  console.log('  silent:', await look(), '|', flat(await page.locator('.pj-panel').innerText()));
+  check(!/this computer/.test(await look()), 'and never moved to this one');
+  await shoot(page, 'dictionary-silent');
+  await take.click();
+  await until(async () => /Taken back/.test(await look()), 'taken back by the person');
+  await page.reload();
+  await until(async () => /Last time it ran on Linux box/.test(flat(await where.innerText().catch(() => ''))), 'the page says the last computer does not answer', {ms: 25000});
+  check(await where.locator('input:checked').count() === 0, 'and nothing is chosen in its place');
+  await shoot(page, 'dictionary-lost');
+  box.srv.resume();
+
+  /* 4 ---- sending off: one line, and one with the way to the switch */
+  switches(mac, {send: false});
+  await page.reload();
+  await until(async () => /Runs on this computer\./.test(flat(await where.innerText().catch(() => ''))), 'sending off: "Runs on this computer"', {ms: 20000});
+  const off = flat(await where.innerText());
+  check(/Linux box could be asked to do it, once sending jobs to paired computers is turned on here/.test(off) &&
+        (await where.locator('a').getAttribute('href')) === '/settings/devices/#jobs', 'and that the Linux box could, with the switch: ' + off);
+  await shoot(page, 'dictionary-off');
+  switches(mac, {send: true});
+}
+
+async function shelfOf(tree) {
+  // the Persian fixture book and video, every gloss of both taken off
+  await py('tests/glossjob_harness.py', 'build', tree);
+  await py('-c', `
+import sys, json, glob
+sys.path[:0] = ['lib', 'youtube/lib', 'tests']
+import texwrite as X, mobile_harness
+from pathlib import Path
+b = Path(sys.argv[1]) / 'root/books/persian/mini-fa'
+p = str(b / 'ch1.tex')
+for k, r in enumerate(X.read_chunks(p)):
+    if r['macro'] != 'chp':
+        X.edit_chunk(p, k, {f: '' for f in ('kana', 'tr', 'voc', 'en') if f in r['fields']})
+mobile_harness.built_reader(b)
+for f in glob.glob(sys.argv[1] + '/root/youtube/videos/persian/*/annotations.json'):
+    d = json.load(open(f, encoding='utf-8'))
+    for s in d['segments']:
+        for c in s.get('chunks') or []:
+            for k in ('kana', 'tr', 'voc', 'en'):
+                if k in c: c[k] = ''
+    json.dump(d, open(f, 'w', encoding='utf-8'), ensure_ascii=False)
+`, tree);
+}
+const FAKE_YT = `window.YT = {Player: function (el, o) { var self = this;
+  this.getCurrentTime = function () { return 0; }; this.getDuration = function () { return 600; }; this.seekTo = this.playVideo = this.pauseVideo =
+  this.setPlaybackRate = this.mute = this.unMute = function () {}; this.getPlayerState = function () { return 2; };
+  this.getPlaybackRate = function () { return 1; }; this.isMuted = function () { return false; };
+  setTimeout(function () { if (o.events && o.events.onReady) o.events.onReady({target: self}); }, 20); }};
+if (window.onYouTubeIframeAPIReady) window.onYouTubeIframeAPIReady();`;
+const line = async () => flat(await page.locator('#rgownline').textContent().catch(() => ''));
+let w;
+const LINUX = /Linux box: Dictionaries, Word analyzer/;
+async function choice(sel) {                                 // the choice in this place, once it is drawn with both
+  await until(async () => LINUX.test(flat(await page.locator(sel).innerText().catch(() => ''))), 'both computers offered in ' + sel, {every: 100});
+  return page.locator(sel);
+}
+const pick = (loc, name) => loc.locator('label', {hasText: name}).click();
+
+async function shelfPair() {
+  await pair(shelfOf);
+  await page.context().route(/^https?:\/\/(?!localhost[:/])/, r => r.request().url() === 'https://www.youtube.com/iframe_api'
+    ? r.fulfill({contentType: 'text/javascript', body: FAKE_YT}) : r.abort());
+
+}
+
+async function readerPart() {
+  /* the reader's gloss a stretch */
+  await page.goto(mac.base + '/books/persian/mini-fa/reader/');
+  await page.click('#rgn');
+  await page.click('#rgwayown');
+  w = await choice('#rgownwhere');
+  check(/gloss on this computer/.test(await page.textContent('#rgowngo')), 'the reader\'s button names the place: ' + await page.textContent('#rgowngo'));
+  const ch = page.locator('#rgbox .oltree > li.ol-ch').first();
+  if ((await ch.getAttribute('aria-expanded')) === 'false') await ch.locator(':scope > .olr > .oltw').click();
+  await ch.locator('li[aria-expanded="false"]').last().locator(':scope > .olr > .oltw').click();
+  await ch.locator('li.ol-s').last().locator(':scope > .olr').click();                   // its last sentence
+  await until(async () => /on this computer/.test(await page.textContent('#rgownest')), 'here, it is timed here first', {ms: 20000});
+  await w.scrollIntoViewIfNeeded();
+  await shoot(page, 'reader-before');
+  await pick(w, 'Linux box');
+  check(/^gloss on Linux box$/.test(await page.textContent('#rgowngo')) && !(await page.textContent('#rgownest')), 'the Linux box chosen: the button says it, and nothing is timed here');
+  await page.click('#rgowngo');
+  await until(async () => /^Glossing on Linux box/.test(await line()), 'the reader says "Glossing on Linux box"', {every: 60, ms: 30000});
+  await shoot(page, 'reader-during');
+  await until(async () => /^Done on Linux box: the glosses are back here/.test(await line()), 'and "Done on Linux box"', {ms: 45000});
+  await shoot(page, 'reader-after');
+  await page.reload();
+  await page.click('#rgn');
+  await until(async () => /made on Linux box\./.test(await page.textContent('#rgownmade')), 'the page opened again says where the book was glossed', {ms: 20000});
+
+}
+
+async function playerPart() {
+  /* the player */
+  const vid = [...Deno.readDirSync(mac.tree + '/root/youtube/videos/persian')][0].name;
+  await page.goto(`${mac.base}/youtube/v/${vid}/`);
+  await page.waitForSelector('#segs .seg');
+  await page.click('#rgn');
+  await page.click('#rgwayown');
+  w = await choice('#rgownwhere');
+  for (const i of [0, 1]) await page.locator(`#segs .seg[data-i="${i}"]`).click({position: {x: 8, y: 8}});
+  await pick(w, 'Linux box');
+  check(/^gloss on Linux box$/.test(await page.textContent('#rgowngo')), 'the player\'s button names the place: ' + await page.textContent('#rgowngo'));
+  await w.scrollIntoViewIfNeeded();
+  await shoot(page, 'player-before');
+  await page.click('#rgowngo');
+  await until(async () => /^Glossing on Linux box/.test(await line()), 'the player says "Glossing on Linux box"', {every: 60, ms: 30000});
+  await shoot(page, 'player-during');
+  await until(async () => /^Done on Linux box/.test(await line()), 'and "Done on Linux box"', {ms: 60000});
+  await pick(w, 'This computer');
+  await page.locator('#rgregloss').check();
+  await until(async () => await page.isEnabled('#rgowngo'), 'a second press possible');
+  await page.click('#rgowngo');
+  await until(async () => /^(Glossing|Starting) on this computer/.test(await line()), 'run here, the player says "on this computer": ' + await line(), {every: 40, ms: 20000});
+
+}
+
+async function textsPart() {
+  /* the Texts shelf */
+  await page.goto(mac.base + '/texts/');
+  await page.fill('.tx-paste', 'سلام دنیا. من کتاب را خواندم.');
+  await page.locator('.tx-row select').first().selectOption('fa');
+  w = await choice('.tx-where');
+  await pick(w, 'Linux box');
+  await shoot(page, 'texts-before');
+  await page.click('.tx-go');
+  const tx = async () => flat(await page.locator('.tx-line').innerText().catch(() => ''));
+  await until(async () => /^Glossing on Linux box/.test(await tx()), 'the text says "Glossing on Linux box"', {every: 60, ms: 30000});
+  await shoot(page, 'texts-during');
+  await until(async () => /Glossed on Linux box\./.test(flat(await page.locator('.tx-made').innerText().catch(() => ''))), 'and after, where it was glossed', {ms: 60000});
+  await shoot(page, 'texts-after');
+
+}
+
+async function addPart() {
+  /* Add a book, and Add a video, with "Parseh itself" */
+  await page.goto(mac.base + '/books/add/?path=new');
+  await page.selectOption('#lang', 'fa');
+  w = await choice('#mkownwhere');
+  await pick(w, 'Linux box');
+  await until(async () => /gloss it on Linux box/.test(await page.textContent('#mkown')), 'Add a book\'s button names the place');
+  await w.scrollIntoViewIfNeeded();
+  await shoot(page, 'add-book-before');
+  await page.fill('#title', 'کتاب آزمون');
+  await page.fill('#title_latin', 'Ketab-e azmun');
+  await page.fill('#chtext', 'من کتاب را خواندم. او به خانه رفت.\n\nهوا سرد بود. ما چای نوشیدیم.');
+  await page.click('#mkown');
+  await page.waitForURL(/\/reader\/(#parseh-gloss)?$/, {timeout: 60000});
+  await until(async () => /on Linux box/.test(await line()), 'the new book, glossed there: ' + await line(), {ms: 40000});
+
+  await page.goto(mac.base + '/youtube/add/?src=yt');
+  await page.click('#q2 .path[data-by="own"]');
+  await page.selectOption('#lang', 'fa');
+  w = await choice('#ownwhere');
+  await until(async () => /gloss it on Linux box/.test(await page.textContent('#empty')), 'Add a video\'s button names the place');
+  await w.scrollIntoViewIfNeeded();
+  await shoot(page, 'add-video-before');
+  await page.fill('#url', 'https://www.youtube.com/watch?v=Ab123456789');
+  await page.evaluate(() => { for (const [i, v] of [['ov_title', 'A test'], ['ov_channel', 'Nobody']]) {
+    const el = document.getElementById(i); el.value = v; el.dispatchEvent(new Event('input', {bubbles: true})); } });
+  await page.fill('#transcript', '0:01\nسلام دنیا\n0:05\nخداحافظ دوست من\n0:09\nمن کتاب را خواندم\n');
+  await page.click('#empty');
+  await page.waitForURL(/\/youtube\/v\/[^/]+\//, {timeout: 60000});
+  await until(async () => /on Linux box/.test(await line()), 'the new video, glossed there: ' + await line(), {ms: 40000});
+}
+
+const PARTS_OF = {dictionary: [pair, dictionaryPart], reader: [shelfPair, readerPart], player: [shelfPair, playerPart],
+                  texts: [shelfPair, textsPart], add: [shelfPair, addPart]};
+async function stop() {
+  if (browser) await browser.close().catch(() => {});
+  for (const i of [mac, box]) if (i) {
+    const r = await i.srv.stop().catch(e => ({said: [String(e)]}));
+    check(r.checkout === 'same', i.name + ' stopped, the checkout as it was: ' + (r.said || []).join('; ').slice(0, 600));
+  }
+  if (Deno.env.get('WHERE_LOG')) for (const i of [mac, box]) if (i) Deno.writeTextFileSync(Deno.env.get('WHERE_LOG') + '-' + i.name.slice(0, 3), i.srv.log());
+  browser = mac = box = null;
+}
+try {
+  for (const name of PART ? PART.split(',') : Object.keys(PARTS_OF)) {
+    const [before, part] = PARTS_OF[name];
+    await before();
+    await part();
+    await stop();
+  }
+  check(errors.length === 0, 'no page error: ' + errors.join('; '));
+} catch (e) {
+  if (page) console.log('  the page:', page.url(), flat(await page.locator('body').innerText().catch(() => '')).slice(0, 1500), '\n  errors:', errors.join('\n'));
+  throw e;
+} finally {
+  await stop();
+}
+done();

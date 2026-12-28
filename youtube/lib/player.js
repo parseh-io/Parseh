@@ -7606,8 +7606,7 @@
     return v.state === 'done' ? 'Done' + who + ': the glosses are back here.'
       : v.state === 'failed' ? 'It could not be glossed' + who + ': ' + (v.reason || v.say || '')
       : v.state === 'cancelled' ? 'The job was taken back: choose where it runs, and press again.'
-      : v.state === 'taken' ? 'Glossing' + who + (v.note ? ' — ' + v.note : '')
-      : 'Sent: ' + (v.say || v.state);
+      : window.ParsehJobs && ParsehJobs.said ? ParsehJobs.said(v, 'Glossing') : 'Sent: ' + (v.say || v.state);
   }
   function ownLent(v) {
     OWN.lent = v;

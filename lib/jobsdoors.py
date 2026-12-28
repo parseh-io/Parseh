@@ -754,6 +754,11 @@ def handle(h, method, path):
         import jobplace
         import network
         try:
+            if body.get("keep"):            # a choice made on the page alone: the person's last, kept
+                names = {p["id"]: p.get("name") or "" for p in sj._partners()}
+                if body["keep"] == jobplace.HERE or body["keep"] in names:
+                    jobplace.keep(str(body.get("kind") or ""), body["keep"], names.get(body["keep"], ""))
+                return h.send_json({"ok": True})
             got = jobplace.places(str(body.get("kind") or ""), body.get("args"), h._where() != network.SELF)
         except ValueError as e:
             return h.send_json({"ok": False, "error": str(e)}, 400)

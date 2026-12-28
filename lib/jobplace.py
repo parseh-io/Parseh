@@ -154,7 +154,7 @@ def time_said(kind, args, caps, name):
     import glossjob
     words = args.get("words")
     if isinstance(words, int) and not isinstance(words, bool) and words > 0:
-        return "%s for these %s words" % (glossjob.duration(rate * words), format(words, ","))
+        return "%s for %s" % (glossjob.duration(rate * words), "one word" if words == 1 else "these %s words" % format(words, ","))
     return "%s for a page of a book" % glossjob.duration(rate * PAGE_WORDS)
 
 
@@ -184,6 +184,10 @@ def why_not(kind, args, caps, name):
                "Devices" % name
     if kind in ("gloss", "choose"):
         return "%s has no dictionary for this pair" % name
+    if kind == "translate":
+        import languages
+        return "%s has no translator for %s into %s that runs on it: Settings \u2192 Reading help there gets one" % (
+            name, languages.get_or_default(args.get("from")).name, languages.gloss_or_default(args.get("to")).name)
     if kind in ("transcribe", "record-transcribe"):
         if not caps.get("whisper"):
             return "%s has no speech to text" % name
@@ -293,6 +297,7 @@ def places(kind, args, remote=False):
     _ask_again()
     out["computers"] = rows(kind, args)
     out["chosen"], out["lost"] = _start(kind, mine, out["computers"])
+    out["kept"] = bool(kept(kind))
     return out
 
 

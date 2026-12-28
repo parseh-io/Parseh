@@ -1332,6 +1332,10 @@ def send(code, eid, to, kind, computer, keys=None):
     have = (_read(code, eid).get("translation") or {}).get(to, {})
     todo = [s for s in _work(e, code, to, keys) if s["hash"] not in have][:GLOSS_MAX]
     jobs = []
+    if todo:
+        import jobplace
+        jobplace.keep("translate", str(computer), next((p["name"] for p in wordsafter.where({"code": code, "gloss": to})
+                                                        ["computers"] if p["id"] == computer), ""))
     for s in todo:
         try:
             got = wordsafter.ask({"code": s["lang"], "gloss": to, "text": s["text"][:2000], "to": computer})

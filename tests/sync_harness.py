@@ -98,6 +98,21 @@ def serve_tree(tmp, port):
     books.BOOKS_DIR = str(tmp / "root" / "books")
     os.makedirs(books.BOOKS_DIR, exist_ok=True)
     os.environ["PARSEH_BOOKS_DIR"] = books.BOOKS_DIR          # every make_index.py this install runs: the tree's
+    # and a book the add page makes goes to the tree's shelf, its reader built with the hub's own path to lib/
+    import draft
+    draft.BOOKS_DIR = books.BOOKS_DIR
+    import newbook
+    newbook.ROOT = str(tmp / "root")
+    newbook.all_books = lambda: books.all_books(books.BOOKS_DIR)
+
+    def _reader(self, book, *a, **k):
+        import mobile_harness
+        try:
+            mobile_harness.built_reader(Path(book))
+        except SystemExit as e:
+            return {"ok": False, "error": str(e)[-400:]}
+        return {"ok": True, "error": ""}
+    serve.Handler._rebuild_reader = _reader
     real_write = getattr(serve, "books_page_write", None)
 
     def books_page_write(why=""):

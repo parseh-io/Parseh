@@ -474,7 +474,15 @@ def better(code, gloss, record, variety=None, now=None):
         words = glossjob._LEVEL_WORDS
     except Exception:                   # noqa: BLE001
         words = {}
-    out = ["%s, installed since it was glossed" % words.get(n, n) for n in levels if n not in (made.get("levels") or ())]
+    # GLOSSED ON ANOTHER OF THE PERSON'S COMPUTERS (a0.8.8): its dictionaries are not this one's, so their stamps are
+    # never compared (it said "the dictionaries changed" of a gloss just made there); a part it had not is one this
+    # computer has, not one installed since
+    import jobplace
+    other = bool(made.get("on")) and made["on"] != jobplace.mine()
+    out = [("%s, which the computer that glossed it had not" if other else "%s, installed since it was glossed")
+           % words.get(n, n) for n in levels if n not in (made.get("levels") or ())]
+    if other:
+        return out
     if stamp and made.get("sources") not in (None, stamp):
         out.append("the dictionaries changed")
     return out
