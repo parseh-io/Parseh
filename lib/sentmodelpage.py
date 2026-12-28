@@ -555,6 +555,11 @@ SCRIPT = r"""
     clearTimeout(timer);
     if (busy || lb || wb) timer = setTimeout(refresh, 1000);
   }
+  // the log opens at its end: what stopped the install is there
+  box.addEventListener('toggle', function (e) {
+    var log = e.target.id === 'wm-log' && e.target.open && e.target.querySelector('pre');
+    if (log) log.scrollTop = log.scrollHeight;
+  }, true);
   box.addEventListener('click', function (e) {
     var t = e.target.closest('button');
     if (!t) return;
