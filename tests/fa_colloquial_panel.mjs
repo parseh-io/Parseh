@@ -124,7 +124,7 @@ print(json.dumps(out, ensure_ascii=False))
 const SERVE = String.raw`
 import sys
 from pathlib import Path
-sys.path[:0] = ['markdown/exlex', 'markdown/app', 'youtube/lib', 'lib', '.']
+sys.path[:0] = ['markdown/exlex', 'markdown/app', 'youtube/lib', 'lib', 'tests', '.']
 tmp, port = Path(sys.argv[1]), sys.argv[2]
 import prefs, network, offline
 prefs.STORE = str(tmp / 'config' / 'prefs.json')
@@ -137,6 +137,8 @@ offline.DIGESTS = str(tmp / 'config' / 'digests.json')
 offline.WHERES = str(tmp / 'config' / 'wheres.json')
 import glosslexicon, glosscorpus
 glosslexicon.LEXICON_DIR = glosscorpus.LEXICON_DIR = str(tmp / 'lexicon')   # never the checkout's lexicon/
+import noinstalls
+noinstalls.models(tmp)     # what the panel says with a dictionary alone: a model answers late, and the page moves
 import lookup, corpus, getmt
 lookup.DICT_DIR = str(tmp / 'dict')
 corpus.CORPUS_DIR = str(tmp / 'nocorpus')

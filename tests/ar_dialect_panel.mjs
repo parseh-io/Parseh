@@ -152,6 +152,8 @@ offline.DIGESTS = str(tmp / 'config' / 'digests.json')
 offline.WHERES = str(tmp / 'config' / 'wheres.json')
 import glosslexicon, glosscorpus
 glosslexicon.LEXICON_DIR = glosscorpus.LEXICON_DIR = str(tmp / 'lexicon')   # never the checkout's lexicon/
+import noinstalls
+noinstalls.models(tmp)     # what the panel says with a dictionary alone: a model answers late, and the page moves
 import lookup, corpus, getmt
 lookup.DICT_DIR = str(tmp / 'dict')
 corpus.CORPUS_DIR = str(tmp / 'corpus')

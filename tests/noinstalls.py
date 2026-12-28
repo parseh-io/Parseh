@@ -7,6 +7,8 @@ empty, put back at the test's end.
 
     noinstalls.translators(self)     no translator, the Mozilla ones and the synthetic ones included
     noinstalls.dictionaries(self)    no dictionary
+    noinstalls.models(tmp)           in a harness, for its whole process: no word analyzer, no model, no speech program,
+                                     none of the translators (the harness's own dictionary and corpus are its own to set)
 """
 
 import os
@@ -38,3 +40,22 @@ def translators(test):
 def dictionaries(test):
     import lookup
     return _empty(test, "dict", (lookup, "DICT_DIR"))
+
+
+def models(tmp):
+    import getanalysis
+    import getmt
+    import getsentmodel
+    import getstt
+    import getsyn
+    import glossmodel
+    import glossmodelsent
+    import translators as seam
+    none = os.path.join(str(tmp), "none")
+    for module, name, what in ((getanalysis, "FOLDER", "analysis"), (getsentmodel, "FOLDER", "sentmodel"),
+                               (glossmodel, "FOLDER", "glossmodel"), (glossmodelsent, "FOLDER", "glossmodel"),
+                               (getstt, "STT_DIR", "stt"), (seam, "MT_DIR", "mt"), (getmt, "MT_DIR", "mt"),
+                               (getsyn, "MT_DIR", "mt")):
+        setattr(module, name, os.path.join(none, what))
+        os.makedirs(os.path.join(none, what), exist_ok=True)
+    glossmodel.WRITING = os.path.join(glossmodel.FOLDER, "writing.json")

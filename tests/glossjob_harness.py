@@ -157,6 +157,15 @@ def serve(tmp, port, fake=None, data=None, dict_only=False, lexicon=None, senten
         (tmp / d).mkdir(parents=True, exist_ok=True)
     getanalysis.FOLDER = str(tmp / "analysis")
     getsentmodel.FOLDER = str(tmp / "sentmodel")
+    # and the glossing's own models and the speech program: none, unless --data gives them below (the full set-up's
+    # copy has them, and a card then asked for less than "a fresh tree" needs)
+    import getstt
+    import glossmodel
+    import glossmodelsent
+    (tmp / "nomodels").mkdir(exist_ok=True)
+    glossmodel.FOLDER = glossmodelsent.FOLDER = str(tmp / "nomodels" / "glossmodel")
+    glossmodel.WRITING = os.path.join(glossmodel.FOLDER, "writing.json")
+    getstt.STT_DIR = str(tmp / "nomodels" / "stt")
     if data:
         data = Path(data)
         for f in sorted((data / "dict").iterdir()):

@@ -21,7 +21,11 @@ const ok = (c, m, d) => check(c, m, c || !d ? undefined : d);
 // engine's own words for it (glossquality.said, with the card's names for the parts)
 const SHIPPED = await helper("the engine's own answer for fa-en (glossquality, glossladder)", PY, ['-c', `
 import json, sys
-sys.path[:0] = ['lib']
+sys.path[:0] = ['lib', 'tests']
+import tempfile
+import noinstalls
+tmp = tempfile.TemporaryDirectory()
+noinstalls.models(tmp.name)            # what a computer with nothing would fetch, as the harness's tree is one
 import glossquality, glossladder
 r = [x for x in glossquality.rows() if x["pair"] == "fa-en" and x["default"]][0]
 n = glossquality.needs("fa", "en", None, [])
