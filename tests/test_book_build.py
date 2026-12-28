@@ -199,7 +199,8 @@ class Route(unittest.TestCase):
             self.assertEqual(h.sent[-1][0], 409, 'the reader asks relative to itself; one build at a time')
         h = self.handler()
         h._route('GET', '/books/japanese/tale/reader/__build/status')
-        self.assertEqual(h.sent[-1], (200, {'state': 'idle', 'what': None, 'log': [], 'ok': True}))
+        self.assertEqual(h.sent[-1], (200, {'state': 'idle', 'what': None, 'log': [], 'ok': True, 'on': ''}),
+                         'and nothing built: no computer named (`on`, a0.8.8)')
 
     def test_what_is_not_a_book_or_not_a_build_is_refused(self):
         h = self.handler()

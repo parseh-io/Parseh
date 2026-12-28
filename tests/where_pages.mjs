@@ -115,7 +115,7 @@ async function dictionaryPart() {
   await seen(async () => { await look(); return await page.locator('[data-dd-gl]').count() >= 2; }, 'the glosses arrive', {ms: 60000, every: 100});
   console.log('  the line said:', [...said].join(' | '));
   const after = flat(await page.locator('#dd, main').first().innerText());
-  check(/Glossed on Linux box\./.test(after), 'and after, the page says where it was glossed');
+  eq((after.match(/Glossed on Linux box\./g) || []).length, 1, 'and after, the page says where it was glossed, once');
   await sleep(3000);                                   // the followed job's panel goes by itself
   await shoot(page, 'dictionary-after');
   /* 2 ---- the last choice is kept on this install, and run here it says so */
@@ -127,8 +127,9 @@ async function dictionaryPart() {
   await where.locator('label', {hasText: 'This computer'}).click();
   await page.locator('[data-dd-gloss]').click();
   const begin = page.locator('[data-dd-gloss-start]');       // a pair never timed: the time is said, then Start
-  await seen(async () => { if (await begin.count()) await begin.click().catch(() => {}); return /on this computer/.test(await look()); }, 'glossed here, the line says "on this computer"', {every: 80});
+  await seen(async () => { if (await begin.count()) await begin.click().catch(() => {}); return !(await begin.count()) && /Glossing\b.*on this computer/.test(await look()); }, 'glossed here, the line says "on this computer"', {every: 80});
   await seen(async () => /Glossed on Mac\./.test(flat(await page.locator('main').innerText())), 'and after, by this computer\'s name', {ms: 40000});
+  eq((flat(await page.locator('main').innerText()).match(/Glossed on Mac\./g) || []).length, 1, 'once');
 
   /* 3 ---- the chosen computer silent: said, and nothing chosen in its place */
   const fmal = await entry('fa', 'رفتن');

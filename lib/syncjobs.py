@@ -2273,6 +2273,8 @@ def step(kinds=None):
             traceback.print_exc()
             with _LOCK:
                 rec["note"] = str(e)
+                if rec["state"] == "waiting":
+                    rec["say"] = _waits(rec, rec["note"])
         if rec["state"] not in OPEN and not rec.get("ended_heard"):
             # a0.7.5 (P4.2): told once that it ended -- the staged film a device's job pinned is let go
             for cb in list(ON_ENDED):
@@ -2358,6 +2360,10 @@ def _place(rec):
                     jobplace.why_not(rec["kind"], rec["args"], caps, names.get(pid, pid))
             continue
         _set(rec, asked_of=pid, offered_at=time.time())
+        if rec.get("unit"):
+            # AS IT IS NOW, not as it was when asked (a0.8.8): the partner brings in the newest version, so a unit
+            # changed since the ask never matched, and the job waited for good
+            rec["unit_hash"] = _unit_hash(rec["unit"])
         offer = {k: rec.get(k) for k in ("id", "kind", "title", "args", "unit", "unit_hash", "asked_by_name")}
         offer["inputs"] = [{"inner": k, "sha": v["sha"], "size": v["size"]}
                            for k, v in sorted((rec.get("inputs") or {}).items())]
@@ -2399,6 +2405,8 @@ def _place(rec):
             import syncexchange
             syncexchange.push(pid, only=syncexchange.owner_of(rec["unit"]), why="a job's unit")
         if ans.get("retry"):
+            with _LOCK:
+                rec["say"] = _waits(rec, BRINGING)
             return
     if rec["kind"] in QUICK and rec.get("note"):
         # A BUTTON IS ANSWERED, NOT QUEUED: refused (it does not accept jobs, it has no translator for the
@@ -2412,6 +2420,7 @@ def _place(rec):
 
 
 SILENT = "it does not answer"
+BRINGING = "it is bringing in the newest version first"
 
 
 def _waits(rec, note=""):
