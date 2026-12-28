@@ -230,10 +230,21 @@ def tools_in_tree(tmp):
         os.environ["PARSEH_TOOLS"] = "here"
 
 
+def own_dictionaries(tmp):
+    """The dictionaries of a device, and of a computer beside it, are their tree's: what the suite laid in <tree>/dict,
+    before or after the start, else none.  One that read the checkout's own had twenty in a laid copy (app_words_cgloss,
+    app_words_written, app_settings red there, green in a checkout with nothing installed), and a Get on its Reading
+    help wrote into the checkout's dict/."""
+    import lookup
+    (tmp / "dict").mkdir(exist_ok=True)
+    lookup.DICT_DIR = str(tmp / "dict")
+
+
 def serve_device(tmp, port):
     tmp = Path(tmp)
     thread_dumps()
     bare(tmp)
+    own_dictionaries(tmp)
     # Pause the existing heavy-file test seam at a committed chunk. The server and real peer
     # exchange the actual bytes; the owner of the test marker releases the transfer.
     if os.environ.get("TEST_FETCH_BOUNDARY"):
@@ -451,12 +462,7 @@ def serve_partner(tmp, port):
     syncexchange.op_blob = slow_blob
     syncexchange.OPS["sync.blob"] = slow_blob
 
-    # THE DEVICE'S DICTIONARIES ARE ITS TREE'S: what the suite laid in <tree>/dict, else none.  A device that read the
-    # checkout's own was one with twenty dictionaries in a laid copy (app_words_cgloss, app_words_written, app_settings
-    # red there, green in a bare checkout), and a Get on its Reading help wrote into the checkout's dict/
-    import lookup
-    (tmp / "dict").mkdir(exist_ok=True)
-    lookup.DICT_DIR = str(tmp / "dict")
+    own_dictionaries(tmp)
 
     # THE SPEECH PROGRAM'S FOLDER (stt/), where a run gets the CTranslate2 program through this computer's own
     # Settings page (tests/app_words_after.mjs with WAFTER_REAL): a disposable folder the run names, never the

@@ -764,6 +764,25 @@ async function draft() {
 /* ======================= fix D: Look it up (3E's More) ======================= */
 async function look() {
   console.log('\nLook it up… in More');
+  // the device's own dictionary (<tree>/dict, tests/app_device.py): a word of the video's line and one of the book's,
+  // so that rows are shown whatever the copy has installed
+  const lay = await new Deno.Command(PY, {args: ['-c', `
+import os, sys
+sys.path.insert(0, os.path.join(sys.argv[2], 'lib'))
+import lookup
+where = os.path.join(sys.argv[1], 'dict', 'fa.db')
+if not os.path.exists(where):
+    os.makedirs(os.path.dirname(where), exist_ok=True)
+    c = lookup.create(where)
+    for word, said, pos, sense in (('ببخشید', 'bebaxšid', 'intj', 'excuse me'), ('جان', 'jân', 'noun', 'life, soul'),
+                                   ('نمی', 'nami', 'noun', 'moisture')):
+        n = c.execute('INSERT INTO entry (headword, translit, ipa, pos, sense, sense_tags) VALUES (?,?,?,?,?,?)',
+                      (word, said, '', pos, sense, '')).lastrowid
+        c.execute('INSERT INTO form (form, entry_id, note) VALUES (?,?,?)', (word, n, ''))
+    c.commit()
+    c.close()
+`, dev.tree, ROOT], stdout: 'piped', stderr: 'piped'}).output();
+  if (!lay.success) throw Error('the device’s dictionary: ' + new TextDecoder().decode(lay.stderr));
   for (const kind of ['video', 'book']) {
     await dev.turn('phone'); await dropDrafts();
     await openPage(kind === 'video' ? VURL : BURL); await enter();
@@ -773,8 +792,8 @@ async function look() {
     const j = await waitFor(() => window.ParsehAppMedia.state.lookup && document.querySelector('.am-lookup.dk-in') && ParsehAppMedia.state.lookup, null, 20000, 'the lookup');
     check(kind + ': Look it up asks the computer’s lookup door and answers in a sheet', j && j.ok !== false, JSON.stringify(j).slice(0, 300));
     const rows = await p.evaluate(() => ({dict: document.querySelectorAll('.am-lookup .am-ldict .am-lrow').length, pairs: document.querySelectorAll('.am-lookup .am-lpairs .am-lrow').length,
-      said: document.querySelector('.am-lookup').textContent.slice(0, 200)}));
-    check(kind + ': the dictionary and the sentences, each said (rows or "nothing")', (rows.dict > 0 || /dictionary has nothing/.test(rows.said)) && (rows.pairs > 0 || /Nothing in the corpus/.test(rows.said)), JSON.stringify(rows));
+      said: document.querySelector('.am-lookup').textContent}));
+    check(kind + ': the dictionary’s rows, and the sentences said (rows or "nothing")', rows.dict > 0 && (rows.pairs > 0 || /Nothing in the corpus/.test(rows.said)), JSON.stringify(rows));
     await measure(kind + ' Look it up');
     await shot(`${kind}-22-look--phone`, 'More → Look it up: the dictionary, the sentences');
     const put = await p.evaluate(() => { const b = [...document.querySelectorAll('.am-lookup.dk-in button')].find(x => /meaning →$/.test(x.textContent.trim())); if (!b) return null; b.id = 'e3-put'; return b.textContent.trim(); });
