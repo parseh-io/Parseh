@@ -125,6 +125,17 @@ Each has a page of its own in this guide:
 [A translation model in the page](translation-model.md) and
 [Synonyms for the machine's reading](synonyms.md).
 
+## A writing model, from its card
+
+At the top of the page, each pair's card lists the parts Parseh's own
+glossing uses. The last, **Writing model**, is optional and has a button of
+its own: **Install what this pair needs** does not bring it in, because it
+makes glossing slower and no pair's measure was made with it. Its step names
+the two things it is made of, the model's file and the program it runs in,
+says which are here and how big each is, and one press installs what is
+missing: the small size and its program. The other sizes, and a model file of
+your own, are on [Settings → Models](models.md#a-writing-model-in-three-sizes).
+
 ## A row, and what it says
 
 Every row says what it is for in one line, what it holds or would cost, and

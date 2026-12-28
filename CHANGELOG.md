@@ -1,5 +1,6 @@
 ## [a0.8.8] - unreleased
-### Added
+### Changed
+- The writing model installs in one press with the program it runs in, from Reading help or Models
 
 ## [a0.8.7] - 2026-12-27
 ### Added

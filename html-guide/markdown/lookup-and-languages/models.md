@@ -58,8 +58,34 @@ one of the candidates Parseh gave it.
 
 It is slow: a sentence takes seconds more with it. Once a size has been
 asked its questions here, its card says how long a sentence takes on this
-computer, and the glossing sheet's estimate counts it. It runs in the
-llama.cpp program of [LM likelihood](lm-likelihood.md): install that first.
+computer, and the glossing sheet's estimate counts it.
+
+### What gets installed
+
+Two things, and one press installs both:
+
+1. **The program a model runs in**, called llama.cpp. A model is only a
+   file; this program reads it. It lives in a folder of its own inside
+   Parseh's (`llm-scoring/`), about 240 MB, and is installed once for every
+   size.
+2. **The model**, one file, in the size you choose.
+
+Press **Install** on a size, here or on the writing model's step in
+[Settings → Reading help](reading-help.md#a-writing-model-from-its-card),
+which takes the small one. A line says which step it is at and how far, and
+**Stop** ends it; what arrived of the model is kept. When the program and the
+model are in place, Parseh tries the model with its questions, for some
+minutes, and there is nothing more to press.
+
+The program is built on your computer from its source, which takes a few
+minutes on a fast computer and up to half an hour on a slow one. That needs a
+C++ compiler: where the computer has none, the card says so and names the
+free one to install. Because it is a build, it is started at the computer
+Parseh runs on, not from another device.
+
+If it fails, the card says what to do, and **What the install said** holds
+its whole record. **Remove the program…** gives its space back; the model
+stays, unused until the program is installed again.
 
 ## LaBSE
 
@@ -72,6 +98,7 @@ LaBSE.
 
 ## Where they live
 
-In `glossmodel/` (the light model and the writing models) and `sentmodel/`
-(LaBSE and its PyTorch), kept by every update and left out of backups, books
+In `glossmodel/` (the light model and the writing models), `llm-scoring/`
+(the program a writing model runs in) and `sentmodel/` (LaBSE and its
+PyTorch), kept by every update and left out of backups, books
 and exports. Every licence is on the [licences page](../reference/licences.md).

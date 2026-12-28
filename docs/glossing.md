@@ -1782,7 +1782,15 @@ install one middle layer (5) is added to the graph as an output for the word lin
 against a pinned size and SHA-256, and a page of a book is timed on the computer (the door says it). Links answer as
 LaBSE's: mutual best pairs of word groups, `[[i, j, score]]` per item.
 
-**The writing model.** Any GGUF file, in the llama.cpp program LM likelihood installs, on the processor only. It
+**The program it runs in** (`lib/llamaruntime.py`, a0.8.8): llama.cpp through llama-cpp-python, in an environment of its
+own, `llm-scoring/runtime/`. That module alone says where it is, whether it is here (`here()`: its Python and pip's
+finished record of a version in `VERSIONS`), installs it (`build`), removes it and starts it once to be sure. The writing
+model and the transcript review (LM likelihood) both use it and neither owns it; the class both workers load a model
+with is `lib/llamabackend.py`'s `Backend`. An install or "Try it" of a writing model installs the program first where it
+is absent (`glossmodelwriteget._program`), as step 1 of the same job. A build from source is the computer's alone to
+start (`glossmodel.build`, `lib/settingspage.py`). `glossmodel.installed` counts a writing model only with its program.
+
+**The writing model.** Any GGUF file, in that program, on the processor only. It
 generates nothing: each answer weighs the candidates after a prompt and returns one of them.
 
 - `pick` / `order`: "<Language> sentence: … In this sentence, the <language> word “…” means, in <learner's
@@ -2135,7 +2143,11 @@ Settings → Reading help opens on **Glossing by Parseh**, one card per pair the
   `glossquality.needs` calls the pair `complete` only with it. Where the computer cannot run it, the card says why.
 - **Install what this pair needs** installs what `glossquality.needs` says is missing and needs no choice (dictionary,
   sentences, translators, sentence models), one after another, the dictionary first. The total is said first, with "Install them"
-  and "Not now". The analyzers and a writing model are chosen on their own pages.
+  and "Not now". The analyzers are chosen on their own page.
+- **The writing model's step has a button of its own** (a0.8.8, `glossladder._writing`). It names the model's file and the
+  program it runs in, which are here, their sizes and what one press does; it draws the install's progress, Stop, and a
+  failure in words. The button takes the small size. "Install what this pair needs" leaves the writing model out: no
+  pair's default row in `lib/glossquality.json` was measured with it, and it makes glossing slower.
 - **The time a page takes** (250 words) is from glossjob's pace. The pace is measured by an estimate or a job, and is
   now kept per computer and per set of parts in `config/glosspace.json` (`parseh-glosspace`, never synced). A pair
   never measured with what is installed now says so instead of guessing.
