@@ -908,6 +908,8 @@
       S.lang = lang.code;
       S.model = model;
       S.startHash = hash(o.transcript());
+      // where the word times alone are made, read while the choice is on the page: the press takes it off
+      var wordsAt = exact.checked && !whereWords.hidden && WORDSAT ? WORDSAT.place() : null;
       S.phase = 'starting';
       playerNote.textContent = film ? 'Loading the local video…' : 'Start recording when the video is ready. Playback controls become available after recording.';
       lock(true);
@@ -922,7 +924,7 @@
       S.stuck = null; S.away = false;
       // LENT: the same door through lib/jobs.js -- 409 "Send to <partner>", then 202
       if (jobs && WHERE) Object.assign(body, WHERE.body());
-      if (jobs && !lending() && body.exact && !whereWords.hidden && WORDSAT.place() && WORDSAT.place() !== 'here') body.align_on = WORDSAT.place();
+      if (jobs && !lending() && wordsAt && wordsAt !== 'here') body.align_on = wordsAt;
       var starting = jobs
         ? Parseh.lend(route('start'), {method: 'POST', headers: {'Content-Type': 'application/json'},
                                        body: JSON.stringify(body)}, {defer: true})

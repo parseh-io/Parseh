@@ -14,6 +14,7 @@ import { chromium } from 'npm:playwright-core@1.52.0';
 // Then again with a B that has Whisper too (a0.8.8): A is chosen, whose line says the sound is recorded here; A falls silent
 // (SIGSTOP) as the recording is sent; the page and the list of tasks say since when it is waited for, also after a
 // reload; chosen again, it runs on B with the recording already made.
+// Then the exact word times alone sent to A, silent (wordTimes, below): kept as Whisper's own, or sent to D instead.
 // FAKED: Whisper (above), and THE TAB CAPTURE: youtube/lib/tabcapture.js is answered by a
 // stand-in whose embed() gives a player that does nothing and whose record() hands the page
 // four seconds of a tone in two pieces, a mark and the peaks, then "ended" -- the page's own
@@ -24,9 +25,9 @@ const root = await Deno.realPath(new URL('..', import.meta.url));
 Deno.chdir(root);
 const TURBO = 'large-v3-turbo';
 const FAKE = {deadline: 20, caps_ttl: 1, timeout: 4};
-async function start(name, stt) {
+async function start(name, stt, more = {}) {
   const srv = await startServer({harness: 'tests/sync_harness.py', args: ['serve', '{tree}', '{port}'],
-    env: {SYNC_JOBS_FAKE: JSON.stringify({...FAKE, stt}), PARSEH_PARENT_PID: String(Deno.pid)}});
+    env: {SYNC_JOBS_FAKE: JSON.stringify({...FAKE, ...more, stt}), PARSEH_PARENT_PID: String(Deno.pid)}});
   return {name, tree: srv.tree, port: srv.port, srv};
 }
 async function post(inst, route, body) {
@@ -83,7 +84,7 @@ const FAKE_CAPTURE = `
   };
 })();`;
 
-let browser, A, B;
+let browser, A, B, D;
 const SEG = [[0.0, 1.5, ' uno due tre'], [2.0, 3.5, ' quattro cinque']];
 for (const again of [false, true]) try {
   browser = A = B = null;
@@ -193,5 +194,92 @@ async function silent(page, where, ph, context) {
   await until(async () => (await ph()) === 'review', 'chosen again, it is transcribed here with the recording already made', {ms: 60000, every: 200, show: async () => await ph() + ' ' + await line() + ' ' + flat(await page.textContent('#stt_note'))});
   check(/uno/.test(await page.textContent('#stt_workspace')), 'and its transcript is in the review');
   A.srv.resume();
+}
+/* THE EXACT WORD TIMES ALONE ON A PAIRED COMPUTER THAT FALLS SILENT (a0.8.8): B transcribes with its own Whisper and has no
+   aligner for Italian; A and D have one (the harness's stand-in, "words").  A silent: the wait is said since when, on the
+   page, in the list of tasks and after a reload; "Keep Whisper's own word times" ends it without them; done again,
+   "Choose again" sends them to D, with the transcription already made. */
+async function wordTimes() {
+  console.log('exact word times on a silent computer:');
+  const flat = s => String(s || '').replace(/\s+/g, ' ').trim(), shots = Deno.env.get('SHOTS');
+  const aligner = {stt: {runtime: false, models: []}, words: true, caps: {aligners: ['it']}};
+  A = await start('A', aligner.stt, aligner); D = await start('D', aligner.stt, aligner);
+  B = await start('B', {runtime: true, models: [TURBO], segments: SEG});
+  for (const i of [A, B, D]) await up(i);
+  const id = {};
+  for (const i of [A, D]) {
+    const offer = (await post(i, '/settings/api/devices/pair-start')).j;
+    const r = await post(B, '/settings/api/devices/pair-enter', {code: offer.said, address: `127.0.0.1:${i.port}`, fingerprint: offer.fingerprint});
+    check(r.status === 200, 'B paired with ' + i.name); id[i.name] = r.j.partner.id;
+    write(`${i.tree}/config/sync/jobs-switches.json`, JSON.stringify({accept: true}));
+  }
+  write(`${B.tree}/config/sync/jobs-switches.json`, JSON.stringify({send: true}));
+  Deno.symlinkSync(`${root}/lib`, `${B.tree}/root/lib`);
+  Deno.symlinkSync(`${root}/youtube/lib`, `${B.tree}/root/youtube/lib`);
+  browser = await chromium.launch({executablePath: Deno.env.get('CHROME_BIN')});
+  const context = await browser.newContext({viewport: {width: 1280, height: 900}});
+  await context.route(/^https?:\/\/(?!127\.0\.0\.1|localhost)/, r => r.abort());
+  await context.route(/\/youtube\/lib\/tabcapture\.js(\?.*)?$/, r => r.fulfill({status: 200, contentType: 'text/javascript', body: FAKE_CAPTURE}));
+  const errors = [];
+  for (const way of ['without', 'again']) {
+    const page = await context.newPage();
+    page.on('pageerror', e => errors.push(String(e)));
+    page.on('dialog', d => d.accept());
+    const ph = () => page.evaluate(() => document.getElementById('stt').getAttribute('data-state'));
+    const line = async () => flat(await page.textContent('#stt_say'));
+    const show = async () => await ph() + ' | ' + await line() + ' | ' + flat(await page.textContent('#stt_note'));
+    const shot = async name => { if (shots) { Deno.mkdirSync(shots, {recursive: true}); await page.screenshot({path: `${shots}/words-${way}-${name}.png`}); } };
+    await page.goto(`http://localhost:${B.port}/youtube/add/?src=yt&by=empty`);
+    await page.fill('#url', 'https://www.youtube.com/watch?v=dQw4w9WgXcQ');
+    await page.selectOption('#lang', 'it');
+    await until(async () => (await ph()) === 'idle', 'the block offers transcription', {ms: 20000, every: 150});
+    const at = page.locator('#stt_where_words'), radio = n => page.locator(`#stt_where_words label.pj-place:has(input[value="${id[n]}"])`);
+    await until(async () => await page.locator('#stt_exact').isEnabled(), 'exact word times can be asked for', {ms: 20000, every: 150});
+    await page.locator('#stt_exact').check();
+    await until(async () => await radio('A').count() === 1 && await radio('A').locator('input').isEnabled(), 'both aligners offered', {ms: 20000, every: 150});
+    await radio('A').click();
+    await shot('before');
+    await page.click('#stt_go');
+    await until(async () => (await ph()) === 'ready', 'the video in its frame', {ms: 20000, every: 150, show});
+    A.srv.pause();
+    await page.click('#stt_rec');
+    await until(async () => /[Ww]aiting for .+ since \d\d:\d\d: it does not answer/.test(await line()), 'silent: the page says since when', {ms: 90000, every: 200, show});
+    console.log('    the page:', await line());
+    await page.locator('#stt_without').waitFor({state: 'visible'});
+    check(await page.locator('#stt_move').isDisabled(), 'the silent computer is not a new place; Keep Whisper\'s own word times is offered');
+    await shot('silent');
+    const tasks = (await (await fetch(`http://localhost:${B.port}/__activity`)).json()).running.filter(t => /YouTube|word times/i.test(t.label + t.stage));
+    console.log('    the list of tasks:', JSON.stringify(tasks.map(t => [t.label, t.stage, (t.act || []).map(a => a.label)])));
+    check(tasks.length === 1 && /since \d\d:\d\d: it does not answer/.test(tasks[0].stage), 'the list of tasks says the same, once');
+    if (way === 'without') {
+      await page.click('#stt_without');
+    } else {
+      await page.reload();
+      await until(async () => await page.locator('#stt_again').isVisible(), 'after a reload it is still waited for', {ms: 30000, every: 200, show});
+      check(await page.locator('#stt_stuck label.pj-place:has(input[value=here]) input').isDisabled(), 'this computer, with no aligner, is no choice');
+      await radio('D').click();
+      await page.click('#stt_move');
+    }
+    await until(async () => (await ph()) === 'review', way + ': the transcript is in the review', {ms: 90000, every: 200, show});
+    await shot('review');
+    check(/uno/.test(await page.textContent('#stt_workspace')), way + ': the transcript is there');
+    A.srv.resume();
+    if (!(await page.locator('#stt_use').isVisible())) await page.getByRole('button', {name: 'Resume transcript review'}).click();
+    await page.click('#stt_use');
+    await until(async () => (await ph()) === 'idle', 'Use finishes the review', {ms: 20000, every: 150, show});
+    const said = flat(await page.textContent('#stt_note'));
+    check(way === 'again' ? new RegExp('Exact word times made on [^.]*\\(' + id.D.slice(0, 4) + '\\)').test(said)
+      : /Exact word times were not made; Whisper's own times were kept/.test(said), way + ': once used, the page says it: ' + said);
+    await page.close();
+  }
+  check(errors.length === 0, 'no error in the page: ' + errors.join(' / '));
+}
+try {
+  await wordTimes();
+} catch (e) {
+  fail(String(e && e.stack || e));
+} finally {
+  if (browser) await browser.close();
+  for (const i of [A, B, D]) if (i) await i.srv.stop().catch(e => fail(String(e && e.message || e)));
 }
 done();
