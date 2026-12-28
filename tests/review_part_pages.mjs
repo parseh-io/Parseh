@@ -99,11 +99,14 @@ async function looks(p, tag) {
               ink: ratio(c.color, c.backgroundColor), h: Math.round(b.getBoundingClientRect().height)};
     });
     const inputs = [...box.querySelectorAll('input[type=number]')].map(i => getComputedStyle(i).backgroundColor);
+    const a = box.appendChild(document.createElement('a')); a.href = '/settings/'; a.textContent = 'x';
+    const link = [getComputedStyle(a).color, ratio(getComputedStyle(a).color, bs.backgroundColor)]; a.remove();
     const r = box.getBoundingClientRect();
-    return {ink: ratio(bs.color, bs.backgroundColor), bg: bs.backgroundColor, acc, bt, inputs, sideways: r.left < 0 || r.right > innerWidth + 1,
+    return {link, ink: ratio(bs.color, bs.backgroundColor), bg: bs.backgroundColor, acc, bt, inputs, sideways: r.left < 0 || r.right > innerWidth + 1,
             wide: document.documentElement.scrollWidth > innerWidth + 1};
   });
   ok(m.ink >= 4.5, `${tag}: the dialog's words on its ground ${m.ink}:1 (${m.bg})`);
+  ok(m.link[0] === m.acc && m.link[1] >= 4.5, `${tag}: a link in it in the page's link colour, ${m.link[1]}:1 (${m.link[0]})`);
   const bare = m.bt.filter(b => b.radius < 5 || (!b.primary && b.bg !== m.bg) || (b.primary && b.bg !== m.acc) || b.ink < 4.5);
   ok(m.bt.length && !bare.length, `${tag}: its ${m.bt.length} buttons in the page's look, the one that goes on in the accent`, JSON.stringify(bare));
   ok(m.inputs.every(x => x === m.bg), `${tag}: its fields on its ground`, JSON.stringify(m.inputs));

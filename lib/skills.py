@@ -74,10 +74,11 @@ WHAT = {"book-region": "a stretch of a book", "video-region": "a stretch of a vi
         "video-new": "a video from scratch", "studio-doc": "a document",
         "studio-exercises": "exercises for a page", "book-new": "a book made in place",
         "book-review": "the glosses of a book", "video-review": "the glosses of a video",
-        "text-review": "the glosses of a short text"}
+        "text-review": "the glosses of a short text", "entry-review": "the glosses of a dictionary entry"}
 SKILL_OF = {"book-region": "parseh-gloss", "video-region": "parseh-gloss", "video-new": "parseh-gloss",
             "studio-doc": "parseh-markdown", "studio-exercises": "parseh-markdown", "book-new": "parseh-book",
-            "book-review": "parseh-review", "video-review": "parseh-review", "text-review": "parseh-review"}
+            "book-review": "parseh-review", "video-review": "parseh-review", "text-review": "parseh-review",
+            "entry-review": "parseh-review"}
 DESCRIPTIONS = {
     "parseh-gloss": "Glosses the chunks of a book or a video as Parseh's JSON: fill, per field, re-gloss, or a whole "
                     "video. Use when a message begins 'Parseh request · parseh-gloss'.",

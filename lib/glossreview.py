@@ -116,7 +116,8 @@ SAY_MORE = {
     "guessed": "which of its words go together was only guessed",
     "between": "the glosses of this sentence leave out, or say twice, a word of its translation",
 }
-WEIGHT = {"phrase": 30.0, "refuse": 4.0, "silent": 3.0, "unexpressed": 3.0, "weak": 2.0, "disagree": 1.5, "cut": 1.0, "own": 1.0,
+# "phrase" is above all the others together, by more than 1: a compound verb read as a phrase is read first
+WEIGHT = {"phrase": 40.0, "refuse": 4.0, "silent": 3.0, "unexpressed": 3.0, "weak": 2.0, "disagree": 1.5, "cut": 1.0, "own": 1.0,
           "written": 0.5, "composed": 1.5, "fellback": 1.0, "little": 1.0, "guessed": 0.8, "between": 0.8,
           "left": 4.0, "refused": 3.0, "unfound": 3.0, "thin": 1.0}
 # A SIGN THAT FIRES ON MOST OF A TEXT SEPARATES NOTHING IN IT.  Which one does depends on how the text was glossed, not on
@@ -192,6 +193,20 @@ def keep_lent(where, sentences):
     st = _read_state("entry", where)
     st["lent"] = [s for s in sentences if isinstance(s, str) and s][:2000]
     _write_state("entry", where, st)
+
+
+def entry_records(where):
+    """The glosses of an entry's sentences as this copy keeps them, for the job that sends its review to a computer."""
+    import texts
+    code, gloss, sentences = _entry_sentences(where)
+    return [r for r in (texts.sentence(texts.code_of(code), gloss, s) for s in sentences) if r and r.get("chunks")]
+
+
+def keep_records(where, records):
+    """The glosses the job brought (entry_records), kept where this copy has none: sync need not have run first."""
+    import texts
+    code, gloss, eid = _entry_where(where)
+    texts.keep_missing(texts.code_of(code), gloss, records, "dictionary:%s" % eid)
 
 
 def _part(part):
@@ -845,9 +860,7 @@ def request(surface, where, code, gloss, variety, level=None):
     sk = skills.build("parseh-review")
     fields = ([("variety", variety)] if variety else []) + [("level", skills.REVIEW_LEVELS[level_of(level)][0]),
                                                              ("folder", folder_of(surface, where))]
-    # an entry is read as a short text is (skills.WHAT has no wording of its own for it)
-    what = skills.WHAT.get(surface + "-review") or skills.WHAT["text-review"]
-    return skills.render_header(sk.name, sk.version, sk.hash, what, (code, gloss),
+    return skills.render_header(sk.name, sk.version, sk.hash, skills.WHAT[surface + "-review"], (code, gloss),
                                 fields=fields, note=False)
 
 

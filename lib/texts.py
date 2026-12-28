@@ -299,6 +299,23 @@ def keep_sentence(code, gloss, s, record, source):
     return new
 
 
+def keep_missing(code, gloss, records, source):
+    """Records another of the person's devices holds, each kept AS IT IS there and only where this copy has no chunks
+    for the sentence: the same file on both, so sync finds nothing to settle."""
+    kept = []
+    with _LOCK:
+        for r in records if isinstance(records, list) else ():
+            if not (isinstance(r, dict) and isinstance(r.get("s"), str) and r["s"].strip() and r.get("chunks")
+                    and isinstance(r["chunks"], list) and all(isinstance(c, dict) for c in r["chunks"])):
+                continue
+            if not (sentence(code, gloss, r["s"]) or {}).get("chunks"):
+                h = sentence_hash(code, gloss, r["s"])
+                _write(os.path.join(_pair_dir(code, gloss), h + ".json"), r)
+                kept.append(h)
+        if kept:
+            _name(kept, code, gloss, source)
+
+
 def _index_path(code, gloss):
     return os.path.join(_pair_dir(code, gloss), "sources.json")
 
