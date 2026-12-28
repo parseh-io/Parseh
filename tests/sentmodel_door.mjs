@@ -70,6 +70,15 @@ async function fake(phone) {
     has(await button(page), 'Install', 'one Install');
     has(await button(page), 'to fetch', 'Install names what it fetches');
     await shot(page, tag + 'b-not-installed');
+    // the writing model (a0.8.8): its program and its file, both absent, and one Install for the two on this same box
+    assert(await page.$('[data-wm-program="absent"]'), 'the writing model\'s program is said to be missing');
+    has(await text(page, '[data-wm-get="small"]'), 'Install it and its program', 'one Install fetches both');
+    // ready-made files: whoever may fetch a model; a build from source, the computer alone, and the box says so
+    const built = await page.evaluate(async () => (await (await fetch('/settings/api/sentence-model/state',
+      {method: 'POST', headers: {'Content-Type': 'application/json'}, body: '{}'})).json()).writing.program.plan.road === 'build');
+    eq(await page.$eval('[data-wm-get="small"]', b => b.disabled), !!phone && built, 'the button is on for whoever may install the program');
+    if (phone && built) has(await text(page, '[data-wm]'), 'open this page there', 'and the box says where to do it');
+    assert(!/LM likelihood/i.test(await text(page, '[data-wm]')), 'nobody is sent to LM likelihood');
     // c
     await h.send({cmd: 'requests'});
     await page.click('#sm-get');

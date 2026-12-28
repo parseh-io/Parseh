@@ -95,9 +95,10 @@ def status():
     import download
     # what a stopped Install left: the next Install goes on from it (download.fetch resumes the .part)
     part = {k: download.leftover(_path_of(k)) for k in glossmodelwrite.SIZES if not have[k]}
-    runtime = glossmodelwrite.runtime_python()
+    import llamaruntime
+    program = llamaruntime.status()     # what the model runs in: here or not, what installing it takes
     poke()                              # a corpus fetched since: its pair may earn now
-    return {"record": rec, "sizes": glossmodelwrite.SIZES, "have": have, "runtime": bool(runtime),
+    return {"record": rec, "sizes": glossmodelwrite.SIZES, "have": have, "program": program,
             # per pair and job, which verdict is in force: earned on this computer ("here") or the pin's, earned on
             # the makers' computer ("pin", what it was earned on: write_from_pin_on)
             "write_from": glossmodel.write_from(rec), "write_from_pin_on": glossmodelwrite.PIN_WRITE_ON,
@@ -107,22 +108,68 @@ def status():
             "in_use": glossmodel._W.get("writer") is not None}
 
 
-def _start(label, work):
-    if not glossmodelwrite.runtime_python():
-        raise ModelError("The llama.cpp runtime is not installed here: Settings \u2192 LM likelihood \u2192 Install, then "
-                         "come back.")
+_STEPS = {"at": 1, "of": 1}
+
+
+def _next():
+    _STEPS["at"] += 1
+
+
+def has_program():
+    return bool(glossmodelwrite.runtime_python())
+
+
+def _program(say):
+    """The program the model runs in, installed first where it is not here: one press installs both."""
+    import llamaruntime
+    if has_program():
+        return
+    try:
+        llamaruntime.build(say=lambda line, done=None, total=None: say(line, done or 0, total or 0), cancel=_cancel)
+    except llamaruntime.ModelError as e:
+        _note(failed_at="program")
+        raise ModelError(str(e))
+
+
+def _stopped_says():
+    """What Stop left, for the pages: it differs with the step it came in."""
+    if not has_program():
+        import llamaruntime
+        if llamaruntime.road() == "ready":
+            return "Stopped. What arrived of the program is kept, and the next press goes on from there."
+        return "Stopped. The program is not installed: the next press starts it again from its beginning."
+    import download
+    if any(download.leftover(_path_of(z)) for z in glossmodelwrite.SIZES):
+        return "Stopped. What arrived of the model is kept, and the next press goes on from there."
+    return "Stopped while the model was being tried."
+
+
+def _start(label, work, steps=1):
+    """One job in the background.  `steps`: how many the work itself has (_next() at the start of each after its
+    first); the program is one more, before them, where it is not here."""
+    import llamaruntime
+    if not has_program():
+        why = llamaruntime.cannot()
+        if why:
+            raise ModelError(why)
+        if llamaruntime.busy():
+            raise ModelError("The program the writing model runs in is being installed already. Wait until that is done.")
     with _LOCK:
         if _JOB.get("state") == "running":
             return {"ok": False, "error": "The writing model is busy already.", "code": "busy"}, 409
         _JOB.clear()
         _JOB.update(state="running", now="", error="", done=0, total=0, started=time.time())
     _cancel.clear()
+    program = not has_program()
+    _STEPS.update(at=1, of=steps + program)
     import tasks
 
     def task(t):
         last = [0.0]
 
         def say(line, done=None, total=None):
+            if _STEPS["of"] > 1:
+                line = "Step %d of %d. %s" % (_STEPS["at"], _STEPS["of"], line)
             _note(now=line, **({} if done is None else {"done": done, "total": total}))
             now = time.monotonic()
             if done is None or now - last[0] >= 1.0 or (total and done >= total):
@@ -131,10 +178,13 @@ def _start(label, work):
         t.record["_on_cancel"] = stop
         import download
         try:
+            if program:
+                _program(say)
+                _next()
             work(say)
             _note(state="done", now="")
         except download.Cancelled:
-            _note(state="stopped", now="")
+            _note(state="stopped", now="", said=_stopped_says())
             raise tasks.Cancelled("Stopped")
         except Exception as e:
             _note(state="failed", now="", error=str(getattr(e, "say", None) or e)[:400])
@@ -147,7 +197,7 @@ def _start(label, work):
 
 
 def get(size):
-    """Fetch a named size, then earn it."""
+    """Fetch a named size -- and first the program it runs in, where that is not here -- then earn it."""
     if size not in glossmodelwrite.SIZES:
         raise ModelError("There is no size %r: small, medium or large." % (size,))
     pin = glossmodelwrite.SIZES[size]
@@ -170,8 +220,39 @@ def get(size):
                                                                             download.size_text(pin["size"])),
                                d, pin["size"]),
                            headers={"User-Agent": project.agent(version.VERSION)})
+            _next()
         _use(dest, pin["name"], size, say)
-    return _start("Installing the %s writing model" % size, work)
+    whole = os.path.isfile(_path_of(size)) and os.path.getsize(_path_of(size)) == pin["size"]
+    return _start("Installing the %s writing model" % size, work, steps=1 if whole else 2)
+
+
+def get_program():
+    """The program alone, for a model that is here and was asked already: what it earned stands."""
+    return _start("Installing the program the writing model runs in", lambda say: None, steps=0)
+
+
+def step():
+    """The writing model as ONE step of Settings -> Reading help (lib/glossladder.py): the two things it is made of,
+    each here or not, what one press would fetch, and the install under way.  Files alone are read."""
+    import download
+    import llamaruntime
+    program = llamaruntime.status()
+    rec = glossmodel.writing_record() or {}
+    small = glossmodelwrite.SIZES["small"]
+    path = rec.get("path")
+    if path and os.path.isfile(path):
+        f = {"here": True, "name": rec.get("name"), "size": os.path.getsize(path), "left": 0}
+        body = {"model": "writing", "program": True}
+    else:
+        dest = _path_of("small")
+        whole = os.path.isfile(dest) and os.path.getsize(dest) == small["size"]
+        f = {"here": whole, "name": small["name"], "size": small["size"],
+             "left": 0 if whole else small["size"] - download.leftover(dest)}
+        body = {"model": "writing", "size": "small"}
+    j = job()
+    return {"program": program, "file": f, "ready": bool(rec.get("path")) and f["here"] and program["here"], "body": body,
+            "download": f["left"] + (0 if program["here"] else program["plan"]["download"]),
+            "job": {k: j.get(k) for k in ("state", "now", "done", "total", "error", "failed_at", "said")}}
 
 
 def use_own(path):
@@ -615,6 +696,17 @@ def stop():
         return False
     _cancel.set()
     return True
+
+
+def remove_program():
+    """The program the model runs in; the model's file and what it earned stay, for when it is installed again."""
+    import llamaruntime
+    if running():
+        raise ModelError("The writing model is busy: stop it first.")
+    try:
+        return llamaruntime.remove()
+    except llamaruntime.ModelError as e:
+        raise ModelError(str(e))
 
 
 def remove():

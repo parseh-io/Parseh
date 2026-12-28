@@ -16,13 +16,16 @@ default row measured for the pair, the parts of it not here, the server translat
 side's own dictionary), never from a list of this file's (a0.8.7, the coordinator's finding 1: a list of four here
 installed the page's translator, left the pair on the old line, and then said it was all there).  Of what is missing,
 the button installs every part that needs no choice of the person's, each through its own door; a part chosen on its
-own page (CHOICE: the analyzer, a writing model) is a named step with a link to that page.  "Everything this pair
+own page (CHOICE: the analyzer) is a named step with a link to that page.  THE WRITING MODEL HAS ITS OWN BUTTON, on
+its step (a0.8.8): no pair's measured way uses it, and it makes glossing slower, so "what this pair needs" never brings
+it in unasked; its step says its two parts (the model's file, the program it runs in) and one press installs both.  "Everything this pair
 needs is installed" is said only where needs() says the pair runs the line its row was measured on (`complete`);
 elsewhere the card says which line it runs (glossing.line_for) and what is missing."""
 import languages
 
 STEPS = ("dictionary", "analyzer", "corpus", "translator", "sentence", "writing")
-CHOICE = ("analyzer", "writing")      # chosen on their own page: named on the card, never installed by its button
+CHOICE = ("analyzer", "writing")      # never installed by the card's button: the analyzer is chosen on its own page,
+                                      # the writing model has a button of its own on its step
 PAGE_WORDS = 250                        # "a page of a book": the words the time is said for
 
 ADDS = {
@@ -32,7 +35,8 @@ ADDS = {
     "translator": "the whole sentence translated, and the meaning that fits the translation",
     "sentence": "a sentence model: the meaning that fits the sentence, where a word has several",
     "similar": "a second sentence model, which chooses between the two translations where they differ",
-    "writing": "a writing model: natural English where the parts above hesitate (seconds a sentence)",
+    "writing": "a small language model that makes a phrase read naturally where the parts above hesitate; optional, "
+               "and slow: seconds more a sentence",
 }
 
 READING = "/settings/reading-help/"
@@ -84,16 +88,88 @@ def _labse():
         return None, ""
 
 
-def _writing():
-    try:
-        import glossmodelwrite
-        small = glossmodelwrite.SIZES.get("small") or {}
-        return {"model": "writing", "size": "small"}, small.get("size"), small.get("name") or "the small writing model"
-    except Exception:                   # noqa: BLE001
-        return {"model": "writing", "size": "small"}, None, "the small writing model"
+def _writing(where=None):
+    """The writing model's step (glossmodelwriteget.step), said in plain words: its two parts, which are here, and what
+    one press does -> {"parts": [{"name", "here", "say"}], "press": sentence, "busy", "failed", "log", "stop",
+    "size", "install", "what"}.  `where`: whose browser asks (lib/network.py), None for this computer's own."""
+    import download
+    import glossmodelwriteget
+    st = glossmodelwriteget.step()
+    prog, f, job = st["program"], st["file"], st["job"]
+    text = download.size_text
+    here = "here already (%s)"
+    parts = [{"name": "The model", "here": f["here"], "say": "a file, %s: %s" % (f["name"], (
+                  here % text(f["size"])) if f["here"] else "not here yet, %s to fetch" % text(f["left"]))},
+             {"name": "The program it runs in", "here": prog["here"], "say": "llama.cpp: %s" % (
+                  here % text(prog["on_disk"]) if prog["here"]
+                  else "not here yet, about %s to fetch" % text(prog["plan"]["download"]))}]
+    out = {"parts": parts, "size": st["download"], "what": "", "install": None, "press": "", "busy": None, "failed": "",
+           "log": False, "stop": None}
+    if job["state"] == "running":
+        out["busy"] = {"now": job["now"] or "Starting", "done": job["done"] or 0, "total": job["total"] or 0}
+        out["stop"] = {"post": "/settings/api/sentence-model/stop", "body": {"model": "writing"}}
+        return out
+    if job["state"] == "failed":
+        out["failed"] = job["error"] or "It could not be installed."
+        out["log"] = job["failed_at"] == "program" and prog["log"]
+    elif job["state"] == "stopped" and not st["ready"]:
+        out["what"] = job.get("said") or "Stopped."
+    if st["ready"]:
+        return out
+    if not prog["here"]:
+        if prog["cannot"]:
+            out["what"], out["link"] = prog["cannot"], prog["link"]
+            return out
+        if not may_install_program(prog, where):
+            out["what"] = ("Its program has to be built from its source there, so it is installed at the computer Parseh "
+                           "runs on: open this page there.")
+            return out
+    out["install"] = {"post": "/settings/api/sentence-model/get", "body": st["body"]}
+    does = []
+    if not prog["here"]:
+        plan = prog["plan"]
+        does.append("the program is fetched from %s%s" % (
+            plan["from"], " and built on this computer: %s" % plan["time"] if plan["road"] == "build" else ""))
+    if not f["here"]:
+        does.append("the model is fetched from Hugging Face")
+    if not st["body"].get("program"):
+        does.append("Parseh tries the model on questions it knows the answers of: some minutes")
+    order = ("First", "Then", "Last")
+    out["press"] = "One press does it all. " + " ".join(
+        "%s, %s." % (order[i] if i < len(does) - 1 else "Last", d) for i, d in enumerate(does)) if len(does) > 1 else \
+        "%s%s." % (does[0][:1].upper(), does[0][1:])
+    if not prog["here"] and prog["plan"]["because"]:
+        out["press"] = prog["plan"]["because"] + " So it is built from its source here. " + out["press"]
+    out["button"] = "Install both" if not prog["here"] and not f["here"] else \
+        "Install its program" if not prog["here"] else "Install"
+    return out
 
 
-def _step(name, code, gloss, variety, have):
+def _writing_idle(code, gloss, sentences):
+    """Why an installed writing model does nothing for this pair, and what to do about it; "" where it does something.
+    Parseh lets it do only what it got right on this computer, so "installed" alone would say too much."""
+    import glossmodel
+    if glossmodel.earned_jobs(code, gloss):
+        return ""
+    if not sentences:
+        return ("It does nothing for this pair yet: Parseh tries it on sentences people translated, and none are here. "
+                "Install “Translated sentences” above, then press “Ask it again” in Settings → Models.")
+    if not ((glossmodel.writing_record() or {}).get("earned") or {}).get(glossmodel._base(code)):
+        return ("It does nothing for this pair yet: Parseh has not tried it on this language. Press “Ask it again” in "
+                "Settings → Models.")
+    return "It does nothing for this pair: it was tried here, and was not right often enough to be used."
+
+
+def may_install_program(prog, where=None):
+    """May a browser at `where` start the program's install: ready-made files, whoever may fetch a model; a build
+    from source, the computer alone (lib/settingspage.py)."""
+    import network
+    import settingspage
+    key = "glossmodel.build" if (prog.get("plan") or {}).get("road") == "build" else "sentmodel.get"
+    return settingspage.may(key, network.SELF if where is None else where)
+
+
+def _step(name, code, gloss, variety, have, where=None):
     key = "%s.%s" % (code, variety) if variety else code
     out = {"level": name, "adds": ADDS[name], "installed": name in have, "href": WHERE[name](code, gloss, key),
            "size": None, "install": None, "what": ""}
@@ -118,8 +194,12 @@ def _step(name, code, gloss, variety, have):
         out.update(size=size, what=why or "LaBSE",
                    install=None if why else {"post": "/settings/api/sentence-model/get", "body": {}})
     elif name == "writing":
-        body, size, what = _writing()
-        out.update(size=size, what=what, install={"post": "/settings/api/sentence-model/get", "body": body})
+        out.update(_writing(where))
+        if out["installed"] and not out["busy"] and not out["failed"]:
+            out["what"] = _writing_idle(code, gloss, "corpus" in have)
+        elif out["press"] and "corpus" not in have:
+            out["press"] += (" Install “Translated sentences” above first: they are what Parseh tries it on, and without "
+                             "them it does nothing for this pair yet.")
     elif name == "analyzer":
         out["what"] = "chosen on its own page" if not variety else "none is made for a variety"
     if out["installed"]:
@@ -230,13 +310,13 @@ NAMES = {"dictionary": "a dictionary", "analyzer": "the analyzer", "corpus": "se
          "translator": "a translator", "sentence": "the sentence model", "similar": "the second sentence model (LaBSE)", "writing": "a writing model"}
 
 
-def ladder(code, gloss, variety=None):
+def ladder(code, gloss, variety=None, where=None):
     """The whole answer for one pair -> {"pair", "code", "gloss", "variety", "say", "can", "steps", "get", "choose",
     "short", "complete", "runs", "aim", "needs_size", "needs_unknown", "pace", "measured", "measures", "way"}."""
     import glossjob
     inst = glossjob.installed(code, gloss, variety)
     have = set(inst["levels"])
-    steps = [_step(n, code, gloss, variety, have) for n in STEPS]
+    steps = [_step(n, code, gloss, variety, have, where) for n in STEPS]
     import glossquality
     sim = (glossquality.needs(code, gloss, variety, sorted(have)).get("similar") or {})
     if sim.get("want"):                 # a step only of the pairs read with it, after the part "sentence"

@@ -1,6 +1,8 @@
 ## [a0.8.8] - unreleased
 ### Added
 - Heavy work: choose which paired computer does it before pressing; the page says where it runs and where it was made
+### Changed
+- The writing model installs in one press with the program it runs in, from Reading help or Models, without a compiler on most computers
 
 ## [a0.8.7] - 2026-12-27
 ### Added

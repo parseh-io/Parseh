@@ -85,6 +85,9 @@ else:
     import glossmodelsent
     glossmodel.FOLDER = glossmodelsent.FOLDER = str(tmp / "glossmodel")
     glossmodel.WRITING = str(tmp / "glossmodel" / "writing.json")
+    import llamaruntime     # and the program a writing model runs in (a0.8.8)
+    llamaruntime.HOME = str(tmp / "llm-scoring")
+    llamaruntime.FOLDER = str(tmp / "llm-scoring" / "runtime")
     import sentmodelfake
     fake = sentmodelfake.Server({})
     # a big file the bar can be seen moving through, and Stop pressed in

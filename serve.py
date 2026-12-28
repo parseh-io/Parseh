@@ -8826,7 +8826,7 @@ class Handler(SimpleHTTPRequestHandler):
                                 for n in glossladder.STEPS]} for p in comps]})
                 continue
             try:
-                got = glossladder.ladder(code, gloss, variety)
+                got = glossladder.ladder(code, gloss, variety, self._where())
             except Exception as e:                              # noqa: BLE001 -- one pair never takes the page down
                 traceback.print_exc()
                 got = {"code": code, "gloss": gloss, "variety": variety, "error": str(e)}

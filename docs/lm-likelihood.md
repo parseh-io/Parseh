@@ -51,10 +51,13 @@ cryptographic integrity audit; edits that deliberately preserve file identity,
 mtime and the header are outside that guard.
 
 Press **Install / rebuild isolated runtime** after saving the desired backend.
+The program is `lib/llamaruntime.py`'s, shared with the writing model of Parseh's
+glossing: a rebuild here with another backend changes it for both.
 This explicitly installs runtime code only in `llm-scoring/runtime/`, never
 into Parseh's Python environment. The package pins are in
 `lib/lm-scoring-requirements.txt`. The compatible binding version is
-**llama-cpp-python 0.3.35**, with its bundled llama.cpp, plus NumPy 2.2.6.
+**llama-cpp-python 0.3.35**, with its bundled llama.cpp, plus NumPy 2.2.6
+(0.3.38 is accepted too: the writing model's ready-made one on Apple-chip Macs).
 Python versions/platforms need compatible wheels or a working source build.
 Changing that pin requires rechecking the low-level C interface and scores.
 
@@ -93,7 +96,7 @@ For development, the equivalent CPU setup is:
 ```sh
 python3 -m venv llm-scoring/runtime
 llm-scoring/runtime/bin/python -m pip install -r lib/lm-scoring-requirements.txt
-llm-scoring/runtime/bin/python -I lib/lmlikelihoodworker.py --probe
+llm-scoring/runtime/bin/python -I lib/llamabackend.py --probe
 ```
 
 GPU installation uses the same command with the appropriate `CMAKE_ARGS`, e.g.
