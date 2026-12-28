@@ -851,6 +851,7 @@ header{position:fixed;top:0;left:0;right:0;z-index:50;
    hiding (above) stands down while this is on -- parseh.js -- so pressing
    the corner button is what decides, not the last scroll. */
 body.chrome-off header{display:none}
+#buildwhere:empty{display:none}
 .bars-show{
   position:fixed;top:.35rem;right:.5rem;z-index:51;
   padding:.1rem .5rem;font-size:.78rem;line-height:1.6;
