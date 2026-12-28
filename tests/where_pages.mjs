@@ -436,6 +436,7 @@ async function readingPart() {
   await seen(async () => /Linux box/.test(flat(await row.innerText().catch(() => ''))), 'the count offers the Linux box', {ms: 25000});
   await row.scrollIntoViewIfNeeded();
   await shoot(page, 'count-before');
+  eq((flat(await row.innerText()).match(/no sentences people translated/g) || []).length, 1, 'why this computer cannot count is said once: ' + flat(await row.locator('.gc-where').innerText()));
   await row.locator('label', {hasText: 'Linux box'}).click();
   await row.locator('[data-gc-do="start"]').click();
   await seen(async () => /on Linux box/i.test(flat(await row.locator('.gc-sent').innerText().catch(() => ''))), 'the row says it is counted on the Linux box: ', {every: 80, ms: 20000});
