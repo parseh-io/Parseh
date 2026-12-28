@@ -213,6 +213,10 @@ SETTINGS = {
     # LaBSE's.  A writing model of the person's own is a PLACE on this computer's disk, so only the computer itself
     # may name one.
     "glossmodel.own": (RUN, "It loads a model file from a place on this computer's disk and runs it."),
+    # THE PROGRAM A WRITING MODEL RUNS IN (a0.8.8, lib/llamaruntime.py), where it has to be BUILT here: compiling runs
+    # the source's own build scripts, so only the computer itself may start it.  Ready-made files, pinned by hash, go
+    # by "sentmodel.get" like every other pinned file of this door.
+    "glossmodel.build": (RUN, "It builds the program a writing model runs in from its source, on this computer."),
     # A LANGUAGE OF THIS COMPUTER'S (lib/languagespage.py, lib/newlang.py, lib/langprompts.py): adding one writes a
     # row Parseh reads as it runs and a LaTeX file every book in it compiles, and taking a chatbot's answer in writes
     # that LaTeX file, the conventions every prompt carries and the language's lookup rules.  What a device sends
@@ -658,7 +662,7 @@ DOORS = (
      ("analysis.get", "analysis.remove", "analysis.use")),
     ("/settings/sentence-model/", "Models",
      "Optional models for reading help: a light sentence model, LaBSE for the Words packs, a writing model in sizes",
-     ("sentmodel.get", "sentmodel.remove", "glossmodel.own")),
+     ("sentmodel.get", "sentmodel.remove", "glossmodel.own", "glossmodel.build")),
     ("/settings/languages/", "Languages",
      "Every language and what it has; add one of your own, and write its prose with a chatbot",
      ("languages.add", "languages.prose")),

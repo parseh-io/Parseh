@@ -5,7 +5,8 @@
   * LaBSE on PyTorch (lib/getsentmodel.py, lib/sentmodel.py), as a0.8.5 made it, for the Words builder and for who
     has it;
   * a writing model, a GGUF file in three sizes or one of the person's own (lib/glossmodelwriteget.py), with what it
-    EARNED on this computer per language.
+    EARNED on this computer per language, and the program it runs in (lib/llamaruntime.py), which the same press
+    installs where it is not here.
 
 The routes are the sentence model's four (state, get, stop, remove); a request's `model` says which of the three it
 is about ("light", "writing", none for LaBSE), so no route was added.
@@ -29,7 +30,7 @@ import settingspage
 
 PAGE = "/settings/sentence-model/"
 GUIDE = "/guide/site/words/sentence-model.html"
-KEYS = ("sentmodel.get", "sentmodel.remove", "glossmodel.own")
+KEYS = ("sentmodel.get", "sentmodel.remove", "glossmodel.own", "glossmodel.build")
 
 
 def esc(s):
@@ -93,6 +94,9 @@ def _writing():
     import glossmodelwriteget
     st = glossmodelwriteget.status()
     rec = st.get("record") or {}
+    if (st.get("job") or {}).get("failed_at") == "program":
+        import llamaruntime
+        st["program"]["log_text"] = llamaruntime.log_text()
     names = {c: languages.get_or_default(c).name for c in languages.CODES}
     # what it earned, in words: the reasons (how many right) stay in writing.json, never on the page
     st["earned_list"] = [{"code": c, "name": names.get(c, c), "jobs": v,
@@ -143,13 +147,22 @@ def _writing():
 def view(where="", device=""):
     st = getsentmodel.status()
     langs = _languages()
-    return {"ok": True, "model": st, "light": _light(), "writing": _writing(),
+    writing = _writing()
+    return {"ok": True, "model": st, "light": _light(), "writing": writing,
             "languages": langs, "unknown": [x["name"] for x in langs if not x["known"]],
             "credit": pins.MODEL_CREDIT, "licence": pins.MODEL_LICENCE, "licence_url": pins.MODEL_LICENCE_URL,
             "model_page": pins.MODEL_PAGE,
             "programs": [{"name": n, "licence": lic, "url": u} for n, lic, u in pins.PROGRAM_LICENCES],
             "where": where or "", "device": device or "",
-            "may": {k: settingspage.may(k, where) for k in KEYS}}
+            "may": dict({k: settingspage.may(k, where) for k in KEYS},
+                        **{"program": glossladder_may(where)})}
+
+
+def glossladder_may(where):
+    """May this browser remove the program: only who could install it again (lib/glossladder.py)."""
+    import glossladder
+    import llamaruntime
+    return glossladder.may_install_program({"plan": llamaruntime.plan()}, where)
 
 
 def api(what, body, where=""):
@@ -174,7 +187,12 @@ def api(what, body, where=""):
         elif which == "writing":
             import glossmodelwriteget as m
             if what == "get":
-                if body.get("again"):
+                if not m.has_program():     # this press installs the program too: may this browser start that?
+                    if not glossladder_may(where):
+                        return 403, {"ok": False, "error": settingspage.refusal("glossmodel.build")}
+                if body.get("program"):
+                    answer, status = m.get_program()
+                elif body.get("again"):
                     answer, status = m.again()
                 elif body.get("path"):
                     if not settingspage.may("glossmodel.own", where):
@@ -186,7 +204,12 @@ def api(what, body, where=""):
             if what == "stop":
                 return 200, {"ok": True, "stopped": m.stop()}
             if what == "remove":
-                m.remove()
+                if body.get("program"):
+                    if not m.has_program() or not glossladder_may(where):
+                        return 403, {"ok": False, "error": settingspage.refusal("glossmodel.build")}
+                    m.remove_program()
+                else:
+                    m.remove()
                 return 200, {"ok": True}
         elif what == "get":
             answer, status = getsentmodel.start()
@@ -257,6 +280,11 @@ STYLE = r"""
 .sm .sizes{display:grid;grid-template-columns:repeat(auto-fill,minmax(14rem,1fr));gap:10px;margin:.6rem 0}
 .sm .size{border:1px solid var(--line,#ccc);border-radius:8px;padding:8px 10px;font-size:13.5px}
 .sm .size button{margin-top:.4rem}
+.sm .needs{margin:.3rem 0 .5rem;padding-inline-start:1.4rem;font-size:14px}
+.sm .needs li{margin:.35rem 0}
+.sm .needs .in b{color:var(--ok)}
+.sm pre.log{max-height:16rem;overflow:auto;font-size:12px;white-space:pre-wrap;overflow-wrap:anywhere;margin:.5rem 0}
+.sm h4{font:600 14px/1.3 inherit;margin:.9rem 0 .2rem}
 .sm input[type=text]{min-height:32px;font:inherit;padding:2px 8px}
 @media (max-width:640px){
   .sm .facts{grid-template-columns:minmax(0,1fr)}
@@ -372,7 +400,7 @@ SCRIPT = r"""
       (pc ? ' aria-valuenow="' + pc + '"' : '') + '><i' + (pc ? ' style="width:' + pc + '%"' : '') + '></i></div></div>' +
       '<button class="plain" type="button" id="' + stopId + '-stop">Stop</button></div>';
   }
-  var askingLight = false, askingWriting = false;
+  var askingLight = false, askingWriting = false, askingProgram = false;
   function lightBox() {
     var L = st.light || {}, job = L.job || {}, busy = job.state === 'running', me = L.measured || {};
     var h = '<section class="box" data-lm><h3>The light sentence model' + (L.name ? ' (' + esc(L.name) + ')' : '') + '</h3>';
@@ -421,17 +449,40 @@ SCRIPT = r"""
   function writingBox() {
     var W = st.writing || {}, rec = W.record || {}, job = W.job || {}, busy = job.state === 'running';
     var sizes = W.sizes || {}, keys = ['small', 'medium', 'large'].filter(function (k) { return sizes[k]; });
-    var h = '<section class="box" data-wm><h3>A writing model</h3>';
-    h += '<p class="lead" data-wm-lead>A small language model, asked four things: which of these meanings is meant here, these meanings in order, ' +
-         'this phrase made natural without a word of meaning added, and the gloss of a part of a sentence the translation did not give. ' +
-         'What it writes there is kept only where every word of meaning in it is one Parseh\'s dictionaries or the translation give, ' +
-         'else the gloss made word by word stays. On install Parseh asks it questions whose answers it knows, in each of your languages, ' +
-         'and lets it do only what it got right there. Nothing needs it: without it, the commonest meaning is taken where nothing else decides.</p>';
-    if (!W.runtime) h += '<p class="err" data-wm-runtime>It runs in the llama.cpp program of <a href="/settings/lm-likelihood/">LM likelihood</a>: install that first.</p>';
-    if (busy) h += bar(job, 'the writing model', 'wm');
-    else if (job.state === 'failed') h += '<p class="err" data-wm-failed>' + esc(sentence(job.error)) + '</p>';
+    var P = W.program || {}, plan = P.plan || {}, may = st.may.program, whole = rec.path && P.here, ready = P.here || (may && !P.cannot);
+    var h = '<section class="box" data-wm id="wm"><h3>The writing model</h3>';
+    h += '<p class="lead" data-wm-lead>A small language model that runs on this computer. Where Parseh’s dictionaries and translators ' +
+         'hesitate, its own glossing asks this model which meaning fits the sentence, and how a phrase would read naturally. It is ' +
+         'optional: without it, Parseh takes the commonest meaning there. With it, glossing takes some seconds more a sentence.</p>';
+    // WHAT IT IS MADE OF: two things, each here or not (the program: lib/llamaruntime.py)
+    h += '<h4>What it needs on this computer</h4><ol class="needs" data-wm-needs>';
+    h += '<li' + (P.here ? ' class="in"' : '') + ' data-wm-program="' + (P.here ? 'here' : 'absent') + '"><b>' + (P.here ? '✓ ' : '') +
+         'The program a model runs in</b> (it is called llama.cpp): ' + (P.here ? 'installed, ' + size(P.on_disk) + ' on disk.' :
+         'not installed. A model is only a file; this program reads it.') + '</li>';
+    h += '<li' + (rec.path ? ' class="in"' : '') + ' data-wm-model="' + (rec.path ? 'here' : 'absent') + '"><b>' + (rec.path ? '✓ ' : '') +
+         'A model</b>, one file' + (rec.path ? ': ' + esc(rec.name) + '.' : ', in one of three sizes: not installed. Small is the one to take.') + '</li></ol>';
+    if (job.state === 'stopped') h += '<p class="lead" data-wm-stopped>Stopped. What arrived of the model is kept.</p>';
+    if (busy) h += bar(job, 'the writing model', 'wm') + '<p class="why">You can leave this page: it goes on.</p>';
+    else if (job.state === 'failed') h += '<p class="err" data-wm-failed>' + esc(sentence(job.error)) + '</p>' +
+      (P.log_text ? '<details class="said-by" id="wm-log"><summary>What the install said</summary><pre class="log" data-wm-log tabindex="0">' + esc(P.log_text) + '</pre></details>' : '');
+    if (!busy && !P.here) {
+      if (P.cannot) h += job.state === 'failed' ? '' : '<p class="err" data-wm-cannot>' + esc(P.cannot) + '</p>';
+      else if (!may) h += '<p class="err" data-wm-elsewhere>The program is built from its source here, so it is installed at the computer ' +
+        'Parseh runs on: open this page there.</p>';
+      else if (rec.path) h += '<p class="err" data-wm-noprogram>The model is here and its program is not, so Parseh does not use it now.</p>' +
+        '<div class="go-row"><button class="go" type="button" id="wm-program">Install its program: about ' + size(plan.download) + ' to fetch</button></div>';
+      if (!P.cannot && may) h += '<p class="lead" data-wm-press>' + (rec.path ? 'This press' : 'Press Install on a size below, once. Parseh then') +
+        ' fetches the program, about ' + size(plan.download) + ', from ' + esc(plan.from) + (plan.road === 'build' ? ' and builds it on this computer' : '') +
+        ': ' + esc(plan.time) + '.' + (rec.path ? '' : ' After that it fetches the model from Hugging Face, and tries it: it asks questions whose ' +
+        'answers it knows, in each of your languages, and lets the model do only what it got right. That takes some minutes. Then there is nothing ' +
+        'more to press: Parseh’s glossing uses it.') + '</p>';
+    } else if (!busy && !rec.path && st.may['sentmodel.get']) {
+      h += '<p class="lead" data-wm-press>Press Install on a size below. Parseh fetches the model from Hugging Face, then tries it: it asks questions ' +
+           'whose answers it knows, in each of your languages, and lets the model do only what it got right. That takes some minutes. Then there is ' +
+           'nothing more to press: Parseh’s glossing uses it.</p>';
+    }
     if (rec.path && !busy) {
-      h += '<p class="state" data-wm-state="installed"><b>✓ ' + esc(rec.name) + '</b> (' + esc(rec.size === 'own' ? 'your own file' : rec.size) + ')' +
+      h += '<p class="state" data-wm-state="installed"><b>' + (whole ? '✓ In use: ' : '') + esc(rec.name) + '</b> (' + esc(rec.size === 'own' ? 'your own file' : rec.size) + ')' +
            (rec.earning ? ': the questions were not finished.' : '') + '</p>';
       var rows = (W.earned_list || []).map(function (x) { return '<dt>' + esc(x.name) + (x.against ? ', meanings in ' + esc(x.against) : '') +
         '</dt><dd data-wm-earned="' + esc(x.code) + '">' + esc(jobsWord(x.jobs)) + '</dd>'; });
@@ -455,13 +506,13 @@ SCRIPT = r"""
       if (sec.pick) h += '<dt>A page of a book</dt><dd data-wm-page>up to ' + Math.round(sec.pick * (W.asked_per_page || 170)) + ' s more on this computer (' +
                          sec.pick.toFixed(1) + ' s a question, asked only where nothing else decided)</dd>';
       h += '</dl>';
-      if (st.may['sentmodel.get']) h += '<div class="go-row"><button class="plain" type="button" id="wm-again">Ask it again</button>' +
-        (st.may['sentmodel.remove'] ? (askingWriting ? '<span class="said">Remove it? ' + (rec.size === 'own' ? 'Your own file stays where it is.' : '') + '</span>' +
+      if (st.may['sentmodel.get']) h += '<div class="go-row">' + (P.here ? '<button class="plain" type="button" id="wm-again">Ask it again</button>' : '') +
+        (st.may['sentmodel.remove'] ? (askingWriting ? '<span class="said">Remove the model? The program stays.' + (rec.size === 'own' ? ' So does your own file, where it is.' : '') + '</span>' +
           '<button class="danger" type="button" id="wm-remove">Remove</button><button class="plain" type="button" id="wm-keep">Keep it</button>'
-          : '<button class="plain" type="button" id="wm-ask">Remove…</button>') : '') + '</div>';
+          : '<button class="plain" type="button" id="wm-ask">Remove the model…</button>') : '') + '</div>';
     }
     if (!busy) {
-      h += '<div class="sizes">' + keys.map(function (k) {
+      h += '<h4>' + (rec.path ? 'Another size' : 'The three sizes') + '</h4><div class="sizes">' + keys.map(function (k) {
         var z = sizes[k];
         var ms = (W.measured || {})[k];
         return '<div class="size" data-wm-size="' + k + '"><b>' + esc(k) + '</b>' + (z.recommended ? ' <span class="state" data-wm-recommended>(recommended)</span>' : '') +
@@ -470,26 +521,37 @@ SCRIPT = r"""
           '<br><span class="why" data-wm-measured="' + k + '">' + (ms && ms.sentence ? 'On this computer: up to ' + ms.sentence + ' s a sentence of 15 words' +
             (ms.phrase ? ', ' + ms.phrase + ' s a phrase made natural' : '') + (ms.chunk ? ', ' + ms.chunk + ' s a part of a sentence glossed' : '') +
             ', measured when it was asked its questions.' :
-            'Not asked here yet: its seconds a sentence are measured on this computer when it is installed.') + '</span>' +
+            'How long a sentence takes with it is measured on this computer when it is installed.') + '</span>' +
           (z.credit ? '<br><span class="why" data-wm-credit="' + k + '">' + esc(z.credit) + (z.licence_url ? ' (<a href="' + esc(z.licence_url) +
             '" rel="noopener" target="_blank">its licence</a>)' : '') + '.</span>' : '') +
           (rec.path && rec.size === k ? '<br><span class="state" data-wm-inuse="' + k + '">✓ In use</span></div>' :
-          '<br><button class="go" type="button" data-wm-get="' + k + '"' +
-          (st.may['sentmodel.get'] && W.runtime ? '' : ' disabled') + '>' + (W.have && W.have[k] ? 'Use' : W.part && W.part[k] ? 'Go on: ' + size(W.part[k]) + ' of ' + size(z.size) + ' fetched' :
-           'Install: ' + size(z.size)) + '</button></div>');
+          '<br><button class="' + (z.recommended && !rec.path ? 'go' : 'plain') + '" type="button" data-wm-get="' + k + '"' +
+          (ready && st.may['sentmodel.get'] ? '' : ' disabled') + '>' + (W.have && W.have[k] ? 'Use' : W.part && W.part[k] ? 'Go on: ' + size(W.part[k]) + ' of ' + size(z.size) + ' fetched' :
+           'Install' + (P.here ? '' : ' it and its program') + ': ' + size(z.size + (P.here ? 0 : plan.download || 0))) + '</button></div>');
       }).join('') + '</div>';
-      h += '<div class="go-row"><label for="wm-path">Or a GGUF file of your own on this computer</label>' +
+      h += '<div class="go-row"><label for="wm-path">Or a model file of your own, already on this computer (its name ends in .gguf)</label>' +
            '<input id="wm-path" type="text" placeholder="/path/to/model.gguf" spellcheck="false" style="flex:1 1 16rem">' +
-           '<button class="plain" type="button" id="wm-own"' + (st.may['glossmodel.own'] && W.runtime ? '' : ' disabled') + '>Try it</button></div>';
+           '<button class="plain" type="button" id="wm-own"' + (ready && st.may['glossmodel.own'] ? '' : ' disabled') + '>Try it</button></div>';
+      if (P.here && may && st.may['sentmodel.remove'])
+        h += askingProgram ? '<div class="ask"><span class="said">Remove the program (' + size(P.on_disk) + ')? ' + (rec.path ? 'The model stays, and is not used ' +
+          'until the program is installed again. ' : '') + 'A review of transcripts by a language model, if you use it, needs this program too.</span>' +
+          '<button class="danger" type="button" id="wm-program-remove">Remove</button><button class="plain" type="button" id="wm-program-keep">Keep it</button></div>'
+          : '<div class="go-row"><button class="plain" type="button" id="wm-program-ask">Remove the program…</button></div>';
     }
+    h += '<details id="wm-asked"><summary>What it is asked, and what Parseh does with its answers</summary><p class="lead">Four things: which of these ' +
+         'meanings is meant here; these meanings in order; this phrase made natural without a word of meaning added; and the gloss of a part of a ' +
+         'sentence the translation did not give. What it writes there is kept only where every word of meaning in it is one Parseh’s dictionaries or ' +
+         'the translation give; else the gloss made word by word stays. What it did not earn when it was tried, it is not asked.</p></details>';
     return h + '</section>';
   }
   function draw() {
     var m = st.model, job = m.job || {}, busy = job.state === 'running';
     var lb = ((st.light || {}).job || {}).state === 'running', wb = ((st.writing || {}).job || {}).state === 'running';
     var kept = document.getElementById('wm-path'), typed = kept ? kept.value : '';
+    var open = Array.prototype.map.call(box.querySelectorAll('details[id][open]'), function (d) { return d.id; });
     box.innerHTML = lightBox() + writingBox() + body(m, job, busy) + details(m);
     if (typed && document.getElementById('wm-path')) document.getElementById('wm-path').value = typed;
+    open.forEach(function (id) { var d = document.getElementById(id); if (d) d.open = true; });
     clearTimeout(timer);
     if (busy || lb || wb) timer = setTimeout(refresh, 1000);
   }
@@ -504,6 +566,10 @@ SCRIPT = r"""
     if (t.dataset.wmGet) { say(''); return act('get', {model: 'writing', size: t.dataset.wmGet}); }
     if (t.id === 'wm-own') { say(''); return act('get', {model: 'writing', path: document.getElementById('wm-path').value}); }
     if (t.id === 'wm-again') { say(''); return act('get', {model: 'writing', again: true}); }
+    if (t.id === 'wm-program') { say(''); return act('get', {model: 'writing', program: true}); }
+    if (t.id === 'wm-program-ask') { askingProgram = true; draw(); return; }
+    if (t.id === 'wm-program-keep') { askingProgram = false; draw(); return; }
+    if (t.id === 'wm-program-remove') { askingProgram = false; return act('remove', {model: 'writing', program: true}); }
     if (t.id === 'wm-stop') return act('stop', {model: 'writing'});
     if (t.id === 'wm-ask') { askingWriting = true; draw(); return; }
     if (t.id === 'wm-keep') { askingWriting = false; draw(); return; }
@@ -516,5 +582,8 @@ SCRIPT = r"""
   });
   window.SentModelPage = {job: function () { return st.model.job || {}; }};
   draw();
+  // the way here from Reading help (#wm, #wm-log): what it names is drawn only now
+  var named = /^#wm(-log)?$/.test(location.hash) && (document.getElementById(location.hash.slice(1)) || document.getElementById('wm'));
+  if (named) { if (named.tagName === 'DETAILS') named.open = true; named.scrollIntoView({block: 'start'}); }
 })();
 """

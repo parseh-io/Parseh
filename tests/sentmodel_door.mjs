@@ -70,6 +70,12 @@ async function fake(phone) {
     has(await button(page), 'Install', 'one Install');
     has(await button(page), 'to fetch', 'Install names what it fetches');
     await shot(page, tag + 'b-not-installed');
+    // the writing model (a0.8.8): its program and its file, both absent, and one Install for the two on this same box
+    assert(await page.$('[data-wm-program="absent"]'), 'the writing model\'s program is said to be missing');
+    has(await text(page, '[data-wm-get="small"]'), 'Install it and its program', 'one Install fetches both');
+    eq(await page.$eval('[data-wm-get="small"]', b => b.disabled), !!phone, 'on at the computer, off on another device: the program is built there');
+    if (phone) has(await text(page, '[data-wm]'), 'open this page there', 'and the box says where to do it');
+    assert(!/LM likelihood/i.test(await text(page, '[data-wm]')), 'nobody is sent to LM likelihood');
     // c
     await h.send({cmd: 'requests'});
     await page.click('#sm-get');

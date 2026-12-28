@@ -147,7 +147,10 @@ class NothingInstalled(unittest.TestCase):
         self.assertEqual(glossmodel.earned_jobs("tr", "it"), [])
         self.assertEqual(glossmodel.earned_jobs("ar.egy", "it"), [], "a language with no questions earned nothing")
         self.assertEqual(glossmodel.earned_jobs("ar.egy", "en"), ["smooth"], "smoothing is the learner's language's")
-        got = glossmodel.installed("fa")["writing"]
+        with mock.patch.object(glossmodelwrite, "runtime_python", return_value=None):
+            self.assertIsNone(glossmodel.installed("fa")["writing"], "a model whose program is not here writes nothing")
+        with mock.patch.object(glossmodelwrite, "runtime_python", return_value="/x/python"):
+            got = glossmodel.installed("fa")["writing"]
         self.assertEqual((got["name"], got["size"], got["jobs"], got["glosses"]), ("M", "small", ["pick", "smooth"], ["en"]))
         # a job not earned never reaches a model: there is none to reach here, and nothing is started
         with mock.patch.object(glossmodelwrite, "Writer", side_effect=AssertionError("a model was started")):
@@ -687,7 +690,8 @@ class Writing(unittest.TestCase):
         rec = {"name": "Qwen3 0.6B", "size": "small", "seconds": {"write": 1.6},
                "earned_write": {"en": {"sources": {"fa": {"write": {"ok": True}}}}}}
         with tempfile.NamedTemporaryFile(suffix=".gguf") as f, mock.patch.object(glossmodel, "writing_record",
-                                                                                   return_value=dict(rec, path=f.name)):
+                                                                                   return_value=dict(rec, path=f.name)), \
+                mock.patch.object(glossmodelwrite, "runtime_python", return_value="/x/python"):
             got = glossmodel.installed("fa")["writing"]
             self.assertEqual(glossmodel.write_cost("fa", "en"), 1.6)
             self.assertIsNone(glossmodel.write_cost("tr", "en"), "not earned for Turkish: it adds nothing")

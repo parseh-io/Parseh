@@ -196,7 +196,9 @@ def _sentence_info(code):
 def installed(code):
     rec = writing_record()
     writing = None
-    if rec and rec.get("path") and os.path.isfile(rec["path"]):
+    import glossmodelwrite
+    # both of its parts: the model's file, and the program it runs in (lib/llamaruntime.py)
+    if rec and rec.get("path") and os.path.isfile(rec["path"]) and glossmodelwrite.runtime_python():
         writing = {"name": rec.get("name"), "size": rec.get("size"), "jobs": earned_jobs(code, record=rec),
                    # what writing a chunk's gloss takes on this computer: the estimate before a stretch counts it
                    "seconds_a_chunk": (rec.get("seconds") or {}).get("write"),

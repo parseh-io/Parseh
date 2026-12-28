@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
-"""The writing model: any GGUF file, in the llama.cpp runtime Parseh already has, asked four questions.
+"""The writing model: any GGUF file, in llama.cpp (lib/llamaruntime.py), asked four questions.
 
     pick    which of these options is meant here          -> an index
     order   these options, the likeliest first            -> a permutation
@@ -833,14 +833,14 @@ class Unavailable(Exception):
     """No writing model can answer now; the message is a sentence a person can act on."""
 
 
+NO_PROGRAM = ("The program the writing model runs in is not installed on this computer: Settings \u2192 Reading help, or "
+              "Settings \u2192 Models, installs it.")
+
+
 def runtime_python():
-    """The llama.cpp runtime's interpreter (the transcript review's, lib/lmlikelihoodconfig.py), or None."""
-    try:
-        import lmlikelihoodconfig
-        p = lmlikelihoodconfig.load()["python"]
-    except Exception:
-        return None
-    return p if p and os.path.isfile(p) else None
+    """The Python of the program the model runs in (lib/llamaruntime.py), or None where it is not installed."""
+    import llamaruntime
+    return llamaruntime.interpreter()
 
 
 def threads():
@@ -854,7 +854,7 @@ class Writer:
         import lmgguf
         python = python or runtime_python()
         if not python:
-            raise Unavailable("The llama.cpp runtime is not installed: Settings \u2192 LM likelihood \u2192 Install.")
+            raise Unavailable(NO_PROGRAM)
         try:
             ident = lmgguf.identity(path)
             info = lmgguf.inspect(path)

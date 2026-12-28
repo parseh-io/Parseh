@@ -9,7 +9,8 @@ tree, with the REAL models fetched into a folder that is kept.
   <keep>      glossmodel/ is made there and kept (the models are fetched once)
   --stt       the speech program's folder (stt/), where the light model's program runs; absent: an empty one, and the
               light model's install fetches the program too
-  --llama     the llama.cpp runtime's Python (llm-scoring/runtime/bin/python), for the writing model
+  --llama     an installed llama.cpp program's Python (llm-scoring/runtime/bin/python), for the writing model;
+              absent: <keep>/llm-scoring, empty at first, where the page installs it
   --data      a tree with corpus/ and dict/ (the earning's questions come from them)
 
 Prints `READY {json}` once listening.  SIGTERM removes the temp tree (never <keep>).  Nothing in config/ is touched.
@@ -37,6 +38,7 @@ import glossmodelwriteget   # noqa: E402
 import langstamp        # noqa: E402
 import languages        # noqa: E402
 import latexthemes      # noqa: E402
+import llamaruntime     # noqa: E402
 import lmlikelihoodconfig   # noqa: E402
 import lookup           # noqa: E402
 import network          # noqa: E402
@@ -78,10 +80,13 @@ languages.PERSONAL = newlang.PERSONAL = langstamp.PERSONAL = str(tmp / "config" 
 speechconfig.CONFIG = tmp / "config" / "speech.json"
 analysisconfig.STORE = str(tmp / "config" / "analysis.json")
 lmlikelihoodconfig.CONFIG = tmp / "config" / "lm-likelihood.json"
+# the program a writing model runs in: an installed one, or this tree's own folder, where the page installs it
+llamaruntime.HOME = str(KEEP / "llm-scoring")
 if arg("--llama"):
-    lmlikelihoodconfig.DEFAULTS["python"] = arg("--llama")
+    llamaruntime.FOLDER = os.path.dirname(os.path.dirname(os.path.abspath(arg("--llama"))))
 else:
-    lmlikelihoodconfig.DEFAULTS["python"] = str(tmp / "no-runtime" / "python")
+    llamaruntime.FOLDER = str(KEEP / "llm-scoring" / "runtime")
+lmlikelihoodconfig.DEFAULTS["python"] = llamaruntime.python()
 glossmodel.FOLDER = glossmodelsent.FOLDER = str(KEEP / "glossmodel")
 glossmodel.WRITING = str(KEEP / "glossmodel" / "writing.json")
 glossmodelwriteget.FOLDER = str(KEEP / "glossmodel" / "writing")

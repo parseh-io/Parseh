@@ -62,7 +62,8 @@ async function computer() {
     has((await text(page, 'h1')).toLowerCase(), 'models', 'the page is Models');
     for (const s of ['[data-lm]', '[data-wm]']) assert(await page.$(s), 'the section ' + s + ' is there');
     has(await text(page, '[data-lm]'), 'no PyTorch', 'the light model says it needs no PyTorch');
-    has(await text(page, '[data-wm]'), 'Nothing needs it', 'the writing model says nothing needs it');
+    has(await text(page, '[data-wm]'), 'It is optional', 'the writing model says it is optional');
+    assert(!/LM likelihood/i.test(await text(page, '[data-wm]')), 'its box sends nobody to LM likelihood');
     await shot(page, 'a-before-1280-light');
     // b
     if (await page.$('[data-lm-state="absent"]')) {
@@ -162,19 +163,15 @@ async function device() {
   try {
     await page.goto(url + '/settings/sentence-model/');
     await page.waitForSelector('#sm section');
-    if (await page.$('#wm-path')) {
-      assert(await page.$eval('#wm-own', b => b.disabled), 'Try it is off on another device');
-      await shot(page, 'd-device-own-refused');
-      const r = await page.evaluate(async () => {
-        const x = await fetch('/settings/api/sentence-model/get', {method: 'POST', headers: {'Content-Type': 'application/json'},
-                                                                  body: JSON.stringify({model: 'writing', path: '/etc/hostname'})});
-        return [x.status, await x.text()];
-      });
-      eq(r[0], 403, 'the route refuses a file of one\'s own from another device');
-      has(r[1], 'computer', 'the refusal says where it can be done');
-    } else {
-      assert(!(await page.$('#wm-path')), 'no runtime here: no field');
-    }
+    assert(await page.$eval('#wm-own', b => b.disabled), 'Try it is off on another device');
+    await shot(page, 'd-device-own-refused');
+    const r = await page.evaluate(async () => {
+      const x = await fetch('/settings/api/sentence-model/get', {method: 'POST', headers: {'Content-Type': 'application/json'},
+                                                                body: JSON.stringify({model: 'writing', path: '/etc/hostname'})});
+      return [x.status, await x.text()];
+    });
+    eq(r[0], 403, 'the route refuses a file of one\'s own from another device');
+    has(r[1], 'computer', 'the refusal says where it can be done');
   } finally {
     await context.close();
     await h.stop();
