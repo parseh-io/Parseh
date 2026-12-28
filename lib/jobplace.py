@@ -115,6 +115,12 @@ def on_said(ids):
     return said[0] if len(said) == 1 else ", ".join(said[:-1]) + " and " + said[-1]
 
 
+def for_viewer(say, remote):
+    """A sentence that says "on this computer", as another device's browser must read it: by the computer's name."""
+    import syncid
+    return say.replace("on this computer", "on " + (syncid.name() or "the computer")) if remote and say else say
+
+
 def here_said():
     """" on Desk" for the label of work that runs on this computer, in the list of tasks every page shows; "" where this
     install is paired with nothing."""

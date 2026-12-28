@@ -1298,6 +1298,9 @@ book or video exported for someone else carries no `on` (`lib/bundle.py`).
 **Sending off.** Nothing leaves, nothing is asked: the page says *Runs on this computer* and that a paired computer
 could be asked to do it once sending is on, with the link to the switch.
 
+A kind that cannot be sent says so before it starts: **Gloss those passages again** of a book's names (passages
+scattered through the book, and a `gloss` job is one stretch).
+
 Not chosen before the press: the quick kinds (`translate` in the Words page, `choose`, a word read), which a page waits
 for and which say which computer answered; and a LaTeX drawing, which this computer makes by itself when it can, and
 which another one makes only from its frame's button. A YouTube recording is always made where the page is open; only

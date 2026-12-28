@@ -8920,7 +8920,9 @@ class Handler(SimpleHTTPRequestHandler):
                                            "error": "Parseh is glossing here already: its bar says the time left"},
                                           409)
                 try:
-                    return self.send_json(dict(glossjob.estimate(surface, where, first, last, mode), ok=True))
+                    est = glossjob.estimate(surface, where, first, last, mode)
+                    est["say"] = jobplace.for_viewer(est.get("say"), self._where() != network.SELF)
+                    return self.send_json(dict(est, ok=True))
                 except (glossjob.Refused, glossregion.Refused) as e:
                     return self.send_json({"ok": False, "error": str(e)}, 400)
                 except glossregion.NotFound as e:

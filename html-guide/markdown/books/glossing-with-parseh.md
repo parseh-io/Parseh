@@ -157,7 +157,8 @@ goes to that passage in the reader.
 **A change never rewrites a gloss already made.** The page says how many
 glossed passages hold the word and offers **Gloss those passages again**:
 it says how long that takes first, glosses those passages alone, and asks
-before it replaces anything (**Replace N glosses**), as a re-gloss does.
+before it replaces anything (**Replace N glosses**), as a re-gloss does. It
+runs on this computer: only a whole stretch can be sent to a paired one.
 
 **On another device** the list is changed the same way, and the change
 reaches your other installs by sync with the book. A device glosses nothing
