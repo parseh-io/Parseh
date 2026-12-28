@@ -42,7 +42,7 @@ HERE = os.path.dirname(os.path.realpath(__file__))
 sys.path.insert(0, HERE)
 
 _HEADING = re.compile(r"^(={1,6})\s*(.*?)\s*\1\s*$")
-_FILE = re.compile(r"\[\[\s*(?:file|image|تصویر|پرونده|چیز|فایل)\s*:[^\[\]]*(?:\[\[[^\]]*\]\][^\[\]]*)*\]\]", re.I)
+_FILE = re.compile(r"\[\[\s*(?:file|image|تصویر|پرونده|چیز|فایل|ملف|صورة|चित्र|fitxer|imatge)\s*:[^\[\]]*(?:\[\[[^\]]*\]\][^\[\]]*)*\]\]", re.I)
 _CAT = re.compile(r"\[\[\s*(?:رده|category|श्रेणी|تصنيف|categoria)\s*:\s*([^\]|]+)", re.I)
 _REF = re.compile(r"<ref[^>/]*/>|<ref[^>]*>.*?</ref>", re.S | re.I)
 _TAG = re.compile(r"<[^<>]{1,200}>")
@@ -636,7 +636,8 @@ def templates_of(line, rx, title="", listed=False):
             got["lists"].extend((rule["list"], x) for x in pos if x)
         if rule.get("example") and fill("example"):
             got["examples"].append(fill("example"))
-        got["ref"] = got["ref"] or fill("ref").strip(" ,،;؛:")     # "Edicions 62, 2008, {{ISBN|...}}": no comma left
+        # "Ara Llibres, 2015, {{ISBN|...}}.": no comma left where the number stood
+        got["ref"] = got["ref"] or re.sub(r"[\s,،;؛:]+\.?$", "", fill("ref")).strip()
         got["trans"] = got["trans"] or fill("trans")
         if "aside" in rule:
             if listed:

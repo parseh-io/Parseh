@@ -78,6 +78,11 @@ OWN_RULES = 2
 FORMAT_RULES = {"wikimedia-dump": 4}
 
 
+def _cut(text, most):
+    """A text no longer than `most`: cut after a whole word, with the mark that says it goes on."""
+    return text if len(text) <= most else (text[:most].rsplit(" ", 1)[0].rstrip(" ,;:،؛") + "\u2026")
+
+
 def rules_for(fmt):
     return max(OWN_RULES, FORMAT_RULES.get(fmt or "", 0))
 
@@ -469,12 +474,12 @@ class Writer:
             sid = self.next_sense
             self.next_sense += 1
             self.c.execute("INSERT INTO sense VALUES (?,?,?,?,?,?)",
-                           (sid, eid, n, s["gloss"][:self.gloss_max],
+                           (sid, eid, n, _cut(s["gloss"], self.gloss_max),
                             json.dumps(list(s.get("labels") or []), ensure_ascii=False), s.get("gov") or ""))
             self.count["senses"] += 1
             for k, x in enumerate((s.get("examples") or [])[:EXAMPLES_PER_SENSE]):
                 self.c.execute("INSERT INTO example VALUES (?,?,?,?,?)",
-                               (sid, k, x["text"][:EXAMPLE_MAX], x.get("ref") or "", x.get("trans") or ""))
+                               (sid, k, _cut(x["text"], EXAMPLE_MAX), x.get("ref") or "", x.get("trans") or ""))
                 self.count["examples"] += 1
             for rel in ("syn", "ant"):
                 for w in s.get(rel) or ():

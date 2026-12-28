@@ -127,7 +127,7 @@ class TemplatesInsideALine(unittest.TestCase):
         self.assertEqual(self.one("fa", "# {{گذشته|abandon}}", "abandoned")[0].forms, [])
 
     def test_a_quotation_and_the_synonyms_of_a_sense(self):
-        pg, _s = self.one("ca", "# Paraula.\n#: {{ex-cit|ca|El '''mot''' just.|ref=Brossa, 1978}}", "mot")
+        pg, _s = self.one("ca", "# Paraula.\n#: {{ex-cit|ca|El '''mot''' just.|ref=Brossa, 1978, {{ISBN|97}}.}}", "mot")
         self.assertEqual(pg.entries[0]["senses"][0]["examples"], [{"text": "El mot just.", "ref": "Brossa, 1978"}])
         pg, _s = self.one("hi", "# दिन का अंत\n#: {{syn|hi|शाम|संध्या}}", "साँझ")
         self.assertEqual(pg.entries[0]["senses"][0]["syn"], ["शाम", "संध्या"])
@@ -144,7 +144,7 @@ class TemplatesInsideALine(unittest.TestCase):
 
     def test_a_verse_is_an_example_and_its_place_alone_is_not(self):
         pg, _s = self.one("ar", "# نقبها.\n#: {{قرآن|الفجر|9|النص=جَابُوا الصَّخْرَ}}\n#: {{قرآن|الأعراف|57}}", "جَابَ")
-        self.assertEqual([x["text"] for x in pg.entries[0]["senses"][0]["examples"]], ["جَابُوا الصَّخْرَ (الفجر: 9)"])
+        self.assertEqual([x["text"] for x in pg.entries[0]["senses"][0]["examples"]], ["«جَابُوا الصَّخْرَ» (الفجر: 9)"])
 
     def test_a_name_is_labelled_and_keeps_the_pages_order(self):
         _pg, got = self.one("ca", "# [[ciutat|Ciutat]] del món.\n# {{cognom|ca|toponímic}}\n# {{prenom|ca|f}}", "Barcelona")
@@ -178,6 +178,14 @@ class TemplatesInsideALine(unittest.TestCase):
     def test_a_reference_goes_without_a_trace(self):
         self.assertEqual(self.one("ar", "# كلُّ رائحة ({{مرجع:العين}}).<ref>{{استشهاد ويب|عنوان=س}}</ref>", "بُخَار")[1],
                          [("كلُّ رائحة.", [])])
+
+    def test_a_picture_is_no_word(self):
+        self.assertEqual(self.one("ar", "# يفرز البول[[ملف:Gray1120.png|تصغير]]", "كُلْيَة")[1], [("يفرز البول", [])])
+
+    def test_a_long_text_is_cut_after_a_word_and_says_so(self):
+        import owndict
+        self.assertEqual(owndict._cut("una frase curta", 15), "una frase curta")
+        self.assertEqual(owndict._cut("una frase, curta de debò", 12), "una frase…")
 
     def test_a_line_with_no_template_is_read_as_it_was(self):
         self.assertEqual(self.one("fa", "#پاکی ، رهایی ( ) از عیب")[1], [("پاکی ، رهایی ( ) از عیب", [])])
