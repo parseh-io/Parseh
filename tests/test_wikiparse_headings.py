@@ -116,7 +116,7 @@ class TemplatesInsideALine(unittest.TestCase):
         self.assertEqual(self.one("ar", "# في {{لهجة خليجية}} و{{لهجة عراقية|بصراوية}}: [[ربان]].", "سردال")[1][0][0],
                          "في اللهجة الخليجية واللهجة العراقية (بصراوية): ربان.")
         self.assertEqual(self.one("ca", "# {{cognom|ca|toponímic}}", "Barcelona")[1],
-                         [("Cognom d’origen toponímic.", [])])
+                         [("Cognom d’origen toponímic.", ["cognom"])])
 
     def test_a_form_is_a_form_row(self):
         self.assertEqual(self.one("ar", "# {{مع-ض-م-ذ-غ|سَيَّرَ}}", "يُسَيِّرُ")[0].forms,
@@ -146,6 +146,20 @@ class TemplatesInsideALine(unittest.TestCase):
         pg, _s = self.one("ar", "# نقبها.\n#: {{قرآن|الفجر|9|النص=جَابُوا الصَّخْرَ}}\n#: {{قرآن|الأعراف|57}}", "جَابَ")
         self.assertEqual([x["text"] for x in pg.entries[0]["senses"][0]["examples"]], ["جَابُوا الصَّخْرَ (الفجر: 9)"])
 
+    def test_a_name_is_labelled_and_keeps_the_pages_order(self):
+        _pg, got = self.one("ca", "# [[ciutat|Ciutat]] del món.\n# {{cognom|ca|toponímic}}\n# {{prenom|ca|f}}", "Barcelona")
+        self.assertEqual(got, [("Ciutat del món.", []), ("Cognom d’origen toponímic.", ["cognom"]),
+                               ("Prenom femení.", ["prenom"])])
+
+    def test_the_recipes_rule_wins_over_the_shared_table(self):
+        rx = {"ca": wikiparse.load_recipe("ca.ownwiki.json")}
+        # Catalan's {{e}} links a word with its language, by its recipe; {{m}} is the shared one
+        self.assertEqual(self.one("ca", "# Conjunt de {{e|ca|casa|cases}}.", "mot")[1], [("Conjunt de cases.", [])])
+        self.assertIs(wikiparse.template_rule("m", ["ca", "casa"], rx["ca"]), wikiparse.COMMON["m"])
+        # a recipe that gives a shared name another meaning is obeyed
+        rx["ca"].templates["q"] = {"text": "«{1}»"}
+        self.assertEqual(wikiparse.read_line("# Diu {{q|hola}}.", rx["ca"])[0], "# Diu «hola».")
+
     def test_a_remark_before_a_list_is_no_word_of_it(self):
         pg = page("ca", "cagada", "== {{-ca-}} ==\n=== Nom ===\n# Acció.\n{{-comp-}}\n* {{q|errada}}: [[cagada l'hemus]], [[cagada pastoret]]\n")
         self.assertEqual([(e["word"], e["related"]) for e in pg.entries],
@@ -157,6 +171,7 @@ class TemplatesInsideALine(unittest.TestCase):
         self.assertEqual(self.one("fa", "#پاکی، {{نشناخته}} و {{نشناخته|فا}}.")[1], [("پاکی.", [])])      # items of a list
         # a word of the sentence is gone: the sentence goes, the one before it stays
         self.assertEqual(self.one("fa", "#ذکر نام خدا. رهایی از {{نشناخته}} بزرگ.")[1], [("ذکر نام خدا.", [])])
+        self.assertEqual(self.one("fa", "#رهایی از {{نشناخته}} بزرگ. ذکر نام خدا.")[1], [])        # what follows leans on it
         pg, got = self.one("fa", "#رهایی از {{نشناخته}} و {{نشناخته}}")
         self.assertEqual((got, pg.lines_read["lost_to_an_unknown_template"]), ([], 1))
 

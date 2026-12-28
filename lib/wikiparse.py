@@ -265,7 +265,7 @@ def mend(t, rx):
     parenthesis, a separator with nothing between it and the next.  A HOLE (a template nobody knows) is gone without
     a trace at the head of a sentence (there it is a label), at its end (a note), alone between two separators, and
     with the "and" that joined it to its neighbour; elsewhere a word of the sentence is missing, which word nobody
-    can say, and THAT SENTENCE IS LEFT OUT -- the whole line where it is the only one.  No word is ever put in."""
+    can say, and THAT SENTENCE IS LEFT OUT with what follows it -- the whole line where it is the first.  No word is ever put in."""
     if HOLE in t:
         if rx.and_hole is not None:
             for _ in range(4):
@@ -281,8 +281,10 @@ def mend(t, rx):
                 glued = whole[m.end():m.end() + 1] == "\u200c"
                 if last.casefold() in rx.connectives or glued or not (at_start or (at_end and not re.search(
                         r"\w", after))):
-                    s = ""
+                    s = None
                     break
+            if s is None:
+                break                             # what follows leans on what is gone ("this term ..." of an etymology)
             if re.search(r"\w", s.replace(HOLE, "")):
                 left.append(s)
         t = " ".join(left).replace(HOLE, "")

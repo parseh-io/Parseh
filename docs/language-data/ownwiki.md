@@ -115,7 +115,7 @@ A rule is a string, the words shown in the template's place, or an object:
 | `lang`, `language` | its first argument may be a language's code; it is itself a language's name |
 
 A template nobody knows leaves a mark. At the head or the end of a sentence, or alone in a list, it goes without a trace. Inside
-a sentence a word is missing, and that sentence is left out; the reader never puts a word in. The names are counted in
+a sentence a word is missing, and that sentence is left out with those after it; the reader never puts a word in. The names are counted in
 `unknown_templates` (part 5).
 
 **Idioms, examples, compound verbs**

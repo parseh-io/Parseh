@@ -1146,6 +1146,7 @@ TAGS = {
     # Hindi (hi.wiktionary, the Shabdsagar's abbreviations)
     "पुं॰": "masculine", "स्त्री॰": "feminine", "स॰": "transitive", "अ॰": "intransitive", "पु": "archaic",
     "अपमानजनक": "derogatory", "नवशब्द": "neologism",
+    "cognom": "surname", "prenom": "given-name",
     # kaikki's English words of the other editions
     "figuratively": "figurative", "metaphoric": "figurative", "metaphorically": "figurative",
     "informal": "colloquial", "familiar": "colloquial", "slang": "slang", "dialectal": "dialectal",
