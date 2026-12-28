@@ -99,7 +99,7 @@ The reader's path is measured by the page's own answer (`glossing.read_sentence`
 it does not move with the lookup (0 of 420 differ), so it passes rule (c) trivially. Its absolute count is the
 glossing's, not the lookup's. The door's path decides every row, as it did.
 
-## a0.8.8, first item: the glossing's own (the coordinator's ruling of 12-25, not in a0.8.7)
+## a0.8.9, first item: the glossing's own (the coordinator's ruling of 12-25, not in a0.8.7)
 
 They reach the measured glossing (the 180 and eighteen measured rows), so they are not mended in a0.8.7. They
 belong to the glossing's lemma, part of speech and vote (lib/glossing.py, lib/glossunits.py), not the lookup.

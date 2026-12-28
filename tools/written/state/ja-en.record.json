@@ -162,11 +162,11 @@
   },
   "frontier_heads_above_the_ruler": 891,
   "finished_on_newest_count": false,
-  "note": "Not finished: counted and prepared on 2026-12-25; bands 1 to 3 of Japanese written on 2026-12-25 as a first measure, before the owner's change reached the lane (band 1: 98 kept of 300, share 0.327; bands 1 to 3: 355 entries, share 0.394, 7,221 tokens a kept entry); to be written in a0.8.8, or in a0.8.7 if the tokens allow (the owner, 2026-12-25)."
+  "note": "Not finished: counted and prepared on 2026-12-25; bands 1 to 3 of Japanese written on 2026-12-25 as a first measure, before the owner's change reached the lane (band 1: 98 kept of 300, share 0.327; bands 1 to 3: 355 entries, share 0.394, 7,221 tokens a kept entry); to be written in a0.8.9 (the owner, 2026-12-28; planned for a0.8.8 before)."
  },
  "status": {
   "written": "not all",
-  "line": "counted and prepared on 2026-12-25; bands 1 to 3 of Japanese written on 2026-12-25 as a first measure, before the owner's change reached the lane (band 1: 98 kept of 300, share 0.327; bands 1 to 3: 355 entries, share 0.394, 7,221 tokens a kept entry); to be written in a0.8.8, or in a0.8.7 if the tokens allow (the owner, 2026-12-25)",
+  "line": "counted and prepared on 2026-12-25; bands 1 to 3 of Japanese written on 2026-12-25 as a first measure, before the owner's change reached the lane (band 1: 98 kept of 300, share 0.327; bands 1 to 3: 355 entries, share 0.394, 7,221 tokens a kept entry); to be written in a0.8.9 (the owner, 2026-12-28; planned for a0.8.8 before)",
   "mend_before_band_4": [
    "The commonest verbs and adjectives are in the list (いる, ある, 言う, ない, する, 思う): the gap there is the dictionary's English against a free translation, not a meaning the dictionary lacks; most were thrown as adding nothing. Measure which of them the bilingual dictionary gives in full, and set those aside at the count, by a measured rule and not a list of the words.",
    "The lemma step takes a kana string the word cut left for the kanji word the dictionary files it under (になった → 担う, はあ, にな): a kana-only head may be lemmatised to a kanji headword only where the dictionary says the kana spelling is that word's own reading AND the sentence's English meets that word's sense."

@@ -569,7 +569,7 @@
  ],
  "open": [
   {
-   "cause": "a name read as a common word by the glossing (a0.8.8's first item)",
+   "cause": "a name read as a common word by the glossing (a0.8.9's first item)",
    "example": "Sisi -> sis"
   },
   {
@@ -577,7 +577,7 @@
    "example": "senin (KeNet sen), benim, bizim, onların, kendim, gençler, devletleri'nde, kulesi'ni, gerekeni, fazladan, hepimiz, sence, kazandırdı, şakır"
   }
  ],
- "next": "on by default (complete), the lookup closed for a0.8.7: the read of seed 1232 passes the rule in both paths, and nothing is lost on the 2,000 forms (tools/lookup/lost.py). The open causes are the glossing's (a0.8.8's first item) or the dictionary's data.",
+ "next": "on by default (complete), the lookup closed for a0.8.7: the read of seed 1232 passes the rule in both paths, and nothing is lost on the 2,000 forms (tools/lookup/lost.py). The open causes are the glossing's (a0.8.9's first item) or the dictionary's data.",
  "seeds_used": [
   1225,
   1226,

@@ -559,11 +559,11 @@
  ],
  "open": [
   {
-   "cause": "the glossing's lemma or part of speech on the page (a0.8.8's first item)",
+   "cause": "the glossing's lemma or part of speech on the page (a0.8.9's first item)",
    "example": "media -> mediare, fisica -> fisico, parti -> parto"
   }
  ],
- "next": "on by default (the default, with open causes), the lookup closed for a0.8.7: the read of seed 1232 passes the rule in both paths, and nothing is lost on the 2,000 forms (tools/lookup/lost.py). The open causes are the glossing's (a0.8.8's first item) or the dictionary's data.",
+ "next": "on by default (the default, with open causes), the lookup closed for a0.8.7: the read of seed 1232 passes the rule in both paths, and nothing is lost on the 2,000 forms (tools/lookup/lost.py). The open causes are the glossing's (a0.8.9's first item) or the dictionary's data.",
  "seeds_used": [
   1225,
   1226,

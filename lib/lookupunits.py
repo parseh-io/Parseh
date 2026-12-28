@@ -19,7 +19,7 @@ B. THE UNIT IN THE PANEL.  glossunits.units reads the sentence once (cached here
    - a word whose units lemma is not the panel's first lemma (an elision: «quand’» is quando; هری is not هر) gets
      the units lemma's entry FIRST among its hits, the panel's own after it, none removed -- in the languages of
      LEMMA_FIRST only, each admitted on its own read;
-   - a NAME adds nothing and removes nothing (names in the panel are a0.8.8's); a unit the reader marks unsure
+   - a NAME adds nothing and removes nothing (names in the panel are a0.8.9's); a unit the reader marks unsure
      (`sure: false`), or one whose entry is not in the bilingual dictionary the panel reads, adds nothing;
    - a unit carrying `passive_of` (Persian X شدن read from the X کردن entry) is shown as X شدن with the reader's
      note, the کردن entry's senses under it, never the کردن headword as if it were the word.

@@ -1,8 +1,11 @@
 ## [a0.8.8] - unreleased
 ### Added
 - Heavy work: choose which paired computer does it before pressing; the page says where it runs and where it was made
+- An AI assistant's review of Parseh's glosses: three levels of how much it reads, and on the Dictionary page too
 ### Changed
 - The writing model installs in one press with the program it runs in, from Reading help or Models, without a compiler on most computers
+### Fixed
+- Dictionaries in a language's own words: a sense keeps the words its page writes as templates, and its labels (Rebuild)
 
 ## [a0.8.7] - 2026-12-27
 ### Added

@@ -101,8 +101,8 @@ No translator's quality is measured here.
 | Chinese | 0 | 0 | 0 | — | — | counted and prepared |
 | Catalan | 0 | 0 | 0 | — | — | counted and prepared |
 
-Japanese, Chinese and Catalan are to be written in a0.8.8, or in a0.8.7 if the tokens allow (the
-owner, 2026-12-25). Each of their records says what to do first under `status`.
+Japanese, Chinese and Catalan are to be written in a0.8.9 (the owner, 2026-12-28; planned for
+a0.8.8 before). Each of their records says what to do first under `status`.
 
 ## Enlarging one language
 
@@ -194,7 +194,7 @@ What a0.8.7 measured. The switch ships off for every language:
 
 - **Persian, its own 60 development sentences.** 14 changed. The readers preferred the entries 11 to 3 and 9 to 3, with 2 alike. Their *wrong* fell from 9 to 4 for each reader, but rose in 3 sentences (rows 22, 24 and 49), so the bar is not met.
 - **Arabic, its own 60 development sentences.** 2 changed (في الغالب "mostly", إنتاج ضخم "mass production"). Both readers preferred the entries in both, and *wrong* fell from 2 to 0 for each. On the Arabic prose row, 0 meaning lines and 1 vocabulary entry changed in 1,181 chunks.
-- **The finding.** An entry acts today only where no source gave any English (trust 8). So it cannot correct the misfit it was written for, where a source gave a wrong English. This is the first thing a0.8.8 must change before the switch is measured again.
+- **The finding.** An entry acts today only where no source gave any English (trust 8). So it cannot correct the misfit it was written for, where a source gave a wrong English. This is the first thing a0.8.9 must change before the switch is measured again.
 
 ## Where they are shown
 

@@ -44,11 +44,11 @@
   },
   "frontier_heads_above_the_ruler": 2003,
   "finished_on_newest_count": false,
-  "note": "Not finished: counted and prepared on 2026-12-25; to be written in a0.8.8, or in a0.8.7 if the tokens allow (the owner, 2026-12-25)."
+  "note": "Not finished: counted and prepared on 2026-12-25; to be written in a0.8.9 (the owner, 2026-12-28; planned for a0.8.8 before)."
  },
  "status": {
   "written": "none",
-  "line": "counted and prepared on 2026-12-25; to be written in a0.8.8, or in a0.8.7 if the tokens allow (the owner, 2026-12-25)",
+  "line": "counted and prepared on 2026-12-25; to be written in a0.8.9 (the owner, 2026-12-28; planned for a0.8.8 before)",
   "expected": "see tools/written/stops.py ca"
  },
  "counts": [

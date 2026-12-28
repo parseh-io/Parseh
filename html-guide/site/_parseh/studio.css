@@ -1315,6 +1315,7 @@ body.links-open :is(.pz,.modal-overlay) .linkspane{transform: none; visibility: 
 :is(.pz,.modal-overlay) .editor-livebar:not([hidden]) + .split{height: calc(100vh - 3.05rem);}
 :is(.pz,.modal-overlay) .split.own-tab{grid-template-rows: minmax(0, 1fr);}
 }
+:is(.pz,.modal-overlay) #build-where:empty{display:none}
 body[data-live="1"] :is(.pz,.modal-overlay) #btn-build,body[data-live="1"] :is(.pz,.modal-overlay) #build-where,body[data-live="1"] :is(.pz,.modal-overlay) #pdf-options,body[data-live="1"] :is(.pz,.modal-overlay) #btn-pdf-toggle,body[data-live="1"] :is(.pz,.modal-overlay) #btn-add-all,body[data-live="1"] :is(.pz,.modal-overlay) .metabar,body[data-live="1"] :is(.pz,.modal-overlay) .topbar-actions > .dropdown,body[data-live="1"] :is(.pz,.modal-overlay) .topbar-actions > a.btn[href$="/edit"],body[data-live="1"] :is(.pz,.modal-overlay) #btn-backlinks,body[data-live="1"] :is(.pz,.modal-overlay) #btn-stop{display: none;}
 :is(.pz,.modal-overlay) .preview-scroll .sheet{margin: 1rem auto 3rem;}
 :is(.pz,.modal-overlay) .insert-group{display: inline-flex; flex-wrap: wrap; gap: .15rem; margin-right: .3rem;}
