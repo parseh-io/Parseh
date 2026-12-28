@@ -99,7 +99,7 @@ class Arabic(Own):
                          ("يتعدى بعلى", ["لازم", "intransitive"], ["سَخِطَ", "حَنِقَ"], ["رَضِيَ"]))
         e = owndict.entries("ar", "خطار")
         self.assertEqual([x["definition"] for x in e[0]["senses"]],
-                         ["بمعنى الذي يأتي بعد غيبة.", "في عراقية: بمعنى الزُوَّار والضُيُوف."])
+                         ["بمعنى الذي يأتي بعد غيبة.", "في اللهجة العراقية: بمعنى الزُوَّار والضُيُوف."])
         c = sqlite3.connect(owndict.path_for("ar.wiktionary"))
         self.assertIn(("خُطَّار", "خَاطِر"), c.execute("SELECT form, lemma FROM form").fetchall())
 

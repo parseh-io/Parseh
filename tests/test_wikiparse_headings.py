@@ -67,6 +67,107 @@ class TheWordsOwnHeading(unittest.TestCase):
                          [("noun", ["سرزمین."])])
 
 
+def page(code, title, text):
+    return wikiparse.parse_page(title, text, wikiparse.load_recipe("%s.ownwiki.json" % code))
+
+
+SALAM = """==فارسی==
+===[[file:Nuvola apps bookcase2.png|40px]]  اسم===
+#{{sense|احوال‌پرسی}} واژه‌ای که بر زبان آورده می‌شود. {{l|fa|تحیت}} و {{l|fa|درود}}، {{l|fa|حبیب}}.
+#{{sense|فقه}} سه {{l|fa|جمله}}‌ای که با سلام آغاز می‌شود.
+#{{sense|قدیمی}} {{l|fa|پاکی}} {{l|fa|رهایی}} از {{l|fa|عیب}} و {{l|fa|آفت}}
+====متضاد====
+* {{l|fa|خدانگهدار}}، {{l|fa|خداحافظ}}، {{l|fa|بدرود}}
+====واژه‌های مشتق‌شده====
+* {{l|fa|سلام کردن}}: (مصدر لازم) {{l|fa|درود گفتن}} به کسی؛ {{l|fa|سلام‌علیک}}.
+*{{انگلیسی}}: [[hello]]
+* ترکی: {{l|tr|selam}}
+"""
+
+
+class TemplatesInsideALine(unittest.TestCase):
+    """a0.8.8: the owner's screenshot of سلام, whose sense ended in «و ، .»."""
+
+    def test_salam_is_whole(self):
+        es = page("fa", "سلام", SALAM).entries
+        self.assertEqual([(s["gloss"], s["labels"]) for s in es[0]["senses"]], [
+            ("واژه‌ای که بر زبان آورده می‌شود. تحیت و درود، حبیب.", ["احوال‌پرسی"]),
+            ("سه جمله‌ای که با سلام آغاز می‌شود.", ["فقه"]),
+            ("پاکی رهایی از عیب و آفت", ["قدیمی"])])
+        self.assertEqual(es[0]["senses"][0]["ant"], ["خدانگهدار", "خداحافظ", "بدرود"])
+        self.assertIn(("compound-verb", "سلام کردن"), es[0]["related"])
+        # the translations are no words of Persian's list
+        self.assertFalse({"hello", "selam"} & {w for _k, w in es[0]["related"]})
+        self.assertEqual([(e["word"], e["kind"], e["senses"][0]["gloss"]) for e in es[1:]],
+                         [("سلام کردن", "compound-verb", "(مصدر لازم) درود گفتن به کسی؛ سلام‌علیک.")])
+
+    def one(self, code, line, title="چیز"):
+        head = {"fa": "==فارسی==\n===اسم===\n", "ar": "== {{اللغة|عربية}} ==\n=== المعاني ===\n",
+                "ca": "== {{-ca-}} ==\n=== Nom ===\n", "hi": "== हिन्दी ==\n=== संज्ञा ===\n"}[code]
+        pg = page(code, title, head + line + "\n")
+        return pg, [(s["gloss"], s["labels"]) for e in pg.entries for s in e["senses"]]
+
+    def test_labels(self):
+        self.assertEqual(self.one("fa", "#{{قدیم}}: ذکر نام.")[1], [("ذکر نام.", ["قدیم"])])
+        self.assertEqual(self.one("hi", "# {{विषय|hi|गणित}} [[चौकोर]]", "वर्ग")[1], [("चौकोर", ["गणित"])])
+        self.assertEqual(self.one("ca", "# {{marca|ca|antic}} Cosa.", "cosa vella")[1], [("Cosa.", ["antic"])])
+
+    def test_a_template_that_is_a_word_of_the_sentence(self):
+        self.assertEqual(self.one("ar", "# في {{لهجة خليجية}} و{{لهجة عراقية|بصراوية}}: [[ربان]].", "سردال")[1][0][0],
+                         "في اللهجة الخليجية واللهجة العراقية (بصراوية): ربان.")
+        self.assertEqual(self.one("ca", "# {{cognom|ca|toponímic}}", "Barcelona")[1],
+                         [("Cognom d’origen toponímic.", [])])
+
+    def test_a_form_is_a_form_row(self):
+        self.assertEqual(self.one("ar", "# {{مع-ض-م-ذ-غ|سَيَّرَ}}", "يُسَيِّرُ")[0].forms,
+                         [("يُسَيِّرُ", "سَيَّرَ", ["verb-form"])])
+        self.assertEqual(self.one("ca", "# {{forma-|diminutiva|ca|plana}}", "planeta")[0].forms,
+                         [("planeta", "plana", ["diminutive"])])
+        # an English word under the Persian heading by mistake is no form of a Persian one
+        self.assertEqual(self.one("fa", "# {{گذشته|abandon}}", "abandoned")[0].forms, [])
+
+    def test_a_quotation_and_the_synonyms_of_a_sense(self):
+        pg, _s = self.one("ca", "# Paraula.\n#: {{ex-cit|ca|El '''mot''' just.|ref=Brossa, 1978}}", "mot")
+        self.assertEqual(pg.entries[0]["senses"][0]["examples"], [{"text": "El mot just.", "ref": "Brossa, 1978"}])
+        pg, _s = self.one("hi", "# दिन का अंत\n#: {{syn|hi|शाम|संध्या}}", "साँझ")
+        self.assertEqual(pg.entries[0]["senses"][0]["syn"], ["शाम", "संध्या"])
+
+    def test_a_form_with_a_remark_keeps_both(self):
+        pg, got = self.one("ca", "# {{forma-a|ca|marrà}} {{q|mascle d'ovella}}", "mardà")
+        self.assertEqual((pg.forms, got), ([("mardà", "marrà", ["form"])], [("(mascle d'ovella)", [])]))
+
+    def test_a_line_that_is_only_grammar_goes_and_its_synonyms_stay(self):
+        pg, _s = self.one("ar", "# {{مبالغة|حَمّ}}.\n# القرب والود.\n# غضب:\n=== مرادفات ===\n* [[قَرِيْب]]", "حَمِيْم")
+        e = pg.entries[0]
+        wikiparse._clean_glosses(e, wikiparse.load_recipe("ar.ownwiki.json"), {})
+        self.assertEqual([(s["gloss"], s.get("syn")) for s in e["senses"]], [("القرب والود.", ["قَرِيْب"]), ("غضب:", None)])
+
+    def test_a_verse_is_an_example_and_its_place_alone_is_not(self):
+        pg, _s = self.one("ar", "# نقبها.\n#: {{قرآن|الفجر|9|النص=جَابُوا الصَّخْرَ}}\n#: {{قرآن|الأعراف|57}}", "جَابَ")
+        self.assertEqual([x["text"] for x in pg.entries[0]["senses"][0]["examples"]], ["جَابُوا الصَّخْرَ (الفجر: 9)"])
+
+    def test_a_remark_before_a_list_is_no_word_of_it(self):
+        pg = page("ca", "cagada", "== {{-ca-}} ==\n=== Nom ===\n# Acció.\n{{-comp-}}\n* {{q|errada}}: [[cagada l'hemus]], [[cagada pastoret]]\n")
+        self.assertEqual([(e["word"], e["related"]) for e in pg.entries],
+                         [("cagada", [("idiom", "cagada l'hemus"), ("idiom", "cagada pastoret")])])
+
+    def test_a_template_nobody_knows(self):
+        pg, got = self.one("fa", "#{{نشناخته}}: ذکر نام.")
+        self.assertEqual((got, pg.unknown_templates), ([("ذکر نام.", [])], ["نشناخته"]))      # at the head: a label
+        self.assertEqual(self.one("fa", "#پاکی، {{نشناخته}} و {{نشناخته|فا}}.")[1], [("پاکی.", [])])      # items of a list
+        # a word of the sentence is gone: the sentence goes, the one before it stays
+        self.assertEqual(self.one("fa", "#ذکر نام خدا. رهایی از {{نشناخته}} بزرگ.")[1], [("ذکر نام خدا.", [])])
+        pg, got = self.one("fa", "#رهایی از {{نشناخته}} و {{نشناخته}}")
+        self.assertEqual((got, pg.lines_read["lost_to_an_unknown_template"]), ([], 1))
+
+    def test_a_reference_goes_without_a_trace(self):
+        self.assertEqual(self.one("ar", "# كلُّ رائحة ({{مرجع:العين}}).<ref>{{استشهاد ويب|عنوان=س}}</ref>", "بُخَار")[1],
+                         [("كلُّ رائحة.", [])])
+
+    def test_a_line_with_no_template_is_read_as_it_was(self):
+        self.assertEqual(self.one("fa", "#پاکی ، رهایی ( ) از عیب")[1], [("پاکی ، رهایی ( ) از عیب", [])])
+
+
 class TheEditionsHeadings(unittest.TestCase):
     def test_persian(self):
         self.assertEqual(senses("fa", "پیهودن", "==فارسی==\n===کارواژه===\n# باطل کردن، لغو کردن.\n"),

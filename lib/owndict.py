@@ -73,8 +73,9 @@ import languages                                               # noqa: E402
 OWN_RULES = 2
 # A FORMAT'S OWN RULES, above OWN_RULES: an edition's dump read by lib/wikiparse.py is 3 since the parser takes the
 # definitions it dropped (the audit of 12-25: a heading that is the page's word, the editions' own headings, a
-# definition under the pronunciation, a numbered line in a pasted dictionary's section); a kaikki file is not reread
-FORMAT_RULES = {"wikimedia-dump": 3}
+# definition under the pronunciation, a numbered line in a pasted dictionary's section), and 4 since it reads the
+# templates inside a line (a0.8.8: سلام's sense ended in "و ، ."); a kaikki file is not reread
+FORMAT_RULES = {"wikimedia-dump": 4}
 
 
 def rules_for(fmt):
@@ -1135,12 +1136,16 @@ TAGS = {
     "کنایه": "figurative", "مجاز": "figurative", "مجازی": "figurative", "استعاره": "figurative",
     "قدیم": "archaic", "قدیمی": "archaic", "کهن": "archaic", "کهن‌واژه": "archaic", "منسوخ": "obsolete",
     "ادبی": "literary", "شاعرانه": "poetic", "طنز": "humorous", "رکیک": "vulgar", "زشت": "vulgar",
-    "گویشی": "dialectal", "لهجه": "dialectal", "نادر": "rare", "کم‌کاربرد": "rare", "رسمی": "formal",
+    "گویشی": "dialectal", "لهجه": "dialectal", "اصفهانی": "dialectal", "مشهدی": "dialectal", "بوشهری": "dialectal",
+    "کازرونی": "dialectal", "همدانی": "dialectal", "سبزواری": "dialectal", "قزوینی": "dialectal",
+    "شاهرودی": "dialectal", "یزدی": "dialectal", "تهرانی": "dialectal", "هراتی": "dialectal", "قهرودی": "dialectal",
+    "غیررسمی": "colloquial", "توهین‌آمیز": "derogatory", "دشنام": "vulgar", "نادر": "rare", "کم‌کاربرد": "rare", "رسمی": "formal",
     # Arabic (ar.wiktionary)
     "متعد": "transitive", "لازم": "intransitive", "قديم": "archaic", "كناية": "figurative", "عامية": "colloquial",
-    "مهجور": "obsolete",
+    "مهجور": "obsolete", "مهين": "derogatory", "بذيء": "vulgar",
     # Hindi (hi.wiktionary, the Shabdsagar's abbreviations)
     "पुं॰": "masculine", "स्त्री॰": "feminine", "स॰": "transitive", "अ॰": "intransitive", "पु": "archaic",
+    "अपमानजनक": "derogatory", "नवशब्द": "neologism",
     # kaikki's English words of the other editions
     "figuratively": "figurative", "metaphoric": "figurative", "metaphorically": "figurative",
     "informal": "colloquial", "familiar": "colloquial", "slang": "slang", "dialectal": "dialectal",
@@ -1284,10 +1289,10 @@ _RANK_OLD = {
     "archaic", "obsolete", "outdated", "dated", "historical", "historic", "literary", "classical", "classical-chinese",
     "poetic", "archaism", "ancient", "uso letterario", "letterario", "antico", "arcaico", "obsoleto", "veraltet",
     "veraltend", "gehoben", "anticuado", "desusado", "antic", "arcaic", "arcaisme", "obsolet", "desusat", "històric",
-    "literari", "eskimiş", "eski", "قدیم", "قدیمی", "کهن", "منسوخ", "ادبی", "شعر", "قديم", "مهجور", "古語", "文語",
+    "literari", "eskimiş", "eski", "قدیم", "قدیمی", "کهن", "منسوخ", "ادبی", "شعر", "شاعرانه", "قديم", "مهجور", "古語", "文語",
     "古風", "文言", "在標準漢語中已棄用", "僅見於歷史詞典", "古", "書面語"}
 _RANK_RARE = {"rare", "rarely", "uncommon", "nonce-word", "très rare", "extrêmement rare", "raro", "selten",
-              "poco usado", "rar", "nadir", "کمیاب", "نادر", "稀", "罕用"}
+              "poco usado", "rar", "nadir", "کمیاب", "کم‌کاربرد", "نادر", "稀", "罕用"}
 _RANK_DIALECT = {
     "dialectal", "dialect", "regional", "régionalisme", "dialetto", "dialettale", "toscano", "regionalismo",
     # Spanish, German, French, Italian, Turkish: a country's or a region's word
@@ -1306,7 +1311,8 @@ _RANK_DIALECT = {
     "香港", "澳門", "馬來西亞", "區域用語",
     # Arabic's, Persian's
     "عراقية", "مصرية", "شامية", "خليجية", "مغربية", "تونسية", "جزائرية", "سودانية", "يمنية", "عامية",
-    "گویش", "محلی"}
+    "گویش", "محلی", "اصفهانی", "مشهدی", "بوشهری", "کازرونی", "همدانی", "سبزواری", "قزوینی", "شاهرودی", "یزدی",
+    "تهرانی", "هراتی", "قهرودی", "پشتو", "بهاری"}
 _RANK_PLAIN = {
     "figuratively", "figurative", "figurat", "figuradament", "metaphoric", "metonymically", "broadly", "especially",
     "especialment", "per extensió", "per antonomasia", "延伸", "literally", "analogy", "ellipsis", "idiomatic",
@@ -1322,7 +1328,8 @@ _RANK_PLAIN = {
     "indicative", "usually", "general", "auch", "sonst", "meist singular", "plural selten", "hilfsverb haben",
     "valor ordinal", "ordinal", "cardinal", "i", "_", "mandarin", "flowery", "internet", "grammar",
     "کنایه", "مجاز", "گفتگو", "عامیانه", "گفتاری", "محاوره", "جمع", "دستور زبان",
-    "متعد", "لازم", "حديث", "مجاز", "كناية", "مذكر", "مؤنث", "لا مفرد"}
+    "غیررسمی", "غیرمؤدبانه", "توهین‌آمیز", "دشنام", "احترام‌آمیز", "طنز", "احوال‌پرسی",
+    "متعد", "لازم", "حديث", "مجاز", "كناية", "مذكر", "مؤنث", "لا مفرد", "لا يثنى ولا يجمع", "مهين", "بذيء", "ضدان", "علمي"}
 
 
 def _label_rank(label):

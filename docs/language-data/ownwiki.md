@@ -79,7 +79,11 @@ Most values are regular expressions. Those for headings are matched after icons,
 | `labels` | the labels that count without a colon after them |
 | `field` | the line above a definition that names its field (fa) |
 | `figurative`, `figurative_label` | the words that open a figurative sense, and the label it then gets (fa) |
-| `templates` | what a template inside a line says. Of each: `label`, `labels_from`, `form`, `pos`, `see`, `text`, `arg` (ar ca) |
+| `templates` | what a template inside a line says; see "A template inside a line" below (all four) |
+| `label_templates` | templates whose name is the sense's label: `{{قدیم}}` (fa hi) |
+| `template_patterns` | a list of [pattern, rule] for families of names, such as Arabic's `مع-ض-م-ذ-غ` (ar) |
+| `templates_out` | names that are no word of a definition: references, boxes, colour swatches (all four) |
+| `connectives` | `and`: the words that join two of a kind; `words`: those that need what follows them. A sentence that loses a word beside one of them is left out (all four) |
 | `gloss_strip`, `gloss_drop` | what is taken out of every definition; what is then no definition at all (hi; the second also fa) |
 | `not_a_sense` | a numbered line that is an essay on the word's origin (fa) |
 | `synonym_lines` | a bare line of links is a definition by synonyms, where the entry has no other (fa) |
@@ -88,6 +92,31 @@ Most values are regular expressions. Those for headings are matched after icons,
 | `list_seps` | what stands between the words of a list |
 | `gov` | what a verb governs, as the definition says it (ar) |
 | `prose_definitions`, `prose_not_a_sense` | the first sentence of a page in prose is its definition, and what is not one. **Off** (ar) |
+
+**A template inside a line** (a0.8.8). `{{l|fa|درود}}` is the word درود, so a template is never dropped silently. The reader
+asks, in this order, the recipe's own keys above and then a table of the names every edition borrowed from the English
+Wiktionary (`COMMON` in `lib/wikiparse.py`: `l`, `m`, `w`, `lb`, `sense`, `q`, `gloss`, `ux`, `syn` and their like). Write in
+the recipe only what is the edition's own, and read each template's own page in the dump first: its name does not say what it
+shows.
+
+A rule is a string, the words shown in the template's place, or an object:
+
+| key | what it says |
+|---|---|
+| `text` | the words shown. `{1}` is the first argument, `{ref}` a named one, `{2|1}` the first of the two that is written, `{*}` all of them, `{PAGENAME}` the page. A part in `[ ]` is shown only if every argument it names is written |
+| `bare`, `by_args` | other words when it has no argument, or a given number of them |
+| `link` | it is a link to a word: `{{e|ca|word|shown}}` |
+| `label`, `labels_from` | the sense gets this label, or its arguments from that one on |
+| `aside` | a label at the head of a definition, a remark in brackets elsewhere, nothing in a list of words |
+| `form`, `arg` | the page's word is a form of the word in argument `arg` (1 if not said); the tags of the form |
+| `pos`, `see`, `list` | a part of speech; a related word; the synonyms or antonyms of the sense above |
+| `example`, `ref`, `trans` | an example of the sense; an example's source and translation |
+| `map` | an argument written as a code, and what each code means |
+| `lang`, `language` | its first argument may be a language's code; it is itself a language's name |
+
+A template nobody knows leaves a mark. At the head or the end of a sentence, or alone in a list, it goes without a trace. Inside
+a sentence a word is missing, and that sentence is left out; the reader never puts a word in. The names are counted in
+`unknown_templates` (part 5).
 
 **Idioms, examples, compound verbs**
 
@@ -194,7 +223,7 @@ expect to change code.
 ## 5. Enlarging one language's file
 
 **What is missing.** A built dictionary keeps its own account under `yield` in its table `meta`: how many pages were understood and how many not, the 25
-commonest headings the recipe does not know, and 40 pages chosen at random that gave nothing. Begin with the headings. Then open those 40 pages
+commonest headings the recipe does not know, the 25 commonest templates it does not know, and 40 pages chosen at random that gave nothing. Begin with the headings. Then open those 40 pages
 and sort them: a translation only, prose, a heading misspelt, a definition in an odd place.
 
 **The bar.**
