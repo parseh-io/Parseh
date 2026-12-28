@@ -191,7 +191,8 @@ async function remove() {
     if (await page.$('[data-wm-state="installed"]')) {
       const file = JSON.parse(await Deno.readTextFile(KEEP + '/glossmodel/writing.json')).path;
       await page.click('#wm-ask');
-      has(await text(page, '[data-wm]'), 'Remove it?', 'the writing model\'s Remove asks first');
+      await page.waitForSelector('#wm-remove');
+      has(await text(page, '[data-wm]'), 'Remove the model?', 'the writing model\'s Remove asks first');
       await page.click('#wm-remove');
       await until(async () => !(await page.$('[data-wm-state="installed"]')), 'the writing model is gone from the page', {ms: 30000});
       let there = true;
