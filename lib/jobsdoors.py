@@ -746,6 +746,18 @@ def handle(h, method, path):
         args = {k: _q(h, k) for k in ("lang", "model", "what") if _q(h, k)}
         return h.send_json({"ok": True, "partners": who(_q(h, "kind"), args), "now": time.time(),
                             "review": bool(prefs().get("review"))})
+    if path == "/__jobs/where":
+        # WHERE A HEAVY JOB RUNS (a0.8.8, lib/jobplace.py): the choices for one kind, drawn by lib/jobs.js before the press
+        if method != "POST":
+            return h._method_not_allowed()
+        body = _body(h) or {}
+        import jobplace
+        import network
+        try:
+            got = jobplace.places(str(body.get("kind") or ""), body.get("args"), h._where() != network.SELF)
+        except ValueError as e:
+            return h.send_json({"ok": False, "error": str(e)}, 400)
+        return h.send_json(dict(got, ok=True))
     if path == "/__jobs/latest" and method == "GET":
         kind, unit, folder = unit_of_page(_q(h, "page"))
         job = sj.latest_for(_q(h, "kind"), unit) if unit else None

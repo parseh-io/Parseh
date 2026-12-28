@@ -408,6 +408,29 @@ def read_record(where):
     return {"v": RECORD_V}
 
 
+_MADE_ON = {}           # record path -> (its time and size, the ids): the page asks once a second while a job runs
+
+
+def made_on(where):
+    """On which of the person's computers what Parseh glossed here was made, in words ("" with one computer, or for
+    what was glossed before a0.8.8)."""
+    import jobplace
+    p = _record_path(where)
+    try:
+        st = os.stat(p)
+        key = (st.st_mtime_ns, st.st_size)
+    except OSError:
+        return ""
+    if (_MADE_ON.get(p) or (None,))[0] != key:
+        doc, ids = read_record(where), {}
+        for side in ("chapters", "captions"):
+            for o in (doc.get(side) or {}).values():
+                if isinstance(o, dict) and o.get("on"):
+                    ids[o["on"]] = ids.get(o["on"], 0) + 1
+        _MADE_ON[p] = (key, sorted(ids, key=lambda i: -ids[i]))
+    return jobplace.on_said(_MADE_ON[p][1])
+
+
 # A WORD AS glossing.json KEEPS IT: what the engine CHOSE, and nothing that is read anew (the coordinator and core,
 # 12-25; before it, 30bf52da's looser cut).  Kept: the lemma, part of speech, span and sound; the equivalent chosen;
 # the sense by WHERE it is (its source, and core 0553492c's entry and line; until a sense carries them, its
@@ -515,9 +538,13 @@ def note_landing(surface, where, written, by, level=None, glossed=None, rules=No
         if by == "parseh":
             o["level"] = list(level or [])
             o["rules"] = rules if rules is not None else 1
+            import jobplace
+            o["on"] = jobplace.mine()           # which of the person's computers glossed it: its id, never its name
+            if not o["on"]:
+                o.pop("on")
         else:
-            o.pop("level", None)
-            o.pop("rules", None)
+            for k in ("level", "rules", "on"):
+                o.pop(k, None)
         addr = "%s#%s" % (key, j)
         u = by_key.get(str(key))
         c = None

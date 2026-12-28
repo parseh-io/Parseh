@@ -691,6 +691,21 @@ def _text_bytes(rel, raw):
     return raw
 
 
+def _no_computers(raw):
+    """glossing.json without which of the person's computers glossed each part (`on`, an install's id; a0.8.8): that
+    is theirs, and a bundle may go to anyone.  The bytes untouched where it names none, or cannot be read."""
+    try:
+        doc = json.loads(raw.decode("utf-8"))
+    except ValueError:
+        return raw
+    had = False
+    for side in ("chapters", "captions"):
+        for o in ((doc.get(side) if isinstance(doc, dict) else None) or {}).values():
+            if isinstance(o, dict) and o.pop("on", None) is not None:
+                had = True
+    return json.dumps(doc, ensure_ascii=False, separators=(",", ":"), sort_keys=True).encode("utf-8") if had else raw
+
+
 def _cleaned(rel, raw):
     """_text_bytes, with a refusal in place of a traceback for a file that
     cannot be read as what it claims to be."""
@@ -926,6 +941,10 @@ def _pack(kind, directory, name, language, gloss, mode, shaped, to=None):
             if _is_media(rel) or _is_original(rel):
                 z.write(src, arc, compress_type=zipfile.ZIP_STORED)
                 continue
+            if rel == GLOSSING:
+                with open(src, "rb") as f:
+                    z.writestr(arc, _no_computers(f.read()))
+                continue
             if not clean:
                 z.write(src, arc)
                 continue
@@ -1143,6 +1162,8 @@ def _deflated(path, rel, clean):
             except BundleError:
                 pass            # the pack will refuse it; the file is what it is
             n = _deflate_len([raw])
+        elif rel == GLOSSING:
+            n = _deflate_len([_no_computers(f.read())])
         else:
             n = _deflate_len(iter(lambda: f.read(1 << 20), b""))
     if len(_DEFLATED) >= _DEFLATED_MAX:

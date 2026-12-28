@@ -916,6 +916,7 @@ def store_gloss(code, to, e):
     chunk's doubt record (texts._record_of) -- "translator" among the levels does not say it: the old word-by-word
     line has it too.  A gloss not `measured` is never shown as the full gloss, and Gloss again is offered where this
     install now runs the line."""
+    import jobplace
     import texts
     gl, tr = {}, {}
     names = {}
@@ -942,7 +943,8 @@ def store_gloss(code, to, e):
                 if joint[lang]:
                     better.append("both translators, installed since it was glossed")
             gl[s["hash"]] = {"chunks": [ch for r in recs for ch in r["chunks"]], "by": recs[0].get("by") or "parseh",
-                             "made": made[0], "alone": alone, "measured": measured, "better": better}
+                             "made": made[0], "on": jobplace.on_said([m.get("on") for m in made if isinstance(m, dict)]),
+                             "alone": alone, "measured": measured, "better": better}
         if recs and all(r and (r.get("translation") or {}).get("text") for r in recs):
             pid = recs[0]["translation"].get("by") or ""
             if pid not in names:
@@ -1003,6 +1005,14 @@ def gloss(code, eid, to, keys=None, h=None, body=None, again=False, cites=False)
         if h is None:
             raise DoorError("Parseh glosses on a computer: send it to a paired computer.", 409)
         return ("lend", lend, "Parseh glosses on a computer: send these sentences to a paired computer.")
+    if sentences and h is not None:
+        # WHERE IT RUNS IS THE PERSON'S (a0.8.8, lib/jobplace.py): here, or a paired computer, never decided here
+        import jobplace
+        what, why = jobplace.decide("gloss", lend, body if isinstance(body, dict) else {})
+        if what == "refused":
+            raise DoorError(why, 409)
+        if what != "here":
+            return ("lend", lend, why)
     if sentences:
         try:
             out["task"] = texts.gloss_sentences(lang, to, sentences, _source(eid), None, again=bool(again))

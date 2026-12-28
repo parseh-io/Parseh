@@ -498,6 +498,7 @@ a.wbtn{display:inline-block;text-decoration:none;color:var(--accent-fg)}
   </div>
   <span class="fieldnote whysmall" id="mkwhy"></span>
   <span class="fieldnote ownsay" id="mkownsay" hidden></span>
+  <div id="mkownwhere" hidden></div>
   <span class="fieldnote" id="mkpartsay">Made with nothing glossed, a part of it can be glossed by Parseh later:
     in the reader, <b>gloss a stretch</b>, then the chapters or paragraphs.</span>
   <div id="eresult" aria-live="polite" hidden></div>
@@ -594,6 +595,7 @@ a.wbtn{display:inline-block;text-decoration:none;color:var(--accent-fg)}
   </div>
   <span class="fieldnote whysmall" id="addwhy"></span>
   <span class="fieldnote ownsay" id="addownsay" hidden></span>
+  <div id="addownwhere" hidden></div>
   <div id="addresult" aria-live="polite" hidden></div>
   <button type="button" class="hbtn" aria-expanded="false" aria-controls="how-add">how this works</button>
   <div class="hbox" id="how-add" hidden>
@@ -1091,13 +1093,13 @@ a.wbtn{display:inline-block;text-decoration:none;color:var(--accent-fg)}
     if (typeof OWN === 'undefined' || !OWN) return;               // before the line that sets it up
     var make = OWN.make || OWN.makeSends, add = OWN.add || OWN.addSends;
     $('mkown').disabled = $('mkpart').disabled = !!why || !make;
-    $('mkown').textContent = !OWN.make && OWN.makeSends ? 'Make it, and send it to a computer to gloss…' : 'Make it, and have Parseh gloss it';
+    $('mkown').textContent = 'Make it, and ' + ownWay(MKWHERE);
     $('mkown').title = why || (make ? '' : 'nothing installed for this language lets Parseh gloss it');
     if (why || !make) $('mkpart').title = $('mkown').title;
     else $('mkpart').title = 'make the draft, then pick in the reader the chapters or paragraphs Parseh glosses';
     if ($('addown')) {
       $('addown').disabled = !!awhy || !add;
-      $('addown').textContent = !OWN.add && OWN.addSends ? 'Add it, and send it to a computer to gloss…' : 'Add it, and have Parseh gloss it';
+      $('addown').textContent = 'Add it, and ' + ownWay(ADDWHERE);
       $('addown').title = awhy || (add ? '' : 'nothing installed for this book\'s language lets Parseh gloss it');
     }
   }
@@ -1108,8 +1110,15 @@ a.wbtn{display:inline-block;text-decoration:none;color:var(--accent-fg)}
      (lib/jobs.js asks which, once the text is in), as the reader's own sheet does.
      A device in app mode runs none of it, and is never shown the button. */
   var OWN = {make: false, add: false, makeSends: false, addSends: false, asked: {}};
-  function ownLine(el, inst, sends) {
-    el.textContent = (inst.say || '') + ' ' + (sends ? 'It can be sent to a computer of yours that has it. ' : '');
+  // WHERE IT RUNS (a0.8.8, lib/jobs.js): chosen under each button, before the press
+  var MKWHERE = null, ADDWHERE = null;
+  function ownWay(w) {
+    var p = w && w.place(), a = w && w.answer();
+    return !p || (p === 'here' && !(a && (a.computers || []).length)) ? 'have Parseh gloss it' : 'gloss it on ' + w.name();
+  }
+  function ownPair() { return {surface: 'book', code: val('lang'), gloss: val('gloss'), variety: val('variety') || null}; }
+  function ownLine(el, inst) {
+    el.textContent = (inst.say || '') + ' ';
     (inst.more || []).forEach(function (m, i) {
       el.appendChild(document.createTextNode(i ? (i === inst.more.length - 1 ? ' and ' : ', ') : 'More is in Settings \u2192 '));
       var a = document.createElement('a'); a.href = m.href; a.target = '_blank'; a.rel = 'noopener';
@@ -1126,18 +1135,22 @@ a.wbtn{display:inline-block;text-decoration:none;color:var(--accent-fg)}
       .then(function (j) {
         var inst = (j && j.installed) || {};
         if (OWN.asked.make !== q) return;
-        $('mkown').hidden = $('mkownsay').hidden = $('mkpart').hidden = $('mkpartsay').hidden = !!inst.device;
+        $('mkown').hidden = $('mkownsay').hidden = $('mkpart').hidden = $('mkpartsay').hidden = $('mkownwhere').hidden = !!inst.device;
         OWN.make = !!inst.can;
-        OWN.makeSends = !inst.can && !!(inst.sends || []).length;
-        ownLine($('mkownsay'), inst, OWN.makeSends);
+        OWN.makeSends = !!(inst.sends || []).length;
+        ownLine($('mkownsay'), inst);
+        if (!inst.device) {
+          if (MKWHERE) MKWHERE.refresh();
+          else MKWHERE = Parseh.where($('mkownwhere'), {kind: 'gloss', args: ownPair, onchange: gate});
+        }
         gate();
       }, function () { OWN.asked.make = ''; });
   }
   function ownAdd() {
     var into = val('addinto'), show = !!into && !byAgent();
     if (!$('addown')) return;
-    if (!show) { $('addown').hidden = $('addownsay').hidden = true; return; }
-    if (OWN.asked.add === into) { $('addown').hidden = $('addownsay').hidden = !!OWN.device; return; }
+    if (!show) { $('addown').hidden = $('addownsay').hidden = $('addownwhere').hidden = true; return; }
+    if (OWN.asked.add === into) { $('addown').hidden = $('addownsay').hidden = $('addownwhere').hidden = !!OWN.device; return; }
     OWN.asked.add = into;
     fetch(into + '/reader/__glossjob/state', {method: 'POST', headers: {'Content-Type': 'application/json'}, body: '{}'})
       .then(function (r) { return r.json(); })
@@ -1145,16 +1158,22 @@ a.wbtn{display:inline-block;text-decoration:none;color:var(--accent-fg)}
         if (OWN.asked.add !== into) return;
         var inst = (j && j.installed) || {device: true};
         OWN.device = !(j && j.ok);
-        $('addown').hidden = $('addownsay').hidden = OWN.device || byAgent();
+        $('addown').hidden = $('addownsay').hidden = $('addownwhere').hidden = OWN.device || byAgent();
         OWN.add = !!inst.can;
-        OWN.addSends = !inst.can && !!(j && j.sends);
-        ownLine($('addownsay'), inst, OWN.addSends);
+        OWN.addSends = !!(j && j.sends);
+        OWN.addArgs = (j && j.args) || {};
+        ownLine($('addownsay'), inst);
+        if (!OWN.device) {
+          if (ADDWHERE) ADDWHERE.refresh();
+          else ADDWHERE = Parseh.where($('addownwhere'), {kind: 'gloss', args: function () { return OWN.addArgs; }, onchange: gate});
+        }
         gate();
       }, function () { OWN.asked.add = ''; });
   }
   window.ownAdd = ownAdd;
   // after the door wrote: the job, then the reader on it (#parseh-gloss opens its sheet on Parseh's way)
-  function ownStart(reader, body, res) {
+  function ownStart(reader, body, res, w) {
+    if (w) body = Object.assign(body, w.body());
     var J = window.ParsehJobs, ask = J ? function (u, o) { return J.fetch(u, o, {defer: true}); } : fetch;
     return ask(reader + '__glossjob/start', {method: 'POST', headers: {'Content-Type': 'application/json'},
                                               body: JSON.stringify(body)})
@@ -1269,7 +1288,7 @@ a.wbtn{display:inline-block;text-decoration:none;color:var(--accent-fg)}
             '#parseh-gloss">gloss a stretch in the reader &rarr;</a></div>';
           return;
         }
-        return ownStart(href, {whole: true}, res).then(function (ok) {
+        return ownStart(href, {whole: true}, res, MKWHERE).then(function (ok) {
           if (!ok) return;
           if (!stay) location.href = href + '#parseh-gloss';
           else res.innerHTML += '<div class="note good">Parseh is glossing it: <a href="' + esc(href) +
@@ -1366,7 +1385,7 @@ a.wbtn{display:inline-block;text-decoration:none;color:var(--accent-fg)}
         res.scrollIntoView({behavior: 'smooth', block: 'nearest'});
         if (!own) return;
         // the job on the text just added; the reader is a link away, as above: this way's rhythm stays
-        return ownStart(href, before === null ? {whole: true} : {after: before}, res).then(function (ok) {
+        return ownStart(href, before === null ? {whole: true} : {after: before}, res, ADDWHERE).then(function (ok) {
           if (ok) res.querySelector('.note.good').insertAdjacentHTML('beforeend',
             '<div class="note good" id="ownstarted">Parseh is glossing what was added: <a href="' + esc(href) +
             '#parseh-gloss">watch it in the reader &rarr;</a></div>');

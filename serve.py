@@ -214,6 +214,7 @@ import crosssite            # noqa: E402  and that only its own pages may write 
 import syncpeer             # noqa: E402  sync between computers: the partners, pairing, pinned TLS (a0.7.0, lane A)
 import syncroutes           # noqa: E402  /sync/api/<op>, answered to a paired partner only (a0.7.0, lane A)
 import syncjobs             # noqa: E402  jobs lent between paired computers (a0.7.0, lane D)
+import jobplace             # noqa: E402  where a heavy job runs: chosen by the person, and said (a0.8.8)
 settingspage = lazymod.module("settingspage") # noqa: E402  the Settings section, and the page a device not let in sees
 updatepage = lazymod.module("updatepage") # noqa: E402  Settings > Updating Parseh, the page (§13.16)
 offline = lazymod.module("offline")     # noqa: E402  what a thing is made of, for a phone to keep (§19.3)
@@ -5499,17 +5500,16 @@ class Handler(SimpleHTTPRequestHandler):
         if what not in bookbuild.WAYS:
             return self.send_json({"ok": False, "error": "no such build: %r (%s)"
                                    % (what, ", ".join(bookbuild.WAYS))}, 400)
-        # --- lane D: a build this computer cannot run, sent to a paired one when "send" is on
+        # --- lane D: built where the person chose (a0.8.8, lib/jobplace.py)
         if what in ("pdf", "html") and syncjobs.switches()["send"]:
-            can, why = syncjobs.can_here("book-build", {"what": what})
-            if not can:
-                try:
-                    b = booklib.Book(book)
-                    title = b.title_latin or b.title or os.path.basename(book)
-                except Exception:
-                    title = os.path.basename(book)
-                return self._lend("book-build", {"what": what}, why,
-                                  "Build %s" % named(title), syncjobs.book_unit(book), body)
+            try:
+                b = booklib.Book(book)
+                title = b.title_latin or b.title or os.path.basename(book)
+            except Exception:
+                title = os.path.basename(book)
+            if not self._runs_here("book-build", {"what": what}, "Build %s" % named(title),
+                                   syncjobs.book_unit(book), body):
+                return None
         # --- end lane D
         try:
             job, started = (bookbuild.start(book, what, chapters=making.chapter_inputs(book))
@@ -7081,9 +7081,14 @@ class Handler(SimpleHTTPRequestHandler):
         if why:
             return self.send_json({"ok": False, "error": why}, 400)
         engine, missing = load_wavealign()
+        # WHERE IT RUNS (a0.8.8, lib/jobplace.py): here, or on the paired computer the person chose; without `values` it
+        # is the recording that is read, which asks for ffmpeg too
+        what, why = jobplace.decide("estimate", {} if src else {"values": []}, body)
+        if what == "refused":
+            return self.send_json({"ok": False, "error": why}, 409)
+        if what in ("send", "ask") or (engine is None and syncjobs.switches()["send"]):          # lane D
+            return self._lend_estimate(body, ask, why or missing, src, shelf)
         if engine is None:
-            if syncjobs.switches()["send"]:                       # lane D
-                return self._lend_estimate(body, ask, missing, src, shelf)
             return self.send_json({"ok": False, "error": missing}, 409)
         start, end = ask["start"], ask["end"]
         if not ESTIMATE_SLOTS.acquire(blocking=False):
@@ -7091,9 +7096,6 @@ class Handler(SimpleHTTPRequestHandler):
         try:
             times = None
             if src:
-                if not audiofile.have_ffmpeg() and syncjobs.switches()["send"]:     # lane D
-                    return self._lend_estimate(body, ask, "this computer cannot read the recording: "
-                                               "ffmpeg is not installed", src, shelf)
                 if not audiofile.have_ffmpeg():
                     return self.send_json({"ok": False, "error":
                                            "there is no picture of the sound to estimate from: "
@@ -7177,11 +7179,25 @@ class Handler(SimpleHTTPRequestHandler):
         with the reason and `jobs.send`: the paired computers, and whether each
         can do it from what it last said (lib/jobs.js draws the buttons)."""
         to = body.get("send_to") if isinstance(body, dict) else None
-        if isinstance(to, str) and to:
+        if isinstance(to, str) and to and to != jobplace.HERE:
             rec = syncjobs.ask(kind, args, title, unit=unit, prefer=to, meta=body.get("job_meta"))
             return self.send_json({"ok": True, "lent": True, "job": syncjobs.view(rec["id"])}, 202)
         return self.send_json({"ok": False, "error": why,
-                               "jobs": {"kind": kind, "send": syncjobs.who_can(kind, args)}}, 409)
+                               "jobs": {"kind": kind, "send": syncjobs.who_can(kind, args),
+                                        "places": jobplace.places(kind, args, self._where() != network.SELF)}}, 409)
+
+    def _runs_here(self, kind, args, title, unit, body):
+        """WHERE A HEAVY JOB RUNS (a0.8.8, lib/jobplace.py): True where the press asked for this computer (or no other
+        could have done it), and the caller does the work; else it is answered here -- the job sent to the computer
+        chosen (202), or the choices asked (409)."""
+        what, why = jobplace.decide(kind, args, body)
+        if what == "here":
+            return True
+        if what == "refused":
+            self.send_json({"ok": False, "error": why}, 409)
+        else:
+            self._lend(kind, args, why, title, unit, body)
+        return False
 
     def _jobs_page(self, method, path):
         """GET /__jobs/state?id= -> the job as its page follows it; POST
@@ -8310,11 +8326,32 @@ class Handler(SimpleHTTPRequestHandler):
                 lending = syncjobs.switches()["send"]
                 to = body.get("send_to") if lending else None
                 whisper_here = _whisper_here(body.get("model"))
-                if isinstance(to, str) and to and whisper_here:
+                # `send_to` is where the TRANSCRIPTION runs (a0.8.8, lib/jobplace.py); `align_on`, or a send_to that
+                # answers the question about the word times (send_kind, lib/jobs.js), where only their alignment does
+                align = body.get("align_on") if lending else None
+                if body.get("send_kind") == "word-align":
+                    align, to = to, jobplace.HERE
+                if to == jobplace.HERE:
+                    if whisper_here:
+                        jobplace.keep("transcribe", jobplace.HERE)
+                    to = None
+                elif isinstance(to, str) and to:
+                    what, why = jobplace.decide("transcribe", {"model": body.get("model")}, body)
+                    if what != "send":
+                        raise sttjobs.Refusal("not-paired", why, 409)
+                elif whisper_here and lending and any(
+                        p["can"] for p in syncjobs.who_can("transcribe", {"model": body.get("model")})):
+                    e = sttjobs.Refusal("choose-where", jobplace.CHOOSE, 409)
+                    e.extra["jobs"] = {"kind": "transcribe",
+                                       "send": syncjobs.who_can("transcribe", {"model": body.get("model")}),
+                                       "places": jobplace.places("transcribe", {"model": body.get("model"), "lang": lang},
+                                                                 self._where() != network.SELF)}
+                    raise e
+                if isinstance(align, str) and align and whisper_here:
                     # EXACT WORD TIMES ON <partner> (a0.7.0 lane G): Whisper here, the
                     # aligner there -- the transcription runs here, its alignment is lent
                     return sttjobs.start(source, lang, body.get("model"), body.get("processing"),
-                                         body.get("duration"), body.get("exact", True), align_on=to)
+                                         body.get("duration"), body.get("exact", True), align_on=align)
                 if isinstance(to, str) and to:
                     out = sttjobs.start(source, lang, body.get("model"), body.get("processing"),
                                         body.get("duration"), body.get("exact", True), lend_to=to)
@@ -8327,7 +8364,7 @@ class Handler(SimpleHTTPRequestHandler):
                                             "This computer has no aligner for exact word times in this "
                                             "language. A paired computer has one: send the alignment there, "
                                             "or press Not now to keep Whisper's own times.", 409)
-                        e.extra["jobs"] = {"kind": "word-align", "send": who}
+                        e.extra["jobs"] = {"kind": "word-align", "send": who}     # Not now is Whisper's own times
                         raise e
                 try:
                     return sttjobs.start(source, lang, body.get("model"), body.get("processing"),
@@ -8336,7 +8373,9 @@ class Handler(SimpleHTTPRequestHandler):
                     if not lending or e.code not in ("not-installed", "no-model", "unsupported-language"):
                         raise
                     e.extra["jobs"] = {"kind": "transcribe",
-                                       "send": syncjobs.who_can("transcribe", {"model": body.get("model")})}
+                                       "send": syncjobs.who_can("transcribe", {"model": body.get("model")}),
+                                       "places": jobplace.places("transcribe", {"model": body.get("model"), "lang": lang},
+                                                                 self._where() != network.SELF)}
                     raise
             if what == "marks":
                 return sttjobs.marks(token, body.get("marks"))
@@ -8559,6 +8598,12 @@ class Handler(SimpleHTTPRequestHandler):
                                       "Count how common each meaning is, %s → %s" % (L.name, G.name), None, body)
                 return self.send_json({"ok": False, "device": True, "error": "the count runs on a computer"}, 409)
             do = str(body.get("do") or "start")
+            if do == "start":
+                # counted where the person chose (a0.8.8); the counts stay on the computer that made them
+                L, G = languages.get_or_default(code), languages.gloss_or_default(gloss)
+                if not self._runs_here("gloss-count", {"code": code, "gloss": gloss},
+                                       "Count how common each meaning is, %s → %s" % (L.name, G.name), None, body):
+                    return None
             try:
                 if do == "start":
                     glosscount.start(code, gloss)
@@ -8572,6 +8617,8 @@ class Handler(SimpleHTTPRequestHandler):
             except KeyError as e:
                 return self.send_json({"ok": False, "error": str(e)}, 404)
         got = glosscount.state(code, gloss, device=device)
+        if not appmode.on() and syncjobs.switches()["send"]:
+            got["away"] = syncjobs.latest_asked("gloss-count", code=code, gloss=gloss)     # sent from here (a0.8.8)
         if appmode.on():
             # a device: the computers it may send the count to, and the count it sent
             who = syncjobs.who_can("gloss-count", {"code": code, "gloss": gloss}) if syncjobs.switches()["send"] else []
@@ -8769,7 +8816,7 @@ class Handler(SimpleHTTPRequestHandler):
             got = self._glossjob_more(glossjob.installed(q("lang") or "fa", q("gloss") or "en", q("variety") or None))
         except (KeyError, ValueError) as e:
             return self.send_json({"ok": False, "error": str(e)}, 400)
-        if not got.get("can") and q("lang") and syncjobs.switches()["send"]:
+        if q("lang") and syncjobs.switches()["send"]:
             # Add a book, Add a video: what this computer has not may be sent, once it is made, to a paired computer
             # that has it, or that has not said yet (as the reader's and the player's own state says it: `sends`)
             args = {"surface": "video", "code": q("lang"), "gloss": q("gloss") or "en", "variety": q("variety") or None}
@@ -8800,10 +8847,11 @@ class Handler(SimpleHTTPRequestHandler):
                 job = glossjob.state(surface, where)
             # sent only where some paired computer can gloss the pair, or has not said yet (lib/jobs.js offers it as
             # "not reached yet"): a door that could only answer "nobody can" is not drawn on a device
-            sends = (bool(syncjobs.switches()["send"]) and not inst.get("can")
+            # (a0.8.8: said on a computer that can gloss too: the person chooses which)
+            sends = (bool(syncjobs.switches()["send"])
                      and any(p.get("can") is not False for p in syncjobs.who_can("gloss", args)))
             out = {"ok": True, "installed": inst, "job": job, "whole": whole,
-                   "sends": sends, "lent": self._glossjob_lent(surface, where),
+                   "args": args, "made_on": glossjob.made_on(where), "sends": sends, "lent": self._glossjob_lent(surface, where),
                    "mobile_stretch": bool(glossjob.DEVICE_BROWSER_STRETCH or appmode.on())}
             if body.get("todo") and whole:
                 # asked, never polled: how many chunks are still blank, and who of the paired computers would gloss
@@ -8863,17 +8911,27 @@ class Handler(SimpleHTTPRequestHandler):
             args = {"surface": surface, "code": code, "gloss": gloss, "variety": variety,
                     "first": first, "last": last, "mode": mode}
             can, why = syncjobs.can_here("gloss", args)
-            if not can:
-                # a device, or a computer without what the pair needs: sent to a paired computer that has it
-                # (the a0.7.0 jobs: "Send to <computer>", the page follows the job, the glosses come back by sync)
-                if not syncjobs.switches()["send"]:
-                    return self.send_json({"ok": False, "error": why}, 409)
+            place, asked = jobplace.decide("gloss", args, body)
+            if not can and not syncjobs.switches()["send"]:
+                return self.send_json({"ok": False, "error": why}, 409)
+            if place != "here":
+                # sent to the paired computer the person chose, or the choice asked (a0.8.8, lib/jobplace.py; the
+                # a0.7.0 jobs: the page follows the job, the glosses come back by sync)
+                if place == "refused":
+                    return self.send_json({"ok": False, "error": asked}, 409)
                 unit = syncjobs.book_unit(where) if surface == "book" else syncjobs.video_unit(where)
                 # the same stretch, sent already and not ended: that job, never a second one doing the same work
                 was = syncjobs.latest_asked("gloss", **args)
                 if was and was.get("unit") == unit and was.get("state") in syncjobs.OPEN:
                     return self.send_json({"ok": True, "lent": True, "job": was}, 202)
-                return self._lend("gloss", args, why, self._glossjob_title(surface, where, first, last), unit, body)
+                return self._lend("gloss", args, asked or why, self._glossjob_title(surface, where, first, last), unit,
+                                  body)
+            # one stretch, one computer: a job of it sent and not ended is taken back first, by the person
+            was = syncjobs.latest_for("gloss", syncjobs.book_unit(where) if surface == "book"
+                                      else syncjobs.video_unit(where)) if syncjobs.switches()["send"] else None
+            if was and was.get("state") in syncjobs.OPEN:
+                return self.send_json({"ok": False, "error": "This %s is being glossed on another computer already "
+                                       "(%s): take that job back first." % (surface, was.get("say") or "sent")}, 409)
             try:
                 tid = glossjob.start(surface, where, first, last, mode)
             except (glossjob.Refused, glossregion.Refused) as e:
@@ -9671,6 +9729,11 @@ class Handler(SimpleHTTPRequestHandler):
         if not have_audio or not have_tr:
             return self.send_json({"ok": False, "error": "the audio and the transcript "
                                    "both have to be there first"}, 400)
+        # WHERE IT RUNS (a0.8.8): here, or on the paired computer the person chose; its reader and times come back
+        if not self._runs_here("narration-align", {"narration": asked or None, "force": bool(opts.get("force"))},
+                               "Align the narration of %s" % named(b.title_latin or b.title or os.path.basename(b.dir)),
+                               syncjobs.book_unit(b.dir), opts):
+            return None
         cmd = [os.path.join(LIB, "timestamp.py")]
         # one recording at a time: only the text it covers is re-timed, and
         # every other stretch keeps the times it has

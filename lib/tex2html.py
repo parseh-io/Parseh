@@ -9323,7 +9323,7 @@ $('#rgans').addEventListener('input', rgDisarm);
    again finds it.  A chunk the job wrote is painted where it stands as the LLM's fill paints one (chTake,
    repaintChunks).  On a device (the app mode) the server answers that it runs none of it, and the way is not
    offered: the sheet is the LLM's alone, as before. */
-var RGOWN = {way: 'llm', on: false, can: false, job: null, timer: null, painted: {}, seen: false};
+var RGOWN = {way: 'llm', where: null, on: false, can: false, job: null, timer: null, painted: {}, seen: false};
 // a person's own choice stands; with none, the default the server says for the pair (lib/glossquality.py, a0.8.7)
 try { const w = localStorage.getItem('parseh.glossway'); if (w === 'own' || w === 'llm') { RGOWN.way = w; RGOWN.chose = true; } } catch (e) {}
 // a device's browser: the mobile layer of a page the computer serves (lib/parseh.js puts it on <html>)
@@ -9377,7 +9377,6 @@ function rgOwnSay(inst) {
   // a device installs nothing for glossing: its computer does the work, so no door of Settings is named
   if (inst.device) return;
   rgOwnLinks(box, inst.own_missing);
-  if (!inst.can && RGOWN.sends) box.appendChild(document.createTextNode('It can be sent to a computer of yours that has it. '));
   const more = inst.more && inst.more.length ? inst.more : [{href: '/settings/reading-help/', label: 'Reading help'}];
   box.appendChild(document.createTextNode('More is in Settings → '));
   more.forEach((m, i) => {
@@ -9391,6 +9390,16 @@ function rgOwnSay(inst) {
   box.appendChild(document.createTextNode('.'));
 }
 const rgJoin = xs => xs.length < 2 ? xs.join('') : xs.slice(0, -1).join(', ') + ' and ' + xs[xs.length - 1];
+// WHERE IT RUNS (a0.8.8, lib/jobs.js): chosen above the button, this computer or a paired one, with what each has.
+// The place of the press; "away" is another computer than the one this page comes from
+const rgPlace = () => RGOWN.where ? RGOWN.where.place() : null;
+const rgAway = () => { const p = rgPlace(); return !!p && p !== 'here'; };
+function rgHereSaid() { const a = RGOWN.where && RGOWN.where.answer(); return a && a.here ? a.here.label : 'this computer'; }
+function rgWhereMount(args) {
+  const host = $('#rgownwhere');
+  if (RGOWN.where || !host || !args || !Parseh.where) return;
+  RGOWN.where = Parseh.where(host, {kind: 'gloss', args: args, onchange: () => { rgOwnDraw(); rgOwnEstimate(); }});
+}
 // HOW LONG IT WOULD TAKE, before it starts: the server times the stretch's first sentences on this computer with
 // what is installed (or takes the newest measure), writes nothing, and says it in words; asked a moment after the
 // stretch or the boxes change, and an answer for a stretch no longer picked is not shown
@@ -9401,11 +9410,11 @@ async function rgOwnEstimate() {
   const seq = RGOWN.estSeq = (RGOWN.estSeq || 0) + 1;
   el.textContent = '';
   if (RGOWN.nothing) { RGOWN.nothing = false; rgOwnDraw(); }
-  if (!RGOWN.on || RGOWN.way !== 'own' || !RGOWN.here || rgOwnLive(RGOWN.job) || !(rgPicker && rgPicker.get())) return;
+  if (!RGOWN.on || RGOWN.way !== 'own' || !RGOWN.here || rgAway() || rgOwnLive(RGOWN.job) || !(rgPicker && rgPicker.get())) return;
   RGOWN.estT = setTimeout(async () => {
     const range = await rgRange();
     if (!range || seq !== RGOWN.estSeq) return;
-    el.textContent = 'Timing the first sentences on this computer…';
+    el.textContent = 'Timing the first sentences on ' + rgHereSaid() + '…';
     const j = await rgOwnPost('estimate', Object.assign(range, rgFlags()));
     if (seq !== RGOWN.estSeq) return;
     el.textContent = j && j.ok ? j.say : '';
@@ -9436,6 +9445,8 @@ async function rgOwnLoad() {
   // Parseh can gloss the pair, here or by sending it: a door that could only say "nothing is installed" is not drawn
   document.documentElement.classList.toggle('m-gloss-own', !!j.mobile_stretch && RGOWN.can);
   rgOwnSay(j.installed || {});
+  rgWhereMount(j.args);
+  if ($('#rgownmade')) { $('#rgownmade').textContent = j.made_on ? 'What Parseh glossed in this book was made on ' + j.made_on + '.' : ''; }
   // a job sent from here and not ended yet is followed again; one that ended is not shown: the page loaded since
   if (j.lent && !RGOWN.lent && (j.lent.state === 'waiting' || j.lent.state === 'taken')) rgOwnLent(j.lent);
   // the way asked for by the page itself (#parseh-gloss: a book just added with "Parseh itself") stands over the
@@ -9477,18 +9488,19 @@ function rgOwnDraw() {
   $('#rgowngo').title = !RGOWN.can ? 'nothing is installed for this language to gloss with'
     : live ? 'Parseh is glossing already: stop it first' : !picked ? 'pick a stretch of the book first'
     : RGOWN.nothing ? 'nothing in this stretch needs glossing: tick re-gloss to have it glossed again'
-    : !RGOWN.here ? 'sent to a computer of yours that has what this language needs' : '';
-  $('#rgowngo').textContent = RGOWN.here || !RGOWN.sends ? 'gloss with Parseh' : 'send to a computer…';
+    : rgAway() ? 'sent to ' + RGOWN.where.name() + '; the glosses come back here' : '';
+  $('#rgowngo').textContent = rgAway() ? 'gloss on ' + RGOWN.where.name() : RGOWN.here && rgPlace() ? 'gloss on ' + rgHereSaid()
+    : RGOWN.sends ? 'gloss with Parseh…' : 'gloss with Parseh';
   if ($('#rgowngoname')) $('#rgowngoname').textContent = $('#rgowngo').textContent;
   // THE LEAD SAYS WHO GLOSSES (a0.8.7), as the player's does (rgownnote): a device sends the stretch to a computer of
   // its owner's, and the sheet said "Parseh writes the glosses itself, on this computer" there
   const lead = $('#rgownlead');
   if (lead) {
     if (!lead.dataset.here) lead.dataset.here = lead.innerHTML;
-    lead.innerHTML = RGOWN.here || !RGOWN.sends ? lead.dataset.here
-      : 'Pick a stretch of the book and press <b>send to a computer…</b>: a computer of yours writes the glosses, by ' +
-        'the same rules as an LLM\'s answer, and they come back into the book here by themselves. It goes on if you ' +
-        'close this sheet or the page.';
+    lead.innerHTML = !RGOWN.sends ? lead.dataset.here
+      : 'Pick a stretch of the book, choose the computer that glosses it, and press the button: Parseh writes the ' +
+        'glosses there, by the same rules as an LLM\'s answer, and they go into the book here by themselves. It goes ' +
+        'on if you close this sheet or the page.';
   }
   $('#rgownstop').hidden = !live;
   $('#rgowngoon').hidden = !offers.includes('go-on');
@@ -9507,11 +9519,11 @@ function rgOwnDraw() {
   if (job) {
     const L = job.landed || {};
     const far = (job.done || 0) + ' of ' + rgN(job.total || 0, 'sentence', 'sentences');
-    line = live ? (job.total ? 'Glossing — ' + far + (job.left_say ? ' · ' + job.left_say : '') : 'Starting…')
+    line = live ? (job.total ? 'Glossing on ' + rgHereSaid() + ' — ' + far + (job.left_say ? ' · ' + job.left_say : '') : 'Starting on ' + rgHereSaid() + '…')
       : job.state === 'stopped' && !conf ? 'Stopped after ' + far + (job.mode === 'regloss'
         ? ': nothing is replaced until you confirm, at the end; go on when you want'
         : ': what is written stays; go on when you want')
-      : job.state === 'done' ? 'Done — ' + far : job.line || '';
+      : job.state === 'done' ? 'Done on ' + rgHereSaid() + ' — ' + far : job.line || '';
     if (L.filled || L.completed || L.replaced)
       line += '\nfilled ' + (L.filled || 0) + ' · completed ' + (L.completed || 0) + ' · replaced ' + (L.replaced || 0) +
         (L.kept ? ' · kept ' + L.kept : '') + (L.dropped ? ' · dropped ' + L.dropped : '');
@@ -9538,8 +9550,9 @@ function rgLentLine(v) {
   const who = v.taken_by_name ? ' on ' + v.taken_by_name : '';
   return v.state === 'done' ? 'Done' + who + ': the glosses are back here.'
     : v.state === 'failed' ? 'It could not be glossed' + who + ': ' + (v.reason || v.say || '')
-    : v.state === 'cancelled' ? 'The job was taken back.'
-    : 'Sent: ' + (v.say || v.state) + (v.state === 'waiting' ? ' — it waits until a computer of yours can take it.' : '');
+    : v.state === 'cancelled' ? 'The job was taken back: choose where it runs, and press again.'
+    : v.state === 'taken' ? 'Glossing' + who + (v.note ? ' — ' + v.note : '')
+    : 'Sent: ' + (v.say || v.state);
 }
 function rgOwnLent(v) {
   RGOWN.lent = v;
@@ -9569,16 +9582,17 @@ async function rgOwnGo() {
   const range = await rgRange();
   if (!range) return;
   $('#rgowngo').disabled = true;
-  if (!RGOWN.here && RGOWN.sends && window.ParsehJobs) {
+  if (RGOWN.sends && window.ParsehJobs) {
     rgOwnLent(null);
-    $('#rgownline').textContent = 'Asking which computer can gloss it…';
-    const body = Object.assign(range, rgFlags(), {layer: rgDevice() ? 'mobile' : 'browser'});
+    $('#rgownline').textContent = rgAway() ? 'Sending to ' + RGOWN.where.name() + '…' : 'Starting…';
+    const body = Object.assign(range, rgFlags(), RGOWN.where ? RGOWN.where.body() : {}, {layer: rgDevice() ? 'mobile' : 'browser'});
     const r = await ParsehJobs.fetch('__glossjob/start', {method: 'POST', headers: {'Content-Type': 'application/json'},
                                                           body: JSON.stringify(body)}, {defer: true});
     const k = await r.json().catch(() => ({ok: false, error: 'the server answered ' + r.status}));
-    if (k.ok && k.job) rgOwnLent(k.job);
-    else $('#rgownline').textContent = k.error || 'it was not sent';
+    if (k.ok && k.lent && k.job) rgOwnLent(k.job);
+    else if (k.ok && k.job) { rgOwnTake(k.job); rgOwnEstimate(); return; }        // on this computer, as chosen
     rgOwnDraw();
+    if (!k.ok) $('#rgownline').textContent = k.error || 'it was not sent';
     return;
   }
   const j = await rgOwnPost('start', Object.assign(range, rgFlags()));
@@ -11418,13 +11432,13 @@ def chunk_editor(dir_attrs):
       <button type="button" id="rgwayllm" class="on" aria-pressed="true"
         title="copy a prompt into a chatbot and paste its answer back">an LLM</button>
       <button type="button" id="rgwayown" aria-pressed="false"
-        title="Parseh writes the glosses itself, on this computer, from what is installed for the language">Parseh itself</button>
+        title="Parseh writes the glosses itself, from what is installed for the language on the computer that runs it">Parseh itself</button>
     </div></div>
   <div class="nstate" id="rgllmlead">Pick a stretch of the book, copy the prompt into a chatbot, and
     paste its answer back here: the chunks it glosses are written into the book the
     way the chunk sheet writes one.</div>
   <div class="nstate" id="rgownlead" hidden>Pick a stretch of the book and press
-    <b>gloss with Parseh</b>: Parseh writes the glosses itself, on this computer, and
+    <b>gloss with Parseh</b>: Parseh writes the glosses itself, and
     they go into the book the way an LLM's answer does. It goes on if you close this
     sheet or the page; you can stop it and go on later.</div>
   <div class="arow"><span class="alab">stretch</span>
@@ -11477,6 +11491,7 @@ def chunk_editor(dir_attrs):
   <div class="arow" id="rgownrow" hidden><span class="alab">Parseh</span>
     <div class="actl">
       <div id="rgownsay" class="nstate"></div>
+      <div id="rgownwhere"></div>
       <div id="rgownest" class="nstate" role="status" aria-live="polite"></div>
       <div class="nrow">
         <button type="button" id="rgowngo" class="primary" disabled>gloss with Parseh</button>
@@ -11487,6 +11502,7 @@ def chunk_editor(dir_attrs):
       </div>
       <progress id="rgownbar" max="1" value="0" hidden></progress>
       <div id="rgownline" class="nstate" role="status" aria-live="polite"></div>
+      <div id="rgownmade" class="anote"></div>
       <div class="anote">Only whole sentences are written, by the same rules as an LLM's
         answer: a chunk glossed already is kept unless you tick re-gloss, and a re-gloss
         asks before it replaces anything. Every chunk written can be corrected in its own

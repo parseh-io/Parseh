@@ -303,6 +303,9 @@ def _caps_here():
         caps["recorder"] = bool(jobsrecord.find_chrome())
     caps["translate"] = _translate_dirs()
     caps["gloss"] = _gloss_pairs()
+    with contextlib.suppress(Exception):
+        import jobplace
+        caps["gloss_pace"] = jobplace.gloss_paces()      # its own measured paces, so a page can say how long there
     caps["choose"] = bool(caps["gloss"])          # and says what it would choose for one word (a0.8.7, 27 December)
     caps["gloss_count"] = _count_pairs()
     caps["reads"] = _reads()
@@ -1609,7 +1612,8 @@ def video_unit(video_dir):
 
 def ask(kind, args, title, unit=None, prefer=None, inputs=None, deliver=None, meta=None):
     """A new job, asked here -> its record.  It waits until a partner that can
-    takes it; `prefer` is offered it first (the page's "send to <partner>").
+    takes it.  `prefer` is THE COMPUTER THE PERSON CHOSE: the job is offered to that one and to no other, ever
+    (a0.8.8) -- silent, busy or restarted, it is waited for, which the job says, until the person takes it back.
 
     `inputs` {inner: path}: files on THIS computer the partner needs (a tab's
     recording), which it fetches with jobs.input, by sha256, in pieces.  Or
@@ -1638,7 +1642,7 @@ def ask(kind, args, title, unit=None, prefer=None, inputs=None, deliver=None, me
     rec = {"id": secrets.token_hex(8), "kind": kind, "title": title or KINDS[kind]["title"],
            "args": args or {}, "unit": unit, "unit_hash": _unit_hash(unit) if unit else None,
            "asked_by": syncid.install_id(), "asked_by_name": syncid.name(), "state": "waiting",
-           "taken_by": None, "taken_by_name": None, "reason": "", "say": "waiting for a computer",
+           "taken_by": None, "taken_by_name": None, "reason": "", "say": _waits({"prefer": prefer}),
            "at": now, "asked_at": now, "heard": None, "asked_of": None, "prefer": prefer,
            "drops": [], "result": None, "note": "", "inputs": files, "deliver": deliver,
            "meta": _clean_meta(meta)}
@@ -1699,6 +1703,9 @@ def _public(rec, mine=True):
     out["prefer_name"] = names.get(rec.get("prefer")) if rec.get("prefer") else None
     if not out["say"]:
         out["say"] = _say(rec)
+    # THE COMPUTER CHOSEN DOES NOT TAKE IT NOW (a0.8.8): the page offers to take it back and choose again
+    out["stuck"] = bool(rec.get("prefer") and (rec.get("quiet") or (rec.get("state") == "waiting" and rec.get("note")
+                                                                    and not rec.get("bringing"))))
     return out
 
 
@@ -2280,6 +2287,9 @@ def _place(rec):
         try:
             ans, _ = _call(pid, "jobs.state", {"id": rec["id"]})
         except Unreachable:
+            if rec.get("prefer"):
+                with _LOCK:
+                    rec["note"], rec["say"] = SILENT, _waits(rec, SILENT)
             if time.time() - (rec.get("offered_at") or 0) > DEADLINE:
                 if pid not in rec["drops"]:
                     rec["drops"].append(pid)
@@ -2294,16 +2304,28 @@ def _place(rec):
             return _follow(rec)
         _set(rec, asked_of=None)
     partners = _partners()
-    partners.sort(key=lambda p: (p["id"] != rec.get("prefer"), p.get("reachable") is False))
+    chosen = rec.get("prefer")
+    partners.sort(key=lambda p: p.get("reachable") is False)
+    if chosen:
+        # NEVER MOVED TO ANOTHER COMPUTER (a0.8.8): the place was the person's choice, and so is another one
+        partners = [p for p in partners if p["id"] == chosen]
+        if not partners:
+            rec["note"] = "the computer chosen is not paired with this one any more"
     for p in partners:
         pid = p["id"]
         if pid in (rec.get("drops") or []):
+            if chosen:
+                rec["note"] = SILENT
             continue
         try:
             caps = capabilities(pid)
         except Exception:                             # noqa: BLE001
             continue
         if not caps.get("known") or not caps.get("accepts") or not KINDS[rec["kind"]]["need"](caps, rec["args"]):
+            if chosen:
+                import jobplace
+                rec["note"] = SILENT if not caps.get("known") else \
+                    jobplace.why_not(rec["kind"], rec["args"], caps, names.get(pid, pid))
             continue
         _set(rec, asked_of=pid, offered_at=time.time())
         offer = {k: rec.get(k) for k in ("id", "kind", "title", "args", "unit", "unit_hash", "asked_by_name")}
@@ -2329,6 +2351,9 @@ def _place(rec):
             _set(rec, asked_of=None, note=str(e))     # another partner may have it; said in words
             continue
         except Unreachable:
+            if chosen:
+                with _LOCK:
+                    rec["note"], rec["say"] = SILENT, _waits(rec, SILENT)
             return                                    # asked about at the next look
         except Refused as e:
             _set(rec, asked_of=None, note=str(e))
@@ -2338,7 +2363,7 @@ def _place(rec):
             _set(rec, state="taken", taken_by=pid, taken_by_name=name, asked_of=None, heard=time.time(),
                  at=time.time(), say="on %s" % name, note="")
             return
-        _set(rec, asked_of=None, note=ans.get("why") or "")
+        _set(rec, asked_of=None, note=ans.get("why") or "", bringing=bool(ans.get("retry")))
         if ans.get("send") and pushed and rec.get("unit"):
             # this device's version of the unit is sent first (it is never pulled from)
             import syncexchange
@@ -2351,9 +2376,18 @@ def _place(rec):
         _set(rec, state="failed", reason=rec["note"], say=rec["note"], at=time.time())
         return
     with _LOCK:
-        rec["say"] = "waiting for a computer" + (": " + rec["note"] if rec.get("note") else "")
+        rec["say"] = _waits(rec, rec.get("note"))
         if rec.get("stage") == "wifi":
             rec["stage"] = None         # no computer takes it now: it waits for one, not for Wi-Fi
+
+
+SILENT = "it does not answer"
+
+
+def _waits(rec, note=""):
+    """What a waiting job says: which computer it waits for, where the person chose one, and why it waits."""
+    who = _names().get(rec.get("prefer")) if rec.get("prefer") else None
+    return "waiting for %s" % (who or "a computer") + (": " + note if note else "")
 
 
 def _wifi_wait(rec, need):
@@ -2390,7 +2424,7 @@ def _give_back(rec, why, drop=True):
         if drop and pid and pid not in rec["drops"]:
             rec["drops"].append(pid)
         rec.update(state="waiting", taken_by=None, taken_by_name=None, heard=None, note=why, their_say="",
-                   say="waiting for a computer: " + why, at=time.time())
+                   say=_waits(rec, why), at=time.time())
         _job_work(rec)
         _save()
 
@@ -2401,13 +2435,17 @@ def _follow(rec):
     try:
         ans, _ = _call(pid, "jobs.state", {"id": rec["id"]})
     except Unreachable:
+        with _LOCK:
+            rec["quiet"] = True                       # the job stays that computer's: said, and offered to be taken back
+            rec["say"] = "on %s: %s just now" % (name, SILENT)
         if time.time() - (rec.get("heard") or 0) > DEADLINE:
-            _give_back(rec, "%s went silent, so the job was given back" % name)
+            _give_back(rec, SILENT if rec.get("prefer") else "%s went silent, so the job was given back" % name)
         return
     except Refused as e:
         return _give_back(rec, "%s refused: %s" % (name, e))
     with _LOCK:
         rec["heard"] = time.time()
+        rec["quiet"] = False
     st = ans.get("state")
     if st == "running":
         with _LOCK:

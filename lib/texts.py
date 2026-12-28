@@ -517,7 +517,14 @@ def _record_of(glossed, use, line, sources_):
             if doubt is not None:
                 d["doubt"] = doubt
         chunks.append(d)
-    return {"chunks": chunks, "by": "parseh", "made": {"levels": sorted(use), "line": line, "sources": sources_}}
+    return {"chunks": chunks, "by": "parseh", "made": _made(use, line, sources_)}
+
+
+def _made(use, line, sources_):
+    """How a sentence was glossed, and on which of the person's computers (its id, never its name: lib/jobplace.py)."""
+    import jobplace
+    out, on = {"levels": sorted(use), "line": line, "sources": sources_}, jobplace.mine()
+    return dict(out, on=on) if on else out
 
 
 def _work(t):

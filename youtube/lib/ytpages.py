@@ -2966,6 +2966,7 @@ ADD_PAGE_HEAD = r'''
   <div class="shead"><span class="num">3</span><h2 id="emptyhead">Start it empty</h2></div>
   <div class="sbody">
   <p class="note" id="ownsay" hidden></p>
+  <div id="ownwhere" hidden></div>
   <div class="row">
     <label class="inline">Cut the captions into <select id="how">__HOWS__</select></label>
   </div>
@@ -3655,7 +3656,7 @@ ADD_PAGE_JS = r'''
           // (or, where this computer cannot and a paired one can, sent there: lib/jobs.js asks which)
           var J = window.ParsehJobs, ask = J ? function (u, o) { return J.fetch(u, o, {defer: true}); } : fetch;
           return ask(BASE + '/api/glossjob/start', {method: 'POST', headers: {'Content-Type': 'application/json'},
-            body: JSON.stringify({video: j.id, whole: true})}).then(function (r) { return r.json(); }).then(function (g) {
+            body: JSON.stringify(Object.assign({video: j.id, whole: true}, OWNWHERE ? OWNWHERE.body() : {}))}).then(function (r) { return r.json(); }).then(function (g) {
             if (!g.ok) {
               res.innerHTML += '<div class="note warn" id="ownnote">The video is added, but Parseh did not start: ' +
                 esc(why(g)) + ' <a href="' + esc(href) + '">Open the player &rarr;</a></div>';
@@ -3673,10 +3674,13 @@ ADD_PAGE_JS = r'''
   // PARSEH ITSELF on adding (a0.8.7, workstream I): the step that starts the video empty starts it, then the job;
   // it says what is installed for the language chosen, and where to get more (lib/glossjob.py installed)
   var ownAsked = '', ownCan = true, ownSends = false;
+  var OWNWHERE = null;
   // the step's two buttons: starting it empty needs nothing; Parseh's way, what is installed here or a paired computer
   function ownButtons() {
     var own = BY === 'own';
-    $('empty').textContent = !own ? 'Start it empty' : ownSends ? 'Start it, and send it to a computer to gloss…' : 'Start it, and have Parseh gloss it';
+    var at = own && OWNWHERE && OWNWHERE.place(), all = OWNWHERE && OWNWHERE.answer();
+    $('empty').textContent = !own ? 'Start it empty' : at && all && (all.computers || []).length ? 'Start it, and gloss it on ' + OWNWHERE.name()
+      : 'Start it, and have Parseh gloss it';
     $('empty').disabled = $('emptypart').disabled = own && !ownCan && !ownSends;
   }
   function ownStep() {
@@ -3685,7 +3689,7 @@ ADD_PAGE_JS = r'''
     ownButtons();
     $('emptypart').hidden = !own;
     var say = $('ownsay');
-    say.hidden = !own;
+    say.hidden = $('ownwhere').hidden = !own;
     // what speaks of a prompt, or of glosses left for you to write, has its own words when Parseh writes them
     Array.prototype.forEach.call(document.querySelectorAll('.addvid .by-empty'), function (el) { el.hidden = own; });
     Array.prototype.forEach.call(document.querySelectorAll('.addvid .by-own'), function (el) { el.hidden = !own; });
@@ -3700,8 +3704,12 @@ ADD_PAGE_JS = r'''
       .then(function (j) {
         var inst = (j && j.installed) || {};
         ownCan = !!inst.can;
-        ownSends = !inst.can && !!(inst.sends || []).length;
-        say.textContent = (inst.say || '') + ' ' + (ownSends ? 'It can be sent to a computer of yours that has it. ' : '');
+        ownSends = !!(inst.sends || []).length;
+        say.textContent = (inst.say || '') + ' ';
+        // WHERE IT RUNS (a0.8.8, lib/jobs.js): chosen before the video is started, asked again for another language
+        if (OWNWHERE) OWNWHERE.refresh();
+        else OWNWHERE = Parseh.where($('ownwhere'), {kind: 'gloss', onchange: ownButtons, args: function () {
+          return {surface: 'video', code: val('lang'), gloss: val('gloss'), variety: val('variety') || null}; }});
         (inst.more || []).forEach(function (m, i) {
           say.appendChild(document.createTextNode(i ? (i === inst.more.length - 1 ? ' and ' : ', ') : 'More is in Settings → '));
           var a = document.createElement('a'); a.href = m.href; a.target = '_blank'; a.rel = 'noopener';
