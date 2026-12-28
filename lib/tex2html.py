@@ -4512,7 +4512,16 @@ addEventListener('keydown', e => {
 $('#build').textContent = META.build + ' ' + META.built;
 function fitHeader() {
   const h = document.querySelector('header').offsetHeight;
-  document.body.style.paddingTop = (h + 6) + 'px';
+  const pad = (h + 6) + 'px';
+  if (document.body.style.paddingTop !== pad && scrollY < 1) {
+    // AT THE TOP THE PAGE STAYS AT THE TOP (a0.8.8): the browser keeps the text still when the room above it grows,
+    // by scrolling as much, and on a phone held sideways that scroll of the page's own put the bar away as it opened
+    const root = document.documentElement;
+    root.style.overflowAnchor = 'none';
+    clearTimeout(fitHeader.t);
+    fitHeader.t = setTimeout(() => { root.style.overflowAnchor = ''; }, 300);
+  }
+  document.body.style.paddingTop = pad;
   // the contents hangs off the bottom of the header and every jump has to
   // clear it, so the measured height goes where the CSS can read it
   document.documentElement.style.setProperty('--headh', h + 'px');
@@ -4677,7 +4686,7 @@ function fillCloud(d) {
     // NOTHING SET UP AT ALL, and the reader is looking at an empty chunk:
     // this is the one moment they want to know the feature exists, so say
     // so here rather than only in a header they have not read.
-    if (!DICT.ready && !MT.ready) {
+    if (DICT.asked && !DICT.ready && !MT.ready) {      // once the question is answered: a slow answer is not "none"
       const o = el('dict');
       o.innerHTML = '<div class="dhead">nothing glossed here yet</div>' +
         '<div class="dnone">A dictionary can look these words up, a corpus ' +
@@ -4718,7 +4727,7 @@ function fillCloud(d) {
    open at once and a lookup is a round trip.  Every answer is stamped with
    the chunk it was asked for and dropped if the cloud has moved on, which it
    will have. */
-const DICT = { on: localStorage.getItem(MINE('dict')) === '1', ready: false, src: null,
+const DICT = { on: localStorage.getItem(MINE('dict')) === '1', ready: false, asked: false, src: null,
                words: false, pairs: false, corpus: null, cache: new Map(),
                // English's definitions, and their translation: switches of
                // their own (see "English, explained in English" below)
@@ -4923,7 +4932,8 @@ pAsk('__lookup', {method: 'POST', headers: {'Content-Type': 'application/json'},
     // here without the other; a reader with a corpus and no dictionary used
     // to get no button at all, and so no way to reach what they had
     // downloaded.
-    if (!j || !j.help) return;
+    DICT.asked = true;
+    if (!j || !j.help) { cloudAgain(); return; }
     DICT.ready = true; DICT.src = j.source || {};
     DICT.words = !!j.available; DICT.pairs = !!j.corpus_available;
     DICT.corpus = j.corpus || {};
@@ -4931,7 +4941,11 @@ pAsk('__lookup', {method: 'POST', headers: {'Content-Type': 'application/json'},
     showHelp();
     // one local SQLite read per chunk, so preparing ahead is free
     preStart();
-  }).catch(() => {});
+    cloudAgain();
+  }).catch(() => { if (!DICT.asked) { DICT.asked = true; cloudAgain(); } });
+// A CLOUD OPENED BEFORE THE ANSWER (a0.8.8) is drawn again with what it brought: it stayed without its dictionary,
+// under "Set any of them up", until it was closed and opened again
+function cloudAgain() { if (cloudFor) { const sp = cloudFor; cloudFor = null; openCloud(sp); } }
 
 /* The header button, and what it says it is for -- which depends on which of
    the three a reader has actually got. */
@@ -4956,7 +4970,7 @@ if (typeof ParsehMT !== 'undefined')
     // that reads the whole line
     showHelp();
     preStart();
-    if (cloudFor) { const sp = cloudFor; cloudFor = null; openCloud(sp); }
+    cloudAgain();
   }).catch(() => {});
 // ANOTHER TRANSLATOR CHOSEN, GOT OR REMOVED (Settings -> Reading help, lib/mt.js
 // ParsehMT.forget): the lines already read were another translator's, so they

@@ -170,7 +170,7 @@
   };
   // what the switch has behind it, filled by the question asked once at the
   // foot of this file
-  var DICT = { ready: false, src: null, words: false, pairs: false,
+  var DICT = { ready: false, asked: false, src: null, words: false, pairs: false,
                corpus: null, cache: {}, defines: false };
   // how far ahead the preparing loop looks, in captions
   var AHEAD = 10;
@@ -371,7 +371,8 @@
     // separate downloads and either can be here without the other; gating on
     // the dictionary alone left a reader with a corpus and no dictionary no
     // way to reach what they had downloaded.
-    if (!j || !j.help) return;
+    DICT.asked = true;
+    if (!j || !j.help) { refillCloud(); return; }
     DICT.ready = true; DICT.src = j.source || {};
     DICT.words = !!j.available; DICT.pairs = !!j.corpus_available;
     DICT.corpus = j.corpus || {};
@@ -386,7 +387,10 @@
     showHelp();
     // one local SQLite read per phrase, so preparing ahead is free
     preStart();
-  }).catch(function () {});
+    // A CLOUD OPENED BEFORE THIS ANSWER (a0.8.8), as with the translator's below: it stayed without its dictionary,
+    // under "Set any of them up", until it was closed and opened again
+    refillCloud();
+  }).catch(function () { if (!DICT.asked) { DICT.asked = true; refillCloud(); } });
 
   /* The header button, and what it says it is for -- which depends on which
      of the three this reader has actually got. */
@@ -1062,7 +1066,7 @@
       // NOTHING SET UP AT ALL, and the reader is looking at an empty phrase:
       // this is the moment they want to know the feature exists, so say so
       // here rather than only in a header they have not read
-      if (!DICT.ready && !MT.ready)
+      if (DICT.asked && !DICT.ready && !MT.ready)      // once the question is answered: a slow answer is not "none"
         h += '<div class="dict"><div class="dnone">A dictionary can look ' +
              'these words up, a corpus can show a sentence somebody ' +
              'translated, and a model can read the line. ' +
@@ -4971,9 +4975,10 @@
     }
     return ans;
   }
-  function show(i) {
+  var hadLine = false;               // a line has been current once on this page
+  function show(i, now) {
     if (i < 0 || i >= els.length) return;
-    els[i].scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+    els[i].scrollIntoView({ behavior: now ? 'auto' : 'smooth', block: 'nearest' });
   }
   function tick() {
     if (!ready || !player || !player.getCurrentTime) return;
@@ -4986,15 +4991,20 @@
         if (k >= 0 && k < els.length)
           els[k].classList.remove('on-air', 'near');
       });
+      var opening = !hadLine;
       active = i;
       document.body.classList.toggle('synced', active >= 0);
       if (active >= 0) {
+        hadLine = true;
         els[active].classList.add('on-air');
         // the neighbours stay readable: a sentence often carries over
         if (active > 0) els[active - 1].classList.add('near');
         if (active + 1 < els.length) els[active + 1].classList.add('near');
         // never from under the card of the move-text mode: it is set by the word the click was on
-        if (opts.follow && Date.now() - lastUserScroll > 2500 && !(rf.on && !RF.pop.hidden)) show(active);
+        // THE FIRST TIME, as the film becomes ready (a0.8.8): at once, not in a slide, and not where a phrase's cloud
+        // is open already -- the slide took the phrase from under the pointer, and its cloud closed
+        if (opts.follow && Date.now() - lastUserScroll > 2500 && !(rf.on && !RF.pop.hidden) && !(opening && cloudFor))
+          show(active, opening);
       }
     }
   }
