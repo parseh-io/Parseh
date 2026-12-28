@@ -1105,16 +1105,20 @@ def _build_review():
         "- `id`: copy it into your answer. `fa`: the chunk's own words, as written (whatever the language).",
         "- `s`: the whole sentence, the chunk between `⟦` and `⟧`.",
         "- `now`: Parseh's gloss now: `en`, and `tr`, `voc`, `kana` where it has them.",
-        "- `before`, `after`: the neighbouring chunks as `words = their meaning line`.",
-        "- `why`: why Parseh was unsure, in plain words. A passage without it is one Parseh saw no sign of trouble in, "
+        "- `before`, `after`: the neighbouring chunks as `words = their meaning line`; an id alone (`r4`) where the "
+        "neighbour is a passage of this folder: its words and its gloss are there.",
+        "- `why`: why Parseh was unsure, as short names; REVIEW.md says each in words. A passage without it is one Parseh saw no sign of trouble in, "
         "which does not make it right.",
         "- `tl`: the whole sentence's machine translations, by translator (where several passages of one sentence "
         "follow each other, on the first of them only); `shares`: each translator's part for "
         "this chunk, with its strength (0 to 1), `\"not recorded\"` where Parseh kept none; `took`: whose share "
         "Parseh used.",
         "- `dict`: what the dictionaries say of the chunk's words (`kept:` what Parseh chose; `senses:` other "
-        "meanings; `own dictionary:` the language's own dictionary, in that language).",
-        "- `quoted`: dictionary entries given whole, each with its `credit`. Read them; never copy, cut, reword or "
+        "meanings; `own dictionary:` the language's own dictionary, in that language). A word met "
+        "before says `the rest at r4`: its senses and definitions stand in that passage's `dict`. Look there when the "
+        "choice turns on them.",
+        "- `quoted`: dictionary entries given whole, each with its `credit` (`at` names the passage where one was given "
+        "already). Read them; never copy, cut, reword or "
         "translate them into your answer: they may be used only whole and credited.",
         "- `units`: a word group this chunk is said with, across the cut.",
         "",

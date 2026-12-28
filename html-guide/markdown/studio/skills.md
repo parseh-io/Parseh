@@ -129,7 +129,7 @@ next ones once you have taken the answers in.
 1. Open the stretch sheet of a book (**gloss a stretch**) or the video's panel, a text,
    or a dictionary entry's page, and press **Have an AI assistant review the
    glosses…**. Each choice says how many passages it would send and about how many
-   tokens the assistant will read. Where Parseh doubted nothing, the page says so and
+   tokens the assistant will read and write. Where Parseh doubted nothing, the page says so and
    names the next choice. You can also set a limit: a share of the text, or a number
    of passages.
    Opened from a stretch you picked in the sheet or the panel (chapters,

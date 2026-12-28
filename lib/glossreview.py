@@ -86,6 +86,9 @@ FIELD_MOST = 400                            # characters a field of an answer ma
 # a0.8.8: ten folders read whole by a Claude Opus 5.6 at low effort (2026-12-28) took 2.1 bytes a token in German,
 # Italian and Catalan and 2.4 in Persian, where 3.0 said a third too few.  Another model counts otherwise: "about"
 BYTES_PER_TOKEN = 2.2
+BYTES_PER_TOKEN_EN = 2.9                    # the skill and REVIEW.md, English
+# and what it writes: about 105 tokens a passage, and 800 beside (12 folders of 8 to 60 passages, the same day)
+WRITTEN_ONCE, WRITTEN_PER = 800, 105
 FIXED_TOKENS_MEASURED = None                # set from the run when it is measured; None: counted from the files
 CLASSES = ("choice", "dictionary", "missing", "free", "cut", "grammar", "name", "voc", "clumsy", "other")
 SAMPLE = 48                                 # a level's tokens are counted from this many of its lines, and scaled
@@ -561,8 +564,9 @@ def _chosen(surface, where, read, level, share, count):
 def _lines(surface, read, chosen, level):
     us, recs, _names, _whole, (code, gloss, variety) = read
     out, was, dicts = [], None, {}
+    ids = {c["addr"]: "r%d" % (k + 1) for k, c in enumerate(chosen)}
     for k, c in enumerate(chosen):
-        l = _line(surface, us, recs, c, code, gloss, variety, "r%d" % (k + 1), dicts)
+        l = _line(surface, us, recs, c, code, gloss, variety, "r%d" % (k + 1), dicts, ids)
         if level != LEVELS[0]:
             if was == c["unit"]["key"]:         # the skill says it: `tl` stands on a sentence's first passage alone
                 l.pop("tl", None)
@@ -584,7 +588,7 @@ def select(surface, where, share=None, count=None, part=None, level=None, older=
     return {"level": level, "chunks": chosen, "lines": lines, "glossed": glossed, "doubtful": len(cands),
             "marked": sum(1 for c in cands if c["marked"]),
             "tokens": tokens(lines, _review_md(surface, where, code, gloss, variety, read[2], len(lines), part, level,
-                                               len(cands) - len(lines))),
+                                               len(cands) - len(lines), chosen)),
             "names": read[2]}
 
 
@@ -608,7 +612,8 @@ def offer(surface, where, share=None, count=None, part=None, level=None, older=F
         step = max(1, len(chosen) // SAMPLE)
         some = chosen if step == 1 else [c for k in range(0, len(chosen), step * 8) for c in chosen[k:k + 8]]
         lines = _lines(surface, read, some, lv)
-        md = _review_md(surface, where, code, gloss, variety, read[2], len(chosen), part, lv, len(cands) - len(chosen))
+        md = _review_md(surface, where, code, gloss, variety, read[2], len(chosen), part, lv, len(cands) - len(chosen),
+                        chosen)
         base = tokens([], md)
         per = tokens(lines, md) - base
         out.append({"id": lv, "name": LEVEL_NAME[lv], "say": LEVEL_SAY[lv], "chunks": len(chosen),
@@ -630,12 +635,14 @@ def offer(surface, where, share=None, count=None, part=None, level=None, older=F
 
 
 def tokens(lines, review_md=""):
-    """About how many tokens an agent reads: the skill and REVIEW.md once, each chunk's line."""
+    """About how many tokens a review takes: read, the skill and REVIEW.md once and each chunk's line; written, its
+    answers.  What an assistant's own program loads for itself is not counted: it is not Parseh's, and differs."""
     fixed = FIXED_TOKENS_MEASURED
     if fixed is None:
-        fixed = (len(_skill_text().encode("utf-8")) + len(review_md.encode("utf-8"))) / BYTES_PER_TOKEN
+        fixed = (len(_skill_text().encode("utf-8")) + len(review_md.encode("utf-8"))) / BYTES_PER_TOKEN_EN + WRITTEN_ONCE
     per = sum(len(json.dumps(l, ensure_ascii=False).encode("utf-8")) for l in lines) / BYTES_PER_TOKEN
-    return int(round(fixed + per))
+    return int(round(fixed + per + WRITTEN_PER * len(lines)))
+
 
 
 # ------------------------------------------------------------------------------------------- one chunk's line
@@ -656,8 +663,10 @@ def _gloss_of(ch, L):
     return out
 
 
-def _line(surface, us, recs, c, code, gloss, variety, rid, dicts=None):
-    """One chunk asked, as the folder's line holds it (the keys are the skill's: references in SKILL.md)."""
+def _line(surface, us, recs, c, code, gloss, variety, rid, dicts=None, ids=None):
+    """One chunk asked, as the folder's line holds it (the keys are the skill's: references in SKILL.md).  NOTHING IS
+    SAID TWICE in a folder: a reason is its key, REVIEW.md has its words (_signs_said); a neighbour asked too is its id
+    (`ids`: {addr: id}); a word looked up for a line before is pointed at there (`dicts`, _dict_lines)."""
     L = languages.get_or_default(code)
     u, ch, doubt = c["unit"], c["chunk"], c["doubt"]
     chs = u["chunks"]
@@ -666,11 +675,11 @@ def _line(surface, us, recs, c, code, gloss, variety, rid, dicts=None):
     marked = sep.join(("⟦%s⟧" % x["fa"]) if x is ch else x["fa"] for x in chs)
     line = {"id": rid, "fa": ch["fa"], "s": marked, "now": _gloss_of(ch, L)}
     if c["why"]:
-        line["why"] = [w for _k, w in c["why"]]
-    if k > 0:
-        line["before"] = "%s = %s" % (chs[k - 1]["fa"], chs[k - 1]["vals"].get("en", ""))
-    if k + 1 < len(chs):
-        line["after"] = "%s = %s" % (chs[k + 1]["fa"], chs[k + 1]["vals"].get("en", ""))
+        line["why"] = [w for w, _said in c["why"]]
+    for name, at in (("before", k - 1), ("after", k + 1)):
+        if 0 <= at < len(chs):
+            line[name] = (ids or {}).get("%s#%s" % (u["key"], chs[at]["j"])) or \
+                "%s = %s" % (chs[at]["fa"], chs[at]["vals"].get("en", ""))
     share = doubt.get("share") if isinstance(doubt.get("share"), dict) else {}
     tl = _sentence_tl(u, recs)
     if not tl and isinstance(u.get("translation"), dict) and u["translation"].get("text"):
@@ -688,7 +697,7 @@ def _line(surface, us, recs, c, code, gloss, variety, rid, dicts=None):
     elif not tl and c["why"]:
         line["shares"] = "not recorded"
     rec = recs.get(c["addr"]) or {}
-    words = _dict_lines(code, gloss, variety, rec.get("words") or [], ch["fa"], L, dicts)
+    words = _dict_lines(code, gloss, variety, rec.get("words") or [], ch["fa"], L, dicts, rid)
     if words.get("lines"):
         line["dict"] = words["lines"]
     if words.get("whole"):
@@ -714,10 +723,11 @@ def _sentence_tl(u, recs):
 SENSES_MOST, OWN_MOST, DEF_MOST = 4, 2, 90
 
 
-def _dict_lines(code, gloss, variety, words, fa, L, seen=None):
+def _dict_lines(code, gloss, variety, words, fa, L, seen=None, rid=""):
     """The dictionary lines of a chunk's words: {"lines": ["lemma (pos): the equivalent kept; other senses: …"],
     "whole": [an entry of a source never derived from, WHOLE, with its credit]}.  The words the engine kept where
-    the record has them, else the chunk's own words.  `seen`: what was looked up for the lines before it."""
+    the record has them, else the chunk's own words.  `seen`: what was looked up for the lines before it, and the id of
+    the line that said it: a later line (`rid`) names that id in its place."""
     seen = {} if seen is None else seen
 
     def once(kind, lemma, ask):
@@ -757,7 +767,9 @@ def _dict_lines(code, gloss, variety, words, fa, L, seen=None):
             for e in once("own", lemma, lambda: owndict.entries(code, lemma, quoted=True)[:OWN_MOST]):
                 if owndict.whole_only(e.get("source") or ""):
                     cr = owndict.credit(e.get("source") or "")
-                    if cr:                              # WHOLE and credited, or not at all
+                    if cr and rid and seen.setdefault(("quoted", lemma), rid) != rid:
+                        whole.append({"headword": e.get("headword"), "at": seen[("quoted", lemma)]})
+                    elif cr:                            # WHOLE and credited, or not at all
                         whole.append({"entry": {"headword": e.get("headword"), "pos": e.get("pos"),
                                                 "senses": [s.get("definition") for s in e.get("senses") or ()],
                                                 "examples": [x for s in e.get("senses") or ()
@@ -773,6 +785,10 @@ def _dict_lines(code, gloss, variety, words, fa, L, seen=None):
             pass
         if own:
             bits.append("own dictionary: " + " / ".join(own))
+        # what is said of a word but `kept` is the word's alone, whatever the passage
+        rest = bits[1:] if eq or sense else bits
+        if len(" — ".join(rest)) > len("the rest at r400") and rid and seen.setdefault(("said", lemma), rid) != rid:
+            bits[len(bits) - len(rest):] = ["the rest at %s" % seen[("said", lemma)]]
         if bits:
             out.append("%s%s: %s" % (lemma, " (%s)" % upos.lower() if upos else "", " — ".join(bits)))
     return {"lines": out, "whole": whole}
@@ -856,7 +872,13 @@ def part_said(surface, part):
     return "%s (%s)" % (p[2], n) if p[2] else n
 
 
-def _review_md(surface, where, code, gloss, variety, names, n, part=None, level=None, left=0):
+def _signs_said(chosen):
+    """The words of every reason the folder's passages carry, once (the lines hold the keys)."""
+    said = dict(x for c in chosen for x in c["why"])
+    return ["", "## Why Parseh was unsure (`why`)", ""] + ["- `%s`: %s." % x for x in sorted(said.items())] if said else []
+
+
+def _review_md(surface, where, code, gloss, variety, names, n, part=None, level=None, left=0, chosen=()):
     L, G = languages.get_or_default(code), languages.get_or_default(gloss)
     import skills
     try:
@@ -874,7 +896,7 @@ def _review_md(surface, where, code, gloss, variety, names, n, part=None, level=
              "", "## The level: %s" % said, "", asks, "",
              "Follow the skill/SKILL.md of this folder (a parseh-review skill installed before may not know the level: "
              "then what stands above is what this folder asks). Write your answers into answers.jsonl, one JSON object a line, then say so to "
-             "the person: they take the answers in from Parseh's page.", ""]
+             "the person: they take the answers in from Parseh's page."] + _signs_said(chosen) + [""]
     block = glossjob.names_block(names, "book" if surface == "book" else "text", G.name)
     if block:
         lines.extend(block)                             # the one writer, as the outside AI's gloss request has it
@@ -939,7 +961,7 @@ def prepare(surface, where, share=None, count=None, replace=False, part=None, le
                 os.remove(p)
     os.makedirs(os.path.join(d, "skill"), exist_ok=True)
     md = _review_md(surface, where, code, gloss, variety, got["names"], len(got["lines"]), part, level,
-                    got["doubtful"] - len(got["lines"]))
+                    got["doubtful"] - len(got["lines"]), got["chunks"])
     with open(os.path.join(d, "REVIEW.md"), "w", encoding="utf-8") as f:
         f.write(md)
     with open(os.path.join(d, "chunks.jsonl"), "w", encoding="utf-8") as f:

@@ -126,8 +126,13 @@ class Book(_Store):
         self.assertIn("nllb", first["tl"])
         self.assertNotIn("tl", five, "said once a sentence")
         self.assertEqual(five["shares"]["nllb"], "the wet (0.60)")
-        self.assertIn("the two translations give it different words", five["why"])
-        self.assertTrue(any("before" in l or "after" in l for l in lines))
+        # NOTHING TWICE: a reason is its name, said in words once in REVIEW.md; a neighbour asked too is its id
+        self.assertIn("disagree", five["why"])
+        self.assertEqual(md.count("- `disagree`: the two translations give it different words."), 1)
+        for w in {w for l in lines for w in l.get("why") or ()}:
+            self.assertIn("- `%s`: " % w, md)
+        self.assertEqual((five["before"], first["after"]), (first["id"], five["id"]))
+        self.assertTrue(any(" = " in l.get("before", "") + l.get("after", "") for l in lines), "one not asked is said")
         with open(os.path.join(folder, "skill", "SKILL.md"), encoding="utf-8") as f:
             sk = f.read()
         self.assertTrue(sk.startswith("---\nname: parseh-review\n"))
@@ -265,6 +270,39 @@ class Book(_Store):
                 mock.patch.object(owndict, "credit", return_value=None):
             got = glossreview._dict_lines("zh", "en", None, [{"lemma": "雨"}], "雨", glossreview.languages.get("zh"))
         self.assertEqual(got, {"lines": [], "whole": []})                           # no credit: not at all
+
+    def test_a_word_is_said_once_a_folder_and_pointed_at_after(self):
+        import glosslexicon
+        import owndict
+        L = glossreview.languages.get("zh")
+        senses = [{"equivalents": [{"text": "a fall of water"}, {"text": "rain"}]}, {"equivalents": [{"text": "a great many"}]}]
+        own = {"headword": "雨", "pos": "noun", "source": "zh.wiktionary", "senses": [{"definition": "水滴"}]}
+        whole = {"headword": "雨", "pos": "noun", "source": "zh.moe", "senses": [{"definition": "從雲層中降落的水滴。" * 12}]}
+        with mock.patch.object(glosslexicon, "senses", side_effect=lambda c, g, lemma, v: senses if lemma == "雨" else []), \
+                mock.patch.object(owndict, "entries", side_effect=lambda c, lemma, quoted: [own, whole] if lemma == "雨" else []), \
+                mock.patch.object(owndict, "whole_only", side_effect=lambda k: k == "zh.moe"), \
+                mock.patch.object(owndict, "credit", return_value={"name": "Ministry"}):
+            seen = {}
+
+            def line(rid, kept):
+                return glossreview._dict_lines("zh", "en", None, [{"lemma": "雨", "upos": "NOUN", "equivalent": kept}], "雨", L, seen, rid)
+            one, two = line("r1", "rain"), line("r7", "shower")
+            self.assertEqual(one["lines"], ["雨 (noun): kept: rain — senses: a fall of water, rain; a great many — "
+                                            "own dictionary: 雨 (noun): 水滴"])
+            self.assertEqual(two["lines"], ["雨 (noun): kept: shower — the rest at r1"], "what was kept is this passage's own")
+            self.assertEqual(one["whole"][0]["entry"]["senses"], ["從雲層中降落的水滴。" * 12])
+            self.assertEqual(two["whole"], [{"headword": "雨", "at": "r1"}], "whole once, never a piece of it")
+            del senses[1:], senses[0]["equivalents"][:1], own["senses"][:]
+            seen.clear()
+            self.assertEqual([line(r, "rain")["lines"] for r in ("r1", "r2")],
+                             [["雨 (noun): kept: rain — senses: rain"]] * 2, "a short one is said again")
+
+    def test_the_estimate_is_what_is_read_and_what_is_written(self):
+        got = glossreview.select("book", self.d, share=1, level="odd")
+        read = sum(len(json.dumps(l, ensure_ascii=False).encode("utf-8")) for l in got["lines"]) / glossreview.BYTES_PER_TOKEN
+        self.assertAlmostEqual(glossreview.tokens(got["lines"]) - glossreview.tokens([]),
+                               read + glossreview.WRITTEN_PER * len(got["lines"]), delta=1)
+        self.assertGreater(glossreview.tokens([]), glossreview.WRITTEN_ONCE, "and the skill")
 
 
 class Part(Book):

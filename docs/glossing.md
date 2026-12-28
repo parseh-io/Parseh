@@ -2196,7 +2196,7 @@ skill `parseh-review` in `lib/skills.py`).
   the Dictionary page drew it only where a chunk was doubtful. A dictionary's entry has it on its own page, not on the
   cards of a search.
 - **The level** (a0.8.8, `LEVELS`) is chosen in the dialog before the folder is made. Each level is a line with the
-  passages it would send and about how many tokens (`offer`); the lowest that finds something is ticked, one that finds
+  passages it would send and about how many tokens the assistant reads and writes (`offer`, `tokens`); the lowest that finds something is ticked, one that finds
   nothing says so, and the line names the next.
 
   | level | shown as | what is sent | what the assistant is asked |
@@ -2259,8 +2259,13 @@ skill `parseh-review` in `lib/skills.py`).
   request*, beside *Open the folder*; *Remove this review folder* deletes it. `review/` is kept by an update, never
   synced, exported or shipped. What Parseh asked is kept beside it in `state.json`, outside the folder, with every
   change made.
+- **Nothing is said twice in a folder** (a0.8.8, `_line`): a word's senses and definitions stand where it is met first,
+  and later passages say `the rest at r4` (what Parseh kept, `kept`, is said each time); a neighbour that is a passage
+  itself is its id in `before`/`after`; `why` holds the reasons' names, and `REVIEW.md` says each in words once.
+  Measured 2026-12-28 on 58 passages of a Persian text written for it: 75,118 bytes before, 53,884 after. One reader on
+  each: 22 of Parseh's glosses were WRONG, after the reviews 0 with a folder made so and 1 without; usable 10 and 8.
 - **A dictionary marked `"derive": false`** (owndict.whole_only) goes into `quoted` whole, with its credit, or not
-  at all; nothing of it is cut into a `dict` line.
+  at all; nothing of it is cut into a `dict` line. Met again, `quoted` names the passage that has it (`at`).
 - **The answer**: one JSON object a line, `{"id", "fa", "en"?, "tr"?, "voc"?, "kana"?, "class", "why"}` or `{"id",
   "keep": true}`. Held to what was asked: the id, the chunk's words, its gloss as it was when the folder was made (an
   edit meanwhile wins), each field one line of at most 400 characters, a meaning never emptied.
