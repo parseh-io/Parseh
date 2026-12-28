@@ -73,7 +73,7 @@ async function jobPart(kind) {
     await p.click('#rgowngo'); await p.waitForSelector('#rgownstop:not([hidden])');
     eq(await headH(p), h0, `${kind}: the header keeps its height while the job counts`);
     await p.waitForSelector('#rgownstop', {state: 'hidden', timeout: 60000});
-    has(await label(p, '#rgownline'), 'Done — ', `${kind}: done is said`);
+    has(await label(p, '#rgownline'), 'Done on this computer — ', `${kind}: done is said, and where`);
     check(!/last stretch/.test(await label(p, '#rgownline')), `${kind}: and not as the book's last stretch`);
     await until(async () => /^Nothing/.test(await p.textContent('#rgownest')), kind + ': what is left is said once the job is done', {ms: 8000});
   }
@@ -143,9 +143,10 @@ async function appJob(kind, w, h) {
     check(await p.evaluate(() => { const e = document.querySelector('#rgto'); return e.scrollWidth <= e.clientWidth; }), t + ': the caption picked is said whole');
   }
   if (kind === 'book') eq(await label(p, '#rgowngoname'), await label(p, '#rgowngo'), t + ': its help names the button by its name here');
+  // the computer is chosen above the button, and the button names it (a0.8.8): the press sends, with no second question
+  await until(async () => /study computer/i.test(await p.innerText('#rgownwhere')), t + ': the computer it goes to is said above the button');
+  eq(await label(p, '#rgowngo'), 'gloss on Study computer', t + ': the button names the computer');
   await p.click('#rgowngo');
-  const send = p.getByRole('button', {name: /send to study computer/i});
-  if (w < 600) { await send.click(); }
   await until(async () => /^Sent/.test(await p.textContent('#rgownline')), t + ': sent, and said');
   if (w < 600) { await p.click('#rgowngo'); await until(async () => /^Sent/.test(await p.textContent('#rgownline')), t + ': pressed again');  }
   await shot(p, `app-${w}-${kind}`);
