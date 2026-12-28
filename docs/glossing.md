@@ -141,7 +141,8 @@ Witness names, fixed: `unit`, `grammar`, `pos`, `government`, `neighbours`, `tra
 `en.learned`: A word the translation and the chunk alone both give is used for that chunk's `en` (the chunk weak, `en.learned` naming the words) and is NEVER written into the lexicon, never shown by the vocabulary tools as an equivalent, never reused for another chunk from memory (the owner: "Keep it out").
 
 Kept per book and per video in `glossing.json` beside `reading.json` (books) or `annotations.json` (videos):
-`{"v": 1, "chapters" | "captions": {<address>: {"by": "parseh" | "llm" | "hand", "rules": <int>, "level": [...]}},
+`{"v": 1, "chapters" | "captions": {<address>: {"by": "parseh" | "llm" | "hand", "rules": <int>, "level": [...],
+"on": <the id of the install that glossed it, a0.8.8; docs/sync.md "Where a job runs">}},
 "chunks": {"<address>#<j>": {"fa": "...", "evidence": ChunkEvidence, "words": [the word kept]}}}`. A chunk
 whose `fa` no longer matches is stale and ignored. **The word kept** is what the engine chose, in its place (a doubt's
 `certainty` is keyed by it): `lemma`, `upos`, `span`, `said`, `equivalent`, `sense` by where it is (`source`, `entry`,
@@ -1922,7 +1923,7 @@ writes is not marked differently on the page.
 **The record.**  Each landing writes `glossing.json` beside `reading.json` / `annotations.json`, under the book's or
 video's own lock: per chapter (a book) or caption (a video) which way and which level wrote it, and per chunk Parseh
 wrote its evidence and words (the newest 400 chunks kept); the LLM's door writes the same record with `"by": "llm"`.
-It is never shown.  **It travels with sync**, with the book or the video, as `reading.json` does (`lib/syncunits.py`
+It is never shown, but for the computer that made it (`on`, said by name).  **It travels with sync**, with the book or the video, as `reading.json` does (`lib/syncunits.py`
 does not list it in `_DERIVED_TOP`): another device shows the quiet mark on the glosses Parseh was not sure of, a later
 review skips what was reviewed, and chapters added on another computer are glossed with the book's same names.
 

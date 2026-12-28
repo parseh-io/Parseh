@@ -91,10 +91,16 @@ way round.
 - **Word by word.** A gloss made before this computer had both of its
   translators says it was glossed word by word from the dictionaries and
   may be hard to follow, and offers **Gloss again**.
+- **Which computer.** Where a paired computer accepts jobs, **Where Parseh
+  glosses** lists it beside this one, with what each has and how long it takes
+  there. It stays on your last choice and never changes by itself. The line
+  says where the work is while it runs, and the entry says afterwards which
+  computer glossed it
+  ([Where it runs](../getting-started/several-computers.md#where-it-runs)).
 - **On another device.** A device with no translator for the pair offers
   **Send to** a paired computer: the translations come back to the page.
-  **Gloss with Parseh** always sends the work to a paired computer, and the
-  glosses arrive with the next sync. **Settings → Devices** pairs a computer
+  In the app **Gloss with Parseh** always sends the work to a paired computer,
+  the one you choose, and the glosses arrive with the next sync. **Settings → Devices** pairs a computer
   and turns on the sending of jobs.
 
 ## Have an LLM review it

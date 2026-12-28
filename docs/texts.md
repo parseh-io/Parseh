@@ -172,7 +172,7 @@ On another device (the app mode, and a device's browser on the mobile layer):
 - **Not itself:** gloss. The glossing is a `gloss` job of a0.7.0 (`docs/sync.md`, "Jobs") with
   `args = {"surface": "text", "code", "gloss", "variety"}` and the text's unit `text:<folder>/<id>`, sent to a
   paired computer that has the pair (its capabilities' `gloss`). The sentence files come back by sync, and the page draws each one as it arrives. The page
-  says the waiting in words: *Sent: waiting for a computer*, *on <computer>: 3 of 12 sentences*.
+  says the waiting in words: *Sent: waiting for <computer>*, *Glossing on <computer> — 3 of 12 sentences*; where it runs is chosen before the press (`docs/sync.md`, *Where a job runs*), and the text says afterwards where it was glossed (`made_on`).
 - **Make it a book:** *Add a book*, as above: every device let in may draft a book there, so no job is needed.
 
 On a computer, the same buttons run here when the pair is installed. Otherwise, with send on, they are sent like a

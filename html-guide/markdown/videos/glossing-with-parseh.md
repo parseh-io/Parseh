@@ -82,10 +82,10 @@ chunks, and **Start it, and have Parseh gloss it** adds the video and starts
 the job, which the player shows ([Adding a video](adding-a-video.md)).
 **Start it, and pick a part for Parseh** adds it with nothing glossed and
 opens the player on **gloss a stretch**, on Parseh's way, where you pick the
-minutes you want; nothing starts before you do. Where this computer lacks
-what the language needs and a paired computer of yours has it, the first
-button is **Start it, and send it to a computer to gloss…**
-([Glossing a stretch with Parseh itself](../books/glossing-with-parseh.md#when-a-book-is-added)).
+minutes you want; nothing starts before you do. Where a paired computer of
+yours accepts jobs you choose which computer glosses it, there and in **gloss
+a stretch**, and the button names it
+([Where it runs](../getting-started/several-computers.md#where-it-runs)).
 On a device whose paired
 computer can gloss the language, **Parseh, on a computer of yours** asks
 **How much of it?** in the same way: **All of it**, or **Only a part**, picked

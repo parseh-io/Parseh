@@ -280,43 +280,71 @@ by itself.
 
 ## Jobs
 
-Heavy work — transcribing with Whisper, building a book, estimating or
-aligning times — can be **lent**: one computer sends the job, a partner that
-can do it does it, and the result comes back through sync. Two switches in
-**Settings → Devices → Jobs** decide it:
+Heavy work — glossing with Parseh, transcribing with Whisper, building a
+book, estimating or aligning times — runs on the computer you choose: this
+one, or a paired one that can do it. The result comes back through sync. Two
+switches in **Settings → Devices → Jobs** allow it:
 
-- **Send heavy jobs to paired computers.** A job this computer cannot do,
-  or does slowly, goes to a partner that says it can.
+- **Send heavy jobs to paired computers.** Each heavy action then lets you
+  choose where it runs. While it is off nothing leaves this computer, and the
+  page says that a paired one could do it, with a link to this switch.
 - **Accept jobs from paired devices.** A partner's job runs here.
 
 **Both are off on a fresh install**, and a computer with both off still
 syncs. The page lists what this computer can run, and every job sent or
 taken, with its state; a job not finished can be cancelled there.
 
-Where this computer cannot do the work, the button that starts it offers
-**Send to <partner>**, and the page then says **Waiting for a computer**,
-**On <partner>** or **Done**. A partner that goes silent gives the job back
-after two minutes; while nobody is reachable a job waits, and it never fails
-for that.
+### Where it runs {#where-it-runs}
+
+**Before you press**, the page lists this computer and each paired one, with
+what each has for the work. For a gloss that is its dictionaries, translators
+and models, and how long it takes there, where that was measured; a computer
+that has never been timed says so. One that cannot do the work says why.
+
+- **It starts on this computer**, when it can. After that it starts on the
+  one you chose last for that kind of work; this computer keeps that choice
+  for itself.
+- **It never changes by itself.** If the computer you chose last does not
+  answer, or no longer takes jobs, the page says so and leaves the choice to
+  you. A job already sent waits for the computer you chose: it is never moved
+  to another, and it never fails for waiting. **Take it back and choose
+  again** ends the wait.
+- **A button with little room**, such as **build** on a book's card, asks when
+  you press it: **Do it on this computer**, or **Send to <partner>**. Nothing
+  starts before you answer.
+- **While it works** the page says where, beside the progress: *Glossing on
+  Desk — 3 of 12 sentences*. So does the list of what Parseh is doing. Afterwards
+  a gloss and a transcript still say which computer made them.
+- **From another device**, in the browser or in the app, the same choice is
+  there, and every computer is called by its name.
+
+What each kind of work does:
+
+- **Glossing with Parseh.** A stretch of a book or a video, a book or a video
+  as you add it, a short text, a Dictionary entry. The glosses arrive by sync.
 
 - **Transcribing a video.** The sound is recorded on this computer as
   always — a YouTube video's sound is the tab's, which a partner cannot
-  fetch — and the recording travels to the partner's Whisper. The
+  fetch — and the recording travels to the Whisper of the computer chosen. The
   transcript, with its word times, comes back into the add page's usual
   review ([Speech to text](../videos/adding-a-video.md#speech-to-text)).
 - **A book out of date.** Its mark's **Rebuild** rebuilds that book there and
-  then, or sends the build to a partner.
-- **A studio document's PDF.** On a computer without XeLaTeX, **Build PDF**
-  — and **Build again** on a PDF marked out of date — offers **Send to
-  <partner>**: the partner builds it, and the PDF comes back with the
-  source it was built from, so it is not marked out of date.
-- **Estimating by the sound.** The page follows the job for as long as it
+  then; where a paired computer can build it too, it asks which one.
+- **A studio document's PDF.** The choice is beside **Build PDF**, and
+  **Build again** on a PDF marked out of date follows it. A partner's PDF
+  comes back with the source it was built from, so it is not marked out of
+  date.
+- **Aligning a narration.** The choice is under the recording's buttons.
+- **Estimating by the sound.** The choice is beside **by the sound**. The page follows the job for as long as it
   waits, past its usual two minutes.
-- **Exact word times.** Transcribing with **Exact word times** on a computer
-  that has Whisper but no aligner for the language offers **Send to
-  <partner>** when a partner has one: the transcription runs here, the
-  alignment there, and the review says where the times were made. **Not
-  now** keeps Whisper's own times.
+- **Exact word times.** On a computer that has Whisper but no aligner for the
+  language, **Exact word times** can be ticked when a partner has one: the
+  transcription runs here, the alignment there, and the review says where the
+  times were made.
+- **How common each meaning is.** The counts stay on the computer that makes
+  them, where its own glossing reads them.
+- **An AI assistant's review.** The folder is prepared on the computer you
+  choose, where your assistant then works.
 - **The graphics card or the CPU.** A transcription sent to a partner runs on
   what you chose here; a partner without a graphics card ready uses its
   CPU, and the review says so.
