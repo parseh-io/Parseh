@@ -593,7 +593,8 @@ The app runs Parseh's own server on the device, so the door there is the same co
 - **Translating** uses a translator on the device where the pair has one, otherwise the `translate` jobs above.
 - **Glossing** is always sent (the `gloss` kind above).
 - **What a device holds:** `dict/<code>.own.<key>.db` (as fetched there), and the kept translations and glosses in
-  its own store (`<root>/dictionary/<code>/`): a translation sent to a paired computer is kept on the device when
+  its own store (`<root>/dictionary/<code>/`, a file an entry, named by its content, never by its row: after a rebuilt
+  dictionary the file is found again, a0.8.7's too, `dictdoor._found_again`): a translation sent to a paired computer is kept on the device when
   `follow` brings it back, so it reads again with no computer reachable. The store does not travel by sync in
   a0.8.7.
 - **A second way to get the file: a copy from a paired computer** (below).

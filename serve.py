@@ -8650,8 +8650,9 @@ class Handler(SimpleHTTPRequestHandler):
         older = body.get("older") is True
         unit = (syncjobs.book_unit(where) if surface == "book" else syncjobs.video_unit(where) if surface == "video"
                 else "text:%s" % where if surface == "text" else None)
-        key = unit or where
         try:
+            # an entry's jobs are found again by its content, never by its row, which another build gives another word
+            key = unit or (glossreview.name_of("entry", where) if surface == "entry" else where)
             code, gloss, variety = glossreview.language(surface, where)
             if what == "state":
                 st = {"ok": True, "device": True, "say": Handler.REVIEW_ON_A_COMPUTER, "applied": [],

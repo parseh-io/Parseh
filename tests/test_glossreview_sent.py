@@ -5,6 +5,7 @@ an entry, a book and a video; an entry the computer does not have is reviewed by
 fixtures are tests/test_glossreview.py's.  Between two real installs: tests/test_glossreview_e2e.py."""
 import json
 import os
+import shutil
 import unittest
 from unittest import mock
 
@@ -20,7 +21,7 @@ JOB = {"id": "j1", "unit": None}
 INFO = "Disciplina che studia i calcolatori."
 
 
-def rebuilt(d, casa=None):
+def rebuilt(d, casa=None, example="Torno a casa."):
     """The Italian Wiktionary of ANOTHER BUILD in the folder `d`: row 1 is informatica, where the fixture's row 1 is casa;
     casa is row 2 with the definition `casa`, or not there."""
     import dictdoor_harness
@@ -32,7 +33,7 @@ def rebuilt(d, casa=None):
     w = owndict.Writer(p, "it")
     w.add({"word": "informatica", "pos": "noun", "page": "informatica", "senses": [{"gloss": INFO}]})
     if casa:
-        w.add({"word": "casa", "pos": "noun", "page": "casa", "senses": [{"gloss": casa, "examples": [{"text": "Torno a casa."}]}]})
+        w.add({"word": "casa", "pos": "noun", "page": "casa", "senses": [{"gloss": casa, "examples": [{"text": example}]}]})
     w.close(dictdoor_harness._meta("it.wiktionary", "Italian Wiktionary"))
 
 
@@ -78,7 +79,6 @@ class Text(R.Text):
         self.assertIn(texts.sentence("it", "en", "Il gatto dorme."), recs)
         self.assertNotIn("records", DeviceDoor.ask(self, "take", {"send_to": "p"})[1][0][1])
         # the computer: the text's own file alone, none of its sentences
-        import shutil
         there = os.path.join(self.td, "computer")
         shutil.copytree(texts.STORE, there, ignore=shutil.ignore_patterns("sentences"))
         with mock.patch.object(texts, "STORE", there):
@@ -153,12 +153,22 @@ class Entry(R.Entry):
     def test_the_same_word_with_another_text_is_not_that_entry(self):
         job = self.computer("Edificio per abitare.")
         folder = self.there(job)
-        self.assertIn("sent-", folder)
+        row = "it/en/" + dictdoor.search("it", "casa")["groups"][0]["entries"][0]["id"]
+        self.assertNotEqual(folder, glossreview.folder_of("entry", row))
+        self.assertEqual(glossreview.state("entry", row)["applied"], [], "a change of a text this entry has not")
 
     def test_an_older_device_sends_no_headword(self):
         job = self.computer("Edificio destinato ad abitazione.")
         job.pop("headword")
-        self.assertIn("sent-", self.there(job))
+        folder = self.there(job)
+        row = "it/en/" + dictdoor.search("it", "casa")["groups"][0]["entries"][0]["id"]
+        self.assertEqual(folder, glossreview.folder_of("entry", row), "casa's page there does not find it by its sentences")
+        self.assertEqual(glossreview.state("entry", self.where)["applied"], [])
+
+    def test_a_job_never_names_a_path(self):
+        for name in ("../x", "entry-/../x", "text-abc", ""):
+            with self.assertRaisesRegex(syncjobs.JobFailed, "no such entry"):
+                run(surface="entry", do="prepare", where="it/en/sent." + name, count=5)
 
     def test_the_same_entry_in_the_same_row_is_the_computer_s_own(self):
         r = run(surface="entry", do="prepare", where=self.where, count=5, headword="casa",
@@ -212,6 +222,140 @@ class Entry(R.Entry):
             self.assertEqual(lent[0][1]["headword"], "casa")
             self.assertEqual(lent[0][1]["sentences"], glossreview.entry_sentences(self.where))
             self.assertIn("\u201ccasa\u201d", lent[0][3])
+
+
+class Rebuilt(R.Entry):
+    """THE SAME COMPUTER, ITS DICTIONARY REBUILT with the rows in another order: casa, row 1, is row 2, and row 1 is
+    informatica.  A review and a kept translation stay with their word, and nothing of casa's is under informatica."""
+    CASA = "Edificio destinato ad abitazione."
+
+    def rebuild(self, casa=CASA, **kw):
+        rebuilt(os.path.join(self.td, "dict"), casa, **kw)
+        self.assertEqual(dictdoor.any_entry("it", self.eid)["headword"], "informatica")
+        self.info = gloss_informatica(self.eid)
+        if casa:
+            self.now = dictdoor.search("it", "casa")["groups"][0]["entries"][0]["id"]
+            self.assertNotEqual(self.now, self.eid)
+
+    def by_row(self, folder):
+        """The review's folder as a0.8.7 filed it: by the row, with neither the word nor the dictionary in it."""
+        home = os.path.dirname(folder)
+        with open(os.path.join(home, "state.json"), encoding="utf-8") as f:
+            st = json.load(f)
+        for k in ("source", "word"):
+            st.pop(k)
+        with open(os.path.join(home, "state.json"), "w", encoding="utf-8") as f:
+            json.dump(st, f)
+        old = os.path.join(glossreview.STORE, "entry-it-wiktionary-1-abc123")
+        os.rename(home, old)
+        return os.path.join(old, "folder")
+
+    def nothing_under_informatica(self):
+        st = glossreview.state("entry", self.where)
+        self.assertEqual((st["folder"], st["asked"], st["waiting"], st["applied"]), (None, 0, 0, []))
+        r = glossreview.prepare("entry", self.where, count=5)       # and nothing stands in its way
+        with open(os.path.join(r["folder"], "chunks.jsonl"), encoding="utf-8") as f:
+            self.assertEqual([json.loads(x)["fa"] for x in f], ["i calcolatori."])
+
+    def taken_in_under_casa(self, folder):
+        where = "it/en/" + self.now
+        st = glossreview.state("entry", where)
+        self.assertEqual((st["folder"], st["asked"], st["waiting"]), (folder, 1, 1))
+        self.assertEqual([x["fa"] for x in glossreview.take("entry", where)["changed"]], ["destinato ad abitazione."])
+        self.assertEqual(texts.sentence("it", "en", self.CASA)["chunks"][1]["en"], "meant to be lived in")
+        self.assertEqual(texts.sentence("it", "en", INFO), self.info)
+        self.assertEqual(glossreview.state("entry", self.where)["applied"], [])
+        n, = [x["n"] for x in glossreview.state("entry", where)["applied"]]
+        glossreview.take_back("entry", where, n)
+        self.assertEqual(texts.sentence("it", "en", self.CASA)["chunks"][1]["en"], "for a dwelling")
+
+    def test_answers_waiting_are_taken_in_for_their_word(self):
+        folder = glossreview.prepare("entry", self.where, count=5)["folder"]
+        Entry.answer(self, folder)
+        self.rebuild()
+        self.nothing_under_informatica()
+        self.taken_in_under_casa(folder)
+
+    def test_a_review_a087_filed_by_the_row(self):
+        folder = self.by_row(glossreview.prepare("entry", self.where, count=5)["folder"])
+        Entry.answer(self, folder)
+        self.assertEqual(glossreview.state("entry", self.where)["folder"], folder, "not found before the rebuild")
+        self.rebuild()
+        self.nothing_under_informatica()
+        self.taken_in_under_casa(folder)
+
+    def test_a_review_of_an_entry_that_is_gone_is_in_nobody_s_way(self):
+        folder = self.by_row(glossreview.prepare("entry", self.where, count=5)["folder"])
+        Entry.answer(self, folder)
+        self.rebuild(casa=None)
+        self.nothing_under_informatica()
+        self.assertTrue(os.path.isfile(os.path.join(folder, "answers.jsonl")), "the person's folder was removed")
+
+    def test_another_line_of_the_entry_changed(self):
+        folder = glossreview.prepare("entry", self.where, count=5)["folder"]
+        Entry.answer(self, folder)
+        self.rebuild(example="Vado a casa.")
+        self.nothing_under_informatica()
+        self.taken_in_under_casa(folder)
+
+    def test_a_device_finds_its_job_by_the_content(self):
+        def key(where):
+            asked = []
+            with mock.patch.object(syncjobs, "latest_asked", side_effect=lambda kind, **a: asked.append(a["key"])):
+                DeviceDoor.ask(self, "state", {"count": 5}, surface="entry", where=where)
+            self.assertEqual(len(set(asked)), 1, asked)
+            return asked[0]
+        was = key(self.where)
+        self.assertEqual(DeviceDoor.ask(self, "prepare", {"send_to": "p"}, surface="entry", where=self.where)[1][0][1]["key"], was)
+        self.rebuild()
+        self.assertEqual(key("it/en/" + self.now), was)
+        self.assertNotEqual(key(self.where), was, "casa's job on informatica's page")
+
+    # -- a translation kept from the entry's page (lib/dictdoor.py)
+    def kept(self, eid):
+        return {h: v["text"] for h, v in dictdoor.entry("it", eid, "en")["kept"]["translation"].items()}
+
+    def keep(self):
+        ss = dictdoor.entry("it", self.eid, "en")["sentences"]
+        self.said = {x["hash"]: "T: " + x["text"] for x in ss}
+        self.assertEqual(dictdoor.keep("it", self.eid, "en", "translation", {h: {"text": t} for h, t in self.said.items()}), 2)
+        d = os.path.join(dictdoor.STORE, "it")
+        name, = os.listdir(d)
+        return d, name
+
+    def test_a_kept_translation_is_found_after_the_rebuild(self):
+        d, name = self.keep()
+        self.rebuild()
+        self.assertEqual(self.kept(self.eid), {})
+        self.assertEqual(self.kept(self.now), self.said)
+        self.assertEqual(os.listdir(d), [name])
+
+    def test_a_translation_a087_kept_by_the_row(self):
+        for before in (True, False):                    # its page opened once before the rebuild, or not
+            shutil.rmtree(dictdoor.STORE, ignore_errors=True)
+            if before is False:
+                import dictdoor_harness
+                dictdoor_harness.fixture(os.path.join(self.td, "dict"))
+            d, name = self.keep()
+            os.rename(os.path.join(d, name), os.path.join(d, "it.wiktionary-1.json"))
+            if before:
+                self.assertEqual(self.kept(self.eid), self.said)
+            self.rebuild()
+            self.assertEqual(self.kept(self.eid), {}, "casa's translation under informatica")
+            self.assertEqual(self.kept(self.now), self.said)
+            self.assertEqual(os.listdir(d), [name], "not moved to its own name")
+            dictdoor.keep("it", self.eid, "en", "translation", {x["hash"]: {"text": "mine"} for x in
+                                                                dictdoor.entry("it", self.eid, "en")["sentences"]})
+            self.assertEqual(self.kept(self.now), self.said)
+            self.assertEqual(list(self.kept(self.eid).values()), ["mine"])
+
+    def test_a_kept_translation_of_the_lines_that_stayed(self):
+        d, name = self.keep()
+        self.rebuild(casa="Edificio per abitare.")
+        self.assertEqual(list(self.kept(self.now).values()), ["T: Torno a casa."])
+        self.assertEqual(len(os.listdir(d)), 2, "what was kept of the line that changed is lost")
+        self.assertIn(name, os.listdir(d))
+        self.assertEqual(self.kept(self.eid), {})
 
 
 class DeviceDoor(R.Text):
@@ -319,7 +463,7 @@ class Kind(unittest.TestCase):
 
 
 # the fixtures' own tests run in their module, not again here
-for _c in (Text, Entry, DeviceDoor):
+for _c in (Text, Entry, Rebuilt, DeviceDoor):
     for _n in dir(_c):
         if _n.startswith("test_") and _n not in _c.__dict__:
             setattr(_c, _n, None)
