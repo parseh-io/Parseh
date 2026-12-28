@@ -1965,7 +1965,7 @@ closed: an older job, finished and never closed, does not come back when a newer
 
 **A device.**  The app runs none of it: the job doors answer 409 there, and the vocabulary tools show the bare look-up
 (`data-app` hides the Vocabulary list's button).  The add pages offer the LLM; the reader's and the player's reading-help
-sheet offers "send to a computer…" in place of "gloss with Parseh" where a computer of the person's can take the job
+sheet offers "gloss on <the computer chosen>" (a0.8.8; `docs/sync.md`, *Where a job runs*) in place of "gloss with Parseh" where a computer of the person's can take the job
 (the job sent through sync, `lib/syncjobs.py`), the LLM otherwise.  What a computer wrote shows on the device as any
 gloss does.
 

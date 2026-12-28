@@ -63,7 +63,7 @@ neither ticked it fills only the chunks nobody has glossed.
 
 In the app the sheet is **Gloss a stretch** in the ⚙'s first theme, beside
 **Names**, where a paired computer can gloss the language: its button is
-**send to a computer…**, and the same stretch sent twice is one job.
+**gloss on** the computer you chose, and the same stretch sent twice is one job.
 
 ![The sheet gloss a stretch on Parseh itself: a stretch of 16 subparagraphs picked, re-gloss ticked, the sentence that says what Parseh has for Persian → English with links to Reading help, Linguistic analysis and Models, and the estimate “About a minute for 16 sentences on this computer”](shots/glossing-parseh-sheet.png)
 
@@ -195,7 +195,7 @@ same choices when it is added ([Glossing captions with Parseh itself](../videos/
 
 Parseh itself runs on a computer, never in the app. Where a computer you have
 paired accepts jobs and can gloss the language, the app sends it the work: a
-stretch from the sheet (**send to a computer…**), or all or part of a book or
+stretch from the sheet (**gloss on** the computer you chose), or all or part of a book or
 a video as you add it. What the computer wrote arrives on the device by sync,
 like every gloss. Both the device and the computer need this version.
 

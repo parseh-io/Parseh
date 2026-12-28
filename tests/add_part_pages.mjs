@@ -280,8 +280,8 @@ async function deviceBook(t, zip, partner) {
   ok(await soon(p, () => !!document.querySelector('#rgbox') && document.querySelector('#rgbox').getClientRects().length > 0 && getComputedStyle(document.querySelector('#rgbox')).visibility !== 'hidden', null, 30000),
      `${tag}: the reader opened its stretch sheet`);
   // (a timeout here is the lead's check's red, said with it)
-  const unsent = await onPage(p, () => /send to a computer/.test((document.querySelector('#rgowngo') || {}).textContent || ''), null,
-                              `${tag}: the sheet's button says it sends to a computer`, {ms: 15000}).then(() => '', e => e.message);
+  const unsent = await onPage(p, () => /^gloss on (?!this)/.test((document.querySelector('#rgowngo') || {}).textContent || ''), null,
+                              `${tag}: the sheet's button names the computer it sends to`, {ms: 15000}).then(() => '', e => e.message);
   // THE SHEET UNDER THE HEADER: it began over the header's foot and covered a two-line title's second line
   const top = await p.evaluate(() => {
     const h = document.querySelector('header').getBoundingClientRect(), b = document.querySelector('#rgbox').getBoundingClientRect();
@@ -291,7 +291,7 @@ async function deviceBook(t, zip, partner) {
   });
   ok(top.sheet >= top.header && top.sheetEnd <= top.vh && top.title, `${tag}: the sheet starts under the header, its title whole (${JSON.stringify(top)})`);
   const lead = await p.evaluate(() => (document.querySelector('#rgownlead') || {}).textContent || '');
-  ok(!unsent && /a computer of yours writes the glosses/.test(lead) && !/on this computer/.test(lead),
+  ok(!unsent && /choose the computer that glosses it/.test(lead) && !/on this computer/.test(lead),
      `${tag}: the sheet says a computer of yours glosses it: ${lead.replace(/\s+/g, ' ').slice(0, 120)}`, unsent || undefined);
   await shot(p, `device-book-reader-${t}`);
   ok(!starts.some(x => x.startsWith('app ' + t)), `${tag}: nothing sent to the computer`);

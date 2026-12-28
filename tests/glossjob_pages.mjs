@@ -720,7 +720,7 @@ async function vocabPart() {
 /* ---------------- g) a device in the app mode: it glosses nothing itself, and never OFFERS what it cannot get done ----
    (2c6db7db: Parseh's glossing sent to a paired computer that can do the pair).  The three cases, on one server whose
    paired computers the test says (tests/glossjob_harness.py --partner, config/fake-partner.json):
-     a computer known that can gloss the pair   -> Parseh's way offered as "send to a computer…" (at 390 the phone's
+     a computer known that can gloss the pair   -> Parseh's way offered as "gloss on <the computer>" (at 390 the phone's
                                                    layer, which has that way alone and chooses nothing: part h)
      none known / the one known cannot do it    -> the LLM's way alone, exactly as before: no row, no Parseh part */
 const PARTNERS = {able: [{name: 'Study computer', can: true, levels: ['dictionary']}],
@@ -759,12 +759,12 @@ async function appPart() {
       await page.waitForFunction(() => document.documentElement.hasAttribute('data-app'), null, {timeout: 20000});
       await page.waitForFunction(() => typeof RGOWN === 'object', null, {timeout: 20000});
       if (which === 'able') await page.waitForFunction(() => { const r = document.querySelector('#rgwayrow'); return r && !r.hidden &&
-        (document.querySelector('#rgowngo') || {}).textContent === 'send to a computer…'; }, null, {timeout: 20000}).catch(() => {});
+        (document.querySelector('#rgowngo') || {}).textContent.startsWith('gloss on '); }, null, {timeout: 20000}).catch(() => {});
       else await sleep(1500);  // nothing may appear: the time the partner's answer takes, after which the row would show
       const w = await readerWay();
       if (which === 'able')
-        assert(!w.hidden && w.on && w.sends && w.go === 'send to a computer…' && w.way === 'own' && w.own,
-               'the reader, a paired computer that can gloss the pair: Parseh\'s way offered as "send to a computer…" (the phone\'s layer has that way alone, part h): ' + JSON.stringify(w));
+        assert(!w.hidden && w.on && w.sends && /^gloss on /.test(w.go) && w.way === 'own' && w.own,
+               'the reader, a paired computer that can gloss the pair: Parseh\'s way offered as "gloss on <the computer>" (the phone\'s layer has that way alone, part h): ' + JSON.stringify(w));
       else
         assert(w.hidden && !w.on && !w.sends && !w.own && !w.job,
                `the reader, ${which === 'none' ? 'no paired computer known' : 'the paired computer cannot gloss this pair'}: the LLM's way alone, no "who glosses", no job count: ` + JSON.stringify(w));
@@ -791,15 +791,15 @@ async function appPart() {
       await page.goto(APP + '/youtube/v/' + VIDEO + '/');
       await page.waitForSelector('#segs .seg');
       if (which === 'able') await page.waitForFunction(() => { const r = document.querySelector('#rgwayrow'); return r && !r.hidden &&
-        (document.querySelector('#rgowngo') || {}).textContent === 'send to a computer…'; }, null, {timeout: 20000}).catch(() => {});
+        (document.querySelector('#rgowngo') || {}).textContent.startsWith('gloss on '); }, null, {timeout: 20000}).catch(() => {});
       else await sleep(1500);  // nothing may appear: the time the partner's answer takes, after which the row would show
       const w = await page.evaluate(() => ({hidden: !document.querySelector('#rgwayrow') || document.querySelector('#rgwayrow').hidden,
         go: (document.querySelector('#rgowngo') || {}).textContent || '',
         llm: (document.querySelector('#rgwayllm') || {getAttribute: () => ''}).getAttribute('aria-pressed') === 'true',
         own: document.documentElement.classList.contains('m-gloss-own')}));
       if (which === 'able')
-        assert(!w.hidden && w.go === 'send to a computer…' && !w.llm && w.own,
-               'the player, a paired computer that can gloss the pair: Parseh\'s way offered as "send to a computer…" (the phone\'s layer has that way alone, part h): ' + JSON.stringify(w));
+        assert(!w.hidden && /^gloss on /.test(w.go) && !w.llm && w.own,
+               'the player, a paired computer that can gloss the pair: Parseh\'s way offered as "gloss on <the computer>" (the phone\'s layer has that way alone, part h): ' + JSON.stringify(w));
       else
         assert(w.hidden && !w.own,
                `the player, ${which === 'none' ? 'no paired computer known' : 'the paired computer cannot gloss this pair'}: the LLM's way alone, no "who glosses": ` + JSON.stringify(w));
