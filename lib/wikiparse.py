@@ -18,6 +18,13 @@ which are not to be trusted (the brief): no line under such a heading becomes a 
 UNSORTED (off) keeps a page's English list apart, in a table of its own (owndict.unsorted), as a WITNESS only: a word
 of it the sentence's own translation also uses may confirm a chunk's meaning there, never give one (a0.8.7).
 
+A TEMPLATE IS NEVER DROPPED SILENTLY (a0.8.8).  {{l|fa|درود}} IS the word درود: taken out, سلام's definition ended
+in "و ، .".  Each template of a line is read by the first of these that knows it (template_rule): the recipe's
+`templates`; its `template_patterns` (names by a regular expression); its `templates_out` (references, boxes); COMMON
+below, the names every edition borrowed from the English Wiktionary.  One that none knows leaves HOLE where it stood,
+is counted in the yield (`unknown_templates`), and mend() decides what a reader may still be shown.  A line with no
+template is read exactly as it was.
+
 Standard library only: the dump is bz2 XML, read as it streams, a page at a time.
 """
 import bz2
@@ -35,7 +42,7 @@ HERE = os.path.dirname(os.path.realpath(__file__))
 sys.path.insert(0, HERE)
 
 _HEADING = re.compile(r"^(={1,6})\s*(.*?)\s*\1\s*$")
-_FILE = re.compile(r"\[\[\s*(?:file|image|تصویر|پرونده|چیز|فایل)\s*:[^\[\]]*(?:\[\[[^\]]*\]\][^\[\]]*)*\]\]", re.I)
+_FILE = re.compile(r"\[\[\s*(?:file|image|تصویر|پرونده|چیز|فایل|ملف|صورة|चित्र|fitxer|imatge)\s*:[^\[\]]*(?:\[\[[^\]]*\]\][^\[\]]*)*\]\]", re.I)
 _CAT = re.compile(r"\[\[\s*(?:رده|category|श्रेणी|تصنيف|categoria)\s*:\s*([^\]|]+)", re.I)
 _REF = re.compile(r"<ref[^>/]*/>|<ref[^>]*>.*?</ref>", re.S | re.I)
 _TAG = re.compile(r"<[^<>]{1,200}>")
@@ -101,7 +108,18 @@ class Recipe:
         self.abbr = re.compile(d["abbreviation"]) if d.get("abbreviation") else None
         self.abbrs = dict(d.get("abbreviations") or {})
         # templates the edition writes inside a line, read BEFORE the line is cleaned (plain() drops templates)
-        self.templates = dict(d.get("templates") or {})
+        self.templates = {_name_key(k): ({"text": v} if isinstance(v, str) else dict(v))
+                          for k, v in (d.get("templates") or {}).items()}
+        for k in d.get("label_templates") or ():         # {{قدیم}}: the label is the template's own name
+            self.templates.setdefault(_name_key(k), {"label": k})
+        self.template_patterns = [(re.compile(k), dict(v)) for k, v in d.get("template_patterns") or ()]
+        self.templates_out = re.compile(d["templates_out"], re.I) if d.get("templates_out") else None
+        self.code = (d.get("edition") or "").replace("wiktionary", "")
+        # the words a missing word cannot stand beside: `and` joins two of a kind, `words` need what follows them
+        c = d.get("connectives") or {}
+        ands = "|".join(re.escape(x) for x in c.get("and") or ())
+        self.and_hole = re.compile(r"\s+(?:%s)\s*%s|%s\s*(?:%s)\s+" % (ands, HOLE, HOLE, ands)) if ands else None
+        self.connectives = set(c.get("and") or ()) | set(c.get("words") or ())
         self.headword_line = re.compile(d["headword_line"]) if d.get("headword_line") else None
         self.title_is_headword = bool(d.get("title_is_headword"))
         self.title_sound = bool(d.get("vowelled_title_is_sound"))
@@ -168,6 +186,116 @@ def plain(text):
     t = _QUOTES.sub("", t)
     t = t.replace("&nbsp;", " ").replace("\u200f", "").replace("\u200e", "")
     t = re.sub(r"\s+", " ", t).strip()
+    return t.strip(" ;؛")
+
+
+# ---------------------------------------------------------------- templates
+
+HOLE = "\ue000"           # where a template nobody knows stood, while its line is read
+_LANG_CODE = re.compile(r"[a-z]{2,3}(?:-[A-Za-z-]+)?")
+_LINKED = {"link": True}
+_LABEL = {"labels_from": 1, "lang": True}
+_ASIDE = {"aside": "({*})"}
+_OUT = {"text": ""}
+_QUOTE = {"text": "{passage|text|1}", "ref": "{ref|author}[, {title}][, {year}{date}]", "trans": "{t|translation|2}",
+          "lang": True}
+# THE NAMES EVERY EDITION HAS: borrowed from the English Wiktionary with their arguments ({{l|LANGUAGE|word|shown}}).
+# A recipe's own rule for a name comes first (Persian's {{m}} is also its mark of the masculine: no argument, no word).
+COMMON = {
+    "l": _LINKED, "link": _LINKED, "ll": _LINKED, "m": _LINKED, "mention": _LINKED, "lang": _LINKED,
+    "w": {"text": "{2|1}"}, "wikipedia": _OUT, "pagename": {"text": "{PAGENAME}"},
+    "lb": _LABEL, "lbl": _LABEL, "label": _LABEL, "sense": {"labels_from": 1, "aside": ""},
+    "q": _ASIDE, "qual": _ASIDE, "qualifier": _ASIDE, "gloss": {"text": "({1})", "aside": None},
+    "n-g": {"text": "{1}"}, "non-gloss": {"text": "{1}"}, "non-gloss definition": {"text": "{1}"},
+    "ux": _QUOTE, "uxi": _QUOTE, "uxa": _QUOTE, "usex": _QUOTE, "quote": _QUOTE, "quote-book": _QUOTE,
+    "quote-web": _QUOTE, "quote-journal": _QUOTE, "quote-song": _QUOTE, "quote-text": _QUOTE,
+    "syn": {"list": "syn", "lang": True}, "synonyms": {"list": "syn", "lang": True},
+    "ant": {"list": "ant", "lang": True}, "antonyms": {"list": "ant", "lang": True},
+    "plural of": {"form": ["plural"], "lang": True}, "alt form": {"form": ["spelling"], "lang": True},
+    "alternative form of": {"form": ["spelling"], "lang": True},
+    "alternative spelling of": {"form": ["spelling"], "lang": True},
+    "present participle of": {"form": ["participle", "present"], "lang": True},
+    "g": _OUT, "f": _OUT, "n": _OUT, "c": _OUT, "p": _OUT, "nbsp": {"text": " "}, "•": {"text": "،"},
+}
+_COMMON_OUT = re.compile(r"(?:cite|ref|webarchive|isbn|issn|citation|rfv?|rfd|c?wikipedia)(?:[ -].*)?$")
+# a translation: a word of another language, no word of a definition, no related word
+# where a word comes from: a sentence of its own ("from Middle Persian ..."), whose words these do not hold
+_ORIGIN = re.compile(r"(?:inh|der|bor|cog|noncog|ncog|etyl|uder|lbor|inherited|derived|borrowed|cognate)\+?$")
+_TRANSLATION = re.compile(r"(?:ت[0+]?|tt?[+-]?|t-simple|trad)$")
+
+
+def _name_key(name):
+    return re.sub(r"[\s_]+", " ", name).strip().casefold()
+
+
+def template_rule(name, pos, rx):
+    """The rule for a template by its name: the recipe's, a pattern of it, what is no text at all, COMMON; or None."""
+    k = _name_key(name)
+    if k in rx.templates:
+        return rx.templates[k]
+    if _ORIGIN.match(k):
+        return None
+    for r, rule in rx.template_patterns:
+        if r.match(k):
+            return rule
+    if rx.templates_out is not None and rx.templates_out.match(k) or _COMMON_OUT.match(k) or _TRANSLATION.match(k):
+        return _OUT
+    if _LANG_CODE.fullmatch(k) and k not in COMMON:
+        return _OUT                                       # {{en}}: a language's name, over a translation
+    return COMMON.get(k)
+
+
+def _filled(fmt, vals, title):
+    """A rule's words with a template's arguments put in: {1}, {ref}; {2|1} the first that is written; {*} all of
+    them; [a part in square brackets] only where every argument it names is written."""
+    def arg(m):
+        for k in m.group(1).split("|"):
+            v = title if k == "PAGENAME" else ", ".join(vals["*"]) if k == "*" else vals.get(k)
+            if v:
+                return v
+        return ""
+    ref = re.compile(r"\{([^{}]+)\}")
+    out = re.sub(r"\[([^\[\]]*)\]",
+                 lambda m: ref.sub(arg, m.group(1)) if all(arg(x) for x in ref.finditer(m.group(1))) else "", fmt)
+    return ref.sub(arg, out)
+
+
+def mend(t, rx):
+    """A line that had a template, as a reader may be shown it.  What a template left behind is tidied: an empty
+    parenthesis, a separator with nothing between it and the next.  A HOLE (a template nobody knows) is gone without
+    a trace at the head of a sentence (there it is a label), at its end (a note), alone between two separators, and
+    with the "and" that joined it to its neighbour; elsewhere a word of the sentence is missing, which word nobody
+    can say, and THAT SENTENCE IS LEFT OUT with what follows it -- the whole line where it is the first.  No word is ever put in."""
+    if HOLE in t:
+        if rx.and_hole is not None:
+            for _ in range(4):
+                t = rx.and_hole.sub(" ", t)
+        left = []
+        for s in re.split(r"(?<=[.!?؟।])\s+", t):
+            whole = s
+            for m in re.finditer(HOLE, whole):
+                before, after = whole[:m.start()].rstrip(HOLE + " "), whole[m.end():].lstrip(HOLE + " ")
+                last = (re.findall(r"[^\s(«،,؛;]+$", before) or [""])[0]
+                at_start = not before or before[-1] in "(«[،,؛;:"
+                at_end = not after or after[0] in ".،,؛;:)»]!?؟।"
+                glued = whole[m.end():m.end() + 1] == "\u200c"
+                if last.casefold() in rx.connectives or glued or not (at_start or (at_end and not re.search(
+                        r"\w", after))):
+                    s = None
+                    break
+            if s is None:
+                break                             # what follows leans on what is gone ("this term ..." of an etymology)
+            if re.search(r"\w", s.replace(HOLE, "")):
+                left.append(s)
+        t = " ".join(left).replace(HOLE, "")
+    for _ in range(3):
+        t = re.sub(r"\(\s*[،,؛;:.]*\s*\)|\[\s*\]|«\s*»|“\s*”", "", t)
+        t = re.sub(r"\s+([،,؛;:]|\.(?!\.))", r"\1", t)
+        t = re.sub(r"([،,؛;:])(?:\s*[،,؛;:])+", r"\1", t)
+        t = re.sub(r"[،,؛;:]\s*(?=\.(?!\.))", "", t)
+        t = re.sub(r"(?<!\.)\.\s*\.(?!\.)", ".", t)
+        t = re.sub(r"^[\s،,؛;:]+|^\.(?!\.)\s*", "", t)
+    t = re.sub(r"\(\s+", "(", re.sub(r"\s+\)", ")", re.sub(r"\s+", " ", t)))
     return t.strip(" ;؛")
 
 
@@ -281,10 +409,45 @@ def _cv_line(s, title, rx):
     return word, meaning
 
 
-def _words_of(line, rx):
-    t = plain(line.lstrip("*#: "))
+def _items(t, rx):
     t = re.sub(r"\s*\([^()]*\)\s*\.?\s*$", "", t)                # (للمعنى الأول): which sense, not a word
     return [w.strip(" .") for w in rx.seps.split(t) if w.strip(" .") and len(w.split()) <= 5]
+
+
+def _words_of(line, rx, title=""):
+    """The words of a line of a list of synonyms, antonyms, derived or related words."""
+    if "{{" not in line:
+        return _items(plain(line.lstrip("*#: ")), rx)
+    if _is_translation(line, rx):
+        return []
+    defined = _DEFINED.match(line)
+    lead = None if defined else _LEAD.match(line)
+    if lead:                                      # "Castellers: {{e-propi|ca|baix}}, ...": what the list is of
+        line = line[lead.end():]
+    raw = templates_of(defined.group(1), rx, title, listed=True)[0] if defined else ""
+    if not re.search(r"\w", raw):                  # {{q|errada}}: [[cagada l'hemus]], ...: a remark, then the words
+        raw = templates_of(line.lstrip("*#: "), rx, title, listed=True)[0]
+    out = [re.sub(r"\s*\([^()]*\)\s*$", "", w).strip(" .:") for w in _items(plain(raw), rx)]
+    return [w for w in out if w and HOLE not in w and w != title]
+
+
+_ONLY_A_PLACE = re.compile(r"\W*\([^()]*\d\s*\)\W*")            # (الأعراف: 57)
+# "* {{l|fa|سلام کردن}}: (مصدر لازم) ...", a bold word and the root it comes from: the word, then what is said of it
+_DEFINED = re.compile(r"[*#:]+\s*(\{\{[^{}|]+\|[^{}]*\}\}(?=\s*:)|\'\'\'[^\']+\'\'\'(?=\s*:?\s*[^\s،,؛;:]))\s*:?\s*(.*)$")
+_LEAD = re.compile(r"[*#:]+\s*[^:،,؛;{}\[\]]{1,40}:\s*(?=\{\{|\[\[)")
+
+
+def _is_translation(line, rx):
+    """A bullet of a list that is a translation the page put there: it opens with a language's name as a template
+    ({{en}}: ..., *{{انگلیسی}}: [[west]]), or its words are translation templates."""
+    names = [_name_key(m.group(1).split("|")[0]) for m in _INNER.finditer(line)]
+    first = re.match(r"[*#:;\s\']*\{\{([^{}|]*)", line)
+    if first:
+        k = _name_key(first.group(1))
+        rule = rx.templates.get(k)
+        if (rule or {}).get("language") or rule is None and k not in COMMON and _LANG_CODE.fullmatch(k):
+            return True
+    return any(_TRANSLATION.match(n) and n not in rx.templates for n in names)
 
 
 class _Entry:
@@ -391,55 +554,117 @@ _INNER = re.compile(r"\{\{([^{}]*)\}\}")
 
 
 def targs(inner):
-    """(name, [positional], {named}) of a template's inside, "تكسير|خَاطِر" -> ("تكسير", ["خَاطِر"], {})."""
-    bits = inner.split("|")
+    """(name, [positional], {named}) of a template's inside, "تكسير|خَاطِر" -> ("تكسير", ["خَاطِر"], {}); the bar of a
+    link ([[دعوی|دَعْوی]]) parts no arguments."""
+    bits = re.split(r"\|(?![^\[\]]*\]\])", inner)
     pos, named = [], {}
     for b in bits[1:]:
         k, eq, v = b.partition("=")
-        if eq and re.match(r"^[^\s\[\]]{1,20}$", k.strip()):
+        if eq and re.match(r"^[^\s\[\]'\".]{1,20}$", k.strip()):
             named[k.strip()] = plain(v)
         else:
             pos.append(plain(b))
+    for k in sorted(k for k in named if k.isdigit() and k.isascii()):
+        n = int(k)                                       # {{l|fa|2=درود}}
+        if 0 < n <= 9:
+            pos.extend([""] * (n - len(pos)))
+            pos[n - 1] = pos[n - 1] or named[k]
     return bits[0].strip(), pos, named
 
 
-def templates_of(line, rx):
-    """A line's templates the recipe knows, read and put in words: -> (line, {"labels", "forms", "pos", "see"}).
-    A rule is {"label": X} (the sense gains label X), {"form": [tags]} (the page's word is a form of the first
-    argument: a form row), {"pos": X}, {"see": rel} (a related word, the first argument), and "text": what the
-    template is written as in the definition ("{1}" the first argument; none: it is taken out)."""
-    got = {"labels": [], "forms": [], "pos": "", "see": []}
-    if not rx.templates or "{{" not in line:
+_PARAM = re.compile(r"\{\{\{[^{}|]*(?:\|([^{}]*))?\}\}\}")
+
+
+def templates_of(line, rx, title="", listed=False):
+    """A line's templates, read and put in words: -> (line, {"labels", "forms", "pos", "see", "lists", "examples",
+    "ref", "trans", "unknown"}).  `listed`: a line of a list of words, where only words are wanted.
+
+    A rule's keys: "text" (or the rule itself, a string) what is written in its place (_filled says how); "bare" the
+    same where it has no argument, "by_args" {how many it has: the same}; "link": true the word linked, {{l|LANGUAGE|word|shown}}; "label" the sense gains
+    it; "labels_from" its arguments from that one on are labels; "aside" at the head of a definition a label, else
+    these words, in a list nothing; "form" [tags] the page's word is a form of argument "arg" (1); "pos"; "see" a
+    related word, argument "arg"; "list" syn or ant: its arguments; "example" an example of the sense; "ref" and
+    "trans" those of the example it is; "map" {argument: {written: read}}; "lang" its first argument may be a
+    language's code, not counted; "language" it is a language's name."""
+    got = {"labels": [], "forms": [], "pos": "", "see": [], "lists": [], "examples": [], "ref": "", "trans": "",
+           "unknown": []}
+    if "{{" not in line:
         return line, got
+    line = _FILE.sub("", _REF.sub("", line))             # a reference's own templates are the reference's
+    for _ in range(3):
+        line = _PARAM.sub(lambda m: m.group(1) or "", line)     # {{{name|what stands in its place}}}
 
     def one(m):
         name, pos, named = targs(m.group(1))
-        rule = rx.templates.get(name)
+        rule = template_rule(name, pos, rx)
         if rule is None:
-            return m.group(0)
+            got["unknown"].append(name)
+            return HOLE
+        code = ""
+        if (rule.get("lang") or rule.get("link")) and pos and _LANG_CODE.fullmatch(pos[0]) and \
+                (len(pos) > 1 or rule.get("lang") and named):
+            code, pos = pos[0], pos[1:]
+        for k, table in (rule.get("map") or {}).items():
+            n = int(k) - 1
+            if len(pos) > n:
+                pos[n] = table.get(pos[n], table.get("", pos[n]))
+        vals = dict(named, **{str(i): a for i, a in enumerate(pos, 1)})
+        vals["*"] = [x for x in pos if x]
+        vals["label"] = rule.get("label") or ""
+        fill = lambda k: _filled(rule.get(k) or "", vals, title)      # noqa: E731
         n = int(rule.get("arg") or 1)                    # which argument names the word ({{forma-p|ca|X}}: 2)
         arg = pos[n - 1] if len(pos) >= n else ""
+        at_head = not got["forms"] and not re.search(r"\w", _TEMPLATE.sub("", line_now[:m.start()]).replace(HOLE, ""))
+        if rule.get("link"):
+            if listed and code and rx.code and code != rx.code:
+                return ""                                # a word of another language, in a list of this one's
+            word = (pos[1] if len(pos) > 1 else "") or named.get("alt") or (pos[0] if pos else "")
+            said = named.get("t") or named.get("gloss") or (pos[2] if len(pos) > 2 else "")
+            return "%s (%s)" % (word, said) if word and said and not listed else word
         if rule.get("label"):
-            got["labels"].append(rule["label"])
-        if rule.get("labels_from"):
+            got["labels"].append(fill("label"))
+        if rule.get("labels_from") and not listed:
             # {{marca|ca|anatomia|esport}}: the labels are the arguments from the n-th on
-            got["labels"].extend(x for x in pos[int(rule["labels_from"]) - 1:] if x)
-        if "form" in rule and arg:
-            got["forms"].append((arg, list(rule["form"])))
+            got["labels"].extend(x for x in pos[int(rule["labels_from"]) - 1:] if x and x != "_")
+        if rule.get("form") and arg:
+            got["forms"].append((arg, [_filled(x, vals, title) for x in rule["form"]]))
         if rule.get("pos"):
             got["pos"] = got["pos"] or rule["pos"]
         if rule.get("see") and arg:
             got["see"].append((rule["see"], arg))
-        text = rule.get("text", "")
-        for i, a in enumerate(pos, 1):
-            text = text.replace("{%d}" % i, a)
-        return re.sub(r"\{\d\}", "", text).replace("{label}", rule.get("label", ""))
-    for _ in range(2):
-        line2 = _INNER.sub(one, line)
-        if line2 == line:
+        if rule.get("list"):
+            got["lists"].extend((rule["list"], x) for x in pos if x)
+        if rule.get("example") and fill("example"):
+            got["examples"].append(fill("example"))
+        # "Ara Llibres, 2015, {{ISBN|...}}.": no comma left where the number stood
+        got["ref"] = got["ref"] or re.sub(r"[\s,،;؛:]+\.?$", "", fill("ref")).strip()
+        got["trans"] = got["trans"] or fill("trans")
+        if "aside" in rule:
+            if listed:
+                return ""
+            if rule["aside"]:
+                if at_head:
+                    got["labels"].extend(vals["*"])
+                    return ""
+                return fill("aside") if vals["*"] else ""
+        fmt = (rule.get("by_args") or {}).get(str(len(vals["*"])))
+        text = _filled(fmt, vals, title) if fmt is not None else fill("bare") if "bare" in rule and not vals["*"] else "" if rule.get("form") and arg else fill("text")
+        return text.replace("\\\\", " / ")
+    for _ in range(5):
+        line_now = line
+        line = _INNER.sub(one, line)
+        if line == line_now:
             break
-        line = line2
     return line, got
+
+
+def read_line(line, rx, title=""):
+    """A line of wikitext as a reader is shown it, and what its templates said: plain() where it has no template."""
+    if "{{" not in line:
+        return plain(line), templates_of("", rx)[1]
+    raw, got = templates_of(line, rx, title)
+    got["labels"] = [x for i, x in enumerate(got["labels"]) if x and x not in got["labels"][:i]]
+    return mend(plain(raw), rx), got
 
 
 def _keys(text, rules):
@@ -767,6 +992,9 @@ def _parse_page(title, text, rx, whole=False):
     last_idiom = None
     records = []                         # the pasted dictionary's lines, a line or two per word
 
+    def miss(got):
+        pg.unknown_templates = getattr(pg, "unknown_templates", []) + got["unknown"]
+
     def settle(e):
         if not e.senses and getattr(e, "syn_line", None) is not None:
             e.senses.append(e.syn_line)
@@ -853,7 +1081,7 @@ def _parse_page(title, text, rx, whole=False):
             section = "pos"
             continue
         if rx.headword_line is not None and rx.headword_line.match(s) and section == "pos":
-            _t, got = templates_of(s, rx)
+            _t, got = templates_of(s, rx, title)
             if cur.senses and not rx.title_is_headword:
                 new(title, cur.pos)
             if got["pos"] and not cur.pos:
@@ -923,7 +1151,18 @@ def _parse_page(title, text, rx, whole=False):
                 continue                 # the word described ('''X''' derived from the root ...), not a list
             if s[0] in "*#:":
                 rel = section
-                for w in _words_of(s, rx):
+                dm = _DEFINED.match(s) if rx.light and "{{" in s and rel == "derived" else None
+                if dm:
+                    # * {{l|fa|سلام کردن}}: (مصدر لازم) {{l|fa|درود گفتن}} به کسی: a compound verb with its meaning, as
+                    # one written under the noun's own heading is: an entry of its own
+                    word = plain(templates_of(dm.group(1), rx, title, listed=True)[0])
+                    meaning, got = read_line(dm.group(2), rx, title)
+                    if _compound_of(word, title, rx) and len(re.sub(r"[\W_]+", "", meaning)) >= 2:
+                        meaning, labels = _label_of(meaning, rx)
+                        idioms.append((word, meaning, labels + got["labels"], [], False))
+                        pg.lines_read["compound_verbs"] = pg.lines_read.get("compound_verbs", 0) + 1
+                        continue
+                for w in _words_of(s, rx, title):
                     if rx.script.search(w):
                         if rel in ("syn", "ant") and cur.senses:
                             cur.senses[0].setdefault(rel, []).append(w)
@@ -934,24 +1173,25 @@ def _parse_page(title, text, rx, whole=False):
             continue
         if section == "plural":
             if s[0] in "*#":
-                for w in _words_of(s, rx):
+                for w in _words_of(s, rx, title):
                     if rx.script.search(w):
                         pg.forms.append((w, cur.word, ["plural"]))
             continue
         if section in ("idioms", "proverbs") and rx.idiom_bullets and s.startswith("*") and not s.startswith("*:"):
-            raw_b, _g = templates_of(s.lstrip("* "), rx)
-            body_b = plain(raw_b)
+            body_b, got_t = read_line(s.lstrip("* "), rx, title)
+            miss(got_t)
             got_b = _idiom(body_b, title, rx) if body_b else None
             if got_b:
                 idiom, meaning, fig = got_b
                 if rx.d.get("idiom_lower_first") and idiom[:1].isupper() and not idiom[1:2].isupper():
                     idiom = idiom[0].lower() + idiom[1:]          # "Posar la mà a sobre" is posar la mà a sobre
                 meaning, labels = _label_of(meaning, rx)
+                labels += [x for x in got_t["labels"] if x not in labels]
                 last_idiom = (idiom, meaning, labels, [], section == "proverbs")
                 idioms.append(last_idiom)
             elif body_b:
                 # a link to the idiom's own page ([[fer el llit]]): named, defined on its page
-                for w_ in _words_of(s, rx):
+                for w_ in _words_of(s, rx, title):
                     if len(w_.split()) > 1:
                         cur.related.append(("proverb" if section == "proverbs" else "idiom", w_))
             continue
@@ -977,21 +1217,30 @@ def _parse_page(title, text, rx, whole=False):
                         cur.syn_line = {"gloss": "، ".join(ws), "labels": [], "examples": [], "gov": "", "syn": ws}
             continue
         marker = re.match(r"#+[:*]*", s).group(0)
-        raw, got = templates_of(s[len(marker):], rx)
-        body = plain(raw)
+        body, got = read_line(s[len(marker):], rx, title)
+        miss(got)
+        if got["examples"] and (":" in marker or "*" in marker):
+            body = " ".join([body] + got["examples"]).strip()
+        if got["lists"] and cur.senses and section == "pos":
+            for rel, w in got["lists"]:                   # #: {{syn|hi|शाम|संध्या}}: the synonyms of the sense above
+                if rx.script.search(w):
+                    cur.senses[-1].setdefault(rel, []).append(w)
         if got["forms"] and ":" not in marker:
             for lemma, tags in got["forms"]:
-                pg.forms.append((cur.word, lemma, tags))
+                if rx.script.search(cur.word):
+                    pg.forms.append((cur.word, lemma, tags))
             if len(re.sub(r"[\W_]+", "", body)) < 2:
                 continue
         if not body:
+            if got["unknown"] and ":" not in marker and "*" not in marker and section in ("pos", "etym"):
+                pg.lines_read["lost_to_an_unknown_template"] = pg.lines_read.get("lost_to_an_unknown_template", 0) + 1
             continue
         if section in ("idioms", "proverbs"):
             if ":" in marker or "*" in marker:
                 if last_idiom is not None and marker.count(":") < 2:
                     last_idiom[3].append({"text": body, "ref": ""})
                 continue
-            got = _idiom(body, title, rx)
+            got_t, got = got, _idiom(body, title, rx)
             if not got and rx.head_sign and rx.head_sign in body:
                 for seg in re.split(r"\s*؛\s*", body):          # "(عامیانه): موفق. ؛ ~ بچه کنایه از ...": its own part
                     if rx.head_sign in seg:
@@ -1003,6 +1252,7 @@ def _parse_page(title, text, rx, whole=False):
                 meaning, labels = _label_of(meaning, rx)
                 if fig and rx.fig_label and rx.fig_label not in labels:
                     labels.append(rx.fig_label)
+                labels += [x for x in got_t["labels"] if x not in labels]
                 last_idiom = (idiom, meaning, labels, [], section == "proverbs")
                 idioms.append(last_idiom)
             else:
@@ -1036,12 +1286,14 @@ def _parse_page(title, text, rx, whole=False):
         if under_title and bold and _bare(plain(bold.group(1)), rx) == _bare(title, rx):
             continue                              # under the word as a heading, a sentence that uses it: an example
         if ":" in marker or "*" in marker:
+            if "{{" in s and _ONLY_A_PLACE.fullmatch(body):
+                continue                          # {{قرآن|الأعراف|57}}: where a verse is, without the verse: no example
             if cur.senses:
                 ex = cur.senses[-1].setdefault("examples", [])
                 if marker.count(":") >= 2 and ex:
                     ex[-1]["trans"] = ex[-1].get("trans") or body
                 else:
-                    ex.append({"text": body, "ref": ""})
+                    ex.append(dict({"text": body, "ref": got["ref"]}, **({"trans": got["trans"]} if got["trans"] else {})))
             continue
         # ".#واژه ...": a second numbered line the page glued to the end of this one; this sense ends there and the
         # glued line is not read (which sense or note it is, its lost line break no longer says)
@@ -1082,7 +1334,8 @@ def _parse_page(title, text, rx, whole=False):
         cur.related.extend(got["see"])
         if gloss:
             gm = rx.gov.search(gloss) if rx.gov is not None else None
-            cur.senses.append({"gloss": gloss, "labels": labels, "examples": [],
+            cur.senses.append({"gloss": gloss, "labels": labels,
+                               "examples": [{"text": x, "ref": ""} for x in got["examples"]],
                                "gov": gm.group(1).strip() if gm else ""})
     settle(cur)
     if cur.senses or cur.related:
@@ -1184,7 +1437,7 @@ def _clean_glosses(e, rx, own):
     """The recipe's `gloss_strip` and `gloss_drop` on every sense of an entry, as it is written; counted."""
     if rx.gloss_strip is None and rx.gloss_drop is None:
         return
-    left = []
+    left, words = [], []
     for sn in e.get("senses") or ():
         g = sn["gloss"]
         if rx.gloss_strip is not None and rx.gloss_strip.search(g):
@@ -1192,11 +1445,18 @@ def _clean_glosses(e, rx, own):
             g = re.sub(r"(?:\s*।){2,}", " ।", g).strip()
         if not g.strip(" ।.") or (rx.gloss_drop is not None and rx.gloss_drop.match(g)):
             own["senses_read_as_grammar_marks"] = own.get("senses_read_as_grammar_marks", 0) + 1
+            # the page's list of synonyms is kept on its first sense: it goes to the next one, not out with this one
+            words += [(k, x) for k in ("syn", "ant") for x in sn.get(k) or ()]
             continue
         if g != sn["gloss"]:
             own["glosses_cleaned_of_marks"] = own.get("glosses_cleaned_of_marks", 0) + 1
             sn["gloss"] = g
         left.append(sn)
+    for k, x in words:
+        if left:
+            left[0].setdefault(k, []).append(x)
+        else:
+            e.setdefault("related", []).append((k, x))
     e["senses"] = left
 
 
@@ -1216,7 +1476,7 @@ def read_dump(path, code, recipe, w, meter=None, size=None, seed=1):
            "hints": 0, "senses": 0, "example_lines_not_split": 0}
     rng = random.Random(seed)
     unread, seen_unread = [], 0
-    unknown = {}
+    unknown, templates = {}, {}
     raw = open(path, "rb")
     try:
         with bz2.open(raw) as fh:
@@ -1263,6 +1523,8 @@ def read_dump(path, code, recipe, w, meter=None, size=None, seed=1):
                     own["example_lines_read_as_" + k] = own.get("example_lines_read_as_" + k, 0) + v
                 for h in getattr(pg, "unknown", ()):
                     unknown[h] = unknown.get(h, 0) + 1
+                for h in getattr(pg, "unknown_templates", ()):
+                    templates[h] = templates.get(h, 0) + 1
                 for f, lemma, tags in pg.forms:
                     w.form(f, lemma, tags)
                 for e in pg.entries:
@@ -1291,7 +1553,9 @@ def read_dump(path, code, recipe, w, meter=None, size=None, seed=1):
         own["forms_by_root_and_pattern"] = found
         own["forms_without_their_lemma_page"] = len(keyed) - found
     top = sorted(unknown.items(), key=lambda kv: -kv[1])[:25]
-    return dict(count, **own, unknown_headings=dict(top), unread_sample=unread)
+    own["templates_unknown"] = sum(templates.values())
+    return dict(count, **own, unknown_headings=dict(top), unread_sample=unread,
+                unknown_templates=dict(sorted(templates.items(), key=lambda kv: -kv[1])[:25]))
 
 
 def main(argv=None):

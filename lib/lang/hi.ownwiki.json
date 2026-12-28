@@ -52,6 +52,15 @@
   "sound_marks": "[\\u0900-\\u0903\\u093C\\u094D]",
   "label": "^\\(\\s*([^()]{1,40}?)\\s*\\)\\s*[:：]?\\s*",
   "labels": [],
+  "_templates": "TEMPLATES INSIDE A LINE (a0.8.8), each read from its own page in the dump of 2026-12-01. {{विषय|गणित}} renders as (गणित), a field; three fields are written as templates with no page of their own. {{अशुद्ध वर्तनी}} [[X]] and {{शुद्ध वर्तनी}} [[X]] (a wrong, a right spelling) stand in lists of related words, where only the word is taken. The names every edition has (l, lb, gloss, syn) are the engine's own (wikiparse.COMMON).",
+  "label_templates": ["विद्युत अभियांत्रिकी", "इलेक्ट्रॉनिक्स", "भौतिकी", "पॉवर इलेक्ट्रॉनिक्स"],
+  "templates": {
+    "विषय": {"labels_from": 1, "lang": true}, "विषयक्षेत्र": {"labels_from": 1, "lang": true},
+    "अशुद्ध वर्तनी": {"text": "(अशुद्ध वर्तनी)", "aside": null}, "शुद्ध वर्तनी": {"text": "(शुद्ध वर्तनी)", "aside": null},
+    "पर्यायवाची": {"list": "syn", "lang": true}, "alt": {"link": true}
+  },
+  "templates_out": "विकिपीडिया|wikisource",
+  "connectives": {"and": ["और", "या", "एवं", "तथा", "व"], "words": ["का", "की", "के", "से", "में", "को", "पर", "ने", "एक", "जो", "कि", "यह", "वह"]},
   "idiom_split": [],
   "light_verbs": ["करना", "होना", "देना", "लेना", "आना", "जाना", "पड़ना", "लगना", "रखना", "मारना", "खाना"],
   "headword_in_script": true,
