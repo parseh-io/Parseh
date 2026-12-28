@@ -231,6 +231,7 @@ def main(argv=None):
                     help="the set-up (the copy's installs, or PARSEH_TEST_PARTS), declared, checked and shown to every module")
     ap.add_argument("--files", choices=("auto", "memory", "disk"), default="auto",
                     help="where the modules' sandboxes are (tests/memfiles.py): in memory where the computer has it")
+    ap.add_argument("--against", help="an earlier run's record: say which reds are new and which are as before")
     a = ap.parse_args(argv)
     table = _table(a.table)
     a.scripts = [Path(x).resolve() for x in a.script]
@@ -262,6 +263,12 @@ def main(argv=None):
         if wrong:
             for line in wrong:
                 print("%sNOT %s: %s" % (tag, a.setup.upper(), line), flush=True)
+            return 2
+    earlier = None
+    if a.against:
+        earlier, why = testrecord.read_base(a.against, "py")
+        if why:
+            print("%sNOT STARTED: --against: %s" % (tag, why), flush=True)
             return 2
     stamp = datetime.datetime.now().strftime("%Y%m%d-%H%M%S")
     base = Path(os.environ.get("TMPDIR") or tempfile.gettempdir())
@@ -345,6 +352,8 @@ def main(argv=None):
         changed += ["PARSEH_TEST_PARTS: " + line for line in testparts.verify()]   # a copy a test wrote in
     testrecord.finish(rec, {"before": checkoutguard.digest(before), "after": checkoutguard.digest(after),
                             "changed": changed})
+    if earlier:
+        rec["against"] = testrecord.against(rec, earlier, a.against)
     testrecord.write(rec, record)
     for line in changed:
         print("%sCHECKOUT CHANGED  %s" % (tag, line))
@@ -359,6 +368,8 @@ def main(argv=None):
                 if i["status"] == want:
                     for sk in i["skips"]:
                         print("%s    %s%s: %s" % (tag, i["name"], (" " + sk["test"]) if sk["test"] else "", sk["reason"]))
+    for line in testrecord.against_lines(rec, rec["against"]) if earlier else ():
+        print(tag + line)
     print("%s%s  in %.0f s  record %s" % (tag, {0: "GREEN", 1: "RED", 77: "SKIPPED"}[code], rec["seconds"], record))
     return code
 

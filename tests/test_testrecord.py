@@ -127,6 +127,56 @@ class ExitCode(unittest.TestCase):
         self.assertEqual(testrecord.exit_code(rec), 1)
 
 
+class Against(unittest.TestCase):
+    """A run beside an earlier one (`--against`): which reds are new and which are as before."""
+
+    @staticmethod
+    def rec(setup=None, **items):
+        r = testrecord.new("py", "full", commit="1" * 40, dirty=False)
+        for name, (status, failed) in items.items():
+            skips = [{"test": None, "reason": "no model"}] if status in testrecord.SKIPPED else []
+            testrecord.add(r, name=name, tier="full", status=status, exit=0, seconds=1, skips=skips,
+                           counts={"run": 9, "failures": failed, "errors": 0, "skipped": len(skips)})
+        if setup:
+            r["setup"] = {"name": setup, "probe": {}}
+        return testrecord.finish(r, {"before": "a", "after": "a", "changed": []})
+
+    def test_new_as_before_worse_mended_and_no_longer_run(self):
+        base = self.rec(a=("fail", 1), b=("fail", 1), c=("fail", 1), d=("pass", 0), e=("pass", 0), h=("timeout", 0))
+        now = self.rec(a=("fail", 1), b=("fail", 4), c=("pass", 0), d=("error", 1), e=("partial", 0), f=("fail", 1),
+                       h=("fail", 1))
+        got = testrecord.against(now, base, "/r.json")
+        self.assertEqual((got["new"], got["unknown"]), (["d", "f"], ["f"]))
+        self.assertEqual((got["before"], got["worse"]), (["a", "b", "h"], ["b", "h"]))
+        self.assertEqual((got["mended"], got["less"]), (["c"], ["e"]))
+        said = testrecord.against_lines(now, got)
+        self.assertEqual(said[:3], ["against /r.json (commit 1111111111)", "  red, NEW: 2  d f",
+                                    "  red, as before: 3  a b h"])
+        now["against"] = got
+        self.assertEqual(testrecord.problems(now), [])
+        self.assertEqual(testrecord.exit_code(now), 1, "a red as before is still red")
+
+    def test_another_set_up_is_said(self):
+        now, base = self.rec("full", a=("pass", 0)), self.rec("bare", a=("pass", 0))
+        self.assertIn("NOT THE SAME SET-UP: this run's is full", testrecord.against_lines(now, testrecord.against(now, base))[1])
+
+    def test_a_copy_red_among_green_ones_is_the_red(self):
+        now = self.rec(a=("pass", 0))
+        now["items"].append(dict(now["items"][0], copy=1, status="fail"))
+        now["items"].append(dict(now["items"][0], copy=2))
+        self.assertEqual(testrecord.against(now, self.rec(a=("pass", 0)))["new"], ["a"])
+
+    def test_what_is_no_record_of_this_side_is_refused_with_why(self):
+        with tempfile.TemporaryDirectory() as td:
+            p = Path(td, "r.json")
+            self.assertIn("cannot be read", testrecord.read_base(p, "py")[1])
+            p.write_text("{}", encoding="utf-8")
+            self.assertIn("is no record of a run", testrecord.read_base(p, "py")[1])
+            testrecord.write(self.rec(a=("pass", 0)), p)
+            self.assertIn("of the py side, this run is the browser side", testrecord.read_base(p, "browser")[1])
+            self.assertEqual(testrecord.read_base(p, "py")[0]["side"], "py")
+
+
 class CommandLine(unittest.TestCase):
     def test_validate(self):
         with tempfile.TemporaryDirectory() as td:

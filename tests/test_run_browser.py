@@ -235,6 +235,19 @@ class Runner(unittest.TestCase):
         self.assertEqual(p.returncode, 1, "a red makes the run red")
         self.assertIn("oldskip: no xelatex on this computer -- skipped the old way (SKIP, then exit 0)", p.stdout)
 
+    def test_against_an_earlier_run_the_new_reds_are_told_from_the_old(self):
+        self.run_tier("--tier", "full", "--only", "green,red")
+        old = self.tmp / "old.json"
+        shutil.copy(self.out / "record-browser.json", old)
+        p, rec = self.run_tier("--tier", "full", "--only", "green,red,writer", "--against", str(old))
+        self.assertIn("  red, NEW: 1  tests/writer.mjs", p.stdout)
+        self.assertIn("  red, as before: 1  tests/red.mjs", p.stdout)
+        self.assertEqual((rec[0]["against"]["new"], rec[0]["against"]["before"]), (["tests/writer.mjs"], ["tests/red.mjs"]))
+        self.assertEqual(p.returncode, 1)
+        p, _rec = self.run_tier("--tier", "full", "--only", "green", "--against", str(self.tmp / "none.json"))
+        self.assertEqual(p.returncode, 2)
+        self.assertIn("NOT STARTED: --against: ", p.stdout)
+
     def test_the_gate_runs_its_set_and_a_run_of_skips_only_is_77(self):
         p, rec = self.run_tier("--tier", "gate")
         self.assertEqual(sorted(r["short"] for r in rec[1:]), ["green", "uses"])

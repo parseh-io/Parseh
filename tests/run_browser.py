@@ -85,6 +85,7 @@ HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 import laysetup  # noqa: E402
 import memfiles  # noqa: E402
+import testrecord  # noqa: E402
 
 # What a slot's files need in memory (its copy of the checkout, its suite's TMPDIR and browser profile), measured
 # (docs/releasing.md, step 1): see the "memory" block of the records.
@@ -551,6 +552,8 @@ def main(argv=None):
                     help="the set-up of the copy the run is started in: refused where the copy does not match")
     ap.add_argument("--parts", default="", help="the full set-up: kind:what,... copied into each copy from "
                                                  "PARSEH_TEST_PARTS (tests/parts.py); the bare set-up has none")
+    ap.add_argument("--against", default="",
+                    help="an earlier run's record-browser.json: say which reds are new and which are as before")
     ap.add_argument("--files", choices=("auto", "memory", "disk"), default="auto",
                     help="where the copies and the suites' files are (tests/memfiles.py): in memory where the computer has it")
     a = ap.parse_args(argv)
@@ -625,6 +628,12 @@ def main(argv=None):
         for n in part_names:
             for rel in have[n]["files"]:
                 parts[rel] = folder
+    earlier = None
+    if a.against:
+        earlier, whynot = testrecord.read_base(a.against, "browser")
+        if whynot:
+            print(f"{tag}NOT STARTED: --against: {whynot}", flush=True)
+            return 2
     at_once = min(slots, max(1, len(suites)))
     need = at_once * (NEED_EACH + sum(memfiles.size_of(base / rel) if (base / rel).is_dir() else (base / rel).stat().st_size
                                       for rel, base in parts.items()))       # --parts copies them into every slot
@@ -753,6 +762,8 @@ def main(argv=None):
         before_d, after_d = h(run_status), h(after_status)
     rec["seconds"] = round(time.monotonic() - t0, 3)
     rec["checkout"] = {"before": before_d, "after": after_d, "changed": changed}
+    if earlier:
+        rec["against"] = testrecord.against(rec, earlier, a.against)
     write_record()
     invalid = []
     validator = root / "tests" / "testrecord.py"
@@ -780,6 +791,8 @@ def main(argv=None):
         lines.append("THE CHECKOUT THE RUN STARTED FROM CHANGED: " + "; ".join(changed))
     if invalid:
         lines.append("THE RECORD IS NOT VALID (tests/testrecord.py): " + "; ".join(invalid))
+    if earlier:
+        lines += testrecord.against_lines(rec, rec["against"])
     lines = [tag + l for l in lines]                  # the set-up named on every line, as tests/run.py does
     (out / "summary.txt").write_text("\n".join(lines) + "\n", encoding="utf-8")
     print("\n".join(lines))

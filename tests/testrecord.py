@@ -26,9 +26,15 @@ Optional, checked when present (the browser runner's, agreed 2026-12-23): top le
 "tmp_left" (count of entries left in its TMPDIR); per left_out entry "why" (str); top level "parts"
 ({part: {"from", "at", "sha256"}}: the copies the installed tests ran on); top level "memory" ({"files": "memory" |
 "disk", "folder", "peak"}: where the run's files were and the most they took, in bytes).  A number's bound may be null.
+Top level "against" ({"record", "commit", "new", "before", "mended", "less"}: `--against`, below).
 An item's `checkout` is the guard's lines for that item alone, when items ran one at a time (else null).
 The run's exit code is `exit_code(record)`: 1 when anything is red or the checkout moved, 77 when any check was
-skipped, else 0; `summary(record)` is its four lines (green, skipped in part, skipped whole, red).  Standard library only.
+skipped, else 0; `summary(record)` is its four lines (green, skipped in part, skipped whole, red).
+
+AGAINST AN EARLIER RUN (a0.8.8, both runners' `--against <record.json>`): `read_base(path)` reads the earlier record,
+`against(rec, base)` puts beside the reds which are NEW (not red there, or not in it) and which are AS BEFORE; besides,
+what was red there and is not here, and what ran whole there and was skipped here.  A red is still red: the run's exit
+code does not change.  Standard library only.
 """
 import datetime
 import json
@@ -138,6 +144,12 @@ def problems(rec):
             _need(said, "memory.", mem, "files", choices=("memory", "disk"))
             _need(said, "memory.", mem, "folder", str)
             _need(said, "memory.", mem, "peak", int)
+    if "against" in rec:        # the run read beside an earlier one's record
+        ag = _need(said, "", rec, "against", dict)
+        if isinstance(ag, dict):
+            _need(said, "against.", ag, "commit", str)
+            for k in ("new", "before", "mended", "less"):
+                _need(said, "against.", ag, k, list)
     if "parts" in rec:
         for name, p in (_need(said, "", rec, "parts", dict) or {}).items():
             for k in ("from", "at", "sha256"):
@@ -202,6 +214,68 @@ def summary(rec):
             "skipped in part: " + names(("partial",)),
             "skipped whole: " + names(("skip",)),
             "red: " + names(RED)]
+
+
+def read_base(path, side):
+    """The earlier record of `--against` -> (record, None), or (None, why it cannot be one)."""
+    try:
+        base = json.loads(Path(path).read_text(encoding="utf-8"))
+    except (OSError, ValueError) as e:
+        return None, "%s cannot be read: %s" % (path, e)
+    wrong = problems(base)
+    if wrong:
+        return None, "%s is no record of a run: %s" % (path, wrong[0])
+    if base["side"] != side:
+        return None, "%s is a record of the %s side, this run is the %s side" % (path, base["side"], side)
+    return base, None
+
+
+def _by_name(rec):
+    """{name: (its worst status among its copies, its failed checks)}."""
+    out = {}
+    for i in rec.get("items") or []:
+        c = i["counts"]
+        got = (i["status"], c["failures"] + c["errors"])
+        old = out.get(i["name"])
+        if old is None or STATUSES.index(got[0]) < STATUSES.index(old[0]):
+            out[i["name"]] = got
+    return out
+
+
+def against(rec, base, path=""):
+    """This run's reds beside an earlier run's -> the `against` of its record: {"record", "commit", "setup",
+    "new": [names], "before": [names], "mended": [red there, not here], "less": [ran whole there, skipped here],
+    "unknown": [red here, not run there: a part of `new`], "worse": [red in both, more failed checks here]}."""
+    here, there = _by_name(rec), _by_name(base)
+    red = sorted(n for n, (s, _f) in here.items() if s in RED)
+    return {"record": str(path), "commit": base["commit"], "setup": (base.get("setup") or {}).get("name"),
+            "new": [n for n in red if n not in there or there[n][0] not in RED],
+            "before": [n for n in red if n in there and there[n][0] in RED],
+            "unknown": [n for n in red if n not in there],
+            "worse": [n for n in red if n in there and there[n][0] in RED and here[n][1] > there[n][1]],
+            "mended": sorted(n for n, (s, _f) in here.items() if s not in RED and n in there and there[n][0] in RED),
+            "less": sorted(n for n, (s, _f) in here.items() if s in SKIPPED and n in there and there[n][0] == "pass")}
+
+
+def against_lines(rec, got):
+    """What `--against` prints, after the run's own lines."""
+    def line(label, names):
+        return "%s: %d%s" % (label, len(names), ("  " + " ".join(names)) if names else "")
+    mine = (rec.get("setup") or {}).get("name")
+    out = ["against %s (commit %s%s)" % (got["record"], got["commit"][:10],
+                                          ", set-up " + got["setup"] if got["setup"] else "")]
+    if mine != got["setup"]:
+        out.append("  NOT THE SAME SET-UP: this run's is %s; a red may be the set-up's" % (mine or "none declared"))
+    out += [line("  red, NEW", got["new"]), line("  red, as before", got["before"])]
+    if got["unknown"]:
+        out.append(line("  of the new, not in that record at all", got["unknown"]))
+    if got["worse"]:
+        out.append(line("  red as before, but with more failed checks than there", got["worse"]))
+    if got["mended"]:
+        out.append(line("  red there, not red here", got["mended"]))
+    if got["less"]:
+        out.append(line("  ran whole there, skipped here", got["less"]))
+    return out
 
 
 def write(rec, path):

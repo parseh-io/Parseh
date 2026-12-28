@@ -238,6 +238,19 @@ class Runner(unittest.TestCase):
         self.assertIn("one is not two", Path(it["log"]).read_text(encoding="utf-8"))
         self.assertIn("test_m_fail.py", r.stdout)
 
+    def test_against_an_earlier_run_the_new_reds_are_told_from_the_old(self):
+        _r, _doc, out = self.run_runner("test_m_fail.py", "test_m_green.py")
+        old = out / "record.json"
+        r, doc, _ = self.run_runner("--against", str(old), "test_m_fail.py", "test_m_broken.py", "test_m_green.py")
+        self.assertEqual(r.returncode, 1, r.stdout + r.stderr)
+        self.assertIn("red, NEW: 1  tests/test_m_broken.py", r.stdout)
+        self.assertIn("red, as before: 1  tests/test_m_fail.py", r.stdout)
+        self.assertEqual((doc["against"]["new"], doc["against"]["before"]),
+                         (["tests/test_m_broken.py"], ["tests/test_m_fail.py"]))
+        r, doc, _ = self.run_runner("--against", str(self.tmp / "none.json"), "test_m_green.py")
+        self.assertEqual((r.returncode, doc), (2, None), "a record that is not there: refused before anything runs")
+        self.assertIn("NOT STARTED: --against: ", r.stdout)
+
     def test_a_module_skipped_whole_is_skip_with_its_reason_never_green(self):
         r, doc, _ = self.run_runner("test_m_skip_all.py")
         self.assertEqual(r.returncode, 77, r.stdout + r.stderr)
