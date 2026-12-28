@@ -486,6 +486,8 @@ def credits():
     out["sentmodel"] = (esc(sentmodelpins.MODEL_CREDIT), licence_link(sentmodelpins.MODEL_LICENCE))
     for name, lic, _url in sentmodelpins.PROGRAM_LICENCES:
         out["sentmodel:" + name.lower()] = ("", licence_link(lic))
+    import llamapins
+    out["llama"] = (esc(llamapins.CREDIT), licence_link(llamapins.LICENCE))
     return out
 
 
@@ -646,6 +648,16 @@ def fetched():
         "tokenizer.",
         "&copy; The Hugging Face team",
         who["sentmodel:transformers"][1]))
+    import llamapins
+    out.append(work(
+        "The optional writing model: the program it runs in (llama.cpp)",
+        "In <code>llm-scoring/runtime/</code>, installed with the writing model under <a href=\"/settings/reading-help/\">"
+        "Reading help</a> or <a href=\"/settings/sentence-model/\">Models</a>, in Settings: llama.cpp "
+        "with its Python library, llama-cpp-python, fetched ready-made from "
+        "<a href=\"%s\" rel=\"noopener\" target=\"_blank\">%s</a>, with the libraries it needs from PyPI, each checked "
+        "against its pinned digest and under its own licence; where no ready-made one fits, it is built from its source, "
+        "from PyPI." % (esc(llamapins.PROJECT), esc(llamapins.PROJECT.split("//", 1)[1])),
+        *who["llama"]))
     out.append(outside_collections())
     out.append(work(
         "The Parquet library (pyarrow)",

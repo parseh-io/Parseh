@@ -4,14 +4,16 @@ installing it, removing it, and its Python.  Nothing else in Parseh decides any 
 
     llm-scoring/runtime/        an environment of its own, never Parseh's: llama-cpp-python and numpy
     llm-scoring/install.log     what the last install printed, for the page's "What it said"
+    llm-scoring/wheels/         the ready-made files while they arrive (Stop keeps them), gone once installed
     llm-scoring/tmp/            pip's scratch, gone when the install ends
+    llm-scoring/ready-failed    the ready-made file that did not start on this computer: it is built from source since
 
 Two parts of Parseh use it, neither of them the other's: the writing model (lib/glossmodelwrite.py) and the
 transcript review (lib/lmlikelihoodconfig.py).  The folder keeps the name it had, so a computer that has the program
 already goes on with it.  The program inside is started with lib/llamabackend.py, which both workers load.
 
 THE ROADS.  road() is how this computer gets it:
-    "ready"   ready-made files, each pinned by address, size and SHA-256 (READY): no compiler
+    "ready"   ready-made files, each pinned by address, size and SHA-256 (lib/llamapins.py): no compiler
     "build"   llama-cpp-python compiled here from its source (lib/lm-scoring-requirements.txt): a C/C++ compiler
 `build()` is the one install, whoever asks; it says how far it is, stops when told, and leaves a program that was
 STARTED once, or raises ModelError with a sentence a person can act on.  status() reads files only.
@@ -30,21 +32,21 @@ import time
 LIB = os.path.dirname(os.path.abspath(__file__))
 if LIB not in sys.path:
     sys.path.insert(0, LIB)
+import llamapins      # noqa: E402
 ROOT = os.path.dirname(LIB)
 HOME = os.path.join(ROOT, "llm-scoring")
 FOLDER = os.path.join(ROOT, "llm-scoring", "runtime")       # the program; HOME holds the log and the scratch beside it
 BACKEND = os.path.join(LIB, "llamabackend.py")
 REQUIREMENTS = os.path.join(LIB, "lm-scoring-requirements.txt")
 PIN = "0.3.35"
-VERSIONS = ("0.3.35",)              # the versions Parseh's workers were run with (lib/llamabackend.py asks this list)
-# the ready-made files, {kind of computer: [(file, address, bytes, SHA-256)]}: none until an address is allowed
-READY = {}
+VERSIONS = ("0.3.35", "0.3.38")     # the versions Parseh's workers were run with (lib/llamabackend.py asks this list)
 # the source road's sizes: what pip fetches (the source 74.9 MB, numpy, the small packages, the build's own tools)
 # and what is kept, measured 2026-12-28 on Linux x86-64, where it took under 3 minutes on an i9-12900K
 BUILD_DOWNLOAD = 130 * 1000 * 1000
-KEPT = 240 * 1000 * 1000
+KEPT = 250 * 1000 * 1000
 DISK_MARGIN = 500 * 1000 * 1000
 BUILD_SECONDS = 3600
+CPUINFO = "/proc/cpuinfo"
 
 LOCK = threading.RLock()
 # the state the pages draw while an install runs; the same dict for its whole life (lib/lmlikelihoodconfig.py names it)
@@ -112,11 +114,94 @@ def on_disk():
 # ---------------------------------------------------------------- how this computer gets it
 
 def road():
-    return "ready" if ready_files() else "build"
+    return "build" if no_ready() else "ready"
 
 
 def ready_files():
-    return []
+    """[(file, address, bytes, SHA-256)] of this computer's ready-made program, or [] where it is built."""
+    import getsentmodel
+    return [] if no_ready() else list(llamapins.WHEELS[getsentmodel.platform_key()])
+
+
+def no_ready():
+    """Why this computer cannot use the ready-made program, as a sentence, or "".  Asked before anything is fetched."""
+    import getsentmodel
+    key = getsentmodel.platform_key()
+    if key == "macOS x86_64":
+        return "The ready-made program is for Macs with an Apple chip, and this Mac has an Intel processor."
+    if key not in llamapins.WHEELS:
+        return "Parseh knows no ready-made program for this kind of computer."
+    if "%d.%d" % sys.version_info[:2] != llamapins.RUNTIME_PYTHON:
+        return "The ready-made program is for Python %s, and this Parseh runs on Python %d.%d." % (
+            (llamapins.RUNTIME_PYTHON,) + sys.version_info[:2])
+    if key.startswith("linux") and not _glibc_ok(getsentmodel._glibc()):
+        return "The ready-made program needs a newer or another Linux than this one (glibc %d.%d)." % llamapins.GLIBC
+    if key.startswith("macOS") and 0 < getsentmodel._mac_major() < llamapins.MACOS_FLOOR:
+        return "The ready-made program needs macOS %d or newer." % llamapins.MACOS_FLOOR
+    if key in ("linux x86_64", "windows amd64") and avx2() is False:
+        return "The ready-made program needs a newer processor than this computer has (one with AVX2)."
+    if _ready_failed() == llamapins.WHEELS[key][0][0]:
+        return "The ready-made program did not start on this computer."
+    return ""
+
+
+def _glibc_ok(got):
+    try:
+        return got[0] == "glibc" and tuple(int(n) for n in got[1].split(".")[:2]) >= llamapins.GLIBC
+    except (ValueError, IndexError):
+        return False
+
+
+def avx2():
+    """Has this x86-64 processor what the ready-made program was compiled for?  None where it cannot be told."""
+    try:
+        if os.name == "nt":
+            import ctypes
+            return bool(ctypes.windll.kernel32.IsProcessorFeaturePresent(40))     # PF_AVX2_INSTRUCTIONS_AVAILABLE
+        with open(CPUINFO, encoding="utf-8", errors="replace") as f:
+            for line in f:
+                if line.startswith("flags"):
+                    return {"avx2", "fma", "f16c", "bmi2"} <= set(line.split(":", 1)[1].split())
+    except (OSError, AttributeError, IndexError):
+        pass
+    return None
+
+
+def windows_lacks():
+    """The files of Microsoft's C++ runtime this Windows cannot load, asked of the Python the program's starts from."""
+    if os.name != "nt":
+        return []
+    import ctypes
+    out = []
+    for name in llamapins.WINDOWS_DLLS:
+        try:
+            ctypes.WinDLL(name)
+        except OSError:
+            out.append(name)
+    return out
+
+
+def _ready_failed():
+    try:
+        with open(os.path.join(HOME, "ready-failed"), encoding="utf-8") as f:
+            return f.read().strip()
+    except OSError:
+        return ""
+
+
+def _wheel(name):
+    return os.path.join(HOME, "wheels", name)
+
+
+def _arrived(name, size):
+    """Bytes of a ready-made file that are here, whole or in part."""
+    import download
+    try:
+        if os.path.getsize(_wheel(name)) == size:
+            return size
+    except OSError:
+        pass
+    return min(size, download.leftover(_wheel(name)))
 
 
 def compiler_missing():
@@ -153,19 +238,32 @@ def cannot():
     if importlib.util.find_spec("ensurepip") is None:
         return ("This computer’s Python cannot make the separate folder the program lives in (it lacks ensurepip). "
                 "Installing Parseh again with its own installer gives it one that can.")
-    if road() == "build" and compiler_missing():
-        return ("Here the program has to be built from its source, and this computer has no C++ compiler to do it. %s; "
-                "once it is installed, come back to this page." % compiler_words())
+    if road() == "build":
+        if compiler_missing():
+            return ("%s So it has to be built from its source here, and this computer has no C++ compiler to do it. "
+                    "%s; once it is installed, come back to this page." % (no_ready(), compiler_words()))
+    elif windows_lacks():
+        return ("This Windows lacks a free part from Microsoft that the program needs, the Visual C++ Redistributable "
+                "(%s). Take the X64 one on Microsoft’s page and install it, then come back to this page."
+                % ", ".join(windows_lacks()))
     return ""
+
+
+def cannot_link():
+    """Where a person gets what cannot() says is missing -> {"href", "text"}, or None."""
+    if road() == "ready" and windows_lacks():
+        return {"href": llamapins.WINDOWS_PAGE, "text": "Microsoft’s page"}
+    return None
 
 
 def plan():
     """What an install does here, before it starts -> {"road", "download", "kept", "from", "time"}."""
     if road() == "ready":
-        return {"road": "ready", "download": sum(f[2] for f in ready_files()), "kept": KEPT, "from": "GitHub and PyPI",
-                "time": "about a minute"}
-    return {"road": "build", "download": BUILD_DOWNLOAD, "kept": KEPT, "from": "PyPI, the public store of Python’s programs,",
-            "time": "a few minutes on a fast computer, up to half an hour on a slow one"}
+        files = ready_files()
+        return {"road": "ready", "download": sum(f[2] - _arrived(f[0], f[2]) for f in files), "kept": KEPT,
+                "from": "GitHub and PyPI, two public stores of programs", "time": "", "because": ""}
+    return {"road": "build", "from": "PyPI, the public store of Python’s programs,", "download": BUILD_DOWNLOAD, "kept": KEPT, "time": "it took under 3 minutes on the fast desktop it was timed on (Intel Core i9-12900K), and a slower "
+                    "computer takes longer", "because": no_ready()}
 
 
 def status():
@@ -174,7 +272,8 @@ def status():
         job = dict(INSTALL)
     is_here = here()
     return {"here": is_here, "version": version() if is_here else None, "on_disk": on_disk() if is_here else 0,
-            "plan": None if is_here else plan(), "cannot": "" if is_here else cannot(), "job": job,
+            "plan": None if is_here else plan(), "cannot": "" if is_here else cannot(),
+            "link": None if is_here else cannot_link(), "job": job,
             "log": os.path.isfile(log_file()), "folder": folder()}
 
 
@@ -264,14 +363,98 @@ def build(say=lambda line, done=None, total=None: None, cancel=None, flags=None,
         _BUSY.release()
 
 
-def _room():
+def _room(passing):
     parent = HOME if os.path.isdir(HOME) else ROOT
     import download
-    need = plan()["download"] * 3 + KEPT + DISK_MARGIN      # the source, unpacked and compiled, before it is cleared
+    need = passing + KEPT + DISK_MARGIN
     free = shutil.disk_usage(parent).free
     if free < need:
         raise ModelError("The disk has %s free, and installing the program needs about %s for a while. Free some space, "
                          "then try again." % (download.size_text(free), download.size_text(need)))
+
+
+def _scratch():
+    tmp = os.path.join(HOME, "tmp")
+    shutil.rmtree(tmp, ignore_errors=True)
+    os.makedirs(tmp)
+    return tmp
+
+
+def _pip_env(tmp):
+    return dict(os.environ, TMPDIR=tmp, TEMP=tmp, TMP=tmp, PIP_NO_INPUT="1", PIP_DISABLE_PIP_VERSION_CHECK="1",
+                PYTHONNOUSERSITE="1", PYTHONUNBUFFERED="1")
+
+
+def _fetch_ready(say, cancel):
+    """The ready-made files, each checked, then put in place by pip with the network shut.  What was there stays until
+    every file has arrived."""
+    import download
+    import project
+    import venv
+    import version as parseh
+    files = ready_files()
+    total, before = sum(f[2] for f in files), 0
+    _room(total)
+    os.makedirs(os.path.dirname(_wheel("x")), exist_ok=True)
+    try:
+        os.remove(log_file())           # an older install's words are not this one's
+    except OSError:
+        pass
+    for name, url, size, sha in files:
+        if _arrived(name, size) < size or not os.path.isfile(_wheel(name)):
+            def progress(done, _whole, _phase, before=before):
+                say("Fetching the program: %s of %s" % (download.size_text(before + done), download.size_text(total)),
+                    before + done, total)
+            try:
+                progress(download.leftover(_wheel(name)), None, None)
+                download.fetch(url, _wheel(name), cancel=cancel, sha256=sha, size=size, limit=size + 1, progress=progress,
+                               headers={"User-Agent": project.agent(parseh.VERSION)})
+            except download.Cancelled:
+                raise
+            except (OSError, ValueError) as e:
+                raise ModelError(_fetch_words(e))
+        before += size
+    say("Putting the program in place", total, total)
+    tmp = _scratch()
+    try:
+        venv.EnvBuilder(with_pip=True, clear=True).create(folder())
+    except (OSError, subprocess.SubprocessError) as e:
+        raise ModelError("The program’s folder could not be made on this computer: %s" % str(e)[:200])
+    wanted = os.path.join(tmp, "files.txt")
+    with open(wanted, "w", encoding="utf-8") as f:
+        for name, _url, _size, sha in files:
+            f.write("../wheels/%s --hash=sha256:%s\n" % (name, sha))    # from the scratch folder pip runs in: no space
+    try:
+        _run([python(), "-m", "pip", "install", "--no-index", "--no-deps", "--require-hashes", "--only-binary=:all:",
+              "--no-cache-dir", "-r", wanted], _pip_env(tmp), say, cancel)
+        say("Starting the program once, to be sure it runs", total, total)
+        if not probe(python(), fresh=True).get("available"):
+            with open(os.path.join(HOME, "ready-failed"), "w", encoding="utf-8") as f:
+                f.write(files[0][0])
+            raise ModelError("The ready-made program does not start on this computer, so it was taken away again. The "
+                             "next press builds it from its source instead, which needs a C++ compiler.")
+    except BaseException:
+        shutil.rmtree(folder(), ignore_errors=True)
+        raise
+    shutil.rmtree(os.path.dirname(_wheel("x")), ignore_errors=True)
+
+
+def _fetch_words(e):
+    """What stopped a file on its way, as a sentence a person can act on."""
+    import download
+    import urllib.error
+    if isinstance(e, download.Mismatch):
+        return ("A file arrived different from the one Parseh knows, so it was thrown away and nothing was installed. Press "
+                "again to fetch it anew; if it happens again, the server is sending something else.")
+    if isinstance(e, urllib.error.HTTPError):
+        return "The server answered %d. What arrived is kept: try again later." % e.code
+    if getattr(e, "errno", None) == 28:
+        return "The disk is full. Free some space, then try again: what arrived is kept."
+    if isinstance(e, PermissionError):
+        return "Parseh may not write in its own folder: %s" % str(e)[:200]
+    if isinstance(e, OSError):
+        return "The program could not be fetched. Check the internet connection, then try again: what arrived is kept."
+    return "The program could not be fetched: %s" % str(e)[:200]
 
 
 def _build(say, cancel, flags):
@@ -281,10 +464,10 @@ def _build(say, cancel, flags):
     why = "" if flags is not None else cannot()
     if why:
         raise ModelError(why)
-    _room()
-    tmp = os.path.join(HOME, "tmp")
-    shutil.rmtree(tmp, ignore_errors=True)
-    os.makedirs(tmp)
+    if not source:
+        return _fetch_ready(say, cancel)
+    _room(BUILD_DOWNLOAD * 3)       # the source, unpacked and compiled, before it is cleared
+    tmp = _scratch()
     say("Preparing the program’s folder")
     whole = version() is not None and os.path.isfile(python())
     try:
@@ -292,8 +475,7 @@ def _build(say, cancel, flags):
         venv.EnvBuilder(with_pip=True, clear=not whole).create(folder())
     except (OSError, subprocess.SubprocessError) as e:
         raise ModelError("The program’s folder could not be made on this computer: %s" % str(e)[:200])
-    env = dict(os.environ, TMPDIR=tmp, TEMP=tmp, TMP=tmp, PIP_NO_INPUT="1", PIP_DISABLE_PIP_VERSION_CHECK="1",
-               PYTHONNOUSERSITE="1", PYTHONUNBUFFERED="1", CMAKE_BUILD_PARALLEL_LEVEL="2", FORCE_CMAKE="1",
+    env = dict(_pip_env(tmp), CMAKE_BUILD_PARALLEL_LEVEL="2", FORCE_CMAKE="1",
                CMAKE_ARGS=flags or cpu_flags())
     say("Fetching the program’s source")
     try:
@@ -391,17 +573,18 @@ def why_failed(log):
         return "The program could not be fetched. Check the internet connection, then try again."
     if "killed signal" in low or "out of memory" in low or "internal compiler error: killed" in low:
         return "This computer ran out of memory while building the program. Close other programs, then try again."
-    return "Building the program stopped with an error this page does not know. What it said is below."
+    return "Installing the program stopped with an error this page does not know. What it said is below."
 
 
 def remove():
-    """The program and its log; nothing else in llm-scoring/ is touched."""
+    """The program, its log and what had arrived of its files; nothing else in llm-scoring/ is touched."""
     if busy():
         raise ModelError("The program is being installed: stop that first.")
     _let_go()
     shutil.rmtree(folder(), ignore_errors=True)
     if os.path.exists(folder()):
         raise ModelError("Some of the program could not be removed: something may still be using it. Try again in a moment.")
+    shutil.rmtree(os.path.join(HOME, "wheels"), ignore_errors=True)
     try:
         os.remove(log_file())
     except OSError:

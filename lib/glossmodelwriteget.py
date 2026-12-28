@@ -134,6 +134,9 @@ def _program(say):
 def _stopped_says():
     """What Stop left, for the pages: it differs with the step it came in."""
     if not has_program():
+        import llamaruntime
+        if llamaruntime.road() == "ready":
+            return "Stopped. What arrived of the program is kept, and the next press goes on from there."
         return "Stopped. The program is not installed: the next press starts it again from its beginning."
     import download
     if any(download.leftover(_path_of(z)) for z in glossmodelwrite.SIZES):

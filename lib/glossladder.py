@@ -118,18 +118,18 @@ def _writing(where=None):
         return out
     if not prog["here"]:
         if prog["cannot"]:
-            out["what"] = prog["cannot"]
+            out["what"], out["link"] = prog["cannot"], prog["link"]
             return out
         if not may_install_program(prog, where):
-            out["what"] = ("Its program is built from its source here, so it is installed at the computer Parseh runs "
-                           "on: open this page there.")
+            out["what"] = ("Its program has to be built from its source there, so it is installed at the computer Parseh "
+                           "runs on: open this page there.")
             return out
     out["install"] = {"post": "/settings/api/sentence-model/get", "body": st["body"]}
     does = []
     if not prog["here"]:
         plan = prog["plan"]
-        does.append("the program is fetched from %s%s: %s" % (
-            plan["from"], " and built on this computer" if plan["road"] == "build" else "", plan["time"]))
+        does.append("the program is fetched from %s%s" % (
+            plan["from"], " and built on this computer: %s" % plan["time"] if plan["road"] == "build" else ""))
     if not f["here"]:
         does.append("the model is fetched from Hugging Face")
     if not st["body"].get("program"):
@@ -138,6 +138,8 @@ def _writing(where=None):
     out["press"] = "One press does it all. " + " ".join(
         "%s, %s." % (order[i] if i < len(does) - 1 else "Last", d) for i, d in enumerate(does)) if len(does) > 1 else \
         "%s%s." % (does[0][:1].upper(), does[0][1:])
+    if not prog["here"] and prog["plan"]["because"]:
+        out["press"] = prog["plan"]["because"] + " So it is built from its source here. " + out["press"]
     out["button"] = "Install both" if not prog["here"] and not f["here"] else \
         "Install its program" if not prog["here"] else "Install"
     return out

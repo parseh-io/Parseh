@@ -1,6 +1,6 @@
 ## [a0.8.8] - unreleased
 ### Changed
-- The writing model installs in one press with the program it runs in, from Reading help or Models
+- The writing model installs in one press with the program it runs in, from Reading help or Models, without a compiler on most computers
 
 ## [a0.8.7] - 2026-12-27
 ### Added

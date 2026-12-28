@@ -60,9 +60,10 @@ SIZES = {
         "recommended": True,
         "meanings": None,
         "note": "In Parseh's own review of real glosses it was as good as medium and large in every "
-                "language, at about half and a quarter of their time. Where a part of a sentence has no gloss "
-                "from the translation, what it writes is worse than the gloss Parseh makes word by word in most languages "
-                "reviewed, so it writes there only where it earned that on this computer.",
+                "language, at about half and a quarter of their time. Where the "
+                "translation leaves a part of a sentence out, a model can write its gloss: what small writes is worse than "
+                "the gloss Parseh makes word by word in most languages reviewed, so it is used only where it earned that "
+                "on this computer.",
     },
     "medium": {
         "name": "Qwen3 1.7B", "repo": "unsloth/Qwen3-1.7B-GGUF", "revision": "d7f544eead698dbd1f15126ef60b45a1e1933222",
@@ -73,7 +74,7 @@ SIZES = {
                   "file of 6 bits by Unsloth, under the Apache License 2.0, from Hugging Face",
         "meanings": None,               # four as equals: "confirmed" lost here (better 2 / worse 7.5 / same 3.5 of 13)
         "note": "It was not better than small in Parseh's own review of real glosses, only slower: about twice its "
-                "time. What it writes for a part of a sentence with no gloss from the translation is better than the "
+                "time. Where the translation leaves a part of a sentence out, the gloss it writes is better than the "
                 "word-by-word gloss in some languages only.",
     },
     "large": {
@@ -86,8 +87,8 @@ SIZES = {
                   "file of 4 bits by Unsloth, under the MIT License, from Hugging Face",
         "meanings": "confirmed",        # WRITE_MEANINGS for this model (better 5 / worse 1 / same 4 of 10 changed)
         "note": "It was not better than small in Parseh's own review of real glosses, only slower: about four times "
-                "its time. But what it writes for a part of a sentence with no gloss from the translation is better "
-                "than the word-by-word gloss in every language reviewed.",
+                "its time. But where the translation leaves a part of a sentence out, the gloss it writes is "
+                "better than the word-by-word gloss in every language reviewed.",
     },
 }
 

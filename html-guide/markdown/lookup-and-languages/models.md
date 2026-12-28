@@ -66,22 +66,35 @@ Two things, and one press installs both:
 
 1. **The program a model runs in**, called llama.cpp. A model is only a
    file; this program reads it. It lives in a folder of its own inside
-   Parseh's (`llm-scoring/`), about 240 MB, and is installed once for every
+   Parseh's (`llm-scoring/`), about 250 MB, and is installed once for every
    size.
 2. **The model**, one file, in the size you choose.
 
 Press **Install** on a size, here or on the writing model's step in
 [Settings → Reading help](reading-help.md#a-writing-model-from-its-card),
 which takes the small one. A line says which step it is at and how far, and
-**Stop** ends it; what arrived of the model is kept. When the program and the
+**Stop** ends it; what arrived is kept. When the program and the
 model are in place, Parseh tries the model with its questions, for some
 minutes, and there is nothing more to press.
 
-The program is built on your computer from its source, which takes a few
-minutes on a fast computer and up to half an hour on a slow one. That needs a
-C++ compiler: where the computer has none, the card says so and names the
-free one to install. Because it is a build, it is started at the computer
-Parseh runs on, not from another device.
+On most computers the program comes ready-made, about 41 MB on Linux, from the
+[llama-cpp-python](https://github.com/abetlen/llama-cpp-python) project's
+releases on GitHub, and the libraries it needs from PyPI. Each file is checked
+against the one Parseh knows, and refused if it differs. Ready-made files
+exist for Windows and Linux on ordinary processors, Linux on ARM, and Macs
+with an Apple chip. Parseh's makers have run the Linux one, on an ordinary
+processor; not yet the others.
+
+Elsewhere the program is built on your computer from its source: a Mac with an
+Intel processor, Windows on ARM, an older processor without AVX2, a Python other
+than the one Parseh installs. The card says so before you press, and why. The
+build took under 3 minutes on a fast desktop (Intel Core i9-12900K), and a
+slower computer takes longer. It needs a C++ compiler: where the computer
+clearly has none, the card says so and names the free one to install. A build is
+started at the computer Parseh runs on, not from another device.
+
+On Windows the program also needs a free part from Microsoft, the Visual C++
+Redistributable. Where it is missing, the card says so, with the link.
 
 If it fails, the card says what to do, and **What the install said** holds
 its whole record. **Remove the program…** gives its space back; the model

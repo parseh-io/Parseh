@@ -191,6 +191,12 @@ Wei Wang, *Language-agnostic BERT Sentence Embedding*, Google, 2020), as
 they need, each under its own licence. A Words pack built with it carries the scores and the word links it gave,
 no part of the model.
 
+**The program the writing model runs in**, fetched only if you ask on
+[Settings → Reading help](../lookup-and-languages/reading-help.md#a-writing-model-from-its-card) or
+[Settings → Models](../lookup-and-languages/models.md), is no part of Parseh: **llama.cpp** (the ggml authors) with its
+Python library, [llama-cpp-python](https://github.com/abetlen/llama-cpp-python) (Andrei Betlen), both under the **MIT**
+licence, with the libraries they need, each under its own.
+
 The installer fetches micromamba, Python and the packages
 `environment.yml` lists. Each of them is under the licence it comes with;
 the Parquet library, **pyarrow**, which reads CoVoST 2's sentences for the

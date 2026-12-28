@@ -1787,7 +1787,19 @@ own, `llm-scoring/runtime/`. That module alone says where it is, whether it is h
 finished record of a version in `VERSIONS`), installs it (`build`), removes it and starts it once to be sure. The writing
 model and the transcript review (LM likelihood) both use it and neither owns it; the class both workers load a model
 with is `lib/llamabackend.py`'s `Backend`. An install or "Try it" of a writing model installs the program first where it
-is absent (`glossmodelwriteget._program`), as step 1 of the same job. A build from source is the computer's alone to
+is absent (`glossmodelwriteget._program`), as step 1 of the same job.
+
+Two roads (`road()`), decided before anything is fetched. **Ready-made**: the files of `lib/llamapins.py` (name, address,
+size, SHA-256, for Python 3.12), from llama-cpp-python's GitHub releases and PyPI, fetched by `lib/download.py` into
+`llm-scoring/wheels/` (Stop keeps them) and installed by pip with `--no-index --no-deps --require-hashes`. 0.3.35 on Linux
+x86-64 and arm64 and on Windows x64; 0.3.38 on Apple-chip Macs, whose 0.3.35 file is damaged as published. On 150 pick
+questions (Persian into English, 539 options, Qwen3 0.6B, Linux x86-64, 2026-12-28) the two versions put the same option first
+148 times and the whole list in the same order 144 times. Only the Linux x86-64 files were ever run. **From source**:
+wherever `no_ready()` gives a reason (another kind of computer, no AVX2, FMA, F16C or BMI2, glibc before 2.17, macOS before
+11, another Python, or a ready-made program that did not start here: `llm-scoring/ready-failed`), and always for the transcript
+review's own install. `windows_lacks()` asks Windows for Microsoft's C++ runtime before the fetch.
+
+A build from source is the computer's alone to
 start (`glossmodel.build`, `lib/settingspage.py`). `glossmodel.installed` counts a writing model only with its program.
 
 **The writing model.** Any GGUF file, in that program, on the processor only. It

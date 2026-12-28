@@ -56,7 +56,8 @@ glossing: a rebuild here with another backend changes it for both.
 This explicitly installs runtime code only in `llm-scoring/runtime/`, never
 into Parseh's Python environment. The package pins are in
 `lib/lm-scoring-requirements.txt`. The compatible binding version is
-**llama-cpp-python 0.3.35**, with its bundled llama.cpp, plus NumPy 2.2.6.
+**llama-cpp-python 0.3.35**, with its bundled llama.cpp, plus NumPy 2.2.6
+(0.3.38 is accepted too: the writing model's ready-made one on Apple-chip Macs).
 Python versions/platforms need compatible wheels or a working source build.
 Changing that pin requires rechecking the low-level C interface and scores.
 

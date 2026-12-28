@@ -34,6 +34,9 @@ def lay(folder, version=llamaruntime.PIN, record=True):
     open(py, "w").close()
 
 
+NO_READY = llamaruntime.no_ready
+
+
 class Base(unittest.TestCase):
     def setUp(self):
         d = tempfile.mkdtemp()
@@ -43,6 +46,7 @@ class Base(unittest.TestCase):
                   mock.patch.object(llamaruntime, "FOLDER", os.path.join(d, "llm-scoring", "runtime")),
                   mock.patch.object(llamaruntime, "INSTALL", {"state": "not-requested"}),
                   mock.patch.object(llamaruntime, "compiler_missing", lambda: False),
+                  mock.patch.object(llamaruntime, "no_ready", lambda: "Made for another computer."),   # the build road
                   mock.patch.object(glossmodel, "FOLDER", os.path.join(d, "glossmodel")),
                   mock.patch.object(glossmodel, "WRITING", os.path.join(d, "glossmodel", "writing.json")),
                   mock.patch.object(glossmodelwriteget, "FOLDER", os.path.join(d, "glossmodel", "writing")),
@@ -109,7 +113,7 @@ class Installing(Base):
             def create(self, folder):
                 os.makedirs(folder, exist_ok=True)
         with mock.patch.object(llamaruntime, "_run", pip), mock.patch("venv.EnvBuilder", Venv), \
-                mock.patch.object(llamaruntime, "cannot", lambda: ""), mock.patch.object(llamaruntime, "_room", lambda: None), \
+                mock.patch.object(llamaruntime, "cannot", lambda: ""), mock.patch.object(llamaruntime, "_room", lambda n: None), \
                 mock.patch.object(llamaruntime, "probe", lambda *a, **k: {"available": kw.get("starts", True)}):
             llamaruntime.build(say=lambda line, done=None, total=None: said.append((line, done, total)))
         return said
@@ -162,6 +166,112 @@ class Installing(Base):
             threading.Event().wait(0.1)
         else:
             self.fail("the program pip started is still running")
+
+
+class ReadyMade(Base):
+    """The road without a compiler: which computers have it, and what it does with the files (all stand-ins)."""
+
+    def on(self, key="linux x86_64", libc=("glibc", "2.40"), cpu="flags : fma f16c avx2 bmi2", mac=15, py=(3, 12, 1)):
+        import getsentmodel
+        info = os.path.join(self.d, "cpuinfo")
+        with open(info, "w") as f:
+            f.write("processor : 0\n%s\n" % cpu)
+        with mock.patch.object(getsentmodel, "platform_key", lambda: key), mock.patch.object(getsentmodel, "_glibc", lambda: libc), \
+                mock.patch.object(getsentmodel, "_mac_major", lambda: mac), mock.patch.object(llamaruntime, "CPUINFO", info), \
+                mock.patch.object(llamaruntime.sys, "version_info", py):
+            return NO_READY()
+
+    def test_which_computers_have_it(self):
+        self.assertEqual(self.on(), "")
+        for kw, word in ((dict(cpu="flags : fma f16c avx bmi2"), "AVX2"), (dict(key="macOS x86_64"), "Intel"),
+                         (dict(key=None), "no ready-made"), (dict(libc=("glibc", "2.12")), "glibc"),
+                         (dict(libc=("", "")), "glibc"), (dict(key="macOS arm64", mac=10), "macOS 11"),
+                         (dict(py=(3, 13, 0)), "Python 3.13")):
+            self.assertIn(word, self.on(**kw), kw)
+        for key in ("linux aarch64", "macOS arm64", "windows amd64"):
+            with mock.patch.object(llamaruntime, "avx2", lambda: True):
+                self.assertEqual(self.on(key=key, cpu="Features : fp asimd"), "", key)
+
+    def test_the_pins(self):
+        import llamapins
+        for key, files in llamapins.WHEELS.items():
+            tag = "0.3.38" if key == "macOS arm64" else "0.3.35"
+            self.assertIn(tag, llamaruntime.VERSIONS)
+            self.assertTrue(files[0][1].startswith(llamapins.PROJECT + "/releases/download/v%s/" % tag), key)
+            self.assertEqual(len(files), 6)
+            for name, url, size, sha in files:
+                self.assertTrue(url.endswith("/" + name))
+                self.assertTrue(url.startswith((llamapins.PROJECT, "https://files.pythonhosted.org/packages/")))
+                self.assertRegex(sha, r"^[0-9a-f]{64}$")
+                self.assertGreater(size, 1000)
+
+    def install(self, fetch=None, starts=True, files=(("a.whl", "https://x/a.whl", 3, "0" * 64), ("b.whl", "https://x/b.whl", 4, "1" * 64))):
+        self.pip, self.asked, said = [], [], []
+
+        def arrive(url, dest, **kw):
+            self.asked.append(url)
+            with open(dest, "wb") as f:
+                f.write(b"x" * kw["size"])
+            kw["progress"](kw["size"], kw["size"], "")
+
+        def pip(args, env, say, cancel):
+            self.pip.append(args)
+            with open(args[-1]) as f:
+                self.wanted = f.read()
+            lay(llamaruntime.FOLDER)
+        with mock.patch.object(llamaruntime, "no_ready", lambda: ""), mock.patch.object(llamaruntime, "ready_files", lambda: list(files)), \
+                mock.patch("download.fetch", fetch or arrive), mock.patch.object(llamaruntime, "_run", pip), \
+                mock.patch("venv.EnvBuilder", lambda **k: mock.Mock(create=lambda d: os.makedirs(d, exist_ok=True))), \
+                mock.patch.object(llamaruntime, "cannot", lambda: ""), \
+                mock.patch.object(llamaruntime, "probe", lambda *a, **k: {"available": starts}):
+            llamaruntime.build(say=lambda *a: said.append(a))
+        return said
+
+    def test_the_files_are_fetched_then_pip_has_no_network(self):
+        said = self.install()
+        self.assertEqual(self.asked, ["https://x/a.whl", "https://x/b.whl"])
+        for flag in ("--no-index", "--no-deps", "--require-hashes"):
+            self.assertIn(flag, self.pip[0])
+        self.assertIn("../wheels/a.whl --hash=sha256:" + "0" * 64, self.wanted)
+        self.assertEqual([a[1] for a in said if a[0].startswith("Fetching")], [0, 3, 3, 7])
+        self.assertTrue(llamaruntime.here())
+        self.assertFalse(os.path.exists(os.path.join(llamaruntime.HOME, "wheels")))
+
+    def test_a_file_that_is_not_the_pinned_one_installs_nothing(self):
+        def wrong(*a, **k):
+            raise download.Mismatch("sha")
+        with self.assertRaises(llamaruntime.ModelError) as e:
+            self.install(fetch=wrong)
+        self.assertIn("different from the one Parseh knows", str(e.exception))
+        self.assertEqual(self.pip, [])
+        self.assertFalse(os.path.exists(llamaruntime.FOLDER))
+
+    def test_what_arrived_is_not_fetched_again(self):
+        os.makedirs(os.path.join(llamaruntime.HOME, "wheels"))
+        with open(os.path.join(llamaruntime.HOME, "wheels", "a.whl"), "wb") as f:
+            f.write(b"xxx")
+        self.install()
+        self.assertEqual(self.asked, ["https://x/b.whl"])
+
+    def test_one_that_does_not_start_is_taken_away_and_the_next_press_builds(self):
+        import llamapins
+        name = llamapins.WHEELS["linux x86_64"][0][0]
+        with self.assertRaises(llamaruntime.ModelError) as e:
+            self.install(starts=False, files=((name, "https://x/a.whl", 3, "0" * 64),))
+        self.assertIn("next press builds it", str(e.exception))
+        self.assertFalse(os.path.exists(llamaruntime.FOLDER))
+        self.assertIn("did not start", self.on())
+
+    def test_windows_without_its_runtime_is_said_with_where_to_get_it(self):
+        with mock.patch.object(llamaruntime, "no_ready", lambda: ""), \
+                mock.patch.object(llamaruntime, "windows_lacks", lambda: ["vcomp140.dll"]):
+            self.assertIn("vcomp140.dll", llamaruntime.cannot())
+            self.assertIn("microsoft.com", llamaruntime.cannot_link()["href"])
+
+    def test_another_device_may_install_ready_made_files(self):
+        with mock.patch.object(llamaruntime, "no_ready", lambda: ""), \
+                mock.patch.object(glossmodelwriteget, "_start", return_value=({"ok": True}, 202)):
+            self.assertEqual(sentmodelpage.api("get", {"model": "writing", "size": "small"}, network.LAN)[0], 202)
 
 
 class OnePress(Base):

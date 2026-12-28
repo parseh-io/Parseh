@@ -24,6 +24,7 @@ import os
 import download
 import getsentmodel
 import languages
+import llamapins
 import sentmodel
 import sentmodelpins as pins
 import settingspage
@@ -155,7 +156,8 @@ def view(where="", device=""):
             "programs": [{"name": n, "licence": lic, "url": u} for n, lic, u in pins.PROGRAM_LICENCES],
             "where": where or "", "device": device or "",
             "may": dict({k: settingspage.may(k, where) for k in KEYS},
-                        **{"program": glossladder_may(where)})}
+                        **{"program": glossladder_may(where)}),
+            "program_credit": {"page": llamapins.PROJECT, "licence": llamapins.LICENCE}}
 
 
 def glossladder_may(where):
@@ -458,7 +460,8 @@ SCRIPT = r"""
     h += '<h4>What it needs on this computer</h4><ol class="needs" data-wm-needs>';
     h += '<li' + (P.here ? ' class="in"' : '') + ' data-wm-program="' + (P.here ? 'here' : 'absent') + '"><b>' + (P.here ? '✓ ' : '') +
          'The program a model runs in</b> (it is called llama.cpp): ' + (P.here ? 'installed, ' + size(P.on_disk) + ' on disk.' :
-         'not installed. A model is only a file; this program reads it.') + '</li>';
+         'not installed. A model is only a file; this program reads it.') + ' <span class="why" data-wm-program-credit>' +
+         '<a href="' + esc(st.program_credit.page) + '" target="_blank" rel="noopener">llama-cpp-python</a>, ' + esc(st.program_credit.licence) + ' licence.</span></li>';
     h += '<li' + (rec.path ? ' class="in"' : '') + ' data-wm-model="' + (rec.path ? 'here' : 'absent') + '"><b>' + (rec.path ? '✓ ' : '') +
          'A model</b>, one file' + (rec.path ? ': ' + esc(rec.name) + '.' : ', in one of three sizes: not installed. Small is the one to take.') + '</li></ol>';
     if (job.state === 'stopped') h += '<p class="lead" data-wm-stopped>' + esc(job.said || 'Stopped.') + '</p>';
@@ -466,14 +469,15 @@ SCRIPT = r"""
     else if (job.state === 'failed') h += '<p class="err" data-wm-failed>' + esc(sentence(job.error)) + '</p>' +
       (P.log_text ? '<details class="said-by" id="wm-log"><summary>What the install said</summary><pre class="log" data-wm-log tabindex="0">' + esc(P.log_text) + '</pre></details>' : '');
     if (!busy && !P.here) {
-      if (P.cannot) h += job.state === 'failed' ? '' : '<p class="err" data-wm-cannot>' + esc(P.cannot) + '</p>';
-      else if (!may) h += '<p class="err" data-wm-elsewhere>The program is built from its source here, so it is installed at the computer ' +
+      if (P.cannot) h += job.state === 'failed' ? '' : '<p class="err" data-wm-cannot>' + esc(P.cannot) +
+        (P.link ? ' <a href="' + esc(P.link.href) + '" target="_blank" rel="noopener">' + esc(P.link.text) + '</a>.' : '') + '</p>';
+      else if (!may) h += '<p class="err" data-wm-elsewhere>The program has to be built from its source there, so it is installed at the computer ' +
         'Parseh runs on: open this page there.</p>';
       else if (rec.path) h += '<p class="err" data-wm-noprogram>The model is here and its program is not, so Parseh does not use it now.</p>' +
         '<div class="go-row"><button class="go" type="button" id="wm-program">Install its program: about ' + size(plan.download) + ' to fetch</button></div>';
-      if (!P.cannot && may) h += '<p class="lead" data-wm-press>' + (rec.path ? 'This press' : 'Press Install on a size below, once. Parseh then') +
-        ' fetches the program, about ' + size(plan.download) + ', from ' + esc(plan.from) + (plan.road === 'build' ? ' and builds it on this computer' : '') +
-        ': ' + esc(plan.time) + '.' + (rec.path ? '' : ' After that it fetches the model from Hugging Face, and tries it: it asks questions whose ' +
+      if (!P.cannot && may) h += '<p class="lead" data-wm-press>' + (plan.because ? esc(plan.because) + ' So it is built from its source here. ' : '') + (rec.path ? 'This press' : 'Press Install on a size below, once. Parseh then') +
+        ' fetches the program, about ' + size(plan.download) + ', from ' + esc(plan.from) + (plan.road === 'build' ? ' and builds it on this computer: ' + esc(plan.time) : '') +
+        '.' + (rec.path ? '' : ' After that it fetches the model from Hugging Face, and tries it: it asks questions whose ' +
         'answers it knows, in each of your languages, and lets the model do only what it got right. That takes some minutes. Then there is nothing ' +
         'more to press: Parseh’s glossing uses it.') + '</p>';
     } else if (!busy && !rec.path && st.may['sentmodel.get']) {

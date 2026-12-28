@@ -17,7 +17,7 @@ guide and rebuilds the readers by itself.
 
 ## a0.8.8 — not yet released
 
-- **The writing model installs whole, in one press.** Its step in **Settings → Reading help** and its card in **Settings → Models** say the two things it is made of, the model and the program it runs in, which are here and how big they are. One press installs what is missing, and a line says how far it is. [What gets installed](../lookup-and-languages/models.md#what-gets-installed).
+- **The writing model installs whole, in one press.** Its step in **Settings → Reading help** and its card in **Settings → Models** say the two things it is made of, the model and the program it runs in, which are here and how big they are. One press installs what is missing, and a line says how far it is. On most computers the program comes ready-made, so no compiler is needed. [What gets installed](../lookup-and-languages/models.md#what-gets-installed).
 
 ## a0.8.7 — 27 December 2026
 
