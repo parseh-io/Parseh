@@ -3,7 +3,8 @@
 over real TLS (tests/sync_harness.py), as tests/test_gloss_jobs_end_to_end.py does a glossing.  B is the device: it
 holds a glossed Persian book with doubts recorded; A is the computer.  B's own reader door (__review/) sends
 "prepare": A gets the book by the exchange and makes the folder in ITS tree; a scripted assistant writes one answer
-there; B sends "take", and B's ch1.tex and reader carry the corrected gloss."""
+there; B sends "take", and B's ch1.tex and reader carry the corrected gloss.  And a DICTIONARY ENTRY only B has, glossed
+on B alone: the job itself brings A its sentences and their glosses, no sync before it."""
 import http.client
 import json
 import os
@@ -62,6 +63,8 @@ class ReviewFromADevice(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         cls.base = tempfile.mkdtemp(prefix="review-e2e-")
+        import dictdoor_harness
+        dictdoor_harness.fixture(os.path.join(cls.base, "B", "dict"))      # the device's dictionaries; A has none
         cls.A = Install(cls.base, "A", env={"SYNC_JOBS_FAKE": json.dumps(FAKE)})
         cls.B = Device(cls.base, "B", env={"SYNC_JOBS_FAKE": json.dumps(FAKE), "PARSEH_APP": "android",
                                                  "PARSEH_APP_KEY": KEY, "PARSEH_APP_NAME": "Phone"})
@@ -97,8 +100,8 @@ class ReviewFromADevice(unittest.TestCase):
         self.assertEqual(j["state"], "done", j)
         return j
 
-    def send(self, what, **body):
-        st, out = ask(self.B, "POST", DOOR + what, dict(body, send_to=self.A_id))
+    def send(self, what, door=DOOR, **body):
+        st, out = ask(self.B, "POST", door + what, dict(body, send_to=self.A_id))
         self.assertEqual(st, 202, out)
         return self.ended(out["job"]["id"])
 
@@ -127,6 +130,34 @@ class ReviewFromADevice(unittest.TestCase):
             encoding="utf-8"), wait=60)
         st, s = ask(self.B, "POST", DOOR + "state", {"count": 5})
         self.assertEqual(s["chunks"], 0, "the passage reviewed there is still offered here: %r" % s)
+
+    def test_an_entry_glossed_on_the_device_alone(self):
+        import texts
+        st, got = ask(self.B, "GET", "/dictionary/api/search?lang=it&q=casa")
+        self.assertEqual(st, 200, got)
+        eid = next(g for g in got["groups"] if g["source"] == "it.wiktionary")["entries"][0]["id"]
+        s, there = "Edificio destinato ad abitazione.", os.path.join(self.A.tree, "texts")
+        with mock.patch.object(texts, "STORE", os.path.join(self.B.tree, "texts")), mock.patch.object(texts, "_touch"):
+            texts.keep_sentence("it", "en", s, {"chunks": [
+                {"fa": "Edificio", "en": "building"},
+                {"fa": "destinato ad abitazione.", "en": "for a dwelling", "doubt": D.doubt(silent=True)}],
+                "by": "parseh", "made": {"levels": ["dictionary"]}}, "dictionary:%s" % eid)
+        with mock.patch.object(texts, "STORE", there):
+            self.assertIsNone(texts.sentence("it", "en", s), "the computer has it already: nothing is proved")
+        door, who = "/dictionary/api/review/", {"lang": "it", "id": eid, "to": "en"}
+        r = self.send("prepare", door, count=5, **who)["result"]
+        self.assertIn("the glosses of a dictionary entry", r["request"])
+        folder = Path(r["folder"])
+        line, = [json.loads(x) for x in (folder / "chunks.jsonl").read_text(encoding="utf-8").splitlines()]
+        self.assertEqual((line["fa"], line["now"]["en"]), ("destinato ad abitazione.", "for a dwelling"))
+        (folder / "answers.jsonl").write_text(json.dumps({"id": line["id"], "fa": line["fa"], "en": "meant to be lived in",
+                                                          "class": "free"}) + "\n", encoding="utf-8")
+        self.assertEqual(len(self.send("take", door, **who)["result"]["changed"]), 1)
+
+        def here():
+            with mock.patch.object(texts, "STORE", os.path.join(self.B.tree, "texts")):
+                return texts.sentence("it", "en", s)["chunks"][1]["en"] == "meant to be lived in"
+        until("the corrected gloss on the device", here, wait=60)
 
 
 if __name__ == "__main__":

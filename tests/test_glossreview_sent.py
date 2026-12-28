@@ -62,6 +62,22 @@ class Entry(R.Entry):
         self.assertEqual(texts.sentence("it", "en", "Edificio destinato ad abitazione.")["chunks"][1]["en"],
                          "meant to be lived in")
 
+    def test_the_job_brings_the_glosses_this_computer_has_not(self):
+        sents, recs = glossreview.entry_sentences(self.where), glossreview.entry_records(self.where)
+        self.assertEqual(len(recs), 2)
+        with mock.patch.object(texts, "STORE", os.path.join(self.td, "computer")):
+            with self.assertRaisesRegex(syncjobs.JobFailed, "have not reached .* yet"):     # an older device's job
+                run(surface="entry", do="prepare", where=self.where, count=5, sentences=sents)
+            r = run(surface="entry", do="prepare", where=self.where, count=5, sentences=sents,
+                    records=recs + [None, {"s": "x"}, {"s": 3, "chunks": [{}]}, {"s": "y", "chunks": "z"}])
+            self.assertEqual(r["chunks"], 1)
+            for x in recs:
+                self.assertEqual(texts.sentence("it", "en", x["s"]), x, "not the device's record as it is")
+            # what this computer has is never written over
+            texts.keep_sentence("it", "en", "Torno a casa.", {"chunks": [{"fa": "Torno a casa.", "en": "mine"}], "by": "person"}, "")
+            glossreview.keep_records(self.where, recs)
+            self.assertEqual(texts.sentence("it", "en", "Torno a casa.")["chunks"][0]["en"], "mine")
+
 
 class DeviceDoor(R.Text):
     """serve.py's _review in the app: counted here, prepared and taken in there."""

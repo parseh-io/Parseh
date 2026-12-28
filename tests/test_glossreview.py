@@ -705,6 +705,7 @@ class Entry(_Store):
     def test_an_entry_round_trip(self):
         r = glossreview.prepare("entry", self.where, count=5)
         self.assertEqual(r["chunks"], 1)
+        self.assertIn(" · the glosses of a dictionary entry · ", glossreview.state("entry", self.where)["request"])
         line = json.loads(open(os.path.join(r["folder"], "chunks.jsonl"), encoding="utf-8").readline())
         self.assertEqual(line["fa"], "destinato ad abitazione.")
         answers(("entry", self.where), [{"id": line["id"], "fa": "destinato ad abitazione.", "en": "meant to be lived in",

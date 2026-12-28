@@ -88,6 +88,9 @@ def serve_tree(tmp, port):
     # the review folders an AI assistant works in (lib/glossreview.py): the tree's own too
     import glossreview
     glossreview.STORE = str(tmp / "review")
+    if (tmp / "dict").is_dir():                  # a test's own dictionaries, written into the tree before the start
+        import lookup
+        lookup.DICT_DIR = str(tmp / "dict")
     # a device's key pair: an app's Python brings `cryptography`; here this computer's openssl stands in for it, as in
     # tests/app_device.py
     if os.environ.get("PARSEH_APP"):
