@@ -20,6 +20,19 @@ The lists are in `tests/lib/tiers.json`.
 python3 tests/run_browser.py --tier gate
 ```
 
+**Where the files are.** Both runners keep what the tests write in memory (`tests/memfiles.py`; `--files disk` for the
+old place), because Parseh asks the disk to have every record of a sync and a test's disk is thrown away. The timing
+tier stays on the disk. A test that needs a real disk finds a folder of one in `PARSEH_TEST_DISK`.
+
+**The tools around the runners**, each with its use in `docs/releasing.md`, step 1:
+
+| | |
+|---|---|
+| `tests/reach.py <base>` | the modules and suites that read what changed since `<base>`, and the commands that run exactly them. **Run what it names before every report.** `tests/reach.json.gz` is its map, made by a whole run with `--reach` |
+| `tests/laysetup.py bare\|full <folder>` | lays a set-up in one command, the files git ignores included; `check` says what a copy lacks |
+| `--against release` | on either runner: which reds are new, which as before (`tests/baseline/`, the last release's records) |
+| `tests/noinstalls.py` | a test whose words say "no translator", "no dictionary" or "nothing installed" makes it so itself, or it is red in the full set-up |
+
 **Parallel lanes share three run locks** in one folder (the coordinator's ruling of 2026-12-26; on the owner's
 computer `~/.cache/parseh-tests-tmp/s3/`). Each lets one run at a time, in the form
 `flock -o -w 21600 <folder>/<lock> nice -n 19 <command>`, taken per run, never around a batch (`-o`: the

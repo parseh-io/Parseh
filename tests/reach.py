@@ -5,6 +5,8 @@
     python3 tests/reach.py <base> [<head>]        the modules and suites that read what changed between two commits, and
                                                   the two commands that run exactly them (head: the checkout's own HEAD)
     python3 tests/reach.py <base> --why NAME      ... and what of the change each of these (or NAME alone) reads
+    python3 tests/reach.py --differ BARE FULL     from the lists of two recorded runs, the same tier in the two set-ups:
+                                                  the modules and suites that ran or opened something else in each
     python3 tests/reach.py --keep FILE...         the map made again from the lists of a recorded run (both sides, one
                                                   or both set-ups): tests/reach.json.gz, to be committed
 
@@ -185,6 +187,29 @@ def load(path=MAP):
                  **{k: sets[f[k]] if k in f else frozenset() for k in ("got", "read", "list")}}
              for p, f in doc["files"].items()}
     return {"schema": SCHEMA, "runs": doc["runs"], "names": set(names), "files": files}
+
+
+def read_lists(path):
+    with gzip.open(path, "rt", encoding="utf-8") as fh:
+        d = json.load(fh)
+    if d.get("schema") != LIST:
+        raise ValueError("%s is no list of a recorded run" % path)
+    return d
+
+
+def differ(one, two):
+    """{item: what of the product it ran or opened in one of two runs and not in the other}, {} where the same."""
+    out = {}
+    for name in sorted(set(one["items"]) | set(two["items"])):
+        a, b = one["items"].get(name), two["items"].get(name)
+        if a is None or b is None:
+            out[name] = ["in one run only"]
+            continue
+        did = [{"%s: %s()" % (p, f) for p, fs in i["ran"].items() for f in fs} | set(i["read"]) for i in (a, b)]
+        apart = sorted(x for x in did[0] ^ did[1] if not x.startswith("tests/"))
+        if apart:
+            out[name] = apart
+    return out
 
 
 # ---------------------------------------------------------------- what changed in a Python file
@@ -483,19 +508,24 @@ def main(argv=None):
     ap.add_argument("base", nargs="?")
     ap.add_argument("head", nargs="?", default="HEAD")
     ap.add_argument("--keep", nargs="+", metavar="FILE", help="make the map again from a recorded run's lists")
+    ap.add_argument("--differ", nargs=2, metavar=("BARE", "FULL"), help="the items that behave differently in two set-ups")
     ap.add_argument("--why", nargs="?", const="", metavar="NAME", help="say what of the change each reads")
     ap.add_argument("--map", default=str(MAP))
     ap.add_argument("--root", default=str(ROOT))
     a = ap.parse_args(argv)
+    try:
+        docs = [read_lists(f) for f in a.keep or a.differ or ()]
+    except (OSError, ValueError) as e:
+        print(e)
+        return 2
+    if a.differ:
+        got = differ(*docs)
+        print("%d of %d items ran or opened something else in the two runs:" % (
+            len(got), len(set(docs[0]["items"]) | set(docs[1]["items"]))))
+        for n, why in got.items():
+            print("  %s  %d, such as %s" % (n, len(why), ", ".join(why[:2])))
+        return 0
     if a.keep:
-        docs = []
-        for f in a.keep:
-            with gzip.open(f, "rt", encoding="utf-8") as fh:
-                d = json.load(fh)
-            if d.get("schema") != LIST:
-                print("%s is no list of a recorded run" % f)
-                return 2
-            docs.append(d)
         before = load(a.map) if Path(a.map).is_file() else None
         m = make(docs, before)
         save(m, a.map)

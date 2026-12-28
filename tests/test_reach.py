@@ -182,6 +182,14 @@ class Repo(unittest.TestCase):
         self.assertEqual(later["files"].get("d", {"read": set()})["read"], set())
         self.assertEqual([(r["setup"], r["commit"]) for r in later["runs"]], [("bare", "2"), ("full", "1")])
 
+    def test_two_set_ups_differ_where_an_item_ran_something_else(self):
+        same = {"ran": {"lib/a.py": ["f"]}, "got": [], "read": ["lib/x.js"], "list": ["dict"]}
+        more = {**same, "ran": {"lib/a.py": ["f", "g"]}}
+        tests = {**same, "ran": {**same["ran"], "tests/t.py": ["h"]}}
+        got = reach.differ({"items": {"s": same, "d": same, "t": same, "one": same}},
+                           {"items": {"s": {**same, "list": []}, "d": more, "t": tests}})
+        self.assertEqual(got, {"d": ["lib/a.py: g()"], "one": ["in one run only"]})
+
     def test_the_commands_name_the_script_apart(self):
         self.assertEqual(reach.commands({"tests/smoke.py", "tests/test_a.py", "tests/s1.mjs"}, False),
                          ["python3 tests/run.py --tier full --jobs 8 --script tests/smoke.py test_a",

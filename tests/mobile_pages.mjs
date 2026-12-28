@@ -697,8 +697,13 @@ async function partReader() {
   await page.goto(B + '/');
   await setMode(page, 'browser');
   const en = B + MADE.readers.en;
+  // the reading help's button comes with the answer to the reader's own ask on load, where the copy has a dictionary:
+  // read before it, the header `before` was a button short of the same header later (red in both set-ups under load)
+  const helpSaid = page.waitForResponse(r => /\/__lookup$/.test(new URL(r.url()).pathname));
   await page.goto(en);
   await page.waitForFunction(() => window.ParsehMobileReader && document.getElementById('hoverpause'));
+  const help = !!(await (await helpSaid).json()).help;
+  await page.waitForFunction(want => !want || !document.getElementById('dictmode').hidden, help);
   const before = await headerDrawn(page);
   assert(before.includes('bookinfo') && before.includes('buildbook') && before.includes('narr'),
          'the browser mode: the header as the reader builds it ' + JSON.stringify(before));

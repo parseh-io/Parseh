@@ -103,6 +103,7 @@
 //   SHOTS=<dir> also saves a screenshot of each
 import {chromium} from 'npm:playwright-core@1.52.0';
 import {GEAR, gearOpen, gearClose, gearRow, gearSwitch, gearSelect, rowDrawn} from './lib/gear_driver.mjs';
+import {still} from './lib/check.mjs';
 
 const root = await Deno.realPath(new URL('..', import.meta.url));
 const PY = Deno.env.get('PARSEH_PYTHON') || 'python3';
@@ -449,8 +450,12 @@ const tapPhrase = async (page, i, j, cloud = true) => {
   await sleep(250);
 };
 async function openReader(page, path, hover) {
+  // the page's own two asks on load answered (the reading help's, the glossing's): where a glossing model is installed
+  // the header loses a row when it hears so, the text moves up under the finger, and a cloud open by then closes
+  const answered = ['/__lookup', '/__glossjob/state'].map(end => page.waitForResponse(r => new URL(r.url()).pathname.endsWith(end)));
   await page.goto(B + path);
   await page.waitForFunction(() => document.querySelector('[data-parseh-gear]'));
+  for (const r of await Promise.all(answered)) await r.finished();
   await sleep(400);
   if (await page.$('.pf-bar')) await tap(page, '.pf-stay');
   if (await page.evaluate(() => document.body.classList.contains('hovermode')) !== hover)
@@ -1752,8 +1757,7 @@ try {
       await setTheme(u, theme);
       await sleep(150);
       await tap(u, '#typo');
-      await sleep(250);
-      const f = await gearNow(u);
+      const f = await still(() => gearNow(u), 'the gear\'s sheet, risen');     // read on its way up it is below the screen
       eq([f.up, f.onTop, f.rows, f.header < 70], [true, true, ['fa', 'sub', 'gl', 'width', 'lead', ...CJK_ROWS[lang], 'reset'], true],
          `${lang}, ${theme}, upright: Aa on the header's first line opens the gear at Text, on top`);
       assert(f.t >= 0 && f.b <= f.H + 0.5 && f.l >= 0 && f.r <= f.W, `${lang}, ${theme}, upright: on the screen`);
