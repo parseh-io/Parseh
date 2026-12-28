@@ -195,18 +195,22 @@ def keep_lent(where, sentences):
     _write_state("entry", where, st)
 
 
-def entry_records(where):
-    """The glosses of an entry's sentences as this copy keeps them, for the job that sends its review to a computer."""
+def stored_records(surface, where):
+    """The glosses of a text's or an entry's sentences as this copy keeps them, for the job that sends its review to a
+    computer."""
     import texts
-    code, gloss, sentences = _entry_sentences(where)
-    return [r for r in (texts.sentence(texts.code_of(code), gloss, s) for s in sentences) if r and r.get("chunks")]
+    ss = _entry_sentences(where)[2] if surface == "entry" else \
+        [x for _h, x in texts.text_sentences(texts.read_text(*_text_where(where)))]
+    code, gloss = _store_of(surface, where)
+    return [r for r in (texts.sentence(code, gloss, s) for s in dict.fromkeys(ss)) if r and r.get("chunks")]
 
 
-def keep_records(where, records):
-    """The glosses the job brought (entry_records), kept where this copy has none: sync need not have run first."""
+def keep_records(surface, where, records):
+    """The glosses the job brought (stored_records), kept where this copy has none: sync need not have run first."""
     import texts
-    code, gloss, eid = _entry_where(where)
-    texts.keep_missing(texts.code_of(code), gloss, records, "dictionary:%s" % eid)
+    code, gloss = _store_of(surface, where)
+    # a text names its sentences itself (texts.sources)
+    texts.keep_missing(code, gloss, records, "dictionary:%s" % _entry_where(where)[2] if surface == "entry" else None)
 
 
 def _part(part):

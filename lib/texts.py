@@ -312,7 +312,7 @@ def keep_missing(code, gloss, records, source):
                 h = sentence_hash(code, gloss, r["s"])
                 _write(os.path.join(_pair_dir(code, gloss), h + ".json"), r)
                 kept.append(h)
-        if kept:
+        if kept and source:
             _name(kept, code, gloss, source)
 
 
