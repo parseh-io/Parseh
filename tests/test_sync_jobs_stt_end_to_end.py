@@ -79,7 +79,8 @@ class SttEndToEnd(unittest.TestCase):
                                                "fingerprint": offer["fingerprint"]})
             assert st == 200, out
             cls.A_id = out["partner"]["id"]
-            cls.A_name = out["partner"].get("name") or cls.A_id
+            # both installs carry this machine's name: told apart by their ids, wherever a job names one (a0.8.8)
+            cls.A_name = "%s (%s)" % (out["partner"]["name"], cls.A_id[:4])
         except Exception:
             cls.tearDownClass()
             raise
@@ -199,7 +200,8 @@ class AlignerEndToEnd(unittest.TestCase):
                                                "fingerprint": offer["fingerprint"]})
             assert st == 200, out
             cls.B_id = out["partner"]["id"]
-            cls.B_name = out["partner"].get("name") or cls.B_id
+            # both installs carry this machine's name: told apart by their ids, wherever a job names one (a0.8.8)
+            cls.B_name = "%s (%s)" % (out["partner"]["name"], cls.B_id[:4])
         except Exception:
             cls.tearDownClass()
             raise
