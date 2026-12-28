@@ -664,6 +664,32 @@ async function panelPart() {
     assert(got, `${name}: what Parseh chose is drawn`);
     await q.context().close();
   }
+  // WHAT IS ASKED AS THE PAGE LOADS, ANSWERED LATE (a0.8.8): a cloud opened before the answer about the dictionary never
+  // says there is none, and has it once the answer is here; nothing is said meanwhile of where a build can run
+  for (const kind of ['reader', 'player']) {
+    if (kind === 'player' && !pick.some) continue;
+    const q = await newPage(1280, false);
+    let go = null;
+    const held = new Promise(r => { go = r; });
+    await q.route(/lookup$/, async r => { if (/"about"/.test(r.request().postData() || '')) await held; await r.continue(); });
+    await q.route(/__jobs\/where$/, async r => { await held; await r.continue(); });
+    await q.addInitScript(() => { try { localStorage.setItem('yt_dict', '1'); } catch (_e) { /* */ } });
+    await q.goto(BASE + (kind === 'reader' ? BOOK + '/reader/' : '/youtube/v/' + VIDEO + '/'));
+    const x = q.locator(kind === 'reader' ? `.p1 [data-c="${c}"]` : `#segs .seg[data-i="${pick.some[0]}"] .w[data-j="${pick.some[1]}"]`).first();
+    await x.waitFor();
+    if (kind === 'reader') {
+      await q.evaluate(() => { setHover(true); DICT.on = true; });
+      await q.waitForFunction(() => document.querySelector('#buildwhere.pj-where'), null, {timeout: 20000});
+      assert(!(await q.innerText('#buildwhere')), 'reader: the header says nothing, and keeps its height, while where a build can run is asked');
+    }
+    await x.scrollIntoViewIfNeeded(); await x.hover();
+    await q.waitForSelector('#cloud:not([hidden])');
+    assert(!/Set any of them up/.test(await q.textContent('#cloud')), `${kind}: an answer still to come about the dictionary is not said to be "none"`);
+    go();
+    const got = await q.waitForSelector('#cloud .pchoice', {timeout: 30000}).then(() => true, () => false);
+    assert(got, `${kind}: and the cloud, open since before, has its dictionary when the answer is here`);
+    await q.context().close();
+  }
   // the player's cloud at a phone's width, dark: the phrase the chooser knows, tapped
   if (pick.some) {
     const q = await newPage(390, true);
