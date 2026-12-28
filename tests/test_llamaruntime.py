@@ -202,6 +202,21 @@ class OnePress(Base):
         j = glossmodelwriteget.job()
         self.assertEqual((j["state"], j["error"], j["failed_at"]), ("failed", "no compiler here", "program"))
 
+    def test_stop_says_what_it_left(self):
+        def stopped(say, cancel):
+            raise download.Cancelled()
+        with mock.patch.object(llamaruntime, "build", stopped), mock.patch("tasks.start", self.run_now), \
+                mock.patch.object(llamaruntime, "cannot", lambda: ""):
+            glossmodelwriteget.get("small")
+            j = glossmodelwriteget.job()
+            self.assertEqual(j["state"], "stopped")
+            self.assertIn("The program is not installed", j["said"])
+            lay(llamaruntime.FOLDER)
+            with mock.patch("download.fetch", side_effect=download.Cancelled()), \
+                    mock.patch.object(download, "leftover", lambda dest: 5):
+                glossmodelwriteget.get("small")
+        self.assertIn("What arrived of the model is kept", glossmodelwriteget.job()["said"])
+
     def test_another_device_never_starts_a_build_from_source(self):
         with mock.patch.object(glossmodelwriteget, "_start", side_effect=AssertionError("started")):
             status, got = sentmodelpage.api("get", {"model": "writing", "size": "small"}, network.LAN)

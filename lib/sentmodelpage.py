@@ -461,7 +461,7 @@ SCRIPT = r"""
          'not installed. A model is only a file; this program reads it.') + '</li>';
     h += '<li' + (rec.path ? ' class="in"' : '') + ' data-wm-model="' + (rec.path ? 'here' : 'absent') + '"><b>' + (rec.path ? '✓ ' : '') +
          'A model</b>, one file' + (rec.path ? ': ' + esc(rec.name) + '.' : ', in one of three sizes: not installed. Small is the one to take.') + '</li></ol>';
-    if (job.state === 'stopped') h += '<p class="lead" data-wm-stopped>Stopped. What arrived of the model is kept.</p>';
+    if (job.state === 'stopped') h += '<p class="lead" data-wm-stopped>' + esc(job.said || 'Stopped.') + '</p>';
     if (busy) h += bar(job, 'the writing model', 'wm') + '<p class="why">You can leave this page: it goes on.</p>';
     else if (job.state === 'failed') h += '<p class="err" data-wm-failed>' + esc(sentence(job.error)) + '</p>' +
       (P.log_text ? '<details class="said-by" id="wm-log"><summary>What the install said</summary><pre class="log" data-wm-log tabindex="0">' + esc(P.log_text) + '</pre></details>' : '');

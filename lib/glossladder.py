@@ -113,7 +113,7 @@ def _writing(where=None):
         out["failed"] = job["error"] or "It could not be installed."
         out["log"] = job["failed_at"] == "program" and prog["log"]
     elif job["state"] == "stopped" and not st["ready"]:
-        out["what"] = "Stopped. What arrived of the model is kept."
+        out["what"] = job.get("said") or "Stopped."
     if st["ready"]:
         return out
     if not prog["here"]:

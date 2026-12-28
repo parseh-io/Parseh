@@ -131,6 +131,16 @@ def _program(say):
         raise ModelError(str(e))
 
 
+def _stopped_says():
+    """What Stop left, for the pages: it differs with the step it came in."""
+    if not has_program():
+        return "Stopped. The program is not installed: the next press starts it again from its beginning."
+    import download
+    if any(download.leftover(_path_of(z)) for z in glossmodelwrite.SIZES):
+        return "Stopped. What arrived of the model is kept, and the next press goes on from there."
+    return "Stopped while the model was being tried."
+
+
 def _start(label, work, steps=1):
     """One job in the background.  `steps`: how many the work itself has (_next() at the start of each after its
     first); the program is one more, before them, where it is not here."""
@@ -171,7 +181,7 @@ def _start(label, work, steps=1):
             work(say)
             _note(state="done", now="")
         except download.Cancelled:
-            _note(state="stopped", now="")
+            _note(state="stopped", now="", said=_stopped_says())
             raise tasks.Cancelled("Stopped")
         except Exception as e:
             _note(state="failed", now="", error=str(getattr(e, "say", None) or e)[:400])
@@ -239,7 +249,7 @@ def step():
     j = job()
     return {"program": program, "file": f, "ready": bool(rec.get("path")) and f["here"] and program["here"], "body": body,
             "download": f["left"] + (0 if program["here"] else program["plan"]["download"]),
-            "job": {k: j.get(k) for k in ("state", "now", "done", "total", "error", "failed_at")}}
+            "job": {k: j.get(k) for k in ("state", "now", "done", "total", "error", "failed_at", "said")}}
 
 
 def use_own(path):
