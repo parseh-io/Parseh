@@ -452,6 +452,8 @@ SCRIPT = r"""
     var W = st.writing || {}, rec = W.record || {}, job = W.job || {}, busy = job.state === 'running';
     var sizes = W.sizes || {}, keys = ['small', 'medium', 'large'].filter(function (k) { return sizes[k]; });
     var P = W.program || {}, plan = P.plan || {}, may = st.may.program, whole = rec.path && P.here, ready = P.here || (may && !P.cannot);
+    // a size whose file is here whole with no record (placed by hand, say): here, as Reading help says, and not yet tried
+    var found = rec.path ? [] : keys.filter(function (k) { return W.have && W.have[k]; }), prog = size(plan.download || 0);
     var h = '<section class="box" data-wm id="wm"><h3>The writing model</h3>';
     h += '<p class="lead" data-wm-lead>A small language model that runs on this computer. Where Parseh’s dictionaries and translators ' +
          'hesitate, its own glossing asks this model which meaning fits the sentence, and how a phrase would read naturally. It is ' +
@@ -462,8 +464,9 @@ SCRIPT = r"""
          'The program a model runs in</b> (it is called llama.cpp): ' + (P.here ? 'installed, ' + size(P.on_disk) + ' on disk.' :
          'not installed. A model is only a file; this program reads it.') + ' <span class="why" data-wm-program-credit>' +
          '<a href="' + esc(st.program_credit.page) + '" target="_blank" rel="noopener">llama-cpp-python</a>, ' + esc(st.program_credit.licence) + ' licence.</span></li>';
-    h += '<li' + (rec.path ? ' class="in"' : '') + ' data-wm-model="' + (rec.path ? 'here' : 'absent') + '"><b>' + (rec.path ? '✓ ' : '') +
-         'A model</b>, one file' + (rec.path ? ': ' + esc(rec.name) + '.' : ', in one of three sizes: not installed. Small is the one to take.') + '</li></ol>';
+    h += '<li' + (rec.path || found.length ? ' class="in"' : '') + ' data-wm-model="' + (rec.path || found.length ? 'here' : 'absent') + '"><b>' + (rec.path || found.length ? '✓ ' : '') +
+         'A model</b>, one file' + (rec.path ? ': ' + esc(rec.name) + '.' : found.length ? ': ' + found.map(function (k) {
+           return esc(sizes[k].name) + ' (' + k + '), here already, ' + size(sizes[k].size); }).join('; ') + '. Not tried yet, so not in use.' : ', in one of three sizes: not installed. Small is the one to take.') + '</li></ol>';
     if (job.state === 'stopped') h += '<p class="lead" data-wm-stopped>' + esc(job.said || 'Stopped.') + '</p>';
     if (busy) h += bar(job, 'the writing model', 'wm') + '<p class="why">You can leave this page: it goes on.</p>';
     else if (job.state === 'failed') h += '<p class="err" data-wm-failed>' + esc(sentence(job.error)) + '</p>' +
@@ -475,13 +478,14 @@ SCRIPT = r"""
         'Parseh runs on: open this page there.</p>';
       else if (rec.path) h += '<p class="err" data-wm-noprogram>The model is here and its program is not, so Parseh does not use it now.</p>' +
         '<div class="go-row"><button class="go" type="button" id="wm-program">Install its program: about ' + size(plan.download) + ' to fetch</button></div>';
-      if (!P.cannot && may) h += '<p class="lead" data-wm-press>' + (plan.because ? esc(plan.because) + ' So it is built from its source here. ' : '') + (rec.path ? 'This press' : 'Press Install on a size below, once. Parseh then') +
+      if (!P.cannot && may) h += '<p class="lead" data-wm-press>' + (plan.because ? esc(plan.because) + ' So it is built from its source here. ' : '') + (rec.path ? 'This press' : (found.length ? 'Press Use on the size that is here, once.' : 'Press Install on a size below, once.') + ' Parseh then') +
         ' fetches the program, about ' + size(plan.download) + ', from ' + esc(plan.from) + (plan.road === 'build' ? ' and builds it on this computer: ' + esc(plan.time) : '') +
-        '.' + (rec.path ? '' : ' After that it fetches the model from Hugging Face, and tries it: it asks questions whose ' +
+        '.' + (rec.path ? '' : ' After that it ' + (found.length ? 'tries the model' : 'fetches the model from Hugging Face, and tries it') + ': it asks questions whose ' +
         'answers it knows, in each of your languages, and lets the model do only what it got right. That takes some minutes. Then there is nothing ' +
         'more to press: Parseh’s glossing uses it.') + '</p>';
     } else if (!busy && !rec.path && st.may['sentmodel.get']) {
-      h += '<p class="lead" data-wm-press>Press Install on a size below. Parseh fetches the model from Hugging Face, then tries it: it asks questions ' +
+      h += '<p class="lead" data-wm-press>' + (found.length ? 'Press Use on the size that is here. Parseh tries it' :
+           'Press Install on a size below. Parseh fetches the model from Hugging Face, then tries it') + ': it asks questions ' +
            'whose answers it knows, in each of your languages, and lets the model do only what it got right. That takes some minutes. Then there is ' +
            'nothing more to press: Parseh’s glossing uses it.</p>';
     }
@@ -529,8 +533,9 @@ SCRIPT = r"""
           (z.credit ? '<br><span class="why" data-wm-credit="' + k + '">' + esc(z.credit) + (z.licence_url ? ' (<a href="' + esc(z.licence_url) +
             '" rel="noopener" target="_blank">its licence</a>)' : '') + '.</span>' : '') +
           (rec.path && rec.size === k ? '<br><span class="state" data-wm-inuse="' + k + '">✓ In use</span></div>' :
-          '<br><button class="' + (z.recommended && !rec.path ? 'go' : 'plain') + '" type="button" data-wm-get="' + k + '"' +
-          (ready && st.may['sentmodel.get'] ? '' : ' disabled') + '>' + (W.have && W.have[k] ? 'Use' : W.part && W.part[k] ? 'Go on: ' + size(W.part[k]) + ' of ' + size(z.size) + ' fetched' :
+          '<br><button class="' + (!rec.path && (found.length ? found[0] === k : z.recommended) ? 'go' : 'plain') + '" type="button" data-wm-get="' + k + '"' +
+          (ready && st.may['sentmodel.get'] ? '' : ' disabled') + '>' + (W.have && W.have[k] ? 'Use' + (P.here ? '' : ' it and install its program: ' + prog) :
+           W.part && W.part[k] ? 'Go on: ' + size(W.part[k]) + ' of ' + size(z.size) + ' fetched' + (P.here ? '' : ', and its program: ' + prog) :
            'Install' + (P.here ? '' : ' it and its program') + ': ' + size(z.size + (P.here ? 0 : plan.download || 0))) + '</button></div>');
       }).join('') + '</div>';
       h += '<div class="go-row"><label for="wm-path">Or a model file of your own, already on this computer (its name ends in .gguf)</label>' +
