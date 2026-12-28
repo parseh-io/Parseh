@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: GPL-3.0-or-later
-"""The writing model's program: one GGUF file loaded once in the llama.cpp runtime Parseh already has
-(llm-scoring/runtime, lib/lmlikelihoodconfig.py), answering ONE kind of question: how likely each of these
+"""The writing model's program: one GGUF file loaded once in llama.cpp's program
+(lib/llamaruntime.py), answering ONE kind of question: how likely each of these
 continuations is after this text.
 
     llm-scoring/runtime/bin/python -I -u lib/glossmodelwriteworker.py
@@ -19,7 +19,7 @@ writes for, under a grammar that keeps the answer one short line, and the caller
 meaning in it is one the sources give (glossmodel.write_check).  The same request gives the same numbers on the same computer: the
 threads are fixed by the caller, and each option is weighed from the same state of the prefix.
 
-The model is loaded by lib/lmlikelihoodworker.py's Backend (the low-level binding only, no chat, no sampling), so a
+The model is loaded by lib/llamabackend.py's Backend (the low-level binding only, no chat, no sampling), so a
 file the transcript review accepts is a file this accepts.
 """
 import json
@@ -43,7 +43,7 @@ class Weigher:
     """The Backend, and the prefix kept between the options of one question."""
 
     def __init__(self, config):
-        from lmlikelihoodworker import Backend
+        from llamabackend import Backend
         self.b = Backend(config)
         self.C = self.b.C
         self.np = self.b.np

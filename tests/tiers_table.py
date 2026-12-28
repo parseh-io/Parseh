@@ -139,6 +139,7 @@ TABLE = {
     'test_level_names.py': ('gate', 'hermetic by its text: no process, server, sleep, deadline, outside program or built file'),
     'test_licences.py': ('full', 'starts a process, runs a server, imports the server, starts threads, needs an outside program, reads a built file of the tree, writes near the checkout'),
     'test_llmrow.py': ('full', 'imports the server, writes near the checkout'),
+    'test_llamaruntime.py': ('gate', 'its own temporary folders; pip, the environment and the tasks are stand-ins; one test stops a sleeping sh'),
     'test_lm_likelihood.py': ('full', 'sleeps, waits on a deadline'),
     'test_localhttp.py': ('full', 'runs a server, imports the server, starts threads'),
     'test_lookup_absent_classes.py': ('gate', 'hermetic by its text: no process, server, sleep, deadline, outside program or built file'),

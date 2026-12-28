@@ -6,20 +6,17 @@ import os
 import re
 import shlex
 from pathlib import Path
-import subprocess
-import sys
 import threading
-import time
 
+import llamaruntime
 from lmgguf import ScoringError, discover, inspect, revalidate, url
 
 ROOT = Path(__file__).resolve().parent.parent
 CONFIG = ROOT / 'config/lm-likelihood.json'
-RUNTIME = ROOT / 'llm-scoring/runtime'
-PIN = '0.3.35'
+PIN = llamaruntime.PIN
 STORE_FORMAT = 1
 DEFAULTS = {'format_version': STORE_FORMAT, 'source': 'unsloth', 'manager_url': 'http://127.0.0.1:11434',
-            'python': str(RUNTIME / ('Scripts/python.exe' if os.name == 'nt' else 'bin/python')),
+            'python': llamaruntime.python(),
             'backend': 'cpu', 'gpu_layers': 0, 'gpu_device': 0, 'threads': 4, 'context_tokens': 2048,
             'cuda_host_compiler': '', 'cuda_architectures': 'native', 'cuda_force_mmq': False,
             'preceding_chars': 320, 'following_chars': 160, 'beam_width': 4,
@@ -31,8 +28,9 @@ BOUNDS = {'gpu_layers': (-1, 1000), 'gpu_device': (0, 63), 'threads': (1, 128), 
           'candidate_count': (1, 64), 'replacement_tokens': (1, 16),
           'replacement_chars': (1, 200), 'target_seconds': (1, 600), 'load_seconds': (1, 600)}
 CATALOG = {}
-LOCK = threading.RLock()
-INSTALL = {'state': 'not-requested'}
+# the program is lib/llamaruntime.py's: its state is shown here, never kept here
+LOCK = llamaruntime.LOCK
+INSTALL = llamaruntime.INSTALL
 
 
 def validate(raw):
@@ -148,32 +146,14 @@ def select(ident):
     return write(dict(load(), model=m, source=m['source']))
 
 
-_PROBE = {}
+RUNTIME_SAYS = {'missing': 'Install the isolated scoring runtime on the host first.',
+                'stopped': 'The isolated native runtime stopped during hardware probing. Rebuild it for this CPU/GPU and check driver/library compatibility.',
+                'version': 'The isolated scoring interpreter needs llama-cpp-python ' + PIN + ' and its compatible native library.'}
 
 
 def runtime_status(config):
-    interpreter = config['python']
-    try:
-        stamp = (interpreter, os.stat(interpreter).st_mtime_ns)
-    except OSError:
-        return {'available': False, 'say': 'Install the isolated scoring runtime on the host first.'}
-    cached = _PROBE.get(stamp)
-    if cached and time.monotonic() - cached[0] < 15:
-        return cached[1]
-    try:
-        p = subprocess.run([interpreter, '-I', str(ROOT / 'lib/lmlikelihoodworker.py'), '--probe'],
-                           stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, timeout=15)
-        if p.returncode:
-            out = {'available': False, 'say': 'The isolated native runtime stopped during hardware probing. Rebuild it for this CPU/GPU and check driver/library compatibility.'}
-            _PROBE[stamp] = (time.monotonic(), out)
-            return out
-        out = json.loads(p.stdout)
-        if out.get('version') != PIN:
-            raise ValueError()
-    except (OSError, ValueError, subprocess.TimeoutExpired):
-        out = {'available': False, 'say': 'The isolated scoring interpreter needs llama-cpp-python ' + PIN + ' and its compatible native library.'}
-    _PROBE[stamp] = (time.monotonic(), out)
-    return out
+    out = llamaruntime.probe(config['python'])
+    return out if 'why' not in out else {'available': False, 'say': RUNTIME_SAYS[out['why']]}
 
 
 def status(host=False):
@@ -215,30 +195,15 @@ def build_flags(config):
 
 
 def install():
-    """Explicit host action: runtime code only, never weights or manager loads."""
+    """Explicit host action: the program alone, built with the saved backend; never weights or manager loads."""
     with LOCK:
-        if INSTALL['state'] == 'installing':
+        if llamaruntime.busy():
             return
         INSTALL.clear(); INSTALL.update(state='installing')
     config = load()
-    backend = config['backend']
-    import lmlikelihood
-    lmlikelihood.unload_all()
     def work():
         try:
-            import venv
-            venv.EnvBuilder(with_pip=True).create(RUNTIME)
-            py = RUNTIME / ('Scripts/python.exe' if os.name == 'nt' else 'bin/python')
-            env = dict(os.environ, CMAKE_BUILD_PARALLEL_LEVEL='2')
-            env['CMAKE_ARGS'] = build_flags(config)
-            env['FORCE_CMAKE'] = '1'
-            command = [str(py), '-m', 'pip', 'install', '--no-cache-dir', '--force-reinstall',
-                       '--no-binary=llama-cpp-python', '-r', str(ROOT / 'lib/lm-scoring-requirements.txt')]
-            subprocess.run(command, env=env,
-                           stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, check=True, timeout=1800)
-            with LOCK:
-                _PROBE.clear(); INSTALL.update(state='complete', backend=backend)
+            llamaruntime.build(flags=build_flags(config), backend=config['backend'])
         except Exception:
-            with LOCK:
-                INSTALL.update(state='failed', error='The scoring runtime could not be installed. Check Python, the compiler and the selected backend’s build dependencies.')
+            pass                        # llamaruntime.INSTALL says why, in a sentence
     threading.Thread(target=work, daemon=True, name='likelihood-runtime-install').start()

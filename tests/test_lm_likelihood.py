@@ -25,7 +25,7 @@ import lmlikelihoodcore as core
 import sttjobs
 import sttworker
 import lmlikelihoodworker
-import lmlikelihoodhardware as hardware
+import llamahardware as hardware
 import test_asr_correction as existing_tests
 
 
