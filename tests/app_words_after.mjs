@@ -80,7 +80,10 @@ try {
   page.on('request', r => { if (/\/words\/api\/(dict|live-)|\/mt\/api\/translate/.test(r.url())) page.asked.push(r.url()); });
   await dev.open('/words/it-en/');
   const set = await page.evaluate(() => fetch('/words/api/settings', {method: 'POST', headers: {'Content-Type': 'application/json'},
-    body: JSON.stringify({code: 'it', gloss: 'en', changes: {direction: 'comprehension'}})}).then(r => r.status));
+    body: JSON.stringify({code: 'it', gloss: 'en', changes: {direction: 'comprehension', types_off:
+      // a word new to the learner may be asked alone on a card (a0.8.7's draw), which has no sentence to read: the
+      // types with one, and which answered() below knows how to answer
+      ['build', 'whole', 'word', 'word_meaning', 'picture_word', 'picture_choice', 'picture_name', 'match', 'match_pictures']}})}).then(r => r.status));
   assert(set === 200, 'the pair studies from the word to its meaning');
 
   async function answered() {

@@ -44,6 +44,7 @@ def build(tmp):
     from test_wordgen_compound import ANRUFEN, ANRUFEN_DICT
     words_harness.build(tmp)
     words_f_harness.shelf(tmp)
+    words_f_harness.no_written(tmp)
     for p in (lookup.path_for("fa"), wordpack.path_for("fa", "en")):
         if os.path.isfile(p):
             os.remove(p)
@@ -69,6 +70,7 @@ def device(tree):
     lookup.DICT_DIR = str(work / "dict")
     import wordstore
     wordstore.WORDS_DIR = str(work / "words")
+    words_f_harness.no_written(work)
     persian(corpus.path_for("fa", "en"), lookup.path_for("fa"))
     wordpack.build("fa", "en", say=lambda *_a: None)
     (tree / "corpus").mkdir(parents=True, exist_ok=True)

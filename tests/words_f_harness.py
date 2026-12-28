@@ -33,6 +33,14 @@ def shelf(tmp):
     ytpages.VIDEOS = str(tmp / "root" / "youtube" / "videos")
 
 
+def no_written(tmp):
+    """The entries Parseh ships (data/written/) are units of a pack since a0.8.7 (wordpack.RULE_WRITTEN_UNITS): over a
+    fixture of a few sentences they change which word a sentence is filed under, and a suite over such a pack says
+    what its own few sentences give."""
+    import writtensource
+    writtensource.SHIPPED = str(Path(tmp) / "no-written")
+
+
 def build(tmp):
     import corpus
     import lookup

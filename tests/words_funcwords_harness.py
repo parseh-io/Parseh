@@ -52,6 +52,7 @@ def build(tmp):
     import wordpack
     words_harness.build(tmp)
     words_f_harness.shelf(tmp)
+    words_f_harness.no_written(tmp)
     for p in (lookup.path_for("fa"), wordpack.path_for("fa", "en")):
         if os.path.isfile(p):
             os.remove(p)
@@ -73,6 +74,7 @@ def device(tree):
     corpus.CORPUS_DIR = wordpack.CORPUS_DIR = str(work / "corpus")
     lookup.DICT_DIR = str(work / "dict")
     wordstore.WORDS_DIR = str(work / "words")
+    words_f_harness.no_written(work)
     make_pack(corpus.path_for("fa", "en"), lookup.path_for("fa"))
     (tree / "corpus").mkdir(parents=True, exist_ok=True)
     shutil.copy(wordpack.path_for("fa", "en"), str(tree / "corpus" / "fa-en.words.db"))

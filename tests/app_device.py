@@ -451,10 +451,12 @@ def serve_partner(tmp, port):
     syncexchange.op_blob = slow_blob
     syncexchange.OPS["sync.blob"] = slow_blob
 
-    # A DICTIONARY OF THE TREE'S OWN (tests/app_words_chose.mjs), where the suite laid one in it
-    if (tmp / "dict").is_dir():
-        import lookup
-        lookup.DICT_DIR = str(tmp / "dict")
+    # THE DEVICE'S DICTIONARIES ARE ITS TREE'S: what the suite laid in <tree>/dict, else none.  A device that read the
+    # checkout's own was one with twenty dictionaries in a laid copy (app_words_cgloss, app_words_written, app_settings
+    # red there, green in a bare checkout), and a Get on its Reading help wrote into the checkout's dict/
+    import lookup
+    (tmp / "dict").mkdir(exist_ok=True)
+    lookup.DICT_DIR = str(tmp / "dict")
 
     # THE SPEECH PROGRAM'S FOLDER (stt/), where a run gets the CTranslate2 program through this computer's own
     # Settings page (tests/app_words_after.mjs with WAFTER_REAL): a disposable folder the run names, never the

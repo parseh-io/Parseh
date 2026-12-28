@@ -92,7 +92,9 @@ def build(tmp):
     made = json.loads(said.getvalue().strip().splitlines()[-1])
     root = tmp / "root"
     for folder in ("italian", "french", "german", "spanish", "turkish", "catalan"):
-        src = next((REPO / "tests/fixtures/books" / folder).iterdir())
+        # the language's mini-<code>, by name: the Italian folder holds the names list's book as well, and which of the
+        # two a listing gives first is the file system's
+        src, = (REPO / "tests/fixtures/books" / folder).glob("mini-*")
         dst = root / "books" / folder / src.name
         if not dst.exists():
             shutil.copytree(src, dst, ignore=shutil.ignore_patterns("reader", "audio"))

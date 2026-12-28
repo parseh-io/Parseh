@@ -320,7 +320,15 @@ async function storedNowhere(where, mark, line, holds) {
   const named = (re, what) => files.filter(([p]) => re.test(p)).map(([, t]) => t).join('\n');
   for (const [re, want, what] of holds)
     assert(named(re, what).includes(want), `${where}: ${what} holds ${JSON.stringify(want)}`);
-  eq(files.filter(([, t]) => t.includes(line)).map(([p]) => p), [],
+  // the BOOK's own translations are kept by design (lexicon/<pair>.mt.db, lib/glosstranslate.py: the reader's Choose
+  // reads them), and the made-up translator gives every sentence the same line: that file may hold the book's
+  // sentence and no other
+  for (const [p] of files.filter(([p, t]) => p.endsWith('.mt.db') && t.includes(line))) {
+    const o = await run(PY, ['-c', 'import sqlite3, sys, json; print(json.dumps([r[0] for r in sqlite3.connect(sys.argv[1]).execute("SELECT src FROM mt")]))', `${TMP}/${p}`]);
+    if (o.code) throw Error(o.err);
+    eq(JSON.parse(o.out).filter(s => !s.startsWith('Il cane dorme.')), [], `${where}: ${p} keeps the book's sentence and none of the Words door's`);
+  }
+  eq(files.filter(([p, t]) => !p.endsWith('.mt.db') && t.includes(line)).map(([p]) => p), [],
      `${where}: no file of the tree holds the reading (${files.length} read: the history, the pack, the sync's log and outbox, the decks)`);
 }
 

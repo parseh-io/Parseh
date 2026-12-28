@@ -305,7 +305,7 @@ await scene('b) every mini book, in every language', async () => {
       assert(got.some(g => labels.some(lab => g.head.includes(lab))), `${code}: a verb is drawn with its stems and the language's own labels (${labels.join(', ')})`);
     }
     const d = await drawn(page);
-    assert(d.rowHit && d.sideways <= 1, `${code}: the panel is drawn, and nothing in it runs sideways`);
+    assert(d.rowHit && d.sideways <= 1, `${code}: the panel is drawn, its first row in reach, and nothing in it runs sideways (${JSON.stringify(d)})`);
     await page.close();
   }
   await ctx.close();
@@ -494,8 +494,10 @@ await scene('d) a phone', async () => {
   await page.setViewportSize({width: 320, height: 640});
   await page.evaluate(() => ParsehVocabReader.panel.open());
   await page.waitForSelector('.vocab-wrap:not([hidden])');
+  // the list opens where it was left, at سال: its first row is a scroll away
+  await page.evaluate(() => document.querySelector('.vocab-wrap .vr-go').scrollIntoView({block: 'nearest'}));
   const n = await drawn(page);
-  assert(n.sideways <= 1 && n.right <= 320 && n.rowHit, `at 320px nothing in the sheet runs sideways (${n.sideways})`);
+  assert(n.sideways <= 1 && n.right <= 320 && n.rowHit, `at 320px nothing in the sheet runs sideways, its first row in reach (${JSON.stringify(n)})`);
   await page.close();
   // A VIDEO ON A PHONE: the row in Watching & reading, the sheet, a tap on a word takes it down at the place
   const v = await openVideo(ctx, MADE.fa_macro, 'phone-video');
