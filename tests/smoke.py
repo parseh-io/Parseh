@@ -4521,9 +4521,10 @@ def test_lookup():
                       ("data-stop=", "a button to stop one on its way"),
                       ("data-all=", "and one to get everything a language can have")):
         check(want in page, "the page carries %s" % why)
-    check(not re.search(r"__[A-Z]+__", page),
-          "and every placeholder in it was filled",
-          repr(re.findall(r"__[A-Z]+__", page)[:3]))
+    # (MediaWiki's own words are none of them: a language's own Wiktionary, once built, shows here the pages of it
+    # that were not understood, as they are written there)
+    unfilled = [x for x in re.findall(r"__[A-Z]+__", page) if x not in ("__NOTOC__", "__TOC__", "__FORCETOC__")]
+    check(not unfilled, "and every placeholder in it was filled", repr(unfilled[:3]))
     check("/lookup/api/" in page,
           "and its buttons post where the server listens")
     hub = serve_hub()
@@ -6169,8 +6170,8 @@ latexthemes.STORE = os.path.join(config, "latex.json")
 # and the prompts a person wrote (lib/prompts.py)
 import prompts
 prompts.STORE = os.path.join(config, "prompts.json")
-latexdraw.DRAWN = os.path.join(os.path.dirname(config), "latex-drawn")
-texpackages.TREE = os.path.join(os.path.dirname(config), "texmf")
+latexdraw.DRAWN = os.path.join(config, "latex-drawn")
+texpackages.TREE = os.path.join(config, "texmf")
 sys.path.insert(0, os.path.join(os.getcwd(), "tests"))
 import texmf_fixture  # noqa: E402  what the themes add to the base, as if Parseh had got it
 texmf_fixture.pretend_got(texpackages, latexthemes)

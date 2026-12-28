@@ -256,7 +256,9 @@ try {
   check(asFetch.status() === 200, '…but the same address fetched by a page (not opened as a page) is left alone');
   for (const p of ['/sw.js', '/manifest.webmanifest']) check((await get(p, '')).status() === 404, `${p} is absent in the app`);
 
-  for (const form of FORMS4) {
+  // the forms at once, each in a context of its own: a walk is nearly all waiting (a page drawn, its network quiet),
+  // and one after the other the four took longer than a suite may
+  await Promise.all(FORMS4.map(async form => {
     console.log(`\n== ${form}: every mobile page`);
     const page = await dev.newPage(form);
     // a page told the browser mode, both ways it can be told
@@ -292,7 +294,7 @@ try {
       }
     }
     check(await workers(page) === 0, `${form}: no service worker registered after ${PAGES.length} pages`);
-    console.log(`  -- the link walk: ${allLinks.size} distinct targets`);
+    console.log(`  -- ${form}: the link walk: ${allLinks.size} distinct targets`);
     // the links of every link-walked page that a step of a flow, or a section, draws later are in the walk above:
     // each flow and each section is opened at its own address
     const wrong = [];
@@ -303,7 +305,7 @@ try {
     check(wrong.length === 0, `${form}: no link leads to a browser layout other than the guide` +
            (wrong.length ? ':\n      ' + wrong.join('\n      ') : ''));
     await page.context().close();
-  }
+  }));
 
   console.log('\n== a worker found is unregistered');
   {
