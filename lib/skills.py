@@ -85,7 +85,7 @@ DESCRIPTIONS = {
                        "file. Use when a message begins 'Parseh request · parseh-markdown'.",
     "parseh-book": "Makes a reading edition in place from its original text, by Parseh's method. Use when a "
                    "message begins 'Parseh request · parseh-book'.",
-    "parseh-review": "An AI assistant's review of the glosses Parseh wrote, in a folder it prepared, correcting them "
+    "parseh-review": "An AI assistant's review of the glosses Parseh wrote, in a folder it prepared, corrected "
                      "as far as the request's level asks. Use when a folder's REVIEW.md begins 'Parseh request · parseh-review'.",
 }
 WHAT_IT_DOES = {
