@@ -38,6 +38,13 @@ FORMS = [("شیر", 1, ""), ("جنگل", 2, ""), ("نوشیدن", 3, ""), ("نو
          ("بود", 8, "past third-person singular"), ("راه", 9, ""), ("راه", 10, "")]
 
 
+def own_folder(test):
+    """A folder of this test's own, gone when it ends."""
+    folder = tempfile.TemporaryDirectory()
+    test.addCleanup(folder.cleanup)
+    return folder.name
+
+
 class Chooser(unittest.TestCase):
     def setUp(self):
         # the old line's rules (lib/glosspairs.json reads fa-en by the joint division where its two translators are
@@ -1942,7 +1949,7 @@ class OnTheInstalledDictionary(unittest.TestCase):
         self.addCleanup(lambda: (setattr(glosslexicon, "LEXICON_DIR", keep[0]),
                                  setattr(glosslexicon, "PIVOTRANK", keep[1])))
         for pivot, want in ((True, "ero molto stanco"), (False, "ero estremamente stanco")):
-            glosslexicon.LEXICON_DIR, glosslexicon.PIVOTRANK = tempfile.mkdtemp(), pivot
+            glosslexicon.LEXICON_DIR, glosslexicon.PIVOTRANK = own_folder(self), pivot
             clear_read_caches()
             self.assertIn(want, it("tr", "Ben çok yorgundum."), "pivotrank %s" % pivot)
         glosslexicon.LEXICON_DIR, glosslexicon.PIVOTRANK = keep
@@ -2073,7 +2080,7 @@ class OnTheInstalledDictionary(unittest.TestCase):
         import translators
         asked = []
         keep = (translators.translate, glosstranslate.others, glosstranslate.translator, LX.LEXICON_DIR)
-        LX.LEXICON_DIR = tempfile.mkdtemp()
+        LX.LEXICON_DIR = own_folder(self)
         glosstranslate.translator = lambda code, gloss: "one"
         glosstranslate.others = lambda code, gloss, besides=None: ["two"]
         translators.translate = lambda provider, a, b, texts: asked.append((provider, list(texts))) or [

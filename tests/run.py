@@ -142,6 +142,9 @@ def _one(job, a, rundir, logs, pycache):
     env["PARSEH_TEST_PREPARED"] = str(rundir / "prepared")
     env["PARSEH_TEST_COPY"] = str(copy)
     env["PARSEH_TEST_DISK"] = str(a.disk)
+    # torch's compiler keeps its cache beside the temporary files, under the person's name: the run's own folder, so
+    # that no module is said to have left it (test_booknames, test_getfreq, test_wordpack)
+    env["TORCHINDUCTOR_CACHE_DIR"] = str(rundir / "torch")
     script = path in a.scripts
     cmd = ([a.python, str(path)] if script else
            [a.python, str(HERE / "runone.py"), str(path), "--tier", a.tier, "--module-tier", mtier,

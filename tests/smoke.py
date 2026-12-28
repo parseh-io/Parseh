@@ -597,7 +597,8 @@ def fixture_shelf():
 
 def fixture_books():
     import books
-    return [books.Book(d) for d in sorted(glob.glob(os.path.join(fixture_shelf(), "*", "*")))
+    # one a language, mini-<code>: the folder holds the names list's two books as well (names-it, names-fa)
+    return [books.Book(d) for d in sorted(glob.glob(os.path.join(fixture_shelf(), "*", "mini-*")))
             if os.path.isfile(os.path.join(d, "book.json"))]
 
 
@@ -2164,10 +2165,10 @@ def test_divide():
         L = languages.get(code)
         text = "الْكِتَابُ جَدِيدٌ" if code == "ar" else "کتاب تازه است" if code == "fa" \
             else "今日は天気が" if code == "ja" else "one two three"
-        bad = [c["at"] for c in chunkdiv.cuts(text, L)
+        apart = [c["at"] for c in chunkdiv.cuts(text, L)
                if _norm_join(L, [c["a"], c["b"]]) != _norm_join(L, [text])]
-        check(not bad, "%s: every place it divides joins back to the text"
-              % L.name, repr(bad))
+        check(not apart, "%s: every place it divides joins back to the text"
+              % L.name, repr(apart))
 
     # the pieces a page draws put the text back together, and no offset
     # arithmetic is asked of it (Python counts code points, JavaScript

@@ -35,6 +35,7 @@ from unittest import mock
 REPO = Path(__file__).resolve().parents[1]
 import appmode                                                  # noqa: E402
 import download                                                 # noqa: E402
+import getmt                                                    # noqa: E402
 import getopusmt                                                # noqa: E402
 import languages                                                # noqa: E402
 import notices                                                  # noqa: E402
@@ -130,6 +131,7 @@ class Base(unittest.TestCase):
         self.src = self.tmp / "src"
         self.pins = {k: dict(v) for k, v in opusmtpins.PINS.items()}
         self.patches = [mock.patch.object(translators, "MT_DIR", str(self.mt)),
+                        mock.patch.object(getmt, "MT_DIR", str(self.mt)),
                         mock.patch.dict(opusmtpins.PINS, self.pins),
                         mock.patch.dict(os.environ, {translators.ENV: "", getopusmt.FROM_ENV: ""})]
         for p in self.patches:

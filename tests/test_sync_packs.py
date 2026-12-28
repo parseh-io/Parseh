@@ -38,6 +38,7 @@ import words_fixture as F                      # noqa: E402
 import corpus                                  # noqa: E402
 import lookuppage                              # noqa: E402
 import metered                                 # noqa: E402
+import noinstalls                              # noqa: E402
 import syncexchange as X                       # noqa: E402
 import syncid                                  # noqa: E402
 import syncpacks                               # noqa: E402
@@ -241,6 +242,7 @@ class Packs(unittest.TestCase):
         import translators
         import wordgen
         import wordmachine
+        noinstalls.translators(self)
         self.pack(self.A, extra=F.solo_words(), when=time.time() - 600)
         self.pull(self.B, self.A)
         self.assertEqual(self.tap(self.A)["state"], "done")

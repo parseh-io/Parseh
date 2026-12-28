@@ -205,7 +205,9 @@ class Pending(unittest.TestCase):
         self.assertGreater(lmsound.similarity('جل','جلو'),.55)
         self.assertEqual(lmsound.similarity('حس','هث'),1)
         self.assertEqual(lmsound.sound_similarity('カ','か','ja'),1)
-        self.assertIsNone(lmsound.sound_similarity('科','化','ja'))
+        # no reading known: said here, for a Japanese dictionary on the computer has one for each
+        with mock.patch.object(lmsound, 'readings', side_effect=lambda text,language: ()):
+            self.assertIsNone(lmsound.sound_similarity('科','化','ja'))
         with mock.patch.object(lmsound, 'readings', side_effect=lambda text,language: ('か',)):
             self.assertEqual(lmsound.sound_similarity('科','化','ja'),1)
         for value in (-1,2,float('nan'),float('inf')):

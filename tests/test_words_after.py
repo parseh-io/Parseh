@@ -18,6 +18,7 @@ import unittest
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 from test_sync_jobs import Jobs                 # noqa: E402  (two installs, the fake transport)
+import noinstalls                               # noqa: E402
 import syncjobs as J                            # noqa: E402
 
 FIX = os.path.join(HERE, "fixtures", "translators")
@@ -32,6 +33,7 @@ class Base(Jobs):
         os.environ["PARSEH_TRANSLATORS"] = FIXED
         os.environ.pop("PARSEH_FIXEDLINE_ABSENT", None)
         super().setUp()
+        noinstalls.translators(self)        # the made-up ones above are all there is
         J.CAPS_FORCE.clear()
         self.switch(self.A, accept=True)
         self.switch(self.B, send=True)

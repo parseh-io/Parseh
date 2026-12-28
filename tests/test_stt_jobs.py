@@ -35,6 +35,7 @@ from unittest import mock
 HERE = os.path.dirname(os.path.realpath(__file__))
 ROOT = os.path.dirname(HERE)
 import languages                                              # noqa: E402
+import noinstalls                                             # noqa: E402
 import sttjobs                                                # noqa: E402
 import stt_fakes                                              # noqa: E402
 import wavefile                                               # noqa: E402
@@ -69,6 +70,9 @@ class Base(unittest.TestCase):
         self.root = self.td.name
         self.videos = os.path.join(self.root, "videos")
         os.makedirs(self.videos)
+        # a dictionary marks words as suspect, and the second pass hears those once more: the counts below are one
+        # hearing's
+        noinstalls.dictionaries(self)
         held = stt_fakes.installed(self.root)
         self.gs = held.__enter__()
         self.addCleanup(held.__exit__, None, None, None)
