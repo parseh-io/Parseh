@@ -8658,7 +8658,7 @@ class Handler(SimpleHTTPRequestHandler):
                       "part": glossreview.part_said(surface, part),
                       **glossreview.offer(surface, where, share, count, part, level, older),
                       **glossreview.line_said(surface, where, part=part)}
-                who = syncjobs.who_can("review", {}) if syncjobs.switches()["send"] else []
+                who = syncjobs.who_can("review", {"surface": surface}) if syncjobs.switches()["send"] else []
                 every = {p["id"] for p in (syncjobs.who_can("review", {"level": "all"}) if who else ()) if p.get("can")}
                 st["sends"] = [dict({"id": p["id"], "name": p["name"]}, **({} if p["id"] in every else {"doubted": True}))
                                for p in who if p.get("can")]        # "doubted": an older Parseh, the lowest level alone
@@ -8670,14 +8670,16 @@ class Handler(SimpleHTTPRequestHandler):
             if what in ("prepare", "take"):
                 args = {"surface": surface, "key": key, "do": what, "code": code, "gloss": gloss, "variety": variety}
                 if surface == "entry":
-                    args.update(where=where, sentences=glossreview.entry_sentences(where))
+                    args.update(where=where, sentences=glossreview.entry_sentences(where),
+                                headword=glossreview.entry_headword(where))
                 if surface in glossreview.STORED and what == "prepare":
                     args.update(records=glossreview.stored_records(surface, where))
                 if what == "prepare":
                     args.update(share=share, count=count, part=part, level=glossreview.level_of(level), older=older)
                 names = {"book": "the book", "video": "the video", "text": "the text", "entry": "the entry"}
                 title = ("Prepare the review of %s %s" if what == "prepare" else "Take in the review of %s %s") % (
-                    names[surface], os.path.basename(str(where).rstrip("/")).split(":")[-1])
+                    names[surface], "\u201c%s\u201d" % args["headword"] if args.get("headword") else
+                    os.path.basename(str(where).rstrip("/")).split(":")[-1])
                 return self._lend("review", args, Handler.REVIEW_ON_A_COMPUTER, title, unit, body)
         except glossreview.Refused as e:
             return self.send_json({"ok": False, "error": str(e)}, 409)

@@ -17,6 +17,31 @@ import test_glossreview as R
 import texts
 
 JOB = {"id": "j1", "unit": None}
+INFO = "Disciplina che studia i calcolatori."
+
+
+def rebuilt(d, casa=None):
+    """The Italian Wiktionary of ANOTHER BUILD in the folder `d`: row 1 is informatica, where the fixture's row 1 is casa;
+    casa is row 2 with the definition `casa`, or not there."""
+    import dictdoor_harness
+    import owndict
+    os.makedirs(d, exist_ok=True)
+    p = os.path.join(d, "it.own.wiktionary.db")
+    if os.path.exists(p):
+        os.remove(p)
+    w = owndict.Writer(p, "it")
+    w.add({"word": "informatica", "pos": "noun", "page": "informatica", "senses": [{"gloss": INFO}]})
+    if casa:
+        w.add({"word": "casa", "pos": "noun", "page": "casa", "senses": [{"gloss": casa, "examples": [{"text": "Torno a casa."}]}]})
+    w.close(dictdoor_harness._meta("it.wiktionary", "Italian Wiktionary"))
+
+
+def gloss_informatica(eid):
+    """Its one sentence glossed in texts.STORE, its second chunk doubtful."""
+    return texts.keep_sentence("it", "en", INFO, {"chunks": [
+        {"fa": "Disciplina che studia", "en": "a discipline that studies"},
+        {"fa": "i calcolatori.", "en": "the reckoners", "doubt": R.D.doubt(silent=True)}],
+        "by": "parseh", "made": {"levels": ["dictionary"]}}, "dictionary:%s" % eid)
 
 
 def run(**args):
@@ -68,15 +93,99 @@ class Text(R.Text):
 
 
 class Entry(R.Entry):
+    def answer(self, folder):
+        with open(os.path.join(folder, "chunks.jsonl"), encoding="utf-8") as f:
+            line = json.loads(f.readline())
+        with open(os.path.join(folder, "answers.jsonl"), "w", encoding="utf-8") as f:
+            f.write(json.dumps({"id": line["id"], "fa": line["fa"], "en": "meant to be lived in", "class": "free"}) + "\n")
+        return line["fa"]
+
+    def computer(self, casa=None):
+        """What the device sends of casa; then this process is the computer: another build of the dictionary, no gloss."""
+        job = {"surface": "entry", "where": self.where, "count": 5, "headword": glossreview.entry_headword(self.where),
+               "sentences": glossreview.entry_sentences(self.where),
+               "records": glossreview.stored_records("entry", self.where)}
+        self.assertEqual(job["headword"], "casa")
+        import lookup
+        rebuilt(os.path.join(self.td, "computer", "dict"), casa)
+        for mod, name, val in ((lookup, "DICT_DIR", "dict"), (texts, "STORE", "texts")):
+            p = mock.patch.object(mod, name, os.path.join(self.td, "computer", val))
+            p.start()
+            self.addCleanup(p.stop)
+        self.assertEqual(dictdoor.any_entry("it", self.eid)["headword"], "informatica", "the row is not another word's")
+        return job
+
+    def there(self, job):
+        """The job's review prepared and its answer taken in -> the folder; casa's gloss is the one corrected."""
+        r = run(do="prepare", **job)
+        self.assertEqual(self.answer(r["folder"]), "destinato ad abitazione.")
+        self.assertEqual(len(run(do="take", **job)["changed"]), 1)
+        self.assertEqual(texts.sentence("it", "en", "Edificio destinato ad abitazione.")["chunks"][1]["en"],
+                         "meant to be lived in")
+        return r["folder"]
+
+    def test_another_word_in_that_row(self):
+        job = self.computer()
+        self.assertNotEqual(self.there(job), glossreview.folder_of("entry", self.where))
+        self.assertIsNone(texts.sentence("it", "en", INFO))
+        self.assertEqual(glossreview.state("entry", self.where)["applied"], [], "casa's change listed on informatica's page")
+        self.assertNotIn("dictionary:%s" % self.eid, texts._index("it", "en")["sources"])
+
+    def test_another_word_in_that_row_with_a_review_of_its_own(self):
+        job = self.computer()
+        was = gloss_informatica(self.eid)
+        own = glossreview.prepare("entry", self.where, count=5)["folder"]
+        self.assertEqual(self.answer(own), "i calcolatori.")        # its answers wait, not taken in yet
+        self.there(job)
+        self.assertEqual(texts.sentence("it", "en", INFO), was, "the computer's own word was written")
+        st = glossreview.state("entry", self.where)
+        self.assertEqual((st["asked"], st["waiting"], st["applied"]), (1, 1, []))
+        self.assertEqual([x["fa"] for x in glossreview.take("entry", self.where)["changed"]], ["i calcolatori."])
+
+    def test_the_same_entry_in_another_row_is_that_one(self):
+        job = self.computer("Edificio destinato ad abitazione.")
+        row = next(x["id"] for x in dictdoor.search("it", "casa")["groups"][0]["entries"])
+        self.assertNotEqual(row, self.eid)
+        self.assertEqual(self.there(job), glossreview.folder_of("entry", "it/en/" + row))
+        n, = [x["n"] for x in glossreview.state("entry", "it/en/" + row)["applied"]]
+        glossreview.take_back("entry", "it/en/" + row, n)           # casa's own page there takes it back
+
+    def test_the_same_word_with_another_text_is_not_that_entry(self):
+        job = self.computer("Edificio per abitare.")
+        folder = self.there(job)
+        self.assertIn("sent-", folder)
+
+    def test_an_older_device_sends_no_headword(self):
+        job = self.computer("Edificio destinato ad abitazione.")
+        job.pop("headword")
+        self.assertIn("sent-", self.there(job))
+
+    def test_the_same_entry_in_the_same_row_is_the_computer_s_own(self):
+        r = run(surface="entry", do="prepare", where=self.where, count=5, headword="casa",
+                sentences=glossreview.entry_sentences(self.where))
+        self.assertEqual(r["folder"], glossreview.folder_of("entry", self.where))
+
+    def test_the_answers_are_taken_in_where_the_folder_was_prepared(self):
+        job = self.computer()
+        r = run(do="prepare", **job)
+        self.answer(r["folder"])
+        rebuilt(os.path.join(self.td, "computer", "dict"), "Edificio destinato ad abitazione.")     # it has casa now
+        self.assertEqual(len(run(do="take", **job)["changed"]), 1)
+
+    def test_a_dictionary_given_whole_is_refused_there_too(self):
+        import owndict
+        job = self.computer()
+        with mock.patch.object(owndict, "whole_only", return_value=True):
+            with self.assertRaisesRegex(syncjobs.JobFailed, "given whole"):
+                run(do="prepare", **job)
+
     def test_an_entry_the_computer_does_not_have(self):
         sents = glossreview.entry_sentences(self.where)
         with mock.patch.object(dictdoor, "any_entry", return_value=None):
             with self.assertRaisesRegex(syncjobs.JobFailed, "no such entry"):
                 run(surface="entry", do="prepare", where=self.where, count=5)
             r = run(surface="entry", do="prepare", where=self.where, count=5, sentences=sents)
-            line = json.loads(open(os.path.join(r["folder"], "chunks.jsonl"), encoding="utf-8").readline())
-            R.answers(("entry", self.where), [{"id": line["id"], "fa": "destinato ad abitazione.",
-                                               "en": "meant to be lived in", "class": "free"}])
+            self.answer(r["folder"])
             self.assertEqual(len(run(surface="entry", do="take", where=self.where, sentences=sents)["changed"]), 1)
         self.assertEqual(texts.sentence("it", "en", "Edificio destinato ad abitazione.")["chunks"][1]["en"],
                          "meant to be lived in")
@@ -96,6 +205,13 @@ class Entry(R.Entry):
             texts.keep_sentence("it", "en", "Torno a casa.", {"chunks": [{"fa": "Torno a casa.", "en": "mine"}], "by": "person"}, "")
             glossreview.keep_records("entry", self.where, recs)
             self.assertEqual(texts.sentence("it", "en", "Torno a casa.")["chunks"][0]["en"], "mine")
+
+    def test_the_job_says_which_entry(self):
+        for what in ("prepare", "take"):
+            _g, lent = DeviceDoor.ask(self, what, {"send_to": "p", "count": 5}, surface="entry", where=self.where)
+            self.assertEqual(lent[0][1]["headword"], "casa")
+            self.assertEqual(lent[0][1]["sentences"], glossreview.entry_sentences(self.where))
+            self.assertIn("\u201ccasa\u201d", lent[0][3])
 
 
 class DeviceDoor(R.Text):
@@ -198,6 +314,8 @@ class Kind(unittest.TestCase):
         self.assertTrue(need({"reviews": True}, {"level": "doubted"}))
         self.assertFalse(need({"reviews": True}, {"level": "odd"}), "an older Parseh would prepare the doubtful alone")
         self.assertTrue(need({"reviews": syncjobs.REVIEW_V}, {"level": "all"}))
+        self.assertFalse(need({"reviews": True}, {"surface": "entry"}), "an older Parseh takes its own row of that number")
+        self.assertTrue(need({"reviews": syncjobs.REVIEW_V}, {"surface": "entry"}))
 
 
 # the fixtures' own tests run in their module, not again here

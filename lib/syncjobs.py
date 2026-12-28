@@ -1346,9 +1346,11 @@ REVIEW_V = 2            # what a computer says it can prepare: true, the doubtfu
 
 
 def _need_review(caps, args):
-    """A level above the first is never sent to a computer that would prepare the doubtful passages in its place."""
+    """A level above the first is never sent to a computer that would prepare the doubtful passages in its place; nor an
+    entry to one that would take the row of that number in its own dictionary for it (a0.8.7: glossreview.sent_entry)."""
     n = caps.get("reviews")
-    return bool(n) and (args.get("level") in (None, "", "doubted") or (n is not True and n >= 2))
+    return bool(n) and ((args.get("level") in (None, "", "doubted") and args.get("surface") != "entry")
+                        or (n is not True and n >= 2))
 
 
 def _here_review(args):
@@ -1367,11 +1369,9 @@ def _run_review(rec, say):
         raise JobFailed("not a review")
     try:
         if surface == "entry":
-            import dictdoor
             where = str(a.get("where") or "")
-            code, _gloss, eid = glossreview._entry_where(where)
-            if a.get("sentences") and dictdoor.any_entry(code, eid) is None:
-                glossreview.keep_lent(where, a["sentences"])
+            if isinstance(a.get("sentences"), list) and a["sentences"]:        # the sender's entry, never this row here
+                where = glossreview.sent_entry(where, a.get("headword"), a["sentences"])
         elif surface == "text":
             where = rec["unit"].split(":", 1)[1]
         else:

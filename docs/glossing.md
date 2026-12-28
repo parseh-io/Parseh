@@ -2327,9 +2327,12 @@ skill `parseh-review` in `lib/skills.py`).
   accepts jobs; the dialog follows it and then shows the folder there and the request to send. The level travels in the job. A computer still at a0.8.7 knows the first level alone
   (its capability `reviews` is `true`, not 2): the dialog says so and sends it no other. *Take the answers in
   on <computer>* sends the same job with `do`: `take`; the computer's own page can take them in too. The corrected
-  glosses come back as a glossing's do. *Take back* stays on the computer. An entry the computer does not have (one
-  read on the device from an online dictionary) is reviewed by the sentences the job brings, kept in the review's
-  `state.json` (`lent`). The job brings a text's and an entry's glosses too (`records`, a0.8.8): the computer keeps each, as it is on
+  glosses come back as a glossing's do. *Take back* stays on the computer. **Which entry**: the one the
+  device showed, told by its headword and sentences (`glossreview.sent_entry`), because its id is a row of the device's
+  file and a rebuilt file numbers its rows anew. Where the computer has that very entry, under any number, the review is
+  that entry's own. Otherwise (another word in that row, a text that differs, an entry read online) it is reviewed by
+  the sentences the job brings, kept in the review's `state.json` (`lent`), in a folder and under a source named by the
+  content (`sent.<hash>`), so it never meets the review of the computer's own row. The job brings a text's and an entry's glosses too (`records`, a0.8.8): the computer keeps each, as it is on
   the device, only for a sentence it has no chunks for (`texts.keep_missing`), so nothing needs syncing first.
 - **Tokens**: the skill and REVIEW.md once, then each line, from UTF-8 bytes at `BYTES_PER_TOKEN`; a long level's from a
   sample of its lines (`SAMPLE`). It is what the assistant reads of the folder, not what its own program adds.

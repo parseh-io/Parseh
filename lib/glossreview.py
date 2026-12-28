@@ -132,6 +132,9 @@ class Refused(ValueError):
     """What cannot be done, in words worth showing."""
 
 
+WHOLE = "this dictionary's entries are given whole, with their credit: they are not reviewed"
+
+
 # ------------------------------------------------------------------------------------------- reading the text
 def _text_where(where):
     folder, _s, tid = str(where or "").partition("/")
@@ -159,7 +162,7 @@ def _entry_sentences(where):
     src = e.get("source")
     src = src.get("id") if isinstance(src, dict) else src
     if src and owndict.whole_only(str(src)):
-        raise Refused("this dictionary's entries are given whole, with their credit: they are not reviewed")
+        raise Refused(WHOLE)
     # the texts written in the headword's language (a bilingual dictionary's English definitions are not this
     # surface's: they are glossed, where a reader asks, as English)
     lang = dictdoor.base_code(code)
@@ -187,9 +190,52 @@ def entry_sentences(where):
     return _entry_sentences(where)[2]
 
 
+def entry_headword(where):
+    """An entry's word, for the job that sends its review: with its sentences, what tells the computer which entry it is."""
+    import dictdoor
+    code, _gloss, eid = _entry_where(where)
+    return (dictdoor.any_entry(code, eid) or {}).get("headword") or ""
+
+
+def sent_entry(where, headword, sentences):
+    """WHICH ENTRY A JOB FROM ANOTHER DEVICE IS ABOUT: the one the sender showed -> where it is reviewed here.  An
+    entry's id is a row of the sender's own file, and a rebuilt file numbers its rows anew: row 1 is casa there and
+    informatica here.  So "the same" is said by the headword and the sentences, never by the number.  Where this
+    computer has that very entry, under the number it was sent with or another, the review is that entry's own, and its
+    page lists it.  Everywhere else (another word there, a text that differs, an older Parseh that sent no headword) it
+    is reviewed by what the job brings, under a name made from its content, which no row has: a folder, a list of
+    changes and a source of its own."""
+    import dictdoor
+    import owndict
+    code, gloss, eid = _entry_where(where)
+    src = eid.rpartition(":")[0]
+    if owndict.whole_only(src):
+        raise Refused(WHOLE)
+    ss = [s for s in sentences if isinstance(s, str) and s]
+
+    def same(w):
+        e = dictdoor.any_entry(code, _entry_where(w)[2])
+        try:
+            return e is not None and e.get("headword") == headword and _entry_sentences(w)[2] == ss
+        except Refused:
+            return False
+    rows = []
+    if headword:
+        rows = [eid] + [x["id"] for x in owndict.entries(code, headword, quoted=True, **dictdoor.DOOR_SOURCES)
+                        if x["id"] != eid and x["id"].rpartition(":")[0] == src]
+    own = next((w for w in ("%s/%s/%s" % (code, gloss, r) for r in rows) if same(w)), None)
+    sent = "%s/%s/sent.%s" % (code, gloss, hashlib.sha1(json.dumps([src, headword or "", ss]).encode("utf-8")).hexdigest()[:16])
+    # its answers are taken in where its folder was prepared: the dictionary may have been rebuilt in between
+    asked = [w for w in (own, sent) if w and _read_state("entry", w).get("asked")]
+    got = max(asked, key=lambda w: _read_state("entry", w).get("made") or 0) if asked else own or sent
+    if got == sent:
+        keep_lent(sent, ss)
+    return got
+
+
 def keep_lent(where, sentences):
-    """The sentences of an entry that is on a device and not here (read there from an online dictionary), kept with
-    its review: the job brings them, as its gloss job did, so the answers can be checked when they are taken in."""
+    """The sentences of an entry that is on a device and not here (sent_entry), kept with its review: the job
+    brings them, as its gloss job did, so the answers can be checked when they are taken in."""
     st = _read_state("entry", where)
     st["lent"] = [s for s in sentences if isinstance(s, str) and s][:2000]
     _write_state("entry", where, st)
