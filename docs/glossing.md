@@ -1923,7 +1923,7 @@ writes is not marked differently on the page.
 **The record.**  Each landing writes `glossing.json` beside `reading.json` / `annotations.json`, under the book's or
 video's own lock: per chapter (a book) or caption (a video) which way and which level wrote it, and per chunk Parseh
 wrote its evidence and words (the newest 400 chunks kept); the LLM's door writes the same record with `"by": "llm"`.
-It is never shown, but for the computer that made it (`on`, said by name).  **It travels with sync**, with the book or the video, as `reading.json` does (`lib/syncunits.py`
+It is never shown, but for the computer that made it (`on`: `{id, name, at}`, true of the landing whose `at` it repeats; `docs/sync.md`, *Where a job runs*).  **It travels with sync**, with the book or the video, as `reading.json` does (`lib/syncunits.py`
 does not list it in `_DERIVED_TOP`): another device shows the quiet mark on the glosses Parseh was not sure of, a later
 review skips what was reviewed, and chapters added on another computer are glossed with the book's same names.
 

@@ -307,8 +307,11 @@ that has never been timed says so. One that cannot do the work says why.
 - **It never changes by itself.** If the computer you chose last does not
   answer, or no longer takes jobs, the page says so and leaves the choice to
   you. A job already sent waits for the computer you chose: it is never moved
-  to another, and it never fails for waiting. **Take it back and choose
-  again** ends the wait.
+  to another, and it never gives up by itself. The page says since when it
+  waits, *waiting for Desk since 14:20: it does not answer*, and so does the
+  list of what Parseh is doing, on every page and after a restart. **Cancel**
+  ends the wait; **Choose again** takes the job back and lets you send it
+  elsewhere.
 - **A button with little room**, such as **build** on a book's card, asks when
   you press it: **Do it on this computer**, or **Send to <partner>**. Nothing
   starts before you answer.
@@ -317,6 +320,11 @@ that has never been timed says so. One that cannot do the work says why.
   a gloss and a transcript still say which computer made them.
 - **From another device**, in the browser or in the app, the same choice is
   there, and every computer is called by its name.
+- **Two computers with the same name** are told apart by the start of their
+  code, *Desk (3f2a)*. Give one another name in **Settings → Devices**.
+- **A quick question**, such as what a word you tap means in its sentence,
+  offers no choice: a device asks the computer you last chose for glossing
+  where it can, else another one, and the answer says which computer gave it.
 
 What each kind of work does:
 
@@ -325,7 +333,9 @@ What each kind of work does:
 
 - **Transcribing a video.** The sound is recorded on this computer as
   always — a YouTube video's sound is the tab's, which a partner cannot
-  fetch — and the recording travels to the Whisper of the computer chosen. The
+  fetch — and the recording travels to the Whisper of the computer chosen. If
+  that computer does not answer, the recording stays here and you can send it to
+  another one, or transcribe it here, without recording again. The
   transcript, with its word times, comes back into the add page's usual
   review ([Speech to text](../videos/adding-a-video.md#speech-to-text)).
 - **A book out of date.** Its mark's **Rebuild** rebuilds that book there and
@@ -340,7 +350,8 @@ What each kind of work does:
 - **Exact word times.** On a computer that has Whisper but no aligner for the
   language, **Exact word times** can be ticked when a partner has one: the
   transcription runs here, the alignment there, and the review says where the
-  times were made.
+  times were made. If that computer does not answer, **Keep Whisper's own word
+  times** goes on without it.
 - **How common each meaning is.** The counts stay on the computer that makes
   them, where its own glossing reads them.
 - **An AI assistant's review.** The folder is prepared on the computer you

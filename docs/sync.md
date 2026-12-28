@@ -1239,7 +1239,7 @@ rules to settle afterwards.
 
 | state | the page says | |
 |---|---|---|
-| `waiting` | "waiting for <the computer chosen>" ("waiting for a computer" where none was) | nobody has it; it waits whatever the silence, never failing for it. `stuck` in the view: that computer does not answer or does not take it now, and the page offers **Take it back and choose again** |
+| `waiting` | "waiting for <the computer chosen>" ("waiting for a computer" where none was) | nobody has it; it waits whatever the silence, never failing for it and never ending by itself. `stuck` in the view: that computer does not answer or does not take it now; `say` is then "waiting for Desk since 14:20: it does not answer" (`since`: when the waiting began, the day too when that is not today), on the page, in the list of tasks and after a restart, with **Cancel** and **Choose again** |
 | `taken` | "on <partner>" | the holder answers `jobs.state`; silent for more than `DEADLINE` (120 s), the job is given back (`waiting`) and the partner told so (`jobs.drop`) when it is reached again |
 | `done` | "done" | the result is here |
 | `failed` | the reason in words | the partner said why |
@@ -1287,13 +1287,43 @@ else this computer when it can, else the one computer that can. A remembered com
 or can no longer do it is said (`lost`) and **nothing** is chosen in its place. A choice made on the page behaves the
 same: when its computer cannot any more, the choice is empty, never another computer.
 
-**Never moved.** A job sent to a computer waits for that one. Only the person takes it back.
+**Never moved, never given up.** A job sent to a computer waits for that one, however long; only the person ends the
+wait. *Choose again* in the list of tasks takes the job back and opens the page it was asked from (`meta.asked_at`, the
+press's `Referer`). A transcription is chosen again **with its recording**: `POST /youtube/api/transcribe/move {job,
+send_to}` (`sttjobs.move`) takes the job back and runs it here or on another computer, and the add page draws the choice
+again under *Waiting for Desk since 14:20…*. A lent word alignment waits in the same way (it used to give up after
+fifteen minutes); it can be sent elsewhere, or done without (*Keep Whisper's own word times*).
 
 **While it runs, and after.** The page says it beside the progress (`ParsehJobs.said`: *Glossing on Desk — 3 of 12
 sentences*), the list of tasks in its label or stage (`jobplace.here_said`), and what stays says it later: a gloss's
-record keeps `on`, the **id** of the install that made it, never its name, since the record goes to every paired
-install. `jobplace.on_said(ids)` turns ids into names, and says nothing where this install is paired with nothing. A
-book or video exported for someone else carries no `on` (`lib/bundle.py`).
+record keeps `on`, `{"id", "name"}` of the install that made it (`jobplace.stamp`): the id, since a computer can be
+renamed and two can carry one name, and the name it had, since a record outlives a pairing. `jobplace.on_said` says the
+name the computer has now where it is this one or a paired one, else the name kept, and nothing where this install is
+paired with nothing. Two computers of one name are told apart by the start of their ids, *Desk (3f2a)*, wherever a job
+names one (`syncjobs._told_apart`). A book or video exported for someone else carries no `on`, and one that comes from
+an older Parseh with it loses it as it is put in (`lib/bundle.py`).
+
+**An older install at the other end.** Nothing new travels in a job: which computer was chosen, and since when it is
+waited for, are the asker's alone. `gloss_pace` is one more key of the capabilities, which an older asker keeps and does
+not read; from an older partner it is absent, and the choice says *not timed yet*. a0.8.7 keeps the keys it does not know
+in `glossing.json`, so `on` passes through it whole; but when it glosses a chapter again it writes its own `at` and
+leaves the earlier `on` there. So `on` in that file repeats the landing's `at`, and is believed only while the two agree
+(`glossjob.made_on`). A sentence's record it writes anew, without `on`.
+
+**Work that starts without a press**, and what decides its place. The list of tasks names the computer for each:
+
+| work | started by | its place |
+|---|---|---|
+| exact word times after a transcription | the transcription's end | chosen before the press (`align_on`); sent whole, a transcription has them made where it runs |
+| the reader made again after glosses land | the gloss job | the computer that glosses; its files come back with the job |
+| the machine's readings of a practice pack | the pack's end | this computer, where the pack was built (never lent) |
+| the LaTeX drawings of many documents | the person, once for all | this computer (never lent as a batch: one drawing is, from its frame) |
+| the readers an older Parseh built, made again | the start, on a device | that device |
+| glossing, counting, a pack, left open when Parseh stopped | the start | where it was running: a task goes on where it is, a sent job goes on waiting for its computer |
+| a job accepted from a paired device | that device's person | this computer, said "for <device>" |
+
+**The doors that ask** answer 409 with `jobs.places`, and every page that presses one goes through `Parseh.lend` (`ParsehJobs.fetch`,
+waited for where `lib/jobs.js` has not arrived yet), which draws the question: no page shows it as a bare error.
 
 **Sending off.** Nothing leaves, nothing is asked: the page says *Runs on this computer* and that a paired computer
 could be asked to do it once sending is on, with the link to the switch.
@@ -1302,9 +1332,10 @@ A kind that cannot be sent says so before it starts: **Gloss those passages agai
 scattered through the book, and a `gloss` job is one stretch).
 
 Not chosen before the press: the quick kinds (`translate` in the Words page, `choose`, a word read), which a page waits
-for and which say which computer answered; and a LaTeX drawing, which this computer makes by itself when it can, and
+for and which say which computer answered (asked first: the one last chosen for glossing, where it can, then the others:
+`syncjobs.asked_first`); and a LaTeX drawing, which this computer makes by itself when it can, and
 which another one makes only from its frame's button. A YouTube recording is always made where the page is open; only
-its transcription moves, and the page says so.
+its transcription moves, and the chosen computer's line says so before the press.
 
 ### The kinds, each an existing pipeline called as it is
 
