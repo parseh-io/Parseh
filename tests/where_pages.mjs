@@ -74,10 +74,10 @@ async function shoot(page, name) {
   await page.setViewportSize(was);
 }
 
-let browser, mac, box, page;
+let browser, mac, box, page, extra = null;
 async function pair(shelf) {
-  mac = await start('Mac', {caps: {gloss: {'it-en': ['dictionary'], 'fa-en': ['dictionary'], 'fa-it': ['dictionary']}, gloss_pace: {}}}, shelf);
-  box = await start('Linux box', {caps: {gloss: {'it-en': PARTS, 'fa-en': PARTS, 'fa-it': PARTS}, gloss_pace: {'it-en': 0.9, 'fa-en': 0.9}}});
+  mac = await start('Mac', {caps: {gloss: {'it-en': ['dictionary'], 'fa-en': ['dictionary'], 'fa-it': ['dictionary']}, gloss_pace: {}, ...((extra || {}).mac || {})}, ...((extra || {}).fake || {})}, shelf);
+  box = await start('Linux box', {caps: {gloss: {'it-en': PARTS, 'fa-en': PARTS, 'fa-it': PARTS}, gloss_pace: {'it-en': 0.9, 'fa-en': 0.9}, ...((extra || {}).box || {})}, ...((extra || {}).fake || {}), ...((extra || {}).boxFake || {})});
   const offer = (await post(box, '/settings/api/devices/pair-start')).j;
   const paired = await post(mac, '/settings/api/devices/pair-enter',
     {code: offer.said, address: `127.0.0.1:${box.srv.port}`, fingerprint: offer.fingerprint});
@@ -307,7 +307,111 @@ async function addPart() {
   await until(async () => /on Linux box/.test(await line()), 'the new video, glossed there: ' + await line(), {ms: 40000});
 }
 
-const PARTS_OF = {dictionary: [pair, dictionaryPart], reader: [shelfPair, readerPart], player: [shelfPair, playerPart],
+/* THE OTHER KINDS: the reader's build, the timings' estimate, a studio document's PDF, how common each meaning is, the
+   review by an AI assistant */
+const CAPS = {latex: true, reader: true, compilers: ['xelatex'], estimate: true, ffmpeg: true, gloss_count: ['fa-en'], reviews: true};
+async function othersPair() {
+  extra = {mac: CAPS, box: CAPS, fake: {run_seconds: 2}, boxFake: {count: true}};
+  await shelfPair();
+  extra = null;
+  await py('-c', String.raw`
+import json, os, sys, glob
+sys.path[:0] = ['lib', 'youtube/lib', 'tests']
+import glossjob, glossland
+import test_glossdoubt as D
+root = sys.argv[1] + '/root/'
+d = root + 'books/persian/mini-fa'
+first, last = glossjob.whole('book', d)
+_c, units = glossland._units('book', d, first, last)
+import texwrite as X
+p = d + '/ch1.tex'
+for k, r in enumerate(X.read_chunks(p)):
+    if r['macro'] != 'chp' and k < 8: X.edit_chunk(p, k, {f: 'x' for f in ('tr', 'en') if f in r['fields']})
+_c, units = glossland._units('book', d, first, last)
+chs = [(u, c) for u in units for c in u['chunks'] if c['fa'].strip() and c['vals']['en'].strip()][:3]
+json.dump({'v': 1, 'chunks': {'%s#%s' % (u['key'], c['j']): D.record(c, D.doubt(silent=True)) for u, c in chs}},
+          open(os.path.join(d, glossjob.RECORD), 'w', encoding='utf-8'), ensure_ascii=False)
+for v in glob.glob(root + 'youtube/videos/persian/*/'):
+    peaks = [0.9 if (i // 20) % 5 else 0.02 for i in range(20 * 60)]
+    json.dump({'rate': 20, 'peaks': peaks}, open(v + 'waveform.json', 'w'))
+`, mac.tree);
+}
+const sel = host => page.locator(host + ' select');
+async function compact(host, name) {                    // the one-line choice: both there, then the one named
+  await until(async () => (await sel(host).locator('option').allInnerTexts()).join('|').includes('Linux box'), 'both computers offered in ' + host, {every: 100});
+  if (name) await sel(host).selectOption({label: name});
+}
+const toasts = () => page.evaluate(() => [...document.querySelectorAll('.toast,#toast,#editmsg,[role=status]')].map(e => e.textContent).join(' | '));
+
+const tl = async () => flat(await page.locator('.tl-stat').textContent());
+async function buildsPart() {
+  await page.goto(mac.base + '/books/persian/mini-fa/reader/');
+  await compact('#buildwhere', 'Linux box');
+  await shoot(page, 'build-before');
+  await page.click('#buildhtml');
+  await until(async () => /on Linux box/.test(flat(await page.textContent('#editmsg'))), 'the reader says the build is on the Linux box', {every: 80, ms: 45000});
+  await shoot(page, 'build-during');
+  await until(async () => /rebuilt on Linux box|built on Linux box/.test(flat(await page.textContent('#editmsg'))), 'and after, that it was built there: ', {ms: 30000});
+  console.log('  build:', flat(await page.textContent('#editmsg')));
+}
+
+async function estimatePart() {
+  const vid = [...Deno.readDirSync(mac.tree + '/root/youtube/videos/persian')][0].name;
+  await page.goto(`${mac.base}/youtube/v/${vid}/`);
+  await page.waitForSelector('#segs .seg');
+  await page.click('#captimes');
+  await page.click('[data-x="by-sound"]');
+  await compact('.tl-where', 'Linux box');
+  await shoot(page, 'estimate-before');
+  await page.click('[data-x="rest"]');
+  await until(async () => /on Linux box/.test(await tl()), 'the timings sheet says it reads on the Linux box', {every: 30, ms: 20000, show: tl});
+  await shoot(page, 'estimate-during');
+  await until(async () => /from the sound on Linux box/.test(await tl()) && !/estimating/.test(await tl()), 'and after, where it was estimated', {ms: 40000, show: tl});
+  await shoot(page, 'estimate-after');
+}
+
+async function studioPart() {
+  const made = await post(mac, '/studio/api/docs', {markdown: '---\ntitle: A page\nlanguage: english\n---\n\n# A page\n\nSome words.\n'});
+  const id = made.j.id || (made.j.meta || {}).id;
+  await page.goto(`${mac.base}/studio/doc/${id}`);
+  await compact('#build-where', 'Linux box');
+  await shoot(page, 'studio-before');
+  await page.click('#btn-build');
+  await until(async () => /Compiling on Linux box/.test(await page.textContent('#btn-build')), 'the button says "Compiling on Linux box…"', {every: 40});
+  await shoot(page, 'studio-during');
+  await until(async () => /PDF built on Linux box/.test(await toasts()), 'and after, "PDF built on Linux box"', {every: 100, ms: 60000});
+}
+
+async function readingPart() {
+  await page.goto(mac.base + '/settings/reading-help/#lang-fa');
+  const row = page.locator('[data-gc="fa-en"]');
+  await until(async () => /Linux box/.test(flat(await row.innerText().catch(() => ''))), 'the count offers the Linux box', {ms: 25000});
+  await row.scrollIntoViewIfNeeded();
+  await shoot(page, 'count-before');
+  await row.locator('label', {hasText: 'Linux box'}).click();
+  await row.locator('[data-gc-do="start"]').click();
+  await until(async () => /on Linux box/i.test(flat(await row.locator('.gc-sent').innerText().catch(() => ''))), 'the row says it is counted on the Linux box: ', {every: 80, ms: 20000});
+  await shoot(page, 'count-during');
+  await until(async () => /Counted on Linux box/.test(flat(await row.innerText())), 'and after, "Counted on Linux box"', {ms: 30000});
+  await shoot(page, 'count-after');
+
+  await page.goto(mac.base + '/books/persian/mini-fa/reader/');
+  await page.click('#rgn');
+  await page.locator('button', {hasText: 'Have an AI assistant review'}).first().click();
+  const box_ = page.locator('.pr-box');
+  await until(async () => /Linux box/.test(flat(await box_.innerText())), 'the review offers the Linux box', {ms: 20000});
+  await shoot(page, 'review-before');
+  await box_.locator('.pj-where label', {hasText: 'Linux box'}).click();
+  const go = box_.locator('button', {hasText: 'Prepare the review on Linux box'});
+  await go.waitFor();
+  await go.click();
+  await until(async () => /(Ready on|Not prepared|Linux box: )/.test(flat(await box_.innerText())), 'the dialog follows it there', {every: 60, ms: 20000});
+  await until(async () => /Ready on Linux box/.test(flat(await box_.innerText())), 'and says where the folder is', {ms: 40000});
+  await shoot(page, 'review-after');
+}
+
+const PARTS_OF = {builds: [othersPair, buildsPart], estimate: [othersPair, estimatePart], studio: [othersPair, studioPart], reading: [othersPair, readingPart],
+                  dictionary: [pair, dictionaryPart], reader: [shelfPair, readerPart], player: [shelfPair, playerPart],
                   texts: [shelfPair, textsPart], add: [shelfPair, addPart]};
 async function stop() {
   if (browser) await browser.close().catch(() => {});

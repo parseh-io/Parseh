@@ -268,6 +268,11 @@ def fake_jobs(serve, fake):
         return {"result": {"what": "pdf"}, "outputs": syncjobs._built_files(d, "pdf")}
     syncjobs.RUNNERS["book-build"] = build
 
+    if fake.get("count"):
+        # THE PARTNER'S COUNT of how common each meaning is, stood in: said, and over
+        syncjobs.KINDS["gloss-count"]["here"] = lambda args: (True, "")
+        syncjobs.RUNNERS["gloss-count"] = lambda rec, say: (say("counting"), time.sleep(1.5), {"result": {"words": 12}})[2]
+
     if fake.get("words"):
         # THE PARTNER'S ALIGNER (lane G's "word-align"), stood in: the inputs fetched from the
         # asker as the real runner fetches them, each segment's words spread evenly

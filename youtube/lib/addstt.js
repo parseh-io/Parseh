@@ -237,6 +237,7 @@
     form.id = 'stt_form';
     var intro = el('p', 'fieldnote', 'Have Whisper on this computer listen to the video and write a pending transcript. ' +
                    'Then edit it in Transcribe & review and try any correction tools you need. A chatbot gets text only when you paste it there yourself. Audio stays on this computer.');
+    var INTRO = intro.textContent;
     var selModel = el('select'), selProc = el('select');
     selModel.id = 'stt_model';
     selProc.id = 'stt_proc';
@@ -271,6 +272,9 @@
     var reviewRoot = el('section', 'stt-review');
     reviewRoot.id = 'stt_review'; reviewRoot.hidden = true;
     reviewRoot.setAttribute('data-layout', 'browser');
+    // WHERE IT IS TRANSCRIBED, and where the exact word times are made when this computer cannot (a0.8.8, lib/jobs.js)
+    var whereEl = el('div'), whereWords = el('div'), WHERE = null, WORDSAT = null;
+    whereEl.id = 'stt_where'; whereWords.id = 'stt_where_words';
     var actions = el('div', 'row');
     [go, rec, cancel, reopen].forEach(function (b) { actions.appendChild(b); });
     var frame = el('div', 'stt-frame');
@@ -293,7 +297,7 @@
     sayEl.id = 'stt_say';
     sayEl.setAttribute('role', 'status');
     sayEl.setAttribute('aria-live', 'polite');
-    [intro, rowModel, modelNote, rowProc, now, gpu, rowExact, exactNote, busyNote, langNote, how, actions, frame, bar, secondProgress, sayEl,
+    [intro, rowModel, modelNote, rowProc, now, gpu, rowExact, exactNote, whereWords, busyNote, langNote, whereEl, how, actions, frame, bar, secondProgress, sayEl,
      el('div', 'row')].forEach(function (n) { form.appendChild(n); });
     form.lastChild.appendChild(reviewRoot);
     var reviewMobile = el('p', 'fieldnote', 'Switch to the Browser interface above to choose and use the pending transcript review.');
@@ -502,10 +506,15 @@
     }
     // LENT (a0.7.0): no Whisper here, "send heavy jobs" on, and a paired computer that
     // has one -- its models are offered; the sound is recorded here and sent to it
+    // The place chosen says which: a paired computer's own models, or this one's.  Nothing chosen yet: what there is.
+    function away() { var p = WHERE && WHERE.place(); return p && p !== 'here' ? p : ''; }
+    function awayName() { return away() && WHERE.name() || 'the paired computer it is sent to'; }
     function lentModels() {
-      var s = S.slice, have = {};
-      if (!s || !s.lend || !s.lend.length || (s.installed && ownModels().length)) return [];
-      s.lend.forEach(function (p) { (p.models || []).forEach(function (id) { have[id] = true; }); });
+      var s = S.slice, have = {}, at = away();
+      if (!s || !s.lend || !s.lend.length || (!at && s.installed && ownModels().length)) return [];
+      s.lend.forEach(function (p) {
+        if (at && p.id !== at) return; (p.models || []).forEach(function (id) { have[id] = true; });
+      });
       return (s.models || []).filter(function (m) { return have[m.id] && fits(m); });
     }
     function lending() { return lentModels().length > 0; }
@@ -519,6 +528,12 @@
     }
     function autoNow() {
       return ((S.slice && S.slice.processing) || []).filter(function (p) { return p.id === 'auto'; })[0] || null;
+    }
+    // the exact word times made on a paired computer for a transcription that runs here
+    function wordsAway() {
+      if (lending() || !WORDSAT) return false;
+      var a = WORDSAT.answer();
+      return !!a && (a.computers || []).some(function (p) { return p.can; });
     }
     function alignerFor(code) {
       return ((S.slice && S.slice.aligners) || []).filter(function (a) { return a.language === code; })[0] || null;
@@ -607,12 +622,16 @@
         modelNote.hidden = !info || !info.hint;
         // "Processing: Automatic · currently CPU", said in the person's terms
         var proc = selProc.value, cname = (c && c.name) || 'the NVIDIA graphics card';
-        now.textContent = lending() ? 'Processing: on the paired computer it is sent to (this one has no speech to text).'
+        var lentNow = lending();
+        intro.textContent = lentNow
+          ? 'Have Whisper on ' + awayName() + ' listen to the video and write a pending transcript. The sound goes from here to that computer and nowhere else; the transcript comes back here, to be edited in Transcribe & review.'
+          : INTRO;
+        now.textContent = lentNow ? 'Processing: on ' + awayName() + (proc === 'cpu' ? ', on its CPU' : proc === 'cuda' ? ', on its graphics card if it has one' : '') + '.'
           : 'Processing: ' + (proc === 'cpu' ? 'CPU'
           : proc === 'cuda' ? 'NVIDIA GPU · ' + cname
           : 'Automatic · currently ' + (a && a.now === 'cuda' ? cname : 'CPU'));
         // a card that is there but not ready is said, once, with what is missing
-        gpu.hidden = !(c && !c.ready && c.name && c.why);
+        gpu.hidden = lentNow || !(c && !c.ready && c.name && c.why);
         gpu.textContent = gpu.hidden ? '' : c.why;
         busyNote.hidden = !(idle && s.busy);
         busyNote.textContent = busyNote.hidden ? '' : 'Speech to text is busy right now (a transcription or an ' +
@@ -626,11 +645,16 @@
         if (own) langNote.appendChild(el('bdi', null, own));
         langNote.appendChild(document.createTextNode(', the language chosen above.'));
         // lent, the paired computer's own aligner makes the exact times when it has one
-        var aligner = alignerFor(lang.code), exactReady = lending() || !!(aligner && aligner.files_ready);
+        var aligner = alignerFor(lang.code), ownAligner = !!(aligner && aligner.files_ready),
+            exactReady = lending() || ownAligner || wordsAway();
+        whereWords.hidden = !idle || lentNow || ownAligner || !wordsAway() || !exactWanted;
+        whereEl.hidden = !idle;
         exact.disabled = !exactReady;
         exact.checked = !!(exactReady && exactWanted);
         exactNote.textContent = lending()
-          ? 'Exact word times are ' + (exact.checked ? 'asked for' : 'off') + ': the paired computer makes them if it has the alignment network for ' + lang.name + '.'
+          ? 'Exact word times are ' + (exact.checked ? 'asked for' : 'off') + ': ' + awayName() + ' makes them if it has the alignment network for ' + lang.name + '.'
+          : exactReady && !ownAligner
+          ? 'This computer has no alignment network for ' + lang.name + ', but a paired one does: exact word times are ' + (exact.checked ? 'made there, after the transcription here.' : 'off.')
           : exactReady
           ? 'Optional alignment network installed — exact word times are ' + (exact.checked ? 'on.' : 'off.')
           : 'Optional — Whisper still gives approximate word times. Get exact word times for ' + lang.name + ' in Settings.';
@@ -746,6 +770,7 @@
       if (AUTO && AUTO.lang !== o.lang().code) drop('language');
       if (WORDS && WORDS.lang !== o.lang().code) { WORDS = null; persist(); }
       fill(); paint();
+      if (WHERE) { WHERE.refresh(); WORDSAT.refresh(); }
     }
     function modelChanged() {
       invalidatePending('Whisper model');
@@ -843,14 +868,17 @@
       playerNote.textContent = film ? 'Loading the local video…' : 'Start recording when the video is ready. Playback controls become available after recording.';
       lock(true);
       say('Starting…');
-      // LENT: the workspace is a modal window and would cover "Send to <partner>"; it opens once it is sent
-      var lent = lending();
+      // WHERE IT RUNS (a0.8.8): the place chosen goes with the press.  The workspace is a modal window and would cover
+      // the question Parseh may still have ("which computer?"), so where there are several it opens once it is started
+      var jobs = !!window.ParsehJobs && S.slice && S.slice.lend, lent = !!jobs;
       if (!lent) openWorkspace();
       var body = {source: film ? 'film' : 'youtube', lang: lang.code, model: model,
                   processing: selProc.value, exact: !!exact.checked};
       if (film) body.path = src.value; else body.url = src.value;
       // LENT: the same door through lib/jobs.js -- 409 "Send to <partner>", then 202
-      var starting = lending() && window.ParsehJobs
+      if (jobs && WHERE) Object.assign(body, WHERE.body());
+      if (jobs && !lending() && body.exact && !whereWords.hidden && WORDSAT.place() && WORDSAT.place() !== 'here') body.align_on = WORDSAT.place();
+      var starting = jobs
         ? window.ParsehJobs.fetch(route('start'), {method: 'POST', headers: {'Content-Type': 'application/json'},
                                                    body: JSON.stringify(body)}, {defer: true})
             .then(function (r) { return r.json().then(function (j) { return {status: r.status, j: j}; }); })
@@ -1350,6 +1378,15 @@
         paint();
       });
     }
+    // the choice drawn once lib/jobs.js is there; a place chosen shows that computer's models
+    function mountWhere() {
+      if (WHERE || !window.ParsehJobs || !window.ParsehJobs.where) return;
+      function moved() { if (S.phase === 'idle' && S.slice) { fill(); paint(); } }
+      WHERE = window.ParsehJobs.where(whereEl, {kind: 'transcribe', args: function () { return {lang: o.lang().code}; }, onchange: moved});
+      WORDSAT = window.ParsehJobs.where(whereWords, {kind: 'word-align', args: function () { return {lang: o.lang().code}; }, onchange: moved});
+    }
+    mountWhere();
+    window.addEventListener('parseh-jobs', mountWhere);
     function again() { if (document.visibilityState !== 'hidden' && S.phase === 'idle') refresh(); }
     window.addEventListener('focus', again);
     document.addEventListener('visibilitychange', again);

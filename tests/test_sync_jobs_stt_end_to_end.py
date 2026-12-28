@@ -18,7 +18,7 @@ back (jobs.blob) and into B's review.
   1. the recording goes to A and the transcript comes back into B's review,
      word times included; A keeps nothing of it;
   2. A frozen (SIGSTOP) while it works: B gives the job back after the
-     deadline, says "waiting for a computer", never fails for it, and once A
+     deadline, says "waiting for <A>", never fails for it, and once A
      runs again the transcript arrives.
 """
 import http.client
@@ -162,9 +162,9 @@ class SttEndToEnd(unittest.TestCase):
         os.kill(self.A.proc.pid, signal.SIGSTOP)
         try:
             t0 = time.time()
-            until("given back", lambda: self.status(job)["say"].startswith("Waiting for a computer"), wait=60)
+            until("given back", lambda: self.status(job)["say"].startswith("Waiting for " + self.A_name), wait=60)
             self.assertGreaterEqual(time.time() - t0, FAKE["deadline"] - 1)
-            self.assertIn("went silent", self.status(job)["say"])
+            self.assertIn("does not answer", self.status(job)["say"])
             time.sleep(12)                     # nobody reachable: it waits, and never fails for it
             s = self.status(job)
             self.assertEqual(s["state"], "queued", s)
@@ -224,7 +224,7 @@ class AlignerEndToEnd(unittest.TestCase):
         self.assertEqual(out["code"], "aligner-elsewhere")
         self.assertEqual(out["jobs"]["kind"], "word-align")
         self.assertEqual([(p["id"], p["can"]) for p in out["jobs"]["send"]], [(self.B_id, True)])
-        st, out = ask(self.A, "POST", "/youtube/api/transcribe/start", dict(body, send_to=self.B_id))
+        st, out = ask(self.A, "POST", "/youtube/api/transcribe/start", dict(body, send_to=self.B_id, send_kind="word-align"))
         self.assertEqual(st, 200, out)                      # the transcription itself runs here
         job = out["job"]
         pcm_in(self.A, job, stt_fakes.pcm(4))

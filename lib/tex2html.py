@@ -7051,7 +7051,8 @@ async function narrPost(what, body) {
   const act = narrWorking(what);
   let r;
   try {
-    r = await fetch(act.url('__narration/' + what),
+    // an alignment may run on a paired computer (lib/jobs.js, a0.8.8)
+    r = await (what === 'align' && window.ParsehJobs ? ParsehJobs.fetch : fetch)(act.url('__narration/' + what),
                     {method: 'POST', headers: {'Content-Type': 'application/json'},
                      body: JSON.stringify(body)});
   } catch (e) { act.end(false); throw e; }
@@ -7360,6 +7361,7 @@ function narrRow(n, tl) {
       '<button type="button" data-x="byear">by ear</button>' +
       '<button type="button" class="danger ghost" data-x="remove">remove</button>' +
     '</div>' +
+    '<div class="nwhere" data-x="where"></div>' +
     '<div class="nsay" data-x="state"></div>' +
     '<div class="ndraw" hidden></div>';
   const tog = row.querySelector('.ntog');
@@ -7437,6 +7439,10 @@ function narrRow(n, tl) {
                   : est.disabled ? 'estimate times: ' + est.title
                   : ear.disabled ? 'by ear: ' + ear.title : '';
   al.onclick = () => narrAlignOne(n);
+  // WHERE IT IS ALIGNED (a0.8.8): a line of its own, drawn only where a paired computer could do it too
+  if (canAlign && Parseh.where)
+    NWHERE.set(n.id, Parseh.where(b('where'), {kind: 'narration-align', compact: true, quiet: true, legend: 'align on'}));
+  else NWHERE.delete(n.id);
   est.onclick = () => narrSpread(n);
   ear.onclick = () => narrByEar(n);
   b('remove').onclick = () => narrRemove(n);
@@ -7599,10 +7605,13 @@ async function narrRun(n, saying, fn, opt) {
    first.  There was a narrForce() here that opened a SECOND sheet for the
    same refusal -- two dialogs for one question, and the one that could act
    was the one that had not been asked. */
+const NWHERE = new Map();
 async function narrAlignOne(n) {
-  const go = force => narrRun(n, 'aligning… a minute or two for a whole novel',
-    () => narrPost('align', {narration: n.id, force: force}), {log: true})
-    .then(j => { ntoast('aligned ' + n.id + ': ' + j.timed + ' of ' + j.subs +
+  const W = NWHERE.get(n.id), place = W && W.place(), many = !!(W && ((W.answer() || {}).computers || []).length);
+  const at = place && (place !== 'here' || many) ? ' on ' + W.name() : '';
+  const go = force => narrRun(n, 'aligning' + at + '… a minute or two for a whole novel',
+    () => narrPost('align', {narration: n.id, force: force, ...(W ? W.body() : {})}), {log: true, said: at ? 'aligned' + at : ''})
+    .then(j => { ntoast('aligned ' + n.id + at + ': ' + j.timed + ' of ' + j.subs +
                         ' subparagraphs timed in the book'); return j; });
   const ask = {
     title: 'Align ' + n.id + ' again?',
@@ -7745,7 +7754,7 @@ async function narrByEar(n, where) {
         };
         return (window.ParsehJobs ? window.ParsehJobs.fetch : fetch)('__clip/estimate', {
             method: 'POST', headers: {'Content-Type': 'application/json'},
-            body: JSON.stringify({narration: n.id, ...req}), signal: ctl.signal},
+            body: JSON.stringify({narration: n.id, ...req, where: undefined, ...(req.where || {})}), signal: ctl.signal},
             // lent (a0.7.0): from the offer on, the job's own state is followed, not these minutes
             {offered: () => clearTimeout(timer)})
           .then(r => r.json().catch(() => null).then(j => {
@@ -8499,6 +8508,9 @@ function bookName() {
 // The PDF built from the page: the server runs ./build.sh as a job
 // (lib/bookbuild.py) and parseh.js polls it, the build's last line said in the
 // edit strip as it goes.  A build already running is followed, not doubled.
+// WHERE THE TWO BUILDS RUN (a0.8.8): drawn only where a paired computer could build it too
+const BUILDWHERE = Parseh.where ? Parseh.where($('#buildwhere'), {kind: 'book-build', args: {what: 'pdf'}, compact: true, quiet: true,
+  legend: 'build on'}) : null;
 function buildThisBook() {
   const msg = $('#editmsg');
   const say = (text, isErr) => {
@@ -8506,8 +8518,8 @@ function buildThisBook() {
     msg.style.color = isErr ? 'var(--danger)' : '';
   };
   Parseh.buildBook('__build', 'the PDF', {
-    book: bookName(), button: $('#buildbook'), say: say,
-    done: () => { $('#pdfstale').hidden = true; say('the PDF and the reader are built'); },
+    book: bookName(), button: $('#buildbook'), say: say, where: BUILDWHERE ? BUILDWHERE.body() : {},
+    done: j => { $('#pdfstale').hidden = true; say('the PDF and the reader are built' + (j && j.on ? ' on ' + j.on : '')); },
   });
 }
 /* THE READER ALONE, without LaTeX.  Everything a page can do is written into
@@ -8524,8 +8536,8 @@ function buildThisReader() {
     msg.style.color = isErr ? 'var(--danger)' : '';
   };
   Parseh.buildBook('__build', 'the reader', {
-    what: 'html', book: bookName(), button: $('#buildhtml'), say: say,
-    done: () => say('the reader is rebuilt — reload the page to read it'),
+    what: 'html', book: bookName(), button: $('#buildhtml'), say: say, where: BUILDWHERE ? BUILDWHERE.body() : {},
+    done: j => say('the reader is rebuilt' + (j && j.on ? ' on ' + j.on : '') + ' — reload the page to read it'),
   });
 }
 $('#buildhtml').onclick = () => buildThisReader();
@@ -11660,7 +11672,8 @@ __BY__
   </div><div class="hrow">
   <button id="toc" title="jump to a paragraph (C)" aria-expanded="false">contents</button>
   <button id="bookinfo" title="edit the title, the author and the other details this book is filed under">book info</button>
-  <button id="buildbook" title="build this book's PDF, and its reader with it, on Parseh's computer">build PDF</button>
+  <button id="buildbook" title="build this book's PDF, and its reader with it">build PDF</button>
+  <span id="buildwhere"></span>
   <button id="buildhtml" title="rebuild this page alone, without LaTeX — what a book built before a new feature needs to gain it">rebuild the reader</button>
   <button id="theme" data-parseh-theme title="theme: light / dark / sepia">◐</button>
   <button id="typo" title="text size and margins">Aa</button>

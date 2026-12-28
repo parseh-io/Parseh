@@ -112,7 +112,7 @@ class JobsEndToEnd(unittest.TestCase):
         self.assertEqual([p["id"] for p in out["jobs"]["send"]], [self.A_id])
         st, out = ask(self.B, "POST", BOOK + "/__build", {"what": "pdf", "send_to": self.A_id})
         self.assertEqual(st, 202, out)
-        self.assertEqual(out["job"]["say"], "waiting for a computer")
+        self.assertEqual(out["job"]["say"], "waiting for " + out["job"]["prefer_name"])
         return out["job"]["id"]
 
     def test_1_accept_off_never_takes(self):
@@ -151,7 +151,7 @@ class JobsEndToEnd(unittest.TestCase):
             t0 = time.time()
             until("given back", lambda: self.job(jid)["state"] == "waiting", wait=60)
             self.assertGreaterEqual(time.time() - t0, FAKE["deadline"] - 1)
-            self.assertIn("went silent", self.job(jid)["say"])
+            self.assertIn("does not answer", self.job(jid)["say"])
             time.sleep(15)                     # nobody reachable: it waits, and never fails for it
             j = self.job(jid)
             self.assertEqual(j["state"], "waiting", j)
@@ -170,7 +170,7 @@ class JobsEndToEnd(unittest.TestCase):
                 "texts": ["uno due tre", "quattro cinque"], "wave": {"rate": 100, "start": 0, "peaks": peaks}}
         st, out = ask(self.B, "POST", "/youtube/api/estimate", body)
         self.assertEqual(st, 409, out)
-        self.assertIn("numpy", out["error"])
+        self.assertIn("numpy", out["error"].lower())
         st, out = ask(self.B, "POST", "/youtube/api/estimate", dict(body, send_to=self.A_id))
         self.assertEqual(st, 202, out)
         jid = out["job"]["id"]

@@ -135,7 +135,7 @@ try {
   }
   console.log('  the panel said:', [...seen].join(' | '));
   check(reloaded, 'the page opened again once the job was done');
-  check([...seen].some(s => /^(waiting for a computer|on )/.test(s)), 'the panel followed the job');
+  check([...seen].some(s => /^(waiting for |on )/.test(s)), 'the panel followed the job');
   await page.waitForLoadState('load');
   const img = page.locator('#sheet img[src*="/latex/"]');
   await img.first().waitFor({timeout: 30000}).catch(() => {});

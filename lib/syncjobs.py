@@ -506,6 +506,8 @@ def _here_stt(args):
         return False, "this computer cannot transcribe: speech to text is not installed"
     if args.get("model") and not gs.model_ready(args["model"]):
         return False, "this computer cannot transcribe: the model %s is not installed" % args["model"]
+    if not args.get("model") and not capabilities().get("whisper"):
+        return False, "this computer cannot transcribe: no Whisper model is installed"
     if sttjobs.busy():
         return False, "%s is transcribing something else" % syncid.name()
     return True, ""

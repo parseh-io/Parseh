@@ -487,6 +487,7 @@ a.wbtn{display:inline-block;text-decoration:none;color:var(--accent-fg)}
 <section class="step" id="step-new-3">
   <div class="shead"><span class="num">3</span><h2>Make it</h2></div>
   <div class="sbody">
+  <div id="mkownwhere" hidden></div>
   <div class="row">
     <button type="button" class="wbtn" id="mkempty">Make the draft</button>
     <!-- a0.8.7, workstream I: the same draft, then Parseh writes its glosses itself, as a job the reader shows -->
@@ -498,7 +499,6 @@ a.wbtn{display:inline-block;text-decoration:none;color:var(--accent-fg)}
   </div>
   <span class="fieldnote whysmall" id="mkwhy"></span>
   <span class="fieldnote ownsay" id="mkownsay" hidden></span>
-  <div id="mkownwhere" hidden></div>
   <span class="fieldnote" id="mkpartsay">Made with nothing glossed, a part of it can be glossed by Parseh later:
     in the reader, <b>gloss a stretch</b>, then the chapters or paragraphs.</span>
   <div id="eresult" aria-live="polite" hidden></div>
@@ -588,6 +588,7 @@ a.wbtn{display:inline-block;text-decoration:none;color:var(--accent-fg)}
 <section class="step" id="step-add-4">
   <div class="shead"><span class="num">4</span><h2>Add it</h2></div>
   <div class="sbody">
+  <div id="addownwhere" hidden></div>
   <div class="row">
     <button type="button" class="wbtn" id="addto">Add it</button>
     <button type="button" class="wbtn" id="addown" hidden>Add it, and have Parseh gloss it</button>
@@ -595,7 +596,6 @@ a.wbtn{display:inline-block;text-decoration:none;color:var(--accent-fg)}
   </div>
   <span class="fieldnote whysmall" id="addwhy"></span>
   <span class="fieldnote ownsay" id="addownsay" hidden></span>
-  <div id="addownwhere" hidden></div>
   <div id="addresult" aria-live="polite" hidden></div>
   <button type="button" class="hbtn" aria-expanded="false" aria-controls="how-add">how this works</button>
   <div class="hbox" id="how-add" hidden>
@@ -1110,7 +1110,7 @@ a.wbtn{display:inline-block;text-decoration:none;color:var(--accent-fg)}
      (lib/jobs.js asks which, once the text is in), as the reader's own sheet does.
      A device in app mode runs none of it, and is never shown the button. */
   var OWN = {make: false, add: false, makeSends: false, addSends: false, asked: {}};
-  // WHERE IT RUNS (a0.8.8, lib/jobs.js): chosen under each button, before the press
+  // WHERE IT RUNS (a0.8.8, lib/jobs.js): chosen above each button, before the press
   var MKWHERE = null, ADDWHERE = null;
   function ownWay(w) {
     var p = w && w.place(), a = w && w.answer();

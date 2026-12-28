@@ -714,6 +714,20 @@ def wave(token, rate, peaks):
 
 
 # ----------------------------------------------------------------- status, etc.
+def _this_name():
+    """This computer's name where it is paired with others, "" where it is the only one (lib/jobplace.py)."""
+    try:
+        import jobplace
+        return jobplace.on_said([jobplace.mine()])
+    except Exception:                                        # noqa: BLE001
+        return ""
+
+
+def _made_here(job):
+    name = "" if job.get("lend") or job.get("lent_for") else _this_name()
+    return ["Transcribed on %s." % name] if name else []
+
+
 def _say(job):
     s, model = job["state"], job["model"]
     if job.get("lend") and s in (QUEUED, PREPARING, TRANSCRIBING) and job["lend"].get("say"):
@@ -738,6 +752,8 @@ def _say(job):
         return "%sLoading %s…%s" % (fell, model, on)
     if s == TRANSCRIBING:
         where = "GPU" if job["device"] == "cuda" else "CPU"
+        name = "" if job.get("lent_for") else _this_name()      # one of several computers: said by its name (a0.8.8)
+        where = "%s (%s)" % (name, where) if name else where
         pct = _pct(job)
         return "%sTranscribing on %s…%s" % (fell, where, " %d%%" % pct if pct is not None
                                                   else "")
@@ -895,7 +911,7 @@ def result(token):
         return dict(facts, text=job["text"], lang=job["lang"], model=job["model"],
                     model_revision=job.get('model_revision'),
                     device=job["device"], fell_back=job["fell_back"],
-                    notes=list(job["notes"]), warning=job["warning"],
+                    notes=list(job["notes"]) + _made_here(job), warning=job["warning"],
                     words=dict(job["words"] or {"held": False, "count": 0}),
                     wave={"held": wavefile.held(token)},
                     review={"draft": job.get("review_draft", {}),

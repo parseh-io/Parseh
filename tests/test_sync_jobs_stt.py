@@ -112,7 +112,7 @@ class LentTranscription(Lent):
     def test_the_recording_travels_and_the_transcript_comes_back_into_the_review(self):
         tok, job = self.record(marks=[[0, 0.0], [16000 * 4, 4.0]])
         self.assertFalse(self.look(job))
-        self.assertEqual(self.status(tok)["say"], "Waiting for a computer…")
+        self.assertEqual(self.status(tok)["say"], "Waiting for A…")
         got_input = []
         real = J._pull_inputs
 
@@ -175,7 +175,7 @@ class LentTranscription(Lent):
         self.step(self.B, 4)
         self.assertFalse(self.look(job))
         self.assertEqual(self.status(tok)["state"], "queued")
-        self.assertTrue(self.status(tok)["say"].startswith("Waiting for a computer"))
+        self.assertTrue(self.status(tok)["say"].startswith("Waiting for A"))
         self.w.reachable[self.A.id] = True
         self.step(self.B, 3)
         self.assertTrue(self.look(job))

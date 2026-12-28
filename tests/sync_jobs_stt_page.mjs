@@ -7,9 +7,9 @@ import { chromium } from 'npm:playwright-core@1.52.0';
 // Two real installs paired over TLS (tests/sync_harness.py).  B has no speech to text and
 // "send" on; A has it (SYNC_JOBS_FAKE "stt": tests/addstt_fakes.py, the real job and worker with
 // the faster-whisper stand-in) and "accept" on.  On B's add page, with a YouTube link:
-//   the block offers A's model (B has none), Transcribe -> the panel says why B cannot and
-//   offers "Send to A" -> pressed, the video is put in its frame and "Start recording" records
-//   it -> the pieces go to B as always -> the page says "Waiting for a computer…" / "On A…" ->
+//   the block offers A's model (B has none), the choice above the button says why B cannot and starts on A ->
+//   Transcribe -> the video is put in its frame and "Start recording" records
+//   it -> the pieces go to B as always -> the page says "Waiting for A…" / "On A…" ->
 //   the transcript A made is in B's USUAL review -> "Use" puts it in the box.
 // FAKED: Whisper (above), and THE TAB CAPTURE: youtube/lib/tabcapture.js is answered by a
 // stand-in whose embed() gives a player that does nothing and whose record() hands the page
@@ -115,17 +115,17 @@ try {
   await until(async () => (await ph()) === 'idle', 'the block offers transcription', {ms: 20000, every: 150});
   const models = await page.$$eval('#stt_model option', os => os.map(o => o.value));
   check(models.includes(TURBO), "the block offers A's model though B has none: " + models.join(','));
-  check(/paired computer/.test(await page.textContent('#stt')), 'it says the work is done on the paired computer');
+  // WHERE, before the press (a0.8.8): B says why it cannot, A what it has, and A alone is chosen
+  const where = page.locator('#stt_where'), name = () => where.getAttribute('data-pj-place');
+  await until(async () => (await name()) && (await name()) !== 'here', 'the one computer that can is chosen', {ms: 20000, every: 150});
+  const said = (await where.innerText()).replace(/\s+/g, ' ');
+  check(/This computer: .*speech to text is not installed/.test(said), 'the choice says why B cannot: ' + said);
+  check(/: Whisper large-v3-turbo/.test(said), 'and what A has');
+  check(/The sound goes from here to that computer/.test(await page.textContent('#stt')), 'it says where the sound goes');
   await page.click('#stt_go');
   const panel = page.locator('.pj-panel');
-  await panel.waitFor({timeout: 20000});
-  const said = (await panel.innerText()).replace(/\s+/g, ' ');
-  check(/Speech to text is not installed/.test(said), 'the panel says why B cannot: ' + said);
-  const send = panel.locator('button.pj-go');
-  check((await send.count()) === 1 && /^Send to /.test(await send.innerText()), "one \"Send to <partner>\" button: " + await send.innerText());
-  await send.click();
   await until(async () => (await ph()) === 'ready', 'the video in its frame, waiting for "Start recording"', {ms: 20000, every: 150});
-  check(!(await panel.isVisible().catch(() => false)), 'the panel went: the page follows its own job');
+  check(!(await panel.isVisible().catch(() => false)), 'no panel: the page follows its own job');
   await page.click('#stt_rec');
   const seen = new Set();
   await until(async () => {
@@ -135,8 +135,8 @@ try {
     return (await ph()) === 'review';
   }, 'the transcript in the review', {ms: 120000, every: 150});
   console.log('  the page said:', [...seen].join(' | '));
-  check([...seen].some(s => /^(Waiting for a computer|On |Receiving the recording)/.test(s)),
-        'the page said where the work was ("waiting for a computer" / "on A")');
+  check([...seen].some(s => /^(Waiting for |On |Receiving the recording)/.test(s)),
+        'the page said where the work was ("waiting for A" / "on A")');
   check(calls.filter(c => /^audio/.test(c)).length >= 2, 'the recording went to B in pieces: ' + calls.join(','));
   const review = await page.textContent('#stt_workspace');
   check(/uno/.test(review) && /quattro/.test(review), "A's transcript is in B's review");

@@ -6612,6 +6612,7 @@
   function capEstimate(req) {
     var body = {video: CFG.id, start: req.start, end: req.end, texts: req.texts,
                 kind: req.kind || 'point'};
+    Object.assign(body, req.where || {});                      // where it is read (a0.8.8, lib/jobs.js)
     if (!CFG.media) {
       if (!capWave || !capWave.peaks || !capWave.peaks.length)
         return Promise.reject(new Error('draw the sound first: there is no picture of ' +
@@ -6746,6 +6747,7 @@
       dir: L.dir, lang: L.code,
       peaks: capPeaks,
       estimate: capEstimate,
+      estimateArgs: CFG.media ? {} : {values: []},
       play: capPlay, stop: capStop, now: capNow,
       // a film on this machine has its waveform for nothing, and one already
       // recorded is on disk: the offer is for the case that has neither

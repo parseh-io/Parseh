@@ -3498,7 +3498,9 @@ def on_shelf(book):
 def lent_build_status(book, st):
     """A book's build status, or -- when the newest build of it was lent to a
     paired computer (lib/syncjobs.py) -- that job's, in the same shape, so the
-    page that polls __build/status follows it unchanged."""
+    page that polls __build/status follows it unchanged.  `on`: the computer that built it, by name, where this one
+    is paired with others (a0.8.8)."""
+    st = dict(st, on=jobplace.on_said([jobplace.mine()]) if st.get("state") != "idle" else "")
     if st.get("state") == "running":
         return st
     lent = syncjobs.latest_for("book-build", syncjobs.book_unit(book))
@@ -3506,7 +3508,7 @@ def lent_build_status(book, st):
         return st
     state = {"done": "done", "failed": "failed", "cancelled": "failed"}.get(lent["state"], "running")
     line = lent["say"] if state != "failed" else (lent["reason"] or "the build failed")
-    return dict(st, state=state, log=[line], lent=lent)
+    return dict(st, state=state, log=[line], lent=lent, on=lent.get("taken_by_name") or "")
 
 
 def lent_estimate_answer(args, res):
@@ -8336,8 +8338,8 @@ class Handler(SimpleHTTPRequestHandler):
                         jobplace.keep("transcribe", jobplace.HERE)
                     to = None
                 elif isinstance(to, str) and to:
-                    what, why = jobplace.decide("transcribe", {"model": body.get("model")}, body)
-                    if what != "send":
+                    place, why = jobplace.decide("transcribe", {"model": body.get("model")}, body)
+                    if place != "send":
                         raise sttjobs.Refusal("not-paired", why, 409)
                 elif whisper_here and lending and any(
                         p["can"] for p in syncjobs.who_can("transcribe", {"model": body.get("model")})):
@@ -8654,6 +8656,14 @@ class Handler(SimpleHTTPRequestHandler):
         part = body.get("part")                          # a stretch {first, last, said}, or the whole text
         if appmode.on():
             return self._review_sent(surface, where, what, body)
+        # ON ANOTHER COMPUTER (a0.8.8): the page says where the review is (`at`, or a press's `send_to`), and a paired
+        # computer's is prepared and taken in there, as a device's is
+        at = body.get("send_to") or body.get("at")
+        if isinstance(at, str) and at and at != jobplace.HERE and syncjobs.switches()["send"] \
+                and any(p["id"] == at for p in syncjobs._partners()):
+            return self._review_sent(surface, where, what, body, at)
+        if what == "prepare" and at == jobplace.HERE:
+            jobplace.keep("review", jobplace.HERE)
         remote = self._where() != network.SELF
         if remote and what not in Handler.REVIEW_FROM_A_DEVICE:
             import syncid
@@ -8689,9 +8699,10 @@ class Handler(SimpleHTTPRequestHandler):
             return self.send_json({"ok": False, "error": str(e)}, 409)
         return self.send_json({"ok": False, "error": "no such door"}, 404)
 
-    def _review_sent(self, surface, where, what, body):
+    def _review_sent(self, surface, where, what, body, at=None):
         """The review on a device: what is doubtful counted here, from the records sync brought; `prepare` and `take`
-        sent to a paired computer (`send_to`, its id), and the newest of each as the page follows it."""
+        sent to a paired computer (`send_to`, its id), and the newest of each as the page follows it.  `at`: the paired
+        computer chosen on a computer's own page (a0.8.8), the only one then offered."""
         import glossreview
         share, count, part = body.get("share"), body.get("count"), body.get("part")
         unit = (syncjobs.book_unit(where) if surface == "book" else syncjobs.video_unit(where) if surface == "video"
@@ -8707,7 +8718,11 @@ class Handler(SimpleHTTPRequestHandler):
                       "tokens": got["tokens"], "part": glossreview.part_said(surface, part),
                       **glossreview.line_said(surface, where, part=part)}
                 who = syncjobs.who_can("review", {}) if syncjobs.switches()["send"] else []
-                st["sends"] = [{"id": p["id"], "name": p["name"]} for p in who if p.get("can")]
+                st["sends"] = [{"id": p["id"], "name": p["name"]} for p in who
+                               if p.get("can") and at in (None, p["id"])]
+                if at:
+                    st["say"] = "The folder is prepared on %s, where your assistant then works." % next(
+                        (p["name"] for p in who if p["id"] == at), "the computer chosen")
                 if not st["sends"]:
                     st["nobody"] = syncjobs.why_nobody("%s cannot prepare a review: Parseh there is an older version.", who)
                 for k in ("prepare", "take"):
