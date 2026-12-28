@@ -597,9 +597,11 @@ def gloss_sentences(code, gloss, sentences, source, variety=None, again=False):
     got = glossjob.installed(languages.get_or_default(code).code, gloss, variety)
     if not got.get("can"):
         raise ValueError(got.get("say") or "Parseh cannot gloss this pair on this computer")
+    import jobplace
     L = languages.get_or_default(code)
     return tasks.start(KIND, "Starting", _work, resume={"kind": KIND, "code": L.code, "gloss": gloss,
                                                         "variety": variety, "sentences": ss, "source": source,
                                                         "again": bool(again)},
-                       label="Glossing %d sentence%s with Parseh" % (len(ss), "" if len(ss) == 1 else "s"),
+                       label="Glossing %d sentence%s with Parseh%s" % (len(ss), "" if len(ss) == 1 else "s",
+                                                                      jobplace.here_said()),
                        act="build", code=L.code, gloss=gloss)

@@ -2633,7 +2633,8 @@ def activity_entries(entry, keep, now=None):
             what = "Transcribing a YouTube video" if job["kind"] == "youtube" \
                 else "Transcribing a film on this machine"
             out.append(entry(
-                "stt:%s@%.3f" % (job["kind"], job["created"]), "narration", what,
+                "stt:%s@%.3f" % (job["kind"], job["created"]), "narration",
+                what if job.get("lend") or not _this_name() else "%s on %s" % (what, _this_name()),
                 job["created"], stage=None if over else _say(job), page=PAGE,
                 finished=job["finished"] if over else None,
                 ok=job["state"] in (DONE, REVIEW_CHOICE)))

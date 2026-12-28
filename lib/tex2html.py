@@ -7611,8 +7611,8 @@ async function narrAlignOne(n) {
   const at = place && (place !== 'here' || many) ? ' on ' + W.name() : '';
   const go = force => narrRun(n, 'aligning' + at + '… a minute or two for a whole novel',
     () => narrPost('align', {narration: n.id, force: force, ...(W ? W.body() : {})}), {log: true, said: at ? 'aligned' + at : ''})
-    .then(j => { ntoast('aligned ' + n.id + at + ': ' + j.timed + ' of ' + j.subs +
-                        ' subparagraphs timed in the book'); return j; });
+    .then(j => { ntoast('aligned ' + n.id + at + ': ' + (typeof j.timed === 'number' ? j.timed + ' of ' + j.subs +
+                        ' subparagraphs timed in the book' : 'its times are in the book')); return j; });
   const ask = {
     title: 'Align ' + n.id + ' again?',
     hint: 'The times of the ' + (n.subs ? n.subs + ' subparagraphs' : 'subparagraphs') +

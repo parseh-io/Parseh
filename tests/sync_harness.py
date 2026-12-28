@@ -268,6 +268,12 @@ def fake_jobs(serve, fake):
         return {"result": {"what": "pdf"}, "outputs": syncjobs._built_files(d, "pdf")}
     syncjobs.RUNNERS["book-build"] = build
 
+    if fake.get("remote"):
+        # ANOTHER DEVICE LET IN, stood in: a request that carries X-Test-Remote is treated as one from the home network
+        # (serve.py _where), so what a page says there can be read without a second machine
+        import network
+        ours = serve.Handler._where
+        serve.Handler._where = lambda self: network.LAN if self.headers.get("X-Test-Remote") else ours(self)
     if fake.get("count"):
         # THE PARTNER'S COUNT of how common each meaning is, stood in: said, and over
         syncjobs.KINDS["gloss-count"]["here"] = lambda args: (True, "")

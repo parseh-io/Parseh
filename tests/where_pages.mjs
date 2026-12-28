@@ -74,7 +74,7 @@ async function shoot(page, name) {
   await page.setViewportSize(was);
 }
 
-let browser, mac, box, page, extra = null;
+let browser, mac, box, page, extra = null, narrated = false;
 async function pair(shelf) {
   mac = await start('Mac', {caps: {gloss: {'it-en': ['dictionary'], 'fa-en': ['dictionary'], 'fa-it': ['dictionary']}, gloss_pace: {}, ...((extra || {}).mac || {})}, ...((extra || {}).fake || {})}, shelf);
   box = await start('Linux box', {caps: {gloss: {'it-en': PARTS, 'fa-en': PARTS, 'fa-it': PARTS}, gloss_pace: {'it-en': 0.9, 'fa-en': 0.9}, ...((extra || {}).box || {})}, ...((extra || {}).fake || {}), ...((extra || {}).boxFake || {})});
@@ -184,6 +184,28 @@ for f in glob.glob(sys.argv[1] + '/root/youtube/videos/persian/*/annotations.jso
     json.dump(d, open(f, 'w', encoding='utf-8'), ensure_ascii=False)
 `, tree);
 }
+// a recording of the book's first two subparagraphs, and its transcript with their times
+const NARRATE = String.raw`
+import json, os, sys, wave
+sys.path[:0] = ['lib', 'tests']
+import books, texparse
+d = sys.argv[1] + '/root/books/persian/mini-fa'
+b = books.Book(d)
+subs = [x for ch in texparse.parse_book(b.main, b.lang) for p in ch.paragraphs for x in p.subs][:2]
+os.makedirs(d + '/audio', exist_ok=True)
+w = wave.open(d + '/audio/part1.wav', 'wb'); w.setnchannels(1); w.setsampwidth(2); w.setframerate(8000)
+w.writeframes((b'\0\0' * 800 + b'\0\x30\0\xd0' * 3600) * 10); w.close()
+texts = [' '.join(getattr(c, 'fa', '') for c in x.chunks) for x in subs]
+json.dump({'segments': [{'start': 4.0 * i, 'end': 4.0 * i + 3.5, 'text': t} for i, t in enumerate(texts)]},
+          open(d + '/audio/part1.json', 'w', encoding='utf-8'), ensure_ascii=False)
+m = json.load(open(d + '/book.json', encoding='utf-8'))
+m['audio'] = 'audio/part1.wav'; m['transcript'] = 'audio/part1.json'
+m['narrations'] = [{'id': 'n1', 'audio': 'audio/part1.wav', 'transcript': 'audio/part1.json', 'from': subs[0].num, 'to': subs[-1].num}]
+json.dump(m, open(d + '/book.json', 'w', encoding='utf-8'), ensure_ascii=False, indent=1)
+import mobile_harness
+from pathlib import Path
+mobile_harness.built_reader(Path(d))
+`;
 const FAKE_YT = `window.YT = {Player: function (el, o) { var self = this;
   this.getCurrentTime = function () { return 0; }; this.getDuration = function () { return 600; }; this.seekTo = this.playVideo = this.pauseVideo =
   this.setPlaybackRate = this.mute = this.unMute = function () {}; this.getPlayerState = function () { return 2; };
@@ -200,7 +222,8 @@ async function choice(sel) {                                 // the choice in th
 const pick = (loc, name) => loc.locator('label', {hasText: name}).click();
 
 async function shelfPair() {
-  await pair(shelfOf);
+  const also = narrated;
+  await pair(also ? async t => { await shelfOf(t); await py('-c', NARRATE, t); } : shelfOf);
   await page.context().route(/^https?:\/\/(?!localhost[:/])/, r => r.request().url() === 'https://www.youtube.com/iframe_api'
     ? r.fulfill({contentType: 'text/javascript', body: FAKE_YT}) : r.abort());
 
@@ -410,7 +433,68 @@ async function readingPart() {
   await shoot(page, 'review-after');
 }
 
-const PARTS_OF = {builds: [othersPair, buildsPart], estimate: [othersPair, estimatePart], studio: [othersPair, studioPart], reading: [othersPair, readingPart],
+async function narrationPair() {
+  extra = {mac: {...CAPS, narration: true}, box: {...CAPS, narration: true}, fake: {}};
+  narrated = true;
+  await shelfPair();
+  extra = null; narrated = false;
+}
+async function narrationPart() {
+  await page.goto(mac.base + '/books/persian/mini-fa/reader/');
+  await page.click('#narr');
+  const row = page.locator('#narrbox .nitem').first();
+  await until(async () => (await row.locator('.nwhere option').allInnerTexts()).includes('Linux box'), 'both computers offered beside "align"', {ms: 20000});
+  await row.locator('.nwhere select').selectOption({label: 'Linux box'});
+  await shoot(page, 'narration-before');
+  const ns = async () => flat(await row.locator('.nsay').textContent().catch(() => ''));
+  await row.locator('[data-x="align"]').click();
+  await until(async () => /aligning on Linux box/.test(await ns()), 'the row says "aligning on Linux box"', {every: 40, show: ns});
+  await shoot(page, 'narration-during');
+  await until(async () => /aligned on Linux box/.test(await ns()), 'and after, "aligned on Linux box"', {ms: 60000, show: ns});
+  check(Object.keys(JSON.parse(Deno.readTextFileSync(mac.tree + '/root/books/persian/mini-fa/timings.json')).subs).length > 0, 'the times made there are in the book here');
+}
+
+/* THE SAME PAGES IN ANOTHER DEVICE'S BROWSER, and in the phone layout: this computer is named there */
+async function formsPair() {
+  extra = {mac: CAPS, box: CAPS, fake: {remote: true}};
+  await shelfPair();
+  extra = null;
+}
+async function formsPart() {
+  const id = await entry('fa', 'دست');
+  const ctx = await browser.newContext({viewport: {width: 390, height: 844}, isMobile: true, hasTouch: true,
+                                        extraHTTPHeaders: {'X-Test-Remote': '1'}});
+  page = await ctx.newPage();
+  page.setDefaultTimeout(12000);
+  page.on('pageerror', e => errors.push(String(e)));
+  for (const [what, url, host, open] of [
+    ['the Dictionary', `/dictionary/fa/e/${encodeURIComponent(id)}`, '[data-dd-where]'],
+    ['the Dictionary, phone layout', `/dictionary/fa/e/${encodeURIComponent(id)}`, '[data-dd-where]'],
+    ['the Texts shelf, phone layout', '/texts/', '.tx-where', async () => { await page.fill('.tx-paste', 'سلام دنیا.'); await page.locator('.tx-row select').first().selectOption('fa'); }],
+    ['the reader, phone layout', '/books/persian/mini-fa/reader/', '#rgownwhere', async () => { await page.evaluate(() => document.querySelector('#rgn').click()); await page.evaluate(() => document.querySelector('#rgwayown').click()); }],
+  ]) {
+    if (/phone layout/.test(what)) await page.evaluate(() => localStorage.setItem('parseh_mode', 'mobile'));
+    const r = await page.goto(mac.base + url);
+    if (r.status() !== 200) { check(false, what + ': ' + r.status()); continue; }
+    if (open) await open();
+    const at = page.locator(host).first();
+    await until(async () => /Linux box/.test(flat(await at.innerText().catch(() => ''))), what + ' offers both on another device', {show: async () => flat(await at.innerText().catch(() => 'none')) + page.url()});
+    const t = flat(await at.innerText());
+    check(/Mac: Dictionaries · not timed yet on Mac/.test(t) && !/[Tt]his computer/.test(t), what + ': this computer by its name: ' + t.slice(0, 160));
+    const small = await at.locator('label.pj-place, select').evaluateAll(els => els.map(e => e.getBoundingClientRect()).filter(b => b.height && b.height < 43).length);
+    check(small === 0, what + ': each choice is tall enough for a finger');
+    check(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), what + ': nothing wider than the screen');
+    await at.scrollIntoViewIfNeeded();
+    if (SHOTS) for (const theme of ['light', 'dark']) {
+      Deno.mkdirSync(SHOTS, {recursive: true});
+      await page.evaluate(x => document.documentElement.setAttribute('data-theme', x), theme);
+      await page.screenshot({path: `${SHOTS}/${String(++n).padStart(2, '0')}-form-${what.replace(/\W+/g, '-')}-${theme}.png`});
+    }
+  }
+}
+
+const PARTS_OF = {narration: [narrationPair, narrationPart], forms: [formsPair, formsPart],
+                  builds: [othersPair, buildsPart], estimate: [othersPair, estimatePart], studio: [othersPair, studioPart], reading: [othersPair, readingPart],
                   dictionary: [pair, dictionaryPart], reader: [shelfPair, readerPart], player: [shelfPair, playerPart],
                   texts: [shelfPair, textsPart], add: [shelfPair, addPart]};
 async function stop() {

@@ -115,6 +115,15 @@ def on_said(ids):
     return said[0] if len(said) == 1 else ", ".join(said[:-1]) + " and " + said[-1]
 
 
+def here_said():
+    """" on Desk" for the label of work that runs on this computer, in the list of tasks every page shows; "" where this
+    install is paired with nothing."""
+    with contextlib.suppress(Exception):
+        name = on_said([mine()])
+        return " on %s" % name if name else ""
+    return ""
+
+
 # ------------------------------------------------------------------ what a computer has, and how long it takes
 def parts_said(levels):
     names = [w for n, w in PARTS if n in (levels or ())]

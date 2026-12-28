@@ -2865,7 +2865,7 @@ def _glossjob_who(surface, where):
             name = annwrite._meta(where).get("title") or os.path.basename(where)
     except (OSError, ValueError):
         name = os.path.basename(where)
-    return "Glossing %s with Parseh" % name
+    return "Glossing %s with Parseh%s" % (name, jobplace.here_said())
 
 
 glossjob.REBUILD = _glossjob_rebuild
@@ -3647,7 +3647,7 @@ def activity_now():
         extra.append(activity.entry(
             build_entry(book, job["started"]), "build",
             {"pdf": "Building the PDF of %s", "draft": "Making the PDF of the chapters so far of %s"
-             }.get(job["what"], "Rebuilding the reader of %s") % named(title),
+             }.get(job["what"], "Rebuilding the reader of %s") % named(title) + jobplace.here_said(),
             job["started"], stage=last, page=page,
             finished=job["finished"] if job["state"] != "running" else None,
             ok=job["state"] == "done"))
@@ -7093,6 +7093,8 @@ class Handler(SimpleHTTPRequestHandler):
         if engine is None:
             return self.send_json({"ok": False, "error": missing}, 409)
         start, end = ask["start"], ask["end"]
+        if self._act and jobplace.here_said():
+            activity.progress(self._act, stage=jobplace.here_said().strip())
         if not ESTIMATE_SLOTS.acquire(blocking=False):
             return self.send_json({"ok": False, "error": ESTIMATE_BUSY}, 409)
         try:
@@ -7194,6 +7196,9 @@ class Handler(SimpleHTTPRequestHandler):
         chosen (202), or the choices asked (409)."""
         what, why = jobplace.decide(kind, args, body)
         if what == "here":
+            at = jobplace.here_said()
+            if self._act and at:
+                activity.progress(self._act, stage=at.strip())        # the list of tasks says which computer does it
             return True
         if what == "refused":
             self.send_json({"ok": False, "error": why}, 409)
