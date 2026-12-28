@@ -49,6 +49,7 @@ import checkoutguard  # noqa: E402
 import laysetup  # noqa: E402
 import memfiles  # noqa: E402
 import parts as testparts  # noqa: E402
+import reach  # noqa: E402
 import sandbox  # noqa: E402
 import setups  # noqa: E402
 import testrecord  # noqa: E402
@@ -145,6 +146,8 @@ def _one(job, a, rundir, logs, pycache):
     # torch's compiler keeps its cache beside the temporary files, under the person's name: the run's own folder, so
     # that no module is said to have left it (test_booknames, test_getfreq, test_wordpack)
     env["TORCHINDUCTOR_CACHE_DIR"] = str(rundir / "torch")
+    if a.reach:
+        env.update(reach.env(rundir / "reach" / tag, Path(a.checkout).resolve(), env))
     script = path in a.scripts
     cmd = ([a.python, str(path)] if script else
            [a.python, str(HERE / "runone.py"), str(path), "--tier", a.tier, "--module-tier", mtier,
@@ -195,12 +198,16 @@ def _one(job, a, rundir, logs, pycache):
         if status in ("pass", "partial", "skip"):
             status, code = "fail", 1
     shutil.rmtree(sb.root, True)
+    reached = None
+    if a.reach:
+        reached = reach.fold(rundir / "reach" / tag, Path(a.checkout).resolve())
+        shutil.rmtree(rundir / "reach" / tag, True)
     result.unlink(missing_ok=True)
     got = got or {}
     return {"path": path, "tier": mtier, "parts": parts, "copy": copy, "status": status, "exit": code,
             "seconds": seconds, "counts": got.get("counts"), "skips": got.get("skips") or [],
             "left_out": got.get("left_out") or [], "log": str(log), "outside": outside,
-            "left_tmp": left}
+            "left_tmp": left, "reached": reached}
 
 
 def _left_in_tmp(root):
@@ -231,6 +238,8 @@ def main(argv=None):
                     help="the set-up (the copy's installs, or PARSEH_TEST_PARTS), declared, checked and shown to every module")
     ap.add_argument("--files", choices=("auto", "memory", "disk"), default="auto",
                     help="where the modules' sandboxes are (tests/memfiles.py): in memory where the computer has it")
+    ap.add_argument("--reach", action="store_true",
+                    help="write down what each module runs and opens, for the map of tests/reach.py (--keep), beside the record")
     ap.add_argument("--against", help="an earlier run's record: say which reds are new and which are as before")
     a = ap.parse_args(argv)
     table = _table(a.table)
@@ -336,11 +345,14 @@ def main(argv=None):
     rec["memory"] = at.record()
     print("%s%s" % (tag, at.peak_line()), flush=True)
     order = {(j[0], j[3]): n for n, j in enumerate(jobs)}
+    lists = {}
     for r in sorted(done, key=lambda r: order[(r["path"], r["copy"])]):
         try:
             name = str(r["path"].relative_to(Path(a.checkout).resolve()))
         except ValueError:
             name = "%s/%s" % (r["path"].parent.name, r["path"].name)
+        if r["reached"]:
+            lists[name] = r["reached"]
         testrecord.add(rec, name, r["tier"], r["status"], r["exit"], r["seconds"], counts=r["counts"],
                        skips=r["skips"], parts=r["parts"], copy=r["copy"], log=r["log"], left_out=r["left_out"],
                        checkout=r.get("checkout"))
@@ -355,6 +367,8 @@ def main(argv=None):
     if earlier:
         rec["against"] = testrecord.against(rec, earlier, a.against)
     testrecord.write(rec, record)
+    if a.reach:
+        print("%swhat each reached: %s" % (tag, reach.write_lists(record.with_name(record.stem + "-reach.json.gz"), rec, lists)))
     for line in changed:
         print("%sCHECKOUT CHANGED  %s" % (tag, line))
     for left in rec["left_out"]:

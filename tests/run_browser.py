@@ -85,6 +85,7 @@ HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 import laysetup  # noqa: E402
 import memfiles  # noqa: E402
+import reach  # noqa: E402
 import testrecord  # noqa: E402
 
 # What a slot's files need in memory (its copy of the checkout, its suite's TMPDIR and browser profile), measured
@@ -450,7 +451,7 @@ def stop_all(procs):
         time.sleep(1)
 
 
-def run_one(copy, name, tier, timeout, out, slot=1, at=None):
+def run_one(copy, name, tier, timeout, out, slot=1, at=None, reached=None):
     copy.reset()
     # the suite's TMPDIR is SHORT, under the runner's own TMPDIR (or its own short root) and never under --out:
     # Chromium puts its SingletonSocket there, and a unix socket's path is at most 107 bytes ("Socket path too long", then abort)
@@ -465,6 +466,10 @@ def run_one(copy, name, tier, timeout, out, slot=1, at=None):
     env = dict(os.environ, TMPDIR=str(tmp), NO_COLOR="1", PARSEH_NUMBERS=str(numbers))
     if at:
         env["PARSEH_TEST_DISK"] = str(at.disk)
+    seen = None
+    if reached is not None:                 # --reach: what the suite, its server and their programs run and open
+        seen = Path(tempfile.mkdtemp(prefix="reach-", dir=str(at.path)))
+        env.update(reach.env(seen, copy.path, env))
     t0 = time.time()
     timed_out = False
     with open(log, "w", encoding="utf-8") as lf:
@@ -516,6 +521,9 @@ def run_one(copy, name, tier, timeout, out, slot=1, at=None):
     nums = []
     if numbers.exists():
         nums = [json.loads(l) for l in numbers.read_text().splitlines() if l.strip()]
+    if seen:
+        reached[f"tests/{name}.mjs"] = reach.fold(seen, copy.path)
+        shutil.rmtree(seen, ignore_errors=True)
     left = sum(1 for _ in tmp.rglob("*"))
     shutil.rmtree(tmp, ignore_errors=True)
     status = {"green": "pass", "red": "fail", "skipped": "skip", "timeout": "timeout"}[verdict]
@@ -552,6 +560,8 @@ def main(argv=None):
                     help="the set-up of the copy the run is started in: refused where the copy does not match")
     ap.add_argument("--parts", default="", help="the full set-up: kind:what,... copied into each copy from "
                                                  "PARSEH_TEST_PARTS (tests/parts.py); the bare set-up has none")
+    ap.add_argument("--reach", action="store_true",
+                    help="write down what each suite's server runs and opens, for the map of tests/reach.py (--keep)")
     ap.add_argument("--against", default="",
                     help="an earlier run's record-browser.json: say which reds are new and which are as before")
     ap.add_argument("--files", choices=("auto", "memory", "disk"), default="auto",
@@ -689,7 +699,7 @@ def main(argv=None):
     todo = queue.Queue()
     for s in suites:
         todo.put(s)
-    rows, lock = [], threading.Lock()
+    rows, lock, lists = [], threading.Lock(), {}
     for name, why in sorted(setup_red.items()):
         row = {"name": f"tests/{name}.mjs", "short": name, "tier": a.tier, "parts": [], "status": "fail", "exit": 1,
                "seconds": 0.0, "copy": 0, "counts": {"run": 1, "failures": 1, "errors": 0, "skipped": 0},
@@ -715,7 +725,7 @@ def main(argv=None):
                         with lock:
                             copies.append(copy)
                     t = a.timeout * float(tiers.get("slow", {}).get(name, 1))
-                    row = run_one(copy, name, a.tier, t, out, n, at)
+                    row = run_one(copy, name, a.tier, t, out, n, at, lists if a.reach else None)
                     row["parts"] = list(part_names)
                     need = needs_of(root / "tests" / f"{name}.mjs")
                     if need and row["status"] in ("skip", "partial"):
@@ -765,6 +775,8 @@ def main(argv=None):
     if earlier:
         rec["against"] = testrecord.against(rec, earlier, a.against)
     write_record()
+    if a.reach:
+        print(f"{tag}what each reached: {reach.write_lists(out / 'record-browser-reach.json.gz', rec, lists)}", flush=True)
     invalid = []
     validator = root / "tests" / "testrecord.py"
     if validator.exists():
