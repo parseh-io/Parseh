@@ -78,6 +78,9 @@ async function computer() {
     has(await text(page, '[data-lm-here]'), 'on this computer', 'a page of a book, measured on this computer');
     // c
     if (LLAMA) {
+      // a light model that has just arrived sets Parseh asking a writing model again by itself: that first
+      await until(async () => ((await writing()).job || {}).state !== 'running', 'the writing model is idle', {ms: EARN_MS});
+      await open();
       if (!(await page.$(`[data-wm-inuse="${SIZE}"]`))) {
         has(await text(page, `[data-wm-credit="${SIZE}"]`), 'licence', 'the size names its makers and licence before its button');
         await page.click(`[data-wm-get="${SIZE}"]`);
