@@ -57,7 +57,7 @@ async function picture(page, code, name) {
 }
 
 /* ---------------- the rows and the choice, every made-up translator registered ---------------- */
-let dev = await startDevice({form: 'phone', headless: true, run: HOME + '/.cache/parseh-tests-tmp/tr-lane2/app-translators',
+let dev = await startDevice({form: 'phone', headless: true, run: (Deno.env.get('TMPDIR') || HOME + '/.cache/parseh-tests-tmp') + '/tr-lane2/app-translators',
   env: {PARSEH_TRANSLATORS: [`${FIX}/fixedline.py`, `${FIX}/pageline.py`, `${FIX}/everypair.py`, `${FIX}/appline.py`].join(':')}});
 try {
   const mt = dev.tree + '/root/mt';
@@ -157,7 +157,7 @@ try {
 {
   for (const [label, env] of [['one-translator', {}],
                               ['three-translators', {PARSEH_TRANSLATORS: [`${FIX}/fixedline.py`, `${FIX}/everypair.py`].join(':')}]]) {
-    dev = await startDevice({form: 'phone', headless: true, run: HOME + '/.cache/parseh-tests-tmp/tr-lane2/app-pictures-' + label, env});
+    dev = await startDevice({form: 'phone', headless: true, run: (Deno.env.get('TMPDIR') || HOME + '/.cache/parseh-tests-tmp') + '/tr-lane2/app-pictures-' + label, env});
     try {
       // the first translator's Italian model and its engine here, as an install leaves them (bytes made up: only
       // the rows are drawn)

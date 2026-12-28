@@ -33,7 +33,7 @@ async function py(args) {
 }
 async function exists(p) { try { await Deno.stat(p); return true; } catch (_) { return false; } }
 const home = Deno.env.get('HOME');
-const scratch = home + '/.cache/parseh-tests-tmp/app_launch-' + crypto.randomUUID().slice(0, 8);
+const scratch = (Deno.env.get('TMPDIR') || home + '/.cache/parseh-tests-tmp') + '/app_launch-' + crypto.randomUUID().slice(0, 8);
 await Deno.mkdir(scratch, {recursive: true});
 const TL = scratch + '/timeline.jsonl';
 const timeline = async () => (await Deno.readTextFile(TL).catch(() => '')).split('\n').filter(Boolean).map(l => JSON.parse(l));

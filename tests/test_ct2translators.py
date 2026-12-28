@@ -41,7 +41,7 @@ import getstt                                                   # noqa: E402
 import languages                                                # noqa: E402
 import translators                                              # noqa: E402
 
-TMP_ROOT = os.path.join(os.path.expanduser("~"), ".cache", "parseh-tests-tmp")
+TMP_ROOT = os.environ.get("TMPDIR") or os.path.join(os.path.expanduser("~"), ".cache", "parseh-tests-tmp")
 TEN = ("fa", "ar", "ja", "zh", "hi", "tr", "de", "es", "fr", "it")
 ELEVEN = TEN + ("ca",)
 

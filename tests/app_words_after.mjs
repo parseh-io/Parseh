@@ -35,7 +35,7 @@ const FIXED = 'THE FIXED LINE OF THE MADE-UP TRANSLATOR', PAGE_LINE = 'THE PAGE 
 // the computer's translator: the partner takes this process's environment (applaunch.mjs), the device its own
 if (REAL) Deno.env.delete('PARSEH_TRANSLATORS');
 else Deno.env.set('PARSEH_TRANSLATORS', FIX + '/fixedline.py');
-const RUN = Deno.env.get('WAFTER_RUN') || `${Deno.env.get('HOME')}/.cache/parseh-tests-tmp/applauncher/run-wafter-${crypto.randomUUID().slice(0, 8)}`;
+const RUN = Deno.env.get('WAFTER_RUN') || `${Deno.env.get('TMPDIR') || Deno.env.get('HOME') + '/.cache/parseh-tests-tmp'}/run-wafter-${crypto.randomUUID().slice(0, 8)}`;
 await py(['tests/words_after_harness.py', 'device', RUN + '/device']);
 const dev = await startDevice({tree: 'empty', partner: true, form: 'phone', run: RUN, keep: !!Deno.env.get('KEEP_RUN'),
   env: {PARSEH_TRANSLATORS: FIX + '/pageline.py'}});

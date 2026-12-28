@@ -35,7 +35,7 @@ import translators                                              # noqa: E402
 
 FAKE = str(REPO / "tests" / "fixtures" / "translators" / "fixedline.py")
 ORDER = translators.ORDER                                       # the registry as shipped, before any test narrows it
-TMP_ROOT = os.path.join(os.path.expanduser("~"), ".cache", "parseh-tests-tmp")
+TMP_ROOT = os.environ.get("TMPDIR") or os.path.join(os.path.expanduser("~"), ".cache", "parseh-tests-tmp")
 
 
 def old_install(mt, pairs=(("it", "en"),)):

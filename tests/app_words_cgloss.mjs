@@ -30,7 +30,7 @@ function fileOf(key) {
     ? String.fromCharCode(b) : '%' + b.toString(16).toUpperCase().padStart(2, '0')).join('') + '.json';
 }
 
-const RUN = `${Deno.env.get('HOME')}/.cache/parseh-tests-tmp/applauncher/run-wcg-${crypto.randomUUID().slice(0, 8)}`;
+const RUN = `${Deno.env.get('TMPDIR') || Deno.env.get('HOME') + '/.cache/parseh-tests-tmp'}/run-wcg-${crypto.randomUUID().slice(0, 8)}`;
 await py(['tests/words_cgloss_harness.py', 'device', RUN + '/device']);
 const sents = JSON.parse(await py(['tests/words_cgloss_harness.py', 'sents', RUN + '/device', 'fa', 'en', 'پیش']));
 const dev = await startDevice({tree: 'empty', partner: false, form: 'phone', run: RUN, keep: !!Deno.env.get('KEEP_RUN')});

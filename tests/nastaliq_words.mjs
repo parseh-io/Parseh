@@ -40,7 +40,7 @@ const b64 = async p => {
 
 const browser = await chromium.launch({executablePath: Deno.env.get('CHROME_BIN'), args: ['--no-sandbox']});
 const HOME = Deno.env.get('HOME');
-const TMP = `${HOME}/.cache/parseh-tests-tmp/nastaliq-words-${Math.random().toString(16).slice(2, 10)}`;
+const TMP = `${Deno.env.get('TMPDIR') || HOME + '/.cache/parseh-tests-tmp'}/nastaliq-words-${Math.random().toString(16).slice(2, 10)}`;
 let hub = null;
 try {
   // ---------------------------------------------------------------- A. the words, drawn both ways

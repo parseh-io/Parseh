@@ -40,7 +40,7 @@ function check(name, ok, detail = '') {
 }
 
 const dev = await startDevice({form: 'phone', headless: true,
-                               run: Deno.env.get('HOME') + '/.cache/parseh-tests-tmp/a071-2c/kit-run'});
+                               run: (Deno.env.get('TMPDIR') || Deno.env.get('HOME') + '/.cache/parseh-tests-tmp') + '/a071-2c/kit-run'});
 async function api(method, key, body) {
   const r = await fetch(dev.base + '/__drafts/' + encodeURIComponent(key), {method,
     headers: {'Content-Type': 'application/json', Cookie: 'parseh_app_key=' + dev.key},

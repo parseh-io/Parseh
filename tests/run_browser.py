@@ -3,7 +3,7 @@
 
     python3 tests/run_browser.py --tier gate|full|timing|installed|lint [--slots 4] [--only a,b] [--list]
                                  [--timeout 900] [--out DIR] [--root CHECKOUT] [--setup bare|full]
-                                 [--parts dict:fa,analysis:fa]
+                                 [--parts dict:fa,analysis:fa] [--files auto|memory|disk]
 
 THE TWO SET-UPS (one shape with tests/run.py, the coordinator's ruling 12-25).  `--setup bare|full` declares the
 set-up of the checkout the run is started in (--root): a throwaway copy laid as a first install (bare) or as the
@@ -38,6 +38,11 @@ never the owner's data).  Before every suite the slot is put back to that state 
 compared (tests/checkoutguard.py when the checkout has it, else git's own list of what differs from the pristine copy,
 __pycache__ aside) and anything it wrote is a red that names the paths.  The copies are removed at the end: only those
 this run made.  Uncommitted changes are NOT in the copies: the run says so.
+
+WHERE THE COPIES AND THE SUITES' FILES ARE: in memory where the computer has it (tests/memfiles.py), in one folder of
+the run's own, removed at the end; under TMPDIR for the timing tier, on a computer without, and with `--files disk`.  The record, the logs and the numbers are in --out either way.  A set-up's installs
+stay links: gigabytes of models are never copied into memory.  The run says the most its files took, and is refused
+(exit 2) where there is less memory free than it needs.
 
 THE SLOTS are suite-run.sh's (the same lock files in PARSEH_LOCK_DIR, default ~/.cache): a slot each, the suite lock
 shared; the timing tier takes it whole (--alone), so nothing else runs beside it.  Before those, with PARSEH_RUN_LOCKS naming the parallel lanes'
@@ -77,6 +82,12 @@ import time
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
+sys.path.insert(0, str(HERE))
+import memfiles  # noqa: E402
+
+# What a slot's files need in memory (its copy of the checkout, its suite's TMPDIR and browser profile), measured
+# (docs/releasing.md, step 1): see the "memory" block of the records.
+NEED_EACH = 2 * memfiles.GB
 EXIT = {"green": 0, "red": 1, "skipped": 77}
 TIERS = ("lint", "gate", "full", "timing", "installed")
 
@@ -386,11 +397,11 @@ class Copy:
 SOCKET_TAIL = len("/pb-XXXXXXXX/org.chromium.Chromium.XXXXXX/SingletonSocket")
 
 
-def short_tmp_root():
-    """The runner's TMPDIR when a suite's socket path fits under it in 100 bytes; else $HOME/.cache/pb, the runner's
+def short_tmp_root(run_folder=None):
+    """The run's own folder (tests/memfiles.py), else the runner's TMPDIR, when a suite's socket path fits under it in 100 bytes; else $HOME/.cache/pb, the runner's
     own short root (a deep TMPDIR, such as the Python runner's sandbox, is not trusted).  Never /tmp unless TMPDIR is
     unset: /tmp is a small memory disk."""
-    root = os.environ.get("TMPDIR") or "/tmp"
+    root = str(run_folder or os.environ.get("TMPDIR") or "/tmp")
     if len(root) + SOCKET_TAIL <= 100:
         return root
     short = Path.home() / ".cache" / "pb"
@@ -437,11 +448,11 @@ def stop_all(procs):
         time.sleep(1)
 
 
-def run_one(copy, name, tier, timeout, out, slot=1):
+def run_one(copy, name, tier, timeout, out, slot=1, at=None):
     copy.reset()
     # the suite's TMPDIR is SHORT, under the runner's own TMPDIR (or its own short root) and never under --out:
     # Chromium puts its SingletonSocket there, and a unix socket's path is at most 107 bytes ("Socket path too long", then abort)
-    tmp = Path(tempfile.mkdtemp(prefix="pb-", dir=short_tmp_root()))
+    tmp = Path(tempfile.mkdtemp(prefix="pb-", dir=short_tmp_root(at.path if at else None)))
     numbers = out / "numbers" / f"{name}.jsonl"
     numbers.parent.mkdir(parents=True, exist_ok=True)
     log = out / "logs" / f"{name}.log"
@@ -450,11 +461,14 @@ def run_one(copy, name, tier, timeout, out, slot=1):
     before.parent.mkdir(parents=True, exist_ok=True)
     how = copy.guard_save(before)
     env = dict(os.environ, TMPDIR=str(tmp), NO_COLOR="1", PARSEH_NUMBERS=str(numbers))
+    if at:
+        env["PARSEH_TEST_DISK"] = str(at.disk)
     t0 = time.time()
     timed_out = False
     with open(log, "w", encoding="utf-8") as lf:
         p = subprocess.Popen(["deno", "run", "--allow-all", f"tests/{name}.mjs"], cwd=copy.path, env=env,
                              stdout=lf, stderr=subprocess.STDOUT, start_new_session=True)
+        memfiles.LIVE.add(p.pid)
         try:
             code = p.wait(timeout=timeout)
         except subprocess.TimeoutExpired:
@@ -468,6 +482,7 @@ def run_one(copy, name, tier, timeout, out, slot=1):
                 except subprocess.TimeoutExpired:
                     continue
             code = p.returncode if p.returncode is not None else -9
+    memfiles.LIVE.discard(p.pid)
     # A SERVER THAT OUTLIVES ITS SUITE is red, and stopped here: an orphan of a run once held the lanes' run lock for
     # an hour (12-26; tests/lib/server.mjs reaps its own on every exit, a suite's own spawn may not)
     stray = outlived(p.pid, copy.path, tmp)
@@ -535,6 +550,8 @@ def main(argv=None):
                     help="the set-up of the copy the run is started in: refused where the copy does not match")
     ap.add_argument("--parts", default="", help="the full set-up: kind:what,... copied into each copy from "
                                                  "PARSEH_TEST_PARTS (tests/parts.py); the bare set-up has none")
+    ap.add_argument("--files", choices=("auto", "memory", "disk"), default="auto",
+                    help="where the copies and the suites' files are (tests/memfiles.py): in memory where the computer has it")
     a = ap.parse_args(argv)
     root = Path(a.root).resolve()
     tag = f"[{a.setup}] " if a.setup else ""
@@ -561,6 +578,7 @@ def main(argv=None):
 
     alone = a.tier == "timing"
     slots = 1 if alone else max(1, a.slots)
+    files = memfiles.asked(a.files, a.tier)
     stamp = datetime.datetime.now().strftime("%Y%m%d-%H%M%S")
     out = Path(a.out) if a.out else Path(os.environ.get("TMPDIR") or "/tmp") / f"parseh-browser-run-{stamp}"
     out.mkdir(parents=True, exist_ok=True)
@@ -599,6 +617,14 @@ def main(argv=None):
         for n in part_names:
             for rel in have[n]["files"]:
                 parts[rel] = folder
+    at_once = min(slots, max(1, len(suites)))
+    need = at_once * (NEED_EACH + sum(memfiles.size_of(base / rel) if (base / rel).is_dir() else (base / rel).stat().st_size
+                                      for rel, base in parts.items()))       # --parts copies them into every slot
+    try:
+        memfiles.choose(need, files)
+    except memfiles.Refused as e:
+        print(f"{tag}NOT STARTED: {e}", flush=True)
+        return 2
     py = subprocess.run([os.environ.get("PARSEH_PYTHON", sys.executable), "--version"], capture_output=True, text=True).stdout
     deno = subprocess.run(["deno", "--version"], capture_output=True, text=True).stdout.split("\n")[0].split(" ")[1:2]
     try:
@@ -656,6 +682,7 @@ def main(argv=None):
         rec["items"].append(row)
         print(f"{tag}fail        0.0s  {name}  ({why})", flush=True)
     copies = []
+    at = None
 
     def worker(n):
         copy = None
@@ -667,11 +694,11 @@ def main(argv=None):
                     return
                 with slot_lock(alone, a.slots if not alone else 1):
                     if copy is None:
-                        copy = Copy(root, out / f"copy{n}", commit, keep, parts, links)
+                        copy = Copy(root, at.path / f"copy{n}", commit, keep, parts, links)
                         with lock:
                             copies.append(copy)
                     t = a.timeout * float(tiers.get("slow", {}).get(name, 1))
-                    row = run_one(copy, name, a.tier, t, out, n)
+                    row = run_one(copy, name, a.tier, t, out, n, at)
                     row["parts"] = list(part_names)
                     need = needs_of(root / "tests" / f"{name}.mjs")
                     if need and row["status"] in ("skip", "partial"):
@@ -692,12 +719,15 @@ def main(argv=None):
             pass
 
     threads = [threading.Thread(target=worker, args=(n,)) for n in range(1, min(slots, max(1, len(suites))) + 1)]
-    for t in threads:
-        t.start()
-    for t in threads:
-        t.join()
-    for c in copies:
-        c.remove()
+    with memfiles.place(need, files) as at:
+        at.at_end.append(lambda: [c.remove() for c in copies])
+        print(f"{tag}{at.said}", flush=True)
+        for t in threads:
+            t.start()
+        for t in threads:
+            t.join()
+    rec["memory"] = at.record()
+    print(f"{tag}{at.peak_line()}", flush=True)
     if rec["guard"] == "checkoutguard.py":
         changed = guard.guard_check("checkoutguard.py", run_before)
         digest = lambda: subprocess.run([sys.executable, str(root / "tests" / "checkoutguard.py"), "check", str(run_before),

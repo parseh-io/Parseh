@@ -32,7 +32,7 @@ function verdict(name, ok, detail = '') {
   return !!ok;
 }
 const HOME = Deno.env.get('HOME');
-const RUN = HOME + '/.cache/parseh-tests-tmp/app-exform-fix-run';
+const RUN = (Deno.env.get('TMPDIR') || HOME + '/.cache/parseh-tests-tmp') + '/app-exform-fix-run';
 const ONLY = (Deno.env.get('FX_ONLY') || '').split(',').filter(Boolean);
 const want = part => !ONLY.length || ONLY.includes(part);
 try { await Deno.remove(RUN, {recursive: true}); } catch (_) {}

@@ -29,7 +29,7 @@ import { startDevice, ROOT } from './lib/applaunch.mjs';
 import { check, sleep, done, tap as tapAt } from './lib/check.mjs';
 
 const HOME = Deno.env.get('HOME');
-const RUN = HOME + '/.cache/parseh-tests-tmp/tr-lane4';
+const RUN = (Deno.env.get('TMPDIR') || HOME + '/.cache/parseh-tests-tmp') + '/tr-lane4';
 const FIX = ROOT + '/tests/fixtures/translators';
 const REAL = Deno.env.get('OPUSMT_REAL') || '';
 const REAL_MODEL = Deno.env.get('OPUSMT_REAL_MODEL') || 'opus-mt-deu_eng_fra_por_spa-itc';

@@ -35,7 +35,7 @@ function check(name, ok, detail = '') {
   return !!ok;
 }
 const HOME = Deno.env.get('HOME');
-const RUN = HOME + '/.cache/parseh-tests-tmp/app-exercises-run';
+const RUN = (Deno.env.get('TMPDIR') || HOME + '/.cache/parseh-tests-tmp') + '/app-exercises-run';
 const SHOTS = Deno.env.get('EX_SHOTS') || '';
 const PNG = new URL('../lib/icons/apple-touch-icon.png', import.meta.url).pathname;
 try { await Deno.remove(RUN, {recursive: true}); } catch (_) {}

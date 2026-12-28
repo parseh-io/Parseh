@@ -84,7 +84,7 @@ verdict(`the kit's namespace: every rule of lib/devkit.css naming one of the stu
       KIT.unmarked.length === 0, KIT.unmarked.slice(0, 12).join(' | '));
 
 const dev = await startDevice({tree: 'seeded', headless: true,
-                               run: Deno.env.get('HOME') + '/.cache/parseh-tests-tmp/a071-fixc/rules-run'});
+                               run: (Deno.env.get('TMPDIR') || Deno.env.get('HOME') + '/.cache/parseh-tests-tmp') + '/a071-fixc/rules-run'});
 const S = dev.seeded;
 
 /* ---------------- the pages, and how each is brought to the state measured ---------------- */

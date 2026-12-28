@@ -33,7 +33,7 @@ function fileOf(key) {
     ? String.fromCharCode(b) : '%' + b.toString(16).toUpperCase().padStart(2, '0')).join('') + '.json';
 }
 
-const RUN = `${Deno.env.get('HOME')}/.cache/parseh-tests-tmp/applauncher/run-wfw-${crypto.randomUUID().slice(0, 8)}`;
+const RUN = `${Deno.env.get('TMPDIR') || Deno.env.get('HOME') + '/.cache/parseh-tests-tmp'}/run-wfw-${crypto.randomUUID().slice(0, 8)}`;
 await py([HARNESS, 'device', RUN + '/device']);
 const sentsOf = async key => JSON.parse(await py([HARNESS, 'sents', RUN + '/device', 'fa', 'en', key]));
 // the card that holds one of `srcs`, a word other than the ones tapped

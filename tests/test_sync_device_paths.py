@@ -95,7 +95,7 @@ class DevicePaths(unittest.TestCase):
         import synclog
         import syncid
         import syncpeer
-        tmp = tempfile.mkdtemp(prefix="device-paths-", dir=os.path.expanduser("~/.cache/parseh-tests-tmp"))
+        tmp = tempfile.mkdtemp(prefix="device-paths-", dir=os.environ.get("TMPDIR"))
         was = (prefs.STORE, synclog.HOME, syncpeer.STORE, syncid.MINTER, syncpeer.WHERE)
         self.addCleanup(lambda: (setattr(prefs, "STORE", was[0]), setattr(synclog, "HOME", was[1]),
                                  setattr(syncpeer, "STORE", was[2]), setattr(syncid, "MINTER", was[3]),
@@ -121,7 +121,7 @@ class NeverAccepts(unittest.TestCase):
         import prefs
         import synclog
         import syncjobs
-        self.tmp = tempfile.mkdtemp(prefix="device-accept-", dir=os.path.expanduser("~/.cache/parseh-tests-tmp"))
+        self.tmp = tempfile.mkdtemp(prefix="device-accept-", dir=os.environ.get("TMPDIR"))
         self.was = (prefs.STORE, synclog.HOME)
         prefs.STORE = os.path.join(self.tmp, "config", "prefs.json")
         synclog.HOME = os.path.join(self.tmp, "config", "sync")

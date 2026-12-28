@@ -31,7 +31,7 @@ import appsettings                                             # noqa: E402
 import scratch                                                 # noqa: E402
 
 DAY = 86400.0
-TMP = Path(os.environ.get("HOME", "/tmp")) / ".cache" / "parseh-tests-tmp"
+TMP = Path(os.environ.get("TMPDIR") or os.path.expanduser("~/.cache/parseh-tests-tmp"))
 
 # Every store of config/ this module's code reaches points at a temporary tree (tests/test_harness_stores.py asks it
 # of every harness). appsettings.summary() reads the sync state since a0.8.0 (syncexchange.status(), syncid.identity(),

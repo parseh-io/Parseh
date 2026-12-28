@@ -45,7 +45,7 @@ import inproc                                                  # noqa: E402
 
 KEY = "k" * 20 + "0123456789abcdefXYZ"                         # 39 characters
 APP_ENV = {"PARSEH_APP": "android", "PARSEH_APP_KEY": KEY, "PARSEH_APP_DEVICE": "test-device-1"}
-TMP_HOME = Path(os.path.expanduser("~/.cache/parseh-tests-tmp"))
+TMP_HOME = Path(os.environ.get("TMPDIR") or os.path.expanduser("~/.cache/parseh-tests-tmp"))
 
 
 def app_on(**extra):

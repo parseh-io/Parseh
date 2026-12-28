@@ -4,6 +4,7 @@
 
     python3 tests/run.py [MODULE ...] [--tier gate|full|installed|timing|lint|release] [--jobs N] [--copies N]
                          [--timeout S] [--record FILE] [--python EXE] [--setup bare|full] [--list]
+                         [--files auto|memory|disk]
 
 Each module in a process of its own (tests/runone.py), several at once with --jobs, each in its own sandbox
 (tests/sandbox.py) with its own temporary folder and its own timeout; at the timeout the module's whole process group
@@ -18,6 +19,11 @@ in its own sandbox, to find what copies do to each other.
 one (tests/setups.py).  The runner reads it first and refuses a declaration it does not match (exit 2, nothing run),
 shows it in every module's sandbox, the record holds the set-up and what it found, and every line printed begins
 with the set-up's name.  The final run is made in two throwaway copies, one of each.
+
+--files says where the modules' sandboxes are: in memory where the computer has it (tests/memfiles.py; the timing tier
+on the disk), or `disk`, the old place, TMPDIR.  The record and the logs are on the disk either way.  The run says the
+most its files took, and is refused (exit 2) where there is less memory free than it needs.
+
 Exit 0 green (everything ran), 1 red (a module red, killed, broken, or the checkout changed), 77 any check skipped.
 The runner takes no lock: what runs beside what is suite-run.sh's business.
 """
@@ -40,11 +46,17 @@ HERE = Path(__file__).resolve().parent
 ROOT = HERE.parent
 sys.path.insert(0, str(HERE))
 import checkoutguard  # noqa: E402
+import memfiles  # noqa: E402
 import parts as testparts  # noqa: E402
 import sandbox  # noqa: E402
 import setups  # noqa: E402
 import testrecord  # noqa: E402
 import tiers  # noqa: E402
+
+
+# WHAT A RUN'S FILES NEED IN MEMORY: once a run (the prepared readers, Python's compiled files) and for each module at
+# once.  Measured (docs/releasing.md, step 1): see the "memory" block of the records.
+NEED, NEED_EACH = 1 * memfiles.GB, 1 * memfiles.GB
 
 
 def _modules(tests_dir, names):
@@ -151,6 +163,7 @@ def _one(job, a, rundir, logs, pycache):
     # and copy of the run, built by the first that asks, outside every sandbox and the checkout
     env["PARSEH_TEST_PREPARED"] = str(rundir / "prepared")
     env["PARSEH_TEST_COPY"] = str(copy)
+    env["PARSEH_TEST_DISK"] = str(a.disk)
     script = path in a.scripts
     cmd = ([a.python, str(path)] if script else
            [a.python, str(HERE / "runone.py"), str(path), "--tier", a.tier, "--module-tier", mtier,
@@ -159,6 +172,7 @@ def _one(job, a, rundir, logs, pycache):
     with open(log, "w", encoding="utf-8") as fh:
         p = subprocess.Popen(cmd, cwd=str(a.checkout), env=env, stdout=fh, stderr=subprocess.STDOUT,
                              start_new_session=True)
+        memfiles.LIVE.add(p.pid)
         timed_out = False
         try:
             p.wait(timeout=a.timeout)
@@ -166,6 +180,7 @@ def _one(job, a, rundir, logs, pycache):
             timed_out = True
         _kill(p.pid)                                     # the module's group, whatever it left running
         p.wait()
+        memfiles.LIVE.discard(p.pid)
     seconds = time.monotonic() - t0
     got = json.loads(result.read_text(encoding="utf-8")) if result.is_file() else None
     if script and not timed_out:
@@ -233,6 +248,8 @@ def main(argv=None):
     ap.add_argument("--list", action="store_true", help="say each module's tier and where it came from, run nothing")
     ap.add_argument("--setup", choices=sorted(setups.SETUPS),
                     help="the set-up (the copy's installs, or PARSEH_TEST_PARTS), declared, checked and shown to every module")
+    ap.add_argument("--files", choices=("auto", "memory", "disk"), default="auto",
+                    help="where the modules' sandboxes are (tests/memfiles.py): in memory where the computer has it")
     a = ap.parse_args(argv)
     table = _table(a.table)
     a.scripts = [Path(x).resolve() for x in a.script]
@@ -267,11 +284,16 @@ def main(argv=None):
             return 2
     stamp = datetime.datetime.now().strftime("%Y%m%d-%H%M%S")
     base = Path(os.environ.get("TMPDIR") or tempfile.gettempdir())
+    need = NEED + NEED_EACH * max(1, a.jobs)
+    files = memfiles.asked(a.files, a.tier)
+    try:
+        memfiles.choose(need, files, base)
+    except memfiles.Refused as e:
+        print("%sNOT STARTED: %s" % (tag, e), flush=True)
+        return 2
     record = Path(a.record) if a.record else base / ("parseh-test-record-%s.json" % stamp)
     logs = record.with_name(record.stem + "-logs")
     logs.mkdir(parents=True, exist_ok=True)
-    rundir = Path(tempfile.mkdtemp(prefix="parseh-run-", dir=str(base)))
-    pycache = rundir / "pycache"
     rec = testrecord.new("py", a.tier, root=a.checkout)
     # the Python the modules run under, not the runner's own (a run with --python said 3.12 for 3.14)
     said = subprocess.run([a.python, "-c", "import sys; print('%d.%d.%d' % sys.version_info[:3])"],
@@ -314,15 +336,17 @@ def main(argv=None):
                 print("%s        log: %s" % (tag, r["log"]), flush=True)
         return r
 
-    try:
+    with memfiles.place(need, files, base) as at:
+        rundir, pycache, a.disk = at.path, at.path / "pycache", at.disk
+        print("%s%s" % (tag, at.said), flush=True)
         if a.jobs > 1:
             with ThreadPoolExecutor(max_workers=a.jobs) as ex:
                 list(ex.map(run, jobs))
         else:
             for j in jobs:
                 run(j)
-    finally:
-        shutil.rmtree(rundir, True)
+    rec["memory"] = at.record()
+    print("%s%s" % (tag, at.peak_line()), flush=True)
     order = {(j[0], j[3]): n for n, j in enumerate(jobs)}
     for r in sorted(done, key=lambda r: order[(r["path"], r["copy"])]):
         try:

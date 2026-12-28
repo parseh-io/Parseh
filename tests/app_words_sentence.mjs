@@ -23,7 +23,7 @@ async function py(args) {
 
 // the device's pack and dictionary are in its tree before it starts (its server points the reading help at the
 // tree's dict/ when there is one: tests/cardkit_harness.py)
-const RUN = `${Deno.env.get('HOME')}/.cache/parseh-tests-tmp/applauncher/run-wsent-${crypto.randomUUID().slice(0, 8)}`;
+const RUN = `${Deno.env.get('TMPDIR') || Deno.env.get('HOME') + '/.cache/parseh-tests-tmp'}/run-wsent-${crypto.randomUUID().slice(0, 8)}`;
 await py(['tests/words_sentence_harness.py', 'device', RUN + '/device']);
 const dev = await startDevice({tree: 'empty', partner: true, form: 'phone', run: RUN, keep: !!Deno.env.get('KEEP_RUN')});
 try {

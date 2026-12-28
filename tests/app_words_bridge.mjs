@@ -25,7 +25,7 @@ async function shot(page, name) {
   await page.screenshot({path: `${SHOTS}/app-${name}.png`, fullPage: true});
 }
 
-const RUN = `${Deno.env.get('HOME')}/.cache/parseh-tests-tmp/applauncher/run-wbridge-${crypto.randomUUID().slice(0, 8)}`;
+const RUN = `${Deno.env.get('TMPDIR') || Deno.env.get('HOME') + '/.cache/parseh-tests-tmp'}/run-wbridge-${crypto.randomUUID().slice(0, 8)}`;
 await py(['tests/words_bridge_harness.py', 'device', RUN + '/device']);
 const dev = await startDevice({tree: 'empty', form: 'phone', run: RUN, keep: !!Deno.env.get('KEEP_RUN')});
 let failure = null;

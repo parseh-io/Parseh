@@ -34,7 +34,7 @@ function check(name, ok, detail = '') {
   return !!ok;
 }
 const HOME = Deno.env.get('HOME');
-const RUN = HOME + '/.cache/parseh-tests-tmp/app-editor-run';
+const RUN = (Deno.env.get('TMPDIR') || HOME + '/.cache/parseh-tests-tmp') + '/app-editor-run';
 const SHOTS = Deno.env.get('ED_SHOTS') || '';
 const ONLY = (Deno.env.get('ED_ONLY') || '').split(',').filter(Boolean);
 const want = part => !ONLY.length || ONLY.includes(part);

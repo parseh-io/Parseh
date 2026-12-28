@@ -20,7 +20,7 @@ async function py(args) {
   if (!out.success) throw Error(new TextDecoder().decode(out.stderr));
 }
 
-const RUN = `${Deno.env.get('HOME')}/.cache/parseh-tests-tmp/applauncher/run-wezafe-${crypto.randomUUID().slice(0, 8)}`;
+const RUN = `${Deno.env.get('TMPDIR') || Deno.env.get('HOME') + '/.cache/parseh-tests-tmp'}/run-wezafe-${crypto.randomUUID().slice(0, 8)}`;
 const SHOTS = Deno.env.get('WORDS_SHOTS') || RUN;
 // B (a pack assembled with the analyzer): another word and sentence, and the two lines wanted, by the environment
 const E = k => Deno.env.get('PARSEH_EZAFE_' + k);

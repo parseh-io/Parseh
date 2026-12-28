@@ -27,7 +27,7 @@ import getmt                                                    # noqa: E402
 import translators                                              # noqa: E402
 
 FIX = REPO / "tests" / "fixtures" / "translators"
-TMP_ROOT = os.path.join(os.path.expanduser("~"), ".cache", "parseh-tests-tmp")
+TMP_ROOT = os.environ.get("TMPDIR") or os.path.join(os.path.expanduser("~"), ".cache", "parseh-tests-tmp")
 
 
 class Two(unittest.TestCase):

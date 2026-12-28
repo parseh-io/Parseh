@@ -15,7 +15,7 @@
         indicator draws the same bar;
    7    a fetch cut by the app stopped (the server killed, as Android kills it): at the next start it goes on by
         itself from what arrived, and finishes.
-   Read at a phone's width in the app mode; screenshots to ~/.cache/parseh-tests-tmp/a083-shots/C/.
+   Read at a phone's width in the app mode; screenshots to TMPDIR's a083-shots/C/.
 
      deno run --allow-all tests/app_downloads.mjs */
 import { startDevice } from './lib/applaunch.mjs';
@@ -26,7 +26,7 @@ async function py(args) {
   if (!out.success) throw Error(new TextDecoder().decode(out.stderr));
   return JSON.parse(new TextDecoder().decode(out.stdout).trim().split('\n').pop());
 }
-const SHOTS = Deno.env.get('HOME') + '/.cache/parseh-tests-tmp/a083-shots/C';
+const SHOTS = (Deno.env.get('TMPDIR') || Deno.env.get('HOME') + '/.cache/parseh-tests-tmp') + '/a083-shots/C';
 await Deno.mkdir(SHOTS, {recursive: true});
 
 // the ARASAAC hosts stood in for on the device (tests/app_device.py): 60 pictograms, a tenth of a second each

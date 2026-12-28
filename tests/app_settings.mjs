@@ -38,7 +38,7 @@ function check(name, ok, detail = '') {
 }
 const HOME = Deno.env.get('HOME');
 const dev = await startDevice({form: 'phone', partner: true, headless: true,
-                               run: HOME + '/.cache/parseh-tests-tmp/a071-3a/settings-run', keep: !!Deno.env.get('KEEP')});
+                               run: (Deno.env.get('TMPDIR') || HOME + '/.cache/parseh-tests-tmp') + '/a071-3a/settings-run', keep: !!Deno.env.get('KEEP')});
 const shots = [];
 async function shot(name) {
   if (!SHOTS) return;

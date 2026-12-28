@@ -33,7 +33,7 @@ for (const form of forms) {
   for (const theme of themes) {
     const name = `${form} ${theme}`;
     console.log(`\n== ${name}`);
-    const RUN = `${Deno.env.get('HOME')}/.cache/parseh-tests-tmp/applauncher/run-wol-${crypto.randomUUID().slice(0, 8)}`;
+    const RUN = `${Deno.env.get('TMPDIR') || Deno.env.get('HOME') + '/.cache/parseh-tests-tmp'}/run-wol-${crypto.randomUUID().slice(0, 8)}`;
     await py(['tests/words_otherlines_harness.py', 'device', RUN + '/device']);
     const dev = await startDevice({tree: 'empty', partner: false, form, run: RUN});
     try {

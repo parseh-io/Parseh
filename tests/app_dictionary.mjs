@@ -32,7 +32,7 @@ const SHOTS = Deno.env.get('SHOTS') || '';
 const text = p => p.evaluate(() => document.body.innerText.replace(/\s+/g, ' '));
 
 Deno.env.set('PARSEH_TRANSLATORS', FIX + '/fixedline.py');          // the computer's (the partner takes this env)
-const RUN = Deno.env.get('DD_RUN') || `${Deno.env.get('HOME')}/.cache/parseh-tests-tmp/applauncher/run-dict-${crypto.randomUUID().slice(0, 8)}`;
+const RUN = Deno.env.get('DD_RUN') || `${Deno.env.get('TMPDIR') || Deno.env.get('HOME') + '/.cache/parseh-tests-tmp'}/run-dict-${crypto.randomUUID().slice(0, 8)}`;
 await py(['tests/dictdoor_harness.py', 'fixture', RUN + '/device/dict']);
 // THE COMPUTER HAS NO DICTIONARY OF ITS OWN, whatever this checkout's dict/ holds (core's tree links twenty): its
 // tree's own empty dict/ (tests/cardkit_harness.py reads a tree's dict/ where it has one), so it can gloss no pair and

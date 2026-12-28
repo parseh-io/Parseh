@@ -37,7 +37,7 @@ const LINE = 'THE FIXED LINE OF THE MADE-UP TRANSLATOR';
 const NAME = 'The made-up translator of the tests';
 const OWN = "THE MADE-UP TRANSLATOR'S OWN LINE ON ITS RELIABILITY.";
 const home = Deno.env.get('HOME');
-const run = `${home}/.cache/parseh-tests-tmp/applauncher/run-wmp-${Math.random().toString(16).slice(2, 10)}`;
+const run = `${Deno.env.get('TMPDIR') || home + '/.cache/parseh-tests-tmp'}/run-wmp-${Math.random().toString(16).slice(2, 10)}`;
 const CTL = run + '/translator';
 await Deno.mkdir(CTL, {recursive: true});
 const dev = await startDevice({tree: 'empty', partner: true, form: 'phone', run, keep: !!Deno.env.get('KEEP_RUN'),

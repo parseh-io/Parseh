@@ -49,7 +49,7 @@ async function darkShot(p, name) {   // the same page in the dark theme, then ba
   await p.emulateMedia({colorScheme: 'light'});
 }
 
-const run = HOME + '/.cache/parseh-tests-tmp/a083-B/reading-pairs-run';
+const run = (Deno.env.get('TMPDIR') || HOME + '/.cache/parseh-tests-tmp') + '/a083-B/reading-pairs-run';
 // CHINESE'S WORD MODELS IN THE RUN'S OWN TREE (a0.8.3 phase 2, review-settings 8): pkuseg's folder is PKUSEG_HOME, never
 // the person's ~/.pkuseg, which the app's Remove would empty; two stand-in models, as lib/segmenter.py looks for them
 const pku = run + '-pkuseg';

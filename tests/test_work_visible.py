@@ -35,7 +35,7 @@ import activity                                                # noqa: E402
 import synclog                                                 # noqa: E402
 import workstate                                               # noqa: E402
 
-TMP = Path(os.environ.get("HOME", "/tmp")) / ".cache" / "parseh-tests-tmp"
+TMP = Path(os.environ.get("TMPDIR") or os.path.expanduser("~/.cache/parseh-tests-tmp"))
 
 
 class LocalHook(object):

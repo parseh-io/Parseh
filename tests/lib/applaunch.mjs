@@ -121,7 +121,7 @@ export class Server {
      partnerEnv more of the computer's environment (tests/words_machine_pack.mjs: its translator)
      limits    true: the device's limits (PATH shims, no Python subprocess)            (default true)
      headless  true for suites; false opens a window                                   (default true)
-     run       the run's folder (default ~/.cache/parseh-tests-tmp/applauncher/run-<random>)
+     run       the run's folder (default run-<random> in TMPDIR)
      keep      true: the run's folder is left when closed                              (default false)
      browser   a Chromium already launched, to share (the gallery)
      log       function(line) for what happens (default: nothing) */
@@ -130,7 +130,7 @@ export async function startDevice(opts = {}) {
                            keep: false, log: () => {}}, opts);
   if (!FORMS[o.form]) throw Error('no such form: ' + o.form + ' (' + Object.keys(FORMS).join(', ') + ')');
   const home = Deno.env.get('HOME');
-  const run = o.run || `${home}/.cache/parseh-tests-tmp/applauncher/run-${hex(4)}`;
+  const run = o.run || `${Deno.env.get('TMPDIR') || home + '/.cache/parseh-tests-tmp'}/run-${hex(4)}`;
   await Deno.mkdir(run + '/downloads', {recursive: true});
   const tree = run + '/device';
   const dev = {run, tree, downloads: run + '/downloads', calls: [], notices: [], said: [], form: o.form,

@@ -27,7 +27,7 @@ async function sha(path) {
   return Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256', b))).map(x => x.toString(16).padStart(2, '0')).join('');
 }
 const SHOTS = Deno.env.get('SHOTS') || '';
-const RUN = `${Deno.env.get('HOME')}/.cache/parseh-tests-tmp/applauncher/run-owncopy-${crypto.randomUUID().slice(0, 8)}`;
+const RUN = `${Deno.env.get('TMPDIR') || Deno.env.get('HOME') + '/.cache/parseh-tests-tmp'}/run-owncopy-${crypto.randomUUID().slice(0, 8)}`;
 await py(['tests/dictdoor_harness.py', 'fixture', RUN + '/partner/dict']);
 await Deno.mkdir(RUN + '/device/dict', {recursive: true});
 const dev = await startDevice({tree: 'empty', partner: true, form: 'phone', run: RUN,

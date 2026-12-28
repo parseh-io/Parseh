@@ -591,7 +591,9 @@ class BusyDisk(Base):
     BUSY_MB = 600
 
     def setUp(self):
-        super().setUp()
+        # a real disk is what is busy: the runner, whose files are in memory, names one (tests/memfiles.py)
+        with mock.patch.dict(os.environ, TMPDIR=os.environ.get("PARSEH_TEST_DISK") or tempfile.gettempdir()):
+            super().setUp()
         if _memory_fs(self.tmp):
             self.skipTest("the test tree is on a memory filesystem: no disk to be busy (set TMPDIR to a disk)")
 

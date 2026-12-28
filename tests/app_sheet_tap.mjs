@@ -26,7 +26,7 @@ const SPAN = 250;
 const TILE = '.exa-tile[data-type="flashcard:vocab"]';
 const DECK = 'english/everyday-english';
 const HOME = Deno.env.get('HOME');
-const RUN = HOME + '/.cache/parseh-tests-tmp/app-sheet-tap-run';
+const RUN = (Deno.env.get('TMPDIR') || HOME + '/.cache/parseh-tests-tmp') + '/app-sheet-tap-run';
 try { await Deno.remove(RUN, {recursive: true}); } catch (_) {}
 const dev = await startDevice({form: 'tablet', headless: true, tree: 'seeded', limits: true, run: RUN + '/dev'});
 let p = dev.page;

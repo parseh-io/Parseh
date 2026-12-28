@@ -42,7 +42,7 @@ for (const form of forms) {
   for (const theme of themes) {
     const name = `${form} ${theme}`;
     console.log(`\n== ${name}`);
-    const RUN = `${Deno.env.get('HOME')}/.cache/parseh-tests-tmp/applauncher/run-wchoice-${crypto.randomUUID().slice(0, 8)}`;
+    const RUN = `${Deno.env.get('TMPDIR') || Deno.env.get('HOME') + '/.cache/parseh-tests-tmp'}/run-wchoice-${crypto.randomUUID().slice(0, 8)}`;
     await Deno.mkdir(RUN + '/device/corpus', {recursive: true});
     await py(['-c', 'import sys; sys.path.insert(0, "tests"); import words_f_fixture as f; f.spanish(sys.argv[1]).close()',
               RUN + '/device/corpus/es-en.words.db']);

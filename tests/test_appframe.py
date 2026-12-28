@@ -138,8 +138,7 @@ class FarEnd(unittest.TestCase):
     def setUp(self):
         import syncpeer
         self.syncpeer = syncpeer
-        self.tmp = tempfile.mkdtemp(dir=os.path.expanduser("~/.cache/parseh-tests-tmp")
-                                    if os.path.isdir(os.path.expanduser("~/.cache/parseh-tests-tmp")) else None)
+        self.tmp = tempfile.mkdtemp(dir=os.environ.get("TMPDIR"))
         self.old = syncpeer.STORE
         syncpeer.STORE = os.path.join(self.tmp, "peers.json")
 
