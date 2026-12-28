@@ -79,6 +79,23 @@ async function fake(phone) {
     eq(await page.$eval('[data-wm-get="small"]', b => b.disabled), !!phone && built, 'the button is on for whoever may install the program');
     if (phone && built) has(await text(page, '[data-wm]'), 'open this page there', 'and the box says where to do it');
     assert(!/LM likelihood/i.test(await text(page, '[data-wm]')), 'nobody is sent to LM likelihood');
+    // a model's file that is there with no record (placed by hand) and no program: here, as Reading help says, and its
+    // button names the program it fetches
+    await h.send({cmd: 'place', size: 'small'});
+    await open();
+    assert(await page.$('[data-wm-model="here"]'), 'a file placed by hand is said to be here');
+    has(await text(page, '[data-wm-model]'), 'here already', 'in the words of Reading help');
+    has(await text(page, '[data-wm-model]'), 'Not tried yet', 'and that it is not in use');
+    const step = await page.evaluate(async () => (await (await fetch('/settings/api/sentence-model/state',
+      {method: 'POST', headers: {'Content-Type': 'application/json'}, body: '{}'})).json()).writing.program.plan.download);
+    const use = await text(page, '[data-wm-get="small"]');
+    has(use, 'Use it and install its program', 'its button says it installs the program too');
+    has(use, `${Math.round(step / 1e6)} MB`, 'and how much that fetches');
+    has(await text(page, '[data-wm-get="medium"]'), 'Install it and its program', 'the other sizes are still to fetch');
+    await shot(page, tag + 'b-placed-by-hand');
+    await h.send({cmd: 'unplace'});
+    await open();
+    assert(await page.$('[data-wm-model="absent"]'), 'taken away: not installed again');
     // c
     await h.send({cmd: 'requests'});
     await page.click('#sm-get');

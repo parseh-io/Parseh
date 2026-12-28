@@ -12,6 +12,8 @@ Prints `READY {json}` once listening; then one JSON command a line on stdin, `OK
     {"cmd": "slow", "seconds": 0.05}     each 64 KB of the model's big file takes this long (0: full speed)
     {"cmd": "fail", "status": 503}       the model's big file is answered with this status (0: served again)
     {"cmd": "drop", "file": "config.json"}   one model file taken away, so that an install has something to fetch
+    {"cmd": "place", "size": "small"}    a writing model's file put there by hand: whole by its size, with no record
+    {"cmd": "unplace"}                   and taken away again
     {"cmd": "requests"}                  [[path, Range], ...] the made-up server was asked, then forgotten
     {"cmd": "job"}                       the install's job
 SIGTERM removes the temp tree (never the --real folder)."""
@@ -86,6 +88,8 @@ else:
     glossmodel.FOLDER = glossmodelsent.FOLDER = str(tmp / "glossmodel")
     glossmodel.WRITING = str(tmp / "glossmodel" / "writing.json")
     import llamaruntime     # and the program a writing model runs in (a0.8.8)
+    import glossmodelwriteget
+    glossmodelwriteget.FOLDER = str(tmp / "glossmodel" / "writing")
     llamaruntime.HOME = str(tmp / "llm-scoring")
     llamaruntime.FOLDER = str(tmp / "llm-scoring" / "runtime")
     import sentmodelfake
@@ -118,6 +122,14 @@ def command(line):
             os.unlink(os.path.join(getsentmodel.model_dir(), *name.split("/")))
         except FileNotFoundError:
             pass
+    elif what == "place":
+        import glossmodelwrite
+        z = glossmodelwrite.SIZES[c["size"]]
+        os.makedirs(glossmodelwriteget.FOLDER, exist_ok=True)
+        with open(os.path.join(glossmodelwriteget.FOLDER, z["file"]), "wb") as f:
+            f.truncate(z["size"])           # sparse: its size, and no room taken
+    elif what == "unplace":
+        shutil.rmtree(glossmodelwriteget.FOLDER, ignore_errors=True)
     elif what == "requests":
         out = [list(r) for r in fake.requests]
         fake.requests.clear()
