@@ -18,14 +18,15 @@
      CHROME_BIN=... PARSEH_PYTHON=... deno run --allow-all tests/where_pages.mjs */
 import { chromium } from 'npm:playwright-core@1.52.0';
 import { startServer } from './lib/server.mjs';
-import { check, done, until as waitFor, sleep } from './lib/check.mjs';
+import { check, done, eq, sleep, still, until } from './lib/check.mjs';
 
 Deno.chdir(await Deno.realPath(new URL('..', import.meta.url)));
 const PY = Deno.env.get('PARSEH_PYTHON') || 'python3';
 const SHOTS = Deno.env.get('SHOTS') || '';
 const PARTS = ['dictionary', 'analyzer', 'corpus', 'translator', 'sentence'];
-// each wait is a check of its own: said when it comes, a red with what the page says when it does not
-async function until(fn, what, opts) { const got = await waitFor(fn, what, {ms: 15000, show: async () => await line() + ' | ' + flat(await page.locator('.pj-panel').innerText().catch(() => '')), ...opts}); check(true, what); return got; }
+// the toolbox's wait, 15 s unless the place says otherwise; when it does not come, what the page says goes with the red
+const pageSays = async () => await line() + ' | ' + flat(await page.locator('.pj-panel').innerText().catch(() => ''));
+const seen = (fn, what, opts) => until(fn, what, {ms: 15000, show: pageSays, ...opts});
 const FAKE = {deadline: 60, caps_ttl: 1, timeout: 3, gloss: 0.15};
 
 async function py(...args) {
@@ -41,7 +42,7 @@ async function start(name, fake, shelf) {
       Deno.mkdirSync(tree + '/root', {recursive: true}); try { Deno.symlinkSync(Deno.cwd() + '/lib', tree + '/root/lib'); } catch (_) { /* there */ } },
     env: {SYNC_JOBS_FAKE: JSON.stringify({...FAKE, ...(shelf ? {} : {gloss: 0.6}), ...fake}), PARSEH_PARENT_PID: String(Deno.pid)}});
   const inst = {name, srv, tree: srv.tree, base: `http://localhost:${srv.port}`};
-  await until(async () => { const r = await post(inst, '/settings/api/devices/state'); return r.status === 200 && r.j.this.key; },
+  await seen(async () => { const r = await post(inst, '/settings/api/devices/state'); return r.status === 200 && r.j.this.key; },
               name + ' to answer with its key', {ms: 90000, every: 300});
   await post(inst, '/settings/api/devices/rename', {name});
   return inst;
@@ -109,9 +110,9 @@ async function dictionaryPart() {
   await page.locator('[data-dd-gloss]').click();
   const said = new Set();
   const look = async () => { const t = flat(await page.locator('[data-dd-said]').innerText().catch(() => '')); if (t) said.add(t); return t; };
-  await until(async () => /Glossing on Linux box/.test(await look()), 'the page says "Glossing on Linux box"', {every: 60});
+  await seen(async () => /Glossing on Linux box/.test(await look()), 'the page says "Glossing on Linux box"', {every: 60});
   await shoot(page, 'dictionary-during');
-  await until(async () => { await look(); return await page.locator('[data-dd-gl]').count() >= 2; }, 'the glosses arrive', {ms: 60000, every: 100});
+  await seen(async () => { await look(); return await page.locator('[data-dd-gl]').count() >= 2; }, 'the glosses arrive', {ms: 60000, every: 100});
   console.log('  the line said:', [...said].join(' | '));
   const after = flat(await page.locator('#dd, main').first().innerText());
   check(/Glossed on Linux box\./.test(after), 'and after, the page says where it was glossed');
@@ -126,8 +127,8 @@ async function dictionaryPart() {
   await where.locator('label', {hasText: 'This computer'}).click();
   await page.locator('[data-dd-gloss]').click();
   const begin = page.locator('[data-dd-gloss-start]');       // a pair never timed: the time is said, then Start
-  await until(async () => { if (await begin.count()) await begin.click().catch(() => {}); return /on this computer/.test(await look()); }, 'glossed here, the line says "on this computer"', {every: 80});
-  await until(async () => /Glossed on Mac\./.test(flat(await page.locator('main').innerText())), 'and after, by this computer\'s name', {ms: 40000});
+  await seen(async () => { if (await begin.count()) await begin.click().catch(() => {}); return /on this computer/.test(await look()); }, 'glossed here, the line says "on this computer"', {every: 80});
+  await seen(async () => /Glossed on Mac\./.test(flat(await page.locator('main').innerText())), 'and after, by this computer\'s name', {ms: 40000});
 
   /* 3 ---- the chosen computer silent: said, and nothing chosen in its place */
   const fmal = await entry('fa', 'رفتن');
@@ -136,7 +137,7 @@ async function dictionaryPart() {
   await where.locator('label', {hasText: 'Linux box'}).click();
   box.srv.pause();
   await page.locator('[data-dd-gloss]').click();
-  await until(async () => /Waiting for Linux box/.test(await look()), 'sent to a computer that is silent: it waits for that one', {ms: 25000});
+  await seen(async () => /Waiting for Linux box/.test(await look()), 'sent to a computer that is silent: it waits for that one', {ms: 25000});
   const take = page.locator('.pj-panel button', {hasText: 'Choose again'});
   await take.waitFor({timeout: 30000});
   console.log('  silent:', await look(), '|', flat(await page.locator('.pj-panel').innerText()));
@@ -150,22 +151,22 @@ async function dictionaryPart() {
   const tasks = async () => (await (await fetch(mac.base + '/__activity')).json()).running.filter(t => /^job-/.test(t.id));
   const pill = other.locator('.pa-pill');
   await pill.click();
-  await until(async () => WAITS.test(flat(await other.locator('body').innerText())) && await other.locator('.pa-acts button', {hasText: 'Choose again'}).count(),
+  await seen(async () => WAITS.test(flat(await other.locator('body').innerText())) && await other.locator('.pa-acts button', {hasText: 'Choose again'}).count(),
               'the list of tasks says the same on another page, with Choose again', {show: async () => flat(await other.locator('body').innerText()).slice(-300) + JSON.stringify(await tasks())});
   await other.screenshot(SHOTS ? {path: `${SHOTS}/tasks-silent.png`} : {});
   // there, the job is taken back and the page it was asked from is open again
   await other.locator('.pa-acts button', {hasText: 'Choose again'}).click();
   await other.waitForURL(/\/dictionary\/fa\/e\//);
   check(true, 'Choose again there opens the page it was asked from');
-  await until(async () => /Taken back/.test(await look()), 'and the job is taken back, which the first page says');
+  await seen(async () => /Taken back/.test(await look()), 'and the job is taken back, which the first page says');
   await other.close();
   await page.locator('[data-dd-gloss]').click();       // sent once more, and taken back on its own page
   await take.waitFor({timeout: 30000});
   await shoot(page, 'dictionary-silent');
   await take.click();
-  await until(async () => /Taken back/.test(await look()), 'taken back by the person');
+  await seen(async () => /Taken back/.test(await look()), 'taken back by the person');
   await page.reload();
-  await until(async () => /Last time it ran on Linux box/.test(flat(await where.innerText().catch(() => ''))), 'the page says the last computer does not answer', {ms: 25000});
+  await seen(async () => /Last time it ran on Linux box/.test(flat(await where.innerText().catch(() => ''))), 'the page says the last computer does not answer', {ms: 25000});
   check(await where.locator('input:checked').count() === 0, 'and nothing is chosen in its place');
   await shoot(page, 'dictionary-lost');
   box.srv.resume();
@@ -173,7 +174,7 @@ async function dictionaryPart() {
   /* 4 ---- sending off: one line, and one with the way to the switch */
   switches(mac, {send: false});
   await page.reload();
-  await until(async () => /Runs on this computer\./.test(flat(await where.innerText().catch(() => ''))), 'sending off: "Runs on this computer"', {ms: 20000});
+  await seen(async () => /Runs on this computer\./.test(flat(await where.innerText().catch(() => ''))), 'sending off: "Runs on this computer"', {ms: 20000});
   const off = flat(await where.innerText());
   check(/Linux box could be asked to do it, once sending jobs to paired computers is turned on here/.test(off) &&
         (await where.locator('a').getAttribute('href')) === '/settings/devices/#jobs', 'and that the Linux box could, with the switch: ' + off);
@@ -236,7 +237,7 @@ const line = async () => flat(await page.locator('#rgownline').textContent().cat
 let w;
 const LINUX = /Linux box: Dictionaries, Word analyzer/;
 async function choice(sel) {                                 // the choice in this place, once it is drawn with both
-  await until(async () => LINUX.test(flat(await page.locator(sel).innerText().catch(() => ''))), 'both computers offered in ' + sel, {every: 100});
+  await seen(async () => LINUX.test(flat(await page.locator(sel).innerText().catch(() => ''))), 'both computers offered in ' + sel, {every: 100});
   return page.locator(sel);
 }
 const pick = (loc, name) => loc.locator('label', {hasText: name}).click();
@@ -260,19 +261,19 @@ async function readerPart() {
   if ((await ch.getAttribute('aria-expanded')) === 'false') await ch.locator(':scope > .olr > .oltw').click();
   await ch.locator('li[aria-expanded="false"]').last().locator(':scope > .olr > .oltw').click();
   await ch.locator('li.ol-s').last().locator(':scope > .olr').click();                   // its last sentence
-  await until(async () => /on this computer/.test(await page.textContent('#rgownest')), 'here, it is timed here first', {ms: 20000});
+  await seen(async () => /on this computer/.test(await page.textContent('#rgownest')), 'here, it is timed here first', {ms: 20000});
   await w.scrollIntoViewIfNeeded();
   await shoot(page, 'reader-before');
   await pick(w, 'Linux box');
   check(/^gloss on Linux box$/.test(await page.textContent('#rgowngo')) && !(await page.textContent('#rgownest')), 'the Linux box chosen: the button says it, and nothing is timed here');
   await page.click('#rgowngo');
-  await until(async () => /^Glossing on Linux box/.test(await line()), 'the reader says "Glossing on Linux box"', {every: 60, ms: 30000});
+  await seen(async () => /^Glossing on Linux box/.test(await line()), 'the reader says "Glossing on Linux box"', {every: 60, ms: 30000});
   await shoot(page, 'reader-during');
-  await until(async () => /^Done on Linux box: the glosses are back here/.test(await line()), 'and "Done on Linux box"', {ms: 45000});
+  await seen(async () => /^Done on Linux box: the glosses are back here/.test(await line()), 'and "Done on Linux box"', {ms: 45000});
   await shoot(page, 'reader-after');
   await page.reload();
   await page.click('#rgn');
-  await until(async () => /made on Linux box\./.test(await page.textContent('#rgownmade')), 'the page opened again says where the book was glossed', {ms: 20000});
+  await seen(async () => /made on Linux box\./.test(await page.textContent('#rgownmade')), 'the page opened again says where the book was glossed', {ms: 20000});
 
 }
 
@@ -290,14 +291,14 @@ async function playerPart() {
   await w.scrollIntoViewIfNeeded();
   await shoot(page, 'player-before');
   await page.click('#rgowngo');
-  await until(async () => /^Glossing on Linux box/.test(await line()), 'the player says "Glossing on Linux box"', {every: 60, ms: 30000});
+  await seen(async () => /^Glossing on Linux box/.test(await line()), 'the player says "Glossing on Linux box"', {every: 60, ms: 30000});
   await shoot(page, 'player-during');
-  await until(async () => /^Done on Linux box/.test(await line()), 'and "Done on Linux box"', {ms: 60000});
+  await seen(async () => /^Done on Linux box/.test(await line()), 'and "Done on Linux box"', {ms: 60000});
   await pick(w, 'This computer');
   await page.locator('#rgregloss').check();
-  await until(async () => await page.isEnabled('#rgowngo'), 'a second press possible');
+  await seen(async () => await page.isEnabled('#rgowngo'), 'a second press possible');
   await page.click('#rgowngo');
-  await until(async () => /^(Glossing|Starting) on this computer/.test(await line()), 'run here, the player says "on this computer": ' + await line(), {every: 40, ms: 20000});
+  await seen(async () => /^(Glossing|Starting) on this computer/.test(await line()), 'run here, the player says "on this computer": ' + await line(), {every: 40, ms: 20000});
 
 }
 
@@ -311,9 +312,9 @@ async function textsPart() {
   await shoot(page, 'texts-before');
   await page.click('.tx-go');
   const tx = async () => flat(await page.locator('.tx-line').innerText().catch(() => ''));
-  await until(async () => /^Glossing on Linux box/.test(await tx()), 'the text says "Glossing on Linux box"', {every: 60, ms: 30000});
+  await seen(async () => /^Glossing on Linux box/.test(await tx()), 'the text says "Glossing on Linux box"', {every: 60, ms: 30000});
   await shoot(page, 'texts-during');
-  await until(async () => /Glossed on Linux box\./.test(flat(await page.locator('.tx-made').innerText().catch(() => ''))), 'and after, where it was glossed', {ms: 60000});
+  await seen(async () => /Glossed on Linux box\./.test(flat(await page.locator('.tx-made').innerText().catch(() => ''))), 'and after, where it was glossed', {ms: 60000});
   await shoot(page, 'texts-after');
 
 }
@@ -324,7 +325,7 @@ async function addPart() {
   await page.selectOption('#lang', 'fa');
   w = await choice('#mkownwhere');
   await pick(w, 'Linux box');
-  await until(async () => /gloss it on Linux box/.test(await page.textContent('#mkown')), 'Add a book\'s button names the place');
+  await seen(async () => /gloss it on Linux box/.test(await page.textContent('#mkown')), 'Add a book\'s button names the place');
   await w.scrollIntoViewIfNeeded();
   await shoot(page, 'add-book-before');
   await page.fill('#title', 'کتاب آزمون');
@@ -332,13 +333,13 @@ async function addPart() {
   await page.fill('#chtext', 'من کتاب را خواندم. او به خانه رفت.\n\nهوا سرد بود. ما چای نوشیدیم.');
   await page.click('#mkown');
   await page.waitForURL(/\/reader\/(#parseh-gloss)?$/, {timeout: 60000});
-  await until(async () => /on Linux box/.test(await line()), 'the new book, glossed there: ' + await line(), {ms: 40000});
+  await seen(async () => /on Linux box/.test(await line()), 'the new book, glossed there: ' + await line(), {ms: 40000});
 
   await page.goto(mac.base + '/youtube/add/?src=yt');
   await page.click('#q2 .path[data-by="own"]');
   await page.selectOption('#lang', 'fa');
   w = await choice('#ownwhere');
-  await until(async () => /gloss it on Linux box/.test(await page.textContent('#empty')), 'Add a video\'s button names the place');
+  await seen(async () => /gloss it on Linux box/.test(await page.textContent('#empty')), 'Add a video\'s button names the place');
   await w.scrollIntoViewIfNeeded();
   await shoot(page, 'add-video-before');
   await page.fill('#url', 'https://www.youtube.com/watch?v=Ab123456789');
@@ -347,7 +348,7 @@ async function addPart() {
   await page.fill('#transcript', '0:01\nسلام دنیا\n0:05\nخداحافظ دوست من\n0:09\nمن کتاب را خواندم\n');
   await page.click('#empty');
   await page.waitForURL(/\/youtube\/v\/[^/]+\//, {timeout: 60000});
-  await until(async () => /on Linux box/.test(await line()), 'the new video, glossed there: ' + await line(), {ms: 40000});
+  await seen(async () => /on Linux box/.test(await line()), 'the new video, glossed there: ' + await line(), {ms: 40000});
 }
 
 /* THE OTHER KINDS: the reader's build, the timings' estimate, a studio document's PDF, how common each meaning is, the
@@ -381,7 +382,7 @@ for v in glob.glob(root + 'youtube/videos/persian/*/'):
 }
 const sel = host => page.locator(host + ' select');
 async function compact(host, name) {                    // the one-line choice: both there, then the one named
-  await until(async () => (await sel(host).locator('option').allInnerTexts()).join('|').includes('Linux box'), 'both computers offered in ' + host, {every: 100});
+  await seen(async () => (await sel(host).locator('option').allInnerTexts()).join('|').includes('Linux box'), 'both computers offered in ' + host, {every: 100});
   if (name) await sel(host).selectOption({label: name});
 }
 const toasts = () => page.evaluate(() => [...document.querySelectorAll('.toast,#toast,#editmsg,[role=status]')].map(e => e.textContent).join(' | '));
@@ -392,9 +393,9 @@ async function buildsPart() {
   await compact('#buildwhere', 'Linux box');
   await shoot(page, 'build-before');
   await page.click('#buildhtml');
-  await until(async () => /on Linux box/.test(flat(await page.textContent('#editmsg'))), 'the reader says the build is on the Linux box', {every: 80, ms: 45000});
+  await seen(async () => /on Linux box/.test(flat(await page.textContent('#editmsg'))), 'the reader says the build is on the Linux box', {every: 80, ms: 45000});
   await shoot(page, 'build-during');
-  await until(async () => /rebuilt on Linux box|built on Linux box/.test(flat(await page.textContent('#editmsg'))), 'and after, that it was built there: ', {ms: 30000});
+  await seen(async () => /rebuilt on Linux box|built on Linux box/.test(flat(await page.textContent('#editmsg'))), 'and after, that it was built there: ', {ms: 30000});
   console.log('  build:', flat(await page.textContent('#editmsg')));
 }
 
@@ -407,9 +408,9 @@ async function estimatePart() {
   await compact('.tl-where', 'Linux box');
   await shoot(page, 'estimate-before');
   await page.click('[data-x="rest"]');
-  await until(async () => /on Linux box/.test(await tl()), 'the timings sheet says it reads on the Linux box', {every: 30, ms: 20000, show: tl});
+  await seen(async () => /on Linux box/.test(await tl()), 'the timings sheet says it reads on the Linux box', {every: 30, ms: 20000, show: tl});
   await shoot(page, 'estimate-during');
-  await until(async () => /from the sound on Linux box/.test(await tl()) && !/estimating/.test(await tl()), 'and after, where it was estimated', {ms: 40000, show: tl});
+  await seen(async () => /from the sound on Linux box/.test(await tl()) && !/estimating/.test(await tl()), 'and after, where it was estimated', {ms: 40000, show: tl});
   await shoot(page, 'estimate-after');
 }
 
@@ -420,36 +421,36 @@ async function studioPart() {
   await compact('#build-where', 'Linux box');
   await shoot(page, 'studio-before');
   await page.click('#btn-build');
-  await until(async () => /Compiling on Linux box/.test(await page.textContent('#btn-build')), 'the button says "Compiling on Linux box…"', {every: 40});
+  await seen(async () => /Compiling on Linux box/.test(await page.textContent('#btn-build')), 'the button says "Compiling on Linux box…"', {every: 40});
   await shoot(page, 'studio-during');
-  await until(async () => /PDF built on Linux box/.test(await toasts()), 'and after, "PDF built on Linux box"', {every: 100, ms: 60000});
+  await seen(async () => /PDF built on Linux box/.test(await toasts()), 'and after, "PDF built on Linux box"', {every: 100, ms: 60000});
 }
 
 async function readingPart() {
   await page.goto(mac.base + '/settings/reading-help/#lang-fa');
   const row = page.locator('[data-gc="fa-en"]');
-  await until(async () => /Linux box/.test(flat(await row.innerText().catch(() => ''))), 'the count offers the Linux box', {ms: 25000});
+  await seen(async () => /Linux box/.test(flat(await row.innerText().catch(() => ''))), 'the count offers the Linux box', {ms: 25000});
   await row.scrollIntoViewIfNeeded();
   await shoot(page, 'count-before');
   await row.locator('label', {hasText: 'Linux box'}).click();
   await row.locator('[data-gc-do="start"]').click();
-  await until(async () => /on Linux box/i.test(flat(await row.locator('.gc-sent').innerText().catch(() => ''))), 'the row says it is counted on the Linux box: ', {every: 80, ms: 20000});
+  await seen(async () => /on Linux box/i.test(flat(await row.locator('.gc-sent').innerText().catch(() => ''))), 'the row says it is counted on the Linux box: ', {every: 80, ms: 20000});
   await shoot(page, 'count-during');
-  await until(async () => /Counted on Linux box/.test(flat(await row.innerText())), 'and after, "Counted on Linux box"', {ms: 30000});
+  await seen(async () => /Counted on Linux box/.test(flat(await row.innerText())), 'and after, "Counted on Linux box"', {ms: 30000});
   await shoot(page, 'count-after');
 
   await page.goto(mac.base + '/books/persian/mini-fa/reader/');
   await page.click('#rgn');
   await page.locator('button', {hasText: 'Have an AI assistant review'}).first().click();
   const box_ = page.locator('.pr-box');
-  await until(async () => /Linux box/.test(flat(await box_.innerText())), 'the review offers the Linux box', {ms: 20000});
+  await seen(async () => /Linux box/.test(flat(await box_.innerText())), 'the review offers the Linux box', {ms: 20000});
   await shoot(page, 'review-before');
   await box_.locator('.pj-where label', {hasText: 'Linux box'}).click();
   const go = box_.locator('button', {hasText: 'Prepare the review on Linux box'});
   await go.waitFor();
   await go.click();
-  await until(async () => /(Ready on|Not prepared|Linux box: )/.test(flat(await box_.innerText())), 'the dialog follows it there', {every: 60, ms: 20000});
-  await until(async () => /Ready on Linux box/.test(flat(await box_.innerText())), 'and says where the folder is', {ms: 40000});
+  await seen(async () => /(Ready on|Not prepared|Linux box: )/.test(flat(await box_.innerText())), 'the dialog follows it there', {every: 60, ms: 20000});
+  await seen(async () => /Ready on Linux box/.test(flat(await box_.innerText())), 'and says where the folder is', {ms: 40000});
   await shoot(page, 'review-after');
 }
 
@@ -463,14 +464,14 @@ async function narrationPart() {
   await page.goto(mac.base + '/books/persian/mini-fa/reader/');
   await page.click('#narr');
   const row = page.locator('#narrbox .nitem').first();
-  await until(async () => (await row.locator('.nwhere option').allInnerTexts()).includes('Linux box'), 'both computers offered beside "align"', {ms: 20000});
+  await seen(async () => (await row.locator('.nwhere option').allInnerTexts()).includes('Linux box'), 'both computers offered beside "align"', {ms: 20000});
   await row.locator('.nwhere select').selectOption({label: 'Linux box'});
   await shoot(page, 'narration-before');
   const ns = async () => flat(await row.locator('.nsay').textContent().catch(() => ''));
   await row.locator('[data-x="align"]').click();
-  await until(async () => /aligning on Linux box/.test(await ns()), 'the row says "aligning on Linux box"', {every: 40, show: ns});
+  await seen(async () => /aligning on Linux box/.test(await ns()), 'the row says "aligning on Linux box"', {every: 40, show: ns});
   await shoot(page, 'narration-during');
-  await until(async () => /aligned on Linux box/.test(await ns()), 'and after, "aligned on Linux box"', {ms: 60000, show: ns});
+  await seen(async () => /aligned on Linux box/.test(await ns()), 'and after, "aligned on Linux box"', {ms: 60000, show: ns});
   check(Object.keys(JSON.parse(Deno.readTextFileSync(mac.tree + '/root/books/persian/mini-fa/timings.json')).subs).length > 0, 'the times made there are in the book here');
 }
 
@@ -498,7 +499,7 @@ async function formsPart() {
     if (r.status() !== 200) { check(false, what + ': ' + r.status()); continue; }
     if (open) await open();
     const at = page.locator(host).first();
-    await until(async () => /Linux box/.test(flat(await at.innerText().catch(() => ''))), what + ' offers both on another device', {show: async () => flat(await at.innerText().catch(() => 'none')) + page.url()});
+    await seen(async () => /Linux box/.test(flat(await at.innerText().catch(() => ''))), what + ' offers both on another device', {show: async () => flat(await at.innerText().catch(() => 'none')) + page.url()});
     const t = flat(await at.innerText());
     check(/Mac: Dictionaries · not timed yet on Mac/.test(t) && !/[Tt]his computer/.test(t), what + ': this computer by its name: ' + t.slice(0, 160));
     const small = await at.locator('label.pj-place, select').evaluateAll(els => els.map(e => e.getBoundingClientRect()).filter(b => b.height && b.height < 43).length);
@@ -522,24 +523,23 @@ async function latePart() {
   await page.route(/\/lib\/jobs\.js/, async r => { await held; await r.continue().catch(() => {}); });
   await page.goto(at, {waitUntil: 'commit'});
   // the page's own scripts wait for the deferred one: the press is parseh.js's, as a built reader's is
-  await until(() => page.evaluate(() => !!(window.Parseh && Parseh.lend)), 'the page is there and lib/jobs.js is not');
+  await seen(() => page.evaluate(() => !!(window.Parseh && Parseh.lend)), 'the page is there and lib/jobs.js is not');
   check(await page.evaluate(() => !window.ParsehJobs), 'lib/jobs.js has not come');
   const ask = () => page.evaluate(id => { window.got = null;
     Parseh.lend('/dictionary/api/gloss', {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({lang: 'it', id: id, to: 'en'})})
       .then(r => r.json()).then(j => { window.got = j; }); }, id);
   await ask();
-  await sleep(500);
-  check(await page.evaluate(() => window.got === null), 'the press waits for it');
+  eq(await still(() => page.evaluate(() => window.got), 'the press', {quiet: 500}), null, 'the press waits for it');
   let_go();
-  await until(async () => /choose where it runs/.test(flat(await page.locator('.pj-panel').innerText().catch(() => ''))), 'then the question is asked, with the places');
+  await seen(async () => /choose where it runs/.test(flat(await page.locator('.pj-panel').innerText().catch(() => ''))), 'then the question is asked, with the places');
   check((await page.locator('.pj-panel button').allInnerTexts()).join().includes('Send to Linux box'), 'the Linux box among them');
   await shoot(page, 'late');
   await page.unroute(/\/lib\/jobs\.js/);
   await page.route(/\/lib\/jobs\.js/, r => r.abort());
   await page.goto(at, {waitUntil: 'commit'});
-  await until(() => page.evaluate(() => !!(window.Parseh && Parseh.lend)), 'again, and this time it never comes');
+  await seen(() => page.evaluate(() => !!(window.Parseh && Parseh.lend)), 'again, and this time it never comes');
   await ask();
-  await until(() => page.evaluate(() => window.got && /load the page again/.test(window.got.error)), 'what to do is said in words', {ms: 15000});
+  await seen(() => page.evaluate(() => window.got && /load the page again/.test(window.got.error)), 'what to do is said in words', {ms: 15000});
   errors.length = 0;                          // the file refused is this part's own doing
   await page.unroute(/\/lib\/jobs\.js/);
 }
