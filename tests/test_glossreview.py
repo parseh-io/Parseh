@@ -271,31 +271,54 @@ class Book(_Store):
             got = glossreview._dict_lines("zh", "en", None, [{"lemma": "雨"}], "雨", glossreview.languages.get("zh"))
         self.assertEqual(got, {"lines": [], "whole": []})                           # no credit: not at all
 
-    def test_a_word_is_said_once_a_folder_and_pointed_at_after(self):
+    def said(self, code, senses, own, whole=()):
+        """What the dictionaries say, mocked: {lemma: [equivalents of a sense]}, {lemma: [definitions]}, and the words an
+        entry never derived from has.  -> _dict_lines for a passage, one folder's memory between the calls."""
         import glosslexicon
         import owndict
-        L = glossreview.languages.get("zh")
-        senses = [{"equivalents": [{"text": "a fall of water"}, {"text": "rain"}]}, {"equivalents": [{"text": "a great many"}]}]
-        own = {"headword": "雨", "pos": "noun", "source": "zh.wiktionary", "senses": [{"definition": "水滴"}]}
-        whole = {"headword": "雨", "pos": "noun", "source": "zh.moe", "senses": [{"definition": "從雲層中降落的水滴。" * 12}]}
-        with mock.patch.object(glosslexicon, "senses", side_effect=lambda c, g, lemma, v: senses if lemma == "雨" else []), \
-                mock.patch.object(owndict, "entries", side_effect=lambda c, lemma, quoted: [own, whole] if lemma == "雨" else []), \
-                mock.patch.object(owndict, "whole_only", side_effect=lambda k: k == "zh.moe"), \
-                mock.patch.object(owndict, "credit", return_value={"name": "Ministry"}):
-            seen = {}
+        entry = {k: [{"headword": k, "pos": "noun", "source": "own", "senses": [{"definition": d} for d in ds]}] for k, ds in own.items()}
+        for k in whole:
+            entry.setdefault(k, []).append({"headword": k, "pos": "noun", "source": "whole", "senses": [{"definition": "從雲層中降落的水滴。" * 12}]})
+        for p in (mock.patch.object(glosslexicon, "senses", side_effect=lambda c, g, lemma, v: [
+                      {"equivalents": [{"text": x} for x in s]} for s in senses.get(lemma, ())]),
+                  mock.patch.object(owndict, "entries", side_effect=lambda c, lemma, quoted: entry.get(lemma, [])),
+                  mock.patch.object(owndict, "whole_only", side_effect=lambda k: k == "whole"),
+                  mock.patch.object(owndict, "credit", return_value={"name": "Ministry"})):
+            p.start()
+            self.addCleanup(p.stop)
+        seen, L = {}, glossreview.languages.get(code)
+        return lambda rid, words, fa: glossreview._dict_lines(code, "en", None, words, fa, L, seen, rid)
 
-            def line(rid, kept):
-                return glossreview._dict_lines("zh", "en", None, [{"lemma": "雨", "upos": "NOUN", "equivalent": kept}], "雨", L, seen, rid)
-            one, two = line("r1", "rain"), line("r7", "shower")
-            self.assertEqual(one["lines"], ["雨 (noun): kept: rain — senses: a fall of water, rain; a great many — "
-                                            "own dictionary: 雨 (noun): 水滴"])
-            self.assertEqual(two["lines"], ["雨 (noun): kept: shower — the rest at r1"], "what was kept is this passage's own")
-            self.assertEqual(one["whole"][0]["entry"]["senses"], ["從雲層中降落的水滴。" * 12])
-            self.assertEqual(two["whole"], [{"headword": "雨", "at": "r1"}], "whole once, never a piece of it")
-            del senses[1:], senses[0]["equivalents"][:1], own["senses"][:]
-            seen.clear()
-            self.assertEqual([line(r, "rain")["lines"] for r in ("r1", "r2")],
-                             [["雨 (noun): kept: rain — senses: rain"]] * 2, "a short one is said again")
+    def test_a_definition_stands_only_where_the_dictionary_of_the_pair_has_no_sense_and_once_a_folder(self):
+        line = self.said("zh", {"雨": [["rain"], ["a great many"]]}, {"雨": ["水滴"], "霏": ["雨雪盛貌"]}, whole=("雨", "霏"))
+        rain = {"lemma": "雨", "upos": "NOUN", "equivalent": "rain"}
+        for rid in ("r1", "r2"):
+            self.assertEqual(line(rid, [rain], "雨"), {"lines": ["雨 (noun): kept: rain — senses: rain; a great many"], "whole": []},
+                             "its senses each time, no definition, no entry of its own dictionary")
+        one, two = line("r3", [{"lemma": "霏"}], "霏"), line("r7", [{"lemma": "霏"}], "霏")
+        self.assertEqual(one["lines"], ["霏: own dictionary: 霏 (noun): 雨雪盛貌"])
+        self.assertEqual(one["whole"][0]["entry"]["senses"], ["從雲層中降落的水滴。" * 12], "whole")
+        self.assertEqual((two["lines"], two["whole"]), (["霏: own dictionary: at r3"], [{"headword": "霏", "at": "r3"}]),
+                         "or not at all: never a piece of it")
+
+    def test_two_passages_left_wrong_without_definitions_have_what_they_need(self):
+        """The test of 2026-12-28 (docs/glossing.md): of 164 passages these two stayed WRONG in the folder without
+        definitions.  به این در became "one way": its line said only where its words had been met ("the rest at r17"),
+        with definitions or without.  しなかったが became "tried, but": the negation stood in both folders."""
+        line = self.said("fa", {"به": [["to", "for"]], "این": [["this", "the"]], "در": [["in", "at"], ["on", "in"], ["by", "per"], ["door"]]},
+                         {"در": ["آنچه از چوب یا آهن سازند"]})
+        line("r17", [], "در را")
+        self.assertEqual(line("r43", [], "به این در")["lines"],
+                         ["به: senses: to, for", "این: senses: this, the", "در: senses: in, at; on, in; by, per; door"], "door, in its place")
+        line = self.said("ja", {"する": [["to do"]], "が": [["'s", "of"]]}, {"が": ["（逆接）しかし。けれども。"]})
+        self.assertEqual(line("r8", [{"lemma": "する", "equivalent": "to do"}, {"lemma": "が"}], "しなかったが、")["lines"],
+                         ["する: kept: to do — senses: to do", "が: senses: 's, of"])
+        L = glossreview.languages.get("ja")
+        now = glossreview._gloss_of({"vals": {"en": "did not do (subject)", "voc": "\\dw{する}{suru} to do (not, past)"}}, L)
+        self.assertIn("(not, past)", now["voc"], "the negation Parseh knows is given with the gloss")
+        import skills
+        sk = skills.build("parseh-review").files["SKILL.md"]
+        self.assertIn("What the chunk's own words say stays in its gloss: a negation or a tense", sk)
 
     def test_the_estimate_is_what_is_read_and_what_is_written(self):
         got = glossreview.select("book", self.d, share=1, level="odd")

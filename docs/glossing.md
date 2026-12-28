@@ -2259,11 +2259,36 @@ skill `parseh-review` in `lib/skills.py`).
   request*, beside *Open the folder*; *Remove this review folder* deletes it. `review/` is kept by an update, never
   synced, exported or shipped. What Parseh asked is kept beside it in `state.json`, outside the folder, with every
   change made.
-- **Nothing is said twice in a folder** (a0.8.8, `_line`): a word's senses and definitions stand where it is met first,
-  and later passages say `the rest at r4` (what Parseh kept, `kept`, is said each time); a neighbour that is a passage
-  itself is its id in `before`/`after`; `why` holds the reasons' names, and `REVIEW.md` says each in words once.
-  Measured 2026-12-28 on 58 passages of a Persian text written for it: 75,118 bytes before, 53,884 after. One reader on
-  each: 22 of Parseh's glosses were WRONG, after the reviews 0 with a folder made so and 1 without; usable 10 and 8.
+- **Nothing is said twice in a folder** (a0.8.8, `_line`): a neighbour that is a passage itself is its id in
+  `before`/`after`; `why` holds the reasons' names, and `REVIEW.md` says each in words once; an own-language definition
+  stands where its word is met first, `at r4` after. A word's senses are short and stand each time. On 58 passages of a
+  Persian text (2026-12-28) one reader read the folder made so and one the folder as before: 22 of Parseh's glosses were
+  WRONG; after the reviews 0 were, and 1 with the folder as before; usable 10 and 8.
+- **The language's own dictionary is left out where the pair's dictionary has senses** (a0.8.8, `_dict_lines`), an entry
+  of one marked `"derive": false` too; a word with no sense keeps its definition. It was half of a folder's bytes. The test
+  behind it, 2026-12-28: 164 passages, every one of three texts written for it (Persian and German as texts, Japanese as a
+  book), each folder made twice, with the definitions and without, before any result was seen. One reader a folder (Claude
+  Opus 5.6, low effort), at `all`. One judge a language, the same model, saw each passage's distinct glosses (Parseh's and
+  the readers') in a random order, not told whose each was, and said right, usable or wrong of each and ranked them.
+
+  | | passages | definitions | changed | better | same | WORSE | usable after | Parseh's WRONG | stayed WRONG |
+  |---|---|---|---|---|---|---|---|---|---|
+  | Persian | 58 | with | 44 | 39 | 5 | 0 | 10 | 22 | 0 |
+  | | | without | 45 | 41 | 4 | 0 | 6 | 22 | 1 |
+  | German | 46 | with | 33 | 31 | 2 | 0 | 3 | 23 | 0 |
+  | | | without | 32 | 31 | 1 | 0 | 2 | 23 | 0 |
+  | Japanese | 60 | with | 41 | 41 | 0 | 0 | 3 | 30 | 0 |
+  | | | without | 42 | 41 | 1 | 0 | 1 | 30 | 1 |
+
+  Reader against reader, without was ranked better on 19 passages, with on 8, neither on 137. One run each, so a small
+  difference is not told from chance; Chinese, whose own dictionary is given whole, was not in it. The passages' bytes fell
+  by 35 % (Persian), 54 % (German) and 46 % (Japanese).
+  The two that stayed WRONG: به این در ("at this door", of an idiom cut across chunks) became "one way", and しなかったが ("did not,
+  but") became "tried, but". Neither missed a definition. The first had only pointers to where its words stood, in both
+  folders: the senses now stand in every passage, 3 % more bytes. The second had its negation in both (`(not, past)` in
+  `voc`), and the reader gave it to the neighbour: the skill now says that a chunk's negation, tense and own word stay in
+  its gloss. One more reader on each new
+  folder answered "at this door" and "did not, but"; the other passages of those two runs were not judged.
 - **A dictionary marked `"derive": false`** (owndict.whole_only) goes into `quoted` whole, with its credit, or not
   at all; nothing of it is cut into a `dict` line. Met again, `quoted` names the passage that has it (`at`).
 - **The answer**: one JSON object a line, `{"id", "fa", "en"?, "tr"?, "voc"?, "kana"?, "class", "why"}` or `{"id",

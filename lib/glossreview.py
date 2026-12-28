@@ -666,7 +666,7 @@ def _gloss_of(ch, L):
 def _line(surface, us, recs, c, code, gloss, variety, rid, dicts=None, ids=None):
     """One chunk asked, as the folder's line holds it (the keys are the skill's: references in SKILL.md).  NOTHING IS
     SAID TWICE in a folder: a reason is its key, REVIEW.md has its words (_signs_said); a neighbour asked too is its id
-    (`ids`: {addr: id}); a word looked up for a line before is pointed at there (`dicts`, _dict_lines)."""
+    (`ids`: {addr: id}); a definition given in a line before is pointed at there (`dicts`, _dict_lines)."""
     L = languages.get_or_default(code)
     u, ch, doubt = c["unit"], c["chunk"], c["doubt"]
     chs = u["chunks"]
@@ -761,10 +761,12 @@ def _dict_lines(code, gloss, variety, words, fa, L, seen=None, rid=""):
             pass
         if others:
             bits.append("senses: " + "; ".join(dict.fromkeys(others)))
+        # THE LANGUAGE'S OWN DICTIONARY only for a word the bilingual one gives no sense of (a0.8.8): half of a folder's
+        # weight, and the reviews made without it were not worse for it (docs/glossing.md has the numbers)
         own = []
         try:
             import owndict
-            for e in once("own", lemma, lambda: owndict.entries(code, lemma, quoted=True)[:OWN_MOST]):
+            for e in () if others else once("own", lemma, lambda: owndict.entries(code, lemma, quoted=True)[:OWN_MOST]):
                 if owndict.whole_only(e.get("source") or ""):
                     cr = owndict.credit(e.get("source") or "")
                     if cr and rid and seen.setdefault(("quoted", lemma), rid) != rid:
@@ -785,10 +787,9 @@ def _dict_lines(code, gloss, variety, words, fa, L, seen=None, rid=""):
             pass
         if own:
             bits.append("own dictionary: " + " / ".join(own))
-        # what is said of a word but `kept` is the word's alone, whatever the passage
-        rest = bits[1:] if eq or sense else bits
-        if len(" — ".join(rest)) > len("the rest at r400") and rid and seen.setdefault(("said", lemma), rid) != rid:
-            bits[len(bits) - len(rest):] = ["the rest at %s" % seen[("said", lemma)]]
+            # long, and the word's alone whatever the passage: once a folder.  The senses are short, and stand each time
+            if rid and seen.setdefault(("said", lemma), rid) != rid:
+                bits[-1] = "own dictionary: at %s" % seen[("said", lemma)]
         if bits:
             out.append("%s%s: %s" % (lemma, " (%s)" % upos.lower() if upos else "", " — ".join(bits)))
     return {"lines": out, "whole": whole}

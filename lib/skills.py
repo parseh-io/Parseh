@@ -1114,9 +1114,8 @@ def _build_review():
         "this chunk, with its strength (0 to 1), `\"not recorded\"` where Parseh kept none; `took`: whose share "
         "Parseh used.",
         "- `dict`: what the dictionaries say of the chunk's words (`kept:` what Parseh chose; `senses:` other "
-        "meanings; `own dictionary:` the language's own dictionary, in that language). A word met "
-        "before says `the rest at r4`: its senses and definitions stand in that passage's `dict`. Look there when the "
-        "choice turns on them.",
+        "meanings; `own dictionary:` the language's own dictionary, in that language, only for a word with no "
+        "`senses:`; `at r4` where that passage has it already).",
         "- `quoted`: dictionary entries given whole, each with its `credit` (`at` names the passage where one was given "
         "already). Read them; never copy, cut, reword or "
         "translate them into your answer: they may be used only whole and credited.",
@@ -1130,6 +1129,9 @@ def _build_review():
         "- Plain, short, in the order that reads naturally in the language of the meanings; no notes, no "
         "brackets of your own, no end stop (Parseh adds the sentence's).",
         "- Close to its words is not word by word: an idiom has the meaning it has here.",
+        "- What the chunk's own words say stays in its gloss: a negation or a tense (`voc` shows them, `(not, past)`), "
+        "the word it carries of an idiom cut across chunks. Do not leave it to a neighbour, even where the translation "
+        "says it there.",
         "- `tr` and `voc`: change them only when they are wrong, at every level, and then in exactly the notation `now` and the "
         "neighbours use (Parseh checks it, and refuses another).",
         "",

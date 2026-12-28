@@ -123,6 +123,11 @@ there are. A book or a video that Parseh glossed before a0.8.8 may hold glosses 
 check: it did not keep its own line of them, so it cannot tell whether you changed them.
 They are left out and counted, and a tick includes them if you changed none by hand.
 
+For each passage the assistant is given its sentence, Parseh's gloss and why Parseh was
+unsure of it, the machine translations where there are any, and the meanings your
+dictionaries have in the language of the glosses; it is not given the definitions of the
+language's own dictionary, except for a word that has no such meaning.
+
 A folder holds at most 400 passages. Where there are more, the page says so, and offers the
 next ones once you have taken the answers in.
 
