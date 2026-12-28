@@ -48,10 +48,12 @@ for await (const f of Deno.readDir('tests/fixtures/videos/persian/fA6bK2mQ8sT'))
   for (const g of ann.segments || []) for (const c of g.chunks || []) c.voc = '';
   await Deno.writeTextFile(`${VSRC}/annotations.json`, JSON.stringify(ann));
 }
-const b = await helper('the tree built', PY, ['tests/glossjob_harness.py', 'build', TMP, '--video', VSRC]);
-const MADE = JSON.parse(b.out.trim().split('\n').pop());
+// two trees, the computer's and the app's: each server its own choices, so that the two can be driven together
+const TREES = [TMP + '/computer', TMP + '/app'];
+const [MADE, MADE_APP] = await Promise.all(TREES.map(async t =>
+  JSON.parse((await helper('the tree built', PY, ['tests/glossjob_harness.py', 'build', t, '--video', VSRC])).out.trim().split('\n').pop())));
 const serve = async app => {
-  const S = await startServer({harness: 'tests/glossjob_harness.py', args: ['serve', TMP, '{port}', '--data', DATA, '--dict-only', ...(app ? ['--app'] : [])],
+  const S = await startServer({harness: 'tests/glossjob_harness.py', args: ['serve', TREES[+app], '{port}', '--data', DATA, '--dict-only', ...(app ? ['--app'] : [])],
                                stdout: 'null'});
   return {B: S.base, stop: () => S.stop()};
 };
@@ -208,7 +210,8 @@ try {
     }
 
     // ================ b) THE DICTIONARY DOOR, 1280 and the app at 390
-    for (const [w, app] of [[1280, false], [390, true]]) {
+    // the computer's server and the app's are two, each with its own choices: their passes go on together
+    await Promise.all([[1280, false], [390, true]].map(async ([w, app]) => {
       const B = app ? A.B : S.B, cookie = app ? COOKIE : '';
       for (const lang of ['fa', 'fr']) {
         const D = DOOR[lang];
@@ -267,7 +270,7 @@ try {
       await p.waitForFunction(() => !/Looking for/.test(document.getElementById('dd-root').textContent), null, {timeout: 60000}).catch(() => {});
       ok(await p.locator('.lkb').count() === 0, `door en ${w} ${t}: English, no new lookup to compare: no control`);
       await p.context().close();
-    }
+    }));
   }
 
   // ================ c) THE WORD PANELS: a book's and a video's, 1280 and the app at 390, under each of the three states
@@ -349,7 +352,8 @@ try {
     return p;
   };
   for (const t of ['light', 'dark']) {
-    for (const [w, app] of [[1280, false], [390, true]]) {
+    // the computer's server and the app's are two, each with its own choices: their passes go on together
+    await Promise.all([[1280, false], [390, true]].map(async ([w, app]) => {
       const B = app ? A.B : S.B, cookie = app ? COOKIE : '', where = `${app ? 'app' : 'computer'} ${w} ${t}`;
       for (const state of ['established', 'new', 'both']) {
         await choose(B, 'fa', state, cookie);
@@ -361,7 +365,7 @@ try {
         }
       }
       await choose(B, 'fa', 'established', cookie);
-    }
+    }));
   }
   // the app's edit sheet: ✎, the chunk's sheet, More…, Look it up… -- the computer's lookup in a sheet, its answer
   // drawn by the same code under the same rule (lib/appmedia.js)
@@ -418,9 +422,11 @@ try {
     // second segment's first phrase, the book's chunk the search found answered otherwise (the player reads its
     // annotations as it is served)
     if (P.text) {
-      const f = `${MADE.video_dir}/annotations.json`, ann = JSON.parse(await Deno.readTextFile(f));
-      Object.assign(ann.segments[1].chunks[0], {fa: P.text, tr: '', en: '', voc: ''});
-      await Deno.writeTextFile(f, JSON.stringify(ann));
+      for (const made of [MADE, MADE_APP]) {
+        const f = `${made.video_dir}/annotations.json`, ann = JSON.parse(await Deno.readTextFile(f));
+        Object.assign(ann.segments[1].chunks[0], {fa: P.text, tr: '', en: '', voc: ''});
+        await Deno.writeTextFile(f, JSON.stringify(ann));
+      }
     }
     await choose(S.B, 'fa', 'established', '');
     const open = async (w, t, app, at) => {
@@ -460,7 +466,8 @@ try {
     console.log(`the video's data: ${V.asked} phrases asked; differ ${V.differ}, agree ${V.agree}`);
     ok(!!V.agree && !!V.differ, 'the video: a phrase whose two lookups differ and one where they agree, found by a search');
     for (const t of ['light', 'dark']) {
-      for (const [w, app] of [[1280, false], [390, true]]) {
+      // the computer's server and the app's are two, each with its own choices: their passes go on together
+      await Promise.all([[1280, false], [390, true]].map(async ([w, app]) => {
         const B = app ? A.B : S.B, cookie = app ? COOKIE : '', where = `${app ? 'app' : 'computer'} ${w} ${t}`;
         for (const state of ['established', 'new', 'both']) {
           await choose(B, 'fa', state, cookie);
@@ -472,7 +479,7 @@ try {
           }
         }
         await choose(B, 'fa', 'established', cookie);
-      }
+      }));
     }
   }
   ok(!errors.length, 'no page errors' + (errors.length ? ': ' + errors.join(' | ') : ''));
