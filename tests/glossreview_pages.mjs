@@ -186,6 +186,35 @@ try {
   await takeBack(page, 'book');
   const tex = await Deno.readTextFile(made.book_dir + '/ch1.tex');
   assert(!tex.includes('REVIEWED'), 'book: the chapter file holds the old gloss again');
+  // GLOSSED BEFORE PARSEH KEPT ITS LINE: left out, said, and included by a tick alone
+  const gj = made.book_dir + '/glossing.json', rec = JSON.parse(await Deno.readTextFile(gj)), was = JSON.stringify(rec);
+  const held = Object.values(rec.chunks).filter(r => 'en' in r); held.forEach(r => { delete r.en; });
+  await Deno.writeTextFile(gj, JSON.stringify(rec));
+  await page.reload(); await page.click('#rgn'); await page.click('#rgreview');
+  await page.waitForSelector('#pr-older');
+  const whole = () => page.evaluate(() => [document.querySelector('.pr-level[data-pr-level=all] .pr-count').textContent, document.querySelector('#pr-older').checked]);
+  const out = await whole();
+  assert(/^none/.test(out[0]) && !out[1] && (await page.textContent('[data-pr-older]')).startsWith(held.length + ' glosses here were written before Parseh kept its own line'),
+         'book: the glosses with no line of Parseh\'s are left out, and said: ' + out.join(' | '));
+  await page.click('label[for=pr-older]');
+  await page.waitForFunction(n => document.querySelector('.pr-level[data-pr-level=all] .pr-count').textContent.startsWith(n + ' passages'), held.length);
+  assert((await whole())[1], 'book: ticked, they are counted, and the tick stays');
+  await Deno.writeTextFile(gj, was);
+  // THE CEILING OF A FOLDER, AND WHOSE THE REST ARE: a big book's numbers put in the answer
+  await page.route('**/__review/state', async r => { const x = await (await r.fetch()).json();
+    x.older = 0; x.glossed = 1300; x.wrote = 1250; x.corrected = 14; x.asked_at = 'all';
+    Object.assign(x.levels[2], {chunks: 400, of: 1240, kept: 10, tokens: 51234}); return r.fulfill({json: x}); });
+  await page.reload(); await page.click('#rgn'); await page.click('#rgreview');
+  await page.waitForSelector('[data-pr-whose]');
+  const big = await page.evaluate(() => [document.querySelector('.pr-level[data-pr-level=all] input').checked,
+    document.querySelector('.pr-level[data-pr-level=all] .pr-count').textContent, document.querySelector('[data-pr-whose]').textContent,
+    document.querySelector('.pr-box p[role=status]').textContent]);
+  assert(big[0] && big[1] === '400 of 1,240 passages now, about 51,234 tokens; the next 400 once these answers are taken in; 10 more found right already',
+         'book: the level asked last goes on, 400 a folder, said: ' + big[1]);
+  assert(big[2] === '1,250 are Parseh’s own as they stand. 14 were corrected by an assistant already and are not sent again; ' +
+         'Take back returns one to Parseh’s line. 36 were written or changed by you or by an assistant, and are never sent.', 'book: the glosses add up: ' + big[2]);
+  assert(/ A folder holds 400: take these answers in, and the next 400 are offered here\.$/.test(big[3]), 'book: and under it: ' + big[3]);
+  await page.unroute('**/__review/state');
 
   console.log('b) the player');
   page = await newPage();

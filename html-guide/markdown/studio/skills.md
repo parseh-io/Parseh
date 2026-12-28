@@ -107,15 +107,24 @@ an AI assistant that works in a folder (Claude Code, Cowork or another) can read
 glosses and correct them. You choose how much it reads:
 
 - **Only what Parseh doubted.** The glosses marked with dots. The assistant corrects
-  one only where it is wrong. This costs the fewest tokens.
+  one only where it is wrong. This costs the fewest tokens. It sends fewer than the
+  review did before a0.8.8, which also sent some glosses the page does not mark: those
+  are in the next choice now.
 - **Also what looks odd.** Those, and the ones with a smaller sign of trouble: the two
   translators disagreed, an expression was cut in two, the meaning was put together from
   single words. The assistant corrects what is wrong, and also improves a gloss that
-  gives the meaning but is clumsy, too literal or a near word.
+  gives the meaning but is clumsy, too literal or a near word. A sign that is on more
+  than half of a text's glosses tells nothing apart there, so it is not counted.
 - **Everything.** Every gloss Parseh wrote here. The assistant reads each one and makes
   it right. This costs the most, and is best done on a part.
 
-A gloss you or an assistant wrote or changed is never sent.
+A gloss you or an assistant wrote or changed is never sent, and the page says how many
+there are. A book or a video that Parseh glossed before a0.8.8 may hold glosses it cannot
+check: it did not keep its own line of them, so it cannot tell whether you changed them.
+They are left out and counted, and a tick includes them if you changed none by hand.
+
+A folder holds at most 400 passages. Where there are more, the page says so, and offers the
+next ones once you have taken the answers in.
 
 1. Open the stretch sheet of a book (**gloss a stretch**) or the video's panel, a text,
    or a dictionary entry's page, and press **Have an AI assistant review the

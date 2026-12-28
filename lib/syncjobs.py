@@ -1384,10 +1384,12 @@ def _run_review(rec, say):
                 out["outputs"] = _built_files(where, "html")
             return out
         say("Preparing the folder…")
-        if not glossreview.select(surface, where, a.get("share"), a.get("count"), part, a.get("level"))["glossed"]:
+        if not glossreview.select(surface, where, a.get("share"), a.get("count"), part, a.get("level"),
+                                  a.get("older") is True)["glossed"]:
             raise JobFailed("the glosses of this %s have not reached %s yet: sync the two, then ask again"
                             % (glossreview.NOUN[surface], syncid.name()))
-        got = glossreview.prepare(surface, where, a.get("share"), a.get("count"), False, part, a.get("level"))
+        got = glossreview.prepare(surface, where, a.get("share"), a.get("count"), False, part, a.get("level"),
+                                  a.get("older") is True)
         got["request"] = glossreview.state(surface, where)["request"]
         return {"result": {k: got.get(k) for k in ("folder", "request", "chunks", "tokens", "part", "level", "level_name")}}
     except JobFailed:

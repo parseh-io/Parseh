@@ -377,7 +377,7 @@ class Levels(Book):
         path = os.path.join(self.d, glossjob.RECORD)
         doc = json.load(open(path, encoding="utf-8"))
         for (u, c), ev in zip(self.chunks[6:9], ({"weak": True}, {"en": {"from": "composed"}}, {})):
-            rec = D.record(c)
+            rec = dict(D.record(c), en=c["vals"]["en"])
             rec["evidence"] = dict(rec["evidence"], **ev)
             doc["chunks"]["%s#%s" % (u["key"], c["j"])] = rec
         with open(path, "w", encoding="utf-8") as f:
@@ -386,6 +386,66 @@ class Levels(Book):
         self.assertEqual([f in self.fas("odd") for f in fas], [True, True, False])
         self.assertEqual([f in self.fas("all") for f in fas], [True, True, True])
         self.assertEqual([f in self.fas("doubted") for f in fas], [False, False, False])
+
+    def write(self, recs):
+        with open(os.path.join(self.d, glossjob.RECORD), "w", encoding="utf-8") as f:
+            json.dump({"v": 1, "chapters": {}, "chunks": {"%s#%s" % (u["key"], c["j"]): r for (u, c), r in
+                                                          zip(self.chunks, recs)}}, f, ensure_ascii=False)
+
+    def test_a_sign_on_most_of_the_text_brings_nothing_in_by_itself_and_a_review_does_not_bring_it_back(self):
+        """12 glosses: "composed" on 8 (more than half), "little" on 3 of the others and on one of the 8."""
+        recs = []
+        for k, (_u, c) in enumerate(self.chunks[:12]):
+            r = dict(D.record(c), en=c["vals"]["en"])
+            r["evidence"] = dict(r["evidence"], en={"from": "composed" if k < 8 else "span"}, **({"weak": True} if k in (0, 8, 9, 10) else {}))
+            recs.append(r)
+        self.write(recs)
+        ch = [c["fa"] for _u, c in self.chunks[:12]]
+        self.assertEqual(set(self.fas("odd")), {ch[0], ch[8], ch[9], ch[10]})
+        self.assertEqual(self.fas("all"), ch)
+        got = glossreview.select("book", self.d, share=1, level="odd")["chunks"]
+        self.assertIn("composed", [k for k, _w in next(c for c in got if c["chunk"]["fa"] == ch[0])["why"]], "still said")
+        made = glossreview.prepare("book", self.d, share=1, level="all")
+        asked = [json.loads(l) for l in open(os.path.join(made["folder"], "chunks.jsonl"), encoding="utf-8")]
+        answers(self.S, [{"id": a["id"], "fa": a["fa"], "en": "made better"} for a in asked[1:7]])      # six of the eight
+        self.assertEqual(len(glossreview.take("book", self.d)["changed"]), 6)
+        self.assertEqual(set(self.fas("odd")), {ch[0], ch[8], ch[9], ch[10]}, "2 composed of 6 left: still common here")
+
+    def test_a_gloss_whose_line_was_not_kept_is_left_out_said_and_included_only_when_asked(self):
+        """Glossed before a0.8.8: nobody can tell an edited one, so the person says."""
+        self.write([D.record(c) if k < 4 else dict(D.record(c), en=c["vals"]["en"]) for k, (_u, c) in enumerate(self.chunks[:6])]
+                   + [dict(D.record(self.chunks[6][1]), en="what Parseh wrote before a person changed it")])
+        ch = [c["fa"] for _u, c in self.chunks[:6]]
+        got = glossreview.offer("book", self.d)
+        self.assertEqual((got["older"], got["older_in"], got["wrote"], got["levels"][2]["chunks"]), (4, False, 2, 2))
+        self.assertEqual(self.fas("all"), ch[4:])
+        got = glossreview.offer("book", self.d, older=True)
+        self.assertEqual((got["older"], got["older_in"], got["wrote"], got["levels"][2]["chunks"]), (4, True, 6, 6),
+                         "the edited one stays out")
+        made = glossreview.prepare("book", self.d, level="all", older=True)
+        self.assertEqual(made["chunks"], 6)
+        asked = [json.loads(l) for l in open(os.path.join(made["folder"], "chunks.jsonl"), encoding="utf-8")]
+        answers(self.S, [{"id": asked[0]["id"], "fa": ch[0], "en": "made better"}] + [{"id": a["id"], "keep": True} for a in asked[1:]])
+        self.assertEqual(len(glossreview.take("book", self.d)["changed"]), 1)
+        got = glossreview.offer("book", self.d)
+        self.assertEqual((got["older"], got["corrected"], got["wrote"], got["levels"][2]["kept"], got["levels"][2]["of"]),
+                         (0, 1, 5, 5, 0), "read now, each has its line")
+        self.assertEqual(got["glossed"] - got["wrote"] - got["corrected"] - got["older"],
+                         sum(1 for _u, c in self.chunks if c["fa"] not in ch), "the rest is nobody Parseh knows")
+
+    def test_a_folder_s_ceiling_offers_the_rest_at_the_same_level(self):
+        with mock.patch.object(glossreview, "COUNT_MOST", 4):
+            seen = []
+            for left in (6, 2):
+                one = glossreview.offer("book", self.d, share=1, level="all")
+                self.assertEqual((one["most"], one["levels"][2]["of"], one["levels"][2]["chunks"]), (4, left, min(4, left)))
+                made = glossreview.prepare("book", self.d, share=1, level="all")
+                asked = [json.loads(l) for l in open(os.path.join(made["folder"], "chunks.jsonl"), encoding="utf-8")]
+                seen += [a["fa"] for a in asked]
+                answers(self.S, [{"id": a["id"], "keep": True} for a in asked])
+                glossreview.take("book", self.d)
+                self.assertEqual(glossreview.state("book", self.d)["asked_at"], "all")
+            self.assertEqual(seen, [c["fa"] for _u, c in self.chunks[:6]])
 
     def test_the_offer_counts_every_level(self):
         got = glossreview.offer("book", self.d, share=1)
@@ -547,7 +607,10 @@ class Text(_Store):
                         {"fa": "dorme.", "en": "sleeps", "evidence": {"weak": False, "words": [], "en": {"from": "span"}}}]}
         chs = texts._record_of(g, {"dictionary"}, "x", "")["chunks"]
         self.assertEqual(chs[0]["signs"], {"weak": True, "from": "composed"})
-        self.assertNotIn("signs", chs[1])
+        self.assertEqual(chs[1]["signs"], {}, "none, and said: a chunk without the key was glossed before a0.8.8")
+
+    def test_a_text_glossed_before_the_signs_were_kept_is_counted(self):
+        self.assertEqual(glossreview.offer("text", self.where)["signless"], 4)
 
 
 class Entry(_Store):

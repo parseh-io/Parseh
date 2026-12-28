@@ -36,10 +36,10 @@ class LineSaid(unittest.TestCase):
         _ctx, units = glossland._units("book", self.d, first, last)
         self.chunks = [(u, c) for u in units for c in u["chunks"] if c["fa"].strip() and c["vals"]["en"].strip()]
 
-    def write(self, doubts):
+    def write(self, doubts, line=False):
         doc = {"v": 1, "chapters": {}, "chunks": {}}
         for (u, c), d in zip(self.chunks, doubts):
-            doc["chunks"]["%s#%s" % (u["key"], c["j"])] = D.record(c, d)
+            doc["chunks"]["%s#%s" % (u["key"], c["j"])] = dict(D.record(c, d), **({"en": c["vals"]["en"]} if line else {}))
         with open(os.path.join(self.d, glossjob.RECORD), "w", encoding="utf-8") as f:
             json.dump(doc, f, ensure_ascii=False)
 
@@ -48,7 +48,7 @@ class LineSaid(unittest.TestCase):
 
     def test_glossed_on_the_old_line_says_nothing_was_recorded(self):
         # the old line: no doubt at all, or the division's "fell back" (which the review never reads)
-        self.write([None, D.doubt(joint="fell back"), None])
+        self.write([None, D.doubt(joint="fell back"), None], line=True)
         with self.rows(True):
             got = glossreview.line_said("book", self.d)
             sel = glossreview.select("book", self.d, count=10)
@@ -59,7 +59,7 @@ class LineSaid(unittest.TestCase):
         # a video an AI assistant glossed was told its meanings came from the dictionaries alone (the Android app, 12-27)
         with self.rows(True):
             self.assertEqual(glossreview.line_said("book", self.d)["own"], 0, "no record at all")
-            self.write([None, None])
+            self.write([None, None], line=True)
             u, c = self.chunks[0]
             path = os.path.join(self.d, glossjob.RECORD)
             doc = json.load(open(path, encoding="utf-8"))
@@ -68,7 +68,7 @@ class LineSaid(unittest.TestCase):
                 json.dump(doc, f)
             self.assertEqual(glossreview.line_said("book", self.d)["own"], 1)
         with open(os.path.join(ROOT, "lib", "glossreview.js"), encoding="utf-8") as f:
-            self.assertIn("if (!st.own) {", f.read())
+            self.assertIn("if (!st.own && !st.older) {", f.read())
 
     def test_a_pair_kept_on_the_old_line_by_measure(self):
         self.write([None, None])

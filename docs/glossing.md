@@ -2211,14 +2211,39 @@ skill `parseh-review` in `lib/skills.py`).
   chunks (`links`), the line from the dictionary alone (`spoke: own`), a meaning from the written entries
   (`written_sense`). The others are read from what the engine kept of the chunk whether or not a doubt was recorded
   (`signs`): the line put together from its words, a fallback, little evidence, a guess, words left between two chunks.
-  So a text glossed from the dictionaries alone, which records no doubt, still has an `odd` level. Whether a sign means
-  a poor gloss was not measured sign by sign.
+  So a text glossed from the dictionaries alone, which records no doubt, still has an `odd` level. A text or an entry
+  glossed before a0.8.8 lacks two of them (`signless`): the dialog says so beside the count.
+- **A sign on most of a text separates nothing in it.** Which one that is depends on how the text was glossed, so it is
+  counted in each text (`_common`): a smaller sign on more than half of its glosses (`SIGN_MOST`; from `SIGN_LEAST`, ten,
+  on) brings none in by itself and weighs nothing in the ranking. The gloss is left to `all`; where another sign brings
+  it in, the common one is still said. Reviewed glosses are counted too (a changed one's signs stay in its mark), so a
+  review brings no sign back. Measured 2026-12-28 on seven short texts written for it, share of the glosses with
+  each sign (none of these is a rate of errors):
+
+  | sign | de-en | ca-en | ja-en | zh-en | tr-en | en-ca | fa-en |
+  |---|---|---|---|---|---|---|---|
+  | translators | none | none | none | none | two | one | two |
+  | glosses | 29 | 11 | 37 | 32 | 20 | 28 | 36 |
+  | put together word by word | 41 % | 54 % | 72 % | 59 % | 0 | 3 % | 0 |
+  | the translations differ | 0 | 0 | 0 | 0 | 60 % | 0 | 58 % |
+  | little evidence | 10 % | 27 % | 48 % | 31 % | 25 % | 25 % | 16 % |
+  | cut across chunks | 0 | 0 | 0 | 0 | 0 | 35 % | 0 |
+  | only guessed | 0 | 0 | 0 | 0 | 0 | 0 | 5 % |
+  | a word left out or said twice | 0 | 0 | 0 | 0 | 0 | 0 | 5 % |
+  | sent at `doubted` / `odd` / `all` | 0/14/29 | 0/3/11 | 0/18/37 | 0/10/32 | 6/9/20 | 12/20/28 | 8/13/36 |
+
+  The Catalan text also had "the translation's words did not fit it" on 54 %, unmarked for that pair. The line from the
+  dictionary alone, the written entries and "could not be divided" fired in none of the seven.
 - **What is never offered**: a gloss a person or an assistant wrote or edited (`_own`), one a review changed, one whose
-  record no longer belongs to it, one glossed before records were kept. The dialog says how many of the glosses here are
-  Parseh's own when that is not all of them.
+  record no longer belongs to it, one glossed before records were kept. The dialog says each number, so that they add up
+  to the glosses here (`offer`).
+- **Parseh's line not kept** (`_lineless`). Until a0.8.8 the record of a book's or a video's chunk kept Parseh's line only
+  beside a doubt. Without it nobody can tell a gloss a person edited, so these are left out of every level, their number
+  is said, and a tick includes them (`older`): the person says they changed none by hand.
 - **The budget** of `doubted` and `odd`: all of them (the default), a share of the glossed chunks, or a count, ranked by
   `WEIGHT` and then the weakest share. `all` has none: a part is how it is made smaller, and above `LARGE` tokens the
-  dialog proposes one. A folder holds at most `COUNT_MOST` passages; the rest go in another, once these are taken in.
+  dialog proposes one. A folder holds at most `COUNT_MOST` passages, which is said beside the level's whole number;
+  once its answers are taken in, the same level is ticked and offers the rest.
 - **The stored doubt keeps the review's evidence** (additive, dv stays 1): `share.cands` {translator: {text,
   strength}}, each translator's share of the chunk, on a chunk with a doubt only, and `tl` {translator: the
   sentence's translation}, once per sentence, on its first chunk; Parseh's own line (`en`) is kept with every record,
@@ -2260,8 +2285,8 @@ skill `parseh-review` in `lib/skills.py`).
 - **Take back**: a change is written back as it was and its record restored (its doubt is marked again), refused
   when the gloss was edited since.
 - **The doors**: `<reader>/__review/<what>`, `/youtube/api/review/<what>` `{video}`, `/texts/api/review/<what>`
-  `{folder, id}`, with `what` = `state` (`share` or `count`, `level`: `levels`, each with its passages and about how many tokens), `prepare`
-  (`level`),
+  `{folder, id}`, with `what` = `state` (`share` or `count`, `level`, `older`: `levels`, each with its passages and about how many tokens), `prepare`
+  (`level`, `older`),
   `open`, `take`, `remove`, `back` `{n}`. A device, the app or another device's browser let in on
   this computer, has `state`, `prepare` and `take` alone (`serve.py` `REVIEW_FROM_A_DEVICE`), and its `prepare` never
   replaces answers not taken in; for a browser, `state` names the computer the folder is on (`on`), and by it the dialog

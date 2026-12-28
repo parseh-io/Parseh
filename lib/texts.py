@@ -520,8 +520,7 @@ def _record_of(glossed, use, line, sources_):
             en = ev.get("en") if isinstance(ev.get("en"), dict) else {}
             signs = dict({"weak": True} if ev.get("weak") else {},
                          **({"from": en["from"]} if en.get("from") in ("composed", "part") else {}))
-            if signs:
-                d["signs"] = signs
+            d["signs"] = signs              # {} says there is none: a chunk without the key was glossed before a0.8.8
         chunks.append(d)
     return {"chunks": chunks, "by": "parseh", "made": {"levels": sorted(use), "line": line, "sources": sources_}}
 

@@ -85,8 +85,8 @@ DESCRIPTIONS = {
                        "file. Use when a message begins 'Parseh request · parseh-markdown'.",
     "parseh-book": "Makes a reading edition in place from its original text, by Parseh's method. Use when a "
                    "message begins 'Parseh request · parseh-book'.",
-    "parseh-review": "Reviews glosses Parseh wrote, in a folder it prepared, and corrects them as far as the "
-                     "request's level asks. Use when a folder's REVIEW.md begins 'Parseh request · parseh-review'.",
+    "parseh-review": "An AI assistant's review of the glosses Parseh wrote, in a folder it prepared, correcting them "
+                     "as far as the request's level asks. Use when a folder's REVIEW.md begins 'Parseh request · parseh-review'.",
 }
 WHAT_IT_DOES = {
     "parseh-gloss": "Glosses chunks in Parseh's JSON: a stretch of a book or of a video, or a whole video from its "
@@ -95,7 +95,7 @@ WHAT_IT_DOES = {
                        "of this computer, with only the features you tick.",
     "parseh-book": "Makes a book in place from its original text: the method, step by step, for an agent that works "
                    "in the book's folder.",
-    "parseh-review": "Reviews the glosses Parseh wrote itself, in a folder Parseh prepares for an agent, at the level "
+    "parseh-review": "Has an AI assistant review the glosses Parseh wrote itself, in a folder Parseh prepares, at the level "
                      "you choose: only the doubtful ones, also the odd ones, or every one. Books, videos, short texts "
                      "and dictionary entries.",
 }
