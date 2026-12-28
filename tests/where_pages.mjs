@@ -24,9 +24,12 @@ Deno.chdir(await Deno.realPath(new URL('..', import.meta.url)));
 const PY = Deno.env.get('PARSEH_PYTHON') || 'python3';
 const SHOTS = Deno.env.get('SHOTS') || '';
 const PARTS = ['dictionary', 'analyzer', 'corpus', 'translator', 'sentence'];
-// the toolbox's wait, 15 s unless the place says otherwise; when it does not come, what the page says goes with the red
+// the toolbox's wait, 15 s unless the place says otherwise; when it does not come, what the page says goes with the red.
+// The times are a quiet machine's; two servers and a browser beside three other suites, their files on a disk, took
+// four times as long (12-28: 60 s were not enough for an alignment that takes 5)
+const SLOW = 4;
 const pageSays = async () => await line() + ' | ' + flat(await page.locator('.pj-panel').innerText().catch(() => ''));
-const seen = (fn, what, opts) => until(fn, what, {ms: 15000, show: pageSays, ...opts});
+const seen = (fn, what, {ms = 15000, ...opts} = {}) => until(fn, what, {show: pageSays, ...opts, ms: ms * SLOW});
 const FAKE = {deadline: 60, caps_ttl: 1, timeout: 3, gloss: 0.15};
 
 async function py(...args) {
@@ -87,7 +90,7 @@ async function pair(shelf) {
   switches(box, {accept: true});
   browser = await chromium.launch({executablePath: Deno.env.get('CHROME_BIN')});
   page = await browser.newPage({viewport: {width: 1280, height: 860}});
-  page.setDefaultTimeout(12000);
+  page.setDefaultTimeout(12000 * SLOW);
   page.on('pageerror', e => errors.push(String(e)));
   page.on('requestfailed', r => { if (!/ERR_ABORTED/.test((r.failure() || {}).errorText || '')) errors.push('failed ' + r.url()); });      // aborted: a view replaced while it came
   page.on('response', r => { if (r.status() >= 400 && r.status() !== 409 && !/(timings|waveform)\.json$/.test(r.url())) errors.push(r.status() + ' ' + r.url()); });
@@ -140,7 +143,7 @@ async function dictionaryPart() {
   await page.locator('[data-dd-gloss]').click();
   await seen(async () => /Waiting for Linux box/.test(await look()), 'sent to a computer that is silent: it waits for that one', {ms: 25000});
   const take = page.locator('.pj-panel button', {hasText: 'Choose again'});
-  await take.waitFor({timeout: 30000});
+  await take.waitFor({timeout: 30000 * SLOW});
   console.log('  silent:', await look(), '|', flat(await page.locator('.pj-panel').innerText()));
   check(!/this computer/.test(await look()), 'and never moved to this one');
   const WAITS = /waiting for Linux box since \d\d:\d\d: it does not answer/i;
@@ -162,7 +165,7 @@ async function dictionaryPart() {
   await seen(async () => /Taken back/.test(await look()), 'and the job is taken back, which the first page says');
   await other.close();
   await page.locator('[data-dd-gloss]').click();       // sent once more, and taken back on its own page
-  await take.waitFor({timeout: 30000});
+  await take.waitFor({timeout: 30000 * SLOW});
   await shoot(page, 'dictionary-silent');
   await take.click();
   await seen(async () => /Taken back/.test(await look()), 'taken back by the person');
@@ -333,7 +336,7 @@ async function addPart() {
   await page.fill('#title_latin', 'Ketab-e azmun');
   await page.fill('#chtext', 'من کتاب را خواندم. او به خانه رفت.\n\nهوا سرد بود. ما چای نوشیدیم.');
   await page.click('#mkown');
-  await page.waitForURL(/\/reader\/(#parseh-gloss)?$/, {timeout: 60000});
+  await page.waitForURL(/\/reader\/(#parseh-gloss)?$/, {timeout: 60000 * SLOW});
   await seen(async () => /on Linux box/.test(await line()), 'the new book, glossed there: ' + await line(), {ms: 40000});
 
   await page.goto(mac.base + '/youtube/add/?src=yt');
@@ -348,7 +351,7 @@ async function addPart() {
     const el = document.getElementById(i); el.value = v; el.dispatchEvent(new Event('input', {bubbles: true})); } });
   await page.fill('#transcript', '0:01\nسلام دنیا\n0:05\nخداحافظ دوست من\n0:09\nمن کتاب را خواندم\n');
   await page.click('#empty');
-  await page.waitForURL(/\/youtube\/v\/[^/]+\//, {timeout: 60000});
+  await page.waitForURL(/\/youtube\/v\/[^/]+\//, {timeout: 60000 * SLOW});
   await seen(async () => /on Linux box/.test(await line()), 'the new video, glossed there: ' + await line(), {ms: 40000});
 }
 
@@ -487,7 +490,7 @@ async function formsPart() {
   const ctx = await browser.newContext({viewport: {width: 390, height: 844}, isMobile: true, hasTouch: true,
                                         extraHTTPHeaders: {'X-Test-Remote': '1'}});
   page = await ctx.newPage();
-  page.setDefaultTimeout(12000);
+  page.setDefaultTimeout(12000 * SLOW);
   page.on('pageerror', e => errors.push(String(e)));
   for (const [what, url, host, open] of [
     ['the Dictionary', `/dictionary/fa/e/${encodeURIComponent(id)}`, '[data-dd-where]'],
