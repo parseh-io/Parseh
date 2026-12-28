@@ -184,7 +184,7 @@ async function readerPart() {
   await jobUntil(page, async () => / left$/m.test((await page.textContent('#rgownline')).split('\n')[0]) ||
               ((await jobOf(page)) || {}).state !== 'running', 'the time left on the line');
   if (((await jobOf(page)) || {}).state === 'running')
-    assert(/^Glossing — \d+ of \d+ sentences? · .* left$/.test((await page.textContent('#rgownline')).split('\n')[0]),
+    assert(/^Glossing on this computer — \d+ of \d+ sentences? · .* left$/.test((await page.textContent('#rgownline')).split('\n')[0]),
            'the bar says the time left: ' + (await page.textContent('#rgownline')).split('\n')[0]);
   assert(!(await page.textContent('#rgownest')), 'a job under way: no estimate beside its bar');
   assert(await page.isVisible('#rgownbar') && await page.isVisible('#rgownstop'), 'the bar, and "stop"');
