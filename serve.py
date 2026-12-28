@@ -8748,8 +8748,8 @@ class Handler(SimpleHTTPRequestHandler):
                 args = {"surface": surface, "key": key, "do": what, "code": code, "gloss": gloss, "variety": variety}
                 if surface == "entry":
                     args.update(where=where, sentences=glossreview.entry_sentences(where))
-                    if what == "prepare":
-                        args.update(records=glossreview.entry_records(where))
+                if surface in glossreview.STORED and what == "prepare":
+                    args.update(records=glossreview.stored_records(surface, where))
                 if what == "prepare":
                     args.update(share=share, count=count, part=part, level=glossreview.level_of(level), older=older)
                 names = {"book": "the book", "video": "the video", "text": "the text", "entry": "the entry"}

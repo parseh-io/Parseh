@@ -1389,11 +1389,12 @@ def _run_review(rec, say):
             code, _gloss, eid = glossreview._entry_where(where)
             if a.get("sentences") and dictdoor.any_entry(code, eid) is None:
                 glossreview.keep_lent(where, a["sentences"])
-            glossreview.keep_records(where, a.get("records"))      # its glosses, where sync has not brought them
         elif surface == "text":
             where = rec["unit"].split(":", 1)[1]
         else:
             where = syncunits.locate(rec["unit"]).where
+        if surface in glossreview.STORED:
+            glossreview.keep_records(surface, where, a.get("records"))      # its glosses, where sync has not brought them
         if do == "take":
             say("Taking the answers in…")
             got = glossreview.take(surface, where)

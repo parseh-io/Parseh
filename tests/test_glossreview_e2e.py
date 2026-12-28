@@ -4,12 +4,13 @@ over real TLS (tests/sync_harness.py), as tests/test_gloss_jobs_end_to_end.py do
 holds a glossed Persian book with doubts recorded; A is the computer.  B's own reader door (__review/) sends
 "prepare": A gets the book by the exchange and makes the folder in ITS tree; a scripted assistant writes one answer
 there; B sends "take", and B's ch1.tex and reader carry the corrected gloss.  And a DICTIONARY ENTRY only B has, glossed
-on B alone: the job itself brings A its sentences and their glosses, no sync before it."""
+on B alone, and a TEXT both have, glossed on B alone: the job itself brings A the glosses, no sync before it."""
 import http.client
 import json
 import os
 import shutil
 import tempfile
+import time
 import unittest
 from pathlib import Path
 from unittest import mock
@@ -157,6 +158,36 @@ class ReviewFromADevice(unittest.TestCase):
         def here():
             with mock.patch.object(texts, "STORE", os.path.join(self.B.tree, "texts")):
                 return texts.sentence("it", "en", s)["chunks"][1]["en"] == "meant to be lived in"
+        until("the corrected gloss on the device", here, wait=60)
+
+    def test_a_text_glossed_on_the_device_alone(self):
+        import texts
+        s, a, b = "Il gatto dorme.", os.path.join(self.A.tree, "texts"), os.path.join(self.B.tree, "texts")
+        st, got = ask(self.B, "POST", "/texts/api/new", {"text": s, "code": "it", "gloss": "en", "title": "Gatto"})
+        self.assertEqual(st, 200, got)
+        t = got["text"]
+        # both have the text, and the sync its making started is over: its glosses, written after, are on the device alone
+        # (the job fetches the text's own unit, never its sentences')
+        until("the text on the computer", lambda: os.path.isfile(os.path.join(a, t["folder"], t["id"] + ".json")), wait=60)
+        time.sleep(4)
+        with mock.patch.object(texts, "STORE", b), mock.patch.object(texts, "_touch"):
+            texts.keep_sentence("it", "en", s, {"chunks": [
+                {"fa": "Il gatto", "en": "the cat"}, {"fa": "dorme.", "en": "is asleep", "doubt": D.doubt(silent=True)}],
+                "by": "parseh", "made": {"levels": ["dictionary"]}}, "")
+        with mock.patch.object(texts, "STORE", a):
+            self.assertIsNone(texts.sentence("it", "en", s), "the computer has it already: nothing is proved")
+        door, who = "/texts/api/review/", {"folder": t["folder"], "id": t["id"]}
+        r = self.send("prepare", door, count=5, **who)["result"]
+        folder = Path(r["folder"])
+        line, = [json.loads(x) for x in (folder / "chunks.jsonl").read_text(encoding="utf-8").splitlines()]
+        self.assertEqual((line["fa"], line["now"]["en"]), ("dorme.", "is asleep"))
+        (folder / "answers.jsonl").write_text(json.dumps({"id": line["id"], "fa": line["fa"], "en": "sleeps",
+                                                          "class": "free"}) + "\n", encoding="utf-8")
+        self.assertEqual(len(self.send("take", door, **who)["result"]["changed"]), 1)
+
+        def here():
+            with mock.patch.object(texts, "STORE", b):
+                return texts.sentence("it", "en", s)["chunks"][1]["en"] == "sleeps"
         until("the corrected gloss on the device", here, wait=60)
 
 

@@ -47,6 +47,25 @@ class Text(R.Text):
             with self.assertRaisesRegex(syncjobs.JobFailed, "have not reached .* yet"):
                 run(surface="text", do="prepare", unit="text:" + self.where, count=5)
 
+    def test_the_job_brings_the_glosses_this_computer_has_not(self):
+        _g, lent = DeviceDoor.ask(self, "prepare", {"send_to": "p", "count": 5})
+        recs = lent[0][1]["records"]
+        self.assertIn(texts.sentence("it", "en", "Il gatto dorme."), recs)
+        self.assertNotIn("records", DeviceDoor.ask(self, "take", {"send_to": "p"})[1][0][1])
+        # the computer: the text's own file alone, none of its sentences
+        import shutil
+        there = os.path.join(self.td, "computer")
+        shutil.copytree(texts.STORE, there, ignore=shutil.ignore_patterns("sentences"))
+        with mock.patch.object(texts, "STORE", there):
+            with self.assertRaisesRegex(syncjobs.JobFailed, "have not reached .* yet"):     # an older device's job
+                run(surface="text", do="prepare", unit="text:" + self.where, count=5)
+            self.assertEqual(run(surface="text", do="prepare", unit="text:" + self.where, count=5, records=recs)["chunks"], 1)
+            for x in recs:
+                self.assertEqual(texts.sentence("it", "en", x["s"]), x, "not the device's record as it is")
+            texts.keep_sentence("it", "en", "Il gatto dorme.", {"chunks": [{"fa": "Il gatto dorme.", "en": "mine"}], "by": "person"}, "")
+            glossreview.keep_records("text", self.where, recs)
+            self.assertEqual(texts.sentence("it", "en", "Il gatto dorme.")["chunks"][0]["en"], "mine")
+
 
 class Entry(R.Entry):
     def test_an_entry_the_computer_does_not_have(self):
@@ -63,7 +82,7 @@ class Entry(R.Entry):
                          "meant to be lived in")
 
     def test_the_job_brings_the_glosses_this_computer_has_not(self):
-        sents, recs = glossreview.entry_sentences(self.where), glossreview.entry_records(self.where)
+        sents, recs = glossreview.entry_sentences(self.where), glossreview.stored_records("entry", self.where)
         self.assertEqual(len(recs), 2)
         with mock.patch.object(texts, "STORE", os.path.join(self.td, "computer")):
             with self.assertRaisesRegex(syncjobs.JobFailed, "have not reached .* yet"):     # an older device's job
@@ -75,7 +94,7 @@ class Entry(R.Entry):
                 self.assertEqual(texts.sentence("it", "en", x["s"]), x, "not the device's record as it is")
             # what this computer has is never written over
             texts.keep_sentence("it", "en", "Torno a casa.", {"chunks": [{"fa": "Torno a casa.", "en": "mine"}], "by": "person"}, "")
-            glossreview.keep_records(self.where, recs)
+            glossreview.keep_records("entry", self.where, recs)
             self.assertEqual(texts.sentence("it", "en", "Torno a casa.")["chunks"][0]["en"], "mine")
 
 
