@@ -143,6 +143,21 @@ def _writing(where=None):
     return out
 
 
+def _writing_idle(code, gloss, sentences):
+    """Why an installed writing model does nothing for this pair, and what to do about it; "" where it does something.
+    Parseh lets it do only what it got right on this computer, so "installed" alone would say too much."""
+    import glossmodel
+    if glossmodel.earned_jobs(code, gloss):
+        return ""
+    if not sentences:
+        return ("It does nothing for this pair yet: Parseh tries it on sentences people translated, and none are here. "
+                "Install “Translated sentences” above, then press “Ask it again” in Settings → Models.")
+    if not ((glossmodel.writing_record() or {}).get("earned") or {}).get(glossmodel._base(code)):
+        return ("It does nothing for this pair yet: Parseh has not tried it on this language. Press “Ask it again” in "
+                "Settings → Models.")
+    return "It does nothing for this pair: it was tried here, and was not right often enough to be used."
+
+
 def may_install_program(prog, where=None):
     """May a browser at `where` start the program's install: ready-made files, whoever may fetch a model; a build
     from source, the computer alone (lib/settingspage.py)."""
@@ -178,6 +193,11 @@ def _step(name, code, gloss, variety, have, where=None):
                    install=None if why else {"post": "/settings/api/sentence-model/get", "body": {}})
     elif name == "writing":
         out.update(_writing(where))
+        if out["installed"] and not out["busy"] and not out["failed"]:
+            out["what"] = _writing_idle(code, gloss, "corpus" in have)
+        elif out["press"] and "corpus" not in have:
+            out["press"] += (" Install “Translated sentences” above first: they are what Parseh tries it on, and without "
+                             "them it does nothing for this pair yet.")
     elif name == "analyzer":
         out["what"] = "chosen on its own page" if not variety else "none is made for a variety"
     if out["installed"]:

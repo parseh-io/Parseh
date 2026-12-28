@@ -74,6 +74,7 @@ async function computer() {
     }
     await page.waitForSelector('[data-lm-state="installed"]', {timeout: 900000});
     has(await text(page, '[data-lm-kept]'), 'MB', 'installed: what is on disk');
+    await page.waitForSelector('[data-lm-here]', {timeout: 120000});     // timed once its files are in place
     has(await text(page, '[data-lm-here]'), 'on this computer', 'a page of a book, measured on this computer');
     // c
     if (LLAMA) {

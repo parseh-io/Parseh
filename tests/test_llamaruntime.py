@@ -253,6 +253,17 @@ class TheStep(Base):
         self.assertEqual([x["here"] for x in s["parts"]], [True, True])
         self.assertIsNone(s["install"])
 
+    def test_installed_but_of_no_use_to_the_pair_is_said(self):
+        self.model()
+        self.assertIn("Translated sentences", glossladder._writing_idle("fa", "en", False))
+        self.assertIn("has not tried it", glossladder._writing_idle("fa", "en", True))
+        for ok, want in ((False, "not right often enough"), (True, "")):
+            glossmodel.write_record(dict(glossmodel.writing_record(), earned={"fa": {"pick": {"ok": ok}}}))
+            glossmodel._READ.clear()
+            got = glossladder._writing_idle("fa", "en", True)
+            self.assertIn(want, got)
+            self.assertEqual(bool(got), bool(want))
+
     def test_no_compiler_is_said_before_any_press(self):
         with mock.patch.object(llamaruntime, "compiler_missing", lambda: True), \
                 mock.patch("importlib.util.find_spec", lambda n: object()):

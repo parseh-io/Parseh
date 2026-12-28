@@ -133,7 +133,10 @@ its own: **Install what this pair needs** does not bring it in, because it
 makes glossing slower and no pair's measure was made with it. Its step names
 the two things it is made of, the model's file and the program it runs in,
 says which are here and how big each is, and one press installs what is
-missing: the small size and its program. The other sizes, and a model file of
+missing: the small size and its program. Install **Translated sentences**
+first: Parseh tries the model on them, and lets it do only what it got right.
+Where an installed model does nothing for a pair, the step says so, and what
+to do about it. The other sizes, and a model file of
 your own, are on [Settings → Models](models.md#a-writing-model-in-three-sizes).
 
 ## A row, and what it says
