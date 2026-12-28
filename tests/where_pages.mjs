@@ -88,7 +88,7 @@ async function pair(shelf) {
   page = await browser.newPage({viewport: {width: 1280, height: 860}});
   page.setDefaultTimeout(12000);
   page.on('pageerror', e => errors.push(String(e)));
-  page.on('requestfailed', r => errors.push('failed ' + r.url()));
+  page.on('requestfailed', r => { if (!/ERR_ABORTED/.test((r.failure() || {}).errorText || '')) errors.push('failed ' + r.url()); });      // aborted: a view replaced while it came
   page.on('response', r => { if (r.status() >= 400 && r.status() !== 409 && !/(timings|waveform)\.json$/.test(r.url())) errors.push(r.status() + ' ' + r.url()); });
 }
 

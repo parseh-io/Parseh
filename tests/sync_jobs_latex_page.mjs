@@ -147,10 +147,15 @@ try {
   check((await lend.count()) === 0, 'nothing left to offer');
 
   // 2. Build PDF
+  // the page says before the press where it is built (a0.8.8): here it cannot be, and the paired computer is the one that
+  // can, so the press sends it there and asks nothing more (tests/where_pages.mjs drives the choice between two)
+  const at = page.locator('#build-where');
+  await page.waitForFunction(() => { const w = document.querySelector('#build-where'); return w && w.dataset.pjPlace && w.dataset.pjPlace !== 'here'; }, null, {timeout: 20000});
+  const why = await at.locator('option[value=here]').getAttribute('title');
+  check(/XeLaTeX/.test(why || ''), 'the choice says why B cannot build: ' + why);
   await page.click('#btn-build');
   await panel.waitFor({timeout: 20000});
-  check(/XeLaTeX/.test(await panel.innerText()), 'the panel says why B cannot build: ' + (await panel.innerText()).replace(/\s+/g, ' '));
-  await panel.locator('button.pj-go').click();
+  check(await panel.locator('button.pj-go').count() === 0, 'sent where the page said, with no question: ' + (await panel.innerText()).replace(/\s+/g, ' '));
   const toast = page.locator('.toast', {hasText: 'PDF built'});
   await toast.first().waitFor({timeout: 120000}).catch(() => {});
   check((await toast.count()) > 0, 'the page\'s own toast: PDF built');
