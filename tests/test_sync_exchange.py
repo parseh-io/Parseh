@@ -777,11 +777,14 @@ class Exchange(unittest.TestCase):
                 for _ in range(5):                                   # sync now, many times: one at a time
                     X.request(A.id, "sync now")
                     time.sleep(0.01)
+                # the change after them: one made while a "sync now" still waits is that sync's to bring over, and no
+                # other is asked for (request() keeps the first reason)
+                self.assertTrue(wait_for(lambda: (A.id, "sync now") in runs and not X._SCHED["wanted"] and not live["n"]))
                 prefs.set_settings({"bk_gap": {"v": 1, "at": time.time()}}, by="t")
                 synclog.flush()                                      # what synclog's own thread does
                 self.assertTrue(wait_for(lambda: (A.id, "a change here") in runs))
                 w.reachable[A.id] = False
-                time.sleep(0.1)
+                self.assertTrue(wait_for(lambda: X._SCHED["reach"].get(A.id) is False), "seen away before it is back")
                 w.reachable[A.id] = True
                 self.assertTrue(wait_for(lambda: (A.id, "reachable") in runs))
                 self.assertTrue(X.status()["running"])
