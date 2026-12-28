@@ -203,7 +203,7 @@ def serve(tmp, port, dicts=None):
 def seed_review(tmp):
     """The Italian Wiktionary's casa, its definition glossed into the sentence store (the door's source
     "dictionary:<entry id>") with its second chunk marked doubtful (glossing.doubt_stored's form), so the entry's
-    page offers Have an LLM review it.  The store is the one cardkit_harness.serve_it points texts at."""
+    page offers Have an AI assistant review the glosses….  The store is the one cardkit_harness.serve_it points texts at."""
     import dictdoor
     import lookup
     import texts

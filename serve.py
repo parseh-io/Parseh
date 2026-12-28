@@ -8649,7 +8649,7 @@ class Handler(SimpleHTTPRequestHandler):
         return self.send_json({"ok": True, "count": got})
 
     REVIEW_FROM_A_DEVICE = ("state", "prepare", "take")
-    REVIEW_ON_A_COMPUTER = ("An AI assistant reviews the doubtful passages in a folder on a computer, so a computer "
+    REVIEW_ON_A_COMPUTER = ("An AI assistant reviews the glosses in a folder on a computer, so a computer "
                             "you have paired prepares it.")
 
     def _review(self, surface, where, what, body=None):
@@ -8670,6 +8670,8 @@ class Handler(SimpleHTTPRequestHandler):
         share = body.get("share")
         count = body.get("count")
         part = body.get("part")                          # a stretch {first, last, said}, or the whole text
+        level = body.get("level")                        # how much the assistant reads (glossreview.LEVELS), or the lowest
+        older = body.get("older") is True                # the person says Parseh's older glosses were not edited
         if appmode.on():
             return self._review_sent(surface, where, what, body)
         # ON ANOTHER COMPUTER (a0.8.8): the page says where the review is (`at`, or a press's `send_to`), and a paired
@@ -8688,10 +8690,8 @@ class Handler(SimpleHTTPRequestHandler):
         try:
             if what == "state":
                 st = glossreview.state(surface, where)
-                got = glossreview.select(surface, where, share, count, part)
-                st.update(chunks=len(got["chunks"]), glossed=got["glossed"], doubtful=got["doubtful"],
-                          marked=got["marked"],
-                          tokens=got["tokens"], part=glossreview.part_said(surface, part),
+                st.update(part=glossreview.part_said(surface, part),
+                          **glossreview.offer(surface, where, share, count, part, level, older),
                           **glossreview.line_said(surface, where, part=part))
                 if remote:
                     import syncid
@@ -8700,7 +8700,7 @@ class Handler(SimpleHTTPRequestHandler):
             if what == "prepare":
                 return self.send_json(glossreview.prepare(surface, where, share, count,
                                                           bool(body.get("replace")) and not remote,
-                                                          part))
+                                                          part, level, older))
             if what == "open":
                 d = glossreview.folder_of(surface, where)
                 err = making.open_folder(d)
@@ -8720,22 +8720,22 @@ class Handler(SimpleHTTPRequestHandler):
         sent to a paired computer (`send_to`, its id), and the newest of each as the page follows it.  `at`: the paired
         computer chosen on a computer's own page (a0.8.8), the only one then offered."""
         import glossreview
-        share, count, part = body.get("share"), body.get("count"), body.get("part")
+        share, count, part, level = body.get("share"), body.get("count"), body.get("part"), body.get("level")
+        older = body.get("older") is True
         unit = (syncjobs.book_unit(where) if surface == "book" else syncjobs.video_unit(where) if surface == "video"
                 else "text:%s" % where if surface == "text" else None)
         key = unit or where
         try:
             code, gloss, variety = glossreview.language(surface, where)
             if what == "state":
-                got = glossreview.select(surface, where, share, count, part)
                 st = {"ok": True, "device": True, "say": Handler.REVIEW_ON_A_COMPUTER, "applied": [],
-                      "chunks": len(got["chunks"]), "glossed": got["glossed"], "doubtful": got["doubtful"],
-                      "marked": got["marked"],
-                      "tokens": got["tokens"], "part": glossreview.part_said(surface, part),
+                      "part": glossreview.part_said(surface, part),
+                      **glossreview.offer(surface, where, share, count, part, level, older),
                       **glossreview.line_said(surface, where, part=part)}
                 who = syncjobs.who_can("review", {}) if syncjobs.switches()["send"] else []
-                st["sends"] = [{"id": p["id"], "name": p["name"]} for p in who
-                               if p.get("can") and at in (None, p["id"])]
+                every = {p["id"] for p in (syncjobs.who_can("review", {"level": "all"}) if who else ()) if p.get("can")}
+                st["sends"] = [dict({"id": p["id"], "name": p["name"]}, **({} if p["id"] in every else {"doubted": True}))
+                               for p in who if p.get("can") and at in (None, p["id"])]      # "doubted": an older Parseh, the lowest level alone
                 if at:
                     st["say"] = "The folder is prepared on %s, where your assistant then works." % next(
                         (p["name"] for p in who if p["id"] == at), "the computer chosen")
@@ -8749,7 +8749,7 @@ class Handler(SimpleHTTPRequestHandler):
                 if surface == "entry":
                     args.update(where=where, sentences=glossreview.entry_sentences(where))
                 if what == "prepare":
-                    args.update(share=share, count=count, part=part)
+                    args.update(share=share, count=count, part=part, level=glossreview.level_of(level), older=older)
                 names = {"book": "the book", "video": "the video", "text": "the text", "entry": "the entry"}
                 title = ("Prepare the review of %s %s" if what == "prepare" else "Take in the review of %s %s") % (
                     names[surface], os.path.basename(str(where).rstrip("/")).split(":")[-1])

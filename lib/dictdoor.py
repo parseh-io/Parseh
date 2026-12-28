@@ -929,7 +929,9 @@ def store_gloss(code, to, e):
         if recs and all(r and r.get("chunks") for r in recs):
             made = [r.get("made") for r in recs]
             alone = any(not m or "translator" not in (m.get("levels") or ()) for m in made)
-            measured = all(r.get("by") == "person" or any("doubt" in ch for ch in r["chunks"]) for r in recs)
+            # (a review that wrote every chunk of a sentence leaves no doubt in it: that is no lesser gloss)
+            measured = all(r.get("by") == "person" or texts._reviewed_any(r) or any("doubt" in ch for ch in r["chunks"])
+                           for r in recs)
             if lang not in now:
                 now[lang] = texts.here(lang, to)    # asked once per language for the entry's records
             better = []

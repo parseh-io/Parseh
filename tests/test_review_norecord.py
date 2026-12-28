@@ -36,10 +36,10 @@ class LineSaid(unittest.TestCase):
         _ctx, units = glossland._units("book", self.d, first, last)
         self.chunks = [(u, c) for u in units for c in u["chunks"] if c["fa"].strip() and c["vals"]["en"].strip()]
 
-    def write(self, doubts):
+    def write(self, doubts, line=False):
         doc = {"v": 1, "chapters": {}, "chunks": {}}
         for (u, c), d in zip(self.chunks, doubts):
-            doc["chunks"]["%s#%s" % (u["key"], c["j"])] = D.record(c, d)
+            doc["chunks"]["%s#%s" % (u["key"], c["j"])] = dict(D.record(c, d), **({"en": c["vals"]["en"]} if line else {}))
         with open(os.path.join(self.d, glossjob.RECORD), "w", encoding="utf-8") as f:
             json.dump(doc, f, ensure_ascii=False)
 
@@ -48,7 +48,7 @@ class LineSaid(unittest.TestCase):
 
     def test_glossed_on_the_old_line_says_nothing_was_recorded(self):
         # the old line: no doubt at all, or the division's "fell back" (which the review never reads)
-        self.write([None, D.doubt(joint="fell back"), None])
+        self.write([None, D.doubt(joint="fell back"), None], line=True)
         with self.rows(True):
             got = glossreview.line_said("book", self.d)
             sel = glossreview.select("book", self.d, count=10)
@@ -59,7 +59,7 @@ class LineSaid(unittest.TestCase):
         # a video an AI assistant glossed was told its meanings came from the dictionaries alone (the Android app, 12-27)
         with self.rows(True):
             self.assertEqual(glossreview.line_said("book", self.d)["own"], 0, "no record at all")
-            self.write([None, None])
+            self.write([None, None], line=True)
             u, c = self.chunks[0]
             path = os.path.join(self.d, glossjob.RECORD)
             doc = json.load(open(path, encoding="utf-8"))
@@ -68,7 +68,7 @@ class LineSaid(unittest.TestCase):
                 json.dump(doc, f)
             self.assertEqual(glossreview.line_said("book", self.d)["own"], 1)
         with open(os.path.join(ROOT, "lib", "glossreview.js"), encoding="utf-8") as f:
-            self.assertIn("if (!st.own) {", f.read())
+            self.assertIn("if (!st.own && !st.older) {", f.read())
 
     def test_a_pair_kept_on_the_old_line_by_measure(self):
         self.write([None, None])
@@ -106,17 +106,20 @@ class LineSaid(unittest.TestCase):
         self.write([sure, refused, unfound, thin])
         with mock.patch.object(glossing, "_pair_rows", lambda: {"fa-en": {"joint": False, "doubt": kinds}}):
             got = glossreview.line_said("book", self.d)
-            sel = glossreview.select("book", self.d, count=10)
+            sel = glossreview.select("book", self.d, count=10, level="odd")
+            low = glossreview.select("book", self.d, count=10)
         self.assertEqual((got["recorded"], got["pair_doubt"]), (4, True))
-        self.assertEqual([[k for k, _w in c["why"]] for c in sel["chunks"]], [["unfound", "left"], ["refused"], ["thin"]])
-        # the dialog's two numbers: marked is what the page marks, the kinds kept to the review are among the "more"
+        self.assertEqual([[k for k, _w in c["why"]] for c in sel["chunks"]], [["refused"], ["unfound", "left"], ["thin"]],
+                         "in the text's order")
+        # the first level is what the page marks; the kinds it does not mark are a smaller sign, the second level's
+        self.assertEqual([[k for k, _w in c["why"]] for c in low["chunks"]], [["unfound", "left"]])
         self.assertEqual((sel["marked"], sel["doubtful"]), (len(glossdoubt.marks("book", self.d)["chunks"]), 3))
         self.assertEqual(sel["marked"], 1)
 
     def test_the_dialog_says_which(self):
         with open(os.path.join(ROOT, "lib", "glossreview.js"), encoding="utf-8") as f:
             js = f.read()
-        self.assertIn("if (st.glossed && !st.doubtful && st.recorded === 0) main.appendChild(noRecord(st));", js)
+        self.assertIn("if (st.glossed && !st.marked && st.recorded === 0) main.appendChild(noRecord(st));", js)
         self.assertIn("Parseh records no doubt for this pair yet", js)
         self.assertIn("glossed with each meaning taken from the dictionaries alone", js)
         # said as what happens, never by the engine's names for its ways (the coordinator, 2026-12-26)

@@ -179,7 +179,7 @@ class Landing(unittest.TestCase):
             got = self.land("ch1:1", [{"j": 0, "fa": "a", "en": "line a", "evidence": self.ev(doubt(silent=True))},
                                       {"j": 1, "fa": "b", "en": "line b", "evidence": self.ev()}])
         self.assertEqual(got["ch1:1#0"]["en"], "line a")
-        self.assertEqual(set(got["ch1:1#1"]), {"fa", "evidence", "words"}, "no doubt: the record as it was")
+        self.assertEqual(set(got["ch1:1#1"]), {"fa", "en", "evidence", "words"}, "no doubt: the line is kept too (the review reads every chunk, a0.8.8)")
 
     def test_a_chunk_cut_again_loses_its_record_when_its_sentence_lands(self):
         with mock.patch.object(glossing, "evidence_stored", lambda ev: ev):

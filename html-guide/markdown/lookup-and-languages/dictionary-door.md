@@ -103,12 +103,15 @@ way round.
   the one you choose, and the glosses arrive with the next sync. **Settings → Devices** pairs a computer
   and turns on the sending of jobs.
 
-## Have an LLM review it
+## Have an AI assistant review the glosses
 
-Where Parseh was not sure of some of an entry's gloss, its page offers
-**Have an LLM review it**. The dialog is the one a book, a video and a short
-text have. Parseh prepares a folder of the doubtful passages for an AI
-assistant of yours, and never starts the assistant itself. When the
+Once Parseh has glossed any of an entry, the entry's own page offers
+**Have an AI assistant review the glosses…**. (A search's results do not: open the
+entry.) The dialog is the one a book, a video and a short text have, and asks how
+much the assistant reads: only what Parseh doubted, also what looks odd, or
+everything ([A review of Parseh's glosses](../studio/skills.md#a-review-of-parsehs-glosses)).
+Parseh prepares a folder for an AI assistant of yours, and never starts the
+assistant itself. When the
 assistant has written its answers, **Take the answers in** checks each and
 lists every change it made, each with **Take back**. In the app on
 another device, **Prepare the review on …** has a computer you have paired

@@ -1,10 +1,12 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
-"""THE REVIEW OF THE DOUBTFUL PASSAGES BY AN AI ASSISTANT (a0.8.7; the owner, 2026-12-24/25: "the LLM review skill is
+"""THE REVIEW OF PARSEH'S GLOSSES BY AN AI ASSISTANT (a0.8.7, its levels a0.8.8; the owner, 2026-12-24/25: "the LLM review skill is
 super simple to implement and extremely important for the functionality of this update"; docs/glossing.md "The
 review by an AI assistant").
 
-    glossreview.select(surface, where, share=None, count=None, part=None) -> {"chunks", "glossed", "doubtful", "tokens"}
-    glossreview.prepare(surface, where, share=None, count=None, replace=False, part=None) -> {"folder", "chunks", ...}
+    glossreview.select(surface, where, share=None, count=None, part=None, level=None) -> {"chunks", "glossed", ...}
+    glossreview.offer(surface, where, share=None, count=None, part=None) -> [each level: how many passages, about how
+                                                                            many tokens]
+    glossreview.prepare(surface, where, share=None, count=None, replace=False, part=None, level=None) -> {"folder", ...}
     glossreview.take(surface, where) -> {"changed": [...], "kept": [...], "dropped": [...]}
     glossreview.take_back(surface, where, n) -> {"ok", "line"}
     glossreview.state(surface, where) -> {"folder", "asked", "waiting", "applied": [...]}
@@ -16,12 +18,20 @@ its texts glossed into the same sentence store under the source "dictionary:<ent
 each chunk with its fields and its stored record (glossing.json's chunks for a book or a video; the sentence store's
 chunk for a text), and everything below works on that.
 
-THE SELECTION is the doubt record alone (glossing.doubt_stored, dv 1): the reasons glossdoubt marks (the check refused
-the translation's words, they name none of the chunk's words, the translations do not say it, the weakest fifth), and
-four more that only the review reads (the two translations give it different words; a word group is cut across
-chunks; the line is the dictionary's alone; a meaning from the written entries).  Ranked by the reasons' weight and
-then the weakest share first; a chunk reviewed already (kept or changed) is never offered again.  The budget is a
-share of the text's glossed chunks or a count; never the whole text.
+THREE LEVELS (a0.8.8, the owner 2026-12-28: "it should be possible to correct to multiple levels of aggressiveness"),
+chosen before the folder is made; the assistant is told what each asks (lib/skills.py parseh-review, REVIEW.md):
+  "doubted"  what the page marks (glossdoubt.reasons: the check refused the translation's words, they name none of the
+             chunk's words, the translations do not say it, the weakest fifth ...); only a WRONG gloss is corrected;
+  "odd"      those, and every chunk with a smaller sign the record holds (SAY_MORE, and the old line's kinds the page
+             does not mark); a gloss that is only USABLE is improved too;
+  "all"      every chunk Parseh glossed and nobody has written over since, in the text's order; each is made RIGHT.
+No level given is "doubted".  At the first two the chunks are ranked by the reasons' weight and then the weakest share
+first, within a budget (a share of the glossed chunks, or a count); "all" has no budget but a part.  COUNT_MOST chunks
+at most in one folder, at every level: the rest is offered once these are taken in.
+
+THE REVIEWED MARK KEEPS THE LEVEL (`reviewed.level`; none: "doubted", the only one a0.8.7 had).  A chunk KEPT is offered
+again at a higher level, never at the same or a lower one; a chunk CHANGED is the assistant's line, not Parseh's, and is
+offered no more, as a person's is not.
 
 A PART (a0.8.7, the owner 2026-12-26: "focus on part of the book instead of reviewing it all"): `part` is
 {"first", "last", "said"?}, the stretch "gloss a stretch" takes -- a book's chunks and a video's captions as
@@ -72,11 +82,27 @@ BY = "an AI assistant"                      # the reviewed mark's `by`
 SHARE_DEFAULT = 0.10                        # a tenth of the glossed chunks, at most the doubtful ones
 COUNT_MOST = 400                            # never more chunks than this in one folder
 FIELD_MOST = 400                            # characters a field of an answer may hold
-# TOKENS: what an agent reads.  Measured on the real run (docs/glossing.md "The review by an AI assistant"): the
-# skill and REVIEW.md once, then each chunk's line; a line's tokens from its UTF-8 bytes
-BYTES_PER_TOKEN = 3.0
+# TOKENS: what an agent reads.  The skill and REVIEW.md once, then each chunk's line, from their UTF-8 bytes.  2.2 since
+# a0.8.8: ten folders read whole by a Claude Opus 5.6 at low effort (2026-12-28) took 2.1 bytes a token in German,
+# Italian and Catalan and 2.4 in Persian, where 3.0 said a third too few.  Another model counts otherwise: "about"
+BYTES_PER_TOKEN = 2.2
+BYTES_PER_TOKEN_EN = 2.9                    # the skill and REVIEW.md, English
+# and what it writes: about 105 tokens a passage, and 800 beside (12 folders of 8 to 60 passages, the same day)
+WRITTEN_ONCE, WRITTEN_PER = 800, 105
 FIXED_TOKENS_MEASURED = None                # set from the run when it is measured; None: counted from the files
-CLASSES = ("choice", "dictionary", "missing", "free", "cut", "grammar", "name", "voc", "other")
+CLASSES = ("choice", "dictionary", "missing", "free", "cut", "grammar", "name", "voc", "clumsy", "other")
+SAMPLE = 48                                 # a level's tokens are counted from this many of its lines, and scaled
+
+# THE LEVELS, lowest first: the name and the sentence the dialog shows, and what the request's `level:` says
+LEVELS = ("doubted", "odd", "all")
+LEVEL_NAME = {"doubted": "Only what Parseh doubted", "odd": "Also what looks odd", "all": "Everything"}
+LEVEL_SAY = {
+    "doubted": "The glosses marked with dots. The assistant corrects one only where it is wrong.",
+    "odd": "Those, and the ones with a smaller sign of trouble. The assistant corrects what is wrong, and also improves "
+           "a gloss that gives the meaning but is clumsy, too literal or a near word.",
+    "all": "Every gloss Parseh wrote here. The assistant reads each one and makes it right.",
+}
+CHANGED = len(LEVELS)                       # the standing of a chunk a review changed: above every level
 
 # THE REASONS, in plain words, and their weight in the ranking
 SAY_MORE = {
@@ -84,9 +110,21 @@ SAY_MORE = {
     "cut": "a word group is cut across chunks here",
     "own": "its line comes from the dictionary alone, no translation gave it",
     "written": "a meaning comes from Parseh's written entries, not from a dictionary",
+    "composed": "its line is put together from its words' meanings, one by one",
+    "fellback": "the translation could not be divided among the chunks here",
+    "little": "its words' meanings were chosen on little evidence",
+    "guessed": "which of its words go together was only guessed",
+    "between": "the glosses of this sentence leave out, or say twice, a word of its translation",
 }
 WEIGHT = {"phrase": 30.0, "refuse": 4.0, "silent": 3.0, "unexpressed": 3.0, "weak": 2.0, "disagree": 1.5, "cut": 1.0, "own": 1.0,
-          "written": 0.5, "left": 4.0, "refused": 3.0, "unfound": 3.0, "thin": 1.0}
+          "written": 0.5, "composed": 1.5, "fellback": 1.0, "little": 1.0, "guessed": 0.8, "between": 0.8,
+          "left": 4.0, "refused": 3.0, "unfound": 3.0, "thin": 1.0}
+# A SIGN THAT FIRES ON MOST OF A TEXT SEPARATES NOTHING IN IT.  Which one does depends on how the text was glossed, not on
+# the language: "composed" was on 41 to 72 % of five short texts glossed from the dictionaries alone and on 0 to 3 % where a
+# translator worked, "disagree" on 58 % of a book with two translators (2026-12-28, docs/glossing.md).  So it is
+# counted in each text: a smaller sign on more than SIGN_MOST of its glosses brings none in by itself, and weighs nothing
+SIGN_MOST = 0.5
+SIGN_LEAST = 10                             # fewer glosses than this: every sign counts
 
 
 class Refused(ValueError):
@@ -246,6 +284,9 @@ def _store_units(c, gloss, pairs):
     for h, s in pairs:
         rec = texts.sentence(c, gloss, s) or {}
         chunks = []
+        by = rec.get("by") or "parseh"
+        if by == "llm" and any(_changed_mark(ch.get("reviewed")) for ch in rec.get("chunks") or ()):
+            by = "parseh"               # a review wrote one of its chunks: the others are still Parseh's
         for j, ch in enumerate(rec.get("chunks") or ()):
             vals = {f: ch.get(f) or "" for f in FIELDS}
             chunks.append({"j": j, "fa": ch.get("fa") or "", "vals": vals, "glossable": bool((ch.get("fa") or "").strip())})
@@ -254,8 +295,12 @@ def _store_units(c, gloss, pairs):
                 en["doubt"] = ch["doubt"]
             if isinstance(ch.get("reviewed"), dict):
                 en["reviewed"] = ch["reviewed"]
-            recs["%s#%d" % (h, j)] = {"fa": ch.get("fa") or "", "en": vals["en"], "evidence": {"en": en},
-                                      "words": list(ch.get("words_kept") or ()), "by": rec.get("by") or "parseh"}
+            signs = ch.get("signs") if isinstance(ch.get("signs"), dict) else {}        # texts._record_of (a0.8.8)
+            if signs.get("from"):
+                en["from"] = signs["from"]
+            recs["%s#%d" % (h, j)] = {"fa": ch.get("fa") or "", "en": vals["en"], "signless": "signs" not in ch,
+                                      "evidence": dict({"en": en}, **({"weak": True} if signs.get("weak") else {})),
+                                      "words": list(ch.get("words_kept") or ()), "by": by}
         if chunks:
             out.append({"key": h, "address": {"h": h}, "chunks": chunks, "s": s, "translation": rec.get("translation"),
                         "sentence": L.word_sep.join(x["fa"] for x in chunks)})
@@ -265,6 +310,55 @@ def _store_units(c, gloss, pairs):
 def _belongs(rec, ch):
     import glossdoubt
     return glossdoubt.belongs(rec, ch["fa"], ch["vals"].get("en", ""))
+
+
+def _changed_mark(mark):
+    return isinstance(mark, dict) and mark.get("outcome") == "changed"
+
+
+def level_of(level):
+    """A level as it was asked, or "doubted" where none was; Refused for one there is not."""
+    if level is None or level == "":
+        return LEVELS[0]
+    if level not in LEVELS:
+        raise Refused("no such level of review")
+    return level
+
+
+def _standing(rec):
+    """How far a chunk was reviewed: -1 never, else the place in LEVELS of the level it was kept at, CHANGED where a
+    review wrote it.  A mark with no level was made when there was one level alone."""
+    mark = (((rec or {}).get("evidence") or {}).get("en") or {}).get("reviewed")
+    if not isinstance(mark, dict):
+        return -1
+    if _changed_mark(mark):
+        return CHANGED
+    return LEVELS.index(mark["level"]) if mark.get("level") in LEVELS else 0
+
+
+def _own(rec, ch):
+    """Parseh itself wrote this chunk's gloss as it stands: not a person, not an assistant.  Known by its line, which the
+    record keeps: without it nobody can tell (_lineless)."""
+    return bool(rec and "en" in rec and _belongs(rec, ch) and rec.get("by", "parseh") == "parseh"
+                and _standing(rec) != CHANGED)
+
+
+def _lineless(rec, ch):
+    """Parseh glossed this chunk before it kept its own line of every gloss (a0.8.8): whether a person wrote over it since
+    cannot be told, so no level reads it unless the person says so (`older`)."""
+    return bool(rec and "en" not in rec and _belongs(rec, ch) and rec.get("by", "parseh") == "parseh"
+                and _standing(rec) != CHANGED and ch.get("glossable", True))
+
+
+def _vouched(us, recs):
+    """The records with each lineless chunk's gloss taken as Parseh's as it stands: the person said so (`older`)."""
+    out = dict(recs)
+    for u in us:
+        for ch in u["chunks"]:
+            addr = "%s#%s" % (u["key"], ch["j"])
+            if _lineless(recs.get(addr), ch):
+                out[addr] = dict(recs[addr], en=ch["vals"].get("en", ""))
+    return out
 
 
 def _reviewed(rec):
@@ -297,57 +391,111 @@ def reasons(doubt, cut):
     return out
 
 
+def signs(rec):
+    """[(key, words)]: the smaller signs a record holds beside its doubt's reasons, which only the levels above the
+    first read; a chunk whose record keeps no doubt has these alone."""
+    ev = (rec or {}).get("evidence") or {}
+    en = ev.get("en") if isinstance(ev.get("en"), dict) else {}
+    doubt = en.get("doubt") if isinstance(en.get("doubt"), dict) else {}
+    share = doubt.get("share") if isinstance(doubt.get("share"), dict) else {}
+    out = []
+    if doubt.get("spoke") == "composed" or en.get("from") in ("composed", "part"):
+        out.append("composed")
+    if doubt.get("joint") == "fell back":
+        out.append("fellback")
+    if ev.get("weak"):
+        out.append("little")
+    if "guessed" in (doubt.get("certainty") or {}).values():
+        out.append("guessed")
+    if share.get("orphan") or share.get("doubled"):
+        out.append("between")
+    return [(k, SAY_MORE[k]) for k in out]
+
+
+def _keys(rec):
+    """Every sign and reason but the weakest fifth's this chunk had when Parseh glossed it; a chunk a review changed has
+    them in its mark."""
+    en = ((rec or {}).get("evidence") or {}).get("en") or {}
+    mark = en.get("reviewed")
+    if _changed_mark(mark):
+        return set(mark.get("signs") or ())
+    return {k for k, _w in reasons(en.get("doubt"), None)} | {k for k, _w in signs(rec)}
+
+
+def _common(us, recs):
+    """The smaller signs that fire on more than SIGN_MOST of the glosses here, the reviewed ones counted, so that a review
+    brings no sign back."""
+    n, c = 0, {}
+    for u in us:
+        for ch in u["chunks"]:
+            rec = recs.get("%s#%s" % (u["key"], ch["j"]))
+            if rec and ch.get("inside", True) and _belongs(rec, ch) and ch["vals"].get("en", "").strip():
+                n += 1
+                for k in _keys(rec):
+                    c[k] = c.get(k, 0) + 1
+    return {k for k, x in c.items() if x > SIGN_MOST * n} if n >= SIGN_LEAST else set()
+
+
 def _fold(s):
     return re.sub(r"\W+", " ", str(s or "").lower()).strip()
 
 
-def _fifth(live):
-    """The weakest fifth's strength over (unit, chunk, address, doubt)s, as the page's marks draw it."""
+def _fifth(us, recs):
+    """The weakest fifth's strength over these units' chunks, reviewed ones too, as the page's marks draw it."""
     import glossdoubt
-    return glossdoubt._fifth((d.get("share") or {}).get("strength") for _u, _c, _a, d in live
-                             if d.get("joint") == "whole" and isinstance(d.get("share"), dict)
-                             and not d["share"].get("unexpressed"))
+    got = [(recs.get("%s#%s" % (u["key"], ch["j"])), ch) for u in us for ch in u["chunks"] if ch.get("inside", True)]
+    return glossdoubt._fifth(glossdoubt.drawn((rec.get("evidence") or {}).get("en")) for rec, ch in got
+                             if rec and _belongs(rec, ch))
 
 
-def candidates(surface, where, us=None, recs=None, whole=None):
-    """Every chunk the review could read, ranked: [{"unit", "chunk", "addr", "why": [(key, words)], "marked": the page
-    marks it (a reason of lib/glossdoubt.py's), "score", "strength"}]; and the number of glossed chunks.  `whole`: the
-    whole text's units where `us` is a part's, so its weakest fifth is the one the page marks by."""
+def candidates(surface, where, us=None, recs=None, whole=None, level=None):
+    """Every chunk the review could read at a level: [{"unit", "chunk", "addr", "why": [(key, words)], "marked": the page
+    marks it (a reason of lib/glossdoubt.py's), "score", "strength"}], ranked ("all": in the text's order); and the number
+    of glossed chunks.  `whole`: the whole text's units where `us` is a part's, so its weakest fifth is the one the page
+    marks by."""
     import glossdoubt
+    level = level_of(level)
     if us is None:
         us, recs, _names = units(surface, where)
-    live, glossed = _live(us, recs)
-    cut = _fifth(_live(whole, recs)[0] if whole is not None else live)
+    live, glossed = _live(us, recs, level)
+    cut = _fifth(whole if whole is not None else us, recs)
+    common = _common(whole if whole is not None else us, recs) if level == "odd" else set()
     out = []
     for u, ch, addr, doubt in live:
+        marked = bool(glossdoubt.reasons(doubt, cut)) and _standing(recs.get(addr)) < 0
         why = reasons(doubt, cut)
-        if not why or not ch["vals"].get("en", "").strip():
+        if level != LEVELS[0]:
+            have = {w for _k, w in why}
+            why = why + [x for x in signs(recs.get(addr)) if x[1] not in have]
+        counted = [k for k, _w in why if marked or k not in common]
+        if not (marked if level == LEVELS[0] else counted or level == "all"):
             continue
         s = (doubt.get("share") or {}).get("strength")
         s = float(s) if isinstance(s, (int, float)) else 0.0
-        out.append({"unit": u, "chunk": ch, "addr": addr, "why": why, "doubt": doubt, "strength": s,
-                    "marked": bool(glossdoubt.reasons(doubt, cut)),
-                    "score": sum(WEIGHT[k] for k, _w in why) + (1.0 - min(1.0, max(0.0, s)))})
-    out.sort(key=lambda c: (-c["score"], c["strength"]))
+        out.append({"unit": u, "chunk": ch, "addr": addr, "why": why, "doubt": doubt, "strength": s, "marked": marked,
+                    "place": len(out), "score": sum(WEIGHT[k] for k, _w in why if k not in common) + (1.0 - min(1.0, max(0.0, s)))})
+    if level != "all":
+        out.sort(key=lambda c: (-c["score"], c["strength"]))
     return out, glossed
 
 
-def _live(us, recs):
-    """([(unit, chunk, address, doubt)] of the chunks with a doubt not reviewed yet, how many chunks are glossed)."""
+def _live(us, recs, level="doubted"):
+    """([(unit, chunk, address, doubt or {})] of the chunks Parseh glossed that no review at this level or a higher one
+    has read, how many chunks are glossed)."""
     live, glossed = [], 0
     for u in us:
         for ch in u["chunks"]:
             if not ch.get("inside", True):          # a part's sentence's chunk outside the part
                 continue
-            if ch["vals"].get("en", "").strip():
-                glossed += 1
+            if not ch["vals"].get("en", "").strip():
+                continue
+            glossed += 1
             addr = "%s#%s" % (u["key"], ch["j"])
             rec = recs.get(addr)
-            if rec is None or not _belongs(rec, ch) or _reviewed(rec) or not ch.get("glossable", True):
+            if not _own(rec, ch) or _standing(rec) >= LEVELS.index(level) or not ch.get("glossable", True):
                 continue
             doubt = ((rec.get("evidence") or {}).get("en") or {}).get("doubt")
-            if isinstance(doubt, dict):
-                live.append((u, ch, addr, doubt))
+            live.append((u, ch, addr, doubt if isinstance(doubt, dict) else {}))
     return live, glossed
 
 
@@ -366,7 +514,7 @@ def line_said(surface, where, us=None, recs=None, part=None):
             if not ch.get("inside", True):
                 continue
             rec = recs.get("%s#%s" % (u["key"], ch["j"]))
-            own += bool(rec and _belongs(rec, ch) and rec.get("by", "parseh") == "parseh")
+            own += _own(rec, ch)
             doubt = (((rec or {}).get("evidence") or {}).get("en") or {}).get("doubt")
             if isinstance(doubt, dict) and (doubt.get("joint") == "whole" or isinstance(doubt.get("old"), dict)):
                 n += 1
@@ -393,29 +541,108 @@ def _budget(glossed, doubtful, share=None, count=None):
     return max(0, min(n, doubtful, COUNT_MOST))
 
 
-def select(surface, where, share=None, count=None, part=None):
-    """The chunks worth an AI assistant's look, within the budget -> {"chunks": [candidate], "glossed", "doubtful",
-    "marked": those of the doubtful the page marks (the others have a reason only the review reads), "tokens": about how many an agent reads}.  `tokens` counts the lines as prepare writes them.  With a part, all of
-    it is the part's: its glossed chunks, its doubtful, the share of it, its tokens."""
+def _read(surface, where, part, older=False):
+    """What a selection reads, once for every level: (units, records, names, the whole's units where a part is asked,
+    the language).  `older`: the glosses whose line was not kept are Parseh's, the person says."""
     us, recs, names = units(surface, where, part)
-    cands, glossed = candidates(surface, where, us, recs, units(surface, where)[0] if _part(part) else None)
-    n = _budget(glossed, len(cands), share, count)
-    chosen = cands[:n]
-    code, gloss, variety = language(surface, where)
-    lines = [_line(surface, us, recs, c, code, gloss, variety, "r%d" % (k + 1)) for k, c in enumerate(chosen)]
-    return {"chunks": chosen, "lines": lines, "glossed": glossed, "doubtful": len(cands),
+    whole = units(surface, where)[0] if _part(part) else None
+    return us, _vouched(whole or us, recs) if older else recs, names, whole, language(surface, where)
+
+
+def _chosen(surface, where, read, level, share, count):
+    """-> (the level's candidates, those within the budget in the order the folder has them, the glossed chunks)."""
+    us, recs, _names, whole, _lang = read
+    cands, glossed = candidates(surface, where, us, recs, whole, level)
+    if level == "all":
+        return cands, cands[:COUNT_MOST], glossed
+    chosen = cands[:_budget(glossed, len(cands), share, count)]
+    if level != LEVELS[0]:              # many to a sentence: read in the text's order, its translation said once
+        chosen.sort(key=lambda c: c["place"])
+    return cands, chosen, glossed
+
+
+def _lines(surface, read, chosen, level):
+    us, recs, _names, _whole, (code, gloss, variety) = read
+    out, was, dicts = [], None, {}
+    ids = {c["addr"]: "r%d" % (k + 1) for k, c in enumerate(chosen)}
+    for k, c in enumerate(chosen):
+        l = _line(surface, us, recs, c, code, gloss, variety, "r%d" % (k + 1), dicts, ids)
+        if level != LEVELS[0]:
+            if was == c["unit"]["key"]:         # the skill says it: `tl` stands on a sentence's first passage alone
+                l.pop("tl", None)
+            was = c["unit"]["key"]
+        out.append(l)
+    return out
+
+
+def select(surface, where, share=None, count=None, part=None, level=None, older=False):
+    """The chunks an AI assistant is given at a level, within the budget -> {"level", "chunks": [candidate], "lines",
+    "glossed", "doubtful": how many the level would read with no budget, "marked": those the page marks, "tokens": about
+    how many an agent reads}.  `tokens` counts the lines as prepare writes them.  With a part, all of it is the part's:
+    its glossed chunks, its doubtful, the share of it, its tokens."""
+    level = level_of(level)
+    read = _read(surface, where, part, older)
+    cands, chosen, glossed = _chosen(surface, where, read, level, share, count)
+    lines = _lines(surface, read, chosen, level)
+    code, gloss, variety = read[4]
+    return {"level": level, "chunks": chosen, "lines": lines, "glossed": glossed, "doubtful": len(cands),
             "marked": sum(1 for c in cands if c["marked"]),
-            "tokens": tokens(lines, _review_md(surface, where, code, gloss, variety, names, len(lines), part)),
-            "names": names}
+            "tokens": tokens(lines, _review_md(surface, where, code, gloss, variety, read[2], len(lines), part, level,
+                                               len(cands) - len(lines), chosen)),
+            "names": read[2]}
+
+
+def offer(surface, where, share=None, count=None, part=None, level=None, older=False):
+    """What each level would send, before one is chosen -> {"levels": [{"id", "name", "say", "chunks", "of": how many
+    there are with no budget, "kept": those a review found right at this level or above, "tokens"}], "most": a folder's
+    ceiling, "level", and that level's "chunks", "doubtful" (its "of") and "tokens"}; and the glosses here, so that the
+    numbers add up: "glossed" = "wrote" (Parseh's as they stand) + "corrected" (by a review: not sent again) + "older"
+    (Parseh's line was not kept; the person may include them, then they are in "wrote" too) + those a person or an
+    assistant wrote.  "marked": by the page; "read": by a review; "signless": Parseh's own whose smaller signs were not
+    kept.  A long level's tokens are counted from SAMPLE of its lines."""
+    level_of(level)
+    read = _read(surface, where, part, older)
+    code, gloss, variety = read[4]
+    out, glossed, marked = [], 0, 0
+    for lv in LEVELS:
+        cands, chosen, glossed = _chosen(surface, where, read, lv, share, count)
+        if lv == LEVELS[0]:
+            marked = len(cands)
+        # whole sentences of the sample, spread over the selection: a sentence's first passage has its translation
+        step = max(1, len(chosen) // SAMPLE)
+        some = chosen if step == 1 else [c for k in range(0, len(chosen), step * 8) for c in chosen[k:k + 8]]
+        lines = _lines(surface, read, some, lv)
+        md = _review_md(surface, where, code, gloss, variety, read[2], len(chosen), part, lv, len(cands) - len(chosen),
+                        chosen)
+        base = tokens([], md)
+        per = tokens(lines, md) - base
+        out.append({"id": lv, "name": LEVEL_NAME[lv], "say": LEVEL_SAY[lv], "chunks": len(chosen),
+                    "of": len(cands), "tokens": int(round(base + per * len(chosen) / float(len(some)))) if some else 0})
+    here = [(read[1].get("%s#%s" % (u["key"], ch["j"])), ch) for u in read[0] for ch in u["chunks"]
+            if ch.get("inside", True) and ch["vals"].get("en", "").strip()]
+    own = [rec for rec, ch in here if _own(rec, ch)]
+    for k, l in enumerate(out):
+        l["kept"] = sum(1 for rec in own if _standing(rec) >= k)
+    then = units(surface, where, part)[1] if older else None        # the records as they are, before the person's word
+    old = sum(1 for u in read[0] for ch in u["chunks"] if ch.get("inside", True) and ch["vals"].get("en", "").strip()
+              and _lineless((then or read[1]).get("%s#%s" % (u["key"], ch["j"])), ch))
+    one = out[LEVELS.index(level_of(level))]
+    return {"levels": out, "most": COUNT_MOST, "glossed": glossed, "wrote": len(own), "marked": marked,
+            "read": sum(1 for rec, _ch in here if _standing(rec) >= 0),
+            "corrected": sum(1 for rec, ch in here if _standing(rec) == CHANGED and _belongs(rec, ch)),
+            "older": old, "older_in": bool(older), "signless": sum(1 for rec in own if rec.get("signless") and _standing(rec) < 1),
+            "level": one["id"], "chunks": one["chunks"], "doubtful": one["of"], "tokens": one["tokens"]}
 
 
 def tokens(lines, review_md=""):
-    """About how many tokens an agent reads: the skill and REVIEW.md once, each chunk's line."""
+    """About how many tokens a review takes: read, the skill and REVIEW.md once and each chunk's line; written, its
+    answers.  What an assistant's own program loads for itself is not counted: it is not Parseh's, and differs."""
     fixed = FIXED_TOKENS_MEASURED
     if fixed is None:
-        fixed = (len(_skill_text().encode("utf-8")) + len(review_md.encode("utf-8"))) / BYTES_PER_TOKEN
+        fixed = (len(_skill_text().encode("utf-8")) + len(review_md.encode("utf-8"))) / BYTES_PER_TOKEN_EN + WRITTEN_ONCE
     per = sum(len(json.dumps(l, ensure_ascii=False).encode("utf-8")) for l in lines) / BYTES_PER_TOKEN
-    return int(round(fixed + per))
+    return int(round(fixed + per + WRITTEN_PER * len(lines)))
+
 
 
 # ------------------------------------------------------------------------------------------- one chunk's line
@@ -436,20 +663,23 @@ def _gloss_of(ch, L):
     return out
 
 
-def _line(surface, us, recs, c, code, gloss, variety, rid):
-    """One chunk asked, as the folder's line holds it (the keys are the skill's: references in SKILL.md)."""
+def _line(surface, us, recs, c, code, gloss, variety, rid, dicts=None, ids=None):
+    """One chunk asked, as the folder's line holds it (the keys are the skill's: references in SKILL.md).  NOTHING IS
+    SAID TWICE in a folder: a reason is its key, REVIEW.md has its words (_signs_said); a neighbour asked too is its id
+    (`ids`: {addr: id}); a definition given in a line before is pointed at there (`dicts`, _dict_lines)."""
     L = languages.get_or_default(code)
     u, ch, doubt = c["unit"], c["chunk"], c["doubt"]
     chs = u["chunks"]
     k = next(i for i, x in enumerate(chs) if x is ch)
     sep = L.word_sep
     marked = sep.join(("⟦%s⟧" % x["fa"]) if x is ch else x["fa"] for x in chs)
-    line = {"id": rid, "fa": ch["fa"], "s": marked, "now": _gloss_of(ch, L),
-            "why": [w for _k, w in c["why"]]}
-    if k > 0:
-        line["before"] = "%s = %s" % (chs[k - 1]["fa"], chs[k - 1]["vals"].get("en", ""))
-    if k + 1 < len(chs):
-        line["after"] = "%s = %s" % (chs[k + 1]["fa"], chs[k + 1]["vals"].get("en", ""))
+    line = {"id": rid, "fa": ch["fa"], "s": marked, "now": _gloss_of(ch, L)}
+    if c["why"]:
+        line["why"] = [w for w, _said in c["why"]]
+    for name, at in (("before", k - 1), ("after", k + 1)):
+        if 0 <= at < len(chs):
+            line[name] = (ids or {}).get("%s#%s" % (u["key"], chs[at]["j"])) or \
+                "%s = %s" % (chs[at]["fa"], chs[at]["vals"].get("en", ""))
     share = doubt.get("share") if isinstance(doubt.get("share"), dict) else {}
     tl = _sentence_tl(u, recs)
     if not tl and isinstance(u.get("translation"), dict) and u["translation"].get("text"):
@@ -464,10 +694,10 @@ def _line(surface, us, recs, c, code, gloss, variety, rid):
                           for p, x in cands.items()}
         if share.get("by"):
             line["took"] = str(share["by"])
-    elif not tl:
+    elif not tl and c["why"]:
         line["shares"] = "not recorded"
     rec = recs.get(c["addr"]) or {}
-    words = _dict_lines(code, gloss, variety, rec.get("words") or [], ch["fa"], L)
+    words = _dict_lines(code, gloss, variety, rec.get("words") or [], ch["fa"], L, dicts, rid)
     if words.get("lines"):
         line["dict"] = words["lines"]
     if words.get("whole"):
@@ -493,10 +723,17 @@ def _sentence_tl(u, recs):
 SENSES_MOST, OWN_MOST, DEF_MOST = 4, 2, 90
 
 
-def _dict_lines(code, gloss, variety, words, fa, L):
+def _dict_lines(code, gloss, variety, words, fa, L, seen=None, rid=""):
     """The dictionary lines of a chunk's words: {"lines": ["lemma (pos): the equivalent kept; other senses: …"],
     "whole": [an entry of a source never derived from, WHOLE, with its credit]}.  The words the engine kept where
-    the record has them, else the chunk's own words."""
+    the record has them, else the chunk's own words.  `seen`: what was looked up for the lines before it, and the id of
+    the line that said it: a later line (`rid`) names that id in its place."""
+    seen = {} if seen is None else seen
+
+    def once(kind, lemma, ask):
+        if (kind, lemma) not in seen:
+            seen[(kind, lemma)] = ask()
+        return seen[(kind, lemma)]
     lemmas = []
     for w in words or ():
         if isinstance(w, dict) and w.get("lemma"):
@@ -516,7 +753,7 @@ def _dict_lines(code, gloss, variety, words, fa, L):
         others = []
         try:
             import glosslexicon
-            for s in glosslexicon.senses(code, gloss, lemma, variety)[:SENSES_MOST]:
+            for s in once("senses", lemma, lambda: glosslexicon.senses(code, gloss, lemma, variety)[:SENSES_MOST]):
                 e = [x.get("text") for x in s.get("equivalents") or () if x.get("text")][:2]
                 if e:
                     others.append(_clip(", ".join(e), 50))
@@ -524,13 +761,17 @@ def _dict_lines(code, gloss, variety, words, fa, L):
             pass
         if others:
             bits.append("senses: " + "; ".join(dict.fromkeys(others)))
+        # THE LANGUAGE'S OWN DICTIONARY only for a word the bilingual one gives no sense of (a0.8.8): half of a folder's
+        # weight, and the reviews made without it were not worse for it (docs/glossing.md has the numbers)
         own = []
         try:
             import owndict
-            for e in owndict.entries(code, lemma, quoted=True)[:OWN_MOST]:
+            for e in () if others else once("own", lemma, lambda: owndict.entries(code, lemma, quoted=True)[:OWN_MOST]):
                 if owndict.whole_only(e.get("source") or ""):
                     cr = owndict.credit(e.get("source") or "")
-                    if cr:                              # WHOLE and credited, or not at all
+                    if cr and rid and seen.setdefault(("quoted", lemma), rid) != rid:
+                        whole.append({"headword": e.get("headword"), "at": seen[("quoted", lemma)]})
+                    elif cr:                            # WHOLE and credited, or not at all
                         whole.append({"entry": {"headword": e.get("headword"), "pos": e.get("pos"),
                                                 "senses": [s.get("definition") for s in e.get("senses") or ()],
                                                 "examples": [x for s in e.get("senses") or ()
@@ -546,6 +787,9 @@ def _dict_lines(code, gloss, variety, words, fa, L):
             pass
         if own:
             bits.append("own dictionary: " + " / ".join(own))
+            # long, and the word's alone whatever the passage: once a folder.  The senses are short, and stand each time
+            if rid and seen.setdefault(("said", lemma), rid) != rid:
+                bits[-1] = "own dictionary: at %s" % seen[("said", lemma)]
         if bits:
             out.append("%s%s: %s" % (lemma, " (%s)" % upos.lower() if upos else "", " — ".join(bits)))
     return {"lines": out, "whole": whole}
@@ -595,11 +839,12 @@ WHAT = {"book": "a book", "video": "a video", "text": "a short text", "entry": "
 NOUN = {"book": "book", "video": "video", "text": "text", "entry": "entry"}
 
 
-def request(surface, where, code, gloss, variety):
+def request(surface, where, code, gloss, variety, level=None):
     """THE ONE LINE that calls the skill, as every Parseh request begins, with the folder's path in it."""
     import skills
     sk = skills.build("parseh-review")
-    fields = ([("variety", variety)] if variety else []) + [("folder", folder_of(surface, where))]
+    fields = ([("variety", variety)] if variety else []) + [("level", skills.REVIEW_LEVELS[level_of(level)][0]),
+                                                             ("folder", folder_of(surface, where))]
     # an entry is read as a short text is (skills.WHAT has no wording of its own for it)
     what = skills.WHAT.get(surface + "-review") or skills.WHAT["text-review"]
     return skills.render_header(sk.name, sk.version, sk.hash, what, (code, gloss),
@@ -628,21 +873,31 @@ def part_said(surface, part):
     return "%s (%s)" % (p[2], n) if p[2] else n
 
 
-def _review_md(surface, where, code, gloss, variety, names, n, part=None):
+def _signs_said(chosen):
+    """The words of every reason the folder's passages carry, once (the lines hold the keys)."""
+    said = dict(x for c in chosen for x in c["why"])
+    return ["", "## Why Parseh was unsure (`why`)", ""] + ["- `%s`: %s." % x for x in sorted(said.items())] if said else []
+
+
+def _review_md(surface, where, code, gloss, variety, names, n, part=None, level=None, left=0, chosen=()):
     L, G = languages.get_or_default(code), languages.get_or_default(gloss)
     import skills
     try:
-        head = request(surface, where, code, gloss, variety)
+        head = request(surface, where, code, gloss, variety, level)
     except Exception:                                   # noqa: BLE001 -- the folder still says what to do
         head = "Parseh request · parseh-review"
-    lines = [head, "", "# Review of the doubtful passages of %s" % WHAT[surface], "",
+    said, asks = skills.REVIEW_LEVELS[level_of(level)]
+    lines = [head, "", "# Review of Parseh's glosses of %s" % WHAT[surface], "",
              "Language: %s (%s), glossed in %s (%s)%s." % (L.name, code, G.name, gloss,
                                                           ", variety %s" % variety if variety else ""),
              "Part of the %s asked: %s." % (NOUN[surface],
                                             part_said(surface, part)),
-             "Passages to review: %d, in chunks.jsonl, one JSON object a line." % n,
-             "Follow skill/SKILL.md. Write your answers into answers.jsonl, one JSON object a line, then say so to "
-             "the person: they take the answers in from Parseh's page.", ""]
+             "Passages to review: %d, in chunks.jsonl, one JSON object a line." % n
+             + (" %d more are left for another folder, after this one." % left if left and level == "all" else ""),
+             "", "## The level: %s" % said, "", asks, "",
+             "Follow the skill/SKILL.md of this folder (a parseh-review skill installed before may not know the level: "
+             "then what stands above is what this folder asks). Write your answers into answers.jsonl, one JSON object a line, then say so to "
+             "the person: they take the answers in from Parseh's page."] + _signs_said(chosen) + [""]
     block = glossjob.names_block(names, "book" if surface == "book" else "text", G.name)
     if block:
         lines.extend(block)                             # the one writer, as the outside AI's gloss request has it
@@ -679,10 +934,11 @@ def _same_part(a, b):
     return (pa and pa[:2]) == (pb and pb[:2])
 
 
-def prepare(surface, where, share=None, count=None, replace=False, part=None):
+def prepare(surface, where, share=None, count=None, replace=False, part=None, level=None, older=False):
     """Write the folder for the chunks select() chooses -> {"folder", "chunks", "glossed", "doubtful", "tokens"}.
     Answers in the folder not taken in yet are not thrown away unless `replace`.  ANOTHER PART while one is asked and
     not all taken in is refused, `replace` or not: the assistant may be writing that one's answers now."""
+    level = level_of(level)
     st0 = _read_state(surface, where)
     open_ = [i for i in (st0.get("asked") or {}) if i not in set(st0.get("taken") or ())]
     if open_ and os.path.isdir(folder_of(surface, where)) and not _same_part(st0.get("part"), part):
@@ -693,10 +949,11 @@ def prepare(surface, where, share=None, count=None, replace=False, part=None):
     if not replace and _waiting(surface, where):
         raise Refused("the folder holds answers not taken in yet: take them in first")
     code, gloss, variety = language(surface, where)
-    got = select(surface, where, share, count, part)
+    got = select(surface, where, share, count, part, level, older)
     if not got["lines"]:
-        raise Refused("nothing here is doubtful enough to review: every passage Parseh was unsure of has been "
-                      "reviewed, or none was" if got["doubtful"] == 0 else "nothing to review")
+        raise Refused("nothing here is left to review at this level" if level == "all" else
+                      "nothing here is doubtful enough to review: every passage Parseh was unsure of has been "
+                      "reviewed, or none was. A higher level reads more")
     d = folder_of(surface, where)
     if os.path.isdir(d):
         for n in ("REVIEW.md", "chunks.jsonl", "answers.jsonl", os.path.join("skill", "SKILL.md")):
@@ -704,7 +961,8 @@ def prepare(surface, where, share=None, count=None, replace=False, part=None):
             if os.path.isfile(p):
                 os.remove(p)
     os.makedirs(os.path.join(d, "skill"), exist_ok=True)
-    md = _review_md(surface, where, code, gloss, variety, got["names"], len(got["lines"]), part)
+    md = _review_md(surface, where, code, gloss, variety, got["names"], len(got["lines"]), part, level,
+                    got["doubtful"] - len(got["lines"]), got["chunks"])
     with open(os.path.join(d, "REVIEW.md"), "w", encoding="utf-8") as f:
         f.write(md)
     with open(os.path.join(d, "chunks.jsonl"), "w", encoding="utf-8") as f:
@@ -715,13 +973,14 @@ def prepare(surface, where, share=None, count=None, replace=False, part=None):
     with open(os.path.join(d, "skill", "SKILL.md"), "w", encoding="utf-8") as f:
         f.write(_skill_text())
     st = _read_state(surface, where)
-    st.update(surface=surface, where=where, code=code, gloss=gloss, made=time.time(), taken=[], part=part,
+    st.update(surface=surface, where=where, code=code, gloss=gloss, made=time.time(), taken=[], part=part, level=level,
               asked={l["id"]: {"addr": c["addr"], "key": c["unit"]["key"], "j": c["chunk"]["j"], "fa": c["chunk"]["fa"],
                                "now": dict(c["chunk"]["vals"]), "why": [k for k, _w in c["why"]]}
                      for l, c in zip(got["lines"], got["chunks"])})
     _write_state(surface, where, st)
     return {"ok": True, "folder": d, "chunks": len(got["lines"]), "glossed": got["glossed"],
-            "doubtful": got["doubtful"], "tokens": got["tokens"], "part": part_said(surface, part)}
+            "doubtful": got["doubtful"], "tokens": got["tokens"], "part": part_said(surface, part),
+            "level": level, "level_name": LEVEL_NAME[level]}
 
 
 # ------------------------------------------------------------------------------------------- the way back
@@ -841,7 +1100,7 @@ def take(surface, where):
                 plan.setdefault(q["key"], []).append((rid, q, u, c, got, a))
         changed = []
         for key, items in plan.items():
-            done, drop = _write(surface, where, items, recs)
+            done, drop = _write(surface, where, items, recs, level_of(st.get("level")))
             dropped += drop
             for rid, q, u, c, got, a, old in done:
                 taken.add(rid)
@@ -879,10 +1138,10 @@ class _text_lock(object):
         texts._LOCK.release()
 
 
-def _write(surface, where, items, recs):
+def _write(surface, where, items, recs, level):
     """One sentence's answers written -> (done [(rid, q, u, c, changes or None, a, the record before)], dropped)."""
     if surface in STORED:
-        return _write_text(surface, where, items)
+        return _write_text(surface, where, items, level, recs)
     import glossregion as GR
     u = items[0][2]
     vals = {c["j"]: dict(c["vals"]) for c in u["chunks"]}
@@ -918,7 +1177,7 @@ def _write(surface, where, items, recs):
                             "why": said.get(c["j"]) or "Parseh's checks did not take it"})
             continue
         base = old if isinstance(old, dict) else {"fa": c["fa"], "evidence": {}, "words": []}
-        rec = glossing.reviewed(base, BY, "changed" if got else "kept")
+        rec = glossing.reviewed(base, BY, "changed" if got else "kept", level, sorted(_keys(base)))
         rec["fa"] = c["fa"]
         rec["en"] = (got or {}).get("en", c["vals"].get("en", ""))
         chunks[q["addr"]] = rec
@@ -927,7 +1186,7 @@ def _write(surface, where, items, recs):
     return done, dropped
 
 
-def _write_text(surface, where, items):
+def _write_text(surface, where, items, level, recs):
     import texts
     import check_annotations as CA
     c_, gloss = _store_of(surface, where)
@@ -958,7 +1217,9 @@ def _write_text(surface, where, items):
                 dropped.append({"where": "«%s»" % q["fa"], "id": rid, "why": "; ".join(errs)[:300]})
                 continue
             new.pop("doubt", None)
-        new["reviewed"] = {"by": BY, "outcome": "changed" if got else "kept", "dv": glossing.DOUBT_V}
+            new.pop("signs", None)
+        new["reviewed"] = glossing.review_mark(old, BY, "changed" if got else "kept", level,
+                                               sorted(_keys(recs[q["addr"]])))
         chs[j] = new
         done.append((rid, q, uu, c, got, a, old))
     if done:
@@ -1033,6 +1294,8 @@ def _back_text(surface, where, u, c, x):
     chs = [dict(k) for k in rec.get("chunks") or ()]
     chs[c["j"]] = dict(x["record"])
     rec["chunks"] = chs
+    if rec.get("by") == "llm" and not any(_changed_mark(k.get("reviewed")) for k in chs):
+        rec["by"] = "parseh"            # the last change of a review taken back: Parseh's sentence again
     rec["at"] = time.time()
     texts._write(p, rec)
 
@@ -1042,12 +1305,14 @@ def state(surface, where):
     st = _read_state(surface, where)
     d = folder_of(surface, where)
     try:
-        line = request(surface, where, *language(surface, where)) if os.path.isdir(d) else None
+        line = request(surface, where, *language(surface, where), level=st.get("level")) if os.path.isdir(d) else None
     except Exception:                                   # noqa: BLE001
         line = None
     return {"ok": True, "folder": d if os.path.isdir(d) else None, "request": line,
             "asked": len(st.get("asked") or {}),
             "asked_part": part_said(surface, st.get("part")) if st.get("asked") else None,
+            "asked_level": LEVEL_NAME[level_of(st.get("level"))] if st.get("asked") else None,
+            "asked_at": level_of(st.get("level")) if st.get("asked") else None,
             "waiting": _waiting(surface, where) if st.get("asked") else 0,
             "applied": [_shown(x) for x in st.get("applied") or ()]}
 

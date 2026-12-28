@@ -309,7 +309,7 @@ def _caps_here():
     caps["choose"] = bool(caps["gloss"])          # and says what it would choose for one word (a0.8.7, 27 December)
     caps["gloss_count"] = _count_pairs()
     caps["reads"] = _reads()
-    caps["reviews"] = _here_review({})[0]
+    caps["reviews"] = REVIEW_V if _here_review({})[0] else False
     caps.update(CAPS_FORCE.get("*") or {})
     caps.update(CAPS_FORCE.get(syncid.install_id()) or {})
     caps["accepts"] = switches()["accept"]
@@ -1359,8 +1359,13 @@ def _run_count(rec, say):
 # a folder, so the folder is made on a computer: "prepare" makes it there and answers where it is and the request to
 # send; "take" reads its answers in, as the computer's own page does.  One kind for a book, a video, a text and an
 # entry.  The corrected glosses come back as a glossing's do: by the exchange, a book's reader as the job's files.
+REVIEW_V = 2            # what a computer says it can prepare: true, the doubtful passages alone (a0.8.7); 2, every level
+
+
 def _need_review(caps, args):
-    return bool(caps.get("reviews"))
+    """A level above the first is never sent to a computer that would prepare the doubtful passages in its place."""
+    n = caps.get("reviews")
+    return bool(n) and (args.get("level") in (None, "", "doubted") or (n is not True and n >= 2))
 
 
 def _here_review(args):
@@ -1396,12 +1401,14 @@ def _run_review(rec, say):
                 out["outputs"] = _built_files(where, "html")
             return out
         say("Preparing the folder…")
-        if not glossreview.select(surface, where, a.get("share"), a.get("count"), part)["glossed"]:
+        if not glossreview.select(surface, where, a.get("share"), a.get("count"), part, a.get("level"),
+                                  a.get("older") is True)["glossed"]:
             raise JobFailed("the glosses of this %s have not reached %s yet: sync the two, then ask again"
                             % (glossreview.NOUN[surface], syncid.name()))
-        got = glossreview.prepare(surface, where, a.get("share"), a.get("count"), False, part)
+        got = glossreview.prepare(surface, where, a.get("share"), a.get("count"), False, part, a.get("level"),
+                                  a.get("older") is True)
         got["request"] = glossreview.state(surface, where)["request"]
-        return {"result": {k: got.get(k) for k in ("folder", "request", "chunks", "tokens", "part")}}
+        return {"result": {k: got.get(k) for k in ("folder", "request", "chunks", "tokens", "part", "level", "level_name")}}
     except JobFailed:
         raise
     except Exception as e:                          # noqa: BLE001 -- glossreview.Refused, a book gone: said

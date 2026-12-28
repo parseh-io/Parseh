@@ -98,6 +98,18 @@ def _fifth(strengths):
     return xs[max(0, int(len(xs) * FIFTH) - 1)]
 
 
+def drawn(en):
+    """The strength one chunk gives to the draw of the weakest fifth, or None.  A REVIEWED chunk gives its own still
+    (a0.8.8): drawn over the ones left alone, each review made the next weakest ones doubted, and there was no end to
+    it.  One a review changed has no doubt any more, and its mark keeps the number (glossing.reviewed).  `en`: a
+    record's evidence.en, or a stored chunk of a text, where the two lie side by side."""
+    d, mark = (en or {}).get("doubt"), (en or {}).get("reviewed")
+    if isinstance(d, dict):
+        s = d.get("share")
+        return s.get("strength") if d.get("joint") == "whole" and isinstance(s, dict) and not s.get("unexpressed") else None
+    return mark.get("strength") if isinstance(mark, dict) else None
+
+
 def unsure(texts_chunks):
     """The sentence store's chunks of one text (a Texts page's, a dictionary entry's), a list a sentence, each chunk
     Parseh was not sure of with `unsure`, its reasons: marks()'s decision for a page answered from the store, where a
@@ -106,9 +118,7 @@ def unsure(texts_chunks):
     def live(c):
         d = c.get("doubt") if isinstance(c, dict) and "reviewed" not in c else None
         return d if isinstance(d, dict) else None
-    cut = _fifth(d["share"].get("strength") for cs in texts_chunks for d in map(live, cs)
-                 if d and d.get("joint") == "whole" and isinstance(d.get("share"), dict)
-                 and not d["share"].get("unexpressed"))
+    cut = _fifth(drawn(c) for cs in texts_chunks for c in cs if isinstance(c, dict))
     out = []
     for cs in texts_chunks:
         why = [reasons(d, cut) if d else [] for d in map(live, cs)]
@@ -142,20 +152,19 @@ def marks(surface, where):
         _ctx, units = glossland._units(surface, where, first, last)
     except Exception as e:                                       # noqa: BLE001 -- the page draws no mark
         return dict(out, ok=False, error=str(e)[:200])
-    live = []
+    live, strengths = [], []
     for u in units:
         for ch in u["chunks"]:
             rec = recs.get("%s#%s" % (u["key"], ch["j"]))
             if rec is None or not belongs(rec, ch["fa"], (ch.get("vals") or {}).get("en", "")):
                 continue
+            strengths.append(drawn(_record_en(rec)))
             if not glossing.review_pending(rec):                # no doubt, or reviewed already
                 continue
             doubt = _record_en(rec).get("doubt")
             if isinstance(doubt, dict):                         # a higher dv: only the keys known here are read
                 live.append((u, ch, doubt))
-    cut = _fifth((d.get("share") or {}).get("strength") for _u, _c, d in live
-                 if d.get("joint") == "whole" and isinstance(d.get("share"), dict)
-                 and not d["share"].get("unexpressed"))
+    cut = _fifth(strengths)
     for u, ch, doubt in live:
         why = reasons(doubt, cut)
         if why:

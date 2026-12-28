@@ -67,7 +67,7 @@ class Book(_Store):
         recs = [(ch[0], D.record(ch[0][1], D.doubt(silent=True))),
                 (ch[1], D.record(ch[1][1], D.doubt(outcome="refuse"))),
                 (ch[2], D.record(ch[2][1], D.doubt(strength=0.95))),           # sure enough: never offered
-                (ch[3], D.record(ch[3][1], D.doubt(silent=True), reviewed="kept")),
+                (ch[3], D.record(ch[3][1], D.doubt(strength=0.1, silent=True), reviewed="kept")),      # the fifth is its own
                 (ch[4], D.record(ch[4][1], D.doubt(unexpressed=True)))]
         d = D.doubt(strength=0.6)
         d["share"]["translators"] = "disagree"
@@ -86,8 +86,8 @@ class Book(_Store):
         ch = self.chunks
         # the refused share first, then a silent one, unexpressed; never the sure one, never the reviewed one
         self.assertEqual(fas[0], ch[1][1]["fa"])
-        self.assertEqual(set(fas), {ch[0][1]["fa"], ch[1][1]["fa"], ch[4][1]["fa"], ch[5][1]["fa"]})
-        self.assertEqual(got["doubtful"], 4)
+        self.assertEqual(set(fas), {ch[0][1]["fa"], ch[1][1]["fa"], ch[4][1]["fa"]})
+        self.assertEqual(got["doubtful"], 3)
         self.assertGreater(got["glossed"], got["doubtful"])
         # the two numbers the dialog says: what the page marks, and what the review alone reads beside it
         import glossdoubt
@@ -96,20 +96,21 @@ class Book(_Store):
         for part in ({"first": ch[0][1]["n"], "last": ch[1][1]["n"]}, {"first": ch[4][1]["n"], "last": ch[5][1]["n"]}):
             mine = [n for n in page if part["first"] <= int(n) <= part["last"]]
             self.assertEqual(glossreview.select("book", self.d, count=50, part=part)["marked"], len(mine), part)
-        # the disagreeing translators are a reason of the review's own
-        five = next(c for c in got["chunks"] if c["chunk"]["fa"] == ch[5][1]["fa"])
+        # the disagreeing translators are a smaller sign, read from the second level on
+        odd = glossreview.select("book", self.d, count=50, level="odd")
+        five = next(c for c in odd["chunks"] if c["chunk"]["fa"] == ch[5][1]["fa"])
         self.assertIn("disagree", [k for k, _w in five["why"]])
         # a share of the text: a tenth of the glossed chunks, at least one, at most the doubtful
         one = glossreview.select("book", self.d, share=0.01)
-        self.assertEqual(len(one["chunks"]), min(4, max(1, round(one["glossed"] * 0.01))))
+        self.assertEqual(len(one["chunks"]), min(3, max(1, round(one["glossed"] * 0.01))))
         self.assertEqual(len(glossreview.select("book", self.d, count=1)["chunks"]), 1)
         self.assertGreater(one["tokens"], 0)
         with self.assertRaises(glossreview.Refused):
             glossreview.select("book", self.d, share=0)
 
     def test_the_folder(self):
-        r = glossreview.prepare("book", self.d, count=10)
-        self.assertEqual(r["chunks"], 4)
+        r = glossreview.prepare("book", self.d, count=10, level="odd")
+        self.assertEqual(r["chunks"], 5)                    # with the one kept before there were levels
         folder = r["folder"]
         self.assertTrue(folder.startswith(os.path.join(self.td, "review")))
         names = sorted(os.listdir(folder))
@@ -121,10 +122,17 @@ class Book(_Store):
         five = next(l for l in lines if l["fa"] == self.chunks[5][1]["fa"])
         self.assertIn("⟦%s⟧" % five["fa"], five["s"])
         self.assertEqual(five["now"]["en"], self.chunks[5][1]["vals"]["en"])
-        self.assertIn("nllb", five["tl"])
+        first = next(l for l in lines if l["fa"] == self.chunks[4][1]["fa"])      # the sentence's first passage asked
+        self.assertIn("nllb", first["tl"])
+        self.assertNotIn("tl", five, "said once a sentence")
         self.assertEqual(five["shares"]["nllb"], "the wet (0.60)")
-        self.assertIn("the two translations give it different words", five["why"])
-        self.assertTrue(any("before" in l or "after" in l for l in lines))
+        # NOTHING TWICE: a reason is its name, said in words once in REVIEW.md; a neighbour asked too is its id
+        self.assertIn("disagree", five["why"])
+        self.assertEqual(md.count("- `disagree`: the two translations give it different words."), 1)
+        for w in {w for l in lines for w in l.get("why") or ()}:
+            self.assertIn("- `%s`: " % w, md)
+        self.assertEqual((five["before"], first["after"]), (first["id"], five["id"]))
+        self.assertTrue(any(" = " in l.get("before", "") + l.get("after", "") for l in lines), "one not asked is said")
         with open(os.path.join(folder, "skill", "SKILL.md"), encoding="utf-8") as f:
             sk = f.read()
         self.assertTrue(sk.startswith("---\nname: parseh-review\n"))
@@ -134,7 +142,7 @@ class Book(_Store):
         self.assertFalse(os.path.exists(os.path.join(folder, "state.json")))
 
     def _prepared(self):
-        glossreview.prepare("book", self.d, count=10)
+        glossreview.prepare("book", self.d, count=10, level="odd")
         lines = [json.loads(l) for l in open(os.path.join(glossreview.folder_of("book", self.d), "chunks.jsonl"),
                                              encoding="utf-8")]
         return {l["fa"]: l for l in lines}
@@ -263,6 +271,62 @@ class Book(_Store):
             got = glossreview._dict_lines("zh", "en", None, [{"lemma": "雨"}], "雨", glossreview.languages.get("zh"))
         self.assertEqual(got, {"lines": [], "whole": []})                           # no credit: not at all
 
+    def said(self, code, senses, own, whole=()):
+        """What the dictionaries say, mocked: {lemma: [equivalents of a sense]}, {lemma: [definitions]}, and the words an
+        entry never derived from has.  -> _dict_lines for a passage, one folder's memory between the calls."""
+        import glosslexicon
+        import owndict
+        entry = {k: [{"headword": k, "pos": "noun", "source": "own", "senses": [{"definition": d} for d in ds]}] for k, ds in own.items()}
+        for k in whole:
+            entry.setdefault(k, []).append({"headword": k, "pos": "noun", "source": "whole", "senses": [{"definition": "從雲層中降落的水滴。" * 12}]})
+        for p in (mock.patch.object(glosslexicon, "senses", side_effect=lambda c, g, lemma, v: [
+                      {"equivalents": [{"text": x} for x in s]} for s in senses.get(lemma, ())]),
+                  mock.patch.object(owndict, "entries", side_effect=lambda c, lemma, quoted: entry.get(lemma, [])),
+                  mock.patch.object(owndict, "whole_only", side_effect=lambda k: k == "whole"),
+                  mock.patch.object(owndict, "credit", return_value={"name": "Ministry"})):
+            p.start()
+            self.addCleanup(p.stop)
+        seen, L = {}, glossreview.languages.get(code)
+        return lambda rid, words, fa: glossreview._dict_lines(code, "en", None, words, fa, L, seen, rid)
+
+    def test_a_definition_stands_only_where_the_dictionary_of_the_pair_has_no_sense_and_once_a_folder(self):
+        line = self.said("zh", {"雨": [["rain"], ["a great many"]]}, {"雨": ["水滴"], "霏": ["雨雪盛貌"]}, whole=("雨", "霏"))
+        rain = {"lemma": "雨", "upos": "NOUN", "equivalent": "rain"}
+        for rid in ("r1", "r2"):
+            self.assertEqual(line(rid, [rain], "雨"), {"lines": ["雨 (noun): kept: rain — senses: rain; a great many"], "whole": []},
+                             "its senses each time, no definition, no entry of its own dictionary")
+        one, two = line("r3", [{"lemma": "霏"}], "霏"), line("r7", [{"lemma": "霏"}], "霏")
+        self.assertEqual(one["lines"], ["霏: own dictionary: 霏 (noun): 雨雪盛貌"])
+        self.assertEqual(one["whole"][0]["entry"]["senses"], ["從雲層中降落的水滴。" * 12], "whole")
+        self.assertEqual((two["lines"], two["whole"]), (["霏: own dictionary: at r3"], [{"headword": "霏", "at": "r3"}]),
+                         "or not at all: never a piece of it")
+
+    def test_two_passages_left_wrong_without_definitions_have_what_they_need(self):
+        """The test of 2026-12-28 (docs/glossing.md): of 164 passages these two stayed WRONG in the folder without
+        definitions.  به این در became "one way": its line said only where its words had been met ("the rest at r17"),
+        with definitions or without.  しなかったが became "tried, but": the negation stood in both folders."""
+        line = self.said("fa", {"به": [["to", "for"]], "این": [["this", "the"]], "در": [["in", "at"], ["on", "in"], ["by", "per"], ["door"]]},
+                         {"در": ["آنچه از چوب یا آهن سازند"]})
+        line("r17", [], "در را")
+        self.assertEqual(line("r43", [], "به این در")["lines"],
+                         ["به: senses: to, for", "این: senses: this, the", "در: senses: in, at; on, in; by, per; door"], "door, in its place")
+        line = self.said("ja", {"する": [["to do"]], "が": [["'s", "of"]]}, {"が": ["（逆接）しかし。けれども。"]})
+        self.assertEqual(line("r8", [{"lemma": "する", "equivalent": "to do"}, {"lemma": "が"}], "しなかったが、")["lines"],
+                         ["する: kept: to do — senses: to do", "が: senses: 's, of"])
+        L = glossreview.languages.get("ja")
+        now = glossreview._gloss_of({"vals": {"en": "did not do (subject)", "voc": "\\dw{する}{suru} to do (not, past)"}}, L)
+        self.assertIn("(not, past)", now["voc"], "the negation Parseh knows is given with the gloss")
+        import skills
+        sk = skills.build("parseh-review").files["SKILL.md"]
+        self.assertIn("What the chunk's own words say stays in its gloss: a negation or a tense", sk)
+
+    def test_the_estimate_is_what_is_read_and_what_is_written(self):
+        got = glossreview.select("book", self.d, share=1, level="odd")
+        read = sum(len(json.dumps(l, ensure_ascii=False).encode("utf-8")) for l in got["lines"]) / glossreview.BYTES_PER_TOKEN
+        self.assertAlmostEqual(glossreview.tokens(got["lines"]) - glossreview.tokens([]),
+                               read + glossreview.WRITTEN_PER * len(got["lines"]), delta=1)
+        self.assertGreater(glossreview.tokens([]), glossreview.WRITTEN_ONCE, "and the skill")
+
 
 class Part(Book):
     """A PART (the owner, 2026-12-26): the review counts, ranks and budgets inside the stretch asked, never outside;
@@ -313,7 +377,7 @@ class Part(Book):
         asked = [json.loads(l) for l in open(os.path.join(r["folder"], "chunks.jsonl"), encoding="utf-8")]
         answers(self.S, [{"id": a["id"], "keep": True} for a in asked])
         glossreview.take("book", self.d)
-        r2 = glossreview.prepare("book", self.d, count=50, part=self.part(4, 5, "chapter 2"))
+        r2 = glossreview.prepare("book", self.d, count=50, part=self.part(4, 5, "chapter 2"), level="odd")
         asked2 = [json.loads(l) for l in open(os.path.join(r2["folder"], "chunks.jsonl"), encoding="utf-8")]
         self.assertEqual({a["fa"] for a in asked2}, {self.chunks[4][1]["fa"], self.chunks[5][1]["fa"]})
         self.assertEqual(glossreview.state("book", self.d)["asked_part"].split(" (")[0], "chapter 2")
@@ -324,7 +388,191 @@ class Part(Book):
     def test_removing_the_folder_lets_another_part_in(self):
         glossreview.prepare("book", self.d, count=50, part=self.part(0, 1))
         glossreview.remove("book", self.d)
-        self.assertEqual(glossreview.prepare("book", self.d, count=50, part=self.part(4, 5))["chunks"], 2)
+        self.assertEqual(glossreview.prepare("book", self.d, count=50, part=self.part(4, 5), level="odd")["chunks"], 2)
+
+
+class Levels(Book):
+    """HOW MUCH THE ASSISTANT READS (a0.8.8): what each level selects, what it says to the assistant, and the mark that
+    keeps it."""
+    def fas(self, level, **kw):
+        return [c["chunk"]["fa"] for c in glossreview.select("book", self.d, share=1, level=level, **kw)["chunks"]]
+
+    def test_each_level_reads_the_one_below_it_and_more(self):
+        ch = [c["fa"] for _u, c in self.chunks]
+        sets = {k: self.fas(k) for k in glossreview.LEVELS}
+        self.assertEqual(set(sets["doubted"]), {ch[0], ch[1], ch[4]}, "the ones the page marks")
+        self.assertEqual(set(sets["odd"]), {ch[0], ch[1], ch[3], ch[4], ch[5]}, "a smaller sign, and one kept lower")
+        self.assertEqual(sets["all"], ch[:6], "every chunk Parseh glossed (the rest has no record), in the text's order")
+        self.assertLess(glossreview.select("book", self.d, count=1, level="odd")["tokens"],
+                        glossreview.select("book", self.d, level="all")["tokens"])
+        self.assertEqual(self.fas("doubted"), [c["chunk"]["fa"] for c in glossreview.select("book", self.d, share=1)["chunks"]],
+                         "no level asked: the first")
+        with self.assertRaises(glossreview.Refused):
+            glossreview.select("book", self.d, level="harsh")
+
+    def test_a_review_of_the_doubted_ones_leaves_none_doubted(self):
+        """The weakest fifth stays the one drawn before the review: drawn again over the rest, it marked new ones each
+        time, and the lowest level never ended."""
+        path = os.path.join(self.d, glossjob.RECORD)
+        doc = {"v": 1, "chapters": {}, "chunks": {}}
+        for k, (u, c) in enumerate(self.chunks[:20]):
+            doc["chunks"]["%s#%s" % (u["key"], c["j"])] = D.record(c, D.doubt(strength=0.3 + k / 50.0))
+        with open(path, "w", encoding="utf-8") as f:
+            json.dump(doc, f, ensure_ascii=False)
+        import glossdoubt
+        self.assertEqual(len(self.fas("doubted")), 4)
+        self.assertEqual(len(glossdoubt.marks("book", self.d)["chunks"]), 4)
+        made = glossreview.prepare("book", self.d, share=1)
+        asked = [json.loads(l) for l in open(os.path.join(made["folder"], "chunks.jsonl"), encoding="utf-8")]
+        with open(os.path.join(made["folder"], "answers.jsonl"), "w", encoding="utf-8") as f:
+            for i, q in enumerate(asked):
+                f.write(json.dumps({"id": q["id"], "keep": True} if i % 2 else
+                                   {"id": q["id"], "fa": q["fa"], "en": "another gloss %d" % i, "class": "choice", "why": "w"},
+                                   ensure_ascii=False) + "\n")
+        got = glossreview.take("book", self.d)
+        self.assertEqual((len(got["changed"]), len(got["kept"])), (2, 2), got)
+        self.assertEqual(self.fas("doubted"), [], "one kept, one changed: neither lets another in")
+        self.assertEqual(glossdoubt.marks("book", self.d)["chunks"], {}, "the page draws the same")
+
+    def test_a_record_with_no_doubt_is_read_by_its_other_signs_or_by_everything(self):
+        path = os.path.join(self.d, glossjob.RECORD)
+        doc = json.load(open(path, encoding="utf-8"))
+        for (u, c), ev in zip(self.chunks[6:9], ({"weak": True}, {"en": {"from": "composed"}}, {})):
+            rec = dict(D.record(c), en=c["vals"]["en"])
+            rec["evidence"] = dict(rec["evidence"], **ev)
+            doc["chunks"]["%s#%s" % (u["key"], c["j"])] = rec
+        with open(path, "w", encoding="utf-8") as f:
+            json.dump(doc, f, ensure_ascii=False)
+        fas = [c["fa"] for _u, c in self.chunks[6:9]]
+        self.assertEqual([f in self.fas("odd") for f in fas], [True, True, False])
+        self.assertEqual([f in self.fas("all") for f in fas], [True, True, True])
+        self.assertEqual([f in self.fas("doubted") for f in fas], [False, False, False])
+
+    def write(self, recs):
+        with open(os.path.join(self.d, glossjob.RECORD), "w", encoding="utf-8") as f:
+            json.dump({"v": 1, "chapters": {}, "chunks": {"%s#%s" % (u["key"], c["j"]): r for (u, c), r in
+                                                          zip(self.chunks, recs)}}, f, ensure_ascii=False)
+
+    def test_a_sign_on_most_of_the_text_brings_nothing_in_by_itself_and_a_review_does_not_bring_it_back(self):
+        """12 glosses: "composed" on 8 (more than half), "little" on 3 of the others and on one of the 8."""
+        recs = []
+        for k, (_u, c) in enumerate(self.chunks[:12]):
+            r = dict(D.record(c), en=c["vals"]["en"])
+            r["evidence"] = dict(r["evidence"], en={"from": "composed" if k < 8 else "span"}, **({"weak": True} if k in (0, 8, 9, 10) else {}))
+            recs.append(r)
+        self.write(recs)
+        ch = [c["fa"] for _u, c in self.chunks[:12]]
+        self.assertEqual(set(self.fas("odd")), {ch[0], ch[8], ch[9], ch[10]})
+        self.assertEqual(self.fas("all"), ch)
+        got = glossreview.select("book", self.d, share=1, level="odd")["chunks"]
+        self.assertIn("composed", [k for k, _w in next(c for c in got if c["chunk"]["fa"] == ch[0])["why"]], "still said")
+        made = glossreview.prepare("book", self.d, share=1, level="all")
+        asked = [json.loads(l) for l in open(os.path.join(made["folder"], "chunks.jsonl"), encoding="utf-8")]
+        answers(self.S, [{"id": a["id"], "fa": a["fa"], "en": "made better"} for a in asked[1:7]])      # six of the eight
+        self.assertEqual(len(glossreview.take("book", self.d)["changed"]), 6)
+        self.assertEqual(set(self.fas("odd")), {ch[0], ch[8], ch[9], ch[10]}, "2 composed of 6 left: still common here")
+
+    def test_a_gloss_whose_line_was_not_kept_is_left_out_said_and_included_only_when_asked(self):
+        """Glossed before a0.8.8: nobody can tell an edited one, so the person says."""
+        self.write([D.record(c) if k < 4 else dict(D.record(c), en=c["vals"]["en"]) for k, (_u, c) in enumerate(self.chunks[:6])]
+                   + [dict(D.record(self.chunks[6][1]), en="what Parseh wrote before a person changed it")])
+        ch = [c["fa"] for _u, c in self.chunks[:6]]
+        got = glossreview.offer("book", self.d)
+        self.assertEqual((got["older"], got["older_in"], got["wrote"], got["levels"][2]["chunks"]), (4, False, 2, 2))
+        self.assertEqual(self.fas("all"), ch[4:])
+        got = glossreview.offer("book", self.d, older=True)
+        self.assertEqual((got["older"], got["older_in"], got["wrote"], got["levels"][2]["chunks"]), (4, True, 6, 6),
+                         "the edited one stays out")
+        made = glossreview.prepare("book", self.d, level="all", older=True)
+        self.assertEqual(made["chunks"], 6)
+        asked = [json.loads(l) for l in open(os.path.join(made["folder"], "chunks.jsonl"), encoding="utf-8")]
+        answers(self.S, [{"id": asked[0]["id"], "fa": ch[0], "en": "made better"}] + [{"id": a["id"], "keep": True} for a in asked[1:]])
+        self.assertEqual(len(glossreview.take("book", self.d)["changed"]), 1)
+        got = glossreview.offer("book", self.d)
+        self.assertEqual((got["older"], got["corrected"], got["wrote"], got["levels"][2]["kept"], got["levels"][2]["of"]),
+                         (0, 1, 5, 5, 0), "read now, each has its line")
+        self.assertEqual(got["glossed"] - got["wrote"] - got["corrected"] - got["older"],
+                         sum(1 for _u, c in self.chunks if c["fa"] not in ch), "the rest is nobody Parseh knows")
+
+    def test_a_folder_s_ceiling_offers_the_rest_at_the_same_level(self):
+        with mock.patch.object(glossreview, "COUNT_MOST", 4):
+            seen = []
+            for left in (6, 2):
+                one = glossreview.offer("book", self.d, share=1, level="all")
+                self.assertEqual((one["most"], one["levels"][2]["of"], one["levels"][2]["chunks"]), (4, left, min(4, left)))
+                made = glossreview.prepare("book", self.d, share=1, level="all")
+                asked = [json.loads(l) for l in open(os.path.join(made["folder"], "chunks.jsonl"), encoding="utf-8")]
+                seen += [a["fa"] for a in asked]
+                answers(self.S, [{"id": a["id"], "keep": True} for a in asked])
+                glossreview.take("book", self.d)
+                self.assertEqual(glossreview.state("book", self.d)["asked_at"], "all")
+            self.assertEqual(seen, [c["fa"] for _u, c in self.chunks[:6]])
+
+    def test_the_offer_counts_every_level(self):
+        got = glossreview.offer("book", self.d, share=1)
+        self.assertEqual([(l["id"], l["chunks"]) for l in got["levels"]], [("doubted", 3), ("odd", 5), ("all", 6)])
+        for l in got["levels"]:
+            self.assertEqual(l["tokens"], glossreview.select("book", self.d, share=1, level=l["id"])["tokens"], l["id"])
+        self.assertEqual((got["marked"], got["read"]), (3, 1))
+        self.assertEqual((got["level"], got["chunks"]), ("doubted", 3))
+        self.assertEqual(glossreview.offer("book", self.d, count=1)["levels"][1]["chunks"], 1, "the limit holds")
+        self.assertEqual(glossreview.offer("book", self.d, count=1)["levels"][2]["chunks"], 6, "everything has none")
+        with mock.patch.object(glossreview, "COUNT_MOST", 2):
+            last = glossreview.offer("book", self.d)["levels"][2]
+        self.assertEqual((last["chunks"], last["of"]), (2, 6))
+
+    def test_a_chunk_kept_is_read_again_only_higher_and_one_changed_never(self):
+        ch = [c["fa"] for _u, c in self.chunks]
+
+        def review(level, change=()):
+            r = glossreview.prepare("book", self.d, share=1, level=level, replace=True)
+            asked = [json.loads(l) for l in open(os.path.join(r["folder"], "chunks.jsonl"), encoding="utf-8")]
+            answers(self.S, [{"id": a["id"], "fa": a["fa"], "en": "made better"} if a["fa"] in change else
+                             {"id": a["id"], "keep": True} for a in asked])
+            return glossreview.take("book", self.d)
+        review("doubted", {ch[0]})
+        self.assertEqual(self.fas("doubted"), [])
+        self.assertEqual(set(self.fas("odd")), {ch[1], ch[3], ch[4], ch[5]}, "kept lower: read again; changed: never")
+        got = review("odd", {ch[5]})
+        self.assertEqual((self.fas("doubted"), self.fas("odd")), ([], []))
+        self.assertEqual(self.fas("all"), [ch[1], ch[2], ch[3], ch[4]])
+        rec = glossjob.read_record(self.d)["chunks"]["%s#%s" % (self.chunks[1][0]["key"], self.chunks[1][1]["j"])]
+        self.assertEqual(rec["evidence"]["en"]["reviewed"]["level"], "odd")
+        # taken back, the chunk is as the lower review left it: to be read again at this level
+        glossreview.take_back("book", self.d, got["changed"][0]["n"])
+        self.assertEqual(self.fas("odd"), [ch[5]])
+        review("all")
+        self.assertEqual([self.fas(k) for k in glossreview.LEVELS], [[], [], []])
+        with self.assertRaises(glossreview.Refused):
+            glossreview.prepare("book", self.d, level="all")
+
+    def test_a_gloss_a_person_wrote_over_is_never_read(self):
+        import texwrite
+        path = os.path.join(self.d, glossjob.RECORD)
+        u, c = self.chunks[2]
+        self.assertIn(c["fa"], self.fas("all"))
+        texwrite.edit_chunk(u["path"], c["local"], {"en": "a person's own line"})
+        self.assertNotIn(c["fa"], self.fas("all"))
+        self.assertTrue(os.path.isfile(path))
+
+    def test_the_folder_says_its_level(self):
+        import skills
+        for level in glossreview.LEVELS:
+            r = glossreview.prepare("book", self.d, share=1, level=level)
+            self.assertEqual((r["level"], r["level_name"]), (level, glossreview.LEVEL_NAME[level]))
+            md = open(os.path.join(r["folder"], "REVIEW.md"), encoding="utf-8").read()
+            said, asks = skills.REVIEW_LEVELS[level]
+            self.assertEqual(skills.parse_header(md)["level"], said)
+            self.assertIn(asks, md)
+            self.assertEqual(skills.parse_header(glossreview.state("book", self.d)["request"])["level"], said)
+            self.assertEqual(glossreview.state("book", self.d)["asked_level"], glossreview.LEVEL_NAME[level])
+        lines = [json.loads(l) for l in open(os.path.join(r["folder"], "chunks.jsonl"), encoding="utf-8")]
+        self.assertEqual([l["fa"] for l in lines], [c["fa"] for _u, c in self.chunks[:6]])
+        self.assertNotIn("why", lines[2], "no sign of trouble: none is claimed")
+
+
+for _n in [n for n in dir(Book) if n.startswith("test_") and n not in Levels.__dict__]:
+    setattr(Levels, _n, None)
 
 
 class Video(_Store):
@@ -403,6 +651,27 @@ class Text(_Store):
         rec = texts.sentence("it", "en", "Il gatto dorme.")
         self.assertEqual(rec["chunks"][1]["en"], "is asleep")
         self.assertIn("doubt", rec["chunks"][1])
+        self.assertEqual(rec["by"], "parseh", "the review's only change taken back: the sentence is Parseh's again")
+
+    def test_everything_of_a_text_after_one_of_its_chunks_was_changed(self):
+        r = glossreview.prepare("text", self.where, share=1)
+        line = json.loads(open(os.path.join(r["folder"], "chunks.jsonl"), encoding="utf-8").readline())
+        answers(("text", self.where), [{"id": line["id"], "fa": "dorme.", "en": "sleeps"}])
+        glossreview.take("text", self.where)
+        got = glossreview.select("text", self.where, level="all")
+        self.assertEqual([c["chunk"]["fa"] for c in got["chunks"]], ["Il gatto", "Il cane", "abbaia."])
+        self.assertEqual([("tl" in l) for l in got["lines"]], [True, False, False])
+        self.assertEqual(texts.sentence("it", "en", "Il gatto dorme.")["chunks"][1]["reviewed"]["level"], "doubted")
+
+    def test_a_text_s_record_keeps_the_smaller_signs(self):
+        g = {"chunks": [{"fa": "Il gatto", "en": "the cat", "evidence": {"weak": True, "words": [], "en": {"from": "composed"}}},
+                        {"fa": "dorme.", "en": "sleeps", "evidence": {"weak": False, "words": [], "en": {"from": "span"}}}]}
+        chs = texts._record_of(g, {"dictionary"}, "x", "")["chunks"]
+        self.assertEqual(chs[0]["signs"], {"weak": True, "from": "composed"})
+        self.assertEqual(chs[1]["signs"], {}, "none, and said: a chunk without the key was glossed before a0.8.8")
+
+    def test_a_text_glossed_before_the_signs_were_kept_is_counted(self):
+        self.assertEqual(glossreview.offer("text", self.where)["signless"], 4)
 
 
 class Entry(_Store):
@@ -528,6 +797,11 @@ class Skill(unittest.TestCase):
         body = sk.files["SKILL.md"]
         for k, _s in skills.REVIEW_CLASSES:
             self.assertIn("`%s`" % k, body)
+        for level in glossreview.LEVELS:
+            for words in skills.REVIEW_LEVELS[level]:
+                self.assertIn(words, body)
+        self.assertIn("`clumsy`, `other`;", body)
+        self.assertGreaterEqual(len({x[0] for x in skills.REVIEW_EXAMPLES}), 3, "examples of several pairs")
         self.assertIn("never the whole sentence's translation", body)
         self.assertIn("answers.jsonl", body)
 

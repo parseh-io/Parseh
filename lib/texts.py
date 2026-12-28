@@ -525,6 +525,11 @@ def _record_of(glossed, use, line, sources_):
             doubt = ((glossing.evidence_stored(ev) or {}).get("en") or {}).get("doubt")
             if doubt is not None:
                 d["doubt"] = doubt
+            # the smaller signs a book's record keeps in its evidence, for the review's higher levels (glossreview.signs)
+            en = ev.get("en") if isinstance(ev.get("en"), dict) else {}
+            signs = dict({"weak": True} if ev.get("weak") else {},
+                         **({"from": en["from"]} if en.get("from") in ("composed", "part") else {}))
+            d["signs"] = signs              # {} says there is none: a chunk without the key was glossed before a0.8.8
         chunks.append(d)
     return {"chunks": chunks, "by": "parseh", "made": _made(use, line, sources_)}
 

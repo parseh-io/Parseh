@@ -114,11 +114,12 @@ which level wrote each chapter.
 
 ## A review by an AI assistant
 
-Where Parseh glossed a book itself, it notes the passages it was unsure of.
-In **gloss a stretch**, **Have an AI assistant review the doubtful
-passages…** prepares a folder of those passages for an assistant that works
-in a folder (Claude Code, Cowork or another), and takes its answers back in,
-each checked first ([A review of the doubtful passages](../studio/skills.md#a-review-of-the-doubtful-passages)).
+Where Parseh glossed a book itself, an assistant of yours can read its glosses.
+In **gloss a stretch**, **Have an AI assistant review the glosses…** asks how much
+it reads (only what Parseh doubted, also what looks odd, or everything), prepares
+a folder for an assistant that works in a folder (Claude Code, Cowork or another),
+and takes its answers back in,
+each checked first ([A review of Parseh's glosses](../studio/skills.md#a-review-of-parsehs-glosses)).
 Picked from a stretch, the review is of that stretch alone, so only what you
 are reading costs tokens; **the whole book** is the other choice.
 

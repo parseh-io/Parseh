@@ -17,7 +17,7 @@ An entry is shown as the dictionary has it. Three controls, each its own button,
   original, marked as a machine's translation with the translator's credit.
 - **Gloss with Parseh.** Each definition and example glossed by Parseh's own engine (`lib/glossing.py`), drawn as the
   reader draws a glossed line. Nothing is glossed before the press. A gloss, once made, is kept and reused.
-- **Have an LLM review it.** On the entry's page, where Parseh was unsure of some of the gloss (below, "The review by
+- **Have an AI assistant review the glosses…** On the entry's page, once any of it is glossed (below, "The review by
   an AI assistant").
 
 The result page draws each entry it lists as a card: its own dictionaries', the bilingual section's and a kept online
@@ -572,9 +572,9 @@ the pages lane's quiet mark.
 
 An entry's glossed texts are a surface of `lib/glossreview.py` like a short text's: `"entry"`, where
 `"<code>/<gloss>/<entry id>"`. Its sentences are the ones Gloss with Parseh kept in the sentence store under the
-source `dictionary:<entry id>`. The entry's page shows **Have an LLM review it** where `glossreview.select` finds
-doubtful chunks, and while a change of the review can still be taken back (`entry`'s `review`: `{"chunks",
-"changes"}`; never on a device, where the folder cannot be made). It opens the dialog a book, a video and a text
+source `dictionary:<entry id>`. The entry's page shows **Have an AI assistant review the glosses…** wherever
+Parseh glossed any of it, doubted or not (a0.8.8), and while a change of the review can still be taken back (`entry`'s
+`review`: `{"chunks", "changes"}`; never on a device, where the folder cannot be made). It opens the dialog a book, a video and a text
 open (`lib/glossreview.js`), through `POST /dictionary/api/review/<state|prepare|open|take|remove|back>` with `{lang,
 id, to}`. Parseh hands over the folder and never launches the agent. It takes the answers back, and each change is
 listed with Take back. An entry of a dictionary marked `"derive": false` (`owndict.whole_only`) is refused, never

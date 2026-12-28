@@ -562,12 +562,11 @@ def note_landing(surface, where, written, by, level=None, glossed=None, rules=No
                 ev = stored(ev)
             words = u.get("words") or []
             mine = [words[i] for i in (ev.get("words") or []) if isinstance(i, int) and 0 <= i < len(words)]
-            chunks[addr] = {"fa": c.get("fa", ""), "evidence": ev,
+            # the line Parseh wrote: the quiet mark, and the review, leave the chunk once its line is not that one
+            # (edited by hand, kept from before by a per-field fill).  Kept without a doubt too since a0.8.8, whose
+            # review can read every chunk Parseh glossed
+            chunks[addr] = {"fa": c.get("fa", ""), "en": c.get("en", ""), "evidence": ev,
                             "words": [slim_word(w) for w in mine]}
-            if "doubt" in ((ev.get("en") or {}) if isinstance(ev.get("en"), dict) else {}):
-                # the line Parseh wrote, beside its doubt: the quiet mark goes once the line is not that one
-                # (edited by hand, kept from before by a per-field fill); a record without a doubt is as it was
-                chunks[addr]["en"] = c.get("en", "")
         else:
             chunks.pop(addr, None)          # written by another way now: Parseh's evidence is not its
     # a sentence landed again: a record of it whose chunk is no longer there, or holds other text now (chunks cut
