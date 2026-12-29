@@ -803,12 +803,12 @@ prompt: |
   // every {{KEY}} server.py's page_edit fills: STUDIO is the studio's own
   // prefix (empty here, where the studio is the whole site), PROSE_JSON the
   // `lang:` record, and the three that say there is no shelf of decks or notes
-  const replacements={BASE:'',STUDIO:'',TITLE:'Authoring',DOC_ID:'',TARGET:'ar',MARKDOWN:initial,
+  const replacements={BASE:'',STUDIO:'',TITLE:'Authoring',DOC_ID:'',TARGET:'ar',TARGET_NAME:'Arabic',MARKDOWN:initial,
     LANG_JSON:JSON.stringify(previewDoc.lang_record),LANGS_JSON:JSON.stringify([previewDoc.lang_record]),
     PROSE_JSON:JSON.stringify({code:'en',name:'English',native:'English',dir:'ltr',babel:'english',taught:true}),
     DECKS_BASE:'',NOTES_SOURCE:'',NAMES_MARK:'',SYNC_UNIT:'',
     // the app mode's head and foot (a0.7.1, 3D): empty on a computer, as server.py fills them with the mode off
-    APP_EDIT_HEAD:'',APP_EDIT_FOOT:'',...audioKeys};
+    APP_EDIT_HEAD:'',APP_EDIT_FOOT:'',KANA_HIDDEN:previewDoc.lang_record.reading?'':'hidden',...audioKeys};
   for(const [key,value] of Object.entries(replacements))editHtml=editHtml.replaceAll(`{{${key}}}`,()=>value);
   // a key the template gained and this page does not fill would be served as
   // literal braces, and a script path with braces in it is a file that is never found

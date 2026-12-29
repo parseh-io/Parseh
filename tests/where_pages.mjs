@@ -440,6 +440,30 @@ async function firstOpening(url, host, bar, text, what, {phone = true, late = LA
   }
 }
 
+/* THE PHONE'S SHEET SLOWER THAN THE TEXT (12-29: a slow run, the second opening, 190 px): the bar was measured without it,
+   as the browser's.  The sheet is held until nothing else has come for a while; no worker, which would answer
+   the second time by itself. */
+async function slowSheet(url, opts) {
+  const ctx = await browser.newContext({...opts, serviceWorkers: 'block'}), p = await ctx.newPage();
+  let held = 0, last = 0;
+  for (const e of ['request', 'requestfinished', 'requestfailed']) p.on(e, () => { last = Date.now(); });
+  await ctx.route(/\/mobile\.css/, async r => { held++; while (Date.now() - last < 600) await sleep(50); await r.continue().catch(() => {}); });
+  await p.addInitScript(() => {
+    localStorage.setItem('parseh_mode', 'mobile');
+    const S = window.__at = [];
+    (function f() { const t = document.querySelector('.para'); if (t) S.push(Math.round(t.getBoundingClientRect().top + scrollY)); requestAnimationFrame(f); })();
+  });
+  for (const time of ['first', 'second']) {
+    held = 0;
+    await p.goto(mac.base + url);
+    await seen(() => p.evaluate(() => !!document.querySelector('header .pg-gear')), 'the bar is whole');
+    await sleep(300);
+    const got = await p.evaluate(() => ({moved: Math.max(...__at.map(y => Math.abs(y - __at.at(-1)))), bar: document.querySelector('header').offsetHeight, room: parseFloat(getComputedStyle(document.body).paddingTop)}));
+    check(held === 1 && got.moved <= 1 && got.room === got.bar + 6, `the reader, the mobile pages, its sheet slower than the text, the ${time} time: the text keeps its place and no room is left empty`, JSON.stringify([held, got]));
+  }
+  await ctx.close();
+}
+
 /* THE ROOM OF THE BAR AFTER THE FIRST TIME (lib/parseh.js barRoom): the height it had here is the one it opens with, bars
    put away stay away from the first frame, and the room goes with the bar when a person puts it away or turns the page. */
 async function openingAgain(url) {
@@ -460,7 +484,7 @@ async function openingAgain(url) {
     const one = await open(), two = await open(), kept = await p.evaluate(() => localStorage.getItem('bk_barroom'));
     check(one.moved <= 1 && two.moved <= 1, `the reader, ${form}: the text keeps its place, the first time and the second`, JSON.stringify([one, two]));
     check(two.room === two.bar + 6 && !Object.keys(JSON.parse(kept || '{}')).length, `the reader, ${form}: the room is the bar's own height, measured right and so with nothing kept`, JSON.stringify([two, kept]));
-    if (mobile) { await ctx.close(); continue; }
+    if (mobile) { await ctx.close(); await slowSheet(url, opts); continue; }
     await p.click('#bars');
     await sleep(200);
     eq(await p.evaluate(() => getComputedStyle(document.body).paddingTop), '6px', 'the reader: the bars put away, their room goes with them');
