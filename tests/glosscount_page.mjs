@@ -156,7 +156,7 @@ try {
   assert(/Counted on \d+ \w+ 20\d\d/.test(done), 'done with the date: ' + done.split('\n').find(l => /Counted/.test(l)));
   // what the Stop interrupted is all in the count: a side of over 60 words, or with none, is left out, and no more
   const n = await page.evaluate(async () => (await (await fetch('/lookup/api/countstate', {method: 'POST',
-    headers: {'Content-Type': 'application/json'}, body: JSON.stringify({code: 'fa', gloss: 'en'})})).json()).done.pairs);
+    headers: {'Content-Type': 'application/json'}, body: JSON.stringify({code: 'fa', gloss: 'en'})})).json()).count.done.pairs);
   assert(n <= PAIRS && n > PAIRS * 0.9, `the count has the part's pairs, those read before the Stop and after it: ${n} of ${PAIRS}`);
   await shot(page, 'count-done-1280-light');
   await ctx.close();
