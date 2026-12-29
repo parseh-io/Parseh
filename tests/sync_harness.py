@@ -281,14 +281,16 @@ def fake_jobs(serve, fake):
         bookbuild.ROOT = fake["real_build"]["root"]
 
         def begin():
+            # once this server's own shelves are in place, and its jobs begun: before, the book was looked for in the
+            # checkout's
+            while not (syncjobs._LOOP["thread"] and syncjobs._LOOP["thread"].is_alive()):
+                time.sleep(.05)
             rec = {"id": "aaaabbbbcccc", "kind": "book-build", "unit": fake["real_build"]["unit"], "args": {"what": "pdf"},
                    "asked_by": "another", "asked_by_name": "Another", "state": "taken", "at": time.time()}
             with syncjobs._LOCK:
                 syncjobs._doc()["doing"][rec["id"]] = rec
             syncjobs._work(rec["id"])
-        t = threading.Timer(1.0, begin)
-        t.daemon = True
-        t.start()
+        threading.Thread(target=begin, daemon=True).start()
     else:
         syncjobs.RUNNERS["book-build"] = build
 
