@@ -82,7 +82,9 @@ PACK_FORMAT = 3
 # the parse's ezafe is kept apart from a two-word entry and two names (wordezafe), and a unit never holds meanings of
 # two parts of speech (wordsense.units: shop the noun and shop the verb are two cards).  Nothing is taken away: a pack
 # of rules 5 is read as it is, and called behind.
-PACK_RULES = 7
+# 8 (a0.8.8): a sentence reached only by the spoken pass's reading of a form is kept where its translation names a
+# meaning of the word (RULE_SPOKEN_NAMED); only a language with spoken rules has such sentences (RULES_GATED).
+PACK_RULES = 8
 # a0.8.5, the seven points A5: the sentences' text kept mended (mend_texts)
 RULE_MEND_TEXT = True
 # WHAT A PACK BUILT BY OLDER RULES LACKS, in the learner's words: one sentence per rules number it is below
@@ -97,9 +99,10 @@ RULES_LACKED = {
     6: "before Parseh read more of the Persian transliteration line, its ezafe, and studied a word's noun and verb "
        "apart",
     7: "before Parseh read the written entries (an AI model's, checked) for meanings and words its sentences may earn",
+    8: "before Parseh asked a sentence's translation whether a form read as everyday speech is that word",
 }
 # a rules number that changes a pack only in some cases: {number: f(meta) -> does building it again change it?}
-RULES_GATED = {7: lambda meta: _written_would_change(meta)}
+RULES_GATED = {7: lambda meta: _written_would_change(meta), 8: lambda meta: _spoken_would_change(meta)}
 
 # THE SOURCES OF A SENTENCE, `sent.source`, most trusted first (wordgen.SOURCES names them, the learner's
 # "lowest source" caps them).  The word alone, with its dictionary meaning or a pictogram, is no sentence
@@ -207,6 +210,12 @@ _CATEGORY_FLAGS = {"gender violence": 1 << 5, "sexual crime": (1 << 5) | (1 << 6
 # spoken_entry); never for a form the door's own test takes for a name, nor one in another script (a romanisation
 # in the text).  Persian only: no other language has spoken rules -- RULE_SPOKEN_CANDIDATE
 RULE_SPOKEN_CANDIDATE = True
+# a0.8.8: such a reading is a guess about the form, which no page of the dictionary backs, so EACH SENTENCE HAS TO SAY
+# IT: one whose translation names no meaning of the word is left out for it (keep_to_meaning), as a sentence of a form
+# that is another headword's too already was.  «من و تو آمدیم.» ("You and I came") stood under در "in" with no meaning
+# in a pack whose dictionary lacks تو; full dictionaries showed it on names (بوساک "Boussac" under بساک "anther").  Not
+# asked of the affix rules' readings: those are grammar, and most are right where a free translation names nothing
+RULE_SPOKEN_NAMED = True
 # fixes.md 28 no-meaning-words: a word with no meaning (no gloss, no translation) and fewer than three sentences is
 # left out of the pack (per_word) -- RULE_NO_MEANING_FEW
 RULE_NO_MEANING_FEW = True
@@ -1040,6 +1049,19 @@ def _written_would_change(meta):
         import writtensource                                  # noqa: E402
         return bool(writtensource.path_for((meta or {}).get("lang") or "", (meta or {}).get("gloss") or "en"))
     except Exception:                                         # noqa: BLE001 -- no source: nothing to change
+        return False
+
+
+def _spoken_would_change(meta):
+    """Rules 8 matter only to a pack of a language the spoken pass has rules for (RULE_SPOKEN_NAMED)."""
+    if not (RULE_SPOKEN_CANDIDATE and RULE_SPOKEN_NAMED):
+        return False
+    try:
+        import languages                                      # noqa: E402
+        import lookup                                         # noqa: E402
+        import spoken                                         # noqa: E402
+        return bool(spoken.rules(lookup, languages.get((meta or {}).get("lang") or "")))
+    except Exception:                                         # noqa: BLE001 -- a language not here: nothing to change
         return False
 
 
@@ -7055,6 +7077,8 @@ class _Builder:
           of them all.  A sentence whose translation names none of the word's meanings, while its form is also
           another headword's (`form_other`), is left out for the word: nothing in it says it is this word.
           It is not given to the other word either: the forms are not grouped (decided 2026-12-04).
+        - A FORM ONLY THE SPOKEN PASS READS AS THE WORD (a0.8.8, RULE_SPOKEN_NAMED).  No page of the dictionary
+          says the form is this word's, so the same is asked of each of its sentences.
         - A HELPER OF ANOTHER VERB.  A sentence whose only reading was a gloss-language helper ("I AM going",
           "they ARE separated": wordsense.helper_keys) teaches no meaning of the word, and is left out; so is a
           sentence of an English word (a pack of English learned) that stands there as a helper itself.
@@ -7093,6 +7117,10 @@ class _Builder:
             elif not s["trans"] and s.get("form_f") in self.form_also and not (
                     said_own & (gx.keys(dst) - self.ws.helper_keys(dst, gx))):
                 why = "another word's form"
+            elif RULE_SPOKEN_NAMED and not s["trans"] and (mine or said_own) \
+                    and self.peeled.get(s.get("form_f")) == "spoken" and not (
+                        said_own & (gx.keys(dst) - self.ws.helper_keys(dst, gx))):
+                why = "a spoken reading its translation does not name"
             elif self.dict is not None and self.L.spaced and not w.multi:
                 for ek, _idx in self.in_expressions(s["src"], w):
                     # the expression's sentence, unless the translation names a meaning of the word's own
