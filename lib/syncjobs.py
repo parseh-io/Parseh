@@ -743,6 +743,30 @@ def _stopped(rec):
     return rec.get("state", "taken") != "taken"
 
 
+# A LENT JOB WHOSE WORK IS A TASK (a count, a glossing: lib/tasks.py): the task's record names the job (`lent`), on the
+# disk from its start.  The job's thread only follows it, a look a second; the cancel tells the task itself, before it
+# is answered, so a kill in between leaves nothing to go on with -- and so does one that arrives after a restart, which
+# forgot the job (_doc) and went on with its task.
+def _lent(rec):
+    return {"lent": rec["id"]} if rec.get("id") else {}
+
+
+def _end_lent(jid):
+    """The task this job began is told to stop; never one it only joined, or that somebody here asked for since."""
+    if not jid:
+        return
+    import tasks
+    for t in tasks.live():
+        if t.get("lent") != jid:
+            continue
+        if t.get("kind") == "glosscount":
+            import glosscount
+            if not glosscount.wanted(t["id"]):
+                tasks.cancel(t["id"])
+        else:
+            tasks.stop(t["id"])                 # what is glossed is kept
+
+
 def _record_here(rec, say):
     """The sound of the job's YouTube video, recorded on this computer -> the
     path of the whole recording (16 kHz mono 16-bit): by itself where a
@@ -1210,7 +1234,7 @@ def _run_gloss(rec, say):
         return _run_gloss_sentences(rec, say)
     where = syncunits.locate(rec["unit"]).where
     try:
-        tid = glossjob.start(surface, where, a.get("first"), a.get("last"), a.get("mode") or "fill")
+        tid = glossjob.start(surface, where, a.get("first"), a.get("last"), a.get("mode") or "fill", **_lent(rec))
     except Exception as e:                          # noqa: BLE001 -- glossjob.Refused, glossregion's: said
         raise JobFailed(str(e))
     unit = "captions" if surface == "video" else "sentences"
@@ -1218,7 +1242,7 @@ def _run_gloss(rec, say):
     t0 = time.time()
     while True:
         if _stopped(rec):               # its asker cancelled it, or took it back: what is glossed is kept
-            glossjob.act(tid, "stop")
+            _end_lent(rec.get("id"))    # (told already by the cancel, unless the task began after it)
             raise JobFailed("cancelled")
         st = glossjob.state(surface, where) or {}
         if st.get("id") not in (None, tid):
@@ -1271,14 +1295,14 @@ def _run_gloss_sentences(rec, say):
             raise JobFailed("no sentences to gloss")
     t0 = time.time()
     try:
-        tid = texts.gloss_sentences(code, gloss, sentences, source, variety, again=bool(a.get("again")))
+        tid = texts.gloss_sentences(code, gloss, sentences, source, variety, again=bool(a.get("again")), **_lent(rec))
     except ValueError as e:
         raise JobFailed(str(e))
     if tid is None:
         return {"result": {"glossed": 0, "total": len(sentences), "took": 0.0}}
     while True:
         if _stopped(rec):
-            tasks.stop(tid)
+            _end_lent(rec.get("id"))
             raise JobFailed("cancelled")
         st = tasks.get(tid) or {}
         if st.get("total"):
@@ -1343,14 +1367,13 @@ def _run_count(rec, say):
     a = rec["args"]
     code, gloss = a.get("code") or "", a.get("gloss") or "en"
     try:
-        begun = []
-        tid = glosscount.start(code, gloss, begun)
+        tid = glosscount.start(code, gloss, **_lent(rec))
     except ValueError as e:
         raise JobFailed(str(e))
     last = None
     while True:
-        if _stopped(rec) and begun and not glosscount.wanted(tid):
-            tasks.cancel(tid)
+        if _stopped(rec):
+            _end_lent(rec.get("id"))
         stopping.check()
         t = tasks.get(tid) or {}
         st = t.get("state")
@@ -1847,8 +1870,10 @@ def cancel(job_id):
         if rec is not None:
             rec.update(state="cancelled", reason="cancelled on %s" % syncid.name(), at=time.time())
             _save()
-            return {"ok": True}
-    return {"ok": False, "error": "no such job"}
+    if rec is None:
+        return {"ok": False, "error": "no such job"}
+    _end_lent(job_id)
+    return {"ok": True}
 
 
 # ------------------------------------------------------------------ the partner's side: the ops
@@ -2213,6 +2238,8 @@ def op_drop(partner, payload, body):
                 rec.update(state="cancelled", reason="given back to %s" % rec.get("asked_by_name"))
             d["doing"].pop(rec["id"], None)
             _save()
+    if rec is None or rec.get("asked_by") == partner:
+        _end_lent(payload.get("id"))
     if rec is not None and rec.get("asked_by") == partner and rec["state"] != "cancelled":
         shutil.rmtree(_files_dir(rec["id"]), ignore_errors=True)
     return {"ok": True}, None
