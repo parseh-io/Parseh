@@ -324,6 +324,10 @@ depends on what is being checked: **a merge is not a release**.
 |---|---|---|
 | Python, eight jobs (398 modules and `smoke.py`) | 6 minutes | 8 minutes |
 | the browser, eight slots (240 and 241 suites) | 27 minutes | 30 minutes |
+| installed: Python (2 modules), then the browser (1 suite) | – | 17 seconds, then 7 |
+| timing: Python (3 modules), then the browser (9 suites) | – | 6 minutes, then 28 |
+
+About 1 hour 45 minutes for the eight, one after the other.
 
 The browser's full set-up was run three times that day: 30 minutes both times at eight slots, 38 at six. Six was no
 steadier: it too had a red of its own. The day before, on the disk and four at once, the same four runs took 36, 86, 46
