@@ -7,6 +7,7 @@ lib/wordsense.py, lib/wordpack.py; docs/words.md "A meaning is earned", "A funct
 The owner's cases, made here: در taught *door, lid* and never *in*; و taught *two*; جان *life, john*; «می دانم» (the
 verb's prefix written apart) filed under می *wine*.  The lines are Wiktionary's, the sentences fixtures."""
 import os
+import shutil
 import sqlite3
 import sys
 import unittest
@@ -267,6 +268,52 @@ class Builder(Tree):
         self.assertIn("door", got)
         units = {r[0]: r[1] for r in c.execute("SELECT trans, unit FROM meaning WHERE key = 'در'")}
         self.assertNotEqual(units.get("in") or "in", units.get("door") or "door", units)
+
+    def spoken_sents(self, rows, dictionary=DICT, **rules):
+        """The (word, meaning, form, sentence) of every sentence of the pack filed by a form the dictionary lacks."""
+        for name, value in rules.items():
+            p = mock.patch.object(wordpack, name, value)
+            p.start()
+            self.addCleanup(p.stop)
+        self.corpus("fa", "en", rows)
+        self.dictionary("fa", dictionary)
+        return [tuple(r) for r in self.build("fa", "en").execute("SELECT key, trans, form, src FROM sent")]
+
+    def test_a_sentence_of_you_is_not_filed_under_in(self):
+        # a0.8.8: تو "you", which this dictionary lacks, is read by the spoken pass as تو "in" (در), and «من و تو
+        # آمدیم.» stood among در's sentences with no meaning.  With the entries Parseh ships and without them
+        shipped = os.path.join(os.path.dirname(HERE), "data", "written")
+        for f in (None, "source.json", "fa-en.written.tsv"):
+            if f:
+                shutil.copy(os.path.join(shipped, f), self.dirs["written"])
+            if f == "source.json":
+                continue
+            with self.subTest(written=bool(f)):
+                got = self.spoken_sents(DAR + VA_SENTS + FA)
+                self.assertEqual([r for r in got if r[0] == "در" and r[2] == "تو"], [])
+                self.assertTrue([r for r in got if r[0] == "در" and r[1] == "in"], got)
+                self.assertIn(("و", "and", "و", "من و تو آمدیم."), got)      # it stays the sentence of what it says
+
+    def test_a_spoken_form_keeps_the_sentences_that_name_its_word(self):
+        # the same rule for any form: قربونی, spoken for قربانی "victim", is taught where the translation says so and
+        # not where it says something else (a name)
+        rows = DAR + FA + [("این مرد قربونی جنگ است.", "This man is a victim of the war."),
+                           ("خانم قربونی دیروز آمد.", "Mrs Ghorbooni came yesterday.")]
+        got = [r[1:] for r in self.spoken_sents(rows, DICT + [(95, "قربانی", "noun", "victim", [])]) if r[0] == "قربانی"]
+        self.assertEqual(got, [("victim", "قربونی", "این مرد قربونی جنگ است.")])
+
+    def test_the_word_itself_in_another_keyboard_s_letters_is_no_guess(self):
+        # قربانی with the Arabic ي, which the spoken pass cleans: the word itself, kept though the translation is free
+        rows = DAR + FA + [("این مرد قربانی جنگ است.", "This man is a victim of the war."),
+                           ("خانه قرباني جنگ بزرگ است.", "Their house was destroyed.")]
+        got = [r[1] for r in self.spoken_sents(rows, DICT + [(95, "قربانی", "noun", "victim", [])]) if r[0] == "قربانی"]
+        self.assertEqual(sorted(got), ["", "victim"])
+
+    def test_a_pack_of_rules_seven_is_behind_only_where_there_are_spoken_rules(self):
+        self.assertEqual(wordpack.rules_lacked({"rules": "7", "lang": "fa", "gloss": "en"}),
+                         "it was built " + wordpack.RULES_LACKED[8])
+        self.assertEqual(wordpack.rules_lacked({"rules": "7", "lang": "tr", "gloss": "en"}), "")
+        self.assertEqual(wordpack.rules_lacked({"rules": "8", "lang": "fa", "gloss": "en"}), "")
 
     def test_va_is_and_never_two(self):
         self.corpus("fa", "en", DAR + VA_SENTS + FA)

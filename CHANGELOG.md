@@ -5,6 +5,7 @@
 ### Changed
 - The writing model installs in one press with the program it runs in, from Reading help or Models, without a compiler on most computers
 ### Fixed
+- Words, Persian: a sentence is no longer filed under a word it does not hold, from a guess at its spoken form (Rebuild)
 - Dictionaries in a language's own words: a sense keeps the words its page writes as templates, and its labels (Rebuild)
 - App: a job's notice never lies over the Close of what is open
 - Parseh stopped while it records a video, builds or aligns leaves no program running behind it

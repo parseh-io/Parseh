@@ -1376,6 +1376,19 @@ form, and never for one the door's own name test takes for a name: the pass was 
 in translated text. A form the dictionary holds (بهت, its own page "consternation") is still the dictionary's and
 its sentences'.
 
+**The reading is a guess, so each sentence has to say it** (a0.8.8, `RULE_SPOKEN_NAMED`, `keep_to_meaning`): a sentence
+whose form only the spoken pass reads as the word is kept for the word where its translation names one of the word's
+meanings, and left out where it names none, as a sentence of a form that is another headword's too already was. In a
+pack whose dictionary lacks تو, «من و تو آمدیم.» ("You and I came") stood under در "in" with no meaning; the fault came
+in with the spoken readings themselves (a0.8.3). A full dictionary has تو, and showed it on names and rarer words
+(بوساک "Boussac" under بساک "anther"). Measured on a Persian-English pack built on 2026-12-29 from the collections alone
+(no book or video): 5,961 translated sentences were reached by a spoken reading and 4,294 of them named no meaning. Of 60
+drawn at random from the 3,964 the rule took out (seed 20261229; a development sample, read by the model that wrote the
+rule), 49 were wrong readings, 9 right ones with a free translation, and 2 could not be told. The word itself in another
+keyboard's letters (تباهي for تباهی) is no guess and is not asked (`spoken_guess`; that build still asked it). The affix rules' readings are not asked this: they are grammar, and in Turkish most of theirs
+with no meaning named are right (a free translation). Packs built before are called behind (`PACK_RULES` 8), only for a language
+with spoken rules: Persian today.
+
 ### A sentence goes to a meaning only when its translation supports it (lane C, a0.8.1, workstream 3)
 
 The owner's Persian pack taught باشه "OK" on *کرده باشه* ("may have done"), شد "be" on *باز شد* ("it opened"),
@@ -4660,7 +4673,8 @@ The block list (29) always removes.
   it a form of (Spanish vamos, ir) -- never a name's, an abbreviation's or a symbol's page
   (`interjection_fallback`, `RULE_INTERJECTION_FALLBACK`).
 - **Persian spoken forms** (27): a form the dictionary does not hold is read by the spoken pass before the affix
-  rules peel it (`spoken_entry`, `RULE_SPOKEN_CANDIDATE`; see "The builder uses no analyzer" below).
+  rules peel it (`spoken_entry`, `RULE_SPOKEN_CANDIDATE`; see "The builder uses no analyzer" below), and keeps the sentences whose translation names the word
+  (`RULE_SPOKEN_NAMED`, a0.8.8).
 - **A word with no meaning** (28): a word with no gloss, no translation and fewer than three sentences is left out
   (`RULE_NO_MEANING_FEW`).
 - **Register** (29): the table `register (key, trans, tags, every, share, own)` carries the dictionary's tags vulgar,

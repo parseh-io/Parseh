@@ -321,6 +321,10 @@ class WrittenInThePack(Tree):
         w.execute("UPDATE meta SET value = '6' WHERE key = 'rules'")    # as a0.8.6 built it
         w.commit()
         w.close()
+        # (rules 8, a0.8.8, are another matter, asked in tests/test_words_function_words.py: off here)
+        eight = patch.object(wordpack, "RULE_SPOKEN_NAMED", False)
+        eight.start()
+        self.addCleanup(eight.stop)
         off = patch.multiple(wordpack, RULE_WRITTEN_SENSES=False, RULE_WRITTEN_UNITS=False)
         with off:
             self.assertEqual(wordjobs.pack_state("fa", "en")["why"], "", "both rules off: nothing new")
@@ -353,8 +357,8 @@ class WrittenInThePack(Tree):
         self.assertEqual(self.meanings(c, "کار").get("job"), ("written", -1))
         self.assertEqual(self.shown(c, "قطعا").get("certainly"), ("written", -1))
 
-    def test_the_pack_says_rules_seven(self):
-        self.assertEqual(wordpack.PACK_RULES, 7)
+    def test_the_pack_has_rules_seven(self):
+        self.assertGreaterEqual(wordpack.PACK_RULES, 7)
         self.assertIn(7, wordpack.RULES_LACKED)
 
 
