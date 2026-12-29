@@ -11,7 +11,6 @@ exists; the LLM's door writing glossing.json with "by": "llm"; and a device, whi
 """
 import json
 import os
-import socket
 import subprocess
 import sys
 import tempfile
@@ -21,20 +20,13 @@ from unittest import mock
 import urllib.error
 import urllib.request
 from pathlib import Path
+import heldport  # noqa: E402
 
 ROOT = Path(__file__).resolve().parents[1]
 import texwrite as X              # noqa: E402
 import annwrite                   # noqa: E402
 
 GLOSS = ("kana", "tr", "voc", "en")
-
-
-def free_port():
-    s = socket.socket()
-    s.bind(("127.0.0.1", 0))
-    p = s.getsockname()[1]
-    s.close()
-    return p
 
 
 class Doors(unittest.TestCase):
@@ -50,9 +42,10 @@ class Doors(unittest.TestCase):
         for k, r in enumerate(cls.recs):
             if r["macro"] != "chp":
                 X.edit_chunk(p, k, {f: "" for f in GLOSS if f in r["fields"]})
-        cls.port = free_port()
+        held = heldport.Held()
+        cls.port = held.port
         cls.log = open(os.path.join(tmp, "serve.log"), "w")
-        cls.proc = subprocess.Popen([sys.executable, str(ROOT / "tests" / "glossjob_harness.py"), "serve", tmp,
+        cls.proc = held.popen([sys.executable, str(ROOT / "tests" / "glossjob_harness.py"), "serve", tmp,
                                      str(cls.port), "--fake=0.02"], cwd=str(ROOT), stdout=cls.log,
                                     stderr=subprocess.STDOUT)
         end = time.time() + 60

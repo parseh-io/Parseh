@@ -31,13 +31,13 @@ import os
 from pathlib import Path
 import re
 import shutil
-import socket
 import subprocess
 import sys
 import tempfile
 import time
 import unittest
 from unittest.mock import patch
+import heldport  # noqa: E402
 
 ROOT = os.path.dirname(os.path.dirname(os.path.realpath(__file__)))
 import addstt_fakes                                           # noqa: E402
@@ -464,12 +464,6 @@ runpy.run_path("serve.py", run_name="__main__")
 """
 
 
-def free_port():
-    with socket.socket() as s:
-        s.bind(("127.0.0.1", 0))
-        return s.getsockname()[1]
-
-
 class AServerWithoutSpeechToText(unittest.TestCase):
     """serve.py over a machine that has none: the add page is a page as before."""
 
@@ -480,9 +474,10 @@ class AServerWithoutSpeechToText(unittest.TestCase):
         cls.log = tempfile.NamedTemporaryFile("w+", suffix=".log", delete=False, dir=os.environ.get("TMPDIR"))
         cls.addClassCleanup(os.unlink, cls.log.name)
         cls.addClassCleanup(cls.log.close)
-        cls.port = free_port()
+        held = heldport.Held()
+        cls.port = held.port
         env = dict(os.environ, ADDSTT_ROOT=ROOT, ADDSTT_EMPTY=os.path.join(cls.td.name, "stt"))
-        cls.proc = subprocess.Popen([sys.executable, "-u", "-c", BOOT, str(cls.port)], cwd=ROOT,
+        cls.proc = held.popen([sys.executable, "-u", "-c", BOOT, str(cls.port)], cwd=ROOT,
                                     env=env, stdout=cls.log, stderr=subprocess.STDOUT)
 
         def stop():

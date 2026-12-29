@@ -142,6 +142,7 @@ def build(tmp):
 
 
 AFTER_BUILD = None
+KEPT = []                                       # sockets kept until this process ends
 
 
 def serve_it(tmp, port):
@@ -223,7 +224,7 @@ def serve_it(tmp, port):
         refused = socket.socket()
         refused.bind(("127.0.0.1", 0))
         getfreq.BASE = "http://127.0.0.1:%d/" % refused.getsockname()[1]
-        refused.close()
+        KEPT.append(refused)                # bound and never listened on: nobody else can take it and answer
 
     import serve
     # what getting a corpus would cost, said without the network

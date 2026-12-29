@@ -206,8 +206,20 @@ if not tag:
 import mobile_harness
 mobile_harness.serve_it(tmp, port)
 `;
-const port = await (async () => { const l = Deno.listen({hostname: '127.0.0.1', port: 0}); const p = l.addr.port; l.close(); return p; })();
-const hub = new Deno.Command(PY, {args: ['-c', SERVE, WORK, String(port), JSON.stringify(DICTS)], stdout: 'null', stderr: 'null'}).spawn();
+// a hub whose own process binds its port first and keeps it (tests/lib/bindfree.py, THE PORT HELD) -> {proc, port}
+async function hubOf(tree, ...more) {
+  const portfile = await Deno.makeTempFile({prefix: 'parseh-guide-port-'});
+  const proc = new Deno.Command(PY, {args: ['tests/lib/bindfree.py', portfile, '-c', SERVE, tree, '{port}', ...more.map(m => JSON.stringify(m))],
+                                     env: {PARSEH_BIND_HOLD: '1'}, stdout: 'null', stderr: 'null'}).spawn();
+  let port = 0;
+  for (const t = Date.now(); !(port = Number(await Deno.readTextFile(portfile)));) {
+    if (Date.now() - t > 60000) throw Error('the hub bound no port');
+    await sleep(50);
+  }
+  await Deno.remove(portfile);
+  return {proc, port};
+}
+const {proc: hub, port} = await hubOf(WORK, DICTS);
 const B = `http://127.0.0.1:${port}`;
 for (const t = Date.now();;) {
   try { const r = await fetch(B + '/'); await r.body?.cancel(); if (r.ok) break; } catch (_) {}
@@ -887,7 +899,6 @@ const PICS = {
   },
   async 'reading-help'() {
     // a hub of its own over the same toolbox, whose dictionaries, sentences, models and kanji pack are the ones the page is about
-    const free = (() => { const l = Deno.listen({hostname: '127.0.0.1', port: 0}); const p = l.addr.port; l.close(); return p; })();
     const WIKT = 'Wiktionary, extracted by kaikki.org (wiktextract)';
     const rows = {...DICTS, ja: [['猫', 'neko', 'noun', 'cat'], ['犬', 'inu', 'noun', 'dog']]};
     const shelf = {tag: '-rh', engine: true,
@@ -901,7 +912,7 @@ const PICS = {
     await run(['cp', '-a', WORK, COPY]);
     for (const lang of ['arabic', 'chinese', 'english', 'hindi', 'italian']) await Deno.remove(`${COPY}/root/books/${lang}`, {recursive: true});
     await Deno.remove(`${COPY}/root/youtube/videos/english`, {recursive: true}).catch(() => {});
-    const proc = new Deno.Command(PY, {args: ['-c', SERVE, COPY, String(free), JSON.stringify(rows), JSON.stringify(shelf)], stdout: 'null', stderr: 'null'}).spawn();
+    const {proc, port: free} = await hubOf(COPY, rows, shelf);
     try {
       const at = `http://127.0.0.1:${free}`;
       for (const t = Date.now();;) {

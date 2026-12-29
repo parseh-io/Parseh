@@ -8,11 +8,11 @@ nothing listens on (a network that refuses)."""
 import json
 import os
 import shutil
-import socket
 import sqlite3
 import sys
 import tempfile
 import unittest
+import heldport  # noqa: E402
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 import corpus                                                  # noqa: E402
@@ -246,10 +246,7 @@ class Fetch(Tree):
         self.assertEqual(held, pl_sizes)
 
     def test_the_real_getter_on_a_network_that_refuses(self):
-        s = socket.socket()
-        s.bind(("127.0.0.1", 0))
-        port = s.getsockname()[1]
-        s.close()                                                    # nothing listens there now
+        port = heldport.nobody(self)
         old = getcorpus.BASE, getcorpus.USER_LANGUAGES
         self.addCleanup(lambda: (setattr(getcorpus, "BASE", old[0]), setattr(getcorpus, "USER_LANGUAGES", old[1])))
         getcorpus.BASE = "http://127.0.0.1:%d/exports" % port

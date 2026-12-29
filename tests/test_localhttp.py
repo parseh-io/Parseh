@@ -31,6 +31,7 @@ import threading
 import unittest
 from pathlib import Path
 from unittest.mock import patch
+import heldport  # noqa: E402
 
 ROOT = Path(__file__).resolve().parent.parent
 
@@ -263,15 +264,14 @@ class UpdaterPage(unittest.TestCase):
         self.addCleanup(td.cleanup)
         with patch.object(serve, "TLS_DIR", td.name), patch("builtins.print"):
             cert, key = serve.make_cert()
-        s = socket.socket()
-        s.bind(("127.0.0.1", 0))
-        port = s.getsockname()[1]
-        s.close()
+        held = heldport.Held()
+        port = held.port
 
         class Apply:
             st = {"said": "copying"}
             job = {"from": "a0.6.4", "to": "a0.7.0"}
-        page = updater._StatusServer(Apply(), "127.0.0.1", port, "https", [cert, key])
+        with held.here():
+            page = updater._StatusServer(Apply(), "127.0.0.1", port, "https", [cert, key])
         self.addCleanup(page.stop)
         c = http.client.HTTPConnection("127.0.0.1", port, timeout=10)
         c.request("GET", "/settings/api/update/state")

@@ -20,13 +20,13 @@ import json
 import os
 import re
 import shutil
-import socket
 import sqlite3
 import subprocess
 import sys
 import tempfile
 import time
 import unittest
+import heldport  # noqa: E402
 
 ROOT = os.path.dirname(os.path.dirname(os.path.realpath(__file__)))
 LIB = os.path.join(ROOT, "lib")
@@ -327,12 +327,6 @@ runpy.run_path("serve.py", run_name="__main__")
 """
 
 
-def _free_port():
-    with socket.socket() as s:
-        s.bind(("127.0.0.1", 0))
-        return s.getsockname()[1]
-
-
 def _snapshot(d):
     out = []
     for top, dirs, files in os.walk(d):
@@ -383,8 +377,9 @@ class ServerTests(unittest.TestCase):
         _build(td.name)
         cls.log = tempfile.NamedTemporaryFile("w+", suffix=".log", delete=False)
         cls.addClassCleanup(os.unlink, cls.log.name)
-        cls.port = _free_port()
-        cls.proc = subprocess.Popen(
+        held = heldport.Held()
+        cls.port = held.port
+        cls.proc = held.popen(
             [sys.executable, "-u", "-c", BOOT, td.name, str(cls.port)],
             cwd=ROOT, stdout=cls.log, stderr=subprocess.STDOUT)
 

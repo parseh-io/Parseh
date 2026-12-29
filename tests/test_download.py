@@ -40,7 +40,6 @@ import http.server
 import io
 import json
 import os
-import socket
 import sqlite3
 import sys
 import tarfile
@@ -50,6 +49,7 @@ import time
 import unittest
 from pathlib import Path
 from unittest.mock import patch
+import heldport  # noqa: E402
 
 ROOT = Path(__file__).resolve().parents[1]
 import download                                              # noqa: E402
@@ -459,10 +459,7 @@ class ProbeTests(ServerCase):
         self.assertIsNone(download.probe(url))
 
     def test_none_where_nobody_answers(self):
-        s = socket.socket()
-        s.bind(("127.0.0.1", 0))
-        port = s.getsockname()[1]
-        s.close()
+        port = heldport.nobody(self)
         self.assertIsNone(download.probe("http://127.0.0.1:%d/x" % port,
                                          timeout=5))
 

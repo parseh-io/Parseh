@@ -32,7 +32,6 @@ import random
 import re
 import shutil
 import signal
-import socket
 import statistics
 import subprocess
 import sys
@@ -40,6 +39,8 @@ import tempfile
 import threading
 import time
 from pathlib import Path
+
+import heldport
 
 REPO = Path(__file__).resolve().parents[1]
 KEY = "bench-" + "k" * 40
@@ -151,14 +152,6 @@ def copy_install(dest):
     return n
 
 
-def free_port():
-    s = socket.socket()
-    s.bind(("127.0.0.1", 0))
-    p = s.getsockname()[1]
-    s.close()
-    return p
-
-
 def app_env(port):
     e = {k: v for k, v in os.environ.items() if not k.startswith(("PARSEH_APP", "APPDEV_", "APPTEST_"))}
     e.update(PARSEH_APP="android", PARSEH_APP_KEY=KEY, PARSEH_APP_DEVICE="bench-device",
@@ -206,10 +199,10 @@ class Slower(object):
             pass
 
 
-def start(install, cpu, port, marks, log):
+def start(install, cpu, held, marks, log):
     argv = ["taskset", "-c", str(cpu), PY, os.path.join(install, "bench_child.py"), marks]
     t = time.time()
-    p = subprocess.Popen(argv, cwd=install, env=app_env(port), stdout=log, stderr=subprocess.STDOUT,
+    p = held.popen(argv, cwd=install, env=app_env(held.port), stdout=log, stderr=subprocess.STDOUT,
                          start_new_session=True)
     return p, t
 
@@ -256,10 +249,11 @@ def cold(a):
         else:
             # a fresh install each run (nothing a previous start wrote), its .pyc from the first
             shutil.copytree(str(base0), str(install), ignore=shutil.ignore_patterns("config", ".tmp"))
-        port = free_port()
+        held = heldport.Held()
+        port = held.port
         marks = str(work / ("marks-%d.json" % i))
         log = open(str(work / ("server-%d.log" % i)), "wb")
-        p, t0 = start(str(install), a.cpu, port, marks, log)
+        p, t0 = start(str(install), a.cpu, held, marks, log)
         slow = Slower(p.pid, a.slow)
         ready = first = None
         while time.time() - t0 < 120:
@@ -390,15 +384,17 @@ def add(a):
         pack(book, bundle_path)
     data = bundle_path.read_bytes()
     # warm: the .pyc written, the install's config made
-    port = free_port()
+    held = heldport.Held()
+    port = held.port
     log = open(str(work / "server.log"), "ab")
-    p, t0 = start(str(install), a.cpu, port, str(work / "marks.json"), log)
+    p, t0 = start(str(install), a.cpu, held, str(work / "marks.json"), log)
     _wait(port, t0)
     time.sleep(3)
     stop(p)
     shutil.rmtree(str(install / "books" / "english" / ("bench-%d" % a.chapters)), ignore_errors=True)
-    port = free_port()
-    p, t0 = start(str(install), a.cpu, port, str(work / "marks.json"), log)
+    held = heldport.Held()
+    port = held.port
+    p, t0 = start(str(install), a.cpu, held, str(work / "marks.json"), log)
     _wait(port, t0)
     time.sleep(10)                          # the start's own work (the tidying after the first page) done
     slow = Slower(p.pid, a.slow)

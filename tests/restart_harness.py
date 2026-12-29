@@ -26,13 +26,15 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "tests"))
 
-from test_appmode import APP_ENV, KEY, free_port, tmp_tree    # noqa: E402
+import heldport        # noqa: E402
+from test_appmode import APP_ENV, KEY, tmp_tree    # noqa: E402
 
 
 class Restartable(object):
     def __init__(self, env=None, network=None, second_python=False, start=True):
         self.tmp = tmp_tree()
-        self.port = free_port()
+        self.held = heldport.Held()
+        self.port = self.held.port
         (self.tmp / "config").mkdir(exist_ok=True)
         net = dict(network or {"lan": False, "vpn": False}, port=self.port)
         (self.tmp / "config" / "network.json").write_text(json.dumps(net), encoding="utf-8")
@@ -57,7 +59,8 @@ class Restartable(object):
     def start(self, limit=60):
         self.runs += 1
         self.log = open(self.tmp / ("server-%d.log" % self.runs), "wb")
-        self.proc = subprocess.Popen([sys.executable, str(ROOT / "tests" / "appmode_harness.py"),
+        held, self.held = self.held or heldport.Held(self.port), None       # a start again: on the same port
+        self.proc = held.popen([sys.executable, str(ROOT / "tests" / "appmode_harness.py"),
                                       "serve", str(self.tmp), str(self.port)],
                                      cwd=str(ROOT), env=self.env, stdout=self.log, stderr=subprocess.STDOUT)
         end = time.time() + limit

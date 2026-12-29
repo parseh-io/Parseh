@@ -346,7 +346,7 @@ you work in, because the runners show the copy's installed folders to every test
 - **bare**, a first install: the 20 dictionaries in `dict/` and nothing optional;
 - **full**, the owner's computer: EVERYTHING Parseh can install. In `dict/`, every language's bilingual dictionary,
   the Arabic varieties', Persian's sound list and every own dictionary; `analysis/`, `stt/`, `sentmodel/`,
-  `glossmodel/`, `corpus/`, `mt/`; and a writer that may write, in the product's own words: the writing model's record
+  `glossmodel/`, `corpus/`, `mt/` (Italian into English among them: `mt_seam` reads it); and a writer that may write, in the product's own words: the writing model's record
   earns `write` for some language (`glossmodel.earned_jobs`, with the model file it names) and the llama.cpp runtime is
   there to run it (`llm-scoring/runtime`). The list is the product's own registry's (`tests/setups.py`
   `full_dictionaries()`), so a dictionary added to Parseh joins it.

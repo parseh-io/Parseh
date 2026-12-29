@@ -25,7 +25,6 @@ export async function run(cmd, args) {
   const o = await new Deno.Command(cmd, {args, cwd: root, stdout: 'piped', stderr: 'piped'}).output();
   return {code: o.code, out: td.decode(o.stdout), err: td.decode(o.stderr)};
 }
-function freePort() { const l = Deno.listen({hostname: '127.0.0.1', port: 0}); const p = l.addr.port; l.close(); return p; }
 function drain(stream, sink) {
   (async () => { const r = stream.pipeThrough(new TextDecoderStream()).getReader();
     for (;;) { const {value, done} = await r.read(); if (done) break; sink.push(value); } })();
@@ -48,13 +47,18 @@ export async function hubUp(prefix, harness = 'tests/words_f_harness.py') {
   const built = await run(PY, [harness, 'build', TMP]);
   if (built.code) throw Error('the tree could not be built:\n' + built.err + built.out);
   const log = [];
-  const PORT = freePort();
-  const hub = new Deno.Command(PY, {args: [harness, 'serve', TMP, String(PORT)], cwd: root,
-                                    stdout: 'piped', stderr: 'piped'}).spawn();
+  // the hub's own process binds its port first and keeps it until it listens (tests/lib/bindfree.py, THE PORT HELD)
+  const portfile = TMP + '.port';
+  const hub = new Deno.Command(PY, {args: ['tests/lib/bindfree.py', portfile, harness, 'serve', TMP, '{port}'], cwd: root,
+                                    env: {PARSEH_BIND_HOLD: '1'}, stdout: 'piped', stderr: 'piped'}).spawn();
+  let ended = false;
+  hub.status.then(() => { ended = true; });
   drain(hub.stdout, log); drain(hub.stderr, log);
-  const B = `http://127.0.0.1:${PORT}`;
+  let B = '';
   for (const t = Date.now();;) {
-    try { const r = await fetch(B + '/__activity'); await r.body?.cancel(); if (r.ok) break; } catch (_) {}
+    if (ended) throw Error('the hub stopped while starting:\n' + log.join(''));
+    if (!B) { const p = await Deno.readTextFile(portfile).catch(() => ''); if (p) B = `http://127.0.0.1:${p}`; }
+    if (B) try { const r = await fetch(B + '/__activity'); await r.body?.cancel(); if (r.ok) break; } catch (_) {}
     if (Date.now() - t > 90000) throw Error('the hub did not start:\n' + log.join(''));
     await sleep(250);
   }
@@ -74,6 +78,7 @@ export async function hubUp(prefix, harness = 'tests/words_f_harness.py') {
     async close() {
       try { hub.kill('SIGTERM'); await hub.status; } catch (_) {}
       try { await Deno.remove(TMP, {recursive: true}); } catch (_) {}
+      try { await Deno.remove(portfile); } catch (_) {}
     }};
   return env;
 }
