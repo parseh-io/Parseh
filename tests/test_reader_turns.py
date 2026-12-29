@@ -19,13 +19,13 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
+import bookbuild
+import readerfiles
+import stopping
+import syncbuilds
+import texwrite
+
 ROOT = Path(__file__).resolve().parent.parent
-sys.path[:0] = [str(ROOT / "lib"), str(ROOT / "tests")]
-import bookbuild        # noqa: E402
-import readerfiles      # noqa: E402
-import stopping         # noqa: E402
-import syncbuilds       # noqa: E402
-import texwrite         # noqa: E402
 
 PARSEH_TIER = "gate"
 OLD, NEW = "glossa-vecchia", "glossa-nuova"          # in no page's own code
