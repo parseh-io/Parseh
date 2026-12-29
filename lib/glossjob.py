@@ -696,9 +696,10 @@ def _only(units, only):
     return [u for u in units if str(u["key"]) in keep]
 
 
-def start(surface, where, first, last, mode="fill", label=None, only=None):
+def start(surface, where, first, last, mode="fill", label=None, only=None, lent=None):
     """A job glossing this stretch -> its task id.  Refused while another runs on the same book or video.  With
-    `only` (a list of passage keys) the job glosses those passages of the stretch alone."""
+    `only` (a list of passage keys) the job glosses those passages of the stretch alone.  `lent`: the id of the paired
+    computer's job this is done for (lib/syncjobs.py _end_lent)."""
     if surface not in SURFACES:
         raise Refused("no surface %r" % surface)
     if mode not in MODES:
@@ -720,7 +721,7 @@ def start(surface, where, first, last, mode="fill", label=None, only=None):
         return tasks.start(KIND, "Starting", _work, resume=recipe, label=name, act="build", unit="items",
                            same=_same(surface, where), surface=surface, where=os.path.realpath(where),
                            landed={"filled": 0, "completed": 0, "replaced": 0, "kept": 0, "dropped": 0},
-                           seq=0)
+                           seq=0, **({"lent": lent} if lent else {}))
 
 
 def _work(t):
@@ -1020,7 +1021,7 @@ def _resume(t):
     return _work(t)
 
 
-tasks.resumer(KIND, _resume)
+tasks.resumer(KIND, _resume, final=True)
 tasks.canceller(KIND, _drop_side)
 
 

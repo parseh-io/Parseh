@@ -7,8 +7,14 @@
 ### Fixed
 - Words, Persian: a sentence is no longer filed under a word it does not hold, from a guess at its spoken form (Rebuild)
 - Dictionaries in a language's own words: a sense keeps the words its page writes as templates, and its labels (Rebuild)
+- Get everything: Parseh killed while it downloads goes on afterwards with all of it, but for what you stopped
+- Get everything: Start again after Stop goes on with what was left
 - App: a job's notice never lies over the Close of what is open
+- App: the Dictionary over a text offers Dehkhoda's look-up however late the page's link to the app comes
+- Reader and studio documents: the text no longer moves down while the bar's buttons arrive as a page opens
 - Parseh stopped while it records a video, builds or aligns leaves no program running behind it
+- A glossing or a count lent to another computer goes on after that computer restarts, and a cancel of it holds
+- Books: an edit saved while the book's PDF or reader is being built stays in the reader, whichever ends last
 - Persian: a past tense the dictionary does not list opens its verb first, not a guess at speech (پوسیدم: پوسیدن)
 - Your sentences: the sentence model's late answer never ties again a word you untied, nor takes the cursor while you type
 

@@ -142,12 +142,12 @@ class ACancelStops(Processes, Jobs):
             self.addCleanup(what.__exit__, None, None, None)
         self.addCleanup(J.op_drop, "asker", {"id": JID, "cancelled": True}, None)
 
-    def begin(self, kind, args, unit=None):
-        self.rec = {"id": JID, "kind": kind, "unit": unit, "args": args, "asked_by": "asker", "asked_by_name": "Asker",
+    def begin(self, kind, args, unit=None, jid=JID):
+        self.rec = {"id": jid, "kind": kind, "unit": unit, "args": args, "asked_by": "asker", "asked_by_name": "Asker",
                     "state": "taken", "say": "", "at": time.time(), "result": None, "outputs": {}, "inputs": {}}
         with J._LOCK:
-            J._doc()["doing"][JID] = self.rec
-        self.thread = threading.Thread(target=J._work, args=(JID,), name="job-" + JID, daemon=True)
+            J._doc()["doing"][jid] = self.rec
+        self.thread = threading.Thread(target=J._work, args=(jid,), name="job-" + jid, daemon=True)
         self.thread.start()
 
     def begun(self, n=2):
@@ -330,9 +330,9 @@ class ACancelStops(Processes, Jobs):
             ended.clear()
             # one somebody began on this computer goes on
             tid = glosscount.start("fa", "it")
-            self.begin("gloss-count", {"code": "fa", "gloss": "it"})
+            self.begin("gloss-count", {"code": "fa", "gloss": "it"}, jid="ddddeeeeffff")
             time.sleep(1.2)
-            J.op_drop("asker", {"id": JID, "cancelled": True}, None)
+            J.op_drop("asker", {"id": "ddddeeeeffff", "cancelled": True}, None)
             self.thread.join(SOON)
             self.assertFalse(self.thread.is_alive())
             self.assertFalse(ended.wait(1.0), "somebody's own count was ended")

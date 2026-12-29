@@ -271,8 +271,11 @@ try {
   await page.evaluate(t => navigator.clipboard.writeText(t), '```json\n' + JSON.stringify(doc) + '\n```');
   await page.click('#rgans');
   await page.keyboard.press('Control+V');
-  await page.click('#rgfill');
-  await page.waitForFunction(() => /\d/.test(document.querySelector('#rgsay, #rgsum')?.textContent || ''), null, {timeout: 30000});
+  // the answer comes once the server has made the reader again: before it, RELINK (below) ran beside that build, and the
+  // one that ended last left its links (a0.8.8)
+  const [filled] = await Promise.all([page.waitForResponse(r => /\/__region\/apply$/.test(new URL(r.url()).pathname), {timeout: 30000}),
+                                      page.click('#rgfill')]);
+  assert((await filled.json()).reader?.ok, 'the answer filled, and the reader made again');
   const tex = await until(async () => { const t = await Deno.readTextFile(`${mini}/ch1.tex`); return t.includes('GLOSSED') && t; },
                          'the gloss written into ch1.tex', {ms: 10000});
   assert(tex.includes('GLOSSED'), 'the gloss went in');

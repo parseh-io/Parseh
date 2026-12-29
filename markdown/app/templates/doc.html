@@ -61,7 +61,7 @@
   <div class="doc-title" title="{{TITLE}}">{{TITLE}}</div>
   <div class="topbar-actions">
     <a class="btn" href="{{BASE}}/doc/{{DOC_ID}}/edit">Edit</a>
-    <button class="btn" id="btn-add-all" hidden>+ Add all exercises</button>
+    <button class="btn" id="btn-add-all"{{ADD_ALL_HIDDEN}}>+ Add all exercises</button>
     <button class="btn primary" id="btn-build">Build PDF</button>
     <span id="build-where"></span>
     <details class="dropdown" id="pdf-options">
@@ -116,6 +116,48 @@
     </span>
   </div>
 </header>
+<!-- THE BAR'S HEIGHT, FROM THE FIRST FRAME (a0.8.8): the gear, the guide and where the PDF is built are put in the bar by
+     scripts that come after the text (static/gear.js, lib/guidelink.js, lib/jobs.js), and in a narrow window they wrapped it
+     to a row more and pushed the text down.  So the bar is measured here once with all three in it, and keeps that height
+     until the window has another width.  A control a script adds to this bar is added here too (tests/where_pages.mjs). -->
+<script>
+(function () {
+  var bar = document.querySelector("header.topbar"), wide = innerWidth, added = [], c, h;
+  if (!bar || !bar.offsetHeight || !window.ParsehPrefs) return;     // the phone's layout; a studio run without the toolbox
+  function add(into, before, tag, cls, text) {
+    var e = document.createElement(tag);
+    e.className = cls;
+    e.textContent = text;
+    into.insertBefore(e, before);
+    added.push(e);
+    return e;
+  }
+  var stop = bar.querySelector("#btn-stop"), tail = bar.querySelector(".bar-tail"), where = bar.querySelector("#build-where");
+  add(stop.parentNode, stop, "a", "btn ghost", "guide");
+  var finger = matchMedia("(max-width:560px),(pointer:coarse)").matches;
+  add(tail, null, "span", "", "").style.cssText = "flex:none;display:inline-block;box-sizing:border-box;" +
+    "width:" + (wide >= 600 ? 70 : finger ? 48 : 34) + "px;height:" + (finger ? 48 : 29) + "px";
+  c = /(?:^|;\s*)parseh_where_doc-build=([^;]+)/.exec(document.cookie || "");
+  if (c) try {
+    var j = JSON.parse(decodeURIComponent(c[1])), l = add(where, null, "label", "", "on "), s = document.createElement("select");
+    (j.here ? [j.here.label] : []).concat((j.computers || []).map(function (p) { return p.name + (p.can === true ? "" : " (cannot)"); }))
+      .forEach(function (n) { s.appendChild(new Option(n)); });
+    s.style.cssText = "font:inherit;max-width:100%;border:1px solid;padding:.1em .3em" + (matchMedia("(pointer:coarse)").matches ? ";min-height:44px" : "");
+    where.style.cssText = "font-size:.92em;line-height:1.4;margin:.4em 0;min-width:0";
+    l.appendChild(s);
+  } catch (e) { /* no choice */ }
+  h = bar.getBoundingClientRect().height;
+  added.forEach(function (e) { e.parentNode.removeChild(e); });
+  where.removeAttribute("style");
+  bar.style.boxSizing = "border-box";
+  bar.style.minHeight = h + "px";
+  addEventListener("resize", function off() {
+    if (innerWidth === wide) return;
+    bar.style.minHeight = "";
+    removeEventListener("resize", off);
+  });
+})();
+</script>
 
 <!-- THE PREVIEW OF AN EDITOR OPEN IN ANOTHER TAB (?live=1, static/live.js): says so, says whether the editor is there, and takes the
      reader back to it.  Hidden on every page that is not one. -->

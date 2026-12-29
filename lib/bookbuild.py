@@ -167,27 +167,43 @@ def _say(job, line):
         del job["log"][:-KEEP]
 
 
-def _record(book_dir, what):
+def _source(book_dir):
+    """The text a build begins with, as sync compares it (syncbuilds.source_hash), or None."""
+    try:
+        import syncbuilds
+        return syncbuilds.source_hash(syncbuilds.unit_of_dir(book_dir))
+    except Exception:                                   # noqa: BLE001 -- never the build
+        return None
+
+
+def _record(book_dir, what, source):
     """A build that ended well records the source it was made from, so the
-    reader and the PDF may travel with it (lib/syncbuilds.py, a0.7.0)."""
+    reader and the PDF may travel with it (lib/syncbuilds.py, a0.7.0).  A book
+    edited meanwhile (a0.8.8): the PDF is of the text the build began with, and
+    whose the reader is, its own build has said (tex2html)."""
     if what not in ("pdf", "html") or not book_dir:
         return
     try:
         import syncbuilds
-        syncbuilds.record(book_dir, ["reader", "pdf"] if what == "pdf" else ["reader"])
+        parts = ["reader", "pdf"] if what == "pdf" else ["reader"]
+        if _source(book_dir) != source:
+            parts.remove("reader")
+        if parts:
+            syncbuilds.record(book_dir, parts, source)
     except Exception:                                   # noqa: BLE001 -- never the build
         pass
 
 
 def _written(book_dir, what):
     """What a build of this book writes over, for one that is stopped in the middle (stopping.whole): the last whole
-    PDF and reader stay, and the keys build.sh knows them by, so that neither is taken for the stopped one's."""
+    PDF stays, and the key build.sh knows it by, so that it is not taken for the stopped one's.  Not the reader: it is
+    never half written (lib/readerfiles.py), and the one there may be an edit's, made while the PDF was (a0.8.8)."""
     import books
     base = os.path.splitext(os.path.basename(books.Book(book_dir).main))[0]
     if what == "draft":
         base = "frankdraft"
     names = [base + e for e in (".pdf", ".aux", ".toc", ".out", ".log")] + [".build-key"] if what != "html" else []
-    return [os.path.join(book_dir, n) for n in names + ([] if what == "draft" else ["reader", ".reader-key"])]
+    return [os.path.join(book_dir, n) for n in names]
 
 
 def _run(job, cmd, runner, book_dir=None):
@@ -200,6 +216,7 @@ def _run(job, cmd, runner, book_dir=None):
 
 
 def _build_job(job, cmd, runner, book_dir):
+    source = _source(book_dir)
     try:
         code = _build_code(job, cmd, runner, book_dir)
     except stopping.Ended:
@@ -212,7 +229,7 @@ def _build_job(job, cmd, runner, book_dir):
         _say(job, "the build could not run: %s" % e)
         code = 127
     if code == 0:
-        _record(book_dir, job.get("what"))
+        _record(book_dir, job.get("what"), source)
     with LOCK:
         job.update(code=code, ok=code == 0, state="done" if code == 0 else "failed",
                    finished=time.time())

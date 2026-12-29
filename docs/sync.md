@@ -64,7 +64,7 @@ a path on one disk, so two installs call the same thing by the same name.
 | a note: `markdown/<language>/<id>/` (`source.md`, `meta.json`, `images/`, `audio/`) | the studio store, through `markdown/app/notes.py` | `note:book/<folder>/<slug>/<language>/<id>` | choice |
 | built: `reader/` and the `*.pdf` at the top, with `.built-from.json` (the source each was built from); a note's `build/*.pdf\|.tex\|.html` | tex2html, `lib/bookbuild.py`, a lent build (`lib/syncjobs.py`) | the book's (or the note's) build, beside its source | build |
 | built, not carried: LaTeX's other output files at the top (`.aux`, `.log`, …), `review.json`, `review.html` | `build.sh`, `lib/timestamp.py` | — | never (working files of a build) |
-| hidden: `.reader-key`, `.build-key`, `.claude/`, `.agents/`, the `*.tmp` and `*.part` files | the builds, `lib/making.py` (an agent's skills) | — | never |
+| hidden: `.reader-key`, `.reader-turn`, `.build-key`, `.claude/`, `.agents/`, the `*.tmp` and `*.part` files | the builds, `lib/making.py` (an agent's skills) | — | never |
 | `books/.trash/` | `lib/books.py` `trash` | — | never (a deletion travels as a tombstone) |
 
 ### Videos: `youtube/videos/<language folder>/<id>/`
@@ -1288,6 +1288,8 @@ answer is kept in `config/sync/jobs-before.json` (this install's, never synced) 
 `parseh_where_<kind>`; it cannot be used until the fresh answer is there. `syncjobs`' own thread asks the paired
 computers once after a start, a pairing, a computer that came back and the switch turned on, so a browser's first
 opening has it too. With nobody to send to there is no cookie.
+In a book the room for the whole bar, this choice and every other late button, is kept from the first frame: `lib/parseh.js`
+`barRoom`. A script that adds a control to the reader's bar adds it to `measured()` there.
 
 **The start of the choice.** The last one of that kind (`config/sync/jobs-places.json`, this install's, never synced),
 else this computer when it can, else the one computer that can. A remembered computer that is silent, no longer accepts
@@ -1459,8 +1461,15 @@ asker's `jobs.drop`, by one mechanism for every kind. The job's thread says how 
 of Parseh's own asks between two steps (`stopping.check`: an estimate, the sound it reads).
 
 - **Only what the job began is ended.** A build or a count already running there, or asked for there since, goes on.
-- **What it writes over is whole after.** A book keeps the last whole PDF and reader, a document its last PDF
-  (`stopping.whole`); a chapter and the times are written whole or not at all (`lib/timestamp.py`).
+- **On the disk before it is answered.** A count and a glossing are tasks (`lib/tasks.py`), and the task's record names
+  its job (`lent`): the cancel tells the task itself, so a computer killed right after does not go on with it at its
+  next start, and a cancel that arrives after a restart stops what went on (`_end_lent`). A drop that is no cancel (the job failed,
+  or was given back) stops nothing by itself.
+- **Offered again, it goes on.** A computer that was restarted, or was silent for too long, is offered the same job
+  again: it takes up the task that carries the job's name, running, stopped or done, and starts none beside it
+  (`_taken_up`).
+- **What it writes over is whole after.** A book keeps the last whole PDF, a document its last PDF
+  (`stopping.whole`); a book's reader is never half written, and an edit's made meanwhile stays (`lib/readerfiles.py`); a chapter and the times are written whole or not at all (`lib/timestamp.py`).
 - **Kept:** the glosses already made; and once a narration's new times are in the book, its reader is made with them.
 - **Left to finish, a few seconds each:** one sentence translated, *What Parseh chose*, a review prepared or taken in.
 - **Parseh itself stopped** in the middle (the page's Stop, SIGTERM, Ctrl-C, the terminal's window closed):
@@ -1656,7 +1665,13 @@ so the record names the source with its `meta.json` saying it was built), and
 a lent build written here (`lib/syncjobs.py`). The record is
 `<unit folder>/.built-from.json`: `{"parts": {part: {"source": the unit's
 hash (syncunits.snapshot), "at", "from"?}}}` -- a hidden name, so never part of
-the source unit itself.
+the source unit itself. The source is the one the build BEGAN with (a0.8.8): a
+book edited while its PDF was made has a PDF out of date, and says so.
+
+**Of two builds of one reader at once, the one that began last stands**
+(a0.8.8, `lib/readerfiles.py` `turn`), whichever ends last: a build pressed on
+a page never lies over the reader of an edit saved meanwhile, and neither does
+a partner's. `<book>/.reader-turn` holds when the one in place began.
 
 **Builds are not units of their own.** They are files attached to their
 source's unit, carried beside the change log rather than in it: a build has no

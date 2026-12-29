@@ -589,7 +589,7 @@ def _work(t):
     return {"line": "Glossed %d sentence%s" % (total, "" if total == 1 else "s"), "glossed": total}
 
 
-tasks.resumer(KIND, _work)
+tasks.resumer(KIND, _work, final=True)
 
 
 def _wanted(rec, again):
@@ -605,11 +605,12 @@ def _reviewed_any(rec):
     return any(isinstance(c, dict) and isinstance(c.get("reviewed"), dict) for c in (rec or {}).get("chunks") or ())
 
 
-def gloss_sentences(code, gloss, sentences, source, variety=None, again=False):
+def gloss_sentences(code, gloss, sentences, source, variety=None, again=False, lent=None):
     """Gloss here, with Parseh's engine, the sentences not in the store yet -> the task's id, or None where every one
     is kept already (they are named by `source` either way).  again=True glosses anew those Parseh glossed (Gloss
     again; a person's are never touched), the old record standing until the new one is written.  Raises ValueError
-    where this computer cannot gloss the pair (the page then sends a `gloss` job)."""
+    where this computer cannot gloss the pair (the page then sends a `gloss` job).  `lent`: the id of the paired
+    computer's job this is done for (lib/syncjobs.py _end_lent)."""
     import glossjob
     c = code_of(code, variety)
     ss = [re.sub(r"\s+", " ", x).strip() for x in sentences if x and x.strip()]
@@ -627,4 +628,4 @@ def gloss_sentences(code, gloss, sentences, source, variety=None, again=False):
                                                         "again": bool(again)},
                        label="Glossing %d sentence%s with Parseh%s" % (len(ss), "" if len(ss) == 1 else "s",
                                                                       jobplace.here_said()),
-                       act="build", code=L.code, gloss=gloss)
+                       act="build", code=L.code, gloss=gloss, **({"lent": lent} if lent else {}))

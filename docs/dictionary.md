@@ -334,6 +334,8 @@ no query; the owner's address bar, 2026-12-25). `onlinedict.ask` refuses a `capt
 1. **The app** (`window.ParsehApp.onlineDictionary` exists): the button "Look up <word> in Dehkhoda" calls
    `ParsehApp.onlineDictionary.lookUp("dehkhoda", word)`, which returns a promise of the capture below, or
    `{"state": "closed"}` (the person closed the view) or `{"state": "unreadable"}`. The page never passes an address.
+   In a sheet of the app the door reaches that object through `ParsehBridge.app()`, whose script may arrive after the
+   block is drawn: on its `parseh:bridge` event a row that would now be drawn otherwise is drawn again.
 2. **The extension**: the page sends `{to: 'parseh-link', kind: 'ask'}` as the video door does; a `hello` whose
    `dict` is `{v: 1, sites: [...'dehkhoda'...], access: true}` means it can read Dehkhoda. The press sends, in the
    click handler itself (the extension refuses a lookup without the page's user activation),

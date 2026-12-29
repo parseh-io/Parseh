@@ -163,10 +163,10 @@ def _work(t):
             "seconds": got.get("seconds"), "state": st}
 
 
-def start(code, gloss, begun=None):
-    """The count for the pair, as a task -> its id.  One a pair: a live one is answered again.  `begun`: a list, for a
-    paired computer's job: the id is put in it when this call began the count, which the job then may end -- until
-    somebody else asks for the same (wanted)."""
+def start(code, gloss, lent=None):
+    """The count for the pair, as a task -> its id.  One a pair: a live one is answered again.  `lent`: the id of
+    the paired computer's job this call is for, kept in the record when it begins the count; that job's cancel then ends
+    it (lib/syncjobs.py _end_lent) -- until somebody else asks for the same (wanted)."""
     can, why = possible(code, gloss)
     if not can:
         raise ValueError(why)
@@ -177,9 +177,8 @@ def start(code, gloss, begun=None):
     import jobplace
     src, gl = _names(code, gloss)
     tid = tasks.start(KIND, "Starting", _work, expect=None, resume={"kind": KIND, "code": code, "gloss": gloss},
-                       label="Counting the meanings, %s → %s%s" % (src, gl, jobplace.here_said()), act="build", code=code, gloss=gloss)
-    if begun is not None:
-        begun.append(tid)
+                       label="Counting the meanings, %s → %s%s" % (src, gl, jobplace.here_said()), act="build", code=code, gloss=gloss,
+                       **({"lent": lent} if lent else {}))
     return tid
 
 
@@ -216,4 +215,4 @@ def counted(code, gloss):
         return False
 
 
-tasks.resumer(KIND, _work)
+tasks.resumer(KIND, _work, final=True)

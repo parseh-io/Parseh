@@ -76,13 +76,33 @@ def _link(src, dst):
     os.symlink(str(src), str(dst))
 
 
-def fake_seam(fake):
+def held_at(path):
+    """A hold on stand-in work, for a test that must meet it at one moment: the sentence after the number written in
+    the file `path` waits there until the number is raised or the file is gone (counted from this process's start)."""
+    n = [0]
+
+    def wait(cancel=lambda: False):
+        n[0] += 1
+        while path and not cancel():
+            try:
+                with open(path) as fh:
+                    if n[0] <= int(fh.read()):
+                        return
+            except OSError:
+                return
+            time.sleep(0.05)
+    return wait
+
+
+def fake_seam(fake, hold=None):
     """The stand-in seam (--fake): made-up glosses, `fake` seconds a sentence, a stand-in chooser, and a
-    dictionary said to be there (tests/sync_harness.py's SYNC_JOBS_FAKE \"gloss\" too)."""
+    dictionary said to be there (tests/sync_harness.py's SYNC_JOBS_FAKE \"gloss\" too).  `hold`: held_at's file."""
     import glossing
     import glossjob
     import os as _os, sys as _sys; _sys.path.insert(0, _os.path.dirname(_os.path.abspath(__file__))); import paths; paths.put()  # noqa: E401,E702  (lib/ as for every test: tests/paths.py)
     import test_glossjob
+
+    wait = held_at(hold)
 
     class Slow(test_glossjob.FakeSeam):
         def __call__(self, *a, **kw):
@@ -90,6 +110,7 @@ def fake_seam(fake):
 
             def slow(n, total):
                 time.sleep(fake)
+                wait()
                 if say:
                     say(n, total)
             kw["say"] = slow
