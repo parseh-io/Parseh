@@ -448,7 +448,10 @@ mobile mode:
   aria-label, then its words — so nothing is written twice and a control added
   later is explained the day it is added. Every page of the toolbox gets it
   from parseh.js; the studio's pages carry a tag of their own, having no
-  parseh.js. Where a mouse can hover, nothing is drawn at all. The buttons
+  parseh.js. Its script and the guide link's (`lib/guidelink.js`) are read in
+  the head, so a page waits for them as it does for parseh.js itself, except
+  that a kept page whose device lacks them waits one second at most
+  (`lib/sw.js`, `EXTRAS`). Where a mouse can hover, nothing is drawn at all. The buttons
   that only a hover brought out — a book card's build and delete — are always
   drawn where there is no mouse; in the mobile mode nothing builds or deletes.
 * **Only what reads is there.** The sheet names the controls that stay; every
