@@ -4,7 +4,7 @@ over real TLS (tests/sync_harness.py), as tests/test_gloss_jobs_end_to_end.py do
 holds a glossed Persian book with doubts recorded; A is the computer.  B's own reader door (__review/) sends
 "prepare": A gets the book by the exchange and makes the folder in ITS tree; a scripted assistant writes one answer
 there; B sends "take", and B's ch1.tex and reader carry the corrected gloss.  And a DICTIONARY ENTRY only B has, glossed
-on B alone, and a TEXT both have, glossed on B alone: the job itself brings A the glosses, no sync before it."""
+on B alone, whose row in A's own build of the same dictionary is another word, glossed and under review there; and a TEXT both have, glossed on B alone: the job itself brings A the glosses, no sync before it."""
 import http.client
 import json
 import os
@@ -20,6 +20,7 @@ from test_sync_pairing import Install  # noqa: E402
 import test_sync_end_to_end  # noqa: E402
 from test_sync_jobs_end_to_end import until, switches  # noqa: E402
 import test_glossdoubt as D  # noqa: E402
+import test_glossreview_sent as S  # noqa: E402
 import texwrite as X  # noqa: E402
 
 KEY = "review-e2e-key-0123456789abcdefghijklmn"
@@ -65,8 +66,10 @@ class ReviewFromADevice(unittest.TestCase):
     def setUpClass(cls):
         cls.base = tempfile.mkdtemp(prefix="review-e2e-")
         import dictdoor_harness
-        dictdoor_harness.fixture(os.path.join(cls.base, "B", "dict"))      # the device's dictionaries; A has none:
-        os.makedirs(os.path.join(cls.base, "A", "dict"))                   # a folder of its own, not the copy's dict/
+        dictdoor_harness.fixture(os.path.join(cls.base, "B", "dict"))      # the device's dictionaries
+        # the computer's: the same one of another build, row 1 another word -- and a folder of its own, or the server
+        # would read the dictionaries of the copy the test runs in
+        S.rebuilt(os.path.join(cls.base, "A", "dict"))
         cls.A = Install(cls.base, "A", env={"SYNC_JOBS_FAKE": json.dumps(FAKE)})
         cls.B = Device(cls.base, "B", env={"SYNC_JOBS_FAKE": json.dumps(FAKE), "PARSEH_APP": "android",
                                                  "PARSEH_APP_KEY": KEY, "PARSEH_APP_NAME": "Phone"})
@@ -144,9 +147,17 @@ class ReviewFromADevice(unittest.TestCase):
                 {"fa": "Edificio", "en": "building"},
                 {"fa": "destinato ad abitazione.", "en": "for a dwelling", "doubt": D.doubt(silent=True)}],
                 "by": "parseh", "made": {"levels": ["dictionary"]}}, "dictionary:%s" % eid)
+        door, who = "/dictionary/api/review/", {"lang": "it", "id": eid, "to": "en"}
+        # on the computer that row is informatica, glossed, and its own page has prepared a review of it
+        st, got = test_sync_end_to_end.ask(self.A, "GET", "/dictionary/api/entry?lang=it&to=en&id=" + eid)
+        self.assertEqual((st, got.get("headword")), (200, "informatica"), got)
         with mock.patch.object(texts, "STORE", there):
             self.assertIsNone(texts.sentence("it", "en", s), "the computer has it already: nothing is proved")
-        door, who = "/dictionary/api/review/", {"lang": "it", "id": eid, "to": "en"}
+            with mock.patch.object(texts, "_touch"):
+                info = S.gloss_informatica(eid)
+        st, own = test_sync_end_to_end.ask(self.A, "POST", door + "prepare", dict(who, count=5))
+        self.assertTrue(own.get("ok"), own)
+        kept = {n: (Path(own["folder"]) / n).read_bytes() for n in ("chunks.jsonl", "answers.jsonl", "REVIEW.md")}
         r = self.send("prepare", door, count=5, **who)["result"]
         self.assertIn("the glosses of a dictionary entry", r["request"])
         folder = Path(r["folder"])
@@ -160,6 +171,13 @@ class ReviewFromADevice(unittest.TestCase):
             with mock.patch.object(texts, "STORE", os.path.join(self.B.tree, "texts")):
                 return texts.sentence("it", "en", s)["chunks"][1]["en"] == "meant to be lived in"
         until("the corrected gloss on the device", here, wait=60)
+        # and informatica is as it was: its gloss, its folder, and no change listed on its page
+        self.assertNotEqual(str(folder), own["folder"])
+        with mock.patch.object(texts, "STORE", there):
+            self.assertEqual(texts.sentence("it", "en", S.INFO), info)
+        self.assertEqual({n: (Path(own["folder"]) / n).read_bytes() for n in kept}, kept)
+        st, got = test_sync_end_to_end.ask(self.A, "POST", door + "state", dict(who, count=5))
+        self.assertEqual((got["folder"], got["asked"], got["applied"]), (own["folder"], 1, []), got)
 
     def test_a_text_glossed_on_the_device_alone(self):
         import texts

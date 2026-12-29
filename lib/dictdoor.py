@@ -10,7 +10,7 @@ translator for the pair, a paired computer's through the jobs of lib/syncjobs.py
 unsure of some of it (lib/glossreview.py's surface "entry"; POST review/<state|prepare|open|take|remove|back>).
 
 KEPT.  A translation and a gloss, once made, are kept by entry and by a hash of the sentence: one JSON file an entry
-under STORE/<code>/, {"id", "headword", "translation": {"<to>": {hash: {...}}}, "gloss": {"<to>": {hash: {...}}}}.
+under STORE/<code>/, named by the entry's content and never by its row (_file), {"id", "headword", "translation": {"<to>": {hash: {...}}}, "gloss": {"<to>": {hash: {...}}}}.
 A revisit draws them at once and costs nothing.  (The pages lane's Texts shelf keeps a pasted text's glosses by
 sentence hash too: the two are to be one store, docs/dictionary.md "Glossing"; until then this is the door's own.)
 
@@ -834,20 +834,82 @@ def elsewhere(code, headword, eid, ss=None):
 
 # ---------------------------------------------------------------- what is kept
 
+def _kept_dir(code):
+    return os.path.join(STORE or os.path.join(_AT["root"], "dictionary"), code)
+
+
 def _file(code, eid):
+    """BY THE ENTRY'S CONTENT, NEVER BY ITS ROW (a0.8.8): a rebuilt dictionary numbers its rows anew, and what was kept
+    for casa vanished from its page (a0.8.7 named the file by the id)."""
     safe = re.sub(r"[^A-Za-z0-9._-]", "-", eid)
     if eid.startswith("online."):       # an online entry's id holds the word: two words never share a file
         safe = "%s-%s" % (safe[:60], hashlib.sha256(eid.encode("utf-8")).hexdigest()[:16])
-    return os.path.join(STORE or os.path.join(_AT["root"], "dictionary"), code, safe + ".json")
+    else:
+        e = any_entry(code, eid)
+        if e is not None:
+            said = json.dumps([e["headword"]] + [x["hash"] for x in _sentences(e, code)])
+            safe = "%s-%s" % (re.sub(r"[^A-Za-z0-9._-]", "-", eid.rpartition(":")[0]),
+                              hashlib.sha256(said.encode("utf-8")).hexdigest()[:16])
+    return os.path.join(_kept_dir(code), safe + ".json")
+
+
+def _load_kept(p):
+    try:
+        with open(p, encoding="utf-8") as f:
+            d = json.load(f)
+        return d if isinstance(d, dict) else None
+    except (OSError, ValueError):
+        return None
+
+
+_MISSED = {}            # a kept file looked for and not found -> its folder's time then: not looked for again until it changes
 
 
 def _read(code, eid):
+    p = _file(code, eid)
+    d = _load_kept(p)
+    if d is None and not eid.startswith("online."):
+        with _LOCK:
+            d = _found_again(code, eid, p)
+    return d or {}
+
+
+def _found_again(code, eid, p):
+    """What was kept for this entry under another name (its row's, a0.8.7; or its content's before one of its lines
+    changed): the file of the same dictionary and headword that holds most of its texts, by their hashes -> the kept
+    record under the entry's own name, or None.  A file all of whose texts are this entry's is moved; of one that holds
+    others too, this entry's are copied and the file stays.  A text the entry has not is never given."""
+    folder = os.path.dirname(p)
     try:
-        with open(_file(code, eid), encoding="utf-8") as f:
-            d = json.load(f)
-        return d if isinstance(d, dict) else {}
-    except (OSError, ValueError):
-        return {}
+        at = os.stat(folder).st_mtime_ns
+    except OSError:
+        return None
+    if _MISSED.get(p) == at:
+        return None
+    e = any_entry(code, eid)
+    src, best = eid.rpartition(":")[0], None
+    here = {x["hash"] for x in _sentences(e, code)} if e else set()
+    for n in sorted(os.listdir(folder)) if here else ():
+        old = _load_kept(os.path.join(folder, n)) if n.endswith(".json") else None
+        if not old or str(old.get("id") or "").rpartition(":")[0] != src or old.get("headword") != e["headword"]:
+            continue
+        mine, others = {}, 0
+        for kind in ("translation", "gloss"):
+            for to, box in (old.get(kind) or {}).items():
+                got = {h: v for h, v in box.items() if h in here}
+                others += len(box) - len(got)
+                if got:
+                    mine.setdefault(kind, {})[to] = got
+        many = sum(len(b) for k in mine.values() for b in k.values())
+        if many and (best is None or many > best[0]):
+            best = (many, others, n, dict(mine, id=eid, headword=e["headword"], lang=code))
+    if best is None:
+        _MISSED[p] = at
+        return None
+    _write(code, eid, best[3])
+    if not best[1]:
+        os.remove(os.path.join(folder, best[2]))
+    return best[3]
 
 
 def _write(code, eid, d):
@@ -998,7 +1060,7 @@ def gloss(code, eid, to, keys=None, h=None, body=None, again=False, cites=False)
     if e is None:
         raise DoorError("No such entry here: %s" % eid, 404)
     out = {"ok": True, "left": 0, "task": None}
-    running = None if on_device() else _running(eid)
+    running = None if on_device() else _running(e, code, eid, to)
     if running:                 # ONE PRESS AT A TIME for an entry: a second press follows the one that runs
         got, tr = store_gloss(code, to, e)
         return dict(out, task=running, gloss=got, translation=_with_mine(code, eid, to, tr))
@@ -1270,22 +1332,51 @@ def glossed(code, eid, to, task=None):
     return out
 
 
-def _running(eid):
-    """The id of a press of Gloss with Parseh of this entry's that runs now, or None."""
+def _entrys(t, e, code, eid):
+    """Whether a task of the sentence store glosses THIS entry.  An entry's id ends in its row of the dictionary's file,
+    and a file built anew numbers its rows anew: a job another install sent names the row it has THERE (a0.8.8: row 1
+    was casa on the device and informatica here, whose press followed casa's task and whose Stop would have stopped
+    it).  So never by the number: the task is of this dictionary and every sentence it glosses is this entry's; and
+    where it names another row, the entry that has that row here does not hold them all too (two entries with the same
+    text: the task is the one's it names)."""
+    a = t.get("resume") or {}
+    named = str(a.get("source") or "")
+    ss = {_flat(x) for x in a.get("sentences") or () if isinstance(x, str)}
+    if not ss or named.rpartition(":")[0] != _source(eid).rpartition(":")[0]:
+        return False
+    if not ss <= _sentences_of(e, code):
+        return False
+    if named == _source(eid):
+        return True
+    other = any_entry(code, named.partition(":")[2])
+    return other is None or not ss <= _sentences_of(other, code)
+
+
+def _flat(x):
+    return re.sub(r"\s+", " ", x).strip()          # as texts.gloss_sentences keeps a sentence
+
+
+def _sentences_of(e, code):
+    return {_flat(x) for s_ in _sentences(e, code) for x in _parts(s_["text"])}
+
+
+def _running(e, code, eid, to):
+    """The id of a press of Gloss with Parseh of this entry's, into this language, that runs now, or None."""
     with contextlib.suppress(Exception):
         import tasks
         for t in tasks.live():
-            if (t.get("resume") or {}).get("source") == _source(eid):
+            if (t.get("resume") or {}).get("gloss") == to and _entrys(t, e, code, eid):
                 return t["id"]
     return None
 
 
 def gloss_stop(code, eid, task):
     """Stop a press of Gloss with Parseh -> its state; the sentences glossed are kept (tasks.stop).  Only a task of
-    this entry's (its source)."""
+    this entry's (_entrys)."""
     import tasks
     t = tasks.get(task) if task else None
-    if not t or (t.get("resume") or {}).get("source") != _source(eid):
+    e = any_entry(base_code(code), eid) if t else None
+    if e is None or not _entrys(t, e, base_code(code), eid):
         raise DoorError("No such gloss of this entry is running.", 404)
     got = tasks.stop(task)
     return {"ok": True, "state": (got or t).get("state") or ""}

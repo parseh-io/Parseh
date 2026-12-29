@@ -548,6 +548,63 @@ await scene('f) a video with no vocabulary line, and a sound', async () => {
   assert(true, 'and its list: five words');
   await ctx.close();
 });
+
+/* ====== g) an answer that comes after the list has drawn itself again ====== */
+await scene('g) what Parseh chose, answered late', async () => {
+  // the list itself (lib/vocab.js) on a page of words, with every answer in the test's hands: the sounds, which draw the
+  // list again, and what Parseh chose, asked on a press.  Whichever comes first, the answer stands in the row, once
+  const ctx = await ctxOf('desk'), page = await openReader(ctx, MADE.multi_fa, 'late');
+  await page.evaluate(lang => {
+    const held = () => { let go; const p = new Promise(r => { go = r; }); return {p, go}; };
+    window.__t = {sounds: held(), asked: [], at: [], went: [], held};
+    window.ParsehChoice = {block: cs => { const d = document.createElement('div'); d.className = 'vr-pchoice'; d.textContent = 'chose ' + cs[0].written; return d; }};
+    __t.panel = ParsehVocab.panel({kind: 'book', lang, scopes: [{id: 'all', label: 'all'}, {id: 'far', label: 'far'}], scope: () => 'all',
+      chunks: scope => [{at: {s: scope === 'far' ? 7 : 0, j: 0}, voc: '\\dw{سلام}{} hello; \\dw{کتاب}{} book; \\dw{آب}{} water', text: 'سلام کتاب آب', tr: ''}],
+      goTo: at => { __t.went.push(at.s); }, sounds: () => __t.sounds.p,
+      choose: at => { const h = held(); __t.asked.push(h); __t.at.push(at.s); return h.p; }});
+    __t.panel.open();
+  }, LANGS.fa);
+  await page.waitForFunction(() => document.querySelectorAll('.vocab-wrap .vr').length === 3);
+  eq(await page.evaluate(() => __t.panel.words().map(w => w.rom || '')), ['', '', ''], 'three words whose line gives no sound, so their sounds are asked');
+  const row = n => page.evaluate(n => { const li = document.querySelectorAll('.vocab-wrap .vr')[n], b = li.querySelector('.vr-pch');
+    return {button: b ? (b.disabled ? 'asked' : 'ready') : 'none', said: [...li.querySelectorAll('.vr-pchnone, .vr-pchoice')].map(e => e.textContent)}; }, n);
+  const press = n => page.locator('.vocab-wrap .vr').nth(n).locator('.vr-pch').click();
+  const answer = (k, a, why) => page.evaluate(async ([k, a, why]) => { __t.asked[k].go(why ? Object.assign([], {why}) : a); await new Promise(r => setTimeout(r, 0)); }, [k, a, why]);
+  // before anything: drawn once already (the list is drawn twice at its opening), so the row is one that was kept
+  await press(0);
+  eq(await row(0), {button: 'asked', said: []}, 'pressed: the button says its sentence is being read');
+  await answer(0, null, 'No computer is paired with this device.');
+  eq(await row(0), {button: 'ready', said: ['No computer is paired with this device.']}, 'nobody to ask: why, in the row, and the button is there to press again');
+  await press(0);
+  await answer(1, null, 'Desk does not answer.');
+  eq(await row(0), {button: 'ready', said: ['Desk does not answer.']}, 'asked again: one line, the last answer');
+  // asked, then the sounds come and draw the list again, then the answer
+  await press(1); await press(2);
+  const word = await page.evaluate(() => { const w = __t.panel.words(); __t.sounds.go(Object.fromEntries(w.map(x => [x.word, {sound: 'sedā', source: 'the dictionary'}]))); return [w[1].word, w[2].word]; });
+  await page.waitForFunction(() => document.querySelectorAll('.vocab-wrap .vr-looked').length === 3);
+  eq([await row(1), await row(2)], [{button: 'asked', said: []}, {button: 'asked', said: []}], 'the list drawn again while it is asked: still said to be asked, and not to be pressed twice');
+  await answer(2, [{written: word[0]}]);
+  await answer(3, [{written: 'دیگر'}]);
+  eq([await row(1), await row(2)], [{button: 'none', said: ['chose ' + word[0]]}, {button: 'none', said: ['Parseh has nothing of its own to say about this word there.']}], 'an answer that comes after the list was drawn again stands in its row');
+  // and stays through the draws that follow
+  await page.locator('.vocab-wrap .vocab-order .lp-sc').nth(1).click();
+  await page.locator('.vocab-wrap .vocab-order .lp-sc').nth(0).click();
+  eq([(await row(0)).said.length, (await row(1)).said.length, (await row(2)).said.length], [1, 1, 1], 'put in another order and back: every answer is still there, once');
+  // other words of the same names (another scope: the word first comes elsewhere), in rows that say the same: the very
+  // buttons are kept, and each acts on the word its row holds NOW
+  await page.evaluate(() => { for (const b of document.querySelectorAll('.vocab-wrap .vr button')) b.__was = true; });
+  await page.locator('.vocab-wrap .vocab-scope .lp-sc').nth(1).click();
+  await page.waitForFunction(() => __t.panel.words().every(w => w.at[0].s === 7));
+  const kept = await page.evaluate(() => { const li = document.querySelector('.vocab-wrap .vr'); return [li.querySelector('.vr-go').__was === true, li.querySelector('.vr-pch').__was === true]; });
+  await press(0);
+  await page.locator('.vocab-wrap .vr-go').nth(1).click();
+  await until(() => page.evaluate(() => __t.went.length), 'gone there', {ms: 4000});
+  eq([kept, await page.evaluate(() => [__t.at.pop(), __t.went.pop()])], [[true, true], [7, 7]], 'a button kept from before acts on the word as it is now, not as it was made');
+  // the only other things in a row: marks with nothing to press (the sound's, the written entries'), and the block of
+  // what was chosen, which is one element, moved
+  eq(await page.evaluate(() => [...new Set([...document.querySelectorAll('.vocab-wrap .vr button')].map(b => b.className.split(' ')[0]))].sort()), ['vr-go', 'vr-pch'], 'no other button stands in a row');
+  await ctx.close();
+});
 } catch (e) { failure = e; }
 
 /* ====== e) nothing went wrong ====== */

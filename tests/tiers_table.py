@@ -63,6 +63,7 @@ TABLE = {
     'test_dict_words.py': ('gate', 'hermetic by its text: no process, server, sleep, deadline, outside program or built file'),
     'test_dictdoor.py': ('gate', 'hermetic by its text: no process, server, sleep, deadline, outside program or built file'),
     'test_dictdoor_gloss.py': ('gate', 'hermetic by its text: no process, server, sleep, deadline, outside program or built file'),
+    'test_dictdoor_rows.py': ('full', 'starts threads, waits on a deadline'),
     'test_dictdoor_sources.py': ('gate', 'hermetic by its text: no process, server, sleep, deadline, outside program or built file'),
     'test_doclinks.py': ('full', 'asserts on elapsed time once'),
     'test_download.py': ('full', 'runs a server, sleeps, starts threads, waits on a deadline, asserts on elapsed time twice'),

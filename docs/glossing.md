@@ -2352,9 +2352,14 @@ skill `parseh-review` in `lib/skills.py`).
   accepts jobs; the dialog follows it and then shows the folder there and the request to send. The level travels in the job. A computer still at a0.8.7 knows the first level alone
   (its capability `reviews` is `true`, not 2): the dialog says so and sends it no other. *Take the answers in
   on <computer>* sends the same job with `do`: `take`; the computer's own page can take them in too. The corrected
-  glosses come back as a glossing's do. *Take back* stays on the computer. An entry the computer does not have (one
-  read on the device from an online dictionary) is reviewed by the sentences the job brings, kept in the review's
-  `state.json` (`lent`). The job brings a text's and an entry's glosses too (`records`, a0.8.8): the computer keeps each, as it is on
+  glosses come back as a glossing's do. *Take back* stays on the computer. **Which entry**: the one the
+  device showed (`glossreview.sent_entry`). An entry's id is a row of one dictionary file, and a rebuilt file numbers
+  its rows anew, so an entry's review is filed on every install by its content: `review/entry-<word>-<hash>`, from its
+  dictionary, headword and sentences (`_entry_name`). After a rebuild it stays with its word, and the job's review and
+  the computer's own page of the same entry are one. The job's sentences are kept in the review's `state.json` (`lent`).
+  A folder filed otherwise (a0.8.7's, by the row, or from before one line of the entry changed) is read where it is when
+  every sentence it asked about is this entry's; else it is left alone and shown nowhere.
+  The job brings a text's and an entry's glosses too (`records`, a0.8.8): the computer keeps each, as it is on
   the device, only for a sentence it has no chunks for (`texts.keep_missing`), so nothing needs syncing first.
 - **Tokens**: the skill and REVIEW.md once, then each line, from UTF-8 bytes at `BYTES_PER_TOKEN`; a long level's from a
   sample of its lines (`SAMPLE`). It is what the assistant reads of the folder, not what its own program adds.
