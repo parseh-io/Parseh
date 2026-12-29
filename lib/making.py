@@ -1497,8 +1497,10 @@ def open_folder(path):
     if not os.path.isdir(path):
         return "the folder is not there any more"
     try:
-        subprocess.Popen(open_program(path), stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
-                         stderr=subprocess.DEVNULL, start_new_session=os.name != "nt")
+        import ownprograms
+        ownprograms.leave(subprocess.Popen(            # the person's window: it stays when Parseh is stopped
+            open_program(path), stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
+            stderr=subprocess.DEVNULL, start_new_session=os.name != "nt"))
     except OSError as e:
         return ("this computer has no file manager Parseh can start (%s): open the folder "
                 "from the path above" % (e.strerror or e))

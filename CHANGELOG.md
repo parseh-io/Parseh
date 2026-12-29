@@ -6,6 +6,8 @@
 - The writing model installs in one press with the program it runs in, from Reading help or Models, without a compiler on most computers
 ### Fixed
 - Dictionaries in a language's own words: a sense keeps the words its page writes as templates, and its labels (Rebuild)
+- App: a job's notice never lies over the Close of what is open
+- Parseh stopped while it records a video, builds or aligns leaves no program running behind it
 
 ## [a0.8.7] - 2026-12-27
 ### Added
