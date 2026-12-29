@@ -767,6 +767,35 @@ def _end_lent(jid):
             tasks.stop(t["id"])                 # what is glossed is kept
 
 
+def _own_tasks(jid):
+    """The tasks that carry this job's name, running, ended, or on the disk alone."""
+    import tasks
+    return tasks.find(lent=jid) if jid else []
+
+
+def _taken_up(rec):
+    """A JOB OFFERED AGAIN GOES ON WITH ITS OWN TASK: this computer was restarted and went on with it, or was silent
+    and the job was given back.  -> the task's id, running (one told to stop has ended first, and goes on from what it
+    kept) or ended with what it made; None where the job has none, and its runner starts it."""
+    import tasks
+    own = _own_tasks(rec.get("id"))
+    if not own:
+        return None
+    for th in threading.enumerate():            # the thread that followed it before the job was given back stops it
+        while th.name == "job-%s" % rec["id"] and th is not threading.current_thread() and th.is_alive() \
+                and not _stopped(rec):
+            th.join(0.2)
+    tid = max(own, key=lambda t: t.get("at_again") or t.get("at") or 0)["id"]
+    while not _stopped(rec):
+        t = tasks.get(tid) or {}
+        if not t.get("asked"):                  # nobody's stop is still being heard
+            if t.get("state") == "stopped" and t.get("offer") != "confirm":
+                tasks.again(tid)
+            break
+        time.sleep(0.2)
+    return tid
+
+
 def _record_here(rec, say):
     """The sound of the job's YouTube video, recorded on this computer -> the
     path of the whole recording (16 kHz mono 16-bit): by itself where a
@@ -1226,6 +1255,7 @@ def _run_gloss(rec, say):
     the job waits for is given here.  The glosses go back by ordinary sync (the .tex or the captions, and
     glossing.json); a book's reader, which sync never carries, comes back as the job's files."""
     import glossjob
+    import tasks
     a = rec["args"]
     surface = a.get("surface")
     if surface not in GLOSS_SURFACES:
@@ -1234,7 +1264,8 @@ def _run_gloss(rec, say):
         return _run_gloss_sentences(rec, say)
     where = syncunits.locate(rec["unit"]).where
     try:
-        tid = glossjob.start(surface, where, a.get("first"), a.get("last"), a.get("mode") or "fill", **_lent(rec))
+        tid = _taken_up(rec) or glossjob.start(surface, where, a.get("first"), a.get("last"), a.get("mode") or "fill",
+                                               **_lent(rec))
     except Exception as e:                          # noqa: BLE001 -- glossjob.Refused, glossregion's: said
         raise JobFailed(str(e))
     unit = "captions" if surface == "video" else "sentences"
@@ -1244,9 +1275,8 @@ def _run_gloss(rec, say):
         if _stopped(rec):               # its asker cancelled it, or took it back: what is glossed is kept
             _end_lent(rec.get("id"))    # (told already by the cancel, unless the task began after it)
             raise JobFailed("cancelled")
-        st = glossjob.state(surface, where) or {}
-        if st.get("id") not in (None, tid):
-            st = {}
+        t = tasks.get(tid)
+        st = glossjob.view(t) if t else {}
         state = st.get("state")
         if st.get("total"):
             say("Glossing — %d of %d %s" % (st.get("done") or 0, st["total"], unit))
@@ -1295,7 +1325,8 @@ def _run_gloss_sentences(rec, say):
             raise JobFailed("no sentences to gloss")
     t0 = time.time()
     try:
-        tid = texts.gloss_sentences(code, gloss, sentences, source, variety, again=bool(a.get("again")), **_lent(rec))
+        tid = _taken_up(rec) or texts.gloss_sentences(code, gloss, sentences, source, variety,
+                                                      again=bool(a.get("again")), **_lent(rec))
     except ValueError as e:
         raise JobFailed(str(e))
     if tid is None:
@@ -1367,7 +1398,7 @@ def _run_count(rec, say):
     a = rec["args"]
     code, gloss = a.get("code") or "", a.get("gloss") or "en"
     try:
-        tid = glosscount.start(code, gloss, **_lent(rec))
+        tid = _taken_up(rec) or glosscount.start(code, gloss, **_lent(rec))
     except ValueError as e:
         raise JobFailed(str(e))
     last = None
@@ -1917,7 +1948,7 @@ def op_offer(partner, payload, body):
         if busy >= MAX_DOING and kind not in QUICK:
             return {"ok": True, "taken": False, "why": "%s is busy with another job" % syncid.name()}, None
     uid = job.get("unit")
-    if uid:
+    if uid and not _own_tasks(jid):     # (its own task began at the asker's version, and has written here since)
         # THE PARTNER HOLDS THE UNIT, AT THE ASKER'S VERSION, before it works on it
         try:
             syncunits.locate(uid)
@@ -2238,7 +2269,9 @@ def op_drop(partner, payload, body):
                 rec.update(state="cancelled", reason="given back to %s" % rec.get("asked_by_name"))
             d["doing"].pop(rec["id"], None)
             _save()
-    if rec is None or rec.get("asked_by") == partner:
+    # A REAL CANCEL stops the task before it is answered, whether or not the job is still known here.  A DROP AFTER A
+    # FAILURE, or a job given back, says only that the asker no longer follows it: what goes on goes on (_taken_up)
+    if payload.get("cancelled") is True and (rec is None or rec.get("asked_by") == partner):
         _end_lent(payload.get("id"))
     if rec is not None and rec.get("asked_by") == partner and rec["state"] != "cancelled":
         shutil.rmtree(_files_dir(rec["id"]), ignore_errors=True)

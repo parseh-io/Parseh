@@ -235,7 +235,7 @@ def fake_jobs(serve, fake):
         import glossjob
         import mobile_harness
         from pathlib import Path as _P
-        glossjob_harness.fake_seam(float(fake["gloss"]))
+        glossjob_harness.fake_seam(float(fake["gloss"]), fake.get("hold"))
 
         def rebuild(book):
             try:
@@ -302,6 +302,23 @@ def fake_jobs(serve, fake):
         # THE PARTNER'S COUNT of how common each meaning is, stood in: said, and over
         syncjobs.KINDS["gloss-count"]["here"] = lambda args: (True, "")
         syncjobs.RUNNERS["gloss-count"] = lambda rec, say: (say("counting"), time.sleep(1.5), {"result": {"words": 12}})[2]
+    if fake.get("count_task"):
+        # the count itself stood in for, its task (lib/glosscount.py) and its runner the real ones
+        import glosscorpus
+        import glosscount
+        import glossjob_harness
+        wait = glossjob_harness.held_at(fake.get("hold"))
+
+        def compile_(code, gloss, say=None, cancel=None, **_kw):
+            for n in range(1, 11):
+                wait(cancel)
+                if cancel():
+                    return {"state": "stopped"}
+                say("reading", n, 10)
+            return {"state": "done", "words": 12, "pairs": 10}
+        glosscorpus.compile = compile_
+        glosscount.possible = lambda code, gloss: (True, "")
+        syncjobs.CAPS_FORCE["*"] = dict(syncjobs.CAPS_FORCE["*"], gloss_count=["fa-en"])
 
     if fake.get("words"):
         # THE PARTNER'S ALIGNER (lane G's "word-align"), stood in: the inputs fetched from the
