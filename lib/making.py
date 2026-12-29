@@ -130,6 +130,7 @@ if LIB not in sys.path:
 import books as booklib                                        # noqa: E402
 import languages                                               # noqa: E402
 import promptkit                                               # noqa: E402  the meaning rule the gloss prompts carry
+import stopping                                                # noqa: E402  a check ends with Parseh
 import version                                                 # noqa: E402
 
 MAKING = "making.json"
@@ -1611,7 +1612,7 @@ def _finish(job, book_dir, runner, wait):
         if runner is not None:
             code = runner(cmd, out.append)
         else:
-            r = subprocess.run(cmd, cwd=booklib.ROOT, capture_output=True, text=True,
+            r = stopping.run_ours(cmd, cwd=booklib.ROOT, capture_output=True, text=True,
                                encoding="utf-8", errors="replace",
                                env=runtime.environ_for(runtime.find_env()[0]))
             code, out = r.returncode, (r.stdout + r.stderr).splitlines()

@@ -42,7 +42,7 @@ import tempfile
 import threading
 import unicodedata
 
-import stopping             # a paired computer's estimate, cancelled while the sound is read
+import stopping             # a paired computer's estimate, cancelled while the sound is read; and Parseh stopped
 
 EXTS = ("mp3", "m4a", "aac", "ogg", "oga", "opus", "wav", "flac", "webm")
 
@@ -268,7 +268,7 @@ class AudioError(Exception):
 
 def _run(args, timeout=300):
     try:
-        r = subprocess.run(args, capture_output=True, timeout=timeout)
+        r = stopping.run_ours(args, capture_output=True, timeout=timeout)
     except (OSError, subprocess.SubprocessError) as e:
         raise AudioError("ffmpeg could not run: %s" % e)
     if r.returncode != 0:

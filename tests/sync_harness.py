@@ -269,7 +269,11 @@ def fake_jobs(serve, fake):
         with open(os.path.join(d, "reader", "index.html"), "w") as fh:
             fh.write("<p>the reader, built by %s</p>" % syncjobs.syncid.install_id())
         return {"result": {"what": "pdf"}, "outputs": syncjobs._built_files(d, "pdf")}
-    if fake.get("real_build"):
+    if fake.get("build_in"):
+        # the page's own Build runs build.sh laid in this tree (tests/test_stopping.py)
+        import bookbuild
+        bookbuild.ROOT = fake["build_in"]
+    elif fake.get("real_build"):
         # the book's own build (build.sh, laid in the tree), begun as a paired computer's job as this install starts:
         # what is left of it when Parseh is stopped (tests/test_stopping.py)
         import threading

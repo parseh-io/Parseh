@@ -40,6 +40,7 @@ for _p in (LIB, os.path.join(ROOT, "lib")):
         sys.path.insert(0, _p)
 import audiofile    # noqa: E402  ffmpeg's door, and the best format it can write here
 import bundle       # noqa: E402  which file is a film, and the table of what may be one
+import stopping     # noqa: E402  ffmpeg making a copy ends with Parseh
 
 # WHAT A BROWSER PLAYS AS IT IS: the container by its extension and the codec by
 # ffprobe's name for it.  Both have to be there.  An allowlist, because the
@@ -165,7 +166,7 @@ def _convert(src, out):
     exe = audiofile.ffmpeg()
     _ext, codec = audiofile.best_output()
     try:
-        r = subprocess.run([exe, "-nostdin", "-v", "error", "-y", "-i", src, "-vn",
+        r = stopping.run_ours([exe, "-nostdin", "-v", "error", "-y", "-i", src, "-vn",
                             "-sn", "-dn", "-map_metadata", "-1"] + codec + [out],
                            capture_output=True, timeout=CONVERT_SECONDS)
     except (OSError, subprocess.SubprocessError) as e:

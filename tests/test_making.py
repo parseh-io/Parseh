@@ -714,7 +714,7 @@ class Finish(unittest.TestCase):
                 say(line)
             return build[0]
         with patch.object(making.shutil, "which", lambda name: None if no_tex else "/usr/bin/" + name):
-            with patch.object(making.subprocess, "run", lambda *a, **k: subprocess.CompletedProcess(a, 0)):
+            with patch.object(making.stopping, "run_ours", lambda *a, **k: subprocess.CompletedProcess(a, 0)):
                 view, started = making.finish_start(d, runner=runner, wait=0.01)
                 self.assertTrue(started)
                 for _ in range(500):
@@ -794,7 +794,7 @@ class Finish(unittest.TestCase):
             for line in self.OK_VERIFY.splitlines():
                 say(line)
             return 0
-        with patch.object(making.subprocess, "run", lambda *a, **k: subprocess.CompletedProcess(a, 0)):
+        with patch.object(making.stopping, "run_ours", lambda *a, **k: subprocess.CompletedProcess(a, 0)):
             first, started = making.finish_start(d, runner=runner, wait=0.01)
             again, started2 = making.finish_start(d, runner=runner, wait=0.01)
             self.assertEqual((started, started2), (True, False))

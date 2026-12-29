@@ -180,7 +180,7 @@ def _record(book_dir, what):
 
 
 def _written(book_dir, what):
-    """What a build of this book writes over, for a build that is stopped in the middle (stopping.whole): the last whole
+    """What a build of this book writes over, for one that is stopped in the middle (stopping.whole): the last whole
     PDF and reader stay, and the keys build.sh knows them by, so that neither is taken for the stopped one's."""
     import books
     base = os.path.splitext(os.path.basename(books.Book(book_dir).main))[0]
@@ -193,15 +193,18 @@ def _written(book_dir, what):
 def _run(job, cmd, runner, book_dir=None):
     background.lower_this_thread()              # a build gives way to the pages (a0.7.5 P2)
     # a build a paired computer asked for (start's `stopped`) ends with its job, unless somebody here asked for it since
-    for_job = None if job.get("stopped") is None else (lambda: bool(job.get("stopped") and job["stopped"]()))
+    # one pressed on a page here ends with Parseh alone (a0.8.8: it went on after Parseh was stopped)
+    for_job = stopping.NEVER if job.get("stopped") is None else (lambda: bool(job.get("stopped") and job["stopped"]()))
     with stopping.job(for_job):
         _build_job(job, cmd, runner, book_dir)
 
 
 def _build_job(job, cmd, runner, book_dir):
     try:
-        with stopping.whole(_written(book_dir, job.get("what")) if job.get("stopped") else ()):
-            code = _build_code(job, cmd, runner, book_dir)
+        code = _build_code(job, cmd, runner, book_dir)
+    except stopping.Ended:
+        _say(job, "stopped: Parseh was stopped")
+        code = 130
     except stopping.Stopped:
         _say(job, "stopped: the computer that had asked for it cancelled it")
         code = 130
@@ -226,7 +229,8 @@ def _build_code(job, cmd, runner, book_dir):
     else:
         env = runtime.environ_for(runtime.find_env()[0])
         env["PYTHONUNBUFFERED"] = "1"
-        with stopping.started(cmd, cwd=ROOT, env=env, stdin=subprocess.DEVNULL,
+        with stopping.whole(_written(book_dir, job.get("what"))), \
+             stopping.started(cmd, cwd=ROOT, env=env, stdin=subprocess.DEVNULL,
                               stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
                               text=True, encoding="utf-8", errors="replace", bufsize=1) as p:
             for line in p.stdout:

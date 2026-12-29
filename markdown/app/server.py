@@ -2066,7 +2066,8 @@ def api_build(h, doc_id):
     if not lock.acquire(blocking=False):
         return h.send_json({"error": "build already running"}, 409)
     try:
-        result = build_pdf(doc_id, scale, int(size), mono)
+        with stopping.ours():                   # Parseh stopped in the middle ends its XeLaTeX (a0.8.8)
+            result = _build_whole(doc_id, scale, int(size), mono)
     finally:
         lock.release()
     h.send_json({"build": result}, 200 if result["status"] == "ok" else 500)
@@ -2125,6 +2126,14 @@ def _lend_build(h, doc_id, args, body):
     return True
 
 
+def _build_whole(doc_id, scale, size, mono):
+    """build_pdf; stopped in the middle, the PDF the document had and what that PDF was made from stay."""
+    out = store.doc_dir(doc_id) / "build"
+    with stopping.whole(out / n for n in
+                        ("main.pdf", "main.tex", "main.log", "main.aux", "main.out", "main.toc", "images", "latex")):
+        return build_pdf(doc_id, scale, size, mono)
+
+
 def build_lent(folder, args):
     """A paired computer's document, built here (lib/syncjobs.py DOC_BUILD):
     build_pdf as the Build PDF button runs it, under the document's lock --
@@ -2145,10 +2154,7 @@ def build_lent(folder, args):
         if time.time() > until:
             return {"status": "error", "error": "a build of it was already running and did not end"}
     try:
-        # cancelled in the middle: the PDF it had, and what that PDF was made from, stay
-        with stopping.whole(os.path.join(folder, "build", n) for n in
-                            ("main.pdf", "main.tex", "main.log", "main.aux", "main.out", "main.toc", "images", "latex")):
-            return build_pdf(doc_id, scale, int(size), bool(args.get("mono")))
+        return _build_whole(doc_id, scale, int(size), bool(args.get("mono")))
     finally:
         lock.release()
 

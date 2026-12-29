@@ -489,7 +489,7 @@ def _run_align(rec, say):
             cmd.append("--no-snap")
     # a cancel ends the alignment; once its times are in the book, the reader that shows them is made all the same
     for what, c, go in (("aligning", cmd, stopping.run),
-                        ("the reader", [sys.executable, os.path.join(LIB, "tex2html.py")], subprocess.run)):
+                        ("the reader", [sys.executable, os.path.join(LIB, "tex2html.py")], stopping.run_ours)):
         say(what + "…")
         r = go(c, cwd=d, capture_output=True, text=True, timeout=3600)
         if r.returncode:

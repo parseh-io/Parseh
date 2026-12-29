@@ -1,24 +1,28 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
-"""A CANCEL STOPS THE WORK, WHATEVER KIND IT IS (a0.8.8; docs/sync.md "A job cancelled while it runs").
+"""WHAT PARSEH STARTED ENDS WHEN IT SHOULD (a0.8.8; docs/sync.md "A job cancelled while it runs"): the work of a job with
+its cancel, whatever kind it is, and every program with Parseh.
 
 A job lent by a paired computer (lib/syncjobs.py) runs here on a thread.  When its asker cancels it, or takes it back,
-what it is doing has to end: a book build, a drawing, an alignment, an estimate went on to the end before.  One
-mechanism for them all: the thread that works says how it learns of the cancel, and the work asks through this module.
+what it is doing has to end: a book build, a drawing, an alignment, an estimate went on to the end before.  And a build
+pressed on a page here went on after Parseh itself was stopped.  One mechanism for both: the thread that works says how
+it learns of the cancel, or that it is nobody's job, and starts its programs through this module.
 
     with stopping.job(stopped):       stopped() -> True once it is to stop.  This thread, and no other
-        stopping.run(cmd, …)          subprocess.run, its program ended within LOOK seconds of the cancel -> Stopped
-        with stopping.started(cmd, …) as p:   the same for a Popen whose output is read as it comes
+    with stopping.ours():             nobody's job: no cancel ends it, Parseh's own end does
+        stopping.run(cmd, ...)        subprocess.run, its program ended within LOOK seconds of the cancel -> Stopped
+        with stopping.started(cmd, ...) as p:   the same for a Popen whose output is read as it comes
         stopping.check()              in work of this process, between two steps -> Stopped
         with stopping.whole(paths):   a stop in the middle puts these files and folders back as they were
-        pool.submit(stopping.here(fn), …)     fn on another thread, under this thread's job
+        pool.submit(stopping.here(fn), ...)     fn on another thread, under this thread's job
+    stopping.run_ours(cmd, ...)       stopping.run under ours(), whatever is round it
     stopping.ending(proc, kill)       a program somebody else starts and knows how to end (lib/latexdraw.py)
-    stopping.end_all()                Parseh is stopping: every program started here that still runs is ended
+    stopping.end_all()                Parseh is stopping: every program started here that still runs is ended, and what
+                                      was in the middle of being written over is put back whole
 
-WITH NO JOB ROUND IT, `run` IS subprocess.run and `started` is subprocess.Popen: a build pressed on this computer's own
-page is what it always was, with the terminal's and the service's signals.
+WITH NEITHER ROUND IT, `run` IS subprocess.run and `started` is subprocess.Popen.
 
-A PROGRAM OF A JOB HAS A PROCESS GROUP OF ITS OWN (build.sh runs lualatex, a sheet runs a TeX), so that all of it is
-ended and nothing else.  Parseh's own Ctrl-C and SIGTERM then no longer reach it: end_all() does, at exit (atexit, which
+A PROGRAM STARTED HERE HAS A PROCESS GROUP OF ITS OWN (build.sh runs lualatex, a sheet runs a TeX), so that all of it is
+ended and nothing else.  Parseh's own Ctrl-C and SIGTERM then do not reach it: end_all() does, at exit (atexit, which
 serve.py's SIGTERM and Ctrl-C both come to) and at the terminal's closing (SIGHUP, which would end Python with no exit
 at all).  On Windows no group is made: the tree is ended by one taskkill."""
 import atexit
@@ -27,19 +31,30 @@ import os
 import shutil
 import signal
 import subprocess
+import sys
 import tempfile
 import threading
+import time
 
 WIN = os.name == "nt"
 LOOK = 0.3                      # seconds between two looks at the cancel, while a program runs
 _HERE = threading.local()       # .stopped: how this thread's job learns of its cancel
 _LOCK = threading.RLock()       # taken by a signal's handler too, on the main thread
-_RUNNING = set()                # the programs of jobs, each the head of its group
-_ENDED = False                  # end_all() was called: nothing more is started for a job
+_RUNNING = set()                # the programs started here, each the head of its group
+_KEPT = []                      # what whole() keeps aside, now
+_ENDED = False                  # end_all() was called: nothing more is started
 
 
 class Stopped(Exception):
     """The job was cancelled, and what it was doing has ended."""
+
+
+class Ended(Stopped, OSError):
+    """Parseh is stopping: no program is started any more (an OSError too, as one the system will not start is)."""
+
+
+def NEVER():
+    return False
 
 
 @contextlib.contextmanager
@@ -51,6 +66,11 @@ def job(stopped):
         yield
     finally:
         _HERE.stopped = was
+
+
+def ours():
+    """What this thread starts is nobody's job: Parseh's own end ends it, and nothing else."""
+    return job(NEVER)
 
 
 def here(fn):
@@ -67,7 +87,7 @@ def here(fn):
 
 def asker():
     """What says whether this thread's job is to stop, to be asked on any thread."""
-    return getattr(_HERE, "stopped", None) or (lambda: False)
+    return getattr(_HERE, "stopped", None) or NEVER
 
 
 def check():
@@ -86,12 +106,28 @@ def _kill(proc):
             proc.kill()
 
 
+def _gone(proc, secs=2.0):
+    """After _kill: until nothing of its group is there, and so nothing of it still writes."""
+    end = time.monotonic() + secs
+    while time.monotonic() < end:
+        proc.poll()
+        if WIN:
+            if proc.returncode is not None:
+                return
+        else:
+            try:
+                os.killpg(proc.pid, 0)
+            except OSError:
+                return
+        time.sleep(0.02)
+
+
 @contextlib.contextmanager
 def ending(proc, kill=_kill):
     """While this holds, `proc` is ended by kill(proc) once this thread's job is cancelled, and Stopped raised.  A
     program that came to its own end is not said to be stopped: what it made is whole."""
     stopped = getattr(_HERE, "stopped", None)
-    if stopped is None:
+    if stopped is None or stopped is NEVER:
         yield
         return
     over, killed = threading.Event(), []
@@ -115,7 +151,7 @@ def ending(proc, kill=_kill):
 
 @contextlib.contextmanager
 def started(cmd, **kw):
-    """subprocess.Popen(cmd, **kw), to be read and waited for inside; in a job, ended with it."""
+    """subprocess.Popen(cmd, **kw), to be read and waited for inside; in a job, ended with it; and with Parseh."""
     if getattr(_HERE, "stopped", None) is None:
         yield subprocess.Popen(cmd, **kw)
         return
@@ -124,16 +160,18 @@ def started(cmd, **kw):
         kw["start_new_session"] = True
     with _LOCK:                                 # one that end_all() does not see is never started
         if _ENDED:
-            raise Stopped("Parseh is stopping")
+            raise Ended("Parseh is stopping")
         proc = subprocess.Popen(cmd, **kw)
         _RUNNING.add(proc)
     try:
         with ending(proc):
             yield proc
-    except BaseException:
+    except BaseException as e:
         if proc.poll() is None:                 # its reader failed, or its time was up
             _kill(proc)
             proc.wait()
+        if isinstance(e, Stopped):
+            _gone(proc)
         raise
     finally:
         with _LOCK:
@@ -145,7 +183,7 @@ def started(cmd, **kw):
 
 
 def run(cmd, **kw):
-    """subprocess.run(cmd, **kw), and nothing else where no job is round it."""
+    """subprocess.run(cmd, **kw), and nothing else where neither job() nor ours() is round it."""
     if getattr(_HERE, "stopped", None) is None:
         return subprocess.run(cmd, **kw)
     said, timeout, must = kw.pop("input", None), kw.pop("timeout", None), kw.pop("check", False)
@@ -166,6 +204,13 @@ def run(cmd, **kw):
     return done
 
 
+def run_ours(cmd, **kw):
+    """A tool or a program Parseh runs for itself: subprocess.run, and ended if Parseh is stopped meanwhile.  In a
+    job's thread too: a reader made again after the glosses are kept is not for the cancel to end."""
+    with ours():
+        return run(cmd, **kw)
+
+
 def _remove(path):
     if os.path.isdir(path) and not os.path.islink(path):
         shutil.rmtree(path, ignore_errors=True)
@@ -181,57 +226,97 @@ def _copy(src, dst):
         shutil.copy2(src, dst)
 
 
+class _Aside:
+    """Files and folders as they were, in a folder of their own, until the work that writes over them is over."""
+
+    def __init__(self, paths):
+        self.paths = [os.path.abspath(str(p)) for p in paths]
+        self.dir = tempfile.mkdtemp(prefix="parseh-job-")
+        self.over = self.put = False
+        try:
+            for n, p in enumerate(self.paths):
+                if os.path.exists(p):
+                    _copy(p, os.path.join(self.dir, str(n)))
+        except BaseException:
+            shutil.rmtree(self.dir, ignore_errors=True)
+            raise
+
+    def end(self, back):
+        """Once, by whoever comes first: the thread that works, or end_all()."""
+        with _LOCK:
+            if self.over:
+                return
+            self.over = True
+            if back:
+                self.put = True
+                for n, p in enumerate(self.paths):
+                    self._put(os.path.join(self.dir, str(n)), p)
+            shutil.rmtree(self.dir, ignore_errors=True)
+
+    @staticmethod
+    def _put(kept, p):
+        new = os.path.join(os.path.dirname(p), ".%s.back" % os.path.basename(p))
+        try:
+            _remove(new)
+            if not os.path.exists(kept):
+                return _remove(p)
+            _copy(kept, new)
+            if os.path.isdir(p):
+                _remove(p)
+            os.replace(new, p)
+        except OSError:                         # one that cannot be put back does not keep the others from it
+            _remove(new)
+
+
 @contextlib.contextmanager
 def whole(paths):
-    """What a job writes over is whole after a stop too: these files and folders are kept aside while it works, and
-    put back when it was cancelled in the middle; one that was not there is not there after.  A PDF half written over
-    the last good one would be all a person has.  Nothing at all where no job is round it."""
+    """What is written over here is whole after a stop too: these files and folders are kept aside meanwhile, and put
+    back when the job was cancelled, or Parseh stopped, in the middle; one that was not there is not there after.  A PDF
+    half written over the last good one would be all a person has.  Nothing at all where neither job() nor ours() is
+    round it."""
     if getattr(_HERE, "stopped", None) is None:
         yield
         return
-    paths = [os.path.abspath(str(p)) for p in paths]
-    aside = tempfile.mkdtemp(prefix="parseh-job-")
+    aside = _Aside(paths)
+    with _LOCK:
+        _KEPT.append(aside)
     try:
-        for n, p in enumerate(paths):
-            if os.path.exists(p):
-                _copy(p, os.path.join(aside, str(n)))
-        try:
-            yield
-        except BaseException:
-            if asker()():
-                for n, p in enumerate(paths):
-                    kept = os.path.join(aside, str(n))
-                    new = os.path.join(os.path.dirname(p), ".%s.back" % os.path.basename(p))
-                    _remove(new)
-                    if os.path.exists(kept):
-                        _copy(kept, new)
-                    if not os.path.exists(kept) or os.path.isdir(p):
-                        _remove(p)
-                    if os.path.exists(kept):
-                        os.replace(new, p)
-            raise
+        yield
+    except BaseException:
+        aside.end(_ENDED or asker()())
+        raise
+    else:
+        aside.end(_ENDED)
+        if aside.put:
+            raise Ended("Parseh is stopping")   # what was made is not there: nobody is to say it was
     finally:
-        shutil.rmtree(aside, ignore_errors=True)
+        with _LOCK:
+            _KEPT.remove(aside)
 
 
 def end_all():
-    """Parseh is stopping: every program a job started and that still runs is ended, and none is started after.
-    Called more than once, and with nothing running, it does nothing."""
+    """Parseh is stopping: every program started here that still runs is ended, none is started after, and what was
+    being written over is put back.  Called more than once, and with nothing running, it does nothing."""
     global _ENDED
     with _LOCK:
         _ENDED = True
-        running = list(_RUNNING)
-    for proc in running:
-        _kill(proc)
+        running, kept = list(_RUNNING), list(_KEPT)
+        for proc in running:
+            _kill(proc)
+        for proc in running if kept else ():
+            _gone(proc)
+        for aside in kept:
+            aside.end(True)
 
 
 atexit.register(end_all)
 
 
 def _window_closed(num, frame):
+    """As SIGTERM: out by the ordinary way, so that every part that stops its own programs at exit does so."""
+    signal.signal(num, signal.SIG_IGN)
     end_all()
-    signal.signal(num, signal.SIG_DFL)          # and then what it always did
-    os.kill(os.getpid(), num)
+    sys.exit(128 + num)
 
 
 # the terminal's window closed: only where nobody else answers it (nohup and a service ignore it, and go on)

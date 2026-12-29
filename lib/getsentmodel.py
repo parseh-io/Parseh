@@ -43,6 +43,7 @@ import venv
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import download                # noqa: E402
 import project                 # noqa: E402
+import stopping                # noqa: E402  Parseh stopped in the middle of an install ends it
 import sentmodelpins as pins   # noqa: E402
 import version                 # noqa: E402
 
@@ -486,10 +487,10 @@ def _run(args, say, what):
     global _pip
     if _cancel.is_set():
         raise download.Cancelled()
-    _pip = subprocess.Popen(args, cwd=tmp_dir(), env=_pip_env(), stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
-                            text=True, errors="replace")
-    out = _pip.communicate()[0]
-    code, _pip = _pip.returncode, None
+    with stopping.ours(), stopping.started(args, cwd=tmp_dir(), env=_pip_env(), stdout=subprocess.PIPE,
+                                           stderr=subprocess.STDOUT, text=True, errors="replace") as _pip:
+        out = _pip.communicate()[0]
+        code, _pip = _pip.returncode, None
     if _cancel.is_set():
         raise download.Cancelled()
     if code:

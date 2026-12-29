@@ -192,7 +192,8 @@ class InProcess(unittest.TestCase):
         with mock.patch.dict(os.environ, {}, clear=False):
             os.environ.pop("PARSEH_APP", None)
             appmode.reload()
-            with mock.patch.object(subprocess, "run", return_value="ran") as run:
+            # stopping.run_ours: subprocess.run, and ended with Parseh (a0.8.8; tests/test_stopping.py)
+            with mock.patch.object(inproc.stopping, "run_ours", return_value="ran") as run:
                 self.assertEqual(inproc.run_python("x.py", ["--y"], cwd="/w", timeout=9, text=True), "ran")
             run.assert_called_once_with([sys.executable, "x.py", "--y"], cwd="/w",
                                         capture_output=True, timeout=9, text=True)
@@ -202,7 +203,7 @@ class InProcess(unittest.TestCase):
         # a shell with no :build process on a device with no second Python (lib/inproc.py way() "here")
         undo = app_on(PARSEH_TOOLS="here")
         self.addCleanup(undo)
-        with mock.patch.object(subprocess, "run", side_effect=AssertionError("a second Python")):
+        with mock.patch.object(subprocess, "Popen", side_effect=AssertionError("a second Python")):     # run too starts it
             r = inproc.run_python(str(self.script), ["--exit", "4"], timeout=1)
         self.assertEqual(r.returncode, 4)
 

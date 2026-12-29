@@ -7,7 +7,8 @@ side as it is there: the real job thread (syncjobs._work), the real runner, the 
 REAL PROCESSES, each of which writes its process id down and starts a child of its own: what is asserted is that no
 such process is there any more.  Only the tools at the end are stood in for (a `lualatex` that never ends).
 
-And Parseh itself ended in the middle of a job's build, every ordinary way: nothing of the build is left.
+And Parseh itself ended every ordinary way, in the middle of a job's build and of what its own pages began (a build, a
+document's PDF, an alignment): nothing of it is left running, and the last whole PDF is there.
 """
 import json
 import math
@@ -37,10 +38,12 @@ BOOK, B = "book:italian/storia", "books/italian/storia/"
 NEVER = """#!/bin/sh
 [ "$1" = --version ] && { echo "TeX 3.14"; exit 0; }
 [ -e "$STOP_PIDS.over" ] && exit 1
+# the studio's own look at its TeX as Parseh starts (envsetup._italian_registered): answered, so that it sets nothing up
+case "$*" in *exlex-probe*) [ -n "$STOP_PROBE" ] || { echo EXLEX-IT-OK > probe.log; exit 0; };; esac
 echo $$ >> "$STOP_PIDS"
 for a in "$@"; do last="$a"; done
 base="$(basename "$last" .tex)"
-for e in pdf aux log; do printf half > "$base.$e"; done
+[ -z "$base" ] || for e in pdf aux log; do printf half > "$base.$e"; done
 sleep 300 &
 echo $! >> "$STOP_PIDS"
 wait
@@ -90,20 +93,21 @@ class Processes:
             with open(os.path.join(self.bin, n), "w") as fh:
                 fh.write(NEVER)
             os.chmod(os.path.join(self.bin, n), 0o755)
-        self.addCleanup(self.end_them)
+        self.addCleanup(self.end_them, self.ids)
         self.env = {"STOP_PIDS": self.ids, "PATH": self.bin + os.pathsep + os.environ["PATH"]}
 
-    def pids(self):
+    def pids(self, ids=None):
         try:
-            with open(self.ids) as fh:
+            with open(ids or self.ids) as fh:
                 return [int(x) for x in fh.read().split()]
         except OSError:
             return []
 
-    def end_them(self):
-        with open(self.ids + ".over", "w"):         # build.sh tries a TeX that died once more: not here
+    def end_them(self, ids=None):
+        ids = ids or self.ids
+        with open(ids + ".over", "w"):         # build.sh tries a TeX that died once more: not here
             pass
-        for p in self.pids():
+        for p in self.pids(ids):
             if alive(p):
                 os.kill(p, signal.SIGKILL)
 
@@ -340,6 +344,70 @@ class ACancelStops(Processes, Jobs):
 class ParsehEnds(Processes, unittest.TestCase):
     """The real serve.py, in the middle of a job's build, ended each ordinary way."""
 
+    WAYS = (("the page's Stop", lambda i: i.post("/__shutdown")),
+            ("SIGTERM", lambda i: i.proc.send_signal(signal.SIGTERM)),
+            ("Ctrl-C", lambda i: i.proc.send_signal(signal.SIGINT)),
+            ("the window closed", lambda i: i.proc.send_signal(signal.SIGHUP)))
+
+    def pressed(self, tool, begin, whole):
+        """What a page of this computer began, by its own door; `whole(inst)` -> {file: what it held before}.  `begin`
+        None: what Parseh began of itself as it started."""
+        for name, how in self.WAYS:
+            with self.subTest(name):
+                self.stand_ins(tool)
+                root = os.path.join(self.dir, "checkout")
+                os.makedirs(root)
+                self.laid(root)
+                books = os.path.join(self.dir, "A", "root", "books")
+                os.makedirs(os.path.dirname(books))
+                os.symlink(os.path.join(root, "books"), books)
+                inst = Install(self.dir, "A", env=dict(self.env, STOP_PROBE="" if begin else "1",
+                                                          SYNC_JOBS_FAKE=json.dumps({"build_in": root})))
+                self.addCleanup(inst.stop)
+                inst.wait()
+                before = whole(inst)
+                if begin:
+                    self.assertFalse(self.pids(), "nothing of the stand-ins runs before the press")
+                    threading.Thread(target=begin, args=(inst,), daemon=True).start()
+                self.assertTrue(until(lambda: len(self.left()) >= 2, 40), "it never began")
+                pids = self.pids()
+                how(inst)
+                inst.proc.wait(20)
+                self.assertTrue(until(lambda: not self.left(), SOON),
+                                "Parseh is over, and of what its page began are left: %s" % self.left())
+                self.assertEqual(len(self.pids()), len(pids), "and nothing was begun on the way out")
+                for path, said in before.items():
+                    with open(path) as fh:
+                        self.assertEqual(fh.read(), said, path)
+
+    @staticmethod
+    def quiet(inst, path, body):
+        try:
+            inst.post(path, body)
+        except Exception:           # Parseh is stopped while it answers
+            pass
+
+    def test_a_build_pressed_on_this_computers_page(self):
+        d = lambda i: os.path.join(self.dir, "checkout", *B.strip("/").split("/"))
+        self.pressed("lualatex", lambda i: self.quiet(i, "/" + B + "__build", {"what": "pdf", "send_to": "here"}),
+                     lambda i: {os.path.join(d(i), "main.pdf"): "the last whole PDF",
+                                os.path.join(d(i), "reader", "index.html"): "the last whole reader"})
+
+    def test_a_documents_pdf_pressed_on_this_computers_page(self):
+        def whole(inst):
+            folder = os.path.join(self.dir, "A", "library", "english", "a-doc")
+            os.makedirs(os.path.join(folder, "build"))
+            for n, said in (("source.md", "---\ntitle: A doc\ntarget: en\n---\n\nText.\n"),
+                            ("meta.json", json.dumps({"id": "a-doc", "title": "A doc"})),
+                            ("build/main.pdf", "the last whole PDF")):
+                with open(os.path.join(folder, n), "w") as fh:
+                    fh.write(said)
+            return {os.path.join(folder, "build", "main.pdf"): "the last whole PDF"}
+        self.pressed("xelatex", lambda i: self.quiet(i, "/studio/api/docs/a-doc/build", {"send_to": "here"}), whole)
+
+    def test_the_look_at_its_tex_as_parseh_starts(self):
+        self.pressed("xelatex", None, lambda i: {})
+
     def ends(self, how):
         self.stand_ins("lualatex")
         root = os.path.join(self.dir, "checkout")
@@ -373,6 +441,53 @@ class ParsehEnds(Processes, unittest.TestCase):
 
     def test_by_the_pages_stop(self):
         self.ends(lambda i: i.post("/__shutdown"))
+
+
+class EveryOtherProgram(Processes, unittest.TestCase):
+    """The other programs a page here starts, each by the function that starts it: Parseh over, it is over."""
+
+    BEGIN = {
+        "an install of the sentence model": "import getsentmodel as g; g.tmp_dir = lambda: D; g._run([TOOL], print, 'x')",
+        "an install of an analyzer": "import getanalysis as g; g.tmp_dir = lambda: D; s = g.stopping.started; "
+                                      "g.stopping.started = lambda cmd, **kw: s([TOOL], **kw); g._run_pip([], print)",
+        "an install of llama.cpp": "import llamaruntime as g; g.log_file = lambda: D + '/log'; g._run([TOOL], dict(os.environ, TMPDIR=D), print, None)",
+        "the guide's compile": "import guidebuild as g; g.command = lambda guide=None: [TOOL]; g.start()",
+        "a tool of Parseh's (an alignment, a reader)": "import inproc; inproc.run_python(TOOL_PY, [])",
+        "ffmpeg cutting a recording": "import audiofile as g; g._run([TOOL])",
+        "ffmpeg reading a recording's length": "import audiofile, clips as g; audiofile.ffmpeg = lambda: TOOL; g.plays(D)",
+        "ffmpeg making a playable copy": "import filmkind as g; g.audiofile.ffmpeg = lambda: TOOL; g.audiofile.best_output = lambda: ('', []); g._convert(D, D + '/o')",
+    }
+
+    def test_each(self):
+        for name, code in self.BEGIN.items():
+            with self.subTest(name):
+                self.stand_ins("tool")
+                tool = os.path.join(self.bin, "tool")
+                with open(tool + ".py", "w") as fh:
+                    fh.write(NEVER_PY)
+                script = ("import os, sys, threading, time\nD, TOOL = %r, %r\nTOOL_PY = TOOL + '.py'\n"
+                          "sys.path[:0] = [%r, %r]\n"
+                          "def go():\n    %s\nthreading.Thread(target=go, daemon=True).start()\n"
+                          "end = time.time() + 30\n"
+                          "while time.time() < end and not (os.path.exists(os.environ['STOP_PIDS']) and "
+                          "len(open(os.environ['STOP_PIDS']).read().split()) >= 2): time.sleep(.05)\n"
+                          "sys.exit(0)\n" % (self.dir, tool, LIB, os.path.join(ROOT, "youtube", "lib"), code))
+                r = subprocess.run([sys.executable, "-c", script], cwd=self.dir, env=dict(os.environ, **self.env),
+                                   stdout=subprocess.DEVNULL, stderr=subprocess.PIPE, text=True, timeout=60)
+                self.assertEqual(len(self.pids()), 2, "it never began: " + r.stderr[-600:])
+                self.assertTrue(until(lambda: not self.left(), SOON), "still running: %s" % self.left())
+
+
+@unittest.skipIf(os.name == "nt", "a terminal's window closing sends no signal there")
+class TheWindowClosed(unittest.TestCase):
+    def test_the_parts_that_stop_their_own_programs_at_exit_do_so(self):
+        """Drawings, a transcription, LaTeX packages and an install of speech to text end theirs at exit: a Parseh
+        ended by the signal itself came to none of them."""
+        r = subprocess.run([sys.executable, "-c", "import sys; sys.path.insert(0, %r)\nimport atexit, os, signal, stopping\n"
+                            "atexit.register(print, 'its own way out')\nos.kill(os.getpid(), signal.SIGHUP)\n"
+                            "print('went on')" % LIB], capture_output=True, text=True, timeout=30,
+                           preexec_fn=lambda: signal.signal(signal.SIGHUP, signal.SIG_DFL))
+        self.assertEqual((r.stdout, r.returncode), ("its own way out\n", 128 + signal.SIGHUP), r.stderr)
 
 
 class WithNoJobRoundIt(unittest.TestCase):

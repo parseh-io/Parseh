@@ -51,6 +51,7 @@ import subprocess
 import time
 
 import audiofile
+import stopping      # ffmpeg reading a recording ends with Parseh
 import synctouch     # the change log's hint, one set.add (docs/sync.md)
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -222,7 +223,7 @@ def plays(p):
     if not exe:
         return audiofile.duration(p)
     try:
-        r = subprocess.run([exe, "-nostdin", "-v", "error", "-progress", "pipe:1",
+        r = stopping.run_ours([exe, "-nostdin", "-v", "error", "-progress", "pipe:1",
                             "-i", str(p), "-vn", "-sn", "-dn", "-f", "null", "-"],
                            capture_output=True, text=True, timeout=300)
     except (OSError, subprocess.SubprocessError):

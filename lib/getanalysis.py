@@ -43,6 +43,7 @@ import analyzer                # noqa: E402
 import download                # noqa: E402
 import background              # noqa: E402  the fetch gives way to the pages (a0.7.5 P2)
 import project                 # noqa: E402
+import stopping                # noqa: E402  Parseh stopped in the middle of an install ends it
 import version                 # noqa: E402
 
 LIB = os.path.dirname(os.path.abspath(__file__))
@@ -597,10 +598,11 @@ def _run_pip(args, say):
     global _pip
     if _cancel.is_set():
         raise download.Cancelled()
-    _pip = subprocess.Popen([python(), "-m", "pip"] + args, cwd=tmp_dir(), env=_pip_env(),
-                            stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, errors="replace")
-    out = _pip.communicate()[0]
-    code, _pip = _pip.returncode, None
+    with stopping.ours(), stopping.started([python(), "-m", "pip"] + args, cwd=tmp_dir(), env=_pip_env(),
+                                           stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True,
+                                           errors="replace") as _pip:
+        out = _pip.communicate()[0]
+        code, _pip = _pip.returncode, None
     if _cancel.is_set():
         raise download.Cancelled()
     if code:

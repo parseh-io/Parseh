@@ -33,6 +33,7 @@ LIB = os.path.dirname(os.path.abspath(__file__))
 if LIB not in sys.path:
     sys.path.insert(0, LIB)
 import llamapins      # noqa: E402
+import stopping       # noqa: E402  Parseh stopped in the middle of an install ends it
 ROOT = os.path.dirname(LIB)
 HOME = os.path.join(ROOT, "llm-scoring")
 FOLDER = os.path.join(ROOT, "llm-scoring", "runtime")       # the program; HOME holds the log and the scratch beside it
@@ -495,9 +496,9 @@ def _run(command, env, say, cancel):
     """One program, its words in the log, how far the compiler is on the page, stoppable at any moment."""
     import download
     kw = {"start_new_session": True} if os.name != "nt" else {"creationflags": subprocess.CREATE_NEW_PROCESS_GROUP}
-    with open(log_file(), "w", encoding="utf-8") as log:
-        p = subprocess.Popen(command, env=env, cwd=env["TMPDIR"], text=True,
-                             encoding="utf-8", errors="replace", stdout=subprocess.PIPE, stderr=subprocess.STDOUT, **kw)
+    with open(log_file(), "w", encoding="utf-8") as log, stopping.ours(), \
+         stopping.started(command, env=env, cwd=env["TMPDIR"], text=True, encoding="utf-8", errors="replace",
+                          stdout=subprocess.PIPE, stderr=subprocess.STDOUT, **kw) as p:
         ended = threading.Event()
         late = [False]
 
