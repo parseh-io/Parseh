@@ -2786,6 +2786,15 @@ class _Builder:
         cache[f] = got
         return got
 
+    def spoken_guess(self, f, w):
+        """Is the form this word's by the spoken pass's reading alone (RULE_SPOKEN_NAMED)?  Not where the pass only
+        cleaned the letters: تباهي, with the Arabic ي, is تباهی itself (wordgen.mend_text, as the pack writes it)."""
+        if self.peeled.get(f) != "spoken":
+            return False
+        import wordgen                                        # noqa: E402
+        g = self.fold(wordgen.mend_text(self.L.key, f))
+        return not (g == w.key or (self.form_key.get(g) == w.key and self.peeled.get(g) != "spoken"))
+
     def peel_rest(self, df, words, form_key, names):
         """A1: every corpus form the dictionary names under no headword and in
         no form row is given the headword the reader's affix rules reach
@@ -7078,7 +7087,8 @@ class _Builder:
           another headword's (`form_other`), is left out for the word: nothing in it says it is this word.
           It is not given to the other word either: the forms are not grouped (decided 2026-12-04).
         - A FORM ONLY THE SPOKEN PASS READS AS THE WORD (a0.8.8, RULE_SPOKEN_NAMED).  No page of the dictionary
-          says the form is this word's, so the same is asked of each of its sentences.
+          says the form is this word's, so the same is asked of each of its sentences (spoken_guess: never of the
+          word itself in another keyboard's letters).
         - A HELPER OF ANOTHER VERB.  A sentence whose only reading was a gloss-language helper ("I AM going",
           "they ARE separated": wordsense.helper_keys) teaches no meaning of the word, and is left out; so is a
           sentence of an English word (a pack of English learned) that stands there as a helper itself.
@@ -7118,7 +7128,7 @@ class _Builder:
                     said_own & (gx.keys(dst) - self.ws.helper_keys(dst, gx))):
                 why = "another word's form"
             elif RULE_SPOKEN_NAMED and not s["trans"] and (mine or said_own) \
-                    and self.peeled.get(s.get("form_f")) == "spoken" and not (
+                    and self.spoken_guess(s.get("form_f"), w) and not (
                         said_own & (gx.keys(dst) - self.ws.helper_keys(dst, gx))):
                 why = "a spoken reading its translation does not name"
             elif self.dict is not None and self.L.spaced and not w.multi:

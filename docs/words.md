@@ -1381,9 +1381,12 @@ whose form only the spoken pass reads as the word is kept for the word where its
 meanings, and left out where it names none, as a sentence of a form that is another headword's too already was. In a
 pack whose dictionary lacks تو, «من و تو آمدیم.» ("You and I came") stood under در "in" with no meaning; the fault came
 in with the spoken readings themselves (a0.8.3). A full dictionary has تو, and showed it on names and rarer words
-(بوساک "Boussac" under بساک "anther"): in a Persian-English pack of 2026-12-22, 6,444 of the 10,301 sentences reached so
-named no meaning. The affix rules' readings are not asked this: they are grammar, and in Turkish most of theirs with no
-meaning named are right (a free translation). Packs built before are called behind (`PACK_RULES` 8), only for a language
+(بوساک "Boussac" under بساک "anther"). Measured on a Persian-English pack built on 2026-12-29 from the collections alone
+(no book or video): 5,961 translated sentences were reached by a spoken reading and 4,294 of them named no meaning. Of 60
+drawn at random from the 3,964 the rule took out (seed 20261229; a development sample, read by the model that wrote the
+rule), 49 were wrong readings, 9 right ones with a free translation, and 2 could not be told. The word itself in another
+keyboard's letters (تباهي for تباهی) is no guess and is not asked (`spoken_guess`; that build still asked it). The affix rules' readings are not asked this: they are grammar, and in Turkish most of theirs
+with no meaning named are right (a free translation). Packs built before are called behind (`PACK_RULES` 8), only for a language
 with spoken rules: Persian today.
 
 ### A sentence goes to a meaning only when its translation supports it (lane C, a0.8.1, workstream 3)

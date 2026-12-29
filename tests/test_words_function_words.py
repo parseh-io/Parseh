@@ -302,6 +302,13 @@ class Builder(Tree):
         got = [r[1:] for r in self.spoken_sents(rows, DICT + [(95, "قربانی", "noun", "victim", [])]) if r[0] == "قربانی"]
         self.assertEqual(got, [("victim", "قربونی", "این مرد قربونی جنگ است.")])
 
+    def test_the_word_itself_in_another_keyboard_s_letters_is_no_guess(self):
+        # قربانی with the Arabic ي, which the spoken pass cleans: the word itself, kept though the translation is free
+        rows = DAR + FA + [("این مرد قربانی جنگ است.", "This man is a victim of the war."),
+                           ("خانه قرباني جنگ بزرگ است.", "Their house was destroyed.")]
+        got = [r[1] for r in self.spoken_sents(rows, DICT + [(95, "قربانی", "noun", "victim", [])]) if r[0] == "قربانی"]
+        self.assertEqual(sorted(got), ["", "victim"])
+
     def test_a_pack_of_rules_seven_is_behind_only_where_there_are_spoken_rules(self):
         self.assertEqual(wordpack.rules_lacked({"rules": "7", "lang": "fa", "gloss": "en"}),
                          "it was built " + wordpack.RULES_LACKED[8])
