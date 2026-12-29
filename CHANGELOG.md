@@ -6,6 +6,7 @@
 - The writing model installs in one press with the program it runs in, from Reading help or Models, without a compiler on most computers
 ### Fixed
 - Dictionaries in a language's own words: a sense keeps the words its page writes as templates, and its labels (Rebuild)
+- Persian: a past tense the dictionary does not list opens its verb first, not a guess at speech (پوسیدم: پوسیدن)
 
 ## [a0.8.7] - 2026-12-27
 ### Added
