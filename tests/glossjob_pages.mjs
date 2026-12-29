@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 import { chromium } from 'npm:playwright-core@1.52.0';
 import { assert, done, helper, skipped, still, until } from './lib/check.mjs';
-import { asked, drawn, frames } from './lib/kitrest.mjs';
+import { frames } from './lib/kitrest.mjs';
 import { startServer } from './lib/server.mjs';
 // Run: CHROME_BIN=/path/to/chrome PARSEH_PYTHON=/path/to/python3 deno run --allow-all tests/glossjob_pages.mjs
 //      GLOSSJOB_URL=http://127.0.0.1:<port> GLOSSJOB_BOOK=/books/<lang>/<slug> GLOSSJOB_VIDEO=<id>
@@ -100,7 +100,6 @@ async function newPage(width, dark) {
   const ctx = await browser.newContext({viewport: {width, height: width < 600 ? 820 : 900},
                                         colorScheme: dark ? 'dark' : 'light'});
   const page = await ctx.newPage();
-  asked(page);
   // "you were at 1.2 on another device": a place the tree's earlier runs left, which a person answers first
   await page.addLocatorHandler(page.locator('.pf-bar .pf-stay'), async l => { await l.click(); });
   page.on('pageerror', e => errors.push('pageerror: ' + e.message));
@@ -126,6 +125,14 @@ async function openOutline(page) {
     await shut.first().locator(':scope > .olr > .oltw').click();
   }
   throw Error('the outline would not open');
+}
+// WHERE NOTHING MAY APPEAR: the answer that could bring it is in, and what is read then stands still.  Not the whole
+// page's requests: on a busy disk the saves of the settings hold others of them for half a minute
+async function settled(answer, read, what) {
+  const r = await answer;
+  assert(r, what + ': asked and answered');
+  await r.finished();
+  return still(read, what, {quiet: 300});
 }
 const jobId = page => page.evaluate(() => RGOWN.job ? RGOWN.job.id : null);
 const jobOf = page => page.evaluate(() => RGOWN.job && {state: RGOWN.job.state, done: RGOWN.job.done, total: RGOWN.job.total,
@@ -403,7 +410,7 @@ async function playerPart() {
   await page.context().close();
   for (const [w, dark, name] of [[1280, true, 'player-1280-dark'], [390, false, 'player-390-light']]) {
     const p = await playerPage(w, dark);
-    await drawn(p, name);
+    await frames(p);
     const vis = await p.isVisible('#rgn');
     if (vis) {
       await p.click('#rgn');
@@ -632,10 +639,7 @@ async function panelPart() {
     const answer = p.waitForResponse(r => /\/api\/choose$/.test(r.url()), {timeout: 30000}).catch(() => null);
     await q0.hover();
     await p.waitForSelector('#cloud:not([hidden]) .dict .ddict', {timeout: 30000});
-    const none = await answer;
-    assert(none, `player ${pick.none.join('.')}: the chooser was asked`);
-    await none.finished();
-    await drawn(p, 'the cloud, the chooser\'s answer in');
+    await settled(answer, () => p.innerHTML('#cloud'), `player ${pick.none.join('.')}: the chooser`);
     assert(!(await p.$('#cloud .pchoice')), `player ${pick.none.join('.')}: the chooser has nothing here, and the cloud is as it was`);
     await shot(p, 'panel-player-1280-light-nothing');
     await p.mouse.move(1, 1);
@@ -797,7 +801,6 @@ async function appPart() {
       return route.abort();
     });
     const page = await ctx.newPage();
-    asked(page);
     page.on('pageerror', e => errors.push('app pageerror: ' + e.message));
     const doors = [];
     page.on('response', r => { if (/__glossjob\/|__choose$|\/api\/glossjob\/|\/api\/choose$/.test(r.url())) doors.push([r.url().split('/').slice(-2).join('/'), r.status()]); });
@@ -814,7 +817,7 @@ async function appPart() {
       await page.waitForFunction(() => typeof RGOWN === 'object', null, {timeout: 20000});
       if (which === 'able') await page.waitForFunction(() => { const r = document.querySelector('#rgwayrow'); return r && !r.hidden &&
         (document.querySelector('#rgowngo') || {}).textContent.startsWith('gloss on '); }, null, {timeout: 20000}).catch(() => {});
-      else { await told; await drawn(page, 'the page, told what the paired computer can do'); }   // nothing may appear after that
+      else await settled(told, readerWay, 'the reader, told what the paired computer can do');   // nothing may appear after that
       const w = await readerWay();
       if (which === 'able')
         assert(!w.hidden && w.on && w.sends && /^gloss on /.test(w.go) && w.way === 'own' && w.own,
@@ -827,13 +830,13 @@ async function appPart() {
       await page.evaluate(() => { setHover(true); dictSwitch(DICT, dictBtn, 'dict', true); });     // without the first, a tap opens no panel
       const c = await page.evaluate(() => { for (const el of document.querySelectorAll('.p1 [data-c]')) { const s = SRC[+el.dataset.c] || []; if (s[1] && !s[4]) return +el.dataset.c; } return -1; });
       if (c >= 0) {
-        const before = doors.length;
+        const answer = page.waitForResponse(r => /__choose$/.test(r.url()), {timeout: 20000});
         await page.locator(`.p1 [data-c="${c}"]`).tap();
         await page.waitForFunction(() => [...document.querySelectorAll('#cloud .dict > *, .m-dsheet .dict > *')].some(x => x.offsetParent), null, {timeout: 30000});
-        await drawn(page, 'the dictionary panel, every answer in');
-        const got = doors.slice(before).find(d => /__choose$/.test(d[0]));
+        await settled(answer, () => page.evaluate(() => [...document.querySelectorAll('#cloud, .m-dsheet')].map(x => x.innerHTML).join('')), 'the dictionary panel');
+        const got = await answer;
         assert(!(await page.$('.pchoice')), 'the reader\'s dictionary panel: the bare look-up only' +
-               (got ? ` (the door answered ${got[1]} with nothing)` : ' (the tap asked the chooser nothing)'));
+               ` (the door answered ${got.status()} with nothing)`);
       }
     }
     await shot(page, 'app-390-reader');
@@ -846,25 +849,27 @@ X.edit_chunk(p, k, {'voc': '\\dw{کتاب}{} book'})
 `);
     await page.goto(APP + BOOK + '/reader/');
     await page.waitForFunction(() => window.ParsehVocabReader && ParsehVocabReader.panel, null, {timeout: 30000});
+    const mayAsk = page.waitForResponse(r => /__choose$/.test(r.url()), {timeout: 20000});      // asked at each opening
     await page.evaluate(() => ParsehVocabReader.panel.open());
     await page.waitForSelector('.vocab-wrap .vr', {timeout: 15000});
-    await drawn(page, 'the Vocabulary list, told whether anybody can be asked');
+    await settled(mayAsk, () => page.innerHTML('.vocab-wrap'), 'the reader\'s list, told whether anybody can be asked');
     assert(!(await page.$('.vocab-wrap .vr-pch')), 'the Vocabulary list: no "what Parseh chose here", with no computer to ask');
     await Deno.writeTextFile(ch1, bare);
     await rebuilt('');
     // the player
     for (const which of ['able', 'unable', 'none']) {
       partners(which);
+      const playerWay = () => page.evaluate(() => ({hidden: !document.querySelector('#rgwayrow') || document.querySelector('#rgwayrow').hidden,
+        go: (document.querySelector('#rgowngo') || {}).textContent || '',
+        llm: (document.querySelector('#rgwayllm') || {getAttribute: () => ''}).getAttribute('aria-pressed') === 'true',
+        own: document.documentElement.classList.contains('m-gloss-own')}));
       const told = page.waitForResponse(r => /\/api\/glossjob\/state$/.test(r.url()), {timeout: 20000});
       await page.goto(APP + '/youtube/v/' + VIDEO + '/');
       await page.waitForSelector('#segs .seg');
       if (which === 'able') await page.waitForFunction(() => { const r = document.querySelector('#rgwayrow'); return r && !r.hidden &&
         (document.querySelector('#rgowngo') || {}).textContent.startsWith('gloss on '); }, null, {timeout: 20000}).catch(() => {});
-      else { await told; await drawn(page, 'the page, told what the paired computer can do'); }   // nothing may appear after that
-      const w = await page.evaluate(() => ({hidden: !document.querySelector('#rgwayrow') || document.querySelector('#rgwayrow').hidden,
-        go: (document.querySelector('#rgowngo') || {}).textContent || '',
-        llm: (document.querySelector('#rgwayllm') || {getAttribute: () => ''}).getAttribute('aria-pressed') === 'true',
-        own: document.documentElement.classList.contains('m-gloss-own')}));
+      else await settled(told, playerWay, 'the player, told what the paired computer can do');   // nothing may appear after that
+      const w = await playerWay();
       if (which === 'able')
         assert(!w.hidden && /^gloss on /.test(w.go) && !w.llm && w.own,
                'the player, a paired computer that can gloss the pair: Parseh\'s way offered as "gloss on <the computer>" (the phone\'s layer has that way alone, part h): ' + JSON.stringify(w));
@@ -872,9 +877,10 @@ X.edit_chunk(p, k, {'voc': '\\dw{کتاب}{} book'})
         assert(w.hidden && !w.own,
                `the player, ${which === 'none' ? 'no paired computer known' : 'the paired computer cannot gloss this pair'}: the LLM's way alone, no "who glosses": ` + JSON.stringify(w));
     }
+    const mayAskP = page.waitForResponse(r => /\/api\/choose$/.test(r.url()), {timeout: 20000});
     await page.evaluate(() => window.ParsehPlayer && ParsehPlayer.vocab.panel() && ParsehPlayer.vocab.panel().open());
     await page.waitForSelector('.vocab-wrap .vr', {timeout: 15000});
-    await drawn(page, 'the Vocabulary list, told whether anybody can be asked');
+    await settled(mayAskP, () => page.innerHTML('.vocab-wrap'), 'the player\'s list, told whether anybody can be asked');
     assert(!(await page.$('.vocab-wrap .vr-pch')), 'the player\'s Vocabulary list: no "what Parseh chose here", with no computer to ask');
     await shot(page, 'app-390-player');
     const bad = doors.filter(d => d[1] >= 500);
@@ -913,7 +919,6 @@ async function devicePage(width, dark, shut) {
     return route.continue();
   });
   const page = await ctx.newPage();
-  asked(page);
   await page.addLocatorHandler(page.locator('.pf-bar .pf-stay'), async l => { await l.click(); });
   page.on('pageerror', e => errors.push('pageerror: ' + e.message));
   await page.addInitScript(t => { try { localStorage.setItem('parseh_theme', t); } catch (_e) { /* */ } }, dark ? 'dark' : 'light');
@@ -972,7 +977,7 @@ async function deviceBrowserPart() {
       const {page, ctx} = await devicePage(390, dark, true);
       await page.goto(BASE + BOOK + '/reader/');
       await jobUntil(page, () => page.evaluate(() => typeof RGOWN === 'object' && RGOWN.on), 'the state read');
-      await drawn(page, 'the reader, told the switch is off');
+      await frames(page);                       // the door is drawn, or not, in the task that sets RGOWN.on
       assert(!(await page.isVisible('#rgn')), tag + ' reader, shut: no "gloss a stretch"');
       await page.evaluate(() => rgOpen(true));
       await frames(page);
@@ -1013,8 +1018,7 @@ async function deviceBrowserPart() {
       const told = page.waitForResponse(r => /\/api\/glossjob\/state$/.test(r.url()), {timeout: 20000});
       await page.goto(BASE + '/youtube/v/' + VIDEO + '/');
       await page.waitForSelector('#segs .seg');
-      await told;
-      await drawn(page, 'the player, told the switch is off');
+      await settled(told, () => page.isVisible('#rgn'), 'the player, told the switch is off');
       assert(!(await page.isVisible('#rgn')), tag + ' player, shut: no "gloss a stretch"');
       await ctx.unrouteAll({behavior: 'ignoreErrors'}); await ctx.close();
     }
