@@ -48,6 +48,7 @@ from unittest import mock
 
 ROOT = Path(__file__).resolve().parents[1]
 import getstt                                                  # noqa: E402
+import installed                                               # noqa: E402
 
 PY = sys.executable
 
@@ -261,11 +262,12 @@ class Pins(unittest.TestCase):
         self.assertEqual(set(table), set(languages.LANGS))
         self.assertTrue(all(table[c] for c in shipped))
 
-    @unittest.skipUnless(os.environ.get("PARSEH_STT_REAL"), "opt-in: needs a really installed program")
     def test_the_language_list_is_the_installed_programs_own(self):
-        # PARSEH_STT_REAL=<a real stt/ folder>: asks the program itself, in a child
-        folder = os.path.join(os.environ["PARSEH_STT_REAL"], "runtime", "%d-%s" % (
+        # the set-up's own stt/ (or PARSEH_STT_REAL=<a real stt/ folder>): asks the program itself, in a child
+        folder = os.path.join(os.environ.get("PARSEH_STT_REAL") or installed.folder("stt"), "runtime", "%d-%s" % (
             getstt.PIN["generation"], getstt.PYTAG))
+        if not os.path.isdir(os.path.join(folder, "faster_whisper")):
+            self.skipTest("needs the installed speech program (stt/runtime/%d-%s)" % (getstt.PIN["generation"], getstt.PYTAG))
         out = subprocess.run([PY, "-B", "-c",
                               "import json, faster_whisper.tokenizer as t; print(json.dumps(sorted(t._LANGUAGE_CODES)))"],
                              env=dict(os.environ, PYTHONPATH=folder, PYTHONNOUSERSITE="1"),

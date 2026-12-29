@@ -3,7 +3,7 @@
 """The toolbox, end to end, for every language it teaches.
 
     python3 tests/smoke.py            everything that needs no TeX engine
-    python3 tests/smoke.py --pdf      ... and the LaTeX builds (minutes)
+    python3 tests/smoke.py --pdf      ... and the LaTeX builds (a minute; always under tests/run.py where there is a LaTeX)
     python3 tests/smoke.py --only books,videos,draft,studio,anki,server,js,verbs
 
 What it proves, in order:
@@ -97,6 +97,7 @@ before its fixtures are written (docs/languages.md section 10).
 """
 import argparse
 import ast
+import contextlib
 import glob
 import http.client
 import http.server
@@ -595,6 +596,49 @@ def fixture_shelf():
     return dest
 
 
+def stock_shelves():
+    """Under the runner the three shelves are the sandbox's and empty, so what is asked of a book, a video or a document
+    ON A SHELF was skipped in every run: one fixture of each is put there first, under a name of its own (the checks
+    below park the fixtures under theirs), as if a person had it.  In a plain run the shelves are this checkout's own, a
+    person's, and nothing is put on them."""
+    if not os.environ.get("PARSEH_SANDBOX"):
+        return
+    skip_built = shutil.ignore_patterns("reader", "*.pdf", "*.aux", "*.log", "*.toc", "*.out", ".build-key", ".reader-key")
+    for kind, shelf, was, now in (("books", SHELF, "mini-fa", "shelf-fa"), ("videos", VIDEOS, "fA6bK2mQ8sT", "fA0sHeLf0sT")):
+        at = os.path.join(shelf, "persian", now)
+        shutil.copytree(os.path.join(FIX, kind, "persian", was), at, ignore=skip_built)
+        for f in glob.glob(os.path.join(at, "**", "*.*"), recursive=True):
+            with contextlib.suppress(UnicodeDecodeError, IsADirectoryError):
+                with io.open(f, encoding="utf-8", newline="") as fh:
+                    text = fh.read()
+                new = text.replace(was, now).replace("{../../../../../lib}", "{../../../lib}")     # books/<language>/<slug>/
+                if new != text:
+                    with io.open(f, "w", encoding="utf-8", newline="") as fh:
+                        fh.write(new)
+    store = load_studio().store
+    if not store.list_docs():
+        with open(os.path.join(FIX, "studio", "persiano", "persiano.md"), encoding="utf-8") as fh:
+            store.create(fh.read())
+
+
+def built_tree(book):
+    """A Parseh tree of the test's own for build.sh, which builds the books/ beside it: itself, lib/ and that one book
+    copied, and everything else of the checkout a link, only read."""
+    tree = tempfile.mkdtemp(prefix="parseh-smoke-build-")
+    big = ("fonts", "mathjax")                          # fetched, only read
+    shutil.copytree(LIB, os.path.join(tree, "lib"), ignore=lambda d, names: [
+        n for n in names if n == "__pycache__" or (n in big and os.path.samefile(d, LIB))])
+    for n in big:
+        if os.path.isdir(os.path.join(LIB, n)):
+            os.symlink(os.path.join(LIB, n), os.path.join(tree, "lib", n))
+    shutil.copy2(os.path.join(ROOT, "build.sh"), tree)
+    for n in os.listdir(ROOT):
+        if not n.startswith(".") and n not in ("lib", "books", "build.sh"):
+            os.symlink(os.path.join(ROOT, n), os.path.join(tree, n))
+    shutil.copytree(book.dir, os.path.join(tree, os.path.relpath(book.dir, os.path.dirname(SHELF))))
+    return tree
+
+
 def fixture_books():
     import books
     # one a language, mini-<code>: the folder holds the names list's two books as well (names-it, names-fa)
@@ -997,7 +1041,7 @@ def test_books(pdf):
     # books/ ships empty: a book there is the owner's, not the software's.
     # Whatever is on the shelf is read exactly as a fixture is, and its filing
     # checked; an empty shelf is a skip that names the loss, not a failure.
-    real = books.all_books()
+    real = books.all_books(SHELF)
     for b in real:
         check(b.folder == b.lang.folder,
               "%s is filed under books/%s/" % (b.slug, b.lang.folder))
@@ -1190,6 +1234,12 @@ def test_books(pdf):
             ROOT, os.path.expanduser("~"))
         for b in fixtures:
             d = b.dir
+            if os.environ.get("PARSEH_SANDBOX"):        # the shelf is a copy elsewhere: the preamble by its own path
+                main_tex = os.path.join(d, "main.tex")
+                with io.open(main_tex, encoding="utf-8", newline="") as fh:
+                    tex = fh.read()
+                with io.open(main_tex, "w", encoding="utf-8", newline="") as fh:
+                    fh.write(re.sub(r"(\\newcommand\{\\FrankLib\}\{)[^}]*", lambda m: m.group(1) + LIB, tex))
             for ext in ("aux", "log", "toc", "out", "pdf"):
                 try:
                     os.unlink(os.path.join(d, "main." + ext))
@@ -1211,9 +1261,14 @@ def test_books(pdf):
                 if b.lang.code == "ar":
                     check(re.search(r"[\u0600-\u06FF]", txt) is not None, "%s: the PDF carries Arabic" % b.slug)
         if real:
-            rc, out = run(["./build.sh", real[0].slug], cwd=ROOT, timeout=1800)
+            tree = built_tree(real[0]) if os.environ.get("PARSEH_SANDBOX") else ROOT
+            rc, out = run(["./build.sh", real[0].slug], cwd=tree, timeout=1800)
             check(rc == 0 and "FAILED" not in out,
                   "build.sh builds %s" % real[0].slug, out[-800:])
+            pdf_made = os.path.join(tree, os.path.relpath(real[0].dir, os.path.dirname(SHELF)), "main.pdf")
+            check(os.path.isfile(pdf_made), "and its PDF is there", pdf_made)
+            if tree != ROOT:
+                shutil.rmtree(tree)
         else:
             skip("no book under books/: build.sh is not tried")
 
@@ -1292,6 +1347,7 @@ def test_videos():
         vid = os.path.basename(src)
         park = os.path.join(VIDEOS, L.folder, vid)
         made_folder = not os.path.isdir(os.path.dirname(park))
+        had = len(glob.glob(os.path.join(VIDEOS, L.folder, "*", "video.json")))      # what is on the shelf already
         try:
             shutil.copytree(src, park)
             importlib.reload(ytpages)
@@ -1307,7 +1363,7 @@ def test_videos():
             check(isinstance(m, dict) and m.get("_lang") == L.code,
                   "find_video finds the %s fixture" % L.name, repr(found)[:200])
             st = ytpages.stats()
-            check(st["by_lang"].get(L.code, {}).get("videos") == 1,
+            check(st["by_lang"].get(L.code, {}).get("videos") == had + 1,
                   "stats counts the %s video" % L.name)
         finally:
             if _removable(park):
@@ -3002,9 +3058,11 @@ def test_chunker():
     # --- AND WHERE THERE IS NOTHING TO READ IT SAYS SO by doing nothing
     # clever: a language with no dictionary installed has no parts of speech
     # to cut by, and a cut made at random would be worse than none.
-    nodict = next((L.code for L in languages.LANGS.values()
-                   if not chunker.lookup.available(L.code) and L.spaced), None)
-    if nodict:
+    # Every language of a full set-up has one, so the first is asked with the dictionaries answering no.
+    nodict = next(L.code for L in languages.LANGS.values() if L.spaced)
+    had = chunker.lookup.available
+    chunker.lookup.available = lambda code: False
+    try:
         line = "one two three four five six seven"
         check(chunker.chunk(line, nodict, "phrase") == [line],
               "a language with no dictionary is not cut at random: a line "
@@ -3014,8 +3072,8 @@ def test_chunker():
         check(got == ["one two three,", "four five six"],
               "and a line with a comma is cut at it, the one cue every writer "
               "prints (%s)" % nodict, " | ".join(got))
-    else:
-        skip("every language has a dictionary here: the fallback is not exercised")
+    finally:
+        chunker.lookup.available = had
 
     # --- AND THE CHOICE REACHES THE FILE.  Both doors take `how`, and a
     # request that says nothing gets what this toolbox has always written.
@@ -6144,7 +6202,9 @@ def _trash_path(j):
 # beside it start it: the same main(), the same arguments, none of his files.
 SERVE_BOOT = """
 import os, runpy, sys
-sys.path.insert(0, os.path.join(os.getcwd(), "lib"))
+sys.path[:0] = [os.path.join(os.getcwd(), "lib"), os.path.join(os.getcwd(), "youtube", "lib")]
+import ytpages
+ytpages.oembed_why = lambda vid: ({}, "offline")       # a video's name is asked of YouTube: a test asks nobody
 import network, offline, prefs
 config = sys.argv[1]
 prefs.STORE = os.path.join(config, "prefs.json")
@@ -6248,7 +6308,7 @@ def test_server():
         # is one to ask about: both shelves ship empty
         import books as shelf
         import ytpages
-        for b in shelf.all_books():
+        for b in shelf.all_books(SHELF):
             if os.path.isdir(b.reader_dir):
                 pages.append("/books/%s/reader/" % b.rel_from_books())
         for v in sorted(glob.glob(os.path.join(VIDEOS, "*", "*", "video.json")))[:1]:
@@ -6390,7 +6450,7 @@ def test_server():
         # a prefix that IS some content's notes gets past that gate (serve.py
         # registered the lookup), and is refused for the deck that is missing
         shelved = ["/books/%s/notes" % urllib.parse.quote(b.rel_from_books())
-                   for b in shelf.all_books()][:1]
+                   for b in shelf.all_books(SHELF)][:1]
         shelved += ["/youtube/v/%s/notes" % os.path.basename(os.path.dirname(v))
                     for v in sorted(glob.glob(os.path.join(VIDEOS, "*", "*", "video.json")))][:1]
         for prefix in shelved:
@@ -7086,6 +7146,8 @@ def main():
     ap.add_argument("--pdf", action="store_true", help="also run the LaTeX builds")
     ap.add_argument("--only", default="", help="comma-separated: compile,js,registry,books,videos,draft,divide,words,studio,notes,lookup,verbs,corpus,delete,anki,server (js includes the dom-id and theme checks)")
     a = ap.parse_args()
+    # under the runner always, where there is a LaTeX: a minute, and no run had asked for it
+    a.pdf = a.pdf or bool(os.environ.get("PARSEH_SANDBOX") and shutil.which("lualatex") and shutil.which("xelatex"))
     only = set(x for x in a.only.split(",") if x)
     want = lambda k: not only or k in only
     os.chdir(ROOT)
@@ -7096,6 +7158,10 @@ def main():
     # as the run found it, after everything
     shelf_page = os.path.join(SHELF, "index.html")
     shelf_page_was = open(shelf_page, "rb").read() if os.path.isfile(shelf_page) else None
+    # and make_index.py, run as the tool it is, keeps what it read of a book beside itself: what is new there goes too
+    kept = os.path.join(ROOT, ".cache", "reader-meta")
+    kept_was = set(os.listdir(kept)) if os.path.isdir(kept) else None
+    stock_shelves()
     if want("compile"):
         test_compile()
     if want("registry"):
@@ -7144,6 +7210,12 @@ def main():
     if shelf_page_was is not None:
         with open(shelf_page, "wb") as fh:
             fh.write(shelf_page_was)
+    for name in set(os.listdir(kept)) - (kept_was or set()) if os.path.isdir(kept) else ():
+        os.unlink(os.path.join(kept, name))
+    if kept_was is None and os.path.isdir(kept):
+        os.rmdir(kept)
+        with contextlib.suppress(OSError):              # .cache/ itself, where this run made it
+            os.rmdir(os.path.dirname(kept))
     # NOTHING HERE MAY CHANGE config/ (tests/configguard.py): the owner's
     # settings sit there, beside the checkout this runs in, and a sweep that
     # changed them must not end green.  Looked at once, after everything, so

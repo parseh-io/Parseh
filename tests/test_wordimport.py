@@ -11,7 +11,7 @@ temporary videos/ directory, with YouTube's oEmbed answered by nobody, so
 nothing is fetched and nothing lands on the real shelf.  The answer is the
 fixture video's own parts/01.json, which carries no words.
 
-Under the machine's python3 the analyzers are not importable, and no chunk may
+With the analyzers pinned off (tests/noinstalls.py) no chunk may
 come out with a line: the video is written exactly as it was before words
 existed.  Under the ilya-frank environment every chunk of the language's text
 the answer left without words comes out with lib/words.py's line.
@@ -36,6 +36,7 @@ import unittest
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 import check_annotations as CA   # noqa: E402
 import languages                 # noqa: E402
+import noinstalls                # noqa: E402
 import wordline                  # noqa: E402
 import words                     # noqa: E402
 import ytpages                   # noqa: E402
@@ -134,9 +135,8 @@ class Answers:
                          [c for p in parts for c in p["chunks"]])
 
     def test_without_the_analyzers_the_video_is_as_it_was(self):
-        if words.available(self.CODE):
-            self.skipTest("the %s analyzer is installed in %s" % (self.CODE, sys.executable))
-        status, j = self.add(self.parts())
+        with noinstalls.words():
+            status, j = self.add(self.parts())
         self.assertAdded(status, j)
         self.assertEqual(j["proposed"], 0)
         self.assertFalse(any("words" in c for c in self.chunks()))

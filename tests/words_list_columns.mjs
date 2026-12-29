@@ -140,7 +140,7 @@ async function firefoxFace() {
 const asked = (Deno.env.get('ENGINES') || '').split(',').filter(Boolean);
 const wk = (() => { try { return [...Deno.readDirSync(Deno.env.get('PLAYWRIGHT_BROWSERS_PATH') || '/nonexistent')].some(e => /^webkit-/.test(e.name)); } catch (_) { return false; } })();
 const engines = asked.length ? asked : ['chromium', 'firefox'].concat(wk ? ['webkit'] : []);
-if (!engines.includes('webkit')) console.log('webkit: not run here (no Playwright WebKit under PLAYWRIGHT_BROWSERS_PATH)');
+if (!engines.includes('webkit')) console.log('webkit: not run here (no Playwright WebKit under PLAYWRIGHT_BROWSERS_PATH)');   // listed: tests/notrun.json
 try {
   for (const engine of engines) {
     console.log(`\n== ${engine}`);

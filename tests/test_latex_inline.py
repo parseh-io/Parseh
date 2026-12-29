@@ -8,15 +8,19 @@ round -- see TO-DO-a0.4.0-latex.md's top note). Never runs two blocks at
 once; `latexdraw.DRAWN` is redirected, so nothing here is markdown/latex/."""
 import os
 import shutil
+import subprocess
 import sys
 import tempfile
 import unittest
 from pathlib import Path
+from unittest import mock
 
 ROOT = Path(__file__).resolve().parent.parent
 
 import latexdraw    # noqa: E402
 import latexthemes  # noqa: E402
+import texmf_fixture  # noqa: E402
+import texpackages  # noqa: E402
 
 TOOLS = bool(shutil.which("xelatex"))
 try:
@@ -26,6 +30,11 @@ except ImportError:
         import fitz  # noqa: F401
     except ImportError:
         TOOLS = False
+
+
+def latexdraw_has(*files):
+    """This computer's own TeX has every one of `files`."""
+    return subprocess.run(["kpsewhich"] + list(files), capture_output=True).returncode == 0
 
 
 @unittest.skipUnless(TOOLS, "needs xelatex and PyMuPDF")
@@ -58,10 +67,13 @@ class InlineDepth(unittest.TestCase):
         self.assertTrue(0 < inline["d"] < inline["h"])
 
     def test_the_probe_never_touches_the_kept_drawing_itself(self):
-        tex = r"\ce{2H2 + O2 -> 2H2O}"
-        r = latexdraw.draw(tex, "chemistry", limit=25, inline=True)
-        if not r["ok"]:
-            self.skipTest("chemistry's own packages are not on this computer: %s" % r.get("said"))
+        # what the theme adds to the base as if Parseh had got it: the files are the computer's own TeX's
+        with mock.patch.object(texpackages, "TREE", os.path.join(self.tmp.name, "texmf")):
+            texmf_fixture.pretend_got(texpackages, latexthemes)
+            r = latexdraw.draw(r"\ce{2H2 + O2 -> 2H2O}", "chemistry", limit=25, inline=True)
+        if not r["ok"] and not latexdraw_has("mhchem.sty", "chemfig.sty"):
+            self.skipTest("this computer's TeX lacks chemistry's packages (mhchem, chemfig)")
+        self.assertTrue(r["ok"], r.get("said"))
         with open(r["pdf"], "rb") as fh:
             head = fh.read(5)
         self.assertEqual(head, b"%PDF-")   # the KEPT pdf, the real drawing -- not the probe's

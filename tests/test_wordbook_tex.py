@@ -3,9 +3,8 @@
 """The word layer in the PDF and in the passes: the reading pass, \\chw and
 \\chrw, and the registry and the reader agreeing with them.
 
-    python3 tests/test_wordbook_tex.py               the quick checks
-    PARSEH_PDF=1 python3 tests/test_wordbook_tex.py  and lualatex over copies
-                                                     of mini-ja and mini-zh
+    python3 tests/test_wordbook_tex.py    the quick checks and, where the computer has lualatex, the PDFs of copies of
+                                          mini-ja and mini-zh (20 s)
 
 What tests/smoke.py does not reach yet: the "aloud" section of
 tests/fixtures/wordline.json run through all three parsers (the PDF's pass
@@ -350,8 +349,7 @@ def flat(txt):
     return re.sub(r"[\s0-9]", "", txt)
 
 
-@unittest.skipUnless(os.environ.get("PARSEH_PDF") and shutil.which("lualatex"),
-                     "PARSEH_PDF=1 and lualatex run the PDF builds")
+@unittest.skipUnless(shutil.which("lualatex"), "needs lualatex: the PDF builds")
 class Pdf(unittest.TestCase):
     """lualatex as build.sh runs it, over copies of the two fixture editions
     with a few chunks given their words by hand."""

@@ -47,6 +47,14 @@ class EachRule(unittest.TestCase):
                   "if (!hasTeX) {\n  console.log('SKIP: no xelatex');\n  Deno.exit(77);\n}\n",
                   3)
 
+    def test_a_part_not_driven_is_counted_not_printed(self):
+        for old in ("console.log('  skipped: no dictionary here');", "console.log('no base: the comparisons are skipped');",
+                    "console.log('webkit: not run here');"):
+            self.pair("silent-skip", "if (!DATA) " + old + "\n", "if (!DATA) skipped('the panel', 'no dictionary here');\n", 1)
+        self.pair("silent-skip", "console.log('webkit: not run here');\n",
+                  "console.log('webkit: not run here');   // listed: tests/notrun.json\n", 1)
+        self.assertNotIn("silent-skip", [r for r, _l in rules_of("console.log('uploads: a skipped file left');\n")])
+
     def test_check_true_needs_a_wait_that_throws_right_before(self):
         self.pair("check-true",
                   "await pairBtn.tap();\ncheck(true, 'the button opens Settings');\n",

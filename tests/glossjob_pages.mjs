@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 import { chromium } from 'npm:playwright-core@1.52.0';
-import { assert, done, sleep, until } from './lib/check.mjs';
+import { assert, done, skipped, sleep, until } from './lib/check.mjs';
 import { startServer } from './lib/server.mjs';
 // Run: CHROME_BIN=/path/to/chrome PARSEH_PYTHON=/path/to/python3 deno run --allow-all tests/glossjob_pages.mjs
 //      GLOSSJOB_URL=http://127.0.0.1:<port> GLOSSJOB_BOOK=/books/<lang>/<slug> GLOSSJOB_VIDEO=<id>
@@ -534,7 +534,7 @@ async function panelPart() {
   await page.goto(BASE + BOOK + '/reader/');
   if (!(await page.waitForFunction(() => typeof DICT === 'object' && DICT.ready && DICT.words, null, {timeout: 30000})
           .then(() => true, () => false))) {
-    console.log('  skipped: no dictionary here, so no dictionary panel to draw in (GLOSSJOB_DATA names a folder with dict/)');
+    skipped('the dictionary panel', 'no dictionary here to draw it with (GLOSSJOB_DATA names a folder with dict/)');
     await page.context().close();
     return;
   }
@@ -752,7 +752,7 @@ async function vocabPart() {
 const PARTNERS = {able: [{name: 'Study computer', can: true, levels: ['dictionary']}],
                   unable: [{name: 'Study computer', can: false, levels: []}], none: []};
 async function appPart() {
-  if (URL0) { console.log('  skipped: the app mode is driven on the stand-in only'); return; }
+  if (URL0) { skipped('the app mode', 'driven on the stand-in only, not at GLOSSJOB_URL'); return; }
   let withDict = false;
   try { withDict = [...Deno.readDirSync((Deno.env.get('GLOSSJOB_DATA') || root) + '/dict')].some(f => f.name.endsWith('.db')); } catch (_e) { /* none */ }
   const partners = which => { Deno.mkdirSync(TMP + '/config', {recursive: true});

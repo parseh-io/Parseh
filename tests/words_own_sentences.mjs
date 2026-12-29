@@ -16,6 +16,7 @@ import { startServer } from './lib/server.mjs';
 //  c) LEAVING asks once with a change; Save refused with no word ticked
 //  d) THE PHONE (390 and 320): the word's panel a sheet from the foot that fits, the tying tap-then-tap inside it,
 //     every control a finger's height; nothing wider than the screen
+//  d2) THE SENTENCE MODEL ANSWERS LATE (its answer held): a word the person has tied or untied is theirs, never re-tied
 //  e) RIGHT TO LEFT (Persian, the prefix written apart one word) and JAPANESE (cut by the pack's own pieces)
 //  f) A PACK REBUILT without banca's "bench": the sentence is kept, "Needs a look" first, the word's chip dashed
 //  g) DELETE one (asks once), DELETE ALL (asks, says how many); every schedule as it was
@@ -253,6 +254,43 @@ try {
       eq(await widest(pg), [], `${w} px: the list fits`);
       await shot(pg, `list-phone${w}-${theme}`);
     }
+    await ctx.close();
+  }
+
+  /* ---------------- d2: the sentence model answers late ---------------- */
+  // The sentence model proposes ties for the words that have none.  Its answer is held here until the person has tied
+  // "mangia" and untied it again: what they did stands, the model never ties a word they have touched.  (a0.8.8: it
+  // did, so the flow above was red in four runs of ten where the model is installed, and nowhere else.)
+  console.log('d2) the sentence model\'s answer comes after the person\'s own tap');
+  {
+    const ctx = await ctxOf('phone', 'light');
+    pg = await open(ctx, '/words/it-en/sentences/new', 'late model');
+    pg.dialogAnswer = 'accept';
+    let letGo, asked = 0;
+    const held = new Promise(r => { letGo = r; });
+    await pg.route('**/words/api/own-align', async route => {
+      asked++;
+      await held;
+      await route.fulfill({json: {ok: true, available: true, links: [[1, 1], [2, 2], [4, 4]]}});
+    });
+    await pg.fill('[data-ws-src]', 'Il gatto mangia il pane.');
+    await pg.fill('[data-ws-dst]', 'The cat eats the bread.');
+    await pg.locator('[data-ws-read]').tap();
+    await pg.waitForSelector('[data-ws-w="1"]');
+    await until(() => asked === 1, 'the page to ask the sentence model', {ms: 5000});
+    const eats = '[data-ws-word-sheet] [data-ws-pt="2"]', pressed = () => pg.getAttribute(eats, 'aria-pressed');
+    await pg.locator('[data-ws-w="2"]').tap();
+    await pg.waitForSelector(eats);
+    await pg.fill('[data-ws-word-sheet] [data-ws-other]', 'to eat');
+    await pg.locator(eats).tap();
+    await until(async () => await pressed() === 'true', 'the person\'s tie', {ms: 4000});
+    await pg.locator(eats).tap();
+    await until(async () => await pressed() === 'false', 'the person\'s tie taken off', {ms: 4000});
+    const answered = pg.waitForResponse('**/words/api/own-align');
+    letGo();
+    await (await answered).finished();
+    await pg.evaluate(() => new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r))));   // the page has drawn it
+    eq(await pressed(), 'false', 'mangia, untied by the person, stays untied when the model\'s answer comes');
     await ctx.close();
   }
 

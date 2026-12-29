@@ -565,6 +565,15 @@ def run_one(copy, name, tier, timeout, out, slot=1, at=None, reached=None):
 
 # ---------------------------------------------------------------- the run
 
+LAID = ("analysis", "stt", "sentmodel", "glossmodel", "corpus", "mt")        # tests/setups.py FULL_FOLDERS
+
+
+def uncommitted(status):
+    """git's list -> the lines that are changes: a laid copy's installed folders, links git does not know, are not."""
+    return [l for l in status.splitlines() if l.strip()
+            and not (l.startswith("?? ") and l[3:].strip().strip('"').rstrip("/") in LAID)]
+
+
 def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     ap.add_argument("--tier", choices=TIERS, required=True)
@@ -615,7 +624,7 @@ def main(argv=None):
     out = Path(a.out) if a.out else Path(os.environ.get("TMPDIR") or "/tmp") / f"parseh-browser-run-{stamp}"
     out.mkdir(parents=True, exist_ok=True)
     commit = git(root, "rev-parse", "HEAD").strip()
-    dirty = [l for l in git(root, "status", "--porcelain").splitlines() if l.strip()]
+    dirty = uncommitted(git(root, "status", "--porcelain"))
     keepfile = root / "tests" / "lib" / "copy-ignored.txt"
     keep = [l.strip() for l in keepfile.read_text().splitlines() if l.strip() and not l.startswith("#")] if keepfile.exists() else []
     # A COPY LAID WRONG IS REFUSED HERE, before the first suite: the slots copy these files from it, and without
@@ -789,6 +798,8 @@ def main(argv=None):
         changed = labelled(sorted(f"{l[3:]}: changed" for l in (was ^ now) if "__pycache__" not in l and not l.endswith(".pyc")))
         h = lambda t: hashlib.sha256(t.encode()).hexdigest()[:16]
         before_d, after_d = h(run_status), h(after_status)
+    parts_unrun = testrecord.parts_left("browser", [r["name"] for r in rows])
+    rec["left_out"] += parts_unrun
     rec["seconds"] = round(time.monotonic() - t0, 3)
     rec["checkout"] = {"before": before_d, "after": after_d, "changed": changed}
     if earlier:
@@ -817,7 +828,9 @@ def main(argv=None):
              four("skipped in part", count("partial"), "partial"),
              four("skipped whole", count("skip"), "skip"),
              four("red", count("fail", "error", "timeout"), "fail", "error", "timeout"),
-             *(["why:"] + why if why else [])]
+             *(["why:"] + why if why else []),
+             *([f"parts no run makes here (tests/notrun.json): {len(parts_unrun)}"]
+               + [f"  {p['name'][6:-4]}: {p['part']}" for p in parts_unrun] if parts_unrun else [])]
     if changed:
         lines.append("THE CHECKOUT THE RUN STARTED FROM CHANGED: " + "; ".join(changed))
     if invalid:

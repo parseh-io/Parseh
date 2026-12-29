@@ -32,6 +32,7 @@ import io
 import json
 import os
 import shutil
+import subprocess
 import sys
 from pathlib import Path
 
@@ -116,19 +117,30 @@ def build(tmp):
 
     made["multi_fa"] = book("persian", "multi-fa", ("persian", "mini-fa"), FA_ROWS, "fa", ["۱", "۲", "۳"])
     made["multi_en"] = book("english", "multi-en", ("english", "mini-en"), EN_ROWS, "en", ["1", "2", "3"])
-    # A READER BUILT BEFORE a0.5.0: the fixture edition's, as the checkout's git-ignored
-    # build left it (an older tex2html wrote it), with its climb to lib/ made the hub's own
-    # absolute path.  It has no review later of its own and gets it as every old reader on
-    # a shelf does: from lib/parseh.js, with no rebuild.  Absent where nothing built it.
-    old = REPO / "tests/fixtures/books/persian/mini-fa/reader"
-    if (old / "index.html").is_file():
-        dst = root / "books" / "persian" / "old-fa" / "reader"
-        dst.parent.mkdir(parents=True, exist_ok=True)
-        shutil.copytree(old, dst)
-        climb = os.path.relpath(str(REPO), str(old)).replace(os.sep, "/") + "/"
-        for page in dst.glob("*.html"):
+    # A READER BUILT BEFORE a0.5.0: the fixture edition's, built by a0.4.4's own tex2html (its lib/ and markdown/ from
+    # the tag), with its climb to lib/ made the hub's own absolute path.  It has no review later of its own and gets it
+    # as every old reader on a shelf does: from lib/parseh.js, with no rebuild.  (Until a0.8.8 it was whatever build a
+    # person's checkout happened to hold, and no throwaway copy holds one: the check never ran.)  Absent only where the
+    # tag is.
+    old = root / "old-build"
+    old.mkdir()
+    if subprocess.run(["bash", "-c", 'git archive a0.4.4 lib markdown | tar -x -C "$1"', "-", str(old)], cwd=str(REPO),
+                      capture_output=True).returncode == 0 and (old / "lib" / "tex2html.py").is_file():
+        src = old / "books" / "persian" / "old-fa"
+        shutil.copytree(REPO / "tests/fixtures/books/persian/mini-fa", src, ignore=shutil.ignore_patterns("reader"))
+        meta = json.loads((src / "book.json").read_text(encoding="utf-8"))
+        meta["slug"] = "old-fa"
+        (src / "book.json").write_text(json.dumps(meta, ensure_ascii=False), encoding="utf-8")
+        subprocess.run([sys.executable, str(old / "lib" / "tex2html.py"), "--book", str(src)], cwd=str(old), check=True,
+                       capture_output=True, env={**os.environ, "PYTHONPATH": ""})
+        climb = os.path.relpath(str(old), str(src / "reader")).replace(os.sep, "/") + "/"
+        for page in (src / "reader").glob("*.html"):
             page.write_text(page.read_text(encoding="utf-8").replace(climb, "/"), encoding="utf-8")
+        dst = root / "books" / "persian" / "old-fa"
+        dst.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copytree(src, dst)
         made["old_fa"] = "/books/persian/old-fa/reader/"
+    shutil.rmtree(old)
 
     videos = root / "youtube" / "videos"
     film = videos / "english" / made["video"] / "media.mp4"

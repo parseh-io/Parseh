@@ -3,6 +3,8 @@
 suites' launcher).
 
     python3 tests/testrecord.py validate FILE        exit 0 valid, 1 not (each problem on a line)
+    python3 tests/testrecord.py release FILE...      may this commit be released?  exit 0 yes, 1 no (each reason on a line)
+    python3 tests/testrecord.py keep FILE...         the release's four full-tier records into tests/baseline/
 
 A run writes ONE JSON file:
 
@@ -34,7 +36,14 @@ skipped, else 0; `summary(record)` is its four lines (green, skipped in part, sk
 AGAINST AN EARLIER RUN (a0.8.8, both runners' `--against <record.json>`): `read_base(path)` reads the earlier record,
 `against(rec, base)` puts beside the reds which are NEW (not red there, or not in it) and which are AS BEFORE; besides,
 what was red there and is not here, and what ran whole there and was skipped here.  A red is still red: the run's exit
-code does not change.  Standard library only.
+code does not change.
+
+THE RELEASE'S VERDICT (a0.8.8; the owner, 2026-12-29: "If this passes, it means it passes"): `release` reads every
+record of the whole check together -- both sides in both set-ups of the full tier, and the installed and timing tiers
+of both sides -- and says yes only when all are of one clean commit, nothing is red, and NOTHING WAS LEFT UNRUN
+WITHOUT A WORD: each skipped check ran in another of these records, or is in tests/notrun.json, the short list of what
+this computer cannot run, which the owner is given.  An entry of the list that did run is refused too, so that the
+list does not outlive its reason.  Standard library only.
 """
 import datetime
 import json
@@ -155,6 +164,8 @@ def problems(rec):
             for k in ("from", "at", "sha256"):
                 _need(said, "parts.%s." % name, p, k, str)
     for i, left in enumerate(rec.get("left_out") or []):
+        if isinstance(left, dict) and "part" in left:
+            _need(said, "left_out[%d]." % i, left, "part", str)
         if isinstance(left, dict) and "why" in left:
             _need(said, "left_out[%d]." % i, left, "why", str)
         _need(said, "left_out[%d]." % i, left, "name", str)
@@ -256,11 +267,114 @@ def keep(paths, folder=None):
         wrong = problems(rec)
         if wrong or rec["tier"] != "full" or not rec.get("setup"):
             raise ValueError("%s: %s" % (p, wrong[0] if wrong else "not a full-tier run in a declared set-up"))
+        red = [i["name"] for i in rec["items"] if i["status"] in RED]
+        if red:
+            raise ValueError("%s: a release's record has no red, this has %d: %s" % (p, len(red), ", ".join(red)))
         to = kept_path(rec["side"], rec["setup"]["name"], folder)
         write(slim(rec), to)
-        red = sum(1 for i in rec["items"] if i["status"] in RED)
-        said.append("%s: %d items, %d red, commit %s" % (to.name, len(rec["items"]), red, rec["commit"][:10]))
+        said.append("%s: %d items, commit %s" % (to.name, len(rec["items"]), rec["commit"][:10]))
     return said
+
+
+# WHAT NO RUN ON THIS COMPUTER MAKES, each with why: {"skips": checks that say so themselves, "parts": parts of a suite
+# that need a switch no run gives, which the runner says for it}.  tests/test_testrecord.py holds the file to the suites
+NOTRUN = Path(__file__).resolve().parent / "notrun.json"
+NOT_TESTS = ("Not a suite", "(tests/lib/tiers.json tools)")      # why a file of tests/ is no test: nothing was left unrun
+
+
+def not_run(path=None):
+    return json.loads(Path(path or NOTRUN).read_text(encoding="utf-8"))
+
+
+def parts_left(side, names, listed=None):
+    """The listed parts of the modules or suites `names` -> entries for a record's `left_out`."""
+    names = set(names)
+    return [{"name": p["name"], "tier": p.get("tier", "full"), "part": p["part"], "why": p["why"]}
+            for p in (listed or not_run())["parts"] if p["side"] == side and p["name"] in names]
+
+
+def _is(entry, side, setup, name, skip):
+    return (entry["side"] == side and entry["name"] == name and (entry.get("test") or None) == (skip.get("test") or None)
+            and entry.get("reason", "") in skip["reason"] and setup in entry.get("setups", ("bare", "full")))
+
+
+def verdict(recs, listed=None):
+    """The records of a release's whole check -> [why it may not be released]; empty when it may."""
+    listed, no = listed or not_run(), []
+    for rec in recs:
+        wrong = problems(rec)
+        if wrong:
+            return ["a record is not valid: %s" % wrong[0]]
+
+    def setup_of(rec):
+        return (rec.get("setup") or {}).get("name")
+
+    def called(rec):
+        return "%s %s%s" % (rec["side"], (setup_of(rec) + " ") if rec["tier"] == "full" and setup_of(rec) else "", rec["tier"])
+    have = [called(r) for r in recs]
+    for want in [s + t for s in ("py ", "browser ") for t in ("bare full", "full full", "installed", "timing")]:
+        if have.count(want) != 1:
+            no.append("%s of %s" % ("no record" if want not in have else "%d records" % have.count(want), want))
+    commits = sorted({r["commit"] for r in recs})
+    if len(commits) != 1:
+        no.append("the records are of %d commits: %s" % (len(commits), ", ".join(c[:10] for c in commits)))
+    used = set()
+    for rec in recs:
+        side, others = rec["side"], [r for r in recs if r is not rec and r["side"] == rec["side"]]
+        if rec["dirty"]:
+            no.append("%s: run with changes that were not committed" % called(rec))
+        if (rec.get("checkout") or {}).get("changed"):
+            no.append("%s: the checkout changed" % called(rec))
+
+        def ran(name, test, reason=None):
+            """Another of the records ran that module, and this check is not among what was skipped or left out there."""
+            for i in (i for r in others for i in r["items"] if i["name"] == name and i["status"] in ("pass", "partial")):
+                if test in i["left_out"]:
+                    continue
+                if not any(s.get("test") == test if test else s["reason"] == reason for s in i["skips"]):
+                    return True
+            return False
+        for i in rec["items"]:
+            if i["status"] in RED:
+                no.append("%s: %s is red (%s)" % (called(rec), i["name"], i["status"]))
+            for s in i["skips"]:
+                hit = [n for n, e in enumerate(listed["skips"]) if _is(e, side, setup_of(rec) or "full", i["name"], s)]
+                used.update(hit)
+                if not hit and not ran(i["name"], s.get("test"), s["reason"]):
+                    no.append("%s: %s%s ran in no record, and tests/notrun.json does not have it: %s"
+                              % (called(rec), i["name"], " " + s["test"] if s.get("test") else "", s["reason"]))
+            no += ["%s: %s %s is of another tier, and no record ran it" % (called(rec), i["name"], t)
+                   for t in i["left_out"] if not ran(i["name"], t)]
+        for left in rec["left_out"]:
+            if "part" in left or left.get("why", "").endswith(NOT_TESTS):
+                continue
+            if not any(i["name"] in (left["name"], "tests/" + left["name"]) for r in others for i in r["items"]):
+                no.append("%s: %s was left out (%s), and no record ran it" % (called(rec), left["name"], left["tier"]))
+    if not no:
+        no = ["tests/notrun.json has %s%s, and it ran: take it off the list" % (e["name"], " " + e["test"] if e.get("test") else "")
+              for n, e in enumerate(listed["skips"]) if n not in used]
+    return no
+
+
+# what may still change between the whole check and the tag: the release's own words, the guide, what the check itself
+# leaves in the repository.  Anything else, and the check is made again (the tag a0.8.7 held a smoke.py that crashed:
+# two fixtures had come after its last whole run)
+AFTER = ("CHANGELOG.md", "README.md", "docs/", "html-guide/", "tests/baseline/", "tests/reach.json.gz")
+
+
+def after(files):
+    """The files changed since the commit that was checked -> why that commit's records no longer hold."""
+    late = [f for f in files if f and not any(f == a or (a.endswith("/") and f.startswith(a)) for a in AFTER)]
+    return ["changed after the check, so the check is made again: %s" % ", ".join(late[:6]) + (
+        " and %d more" % (len(late) - 6) if len(late) > 6 else "")] if late else []
+
+
+def not_run_lines(listed=None):
+    """What the owner is given with a release: what this computer did not run, with why."""
+    listed = listed or not_run()
+    return (["not run on this computer (tests/notrun.json):"]
+            + ["  %s%s: %s" % (e["name"], " " + e["test"] if e.get("test") else "", e["why"]) for e in listed["skips"]]
+            + ["  %s, %s: %s" % (p["name"], p["part"], p["why"]) for p in listed["parts"]])
 
 
 def read_base(path, side, setup=None):
@@ -346,8 +460,25 @@ def main(argv):
             print("not kept: %s" % e)
             return 1
         return 0
+    if len(argv) > 1 and argv[0] == "release":
+        try:
+            recs = [json.loads(Path(p).read_text(encoding="utf-8")) for p in argv[1:]]
+        except (OSError, ValueError) as e:
+            print("cannot read a record: %s" % e)
+            return 1
+        no = verdict(recs)
+        for commit in {r.get("commit") for r in recs}:
+            got = subprocess.run(["git", "diff", "--name-only", str(commit), "HEAD"], cwd=str(Path(__file__).resolve().parent.parent),
+                                 capture_output=True, text=True)
+            no += after(got.stdout.splitlines()) if got.returncode == 0 else ["commit %s is not in this repository" % str(commit)[:10]]
+        if no:
+            print("NOT TO BE RELEASED, %d reason%s:\n%s" % (len(no), "" if len(no) == 1 else "s", "\n".join("  " + n for n in no)))
+            return 1
+        print("MAY BE RELEASED: commit %s, nothing red, and everything run that this computer can run" % recs[0]["commit"][:10])
+        print("\n".join(not_run_lines()))
+        return 0
     if len(argv) != 2 or argv[0] != "validate":
-        print("usage: python3 tests/testrecord.py validate FILE | keep FILE...   (the release's records, tests/baseline/)")
+        print("usage: python3 tests/testrecord.py validate FILE | release FILE... | keep FILE...")
         return 2
     try:
         rec = json.loads(Path(argv[1]).read_text(encoding="utf-8"))

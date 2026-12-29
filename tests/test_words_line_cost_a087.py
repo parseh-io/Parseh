@@ -5,8 +5,9 @@ the analyzer twice.  wordgen.looked keeps the look-ups (RULE_LOOKUP_MEMO), gloss
 (RULE_HYPHENS_MEMO), and line_parse asks the syntax the ezafe asks next (RULE_ONE_ANALYSIS).  None changes an answer:
 the stored readings and the line drawn from them are the same, byte for byte, on or off.
 
-The last class reads a real pack: PARSEH_TEST_PACK (a Persian pack, read only: it is copied) and PARSEH_TEST_DICT (the
-dictionaries' folder), PARSEH_TEST_ANALYSIS (the analyzers' folder, optional); skipped where they are not given."""
+The last class reads real sentences with the set-up's own dictionaries and analyzer: 300 of the installed corpus
+(corpus/fa-en.db, Tatoeba's), put in a pack made here; or PARSEH_TEST_PACK (a Persian pack, read only: it is copied),
+PARSEH_TEST_DICT and PARSEH_TEST_ANALYSIS (the folders)."""
 import json
 import os
 import random
@@ -20,6 +21,7 @@ from unittest import mock
 HERE = os.path.dirname(os.path.abspath(__file__))
 
 import glosssound                                                # noqa: E402
+import installed                                                 # noqa: E402
 import lookup                                                    # noqa: E402
 import wordgen                                                   # noqa: E402
 
@@ -117,25 +119,46 @@ def _pack_lines(pack, n=300):
         shutil.rmtree(tmp)
 
 
-@unittest.skipUnless(os.environ.get("PARSEH_TEST_PACK") and os.environ.get("PARSEH_TEST_DICT"),
-                     "a real Persian pack and its dictionaries (PARSEH_TEST_PACK, PARSEH_TEST_DICT)")
+def _made_pack(corpus, folder):
+    """A pack holding the corpus's own first 3,000 Persian sentences and their English, nothing learned from it."""
+    import wordpack
+    at = os.path.join(folder, "made.db")
+    c = sqlite3.connect("file:%s?mode=ro" % corpus, uri=True)
+    rows = c.execute("SELECT id, src, dst FROM pair ORDER BY id LIMIT 3000").fetchall()
+    c.close()
+    o = sqlite3.connect(at)
+    o.executescript(wordpack.SCHEMA)
+    o.executemany("INSERT INTO sent (id, key, source, src, dst, form, at, len, level, words, ref) "
+                  "VALUES (?, '', 0, ?, ?, '', 0, 0, 1, 1, '')", rows)
+    o.commit()
+    o.close()
+    return at
+
+
 class RealPack(unittest.TestCase):
     def test_the_300_lines_byte_for_byte(self):
         import getanalysis
+        pack = os.environ.get("PARSEH_TEST_PACK")
+        if not pack:
+            installed.needs_installed(self, "corpus", "analysis")
+            tmp = tempfile.mkdtemp()
+            self.addCleanup(shutil.rmtree, tmp)
+            pack = _made_pack(os.path.join(installed.folder("corpus"), "fa-en.db"), tmp)
         old = lookup.DICT_DIR, getanalysis.FOLDER
-        lookup.DICT_DIR = os.environ["PARSEH_TEST_DICT"]
-        getanalysis.FOLDER = os.environ.get("PARSEH_TEST_ANALYSIS") or os.path.join(tempfile.gettempdir(), "none")
+        lookup.DICT_DIR = os.environ.get("PARSEH_TEST_DICT") or lookup.DICT_DIR
+        getanalysis.FOLDER = os.environ.get("PARSEH_TEST_ANALYSIS") or getanalysis.FOLDER
+        installed.needs_dictionaries(self, "fa")
         try:
             import analyzer
             with mock.patch.object(wordgen, "RULE_LOOKUP_MEMO", False), \
                     mock.patch.object(wordgen, "RULE_ONE_ANALYSIS", False), \
                     mock.patch.object(glosssound, "RULE_HYPHENS_MEMO", False):
-                before = _pack_lines(os.environ["PARSEH_TEST_PACK"])
+                before = _pack_lines(pack)
             wordgen._LOOKED.clear()
             glosssound._HYPHENS.clear()
             wordgen._PARSES.clear()
             analyzer._CACHE.clear()
-            now = _pack_lines(os.environ["PARSEH_TEST_PACK"])
+            now = _pack_lines(pack)
         finally:
             lookup.DICT_DIR, getanalysis.FOLDER = old
         self.assertGreater(len(json.loads(now)["lines"]), 0)

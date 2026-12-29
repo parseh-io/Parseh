@@ -28,6 +28,7 @@ import json
 import os
 import sys
 import tempfile
+import threading
 import time
 import unittest
 from unittest import mock
@@ -93,6 +94,11 @@ class Base(unittest.TestCase):
         end = time.time() + 8
         while sttjobs.CHILDREN and time.time() < end:
             time.sleep(0.05)
+        # a job's own thread goes on after its worker is let go (sttjobs._run's finally) and asks for the folder of the
+        # temporary audio, which makes it: made in a tree this test has already removed, it was left behind
+        for th in threading.enumerate():
+            if "(_run" in th.name:
+                th.join(max(0, end - time.time()))
         sttjobs.JOBS.clear()
         sttjobs.TOMBS.clear()
         sttjobs.CHILDREN.clear()

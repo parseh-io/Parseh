@@ -8,8 +8,9 @@ came from, when, and the size and time of every file -- so a copy a test changed
 part, manifests/<kind>-<what>.json with its source, date and the sha256 of each unit and of the whole, which the
 runner's record names (about()).
 
-    parts.need("dict:fa", "analysis:fa")   in a test: the copies shown in the sandbox at the product's own places,
-                                            or unittest.SkipTest naming what is missing and the step that fills it
+    parts.need("dict:fa", "analysis:fa")   in a test: the copies shown in the sandbox at the product's own places (or
+                                            the set-up's own installs, where the run's set-up has them: a0.8.8), or
+                                            unittest.SkipTest naming what is missing and the step that fills it
     python3 tests/parts.py fill dict:fa analysis:fa --from <a Parseh tree>      copy them in (never Parseh-mine)
     python3 tests/parts.py status                                               what is here, and what changed
 
@@ -212,6 +213,11 @@ def need(*names):
     for n in names:
         parse(n)
     folder = folder_of()
+    if folder is None and os.environ.get("PARSEH_SANDBOX"):         # a set-up's own (tests/setups.py), shown there already
+        sb = Path(os.environ["PARSEH_SANDBOX"])
+        here = {n: files_of(n, sb) for n in names}
+        if all(here.values()):
+            return {n: [os.path.realpath(sb / r) for r in rels] for n, rels in here.items()}
     if folder is None:
         raise unittest.SkipTest("needs the installed parts %s; PARSEH_TEST_PARTS is not set (%s)"
                                 % (", ".join(names), _how(names)))

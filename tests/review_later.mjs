@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 import { chromium } from 'npm:playwright-core@1.52.0';
-import { assert, done, eq, failed, sleep, still, until } from './lib/check.mjs';
+import { assert, done, eq, failed, skipped, sleep, still, until } from './lib/check.mjs';
 import { startServer } from './lib/server.mjs';
 import { gearSwitch } from './lib/gear_driver.mjs';
 // Run: CHROME_BIN=/path/to/chrome PARSEH_PYTHON=/path/to/python3 deno run --allow-all tests/review_later.mjs
@@ -945,7 +945,7 @@ await scene('f) two devices, one computer; a link from /later/ opens the book an
 
 /* ====== g) a reader built before a0.5.0 ====== */
 await scene('g) a reader built before a0.5.0 gets it all with no rebuild', async () => {
-  if (!MADE.old_fa) { console.log('  (no earlier build of the fixture reader on this checkout: skipped)'); return; }
+  if (!MADE.old_fa) { skipped('a reader built before a0.5.0', 'the tag a0.4.4 is not in this repository, so no such reader could be built'); return; }
   const html = await (await fetch(B + MADE.old_fa)).text();
   assert(!/later-btn|ParsehLater|later-reader/.test(html) && !/pg-reader|pagesettings/.test(html), 'the page is an old one: nothing of review later, nor of the gear, in its own markup');
   const ctx = await ctxOf('desk');

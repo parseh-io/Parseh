@@ -109,6 +109,8 @@ try {
     check(!!fr, `${tag}: the door's page is in the frame`);
     if (!fr) { await ctx.close(); continue; }
     await fr.waitForLoadState('domcontentloaded');
+    // lib/parseh.js asks for the bridge's script itself, so it can come after the page is read
+    await fr.waitForFunction(() => window.ParsehBridge, null, {timeout: 10000}).catch(() => {});
     const seen = await fr.evaluate(() => [Object.prototype.hasOwnProperty.call(window, 'ParsehApp') ? typeof window.ParsehApp : 'none',
       !!(window.ParsehBridge && window.ParsehBridge.app && window.ParsehBridge.app() && window.ParsehBridge.app().mark === "the reader's")]);
     check(seen[0] === 'none' && seen[1], `${tag}: the frame has no app object of its own; ParsehBridge.app() gives the reader's`, JSON.stringify(seen));
