@@ -243,7 +243,7 @@ def slim(rec):
         out["checkout"]["changed"] = out["checkout"].get("changed") or []
     for i in out["items"]:
         i["log"] = ""
-        for k in ("numbers", "outlived", "tmp_left", "old_skip"):
+        for k in ("numbers", "outlived", "ending", "tmp_left", "old_skip"):
             i.pop(k, None)
     return out
 

@@ -499,11 +499,12 @@ def run_one(copy, name, tier, timeout, out, slot=1, at=None, reached=None):
     # gone, and is let do it for ENDING seconds; the row says how long it took
     seconds = round(time.time() - t0, 1)
     over = time.time()
-    stray = outlived(p.pid, copy.path, tmp)
+    stray = first = outlived(p.pid, copy.path, tmp)
     while stray and time.time() - over < ENDING:
-        time.sleep(0.1)
+        time.sleep(0.02)
         stray = outlived(p.pid, copy.path, tmp)
-    ending = round(time.time() - over, 1)
+    # in every row: 0 where nothing was left at the first look
+    ending = {"seconds": round(time.time() - over, 2) if first else 0, "programs": [a for _pid, a in first]}
     if stray:
         stop_all(stray)
     text = log.read_text(encoding="utf-8", errors="replace")
@@ -550,7 +551,7 @@ def run_one(copy, name, tier, timeout, out, slot=1, at=None, reached=None):
             "skips": ([{"test": None, "reason": r} for r in skips] or [{"test": None, "reason": "exit 77 without a SKIP line"}])
                      if status in ("skip", "partial") else [],
             "left_out": [], "checkout": checkout,
-            "outlived": [{"pid": pid, "args": a} for pid, a in stray], **({"ending": ending} if ending >= 0.3 else {}),
+            "outlived": [{"pid": pid, "args": a} for pid, a in stray], "ending": ending,
             "numbers": {n["name"]: {k: n.get(k) for k in ("value", "bound", "unit")} for n in nums},
             "log": str(log), "old_skip": bool(code == 0 and skip), "tmp_left": left}
 
@@ -751,7 +752,7 @@ def main(argv=None):
                           (f"  ({row['skips'][0]['reason']})" if row["skips"] else "") +
                           (f"  checkout: {'; '.join(row['checkout'])}" if row["checkout"] else "") +
                           (f"  OUTLIVED its suite, stopped: {'; '.join(f'{o['pid']} {o['args']}' for o in row['outlived'])}"
-                           if row.get("outlived") else f"  (its programs took {row['ending']} s to end)" if row.get("ending") else ""),
+                           if row.get("outlived") else f"  (its programs took {row['ending']['seconds']} s to end)" if row["ending"]["seconds"] else ""),
                           flush=True)
         finally:
             pass
