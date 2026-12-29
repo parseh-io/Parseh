@@ -1670,7 +1670,9 @@ class GoOnAtOnce(unittest.TestCase):
         self.addCleanup(td.cleanup)
         nothing = os.path.join(td.name, "nothing.txt")
         open(nothing, "w").close()
+        pip = getanalysis._run_pip
         for p in (mock.patch.object(getanalysis, "FOLDER", os.path.join(td.name, "analysis")),
+                  mock.patch.object(getanalysis, "_run_pip", lambda args, say: pip(args + ["--no-index"], say)),
                   mock.patch.object(getanalysis, "_requirements", lambda name: nothing)):
             p.start()
             self.addCleanup(p.stop)
