@@ -9358,7 +9358,7 @@ $('#rgans').addEventListener('input', rgDisarm);
    again finds it.  A chunk the job wrote is painted where it stands as the LLM's fill paints one (chTake,
    repaintChunks).  On a device (the app mode) the server answers that it runs none of it, and the way is not
    offered: the sheet is the LLM's alone, as before. */
-var RGOWN = {way: 'llm', where: null, on: false, can: false, job: null, timer: null, painted: {}, seen: false};
+var RGOWN = {way: 'llm', where: null, on: false, can: false, job: null, timer: null, painted: {}, seen: false, n: 0, got: 0};
 // a person's own choice stands; with none, the default the server says for the pair (lib/glossquality.py, a0.8.7)
 try { const w = localStorage.getItem('parseh.glossway'); if (w === 'own' || w === 'llm') { RGOWN.way = w; RGOWN.chose = true; } } catch (e) {}
 // a device's browser: the mobile layer of a page the computer serves (lib/parseh.js puts it on <html>)
@@ -9460,7 +9460,7 @@ async function rgOwnEstimate() {
 }
 async function rgOwnLoad() {
   if (!/^https?:$/.test(location.protocol)) return;
-  const j = await rgOwnPost('state');
+  const n = ++RGOWN.n, j = await rgOwnPost('state');
   // a device (the app mode) glosses nothing itself: with no paired computer that can gloss the pair it is offered
   // nothing of Parseh's, the LLM's way alone, as before part A
   if (!j || !j.ok || (j.installed && j.installed.device && !j.sends)) {
@@ -9487,15 +9487,21 @@ async function rgOwnLoad() {
   // the way asked for by the page itself (#parseh-gloss: a book just added with "Parseh itself") stands over the
   // measured default: rgOpen loads the state again, and its answer used to land after rgWay('own') and undo it
   rgWay(RGOWN.chose ? RGOWN.way : (RGOWN.asked || (j.installed && j.installed.way) || 'llm'), true);
-  rgOwnTake(j.job);
+  rgOwnTake(j.job, n);
 }
 async function rgOwnPoll() {
-  const j = await rgOwnPost('state');
-  if (j && j.ok) rgOwnTake(j.job);
+  const n = ++RGOWN.n, j = await rgOwnPost('state');
+  if (j && j.ok) rgOwnTake(j.job, n);
   else RGOWN.timer = setTimeout(rgOwnPoll, 3000);
 }
 function rgOwnLive(job) { return !!job && (job.state === 'running' || job.state === 'waiting'); }
-function rgOwnTake(job) {
+// AN OLDER ANSWER NEVER TAKES THE PLACE OF A NEWER ONE (a0.8.8): a look at the job has its number (n) from when it was
+// ASKED, a press (start, stop, go on, close) from when it was ANSWERED, so every look asked before that is older.  The
+// state asked as the sheet opens, answered after the press, took the job just started off the page
+function rgOwnTake(job, n) {
+  n = n || ++RGOWN.n;
+  if (n < RGOWN.got) return;
+  RGOWN.got = n;
   const ended = rgOwnLive(RGOWN.job) && !rgOwnLive(job);
   RGOWN.job = job || null;
   // the chunks written since the page last looked, painted where they stand (none at the first look: the page

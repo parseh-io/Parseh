@@ -7393,7 +7393,7 @@
      the page: the header's button counts, and the page opened again finds it.  The captions the job wrote are
      drawn again in place (rgRedraw), as an LLM's are.  On a device (the app mode) the server says it runs none of
      it, and the panel is the LLM's alone. */
-  var OWN = {way: 'llm', where: null, on: false, can: false, job: null, timer: 0, seen: {}, first: true};
+  var OWN = {way: 'llm', where: null, on: false, can: false, job: null, timer: 0, seen: {}, first: true, n: 0, got: 0};
   // THE REVIEW BY AN AI ASSISTANT (lib/glossreview.js, lib/glossreview.py): the doubtful passages to a folder, and back
   if ($('#rgreview')) $('#rgreview').onclick = function () {
     // ON A PART (the owner, 2026-12-26): the captions picked in this panel, beside the whole video
@@ -7510,6 +7510,7 @@
     }, 700);
   }
   function ownLoad() {
+    var n = ++OWN.n;
     return ownAsk('state').then(function (j) {
       // a device (the app mode) glosses nothing itself: with no paired computer that can gloss the pair it is
       // offered nothing of Parseh's, the LLM's way alone, as before part A
@@ -7537,17 +7538,23 @@
       ownWhere(j.args);
       if ($('#rgownmade')) $('#rgownmade').textContent = j.made_on ? 'What Parseh glossed in this video was made on ' + j.made_on + '.' : '';
       ownWay(OWN.chose ? OWN.way : ((j.installed && j.installed.way) || 'llm'), true);
-      ownTake(j.job);
+      ownTake(j.job, n);
     });
   }
   function ownPoll() {
+    var n = ++OWN.n;
     ownAsk('state').then(function (j) {
-      if (j && j.ok) ownTake(j.job);
+      if (j && j.ok) ownTake(j.job, n);
       else OWN.timer = setTimeout(ownPoll, 3000);
     });
   }
   function ownLive(job) { return !!job && (job.state === 'running' || job.state === 'waiting'); }
-  function ownTake(job) {
+  // an older answer never takes the place of a newer one (a0.8.8): a look at the job has its number from when it was
+  // asked, a press from when it was answered, as in the book reader (lib/tex2html.py, rgOwnTake)
+  function ownTake(job, n) {
+    n = n || ++OWN.n;
+    if (n < OWN.got) return;
+    OWN.got = n;
     var ended = ownLive(OWN.job) && !ownLive(job);
     OWN.job = job || null;
     // the captions written since the page last looked, drawn again in place (none at the first look: the page
