@@ -17,7 +17,8 @@ The rules (TODOs/tests-audit/AUDIT-browser.md, section 3):
                    (W3); a shared module belongs in tests/lib/
   discarded-until  `await until(…)` thrown away where that until returns on timeout instead of throwing (W4)
   long-sleep       a fixed sleep or waitForTimeout of 500 ms or more with no reason written beside it (W8)
-  port-range       a port taken at random from a range (W11): tests/lib/server.mjs binds one the system chooses
+  port-range       a port taken at random from a range (W11), or opened, closed and hoped for (a0.8.8): the server's
+                   own process binds one the system chooses (tests/lib/server.mjs, applaunch.mjs, bindfree.py)
   no-toolbox       a suite that does not import the one toolbox, tests/lib/check.mjs (B5)
   own-helper       a suite that writes its own until / eq / assert / check / has / freePort: the toolbox's are the
                    ones that cannot fail silently (B5)
@@ -187,6 +188,10 @@ def lint_text(name, text, resolve=None):
                 if not said:
                     add("long-sleep", i)
         if re.search(r"\b\d{4}\s*\+\s*Math\.floor\(\s*Math\.random\(", line):
+            add("port-range", i)
+        # a port opened, closed and hoped for (a0.8.8): what is to listen on it binds it itself
+        m = re.search(r"(?:const|let|var)\s+(\w+)\s*=\s*Deno\.listen\(.*\bport:\s*0\b", line)
+        if m and re.search(r"\b%s\.close\(\)" % re.escape(m.group(1)), "\n".join(code[i:i + 5])):
             add("port-range", i)
         if suite:
             if OWN_HELPER.match(line):

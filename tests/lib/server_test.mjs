@@ -341,6 +341,40 @@ Deno.test('a program given as its source runs as a harness: "{tree}" and "{port}
   await assertRejects(() => S.startServer({harness: PLAIN, program: src, guard: false}), /a harness or a program/);
 });
 
+Deno.test('the port held: bound before the harness is read, given to its server, the same one again', async () => {
+  // the harness asks at its first line whether anybody else could take the port, and what the environment says
+  const src = HERE + '/held_harness.py';
+  await Deno.writeTextFile(src, `import http.server, json, os, socket, sys
+port = int(sys.argv[1])
+def taken():
+    s = socket.socket()
+    try: s.bind(('127.0.0.1', port))
+    except OSError: return True
+    finally: s.close()
+    return False
+said = {'taken': taken(), 'env': os.environ.get('MY_PORT'), 'port': port, 'left': [k for k in os.environ if k.startswith('PARSEH_BIND')]}
+class H(http.server.BaseHTTPRequestHandler):
+    def do_GET(self):
+        b = json.dumps({**said, 'server': self.server.server_address[1]}).encode()
+        self.send_response(200); self.send_header('Content-Length', str(len(b))); self.end_headers(); self.wfile.write(b)
+    def log_message(self, *a): pass
+http.server.ThreadingHTTPServer(('127.0.0.1', port), H).serve_forever()
+`);
+  const { Server } = await import('./applaunch.mjs');
+  const one = n => { const s = new Server('held ' + n, [src, '{port}'], {MY_PORT: '{port}'}, HERE + `/held-${n}.log`,
+    async () => { const r = await fetch(`http://127.0.0.1:${s.port}/`); s.answer = await r.json(); return true; }); return s; };
+  const all = await Promise.all([1, 2, 3, 4, 5, 6].map(n => one(n).start()));
+  try {
+    assertEquals(new Set(all.map(s => s.port)).size, 6, 'six at once, six ports');
+    for (const s of all)
+      assertEquals(s.answer, {taken: true, env: String(s.port), port: s.port, left: [], server: s.port}, 'held from its first line');
+    const was = all[0].port;
+    await all[0].stop('SIGKILL');
+    await all[0].start();
+    assertEquals([all[0].port, all[0].answer.port, all[0].answer.taken], [was, was, true], 'started again on the same port, held again');
+  } finally { for (const s of all) await s.stop(); }
+});
+
 Deno.test('the app launcher: a second computer beside the partner, its own folder and port, away and back, stopped by close()', async () => {
   const { startDevice } = await import('./applaunch.mjs');
   const dev = await startDevice({tree: 'empty', partner: true, form: 'phone', headless: true});

@@ -29,6 +29,7 @@ import unittest
 from pathlib import Path
 
 REPO = Path(__file__).resolve().parents[1]
+import noinstalls                                               # noqa: E402
 import words_fixture as F                                       # noqa: E402
 
 FIXTURES = REPO / "tests" / "fixtures" / "translators"
@@ -48,6 +49,7 @@ class Machine(unittest.TestCase):
         self.was = (wordpack.CORPUS_DIR, translators.MT_DIR, os.environ.get(translators.ENV), syncpacks.is_device,
                     tasks.STORE)
         self.addCleanup(self.restore)
+        noinstalls.translators(self)        # a real Italian-English model of the computer's would be the one in use
         wordpack.CORPUS_DIR = os.path.join(self.tmp, "corpus")
         translators.MT_DIR = os.path.join(self.tmp, "mt")
         os.environ[translators.ENV] = os.pathsep.join([FAKE, EVERY, PAGE])

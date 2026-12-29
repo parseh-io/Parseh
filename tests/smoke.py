@@ -6256,13 +6256,12 @@ def test_server():
     # it, every request went to the other one, and what came back sent the
     # cleanup after the working copy.  The server that answers is checked to
     # be this test's own as well.
-    import socket
-    with socket.socket() as s:
-        s.bind(("127.0.0.1", 0))
-        port = s.getsockname()[1]
+    import heldport                             # and held until this test's own server listens on it
+    held = heldport.Held()
+    port = held.port
     log = tempfile.NamedTemporaryFile("w+", suffix=".log", delete=False)
     config = tempfile.mkdtemp(prefix="parseh-smoke-config-")
-    proc = subprocess.Popen([sys.executable, "-u", "-c", SERVE_BOOT, config,
+    proc = held.popen([sys.executable, "-u", "-c", SERVE_BOOT, config,
                              "--http", "--local", str(port)],
                             cwd=ROOT, stdout=log, stderr=subprocess.STDOUT, stdin=subprocess.DEVNULL)
     try:

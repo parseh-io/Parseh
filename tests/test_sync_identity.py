@@ -35,7 +35,8 @@ import synclog                                  # noqa: E402
 import syncpeer                                 # noqa: E402
 import syncroutes                               # noqa: E402
 from wait import until                          # noqa: E402  the shared wait (tests/wait.py)
-from test_sync_pairing import Install, free_port, _die_with_parent  # noqa: E402
+import heldport         # noqa: E402
+from test_sync_pairing import Install, _die_with_parent  # noqa: E402
 
 
 def fake_partner(pid, name, **more):
@@ -220,10 +221,11 @@ class Installs(unittest.TestCase):
     def restart(self, name, tree, port, env):
         """An install on a tree that is already there (a copy, or the original again)."""
         i = Install.__new__(Install)
-        i.tree, i.port = tree, port
+        held = heldport.Held(port or 0)      # its own port again, or one of the system's choosing
+        i.tree, i.port = tree, held.port
         i.log = open(os.path.join(self.base, name + ".log"), "w")
-        i.proc = subprocess.Popen(
-            [sys.executable, os.path.join(HERE, "sync_harness.py"), "serve", tree, str(port)],
+        i.proc = held.popen(
+            [sys.executable, os.path.join(HERE, "sync_harness.py"), "serve", tree, str(held.port)],
             stdout=i.log, stderr=subprocess.STDOUT, env=dict(os.environ, **env),
             preexec_fn=_die_with_parent if sys.platform.startswith("linux") else None)   # never left behind
         return i
@@ -270,7 +272,7 @@ class Installs(unittest.TestCase):
         copy = os.path.join(self.base, "C")
         shutil.copytree(self.A.tree, copy, symlinks=True)
         cls.A = self.restart("A2", self.A.tree, self.A.port, {"SYNC_MACHINE": "aaaa:desk"})
-        cls.C = self.restart("C", copy, free_port(), {"SYNC_MACHINE": "cccc:laptop"})
+        cls.C = self.restart("C", copy, None, {"SYNC_MACHINE": "cccc:laptop"})
         self.assertIsNone(self.A.wait()["this"]["copied"], "the original is not a copy")
         c = self.C.wait()["this"]
         self.assertEqual(c["install"], self.a["install"], "a copy carries the original's id")
