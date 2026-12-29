@@ -2855,7 +2855,7 @@ def _reading_resume(t):
     return _reading_task(t, kind, key, state, cancel)
 
 
-tasks.resumer("reading", _reading_resume)
+tasks.resumer("reading", _reading_resume, final=True)
 # GLOSSES WRITTEN BY PARSEH ITSELF (a0.8.7, workstream I; lib/glossjob.py): a job that lands through glossregion's
 # rules, goes on after a restart, and builds the reader again after each landing, as the LLM's door does once
 import glossjob             # noqa: E402
