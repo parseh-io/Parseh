@@ -10,7 +10,8 @@ that started another.  Then Parseh is stopped in each ordinary way -- the page's
 its terminal's window closed (a real terminal device, closed) -- and every program seen running under it, BY PROCESS
 ID, is gone, and the recording's folder with them.  The recorder's Chrome is stood in by a script that does what
 Chrome does (children, and a helper that lets go of its parent); with the browser suites' own Chromium
-(CHROME_BIN, tests/README.md) the real one is driven too, playing the recorder's own page.
+(CHROME_BIN, tests/README.md) the real one is driven too, on the recorder's address (no job waits there, so it plays
+nothing and nothing is asked of YouTube).
 
 And the list itself: what is let go of stays, nothing is started once Parseh is stopping, one that ignores being asked
 is killed.
@@ -44,8 +45,8 @@ def work():
     while not os.path.exists(%(go)r):
         time.sleep(.05)
     import jobsrecord, syncjobs
-    threading.Thread(target=lambda: jobsrecord.headless("a" * 24, syncjobs.LOCAL_BASE + "/__jobs/record/" + "a" * 24 + "?auto=1",
-                                                        lambda: ""), daemon=True).start()
+    threading.Thread(target=lambda: print("the recording ended:", jobsrecord.headless(
+        "a" * 24, syncjobs.LOCAL_BASE + "/__jobs/record/" + "a" * 24 + "?auto=1", lambda: ""), flush=True), daemon=True).start()
     threading.Thread(target=lambda: subprocess.run(["sleep", "600"], capture_output=True), daemon=True).start()
     threading.Thread(target=lambda: subprocess.run(["sh", "-c", "sleep 600; true"]), daemon=True).start()
 threading.Thread(target=work, daemon=True).start()
@@ -120,7 +121,11 @@ class Stopped(unittest.TestCase):
         self.port, go = free_port(), os.path.join(self.base, "go")
         code = textwrap.dedent(BOOT) % {"here": HERE, "lib": os.path.join(os.path.dirname(HERE), "lib"), "go": go,
                                         "tree": tree, "port": str(self.port)}
-        self.tmp, self.log = tmp, open(os.path.join(self.base, "log"), "w+")
+        # Chrome puts a socket in its temporary folder and aborts where the socket's path is longer than 107 bytes, as it
+        # is under tests/run.py: the same folder by a short name, good for as long as this process holds it open
+        held = os.open(tmp, os.O_RDONLY)
+        self.addCleanup(os.close, held)
+        self.log = open(os.path.join(self.base, "log"), "w+")
         self.addCleanup(self.log.close)
 
         def terminal():
@@ -130,7 +135,7 @@ class Stopped(unittest.TestCase):
         self.proc = subprocess.Popen(
             [sys.executable, "-c", code], stdin=tty if tty is not None else subprocess.DEVNULL, stdout=self.log,
             stderr=subprocess.STDOUT, start_new_session=True, preexec_fn=terminal if tty is not None else None,
-            env=dict(os.environ, PARSEH_CHROME=chrome, TMPDIR=tmp, PARSEH_NO_RECORDER="0"))
+            env=dict(os.environ, PARSEH_CHROME=chrome, TMPDIR="/proc/%d/fd/%d" % (os.getpid(), held), PARSEH_NO_RECORDER="0"))
         self.until(lambda: self.ask("GET", "/__version") == 200, "Parseh up")
         open(go, "w").close()
         n = [0, 0.0]
@@ -139,10 +144,17 @@ class Stopped(unittest.TestCase):
             now = len(under(self.proc.pid))
             if now != n[0]:
                 n[:] = [now, time.time()]
-            return now >= self.least - 1 and time.time() - n[1] > 1
+            return now >= self.least - 1 and time.time() - n[1] > 1 and self.shows()
         self.until(settled, "the programs running")
         self.seen = under(self.proc.pid)
         self.assertTrue([d for d in self.recordings()], "the recording has its folder")
+
+    def shows(self):
+        return True
+
+    def said(self):                             # opened anew: the server writes at the place this one's `log` is read at
+        with open(self.log.name) as fh:
+            return fh.read()
 
     def recordings(self):
         out = []
@@ -168,8 +180,7 @@ class Stopped(unittest.TestCase):
             if self.proc.poll() is not None:
                 break
             time.sleep(.1)
-        self.log.seek(0)
-        self.fail("%s: waited; %d programs; the log: %s" % (what, len(under(self.proc.pid)), self.log.read()[-1500:]))
+        self.fail("%s: waited; %d programs; the log: %s" % (what, len(under(self.proc.pid)), self.said()[-1500:]))
 
     def gone(self):
         self.proc.wait(20)
@@ -212,6 +223,19 @@ CHROMIUM = os.environ.get("CHROME_BIN") or ""
 class StoppedRecordingInChrome(Stopped):
     chrome = CHROMIUM
     least = 8
+
+    def shows(self):
+        """Chrome shows a page, and does not merely run: one that ends by itself is no proof of the stop."""
+        said = self.said()
+        self.assertNotIn("the recording ended", said)
+        for pid in under(self.proc.pid):
+            try:
+                with open("/proc/%d/cmdline" % pid, "rb") as fh:
+                    if b"--type=renderer" in fh.read():
+                        return True
+            except OSError:
+                pass
+        return False
 
 
 class TheList(unittest.TestCase):

@@ -11990,6 +11990,12 @@ def main():
                 studio.openfile.shutdown()
         except Exception:                                     # noqa: BLE001
             pass
+        # a job's programs, each in a group of its own (lib/stopping.py; nothing where it was never loaded, or is not there)
+        try:
+            if running("stopping"):
+                sys.modules["stopping"].end_all()
+        except Exception:                                     # noqa: BLE001
+            pass
         # AND WHATEVER ELSE PARSEH STARTED (a0.8.8, lib/ownprograms.py): the hidden Chrome that records a video, a
         # book's build, an alignment, a translator -- the stops above are the gentler ones, this is all the rest
         try:
