@@ -736,9 +736,19 @@ async function verticalText() {
       tally.check(vert === 'vertical-rl', T + 'the book has its vertical passage (writing-mode vertical-rl)', vert);
       for (const whole of [false, true]) {
         // then the page's body set vertical (what a vertical studio block would be, grown to the whole page): the
-        // kit's pieces hang from <body> and would inherit it -- devkit.css keeps them across
+        // kit's pieces hang from <body> and would inherit it -- devkit.css keeps them across.  The columns scroll
+        // inside the screen, as every vertical passage of Parseh's scrolls inside its own box: a page that spills
+        // sideways makes a phone's window itself larger (390 x 844 became 1560 x 3376, the form "wide"), and until
+        // a0.8.8 this body did, so where the sheet and the bar landed was not asked at all
         const W = whole ? '(the body vertical) ' : '';
-        if (whole) await p.evaluate(() => { document.body.style.writingMode = 'vertical-rl'; });
+        if (whole) {
+          await p.evaluate(() => {
+            document.documentElement.style.overflow = 'hidden';
+            Object.assign(document.body.style, {writingMode: 'vertical-rl', position: 'relative', boxSizing: 'border-box', margin: '0',
+                                                 width: '100vw', height: '100vh', overflow: 'auto'});
+          });
+          await rest(p, 'the body set vertical');
+        }
         await p.evaluate(() => {
           const fld = document.createElement('textarea'); fld.className = 'dk-field'; fld.id = 'vfield';
           document.body.appendChild(fld);
@@ -759,11 +769,10 @@ async function verticalText() {
           return out;
         });
         tally.check(got.wm === 'horizontal-tb' && got.headWm === 'horizontal-tb' && got.headW > got.headH, T + W + 'the sheet is drawn across (horizontal-tb), its title a line', got);
-        // (a body set vertical overflows sideways, and a mobile viewport widens itself to hold it: where the sheet
-        // lands then is the page's fault, not the kit's -- only its direction is asked)
-        const place = whole ? true : got.form === 'narrow'
-          ? Math.abs(got.bottom - got.h) < 2 && got.left < 1 && Math.abs(got.right - got.w) < 1
-          : Math.abs(got.right - got.w) < 1 && got.top < 1 && got.left > 0;
+        const screen = FORMS[form];
+        const place = got.w === screen.w && got.h === screen.h && got.form === (form === 'phone' ? 'narrow' : 'wide') && (got.form === 'narrow'
+          ? Math.abs(got.bottom - got.h) < 2 && Math.abs(got.left) < 1 && Math.abs(got.right - got.w) < 1 && got.top > 0
+          : Math.abs(got.right - got.w) < 1 && Math.abs(got.top) < 1 && Math.abs(got.bottom - got.h) < 1 && got.left > 0);
         tally.check(place, T + W + 'the sheet where it belongs (bottom on a phone, right on a tablet), inside the screen', got);
         await seen(p, () => !document.querySelector('.dk-sheet'), null, 5000, 'the sheet closed');
         await rest(p, 'the page after the sheet');
@@ -777,7 +786,7 @@ async function verticalText() {
           return {wm: getComputedStyle(b).writingMode, left: r.left, right: r.right, top: r.top, bottom: r.bottom, w: innerWidth, h: innerHeight};
         });
         tally.check(bar && bar.wm === 'horizontal-tb' && bar.right - bar.left > bar.bottom - bar.top &&
-              (whole || (Math.abs(bar.bottom - bar.h) < 2 && bar.left > -1 && bar.right < bar.w + 1)), T + W + 'the keyboard bar is a row across the foot', bar);
+              Math.abs(bar.bottom - bar.h) < 2 && bar.left > -1 && bar.right < bar.w + 1, T + W + 'the keyboard bar is a row across the foot', bar);
         await p.evaluate(() => { document.querySelector('#vfield').blur(); document.querySelector('#vfield').remove(); });
         await rest(p, 'the page after the field');
         const side = await p.evaluate(() => document.scrollingElement.scrollWidth - innerWidth);
@@ -1564,6 +1573,8 @@ try {
   if (Deno.env.get('KIT_REAL') === 'only') { await realShortcuts(); throw 'only'; }
   // KIT_B=only: the turns, the mouse, the pages that load the kit and the broken kits alone
   if (Deno.env.get('KIT_B') === 'only') { await turns(); await mouse(); await hooks(); await broken(); throw 'only'; }
+  // KIT_V=only: vertical text alone
+  if (Deno.env.get('KIT_V') === 'only') { await verticalText(); throw 'only'; }
   if (Deno.env.get('KIT_C') === 'only') {
     await lateReads();
     for (const form of Object.keys(FORMS)) await bridgeHooks(form);
