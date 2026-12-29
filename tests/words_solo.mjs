@@ -372,7 +372,7 @@ console.log('e) sentences of the older format: they open, and the page offers to
   await shot(pair, 'e-get-again-sheet');
   await getGo(pair);
   await offerGone(pair, 'the offer gone once the sentences are new');
-  assert(true, 'got again: the offer is gone');
+  eq(await pair.locator('[data-corpus-old]').count(), 0, 'got again: the offer is gone');
   await pair.close();
 }
 
@@ -424,7 +424,7 @@ console.log('h) the offer goes, whatever happened to the page while the sentence
       'the page drawn again under the open sheet', {ms: 15000});
     await getGo(page);
     await offerGone(page, 'the page drawn again under the open sheet: the offer goes all the same');
-    assert(true, 'pressed in a sheet opened before the page was drawn again: the offer is gone');
+    eq(await page.locator('[data-corpus-old]').count(), 0, 'pressed in a sheet opened before the page was drawn again: the offer is gone');
     await page.close();
   }
   {
@@ -443,7 +443,7 @@ console.log('h) the offer goes, whatever happened to the page while the sentence
     assert(await page.locator('[data-corpus-old]').isVisible(), 'this page still says what it was drawn from');
     let_go();
     await offerGone(page, 'the job ended before the first look: the offer goes all the same');
-    assert(true, 'the job ended between the page\'s state and its first look: the offer is gone');
+    eq(await page.locator('[data-corpus-old]').count(), 0, 'the job ended between the page\'s state and its first look: the offer is gone');
     await page.close();
   }
 }
