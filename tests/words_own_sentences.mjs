@@ -293,6 +293,53 @@ try {
     eq(await pressed(), 'false', 'mangia, untied by the person, stays untied when the model\'s answer comes');
     await ctx.close();
   }
+  {
+    // the same answer through the page's other doors: it still ties a word nobody has decided; the words read again;
+    // an answer to words that are no longer the page's; a sentence saved with a word untied, opened again
+    const ctx = await ctxOf('desk', 'light');
+    pg = await open(ctx, '/words/it-en/sentences/new', 'late model, desk');
+    pg.dialogAnswer = 'accept';
+    const waiting = [];
+    await pg.route('**/words/api/own-align', route => new Promise(done => waiting.push(async links => {
+      await route.fulfill({json: {ok: true, available: true, links}}); done(); })));
+    const answer = async (n, links) => {
+      const came = pg.waitForResponse('**/words/api/own-align');
+      await waiting[n](links);
+      await (await came).finished();
+      await pg.evaluate(() => new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r))));
+    };
+    const ties = () => pg.evaluate(() => { const s = window.ParsehOwnSentences.edit().state();
+      return Object.fromEntries(s.words.map((w, i) => [w.form, ((s.links[i] || {}).ties || []).map(t => s.dst.substr(t[0], t[1])).join(' ')])); });
+    const readAgain = async n => { await pg.click('[data-ws-read]'); await until(() => waiting.length === n, `question ${n} to the model`, {ms: 5000}); };
+    await pg.fill('[data-ws-src]', 'Il gatto mangia il pane.'); await pg.fill('[data-ws-dst]', 'The cat eats the bread.');
+    await readAgain(1);
+    await pg.click('[data-ws-w="2"]'); await pg.fill('[data-ws-panel-wide] [data-ws-other]', 'to eat');
+    await answer(0, [[2, 2]]);
+    eq((await ties()).mangia, 'eats', 'a word ticked meanwhile and tied by nobody: the model\'s late answer still ties it');
+    await pg.click('[data-ws-w="2"]'); await pg.click('[data-ws-t="2"]');
+    eq((await ties()).mangia, '', 'untied by the person');
+    await readAgain(2);
+    await answer(1, [[2, 2]]);
+    eq((await ties()).mangia, '', 'the words read again: still untied when the model answers');
+    await readAgain(3);
+    await pg.fill('[data-ws-src]', 'Oggi il gatto mangia il pane.');
+    await readAgain(4);
+    await pg.click('[data-ws-w="3"]'); await pg.fill('[data-ws-panel-wide] [data-ws-other]', 'to eat');
+    await answer(2, [[3, 3]]);
+    eq((await ties()).mangia, '', 'an answer to the words read before ties nothing in the words read since');
+    await answer(3, [[3, 2]]);
+    eq((await ties()).mangia, 'eats', 'the answer to these words does');
+    await pg.click('[data-ws-w="3"]'); await pg.click('[data-ws-t="2"]');
+    await pg.click('[data-ws-save]');
+    await pg.waitForURL(/\/sentences\?saved=/);
+    const id = new URL(pg.url()).searchParams.get('saved');
+    await pg.goto(B + '/words/it-en/sentences/' + id);
+    await until(() => waiting.length === 5, 'the saved sentence\'s question to the model', {ms: 8000});
+    await answer(4, [[3, 2]]);
+    eq((await ties()).mangia, '', 'saved untied, opened again: untied still when the model answers');
+    await api('/words/api/own-delete', {code: 'it', gloss: 'en', id: +id});
+    await ctx.close();
+  }
 
   /* ---------------- e: right to left, Japanese ---------------- */
   console.log('e) Persian and Japanese');

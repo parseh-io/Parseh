@@ -7,6 +7,7 @@
 ### Fixed
 - Dictionaries in a language's own words: a sense keeps the words its page writes as templates, and its labels (Rebuild)
 - Persian: a past tense the dictionary does not list opens its verb first, not a guess at speech (پوسیدم: پوسیدن)
+- Your sentences: the sentence model's late answer never ties again a word you untied
 
 ## [a0.8.7] - 2026-12-27
 ### Added

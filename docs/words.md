@@ -4310,7 +4310,7 @@ sync's `lib/syncunits.py` and `lib/syncrules.py`; serve.py hands `/words/<pair>/
   stand in the translation (folded, an ending of three letters at most allowed), with those words tied. A proposal
   is ticked on the page but marked "Proposed by Parseh from the translation" until he changes it or saves. With
   the sentence model installed (`POST own-align`, `sentmodel.open().links`) the ties of words with no proposal are
-  offered too; no machine ever judges the translation itself.
+  offered too, but never for a word the person tied or untied, or saved so, however late the answer comes; no machine ever judges the translation itself.
 - **The candidates** (`candidates(code, gloss, unit)`): for the generator, his sentences that count for a word's
   unit, as rows of the pack's sentence shape with `source 0`, `ref "mine:<id>:<n>"`, the hit the tied translation
   words, and `mine: {id, meaning, own, ties, pieces}`. A link that needs a look is never asked; a link counts for
