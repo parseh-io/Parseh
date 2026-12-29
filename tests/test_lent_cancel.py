@@ -86,6 +86,7 @@ class CancelledThenKilled(Jobs):
     def begin(self, kind, args, unit):
         """The job taken, its task running, and the thread that follows it just asleep -> the task's id."""
         self.go.clear()
+        self.clock.asleep.clear()               # the round before this one left it set
         self.rec = {"id": JID, "kind": kind, "unit": unit, "args": args, "asked_by": "asker", "asked_by_name": "Asker",
                     "state": "taken", "say": "", "at": time.time(), "result": None, "outputs": {}, "inputs": {}}
         with J._LOCK:
@@ -110,6 +111,9 @@ class CancelledThenKilled(Jobs):
         self.go.set()
         self.thread.join(10)
         self.assertFalse(self.thread.is_alive())
+        for t in tasks.each():                  # and the work itself, or the next round meets it still ending
+            t["_thread"].join(10)
+            self.assertFalse(t["_thread"].is_alive())
 
     def started_again(self, store):
         """What a start over these records goes on with -> the ids, and the records as it left them."""
