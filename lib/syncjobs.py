@@ -1763,12 +1763,13 @@ def latest_for(kind, unit):
     return view(max(got, key=lambda r: r["at"])["id"])
 
 
-def latest_asked(kind, **args):
+def latest_asked(kind, also=None, **args):
     """The newest job of this kind asked here whose args hold these values (a job with no unit: the meaning count's
-    pair), or None."""
+    pair), or whose args `also` says yes to; or None."""
     with _LOCK:
         got = [r for r in _doc()["asked"].values() if r["kind"] == kind
-               and all((r.get("args") or {}).get(k) == v for k, v in args.items())]
+               and (all((r.get("args") or {}).get(k) == v for k, v in args.items())
+                    or (also is not None and also(r.get("args") or {})))]
     if not got:
         return None
     return view(max(got, key=lambda r: r["at"])["id"])

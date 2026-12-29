@@ -8665,8 +8665,16 @@ class Handler(SimpleHTTPRequestHandler):
                                for p in who if p.get("can")]        # "doubted": an older Parseh, the lowest level alone
                 if not st["sends"]:
                     st["nobody"] = syncjobs.why_nobody("%s cannot prepare a review: Parseh there is an older version.", who)
+                sents = glossreview.entry_sentences(where) if surface == "entry" else None
+
+                def by_row(a, do):
+                    # an entry's job asked under a0.8.7 is filed by the row and names no word: it is this entry's when
+                    # it brought these very sentences of this dictionary (one still waiting was lost from the page)
+                    return bool(sents) and a.get("surface") == "entry" and "headword" not in a and a.get("do") == do \
+                        and a.get("sentences") == sents \
+                        and str(a.get("where")).rpartition(":")[0] == str(where).rpartition(":")[0]
                 for k in ("prepare", "take"):
-                    st[k + "_job"] = syncjobs.latest_asked("review", key=key, do=k)
+                    st[k + "_job"] = syncjobs.latest_asked("review", also=lambda a, do=k: by_row(a, do), key=key, do=k)
                 return self.send_json(st)
             if what in ("prepare", "take"):
                 args = {"surface": surface, "key": key, "do": what, "code": code, "gloss": gloss, "variety": variety}

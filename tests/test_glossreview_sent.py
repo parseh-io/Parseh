@@ -301,7 +301,7 @@ class Rebuilt(R.Entry):
     def test_a_device_finds_its_job_by_the_content(self):
         def key(where):
             asked = []
-            with mock.patch.object(syncjobs, "latest_asked", side_effect=lambda kind, **a: asked.append(a["key"])):
+            with mock.patch.object(syncjobs, "latest_asked", side_effect=lambda kind, also=None, **a: asked.append(a["key"])):
                 DeviceDoor.ask(self, "state", {"count": 5}, surface="entry", where=where)
             self.assertEqual(len(set(asked)), 1, asked)
             return asked[0]
@@ -310,6 +310,33 @@ class Rebuilt(R.Entry):
         self.rebuild()
         self.assertEqual(key("it/en/" + self.now), was)
         self.assertNotEqual(key(self.where), was, "casa's job on informatica's page")
+
+    def test_a_job_asked_before_the_upgrade_is_not_lost_from_the_page(self):
+        """a0.8.7 filed a device's job by the row, with no word in it: waiting while the device is upgraded and its
+        dictionary rebuilt, it is still on casa's page, once, and never on informatica's."""
+        def rec(n, do, at, **a):
+            return {"id": n, "kind": "review", "state": "waiting", "at": at, "asked_at": at, "title": "",
+                    "args": dict({"surface": "entry", "do": do, "code": "it", "gloss": "en"}, **a)}
+
+        def shown(where):
+            got, _l = DeviceDoor.ask(self, "state", {"count": 5}, surface="entry", where=where)
+            return [(got[k] or {}).get("id") for k in ("prepare_job", "take_job")]
+        ss = glossreview.entry_sentences(self.where)
+        old = {"key": self.where, "where": self.where, "sentences": ss}
+        asked = {"old": rec("old", "prepare", 10, **old),
+                 "other": rec("other", "prepare", 20, **dict(old, sentences=["Altra frase."])),
+                 "source": rec("source", "prepare", 30, **dict(old, where="it/en/it.altro:1"))}
+        with mock.patch.object(syncjobs, "_doc", return_value={"asked": asked, "doing": {}}):
+            self.assertEqual(shown(self.where), ["old", None])
+            self.rebuild()
+            now = "it/en/" + self.now
+            self.assertEqual(shown(now), ["old", None])
+            self.assertEqual(shown(self.where), [None, None], "casa's job on informatica's page")
+            asked["took"] = rec("took", "take", 40, **old)
+            asked["new"] = rec("new", "prepare", 50, headword="casa", sentences=ss, where=now,
+                               key=glossreview.name_of("entry", now))
+            self.assertEqual(shown(now), ["new", "took"], "the newest of each, once")
+            self.assertEqual(shown(self.where), [None, None])
 
     # -- a translation kept from the entry's page (lib/dictdoor.py)
     def kept(self, eid):
