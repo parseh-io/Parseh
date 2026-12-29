@@ -2994,6 +2994,11 @@ As built (lane D). The module docstring lists the API; what a later lane needs t
   again…**: the same sheet as getting them, titled so, its size said first and how much of it is sentences
   with no translation (`plan()`'s `solo`), through the reading help's doors. The reading help's own size line
   says it too ("X of it sentences with no translation, for the Words door").
+- **A download is followed to its end** (a0.8.8), the same for the sentences, a dictionary, a frequency list, a
+  list of sounds and a translation model (`watchCorpus` and its sisters): a question that gets no answer is asked
+  again after four seconds; the card's line is looked for in the card that stands now, which another build's end may
+  have drawn again under the open sheet; and a run that ended after the state the page was drawn from (`state`'s
+  `at`, the server's clock) draws the page again as one seen to end does. An error gives the button back.
 - Not in the offline shell: the door studies against the server (the app mode runs one locally).
 - The door's own data attributes are `data-wd-*` where `lib/parseh.js` listens on the whole document: a
   `[data-build]` button is a book's PDF build there, and posted the pair's page.
