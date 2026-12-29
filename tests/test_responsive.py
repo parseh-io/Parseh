@@ -169,7 +169,7 @@ class Ways(unittest.TestCase):
         self.assertEqual(inproc.way(), "process", "a computer: no Chaquopy")
         fake_buildprocess.install()
         self.assertEqual(inproc.way(), "java")
-        with mock.patch.object(subprocess, "Popen", wraps=subprocess.Popen) as run, \
+        with mock.patch.object(subprocess, "run", wraps=subprocess.run) as run, \
                 mock.patch.object(inproc, "run_main", side_effect=AssertionError("in this process")):
             r = inproc.run_python(str(self.script), ["a", 2, "--exit", "3"], cwd=str(self.dir), text=True)
         self.assertEqual(r.returncode, 3)
@@ -198,7 +198,7 @@ class Ways(unittest.TestCase):
     def test_a_java_call_that_raises_is_run_here(self):
         fake_buildprocess.install()
         fake_buildprocess.FAIL["raise"] = RuntimeError("the :build process died")
-        with mock.patch.object(subprocess, "Popen", side_effect=AssertionError("a second Python")):
+        with mock.patch.object(subprocess, "run", side_effect=AssertionError("a second Python")):
             r = inproc.run_python(str(self.script), ["--exit", "4"])
         self.assertEqual(r.returncode, 4)
 
@@ -209,7 +209,7 @@ class Ways(unittest.TestCase):
         self.assertEqual(r.stderr, "said\n")
 
     def test_a_refused_second_python_falls_back_here_for_good(self):
-        with mock.patch.object(subprocess, "Popen", side_effect=PermissionError("not on a device")) as run:
+        with mock.patch.object(subprocess, "run", side_effect=PermissionError("not on a device")) as run:
             r = inproc.run_python(str(self.script), ["--exit", "6"])
             self.assertEqual(r.returncode, 6)
             self.assertEqual(inproc.way(), "here")
