@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 import { chromium } from 'npm:playwright-core@1.52.0';
-import { check as assert, done, failed, sleep, until } from './lib/check.mjs';   // soft: every failure is listed, the run goes on
+import { check as assert, done, failed, sleep, still, until } from './lib/check.mjs';   // soft: every failure is listed, the run goes on
+import { frames, soft } from './lib/kitrest.mjs';
 import { startServer } from './lib/server.mjs';
 import jsQR from 'npm:jsqr@1.4.0';
 // Run: CHROME_BIN=/path/to/chrome PARSEH_PYTHON=/path/to/python3 deno run --allow-all tests/html_guide.mjs
@@ -186,6 +187,11 @@ async function leaveCloud(page, tap = false) {
   await page.waitForFunction(() => { const p = document.querySelector('.fapal'); return !p || getComputedStyle(p).display === 'none'; },
                              null, {timeout: 5000});
 }
+// THE CONTENTS DRAWER OF A PHONE, where it stands once its slide is over (a wait whose own check comes right after it:
+// a drawer that never gets there is that check, red)
+const drawerAt = page => page.$eval('.g-side', s => { const r = s.getBoundingClientRect(); return {left: r.left, right: r.right}; });
+const drawerIn = page => soft(until(async () => (await drawerAt(page)).left >= 0, 'the contents drawer in', {every: 40}));
+const drawerOut = page => soft(until(async () => (await drawerAt(page)).right <= 0, 'the contents drawer out of the window', {every: 40}));
 async function* htmlFiles(dir) {
   for await (const e of Deno.readDir(dir)) {
     if (e.isDirectory) yield* htmlFiles(`${dir}/${e.name}`);
@@ -332,9 +338,9 @@ try {
     navigator.clipboard.writeText = t => { window.__copied = t; return Promise.resolve(); }; });
   const pyBlock = page.locator('.g-code[data-code="python"]').first();
   await pyBlock.locator('.g-copy').click();
-  const copied = await page.evaluate(() => window.__copied);
+  const copied = await soft(until(() => page.evaluate(() => window.__copied), 'what Copy copied'));
   assert(copied === pySource, 'Copy copies the block exactly as written: ' + JSON.stringify(copied));
-  assert(await pyBlock.locator('.g-copy').textContent() === 'Copied', 'and says Copied');
+  assert(await soft(until(async () => await pyBlock.locator('.g-copy').textContent() === 'Copied', 'the button to say Copied')), 'and says Copied');
   const lineNo = await pyBlock.locator('.g-ln').first().evaluate(n => getComputedStyle(n).userSelect);
   assert(lineNo === 'none', 'the line numbers cannot be selected either');
 
@@ -358,6 +364,7 @@ try {
   await gif.scrollIntoViewIfNeeded();
   await until(() => gif.evaluate(i => i.complete && i.naturalWidth > 0), 'the GIF loads');
   await gif.click();
+  await page.waitForFunction(() => { const i = document.querySelector('.g-lightbox img'); return i && i.complete && i.naturalWidth > 0; });
   const box = await page.$eval('.g-lightbox img', i => { const r = i.getBoundingClientRect(); return [r.width, r.height]; });
   assert(box[0] > 300, 'a click on a picture opens it large: ' + box);
   await page.keyboard.press('Escape');
@@ -380,7 +387,7 @@ try {
   await page.evaluate(() => { window.__copied = null;
     navigator.clipboard.writeText = t => { window.__copied = t; return Promise.resolve(); }; });
   await page.locator(makeBlock).locator('.g-copy').click();
-  const copiedTab = await page.evaluate(() => window.__copied);
+  const copiedTab = await soft(until(() => page.evaluate(() => window.__copied), 'what Copy copied'));
   assert(makeSource.includes('\t') && copiedTab === makeSource,
          'Copy copies a tab as a tab: ' + JSON.stringify(copiedTab));
   const tabWidth = await page.locator(makeBlock).evaluate(block => {
@@ -433,7 +440,7 @@ try {
     // the same with the sidebar put away: the word moves, the cloud goes with it
     await leaveCloud(page);
     await page.click('[data-guide-side]');
-    await sleep(120);
+    await still(() => wordBox(tond), 'the word to stand still in the wider page');
     got = await openCloud(page, tond);
     assert(standsOn(got, 1280), 'with the sidebar shut the cloud goes with the word: ' + JSON.stringify([got.cloud.x, got.word.x]));
     await leaveCloud(page);
@@ -581,12 +588,15 @@ try {
   assert(widths.every(w => w[1] <= 390), 'no page is wider than the phone: ' + widths.map(w => w.join(' ')).join(', '));
   await pp.goto(FILE + '/site/showcase.html');
   await pp.tap('[data-guide-side]');
-  await sleep(350);
+  await drawerIn(pp);
   const drawer = await pp.$eval('.g-side', s => { const r = s.getBoundingClientRect(); return [r.left, r.right]; });
   const inside = await pp.evaluate(([x]) => !!document.elementFromPoint(x, 300).closest('.g-side'), [Math.floor(drawer[1] / 2)]);
   assert(drawer[0] >= 0 && drawer[1] <= 390 && inside, 'the ☰ button slides the drawer over the page: ' + drawer);
-  await pp.tap('.g-backdrop', {position: {x: 20, y: 400}}).catch(async () => { await pp.mouse.click(380, 400); });
-  await sleep(350);
+  // a finger beside the drawer, on what dims the page there (its left side is under the drawer)
+  const beside = [Math.round((drawer[1] + 390) / 2), 400];
+  assert(await pp.evaluate(([x, y]) => document.elementFromPoint(x, y).matches('.g-backdrop'), beside), 'beside the drawer the page is dimmed');
+  await pp.touchscreen.tap(...beside);
+  await drawerOut(pp);
   const gone = await pp.$eval('.g-side', s => s.getBoundingClientRect().right);
   assert(gone <= 0, 'a tap beside it closes it');
   const topHit = await pp.evaluate(() => !!document.elementFromPoint(20, 20).closest('.g-top'));
@@ -833,10 +843,12 @@ serve.ANKI = ytpages.ANKI = str(tmp / 'anki')
 ytpages.INBOX = str(tmp / 'anki' / 'inbox')
 guidebuild.GUIDE = guide
 # a compile takes about a second here, less than the hub's quickest poll
-# (1.5 s): two seconds more, so the hub is seen listing it while it runs
+# (1.5 s): it waits for the suite's word (the file "go"), given once the hub
+# and the server's list have been seen with it (a minute, and it goes on)
 _command = guidebuild.command
 guidebuild.command = lambda guide=None: [sys.executable, '-c',
-    'import subprocess, sys, time; time.sleep(2); sys.exit(subprocess.call(sys.argv[1:]))'] + _command(guide)
+    'import os, subprocess, sys, time\nend = time.time() + 60\nwhile not os.path.exists(sys.argv[1]) and time.time() < end: time.sleep(.05)\n'
+    'sys.exit(subprocess.call(sys.argv[2:]))', str(tmp / 'go')] + _command(guide)
 sys.argv = ['serve.py', '--http', '--local', port]
 import os as _o, sys as _s; _s.path.insert(0, _o.path.join(_o.path.dirname(_o.path.abspath(serve.__file__)), 'tests', 'lib')); import stores; stores.point(__import__("pathlib").Path(str(tmp)))  # every store in the tree (tests/lib/stores.py)
 serve.main()
@@ -890,28 +902,25 @@ serve.main()
   const loaded = await sp.waitForFunction(() => !!window.ParsehActivity, null, {timeout: 10000}).then(() => true, () => false);
   assert(loaded, 'served by Parseh, the guide\'s front page loads the activity list (/lib/activity.js)');
   const listed = [];
-  let listening = true;
-  const listen = (async () => {
-    while (listening) {
-      try {
-        const j = await (await fetch(B + '/__activity')).json();
-        for (const e of j.running.concat(j.finished)) if (e.kind === 'compile') listed.push([e.label, e.page, e.finished ? 'finished' : 'running']);
-      } catch (_) { /* the server is busy */ }
-      await sleep(40);
-    }
-  })();
+  const listen = async finished => {
+    const j = await (await fetch(B + '/__activity')).json();
+    for (const e of j.running.concat(j.finished)) if (e.kind === 'compile') listed.push([e.label, e.page, e.finished ? 'finished' : 'running']);
+    return listed.some(x => x[2] === (finished ? 'finished' : 'running'));
+  };
   const pillAtClick = await sp.evaluate(() => {
     document.querySelector('[data-guide-compile] [data-compile]').click();
     const e = document.querySelector('#parseh-activity .pa-pill');
     return e && !e.closest('[hidden]') ? e.textContent.replace(/\s+/g, ' ').trim() : null;
   });
+  await soft(until(() => listen(false), 'the server to list the compile, running', {every: 40}));
+  await soft(until(() => hubTab.evaluate(() => window.__said.some(t => /Compiling the guide/.test(t))), 'the hub to list the compile, running'));
+  await Deno.writeTextFile(`${TREE}/go`, '');
   await sp.waitForFunction(() => document.querySelectorAll('#g-nav a').length > 3, null, {timeout: 60000});
+  await soft(until(() => listen(true), 'the server to list the compile, finished', {every: 40}));
   const hubSaid = await until(() => hubTab.evaluate(() =>
     window.__said.some(t => /^Done: Compiling the guide/.test(t)) && window.__said), 'the hub says it is done', {ms: 10000})
     .catch(() => hubTab.evaluate(() => window.__said));
   compiled = true;
-  listening = false;
-  await listen;
   assert(pillAtClick === 'Working: Compiling the guide', 'the guide\'s front page shows its compile on its pill at the click: ' + pillAtClick);
   assert(listed.some(x => x[0] === 'Compiling the guide' && x[1] === '/guide/' && x[2] === 'running') &&
          listed.some(x => x[2] === 'finished'),
@@ -1063,8 +1072,9 @@ serve.main()
     const v = await youtube(gp);
     assert(v.player && !v.card, 'and its YouTube player is kept: ' + JSON.stringify(v));
   }
+  const was = gp.url();
   await gp.click('a.g-prev');
-  await gp.waitForLoadState();
+  await gp.waitForURL(u => String(u) !== was);
   assert(/\/Parseh\//.test(gp.url()), 'and the way back stays under /Parseh/: ' + gp.url());
   assert(bad.length === 0, 'no address the pages ask for is missing: ' + bad.join('; '));
   {
@@ -1086,9 +1096,9 @@ serve.main()
     const asked = gp.waitForResponse(r => r.url() === H + '__status', {timeout: 5000}).catch(() => null);
     await gp.goto(url);
     const answer = await asked;
-    await sleep(150);
-    const got = await gp.evaluate(() => [!document.querySelector('.g-hub').hidden,
-      document.querySelector('[data-guide-compile]')?.hidden]);
+    if (answer) await answer.finished();
+    const got = await still(() => gp.evaluate(() => [!document.querySelector('.g-hub').hidden,
+      document.querySelector('[data-guide-compile]')?.hidden]), 'the bar, once the host has said it is not Parseh');
     assert(answer && answer.status() === 404 && !got[0] && got[1] !== false,
            `under /guide/ on a host that is not Parseh, ${url.slice(H.length) || 'the front page'} offers no way to a hub and no compile`);
   }
@@ -1135,8 +1145,7 @@ serve.main()
     for (const [what, url] of [['the front page', H], ['a page of the guide', H + 'site/books/index.html']]) {
       await bp.goto(url);
       await bp.evaluate(() => document.fonts.ready);
-      await sleep(150);
-      let st = await state();
+      let st = await still(state, `the bar on ${what}, ${tag}`);
       const here = `${what}, ${tag}`;
       assert(st.bars === 1 && Math.abs(st.bar.height - (phone ? 44 : 56)) < 1 && st.bar.top === 0,
              `${here}: one bar, ${phone ? 44 : 56}px high, at the very top: ` + JSON.stringify(st.bar));
@@ -1159,21 +1168,23 @@ serve.main()
       if (!phone) {
         assert(st.side.top >= st.top.bottom - 1 && st.side.bottom <= height + 1,
                `${here}: the contents column stands under the header and ends inside the window: ` + JSON.stringify(st.side));
+        await bp.mouse.move(width * .6, height / 2);   // over the text: over the contents the wheel is the contents' own
         await bp.mouse.wheel(0, 700);
-        await sleep(250);
-        st = await state();
+        await soft(until(async () => (await state()).bar.bottom <= 0, 'the bar scrolled away'));
+        st = await still(state, 'the page scrolled');
         assert(st.bar.bottom <= 0 && Math.abs(st.top.top) < 1 && st.seen === '0px' && Math.abs(st.side.top - 48) < 1 && Math.abs(st.side.bottom - height) < 2,
                `${here}: scrolled, the bar goes and the header sticks, the contents column fills the window: ` + JSON.stringify([st.bar.bottom, st.top.top, st.seen, st.side]));
         await bp.mouse.wheel(0, -2000);
-        await sleep(250);
+        await until(() => bp.evaluate(() => scrollY === 0), 'the page scrolled back to its top');
+        await frames(bp);
         await bp.click('[data-guide-side]');
         assert(await bp.$eval('.g-side', s => getComputedStyle(s).display) === 'none', `${here}: the ☰ button still puts the contents away`);
         await bp.click('[data-guide-side]');
       } else {
         assert(await bp.$eval('.g-side', s => s.getBoundingClientRect().right <= 0), `${here}: the contents drawer is out of the window`);
         await bp.click('[data-guide-side]');
-        await sleep(350);
-        st = await state();
+        await drawerIn(bp);
+        st = await still(state, 'the drawer open');
         const open = await bp.evaluate(() => {
           const btn = document.querySelector('[data-guide-side]').getBoundingClientRect();
           const hit = document.elementFromPoint(btn.left + btn.width / 2, btn.top + btn.height / 2);
@@ -1194,22 +1205,23 @@ serve.main()
       assert(found.shown && found.n > 0 && found.reachable, `${here}: the search finds pages, and the first is where a click reaches it: ` + JSON.stringify(found));
       if (phone) {
         await bp.keyboard.press('Escape');
-        await sleep(250);
+        await drawerOut(bp);
         assert(await bp.evaluate(() => !document.documentElement.classList.contains('g-drawer')), `${here}: Escape puts the drawer away`);
         // scrolled, the bar is gone and the drawer opens at the header again
         await bp.evaluate(() => scrollTo(0, 500));
-        await sleep(250);
+        await soft(until(async () => (await state()).seen === '0px', 'the bar scrolled away'));
         await bp.click('[data-guide-side]');
-        await sleep(350);
-        st = await state();
+        await drawerIn(bp);
+        st = await still(state, 'the drawer open');
         assert(st.bar.bottom <= 0 && Math.abs(st.top.top) < 1 && st.seen === '0px' && Math.abs(st.side.top - 48) < 1,
                `${here}: scrolled, the bar is gone and the drawer opens at the header: ` + JSON.stringify([st.bar.bottom, st.top.top, st.seen, st.side.top]));
         await bp.click('.g-backdrop', {position: {x: 370, y: 700}});
-        await sleep(250);
+        await until(async () => (await drawerAt(bp)).right <= 0, 'the drawer closed by a click beside it');
       }
       // the text is reached under the bar: the heading answers a point
       await bp.evaluate(() => scrollTo(0, 0));
-      await sleep(150);
+      await until(() => bp.evaluate(() => scrollY === 0), 'the page back at its top');
+      await frames(bp);
       const text = await bp.evaluate(() => { const h = document.querySelector('h1').getBoundingClientRect();
         const hit = document.elementFromPoint(h.left + h.width / 2, h.top + h.height / 2);
         return {top: h.top, hit: !!hit && !!hit.closest('main')}; });
