@@ -147,6 +147,12 @@ function watch(page, label) {
   page.on('console', m => { if (m.type() === 'error' && !KNOWN.some(k => k.test(m.text()))) errors.push(`${label}: console: ${m.text()}`); });
   page.on('response', r => { if (r.status() >= 400 && r.status() !== 404) errors.push(`${label}: ${r.status()} ${r.request().method()} ${r.url()}`); });
 }
+// the answers a part lost on purpose: the browser says each in its console, this many times on this page and no more
+function lostOnPurpose(label, n) {
+  const said = `${label}: console: Failed to load resource: net::ERR_CONNECTION_RESET`;
+  eq(errors.filter(e => e === said).length, n, label + ': the browser names what was lost on purpose, and only that');
+  for (let i = errors.length - 1; i >= 0; i--) if (errors[i] === said) errors.splice(i, 1);
+}
 async function shot(page, name) {
   if (!SHOTS) return;
   await Deno.mkdir(SHOTS, {recursive: true});
@@ -395,6 +401,7 @@ console.log('h) the offer goes, whatever happened to the page while the sentence
     await offerGone(page, how + ' how far the job is got no answer: the offer goes all the same');
     assert(asked > nth, how + ' how far it is got no answer, and was asked again: the offer is gone');
     await page.close();
+    lostOnPurpose('pair it-en, ' + how + ' lost', 1);
   }
   {
     // (the page is told a build of the pack runs, until the sheet is open; then that it is over: it draws itself again)
@@ -475,6 +482,7 @@ console.log('i) the page\'s other downloads are followed the same way');
     assert(true, name + ': one question lost on the way, and the offer goes once it is got');
   }
   await page.close();
+  lostOnPurpose('pair it-en, four downloads', 4);
 }
 
 console.log('g) a pack the real builder made: horno, whose only usable sentences nobody translated');

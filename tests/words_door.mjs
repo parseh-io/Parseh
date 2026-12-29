@@ -74,6 +74,12 @@ function watch(page, label) {
   // and which request it was, for an answer of 400 or more that is not a 404 (the console line names none)
   page.on('response', r => { if (r.status() >= 400 && r.status() !== 404) errors.push(`${label}: ${r.status()} ${r.request().method()} ${r.url()}`); });
 }
+// the answers a part lost on purpose: the browser says each in its console, this many times on this page and no more
+function lostOnPurpose(label, n) {
+  const said = `${label}: console: Failed to load resource: net::ERR_CONNECTION_RESET`;
+  eq(errors.filter(e => e === said).length, n, label + ': the browser names what was lost on purpose, and only that');
+  for (let i = errors.length - 1; i >= 0; i--) if (errors[i] === said) errors.splice(i, 1);
+}
 async function shot(page, name) {
   if (!SHOTS) return;
   await Deno.mkdir(SHOTS, {recursive: true});
@@ -1299,6 +1305,7 @@ else:
   assert(/dictionary was fetched again/.test(await page.locator('[data-status]').textContent()),
          'the card changed by itself: no offer, and the pack is behind the new dictionary');
   await page.close();
+  lostOnPurpose('it dictionary again', 1);
 }
 {
   // A THIN PAIR GETS ITS DICTIONARY FIRST: said, with the size on the button, before it is pressed
