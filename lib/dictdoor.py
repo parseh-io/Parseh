@@ -10,7 +10,7 @@ translator for the pair, a paired computer's through the jobs of lib/syncjobs.py
 unsure of some of it (lib/glossreview.py's surface "entry"; POST review/<state|prepare|open|take|remove|back>).
 
 KEPT.  A translation and a gloss, once made, are kept by entry and by a hash of the sentence: one JSON file an entry
-under STORE/<code>/, {"id", "headword", "translation": {"<to>": {hash: {...}}}, "gloss": {"<to>": {hash: {...}}}}.
+under STORE/<code>/, named by the entry's content and never by its row (_file), {"id", "headword", "translation": {"<to>": {hash: {...}}}, "gloss": {"<to>": {hash: {...}}}}.
 A revisit draws them at once and costs nothing.  (The pages lane's Texts shelf keeps a pasted text's glosses by
 sentence hash too: the two are to be one store, docs/dictionary.md "Glossing"; until then this is the door's own.)
 
@@ -834,20 +834,82 @@ def elsewhere(code, headword, eid, ss=None):
 
 # ---------------------------------------------------------------- what is kept
 
+def _kept_dir(code):
+    return os.path.join(STORE or os.path.join(_AT["root"], "dictionary"), code)
+
+
 def _file(code, eid):
+    """BY THE ENTRY'S CONTENT, NEVER BY ITS ROW (a0.8.8): a rebuilt dictionary numbers its rows anew, and what was kept
+    for casa vanished from its page (a0.8.7 named the file by the id)."""
     safe = re.sub(r"[^A-Za-z0-9._-]", "-", eid)
     if eid.startswith("online."):       # an online entry's id holds the word: two words never share a file
         safe = "%s-%s" % (safe[:60], hashlib.sha256(eid.encode("utf-8")).hexdigest()[:16])
-    return os.path.join(STORE or os.path.join(_AT["root"], "dictionary"), code, safe + ".json")
+    else:
+        e = any_entry(code, eid)
+        if e is not None:
+            said = json.dumps([e["headword"]] + [x["hash"] for x in _sentences(e, code)])
+            safe = "%s-%s" % (re.sub(r"[^A-Za-z0-9._-]", "-", eid.rpartition(":")[0]),
+                              hashlib.sha256(said.encode("utf-8")).hexdigest()[:16])
+    return os.path.join(_kept_dir(code), safe + ".json")
+
+
+def _load_kept(p):
+    try:
+        with open(p, encoding="utf-8") as f:
+            d = json.load(f)
+        return d if isinstance(d, dict) else None
+    except (OSError, ValueError):
+        return None
+
+
+_MISSED = {}            # a kept file looked for and not found -> its folder's time then: not looked for again until it changes
 
 
 def _read(code, eid):
+    p = _file(code, eid)
+    d = _load_kept(p)
+    if d is None and not eid.startswith("online."):
+        with _LOCK:
+            d = _found_again(code, eid, p)
+    return d or {}
+
+
+def _found_again(code, eid, p):
+    """What was kept for this entry under another name (its row's, a0.8.7; or its content's before one of its lines
+    changed): the file of the same dictionary and headword that holds most of its texts, by their hashes -> the kept
+    record under the entry's own name, or None.  A file all of whose texts are this entry's is moved; of one that holds
+    others too, this entry's are copied and the file stays.  A text the entry has not is never given."""
+    folder = os.path.dirname(p)
     try:
-        with open(_file(code, eid), encoding="utf-8") as f:
-            d = json.load(f)
-        return d if isinstance(d, dict) else {}
-    except (OSError, ValueError):
-        return {}
+        at = os.stat(folder).st_mtime_ns
+    except OSError:
+        return None
+    if _MISSED.get(p) == at:
+        return None
+    e = any_entry(code, eid)
+    src, best = eid.rpartition(":")[0], None
+    here = {x["hash"] for x in _sentences(e, code)} if e else set()
+    for n in sorted(os.listdir(folder)) if here else ():
+        old = _load_kept(os.path.join(folder, n)) if n.endswith(".json") else None
+        if not old or str(old.get("id") or "").rpartition(":")[0] != src or old.get("headword") != e["headword"]:
+            continue
+        mine, others = {}, 0
+        for kind in ("translation", "gloss"):
+            for to, box in (old.get(kind) or {}).items():
+                got = {h: v for h, v in box.items() if h in here}
+                others += len(box) - len(got)
+                if got:
+                    mine.setdefault(kind, {})[to] = got
+        many = sum(len(b) for k in mine.values() for b in k.values())
+        if many and (best is None or many > best[0]):
+            best = (many, others, n, dict(mine, id=eid, headword=e["headword"], lang=code))
+    if best is None:
+        _MISSED[p] = at
+        return None
+    _write(code, eid, best[3])
+    if not best[1]:
+        os.remove(os.path.join(folder, best[2]))
+    return best[3]
 
 
 def _write(code, eid, d):

@@ -132,6 +132,9 @@ class Refused(ValueError):
     """What cannot be done, in words worth showing."""
 
 
+WHOLE = "this dictionary's entries are given whole, with their credit: they are not reviewed"
+
+
 # ------------------------------------------------------------------------------------------- reading the text
 def _text_where(where):
     folder, _s, tid = str(where or "").partition("/")
@@ -144,27 +147,35 @@ def _entry_where(where):
     return code, gloss, eid
 
 
-def _entry_sentences(where):
-    """A dictionary entry's texts in its headword's language, as the sentence store holds them (lib/dictdoor.py: what
-    its Gloss with Parseh glossed) -> (code, gloss, [sentence, ...]).  A dictionary marked "derive": false is never reviewed."""
+def _entry_said(where):
+    """A dictionary entry as it is reviewed -> (code, gloss, its dictionary, its headword, [sentence, ...]): its texts in
+    its headword's language, as the sentence store holds them (lib/dictdoor.py: what its Gloss with Parseh glossed).  A
+    dictionary marked "derive": false is never reviewed."""
     import dictdoor
     import owndict
     code, gloss, eid = _entry_where(where)
+    if eid.startswith(SENT):            # a device's entry (sent_entry): its sentences, sent with the job
+        st = _load(os.path.join(STORE, _sent_name(eid), "state.json")) or {}
+        if not st.get("lent"):
+            raise Refused("no such entry")
+        return code, gloss, st.get("source") or "", st.get("word") or "", list(st["lent"])
     e = dictdoor.any_entry(code, eid) if code and gloss and eid else None
     if e is None:
-        lent = _read_state("entry", where).get("lent") if code and gloss and eid else None
-        if lent:                        # a device's entry (keep_lent): its sentences, sent with the job
-            return code, gloss, list(lent)
         raise Refused("no such entry")
-    src = e.get("source")
-    src = src.get("id") if isinstance(src, dict) else src
-    if src and owndict.whole_only(str(src)):
-        raise Refused("this dictionary's entries are given whole, with their credit: they are not reviewed")
+    src = eid.partition(":")[0]
+    if owndict.whole_only(src):
+        raise Refused(WHOLE)
     # the texts written in the headword's language (a bilingual dictionary's English definitions are not this
     # surface's: they are glossed, where a reader asks, as English)
     lang = dictdoor.base_code(code)
     out = [x for t in dictdoor._work(e, code, gloss) if t["lang"] == lang for x in dictdoor._parts(t["text"])]
-    return code, gloss, list(dict.fromkeys(out))
+    return code, gloss, src, e.get("headword") or "", list(dict.fromkeys(out))
+
+
+def _entry_sentences(where):
+    """-> (code, gloss, [sentence, ...]) of _entry_said."""
+    code, gloss, _src, _word, ss = _entry_said(where)
+    return code, gloss, ss
 
 
 def language(surface, where):
@@ -187,12 +198,77 @@ def entry_sentences(where):
     return _entry_sentences(where)[2]
 
 
-def keep_lent(where, sentences):
-    """The sentences of an entry that is on a device and not here (read there from an online dictionary), kept with
-    its review: the job brings them, as its gloss job did, so the answers can be checked when they are taken in."""
-    st = _read_state("entry", where)
-    st["lent"] = [s for s in sentences if isinstance(s, str) and s][:2000]
-    _write_state("entry", where, st)
+def entry_headword(where):
+    """An entry's word, for the job that sends its review: with its sentences, what tells the computer which entry it is."""
+    return _entry_said(where)[3]
+
+
+# WHICH ENTRY A REVIEW IS OF is said by its content -- its dictionary, its headword and its sentences -- and never by
+# its id: the id is a row of one dictionary file, and a rebuilt file numbers its rows anew (row 1 is casa in one build
+# and informatica in the next, or on another of the person's computers).  So its folder and its changes are filed under
+# a name made from the content (_entry_name), the same on every install.
+SENT = "sent."                              # "<code>/<gloss>/sent.<name>": an entry a job brought, whatever this copy has
+
+
+def _entry_name(code, gloss, src, word, sentences):
+    slug = re.sub(r"[^A-Za-z0-9_-]+", "-", word or "")[:40].strip("-") or "word"
+    return "entry-%s-%s" % (slug, hashlib.sha1(json.dumps([code, gloss, src, word or "", sentences]).encode("utf-8")).hexdigest()[:16])
+
+
+def _sent_name(eid):
+    name = eid[len(SENT):]
+    if not re.fullmatch(r"entry-[A-Za-z0-9_-]+", name):       # it comes with a job: never a path
+        raise Refused("no such entry")
+    return name
+
+
+def sent_entry(where, headword, sentences):
+    """The entry a job from another device is about, the one the SENDER showed, kept with its review (its sentences are
+    needed again when the answers are taken in) -> where it is reviewed here.  Where this computer has that very entry,
+    under any number, its page finds the same review, since both are filed by the content."""
+    import owndict
+    code, gloss, eid = _entry_where(where)
+    src = eid.partition(":")[0]
+    if owndict.whole_only(src):
+        raise Refused(WHOLE)
+    word = headword if isinstance(headword, str) else ""
+    ss = [s for s in sentences if isinstance(s, str) and s][:2000]
+    name = _entry_name(code, gloss, src, word, ss)
+    p = os.path.join(STORE, name, "state.json")
+    _write_json(p, dict(_load(p) or _new_state(), lent=ss, source=src, word=word))
+    return "%s/%s/%s%s" % (code, gloss, SENT, name)
+
+
+def _asked_of(st):
+    """The sentences (their names in the store) a review's state asks about or changed."""
+    return {str(x.get("addr") or "").split("#")[0] for x in
+            list((st.get("asked") or {}).values()) + list(st.get("applied") or ())}
+
+
+def _entry_home(where):
+    """The folder of an entry's review: the one named by its content; where that holds none, one asked about these very
+    sentences of this dictionary (the newest) -- a0.8.7 filed a review by the row, and an entry whose text changed in one
+    line has another name.  It is read where it is: an assistant may be writing in it.  A folder that asked about
+    anything else is another word's: never shown, and in nobody's way."""
+    import texts
+    code, gloss, src, word, ss = _entry_said(where)
+    eid = _entry_where(where)[2]
+    own = os.path.join(STORE, _sent_name(eid) if eid.startswith(SENT) else _entry_name(code, gloss, src, word, ss))
+    if _asked_of(_load(os.path.join(own, "state.json")) or {}) or not os.path.isdir(STORE):
+        return own
+    c = texts.code_of(code)
+    here = {texts.sentence_hash(c, gloss, s) for s in ss}
+    found = []
+    for n in os.listdir(STORE):
+        st = (_load(os.path.join(STORE, n, "state.json")) if n.startswith("entry-") else None) or {}
+        asked = _asked_of(st)
+        if not asked or not asked <= here:
+            continue
+        c_, g_, e_ = _entry_where(st.get("where"))
+        if (c_, g_, st.get("source") or e_.partition(":")[0]) == (code, gloss, src) and \
+                (not st.get("word") or not word or st["word"] == word):
+            found.append((st.get("made") or 0, n))
+    return os.path.join(STORE, max(found)[1]) if found else own
 
 
 def stored_records(surface, where):
@@ -816,14 +892,18 @@ def _dict_lines(code, gloss, variety, words, fa, L, seen=None, rid=""):
 
 # ------------------------------------------------------------------------------------------- the folder
 def name_of(surface, where):
-    """review/<this>: the surface and a short name, and a hash of where it is, so two never meet."""
+    """review/<this>: the surface and a short name, and a hash of where it is, so two never meet; an entry's, by its
+    content (_entry_name)."""
+    if surface == "entry":
+        eid = _entry_where(where)[2]
+        return _sent_name(eid) if eid.startswith(SENT) else _entry_name(*_entry_said(where))
     real = where if surface in STORED else os.path.realpath(where)
     base = re.sub(r"[^A-Za-z0-9_-]+", "-", os.path.basename(str(real).rstrip("/")))[:40].strip("-") or "text"
     return "%s-%s-%s" % (surface, base, hashlib.sha1(str(real).encode("utf-8")).hexdigest()[:6])
 
 
 def _home(surface, where):
-    return os.path.join(STORE, name_of(surface, where))
+    return _entry_home(where) if surface == "entry" else os.path.join(STORE, name_of(surface, where))
 
 
 def folder_of(surface, where):
@@ -834,19 +914,31 @@ def _state_path(surface, where):
     return os.path.join(_home(surface, where), "state.json")
 
 
-def _read_state(surface, where):
+def _load(p):
+    """A review's state file, or None where there is none that can be read."""
     try:
-        with open(_state_path(surface, where), encoding="utf-8") as f:
+        with open(p, encoding="utf-8") as f:
             st = json.load(f)
         if isinstance(st, dict) and st.get("v") == STATE_V:
             return st
     except (OSError, ValueError):
         pass
+    return None
+
+
+def _new_state():
     return {"v": STATE_V, "asked": {}, "applied": [], "taken": []}
 
 
+def _read_state(surface, where):
+    return _load(_state_path(surface, where)) or _new_state()
+
+
 def _write_state(surface, where, st):
-    p = _state_path(surface, where)
+    _write_json(_state_path(surface, where), st)
+
+
+def _write_json(p, st):
     os.makedirs(os.path.dirname(p), exist_ok=True)
     tmp = p + ".tmp"
     with open(tmp, "w", encoding="utf-8") as f:
@@ -994,6 +1086,8 @@ def prepare(surface, where, share=None, count=None, replace=False, part=None, le
               asked={l["id"]: {"addr": c["addr"], "key": c["unit"]["key"], "j": c["chunk"]["j"], "fa": c["chunk"]["fa"],
                                "now": dict(c["chunk"]["vals"]), "why": [k for k, _w in c["why"]]}
                      for l, c in zip(got["lines"], got["chunks"])})
+    if surface == "entry":
+        st.update(zip(("source", "word"), _entry_said(where)[2:4]))
     _write_state(surface, where, st)
     return {"ok": True, "folder": d, "chunks": len(got["lines"]), "glossed": got["glossed"],
             "doubtful": got["doubtful"], "tokens": got["tokens"], "part": part_said(surface, part),

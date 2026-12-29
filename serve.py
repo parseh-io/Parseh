@@ -8724,15 +8724,16 @@ class Handler(SimpleHTTPRequestHandler):
         older = body.get("older") is True
         unit = (syncjobs.book_unit(where) if surface == "book" else syncjobs.video_unit(where) if surface == "video"
                 else "text:%s" % where if surface == "text" else None)
-        key = unit or where
         try:
+            # an entry's jobs are found again by its content, never by its row, which another build gives another word
+            key = unit or (glossreview.name_of("entry", where) if surface == "entry" else where)
             code, gloss, variety = glossreview.language(surface, where)
             if what == "state":
                 st = {"ok": True, "device": True, "say": Handler.REVIEW_ON_A_COMPUTER, "applied": [],
                       "part": glossreview.part_said(surface, part),
                       **glossreview.offer(surface, where, share, count, part, level, older),
                       **glossreview.line_said(surface, where, part=part)}
-                who = syncjobs.who_can("review", {}) if syncjobs.switches()["send"] else []
+                who = syncjobs.who_can("review", {"surface": surface}) if syncjobs.switches()["send"] else []
                 every = {p["id"] for p in (syncjobs.who_can("review", {"level": "all"}) if who else ()) if p.get("can")}
                 st["sends"] = [dict({"id": p["id"], "name": p["name"]}, **({} if p["id"] in every else {"doubted": True}))
                                for p in who if p.get("can") and at in (None, p["id"])]      # "doubted": an older Parseh, the lowest level alone
@@ -8741,20 +8742,30 @@ class Handler(SimpleHTTPRequestHandler):
                         (p["name"] for p in who if p["id"] == at), "the computer chosen")
                 if not st["sends"]:
                     st["nobody"] = syncjobs.why_nobody("%s cannot prepare a review: Parseh there is an older version.", who)
+                sents = glossreview.entry_sentences(where) if surface == "entry" else None
+
+                def by_row(a, do):
+                    # an entry's job asked under a0.8.7 is filed by the row and names no word: it is this entry's when
+                    # it brought these very sentences of this dictionary (one still waiting was lost from the page)
+                    return bool(sents) and a.get("surface") == "entry" and "headword" not in a and a.get("do") == do \
+                        and a.get("sentences") == sents \
+                        and str(a.get("where")).rpartition(":")[0] == str(where).rpartition(":")[0]
                 for k in ("prepare", "take"):
-                    st[k + "_job"] = syncjobs.latest_asked("review", key=key, do=k)
+                    st[k + "_job"] = syncjobs.latest_asked("review", also=lambda a, do=k: by_row(a, do), key=key, do=k)
                 return self.send_json(st)
             if what in ("prepare", "take"):
                 args = {"surface": surface, "key": key, "do": what, "code": code, "gloss": gloss, "variety": variety}
                 if surface == "entry":
-                    args.update(where=where, sentences=glossreview.entry_sentences(where))
+                    args.update(where=where, sentences=glossreview.entry_sentences(where),
+                                headword=glossreview.entry_headword(where))
                 if surface in glossreview.STORED and what == "prepare":
                     args.update(records=glossreview.stored_records(surface, where))
                 if what == "prepare":
                     args.update(share=share, count=count, part=part, level=glossreview.level_of(level), older=older)
                 names = {"book": "the book", "video": "the video", "text": "the text", "entry": "the entry"}
                 title = ("Prepare the review of %s %s" if what == "prepare" else "Take in the review of %s %s") % (
-                    names[surface], os.path.basename(str(where).rstrip("/")).split(":")[-1])
+                    names[surface], "\u201c%s\u201d" % args["headword"] if args.get("headword") else
+                    os.path.basename(str(where).rstrip("/")).split(":")[-1])
                 return self._lend("review", args, Handler.REVIEW_ON_A_COMPUTER, title, unit, body)
         except glossreview.Refused as e:
             return self.send_json({"ok": False, "error": str(e)}, 409)
