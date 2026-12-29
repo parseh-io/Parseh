@@ -912,6 +912,33 @@ console.log('j) reading and transliteration, keep on form 1, added first, typed 
     });
     assert(m.end <= m.bar && m.res >= 0, 'phone: the verdict and the line under it end above the answer bar: ' + JSON.stringify(m));
     await page.close();
+    // A LINE THAT COMES LATE (a0.8.8): what translator reads the sentence is asked at Check and its line comes above the
+    // verdict; after the scroll it left the verdict under the bar, on a slow phone or from a slow server.  Its answer
+    // held here until the page has scrolled and stands: the verdict is brought back above the bar -- and where the
+    // person has touched the page meanwhile, the page stays where they put it
+    for (const touched of [false, true]) {
+      page = await studyFirst(ctx, '/words/it-en/study', 'the late line' + (touched ? ', touched' : ''));
+      let letGo;
+      const held = new Promise(go => { letGo = go; });
+      await page.route('**/mt/api/which*', async route => { await held; await route.continue(); });
+      await page.locator('#study-stage .ex-typed-input').fill('qqq');
+      await page.locator('#btn-check').tap();
+      await verdict(page, /^Not quite\./);
+      const where = () => page.evaluate(() => {
+        const last = document.querySelector('[data-wd-self-rate]'), live = document.querySelector('#study-stage [data-wd-live]');
+        return {bar: Math.round(document.querySelector('.dk-answerbar').getBoundingClientRect().top), end: Math.round(last.getBoundingClientRect().bottom),
+                y: Math.round(scrollY), late: live ? Math.round(live.getBoundingClientRect().height) : 0};
+      });
+      const first = await still(where, 'the page scrolled to the verdict, the late line not yet there', {quiet: 300});
+      assert(first.late === 0 && first.y > 0 && first.end <= first.bar, 'phone: the verdict is above the bar, and the late line is not there yet: ' + JSON.stringify(first));
+      if (touched) await page.locator('#study-result').tap();
+      letGo();
+      await until(async () => (await where()).late > 0, 'the late line above the verdict', {ms: 10000});
+      const then = await still(where, 'the page after the late line', {quiet: 300});
+      if (touched) eq(then.y, first.y, 'phone: a page the person has touched is not scrolled for a late line: ' + JSON.stringify(then));
+      else assert(then.end <= then.bar, 'phone: a line that comes late above the verdict leaves it above the bar: ' + JSON.stringify(then));
+      await page.close();
+    }
     await ctx.close();
     // the miss left cane due again: put back what it was, the checks below draw their own words
     if (was === null) await Deno.remove(sched('it-en', 'cane')).catch(() => {});
