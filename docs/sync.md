@@ -1464,11 +1464,10 @@ of Parseh's own asks between two steps (`stopping.check`: an estimate, the sound
 - **Kept:** the glosses already made; and once a narration's new times are in the book, its reader is made with them.
 - **Left to finish, a few seconds each:** one sentence translated, *What Parseh chose*, a review prepared or taken in.
 - **Parseh itself stopped** in the middle (the page's Stop, SIGTERM, Ctrl-C, the terminal's window closed):
-  `stopping.end_all()` ends every such group and puts back what was being written over. **A build pressed on this
-  computer's own page** is started the same way, under `stopping.ours()`: no cancel of a job ends it, Parseh's own end
-  does; so are Parseh's other tools and programs (`stopping.run_ours`: an alignment, a document's PDF, the guide,
-  ffmpeg, an install). With neither round it `stopping.run` is `subprocess.run`. What is meant to outlive Parseh, the
-  updater's helper and a program opened for the person, is not started through it.
+  `stopping.end_all()` ends every such group and puts back what was being written over. A build pressed on this
+  computer's own page, of a book or of a document, goes the same way under `stopping.ours()`: no cancel of a job ends
+  it, Parseh's own end does, and the last whole PDF stays. Every other program of Parseh's is ended by
+  `lib/ownprograms.py`, asked first. With neither `job` nor `ours` round it `stopping.run` is `subprocess.run`.
 
 ### The doors the pages use
 

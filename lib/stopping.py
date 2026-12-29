@@ -1,20 +1,20 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 """WHAT PARSEH STARTED ENDS WHEN IT SHOULD (a0.8.8; docs/sync.md "A job cancelled while it runs"): the work of a job with
-its cancel, whatever kind it is, and every program with Parseh.
+its cancel, whatever kind it is; and a build whose last whole PDF is to stay when Parseh is stopped.
 
 A job lent by a paired computer (lib/syncjobs.py) runs here on a thread.  When its asker cancels it, or takes it back,
-what it is doing has to end: a book build, a drawing, an alignment, an estimate went on to the end before.  And a build
-pressed on a page here went on after Parseh itself was stopped.  One mechanism for both: the thread that works says how
-it learns of the cancel, or that it is nobody's job, and starts its programs through this module.
+what it is doing has to end: a book build, a drawing, an alignment, an estimate went on to the end before.  The thread
+that works says how it learns of the cancel, and starts its programs through this module.  A build pressed on a page here
+is nobody's job, and goes through it for what it writes over: when Parseh is stopped in the middle, the last whole PDF is
+put back.  EVERY OTHER PROGRAM OF PARSEH'S is ended at its stop by lib/ownprograms.py, which asks first.
 
     with stopping.job(stopped):       stopped() -> True once it is to stop.  This thread, and no other
     with stopping.ours():             nobody's job: no cancel ends it, Parseh's own end does
         stopping.run(cmd, ...)        subprocess.run, its program ended within LOOK seconds of the cancel -> Stopped
         with stopping.started(cmd, ...) as p:   the same for a Popen whose output is read as it comes
         stopping.check()              in work of this process, between two steps -> Stopped
-        with stopping.whole(paths):   a stop in the middle puts these files and folders back as they were
+        with stopping.whole(paths, again):   a stop in the middle puts these files and folders back as they were
         pool.submit(stopping.here(fn), ...)     fn on another thread, under this thread's job
-    stopping.run_ours(cmd, ...)       stopping.run under ours(), whatever is round it
     stopping.ending(proc, kill)       a program somebody else starts and knows how to end (lib/latexdraw.py)
     stopping.end_all()                Parseh is stopping: every program started here that still runs is ended, and what
                                       was in the middle of being written over is put back whole
@@ -204,13 +204,6 @@ def run(cmd, **kw):
     return done
 
 
-def run_ours(cmd, **kw):
-    """A tool or a program Parseh runs for itself: subprocess.run, and ended if Parseh is stopped meanwhile.  In a
-    job's thread too: a reader made again after the glosses are kept is not for the cancel to end."""
-    with ours():
-        return run(cmd, **kw)
-
-
 def _remove(path):
     if os.path.isdir(path) and not os.path.islink(path):
         shutil.rmtree(path, ignore_errors=True)
@@ -227,18 +220,24 @@ def _copy(src, dst):
 
 
 class _Aside:
-    """Files and folders as they were, in a folder of their own, until the work that writes over them is over."""
+    """Files and folders as they were, until the work that writes over them is over: copied to a folder of their own,
+    or (`again`) only renamed where they are."""
 
-    def __init__(self, paths):
+    def __init__(self, paths, again=()):
         self.paths = [os.path.abspath(str(p)) for p in paths]
+        self.again = [os.path.abspath(str(p)) for p in again]
         self.dir = tempfile.mkdtemp(prefix="parseh-job-")
         self.over = self.put = False
         try:
             for n, p in enumerate(self.paths):
                 if os.path.exists(p):
                     _copy(p, os.path.join(self.dir, str(n)))
+            for p in self.again:
+                _remove(self._beside(p))        # of a Parseh killed outright in the middle
+                if os.path.exists(p):
+                    os.rename(p, self._beside(p))
         except BaseException:
-            shutil.rmtree(self.dir, ignore_errors=True)
+            self.end(True)
             raise
 
     def end(self, back):
@@ -251,7 +250,17 @@ class _Aside:
                 self.put = True
                 for n, p in enumerate(self.paths):
                     self._put(os.path.join(self.dir, str(n)), p)
+                for p in self.again:
+                    _remove(p)
+                    with contextlib.suppress(OSError):
+                        os.rename(self._beside(p), p)
+            for p in self.again:
+                _remove(self._beside(p))
             shutil.rmtree(self.dir, ignore_errors=True)
+
+    @staticmethod
+    def _beside(p):
+        return os.path.join(os.path.dirname(p), ".%s.kept" % os.path.basename(p))
 
     @staticmethod
     def _put(kept, p):
@@ -269,15 +278,16 @@ class _Aside:
 
 
 @contextlib.contextmanager
-def whole(paths):
+def whole(paths, again=()):
     """What is written over here is whole after a stop too: these files and folders are kept aside meanwhile, and put
     back when the job was cancelled, or Parseh stopped, in the middle; one that was not there is not there after.  A PDF
-    half written over the last good one would be all a person has.  Nothing at all where neither job() nor ours() is
-    round it."""
+    half written over the last good one would be all a person has.  `again`: folders the work makes again from nothing,
+    moved aside and not copied (a document's pictures may be hundreds of MB): they are not there meanwhile.  Nothing at
+    all where neither job() nor ours() is round it."""
     if getattr(_HERE, "stopped", None) is None:
         yield
         return
-    aside = _Aside(paths)
+    aside = _Aside(paths, again)
     with _LOCK:
         _KEPT.append(aside)
     try:

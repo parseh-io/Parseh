@@ -40,9 +40,6 @@ import time
 
 LIB = os.path.dirname(os.path.realpath(__file__))
 ROOT = os.path.realpath(os.path.join(LIB, ".."))
-if LIB not in sys.path:
-    sys.path.insert(0, LIB)
-import stopping     # noqa: E402  a compile ends with Parseh
 GUIDE = os.path.join(ROOT, "html-guide")
 KEEP = 200                       # lines of a compile's output a job keeps
 SERVED = ("assets", "site")      # besides index.html, what /guide/ may answer
@@ -164,14 +161,13 @@ def _run(cmd, runner):
                 say(line)
             code = r.returncode
         else:
-            with stopping.ours(), \
-                 stopping.started(cmd, cwd=ROOT, stdin=subprocess.DEVNULL,
-                                  stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
-                                  text=True, encoding="utf-8", errors="replace", bufsize=1,
-                                  env=dict(os.environ, PYTHONUNBUFFERED="1")) as p:      # ended with Parseh (a0.8.8)
-                for line in p.stdout:
-                    say(line)
-                code = p.wait()
+            p = subprocess.Popen(cmd, cwd=ROOT, stdin=subprocess.DEVNULL,
+                                 stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
+                                 text=True, encoding="utf-8", errors="replace", bufsize=1,
+                                 env=dict(os.environ, PYTHONUNBUFFERED="1"))
+            for line in p.stdout:
+                say(line)
+            code = p.wait()
     except Exception as e:                   # no Python to run, no build.py
         say("the compile could not run: %s" % e)
         code = 127
