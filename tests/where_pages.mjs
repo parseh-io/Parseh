@@ -38,12 +38,12 @@ async function py(...args) {
 }
 // (a sentence takes the stand-in 0.15 s; the two of a dictionary entry 0.6, long enough to be seen under way)
 const PART = Deno.env.get('WHERE_PART') || '';
-async function start(name, fake, shelf) {
+async function start(name, {env, ...fake}, shelf) {
   const srv = await startServer({harness: 'tests/sync_harness.py', args: ['serve', '{tree}', '{port}'],
     build: async tree => { await py('tests/dictdoor_harness.py', 'fixture', tree + '/dict');
       if (shelf) await shelf(tree);
       Deno.mkdirSync(tree + '/root', {recursive: true}); try { Deno.symlinkSync(Deno.cwd() + '/lib', tree + '/root/lib'); } catch (_) { /* there */ } },
-    env: {SYNC_JOBS_FAKE: JSON.stringify({...FAKE, ...(shelf ? {} : {gloss: 0.6}), ...fake}), PARSEH_PARENT_PID: String(Deno.pid)}});
+    env: {SYNC_JOBS_FAKE: JSON.stringify({...FAKE, ...(shelf ? {} : {gloss: 0.6}), ...fake}), PARSEH_PARENT_PID: String(Deno.pid), ...env}});
   const inst = {name, srv, tree: srv.tree, base: `http://localhost:${srv.port}`};
   await seen(async () => { const r = await post(inst, '/settings/api/devices/state'); return r.status === 200 && r.j.this.key; },
               name + ' to answer with its key', {ms: 90000, every: 300});
@@ -93,7 +93,7 @@ async function pair(shelf) {
   page.setDefaultTimeout(12000 * SLOW);
   page.on('pageerror', e => errors.push(String(e)));
   page.on('requestfailed', r => { if (!/ERR_ABORTED/.test((r.failure() || {}).errorText || '')) errors.push('failed ' + r.url()); });      // aborted: a view replaced while it came
-  page.on('response', r => { if (r.status() >= 400 && r.status() !== 409 && !/(timings|waveform)\.json$/.test(r.url())) errors.push(r.status() + ' ' + r.url()); });
+  page.on('response', r => { if (r.status() >= 400 && r.status() !== 409 && !/(timings|waveform|mt\/synonyms\.en)\.json$/.test(r.url())) errors.push(r.status() + ' ' + r.url()); });
 }
 
 async function dictionaryPart() {
@@ -184,6 +184,50 @@ async function dictionaryPart() {
         (await where.locator('a').getAttribute('href')) === '/settings/devices/#jobs', 'and that the Linux box could, with the switch: ' + off);
   await shoot(page, 'dictionary-off');
   switches(mac, {send: true});
+}
+
+/* "Translations run on" (a0.8.8): the Dictionary's Translate beside a paired computer that has a translator for the pair.
+   The translators are real ones to the server, made up (tests/fixtures/translators): it-en, which no set-up has */
+const TRANSLATORS = Deno.cwd() + '/tests/fixtures/translators/', LINE = 'THE FIXED LINE OF THE MADE-UP TRANSLATOR';
+const translators = (one, two) => async () => {
+  extra = {fake: {env: {PARSEH_TRANSLATORS: TRANSLATORS + one}}, boxFake: {env: {PARSEH_TRANSLATORS: TRANSLATORS + two}}};
+  await pair();
+  extra = null;
+};
+const option = name => page.locator('[data-dd-where-tr] option', {hasText: name});
+// (an option's own word: Playwright's isDisabled answers for the select round it)
+const shut = o => o.evaluate(x => x.disabled);
+const translated = async () => flat(await page.locator('main').innerText()).split(LINE).length - 1;
+async function translateOpen(q) {
+  await page.goto(`${mac.base}/dictionary/it/e/${encodeURIComponent(await entry('it', q))}`);
+  await page.waitForSelector('[data-dd-where] input[type=radio]');            // the gloss's own choice, which asks the same way
+  await seen(async () => await option('Linux box').count() === 1, 'Translate offers the Linux box: "Translations run on"',
+             {ms: 8000, show: async () => 'the place says "' + flat(await page.locator('[data-dd-where-tr]').innerText()) + '"'});
+  check(/^Translations run on/.test(flat(await page.locator('[data-dd-where-tr]').innerText())) && !await shut(option('Linux box')), 'by name, and it can be chosen');
+}
+async function translateAwayPart() {
+  /* the Linux box has a translator, this computer none */
+  await translateOpen('casa');
+  eq(await page.locator('[data-dd-where-tr] select').inputValue() === await option('Linux box').getAttribute('value'), true, 'none here: it starts on the Linux box');
+  const mine = option('this computer');
+  check(await shut(mine) && /Mac has no translator for Italian into English/.test(await mine.getAttribute('title')), 'this computer cannot, and why: ' + await mine.getAttribute('title'));
+  await shoot(page, 'translate-away');
+  await page.locator('[data-dd-translate]').click();
+  await seen(async () => await translated() >= 2, 'translated on the Linux box, and the lines are here', {ms: 40000});
+  const other = await post(mac, '/__jobs/where', {kind: 'translate', args: {from: 'it', to: 'hi'}});
+  check(other.j.computers.length === 1 && other.j.computers[0].can === false && /Linux box has no translator for Italian into Hindi/.test(other.j.computers[0].why),
+        'a pair it has no translator for: it is not offered, and why: ' + JSON.stringify(other.j.computers));
+}
+async function translateBothPart() {
+  /* both have one: this computer the start, the Linux box to choose */
+  await translateOpen('casa');
+  eq(await page.locator('[data-dd-where-tr] select').inputValue(), 'here', 'a translator here too: it starts on this computer');
+  await page.locator('[data-dd-where-tr] select').selectOption({label: 'Linux box'});
+  await shoot(page, 'translate-both');
+  const sent = page.waitForRequest(r => /\/dictionary\/api\/send$/.test(r.url()));
+  await page.locator('[data-dd-translate]').click();
+  eq(JSON.parse((await sent).postData()).kind, 'translate', 'the Linux box chosen: the passages are sent to it');
+  await seen(async () => await translated() >= 2, 'and the lines are here', {ms: 40000});
 }
 
 async function shelfOf(tree) {
@@ -643,6 +687,7 @@ async function latePart() {
 
 const PARTS_OF = {late: [pair, latePart], narration: [narrationPair, narrationPart], forms: [formsPair, formsPart],
                   builds: [othersPair, buildsPart], estimate: [othersPair, estimatePart], studio: [othersPair, studioPart], reading: [othersPair, readingPart],
+                  translate: [translators('pageline.py', 'fixedline.py'), translateAwayPart], translateboth: [translators('fixedline.py', 'fixedline.py'), translateBothPart],
                   dictionary: [pair, dictionaryPart], reader: [shelfPair, readerPart], player: [shelfPair, playerPart],
                   texts: [shelfPair, textsPart], add: [shelfPair, addPart]};
 async function stop() {
