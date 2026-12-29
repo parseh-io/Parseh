@@ -108,9 +108,11 @@ release updated to this one (step 5).
 - **Free memory, and a temporary folder on the main disk.** Both runners put the tests' files in memory (`/dev/shm`),
   in a folder of the run's own that is removed at its end, and refuse to start (exit 2, the numbers said) when the
   computer has less free than the run needs: about 1.5 GB for Python at eight jobs, 6 GB for the browser at eight
-  slots. On a computer with no `/dev/shm` they use the disk and say so in a line; `--files disk` asks for it. Logs and
-  records stay on the disk. `TMPDIR` is still set, for what is run outside the runners and for the timing tier,
-  whose numbers are a disk's: a folder of the main disk, never `/tmp` where that is a small memory disk.
+  slots. On a computer with no `/dev/shm` they use the disk and say so in a line; `--files disk` asks for it. The
+  browser suites' own files follow the run's, however long `TMPDIR` is: on the disk they are in `~/.cache/pb`, for
+  `TMPDIR` is too long there for a browser's socket, and the first line says so. Logs and records stay on the disk.
+  `TMPDIR` is still set, for what is run outside the runners and for the timing tier, whose numbers are a disk's: a
+  folder of the main disk, never `/tmp` where that is a small memory disk.
 
   ```bash
   mkdir -p ~/.cache/parseh-tests-tmp && export TMPDIR=~/.cache/parseh-tests-tmp

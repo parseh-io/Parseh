@@ -27,7 +27,8 @@ Optional, checked when present (the browser runner's, agreed 2026-12-23): top le
 "guard" ("checkoutguard.py" | "git-status"); per item "old_skip" (bool: exit 0 with a SKIP line, counted as skip),
 "tmp_left" (count of entries left in its TMPDIR); per left_out entry "why" (str); top level "parts"
 ({part: {"from", "at", "sha256"}}: the copies the installed tests ran on); top level "memory" ({"files": "memory" |
-"disk", "folder", "peak"}: where the run's files were and the most they took, in bytes).  A number's bound may be null.
+"disk", "folder", "peak"[, "short"]}: where the run's files were, "memory" when all of them, the most they took, in
+bytes, and where the suites' own were when that is another folder).  A number's bound may be null.
 Top level "against" ({"record", "commit", "new", "before", "mended", "less"}: `--against`, below).
 An item's `checkout` is the guard's lines for that item alone, when items ran one at a time (else null).
 The run's exit code is `exit_code(record)`: 1 when anything is red or the checkout moved, 77 when any check was
@@ -153,6 +154,8 @@ def problems(rec):
             _need(said, "memory.", mem, "files", choices=("memory", "disk"))
             _need(said, "memory.", mem, "folder", str)
             _need(said, "memory.", mem, "peak", int)
+            if "short" in mem:      # the suites' own folder, where it is another
+                _need(said, "memory.", mem, "short", str)
     if "against" in rec:        # the run read beside an earlier one's record
         ag = _need(said, "", rec, "against", dict)
         if isinstance(ag, dict):

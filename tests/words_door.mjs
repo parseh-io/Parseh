@@ -556,7 +556,7 @@ console.log('j) reading and transliteration, keep on form 1, added first, typed 
 {
   // A word made mature in the tree, with `k` answers behind it: the exercise's draw is seeded by the word, the
   // day and the answers, so the suite asks the door (the real next()) which k gives the form it drives.  The day in
-  // that seed is fixed by tests/words_harness.py (SEED_DAY): the same k is found whatever day the suite runs.
+  // that seed is fixed by tests/lib/drawday.py: the same k is found whatever day the suite runs.
   const old = '2026-01-10T09:00:00+00:00';
   const mature = (head, k) => JSON.stringify({head, trans: '', level: 1, rank: 40, introduced: old,
     state: {state: 'review', due: '2026-01-11T09:00:00+00:00', step: 0, interval: 40, ease: 2.5, reps: 6, lapses: 0, last_review: old},
