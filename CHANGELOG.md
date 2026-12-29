@@ -21,6 +21,7 @@
 - Books and videos: a glossing just started stays on the page, though an answer of before the press comes after it
 - How common each meaning is: Stop always ends the count; now and then it stayed at "Stopping" until Parseh was restarted
 - How common each meaning is: a finished count leaves no working files behind (209 MB for Persian); Count again removes the old ones
+- The sentence model: Go on pressed right after Stop goes on; it could fail with "No such file or directory" while PyTorch was being installed
 
 ## [a0.8.7] - 2026-12-27
 ### Added

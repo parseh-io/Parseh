@@ -383,13 +383,15 @@ def _work(told=None):
     try:
         build(say=lambda s, done=None, total=None: (_note(now=s, **({} if done is None else {"done": done, "total": total})),
                                                     told and told(s, done, total)))
-        _note(state="done", now="")
+        end = {"state": "done"}
     except download.Cancelled:
-        _note(state="stopped", now="")
+        end = {"state": "stopped"}
     except (ModelError, OSError, subprocess.SubprocessError, ValueError) as e:
-        _note(state="failed", now="", error=_in_words(e))
+        end = {"state": "failed", "error": _in_words(e)}
     finally:
         shutil.rmtree(tmp_dir(), ignore_errors=True)
+    # said only now (a0.8.8): once it is, Go on may begin, and the folder put away after it was the new install's
+    _note(now="", **end)
 
 
 def _in_words(e):

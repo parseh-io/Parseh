@@ -273,6 +273,67 @@ class Install(unittest.TestCase):
         self.assertEqual(sentmodel.status(), {"installed": False, "pin": None})
 
 
+class GoOnAtOnce(unittest.TestCase):
+    """Go on pressed the moment the page says "stopped" (a0.8.8).  The install said it before it had put its temporary
+    folder away, and the folder that went was then the next install's: pip stopped with "no such file"."""
+
+    def test_the_folder_of_the_stopped_one_is_gone_before_it_says_stopped(self):
+        import tasks
+        tmp = tempfile.mkdtemp(prefix="parseh-sentmodel-test-")
+        self.addCleanup(shutil.rmtree, tmp, ignore_errors=True)
+        server = sentmodelfake.Server({})
+        self.addCleanup(server.close)
+        self.addCleanup(sentmodelfake.use(server, os.path.join(tmp, "sentmodel")))
+        self.addCleanup(getsentmodel.stop_all)
+        for patch in (mock.patch.object(tasks, "STORE", os.path.join(tmp, "tasks")),
+                      mock.patch.object(getsentmodel, "_JOB", {"state": "idle"})):
+            patch.start()
+            self.addCleanup(patch.stop)
+        run, rmtree, first = getsentmodel._run, shutil.rmtree, []
+        going, go, installing, gone = (threading.Event() for _ in range(4))
+        self.addCleanup(go.set)
+
+        def pip(*a):
+            if not first:                   # Stop, pressed while PyTorch is being installed
+                first.append(threading.current_thread())
+                getsentmodel.stop()
+            elif threading.current_thread() is not first[0]:
+                installing.set()
+                self.assertTrue(gone.wait(60))
+            return run(*a)
+
+        def away(path, *a, **kw):
+            mine = path == getsentmodel.tmp_dir() and first and threading.current_thread() is first[0]
+            if mine:
+                going.set()
+                go.wait(60)
+            rmtree(path, *a, **kw)
+            if mine:
+                gone.set()
+
+        def ended():
+            end = time.time() + 120
+            while time.time() < end and getsentmodel.running():
+                time.sleep(0.02)
+            return getsentmodel.job()
+
+        with mock.patch.object(getsentmodel, "_run", pip), mock.patch.object(shutil, "rmtree", away):
+            getsentmodel.start()
+            self.assertTrue(going.wait(60), getsentmodel.job())
+            early = not getsentmodel.running()      # the folder is still there: is it said to be over already?
+            if early:                               # then a person can go on, and the new install is under way as it goes
+                getsentmodel.start()
+                self.assertTrue(installing.wait(60), getsentmodel.job())
+            go.set()
+            if not early:
+                self.assertEqual(ended()["state"], "stopped")
+                getsentmodel.start()
+            job = ended()
+        self.assertEqual((job["state"], job["error"]), ("done", ""))
+        self.assertTrue(getsentmodel.installed())
+        self.assertFalse(early, "stopped was said with its folder still to go")
+
+
 class Refusals(unittest.TestCase):
     def test_another_python_is_told_what_to_do(self):
         with mock.patch.object(sys, "version_info", (3, 11, 0)):
