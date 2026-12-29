@@ -245,6 +245,8 @@ def serve_it(tmp, port):
     import sqlite3
     import corpus
     ready = str(Path(tmp) / "corpus-got-again.db")
+    if os.path.exists(ready):                           # a server started again over the same tree
+        os.unlink(ready)
     c = sqlite3.connect(ready)
     c.execute("PRAGMA synchronous=OFF")                 # (thrown away at the end)
     c.executescript(corpus.SCHEMA)
