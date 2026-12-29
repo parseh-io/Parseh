@@ -88,10 +88,16 @@ class Base(unittest.TestCase):
         return TID
 
     def until(self, tid, state, limit=20):
+        """Its record once it is `state`.  An end is in memory a moment before it is on the disk: an ended task is
+        waited for until its thread is over, so that both say it."""
         end = time.time() + limit
         while time.time() < end:
             t = tasks.get(tid)
             if t and t["state"] == state:
+                th = tasks._TASKS.get(tid, {}).get("_thread")
+                if state not in tasks.LIVE and th is not None:
+                    th.join(limit)
+                    self.assertFalse(th.is_alive(), "%s says %s and its thread goes on" % (tid, state))
                 return t
             time.sleep(0.02)
         self.fail("%s never became %s: %s" % (tid, state, tasks.get(tid)))
@@ -393,11 +399,14 @@ class APressIsFinalOrNot(Base):
             for kind in sorted(FINAL | GOES_ON):
                 for ask in (tasks.stop, tasks.cancel):
                     with self.subTest(kind=kind, ask=ask.__name__):
-                        hold = self.hold()
+                        hold, begun = self.hold(), threading.Event()
                         tasks._RESUMERS[kind] = lambda t: {}
-                        tid = tasks.start("fetch", "Fetching", lambda t: hold.wait(60) and {}, act=None,
-                                          resume={"kind": kind})
-                        self.until(tid, "running")
+
+                        def work(t, hold=hold, begun=begun):
+                            begun.set()                 # its record is written: nothing writes while it is copied
+                            return hold.wait(60) and {}
+                        tid = tasks.start("fetch", "Fetching", work, act=None, resume={"kind": kind})
+                        self.assertTrue(begun.wait(20))
                         ask(tid)
                         killed = self.tmp / "killed" / tid
                         shutil.copytree(self.dir, killed)
