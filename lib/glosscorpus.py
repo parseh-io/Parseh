@@ -58,6 +58,7 @@ aligned sentences), `equivalent` (text, count, share of the aligned sentences, n
 `example` (pair references, "p:<pair id>" or "x:<xpair id>").
 """
 import collections
+import contextlib
 import json
 import math
 import multiprocessing
@@ -538,8 +539,13 @@ def _gx(gloss):
     return g
 
 
-def _worker_init(env):
+_ENDING = None                  # in a worker process: set once the count wants no more from it (_working)
+
+
+def _worker_init(env, ending):
     """A worker process sees the dictionaries the caller sees (a test's, an evaluation's)."""
+    global _ENDING
+    _ENDING = ending
     import lookup
     if env.get("DICT_DIR"):
         lookup.DICT_DIR = env["DICT_DIR"]
@@ -550,6 +556,8 @@ def _read_rows(args):
     gx = _gx(gloss)
     out = []
     for ref, src, dst in rows:
+        if _ENDING is not None and _ENDING.value:
+            break
         try:
             f = units_of(code, src)
         except Exception:               # noqa: BLE001  one sentence the reader refuses is left out, not the chunk
@@ -562,13 +570,24 @@ def _read_rows(args):
 
 def _named_rows(args):
     code, gloss, texts = args
-    return [(t, named_of(code, gloss, t)) for t in texts]
+    return [(t, named_of(code, gloss, t)) for t in texts if _ENDING is None or not _ENDING.value]
 
 
-def _pool(workers):
+@contextlib.contextmanager
+def _working(workers):
+    """The worker processes, for as long as they are needed.  They are told to end, and end between two sentences: one
+    ended by terminate() in the middle of writing its result left the pool waiting for the rest for ever (a Stop that
+    never ended, 1 in some hundreds)."""
     import lookup
     ctx = multiprocessing.get_context("spawn" if os.name == "nt" else "fork")
-    return ctx.Pool(workers, initializer=_worker_init, initargs=({"DICT_DIR": lookup.DICT_DIR},))
+    ending = ctx.RawValue("b", 0)
+    pool = ctx.Pool(workers, initializer=_worker_init, initargs=({"DICT_DIR": lookup.DICT_DIR}, ending))
+    try:
+        yield pool
+    finally:
+        ending.value = 1
+        pool.close()
+        pool.join()
 
 
 # ------------------------------------------------------------------ the aligner on numpy
@@ -962,16 +981,12 @@ def compile(code, gloss, say=None, cancel=None, workers=None, force=False, keep=
                 done += 1
                 say("reading", done, len(chunks))
         else:
-            pool = _pool(workers)
-            try:
+            with _working(workers) as pool:
                 for k, got in zip(todo, pool.imap(_read_rows, [(code, gloss, chunks[k]) for k in todo])):
                     keep(k, got)
                     done += 1
                     say("reading", done, len(chunks))
                     check()
-            finally:
-                pool.terminate()
-                pool.join()
         chunks = buf = None
         # 2. IDS, and the gloss language's counts (GlossIndex.share, stop)
         gx = FormGloss(G.code)
@@ -1134,16 +1149,12 @@ def compile(code, gloss, say=None, cancel=None, workers=None, force=False, keep=
                     named[t] = eqs
                 say("naming", min(len(texts), (bi + 1) * step), len(texts))
         else:
-            pool = _pool(workers)
-            try:
+            with _working(workers) as pool:
                 for bi, res in enumerate(pool.imap(_named_rows, [(code, G.code, b) for b in batches])):
                     for t, eqs in res:
                         named[t] = eqs
                     say("naming", min(len(texts), (bi + 1) * step), len(texts))
                     check()
-            finally:
-                pool.terminate()
-                pool.join()
         common = wordsense.common_keys(gx)
         # 5b. ATTRIBUTION: a sentence's equivalent goes to the first of the form's lemmas the dictionaries name it
         # under, else to its first lemma (زن is woman under زن, not under زدن; کار work under کار, not کشتن)

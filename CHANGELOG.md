@@ -19,6 +19,7 @@
 - Persian: a past tense the dictionary does not list opens its verb first, not a guess at speech (پوسیدم: پوسیدن)
 - Your sentences: the sentence model's late answer never ties again a word you untied, nor takes the cursor while you type
 - Books and videos: a glossing just started stays on the page, though an answer of before the press comes after it
+- How common each meaning is: Stop always ends the count; now and then it stayed at "Stopping" until Parseh was restarted
 
 ## [a0.8.7] - 2026-12-27
 ### Added

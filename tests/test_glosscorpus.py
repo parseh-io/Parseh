@@ -5,12 +5,18 @@
 A small corpus is made here (corpus.create), its source side read by a stand-in for glossunits (one key a word, a
 unit one key), so the aligner and the earned rule are what is tested: nothing is fetched, no dictionary is needed
 but the stand-in's."""
+import functools
+import multiprocessing
 import os
 import shutil
 import sqlite3
 import sys
 import tempfile
+import threading
+import time
 import unittest
+from multiprocessing.connection import Connection
+from multiprocessing.process import BaseProcess
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 import corpus                                                   # noqa: E402
@@ -224,6 +230,82 @@ class LargeCollection(Base):
         self.assertGreater(len(pids), 1)                        # the dictionaries were asked in processes
         self.assertNotIn(str(os.getpid()), pids)
         self.assertEqual(self.rows(), want)
+
+    def stops(self, inside, job):
+        """A count of three processes, stopped once `inside` (a step, done) is said, where the others' `job` ends just
+        as the count ends them: each result is written half, and the rest a moment after.  One of a0.8.7's stops in some
+        hundreds fell there: the process was ended in that moment, and the count waited for the rest for ever, its row
+        at "Stopping"."""
+        here, whole, look, end = os.getpid(), Connection._send, Connection._poll, BaseProcess.terminate
+        ending, middle = multiprocessing.RawValue("b", 0), multiprocessing.RawValue("b", 0)
+        read = getattr(glosscorpus, job)
+
+        mine = []                                       # in a process: its next result is one of those written half
+
+        def told():                                     # in a process: the count has told it to end
+            flag = getattr(glosscorpus, "_ENDING", None)
+            return flag is not None and flag.value
+
+        def until(flag, secs=2.0):
+            for _ in range(int(secs * 100)):
+                if flag.value or told():
+                    break
+                time.sleep(0.01)
+
+        @functools.wraps(read)
+        def after_the_first(args):
+            if args[2][0][0] != "p:1" and "ka0" not in args[2] and not told():      # the first chunk, the first words
+                mine.append(1)
+                until(ending)
+            return read(args)
+
+        def halves(self, buf, *a):
+            if mine and os.getpid() != here:
+                mine.clear()
+                whole(self, buf[:len(buf) // 2])
+                middle.value = 1
+                until(multiprocessing.RawValue("b", 0), 3.0)
+                time.sleep(0.1)
+                middle.value = 0
+                buf = buf[len(buf) // 2:]
+            whole(self, buf)
+
+        def ended(self):
+            ending.value = 1
+            until(middle)
+            end(self)
+
+        def looked(self, timeout):
+            if "_handle_results" in threading.current_thread().name:      # the pool's own last look for a result
+                until(ending, 0.5)
+                if ending.value:
+                    until(middle)
+            return look(self, timeout)
+        said, got = [], []
+        t = threading.Thread(daemon=True, target=lambda: got.append(glosscorpus.compile(
+            "fa", "en", workers=3, say=lambda step, done, total: said.append((step, done)), cancel=lambda: inside in said)))
+        setattr(glosscorpus, job, after_the_first)
+        Connection._send, Connection._poll, BaseProcess.terminate = halves, looked, ended
+        try:
+            t.start()
+            t.join(30)
+        finally:
+            setattr(glosscorpus, job, read)
+            Connection._send, Connection._poll, BaseProcess.terminate = whole, look, end
+            for p in multiprocessing.active_children() if t.is_alive() else ():
+                p.kill()
+        self.assertFalse(t.is_alive(), "stopped at %s %d, the count never ends" % inside)
+        self.assertEqual((got[0]["state"], said[-1]), ("stopped", inside))
+        self.assertEqual(multiprocessing.active_children(), [])
+
+    @unittest.skipIf(os.name == "nt", "the made reader reaches the processes by a fork")
+    def test_a_stop_while_another_process_writes_what_it_read_ends(self):
+        self.stops(("reading", 1), "_read_rows")
+        self.assertEqual(sorted(os.listdir(glosscorpus._work_dir("fa", "en"))), ["read-00000.pkl", "stamp"])
+
+    @unittest.skipIf(os.name == "nt", "the made reader reaches the processes by a fork")
+    def test_a_stop_while_another_process_writes_what_the_dictionaries_say_ends(self):
+        self.stops(("naming", 200), "_named_rows")
 
     @unittest.skipIf(glosscorpus._np() is None, "numpy is not here: the aligner has no blocks without it")
     def test_the_aligner_in_blocks_links_as_in_one(self):
