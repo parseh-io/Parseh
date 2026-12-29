@@ -317,7 +317,9 @@ async function readerCloud(ctx, label, phone) {
                                null, {timeout: 10000});
   if (!(await reader.$('.m-dsheet')) && await reader.locator('#cloud .mkdict').count())
     await reader.locator('#cloud .mkdict').first().tap();
-  await reader.waitForSelector('.m-dsheet .dmt, #cloud .dmt', {timeout: 15000}).catch(async () => {
+  // (the sheet's, or the cloud's that shows: under a sheet the cloud is filled again, hidden, when the page's lookup
+  // answers after the tap, and a hidden one first in the page is no sight of anything)
+  await reader.waitForSelector('.m-dsheet .dmt, #cloud:not([hidden]) .dmt', {timeout: 15000}).catch(async () => {
     throw Error('FAIL: no reading help opened at 390 px; the page has: ' + await reader.evaluate(() => JSON.stringify({
       cloud: document.getElementById('cloud').hidden ? '(hidden)' : document.getElementById('cloud').innerText.slice(0, 300),
       sheet: (document.querySelector('.m-dsheet') || {}).innerHTML?.slice(0, 600), mkdict: document.querySelectorAll('.mkdict').length,
@@ -467,7 +469,7 @@ try {
              'Another translator for this pair: Mozilla’s translation models, which runs inside the reader itself. ' +
              'Settings → Reading help offers it, with its download size.', 'mozilla');
   await shot(reader, 'g-reader-app');
-  await reader.locator('.m-dsheet a[data-mt-settings], #cloud a[data-mt-settings]').first().tap();
+  await reader.locator('.m-dsheet a[data-mt-settings], #cloud:not([hidden]) a[data-mt-settings]').first().tap();
   await reader.waitForURL(u => u.pathname === '/m/settings/reading/', {timeout: 15000});
   const land = reader.locator('#translators-fa-en');
   await land.waitFor({timeout: 15000});

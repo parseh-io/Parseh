@@ -1671,7 +1671,9 @@ book edited while its PDF was made has a PDF out of date, and says so.
 **Of two builds of one reader at once, the one that began last stands**
 (a0.8.8, `lib/readerfiles.py` `turn`), whichever ends last: a build pressed on
 a page never lies over the reader of an edit saved meanwhile, and neither does
-a partner's. `<book>/.reader-turn` holds when the one in place began.
+a partner's. `<book>/.reader-turn` holds when the one in place began. It is in
+no download and no backup, and a book brought in over this one throws it away
+with the reader (`lib/bundle.py` `_is_derived`).
 
 **A lent job's reader and PDF, and a book edited meanwhile** (a0.8.8,
 `lib/syncjobs.py` `_write_outputs`). The computer that made them says which text

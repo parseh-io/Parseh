@@ -126,6 +126,7 @@ are short ones to look at.
 | `main.pdf` | *Built:* the PDF. |
 | `reader/` | *Built:* `index.html`, and `ch-2.html` … for a book of several chapters. |
 | `.build-key` | And `.reader-key`. *Built:* what the last build read, so that an unchanged book is skipped. |
+| `.built-from.json` | And `.reader-turn`. *Built:* which text the reader and the PDF were made from, and when the reader's build began, so that of two builds the later one stands. |
 
 What is *built* is made by **build**, **build PDF** and **rebuild the
 reader**, and is never in a download: a stale copy carried back in would
