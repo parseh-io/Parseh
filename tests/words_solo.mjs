@@ -23,6 +23,7 @@ import { startServer } from './lib/server.mjs';
 //  h) AND IT IS GONE WHATEVER HAPPENED TO THE PAGE MEANWHILE (a0.8.8), each forced: one of the page's questions how
 //     far the job is got no answer; the page was drawn again while the sheet was open; the job, asked for from
 //     another page, ended between the state this page was drawn from and its first look at the jobs
+//  i) the same for the page's other downloads: a dictionary, a frequency list, a list of sounds, a translation model
 //  g) A PACK THE REAL BUILDER MADE (lib/wordpack.py, not a fixture row): Spanish glossed in English, from a
 //     corpus of format 3 and a dictionary made here, where horno's one translated sentence is too short to use;
 //     the builder reads the sentences nobody translated for it, and horno is studied from them -- a bank cloze
@@ -438,6 +439,42 @@ console.log('h) the offer goes, whatever happened to the page while the sentence
     assert(true, 'the job ended between the page\'s state and its first look: the offer is gone');
     await page.close();
   }
+}
+
+console.log('i) the page\'s other downloads are followed the same way');
+{
+  // a dictionary, a frequency list, a list of sounds and a translation model, all being got as the page opens: the
+  // first question about each gets no answer, the second says it runs, the third that it ended; each offer then goes.
+  // The four jobs are answered here (what is tried is the page), over the pair's real state with the four offered
+  const K = {dict: {door: 'dicts', get: '[data-wd-dict-get]'}, freq: {door: 'freq', get: '[data-wd-freq-get]'},
+    sounds: {door: 'sounds', get: '[data-wd-sounds-get]'}, model: {door: 'models', get: '[data-wd-mach-get]'}};
+  for (const k of Object.values(K)) Object.assign(k, {asked: 0, got: false});
+  const page = await desk.newPage();
+  watch(page, 'pair it-en, four downloads');
+  await page.route('**/words/api/state?*', async r => {
+    const res = await r.fetch(), s = await res.json();
+    s.dict_plan = {again: !K.dict.got, plan: {download: 1}};
+    s.freq = K.freq.got ? {have: true, words: 5} : {available: true, plan: {download: 1}};
+    s.sound_lists = [{key: 'x', name: 'A list of sounds', have: !!K.sounds.got, words: 5}];
+    s.machine = Object.assign({name: 'A translator', source: '', licence: '', reliability: '', plan: {download: 1}}, s.machine, {have: !!K.model.got});
+    await r.fulfill({response: res, json: s});
+  });
+  for (const [name, k] of Object.entries(K)) await page.route('**/lookup/api/' + k.door, r => {
+    if (++k.asked === 1) return r.abort('connectionreset');
+    if (k.asked > 2 && !k.got) k.got = Date.now() / 1000;
+    const job = k.got ? {running: false, finished: k.got} : {running: true, say: 'getting ' + name};
+    return r.fulfill({json: {ok: true, jobs: {it: job, 'it-en': job}, job, freq: {have: !!k.got}, lists: [{key: 'x', have: !!k.got, job}]}});
+  });
+  await page.goto(B + '/words/it-en/');
+  for (const [name, k] of Object.entries(K)) {
+    await page.locator(k.get).waitFor({state: 'attached'});
+    assert(true, name + ': offered');
+  }
+  for (const [name, k] of Object.entries(K)) {
+    await until(async () => k.asked > 2 && !(await page.locator(k.get).count()), name + ': the offer gone once it is got', {ms: 20000});
+    assert(true, name + ': one question lost on the way, and the offer goes once it is got');
+  }
+  await page.close();
 }
 
 console.log('g) a pack the real builder made: horno, whose only usable sentences nobody translated');
