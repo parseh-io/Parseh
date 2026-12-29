@@ -220,9 +220,10 @@ class Rules:
         that puts letters back (`add`: the past's ending off, the infinitive's ن back) and asks for a class (`pos`) made the very
         headword of an entry of that class.  پوسیدم made پوسیدن as رسیدم, which the dictionary lists, is of رسیدن, so it stands as firmly:
         half of Persian's verbs come without a table.  Landing on another entry's form is not that (میام made میان, a form of آمدن), nor is
-        an infinitive that is only how speech says another verb's, by the table of speech's verbs (اومدند is آمدن's, not اومدن's)."""
+        an infinitive that is only how speech says another verb's, by the table of speech's verbs (اومدند is آمدن's, not اومدن's);
+        nor a verb nobody says where speech has an everyday word (`unsaid_verbs`: خستم is I am tired, نگند is they don't say)."""
         landed = (entry.get("tried") or [""])[-1]
-        if self.verbs and landed in self.verbs.infinitive:
+        if self.verbs and landed in self.verbs.infinitive or landed in (self.S.get("unsaid_verbs") or ()):
             return False
         if not any(lk._fold(h.get("headword") or "", self.L) == landed for h in entry.get("hits") or []):
             return False
@@ -524,13 +525,11 @@ class Rules:
         # a word the dictionary knows, on a page of speech: what it also is with an ending of speech on it.  Where all the dictionary has
         # is the bare literary present of a verb (خونم, زنه), or a form of a verb that is no verb of speech (بچم of چمیدن, پاش of پاشیدن),
         # that reading stands first
-        # (and, on any page, beside a past the dictionary does not list: خستم, which is خستن's and is also خسته and the copula)
+        # (and, on any page, beside a past the dictionary does not list: پوسیدم, which is پوسیدن's and is also پوسیده and the copula)
         rebuilt = strength == 3 and entry.get("kind") == "affix" and self._rebuilt(lk, entry)
         if strength == 3 and self.peeler and not first and not after and not same_lines and ctx is not None and \
                 (ctx.evidence(i) or rebuilt) and not self.policy.get(key):
-            # (`unsaid_verbs`: a verb of books, whose past speech means as the adjective and the copula)
-            unsaid = rebuilt and direct[0].get("headword") in (self.S.get("unsaid_verbs") or ()) and ctx.evidence(i)
-            bare_form = unsaid or all(self._literary_form(lk, L, h, key) for h in direct)
+            bare_form = bool(direct) and all(self._literary_form(lk, L, h, key) for h in direct)
             own_page = not bare_form and any(lk._fold(h.get("headword") or "", L) == key for h in direct)
             found = self.peeler.homograph(lk, c, L, self._nomarks(L, w), ctx, i, {h.get("entry") for h in direct}, own_page)
             if found:

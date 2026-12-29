@@ -20,6 +20,8 @@ PARSEH_TIER = "gate"
 ENTRIES = [("پوسیدن", "verb", "to rot", []), ("پوسیده", "adj", "rotten", []), ("پوست", "noun", "skin", []),
            ("تابیدن", "verb", "to shine", []), ("تا", "prep", "until", []),
            ("خستن", "verb", "to wound", []), ("خسته", "adj", "tired", []),
+           ("خسه", "adj", "spoken form of خسته", []), ("گفتن", "verb", "to say", [("می‌گویند", "present indicative plural third-person"), ("نگویند", "negative subjunctive plural third-person")]), ("نگندن", "verb", "to bury", []),
+           ("سه", "num", "three", []), ("سهستن", "verb", "to seem", []),
            ("آمدن", "verb", "to come", [("آمدند", "indicative past plural third-person")]), ("اومدن", "verb", "to come", []),
            ("فرستادن", "verb", "to send", [("فرستادم", "first-person indicative past singular")]), ("فرسادن", "verb", "to send", []),
            ("رسیدن", "verb", "to arrive", [("رسیدم", "first-person indicative past singular")]),
@@ -60,10 +62,15 @@ class APastBeforeSpeech(unittest.TestCase):
 
     def test_speechs_reading_stands_after_it(self):
         self.assertEqual(self.heads("پوسیدم"), ["پوسیدن", "پوسیده"])
-        self.assertEqual(self.heads("خستم"), ["خستن", "خسته"])
 
-    def test_a_verb_of_books_gives_way_on_a_page_of_speech(self):
-        self.assertEqual(self.heads("خستم", "spoken"), ["خسته", "خستن"])
+    def test_a_verb_nobody_says_gives_way_to_an_everyday_word(self):
+        for word, said, verb in (("خستم", "خسته", "خستن"), ("خستیم", "خسته", "خستن"), ("خستی", "خسته", "خستن"),
+                                 ("نگند", "گفتن", "نگندن"), ("سهست", "سه", "سهستن")):
+            for register in (None, "spoken"):
+                with self.subTest(word=word, register=register):
+                    heads = self.heads(word, register)
+                    self.assertEqual(heads[:1], [said])
+                    self.assertIn(verb, heads)
         self.assertEqual(self.heads("خستن", "spoken")[:1], ["خستن"])
 
     def test_an_infinitive_that_is_speechs_own_is_the_formal_verb(self):

@@ -2093,8 +2093,8 @@
    "_comment": "Letters spaced out for emphasis (ن ه, ب ر و): a run of up to `max` single letters that is a word of the dictionary's own.",
    "max": 4
   },
-  "_unsaid_verbs": "Verbs of books whose past, with -م -ی -یم -ید -ند, is also an everyday adjective in -ه and the copula: خستم, I wounded, and خسته‌ام, I am tired. On a page that says it is speech the adjective stands first; elsewhere the verb does (lib/spoken.py _rebuilt). Which verbs, by a count and not by eye: the pasts of a verb Wiktionary gives no table, whose adjective is in the first 5,000 words of the subtitles' frequency list (fa.freq.txt, OpenSubtitles 2018) and whose infinitive and third-person past are not in its first 20,000.",
-  "unsaid_verbs": ["خستن", "آمادن", "افسردن"],
+  "_unsaid_verbs": "Rare verbs one of whose pasts is, letter for letter, an everyday word of speech: خستم, I wounded, but I am tired; نگند, he buried, but they don't say; سهست, it seemed, but it is three. A past the dictionary does not list opens its verb first (lib/spoken.py _rebuilt), except these verbs', where speech's reading stays first on every page. Which verbs, by a count and not by eye, over every verb Wiktionary gives no table: the infinitive and the third-person past are not in the first 20,000 words of the subtitles' frequency list (fa.freq.txt, OpenSubtitles 2018, the letters folded), and speech reads one of the pasts as a word of its first 5,000 with nothing on it but the copula or the verb's own ending (no letter changed, no two words run together, no clitic between).",
+  "unsaid_verbs": ["خستن", "آمادن", "افسردن", "سهستن", "نگندن"],
   "modals": {
    "_comment": "The verbs of the note's C9 said as a question or a request: a second reading beside the verb, in words (a gloss, not a rule).",
    "میشه": {
