@@ -2129,8 +2129,8 @@ def _lend_build(h, doc_id, args, body):
 def _build_whole(doc_id, scale, size, mono):
     """build_pdf; stopped in the middle, the PDF the document had and what that PDF was made from stay."""
     out = store.doc_dir(doc_id) / "build"
-    with stopping.whole(out / n for n in
-                        ("main.pdf", "main.tex", "main.log", "main.aux", "main.out", "main.toc", "images", "latex")):
+    with stopping.whole([out / n for n in ("main.pdf", "main.tex", "main.log", "main.aux", "main.out", "main.toc")],
+                        again=(out / "images", out / "latex")):         # build_pdf makes both from nothing
         return build_pdf(doc_id, scale, size, mono)
 
 

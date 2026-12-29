@@ -23,6 +23,7 @@ Idempotent; every step checks before acting.  Three concerns:
 """
 import os
 import shutil
+import subprocess
 import sys
 import tempfile
 import threading
@@ -45,12 +46,8 @@ VAZIR_ZIP = ("https://github.com/rastikerdar/vazirmatn/releases/download/"
              "v33.003/vazirmatn-v33.003.zip")
 
 
-sys.path.append(str(HERE.parent.parent / "lib"))
-import stopping     # noqa: E402  the studio looks at its TeX as Parseh starts: that ends with Parseh too
-
-
 def _run(cmd, **kw):
-    return stopping.run_ours(cmd, capture_output=True, text=True, **kw)
+    return subprocess.run(cmd, capture_output=True, text=True, **kw)
 
 
 def ensure_python_deps(verbose=True):
