@@ -92,11 +92,12 @@ class RowsDiffer(unittest.TestCase):
     def sent(self, **more):
         """The device's job, run by the computer -> (its task here, its thread, what it ended with)."""
         out = []
+        self.rec = {"id": "j1", "state": "taken", "args": dict(self.args, **more)}
         before = {t["id"] for t in tasks.live()}
 
         def run():
             try:
-                out.append(syncjobs._run_gloss_sentences({"id": "j1", "args": dict(self.args, **more)}, lambda s: None))
+                out.append(syncjobs._run_gloss_sentences(self.rec, lambda s: None))
             except syncjobs.JobFailed as e:
                 out.append(e)
         th = threading.Thread(target=run, daemon=True)
@@ -136,6 +137,13 @@ class RowsDiffer(unittest.TestCase):
         self.assertIn(dictdoor.gloss_stop("it", "it.wiktionary:2", casas)["state"], ("running", "stopped"))
         th.join(20)
         self.assertIsInstance(out[0], syncjobs.JobFailed)
+
+    def test_a_cancelled_job_s_gloss_stops_here(self):
+        tid, th, out = self.sent()
+        self.rec["state"] = "cancelled"                         # what op_drop writes, once its asker cancelled it
+        th.join(20)
+        self.assertIsInstance(out[0], syncjobs.JobFailed)
+        until("the gloss stopped", lambda: tasks.get(tid)["state"] == "stopped", wait=20)
 
     def test_two_entries_with_one_text(self):
         # case's only text is casa's too: a gloss of it is the entry's it names, where that one holds it

@@ -4513,18 +4513,26 @@ $('#build').textContent = META.build + ' ' + META.built;
 function fitHeader() {
   const h = document.querySelector('header').offsetHeight;
   const pad = (h + 6) + 'px';
-  if (document.body.style.paddingTop !== pad && scrollY < 1) {
+  if (document.body.style.paddingTop !== pad && scrollY < 1 && !location.hash) {
     // AT THE TOP THE PAGE STAYS AT THE TOP (a0.8.8): the browser keeps the text still when the room above it grows,
     // by scrolling as much, and on a phone held sideways that scroll of the page's own put the bar away as it opened
-    const root = document.documentElement;
-    root.style.overflowAnchor = 'none';
+    // -- only while it IS at the top: a page opened on a chunk (#later=, #par-) is left alone, and one that goes to its
+    // saved place has the browser's anchoring back as it moves, or what loads above the place would push it away
+    document.documentElement.style.overflowAnchor = 'none';
     clearTimeout(fitHeader.t);
-    fitHeader.t = setTimeout(() => { root.style.overflowAnchor = ''; }, 300);
+    fitHeader.t = setTimeout(anchorAgain, 300);
+    addEventListener('scroll', anchorAgain);
   }
   document.body.style.paddingTop = pad;
   // the contents hangs off the bottom of the header and every jump has to
   // clear it, so the measured height goes where the CSS can read it
   document.documentElement.style.setProperty('--headh', h + 'px');
+}
+function anchorAgain(ev) {
+  if (ev && scrollY < 1) return;
+  clearTimeout(fitHeader.t);
+  removeEventListener('scroll', anchorAgain);
+  document.documentElement.style.overflowAnchor = '';
 }
 fitHeader();
 addEventListener('resize', fitHeader);

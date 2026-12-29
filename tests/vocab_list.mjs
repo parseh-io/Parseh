@@ -546,6 +546,49 @@ await scene('f) a video with no vocabulary line, and a sound', async () => {
   assert(true, 'and its list: five words');
   await ctx.close();
 });
+
+/* ====== g) an answer that comes after the list has drawn itself again ====== */
+await scene('g) what Parseh chose, answered late', async () => {
+  // the list itself (lib/vocab.js) on a page of words, with every answer in the test's hands: the sounds, which draw the
+  // list again, and what Parseh chose, asked on a press.  Whichever comes first, the answer stands in the row, once
+  const ctx = await ctxOf('desk'), page = await openReader(ctx, MADE.multi_fa, 'late');
+  await page.evaluate(lang => {
+    const held = () => { let go; const p = new Promise(r => { go = r; }); return {p, go}; };
+    window.__t = {sounds: held(), asked: [], held};
+    window.ParsehChoice = {block: cs => { const d = document.createElement('div'); d.className = 'vr-pchoice'; d.textContent = 'chose ' + cs[0].written; return d; }};
+    __t.panel = ParsehVocab.panel({kind: 'book', lang, scopes: [{id: 'all', label: 'all'}], scope: () => 'all',
+      chunks: () => [{at: {s: 0, j: 0}, voc: 'سلام hello · کتاب book · آب water', text: 'سلام کتاب آب', tr: ''}],
+      goTo: () => {}, sounds: () => __t.sounds.p,
+      choose: at => { const h = held(); __t.asked.push(h); return h.p; }});
+    __t.panel.open();
+  }, LANGS.fa);
+  await page.waitForFunction(() => document.querySelectorAll('.vocab-wrap .vr').length === 3);
+  const row = n => page.evaluate(n => { const li = document.querySelectorAll('.vocab-wrap .vr')[n], b = li.querySelector('.vr-pch');
+    return {button: b ? (b.disabled ? 'asked' : 'ready') : 'none', said: [...li.querySelectorAll('.vr-pchnone, .vr-pchoice')].map(e => e.textContent)}; }, n);
+  const press = n => page.locator('.vocab-wrap .vr').nth(n).locator('.vr-pch').click();
+  const answer = (k, a, why) => page.evaluate(async ([k, a, why]) => { __t.asked[k].go(why ? Object.assign([], {why}) : a); await new Promise(r => setTimeout(r, 0)); }, [k, a, why]);
+  // before anything: drawn once already (the list is drawn twice at its opening), so the row is one that was kept
+  await press(0);
+  eq(await row(0), {button: 'asked', said: []}, 'pressed: the button says its sentence is being read');
+  await answer(0, null, 'No computer is paired with this device.');
+  eq(await row(0), {button: 'ready', said: ['No computer is paired with this device.']}, 'nobody to ask: why, in the row, and the button is there to press again');
+  await press(0);
+  await answer(1, null, 'Desk does not answer.');
+  eq(await row(0), {button: 'ready', said: ['Desk does not answer.']}, 'asked again: one line, the last answer');
+  // asked, then the sounds come and draw the list again, then the answer
+  await press(1); await press(2);
+  const word = await page.evaluate(() => { const w = __t.panel.words(); __t.sounds.go(Object.fromEntries(w.map(x => [x.word, {sound: 'sedā', source: 'the dictionary'}]))); return [w[1].word, w[2].word]; });
+  await page.waitForFunction(() => document.querySelectorAll('.vocab-wrap .vr-looked').length === 3);
+  eq([await row(1), await row(2)], [{button: 'asked', said: []}, {button: 'asked', said: []}], 'the list drawn again while it is asked: still said to be asked, and not to be pressed twice');
+  await answer(2, [{written: word[0]}]);
+  await answer(3, [{written: 'دیگر'}]);
+  eq([await row(1), await row(2)], [{button: 'none', said: ['chose ' + word[0]]}, {button: 'none', said: ['Parseh has nothing of its own to say about this word there.']}], 'an answer that comes after the list was drawn again stands in its row');
+  // and stays through the draws that follow
+  await page.locator('.vocab-wrap .vocab-order .lp-sc').nth(1).click();
+  await page.locator('.vocab-wrap .vocab-order .lp-sc').nth(0).click();
+  eq([(await row(0)).said.length, (await row(1)).said.length, (await row(2)).said.length], [1, 1, 1], 'put in another order and back: every answer is still there, once');
+  await ctx.close();
+});
 } catch (e) { failure = e; }
 
 /* ====== e) nothing went wrong ====== */
