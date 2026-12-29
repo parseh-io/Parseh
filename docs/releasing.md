@@ -103,14 +103,12 @@ release updated to this one (step 5).
   Ubuntu 24.04's (`PLAYWRIGHT_HOST_PLATFORM_OVERRIDE=ubuntu24.04-x64`,
   `PLAYWRIGHT_SKIP_VALIDATE_HOST_REQUIREMENTS=1`), with the libraries it lacks copied into its own `sys/lib`.
   Without it the suites say so and are red: an iPad's narration and its Words page held sideways are held by nothing else.
-- **A temporary folder with room.** The browser suites write big
-  temporary files — a 200 MB download the phone is made to keep, a
-  browser profile per suite — into `TMPDIR`. Where `/tmp` is a memory disk
-  (a *tmpfs*) that is filling up, they fail in ways that look like faults
-  of Parseh: `tests/mobile_pages.mjs`'s background step *j* failed every
-  time with `/tmp` 79% full, and passed every time on the main disk (it
-  names the folder in a sentence now, when it has no room). Point it at the
-  main disk:
+- **Free memory, and a temporary folder on the main disk.** Both runners put the tests' files in memory (`/dev/shm`),
+  in a folder of the run's own that is removed at its end, and refuse to start (exit 2, the numbers said) when the
+  computer has less free than the run needs: about 1.5 GB for Python at eight jobs, 6 GB for the browser at eight
+  slots. On a computer with no `/dev/shm` they use the disk and say so in a line; `--files disk` asks for it. Logs and
+  records stay on the disk. `TMPDIR` is still set, for what is run outside the runners and for the timing tier,
+  whose numbers are a disk's: a folder of the main disk, never `/tmp` where that is a small memory disk.
 
   ```bash
   mkdir -p ~/.cache/parseh-tests-tmp && export TMPDIR=~/.cache/parseh-tests-tmp
@@ -131,7 +129,8 @@ release updated to this one (step 5).
   depends on (the app takes the new version, says so in a line, and keeps
   everything it kept) is held by `tests/mobile_pages.mjs`, whose `update`
   part runs in step 1.
-- **A few hours.** The full tier takes about 55 minutes for Python and 80 for the browser in each set-up, and the timing tier runs alone.
+- **An hour and a quarter, and then some.** The full tier in both set-ups takes that on a computer doing nothing else
+  (step 1 has the table); a red mended means running again, and the installed and timing tiers come after it.
 
 ## Running suites while building
 
@@ -214,15 +213,21 @@ run on this machine, were brought up to what it now does (`add_stt`,
 title bar of the transcription window was a `<header>`, which the video pages'
 stylesheet pins to the top of the screen.
 
-**The baseline is the last release's records**: the runners' records of step 1, kept with the hand-over of the
-last release, say what was green, what skipped and why, and how long each module and suite took, in each set-up.
-(Until a0.8.6 this place held a table of the old loops' counts; the tiers' records replace it.)
+**The baseline is the last release's records, and they are in the repository**: `tests/baseline/`, one of the full
+tier for each side and set-up (`py-bare.json`, `py-full.json`, `browser-bare.json`, `browser-full.json`), what was
+green, what skipped and why, and how long each took. Step 1 puts them there. Any run is held against them, or against
+any other record:
 
-A new red is breakage: in a worktree on the previous release's tag, run the
-same suite — if it is red there too, it is old; if not, it is yours. (A worktree
-lacks the git-ignored fonts and built fixture readers: copy them from the
-checkout first, or six unit tests of `test_mobile_pages` and
-`test_offline_notes` fail for that reason alone.)
+```bash
+python3 tests/run.py --setup bare --tier full --jobs 8 --against release
+```
+
+It ends with the reds that are **new** and those that are **as before**, those that were red there and are not here,
+and what ran there and is skipped here. The exit code does not change: a red as before is still a red.
+
+A new red is breakage. One the records cannot settle (a test that is itself new) is run on the previous release's
+tag, in a copy laid with `python3 tests/laysetup.py bare <folder> --commit <tag>`: red there too, it is old; if not, it
+is yours. Never in a bare `git worktree`: it lacks the files git ignores, and is red for that alone.
 
 **No suite is accepted as flaky.** Until a0.5.2 this page kept a list of suites that "failed now and then and
 passed when run again". a0.5.3 went through it with the tool below: every check on it that could be made to fail had a
@@ -289,21 +294,10 @@ The suites are written for a computer doing little else: at a load of a hundred 
 browser has been closed*; `coredumpctl list` shows it) is not a test: on this computer it happened sixteen times between
 2026-09-10 and 2026-09-28, the weeks in which suites ran in several checkouts at once, and not since.
 
-**Taking it again.** When the last release's records are missing, or you
-do not trust them, measure it again before changing anything: on the last
-release's own commit, so that nothing of the new work is in it. Put that
-commit beside the checkout, run everything there as step 1 says, and remove
-it afterwards:
-
-```bash
-git worktree add ../parseh-baseline <last release's tag>
-```
-
-```bash
-git worktree remove --force ../parseh-baseline
-```
-
-Then keep its records as the baseline, with their date.
+**Taking it again.** When the last release's records are missing, or you do not trust them, measure them again before
+changing anything: on the last release's own commit, so that nothing of the new work is in it. Lay the two set-ups of
+that commit (`python3 tests/laysetup.py bare <folder> --commit <last release's tag>`, and `full`), run step 1's full
+tier in them, keep the records with `python3 tests/testrecord.py keep`, and remove the copies.
 
 ## The checklist
 
@@ -314,48 +308,66 @@ spells it (`cat VERSION`), and `<previous>` with the last published release.
 
 ### 1. The suites
 
-The release's test run is the tiers' run (a0.8.7, the tests reworked): two runners, one for each side, each writing a
-record, and each made **twice, in two set-ups**. Nothing is run by hand around them, and none of the old loops (the
-`unittest discover` line, the `for t in tests/*.mjs` loop) is used any more.
+Two runners, `tests/run.py` for Python and `tests/run_browser.py` for the browser, each writing a record. What is run
+depends on what is being checked: **a merge is not a release**.
+
+| | What is run | About |
+|---|---|---|
+| a lane, before every report | what `tests/reach.py` names for its own commits | 2 to 25 minutes |
+| a merge of lanes | the lint, the runners' own tests, what `tests/reach.py` names for the merge, against the baseline | about 20 minutes |
+| a release | everything below, in both set-ups | about 1 hour 15 minutes, and the installed and timing tiers |
+
+**What each takes** on the owner's computer (24 cores, 62 GB, a 7200-rpm disk; measured 2026-12-29, each run alone on the computer, files in memory, `--reach` on):
+
+| | bare | full |
+|---|---|---|
+| Python, eight jobs (398 modules and `smoke.py`) | 6 minutes | 8 minutes |
+| the browser, eight slots (240 and 241 suites) | 27 minutes | 30 minutes |
+
+The browser's full set-up was run three times that day: 30 minutes both times at eight slots, 38 at six. Six was no
+steadier: it too had a red of its own. The day before, on the disk and four at once, the same four runs took 36, 86, 46
+and 94 minutes, with other work on the computer. The longest suite, `app_kit`, takes 15 minutes by itself: no number of slots brings the browser under that.
 
 **The tiers.** Every Python module is in exactly one, by `tests/tiers_table.py` or its own marker; every browser
-suite by the browser lane's table. `python3 tests/run.py --list` says each Python module's tier and where it came
-from.
+suite by `tests/lib/tiers.json`. `python3 tests/run.py --list` says each Python module's tier and where it came from.
 
-| Tier | What | When | About |
-|---|---|---|---|
-| lint | the static scan of the suites themselves | every run | seconds |
-| gate | hermetic tests, nothing installed, no clock assertion; one browser suite per page and form | before any merge | 15 minutes |
-| full | the gate, and real servers, processes, the sync pairs, every browser suite | before a release | 55 minutes Python and 80 browser, in each set-up |
-| installed | a test that needs a named real part | before a release | reported |
-| timing | checks that assert on seconds | before a release, **alone on the computer** | as it takes |
+| Tier | What | When |
+|---|---|---|
+| lint | the static scan of the suites themselves, seconds | every run |
+| gate | hermetic tests, nothing installed, no clock assertion; one browser suite per page and form | when `tests/reach.py` meets a file it does not know |
+| full | the gate, and real servers, processes, the sync pairs, every browser suite | before a release |
+| installed | a test that needs a named real part | before a release |
+| timing | checks that assert on seconds; its files stay on the disk | before a release, **alone on the computer** |
 
-**The two set-ups: two laid copies, used by both runners.** Each is a throwaway copy of the commit being released,
-laid once, never a worktree you work in, because the runners show the copy's installed folders to every test (a test
-that wrote there would write into the copy). Both runners, Python and browser, are run in the same two copies:
+**The two set-ups: two laid copies, used by both runners.** Each is a throwaway copy of one commit, never a worktree
+you work in, because the runners show the copy's installed folders to every test:
 
-- **bare**, a first install: the 20 dictionaries in `dict/` (the copies kept since 2026-12-22) and nothing optional;
-- **full**, the owner's computer: EVERYTHING Parseh can install, from the kept copies. In `dict/`: every
-  language's bilingual dictionary, the Arabic varieties' (`ar.egy`, `ar.lev`, `ar.gulf`, `ar.mor`), Persian's sound
-  list (`fa.sounds.kaamel`) and every own dictionary (`ar.own.wiktionary`, `ar.own.wikidata`, `ca`, `de`, `es`,
-  `fa`, `fr`, `hi`, `it`, `ja`, `tr` `.own.wiktionary`, `tr.own.kenet`, `zh.own.wiktionary`, `zh.own.moe`); and
-  `analysis/`, `stt/`, `sentmodel/`, `glossmodel/`, `corpus/`, `mt/`; and a writer that may write, in the product's
-  own words: the writing model's record earns `write` for some language (`glossmodel.earned_jobs`, with the model
-  file it names) and the llama.cpp runtime is there to run it (`llm-scoring/runtime`). The list is the product's own registry's
-  (`tests/setups.py` `full_dictionaries()`, from `lib/languages.json` and `lib/owndict.py`), so a dictionary added
-  to Parseh joins it, and `--setup full` refuses a copy that lacks any of it, naming what it lacks. Check a laid copy
-  before the run with `python3 tests/run.py --setup full --list` (exit 2 and the list when it is not full). The
-  release run of 2026-12-25 was made in a "full" copy without eleven own dictionaries, and nothing said so;
-  a copy with the writing record but no runtime made the converb red of that run green.
+- **bare**, a first install: the 20 dictionaries in `dict/` and nothing optional;
+- **full**, the owner's computer: EVERYTHING Parseh can install. In `dict/`, every language's bilingual dictionary,
+  the Arabic varieties', Persian's sound list and every own dictionary; `analysis/`, `stt/`, `sentmodel/`,
+  `glossmodel/`, `corpus/`, `mt/`; and a writer that may write, in the product's own words: the writing model's record
+  earns `write` for some language (`glossmodel.earned_jobs`, with the model file it names) and the llama.cpp runtime is
+  there to run it (`llm-scoring/runtime`). The list is the product's own registry's (`tests/setups.py`
+  `full_dictionaries()`), so a dictionary added to Parseh joins it.
 
-A copy's folders may be copied or linked in (a link file by file for `dict/`, a link for each other folder).
-`tests/parts.py` is one way to lay such a copy from the parts kept for the tests; it is not a second set-up.
+**One command lays a set-up**, in seconds: a worktree of the commit, the installed parts linked from the folders named
+by `PARSEH_TEST_STORE` (each laid out as a Parseh tree, separated by `:`; or `--from`, once each), and the files git
+ignores that a browser suite needs (`tests/lib/copy-ignored.txt`: built, never copied from a working checkout).
 
-`--setup bare` or `--setup full` declares which one a run is in. The runner looks at the copy first and **refuses a
-copy that is not the set-up declared** (exit 2, nothing run: a bare copy with an analyzer, a full one without the
-sentence model); then every module sees that set-up, the record says it, and every line printed begins with
-`[bare]` or `[full]`. A test that needs a part skips where it is missing (`tests/installed.py`) and says which; a test
-that needs a part to be absent pins it off for itself, so it holds in both.
+```bash
+python3 tests/laysetup.py bare ../parseh-run-bare --commit <commit>
+```
+
+```bash
+python3 tests/laysetup.py full ../parseh-run-full --commit <commit>
+```
+
+`python3 tests/laysetup.py check <copy> --setup full` says what a copy lacks. Nothing has to remember to ask: with
+`--setup bare` or `--setup full` each runner looks at the copy first and **refuses one that is not the set-up declared**,
+naming what it lacks, and the browser runner refuses a copy without the git-ignored files whatever the set-up (exit 2,
+nothing run; a run of 2026-12-28 lost an hour and a half to one missing stylesheet). A test that needs a part skips
+where it is missing (`tests/installed.py`) and says which; a test that needs a part to be **absent** pins it off for
+itself (`tests/noinstalls.py`), so it holds in both.
 
 Before each command, on the same line, the environment (`<env>` is the conda environment of
 [Before you start](#before-you-start)):
@@ -369,76 +381,107 @@ deno 2.x. **Never run `playwright install` in any form**: it deleted the Chromiu
 browsers are restored by hand as `tests/README.md` says. Never `/usr/bin/google-chrome`. WebKit is not available on
 Ubuntu 26.04, so `ipad_narration` and `words_ipad` skip and say so.
 
-1. **The runners' own tests** (seconds):
+#### What a change reaches
+
+```bash
+python3 tests/reach.py <base>
+```
+
+names the Python modules and browser suites that read what changed from `<base>` to `HEAD`, and prints the two commands
+that run exactly them. The map it reads, `tests/reach.json.gz`, is what a whole run **saw**: each function of Parseh
+each test ran, in Python and in the pages' scripts, and each page, style and data file its server opened. So a changed
+function names who ran it, a changed table who ran a function that uses it, a changed style or page every suite whose
+server served it; `--why`, put last, says which for each. Run it on committed work: what is not committed is not in the
+answer.
+
+**What it saves is the short list, not always the time.** The long suites open nearly every page, so a change to what
+every page loads names them all. Reckoned from each suite's own time, at eight slots: of the 38 commits of a0.8.8 that
+changed Parseh, seven name under 3 minutes of the browser, nineteen under 10, and the widest 23.
+
+- **NOT KNOWN** before a file: nobody was seen reading it, or it is new. The answer then includes the gate of both
+  sides, and says so.
+- *changed, and no test ran it* before a function: nothing checks that change. It is not a red; it is worth a test.
+- It cannot see what a browser or LaTeX opened for itself, a program started without the environment, or which function
+  ran of a script written inside a page (`lib/tex2html.py`'s): there, whoever opened the page is named.
+
+#### A merge of lanes
+
+On the merged commit, against `<base>`, the commit the lanes were cut from:
+
+1. the lint and the runners' own tests (a minute):
 
    ```bash
-   python3 -m unittest tests.test_runner tests.test_testrecord tests.test_tiers tests.test_setups tests.test_paths tests.test_browser_lint tests.test_run_browser
+   python3 tests/run_browser.py --tier lint && python3 tests/run.py --jobs 4 test_runner test_testrecord test_tiers test_setups test_paths test_browser_lint test_run_browser test_memfiles test_laysetup test_reach && deno test --allow-all tests/lib/check_test.mjs tests/lib/server_test.mjs
+   ```
+
+2. `python3 tests/reach.py <base>`, and the two commands it prints, in a laid bare copy of the merged commit, each with
+   `--setup bare --against release`. In the full copy too when the merge touches what an installed part does (the
+   glossing, the lookup, the Words door, the models' doors).
+
+Each lane does the same for its own commits before it reports, and gives the raw counts: how many ran, green, skipped,
+red as before, red new. A merge adds no whole run.
+
+#### A release
+
+1. **The lint and the runners' own tests**, as for a merge.
+
+2. **The two copies**, laid as above from the commit you mean to release, and the folder the records go in:
+
+   ```bash
+   mkdir -p ../parseh-run
+   ```
+
+3. **The full tier, in each set-up** (the gate is in it). `--reach` writes down what each test reached, for the map.
+   The browser side runs after the Python side, red or green:
+
+   ```bash
+   cd ../parseh-run-bare && python3 tests/run.py --setup bare --tier full --jobs 8 --timeout 1800 --script tests/smoke.py --reach --against release --record ../parseh-run/py-bare.json; python3 tests/run_browser.py --setup bare --tier full --slots 8 --reach --against release --out ../parseh-run/browser-bare
    ```
 
    ```bash
-   deno test --allow-all tests/lib/check_test.mjs tests/lib/server_test.mjs
+   cd ../parseh-run-full && python3 tests/run.py --setup full --tier full --jobs 8 --timeout 1800 --script tests/smoke.py --reach --against release --record ../parseh-run/py-full.json; python3 tests/run_browser.py --setup full --tier full --slots 8 --reach --against release --out ../parseh-run/browser-full
    ```
 
-2. **The two copies**, beside the checkout, from the commit you mean to release, and the folder the records go in:
-
-   ```bash
-   mkdir -p ../parseh-run && git worktree add --detach ../parseh-run-bare <commit> && cp -a --reflink=auto dict/*.db ../parseh-run-bare/dict/
-   ```
-
-   ```bash
-   git worktree add --detach ../parseh-run-full <commit> && cp -a --reflink=auto dict/*.db ../parseh-run-full/dict/ && for d in analysis stt sentmodel glossmodel corpus mt; do cp -a --reflink=auto "$d" ../parseh-run-full/; done
-   ```
-
-3. **Lint, then the gate**, in the bare copy (the gate is about 15 minutes; it is what a merge waits for):
-
-   ```bash
-   cd ../parseh-run-bare && python3 tests/run_browser.py --tier lint && python3 tests/run.py --setup bare --tier gate --jobs 4 --record ../parseh-run/py-gate-bare.json
-   ```
-
-4. **The full tier, in each set-up** (about 55 minutes for Python and 80 for the browser in each; the gate is in it). The tier named beside
-   `--script` runs the tier's modules and the smoke script in one run (`--script` alone runs only the script); the
-   browser side runs after it, red or green:
-
-   ```bash
-   cd ../parseh-run-bare && python3 tests/run.py --setup bare --tier full --jobs 4 --timeout 1800 --script tests/smoke.py --record ../parseh-run/py-full-bare.json; python3 tests/run_browser.py --setup bare --tier full --slots 4 --out ../parseh-run/browser-bare
-   ```
-
-   ```bash
-   cd ../parseh-run-full && python3 tests/run.py --setup full --tier full --jobs 4 --timeout 1800 --script tests/smoke.py --record ../parseh-run/py-full-full.json; python3 tests/run_browser.py --setup full --tier full --slots 4 --out ../parseh-run/browser-full
-   ```
-
-5. **The installed tier**, in the full copy, and **the timing tier, alone on the computer**, nothing else running
+4. **The installed tier**, in the full copy, and **the timing tier, alone on the computer**, nothing else running
    (each side takes the lock whole):
 
    ```bash
    cd ../parseh-run-full && python3 tests/run.py --setup full --tier installed --record ../parseh-run/py-installed.json && python3 tests/run_browser.py --setup full --tier installed --out ../parseh-run/browser-installed && python3 tests/run.py --tier timing --record ../parseh-run/py-timing.json && python3 tests/run_browser.py --tier timing --out ../parseh-run/browser-timing
    ```
 
+5. **The baseline and the map of the next version**, committed with the release: the four records, slimmed (no log, no
+   path of this computer), and what the four runs saw:
+
+   ```bash
+   python3 tests/testrecord.py keep ../parseh-run/py-bare.json ../parseh-run/py-full.json ../parseh-run/browser-bare/record-browser.json ../parseh-run/browser-full/record-browser.json && python3 tests/reach.py --keep ../parseh-run/py-bare-reach.json.gz ../parseh-run/py-full-reach.json.gz ../parseh-run/browser-bare/record-browser-reach.json.gz ../parseh-run/browser-full/record-browser-reach.json.gz
+   ```
+
 6. **Remove the two copies**, and keep `../parseh-run/` for the hand-over:
 
    ```bash
-   git worktree remove --force ../parseh-run-bare && git worktree remove --force ../parseh-run-full
+   python3 tests/laysetup.py remove ../parseh-run-bare && python3 tests/laysetup.py remove ../parseh-run-full
    ```
 
-**What a run says.** Each runner ends with four lines — *green*, *skipped in part*, *skipped whole*, *red*, each
-followed by the names — and writes its record (`parseh-test-record/1`: the commit, the Python, the tier, the set-up,
-the seconds of each module or suite, every skip with its reason, the checkout before and after), checked by
-`tests/testrecord.py`. The browser runner also writes `<out>/record-browser.json`, `<out>/logs/<suite>.log` and
-`<out>/summary.txt`, and runs each suite in a pristine copy of `HEAD`: commit first, as it says, since what is not
-committed is not run. Exit codes, both sides: **0** green, **1** red (or the checkout changed), **77** skipped in part
-or whole — a skip is never green. A module that changes the checkout makes its run red and is named.
+**What a run says.** Each runner says where its files are and the most they took, ends with four lines — *green*,
+*skipped in part*, *skipped whole*, *red*, each followed by the names — and writes its record (`parseh-test-record/1`:
+the commit, the Python, the tier, the set-up, the seconds of each module or suite, every skip with its reason, the
+checkout before and after), checked by `tests/testrecord.py`. The browser runner also writes `<out>/record-browser.json`,
+`<out>/logs/<suite>.log` and `<out>/summary.txt`, and runs each suite in a pristine copy of `HEAD`: commit first, as it
+says, since what is not committed is not run. Exit codes, both sides: **0** green, **1** red (or the checkout changed),
+**77** skipped in part or whole — a skip is never green —, **2** refused, nothing run. A module that changes the
+checkout makes its run red and is named.
 
 **Reading the reds.** Every red is said with its cause and its owner before the release goes on: **stop, mend it,
 and begin again at 3.** A red that is green when run again alone is not flaky, accepted:
 it has a cause (*Finding the cause*, above). A module stopped at the runner's ceiling (`timeout`) says how far it got
-in its log: under load the pack-building and sync modules are slow, and the run is made on a computer doing little
-else.
+in its log.
 
 **Once, not twice.** A version built on a branch of its own is run there, all of it as this step says, before the
 branch comes to `main`. If `main` then holds exactly the commit that was run, that run *is* this step: keep its records
-and go on to 2. If commits came after it, run again only the modules and suites those commits reach, and say in the
-hand-over which were not run again (a narrow fix found in a rehearsal is the same: its own, a new rehearsal's name,
-and on to 6). Only a run that was itself whole and green counts: one with a red mended afterwards begins again at 3.
+and go on to 2. If commits came after it, run again only what `tests/reach.py <the commit that was run>` names, and say
+in the hand-over which were not run again (a narrow fix found in a rehearsal is the same: its own, a new rehearsal's
+name, and on to 6). Only a run that was itself whole and green counts: one with a red mended afterwards begins again at
+3.
 
 ### 2. The version
 

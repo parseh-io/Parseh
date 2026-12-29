@@ -1,0 +1,7760 @@
+{
+ "schema": "parseh-test-record/1",
+ "side": "py",
+ "tier": "full",
+ "commit": "0125d8d4d8866a7ac579d4e580f3edac57661d7d",
+ "dirty": false,
+ "python": "3.12.13",
+ "deno": null,
+ "started": "2026-12-29T04:43:37+01:00",
+ "seconds": 460.258,
+ "checkout": {
+  "before": "a4539ea2972e4e7e",
+  "after": "a4539ea2972e4e7e",
+  "changed": []
+ },
+ "left_out": [
+  {
+   "name": "test_installed_pack_analyzer.py",
+   "tier": "installed"
+  },
+  {
+   "name": "test_installed_pack_no_dictionary.py",
+   "tier": "installed"
+  },
+  {
+   "name": "test_wavealign.py",
+   "tier": "timing"
+  },
+  {
+   "name": "test_words_list.py",
+   "tier": "timing"
+  },
+  {
+   "name": "test_ytcaptions.py",
+   "tier": "timing"
+  }
+ ],
+ "items": [
+  {
+   "name": "tests/test_about_stats.py",
+   "tier": "gate",
+   "parts": [],
+   "status": "pass",
+   "exit": 0,
+   "seconds": 0.365,
+   "copy": 0,
+   "counts": {
+    "run": 10,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0
+   },
+   "skips": [],
+   "left_out": [],
+   "checkout": null,
+   "log": ""
+  },
+  {
+   "name": "tests/test_activity.py",
+   "tier": "full",
+   "parts": [],
+   "status": "pass",
+   "exit": 0,
+   "seconds": 3.269,
+   "copy": 0,
+   "counts": {
+    "run": 31,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0
+   },
+   "skips": [],
+   "left_out": [],
+   "checkout": null,
+   "log": ""
+  },
+  {
+   "name": "tests/test_addstt.py",
+   "tier": "full",
+   "parts": [],
+   "status": "pass",
+   "exit": 0,
+   "seconds": 8.227,
+   "copy": 0,
+   "counts": {
+    "run": 29,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0
+   },
+   "skips": [],
+   "left_out": [],
+   "checkout": null,
+   "log": ""
+  },
+  {
+   "name": "tests/test_analyzer.py",
+   "tier": "full",
+   "parts": [],
+   "status": "pass",
+   "exit": 0,
+   "seconds": 4.422,
+   "copy": 0,
+   "counts": {
+    "run": 152,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0
+   },
+   "skips": [],
+   "left_out": [],
+   "checkout": null,
+   "log": ""
+  },
+  {
+   "name": "tests/test_analyzer_seed.py",
+   "tier": "full",
+   "parts": [],
+   "status": "pass",
+   "exit": 0,
+   "seconds": 7.225,
+   "copy": 0,
+   "counts": {
+    "run": 4,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0
+   },
+   "skips": [],
+   "left_out": [],
+   "checkout": null,
+   "log": ""
+  },
+  {
+   "name": "tests/test_anki_audio.py",
+   "tier": "gate",
+   "parts": [],
+   "status": "pass",
+   "exit": 0,
+   "seconds": 0.465,
+   "copy": 0,
+   "counts": {
+    "run": 16,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0
+   },
+   "skips": [],
+   "left_out": [],
+   "checkout": null,
+   "log": ""
+  },
+  {
+   "name": "tests/test_answers.py",
+   "tier": "full",
+   "parts": [],
+   "status": "pass",
+   "exit": 0,
+   "seconds": 3.519,
+   "copy": 0,
+   "counts": {
+    "run": 17,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0
+   },
+   "skips": [],
+   "left_out": [],
+   "checkout": null,
+   "log": ""
+  },
+  {
+   "name": "tests/test_app_readers.py",
+   "tier": "full",
+   "parts": [],
+   "status": "pass",
+   "exit": 0,
+   "seconds": 1.167,
+   "copy": 0,
+   "counts": {
+    "run": 19,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0
+   },
+   "skips": [],
+   "left_out": [],
+   "checkout": null,
+   "log": ""
+  },
+  {
+   "name": "tests/test_app_shelves_review.py",
+   "tier": "gate",
+   "parts": [],
+   "status": "pass",
+   "exit": 0,
+   "seconds": 0.515,
+   "copy": 0,
+   "counts": {
+    "run": 9,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0
+   },
+   "skips": [],
+   "left_out": [],
+   "checkout": null,
+   "log": ""
+  },
+  {
+   "name": "tests/test_appadd.py",
+   "tier": "full",
+   "parts": [],
+   "status": "pass",
+   "exit": 0,
+   "seconds": 0.615,
+   "copy": 0,
+   "counts": {
+    "run": 13,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0
+   },
+   "skips": [],
+   "left_out": [],
+   "checkout": null,
+   "log": ""
+  },
+  {
+   "name": "tests/test_appedit.py",
+   "tier": "gate",
+   "parts": [],
+   "status": "pass",
+   "exit": 0,
+   "seconds": 0.965,
+   "copy": 0,
+   "counts": {
+    "run": 3,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0
+   },
+   "skips": [],
+   "left_out": [],
+   "checkout": null,
+   "log": ""
+  },
+  {
+   "name": "tests/test_appframe.py",
+   "tier": "full",
+   "parts": [],
+   "status": "pass",
+   "exit": 0,
+   "seconds": 0.515,
+   "copy": 0,
+   "counts": {
+    "run": 7,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0
+   },
+   "skips": [],
+   "left_out": [],
+   "checkout": null,
+   "log": ""
+  },
+  {
+   "name": "tests/test_appmode.py",
+   "tier": "full",
+   "parts": [],
+   "status": "pass",
+   "exit": 0,
+   "seconds": 7.626,
+   "copy": 0,
+   "counts": {
+    "run": 25,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0
+   },
+   "skips": [],
+   "left_out": [],
+   "checkout": null,
+   "log": ""
+  },
+  {
+   "name": "tests/test_appsettings.py",
+   "tier": "full",
+   "parts": [],
+   "status": "pass",
+   "exit": 0,
+   "seconds": 9.129,
+   "copy": 0,
+   "counts": {
+    "run": 26,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0
+   },
+   "skips": [],
+   "left_out": [],
+   "checkout": null,
+   "log": ""
+  },
+  {
+   "name": "tests/test_arabic_variety_words.py",
+   "tier": "full",
+   "parts": [],
+   "status": "pass",
+   "exit": 0,
+   "seconds": 0.465,
+   "copy": 0,
+   "counts": {
+    "run": 35,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0
+   },
+   "skips": [],
+   "left_out": [],
+   "checkout": null,
+   "log": ""
+  },
+  {
+   "name": "tests/test_arasaac_door.py",
+   "tier": "full",
+   "parts": [],
+   "status": "pass",
+   "exit": 0,
+   "seconds": 4.271,
+   "copy": 0,
+   "counts": {
+    "run": 13,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0
+   },
+   "skips": [],
+   "left_out": [],
+   "checkout": null,
+   "log": ""
+  },
+  {
+   "name": "tests/test_arasaac_words.py",
+   "tier": "gate",
+   "parts": [],
+   "status": "pass",
+   "exit": 0,
+   "seconds": 3.019,
+   "copy": 0,
+   "counts": {
+    "run": 9,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0
+   },
+   "skips": [],
+   "left_out": [],
+   "checkout": null,
+   "log": ""
+  },
+  {
+   "name": "tests/test_arasaacsearch.py",
+   "tier": "gate",
+   "parts": [],
+   "status": "pass",
+   "exit": 0,
+   "seconds": 0.364,
+   "copy": 0,
+   "counts": {
+    "run": 44,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0
+   },
+   "skips": [],
+   "left_out": [],
+   "checkout": null,
+   "log": ""
+  },
+  {
+   "name": "tests/test_asr_correction.py",
+   "tier": "gate",
+   "parts": [],
+   "status": "pass",
+   "exit": 0,
+   "seconds": 0.464,
+   "copy": 0,
+   "counts": {
+    "run": 14,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0
+   },
+   "skips": [],
+   "left_out": [],
+   "checkout": null,
+   "log": ""
+  },
+  {
+   "name": "tests/test_asr_external.py",
+   "tier": "full",
+   "parts": [],
+   "status": "pass",
+   "exit": 0,
+   "seconds": 0.715,
+   "copy": 0,
+   "counts": {
+    "run": 24,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0
+   },
+   "skips": [],
+   "left_out": [],
+   "checkout": null,
+   "log": ""
+  },
+  {
+   "name": "tests/test_asr_pending.py",
+   "tier": "gate",
+   "parts": [],
+   "status": "pass",
+   "exit": 0,
+   "seconds": 0.865,
+   "copy": 0,
+   "counts": {
+    "run": 20,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0
+   },
+   "skips": [],
+   "left_out": [],
+   "checkout": null,
+   "log": ""
+  },
+  {
+   "name": "tests/test_asr_review_evidence.py",
+   "tier": "gate",
+   "parts": [],
+   "status": "pass",
+   "exit": 0,
+   "seconds": 0.364,
+   "copy": 0,
+   "counts": {
+    "run": 7,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0
+   },
+   "skips": [],
+   "left_out": [],
+   "checkout": null,
+   "log": ""
+  },
+  {
+   "name": "tests/test_asr_skill_zips.py",
+   "tier": "full",
+   "parts": [],
+   "status": "pass",
+   "exit": 0,
+   "seconds": 0.615,
+   "copy": 0,
+   "counts": {
+    "run": 4,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0
+   },
+   "skips": [],
+   "left_out": [],
+   "checkout": null,
+   "log": ""
+  },
+  {
+   "name": "tests/test_asr_workspace.py",
+   "tier": "full",
+   "parts": [],
+   "status": "pass",
+   "exit": 0,
+   "seconds": 0.464,
+   "copy": 0,
+   "counts": {
+    "run": 6,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0
+   },
+   "skips": [],
+   "left_out": [],
+   "checkout": null,
+   "log": ""
+  },
+  {
+   "name": "tests/test_asr_workspace_helper.py",
+   "tier": "full",
+   "parts": [],
+   "status": "pass",
+   "exit": 0,
+   "seconds": 0.315,
+   "copy": 0,
+   "counts": {
+    "run": 11,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0
+   },
+   "skips": [],
+   "left_out": [],
+   "checkout": null,
+   "log": ""
+  },
+  {
+   "name": "tests/test_audio_dialect.py",
+   "tier": "gate",
+   "parts": [],
+   "status": "pass",
+   "exit": 0,
+   "seconds": 0.364,
+   "copy": 0,
+   "counts": {
+    "run": 42,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0
+   },
+   "skips": [],
+   "left_out": [],
+   "checkout": null,
+   "log": ""
+  },
+  {
+   "name": "tests/test_audiofile.py",
+   "tier": "full",
+   "parts": [],
+   "status": "pass",
+   "exit": 0,
+   "seconds": 6.525,
+   "copy": 0,
+   "counts": {
+    "run": 26,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0
+   },
+   "skips": [],
+   "left_out": [],
+   "checkout": null,
+   "log": ""
+  },
+  {
+   "name": "tests/test_author.py",
+   "tier": "full",
+   "parts": [],
+   "status": "pass",
+   "exit": 0,
+   "seconds": 10.131,
+   "copy": 0,
+   "counts": {
+    "run": 27,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0
+   },
+   "skips": [],
+   "left_out": [],
+   "checkout": null,
+   "log": ""
+  },
+  {
+   "name": "tests/test_backups.py",
+   "tier": "full",
+   "parts": [],
+   "status": "pass",
+   "exit": 0,
+   "seconds": 0.715,
+   "copy": 0,
+   "counts": {
+    "run": 25,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0
+   },
+   "skips": [],
+   "left_out": [],
+   "checkout": null,
+   "log": ""
+  },
+  {
+   "name": "tests/test_book_build.py",
+   "tier": "full",
+   "parts": [],
+   "status": "pass",
+   "exit": 0,
+   "seconds": 2.869,
+   "copy": 0,
+   "counts": {
+    "run": 16,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0
+   },
+   "skips": [],
+   "left_out": [],
+   "checkout": null,
+   "log": ""
+  },
+  {
+   "name": "tests/test_book_paths.py",
+   "tier": "full",
+   "parts": [],
+   "status": "pass",
+   "exit": 0,
+   "seconds": 1.169,
+   "copy": 0,
+   "counts": {
+    "run": 3,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0
+   },
+   "skips": [],
+   "left_out": [],
+   "checkout": null,
+   "log": ""
+  },
+  {
+   "name": "tests/test_booknames.py",
+   "tier": "full",
+   "parts": [],
+   "status": "pass",
+   "exit": 0,
+   "seconds": 18.852,
+   "copy": 0,
+   "counts": {
+    "run": 12,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0
+   },
+   "skips": [],
+   "left_out": [],
+   "checkout": null,
+   "log": ""
+  },
+  {
+   "name": "tests/test_booknames_sync.py",
+   "tier": "full",
+   "parts": [],
+   "status": "pass",
+   "exit": 0,
+   "seconds": 37.687,
+   "copy": 0,
+   "counts": {
+    "run": 3,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0
+   },
+   "skips": [],
+   "left_out": [],
+   "checkout": null,
+   "log": ""
+  },
+  {
+   "name": "tests/test_browser_lint.py",
+   "tier": "full",
+   "parts": [],
+   "status": "pass",
+   "exit": 0,
+   "seconds": 1.466,
+   "copy": 0,
+   "counts": {
+    "run": 15,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0
+   },
+   "skips": [],
+   "left_out": [],
+   "checkout": null,
+   "log": ""
+  },
+  {
+   "name": "tests/test_bundle_credits.py",
+   "tier": "gate",
+   "parts": [],
+   "status": "pass",
+   "exit": 0,
+   "seconds": 0.565,
+   "copy": 0,
+   "counts": {
+    "run": 8,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0
+   },
+   "skips": [],
+   "left_out": [],
+   "checkout": null,
+   "log": ""
+  },
+  {
+   "name": "tests/test_bundle_size.py",
+   "tier": "full",
+   "parts": [],
+   "status": "pass",
+   "exit": 0,
+   "seconds": 1.266,
+   "copy": 0,
+   "counts": {
+    "run": 8,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0
+   },
+   "skips": [],
+   "left_out": [],
+   "checkout": null,
+   "log": ""
+  },
+  {
+   "name": "tests/test_caches_see_a_changed_file.py",
+   "tier": "full",
+   "parts": [],
+   "status": "pass",
+   "exit": 0,
+   "seconds": 16.845,
+   "copy": 0,
+   "counts": {
+    "run": 55,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0
+   },
+   "skips": [],
+   "left_out": [],
+   "checkout": null,
+   "log": ""
+  },
+  {
+   "name": "tests/test_captimes.py",
+   "tier": "full",
+   "parts": [],
+   "status": "pass",
+   "exit": 0,
+   "seconds": 0.515,
+   "copy": 0,
+   "counts": {
+    "run": 19,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0
+   },
+   "skips": [],
+   "left_out": [],
+   "checkout": null,
+   "log": ""
+  },
+  {
+   "name": "tests/test_channel_url.py",
+   "tier": "full",
+   "parts": [],
+   "status": "pass",
+   "exit": 0,
+   "seconds": 3.371,
+   "copy": 0,
+   "counts": {
+    "run": 12,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0
+   },
+   "skips": [],
+   "left_out": [],
+   "checkout": null,
+   "log": ""
+  },
+  {
+   "name": "tests/test_checkoutguard.py",
+   "tier": "full",
+   "parts": [],
+   "status": "pass",
+   "exit": 0,
+   "seconds": 1.366,
+   "copy": 0,
+   "counts": {
+    "run": 11,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0
+   },
+   "skips": [],
+   "left_out": [],
+   "checkout": null,
+   "log": ""
+  },
+  {
+   "name": "tests/test_choose_job.py",
+   "tier": "full",
+   "parts": [],
+   "status": "pass",
+   "exit": 0,
+   "seconds": 0.965,
+   "copy": 0,
+   "counts": {
+    "run": 4,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0
+   },
+   "skips": [],
+   "left_out": [],
+   "checkout": null,
+   "log": ""
+  },
+  {
+   "name": "tests/test_clips.py",
+   "tier": "full",
+   "parts": [],
+   "status": "pass",
+   "exit": 0,
+   "seconds": 5.779,
+   "copy": 0,
+   "counts": {
+    "run": 34,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0
+   },
+   "skips": [],
+   "left_out": [],
+   "checkout": null,
+   "log": ""
+  },
+  {
+   "name": "tests/test_concurrent_edits.py",
+   "tier": "full",
+   "parts": [],
+   "status": "pass",
+   "exit": 0,
+   "seconds": 9.79,
+   "copy": 0,
+   "counts": {
+    "run": 2,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0
+   },
+   "skips": [],
+   "left_out": [],
+   "checkout": null,
+   "log": ""
+  },
+  {
+   "name": "tests/test_config_untouched.py",
+   "tier": "full",
+   "parts": [],
+   "status": "pass",
+   "exit": 0,
+   "seconds": 0.915,
+   "copy": 0,
+   "counts": {
+    "run": 5,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0
+   },
+   "skips": [],
+   "left_out": [],
+   "checkout": null,
+   "log": ""
+  },
+  {
+   "name": "tests/test_corpus_words.py",
+   "tier": "full",
+   "parts": [],
+   "status": "pass",
+   "exit": 0,
+   "seconds": 0.515,
+   "copy": 0,
+   "counts": {
+    "run": 28,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0
+   },
+   "skips": [],
+   "left_out": [],
+   "checkout": null,
+   "log": ""
+  },
+  {
+   "name": "tests/test_cross_site.py",
+   "tier": "full",
+   "parts": [],
+   "status": "pass",
+   "exit": 0,
+   "seconds": 2.668,
+   "copy": 0,
+   "counts": {
+    "run": 18,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0
+   },
+   "skips": [],
+   "left_out": [],
+   "checkout": null,
+   "log": ""
+  },
+  {
+   "name": "tests/test_ct2translators.py",
+   "tier": "full",
+   "parts": [],
+   "status": "pass",
+   "exit": 0,
+   "seconds": 2.519,
+   "copy": 0,
+   "counts": {
+    "run": 39,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0
+   },
+   "skips": [],
+   "left_out": [],
+   "checkout": null,
+   "log": ""
+  },
+  {
+   "name": "tests/test_ctcalign.py",
+   "tier": "gate",
+   "parts": [],
+   "status": "pass",
+   "exit": 0,
+   "seconds": 0.415,
+   "copy": 0,
+   "counts": {
+    "run": 4,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0
+   },
+   "skips": [],
+   "left_out": [],
+   "checkout": null,
+   "log": ""
+  },
+  {
+   "name": "tests/test_damaged_store.py",
+   "tier": "full",
+   "parts": [],
+   "status": "pass",
+   "exit": 0,
+   "seconds": 0.67,
+   "copy": 0,
+   "counts": {
+    "run": 13,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0
+   },
+   "skips": [],
+   "left_out": [],
+   "checkout": null,
+   "log": ""
+  },
+  {
+   "name": "tests/test_deck_unreadable.py",
+   "tier": "gate",
+   "parts": [],
+   "status": "pass",
+   "exit": 0,
+   "seconds": 0.419,
+   "copy": 0,
+   "counts": {
+    "run": 3,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0
+   },
+   "skips": [],
+   "left_out": [],
+   "checkout": null,
+   "log": ""
+  },
+  {
+   "name": "tests/test_deckroutes.py",
+   "tier": "full",
+   "parts": [],
+   "status": "pass",
+   "exit": 0,
+   "seconds": 2.168,
+   "copy": 0,
+   "counts": {
+    "run": 59,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0
+   },
+   "skips": [],
+   "left_out": [],
+   "checkout": null,
+   "log": ""
+  },
+  {
+   "name": "tests/test_decks.py",
+   "tier": "full",
+   "parts": [],
+   "status": "pass",
+   "exit": 0,
+   "seconds": 1.967,
+   "copy": 0,
+   "counts": {
+    "run": 114,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0
+   },
+   "skips": [],
+   "left_out": [],
+   "checkout": null,
+   "log": ""
+  },
+  {
+   "name": "tests/test_decktrash.py",
+   "tier": "gate",
+   "parts": [],
+   "status": "pass",
+   "exit": 0,
+   "seconds": 0.515,
+   "copy": 0,
+   "counts": {
+    "run": 5,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0
+   },
+   "skips": [],
+   "left_out": [],
+   "checkout": null,
+   "log": ""
+  },
+  {
+   "name": "tests/test_decomposition.py",
+   "tier": "full",
+   "parts": [],
+   "status": "pass",
+   "exit": 0,
+   "seconds": 0.615,
+   "copy": 0,
+   "counts": {
+    "run": 9,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0
+   },
+   "skips": [],
+   "left_out": [],
+   "checkout": null,
+   "log": ""
+  },
+  {
+   "name": "tests/test_definitions.py",
+   "tier": "full",
+   "parts": [],
+   "status": "pass",
+   "exit": 0,
+   "seconds": 0.665,
+   "copy": 0,
+   "counts": {
+    "run": 3,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0
+   },
+   "skips": [],
+   "left_out": [],
+   "checkout": null,
+   "log": ""
+  },
+  {
+   "name": "tests/test_devices_page.py",
+   "tier": "gate",
+   "parts": [],
+   "status": "pass",
+   "exit": 0,
+   "seconds": 0.716,
+   "copy": 0,
+   "counts": {
+    "run": 15,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0
+   },
+   "skips": [],
+   "left_out": [],
+   "checkout": null,
+   "log": ""
+  },
+  {
+   "name": "tests/test_dialect_bugs.py",
+   "tier": "gate",
+   "parts": [],
+   "status": "pass",
+   "exit": 0,
+   "seconds": 0.665,
+   "copy": 0,
+   "counts": {
+    "run": 11,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0
+   },
+   "skips": [],
+   "left_out": [],
+   "checkout": null,
+   "log": ""
+  },
+  {
+   "name": "tests/test_dialect_corpus.py",
+   "tier": "gate",
+   "parts": [],
+   "status": "pass",
+   "exit": 0,
+   "seconds": 0.515,
+   "copy": 0,
+   "counts": {
+    "run": 10,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0
+   },
+   "skips": [],
+   "left_out": [],
+   "checkout": null,
+   "log": ""
+  },
+  {
+   "name": "tests/test_dialect_everywhere.py",
+   "tier": "gate",
+   "parts": [],
+   "status": "pass",
+   "exit": 0,
+   "seconds": 1.166,
+   "copy": 0,
+   "counts": {
+    "run": 13,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0
+   },
+   "skips": [],
+   "left_out": [],
+   "checkout": null,
+   "log": ""
+  },
+  {
+   "name": "tests/test_dict_words.py",
+   "tier": "gate",
+   "parts": [],
+   "status": "pass",
+   "exit": 0,
+   "seconds": 0.465,
+   "copy": 0,
+   "counts": {
+    "run": 24,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0
+   },
+   "skips": [],
+   "left_out": [],
+   "checkout": null,
+   "log": ""
+  },
+  {
+   "name": "tests/test_dictdoor.py",
+   "tier": "gate",
+   "parts": [],
+   "status": "pass",
+   "exit": 0,
+   "seconds": 2.318,
+   "copy": 0,
+   "counts": {
+    "run": 18,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0
+   },
+   "skips": [],
+   "left_out": [],
+   "checkout": null,
+   "log": ""
+  },
+  {
+   "name": "tests/test_dictdoor_bilingual.py",
+   "tier": "full",
+   "parts": [],
+   "status": "pass",
+   "exit": 0,
+   "seconds": 2.72,
+   "copy": 0,
+   "counts": {
+    "run": 11,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0
+   },
+   "skips": [],
+   "left_out": [],
+   "checkout": null,
+   "log": ""
+  },
+  {
+   "name": "tests/test_dictdoor_gloss.py",
+   "tier": "gate",
+   "parts": [],
+   "status": "pass",
+   "exit": 0,
+   "seconds": 1.918,
+   "copy": 0,
+   "counts": {
+    "run": 18,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0
+   },
+   "skips": [],
+   "left_out": [],
+   "checkout": null,
+   "log": ""
+  },
+  {
+   "name": "tests/test_dictdoor_rows.py",
+   "tier": "full",
+   "parts": [],
+   "status": "pass",
+   "exit": 0,
+   "seconds": 5.726,
+   "copy": 0,
+   "counts": {
+    "run": 4,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0
+   },
+   "skips": [],
+   "left_out": [],
+   "checkout": null,
+   "log": ""
+  },
+  {
+   "name": "tests/test_dictdoor_sentence.py",
+   "tier": "full",
+   "parts": [],
+   "status": "pass",
+   "exit": 0,
+   "seconds": 0.816,
+   "copy": 0,
+   "counts": {
+    "run": 11,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0
+   },
+   "skips": [],
+   "left_out": [],
+   "checkout": null,
+   "log": ""
+  },
+  {
+   "name": "tests/test_dictdoor_sentence_lent.py",
+   "tier": "full",
+   "parts": [],
+   "status": "pass",
+   "exit": 0,
+   "seconds": 0.715,
+   "copy": 0,
+   "counts": {
+    "run": 5,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0
+   },
+   "skips": [],
+   "left_out": [],
+   "checkout": null,
+   "log": ""
+  },
+  {
+   "name": "tests/test_dictdoor_sources.py",
+   "tier": "gate",
+   "parts": [],
+   "status": "pass",
+   "exit": 0,
+   "seconds": 1.317,
+   "copy": 0,
+   "counts": {
+    "run": 4,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0
+   },
+   "skips": [],
+   "left_out": [],
+   "checkout": null,
+   "log": ""
+  },
+  {
+   "name": "tests/test_dictdoor_written.py",
+   "tier": "full",
+   "parts": [],
+   "status": "pass",
+   "exit": 0,
+   "seconds": 2.368,
+   "copy": 0,
+   "counts": {
+    "run": 6,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0
+   },
+   "skips": [],
+   "left_out": [],
+   "checkout": null,
+   "log": ""
+  },
+  {
+   "name": "tests/test_dictlink.py",
+   "tier": "full",
+   "parts": [],
+   "status": "pass",
+   "exit": 0,
+   "seconds": 0.916,
+   "copy": 0,
+   "counts": {
+    "run": 21,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0
+   },
+   "skips": [],
+   "left_out": [],
+   "checkout": null,
+   "log": ""
+  },
+  {
+   "name": "tests/test_doclinks.py",
+   "tier": "full",
+   "parts": [],
+   "status": "pass",
+   "exit": 0,
+   "seconds": 1.216,
+   "copy": 0,
+   "counts": {
+    "run": 72,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0
+   },
+   "skips": [],
+   "left_out": [],
+   "checkout": null,
+   "log": ""
+  },
+  {
+   "name": "tests/test_download.py",
+   "tier": "full",
+   "parts": [],
+   "status": "pass",
+   "exit": 0,
+   "seconds": 6.927,
+   "copy": 0,
+   "counts": {
+    "run": 70,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0
+   },
+   "skips": [],
+   "left_out": [],
+   "checkout": null,
+   "log": ""
+  },
+  {
+   "name": "tests/test_drafts.py",
+   "tier": "gate",
+   "parts": [],
+   "status": "pass",
+   "exit": 0,
+   "seconds": 3.27,
+   "copy": 0,
+   "counts": {
+    "run": 10,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0
+   },
+   "skips": [],
+   "left_out": [],
+   "checkout": null,
+   "log": ""
+  },
+  {
+   "name": "tests/test_ensound.py",
+   "tier": "gate",
+   "parts": [],
+   "status": "pass",
+   "exit": 0,
+   "seconds": 0.464,
+   "copy": 0,
+   "counts": {
+    "run": 29,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0
+   },
+   "skips": [],
+   "left_out": [],
+   "checkout": null,
+   "log": ""
+  },
+  {
+   "name": "tests/test_envsetup_probe.py",
+   "tier": "full",
+   "parts": [],
+   "status": "pass",
+   "exit": 0,
+   "seconds": 0.815,
+   "copy": 0,
+   "counts": {
+    "run": 1,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0
+   },
+   "skips": [],
+   "left_out": [],
+   "checkout": null,
+   "log": ""
+  },
+  {
+   "name": "tests/test_example_per_scheme.py",
+   "tier": "gate",
+   "parts": [],
+   "status": "pass",
+   "exit": 0,
+   "seconds": 0.365,
+   "copy": 0,
+   "counts": {
+    "run": 4,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0
+   },
+   "skips": [],
+   "left_out": [],
+   "checkout": null,
+   "log": ""
+  },
+  {
+   "name": "tests/test_exercises.py",
+   "tier": "gate",
+   "parts": [],
+   "status": "pass",
+   "exit": 0,
+   "seconds": 1.968,
+   "copy": 0,
+   "counts": {
+    "run": 103,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0
+   },
+   "skips": [],
+   "left_out": [],
+   "checkout": null,
+   "log": ""
+  },
+  {
+   "name": "tests/test_fa_colloquial.py",
+   "tier": "full",
+   "parts": [],
+   "status": "pass",
+   "exit": 0,
+   "seconds": 11.686,
+   "copy": 0,
+   "counts": {
+    "run": 56,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0
+   },
+   "skips": [],
+   "left_out": [],
+   "checkout": null,
+   "log": ""
+  },
+  {
+   "name": "tests/test_faultlog.py",
+   "tier": "full",
+   "parts": [],
+   "status": "pass",
+   "exit": 0,
+   "seconds": 1.167,
+   "copy": 0,
+   "counts": {
+    "run": 28,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0
+   },
+   "skips": [],
+   "left_out": [],
+   "checkout": null,
+   "log": ""
+  },
+  {
+   "name": "tests/test_fillwords.py",
+   "tier": "gate",
+   "parts": [],
+   "status": "pass",
+   "exit": 0,
+   "seconds": 1.568,
+   "copy": 0,
+   "counts": {
+    "run": 5,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0
+   },
+   "skips": [],
+   "left_out": [],
+   "checkout": null,
+   "log": ""
+  },
+  {
+   "name": "tests/test_film_audio.py",
+   "tier": "full",
+   "parts": [],
+   "status": "pass",
+   "exit": 0,
+   "seconds": 7.129,
+   "copy": 0,
+   "counts": {
+    "run": 49,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0
+   },
+   "skips": [],
+   "left_out": [],
+   "checkout": null,
+   "log": ""
+  },
+  {
+   "name": "tests/test_flashcard_direction.py",
+   "tier": "gate",
+   "parts": [],
+   "status": "pass",
+   "exit": 0,
+   "seconds": 0.368,
+   "copy": 0,
+   "counts": {
+    "run": 8,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0
+   },
+   "skips": [],
+   "left_out": [],
+   "checkout": null,
+   "log": ""
+  },
+  {
+   "name": "tests/test_flashcard_sides.py",
+   "tier": "gate",
+   "parts": [],
+   "status": "pass",
+   "exit": 0,
+   "seconds": 1.016,
+   "copy": 0,
+   "counts": {
+    "run": 33,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0
+   },
+   "skips": [],
+   "left_out": [],
+   "checkout": null,
+   "log": ""
+  },
+  {
+   "name": "tests/test_follow_up_paper.py",
+   "tier": "full",
+   "parts": [],
+   "status": "pass",
+   "exit": 0,
+   "seconds": 13.342,
+   "copy": 0,
+   "counts": {
+    "run": 4,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0
+   },
+   "skips": [],
+   "left_out": [],
+   "checkout": null,
+   "log": ""
+  },
+  {
+   "name": "tests/test_gear_player.py",
+   "tier": "full",
+   "parts": [],
+   "status": "pass",
+   "exit": 0,
+   "seconds": 0.565,
+   "copy": 0,
+   "counts": {
+    "run": 32,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0
+   },
+   "skips": [],
+   "left_out": [],
+   "checkout": null,
+   "log": ""
+  },
+  {
+   "name": "tests/test_gear_reader.py",
+   "tier": "full",
+   "parts": [],
+   "status": "pass",
+   "exit": 0,
+   "seconds": 1.819,
+   "copy": 0,
+   "counts": {
+    "run": 26,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0
+   },
+   "skips": [],
+   "left_out": [],
+   "checkout": null,
+   "log": ""
+  },
+  {
+   "name": "tests/test_gear_studio.py",
+   "tier": "full",
+   "parts": [],
+   "status": "pass",
+   "exit": 0,
+   "seconds": 1.066,
+   "copy": 0,
+   "counts": {
+    "run": 42,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0
+   },
+   "skips": [],
+   "left_out": [],
+   "checkout": null,
+   "log": ""
+  },
+  {
+   "name": "tests/test_getarasaac.py",
+   "tier": "full",
+   "parts": [],
+   "status": "pass",
+   "exit": 0,
+   "seconds": 16.849,
+   "copy": 0,
+   "counts": {
+    "run": 56,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0
+   },
+   "skips": [],
+   "left_out": [],
+   "checkout": null,
+   "log": ""
+  },
+  {
+   "name": "tests/test_getfreq.py",
+   "tier": "full",
+   "parts": [],
+   "status": "pass",
+   "exit": 0,
+   "seconds": 60.195,
+   "copy": 0,
+   "counts": {
+    "run": 23,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0
+   },
+   "skips": [],
+   "left_out": [],
+   "checkout": null,
+   "log": ""
+  },
+  {
+   "name": "tests/test_getstt.py",
+   "tier": "full",
+   "parts": [],
+   "status": "partial",
+   "exit": 77,
+   "seconds": 5.832,
+   "copy": 0,
+   "counts": {
+    "run": 56,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 1
+   },
+   "skips": [
+    {
+     "test": "Pins.test_the_language_list_is_the_installed_programs_own",
+     "reason": "opt-in: needs a really installed program"
+    }
+   ],
+   "left_out": [],
+   "checkout": null,
+   "log": ""
+  },
+  {
+   "name": "tests/test_gloss_jobs_end_to_end.py",
+   "tier": "full",
+   "parts": [],
+   "status": "pass",
+   "exit": 0,
+   "seconds": 17.397,
+   "copy": 0,
+   "counts": {
+    "run": 2,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0
+   },
+   "skips": [],
+   "left_out": [],
+   "checkout": null,
+   "log": ""
+  },
+  {
+   "name": "tests/test_gloss_names_block.py",
+   "tier": "full",
+   "parts": [],
+   "status": "pass",
+   "exit": 0,
+   "seconds": 0.865,
+   "copy": 0,
+   "counts": {
+    "run": 6,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0
+   },
+   "skips": [],
+   "left_out": [],
+   "checkout": null,
+   "log": ""
+  },
+  {
+   "name": "tests/test_gloss_rules.py",
+   "tier": "full",
+   "parts": [],
+   "status": "pass",
+   "exit": 0,
+   "seconds": 31.23,
+   "copy": 0,
+   "counts": {
+    "run": 30,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0
+   },
+   "skips": [],
+   "left_out": [],
+   "checkout": null,
+   "log": ""
+  },
+  {
+   "name": "tests/test_glossagree.py",
+   "tier": "gate",
+   "parts": [],
+   "status": "pass",
+   "exit": 0,
+   "seconds": 1.868,
+   "copy": 0,
+   "counts": {
+    "run": 27,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0
+   },
+   "skips": [],
+   "left_out": [],
+   "checkout": null,
+   "log": ""
+  },
+  {
+   "name": "tests/test_glosscorpus.py",
+   "tier": "gate",
+   "parts": [],
+   "status": "pass",
+   "exit": 0,
+   "seconds": 0.668,
+   "copy": 0,
+   "counts": {
+    "run": 16,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0
+   },
+   "skips": [],
+   "left_out": [],
+   "checkout": null,
+   "log": ""
+  },
+  {
+   "name": "tests/test_glosscount.py",
+   "tier": "full",
+   "parts": [],
+   "status": "pass",
+   "exit": 0,
+   "seconds": 0.715,
+   "copy": 0,
+   "counts": {
+    "run": 9,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0
+   },
+   "skips": [],
+   "left_out": [],
+   "checkout": null,
+   "log": ""
+  },
+  {
+   "name": "tests/test_glosscredits_tex.py",
+   "tier": "gate",
+   "parts": [],
+   "status": "pass",
+   "exit": 0,
+   "seconds": 0.365,
+   "copy": 0,
+   "counts": {
+    "run": 6,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0
+   },
+   "skips": [],
+   "left_out": [],
+   "checkout": null,
+   "log": ""
+  },
+  {
+   "name": "tests/test_glossdistribute.py",
+   "tier": "gate",
+   "parts": [],
+   "status": "pass",
+   "exit": 0,
+   "seconds": 0.464,
+   "copy": 0,
+   "counts": {
+    "run": 28,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0
+   },
+   "skips": [],
+   "left_out": [],
+   "checkout": null,
+   "log": ""
+  },
+  {
+   "name": "tests/test_glossdoubt.py",
+   "tier": "full",
+   "parts": [],
+   "status": "pass",
+   "exit": 0,
+   "seconds": 20.153,
+   "copy": 0,
+   "counts": {
+    "run": 20,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0
+   },
+   "skips": [],
+   "left_out": [],
+   "checkout": null,
+   "log": ""
+  },
+  {
+   "name": "tests/test_glossforms.py",
+   "tier": "gate",
+   "parts": [],
+   "status": "partial",
+   "exit": 77,
+   "seconds": 6.475,
+   "copy": 0,
+   "counts": {
+    "run": 163,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 3
+   },
+   "skips": [
+    {
+     "test": "AgainstTheComputersDictionaries.test_persian",
+     "reason": "PARSEH_FORMS_DICT names no folder of dictionaries"
+    },
+    {
+     "test": "AgainstTheComputersDictionaries.test_turkish",
+     "reason": "PARSEH_FORMS_DICT names no folder of dictionaries"
+    },
+    {
+     "test": "FormedDriven.test_rows",
+     "reason": "PARSEH_FORMS_DRIVE_LEX not set"
+    }
+   ],
+   "left_out": [],
+   "checkout": null,
+   "log": ""
+  },
+  {
+   "name": "tests/test_glossforms_fresh.py",
+   "tier": "full",
+   "parts": [],
+   "status": "pass",
+   "exit": 0,
+   "seconds": 0.465,
+   "copy": 0,
+   "counts": {
+    "run": 7,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0
+   },
+   "skips": [],
+   "left_out": [],
+   "checkout": null,
+   "log": ""
+  },
+  {
+   "name": "tests/test_glossgrammar.py",
+   "tier": "gate",
+   "parts": [],
+   "status": "pass",
+   "exit": 0,
+   "seconds": 4.071,
+   "copy": 0,
+   "counts": {
+    "run": 103,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0
+   },
+   "skips": [],
+   "left_out": [],
+   "checkout": null,
+   "log": ""
+  },
+  {
+   "name": "tests/test_glossing.py",
+   "tier": "gate",
+   "parts": [],
+   "status": "pass",
+   "exit": 0,
+   "seconds": 360.229,
+   "copy": 0,
+   "counts": {
+    "run": 216,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0
+   },
+   "skips": [],
+   "left_out": [],
+   "checkout": null,
+   "log": ""
+  },
+  {
+   "name": "tests/test_glossing_en_text.py",
+   "tier": "gate",
+   "parts": [],
+   "status": "pass",
+   "exit": 0,
+   "seconds": 2.522,
+   "copy": 0,
+   "counts": {
+    "run": 91,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0
+   },
+   "skips": [],
+   "left_out": [],
+   "checkout": null,
+   "log": ""
+  },
+  {
+   "name": "tests/test_glossjob.py",
+   "tier": "full",
+   "parts": [],
+   "status": "pass",
+   "exit": 0,
+   "seconds": 136.024,
+   "copy": 0,
+   "counts": {
+    "run": 24,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0
+   },
+   "skips": [],
+   "left_out": [],
+   "checkout": null,
+   "log": ""
+  },
+  {
+   "name": "tests/test_glossjob_routes.py",
+   "tier": "full",
+   "parts": [],
+   "status": "pass",
+   "exit": 0,
+   "seconds": 16.605,
+   "copy": 0,
+   "counts": {
+    "run": 13,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0
+   },
+   "skips": [],
+   "left_out": [],
+   "checkout": null,
+   "log": ""
+  },
+  {
+   "name": "tests/test_glossladder.py",
+   "tier": "gate",
+   "parts": [],
+   "status": "pass",
+   "exit": 0,
+   "seconds": 0.966,
+   "copy": 0,
+   "counts": {
+    "run": 19,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0
+   },
+   "skips": [],
+   "left_out": [],
+   "checkout": null,
+   "log": ""
+  },
+  {
+   "name": "tests/test_glossland.py",
+   "tier": "gate",
+   "parts": [],
+   "status": "pass",
+   "exit": 0,
+   "seconds": 0.815,
+   "copy": 0,
+   "counts": {
+    "run": 3,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0
+   },
+   "skips": [],
+   "left_out": [],
+   "checkout": null,
+   "log": ""
+  },
+  {
+   "name": "tests/test_glosslevels.py",
+   "tier": "gate",
+   "parts": [],
+   "status": "pass",
+   "exit": 0,
+   "seconds": 0.465,
+   "copy": 0,
+   "counts": {
+    "run": 10,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0
+   },
+   "skips": [],
+   "left_out": [],
+   "checkout": null,
+   "log": ""
+  },
+  {
+   "name": "tests/test_glosslexicon.py",
+   "tier": "full",
+   "parts": [],
+   "status": "pass",
+   "exit": 0,
+   "seconds": 13.242,
+   "copy": 0,
+   "counts": {
+    "run": 41,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0
+   },
+   "skips": [],
+   "left_out": [],
+   "checkout": null,
+   "log": ""
+  },
+  {
+   "name": "tests/test_glossline.py",
+   "tier": "gate",
+   "parts": [],
+   "status": "pass",
+   "exit": 0,
+   "seconds": 0.915,
+   "copy": 0,
+   "counts": {
+    "run": 18,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0
+   },
+   "skips": [],
+   "left_out": [],
+   "checkout": null,
+   "log": ""
+  },
+  {
+   "name": "tests/test_glossmodel.py",
+   "tier": "gate",
+   "parts": [],
+   "status": "partial",
+   "exit": 77,
+   "seconds": 25.469,
+   "copy": 0,
+   "counts": {
+    "run": 167,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 2
+   },
+   "skips": [
+    {
+     "test": "WritingForReal.test_a_real_model_divides_a_translation_under_its_grammar",
+     "reason": "a real GGUF file and the llama.cpp runtime: PARSEH_TEST_GGUF, PARSEH_TEST_LLAMA_PY"
+    },
+    {
+     "test": "WritingForReal.test_a_real_model_writes_one_short_line_under_the_grammar",
+     "reason": "a real GGUF file and the llama.cpp runtime: PARSEH_TEST_GGUF, PARSEH_TEST_LLAMA_PY"
+    }
+   ],
+   "left_out": [],
+   "checkout": null,
+   "log": ""
+  },
+  {
+   "name": "tests/test_glossorder.py",
+   "tier": "gate",
+   "parts": [],
+   "status": "pass",
+   "exit": 0,
+   "seconds": 0.866,
+   "copy": 0,
+   "counts": {
+    "run": 64,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0
+   },
+   "skips": [],
+   "left_out": [],
+   "checkout": null,
+   "log": ""
+  },
+  {
+   "name": "tests/test_glossown.py",
+   "tier": "gate",
+   "parts": [],
+   "status": "pass",
+   "exit": 0,
+   "seconds": 3.422,
+   "copy": 0,
+   "counts": {
+    "run": 28,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0
+   },
+   "skips": [],
+   "left_out": [],
+   "checkout": null,
+   "log": ""
+  },
+  {
+   "name": "tests/test_glosspage.py",
+   "tier": "gate",
+   "parts": [],
+   "status": "pass",
+   "exit": 0,
+   "seconds": 0.365,
+   "copy": 0,
+   "counts": {
+    "run": 15,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0
+   },
+   "skips": [],
+   "left_out": [],
+   "checkout": null,
+   "log": ""
+  },
+  {
+   "name": "tests/test_glossquality.py",
+   "tier": "gate",
+   "parts": [],
+   "status": "pass",
+   "exit": 0,
+   "seconds": 0.566,
+   "copy": 0,
+   "counts": {
+    "run": 22,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0
+   },
+   "skips": [],
+   "left_out": [],
+   "checkout": null,
+   "log": ""
+  },
+  {
+   "name": "tests/test_glossregion.py",
+   "tier": "full",
+   "parts": [],
+   "status": "pass",
+   "exit": 0,
+   "seconds": 4.931,
+   "copy": 0,
+   "counts": {
+    "run": 45,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0
+   },
+   "skips": [],
+   "left_out": [],
+   "checkout": null,
+   "log": ""
+  },
+  {
+   "name": "tests/test_glossreview.py",
+   "tier": "full",
+   "parts": [],
+   "status": "pass",
+   "exit": 0,
+   "seconds": 10.093,
+   "copy": 0,
+   "counts": {
+    "run": 50,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0
+   },
+   "skips": [],
+   "left_out": [],
+   "checkout": null,
+   "log": ""
+  },
+  {
+   "name": "tests/test_glossreview_e2e.py",
+   "tier": "full",
+   "parts": [],
+   "status": "pass",
+   "exit": 0,
+   "seconds": 43.316,
+   "copy": 0,
+   "counts": {
+    "run": 3,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0
+   },
+   "skips": [],
+   "left_out": [],
+   "checkout": null,
+   "log": ""
+  },
+  {
+   "name": "tests/test_glossreview_sent.py",
+   "tier": "full",
+   "parts": [],
+   "status": "pass",
+   "exit": 0,
+   "seconds": 5.431,
+   "copy": 0,
+   "counts": {
+    "run": 35,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0
+   },
+   "skips": [],
+   "left_out": [],
+   "checkout": null,
+   "log": ""
+  },
+  {
+   "name": "tests/test_glossscore.py",
+   "tier": "gate",
+   "parts": [],
+   "status": "pass",
+   "exit": 0,
+   "seconds": 2.572,
+   "copy": 0,
+   "counts": {
+    "run": 25,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0
+   },
+   "skips": [],
+   "left_out": [],
+   "checkout": null,
+   "log": ""
+  },
+  {
+   "name": "tests/test_glosssense.py",
+   "tier": "gate",
+   "parts": [],
+   "status": "pass",
+   "exit": 0,
+   "seconds": 0.415,
+   "copy": 0,
+   "counts": {
+    "run": 13,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0
+   },
+   "skips": [],
+   "left_out": [],
+   "checkout": null,
+   "log": ""
+  },
+  {
+   "name": "tests/test_glosssound.py",
+   "tier": "gate",
+   "parts": [],
+   "status": "pass",
+   "exit": 0,
+   "seconds": 3.071,
+   "copy": 0,
+   "counts": {
+    "run": 119,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0
+   },
+   "skips": [],
+   "left_out": [],
+   "checkout": null,
+   "log": ""
+  },
+  {
+   "name": "tests/test_glossspan.py",
+   "tier": "gate",
+   "parts": [],
+   "status": "pass",
+   "exit": 0,
+   "seconds": 0.866,
+   "copy": 0,
+   "counts": {
+    "run": 30,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0
+   },
+   "skips": [],
+   "left_out": [],
+   "checkout": null,
+   "log": ""
+  },
+  {
+   "name": "tests/test_glossunits.py",
+   "tier": "gate",
+   "parts": [],
+   "status": "pass",
+   "exit": 0,
+   "seconds": 100.59,
+   "copy": 0,
+   "counts": {
+    "run": 390,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0
+   },
+   "skips": [],
+   "left_out": [],
+   "checkout": null,
+   "log": ""
+  },
+  {
+   "name": "tests/test_glossverbphrase.py",
+   "tier": "full",
+   "parts": [],
+   "status": "pass",
+   "exit": 0,
+   "seconds": 0.666,
+   "copy": 0,
+   "counts": {
+    "run": 26,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0
+   },
+   "skips": [],
+   "left_out": [],
+   "checkout": null,
+   "log": ""
+  },
+  {
+   "name": "tests/test_guide_addresses.py",
+   "tier": "full",
+   "parts": [],
+   "status": "pass",
+   "exit": 0,
+   "seconds": 0.365,
+   "copy": 0,
+   "counts": {
+    "run": 1,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0
+   },
+   "skips": [],
+   "left_out": [],
+   "checkout": null,
+   "log": ""
+  },
+  {
+   "name": "tests/test_guide_published.py",
+   "tier": "full",
+   "parts": [],
+   "status": "pass",
+   "exit": 0,
+   "seconds": 9.137,
+   "copy": 0,
+   "counts": {
+    "run": 18,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0
+   },
+   "skips": [],
+   "left_out": [],
+   "checkout": null,
+   "log": ""
+  },
+  {
+   "name": "tests/test_harness_stores.py",
+   "tier": "full",
+   "parts": [],
+   "status": "pass",
+   "exit": 0,
+   "seconds": 29.834,
+   "copy": 0,
+   "counts": {
+    "run": 19,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0
+   },
+   "skips": [],
+   "left_out": [],
+   "checkout": null,
+   "log": ""
+  },
+  {
+   "name": "tests/test_html_guide.py",
+   "tier": "full",
+   "parts": [],
+   "status": "pass",
+   "exit": 0,
+   "seconds": 29.282,
+   "copy": 0,
+   "counts": {
+    "run": 103,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0
+   },
+   "skips": [],
+   "left_out": [],
+   "checkout": null,
+   "log": ""
+  },
+  {
+   "name": "tests/test_index_tool_scratch.py",
+   "tier": "full",
+   "parts": [],
+   "status": "pass",
+   "exit": 0,
+   "seconds": 0.966,
+   "copy": 0,
+   "counts": {
+    "run": 1,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0
+   },
+   "skips": [],
+   "left_out": [],
+   "checkout": null,
+   "log": ""
+  },
+  {
+   "name": "tests/test_ipa_book_pdf.py",
+   "tier": "full",
+   "parts": [],
+   "status": "pass",
+   "exit": 0,
+   "seconds": 4.774,
+   "copy": 0,
+   "counts": {
+    "run": 3,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0
+   },
+   "skips": [],
+   "left_out": [],
+   "checkout": null,
+   "log": ""
+  },
+  {
+   "name": "tests/test_jobplace.py",
+   "tier": "full",
+   "parts": [],
+   "status": "pass",
+   "exit": 0,
+   "seconds": 0.623,
+   "copy": 0,
+   "counts": {
+    "run": 14,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0
+   },
+   "skips": [],
+   "left_out": [],
+   "checkout": null,
+   "log": ""
+  },
+  {
+   "name": "tests/test_jobs_device.py",
+   "tier": "full",
+   "parts": [],
+   "status": "pass",
+   "exit": 0,
+   "seconds": 4.875,
+   "copy": 0,
+   "counts": {
+    "run": 7,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0
+   },
+   "skips": [],
+   "left_out": [],
+   "checkout": null,
+   "log": ""
+  },
+  {
+   "name": "tests/test_langfile.py",
+   "tier": "full",
+   "parts": [],
+   "status": "pass",
+   "exit": 0,
+   "seconds": 1.869,
+   "copy": 0,
+   "counts": {
+    "run": 5,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0
+   },
+   "skips": [],
+   "left_out": [],
+   "checkout": null,
+   "log": ""
+  },
+  {
+   "name": "tests/test_langs_css.py",
+   "tier": "full",
+   "parts": [],
+   "status": "pass",
+   "exit": 0,
+   "seconds": 0.566,
+   "copy": 0,
+   "counts": {
+    "run": 3,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0
+   },
+   "skips": [],
+   "left_out": [],
+   "checkout": null,
+   "log": ""
+  },
+  {
+   "name": "tests/test_language_data_docs.py",
+   "tier": "full",
+   "parts": [],
+   "status": "pass",
+   "exit": 0,
+   "seconds": 9.886,
+   "copy": 0,
+   "counts": {
+    "run": 13,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0
+   },
+   "skips": [],
+   "left_out": [],
+   "checkout": null,
+   "log": ""
+  },
+  {
+   "name": "tests/test_language_examples.py",
+   "tier": "full",
+   "parts": [],
+   "status": "pass",
+   "exit": 0,
+   "seconds": 0.716,
+   "copy": 0,
+   "counts": {
+    "run": 9,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0
+   },
+   "skips": [],
+   "left_out": [],
+   "checkout": null,
+   "log": ""
+  },
+  {
+   "name": "tests/test_languages_easier.py",
+   "tier": "gate",
+   "parts": [],
+   "status": "pass",
+   "exit": 0,
+   "seconds": 0.766,
+   "copy": 0,
+   "counts": {
+    "run": 17,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0
+   },
+   "skips": [],
+   "left_out": [],
+   "checkout": null,
+   "log": ""
+  },
+  {
+   "name": "tests/test_languages_store.py",
+   "tier": "full",
+   "parts": [],
+   "status": "pass",
+   "exit": 0,
+   "seconds": 6.329,
+   "copy": 0,
+   "counts": {
+    "run": 36,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0
+   },
+   "skips": [],
+   "left_out": [],
+   "checkout": null,
+   "log": ""
+  },
+  {
+   "name": "tests/test_lastknown.py",
+   "tier": "full",
+   "parts": [],
+   "status": "pass",
+   "exit": 0,
+   "seconds": 2.221,
+   "copy": 0,
+   "counts": {
+    "run": 7,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0
+   },
+   "skips": [],
+   "left_out": [],
+   "checkout": null,
+   "log": ""
+  },
+  {
+   "name": "tests/test_later.py",
+   "tier": "full",
+   "parts": [],
+   "status": "pass",
+   "exit": 0,
+   "seconds": 3.021,
+   "copy": 0,
+   "counts": {
+    "run": 49,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0
+   },
+   "skips": [],
+   "left_out": [],
+   "checkout": null,
+   "log": ""
+  },
+  {
+   "name": "tests/test_later_receive.py",
+   "tier": "full",
+   "parts": [],
+   "status": "pass",
+   "exit": 0,
+   "seconds": 3.123,
+   "copy": 0,
+   "counts": {
+    "run": 32,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0
+   },
+   "skips": [],
+   "left_out": [],
+   "checkout": null,
+   "log": ""
+  },
+  {
+   "name": "tests/test_latex.py",
+   "tier": "full",
+   "parts": [],
+   "status": "pass",
+   "exit": 0,
+   "seconds": 1.518,
+   "copy": 0,
+   "counts": {
+    "run": 93,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0
+   },
+   "skips": [],
+   "left_out": [],
+   "checkout": null,
+   "log": ""
+  },
+  {
+   "name": "tests/test_latex_batch.py",
+   "tier": "full",
+   "parts": [],
+   "status": "pass",
+   "exit": 0,
+   "seconds": 10.239,
+   "copy": 0,
+   "counts": {
+    "run": 40,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0
+   },
+   "skips": [],
+   "left_out": [],
+   "checkout": null,
+   "log": ""
+  },
+  {
+   "name": "tests/test_latex_in_prompts.py",
+   "tier": "full",
+   "parts": [],
+   "status": "pass",
+   "exit": 0,
+   "seconds": 1.467,
+   "copy": 0,
+   "counts": {
+    "run": 17,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0
+   },
+   "skips": [],
+   "left_out": [],
+   "checkout": null,
+   "log": ""
+  },
+  {
+   "name": "tests/test_latex_inline.py",
+   "tier": "full",
+   "parts": [],
+   "status": "partial",
+   "exit": 77,
+   "seconds": 2.319,
+   "copy": 0,
+   "counts": {
+    "run": 3,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 1
+   },
+   "skips": [
+    {
+     "test": "InlineDepth.test_the_probe_never_touches_the_kept_drawing_itself",
+     "reason": "chemistry's own packages are not on this computer: mhchem and chemfig are not among Parseh's own TeX packages yet: the theme \"chemistry\" uses them, and a theme's packages beyond the base are used only once Parseh has got them."
+    }
+   ],
+   "left_out": [],
+   "checkout": null,
+   "log": ""
+  },
+  {
+   "name": "tests/test_launcher_windows.py",
+   "tier": "full",
+   "parts": [],
+   "status": "pass",
+   "exit": 0,
+   "seconds": 0.966,
+   "copy": 0,
+   "counts": {
+    "run": 9,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0
+   },
+   "skips": [],
+   "left_out": [],
+   "checkout": null,
+   "log": ""
+  },
+  {
+   "name": "tests/test_laysetup.py",
+   "tier": "full",
+   "parts": [],
+   "status": "pass",
+   "exit": 0,
+   "seconds": 0.966,
+   "copy": 0,
+   "counts": {
+    "run": 8,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0
+   },
+   "skips": [],
+   "left_out": [],
+   "checkout": null,
+   "log": ""
+  },
+  {
+   "name": "tests/test_letters.py",
+   "tier": "gate",
+   "parts": [],
+   "status": "pass",
+   "exit": 0,
+   "seconds": 0.515,
+   "copy": 0,
+   "counts": {
+    "run": 18,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0
+   },
+   "skips": [],
+   "left_out": [],
+   "checkout": null,
+   "log": ""
+  },
+  {
+   "name": "tests/test_letters_accents.py",
+   "tier": "full",
+   "parts": [],
+   "status": "pass",
+   "exit": 0,
+   "seconds": 0.816,
+   "copy": 0,
+   "counts": {
+    "run": 11,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0
+   },
+   "skips": [],
+   "left_out": [],
+   "checkout": null,
+   "log": ""
+  },
+  {
+   "name": "tests/test_level_names.py",
+   "tier": "gate",
+   "parts": [],
+   "status": "pass",
+   "exit": 0,
+   "seconds": 0.365,
+   "copy": 0,
+   "counts": {
+    "run": 27,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0
+   },
+   "skips": [],
+   "left_out": [],
+   "checkout": null,
+   "log": ""
+  },
+  {
+   "name": "tests/test_licence_words.py",
+   "tier": "full",
+   "parts": [],
+   "status": "pass",
+   "exit": 0,
+   "seconds": 0.665,
+   "copy": 0,
+   "counts": {
+    "run": 4,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0
+   },
+   "skips": [],
+   "left_out": [],
+   "checkout": null,
+   "log": ""
+  },
+  {
+   "name": "tests/test_licences.py",
+   "tier": "full",
+   "parts": [],
+   "status": "pass",
+   "exit": 0,
+   "seconds": 5.182,
+   "copy": 0,
+   "counts": {
+    "run": 24,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0
+   },
+   "skips": [],
+   "left_out": [],
+   "checkout": null,
+   "log": ""
+  },
+  {
+   "name": "tests/test_llamaruntime.py",
+   "tier": "gate",
+   "parts": [],
+   "status": "pass",
+   "exit": 0,
+   "seconds": 1.319,
+   "copy": 0,
+   "counts": {
+    "run": 24,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0
+   },
+   "skips": [],
+   "left_out": [],
+   "checkout": null,
+   "log": ""
+  },
+  {
+   "name": "tests/test_llmrow.py",
+   "tier": "full",
+   "parts": [],
+   "status": "pass",
+   "exit": 0,
+   "seconds": 1.924,
+   "copy": 0,
+   "counts": {
+    "run": 9,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0
+   },
+   "skips": [],
+   "left_out": [],
+   "checkout": null,
+   "log": ""
+  },
+  {
+   "name": "tests/test_lm_likelihood.py",
+   "tier": "full",
+   "parts": [],
+   "status": "pass",
+   "exit": 0,
+   "seconds": 2.171,
+   "copy": 0,
+   "counts": {
+    "run": 43,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0
+   },
+   "skips": [],
+   "left_out": [],
+   "checkout": null,
+   "log": ""
+  },
+  {
+   "name": "tests/test_localhttp.py",
+   "tier": "full",
+   "parts": [],
+   "status": "pass",
+   "exit": 0,
+   "seconds": 2.672,
+   "copy": 0,
+   "counts": {
+    "run": 14,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0
+   },
+   "skips": [],
+   "left_out": [],
+   "checkout": null,
+   "log": ""
+  },
+  {
+   "name": "tests/test_lookup_absent_classes.py",
+   "tier": "gate",
+   "parts": [],
+   "status": "pass",
+   "exit": 0,
+   "seconds": 0.465,
+   "copy": 0,
+   "counts": {
+    "run": 7,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0
+   },
+   "skips": [],
+   "left_out": [],
+   "checkout": null,
+   "log": ""
+  },
+  {
+   "name": "tests/test_lookup_both.py",
+   "tier": "full",
+   "parts": [],
+   "status": "pass",
+   "exit": 0,
+   "seconds": 24.065,
+   "copy": 0,
+   "counts": {
+    "run": 25,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0
+   },
+   "skips": [],
+   "left_out": [],
+   "checkout": null,
+   "log": ""
+  },
+  {
+   "name": "tests/test_lookup_by_language.py",
+   "tier": "gate",
+   "parts": [],
+   "status": "pass",
+   "exit": 0,
+   "seconds": 0.265,
+   "copy": 0,
+   "counts": {
+    "run": 5,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0
+   },
+   "skips": [],
+   "left_out": [],
+   "checkout": null,
+   "log": ""
+  },
+  {
+   "name": "tests/test_lookup_slot.py",
+   "tier": "gate",
+   "parts": [],
+   "status": "pass",
+   "exit": 0,
+   "seconds": 0.565,
+   "copy": 0,
+   "counts": {
+    "run": 4,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0
+   },
+   "skips": [],
+   "left_out": [],
+   "checkout": null,
+   "log": ""
+  },
+  {
+   "name": "tests/test_lookup_stamped.py",
+   "tier": "full",
+   "parts": [],
+   "status": "pass",
+   "exit": 0,
+   "seconds": 0.466,
+   "copy": 0,
+   "counts": {
+    "run": 3,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0
+   },
+   "skips": [],
+   "left_out": [],
+   "checkout": null,
+   "log": ""
+  },
+  {
+   "name": "tests/test_lookup_whole.py",
+   "tier": "gate",
+   "parts": [],
+   "status": "pass",
+   "exit": 0,
+   "seconds": 1.067,
+   "copy": 0,
+   "counts": {
+    "run": 6,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0
+   },
+   "skips": [],
+   "left_out": [],
+   "checkout": null,
+   "log": ""
+  },
+  {
+   "name": "tests/test_lookupunits.py",
+   "tier": "full",
+   "parts": [],
+   "status": "pass",
+   "exit": 0,
+   "seconds": 4.023,
+   "copy": 0,
+   "counts": {
+    "run": 24,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0
+   },
+   "skips": [],
+   "left_out": [],
+   "checkout": null,
+   "log": ""
+  },
+  {
+   "name": "tests/test_making.py",
+   "tier": "full",
+   "parts": [],
+   "status": "pass",
+   "exit": 0,
+   "seconds": 90.578,
+   "copy": 0,
+   "counts": {
+    "run": 111,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0
+   },
+   "skips": [],
+   "left_out": [],
+   "checkout": null,
+   "log": ""
+  },
+  {
+   "name": "tests/test_memfiles.py",
+   "tier": "full",
+   "parts": [],
+   "status": "pass",
+   "exit": 0,
+   "seconds": 0.816,
+   "copy": 0,
+   "counts": {
+    "run": 9,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0
+   },
+   "skips": [],
+   "left_out": [],
+   "checkout": null,
+   "log": ""
+  },
+  {
+   "name": "tests/test_merge_parts.py",
+   "tier": "full",
+   "parts": [],
+   "status": "pass",
+   "exit": 0,
+   "seconds": 0.315,
+   "copy": 0,
+   "counts": {
+    "run": 7,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0
+   },
+   "skips": [],
+   "left_out": [],
+   "checkout": null,
+   "log": ""
+  },
+  {
+   "name": "tests/test_metered_grace.py",
+   "tier": "full",
+   "parts": [],
+   "status": "pass",
+   "exit": 0,
+   "seconds": 3.071,
+   "copy": 0,
+   "counts": {
+    "run": 3,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0
+   },
+   "skips": [],
+   "left_out": [],
+   "checkout": null,
+   "log": ""
+  },
+  {
+   "name": "tests/test_mobile_mode.py",
+   "tier": "full",
+   "parts": [],
+   "status": "pass",
+   "exit": 0,
+   "seconds": 1.619,
+   "copy": 0,
+   "counts": {
+    "run": 10,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0
+   },
+   "skips": [],
+   "left_out": [],
+   "checkout": null,
+   "log": ""
+  },
+  {
+   "name": "tests/test_mobile_pages.py",
+   "tier": "full",
+   "parts": [],
+   "status": "pass",
+   "exit": 0,
+   "seconds": 4.324,
+   "copy": 0,
+   "counts": {
+    "run": 77,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0
+   },
+   "skips": [],
+   "left_out": [],
+   "checkout": null,
+   "log": ""
+  },
+  {
+   "name": "tests/test_mt_refusal.py",
+   "tier": "gate",
+   "parts": [],
+   "status": "pass",
+   "exit": 0,
+   "seconds": 1.718,
+   "copy": 0,
+   "counts": {
+    "run": 6,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0
+   },
+   "skips": [],
+   "left_out": [],
+   "checkout": null,
+   "log": ""
+  },
+  {
+   "name": "tests/test_narration.py",
+   "tier": "full",
+   "parts": [],
+   "status": "pass",
+   "exit": 0,
+   "seconds": 2.419,
+   "copy": 0,
+   "counts": {
+    "run": 14,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0
+   },
+   "skips": [],
+   "left_out": [],
+   "checkout": null,
+   "log": ""
+  },
+  {
+   "name": "tests/test_nastaliq_words.py",
+   "tier": "gate",
+   "parts": [],
+   "status": "pass",
+   "exit": 0,
+   "seconds": 1.518,
+   "copy": 0,
+   "counts": {
+    "run": 8,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0
+   },
+   "skips": [],
+   "left_out": [],
+   "checkout": null,
+   "log": ""
+  },
+  {
+   "name": "tests/test_network.py",
+   "tier": "gate",
+   "parts": [],
+   "status": "pass",
+   "exit": 0,
+   "seconds": 0.315,
+   "copy": 0,
+   "counts": {
+    "run": 22,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0
+   },
+   "skips": [],
+   "left_out": [],
+   "checkout": null,
+   "log": ""
+  },
+  {
+   "name": "tests/test_no_terminal.py",
+   "tier": "full",
+   "parts": [],
+   "status": "pass",
+   "exit": 0,
+   "seconds": 1.619,
+   "copy": 0,
+   "counts": {
+    "run": 23,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0
+   },
+   "skips": [],
+   "left_out": [],
+   "checkout": null,
+   "log": ""
+  },
+  {
+   "name": "tests/test_note_page.py",
+   "tier": "gate",
+   "parts": [],
+   "status": "pass",
+   "exit": 0,
+   "seconds": 1.768,
+   "copy": 0,
+   "counts": {
+    "run": 12,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0
+   },
+   "skips": [],
+   "left_out": [],
+   "checkout": null,
+   "log": ""
+  },
+  {
+   "name": "tests/test_notes_came_back.py",
+   "tier": "full",
+   "parts": [],
+   "status": "pass",
+   "exit": 0,
+   "seconds": 2.57,
+   "copy": 0,
+   "counts": {
+    "run": 5,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0
+   },
+   "skips": [],
+   "left_out": [],
+   "checkout": null,
+   "log": ""
+  },
+  {
+   "name": "tests/test_offline_notes.py",
+   "tier": "full",
+   "parts": [],
+   "status": "pass",
+   "exit": 0,
+   "seconds": 2.02,
+   "copy": 0,
+   "counts": {
+    "run": 38,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0
+   },
+   "skips": [],
+   "left_out": [],
+   "checkout": null,
+   "log": ""
+  },
+  {
+   "name": "tests/test_older_downloads.py",
+   "tier": "gate",
+   "parts": [],
+   "status": "pass",
+   "exit": 0,
+   "seconds": 1.919,
+   "copy": 0,
+   "counts": {
+    "run": 29,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0
+   },
+   "skips": [],
+   "left_out": [],
+   "checkout": null,
+   "log": ""
+  },
+  {
+   "name": "tests/test_onlinedict.py",
+   "tier": "full",
+   "parts": [],
+   "status": "pass",
+   "exit": 0,
+   "seconds": 1.267,
+   "copy": 0,
+   "counts": {
+    "run": 14,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0
+   },
+   "skips": [],
+   "left_out": [],
+   "checkout": null,
+   "log": ""
+  },
+  {
+   "name": "tests/test_onlinedict_capture.py",
+   "tier": "gate",
+   "parts": [],
+   "status": "pass",
+   "exit": 0,
+   "seconds": 0.766,
+   "copy": 0,
+   "counts": {
+    "run": 12,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0
+   },
+   "skips": [],
+   "left_out": [],
+   "checkout": null,
+   "log": ""
+  },
+  {
+   "name": "tests/test_openfile.py",
+   "tier": "full",
+   "parts": [],
+   "status": "pass",
+   "exit": 0,
+   "seconds": 0.665,
+   "copy": 0,
+   "counts": {
+    "run": 61,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0
+   },
+   "skips": [],
+   "left_out": [],
+   "checkout": null,
+   "log": ""
+  },
+  {
+   "name": "tests/test_openfile_server.py",
+   "tier": "full",
+   "parts": [],
+   "status": "pass",
+   "exit": 0,
+   "seconds": 2.169,
+   "copy": 0,
+   "counts": {
+    "run": 17,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0
+   },
+   "skips": [],
+   "left_out": [],
+   "checkout": null,
+   "log": ""
+  },
+  {
+   "name": "tests/test_opusmt.py",
+   "tier": "gate",
+   "parts": [],
+   "status": "partial",
+   "exit": 77,
+   "seconds": 0.565,
+   "copy": 0,
+   "counts": {
+    "run": 22,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 2
+   },
+   "skips": [
+    {
+     "test": "Pins.test_equal_to_the_conversions_pins",
+     "reason": "the conversion's folder is not beside this checkout"
+    },
+    {
+     "test": "Spec.test_read_from_a_real_meta_json",
+     "reason": "no converted model beside"
+    }
+   ],
+   "left_out": [],
+   "checkout": null,
+   "log": ""
+  },
+  {
+   "name": "tests/test_outside.py",
+   "tier": "full",
+   "parts": [],
+   "status": "pass",
+   "exit": 0,
+   "seconds": 9.044,
+   "copy": 0,
+   "counts": {
+    "run": 58,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0
+   },
+   "skips": [],
+   "left_out": [],
+   "checkout": null,
+   "log": ""
+  },
+  {
+   "name": "tests/test_outside_corpus.py",
+   "tier": "gate",
+   "parts": [],
+   "status": "pass",
+   "exit": 0,
+   "seconds": 0.718,
+   "copy": 0,
+   "counts": {
+    "run": 22,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0
+   },
+   "skips": [],
+   "left_out": [],
+   "checkout": null,
+   "log": ""
+  },
+  {
+   "name": "tests/test_outside_gone.py",
+   "tier": "gate",
+   "parts": [],
+   "status": "pass",
+   "exit": 0,
+   "seconds": 1.517,
+   "copy": 0,
+   "counts": {
+    "run": 11,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0
+   },
+   "skips": [],
+   "left_out": [],
+   "checkout": null,
+   "log": ""
+  },
+  {
+   "name": "tests/test_outside_pack.py",
+   "tier": "gate",
+   "parts": [],
+   "status": "pass",
+   "exit": 0,
+   "seconds": 1.016,
+   "copy": 0,
+   "counts": {
+    "run": 7,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0
+   },
+   "skips": [],
+   "left_out": [],
+   "checkout": null,
+   "log": ""
+  },
+  {
+   "name": "tests/test_owncopy.py",
+   "tier": "full",
+   "parts": [],
+   "status": "pass",
+   "exit": 0,
+   "seconds": 12.298,
+   "copy": 0,
+   "counts": {
+    "run": 6,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0
+   },
+   "skips": [],
+   "left_out": [],
+   "checkout": null,
+   "log": ""
+  },
+  {
+   "name": "tests/test_owncopy_giver.py",
+   "tier": "full",
+   "parts": [],
+   "status": "pass",
+   "exit": 0,
+   "seconds": 0.615,
+   "copy": 0,
+   "counts": {
+    "run": 5,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0
+   },
+   "skips": [],
+   "left_out": [],
+   "checkout": null,
+   "log": ""
+  },
+  {
+   "name": "tests/test_owndict.py",
+   "tier": "gate",
+   "parts": [],
+   "status": "pass",
+   "exit": 0,
+   "seconds": 2.171,
+   "copy": 0,
+   "counts": {
+    "run": 33,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0
+   },
+   "skips": [],
+   "left_out": [],
+   "checkout": null,
+   "log": ""
+  },
+  {
+   "name": "tests/test_owndict_editions.py",
+   "tier": "gate",
+   "parts": [],
+   "status": "pass",
+   "exit": 0,
+   "seconds": 3.42,
+   "copy": 0,
+   "counts": {
+    "run": 37,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0
+   },
+   "skips": [],
+   "left_out": [],
+   "checkout": null,
+   "log": ""
+  },
+  {
+   "name": "tests/test_owndict_moe.py",
+   "tier": "gate",
+   "parts": [],
+   "status": "pass",
+   "exit": 0,
+   "seconds": 29.639,
+   "copy": 0,
+   "counts": {
+    "run": 12,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0
+   },
+   "skips": [],
+   "left_out": [],
+   "checkout": null,
+   "log": ""
+  },
+  {
+   "name": "tests/test_page_gear.py",
+   "tier": "full",
+   "parts": [],
+   "status": "pass",
+   "exit": 0,
+   "seconds": 0.565,
+   "copy": 0,
+   "counts": {
+    "run": 46,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0
+   },
+   "skips": [],
+   "left_out": [],
+   "checkout": null,
+   "log": ""
+  },
+  {
+   "name": "tests/test_page_zoom.py",
+   "tier": "full",
+   "parts": [],
+   "status": "pass",
+   "exit": 0,
+   "seconds": 1.42,
+   "copy": 0,
+   "counts": {
+    "run": 14,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0
+   },
+   "skips": [],
+   "left_out": [],
+   "checkout": null,
+   "log": ""
+  },
+  {
+   "name": "tests/test_pages_say.py",
+   "tier": "full",
+   "parts": [],
+   "status": "pass",
+   "exit": 0,
+   "seconds": 2.521,
+   "copy": 0,
+   "counts": {
+    "run": 18,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0
+   },
+   "skips": [],
+   "left_out": [],
+   "checkout": null,
+   "log": ""
+  },
+  {
+   "name": "tests/test_parseh_link.py",
+   "tier": "full",
+   "parts": [],
+   "status": "pass",
+   "exit": 0,
+   "seconds": 0.615,
+   "copy": 0,
+   "counts": {
+    "run": 21,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0
+   },
+   "skips": [],
+   "left_out": [],
+   "checkout": null,
+   "log": ""
+  },
+  {
+   "name": "tests/test_parts.py",
+   "tier": "full",
+   "parts": [],
+   "status": "pass",
+   "exit": 0,
+   "seconds": 0.765,
+   "copy": 0,
+   "counts": {
+    "run": 11,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0
+   },
+   "skips": [],
+   "left_out": [],
+   "checkout": null,
+   "log": ""
+  },
+  {
+   "name": "tests/test_paths.py",
+   "tier": "gate",
+   "parts": [],
+   "status": "pass",
+   "exit": 0,
+   "seconds": 1.267,
+   "copy": 0,
+   "counts": {
+    "run": 3,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0
+   },
+   "skips": [],
+   "left_out": [],
+   "checkout": null,
+   "log": ""
+  },
+  {
+   "name": "tests/test_phrase_cut.py",
+   "tier": "gate",
+   "parts": [],
+   "status": "pass",
+   "exit": 0,
+   "seconds": 31.981,
+   "copy": 0,
+   "counts": {
+    "run": 33,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0
+   },
+   "skips": [],
+   "left_out": [],
+   "checkout": null,
+   "log": ""
+  },
+  {
+   "name": "tests/test_pictogram_picker.py",
+   "tier": "full",
+   "parts": [],
+   "status": "pass",
+   "exit": 0,
+   "seconds": 2.27,
+   "copy": 0,
+   "counts": {
+    "run": 19,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0
+   },
+   "skips": [],
+   "left_out": [],
+   "checkout": null,
+   "log": ""
+  },
+  {
+   "name": "tests/test_picture_formats.py",
+   "tier": "gate",
+   "parts": [],
+   "status": "pass",
+   "exit": 0,
+   "seconds": 0.665,
+   "copy": 0,
+   "counts": {
+    "run": 13,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0
+   },
+   "skips": [],
+   "left_out": [],
+   "checkout": null,
+   "log": ""
+  },
+  {
+   "name": "tests/test_pivotrank.py",
+   "tier": "gate",
+   "parts": [],
+   "status": "pass",
+   "exit": 0,
+   "seconds": 0.515,
+   "copy": 0,
+   "counts": {
+    "run": 15,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0
+   },
+   "skips": [],
+   "left_out": [],
+   "checkout": null,
+   "log": ""
+  },
+  {
+   "name": "tests/test_prefs_levels.py",
+   "tier": "full",
+   "parts": [],
+   "status": "pass",
+   "exit": 0,
+   "seconds": 16.303,
+   "copy": 0,
+   "counts": {
+    "run": 36,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0
+   },
+   "skips": [],
+   "left_out": [],
+   "checkout": null,
+   "log": ""
+  },
+  {
+   "name": "tests/test_prepared.py",
+   "tier": "full",
+   "parts": [],
+   "status": "pass",
+   "exit": 0,
+   "seconds": 27.275,
+   "copy": 0,
+   "counts": {
+    "run": 3,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0
+   },
+   "skips": [],
+   "left_out": [],
+   "checkout": null,
+   "log": ""
+  },
+  {
+   "name": "tests/test_project.py",
+   "tier": "full",
+   "parts": [],
+   "status": "pass",
+   "exit": 0,
+   "seconds": 4.822,
+   "copy": 0,
+   "counts": {
+    "run": 14,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0
+   },
+   "skips": [],
+   "left_out": [],
+   "checkout": null,
+   "log": ""
+  },
+  {
+   "name": "tests/test_prompt_options.py",
+   "tier": "full",
+   "parts": [],
+   "status": "pass",
+   "exit": 0,
+   "seconds": 7.179,
+   "copy": 0,
+   "counts": {
+    "run": 47,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0
+   },
+   "skips": [],
+   "left_out": [],
+   "checkout": null,
+   "log": ""
+  },
+  {
+   "name": "tests/test_prompts.py",
+   "tier": "full",
+   "parts": [],
+   "status": "pass",
+   "exit": 0,
+   "seconds": 9.087,
+   "copy": 0,
+   "counts": {
+    "run": 164,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0
+   },
+   "skips": [],
+   "left_out": [],
+   "checkout": null,
+   "log": ""
+  },
+  {
+   "name": "tests/test_prompts_menu.py",
+   "tier": "gate",
+   "parts": [],
+   "status": "pass",
+   "exit": 0,
+   "seconds": 1.768,
+   "copy": 0,
+   "counts": {
+    "run": 11,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0
+   },
+   "skips": [],
+   "left_out": [],
+   "checkout": null,
+   "log": ""
+  },
+  {
+   "name": "tests/test_prompts_store.py",
+   "tier": "full",
+   "parts": [],
+   "status": "pass",
+   "exit": 0,
+   "seconds": 20.255,
+   "copy": 0,
+   "counts": {
+    "run": 78,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0
+   },
+   "skips": [],
+   "left_out": [],
+   "checkout": null,
+   "log": ""
+  },
+  {
+   "name": "tests/test_reach.py",
+   "tier": "full",
+   "parts": [],
+   "status": "pass",
+   "exit": 0,
+   "seconds": 0.915,
+   "copy": 0,
+   "counts": {
+    "run": 25,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0
+   },
+   "skips": [],
+   "left_out": [],
+   "checkout": null,
+   "log": ""
+  },
+  {
+   "name": "tests/test_reading.py",
+   "tier": "full",
+   "parts": [],
+   "status": "pass",
+   "exit": 0,
+   "seconds": 1.517,
+   "copy": 0,
+   "counts": {
+    "run": 29,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0
+   },
+   "skips": [],
+   "left_out": [],
+   "checkout": null,
+   "log": ""
+  },
+  {
+   "name": "tests/test_regions.py",
+   "tier": "full",
+   "parts": [],
+   "status": "pass",
+   "exit": 0,
+   "seconds": 1.416,
+   "copy": 0,
+   "counts": {
+    "run": 11,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0
+   },
+   "skips": [],
+   "left_out": [],
+   "checkout": null,
+   "log": ""
+  },
+  {
+   "name": "tests/test_release.py",
+   "tier": "full",
+   "parts": [],
+   "status": "partial",
+   "exit": 77,
+   "seconds": 16.754,
+   "copy": 0,
+   "counts": {
+    "run": 51,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 1
+   },
+   "skips": [
+    {
+     "test": "TheWorkflow.test_the_yaml_itself",
+     "reason": "PyYAML is not installed; the shape is held above as text"
+    }
+   ],
+   "left_out": [],
+   "checkout": null,
+   "log": ""
+  },
+  {
+   "name": "tests/test_release_links.py",
+   "tier": "full",
+   "parts": [],
+   "status": "pass",
+   "exit": 0,
+   "seconds": 1.467,
+   "copy": 0,
+   "counts": {
+    "run": 66,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0
+   },
+   "skips": [],
+   "left_out": [],
+   "checkout": null,
+   "log": ""
+  },
+  {
+   "name": "tests/test_repeat.py",
+   "tier": "full",
+   "parts": [],
+   "status": "pass",
+   "exit": 0,
+   "seconds": 0.716,
+   "copy": 0,
+   "counts": {
+    "run": 9,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0
+   },
+   "skips": [],
+   "left_out": [],
+   "checkout": null,
+   "log": ""
+  },
+  {
+   "name": "tests/test_resolve.py",
+   "tier": "gate",
+   "parts": [],
+   "status": "pass",
+   "exit": 0,
+   "seconds": 1.117,
+   "copy": 0,
+   "counts": {
+    "run": 169,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0
+   },
+   "skips": [],
+   "left_out": [],
+   "checkout": null,
+   "log": ""
+  },
+  {
+   "name": "tests/test_responsive.py",
+   "tier": "full",
+   "parts": [],
+   "status": "pass",
+   "exit": 0,
+   "seconds": 10.64,
+   "copy": 0,
+   "counts": {
+    "run": 20,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0
+   },
+   "skips": [],
+   "left_out": [],
+   "checkout": null,
+   "log": ""
+  },
+  {
+   "name": "tests/test_restart_resume.py",
+   "tier": "full",
+   "parts": [],
+   "status": "pass",
+   "exit": 0,
+   "seconds": 82.786,
+   "copy": 0,
+   "counts": {
+    "run": 8,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0
+   },
+   "skips": [],
+   "left_out": [],
+   "checkout": null,
+   "log": ""
+  },
+  {
+   "name": "tests/test_restart_units.py",
+   "tier": "full",
+   "parts": [],
+   "status": "pass",
+   "exit": 0,
+   "seconds": 2.069,
+   "copy": 0,
+   "counts": {
+    "run": 8,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0
+   },
+   "skips": [],
+   "left_out": [],
+   "checkout": null,
+   "log": ""
+  },
+  {
+   "name": "tests/test_review_later.py",
+   "tier": "full",
+   "parts": [],
+   "status": "pass",
+   "exit": 0,
+   "seconds": 0.565,
+   "copy": 0,
+   "counts": {
+    "run": 16,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0
+   },
+   "skips": [],
+   "left_out": [],
+   "checkout": null,
+   "log": ""
+  },
+  {
+   "name": "tests/test_review_norecord.py",
+   "tier": "full",
+   "parts": [],
+   "status": "pass",
+   "exit": 0,
+   "seconds": 1.468,
+   "copy": 0,
+   "counts": {
+    "run": 6,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0
+   },
+   "skips": [],
+   "left_out": [],
+   "checkout": null,
+   "log": ""
+  },
+  {
+   "name": "tests/test_run_browser.py",
+   "tier": "full",
+   "parts": [],
+   "status": "pass",
+   "exit": 0,
+   "seconds": 30.673,
+   "copy": 0,
+   "counts": {
+    "run": 19,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0
+   },
+   "skips": [],
+   "left_out": [],
+   "checkout": null,
+   "log": ""
+  },
+  {
+   "name": "tests/test_run_occurrences.py",
+   "tier": "gate",
+   "parts": [],
+   "status": "pass",
+   "exit": 0,
+   "seconds": 27.016,
+   "copy": 0,
+   "counts": {
+    "run": 16,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0
+   },
+   "skips": [],
+   "left_out": [],
+   "checkout": null,
+   "log": ""
+  },
+  {
+   "name": "tests/test_runner.py",
+   "tier": "full",
+   "parts": [],
+   "status": "pass",
+   "exit": 0,
+   "seconds": 33.183,
+   "copy": 0,
+   "counts": {
+    "run": 20,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0
+   },
+   "skips": [],
+   "left_out": [],
+   "checkout": null,
+   "log": ""
+  },
+  {
+   "name": "tests/test_runtime.py",
+   "tier": "full",
+   "parts": [],
+   "status": "pass",
+   "exit": 0,
+   "seconds": 1.518,
+   "copy": 0,
+   "counts": {
+    "run": 18,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0
+   },
+   "skips": [],
+   "left_out": [],
+   "checkout": null,
+   "log": ""
+  },
+  {
+   "name": "tests/test_sandbox.py",
+   "tier": "full",
+   "parts": [],
+   "status": "pass",
+   "exit": 0,
+   "seconds": 6.779,
+   "copy": 0,
+   "counts": {
+    "run": 21,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0
+   },
+   "skips": [],
+   "left_out": [],
+   "checkout": null,
+   "log": ""
+  },
+  {
+   "name": "tests/test_scratch.py",
+   "tier": "gate",
+   "parts": [],
+   "status": "pass",
+   "exit": 0,
+   "seconds": 0.365,
+   "copy": 0,
+   "counts": {
+    "run": 10,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0
+   },
+   "skips": [],
+   "left_out": [],
+   "checkout": null,
+   "log": ""
+  },
+  {
+   "name": "tests/test_segmented_colours.py",
+   "tier": "full",
+   "parts": [],
+   "status": "pass",
+   "exit": 0,
+   "seconds": 5.624,
+   "copy": 0,
+   "counts": {
+    "run": 21,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0
+   },
+   "skips": [],
+   "left_out": [],
+   "checkout": null,
+   "log": ""
+  },
+  {
+   "name": "tests/test_sentence_abbreviations.py",
+   "tier": "gate",
+   "parts": [],
+   "status": "pass",
+   "exit": 0,
+   "seconds": 0.364,
+   "copy": 0,
+   "counts": {
+    "run": 2,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0
+   },
+   "skips": [],
+   "left_out": [],
+   "checkout": null,
+   "log": ""
+  },
+  {
+   "name": "tests/test_sentmodel.py",
+   "tier": "full",
+   "parts": [],
+   "status": "pass",
+   "exit": 0,
+   "seconds": 4.173,
+   "copy": 0,
+   "counts": {
+    "run": 23,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0
+   },
+   "skips": [],
+   "left_out": [],
+   "checkout": null,
+   "log": ""
+  },
+  {
+   "name": "tests/test_served_shelf.py",
+   "tier": "full",
+   "parts": [],
+   "status": "pass",
+   "exit": 0,
+   "seconds": 1.116,
+   "copy": 0,
+   "counts": {
+    "run": 5,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0
+   },
+   "skips": [],
+   "left_out": [],
+   "checkout": null,
+   "log": ""
+  },
+  {
+   "name": "tests/test_settings_assets.py",
+   "tier": "full",
+   "parts": [],
+   "status": "pass",
+   "exit": 0,
+   "seconds": 25.879,
+   "copy": 0,
+   "counts": {
+    "run": 3,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0
+   },
+   "skips": [],
+   "left_out": [],
+   "checkout": null,
+   "log": ""
+  },
+  {
+   "name": "tests/test_settings_risk.py",
+   "tier": "full",
+   "parts": [],
+   "status": "pass",
+   "exit": 0,
+   "seconds": 13.988,
+   "copy": 0,
+   "counts": {
+    "run": 48,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0
+   },
+   "skips": [],
+   "left_out": [],
+   "checkout": null,
+   "log": ""
+  },
+  {
+   "name": "tests/test_setups.py",
+   "tier": "gate",
+   "parts": [],
+   "status": "pass",
+   "exit": 0,
+   "seconds": 0.515,
+   "copy": 0,
+   "counts": {
+    "run": 7,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0
+   },
+   "skips": [],
+   "left_out": [],
+   "checkout": null,
+   "log": ""
+  },
+  {
+   "name": "tests/test_shelf.py",
+   "tier": "full",
+   "parts": [],
+   "status": "pass",
+   "exit": 0,
+   "seconds": 0.715,
+   "copy": 0,
+   "counts": {
+    "run": 17,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0
+   },
+   "skips": [],
+   "left_out": [],
+   "checkout": null,
+   "log": ""
+  },
+  {
+   "name": "tests/test_shelf_after_sync.py",
+   "tier": "full",
+   "parts": [],
+   "status": "pass",
+   "exit": 0,
+   "seconds": 14.094,
+   "copy": 0,
+   "counts": {
+    "run": 7,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0
+   },
+   "skips": [],
+   "left_out": [],
+   "checkout": null,
+   "log": ""
+  },
+  {
+   "name": "tests/test_shelf_stamp.py",
+   "tier": "full",
+   "parts": [],
+   "status": "pass",
+   "exit": 0,
+   "seconds": 1.166,
+   "copy": 0,
+   "counts": {
+    "run": 4,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0
+   },
+   "skips": [],
+   "left_out": [],
+   "checkout": null,
+   "log": ""
+  },
+  {
+   "name": "tests/test_shelffind.py",
+   "tier": "gate",
+   "parts": [],
+   "status": "pass",
+   "exit": 0,
+   "seconds": 0.515,
+   "copy": 0,
+   "counts": {
+    "run": 10,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0
+   },
+   "skips": [],
+   "left_out": [],
+   "checkout": null,
+   "log": ""
+  },
+  {
+   "name": "tests/test_shutdown_screen.py",
+   "tier": "gate",
+   "parts": [],
+   "status": "pass",
+   "exit": 0,
+   "seconds": 0.214,
+   "copy": 0,
+   "counts": {
+    "run": 3,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0
+   },
+   "skips": [],
+   "left_out": [],
+   "checkout": null,
+   "log": ""
+  },
+  {
+   "name": "tests/test_skills.py",
+   "tier": "gate",
+   "parts": [],
+   "status": "pass",
+   "exit": 0,
+   "seconds": 11.038,
+   "copy": 0,
+   "counts": {
+    "run": 42,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0
+   },
+   "skips": [],
+   "left_out": [],
+   "checkout": null,
+   "log": ""
+  },
+  {
+   "name": "tests/test_soundlist.py",
+   "tier": "gate",
+   "parts": [],
+   "status": "pass",
+   "exit": 0,
+   "seconds": 1.666,
+   "copy": 0,
+   "counts": {
+    "run": 32,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0
+   },
+   "skips": [],
+   "left_out": [],
+   "checkout": null,
+   "log": ""
+  },
+  {
+   "name": "tests/test_sourcetext.py",
+   "tier": "full",
+   "parts": [],
+   "status": "pass",
+   "exit": 0,
+   "seconds": 0.966,
+   "copy": 0,
+   "counts": {
+    "run": 22,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0
+   },
+   "skips": [],
+   "left_out": [],
+   "checkout": null,
+   "log": ""
+  },
+  {
+   "name": "tests/test_speech_models.py",
+   "tier": "gate",
+   "parts": [],
+   "status": "pass",
+   "exit": 0,
+   "seconds": 0.315,
+   "copy": 0,
+   "counts": {
+    "run": 11,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0
+   },
+   "skips": [],
+   "left_out": [],
+   "checkout": null,
+   "log": ""
+  },
+  {
+   "name": "tests/test_speech_packages.py",
+   "tier": "gate",
+   "parts": [],
+   "status": "pass",
+   "exit": 0,
+   "seconds": 4.773,
+   "copy": 0,
+   "counts": {
+    "run": 21,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0
+   },
+   "skips": [],
+   "left_out": [],
+   "checkout": null,
+   "log": ""
+  },
+  {
+   "name": "tests/test_speech_preferences.py",
+   "tier": "full",
+   "parts": [],
+   "status": "pass",
+   "exit": 0,
+   "seconds": 2.82,
+   "copy": 0,
+   "counts": {
+    "run": 11,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0
+   },
+   "skips": [],
+   "left_out": [],
+   "checkout": null,
+   "log": ""
+  },
+  {
+   "name": "tests/test_srs.py",
+   "tier": "gate",
+   "parts": [],
+   "status": "pass",
+   "exit": 0,
+   "seconds": 0.315,
+   "copy": 0,
+   "counts": {
+    "run": 79,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0
+   },
+   "skips": [],
+   "left_out": [],
+   "checkout": null,
+   "log": ""
+  },
+  {
+   "name": "tests/test_starter_media.py",
+   "tier": "full",
+   "parts": [],
+   "status": "pass",
+   "exit": 0,
+   "seconds": 9.334,
+   "copy": 0,
+   "counts": {
+    "run": 26,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0
+   },
+   "skips": [],
+   "left_out": [],
+   "checkout": null,
+   "log": ""
+  },
+  {
+   "name": "tests/test_starters.py",
+   "tier": "gate",
+   "parts": [],
+   "status": "pass",
+   "exit": 0,
+   "seconds": 0.616,
+   "copy": 0,
+   "counts": {
+    "run": 6,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0
+   },
+   "skips": [],
+   "left_out": [],
+   "checkout": null,
+   "log": ""
+  },
+  {
+   "name": "tests/test_startup_counts.py",
+   "tier": "full",
+   "parts": [],
+   "status": "pass",
+   "exit": 0,
+   "seconds": 7.652,
+   "copy": 0,
+   "counts": {
+    "run": 8,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0
+   },
+   "skips": [],
+   "left_out": [],
+   "checkout": null,
+   "log": ""
+  },
+  {
+   "name": "tests/test_structure.py",
+   "tier": "full",
+   "parts": [],
+   "status": "pass",
+   "exit": 0,
+   "seconds": 0.615,
+   "copy": 0,
+   "counts": {
+    "run": 14,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0
+   },
+   "skips": [],
+   "left_out": [],
+   "checkout": null,
+   "log": ""
+  },
+  {
+   "name": "tests/test_stt_jobs.py",
+   "tier": "full",
+   "parts": [],
+   "status": "pass",
+   "exit": 0,
+   "seconds": 36.064,
+   "copy": 0,
+   "counts": {
+    "run": 86,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0
+   },
+   "skips": [],
+   "left_out": [],
+   "checkout": null,
+   "log": ""
+  },
+  {
+   "name": "tests/test_stt_panel.py",
+   "tier": "full",
+   "parts": [],
+   "status": "pass",
+   "exit": 0,
+   "seconds": 0.716,
+   "copy": 0,
+   "counts": {
+    "run": 32,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0
+   },
+   "skips": [],
+   "left_out": [],
+   "checkout": null,
+   "log": ""
+  },
+  {
+   "name": "tests/test_stt_route.py",
+   "tier": "full",
+   "parts": [],
+   "status": "pass",
+   "exit": 0,
+   "seconds": 10.364,
+   "copy": 0,
+   "counts": {
+    "run": 18,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0
+   },
+   "skips": [],
+   "left_out": [],
+   "checkout": null,
+   "log": ""
+  },
+  {
+   "name": "tests/test_stt_worker.py",
+   "tier": "full",
+   "parts": [],
+   "status": "pass",
+   "exit": 0,
+   "seconds": 26.509,
+   "copy": 0,
+   "counts": {
+    "run": 36,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0
+   },
+   "skips": [],
+   "left_out": [],
+   "checkout": null,
+   "log": ""
+  },
+  {
+   "name": "tests/test_studio_audio.py",
+   "tier": "full",
+   "parts": [],
+   "status": "pass",
+   "exit": 0,
+   "seconds": 5.95,
+   "copy": 0,
+   "counts": {
+    "run": 37,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0
+   },
+   "skips": [],
+   "left_out": [],
+   "checkout": null,
+   "log": ""
+  },
+  {
+   "name": "tests/test_studio_editor_dir.py",
+   "tier": "gate",
+   "parts": [],
+   "status": "pass",
+   "exit": 0,
+   "seconds": 1.176,
+   "copy": 0,
+   "counts": {
+    "run": 5,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0
+   },
+   "skips": [],
+   "left_out": [],
+   "checkout": null,
+   "log": ""
+  },
+  {
+   "name": "tests/test_studio_files.py",
+   "tier": "full",
+   "parts": [],
+   "status": "pass",
+   "exit": 0,
+   "seconds": 1.118,
+   "copy": 0,
+   "counts": {
+    "run": 29,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0
+   },
+   "skips": [],
+   "left_out": [],
+   "checkout": null,
+   "log": ""
+  },
+  {
+   "name": "tests/test_studio_live.py",
+   "tier": "gate",
+   "parts": [],
+   "status": "pass",
+   "exit": 0,
+   "seconds": 1.119,
+   "copy": 0,
+   "counts": {
+    "run": 6,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0
+   },
+   "skips": [],
+   "left_out": [],
+   "checkout": null,
+   "log": ""
+  },
+  {
+   "name": "tests/test_studio_pdf_glyphs.py",
+   "tier": "full",
+   "parts": [],
+   "status": "pass",
+   "exit": 0,
+   "seconds": 27.796,
+   "copy": 0,
+   "counts": {
+    "run": 10,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0
+   },
+   "skips": [],
+   "left_out": [],
+   "checkout": null,
+   "log": ""
+  },
+  {
+   "name": "tests/test_studio_pdf_print.py",
+   "tier": "full",
+   "parts": [],
+   "status": "pass",
+   "exit": 0,
+   "seconds": 54.739,
+   "copy": 0,
+   "counts": {
+    "run": 23,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0
+   },
+   "skips": [],
+   "left_out": [],
+   "checkout": null,
+   "log": ""
+  },
+  {
+   "name": "tests/test_sync_build_left.py",
+   "tier": "full",
+   "parts": [],
+   "status": "pass",
+   "exit": 0,
+   "seconds": 0.314,
+   "copy": 0,
+   "counts": {
+    "run": 4,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0
+   },
+   "skips": [],
+   "left_out": [],
+   "checkout": null,
+   "log": ""
+  },
+  {
+   "name": "tests/test_sync_builds.py",
+   "tier": "full",
+   "parts": [],
+   "status": "pass",
+   "exit": 0,
+   "seconds": 0.868,
+   "copy": 0,
+   "counts": {
+    "run": 8,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0
+   },
+   "skips": [],
+   "left_out": [],
+   "checkout": null,
+   "log": ""
+  },
+  {
+   "name": "tests/test_sync_builds_end_to_end.py",
+   "tier": "full",
+   "parts": [],
+   "status": "pass",
+   "exit": 0,
+   "seconds": 10.518,
+   "copy": 0,
+   "counts": {
+    "run": 3,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0
+   },
+   "skips": [],
+   "left_out": [],
+   "checkout": null,
+   "log": ""
+  },
+  {
+   "name": "tests/test_sync_calls_only.py",
+   "tier": "full",
+   "parts": [],
+   "status": "pass",
+   "exit": 0,
+   "seconds": 3.986,
+   "copy": 0,
+   "counts": {
+    "run": 17,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0
+   },
+   "skips": [],
+   "left_out": [],
+   "checkout": null,
+   "log": ""
+  },
+  {
+   "name": "tests/test_sync_calls_only_end_to_end.py",
+   "tier": "full",
+   "parts": [],
+   "status": "pass",
+   "exit": 0,
+   "seconds": 16.306,
+   "copy": 0,
+   "counts": {
+    "run": 4,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0
+   },
+   "skips": [],
+   "left_out": [],
+   "checkout": null,
+   "log": ""
+  },
+  {
+   "name": "tests/test_sync_choosing.py",
+   "tier": "gate",
+   "parts": [],
+   "status": "pass",
+   "exit": 0,
+   "seconds": 1.788,
+   "copy": 0,
+   "counts": {
+    "run": 10,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0
+   },
+   "skips": [],
+   "left_out": [],
+   "checkout": null,
+   "log": ""
+  },
+  {
+   "name": "tests/test_sync_choosing_words.py",
+   "tier": "gate",
+   "parts": [],
+   "status": "pass",
+   "exit": 0,
+   "seconds": 0.934,
+   "copy": 0,
+   "counts": {
+    "run": 1,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0
+   },
+   "skips": [],
+   "left_out": [],
+   "checkout": null,
+   "log": ""
+  },
+  {
+   "name": "tests/test_sync_device_paths.py",
+   "tier": "full",
+   "parts": [],
+   "status": "pass",
+   "exit": 0,
+   "seconds": 0.771,
+   "copy": 0,
+   "counts": {
+    "run": 4,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0
+   },
+   "skips": [],
+   "left_out": [],
+   "checkout": null,
+   "log": ""
+  },
+  {
+   "name": "tests/test_sync_door.py",
+   "tier": "full",
+   "parts": [],
+   "status": "pass",
+   "exit": 0,
+   "seconds": 14.273,
+   "copy": 0,
+   "counts": {
+    "run": 1,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0
+   },
+   "skips": [],
+   "left_out": [],
+   "checkout": null,
+   "log": ""
+  },
+  {
+   "name": "tests/test_sync_end_to_end.py",
+   "tier": "full",
+   "parts": [],
+   "status": "pass",
+   "exit": 0,
+   "seconds": 109.938,
+   "copy": 0,
+   "counts": {
+    "run": 7,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0
+   },
+   "skips": [],
+   "left_out": [],
+   "checkout": null,
+   "log": ""
+  },
+  {
+   "name": "tests/test_sync_exchange.py",
+   "tier": "full",
+   "parts": [],
+   "status": "pass",
+   "exit": 0,
+   "seconds": 11.49,
+   "copy": 0,
+   "counts": {
+    "run": 24,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0
+   },
+   "skips": [],
+   "left_out": [],
+   "checkout": null,
+   "log": ""
+  },
+  {
+   "name": "tests/test_sync_forget.py",
+   "tier": "gate",
+   "parts": [],
+   "status": "pass",
+   "exit": 0,
+   "seconds": 0.314,
+   "copy": 0,
+   "counts": {
+    "run": 4,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0
+   },
+   "skips": [],
+   "left_out": [],
+   "checkout": null,
+   "log": ""
+  },
+  {
+   "name": "tests/test_sync_foundations.py",
+   "tier": "full",
+   "parts": [],
+   "status": "pass",
+   "exit": 0,
+   "seconds": 0.515,
+   "copy": 0,
+   "counts": {
+    "run": 9,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0
+   },
+   "skips": [],
+   "left_out": [],
+   "checkout": null,
+   "log": ""
+  },
+  {
+   "name": "tests/test_sync_holding.py",
+   "tier": "full",
+   "parts": [],
+   "status": "pass",
+   "exit": 0,
+   "seconds": 1.817,
+   "copy": 0,
+   "counts": {
+    "run": 29,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0
+   },
+   "skips": [],
+   "left_out": [],
+   "checkout": null,
+   "log": ""
+  },
+  {
+   "name": "tests/test_sync_identity.py",
+   "tier": "full",
+   "parts": [],
+   "status": "pass",
+   "exit": 0,
+   "seconds": 7.376,
+   "copy": 0,
+   "counts": {
+    "run": 12,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0
+   },
+   "skips": [],
+   "left_out": [],
+   "checkout": null,
+   "log": ""
+  },
+  {
+   "name": "tests/test_sync_jobs.py",
+   "tier": "full",
+   "parts": [],
+   "status": "pass",
+   "exit": 0,
+   "seconds": 12.652,
+   "copy": 0,
+   "counts": {
+    "run": 23,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0
+   },
+   "skips": [],
+   "left_out": [],
+   "checkout": null,
+   "log": ""
+  },
+  {
+   "name": "tests/test_sync_jobs_end_to_end.py",
+   "tier": "full",
+   "parts": [],
+   "status": "pass",
+   "exit": 0,
+   "seconds": 75.1,
+   "copy": 0,
+   "counts": {
+    "run": 7,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0
+   },
+   "skips": [],
+   "left_out": [],
+   "checkout": null,
+   "log": ""
+  },
+  {
+   "name": "tests/test_sync_jobs_latex.py",
+   "tier": "full",
+   "parts": [],
+   "status": "pass",
+   "exit": 0,
+   "seconds": 3.219,
+   "copy": 0,
+   "counts": {
+    "run": 6,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0
+   },
+   "skips": [],
+   "left_out": [],
+   "checkout": null,
+   "log": ""
+  },
+  {
+   "name": "tests/test_sync_jobs_stt.py",
+   "tier": "gate",
+   "parts": [],
+   "status": "pass",
+   "exit": 0,
+   "seconds": 7.789,
+   "copy": 0,
+   "counts": {
+    "run": 12,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0
+   },
+   "skips": [],
+   "left_out": [],
+   "checkout": null,
+   "log": ""
+  },
+  {
+   "name": "tests/test_sync_jobs_stt_end_to_end.py",
+   "tier": "full",
+   "parts": [],
+   "status": "pass",
+   "exit": 0,
+   "seconds": 40.251,
+   "copy": 0,
+   "counts": {
+    "run": 3,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0
+   },
+   "skips": [],
+   "left_out": [],
+   "checkout": null,
+   "log": ""
+  },
+  {
+   "name": "tests/test_sync_log.py",
+   "tier": "full",
+   "parts": [],
+   "status": "pass",
+   "exit": 0,
+   "seconds": 0.715,
+   "copy": 0,
+   "counts": {
+    "run": 9,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0
+   },
+   "skips": [],
+   "left_out": [],
+   "checkout": null,
+   "log": ""
+  },
+  {
+   "name": "tests/test_sync_one_record.py",
+   "tier": "full",
+   "parts": [],
+   "status": "pass",
+   "exit": 0,
+   "seconds": 58.472,
+   "copy": 0,
+   "counts": {
+    "run": 2,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0
+   },
+   "skips": [],
+   "left_out": [],
+   "checkout": null,
+   "log": ""
+  },
+  {
+   "name": "tests/test_sync_packs.py",
+   "tier": "full",
+   "parts": [],
+   "status": "pass",
+   "exit": 0,
+   "seconds": 4.372,
+   "copy": 0,
+   "counts": {
+    "run": 19,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0
+   },
+   "skips": [],
+   "left_out": [],
+   "checkout": null,
+   "log": ""
+  },
+  {
+   "name": "tests/test_sync_pairing.py",
+   "tier": "full",
+   "parts": [],
+   "status": "pass",
+   "exit": 0,
+   "seconds": 14.242,
+   "copy": 0,
+   "counts": {
+    "run": 8,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0
+   },
+   "skips": [],
+   "left_out": [],
+   "checkout": null,
+   "log": ""
+  },
+  {
+   "name": "tests/test_sync_parallel_partners.py",
+   "tier": "full",
+   "parts": [],
+   "status": "pass",
+   "exit": 0,
+   "seconds": 3.821,
+   "copy": 0,
+   "counts": {
+    "run": 1,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0
+   },
+   "skips": [],
+   "left_out": [],
+   "checkout": null,
+   "log": ""
+  },
+  {
+   "name": "tests/test_sync_rules.py",
+   "tier": "full",
+   "parts": [],
+   "status": "pass",
+   "exit": 0,
+   "seconds": 1.316,
+   "copy": 0,
+   "counts": {
+    "run": 17,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0
+   },
+   "skips": [],
+   "left_out": [],
+   "checkout": null,
+   "log": ""
+  },
+  {
+   "name": "tests/test_sync_texts.py",
+   "tier": "gate",
+   "parts": [],
+   "status": "pass",
+   "exit": 0,
+   "seconds": 0.715,
+   "copy": 0,
+   "counts": {
+    "run": 3,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0
+   },
+   "skips": [],
+   "left_out": [],
+   "checkout": null,
+   "log": ""
+  },
+  {
+   "name": "tests/test_sync_units.py",
+   "tier": "full",
+   "parts": [],
+   "status": "pass",
+   "exit": 0,
+   "seconds": 0.265,
+   "copy": 0,
+   "counts": {
+    "run": 7,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0
+   },
+   "skips": [],
+   "left_out": [],
+   "checkout": null,
+   "log": ""
+  },
+  {
+   "name": "tests/test_sync_words.py",
+   "tier": "full",
+   "parts": [],
+   "status": "pass",
+   "exit": 0,
+   "seconds": 1.216,
+   "copy": 0,
+   "counts": {
+    "run": 21,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0
+   },
+   "skips": [],
+   "left_out": [],
+   "checkout": null,
+   "log": ""
+  },
+  {
+   "name": "tests/test_sync_words_reset.py",
+   "tier": "full",
+   "parts": [],
+   "status": "pass",
+   "exit": 0,
+   "seconds": 1.216,
+   "copy": 0,
+   "counts": {
+    "run": 7,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0
+   },
+   "skips": [],
+   "left_out": [],
+   "checkout": null,
+   "log": ""
+  },
+  {
+   "name": "tests/test_sync_words_sentences.py",
+   "tier": "full",
+   "parts": [],
+   "status": "pass",
+   "exit": 0,
+   "seconds": 1.016,
+   "copy": 0,
+   "counts": {
+    "run": 7,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0
+   },
+   "skips": [],
+   "left_out": [],
+   "checkout": null,
+   "log": ""
+  },
+  {
+   "name": "tests/test_sync_words_sets.py",
+   "tier": "full",
+   "parts": [],
+   "status": "pass",
+   "exit": 0,
+   "seconds": 1.116,
+   "copy": 0,
+   "counts": {
+    "run": 8,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0
+   },
+   "skips": [],
+   "left_out": [],
+   "checkout": null,
+   "log": ""
+  },
+  {
+   "name": "tests/test_tabcapture.py",
+   "tier": "full",
+   "parts": [],
+   "status": "pass",
+   "exit": 0,
+   "seconds": 0.514,
+   "copy": 0,
+   "counts": {
+    "run": 9,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0
+   },
+   "skips": [],
+   "left_out": [],
+   "checkout": null,
+   "log": ""
+  },
+  {
+   "name": "tests/test_tableheads.py",
+   "tier": "gate",
+   "parts": [],
+   "status": "pass",
+   "exit": 0,
+   "seconds": 0.314,
+   "copy": 0,
+   "counts": {
+    "run": 6,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0
+   },
+   "skips": [],
+   "left_out": [],
+   "checkout": null,
+   "log": ""
+  },
+  {
+   "name": "tests/test_tablerows.py",
+   "tier": "gate",
+   "parts": [],
+   "status": "pass",
+   "exit": 0,
+   "seconds": 0.314,
+   "copy": 0,
+   "counts": {
+    "run": 21,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0
+   },
+   "skips": [],
+   "left_out": [],
+   "checkout": null,
+   "log": ""
+  },
+  {
+   "name": "tests/test_tasks.py",
+   "tier": "full",
+   "parts": [],
+   "status": "pass",
+   "exit": 0,
+   "seconds": 5.472,
+   "copy": 0,
+   "counts": {
+    "run": 21,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0
+   },
+   "skips": [],
+   "left_out": [],
+   "checkout": null,
+   "log": ""
+  },
+  {
+   "name": "tests/test_testrecord.py",
+   "tier": "full",
+   "parts": [],
+   "status": "pass",
+   "exit": 0,
+   "seconds": 0.565,
+   "copy": 0,
+   "counts": {
+    "run": 18,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0
+   },
+   "skips": [],
+   "left_out": [],
+   "checkout": null,
+   "log": ""
+  },
+  {
+   "name": "tests/test_tex_specials.py",
+   "tier": "full",
+   "parts": [],
+   "status": "pass",
+   "exit": 0,
+   "seconds": 3.62,
+   "copy": 0,
+   "counts": {
+    "run": 4,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0
+   },
+   "skips": [],
+   "left_out": [],
+   "checkout": null,
+   "log": ""
+  },
+  {
+   "name": "tests/test_texpackages.py",
+   "tier": "full",
+   "parts": [],
+   "status": "pass",
+   "exit": 0,
+   "seconds": 0.364,
+   "copy": 0,
+   "counts": {
+    "run": 18,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0
+   },
+   "skips": [],
+   "left_out": [],
+   "checkout": null,
+   "log": ""
+  },
+  {
+   "name": "tests/test_texts.py",
+   "tier": "full",
+   "parts": [],
+   "status": "pass",
+   "exit": 0,
+   "seconds": 0.715,
+   "copy": 0,
+   "counts": {
+    "run": 16,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0
+   },
+   "skips": [],
+   "left_out": [],
+   "checkout": null,
+   "log": ""
+  },
+  {
+   "name": "tests/test_tiers.py",
+   "tier": "full",
+   "parts": [],
+   "status": "pass",
+   "exit": 0,
+   "seconds": 0.214,
+   "copy": 0,
+   "counts": {
+    "run": 11,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0
+   },
+   "skips": [],
+   "left_out": [],
+   "checkout": null,
+   "log": ""
+  },
+  {
+   "name": "tests/test_transalign.py",
+   "tier": "gate",
+   "parts": [],
+   "status": "pass",
+   "exit": 0,
+   "seconds": 0.264,
+   "copy": 0,
+   "counts": {
+    "run": 6,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0
+   },
+   "skips": [],
+   "left_out": [],
+   "checkout": null,
+   "log": ""
+  },
+  {
+   "name": "tests/test_transcript_edit.py",
+   "tier": "full",
+   "parts": [],
+   "status": "pass",
+   "exit": 0,
+   "seconds": 1.867,
+   "copy": 0,
+   "counts": {
+    "run": 30,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0
+   },
+   "skips": [],
+   "left_out": [],
+   "checkout": null,
+   "log": ""
+  },
+  {
+   "name": "tests/test_translator_callers.py",
+   "tier": "full",
+   "parts": [],
+   "status": "pass",
+   "exit": 0,
+   "seconds": 2.118,
+   "copy": 0,
+   "counts": {
+    "run": 7,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0
+   },
+   "skips": [],
+   "left_out": [],
+   "checkout": null,
+   "log": ""
+  },
+  {
+   "name": "tests/test_translators.py",
+   "tier": "full",
+   "parts": [],
+   "status": "pass",
+   "exit": 0,
+   "seconds": 3.021,
+   "copy": 0,
+   "counts": {
+    "run": 34,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0
+   },
+   "skips": [],
+   "left_out": [],
+   "checkout": null,
+   "log": ""
+  },
+  {
+   "name": "tests/test_updater.py",
+   "tier": "full",
+   "parts": [],
+   "status": "pass",
+   "exit": 0,
+   "seconds": 14.045,
+   "copy": 0,
+   "counts": {
+    "run": 57,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0
+   },
+   "skips": [],
+   "left_out": [],
+   "checkout": null,
+   "log": ""
+  },
+  {
+   "name": "tests/test_version.py",
+   "tier": "full",
+   "parts": [],
+   "status": "pass",
+   "exit": 0,
+   "seconds": 6.778,
+   "copy": 0,
+   "counts": {
+    "run": 39,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0
+   },
+   "skips": [],
+   "left_out": [],
+   "checkout": null,
+   "log": ""
+  },
+  {
+   "name": "tests/test_video_language.py",
+   "tier": "gate",
+   "parts": [],
+   "status": "pass",
+   "exit": 0,
+   "seconds": 0.866,
+   "copy": 0,
+   "counts": {
+    "run": 10,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0
+   },
+   "skips": [],
+   "left_out": [],
+   "checkout": null,
+   "log": ""
+  },
+  {
+   "name": "tests/test_video_levels.py",
+   "tier": "full",
+   "parts": [],
+   "status": "pass",
+   "exit": 0,
+   "seconds": 0.315,
+   "copy": 0,
+   "counts": {
+    "run": 1,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0
+   },
+   "skips": [],
+   "left_out": [],
+   "checkout": null,
+   "log": ""
+  },
+  {
+   "name": "tests/test_video_macros.py",
+   "tier": "full",
+   "parts": [],
+   "status": "pass",
+   "exit": 0,
+   "seconds": 0.865,
+   "copy": 0,
+   "counts": {
+    "run": 24,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0
+   },
+   "skips": [],
+   "left_out": [],
+   "checkout": null,
+   "log": ""
+  },
+  {
+   "name": "tests/test_video_note.py",
+   "tier": "full",
+   "parts": [],
+   "status": "pass",
+   "exit": 0,
+   "seconds": 0.365,
+   "copy": 0,
+   "counts": {
+    "run": 11,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0
+   },
+   "skips": [],
+   "left_out": [],
+   "checkout": null,
+   "log": ""
+  },
+  {
+   "name": "tests/test_video_reflow.py",
+   "tier": "gate",
+   "parts": [],
+   "status": "pass",
+   "exit": 0,
+   "seconds": 0.365,
+   "copy": 0,
+   "counts": {
+    "run": 48,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0
+   },
+   "skips": [],
+   "left_out": [],
+   "checkout": null,
+   "log": ""
+  },
+  {
+   "name": "tests/test_videotrash.py",
+   "tier": "full",
+   "parts": [],
+   "status": "pass",
+   "exit": 0,
+   "seconds": 1.116,
+   "copy": 0,
+   "counts": {
+    "run": 6,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0
+   },
+   "skips": [],
+   "left_out": [],
+   "checkout": null,
+   "log": ""
+  },
+  {
+   "name": "tests/test_vocab_list.py",
+   "tier": "full",
+   "parts": [],
+   "status": "pass",
+   "exit": 0,
+   "seconds": 0.615,
+   "copy": 0,
+   "counts": {
+    "run": 6,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0
+   },
+   "skips": [],
+   "left_out": [],
+   "checkout": null,
+   "log": ""
+  },
+  {
+   "name": "tests/test_vocaliser.py",
+   "tier": "gate",
+   "parts": [],
+   "status": "pass",
+   "exit": 0,
+   "seconds": 0.716,
+   "copy": 0,
+   "counts": {
+    "run": 18,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0
+   },
+   "skips": [],
+   "left_out": [],
+   "checkout": null,
+   "log": ""
+  },
+  {
+   "name": "tests/test_vocline.py",
+   "tier": "full",
+   "parts": [],
+   "status": "pass",
+   "exit": 0,
+   "seconds": 0.766,
+   "copy": 0,
+   "counts": {
+    "run": 21,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0
+   },
+   "skips": [],
+   "left_out": [],
+   "checkout": null,
+   "log": ""
+  },
+  {
+   "name": "tests/test_wave_estimate.py",
+   "tier": "full",
+   "parts": [],
+   "status": "pass",
+   "exit": 0,
+   "seconds": 5.674,
+   "copy": 0,
+   "counts": {
+    "run": 37,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0
+   },
+   "skips": [],
+   "left_out": [],
+   "checkout": null,
+   "log": ""
+  },
+  {
+   "name": "tests/test_webexport.py",
+   "tier": "full",
+   "parts": [],
+   "status": "pass",
+   "exit": 0,
+   "seconds": 49.458,
+   "copy": 0,
+   "counts": {
+    "run": 25,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0
+   },
+   "skips": [],
+   "left_out": [],
+   "checkout": null,
+   "log": ""
+  },
+  {
+   "name": "tests/test_whisper_second.py",
+   "tier": "full",
+   "parts": [],
+   "status": "pass",
+   "exit": 0,
+   "seconds": 6.906,
+   "copy": 0,
+   "counts": {
+    "run": 21,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0
+   },
+   "skips": [],
+   "left_out": [],
+   "checkout": null,
+   "log": ""
+  },
+  {
+   "name": "tests/test_whisper_tools.py",
+   "tier": "full",
+   "parts": [],
+   "status": "pass",
+   "exit": 0,
+   "seconds": 6.109,
+   "copy": 0,
+   "counts": {
+    "run": 11,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0
+   },
+   "skips": [],
+   "left_out": [],
+   "checkout": null,
+   "log": ""
+  },
+  {
+   "name": "tests/test_wikiparse_headings.py",
+   "tier": "gate",
+   "parts": [],
+   "status": "pass",
+   "exit": 0,
+   "seconds": 0.466,
+   "copy": 0,
+   "counts": {
+    "run": 60,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0
+   },
+   "skips": [],
+   "left_out": [],
+   "checkout": null,
+   "log": ""
+  },
+  {
+   "name": "tests/test_word_seed.py",
+   "tier": "full",
+   "parts": [],
+   "status": "pass",
+   "exit": 0,
+   "seconds": 3.034,
+   "copy": 0,
+   "counts": {
+    "run": 21,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0
+   },
+   "skips": [],
+   "left_out": [],
+   "checkout": null,
+   "log": ""
+  },
+  {
+   "name": "tests/test_wordadd.py",
+   "tier": "full",
+   "parts": [],
+   "status": "partial",
+   "exit": 77,
+   "seconds": 3.234,
+   "copy": 0,
+   "counts": {
+    "run": 14,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 2
+   },
+   "skips": [
+    {
+     "test": "Assemble.test_without_the_analyzers_every_edition_is_unchanged",
+     "reason": "the analyzers are in ~/miniconda3/envs/ilya-frank/bin/python3"
+    },
+    {
+     "test": "Video.test_without_the_analyzers_every_video_is_unchanged",
+     "reason": "the analyzers are in ~/miniconda3/envs/ilya-frank/bin/python3"
+    }
+   ],
+   "left_out": [],
+   "checkout": null,
+   "log": ""
+  },
+  {
+   "name": "tests/test_wordalign.py",
+   "tier": "gate",
+   "parts": [],
+   "status": "pass",
+   "exit": 0,
+   "seconds": 1.969,
+   "copy": 0,
+   "counts": {
+    "run": 18,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0
+   },
+   "skips": [],
+   "left_out": [],
+   "checkout": null,
+   "log": ""
+  },
+  {
+   "name": "tests/test_wordbook_draft.py",
+   "tier": "full",
+   "parts": [],
+   "status": "pass",
+   "exit": 0,
+   "seconds": 2.12,
+   "copy": 0,
+   "counts": {
+    "run": 9,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0
+   },
+   "skips": [],
+   "left_out": [],
+   "checkout": null,
+   "log": ""
+  },
+  {
+   "name": "tests/test_wordbook_parsers.py",
+   "tier": "full",
+   "parts": [],
+   "status": "pass",
+   "exit": 0,
+   "seconds": 13.852,
+   "copy": 0,
+   "counts": {
+    "run": 14,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0
+   },
+   "skips": [],
+   "left_out": [],
+   "checkout": null,
+   "log": ""
+  },
+  {
+   "name": "tests/test_wordbook_tex.py",
+   "tier": "full",
+   "parts": [],
+   "status": "partial",
+   "exit": 77,
+   "seconds": 2.118,
+   "copy": 0,
+   "counts": {
+    "run": 20,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 5
+   },
+   "skips": [
+    {
+     "test": "Pdf.test_blank_words_is_refused",
+     "reason": "PARSEH_PDF=1 and lualatex run the PDF builds"
+    },
+    {
+     "test": "Pdf.test_chinese",
+     "reason": "PARSEH_PDF=1 and lualatex run the PDF builds"
+    },
+    {
+     "test": "Pdf.test_chinese_flow_a_chrw_and_an_escape",
+     "reason": "PARSEH_PDF=1 and lualatex run the PDF builds"
+    },
+    {
+     "test": "Pdf.test_japanese",
+     "reason": "PARSEH_PDF=1 and lualatex run the PDF builds"
+    },
+    {
+     "test": "Pdf.test_japanese_flow_and_a_chw",
+     "reason": "PARSEH_PDF=1 and lualatex run the PDF builds"
+    }
+   ],
+   "left_out": [],
+   "checkout": null,
+   "log": ""
+  },
+  {
+   "name": "tests/test_wordbook_writer.py",
+   "tier": "gate",
+   "parts": [],
+   "status": "pass",
+   "exit": 0,
+   "seconds": 0.415,
+   "copy": 0,
+   "counts": {
+    "run": 21,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0
+   },
+   "skips": [],
+   "left_out": [],
+   "checkout": null,
+   "log": ""
+  },
+  {
+   "name": "tests/test_wordezafe.py",
+   "tier": "gate",
+   "parts": [],
+   "status": "pass",
+   "exit": 0,
+   "seconds": 1.668,
+   "copy": 0,
+   "counts": {
+    "run": 26,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0
+   },
+   "skips": [],
+   "left_out": [],
+   "checkout": null,
+   "log": ""
+  },
+  {
+   "name": "tests/test_wordfilter.py",
+   "tier": "gate",
+   "parts": [],
+   "status": "pass",
+   "exit": 0,
+   "seconds": 0.866,
+   "copy": 0,
+   "counts": {
+    "run": 6,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0
+   },
+   "skips": [],
+   "left_out": [],
+   "checkout": null,
+   "log": ""
+  },
+  {
+   "name": "tests/test_wordgen.py",
+   "tier": "gate",
+   "parts": [],
+   "status": "pass",
+   "exit": 0,
+   "seconds": 3.522,
+   "copy": 0,
+   "counts": {
+    "run": 57,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0
+   },
+   "skips": [],
+   "left_out": [],
+   "checkout": null,
+   "log": ""
+  },
+  {
+   "name": "tests/test_wordgen_a083.py",
+   "tier": "gate",
+   "parts": [],
+   "status": "pass",
+   "exit": 0,
+   "seconds": 2.42,
+   "copy": 0,
+   "counts": {
+    "run": 68,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0
+   },
+   "skips": [],
+   "left_out": [],
+   "checkout": null,
+   "log": ""
+  },
+  {
+   "name": "tests/test_wordgen_compound.py",
+   "tier": "gate",
+   "parts": [],
+   "status": "pass",
+   "exit": 0,
+   "seconds": 1.768,
+   "copy": 0,
+   "counts": {
+    "run": 6,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0
+   },
+   "skips": [],
+   "left_out": [],
+   "checkout": null,
+   "log": ""
+  },
+  {
+   "name": "tests/test_wordimport.py",
+   "tier": "gate",
+   "parts": [],
+   "status": "partial",
+   "exit": 77,
+   "seconds": 33.691,
+   "copy": 0,
+   "counts": {
+    "run": 26,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 2
+   },
+   "skips": [
+    {
+     "test": "Chinese.test_without_the_analyzers_the_video_is_as_it_was",
+     "reason": "the zh analyzer is installed in ~/miniconda3/envs/ilya-frank/bin/python3"
+    },
+    {
+     "test": "Japanese.test_without_the_analyzers_the_video_is_as_it_was",
+     "reason": "the ja analyzer is installed in ~/miniconda3/envs/ilya-frank/bin/python3"
+    }
+   ],
+   "left_out": [],
+   "checkout": null,
+   "log": ""
+  },
+  {
+   "name": "tests/test_wordlevels.py",
+   "tier": "gate",
+   "parts": [],
+   "status": "pass",
+   "exit": 0,
+   "seconds": 0.517,
+   "copy": 0,
+   "counts": {
+    "run": 12,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0
+   },
+   "skips": [],
+   "left_out": [],
+   "checkout": null,
+   "log": ""
+  },
+  {
+   "name": "tests/test_wordmachine.py",
+   "tier": "gate",
+   "parts": [],
+   "status": "pass",
+   "exit": 0,
+   "seconds": 0.666,
+   "copy": 0,
+   "counts": {
+    "run": 13,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0
+   },
+   "skips": [],
+   "left_out": [],
+   "checkout": null,
+   "log": ""
+  },
+  {
+   "name": "tests/test_wordmatch.py",
+   "tier": "gate",
+   "parts": [],
+   "status": "pass",
+   "exit": 0,
+   "seconds": 1.322,
+   "copy": 0,
+   "counts": {
+    "run": 6,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0
+   },
+   "skips": [],
+   "left_out": [],
+   "checkout": null,
+   "log": ""
+  },
+  {
+   "name": "tests/test_wordnet_classes.py",
+   "tier": "gate",
+   "parts": [],
+   "status": "pass",
+   "exit": 0,
+   "seconds": 0.314,
+   "copy": 0,
+   "counts": {
+    "run": 6,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0
+   },
+   "skips": [],
+   "left_out": [],
+   "checkout": null,
+   "log": ""
+  },
+  {
+   "name": "tests/test_wordpack.py",
+   "tier": "full",
+   "parts": [],
+   "status": "pass",
+   "exit": 0,
+   "seconds": 21.008,
+   "copy": 0,
+   "counts": {
+    "run": 156,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0
+   },
+   "skips": [],
+   "left_out": [],
+   "checkout": null,
+   "log": ""
+  },
+  {
+   "name": "tests/test_wordpack_meaning.py",
+   "tier": "gate",
+   "parts": [],
+   "status": "pass",
+   "exit": 0,
+   "seconds": 3.07,
+   "copy": 0,
+   "counts": {
+    "run": 8,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0
+   },
+   "skips": [],
+   "left_out": [],
+   "checkout": null,
+   "log": ""
+  },
+  {
+   "name": "tests/test_wordrecall.py",
+   "tier": "gate",
+   "parts": [],
+   "status": "pass",
+   "exit": 0,
+   "seconds": 0.515,
+   "copy": 0,
+   "counts": {
+    "run": 7,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0
+   },
+   "skips": [],
+   "left_out": [],
+   "checkout": null,
+   "log": ""
+  },
+  {
+   "name": "tests/test_words_after.py",
+   "tier": "gate",
+   "parts": [],
+   "status": "pass",
+   "exit": 0,
+   "seconds": 1.867,
+   "copy": 0,
+   "counts": {
+    "run": 7,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0
+   },
+   "skips": [],
+   "left_out": [],
+   "checkout": null,
+   "log": ""
+  },
+  {
+   "name": "tests/test_words_another.py",
+   "tier": "gate",
+   "parts": [],
+   "status": "pass",
+   "exit": 0,
+   "seconds": 0.515,
+   "copy": 0,
+   "counts": {
+    "run": 8,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0
+   },
+   "skips": [],
+   "left_out": [],
+   "checkout": null,
+   "log": ""
+  },
+  {
+   "name": "tests/test_words_another_meaning.py",
+   "tier": "gate",
+   "parts": [],
+   "status": "pass",
+   "exit": 0,
+   "seconds": 0.515,
+   "copy": 0,
+   "counts": {
+    "run": 2,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0
+   },
+   "skips": [],
+   "left_out": [],
+   "checkout": null,
+   "log": ""
+  },
+  {
+   "name": "tests/test_words_bridge.py",
+   "tier": "full",
+   "parts": [],
+   "status": "pass",
+   "exit": 0,
+   "seconds": 8.937,
+   "copy": 0,
+   "counts": {
+    "run": 14,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0
+   },
+   "skips": [],
+   "left_out": [],
+   "checkout": null,
+   "log": ""
+  },
+  {
+   "name": "tests/test_words_bridge_pages.py",
+   "tier": "gate",
+   "parts": [],
+   "status": "pass",
+   "exit": 0,
+   "seconds": 0.665,
+   "copy": 0,
+   "counts": {
+    "run": 30,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0
+   },
+   "skips": [],
+   "left_out": [],
+   "checkout": null,
+   "log": ""
+  },
+  {
+   "name": "tests/test_words_cgloss.py",
+   "tier": "full",
+   "parts": [],
+   "status": "pass",
+   "exit": 0,
+   "seconds": 30.384,
+   "copy": 0,
+   "counts": {
+    "run": 21,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0
+   },
+   "skips": [],
+   "left_out": [],
+   "checkout": null,
+   "log": ""
+  },
+  {
+   "name": "tests/test_words_choice.py",
+   "tier": "gate",
+   "parts": [],
+   "status": "pass",
+   "exit": 0,
+   "seconds": 0.515,
+   "copy": 0,
+   "counts": {
+    "run": 4,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0
+   },
+   "skips": [],
+   "left_out": [],
+   "checkout": null,
+   "log": ""
+  },
+  {
+   "name": "tests/test_words_compound_curriculum.py",
+   "tier": "gate",
+   "parts": [],
+   "status": "pass",
+   "exit": 0,
+   "seconds": 0.615,
+   "copy": 0,
+   "counts": {
+    "run": 3,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0
+   },
+   "skips": [],
+   "left_out": [],
+   "checkout": null,
+   "log": ""
+  },
+  {
+   "name": "tests/test_words_compound_sentence.py",
+   "tier": "gate",
+   "parts": [],
+   "status": "pass",
+   "exit": 0,
+   "seconds": 1.918,
+   "copy": 0,
+   "counts": {
+    "run": 12,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0
+   },
+   "skips": [],
+   "left_out": [],
+   "checkout": null,
+   "log": ""
+  },
+  {
+   "name": "tests/test_words_cram.py",
+   "tier": "gate",
+   "parts": [],
+   "status": "pass",
+   "exit": 0,
+   "seconds": 0.615,
+   "copy": 0,
+   "counts": {
+    "run": 9,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0
+   },
+   "skips": [],
+   "left_out": [],
+   "checkout": null,
+   "log": ""
+  },
+  {
+   "name": "tests/test_words_few.py",
+   "tier": "gate",
+   "parts": [],
+   "status": "pass",
+   "exit": 0,
+   "seconds": 0.565,
+   "copy": 0,
+   "counts": {
+    "run": 5,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0
+   },
+   "skips": [],
+   "left_out": [],
+   "checkout": null,
+   "log": ""
+  },
+  {
+   "name": "tests/test_words_fixes_build.py",
+   "tier": "full",
+   "parts": [],
+   "status": "pass",
+   "exit": 0,
+   "seconds": 2.77,
+   "copy": 0,
+   "counts": {
+    "run": 50,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0
+   },
+   "skips": [],
+   "left_out": [],
+   "checkout": null,
+   "log": ""
+  },
+  {
+   "name": "tests/test_words_fixes_progress.py",
+   "tier": "gate",
+   "parts": [],
+   "status": "pass",
+   "exit": 0,
+   "seconds": 0.565,
+   "copy": 0,
+   "counts": {
+    "run": 6,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0
+   },
+   "skips": [],
+   "left_out": [],
+   "checkout": null,
+   "log": ""
+  },
+  {
+   "name": "tests/test_words_function_words.py",
+   "tier": "gate",
+   "parts": [],
+   "status": "pass",
+   "exit": 0,
+   "seconds": 13.397,
+   "copy": 0,
+   "counts": {
+    "run": 34,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0
+   },
+   "skips": [],
+   "left_out": [],
+   "checkout": null,
+   "log": ""
+  },
+  {
+   "name": "tests/test_words_line_arabic.py",
+   "tier": "gate",
+   "parts": [],
+   "status": "pass",
+   "exit": 0,
+   "seconds": 2.921,
+   "copy": 0,
+   "counts": {
+    "run": 29,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0
+   },
+   "skips": [],
+   "left_out": [],
+   "checkout": null,
+   "log": ""
+  },
+  {
+   "name": "tests/test_words_line_book_a087.py",
+   "tier": "gate",
+   "parts": [],
+   "status": "pass",
+   "exit": 0,
+   "seconds": 0.515,
+   "copy": 0,
+   "counts": {
+    "run": 10,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0
+   },
+   "skips": [],
+   "left_out": [],
+   "checkout": null,
+   "log": ""
+  },
+  {
+   "name": "tests/test_words_line_cost_a087.py",
+   "tier": "gate",
+   "parts": [],
+   "status": "partial",
+   "exit": 77,
+   "seconds": 0.415,
+   "copy": 0,
+   "counts": {
+    "run": 5,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 1
+   },
+   "skips": [
+    {
+     "test": "RealPack.test_the_300_lines_byte_for_byte",
+     "reason": "a real Persian pack and its dictionaries (PARSEH_TEST_PACK, PARSEH_TEST_DICT)"
+    }
+   ],
+   "left_out": [],
+   "checkout": null,
+   "log": ""
+  },
+  {
+   "name": "tests/test_words_line_ezafe.py",
+   "tier": "gate",
+   "parts": [],
+   "status": "pass",
+   "exit": 0,
+   "seconds": 2.368,
+   "copy": 0,
+   "counts": {
+    "run": 43,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0
+   },
+   "skips": [],
+   "left_out": [],
+   "checkout": null,
+   "log": ""
+  },
+  {
+   "name": "tests/test_words_line_ezafe_a087.py",
+   "tier": "gate",
+   "parts": [],
+   "status": "pass",
+   "exit": 0,
+   "seconds": 0.616,
+   "copy": 0,
+   "counts": {
+    "run": 25,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0
+   },
+   "skips": [],
+   "left_out": [],
+   "checkout": null,
+   "log": ""
+  },
+  {
+   "name": "tests/test_words_line_hi_zh_ja.py",
+   "tier": "gate",
+   "parts": [],
+   "status": "pass",
+   "exit": 0,
+   "seconds": 1.777,
+   "copy": 0,
+   "counts": {
+    "run": 27,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0
+   },
+   "skips": [],
+   "left_out": [],
+   "checkout": null,
+   "log": ""
+  },
+  {
+   "name": "tests/test_words_line_names.py",
+   "tier": "gate",
+   "parts": [],
+   "status": "pass",
+   "exit": 0,
+   "seconds": 2.92,
+   "copy": 0,
+   "counts": {
+    "run": 17,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0
+   },
+   "skips": [],
+   "left_out": [],
+   "checkout": null,
+   "log": ""
+  },
+  {
+   "name": "tests/test_words_line_spoken_a087.py",
+   "tier": "gate",
+   "parts": [],
+   "status": "pass",
+   "exit": 0,
+   "seconds": 0.415,
+   "copy": 0,
+   "counts": {
+    "run": 9,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0
+   },
+   "skips": [],
+   "left_out": [],
+   "checkout": null,
+   "log": ""
+  },
+  {
+   "name": "tests/test_words_line_vowels_a087.py",
+   "tier": "gate",
+   "parts": [],
+   "status": "pass",
+   "exit": 0,
+   "seconds": 0.315,
+   "copy": 0,
+   "counts": {
+    "run": 11,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0
+   },
+   "skips": [],
+   "left_out": [],
+   "checkout": null,
+   "log": ""
+  },
+  {
+   "name": "tests/test_words_look_both.py",
+   "tier": "full",
+   "parts": [],
+   "status": "pass",
+   "exit": 0,
+   "seconds": 2.62,
+   "copy": 0,
+   "counts": {
+    "run": 5,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0
+   },
+   "skips": [],
+   "left_out": [],
+   "checkout": null,
+   "log": ""
+  },
+  {
+   "name": "tests/test_words_machine.py",
+   "tier": "gate",
+   "parts": [],
+   "status": "pass",
+   "exit": 0,
+   "seconds": 2.017,
+   "copy": 0,
+   "counts": {
+    "run": 13,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0
+   },
+   "skips": [],
+   "left_out": [],
+   "checkout": null,
+   "log": ""
+  },
+  {
+   "name": "tests/test_words_meanings.py",
+   "tier": "gate",
+   "parts": [],
+   "status": "pass",
+   "exit": 0,
+   "seconds": 1.317,
+   "copy": 0,
+   "counts": {
+    "run": 19,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0
+   },
+   "skips": [],
+   "left_out": [],
+   "checkout": null,
+   "log": ""
+  },
+  {
+   "name": "tests/test_words_no_dictionary_shelf.py",
+   "tier": "gate",
+   "parts": [],
+   "status": "pass",
+   "exit": 0,
+   "seconds": 0.766,
+   "copy": 0,
+   "counts": {
+    "run": 10,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0
+   },
+   "skips": [],
+   "left_out": [],
+   "checkout": null,
+   "log": ""
+  },
+  {
+   "name": "tests/test_words_own_first.py",
+   "tier": "gate",
+   "parts": [],
+   "status": "pass",
+   "exit": 0,
+   "seconds": 1.567,
+   "copy": 0,
+   "counts": {
+    "run": 23,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0
+   },
+   "skips": [],
+   "left_out": [],
+   "checkout": null,
+   "log": ""
+  },
+  {
+   "name": "tests/test_words_own_sentences.py",
+   "tier": "gate",
+   "parts": [],
+   "status": "pass",
+   "exit": 0,
+   "seconds": 1.868,
+   "copy": 0,
+   "counts": {
+    "run": 15,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0
+   },
+   "skips": [],
+   "left_out": [],
+   "checkout": null,
+   "log": ""
+  },
+  {
+   "name": "tests/test_words_pair_topics.py",
+   "tier": "gate",
+   "parts": [],
+   "status": "pass",
+   "exit": 0,
+   "seconds": 0.766,
+   "copy": 0,
+   "counts": {
+    "run": 7,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0
+   },
+   "skips": [],
+   "left_out": [],
+   "checkout": null,
+   "log": ""
+  },
+  {
+   "name": "tests/test_words_pictures.py",
+   "tier": "gate",
+   "parts": [],
+   "status": "pass",
+   "exit": 0,
+   "seconds": 8.287,
+   "copy": 0,
+   "counts": {
+    "run": 16,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0
+   },
+   "skips": [],
+   "left_out": [],
+   "checkout": null,
+   "log": ""
+  },
+  {
+   "name": "tests/test_words_pieces_page.py",
+   "tier": "gate",
+   "parts": [],
+   "status": "pass",
+   "exit": 0,
+   "seconds": 1.969,
+   "copy": 0,
+   "counts": {
+    "run": 10,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0
+   },
+   "skips": [],
+   "left_out": [],
+   "checkout": null,
+   "log": ""
+  },
+  {
+   "name": "tests/test_words_pos_units.py",
+   "tier": "gate",
+   "parts": [],
+   "status": "pass",
+   "exit": 0,
+   "seconds": 0.365,
+   "copy": 0,
+   "counts": {
+    "run": 7,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0
+   },
+   "skips": [],
+   "left_out": [],
+   "checkout": null,
+   "log": ""
+  },
+  {
+   "name": "tests/test_words_sentence_model.py",
+   "tier": "full",
+   "parts": [],
+   "status": "pass",
+   "exit": 0,
+   "seconds": 12.502,
+   "copy": 0,
+   "counts": {
+    "run": 16,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0
+   },
+   "skips": [],
+   "left_out": [],
+   "checkout": null,
+   "log": ""
+  },
+  {
+   "name": "tests/test_words_sets.py",
+   "tier": "gate",
+   "parts": [],
+   "status": "pass",
+   "exit": 0,
+   "seconds": 0.515,
+   "copy": 0,
+   "counts": {
+    "run": 17,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0
+   },
+   "skips": [],
+   "left_out": [],
+   "checkout": null,
+   "log": ""
+  },
+  {
+   "name": "tests/test_words_tap_units.py",
+   "tier": "full",
+   "parts": [],
+   "status": "pass",
+   "exit": 0,
+   "seconds": 3.372,
+   "copy": 0,
+   "counts": {
+    "run": 7,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0
+   },
+   "skips": [],
+   "left_out": [],
+   "checkout": null,
+   "log": ""
+  },
+  {
+   "name": "tests/test_words_transliteration.py",
+   "tier": "gate",
+   "parts": [],
+   "status": "pass",
+   "exit": 0,
+   "seconds": 2.32,
+   "copy": 0,
+   "counts": {
+    "run": 26,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0
+   },
+   "skips": [],
+   "left_out": [],
+   "checkout": null,
+   "log": ""
+  },
+  {
+   "name": "tests/test_words_written_pages.py",
+   "tier": "full",
+   "parts": [],
+   "status": "pass",
+   "exit": 0,
+   "seconds": 0.415,
+   "copy": 0,
+   "counts": {
+    "run": 7,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0
+   },
+   "skips": [],
+   "left_out": [],
+   "checkout": null,
+   "log": ""
+  },
+  {
+   "name": "tests/test_wordsense.py",
+   "tier": "gate",
+   "parts": [],
+   "status": "pass",
+   "exit": 0,
+   "seconds": 0.415,
+   "copy": 0,
+   "counts": {
+    "run": 20,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0
+   },
+   "skips": [],
+   "left_out": [],
+   "checkout": null,
+   "log": ""
+  },
+  {
+   "name": "tests/test_wordserver.py",
+   "tier": "full",
+   "parts": [],
+   "status": "pass",
+   "exit": 0,
+   "seconds": 5.378,
+   "copy": 0,
+   "counts": {
+    "run": 28,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0
+   },
+   "skips": [],
+   "left_out": [],
+   "checkout": null,
+   "log": ""
+  },
+  {
+   "name": "tests/test_wordshelf.py",
+   "tier": "gate",
+   "parts": [],
+   "status": "pass",
+   "exit": 0,
+   "seconds": 1.317,
+   "copy": 0,
+   "counts": {
+    "run": 8,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0
+   },
+   "skips": [],
+   "left_out": [],
+   "checkout": null,
+   "log": ""
+  },
+  {
+   "name": "tests/test_wordspage.py",
+   "tier": "full",
+   "parts": [],
+   "status": "pass",
+   "exit": 0,
+   "seconds": 3.022,
+   "copy": 0,
+   "counts": {
+    "run": 33,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0
+   },
+   "skips": [],
+   "left_out": [],
+   "checkout": null,
+   "log": ""
+  },
+  {
+   "name": "tests/test_wordstore.py",
+   "tier": "gate",
+   "parts": [],
+   "status": "pass",
+   "exit": 0,
+   "seconds": 19.011,
+   "copy": 0,
+   "counts": {
+    "run": 40,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0
+   },
+   "skips": [],
+   "left_out": [],
+   "checkout": null,
+   "log": ""
+  },
+  {
+   "name": "tests/test_wordtimes.py",
+   "tier": "gate",
+   "parts": [],
+   "status": "pass",
+   "exit": 0,
+   "seconds": 0.315,
+   "copy": 0,
+   "counts": {
+    "run": 6,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0
+   },
+   "skips": [],
+   "left_out": [],
+   "checkout": null,
+   "log": ""
+  },
+  {
+   "name": "tests/test_wordtypes.py",
+   "tier": "gate",
+   "parts": [],
+   "status": "pass",
+   "exit": 0,
+   "seconds": 1.57,
+   "copy": 0,
+   "counts": {
+    "run": 11,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0
+   },
+   "skips": [],
+   "left_out": [],
+   "checkout": null,
+   "log": ""
+  },
+  {
+   "name": "tests/test_wordvideo.py",
+   "tier": "full",
+   "parts": [],
+   "status": "pass",
+   "exit": 0,
+   "seconds": 3.77,
+   "copy": 0,
+   "counts": {
+    "run": 60,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0
+   },
+   "skips": [],
+   "left_out": [],
+   "checkout": null,
+   "log": ""
+  },
+  {
+   "name": "tests/test_work_visible.py",
+   "tier": "full",
+   "parts": [],
+   "status": "pass",
+   "exit": 0,
+   "seconds": 5.977,
+   "copy": 0,
+   "counts": {
+    "run": 14,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0
+   },
+   "skips": [],
+   "left_out": [],
+   "checkout": null,
+   "log": ""
+  },
+  {
+   "name": "tests/test_written.py",
+   "tier": "gate",
+   "parts": [],
+   "status": "pass",
+   "exit": 0,
+   "seconds": 0.465,
+   "copy": 0,
+   "counts": {
+    "run": 10,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0
+   },
+   "skips": [],
+   "left_out": [],
+   "checkout": null,
+   "log": ""
+  },
+  {
+   "name": "tests/test_written_database.py",
+   "tier": "gate",
+   "parts": [],
+   "status": "pass",
+   "exit": 0,
+   "seconds": 0.917,
+   "copy": 0,
+   "counts": {
+    "run": 8,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0
+   },
+   "skips": [],
+   "left_out": [],
+   "checkout": null,
+   "log": ""
+  },
+  {
+   "name": "tests/test_written_idioms.py",
+   "tier": "gate",
+   "parts": [],
+   "status": "pass",
+   "exit": 0,
+   "seconds": 0.916,
+   "copy": 0,
+   "counts": {
+    "run": 5,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0
+   },
+   "skips": [],
+   "left_out": [],
+   "checkout": null,
+   "log": ""
+  },
+  {
+   "name": "tests/test_written_languages.py",
+   "tier": "full",
+   "parts": [],
+   "status": "pass",
+   "exit": 0,
+   "seconds": 1.418,
+   "copy": 0,
+   "counts": {
+    "run": 3,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0
+   },
+   "skips": [],
+   "left_out": [],
+   "checkout": null,
+   "log": ""
+  },
+  {
+   "name": "tests/test_written_modular.py",
+   "tier": "full",
+   "parts": [],
+   "status": "pass",
+   "exit": 0,
+   "seconds": 3.823,
+   "copy": 0,
+   "counts": {
+    "run": 13,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0
+   },
+   "skips": [],
+   "left_out": [],
+   "checkout": null,
+   "log": ""
+  },
+  {
+   "name": "tests/test_written_panel.py",
+   "tier": "full",
+   "parts": [],
+   "status": "pass",
+   "exit": 0,
+   "seconds": 60.394,
+   "copy": 0,
+   "counts": {
+    "run": 8,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0
+   },
+   "skips": [],
+   "left_out": [],
+   "checkout": null,
+   "log": ""
+  },
+  {
+   "name": "tests/test_written_source.py",
+   "tier": "full",
+   "parts": [],
+   "status": "partial",
+   "exit": 77,
+   "seconds": 0.815,
+   "copy": 0,
+   "counts": {
+    "run": 13,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 1
+   },
+   "skips": [
+    {
+     "test": "TheReadersDoorWithTheDictionary.test_the_unit_and_the_words_unchanged",
+     "reason": "needs the installed part dict:fa (PARSEH_TEST_PARTS)"
+    }
+   ],
+   "left_out": [],
+   "checkout": null,
+   "log": ""
+  },
+  {
+   "name": "tests/test_written_words.py",
+   "tier": "full",
+   "parts": [],
+   "status": "pass",
+   "exit": 0,
+   "seconds": 17.596,
+   "copy": 0,
+   "counts": {
+    "run": 44,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0
+   },
+   "skips": [],
+   "left_out": [],
+   "checkout": null,
+   "log": ""
+  },
+  {
+   "name": "tests/test_yt_notice.py",
+   "tier": "full",
+   "parts": [],
+   "status": "pass",
+   "exit": 0,
+   "seconds": 0.214,
+   "copy": 0,
+   "counts": {
+    "run": 5,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0
+   },
+   "skips": [],
+   "left_out": [],
+   "checkout": null,
+   "log": ""
+  },
+  {
+   "name": "tests/smoke.py",
+   "tier": "full",
+   "parts": [],
+   "status": "fail",
+   "exit": 1,
+   "seconds": 98.558,
+   "copy": 0,
+   "counts": {
+    "run": 2228,
+    "failures": 1,
+    "errors": 0,
+    "skipped": 7
+   },
+   "skips": [
+    {
+     "test": null,
+     "reason": "no book under books/: only the fixture editions are tried"
+    },
+    {
+     "test": null,
+     "reason": "no video under youtube/videos/: only the fixture videos are tried"
+    },
+    {
+     "test": null,
+     "reason": "every language has a dictionary here: the fallback is not exercised"
+    },
+    {
+     "test": null,
+     "reason": "no example document in exlex/examples/: the studio door is tried on the fixtures under tests/fixtures/studio/ and on the fixture editions"
+    },
+    {
+     "test": null,
+     "reason": "the library is empty: the studio is tried on the documents under exlex/examples/ and tests/fixtures/studio/ alone"
+    },
+    {
+     "test": null,
+     "reason": "the library is empty: no document or editor page was asked for"
+    },
+    {
+     "test": null,
+     "reason": "no book or video on the shelves: serve.py's notes lookup was not asked about"
+    }
+   ],
+   "left_out": [],
+   "checkout": null,
+   "log": ""
+  }
+ ],
+ "setup": {
+  "name": "full",
+  "probe": {}
+ },
+ "first_start": 0,
+ "memory": {
+  "files": "memory",
+  "folder": "/dev/shm",
+  "peak": 141230080
+ },
+ "host": {
+  "cpus": 24,
+  "load": 0.55,
+  "system": "Linux"
+ }
+}

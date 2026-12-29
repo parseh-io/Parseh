@@ -345,6 +345,9 @@ try {
     await page.goto(`${B}/youtube/v/${id}/`);
     await page.waitForSelector('#segs .seg .fa .w');
     await page.waitForFunction(() => window.__yt && document.querySelector('#novid').hidden);
+    // the film's first line comes under the video by itself, once, when the film is ready (player.js tick(), up to a
+    // quarter of a second later): before that a line this suite scrolls to is taken away again
+    await page.waitForFunction(() => document.querySelector('#segs .seg.on-air'));
     // a mark on the page itself: a reload would take it away
     await page.evaluate(() => { window.__stay = 'never reloaded'; });
     return page;

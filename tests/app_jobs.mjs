@@ -359,7 +359,8 @@ async function partA() {
   for (const t = Date.now(); Date.now() - t < 12000; await sleep(300))
     again.add(((await get('/__jobs/list')).json.jobs.find(j => j.id === jl[0].id) || {}).state);
   check('cancelled while the computer did not answer: it stays cancelled once it does', [...again].join() === 'cancelled', [...again].join(' -> '));
-  // no recording's hidden browser is left running behind an install that is stopped
+  // THE RECORDING IS WAITED OUT, and this checks nothing: an install stopped while it records leaves its hidden browser
+  // running (a fault of Parseh's, a0.8.8), and the runner would say so of this suite, which is about something else
   const hidden = async () => {        // Linux's list of programs, as the runner's own look (tests/run_browser.py outlived)
     let n = 0;
     const mine = '--user-data-dir=' + (Deno.env.get('TMPDIR') || '/tmp') + '/parseh-rec-';
@@ -367,7 +368,9 @@ async function partA() {
       try { n += +(Deno.readTextFileSync(`/proc/${e.name}/cmdline`).split('\0').some(a => a.startsWith(mine))); } catch (_) { /* gone */ }
     return n;
   };
-  for (const t = Date.now(); await hidden() && Date.now() - t < 30000; await sleep(500));
+  const from = Date.now();
+  while (await hidden() && Date.now() - from < 30000) await sleep(500);
+  console.log(`   the recording's hidden browser waited out: ${((Date.now() - from) / 1000).toFixed(1)} s`);
   await dev.close();
 }
 
