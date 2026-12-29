@@ -126,7 +126,7 @@ import corpus
 path = corpus.path_for("it", "en")
 shutil.copy2(path, path + ".older")
 c = sqlite3.connect(path + ".older")
-c.executescript("DROP TABLE solo; DROP TABLE stok; DROP TABLE coll;")
+c.executescript("DROP TABLE IF EXISTS solo; DROP TABLE IF EXISTS stok; DROP TABLE IF EXISTS coll;")
 c.commit(); c.close()
 os.replace(path + ".older", path)
 `;
