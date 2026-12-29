@@ -554,12 +554,12 @@ await scene('g) what Parseh chose, answered late', async () => {
   const ctx = await ctxOf('desk'), page = await openReader(ctx, MADE.multi_fa, 'late');
   await page.evaluate(lang => {
     const held = () => { let go; const p = new Promise(r => { go = r; }); return {p, go}; };
-    window.__t = {sounds: held(), asked: [], held};
+    window.__t = {sounds: held(), asked: [], at: [], went: [], held};
     window.ParsehChoice = {block: cs => { const d = document.createElement('div'); d.className = 'vr-pchoice'; d.textContent = 'chose ' + cs[0].written; return d; }};
-    __t.panel = ParsehVocab.panel({kind: 'book', lang, scopes: [{id: 'all', label: 'all'}], scope: () => 'all',
-      chunks: () => [{at: {s: 0, j: 0}, voc: 'سلام hello · کتاب book · آب water', text: 'سلام کتاب آب', tr: ''}],
-      goTo: () => {}, sounds: () => __t.sounds.p,
-      choose: at => { const h = held(); __t.asked.push(h); return h.p; }});
+    __t.panel = ParsehVocab.panel({kind: 'book', lang, scopes: [{id: 'all', label: 'all'}, {id: 'far', label: 'far'}], scope: () => 'all',
+      chunks: scope => [{at: {s: scope === 'far' ? 7 : 0, j: 0}, voc: 'سلام hello · کتاب book · آب water', text: 'سلام کتاب آب', tr: ''}],
+      goTo: at => { __t.went.push(at.s); }, sounds: () => __t.sounds.p,
+      choose: at => { const h = held(); __t.asked.push(h); __t.at.push(at.s); return h.p; }});
     __t.panel.open();
   }, LANGS.fa);
   await page.waitForFunction(() => document.querySelectorAll('.vocab-wrap .vr').length === 3);
@@ -587,6 +587,19 @@ await scene('g) what Parseh chose, answered late', async () => {
   await page.locator('.vocab-wrap .vocab-order .lp-sc').nth(1).click();
   await page.locator('.vocab-wrap .vocab-order .lp-sc').nth(0).click();
   eq([(await row(0)).said.length, (await row(1)).said.length, (await row(2)).said.length], [1, 1, 1], 'put in another order and back: every answer is still there, once');
+  // other words of the same names (another scope: the word first comes elsewhere), in rows that say the same: the very
+  // buttons are kept, and each acts on the word its row holds NOW
+  await page.evaluate(() => { for (const b of document.querySelectorAll('.vocab-wrap .vr button')) b.__was = true; });
+  await page.locator('.vocab-wrap .vocab-scope .lp-sc').nth(1).click();
+  await page.waitForFunction(() => __t.panel.words().every(w => w.at[0].s === 7));
+  const kept = await page.evaluate(() => { const li = document.querySelector('.vocab-wrap .vr'); return [li.querySelector('.vr-go').__was === true, li.querySelector('.vr-pch').__was === true]; });
+  await press(0);
+  await page.locator('.vocab-wrap .vr-go').nth(1).click();
+  await until(() => page.evaluate(() => __t.went.length), 'gone there', {ms: 4000});
+  eq([kept, await page.evaluate(() => [__t.at.pop(), __t.went.pop()])], [[true, true], [7, 7]], 'a button kept from before acts on the word as it is now, not as it was made');
+  // the only other things in a row: marks with nothing to press (the sound's, the written entries'), and the block of
+  // what was chosen, which is one element, moved
+  eq(await page.evaluate(() => [...new Set([...document.querySelectorAll('.vocab-wrap .vr button')].map(b => b.className.split(' ')[0]))].sort()), ['vr-go', 'vr-pch'], 'no other button stands in a row');
   await ctx.close();
 });
 } catch (e) { failure = e; }

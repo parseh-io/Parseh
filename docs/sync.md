@@ -1409,7 +1409,9 @@ jobs.read   {"code","text","at","len"}      -> {"ok", "reading", "why", "token",
 jobs.state  {"id"}                          -> {"ok", "state": running|done|failed|cancelled|unknown,
                                                 "say", "reason", "result"?, "outputs"? [{inner, sha, size}]}
 jobs.blob   {"id", "inner", "offset", "length"} -> {"ok", "size", "chunk"}, the bytes
-jobs.drop   {"id"}                          -> {"ok"}   (the asker has the result, cancelled, or gave it back)
+jobs.drop   {"id", "cancelled"}             -> {"ok"}   (the asker has the result, cancelled, or gave it back;
+                                            "cancelled" true: an offer of that job read after this is refused,
+                                            as the two may wait together on a computer that was silent)
 jobs.input  {"id", "inner", "offset", "length"} -> {"ok", "size", "chunk"}, the bytes
                                             (served BY THE ASKER: a job's input file, lane D2)
 ```
