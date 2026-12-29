@@ -38,6 +38,7 @@ SECONDS_PER_PAIR = 1619.0 / 522961
 MEMORY = "up to 3 GB of memory while it runs"
 # a Stop is heard between two chunks of sentences: the first one, while the workers load the dictionaries, takes up to
 # a minute, so the row says it is stopping until the task ends
+_WANTED = set()         # counts somebody asked for while they were running: a job that began one no longer ends it
 _STOPPING = set()
 
 
@@ -162,18 +163,29 @@ def _work(t):
             "seconds": got.get("seconds"), "state": st}
 
 
-def start(code, gloss):
-    """The count for the pair, as a task -> its id.  One a pair: a live one is answered again."""
+def start(code, gloss, begun=None):
+    """The count for the pair, as a task -> its id.  One a pair: a live one is answered again.  `begun`: a list, for a
+    paired computer's job: the id is put in it when this call began the count, which the job then may end -- until
+    somebody else asks for the same (wanted)."""
     can, why = possible(code, gloss)
     if not can:
         raise ValueError(why)
     t = _live(code, gloss)
     if t and t.get("state") in ("running", "waiting"):
+        _WANTED.add(t["id"])
         return t["id"]
     import jobplace
     src, gl = _names(code, gloss)
-    return tasks.start(KIND, "Starting", _work, expect=None, resume={"kind": KIND, "code": code, "gloss": gloss},
+    tid = tasks.start(KIND, "Starting", _work, expect=None, resume={"kind": KIND, "code": code, "gloss": gloss},
                        label="Counting the meanings, %s → %s%s" % (src, gl, jobplace.here_said()), act="build", code=code, gloss=gloss)
+    if begun is not None:
+        begun.append(tid)
+    return tid
+
+
+def wanted(tid):
+    """Has anybody asked for this count since the one who began it?"""
+    return tid in _WANTED
 
 
 def act(tid, do):

@@ -42,6 +42,8 @@ import tempfile
 import threading
 import unicodedata
 
+import stopping             # a paired computer's estimate, cancelled while the sound is read
+
 EXTS = ("mp3", "m4a", "aac", "ogg", "oga", "opus", "wav", "flac", "webm")
 
 # a stored audio file's name: lower case, like a picture's (store.IMG_NAME_RE)
@@ -451,6 +453,7 @@ def envelope(src, start, end, rate=100):
     spans = [(a, min(count, a + size)) for a in range(0, count, size)]
     np = _numpy()
     stop = threading.Event()        # one part failed: the others stop too
+    asked = stopping.asker()
     out = [None] * len(spans)
     errors = []
 
@@ -458,7 +461,7 @@ def envelope(src, start, end, rate=100):
         a, b = spans[k]
         try:
             out[k] = _envelope_part(exe, src, start + a / float(rate), b - a,
-                                    rate, per, np, stop)
+                                    rate, per, np, stop, asked)
         except Exception as e:      # said by the caller, once, below
             errors.append(e)
             stop.set()
@@ -472,6 +475,7 @@ def envelope(src, start, end, rate=100):
             w.start()
         for w in workers:
             w.join()
+    stopping.check()
     if errors:
         e = errors[0]
         raise e if isinstance(e, AudioError) else AudioError("the sound could not be read: %s" % e)
@@ -481,7 +485,7 @@ def envelope(src, start, end, rate=100):
     return values
 
 
-def _envelope_part(exe, src, at, count, rate, per, np, stop):
+def _envelope_part(exe, src, at, count, rate, per, np, stop, asked=lambda: False):
     """`count` slices of `per` samples from `at` seconds: one ffmpeg, its
     output folded as it comes.  None when a sibling part failed first."""
     hz = per * rate
@@ -513,6 +517,8 @@ def _envelope_part(exe, src, at, count, rate, per, np, stop):
         got = 0
         try:
             while True:
+                if asked():
+                    stop.set()
                 if stop.is_set():
                     p.kill()
                     break

@@ -1451,6 +1451,22 @@ start(), stop(), step(), register()        # serve.py starts the asker's loop af
 activity_entries(entry, keep, now)         # kind "job" on the activity list
 ```
 
+### A job cancelled while it runs
+
+The computer that has the job stops working on it (a0.8.8, `lib/stopping.py`): within about half a second of the
+asker's `jobs.drop`, by one mechanism for every kind. The job's thread says how it learns of the cancel
+(`stopping.job`); a program is started through `stopping.run` (a process group of its own, all of it ended), and work
+of Parseh's own asks between two steps (`stopping.check`: an estimate, the sound it reads).
+
+- **Only what the job began is ended.** A build or a count already running there, or asked for there since, goes on.
+- **What it writes over is whole after.** A book keeps the last whole PDF and reader, a document its last PDF
+  (`stopping.whole`); a chapter and the times are written whole or not at all (`lib/timestamp.py`).
+- **Kept:** the glosses already made; and once a narration's new times are in the book, its reader is made with them.
+- **Left to finish, a few seconds each:** one sentence translated, *What Parseh chose*, a review prepared or taken in.
+- **Parseh itself stopped** in the middle (the page's Stop, SIGTERM, Ctrl-C, the terminal's window closed):
+  `stopping.end_all()` ends every such group. With no job round it `stopping.run` is `subprocess.run`: a build
+  pressed on this computer's own page is in Parseh's own group, as it always was.
+
 ### The doors the pages use
 
 A door whose work this computer cannot do answers, when "send" is on, **409**

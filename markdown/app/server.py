@@ -69,6 +69,7 @@ import webexport      # noqa: E402  a document as one HTML page for a website (�
 import texzip         # noqa: E402  a document's LaTeX with what it needs to compile elsewhere
 import version        # noqa: E402  which Parseh this is, for the Server header
 import crosssite      # noqa: E402  only Parseh's own pages may write (TO-DO §3.1)
+import stopping       # noqa: E402  a paired computer's build ends when its job is cancelled (a0.8.8)
 import latexdraw      # noqa: E402  a latex block, compiled on its own and kept (§8.39)
 import latexbatch     # noqa: E402  the drawings of many documents, made in the background without opening them (a0.5.6)
 import latexrename    # noqa: E402  a theme renamed, every block put right (§8.39)
@@ -436,7 +437,7 @@ def build_pdf(doc_id, scale, size=texgen.DEFAULT_PRINT_SIZE, mono=False):
     log = ""
     for _ in range(2):
         try:
-            r = subprocess.run(
+            r = stopping.run(
                 ["xelatex", "-interaction=nonstopmode", "-halt-on-error",
                  "main.tex"],
                 cwd=str(outdir), capture_output=True, text=True, timeout=300)
@@ -2138,11 +2139,16 @@ def build_lent(folder, args):
     size = args.get("size")
     if size not in texgen.PRINT_SIZES:
         size = texgen.DEFAULT_PRINT_SIZE
-    lock = _doc_lock(doc_id)
-    if not lock.acquire(timeout=600):
-        return {"status": "error", "error": "a build of it was already running and did not end"}
+    lock, until = _doc_lock(doc_id), time.time() + 600
+    while not lock.acquire(timeout=1):
+        stopping.check()
+        if time.time() > until:
+            return {"status": "error", "error": "a build of it was already running and did not end"}
     try:
-        return build_pdf(doc_id, scale, int(size), bool(args.get("mono")))
+        # cancelled in the middle: the PDF it had, and what that PDF was made from, stay
+        with stopping.whole(os.path.join(folder, "build", n) for n in
+                            ("main.pdf", "main.tex", "main.log", "main.aux", "main.out", "main.toc", "images", "latex")):
+            return build_pdf(doc_id, scale, int(size), bool(args.get("mono")))
     finally:
         lock.release()
 

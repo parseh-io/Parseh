@@ -67,6 +67,7 @@ LIB = os.path.dirname(os.path.realpath(__file__))
 ROOT = os.path.dirname(LIB)
 if LIB not in sys.path:
     sys.path.insert(0, LIB)
+import stopping                                              # noqa: E402  a drawing made for a job ends with it
 import latexthemes                                           # noqa: E402
 
 DRAWN = os.path.join(ROOT, "markdown", "latex")
@@ -564,6 +565,7 @@ def draw(tex, theme_name, theme=None, limit=None, inline=False, preview=False, l
                 mine = False
         if not mine:
             ev.wait(limit + 30)
+            stopping.check()
             meta = cached(key, preview)
             if meta:
                 return _ok(key, meta, preview)
@@ -599,7 +601,8 @@ def draw_all(pairs, inline=False, preview=False):
     """Many blocks (or many inline drawings: `inline=True`, one call for
     each, never mixed) at once, several compiles side by side ->
     [result, ...] in the order of `pairs` ((tex, theme name), ...)."""
-    futures = [_POOL.submit(draw, tex, name, inline=inline, preview=preview) for tex, name in pairs]
+    draw_ = stopping.here(draw)
+    futures = [_POOL.submit(draw_, tex, name, inline=inline, preview=preview) for tex, name in pairs]
     return [f.result() for f in futures]
 
 
@@ -650,7 +653,8 @@ def _run_tex(work, filename, info, limit):
     with _LOCK:
         _RUNNING.add(proc)
     try:
-        out, _ = proc.communicate(timeout=limit)
+        with stopping.ending(proc, _kill):          # a paired computer's job, cancelled: Stopped, and nothing kept of it
+            out, _ = proc.communicate(timeout=limit)
     except subprocess.TimeoutExpired:
         _kill(proc)
         proc.communicate()

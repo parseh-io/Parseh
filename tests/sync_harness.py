@@ -213,8 +213,8 @@ def fake_builds(fake):
                 return 0
             return run
 
-        def start(book_dir, what="pdf", runner=None, chapters=()):
-            return real_start(book_dir, what, runner or runner_for(book_dir), chapters)
+        def start(book_dir, what="pdf", runner=None, chapters=(), stopped=None):
+            return real_start(book_dir, what, runner or runner_for(book_dir), chapters, stopped)
         bookbuild.start = start
     if fake.get("no_tex"):
         import latexdraw
@@ -269,7 +269,24 @@ def fake_jobs(serve, fake):
         with open(os.path.join(d, "reader", "index.html"), "w") as fh:
             fh.write("<p>the reader, built by %s</p>" % syncjobs.syncid.install_id())
         return {"result": {"what": "pdf"}, "outputs": syncjobs._built_files(d, "pdf")}
-    syncjobs.RUNNERS["book-build"] = build
+    if fake.get("real_build"):
+        # the book's own build (build.sh, laid in the tree), begun as a paired computer's job as this install starts:
+        # what is left of it when Parseh is stopped (tests/test_stopping.py)
+        import threading
+        import bookbuild
+        bookbuild.ROOT = fake["real_build"]["root"]
+
+        def begin():
+            rec = {"id": "aaaabbbbcccc", "kind": "book-build", "unit": fake["real_build"]["unit"], "args": {"what": "pdf"},
+                   "asked_by": "another", "asked_by_name": "Another", "state": "taken", "at": time.time()}
+            with syncjobs._LOCK:
+                syncjobs._doc()["doing"][rec["id"]] = rec
+            syncjobs._work(rec["id"])
+        t = threading.Timer(1.0, begin)
+        t.daemon = True
+        t.start()
+    else:
+        syncjobs.RUNNERS["book-build"] = build
 
     if fake.get("remote"):
         # ANOTHER DEVICE LET IN, stood in: a request that carries X-Test-Remote is treated as one from the home network
