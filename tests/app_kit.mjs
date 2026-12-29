@@ -399,15 +399,28 @@ async function turns() {
   await p.evaluate(() => { window.__mark = 'not reloaded'; });
   // the words at the top
   await bring(p, '#s-panes p.note', 0.02);
+  // the first block a reader sees: under the page's bar, and not the bar's own title, which never moves (until a0.8.8
+  // that title was the block looked at, here and in the kit, and the words could not be lost)
   const firstBlock = () => p.evaluate(() => {
+    const stuck = n => { for (; n; n = n.parentElement) if (/fixed|sticky/.test(getComputedStyle(n).position)) return true; return false; };
+    const foot = document.querySelector('header.top').getBoundingClientRect().bottom;
     for (const n of document.querySelectorAll('p,li,h1,h2,h3,h4,h5,blockquote,pre,dt,dd,tr,[data-block],[data-item]')) {
-      const r = n.getBoundingClientRect(); if (r.height && r.bottom > 1) return n.textContent.replace(/\s+/g, ' ').trim().slice(0, 60); }
+      const r = n.getBoundingClientRect(); if (r.height && r.bottom > foot + 1 && !stuck(n)) return n.textContent.replace(/\s+/g, ' ').trim().slice(0, 60); }
   });
   const words = await firstBlock();
   for (const form of ['phone-sideways', 'tablet', 'tablet-sideways', 'split', 'phone']) {
     await turned(p, form);
     const got = await firstBlock();
-    tally.check((await html(p, 'data-form')) === EXPECT[form] && (await p.evaluate(() => window.__mark)) === 'not reloaded' && got === words, `turned to ${form}: data-form ${EXPECT[form]}, not reloaded, the same words at the top`, `${await html(p, 'data-form')} / ${got} vs ${words}`);
+    tally.check((await html(p, 'data-form')) === EXPECT[form] && (await p.evaluate(() => window.__mark)) === 'not reloaded' && !!words && got === words, `turned to ${form}: data-form ${EXPECT[form]}, not reloaded, the same words at the top`, `${await html(p, 'data-form')} / ${got} vs ${words}`);
+  }
+  // the same by the kit alone: Chromium keeps a place of its own across a turn (its scroll anchoring; Safari has none)
+  await p.addStyleTag({content: 'html, body, body * { overflow-anchor: none !important }'});
+  await bring(p, '#s-panes p.note', 0.02);
+  const at = await firstBlock();
+  for (const form of ['phone-sideways', 'tablet', 'tablet-sideways', 'split', 'phone']) {
+    await turned(p, form);
+    const got = await firstBlock();
+    tally.check(!!at && got === at, `turned to ${form}: the same words at the top by the kit alone, the browser's own keeping off`, `${got} vs ${at}`);
   }
   // an open sheet with typed text in it, through every turn
   await openSheet(p);
