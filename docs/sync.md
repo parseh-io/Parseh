@@ -1288,6 +1288,8 @@ answer is kept in `config/sync/jobs-before.json` (this install's, never synced) 
 `parseh_where_<kind>`; it cannot be used until the fresh answer is there. `syncjobs`' own thread asks the paired
 computers once after a start, a pairing, a computer that came back and the switch turned on, so a browser's first
 opening has it too. With nobody to send to there is no cookie.
+In a book the room for the whole bar, this choice and every other late button, is kept from the first frame: `lib/parseh.js`
+`barRoom`. A script that adds a control to the reader's bar adds it to `measured()` there.
 
 **The start of the choice.** The last one of that kind (`config/sync/jobs-places.json`, this install's, never synced),
 else this computer when it can, else the one computer that can. A remembered computer that is silent, no longer accepts

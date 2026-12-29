@@ -11,6 +11,7 @@
 - Get everything: Start again after Stop goes on with what was left
 - App: a job's notice never lies over the Close of what is open
 - App: the Dictionary over a text offers Dehkhoda's look-up however late the page's link to the app comes
+- Reader: the text no longer moves down while the bar's buttons arrive as a book opens
 - Parseh stopped while it records a video, builds or aligns leaves no program running behind it
 - Persian: a past tense the dictionary does not list opens its verb first, not a guess at speech (پوسیدم: پوسیدن)
 - Your sentences: the sentence model's late answer never ties again a word you untied, nor takes the cursor while you type
