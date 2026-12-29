@@ -1459,6 +1459,13 @@ asker's `jobs.drop`, by one mechanism for every kind. The job's thread says how 
 of Parseh's own asks between two steps (`stopping.check`: an estimate, the sound it reads).
 
 - **Only what the job began is ended.** A build or a count already running there, or asked for there since, goes on.
+- **On the disk before it is answered.** A count and a glossing are tasks (`lib/tasks.py`), and the task's record names
+  its job (`lent`): the cancel tells the task itself, so a computer killed right after does not go on with it at its
+  next start, and a cancel that arrives after a restart stops what went on (`_end_lent`). A drop that is no cancel (the job failed,
+  or was given back) stops nothing by itself.
+- **Offered again, it goes on.** A computer that was restarted, or was silent for too long, is offered the same job
+  again: it takes up the task that carries the job's name, running, stopped or done, and starts none beside it
+  (`_taken_up`).
 - **What it writes over is whole after.** A book keeps the last whole PDF and reader, a document its last PDF
   (`stopping.whole`); a chapter and the times are written whole or not at all (`lib/timestamp.py`).
 - **Kept:** the glosses already made; and once a narration's new times are in the book, its reader is made with them.
