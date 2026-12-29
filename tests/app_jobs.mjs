@@ -91,10 +91,13 @@ const maybe = pr => pr.catch(e => { console.log('    (' + String(e.message).spli
 const calm = () => waitFor(() => document.getAnimations().every(a => a.playState !== 'running' ||
   !Number.isFinite(a.effect && a.effect.getComputedTiming().endTime)), null, 10000, 'the animations at rest');
 async function closeSheets() {
-  for (let n = await p.locator('.dk-sheet.dk-in').count(); n > 0; n = await p.locator('.dk-sheet.dk-in').count()) {
+  // the sheets in, and which pane each shows: over a form's preview, back goes to its fields first (lib/devkit.js, panes)
+  const seen = () => JSON.stringify([...document.querySelectorAll('.dk-sheet.dk-in')].map(s => [...s.querySelectorAll('[data-pane]')].map(e => e.className)));
+  for (let was = await p.evaluate(seen), n = 0; was !== '[]'; was = await p.evaluate(seen), n++) {
+    if (n === 8) throw Error('eight backs and a sheet still stands: ' + was);
     await dev.back();
-    // back closed the top sheet: one fewer in
-    await waitFor(k => document.querySelectorAll('.dk-sheet.dk-in').length < k, n, 10000, 'a sheet closed by back');
+    // back took one step: a sheet closed, or its fields shown again
+    await waitFor(([w, f]) => new Function('return (' + f + ')()')() !== w, [was, String(seen)], 10000, 'a sheet closed by back, or its fields shown');
   }
   await calm();
 }
